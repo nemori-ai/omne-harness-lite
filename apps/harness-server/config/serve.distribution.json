@@ -791,6 +791,11 @@
       "config": {}
     },
     {
+      "id": "session-handoffs",
+      "plugin": "sessionHandoffsRow",
+      "config": {}
+    },
+    {
       "id": "workspace-outside-files",
       "plugin": "workspaceOutsideFilesRow",
       "config": {}

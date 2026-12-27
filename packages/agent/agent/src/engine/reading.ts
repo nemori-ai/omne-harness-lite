@@ -9,7 +9,9 @@ import type {
   LoopData,
   LoopFailureCause,
   LoopFinishTarget,
+  LoopIssueTarget,
   LoopRecordEntry,
+  LoopRecordRead,
   LoopRecordView,
 } from '@omne-harness/agent-contract'
 import { overGrowing } from '@omne-harness/canonical-json/record'
@@ -19,6 +21,19 @@ import { truncationReminder } from '../truncation-reminder.ts'
 // What the engine reads off results and records: answers for the decider, whether an end is asked, what ends the execution.
 
 type AskedEnd = Extract<LoopCall, { kind: 'issued' }> & Readonly<{ target: LoopFinishTarget }>
+
+export type AskedEntry = Extract<LoopRecordEntry, { kind: 'asked' }>
+type ToolTarget = Extract<LoopIssueTarget, { kind: 'tool' }>
+export type AskedTool = AskedEntry & Readonly<{ target: ToolTarget }>
+export type IssuedTool = Extract<LoopCall, { kind: 'issued' }> & Readonly<{ target: ToolTarget }>
+
+export type Blockable = Readonly<{ call: number; target: LoopIssueTarget }>
+
+export const actionOf = (target: Extract<LoopCall, { kind: 'issued' }>['target']): string | null =>
+  'action' in target ? target.action : null
+
+export const asksToCancel = ({ controls }: LoopRecordRead): boolean =>
+  controls.some(control => control.command.kind === 'cancel')
 
 /** An end the loop asked, complete or failed, that is not written yet. */
 export const isAskedEnd = (call: LoopCall): call is AskedEnd =>

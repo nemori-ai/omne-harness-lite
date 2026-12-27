@@ -699,6 +699,13 @@ const openedItem: ItemFrom = (_walk, entry) => {
   }
 }
 
+const limitItem: ItemFrom = (walk, entry) => {
+  const handoffs = isRecord(entry.payload) ? entry.payload['handoffs'] : undefined
+  if (typeof handoffs !== 'number') return unknownItem(walk, entry)
+  const label = `已交接 ${String(handoffs)} 次，到上限了。工作照常，之后只在原处压缩，越早的细节丢得越多。要放开「不限交接次数」：在设置的「实验功能」里对全部对话打开，或在这段对话的「更多」里只对它打开`
+  return { kind: 'marker', key: entry.entryId, label, failedRun: null }
+}
+
 const terminalItem: ItemFrom = (walk, entry) => {
   for (const call of walk.openCalls.splice(0)) walk.endedCalls.add(call)
   walk.runOpen = false
@@ -733,6 +740,7 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['session.frozen', frozenItem],
   ['session.handed-off', () => null],
   ['session.opened', openedItem],
+  ['session.handoff-limit-reached', limitItem],
   ['session.adoption-noted', adoptionNoteItem],
   ['session.workspace-changed', workspaceItem],
   ['intake.routed', (walk, entry) => callPiece(entry, walk.heads, walk.headed)],

@@ -110,7 +110,9 @@ function runModel(modelPath) {
     /(\d+)(?: distinct)? (?:initial )?states? (?:generated|\.\.\.)/u.exec(output)?.[1] ?? 0,
   )
   const isRefuted = result.status !== 0 && violated
-  const unproven = isRefuted ? noStepTaken(output, states) : null
+  // What the tool itself cannot run fails with an Assert too: that is no violation a bad-* model was to show.
+  const unsupported = /"tla-ts can't /u.test(output) ? 'tla-ts cannot run something in it' : null
+  const unproven = isRefuted ? (unsupported ?? noStepTaken(output, states)) : null
   const passed = expectFail ? isRefuted && unproven === null : result.status === 0 && !violated
   return {
     rel,

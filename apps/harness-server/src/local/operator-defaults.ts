@@ -78,6 +78,7 @@ export const LOCAL_HISTORY_KINDS = [
   'session.frozen',
   'session.adoption-noted',
   'session.opened',
+  'session.handoff-limit-reached',
 ] as const
 
 export const LOCAL_CLIENT_HISTORY_KINDS = [

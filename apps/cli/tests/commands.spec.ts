@@ -731,6 +731,33 @@ describe('session commands', () => {
     expect(service.seen).toHaveLength(before)
   })
 
+  it('list-session-settings reads them; set-session-setting sets one as JSON, or clears it', async () => {
+    const service = await serve()
+    await loginOwningSession(service)
+    const where = { tenant: tenantText, session: sessionId }
+    await cli(['list-session-settings', '--session', sessionId])
+    expect(service.seen.at(-1)?.path).toBe('/api/session/v2/list-session-settings')
+    expect(service.seen.at(-1)?.body).toEqual(where)
+    const set = ['set-session-setting', '--session', sessionId, '--control-id', 'c']
+    const named = [...set, '--setting', 'session/handoffs/unlimited']
+    const setting = { providerId: 'session', definitionId: 'handoffs', item: 'unlimited' }
+    await cli([...named, '--value', 'true'])
+    expect(service.seen.at(-1)?.path).toBe('/api/session/v2/set-session-setting')
+    const value = { kind: 'set', value: true }
+    expect(service.seen.at(-1)?.body).toEqual({ ...where, controlId: 'c', setting, value })
+    await cli([...named, '--clear'])
+    expect(service.seen.at(-1)?.body).toMatchObject({ setting, value: { kind: 'unset' } })
+    const before = service.seen.length
+    for (const args of [
+      named,
+      [...named, '--value', 'true', '--clear'],
+      [...named, '--value', 'yes please'],
+      [...set, '--setting', 'session/handoffs', '--value', 'true'],
+    ])
+      expect((await cli(args)).code, args.join(' ')).toBe(2)
+    expect(service.seen).toHaveLength(before)
+  })
+
   it('change-permission-mode refuses a mode outside the three and sends nothing', async () => {
     const service = await serve()
     await loginOwningSession(service)

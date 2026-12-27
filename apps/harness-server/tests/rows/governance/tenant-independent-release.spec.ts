@@ -105,6 +105,11 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: {} }, source: 'default' },
         ],
         [
+          'session/handoffs/unlimited',
+          '接续交接',
+          { value: { kind: 'set', value: false }, source: 'default' },
+        ],
+        [
           'session/intake/pending-limit',
           '输入排队',
           { value: { kind: 'set', value: 64 }, source: 'default' },

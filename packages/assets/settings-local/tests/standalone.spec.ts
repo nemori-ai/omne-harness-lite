@@ -277,3 +277,24 @@ it('rejects conflicting target versions against the real owner', async () => {
     }),
   ).toMatchObject({ kind: 'committed', revision: 2 })
 })
+
+it('keeps the definition before the one in force, until another takes its place', async () => {
+  const w = await open()
+  const versions = ['1', '2', '2', '3'].map(version => ({ ...definition, version }))
+  const seen: (string | undefined)[] = []
+  for (const [at, next] of versions.entries()) {
+    expect(
+      await w.owner.mutate({
+        kind: 'provision',
+        operationId: `step-${String(at)}`,
+        expectedRevision: at === 0 ? null : at,
+        record: { ...w.record, definition: next },
+      }),
+    ).toMatchObject({ kind: 'committed', revision: at + 1 })
+    const read = await w.owner.readTarget(w.record.target)
+    if (read.kind !== 'found') throw new Error(read.kind)
+    expect(read.projection.definition.version).toBe(next.version)
+    seen.push(read.before?.version)
+  }
+  expect(seen).toEqual([undefined, '1', '1', '2'])
+})

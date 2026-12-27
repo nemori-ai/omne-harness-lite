@@ -491,6 +491,11 @@
       "config": {}
     },
     {
+      "id": "session-handoffs",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "workspace-outside-files",
       "plugin": "stubPlugin",
       "config": {}

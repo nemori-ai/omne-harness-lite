@@ -39,7 +39,7 @@ export type HeldSetting = Readonly<{ item: string; title: string; revision: stri
         own: SettingPresence
         effective: SettingPresence
         source: 'default' | 'organization' | 'tenant' | null
-        writable: 'yes' | 'locked' | 'not-a-source' | 'prohibited-above'
+        writable: 'yes' | 'experiment' | 'locked' | 'not-a-source' | 'prohibited-above'
       }>
     | Readonly<{ kind: 'secret'; configured: 'yes' | 'no' | 'unknown' }>
     | Readonly<{ kind: 'permission' }>

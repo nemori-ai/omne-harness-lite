@@ -21,6 +21,7 @@ import { oneHandover } from './rules/one-handover.ts'
 import { outputLimitOwner } from './rules/output-limit-owner.ts'
 import { rowStateRegistered } from './rules/row-state-registered.ts'
 import { heldLimitsRegistered } from './rules/held-limits-registered.ts'
+import { experimentsReviewed } from './rules/experiments-reviewed.ts'
 import { toolTextStandsAlone } from './rules/tool-text-stands-alone.ts'
 import { modelRequestReadOnce } from './rules/model-request-read-once.ts'
 
@@ -40,6 +41,7 @@ export const REPOSITORY_RULES = [
   outputLimitOwner,
   rowStateRegistered,
   heldLimitsRegistered,
+  experimentsReviewed,
   modelRequestReadOnce,
   oneHandover,
   toolTextStandsAlone,

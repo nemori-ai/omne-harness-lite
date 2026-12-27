@@ -57,6 +57,7 @@ import { resourceSelections } from './resource-selections.ts'
 import { keptValues } from './kept-values.ts'
 import { loopSelections, loopTargets } from './loops.ts'
 import { openedWork } from './opened-work.ts'
+import { sessionSettings } from './session-settings.ts'
 import { sessionPermissionModes } from './permission-modes.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
 
@@ -264,6 +265,7 @@ export function sessionAccessRowWith(
     loopTargets,
     loopSelections,
     openedWork,
+    sessionSettings,
     keptValues,
     permissionModes: sessionPermissionModes,
     listChanges: ctx => ctx.get(sessionListChangesKey),

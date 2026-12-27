@@ -1,5 +1,6 @@
 import { Context } from '@deepseek-ai/cordis'
 import { readJsonText } from '@omne-harness/json-text'
+import { handoffsLiftedKey, type HandoffsLifted } from '@omne-harness/session-adapters/cordis'
 import type { BackgroundCallRecord } from '@omne-harness/session-contract'
 import { memoryAccess } from '@omne-harness/session-contract/testing'
 import {
@@ -22,7 +23,10 @@ type Written = Readonly<{ kind: string; ordinal: number; at: string }>
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 27, 1, minute)).toISOString()
 
 /** The blocks over a log that gives two entries a page, and how often it was read. */
-function over(log: readonly Written[], { broken = false } = {}) {
+function over(
+  log: readonly Written[],
+  { broken = false, lifted }: { broken?: boolean; lifted?: HandoffsLifted<unknown> } = {},
+) {
   let reads = 0
   const pages = new Map<string, readonly Written[]>()
   const page = (rows: readonly Written[]) => {
@@ -45,6 +49,8 @@ function over(log: readonly Written[], { broken = false } = {}) {
     next: async ({ cursor }: { cursor: string }) => page(pages.get(cursor) ?? []),
   }
   const ctx = {
+    get: (key: string) =>
+      key === handoffsLiftedKey && lifted !== undefined ? { read: lifted } : undefined,
     intercept: () => ({ get: (key: string) => (key === sessionKey ? { history } : undefined) }),
   } as unknown as Context
   return {
@@ -83,6 +89,7 @@ describe('what a session is told of the sessions before it (C6)', () => {
       conversation: access.session,
       this_session: 3,
       handoffs_so_far: 2,
+      handoff_limit: 5,
       sessions: [
         { session: 1, began_at: at(0), ended_at: at(2) },
         { session: 2, began_at: at(2), ended_at: at(3) },
@@ -90,6 +97,23 @@ describe('what a session is told of the sessions before it (C6)', () => {
       ],
       look_back: expect.stringMatching(/Sessions search .* Sessions read .* session_number/u),
     })
+  })
+
+  it('names no limit while it is lifted for this work, asked with what was set for it; a limit that cannot be read holds', async () => {
+    const changes = [{ kind: 'declaration' }] as never
+    const answers = {
+      none: async (_: unknown, work: { changes?: unknown }) => work.changes === changes,
+      5: async () => {
+        throw new Error('the settings cannot be read')
+      },
+    }
+    for (const [limit, lifted] of Object.entries(answers)) {
+      const told = await over(openings(7), { lifted }).lineage.read(
+        access,
+        inSession(7, { changes }),
+      )
+      expect(String((told as { handoff_limit: unknown }).handoff_limit)).toBe(limit)
+    }
   })
 
   it('is of the first and the last eight however many there were, in as few reads', async () => {

@@ -62,7 +62,7 @@ const REMOVED: Holding = {
 function reading(holding: Holding, answer: unknown) {
   const asked: unknown[] = []
   const settings = {
-    async valuesOf(target: unknown) {
+    async layersOf(target: unknown) {
       asked.push(target)
       if (answer instanceof Error) throw answer
       return answer
@@ -89,7 +89,10 @@ describe('what is set for one holding', () => {
   })
 
   it('is one read of that holding', async () => {
-    const { asked, values } = reading(HELD, { after: 5 })
+    const { asked, values } = reading(HELD, {
+      definition,
+      sources: [source('tenant', { after: 5 })],
+    })
     expect(await values()).toEqual({ after: 5 })
     expect(asked).toEqual([{ kind: 'asset', holdingRef: HOLDING, scopeRef }])
   })

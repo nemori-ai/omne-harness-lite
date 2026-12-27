@@ -207,6 +207,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['runtimeContextTenantBlocks', 'tenantIndependentSettings'],
     phase: 'composition',
   },
+  'session-handoffs': {
+    provides: ['sessionHandoffsLifted'],
+    injects: ['tenantIndependentSettings'],
+    phase: 'composition',
+  },
   'workspace-outside-files': {
     provides: ['workspaceOutsideFiles'],
     injects: ['runtimeContextTenantBlocks', 'tenantIndependentSettings'],

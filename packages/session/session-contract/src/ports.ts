@@ -210,6 +210,7 @@ export type MutationName =
   | 'requestCompaction'
   | 'startCompaction'
   | 'endCompaction'
+  | 'noteHandoffLimit'
   | 'configureAutoArchive'
   | 'considerAutoArchive'
   | 'recordIdle'

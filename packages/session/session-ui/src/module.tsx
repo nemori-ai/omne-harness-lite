@@ -102,6 +102,7 @@ import {
 } from './points.ts'
 import { ArchivedSessions } from './view/archive.tsx'
 import { HeadingVerbs, type SessionVerbStores } from './view/session-verbs.tsx'
+import { SessionOwnSettings } from './model/session-own-settings.ts'
 import { SessionPins } from './model/session-pins.ts'
 import { ChildSessionsStore } from './model/child-sessions.ts'
 import { CallRecordsStore } from './model/call-records.ts'
@@ -611,9 +612,15 @@ function drbOpenerOf(shell: Given[0], place: SessionUiOptions['drbPlace']) {
   }
 }
 
+const verbStoresOf = (client: Given[1]['session'], names: SessionNames) => ({
+  names,
+  pins: new SessionPins(client),
+  settings: new SessionOwnSettings(client),
+})
+
 const verbsDrawer =
   (
-    stores: SessionVerbStores,
+    stores: SessionVerbStores & Readonly<{ settings: SessionOwnSettings }>,
     workspaces: SessionWorkspaces,
     scope: string | undefined,
   ): NonNullable<ConversationPageProps['more']> =>
@@ -622,6 +629,7 @@ const verbsDrawer =
       <HeadingVerbs
         stores={stores}
         workspaces={workspaces}
+        settings={stores.settings}
         tenant={scope}
         session={session}
         {...at}
@@ -856,7 +864,7 @@ const apply = (
   const { archive, archived, standing } = archivesOf(client)
   const resources = { resources: place.resources, archived: standing }
   provide(sessionSaveHearingKey, saveHearingOf(workspaces, resources))
-  const verbs = { archive, pins: new SessionPins(client), names: listed.page.names }
+  const verbs = { ...verbStoresOf(client, listed.page.names), archive }
   putOnCanvas(shell, options, workspaces, archived)
   const keys = sessionKeys(shell, workspaces, client, PAGES, placed, drafts)
   provide(sessionComposerKey, keys.composer)
