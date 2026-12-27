@@ -32,10 +32,17 @@ export function createLanded<P>(
   const asks = createLandedAsking(deps)
   const { asking, ofLanding } = asks
   const standingAt = async (source: InstanceId) => readIn(await store.sourceAt(source)).standing
+  /** What is under way is read first: what came to its end since is in the record then. */
+  const nowOf = async (known: LandingRecord) => {
+    const standing = await standingAt(known.source)
+    return { standing, record: readIn(await store.landing(known.landing)) ?? known }
+  }
 
   return {
-    toldOf: async (record, tenant) =>
-      told(deps, record, await standingAt(record.source), { tenant, governs: false }),
+    toldOf: async (known, tenant) => {
+      const { standing, record } = await nowOf(known)
+      return told(deps, record, standing, { tenant, governs: false })
+    },
 
     list: (access, { workspace, instance }, { before, limit }) =>
       answering(async () => {
@@ -43,6 +50,7 @@ export function createLanded<P>(
         const asker = text === null ? NOT_PERMITTED : await asking(access, text)
         if (isAnswer(asker)) return asker
         const most = Math.max(1, Math.min(limit, MOST_AT_ONCE))
+        const standing = await standingAt(instance)
         const found: LandingRecord[] = []
         let from = before
         for (let looked = 0; looked < LOOKED_AT && found.length <= most; looked += MOST_AT_ONCE) {
@@ -52,7 +60,6 @@ export function createLanded<P>(
           if (page.length < MOST_AT_ONCE) break
         }
         const shown = found.slice(0, most)
-        const standing = await standingAt(instance)
         const landings = await Promise.all(shown.map(record => told(deps, record, standing, asker)))
         const next = found.length > most ? shown.at(-1)!.position : null
         return { kind: 'read', landings, next } as const
@@ -62,8 +69,8 @@ export function createLanded<P>(
       answering(async () => {
         const found = await ofLanding(access, landing)
         if (isAnswer(found)) return found
-        const { record, asker } = found
-        const value = await told(deps, record, await standingAt(record.source), asker)
+        const { standing, record } = await nowOf(found.record)
+        const value = await told(deps, record, standing, found.asker)
         return {
           kind: 'read',
           value: { ...value, workspace: workspaceOf(record.workspace) },
@@ -74,8 +81,9 @@ export function createLanded<P>(
       answering(async () => {
         const found = await ofLanding(access, landing)
         if (isAnswer(found)) return found
-        const { record, asker } = found
-        const [standing, sides] = [await standingAt(record.source), await sidesOf(deps, record)]
+        const { asker } = found
+        const { standing, record } = await nowOf(found.record)
+        const sides = await sidesOf(deps, record)
         const isOwn = record.tenant === asker.tenant
         const checkpoints = copies.checkpointsOf(record.workspace)
         const value: LandingRead = {

@@ -1,6 +1,7 @@
 import { rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createCopies } from '@omne-harness/workspace'
 import type {
   InstanceAt,
   LandingId,
@@ -92,6 +93,33 @@ describe('one that landed is taken out again', () => {
     const listed = await here.service.landed.list(ALICE, at, { before: null, limit: 10 })
     expect(listed).toMatchObject({ landings: [{ landing: id, name: 'fee' }], next: null })
   })
+
+  it.each(['told', 'read', 'list'] as const)(
+    'is never said to stand where it was before, though it is moved while somebody asks: %s',
+    async how => {
+      await put(fee.directory, DONE)
+      const landing = await landed('fee')
+      const meanwhile = async <T>(reads: Promise<T>): Promise<T> => {
+        const had = await reads
+        await lines.work(at)
+        return had
+      }
+      const store: typeof here.store = {
+        ...here.store,
+        landing: id => meanwhile(here.store.landing(id)),
+        landings: (...asked) => meanwhile(here.store.landings(...asked)),
+      }
+      const { landed: asked } = createCopies({ ...here.deps, store })
+      await move(landing)
+      const said = {
+        told: () => asked.told(ALICE, landing),
+        read: () => asked.read(ALICE, landing),
+        list: () => asked.list(ALICE, at, { before: null, limit: 1 }),
+      }
+      const kind = /"standing":\{"kind":"(\w+)"/u.exec(JSON.stringify(await said[how]()))?.[1]
+      expect(['going', 'out']).toContain(kind)
+    },
+  )
 
   it('is once the same operation, however often it is asked for', async () => {
     await put(fee.directory, DONE)
