@@ -82,19 +82,17 @@ export type CopiesArguments = {
 export const copiesSummaries: Readonly<Record<CopiesCommandName, string>> = {
   help: 'Read command usage.',
   status:
-    'List your copies and those of work you dispatched, how far each is, and what landed from them lately.',
-  show: 'Read one copy (what it changed, where it clashes, the steps it can go back to) or one landing (its files, what it changed, how it was checked).',
+    'List your copies and those of work you dispatched, how far each is, and what landed lately.',
+  show: 'Read one copy (changes, clashes, steps to go back to) or one landing (files, changes, how it was checked).',
   put_off:
-    'At the end of this round, take nothing of yours into the source: say why. It holds for this round alone.',
+    'Only where your changes are not to be in the source yet: take nothing of them in at the end of this round.',
   land_unchecked:
-    'At the end of this round, land although the check of the project cannot be run here: say why. The record says that it was not checked.',
-  undo: 'Take one landing of yours, or of work you dispatched, out of the source again. What came later stays.',
-  redo: 'Bring a landing that was undone into the source again.',
-  go_back:
-    'Put the files of your copy back as they were before one of your steps. How they are now can be had back.',
-  discard:
-    'Close a copy of yours, or of work you dispatched, with what has not landed. It can be brought back for some days.',
-  bring_back: 'Open a closed copy again, as it was.',
+    'Only where the check of the project cannot be run here: let your changes land without it. Not for one that failed.',
+  undo: 'Take one landing of yours, or of work you dispatched, out of the source. What landed after it stays, and need not be undone first.',
+  redo: 'Bring a landing that was taken out into the source again, when the person wants it back.',
+  go_back: 'Put the files of your copy back as they were before one of your steps.',
+  discard: 'Close a copy of yours, or of work you dispatched, with what has not landed.',
+  bring_back: 'Open a closed copy again, as it was, within some days.',
 }
 
 /** The contract's values are immutable, which zod writes as `readOnly`: in a schema that means "do not send". */

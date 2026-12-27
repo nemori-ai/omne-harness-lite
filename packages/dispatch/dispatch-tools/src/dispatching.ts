@@ -74,7 +74,7 @@ const interruptedText = (
   `the workflow ${dispatch} was interrupted by ${STOPPED_BY[by] ?? by}. Nodes that finished: ${listed(done)}. Nodes stopped: ${listed(stopped)}. Its session ${session} still exists.`
 
 const GO_ON =
-  'To have it go on from there, write to that session with Agents message: the session and the copy are the same, and its changes come in when it is done.'
+  'Have it go on with Agents message to that session: its copy is kept, and its changes come in when it is done.'
 
 /** Without it there is no session to read. */
 const NEVER_MADE: Readonly<Record<string, string>> = {
@@ -87,13 +87,14 @@ function unreportedText({ dispatch, session, state, failure, copies }: Ended): s
   if (failure !== null && missing !== undefined)
     return `the dispatch ${dispatch} never started, because its ${missing}: ${failure.detail}. Nothing of the work was done.`
   const end = failure === null ? state : `${failure.cause}: ${failure.detail}`
+  const changes = copies?.changes ?? null
   const next =
     state === 'withdrawn'
-      ? 'It was taken back: do not dispatch it again unless you are asked to.'
-      : 'Read there what was done before you dispatch the work again.'
-  const changes = copies?.changes ?? null
-  const kept = changes === null ? '' : `\n\n${changes}\n${GO_ON}`
-  return `the dispatch ${dispatch} ended without a report: ${end}. What it did until then stands, and its session ${session} still exists. ${next}${kept}`
+      ? ' It was taken back: do not dispatch it again unless you are asked to.'
+      : ' Read there what was done before you dispatch the work again.'
+  const goesOn = state !== 'withdrawn' && changes !== null
+  const kept = changes === null ? '' : `\n\n${changes}${goesOn ? `\n${GO_ON}` : ''}`
+  return `the dispatch ${dispatch} ended without a report: ${end}. What it did until then stands, and its session ${session} still exists.${goesOn ? '' : next}${kept}`
 }
 
 const encoder = new TextEncoder()

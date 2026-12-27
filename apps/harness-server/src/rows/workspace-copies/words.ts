@@ -187,7 +187,7 @@ export function notTakenText(clash: Clash & Readonly<{ theirs: string | null }>)
   const at = lines?.map(({ left }) => String(left.start + 1)).join(', ') ?? ''
   const where = at === '' ? '' : ` It is at line ${at} of your file.`
   const now = theirs === null ? '' : ` What the other side has there now:\n${theirs}\n`
-  return `${NOT_TAKEN_HEAD}${clashText(clash)}.${where} It was not brought into your copy, and your file is as you left it.${now} Go on with your work. You bring the two together when you end this round.`
+  return `${NOT_TAKEN_HEAD}${clashText(clash)}.${where}${now} Go on, and bring the two together when you end this round.`
 }
 export const NOT_TAKEN_HEAD = 'The source changed where you changed it too: '
 
@@ -206,12 +206,9 @@ const namesText = (by: Entangled['with']): string => {
 }
 
 export const TAKEN_OUT_HEAD = 'What landed in the source was changed: '
-const WHERE =
-  'Work where you work now: in a copy of your own, it goes into the source when your round ends; in the source itself, run its checks yourself.'
-
 const notThereText = (standing: LandingStanding): string =>
   standing.kind === 'out' && standing.notThere !== undefined
-    ? ` Files it had made were not in their place any more, so nothing of them was taken out, and they may be there by another name: ${filesText(standing.notThere)}.`
+    ? ` These files of it were not in their place, and may be there by another name: ${filesText(standing.notThere)}.`
     : ''
 
 export function wordText({ landing, what, askedBy }: LandingWord): string {
@@ -219,21 +216,21 @@ export function wordText({ landing, what, askedBy }: LandingWord): string {
   const files = filesText(landing.files)
   const who = askedBy === null ? 'A person' : 'Another agent'
   const { standing } = landing
-  const at = `(landing ${landing.landing}: ${files})`
+  const at = `(it had come in as landing ${landing.landing}: ${files})`
   if (what === 'unfinished')
-    return `${TAKEN_OUT_HEAD}only a part of ${name} came into it ${at}. The rest is still in its copy.${recordText(landing.landing)}`
+    return `${TAKEN_OUT_HEAD}only a part of ${name} came into it (landing ${landing.landing}: ${files}). The rest is still in its copy.${recordText(landing.landing)}`
   if (what === 'redone')
-    return `${TAKEN_OUT_HEAD}${who.toLowerCase()} brought ${name} in again ${at}. See that what you did since still holds with it. ${WHERE}`
+    return `${TAKEN_OUT_HEAD}${who.toLowerCase()} brought ${name} in again ${at}.`
   if (what === 'undone' || standing.kind !== 'entangled')
-    return `${TAKEN_OUT_HEAD}${who.toLowerCase()} took ${name} out again ${at}.${notThereText(standing)} That was meant: do not bring it back. See to what needed it, and put right only that. ${WHERE}`
+    return `${TAKEN_OUT_HEAD}${who.toLowerCase()} took ${name} out again ${at}.${notThereText(standing)} That was meant: do not bring it back. Make what needed it do without it.`
   const wanted = standing.toward === 'out' ? 'taken out again' : 'brought in again'
-  return `${TAKEN_OUT_HEAD}${name} is to be ${wanted} ${at}, and that cannot be done by itself: ${tangleText(standing)} ${WHERE} If it cannot be done, say why when you end the round.`
+  return `${TAKEN_OUT_HEAD}${name} is to be ${wanted} ${at}, and that cannot be done by itself: ${tangleText(standing)}`
 }
 
 const movedText = ({ moved, isUnseen }: Entangled): string => {
   if (moved.count === 0) return 'Nothing of it is done yet.'
   return isUnseen === true
-    ? `The source could not be read when it stopped, so look which of these are done: ${filesText(moved)}.`
+    ? `Some of these may be done already, so look: ${filesText(moved)}.`
     : `Done already: ${filesText(moved)}.`
 }
 
@@ -285,29 +282,26 @@ export function landingWordsOf(standing: LandingStanding): string {
 export const BROUGHT_IN_HEAD = 'Your changes are not in the source yet: '
 export const NOT_LANDED_HEAD = 'Your changes were not taken into the source: '
 
-const KEPT = 'Your copy is kept, with your work in it. '
-const TOLD =
-  'Whoever asked for the work is told the same. Say so when you report; do not write to the source yourself.'
-const isThere = ({ kind }: LandingStop) => kind !== 'copy-gone' && kind !== 'copy-away'
+const KEPT_OUT = ' Do not undo that change to get the rest in: it is for the person.'
+const TOLD = 'Say so when you report; do not write to the source yourself.'
 
 const SETTLE =
-  'Settle each place so that what the other side meant is kept beside what you meant, take the marks out, and see that the two work together. Where nobody is named, a person or a program wrote it: keep what they meant.'
+  'Settle it yourself: keep what each side meant, also where a person wrote it, and take the marks out.'
 
 function nextText(rework: Rework): string {
   switch (rework.kind) {
     case 'clashing':
     case 'markers-left':
       return SETTLE
-    case 'brought-in':
-      return 'The project names no check, so see for yourself that your work still holds with it, and put right what does not.'
     case 'check-failed':
-      return 'It ran in your copy, where what others changed in the source is as well, so either side may be the cause. Put it right there.'
+      return 'Put it right in your copy yourself, also where others caused it: keep what they meant.'
     case 'unchecked':
-      return 'Put right what keeps it from running, or how it is written in `copies.check`. If it cannot run here at all, IsolatedCopies land_unchecked, with why, lets this land without it.'
+      return 'Put right what keeps it from running, or `copies.check`; only if it cannot run here at all, call IsolatedCopies land_unchecked.'
     case 'settings-unreadable':
       return 'Put that file right.'
+    case 'brought-in':
     case 'still-changing':
-      return 'Stop what you left running in the background, or wait for it to end.'
+      return ''
   }
 }
 
@@ -318,7 +312,7 @@ const broughtText = ({ files, by }: Extract<Rework, { kind: 'brought-in' }>): st
 }
 
 export const sentBackText = (rework: Rework): string =>
-  `${BROUGHT_IN_HEAD}${rework.kind === 'brought-in' ? broughtText(rework) : `${reworkText(rework)}${inCopyText(rework)}`}. ${nextText(rework)} When you end this round again, your changes go into the source.`
+  `${BROUGHT_IN_HEAD}${rework.kind === 'brought-in' ? broughtText(rework) : `${reworkText(rework)}${inCopyText(rework)}`}. ${nextText(rework)}`.trimEnd()
 
 /** Where the agent finds the two sides: the marks alone would leave it to look for what is not there. */
 function inCopyText(rework: Rework): string {
@@ -369,9 +363,11 @@ export function notLandedText({ copies }: LineFinished): string | null {
     .flatMap(({ landing }) => landing ?? [])
     .map(landing => ` Some of its files are in the source already.${recordText(landing)}`)
     .join('')
-  const isKept = copies.every(
+  const isKeptOut = copies.some(
     ({ finished }) =>
-      finished.kind !== 'ended' || finished.end.kind !== 'stopped' || isThere(finished.end.stop),
+      finished.kind === 'ended' &&
+      finished.end.kind === 'stopped' &&
+      finished.end.stop.kind === 'cannot-write',
   )
-  return `${NOT_LANDED_HEAD}${found.map(({ why }) => why).join('; ')}.${partly} ${isKept ? KEPT : ''}${TOLD}`
+  return `${NOT_LANDED_HEAD}${found.map(({ why }) => why).join('; ')}.${partly}${isKeptOut ? KEPT_OUT : ''} ${TOLD}`
 }

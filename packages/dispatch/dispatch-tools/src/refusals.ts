@@ -119,7 +119,7 @@ const REFUSALS: Readonly<Record<Refusal, Told>> = {
   'isolation-unsaid': wrong(
     'isolated',
     () =>
-      'you have other work open in this place, so say which is meant: true, when it changes any file, also one that no other work touches: it does so in a copy of its own, and the system takes that into yours; false, when it changes no file, or must work on what the others have not finished',
+      'you have other work open in this place, so say which is meant: true, when it changes any file, also one that no other work touches; false, when it changes none, or must work on what the others have not finished',
   ),
   'isolation-not-here': closed('no copies can be laid here', ONE_BY_ONE),
   'main-place-unusable': (_called, detail) => ({

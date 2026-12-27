@@ -22,7 +22,7 @@ const later =
 
 const REFUSALS: Readonly<Record<CopiesRefusal, Told>> = {
   'no-copy-here': closed(
-    'you work in no copy of your own, so what you write is in the workspace already and nothing lands at the end of your round',
+    'you work in no copy, so what you write is in the workspace already',
     null,
   ),
   'no-such-copy': wrong(

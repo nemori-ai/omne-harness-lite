@@ -19,7 +19,7 @@ function ownCopies(isolation: Dispatch['isolation']): readonly string[] {
   const absent = without.map(({ name, reason }) => `- ${name}: ${reason}`)
   return [
     [
-      'You change files in copies of your own. Where the work names a path of the source, change the same place in the copy:',
+      'You change files in copies. A path of the source in the work means the same place in its copy:',
       ...roots,
     ].join('\n'),
     ...(absent.length === 0

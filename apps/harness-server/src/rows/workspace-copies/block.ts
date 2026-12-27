@@ -12,7 +12,7 @@ import {
 export const WORKSPACE_COPY_BLOCK = 'session.workspace-copy' as ContextBlockKey
 
 const NOTE =
-  'You work in a copy of the workspace. It keeps only the files apart: processes, ports, databases and requests that were sent are shared with everybody else. When you end your round, the system brings what you changed into the source: do not merge, copy or commit it there yourself.'
+  'You work in a copy of the workspace. When you end your round, the system takes your changes into the source by itself: you call nothing for that, and do not merge. Only files are kept apart: ports and databases are shared.'
 
 const INSTANCES_REMEMBERED = 5_000
 

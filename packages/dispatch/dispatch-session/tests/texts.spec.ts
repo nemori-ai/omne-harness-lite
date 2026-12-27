@@ -46,7 +46,7 @@ describe('the starting input of a dispatched session', () => {
     expect(instructionText({ ...work, isolation })).toBe(
       [
         plain,
-        'You change files in copies of your own. Where the work names a path of the source, change the same place in the copy:\n- /src/shop is /copies/1',
+        'You change files in copies. A path of the source in the work means the same place in its copy:\n- /src/shop is /copies/1',
         'The dispatching session has these too, but this one goes without them:\n- docs: the disk is away',
         'Running the check of the project (pnpm test) is not allowed.',
       ].join('\n\n'),

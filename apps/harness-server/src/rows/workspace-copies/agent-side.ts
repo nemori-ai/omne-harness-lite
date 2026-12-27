@@ -89,8 +89,8 @@ async function say(
   return done({
     noted:
       kind === 'put-off'
-        ? 'Nothing of yours lands at the end of this round. It stays in your copy, and lands at the end of a later one.'
-        : 'If the check cannot be run at the end of this round, what you changed lands without it, and the record says why.',
+        ? 'Nothing of yours lands at the end of this round, but at the end of a later one.'
+        : 'If the check cannot be run at the end of this round, your changes land without it.',
   })
 }
 
@@ -118,13 +118,12 @@ async function goBack(
   switch (back.kind) {
     case 'gone-back':
       return done({
-        went_back: 'The files are as they were then. Read a file again before you change it.',
+        went_back: 'The files are as they were then.',
         again: 'to: last puts them back as they were just now.',
       })
     case 'going-back':
       return done({
-        going_back:
-          'Not every file is as it was then yet: that goes on before your next step. Read a file again before you change it.',
+        going_back: 'Some files are put back only before your next step.',
       })
     case 'refused':
       return refused(back.reason)

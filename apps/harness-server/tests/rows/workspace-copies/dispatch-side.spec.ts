@@ -52,7 +52,7 @@ const stands = (
   }) as never
 const OPEN = { kind: 'open' }
 const LEAVE_IT =
-  'Do not bring them into the source yourself, nor change what keeps them out: that is for the person, so tell them. Once it is out of the way, send that session a message to go on, and its changes are taken in.'
+  'Do not bring them in yourself, nor change what keeps them out: tell the person. Once it is out of the way, message that session to go on, and they are taken in.'
 
 it('says of a line that it lands, that all is in, or that nothing changed', () => {
   expect(landingNow([stands(OPEN), stands({ kind: 'landing' })])).toEqual({ kind: 'landing' })

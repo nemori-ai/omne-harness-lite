@@ -186,6 +186,12 @@ it('does not say that a copy is kept which is not there', async () => {
   const stopped = { kind: 'ended', end: { kind: 'stopped', stop, landing: null } } as never
   const text = JSON.stringify((await world({ finishing: [of(stopped)] }).end()).message)
   expect(text).toContain('the copy is not there: absent')
+  const files = [{ path: 'src/a.ts', why: 'read-only' }]
+  const shut = { kind: 'cannot-write', files, count: 1 }
+  const kept = { kind: 'ended', end: { kind: 'stopped', stop: shut, landing: null } } as never
+  expect(JSON.stringify((await world({ finishing: [of(kept)] }).end()).message)).toContain(
+    'Do not undo that change to get the rest in',
+  )
   expect(text).not.toContain('is kept')
 })
 
@@ -288,7 +294,7 @@ it.each([
   [{ kind: 'check-failed', command: 'npm test', brief: '1 of 2 passed', said: 'no fee' }, 'no fee'],
   [{ kind: 'unchecked', command: 'npm test', reason: 'no such command' }, 'no such command'],
   [{ kind: 'markers-left', files: FEE }, 'src/fee.ts'],
-  [{ kind: 'still-changing', files: FEE }, 'background'],
+  [{ kind: 'still-changing', files: FEE }, 'still writes in the copy'],
   [{ kind: 'settings-unreadable', file: '.omne/workspace.json', reason: 'no JSON' }, 'no JSON'],
 ])('has the agent go on in the same round after %o', async (rework, told) => {
   const { end, seen } = world({ finishing: [of(sentBack(rework))] })

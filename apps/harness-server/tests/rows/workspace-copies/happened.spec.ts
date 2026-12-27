@@ -109,7 +109,7 @@ it('whoever goes on hears which files the landing had made were not in their pla
     askedBy: null,
   } as never)
   for (const text of [undone, landingWordsOf(standing)])
-    expect(text).toMatch(/not in their place any more.*by another name: src\/fee\.ts/u)
+    expect(text).toMatch(/not in their place, and may be there by another name: src\/fee\.ts/u)
 })
 
 it('what came in at an end that was sent back, and what was taken out again, are writes; what did not come in is none', () => {
