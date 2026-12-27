@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { listedEntry } from '../../../src/entry/tool-entry-sources.ts'
-import { command, direct, plannedModel } from '../../support/planned-model.ts'
+import { command, direct as sent, plannedModel } from '../../support/planned-model.ts'
 import { onReleaseTree } from '../../support/release-tree.ts'
 import { letProgramsCall, vaultPluginRuns } from '../../support/vault-plugin.ts'
 import { registeredProject } from '../../support/workspaces.ts'
@@ -19,7 +19,7 @@ beforeAll(() => {
 afterAll(() => rmSync(base, { recursive: true, force: true }))
 
 const TOOL = 'vault__backlinks'
-const asking = direct('Code', {
+const asking = sent('Code', {
   command: 'execute',
   intent: 'ask what links to a note',
   code: `const found = await ${TOOL}.run({ note: 'prices.md' }).catch(error => ({ refused: error.message }))
@@ -63,6 +63,20 @@ it(
       )
       const listed = command('Tools', 'search', { query: 'notes link', programmable: true }, 'find')
       expect(await settled(step(listed))).toContain(TOOL)
+
+      const direct = command(
+        'Tools',
+        'execute',
+        {
+          name: TOOL,
+          command: 'run',
+          arguments: { note: 'prices.md' },
+        },
+        'ask it',
+      )
+      const shown = await settled(step(direct))
+      expect(shown).toContain(`${String(NOTES)} notes link to prices.md: `)
+      expect(shown).not.toContain('"whole"')
 
       await letProgramsCall(tree, false)
       expect(await said()).toContain(refusal)

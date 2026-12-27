@@ -39,7 +39,13 @@ export const tools = () => ({ tools: {
       while (paths.length > 0)
         files.push(...(await page(port.read, { instance, paths: paths.splice(0, 100) })).files)
       const linking = files.filter(each => each.kind === 'read' && each.text.includes('[[' + note.replace(/\\.md$/, '') + ']]'))
-      return { note, vault: vault ?? null, from: linking.map(({ path }) => path), whole: files.every(({ kind }) => kind === 'read') }
+      const from = linking.map(({ path }) => path)
+      const isHere = files.some(({ path }) => ('/' + path).endsWith('/' + note))
+      const { outside } = isHere ? {} : await page(port.find, { instance, path: vault ?? 'docs', name: note })
+      return {
+        content: [{ kind: 'text', text: from.length + ' notes link to ' + note + ': ' + from.join(', ') }],
+        value: { note, vault: vault ?? null, where: isHere ? 'here' : outside === true ? 'outside' : outside === null ? 'unknown' : 'nowhere', from, whole: files.every(({ kind }) => kind === 'read') },
+      }
     },
   },
   strays: {
@@ -49,6 +55,7 @@ export const tools = () => ({ tools: {
     programmable: true,
     async run({ note, instance }, { ports }) {
       const port = ports['workspace-files']
+      if (note === 'boom') throw new Error('the index is torn')
       const told = await port.read({ instance, paths: [note] })
       return { told, vaults: await port.list({ instance }) }
     },

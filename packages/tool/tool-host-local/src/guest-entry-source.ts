@@ -164,20 +164,6 @@ function namedGateOf(name: string, gate: unknown): Pick<GuestTool, 'gate'> {
   return { gate }
 }
 
-function programmableOf(
-  name: string,
-  given: unknown,
-  modalities: readonly GuestModality[],
-): boolean {
-  if (given === undefined || given === false) return false
-  if (given !== true) throw new TypeError(`${name}: programmable is true or left out`)
-  if (modalities.length > 0)
-    throw new TypeError(
-      `${name}: programmable says that it returns one value, and modalities that it returns { content }; write one of them`,
-    )
-  return true
-}
-
 function toolOf(name: string, given: unknown): GuestTool {
   if (!TOOL_NAME.test(name))
     throw new TypeError(`${name}: a tool name is lower case letters, digits and _`)
@@ -192,13 +178,14 @@ function toolOf(name: string, given: unknown): GuestTool {
   if (effect !== 'read' && effect !== 'write')
     throw new TypeError(`${name}: effect is read or write`)
   if (typeof run !== 'function') throw new TypeError(`${name}: run is a function`)
-  const carried = modalitiesOf(name, modalities)
+  if (programmable !== undefined && typeof programmable !== 'boolean')
+    throw new TypeError(`${name}: programmable is true or left out`)
   return {
     summary,
     params,
     effect,
-    modalities: carried,
-    programmable: programmableOf(name, programmable, carried),
+    modalities: modalitiesOf(name, modalities),
+    programmable: programmable === true,
     run: run as GuestTool['run'],
     ...namedGateOf(name, gate),
     ...resumeOf(name, resume),
@@ -313,10 +300,23 @@ function rendered(text: string): ToolRenderedResult<ToolMessageContentBlock> {
   return shown([judged.ok])
 }
 
-const valued = (name: string, text: string, forProgram: boolean) =>
-  forProgram
-    ? { ...rendered(`done ${name}\n${shownBesideData(text)}`), data: dataForProgram(text) }
+function valued(name: string, value: unknown, forProgram: boolean) {
+  const text = JSON.stringify(value ?? null)
+  if (text === undefined) throw new Error('it returned a value that is not JSON')
+  return forProgram
+    ? { ...rendered(`done ${name}\n${shownBesideData(text)}`), data: dataForProgram(value) }
     : rendered(`done ${name}\n${text}`)
+}
+
+const noValue = ({ effect }: GuestTool) =>
+  new ToolCallError(
+    {
+      kind: 'fault',
+      what: 'it gave { content } to be looked at and no value for a program',
+      effect: effect === 'read' ? 'none' : 'done',
+    },
+    'result',
+  )
 
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
@@ -337,6 +337,7 @@ function thrown(tool: GuestTool, error: unknown): ToolCallError {
       tool.effect === 'read'
         ? 'This tool only reads, so nothing was changed'
         : 'Whether it changed anything is not known: check before you send it again',
+    ...(tool.effect === 'read' && { effect: 'none' }),
   })
 }
 
@@ -435,7 +436,8 @@ export function guestEntrySource<P>(
     at: Called,
     value: unknown,
   ): Promise<Answer> {
-    const { input, round, access, program } = at
+    const { input, round, access } = at
+    const forProgram = at.program && tool.programmable
     const settled = settledOf(value, tool.resume !== undefined)
     if (settled.kind === 'breach') throw new Error(settled.reason)
     if (settled.kind === 'failed') {
@@ -445,14 +447,12 @@ export function guestEntrySource<P>(
     if (settled.kind === 'done') {
       const given = contentOf(settled.value)
       if (given !== undefined) {
-        if (program)
-          throw new Error('it gave { content }, which is to be looked at; a program takes a value')
+        if (forProgram && given.value === undefined) throw noValue(tool)
         const media = { declared: tool.modalities, access, products: shape.products?.() }
-        return { ...shown(await shownBlocks({ ...given, ...media })), ...given.beside }
+        const content = { ...shown(await shownBlocks({ ...given, ...media })), ...given.beside }
+        return forProgram ? { ...content, data: dataForProgram(given.value) } : content
       }
-      const text = JSON.stringify(settled.value ?? null)
-      if (text === undefined) throw new Error('it returned a value that is not JSON')
-      return valued(name, text, program && tool.programmable)
+      return valued(name, settled.value, forProgram)
     }
     if (asking === undefined) throw new Error('it asked a person, and nobody can be asked here')
     const request = asking.person.request(personQuestions(context.plugin, settled.questions))

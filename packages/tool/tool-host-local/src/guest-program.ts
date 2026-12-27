@@ -57,7 +57,9 @@ const WHOLE = {
   maxNumberLength: 128,
 } as const
 
-export function dataForProgram(text: string): Extract<ToolResultData, { kind: 'json' }> {
+export function dataForProgram(value: unknown): Extract<ToolResultData, { kind: 'json' }> {
+  const text = JSON.stringify(value ?? null)
+  if (text === undefined) throw new Error('a program cannot be given it (not JSON)')
   const read = readJsonText(text, WHOLE)
   if (read.kind !== 'ok') throw new Error(`a program cannot be given it (${read.kind})`)
   return { kind: 'json', contract, schema, value: read.value }

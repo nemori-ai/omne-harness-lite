@@ -5,12 +5,8 @@ import { access, tenantCodec, workspaceCodec, type Access } from '@omne-harness/
 import { GUEST_TOOL_CATEGORY, GUEST_TOOL_PROGRAM_CALLS } from '@omne-harness/tool-host-local'
 import type { ToolSourceEntry } from '@omne-harness/tool-contract/provider'
 import {
-  declarationOver,
-  ROOT_PATH,
-  type ConventionHere,
   type ConventionName,
   type ConventionOperation,
-  type RelativePath,
   type WorkspaceConventions,
 } from '@omne-harness/workspace-contract'
 import type { ConventionTarget, WorkspaceMemberPorts } from '@omne-harness/workspace-drb'
@@ -18,7 +14,7 @@ import { workspaceConventionsKey } from '@omne-harness/workspace-cordis-contract
 import { listedEntry } from '../../entry/tool-entry-sources.ts'
 import { domainCallerOf } from '../tool-bindings/domain-caller.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
-import { folded, onDisk } from '../workspace/on-disk.ts'
+import { declaredOnDisk } from '../workspace/on-disk.ts'
 import { conventionInterpreter } from '../workspace/plugin-reach-ports.ts'
 
 export type ConventionSources = Readonly<{
@@ -38,25 +34,6 @@ export const conventionSources = (ctx: Context): ConventionSources => ({
   isPerson: async ({ principal, tenant }) =>
     (await domainCallerOf(toolRuntimeHolder(ctx).verifier(), principal, tenant)) === undefined,
 })
-
-/** What is declared nearest over a directory. The same directory written in another way is that directory. */
-async function declaredOver(
-  root: string,
-  declared: readonly ConventionHere[],
-  directory: RelativePath,
-): Promise<ConventionHere | null> {
-  const within = `${folded(directory)}/`
-  const maybe = declared.filter(
-    ({ path }) => path === ROOT_PATH || within.startsWith(`${folded(path)}/`),
-  )
-  const placed = await Promise.all(
-    maybe.map(async each => {
-      const path = await onDisk(root, each.path)
-      return path === null ? [] : [{ path, each }]
-    }),
-  )
-  return declarationOver(placed.flat(), directory)?.each ?? null
-}
 
 const missing = (condition: string, next: string, parameters: Json | null = null) =>
   ({ kind: 'missing', parameters, condition, next }) as const
@@ -102,7 +79,7 @@ export function conventionBrought(sources: ConventionSources): WorkspaceMemberPo
     const who = access(asker.principal, tenant.value)
     const here = await sources.conventions()?.read(who, { workspace: id.value, instance }, [])
     if (here?.kind !== 'read' || here.declared.kind !== 'read') return null
-    const over = await declaredOver(root, here.declared.directories, directory)
+    const over = await declaredOnDisk(root, here.declared.directories, directory)
     if (over?.standing.kind !== 'in-effect') return null
     const { convention, interpretation } = over.standing
     const { title, operations = [] } = interpretation

@@ -9,11 +9,13 @@ import {
   programSignature,
   renderToolResult,
   ToolCallError,
+  type CallFailure,
   type ToolSourceAnswer,
   type ToolSourceCall,
 } from '@omne-harness/tool-contract/provider'
 import { describe, expect, it } from 'vitest'
 import { guestEntrySource, type GuestEntryContext } from '../src/guest-entry-source.ts'
+import { programFailureOf } from '../src/program-failure.ts'
 
 function tenantOf(account: string): TenantId {
   const parsed = tenantCodec.parse(
@@ -193,25 +195,93 @@ describe('a tool of a plugin and the programs that call it', () => {
     ).toMatchObject({ failure: { reason: 'data: too-large' } })
   })
 
-  it('gives a program no value for blocks to look at: the call failed, and of a write that is not to be sent again', async () => {
-    const content = { content: [{ kind: 'text', text: 'two notes' }] }
-    const reading = made({ programmable: true, run: () => content })
-    expect(given(await reading.execute(call(false))).text).toBe('two notes')
-    expect(await failureOf(reading)).toMatchObject({
-      kind: 'fault',
-      what: expect.stringContaining('a program takes a value'),
-      effect: 'none',
+  it('gives the model and the person the content and the program the value beside it, and neither what is for the other', async () => {
+    const content = {
+      content: [{ kind: 'text', text: 'Two notes link to x.' }],
+      brief: '找到 2 篇',
+    }
+    const before = await made({ run: () => content }).execute(call(false))
+    const source = made({ programmable: true, run: () => ({ ...content, value: FOUND }) })
+    expect(await source.execute(call(false))).toEqual(before)
+    expect(await source.execute(call(true))).toEqual({
+      ...before,
+      data: expect.objectContaining({ kind: 'json', value: json(FOUND) }),
     })
-    const writing = made({ programmable: true, effect: 'write', run: () => content })
-    expect(await failureOf(writing)).toMatchObject({ kind: 'fault', effect: 'unknown' })
+    const closed = made({ run: () => ({ ...content, value: FOUND }) })
+    expect(await closed.execute(call(true))).toEqual(before)
+  })
+
+  it('takes null for a value, and what is no list of blocks for data as it is', async () => {
+    const content = [{ kind: 'text', text: 'None.' }]
+    const none = made({ programmable: true, run: () => ({ content, value: null }) })
+    expect(given(await none.execute(call(true))).data).toMatchObject({ value: { kind: 'null' } })
+    const data = { content: 'words', value: 1 }
+    const plain = given(await made({ programmable: true, run: () => data }).execute(call(true)))
+    expect(plain.text).toBe(`done vault__links\n${JSON.stringify(data)}`)
+    expect(plain.data).toMatchObject({ value: json(data) })
   })
 
   it.each([
-    ['yes', 'links: programmable is true or left out'],
-    [true, /links: programmable says that it returns one value, and modalities/u],
-  ])('refuses the source when programmable is %s and it carries images', (programmable, told) => {
-    expect(() => made({ programmable, modalities: ['image'] })).toThrow(told)
+    ['read', 'none'],
+    ['write', 'done'],
+  ])(
+    'fails for a program as a result when a tool that may %s gives content and no value',
+    async (effect, did) => {
+      const content = { content: [{ kind: 'text', text: 'two notes' }] }
+      const source = made({ programmable: true, effect, run: () => content })
+      expect(given(await source.execute(call(false))).text).toBe('two notes')
+      const error = await source.execute(call(true)).catch((thrown: unknown) => thrown)
+      expect(error).toBeInstanceOf(ToolCallError)
+      expect(error).toMatchObject({
+        failed: 'result',
+        failure: {
+          kind: 'fault',
+          what: 'it gave { content } to be looked at and no value for a program',
+          effect: did,
+        },
+      })
+    },
+  )
+
+  it('may carry images as well', async () => {
+    const definition = await definitionOf(
+      made({ programmable: true, modalities: ['image'] }, async () => true),
+    )
+    expect(definition.programmable).toBe(true)
+    expect(definition.kind === 'commands' && definition.commands[0]?.modalities).toEqual(['image'])
   })
+
+  it('is refused with any other word for programmable', () => {
+    expect(() => made({ programmable: 'yes' })).toThrow('links: programmable is true or left out')
+  })
+
+  it.each<[string, string, () => unknown, object]>([
+    ['throws', 'read', () => Promise.reject(new Error('no')), { kind: 'failed', effect: 'none' }],
+    [
+      'throws',
+      'write',
+      () => Promise.reject(new Error('no')),
+      { kind: 'failed', effect: 'unknown' },
+    ],
+    [
+      'says that another refused',
+      'read',
+      () => ({ failure: { kind: 'refused', by: 'the files', words: 'no' } }),
+      { kind: 'failed', effect: 'none' },
+    ],
+    [
+      'says that another refused',
+      'write',
+      () => ({ failure: { kind: 'refused', by: 'the files', words: 'no' } }),
+      { kind: 'failed', effect: 'unknown' },
+    ],
+  ])(
+    'that %s, being one to %s, tells a program whether anything was changed',
+    async (_, effect, run, told) => {
+      const failure = await failureOf(made({ programmable: true, effect, run }))
+      expect(programFailureOf(failure as CallFailure, 'said')).toEqual({ ...told, message: 'said' })
+    },
+  )
 
   it('opens the ports for the call as the host took it', async () => {
     const opened: Asked[] = []

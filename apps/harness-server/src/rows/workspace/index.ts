@@ -51,7 +51,7 @@ import { hostSetAside } from '../execution-host/offers.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createWorkspaceAuthority } from './authority.ts'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
-import { askedDirectoryPorts, withinAsked } from './asked-directory.ts'
+import { askedDirectoryPorts, boundByCall } from './asked-directory.ts'
 import { conventionPorts } from './conventions.ts'
 import { conventionsBlockOf, WORKSPACE_CONVENTIONS_BLOCK } from './conventions-block.ts'
 import { recipeBoxExemplar } from './exemplar.ts'
@@ -159,11 +159,9 @@ export const workspaceRow = defineRow({
     await provider.await()
     offerFileNews(ctx)
     const reach = pluginReachPorts(ctx, contents)
-    const filesPort = workspaceFilesPortEntry(reach)
-    const make = withinAsked(filesPort.item.make, askedDirectoryPorts(ctx, reach))
     ;(ctx.get(dynamisKey) as DynamisService).put([
       recipeBoxExemplar,
-      { ...filesPort, item: { ...filesPort.item, make } },
+      boundByCall(workspaceFilesPortEntry(reach), askedDirectoryPorts(ctx, reach)),
     ])
     // Whoever has a setting declares it; the assembly hands it to the independent settings point.
     ctx.plugin(

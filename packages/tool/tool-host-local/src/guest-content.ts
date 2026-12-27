@@ -45,17 +45,25 @@ export function modalitiesOf(name: string, given: unknown): readonly GuestModali
   return listed
 }
 
-type Content = Readonly<{ blocks: readonly unknown[]; beside: Readonly<{ brief?: string }> }>
+type Content = Readonly<{
+  blocks: readonly unknown[]
+  beside: Readonly<{ brief?: string }>
+  value: unknown
+}>
 
-/** The blocks a function gave when what it returned is { content }, or that and its brief, and nothing else; undefined for any other value. */
+/** The blocks a function gave when what it returned is { content }, with its brief and the value for a program when it gives them, and nothing else; undefined for any other value. */
 export function contentOf(value: unknown): Content | undefined {
   if (!isRecord(value) || !('content' in value)) return undefined
-  const { content, brief, ...others } = value
+  const { content, brief, value: forProgram, ...others } = value
   if (Object.keys(others).length > 0) return undefined
   const isBlocks = Array.isArray(content) && content.length > 0
-  if (!isBlocks && 'brief' in value) return undefined
+  if (!isBlocks && ('brief' in value || 'value' in value)) return undefined
   if (!isBlocks) throw new Error('its content is a list of at least one block')
-  return { blocks: content as readonly unknown[], beside: isToolBrief(brief) ? { brief } : {} }
+  return {
+    blocks: content as readonly unknown[],
+    beside: isToolBrief(brief) ? { brief } : {},
+    value: forProgram,
+  }
 }
 
 function judged(candidate: object, where: string, what: string): ToolMessageContentBlock {

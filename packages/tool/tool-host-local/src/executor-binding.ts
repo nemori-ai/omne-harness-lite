@@ -100,13 +100,17 @@ export type LocalToolBindingsInput<P, E, B extends ContentBlock> = Readonly<{
         arguments: unknown
         directoryVisits?: readonly ToolDirectoryVisit[] | undefined
         fileTouches?: ToolFileTouches | undefined
-        outcome:
-          | Readonly<{ kind: 'returned'; value: unknown }>
-          | Readonly<{ kind: 'failed'; failure: ProgramCallFailure }>
+        outcome: Readonly<{ kind: 'returned'; value: unknown }> | FailedOutcome
         closing: ReturnType<ToolExecutionScope['finish']>
         execution: LocalAuthorExecution
       }>,
   ): Reply<Final>
+}>
+
+type FailedOutcome = Readonly<{
+  kind: 'failed'
+  at?: 'result'
+  failure: ProgramCallFailure
 }>
 
 type SuspendedSegment = Readonly<{
@@ -173,7 +177,7 @@ function failureTold(
   { availability, command }: Pick<FixedToolRequest, 'availability' | 'command'>,
   { signal }: LocalAuthorExecution,
   error: unknown,
-): Readonly<{ kind: 'failed'; failure: ProgramCallFailure }> {
+): FailedOutcome {
   if (error instanceof ArgumentsRefused)
     return { kind: 'failed', failure: argumentsFailure(error.message) }
   const { name } = availability.definition
@@ -181,7 +185,8 @@ function failureTold(
   const thrown = signal.aborted ? stopped(subject) : faultOf(error)
   const failure = error instanceof ToolCallError ? error.failure : thrown
   const text = callFailureText(subject, failure)
-  return { kind: 'failed', failure: programFailureOf(failure, text) }
+  const at = error instanceof ToolCallError && error.failed === 'result' ? { at: error.failed } : {}
+  return { kind: 'failed', ...at, failure: programFailureOf(failure, text) }
 }
 
 function waitSchemasOf(contract: AuthorWait['contract']) {
