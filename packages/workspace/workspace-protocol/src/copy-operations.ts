@@ -127,7 +127,14 @@ export const copyOperations = {
     outcomes: {
       succeeded: none,
       'no-change': none,
-      invalid: refusedAs('closed', 'not-built', 'landing', 'no-session', 'not-in-copy'),
+      invalid: refusedAs(
+        'closed',
+        'not-built',
+        'landing',
+        'round-running',
+        'no-session',
+        'not-in-copy',
+      ),
       conflict: none,
     },
   },

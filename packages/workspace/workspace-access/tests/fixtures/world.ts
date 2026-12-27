@@ -173,6 +173,7 @@ export function world() {
     files: createFiles({ instances, contents, writes }),
     record: recording,
     conventions: { read: saying('read'), declare: saying('declared'), fate: saying('fate') },
+    copies: null,
   }
   const state = {
     login: 'acting' as LoginAnswer,
@@ -194,6 +195,7 @@ export function world() {
       subscribe: ({ instance }, listener) =>
         state.listens ? news.subscribe(instance, listener) : undefined,
     },
+    copyChanges: () => undefined,
   })
   const context = {
     principal: {} as LoginIdentity,

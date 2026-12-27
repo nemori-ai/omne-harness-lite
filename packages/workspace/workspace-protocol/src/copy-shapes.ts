@@ -151,7 +151,7 @@ const ofCopy = {
   startedAtMs: { rule: count },
   changedAtMs: { rule: count },
 } as const
-/** `session`: the one its line of work goes on in now; null while that cannot be told. */
+/** `session`: the one its line of work goes on in now; null while that cannot be told. `callId`: the call it was dispatched by, by the name the history of `dispatchedBy` has for it; null where none is known. `mayDiscard`: whoever asks may discard it, and bring it back. */
 export const copy = oneOf(
   object({
     kind: kind('own'),
@@ -164,6 +164,7 @@ export const copy = oneOf(
         object({
           session: { rule: text },
           dispatchedBy: { rule: nullable(text) },
+          callId: { rule: nullable(text) },
           isArchived: { rule: boolean },
         }),
       ),
@@ -188,6 +189,7 @@ export const copy = oneOf(
       ),
     },
     keptUntilMs: { rule: nullable(count) },
+    mayDiscard: { rule: boolean },
   }),
 )
 
@@ -224,10 +226,19 @@ export const copyLooked = object({
 })
 
 const toward = { rule: literal('out', 'in') } as const
-/** `untilMs`: it can be undone, or done again, until then; null: no more. `waitsFor`: who is written first. `entangled`: what came later hangs together with it, and `moved` were through before that was met. */
+/** `untilMs`: it can be undone, or done again, until then; null: no more. `couldNot`: it was last asked to go the other way, and nothing of it did. `waitsFor`: who is written first. `entangled`: what came later hangs together with it, and `moved` were through before that was met. */
+const couldNot = {
+  rule: object({ toward, atMs: { rule: count }, why: { rule: stop } }),
+  optional: true,
+} as const
 const landingStanding = oneOf(
-  object({ kind: kind('in'), untilMs: { rule: nullable(count) } }),
-  object({ kind: kind('out'), atMs: { rule: count }, untilMs: { rule: nullable(count) } }),
+  object({ kind: kind('in'), untilMs: { rule: nullable(count) }, couldNot }),
+  object({
+    kind: kind('out'),
+    atMs: { rule: count },
+    untilMs: { rule: nullable(count) },
+    couldNot,
+  }),
   object({ kind: kind('going'), toward, waitsFor: { rule: nullable(whose) } }),
   object({
     kind: kind('entangled'),

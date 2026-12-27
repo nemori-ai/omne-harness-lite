@@ -42,9 +42,11 @@ const availability = oneOf(
   object({ kind: kind('unavailable'), reason: { rule: text } }),
   object({ kind: kind('unknown') }),
 )
+/** `copyOf`: the instance it is a copy of; it is made and closed by the system, and is no place to choose. */
 const instance = object({
   instance: { rule: text },
   address: { rule: text },
+  copyOf: { rule: text, optional: true, since: 5 },
   availability: { rule: availability },
 })
 const view = object({ ...summaryFields, instances: { rule: array(instance) } })
@@ -64,6 +66,17 @@ const changes = <const F extends Fields>(fields: F) => ({
 })
 const onTarget = changes({ ...changeFields, target: { rule: tenant } })
 const onSelf = changes(changeFields)
+/** `copies`: those that keep it from being done; `name` is null where one is the work of another participant. */
+const notDestroyed = ruleCodec(
+  object({
+    reason: { rule: text },
+    copies: {
+      rule: array(object({ copy: { rule: text }, name: { rule: nullable(string) } })),
+      optional: true,
+      since: 5,
+    },
+  }),
+)
 const onInstance = changes({ ...changeFields, instance: { rule: text } })
 const claimedInstance = ruleCodec(
   object({
@@ -410,7 +423,10 @@ export const workspaceProtocol = defineProtocol({
     'query-remove': onTarget.query,
     leave: onSelf.change,
     'query-leave': onSelf.query,
-    destroy: onSelf.change,
+    destroy: {
+      ...onSelf.change,
+      outcomes: { ...onSelf.change.outcomes, invalid: notDestroyed },
+    },
     'query-destroy': onSelf.query,
     'list-files': ofFiles(
       { after: { rule: string, optional: true }, limit: { rule: count, optional: true } },

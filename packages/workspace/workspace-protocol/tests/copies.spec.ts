@@ -70,7 +70,7 @@ const own = {
   name: '运费',
   directory: '/copies/wsc_1',
   stage: STAGES[3],
-  session: { session: 'ses_2', dispatchedBy: 'ses_1', isArchived: false },
+  session: { session: 'ses_2', dispatchedBy: 'ses_1', callId: 'call_1', isArchived: false },
   marks: [
     { kind: 'took', atMs: 3, files, by: [named], notTaken: [clash] },
     { kind: 'sent-back', atMs: 4, why: 'clashing' },

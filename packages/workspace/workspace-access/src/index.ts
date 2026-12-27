@@ -1,3 +1,11 @@
 export { createWorkspaceContribution } from './contribution.ts'
 export type { WorkspaceContributionInput } from './prepare.ts'
-export type { WorkspaceFaces, WorkspaceFileChanges, WorkspacePrincipals } from './ports.ts'
+export type {
+  CopyLines,
+  LineNow,
+  WorkspaceCopyChanges,
+  WorkspaceCopyFaces,
+  WorkspaceFaces,
+  WorkspaceFileChanges,
+  WorkspacePrincipals,
+} from './ports.ts'
