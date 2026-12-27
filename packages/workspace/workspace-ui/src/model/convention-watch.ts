@@ -27,12 +27,22 @@ function firstOfTwo(): (move: Move, side: Side) => boolean {
 /** What happens in one directory of an instance, by the names it has there. A move is told once, whether it is heard as
  * it is made or found in the record after the connection was lost. */
 export function watchDirectory(
-  { watch, trails }: Readonly<{ watch: WatchInstance; trails: FileTrails }>,
+  {
+    watch,
+    trails,
+    settled,
+  }: Readonly<{
+    watch: WatchInstance
+    trails: FileTrails
+    /** Waited for when it is not known what changed: moves that nobody told of may be found, and are told first. */
+    settled: () => Promise<void>
+  }>,
   at: WatchedInstance,
   directory: string,
   { changed, moved }: ConventionListener,
 ): () => void {
   let known = trails.count(at)
+  let isOver = false
   const isFirst = firstOfTwo()
   const isAround = (path: string): boolean => isIn(directory, path)
 
@@ -57,7 +67,10 @@ export function watchDirectory(
   })
   const stopWatch = watch(at, {
     heard(change) {
-      if (change === null) return changed(null)
+      if (change === null)
+        return void settled().finally(() => {
+          if (!isOver) changed(null)
+        })
       for (const move of change.moved) if (isFirst(move, 'heard')) tellMove(move)
       if (change.files.some(isAround)) return changed(null)
       const paths = change.files.flatMap(path => nameIn(directory, path) ?? [])
@@ -66,6 +79,7 @@ export function watchDirectory(
     behind: () => undefined,
   })
   return () => {
+    isOver = true
     stopTrails()
     stopWatch()
   }

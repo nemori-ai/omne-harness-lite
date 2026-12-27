@@ -82,7 +82,11 @@ export class FileTrails {
     const isKnown = this.since(at, 0).some(
       step => step.kind === 'moved' && step.from === from && step.to === to && !step.isPast,
     )
-    if (isKnown) return
+    if (!isKnown) this.found(at, { from, to })
+  }
+
+  /** The file is there now. A record of it, if one comes, is the same move. */
+  found(at: WatchedInstance, { from, to }: Move): void {
     const key = keyOf(at)
     this.#ahead.set(key, [...(this.#ahead.get(key) ?? []), { from, to }])
     this.#add(at, [{ kind: 'moved', from, to, name: crypto.randomUUID(), isPast: false }])

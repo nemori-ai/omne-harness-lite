@@ -405,7 +405,7 @@ describe('what happens in one directory', () => {
   function hearing(directory = 'docs') {
     const world = here(VAULT, { directory })
     const told: unknown[] = []
-    const stop = watchDirectory(world, AT, directory, {
+    const stop = watchDirectory({ ...world, settled: async () => undefined }, AT, directory, {
       changed: paths => void told.push(paths),
       moved: (from, to) => void told.push(`${from} → ${String(to)}`),
     })

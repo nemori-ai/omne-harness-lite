@@ -392,3 +392,144 @@ describe('what is no reason to take a draft from its file', () => {
     expect(drafts.words()).toEqual(['a.ts: my words in a.ts'])
   })
 })
+
+describe('a file that a command or another program moved', () => {
+  it('is followed by its tab, with what is typed in it, and nothing says that it is gone', async () => {
+    const { fake, heard, typed, drafts } = await setup({ 'a.ts': 'a', 'b.ts': 'b' })
+    const tab = await typed('a.ts')
+    fake.slip('a.ts', 'lib/other.ts')
+    await heard()
+    expect(tab.source.identity).toBe(identity('lib/other.ts'))
+    expect(tab.source.facts().doubt).toBeUndefined()
+    expect(drafts.words()).toEqual(['lib/other.ts: my words in a.ts'])
+  })
+
+  it.each(['before', 'after'] as const)(
+    'and whose move is recorded only %s it was found, keeps its tab and its words: it is one move',
+    async when => {
+      const { fake, does, heard, typed, drafts } = await setup({ 'a.ts': 'a' })
+      const tab = await typed('a.ts')
+      const record = () => fake.unheard('agent', moved('a.ts', 'b.ts'))
+      fake.slip('a.ts', 'b.ts')
+      if (when === 'before') fake.meanwhile('seek-file', record)
+      await heard()
+      if (when === 'after') record()
+      does.write('c.ts', 'c')
+      await heard()
+      expect(tab.source.identity).toBe(identity('b.ts'))
+      expect(drafts.words()).toEqual(['b.ts: my words in a.ts'])
+    },
+  )
+
+  it('is followed again when it goes back, and goes there once more', async () => {
+    const { fake, heard, typed } = await setup({ 'a.ts': 'a' })
+    const tab = await typed('a.ts')
+    for (const [from, to] of [
+      ['a.ts', 'b.ts'],
+      ['b.ts', 'a.ts'],
+      ['a.ts', 'b.ts'],
+    ] as const) {
+      fake.slip(from, to)
+      await heard()
+      expect(tab.source.identity).toBe(identity(to))
+    }
+  })
+
+  it('with its directory is followed by every tab and every draft in it', async () => {
+    const drafts = draftsHere('src/c.ts')
+    const { fake, heard, openHere, shown } = await setup(
+      { 'src/a.ts': 'a', 'src/b.ts': 'b', 'src/c.ts': 'c' },
+      { drafts },
+    )
+    await openHere('src/a.ts')
+    const one = drafts.tab(shown.at(-1)!)
+    await openHere('src/b.ts')
+    const two = drafts.tab(shown.at(-1)!)
+    act(() => drafts.type(two.source.identity, 'typed'))
+    await opens(row('src'))
+    fake.slip('src', 'lib')
+    await heard()
+    expect([one, two].map(({ source }) => source.identity)).toEqual([
+      identity('lib/a.ts'),
+      identity('lib/b.ts'),
+    ])
+    expect(drafts.words().toSorted()).toEqual(['lib/b.ts: typed', 'lib/c.ts: src/c.ts'])
+  })
+
+  it('while the connection was lost is followed once it is back', async () => {
+    const { fake, typed } = await setup({ 'a.ts': 'a' })
+    const tab = await typed('a.ts')
+    act(() => fake.offline(true))
+    fake.slip('a.ts', 'b.ts')
+    await idle()
+    fake.offline(false)
+    await vi.waitFor(() => expect(tab.source.identity).toBe(identity('b.ts')), 5_000)
+  })
+
+  it('while the application was closed is found by the draft that was left, and opened where it is', async () => {
+    const device = new Map<string, string>()
+    const store = () => ({
+      getItem: (key: string) => device.get(key) ?? null,
+      setItem: (key: string, value: string) => void device.set(key, value),
+    })
+    const { fake, typed } = await setup({ 'a.ts': 'a' }, { store })
+    ;(await typed('a.ts')).close()
+    await idle()
+    cleanup()
+    fake.slip('a.ts', 'b.ts')
+    fake.write('a.ts', 'another')
+    fake.remove('a.ts')
+    const late = draftsHere()
+    const { openHere, shown } = await setup({}, { drafts: late, store, fake })
+    act(() => late.type(identity('a.ts'), 'my words in a.ts'))
+    expect(await openHere('a.ts')).toEqual({ kind: 'opened' })
+    expect(shown.at(-1)!.identity).toBe(identity('b.ts'))
+    expect(late.words()).toEqual(['b.ts: my words in a.ts'])
+  })
+
+  it.each(['open', 'left'] as const)(
+    'keeps its words when another is put where it was in the same moment: %s',
+    async how => {
+      const { fake, heard, openHere, shown, typed, drafts } = await setup({ 'a.ts': 'a' })
+      const tab = await typed('a.ts')
+      if (how === 'left') tab.close()
+      fake.slip('a.ts', 'b.ts')
+      fake.write('a.ts', 'another')
+      await heard()
+      if (how === 'left') await openHere('a.ts')
+      expect(drafts.words()).toEqual(['b.ts: my words in a.ts'])
+      if (how === 'open') expect(tab.source.identity).toBe(identity('b.ts'))
+      else expect(await textOf(shown.at(-1)!)).toBe('another')
+    },
+  )
+
+  it('is said to be gone when it is found nowhere, and is followed later if there was only no time to look', async () => {
+    const drafts = draftsHere('b.ts')
+    const { fake, heard, typed } = await setup(
+      { 'a.ts': 'a', 'b.ts': 'b', 'c.ts': 'c' },
+      { drafts },
+    )
+    const tab = await typed('a.ts')
+    fake.tooLargeToSeek(true)
+    fake.slip('a.ts', 'far/a.ts')
+    fake.slip('b.ts', 'far/b.ts')
+    await heard()
+    expect(tab.source.facts().doubt).toBe('这个文件不在了，看到的是它最后的样子。')
+    expect(rows()).toContainEqual(['b.ts', true, '文件没了，草稿还在'])
+    fake.tooLargeToSeek(false)
+    await heard()
+    expect(tab.source.identity).toBe(identity('far/a.ts'))
+    expect(drafts.words().toSorted()).toEqual(['far/a.ts: my words in a.ts', 'far/b.ts: b.ts'])
+  })
+
+  it('is not followed to a copy that holds the same, once the first is removed', async () => {
+    const { fake, heard, typed, drafts } = await setup({ 'a.ts': 'a' })
+    const tab = await typed('a.ts')
+    fake.write('copy.ts', 'a')
+    fake.remove('a.ts')
+    await heard()
+    expect(tab.source.identity).toBe(identity('a.ts'))
+    expect(tab.source.facts().doubt).toBe('这个文件不在了，看到的是它最后的样子。')
+    expect(drafts.words()).toEqual(['a.ts: my words in a.ts'])
+  })
+})
