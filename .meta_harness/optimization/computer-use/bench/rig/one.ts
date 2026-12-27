@@ -10,6 +10,8 @@ import { runOf, type History } from '../src/record.ts'
 import type { Seen } from '../src/seen.ts'
 
 const IN_GUEST = join(import.meta.dirname, 'in-guest')
+/** Where the meter is found in a guest. */
+const NEAR = 4398
 
 async function watched<T>(
   guest: Guest,
@@ -89,10 +91,27 @@ export async function does(
   if (typeof hands === 'object' && hands.before !== undefined)
     await guest.must(hands.before, { seconds: 180 })
   const start = await laid(guest, task, from)
-  for (const name of ['to-meter.mjs', 'kept.mjs', 'omne.mjs', 'hands.mjs', 'bridge.mjs'])
+  for (const name of [
+    'to-meter.mjs',
+    'kept.mjs',
+    'omne.mjs',
+    'hands.mjs',
+    'bridge.mjs',
+    'relay.mjs',
+  ])
     await guest.put(join(IN_GUEST, name), `bench/${name}`)
+  const { hostname, port } = new URL(meter.url)
+  await guest.must(
+    `nohup sudo -n "$(whence -p node)" ~/bench/relay.mjs ${String(NEAR)} ${hostname} ${port} > ~/bench/relay.log 2>&1 < /dev/null & sleep 1`,
+  )
   const { minutes, ask: words } = task
-  const asked = { words, minutes, model, meter: meter.url, token: meter.opens(run) }
+  const asked = {
+    words,
+    minutes,
+    model,
+    meter: `http://127.0.0.1:${String(NEAR)}`,
+    token: meter.opens(run),
+  }
   const input = JSON.stringify({
     ...asked,
     ...(effort && { effort }),
