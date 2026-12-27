@@ -16,6 +16,7 @@ it('root entry exports the local start coordinator, the host clock, the registry
     'GUEST_TOOL_CATEGORY',
     'GUEST_TOOL_GATE',
     'GUEST_TOOL_GATES',
+    'GUEST_TOOL_PROGRAM_CALLS',
     'SOURCE_ENTRY_SETTINGS',
     'START_COORDINATOR_OWNER',
     'START_GUARDS_DOMAIN_KEY',
