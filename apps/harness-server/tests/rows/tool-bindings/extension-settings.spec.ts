@@ -114,6 +114,22 @@ describe('the settings of a held asset, for one call of OmneExtensions', () => {
     expect(asked).toEqual([['list', { principal: PRINCIPAL, tenant: TENANT, asset: DOCS }]])
   })
 
+  it('gives one that is declared to be for a person as such, unless the organization holds it anyway', async () => {
+    const byPerson = VIEWS.map(view =>
+      view.kind === 'ordinary' ? { ...view, byPerson: true as const } : view,
+    )
+    const { settings } = world({
+      acting: { list: async () => byPerson, write: async () => ({ kind: 'denied' }) },
+    })
+    const rows = (await settings.list(DOCS)) as readonly { writable?: string }[]
+    expect(rows.map(({ writable }) => writable)).toEqual([
+      'by-person',
+      'locked',
+      undefined,
+      undefined,
+    ])
+  })
+
   it('asks after one secret at a time, however many secrets the asset declares', async () => {
     const many = Array.from({ length: 6 }, (_, index) => ({
       ...head(`secret-${String(index)}`, `秘密 ${String(index)}`),

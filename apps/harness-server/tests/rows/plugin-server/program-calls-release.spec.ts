@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 import { listedEntry } from '../../../src/entry/tool-entry-sources.ts'
-import { command, direct as sent, plannedModel } from '../../support/planned-model.ts'
+import { command, direct as sent, extensions, plannedModel } from '../../support/planned-model.ts'
 import { onReleaseTree } from '../../support/release-tree.ts'
 import { letProgramsCall, vaultPluginRuns } from '../../support/vault-plugin.ts'
 import { registeredProject } from '../../support/workspaces.ts'
@@ -56,6 +56,13 @@ it(
         step(command('Tools', 'inspect', { name: TOOL, command: 'run' }, 'read its usage')),
       )
       expect(usage).toContain('after a person turns on 许可程序调用它的工具')
+
+      const itself = { id: 'c-1', category: 'plugin', name: 'obsidian-vault' }
+      const turnsItOn = { ...itself, item: 'tools.program-calls', value: true }
+      expect(await settled(step(extensions('configure', turnsItOn)))).toContain(
+        'it is for a person to set, on the settings page',
+      )
+      expect(await said()).toContain(refusal)
 
       await letProgramsCall(tree, true)
       expect(await said()).toContain(

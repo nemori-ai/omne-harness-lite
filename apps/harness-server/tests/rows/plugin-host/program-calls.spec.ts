@@ -44,7 +44,7 @@ describe('the setting that lets programs call the tools of a plugin', () => {
     expect(items.map(({ id }) => id)).toEqual([ITEM, 'invoke'])
     expect(items[0]).toMatchObject({
       category: 'preference',
-      presentation: { title: '许可程序调用它的工具' },
+      presentation: { title: '许可程序调用它的工具', byPerson: true },
       valueSchema: { type: 'boolean' },
       default: { kind: 'value', value: false },
     })

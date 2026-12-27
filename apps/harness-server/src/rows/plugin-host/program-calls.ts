@@ -32,7 +32,7 @@ function withItem(own: Settings | null, name: string): Settings {
         id,
         groupId: GROUP,
         category: 'preference',
-        presentation: { ...presentation, adoption: 'next-read' },
+        presentation: { ...presentation, adoption: 'next-read', byPerson: true },
         valueSchema: { type: 'boolean' },
         default: { kind: 'value', value: false },
         merge: 'override',

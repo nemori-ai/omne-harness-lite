@@ -12,6 +12,8 @@ import { domainProtocols } from '../src/shared/protocols.ts'
 
 const nameOf = ({ name, major }: ProtocolContract) => `${name}/v${String(major)}`
 const FOR_A_PERSON = [
+  'assets/v1/clear-setting',
+  'assets/v1/set-setting',
   'drbs/v2/adjust',
   'drbs/v2/attach',
   'drbs/v2/detach',

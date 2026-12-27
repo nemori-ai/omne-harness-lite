@@ -28,6 +28,8 @@ export const SettingPresentationSchema = z.strictObject({
   adoption: z.enum(['next-read', 'next-boundary', 'reload', 'creation']),
   localizationKey: SettingsIdSchema.optional(),
   unit: text.optional(),
+  /** What it opens is a person's own to open: it is read by everybody, and no agent writes it. */
+  byPerson: z.literal(true).optional(),
   enumLabels: z
     .array(z.strictObject({ value: z.json(), title: text, description: text }))
     .max(256)

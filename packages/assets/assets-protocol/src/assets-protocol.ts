@@ -522,6 +522,7 @@ export const assetsProtocol = defineProtocol({
       identity: 'login',
       effect: 'commit',
       limit: 'small',
+      byPerson: true,
       body: ruleCodec(object({ ...writeTarget, value: { rule: settingInput } })),
       outcomes: {
         succeeded: written,
@@ -536,6 +537,7 @@ export const assetsProtocol = defineProtocol({
       identity: 'login',
       effect: 'commit',
       limit: 'small',
+      byPerson: true,
       body: ruleCodec(
         object({ ...writeTarget, target: { rule: text, optional: true, since: 13 } }),
       ),

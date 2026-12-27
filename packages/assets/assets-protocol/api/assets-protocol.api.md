@@ -3910,6 +3910,7 @@ export declare const assetsProtocol: {
             readonly identity: "login";
             readonly effect: "commit";
             readonly limit: "small";
+            readonly byPerson: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly expectedRevision: string;
                 readonly item: string;
@@ -3957,6 +3958,7 @@ export declare const assetsProtocol: {
             readonly identity: "login";
             readonly effect: "commit";
             readonly limit: "small";
+            readonly byPerson: true;
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly expectedRevision: string;
                 readonly item: string;

@@ -88,6 +88,7 @@ export type SettingView = Readonly<{
         editable: Editable
         enumLabels?: readonly Readonly<{ value: SettingJson; title: string; description: string }>[]
         unit?: string
+        byPerson?: true
       }>
     | (Readonly<{ kind: 'permission' }> &
         Omit<PermissionItemView, 'title' | 'purpose' | 'appliesAt'>)
@@ -360,8 +361,9 @@ function ordinaryViewOf(entry: Entry, head: ViewHead, declaration: ViewDeclarati
   }
 }
 
-function presentationOf({ enumLabels, unit }: SettingItem['presentation']) {
+function presentationOf({ enumLabels, unit, byPerson }: SettingItem['presentation']) {
   return {
+    ...(byPerson === undefined ? {} : { byPerson }),
     ...(enumLabels === undefined ? {} : { enumLabels: enumLabels.map(label => ({ ...label })) }),
     ...(unit === undefined ? {} : { unit }),
   }

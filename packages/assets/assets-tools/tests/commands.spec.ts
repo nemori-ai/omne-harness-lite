@@ -1113,6 +1113,22 @@ describe('configure', () => {
     expect(w.settings.written).toEqual([])
   })
 
+  it('one that is for a person to set is read and never written, neither set nor cleared', async () => {
+    const { w, s } = configuring()
+    const found = DOCS_SETTINGS.find(one => one.item === 'program-calls')!
+    w.settings.items.set('note/docs', [{ ...found, writable: 'by-person' } as typeof found])
+    const why =
+      'program-calls cannot be written here: it is for a person to set, on the settings page'
+    expect(await s.text('settings', DOCS)).toContain(
+      'it is for a person to set, on the settings page',
+    )
+    for (const change of [{ value: true }, { clear: true }])
+      expect(
+        await s.failure('configure', { id: 'c9', ...DOCS, item: 'program-calls', ...change }),
+      ).toContain(why)
+    expect(w.settings.written).toEqual([])
+  })
+
   it.each([
     ['neither a value nor clear', {}],
     ['both a value and clear', { value: true, clear: true }],
