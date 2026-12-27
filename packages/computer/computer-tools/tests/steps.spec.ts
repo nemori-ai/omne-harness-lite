@@ -140,6 +140,13 @@ describe('the steps of an act', () => {
     [{ key: 'Enter' }, 'return', []],
     [{ key: 'Backspace' }, 'delete', []],
     [{ key: 'ArrowLeft' }, 'left', []],
+    [{ key: 'uparrow' }, 'up', []],
+    [{ key: 'PgUp' }, 'page-up', []],
+    [{ key: 'pgdn' }, 'page-down', []],
+    [{ key: 'SpaceBar' }, 'space', []],
+    [{ key: 'cmd+minus' }, '-', ['cmd']],
+    [{ key: 'left-arrows' }, 'left-arrows', []],
+    [{ key: ' cmd++ ' }, '+', ['cmd']],
     [{ key: 'left_arrow' }, 'left', []],
     [{ key: 'Page Up' }, 'page-up', []],
     [{ key: 'cmd++' }, '+', ['cmd']],
@@ -196,6 +203,16 @@ describe('the steps of an act', () => {
     ],
     [{ do: 'wait', until: 'appears' }, expect.stringContaining('needs text')],
     [{ do: 'wait', text: 'x', seconds: 31 }, 'wait seconds is at most 30'],
+    [{ do: 'wait', until: 'still', seconds: 0 }, 'wait seconds is at most 30'],
+    [{ do: 'wait', until: 'still', seconds: 'x' }, 'wait seconds is at most 30'],
+    [{ do: 'click', on: 'w:a', seconds: 'x' }, expect.stringContaining('up to 10')],
+    [{ do: 'scroll', pages: 0 }, 'scroll pages is 1 to 20'],
+    [{ do: 'scroll', pages: 'x' }, 'scroll pages is 1 to 20'],
+    [{ do: 'drag', from: 'w:a', to: 'w:b', via: 'x' }, expect.stringContaining('1 to 200')],
+    [
+      { do: 'drag', from: 'w:a', to: 'w:b', via: [[1, 2], 'w:c'] },
+      expect.stringContaining('1 to 200'),
+    ],
     [{ do: 'wait', until: 'ready' }, 'wait until is one of appears, gone, still'],
     [{ do: 'click', on: 'w:a', seconds: 11 }, expect.stringContaining('up to 10')],
     [{ do: 'press', key: 'a', seconds: 0 }, expect.stringContaining('up to 10')],
@@ -222,6 +239,27 @@ describe('the steps of an act', () => {
     const said = read({ do: 'press', key: 'a' }, step)
     expect(said).toMatch(/^step 2: /u)
     expect((said as string).slice('step 2: '.length)).toEqual(why)
+  })
+
+  it('take as much as they say that they take, and no more', () => {
+    const via = (count: number) => Array.from({ length: count }, () => [1, 2])
+    const drag = (count: number) => read({ do: 'drag', from: 'w:a', to: 'w:b', via: via(count) })
+    expect(drag(200)).toMatchObject([{ via: via(200) }])
+    expect(drag(201)).toContain('1 to 200')
+    expect(read({ do: 'scroll', pages: 20 })).toMatchObject([{ pages: 20 }])
+    expect(read({ do: 'press', key: 'a', seconds: 10 })).toMatchObject([{ seconds: 10 }])
+  })
+
+  it.each([
+    ['key', 'press'],
+    ['double_click', 'times 2'],
+    ['triple_click', 'times 3'],
+    ['long_press', 'seconds'],
+    ['right_click', 'menu'],
+    ['move', 'hover'],
+    ['sleep', 'wait'],
+  ])('that other tools call %s are named here', (does, named) => {
+    expect((read({ do: does }) as string).split('; ')[1]).toContain(named)
   })
 
   it('are no fewer than one and no more than twenty', () => {
