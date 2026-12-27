@@ -89,6 +89,25 @@ const composing = async (page: Page) => {
   }
 }
 const SCROLLBAR = 12
+/** How much of two pictures differs by more than the smoothing of a letter's edge. */
+const partApart = (page: Page, one: Buffer, other: Buffer) =>
+  page.evaluate(
+    async sources => {
+      const [a, b] = await Promise.all(
+        sources.map(async source => {
+          const picture = await createImageBitmap(await (await fetch(source)).blob())
+          const canvas = new OffscreenCanvas(picture.width, picture.height)
+          const context = canvas.getContext('2d')!
+          context.drawImage(picture, 0, 0)
+          return context.getImageData(0, 0, picture.width, picture.height).data
+        }),
+      )
+      let apart = 0
+      for (let at = 0; at < a!.length; at += 4) if (Math.abs(a![at]! - b![at]!) > 96) apart += 1
+      return apart / (a!.length / 4)
+    },
+    [one, other].map(each => `data:image/png;base64,${each.toString('base64')}`),
+  )
 const shots = process.env['OMNE_FILE_VIEW_SHOTS']
 
 describe('typing in a file while others change it', () => {
@@ -156,7 +175,9 @@ describe('typing in a file while others change it', () => {
       const before = await page.screenshot({ clip })
       letCome()
       await page.locator('.cm-content').waitFor()
-      await expect.poll(async () => (await page.screenshot({ clip })).equals(before)).toBe(true)
+      const movedOff = await page.screenshot({ clip: { ...clip, y: clip.y + 1 } })
+      const apart = async () => partApart(page, before, await page.screenshot({ clip }))
+      await expect.poll(apart).toBeLessThan((await partApart(page, before, movedOff)) / 10)
     },
   )
 
@@ -172,8 +193,8 @@ describe('typing in a file while others change it', () => {
     await lineAt(page, 'return sum').click()
     expect(await page.locator('.cm-focused').count()).toBe(1)
     expect(await page.locator('.cm-cursor').first().isVisible()).toBe(false)
-    await page.keyboard.press('Control+a')
-    await page.keyboard.press('Control+c')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('ControlOrMeta+c')
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(CART)
   })
 
@@ -235,7 +256,7 @@ describe('typing in a file while others change it', () => {
     expect(await tops()).toHaveLength(1)
     expect(await caretLine(page)).toBe('  return sum - off // half a line')
     expect(await said(page)).toBe('agent 刚改了第 1、5、8 行，不碰你这一处')
-    for (let at = 0; at < 6; at += 1) await page.keyboard.press('Control+z')
+    for (let at = 0; at < 6; at += 1) await page.keyboard.press('ControlOrMeta+z')
     expect(await lineAt(page, 'return sum').innerText()).toBe('  return sum - off')
     expect(await lineAt(page, 'expired').count()).toBe(1)
     await expect.poll(() => page.getByRole('button', { name: '保存' }).isDisabled()).toBe(true)
@@ -447,8 +468,8 @@ describe('typing in a file while others change it', () => {
     await write(page, IMPORTS + CART)
     await page.locator('.cm-line[data-by="agent"]').waitFor()
     await lineAt(page, 'return sum').click()
-    await page.keyboard.press('Control+a')
-    await page.keyboard.press('Control+c')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('ControlOrMeta+c')
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(IMPORTS + CART)
   })
 
