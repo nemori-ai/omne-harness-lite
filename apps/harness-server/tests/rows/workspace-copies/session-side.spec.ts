@@ -1,4 +1,4 @@
-import type { SessionId, WorkSent } from '@omne-harness/session-contract'
+import type { WorkSent } from '@omne-harness/session-contract'
 import {
   instanceId,
   landingId,
