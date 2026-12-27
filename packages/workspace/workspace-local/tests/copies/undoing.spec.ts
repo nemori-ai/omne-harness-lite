@@ -191,6 +191,12 @@ describe('one that landed is taken out again', () => {
     expect(await standingOf(id)).not.toHaveProperty('notThere')
     await moved(id)
     expect(await standingOf(id)).toMatchObject({ notThere: { count: 1, first: ['src/fee.ts'] } })
+
+    await moved(id, 'in')
+    await put(root, { 'src/fee.ts': 'another one by now\n' })
+    await moved(id)
+    expect(await standingOf(id)).toMatchObject({ notThere: { count: 1, first: ['src/fee.ts'] } })
+    expect(await filesOf(root)).toMatchObject({ 'src/fee.ts': 'another one by now\n' })
   })
 
   it.each([2, 4, 6, 8])(

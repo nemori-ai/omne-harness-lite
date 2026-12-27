@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { chmod, readFile, rm } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createCopies } from '@omne-harness/workspace'
 import type { InstanceAt, TakenEarly } from '@omne-harness/workspace-contract'
 import { linesOf } from './lines.ts'
 import { smallShop, withLine, type SmallShop } from './small-shop.ts'
@@ -191,7 +192,6 @@ it.each(['takes it in again', 'lands'])(
         return contents.write(...asked)
       },
     }
-    const { createCopies } = await import('@omne-harness/workspace')
     const first = createCopies({ ...here.deps, contents: dying })
     expect(await first.takeIn(ALICE, line('fee'), fee.copy, never)).toMatchObject({
       kind: 'unavailable',
@@ -243,3 +243,24 @@ describe('what came in while its agent worked, once it lands', () => {
     expect(await shop.lines.land('fee', at)).toMatchObject({ end: { kind: 'landed' } })
   })
 })
+
+it.each(['take-in', 'took-in'] as const)(
+  'what came in is told though the process stops right after %s is on record',
+  async last => {
+    await written({ 'src/coupon.ts': 'coupon\n' })
+    const { store } = here.deps
+    const dying: typeof store = {
+      ...store,
+      async onCopies(script, command) {
+        const answer = await store.onCopies(script, command)
+        if (script === last) throw new Error('dead')
+        return answer
+      },
+    }
+    const first = createCopies({ ...here.deps, store: dying })
+    expect((await first.takeIn(ALICE, line('fee'), fee.copy, never)).kind).toBe('unavailable')
+    await take()
+    expect(await changesIn()).toEqual([{ by: 'coupon', files: ['src/coupon.ts'] }])
+    expect(await filesOf(fee.directory)).toMatchObject({ 'src/coupon.ts': 'coupon\n' })
+  },
+)

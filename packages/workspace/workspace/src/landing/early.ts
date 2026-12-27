@@ -166,11 +166,11 @@ export function createEarly(deps: EarlyDeps, places: Places) {
     const landing = { checkpoints, copy: record, line, inCopy }
     const { base, came } = await takeIn(deps, landing, taking)
     const brought = broughtByNow(taking, came)
+    if (brought !== null) await tellOfTaking(deps, landing, taking, came)
     await countedFrom({ copy: record, checkpoints }, base, async () => {
       const took = { copy, from: record.origin.base, base, brought, atMs: deps.now() }
       committed(await store.onCopies('took-in', took))
     })
-    if (brought !== null) await tellOfTaking(deps, landing, taking, came)
     await checkpoints.release(line)
     return { record: readIn(await store.copy(copy)) ?? record, brought }
   }

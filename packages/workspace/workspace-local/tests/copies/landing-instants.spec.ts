@@ -52,6 +52,27 @@ describe('what a person writes in the instant of the write to the source is neve
     expect((await filesOf(root))[CART]).toBe(BOTH)
   })
 
+  it.each(Array.from({ length: 22 }, (_, nth) => nth + 1))(
+    'and what no merge brings together with what they wrote after it is told, though it stops at %i',
+    async nth => {
+      await put(fee.directory, { [CART]: withLine(2, 'fee') })
+      shop.inInstantOf(CART, withLine(8, 'a person'))
+      here.disk.hooks.after = async instant => {
+        if (instant.path !== CART || !instant.file.startsWith(root)) return
+        delete here.disk.hooks.after
+        await put(root, { [CART]: withLine(8, 'the same person, later', withLine(2, 'fee')) })
+      }
+      await lines.finish('fee', 'one')
+      await lines.work(at, dyingAt(here, nth).landings)
+      await lines.work(at)
+      const { copies } = await lines.finish('fee', 'one')
+      const both = await Promise.all([root, fee.directory].map(filesOf))
+      const isThere = both.some(files => /^a person$/mu.test(files[CART]!))
+      const isTold = JSON.stringify(copies[0]?.finished).includes('"putAside":"kept-1"')
+      expect([nth, isThere || isTold]).toEqual([nth, true])
+    },
+  )
+
   it('when it went into what the system had put there and took back', async () => {
     await put(fee.directory, DONE)
     let isDone = false

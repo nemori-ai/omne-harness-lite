@@ -135,6 +135,8 @@ export type Taking = Readonly<{
   sinceMs?: number
   brought: Brought | null
   notTaken?: readonly ClashMet[]
+  /** What was set aside and goes into no file any more: it is let go once this is on record, which tells of it. */
+  apart?: readonly string[]
 }>
 
 export type LandingSpent = Readonly<{
