@@ -482,7 +482,11 @@ describe('creating the session of a dispatch', () => {
 
   it.each([
     ['a refusal', failure('archived'), { kind: 'failed', detail: 'archived' }],
-    ['a denial', failure('denied'), { kind: 'failed', detail: 'denied' }],
+    [
+      'a denial, given before it is looked whether it was made,',
+      failure('denied'),
+      { kind: 'unknown' },
+    ],
     [
       'an invalid creation',
       { failure: { kind: 'invalid', field: 'creation.relation', reason: 'depth' } },

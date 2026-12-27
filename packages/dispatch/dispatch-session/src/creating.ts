@@ -75,7 +75,6 @@ const madeBefore = (failure: SessionFailure): boolean => failure.kind === 'confl
 /** Session denies who asks before it looks, so an earlier creation can still be on its way. Its other refusals come after one that was on its way. */
 const IS_OPEN_REFUSAL = new Set<SessionFailure['kind']>([...UNSETTLED, 'denied'])
 
-/** An archive of an archived session is refused as invalid on the intent, and for nothing else. */
 const isPutAway = (answer: Called<unknown>): boolean =>
   answer !== 'unknown' &&
   ('ok' in answer || (answer.failure.kind === 'invalid' && answer.failure.field === 'intent'))
@@ -197,7 +196,7 @@ export function createCreating(
       )
       if (answer === 'unknown') return { kind: 'unknown' }
       if ('ok' in answer || madeBefore(answer.failure)) return { kind: 'created' }
-      return UNSETTLED.has(answer.failure.kind)
+      return IS_OPEN_REFUSAL.has(answer.failure.kind)
         ? { kind: 'unknown' }
         : { kind: 'failed', detail: detailOf(answer.failure) }
     },
