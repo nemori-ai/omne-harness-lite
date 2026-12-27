@@ -1,12 +1,20 @@
 // One guest for one task: made from a base, thrown away after it. Nothing of this machine is shared with it.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
-import { createReadStream, createWriteStream } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const TART = process.env['COMPUTER_BENCH_TART'] ?? 'tart'
 const tart = (...args: readonly string[]) => spawnSync(TART, args, { encoding: 'utf8' })
 
 export type Ran = Readonly<{ status: number | null; out: string; err: string }>
+
+/** Now and then what was run is over and the line to the guest stays open: so it says itself that it is. */
+const LINGERS_MS = 1_000
+const TAIL = 32
+const OVER = '=== over: '
+const saysOver = (script: string): string =>
+  `(\n${script}\n)\nover=$?; print -r -- "${OVER}$over"; exit $over`
+const OVER_AT_THE_END = new RegExp(`${OVER}(\\d+)\\n$`, 'u')
 
 const NOT_REACHED = 'Failed to connect to the VM using its control socket'
 
@@ -55,17 +63,27 @@ export class Guest {
   }
 
   /** As whoever is logged in there. What takes longer than it may is ended here, and is told by no status. */
-  run(script: string, { input = '', seconds = 120 } = {}): Promise<Ran> {
+  run(
+    script: string,
+    { input = '', seconds = 120 }: Readonly<{ input?: string | Buffer; seconds?: number }> = {},
+  ): Promise<Ran> {
     return this.#reached(async () => {
-      const at = this.#starts(script)
+      const at = this.#starts(saysOver(script))
       let out = ''
-      at.stdout!.on('data', chunk => (out += String(chunk)))
-      const over = setTimeout(() => at.kill('SIGKILL'), seconds * 1_000)
+      at.stdout!.on('data', chunk => {
+        out += String(chunk)
+        if (OVER_AT_THE_END.test(out.slice(-TAIL)))
+          setTimeout(() => at.kill('SIGKILL'), LINGERS_MS).unref()
+      })
+      const late = setTimeout(() => at.kill('SIGKILL'), seconds * 1_000)
       at.stdin!.on('error', () => undefined)
       at.stdin!.end(input)
       const { status, err } = await ended(at)
-      clearTimeout(over)
-      return { status, out, err }
+      clearTimeout(late)
+      const over = OVER_AT_THE_END.exec(out.slice(-TAIL))
+      return over === null
+        ? { status, out, err }
+        : { status: Number(over[1]), out: out.slice(0, -over[0].length), err }
     })
   }
 
@@ -90,24 +108,14 @@ export class Guest {
   }
 
   /** `to` is a path in the home of whoever is logged in. */
-  put(file: string, to: string): Promise<void> {
-    const script = `mkdir -p "$(dirname ~/${quoted(to)})" && cat > ~/${quoted(to)}`
-    return this.#streams(script, at => createReadStream(file).pipe(at.stdin!))
+  async put(file: string, to: string): Promise<void> {
+    const place = `~/${quoted(to)}`
+    const input = readFileSync(file)
+    await this.must(`mkdir -p "$(dirname ${place})" && cat > ${place}`, { input, seconds: 300 })
   }
-  takes(script: string, file: string): Promise<void> {
-    return this.#streams(script, at => {
-      at.stdin!.end()
-      at.stdout!.pipe(createWriteStream(file))
-    })
-  }
-  async #streams(script: string, joins: (at: ChildProcess) => void): Promise<void> {
-    const { status, err } = await this.#reached(async () => {
-      const at = this.#starts(script)
-      at.stdin!.on('error', () => undefined)
-      joins(at)
-      return { out: '', ...(await ended(at)) }
-    })
-    if (status !== 0) throw new Error(err || `ended with ${String(status)}`)
+  async takes(script: string, file: string): Promise<void> {
+    const said = await this.must(`(${script}) | base64`, { seconds: 300 })
+    writeFileSync(file, Buffer.from(said, 'base64'))
   }
 
   /** The address of this machine as the guest sees it. */
