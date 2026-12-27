@@ -1904,6 +1904,14 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }
+  /* The session the hits under it are of: a quiet line at the inner edge of the rows, a block above it. */
+  .omne-search-session {
+    margin: var(--omne-space-block) 0 var(--spacing);
+    padding-inline: calc(var(--spacing) * 2);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    font-weight: var(--omne-weight-strong);
+  }
   /* A row fills the column, as in the list column, where the rows stand in a stretched column. */
   .omne-search-hits > li {
     display: flex;

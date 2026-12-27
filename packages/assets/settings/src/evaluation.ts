@@ -52,6 +52,7 @@ function evaluateItem(
     lockedBy: null,
     suppressed: [],
   }
+  if (item.presentation.retired !== undefined) return resolution
   for (const entry of sources) {
     const assignment = entry.values.find(candidate => candidate.itemId === item.id)
     if (!assignment) continue

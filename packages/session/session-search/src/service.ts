@@ -34,6 +34,7 @@ export type HistorySearchPage = Readonly<{
   next: string | null
   complete: boolean
   incomplete: Incomplete | null
+  unplaced: number
 }>
 
 export type HistorySearchFailure =
@@ -132,9 +133,9 @@ export function createHistorySearch<P>(deps: HistorySearchDeps<P>): HistorySearc
     const next = found.ok.next === null ? null : await deps.seal.seal(input.tenant, found.ok.next)
     if (found.ok.next !== null && next === null)
       return unavailable('the cursor cannot be sealed now')
-    const { complete, incomplete } = found.ok
+    const { complete, incomplete, unplaced } = found.ok
     const hits = found.ok.hits.filter(hit => allowed.has(hit.session))
-    return succeed({ hits, next, complete, incomplete })
+    return succeed({ hits, next, complete, incomplete, unplaced })
   }
 
   async function gated(tenant: TenantId, run: () => HistorySearchReply): HistorySearchReply {

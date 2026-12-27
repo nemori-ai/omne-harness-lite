@@ -1,12 +1,14 @@
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { loadPacked, loadPinned, pack } from './pack.ts'
+import { loadPacked, pack, pinnedAt } from './pack.ts'
 import type { Sets } from './audit.ts'
+import { madeIn, standingsOf, type Standing } from './standing.ts'
 
 const TOPIC = join(import.meta.dirname, '..', '..')
 const USAGE = `usage:
   bench pack --authored <directory> --out <directory> --version <name>   write the packed sets and their manifest
-  bench verify [--data <directory>] [--checkout <directory>]              read the data back and check every task`
+  bench verify [--data <directory>] [--checkout <directory>]              read the data back and check every task
+  bench tasks [--data <directory>] [--checkout <directory>]               what became of every public task we take`
 
 const countsOf = (sets: Sets): string =>
   Object.entries(sets)
@@ -15,6 +17,17 @@ const countsOf = (sets: Sets): string =>
       return `${name} ${String(rows.length)} (${[...splits].map(([split, own]) => `${split} ${String(own.length)}`).join(', ')})`
     })
     .join('\n')
+
+/** Held-out tasks are counted and never named: whoever tunes the product reads this. */
+function listed(standings: readonly Standing[]): string {
+  const shown = standings
+    .filter(({ split }) => split !== 'holdout')
+    .map(({ id, stands, why }) => `${id}\t${stands}${why && `: ${why}`}`)
+  const counts = [
+    ...Map.groupBy(standings, one => `${one.set} ${one.split} ${one.source}: ${one.stands}`),
+  ].map(([what, own]) => `${what} ${String(own.length)}`)
+  return [...shown, '', ...counts].join('\n')
+}
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -27,22 +40,30 @@ const { positionals, values } = parseArgs({
   },
 })
 
-if (positionals[0] === 'pack' && values.authored && values.out && values.version) {
-  pack(values.authored, values.out, values.version)
-  console.log(countsOf(loadPacked(values.out)))
-} else if (positionals[0] === 'verify') {
-  const checkout =
+const pinned = (): string =>
+  pinnedAt(
+    join(TOPIC, 'data-pin.json'),
     values.checkout ??
-    process.env['OMNE_BENCHMARKS_DIR'] ??
-    join(TOPIC, '..', '..', '..', '..', 'omne-harness-benchmarks')
-  console.log(
-    countsOf(
-      values.data === undefined
-        ? loadPinned(join(TOPIC, 'data-pin.json'), checkout)
-        : loadPacked(values.data),
-    ),
+      process.env['OMNE_BENCHMARKS_DIR'] ??
+      join(TOPIC, '..', '..', '..', '..', 'omne-harness-benchmarks'),
   )
-} else {
+const verbs: Readonly<Record<string, () => void>> = {
+  pack() {
+    const { authored, out, version } = values
+    if (authored === undefined || out === undefined || version === undefined) return usage()
+    pack(authored, out, version)
+    console.log(countsOf(loadPacked(out)))
+  },
+  verify: () => console.log(countsOf(loadPacked(values.data ?? pinned()))),
+  tasks() {
+    const data = values.data ?? pinned()
+    const standings = standingsOf(loadPacked(data), madeIn(data))
+    console.log(listed(standings))
+    if (standings.some(({ stands }) => stands.startsWith('not'))) process.exitCode = 1
+  },
+}
+function usage(): void {
   console.error(USAGE)
   process.exitCode = 2
 }
+;(verbs[positionals[0] ?? ''] ?? usage)()

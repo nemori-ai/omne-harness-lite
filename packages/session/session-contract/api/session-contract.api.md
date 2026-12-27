@@ -113,6 +113,7 @@
 - `FreezeVerdict` · `values.d.ts`
 - `GoingOn` · `segment.d.ts`
 - `GuardCommand` · `ports.d.ts`
+- `HANDOFF_LIMIT` · `handoff-count.d.ts`
 - `HandoffBaton` · `values.d.ts`
 - `HeardChange` · `others-changes.d.ts`
 - `HeardFile` · `others-changes.d.ts`
@@ -218,6 +219,7 @@
 - `ProducerFact` · `faces.d.ts`
 - `ProducerRef` · `values.d.ts`
 - `RELATIONS_TO_REFERENCE` · `directory-relation.d.ts`
+- `RUNTIME_CONTEXT_EVIDENCE_OWNER` · `values.d.ts`
 - `RecoveryTask` · `values.d.ts`
 - `ReduceResult` · `judgments.d.ts`
 - `RelatedSession` · `standing.d.ts`
@@ -373,6 +375,7 @@
 - `SessionWork` · `faces.d.ts`
 - `SessionWorkEntryIndex` · `work-entry-values.d.ts`
 - `SessionWorkPrincipals` · `ports.d.ts`
+- `SettingName` · `session-settings.d.ts`
 - `SettledCallLookup` · `call-settlement.d.ts`
 - `SettledExecution` · `history-values.d.ts`
 - `SettledMentions` · `mentions.d.ts`
@@ -429,6 +432,7 @@
 - `advanceAnswerOf` · `start-answer.d.ts`
 - `archiveCollapse` · `call-control.d.ts`
 - `atDeepestLayer` · `standing.d.ts`
+- `atHandoffLimit` · `handoff-limit.d.ts`
 - `attachedChangeOperation` · `attached-change.d.ts`
 - `attachedWorkspaces` · `workspace-selection.d.ts`
 - `backgroundCallView` · `background-calls.d.ts`
@@ -491,6 +495,7 @@
 - `forkPointText` · `fork.d.ts`
 - `forkRowOf` · `fork-settled.d.ts`
 - `handedGraphProblem` · `loop-selection.d.ts`
+- `handoffsSoFar` · `handoff-count.d.ts`
 - `handsOff` · `segment.d.ts`
 - `heardPlaceOf` · `others-changes.d.ts`
 - `heldBack` · `intake.d.ts`
@@ -590,6 +595,7 @@
 - `sessionInputBytes` · `intake.d.ts`
 - `sessionIntakeLimits` · `intake.d.ts`
 - `sessionModesBlock` · `block.d.ts`
+- `settingItem` · `session-settings.d.ts`
 - `settleMentions` · `mentions.d.ts`
 - `settledAt` · `fork-settled.d.ts`
 - `shortCallId` · `background-calls.d.ts`
@@ -601,6 +607,7 @@
 - `summarizeModelProvenance` · `model-provenance.d.ts`
 - `takeBackFacts` · `take-back.d.ts`
 - `takeBackOf` · `take-back.d.ts`
+- `threadSetting` · `session-settings.d.ts`
 - `touchedSince` · `touched-files.d.ts`
 - `uninterpretedCalls` · `uninterpreted-calls.d.ts`
 - `waitingCalls` · `intake-reads.d.ts`
@@ -2157,6 +2164,9 @@ export type SessionEntry = Readonly<{
     calledFor: CompactionEnded['calledFor'];
     reason: string;
 }> | Readonly<{
+    kind: 'session.handoff-limit-reached';
+    handoffs: number;
+}> | Readonly<{
     kind: 'session.opened';
     ordinal: number;
     after: RunId;
@@ -2604,6 +2614,7 @@ export interface SessionWork<P> {
         ended: CompactionEnded;
         completion: DurableEvidence;
     }>): Reply<CommitReceipt>;
+    noteHandoffLimit(input: Mutation<P>): Reply<CommitReceipt>;
     completeExternalConsumption(input: Mutation<P> & Readonly<{
         expected: SessionRevision;
         qualification: DurableEvidence;
@@ -3081,6 +3092,30 @@ export declare function validateInterpretationEntry(snapshot: WorkSnapshot, entr
 export declare function validateReplayHistory(snapshot: WorkSnapshot, entries: readonly SessionEntry[], rows: readonly HistoryEntry[], reads?: SessionHistoryReads): ReadonlyMap<string, RunId>;
 ```
 
+## 声明文件 `handoff-count.d.ts`
+
+```ts
+import type { WorkSnapshot } from './values.ts';
+export declare const HANDOFF_LIMIT = 5;
+type Counted = Pick<WorkSnapshot, 'segment'>;
+export declare const handoffsSoFar: (snapshot: Counted) => number;
+export declare const handedOffEnough: (snapshot: Counted) => boolean;
+export {};
+```
+
+## 声明文件 `handoff-limit.d.ts`
+
+```ts
+import { mayHandOff } from './compaction-request.ts';
+import type { Decision } from './judgments.ts';
+import type { SessionCommand } from './ports.ts';
+import type { WorkSnapshot } from './values.ts';
+export declare const atHandoffLimit: (snapshot: Parameters<typeof mayHandOff>[0] & Pick<WorkSnapshot, 'segment'>) => boolean;
+export declare function decideHandoffLimit(snapshot: WorkSnapshot, { input }: Extract<SessionCommand, {
+    kind: 'noteHandoffLimit';
+}>): Decision;
+```
+
 ## 声明文件 `history-validation.d.ts`
 
 ```ts
@@ -3300,6 +3335,9 @@ export { decide, commandDigest, runIdOf } from './decide.ts';
 export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldOperation, type IngressLookup, } from './decide-withdrawal.ts';
 export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts';
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
+export { settingItem, threadSetting, type SettingName } from './session-settings.ts';
+export { atHandoffLimit } from './handoff-limit.ts';
+export { HANDOFF_LIMIT, handoffsSoFar } from './handoff-count.ts';
 export { segmentOf, inSegment, handsOff, NO_SUCH_SEGMENT, segmentRefusal } from './segment.ts';
 export type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts';
 export { isGoesOnInput } from './changeover.ts';
@@ -3329,6 +3367,7 @@ export { digestSessionLog, executionReadThrough } from './log-interpretation.ts'
 export { decideControlConsequences, type SessionControlDecisionInput, type SessionControlEvidence, type SessionControlOrigin, type SessionControlRecordEvidence, type SessionControlSettlement, type SessionControlStage, } from './control-normalization.ts';
 export { isDeferredFact, type SessionFactKind } from './history-values.ts';
 export type { ResidentAdoption, ResidentSegment, ResidentSegmentSource, RunExecution, ContextScopeBinding, } from './values.ts';
+export { RUNTIME_CONTEXT_EVIDENCE_OWNER } from './values.ts';
 export { INITIALIZATION_PROTOCOL, initializationCommandInput, recordedInput, } from './initialization-schema.ts';
 export type { InitialAdoption, InitializationAdoption, InitializationGuardFacts, InitializationGuardResult, InitializationConsequence, InitializationState, InitializationFactReference, } from './initialization-schema.ts';
 export { initializationRegistrationCommit } from './initialization-plan.ts';
@@ -4542,6 +4581,10 @@ export type SessionOperationElements = Readonly<{
     first: InputId;
     reason: string;
 }> | Readonly<{
+    kind: 'handoff-limit';
+    session: SessionId;
+    ordinal: number;
+}> | Readonly<{
     kind: 'participation';
     execution: string;
     operation: string;
@@ -4982,7 +5025,7 @@ export type SessionBlockDeclaration = Readonly<{
     consumers: readonly ('model' | 'coordinator')[];
     schema: Adoption;
 }>;
-export type MutationName = 'addTodo' | 'removeTodo' | 'markTodoComplete' | 'accept' | 'withdrawInput' | 'takeBackInput' | 'startRun' | 'claim' | 'reload' | 'recordMessage' | 'preserveResult' | 'completeConsumption' | 'completeExternalConsumption' | 'bindExternalCall' | 'commitDerived' | 'release' | 'control' | 'finishRun' | 'create' | 'completeInitialization' | 'change' | 'setResident' | 'recordCommand' | 'requestCompaction' | 'startCompaction' | 'endCompaction' | 'configureAutoArchive' | 'considerAutoArchive' | 'recordIdle' | 'interrupt' | 'cancelRun' | 'stopCall' | 'retryRun' | 'freeze' | 'receive';
+export type MutationName = 'addTodo' | 'removeTodo' | 'markTodoComplete' | 'accept' | 'withdrawInput' | 'takeBackInput' | 'startRun' | 'claim' | 'reload' | 'recordMessage' | 'preserveResult' | 'completeConsumption' | 'completeExternalConsumption' | 'bindExternalCall' | 'commitDerived' | 'release' | 'control' | 'finishRun' | 'create' | 'completeInitialization' | 'change' | 'setResident' | 'recordCommand' | 'requestCompaction' | 'startCompaction' | 'endCompaction' | 'noteHandoffLimit' | 'configureAutoArchive' | 'considerAutoArchive' | 'recordIdle' | 'interrupt' | 'cancelRun' | 'stopCall' | 'retryRun' | 'freeze' | 'receive';
 export type Mutations = Pick<SessionWork<never> & SessionManagement<never> & SessionReconciliation<never>, MutationName>;
 export type SessionCommand = {
     readonly [K in MutationName]: Readonly<{
@@ -5341,8 +5384,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:8618f3a7fd7212f16b94fc08247c882151aa92b1ee8b67456c33021048bb788b";
-export declare const SESSION_RELEASE_DIGEST = "sha256:8618f3a7fd7212f16b94fc08247c882151aa92b1ee8b67456c33021048bb788b";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:abc45e8351731720cfe22fd35dc29e230600aa24db3b8e6940ce90d764667d85";
+export declare const SESSION_RELEASE_DIGEST = "sha256:abc45e8351731720cfe22fd35dc29e230600aa24db3b8e6940ce90d764667d85";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5457,7 +5500,7 @@ export declare function segmentRefusal(asked: Readonly<{
 }>): ReturnType<typeof wrongSegment> | null;
 export declare const handsOff: (snapshot: Pick<WorkSnapshot, 'run' | 'handedOff'>) => boolean;
 export declare function workOf(snapshot: Pick<WorkSnapshot, 'run' | 'goingOn'>, run: RunId): RunId | 'not-started';
-type SessionField = 'segment' | 'adoptsAnew' | 'handedOff' | 'frozen' | 'definition' | 'residents' | 'residentKeys' | 'segments' | 'run' | 'executions' | 'handed' | 'taken' | 'unanswered' | 'deliveredTail' | 'takenBack' | 'waiting' | 'callWaits' | 'unansweredCalls' | 'compactionRequest' | 'consumptions' | 'callRegistrations' | 'workEntryIndex' | 'controls' | 'unresolved' | 'backgroundPlaceholders' | 'entriesProgress' | 'historyIndex' | 'touchedFiles' | 'heardPlaces' | 'workspaceVisits' | 'workspaceVisit';
+type SessionField = 'segment' | 'adoptsAnew' | 'handedOff' | 'limitTold' | 'frozen' | 'definition' | 'residents' | 'residentKeys' | 'segments' | 'run' | 'executions' | 'handed' | 'taken' | 'unanswered' | 'deliveredTail' | 'takenBack' | 'waiting' | 'callWaits' | 'unansweredCalls' | 'compactionRequest' | 'consumptions' | 'callRegistrations' | 'workEntryIndex' | 'controls' | 'unresolved' | 'backgroundPlaceholders' | 'entriesProgress' | 'historyIndex' | 'touchedFiles' | 'heardPlaces' | 'workspaceVisits' | 'workspaceVisit';
 type ThreadField = 'tenant' | 'session' | 'revision' | 'interpreter' | 'source' | 'lifecycle' | 'execution' | 'declarations' | 'permissions' | 'authorizations' | 'revisions' | 'pending' | 'creation' | 'tasks' | 'idle' | 'todos' | 'relation' | 'tree' | 'attendance' | 'resident' | 'children' | 'autoArchive' | 'awaitingPerson' | 'goingOn' | 'spokenTitle' | 'backgroundCalls' | 'backgroundOrdinal' | 'uncountedInputs' | 'quietInputs' | 'deferredInputs' | 'liveFrames' | 'releasedScopes' | 'contextScopes' | 'contextRecords' | 'workspaceBackgroundVisits' | 'changes' | 'initialization';
 type Same<A, B> = [
     A
@@ -5492,6 +5535,19 @@ export declare function standsAlready(snapshot: Pick<WorkSnapshot, 'creation' | 
 }>): boolean;
 export declare function placeText(place: SessionPlace): string;
 export declare function parsePlace(text: string): SessionPlace | null;
+```
+
+## 声明文件 `session-settings.d.ts`
+
+```ts
+import type { WorkSnapshot } from './values.ts';
+export type SettingName = Readonly<{
+    providerId: string;
+    definitionId: string;
+    itemId: string;
+}>;
+export declare const settingItem: ({ providerId, definitionId, itemId }: SettingName) => string;
+export declare function threadSetting(snapshot: Pick<WorkSnapshot, 'changes'>, name: SettingName): unknown;
 ```
 
 ## 声明文件 `session-validation.d.ts`
@@ -6442,6 +6498,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         segment?: import("./segment.ts").SessionSegment;
         adoptsAnew?: true;
         handedOff?: import("./segment.ts").SavedHandoff;
+        limitTold?: true;
         goingOn?: import("./segment.ts").GoingOn;
         spokenTitle?: string;
         backgroundPlaceholders?: readonly import("./identity.ts").ConsumptionId[];
@@ -7100,6 +7157,7 @@ export type ModelProvenance = Readonly<{
     key: string;
     blocks: readonly string[];
 }>;
+export declare const RUNTIME_CONTEXT_EVIDENCE_OWNER = "runtime-context";
 export type DerivedMessage = Readonly<{
     kind: 'model-projection';
     epoch: string;
@@ -7412,6 +7470,7 @@ export type WorkSnapshot = Readonly<{
     segment?: SessionSegment;
     adoptsAnew?: true;
     handedOff?: SavedHandoff;
+    limitTold?: true;
     goingOn?: GoingOn;
     spokenTitle?: string;
     backgroundPlaceholders?: readonly ConsumptionId[];

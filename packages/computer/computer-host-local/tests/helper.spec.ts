@@ -1,8 +1,16 @@
 import { existsSync } from 'node:fs'
+import { connect } from 'node:net'
 import { dirname } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { afterEach, describe, expect, it } from 'vitest'
-import { Helper, HelperFailed, HelperLate, HelperLost, launchBySystem } from '../src/index.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  Helper,
+  HelperFailed,
+  HelperLate,
+  HelperLost,
+  launchBySystem,
+  PROTOCOL,
+} from '../src/index.ts'
 import { played, type Play } from './support.ts'
 
 const open: Helper[] = []
@@ -148,5 +156,20 @@ describe('the helper', () => {
     await expect(failing.ask('x', {}, 100)).rejects.toThrow(HelperLost)
     await expect(failing.ask('x', {}, 100)).rejects.toThrow(HelperLost)
     expect(places.map(place => existsSync(place))).toEqual([false, false])
+  })
+
+  it('lets go of one that came by half, and does not keep it beside the next', async () => {
+    const ended: string[] = []
+    const half = new Helper({
+      readyMs: 50,
+      async launch(path, token) {
+        const socket = connect(path)
+        socket.on('close', () => ended.push('closed'))
+        socket.write(`${JSON.stringify({ event: 'ready', token, protocol: PROTOCOL })}\n`)
+      },
+    })
+    await expect(half.ask('x', {}, 100)).rejects.toThrow('it did not come')
+    await vi.waitFor(() => expect(ended).toEqual(['closed']), 1_000)
+    expect(half.here).toBe(false)
   })
 })

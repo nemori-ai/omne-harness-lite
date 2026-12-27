@@ -2,9 +2,14 @@ import {
   settingsSourceIdentities,
   type IndependentTarget,
   type SettingDefinitions,
+  type SettingsTarget,
 } from '@omne-harness/settings'
 import type { createStandaloneSettingsOwner } from '@omne-harness/settings-local'
 import { canonicalDigest } from '@omne-harness/tool'
+import {
+  releaseRebaseAssignments,
+  type ReleaseSettingsMaintenance,
+} from './tool-settings-rebase.ts'
 
 export const INDEPENDENT_SETTINGS_CONFIGURATION = {
   destination: 'harness.governance.independent-settings',
@@ -14,6 +19,13 @@ const OWNER = 'harness.independent-settings'
 
 export type IndependentGroupState = 'ready' | 'unavailable'
 type Owner = Pick<ReturnType<typeof createStandaloneSettingsOwner>, 'readTarget' | 'mutate'>
+type Found = Extract<Awaited<ReturnType<Owner['readTarget']>>, { kind: 'found' }>
+export type IndependentTargetsInput = Readonly<{
+  owner: Owner
+  tenantRef: string
+  releaseSettings: Pick<ReleaseSettingsMaintenance<SettingsTarget>, 'rebase'>
+  warn(message: string): void
+}>
 
 export function independentTarget(
   definition: Pick<SettingDefinitions, 'providerId' | 'definitionId'>,
@@ -47,51 +59,90 @@ function sourceLayout(tenantRef: string) {
   ]
 }
 
+const namesOf = (definition: SettingDefinitions) =>
+  `${definition.providerId}/${definition.definitionId}`
+
+/** What was set under the definition before the one in force goes on where it means the same. */
+async function carryOver(
+  { releaseSettings, tenantRef, warn }: IndependentTargetsInput,
+  definition: SettingDefinitions,
+  before: SettingDefinitions,
+): Promise<IndependentGroupState> {
+  let lost: readonly string[] = []
+  const digest = independentDefinitionRef(before).digest
+  const rebased = await releaseSettings.rebase(
+    independentTarget(definition, tenantRef),
+    (stored, next) => {
+      if (stored.definitionRef.digest !== digest) return undefined
+      const assignments = releaseRebaseAssignments(before, stored.state, next)
+      lost = assignments.flatMap(each => (each.disposition === 'discard' ? [each.itemId] : []))
+      return assignments
+    },
+  )
+  if (rebased.kind === 'rebased' && lost.length > 0)
+    warn(
+      `the independent settings ${namesOf(definition)} in tenant ${tenantRef} were moved to their new declaration without what was set of ${lost.join(', ')}: it takes them no more`,
+    )
+  return rebased.kind === 'rebased' || rebased.kind === 'current' ? 'ready' : 'unavailable'
+}
+
+const sameContent = (one: unknown, other: unknown) =>
+  canonicalDigest(one) === canonicalDigest(other)
+
 async function provisionOne(
-  owner: Owner,
-  tenantRef: string,
+  input: IndependentTargetsInput,
   definition: SettingDefinitions,
 ): Promise<IndependentGroupState> {
+  const { owner, tenantRef } = input
   const target = independentTarget(definition, tenantRef)
-  const observe = async (): Promise<IndependentGroupState | undefined> => {
+  const layout = sourceLayout(tenantRef)
+  const provision = (expectedRevision: number | null) => {
+    const command = {
+      kind: 'provision' as const,
+      expectedRevision,
+      record: {
+        publicationRef: null,
+        target,
+        definition,
+        sources: layout,
+        grants: [{ sourceId: 'tenant', actions: ['set' as const, 'clear' as const] }],
+      },
+    }
+    return owner.mutate({ ...command, operationId: canonicalDigest({ owner: OWNER, command }) })
+  }
+  const usable = ({ retired, projection }: Found) =>
+    !retired && sameContent(settingsSourceIdentities(projection.sources), layout)
+
+  // Two commits move a target: the definition, then what was set under the one before. A process that is gone between
+  // them leaves the one before in the record, so the next one ends the move before it begins another.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     const current = await owner.readTarget(target)
-    if (current.kind === 'not_found') return undefined
-    if (current.kind === 'rejected' || current.retired) return 'unavailable'
-    const same =
-      canonicalDigest(settingsSourceIdentities(current.projection.sources)) ===
-        canonicalDigest(sourceLayout(tenantRef)) &&
-      canonicalDigest(current.projection.definition) === canonicalDigest(definition)
-    return same ? 'ready' : 'unavailable'
+    if (current.kind === 'rejected') return 'unavailable'
+    if (current.kind === 'found') {
+      if (!usable(current)) return 'unavailable'
+      const held = current.projection.definition
+      if (current.before !== undefined) {
+        const carried = await carryOver(input, held, current.before)
+        if (carried !== 'ready') return carried
+      }
+      if (sameContent(held, definition)) return 'ready'
+    }
+    const written = await provision(
+      current.kind === 'found' ? current.projection.ownerRevision : null,
+    )
+    if (written.kind === 'rejected' && written.reason !== 'revision_conflict') return 'unavailable'
   }
-  const seen = await observe()
-  if (seen !== undefined) return seen
-  const command = {
-    kind: 'provision' as const,
-    expectedRevision: null,
-    record: {
-      publicationRef: null,
-      target,
-      definition,
-      sources: sourceLayout(tenantRef),
-      grants: [{ sourceId: 'tenant', actions: ['set' as const, 'clear' as const] }],
-    },
-  }
-  const result = await owner.mutate({
-    ...command,
-    operationId: canonicalDigest({ owner: OWNER, command }),
-  })
-  if (result.kind === 'rejected' && result.reason !== 'revision_conflict') return 'unavailable'
-  return (await observe()) ?? 'unavailable'
+  return 'unavailable'
 }
 
 /** Opens a tenant's independent targets group by group; one opening per declaration is in flight. */
-export function independentTargetsOf(owner: Owner, tenantRef: string) {
+export function independentTargetsOf(input: IndependentTargetsInput) {
   const ready = new Set<string>()
   const opening = new Map<string, Promise<IndependentGroupState>>()
   const open = (identity: string, definition: SettingDefinitions) => {
     const known = opening.get(identity)
     if (known !== undefined) return known
-    const started = provisionOne(owner, tenantRef, definition)
+    const started = provisionOne(input, definition)
       .catch(() => 'unavailable' as const)
       .then(state => {
         opening.delete(identity)

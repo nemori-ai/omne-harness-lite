@@ -5,12 +5,13 @@ import {
   ANY,
   compileQuery,
   createJudge,
+  createJudges,
   documentRow,
-  documentsOf,
+  documentOf,
+  MODEL_MARKER,
   kindMarker,
-  matchEntry,
+  judgeWith,
   planAdmits,
-  visibilityMarker,
   type CompiledQuery,
   type GramPlan,
   type SearchQuery,
@@ -57,7 +58,7 @@ describe('the plan of a query: what the index is asked for', () => {
       literals(['受理']),
       { kind: 'short', prefix: '受理' },
     ],
-    ['one code point: nothing to narrow with', literals(['理']), ANY],
+    ['one code point: what begins with it', literals(['理']), { kind: 'short', prefix: '理' }],
     [
       'several literals: all of them',
       literals(['abc', '受理']),
@@ -65,7 +66,7 @@ describe('the plan of a query: what the index is asked for', () => {
     ],
     [
       'a literal that cannot narrow drops out of a conjunction',
-      literals(['abc', 'x']),
+      literals(['abc', '\u0002']),
       gram('abc'),
     ],
     ['an astral code point counts as one', literals(['a😀b']), gram('a😀b')],
@@ -125,16 +126,17 @@ describe('the plan of a query: what the index is asked for', () => {
   })
 
   it('finds the first of several literals, and refuses a window only when both ends are given', () => {
-    const entry = entryOf('message.user', [{ text: 'bb then aa' }])
     const query = compiled(queryOf({ content: literals(['aa', 'bb']) }))
-    expect(matchEntry(query, entry)?.span).toEqual({ start: 0, end: 2 })
+    expect(query.matches('bb then aa')).toEqual({ start: 0, end: 2 })
     expect(typeof compileQuery(queryOf({ content: literals(['abc']), from: 9 }), LIMITS)).toBe(
       'object',
     )
     expect(typeof compileQuery(queryOf({ content: literals(['abc']), to: 0 }), LIMITS)).toBe(
       'object',
     )
-    expect(contentPlan(regex('(foo|x)baz', true))).toEqual(gram('baz'))
+    expect(contentPlan(regex('(foo|x)baz', true))).toEqual(
+      all(one(gram('foo'), { kind: 'short', prefix: 'x' }), gram('baz')),
+    )
   })
 
   it('adds the filters as markers: the kinds asked for, and model-readable only when asked', () => {
@@ -152,8 +154,8 @@ describe('the plan of a query: what the index is asked for', () => {
     )
     expect(
       compiled(queryOf({ content, kinds: ['message.user'], modelReadable: 'only' })).plan,
-    ).toEqual(all(gram('abc'), gram(kindMarker('message.user')), gram(visibilityMarker('model'))))
-    expect(compiled(queryOf({ content: literals(['x']), kinds: everyKind })).plan).toEqual(ANY)
+    ).toEqual(all(gram('abc'), gram(kindMarker('message.user')), gram(MODEL_MARKER)))
+    expect(compiled(queryOf({ content: regex('.'), kinds: everyKind })).plan).toEqual(ANY)
   })
 })
 
@@ -229,6 +231,16 @@ describe('what a query is refused for', () => {
       queryOf({ content: literals(['abc']), from: -1 }),
       'window-invalid',
     ],
+    [
+      'a part no message has',
+      queryOf({ content: literals(['abc']), parts: ['words', 'title'] as never }),
+      'part-unknown',
+    ],
+    [
+      'a workspace with no name',
+      queryOf({ content: literals(['abc']), workspace: '' }),
+      'workspace-invalid',
+    ],
   ] as const)('%s', (_label, query, refusal) => {
     expect(compileQuery(query, LIMITS)).toBe(refusal)
   })
@@ -251,68 +263,49 @@ describe('the match of a query in an entry', () => {
     { text: 'hidden NEEDLE', toModel: false },
     { text: 'the needle is here, needle' },
   ])
+  const judged = (over: Parameters<typeof queryOf>[0], given = entry) => {
+    const document = documentOf(given, () => 1)
+    return document && judgeWith(compiled(queryOf(over)))(document)
+  }
+  const needle = literals(['needle'])
+  const around = (over: Parameters<typeof queryOf>[0]) => judged(over)?.snippet ?? null
 
   it('is the first matching block and the first match in it: one hit for an entry', () => {
-    const match = matchEntry(compiled(queryOf({ content: literals(['needle']) })), entry)
-    expect(match).toEqual({
+    expect(judged({ content: needle })).toEqual({
       kind: 'message.assistant',
-      block: 'hidden NEEDLE',
-      span: { start: 7, end: 13 },
+      part: 'words',
+      segment: 1,
+      snippet: { before: 'hidden ', match: 'NEEDLE', after: '' },
     })
   })
 
   it('reads only what the model can read when asked to', () => {
-    const query = compiled(queryOf({ content: literals(['needle']), modelReadable: 'only' }))
-    expect(matchEntry(query, entry)?.span).toEqual({ start: 4, end: 10 })
-    expect(
-      matchEntry(
-        compiled(queryOf({ content: literals(['hidden']), modelReadable: 'only' })),
-        entry,
-      ),
-    ).toBeNull()
+    expect(around({ content: needle, modelReadable: 'only' })).toMatchObject({ before: 'the ' })
+    expect(around({ content: literals(['hidden']), modelReadable: 'only' })).toBeNull()
   })
 
   it('tells case apart only when asked to', () => {
-    expect(
-      matchEntry(compiled(queryOf({ content: literals(['NEEDLE'], true) })), entry)?.block,
-    ).toBe('hidden NEEDLE')
-    expect(matchEntry(compiled(queryOf({ content: literals(['Needle'], true) })), entry)).toBeNull()
-    expect(matchEntry(compiled(queryOf({ content: regex('NEEDLE$', true) })), entry)?.block).toBe(
-      'hidden NEEDLE',
-    )
-    expect(matchEntry(compiled(queryOf({ content: regex('needle$') })), entry)?.span).toEqual({
-      start: 7,
-      end: 13,
-    })
+    expect(around({ content: literals(['NEEDLE'], true) })).toMatchObject({ before: 'hidden ' })
+    expect(around({ content: literals(['Needle'], true) })).toBeNull()
+    expect(around({ content: regex('NEEDLE$', true) })).toMatchObject({ before: 'hidden ' })
+    expect(around({ content: regex('needle$') })).toMatchObject({ match: 'NEEDLE' })
   })
 
   it('wants every literal in one block, and no match across two blocks', () => {
-    expect(
-      matchEntry(compiled(queryOf({ content: literals(['the', 'here']) })), entry)?.span,
-    ).toEqual({ start: 0, end: 3 })
-    expect(
-      matchEntry(compiled(queryOf({ content: literals(['first', 'here']) })), entry),
-    ).toBeNull()
-    expect(matchEntry(compiled(queryOf({ content: regex('Block.*hidden') })), entry)).toBeNull()
+    expect(around({ content: literals(['the', 'here']) })).toMatchObject({ match: 'the' })
+    expect(around({ content: literals(['first', 'here']) })).toBeNull()
+    expect(around({ content: regex('Block.*hidden') })).toBeNull()
   })
 
   it('hits only the kinds asked for; the default leaves out summaries and tool-internal messages', () => {
-    const query = compiled(queryOf({ content: literals(['needle']) }))
     const internal = entryOf('message.tool_internal', [{ text: 'needle' }])
-    expect(matchEntry(query, internal)).toBeNull()
-    expect(
-      matchEntry(
-        compiled(queryOf({ content: literals(['needle']), kinds: ['message.tool_internal'] })),
-        internal,
-      )?.kind,
-    ).toBe('message.tool_internal')
-    expect(
-      matchEntry(
-        compiled(queryOf({ content: literals(['needle']), kinds: ['message.user'] })),
-        entry,
-      ),
-    ).toBeNull()
-    expect(matchEntry(query, entryOf('message.delivered', [{ text: 'needle' }]))).toBeNull()
+    expect(judged({ content: needle }, internal)).toBeNull()
+    expect(judged({ content: needle, kinds: ['message.tool_internal'] }, internal)?.kind).toBe(
+      'message.tool_internal',
+    )
+    expect(judged({ content: needle, kinds: ['message.user'] })).toBeNull()
+    const delivered = entryOf('message.delivered', [{ text: 'needle' }])
+    expect(judged({ content: needle }, delivered)).toBeNull()
   })
 })
 
@@ -338,7 +331,7 @@ describe('the plan against the match (SH-1)', () => {
     const seed = 1119
     const rng = random(seed)
     let matched = 0
-    for (let round = 0; round < 6000; round += 1) {
+    for (let round = 0; round < 8000; round += 1) {
       const caseSensitive = rng.next() < 0.5
       const content =
         rng.next() < 0.5
@@ -351,22 +344,25 @@ describe('the plan against the match (SH-1)', () => {
         queryOf({
           content,
           kinds: rng.next() < 0.5 ? [] : [rng.pick(everyKind)],
+          parts: rng.next() < 0.5 ? [] : [rng.pick(['words', 'thinking'])],
           modelReadable: rng.pick(['only', 'any']),
         }),
       )
       const entry = entryOf(
         rng.pick(everyKind),
         Array.from({ length: 1 + rng.below(3) }, () => ({
+          kind: rng.pick(['text', 'thinking']),
           text: randomText(rng, 10),
           toModel: rng.next() < 0.6,
         })),
       )
-      if (matchEntry(query, entry) === null) continue
+      const document = documentOf(entry, () => 1)
+      if (document === null || judgeWith(query)(document) === null) continue
       matched += 1
-      const rows = documentsOf(entry).map(document => documentRow(document))
+      const row = documentRow(document)
       expect(
-        rows.some(row => planAdmits(query.plan, row)),
-        `seed ${String(seed)} round ${String(round)}: ${JSON.stringify({ content, plan: query.plan, rows })}`,
+        planAdmits(query.plan, row),
+        `seed ${String(seed)} round ${String(round)}: ${JSON.stringify({ content, plan: query.plan, row })}`,
       ).toBe(true)
     }
     expect(matched).toBeGreaterThan(250)
@@ -399,8 +395,8 @@ describe('the regular expression engine', () => {
 })
 
 describe('a judge built from the spec of a compiled query', () => {
-  const entry = (kind: string, text: string, toModel = true) =>
-    testEntry({ kind, blocks: [{ text, toModel }] }, '1', '1')
+  const entry = (kind: string, text: string, toModel = true, segment = 1) =>
+    documentOf(testEntry({ kind, blocks: [{ text, toModel }] }, '1', '1'), () => segment)!
   const specOf = (over: Partial<SearchQuery> & Pick<SearchQuery, 'content'>) => {
     const compiled = compileQuery(queryOf(over), LIMITS)
     if (typeof compiled === 'string') throw new Error(compiled)
@@ -413,36 +409,89 @@ describe('a judge built from the spec of a compiled query', () => {
   it('gives the verdict the search gives: the kind and the text around the match, or null', () => {
     const judge = createJudge(specOf({ content: literal('Needle') }))
     if (judge === null) throw new Error('no judge')
-    expect(judge(entry('message.user', 'a NEEDLE in the hay'), () => 3)).toEqual({
+    expect(judge(entry('message.user', 'a NEEDLE in the hay', true, 3))).toEqual({
       kind: 'message.user',
+      part: 'words',
       segment: 3,
       snippet: { before: 'a ', match: 'NEEDLE', after: ' in the hay' },
     })
-    expect(judge(entry('message.user', 'nothing'), () => 1)).toBeNull()
+    expect(judge(entry('message.user', 'nothing'))).toBeNull()
   })
 
   it('keeps the kinds and the visibility of the query', () => {
     const mine = createJudge(specOf({ content: literal('needle'), kinds: ['message.user'] }))!
-    expect(mine(entry('message.assistant', 'needle'), () => 1)).toBeNull()
-    expect(mine(entry('message.user', 'needle'), () => 1)).not.toBeNull()
+    expect(mine(entry('message.assistant', 'needle'))).toBeNull()
+    expect(mine(entry('message.user', 'needle'))).not.toBeNull()
     const readable = createJudge(specOf({ content: literal('needle'), modelReadable: 'only' }))!
-    expect(readable(entry('message.user', 'needle', false), () => 1)).toBeNull()
+    expect(readable(entry('message.user', 'needle', false))).toBeNull()
     const any = createJudge(specOf({ content: literal('needle'), modelReadable: 'any' }))!
-    expect(any(entry('message.user', 'needle', false), () => 1)).not.toBeNull()
+    expect(any(entry('message.user', 'needle', false))).not.toBeNull()
+  })
+
+  it('keeps to the parts asked for, and tells which part the match stands in (SH-7)', () => {
+    const blocks = [
+      { kind: 'thinking', text: 'maybe a needle' },
+      { kind: 'tool_call', name: 'Shell', arguments: { script: 'grep "needle" hay' } },
+      { text: 'found the needle' },
+    ]
+    const document = documentOf(
+      testEntry({ kind: 'message.assistant', blocks }, '1', '1'),
+      () => 1,
+    )!
+    const partOf = (parts: SearchQuery['parts'], text = 'needle') =>
+      createJudge(specOf({ content: literal(text), parts }))!(document)?.part ?? null
+    expect(partOf([])).toBe('thinking')
+    expect(partOf(['words'])).toBe('words')
+    expect(partOf(['call'])).toBe('call')
+    expect(partOf(['words', 'call'])).toBe('call')
+    expect(partOf([], 'grep "needle" hay')).toBe('call')
+    expect(partOf(['words', 'thinking'], 'grep "needle" hay')).toBeNull()
+  })
+
+  it('finds a full-width text by its half-width form and the other way round, where it was written (C2)', () => {
+    const found = (text: string, word: string, caseSensitive = false) =>
+      createJudge(specOf({ content: { kind: 'literals', all: [word], caseSensitive } }))!(
+        entry('message.user', text),
+      )?.snippet ?? null
+    expect(found('版本ＡＰＩ　ｖ２！好', 'api v2!')).toEqual({
+      before: '版本',
+      match: 'ＡＰＩ　ｖ２！',
+      after: '好',
+    })
+    expect(found('the api v2', 'ＡＰＩ')).toMatchObject({ match: 'api' })
+    expect(found('ＡＰＩ', 'API', true)).toBeNull()
+    expect(found('ＡＰＩ', 'ＡＰＩ', true)).toMatchObject({ match: 'ＡＰＩ' })
   })
 
   it('leaves out what is of another session of the thread, whatever it says', () => {
     const scope = { kind: 'sessions', sessions: ['s1'] as never, segment: 2 } as const
     const judge = createJudge(specOf({ content: literal('needle'), scope }))!
-    expect(judge(entry('message.user', 'needle'), () => 1)).toBeNull()
-    expect(judge(entry('message.user', 'needle'), () => 2)).toMatchObject({ segment: 2 })
+    expect(judge(entry('message.user', 'needle'))).toBeNull()
+    expect(judge(entry('message.user', 'needle', true, 2))).toMatchObject({ segment: 2 })
   })
 
   it('judges a pattern as the query does, case and all', () => {
     const content = { kind: 'regex', pattern: 'ne+dle\\d', caseSensitive: true } as const
     const judge = createJudge(specOf({ content }))!
-    expect(judge(entry('message.user', 'a neeedle7'), () => 1)?.snippet.match).toBe('neeedle7')
-    expect(judge(entry('message.user', 'a NEEDLE7'), () => 1)).toBeNull()
+    expect(judge(entry('message.user', 'a neeedle7'))?.snippet.match).toBe('neeedle7')
+    expect(judge(entry('message.user', 'a NEEDLE7'))).toBeNull()
+  })
+
+  it('is made once for the last few specs asked for, and refuses one no query compiles to', () => {
+    const judgeOf = createJudges(2)
+    const [one, two, three] = ['one', 'two', 'three'].map(text =>
+      specOf({ content: literal(text) }),
+    )
+    const first = judgeOf(one!)
+    expect(judgeOf({ ...one! })).toBe(first)
+    expect(first(entry('message.user', 'one'))?.snippet.match).toBe('one')
+    const second = judgeOf(two!)
+    expect(judgeOf(one!)).toBe(first)
+    judgeOf(three!)
+    expect(judgeOf(two!)).toBe(second)
+    expect(judgeOf(one!)).not.toBe(first)
+    const none = { kind: 'literals', all: [], caseSensitive: false } as const
+    expect(() => judgeOf({ ...one!, content: none })).toThrow('invalid input')
   })
 
   it('is null for a spec no query compiles to', () => {

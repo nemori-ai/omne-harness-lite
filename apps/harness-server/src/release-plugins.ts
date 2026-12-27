@@ -48,6 +48,8 @@ export const RELEASE_PLUGIN_LOADERS = {
   pluginStorageRow: () => import('./rows/plugin-storage/index.ts').then(m => m.pluginStorageRow),
   sessionIntakeBudgetRow: () =>
     import('./rows/session-intake-budget/index.ts').then(m => m.sessionIntakeBudgetRow),
+  sessionHandoffsRow: () =>
+    import('./rows/session-handoffs/index.ts').then(m => m.sessionHandoffsRow),
   workspaceOutsideFilesRow: () =>
     import('./rows/workspace-outside-files/index.ts').then(m => m.workspaceOutsideFilesRow),
   tenantAssetsRow: () => import('./rows/tenant-assets/index.ts').then(m => m.tenantAssetsRow),

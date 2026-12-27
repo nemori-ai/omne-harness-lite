@@ -48,6 +48,7 @@ type SessionField =
   | 'segment'
   | 'adoptsAnew'
   | 'handedOff'
+  | 'limitTold'
   | 'frozen'
   | 'definition'
   | 'residents'
@@ -128,6 +129,7 @@ export function nextSession(closed: WorkSnapshot, segment: SessionSegment): Next
     segment,
     adoptsAnew: true,
     handedOff: undefined,
+    limitTold: undefined,
     frozen: null,
     definition: closed.definition,
     residents: closed.residents,

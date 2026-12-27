@@ -11,8 +11,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { GramPlan, IndexDocument } from '@omne-harness/session-search'
+import type { GramPlan } from '@omne-harness/session-search'
 import { createStore, type Store, type StoreCandidateRequest } from '../src/store.ts'
+import { EVERYTHING, document } from './support.ts'
 
 const roots: string[] = []
 const stores: Store[] = []
@@ -37,11 +38,6 @@ const TENANT = 'tenant-a'
 const directoryIn = (root: string): string => join(root, readdirSync(root)[0]!)
 const gram = (text: string): GramPlan => ({ kind: 'gram', gram: text })
 const ANY: GramPlan = { kind: 'any' }
-const document = (text: string, kind = 'u'): IndexDocument => ({
-  visibility: 'model',
-  text,
-  markers: [`\u0002k${kind}`, '\u0002m1'],
-})
 const item = (position: number, text: string, at = 1000 + position) => ({
   position: String(position),
   revision: String(position),
@@ -53,6 +49,7 @@ const ask = (generation: number, plan: GramPlan, over: Partial<StoreCandidateReq
     tenant: TENANT,
     generation,
     plan,
+    spec: EVERYTHING,
     sessions: null,
     window: { from: null, to: null },
     before: null,
@@ -163,15 +160,59 @@ describe('the states of the index of a tenant', () => {
     )
   })
 
-  it('is broken when its file is gone, cannot be opened, or was built with other text rules', () => {
+  it('is as if it were not there when it was built with other text rules or in another layout, until a new one is adopted (SH-8)', () => {
+    const root = rootOf()
+    const first = storeOf(root)
+    const generation = ready(first)
+    const batch = { tenant: TENANT, session: 's1', through: '1', at: 1001 }
+    first.append({ ...batch, generation, documents: [item(1, 'needle')] })
+    first.close()
+    const later = storeOf(root, { extraction: 2 })
+    expect(later.state(TENANT)).toEqual({ kind: 'absent' })
+    expect(later.beginRebuild(TENANT, 1)).toEqual({ generation: generation + 1 })
+    expect(later.state(TENANT)).toEqual({
+      kind: 'rebuilding',
+      generation: null,
+      building: generation + 1,
+      indexed: 0,
+      total: 1,
+    })
+    const documents = [item(1, 'needle anew')]
+    expect(later.append({ ...batch, generation: generation + 1, documents })).toBeNull()
+    expect(later.adopt(TENANT, generation + 1)).toBeNull()
+    expect(later.state(TENANT)).toEqual({ kind: 'ready', generation: generation + 1 })
+    expect(positions(later, ask(generation + 1, gram('nee')))).toEqual(['s1:1'])
+    later.close()
+    const file = new DatabaseSync(join(directoryIn(root), `g${String(generation + 1)}.db`))
+    file.exec("UPDATE meta SET value = '1' WHERE key = 'layout'")
+    file.close()
+    expect(storeOf(root, { extraction: 2 }).state(TENANT)).toEqual({ kind: 'absent' })
+  })
+
+  it('does not go on with a build begun under other text rules: it begins one of its own (SH-8)', () => {
+    const root = rootOf()
+    const first = storeOf(root)
+    const kept = ready(first)
+    expect(first.beginRebuild(TENANT, 9)).toEqual({ generation: kept + 1 })
+    first.close()
+    const later = storeOf(root, { extraction: 2 })
+    expect(later.state(TENANT)).toEqual({ kind: 'absent' })
+    const batch = { tenant: TENANT, session: 's1', through: '1', at: 1001 }
+    const documents = [item(1, 'needle')]
+    expect(later.append({ ...batch, generation: kept + 1, documents })).toBe('generation-gone')
+    const begun = later.beginRebuild(TENANT, 1)
+    if (begun === 'unavailable') throw new Error('begin')
+    expect(begun.generation).toBeGreaterThan(kept + 1)
+    expect(later.append({ ...batch, ...begun, documents })).toBeNull()
+    expect(later.adopt(TENANT, begun.generation)).toBeNull()
+    expect(later.state(TENANT)).toEqual({ kind: 'ready', ...begun })
+  })
+
+  it('is broken when its file is gone or cannot be opened, whatever rules it was built with', () => {
     const root = rootOf()
     const store = storeOf(root)
     const generation = ready(store)
     store.close()
-    expect(storeOf(root, { extraction: 2 }).state(TENANT)).toEqual({
-      kind: 'broken',
-      diagnostic: 'the index was built with other text rules',
-    })
     const directory = join(root, readdirSync(root)[0]!)
     writeFileSync(join(directory, `g${String(generation)}.db`), 'not a database')
     expect(storeOf(root).state(TENANT).kind).toBe('broken')
@@ -184,25 +225,21 @@ describe('the states of the index of a tenant', () => {
     expect(storeOf(root).candidates(ask(generation, ANY))).toBe('unavailable')
   })
 
-  it('is broken when its file is laid out another way: row numbers of another layout are not read', () => {
+  it('is broken when its file does not say how it was written', () => {
     const root = rootOf()
     const store = storeOf(root)
     const generation = ready(store)
     store.close()
     const file = new DatabaseSync(join(directoryIn(root), `g${String(generation)}.db`))
-    file.exec("UPDATE meta SET value = '1' WHERE key = 'layout'")
+    file.exec("DELETE FROM meta WHERE key = 'layout'")
     file.close()
     expect(storeOf(root).state(TENANT)).toEqual({
       kind: 'broken',
-      diagnostic: 'the index file has another layout',
+      diagnostic: 'the index file does not say how it was written',
     })
-    file.open()
-    file.exec("DELETE FROM meta WHERE key = 'layout'")
-    file.close()
-    expect(storeOf(root).state(TENANT).kind).toBe('broken')
   })
 
-  it('starts a new build from a broken index: the next generation, beside what is there', () => {
+  it('starts a new build from an outdated index: the next generation, beside what is there', () => {
     const root = rootOf()
     const generation = ready(storeOf(root))
     const other = storeOf(root, { extraction: 2 })
@@ -293,6 +330,45 @@ describe('the candidates of a plan', () => {
     const joined = found(store, ask(generation, gram('nee'), { known: moved.stamp }))
     expect(joined.stamp).toEqual({ sessions: 3, total: '7' })
     expect(joined.covered).toHaveLength(3)
+  })
+
+  it('are judged on the text the row was written with: what the plan names too much is looked at and not given', () => {
+    const store = storeOf(rootOf())
+    const generation = ready(store)
+    const batch = { tenant: TENANT, generation, session: 's1', through: '3', at: 1003 }
+    const documents = [item(1, 'a Needle'), item(2, 'nee dle'), item(3, 'NEEDLE\ud800')]
+    expect(store.append({ ...batch, documents })).toBeNull()
+    const content = { kind: 'literals', all: ['needle'], caseSensitive: false } as const
+    const asked = ask(generation, gram('nee'), { spec: { ...EVERYTHING, content }, limit: 3 })
+    const answer = found(store, asked)
+    expect(answer.rows.map(({ doc: _doc, ...row }) => row)).toEqual([
+      {
+        session: 's1',
+        position: '3',
+        revision: '3',
+        match: {
+          kind: 'message.user',
+          part: 'words',
+          segment: 1,
+          snippet: { before: '', match: 'NEEDLE', after: '\ud800' },
+        },
+      },
+      {
+        session: 's1',
+        position: '1',
+        revision: '1',
+        match: {
+          kind: 'message.user',
+          part: 'words',
+          segment: 1,
+          snippet: { before: 'a ', match: 'Needle', after: '' },
+        },
+      },
+    ])
+    expect(answer.examined).toBe(3)
+    // As many as were asked for: there may be more below the last one looked at.
+    expect(answer.end).toBe(answer.rows[1]!.doc)
+    expect(found(store, { ...asked, limit: 4 }).end).toBeNull()
   })
 
   it('go on after a document, a page at a time', () => {
@@ -391,8 +467,8 @@ describe('the candidates of a plan', () => {
       through: '2',
       at: 1002,
       documents: [
-        { position: '1', revision: '1', at: 1, document: document('needle', 'u') },
-        { position: '2', revision: '2', at: 2, document: document('needle', 'a') },
+        { position: '1', revision: '1', at: 1, document: document('needle') },
+        { position: '2', revision: '2', at: 2, document: document('needle', 'message.assistant') },
       ],
     })
     const plan: GramPlan = { kind: 'and', of: [gram('nee'), gram('\u0002ka')] }
@@ -647,6 +723,8 @@ describe('a batch of documents and the cover of its session (SH-2)', () => {
       stamp: { sessions: 1, total: '9' },
       covered: [{ session: 's1', through: '9', at: expect.any(Number) }],
       rows: [],
+      examined: 0,
+      end: null,
     })
   })
 
@@ -886,7 +964,9 @@ describe('the number of a row in the file: its day, then a serial', () => {
     const file = fileIn(root, generation)
     const last = Number(file.prepare('SELECT max(id) AS id FROM doc').get()!['id'])
     const full = Math.floor(last / 2 ** 20) * 2 ** 20 + 2 ** 20 - 1
-    file.prepare('INSERT INTO doc (id, session, position, at) VALUES (?, 1, 99, ?)').run(full, T)
+    file
+      .prepare('INSERT INTO doc (id, session, position, revision, at) VALUES (?, 1, 99, 99, ?)')
+      .run(full, T)
     file.close()
     const more = (at: number) =>
       store.append({

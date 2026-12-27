@@ -1164,6 +1164,37 @@ export declare const searchHistory: {
             };
             readonly optional: true;
         };
+        readonly parts: {
+            readonly rule: {
+                readonly kind: "array";
+                readonly item: {
+                    readonly kind: 'literal';
+                    readonly values: readonly [
+                        "words",
+                        "thinking",
+                        "call"
+                    ];
+                };
+                readonly max: 3;
+            };
+            readonly optional: true;
+            readonly since: 34;
+        };
+        readonly workspace: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+            readonly optional: true;
+            readonly since: 34;
+        };
         readonly content: {
             readonly rule: {
                 readonly kind: "one-of";
@@ -1282,6 +1313,18 @@ export declare const searchPage: {
                                 ];
                             };
                         };
+                        readonly part: {
+                            readonly rule: {
+                                readonly kind: 'literal';
+                                readonly values: readonly [
+                                    "words",
+                                    "thinking",
+                                    "call"
+                                ];
+                            };
+                            readonly optional: true;
+                            readonly since: 34;
+                        };
                         readonly at: {
                             rule: {
                                 readonly kind: 'one-of';
@@ -1338,6 +1381,13 @@ export declare const searchPage: {
             rule: {
                 readonly kind: 'boolean';
             };
+        };
+        readonly unplaced: {
+            readonly rule: {
+                readonly kind: "count";
+            };
+            readonly optional: true;
+            readonly since: 34;
         };
         readonly incomplete: {
             rule: {
@@ -1847,6 +1897,97 @@ export declare const sessionProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
+        readonly 'list-session-settings': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly settings: readonly {
+                        readonly appliesAt: string;
+                        readonly consequence: string | null;
+                        readonly effective: {
+                            readonly source: "default" | "session" | "tenant" | null;
+                            readonly value: {
+                                readonly kind: "unset";
+                            } | {
+                                readonly kind: "set";
+                                readonly value: import("@omne-harness/json-text").JsonValue;
+                            };
+                        };
+                        readonly locked: boolean;
+                        readonly outer: {
+                            readonly kind: "unset";
+                        } | {
+                            readonly kind: "set";
+                            readonly value: import("@omne-harness/json-text").JsonValue;
+                        };
+                        readonly own: {
+                            readonly kind: "unset";
+                        } | {
+                            readonly kind: "set";
+                            readonly value: import("@omne-harness/json-text").JsonValue;
+                        };
+                        readonly purpose: string;
+                        readonly setting: {
+                            readonly definitionId: string;
+                            readonly item: string;
+                            readonly providerId: string;
+                        };
+                        readonly title: string;
+                        readonly valueSchema: import("@omne-harness/json-text").JsonValue;
+                    }[];
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly since: 33;
+        };
+        readonly 'set-session-setting': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly controlId: string;
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-writable': import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "locked";
+                }>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'commit';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly controlId: string;
+                readonly session: string;
+                readonly setting: {
+                    readonly definitionId: string;
+                    readonly item: string;
+                    readonly providerId: string;
+                };
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly value: {
+                    readonly kind: "unset";
+                } | {
+                    readonly kind: "set";
+                    readonly value: import("@omne-harness/json-text").JsonValue;
+                };
+            }>;
+            readonly since: 33;
+        };
         readonly 'create-session': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
@@ -2342,6 +2483,7 @@ export declare const sessionProtocol: {
                     readonly hits: readonly {
                         readonly at: import("@omne-harness/utc-instant").Instant | null;
                         readonly kind: "message.assistant" | "message.compaction" | "message.system_reminder" | "message.tool" | "message.tool_internal" | "message.user";
+                        readonly part?: "call" | "thinking" | "words";
                         readonly position: string;
                         readonly segment?: number;
                         readonly session: string;
@@ -2360,6 +2502,7 @@ export declare const sessionProtocol: {
                         readonly reason: "budget" | "rebuilding" | "tail-budget";
                     } | null;
                     readonly next: string | null;
+                    readonly unplaced?: number;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
                     readonly field: "cursor" | "limit" | "query";
@@ -2389,10 +2532,12 @@ export declare const sessionProtocol: {
                 readonly kinds?: readonly ("message.assistant" | "message.compaction" | "message.system_reminder" | "message.tool" | "message.tool_internal" | "message.user")[];
                 readonly limit?: number;
                 readonly modelReadable?: "any" | "only";
+                readonly parts?: readonly ("call" | "thinking" | "words")[];
                 readonly segment?: number;
                 readonly sessions?: readonly string[] | null;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
                 readonly to?: import("@omne-harness/utc-instant").Instant | null;
+                readonly workspace?: string | null;
             }>;
             readonly countsAsAccess: true;
         };
@@ -2446,6 +2591,7 @@ export declare const sessionProtocol: {
                 readonly pinnedFirst?: boolean;
                 readonly relation?: "child" | "handoff" | "main" | null;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly titleContains?: string | null;
                 readonly withWorkspaces?: boolean;
                 readonly workspace?: string | null;
             }>;
@@ -3310,6 +3456,97 @@ export declare const sessionProtocol: {
 };
 export type SessionProtocol = typeof sessionProtocol;
 export {};
+```
+
+## 声明文件 `setting-rules.d.ts`
+
+```ts
+export declare const sessionSettingOperations: {
+    readonly 'list-session-settings': {
+        readonly identity: 'login';
+        readonly effect: 'read';
+        readonly limit: 'small';
+        readonly countsAsAccess: true;
+        readonly body: import("@omne-harness/public-contract").Codec<{
+            readonly session: string;
+            readonly tenant: import("@omne-harness/legal-identity").TenantId;
+        }>;
+        readonly outcomes: {
+            readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                readonly settings: readonly {
+                    readonly appliesAt: string;
+                    readonly consequence: string | null;
+                    readonly effective: {
+                        readonly source: "default" | "session" | "tenant" | null;
+                        readonly value: {
+                            readonly kind: "unset";
+                        } | {
+                            readonly kind: "set";
+                            readonly value: import("@omne-harness/json-text").JsonValue;
+                        };
+                    };
+                    readonly locked: boolean;
+                    readonly outer: {
+                        readonly kind: "unset";
+                    } | {
+                        readonly kind: "set";
+                        readonly value: import("@omne-harness/json-text").JsonValue;
+                    };
+                    readonly own: {
+                        readonly kind: "unset";
+                    } | {
+                        readonly kind: "set";
+                        readonly value: import("@omne-harness/json-text").JsonValue;
+                    };
+                    readonly purpose: string;
+                    readonly setting: {
+                        readonly definitionId: string;
+                        readonly item: string;
+                        readonly providerId: string;
+                    };
+                    readonly title: string;
+                    readonly valueSchema: import("@omne-harness/json-text").JsonValue;
+                }[];
+            }>;
+            readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+        };
+        readonly since: 33;
+    };
+    readonly 'set-session-setting': {
+        readonly identity: 'login';
+        readonly effect: 'commit';
+        readonly limit: 'small';
+        readonly countsAsAccess: true;
+        readonly body: import("@omne-harness/public-contract").Codec<{
+            readonly controlId: string;
+            readonly session: string;
+            readonly setting: {
+                readonly definitionId: string;
+                readonly item: string;
+                readonly providerId: string;
+            };
+            readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            readonly value: {
+                readonly kind: "unset";
+            } | {
+                readonly kind: "set";
+                readonly value: import("@omne-harness/json-text").JsonValue;
+            };
+        }>;
+        readonly outcomes: {
+            readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                readonly controlId: string;
+            }>;
+            readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
+            readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+            readonly 'not-writable': import("@omne-harness/public-contract").Codec<{
+                readonly reason: "locked";
+            }>;
+            readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
+        };
+        readonly since: 33;
+    };
+};
 ```
 
 ## 声明文件 `touched-rules.d.ts`

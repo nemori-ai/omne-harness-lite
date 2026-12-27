@@ -26,9 +26,11 @@ export function queryOf(over: Partial<SearchQuery> & Pick<SearchQuery, 'content'
   return {
     scope: { kind: 'tenant' },
     archived: 'all',
+    workspace: null,
     from: null,
     to: null,
     kinds: [],
+    parts: [],
     modelReadable: 'any',
     ...over,
   }

@@ -27,6 +27,7 @@ const SOURCE: Readonly<Record<NonNullable<Ordinary['source']>, string>> = {
 }
 const CONFIGURED = { yes: 'set', no: 'not set', unknown: 'not known whether set' } as const
 const NOT_WRITABLE = {
+  experiment: 'it is an experiment, which a person sets on the settings page',
   locked: 'locked by the organization',
   'prohibited-above': 'prohibited by the organization',
   'not-a-source': 'this layer does not set it',

@@ -4,6 +4,7 @@ import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harn
 import { historyEntryPart, historyPage, readHistory, readHistoryEntry } from './history-rules.ts'
 import { touchedAnswer, touchedFile } from './touched-rules.ts'
 import { searchHistory, searchInvalid, searchPage } from './search-rules.ts'
+import { sessionSettingOperations } from './setting-rules.ts'
 import {
   listedWorkspaces,
   refusedResource,
@@ -136,6 +137,7 @@ const listSessions = object({
   ...page,
   pinnedFirst: { rule: boolean, optional: true, since: 23 },
   withWorkspaces: { rule: boolean, optional: true, since: 24 },
+  titleContains: { rule: nullable(anyText), optional: true, since: 34 },
 })
 // The archived list narrows by archive time (from inclusive, to exclusive), by how, by title text.
 const listArchivedSessions = object({
@@ -557,6 +559,7 @@ export const sessionProtocol = defineProtocol({
       since: 29,
     },
     ...mentionReads,
+    ...sessionSettingOperations,
     'read-waiting-calls': {
       ...loginRead,
       body: ruleCodec(object(target)),

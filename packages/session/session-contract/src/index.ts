@@ -246,6 +246,9 @@ export {
   type DirectoryStanding,
   type RelationToReference,
 } from './directory-relation.ts'
+export { settingItem, threadSetting, type SettingName } from './session-settings.ts'
+export { atHandoffLimit } from './handoff-limit.ts'
+export { HANDOFF_LIMIT, handoffsSoFar } from './handoff-count.ts'
 export { segmentOf, inSegment, handsOff, NO_SUCH_SEGMENT, segmentRefusal } from './segment.ts'
 export type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts'
 export { isGoesOnInput } from './changeover.ts'
@@ -366,6 +369,7 @@ export type {
   RunExecution,
   ContextScopeBinding,
 } from './values.ts'
+export { RUNTIME_CONTEXT_EVIDENCE_OWNER } from './values.ts'
 export {
   INITIALIZATION_PROTOCOL,
   initializationCommandInput,

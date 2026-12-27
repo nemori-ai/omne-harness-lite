@@ -133,6 +133,8 @@ export const SESSION_LIST_MIGRATION = Object.freeze({ owner: 'session', id: '008
 
 export const SESSION_LIST_SCAN_ROWS = 1000
 export const LISTED_WORKSPACE_ROWS = 200
+/** How many titles one search by title reads. */
+export const TITLED_ROWS = 20_000
 
 const LISTED = 'tenant, session, created_at, last_activity_at, lifecycle, title, version'
 

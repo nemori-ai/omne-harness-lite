@@ -155,6 +155,7 @@ function ShownRow({ row, driver }: Props): JSX.Element {
             <h4 className="assets-setting-title">{title}</h4>
           </div>
           <p className="assets-setting-purpose">{told.lead}</p>
+          <Trial view={view} />
           {failed ? null : <PickedText row={row} />}
         </div>
         {failed ? null : (
@@ -200,6 +201,27 @@ function ShownRow({ row, driver }: Props): JSX.Element {
         </div>
       </div>
     </li>
+  )
+}
+
+/** What a person knows before turning an experiment on; of one that was given up, why and what holds now. */
+function Trial({ view }: { readonly view: SettingView }): JSX.Element | null {
+  if (view.kind !== 'ordinary') return null
+  const { experiment, retired } = view
+  const said =
+    retired !== undefined
+      ? [`这一项已经撤掉：${retired.reason}`, `现在：${retired.now}`]
+      : experiment !== undefined
+        ? [`可能的后果：${experiment.consequence}`, `何时生效：${experiment.impact}`]
+        : []
+  return (
+    <>
+      {said.map(text => (
+        <p key={text} className="assets-setting-choice-text">
+          {text}
+        </p>
+      ))}
+    </>
   )
 }
 
@@ -275,7 +297,8 @@ function ClearMenu({
   const more = useRef<HTMLButtonElement>(null)
   const arming = useRef(false)
   const view = row.view
-  if (view.editable.kind !== 'yes' || !hasOwn(view)) return null
+  const retired = view.kind === 'ordinary' && view.retired !== undefined
+  if ((view.editable.kind !== 'yes' && !retired) || !hasOwn(view)) return null
   const busy = busyOf(row)
   return (
     <InlineConfirm
@@ -529,6 +552,7 @@ function SecretInput({ row, driver }: Props): JSX.Element | null {
 
 function Locked({ view }: { readonly view: SettingView }): JSX.Element | null {
   if (view.editable.kind === 'yes') return null
+  if (view.kind === 'ordinary' && view.retired !== undefined) return null
   return (
     <div className="assets-setting-locked">
       <p className="assets-setting-locked-value">{shownValue(view)}</p>

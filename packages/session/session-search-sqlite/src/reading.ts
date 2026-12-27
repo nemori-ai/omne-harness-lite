@@ -1,41 +1,49 @@
 import { existsSync } from 'node:fs'
-import type { GramPlan } from '@omne-harness/session-search'
+import {
+  createJudges,
+  type GramPlan,
+  type IndexDocument,
+  type JudgeSpec,
+  type Verdict,
+} from '@omne-harness/session-search'
 import { buildingOf, directoryOf, fileOf, pointerOf } from './files.ts'
 import type { Handle, Handles } from './handles.ts'
 import { ALL, matchOf } from './match.ts'
 import { LAYOUT, SERIALS, dayOf, docOf } from './numbers.ts'
+import { standingOf, type BegunUnder, type Found, type Standing } from './standing.ts'
 
 export type ReadContext = Readonly<{
   root: string
   extraction: number
   vocabularyLimit: number
-  boot: number
+  now: BegunUnder
   handles: Handles
 }>
 
 export type StoreState =
-  | Readonly<{ kind: 'absent' }>
-  | Readonly<{ kind: 'ready'; generation: number }>
-  | Readonly<{
-      kind: 'rebuilding'
-      generation: number | null
-      building: number
-      indexed: number
-      total: number
-    }>
-  | Readonly<{ kind: 'broken'; diagnostic: string }>
+  | Exclude<Standing, { kind: 'rebuilding' }>
+  | (Extract<Standing, { kind: 'rebuilding' }> & Readonly<{ indexed: number; total: number }>)
 
 export type StoreFailure = 'generation-gone' | 'unavailable'
 export type StoreStamp = Readonly<{ sessions: number; total: string }>
 export type StoreCandidates = Readonly<{
   stamp: StoreStamp
   covered: readonly Readonly<{ session: string; through: string; at: number }>[] | null
-  rows: readonly Readonly<{ doc: string; session: string; position: string }>[]
+  rows: readonly Readonly<{
+    doc: string
+    session: string
+    position: string
+    revision: string
+    match: Verdict
+  }>[]
+  examined: number
+  end: string | null
 }>
 export type StoreCandidateRequest = Readonly<{
   tenant: string
   generation: number
   plan: GramPlan
+  spec: JudgeSpec
   sessions: readonly string[] | null
   window: Readonly<{ from: number | null; to: number | null }>
   before: string | null
@@ -47,43 +55,36 @@ export type CandidateFaults = Readonly<{ betweenReads?: () => void }>
 
 const FOREVER = 1n << 62n
 
-function brokenCurrent(context: ReadContext, file: string): string | null {
+function currentOf(context: ReadContext, directory: string): Found {
+  const pointer = pointerOf(directory)
+  if (pointer === null) return { kind: 'none' }
+  const { generation } = pointer
+  const file = fileOf(directory, generation)
+  const unreadable = (diagnostic: string): Found => ({ kind: 'unreadable', diagnostic })
   try {
-    if (!existsSync(file)) return 'the index file is missing'
+    if (!existsSync(file)) return unreadable('the index file is missing')
     const rows = context.handles.prepared(file, 'SELECT key, value FROM meta').all()
     const meta = new Map(rows.map(row => [String(row['key']), Number(row['value'])]))
-    if (meta.get('layout') !== LAYOUT) return 'the index file has another layout'
-    return meta.get('extraction') === context.extraction
-      ? null
-      : 'the index was built with other text rules'
+    const [layout, extraction] = [meta.get('layout'), meta.get('extraction')]
+    if (layout === undefined || extraction === undefined)
+      return unreadable('the index file does not say how it was written')
+    const sound = layout === LAYOUT && extraction === context.extraction
+    return sound ? { kind: 'sound', generation } : { kind: 'outdated' }
   } catch (cause) {
     context.handles.release(file)
-    return `the index cannot be opened: ${String(cause)}`
+    return unreadable(`the index cannot be opened: ${String(cause)}`)
   }
 }
 
 export function stateOf(context: ReadContext, tenant: string): StoreState {
   const directory = directoryOf(context.root, tenant)
-  const pointer = pointerOf(directory)
-  const building = buildingOf(directory, context.boot)
-  if (pointer !== null) {
-    const diagnostic = brokenCurrent(context, fileOf(directory, pointer.generation))
-    if (diagnostic !== null) return { kind: 'broken', diagnostic }
-  }
-  const current = pointer?.generation ?? null
-  if (building === null)
-    return current === null ? { kind: 'absent' } : { kind: 'ready', generation: current }
+  const building = buildingOf(directory, context.now)
+  const standing = standingOf(currentOf(context, directory), building?.generation ?? null)
+  if (standing.kind !== 'rebuilding') return standing
   try {
-    const file = fileOf(directory, building.generation)
+    const file = fileOf(directory, standing.building)
     const row = context.handles.prepared(file, 'SELECT count(*) AS n FROM session').get()
-    const indexed = Number(row?.['n'] ?? 0)
-    return {
-      kind: 'rebuilding',
-      generation: current,
-      building: building.generation,
-      indexed,
-      total: building.total,
-    }
+    return { ...standing, indexed: Number(row?.['n'] ?? 0), total: building?.total ?? 0 }
   } catch {
     return { kind: 'broken', diagnostic: 'the index being built cannot be opened' }
   }
@@ -91,7 +92,8 @@ export function stateOf(context: ReadContext, tenant: string): StoreState {
 
 type Scope = readonly number[] | null
 
-const ROW = 'd.id AS id, d.at AS at, d.position AS position, s.id AS session'
+const ROW =
+  'd.id AS id, d.at AS at, d.position AS position, d.revision AS revision, s.id AS session'
 const FROM_DOC = 'doc d JOIN session s ON s.ordinal = d.session'
 const INSIDE =
   'd.at >= ? AND d.at <= ? AND (d.at < ? OR (d.at = ? AND d.id < ?)) ORDER BY d.at DESC, d.id DESC LIMIT ?'
@@ -105,12 +107,8 @@ const MATCH = {
   day: `SELECT ${ROW} FROM grams CROSS JOIN doc d ON d.id = grams.rowid JOIN session s ON s.ordinal = d.session WHERE grams MATCH ? AND grams.rowid >= ? AND grams.rowid < ? AND ${INSIDE}`,
 }
 
-type Found = Readonly<Record<string, unknown>>
-const shownRow = (row: Found): StoreCandidates['rows'][number] => ({
-  doc: docOf(row['at'] as bigint, row['id'] as bigint),
-  session: String(row['session']),
-  position: String(row['position']),
-})
+type Cells = Readonly<Record<string, unknown>>
+const docIn = (row: Cells): string => docOf(row['at'] as bigint, row['id'] as bigint)
 
 type Bounds = Readonly<{ low: bigint; high: bigint; beforeAt: bigint; beforeId: bigint }>
 
@@ -123,12 +121,12 @@ function boundsOf(request: StoreCandidateRequest): Bounds {
   return { low, high, beforeAt, beforeId }
 }
 
-function inside({ low, high, beforeAt, beforeId }: Bounds, row: Found): boolean {
+function inside({ low, high, beforeAt, beforeId }: Bounds, row: Cells): boolean {
   const [at, id] = [row['at'] as bigint, row['id'] as bigint]
   return at >= low && at <= high && (at < beforeAt || (at === beforeAt && id < beforeId))
 }
 
-function newestFirst(left: Found, right: Found): number {
+function newestFirst(left: Cells, right: Cells): number {
   const [a, b] = [left['at'] as bigint, right['at'] as bigint]
   if (a !== b) return a > b ? -1 : 1
   return (left['id'] as bigint) > (right['id'] as bigint) ? -1 : 1
@@ -169,7 +167,7 @@ function rowsOf(
   handle: Handle,
   request: StoreCandidateRequest,
   scope: Scope,
-): StoreCandidates['rows'] {
+): readonly Cells[] {
   const asked = askedOf(context, handle, request, scope)
   if (asked === null) return []
   const [sql, narrowed] = asked
@@ -177,7 +175,7 @@ function rowsOf(
   const bounds = boundsOf(request)
   const { low, high, beforeAt, beforeId } = bounds
   const floor = dayOf(low) * SERIALS
-  const rows: StoreCandidates['rows'][number][] = []
+  const rows: Cells[] = []
   let ceiling = (dayOf(high < beforeAt ? high : beforeAt) + 1n) * SERIALS
   while (rows.length < request.limit) {
     const want = request.limit - rows.length
@@ -188,19 +186,42 @@ function rowsOf(
       floor,
     )
     if (cut === null) break
-    const found = cut.whole.flatMap((id): Found[] => {
+    const found = cut.whole.flatMap((id): Cells[] => {
       const row = statement(ONE).get(id)
       return row !== undefined && inside(bounds, row) ? [row] : []
     })
-    for (const row of found.sort(newestFirst)) rows.push(shownRow(row))
+    rows.push(...found.sort(newestFirst))
     const { open } = cut
     if (open === null) break
     const left = request.limit - rows.length
     const args = [...narrowed, open, open + SERIALS, low, high, beforeAt, beforeAt, beforeId, left]
-    if (left > 0) for (const row of statement(sql.day).all(...args)) rows.push(shownRow(row))
+    if (left > 0) rows.push(...statement(sql.day).all(...args))
     ceiling = open
   }
   return rows
+}
+
+const judgeOf = createJudges()
+
+function judged(
+  { handles }: ReadContext,
+  handle: Handle,
+  { spec, limit }: StoreCandidateRequest,
+  rows: readonly Cells[],
+): Pick<StoreCandidates, 'rows' | 'examined' | 'end'> {
+  const judge = judgeOf(spec)
+  const text = handles.statement(handle, 'SELECT document FROM text WHERE id = ?')
+  const matched = rows.flatMap(row => {
+    const held = text.get(row['id'] as bigint)?.['document']
+    const match = judge(JSON.parse(String(held)) as IndexDocument)
+    if (match === null) return []
+    const [session, position, revision] = [row['session'], row['position'], row['revision']].map(
+      String,
+    ) as [string, string, string]
+    return [{ doc: docIn(row), session, position, revision, match }]
+  })
+  const end = rows.length < limit ? null : docIn(rows.at(-1)!)
+  return { rows: matched, examined: rows.length, end }
 }
 
 type CoverRow = NonNullable<StoreCandidates['covered']>[number]
@@ -221,7 +242,7 @@ export function coversOf(
   generation: number,
 ): readonly CoverRow[] | StoreFailure {
   const directory = directoryOf(context.root, tenant)
-  const known = [pointerOf(directory)?.generation, buildingOf(directory, context.boot)?.generation]
+  const known = [pointerOf(directory)?.generation, buildingOf(directory, context.now)?.generation]
   if (!known.includes(generation)) return 'generation-gone'
   try {
     const handle = context.handles.handleOf(fileOf(directory, generation))
@@ -255,7 +276,7 @@ function readCandidates(
     }) ?? null
   faults.betweenReads?.()
   const rows = rowsOf(context, handle, request, scope)
-  return { stamp, covered, rows }
+  return { stamp, covered, ...judged(context, handle, request, rows) }
 }
 
 export function candidatesOf(

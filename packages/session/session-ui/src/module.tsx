@@ -40,6 +40,7 @@ import { readTenantText } from '@omne-harness/public-contract'
 import { EntryFocus } from './model/entry-focus.ts'
 import { SessionFigure } from './model/figure.ts'
 import { HistorySearchStore } from './model/history-search.ts'
+import { TitleSearchStore } from './model/title-search.ts'
 import { BackgroundCallsStore } from './model/background-calls.ts'
 import type { ComposerAssistant } from './model/composer-assistant.ts'
 import { ComposerDraftStore, type ComposerDrafts } from './model/composer-drafts.ts'
@@ -105,6 +106,7 @@ import {
 } from './points.ts'
 import { ArchivedSessions } from './view/archive.tsx'
 import { HeadingVerbs, type SessionVerbStores } from './view/session-verbs.tsx'
+import { SessionOwnSettings } from './model/session-own-settings.ts'
 import { SessionPins } from './model/session-pins.ts'
 import { ChildSessionsStore } from './model/child-sessions.ts'
 import { CallRecordsStore } from './model/call-records.ts'
@@ -476,9 +478,18 @@ function companionItem(
   }
 }
 
+type SearchClient = ConstructorParameters<typeof HistorySearchStore>[0] &
+  ConstructorParameters<typeof TitleSearchStore>[0]
+
+const searching = (client: SearchClient, places: WorkspaceSelectionStore) => ({
+  search: new HistorySearchStore(client),
+  titles: new TitleSearchStore(client),
+  places,
+})
+
 function searchPage(
   shell: ShellService,
-  search: HistorySearchStore,
+  { search, titles, places }: ReturnType<typeof searching>,
   workspaces: SessionWorkspaces,
   focus: EntryFocus,
   archived: ArchivedDirectory,
@@ -493,12 +504,14 @@ function searchPage(
     render: ({ scope }) => (
       <HistorySearch
         store={search}
+        titles={titles}
+        places={places}
         workspaces={workspaces}
         archived={archived}
         shown={shown}
         scope={scope}
         onShow={(session, entry) => {
-          focus.set({ session, entry })
+          if (entry !== null) focus.set({ session, entry })
           shell.navigate(CONVERSATION_PAGE)
         }}
       />
@@ -659,9 +672,15 @@ function drbOpenerOf(shell: Given[0], place: SessionUiOptions['drbPlace']) {
   }
 }
 
+const verbStoresOf = (client: Given[1]['session'], names: SessionNames) => ({
+  names,
+  pins: new SessionPins(client),
+  settings: new SessionOwnSettings(client),
+})
+
 const verbsDrawer =
   (
-    stores: SessionVerbStores,
+    stores: SessionVerbStores & Readonly<{ settings: SessionOwnSettings }>,
     workspaces: SessionWorkspaces,
     scope: string | undefined,
   ): NonNullable<ConversationPageProps['more']> =>
@@ -670,6 +689,7 @@ const verbsDrawer =
       <HeadingVerbs
         stores={stores}
         workspaces={workspaces}
+        settings={stores.settings}
         tenant={scope}
         session={session}
         {...at}
@@ -876,7 +896,7 @@ const apply = (
   const { archive, archived, standing } = archivesOf(client)
   const resources = { resources: place.resources, archived: standing }
   provide(sessionSaveHearingKey, saveHearingOf(workspaces, resources))
-  const verbs = { archive, pins: new SessionPins(client), names: listed.page.names }
+  const verbs = { ...verbStoresOf(client, listed.page.names), archive }
   putOnCanvas(shell, options, workspaces, archived)
   const keys = sessionKeys(shell, workspaces, client, PAGES, placed, drafts)
   provide(sessionComposerKey, keys.composer)
@@ -960,7 +980,7 @@ const apply = (
         </EntryFocusContext.Provider>,
       ),
   })
-  searchPage(shell, new HistorySearchStore(client), workspaces, focus, archived)
+  searchPage(shell, searching(client, places), workspaces, focus, archived)
   return () => {
     for (const stop of taken) stop()
     spoken.close()

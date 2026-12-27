@@ -114,6 +114,19 @@ describe('the settings of a held asset, for one call of OmneExtensions', () => {
     expect(asked).toEqual([['list', { principal: PRINCIPAL, tenant: TENANT, asset: DOCS }]])
   })
 
+  it('gives an experiment as one that a person sets, unless the organization holds it anyway', async () => {
+    const experiment = { consequence: '更贵', owner: '会话', review: '0.2.0', impact: '下次' }
+    const faced = VIEWS.map(view => (view.kind === 'ordinary' ? { ...view, experiment } : view))
+    const { settings } = world()
+    const { settings: opted } = world({
+      acting: { list: async () => faced, write: async () => ({ kind: 'denied' }) },
+    })
+    const writable = async (of: typeof settings) =>
+      ((await of.list(DOCS)) as readonly { writable?: string }[]).map(row => row.writable)
+    expect(await writable(settings)).toEqual(['yes', 'locked', undefined, undefined])
+    expect(await writable(opted)).toEqual(['experiment', 'locked', undefined, undefined])
+  })
+
   it('asks after one secret at a time, however many secrets the asset declares', async () => {
     const many = Array.from({ length: 6 }, (_, index) => ({
       ...head(`secret-${String(index)}`, `秘密 ${String(index)}`),

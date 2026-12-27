@@ -27,7 +27,7 @@ import { isRecord } from './loop-request.ts'
 import { lastAnswered } from './compact-steps.ts'
 import { NOT_TAKEN } from './end-steps.ts'
 import { mainAsking } from './main-selection.ts'
-import type { AskedEntry, LoopDrive, Step } from './drive.ts'
+import type { LoopDrive, Step } from './drive.ts'
 import {
   modelPending,
   modelReceived,
@@ -38,7 +38,7 @@ import {
   attemptOf,
 } from './model-call.ts'
 import { vetoReason } from './passes.ts'
-import { repliesBrokenInARow, lastReplyRejected } from './reading.ts'
+import { repliesBrokenInARow, lastReplyRejected, type AskedEntry } from './reading.ts'
 import { loopAction, namedCallAt } from './requests.ts'
 
 // A model call of a loop execution: prepared on the session's history after its before-call pass, admitted once, recognized by the original call when its acceptance is not known.

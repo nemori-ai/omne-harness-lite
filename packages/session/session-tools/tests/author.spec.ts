@@ -133,6 +133,7 @@ function reads(overrides: Partial<Record<keyof BoundSessions, unknown>> = {}) {
             segment: 2,
             position: 'e-7',
             kind: 'message.assistant',
+            part: 'call',
             at: '2026-11-18T10:00:00.000Z',
             snippet: { before: 'the code is ', match: 'Q7-PELICAN', after: '.' },
           },
@@ -140,6 +141,7 @@ function reads(overrides: Partial<Record<keyof BoundSessions, unknown>> = {}) {
         next: null,
         complete: true,
         incomplete: null,
+        unplaced: 0,
       },
     })),
     ...overrides,
@@ -261,6 +263,8 @@ describe('the Sessions reads', () => {
       from: null,
       to: null,
       kinds: [],
+      parts: [],
+      workspace: null,
       cursor: null,
       limit: 20,
     })
@@ -269,6 +273,7 @@ describe('the Sessions reads', () => {
       session: 'ses_b',
       session_number: 2,
       position: 'e-7',
+      part: 'call',
       snippet: { match: 'Q7-PELICAN' },
     })
     await fixture().run('search', { text: 'Q7-PELICAN' }, sessions)
@@ -340,12 +345,31 @@ describe('the Sessions reads', () => {
   it('says why a search is not complete', async () => {
     const { sessions } = reads({
       search: async () => ({
-        ok: { hits: [], next: 'n-1', complete: false, incomplete: 'budget' },
+        ok: { hits: [], next: 'n-1', complete: false, incomplete: 'budget', unplaced: 0 },
       }),
     })
     expect(await fixture().run('search', { text: ['x'] }, sessions)).toMatch(
       /^done Sessions search hits=0 complete=false incomplete=budget next=n-1\n\[\]$/,
     )
+  })
+
+  it('searches the tool calls made in one workspace, and says how many sessions it could not place (C8)', async () => {
+    const { sessions, calls } = reads({
+      search: vi.fn(async () => ({
+        ok: { hits: [], next: null, complete: true, incomplete: null, unplaced: 3 },
+      })),
+    })
+    const asked = { text: 'pnpm run', parts: ['call'], workspace: 'wsp_shop' }
+    expect(await fixture().run('search', asked, sessions)).toBe(
+      'done Sessions search hits=0 complete=true not_searched=3 next=none\n[]',
+    )
+    expect(calls.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ parts: ['call'], workspace: 'wsp_shop' }),
+    )
+    for (const bad of [{ parts: ['title'] }, { parts: [] }, { workspace: '' }])
+      expect(fixture().decode('search', { ...asked, ...bad }).parsed).toMatchObject({
+        failure: { kind: 'invalid' },
+      })
   })
 
   it('reads the conversation a forked session started from under the session each item is of', async () => {
@@ -517,8 +541,41 @@ describe('the Sessions reads', () => {
       expect(JSON.parse(body!)).toHaveLength(2)
     })
 
-    it('passes over one item that is larger by itself, by its position or by the next page', async () => {
-      const big = item('e-1', 4000)
+    it('gives one item that is larger by itself with the middle of its long texts left out, and says so (C9)', async () => {
+      const text = `begins ${'字'.repeat(3000)} ends`
+      const big = { position: 'e-1', kind: 'message.tool', payload: { id: 'm-1', text } }
+      const answer = await fixture(2048).run(
+        'read',
+        { session: 'ses_b' },
+        paged([big, item('e-2', 900)]),
+      )
+      expect(new TextEncoder().encode(answer).byteLength).toBeLessThanOrEqual(2048)
+      const [head, body] = answer.split('\n')
+      expect(head).toBe(
+        'done Sessions read session=ses_b entries=1 exhausted=false next=none after=e-1',
+      )
+      const [shown] = JSON.parse(body!) as { cut?: true; material: { id: string; text: string } }[]
+      expect(shown).toMatchObject({ position: 'e-1', cut: true, material: { id: 'm-1' } })
+      const [first, left, last] = shown!.material.text.split('\n')
+      expect(first).toMatch(/^begins 字+$/u)
+      expect(last).toMatch(/^字+ ends$/u)
+      const kept = [...first!].length + [...last!].length
+      expect(left).toBe(`[… ${String([...text].length - kept)} characters left out …]`)
+      // As much as fits is kept, not a token of it.
+      expect(new TextEncoder().encode(body).byteLength).toBeGreaterThan(1500)
+      const both = await fixture(2048).run(
+        'read',
+        { session: 'ses_b' },
+        paged([big, item('e-2', 1)]),
+      )
+      expect(both.split('\n')[0]).toContain('entries=2 exhausted=true')
+      const whole = await fixture(2048).run('read', { session: 'ses_b' }, paged([item('e-3', 900)]))
+      expect(whole).not.toContain('"cut"')
+    })
+
+    it('passes over one item that no cutting makes fit, by its position or by the next page', async () => {
+      const payload = Object.fromEntries(Array.from({ length: 200 }, (_, at) => [`key-${at}`, at]))
+      const big = { position: 'e-1', kind: 'message.user', payload }
       const run = (page: ReturnType<typeof paged>, more = {}) =>
         fixture(1024).run('read', { session: 'ses_b', ...more }, page)
       expect(await run(paged([big, item('e-2', 1)]))).toBe(

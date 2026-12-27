@@ -284,6 +284,7 @@ export type SessionEntry =
       calledFor: CompactionEnded['calledFor']
       reason: string
     }>
+  | Readonly<{ kind: 'session.handoff-limit-reached'; handoffs: number }>
   | Readonly<{
       kind: 'session.opened'
       ordinal: number
@@ -669,6 +670,7 @@ export const SESSION_ENTRY_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'session.compaction-requested',
   'session.compaction-ended',
   'session.handed-off',
+  'session.handoff-limit-reached',
   'session.opened',
   'intake.dropped',
   'session.child-recorded',

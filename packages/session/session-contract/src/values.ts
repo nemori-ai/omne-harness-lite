@@ -318,6 +318,8 @@ export type BoundedClose =
   | Readonly<{ kind: 'unit-paused'; interruptions: number; traced: string | null }>
 export type ModelProvenance = Readonly<{ owner: string; key: string; blocks: readonly string[] }>
 
+export const RUNTIME_CONTEXT_EVIDENCE_OWNER = 'runtime-context'
+
 export type DerivedMessage =
   | Readonly<{
       kind: 'model-projection'
@@ -569,6 +571,7 @@ export type WorkSnapshot = Readonly<{
   segment?: SessionSegment
   adoptsAnew?: true
   handedOff?: SavedHandoff
+  limitTold?: true
   goingOn?: GoingOn
   spokenTitle?: string
   backgroundPlaceholders?: readonly ConsumptionId[]

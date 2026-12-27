@@ -299,6 +299,7 @@ export function createFaces<P>(
     preserveResult: mutation('preserveResult'),
     completeConsumption: mutation('completeConsumption'),
     endCompaction: mutation('endCompaction'),
+    noteHandoffLimit: mutation('noteHandoffLimit'),
     completeExternalConsumption: mutation('completeExternalConsumption'),
     bindExternalCall: mutation('bindExternalCall'),
     commitDerived: mutation('commitDerived'),

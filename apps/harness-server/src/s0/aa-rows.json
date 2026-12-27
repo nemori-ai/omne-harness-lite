@@ -99,6 +99,7 @@
     "runtime-context",
     "runtime-context-tenant-scope",
     "session-intake-budget",
+    "session-handoffs",
     "workspace-outside-files",
     "session-observation",
     "dispatch",
@@ -3457,6 +3458,10 @@
     },
     {
       "row": "session-intake-budget",
+      "states": []
+    },
+    {
+      "row": "session-handoffs",
       "states": []
     },
     {

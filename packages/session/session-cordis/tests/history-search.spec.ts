@@ -17,9 +17,11 @@ const S1 = 'session-1' as SessionId
 const NEEDLE: SearchQuery = {
   scope: { kind: 'tenant' },
   archived: 'all',
+  workspace: null,
   from: null,
   to: null,
   kinds: [],
+  parts: [],
   modelReadable: 'any',
   content: { kind: 'literals', all: ['needle'], caseSensitive: false },
 }
@@ -36,7 +38,6 @@ const CONFIG: SessionSearchConfig = {
     },
     search: {
       candidateBatch: 64,
-      verifyBatch: 32,
       timeBudgetMs: 5000,
       maxCandidates: 10_000,
       scanBytes: 1 << 26,

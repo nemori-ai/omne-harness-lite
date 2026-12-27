@@ -9,7 +9,7 @@ import type {
 } from '@omne-harness/settings'
 import { independentDefinitionRef, independentTarget } from './independent-settings.ts'
 import type { TenantGovernanceHost } from './tenant-host.ts'
-import type { SetValues } from './tenant-settings-write.ts'
+import { setValuesIn, type SetLayers, type SetValues } from './tenant-settings-write.ts'
 
 export type IndependentBinding = Readonly<{
   request: SettingsViewRequest
@@ -36,7 +36,12 @@ export abstract class TenantIndependentSettingsService extends Service {
     tenantRef: string,
     request: SettingsViewRequest,
   ) => Promise<SettingsBasis | SettingsFailure | undefined>
-  /** What the tenant set of one definition, by a read that commits nothing. */
+  /** Every layer that set one definition for the tenant, the outermost first, with its locks, by a read that commits nothing. */
+  abstract readonly layersOf: (
+    tenantRef: string,
+    definition: SettingDefinitions,
+  ) => Promise<SetLayers>
+  /** What the tenant set of one definition, by the same read. */
   abstract readonly valuesOf: (
     tenantRef: string,
     definition: SettingDefinitions,
@@ -53,6 +58,7 @@ declare module '@deepseek-ai/cordis' {
 class TenantIndependentSettingsImpl extends TenantIndependentSettingsService {
   readonly bindingOf: TenantIndependentSettingsService['bindingOf']
   readonly read: TenantIndependentSettingsService['read']
+  readonly layersOf: TenantIndependentSettingsService['layersOf']
   readonly valuesOf: TenantIndependentSettingsService['valuesOf']
   constructor(
     ctx: Context,
@@ -74,10 +80,12 @@ class TenantIndependentSettingsImpl extends TenantIndependentSettingsService {
     }
     this.read = async (tenantRef, request) =>
       (await options.host.settings(tenantRef))?.read(request)
-    this.valuesOf = async (tenantRef, definition) => {
+    this.layersOf = async (tenantRef, definition) => {
       const settings = await options.host.settings(tenantRef)
-      return settings?.valuesOf(independentTarget(definition, tenantRef)) ?? 'unknown'
+      return settings?.layersOf(independentTarget(definition, tenantRef)) ?? 'unknown'
     }
+    this.valuesOf = async (tenantRef, definition) =>
+      setValuesIn(await this.layersOf(tenantRef, definition))
   }
 }
 

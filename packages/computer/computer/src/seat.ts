@@ -87,7 +87,9 @@ export class WaysOff {
     void this.write(row, what)
   }
   private async write(row: string, what: string): Promise<void> {
-    if (this.over || (await this.account.way(row, what).catch(() => false))) return
+    // One that was opened again meanwhile is not to come back as off with whoever keeps this next.
+    if (this.over || !this.rows.has(row)) return
+    if (await this.account.way(row, what).catch(() => false)) return
     this.timers.after(AGAIN_MS, () => void this.write(row, what))
   }
 }

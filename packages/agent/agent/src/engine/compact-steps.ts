@@ -28,7 +28,8 @@ import {
   receiveCompaction,
 } from '../compaction-task.ts'
 import { agentEvidence } from '../identities.ts'
-import type { AskedEntry, Commit, LoopDrive, Step } from './drive.ts'
+import type { Commit, LoopDrive, Step } from './drive.ts'
+import type { AskedEntry } from './reading.ts'
 import { isSaid } from './message-steps.ts'
 
 // compact(): one task for the preparation the model call before it saved. Its result is taken back, judged for the
