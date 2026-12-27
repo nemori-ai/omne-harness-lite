@@ -398,3 +398,29 @@ describe('session-contract commitEntries conformance on the real provider', () =
       await test.run(fixtureOf(await open()))
     })
 })
+
+describe('a creation that nobody heard of', () => {
+  it('is never said to have made nothing while it can still make its session', async () => {
+    const heard: string[] = []
+    for (const lockWaitMs of [1, 2, 4, 8]) {
+      const app = await open({ config: { lockWaitMs } })
+      for (let index = 0; index < 60; index += 1) {
+        const session = `late-${String(lockWaitMs)}-${String(index)}`
+        const answer = await app.create(TENANT_A, session)
+        if ('ok' in answer || answer.failure.kind !== 'commit-unknown') continue
+        const access = app.access(TENANT_A, session)
+        const operation = operationId(`create-${session}`)
+        const asked = await app.port.queryOperation({ ...access, operation })
+        const isThere = async () => {
+          const read = await app.port.readWork(access)
+          if ('ok' in read) return true
+          return read.failure.kind === 'denied' ? false : undefined
+        }
+        await expect.poll(isThere).not.toBeUndefined()
+        if (await isThere()) heard.push('ok' in asked ? asked.ok.kind : asked.failure.kind)
+      }
+    }
+    expect(heard.length).toBeGreaterThan(0)
+    expect(heard).not.toContain('denied')
+  }, 120_000)
+})
