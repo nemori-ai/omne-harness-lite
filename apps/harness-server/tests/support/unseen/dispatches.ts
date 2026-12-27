@@ -35,6 +35,7 @@ function callsOver(sessions: SessionWorld): SessionCalls {
     modes: async () => ({ kind: 'read', value: modes as never }),
     checkPlace: async ({ place }) => ({ kind: 'read', value: { kind: 'usable', place } }),
     modelSelection: async () => ({ kind: 'read', value: null }),
+    archive: async () => ({ ok: null }),
     cancelRun: async () => ({ ok: null }),
     history: async () => denied,
     forkPoint: async () => ({ kind: 'unavailable' }),

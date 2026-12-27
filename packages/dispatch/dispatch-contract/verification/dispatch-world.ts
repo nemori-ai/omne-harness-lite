@@ -73,6 +73,10 @@ export type Plan = Readonly<{
   move?: typeof transition
   /** A session that is not there now is taken for one that was never made. */
   isAbsenceTrusted?: true
+  /** A refusal given before it was looked for the session is taken for one given after. */
+  isDenialTrusted?: true
+  /** It is said that it never started before the session that holds its identity is put away. */
+  isSaidFirst?: true
 }>
 
 type Step = 'archive' | 'lay' | 'create' | 'follow' | 'drop' | 'tell' | 'hand' | 'find out' | 'stop'
@@ -91,6 +95,7 @@ export type World = Readonly<{
   isOnItsWay: boolean
   /** Its identity is held by a session without the work, so its creation makes nothing any more. */
   isTaken: boolean
+  isPutAway: boolean
   isAskedToStop: boolean
   copies: 'none' | 'laid' | 'gone'
   landing: 'none' | 'landing' | 'landed' | 'stopped'
@@ -108,6 +113,7 @@ export const startOf = ({ mode, isInCopies }: Plan): World => ({
   work: 'none',
   isOnItsWay: false,
   isTaken: false,
+  isPutAway: false,
   isAskedToStop: false,
   copies: 'none',
   landing: 'none',
@@ -118,9 +124,17 @@ export const startOf = ({ mode, isInCopies }: Plan): World => ({
   broken: '',
 })
 
-export type OfDriver = 'reads it' | 'acts' | 'fails' | 'gets no answer' | 'writes' | 'loses it'
+export type OfDriver =
+  | 'reads it'
+  | 'acts'
+  | 'fails'
+  | 'gets no answer'
+  | 'stops halfway'
+  | 'writes'
+  | 'loses it'
 export type OfWork =
   | 'is made late'
+  | 'is never made'
   | 'ends'
   | 'fails'
   | 'has more to do'
@@ -219,7 +233,7 @@ export function dispatchModel(plan: Plan) {
         if (world.work !== 'none') return came({ kind: 'session-created' })
         return came(
           { kind: 'session-failed', detail: 'never made' },
-          plan.isAbsenceTrusted === true ? {} : { isTaken: true },
+          plan.isAbsenceTrusted === true ? {} : { isTaken: true, isPutAway: true },
         )
       case 'stop': {
         if (['going', 'between'].includes(world.work))
@@ -280,18 +294,27 @@ export function dispatchModel(plan: Plan) {
     if (act === 'writes') return drive.came === null ? world : writes(world, drive.came)
     if (drive.came !== null) return world
     if (act === 'acts') return acts(world, drive.step)
+    if (act === 'stops halfway') {
+      if (drive.step !== 'find out' || world.work !== 'none' || world.losses >= plan.losses)
+        return world
+      const taken = { ...world, isTaken: true, losses: world.losses + 1 }
+      const came = { kind: 'session-failed', detail: 'never made' } as const
+      return { ...taken, drive: plan.isSaidFirst === true ? { ...drive, came } : null }
+    }
     if (act === 'gets no answer') {
       if (drive.step === 'create' && !world.isOnItsWay && world.losses < plan.losses)
         return { ...world, drive: null, isOnItsWay: true, losses: world.losses + 1 }
+      if (drive.step === 'find out' && plan.isDenialTrusted === true)
+        return { ...world, drive: { ...drive, came: { kind: 'session-failed', detail: 'no' } } }
       return drive.step === 'find out' && world.dispatch.delivery === null
         ? { ...world, drive: { ...drive, came: { kind: 'start-still-not-known' } } }
         : world
     }
     const cause = drive.step === 'lay' ? { cause: 'copies-not-laid' as const } : {}
-    return drive.step === 'lay' || (drive.step === 'create' && world.work === 'none')
+    return drive.step === 'lay' ||
+      (drive.step === 'create' && world.work === 'none' && !world.isOnItsWay)
       ? {
           ...world,
-          isOnItsWay: false,
           drive: { ...drive, came: { kind: 'session-failed', ...cause, detail: 'no' } },
         }
       : world
@@ -304,6 +327,7 @@ export function dispatchModel(plan: Plan) {
       return world.isOnItsWay && !world.isTaken && work === 'none'
         ? { ...world, work: 'going', isOnItsWay: false }
         : world
+    if (act === 'is never made') return world.isOnItsWay ? { ...world, isOnItsWay: false } : world
     if (work === 'none') return world
     const lands = dispatch.isolation !== null && landing === 'none'
     switch (act) {
@@ -352,6 +376,7 @@ export function dispatchModel(plan: Plan) {
     const isOver = drive === null && dispatch.stop === 'not-needed'
     const mayStart = work !== 'none' || (world.isOnItsWay && !world.isTaken)
     if (isOver && mayStart) return 'it is said that it never started, and it did or still can'
+    if (isOver && world.isTaken && !world.isPutAway) return 'a session with nothing to do is left'
     if (world.copies === 'gone' && mayStart) return 'the copies went from under the work'
     if (told.length > 1) return 'the outcome was told in two ways'
     if (

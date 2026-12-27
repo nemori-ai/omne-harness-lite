@@ -17,6 +17,7 @@ const DRIVER: Readonly<Record<OfDriver, boolean>> = {
   writes: true,
   fails: false,
   'gets no answer': false,
+  'stops halfway': false,
   'loses it': false,
 }
 const WORK: Readonly<Record<OfWork, boolean>> = {
@@ -24,6 +25,7 @@ const WORK: Readonly<Record<OfWork, boolean>> = {
   stops: true,
   'its changes are in': true,
   'is made late': false,
+  'is never made': false,
   fails: false,
   'has more to do': false,
   reports: false,
@@ -118,9 +120,13 @@ describe('whenever work is taken back, whatever answer is lost (DP-04, DP-05, DP
     expect(REACHED.filter(([, isReached]) => !states.some(isReached)).map(([n]) => n)).toEqual([])
   })
 
-  it.each(['takenForUnstarted', 'absenceTrusted'] as const)('finds out %s', name => {
-    expect(everyOrder(BROKEN[name]).broken).toBe(
-      'it is said that it never started, and it did or still can',
-    )
+  const MAY_BE_THERE = 'it is said that it never started, and it did or still can'
+  it.each([
+    ['takenForUnstarted', MAY_BE_THERE],
+    ['absenceTrusted', MAY_BE_THERE],
+    ['denialTrusted', MAY_BE_THERE],
+    ['saidFirst', 'a session with nothing to do is left'],
+  ] as const)('finds out %s', (name, what) => {
+    expect(everyOrder(BROKEN[name]).broken).toBe(what)
   })
 })

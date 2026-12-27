@@ -55,6 +55,7 @@ export type SessionCalls = Readonly<{
     input: At & Readonly<{ place: SessionPlace; work: WorkSnapshot }>,
   ): Promise<PortRead<PlaceCheck>>
   modelSelection(input: At): Promise<PortRead<SavedModelSelection | null>>
+  archive(input: Write): Promise<Called<unknown>>
   cancelRun(input: Write & Readonly<{ run: RunId }>): Promise<Called<unknown>>
   history(
     input: At & Readonly<{ kinds: readonly string[]; cursor: string | null; pageBytes: number }>,

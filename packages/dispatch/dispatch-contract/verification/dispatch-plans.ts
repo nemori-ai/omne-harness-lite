@@ -20,4 +20,6 @@ export const BROKEN = {
   takenForUnstarted: { ...PLAIN, move: takenForUnstarted },
   /** It is looked whether the session is there, and nothing keeps it from being made after that. */
   absenceTrusted: { ...PLAIN, isAbsenceTrusted: true },
+  denialTrusted: { ...PLAIN, isDenialTrusted: true },
+  saidFirst: { ...PLAIN, losses: 2, isSaidFirst: true },
 } satisfies Readonly<Record<string, Plan>>

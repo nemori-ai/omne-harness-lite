@@ -283,6 +283,8 @@ it(
         nowhere.over()
         expect(nowhere.asked.length).toBeGreaterThan(0)
         expect(await historyOf(tree, never.session)).toEqual([])
+        const held = await dispatchHolder(tree.scope).sessions!.row(ctx.tenant, never.session)
+        expect(held).toMatchObject({ value: { archived: true } })
         held.resolve()
       },
     )

@@ -170,6 +170,26 @@ describe('whether the session of a dispatch was ever made (DP-04)', () => {
     },
   )
 
+  it.each<[string, Called<unknown> | Error, string]>([
+    ['is done', { ok: null }, 'never'],
+    ['was done before', { failure: { kind: 'invalid', field: 'intent', reason: 'r' } }, 'never'],
+    ['has no known result', 'unknown', 'unknown'],
+    ['is not carried out now', new Error('down'), 'unknown'],
+  ])(
+    'the session with nothing to do is put away, and it is not known before that %s',
+    async (_name, answer, said) => {
+      const w = world()
+      w.script.archive = answer
+      const { wasMade } = ask(w)
+      expect(await wasMade()).toBe(said)
+      w.script.create = CONFLICT
+      expect(await wasMade()).toBe(said)
+      const [first, second] = w.made('archive') as { session: string; operation: string }[]
+      expect(first).toMatchObject({ session: startOf(dispatchOf().id).session })
+      expect(second).toEqual(first)
+    },
+  )
+
   it('where the operation was taken meanwhile, the input tells which of the two it was', async () => {
     const w = world()
     const { input, wasMade } = ask(w)

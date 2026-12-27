@@ -21,8 +21,8 @@ import {
 } from '@omne-harness/session-contract'
 import { startOf } from './following.ts'
 import { instructionText, reminderInput } from './inputs.ts'
-import type { CreationOfDispatch, SessionCalls } from './ports.ts'
-import { identitiesOf, legalTenantOf } from './sources.ts'
+import type { Called, CreationOfDispatch, SessionCalls } from './ports.ts'
+import { archiveOperationOf, identitiesOf, legalTenantOf } from './sources.ts'
 import { UNAVAILABLE, UNSETTLED, called, modesOf, read, sessionId, workOf } from './support.ts'
 
 const NO_MOMENT = 'the spawn has no moment to fork its session at'
@@ -71,6 +71,14 @@ function carriedOf({ allow }: SessionToCreate['dispatch']) {
 
 /** The operation is named by the dispatch alone, so a creation held under it is this one: only the modes the dispatching session gave it changed since. */
 const madeBefore = (failure: SessionFailure): boolean => failure.kind === 'conflict'
+
+/** Session denies who asks before it looks, so an earlier creation can still be on its way. Its other refusals come after one that was on its way. */
+const IS_OPEN_REFUSAL = new Set<SessionFailure['kind']>([...UNSETTLED, 'denied'])
+
+/** An archive of an archived session is refused as invalid on the intent, and for nothing else. */
+const isPutAway = (answer: Called<unknown>): boolean =>
+  answer !== 'unknown' &&
+  ('ok' in answer || (answer.failure.kind === 'invalid' && answer.failure.field === 'intent'))
 
 const detailOf = (failure: SessionFailure): string =>
   failure.kind === 'invalid' ? `invalid: ${failure.field}: ${failure.reason}` : failure.kind
@@ -201,22 +209,20 @@ export function createCreating(
       const started = { id: dispatch.id, session, mode: dispatch.mode }
       const start = await startOf(calls, tenant, started)
       if (start !== 'absent') return start === 'unknown' ? start : 'made'
-      const answer = await called(() =>
-        calls.create({
-          tenant: legal,
-          session: sessionId(session),
-          operation: identitiesOf(legal, 'instruction', dispatch.id).create,
-          creation: withoutWork(dispatch, place),
-        }),
-      )
-      if (answer === 'unknown') return answer
-      if ('ok' in answer) return 'never'
-      const { kind } = answer.failure
-      if (kind === 'denied' || UNSETTLED.has(kind)) return 'unknown'
-      if (!madeBefore(answer.failure)) return 'never'
-      const now = await startOf(calls, tenant, started)
-      if (now === 'absent') return 'never'
-      return now === 'unknown' ? now : 'made'
+      const at = { tenant: legal, session: sessionId(session) }
+      const { create } = identitiesOf(legal, 'instruction', dispatch.id)
+      const creation = withoutWork(dispatch, place)
+      const taken = await called(() => calls.create({ ...at, operation: create, creation }))
+      if (taken === 'unknown') return taken
+      if ('failure' in taken) {
+        if (IS_OPEN_REFUSAL.has(taken.failure.kind)) return 'unknown'
+        if (!madeBefore(taken.failure)) return 'never'
+        const now = await startOf(calls, tenant, started)
+        if (now !== 'absent') return now === 'unknown' ? now : 'made'
+      }
+      const operation = archiveOperationOf(legal, at.session)
+      const archived = await called(() => calls.archive({ ...at, operation }))
+      return isPutAway(archived) ? 'never' : 'unknown'
     },
   }
 }

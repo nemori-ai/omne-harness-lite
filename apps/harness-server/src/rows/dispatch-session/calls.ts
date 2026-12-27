@@ -155,6 +155,13 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
       if (typeof as === 'string') return UNAVAILABLE
       return checkedPlace(ctx, { principal: as.principal, tenant }, place, work)
     },
+    async archive({ tenant, session, operation }) {
+      const as = await asSession(tenant, session)
+      const service = maintainer()
+      if (typeof as === 'string' || service === undefined) return absent('the session to archive')
+      const access = { principal: as.principal, tenant, session, operation }
+      return service.work.control({ ...access, intent: { kind: 'archive' } })
+    },
     async cancelRun({ tenant, session, operation, run }) {
       const as = await asSession(tenant, session)
       const service = maintainer()
