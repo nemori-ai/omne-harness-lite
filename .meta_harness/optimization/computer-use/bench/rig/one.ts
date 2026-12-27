@@ -70,8 +70,8 @@ export async function proves(guest: Guest, task: Task, from: string): Promise<Pr
   }
 }
 
-/** `own` are the ones of omne; the others are a server of tools started in the guest by `command`. */
-export type Hands = 'own' | Readonly<{ name: string; command: readonly string[] }>
+/** `own` are the ones of omne; the others are a server of tools started in the guest by `command`, after `before`. */
+export type Hands = 'own' | Readonly<{ name: string; command: readonly string[]; before?: string }>
 export type Agent = Readonly<{ model: string; effort?: string; script?: unknown; hands?: Hands }>
 
 /** The head the base was made from, and what the task came to. */
@@ -85,6 +85,9 @@ export async function does(
   run = task.id,
 ) {
   mkdirSync(out, { recursive: true })
+  // What the hands need running is up before anybody looks, as it is where somebody uses them every day.
+  if (typeof hands === 'object' && hands.before !== undefined)
+    await guest.must(hands.before, { seconds: 180 })
   const start = await laid(guest, task, from)
   for (const name of ['to-meter.mjs', 'omne.mjs', 'hands.mjs', 'bridge.mjs'])
     await guest.put(join(IN_GUEST, name), `bench/${name}`)

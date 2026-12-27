@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { isDisturbed, type Seen } from '../src/seen.ts'
+import { isDisturbed, isInterrupted, type Seen } from '../src/seen.ts'
 
 const quiet: Seen = {
   isBack: false,
@@ -23,4 +23,10 @@ it.each<[string, Partial<Seen>, boolean]>([
   ['the front, taken', { msInFront: { Mail: 101 } }, true],
 ])('%s', (_, seen, isOne) => {
   expect(isDisturbed({ ...quiet, ...seen })).toBe(isOne)
+})
+
+it('tells what was taken from the person from what only came up', () => {
+  const shown = [{ name: 'Mail', places: ['0: (0, 0)'] }]
+  expect(isInterrupted({ ...quiet, shown })).toBe(false)
+  expect(isInterrupted({ ...quiet, shown, copies: 1 })).toBe(true)
 })

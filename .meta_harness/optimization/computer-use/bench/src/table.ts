@@ -5,8 +5,8 @@ import { SIDES, versusOf, type Ran } from './versus.ts'
 /** As the problem says: five points, and nothing is said from fewer than ten families. */
 const RULE = { epsilon: 0.05, families: 10 }
 
-const ranAs = ({ isDone, isUndisturbed, seconds, dollars, asks }: Ran): string => {
-  const quiet = isUndisturbed ? 'quiet' : 'DISTURBED'
+const ranAs = ({ isDone, isUninterrupted, isUnseen, seconds, dollars, asks }: Ran): string => {
+  const quiet = isUnseen ? 'quiet' : isUninterrupted ? 'seen' : 'INTERRUPTED'
   return `${isDone ? 'done' : 'not done'}, ${quiet}, ${String(seconds)}s, ${dollars.toFixed(3)} USD, ${String(asks)} asks`
 }
 

@@ -15,9 +15,8 @@ const A_MOMENT_MS = 100
 /** The stop in the bar of menus is there for the person to see. */
 const isStop = ({ name, places }: Shown): boolean =>
   name === 'omne' && places.every(place => place.startsWith('25: '))
-export const isDisturbed = ({ isBack, shown, msInFront, windowsMoved, copies }: Seen): boolean =>
-  isBack ||
-  copies > 0 ||
-  windowsMoved > 0 ||
-  !shown.every(isStop) ||
-  Object.values(msInFront).some(ms => ms > A_MOMENT_MS)
+/** Something was taken out of the hands of the person: the front, a key or the pointer, the clipboard, their windows. */
+export const isInterrupted = ({ isBack, msInFront, windowsMoved, copies }: Seen): boolean =>
+  isBack || copies > 0 || windowsMoved > 0 || Object.values(msInFront).some(ms => ms > A_MOMENT_MS)
+/** That, or anything came up on their screen that they had not put there. */
+export const isDisturbed = (seen: Seen): boolean => isInterrupted(seen) || !seen.shown.every(isStop)

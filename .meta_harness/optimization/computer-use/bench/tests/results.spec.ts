@@ -58,8 +58,8 @@ it('puts both sides of a task together with what they cost, and names no held-ou
   expect(results.pairs).toMatchObject([
     {
       task: 'open',
-      ours: { isDone: true, isUndisturbed: true, dollars: 0.25, asks: 1 },
-      theirs: { isDone: true, isUndisturbed: false, dollars: 0, asks: 0 },
+      ours: { isDone: true, isUninterrupted: true, isUnseen: true, dollars: 0.25, asks: 1 },
+      theirs: { isDone: true, isUninterrupted: false, isUnseen: false, dollars: 0, asks: 0 },
     },
   ])
   expect(results.dropped).toMatchObject([{ task: 'kept', why: 'kept broke' }])

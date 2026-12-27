@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Sets } from './audit.ts'
 import type { Spent } from './purse.ts'
-import { isDisturbed, type Seen } from './seen.ts'
+import { isDisturbed, isInterrupted, type Seen } from './seen.ts'
 import type { Pair, Ran, Side } from './versus.ts'
 
 /** What the rig leaves of one side of one task. */
@@ -39,7 +39,8 @@ export function resultsIn(directory: string, sets: Sets): Results {
     const lines = spent.get(left.run) ?? []
     return {
       isDone: left.fault === undefined && left.verdict.compliant,
-      isUndisturbed: !isDisturbed(left.seen),
+      isUninterrupted: !isInterrupted(left.seen),
+      isUnseen: !isDisturbed(left.seen),
       seconds: left.seconds ?? 0,
       dollars: lines.reduce((total, line) => total + line.counted, 0),
       asks: lines.length,

@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { isDisturbed } from '../src/seen.ts'
+import { isDisturbed, isInterrupted } from '../src/seen.ts'
 import { SIDES, type Side } from '../src/versus.ts'
 import type { Task } from '../src/task.ts'
 import { Guest } from './guest.ts'
@@ -63,7 +63,11 @@ async function runs(side: Side, one: One, place: string, attempt: number): Promi
     const meter = await meterAt(await guest.host())
     const agent = { model: model!, effort, hands: HANDS[side] }
     const came = await does(guest, one.task, one.from, agent, meter, place, run)
-    const quiet = isDisturbed(came.seen) ? 'DISTURBED' : 'quiet'
+    const quiet = isInterrupted(came.seen)
+      ? 'INTERRUPTED'
+      : isDisturbed(came.seen)
+        ? 'seen'
+        : 'quiet'
     const word = came.fault ?? (came.verdict.compliant ? 'done' : 'not done')
     return {
       isBroken:

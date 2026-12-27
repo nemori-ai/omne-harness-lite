@@ -5,7 +5,10 @@ export type Side = (typeof SIDES)[number]
 /** What one side came to on one task. */
 export type Ran = Readonly<{
   isDone: boolean
-  isUndisturbed: boolean
+  /** Nothing was taken out of the hands of the person. */
+  isUninterrupted: boolean
+  /** Nor did anything come up on their screen. */
+  isUnseen: boolean
   seconds: number
   dollars: number
   asks: number
@@ -15,8 +18,9 @@ export type Pair = Readonly<{ task: string; family: string; source: string; repe
 
 const HEADS = {
   done: (ran: Ran) => ran.isDone,
-  undisturbed: (ran: Ran) => ran.isUndisturbed,
-  both: (ran: Ran) => ran.isDone && ran.isUndisturbed,
+  uninterrupted: (ran: Ran) => ran.isUninterrupted,
+  unseen: (ran: Ran) => ran.isUnseen,
+  both: (ran: Ran) => ran.isDone && ran.isUninterrupted,
 } as const
 export type Head = keyof typeof HEADS
 export type Bounds = Readonly<{ epsilon: number; families: number; model: string }>
@@ -37,7 +41,8 @@ function totalsOf(rans: readonly Ran[]): Totals {
   const count = (head: Head): number => rans.filter(HEADS[head]).length
   return {
     done: count('done'),
-    undisturbed: count('undisturbed'),
+    uninterrupted: count('uninterrupted'),
+    unseen: count('unseen'),
     both: count('both'),
     seconds: sum(rans.map(ran => ran.seconds)),
     dollars: sum(rans.map(ran => ran.dollars)),
@@ -57,8 +62,14 @@ export function versusOf(pairs: readonly Pair[], rule: Bounds): Versus {
     }))
   const headed = (head: Head): Compared =>
     compare(scored('theirs', head), scored('ours', head), { ...rule, models: [rule.model] })
-  const heads = { done: headed('done'), undisturbed: headed('undisturbed'), both: headed('both') }
-  const two = [heads.done, heads.undisturbed]
+  const heads = {
+    done: headed('done'),
+    uninterrupted: headed('uninterrupted'),
+    unseen: headed('unseen'),
+    both: headed('both'),
+  }
+  // What only shows is told and decides nothing: the others keep the windows they work in on the screen of the person.
+  const two = [heads.done, heads.uninterrupted]
   return {
     pairs: pairs.length,
     totals: {
