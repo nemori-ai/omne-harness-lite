@@ -240,13 +240,28 @@ describe('what comes of a forwarded call goes one way: its parent brings it back
     expect(f.told).toEqual([])
   })
 
-  it('while a record cannot be read it is neither saved nor told', async () => {
+  it('while the mark, the asker or the target cannot be read it is neither saved nor told', async () => {
+    for (const kind of ['record', 'read'] as const) {
+      let unread = 0
+      for (let nth = 0; nth < 12; nth++) {
+        const f = await lateFixture()
+        await f.parentIs({ terminal: control })
+        f.blind(kind, nth)
+        const pushed = await f.push()
+        if (f.sighted()) break
+        expect(pushed, `${kind} ${String(nth)}`).toMatchObject({ failure: { kind: 'unavailable' } })
+        expect(f.told).toEqual([])
+        unread += 1
+      }
+      expect(unread, kind).toBeGreaterThan(1)
+    }
+  })
+
+  it('while the place cannot be read the asker is promised nothing', async () => {
     const f = await lateFixture()
-    await f.leave()
-    f.blind('record', 2)
-    expect(await f.push()).toMatchObject({ failure: { kind: 'unavailable' } })
-    expect(f.sighted()).toBe(false)
-    expect(f.told).toEqual([])
+    f.blind('read', 0)
+    expect(await f.leave()).toBe('untold')
+    expect(await f.marked()).toBe(false)
   })
 })
 
@@ -365,6 +380,15 @@ describe('with nobody to tell', () => {
 })
 
 describe('the words an outcome is told in', () => {
+  it('a picture or an offloaded body is said to be left out, and how to read it', async () => {
+    const f = await lateFixture()
+    await f.leave()
+    const { value } = f.payload
+    const picture = { ...value.content[0]!, kind: 'image' } as never
+    ok(await f.push({ ...f.payload, value: { ...value, content: [...value.content, picture] } }))
+    expect(f.told[0]!.text).toContain('This is not all of it')
+  })
+
   it('says how to read the whole when it is cut, on a whole character', async () => {
     const f = await lateFixture()
     await f.leave()
