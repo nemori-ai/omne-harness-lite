@@ -93,6 +93,8 @@ it('a login principal sets the Shell run permission to deny on the release tree 
         'Usage/invoke:auto',
         'Web/fetch:ask',
         'Web/read:auto',
+        'Workspace/convention:ask',
+        'Workspace/read:auto',
       ])
       // A gate its owner bounds at ask (DRB release and delete) has only deny and ask; no layer bounds any gate.
       const choicesOf = (value: (typeof permissions)[number]) =>

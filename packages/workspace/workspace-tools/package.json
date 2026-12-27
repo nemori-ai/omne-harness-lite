@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The tool an agent switches the workspace of its session with, through an injected port",
+  "description": "The tools an agent switches the workspace of its session and declares conventions with, through injected ports",
   "engines": {
     "node": ">=24"
   },

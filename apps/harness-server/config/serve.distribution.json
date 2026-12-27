@@ -138,6 +138,11 @@
               "tool": "SwitchWorkspace"
             },
             {
+              "id": "workspace",
+              "effect": "allow",
+              "tool": "Workspace"
+            },
+            {
               "id": "extensions",
               "effect": "allow",
               "tool": "OmneExtensions"

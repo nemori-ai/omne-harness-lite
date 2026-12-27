@@ -152,6 +152,11 @@ async function writeAll(target: string, exists: boolean, from: PackageReader, fi
   }
 }
 
+/** Whether the files scope of the call lets that be written, whether it is there yet or not. */
+export async function mayWriteIn(working: Working, path: string): Promise<boolean> {
+  return allowed(working.files, 'write', await landingOf(resolve(working.path, path)))
+}
+
 /** Writes a package into a directory that is missing or holds no file; else tells whether what is there is the same. Outside: the files scope of the call does not let it be written. */
 export async function placeIn(
   working: Working,

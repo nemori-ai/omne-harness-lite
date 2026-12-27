@@ -510,6 +510,7 @@ export function pinnedDirectory(
 const CARRIES_DIRECTORY: ReadonlySet<string> = new Set([
   'Tools',
   'SwitchWorkspace',
+  'Workspace',
   'OmneExtensions',
   'Code',
   'DRB',

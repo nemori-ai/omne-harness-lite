@@ -597,6 +597,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Tools',
       'Usage',
       'Web',
+      'Workspace',
     ])
     for (const tool of [
       'Shell',
@@ -626,6 +627,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'DRB',
       'Canvas',
       'SwitchWorkspace',
+      'Workspace',
       'Loops',
       'Screen',
       'Browser',

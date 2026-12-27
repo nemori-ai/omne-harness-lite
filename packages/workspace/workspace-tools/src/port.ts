@@ -1,4 +1,4 @@
-import type { ToolExecutionContext, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
+import { attachments } from './attached.ts'
 
 /** Where the agent wants its session to work. A directory may be one that is not an instance yet. */
 export type SwitchTarget =
@@ -31,27 +31,6 @@ export type BoundWorkspaceSwitch = Readonly<{
   switch(target: SwitchTarget): Promise<SwitchAnswer>
 }>
 
-const attachments = new WeakMap<ToolExecutionContext, BoundWorkspaceSwitch>()
-
-export function workspaceSwitchOf(context: ToolExecutionContext): BoundWorkspaceSwitch | undefined {
-  return attachments.get(context)
-}
-
-export function attachWorkspaceSwitch(
-  scope: ToolExecutionScope,
-  bound: BoundWorkspaceSwitch,
-): ToolExecutionScope {
-  const { context, limits } = scope
-  attachments.set(context, bound)
-  let finished: ReturnType<ToolExecutionScope['finish']> | undefined
-  return {
-    context,
-    limits,
-    finish(exit) {
-      if (finished !== undefined) return finished
-      attachments.delete(context)
-      finished = Promise.resolve().then(() => scope.finish(exit))
-      return finished
-    },
-  }
-}
+const switches = attachments<BoundWorkspaceSwitch>()
+export const workspaceSwitchOf = switches.of
+export const attachWorkspaceSwitch = switches.attach

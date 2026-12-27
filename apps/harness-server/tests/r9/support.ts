@@ -384,6 +384,7 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
       Models: { resultMaxBytes: 131_072 },
       Usage: { resultMaxBytes: 131_072 },
       SwitchWorkspace: { resultMaxBytes: 65_536 },
+      Workspace: { resultMaxBytes: 65_536 },
       Loops: { resultMaxBytes: 65_536 },
       OmneExtensionPoints: { resultMaxBytes: 131_072 },
       Computer: { resultMaxBytes: 65_536, captureMaxLongSide: 2048 },
