@@ -1,9 +1,9 @@
 // node scripts/build.ts [--trial [--first-here]]: compiles the helper and puts its app together. `--trial` signs it as the
 // hand of the testbed, which has both permissions here: for tests, never for a release. `--first-here`, once on a machine
 // that gave it none yet, makes the identity to give them to.
-import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { compile, SYSTEM } from './compile.ts'
 import { HELPER, signApp, TRIAL, type Signing } from './signing.ts'
 
 const root = resolve(import.meta.dirname, '..')
@@ -19,7 +19,7 @@ const plist = ({ name, bundle }: Signing) => `<?xml version="1.0" encoding="UTF-
 <key>CFBundleExecutable</key><string>${name}</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.0.0</string>
-<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSMinimumSystemVersion</key><string>${SYSTEM}</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
 `
@@ -35,19 +35,7 @@ function buildApp(app: string, as: Signing, sources: readonly string[], first = 
   mkdirSync(join(contents, 'MacOS'), { recursive: true })
   writeFileSync(join(contents, 'Info.plist'), plist(as))
   const executable = join(contents, 'MacOS', as.name)
-  execFileSync(
-    'xcrun',
-    [
-      'swiftc',
-      '-O',
-      '-import-objc-header',
-      join(native, 'display.h'),
-      ...sources,
-      '-o',
-      executable,
-    ],
-    { stdio: 'inherit' },
-  )
+  compile(sources, executable, join(native, 'display.h'))
   signApp(app, as, first)
   return executable
 }
