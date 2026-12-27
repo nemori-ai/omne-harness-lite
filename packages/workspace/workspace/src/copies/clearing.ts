@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { isRecordedFrom } from '@omne-harness/workspace-contract'
 import type { CopyRecord } from '../copy-txn.ts'
 import type { CopyDeps } from './dependencies.ts'
-import { withLeftOut, type createLastOf } from './last-of-copy.ts'
+import { isKeptFor, withLeftOut, type createLastOf } from './last-of-copy.ts'
 import { committed, kept, readIn } from './trouble.ts'
 
 /** A repository that is not there may only be away. If it comes back later than that, the next copy of it that goes takes this registration away as well. */
@@ -33,6 +33,7 @@ export function createClearing(deps: CopyDeps, lastOf: ReturnType<typeof createL
     // Seen before the commit: whatever is laid out there after it is another one, and is left alone.
     const seen = kept(await checkpoints.standingAt(directory))
     const last = await lastBeforeItGoes(record)
+    if (isKeptFor(why, last)) return 'owed'
     const token = randomUUID()
     const gone = last === null ? [] : kept(await checkpoints.leftOutGone(directory)).paths
     const { kind } = committed(

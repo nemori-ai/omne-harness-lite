@@ -123,6 +123,26 @@ export const HALF_CLOSED: Plan = { ...HALF_TAKEN, goesAway: 0, discards: true }
 /** The same where the round is called away, and the copy goes back to a checkpoint and on that again. */
 export const HALF_GONE_BACK: Plan = { ...HALF_TAKEN, goesBack: true, goings: 2 }
 
+/** Its agent has done all it does, and that is where the copy may go back to. */
+export function madeFirst(plan: Plan): World {
+  const { edit, markCopy } = landingModel(plan)
+  const own = plan.edits.flatMap(({ by }, index) => (by === 'a' ? [index] : []))
+  return markCopy(own.reduce(edit, START))
+}
+
+/** What its agent did is in the source, and nothing else happened. */
+export function landedOnce(plan: Plan): World {
+  const { inCopy, inSource, write } = landingModel(plan)
+  return [
+    (world: World) => inCopy(world, 'a', 'finish'),
+    (world: World) => inCopy(world, 'a', 'begin'),
+    (world: World) => inSource(world, 'settle'),
+    (world: World) => write(world, 'p', 'alone'),
+    (world: World) => write(world, 'q', 'alone'),
+    (world: World) => inSource(world, 'close'),
+  ].reduce((world, take) => take(world), madeFirst(plan))
+}
+
 /** One landed and was taken out again: that is half in its copy when it lands the next. */
 export function halfThere(plan: Plan): World {
   const { edit, inCopy, inSource, undo, write } = landingModel(plan)
