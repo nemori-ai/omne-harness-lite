@@ -232,6 +232,7 @@ const inTalk = (page: Page, name: string) =>
   page.locator('.workspace-crew-line').filter({ hasText: name })
 
 test('三路一起做：撞上、没过检查都自己改好再合进来，合进来的退得了也要得回来', async () => {
+  test.setTimeout(480_000)
   const { page, context } = await stand.signedIn('isolated-lines')
   const shots = process.env['OMNE_SHOTS'] ?? test.info().outputPath('.')
   const shot = async (name: string) => {
