@@ -246,9 +246,12 @@ export const BROKEN = {
       came: (work, at, theirs) => RULES.came(work, at, theirs === 'elsewhere' ? theirs : null),
     },
   },
+  /** Of two that wrote in the same instant only one is kept. */
+  otherAsideForgotten: { ...RACED_TWICE, rules: { also: work => work } },
   /** What was set aside is taken for all that people have. */
   asideForAll: {
     ...RACED_TWICE,
+    races: 1,
     rules: { people: (work, _at, now) => work.aside[0]?.theirs ?? now },
   },
   /** What people wrote meanwhile counts as brought by the landing. */

@@ -1,4 +1,5 @@
 import {
+  alsoAside,
   NO_WORK,
   endOfRound,
   fileCame,
@@ -77,15 +78,20 @@ export const pathOf = (at: Path) => NAMES[at] as RelativePath
 const sayPath = (at: RelativePath): Path => (at === pathOf('p') ? 'p' : 'q')
 
 /** The decisions of the source, over the words of the model. A broken variant replaces one of them. */
-type Leftover = Readonly<{ at: Path; text: string }> | null
+type Leftover = Readonly<{ at: Path; text: string; also?: string }> | null
+type Aside = LandingWork['aside'][number]
 export const RULES = {
   people(work: LandingWork, at: Path, now: string): string {
-    const aside = work.aside.find(each => sayPath(each.path) === at)
+    const [aside, ...others] = work.aside.filter(each => sayPath(each.path) === at)
     if (aside === undefined) return now
     const { from, merges } = peopleHave(aside, state(now))
-    return merges.reduce(
+    const first = merges.reduce(
       (left, { base, right }) => merged(text(base), left, text(right)),
       text(from),
+    )
+    return others.reduce(
+      (left, { written, theirs }) => merged(text(written.now), left, text(theirs)),
+      first,
     )
   },
   start: (work: LandingWork, now: Tree, people: Tree, into: Tree): LandingWork =>
@@ -113,6 +119,9 @@ export const RULES = {
       pathOf(at),
       theirs === 'elsewhere' ? { kind: 'elsewhere' } : { kind: 'written', theirs },
     ),
+  /** Another wrote there in the same instant. */
+  also: (work: LandingWork, at: Path, theirs: string): LandingWork =>
+    alsoAside(work, pathOf(at), theirs),
   end: endOfRound,
   /** `leftover`: what was in the file until then, which the stop left beside it. If the system did not know it, somebody wrote it in that instant. */
   stopped(
@@ -137,14 +146,18 @@ export const RULES = {
       first,
     )
     const known = noted.reduce(
-      (sofar, { path, theirs }) => fileCame(sofar, path, { kind: 'written', theirs }),
+      (sofar, { path, theirs }: Aside, index) =>
+        noted.slice(0, index).some(each => each.path === path)
+          ? alsoAside(sofar, path, theirs)
+          : fileCame(sofar, path, { kind: 'written', theirs }),
       written,
     )
     if (leftover === null) return lookedAfterStop(known, holds)
     const [at, theirs] = [pathOf(leftover.at), leftover.text]
     const isOurs = text(known.files.find(file => file.path === at)?.now ?? null) === theirs
     const found = isOurs ? known : fileCame(known, at, { kind: 'written', theirs })
-    return lookedAfterStop(found, holds)
+    const both = leftover.also === undefined ? found : alsoAside(found, at, leftover.also)
+    return lookedAfterStop(both, holds)
   },
   rounds: roundsOf,
   hasWritten,
@@ -687,6 +700,28 @@ export function landingModel(plan: Plan) {
       : { ...raced, doing: { ...doing, work: rules.came(doing.work, at, put) } }
   }
 
+  /** Two people write there, each over what was there, in the instant the system does. */
+  function writeWhileTwoDo(world: World, at: Path, isStopped: boolean): World {
+    const two = plan.edits.flatMap(({ id, by, path }, index) =>
+      by === 'person' && path === at && !world.made.includes(id) ? [{ id, index }] : [],
+    )
+    const [one, other] = two
+    if (one === undefined || other === undefined || world.races + 2 > plan.races) return world
+    const also = plus(world.src[at], other.id)
+    const next = write(world, at, one.index, isStopped)
+    if (next === world || next.doing === null) return world
+    const { leftover, doing } = next
+    return {
+      ...next,
+      made: add(next.made, [other.id]),
+      kept: add(next.kept, [other.id]),
+      races: next.races + 1,
+      ...(isStopped
+        ? { leftover: leftover && { ...leftover, also } }
+        : { doing: { ...doing, work: rules.also(doing.work, at, also) } }),
+    }
+  }
+
   function close(world: World): World {
     const { doing } = world
     if (doing?.at !== 'write') return world
@@ -834,6 +869,10 @@ export function landingModel(plan: Plan) {
       if (at === undefined) return world
       const there = nameIn(world.src, at)
       const written = write(world, there, index, how === 'and stop')
+      return how === 'and stop' && written !== world ? stop(written) : written
+    },
+    writeWhileTwoDo: (world: World, at: Path, how: 'alone' | 'and stop'): World => {
+      const written = writeWhileTwoDo(world, at, how === 'and stop')
       return how === 'and stop' && written !== world ? stop(written) : written
     },
     inCopy: (world: World, who: CopyName, act: InCopy): World => {

@@ -54,9 +54,10 @@ function everyOrder(plan: Plan) {
         ['settle', 'bring p', 'bring q', 'is gone', 'close', 'stop', 'stop waiting'] as const
       ).map(act => step(act, world => model.inSource(world, act))),
       ...PATHS.flatMap(at =>
-        (['alone', 'and stop'] as const).map(how =>
+        (['alone', 'and stop'] as const).flatMap(how => [
           step(`write ${at} ${how}`, world => model.write(world, at, how)),
-        ),
+          step(`write ${at} while two do ${how}`, world => model.writeWhileTwoDo(world, at, how)),
+        ]),
       ),
       ...upTo(plan.landings + 1).map(of => step(`undo ${of}`, world => model.undo(world, of))),
       step('mark', model.markCopy),
@@ -146,6 +147,7 @@ describe('each part of the design is needed', () => {
     ['takenInMidway', 'the source lost an edit'],
     ['letGoFirst', 'what was set aside is forgotten'],
     ['asideForgotten', 'what was set aside is forgotten'],
+    ['otherAsideForgotten', 'what was set aside is forgotten'],
     ['asideForAll', 'the source lost an edit'],
     ['peopleAfter', 'an undoing took more'],
     ['oneRound', 'an undoing took more'],
