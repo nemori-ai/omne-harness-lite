@@ -30,7 +30,8 @@ const callsOf = ({ said }: Pick<Asked, 'said'>) => {
 export const doing = toolCallsByRequest(callsOf)
 /** The same, also where the message is from another agent, and reading on what `Tools` answers is not over yet. */
 export const doingAsTold = toolCallsByRequest(asked => {
-  const answers = asked.said.slice(asked.said.findLastIndex(each => each.from !== 'tool') + 1)
+  // A reminder may stand after the answers of the last calls.
+  const answers = asked.said.slice(asked.said.findLastIndex(each => each.from === 'assistant') + 1)
   const next = answers.map(recoveryOf).find(each => each !== undefined)
   if (next !== undefined) return [toolsCall(`read_${asked.said.length}`, next.command, next.params)]
   const said = asked.said.map(each =>

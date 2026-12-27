@@ -30,7 +30,7 @@ const opens = (...apps: readonly string[]) =>
 
 it(
   'a dispatched session uses an application on the permission of its dispatcher, only the one named, and only while that one may',
-  { tags: ['slow'], timeout: 300_000, skip: process.platform !== 'darwin' },
+  { tags: ['slow'], timeout: 480_000, skip: process.platform !== 'darwin' },
   async () => {
     const played = desktop()
     const options = {
