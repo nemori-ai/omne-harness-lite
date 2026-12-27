@@ -1,4 +1,13 @@
-import { pathOf, RULES, squeezed, type Plan, type Rules } from './landing-world.ts'
+import {
+  landingModel,
+  pathOf,
+  RULES,
+  squeezed,
+  START,
+  type Plan,
+  type Rules,
+  type World,
+} from './landing-world.ts'
 
 const settles = { a1: 'a1x', b1: 'b1x', a2: 'a2x' }
 
@@ -109,6 +118,33 @@ export const HALF_TAKEN: Plan = {
   goesAway: 1,
 }
 
+/** The same where the copy is discarded with half of it, and brought back. */
+export const HALF_CLOSED: Plan = { ...HALF_TAKEN, goesAway: 0, discards: true }
+/** The same where the round is called away, and the copy goes back to a checkpoint and on that again. */
+export const HALF_GONE_BACK: Plan = { ...HALF_TAKEN, goesBack: true, goings: 2 }
+
+/** One landed and was taken out again: that is half in its copy when it lands the next. */
+export function halfThere(plan: Plan): World {
+  const { edit, inCopy, inSource, undo, write } = landingModel(plan)
+  return [
+    (world: World) => edit(world, 0),
+    (world: World) => inCopy(world, 'a', 'finish'),
+    (world: World) => inCopy(world, 'a', 'begin'),
+    (world: World) => inSource(world, 'settle'),
+    (world: World) => write(world, 'p', 'alone'),
+    (world: World) => inSource(world, 'close'),
+    (world: World) => undo(world, 0),
+    (world: World) => inSource(world, 'settle'),
+    (world: World) => write(world, 'p', 'alone'),
+    (world: World) => inSource(world, 'close'),
+    (world: World) => edit(world, 1),
+    (world: World) => inCopy(world, 'a', 'finish'),
+    (world: World) => inCopy(world, 'a', 'begin'),
+    (world: World) => inSource(world, 'settle'),
+    (world: World) => inSource(world, 'bring p'),
+  ].reduce((world, take) => take(world), START)
+}
+
 /** A copy taken back to a checkpoint takes its base back too, so that what it lands next takes nothing of others. */
 export const GOES_BACK: Plan = {
   edits: [
@@ -194,7 +230,11 @@ export const BROKEN = {
   /** A copy goes back to a checkpoint and its base does not. */
   baseStays: { ...GOES_BACK, baseStays: true },
   /** A landing that ends takes with it what was known of what is half in the copy. */
-  halfForgottenInCopy: { ...HALF_TAKEN, forgetsHalf: true },
+  halfForgottenInCopy: { ...HALF_TAKEN, forgetsHalf: 'is gone' },
+  /** The same with the copy that is discarded. */
+  halfForgottenClosed: { ...HALF_CLOSED, forgetsHalf: 'discard' },
+  /** Half of what came in counts as a state the copy can go back from, and to. */
+  stoodAtHalf: { ...HALF_GONE_BACK, standsAtHalf: true },
   /** What is in the source counts as seen by a copy, also what the landing of that copy put over the words of a person. */
   takenInMidway: { ...ONE_CLASHES, takesInMidway: true },
   /** It is let go in one commit, and in the next one somebody is told of it. */

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   BROKEN,
+  COMES_BACK,
   ENDS_EARLY,
+  GIVES_UP,
   ONE_LINE,
   OUT_AND_IN,
   TAKES_OUT,
@@ -41,6 +43,7 @@ const OTHERS: Readonly<Record<OfOthers, 'anybody' | 'runs'>> = {
   tell: 'runs',
   'undo the first': 'anybody',
   'discard a': 'anybody',
+  'bring a back': 'anybody',
   'a goes back': 'anybody',
 }
 type Step = Readonly<{ name: string; runs: boolean; take(world: World): World }>
@@ -107,11 +110,17 @@ const REACHED: Readonly<Record<string, (world: World) => boolean>> = {
   landed: isLanded,
   'landed after it was sent back': world => isLanded(world) && endsIn(world).includes('sent-back'),
   'ended half done': ({ held }) => Object.values(held.landings).some(({ isPartly }) => isPartly),
+  'given up after something came in': world =>
+    Object.values(world.held.ends).some(
+      ({ kind, value }) => kind === 'land' && JSON.stringify(value).includes('given-up'),
+    ),
   'called away': world => endsIn(world).includes('called-away'),
   'out and in again': ({ held }) =>
     Object.values(held.landings).some(({ now }) => now !== null && !now.isOut),
   'met what hangs together with it': ({ held }) =>
     Object.values(held.landings).some(({ tangle }) => tangle !== null),
+  'brought back with half of what came in': ({ backs, halves, held }) =>
+    backs > 0 && halves.a !== null && held.copies['a']?.state.kind === 'open',
   'closed while something came in': ({ held }) =>
     Object.values(held.copies).some(
       ({ state, more }) => state.kind === 'closed' && more.taking !== null,
@@ -123,6 +132,8 @@ describe('in whatever order the commits come, whoever stops', () => {
     ['ONE_LINE', ONE_LINE, ['landed after it was sent back', 'ended half done', 'called away']],
     ['TWO_LINES', TWO_LINES, ['landed', 'ended half done']],
     ['OUT_AND_IN', OUT_AND_IN, ['out and in again', 'met what hangs together with it']],
+    ['GIVES_UP', GIVES_UP, ['given up after something came in']],
+    ['COMES_BACK', COMES_BACK, ['landed', 'brought back with half of what came in']],
     ['ENDS_EARLY', ENDS_EARLY, ['landed', 'closed while something came in']],
   ] as const)(
     'each attempt has one end, whoever is to hear of it hears once, and nothing is left under way: %s',
@@ -144,6 +155,11 @@ it.each([
   ['calledAwayUnsaid', 'a line waits for what nobody will answer'],
   ['closedInPlace', 'a copy and its turn tell different things'],
   ['takingLeft', 'nobody goes on with it'],
+  ['halfForgotten', 'half of what came in is on no record'],
+  ['halfForgottenClosed', 'half of what came in is on no record'],
+  ['wentBackFromHalf', 'half of what came in is taken for work of the copy'],
+  ['anothersHalf', 'half of what came in is on no record'],
+  ['givenUpHalf', 'what is in whole is on record as half'],
   ['halfUntold', 'a landing ended half done and nobody hears of it'],
   ['toldTwice', 'one is told twice'],
   ['notDue', 'one waits and nothing is due'],

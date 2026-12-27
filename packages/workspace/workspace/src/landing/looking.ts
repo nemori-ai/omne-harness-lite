@@ -56,16 +56,15 @@ async function noteBase(commits: Commits, landing: Landing, base: CheckpointId):
   await commits.noteWork(landing, work, { baseIfStopped })
 }
 
-/** What was put aside is nowhere but there when a landing ends before it was seen in the copy: it is taken into it then. */
-async function keepAside(
-  deps: LandingDeps,
+async function takingOfAside(
   commits: Commits,
   landing: InPlace,
+  work: WorkInHand,
   inCopy: Place,
-): Promise<void> {
-  const { copy, work, checkpoints, line } = landing
+): Promise<Taking | null> {
+  const { copy, checkpoints, line } = landing
   const { base } = copy.origin
-  if (work === null || work.aside.length === 0 || base !== work.people) return
+  if (base !== work.people) return null
   const { checkpoint: people } = await peopleIn(landing, work.into, work.aside)
   const { checkpoint: left } = await recordCopy(landing, inCopy, line, base)
   const names = namesIn(copy)
@@ -74,10 +73,24 @@ async function keepAside(
   const isFrom = await countedFrom(landing, { base, people }, merge)
   const taking = { left, into, base: isFrom, rework: null, brought: null }
   await commits.noteTaking(landing, taking)
+  return taking
+}
+
+/** What was put aside is nowhere but there when a landing ends before it was seen in the copy: it is taken into it then, after what came in halfway. */
+async function keepAside(
+  deps: LandingDeps,
+  commits: Commits,
+  landing: InPlace,
+  inCopy: Place,
+): Promise<void> {
+  const { copy, work, checkpoints } = landing
+  if (work === null || work.aside.length === 0) return
+  const taking = copy.more.taking ?? (await takingOfAside(commits, landing, work, inCopy))
+  if (taking === null) return
   const taken = await takeIn(deps, { ...landing, inCopy }, taking)
   const baseIfStopped = await baseWithout(landing, taken.base, work.into, work.aside)
   await commits.noteWork(landing, work, { baseIfStopped })
-  await commits.takenIn(landing, taken.base, null)
+  await commits.takenIn(landing, taking, taken.base, null)
   await checkpoints.release(lineOf.early(copy.copy))
 }
 
@@ -116,7 +129,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
       return sent
     }
     await noteBase(commits, landing, base)
-    await commits.takenIn(landing, base, brought)
+    await commits.takenIn(landing, taking, base, brought)
     await landing.checkpoints.release(line)
     return MORE
   }
@@ -170,11 +183,11 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     if (ask.check?.end === null && deps.now() < ask.check.untilMs)
       return { kind: 'waiting', untilMs: ask.check.untilMs }
     const { taking } = landing.copy.more
+    if (taking?.by === ask.landing) return take(landing, taking)
     if (taking !== null) {
       await early.goOn(landing.copy, taking)
       return MORE
     }
-    if (ask.taking !== null) return take(landing, ask.taking)
     await expectBranch(landing)
     const {
       sides,

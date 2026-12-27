@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   BROKEN,
   GOES_BACK,
+  HALF_CLOSED,
+  HALF_GONE_BACK,
   HALF_TAKEN,
   ONE_CLASHES,
   RACED_TWICE,
@@ -44,9 +46,9 @@ function everyOrder(plan: Plan) {
         ),
       ]),
       ...COPIES.flatMap(who =>
-        (['take in early', 'rename', 'finish', 'begin', 'rework'] as const).map(act =>
-          step(`${act} ${who}`, world => model.inCopy(world, who, act)),
-        ),
+        (
+          ['take in early', 'rename', 'finish', 'begin', 'rework', 'discard', 'bring back'] as const
+        ).map(act => step(`${act} ${who}`, world => model.inCopy(world, who, act))),
       ),
       ...(
         ['settle', 'bring p', 'bring q', 'is gone', 'close', 'stop', 'stop waiting'] as const
@@ -58,9 +60,11 @@ function everyOrder(plan: Plan) {
       ),
       ...upTo(plan.landings + 1).map(of => step(`undo ${of}`, world => model.undo(world, of))),
       step('mark', model.markCopy),
-      step('go back', model.goBack),
+      step('go back', world => model.goBack(world)),
+      step('go back on that', world => model.goBack(world, 'where it went back from')),
     ],
     model.broken,
+    400_000,
   )
 }
 
@@ -96,6 +100,10 @@ const ENDINGS: Readonly<Record<string, (world: World) => boolean>> = {
     world.away === 1 &&
     world.log.map(({ of }) => of === null).join() === 'true,false,false,true' &&
     all(world.src).includes('a1'),
+  'half of it is in one that is discarded': ({ copy, half }) =>
+    copy.a.kind === 'closed' && half.a !== null && half.a.done.length === 1,
+  'went back with half of it there': ({ away, wentFrom, log }) =>
+    away === 1 && wentFrom !== null && log.length === 3,
 }
 
 describe('no order of landing, writing between, stopping and undoing loses anything', () => {
@@ -107,12 +115,14 @@ describe('no order of landing, writing between, stopping and undoing loses anyth
     ['RACED_TWICE', RACED_TWICE, [3]],
     ['SET_APART', SET_APART, [12]],
     ['HALF_TAKEN', HALF_TAKEN, [13]],
+    ['HALF_CLOSED', HALF_CLOSED, [14]],
+    ['HALF_GONE_BACK', HALF_GONE_BACK, [13, 15]],
     ['GOES_BACK', GOES_BACK, [5]],
     ['UNDONE_HALF', UNDONE_HALF, [3, 7]],
     ['REDONE', REDONE, [3, 8]],
     ['RENAMED', RENAMED, [3, 9, 10]],
     ['RESPELLED', RESPELLED, [3, 9]],
-  ] as const)('%s', (_name, plan, endings) => {
+  ] as const)('%s', { timeout: 30_000 }, (_name, plan, endings) => {
     const { states, broken, way } = everyOrder(plan)
     expect({ broken, way }).toEqual({ broken: null, way: [] })
     const reached = Object.entries(ENDINGS).filter((_, at) => endings.some(each => each === at))
@@ -130,6 +140,8 @@ describe('each part of the design is needed', () => {
     ['clashTakenIn', 'the source lost an edit'],
     ['baseStays', 'the source lost an edit'],
     ['halfForgottenInCopy', 'the source lost an edit'],
+    ['halfForgottenClosed', 'the source lost an edit'],
+    ['stoodAtHalf', 'the source lost an edit'],
     ['ownTakenForTheirs', 'a name went and that is not on record'],
     ['takenInMidway', 'the source lost an edit'],
     ['letGoFirst', 'what was set aside is forgotten'],
@@ -143,7 +155,7 @@ describe('each part of the design is needed', () => {
     ['respelledLate', 'the source lost an edit'],
     ['waitsForNone', 'the source lost an edit'],
     ['blindAfterStop', 'what was set aside is forgotten'],
-  ] as const)('%s: %s', (name, what) => {
+  ] as const)('%s: %s', { timeout: 30_000 }, (name, what) => {
     expect(everyOrder(BROKEN[name]).broken).toBe(what)
   })
 })

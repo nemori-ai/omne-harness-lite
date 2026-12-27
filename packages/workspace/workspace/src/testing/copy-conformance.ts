@@ -229,14 +229,21 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     }
     const CAME = { files: MARKED, by: [] }
     const begin = (from: string) => act('take-in', { copy: A, from: point(from), taking, atMs: 5 })
-    const end = (from: string) =>
-      act('took-in', { copy: A, from: point(from), base: point('2'), brought: CAME, atMs: 6 })
-    assert.deepEqual(await end('0'), { kind: 'stale' })
+    const end = (left: string) =>
+      act('took-in', {
+        copy: A,
+        taking: { ...taking, left: point(left) },
+        base: point('2'),
+        brought: CAME,
+        atMs: 6,
+      })
+    assert.deepEqual(await end('6'), { kind: 'stale' })
     assert.deepEqual(await begin('3'), { kind: 'stale' })
     assert.deepEqual(await begin('0'), { kind: 'begun' })
     assert.deepEqual(await begin('0'), { kind: 'stale' })
+    assert.deepEqual(await end('5'), { kind: 'stale' })
     assert.deepEqual((await copy(A)).more.taking, taking)
-    assert.deepEqual(await end('0'), { kind: 'changed' })
+    assert.deepEqual(await end('6'), { kind: 'changed' })
     const { origin, more } = await copy(A)
     assert.deepEqual([origin.base, more.taking], [point('2'), null])
     assert.deepEqual(more.marks, [
@@ -266,8 +273,8 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     await act('note-taking', { ...of('landing-1'), taking })
     const stop = { kind: 'source-gone', reason: 'gone' } as const
     await act('end-landing', { ...of('landing-1'), stop, commits: 0 })
-    assert.deepEqual((await copy(A)).more.taking, taking)
-    const end = { copy: A, from: point('0'), base: point('2'), brought: null, atMs: 9 }
+    assert.deepEqual((await copy(A)).more.taking, { ...taking, by: 'landing-1' })
+    const end = { copy: A, taking, base: point('2'), brought: null, atMs: 9 }
     assert.deepEqual(await act('took-in', end), { kind: 'changed' })
     const { origin, more } = await copy(A)
     assert.deepEqual([origin.base, more.taking], [point('2'), null])
@@ -410,7 +417,14 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.deepEqual((await copy(A)).state, { kind: 'rework', isPartly: false })
   },
 
-  async 'what the source brings is known until it is in the copy'({ act, lay, ask, next, copy }) {
+  async 'what the source brings is known until it is in the copy, whatever becomes of the landing'({
+    act,
+    lay,
+    ask,
+    next,
+    copy,
+    close,
+  }) {
     await lay(A)
     await ask(A, '1')
     const taking = {
@@ -424,22 +438,53 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.deepEqual(await note(), { kind: 'not-in-place' })
     await next()
     assert.deepEqual(await note(), { kind: 'acted' })
-    const known = async () => {
-      const { acting } = await next()
-      return acting?.kind === 'landing' ? acting.ask.taking : undefined
-    }
-    assert.deepEqual(await known(), taking)
+    const known = async () => (await copy(A)).more.taking
+    const noted = { ...taking, by: 'landing-1' }
+    assert.deepEqual(await known(), noted)
     await act('call-away', { tenant: 'alice', copy: A, pass: pass('1'), atMs: 14 })
+    assert.deepEqual(await known(), noted)
     await ask(A, '2')
-    assert.deepEqual(await known(), taking)
+    await next()
+    assert.deepEqual(await known(), noted)
     assert.deepEqual(
-      await act('taken-in', { ...of('landing-1'), base: point('8'), brought: null }),
-      {
-        kind: 'acted',
-      },
+      await act('taken-in', { ...of('landing-1'), taking, base: point('8'), brought: null }),
+      { kind: 'acted' },
     )
     assert.equal(await known(), null)
     assert.equal((await copy(A)).origin.base, point('8'))
+    assert.deepEqual(await note(), { kind: 'acted' })
+    assert.equal((await close(A)).kind, 'closed')
+    const late = { copy: A, taking, base: point('8'), brought: null, atMs: 20 }
+    assert.deepEqual(await act('took-in', late), { kind: 'stale' })
+    assert.deepEqual(await known(), noted)
+  },
+
+  async 'what is sent back is in the copy whole, also where that gives it up'({
+    act,
+    lay,
+    ask,
+    next,
+    copy,
+  }) {
+    await lay(A)
+    const taking = {
+      left: point('6'),
+      into: point('7'),
+      base: point('8'),
+      rework: null,
+      brought: null,
+    }
+    const back = { cause: 'clash', rework: CLASH, base: point('8'), ...NO_CLASH, taking }
+    const ends: unknown[] = []
+    for (const name of ['1', '2']) {
+      await ask(A, name)
+      await next()
+      await act('note-taking', { ...of('landing-1'), taking })
+      const sent = await act('send-back', { ...of('landing-1'), ...back })
+      ends.push(sent.kind === 'sent-back' && sent.end.kind)
+      assert.equal((await copy(A)).more.taking, null)
+    }
+    assert.deepEqual(ends, ['sent-back', 'stopped'])
   },
 
   async 'a half that ends is counted from where what was put aside still comes'({

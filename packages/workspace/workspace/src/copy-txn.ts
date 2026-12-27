@@ -136,7 +136,12 @@ export type Taking = Readonly<{
   brought: Brought | null
   notTaken?: readonly ClashMet[]
   toldApart?: readonly string[]
+  by?: LandingId
 }>
+
+export type TakingNamed = Pick<Taking, 'left' | 'into'>
+export const isHalfIn = ({ more: { taking } }: CopyRecord, named: TakingNamed): boolean =>
+  taking?.left === named.left && taking.into === named.into
 
 export type LandingSpent = Readonly<{
   turnAtMs: number | null
@@ -152,7 +157,6 @@ export type LandingAsk = Readonly<{
   about: string
   uncheckedFor: string | null
   askedAtMs: number
-  taking: Taking | null
   check?: CheckAsked | null
   spent?: LandingSpent
 }>
