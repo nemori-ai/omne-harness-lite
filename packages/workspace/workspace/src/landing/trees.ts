@@ -12,6 +12,8 @@ export type FileBetween = Readonly<{
   path: RelativePath
   from: CheckpointFile | null
   to: CheckpointFile | null
+  /** The name it had there: it is told of under both. */
+  firstName?: RelativePath
 }>
 
 export async function between(
@@ -34,7 +36,7 @@ export async function between(
         case 'renamed':
           return [
             { path: change.from, from: change.before, to: null },
-            { path, from: null, to: change.after },
+            { path, from: null, to: change.after, firstName: change.from },
           ]
       }
     })

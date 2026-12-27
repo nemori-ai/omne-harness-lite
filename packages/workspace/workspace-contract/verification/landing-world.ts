@@ -240,6 +240,10 @@ export type Plan = Readonly<{
   letsGoFirst?: true
   /** The agent gives the file `p` the name `q`. */
   renames?: true
+  /** The source can be written no more in the middle, so often: the landing ends with a part there. */
+  cannot?: number
+  /** What only got another name in a copy goes under both, once the source has not the new one any more. */
+  keepsFirstName?: 'never' | 'while nobody writes at the new one'
   /** The disk of the source takes both names for one. */
   folds?: true
   /** There one is taken away before the other comes, instead of only getting its name. */
@@ -281,6 +285,9 @@ export type World = Readonly<{
   /** What is on its way into a copy, and which files of it are there. */
   half: Each<Readonly<{ left: Tree; into: Tree; base: Tree; done: readonly Path[] }> | null>
   away: number
+  cannot: number
+  /** Which landing brought the new name and left the first one there. */
+  renamedBy: number | null
   doing: Doing | null
   log: readonly Landed[]
   made: readonly string[]
@@ -309,6 +316,8 @@ export const START: World = {
   wentFrom: null,
   half: { a: null, b: null },
   away: 0,
+  cannot: 0,
+  renamedBy: null,
   doing: null,
   log: [],
   made: [],
@@ -349,6 +358,7 @@ export type InSource =
   | 'bring p'
   | 'bring q'
   | 'is gone'
+  | 'cannot go on'
   | 'close'
   | 'stop'
   | 'stop waiting'
@@ -400,10 +410,12 @@ export function landingModel(plan: Plan) {
     if (!isTaken && moved(world.copy[who], 'take-in') === null) return world
     if (world.half[who] !== null) return whole(world, who)
     const { src } = world
-    const [dir, base] = [world.dir[who], world.base[who]]
+    const dir = world.dir[who]
+    const { base, renamedBy } = countedAs(world, who, src)
     const isClean = (at: Path) => isMerged(base[at], dir[at], src[at])
     return {
       ...world,
+      renamedBy,
       dir: {
         ...world.dir,
         [who]: trees(at => (isClean(at) ? merged(base[at], dir[at], src[at]) : dir[at])),
@@ -477,7 +489,8 @@ export function landingModel(plan: Plan) {
         ? rules.people(work, at, world.src[at])
         : merged(text(outOfIt.into), text(outOfIt.people), world.src[at])
     })
-    const [dir, base] = [world.dir[who], world.base[who]]
+    const dir = world.dir[who]
+    const { base, renamedBy } = countedAs(world, who, people)
     const into = trees(at => merged(base[at], dir[at], people[at]))
     const isClean =
       apart.length === 0 &&
@@ -485,6 +498,7 @@ export function landingModel(plan: Plan) {
       PATHS.every(at => isMerged(base[at], dir[at], people[at]))
     const next: World = {
       ...world,
+      renamedBy,
       dir: { ...world.dir, [who]: into },
       base: { ...world.base, [who]: people },
     }
@@ -540,6 +554,43 @@ export function landingModel(plan: Plan) {
     const half = plan.forgetsHalf === 'is gone' ? { ...world.half, [who]: null } : world.half
     const copy = { ...world.copy, [who]: copyAfterLanding('stopped', false) }
     return { ...world, away: world.away + 1, doing: null, half, copy }
+  }
+
+  /** What of it is there by then counts as landed. */
+  function cannotGoOn(world: World): World {
+    const { doing } = world
+    if (doing?.kind !== 'landing' || doing.at !== 'write') return world
+    if (world.cannot >= (plan.cannot ?? 0) || !rules.hasWritten(doing.work)) return world
+    const { who } = doing
+    const after = new Map(
+      rules.rounds(doing.work).flatMap(round => round.map(file => [file.path, text(file.after)])),
+    )
+    const base = trees(at => after.get(pathOf(at)) ?? world.base[who][at])
+    return {
+      ...leaveHalf(world, doing),
+      cannot: world.cannot + 1,
+      renamedBy:
+        after.has(pathOf('q')) && !after.has(pathOf('p')) ? world.log.length : world.renamedBy,
+      base: { ...world.base, [who]: base },
+      copy: { ...world.copy, [who]: copyAfterLanding('stopped', true) },
+    }
+  }
+
+  const isOut = (world: World, landed: number): boolean =>
+    world.log.some(({ of }, at) => of === landed && !isOut(world, at))
+
+  /** A file that landed under another name only halfway, and was taken out again under that one, counts as if it had landed whole. */
+  function countedAs(
+    world: World,
+    who: CopyName,
+    people: Tree,
+  ): Pick<World, 'renamedBy'> & Readonly<{ base: Tree }> {
+    const { base, dir, renamedBy } = { ...world, base: world.base[who], dir: world.dir[who] }
+    const isRenamed = renamedBy !== null && base.q !== '' && dir.p === '' && dir.q !== ''
+    const isSeen = plan.keepsFirstName === undefined && isRenamed && isOut(world, renamedBy)
+    const isKept = isRenamed && (people.q === '' || isSeen)
+    if (!isKept || plan.keepsFirstName === 'never') return { base, renamedBy }
+    return { base: { ...base, p: '' }, renamedBy: null }
   }
 
   function settleUndoing(world: World, doing: Extract<Doing, { kind: 'undoing' }>): World {
@@ -632,7 +683,11 @@ export function landingModel(plan: Plan) {
     const itsOwn = doing.kind === 'undoing' && doing.isGivingBack === true ? tookOut(undone) : []
     // One landing brought the file under its new name and another took the first one away: each is undone by itself.
     const others = doing.kind === 'undoing' ? world.log.filter((_, at) => at !== doing.of) : []
-    const inTwo = tookOut(others.flatMap(({ rounds }) => rounds))
+    const inTwo = others.flatMap(({ rounds }) =>
+      rounds
+        .flat()
+        .flatMap(({ before, after }) => without(edits(text(before)), edits(text(after)))),
+    )
     const may =
       doing.kind === 'undoing'
         ? [...brought(undone), ...itsOwn].filter(id => agents.has(id) || inTwo.includes(id))
@@ -754,6 +809,7 @@ export function landingModel(plan: Plan) {
     return {
       ...world,
       doing: null,
+      renamedBy: null,
       log: [...world.log, { of: null, rounds: end.rounds }],
       base: { ...world.base, [doing.who]: doing.into },
       copy: { ...world.copy, [doing.who]: copyAfterLanding('landed', false) },
@@ -890,6 +946,7 @@ export function landingModel(plan: Plan) {
     inSource: (world: World, act: InSource): World => {
       if (act === 'settle') return settle(world)
       if (act === 'is gone') return isGone(world)
+      if (act === 'cannot go on') return cannotGoOn(world)
       if (act === 'bring p' || act === 'bring q') return bring(world, act === 'bring p' ? 'p' : 'q')
       if (act === 'close') return close(world)
       return act === 'stop' ? stop(world) : stopWaiting(world)

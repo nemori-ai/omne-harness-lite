@@ -34,7 +34,7 @@ import { countedFrom, mergedNow, namesIn, type Sides } from './merging-sides.ts'
 import { createEarly } from './early.ts'
 import { takeIn } from './taking-in.ts'
 import { tellOfTaking } from './telling.ts'
-import { areAmong, between } from './trees.ts'
+import { areAmong, between, type FileBetween } from './trees.ts'
 import { copyCannotTake, stopComing } from './coming-again.ts'
 import type { Counted } from './remembered.ts'
 import { baseWithout } from './writing.ts'
@@ -93,6 +93,15 @@ async function keepAside(
   await commits.noteWork(landing, work, { baseIfStopped })
   await commits.takenIn(landing, taking, taken.base, null, untoldOf(taking, taken.left))
   await checkpoints.release(lineOf.early(copy.copy))
+}
+
+function renamedBy({ ask, copy, work }: WithCopy, files: readonly FileBetween[]) {
+  const earlier = work?.renames ?? copy.more.renamedHalfway ?? []
+  const renamed = files.flatMap(({ path: to, firstName: from }) =>
+    from === undefined ? [] : [{ from, to, landing: ask.landing }],
+  )
+  const again = new Set(renamed.map(({ to }) => to))
+  return [...earlier.filter(({ to }) => !again.has(to)), ...renamed]
 }
 
 /** The source goes into the copy, and what comes of it is seen there: what clashes or fails never is in the source. */
@@ -171,6 +180,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
       hasWritten: before?.hasWritten ?? false,
       baseIfStopped: null,
       files: named(paths),
+      renames: renamedBy(landing, files),
       checked,
       recordedAtMs,
     }
@@ -193,14 +203,8 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     if (clash !== null && isClashUntold === true)
       return sendBack(landing, landing.copy.origin.base, asked(clashingWith(clash), clash))
     await expectBranch(landing)
-    const {
-      sides,
-      left,
-      intoCopy,
-      rework,
-      apart,
-      counted: isFrom,
-    } = await mergedNow(deps.store, landing)
+    const merged = await mergedNow(deps.store, landing)
+    const { sides, left, intoCopy, rework, apart, counting } = merged
     const { people, into } = sides
     const brought = await between(checkpoints, left, intoCopy)
     const isClashing = areAmong(clashingIn(rework))
@@ -208,7 +212,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     const whole = await whatCame(deps.store, checkpoints, landing.copy.origin, people, came)
     const bring = async (why: Taking['rework']) => {
       const told = apart.length > 0 ? { toldApart: apart.map(({ kept: id }) => id) } : {}
-      const taking = { left, into: intoCopy, base: isFrom, rework: why, brought: whole, ...told }
+      const taking = { left, into: intoCopy, ...counting, rework: why, brought: whole, ...told }
       await commits.noteTaking(landing, taking)
       return take(landing, taking)
     }

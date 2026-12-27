@@ -24,6 +24,7 @@ import {
   isHalfIn,
   landingDueMs,
   withTaken,
+  withoutTaking,
   withUntold,
   type Brought,
   type ClashHeld,
@@ -255,7 +256,7 @@ export function tookIn(
   if (isLastMaybeHalf) return { kind: 'stale' }
   const known = withTaken(record.more, brought, record.more.taking?.notTaken ?? [], atMs)
   const unlooked = alsoBrought(known.unlooked, brought)
-  const more = { ...withUntold(known, clash), taking: null, unlooked }
+  const more = { ...withUntold(withoutTaking(known), clash), unlooked }
   txn.updateCopy({ ...record, more, origin: { ...record.origin, base }, changedAtMs: atMs })
   return { kind: 'changed' }
 }

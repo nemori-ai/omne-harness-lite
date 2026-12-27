@@ -17,7 +17,7 @@ import { digestOf } from '../gate.ts'
 import { createCommits } from './commits.ts'
 import { recordCopy, recordSide, type LandingDeps } from './dependencies.ts'
 import { stopForBranch } from './expecting.ts'
-import { countedWithout, namesIn } from './merging-sides.ts'
+import { countedWithout, namesIn, baseOf } from './merging-sides.ts'
 import { broughtByNow, clashesMet, untoldOf, whatCame } from './rework.ts'
 import { placed, statesIn } from './rounds.ts'
 import { takeIn } from './taking-in.ts'
@@ -50,20 +50,20 @@ async function theirsAt(
 type EarlyDeps = Pick<LandingDeps, 'store' | 'copies' | 'contents' | 'changes' | 'now' | 'diagnose'>
 
 async function sidesNow(
-  { copies }: Pick<EarlyDeps, 'copies'>,
+  { store, copies }: Pick<EarlyDeps, 'store' | 'copies'>,
   record: CopyRecord,
   source: Place,
   inCopy: Place,
 ) {
   const { copy, workspace, origin } = record
-  const { base } = origin
   const line = lineOf.early(copy)
   const checkpoints = copies.checkpointsOf(workspace)
   const trees = { checkpoints, line }
   const at = { checkpoints, copy: record }
-  const { checkpoint: people } = kept(await recordSide(at, source, line, base))
-  if (people === base) return null
-  const { checkpoint: left, ignoredSince } = await recordCopy(at, inCopy, line, base)
+  const { checkpoint: people } = kept(await recordSide(at, source, line, origin.base))
+  if (people === origin.base) return null
+  const { checkpoint: left, ignoredSince } = await recordCopy(at, inCopy, line, origin.base)
+  const { base, ...counting } = await baseOf(store, trees, record, { left, people })
   const names = namesIn(record)
   const merge = kept(await checkpoints.merge({ base, left, right: people, line, names }))
   const clean = merge.kind === 'merged' ? merge.checkpoint : merge.clean
@@ -75,7 +75,7 @@ async function sidesNow(
     { base, people },
     clashes.map(({ path }) => path),
   )
-  return { trees, people, left, into, counted, clashes }
+  return { people, left, into, counted, clashes, counting }
 }
 
 async function notTaken(
@@ -229,7 +229,7 @@ export function createEarly(deps: EarlyDeps, places: Places) {
         read.note(copy, `${position} ${record.origin.base}`)
         return NOTHING
       }
-      const { people, left, into, counted, clashes } = sides
+      const { people, left, into, counted, clashes, counting } = sides
       const files = await between(checkpoints, left, into)
       const coming = await whatCame(store, checkpoints, record.origin, people, files)
       const met = await notTaken(deps, record, people, clashes, early)
@@ -242,6 +242,7 @@ export function createEarly(deps: EarlyDeps, places: Places) {
         brought: coming,
         notTaken: met,
         sinceMs: deps.now(),
+        ...counting,
       }
       const begun = committed(
         await store.onCopies('take-in', {
