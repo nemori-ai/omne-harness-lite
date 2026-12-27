@@ -20,6 +20,7 @@ import {
   outcomesOf,
   PADDING,
   reply,
+  toldBy,
 } from './changeover-support.ts'
 
 const INTENT = 'measure one full build'
@@ -76,12 +77,6 @@ function paired({ said }: Asked): boolean {
   const calls = said.flatMap(each => each.calls.map(({ id }) => id))
   const answers = said.flatMap(each => (each.answers === undefined ? [] : [each.answers]))
   return JSON.stringify(calls.toSorted()) === JSON.stringify(answers.toSorted())
-}
-/** The value a request tells of a block, as the last full account of the runtime context has it. */
-function toldBy(asked: Asked | undefined, key: string): unknown {
-  const told = new RegExp(`<block key="${key}"[^>]*>\\n(.*)\\n</block>`, 'gu')
-  const last = [...(asked?.transcript.matchAll(told) ?? [])].at(-1)?.[1]
-  return last === undefined ? undefined : (JSON.parse(last) as { value: unknown }).value
 }
 const times = (asked: Asked | undefined, words: string) =>
   (asked?.transcript.split(words).length ?? 0) - 1

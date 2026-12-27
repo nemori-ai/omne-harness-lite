@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { EntryId, SessionId, SessionRevision } from '@omne-harness/session-contract'
 import type { ReadRequest } from '@omne-harness/sql-contract'
 import { compileQuery, type Extracted, type JudgeSpec } from '@omne-harness/session-search'
-import { testEntry } from '@omne-harness/session-search/testing'
+import { testEntry, tree } from '@omne-harness/session-search/testing'
 import { ordinaryInput } from '@omne-harness/session-contract/testing'
 import { writeEntryText } from '../src/entry-codec.ts'
 import { createSessionSearchLog } from '../src/search-log.ts'
@@ -67,7 +67,7 @@ function seed(
   a: App,
   tenant: string,
   session: string,
-  rows: readonly (readonly [number, number, string, string])[],
+  rows: readonly (readonly [number, number, string, string | Readonly<{ ordinal: number }>])[],
 ) {
   const tail = Math.max(...rows.map(row => row[1]))
   a.provider.seed(
@@ -80,9 +80,10 @@ function seed(
     "INSERT INTO sl_session_list (tenant, session, lifecycle, version, seq) VALUES (?, ?, 'open', 1, ?)",
     [tenant, session, BigInt(tail)],
   )
-  for (const [position, revision, kind, text] of rows) {
-    const message = { kind, blocks: [{ text }] }
-    const entry = { ...testEntry(message, String(position), String(revision)), kind }
+  for (const [position, revision, kind, body] of rows) {
+    const message = { kind, blocks: typeof body === 'string' ? [{ text: body }] : [] }
+    const plain = { ...testEntry(message, String(position), String(revision)), kind }
+    const entry = typeof body === 'string' ? plain : { ...plain, payload: tree(body) }
     a.provider.seed(
       DOMAIN,
       `INSERT INTO sl_entry (tenant, session, position, revision, kind, entry, bytes) VALUES (?, ?, ?, ?, ?, ${packedLiteral(writeEntryText(entry))}, 100)`,
@@ -395,6 +396,41 @@ describe('the commits of a session after a revision', () => {
       'eight',
     ])
     expect(textsOf((await entriesOf(log, SEEDED, '4')).entries)).toEqual(['eight'])
+  })
+
+  it('says which session of the thread a match is of, and leaves out the others when one is asked for', async () => {
+    const { a, log } = await started()
+    const session = 'thread' as SessionId
+    const said = (at: number) => [at, at, 'message.user', `word ${String(at)}`] as const
+    const opens = (at: number, ordinal: number) => [at, at, 'session.opened', { ordinal }] as const
+    seed(a, textOf(TENANT_A), session, [
+      said(1),
+      opens(2, 2),
+      said(3),
+      said(4),
+      opens(5, 3),
+      said(6),
+    ])
+    const content = { kind: 'literals', all: ['word'], caseSensitive: false } as const
+    const range = { tenant: TENANT_A, session, after: rev('0'), maxBytes: 1_000_000 }
+    const positions = ['1', '3', '4', '6'] as EntryId[]
+    const points = positions.map(position => ({ session, position }))
+    const shown = async (segment: number | null) => {
+      const spec = { ...specOf(content), segment }
+      const [page, at] = [
+        await log.judge({ ...range, spec }),
+        await log.judgeAt({ tenant: TENANT_A, points, spec }),
+      ]
+      if ('failure' in page || 'failure' in at) throw new Error('unavailable')
+      const told = page.ok.entries.map(item => item.match?.segment ?? null)
+      expect(at.ok.map(item => item?.match?.segment ?? null)).toEqual(told)
+      return told
+    }
+    expect(await shown(null)).toEqual([1, 2, 2, 3])
+    expect(await shown(1)).toEqual([1, null, null, null])
+    expect(await shown(2)).toEqual([null, 2, 2, null])
+    expect(await shown(3)).toEqual([null, null, null, 3])
+    expect(await shown(4)).toEqual([null, null, null, null])
   })
 
   it('judges each entry of a page where it is read: the match and its text, or null', async () => {

@@ -23,6 +23,26 @@ export function segmentAt(
   return { from: big(row['position']), ordinal }
 }
 
+/** Where the entries of one session of a thread lie: past `above`, and up to `upto` when another followed it. Null: there is none. */
+export function segmentBounds(
+  port: Executor,
+  scope: Scope,
+  ordinal: number,
+): Readonly<{ above: bigint; upto: bigint | null }> | null {
+  const [own, next] = [ordinal, ordinal + 1].map(nth => {
+    if (nth === 1) return 1n
+    const row = oneRow(
+      port,
+      `SELECT position FROM sl_entry WHERE tenant = ? AND session = ? AND kind = 'session.opened'
+        ORDER BY position LIMIT 1 OFFSET ?`,
+      [scope.tenant, scope.session, BigInt(nth - 2)],
+    )
+    return row === undefined ? null : big(row['position'])
+  })
+  if (own === null || own === undefined) return null
+  return { above: own - 1n, upto: next === null || next === undefined ? null : next - 1n }
+}
+
 /** The epoch of the model view that stood right before a position. */
 export function epochBefore(port: Executor, scope: Scope, position: bigint): string {
   const last = `COALESCE((SELECT MAX(position) FROM sl_entry

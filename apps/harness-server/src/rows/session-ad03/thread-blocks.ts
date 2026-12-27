@@ -95,7 +95,7 @@ const threadOf = ({ tenant, session }: SessionAccess<unknown>) => JSON.stringify
 type Times = ReadonlyMap<number, string>
 
 const LOOK_BACK =
-  'What was said and done before this session is not in your context beyond the handoff you were given. Sessions search finds it and Sessions read reads it, with the id of this conversation as session; an answer names the position each thing has.'
+  'What was said and done before this session is not in your context beyond the handoff you were given. Sessions search finds it, with the id of this conversation in sessions, and Sessions read reads it, with that id as session. Give session_number to look in one of the sessions listed here; each item found says which one it is of and at what position.'
 
 /** What a session that follows others is told of them. Nothing while the conversation has one session. */
 export function lineageBlock(ctx: Context): SessionContextBlock {

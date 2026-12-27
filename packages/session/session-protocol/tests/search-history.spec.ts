@@ -7,6 +7,7 @@ const literals = { kind: 'literals', all: ['受理'], caseSensitive: false }
 const least = { tenant, content: literals, cursor: null }
 const hit = {
   session,
+  segment: 2,
   position: '17',
   kind: 'message.user',
   at: '2026-11-19T01:02:03.004Z',
@@ -29,6 +30,7 @@ describe('search-history', () => {
     expectRoundTrip(search.body, {
       tenant,
       sessions: [session],
+      segment: 2,
       archived: 'archived',
       from: '2026-11-01T00:00:00Z',
       to: null,

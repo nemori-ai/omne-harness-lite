@@ -192,6 +192,7 @@
 - `Modes` · 包 `@omne-harness/session-contract`
 - `Mutation` · 包 `@omne-harness/session-contract`
 - `MutationName` · 包 `@omne-harness/session-contract`
+- `NO_SUCH_SEGMENT` · 包 `@omne-harness/session-contract`
 - `NotedStart` · 包 `@omne-harness/session-contract`
 - `NothingSelected` · 包 `@omne-harness/session-contract`
 - `OTHERS_CHANGED_EVIDENCE_OWNER` · 包 `@omne-harness/session-contract`
@@ -601,6 +602,7 @@
 - `samePlace` · 包 `@omne-harness/session-contract`
 - `screenInput` · 包 `@omne-harness/session-contract`
 - `segmentOf` · 包 `@omne-harness/session-contract`
+- `segmentRefusal` · 包 `@omne-harness/session-contract`
 - `selectedResource` · 包 `@omne-harness/session-contract`
 - `sessionInputBytes` · 包 `@omne-harness/session-contract`
 - `sessionIntakeLimits` · 包 `@omne-harness/session-contract`

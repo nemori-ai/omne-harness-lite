@@ -192,6 +192,33 @@ describe('what a query is refused for', () => {
       queryOf({ content: literals(['abc']), kinds: ['message.delivered' as never] }),
       'kind-unknown',
     ],
+    ...(
+      [
+        ['no session', []],
+        ['two', ['s1', 's2']],
+      ] as const
+    ).map(
+      ([label, sessions]) =>
+        [
+          `a session of the thread when ${label} is named`,
+          queryOf({
+            content: literals(['abc']),
+            scope: { kind: 'sessions', sessions: sessions as never, segment: 1 },
+          }),
+          'segment-invalid',
+        ] as const,
+    ),
+    ...[0, -1, 1.5].map(
+      segment =>
+        [
+          `the session ${String(segment)} of a thread`,
+          queryOf({
+            content: literals(['abc']),
+            scope: { kind: 'sessions', sessions: ['s1'] as never, segment },
+          }),
+          'segment-invalid',
+        ] as const,
+    ),
     [
       'a window that ends before it starts',
       queryOf({ content: literals(['abc']), from: 5, to: 4 }),
@@ -386,28 +413,36 @@ describe('a judge built from the spec of a compiled query', () => {
   it('gives the verdict the search gives: the kind and the text around the match, or null', () => {
     const judge = createJudge(specOf({ content: literal('Needle') }))
     if (judge === null) throw new Error('no judge')
-    expect(judge(entry('message.user', 'a NEEDLE in the hay'))).toEqual({
+    expect(judge(entry('message.user', 'a NEEDLE in the hay'), () => 3)).toEqual({
       kind: 'message.user',
+      segment: 3,
       snippet: { before: 'a ', match: 'NEEDLE', after: ' in the hay' },
     })
-    expect(judge(entry('message.user', 'nothing'))).toBeNull()
+    expect(judge(entry('message.user', 'nothing'), () => 1)).toBeNull()
   })
 
   it('keeps the kinds and the visibility of the query', () => {
     const mine = createJudge(specOf({ content: literal('needle'), kinds: ['message.user'] }))!
-    expect(mine(entry('message.assistant', 'needle'))).toBeNull()
-    expect(mine(entry('message.user', 'needle'))).not.toBeNull()
+    expect(mine(entry('message.assistant', 'needle'), () => 1)).toBeNull()
+    expect(mine(entry('message.user', 'needle'), () => 1)).not.toBeNull()
     const readable = createJudge(specOf({ content: literal('needle'), modelReadable: 'only' }))!
-    expect(readable(entry('message.user', 'needle', false))).toBeNull()
+    expect(readable(entry('message.user', 'needle', false), () => 1)).toBeNull()
     const any = createJudge(specOf({ content: literal('needle'), modelReadable: 'any' }))!
-    expect(any(entry('message.user', 'needle', false))).not.toBeNull()
+    expect(any(entry('message.user', 'needle', false), () => 1)).not.toBeNull()
+  })
+
+  it('leaves out what is of another session of the thread, whatever it says', () => {
+    const scope = { kind: 'sessions', sessions: ['s1'] as never, segment: 2 } as const
+    const judge = createJudge(specOf({ content: literal('needle'), scope }))!
+    expect(judge(entry('message.user', 'needle'), () => 1)).toBeNull()
+    expect(judge(entry('message.user', 'needle'), () => 2)).toMatchObject({ segment: 2 })
   })
 
   it('judges a pattern as the query does, case and all', () => {
     const content = { kind: 'regex', pattern: 'ne+dle\\d', caseSensitive: true } as const
     const judge = createJudge(specOf({ content }))!
-    expect(judge(entry('message.user', 'a neeedle7'))?.snippet.match).toBe('neeedle7')
-    expect(judge(entry('message.user', 'a NEEDLE7'))).toBeNull()
+    expect(judge(entry('message.user', 'a neeedle7'), () => 1)?.snippet.match).toBe('neeedle7')
+    expect(judge(entry('message.user', 'a NEEDLE7'), () => 1)).toBeNull()
   })
 
   it('is null for a spec no query compiles to', () => {

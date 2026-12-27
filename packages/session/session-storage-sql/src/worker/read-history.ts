@@ -1,5 +1,5 @@
 import { readEntrySchemaOnly } from '../entry-codec.ts'
-import { segmentAt } from './segments.ts'
+import { segmentAt, segmentBounds } from './segments.ts'
 import { readSharedBlobs } from './shared-blobs.ts'
 import { readHistoryEntryText, sharedBodyDigests } from './shared-messages.ts'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
@@ -12,6 +12,7 @@ import {
   rowsOf,
   scopeOf,
   type Executor,
+  type Scope,
 } from './support.ts'
 
 const MAX_KINDS = 64
@@ -21,15 +22,16 @@ type Page = Readonly<{
   forward: boolean
   edge: bigint
   upper: bigint
+  above: bigint
   kinds: readonly string[]
 }>
 
 /** Backward the edge alone bounds a page (never past upper+1); with upper too, the planner walked down from upper. */
 export function pageQuery(page: Page): Readonly<{ sql: string; params: readonly SqlValue[] }> {
-  const { bind, forward, edge, upper, kinds } = page
-  const bounds = forward ? 'position > ? AND position <= ?' : 'position <= ?'
+  const { bind, forward, edge, upper, above, kinds } = page
+  const bounds = 'position > ? AND position <= ?'
   const order = `ORDER BY position ${forward ? 'ASC' : 'DESC'}`
-  const within = [...bind, ...(forward ? [edge, upper] : [edge - 1n])]
+  const within = [...bind, ...(forward ? [edge, upper] : [above, edge - 1n])]
   const most = BigInt(PAGE_ROWS + 1)
   // A page of each kind by its index, then the first of them all: several kinds in one IN walked back to the rarest.
   const ofKind = `SELECT position FROM (SELECT position FROM sl_entry
@@ -56,8 +58,42 @@ type Input = Readonly<{
   from: string | null
   edge: string | null
   upper: string | null
+  above?: string
+  segment?: number
   pageBytes: number
 }>
+
+type Stands = Readonly<{ edge: bigint; upper: bigint; above: bigint }>
+
+/** Where a page goes on from, and what it does not go past on either side. */
+function standsAt(
+  port: Executor,
+  scope: Scope,
+  input: Input,
+  head: bigint,
+): Stands | Readonly<{ wrong: string }> {
+  if (input.mode === 'next') {
+    if (input.edge === null || input.upper === null) throw new Error('invalid input')
+    const above = BigInt(input.above ?? '0')
+    return { edge: BigInt(input.edge), upper: BigInt(input.upper), above }
+  }
+  const whole = { above: 0n, upto: null }
+  const bounds = input.segment === undefined ? whole : segmentBounds(port, scope, input.segment)
+  if (bounds === null) return { wrong: 'segment' }
+  const { above } = bounds
+  const upper = bounds.upto ?? head
+  if (input.from === null)
+    return { edge: input.direction === 'forward' ? above : upper + 1n, upper, above }
+  const edge = BigInt(input.from)
+  const found = oneRow(
+    port,
+    'SELECT position FROM sl_entry WHERE tenant = ? AND session = ? AND position = ? LIMIT 1',
+    [scope.tenant, scope.session, edge],
+  )
+  if (found === undefined || edge <= above || edge > upper)
+    return { wrong: input.mode === 'since' ? 'after' : 'from' }
+  return { edge, upper, above }
+}
 
 function prewarmSharedBlobs(port: Executor, tenant: string, rawEntries: readonly string[]): void {
   const digests = new Set<string>()
@@ -90,23 +126,10 @@ export default handler('session.history', (raw, port) => {
     bind,
   )
   const forward = input.direction === 'forward'
-  let upper = big(head?.['p'] ?? 0n)
-  let edge: bigint
-  if (input.mode === 'next') {
-    if (input.edge === null || input.upper === null) throw new Error('invalid input')
-    edge = BigInt(input.edge)
-    upper = BigInt(input.upper)
-  } else if (input.from !== null) {
-    const found = oneRow(
-      port,
-      'SELECT position FROM sl_entry WHERE tenant = ? AND session = ? AND position = ? LIMIT 1',
-      [...bind, BigInt(input.from)],
-    )
-    if (found === undefined)
-      return { kind: 'invalid', field: input.mode === 'since' ? 'after' : 'from' }
-    edge = BigInt(input.from)
-  } else edge = forward ? 0n : upper + 1n
-  const query = pageQuery({ bind, forward, edge, upper, kinds: input.kinds })
+  const stands = standsAt(port, scope, input, big(head?.['p'] ?? 0n))
+  if ('wrong' in stands) return { kind: 'invalid', field: stands.wrong }
+  const { edge, upper, above } = stands
+  const query = pageQuery({ bind, forward, edge, upper, above, kinds: input.kinds })
   const rows = rowsOf(port, query.sql, query.params)
   const taken: typeof rows = []
   let bytes = 0
@@ -173,7 +196,12 @@ export default handler('session.history', (raw, port) => {
     scannedThrough: String(lastPosition),
     next: exhausted
       ? null
-      : { edge: String(lastPosition), upper: String(upper), direction: input.direction },
+      : {
+          edge: String(lastPosition),
+          upper: String(upper),
+          direction: input.direction,
+          ...(above === 0n ? {} : { above: String(above) }),
+        },
     exhausted,
     ...(segment === 1 ? {} : { segment }),
     annotations: annotations as never,

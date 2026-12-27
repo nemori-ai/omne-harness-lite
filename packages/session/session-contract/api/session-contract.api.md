@@ -192,6 +192,7 @@
 - `Modes` · `values.d.ts`
 - `Mutation` · `identity.d.ts`
 - `MutationName` · `ports.d.ts`
+- `NO_SUCH_SEGMENT` · `segment.d.ts`
 - `NotedStart` · `faces.d.ts`
 - `NothingSelected` · `workspace-selection.d.ts`
 - `OTHERS_CHANGED_EVIDENCE_OWNER` · `others-changes.d.ts`
@@ -583,6 +584,7 @@
 - `samePlace` · `session-place.d.ts`
 - `screenInput` · `before-intake.d.ts`
 - `segmentOf` · `segment.d.ts`
+- `segmentRefusal` · `segment.d.ts`
 - `selectedResource` · `workspace-selection.d.ts`
 - `sessionInputBytes` · `intake.d.ts`
 - `sessionIntakeLimits` · `intake.d.ts`
@@ -2910,6 +2912,7 @@ export interface SessionHistory<P> {
         direction: 'forward' | 'backward';
         pageBytes: number;
         inherited?: true;
+        segment?: number;
     }>): Reply<HistoryPage>;
     next(input: SessionAccess<P> & Readonly<{
         cursor: string;
@@ -3296,7 +3299,7 @@ export { decide, commandDigest, runIdOf } from './decide.ts';
 export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldOperation, type IngressLookup, } from './decide-withdrawal.ts';
 export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts';
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
-export { segmentOf, inSegment, handsOff } from './segment.ts';
+export { segmentOf, inSegment, handsOff, NO_SUCH_SEGMENT, segmentRefusal } from './segment.ts';
 export type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts';
 export { isGoesOnInput } from './changeover.ts';
 export { createWorkPort, standsOf } from './work-port.ts';
@@ -5337,8 +5340,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:95209bd257fc591e8aa062248784181c83d5ab624a7e1eecf141ed37b06c5bca";
-export declare const SESSION_RELEASE_DIGEST = "sha256:95209bd257fc591e8aa062248784181c83d5ab624a7e1eecf141ed37b06c5bca";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:f3911a2201fb3eadbab9279aad3996782b1f290e649ca1d1448806028cfcb04b";
+export declare const SESSION_RELEASE_DIGEST = "sha256:f3911a2201fb3eadbab9279aad3996782b1f290e649ca1d1448806028cfcb04b";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5437,6 +5440,20 @@ export type GoingOn = Readonly<{
 }>;
 export declare const segmentOf: (snapshot: Pick<WorkSnapshot, 'segment'>) => number;
 export declare const inSegment: (snapshot: Pick<WorkSnapshot, 'segment'>, entry: string) => boolean;
+declare const wrongSegment: (reason: string) => {
+    readonly kind: 'invalid';
+    readonly field: 'segment';
+    readonly reason: string;
+};
+export declare const NO_SUCH_SEGMENT: {
+    readonly kind: 'invalid';
+    readonly field: 'segment';
+    readonly reason: string;
+};
+export declare function segmentRefusal(asked: Readonly<{
+    segment?: number;
+    inherited?: true;
+}>): ReturnType<typeof wrongSegment> | null;
 export declare const handsOff: (snapshot: Pick<WorkSnapshot, 'run' | 'handedOff'>) => boolean;
 export declare function workOf(snapshot: Pick<WorkSnapshot, 'run' | 'goingOn'>, run: RunId): RunId | 'not-started';
 type SessionField = 'segment' | 'adoptsAnew' | 'handedOff' | 'frozen' | 'definition' | 'residents' | 'residentKeys' | 'segments' | 'run' | 'executions' | 'handed' | 'taken' | 'unanswered' | 'deliveredTail' | 'takenBack' | 'waiting' | 'callWaits' | 'unansweredCalls' | 'compactionRequest' | 'consumptions' | 'callRegistrations' | 'workEntryIndex' | 'controls' | 'unresolved' | 'backgroundPlaceholders' | 'entriesProgress' | 'historyIndex' | 'touchedFiles' | 'heardPlaces' | 'workspaceVisits' | 'workspaceVisit';
@@ -5851,13 +5868,14 @@ export {};
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
 import { type TenantId } from '@omne-harness/legal-identity';
-import type { HistoryEntry, SessionFailure } from './faces.ts';
+import type { HistoryEntry, SessionFailure, SessionHistory } from './faces.ts';
 import type { EntryId, SessionId } from './identity.ts';
 export type Cursor = Readonly<{
     tenant: string;
     session: SessionId;
     kinds: readonly string[];
     direction: 'forward' | 'backward';
+    lower?: number;
     upper: number;
     scanned: number;
     pageBytes: number;
@@ -5865,6 +5883,10 @@ export type Cursor = Readonly<{
 }>;
 export declare function encodeCursor(cursor: Cursor): string;
 export declare function decodeCursor(text: string): Cursor | null;
+type Held = Readonly<{
+    entries: readonly HistoryEntry[];
+}>;
+export declare function beginCursor({ entries }: Held, input: Parameters<SessionHistory<unknown>['begin']>[0]): Outcome<Cursor, SessionFailure>;
 export declare function sinceCursor(store: Readonly<{
     entries: readonly HistoryEntry[];
 }>, input: Readonly<{
@@ -5878,6 +5900,7 @@ export declare function entryIn(entries: readonly HistoryEntry[], input: Readonl
     entry: EntryId;
     kinds: readonly string[];
 }>): HistoryEntry | null;
+export {};
 ```
 
 ## 声明文件 `testing-history-source.d.ts`
@@ -6103,6 +6126,10 @@ export declare function residentReferences({ lifecycle, tenant, session, residen
 export declare function pageSegment(entries: readonly HistoryEntry[], earliest: HistoryEntry | undefined): Readonly<{
     segment?: number;
 }>;
+export declare function segmentRange(entries: readonly HistoryEntry[], segment: number | undefined): Readonly<{
+    lower: number;
+    upper: number;
+}> | null;
 ```
 
 ## 声明文件 `testing-results.d.ts`

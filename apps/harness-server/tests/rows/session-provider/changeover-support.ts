@@ -51,6 +51,13 @@ export function reply({ model }: Asked, text: string, call?: Call): GatewayAnswe
   }
 }
 
+/** The value a request tells of a block, as the last full account of the runtime context has it. */
+export function toldBy(asked: Asked | undefined, key: string): unknown {
+  const told = new RegExp(`<block key="${key}"[^>]*>\\n(.*)\\n</block>`, 'gu')
+  const last = [...(asked?.transcript.matchAll(told) ?? [])].at(-1)?.[1]
+  return last === undefined ? undefined : (JSON.parse(last) as { value: unknown }).value
+}
+
 export const options = (script: GatewayScript) => ({
   script,
   permission: 'bypass-permissions',

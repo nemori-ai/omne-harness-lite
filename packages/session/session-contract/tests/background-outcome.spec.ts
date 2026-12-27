@@ -103,7 +103,7 @@ describe('the opening of an outcome', () => {
     const said = (current: number) => (namedText('msg_1', record, current) as { text: string }).text
     expect(said(2)).toBe('This is background call b1 (Shell execute: build).')
     expect(said(4)).toBe(
-      `${said(2)} It was started in session 2 of this conversation, which you do not have in your context: Sessions search finds what was said then.`,
+      `${said(2)} It was started in session 2 of this conversation, which you do not have in your context: Sessions search finds what was said then, with this conversation in sessions and session_number 2.`,
     )
   })
 })

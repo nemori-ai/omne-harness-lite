@@ -84,6 +84,7 @@ import { materializeModelView, type MaterializedModelView } from './model-view.t
 import { memoryCompactionContext, memoryModelViewPage } from './testing-model-view-reads.ts'
 import * as forks from './testing-fork.ts'
 import {
+  beginCursor,
   decodeCursor,
   encodeCursor,
   entryIn,
@@ -812,7 +813,8 @@ export function createMemorySessionTransactionPair<P>(
       const taken: HistoryEntry[] = []
       let scanned = cursor.scanned
       let bytes = 0
-      while (forward ? scanned < upper : scanned < upper) {
+      const end = forward ? upper : upper - (cursor.lower ?? 0)
+      while (scanned < end) {
         const index = forward ? scanned : upper - scanned - 1
         const entry = store.entries[index] as HistoryEntry
         if (matches(entry)) {
@@ -823,7 +825,7 @@ export function createMemorySessionTransactionPair<P>(
         }
         scanned += 1
       }
-      const exhausted = scanned >= upper
+      const exhausted = scanned >= end
       const next: Cursor = { ...cursor, upper, scanned }
       const token = encodeCursor(next)
       if (!exhausted) issuedCursors.add(token)
@@ -862,23 +864,12 @@ export function createMemorySessionTransactionPair<P>(
       begin: async input => {
         const store = await storeOf(input, 'history.begin')
         if ('failure' in store) return store
-        if (!Number.isInteger(input.pageBytes) || input.pageBytes < 1)
-          return fail({ kind: 'invalid', field: 'pageBytes', reason: 'not a positive integer' })
-        const tenant = (tenantCodec.encode(input.tenant) as { ok: true; value: string }).value
-        const total = store.ok.entries.length
-        let scanned = 0
-        let upper = total
-        if (input.from !== null) {
-          const at = store.ok.entries.findIndex(entry => entry.id === input.from)
-          if (at === -1)
-            return fail({ kind: 'invalid', field: 'from', reason: 'not an entry of this session' })
-          if (input.direction === 'forward') scanned = at + 1
-          else upper = at
-        }
-        const { session, kinds, direction, pageBytes } = input
-        const cursor = { tenant, session, kinds, direction, upper, scanned, pageBytes }
+        const cursor = beginCursor(store.ok, input)
+        if ('failure' in cursor) return cursor
         const wrong = forks.inheritedRefusal(input)
-        return wrong === null ? succeed(prefixed(store.ok, cursor, input.inherited)) : fail(wrong)
+        return wrong === null
+          ? succeed(prefixed(store.ok, cursor.ok, input.inherited))
+          : fail(wrong)
       },
       next: async input => {
         const store = await storeOf(input, 'history.next')

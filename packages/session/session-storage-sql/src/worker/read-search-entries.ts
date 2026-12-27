@@ -1,6 +1,7 @@
-import { createJudge, documentsOf, type JudgeSpec } from '@omne-harness/session-search'
+import { createJudge, documentsOf, type Judge, type JudgeSpec } from '@omne-harness/session-search'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { ReadPort } from '@omne-harness/sql-contract/worker'
+import { segmentAt } from './segments.ts'
 import { readSharedEntry } from './shared-messages.ts'
 import { big, handler, oneRow, packed, rowsOf, text, type Row } from './support.ts'
 
@@ -42,7 +43,6 @@ function timeOf(port: ReadPort, tenant: string, session: string, revision: bigin
   return at === null || at === undefined ? null : text(at)
 }
 
-type Judge = NonNullable<ReturnType<typeof createJudge>>
 const JUDGES = 8
 const judges = new Map<string, Judge>()
 
@@ -64,7 +64,9 @@ function showing(port: ReadPort, tenant: string, as: As): Show {
   if (judge === null && as?.kind !== 'rows') throw new Error('invalid input')
   return (session, row) => {
     const entry = readSharedEntry(port, tenant, packed(row['entry']))
-    const outcome = judge === null ? { documents: documentsOf(entry) } : { match: judge(entry) }
+    const segmentOf = () => segmentAt(port, { tenant, session }, big(row['position']))?.ordinal ?? 1
+    const outcome =
+      judge === null ? { documents: documentsOf(entry) } : { match: judge(entry, segmentOf) }
     return {
       position: String(row['position']),
       revision: String(row['revision']),

@@ -88,7 +88,7 @@ describe('what a session is told of the sessions before it (C6)', () => {
         { session: 2, began_at: at(2), ended_at: at(3) },
         { session: 3, began_at: at(3) },
       ],
-      look_back: expect.stringContaining('Sessions search'),
+      look_back: expect.stringMatching(/Sessions search .* Sessions read .* session_number/u),
     })
   })
 
