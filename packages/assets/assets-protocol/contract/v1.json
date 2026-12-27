@@ -16,7 +16,7 @@
     "14": "sha256:8671db95440aa3bea3b429b2f68fccb812920775f9d1da5f6d264f29abc2d755",
     "15": "sha256:d23a24092fef9f6ac891a06334bd176bcbef5fdd4e20611ff1a8223072fbb5bb",
     "16": "sha256:19391930e569e133cce63fa537fc2264873cb3a8cd9f219058ccf828631551fb",
-    "17": "sha256:f1a44568f68ff814b31f6c66953b30102203fa5c8ec4b0ecf5c70e0650118e04"
+    "17": "sha256:bbb529b6d9d03f57fac61704587654dc02af9952b010b94bb6c3bae61adaf3c0"
   },
   "major": 1,
   "name": "assets",
@@ -3989,6 +3989,11 @@
                                 "rule": {
                                   "kind": "string"
                                 }
+                              },
+                              "impact": {
+                                "rule": {
+                                  "kind": "string"
+                                }
                               }
                             },
                             "kind": "object"
@@ -5364,6 +5369,11 @@
                             "rule": {
                               "fields": {
                                 "consequence": {
+                                  "rule": {
+                                    "kind": "string"
+                                  }
+                                },
+                                "impact": {
                                   "rule": {
                                     "kind": "string"
                                   }

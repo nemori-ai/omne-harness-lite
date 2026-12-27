@@ -115,7 +115,7 @@ describe('the settings of a held asset, for one call of OmneExtensions', () => {
   })
 
   it('gives an experiment as one that a person sets, unless the organization holds it anyway', async () => {
-    const experiment = { consequence: '更贵', owner: '会话', review: '0.2.0' }
+    const experiment = { consequence: '更贵', owner: '会话', review: '0.2.0', impact: '下次' }
     const faced = VIEWS.map(view => (view.kind === 'ordinary' ? { ...view, experiment } : view))
     const { settings } = world()
     const { settings: opted } = world({

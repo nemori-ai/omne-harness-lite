@@ -94,7 +94,7 @@ export type SettingView = Readonly<{
         editable: Editable
         enumLabels?: readonly Readonly<{ value: SettingJson; title: string; description: string }>[]
         unit?: string
-        experiment?: SettingExperiment
+        experiment?: SettingExperiment & Readonly<{ impact: string }>
         retired?: SettingRetired
       }>
     | (Readonly<{ kind: 'permission' }> &
@@ -375,7 +375,9 @@ function ordinaryViewOf(entry: Entry, head: ViewHead, declaration: ViewDeclarati
   }
 }
 
-function presentationOf({ enumLabels, unit, experiment, retired }: SettingItem['presentation']) {
+function presentationOf(presentation: SettingItem['presentation']) {
+  const { enumLabels, unit, retired, impact } = presentation
+  const experiment = presentation.experiment && { ...presentation.experiment, impact }
   return {
     ...(retired === undefined ? {} : { retired }),
     ...(experiment === undefined ? {} : { experiment }),

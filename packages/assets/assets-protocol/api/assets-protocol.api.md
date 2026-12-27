@@ -953,6 +953,11 @@ declare const settingView: {
                                     readonly kind: 'string';
                                 };
                             };
+                            readonly impact: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
                         };
                     };
                     readonly optional: true;
@@ -3620,6 +3625,7 @@ export declare const assetsProtocol: {
                         }[];
                         readonly experiment?: {
                             readonly consequence: string;
+                            readonly impact: string;
                         };
                         readonly item: string;
                         readonly kind: "ordinary";
@@ -3801,6 +3807,7 @@ export declare const assetsProtocol: {
                         }[];
                         readonly experiment?: {
                             readonly consequence: string;
+                            readonly impact: string;
                         };
                         readonly item: string;
                         readonly kind: "ordinary";

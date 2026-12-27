@@ -35,6 +35,19 @@ describe('experiments-reviewed', () => {
       ])
   })
 
+  it('is of declarations, not of a protocol or a view that carries what one may lead to', () => {
+    const text = (literal: string) => ({
+      path: PATH,
+      text: `const it = { experiment: ${literal} }\n`,
+    })
+    for (const carried of [
+      '{ rule: object({ consequence }) }',
+      '{ consequence: view.consequence }',
+    ])
+      expect(lines([text(carried)], '9.0.0')).toEqual([])
+    expect(lines([text("{ consequence: 'c', owner: 'o' }")], '0.0.0')).toHaveLength(1)
+  })
+
   it('looks at what the release is built from, not at its tests', () => {
     const test = declared("'0.0.0'", 'packages/assets/settings/tests/experiment.spec.ts')
     expect(lines([test], '1.0.0')).toEqual([])

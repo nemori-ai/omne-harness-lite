@@ -213,7 +213,6 @@ export type SettingPresence =
   | Readonly<{ kind: 'unset' }>
   | Readonly<{ kind: 'set'; value: unknown }>
 
-/** A setting a session can have of its own, in plain JSON: what was set for it, and what holds without that. */
 export type SessionSetting = Readonly<{
   name: SettingName
   title: string
@@ -229,7 +228,6 @@ export type SessionSetting = Readonly<{
 }>
 
 export type SessionSettings = Readonly<{
-  /** Undefined: what the tenant set cannot be read now. */
   read(
     tenant: TenantId,
     work: Pick<WorkSnapshot, 'changes'>,

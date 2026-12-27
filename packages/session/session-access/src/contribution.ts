@@ -53,9 +53,7 @@ import type {
   TargetTenantPrincipals,
 } from './ports.ts'
 import { changePermissionMode, readPermissionMode } from './permission-mode.ts'
-import { pinSession } from './pin-session.ts'
-import { listSessionSettings, setSessionSetting } from './session-settings.ts'
-import { renameSession } from './rename-session.ts'
+import { ownDeclarationOperations } from './own-declarations.ts'
 import { readCallRecord } from './read-call-record.ts'
 import { readHistoryEntry } from './read-history-entry.ts'
 import { listDeliveredFiles } from './list-delivered-files.ts'
@@ -274,10 +272,7 @@ export function createSessionContribution(
       'select-resource': (call, body) => selectResource(held, call.principal, body),
       'read-resource-selection': (call, body) => readResourceSelection(held, call.principal, body),
       'select-loop': (call, body) => selectLoop(held, call.principal, body),
-      'rename-session': (call, body) => renameSession(held, call.principal, body),
-      'pin-session': (call, body) => pinSession(held, call.principal, body),
-      'list-session-settings': (call, body) => listSessionSettings(held, call.principal, body),
-      'set-session-setting': (call, body) => setSessionSetting(held, call.principal, body),
+      ...ownDeclarationOperations(held),
       'read-loop-selection': (call, body) => readLoopSelection(held, call.principal, body),
       'retry-run': (call, body) => retryRun(held, call.principal, body),
       'reload-session': (call, body) => reloadSession(held, call.principal, body),

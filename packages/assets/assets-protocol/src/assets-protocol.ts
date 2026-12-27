@@ -297,7 +297,7 @@ const settingView = {
       },
       unit: { rule: anyText, optional: true, since: 7 },
       experiment: {
-        rule: object({ consequence: { rule: anyText } }),
+        rule: object({ consequence: { rule: anyText }, impact: { rule: anyText } }),
         optional: true,
         since: 17,
       },

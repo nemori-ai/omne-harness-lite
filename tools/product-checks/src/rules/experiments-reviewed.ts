@@ -22,6 +22,10 @@ const named = (node: ts.ObjectLiteralElementLike, name: string): node is ts.Prop
   (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
   node.name.text === name
 
+/** A declaration names its owner; a protocol or a view that carries what one may lead to does not. */
+const declares = ({ properties }: ts.ObjectLiteralExpression): boolean =>
+  properties.some(each => named(each, 'owner') || named(each, 'review'))
+
 /** The release that looks again at each experiment a file declares; null where it is not written out there. */
 function reviewsIn(file: SourceFile): readonly Reviewed[] {
   if (!file.text.includes('experiment')) return []
@@ -29,7 +33,11 @@ function reviewsIn(file: SourceFile): readonly Reviewed[] {
   const visit = (node: ts.Node): void => {
     if (ts.isObjectLiteralExpression(node))
       for (const property of node.properties)
-        if (named(property, 'experiment') && ts.isObjectLiteralExpression(property.initializer)) {
+        if (
+          named(property, 'experiment') &&
+          ts.isObjectLiteralExpression(property.initializer) &&
+          declares(property.initializer)
+        ) {
           const review = property.initializer.properties.find(each => named(each, 'review'))
           const value = review !== undefined && named(review, 'review') ? review.initializer : null
           const line = lineAt(file.text, property.getStart())

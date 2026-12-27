@@ -74,7 +74,6 @@ export type SessionAccessPluginInput<S = SessionAccessSettings> = Readonly<{
   /** The loop a session has selected; the release reads it from the work. */
   loopSelections?: (ctx: Context) => LoopSelections | undefined
   openedWork?: (ctx: Context) => OpenedWork | undefined
-  /** The settings a session can have of its own; the release asks the settings of the tenant. */
   sessionSettings?: (ctx: Context) => SessionSettings | undefined
   keptValues?: (ctx: Context) => KeptValues | undefined
   permissionModes?: (ctx: Context) => SessionPermissionModes | undefined

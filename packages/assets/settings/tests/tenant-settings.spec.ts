@@ -772,7 +772,10 @@ describe('an experiment', () => {
     const w = world({ experiment })
     const faced = await w.face.describe(at)
     if (plain.kind !== 'described' || faced.kind !== 'described') throw new Error('not described')
-    expect(faced.item).toEqual({ ...plain.item, experiment })
+    expect(faced.item).toEqual({
+      ...plain.item,
+      experiment: { ...experiment, impact: expect.any(String) },
+    })
     expect(plain.item).not.toHaveProperty('experiment')
     expect(plain.item).not.toHaveProperty('retired')
     const value = { kind: 'ordinary', value: true } as const

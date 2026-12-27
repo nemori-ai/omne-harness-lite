@@ -61,15 +61,23 @@ function treeOf(value: unknown): JsonValue {
 const presenceOf = (presence: SettingPresence) =>
   presence.kind === 'unset' ? presence : { kind: 'set' as const, value: treeOf(presence.value) }
 
-function wireOf({ name, takes: _, ...setting }: SessionSetting): WireSetting {
-  const { providerId, definitionId, itemId } = name
+function wireOf(setting: SessionSetting): WireSetting {
+  const { providerId, definitionId, itemId } = setting.name
+  const { title, purpose, appliesAt, consequence, locked } = setting
   return {
-    ...setting,
     setting: { providerId, definitionId, item: itemId },
+    title,
+    purpose,
+    appliesAt,
+    consequence,
+    locked,
     valueSchema: treeOf(setting.valueSchema),
     own: presenceOf(setting.own),
     outer: presenceOf(setting.outer),
-    effective: { ...setting.effective, value: presenceOf(setting.effective.value) },
+    effective: {
+      value: presenceOf(setting.effective.value),
+      source: setting.effective.source,
+    },
   }
 }
 

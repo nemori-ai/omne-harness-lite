@@ -63,12 +63,17 @@ describe('the settings a session can have of its own', () => {
 
   const closed = {
     ...sessionHandoffSettings,
-    items: sessionHandoffSettings.items.map(({ perSession: _, ...item }) => item),
+    items: sessionHandoffSettings.items.map(item => {
+      const { perSession, ...rest } = item
+      expect(perSession).toBe(true)
+      return rest
+    }),
   }
 
   it('are only those the declaration opens and that were not given up', () => {
     const { presentation } = sessionHandoffSettings.items[0]!
-    const { experiment: _, ...rest } = presentation
+    const { experiment, ...rest } = presentation
+    expect(experiment).toBeDefined()
     const retired = { presentation: { ...rest, retired: { reason: 'r', now: 'n' } } }
     for (const definition of [closed, changed(retired)])
       expect(sessionSettingsIn(definition, [], own(true))).toEqual([])
