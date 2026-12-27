@@ -240,7 +240,7 @@ export function commitsModel(plan: Plan) {
     const from = world.steps[who]
     if (from === null) return world
     const base = recordOf(world, who).more.taking?.base ?? from
-    const [now] = run(world, 'took-in', { copy: copyOf(who), from, base, atMs: 0 })
+    const [now] = run(world, 'took-in', { copy: copyOf(who), from, base, brought: null, atMs: 0 })
     return { ...now, steps: { ...now.steps, [who]: null } }
   }
 
@@ -333,7 +333,10 @@ export function commitsModel(plan: Plan) {
     if (at === 'early') {
       const base = who === null ? null : (recordOf(world, who).more.taking?.base ?? from)
       if (act !== 'goes on' || who === null || from === null || base === null) return world
-      return then(run(world, 'took-in', { copy: copyOf(who), from, base, atMs: 0 })[0], null)
+      return then(
+        run(world, 'took-in', { copy: copyOf(who), from, base, brought: null, atMs: 0 })[0],
+        null,
+      )
     }
     if (at === 'write') {
       if (act === 'goes on') return written(true)

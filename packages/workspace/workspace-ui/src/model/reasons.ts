@@ -22,6 +22,7 @@ const SAYS = {
   'git-too-old': quoting('服务所在的机器上的 Git 太旧'),
   'no-commit-yet': only('仓库里还没有提交过'),
   'other-repositories': named(about => `目录里还有别的仓库：${about}`),
+  'left-out-not-known': only('认不出它里面哪些文件不该带出去，例如 .env，所以什么都没存、也没合'),
   'same-name-on-disk': named(about => `这块盘分不开只差大小写的名字：${about}`),
   'name-not-text': named(about =>
     about === '' || about === '?' ? '有个文件名认不出来' : `有个文件名认不出来：${about}`,
