@@ -136,7 +136,7 @@ const REFUSALS: Readonly<Record<Refusal, Told>> = {
     kind: 'needs',
     why: `nobody attends that session, and it would have to ask a person: ${detail}`,
     first:
-      'do that once in this session, and when the person allows it for the session, dispatch again; or dispatch the works one at a time without isolated',
+      'have the person allow each of these for this session: do one small step of each here yourself, as writing one file of the work or running that command, for then the person is asked. Do no more of the work than that, and leave the rest to those you dispatch. Where the person does not allow it for the session, dispatch the works one at a time without isolated',
   }),
   'copies-not-laid': (_called, detail) => ({
     kind: 'closed',
