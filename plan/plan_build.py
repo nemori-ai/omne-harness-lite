@@ -81,7 +81,7 @@ def schedule(lanes,key):
                 x=v.pop(0); st=max([t[k]]+[end[d] for d in by[x]['deps']]); start[x]=st; end[x]=t[k]=st+by[x][key]; moved=True
         if not moved: err.append('排不下去：依赖成环'); break
     return start,end
-one=['2.1','1.1','1.2','1.3','2.2','3.1','4.1','5.1','5.2','6.1','6.2','6.3']
+one=['2.1','1.1','1.2','1.3','2.2','3.1','4.1','5.1','5.2','6.1','6.2','6.3','6.4']
 S1,E1=schedule({'甲':one},'hours'); S2,E2=schedule(LANES,'hours'); W1=schedule({'甲':one},'wall')[1]; W2=schedule(LANES,'wall')[1]
 for E,k in ((E1,1),(E2,1),(W1,WALLX),(W2,WALLX)): E['收尾']=max(E[d] for d in FINAL['deps'])+FINAL['hours']*k
 tot=sum(s['lines'] for s in SEGS)

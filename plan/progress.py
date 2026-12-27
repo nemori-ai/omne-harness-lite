@@ -13,17 +13,20 @@ def at(k):
     # 工作树在就用工作树的头，不在就用已取回的远端分支。
     t=os.path.join(W,P.TREES[k]); return (t,'HEAD') if os.path.isdir(t) else (T,'origin/'+P.BRANCH[k])
 def git(where,*a): return subprocess.run(['git','-C',where,*a],capture_output=True,text=True).stdout.strip()
+def ran(h):
+    # 没写 runs，或文件还不在，就不写数。
+    f=glob.glob(h['runs']) if 'runs' in h else []; return sum(sum(1 for _ in open(x)) for x in f) if f else None
 def runner(k):
     # RUNS_NOW 里写了运行号、而且读得到它的 journal.jsonl，就自动取；否则用 progress_data.py 的 HAND 手写的。
     d=os.path.join(B,P.RUNS_NOW.get(k,'')); j=os.path.join(d,'journal.jsonl')
-    if not P.RUNS_NOW.get(k) or not os.path.exists(j): h=P.HAND[k]; return dict(doing=h['doing'],state=h['state'],active=h['active'])
+    if not P.RUNS_NOW.get(k) or not os.path.exists(j): h=P.HAND[k]; n=ran(h); return dict(doing=h['doing']+(f"。已跑 {n} / {h['of']}" if n is not None else ''),state=h['state'],active=h['active'])
     J=[json.loads(l) for l in open(j)]; st=[x for x in J if x.get('type')=='started' and (k not in P.LABELS or x.get('label') in P.LABELS[k])]; done={x.get('agentId') for x in J if x.get('type')=='result'}
     if not st: return dict(doing='',state='idle',active=None)
     x=st[-1]; f=f"{d}/agent-{x['agentId']}.jsonl"; m=os.path.getmtime(f) if os.path.exists(f) else 0
     return dict(doing=P.STEP.get(x['label'],x['label']),active=iso(m),state='handed' if x['agentId'] in done else 'working' if time.time()-m<1500 else 'quiet')
 def lane(k):
     w,h=at(k); r=dict(name=P.NAMES[k],**runner(k)); r['commits']=int(git(w,'rev-list','--count','--no-merges','1f4340f8be..'+h,'^origin/integration/mainline') or 0); r['lastCommit']=git(w,'log','-1','--format=%cI',h) or r['active']
-    r['seg']=P.NOW_SEG[k]; return r
+    r['active']=max(D.datetime.fromisoformat(x.replace('Z','+00:00')) for x in (r['active'],r['lastCommit']) if x).astimezone(D.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'); r['seg']=P.NOW_SEG[k]; return r
 def build():
     importlib.reload(P); by={s['id']:s for s in SEGS}; segs=[]; tot=dn=0
     for s in SEGS:
