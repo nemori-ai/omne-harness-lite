@@ -9,7 +9,7 @@
 - 给模型的字留哪句、删哪句，用多模型熵探测加考题定，见同目录 `entropy-probe.md`。
 
 ## 从哪开始
-- 现成代码在分支 `panqiwei/workspace-aware`：块 `session.workspace-conventions` 的供值、步前那次读取、关着时零代价的用例。它用的是普通设置，换成实验项；先把主线并进来再改。
+- 现成代码在分支 `panqiwei/workspace-conventions-told`：块 `session.workspace-conventions` 的供值、步前那次读取、关着时零代价的用例。它用的是普通设置，换成实验项；先把主线并进来再改。
 - 规格：`packages/workspace/docs/specs/contents-and-conventions.md`「告诉 agent」；`packages/assets/docs/specs/experimental-settings.md`。
 - 块里的话用 6.2 熵探测的定稿，没有定稿的句子不写。
 
