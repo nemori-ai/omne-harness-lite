@@ -264,7 +264,7 @@
   }
   .workspace-file-words {
     min-width: 0;
-    line-height: var(--omne-leading-caption);
+    line-height: var(--omne-leading-ui);
   }
   .workspace-file-words > small {
     display: block;
