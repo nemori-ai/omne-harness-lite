@@ -500,6 +500,21 @@ describe('one open file', () => {
     expect([here.disk, there.disk]).toEqual([CART, CART.replace('six', 'mine')])
   })
 
+  it.each(['nothing typed', 'a draft'])(
+    'is there again once it is known where it went, though it was gone for a while: %s',
+    async typed => {
+      const [here, there] = [await LivingFile.of('a.ts', CART), await LivingFile.of('b.ts', CART)]
+      const at = await opened(here)
+      if (typed === 'a draft') at.type(CART.replace('six', 'mine'))
+      here.vanish()
+      await vi.waitFor(() => expect(at.said()).toBe('这个文件不在了，可能改了名'))
+      here.move(there)
+      await vi.waitFor(() => expect(at.moved).toHaveBeenCalledTimes(1))
+      await vi.waitFor(() => expect(at.said()).toBeNull())
+      expect(at.state().isGone).toBe(false)
+    },
+  )
+
   it('stays where it is when the file moved to where another draft is, and each tells of the other', async () => {
     const desk = deskOf()
     const [here, there] = [await LivingFile.of('a.ts', CART), await LivingFile.of('b.ts', CART)]

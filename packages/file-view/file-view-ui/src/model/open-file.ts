@@ -329,8 +329,8 @@ export class OpenFile {
     const content = { kind: 'open', state: step.state, failure: null, other } as const
     this.#show({ source, content: { ...content, elsewhere: NOT_ASKING, isTypedElsewhere } })
     this.#take(step, false)
-    if (source.facts().version !== step.state.read.version && step.todo.length === 0)
-      this.#step({ kind: 'heard' })
+    const isOld = step.state.isGone || source.facts().version !== step.state.read.version
+    if (isOld && step.todo.length === 0) this.#step({ kind: 'heard' })
   }
 
   async #moveTo(to: FileSource): Promise<void> {
