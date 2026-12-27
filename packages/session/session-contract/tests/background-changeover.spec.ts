@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { operationId, succeeded } from '@omne-harness/session-contract/testing'
+import { inBackground } from '../src/call-settlement.ts'
 import { compactionReads } from '../src/model-view.ts'
 import { requiredWorkEntries } from '../src/work-entry-state.ts'
 import {
@@ -26,6 +27,13 @@ const stop = (c: Scene) =>
     kind: 'stopCall',
     input: { ...c.s.base, operation: operationId('stop'), producer },
   })
+
+it('a call is in the background when it is the one that went there, not when another is', () => {
+  const snapshot = { backgroundCalls: [{ consumption: 'one' }] } as never
+  expect(inBackground(snapshot, 'one' as never)).toBe(true)
+  expect(inBackground(snapshot, 'two' as never)).toBe(false)
+  expect(inBackground({} as never, 'one' as never)).toBe(false)
+})
 
 describe('a call in the background and the compaction of its session (SE-75)', () => {
   it('is kept while the Run waits for it, and lets the history go once its placeholder is recorded', async () => {

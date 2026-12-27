@@ -146,7 +146,7 @@ export function createAdvance(deps: AdvanceDependencies) {
         ...(landing === null ? [] : [landingText(landing)]),
       ].join('\n\n'),
       call,
-      ...(report === null && failure !== null ? { failure } : {}),
+      ...(failure === null ? {} : { failure }),
       from: { session: dispatch.session, agent: dispatch.agent },
       dispatch: dispatch.id,
     })

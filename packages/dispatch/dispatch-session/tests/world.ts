@@ -66,6 +66,8 @@ type Scripted = {
   accept: Called<unknown> | Error
   fates: Map<string, Called<InputFate> | Error>
   cancel: Called<unknown> | Error
+  /** The work an input that names a call goes to. */
+  thread: WorkSnapshot | 'unavailable'
   pages: (Called<HistoryPage> | Error)[]
   selection: PortRead<SavedModelSelection | null> | Error
   /** Null: every place can be used as it is. */
@@ -80,6 +82,7 @@ export function world() {
     accept: { ok: null },
     fates: new Map(),
     cancel: { ok: null },
+    thread: 'unavailable',
     pages: [],
     selection: { kind: 'read', value: null },
     place: null,
@@ -94,8 +97,8 @@ export function world() {
   const workOf = (session: string) =>
     script.works.get(session) ?? ({ kind: 'read', value: null } as const)
   const { send } = createWorkPort({
-    callOf: () => null,
-    read: async () => 'unavailable',
+    callOf: reference => reference.replace(/^tool:/u, ''),
+    read: async () => script.thread,
     async accept(input) {
       const answered = await answer('accept', input, script.accept)
       const { operation } = input

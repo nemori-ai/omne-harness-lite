@@ -885,6 +885,27 @@ describe('sending an input of a dispatch', () => {
     expect(sent).not.toContain('\\n\\n"')
   })
 
+  it('opens an outcome with the call it is of when the session has it in the background, and waits while that cannot be read', async () => {
+    const { sessions, script, made } = world()
+    const producer = { kind: 'tool', call: 'tool:call-7' }
+    const label = { tool: 'Agents', command: 'dispatch', intent: 'look it up', preview: '' }
+    script.thread = work(PARENT, {
+      backgroundCalls: [{ producer, ordinal: 4, startedIn: 1, label }] as never,
+    })
+    const of = async (call: string) => {
+      expect(await sessions.send(TENANT, { ...report(), call })).toEqual({ kind: 'sent' })
+      return JSON.stringify(made('accept').at(-1))
+    }
+    const opening = 'This is background call b4 (Agents dispatch: look it up).\\n\\n'
+    expect(await of('call-7')).toContain(opening)
+    expect(await of('call-8')).not.toContain('This is background call')
+    script.thread = 'unavailable'
+    expect(await sessions.send(TENANT, { ...report(), call: 'call-7' })).toEqual({
+      kind: 'unknown',
+    })
+    expect(made('accept')).toHaveLength(2)
+  })
+
   it('sends a message with the session of the sender, its definition and what it is to the receiver', async () => {
     const { sessions, script, made } = world()
     script.works.set(PEER, {
