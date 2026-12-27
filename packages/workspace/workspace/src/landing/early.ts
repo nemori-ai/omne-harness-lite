@@ -18,7 +18,7 @@ import { createCommits } from './commits.ts'
 import { recordCopy, recordSide, type LandingDeps } from './dependencies.ts'
 import { stopForBranch } from './expecting.ts'
 import { countedWithout, namesIn } from './merging-sides.ts'
-import { broughtByNow, clashesMet, whatCame } from './rework.ts'
+import { broughtByNow, clashesMet, untoldOf, whatCame } from './rework.ts'
 import { placed, statesIn } from './rounds.ts'
 import { takeIn } from './taking-in.ts'
 import { tellOfTaking } from './telling.ts'
@@ -139,14 +139,20 @@ function createWhole(deps: EarlyDeps, places: Places) {
     const line = lineOf.early(copy)
     const inCopy = await placeOf(record, copy)
     const landing = { checkpoints, copy: record, line, inCopy }
-    const { base, came } = await takeIn(deps, landing, taking)
+    const { base, came, left: notIn } = await takeIn(deps, landing, taking)
+    const clash = untoldOf(taking, notIn)
     const brought = broughtByNow(taking, came)
     if (brought !== null) await tellOfTaking(deps, landing, taking, came)
     const { left, into } = taking
-    const took = await countedFrom({ copy: record, checkpoints }, base, async () => {
-      const command = { copy, taking: { left, into }, base, brought, atMs: deps.now() }
-      return committed(await store.onCopies('took-in', command)).kind === 'stale' ? null : 'took'
-    })
+    const took = await countedFrom(
+      { copy: record, checkpoints },
+      base,
+      async () => {
+        const command = { copy, taking: { left, into }, base, clash, brought, atMs: deps.now() }
+        return committed(await store.onCopies('took-in', command)).kind === 'stale' ? null : 'took'
+      },
+      clash ?? record.more.clash,
+    )
     const now = readIn(await store.copy(copy)) ?? record
     if (now.more.taking === null) await checkpoints.release(line)
     return { record: now, brought: took === null ? null : brought }

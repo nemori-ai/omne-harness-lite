@@ -136,7 +136,7 @@ export function goBack(
     more: {
       ...record.more,
       taking,
-      clash: null,
+      ...(record.more.isClashUntold !== true && { clash: null }),
       wentBack: { checkpoint: taking.left, base: record.origin.base },
     },
   })

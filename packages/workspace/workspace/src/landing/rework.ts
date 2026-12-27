@@ -11,7 +11,7 @@ import type {
   Rework,
 } from '@omne-harness/workspace-contract'
 import { kept, readIn } from '../copies/trouble.ts'
-import type { AsideKept, Brought, LandingRecord, Taking } from '../copy-txn.ts'
+import type { AsideKept, Brought, ClashHeld, LandingRecord, Taking } from '../copy-txn.ts'
 import { digestOf } from '../gate.ts'
 import type { WorkspaceStore } from '../store.ts'
 import { composed, statesIn, type Trees } from './rounds.ts'
@@ -188,6 +188,16 @@ export function asTaken(
   if (rework.kind !== 'brought-in') return { cause, asked: rework }
   if (came.length === 0) return null
   return { cause, asked: { ...rework, files: named(came.map(({ path }) => path)) } }
+}
+
+export function untoldOf(
+  { left, rework }: Pick<Taking, 'left' | 'rework'>,
+  notIn: readonly Readonly<{ path: RelativePath }>[],
+): ClashHeld | null {
+  const taken = rework && asTaken(rework, [], new Set(notIn.map(({ path }) => path)))
+  return taken?.asked.kind === 'clashing'
+    ? { clashes: taken.asked.clashes, own: left, source: taken.asked.source }
+    : null
 }
 
 export const clashingIn = (rework: Taking['rework']): readonly RelativePath[] =>

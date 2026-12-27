@@ -13,7 +13,6 @@ import {
   waitInPlace,
   type CheckEnd,
   type CheckpointId,
-  type ClashMet,
   type CopyRefusal,
   type FilesNamed,
   type InstanceId,
@@ -28,7 +27,10 @@ import {
   withMark,
   alsoBrought,
   withTaken,
+  alsoClashing,
+  clashingWith,
   isHalfIn,
+  withUntold,
   type Brought,
   type CheckAsked,
   type ClashHeld,
@@ -150,24 +152,19 @@ function turnedAway(
   { standing, ask, copy }: Landing,
   { marked, at, atMs, tenant }: AskToLandCommand,
 ): LandingEnd {
-  const rework: Rework = { kind: 'markers-left', files: marked }
+  const { clash, isClashUntold } = copy.more
+  const rework: Rework =
+    clash !== null && isClashUntold === true
+      ? clashingWith(clash)
+      : { kind: 'markers-left', files: marked }
   const cause = `markers-left:${at ?? ask.pass}`
   const { queue, outcome } = turnAway(standing.queue, copy.copy, cause, ask.terms)
   const asks = [...standing.asks.filter(each => each.copy !== copy.copy), ask]
   const turned = { standing: { ...standing, asks }, ask, copy }
   if (outcome === 'given-up') {
-    const { clash } = copy.more
     const stop: LandingStop = {
       kind: 'given-up',
-      rework:
-        clash === null
-          ? rework
-          : {
-              kind: 'clashing',
-              clashes: clash.clashes,
-              count: clash.clashes.length,
-              source: clash.source,
-            },
+      rework: clash === null ? rework : clashingWith(clash),
     }
     const end: LandingEnd = { kind: 'stopped', stop, landing: endLanding(txn, turned, stop, atMs) }
     concludePass(txn, tenant, ask, end)
@@ -178,7 +175,10 @@ function turnedAway(
     state: copy.state.kind === 'open' ? copyAfterLanding('sent-back', false) : copy.state,
     why: rework,
     changedAtMs: atMs,
-    more: withMark(copy.more, { kind: 'sent-back', atMs, why: rework.kind }),
+    more: withMark(
+      { ...copy.more, isClashUntold: false },
+      { kind: 'sent-back', atMs, why: rework.kind },
+    ),
   })
   const timesSentBack = queue.turns.find(each => each.copy === copy.copy)?.timesSentBack ?? 0
   const isInPlace = outcome === 'rework-in-place'
@@ -278,7 +278,10 @@ function afterLanding(
   landing: LandingId | null,
   atMs: number,
 ): CopyMore {
-  const left = exit === 'landed' ? { ...more, clash: null, settling: [], unlooked: null } : more
+  const left =
+    exit === 'landed'
+      ? { ...more, clash: null, isClashUntold: false, settling: [], unlooked: null }
+      : more
   return landing === null ? left : withMark(left, { kind: 'landed', atMs, landing })
 }
 
@@ -472,7 +475,13 @@ export function noteTaking(
 }
 
 export type TakenInCommand = OfLanding &
-  Readonly<{ taking: TakingNamed; base: CheckpointId; brought: Brought | null }>
+  Readonly<{
+    taking: TakingNamed
+    base: CheckpointId
+    /** What the copy clashed with there, and its line is not told of yet. */
+    clash: ClashHeld | null
+    brought: Brought | null
+  }>
 
 function countRounds(txn: WorkspaceTxn, source: InstanceId): void {
   const work = txn.workInHand(source)
@@ -483,7 +492,7 @@ function countRounds(txn: WorkspaceTxn, source: InstanceId): void {
 
 export function takenIn(
   txn: WorkspaceTxn,
-  { source, landing, taking, base, brought, atMs }: TakenInCommand,
+  { source, landing, taking, base, clash, brought, atMs }: TakenInCommand,
 ): Acted | NotInPlace {
   const found = landingInPlace(txn, source, landing)
   if (found === null || !isHalfIn(found.copy, taking)) return NOT_IN_PLACE
@@ -491,7 +500,7 @@ export function takenIn(
   setCopy(txn, found.copy, {
     origin: { ...found.copy.origin, base },
     changedAtMs: atMs,
-    more: withTaken({ ...found.copy.more, taking: null }, brought, [], atMs),
+    more: withTaken({ ...withUntold(found.copy.more, clash), taking: null }, brought, [], atMs),
   })
   countRounds(txn, source)
   return ACTED
@@ -542,10 +551,6 @@ export function noteWork(
   return ACTED
 }
 
-const CLASHES_KEPT = 30
-const alsoClashing = (known: readonly ClashMet[], met: readonly ClashMet[]): readonly ClashMet[] =>
-  [...new Map([...known, ...met].map(clash => [clash.path, clash])).values()].slice(-CLASHES_KEPT)
-
 export type SendBackCommand = OfLanding &
   Readonly<{
     cause: string
@@ -573,7 +578,14 @@ export function sendBackToAgent(txn: WorkspaceTxn, command: SendBackCommand): Se
   const settling =
     rework.kind === 'clashing' ? alsoClashing(known.settling, rework.clashes) : known.settling
   const more = withTaken(
-    { ...known, taking: null, clash, settling, ...(isToLook && { unlooked: null }) },
+    {
+      ...known,
+      taking: null,
+      clash,
+      isClashUntold: false,
+      settling,
+      ...(isToLook && { unlooked: null }),
+    },
     brought,
     [],
     atMs,

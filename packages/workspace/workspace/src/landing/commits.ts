@@ -73,11 +73,17 @@ export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>
       { left, into }: Taking,
       base: CheckpointId,
       brought: Brought | null,
+      clash: ClashHeld | null = null,
     ): Promise<void> =>
-      countedFrom(landing, base, async () => {
-        const command = { ...of(landing), taking: { left, into }, base, brought }
-        inPlace(committed(await store.onCopies('taken-in', command)))
-      }),
+      countedFrom(
+        landing,
+        base,
+        async () => {
+          const command = { ...of(landing), taking: { left, into }, base, clash, brought }
+          inPlace(committed(await store.onCopies('taken-in', command)))
+        },
+        clash ?? landing.copy.more.clash,
+      ),
 
     async wantCheck(landing: InPlace, check: Omit<CheckAsked, 'end'> | null): Promise<void> {
       inPlace(committed(await store.onCopies('want-check', { ...of(landing), check })))

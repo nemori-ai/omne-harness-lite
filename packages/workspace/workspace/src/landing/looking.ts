@@ -3,7 +3,7 @@ import { marksLeft } from '../copies/marks-left.ts'
 import type { Place, Places } from '../copies/places.ts'
 import { lineOf } from '../copies/dependencies.ts'
 import { kept } from '../copies/trouble.ts'
-import type { CheckedBy, Taking, WorkInHand } from '../copy-txn.ts'
+import { clashingWith, type CheckedBy, type Taking, type WorkInHand } from '../copy-txn.ts'
 import { createChecking } from './checking.ts'
 import type { Commits } from './commits.ts'
 import {
@@ -26,6 +26,7 @@ import {
   clashingIn,
   lookAt,
   named,
+  untoldOf,
   whatCame,
   type Asked,
 } from './rework.ts'
@@ -90,7 +91,7 @@ async function keepAside(
   const taken = await takeIn(deps, { ...landing, inCopy }, taking)
   const baseIfStopped = await baseWithout(landing, taken.base, work.into, work.aside)
   await commits.noteWork(landing, work, { baseIfStopped })
-  await commits.takenIn(landing, taking, taken.base, null)
+  await commits.takenIn(landing, taking, taken.base, null, untoldOf(taking, taken.left))
   await checkpoints.release(lineOf.early(copy.copy))
 }
 
@@ -188,6 +189,9 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
       await early.goOn(landing.copy, taking)
       return MORE
     }
+    const { clash, isClashUntold } = landing.copy.more
+    if (clash !== null && isClashUntold === true)
+      return sendBack(landing, landing.copy.origin.base, asked(clashingWith(clash), clash))
     await expectBranch(landing)
     const {
       sides,

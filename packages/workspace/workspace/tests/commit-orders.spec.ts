@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   BROKEN,
+  CLASHES,
   COMES_BACK,
   ENDS_EARLY,
   GIVES_UP,
@@ -119,6 +120,7 @@ const REACHED: Readonly<Record<string, (world: World) => boolean>> = {
     Object.values(held.landings).some(({ now }) => now !== null && !now.isOut),
   'met what hangs together with it': ({ held }) =>
     Object.values(held.landings).some(({ tangle }) => tangle !== null),
+  'came in with a clash untold': ({ untold }) => untold.a,
   'brought back with half of what came in': ({ backs, halves, held }) =>
     backs > 0 && halves.a !== null && held.copies['a']?.state.kind === 'open',
   'closed while something came in': ({ held }) =>
@@ -133,6 +135,7 @@ describe('in whatever order the commits come, whoever stops', () => {
     ['TWO_LINES', TWO_LINES, ['landed', 'ended half done']],
     ['OUT_AND_IN', OUT_AND_IN, ['out and in again', 'met what hangs together with it']],
     ['GIVES_UP', GIVES_UP, ['given up after something came in']],
+    ['CLASHES', CLASHES, ['landed after it was sent back', 'came in with a clash untold']],
     ['COMES_BACK', COMES_BACK, ['landed', 'brought back with half of what came in']],
     ['ENDS_EARLY', ENDS_EARLY, ['landed', 'closed while something came in']],
   ] as const)(
@@ -159,6 +162,7 @@ it.each([
   ['halfForgottenClosed', 'half of what came in is on no record'],
   ['wentBackFromHalf', 'half of what came in is taken for work of the copy'],
   ['anothersHalf', 'half of what came in is on no record'],
+  ['clashUntold', 'what clashed is written over and nobody was told'],
   ['givenUpHalf', 'what is in whole is on record as half'],
   ['halfUntold', 'a landing ended half done and nobody hears of it'],
   ['toldTwice', 'one is told twice'],

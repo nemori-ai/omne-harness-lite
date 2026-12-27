@@ -206,6 +206,43 @@ it('nor is it where the landing ends with a part in the source and what a person
   expect(await filesOf(root)).toMatchObject({ 'src/cart.ts': both, 'src/gone.ts': 'gone\n' })
 })
 
+it.each(['is stopped', 'is called away', 'is discarded with its copy'])(
+  'a clash that came in halfway is told of before anything lands, where the landing %s',
+  async how => {
+    const image = (text: string) => `\0${text}`
+    await put(root, { 'src/logo.bin': image('first') })
+    await here.service.takeIn(ALICE, line('fee'), fee.copy, never)
+    await put(fee.directory, { 'src/logo.bin': image('of its agent') })
+    await put(root, { 'src/logo.bin': image('of a person'), 'src/coupon.ts': 'coupon\n' })
+    goneAfter(1)
+    await lines.finish('fee', 'midway')
+    await lines.work(at)
+    expect((await here.recordOf(fee.copy)).more.taking).not.toBeNull()
+    if (how.startsWith('is stopped')) await lines.work(at)
+    if (how.startsWith('is called')) await calledAway()
+    if (how.startsWith('is discarded')) await here.service.discard(ALICE, fee.copy)
+    await rename(`${root}-away`, root)
+    if (how.startsWith('is discarded')) {
+      await here.service.tidy()
+      expect((await here.service.bringBack(ALICE, fee.copy)).kind).toBe('open')
+    }
+    await here.service.takeIn(ALICE, line('fee'), fee.copy, never)
+    const told = await lines.land('fee', at)
+    expect(told).toMatchObject({
+      end: {
+        kind: 'sent-back',
+        rework: { kind: 'clashing', clashes: [{ path: 'src/logo.bin', kind: 'whole-file' }] },
+      },
+    })
+    expect(await filesOf(root)).toMatchObject({ 'src/logo.bin': image('of a person') })
+    await landed()
+    expect(await filesOf(root)).toMatchObject({
+      'src/logo.bin': image('of its agent'),
+      'src/coupon.ts': 'coupon\n',
+    })
+  },
+)
+
 it('what came in with the clash that gave it up comes in once, and is told once', async () => {
   const clash = async (text: string) => {
     await put(fee.directory, { 'src/cart.ts': withLine(5, `fee ${text}`) })

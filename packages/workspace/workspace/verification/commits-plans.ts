@@ -15,6 +15,8 @@ export const ENDS_EARLY: Plan = { ...ONE_LINE, closes: true, goesBack: true }
 /** One line that is sent back until it is given up. */
 export const GIVES_UP: Plan = { ...NONE, lines: ['a'], passes: 3 }
 
+/** What comes in clashes, and its landing may end before that is told. */
+export const CLASHES: Plan = { ...NONE, lines: ['a'], passes: 2, early: 1, stops: 1, clashes: true }
 /** Discarded at whatever moment, and brought back. */
 export const COMES_BACK: Plan = {
   ...NONE,
@@ -80,6 +82,11 @@ export const BROKEN = {
         return tookIn(txn, { ...command, taking: taking ?? command.taking })
       },
     },
+  },
+  /** What came in clashed, and whoever brought in the rest of it says nothing of that. */
+  clashUntold: {
+    ...CLASHES,
+    scripts: { 'took-in': (txn, command) => tookIn(txn, { ...command, clash: null }) },
   },
   /** What was sent back is whole in the copy, and on record as half where that gives it up. */
   givenUpHalf: {

@@ -24,7 +24,9 @@ import {
   isHalfIn,
   landingDueMs,
   withTaken,
+  withUntold,
   type Brought,
+  type ClashHeld,
   type CopyRecord,
   type Taking,
   type TakingNamed,
@@ -238,13 +240,14 @@ export type TookInCommand = Readonly<{
   copy: InstanceId
   taking: TakingNamed
   base: CheckpointId
+  clash: ClashHeld | null
   brought: Brought | null
   atMs: number
 }>
 
 export function tookIn(
   txn: WorkspaceTxn,
-  { copy, taking, base, brought, atMs }: TookInCommand,
+  { copy, taking, base, clash, brought, atMs }: TookInCommand,
 ): Readonly<{ kind: 'changed' | 'stale' }> {
   const record = txn.copy(copy)
   if (record === null || !isHalfIn(record, taking)) return { kind: 'stale' }
@@ -252,7 +255,7 @@ export function tookIn(
   if (isLastMaybeHalf) return { kind: 'stale' }
   const known = withTaken(record.more, brought, record.more.taking?.notTaken ?? [], atMs)
   const unlooked = alsoBrought(known.unlooked, brought)
-  const more = { ...known, taking: null, unlooked }
+  const more = { ...withUntold(known, clash), taking: null, unlooked }
   txn.updateCopy({ ...record, more, origin: { ...record.origin, base }, changedAtMs: atMs })
   return { kind: 'changed' }
 }
