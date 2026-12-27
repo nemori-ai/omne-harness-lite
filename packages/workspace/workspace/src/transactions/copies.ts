@@ -129,7 +129,6 @@ export function copyBuilt(txn: WorkspaceTxn, command: CopyBuiltCommand): CopyBui
 }
 
 export type CloseCopyCommand = Readonly<{
-  /** Whoever governs the workspace may discard the copies of others as well. */
   tenant: string
   copy: InstanceId
   last: CheckpointId | null

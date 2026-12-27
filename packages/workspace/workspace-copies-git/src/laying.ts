@@ -63,7 +63,6 @@ async function expectOurs(copiesDirectory: string, directory: string): Promise<v
     throw unsupported(because('not-a-place', directory))
 }
 
-/** Two names of the checkpoint may be one name here: one of the files would be written over the other. */
 async function expectDistinct(
   repository: PrivateRepository,
   checkpoint: CheckpointId,
@@ -232,7 +231,6 @@ export async function standingAt(copiesDirectory: string, directory: string): Pr
   }
 }
 
-/** What a repository keeps of one of its working copies, as that one names it. */
 async function adminOf(directory: string): Promise<string | null> {
   const text = await readFile(join(directory, '.git'), 'utf8').catch(() => null)
   const [, admin] = /^gitdir: (.+?)\n?$/u.exec(text ?? '') ?? []
