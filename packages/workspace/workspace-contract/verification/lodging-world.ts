@@ -13,7 +13,8 @@ const has = (files: Files, one: string): boolean => files.includes(one)
 const plus = (files: Files, more: Files): Files =>
   [...new Set([...files, ...more])].toSorted().join('')
 
-type Directory = Readonly<{ id: number; files: Files }>
+/** `papers`: what is known of it outside of it, so that what is ignored there is in no checkpoint and git finds it. */
+type Directory = Readonly<{ id: number; files: Files; papers: number | null }>
 /** `close it`: it is done with, as far as one can see who looks at whether anybody works in it. */
 type Doing = 'take it away' | 'bring it back' | 'close it'
 type Step =
@@ -22,12 +23,14 @@ type Step =
   | 'record'
   | 'settle'
   | 'take'
+  | 'tidy up'
   | 'say it went'
   | 'stand again'
   | 'claim'
   | 'sweep'
   | 'lay'
   | 'move in'
+  | 'bring its papers'
   | 'say it came'
 /** Whoever takes the directory away or lays it out, in whichever process, between two things it does. */
 type Worker = Readonly<{
@@ -35,12 +38,16 @@ type Worker = Readonly<{
   at: Step
   /** What was read before the commit. */
   seen: number | null
+  /** What others left beside the place, by then. */
+  besides: readonly string[]
   lodging: Lodging
   asOf: number
   since: number
   last: Files | null
   token: string
   own: number | null
+  /** What it took away and has still to forget. */
+  took: number | null
 }>
 export type WorkerName = 'x' | 'y'
 
@@ -55,6 +62,8 @@ export type World = Readonly<{
   lodging: Lodging
   place: Directory | null
   beside: Readonly<Record<string, Directory>>
+  /** Which directories the repository of the person knows of. */
+  registered: readonly number[]
   workers: Readonly<Record<WorkerName, Worker | null>>
   made: Files
   ids: number
@@ -73,8 +82,9 @@ export const START: World = {
   rounds: 0,
   last: null,
   lodging: { kind: 'whole' },
-  place: { id: 1, files: 'u' },
+  place: { id: 1, files: 'u', papers: 1 },
   beside: {},
+  registered: [1],
   workers: { x: null, y: null },
   made: '',
   ids: 1,
@@ -109,6 +119,8 @@ export type Plan = Readonly<{
   slowOneEnds?: true
   /** That a round began in it is not on record. */
   beginsUnseen?: true
+  /** What is known of a directory is kept by its place, and follows it there and away from there one step later. */
+  keepsByPlace?: true
   /** What was read may be old by the time it is acted on, and nobody asks. */
   neverMindsMeanwhile?: true
 }>
@@ -134,10 +146,28 @@ export function lodgingModel(plan: Plan) {
     copy: { kind: 'open' },
     changed: world.changed + 1,
   })
+  const withRegistered = (world: World, id: number): World => ({
+    ...world,
+    ids: id,
+    registered: [...world.registered, id],
+  })
   /** Of a directory that is written or removed one file after the other, the first of it. */
   const half = (files: Files): Files => files.slice(0, -1)
   const isOwn = (world: World, { seen }: Worker) =>
     world.place !== null && (plan.takesWhateverIsThere === true || world.place.id === seen)
+
+  /** Forgets those that are nowhere any more: neither at the place nor beside it. */
+  function tidied(from: World, { took, besides }: Worker): World {
+    const left = Object.entries(from.beside).filter(([token]) => !besides.includes(token))
+    const world = { ...from, beside: Object.fromEntries(left) }
+    const { place, beside } = world
+    if (plan.keepsByPlace === true && took !== null && place !== null) {
+      const registered = world.registered.filter(id => id !== took && id !== place.id)
+      return { ...world, registered, place: { ...place, papers: null } }
+    }
+    const there = [place, ...Object.values(beside)].flatMap(each => (each === null ? [] : each.id))
+    return { ...world, registered: world.registered.filter(id => there.includes(id)) }
+  }
 
   const asOfNow = (world: World, worker: Worker): Worker =>
     plan.neverMindsMeanwhile === true && (worker.at === 'settle' || worker.at === 'claim')
@@ -192,12 +222,14 @@ export function lodgingModel(plan: Plan) {
       doing,
       at: 'look',
       seen: null,
+      besides: [],
       lodging: world.lodging,
       asOf: world.changed,
       since: world.now,
       last: world.last,
       token: '',
       own: null,
+      took: null,
     })
   }
 
@@ -206,7 +238,11 @@ export function lodgingModel(plan: Plan) {
     const to = (next: World, change: Partial<Worker>) => put(next, name, { ...worker, ...change })
     switch (worker.at) {
       case 'look':
-        return to(world, { at: 'record', seen: world.place?.id ?? null })
+        return to(world, {
+          at: 'record',
+          seen: world.place?.id ?? null,
+          besides: Object.keys(world.beside),
+        })
       case 'record': {
         const isRead = plan.recordsAlways === true || isRecordedFrom(worker.lodging)
         return to(world, {
@@ -230,12 +266,14 @@ export function lodgingModel(plan: Plan) {
         return to({ ...next, last, ids: world.ids + 1 }, { at: 'take', token })
       }
       case 'take': {
-        if (!isOwn(world, worker)) return to(world, { at: 'say it went' })
+        if (!isOwn(world, worker)) return to(world, { at: 'tidy up' })
         const { place } = world
         if (plan.worksInPlace === true && place!.files.length > 1)
           return { ...world, place: { ...place!, files: half(place!.files) } }
-        return to({ ...world, place: null }, { at: 'say it went' })
+        return to({ ...world, place: null }, { at: 'tidy up', took: place!.id })
       }
+      case 'tidy up':
+        return to(tidied(world, worker), { at: 'say it went' })
       default:
         return put(
           act(world, {
@@ -258,7 +296,8 @@ export function lodgingModel(plan: Plan) {
     const withoutOwn = (next: World): World => {
       const { [worker.token]: _own, ...beside } = next.beside
       const isThere = next.place !== null && next.place.id === worker.own
-      return { ...next, beside, place: isThere ? null : next.place }
+      const registered = next.registered.filter(id => id !== worker.own)
+      return { ...next, beside, registered, place: isThere ? null : next.place }
     }
     switch (worker.at) {
       case 'look': {
@@ -269,6 +308,7 @@ export function lodgingModel(plan: Plan) {
         return to(world, {
           at: isThere ? 'stand again' : 'claim',
           seen: world.place?.id ?? null,
+          besides: Object.keys(world.beside),
         })
       }
       case 'stand again': {
@@ -291,7 +331,11 @@ export function lodgingModel(plan: Plan) {
           : to({ ...next, ids: world.ids + 1 }, { at: 'sweep', token })
       }
       case 'sweep':
-        return to(isOwn(world, worker) ? { ...world, place: null } : world, { at: 'lay' })
+        return isOwn(world, worker)
+          ? to({ ...world, place: null }, { at: 'tidy up', took: world.place!.id })
+          : to(world, { at: 'tidy up' })
+      case 'tidy up':
+        return to(tidied(world, worker), { at: 'lay', took: null })
       case 'lay': {
         const files = world.last ?? 'u'
         const id = world.ids + 1
@@ -299,17 +343,29 @@ export function lodgingModel(plan: Plan) {
           if (world.place !== null && world.place.id !== worker.own)
             return done(breaks(world, 'two lay it out at one place'))
           if (worker.own === null)
-            return to({ ...world, ids: id, place: { id, files: half(files) } }, { own: id })
-          return to({ ...world, place: { id: worker.own, files } }, { at: 'say it came' })
+            return to(
+              { ...withRegistered(world, id), place: { id, files: half(files), papers: id } },
+              { own: id },
+            )
+          const whole = { id: worker.own, files, papers: worker.own }
+          return to({ ...world, place: whole }, { at: 'say it came' })
         }
-        const beside = { ...world.beside, [worker.token]: { id, files } }
-        return to({ ...world, ids: id, beside }, { at: 'move in', own: id })
+        const beside = { ...world.beside, [worker.token]: { id, files, papers: id } }
+        return to({ ...withRegistered(world, id), beside }, { at: 'move in', own: id })
       }
       case 'move in': {
         const mine = world.beside[worker.token]
         if (mine === undefined || world.place !== null) return done(withoutOwn(world))
         const { [worker.token]: _moved, ...beside } = world.beside
-        return to({ ...world, beside, place: mine }, { at: 'say it came' })
+        if (plan.keepsByPlace !== true)
+          return to({ ...world, beside, place: mine }, { at: 'say it came' })
+        const bare = { ...mine, papers: null }
+        return to({ ...world, beside, place: bare }, { at: 'bring its papers' })
+      }
+      case 'bring its papers': {
+        const { place } = world
+        if (place?.id !== worker.own) return done(withoutOwn(world))
+        return to({ ...world, place: { ...place, papers: place.id } }, { at: 'say it came' })
       }
       default: {
         const next =
@@ -372,6 +428,8 @@ export function lodgingModel(plan: Plan) {
       return 'it is closed under the round that goes on in it'
     if (copy.kind === 'open') {
       if (place === null) return 'a copy is open and nothing is at its place'
+      if (place.papers !== place.id) return 'what is known of an open copy is lost'
+      if (!world.registered.includes(place.id)) return 'git does not know an open copy'
       if (!has(place.files, 'u')) return 'an open copy lacks a file nobody took out of it'
       if (made !== '' && !has(place.files, 'm') && !has(source, 'm')) return 'work is lost'
       return ''
@@ -383,6 +441,8 @@ export function lodgingModel(plan: Plan) {
     const cleared = ended(later, 'take it away')
     if (cleared.lodging.kind !== 'gone' || (cleared.place !== null && plan.outlasts !== true))
       return 'nobody can end what was begun'
+    if (cleared.registered.length > 0 && plan.outlasts !== true)
+      return 'git knows of one that is gone'
     if (!mayComeBack(world)) return ''
     const back = ended(world, 'bring it back')
     if (back.copy.kind !== 'open' || back.place === null) return 'it cannot be brought back'
@@ -417,6 +477,7 @@ export const BROKEN = {
   laysInPlace: { closes: 1, begins: 3, stops: 0, worksInPlace: true },
   takesWhateverIsThere: { closes: 1, begins: 2, stops: 0, takesWhateverIsThere: true },
   slowOneEnds: { closes: 1, begins: 3, stops: 1, slowOneEnds: true },
+  keepsByPlace: { closes: 1, begins: 3, stops: 0, keepsByPlace: true },
   beginsUnseen: { closes: 1, begins: 1, stops: 0, rounds: 1, beginsUnseen: true },
   neverMindsMeanwhile: { closes: 2, begins: 3, stops: 1, neverMindsMeanwhile: true },
 } as const satisfies Readonly<Record<string, Plan>>

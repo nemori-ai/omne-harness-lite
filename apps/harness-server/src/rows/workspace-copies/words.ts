@@ -56,6 +56,8 @@ const SENTENCES: Readonly<Record<CopyReason, string>> = {
   'git-too-old': 'the git here is too old',
   'no-commit-yet': 'the repository has no commit yet; make one first',
   'other-repositories': 'other repositories are in the directory',
+  'left-out-not-known':
+    'which of its files must never leave the copy, such as .env, is not known any more, so nothing of it is recorded or landed',
   'same-name-on-disk': 'two of its names are one name on this disk',
   'name-not-text': 'a file name is not UTF-8 text',
   'not-a-place': 'it is no place for a copy',

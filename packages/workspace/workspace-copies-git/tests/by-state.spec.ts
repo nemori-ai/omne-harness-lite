@@ -45,7 +45,7 @@ it('puts a file as a state says, and takes one away', async () => {
   const { checkpoint } = done(
     await here.checkpoints.compose({ into: before, files, line: 'another' }),
   )
-  const directory = join(here.base, 'copies', 'c')
+  const directory = here.copyAt('c')
   done(await here.checkpoints.lay({ checkpoint, directory, of: null }))
   const laid = await treeOf(directory)
   expect(Object.keys(laid)).toEqual(['b', 'copied.sh', 'run.sh'])
@@ -81,7 +81,7 @@ it('counts the bytes of a checkpoint', async () => {
 it('lays some files over a copy: a link, a file and one that is gone', async () => {
   await put(here.source, { a: '1\n', b: '1\n', gone: '1\n' })
   const before = (await here.record()).checkpoint
-  const directory = join(here.base, 'copies', 'c')
+  const directory = here.copyAt('c')
   done(await here.checkpoints.lay({ checkpoint: before, directory, of: null }))
   await put(here.source, { a: '2\n', b: '2\n' })
   await symlink('a', join(here.source, 'way'))

@@ -5,6 +5,7 @@ export const COPY_REASONS = [
   'no-commit-yet',
   'other-repositories',
   'same-name-on-disk',
+  'left-out-not-known',
   'name-not-text',
   'not-a-place',
   'root-not-in-copy',

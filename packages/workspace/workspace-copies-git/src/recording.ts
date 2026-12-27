@@ -6,7 +6,6 @@ import {
   mkdir,
   readdir,
   realpath,
-  rename,
   stat,
   utimes,
   writeFile,
@@ -27,6 +26,7 @@ import {
   withFiles,
 } from './index-entries.ts'
 import { changedAmong } from './submodules.ts'
+import { keptOf, moveFile } from './rooms.ts'
 import { keepIgnores, leftOutOf, patternsOf } from './left-out.ts'
 import { ignoresOf, type PersonalPlaces } from './personal-ignores.ts'
 import {
@@ -34,7 +34,7 @@ import {
   expectKept,
   isThere,
   lines,
-  nameOf,
+  missing,
   unsupported,
   type PrivateRepository,
 } from './private-repository.ts'
@@ -69,10 +69,6 @@ const naming = (folds: boolean): readonly string[] => [
 ]
 
 export const namingHere = async (directory: string) => naming(await foldsCase(directory))
-
-const indexesOf = ({ place }: PrivateRepository): string => join(place, 'indexes')
-export const indexOf = (repository: PrivateRepository, directory: string): string =>
-  join(indexesOf(repository), nameOf(directory))
 
 /** Git takes a file for unchanged when it was last written before the index was: the copy of an index must not look younger. */
 async function copyOfIndex(from: string, to: string): Promise<void> {
@@ -316,13 +312,13 @@ export async function record(
   signal?: AbortSignal,
 ): Promise<Recorded> {
   if (!(await isThere(asked.directory))) throw new Error(`no directory: ${asked.directory}`)
-  const known = indexOf(repository, asked.directory)
+  const known = keptOf(repository, asked.directory, 'index')
   const attempt = (from: string | null) =>
     repository.scratch(async index => {
       if (from !== null) await copyOfIndex(from, index)
       const recorded = await recordWith(repository, leaving, index, asked, signal)
-      await mkdir(indexesOf(repository), { recursive: true })
-      await rename(index, known)
+      await mkdir(join(repository.place, 'index'), { recursive: true })
+      await moveFile(index, known).catch(missing)
       return recorded
     })
   if (!(await isThere(known))) return attempt(null)

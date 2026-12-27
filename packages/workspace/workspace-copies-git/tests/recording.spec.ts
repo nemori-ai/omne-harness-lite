@@ -251,7 +251,7 @@ describe('what is kept of the last time only saves time', () => {
     const first = await here.record()
     const kept = join(here.base, 'kept')
     const [store] = (await readdir(kept)).filter(name => name !== 'home')
-    const indexes = join(kept, store!, 'indexes')
+    const indexes = join(kept, store!, 'index')
     for (const name of await readdir(indexes)) await writeFile(join(indexes, name), '')
     expect(await here.record()).toEqual(first)
     expect(await readdir(join(kept, store!))).toEqual(
