@@ -80,7 +80,9 @@ export function windowOperations(input: WindowsInput): Pick<Operations, OfWindow
       if (places?.kind !== 'placed') return UNAVAILABLE
       const windows = all.flatMap(({ scope, ...window }) => {
         const place = places.of.get(scope)
-        return typeof place === 'object' ? [{ ...window, session: place.session }] : []
+        if (typeof place !== 'object') return []
+        const { session: of, title } = place
+        return [{ ...window, session: of, ...(title ? { agent: title } : {}) }]
       })
       const unplaced = all.filter(({ scope }) => (places.of.get(scope) ?? 'unknown') === 'unknown')
       return { outcome: 'succeeded', body: { locked, windows, unplaced: unplaced.length } }

@@ -90,7 +90,7 @@ describe('which session opened the tabs of a scope', () => {
         const at = PLACES[input.session]
         return at === undefined
           ? { refused: 'basis-unavailable' }
-          : { ok: { ...at, earlier: null, title: null } as never }
+          : { ok: { ...at, earlier: null, title: `the ${input.session}` } as never }
       },
     })
     const placesOf = async (session: string, ...asked: string[]) => {
@@ -106,14 +106,14 @@ describe('which session opened the tabs of a scope', () => {
     expect(await placesOf('main', ...all)).toEqual({
       'main/1': { session: 'main' },
       'main/2': { session: 'main' },
-      'child/1': { session: 'child' },
-      'grandchild/1': { session: 'grandchild' },
+      'child/1': { session: 'child', title: 'the child' },
+      'grandchild/1': { session: 'grandchild', title: 'the grandchild' },
       'stranger/1': 'elsewhere',
     })
     expect(await placesOf('child', 'main/1', 'child/1', 'grandchild/1')).toEqual({
       'main/1': 'elsewhere',
       'child/1': { session: 'child' },
-      'grandchild/1': { session: 'grandchild' },
+      'grandchild/1': { session: 'grandchild', title: 'the grandchild' },
     })
   })
 

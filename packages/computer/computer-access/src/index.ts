@@ -4,6 +4,7 @@ export type {
   DesktopPeople,
   HandoffCards,
   Reach,
+  WindowPlace,
   WindowPlaces,
   WindowSessions,
 } from './ports.ts'

@@ -55,12 +55,14 @@ export interface DesktopPeople {
   returnAfterMs(tenant: TenantId): Promise<number | null>
 }
 
-/** Which session has a window: the one asked about or one it sent out, by name; `elsewhere` any other. */
+/** The one asked about, or one it sent out with what that goes by; null where it was given nothing. */
+export type WindowPlace = Readonly<{ session: string; title?: string | null }>
+/** Which session has a window; `elsewhere` any other than those. */
 export type WindowPlaces =
   | Readonly<{ kind: 'denied' | 'unavailable' }>
   | Readonly<{
       kind: 'placed'
-      of: ReadonlyMap<string, Readonly<{ session: string }> | 'elsewhere' | 'unknown'>
+      of: ReadonlyMap<string, WindowPlace | 'elsewhere' | 'unknown'>
     }>
 export interface WindowSessions {
   openerOf(tenant: TenantId, scope: string): Promise<string | undefined>

@@ -271,7 +271,7 @@
     "packages/computer/computer-ui/src/view/window-card.tsx | 去看这扇窗": {
       "choice": 1
     },
-    "packages/computer/computer-ui/src/view/window-strip.tsx | {nameOf(view)} 派出的 agent": {
+    "packages/computer/computer-ui/src/view/window-strip.tsx | {nameOf(view)} {agent}": {
       "name": 1
     },
     "packages/plugin/plugin-ui/src/view/plugin-page.tsx | {name}": {

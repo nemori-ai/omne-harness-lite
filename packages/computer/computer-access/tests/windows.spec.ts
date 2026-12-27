@@ -5,6 +5,7 @@ import {
   type DesktopPeople,
   type HandoffCards,
   type Reach,
+  type WindowPlace,
   type WindowPlaces,
   type WindowSessions,
 } from '@omne-harness/computer-access'
@@ -244,14 +245,21 @@ describe('list-windows', () => {
     windows: async () =>
       given({
         locked: true,
-        windows: [window('a', 's1'), window('b', 's2'), window('c', 's3'), window('d', 's4')],
+        windows: [
+          window('a', 's1'),
+          window('b', 's2'),
+          window('c', 's3'),
+          window('d', 's4'),
+          window('e', 's5'),
+        ],
       }),
   }
   const places = async (): Promise<WindowPlaces> => ({
     kind: 'placed',
-    of: new Map<string, { session: string } | 'elsewhere' | 'unknown'>([
+    of: new Map<string, WindowPlace | 'elsewhere' | 'unknown'>([
       ['s1', { session: 'S' }],
-      ['s2', { session: 'child' }],
+      ['s2', { session: 'child', title: '运费' }],
+      ['s5', { session: 'untitled', title: null }],
       ['s3', 'elsewhere'],
       ['s4', 'unknown'],
     ]),
@@ -261,13 +269,15 @@ describe('list-windows', () => {
     const { ask } = world({ people, places })
     const { scope: _, ...a } = window('a', 's1')
     const { scope: __, ...b } = window('b', 's2')
+    const { scope: ___, ...e } = window('e', 's5')
     expect(await ask('list-windows', { session: 'S' })).toEqual({
       outcome: 'succeeded',
       body: {
         locked: true,
         windows: [
           { ...a, session: 'S' },
-          { ...b, session: 'child' },
+          { ...b, session: 'child', agent: '运费' },
+          { ...e, session: 'untitled' },
         ],
         unplaced: 1,
       },

@@ -22,8 +22,11 @@ type ReadWork = (
 export type SessionScope =
   | Readonly<{ kind: 'scope'; scope: string }>
   | Readonly<{ kind: 'ended' | 'denied' | 'unavailable' }>
-/** Which session a scope belongs to: the one asked about or one it sent out, by name; `elsewhere` any other. */
-export type ScopePlace = Readonly<{ session: string }> | 'elsewhere' | 'unknown'
+/** Which session a scope belongs to: the one asked about, or one it sent out with the title that has; `elsewhere` any other. */
+export type ScopePlace =
+  | Readonly<{ session: string; title?: string | null }>
+  | 'elsewhere'
+  | 'unknown'
 export type ScopePlaces =
   | Readonly<{ kind: 'denied' | 'unavailable' }>
   | Readonly<{ kind: 'placed'; of: ReadonlyMap<string, ScopePlace> }>
@@ -79,9 +82,9 @@ export function sessionScopes({ readWork, owners, place }: SessionScopesDeps): S
         if (opener === session) return { session: opener }
         const at = await place()?.({ principal, tenant, session: opener })
         if (at === undefined || 'refused' in at) return 'unknown'
-        const { parent, conversation } = at.ok
+        const { parent, conversation, title } = at.ok
         const under = parent !== null && (parent === session || conversation === session)
-        return under ? { session: opener } : 'elsewhere'
+        return under ? { session: opener, title } : 'elsewhere'
       }
       const ofScope = async (scope: string): Promise<ScopePlace> => {
         const opener = await openerOf(tenant, scope)

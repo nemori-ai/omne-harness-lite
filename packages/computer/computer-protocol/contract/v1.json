@@ -2,11 +2,12 @@
   "digests": {
     "1": "sha256:4e00ad8020270d2a57d06467edf281c9e4b12a28a0426506b9a0ac97f65e5bd6",
     "2": "sha256:4b66ee0c6383760d9f8a2b40f2435a0b8353b7f78b581ecbca2ebd32e8bb3f9b",
-    "3": "sha256:b6ccc39dfdd1450192f38dc2ab2932f94e786685b91d376a1002f0fa96d1e4a4"
+    "3": "sha256:b6ccc39dfdd1450192f38dc2ab2932f94e786685b91d376a1002f0fa96d1e4a4",
+    "4": "sha256:82d9574f2c9a981ed0cb368c8791acfd9259650d647fbe94aaa394ec056aff05"
   },
   "major": 1,
   "name": "computer",
-  "revision": 3,
+  "revision": 4,
   "rules": {
     "observations": {
       "observe-desktop": {
@@ -386,6 +387,13 @@
                 "rule": {
                   "item": {
                     "fields": {
+                      "agent": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "text"
+                        },
+                        "since": 4
+                      },
                       "app": {
                         "rule": {
                           "fields": {
@@ -769,6 +777,13 @@
           "protocol-rejected": true,
           "succeeded": {
             "fields": {
+              "agent": {
+                "optional": true,
+                "rule": {
+                  "kind": "text"
+                },
+                "since": 4
+              },
               "app": {
                 "rule": {
                   "fields": {
