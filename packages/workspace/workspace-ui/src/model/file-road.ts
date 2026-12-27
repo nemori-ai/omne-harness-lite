@@ -3,7 +3,7 @@ import type { FileMarks } from './file-marks.ts'
 import type { FileAt } from './file-reads.ts'
 import type { FileSeeking } from './file-seeking.ts'
 import type { FileStanding, FirstLook } from './file-standing.ts'
-import { whereabouts, type FileTrails, type Whereabouts } from './file-trails.ts'
+import { followed, type FileTrails, type Whereabouts } from './file-trails.ts'
 
 export type RoadGiven = Readonly<{
   trails: FileTrails
@@ -21,14 +21,19 @@ export type RoadGiven = Readonly<{
 /** Where an open file went. What is typed in it does not go to another file that came to its path. */
 export function fileRoad(given: RoadGiven, moved: (to: FileSource) => void) {
   const { trails, marks, seeking, file, isDrafted, isPutting, movedTo } = given
-  const seek = () => seeking.follow(file, marks.of(file), isHere)
   let where: Whereabouts = { path: file.path, apart: null }
   let seen = trails.count(file.at)
   let leaving: Whereabouts | null = null
+  let isLost = false
+  let isWritten = false
+
+  const seek = () => seeking.follow(file, marks.of(file), isHere)
 
   function isHere(): boolean {
     for (const step of trails.since(file.at, seen)) {
-      const next = step.isPast ? where : whereabouts(where, [step])
+      if (step.isPast) continue
+      const { where: next, isWritten: isAnew } = followed(where, [step], isLost)
+      isWritten ||= isAnew
       const isSame = next.path === where.path && next.apart === where.apart
       if (!isSame && (next.apart === null || isDrafted())) where = next
     }
@@ -41,6 +46,14 @@ export function fileRoad(given: RoadGiven, moved: (to: FileSource) => void) {
     if (leaving === where) return true
     const goal = where
     leaving = goal
+    if (goal.apart === null && isDrafted()) {
+      const isThere = (): boolean => !isHere() && where.path === goal.path
+      const mark = isWritten ? null : marks.of(file)
+      if (await seeking.isMisled({ ...file, path: goal.path }, mark, isThere))
+        where = { path: file.path, apart: crypto.randomUUID() }
+      if (leaving !== goal) return true
+      if (!isThere()) return hasLeft()
+    }
     const to = await movedTo(goal)
     if (leaving !== goal) return true
     if (to === null) leaving = null
@@ -57,7 +70,7 @@ export function fileRoad(given: RoadGiven, moved: (to: FileSource) => void) {
     await trails.readOn(file.at)
     if (await hasLeft()) return true
     if (version === null) {
-      await seek()
+      isLost = (await seek()) === 'lost'
       return hasLeft()
     }
     if (lost?.kind !== 'gone' || !isDrafted()) return false
@@ -71,6 +84,8 @@ export function fileRoad(given: RoadGiven, moved: (to: FileSource) => void) {
     if (isDrafted() && marks.isOther(file, mark)) await seek()
     if (await hasLeft()) return true
     marks.saw(file, mark)
+    isLost = false
+    isWritten = false
     if (spelled === null) return false
     trails.found(file.at, { from: file.path, to: spelled })
     return hasLeft()

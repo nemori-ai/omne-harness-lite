@@ -62,7 +62,7 @@ export function watchDirectory(
     for (const step of steps) {
       if (step.isPast) continue
       if (step.kind === 'removed') tellOf(step.path)
-      else if (isFirst(step, 'recorded')) tellMove(step)
+      if (step.kind === 'moved' && isFirst(step, 'recorded')) tellMove(step)
     }
   })
   const stopWatch = watch(at, {

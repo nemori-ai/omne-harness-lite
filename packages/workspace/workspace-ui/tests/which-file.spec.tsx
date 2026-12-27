@@ -61,17 +61,16 @@ async function setup(
   /** Done on the disk and in the record; nobody who listens is told. */
   const does = {
     move(from: string, to: string) {
-      for (const path of fake.below(from)) {
-        fake.write(to + path.slice(from.length), fake.held(path)!)
-        fake.remove(path)
-      }
+      fake.slip(from, to)
       fake.unheard('agent', moved(from, to))
     },
     remove(path: string) {
       for (const each of fake.below(path)) fake.remove(each)
       fake.unheard('agent', removed(path))
     },
+    /** As the service writes: another file is put in the place of the first. */
     write(path: string, content: string) {
+      fake.remove(path)
       fake.write(path, content)
       fake.unheard('agent', written(path))
     },
@@ -117,11 +116,12 @@ describe('a file that went elsewhere while nothing was heard', () => {
     expect(tab.source.facts().doubt).toBeUndefined()
   })
 
-  it('and whose record cannot be read is said to be gone, and followed once it can', async () => {
+  it('and whose record cannot be read, and which cannot be looked for, is said to be gone, and followed once it can', async () => {
     const { does, fake, heard, typed } = await setup({ 'a.ts': 'a' })
     const tab = await typed('a.ts')
     does.move('a.ts', 'b.ts')
     fake.refuse('read-changes', () => true)
+    fake.refuse('seek-file', () => true)
     await heard()
     expect(tab.source.facts().doubt).toBe('这个文件不在了，看到的是它最后的样子。')
     fake.refuse('read-changes', () => false)
@@ -289,8 +289,9 @@ describe('another file that comes where one with a draft was', () => {
   it('is not mistaken for it when two files changed places: neither draft goes to a file it is not of', async () => {
     const drafts = draftsHere('a.ts', 'b.ts')
     const { fake, heard } = await setup({ 'a.ts': 'a', 'b.ts': 'b' }, { drafts })
-    fake.write('a.ts', 'b')
-    fake.write('b.ts', 'a')
+    fake.slip('a.ts', 't.ts')
+    fake.slip('b.ts', 'a.ts')
+    fake.slip('t.ts', 'b.ts')
     fake.unheard('agent', moved('a.ts', 't.ts'), moved('b.ts', 'a.ts'), moved('t.ts', 'b.ts'))
     await heard()
     expect(drafts.words().toSorted()).toEqual(['a.ts: b.ts', 'b.ts (apart): a.ts'])
@@ -531,5 +532,124 @@ describe('a file that a command or another program moved', () => {
     expect(tab.source.identity).toBe(identity('a.ts'))
     expect(tab.source.facts().doubt).toBe('这个文件不在了，看到的是它最后的样子。')
     expect(drafts.words()).toEqual(['a.ts: my words in a.ts'])
+  })
+})
+
+describe('a draft whose file is gone, when another gets its name and goes elsewhere with it', () => {
+  const removes = async ({ fake, heard }: Awaited<ReturnType<typeof setup>>) => {
+    fake.remove('a.ts')
+    await heard()
+  }
+
+  it('is left where it was, apart from both, once the tree has shown that its file is gone', async () => {
+    const drafts = draftsHere('a.ts')
+    const world = await setup({ 'a.ts': 'a' }, { drafts })
+    await removes(world)
+    world.fake.write('a.ts', 'another')
+    world.does.move('a.ts', 'b.ts')
+    await world.heard()
+    expect(drafts.words()).toEqual(['a.ts (apart): a.ts'])
+    expect(rows()).toEqual([
+      ['b.ts', false, ''],
+      ['a.ts', true, '文件没了，草稿还在'],
+    ])
+  })
+
+  it('is left so too when nobody saw that its file was gone', async () => {
+    const drafts = draftsHere('a.ts')
+    const { fake, does, heard } = await setup({ 'a.ts': 'a' }, { drafts })
+    fake.remove('a.ts')
+    fake.write('a.ts', 'another')
+    does.move('a.ts', 'b.ts')
+    await heard()
+    expect(drafts.words()).toEqual(['a.ts (apart): a.ts'])
+  })
+
+  it('is left so, open or not, when the other was written by an agent', async () => {
+    const drafts = draftsHere('src/b.ts')
+    const { fake, does, heard, typed } = await setup({ 'a.ts': 'a', 'src/b.ts': 'b' }, { drafts })
+    fireEvent.click(row('src'))
+    await idle()
+    await typed('a.ts')
+    for (const path of ['a.ts', 'src/b.ts']) fake.remove(path)
+    await heard()
+    for (const path of ['a.ts', 'src/b.ts']) {
+      does.write(path, 'another')
+      does.move(path, `went ${path.replace('/', ' ')}`)
+    }
+    await heard()
+    expect(drafts.words().toSorted()).toEqual([
+      'a.ts (apart): my words in a.ts',
+      'src/b.ts (apart): src/b.ts',
+    ])
+  })
+
+  it('goes with the other when it was made of that: the tab showed it by then', async () => {
+    const { fake, does, heard, drafts, shown } = await setup({ 'a.ts': 'a' })
+    await opens(row('a.ts'))
+    const tab = drafts.tab(shown.at(-1)!)
+    fake.remove('a.ts')
+    await heard()
+    fake.write('a.ts', 'another')
+    await heard()
+    act(() => drafts.type(tab.source.identity, 'my words in the other'))
+    await idle()
+    does.move('a.ts', 'b.ts')
+    await heard()
+    expect(drafts.words()).toEqual(['b.ts: my words in the other'])
+  })
+
+  it('goes to its own file where that is, when another is where the record tells', async () => {
+    const drafts = draftsHere('a.ts', 'src/b.ts')
+    const { fake, does, heard, typed } = await setup({ 'a.ts': 'a', 'src/b.ts': 'b' }, { drafts })
+    await typed('a.ts')
+    does.move('a.ts', 't.ts')
+    does.move('src/b.ts', 'u.ts')
+    fake.slip('t.ts', 'own a.ts')
+    fake.slip('u.ts', 'own b.ts')
+    fake.write('t.ts', 'another')
+    fake.write('u.ts', 'another')
+    await heard()
+    expect(drafts.words().toSorted()).toEqual(['own a.ts: my words in a.ts', 'own b.ts: src/b.ts'])
+  })
+
+  it('keeps its tab where it was', async () => {
+    const world = await setup({ 'a.ts': 'a' })
+    const tab = await world.typed('a.ts')
+    await removes(world)
+    world.fake.write('a.ts', 'another')
+    world.does.move('a.ts', 'b.ts')
+    await world.heard()
+    expect(world.drafts.words()).toEqual(['a.ts (apart): my words in a.ts'])
+    expect(await textOf(tab.source)).toBe('gone')
+  })
+
+  it('keeps its tab so too when nobody saw that its file was gone', async () => {
+    const { fake, does, heard, typed, drafts } = await setup({ 'a.ts': 'a' })
+    const tab = await typed('a.ts')
+    fake.remove('a.ts')
+    fake.write('a.ts', 'another')
+    does.move('a.ts', 'b.ts')
+    await heard()
+    expect(drafts.words()).toEqual(['a.ts (apart): my words in a.ts'])
+    expect(await textOf(tab.source)).toBe('gone')
+  })
+
+  it('takes its tab along after its own file was written anew', async () => {
+    const { does, heard, typed, drafts } = await setup({ 'a.ts': 'a' })
+    await typed('a.ts')
+    does.write('a.ts', 'aa')
+    does.move('a.ts', 'b.ts')
+    await heard()
+    expect(drafts.words()).toEqual(['b.ts: my words in a.ts'])
+  })
+
+  it('goes with its own file all the same after that was written anew, as the record tells', async () => {
+    const drafts = draftsHere('a.ts')
+    const { does, heard } = await setup({ 'a.ts': 'a' }, { drafts })
+    does.write('a.ts', 'aa')
+    does.move('a.ts', 'b.ts')
+    await heard()
+    expect(drafts.words()).toEqual(['b.ts: a.ts'])
   })
 })

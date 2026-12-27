@@ -45,7 +45,16 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
   const meanwhile = new Map<string, () => void>()
   const asked: Asked[] = []
   const heard = new Set<(end?: unknown, change?: FakeChange) => void>()
-  const writing = fakeWrites(held)
+  function slip(from: string, to: string): void {
+    for (const path of [...held.keys()].filter(at => at === from || at.startsWith(inside(from)))) {
+      const there = to + path.slice(from.length)
+      held.set(there, held.get(path)!)
+      marks.set(there, markAt(path))
+      held.delete(path)
+      marks.delete(path)
+    }
+  }
+  const writing = fakeWrites(held, slip)
   const conventions = fakeConventions(held)
   let offline = false
   const refusals = new Map<string, (body: Record<string, unknown>) => boolean>()
@@ -269,17 +278,7 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
       marks.delete(path)
     },
     /** A command moves it, or another program: it stays the same file, and nothing is recorded or told. */
-    slip(from: string, to: string) {
-      for (const path of [...held.keys()].filter(
-        at => at === from || at.startsWith(inside(from)),
-      )) {
-        const there = to + path.slice(from.length)
-        held.set(there, held.get(path)!)
-        marks.set(there, markAt(path))
-        held.delete(path)
-        marks.delete(path)
-      }
-    },
+    slip,
     /** Something happens while this is asked the next time. */
     meanwhile: (operation: string, run: () => void) => void meanwhile.set(operation, run),
     /** There is more to look through than there is time for. */

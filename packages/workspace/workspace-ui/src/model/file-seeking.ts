@@ -7,11 +7,11 @@ export type Followed = 'moved' | 'lost' | 'not-known'
 /** Follows files that left their path when no record tells where to: a command moved them, or another program. Whoever
  * goes by the trails hears of what is found. */
 export class FileSeeking {
-  readonly #reads: Pick<FileReads, 'seek'>
+  readonly #reads: Pick<FileReads, 'look' | 'seek'>
   readonly #trails: Pick<FileTrails, 'found'>
   #last: Promise<unknown> = Promise.resolve()
 
-  constructor(reads: Pick<FileReads, 'seek'>, trails: Pick<FileTrails, 'found'>) {
+  constructor(reads: Pick<FileReads, 'look' | 'seek'>, trails: Pick<FileTrails, 'found'>) {
     this.#reads = reads
     this.#trails = trails
   }
@@ -22,6 +22,16 @@ export class FileSeeking {
     const mine = this.#last.then(() => (isMissing() ? this.#seek(file, mark, isMissing) : 'moved'))
     this.#last = mine
     return mine
+  }
+
+  /** Whether another file had the name when the record told of it, and nobody can tell where the file itself is. */
+  async isMisled(told: FileAt, mark: string | null, isThere: () => boolean): Promise<boolean> {
+    if (mark === null) return false
+    const look = await this.#reads.look(told)
+    const there = look.kind === 'read' && look.value.kind === 'file' ? look.value.mark : undefined
+    if (there === undefined || there === mark) return false
+    await this.follow(told, mark, isThere)
+    return isThere()
   }
 
   async #seek(file: FileAt, mark: string | null, isMissing: () => boolean): Promise<Followed> {

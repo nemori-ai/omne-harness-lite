@@ -1,7 +1,7 @@
 import type { FileMarks } from './file-marks.ts'
 import type { FileAt, FileReads } from './file-reads.ts'
 import type { FileSeeking } from './file-seeking.ts'
-import { whereabouts, type FileTrails } from './file-trails.ts'
+import { followed, type FileTrails } from './file-trails.ts'
 
 type Given = Readonly<{
   reads: Pick<FileReads, 'look'>
@@ -41,7 +41,7 @@ export class ShownFile {
     const known = trails.count(file.at)
     const here = { path: file.path, apart: null }
     const hasMoved = (): boolean =>
-      whereabouts(here, trails.since(file.at, known)).path !== file.path
+      followed(here, trails.since(file.at, known)).where.path !== file.path
     await trails.readOn(file.at)
     await seeking.follow(file, marks.of(file), () => this.#file === file && !hasMoved())
   }

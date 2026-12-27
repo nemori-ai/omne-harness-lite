@@ -46,6 +46,15 @@ export class FileMarks {
     if (this.#seen.size > FILES_SEEN && oldest !== undefined) this.#seen.delete(oldest)
   }
 
+  forget(file: FileAt): void {
+    this.#seen.delete(keyOf(file))
+    this.#written.delete(keyOf(file))
+    this.#stored(store => {
+      const others = [...kept(store)].filter(([key]) => key !== keyOf(file))
+      store.setItem(KEY, JSON.stringify(others))
+    })
+  }
+
   keep(file: FileAt): void {
     const mark = this.#seen.get(keyOf(file))
     if (mark === undefined || this.#written.get(keyOf(file)) === mark) return

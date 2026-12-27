@@ -12,7 +12,8 @@ function seeking(answer: () => string | null) {
     asked += 1
     return { kind: 'read', value: { path: answer(), isWhole: true } } as const
   }
-  const files = new FileSeeking({ seek }, { found: (_at, move) => void found.push(move) })
+  const look = () => Promise.reject(new Error('nothing is looked at here'))
+  const files = new FileSeeking({ look, seek }, { found: (_at, move) => void found.push(move) })
   return { files, found, asked: () => asked }
 }
 

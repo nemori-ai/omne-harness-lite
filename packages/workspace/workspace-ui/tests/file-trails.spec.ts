@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest'
-import { FileTrails, whereabouts, type TrailStep } from '../src/model/file-trails.ts'
+import { FileTrails, followed, type TrailStep } from '../src/model/file-trails.ts'
 import { tenant } from './fixtures/fake-files.ts'
 
 const AT = { tenant, workspace: 'wsp_1', instance: 'wsi_1' }
 const told = { name: '7', isPast: false }
 const moved = (from: string, to: string): TrailStep => ({ kind: 'moved', from, to, ...told })
 const removed = (path: string): TrailStep => ({ kind: 'removed', path, ...told })
+const written = (path: string): TrailStep => ({ kind: 'written', path, ...told })
 const past = (step: TrailStep): TrailStep => ({ ...step, isPast: true })
 const at = (path: string) => ({ path, apart: null })
 const apart = (path: string) => ({ path, apart: '7' })
@@ -38,7 +39,24 @@ it.each([
   ['moved before anything was known', [past(moved('src/a.ts', 'b.ts'))], apart('src/a.ts')],
   ['elsewhere, before anything was known', [past(moved('x', 'y'))], at('src/a.ts')],
 ])('a file that was %s', (_what, steps, where) => {
-  expect(whereabouts(at('src/a.ts'), steps)).toEqual(where)
+  expect(followed(at('src/a.ts'), steps)).toEqual({ where, isWritten: false })
+})
+
+it.each([
+  ['moved', [moved('src/a.ts', 'b.ts')]],
+  ['moved with its directory', [moved('src', 'lib')]],
+  ['removed', [removed('src/a.ts')]],
+])('what is %s after the file was lost is another', (_what, steps) => {
+  expect(followed(at('src/a.ts'), steps, true).where).toEqual(apart('src/a.ts'))
+})
+
+it.each([
+  ['where it was', [written('src/a.ts'), moved('src/a.ts', 'b.ts')], true],
+  ['where it went', [moved('src/a.ts', 'b.ts'), written('b.ts')], true],
+  ['not where it went before it was there', [written('b.ts'), moved('src/a.ts', 'b.ts')], false],
+  ['not where it was once it had left', [moved('src/a.ts', 'b.ts'), written('src/a.ts')], false],
+])('a file is known to be written anew: %s', (_what, steps, isWritten) => {
+  expect(followed(at('src/a.ts'), steps)).toEqual({ where: at('b.ts'), isWritten })
 })
 
 it('a move that is said and recorded counts once, whichever comes first; the same move later is another', async () => {

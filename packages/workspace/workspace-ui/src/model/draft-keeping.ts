@@ -4,7 +4,7 @@ import { fileOf, identityOf, pathBelow, stepTo } from './file-identity.ts'
 import type { FileMarks } from './file-marks.ts'
 import type { FileAt, FileReads } from './file-reads.ts'
 import type { FileSeeking } from './file-seeking.ts'
-import { whereabouts, type FileTrails, type Whereabouts } from './file-trails.ts'
+import { followed, type FileTrails, type Whereabouts } from './file-trails.ts'
 import type { ReadThrough } from './gone-files.ts'
 import { oneAtATime } from './one-at-a-time.ts'
 
@@ -26,7 +26,7 @@ export class DraftKeeping {
   readonly #trails: FileTrails
   readonly #reads: Pick<FileReads, 'look'>
   readonly #marks: FileMarks
-  readonly #seeking: Pick<FileSeeking, 'follow'>
+  readonly #seeking: Pick<FileSeeking, 'follow' | 'isMisled'>
   readonly #tenant: () => TenantId | undefined
   readonly #open = new Map<string, number>()
   readonly #arriving = new Map<string, Pick<Kept, 'seen' | 'isTyped'>>()
@@ -39,7 +39,7 @@ export class DraftKeeping {
       trails: FileTrails
       reads: Pick<FileReads, 'look'>
       marks: FileMarks
-      seeking: Pick<FileSeeking, 'follow'>
+      seeking: Pick<FileSeeking, 'follow' | 'isMisled'>
       tenant: () => TenantId | undefined
     }>,
   ) {
@@ -82,10 +82,10 @@ export class DraftKeeping {
     if (this.#kept.has(identity)) await this.#look(identity, file)
     await this.settle()
     await this.#back([identity])
-    const { path, apart } = whereabouts(
+    const { path, apart } = followed(
       { path: file.path, apart: null },
       this.#trails.since(file.at, known),
-    )
+    ).where
     return apart === null ? { ...file, path } : file
   }
 
@@ -171,7 +171,9 @@ export class DraftKeeping {
       const steps = this.#trails
         .since(file.at, was.seen)
         .filter(({ isPast }) => !(isPast && was.isTyped))
-      this.#kept.set(identity, { ...was, where: whereabouts(was.where, steps), seen: count })
+      const { where: now, isWritten } = followed(was.where, steps, was.isSought)
+      if (isWritten && !this.#open.has(identity)) this.#marks.forget(file)
+      this.#kept.set(identity, { ...was, where: now, seen: count })
       this.#marks.keep(file)
     }
   }
@@ -206,12 +208,18 @@ export class DraftKeeping {
     return false
   }
 
-  async #relocate(
-    from: string,
-    to: string,
-    { file, where, seen, isTyped }: Kept,
-  ): Promise<boolean> {
-    this.#marks.saw({ ...file, path: where.path }, this.#marks.of(file))
+  async #relocate(from: string, to: string, kept: Kept): Promise<boolean> {
+    const { file, where, seen, isTyped } = kept
+    const goal = { ...file, path: where.path }
+    const mark = this.#marks.of(file)
+    if (where.apart === null) {
+      const isThere = (): boolean => this.#kept.get(from)?.where.path === goal.path
+      const apart = crypto.randomUUID()
+      if (await this.#seeking.isMisled(goal, mark, isThere))
+        this.#become(from, { where: { path: file.path, apart } })
+      if (!isThere()) return true
+    }
+    if (to === identityOf(goal)) this.#marks.saw(goal, mark)
     this.#arriving.set(to, { seen, isTyped })
     await this.#drafts.relocate(from, to)
     this.#note()
