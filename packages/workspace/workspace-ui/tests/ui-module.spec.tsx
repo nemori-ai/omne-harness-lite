@@ -169,7 +169,7 @@ it.each([
   vi.restoreAllMocks()
 })
 
-it('declares its nine parts', async () => {
+it('declares its parts', async () => {
   const { root, shell } = await startShell()
   const client = createFakeClient<ClientOf<WorkspaceProtocol>>(OPERATIONS).client
   await serveProtocol(root, workspaceProtocol, client)
@@ -177,12 +177,14 @@ it('declares its nine parts', async () => {
   const read = partsOn(shell.registry())
   expect(read.kind === 'read' && read.conflicts).toEqual([])
   expect(read.kind === 'read' && read.parts.map(part => [part.name, part.within])).toEqual([
+    ['workspace.changes', 'workspace.files'],
     ['workspace.detail', 'workspace.page'],
     ['workspace.elsewhere', 'session.side'],
     ['workspace.file', 'workspace.files'],
     ['workspace.files', 'session.side'],
     ['workspace.instance', 'workspace.detail'],
     ['workspace.item', 'workspace.list'],
+    ['workspace.landing', 'workspace.changes'],
     ['workspace.list', 'workspace.page'],
     ['workspace.page', 'shell.workspace.page'],
     ['workspace.register', 'workspace.page'],

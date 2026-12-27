@@ -130,3 +130,24 @@ export type AccountPreferences = Readonly<{
     | Readonly<{ kind: 'failed'; why: string }>
   >
 }>
+
+export type Doing =
+  | Readonly<{ kind: 'unread' | 'unreadable' | 'nothing' }>
+  | Readonly<{ kind: 'doing'; words: string; result: string | null; atMs: number }>
+
+export interface DoingReader {
+  read(tenant: string, session: string): Doing
+  subscribe(tenant: string, session: string, listener: () => void): () => void
+}
+
+export interface SessionOpening {
+  open(
+    given: Readonly<{
+      scope: string
+      in: Readonly<{ session: string }> | Readonly<{ workspace: string; instance: string }>
+      side: string | null
+    }>,
+  ): Promise<
+    Readonly<{ kind: 'opened'; session: string }> | Readonly<{ kind: 'not-opened'; reason: string }>
+  >
+}

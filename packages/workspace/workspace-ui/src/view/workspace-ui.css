@@ -1,5 +1,6 @@
 @import '@omne-harness/ui-kit/layers.css';
 @import './files.css';
+@import './changes.css';
 
 @layer omne-builtin {
   .workspace-detail > .omne-section:first-child {

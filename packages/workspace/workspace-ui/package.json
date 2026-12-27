@@ -23,7 +23,8 @@
   "files": [
     "dist",
     "src/view/workspace-ui.css",
-    "src/view/files.css"
+    "src/view/files.css",
+    "src/view/changes.css"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",

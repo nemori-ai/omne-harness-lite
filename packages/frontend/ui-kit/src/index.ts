@@ -258,6 +258,7 @@ export {
   type LineState,
   type LineStopFace,
 } from './linemap/line-map.tsx'
+export { LaneMap, type LaneFace, type LaneMarkFace, type LaneTone } from './linemap/lane-map.tsx'
 export { type Doing, type FigureMoment } from './ink/body.ts'
 export { InkBubble } from './ink/ink-bubble.tsx'
 export { inkLookChanged, watchInkLook } from './ink/ink-canvas.ts'

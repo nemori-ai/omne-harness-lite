@@ -1,0 +1,121 @@
+import {
+  crewOf,
+  fakeCopies,
+  type FakeCopiesOptions,
+} from '@omne-harness/workspace-protocol/testing'
+import type { ClientOf } from '@omne-harness/sdk/core'
+import type { WorkspaceProtocol } from '@omne-harness/workspace-protocol'
+import { act, render } from '@testing-library/react'
+import { changesKit } from '../../src/changes-kit.ts'
+import { NO_DRAFTS } from '../../src/model/file-drafts.ts'
+import { treeMemory, type TextStore } from '../../src/model/tree-memory.ts'
+import type { Attached, AttachedReader, Doing, SessionOpening } from '../../src/ports.ts'
+import { FilesTab } from '../../src/view/files-tab.tsx'
+import { fakeFiles, place, TENANT, tenant } from './fake-files.ts'
+import { openerOf } from './opener.ts'
+
+export const idle = (ms = 20) =>
+  act(async () => {
+    for (let round = 0; round < 4; round += 1) await new Promise(done => setTimeout(done, ms / 4))
+  })
+
+const always = <T,>(value: T) => ({ get: () => value, subscribe: () => () => undefined })
+export const SHOP = { workspace: 'wsp_1', source: 'wsi_1' } as const
+
+/** Copies of one workspace on a clock that goes on with every look at it, so that what comes later is later. */
+export function crewWorld(options: FakeCopiesOptions = {}) {
+  let clock = 1_800_000_000_000
+  const fake = fakeCopies({ ...SHOP, now: () => (clock += 1_000), ...options })
+  return { fake, crew: crewOf(fake), later: () => (clock += 1_000) }
+}
+
+type World = ReturnType<typeof crewWorld>
+
+/** The tab of the files beside a session that sent out three lines of work. */
+export async function crewBeside(
+  given: Readonly<{
+    world?: World
+    places?: readonly object[]
+    isOld?: boolean
+    store?: () => TextStore
+    session?: string
+    opened?: Awaited<ReturnType<SessionOpening['open']>>
+  }> = {},
+) {
+  const { world = crewWorld(), places, isOld = false, store, session = 'ses_1' } = given
+  const { fake, crew, later } = world
+  const files = fakeFiles({ 'src/cart.ts': 'a', 'README.md': 'b' })
+  const client = {
+    ...files.client,
+    ...fake.calls,
+    observe: { ...files.client.observe, ...fake.observe },
+  } as unknown as ClientOf<WorkspaceProtocol>
+  const doing = new Map<string, Doing>()
+  const followed = new Map<string, Set<() => void>>()
+  const reader = {
+    read: (_tenant: string, of: string): Doing => doing.get(of) ?? NOTHING,
+    subscribe(_tenant: string, of: string, listener: () => void) {
+      const listeners = followed.get(of) ?? new Set()
+      followed.set(of, listeners.add(listener))
+      return () => {
+        listeners.delete(listener)
+        if (listeners.size === 0) followed.delete(of)
+      }
+    },
+  }
+  const opened: unknown[] = []
+  const opening: SessionOpening = {
+    async open(asked) {
+      opened.push(asked)
+      return given.opened ?? { kind: 'opened', session: 'ses_new' }
+    },
+  }
+  const opener = openerOf(files, { place: () => ({ here: () => null }) })
+  const changed = changesKit({
+    client,
+    reads: opener.reads,
+    isServed: () => !isOld,
+    store,
+    scope: () => TENANT,
+    doing: always(reader),
+    opening: always(opening),
+    side: 'workspace.files',
+  })
+  const now = {
+    kind: 'attached',
+    through: null,
+    places: places ?? [place({ workspace: SHOP.workspace, instance: SHOP.source })],
+  } as unknown as Attached
+  const attached: AttachedReader = {
+    read: () => now,
+    subscribe: () => () => undefined,
+    choose: () => true,
+  }
+  const kit = { ...opener, drafts: NO_DRAFTS, memory: treeMemory(), changed }
+  const view = render(
+    <FilesTab kit={kit} attached={attached} scope={TENANT} tenant={tenant} session={session} />,
+  )
+  await idle()
+  return {
+    fake,
+    crew,
+    changed,
+    opened,
+    view,
+    followed: () => [...followed.keys()].toSorted(),
+    through: async (step: Parameters<typeof crew.through>[0]) => {
+      crew.through(step)
+      await idle()
+    },
+    says: async (line: string, words: string, result: string | null = null) => {
+      const copy = fake.copies().find(each => each.copy === line)
+      if (copy?.kind !== 'own' || copy.session === null) throw new TypeError('no session')
+      const of = copy.session.session
+      doing.set(of, { kind: 'doing', words, result, atMs: later() })
+      act(() => followed.get(of)?.forEach(listener => listener()))
+      await idle()
+    },
+  }
+}
+
+const NOTHING: Doing = { kind: 'nothing' }

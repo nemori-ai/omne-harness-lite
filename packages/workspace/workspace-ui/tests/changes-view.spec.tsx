@@ -1,0 +1,365 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { crewBeside, crewWorld, idle, SHOP } from './fixtures/crew-beside.tsx'
+import { stubAnimation } from './fixtures/dom-stubs.ts'
+import { place } from './fixtures/fake-files.ts'
+import { stubSight } from './fixtures/in-sight.ts'
+
+let sight: ReturnType<typeof stubSight>
+beforeEach(() => {
+  stubAnimation()
+  sight = stubSight()
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+const half = (name: string) => screen.getByRole('button', { name })
+const isOn = (name: string) => half(name).getAttribute('aria-pressed') === 'true'
+const tree = () => screen.queryByRole('tree')
+const lanes = () =>
+  within(screen.getByRole('list', { name: '从 shop 分出去的几路' }))
+    .getAllByRole('listitem')
+    .map(lane => {
+      const said = lane.cloneNode(true) as HTMLElement
+      said.querySelector('.sr-only')?.remove()
+      return [...said.querySelectorAll('.omne-lane-name, .omne-lane-word, .omne-lane-say')]
+        .map(each => each.textContent)
+        .filter(text => text !== '')
+        .join(' | ')
+    })
+const landings = () =>
+  [...document.querySelectorAll('.workspace-landing')].map(row =>
+    [...row.querySelectorAll('.workspace-landing-what, .workspace-landing-facts > :not(time)')]
+      .map(each => each.textContent?.trim())
+      .join(' | '),
+  )
+const press = async (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name }))
+  await idle()
+}
+
+it('no copy and nothing landed: there are only the files, and nothing to switch', async () => {
+  await crewBeside()
+  expect(tree()).not.toBeNull()
+  expect(screen.queryByRole('button', { name: '全部' })).toBeNull()
+})
+
+it('an older service that knows no copies is not asked, and the files are there', async () => {
+  const { fake, through } = await crewBeside({ isOld: true })
+  await through('dispatched')
+  expect(tree()).not.toBeNull()
+  expect(screen.queryByRole('button', { name: '全部' })).toBeNull()
+  expect(fake.asked).toEqual([])
+})
+
+it('the first copy the session sends out brings the changes on show by itself, with how many are not in yet', async () => {
+  const { through } = await crewBeside()
+  await through('dispatched')
+  expect(isOn('改动 3')).toBe(true)
+  expect(tree()).toBeNull()
+  await through('coupon-landed')
+  expect(isOn('改动 2')).toBe(true)
+  await through('tax-landed')
+  expect(isOn('改动')).toBe(true)
+})
+
+it('copies another session sent out are offered, and the files stay on show', async () => {
+  const { through } = await crewBeside({ session: 'ses_other' })
+  await through('dispatched')
+  expect(isOn('全部')).toBe(true)
+  expect(tree()).not.toBeNull()
+  await press('改动 3')
+  expect(lanes()).toHaveLength(3)
+})
+
+it('what a person chose in a session stays, also when they come back to it later', async () => {
+  const kept = new Map<string, string>()
+  const store = () => ({
+    getItem: (key: string) => kept.get(key) ?? null,
+    setItem: (key: string, value: string) => void kept.set(key, value),
+  })
+  const { through } = await crewBeside({ store })
+  await through('dispatched')
+  await press('全部')
+  await through('coupon-landed')
+  expect(isOn('全部')).toBe(true)
+  cleanup()
+  const again = await crewBeside({ store })
+  await again.through('dispatched')
+  expect(isOn('全部')).toBe(true)
+})
+
+it('a person at work in the tree is not taken away from it: the changes come once they leave it', async () => {
+  const { through } = await crewBeside()
+  const field = screen.getByRole('combobox', { name: '按名字或内容找' })
+  field.focus()
+  await through('dispatched')
+  expect(isOn('全部')).toBe(true)
+  expect(document.activeElement).toBe(field)
+  field.blur()
+  await idle()
+  expect(isOn('改动 3')).toBe(true)
+})
+
+it('each line tells its name, where it is, and the one thing it does now, in place', async () => {
+  const { crew, through, says } = await crewBeside()
+  await through('dispatched')
+  const { coupon, shipping, tax } = crew.lines
+  await says(coupon, '跑测试', '都过')
+  await says(shipping, '改 cart.ts 第 9 行')
+  const [first] = screen.getAllByText('优惠券')
+  expect(lanes()).toEqual([
+    '优惠券 | 在做 | 跑测试，都过',
+    '运费 | 在做 | 改 cart.ts 第 9 行',
+    '税 | 在做',
+  ])
+  await through('coupon-landed')
+  expect(lanes()[0]).toBe('优惠券 | 合进来了 | 改了 cart.ts、coupon.ts')
+  expect(screen.getAllByText('优惠券')[0]).toBe(first)
+  await through('brought-along')
+  expect(lanes().slice(1)).toEqual([
+    '运费 | 在做 | cart.ts 第 3 行撞着优惠券，做完再理',
+    '税 | 在做 | 优惠券改的 cart.ts 带进来了',
+  ])
+  await says(tax, '补 tax.ts 的用例')
+  expect(lanes()[2]).toBe('税 | 在做 | 补 tax.ts 的用例')
+})
+
+it('a line sent back says why, and what it does about it', async () => {
+  const { crew, through, says } = await crewBeside()
+  await through('shipping-clashes')
+  expect(lanes()[1]).toBe('运费 | 返工 | cart.ts 第 3 行和优惠券撞上了')
+  await through('tax-fails')
+  await says(crew.lines.tax, '改成按折后算')
+  expect(lanes()[2]).toBe('税 | 返工 | 检查没过：31 条里 1 条没过改成按折后算')
+})
+
+it('what happened to a line is told in words too, in the order it happened', async () => {
+  const { through } = await crewBeside()
+  await through('shipping-landed')
+  expect(document.querySelectorAll('.omne-lane .sr-only')[1]?.textContent).toBe(
+    '从 shop 分出去；cart.ts 第 3 行撞着优惠券，做完再理；撞上了，退回去返工；合进来了',
+  )
+})
+
+it('while a line clashes both sides are shown; once it is in, what they were made into, until the person goes', async () => {
+  const { through } = await crewBeside()
+  await through('shipping-clashes')
+  const clash = () => document.querySelector('.workspace-clashes')?.textContent ?? null
+  expect(clash()).toContain('运费撞着的地方')
+  expect(clash()).toContain('src/cart.ts 第 3 行')
+  expect(clash()).toContain('return Math.max(0, sum - off)')
+  expect(clash()).toContain('return sum + shipping(sum)')
+  await through('shipping-landed')
+  expect(clash()).toContain('解成了这样')
+  expect(clash()).toContain('return paid + shipping(paid)')
+  await press('全部')
+  await press('改动 1')
+  expect(clash()).toBeNull()
+})
+
+it('a person who goes to another tab beside the session has left the clashes too', async () => {
+  const { through } = await crewBeside()
+  await through('shipping-clashes')
+  await through('shipping-landed')
+  expect(document.querySelector('.workspace-clashes')).not.toBeNull()
+  sight.see(false)
+  await idle()
+  sight.see(true)
+  await idle()
+  expect(document.querySelector('.workspace-clashes')).toBeNull()
+})
+
+it('what landed stands with the latest first; one is taken out without a question and can be had again', async () => {
+  const { fake, through } = await crewBeside()
+  await through('tax-landed')
+  expect(landings()).toEqual([
+    '税 cart.ts、tax.ts | 验过 npm test',
+    '运费 cart.ts、shipping.ts | 验过 npm test',
+    '优惠券 cart.ts、coupon.ts | 验过 npm test',
+  ])
+  await press('退回「运费」')
+  expect(landings()[1]).toBe('运费 cart.ts、shipping.ts | 退回了 | 验过 npm test')
+  expect(document.querySelectorAll('.workspace-landing[data-out]')).toHaveLength(1)
+  expect(lanes()[1]).toBe('运费 | 退回了')
+  await press('再要回来「运费」')
+  expect(landings()[1]).toBe('运费 cart.ts、shipping.ts | 验过 npm test')
+  expect(fake.asked.filter(({ operation }) => operation.endsWith('do-landing'))).toHaveLength(2)
+})
+
+it('while it is taken out the row says so and whom it waits for, and there is nothing to press', async () => {
+  const world = crewWorld({ moves: 'held' })
+  const { crew, fake, through } = await crewBeside({ world })
+  await through('tax-landed')
+  await press('退回「运费」')
+  expect(landings()[1]).toContain('正在退回')
+  expect(screen.queryByRole('button', { name: /「运费」/u })).toBeNull()
+  fake.stand(crew.landings.shipping, {
+    kind: 'going',
+    toward: 'out',
+    waitsFor: { kind: 'named', landing: 'lnd_x', name: '税' },
+  })
+  await idle()
+  expect(landings()[1]).toContain('正在退回，等税写完')
+})
+
+it('one that hangs together with later changes says so; when nobody sorts it out a session can be opened for it', async () => {
+  const { crew, fake, opened, through } = await crewBeside()
+  await through('tax-landed')
+  const { shipping, tax } = crew.landings
+  const knot = { with: [{ kind: 'named', landing: tax, name: '税' }], places: [] } as const
+  const moved = { count: 0, first: [] }
+  fake.entangle(shipping, { ...knot, moved, sorting: { kind: 'nobody' } })
+  await press('退回「运费」')
+  expect(landings()[1]).toContain('和税的改动连着，还没有谁来理顺')
+  await press('在一个会话里处理「运费」')
+  expect(opened).toEqual([
+    expect.objectContaining({ in: { workspace: SHOP.workspace, instance: SHOP.source } }),
+  ])
+  expect(landings()[1]).toContain('和税的改动连着，正在理顺')
+  expect(fake.standing(shipping)).toMatchObject({ sorting: { kind: 'asked', session: 'ses_new' } })
+})
+
+it('no session could be opened for it: the row says why, and it is not handed to anybody', async () => {
+  const opened = { kind: 'not-opened', reason: '这个目录现在用不了' } as const
+  const { crew, fake, through } = await crewBeside({ opened })
+  await through('tax-landed')
+  const moved = { count: 0, first: [] }
+  fake.entangle(crew.landings.tax, { with: [], places: [], moved, sorting: { kind: 'nobody' } })
+  await press('退回「税」')
+  await press('在一个会话里处理「税」')
+  expect(screen.getByText('没有交给会话处理：这个目录现在用不了')).toBeTruthy()
+  expect(fake.asked.some(({ operation }) => operation === 'sort-out-landing')).toBe(false)
+})
+
+it('no answer came to taking one out: it is asked whether it was done, never done twice', async () => {
+  const { fake, through } = await crewBeside()
+  await through('coupon-landed')
+  fake.answers('undo-landing', { outcome: 'uncertain' })
+  fake.answers('query-undo-landing', { outcome: 'uncertain' })
+  await press('退回「优惠券」')
+  expect(screen.getByText('不知道退回成没有')).toBeTruthy()
+  expect(landings()[0]).not.toContain('退回了')
+  await press('再确认一次')
+  expect(screen.getByText('没有退回成。')).toBeTruthy()
+  const operations = fake.asked
+    .filter(({ operation }) => operation.includes('undo-landing'))
+    .map(({ body }) => (body as { operation: string }).operation)
+  expect(operations).toHaveLength(3)
+  expect(new Set(operations).size).toBe(1)
+})
+
+it('the connection goes: what was read stays, with a word that it may be old, and it goes on by itself', async () => {
+  const { fake, through } = await crewBeside()
+  await through('coupon-landed')
+  fake.offline(true)
+  await idle()
+  expect(screen.getByText(/看到的可能是旧的/u)).toBeTruthy()
+  expect(lanes()).toHaveLength(3)
+  expect(landings()).toHaveLength(1)
+  await press('退回「优惠券」')
+  expect(screen.getByText('没有退回：连不上服务')).toBeTruthy()
+  fake.offline(false)
+  fireEvent(window, new Event('focus'))
+  await idle(120)
+  expect(screen.queryByText(/看到的可能是旧的/u)).toBeNull()
+})
+
+it('nothing could be read at first while the changes were chosen: it says so, and not that there are none', async () => {
+  const world = crewWorld()
+  world.crew.through('dispatched')
+  const kept = JSON.stringify([['ses_1', 'changes']])
+  world.fake.offline(true)
+  await crewBeside({ world, store: () => ({ getItem: () => kept, setItem: () => undefined }) })
+  expect(screen.getByText('现在读不到有没有人在改：连不上服务。')).toBeTruthy()
+})
+
+it('of another participant only that somebody is there, the files and when are shown', async () => {
+  const world = crewWorld()
+  world.fake.copyOfAnother({ stage: 'checking' })
+  world.fake.landingOfAnother({ 'src/pay.ts': ['a', 'b'] })
+  await crewBeside({ world })
+  await press('改动 1')
+  expect(lanes()).toEqual(['另一位参与者 | 在验'])
+  expect(landings()).toEqual(['另一位参与者 pay.ts | 验过'])
+  expect(screen.queryByRole('button', { name: /退回/u })).toBeNull()
+})
+
+it('twelve lines: those not in yet are drawn first, the others are a count that opens', async () => {
+  const world = crewWorld()
+  const ids = Array.from({ length: 12 }, (_, at) => world.fake.copy({ name: `第 ${at + 1} 路` }))
+  for (const id of ids.slice(0, 5)) world.fake.land(id, { 'a.ts': ['a', 'b'] })
+  await crewBeside({ world })
+  expect(lanes().map(lane => lane.split(' | ')[0])).toEqual(
+    [5, 6, 7, 8, 9, 10, 11, 12].map(at => `第 ${at} 路`),
+  )
+  await press('另外 4 路合进来了')
+  expect(lanes()).toHaveLength(12)
+})
+
+it('all closed: the lines are one line that counts them, and what landed is still there', async () => {
+  const { crew, fake, through } = await crewBeside()
+  await through('shipping-undone')
+  for (const copy of fake.copies()) {
+    if (copy.kind !== 'own' || copy.stage.kind !== 'done') continue
+    const { landed } = copy.stage
+    const keptUntilMs = fake.now() + 1_000_000
+    fake.stage(copy.copy, { kind: 'closed', as: { why: 'all-landed' }, landed, keptUntilMs })
+  }
+  await idle()
+  expect(document.querySelector('.workspace-lanes-over')?.textContent).toBe(
+    '2 路合进来了，1 路退回了',
+  )
+  expect(landings()).toHaveLength(3)
+  expect(crew.landings.tax).not.toBe('')
+})
+
+it('a line that ended without a change says so', async () => {
+  const { crew, fake, through } = await crewBeside()
+  await through('dispatched')
+  fake.stage(crew.lines.tax, { kind: 'done', landed: null })
+  await idle()
+  expect(lanes()[2]).toBe('税 | 已结束 | 没有改动')
+})
+
+it('a session that works in a copy itself sees the lines of its source', async () => {
+  const world = crewWorld()
+  world.crew.through('dispatched')
+  const instance = world.crew.lines.tax
+  await crewBeside({
+    world,
+    session: `ses_${instance}`,
+    places: [place({ workspace: SHOP.workspace, instance })],
+  })
+  await press('改动 3')
+  expect(lanes()).toHaveLength(3)
+})
+
+it('what landed is read on at its end, and a change later reads no less of it', async () => {
+  const world = crewWorld()
+  const id = world.fake.copy({ name: '长跑' })
+  for (let at = 0; at < 120; at += 1) world.fake.land(id, { 'a.ts': ['a', 'b'] })
+  await crewBeside({ world })
+  await idle(200)
+  expect(landings()).toHaveLength(120)
+  world.fake.land(id, { 'a.ts': ['a', 'b'] })
+  await idle(100)
+  expect(landings().length).toBeGreaterThanOrEqual(120)
+})
+
+it('nobody looks: nothing is watched and nobody is followed', async () => {
+  const { fake, followed, through, view } = await crewBeside()
+  await through('dispatched')
+  expect(fake.observers()).toBe(1)
+  expect(followed()).toHaveLength(3)
+  sight.see(false)
+  await idle()
+  expect(fake.observers()).toBe(0)
+  view.unmount()
+  await idle()
+  expect(followed()).toEqual([])
+})

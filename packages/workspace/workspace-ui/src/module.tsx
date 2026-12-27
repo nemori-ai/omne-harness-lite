@@ -15,6 +15,7 @@ import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspa
 import { useMemo, useSyncExternalStore } from 'react'
 import { changedFiles, type ChangedFiles } from './model/changed-files.ts'
 import { createWorkspaceChoices, writablePlaces, type WorkspaceChoices } from './model/choices.ts'
+import { changesKit } from './changes-kit.ts'
 import { conventionView } from './convention-point.ts'
 import { conventionPlaces } from './model/convention-places.ts'
 import { DirectoryConventions } from './model/directory-conventions.ts'
@@ -38,10 +39,12 @@ import { mentionOpener } from './model/mention-opener.ts'
 import type {
   AccountPreferences,
   AttachedReader,
+  DoingReader,
   FilePlace,
   MentionOpener,
   MentionOpenSink,
   Pointing,
+  SessionOpening,
   SideOpener,
   SurfacePlace,
 } from './ports.ts'
@@ -75,6 +78,8 @@ export type SessionFiles = Readonly<{
   pointing?: ServiceKey<Pointing>
   mentionOpen?: MentionOpenSink
   sideOpener?: ServiceKey<SideOpener>
+  doing?: ServiceKey<DoingReader>
+  opening?: ServiceKey<SessionOpening>
   preferences?: ServiceKey<AccountPreferences>
 }>
 
@@ -113,7 +118,7 @@ function FilesOf({
   )
 }
 
-type Later = 'write-file' | 'read-conventions'
+type Later = 'write-file' | 'read-conventions' | 'list-copies'
 const WORKSPACE_PROTOCOL = `${workspaceProtocol.name}/v${String(workspaceProtocol.major)}`
 
 /** Whether the server the connection is to now offers it; one that tells no revision has the first. */
@@ -138,6 +143,8 @@ function filesBesideSession(
     hearing: Reader<SaveHearing>
     pointing: Reader<Pointing>
     sideOpener: Reader<SideOpener>
+    doing: Reader<DoingReader>
+    opening: Reader<SessionOpening>
     preferences: Reader<AccountPreferences>
     store: WorkspaceUiOptions['store']
   }>,
@@ -222,6 +229,16 @@ function filesBesideSession(
     shown,
     conventions,
     openDirectory,
+    changed: changesKit({
+      client,
+      reads,
+      isServed: () => serves(shell, 'list-copies'),
+      store: given.store,
+      scope: () => shell.scope.get(),
+      doing: given.doing,
+      opening: given.opening,
+      side: WORKSPACE_FILES_ID,
+    }),
   }
   side.contribute(shell, {
     id: WORKSPACE_FILES_ID,
@@ -293,6 +310,8 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
       hearing: needPoint(files?.hearing, { optional: true }),
       pointing: needPoint(files?.pointing, { optional: true }),
       sideOpener: needPoint(files?.sideOpener, { optional: true }),
+      doing: needPoint(files?.doing, { optional: true }),
+      opening: needPoint(files?.opening, { optional: true }),
       preferences: needPoint(files?.preferences, { optional: true }),
     },
     apply(shell, { workspace: client, ...given }, provide) {

@@ -1585,6 +1585,8 @@ system
           usage-ui#1  [effective]
         usage.panel.menu
           usage-ui#1  [effective]
+        workspace.changes
+          workspace-ui#1  [effective]
         workspace.detail
           workspace-ui#1  [effective]
         workspace.elsewhere
@@ -1596,6 +1598,8 @@ system
         workspace.instance
           workspace-ui#1  [effective]
         workspace.item
+          workspace-ui#1  [effective]
+        workspace.landing
           workspace-ui#1  [effective]
         workspace.list
           workspace-ui#1  [effective]

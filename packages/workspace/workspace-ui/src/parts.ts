@@ -79,6 +79,24 @@ export const workspaceElsewhere = definePart({
   when: '打开的文件不在了或存不回去，按「另存到…」之后',
 })
 
+export const workspaceChanges = definePart({
+  name: 'workspace.changes',
+  label: '改动',
+  summary: '分出去的几路各到哪了，和合进来的',
+  within: 'workspace.files',
+  depths: ['tokens', 'style'],
+  when: '有几路在改这个工作区，并切到「改动」时',
+})
+
+export const workspaceLanding = definePart({
+  name: 'workspace.landing',
+  label: '合进来的一条',
+  summary: '谁改的哪几个文件，验过没有，和退回',
+  within: 'workspace.changes',
+  depths: ['tokens', 'style'],
+  when: '有一路合进来之后',
+})
+
 export const workspaceParts = [
   workspacePage,
   workspaceItem,
@@ -89,4 +107,6 @@ export const workspaceParts = [
   workspaceFiles,
   workspaceFile,
   workspaceElsewhere,
+  workspaceChanges,
+  workspaceLanding,
 ] as const

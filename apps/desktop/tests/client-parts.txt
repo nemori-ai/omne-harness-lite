@@ -229,12 +229,14 @@ usage.page | 用量页 | 这个租户用了多少 | shell.workspace.page | token
 usage.panel | 用量面板 | 一块用量，页里与会话旁是同一种 | – | tokens style | 一直在 | usage-ui
 usage.panel.bar | 面板的顶栏 | 时间段与更多 | usage.panel | tokens style | 面板不在对话头上时 | usage-ui
 usage.panel.menu | 面板的更多 | 编辑面板、刷新 | usage.panel.bar | tokens style | 面板不在对话头上时 | usage-ui
+workspace.changes | 改动 | 分出去的几路各到哪了，和合进来的 | workspace.files | tokens style | 有几路在改这个工作区，并切到「改动」时 | workspace-ui
 workspace.detail | 工作区的详情 | 一个工作区的实例与授权 | workspace.page | tokens style | 点开一个工作区之后 | workspace-ui
 workspace.elsewhere | 另存到 | 选一个工作区与路径，把没处存的改动放进去 | session.side | tokens style | 打开的文件不在了或存不回去，按「另存到…」之后 | workspace-ui
 workspace.file | 树上的一行 | 一个工作区、一个目录或一个文件 | workspace.files | tokens style | 会话挂着工作区时 | workspace-ui
 workspace.files | 文件 | 这段会话挂着的工作区里的文件：树与搜索 | session.side | tokens style | 打开一段会话时 | workspace-ui
 workspace.instance | 一个实例 | 工作区的一个实例与它能不能用 | workspace.detail | tokens style | 点开一个工作区之后 | workspace-ui
 workspace.item | 一个工作区 | 列表里的一行 | workspace.list | tokens style | 有工作区时 | workspace-ui
+workspace.landing | 合进来的一条 | 谁改的哪几个文件，验过没有，和退回 | workspace.changes | tokens style | 有一路合进来之后 | workspace-ui
 workspace.list | 工作区列表 | 这个租户的工作区 | workspace.page | tokens style | 一直在 | workspace-ui
 workspace.page | 工作区页 | 登记与管理工作区 | shell.workspace.page | tokens style | 一直在 | workspace-ui
 workspace.register | 登记工作区 | 填一个目录，登记成工作区 | workspace.page | tokens style | 还没有工作区，或按「登记目录」之后 | workspace-ui
