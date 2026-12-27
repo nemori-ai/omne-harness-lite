@@ -93,6 +93,8 @@
 
 和 `CopyLanding.tla` 同一批规则的，正例四份：`copy-landing`、`copy-landing-checked`、`copy-landing-raced`、`copy-going-back`；缺陷八份：`bad-landing-uncompared`、`bad-landing-unrecorded`、`bad-landing-unchecked`、`bad-landing-clash-taken-in`、`bad-landing-base-stays`、`bad-landing-aside-forgotten`、`bad-landing-people-after`、`bad-landing-blind-after-stop`。下面几节是另外加的。
 
+为了每份跑在十秒左右，有几份从一个已经走到一半的样子开始：agent 做完了，或合进去过一次，或取到了一半。从头开始的全部次序，由 [`landing-orders.spec.ts`](../../../../packages/workspace/workspace-contract/tests/landing-orders.spec.ts) 用同一份模型穷举，每个缺陷违反的是哪一条也写在那里。
+
 ### 退回、改名、另存与取进到一半
 
 退回与再要回来的次序由 `undoingOf` 定；产品与模型调的是同一个函数。

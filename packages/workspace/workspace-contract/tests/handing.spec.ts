@@ -48,7 +48,17 @@ describe('who takes out by hand what could not be taken out', () => {
     })
   })
 
-  it.each(Object.entries(BROKEN_HANDING))('finds what was wrong before: %s', (_name, plan) => {
-    expect(everyWay(plan).broken).not.toBeNull()
+  it.each([
+    ['anyWordSettles', 'whom a person named is not on record any more'],
+    ['saysFirst', 'one is woken for it after another was named'],
+    ['countsAnyChange', 'it is told that it was taken out by hand, and it is there'],
+    ['unseenIsNothing', 'it is told that nothing was taken out, and some was'],
+    ['sortedIsTheEnd', 'nobody can go on with it'],
+  ] as const)('finds what was wrong before: %s: %s', (name, what) => {
+    expect(everyWay(BROKEN_HANDING[name]).broken).toBe(what)
+  })
+
+  it('finds each of them', () => {
+    expect(Object.keys(BROKEN_HANDING)).toHaveLength(5)
   })
 })
