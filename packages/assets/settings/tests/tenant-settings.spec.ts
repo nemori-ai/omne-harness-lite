@@ -203,15 +203,17 @@ function world(
     mixed?: boolean
     secondIndependent?: boolean
     retired?: Readonly<{ reason: string; now: string }>
+    experiment?: Readonly<{ consequence: string; owner: string; review: string }>
   }> = {},
 ) {
   const declared = definitionOf(options.withNote === true)
-  const { retired } = options
+  const { retired, experiment } = options
+  const standing = { ...(retired && { retired }), ...(experiment && { experiment }) }
   const definition: SettingDefinitions = {
     ...declared,
     items: declared.items.map(each =>
-      each.id === 'verbose' && retired !== undefined
-        ? { ...each, presentation: { ...each.presentation, retired } }
+      each.id === 'verbose'
+        ? { ...each, presentation: { ...each.presentation, ...standing } }
         : each,
     ),
   }
@@ -759,6 +761,24 @@ describe('clear', () => {
       kind: 'not-writable',
       reason: 'locked',
     })
+  })
+})
+
+describe('an experiment', () => {
+  it('is told of with what it may lead to, and is written like any other by the person', async () => {
+    const experiment = { consequence: '话更多', owner: '示例', review: '0.2.0' }
+    const at = item(LOGIN_A, tenantA, 'verbose')
+    const plain = await world().face.describe(at)
+    const w = world({ experiment })
+    const faced = await w.face.describe(at)
+    if (plain.kind !== 'described' || faced.kind !== 'described') throw new Error('not described')
+    expect(faced.item).toEqual({ ...plain.item, experiment })
+    expect(plain.item).not.toHaveProperty('experiment')
+    expect(plain.item).not.toHaveProperty('retired')
+    const value = { kind: 'ordinary', value: true } as const
+    expect(
+      await w.face.set({ ...at, operation: 'opt-in', expectedRevision: '0', value }),
+    ).toMatchObject({ kind: 'written' })
   })
 })
 

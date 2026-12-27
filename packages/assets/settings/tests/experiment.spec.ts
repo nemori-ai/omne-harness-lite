@@ -52,6 +52,14 @@ describe('the experiment face of a setting', () => {
       expect(defineSettings(withFace({ ...FACE, review }))).toEqual({ kind: 'invalid_input' })
   })
 
+  it('takes any release of three numbers', () => {
+    for (const review of ['0.0.1', '10.20.30', '123456.0.99'])
+      expect(defineSettings(withFace({ ...FACE, review })).kind).toBe('defined')
+    expect(defineSettings(withFace({ ...FACE, review: '1234567.0.0' }))).toEqual({
+      kind: 'invalid_input',
+    })
+  })
+
   it('is no part of what the setting means: a value set before it, or after it is gone, stays', () => {
     const [bare, faced, moved] = [plain, withFace(FACE), withFace({ ...FACE, review: '0.3.0' })]
     expect(settingsIdentity(faced as SettingDefinitions)).toEqual(settingsIdentity(bare))
@@ -106,6 +114,14 @@ describe('an item that was given up', () => {
     expect(under(left())).toMatchObject({
       entries: [{ value: { value: false }, source: 'default', lockedBy: null }],
     })
+  })
+
+  it('is refused where no person had a say, or where nothing is said to hold now', () => {
+    const [gone] = left().items
+    for (const more of [{ category: 'governance' }, { default: { kind: 'absent' } }])
+      expect(defineSettings({ ...plain, items: [{ ...gone, ...more }] })).toEqual({
+        kind: 'invalid_input',
+      })
   })
 
   it('leaves its id to nothing else', () => {

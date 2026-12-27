@@ -88,11 +88,11 @@ function enumMetadata(item: SettingItem): boolean {
 }
 
 /** An experiment and an item given up: open to a person, with a value that holds without a word of theirs, and not both. */
-function standingHolds({ presentation, sensitivity, category, ...item }: SettingItem): boolean {
+function standingHolds({ presentation, category, ...item }: SettingItem): boolean {
   const { experiment, retired } = presentation
   if (experiment === undefined && retired === undefined) return true
   if (experiment !== undefined && retired !== undefined) return false
-  return sensitivity === 'ordinary' && category !== 'governance' && item.default.kind === 'value'
+  return category !== 'governance' && item.default.kind === 'value'
 }
 
 function semanticMetadata(item: SettingItem): boolean {

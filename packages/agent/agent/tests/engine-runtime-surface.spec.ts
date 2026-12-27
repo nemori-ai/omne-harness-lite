@@ -482,12 +482,18 @@ describe('a quiesce that comes when the Run is over in the log of the coordinato
     'qualification-revoked': reached,
   }
   const cancel = { operation: operation('cancel'), command, stages }
-  const over = async (controls: readonly unknown[]) => {
+  const STALE = fail({ kind: 'stale-advance' } as const)
+  const DOWN = fail({ kind: 'unavailable', owner: 'journal', diagnostic: 'down' } as const)
+  const over = async (controls: readonly unknown[], answer: typeof STALE | typeof DOWN = STALE) => {
+    const asked: unknown[] = []
     const away = fail({ kind: 'unavailable', owner: 'journal', diagnostic: 'away' } as const)
     let read: Loaded = async () => away
     const made = runtimeOf({
       loaded: input => (made.appended.length === 0 ? read(input) : gone(input)),
-      detached: async () => fail({ kind: 'stale-advance' }),
+      detached: async (...given: readonly unknown[]) => {
+        asked.push(given[0])
+        return answer
+      },
       delaysMs: [60_000],
     })
     ok(await invoke(made.runtime))
@@ -502,7 +508,7 @@ describe('a quiesce that comes when the Run is over in the log of the coordinato
     const state = { kind: 'advancing' }
     const record = { revision: '2', entries, controls, effects: [], state, ...attached }
     read = async () => succeed(loose(record))
-    return { ...made, quiesced: ok(await quiesce(made.runtime)) }
+    return { ...made, asked, quiesced: ok(await quiesce(made.runtime)) }
   }
 
   it('waits while a cancelled Run writes its end, and is then drained', async () => {
@@ -510,6 +516,22 @@ describe('a quiesce that comes when the Run is over in the log of the coordinato
     expect(quiesced).toMatchObject({ kind: 'drained', remaining: [] })
     expect(JSON.stringify(appended)).toContain('"finished"')
     expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
+  })
+
+  it('takes no other refusal for the end of a cancelled Run', async () => {
+    const { appended, quiesced } = await over([cancel], DOWN)
+    expect(quiesced).toMatchObject({ kind: 'unresolved', remaining: [execution()] })
+    expect(appended).toEqual([])
+  })
+
+  it('names the execution, its authority and the operation it lets go with', async () => {
+    const { asked } = await over([cancel])
+    expect(asked[0]).toMatchObject({
+      execution: execution(),
+      operation: expect.any(String),
+      authority: { instance: expect.anything() },
+      reason: expect.anything(),
+    })
   })
 
   it('is unresolved at once when nothing ends the execution', async () => {
