@@ -89,7 +89,7 @@ export async function does(
   if (typeof hands === 'object' && hands.before !== undefined)
     await guest.must(hands.before, { seconds: 180 })
   const start = await laid(guest, task, from)
-  for (const name of ['to-meter.mjs', 'omne.mjs', 'hands.mjs', 'bridge.mjs'])
+  for (const name of ['to-meter.mjs', 'kept.mjs', 'omne.mjs', 'hands.mjs', 'bridge.mjs'])
     await guest.put(join(IN_GUEST, name), `bench/${name}`)
   const { minutes, ask: words } = task
   const asked = { words, minutes, model, meter: meter.url, token: meter.opens(run) }

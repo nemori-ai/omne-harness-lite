@@ -56,6 +56,10 @@ try {
       NODE_OPTIONS: `--import ${join(import.meta.dirname, 'to-meter.mjs')}`,
       BENCH_METER: given.meter,
       BENCH_FORWARDED: d.file('forwarded.jsonl'),
+      ...(typeof given.hands === 'object' && {
+        BENCH_KEPT: d.file('kept'),
+        BENCH_TOOL: `mcp__${given.hands.name}`,
+      }),
     },
   })
   const place = asked(['workspace', 'register', homedir()])

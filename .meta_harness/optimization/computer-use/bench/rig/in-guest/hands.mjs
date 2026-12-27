@@ -18,12 +18,12 @@ const must = (d, argv) => {
     throw new Error(`omne ${argv.join(' ')}: ${done.stdout.slice(-400)}${done.stderr}`)
 }
 
-async function bridged(d, { name, command, env }) {
+async function bridged(d, { name, command }) {
   const out = openSync(d.file('hands.log'), 'a')
   const at = [join(import.meta.dirname, 'bridge.mjs'), String(PORT), ...command]
   spawn(process.execPath, at, {
     stdio: ['ignore', out, out],
-    env: { ...process.env, ...env, NODE_OPTIONS: '' },
+    env: { ...process.env, NODE_OPTIONS: '', BENCH_KEPT: d.file('kept') },
   })
   const isUp = () => readFileSync(d.file('hands.log'), 'utf8').includes('ready')
   for (let left = 60; left > 0 && !isUp(); left -= 1) await sleep(500)
@@ -34,7 +34,7 @@ async function bridged(d, { name, command, env }) {
   must(d, ['mcp', 'refresh', name])
 }
 
-/** `hands`: 'own', or { name, command, env } of a server of tools. Answers the name of the definition. */
+/** `hands`: 'own', or { name, command } of a server of tools. Answers the name of the definition. */
 export async function agentWith(hands, { d, install, model }) {
   if (hands !== 'own') await bridged(d, hands)
   const usual = join(
