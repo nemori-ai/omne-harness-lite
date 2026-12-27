@@ -1164,6 +1164,37 @@ export declare const searchHistory: {
             };
             readonly optional: true;
         };
+        readonly parts: {
+            readonly rule: {
+                readonly kind: "array";
+                readonly item: {
+                    readonly kind: 'literal';
+                    readonly values: readonly [
+                        "words",
+                        "thinking",
+                        "call"
+                    ];
+                };
+                readonly max: 3;
+            };
+            readonly optional: true;
+            readonly since: 34;
+        };
+        readonly workspace: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+            readonly optional: true;
+            readonly since: 34;
+        };
         readonly content: {
             readonly rule: {
                 readonly kind: "one-of";
@@ -1282,6 +1313,18 @@ export declare const searchPage: {
                                 ];
                             };
                         };
+                        readonly part: {
+                            readonly rule: {
+                                readonly kind: 'literal';
+                                readonly values: readonly [
+                                    "words",
+                                    "thinking",
+                                    "call"
+                                ];
+                            };
+                            readonly optional: true;
+                            readonly since: 34;
+                        };
                         readonly at: {
                             rule: {
                                 readonly kind: 'one-of';
@@ -1338,6 +1381,13 @@ export declare const searchPage: {
             rule: {
                 readonly kind: 'boolean';
             };
+        };
+        readonly unplaced: {
+            readonly rule: {
+                readonly kind: "count";
+            };
+            readonly optional: true;
+            readonly since: 34;
         };
         readonly incomplete: {
             rule: {
@@ -2433,6 +2483,7 @@ export declare const sessionProtocol: {
                     readonly hits: readonly {
                         readonly at: import("@omne-harness/utc-instant").Instant | null;
                         readonly kind: "message.assistant" | "message.compaction" | "message.system_reminder" | "message.tool" | "message.tool_internal" | "message.user";
+                        readonly part?: "call" | "thinking" | "words";
                         readonly position: string;
                         readonly segment?: number;
                         readonly session: string;
@@ -2451,6 +2502,7 @@ export declare const sessionProtocol: {
                         readonly reason: "budget" | "rebuilding" | "tail-budget";
                     } | null;
                     readonly next: string | null;
+                    readonly unplaced?: number;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
                     readonly field: "cursor" | "limit" | "query";
@@ -2480,10 +2532,12 @@ export declare const sessionProtocol: {
                 readonly kinds?: readonly ("message.assistant" | "message.compaction" | "message.system_reminder" | "message.tool" | "message.tool_internal" | "message.user")[];
                 readonly limit?: number;
                 readonly modelReadable?: "any" | "only";
+                readonly parts?: readonly ("call" | "thinking" | "words")[];
                 readonly segment?: number;
                 readonly sessions?: readonly string[] | null;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
                 readonly to?: import("@omne-harness/utc-instant").Instant | null;
+                readonly workspace?: string | null;
             }>;
             readonly countsAsAccess: true;
         };
@@ -2537,6 +2591,7 @@ export declare const sessionProtocol: {
                 readonly pinnedFirst?: boolean;
                 readonly relation?: "child" | "handoff" | "main" | null;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly titleContains?: string | null;
                 readonly withWorkspaces?: boolean;
                 readonly workspace?: string | null;
             }>;

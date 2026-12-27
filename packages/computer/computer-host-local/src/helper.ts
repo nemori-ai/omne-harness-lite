@@ -248,7 +248,11 @@ export class Helper {
   private ready(server: ReturnType<typeof createServer>, token: string): Promise<Line> {
     const { readyMs = 15_000, log } = this.options
     return new Promise((resolve, reject) => {
-      const late = setTimeout(() => reject(new HelperLost('it did not come')), readyMs)
+      const late = setTimeout(() => {
+        accepted?.line.end('only half of it came')
+        gone()
+        reject(new HelperLost('it did not come'))
+      }, readyMs)
       let accepted: Accepted | undefined
       let pictures: Socket | undefined
       let here = false

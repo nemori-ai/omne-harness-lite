@@ -23,6 +23,7 @@ it('releases the forwarded copies once the delivery is released, and only then m
     tenant: f.access.tenant,
     call: f.access.call,
     request: f.call.request,
+    terminal: { kind: 'completed' },
   })
   expect(phases).toEqual(['released'])
 })

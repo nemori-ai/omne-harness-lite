@@ -43,6 +43,10 @@ describe('the case fold of the index', () => {
     expect(foldText('x\uffff\u00c9')).toBe('x\uffff\u00e9')
   })
 
+  it('folds the full-width forms of ASCII, both ends of them, and nothing next to them', () => {
+    expect(foldText('\uff00\uff01\uff5e\uff5f\uff61\u3000')).toBe('\uff00!~\uff5f\uff61 ')
+  })
+
   it('keeps a code point whose upper or lower case is longer than itself', () => {
     expect(foldText('\u00df')).toBe('\u00df')
     expect(foldText('\u0130')).toBe('\u0130')

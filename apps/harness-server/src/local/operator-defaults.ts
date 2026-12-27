@@ -103,7 +103,6 @@ export const LOCAL_HISTORY_SEARCH = {
     },
     search: {
       candidateBatch: 256,
-      verifyBatch: 64,
       timeBudgetMs: 1500,
       maxCandidates: 20_000,
       scanBytes: 64 * 1024 * 1024,

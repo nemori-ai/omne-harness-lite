@@ -11,6 +11,7 @@ import {
   createLocalToolClock,
   type LocalInvocationSource,
   type LocalToolForwarding,
+  type TellLateOutcome,
 } from '@omne-harness/tool-host-local'
 import type { createLocalToolRuntimePlugins } from '@omne-harness/tool-host-local/cordis'
 
@@ -52,6 +53,8 @@ export type ToolRuntimeHolder = {
   readonly bodyPermitKey: ToolBodyPermitKey
   readonly bodyClock: ToolInstantClock
   sql: ToolSqlPorts | null
+  /** Sends what came of a call of Tools that had answered already into its session; null while no row does. */
+  outcomes: TellLateOutcome<unknown> | null
   schemaProvider: SchemaProvider | null
   bodySchemas: NonNullable<LocalToolRuntimeInput['bodySchemas']> | null
   workPrincipals: () => SessionWorkPrincipals<unknown> | undefined
@@ -107,6 +110,7 @@ export function toolRuntimeHolder(ctx: Context): ToolRuntimeHolder {
       },
     },
     sql: null,
+    outcomes: null,
     schemaProvider: null,
     bodySchemas: null,
     workPrincipals: () => undefined,

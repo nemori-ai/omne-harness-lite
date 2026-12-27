@@ -22,6 +22,8 @@ let erasing: readonly Lock[] = []
 /** What the person was told: it is on; and what they took off, and heard that it is off. */
 let on: readonly Lock[] = []
 let off: readonly Lock[] = []
+/** What they asked to have taken off, whether they heard of it or not. */
+let unwanted: readonly Lock[] = []
 let serves = false
 let bad = ''
 let steps = 0
@@ -89,23 +91,26 @@ export const doPress = (lock: Lock) => {
 export const doStands = (lock: Lock) => {
   if (alive && state.locks[lock]?.mark === 'sent' && take()) apply({ kind: 'stands', lock })
 }
-export const doWriteSettles = (lock: Lock, well: boolean) => {
+/** `unsaid`: it was made, and the answer to it was lost. */
+export const doWriteSettles = (lock: Lock, how: 'well' | 'not' | 'unsaid') => {
   if (!writing.includes(lock) || !take()) return
   writing = without(writing, lock)
-  if (well) disk = adding(disk, lock)
-  apply({ kind: well ? 'written' : 'not-written', lock })
+  if (how !== 'not') disk = adding(disk, lock)
+  apply({ kind: how === 'well' ? 'written' : 'not-written', lock })
 }
 export const doLift = () => {
-  if (on.length > 0 && take()) apply({ kind: 'lift', locks: on })
+  if (on.length === 0 || !take()) return
+  unwanted = on
+  apply({ kind: 'lift', locks: on })
 }
 export const doCleared = (lock: Lock) => {
   if (alive && state.locks[lock]?.mark === 'clearing' && take()) apply({ kind: 'cleared', lock })
 }
-export const doEraseSettles = (lock: Lock, well: boolean) => {
+export const doEraseSettles = (lock: Lock, how: 'well' | 'not' | 'unsaid') => {
   if (!erasing.includes(lock) || !take()) return
   erasing = without(erasing, lock)
-  if (well) disk = without(disk, lock)
-  apply({ kind: well ? 'erased' : 'not-erased', lock })
+  if (how !== 'not') disk = without(disk, lock)
+  apply({ kind: how === 'well' ? 'erased' : 'not-erased', lock })
 }
 export const doHelperFalls = () => {
   if (!alive || falls >= 1 || !take()) return
@@ -129,10 +134,15 @@ export const doServe = () => {
   if (alive && mayServe(state) === 'yes' && take()) serves = true
 }
 
+/** One they asked to have taken off stands as long as any disk has it; once none has, it is off as they wanted, though the
+ * answer that says so may have been lost with whoever kept it. */
+const standing = () =>
+  on.filter(lock => !unwanted.includes(lock) || disk.includes(lock) || box.includes(lock))
+
 export const invLocksGoFirst = () => bad === ''
-export const invNoWorkWhileALockIsOn = () => !serves || on.length === 0
+export const invNoWorkWhileALockIsOn = () => !serves || standing().length === 0
 export const invALockThatIsOnIsOnADisk = () =>
-  on.every(lock => disk.includes(lock) || box.includes(lock) || state.locks[lock]?.going === true)
+  standing().every(lock => disk.includes(lock) || box.includes(lock))
 export const invOneTakenOffNeverComesBack = () =>
   off.every(lock => ![...disk, ...box, ...marks, ...Object.keys(state.locks)].includes(lock))
 export const invTheHelperStopsForEveryLockItWasGiven = () =>
@@ -143,4 +153,4 @@ export const invTheHelperStopsForEveryLockItWasGiven = () =>
     return known === undefined || known.going || marks.includes(lock)
   })
 export const invThereIsAlwaysAMenuToTakeItOffFrom = () =>
-  !state.read || on.length === 0 || (alive ? state.helper === 'here' : starting)
+  !state.read || standing().length === 0 || (alive ? state.helper === 'here' : starting)

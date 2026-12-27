@@ -2,11 +2,12 @@ import { createHash } from 'node:crypto'
 import { closeSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { uptime } from 'node:os'
 import { join } from 'node:path'
+import { goesOn, type BegunUnder } from './standing.ts'
 
 // A tenant has a directory; a generation is one database file in it. Two small files say which
 // generation is read and which one is being built.
 export type Pointer = Readonly<{ generation: number; extraction: number }>
-export type Building = Readonly<{ generation: number; total: number; boot: number }>
+export type Building = BegunUnder & Readonly<{ generation: number; total: number }>
 
 function readJson<T>(file: string): T | null {
   try {
@@ -37,11 +38,10 @@ export function bootOf(): number {
   return Math.round((now - uptime() * 1000) / 60_000)
 }
 
-// A generation being built is written without waiting for the disk. What a restart of the machine
-// may have torn is not trusted: a build begun before the last start counts as not there.
-export function buildingOf(directory: string, boot: number): Building | null {
+/** The build under way, if it may be gone on with: another one counts as not there. */
+export function buildingOf(directory: string, now: BegunUnder): Building | null {
   const found = readJson<Building>(buildingFile(directory))
-  return found !== null && Math.abs(found.boot - boot) <= 1 ? found : null
+  return found !== null && goesOn(found, now) ? found : null
 }
 
 /** Puts a file on the disk for good: after this, a loss of power does not take it back. */

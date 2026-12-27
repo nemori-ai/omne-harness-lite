@@ -13,6 +13,7 @@ import { browserPrincipal } from './browser-principal.ts'
 import { computerPrincipal } from './computer-principal.ts'
 import { livePrincipal } from './live-principal.ts'
 import { modelToolsPrincipal } from './model-tools-principal.ts'
+import { toolOutcomesPrincipal } from './tool-outcomes-principal.ts'
 import { notificationPrincipal } from './notification-principal.ts'
 import { schedulePrincipal } from './schedule-principal.ts'
 import { executionAuthorities, scopedRuntimeContextTrust } from './execution-wiring.ts'
@@ -48,6 +49,7 @@ export const entryObjects: readonly EntryObjectModule[] = [
   schedulePrincipal,
   notificationPrincipal,
   modelToolsPrincipal,
+  toolOutcomesPrincipal,
   workspacePrincipal,
   livePrincipal,
   browserPrincipal,

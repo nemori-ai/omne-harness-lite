@@ -320,6 +320,8 @@ export type BoundedClose =
   | Readonly<{ kind: 'unit-paused'; interruptions: number; traced: string | null }>
 export type ModelProvenance = Readonly<{ owner: string; key: string; blocks: readonly string[] }>
 
+export const RUNTIME_CONTEXT_EVIDENCE_OWNER = 'runtime-context'
+
 export type DerivedMessage =
   | Readonly<{
       kind: 'model-projection'

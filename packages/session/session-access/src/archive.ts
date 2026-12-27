@@ -149,6 +149,7 @@ export async function listSessions(
       ...input,
       withWorkspaces: body.withWorkspaces ?? false,
       ...(body.pinnedFirst === true ? { pinnedFirst: true } : {}),
+      ...(body.titleContains == null ? {} : { titleContains: body.titleContains }),
     }),
   )
   return 'page' in out ? answerOf<'list-sessions'>(out.page, plain) : out

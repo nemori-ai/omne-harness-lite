@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { EntryId, SessionId, SessionRevision } from '@omne-harness/session-contract'
+import type { SessionId, SessionRevision } from '@omne-harness/session-contract'
 import type { ReadRequest } from '@omne-harness/sql-contract'
 import { compileQuery, type Extracted, type JudgeSpec } from '@omne-harness/session-search'
 import { testEntry, tree } from '@omne-harness/session-search/testing'
@@ -41,9 +41,9 @@ async function entriesOf(
   if ('failure' in page) throw new Error(page.failure)
   return page.ok
 }
-// The text of the first index row of each entry: what the follower would append of it.
+// The first text of each entry: what the follower would append of it.
 const textsOf = (entries: readonly Extracted[]): string[] =>
-  entries.map(item => item.documents[0]?.text ?? '(no text)')
+  entries.map(item => item.document?.blocks[0]?.text ?? '(no text)')
 
 const QUERY_LIMITS = {
   maxGramsPerLiteral: 16,
@@ -55,8 +55,11 @@ const QUERY_LIMITS = {
   maxScopeSessions: 64,
 }
 function specOf(content: JudgeSpec['content'], kinds: JudgeSpec['kinds'] = []): JudgeSpec {
-  const query = { scope: { kind: 'tenant' }, archived: 'all', from: null, to: null } as const
-  const compiled = compileQuery({ ...query, kinds, modelReadable: 'any', content }, QUERY_LIMITS)
+  const query = { scope: { kind: 'tenant' }, archived: 'all', workspace: null } as const
+  const compiled = compileQuery(
+    { ...query, from: null, to: null, kinds, parts: [], modelReadable: 'any', content },
+    QUERY_LIMITS,
+  )
   if (typeof compiled === 'string') throw new Error(compiled)
   return compiled.spec
 }
@@ -165,9 +168,9 @@ describe('the sessions of a tenant, as the history search reads them', () => {
     const listed = await log.sessions(TENANT_A)
     if ('failure' in listed) throw new Error(listed.failure)
     expect(listed.ok).toEqual([
-      { session: 'session-1', tail: '3', archived: false },
-      { session: 'session-2', tail: '1', archived: false },
-      { session: 'zz-archived', tail: '7', archived: true },
+      { session: 'session-1', tail: '3', archived: false, workspaces: [] },
+      { session: 'session-2', tail: '1', archived: false, workspaces: [] },
+      { session: 'zz-archived', tail: '7', archived: true, workspaces: null },
     ])
   })
 
@@ -279,12 +282,10 @@ describe('the reads of the history search and one tenant domain', () => {
     }
     const log = createSessionSearchLog(counted)
     const session = 'session-1' as SessionId
-    const point = { session, position: '1' as EntryId }
     const all = await Promise.all([
       log.stamp(TENANT_A),
       log.sessions(TENANT_A),
       log.extract({ tenant: TENANT_A, session, after: rev('0'), maxBytes: 1000 }),
-      log.judgeAt({ tenant: TENANT_A, points: [point], spec: WORD }),
       log.stamp(TENANT_A),
       log.judge({ tenant: TENANT_A, session, after: rev('1'), maxBytes: 1000, spec: WORD }),
     ])
@@ -413,18 +414,22 @@ describe('the commits of a session after a revision', () => {
     ])
     const content = { kind: 'literals', all: ['word'], caseSensitive: false } as const
     const range = { tenant: TENANT_A, session, after: rev('0'), maxBytes: 1_000_000 }
-    const positions = ['1', '3', '4', '6'] as EntryId[]
-    const points = positions.map(position => ({ session, position }))
     const shown = async (segment: number | null) => {
-      const spec = { ...specOf(content), segment }
-      const [page, at] = [
-        await log.judge({ ...range, spec }),
-        await log.judgeAt({ tenant: TENANT_A, points, spec }),
+      const page = await log.judge({ ...range, spec: { ...specOf(content), segment } })
+      if ('failure' in page) throw new Error('unavailable')
+      return page.ok.entries.map(item => item.match?.segment ?? null)
+    }
+    // The document the index keeps says the same, wherever the page began.
+    for (const after of ['0', '2', '3', '5']) {
+      const { entries } = await entriesOf(log, session, after)
+      const placed = entries.map(item => [item.position, item.document?.segment])
+      const all = [
+        ['1', 1],
+        ['3', 2],
+        ['4', 2],
+        ['6', 3],
       ]
-      if ('failure' in page || 'failure' in at) throw new Error('unavailable')
-      const told = page.ok.entries.map(item => item.match?.segment ?? null)
-      expect(at.ok.map(item => item?.match?.segment ?? null)).toEqual(told)
-      return told
+      expect(placed, after).toEqual(all.filter(([position]) => Number(position) > Number(after)))
     }
     expect(await shown(null)).toEqual([1, 2, 2, 3])
     expect(await shown(1)).toEqual([1, null, null, null])
@@ -480,13 +485,9 @@ describe('the commits of a session after a revision', () => {
       content: { kind: 'regex', pattern: '(', caseSensitive: true },
     } as const
     expect(await log.judge({ ...range, spec: broken })).toEqual({ failure: 'unavailable' })
-    const point = { session: SEEDED, position: '2' as EntryId }
-    expect(await log.judgeAt({ tenant: TENANT_A, points: [point], spec: broken })).toEqual({
-      failure: 'unavailable',
-    })
   })
 
-  it('answers unavailable for a range or a point that is not well formed, and reads nothing by it', async () => {
+  it('answers unavailable for a range that is not well formed, and reads nothing by it', async () => {
     const { log } = await seeded()
     const range = { tenant: TENANT_A, session: SEEDED, after: rev('0'), maxBytes: 1_000_000 }
     const malformed = [
@@ -499,16 +500,6 @@ describe('the commits of a session after a revision', () => {
       expect(await log.extract(bad), JSON.stringify(bad)).toEqual({ failure: 'unavailable' })
       expect(await log.judge({ ...bad, spec: WORD })).toEqual({ failure: 'unavailable' })
     }
-    const points = [
-      [{ session: '' as SessionId, position: '2' as EntryId }],
-      [{ session: SEEDED, position: 'two' as EntryId }],
-      [null as unknown as { session: SessionId; position: EntryId }],
-    ]
-    for (const bad of points)
-      expect(
-        await log.judgeAt({ tenant: TENANT_A, points: bad, spec: WORD }),
-        JSON.stringify(bad),
-      ).toEqual({ failure: 'unavailable' })
     // The log itself is as it was: a well-formed read still answers.
     expect(await log.extract(range)).toMatchObject({ ok: { exhausted: true } })
   })
@@ -528,52 +519,5 @@ describe('the commits of a session after a revision', () => {
     }
     expect(await log.extract(huge)).toEqual({ failure: 'unavailable' })
     expect(await log.judge({ ...huge, spec: WORD })).toEqual({ failure: 'unavailable' })
-  })
-})
-
-describe('single entries by their position', () => {
-  it('answers each point in order: the entry, or null for a position that is not there', async () => {
-    const { log } = await seeded()
-    const points = [
-      { session: SEEDED, position: '6' as EntryId },
-      { session: SEEDED, position: '99' as EntryId },
-      {
-        session: 'session-1' as SessionId,
-        position: (await entriesOf(log, 'session-1')).entries[0]!.position,
-      },
-      { session: 'never' as SessionId, position: '1' as EntryId },
-      { session: SEEDED, position: '2' as EntryId },
-    ]
-    const found = await log.judgeAt({ tenant: TENANT_A, points, spec: WORD })
-    if ('failure' in found) throw new Error(found.failure)
-    expect(found.ok.map(item => (item === null ? null : item.match?.snippet.match))).toEqual([
-      'six',
-      null,
-      'input',
-      null,
-      'two',
-    ])
-    expect(found.ok[0]).toMatchObject({ position: '6', revision: '4' })
-    expect(found.ok[4]!.at).toBe(Date.parse('2026-01-01T00:00:00.000Z'))
-    expect(found.ok[0]!.at).toBeNull()
-  })
-
-  it('reads more points than one read takes, and none of another tenant', async () => {
-    const { a, log } = await seeded()
-    seed(a, textOf(TENANT_B), 'ghost', [[1, 1, 'message.user', 'of another tenant']])
-    const many = Array.from({ length: 300 }, (_, at) => ({
-      session: SEEDED,
-      position: String((at % 8) + 1) as EntryId,
-    }))
-    const found = await log.judgeAt({
-      tenant: TENANT_A,
-      points: [...many, { session: 'ghost' as SessionId, position: '1' as EntryId }],
-      spec: WORD,
-    })
-    if ('failure' in found) throw new Error(found.failure)
-    expect(found.ok).toHaveLength(301)
-    expect(found.ok.at(-1)).toBeNull()
-    // An entry that is no message is there, and matches nothing.
-    expect(found.ok[299]).toMatchObject({ position: '4', revision: '3', match: null })
   })
 })

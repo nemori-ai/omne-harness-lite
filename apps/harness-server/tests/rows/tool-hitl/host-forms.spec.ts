@@ -9,6 +9,7 @@ import { UNPROTECTED, createSecretVault } from '@omne-harness/settings-local/sec
 import { systemTime } from '@omne-harness/time-source'
 import { readInstantText } from '../../../src/entry/time.ts'
 import type { TrustedCustody } from '../../../src/rows/secret-custody/trusted.ts'
+import { callStandingsHere } from '../../../src/rows/tool-hitl/call-standing.ts'
 import {
   createToolHitlHost,
   toolOriginWork,
@@ -57,41 +58,33 @@ const originOf = (extra: Record<string, unknown>) =>
 describe('whether the work a card belongs to still goes on', () => {
   const asked: unknown[] = []
   // The ledger read of the slot domain answers with the call record this test stores.
-  const workOf = (state: unknown, slots: 'ready' | 'unavailable' | 'absent' = 'ready') =>
-    toolOriginWork(
-      {
-        storage: {
-          read: (input: { domain: unknown; handler: string; input: unknown }) => {
-            asked.push([input.domain, input.handler, input.input])
-            return Promise.resolve(
-              state === 'no answer'
-                ? { kind: 'unavailable', reason: 'closing' }
-                : {
-                    kind: 'read',
-                    requestKey: 'k',
-                    output: {
-                      revision: '1',
-                      records:
-                        state === undefined ? [] : [{ key: 'call', record: { call: { state } } }],
-                      definitions: [],
-                    },
-                  },
-            )
-          },
-        } as never,
-        owners: {
-          sessions: () => undefined,
-          slots: () =>
-            slots === 'absent'
-              ? undefined
-              : {
-                  lookup: async () =>
-                    slots === 'ready' ? { kind: 'ready', domain: SLOT } : { kind: 'unavailable' },
+  const workOf = (state: unknown, slots: 'ready' | 'unavailable' | 'absent' = 'ready') => {
+    const storage = {
+      read: (input: { domain: unknown; handler: string; input: unknown }) => {
+        asked.push([input.domain, input.handler, input.input])
+        return Promise.resolve(
+          state === 'no answer'
+            ? { kind: 'unavailable', reason: 'closing' }
+            : {
+                kind: 'read',
+                requestKey: 'k',
+                output: {
+                  revision: '1',
+                  records:
+                    state === undefined ? [] : [{ key: 'call', record: { call: { state } } }],
+                  definitions: [],
                 },
-        } as never,
+              },
+        )
       },
-      TENANT,
+    } as never
+    const lookup = async () =>
+      slots === 'ready' ? { kind: 'ready', domain: SLOT } : { kind: 'unavailable' }
+    const calls = callStandingsHere(storage, () =>
+      slots === 'absent' ? undefined : ({ lookup } as never),
     )
+    return toolOriginWork({ storage, owners: { sessions: () => undefined, calls } }, TENANT)
+  }
 
   it('a card with no Run belongs to the call that raised it: the call is asked in the domain that keeps it', async () => {
     const running = { phase: 'running', execution: { kind: 'live' } }

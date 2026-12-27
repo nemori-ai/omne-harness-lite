@@ -225,7 +225,7 @@ export async function runR9Flow(): Promise<FlowRecord> {
         first?.startup?.['accepting'] === true &&
           first.startup['outcome'] === 'ready' &&
           JSON.stringify(first.implementations) ===
-            JSON.stringify({ real: 149, 'contract-double': 0, 's0-double': 1 }) &&
+            JSON.stringify({ real: 150, 'contract-double': 0, 's0-double': 1 }) &&
           first.pending.length === 0,
         `startup ${shortJson(first?.startup)}, impl ${shortJson(first?.implementations)}, not ACTIVE: ${(first?.pending ?? []).join(', ')}`,
       ),

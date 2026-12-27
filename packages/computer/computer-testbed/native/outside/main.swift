@@ -62,6 +62,8 @@ private struct Shown: Encodable {
 }
 private struct Said: Encodable {
   let isBack: Bool, seconds: Double, shown: [Shown], home: String, went: [String], msInFront: [String: Double], theirWindows: Int, windowsMoved: Int, displaysMoved: [String]
+  /// How often the clipboard of the person was written to.
+  let copies: Int
 }
 
 private let (began, idleAtFirst) = (uptime(), idle())
@@ -126,6 +128,7 @@ private func theirs() -> [UInt32: CGRect] {
   Dictionary(uniqueKeysWithValues: windows().filter { $0.layer == 0 && old.contains($0.pid) }.map { ($0.id, $0.frame) })
 }
 private let was = theirs()
+private let copiedAtFirst = NSPasteboard.general.changeCount
 private var (shown, runs, front, displaysMoved, last) = ([pid_t: Shown](), [pid_t: Double](), [String: Double](), [String](), uptime())
 
 private func ends(isBack: Bool) -> Never {
@@ -133,7 +136,7 @@ private func ends(isBack: Bool) -> Never {
   let now = theirs()
   let said = Said(
     isBack: isBack, seconds: uptime() - began, shown: shown.values.sorted { $0.ms > $1.ms }, home: home.flatMap(NSRunningApplication.init).map(programName) ?? "?", went: frontLock.withLock { went }, msInFront: frontLock.withLock { front },
-    theirWindows: was.count, windowsMoved: was.filter { now[$0.key] != nil && now[$0.key] != $0.value }.count, displaysMoved: displaysMoved)
+    theirWindows: was.count, windowsMoved: was.filter { now[$0.key] != nil && now[$0.key] != $0.value }.count, displaysMoved: displaysMoved, copies: NSPasteboard.general.changeCount - copiedAtFirst)
   print(String(decoding: try! JSONEncoder().encode(said), as: UTF8.self))
   exit(isBack ? 3 : 0)
 }

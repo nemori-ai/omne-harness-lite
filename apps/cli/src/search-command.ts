@@ -22,6 +22,7 @@ const maxPages = 1000
 type Body = BodyOf<SessionProtocol['operations']['search-history']>
 type Query = Omit<Body, 'tenant' | 'cursor'>
 type Kind = NonNullable<Body['kinds']>[number]
+type Part = NonNullable<Body['parts']>[number]
 
 const KINDS: Readonly<Record<string, Kind>> = {
   user: 'message.user',
@@ -31,6 +32,7 @@ const KINDS: Readonly<Record<string, Kind>> = {
   internal: 'message.tool_internal',
   compaction: 'message.compaction',
 }
+const PARTS: readonly string[] = ['words', 'thinking', 'call'] satisfies readonly Part[]
 const ARCHIVED = { all: 'all', only: 'archived', none: 'unarchived' } as const
 
 const listOf = (given: string | undefined): readonly string[] | undefined =>
@@ -51,37 +53,53 @@ function contentOf(values: Option): Body['content'] | undefined {
 
 type Lists = Readonly<{
   kinds: readonly string[] | undefined
+  parts: readonly string[] | undefined
   sessions: readonly string[] | undefined
 }>
 
-function refused({ kinds, sessions }: Lists, archived: string, limit: string | undefined): boolean {
+function refused(
+  { kinds, parts, sessions }: Lists,
+  archived: string,
+  limit: string | undefined,
+): boolean {
   return (
     kinds?.some(kind => !Object.hasOwn(KINDS, kind)) === true ||
+    parts?.some(part => !PARTS.includes(part)) === true ||
     sessions?.some(session => session === '') === true ||
     !Object.hasOwn(ARCHIVED, archived) ||
     (limit !== undefined && !/^[1-9][0-9]*$/.test(limit))
   )
 }
 
+type Stated<T> = { [K in keyof T]?: Exclude<T[K], undefined> }
+const stated = <T extends object>(given: T): Stated<T> =>
+  Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined)) as Stated<T>
+
 function queryOf(values: Option): Query | undefined {
   const content = contentOf(values)
   const from = instantOption(values, '--since')
   const to = instantOption(values, '--before')
   const kinds = listOf(values.get('--kinds'))
+  const parts = listOf(values.get('--parts'))
+  const workspace = values.get('--workspace')
   const sessions = listOf(values.get('--sessions'))
   const archived = values.get('--archived') ?? 'all'
   const limit = values.get('--limit')
   if (content === undefined || from === undefined || to === undefined) return undefined
-  if (refused({ kinds, sessions }, archived, limit)) return undefined
+  if (refused({ kinds, parts, sessions }, archived, limit) || workspace === '') return undefined
   return {
     content,
     from,
     to,
     archived: ARCHIVED[archived as keyof typeof ARCHIVED],
     modelReadable: values.has('--any-visibility') ? 'any' : 'only',
-    ...(kinds === undefined ? {} : { kinds: kinds.map(kind => KINDS[kind]!) }),
-    ...(sessions === undefined ? {} : { sessions }),
-    ...(limit === undefined ? {} : { limit: Number(limit) }),
+    ...stated({
+      kinds: kinds?.map(kind => KINDS[kind]!),
+      parts: parts as readonly Part[] | undefined,
+      workspace,
+      sessions,
+      limit: limit === undefined ? undefined : Number(limit),
+    }),
   }
 }
 
@@ -89,6 +107,7 @@ type Hit = Readonly<{
   session: string
   position: string
   kind: string
+  part?: string
   at: string | null
   snippet: Readonly<{ before: string; match: string; after: string }>
 }>
@@ -102,6 +121,7 @@ type Page = Readonly<{
   next: string | null
   complete: boolean
   incomplete: Incomplete | null
+  unplaced?: number
 }>
 
 const oneLine = (text: string): string => text.replace(/\s+/gu, ' ')
@@ -109,7 +129,8 @@ const oneLine = (text: string): string => text.replace(/\s+/gu, ' ')
 /** One hit on one line: when, where, who, and the words around the match. */
 export function renderHit(hit: Hit): string {
   const { before, match, after } = hit.snippet
-  const kind = hit.kind.replace(/^message\./u, '')
+  const said = hit.kind.replace(/^message\./u, '')
+  const kind = hit.part === undefined || hit.part === 'words' ? said : `${said} ${hit.part}`
   const where = `${hit.session}#${hit.position}`
   return `${hit.at ?? '-'}  ${where}  ${kind}  ${oneLine(before)}[${oneLine(match)}]${oneLine(after)}\n`
 }
@@ -162,6 +183,15 @@ async function read(
   return { hits, last, stopped: null, pages: maxPages }
 }
 
+function notesOf({ incomplete, unplaced, next }: Page): readonly string[] {
+  const notes: string[] = []
+  if (incomplete !== null) notes.push(`not through: ${renderIncomplete(incomplete)}`)
+  if (unplaced !== undefined)
+    notes.push(`${String(unplaced)} sessions not searched: their workspace is not known`)
+  if (next !== null) notes.push(`more with --cursor ${next}`)
+  return notes
+}
+
 function statusOf(reading: Reading, output: CliOutput): ExitCode {
   const { last, stopped } = reading
   if (stopped !== null) {
@@ -173,9 +203,7 @@ function statusOf(reading: Reading, output: CliOutput): ExitCode {
     output.stderr(`omne ${name}: page ${String(reading.pages)} was ${detail}\n`)
     return exitCodeOf(stopped)
   }
-  if (last?.incomplete != null)
-    output.stderr(`omne ${name}: not through: ${renderIncomplete(last.incomplete)}\n`)
-  if (last?.next != null) output.stderr(`omne ${name}: more with --cursor ${last.next}\n`)
+  for (const note of last === null ? [] : notesOf(last)) output.stderr(`omne ${name}: ${note}\n`)
   return 0
 }
 
@@ -187,6 +215,8 @@ const OPTIONS = {
     '--sessions',
     '--archived',
     '--kinds',
+    '--parts',
+    '--workspace',
     '--since',
     '--before',
     '--limit',
@@ -213,6 +243,7 @@ function shownOf(reading: Reading, json: boolean, request: unknown): string {
     next: last?.next ?? null,
     complete: through,
     incomplete: last?.incomplete ?? null,
+    unplaced: last?.unplaced,
   }
   const answered = answeredOf(stopped)
   const said =

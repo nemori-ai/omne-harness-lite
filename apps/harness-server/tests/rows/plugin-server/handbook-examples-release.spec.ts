@@ -8,7 +8,7 @@ import { savedTenant } from '../../r9/support.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsByRequest, toolResults } from '../../support/release-tree.ts'
-import { recoveryOf } from '../../support/tools-flow.ts'
+import { recoveryOf, UNHURRIED_MS } from '../../support/tools-flow.ts'
 import {
   answerCard,
   endedRuns,
@@ -46,7 +46,7 @@ describe('the developer handbook the release brings (extending-the-app)', () => 
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const exitCode = await onReleaseTree(
-        { script, permission: 'auto_permission' },
+        { script, permission: 'auto_permission', toolsAttemptMs: UNHURRIED_MS },
         async tree => {
           const session = await tree.startSession('hello')
           let runs = 1

@@ -289,6 +289,7 @@ describe('system principals against the release action matrix (验收 2)', () =>
       'sessionPrincipals.maintainer',
       'sessionWorkPrincipals',
       'tenantScopePrincipals',
+      'tool-outcomes',
       'toolDecisions',
       'transcriptionPrincipals',
       'workspace',

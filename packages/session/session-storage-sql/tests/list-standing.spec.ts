@@ -1,3 +1,4 @@
+import { createSessionSearchLog } from '../src/search-log.ts'
 import { describe, expect, it } from 'vitest'
 import {
   RELATIONS_TO_REFERENCE,
@@ -124,6 +125,73 @@ describe('every row of the directory carries its standing', () => {
   })
 })
 
+describe('the words of a title', () => {
+  const titled = async () => {
+    const a = await app()
+    for (const [session, title] of [
+      ['one', '修复：登录 API'],
+      ['two', 'Ａｐｉ design'],
+      ['three', 'nothing here'],
+      ['four', null],
+      ['five', 'old api, archived'],
+    ] as const) {
+      await a.create(TENANT_A, session)
+      port(a).execute('UPDATE sl_session_list SET title = ? WHERE session = ?', [title, session])
+    }
+    port(a).execute("UPDATE sl_session_list SET lifecycle = 'archived' WHERE session = 'five'", [])
+    return a
+  }
+
+  it('narrow both lists, whatever their case and width, and go by the title of now (C6)', async () => {
+    const a = await titled()
+    const by = (titleContains: string) => sessions(a, { titleContains })
+    expect(await by('api')).toEqual(['one', 'two'])
+    expect(await by('ＡＰＩ')).toEqual(['one', 'two'])
+    expect(await by('修复:')).toEqual(['one'])
+    expect(await by('%')).toEqual([])
+    expect(await by('')).toEqual(['four', 'one', 'three', 'two'])
+    const archived = await directoryOf(a).listArchived({
+      principal: 'tester',
+      tenant: TENANT_A,
+      after: null,
+      limit: 10,
+      from: null,
+      to: null,
+      by: null,
+      titleContains: 'API',
+    })
+    expect(archived).toMatchObject({ ok: { items: [{ session: 'five' }] } })
+    port(a).execute("UPDATE sl_session_list SET title = 'renamed' WHERE session = 'one'", [])
+    expect(await by('api')).toEqual(['two'])
+    expect(await by('RENAMED')).toEqual(['one'])
+  })
+
+  it('page like any list, and say which workspaces the sessions found work in', async () => {
+    const a = await titled()
+    const first = await directoryOf(a).list({
+      principal: 'tester',
+      tenant: TENANT_A,
+      after: null,
+      limit: 1,
+      titleContains: 'api',
+      withWorkspaces: true,
+    })
+    if ('failure' in first) throw new Error('list')
+    expect(first.ok).toMatchObject({ workspaces: [], completeness: 'complete' })
+    const next = await directoryOf(a).list({
+      principal: 'tester',
+      tenant: TENANT_A,
+      after: first.ok.next,
+      limit: 1,
+      titleContains: 'api',
+    })
+    if ('failure' in next) throw new Error('list')
+    const found = [...first.ok.items, ...next.ok.items].map(item => item.session as string)
+    expect(found.sort()).toEqual(['one', 'two'])
+    expect(next.ok.next).toBeNull()
+  })
+})
+
 describe('the workspaces each session works in', () => {
   const at = (workspace: string, name = workspace, instance = `i-${workspace}`) => ({
     workspace,
@@ -185,6 +253,20 @@ describe('the workspaces each session works in', () => {
     expect(await row()).toEqual(docs)
     await a.accept(TENANT_A, 'shop', 'more')
     expect(await row()).toEqual(docs)
+  })
+
+  it('are told to the history search with the head of each log, or that they were never written down (SH-9)', async () => {
+    const a = await three()
+    await a.create(TENANT_A, 'old')
+    port(a).execute("UPDATE sl_session_list SET attached = NULL WHERE session = 'old'", [])
+    const listed = await createSessionSearchLog(a.storageOptions).sessions(TENANT_A)
+    if ('failure' in listed) throw new Error('unavailable')
+    expect(Object.fromEntries(listed.ok.map(item => [item.session, item.workspaces]))).toEqual({
+      shop: ['wsp_shop'],
+      both: ['wsp_docs', 'wsp_shop'],
+      none: [],
+      old: null,
+    })
   })
 
   it('narrow either list to the sessions that have one attached, main or not; an identity is matched whole, never a name', async () => {

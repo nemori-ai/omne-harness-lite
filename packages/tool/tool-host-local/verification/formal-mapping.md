@@ -259,3 +259,27 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 | [Unreceipted.cfg](models/web-search/Unreceipted.cfg) | 负控 | 未获上游回执就续接，违反 `ReceiptBeforeContinuation` |
 | [OverBudget.cfg](models/web-search/OverBudget.cfg) | 负控 | 一个位置的预算发出两个位置，违反 `WithinBudget` |
 | [ContinueWitness.cfg](models/web-search/ContinueWitness.cfg) | 见证 | 合法续接违反否定命题 `NoContinuation` |
+
+## 迟到的结局
+
+守 [TL-98](../../SPEC.md#不变式)：经 `Tools` 转发的调用，结局恰好回来一次。这一节不用 TLC：[late-outcomes-world.ts](late-outcomes-world.ts) 是一台状态机，三处判定（父调用离开前做什么、收下结局的一方做什么、叫不叫醒）与请求号直接导入 [late-outcome-judgments.ts](../src/late-outcome-judgments.ts)，由 `pnpm run check:model` 穷举。
+
+| 性质                           | 说什么                                                                           |
+| ------------------------------ | -------------------------------------------------------------------------------- |
+| `invOneWayOnly`、`invToldOnce` | 父调用带回与送进会话不会都发生；送进会话的只有一条                               |
+| `invNotWokenOnceRead`          | agent 按引用读到之后，这个结局不再叫醒会话                                       |
+| `invStoppedWakesNobody`        | 被停下又没有人答过的，不叫醒                                                     |
+| `invNobodyMissedAtRest`        | 没有人还欠着一步时，结局已带回、已在会话里，或会话已归档                         |
+| `isEnded` 引到 `_isHeardOf`    | 目标收场之后终会送到；该叫醒的，终会开一轮。前提是系统自己的步子只要走得动就会走 |
+
+| 文件                                     | 种类 | 预期                                                    |
+| ---------------------------------------- | ---- | ------------------------------------------------------- |
+| `late-outcomes.tla.ts`                   | 正控 | 全部不变式成立；重启、答复丢失各至多一次                |
+| `late-outcomes-heard.tla.ts`             | 正控 | 终会送到成立；上界相同，不含 agent 去读、人插话与换会话 |
+| `bad-late-outcomes-mark-unseen.tla.ts`   | 负控 | 收下时不看「已离开」写在其间，结局没有人知道            |
+| `bad-late-outcomes-missed.tla.ts`        | 负控 | 断了的父调用不替自己离开，结局没有人知道                |
+| `bad-late-outcomes-told-twice.tla.ts`    | 负控 | 每次交出换一个请求号，会话里有两条                      |
+| `bad-late-outcomes-read-first.tla.ts`    | 负控 | 先收下再交出，读到之后又被叫醒                          |
+| `bad-late-outcomes-stopped-wakes.tla.ts` | 负控 | 不看停没停，被停下的叫醒了会话                          |
+
+没有覆盖：账本读不到或写不进时的重试；端口一时不在；会话怎样认回同一个请求号、怎样由一条输入开一轮（归会话的规格）；一个父调用转发多次（转发位只有一个）。前三样由 `tests/late-outcomes.spec.ts` 与发行树的用例守。
