@@ -53,7 +53,6 @@ export const pointedAt = (
 const LANDING = 'landing'
 type LandingNamed = Readonly<{ workspace: string; landing: string }>
 
-/** What a line of work brought in, as a thing an agent can be pointed at. */
 export const pointedLanding = (
   { workspace, landing }: LandingNamed,
   { name, within }: Readonly<{ name: string; within: string }>,
@@ -68,7 +67,6 @@ export const pointedLanding = (
   within,
 })
 
-/** The landing an identity is of; null when it is of something else. */
 export function landingOf(identity: string): LandingNamed | null {
   try {
     const [kind, workspace, landing, ...more] = JSON.parse(identity) as readonly unknown[]

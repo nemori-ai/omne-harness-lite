@@ -1,3 +1,4 @@
+import { STATE_LABELS } from '@omne-harness/ui-kit'
 import type { HistoryEntry } from './content.ts'
 import { isRecord, listOf, textOf, type Plain } from './plain.ts'
 
@@ -17,8 +18,7 @@ export type ToldFile = Readonly<{
   lines: readonly Span[] | null
   who: Who
 }>
-/** What a line of work brought in is taken out again, or brought in again; `isAsked`: what came later hangs together
- * with it, and it is still to be done. `name` is empty where it is of another participant; `files`: the first of them. */
+/** `name` is empty where it is of another participant; `isAsked`: it is still to be done by hand; `files`: the first. */
 export type ToldLanding = Readonly<{
   name: string
   toward: 'out' | 'in'
@@ -27,7 +27,6 @@ export type ToldLanding = Readonly<{
   who: Who
   files: readonly ToldFile[]
 }>
-/** Told of a landing, it says nothing of how each file was changed. */
 export type ToldChange = Readonly<{
   id: string
   files: readonly ToldFile[]
@@ -164,6 +163,7 @@ export function landingWords(landing: ToldLanding): string {
     const asked = toward === 'out' ? `退回${what}` : `把${what}要回来`
     return `${actor}要${asked}，它和后来的改动连着，正在理顺`
   }
-  const done = toward === 'out' ? `${actor}退回了${what}` : `${actor}把${what}要回来了`
+  const done =
+    toward === 'out' ? `${actor}${STATE_LABELS.takenBack}${what}` : `${actor}把${what}要回来了`
   return `${done}，${String(count)} 个文件变了`
 }

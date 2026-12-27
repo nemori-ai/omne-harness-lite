@@ -98,7 +98,6 @@ function useOpened() {
   return { why, ask: open === null ? null : ask }
 }
 
-/** One line for what the agent took in, and under it, once asked for, the rest of it. */
 function Told({
   children,
   more,
@@ -108,7 +107,6 @@ function Told({
 }: {
   readonly children?: ReactNode
   readonly more: string | null
-  /** What is pressed for the rest is all that is said. */
   readonly isWhole?: boolean
   readonly why: string | null
   readonly rest: () => ReactNode

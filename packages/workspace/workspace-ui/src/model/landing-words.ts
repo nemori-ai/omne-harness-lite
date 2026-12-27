@@ -43,7 +43,6 @@ const QUIET = {
   raw: null,
 } as const
 
-/** How far it went before it met what came later. */
 function movedWords({ toward, moved, isUnseen }: Entangled): string {
   const isBack = toward === 'in'
   const some = moved.count === 0 ? null : filesWords(moved)
@@ -147,7 +146,6 @@ function standingSaid({ standing }: WorkspaceLandingBody, source: string): Stand
   }
 }
 
-/** Files it had made that were not where it had put them when it was taken out: nobody looked for them. */
 function notThereNotes({ standing }: WorkspaceLandingBody): readonly string[] {
   if (standing.kind !== 'out' || standing.notThere === undefined) return []
   const { count, first } = standing.notThere
