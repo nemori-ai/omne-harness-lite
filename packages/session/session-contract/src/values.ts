@@ -318,6 +318,9 @@ export type BoundedClose =
   | Readonly<{ kind: 'unit-paused'; interruptions: number; traced: string | null }>
 export type ModelProvenance = Readonly<{ owner: string; key: string; blocks: readonly string[] }>
 
+/** Owns the evidence of a reminder that tells the model values other owners hold: nobody said it. */
+export const RUNTIME_CONTEXT_EVIDENCE_OWNER = 'runtime-context'
+
 export type DerivedMessage =
   | Readonly<{
       kind: 'model-projection'

@@ -118,6 +118,16 @@ describe('the searchable text of a log entry', () => {
     expect(textsOf({ ...entry, payload: tree(stated) }, 'any')).toEqual(['x'])
   })
 
+  it('leaves out what tells the model values as they are now, and keeps every other reminder (SH-10)', () => {
+    const entry = entryOf('message.system_reminder', [])
+    const message = { blocks: [{ text: 'pnpm run build' }] }
+    const from = (source: unknown) =>
+      documentIn({ ...entry, payload: tree({ message, source }) } as never)
+    expect(from({ owner: 'runtime-context', record: 'r' })).toBeNull()
+    for (const source of [{ owner: 'background-tool-execution' }, {}, null])
+      expect(from(source)?.blocks).toMatchObject([{ text: 'pnpm run build' }])
+  })
+
   it('tells what was said from what was thought and from what went into a tool call (SH-7)', () => {
     const script = 'echo "hi"\nls -la C:\\tmp'
     const entry = entryOf('message.assistant', [

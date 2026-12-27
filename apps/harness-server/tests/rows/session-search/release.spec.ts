@@ -157,7 +157,7 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
   )
 
   it(
-    'finds what went into a tool call as it was written, tells it from what was said, and finds sessions by their title (C1, C5, C6)',
+    'finds what went into a tool call as it was written, tells it from what was said, and finds sessions by their title; what the model was told of the call as a value is no hit (C1, C5, C6, SH-10)',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const typed = `grep -n "${WORD}" ./src`
@@ -170,7 +170,11 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
       ])
       const exitCode = await onReleaseTree({ script }, async tree => {
         const session = await tree.startSession('look for it')
-        await ended(tree, session)
+        const entries = await ended(tree, session)
+        const told = entries.filter(entry => entry.kind === 'message.system_reminder')
+        expect(JSON.stringify(told)).toContain(WORD)
+        const reminded = await search(tree, '--text', WORD, '--kinds', 'reminder')
+        expect(reminded).toMatchObject({ status: 0, hits: [], complete: true })
         const calls = await search(tree, '--text', typed, '--kinds', 'assistant')
         expect(calls.hits).toMatchObject([{ session, kind: 'message.assistant', part: 'call' }])
         const words = await search(

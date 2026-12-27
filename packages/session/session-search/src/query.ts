@@ -15,6 +15,7 @@ import { foldText } from './fold.ts'
 import { ANY, and, or, planLiteral, type GramPlan, type PlanLimits } from './plan.ts'
 import { compileRegex, type Span } from './regex.ts'
 import { snippetOf, type Snippet } from './snippet.ts'
+import { placeOfWords } from './words.ts'
 
 export type SearchScope =
   | Readonly<{ kind: 'tenant' }>
@@ -79,7 +80,8 @@ export type CompiledQuery = Readonly<{
   archived: SearchQuery['archived']
   workspace: string | null
   window: Readonly<{ from: number | null; to: number | null }>
-  /** The first match in one block, or null. Linear in the block for every query. */
+  /** The match in one block, or null: the first, and of several words where they stand together.
+   * Linear in the block for every query. */
   matches(block: string): Span | null
 }>
 
@@ -98,14 +100,7 @@ function literalMatcher(
   return {
     plan: and(content.all.map(literal => planLiteral(literal, limits))),
     matches(block) {
-      const text = content.caseSensitive ? block : foldText(block)
-      let first: Span | null = null
-      for (const literal of wanted) {
-        const start = text.indexOf(literal)
-        if (start < 0) return null
-        if (first === null || start < first.start) first = { start, end: start + literal.length }
-      }
-      return first
+      return placeOfWords(content.caseSensitive ? block : foldText(block), wanted)
     },
   }
 }

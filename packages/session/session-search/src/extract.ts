@@ -1,4 +1,4 @@
-import type { HistoryEntry } from '@omne-harness/session-contract'
+import { RUNTIME_CONTEXT_EVIDENCE_OWNER, type HistoryEntry } from '@omne-harness/session-contract'
 import { callText } from './call-text.ts'
 import { foldText } from './fold.ts'
 
@@ -85,9 +85,15 @@ function blockOf(tree: Tree): SearchBlock | null {
 
 const BATON_HEADER = '[OMNE_CONTINUITY_BATON_V1]'
 
+/** Whether an entry only tells the model values as they are now: a copy, which nobody said. */
+function tellsValues({ payload }: HistoryEntry): boolean {
+  const owner = member(member(payload, 'source'), 'owner')
+  return owner?.kind === 'string' && owner.value === RUNTIME_CONTEXT_EVIDENCE_OWNER
+}
+
 /** What an entry contributes to the search, or null: its kind has nothing to find, or no text. */
 export function documentOf(entry: HistoryEntry, segmentOf: () => number): IndexDocument | null {
-  if (!isSearchableKind(entry.kind)) return null
+  if (!isSearchableKind(entry.kind) || tellsValues(entry)) return null
   const blocks = member(member(entry.payload, 'message'), 'blocks')
   if (blocks?.kind !== 'array') return null
   const found = blocks.items.map(blockOf).filter(block => block !== null)
