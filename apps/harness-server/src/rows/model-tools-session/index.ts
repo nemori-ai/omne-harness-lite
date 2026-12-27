@@ -66,13 +66,18 @@ function resultInput(
 /** The work of sessions as Models sends into it: one input per result, the same request recalled. */
 export function modelResultSessions(work: Pick<WorkPort, 'send'>): ModelResultSessions {
   return {
-    async send(tenant: TenantId, { session, request, text, shown, wake }): Promise<SendAnswer> {
+    async send(
+      tenant: TenantId,
+      { session, call, request, text, shown, wake },
+    ): Promise<SendAnswer> {
       const sent = await work.send({
         tenant,
         session: session as SessionId,
         source: MODEL_RESULTS_SOURCE,
         request,
-        input: id => resultInput(id, text, shown, wake),
+        about: call,
+        input: (id, opening) =>
+          resultInput(id, opening === null ? text : `${opening}\n\n${text}`, shown, wake),
       })
       if (sent.kind === 'arrived') return 'sent'
       if (sent.kind !== 'refused' || sent.reason === 'invalid') return 'unknown'

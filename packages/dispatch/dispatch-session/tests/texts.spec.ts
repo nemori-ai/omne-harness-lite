@@ -7,6 +7,7 @@ import {
   instructionText,
   messageText,
   reportText,
+  unreportedText,
   sessionOfDispatch,
 } from '../src/index.ts'
 import { reminderInput } from '../src/inputs.ts'
@@ -57,6 +58,18 @@ describe('the report and the message put into a session', () => {
       ].join('\n\n'),
     )
     expect(reportText({ session: PEER, agent: null }, 'x')).toContain('Agent definition: unknown\n')
+  })
+
+  it('words that no report comes, why, and that the work done stands', () => {
+    const failure = { cause: 'run-failed', detail: 'the model gave no reply' } as const
+    expect(unreportedText({ session: PEER, agent: 'helper' }, 'dsp_1', failure)).toBe(
+      [
+        'Work you dispatched ended without a report, after your call stopped waiting for it. No report of that dispatch will come.',
+        `From session: ${PEER}\nAgent definition: helper\nDispatch: dsp_1`,
+        'Why: run-failed: the model gave no reply',
+        'What it did until then stands. Read in its session what was done before you dispatch the work again.',
+      ].join('\n\n'),
+    )
   })
 
   it('words a message with what the sending session is to the receiving one', () => {

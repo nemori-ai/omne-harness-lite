@@ -604,6 +604,7 @@ describe('the one report and its one place (DP-01, DP-02, DP-03)', () => {
         input: reportInputOf(dispatch.id),
         source: 'dispatch.report',
         text: 'late report',
+        call: 'call-1',
         from: { session: dispatch.session, agent: 'helper' },
         dispatch: dispatch.id,
       },
@@ -648,6 +649,28 @@ describe('the one report and its one place (DP-01, DP-02, DP-03)', () => {
     await w.registry.reconcile(TENANT)
     expect(w.sessions.sent).toHaveLength(1)
     expect((await read(w, dispatch.id)).delivery).toEqual({ kind: 'delivered', to: 'input' })
+  })
+
+  it('says into the dispatching session why no report comes, once, when the work failed after the wait was closed', async () => {
+    const w = world()
+    const dispatch = await started(w)
+    w.waits.close('call-1')
+    w.sessions.fate(dispatch.session, { kind: 'failed', detail: 'the model gave no reply' })
+    await w.registry.reconcile(TENANT)
+    await w.registry.reconcile(TENANT)
+    expect(await read(w, dispatch.id)).toMatchObject({
+      state: 'failed',
+      delivery: { kind: 'delivered', to: 'input' },
+    })
+    expect(w.sessions.sent).toMatchObject([
+      {
+        to: PARENT,
+        input: reportInputOf(dispatch.id),
+        source: 'dispatch.report',
+        call: 'call-1',
+        failure: { cause: 'run-failed', detail: 'the model gave no reply' },
+      },
+    ])
   })
 
   it('sends only after the wait answered closed', async () => {

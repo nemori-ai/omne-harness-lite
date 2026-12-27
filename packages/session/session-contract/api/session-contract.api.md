@@ -5332,8 +5332,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:b66bedaf38a88790e84c8e440b473ac6e92d4a44435be67678f1279aead00a18";
-export declare const SESSION_RELEASE_DIGEST = "sha256:b66bedaf38a88790e84c8e440b473ac6e92d4a44435be67678f1279aead00a18";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:5ba2b4348e199a85551a9f64a5935334a0e5fc55dfade652399938b8dbee5c89";
+export declare const SESSION_RELEASE_DIGEST = "sha256:5ba2b4348e199a85551a9f64a5935334a0e5fc55dfade652399938b8dbee5c89";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5610,7 +5610,8 @@ type Ordinary = Extract<RoutedInput, {
 }>;
 export declare function stoppedText(message: string, stop: BackgroundCallStop): Block;
 export declare function stopInputId(record: BackgroundCallRecord, operation: SessionOperationId): InputId;
-export declare function namedText(message: string, record: BackgroundCallRecord): Block;
+export declare const callOpening: (record: BackgroundCallRecord) => string;
+export declare function namedText(message: string, record: BackgroundCallRecord, current: number): Block;
 export declare function stopReminderInput(record: BackgroundCallRecord, stop: BackgroundCallStop, source: InputSourceName): Ordinary;
 export {};
 ```
@@ -7670,7 +7671,8 @@ export type WorkStop = 'stopped' | 'asked' | 'later';
 export interface WorkPort {
     standing(at: WorkAt): Promise<WorkStanding>;
     send(request: WorkRequest & Readonly<{
-        input(id: InputId): Ordinary;
+        about?: string;
+        input(id: InputId, opening: string | null): Ordinary;
     }>): Promise<WorkSent>;
     fate(request: WorkRequest): Promise<WorkFate>;
     stop(at: WorkAt & Readonly<{
@@ -7681,6 +7683,7 @@ export interface WorkPort {
 export type WorkRead = WorkSnapshot | 'none' | 'unavailable';
 type Answered = Promise<Outcome<unknown, SessionFailure>>;
 export type WorkPorts = Readonly<{
+    callOf(reference: string): string | null;
     read(at: WorkAt): Promise<WorkRead>;
     accept(input: WorkAt & Readonly<{
         operation: SessionOperationId;

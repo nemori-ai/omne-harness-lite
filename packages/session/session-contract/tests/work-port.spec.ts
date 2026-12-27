@@ -35,6 +35,7 @@ function portOver(read: WorkRead, over: Partial<WorkPorts> = {}) {
   const taken: Ordinary[] = []
   const stopped: unknown[] = []
   const port = createWorkPort({
+    callOf: () => null,
     read: async () => read,
     accept: async ({ value }) => {
       taken.push(value)
@@ -53,6 +54,49 @@ const refuses = (failure: SessionFailure) => async () => ({ failure })
 const throws = async () => {
   throw new Error('gone')
 }
+
+describe('what is sent about a call of the work', () => {
+  const call = {
+    consumption: 'c-1',
+    producer: { kind: 'tool', call: 'ref of call-1' },
+    ordinal: 3,
+    startedIn: 1,
+    label: { intent: 'ask the helper', tool: 'Agents', command: 'dispatch', preview: 'helper' },
+    source: 'launched',
+    settled: 'input',
+  }
+  const callOf = (reference: string) => /^ref of (.*)$/u.exec(reference)?.[1] ?? null
+  const openings = async (work: WorkRead, about?: string) => {
+    const heard: (string | null)[] = []
+    const { port, taken } = portOver(work, { callOf })
+    const sent = await port.send({
+      ...ASKED,
+      ...(about === undefined ? {} : { about }),
+      input: (id, opening) => (heard.push(opening), { ...ordinaryInput('late'), input: id }),
+    })
+    return { heard, taken: taken.length, sent }
+  }
+
+  it('opens by its short number and what it was for, long after it settled and in any session of the thread', async () => {
+    const work = record({ backgroundCalls: [call], segment: { ordinal: 4, from: '90' } })
+    expect((await openings(work, 'call-1')).heard).toEqual([
+      'This is background call b3 (Agents dispatch: ask the helper).',
+    ])
+  })
+
+  it('has no opening for a call that was at no time in the background, or for what comes of none', async () => {
+    const work = record({ backgroundCalls: [call] })
+    expect((await openings(work, 'call-2')).heard).toEqual([null])
+    expect((await openings(work)).heard).toEqual([null])
+    expect((await openings(record(), 'call-1')).heard).toEqual([null])
+  })
+
+  it('waits while the work cannot be read: it is never sent without saying which call it is of', async () => {
+    const { heard, taken, sent } = await openings('unavailable', 'call-1')
+    expect([heard, taken, sent.kind]).toEqual([[], 0, 'later'])
+    expect((await openings('unavailable')).sent.kind).toBe('arrived')
+  })
+})
 
 describe('how some work stands', () => {
   it.each([

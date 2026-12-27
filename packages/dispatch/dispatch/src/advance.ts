@@ -87,12 +87,16 @@ export function createAdvance(deps: AdvanceDependencies) {
     return event === null ? undefined : apply(dispatch, event)
   }
 
-  async function sendReport(dispatch: Dispatch): Promise<ReportSent> {
+  /** What the call that stopped waiting was told to expect: the report, or why there is none. */
+  async function sendOutcome(dispatch: Dispatch): Promise<ReportSent> {
+    const { report, failure, call } = dispatch
     const answer = await sessions.send(dispatch.tenant, {
       to: dispatch.dispatcher,
       input: reportInputOf(dispatch.id),
       source: 'dispatch.report',
-      text: dispatch.report?.text ?? '',
+      text: report?.text ?? '',
+      call,
+      ...(report === null && failure !== null ? { failure } : {}),
       from: { session: dispatch.session, agent: dispatch.agent },
       dispatch: dispatch.id,
     })
@@ -104,7 +108,7 @@ export function createAdvance(deps: AdvanceDependencies) {
   async function handOver(dispatch: Dispatch): Promise<unknown> {
     const wait = await waits.hand(dispatch.tenant, dispatch, outcomeOf(dispatch))
     const first = settleWait(dispatch, wait)
-    const step = first.kind === 'send-input' ? settleSend(await sendReport(dispatch)) : first
+    const step = first.kind === 'send-input' ? settleSend(await sendOutcome(dispatch)) : first
     return step.kind === 'record' ? record(dispatch, step.delivery) : undefined
   }
 

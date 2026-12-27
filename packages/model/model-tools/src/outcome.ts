@@ -35,18 +35,17 @@ export function contentOf(purpose: string, parts: readonly ResultPart[]): string
   return answers === null ? undefined : JSON.stringify(answers)
 }
 
-export function lateProductsText(toolCall: string, parts: readonly ResultPart[]): string {
-  return `The Models generate of call ${toolCall} had failed at its deadline, but the upstream finished it afterwards. What it gave:\n${generationContent(parts, null)}`
+export function lateProductsText(parts: readonly ResultPart[]): string {
+  return `A Models generate had failed at its deadline, but the upstream finished it afterwards. What it gave:\n${generationContent(parts, null)}`
 }
 
 /** The text a session reads when a Models call stopped waiting before its Model call ended. */
 export function lateText(
-  toolCall: string,
   purpose: string,
   settlement: Settlement,
   content: string | undefined,
 ): string {
-  const head = `The Models ${purpose} of call ${toolCall} ended after the call stopped waiting for it`
+  const head = `A Models ${purpose} ended after its call stopped waiting for it`
   const { termination } = settlement
   if (termination.kind === 'failed') {
     const asked = { command: purpose, model: 'the model it asked' }

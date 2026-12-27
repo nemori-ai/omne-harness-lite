@@ -114,7 +114,7 @@ describe('the Models calls on the release tree (C3, C4)', () => {
             custody => custody.kind === 'acknowledged' && custody.cleanup === 'released',
           )
         const late = (await historyOf(tree, session)).filter(entry =>
-          JSON.stringify(entry).includes('ended after the call stopped waiting'),
+          JSON.stringify(entry).includes('ended after its call stopped waiting'),
         )
         expect(late).toEqual([])
 

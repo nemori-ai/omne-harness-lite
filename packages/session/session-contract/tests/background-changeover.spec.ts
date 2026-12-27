@@ -18,7 +18,7 @@ async function kept(c: Scene): Promise<readonly string[]> {
   const rows = c.s.port.controls.entriesOf(c.s.access.tenant, c.s.access.session)
   const read = compactionReads(rows, await c.s.read(), rows.at(-1)!.id)
   if (read === null) throw new Error('the context cannot be read')
-  return read.open.map(ref => rows.find(row => row.id === ref)?.kind ?? ref)
+  return read.open.map(ref => rows.find(row => String(row.id) === String(ref))?.kind ?? ref)
 }
 const place = (c: Scene) => commitEntries(c, observation(c, 'p', 0, [[backgrounded]]))
 const stop = (c: Scene) =>

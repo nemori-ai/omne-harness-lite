@@ -25,6 +25,20 @@ const SEARCHES: readonly Omit<Bounds, 'core'>[] = [
     depth: 7,
     operations: ['person', 'handoff', 'completed', 'archive', 'unarchive', 'freeze', 'compact'],
   },
+  {
+    depth: 8,
+    operations: ['call', 'moves', 'outcome', 'stop-call', 'handoff', 'completed', 'start'],
+  },
+  {
+    depth: 6,
+    given: ['call', 'moves'],
+    operations: ['outcome', 'stop-call', 'handoff', 'stop', 'archive', 'unarchive', 'freeze'],
+  },
+  {
+    depth: 6,
+    given: ['call', 'moves', 'handoff'],
+    operations: ['outcome', 'stop-call', 'completed', 'stop-first', 'start', 'person', 'take'],
+  },
 ]
 
 describe('a work thread through its handoffs, over the real decide and reduce', () => {
@@ -50,6 +64,12 @@ describe('a work thread through its handoffs, over the real decide and reduce', 
     const expected = stops.flatMap(name =>
       ['closing', 'between', 'goes-on'].map(phase => `${name}@${phase}`),
     )
+    expect(expected.filter(pair => !reached.has(pair))).toEqual([])
+  })
+
+  it('reaches the outcome and the stop of a call before, while, between and after the handoff', () => {
+    const phases = ['first', 'closing', 'between', 'goes-on', 'later']
+    const expected = ['outcome', 'stop-call'].flatMap(name => phases.map(at => `${name}@${at}`))
     expect(expected.filter(pair => !reached.has(pair))).toEqual([])
   })
 })
@@ -109,6 +129,56 @@ const CONTROLS: readonly Readonly<{ what: string; core: Core; breaks: Rule }>[] 
     breaks: 'anew',
   },
 ]
+
+/** The same for the call in the background. */
+const CALL_CONTROLS: readonly Readonly<{ what: string; core: Core; breaks: Rule }>[] = [
+  {
+    what: 'the next session numbers the calls anew',
+    core: spoiled((before, after) =>
+      opens(before, after)
+        ? {
+            ...after,
+            backgroundCalls: (after.backgroundCalls ?? []).map(call => ({ ...call, ordinal: 7 })),
+          }
+        : after,
+    ),
+    breaks: 'NumbersDiffer',
+  },
+  {
+    what: 'an outcome does not settle its call',
+    core: spoiled((before, after) => ({
+      ...after,
+      backgroundPlaceholders:
+        after.backgroundPlaceholders?.length === 0
+          ? (before.backgroundPlaceholders ?? [])
+          : (after.backgroundPlaceholders ?? []),
+    })),
+    breaks: 'OutcomeIsTold',
+  },
+  {
+    what: 'the next session forgets which call was stopped',
+    core: spoiled((before, after) =>
+      opens(before, after)
+        ? {
+            ...after,
+            backgroundCalls: (after.backgroundCalls ?? []).map(({ stop: _stop, ...call }) => call),
+          }
+        : after,
+    ),
+    breaks: 'StoppedIsQuiet',
+  },
+  {
+    what: 'the placeholder is not taken for an answer',
+    core: spoiled((_before, after) => without(after, 'backgroundCalls')),
+    breaks: 'NumbersDiffer',
+  },
+]
+
+it.each(CALL_CONTROLS)('the search sees it when $what', ({ core, breaks }) => {
+  const operations = ['outcome', 'stop-call', 'handoff', 'stop']
+  const given = ['call', 'moves']
+  expect([...search({ core, depth: 5, given, operations }).broken.keys()]).toContain(breaks)
+})
 
 it.each(CONTROLS)('the search sees it when $what', ({ core, breaks }) => {
   const operations = ['call-other', 'handoff', 'completed', 'paused', 'start', 'stop-first']

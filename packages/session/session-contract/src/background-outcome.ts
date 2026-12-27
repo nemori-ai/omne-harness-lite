@@ -168,12 +168,16 @@ function reminderInput(
   record: BackgroundCallRecord | null,
   stop: BackgroundCallStop | null,
   name: InputSourceName,
+  current: number,
 ): Ordinary {
   const { producer, result, reminder, source } = fact
   const named =
     record === null
       ? reminder
-      : ({ ...reminder, blocks: [namedText(reminder.id, record), ...reminder.blocks] } as Message)
+      : ({
+          ...reminder,
+          blocks: [namedText(reminder.id, record, current), ...reminder.blocks],
+        } as Message)
   const message =
     stop === null
       ? named
@@ -313,6 +317,7 @@ function decideOutcome(
     backgroundRecordOf(snapshot, consumption),
     judged.stop,
     source.name,
+    segmentOf(snapshot),
   )
   return {
     kind: 'entries',

@@ -94,6 +94,7 @@ export function world() {
   const workOf = (session: string) =>
     script.works.get(session) ?? ({ kind: 'read', value: null } as const)
   const { send } = createWorkPort({
+    callOf: () => null,
     read: async () => 'unavailable',
     async accept(input) {
       const answered = await answer('accept', input, script.accept)

@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto'
-import type { ContentRef, Dispatch, SessionRef } from '@omne-harness/dispatch-contract'
+import type {
+  ContentRef,
+  Dispatch,
+  DispatchFailure,
+  SessionRef,
+} from '@omne-harness/dispatch-contract'
 import type { InputId, RelationToReference } from '@omne-harness/session-contract'
 import type { Ordinary } from './ports.ts'
 import { DISPATCH_SOURCES, type DispatchSource } from './sources.ts'
@@ -47,6 +52,19 @@ export function reportText(from: From, text: string): string {
     'The report of work you dispatched arrived after your call stopped waiting for it. This is the one report of that dispatch.',
     `From session: ${from.session}\nAgent definition: ${from.agent ?? 'unknown'}`,
     `Report:\n${text}`,
+  ].join('\n\n')
+}
+
+export function unreportedText(
+  from: From,
+  dispatch: string,
+  { cause, detail }: DispatchFailure,
+): string {
+  return [
+    'Work you dispatched ended without a report, after your call stopped waiting for it. No report of that dispatch will come.',
+    `From session: ${from.session}\nAgent definition: ${from.agent ?? 'unknown'}\nDispatch: ${dispatch}`,
+    `Why: ${cause}: ${detail}`,
+    'What it did until then stands. Read in its session what was done before you dispatch the work again.',
   ].join('\n\n')
 }
 

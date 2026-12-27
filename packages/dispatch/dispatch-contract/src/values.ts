@@ -54,7 +54,7 @@ export const failureSchema = z
   .readonly()
 export type DispatchFailure = z.infer<typeof failureSchema>
 
-/** Where the outcome of a dispatch went. Only a report has the input as its second place. */
+/** Where the outcome of a dispatch went. Only a report, or that there is none, has the input as its second place. */
 export const deliverySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('pending') }).readonly(),
   z.strictObject({ kind: z.literal('delivered'), to: z.enum(['result', 'input']) }).readonly(),
