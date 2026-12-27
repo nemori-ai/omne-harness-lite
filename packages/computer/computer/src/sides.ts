@@ -65,6 +65,7 @@ export class Sides {
   private readonly disk: InStep<KeptSide>
   private outer: (window: string) => boolean = () => false
   private over = false
+  private words = 0
 
   constructor(deps: SideDeps) {
     this.deps = deps
@@ -153,6 +154,7 @@ export class Sides {
     if (side === undefined) return
     side.lapse?.()
     this.all.delete(window)
+    side.state = handoverOf()
     void this.disk.put(window, null).catch(() => undefined)
     this.deps.changed()
   }
@@ -192,7 +194,7 @@ export class Sides {
   private follow(window: string, side: Side): void {
     const { owed } = side.state
     if (owed !== null && side.word?.number !== owed.number) {
-      const name = `${window}/${this.deps.tenure}/${String(owed.number)}/${owed.what}`
+      const name = `${window}/${this.deps.tenure}/${String((this.words += 1))}/${owed.what}`
       side.word = { number: owed.number, name }
     }
     void this.disk.put(window, rowOf(side)).catch(() => undefined)

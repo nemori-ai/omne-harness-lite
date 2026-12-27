@@ -93,6 +93,7 @@ export class AppLocks {
     const stands = () => !this.isOver && lock.going === undefined
     while (stands() && lock.owed.length > 0) {
       for (const scope of lock.owed) {
+        if (!stands()) return
         if (!(await this.deps.tell(scope, run, lock.name).catch(() => false))) continue
         lock.owed = lock.owed.filter(one => one !== scope)
       }
