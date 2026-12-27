@@ -205,6 +205,11 @@ export const TAKEN_OUT_HEAD = 'What landed in the source was changed: '
 const WHERE =
   'Work where you work now: in a copy of your own, it goes into the source when your round ends; in the source itself, run its checks yourself.'
 
+const notThereText = (standing: LandingStanding): string =>
+  standing.kind === 'out' && standing.notThere !== undefined
+    ? ` Files it had made were not in their place any more, so nothing of them was taken out, and they may be there by another name: ${filesText(standing.notThere)}.`
+    : ''
+
 export function wordText({ landing, what, askedBy }: LandingWord): string {
   const name = landing.kind === 'own' && landing.name !== '' ? `"${landing.name}"` : 'that work'
   const files = filesText(landing.files)
@@ -216,7 +221,7 @@ export function wordText({ landing, what, askedBy }: LandingWord): string {
   if (what === 'redone')
     return `${TAKEN_OUT_HEAD}${who.toLowerCase()} brought ${name} in again ${at}. See that what you did since still holds with it. ${WHERE}`
   if (what === 'undone' || standing.kind !== 'entangled')
-    return `${TAKEN_OUT_HEAD}${who.toLowerCase()} took ${name} out again ${at}. That was meant: do not bring it back. See to what needed it, and put right only that. ${WHERE}`
+    return `${TAKEN_OUT_HEAD}${who.toLowerCase()} took ${name} out again ${at}.${notThereText(standing)} That was meant: do not bring it back. See to what needed it, and put right only that. ${WHERE}`
   const wanted = standing.toward === 'out' ? 'taken out again' : 'brought in again'
   return `${TAKEN_OUT_HEAD}${name} is to be ${wanted} ${at}, and that cannot be done by itself: ${tangleText(standing)} ${WHERE} If it cannot be done, say why when you end the round.`
 }
@@ -257,7 +262,7 @@ export function landingWordsOf(standing: LandingStanding): string {
         couldNot === null
           ? ''
           : `; it was last asked to go ${couldNot.toward === 'out' ? 'out' : 'in again'}, and nothing of that was done: ${stopText(couldNot.why)}`
-      return `${now}${back}${not}`
+      return `${now}${back}${not}${notThereText(standing) && `;${notThereText(standing)}`}`
     }
     case 'going':
       return `${standing.toward === 'out' ? 'being taken out' : 'being brought in again'}${standing.waitsFor === null ? '' : `, once ${whomText(standing.waitsFor)} is written`}`

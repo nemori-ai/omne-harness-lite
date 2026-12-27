@@ -226,7 +226,13 @@ export type LandingRecord = Readonly<{
   branch: string | null
   undoes: LandingId | null
   root: LandingId | null
-  now: Readonly<{ by: LandingId; isOut: boolean; atMs: number; keptUntilMs: number }> | null
+  now: Readonly<{
+    by: LandingId
+    isOut: boolean
+    atMs: number
+    keptUntilMs: number
+    notThere?: FilesNamed
+  }> | null
   tangle: Tangle | null
   couldNot: CouldNot | null
   isPartly: boolean

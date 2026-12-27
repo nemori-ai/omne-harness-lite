@@ -55,7 +55,9 @@ function standingText({ standing, isPartly }: LandingTold): string {
     case 'in':
       return isPartly ? '只写进源一部分' : '在源里'
     case 'out':
-      return '已经退回，不在源里'
+      return standing.notThere === undefined
+        ? '已经退回，不在源里'
+        : `已经退回；它新建的 ${String(standing.notThere.count)} 个文件退回时已不在原处，可能改名留在源里`
     case 'going':
       return standing.toward === 'out' ? '正在退回' : '正在再要回来'
     case 'entangled':

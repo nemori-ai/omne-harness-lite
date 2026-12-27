@@ -206,17 +206,25 @@ function sortingOf(
     : { kind: 'not-sorted', session, reason: sorting.reason }
 }
 
+function couldNotOf({
+  couldNot,
+}: Pick<Extract<LandingTold['standing'], { kind: 'in' }>, 'couldNot'>) {
+  if (couldNot === null) return {}
+  const { toward, atMs, why } = couldNot
+  return { couldNot: { toward, atMs, why: stopOf(why) } }
+}
+
 function standingOf(
   standing: LandingTold['standing'],
   lines: LinesNow,
 ): WorkspaceLandingStandingBody {
   switch (standing.kind) {
     case 'in':
+      return { kind: 'in', untilMs: standing.untilMs, ...couldNotOf(standing) }
     case 'out': {
-      const { couldNot, ...told } = standing
-      if (couldNot === null) return told
-      const { toward, atMs, why } = couldNot
-      return { ...told, couldNot: { toward, atMs, why: stopOf(why) } }
+      const { atMs, untilMs, notThere } = standing
+      const left = notThere === undefined ? {} : { notThere: filesOf(notThere) }
+      return { kind: 'out', atMs, untilMs, ...couldNotOf(standing), ...left }
     }
     case 'going':
       return standing

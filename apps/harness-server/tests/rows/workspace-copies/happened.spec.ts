@@ -8,7 +8,12 @@ import {
 } from '@omne-harness/workspace-contract'
 import { expect, it } from 'vitest'
 import { createHappened, type RoundEnd } from '../../../src/rows/workspace-copies/happened.ts'
-import { notTakenText, sentBackText, wordText } from '../../../src/rows/workspace-copies/words.ts'
+import {
+  landingWordsOf,
+  notTakenText,
+  sentBackText,
+  wordText,
+} from '../../../src/rows/workspace-copies/words.ts'
 import { describeReminder } from '../../../src/rows/workspace-copies/written.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
@@ -93,6 +98,18 @@ it('a reminder that tells of files others changed is read as a write of each', (
   expect(describeReminder(textOf(newsReminder('r1', news)))).toMatchObject([
     { path: 'src/fee.ts', writes: true, exit: null },
   ])
+})
+
+it('whoever goes on hears which files the landing had made were not in their place any more', () => {
+  const notThere = { count: 1, first: [fee!] }
+  const standing = { kind: 'out', atMs: 1, untilMs: 9, couldNot: null, notThere } as const
+  const undone = wordText({
+    landing: { landing: landing!, kind: 'own', name: 'fees', files, standing },
+    what: 'undone',
+    askedBy: null,
+  } as never)
+  for (const text of [undone, landingWordsOf(standing)])
+    expect(text).toMatch(/not in their place any more.*by another name: src\/fee\.ts/u)
 })
 
 it('what came in at an end that was sent back, and what was taken out again, are writes; what did not come in is none', () => {

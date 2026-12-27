@@ -122,6 +122,16 @@ describe('what a person does', () => {
     expect(fake.standing(landing)).toMatchObject({ sorting: { kind: 'asked', session: 'ses_9' } })
   })
 
+  it('is out where a file it made has another name since, and names that file', async () => {
+    const { fake, landing } = landedOnce('at-once')
+    fake.renamedSince(landing, 'new.ts')
+    await fake.calls['undo-landing']({ ...at, landing, operation: 'op-1' })
+    const out = { kind: 'out', notThere: { count: 1, first: ['new.ts'] } }
+    expect(fake.standing(landing)).toMatchObject(out)
+    const listed = await fake.calls['list-landings']({ ...at, source: 'wsi_1' })
+    expect(listed).toMatchObject({ body: { landings: [{ standing: out }] } })
+  })
+
   it('discards a copy, brings it back, and goes on with it in another session', async () => {
     const { fake, copy } = landedOnce()
     const session = 'ses_9'

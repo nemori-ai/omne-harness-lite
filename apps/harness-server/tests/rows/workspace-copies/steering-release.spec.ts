@@ -1,9 +1,12 @@
 // @module-tag slow
 // An agent steers what its copy does, and whoever watches takes a landing out of the source again: on the release tree with a scripted model.
+import { renameSync } from 'node:fs'
+import { join } from 'node:path'
+import { userMessageId } from '@omne-harness/session-protocol'
 import { expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
 import { cliOk, command, plan, plannedStep, type PlannedCall } from '../../support/planned-model.ts'
-import { savedClients, tenantOf } from '../../support/protocol-clients.ts'
+import { savedClients, sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -11,8 +14,19 @@ import {
   textsOf,
   toolCallsByRequest,
 } from '../../support/release-tree.ts'
+import { treeOf } from '../media-intake/support.ts'
 import { settledWhen } from '../dispatch/release-support.ts'
-import { dispatcherIn, edit, newBase, read, registered, report, shopIn, textAt } from './lines.ts'
+import {
+  dispatcherIn,
+  edit,
+  newBase,
+  read,
+  registered,
+  report,
+  shopIn,
+  textAt,
+  write,
+} from './lines.ts'
 
 const STEP = '$step'
 /** The planned model, which names the last step it was shown where a plan leaves that open. */
@@ -43,12 +57,12 @@ it(
     const exit = await onReleaseTree(OPTIONS, async tree => {
       const shop = await registered(tree, root)
       const { begun, ended, parent } = await dispatcherIn(tree, shop)
-      const client = savedClients(tree.port, tree.home).workspace
+      const { workspace: client, session: sessions } = savedClients(tree.port, tree.home)
       const at = { tenant: tenantOf(savedTenant(tree.home)), workspace: shop.workspace }
 
       const { id, session } = await begun('fee', [
         [read(FILE)],
-        [edit(FILE, 'price', 'price + fee')],
+        [edit(FILE, 'price', 'price + fee'), write('src/rate.ts', 'rate\n')],
         [copies('put_off', { reason: 'waits for the interface' })],
         [report('half of it is done')],
       ])
@@ -99,12 +113,19 @@ it(
       const [landed] = await landings()
       expect(landed).toMatchObject({ kind: 'own', name: 'fee', standing: { kind: 'in' } })
       const { landing } = landed!
+      renameSync(join(root, 'src/rate.ts'), join(root, 'src/rates-of-may.ts'))
       const undo = { ...at, landing, operation: 'undo-once' }
       const rounds = [await ends(parent), await ends(session)]
       expect(await client['undo-landing'](undo)).toMatchObject({ outcome: 'succeeded' })
       expect(await client['undo-landing'](undo)).toMatchObject({ outcome: 'succeeded' })
-      await pollUntil('it to be out', landings, ([now]) => now?.standing.kind === 'out')
+      const [out] = await pollUntil(
+        'it to be out',
+        landings,
+        ([now]) => now?.standing.kind === 'out',
+      )
+      expect(out?.standing).toMatchObject({ notThere: { count: 1, first: ['src/rate.ts'] } })
       expect(textAt(root, FILE)).toBe('price\n')
+      expect(textAt(root, 'src/rates-of-may.ts')).toBe('rate\n')
       await pollUntil(
         'one round for it',
         () => ends(parent),
@@ -115,7 +136,43 @@ it(
           .filter(({ kind }) => kind === 'message.system_reminder')
           .map(({ payload }) => textsOf(payload).join('\n'))
           .filter(text => text.includes(TAKEN_OUT))
-      expect(await heard(parent)).toEqual([expect.stringContaining('do not bring it back')])
+      expect(await heard(parent)).toEqual([
+        expect.stringMatching(/by another name: src\/rate\.ts.*do not bring it back/su),
+      ])
+
+      const identity = JSON.stringify(['landing', shop.workspace, landing])
+      const pointing = async (input: string, at: string) => {
+        const text = { kind: 'text', id: 'b1', visibility: { toHuman: true, toModel: true } }
+        const mention = { source: 'workspace', identity: at, version: null, shown: '@fee' }
+        return sessions['send-input']({
+          tenant: tenantOf(savedTenant(tree.home)),
+          session: sessionRef(parent),
+          acceptId: `accept-${input}`,
+          inputId: input,
+          message: treeOf({
+            id: await userMessageId(input),
+            role: 'user',
+            blocks: [{ ...text, text: 'What is this?' }],
+          }),
+          mentions: [{ ...mention, by: 'person', at: null, drafted: false }],
+        } as unknown as Parameters<(typeof sessions)['send-input']>[0])
+      }
+      const roundsBefore = await ends(parent)
+      expect(await pointing('points', identity)).toMatchObject({ outcome: 'succeeded' })
+      await pollUntil(
+        'the round that was pointed at it',
+        () => ends(parent),
+        now => now > roundsBefore,
+      )
+      const said = (await historyOf(tree, parent)).findLast(({ kind }) => kind === 'message.user')
+      expect(textsOf(said?.payload).join('\n')).toMatch(
+        /一次合入："fee".*已经退回；它新建的 1 个文件/su,
+      )
+      const never = JSON.stringify(['landing', shop.workspace, 'landing-never'])
+      expect(await pointing('points-nowhere', never)).toMatchObject({
+        outcome: 'invalid',
+        body: { refused: { why: 'gone' } },
+      })
 
       expect(await told(parent, [copies('redo', { landing })])).toContain(
         '"stands":"in the source"',

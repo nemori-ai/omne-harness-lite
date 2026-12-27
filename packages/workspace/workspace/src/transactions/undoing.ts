@@ -97,7 +97,7 @@ export function askForUndoing(txn: WorkspaceTxn, command: AskToUndoCommand): Ask
 }
 
 export type UndoingEnd =
-  | Readonly<{ kind: 'moved' }>
+  | Readonly<{ kind: 'moved'; notThere?: FilesNamed }>
   | (Readonly<{ kind: 'entangled' }> & Pick<Tangle, 'with' | 'places' | 'seen'>)
   | Readonly<{ kind: 'stopped'; stop: LandingStop }>
 export type EndUndoingCommand = Readonly<{
@@ -199,9 +199,17 @@ export function endOfUndoing(
         }
       : null
     const { keptUntilMs } = kept
+    const { notThere } = end.kind === 'moved' ? end : {}
+    const now = {
+      by: kept.landing,
+      isOut: toward === 'out',
+      atMs,
+      keptUntilMs,
+      ...(notThere !== undefined && { notThere }),
+    }
     txn.updateLanding({
       ...root,
-      now: isMoved ? { by: kept.landing, isOut: toward === 'out', atMs, keptUntilMs } : root.now,
+      now: isMoved ? now : root.now,
       tangle: isMoved || isTangled ? tangle : root.tangle,
       couldNot: end.kind === 'stopped' && !isTangled ? { toward, atMs, why: end.stop } : null,
     })

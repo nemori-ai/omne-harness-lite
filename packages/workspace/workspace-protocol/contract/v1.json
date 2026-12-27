@@ -4,7 +4,7 @@
     "2": "sha256:42debe6ce600b86c8f5b3796cefa9d5ecc898f5efc04b5efee2631b0d7400188",
     "3": "sha256:aceba7ebe2ce757b980435bd4d07af1a6ee89f0a4d27ee4999b3b174a70720bc",
     "4": "sha256:140822a405cc9f526e2c13f16a2167d036ab0ceaffd90641ce28e0a0a3e75da0",
-    "5": "sha256:88fc6e973a7c225f2075614e64a2d6f87757e36da1353484a9c9bcfd9e4a96fd"
+    "5": "sha256:a4692a04d35a571d527c3c2727c28eb177d0447bf1d98106ba5026ce6e20da15"
   },
   "major": 1,
   "name": "workspace",
@@ -5142,6 +5142,27 @@
                                         ]
                                       }
                                     },
+                                    "notThere": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "count": {
+                                            "rule": {
+                                              "kind": "count"
+                                            }
+                                          },
+                                          "first": {
+                                            "rule": {
+                                              "item": {
+                                                "kind": "string"
+                                              },
+                                              "kind": "array"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      }
+                                    },
                                     "untilMs": {
                                       "rule": {
                                         "kind": "one-of",
@@ -6599,6 +6620,27 @@
                                         "values": [
                                           "out"
                                         ]
+                                      }
+                                    },
+                                    "notThere": {
+                                      "optional": true,
+                                      "rule": {
+                                        "fields": {
+                                          "count": {
+                                            "rule": {
+                                              "kind": "count"
+                                            }
+                                          },
+                                          "first": {
+                                            "rule": {
+                                              "item": {
+                                                "kind": "string"
+                                              },
+                                              "kind": "array"
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
                                       }
                                     },
                                     "untilMs": {
@@ -13148,6 +13190,27 @@
                                       ]
                                     }
                                   },
+                                  "notThere": {
+                                    "optional": true,
+                                    "rule": {
+                                      "fields": {
+                                        "count": {
+                                          "rule": {
+                                            "kind": "count"
+                                          }
+                                        },
+                                        "first": {
+                                          "rule": {
+                                            "item": {
+                                              "kind": "string"
+                                            },
+                                            "kind": "array"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    }
+                                  },
                                   "untilMs": {
                                     "rule": {
                                       "kind": "one-of",
@@ -14605,6 +14668,27 @@
                                       "values": [
                                         "out"
                                       ]
+                                    }
+                                  },
+                                  "notThere": {
+                                    "optional": true,
+                                    "rule": {
+                                      "fields": {
+                                        "count": {
+                                          "rule": {
+                                            "kind": "count"
+                                          }
+                                        },
+                                        "first": {
+                                          "rule": {
+                                            "item": {
+                                              "kind": "string"
+                                            },
+                                            "kind": "array"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
                                     }
                                   },
                                   "untilMs": {

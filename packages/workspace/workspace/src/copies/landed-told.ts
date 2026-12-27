@@ -60,7 +60,13 @@ async function standingTold(
   const isKept = kept > now() && (latest !== null || isLetGo !== true)
   const untilMs = isKept ? kept : null
   return latest?.isOut === true
-    ? { kind: 'out', atMs: latest.atMs, untilMs, couldNot }
+    ? {
+        kind: 'out',
+        atMs: latest.atMs,
+        untilMs,
+        couldNot,
+        ...(latest.notThere !== undefined && { notThere: latest.notThere }),
+      }
     : { kind: 'in', untilMs, couldNot }
 }
 

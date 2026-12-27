@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises'
+import { rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type {
@@ -169,6 +169,47 @@ describe('one that landed is taken out again', () => {
     await moved(id)
     expect((await standingOf(id)).kind).toBe('out')
   })
+
+  it('leaves a file it made that a person gave another name, and says which was not in its place', async () => {
+    const made = {
+      'src/fee.ts': 'fee\n',
+      'src/rate.ts': 'rate\n',
+      'src/cart.ts': withLine(2, 'fee'),
+    }
+    await put(fee.directory, made)
+    const id = await landed('fee')
+    await rename(join(root, 'src/fee.ts'), join(root, 'src/shipping.ts'))
+    await moved(id)
+    const files = await filesOf(root)
+    expect(files).toMatchObject({ 'src/shipping.ts': 'fee\n', 'src/cart.ts': CART })
+    expect(files).not.toHaveProperty(['src/rate.ts'])
+    expect(await standingOf(id)).toMatchObject({
+      kind: 'out',
+      notThere: { count: 1, first: ['src/fee.ts'] },
+    })
+    await moved(id, 'in')
+    expect(await standingOf(id)).not.toHaveProperty('notThere')
+    await moved(id)
+    expect(await standingOf(id)).toMatchObject({ notThere: { count: 1, first: ['src/fee.ts'] } })
+  })
+
+  it.each([2, 4, 6, 8])(
+    'says so as well after a stop at the effect number %i, and says it of nothing it took out itself',
+    async nth => {
+      await put(fee.directory, { 'src/fee.ts': 'fee\n', 'src/rate.ts': 'rate\n' })
+      const id = await landed('fee')
+      await rename(join(root, 'src/fee.ts'), join(root, 'src/shipping.ts'))
+      expect(await move(id)).toBe('accepted')
+      const dying = dyingAt(here, nth)
+      for (let step = 0; step < 30 && !dying.isDead(); step += 1)
+        if ((await dying.landings.step(at.instance)).kind === 'idle') break
+      await lines.work(at)
+      expect(await standingOf(id)).toMatchObject({
+        kind: 'out',
+        notThere: { count: 1, first: ['src/fee.ts'] },
+      })
+    },
+  )
 })
 
 describe('one that later changes hang together with', () => {

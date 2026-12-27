@@ -3,6 +3,7 @@ import {
   PERSON,
   type CheckpointId,
   type FileClash,
+  type FilesNamed,
   type InstanceId,
   type LandingStep,
   type LandingStop,
@@ -97,11 +98,31 @@ async function record(
 }
 
 /** A file that was given back in between is as it was, so it is none of them. */
-async function filesMoved({ checkpoints, work }: Undoing) {
+async function filesMoved({ checkpoints, work }: Undoing): Promise<ReadonlySet<RelativePath>> {
   const paths = new Set<RelativePath>()
   for (const { before, after } of work?.rounds ?? [])
     (await between(checkpoints, before, after)).forEach(({ path }) => paths.add(path))
-  return named([...paths])
+  return paths
+}
+
+/** Files it had made that were gone from their place before anything was taken out. Under which other name they are now is not guessed. */
+async function notThere(
+  { store }: Pick<LandingDeps, 'store'>,
+  { checkpoints, line, ask, of }: Undoing,
+  people: CheckpointId,
+  moved: ReadonlySet<RelativePath>,
+): Promise<Readonly<{ notThere?: FilesNamed }>> {
+  if (ask.toward !== 'out') return {}
+  const root = readIn(await store.landing(ask.root))
+  const { rounds } = root === null || root.isLetGo === true ? of : root
+  const made = new Set<RelativePath>()
+  for (const { before, after } of rounds)
+    for (const { path, from, to } of await between(checkpoints, before, after))
+      if (to === null) made.delete(path)
+      else if (from === null) made.add(path)
+  const states = await statesIn({ checkpoints, line }, people, [...made])
+  const gone = [...made].filter(path => states.get(path) === null && !moved.has(path))
+  return gone.length === 0 ? {} : { notThere: named(gone) }
 }
 
 /** Takes out of a source what one landing brought, or what taking one out took: from its last round back to the first, each merged into what is there now. So only what it brought goes, and all others wrote stays. */
@@ -147,8 +168,15 @@ export function createUndoing(
     return finish(after, { kind: 'stopped', stop: { kind: 'source-keeps-changing' } })
   }
 
-  async function finish(undoing: Undoing, end: UndoingEnd): Promise<LandingStep> {
-    await commits.endUndoing(undoing, end, await filesMoved(undoing))
+  async function finish(
+    undoing: Undoing,
+    end: UndoingEnd,
+    people = undoing.work?.people ?? null,
+  ): Promise<LandingStep> {
+    const moved = await filesMoved(undoing)
+    const left =
+      end.kind === 'moved' && people !== null ? await notThere(deps, undoing, people, moved) : {}
+    await commits.endUndoing(undoing, { ...end, ...left }, named([...moved]))
     return MORE
   }
 
@@ -168,7 +196,7 @@ export function createUndoing(
       return finish(undoing, { kind: 'entangled', ...tangle })
     }
     const files = await between(checkpoints, from, into)
-    if (files.length === 0) return finish(undoing, { kind: 'moved' })
+    if (files.length === 0) return finish(undoing, { kind: 'moved' }, people)
     const begun = await record(deps, commits, placed, { from, people, into }, files)
     remembered.begin(begun)
     return writeOn({ ...placed, work: begun }, signal)

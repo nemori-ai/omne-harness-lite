@@ -290,6 +290,12 @@ function commitsOf(world: World, moves: 'at-once' | 'held') {
   const done = new Map<string, Readonly<{ asked: string; answer: AnyAnswer }>>()
   const going = new Map<string, WorkspaceLandingStandingBody>()
   const hanging = new Map<string, Omit<Entangled, 'kind' | 'toward'>>()
+  const away = new Map<string, readonly string[]>()
+
+  function notThere(id: string) {
+    const first = away.get(id)
+    return first === undefined ? {} : { notThere: { count: first.length, first: [...first] } }
+  }
 
   function move(id: string, toward: 'out' | 'in') {
     const landing = world.landings.find(({ row }) => row.landing === id)
@@ -305,7 +311,7 @@ function commitsOf(world: World, moves: 'at-once' | 'held') {
       knot !== undefined
         ? { kind: 'entangled', toward, ...knot }
         : toward === 'out'
-          ? { kind: 'out', atMs: now(), untilMs }
+          ? { kind: 'out', atMs: now(), untilMs, ...notThere(id) }
           : { kind: 'in', untilMs }
     stand(id, moves === 'held' ? { kind: 'going', toward, waitsFor: null } : end)
     if (moves === 'held') going.set(id, end)
@@ -407,6 +413,8 @@ function commitsOf(world: World, moves: 'at-once' | 'held') {
     /** What came later hangs together with this one, so that its next move ends with somebody who sorts it out. */
     entangle: (landing: string, knot: Omit<Entangled, 'kind' | 'toward'>) =>
       void hanging.set(landing, knot),
+    /** Files it made that a person gave other names since: its next undoing leaves them, and says so. */
+    renamedSince: (landing: string, ...paths: readonly string[]) => void away.set(landing, paths),
     settle() {
       for (const [id, end] of going) stand(id, end)
       going.clear()
