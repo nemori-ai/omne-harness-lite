@@ -14,6 +14,7 @@ import {
   type GateRef,
   type ModelSelection,
   type NamedLoop,
+  type PermittedCall,
 } from '@omne-harness/dispatch-contract'
 import { INVALID, UNAVAILABLE, UNKNOWN, done, type Environment } from './answers.ts'
 import { dispatchIdOf } from './identity.ts'
@@ -169,6 +170,9 @@ const LACKS = {
   asks: 'a person is asked each time you do it yourself',
   denied: 'you may not do it yourself',
 } as const
+const SAID_ROOM = 200
+const said = ({ tool, command, params }: PermittedCall): string =>
+  `${tool} ${command} ${JSON.stringify(params).slice(0, SAID_ROOM)}`
 
 async function allowJudged(
   env: Environment,
@@ -183,8 +187,7 @@ async function allowJudged(
     const read = await env.permissions.standing(ctx, call)
     if (read.kind !== 'read') return null
     const { gate, stands } = read.value
-    if (stands !== 'allowed')
-      lacking.push(`${call.tool} ${call.command} ${JSON.stringify(call.params)}: ${LACKS[stands]}`)
+    if (stands !== 'allowed') lacking.push(`${said(call)}: ${LACKS[stands]}`)
     else if (gate !== null)
       gates.set(JSON.stringify([gate.capability, gate.key, gate.target]), gate)
   }
