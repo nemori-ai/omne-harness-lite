@@ -135,7 +135,7 @@ const reasonOf = (error: unknown): string =>
 
 /** What a drawing threw while it drew. */
 export type Thrown = Readonly<{ error: unknown }>
-const sameScope = (left: Scope, right: Scope): boolean =>
+const sameNames = (left: readonly string[], right: readonly string[]): boolean =>
   left.length === right.length && left.every((each, at) => each === right[at])
 type Withdrawing = Readonly<{ withdraw(owner: object): void }>
 
@@ -252,6 +252,8 @@ export abstract class ShellService extends Service implements ShellSlots {
   private drawings:
     | Readonly<{ registry: Registry; of: Map<string, StandingDrawing | undefined> }>
     | undefined
+  /** One object for as long as the same item stands: a host tells by it whether to draw anew. */
+  private readonly stood = new WeakMap<DrawingItem, StandingDrawing>()
 
   constructor(ctx: Context) {
     super(ctx, ShellService.provide)
@@ -601,7 +603,7 @@ export abstract class ShellService extends Service implements ShellSlots {
       stood => {
         const current = tenant()
         const plugin =
-          current !== undefined && current !== '' && sameScope(stood.scope, tenantScope(current))
+          current !== undefined && current !== '' && sameNames(stood.scope, tenantScope(current))
             ? guestPluginName(stood.by[0])
             : undefined
         return frame(
@@ -695,7 +697,7 @@ export abstract class ShellService extends Service implements ShellSlots {
     const stood = this.changes().standing.find(
       each => each.point === RENDER_POINT && each.key === part,
     )
-    if (stood === undefined || !sameScope(stood.scope, tenantScope(tenant))) return undefined
+    if (stood === undefined || !sameNames(stood.scope, tenantScope(tenant))) return undefined
     return guestPluginName(stood.by[0])
   }
 
@@ -705,7 +707,7 @@ export abstract class ShellService extends Service implements ShellSlots {
     const wanted = tenantScope(tenant)
     const matches = this.registry().placed.filter(
       each =>
-        each.point === point && each.key === key && each.id === id && sameScope(each.scope, wanted),
+        each.point === point && each.key === key && each.id === id && sameNames(each.scope, wanted),
     )
     return guestPluginName(matches.at(-1)?.instance.fiber)
   }
@@ -716,9 +718,18 @@ export abstract class ShellService extends Service implements ShellSlots {
     const known = JSON.stringify([point, key, asker])
     const { of } = this.drawings
     if (of.has(known)) return of.get(known)
-    const found = standingDrawing(registry, point, key, asker)
+    const found = this.asItStood(standingDrawing(registry, point, key, asker))
     of.set(known, found)
     return found
+  }
+
+  private asItStood(now: StandingDrawing | undefined): StandingDrawing | undefined {
+    if (now === undefined) return undefined
+    const was = this.stood.get(now.item)
+    if (was !== undefined && sameNames(was.scope, now.scope) && sameNames(was.by, now.by))
+      return was
+    this.stood.set(now.item, now)
+    return now
   }
 
   protected fallingBack<D>(
