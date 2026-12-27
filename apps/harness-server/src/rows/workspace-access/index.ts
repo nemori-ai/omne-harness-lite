@@ -24,6 +24,7 @@ import { workspaceStorageDomain } from '@omne-harness/workspace-local'
 import { tenantScope } from '../../entry/tenant-scope.ts'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
+import { sessionListChangesKey } from '../session-list-changes.ts'
 import { sessionCopiesKey } from '../workspace-copies/service.ts'
 import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
 
@@ -43,19 +44,25 @@ function copiesOf(ctx: Context): WorkspaceCopyFaces | null {
   return copies == null || lines === undefined ? null : { copies, lines }
 }
 
-/** Another process names no workspace of its commits, so whoever listens reads again after each. */
+/** Another process names no workspace of its commits, so whoever listens reads again after each. A copy is told of with the session that works in it, so what is told of a session as it is listed tells of its copy as well. */
 export function workspaceCopyChangesOf(ctx: Context): WorkspaceCopyChanges {
   const elsewhere = heardOnce(told => elsewhereOf(ctx, workspaceStorageDomain)(told))
+  const sessionsElsewhere = heardOnce(told => elsewhereOf(ctx)(told))
   return (tenant, workspace, listener) => {
     const news = ctx.get(workspaceCopiesKey, false)?.news
     const text = tenantCodec.encode(tenant)
     if (news === undefined || !text.ok) return undefined
-    return bothEnded(
+    const ofTenant = (of: string) => {
+      if (of === text.value) listener.changed()
+    }
+    const sessions = ctx.get(sessionListChangesKey, false)
+    const ends = [
       news.subscribe(workspace, listener.changed),
-      elsewhere(of => {
-        if (of === text.value) listener.changed()
-      }),
-    )
+      elsewhere(ofTenant),
+      sessionsElsewhere(ofTenant),
+      ...(sessions === undefined ? [] : [sessions.subscribe(text.value, listener)]),
+    ]
+    return () => ends.forEach(end => end())
   }
 }
 
