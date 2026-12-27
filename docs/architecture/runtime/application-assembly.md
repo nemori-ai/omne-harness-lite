@@ -810,7 +810,7 @@ flowchart LR
 | `model-tools-session` | 无 |
 | `system-extensions` | 无 |
 | `session-others-changed` | 无 |
-| `workspace-copies` | `known`（进程自己的／进程／—）；`hindered`（作业／系统／—）；`quiet`（活体／会话／—） |
+| `workspace-copies` | `known`（进程自己的／进程／—）；`hindered`（作业／系统／—）；`quiet`（活体／会话／—）；`ends`（活体／会话／—）；`running`（作业／会话／—）；`told`（活体／会话／—） |
 | `canvas` | 无 |
 | `session-canvas` | 无 |
 | `media-canvas` | 无 |

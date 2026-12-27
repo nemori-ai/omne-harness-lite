@@ -79,7 +79,7 @@ it('tells a line no more of another tenant than that somebody else was there', a
   const theirs = await here.build('theirs', [here.rootOf(at)], { by: BOB, name: '不该看见' })
   if (theirs.kind !== 'built') throw new Error(JSON.stringify(theirs))
   await put(theirs.roots[0]!.directory, { 'src/cart.ts': withLine(5, 'theirs') })
-  const asked = { pass: op('theirs'), about: '也不该看见', uncheckedFor: null }
+  const asked = { pass: op('theirs'), about: '也不该看见', run: 'theirs' }
   await here.service.finish(BOB, line('theirs'), asked)
   await lines.work(at)
   expect((await filesOf(root))['src/cart.ts']).toBe(withLine(5, 'theirs'))

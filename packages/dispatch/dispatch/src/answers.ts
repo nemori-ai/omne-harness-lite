@@ -9,6 +9,7 @@ import {
   type DispatchAuthority,
   type DispatchReports,
   type ModelChoices,
+  type OwnPermissions,
   type ReconcileHints,
 } from './ports.ts'
 import type { IsolationPorts } from './copies-port.ts'
@@ -29,6 +30,7 @@ export type DispatchingDependencies = Readonly<{
   copies: ContextCopies
   definitions: AgentDefinitions
   models: ModelChoices
+  permissions: OwnPermissions
   clock: Clock
   limits: DispatchLimits
   /** Called after a dispatch changed. Only a wake-up: the registry holds what is to be done. */

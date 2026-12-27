@@ -86,6 +86,19 @@ describe('the menu of the helper', () => {
     await expect.poll(() => heard.map(({ kind }) => kind)).toEqual(['here', 'lost'])
   })
 
+  it('is not idle while whoever started it is still about to ask', async () => {
+    const { guard, heard, asked } = world(WELL, { idleMs: 30, settleMs: 120 })
+    await guard.unbox('l1')
+    expect(asked).toEqual(['unbox "l1"'])
+    await expect.poll(() => heard.map(({ kind }) => kind)).toEqual(['here', 'lost'])
+  })
+
+  it('goes once nobody asked anything of the one that was started', async () => {
+    const { guard, heard } = world(WELL, { idleMs: 30, settleMs: 120 })
+    await guard.start()
+    await expect.poll(() => heard.map(({ kind }) => kind)).toEqual(['here', 'lost'])
+  })
+
   it('comes back at once where the last one left applications on the screen of the agents', async () => {
     const { guard, asked, starts, box } = world()
     await guard.start()

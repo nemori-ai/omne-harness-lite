@@ -56,7 +56,7 @@ export const computerSession = definePart({
 export const computerWindow = definePart({
   name: 'computer.session.window',
   label: '一扇窗',
-  summary: '窗口的名字，在谁手里，是不是派出的 agent 在用',
+  summary: '窗口的名字，在谁手里，派出的 agent 在用时它的名字',
   within: 'computer.session',
   depths: ['tokens', 'style'],
   when: 'agent 用着这台机器上的应用时',

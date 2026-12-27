@@ -13,7 +13,7 @@ let at: InstanceAt
 let fee: SmallShop['fee']
 let shop: SmallShop
 beforeEach(async () => {
-  shop = await smallShop({ checks: { check: async () => ({ kind: 'passed' }) } })
+  shop = await smallShop({ session: async () => ({ end: { kind: 'passed' } }) })
   ;({ here, lines, root, at, fee } = shop)
 })
 afterEach(() => here.clear())
@@ -28,6 +28,7 @@ async function untilNothingIsLeft(steps = 60) {
     const step = await landings.step(at.instance)
     if (step.kind === 'idle') return
     if (step.kind === 'hindered') here.clock.now += TERMS.awayMs
+    if (step.kind === 'waiting') await lines.answer(at)
   }
   throw new Error('the place is held for ever')
 }

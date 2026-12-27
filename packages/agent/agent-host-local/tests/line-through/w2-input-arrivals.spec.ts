@@ -23,7 +23,7 @@ it('puts what came from elsewhere into the very step it is asked for, once for e
         await w.until(async () =>
           ok(await w.probe.readWork(intakeAccess)).handed.some(input => input === 'from-elsewhere'),
         )
-        return true
+        return { isMore: true }
       },
     },
   })

@@ -684,11 +684,28 @@ const CALLS: Readonly<Record<string, readonly [readonly string[], Decode]>> = {
         : given
     },
   ],
-  sent: [
-    ['action'],
+  'member-asked': [
+    ['action', 'use', 'request'],
     (entry, call) => {
       const action = identity(decodeActionId, entry['action'], 'the action')
-      return 'ok' in action ? succeed({ kind: 'sent', call, action: action.ok }) : action
+      if (!('ok' in action)) return action
+      const use = oneOf(entry['use'], ['run', 'judge'] as const, 'what the member asks for')
+      if (!('ok' in use)) return use
+      const request = data(entry['request'], 'what the member has done')
+      if (!('ok' in request)) return request
+      const asked = { call, action: action.ok, use: use.ok, request: request.ok }
+      return succeed({ kind: 'member-asked', ...asked })
+    },
+  ],
+  sent: [
+    ['action', 'untilMs'],
+    (entry, call) => {
+      const action = identity(decodeActionId, entry['action'], 'the action')
+      if (!('ok' in action)) return action
+      const sent = { kind: 'sent', call, action: action.ok } as const
+      if (entry['untilMs'] === undefined) return succeed(sent)
+      const untilMs = whole(entry['untilMs'], 0, 'when it is taken back')
+      return 'ok' in untilMs ? succeed({ ...sent, untilMs: untilMs.ok }) : untilMs
     },
   ],
   slot: [

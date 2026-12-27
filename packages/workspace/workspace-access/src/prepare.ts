@@ -6,12 +6,18 @@ import {
   type TenantId,
 } from '@omne-harness/legal-identity'
 import type { InstanceAt, InstanceId, NotReached } from '@omne-harness/workspace-contract'
-import type { WorkspaceFaces, WorkspaceFileChanges, WorkspacePrincipals } from './ports.ts'
+import type {
+  WorkspaceCopyChanges,
+  WorkspaceFaces,
+  WorkspaceFileChanges,
+  WorkspacePrincipals,
+} from './ports.ts'
 
 export type WorkspaceContributionInput = Readonly<{
   principals: WorkspacePrincipals
   faces: () => WorkspaceFaces | undefined
   changes: WorkspaceFileChanges
+  copyChanges: WorkspaceCopyChanges
 }>
 
 export type Login = Parameters<WorkspacePrincipals['actingFor']>[0]

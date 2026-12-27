@@ -3,11 +3,11 @@ import type {
   LoginIdentity,
   Principal,
 } from '@omne-harness/access-cordis-contract'
-import type { LockAt, PersonUse } from '@omne-harness/computer-contract'
+import type { LockAt, PersonDesktop, PersonUse } from '@omne-harness/computer-contract'
 import type { ComputerProtocol } from '@omne-harness/computer-protocol'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { inputOf } from './inputs.ts'
-import type { DesktopPeople, HandoffCards, Reach, WindowSessions } from './ports.ts'
+import type { DesktopPeople, HandoffCards, Reach, WindowPlaces, WindowSessions } from './ports.ts'
 
 export const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
 export const DENIED = Object.freeze({ outcome: 'denied' as const })
@@ -49,6 +49,22 @@ export function undone<T>(reach: Reach<T>) {
   return foreign ? conflict('another-tenant') : UNAVAILABLE
 }
 
+/** Those whose session is told, each with it, and how many are of a session nobody can tell. */
+function listed(
+  all: PersonDesktop['windows'],
+  places: Extract<WindowPlaces, { kind: 'placed' }>['of'],
+) {
+  const placed = all.map(({ scope, ...window }) => ({ window, place: places.get(scope) }))
+  return {
+    windows: placed.flatMap(({ window, place }) => {
+      if (typeof place !== 'object') return []
+      const { session, title } = place
+      return [{ ...window, session, ...(title ? { agent: title } : {}) }]
+    }),
+    unplaced: placed.filter(({ place = 'unknown' }) => place === 'unknown').length,
+  }
+}
+
 export function windowOperations(input: WindowsInput): Pick<Operations, OfWindows> {
   async function changing(
     login: LoginIdentity,
@@ -78,12 +94,7 @@ export function windowOperations(input: WindowsInput): Pick<Operations, OfWindow
         .catch(() => undefined)
       if (places?.kind === 'denied') return DENIED
       if (places?.kind !== 'placed') return UNAVAILABLE
-      const windows = all.flatMap(({ scope, ...window }) => {
-        const place = places.of.get(scope)
-        return typeof place === 'object' ? [{ ...window, session: place.session }] : []
-      })
-      const unplaced = all.filter(({ scope }) => (places.of.get(scope) ?? 'unknown') === 'unknown')
-      return { outcome: 'succeeded', body: { locked, windows, unplaced: unplaced.length } }
+      return { outcome: 'succeeded', body: { locked, ...listed(all, places.of) } }
     },
     async 'read-window'(call, { tenant, window }) {
       const ready = await input.prepare(call.principal, tenant)

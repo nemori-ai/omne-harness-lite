@@ -143,7 +143,7 @@ function tellingOf(world: World) {
         changedAtMs: now(),
         directory: `/copies/${id}`,
         stage: { kind: 'working', notYet: null },
-        session: { session: `ses_${id}`, dispatchedBy: 'ses_1', isArchived: false },
+        session: { session: `ses_${id}`, dispatchedBy: 'ses_1', callId: null, isArchived: false },
         marks: [],
         ...given,
       })
@@ -153,7 +153,7 @@ function tellingOf(world: World) {
       given: Partial<Extract<WorkspaceCopyBody, { kind: 'another-participant' }>> = {},
     ): string {
       const id = given.copy ?? mint('wsc')
-      const at = { startedAtMs: now(), changedAtMs: now(), keptUntilMs: null }
+      const at = { startedAtMs: now(), changedAtMs: now(), keptUntilMs: null, mayDiscard: false }
       put({ kind: 'another-participant', copy: id, source, stage: 'working', ...at, ...given })
       return id
     },
@@ -360,7 +360,7 @@ function commitsOf(world: World, moves: 'at-once' | 'held') {
       if (copy.stage.kind === 'closed') return invalid('closed')
       change(id, {
         stage: { kind: 'working', notYet: null },
-        session: { session, dispatchedBy: null, isArchived: false },
+        session: { session, dispatchedBy: null, callId: null, isArchived: false },
       })
       return succeeded({})
     },

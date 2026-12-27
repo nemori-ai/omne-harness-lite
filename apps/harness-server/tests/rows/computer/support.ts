@@ -1,7 +1,7 @@
 import { appFacts, seen } from '@omne-harness/computer/testing'
 import { playedHelper } from '../../support/played-helper.ts'
 import { toolCallsByRequest, toolResults, type ReleaseTree } from '../../support/release-tree.ts'
-import { lastSpelledAt } from '../../support/tools-flow.ts'
+import { lastSpelledAt, recoveryOf, toolsCall } from '../../support/tools-flow.ts'
 import { answerCard, endedRuns, pendingCard } from '../authorization/release-flow-support.ts'
 import { noisePng } from '../media-access/support.ts'
 
@@ -14,7 +14,7 @@ export const WEB = {
 
 /** Each message names the calls of one round, as `DO [{"command":…,"params":…},…]`; they are made in one batch. */
 type Asked = Parameters<Parameters<typeof toolCallsByRequest>[0]>[0]
-const callsOf = ({ said }: Asked) => {
+const callsOf = ({ said }: Pick<Asked, 'said'>) => {
   const at = lastSpelledAt(said, /DO \[/u)
   if (said.slice(at + 1).some(each => each.from === 'tool')) return []
   const asked = /DO (\[.*\])/su.exec(said[at]?.text ?? '')
@@ -28,6 +28,19 @@ const callsOf = ({ said }: Asked) => {
   )
 }
 export const doing = toolCallsByRequest(callsOf)
+/** The same, also where the message is from another agent, and reading on what `Tools` answers is not over yet. */
+export const doingAsTold = toolCallsByRequest(asked => {
+  // A reminder may stand after the answers of the last calls.
+  const answers = asked.said.slice(asked.said.findLastIndex(each => each.from === 'assistant') + 1)
+  const next = answers.map(recoveryOf).find(each => each !== undefined)
+  if (next !== undefined) return [toolsCall(`read_${asked.said.length}`, next.command, next.params)]
+  const said = asked.said.map(each =>
+    /(?:Another agent dispatched one piece of work to you|^From session: )/mu.test(each.text)
+      ? { ...each, from: 'person' as const }
+      : each,
+  )
+  return callsOf({ said })
+})
 /** The same, writing down what each request says to the model. */
 export const doingAndHearing = (heard: string[]) =>
   toolCallsByRequest(asked => {

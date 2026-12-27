@@ -1,5 +1,5 @@
 import { callRef, type GoalHistory, type PortRead } from '@omne-harness/goal'
-import { tenantCodec } from '@omne-harness/legal-identity'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SessionCalls } from './ports.ts'
 import { entriesSince, type Placed } from './thread.ts'
 
@@ -13,6 +13,11 @@ export type MadeCall = Readonly<{ tool: string; arguments: unknown; result: stri
 /** What a tool call was, and the text of it a judging reads. The assembly answers it: it knows the tools of the release. */
 export type CallReading = Omit<ObservedCall, 'ref' | 'order'>
 export type DescribeCall = (call: MadeCall) => CallReading
+export type DescribeReminder = (text: string) => readonly CallReading[]
+export type HappenedSince = CallReading & Readonly<{ ref: string }>
+export type SinceTheLast = (
+  at: Readonly<{ tenant: TenantId; session: string }>,
+) => Promise<PortRead<readonly HappenedSince[]>>
 
 type Tagged = Readonly<{
   kind?: unknown
@@ -72,20 +77,21 @@ function answeredIn(blocks: readonly Block[]): Readonly<{ ref: string; result: s
   return { ref: head.callId, result: texts.join('\n') }
 }
 
-export function madeCalls(
-  entries: readonly unknown[],
-): readonly (MadeCall & Readonly<{ ref: string }>)[] {
+type Made = MadeCall & Readonly<{ ref: string }>
+
+function answersIn(entries: readonly unknown[]): readonly (Made | null)[] {
   const asked = new Map<string, Asked>()
-  const made: (MadeCall & { ref: string })[] = []
-  for (const entry of entries) {
+  return entries.map(entry => {
     const blocks = blocksOf(entry)
     for (const call of askedIn(blocks)) asked.set(call.ref, call)
     const answer = answeredIn(blocks)
     const call = answer === null ? undefined : asked.get(answer.ref)
-    if (answer !== null && call !== undefined) made.push({ ...call, result: answer.result })
-  }
-  return made
+    return answer === null || call === undefined ? null : { ...call, result: answer.result }
+  })
 }
+
+export const madeCalls = (entries: readonly unknown[]): readonly Made[] =>
+  answersIn(entries).filter(made => made !== null)
 
 /** What the agent said in the last of these entries it wrote, when it asked for no tool there; null otherwise. */
 export function lastSaid(entries: readonly unknown[]): string | null {
@@ -101,21 +107,46 @@ export function lastSaid(entries: readonly unknown[]): string | null {
   return said === '' ? null : said
 }
 
-/** The calls of a history that is read by its segments: a provider may use the id of a call again in another one. */
-function callsIn(entries: readonly Placed[], describe: DescribeCall): readonly ObservedCall[] {
-  const segments = Map.groupBy(entries, ({ segment }) => segment)
-  return [...segments]
-    .flatMap(([segment, part]) =>
-      madeCalls(part.map(({ entry }) => entry)).map(({ ref, ...call }) => ({
-        ref: callRef(segment, ref),
-        ...describe(call),
-      })),
-    )
-    .map((call, order) => ({ ...call, order }))
+export type Describing = Readonly<{ ofCall: DescribeCall; ofReminder?: DescribeReminder }>
+type Reading = Omit<ObservedCall, 'order'>
+
+/** Where a reminder stands among the calls is where the files were written, as far as the session knows. */
+function toldIn(entry: unknown, segment: number, reminder: DescribeReminder): readonly Reading[] {
+  const { id, payload } = (entry as (Entry & { id?: unknown }) | null) ?? {}
+  if (payload?.message?.role !== 'system_reminder') return []
+  const text = blocksOf(entry).flatMap(block =>
+    typeof block.text === 'string' ? [block.text] : [],
+  )
+  return reminder(text.join('\n')).map((reading, index) => ({
+    ref: callRef(segment, `${String(id)}/${String(index)}`),
+    ...reading,
+  }))
 }
 
-/** The tool calls of a session since a goal was set, read from its history and described by the assembly. */
-export function createGoalHistory(calls: SessionCalls, describe: DescribeCall): GoalHistory {
+/** The calls of a history that is read by its segments: a provider may use the id of a call again in another one. */
+function callsIn(
+  entries: readonly Placed[],
+  { ofCall, ofReminder = () => [] }: Describing,
+  since: readonly HappenedSince[],
+): readonly ObservedCall[] {
+  const segments = Map.groupBy(entries, ({ segment }) => segment)
+  const read = [...segments].flatMap(([segment, part]) => {
+    const answers = answersIn(part.map(({ entry }) => entry))
+    return part.flatMap(({ entry }, index) => {
+      const answered = answers[index] ?? null
+      if (answered === null) return toldIn(entry, segment, ofReminder)
+      const { ref, ...call } = answered
+      return [{ ref: callRef(segment, ref), ...ofCall(call) }]
+    })
+  })
+  return [...read, ...since].map((reading, order) => ({ ...reading, order }))
+}
+
+export function createGoalHistory(
+  calls: SessionCalls,
+  describing: Describing,
+  sinceTheLast: SinceTheLast = async () => ({ kind: 'read', value: [] }),
+): GoalHistory {
   async function read<T>(
     [tenant, session, since]: Parameters<GoalHistory['calls']>,
     none: T,
@@ -129,7 +160,14 @@ export function createGoalHistory(calls: SessionCalls, describe: DescribeCall): 
   }
 
   return {
-    calls: (...at) => read(at, [], entries => callsIn(entries, describe)),
+    async calls(...at) {
+      const legal = tenantCodec.parse(at[0])
+      const since = legal.ok
+        ? await sinceTheLast({ tenant: legal.value, session: at[1] }).catch(() => UNAVAILABLE)
+        : ({ kind: 'read', value: [] } as const)
+      if (since.kind !== 'read') return UNAVAILABLE
+      return read(at, [], entries => callsIn(entries, describing, since.value))
+    },
     said: (...at) =>
       read<string | null>(at, null, entries => {
         const current = entries.at(-1)?.segment

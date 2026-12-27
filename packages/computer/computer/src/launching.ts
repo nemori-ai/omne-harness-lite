@@ -15,6 +15,7 @@ export type Taken = Readonly<{
 }>
 
 const FILE_LOOK_MS = 200
+const STANDS_MS = 1_000
 const NOT_STARTED: Readonly<Record<NotStarted | 'changed', Refusal>> = {
   'person-here': { why: 'person-here' },
   locked: { why: 'locked', what: 'all' },
@@ -22,6 +23,14 @@ const NOT_STARTED: Readonly<Record<NotStarted | 'changed', Refusal>> = {
   failed: { why: 'no-window' },
   changed: { why: 'no-such-file' },
 }
+
+function onlyNew(windows: readonly SeenWindow[], old: ReadonlySet<string>) {
+  const [one, ...more] = windows.filter(({ id }) => !old.has(id))
+  return more.length === 0 ? one : undefined
+}
+// Those there before never said what they show: neither will a new one.
+const isMute = (windows: readonly SeenWindow[], old: ReadonlySet<string>) =>
+  old.size > 0 && windows.every(({ document }) => document === null)
 
 /** Brings an application to where it can be worked in. */
 export class Launching {
@@ -100,15 +109,18 @@ export class Launching {
   private async shown(run: string, path: string, old: ReadonlySet<string>, call: Call) {
     const { eyes, timers, policy } = this.parts
     const until = timers.now() + policy.fileMs
+    let stands: Readonly<{ id: string | undefined; since: number }> = { id: undefined, since: 0 }
     for (;;) {
       const windows = await eyes.windows(run)
       const all = typeof windows === 'string' ? [] : windows
       const shows = all.find(({ document }) => document === path)
       if (shows !== undefined) return shows
-      if (timers.now() >= until || this.parts.stopped(call) !== undefined) {
-        const [one, ...more] = all.filter(({ id }) => !old.has(id))
-        return more.length === 0 ? one : undefined
-      }
+      const lone = onlyNew(all, old)
+      const now = timers.now()
+      if (now >= until || this.parts.stopped(call) !== undefined) return lone
+      const id = isMute(all, old) ? lone?.id : undefined
+      if (id !== stands.id) stands = { id, since: now }
+      else if (id !== undefined && now - stands.since >= STANDS_MS) return lone
       await new Promise<void>(done => void timers.after(FILE_LOOK_MS, done))
     }
   }

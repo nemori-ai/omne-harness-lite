@@ -2,6 +2,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import type {
+  WorkspaceCopyChanges,
+  WorkspaceCopyFaces,
   WorkspaceFaces,
   WorkspaceFileChanges,
   WorkspacePrincipals,
@@ -12,6 +14,7 @@ import {
   workspaceCatalogKey,
   workspaceContentsKey,
   workspaceConventionsKey,
+  workspaceCopiesKey,
   workspaceInstancesKey,
   workspaceGovernanceKey,
 } from '@omne-harness/workspace-cordis-contract/cordis'
@@ -21,6 +24,7 @@ import { workspaceStorageDomain } from '@omne-harness/workspace-local'
 import { tenantScope } from '../../entry/tenant-scope.ts'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
+import { sessionCopiesKey } from '../workspace-copies/service.ts'
 import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
 
 function principalsOf(ctx: Context): WorkspacePrincipals {
@@ -30,6 +34,28 @@ function principalsOf(ctx: Context): WorkspacePrincipals {
       const issued = await actForMember(login, tenant)
       return issued.outcome === 'issued' ? { ok: issued.principal } : { refused: issued.outcome }
     },
+  }
+}
+
+function copiesOf(ctx: Context): WorkspaceCopyFaces | null {
+  const copies = ctx.get(workspaceCopiesKey, false)
+  const lines = ctx.get(sessionCopiesKey, false)?.lines
+  return copies == null || lines === undefined ? null : { copies, lines }
+}
+
+/** Another process names no workspace of its commits, so whoever listens reads again after each. */
+export function workspaceCopyChangesOf(ctx: Context): WorkspaceCopyChanges {
+  const elsewhere = heardOnce(told => elsewhereOf(ctx, workspaceStorageDomain)(told))
+  return (tenant, workspace, listener) => {
+    const news = ctx.get(workspaceCopiesKey, false)?.news
+    const text = tenantCodec.encode(tenant)
+    if (news === undefined || !text.ok) return undefined
+    return bothEnded(
+      news.subscribe(workspace, listener.changed),
+      elsewhere(of => {
+        if (of === text.value) listener.changed()
+      }),
+    )
   }
 }
 
@@ -45,7 +71,15 @@ function facesOf(ctx: Context): WorkspaceFaces | undefined {
     files === undefined ||
     conventions === undefined
     ? undefined
-    : { governance, instances, catalog, files, record: files.changes, conventions }
+    : {
+        governance,
+        instances,
+        catalog,
+        files,
+        record: files.changes,
+        conventions,
+        copies: copiesOf(ctx),
+      }
 }
 
 /** What a convention is taken for is read with the files, so its change is told as theirs. */
@@ -99,6 +133,7 @@ const plugin = createWorkspaceAccessPlugin({
   principals: principalsOf,
   faces: facesOf,
   changes: workspaceFileChangesOf,
+  copyChanges: workspaceCopyChangesOf,
 })
 
 export const workspaceAccessRow = defineRow({

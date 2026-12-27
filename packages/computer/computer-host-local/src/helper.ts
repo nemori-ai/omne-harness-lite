@@ -177,7 +177,7 @@ export class Helper {
     return this.line?.gone === false
   }
   async begin(): Promise<void> {
-    if (!this.here) await this.started()
+    if (!this.here) this.rest(await this.started())
   }
   keep(kept: boolean): void {
     this.kept = kept
@@ -185,8 +185,8 @@ export class Helper {
   }
 
   async ask(what: string, input: object, waitMs: number): Promise<Heard> {
-    clearTimeout(this.idle)
     const line = this.line?.gone === false ? this.line : await this.started()
+    clearTimeout(this.idle)
     try {
       return await line.ask(what, input, waitMs)
     } finally {
@@ -196,7 +196,7 @@ export class Helper {
 
   private rest(line: Line): void {
     clearTimeout(this.idle)
-    if (line.busy || line.gone || this.kept) return
+    if (this.starting !== undefined || line.busy || line.gone || this.kept) return
     const { idleMs = DEFAULT_IDLE_MS } = this.options
     this.idle = setTimeout(() => {
       this.sentAway = true

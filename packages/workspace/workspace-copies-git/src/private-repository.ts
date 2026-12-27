@@ -1,3 +1,4 @@
+import { because } from '@omne-harness/workspace-contract'
 import { createHash, randomUUID } from 'node:crypto'
 import { lstat, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -175,7 +176,7 @@ export function textOf(bytes: Buffer): string {
   const text = bytes.toString('utf8')
   if (Buffer.from(text, 'utf8').equals(bytes)) return text
   const at = text.split('\0').find(line => line.includes('\uFFFD'))
-  throw unsupported(`a file name is not UTF-8 text: ${at ?? '?'}`)
+  throw unsupported(because('name-not-text', at ?? '?'))
 }
 
 /** Without parents: only a commit can be the base of a merge in every git that will do. */

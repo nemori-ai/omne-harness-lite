@@ -220,7 +220,7 @@ export const dispatchExecutor = dispatchingExecutor<Args>({
   closed: DISPATCH_CLOSED_RESULT,
   request({ params }, call) {
     const { mode, agent, instruction, expectation, loop, shape, model, effort } = params
-    const { name, isolated } = params
+    const { name, isolated, allow } = params
     return {
       mode,
       ...(agent === undefined ? {} : { agent }),
@@ -233,6 +233,7 @@ export const dispatchExecutor = dispatchingExecutor<Args>({
       ...(effort === undefined ? {} : { effort }),
       ...(name === undefined ? {} : { name }),
       ...(isolated === undefined ? {} : { isolated }),
+      ...(allow === undefined ? {} : { allow }),
     }
   },
 })

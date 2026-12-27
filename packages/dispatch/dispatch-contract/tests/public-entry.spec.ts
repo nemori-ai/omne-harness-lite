@@ -5,6 +5,7 @@ const rootEntry = await import('@omne-harness/dispatch-contract')
 it('exports the values, the table of transitions, the pure decisions and the request schemas', () => {
   const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
+    'ALLOW_CEILING',
     'DISPATCH_MODES',
     'DISPATCH_STATES',
     'MESSAGE_MEDIA_CEILING',
@@ -26,6 +27,7 @@ it('exports the values, the table of transitions, the pure decisions and the req
     'dispatchSchema',
     'effortSchema',
     'failureSchema',
+    'gateRefSchema',
     'inputMisfit',
     'inputShapeDefect',
     'instantSchema',
@@ -44,6 +46,7 @@ it('exports the values, the table of transitions, the pure decisions and the req
     'namingRefusal',
     'noticeDue',
     'noticeSchema',
+    'permittedCallSchema',
     'reportMisfit',
     'reportSchema',
     'reportShapeDefect',

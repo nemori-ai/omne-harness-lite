@@ -7,8 +7,10 @@ import type {
   WorkInHand,
 } from './copy-txn.ts'
 import type { StoreAnswer, StoreRead } from './store.ts'
+import type * as back from './transactions/coming-back.ts'
 import type * as copies from './transactions/copies.ts'
 import type * as landing from './transactions/landing.ts'
+import type * as undoing from './transactions/undoing.ts'
 
 /** Every script on copies and landings by its name: what it takes and what it answers. */
 export type CopyScripts = Readonly<{
@@ -17,22 +19,32 @@ export type CopyScripts = Readonly<{
   'close-copy': [copies.CloseCopyCommand, copies.CloseCopyResult]
   'copy-last': [copies.LastOfCopyCommand, copies.CopyClearedResult]
   'copy-cleared': [copies.CopyClearedCommand, copies.CopyClearedResult]
-  'change-base': [copies.ChangeBaseCommand, copies.ChangeBaseResult]
+  'copy-going': [copies.CopyClearedCommand, ReturnType<typeof copies.goingCopy>]
+  'bring-back': [back.BringBackCommand, back.BringBackResult]
+  'came-back': [back.CameBackCommand, ReturnType<typeof back.cameBack>]
+  'go-back': [back.GoBackCommand, ReturnType<typeof back.goBack>]
+  'continue-copy': [back.ContinueCopyCommand, ReturnType<typeof back.continueCopy>]
+  'take-in': [copies.TakeInCommand, copies.TakeInResult]
+  'took-in': [copies.TookInCommand, ReturnType<typeof copies.tookIn>]
   'ask-to-land': [landing.AskToLandCommand, landing.AskToLandResult]
   'call-away': [landing.CallAwayCommand, ReturnType<typeof landing.callAway>]
   'next-turn': [landing.NextTurnCommand, landing.NextTurnResult]
   'holds-let-go': [landing.HoldsLetGoCommand, landing.Acted]
-  'wait-for-session': [landing.WaitForSessionCommand, landing.Acted | landing.NotInPlace]
+  'want-check': [landing.WantCheckCommand, landing.Acted | landing.NotInPlace]
+  'check-ended': [landing.CheckEndedCommand, Readonly<{ kind: 'taken' | 'not-wanted' }>]
   'note-taking': [landing.NoteTakingCommand, landing.Acted | landing.NotInPlace]
   'taken-in': [landing.TakenInCommand, landing.Acted | landing.NotInPlace]
   'record-work': [landing.RecordWorkCommand, landing.Acted | landing.NotInPlace]
   'note-work': [landing.NoteWorkCommand, landing.Acted | landing.NotInPlace]
+  'say-of-landing': [landing.SayOfLandingCommand, ReturnType<typeof landing.sayOfLanding>]
   'send-back': [landing.SendBackCommand, landing.SendBackResult]
   'end-landing': [landing.EndLandingCommand, landing.EndLandingResult]
-  'ask-to-undo': [landing.AskToUndoCommand, landing.AskToUndoResult]
-  'end-undoing': [landing.EndUndoingCommand, landing.EndLandingResult]
+  'ask-to-undo': [undoing.AskToUndoCommand, undoing.AskToUndoResult]
+  'end-undoing': [undoing.EndUndoingCommand, undoing.EndUndoingResult]
+  sorting: [undoing.SortingCommand, ReturnType<typeof undoing.noteSorting>]
   'let-go': [copies.LetGoCommand, landing.Acted]
-  'telling-taken': [Readonly<{ telling: string }>, landing.Acted]
+  'sort-out': [undoing.SortOutCommand, undoing.SortOutResult]
+  'word-taken': [undoing.WordTakenCommand, landing.Acted]
 }>
 export type CopyScriptName = keyof CopyScripts
 
@@ -73,5 +85,6 @@ export interface CopyRecords {
   landing(landing: string): Promise<StoreRead<LandingRecord | null>>
   keptOver(atMs: number, limit: number): Promise<StoreRead<KeptOver>>
   landingsDue(atMs: number, limit: number): Promise<StoreRead<LandingsDue>>
+  landingsSorted(tenant: string, line: string): Promise<StoreRead<readonly LandingRecord[]>>
   tellingsOwed(limit: number): Promise<StoreRead<readonly OwedTelling[]>>
 }

@@ -142,7 +142,7 @@ export function threadWorld(pageSize = 4) {
 
   const store = createMemoryGoalStore()
   const [decisions, examining, cards] = [fakeDecisions(), fakeExamining(), fakeCards()]
-  const history: GoalHistory = createGoalHistory(calls, describe)
+  const history: GoalHistory = createGoalHistory(calls, { ofCall: describe })
   let tick = 0
   const goals = createGoals({
     store,

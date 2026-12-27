@@ -1,4 +1,4 @@
-import type { Json, OperationKind, Reason } from '@omne-harness/workspace-contract'
+import type { CopyInTheWay, Json, OperationKind, Reason } from '@omne-harness/workspace-contract'
 import type { WorkspaceTxn } from '../txn.ts'
 
 /** What every command with an effect carries: whose it is, its name, and a digest of its input. */
@@ -8,7 +8,7 @@ export type Named = Readonly<{ tenant: string; operation: string; digest: string
 export type ScriptResult<T extends Json> =
   | Readonly<{ kind: 'done'; value: T; changed: boolean }>
   | Readonly<{ kind: 'not-permitted' }>
-  | Readonly<{ kind: 'not-performed'; reason: Reason }>
+  | Readonly<{ kind: 'not-performed'; reason: Reason; copies?: readonly CopyInTheWay[] }>
   | Readonly<{ kind: 'conflict' }>
 
 /** The facts the caller decided on have changed since it read them. The caller reads and decides again. */

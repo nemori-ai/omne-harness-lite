@@ -258,6 +258,13 @@ declare const windowView: {
                 readonly kind: 'session';
             };
         };
+        readonly agent: {
+            readonly rule: {
+                readonly kind: 'text';
+            };
+            readonly optional: true;
+            readonly since: 4;
+        };
         readonly busy: {
             rule: {
                 readonly kind: 'boolean';
@@ -368,6 +375,13 @@ declare const windows: {
                             readonly rule: {
                                 readonly kind: 'session';
                             };
+                        };
+                        readonly agent: {
+                            readonly rule: {
+                                readonly kind: 'text';
+                            };
+                            readonly optional: true;
+                            readonly since: 4;
                         };
                         readonly busy: {
                             rule: {
@@ -1050,6 +1064,7 @@ export declare const computerProtocol: {
                     readonly locked: boolean;
                     readonly unplaced: number;
                     readonly windows: readonly {
+                        readonly agent?: string;
                         readonly app: {
                             readonly locked: boolean;
                             readonly name: string;
@@ -1087,6 +1102,7 @@ export declare const computerProtocol: {
         readonly 'read-window': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly agent?: string;
                     readonly app: {
                         readonly locked: boolean;
                         readonly name: string;

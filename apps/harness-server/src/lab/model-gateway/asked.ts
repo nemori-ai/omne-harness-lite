@@ -114,6 +114,8 @@ const REMINDERS = [
   'Files you read or changed in this session were changed by others since.',
   'A compaction of this conversation was asked for.',
   'Your changes are not in the source yet: ',
+  'The source changed where you changed it too: ',
+  'What landed in the source was changed: ',
   'Your changes were not taken into the source: ',
 ]
 const TAGGED = /^<system-reminder>\n([\s\S]*)\n<\/system-reminder>$/u

@@ -474,9 +474,19 @@ export type DeclarationChange =
       value: DurableEvidence
       basis: DurableEvidence
     }>
+export type CarriedPermission = Readonly<{
+  capabilityId: string
+  enforcementKey: string
+  target?: string
+}>
 export type Relation =
   | Readonly<{ kind: 'main' }>
-  | Readonly<{ kind: 'child'; parent: SessionId; basis: DurableEvidence }>
+  | Readonly<{
+      kind: 'child'
+      parent: SessionId
+      basis: DurableEvidence
+      carried?: readonly CarriedPermission[]
+    }>
   | Readonly<{ kind: 'handoff'; origin: SessionId; basis: DurableEvidence }>
 export type Attendance = 'attended' | 'unattended'
 

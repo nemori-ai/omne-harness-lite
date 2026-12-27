@@ -12,13 +12,14 @@ import {
 } from '@omne-harness/workspace-contract'
 import { Hindered, kept } from '../copies/trouble.ts'
 import type { AsideKept, WorkInHand } from '../copy-txn.ts'
-import { recordSide, type Landing, type LandingDeps } from './dependencies.ts'
+import type { Place } from '../copies/places.ts'
+import { recordSide, type LandingDeps, type Placing } from './dependencies.ts'
 import { fileWriterIn, type FileCame } from './file-writing.ts'
 import { asideSince, theirsAside } from './put-aside.ts'
 import { composed, placed, statesIn, type RoundAhead, type Trees } from './rounds.ts'
 import { between, eachContent, stateOf } from './trees.ts'
 
-export type Writing = Landing & Readonly<{ work: WorkInHand }>
+export type Writing = Placing & Readonly<{ source: Place; work: WorkInHand }>
 type AsideNoted = Pick<WorkInHand, 'aside' | 'lookedAt'>
 export type RoundDone = AsideNoted & Readonly<{ work: LandingWork; stop: LandingStop | null }>
 

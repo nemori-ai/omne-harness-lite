@@ -19,15 +19,19 @@ export function given<T extends { kind: string }>(answer: T): Given<T> {
 }
 const has = (file: string, text: string) => existsSync(file) && readFileSync(file, 'utf8') === text
 /** Whether a file comes to hold a text within some seconds. */
-export async function comesToHold(file: string, text: string): Promise<boolean> {
+/** Whether it comes to be so within a time that is also enough for a slow machine. */
+export async function comesTo(isSo: () => boolean | Promise<boolean>): Promise<boolean> {
   return expect
-    .poll(() => has(file, text), { timeout: 3_000 })
+    .poll(isSo, { timeout: 3_000 })
     .toBe(true)
     .then(
       () => true,
       () => false,
     )
 }
+
+export const comesToHold = (file: string, text: string): Promise<boolean> =>
+  comesTo(() => has(file, text))
 
 /** Asked again while the window is on its way from one screen to the next, which takes a moment. */
 async function there<T extends { kind: string }>(ask: () => Promise<T>): Promise<Given<T>> {
@@ -131,6 +135,8 @@ export type Typed = Readonly<{
   why: string
   /** How many they went to. */
   desktops: number
+  /** The longest it took from asking for the other desktop until their window stood there and had the keyboard. */
+  slowestTurnMs: number
   /** Of what was typed, by an input method and in another application of theirs. */
   chosen: number
   elsewhere: number
@@ -207,7 +213,7 @@ export async function trials(
   return { came, seen, person }
 }
 /** Nothing of it was before the person, and nothing of theirs was moved. */
-export const UNSEEN = { shown: [], windowsMoved: 0, displaysMoved: false }
+export const UNSEEN = { shown: [], windowsMoved: 0, displaysMoved: [] }
 /** An application may take the front for itself, and is out of it again before a person could tell. */
 export const longestInFront = ({ msInFront }: Exposure): number =>
   Math.max(0, ...Object.values(msInFront))

@@ -114,16 +114,17 @@ export function loopToolCall(
   request: LoopData,
 ): LoopToolCall | null {
   const asked = askedTool(call, target, request)
-  if (asked === null) return null
-  return {
-    original: {
-      kind: 'tool_call',
-      id: `loop-call-${call}` as BlockId,
-      visibility: { toHuman: false, toModel: false },
-      callId: `loop-call-${call}`,
-      name: asked.tool,
-      arguments: treeOf(asked.arguments),
-    },
-    effectiveArguments: JSON.stringify(asked.arguments),
-  }
+  return asked === null ? null : ownToolCall(`loop-call-${call}`, asked.tool, asked.arguments)
 }
+
+export const ownToolCall = (id: string, tool: string, given: LoopData): LoopToolCall => ({
+  original: {
+    kind: 'tool_call',
+    id: id as BlockId,
+    visibility: { toHuman: false, toModel: false },
+    callId: id,
+    name: tool,
+    arguments: treeOf(given),
+  },
+  effectiveArguments: JSON.stringify(given),
+})

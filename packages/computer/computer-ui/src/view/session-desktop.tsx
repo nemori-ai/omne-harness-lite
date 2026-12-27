@@ -16,7 +16,7 @@ import {
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { ComputerClient } from '../model/client.ts'
-import { sent, windowsRead, WINDOWS } from '../model/windows.ts'
+import { agentOf, sent, windowsRead, WINDOWS } from '../model/windows.ts'
 import { computerSession } from '../parts.ts'
 import { LiveWindow } from './live-window.tsx'
 import { WindowStrip } from './window-strip.tsx'
@@ -105,6 +105,7 @@ function Windows({
         client={client}
         tenant={tenant}
         view={shown}
+        agent={agentOf(shown, session)}
         allLocked={locked}
         onTurned={(turn, answer) => {
           // They may have gone to another window while they waited for the answer.

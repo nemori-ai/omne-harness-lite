@@ -29,6 +29,7 @@ async function mount(present: boolean) {
     },
     faces: () => (present ? w.real : undefined),
     changes: () => ({ subscribe: () => undefined }),
+    copyChanges: () => () => undefined,
   })
   await root.plugin(plugin)
   const registry = root.get('accessRegistry') as unknown as RecordingRegistry
@@ -75,6 +76,7 @@ it('waits for the access registry before it mounts anything', async () => {
     principals: () => ({ actingFor: async () => ({ ok: {} as never }) }),
     faces: () => w.real,
     changes: () => ({ subscribe: () => undefined }),
+    copyChanges: () => () => undefined,
   })
   expect(plugin.inject).toEqual(['accessRegistry'])
   root.plugin(plugin)

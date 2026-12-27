@@ -4,6 +4,7 @@ import {
   reason,
   standingOf,
   type CheckpointId,
+  type ClashMet,
   type CopyFacts,
   type CopyOrigin,
   type CopyRefusal,
@@ -12,11 +13,29 @@ import {
   type InstanceId,
   type Json,
   type LandingId,
+  type OperationId,
+  type OperationKind,
 } from '@omne-harness/workspace-contract'
-import { landingDueMs, type CopyRecord } from '../copy-txn.ts'
+import { landingDueMs, withTaken, type CopyRecord, type Taking } from '../copy-txn.ts'
 import type { WorkspaceTxn } from '../txn.ts'
 import { putStandingOf, withoutCopy } from './landing-standing.ts'
 import { once, type Named, type ScriptResult } from './script.ts'
+
+export function noteOperation(
+  txn: WorkspaceTxn,
+  {
+    operation,
+    ...of
+  }: Readonly<{
+    tenant: string
+    operation: OperationId | null
+    kind: OperationKind
+    digest: string
+  }>,
+): void {
+  if (operation === null || txn.operation(of.tenant, operation) !== null) return
+  txn.insertOperation({ ...of, operation, value: null })
+}
 
 export type BeginCopyCommand = Named &
   Readonly<{
@@ -56,6 +75,18 @@ export function beginCopy(txn: WorkspaceTxn, command: BeginCopyCommand): BeginCo
       last: null,
       changedAtMs: atMs,
       isCleared: false,
+      more: {
+        startedAtMs: atMs,
+        prepared: null,
+        clash: null,
+        taking: null,
+        said: null,
+        wentBack: null,
+        goingAtMs: null,
+        backAtMs: null,
+        settling: [],
+        marks: [],
+      },
     })
     return { kind: 'done', value: { copy }, changed: true }
   })
@@ -102,6 +133,7 @@ export type CloseCopyCommand = Readonly<{
   last: CheckpointId | null
   why: CopyWhy
   keepMs: number
+  operation: OperationId | null
   /** Closed only as it was when it was looked at; null: however it is. */
   asOfMs: number | null
   atMs: number
@@ -112,20 +144,25 @@ export type CloseCopyResult =
   | Readonly<{ kind: 'changed-since' }>
   | Readonly<{ kind: 'refused'; reason: CopyRefusal }>
 
-const factsAt = (atMs: number, keepMs: number): CopyFacts => ({
+export const factsAt = (atMs: number, keepMs: number): CopyFacts => ({
   hasChanges: false,
   hasMarkers: false,
   nowMs: atMs,
   keepMs,
 })
 
-function mayGovern(txn: WorkspaceTxn, record: CopyRecord, tenant: string): boolean {
-  const standing = standingOf(txn.relation(record.workspace, tenant))
+export function maySteer(
+  relation: Parameters<typeof standingOf>[0],
+  { origin }: Pick<CopyRecord, 'origin'>,
+  tenant: string,
+): boolean {
+  const standing = standingOf(relation)
   return (
-    standing !== 'none' &&
-    (record.origin.tenant === tenant || decide(standing, 'dissociate') === 'allow')
+    standing !== 'none' && (origin.tenant === tenant || decide(standing, 'dissociate') === 'allow')
   )
 }
+export const mayGovern = (txn: WorkspaceTxn, record: CopyRecord, tenant: string): boolean =>
+  maySteer(txn.relation(record.workspace, tenant), record, tenant)
 
 export function closeCopy(txn: WorkspaceTxn, command: CloseCopyCommand): CloseCopyResult {
   const { copy, tenant, atMs, keepMs } = command
@@ -135,7 +172,11 @@ export function closeCopy(txn: WorkspaceTxn, command: CloseCopyCommand): CloseCo
     return { kind: 'changed-since' }
   const decision = onCopy(record.state, 'discard', factsAt(atMs, keepMs))
   if (decision.kind === 'refused') return decision
-  if (decision.kind === 'unchanged') return { kind: 'closed', copy: record }
+  const asked = { tenant, operation: command.operation, kind: 'discard' as const, digest: copy }
+  if (decision.kind === 'unchanged') {
+    noteOperation(txn, asked)
+    return { kind: 'closed', copy: record }
+  }
   const closed: CopyRecord = {
     ...record,
     state: decision.next,
@@ -149,30 +190,54 @@ export function closeCopy(txn: WorkspaceTxn, command: CloseCopyCommand): CloseCo
   if (txn.instance(copy) !== null) txn.setInstanceState(copy, 'dissociated')
   const standing = txn.standing(record.origin.source)
   if (standing !== null) putStandingOf(txn, withoutCopy(standing, record))
+  noteOperation(txn, asked)
   return { kind: 'closed', copy: closed }
 }
 
-export type ChangeBaseCommand = Readonly<{
+export type TakeInCommand = Readonly<{
   copy: InstanceId
   /** The base this was worked out from: another one now means that it is worked out again. */
+  from: CheckpointId
+  taking: Taking
+  notTaken: readonly ClashMet[]
+  atMs: number
+}>
+export type TakeInResult = Readonly<{ kind: 'begun' | 'stale' }>
+
+export function takeInEarly(txn: WorkspaceTxn, command: TakeInCommand): TakeInResult {
+  const { copy, from, taking, notTaken, atMs } = command
+  const record = txn.copy(copy)
+  if (record === null || record.origin.base !== from || record.more.taking !== null)
+    return { kind: 'stale' }
+  if (onCopy(record.state, 'take-in', factsAt(atMs, 0)).kind !== 'do') return { kind: 'stale' }
+  const more = withTaken(record.more, taking.brought, notTaken, atMs)
+  txn.updateCopy({ ...record, more: { ...more, taking } })
+  return { kind: 'begun' }
+}
+
+export type TookInCommand = Readonly<{
+  copy: InstanceId
   from: CheckpointId
   base: CheckpointId
   atMs: number
 }>
-export type ChangeBaseResult = Readonly<{ kind: 'changed' | 'stale' }>
 
-/** The source was taken in, or the copy went back to a checkpoint: what it changed is counted from here. */
-export function changeBase(txn: WorkspaceTxn, command: ChangeBaseCommand): ChangeBaseResult {
-  const record = txn.copy(command.copy)
-  if (record === null || record.origin.base !== command.from) return { kind: 'stale' }
-  if (record.state.kind === 'closed' || record.state.kind === 'building') return { kind: 'stale' }
-  txn.updateCopy({
-    ...record,
-    origin: { ...record.origin, base: command.base },
-    changedAtMs: command.atMs,
-  })
+export function tookIn(
+  txn: WorkspaceTxn,
+  { copy, from, base, atMs }: TookInCommand,
+): Readonly<{ kind: 'changed' | 'stale' }> {
+  const record = txn.copy(copy)
+  if (record === null || record.more.taking === null) return { kind: 'stale' }
+  const more = { ...record.more, taking: null }
+  if (record.origin.base !== from || record.state.kind === 'closed') {
+    txn.updateCopy({ ...record, more })
+    return { kind: 'stale' }
+  }
+  txn.updateCopy({ ...record, more, origin: { ...record.origin, base }, changedAtMs: atMs })
   return { kind: 'changed' }
 }
+
+const BACK_WITHIN_MS = 10 * 60_000
 
 export type CopyClearedCommand = Readonly<{ copy: InstanceId; atMs: number }>
 export type CopyClearedResult = Readonly<{ kind: 'cleared' | 'noted' | 'not-closed' }>
@@ -180,8 +245,22 @@ export type CopyClearedResult = Readonly<{ kind: 'cleared' | 'noted' | 'not-clos
 export function clearedCopy(txn: WorkspaceTxn, { copy }: CopyClearedCommand): CopyClearedResult {
   const record = txn.copy(copy)
   if (record?.state.kind !== 'closed') return { kind: 'not-closed' }
-  if (!record.isCleared) txn.updateCopy({ ...record, isCleared: true })
+  const more = { ...record.more, goingAtMs: null }
+  if (!record.isCleared) txn.updateCopy({ ...record, isCleared: true, more })
   return { kind: 'cleared' }
+}
+
+/** Before its directory is taken away: from here on nobody has it back as it stands. Nor is one taken away that is laid out again now. */
+export function goingCopy(
+  txn: WorkspaceTxn,
+  { copy, atMs }: CopyClearedCommand,
+): Readonly<{ kind: 'going' | 'not-closed' | 'coming-back' }> {
+  const record = txn.copy(copy)
+  if (record?.state.kind !== 'closed') return { kind: 'not-closed' }
+  const { backAtMs } = record.more
+  if (backAtMs !== null && atMs - backAtMs < BACK_WITHIN_MS) return { kind: 'coming-back' }
+  txn.updateCopy({ ...record, more: { ...record.more, goingAtMs: atMs, backAtMs: null } })
+  return { kind: 'going' }
 }
 
 export type LetGoCommand = Readonly<{

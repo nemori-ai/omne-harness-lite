@@ -1,11 +1,11 @@
 import type {
+  ChangeAuthor,
   CheckpointId,
   Checkpoints,
-  CopyChecks,
+  InstanceId,
+  LandingId,
   LandingPermits,
   LandingStop,
-  WorkspaceContents,
-  WorkspaceFileChanges,
 } from '@omne-harness/workspace-contract'
 import type { CopyDeps } from '../copies/dependencies.ts'
 import type { Place } from '../copies/places.ts'
@@ -14,28 +14,34 @@ import type { CopyRecord, LandingAsk, WorkInHand } from '../copy-txn.ts'
 
 export type LandingDeps = Pick<
   CopyDeps,
-  'store' | 'types' | 'authority' | 'copies' | 'directories' | 'now' | 'diagnose'
+  | 'store'
+  | 'types'
+  | 'authority'
+  | 'copies'
+  | 'directories'
+  | 'now'
+  | 'diagnose'
+  | 'contents'
+  | 'changes'
 > &
-  Readonly<{
-    contents: Pick<
-      WorkspaceContents,
-      'read' | 'stat' | 'look' | 'list' | 'write' | 'overwrittenSince' | 'readOverwritten'
-    >
-    changes: Pick<WorkspaceFileChanges<never>, 'record' | 'missed'>
-    permits: LandingPermits
-    checks: CopyChecks
-  }>
+  Readonly<{ permits: LandingPermits }>
 
-/** The landing that has the place. What it works out is held by a line of its own until it ends. */
-export type InPlace = Readonly<{
-  ask: LandingAsk
-  copy: CopyRecord
+/** What is written into a source, by a landing or by taking one out again. What it works out is held by a line of its own until it ends. */
+export type Placing = Readonly<{
+  landing: LandingId
+  at: InstanceId
+  by: ChangeAuthor
+  branch: string | null
   work: WorkInHand | null
   checkpoints: Checkpoints
   line: string
 }>
+/** The landing that has the place. */
+export type InPlace = Placing & Readonly<{ ask: LandingAsk; copy: CopyRecord }>
 export type Landing = InPlace & Readonly<{ source: Place }>
 export type WithCopy = Landing & Readonly<{ inCopy: Place }>
+/** A copy that something is written into, by a landing or before one. */
+export type InCopy = Pick<WithCopy, 'checkpoints' | 'copy' | 'line' | 'inCopy'>
 
 export class Stop extends Error {
   readonly stop: LandingStop
@@ -51,11 +57,11 @@ export const recordCopy = (
 ) => ofCopy(async () => kept(await recordSide(landing, ...asked)))
 
 export const recordSide = (
-  { checkpoints, copy }: Pick<Landing, 'checkpoints' | 'copy'>,
+  { checkpoints, copy }: Readonly<{ checkpoints: Checkpoints; copy?: CopyRecord }>,
   { root, as }: Place,
   line: string,
   beside?: CheckpointId,
 ) => {
-  const asked = { directory: root.root, as, line, leftOutLike: copy.directory }
+  const asked = { directory: root.root, as, line, ...(copy && { leftOutLike: copy.directory }) }
   return checkpoints.record({ ...asked, ...(beside && { beside }) })
 }

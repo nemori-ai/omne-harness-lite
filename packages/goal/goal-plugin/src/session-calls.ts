@@ -20,7 +20,7 @@ const HEAD_KINDS = ['message.user', 'message.assistant', 'message.tool', 'messag
 const RESULT_KINDS = ['message.tool', OPENED]
 const PERSON_KINDS = ['message.user']
 const REMINDER_KINDS = ['message.system_reminder']
-const CALL_KINDS = ['message.assistant', 'message.tool', OPENED]
+const CALL_KINDS = ['message.assistant', 'message.tool', ...REMINDER_KINDS, OPENED]
 const HEAD_PAGE_BYTES = 65_536
 const RESULT_PAGE_BYTES = 262_144
 /** How many pages back the beginning of the round in progress is looked for. */

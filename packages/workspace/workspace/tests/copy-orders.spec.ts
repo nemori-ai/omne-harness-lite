@@ -113,7 +113,8 @@ it('no order of commits leaves a copy, its turn and its work telling different t
             about: '',
             uncheckedFor: null,
             hasChanges: true,
-            hasMarkers: false,
+            marked: made % 4 === 0 ? { count: 1, first: [] } : { count: 0, first: [] },
+            at: null,
           })
         else if (act === 'next') await store.onCopies('next-turn', { source: SOURCE, atMs })
         else if (act === 'later') atMs += 5
@@ -155,14 +156,23 @@ it('no order of commits leaves a copy, its turn and its work telling different t
             cause: `cause-${made}`,
             rework: { kind: 'markers-left', files },
             base: null,
+            clash: null,
+            brought: null,
           })
         else if (act === 'end' && acting?.kind === 'undoing')
-          await store.onCopies('end-undoing', { ...of, isEntangled: which === 0, tell: [] })
+          await store.onCopies('end-undoing', {
+            ...of,
+            end:
+              which === 0
+                ? { kind: 'entangled', with: [], places: [], seen: null }
+                : { kind: 'moved' },
+            files,
+          })
         else if (act === 'end' || act === 'stop')
           await store.onCopies('end-landing', {
             ...of,
             stop: act === 'end' ? null : { kind: 'not-permitted' },
-            tell: [],
+            commits: 0,
           })
         else if (act === 'away') {
           const pass = standing?.asks.find(ask => ask.copy === copy)?.pass
@@ -174,6 +184,7 @@ it('no order of commits leaves a copy, its turn and its work telling different t
             why: { kind: 'discarded' },
             keepMs: 1,
             asOfMs: null,
+            operation: null,
           })
         else if (act === 'undo') {
           const found = await store.landings(SOURCE, null, 9)
@@ -182,9 +193,12 @@ it('no order of commits leaves a copy, its turn and its work telling different t
             await store.onCopies('ask-to-undo', {
               operation: `undo-${(made += 1)}` as OperationId,
               landing: `undoing-${made}` as LandingId,
-              of: target.landing,
+              root: target.root ?? target.landing,
+              toward: made % 2 === 0 ? 'out' : 'in',
               tenant: 'alice',
+              by: null,
               keepMs: 1_000,
+              awayMs: 1_000,
               atMs,
             })
         }

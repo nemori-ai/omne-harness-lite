@@ -208,7 +208,7 @@ describe('other repositories in the directory', () => {
       await here.checkpoints.record({ directory: here.source, as: 'plain', line: 's' }),
     ).toEqual({
       kind: 'unsupported',
-      reason: 'other repositories are in the directory: tools/one, two',
+      reason: 'other-repositories: tools/one, two',
     })
   })
 
@@ -230,13 +230,14 @@ describe('other repositories in the directory', () => {
       'lib',
     )
     await nest('fresh', false)
+    await nest('fresher', false)
     for (const _ of [1, 2]) {
       const { checkpoint, repositoriesLeftOut } = await here.record(
         here.source,
         'source',
         'working-copy',
       )
-      expect(repositoriesLeftOut).toEqual(['fresh', 'lib'])
+      expect(repositoriesLeftOut).toEqual(['fresh', 'fresher', 'lib'])
       const recorded = await paths(checkpoint)
       expect(recorded).toContain('.gitmodules')
       expect(recorded.filter(path => /^(?:lib|fresh)/u.test(path))).toEqual([])

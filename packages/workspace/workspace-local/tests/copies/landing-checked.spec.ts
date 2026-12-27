@@ -2,13 +2,13 @@ import { rename, rm } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type {
   CheckEnd,
-  CopyChecks,
+  CheckWanted,
   CopyFinished,
   InstanceAt,
 } from '@omne-harness/workspace-contract'
 import { dyingAt } from './lines.ts'
 import { smallShop, withLine, type SmallShop } from './small-shop.ts'
-import { ALICE, filesOf, op, put, TERMS, type World } from './world.ts'
+import { ALICE, filesOf, line, op, put, TERMS, type World } from './world.ts'
 
 let here: World
 let lines: SmallShop['lines']
@@ -16,17 +16,16 @@ let root: string
 let at: InstanceAt
 let fee: SmallShop['fee']
 let shop: SmallShop
-const runs: Parameters<CopyChecks['check']>[0][] = []
-let answer: () => Promise<CheckEnd | Readonly<{ kind: 'running' }>>
+const runs: CheckWanted[] = []
+let answer: () => Promise<CheckEnd | null>
 beforeEach(async () => {
   runs.length = 0
   answer = async () => ({ kind: 'passed' })
   shop = await smallShop({
-    checks: {
-      check: asked => {
-        runs.push(asked)
-        return answer()
-      },
+    session: async wanted => {
+      runs.push(wanted)
+      const end = await answer()
+      return end === null ? null : { end, ...(wanted.prepare !== null && { isPrepared: true }) }
     },
   })
   ;({ here, lines, root, at, fee } = shop)
@@ -44,7 +43,12 @@ describe('a landing with a check', () => {
     await put(root, { 'src/other.ts': 'other\n' })
     expect(endOf(await lines.land('fee', at))).toMatchObject({ kind: 'landed' })
     expect(runs).toHaveLength(1)
-    expect(runs[0]).toMatchObject({ command: 'pnpm test', line: 'fee', timeoutMs: TERMS.checkMs })
+    expect(runs[0]).toMatchObject({
+      command: 'pnpm test',
+      prepare: null,
+      directory: fee.directory,
+      timeoutMs: TERMS.checkMs,
+    })
     expect(await shop.landings()).toMatchObject([
       { checked: { kind: 'passed', command: 'pnpm test' }, files: { count: 2 } },
     ])
@@ -60,7 +64,7 @@ describe('a landing with a check', () => {
   })
 
   it('waits for it, and lets others go on once it takes too long', async () => {
-    answer = async () => ({ kind: 'running' })
+    answer = async () => null
     await lines.finish('fee', 'one')
     const engine = here.landings()
     const steps = await lines.work(at, engine)
@@ -69,7 +73,7 @@ describe('a landing with a check', () => {
     expect(await engine.due(5)).toEqual({ sources: [], nextMs: untilMs })
     here.clock.now = untilMs - 1
     expect((await lines.work(at, engine)).at(-1)?.kind).toBe('waiting')
-    here.clock.now += TERMS.checkMs + 120_000
+    here.clock.now += 1
     expect(await lines.work(at, engine)).toEqual([{ kind: 'idle' }])
     expect((await lines.finish('fee', 'one')).copies[0]?.finished).toMatchObject({
       end: { kind: 'called-away' },
@@ -79,8 +83,8 @@ describe('a landing with a check', () => {
   })
 
   it('goes back to the agent when it fails, and is over when it fails the same way again', async () => {
-    answer = async () => ({ kind: 'failed', said: '1 failed' })
-    const rework = { kind: 'check-failed', command: 'pnpm test', said: '1 failed' }
+    answer = async () => ({ kind: 'failed', brief: null, said: '1 failed' })
+    const rework = { kind: 'check-failed', command: 'pnpm test', brief: null, said: '1 failed' }
     expect(endOf(await lines.land('fee', at))).toMatchObject({ kind: 'sent-back', rework })
     expect(endOf(await lines.land('fee', at))).toEqual({
       kind: 'stopped',
@@ -91,14 +95,51 @@ describe('a landing with a check', () => {
     expect(await filesOf(root)).not.toMatchObject(FEE)
   })
 
+  it('is run anew on what would be written now: an answer on anything else is not taken for it', async () => {
+    answer = async () => null
+    await lines.finish('fee', 'one')
+    await lines.work(at)
+    const first = (await lines.finish('fee', 'one')).copies[0]!.finished
+    if (first.kind !== 'waiting' || first.check === null) throw new Error(first.kind)
+    const told = {
+      copy: fee.copy,
+      id: 'another',
+      isPrepared: false,
+      end: { kind: 'passed' },
+    } as const
+    await here.service.checked(ALICE, 'fee' as never, told)
+    expect((await lines.work(at)).at(-1)?.kind).toBe('waiting')
+    expect((await lines.finish('fee', 'one')).copies[0]!.finished).toEqual(first)
+    await here.service.checked(ALICE, 'fee' as never, { ...told, id: first.check.id })
+    await lines.work(at)
+    expect(endOf((await lines.finish('fee', 'one')).copies[0]!.finished)).toMatchObject({
+      kind: 'landed',
+    })
+  })
+
+  it('has the copy prepared first only where what the project depends on changed since it last was', async () => {
+    const copies = { check: 'pnpm test', prepare: 'pnpm install' }
+    await put(fee.directory, { ...settings(copies), 'src/new.ts': '1\n' })
+    await lines.land('fee', at)
+    await put(fee.directory, { 'apps/web/package.json': '{"dependencies":{"zod":"4"}}' })
+    await lines.land('fee', at)
+    await put(fee.directory, { 'src/new.ts': '2\n' })
+    await lines.land('fee', at)
+    expect(runs.map(({ prepare }) => prepare)).toEqual([null, 'pnpm install', null])
+  })
+
   it('that could not be run lands only with a reason, and says so', async () => {
     answer = async () => ({ kind: 'unchecked', reason: 'timed out' })
     const why = 'the server it needs is down'
     expect(endOf(await lines.land('fee', at))).toMatchObject({
       rework: { kind: 'unchecked', reason: 'timed out' },
     })
-    expect(endOf(await lines.land('fee', at, undefined, why))).toMatchObject({ kind: 'landed' })
+    expect(
+      endOf(await lines.land('fee', at, undefined, { kind: 'unchecked', reason: why })),
+    ).toMatchObject({ kind: 'landed' })
     expect(await shop.landings()).toMatchObject([{ checked: { kind: 'unchecked', reason: why } }])
+    await put(fee.directory, { 'src/cart.ts': withLine(2, 'fee again') })
+    expect(endOf(await lines.land('fee', at))).toMatchObject({ rework: { kind: 'unchecked' } })
   })
 
   it('is checked again when something wrote in the copy meanwhile, and goes back the second time', async () => {
@@ -258,5 +299,32 @@ it('wakes whoever does the landings when a line says it is done, and answers it 
   expect((await lines.finish('fee', 'one')).copies[0]?.finished).toMatchObject({
     kind: 'waiting',
     ahead: 0,
+  })
+})
+
+describe('a copy whose agent puts its landing off', () => {
+  const putOff = { kind: 'put-off', reason: 'waits for the interface' } as const
+  const stands = async () => {
+    const now = await here.service.stands(ALICE, line('fee'))
+    return now.kind === 'read' ? now.copies.map(({ putOff: why }) => why) : now
+  }
+  beforeEach(() => put(fee.directory, FEE))
+
+  it('keeps every byte out of the source for that round alone, and says why', async () => {
+    const before = await filesOf(root)
+    expect(await lines.land('fee', at, undefined, putOff)).toEqual(putOff)
+    expect(await filesOf(root)).toEqual(before)
+    expect(await stands()).toEqual([putOff.reason])
+    expect(await here.service.look(ALICE, fee.copy)).toMatchObject({
+      copy: { stage: { kind: 'open', notYet: putOff.reason } },
+    })
+    expect(endOf(await lines.land('fee', at))).toMatchObject({ kind: 'landed' })
+    expect(await stands()).toEqual([null])
+    expect(await filesOf(root)).toMatchObject(FEE)
+  })
+
+  it('has nothing to put off once its copy is discarded', async () => {
+    await here.service.discard(ALICE, fee.copy)
+    expect(await here.service.say(ALICE, line('fee'), { ...putOff, run: 'one' })).toBe('no-copy')
   })
 })

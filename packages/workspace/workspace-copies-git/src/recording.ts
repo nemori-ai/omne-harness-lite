@@ -1,3 +1,4 @@
+import { because } from '@omne-harness/workspace-contract'
 import {
   copyFile,
   constants,
@@ -36,6 +37,7 @@ const LOCAL = '.omne.local'
 const NOT_LOCAL = ['.omne.loca[l]', '.omne.loca[l]/**'].map(each => `:(top,exclude,glob)${each}`)
 const INTO_ONE_PACK = ['-c', 'core.bigFileThreshold=1']
 const NO_COMMIT = /^error: '(.+?)\/?' does not have a commit checked out$/u
+const NOT_TAKEN = /^error: unable to index file '(.+?)\/?'$/u
 
 /** Whether two spellings of a name are one file here. Only looked at, by a name that is there. */
 export async function foldsCase(directory: string): Promise<boolean> {
@@ -133,7 +135,11 @@ async function addAll(
   if (run.code === 0) return []
   const said = run.stderr.split('\n').filter(line => /^(?:error|fatal): /u.test(line))
   const unborn = said.flatMap(line => NO_COMMIT.exec(line)?.[1] ?? [])
-  if (unborn.length === 0 || said.length > unborn.length + 1)
+  const others = said.filter(line => {
+    const path = NO_COMMIT.exec(line)?.[1] ?? NOT_TAKEN.exec(line)?.[1]
+    return path === undefined || !unborn.includes(path)
+  })
+  if (unborn.length === 0 || others.length > 0)
     throw new Error(run.stderr.trim() || `git add ended with ${run.code}`)
   return unborn
 }
@@ -229,7 +235,7 @@ async function recordWith(
   const others = found.filter(isOtherRepository).map(({ path }) => path)
   const nested = [...others, ...unborn].toSorted()
   if (theirs === null && nested.length > 0 && leavesRepositoriesOut !== true)
-    throw unsupported(`other repositories are in the directory: ${nested.join(', ')}`)
+    throw unsupported(because('other-repositories', nested.join(', ')))
   const notToBe = found.map(({ path }) => path).filter(isLeftOut)
   await dropFrom(repository, directory, index, [...others, ...notToBe])
   if (theirs !== null) {

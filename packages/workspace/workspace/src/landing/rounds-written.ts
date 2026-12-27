@@ -33,12 +33,12 @@ export function createRoundWriting(deps: LandingDeps, commits: Commits) {
     landing: Writing,
     { ahead, round }: Awaited<ReturnType<typeof begin>>,
   ): Promise<WorkInHand> {
-    const { work, checkpoints, ask } = landing
+    const { work, checkpoints } = landing
     const { work: done, aside, lookedAt } = round.done()
 
     const rounds = await roundsKept(landing, work, ahead.earlier, done)
     const all = rounds.flatMap(({ before, after }) => [before, after])
-    if (all.length > 0) kept(await checkpoints.hold(lineOf.landed(ask.landing), all))
+    if (all.length > 0) kept(await checkpoints.hold(lineOf.landed(landing.landing), all))
     await tellOfRound(deps, landing, done, ahead.files)
     const paths = roundsOf(done).flatMap(each => each.map(({ path }) => path))
     return commits.noteWork(landing, work, {

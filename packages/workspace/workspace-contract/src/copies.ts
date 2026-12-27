@@ -187,6 +187,9 @@ export interface Checkpoints {
     directory: string,
     commits: Readonly<{ earlier: string; later: string }>,
   ): Promise<Readonly<{ kind: 'told'; isAfter: boolean }> | Exclude<CopyTrouble, { kind: 'gone' }>>
+  commitsIn(
+    directory: string,
+  ): Promise<Readonly<{ kind: 'told'; commits: number }> | Exclude<CopyTrouble, { kind: 'gone' }>>
   hold(
     line: HoldingLine,
     checkpoints: readonly CheckpointId[],

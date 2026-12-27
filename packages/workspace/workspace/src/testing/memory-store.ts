@@ -114,6 +114,10 @@ export function memoryTxn(facts: WorkspaceFacts): WorkspaceTxn {
     insertInstance(record) {
       facts.instances.set(record.instance, record)
     },
+    placeInstance(instance, at) {
+      const record = facts.instances.get(instance)
+      if (record !== undefined) facts.instances.set(instance, { ...record, ...at })
+    },
     setInstanceState(instance, state) {
       facts.instances.set(instance, { ...facts.instances.get(instance)!, state })
     },

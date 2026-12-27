@@ -14,7 +14,7 @@ import {
   type Outcome,
   type StepNeed,
 } from './batch.ts'
-import { difference, proofOf, type Difference, type Sight } from './changes.ts'
+import { difference, proofOf, type Difference, type Rested, type Sight } from './changes.ts'
 import {
   HandsLost,
   type DesktopHands,
@@ -51,6 +51,7 @@ export type Order = Readonly<{
   /** What each step touches, by the names the eyes gave; undefined for what is not of this window. */
   spots: readonly (readonly (HandSpot | undefined)[])[]
   look: () => Promise<Sight | 'gone' | 'unread'>
+  rested: Rested
 }>
 
 export type Acted = Readonly<{
@@ -252,6 +253,7 @@ export class Run {
     if (typeof way === 'string') return { end: 'refused', why: way }
     const cell = cellOf(way, before.elements)
     if (this.tools.off.off(this.order.app, cell)) return { end: 'refused', why: 'no-quiet-way' }
+    this.order.rested.begins(before, way.step.do === 'hover')
     this.cells[number] = cell
     const answer = await this.sent(number, way)
     this.place = 'at' in answer ? answer.at : undefined
@@ -315,7 +317,7 @@ export class Run {
         ...seen,
         changed: seen.changed.filter(steady),
         appeared: whole ? seen.appeared.filter(steady) : [],
-        gone: whole ? seen.gone : [],
+        gone: whole ? this.order.rested.without(seen.gone) : [],
       }
       const proof = way.proves === 'kept' ? null : proofOf(own, way.at, way.proves === 'elsewhere')
       if (proof !== null || this.tools.timers.now() >= until) return proof

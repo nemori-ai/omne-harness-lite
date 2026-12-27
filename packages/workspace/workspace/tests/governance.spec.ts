@@ -244,6 +244,7 @@ describe('the catalog', () => {
           {
             instance: made.value.instance,
             address: '/a',
+            copyOf: null,
             availability: { kind: 'available', directory: '/a', basis: 'v7' },
           },
         ],

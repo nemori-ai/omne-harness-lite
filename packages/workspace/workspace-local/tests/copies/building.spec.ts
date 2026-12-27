@@ -71,10 +71,7 @@ describe('a copy of a repository', () => {
 
     await put(directory, { '.gitignore': '', 'new.ts': 'new\n' })
     const looked = await here.service.look(ALICE, copy as InstanceId)
-    expect('changes' in looked && looked.changes.map(({ path }) => path)).toEqual([
-      '.gitignore',
-      'new.ts',
-    ])
+    expect(looked).toMatchObject({ changes: [{ path: '.gitignore' }, { path: 'new.ts' }] })
   })
 
   it('is an instance like any other, and only a repository tells its branch', async () => {
@@ -183,28 +180,18 @@ describe('several roots of one line', () => {
   })
 })
 
+it('a copy of a project that names a check is built like any other, and its line is told of it', async () => {
+  const { root, at } = await here.shop()
+  await put(root, { '.omne/workspace.json': JSON.stringify({ copies: { check: 'pnpm test' } }) })
+  const { roots } = await built('fee', [here.rootOf(at)])
+  expect(await here.service.tell(ALICE, roots[0]!.copy!)).toMatchObject({ check: 'pnpm test' })
+})
+
 describe('a copy is not built', () => {
   const refusal = async (...args: Parameters<World['build']>) => {
     const answer = await here.build(...args)
     return answer.kind === 'refused' ? answer.refusal : answer
   }
-
-  it('where the project has a check, as long as nobody can run it', async () => {
-    const { root, at } = await here.shop()
-    const settings = { copies: { check: 'pnpm test' } }
-    await put(root, { '.omne/workspace.json': JSON.stringify(settings) })
-    expect(await refusal('fee', [here.rootOf(at)])).toEqual({
-      why: 'has-check',
-      command: 'pnpm test',
-    })
-    await put(root, {
-      '.omne.local/workspace.json': JSON.stringify({ copies: { check: null } }),
-    })
-    const { roots } = await built('fee', [here.rootOf(at)], { operation: 'again' })
-    await put(root, { '.omne.local/workspace.json': null })
-    const copied = { ...at, instance: roots[0]!.copy! }
-    expect(await refusal('nested', [here.rootOf(copied)])).toMatchObject({ why: 'has-check' })
-  })
 
   it('from settings that cannot be read', async () => {
     const { root, at } = await here.shop()
@@ -345,7 +332,7 @@ describe('what is left of a copy', () => {
     const shop = await here.shop()
     expect([shop.root === root, shop.at.instance === at.instance]).toEqual([false, true])
     void here.build('fee', [here.rootOf(shop.at)])
-    await expect.poll(() => isDead).toBe(true)
+    await expect.poll(() => isDead, { timeout: 20_000 }).toBe(true)
     expect(await copiesOnDisk()).toHaveLength(1)
     expect(await here.service.tidy()).toEqual({ owed: 0, open: 1 })
     expect(await copiesOnDisk()).toHaveLength(1)

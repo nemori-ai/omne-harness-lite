@@ -4,10 +4,13 @@ import {
   type CopyLandings,
   type CopyUpkeep,
   type LandingFigures,
+  type LandingWord,
+  type WordTaken,
 } from '@omne-harness/workspace-contract'
 import { landingDueMs, type LandingRecord } from '../copy-txn.ts'
 import type { CopyClosing } from './closing.ts'
 import { lineOf, type CopyDeps } from './dependencies.ts'
+import type { Landed } from './landed.ts'
 import { committed, kept, readIn } from './trouble.ts'
 
 const FORGOTTEN_AT_ONCE = 100
@@ -23,9 +26,16 @@ const figuresOf = (record: LandingRecord): LandingFigures['written'] => ({
 /** What the one process that does the landings asks for, beside the landings themselves. */
 export function createUpkeep(
   deps: Pick<CopyDeps, 'store' | 'copies' | 'now' | 'diagnose'>,
-  parts: Readonly<{ landings: CopyLandings; closing: Pick<CopyClosing, 'tidy'> }>,
+  parts: Readonly<{
+    landings: CopyLandings
+    closing: Pick<CopyClosing, 'tidy'>
+    landed: Pick<Landed<never>, 'toldOf'>
+  }>,
 ): CopyUpkeep {
   const { store, copies, now } = deps
+
+  const settle = async (telling: string, taken: WordTaken): Promise<void> =>
+    void committed(await store.onCopies('word-taken', { telling, taken }))
 
   return {
     ...parts.landings,
@@ -53,7 +63,8 @@ export function createUpkeep(
       if (over.landings.length + over.copies.length === 0) return { nextMs: over.nextMs }
       const touched = new Set<string>()
       for (const { copy, workspace } of over.copies) {
-        kept(await copies.checkpointsOf(workspace).release(lineOf.copy(copy)))
+        for (const line of [lineOf.copy(copy), lineOf.steps(copy), lineOf.early(copy)])
+          kept(await copies.checkpointsOf(workspace).release(line))
         touched.add(workspace)
       }
       for (const { landing, isLetGo, workspace } of over.landings) {
@@ -76,6 +87,32 @@ export function createUpkeep(
       const next = [...soonest, ...(over.nextMs === null ? [] : [over.nextMs])]
       return { nextMs: next.length === 0 ? null : Math.min(...next) }
     },
+
+    async words(limit) {
+      const words: LandingWord[] = []
+      for (const { telling, tenant, landing, line, askedBy, to, what, sinceMs } of readIn(
+        await store.tellingsOwed(limit),
+      )) {
+        const record = readIn(await store.landing(landing))
+        if (record === null) {
+          await settle(telling, { kind: 'nobody' })
+          continue
+        }
+        words.push({
+          telling,
+          tenant,
+          line,
+          askedBy,
+          to,
+          what,
+          landing: await parts.landed.toldOf(record, tenant),
+          sinceMs,
+        })
+      }
+      return words
+    },
+
+    wordTaken: settle,
 
     async figuresOf(copy, landing) {
       const record = readIn(await store.copy(copy))

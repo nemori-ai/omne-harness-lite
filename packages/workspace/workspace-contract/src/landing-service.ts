@@ -1,4 +1,5 @@
 import type { LandingEnd } from './copy-service.ts'
+import type { LandingWord, WordTaken } from './landed-service.ts'
 import type { LandingId, LineOfWork } from './copy-values.ts'
 import type { InstanceId } from './values.ts'
 
@@ -36,5 +37,8 @@ export interface CopyUpkeep extends CopyLandings {
   tidy(): Promise<Readonly<{ owed: number; open: number }>>
   /** Lets go of what was kept for a time that is over. `nextMs`: when the next is; 0 where some is left now. */
   forget(): Promise<Readonly<{ nextMs: number | null }>>
+  /** Word that no session was told of yet. */
+  words(limit: number): Promise<readonly LandingWord[]>
+  wordTaken(telling: string, taken: WordTaken): Promise<void>
   figuresOf(copy: InstanceId, landing: LandingId | null): Promise<LandingFigures | null>
 }

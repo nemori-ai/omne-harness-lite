@@ -1,5 +1,13 @@
 import type {
+  CheckEnd,
+  CouldNot,
+  EntangledAt,
+  CopyInTheWay,
+  CopyMark,
+  Sorting,
+  Toward,
   CheckpointId,
+  ClashMet,
   CopyOrigin,
   CopyState,
   CopyWhy,
@@ -7,9 +15,12 @@ import type {
   FilesNamed,
   InstanceId,
   LandedChecked,
+  LandedThere,
   LandingId,
   LandingLimits,
   LandingQueue,
+  LandingSaying,
+  LandingStop,
   LineOfWork,
   OperationId,
   RelativePath,
@@ -29,7 +40,70 @@ export type CopyRecord = Readonly<{
   last: CheckpointId | null
   changedAtMs: number
   isCleared: boolean
+  more: CopyMore
 }>
+
+export type ClashHeld = Readonly<{
+  clashes: readonly ClashMet[]
+  own: CheckpointId
+  source: CheckpointId
+}>
+
+export type SaidOfLanding = LandingSaying & Readonly<{ atMs: number }>
+
+export type Brought = Readonly<{ files: FilesNamed; by: readonly LandedThere[] }>
+
+const MARKS_KEPT = 50
+export const withMark = ({ marks, ...more }: CopyMore, mark: CopyMark): CopyMore => ({
+  ...more,
+  marks: [...marks, mark].slice(-MARKS_KEPT),
+})
+
+const placesOf = (clashes: readonly ClashMet[]) =>
+  JSON.stringify(clashes.map(({ path, kind, lines }) => [path, kind, lines]))
+
+export function withTaken(
+  more: CopyMore,
+  brought: Brought | null,
+  notTaken: readonly ClashMet[],
+  atMs: number,
+): CopyMore {
+  if (brought === null) {
+    const last = more.marks.findLast(({ kind }) => kind === 'took')
+    const known = last?.kind === 'took' ? last.notTaken : []
+    if (placesOf(known) === placesOf(notTaken)) return more
+  }
+  const files = brought ?? { files: { count: 0, first: [] }, by: [] }
+  return withMark(more, { kind: 'took', atMs, ...files, notTaken })
+}
+
+/** `prepared`: how the copy was when the system last had it prepared; null: never. `marks`: what happened to it, the earliest first. */
+export type CopyMore = Readonly<{
+  startedAtMs: number
+  prepared: CheckpointId | null
+  clash: ClashHeld | null
+  taking: Taking | null
+  said: SaidOfLanding | null
+  wentBack: Readonly<{ checkpoint: CheckpointId; base: CheckpointId }> | null
+  goingAtMs: number | null
+  backAtMs: number | null
+  settling: readonly ClashMet[]
+  marks: readonly CopyMark[]
+}>
+
+export const heldBy = ({ origin, last, more }: CopyRecord): ReadonlySet<CheckpointId> =>
+  new Set(
+    [
+      origin.start,
+      origin.base,
+      last,
+      more.prepared,
+      more.wentBack?.checkpoint ?? null,
+      more.wentBack?.base ?? null,
+      more.clash?.own ?? null,
+      more.clash?.source ?? null,
+    ].filter(each => each !== null),
+  )
 
 export type LandingTerms = LandingLimits &
   Readonly<{ checkMs: number; keepMs: number; awayMs: number }>
@@ -41,30 +115,57 @@ export type Taking = Readonly<{
   base: CheckpointId
   rework: Readonly<{ cause: string; asked: Rework }> | null
   sinceMs?: number
+  brought: Brought | null
 }>
 
 export type LandingAsk = Readonly<{
   copy: InstanceId
   landing: LandingId
-  /** The one attempt of a run to come to its end that asked last; null once it was answered. */
   pass: OperationId | null
   terms: LandingTerms
   about: string
   uncheckedFor: string | null
-  was: CopyWhy | null
   askedAtMs: number
   taking: Taking | null
+  check?: CheckAsked | null
 }>
 
+export type CheckAsked = Readonly<{
+  id: string
+  checkpoint: CheckpointId
+  prepare: string | null
+  command: string
+  askedAtMs: number
+  untilMs: number
+  end: CheckEnd | null
+}>
+
+/** `root`: the landing it is about. `of`: what is taken back now, that landing or the latest that took it out or in. */
 export type UndoAsk = Readonly<{
   operation: OperationId
   landing: LandingId
+  root: LandingId
   of: LandingId
+  toward: Toward
   tenant: string
+  by: LineOfWork | null
   keepMs: number
+  awayMs: number
   askedAtMs: number
 }>
 
+/** What came later hangs together with it, so it is taken out by hand. `moved` was through before that was met, and `by` is the record of it. */
+export type Tangle = Readonly<{
+  toward: Toward
+  atMs: number
+  by: LandingId | null
+  with: readonly LandedThere[]
+  places: readonly EntangledAt[]
+  why: LandingStop | null
+  moved: FilesNamed
+  seen: CheckpointId | null
+  sorting: Sorting
+}>
 /** What a landing worked out is held in the store of the checkpoints until whoever does the landings has let go of it. */
 export type LandingOver = Readonly<{ landing: LandingId; workspace: string }>
 
@@ -91,13 +192,12 @@ export type WorkInHand = Readonly<{
   people: CheckpointId
   into: CheckpointId
   aside: readonly AsideKept[]
-  /** By its name, all that was put aside since this is on record and was looked at: none of it is taken in twice. */
   lookedAt: readonly string[]
   rounds: readonly RoundCheckpoints[]
   roundsInBase?: number
   hasWritten: boolean
   isUnseen?: true
-  /** What the copy is counted from if it ends here, half done: with what was put aside not in it, so that it still comes. */
+  isGivingBack?: true
   baseIfStopped: CheckpointId | null
   files: FilesNamed
   checked: CheckedBy
@@ -110,16 +210,24 @@ export type LandingRecord = Readonly<{
   source: InstanceId
   position: number
   tenant: string
+  copy: InstanceId | null
   line: LineOfWork | null
   name: string
   about: string
+  branch: string | null
   undoes: LandingId | null
+  root: LandingId | null
+  now: Readonly<{ by: LandingId; isOut: boolean; atMs: number; keptUntilMs: number }> | null
+  tangle: Tangle | null
+  couldNot: CouldNot | null
   isPartly: boolean
   checked: CheckedBy
   rounds: readonly RoundCheckpoints[]
   files: FilesNamed
   isUnseen?: true
   putAside: readonly Readonly<{ path: RelativePath; kept: string }>[]
+  settled: readonly ClashMet[]
+  commits: number
   timesSentBack: number
   askedAtMs: number
   recordedAtMs: number
@@ -134,7 +242,9 @@ export type OwedTelling = Readonly<{
   landing: LandingId
   tenant: string
   line: LineOfWork
-  what: 'undone' | 'entangled' | 'unfinished'
+  askedBy: LineOfWork | null
+  to: LineOfWork | null
+  what: 'undone' | 'redone' | 'entangled' | 'unfinished'
   sinceMs: number
 }>
 
@@ -146,7 +256,7 @@ export interface CopyTxn {
   insertCopy(record: CopyRecord): void
   updateCopy(record: CopyRecord): void
   openCopiesOf(tenant: string): number
-  openCopiesIn(workspace: string): number
+  openCopiesIn(workspace: string, askedBy: string): readonly CopyInTheWay[]
 
   standing(source: string): SourceStanding | null
   putStanding(standing: SourceStanding, dueMs: number | null): void
@@ -155,12 +265,12 @@ export interface CopyTxn {
   endWork(source: string): void
 
   landing(landing: string): LandingRecord | null
-  undoingOf(landing: string): LandingRecord | null
   latestLanding(source: string): number
   insertLanding(record: LandingRecord): void
   updateLanding(record: LandingRecord): void
   forgetLanding(landing: string): void
   forgetCopy(copy: string): void
+  telling(telling: string): OwedTelling | null
   insertTelling(telling: OwedTelling): void
   endTelling(telling: string): void
 }

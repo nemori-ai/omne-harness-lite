@@ -1,4 +1,5 @@
 import type {
+  LoopData,
   AcceptedInput,
   AgentJournal,
   AgentOperationId,
@@ -83,11 +84,13 @@ export const stepBegun = (
   step: StepId,
   { id, watermark }: InputBatch,
   passed: readonly InputId[] = [],
+  before?: LoopData,
 ): FactBody => ({
   kind: 'step.begun',
   step,
   batch: { id, watermark: copy(watermark) },
   ...(passed.length === 0 ? {} : { passed }),
+  ...(before !== undefined && { before }),
 })
 
 export function inputHandoff(

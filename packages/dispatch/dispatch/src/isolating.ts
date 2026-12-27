@@ -6,6 +6,7 @@ import {
   type CallContext,
   type Dispatch,
   type DispatchEvent,
+  type GateRef,
   type Isolation,
   type IsolationRefusal,
   type LandingNow,
@@ -17,7 +18,8 @@ import type { AttachedNow, ForeseenGate, IsolationPorts } from './copies-port.ts
 
 export type IsolationJudged =
   | Readonly<{ fact: 'none' }>
-  | Readonly<{ fact: 'ready'; isolation: Isolation }>
+  /** `carried`: what the dispatching session may do now and the work will need. */
+  | Readonly<{ fact: 'ready'; isolation: Isolation; carried: readonly GateRef[] }>
   | Readonly<{ fact: 'refused'; reason: IsolationRefusal; detail: string }>
 
 const refused = (reason: IsolationRefusal, detail: string): IsolationJudged => ({
@@ -42,7 +44,10 @@ const USES: Readonly<Record<ForeseenGate['use'], string>> = {
   'run-check': 'Running the check of the project',
   'run-prepare': 'Running what prepares the copy',
 }
-const saying = ({ use, about }: ForeseenGate) => `${USES[use]} (${about})`
+const gateText = ({ capability, key, target }: GateRef) =>
+  `; its gate is ${capability} ${key}${target === undefined ? '' : ` for ${target}`}`
+const saying = ({ use, about, gate }: ForeseenGate) =>
+  `${USES[use]} (${about}${gate === null ? '' : gateText(gate)})`
 
 function gatesRefusal(gates: readonly ForeseenGate[]): IsolationJudged | null {
   const barred = gates.find(({ use, stands }) => use === 'write-source' && stands === 'denied')
@@ -91,7 +96,10 @@ export async function isolationJudged(
     copies: { kind: 'unlaid' },
     kept: null,
   }
-  return { fact: 'ready', isolation }
+  const carried = gates.value.flatMap(({ gate, stands }) =>
+    stands === 'allowed' && gate !== null ? [gate] : [],
+  )
+  return { fact: 'ready', isolation, carried }
 }
 
 const NOT_LAID = { kind: 'session-failed', cause: 'copies-not-laid' } as const

@@ -102,6 +102,11 @@ const REFUSALS: Readonly<Record<Refusal, Told>> = {
     const takes = `the new session cannot start on it: ${detail}; name another model or effort, or leave them out`
     return { kind: 'invalid', problems: [{ at, got: valueOf(called, at), takes }] }
   },
+  'allow-unfit': wrong(
+    'allow',
+    detail =>
+      `only what you may do unasked yourself: ${detail}. Get it approved here first, by doing it once and having it approved for this session, or leave it out`,
+  ),
   'place-unusable': (_called, detail) => ({
     kind: 'needs',
     why: `new sessions work where this one does, and that place cannot be used now: ${detail}`,
@@ -133,9 +138,10 @@ const REFUSALS: Readonly<Record<Refusal, Told>> = {
     instead: null,
   }),
   'asks-a-person': (_called, detail) => ({
-    kind: 'closed',
-    why: `nobody attends that session, so what a person would be asked there is refused, and what they allow for this session does not reach it: ${detail}`,
-    instead: 'do these works here yourself, one after another, where the person can be asked',
+    kind: 'needs',
+    why: `nobody attends that session, so nobody could be asked there, and this needs a person to allow it: ${detail}`,
+    first:
+      'do that once here yourself, so that the person is asked and can allow it for this session, which then holds for the work as well; once only does not. Where they do not allow it, dispatch the works one at a time without isolated instead',
   }),
   'copies-not-laid': (_called, detail) => ({
     kind: 'closed',

@@ -1,5 +1,6 @@
 import {
   landingDueMs,
+  type CopyMore,
   type CopyRecord,
   type CopyTxn,
   type KeptOver,
@@ -19,13 +20,25 @@ import type {
 } from '@omne-harness/workspace-contract'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 import { count, select, text, type SqlPort } from './sql-port.ts'
+import { SORTING, SORTING_LINE } from './schema.ts'
 
 type Row = QueryRows['rows'][number]
 
 const orNull = (cell: unknown): string | null => (cell === null ? null : text(cell))
 
 const COPY =
-  'SELECT copy, workspace, tenant, line, source, start, base, name, branch, directory, state, why, last, changed_ms, is_cleared, laid_as FROM ws_copies'
+  'SELECT copy, workspace, tenant, line, source, start, base, name, branch, directory, state, why, last, changed_ms, is_cleared, laid_as, more FROM ws_copies'
+const NOTHING_MORE = {
+  prepared: null,
+  clash: null,
+  taking: null,
+  said: null,
+  wentBack: null,
+  goingAtMs: null,
+  backAtMs: null,
+  settling: [],
+  marks: [],
+}
 const copyOf = (row: Row): CopyRecord => ({
   copy: text(row[0]) as InstanceId,
   workspace: text(row[1]),
@@ -45,6 +58,10 @@ const copyOf = (row: Row): CopyRecord => ({
   changedAtMs: count(row[13]),
   isCleared: count(row[14]) === 1,
   as: text(row[15]) as DirectoryKind,
+  more:
+    row[16] === null
+      ? { startedAtMs: count(row[13]), ...NOTHING_MORE }
+      : (JSON.parse(text(row[16])) as CopyMore),
 })
 
 /** The rest is looked at once some of these are gone. */
@@ -79,9 +96,10 @@ export function copyFacts(port: SqlPort): CopyTxn {
       last,
       changedAtMs,
       isCleared,
+      more,
     }) =>
       run(
-        'INSERT INTO ws_copies (copy, workspace, tenant, line, source, start, base, name, branch, directory, state, is_open, why, last, changed_ms, is_cleared, laid_as) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO ws_copies (copy, workspace, tenant, line, source, start, base, name, branch, directory, state, is_open, why, last, changed_ms, is_cleared, laid_as, more) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           copy,
           workspace,
@@ -100,11 +118,12 @@ export function copyFacts(port: SqlPort): CopyTxn {
           changedAtMs,
           isCleared ? 1 : 0,
           as,
+          JSON.stringify(more),
         ],
       ),
-    updateCopy: ({ copy, origin, state, why, last, changedAtMs, isCleared }) =>
+    updateCopy: ({ copy, origin, state, why, last, changedAtMs, isCleared, more }) =>
       run(
-        'UPDATE ws_copies SET line = ?, base = ?, state = ?, is_open = ?, why = ?, last = ?, changed_ms = ?, is_cleared = ? WHERE copy = ?',
+        'UPDATE ws_copies SET line = ?, base = ?, state = ?, is_open = ?, why = ?, last = ?, changed_ms = ?, is_cleared = ?, more = ? WHERE copy = ?',
         [
           origin.line,
           origin.base,
@@ -114,6 +133,7 @@ export function copyFacts(port: SqlPort): CopyTxn {
           last,
           changedAtMs,
           isCleared ? 1 : 0,
+          JSON.stringify(more),
           copy,
         ],
       ),
@@ -123,10 +143,16 @@ export function copyFacts(port: SqlPort): CopyTxn {
         'SELECT count(*) FROM ws_copies c JOIN ws_relations r ON r.workspace = c.workspace AND r.tenant = c.tenant WHERE c.tenant = ? AND c.is_open = 1',
         [tenant],
       ),
-    openCopiesIn: workspace =>
-      counted(port, 'SELECT count(*) FROM ws_copies WHERE workspace = ? AND is_open = 1', [
-        workspace,
-      ]),
+    openCopiesIn: (workspace, askedBy) =>
+      port
+        .execute(
+          'SELECT copy, CASE WHEN tenant = ? THEN name END FROM ws_copies WHERE workspace = ? AND is_open = 1 ORDER BY rowid',
+          [askedBy, workspace],
+        )
+        .rows.map(row => ({
+          copy: text(row[0]) as InstanceId,
+          name: row[1] === null ? null : text(row[1]),
+        })),
     standing: source =>
       stored(port, 'SELECT standing FROM ws_landing_sources WHERE source = ?', [source]),
     putStanding: (standing, dueMs) =>
@@ -143,8 +169,6 @@ export function copyFacts(port: SqlPort): CopyTxn {
       ),
     endWork: source => run('DELETE FROM ws_landing_works WHERE source = ?', [source]),
     landing: landing => storedLanding(port, landing),
-    undoingOf: landing =>
-      stored(port, 'SELECT record FROM ws_landings WHERE undoes = ?', [landing]),
     latestLanding: source =>
       counted(port, 'SELECT coalesce(max(position), 0) FROM ws_landings WHERE source = ?', [
         source,
@@ -169,6 +193,8 @@ export function copyFacts(port: SqlPort): CopyTxn {
       ]),
     forgetLanding: landing => run('DELETE FROM ws_landings WHERE landing = ?', [landing]),
     forgetCopy: copy => run('DELETE FROM ws_copies WHERE copy = ?', [copy]),
+    telling: telling =>
+      stored(port, 'SELECT record FROM ws_landing_tellings WHERE telling = ?', [telling]),
     insertTelling: telling =>
       run(
         'INSERT INTO ws_landing_tellings (telling, since_ms, record) VALUES (?, ?, ?) ON CONFLICT(telling) DO NOTHING',
@@ -251,6 +277,14 @@ export const copyReads = {
       nextMs: later === undefined ? null : count(later[0]),
     }
   },
+  'landings-sorted': (port: SqlPort, tenant: string, line: string): LandingRecord[] =>
+    select(
+      port,
+      `SELECT record FROM ws_landings WHERE ${SORTING_LINE} = ? AND ${SORTING} = 'asked'`,
+      [line],
+    )
+      .map(row => JSON.parse(text(row[0])) as LandingRecord)
+      .filter(record => record.tenant === tenant),
   'tellings-owed': (port: SqlPort, limit: string): OwedTelling[] =>
     port
       .execute('SELECT record FROM ws_landing_tellings ORDER BY since_ms, telling LIMIT ?', [

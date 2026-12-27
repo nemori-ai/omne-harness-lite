@@ -15,6 +15,7 @@ import {
   requestedCall,
   vetoes,
 } from '../src/extension-chain.ts'
+import { concludeMember } from '../src/engine/passes.ts'
 import { adoption, evidence } from './journal-support.ts'
 import { declare, reminder } from './extension-support.ts'
 
@@ -255,5 +256,41 @@ describe('one effect from the conclusions that were formed', () => {
     expect(effectiveSubject(subject, [of('a', { kind: 'rewrite', subject: rewritten })])).toBe(
       rewritten,
     )
+  })
+})
+
+describe('an extension that asks for something to be done', () => {
+  const act = { key: 'k', use: 'run', tool: 'Shell', arguments: { command: 'execute' } } as const
+  const ends = declare('ends', 'before_terminal', { power: 'veto' })
+  const asking = (source: 'tenant' | 'system', acted: readonly never[] | null) => {
+    const { members, ...rest } = chainOf('before_terminal', ends)
+    const chain: ExtensionChain = { ...rest, members: members.map(item => ({ ...item, source })) }
+    const invoke = async () => ({ kind: 'act', act }) as const
+    const resolve = async () => ({ ok: { implementation: adoption('ends@1'), invoke } })
+    return concludeMember(
+      {
+        clock: { now: async () => ({ ok: at }) },
+        extensions: { resolve },
+        systemExtensions: { resolve },
+      } as never,
+      { principal: 'p', tenant: 't', execution: 'exec-1' } as never,
+      chain,
+      0,
+      null,
+      subject,
+      [],
+      true,
+      new AbortController().signal,
+      undefined,
+      acted,
+    )
+  }
+
+  it('has it done only as a trusted member of the end; anywhere else that is no answer', async () => {
+    expect(await asking('system', [])).toEqual({ ok: { kind: 'act', act, after: 0 } })
+    for (const refused of [await asking('tenant', []), await asking('system', null)])
+      expect(refused).toMatchObject({
+        ok: { kind: 'final', conclusion: { skipped: 'errored', output: { kind: 'veto' } } },
+      })
   })
 })
