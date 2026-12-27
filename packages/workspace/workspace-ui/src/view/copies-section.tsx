@@ -61,7 +61,8 @@ function sessionWords(copy: WorkspaceCopyBody, titles: ReadonlyMap<string, strin
   const { session, isArchived } = copy.session
   const title = titles.get(session) ?? null
   const named = title === null ? '一个会话' : `会话「${title}」`
-  return isArchived ? `${named}用过它，已经归档` : `${named}在用`
+  if (isArchived) return `${named}用过它，已经归档`
+  return isClosed(copy) ? `${named}用过它` : `${named}在用`
 }
 
 const untilWords = (untilMs: number): string =>

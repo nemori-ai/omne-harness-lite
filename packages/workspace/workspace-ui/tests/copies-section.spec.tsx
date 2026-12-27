@@ -97,7 +97,7 @@ it('one is discarded without a question, says until when it can be had back, and
   world.fake.copy({ name: '税' })
   await section(world)
   await press('丢弃「税」')
-  expect(rows()[0]).toMatch(/^税 \| 丢弃了 \| .*之前找得回来$/u)
+  expect(rows()[0]).toMatch(/^税 \| 丢弃了 \| [^|]*用过它 \| .*之前找得回来$/u)
   await press('找回「税」')
   expect(rows()[0]).toMatch(/^税 \| 已结束/u)
   expect(screen.getByRole('button', { name: '丢弃「税」' })).toBeTruthy()
@@ -218,4 +218,11 @@ it('others learn which instance is a copy, and how many of its files are not in 
   expect(here.unlanded(TENANT, at(SHOP.source))).toBeUndefined()
   expect(heard).toHaveBeenCalled()
   stop()
+})
+
+it('a service that knows no copies is not asked about them for others either', async () => {
+  const { doing, fake } = await section(crewWorld(), { isOld: true })
+  copiesHere(doing.book, doing.isServed).subscribe(TENANT, SHOP.workspace, () => undefined)
+  await idle()
+  expect([fake.asked, fake.observers()]).toEqual([[], 0])
 })

@@ -155,3 +155,22 @@ it('out of sight nothing is watched for it', async () => {
   await idle()
   expect([fake.observers(), followed()]).toEqual([0, []])
 })
+
+it('one that landed has changes to look at, one that changed nothing has none', async () => {
+  const { crew, fake, through } = await block()
+  await through('coupon-landed')
+  fake.stage(crew.lines.tax, { kind: 'done', landed: null })
+  await idle()
+  expect(screen.getByRole('button', { name: '看「优惠券」的改动' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '看「税」的改动' })).toBeNull()
+})
+
+it('one reading that failed among those that are heard: it says that this may be old', async () => {
+  const { crew, fake, through } = await block()
+  await through('dispatched')
+  fake.answers('list-copies', { outcome: 'basis-unavailable' })
+  fake.stage(crew.lines.tax, { kind: 'waiting', ahead: 1 })
+  await idle()
+  expect(rows()).toHaveLength(3)
+  expect(screen.getByText('现在读不到各到哪了，上面是上一次读到的。')).toBeTruthy()
+})

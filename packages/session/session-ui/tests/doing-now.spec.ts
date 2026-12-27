@@ -118,3 +118,16 @@ it('a last page with no call in it is not the whole answer: it reads further bac
   expect(never.store.read(TENANT, 'ses_b')).toEqual({ kind: 'nothing' })
   expect(never.read).toHaveBeenCalledTimes(3)
 })
+
+it('while the window is hidden nothing is asked, and it goes on once it is seen', async () => {
+  const { store, read } = setup([called('2', { intent: '读 cart.ts' })])
+  store.subscribe(TENANT, 'ses_a', () => undefined)
+  await pass()
+  vi.stubGlobal('document', { visibilityState: 'hidden' })
+  await pass(5_000)
+  expect(read).toHaveBeenCalledTimes(1)
+  vi.stubGlobal('document', { visibilityState: 'visible' })
+  await pass(1_000)
+  expect(read).toHaveBeenCalledTimes(2)
+  vi.unstubAllGlobals()
+})

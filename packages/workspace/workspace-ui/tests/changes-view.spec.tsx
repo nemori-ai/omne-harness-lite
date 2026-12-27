@@ -363,3 +363,18 @@ it('nobody looks: nothing is watched and nobody is followed', async () => {
   await idle()
   expect(followed()).toEqual([])
 })
+
+it('a session that works in a copy sees the others made of the same source, and none of another', async () => {
+  const world = crewWorld()
+  world.crew.through('dispatched')
+  world.fake.copy({ name: '别处的', source: 'wsi_9' })
+  const { shipping } = world.crew.lines
+  await crewBeside({
+    world,
+    places: [place({ workspace: SHOP.workspace, instance: shipping })],
+    session: `ses_${shipping}`,
+  })
+  await press('改动 3')
+  expect(lanes().map(lane => lane.split(' | ')[0])).toEqual(['优惠券', '运费', '税'])
+  expect(document.body.textContent).not.toContain('别处的')
+})

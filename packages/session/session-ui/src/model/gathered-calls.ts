@@ -32,7 +32,7 @@ export function gatherCalls(items: readonly Item[], gathers: Gathers): readonly 
     }
     const settled = calls.map(call => {
       const end = call.reference === undefined ? undefined : outcomes.get(call.reference)
-      return end === undefined ? call : { ...call, result: end.result, ended: true }
+      return end === undefined ? call : { ...call, result: end.result }
     })
     const parts = item.parts.flatMap((part): readonly Part[] =>
       part === first
