@@ -627,7 +627,15 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
       break
     case 'step.begun':
       taken = takenBatch(draft, fact)
-      draft.steps = [...draft.steps, { step: fact.step, batch: taken, pub }]
+      draft.steps = [
+        ...draft.steps,
+        {
+          step: fact.step,
+          batch: taken,
+          pub,
+          ...(fact.before !== undefined && { before: fact.before }),
+        },
+      ]
       break
     case 'request.adopted':
       foldRequestAdopted(draft, fact, pub)

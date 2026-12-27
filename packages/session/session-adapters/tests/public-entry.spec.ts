@@ -27,6 +27,7 @@ it('root entry exports the pure functions that have landed', () => {
     'historySessionOf',
     'projectSessionCollaborationMode',
     'projectSessionPermissionMode',
+    'stepLimit',
     'untilHandedIn',
     'workingDirectorySchema',
   ])

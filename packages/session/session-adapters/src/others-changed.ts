@@ -125,9 +125,11 @@ function attachedNow<P, H extends AttachedInstance>(
     }))
 }
 
+export type StepLimitPorts = Pick<OthersChangedPorts<never>, 'limitMs' | 'now' | 'pause'>
+
 /** No tenant can set less than the least: the setting is read only by an ask that took this long, for that read may wait for the disk too. */
-async function overtime<P, H extends AttachedInstance>(
-  ports: Ports<P, H>,
+async function overtime(
+  ports: StepLimitPorts,
   tenant: TenantId,
   signal: AbortSignal,
 ): Promise<void> {
@@ -137,6 +139,20 @@ async function overtime<P, H extends AttachedInstance>(
   const notRead = ports.pause(LIMIT_NOT_READ_MS, signal).then(() => LIMIT_NOT_READ_MS)
   const limitMs = await Promise.race([ports.limitMs(tenant), notRead])
   await ports.pause(Math.max(0, limitMs - (ports.now() - startedMs)), signal)
+}
+
+/** One time limit for all that is asked before a step. `done` lets go of it. */
+export function stepLimit(
+  ports: StepLimitPorts,
+  tenant: TenantId,
+  signal: AbortSignal,
+): Readonly<{ within: AbortSignal; done(): void }> {
+  const stop = new AbortController()
+  const within = AbortSignal.any([signal, stop.signal])
+  void overtime(ports, tenant, within)
+    .catch(() => undefined)
+    .then(() => stop.abort())
+  return { within, done: () => stop.abort() }
 }
 
 /** The end of a round waits for a file that no record tells of only once: which did already is known only here, and one forgotten costs one step. */
@@ -286,16 +302,14 @@ export function createOthersChanged<P, H extends AttachedInstance = AttachedInst
       at: At<P>,
       signal: AbortSignal,
       before: AskedBefore = 'step',
+      shared?: AbortSignal,
     ): Promise<BroughtIn> {
-      const stop = new AbortController()
-      const limit = AbortSignal.any([signal, stop.signal])
+      const own = shared === undefined ? stepLimit(ports, at.tenant, signal) : null
+      const limit = own?.within ?? AbortSignal.any([signal, shared!])
       const under = running.get(at.session)
       const work = under ?? start(at, before, limit)
-      void overtime(ports, at.tenant, limit)
-        .catch(() => undefined)
-        .then(() => stop.abort())
       const brought = await unlessAborted(work, limit)
-      stop.abort()
+      own?.done()
       if (brought === ABORTED) {
         // It had its own time and that of this ask: whoever asks next does not wait for it.
         if (under !== undefined && !signal.aborted && running.get(at.session) === under)

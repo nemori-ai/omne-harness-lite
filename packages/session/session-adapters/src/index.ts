@@ -59,6 +59,7 @@ export { createFilesTouched, type FilesTouchedInput } from './files-touched.ts'
 export { untilHandedIn } from './handed-in.ts'
 export {
   createOthersChanged,
+  stepLimit,
   type AttachedInstance,
   type AskedBefore,
   type BroughtIn,
@@ -66,6 +67,7 @@ export {
   type NewsOfInstance,
   type OthersChanged,
   type OthersChangedPorts,
+  type StepLimitPorts,
 } from './others-changed.ts'
 export { createPassagesSource, PASSAGES_MENTION_SOURCE } from './passages-source.ts'
 export { historySessionOf } from './history-session.ts'

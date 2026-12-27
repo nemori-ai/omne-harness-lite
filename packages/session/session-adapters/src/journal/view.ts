@@ -2,6 +2,7 @@ import { SharedMap, isTable } from './shared-map.ts'
 import { LOOP_RECORD_SCHEMA, loopObligations, loopRecordFold } from '@omne-harness/agent-contract'
 import { overGrowing } from '@omne-harness/canonical-json/record'
 import type {
+  LoopData,
   ActionId,
   AgentInstanceId,
   Adoption,
@@ -331,7 +332,7 @@ export type ExecutionView = Readonly<{
   holds: readonly HoldView[]
   holdsJudged: number
   inputs: readonly InputView[]
-  steps: readonly Readonly<{ step: StepId; batch: InputBatch; pub: number }>[]
+  steps: readonly Readonly<{ step: StepId; batch: InputBatch; pub: number; before?: LoopData }>[]
   loop: readonly LoopEntryView[]
   requests: readonly RequestView[]
   adopted: RequestView | null

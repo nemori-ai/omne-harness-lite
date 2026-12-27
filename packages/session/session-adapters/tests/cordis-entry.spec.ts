@@ -61,6 +61,7 @@ it('cordis entry exports the production plugins that have landed', async () => {
     'heldNow',
     'pendingLimitOf',
     'prepareContextRegistration',
+    'readStepNotes',
     'sessionExecutionStatusKey',
     'sessionInquiryBinding',
     'sessionIntakeBudgetBlock',
