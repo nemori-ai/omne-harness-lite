@@ -25,10 +25,8 @@ import {
   type LoopGraphs,
   type LoopPointDeclaration,
   type LoopPointPosition,
-  type LoopCall,
   type LoopFailure,
   type LoopHumanWait,
-  type LoopIssueTarget,
   type LoopJournalCommit,
   type LoopOutcome,
   type LoopRecordEntry,
@@ -95,12 +93,18 @@ import { ModelSteps } from './model-steps.ts'
 import { WarmthSteps } from './warmth-steps.ts'
 import { PointSteps } from './point-steps.ts'
 import {
+  actionOf,
   asideOf,
+  asksToCancel,
   handedOff,
   isAskedEnd,
   owedReminder,
   owedTruncationReminder,
   type Aside,
+  type AskedEntry,
+  type AskedTool,
+  type Blockable,
+  type IssuedTool,
   type OwedReminder,
 } from './reading.ts'
 import { loopAction, loopDetached, loopToolCall, minted } from './requests.ts'
@@ -147,11 +151,6 @@ export type Commit = Partial<
     'append' | 'events' | 'effects' | 'caller' | 'handoff' | 'replyAdmission' | 'adopted'
   >
 >
-export type AskedEntry = Extract<LoopRecordEntry, { kind: 'asked' }>
-type ToolTarget = Extract<LoopIssueTarget, { kind: 'tool' }>
-type AskedTool = AskedEntry & Readonly<{ target: ToolTarget }>
-type Blockable = Readonly<{ call: number; target: LoopIssueTarget }>
-type IssuedTool = Extract<LoopCall, { kind: 'issued' }> & Readonly<{ target: ToolTarget }>
 export type DriveFor<P> = Readonly<{
   access: Access<P>
   execution: AgentExecutionId
@@ -177,9 +176,6 @@ export type DriveFor<P> = Readonly<{
 }>
 
 type Unavailable = Extract<Failure, { kind: 'unavailable' }>
-
-const asksToCancel = ({ controls }: LoopRecordRead): boolean =>
-  controls.some(control => control.command.kind === 'cancel')
 
 export class LoopDrive<P, B extends ContentBlock> {
   readonly answers = new Answers<P, B>(this)
@@ -316,7 +312,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     return false
   }
 
-  // Only an ended record is not handed over; a run still closing is refused to a reload alone (Agent SPEC 170, 171).
+  // Only an ended record is not handed over, or one cancelled since it was read; a run still closing is refused to a reload alone (Agent SPEC 170, 171).
   private async detach({ operation, reason, by }: HandoverPending): Promise<HandoverAnswer> {
     const read = await this.deps.loops.journal.loadLoop(this.at())
     if ('failure' in read) return read
@@ -327,14 +323,10 @@ export class LoopDrive<P, B extends ContentBlock> {
       return fail({ kind: 'terminal' })
     const target = { ...this.at(), operation, authority: this.authority, reason }
     const answer = await this.deps.journal.detach(target)
-    // The cancel may have been written since the record was read.
-    this.ending = Handover.tookBack(answer) && (await this.isCancelled())
+    if (!Handover.tookBack(answer)) return answer
+    const now = await this.deps.loops.journal.loadLoop(this.at())
+    this.ending = 'ok' in now && asksToCancel(now.ok)
     return this.ending ? fail({ kind: 'terminal' }) : answer
-  }
-
-  private async isCancelled(): Promise<boolean> {
-    const read = await this.deps.loops.journal.loadLoop(this.at())
-    return 'ok' in read && asksToCancel(read.ok)
   }
 
   at = () => ({ ...this.access, execution: this.execution })
@@ -1003,6 +995,3 @@ type NodeFailure = Extract<LoopFailure, { kind: 'node-failed' }>
 type NodeCategory = NodeFailure['category']
 type Guard = Extract<LoopFailure, { kind: 'guard' }>
 type Unstamped = Aside | Omit<NodeFailure, 'at' | 'cause'> | Omit<Guard, 'at' | 'cause'>
-
-const actionOf = (target: Extract<LoopCall, { kind: 'issued' }>['target']): string | null =>
-  'action' in target ? target.action : null
