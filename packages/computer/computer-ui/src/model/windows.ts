@@ -19,6 +19,12 @@ export const WINDOWS: LookAt<ComputerWindowView> = {
 export const nameOf = ({ title, app }: Pick<ComputerWindowView, 'title' | 'app'>): string =>
   title || app.name || '没有标题的窗口'
 
+/** What an agent that was sent out goes by; null for the one of the session looked at. */
+export const agentOf = (
+  { agent, session }: Pick<ComputerWindowView, 'agent' | 'session'>,
+  looking: string,
+): string | null => (session === looking ? null : (agent ?? '派出的 agent'))
+
 const UNREADABLE = {
   kind: 'unreadable',
   tone: 'caution',

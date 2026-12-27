@@ -84,6 +84,11 @@ export type Delivery = z.infer<typeof deliverySchema>
 
 export const loopNameSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/u)
 const evidence = z.string().min(1).max(400)
+
+export const gateRefSchema = z
+  .strictObject({ capability: evidence, key: evidence, target: text.exactOptional() })
+  .readonly()
+export type GateRef = z.infer<typeof gateRefSchema>
 export const dispatchLoopSchema = z.union([
   z
     .strictObject({
@@ -177,6 +182,7 @@ export const dispatchSchema = z
     context: z.string().min(1).max(400).nullable(),
     place: text.nullable().default(null),
     isolation: isolationSchema.nullable().default(null),
+    allow: z.array(gateRefSchema).readonly().default([]),
     session: sessionRefSchema,
     state: stateSchema,
     report: reportSchema.nullable(),

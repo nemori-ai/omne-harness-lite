@@ -33,7 +33,7 @@ import {
 import type { DesktopAccount } from './account.ts'
 import type { Call, Somewhere } from './acting.ts'
 import type { Heard } from './sides.ts'
-import type { Difference, Sight } from './changes.ts'
+import { Rested, type Difference, type Sight } from './changes.ts'
 import type { DesktopEyes, Look, Picture, PictureKept, SeenWindow } from './eyes.ts'
 import type { DesktopHands, HandSpot } from './hands.ts'
 import type { DesktopGuard } from './guard.ts'
@@ -122,6 +122,7 @@ type Held = Of & {
   readonly ref: WindowRef
   readonly id: string
   readonly key: string
+  readonly rested: Rested
   look: number
   stops: number
   turn: number
@@ -412,6 +413,7 @@ export class Desktop {
         steps: input.steps,
         spots: input.steps.map(step => spotsOf(step).map(spot => this.spotOf(held, spot))),
         look: () => this.sight(held).catch(() => 'unread' as const),
+        rested: held.rested,
       },
       held.stops === this.keeper.stops && held.turn === this.keeper.turnOf(held.key),
       call,
@@ -693,6 +695,7 @@ export class Desktop {
       app,
       id,
       key: keyOf(run, { number }),
+      rested: new Rested(),
       look: 0,
       stops: -1,
       turn: -1,

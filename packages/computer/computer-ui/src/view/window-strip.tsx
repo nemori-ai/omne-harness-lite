@@ -1,6 +1,6 @@
 import type { ComputerWindowView } from '@omne-harness/computer-protocol'
 import { Button, SlideStrip, StateWord, type StateLabel } from '@omne-harness/ui-kit'
-import { nameOf } from '../model/windows.ts'
+import { agentOf, nameOf } from '../model/windows.ts'
 import { computerWindow } from '../parts.ts'
 
 /** The one word a window carries; none for one the agent has and does nothing in. */
@@ -32,6 +32,7 @@ export function WindowStrip({
         const { window } = view
         const active = window === shown
         const state = stateOf(view)
+        const agent = agentOf(view, session)
         return (
           <div
             key={window}
@@ -45,7 +46,7 @@ export function WindowStrip({
               size="compact"
               aria-selected={active}
               tabIndex={active ? 0 : -1}
-              title={view.app.name}
+              title={agent === null ? view.app.name : `${view.app.name}，${agent}`}
               onClick={() => onPick(window)}
               onKeyDown={event => {
                 const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
@@ -56,9 +57,7 @@ export function WindowStrip({
               }}
             >
               <span className="computer-window-name">{nameOf(view)}</span>
-              {view.session === session ? null : (
-                <span className="computer-window-of">派出的 agent</span>
-              )}
+              {agent === null ? null : <span className="computer-window-of">{agent}</span>}
               {state === null ? null : <StateWord state={state} />}
             </Button>
           </div>

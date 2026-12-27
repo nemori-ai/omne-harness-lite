@@ -35,6 +35,7 @@ export function dispatchIn(state: DispatchState, mode: Dispatch['mode'] = 'deleg
     context: null,
     place: null,
     isolation: null,
+    allow: [],
     session: 'session-child' as SessionRef,
     state,
     report: null,

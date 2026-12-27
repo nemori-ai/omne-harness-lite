@@ -42,6 +42,17 @@ const text = z.string().min(1).max(TEXT_CEILING)
 
 const callSchema = z.string().min(1).max(400)
 
+export const ALLOW_CEILING = 16
+export const permittedCallSchema = z
+  .strictObject({
+    tool: z.string().min(1).max(200),
+    command: z.string().min(1).max(200),
+    intent: z.string().min(1).max(4000).exactOptional(),
+    params: z.record(z.string(), z.json()),
+  })
+  .readonly()
+export type PermittedCall = z.infer<typeof permittedCallSchema>
+
 const ordinaryRequest = z
   .strictObject({
     mode: modeSchema.exclude(['workflow']),
@@ -57,6 +68,7 @@ const ordinaryRequest = z
     effort: effortSchema.nullable().optional(),
     name: shortNameSchema.optional(),
     isolated: z.boolean().optional(),
+    allow: z.array(permittedCallSchema).max(ALLOW_CEILING).readonly().optional(),
   })
   .readonly()
   .refine(({ isolated, name }) => isolated !== true || name !== undefined, {
@@ -66,6 +78,10 @@ const ordinaryRequest = z
   .refine(({ mode, isolated }) => mode !== 'handoff' || isolated === undefined, {
     path: ['isolated'],
     message: 'a handoff goes on in the same place',
+  })
+  .refine(({ mode, allow }) => mode !== 'handoff' || allow === undefined, {
+    path: ['allow'],
+    message: 'a handoff carries no permission of this session',
   })
   .refine(request => request.mode === 'spawn' || request.agent !== undefined, {
     path: ['agent'],
