@@ -49,7 +49,7 @@ export async function crewBeside(
     store?: () => TextStore
     session?: string
     /** No session is open where a surface could stand. */
-    isLeft?: boolean
+    isLeft?: boolean | 'late'
     makes?: Awaited<ReturnType<SessionOpening['make']>>
   }> = {},
 ) {
@@ -100,7 +100,10 @@ export async function crewBeside(
     store,
     doing: always(reader),
     surfaces: always({
-      here: () => (given.isLeft === true ? null : surface => (shown.push(surface), 'opened')),
+      here: () =>
+        given.isLeft === true
+          ? null
+          : surface => (shown.push(surface), given.isLeft === 'late' ? 'left' : 'opened'),
     }),
     viewer: always({ compare: comparedInWords }),
   })

@@ -86,6 +86,14 @@ it('how a copy is on the disk is asked for once, however many ask, until somethi
   expect([countOf(book), asked('look-at-copy')]).toEqual(['5', 2])
 })
 
+it('for one who does not watch the workspace nothing is asked of the disk', async () => {
+  const { book, fake, rest, asked } = setup()
+  fake.copy({ name: '税' })
+  book.watch(at)()
+  await rest()
+  expect([countOf(book), asked('look-at-copy')]).toEqual(['unread', 0])
+})
+
 it('files the agent writes are counted for whoever comes to look, and once they are back at the window', async () => {
   let back: () => void = () => undefined
   const { book, fake, rest } = setup({
@@ -258,6 +266,9 @@ describe('an answer that comes late never covers a later one', () => {
       return read.kind === 'read' ? read.value.landings.length : 0
     }
     const first = length()
+    expect(first).toBe(50)
+    const pages = fake.asked.filter(({ operation }) => operation === 'list-landings')
+    expect(pages.some(({ body }) => (body as { after?: number }).after !== undefined)).toBe(false)
     const late = slow('list-landings')
     void book.readAgain(at, SHOP.source)
     void book.readMore(at, SHOP.source)

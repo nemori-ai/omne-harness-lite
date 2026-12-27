@@ -97,6 +97,13 @@ it('what could not be read says why and is read when asked again; what was clear
   expect(files()).toHaveLength(1)
 })
 
+it('it has no place to stand after all: the row says so', async () => {
+  const beside = await crewBeside({ isLeft: 'late' })
+  await beside.through('coupon-landed')
+  await press(row('优惠券'))
+  expect(screen.getByText('现在没有打开的会话，看不了')).toBeTruthy()
+})
+
 it('of more files than are listed it says how many are not', async () => {
   const beside = await crewBeside()
   await beside.through('coupon-landed')

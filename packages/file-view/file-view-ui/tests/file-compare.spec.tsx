@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { FileDesk } from '../src/model/file-desk.ts'
 import { offerOnly } from '../src/model/view-offer.ts'
 import type { FileView } from '../src/view-point.ts'
+import { CompareText } from '../src/view/compare-text.tsx'
 import { FileCompare, type FileCompareProps } from '../src/view/file-compare.tsx'
 import { memorySource } from './fixtures/memory-source.ts'
 
@@ -48,6 +49,12 @@ it('a text is one text: what was taken out, what was put in, and what did not ch
   expect(document.querySelector('.cm-content')?.getAttribute('aria-label')).toBe(
     'cart.ts，加的与删的',
   )
+})
+
+it('while the editor is on its way the text stands there, and nothing says that it failed', () => {
+  const two = { before: 'one', after: 'two', name: 'cart.ts', language: '', isBeside: false }
+  render(<CompareText {...two} />)
+  expect(document.body.textContent).toBe('two')
 })
 
 it('a side that has no such file says so, and all of the other is new or gone', async () => {
