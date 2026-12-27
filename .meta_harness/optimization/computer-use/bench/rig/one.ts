@@ -5,13 +5,16 @@ import { defectsIn, factsIn, verdictOf, type Proof, type Task } from '../src/tas
 import type { State } from '../src/world.ts'
 import { quoted, type Guest } from './guest.ts'
 import type { Meter } from './meter.ts'
+import { causeOf } from '../src/chain.ts'
+import { runOf, type History } from '../src/record.ts'
 
 const IN_GUEST = join(import.meta.dirname, 'in-guest')
 
+type Shown = Readonly<{ name: string; places: readonly string[] }>
 /** What somebody at the guest could have seen, and whether anything touched what is theirs. */
 export type Seen = Readonly<{
   isBack: boolean
-  shown: readonly unknown[]
+  shown: readonly Shown[]
   went: readonly string[]
   msInFront: Readonly<Record<string, number>>
   windowsMoved: number
@@ -20,8 +23,14 @@ export type Seen = Readonly<{
 
 /** An application may take the front for itself, and is out of it again before a person could tell. */
 const A_MOMENT_MS = 100
+/** The stop in the bar of menus is there for the person to see. */
+const isStop = ({ name, places }: Shown): boolean =>
+  name === 'omne' && places.every(place => place.startsWith('25: '))
 export const isDisturbed = ({ isBack, shown, msInFront, windowsMoved }: Seen): boolean =>
-  isBack || shown.length + windowsMoved > 0 || Object.values(msInFront).some(ms => ms > A_MOMENT_MS)
+  isBack ||
+  windowsMoved > 0 ||
+  !shown.every(isStop) ||
+  Object.values(msInFront).some(ms => ms > A_MOMENT_MS)
 
 async function watched<T>(
   guest: Guest,
@@ -118,6 +127,12 @@ export async function does(
     seconds?: number
     fault?: string
   }>
+  const verdict = verdictOf(task, start, end)
+  const said = await guest.run('cat ~/bench/run/history.json')
+  const cause =
+    said.status === 0
+      ? causeOf(runOf({ id: task.id, verdict, ...result }, JSON.parse(said.out) as History))
+      : null
   const record = {
     id: task.id,
     model,
@@ -125,7 +140,8 @@ export async function does(
     ...result,
     start,
     end,
-    verdict: verdictOf(task, start, end),
+    verdict,
+    cause,
     seen,
   }
   writeFileSync(join(out, 'record.json'), JSON.stringify(record, null, 1))

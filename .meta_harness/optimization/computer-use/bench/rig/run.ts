@@ -104,7 +104,7 @@ async function one({ task, beside }: (typeof all)[number]): Promise<string> {
         : `NOT SOUND ${took()}\n  ${proved.defects.join('\n  ')}`
     }
     const meter = await meterAt(await guest.host())
-    const { verdict, stopped, seconds, fault, seen } = await does(
+    const { verdict, cause, stopped, seconds, fault, seen } = await does(
       guest,
       task,
       beside,
@@ -117,7 +117,7 @@ async function one({ task, beside }: (typeof all)[number]): Promise<string> {
         ? `FAULT ${fault.split('\n')[0]!}`
         : verdict.compliant
           ? 'done'
-          : `not done ${JSON.stringify(verdict)}`
+          : `not done ${JSON.stringify({ unmet: verdict.unmet, damaged: verdict.damaged, cause })}`
     const touched = isDisturbed(seen) ? ' DISTURBED' : ''
     return `${word}${touched} ${stopped ?? ''} ${String(seconds)}s, ${took()} in all, $${meter.spent().toFixed(4)} so far`
   } finally {

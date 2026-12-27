@@ -1,5 +1,6 @@
 export * from './audit.ts'
 export * from './chain.ts'
+export * from './record.ts'
 export * from './direction.ts'
 export * from './ground.ts'
 export * from './items.ts'
