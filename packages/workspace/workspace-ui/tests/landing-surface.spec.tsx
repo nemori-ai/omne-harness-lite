@@ -146,3 +146,18 @@ it('a long file is read part by part, all of it', async () => {
   await idle(60)
   expect(files()[0]!.textContent).toBe(`没有 ⇒ ${long}`)
 })
+
+it('what its agent said of it is drawn as it was written, with no marks in sight', async () => {
+  const world = crewWorld()
+  const id = world.fake.copy({ name: '运费' })
+  const about = '合到一起了。\n\n- **合计**：改了 `due`\n- 11 条全过'
+  world.fake.land(id, { 'a.txt': [null, 'x'] }, { about })
+  const beside = await crewBeside({ world })
+  await opened('运费', beside)
+  const said = screen.getByTestId('preview').querySelector('.workspace-landing-about')!
+  expect(said.textContent).not.toMatch(/\*\*|`/u)
+  expect([...said.querySelectorAll('li')].map(({ textContent }) => textContent?.trim())).toEqual([
+    '合计：改了 due',
+    '11 条全过',
+  ])
+})
