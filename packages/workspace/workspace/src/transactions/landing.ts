@@ -314,13 +314,13 @@ function endLanding(
   const wasPartly = work === null && isPartlyThere(copy)
   const base = exit === 'landed' ? (work?.into ?? null) : (work?.baseIfStopped ?? null)
   const more = afterLanding(copy.more, exit, landed, atMs)
+  const stillHalfInCopy = ask.taking
   setCopy(txn, copy, {
     state: copyAfterLanding(exit, isPartly || wasPartly),
     why: stop,
     changedAtMs: atMs,
     ...(base !== null && { origin: { ...copy.origin, base } }),
-    // Half of the source may be in the copy: that is not of its agent, whoever goes on from here.
-    more: { ...more, taking: more.taking ?? ask.taking },
+    more: { ...more, taking: more.taking ?? stillHalfInCopy },
   })
   return landed
 }
