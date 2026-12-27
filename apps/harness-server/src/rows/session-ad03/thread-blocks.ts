@@ -1,6 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { writeJsonText } from '@omne-harness/json-text'
 import {
+  HANDOFF_LIMIT,
+  handoffsSoFar,
   segmentOf,
   shortCallId,
   type BackgroundCallRecord,
@@ -122,7 +124,8 @@ export function lineageBlock(ctx: Context): SessionContextBlock {
       return {
         conversation: access.session,
         this_session: ordinal,
-        handoffs_so_far: ordinal - 1,
+        handoffs_so_far: handoffsSoFar(work),
+        handoff_limit: HANDOFF_LIMIT,
         sessions: told.map(number => ({
           session: number,
           began_at: at.get(number) ?? null,

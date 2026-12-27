@@ -83,6 +83,7 @@ describe('what a session is told of the sessions before it (C6)', () => {
       conversation: access.session,
       this_session: 3,
       handoffs_so_far: 2,
+      handoff_limit: 5,
       sessions: [
         { session: 1, began_at: at(0), ended_at: at(2) },
         { session: 2, began_at: at(2), ended_at: at(3) },

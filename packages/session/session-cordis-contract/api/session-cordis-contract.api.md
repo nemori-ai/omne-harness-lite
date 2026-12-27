@@ -113,6 +113,7 @@
 - `FreezeVerdict` · 包 `@omne-harness/session-contract`
 - `GoingOn` · 包 `@omne-harness/session-contract`
 - `GuardCommand` · 包 `@omne-harness/session-contract`
+- `HANDOFF_LIMIT` · 包 `@omne-harness/session-contract`
 - `HandoffBaton` · 包 `@omne-harness/session-contract`
 - `HeardChange` · 包 `@omne-harness/session-contract`
 - `HeardFile` · 包 `@omne-harness/session-contract`
@@ -447,6 +448,7 @@
 - `advanceAnswerOf` · 包 `@omne-harness/session-contract`
 - `archiveCollapse` · 包 `@omne-harness/session-contract`
 - `atDeepestLayer` · 包 `@omne-harness/session-contract`
+- `atHandoffLimit` · 包 `@omne-harness/session-contract`
 - `attachedChangeOperation` · 包 `@omne-harness/session-contract`
 - `attachedWorkspaces` · 包 `@omne-harness/session-contract`
 - `backgroundCallView` · 包 `@omne-harness/session-contract`
@@ -509,6 +511,7 @@
 - `forkPointText` · 包 `@omne-harness/session-contract`
 - `forkRowOf` · 包 `@omne-harness/session-contract`
 - `handedGraphProblem` · 包 `@omne-harness/session-contract`
+- `handoffsSoFar` · 包 `@omne-harness/session-contract`
 - `handsOff` · 包 `@omne-harness/session-contract`
 - `heardPlaceOf` · 包 `@omne-harness/session-contract`
 - `heldBack` · 包 `@omne-harness/session-contract`

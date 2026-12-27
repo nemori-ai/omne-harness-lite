@@ -3,6 +3,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import {
+  deriveSessionOperation,
   segmentOf,
   type ModelViewBasis,
   type SessionCommand,
@@ -16,6 +17,7 @@ import type {
   JournalCommitResult,
 } from '../journal-commit.ts'
 import type { PublishedBatch } from '../journal/index.ts'
+import { heldAtLimit, type HandoffsLifted } from './handoff-standing.ts'
 import { projectionCommand } from './model-projection-commit.ts'
 import {
   openContextScope,
@@ -51,6 +53,7 @@ const stepTell = (prepared: Preparation): Told => (prepared.kind === 'ready' ? n
 export type StepOpening<P> = Readonly<{
   reminders?: ModelReminders<P> | undefined
   directory?: StepDirectory<P> | undefined
+  handoffsLifted?: HandoffsLifted<P> | undefined
 }>
 
 export type ModelTellingPorts<P, B extends Book> = StepOpening<P> &
@@ -74,6 +77,24 @@ const failed = (failure: Failure): Extract<Told, { kind: 'answer' }> => ({
 })
 const down = (diagnostic: string) =>
   failed({ kind: 'unavailable', owner: 'session-log-journal', diagnostic })
+
+async function tellLimit<P, B extends Book>(
+  ports: ModelTellingPorts<P, B>,
+  commit: ReturnType<typeof createModelTellingSteps<P, B>>['commit'],
+  at: Readonly<{ book: B; domain: DomainRef; principal: P; snapshot: WorkSnapshot }>,
+): Promise<void> {
+  const { book, domain, principal, snapshot } = at
+  const { tenant, session } = book
+  if (snapshot.limitTold === true) return
+  if (!(await heldAtLimit(snapshot, { tenant, session, principal }, ports.handoffsLifted))) return
+  const ordinal = segmentOf(snapshot)
+  const operation = deriveSessionOperation({ kind: 'handoff-limit', session, ordinal })
+  const input = { tenant, session, operation }
+  const outcome = await commit(book, domain, { kind: 'noteHandoffLimit', input })
+  const told = reminderOutcome(outcome, 'the word on the handoff limit')
+  if (typeof told !== 'string')
+    ports.fault?.(`the handoff limit is not told yet: ${JSON.stringify(told)}`)
+}
 
 export function createModelTelling<P, B extends Book>(ports: ModelTellingPorts<P, B>) {
   const { reminders } = ports
@@ -192,7 +213,12 @@ export function createModelTelling<P, B extends Book>(ports: ModelTellingPorts<P
       const compacted = scratch.commands.some(
         item => item.kind === 'commitDerived' && item.input.value.kind === 'compaction',
       )
-      if (reminders === undefined || !compacted || outcome.kind === 'refused') return
+      if (!compacted || outcome.kind === 'refused') return
+      const { snapshot } = scratch
+      const principal = principalOf<P>(write)
+      if (outcome.kind === 'committed' && snapshot !== null)
+        await tellLimit(ports, commit, { book, domain, principal, snapshot })
+      if (reminders === undefined) return
       const before =
         scratch.snapshot === null
           ? null
