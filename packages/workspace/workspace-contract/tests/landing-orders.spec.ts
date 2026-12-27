@@ -37,7 +37,11 @@ function everyOrder(plan: Plan) {
     [
       ...upTo(plan.edits.length).flatMap(at => [
         step(`edit ${plan.edits[at]!.id}`, world => model.edit(world, at)),
-        step(`written over ${plan.edits[at]!.id}`, world => model.writeWhilePersonDoes(world, at)),
+        ...(['alone', 'and stop'] as const).map(how =>
+          step(`written over ${plan.edits[at]!.id} ${how}`, world =>
+            model.writeWhilePersonDoes(world, at, how),
+          ),
+        ),
       ]),
       ...COPIES.flatMap(who =>
         (['take in early', 'rename', 'finish', 'begin', 'rework'] as const).map(act =>
@@ -126,6 +130,7 @@ describe('each part of the design is needed', () => {
     ['clashTakenIn', 'the source lost an edit'],
     ['baseStays', 'the source lost an edit'],
     ['halfForgottenInCopy', 'the source lost an edit'],
+    ['ownTakenForTheirs', 'a name went and that is not on record'],
     ['takenInMidway', 'the source lost an edit'],
     ['letGoFirst', 'what was set aside is forgotten'],
     ['asideForgotten', 'what was set aside is forgotten'],
@@ -137,7 +142,7 @@ describe('each part of the design is needed', () => {
     ['takenAwayFirst', 'the source lost an edit'],
     ['respelledLate', 'the source lost an edit'],
     ['waitsForNone', 'the source lost an edit'],
-    ['blindAfterStop', 'a part is in the source and not on record'],
+    ['blindAfterStop', 'what was set aside is forgotten'],
   ] as const)('%s: %s', (name, what) => {
     expect(everyOrder(BROKEN[name]).broken).toBe(what)
   })

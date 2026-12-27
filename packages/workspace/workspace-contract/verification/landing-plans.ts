@@ -244,4 +244,6 @@ export const BROKEN = {
   },
   /** After a stop it writes on without looking how far it came. */
   blindAfterStop: { ...ONE_CLASHES, rules: { stopped: work => work } },
+  /** What the system had there under the first name counts as written by somebody else. */
+  ownTakenForTheirs: { ...RESPELLED, asksFirst: true },
 } as const satisfies Record<string, Plan>

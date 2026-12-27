@@ -171,15 +171,21 @@ export function alsoAside(work: LandingWork, path: RelativePath, theirs: string)
   return { ...work, aside: [...work.aside, { path, theirs, written }] }
 }
 
+export function namesKnownAfterStop(
+  work: LandingWork,
+  holds: (path: RelativePath) => FileState,
+): LandingWork {
+  const given = respellingsIn(work).find(
+    ({ from, to }) => holds(from.path) === null && holds(to.path) !== null,
+  )
+  return given === undefined ? work : namesKnownAfterStop(respelled(work, given), holds)
+}
+
 /** After a stop nobody knows how far the writing came: what each file holds now tells it. A third content is never guessed at. */
 export const lookedAfterStop = (
   work: LandingWork,
   holds: (path: RelativePath) => FileState,
 ): LandingWork => {
-  const [one] = respellingsIn(work).filter(
-    ({ from, to }) => holds(from.path) === null && holds(to.path) === from.now,
-  )
-  if (one !== undefined) return lookedAfterStop(respelled(work, one), holds)
   const isThere = ({ path, into }: FileToWrite) => holds(path) === into
   const isOther = (file: FileToWrite) => !isThere(file) && holds(file.path) !== file.now
   const written = work.files
