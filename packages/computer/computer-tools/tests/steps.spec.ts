@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { stepsOf } from '../src/steps.ts'
 
 const DOES =
-  'do is one of click, fill, press, pick, set, select, menu, scroll, action, window, hover, drag'
+  'do is one of click, fill, press, pick, set, select, menu, scroll, action, window, hover, drag, wait'
 const SPOT = 'needs on: the reference of an element, or [x, y] in the last picture of the window'
 const read = (...steps: unknown[]) => stepsOf(tree(steps))
 
@@ -101,6 +101,30 @@ describe('the steps of an act', () => {
       { do: 'hover', on: [5, 6] },
     ],
     [
+      { do: 'drag', from: [1, 2], to: [5, 6], via: [[3, 4]] },
+      { do: 'drag', from: [1, 2], to: [5, 6], via: [[3, 4]] },
+    ],
+    [
+      { do: 'click', on: [5, 6], times: 3, seconds: 1.5 },
+      { do: 'click', on: [5, 6], times: 3, held: [], seconds: 1.5 },
+    ],
+    [
+      { do: 'press', key: 'left', seconds: 2 },
+      { do: 'press', key: 'left', held: [], seconds: 2 },
+    ],
+    [
+      { do: 'scroll', on: [5, 6], held: ['cmd'], by: 'up' },
+      { do: 'scroll', on: [5, 6], held: ['cmd'], by: 'up', pages: 1 },
+    ],
+    [
+      { do: 'wait', until: 'still' },
+      { do: 'wait', until: 'still', text: null, seconds: 10 },
+    ],
+    [
+      { do: 'wait', until: 'gone', text: 'Loading', seconds: 30 },
+      { do: 'wait', until: 'gone', text: 'Loading', seconds: 30 },
+    ],
+    [
       { do: 'drag', from: 'w:a', to: [5, 6] },
       { do: 'drag', from: 'w:a', to: [5, 6] },
     ],
@@ -138,8 +162,8 @@ describe('the steps of an act', () => {
     [{ do: 'click', on: { x: 1, y: 2 } }, `click ${SPOT}`],
     [{ do: 'click', on: [1] }, `click ${SPOT}`],
     [{ do: 'click', on: [1, -2] }, `click ${SPOT}`],
-    [{ do: 'click', on: 'w:a', times: 3 }, 'click times is 1 or 2'],
-    [{ do: 'click', on: 'w:a', times: '2' }, 'click times is 1 or 2'],
+    [{ do: 'click', on: 'w:a', times: 4 }, 'click times is 1, 2 or 3'],
+    [{ do: 'click', on: 'w:a', times: '2' }, 'click times is 1, 2 or 3'],
     [
       { do: 'click', on: 'w:a', held: ['fn'] },
       'click held is a list of cmd, shift, option, control',
@@ -149,7 +173,7 @@ describe('the steps of an act', () => {
       'click held is a list of cmd, shift, option, control',
     ],
     [{ do: 'click', on: 'w:a', held: [1] }, 'click held is a list of cmd, shift, option, control'],
-    [{ do: 'click', on: 'w:a', text: 'x' }, 'click takes on, times, held, not text'],
+    [{ do: 'click', on: 'w:a', text: 'x' }, 'click takes on, times, held, seconds, not text'],
     [{ do: 'fill', text: 'x' }, `fill ${SPOT}`],
     [{ do: 'pick', option: 'x' }, 'pick needs on: the reference of an element'],
     [{ do: 'pick', on: 'w:a' }, 'pick needs option, as the list shows it'],
@@ -170,6 +194,19 @@ describe('the steps of an act', () => {
       { do: 'hover' },
       'hover needs on: the reference of an element, or [x, y] in the last picture of the window',
     ],
+    [{ do: 'wait', until: 'appears' }, expect.stringContaining('needs text')],
+    [{ do: 'wait', text: 'x', seconds: 31 }, 'wait seconds is at most 30'],
+    [{ do: 'wait', until: 'ready' }, 'wait until is one of appears, gone, still'],
+    [{ do: 'click', on: 'w:a', seconds: 11 }, expect.stringContaining('up to 10')],
+    [{ do: 'press', key: 'a', seconds: 0 }, expect.stringContaining('up to 10')],
+    [
+      { do: 'drag', from: 'w:a', to: 'w:b', via: ['w:c'] },
+      'drag via is a list of 1 to 200 places [x, y] on the way',
+    ],
+    [{ do: 'drag', from: 'w:a', to: 'w:b', via: [] }, expect.stringContaining('1 to 200')],
+    [{ do: 'scroll', on: [1, 2], by: 'view' }, expect.stringContaining('or view with on')],
+    [{ do: 'scroll', on: 7 }, 'scroll on is the reference of an element, or [x, y]'],
+    [{ do: 'scroll', held: 'cmd' }, 'scroll held is a list of cmd, shift, option, control'],
     [{ do: 'drag', from: 'w:a' }, 'drag needs from and to, each a reference or [x, y]'],
     [{ do: 'fill', on: 'w:a' }, 'fill needs text'],
     [{ do: 'fill', on: 'w:a', text: 'x', where: 'start' }, 'fill where is one of all, end'],

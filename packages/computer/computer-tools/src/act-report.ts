@@ -18,6 +18,7 @@ const SEEN: Readonly<Record<Proof, string>> = {
   window: 'a window came or went',
   elsewhere: 'the window changed',
   already: 'it was so already, so nothing was done',
+  awaited: 'it came to be so',
 }
 const REFUSED: Readonly<Record<StepRefusal, string>> = {
   stale:
@@ -44,6 +45,8 @@ const REFUSED: Readonly<Record<StepRefusal, string>> = {
   'one-at-a-time':
     'somebody has a menu open or drags something now, the person or another agent, and there is one of each on this machine; or the person is writing with an input method, which a drag would break off, or enters a password. Wait a little, then do this step again',
   'no-such-choice': 'there is no such option, command, text or action, or not in this range',
+  'not-in-time':
+    'what was waited for did not come to be in that time; look, and go on from what is there',
   withheld: 'the system does not let omne act in applications now; tell the person',
 }
 const STOPPED: Readonly<Record<Exclude<Stopped, 'refused'>, string>> = {

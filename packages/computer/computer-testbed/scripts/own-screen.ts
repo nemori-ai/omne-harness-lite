@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
-import { appPath, BOXES, DESKS, EAGER, ENGINE } from '../src/apps.ts'
+import { appPath, BOXES, CANVAS, DESKS, EAGER, ENGINE } from '../src/apps.ts'
 import { isNone, personsDisplays } from '../src/displays.ts'
 import { SCREEN_ALLOWED, TRIAL_APPS } from '../src/outside.ts'
 
@@ -21,6 +21,7 @@ const TRIALS = [
   'real-own-menus',
   'real-own-panels',
   'real-own-sight',
+  'real-own-strokes',
   'real-own-hover',
   'real-own-drag',
   'real-own-displays',
@@ -89,7 +90,7 @@ const endTrialApps = () => {
 }
 
 mkdirSync(TRIAL_APPS, { recursive: true })
-for (const app of [BOXES, EAGER, ENGINE, ...DESKS]) {
+for (const app of [BOXES, CANVAS, EAGER, ENGINE, ...DESKS]) {
   const place = join(TRIAL_APPS, basename(appPath(app)))
   rmSync(place, { recursive: true, force: true })
   execFileSync('cp', ['-cR', appPath(app), place])

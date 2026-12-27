@@ -1,3 +1,4 @@
+import type { Glance } from './waiting.ts'
 import type {
   Absence,
   AppKey,
@@ -102,7 +103,14 @@ export interface DesktopEyes {
   whereabouts(): Promise<Whereabouts>
   site(window: string): Promise<string | null>
   look(window: string, under: string | null): Promise<Look>
-  picture(window: string, under: string | null, longSide: number): Promise<Picture | PictureKept>
+  /** Of the whole window, of one element, or of a part of it in its points. */
+  picture(
+    window: string,
+    of: string | ScreenPart | null,
+    longSide: number,
+  ): Promise<Picture | PictureKept>
+  /** Empty where it cannot be seen now. */
+  glance(window: string): Promise<Glance>
   screens(): Promise<readonly DesktopScreen[]>
   shown(): Promise<readonly ShownWindow[]>
   /** A part of a screen with these windows alone: one that came up since is not in it. */

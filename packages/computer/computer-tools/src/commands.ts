@@ -156,14 +156,25 @@ const USED: readonly Command[] = [
   {
     name: 'shot',
     readOnly: true,
-    summary: 'Picture of a window or of one element, enlarged.',
+    summary: 'Picture of a window or one element; region: a part of the last picture, enlarged.',
     program: data(['window', 'image'], { window: text, image: IMAGE }),
-    fields: [APP, KIND, WINDOW, SCOPE],
+    fields: [
+      APP,
+      KIND,
+      WINDOW,
+      SCOPE,
+      {
+        name: 'region',
+        kind: 'region',
+        description:
+          '{x, y, width, height} in pixels of the last picture. The new picture is the last one then: count [x, y] from its own corner, omne works out where that is in the window.',
+      },
+    ],
   },
   {
     name: 'act',
     summary:
-      'Run 1-20 steps, each {do, …}: click on,times?,held? | fill on,text,where?,finish? | press key:"cmd+s" | pick on,option | set on,to | select on,text? | menu path:["File","Save"],on? | scroll on?,by?,pages? | action on,name | window to | hover on | drag from,to. on, from, to: a ref; for click, fill, hover, drag, menu also [x,y] in the last picture. Tells what each did and what changed.',
+      'Run 1-20 steps, each {do, …}: click on,times?,held?,seconds? | fill on,text,where?,finish? | press key:"cmd+s",seconds? | pick on,option | set on,to | select on,text? | menu path:["File","Save"],on? | scroll on?,by?,pages?,held? | action on,name | window to | hover on | drag from,to,via? | wait until:appears|gone|still,text?,seconds?. on, from, to: a ref; for all but pick, set, select, action also [x,y] in the last picture.',
     program: data(['window', 'steps', 'stopped', 'image'], {
       window: text,
       steps: {
@@ -191,7 +202,7 @@ const USED: readonly Command[] = [
         step: STEP_SCHEMA,
         required: true,
         description:
-          'Done in order; the first that fails stops the rest. [x, y] counts pixels from the top left corner of the last picture of the window; use it for what has no ref, and for what was refused or came to nothing by its ref. click: times 2 for a double click; held a list of cmd, shift, option, control; cmd or shift on a row chooses several. fill: where "all" (the default, over what is there) or "end" (after it); finish "leave" (the default, so that the application takes it over), "enter" or "stay". press: key, with what is held before it. pick: option of a pop up button, in full; its menu is not opened. For one in a tool bar that changes the chosen text, use menu. set: to a number for a slider or a stepper, "on" or "off" for a box, a switch or something that unfolds; does nothing when it is so already. select: text inside on, or all of it. menu: a command by its path from the menu bar down, not opened either; with on, by its path in the menu of that button, or in what a right click there brings up; a wrong name answers with what there is. scroll: by down (the default), up, left, right with pages 1-20; with on alone, until on shows. action: another thing an element can do; a wrong name answers with what there is. window: "minimized" or [width, height]. hover: rests your own pointer there, not that of the person, for what shows only under it; it stays until your next step in that window, for a minute at the most. drag: inside the window.',
+          'Done in order; the first that fails stops the rest. [x, y] counts pixels from the top left corner of the last picture of the window; use it for what has no ref, and for what was refused or came to nothing by its ref. click: times 2 for a double click, 3 for a whole line; seconds keeps the button down that long, and with press the key, which does not repeat meanwhile; held a list of cmd, shift, option, control; cmd or shift on a row chooses several. fill: where "all" (the default, over what is there) or "end" (after it); finish "leave" (the default, so that the application takes it over), "enter" or "stay". press: key, with what is held before it. pick: option of a pop up button, in full; its menu is not opened. For one in a tool bar that changes the chosen text, use menu. set: to a number for a slider or a stepper, "on" or "off" for a box, a switch or something that unfolds; does nothing when it is so already. select: text inside on, or all of it. menu: a command by its path from the menu bar down, not opened either; with on, by its path in the menu of that button, or in what a right click there brings up; a wrong name answers with what there is. scroll: by down (the default), up, left, right with pages 1-20; with a ref in on alone, until it shows; with [x, y] in on, what lies there, also where only a picture shows it; held cmd or control often makes it larger or smaller. action: another thing an element can do; a wrong name answers with what there is. window: "minimized" or [width, height]. hover: rests your own pointer there, not that of the person, for what shows only under it; it stays until your next step in that window, for a minute at the most. drag: inside the window; via, a list of [x, y] it goes through in one stroke, draws any line. wait: until text appears or is gone, or until nothing in the window moves (still), 10 seconds at most unless you say up to 30; put it between a step that takes effect later and the next, instead of a new act; when it does not come to be, the steps after it are not done.',
       },
       { name: 'look', kind: 'boolean', description: 'true: a picture of the window afterwards.' },
     ],
@@ -199,7 +210,7 @@ const USED: readonly Command[] = [
   {
     name: 'handoff',
     summary:
-      'Give window to the person for what only they can do, such as a password, and wait for their reply. Not for a step that was refused: do that by sight first.',
+      'Give window to the person for what only they can do, such as a password. A refused step is none: do it by sight.',
     program: CLOSED,
     fields: [
       { ...WINDOW, description: 'A window of this session, to give.' },

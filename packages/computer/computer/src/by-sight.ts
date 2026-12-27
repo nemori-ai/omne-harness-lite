@@ -30,6 +30,23 @@ export const triedByPlace = (steps: readonly ActStep[], reports: readonly StepRe
       reports[at]!.end !== 'not-done' && spotsOf(step).some(spot => typeof spot !== 'string'),
   )
 
+/** A part of a picture, in points of the window; undefined where it goes over the edge. */
+export function partOf(
+  { image, part }: Picture,
+  region: Picture['part'],
+): Picture['part'] | undefined {
+  const { x, y, width, height } = region
+  const isIn = x >= 0 && y >= 0 && width > 0 && height > 0
+  if (!isIn || x + width > image.width || y + height > image.height) return undefined
+  const [wide, high] = [part.width / image.width, part.height / image.height]
+  return {
+    x: part.x + x * wide,
+    y: part.y + y * high,
+    width: width * wide,
+    height: height * high,
+  }
+}
+
 /** The middle of an element in a picture of its window; undefined where it does not show there. */
 export function middleIn(
   { image, part }: Picture,

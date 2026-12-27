@@ -80,9 +80,11 @@ struct Aim {
       userData: nil)?.cgEvent
     if let event { send(event, at: local) }
   }
-  func scroll(x: Int32, y: Int32, at place: CGPoint) {
+  func scroll(x: Int32, y: Int32, at place: CGPoint, flags: CGEventFlags = []) {
     let (aim, local) = faced(place)
-    if let event = Aim.wheel(from: hands, x: x, y: y) { aim.send(event, at: local) }
+    guard let event = Aim.wheel(from: hands, x: x, y: y) else { return }
+    event.flags = flags
+    aim.send(event, at: local)
   }
   static func wheel(from hands: CGEventSource, x: Int32, y: Int32) -> CGEvent? {
     let event = CGEvent(scrollWheelEvent2Source: hands, units: .pixel, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0)

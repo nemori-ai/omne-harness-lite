@@ -8,7 +8,14 @@ type On<K extends string> = Readonly<{ do: K; element: string }>
 type Turning = Readonly<{ turn: boolean }>
 /** One step as it is carried out: which way it goes was chosen before. `turn`: the window gets the keyboard first. */
 export type HandStep =
-  | (Readonly<{ do: 'click'; at: HandSpot; times: 1 | 2; held: readonly Modifier[] }> & Turning)
+  | (Readonly<{
+      do: 'click'
+      at: HandSpot
+      times: 1 | 2 | 3
+      held: readonly Modifier[]
+      seconds?: number
+    }> &
+      Turning)
   | (Readonly<{
       do: 'type'
       at: HandSpot
@@ -17,7 +24,7 @@ export type HandStep =
       finish: 'leave' | 'enter' | 'stay'
     }> &
       Turning)
-  | (Readonly<{ do: 'key'; key: string; held: readonly Modifier[] }> & Turning)
+  | (Readonly<{ do: 'key'; key: string; held: readonly Modifier[]; seconds?: number }> & Turning)
   | (On<'pick'> & Readonly<{ option: string }> & Turning)
   | (On<'set'> & Readonly<{ to: number | 'on' | 'off' }>)
   | (On<'select'> & Readonly<{ text: string | null }>)
@@ -29,11 +36,13 @@ export type HandStep =
   | Readonly<{
       do: 'scroll'
       element: string | null
+      at?: HandSpot
+      held?: readonly Modifier[]
       by: Extract<ActStep, { do: 'scroll' }>['by']
       pages: number
     }>
   | Readonly<{ do: 'window'; to: Extract<ActStep, { do: 'window' }>['to'] }>
-  | (Readonly<{ do: 'drag'; from: HandSpot; to: HandSpot }> & Turning)
+  | (Readonly<{ do: 'drag'; from: HandSpot; to: HandSpot; via?: readonly HandSpot[] }> & Turning)
 
 export type HandRefusal =
   | 'gone'

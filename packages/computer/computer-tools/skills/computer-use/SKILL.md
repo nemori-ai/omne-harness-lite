@@ -18,7 +18,7 @@ description: Tactics for getting work done in the applications of the person's o
 1. The outline of `open`. It is often enough to act.
 2. `find` with one or two words that stand in the window, with `role` when many match.
 3. `read` with `scope` on the one part you need. Follow `cursor` while it matters.
-4. `shot`, when the structure says `reading=none`, when the application only draws what you need (cells, a canvas, a chart), or when it matters how something looks. Give `scope` to enlarge a part.
+4. `shot`, when the structure says `reading=none`, when the application only draws what you need (cells, a canvas, a chart), or when it matters how something looks. Give `scope` to enlarge one element, or `region` to enlarge a part of the last picture: small letters, a small target. Places then count from the corner of that new picture.
 
 Do not take a picture to learn what a reference already tells you. What is not in the window now is not in a picture either: scroll, or read on.
 
@@ -33,6 +33,9 @@ Do not take a picture to learn what a reference already tells you. What is not i
 | A command on some text | `select`, then `menu` | drag over the text |
 | What a right click brings up, or the menu of a button | `menu` with `on` and the path in that menu; a wrong name answers with what is there | a click that only opens it |
 | What shows only under the pointer, such as a button in a row | `hover` on the row and ask for a picture, then `click` it by its place in that picture | saying it is not there |
+| A line, a shape, a signature | `drag` with `via`, one stroke through all its places | many short drags |
+| A long press, or a key kept down | `click` or `press` with `seconds` | the same click again |
+| What a step brings up only later | `wait` with the words that will stand there, or until "still", and then the next step in the same `act` | a new call to look, and another |
 | Another thing an element can do | `action`; a wrong name answers with those there are | a guess at its name |
 | Something far down | `scroll` with `on` alone | many pages one by one |
 | What has no reference, or was refused or came to nothing by it | `[x, y]` in the last picture of that window | a guess from an older picture |
@@ -42,7 +45,7 @@ Do not take a picture to learn what a reference already tells you. What is not i
 ## 4. Cut the work into batches
 
 - One `act` for the steps that belong together: all fields of a form, the choices beside them, the button at the end if it can be undone.
-- End the batch before a step whose result you need to see: a new window, a sheet, a list that is filtered again, anything that moves the elements you point at next.
+- End the batch before a step whose result you need to read before you can choose the next one: a new window, a sheet, a list that is filtered again, anything that moves the elements you point at next. Where you know already what comes and what to do then, put a `wait` for it in between and go on; when it does not come, the rest is not done.
 - End it before what cannot be undone: sending, paying, deleting, overwriting, publishing. Look at what is about to happen, and ask the person where they have not said it already.
 - In a grid that is only drawn, go by the keyboard: click one cell in a picture, then `press` the arrow keys, tab or return. A place in a picture is stale once the grid has scrolled.
 - Different applications can be worked in at the same time; two batches in one application wait for each other.

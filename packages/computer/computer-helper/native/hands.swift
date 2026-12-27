@@ -207,12 +207,15 @@ struct Hand {
   func place(_ spot: Any?, in aim: Aim, opening: Bool = false) throws -> CGPoint {
     let told = spot as? [String: Any] ?? [:]
     if told["element"] != nil { return try middle(of: element(told), in: aim) }
+    let point = try point(told, in: aim)
+    try allowed(at: point, in: aim, opening: opening)
+    return point
+  }
+  func point(_ told: [String: Any], in aim: Aim) throws -> CGPoint {
     guard let at = told["point"] as? [Double], let size = told["size"] as? [Double], at.count == 2, size.count == 2,
       abs(size[0] - aim.bounds.width) < 1, abs(size[1] - aim.bounds.height) < 1
     else { throw Unable.stale }
-    let point = CGPoint(x: at[0], y: at[1])
-    try allowed(at: point, in: aim, opening: opening)
-    return point
+    return CGPoint(x: at[0], y: at[1])
   }
   /// What is at a place of a picture was not looked at before, so it is looked at here.
   private func allowed(at point: CGPoint, in aim: Aim, opening: Bool) throws {
@@ -260,7 +263,7 @@ struct Hand {
     defer { pointers.moves(window.number) }
     let (aim, spot) = (try aim(), step["at"] as? [String: Any] ?? [:])
     let (count, held) = (step["times"] as? Int ?? 1, flags(step["held"] as? [String] ?? []))
-    if count == 1, held.isEmpty, step["turn"] as? Bool == true, spot["element"] != nil, let one = try pressable(spot) {
+    if count == 1, held.isEmpty, step["seconds"] == nil, step["turn"] as? Bool == true, spot["element"] != nil, let one = try pressable(spot) {
       return try ask(one, kAXPressAction)
     }
     try go()
@@ -280,10 +283,25 @@ struct Hand {
         if isPointed { aim.mouse(.mouseMoved, at: place, count: 0, flags: held) }
         aim.mouse(.leftMouseDown, at: place, count: at, flags: held)
         if !isPointed { usleep(12_000) }
-        aim.mouse(.leftMouseUp, at: place, count: at, flags: held)
-        usleep(12_000)
+        defer {
+          aim.mouse(.leftMouseUp, at: place, count: at, flags: held)
+          usleep(12_000)
+        }
+        guard at == count, let seconds = step["seconds"] as? Double else { continue }
+        downs.put(Down(run: window.run.name, window: window.number, at: place, bounds: aim.bounds))
+        defer { downs.empty() }
+        try stays(seconds, go)
       }
     } }
+  }
+
+  /// Whatever stops a step stops this too, and lets go.
+  private func stays(_ seconds: Double, _ go: () throws -> Void) throws {
+    let end = ProcessInfo.processInfo.systemUptime + seconds
+    while ProcessInfo.processInfo.systemUptime < end {
+      try go()
+      usleep(10_000)
+    }
   }
 
   /// Only where nobody sees it: on the screen of the person it is their own pointer that an application goes by.
@@ -305,8 +323,22 @@ struct Hand {
     try go()
     try turned(step, aim) { aim in
       try goes()
-      strike(key.code, held, key.text, aim)
+      guard let seconds = step["seconds"] as? Double else { return strike(key.code, held, key.text, aim) }
+      try keeps(key, held, aim, seconds)
     }
+  }
+  /// Told once: what says of itself that it is a repeat the system keeps from an application that is not in front, and without
+  /// that each would be another press.
+  private mutating func keeps(_ key: Key, _ held: CGEventFlags, _ aim: Aim, _ seconds: Double) throws {
+    sent = true
+    let heard = Down.Key(pid: aim.front?.pid ?? aim.pid, code: key.code)
+    downs.put(Down(run: window.run.name, window: window.number, at: .zero, bounds: aim.bounds, key: heard))
+    aim.key(key.code, flags: held, text: key.text, down: true)
+    defer {
+      aim.key(key.code, flags: held, text: key.text, down: false)
+      downs.empty()
+    }
+    try stays(seconds, goes)
   }
   mutating func strike(_ code: CGKeyCode, _ held: CGEventFlags = [], _ text: String? = nil, _ aim: Aim) {
     sent = true

@@ -175,6 +175,7 @@ type Request = Readonly<{
   allowed: Allowed
   window: string | null
   scope: string | null
+  region?: ReturnType<Arguments['region']>
   file?: string
 }>
 type Looking = (
@@ -215,9 +216,9 @@ const lookOpen: Looking = async (desktop, request, _, context) => {
 }
 
 const lookShot: Looking = async (desktop, request, { longSide }, context) => {
-  const { allowed, window, scope } = request
+  const { allowed, window, scope, region = null } = request
   const answer = await unlessLeft(desktop, context, () =>
-    desktop.shot({ allowed, window: window!, scope, longSide }),
+    desktop.shot({ allowed, window: window!, scope, region, longSide }),
   )
   const settled = settledOf('shot', lookedAt(request), answer)
   if ('failure' in settled) return settled
@@ -344,6 +345,7 @@ function lookingExecutor(
         ...(file === undefined ? {} : { file }),
         window: args.optionalText('window') ?? null,
         scope: args.optionalText('scope') ?? null,
+        region: args.region(),
       }
       const looked = await look(environment.device(desktopFacility), request, limits, context)
       const missing = 'missing' in looked ? looked.missing : []

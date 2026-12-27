@@ -37,7 +37,7 @@ describe(
         const own = await agent('sum', 'Calculator')
         // What comes forward just after it was shown there is no doing of a person.
         await sleep(2_000)
-        await helper.ask('person', {})
+        await helper.ask('person', {}, 1_000)
         execFileSync('open', ['-a', 'Calculator'])
         await sleep(3_000)
         await noted('after', () => own.press('1'))

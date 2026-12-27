@@ -33,7 +33,7 @@ import {
 import type { DesktopAccount } from './account.ts'
 import type { Call, Somewhere } from './acting.ts'
 import type { Heard } from './sides.ts'
-import { barredIn, middleIn, triedByPlace } from './by-sight.ts'
+import { barredIn, middleIn, partOf, triedByPlace } from './by-sight.ts'
 import { Rested, type Difference, type Sight } from './changes.ts'
 import type { DesktopEyes, Look, Picture, PictureKept, SeenWindow } from './eyes.ts'
 import type { DesktopHands, HandSpot } from './hands.ts'
@@ -378,6 +378,7 @@ export class Desktop {
       allowed: Allowed
       window: WindowRef
       scope: ElementRef | null
+      region?: ScreenPart | null
       longSide: number
     }>,
   ): Promise<Answer<WindowFrame>> {
@@ -387,7 +388,11 @@ export class Desktop {
     const under = this.elementOf(place.held, input.scope)
     if (under === undefined) return refused({ why: 'stale' })
     const longSide = Math.min(input.longSide, this.policy.frameLongSide)
-    const frame = await this.frame(place.held, under, longSide)
+    const { picture } = place.held
+    const part = input.region && picture && partOf(picture, input.region)
+    // Only what was seen can be seen larger, while the window is as large as it was.
+    if (input.region && !part) return refused({ why: 'stale' })
+    const frame = await this.frame(place.held, part ?? under, longSide)
     return (await this.keptBack(place.known, place.held, input.allowed)) ?? frame
   }
 
@@ -419,6 +424,7 @@ export class Desktop {
         spots: input.steps.map(step => spotsOf(step).map(spot => this.spotOf(held, spot))),
         look: () => this.sight(held).catch(() => 'unread' as const),
         rested: held.rested,
+        glance: () => this.eyes.glance(held.id).catch(() => []),
       },
       held.stops === this.keeper.stops && held.turn === this.keeper.turnOf(held.key),
       call,
@@ -872,7 +878,7 @@ export class Desktop {
 
   private async frame(
     held: Held,
-    under: string | null,
+    under: string | ScreenPart | null,
     longSide: number,
   ): Promise<Answer<WindowFrame>> {
     const before = this.stopped(undefined, held)

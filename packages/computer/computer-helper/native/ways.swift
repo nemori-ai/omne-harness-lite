@@ -357,15 +357,39 @@ extension Hand {
     guard let largest = found.max(by: { $0.1 < $1.1 }) else { throw Unable.unfit }
     return largest.0
   }
+  private func wheelHeld(_ step: [String: Any]) -> CGEventFlags {
+    CGEventFlags(rawValue: UInt64(flags(step["held"] as? [String] ?? []).rawValue))
+  }
+  /// Whatever lies at a place of a picture, which may be all that is known of it: nobody can say how far it goes, or whether it did.
+  private mutating func scrollThere(_ step: [String: Any], _ spot: [String: Any]) throws -> Came {
+    let aim = try aim()
+    let (at, held) = (try point(spot, in: aim), wheelHeld(step))
+    let part = try? Box(area(around: under(at, in: aim)))?.frame.intersection(aim.bounds)
+    let size = part.flatMap { $0.isEmpty ? nil : $0.size } ?? aim.bounds.size
+    let by = step["by"] as? String ?? "down"
+    let (x, y): (CGFloat, CGFloat) = ["up": (0, 1), "left": (1, 0), "right": (-1, 0)][by] ?? (0, -1)
+    try go()
+    try turned(["turn": false], aim) { aim in
+      for _ in 0..<max(1, min(Int(step["pages"] as? Double ?? 1), 20)) {
+        try go()
+        sent = true
+        aim.scroll(x: Int32((x * size.width * 0.9).rounded()), y: Int32((y * size.height * 0.9).rounded()), at: at, flags: held)
+        usleep(60_000)
+      }
+    }
+    return .sent
+  }
   mutating func scroll(_ step: [String: Any]) throws -> Came {
+    if let spot = step["at"] as? [String: Any] { return try scrollThere(step, spot) }
     var one = step["element"] is String ? try element(step) : nil
     let (aim, area) = (try aim(), try area(around: one))
     guard let shown = try Box(area)?.frame.intersection(aim.bounds), !shown.isNull, !shown.isEmpty else { throw Unable.stale }
     let middle = CGPoint(x: shown.midX - aim.bounds.minX, y: shown.midY - aim.bounds.minY)
+    let held = wheelHeld(step)
     func wheel(_ x: CGFloat, _ y: CGFloat) throws {
       try go()
       sent = true
-      aim.scroll(x: Int32(x.rounded()), y: Int32(y.rounded()), at: middle)
+      aim.scroll(x: Int32(x.rounded()), y: Int32(y.rounded()), at: middle, flags: held)
       usleep(60_000)
     }
     let by = step["by"] as? String ?? "down"
@@ -437,7 +461,10 @@ extension Hand {
       isDown()
       for last in [false, false, true] {
         do {
-          return try turned(step, aim) { try drags(from: place(step["from"], in: $0), to: place(step["to"], in: $0), $0) }
+          return try turned(step, aim) { aim in
+            let via = try (step["via"] as? [[String: Any]] ?? []).map { try point($0, in: aim) }
+            try drags(from: place(step["from"], in: aim), via, to: place(step["to"], in: aim), aim)
+          }
         } catch Unable.notTheKeyWindow where staysAwake && !sent && !last {
           // Something came up over it and it was given up: nothing was done, and it is not there for long.
           isDown()
@@ -446,10 +473,11 @@ extension Hand {
       }
     } }
   }
-  private mutating func drags(from: CGPoint, to: CGPoint, _ aim: Aim) throws {
+  /// `via`: one stroke through all of them, that stays where it was broken off.
+  private mutating func drags(from: CGPoint, _ via: [CGPoint], to: CGPoint, _ aim: Aim) throws {
     let pid = window.run.pid
     let isLifted = try !moving.contains(text(under(from, in: aim), kAXRoleAttribute) ?? "")
-    let way = CGRect(x: min(from.x, to.x), y: min(from.y, to.y), width: abs(to.x - from.x), height: abs(to.y - from.y))
+    let way = (via + [to]).reduce(CGRect(origin: from, size: .zero)) { $0.union(CGRect(origin: $1, size: .zero)) }
     try comesUp(way, of: aim, orMoves: from)
     try go()
     downs.put(Down(run: window.run.name, window: window.number, at: from, bounds: aim.bounds))
@@ -462,11 +490,11 @@ extension Hand {
     defer {
       if !isThere, Turn.isCarrying(pid) {
         for down in [true, false] { aim.key(53, down: down) }
-      } else if !isThere {
+      } else if !isThere, via.isEmpty {
         aim.mouse(.leftMouseDragged, at: from, count: 1, flags: [])
       }
       let isLate = isLifted && !Turn.isCarrying(pid)
-      aim.mouse(.leftMouseUp, at: isThere ? last : from, count: 1, flags: [])
+      aim.mouse(.leftMouseUp, at: isThere || !via.isEmpty ? last : from, count: 1, flags: [])
       downs.empty()
       if isLate { Turn.givesUp(pid, liftedWithin: 10) { aim.key(53, down: $0) } }
     }
@@ -481,19 +509,26 @@ extension Hand {
     }
     usleep(30_000)
     func goesThere() throws {
-      for part in 1...12 {
-        try go()
-        let share = Double(part) / 12
-        last = CGPoint(x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share)
-        aim.mouse(.leftMouseDragged, at: last, count: 1, flags: [])
-        usleep(12_000)
-        try staysHere()
+      var here = from
+      for next in via + [to] {
+        let parts = via.isEmpty ? 12 : max(1, min(12, 600 / (via.count + 1), Int(hypot(next.x - here.x, next.y - here.y) / 12)))
+        for part in 1...parts {
+          try go()
+          let share = Double(part) / Double(parts)
+          last = CGPoint(x: here.x + (next.x - here.x) * share, y: here.y + (next.y - here.y) * share)
+          aim.mouse(.leftMouseDragged, at: last, count: 1, flags: [])
+          usleep(12_000)
+          try staysHere()
+        }
+        here = next
+        // An application that is slow to draw gets several moves as one, and this place is one that was asked for.
+        if !via.isEmpty { usleep(30_000) }
       }
     }
     try goesThere()
     // An application lifts a thing only when it comes to it. Let go of before, it hangs there for good, and the window hears
     // no press after that. What is lifted late has heard nothing of the way.
-    if isLifted, !Turn.isCarrying(pid), try until(1_000, { try go(); return Turn.isCarrying(pid) }) { try goesThere() }
+    if isLifted, via.isEmpty, !Turn.isCarrying(pid), try until(1_000, { try go(); return Turn.isCarrying(pid) }) { try goesThere() }
     usleep(60_000)
     try staysHere()
     isThere = true

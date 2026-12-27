@@ -28,6 +28,13 @@ export const BOXES: App = {
   source: 'boxes',
   hidden: false,
 }
+/** Only draws, and tells of nothing that is in its window. */
+export const CANVAS: App = {
+  name: 'Trial Canvas',
+  bundle: 'test.computer-testbed.canvas',
+  source: 'canvas',
+  hidden: false,
+}
 export const ENGINE: App = {
   name: 'Trial Shell',
   bundle: 'test.computer-testbed.engine',

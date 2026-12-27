@@ -243,10 +243,10 @@ const FAILURES: {
     instead: 'ask the person to open it, or take another application',
   }),
   'not-tried-by-sight': () => ({
-    kind: 'needs',
+    kind: 'denied',
     why: 'the last step in this window was refused by one way only, and you have not tried it by sight yet',
-    first:
-      'take a shot, click it by its place [x, y] in that picture, press or fill there, and look what came of it. Where it is something only the person can do, such as a password or a check that a human is there, call Computer handoff again: it goes through then',
+    change:
+      'Take a shot, click it by its place [x, y] in that picture, press or fill there, and look what came of it. Where it is something only the person can do, such as a password or a check that a human is there, call Computer handoff again: it goes through then',
   }),
   'cut-off': () => ({
     kind: 'reported',

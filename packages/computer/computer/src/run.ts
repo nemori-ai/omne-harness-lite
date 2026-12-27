@@ -25,6 +25,7 @@ import {
 } from './hands.ts'
 import { cellOf, type Cell, type Tried, type WaysOff } from './seat.ts'
 import type { Timers } from './timers.ts'
+import { says, Stillness, type Glance, type WaitStep } from './waiting.ts'
 import { wayOf, type Way } from './ways.ts'
 
 export type ActingPolicy = Readonly<{
@@ -52,6 +53,8 @@ export type Order = Readonly<{
   spots: readonly (readonly (HandSpot | undefined)[])[]
   look: () => Promise<Sight | 'gone' | 'unread'>
   rested: Rested
+  /** How the window looks, for what it does not tell of. */
+  glance: () => Promise<Glance>
 }>
 
 export type Acted = Readonly<{
@@ -76,6 +79,7 @@ const NEEDS: Readonly<Record<ActStep['do'], StepNeed>> = {
   menu: COUNTS,
   action: COUNTS,
   drag: COUNTS,
+  wait: { ...HARMLESS, unseenIsFine: true, looks: true },
 }
 const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted' | 'locked'>, StepRefusal>> = {
   gone: 'closed',
@@ -102,6 +106,8 @@ const refusedBy = ({ why, has, more }: Extract<HandAnswer, { kind: 'refused' }>)
   ...(more === undefined || more === 0 ? {} : { more }),
 })
 const LOOK_EVERY_MS = 100
+const AWAITED_EVERY_MS = 200
+const STILL_MS = 800
 
 export type StepMarks = Readonly<{
   wanted: (window: string) => boolean
@@ -251,7 +257,9 @@ export class Run {
     this.place = undefined
     const before = this.sight
     if (before === undefined) return { end: 'refused', why: this.unseen }
-    const way = wayOf(this.order.steps[number]!, this.order.spots[number]!, before.elements)
+    const asked = this.order.steps[number]!
+    if (asked.do === 'wait') return this.waits(asked)
+    const way = wayOf(asked, this.order.spots[number]!, before.elements)
     if (typeof way === 'string') return { end: 'refused', why: way }
     const cell = cellOf(way, before.elements)
     if (this.tools.off.off(this.order.app, cell)) return { end: 'refused', why: 'no-quiet-way' }
@@ -270,6 +278,30 @@ export class Run {
     return answer.why === 'halted' || answer.why === 'locked'
       ? { end: 'not-done' }
       : refusedBy(answer)
+  }
+
+  private async waits({ until, text, seconds }: WaitStep): Promise<StepReport> {
+    const { timers } = this.tools
+    const end = timers.now() + seconds * 1_000
+    const stillness = new Stillness(this.restless)
+    for (;;) {
+      const [sight, glance] = [
+        await this.look(),
+        until === 'still' ? await this.order.glance() : [],
+      ]
+      if (this.state.cut !== null) return { end: 'not-done' }
+      if (sight === 'gone') return { end: 'refused', why: 'closed' }
+      if (typeof sight === 'object') {
+        this.sight = sight
+        const isSo =
+          until === 'still'
+            ? stillness.lasts(sight, glance, timers.now()) >= STILL_MS
+            : says(sight, text!) === (until === 'appears')
+        if (isSo) return { end: 'done', proof: 'awaited' }
+      }
+      if (timers.now() >= end) return { end: 'refused', why: 'not-in-time' }
+      await this.pause(AWAITED_EVERY_MS)
+    }
   }
 
   private async sent(number: number, way: Way): Promise<HandAnswer> {
