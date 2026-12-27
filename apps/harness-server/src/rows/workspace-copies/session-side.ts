@@ -8,6 +8,7 @@ import type {
 import { access, type TenantId } from '@omne-harness/legal-identity'
 import {
   inputSourceName,
+  type HeardChange,
   type InputSourceDeclaration,
   type SessionId,
   type WorkPort,
@@ -115,6 +116,7 @@ export type SessionSide = Readonly<{
     at: Readonly<{ tenant: TenantId; session: SessionId }>,
     request: string,
     text: string,
+    othersChanged?: readonly HeardChange[],
   ): Promise<string | null>
   extension: SystemExtensionProvider
   /** Known here alone: after a restart nothing is told of a round that ended before it. */
@@ -200,6 +202,7 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     { tenant, session }: Pick<At, 'tenant' | 'session'>,
     request: string,
     text: string,
+    othersChanged: readonly HeardChange[] = [],
   ): Promise<string | null> {
     const sent = await ports.lines.send({
       tenant,
@@ -212,6 +215,7 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
         message: reminder(id, text) as never,
         origin: { owner: OWNER, record: id, revision: '1', digest: `sha256:${sha256(id)}` },
         source: LANDING_SOURCE,
+        ...(othersChanged.length > 0 && { othersChanged }),
       }),
     })
     return sent.kind === 'arrived' ? sent.input : null

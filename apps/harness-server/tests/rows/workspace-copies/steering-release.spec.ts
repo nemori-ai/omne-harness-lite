@@ -42,7 +42,7 @@ const model = toolCallsByRequest(asked => {
 const OPTIONS = {
   script: model,
   permission: 'bypass-permissions',
-  extraHistoryKinds: ['message.system_reminder'],
+  extraHistoryKinds: ['message.system_reminder', 'intake.routed'],
 } as const
 const copies = (name: string, params: Record<string, unknown> = {}) =>
   command('IsolatedCopies', name, params)
@@ -138,6 +138,13 @@ it(
           .filter(text => text.includes(TAKEN_OUT))
       expect(await heard(parent)).toEqual([
         expect.stringMatching(/by another name: src\/rate\.ts.*do not bring it back/su),
+      ])
+      const drawn = (await historyOf(tree, parent)).flatMap(({ kind, payload }) => {
+        const { othersChanged } = payload as { othersChanged?: readonly { landing?: object }[] }
+        return kind === 'intake.routed' ? (othersChanged ?? []) : []
+      })
+      expect(drawn.filter(each => each.landing !== undefined)).toMatchObject([
+        { by: { kind: 'person' }, landing: { landing, name: 'fee', toward: 'out', is: 'done' } },
       ])
 
       const identity = JSON.stringify(['landing', shop.workspace, landing])

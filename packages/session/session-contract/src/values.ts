@@ -1,3 +1,4 @@
+import type { HeardChange } from './others-changes.ts'
 import type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts'
 import type { SessionLoopSelection } from './loop-selection.ts'
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts'
@@ -220,6 +221,8 @@ export type RoutedInput =
       wake?: boolean
       afterRun?: true
       said?: unknown
+      /** What others changed, where this input tells of that and of nothing else. */
+      othersChanged?: readonly HeardChange[]
       sender?: SessionId
       mentions?: readonly HeldMention[]
     }>

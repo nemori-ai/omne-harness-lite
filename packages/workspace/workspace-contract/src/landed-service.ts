@@ -159,6 +159,7 @@ export interface WorkspaceLanded<P> {
 /** Word that is owed to a session. `askedBy`: who asked for it hears of it by the answer. */
 export type LandingWord = Readonly<{
   telling: string
+  workspace: string
   tenant: string
   line: LineOfWork
   askedBy: LineOfWork | null

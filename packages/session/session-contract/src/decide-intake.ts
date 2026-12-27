@@ -81,6 +81,8 @@ export function admitInput(
   if ('kind' in source) return source
   const said = saidRefusal(input.said)
   if (said !== null) return invalid(`${field}.said`, said)
+  const heard = saidRefusal(input.othersChanged)
+  if (heard !== null) return invalid(`${field}.othersChanged`, heard)
   if (!source.countsTowardCapacity) return { source }
   const limits = budgetLimits(intake.reads.intake?.budget, pending, intake.limits)
   if (typeof limits === 'string')

@@ -1,5 +1,5 @@
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { SessionId, WorkPort } from '@omne-harness/session-contract'
+import type { HeardChange, SessionId, WorkPort } from '@omne-harness/session-contract'
 import type { LandingWord, LineOfWork, WordTaken } from '@omne-harness/workspace-contract'
 import { wordText } from './words.ts'
 
@@ -20,8 +20,35 @@ export type WordSidePorts = Readonly<{
     at: Readonly<{ tenant: TenantId; session: SessionId }>,
     request: string,
     text: string,
+    othersChanged?: readonly HeardChange[],
   ): Promise<string | null>
 }>
+
+/** The same as what is said, for whoever draws it: none of it is read out of the words. */
+function heardOf(word: LandingWord): readonly HeardChange[] {
+  const { telling: id, workspace, askedBy, what, landing } = word
+  if (what === 'unfinished') return []
+  const { source: instance, files, standing } = landing
+  const isAsked = what === 'entangled' && standing.kind === 'entangled'
+  const toward = isAsked ? standing.toward : what === 'redone' ? 'in' : 'out'
+  return [
+    {
+      id,
+      workspace,
+      instance,
+      by: askedBy === null ? { kind: 'person' } : { kind: 'agent', session: askedBy },
+      name: null,
+      files: files.first.map(path => ({ path, how: 'changed' as const, lines: null })),
+      landing: {
+        landing: landing.landing,
+        name: landing.kind === 'own' ? landing.name : '',
+        toward,
+        is: isAsked ? 'asked' : 'done',
+        count: files.count,
+      },
+    },
+  ]
+}
 
 const NOBODY: WordTaken = { kind: 'nobody' }
 const asSession = (line: LineOfWork) => line as string as SessionId
@@ -53,7 +80,12 @@ export const createWordSide = (ports: WordSidePorts) => {
     if (at.kind !== 'work') return null
     if (at.stands === 'archived' || at.stands === 'frozen') return NOBODY
     if (!(await ports.mayTell(word.telling, line))) return NOBODY
-    const said = await ports.say({ tenant, session }, `word/${word.telling}`, wordText(word))
+    const said = await ports.say(
+      { tenant, session },
+      `word/${word.telling}`,
+      wordText(word),
+      heardOf(word),
+    )
     return said === null ? null : { kind: 'told', line }
   }
 }

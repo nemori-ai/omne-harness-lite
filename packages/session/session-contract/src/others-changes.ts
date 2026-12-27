@@ -27,9 +27,24 @@ export type HeardFile = Readonly<{
   lines: readonly Readonly<{ start: number; count: number }>[] | null
 }>
 
+/** What a line of work brought into the source is taken out again, or brought in again. `asked`: what came later hangs together with it, and it is still to be done by hand. `count`: of its files, of which the first are named. */
+export type HeardLanding = Readonly<{
+  landing: string
+  name: string
+  toward: 'out' | 'in'
+  is: 'done' | 'asked'
+  count: number
+}>
+
 /** One change of others as the session was told of it. `name` is the workspace, where several are attached. */
 export type HeardChange = InInstance &
-  Readonly<{ id: string; by: ChangedBy; name: string | null; files: readonly HeardFile[] }>
+  Readonly<{
+    id: string
+    by: ChangedBy
+    name: string | null
+    files: readonly HeardFile[]
+    landing?: HeardLanding
+  }>
 
 export type OthersChanges = Readonly<{
   /** The places it was asked from: the session is at these still, or nothing is told. */

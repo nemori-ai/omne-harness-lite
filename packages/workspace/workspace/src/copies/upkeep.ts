@@ -119,6 +119,7 @@ export function createUpkeep(
         }
         words.push({
           telling,
+          workspace: record.workspace,
           tenant,
           line,
           askedBy,
