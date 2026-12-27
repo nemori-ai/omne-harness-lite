@@ -23,9 +23,10 @@ function startOf(port: Executor, scope: Scope, point: ForkPoint): JsonValue {
   const prefix = modelViewPrefix(scope.tenant, scope.session)
   if (!point.epoch.startsWith(prefix) || !COUNT.test(point.upper)) return null
   try {
-    const pieces = flattened(port, scope, point.epoch.slice(prefix.length), BigInt(point.upper))
+    const epoch = point.epoch.slice(prefix.length)
+    const pieces = flattened(port, scope, epoch, BigInt(point.upper))
     return {
-      origin: originOfSource(port, scope),
+      origin: originOfSource(port, scope, epoch),
       pieces: pieces.map(piece => ({ ...piece, upto: String(piece.upto) })),
     }
   } catch (error) {

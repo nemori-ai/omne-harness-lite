@@ -1,4 +1,5 @@
 import { decodeAgentExecutionId, decodeInputId, type Waiting } from '@omne-harness/agent-contract'
+import type { SessionTransactionPort, StartAdoption } from '@omne-harness/session-contract'
 import { creation, ordinaryInput, guard } from '@omne-harness/session-contract/testing'
 import {
   scene,
@@ -11,6 +12,7 @@ import {
 } from './common-journal.ts'
 import { finishLoop, takeLoop } from './loop-writes.ts'
 export type Scene = Awaited<ReturnType<typeof scene>>
+type Port = SessionTransactionPort<string>
 export async function handed(
   s: Scene,
   input: Readonly<{
@@ -84,6 +86,31 @@ export async function cancel(s: Scene, name = 'cancel') {
     guards: [],
   })
 }
+/** The active Run fails without a word of its execution: what it began with waits again. */
+export async function failRun({
+  access,
+  port,
+}: Readonly<{ access: Scene['access']; port: Pick<Port, 'commit' | 'readWork'> }>) {
+  const { run } = ok(await port.readWork(access))
+  if (run.kind !== 'active') throw new Error('active Run expected')
+  return ok(
+    await port.commit({
+      access,
+      command: {
+        kind: 'finishRun',
+        input: {
+          tenant: access.tenant,
+          session: access.session,
+          operation: operationId('fail'),
+          run: run.run,
+          expected: run.revision,
+          bounded: { kind: 'uninterpretable', evidence: evidence('fail') },
+        },
+      },
+      guards: [],
+    }),
+  )
+}
 export async function freeze(s: Scene) {
   return s.backend.transactions.commit({
     access: s.access,
@@ -99,7 +126,7 @@ export async function freeze(s: Scene) {
     guards: [],
   })
 }
-export async function start(s: Scene, name = 'second') {
+export async function start(s: Scene, name = 'second', residentAdoption?: StartAdoption) {
   const command = {
     kind: 'startRun' as const,
     input: {
@@ -109,6 +136,7 @@ export async function start(s: Scene, name = 'second') {
       entry: 'interactive' as const,
       candidate: creation().definition.candidate,
       instance: { owner: 'agent' as const, id: `instance-${name}` },
+      ...(residentAdoption === undefined ? {} : { residentAdoption }),
     },
   }
   const result = await s.backend.transactions.commit({

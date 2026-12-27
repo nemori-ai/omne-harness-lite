@@ -36,7 +36,7 @@ async function rawHistory(session) {
   for (let page = 0; page < 200; page += 1) {
     const first = { session, cursor: null, direction: 'forward', pageBytes: '262144' }
     const body = (
-      await d.call('session/v1', 'read-history', cursor === null ? first : { session, cursor }, {
+      await d.call('session/v2', 'read-history', cursor === null ? first : { session, cursor }, {
         revision: 9,
       })
     ).json?.body
@@ -68,12 +68,12 @@ const counted = () =>
 
 /** The sessions of the tenant, not archived: each with its parent. */
 const sessions = async () =>
-  (await d.call('session/v1', 'list-sessions', { cursor: null, limit: 50 }, { revision: 9 })).json
+  (await d.call('session/v2', 'list-sessions', { cursor: null, limit: 50 }, { revision: 9 })).json
     ?.body?.sessions ?? []
 const main = () => d.read('a.id').trim()
 const children = async () => (await sessions()).filter(each => each.parent === main())
 const selection = async session =>
-  (await d.call('session/v1', 'read-model-selection', { session }, { revision: 9 })).json?.body ??
+  (await d.call('session/v2', 'read-model-selection', { session }, { revision: 9 })).json?.body ??
   null
 
 /** Says one thing as the person, lets through what it asks, and waits for the run it starts to end. */
@@ -385,7 +385,7 @@ const JOURNEYS = {
     const made = d.omne(['asset', 'create', 'LoopDefinition:back', '--dir', loopDir])
     const session = d.session('a')
     const selected = await d.call(
-      'session/v1',
+      'session/v2',
       'select-loop',
       { session, controlId: 'tune-back', loop: 'back' },
       { revision: 9 },

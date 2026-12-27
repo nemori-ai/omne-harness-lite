@@ -86,7 +86,7 @@ describe('tool-access and session-call-control rows', () => {
           const session = await tree.startSession('start: background wait')
           const listed = await pollUntil(
             'the call to go to the background',
-            () => post(tree, '/api/session/v1/list-background-calls', { tenant, session }),
+            () => post(tree, '/api/session/v2/list-background-calls', { tenant, session }),
             reply => (reply.json.body as { calls?: unknown[] } | undefined)?.calls?.length === 1,
           )
           const producer = (listed.json.body as { calls: { producer: { call: string } }[] })
@@ -144,7 +144,7 @@ describe('tool-access and session-call-control rows', () => {
           )
           const reminder = entries.find(callReminder)
           expect(JSON.stringify(reminder?.payload)).toContain('bg-done')
-          const after = await post(tree, '/api/session/v1/list-background-calls', {
+          const after = await post(tree, '/api/session/v2/list-background-calls', {
             tenant,
             session,
           })
@@ -180,7 +180,7 @@ describe('tool-access and session-call-control rows', () => {
           const session = await tree.startSession('start: count')
           const listed = await pollUntil(
             'the call to go to the background',
-            () => post(tree, '/api/session/v1/list-background-calls', { tenant, session }),
+            () => post(tree, '/api/session/v2/list-background-calls', { tenant, session }),
             reply => (reply.json.body as { calls?: unknown[] } | undefined)?.calls?.length === 1,
           )
           const reference = (listed.json.body as { calls: { producer: { call: string } }[] })

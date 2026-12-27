@@ -100,7 +100,7 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
   }
 
   return {
-    lines: workPortOf(ctx, system),
+    send: workPortOf(ctx, system).send,
     async create(input): Promise<Called<unknown>> {
       const service = intake()
       const creation = await creationOf(input)

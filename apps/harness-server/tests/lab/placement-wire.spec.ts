@@ -68,7 +68,7 @@ const FRONT_DOOR: readonly Parameters<typeof raw>[1][] = [
   },
   { method: 'GET', path: '/api/access/v1/protocols' },
   { method: 'POST', path: '/api/no-such-protocol/v1/anything', headers: JSON_HEADERS, body: '{}' },
-  { method: 'POST', path: '/api/session/v1/no-such-operation', headers: JSON_HEADERS, body: '{}' },
+  { method: 'POST', path: '/api/session/v2/no-such-operation', headers: JSON_HEADERS, body: '{}' },
   { method: 'POST', path: '/api/session/v9/create-session', headers: JSON_HEADERS, body: '{}' },
   { method: 'POST', path: '/not-an-address', headers: JSON_HEADERS, body: '{}' },
   { method: 'POST', path: '/api/access/v1/protocols', headers: JSON_HEADERS, body: '{not json' },
@@ -80,13 +80,13 @@ const FRONT_DOOR: readonly Parameters<typeof raw>[1][] = [
   },
   {
     method: 'POST',
-    path: '/api/session/v1/create-session',
+    path: '/api/session/v2/create-session',
     headers: { ...JSON_HEADERS, 'omne-message-id': FIXED_ID },
     body: '{"definition":"coding"}',
   },
   {
     method: 'POST',
-    path: '/api/session/v1/observe-session',
+    path: '/api/session/v2/observe-session',
     headers: { ...JSON_HEADERS, 'omne-message-id': FIXED_ID, authorization: 'Bearer not-a-proof' },
     body: '{"tenant":"t","session":"s"}',
   },
@@ -108,7 +108,7 @@ function watch(port: number, login: Login, session: string): Watching {
       host: '127.0.0.1',
       port,
       method: 'POST',
-      path: '/api/session/v1/observe-session',
+      path: '/api/session/v2/observe-session',
       headers: {
         ...JSON_HEADERS,
         'omne-message-id': randomUUID(),
@@ -277,9 +277,9 @@ async function journey(placement: Placement): Promise<Seen> {
   const target = JSON.stringify({ tenant: login.tenantId, session })
   for (const [path, headers, body] of [
     ['/api/access/v1/scoped', acting, '{}'],
-    ['/api/session/v1/read-model-selection', acting, target],
-    ['/api/session/v1/read-pending', acting, target],
-    ['/api/session/v1/read-model-selection', asked, target],
+    ['/api/session/v2/read-model-selection', acting, target],
+    ['/api/session/v2/read-pending', acting, target],
+    ['/api/session/v2/read-model-selection', asked, target],
   ] as const) {
     const answer = await raw(port, {
       method: 'POST',

@@ -81,7 +81,34 @@ async function publish(tree: ReleaseTree, name: string, head: string): Promise<v
   expect(published.status, published.stderr + published.stdout).toBe(0)
 }
 
+/** The official definition as a tenant writes its own: the same file, under a name that is free. */
+async function publishCopy(tree: ReleaseTree, name: string, copy: string): Promise<void> {
+  const at = `../../../../packages/official-agents/official-agents/agents/${name}/AGENT.md`
+  const written = readFileSync(new URL(at, import.meta.url), 'utf8')
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'official-agents-')))
+  writeFileSync(join(dir, 'AGENT.md'), written.replace(`"name": "${name}"`, `"name": "${copy}"`))
+  const published = await tree.cli(['asset', 'create', `AgentDefinition:${copy}`, '--dir', dir])
+  expect(published.status, published.stderr + published.stdout).toBe(0)
+}
+
 describe('the official agents on the release tree', () => {
+  it.each(['general-purpose', 'coding'])(
+    'the file of %s is the same agent when a tenant brings it: a person starts with it, on the same model, with the same words and the same tools (C6)',
+    { tags: ['slow'], timeout: 240_000 },
+    async name => {
+      const { requests, script } = listening()
+      const exit = await onReleaseTree({ script }, async tree => {
+        const [official] = await turn(tree, requests, await made(tree, '--definition', name))
+        await publishCopy(tree, name, 'my-own')
+        const [own] = await turn(tree, requests, await made(tree, '--definition', 'my-own'))
+        expect(own?.model).toBe(official?.model)
+        expect(own?.tools).toEqual(official?.tools)
+        expect(own?.system.split('\n')).toEqual(official?.system.split('\n'))
+      })
+      expect(exit).toBe(0)
+    },
+  )
+
   it(
     'a session made without a name is one of general-purpose on its own model; a named model wins, a definition that names none takes the one of the deployment, and only a master is taken (C7, C9)',
     { tags: ['slow'], timeout: 240_000 },

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
+import { readJsonText } from '@omne-harness/json-text'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { commandDigest, type SessionCommand } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
@@ -7,8 +8,9 @@ import {
   definitionMappingsKey,
   type DefinitionMappingEntry,
 } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
-import { workLinesKey } from '@omne-harness/session-cordis-contract/cordis'
+import { sessionWorkPortKey } from '@omne-harness/session-cordis-contract/cordis'
 import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
+import { workPortReading } from '../../support/work-port.ts'
 import { executorCallsOf } from '../../../src/rows/schedule-session/calls.ts'
 
 const adoption = (name: string, revision = '1') => ({
@@ -53,7 +55,8 @@ function fixture() {
     definition: entryOf('1') as DefinitionMappingEntry | undefined | 'unavailable',
     answer: { ok: {} } as unknown,
     mounted: true,
-    lines: {} as Record<string, unknown>,
+    work: 'denied' as object | 'denied' | 'unavailable',
+    history: [] as unknown[],
     directory: '/srv/shop' as string | undefined,
   }
   const created: {
@@ -71,10 +74,13 @@ function fixture() {
     },
     modesFor: () => (typeof state.definition === 'object' ? state.definition : undefined),
   }
-  const workLines = {
-    standing: async ({ session }: { session: string }) => state.lines[session] ?? { kind: 'none' },
-  }
+  const forSession = async () =>
+    typeof state.work === 'string' ? { failure: { kind: state.work } } : { ok: 'principal' }
+  const principals = { forSession }
   const service = {
+    history: {
+      begin: async () => ({ ok: { entries: state.history, next: null, exhausted: true } }),
+    },
     management: {
       async create(input: (typeof created)[number]) {
         created.push(input)
@@ -92,13 +98,14 @@ function fixture() {
   }
   const ctx = {
     get(key: unknown) {
-      if (key === workLinesKey) return workLines
+      if (key === sessionWorkPortKey)
+        return workPortReading(() => (state.work === 'denied' ? 'none' : state.work))
       if (key === workspaceInstancesKey) return instances
       return key === definitionMappingsKey && state.mounted ? mappings : undefined
     },
     intercept: () => ({ get: () => service }),
   } as unknown as Context
-  const workPrincipals = () => ({ forSession: async () => ({ ok: 'principal' }) }) as never
+  const workPrincipals = () => principals as never
   const calls = executorCallsOf(ctx, { system: SYSTEM, workPrincipals })
   return { ctx, state, created, sessions: calls.sessions }
 }
@@ -235,70 +242,69 @@ describe('the session a Job creates on the release', () => {
   })
 })
 
-const quietWork = {
-  run: { kind: 'none' },
-  frozen: null,
-  definition: { name: 'coding', adopted: adoption('coding') },
-}
-const goesOn = (stands: string, change: object = {}) => ({
-  kind: 'work',
-  line: 'ses_master',
-  session: 'ses_next',
-  stands,
-  work: { ...quietWork, ...change },
-})
-const ON_THE_WAY = { kind: 'on-the-way', line: 'ses_master', from: 'ses_master', next: 'ses_next' }
-
-describe('a master session that handed its work on', () => {
-  const returning = { ...job(1), creation: { ...job(1).creation, parent: 'ses_master' } }
-  const parentOf = (f: ReturnType<typeof fixture>) =>
-    (f.created[0]?.creation['relation'] as { parent?: string } | undefined)?.parent
-
-  it('the Job session is a child of the session that goes on with the work', async () => {
-    const f = fixture()
-    f.state.lines['ses_master'] = goesOn('quiet')
-    expect(await f.sessions.create(returning)).toEqual({ kind: 'created' })
-    expect(parentOf(f)).toBe('ses_next')
-  })
-
-  it('while that session is not created yet, nothing is created and the start is asked again', async () => {
-    const f = fixture()
-    f.state.lines['ses_master'] = ON_THE_WAY
-    expect(await f.sessions.create(returning)).toEqual({ kind: 'unknown' })
-    expect(f.created).toEqual([])
-  })
-
-  it('a creation asked again after the master handed on finds the session made before: a conflict is no failure', async () => {
-    const f = fixture()
-    f.state.answer = { failure: { kind: 'conflict', operation: 'sop_1' } }
-    expect(await f.sessions.create(returning)).toEqual({ kind: 'created' })
-  })
-})
-
-describe('where the work of a session stands, read along its line', () => {
+describe('the work of a session, as the calls of a Job read it', () => {
   const at = { tenant: TENANT, session: 'ses_master' }
-
-  it('is read in the session that goes on, and names the work', async () => {
-    const f = fixture()
-    f.state.lines['ses_master'] = goesOn('running', { run: { kind: 'active', run: 'run-2' } })
-    expect(await f.sessions.standing(at)).toEqual({
-      kind: 'read',
-      value: {
-        line: 'ses_master',
-        usable: true,
-        quiet: false,
-        run: 'run-2',
-        adopted: { name: 'coding', version: expect.any(String) },
-      },
-    })
+  const workIn = (change: object = {}) => ({
+    lifecycle: 'active',
+    run: { kind: 'none' },
+    pending: [],
+    frozen: null,
+    definition: { name: 'coding', adopted: adoption('coding') },
+    ...change,
   })
+  const going = (run: string, ...initial: string[]) => ({ run: { kind: 'active', run, initial } })
+  const LIMITS = {
+    maxBytes: 1024,
+    maxDepth: 4,
+    maxItems: 16,
+    maxMembers: 16,
+    maxStringLength: 256,
+    maxNumberLength: 16,
+  }
+  const started = (run: string, ...initial: string[]) => {
+    const read = readJsonText(JSON.stringify({ run, initial }), LIMITS)
+    if (read.kind !== 'ok') throw new Error(read.kind)
+    return { kind: 'run.started', payload: read.value }
+  }
 
-  it('is no session only when Session says so; one not created yet cannot be read now', async () => {
+  it('is no session only when Session says so', async () => {
     const f = fixture()
     expect(await f.sessions.standing(at)).toEqual({ kind: 'read', value: null })
-    for (const line of [ON_THE_WAY, { kind: 'unavailable' }]) {
-      f.state.lines['ses_master'] = line
-      expect(await f.sessions.standing(at)).toEqual({ kind: 'unavailable' })
-    }
+    f.state.work = 'unavailable'
+    expect(await f.sessions.standing(at)).toEqual({ kind: 'unavailable' })
+    expect(await f.sessions.roundGoing(at)).toEqual({ kind: 'unavailable' })
+    f.state.work = workIn(going('run-2', 'in-1'))
+    expect(await f.sessions.standing(at)).toMatchObject({ value: { quiet: false, run: 'run-2' } })
   })
+
+  it('has a round opened by the inputs its run began with, and none while no run is going', async () => {
+    const f = fixture()
+    f.state.work = workIn(going('run-1', 'in-1', 'in-2'))
+    expect(await f.sessions.roundGoing(at)).toEqual({ kind: 'read', value: ['in-1', 'in-2'] })
+    f.state.work = workIn()
+    expect(await f.sessions.roundGoing(at)).toEqual({ kind: 'read', value: null })
+  })
+
+  it('has a round opened by what opened the first run of its work, once later ones go on with it', async () => {
+    const f = fixture()
+    const goingOn = { input: 'goes-on', runs: ['run-1', 'run-2'], loop: null }
+    f.state.work = workIn({ ...going('run-3', 'goes-on', 'in-9'), goingOn })
+    f.state.history = [
+      started('run-3', 'goes-on', 'in-9'),
+      started('run-2', 'goes-on-first'),
+      started('run-1', 'in-1'),
+      started('run-0', 'in-0'),
+    ]
+    expect(await f.sessions.roundGoing(at)).toEqual({ kind: 'read', value: ['in-1'] })
+    f.state.history = []
+    expect(await f.sessions.roundGoing(at)).toEqual({ kind: 'unavailable' })
+  })
+})
+
+it('a creation asked again finds the session made before: a conflict is no failure', async () => {
+  const f = fixture()
+  f.state.answer = { failure: { kind: 'conflict', operation: 'sop_1' } }
+  const returning = { ...job(1), creation: { ...job(1).creation, parent: 'ses_master' } }
+  expect(await f.sessions.create(returning)).toEqual({ kind: 'created' })
+  expect(f.created[0]?.creation['relation']).toMatchObject({ kind: 'child', parent: 'ses_master' })
 })

@@ -179,9 +179,10 @@ function timedEntries(out: HandlerOutput): readonly HistoryEntry[] {
 
 function page(out: HandlerOutput, next: string | null): Outcome<HistoryPage, SessionFailure> {
   try {
-    const from = out['from']
+    const { from, segment } = out
     return succeed({
       ...(typeof from === 'string' ? { from: from as SessionId } : {}),
+      ...(typeof segment === 'number' ? { segment } : {}),
       source: OWNER,
       interpreter: out['interpreter'] as never,
       upper: out['upper'] as never,

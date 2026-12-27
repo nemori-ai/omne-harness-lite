@@ -22,6 +22,10 @@ const message = (value: string) => ({
   ],
 })
 
+// The place the current session begins at is one row of its own; these are the originals.
+const readsOriginals = (sql: string) =>
+  sql.includes('FROM sl_entry') && !sql.includes("kind = 'session.opened'")
+
 function fixture() {
   const { port, db } = migratedPort()
   onTestFinished(() => db.close())
@@ -112,7 +116,7 @@ it('paginates originals without renumbering or manufacturing numeric adjacency',
   const pages: unknown[] = []
   const port: Executor = {
     execute(sql, params) {
-      if (sql.includes('FROM sl_entry')) {
+      if (readsOriginals(sql)) {
         expect(sql).toContain('LIMIT ?')
         expect(params.at(-1)).toBe(BigInt(PAGE_ROWS))
         pages.push(params)
@@ -167,6 +171,24 @@ it('inherits exactly the selected fork prefix, including its provenance, but no 
   expect(reads.every(sql => !sql.includes('sl_blob'))).toBe(true)
 })
 
+it('reads from where the current session of the thread begins: no earlier original, and no fork prefix', () => {
+  const f = fixture()
+  f.segment(1, 'parent', 'epoch:30')
+  f.row('parent', 'epoch:30', 1, 10, 'selected')
+  f.entry(31, 'message.user', { message: message('of the first session') })
+  f.entry(32, 'session.opened', { ordinal: 2 })
+  f.entry(33, 'message.user', { message: message('of the second') })
+  f.entry(34, 'session.opened', { ordinal: 3 })
+  f.entry(35, 'message.user', { message: message('of the third') })
+  const originals = (before: bigint) => {
+    const read = readModelOriginals(f.port, scope, before)
+    return [read?.inherited.length, read?.entries.map(entry => entry.id)]
+  }
+  expect(originals(32n)).toEqual([1, ['31']])
+  expect(originals(34n)).toEqual([0, ['33']])
+  expect(originals(36n)).toEqual([0, ['35']])
+})
+
 it('paginates a flattened fork prefix across its actual segment boundary', () => {
   const f = fixture()
   f.segment(PAGE_ROWS + 1, 'grandparent', 'epoch:0')
@@ -210,7 +232,7 @@ it.each([
     },
   }
   expect(readModelOriginals(port, scope, 3n)).toBeNull()
-  expect(reads.some(sql => sql.includes('FROM sl_entry') || sql.includes('sl_blob'))).toBe(false)
+  expect(reads.some(sql => readsOriginals(sql) || sql.includes('sl_blob'))).toBe(false)
 })
 
 it('does not dereference an old local compaction body, or inspect entries at the boundary', () => {
@@ -257,9 +279,7 @@ it('refuses an inherited prefix above the existing model-history row ceiling bef
     },
   }
   expect(readModelOriginals(port, scope, 999n)).toBeNull()
-  expect(
-    reads.some(sql => sql.includes('FROM sl_model_view') || sql.includes('FROM sl_entry')),
-  ).toBe(false)
+  expect(reads.some(sql => sql.includes('FROM sl_model_view') || readsOriginals(sql))).toBe(false)
 })
 
 it(

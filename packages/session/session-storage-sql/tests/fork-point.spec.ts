@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest'
 import readForkPoint, { FORK_POINT_WINDOW } from '../src/worker/read-fork-point.ts'
+import { originOfSource } from '../src/worker/fork.ts'
+import { epochBefore, segmentAt } from '../src/worker/segments.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
+import { packText } from './fixtures/packed.ts'
 import { shapeOf } from './fixtures/view-shape.ts'
 
 const rowId = (seq: number) => `msg_row_${seq}`
@@ -140,6 +143,118 @@ it('answers absent for a session the tenant has none of', () => {
       s.port as never,
     )
     expect(out).toEqual({ kind: 'read', output: { kind: 'absent' } })
+  } finally {
+    s.db.close()
+  }
+})
+
+/** A thread whose sessions each wrote a user message and a reply, `compacted` ones a summary in between. */
+function thread(sessions: readonly ('plain' | 'compacted')[]) {
+  const { port, db } = migratedPort()
+  const scope = { tenant: 't', session: 's' }
+  const schema = { owner: 'session', name: 'session-log', revision: '1', digest: 'fixture' }
+  let at = 0
+  let epoch = 'epoch:0'
+  const entry = (kind: string, body: unknown = {}) => {
+    at += 1
+    const text = JSON.stringify({ id: String(at), revision: '1', kind, schema, body })
+    port.execute(
+      'INSERT INTO sl_entry (tenant, session, position, revision, kind, entry, bytes) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      ['t', 's', BigInt(at), 1n, kind, packText(text), 1n],
+    )
+    return at
+  }
+  const say = (seq: number, role: string) => {
+    const message = text(role, entry(`message.${role}`))
+    port.execute(
+      'INSERT INTO sl_model_view (tenant, session, epoch, seq, entry, bytes, prefix_digest, message, shape) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ['t', 's', epoch, BigInt(seq), String(at), 1n, 'd', message, shapeOf(message)],
+    )
+    return rowId(at)
+  }
+  const asking: string[] = []
+  const begins: number[] = []
+  for (const [index, how] of sessions.entries()) {
+    if (index > 0) epoch = `epoch:${entry('session.opened', { ordinal: index + 1 })}`
+    begins.push(index > 0 ? at : 1)
+    if (how === 'compacted') epoch = `epoch:${entry('message.compaction')}`
+    say(1, 'user')
+    asking.push(say(2, 'assistant'))
+  }
+  port.execute(
+    'INSERT INTO sl_journal (tenant, session, tail, commit_seq, epoch) VALUES (?, ?, ?, ?, ?)',
+    ['t', 's', 9n, 9n, epoch],
+  )
+  port.execute('INSERT INTO sl_compaction_head VALUES (?, ?, ?, ?, ?, ?)', [
+    't',
+    's',
+    9n,
+    String(begins.at(-1)),
+    '[]',
+    null,
+  ])
+  const read = (message: string) => {
+    const out = readForkPoint.read({ ...scope, asking: message }, port as never)
+    if (out.kind !== 'read') throw new Error(JSON.stringify(out))
+    return out.output as { kind: string; point?: { epoch: string; upper: string } }
+  }
+  return { db, port, scope, asking, begins, read, tail: () => at }
+}
+
+it('finds what asks in the last view of its own session, after others were opened', () => {
+  const s = thread(['plain', 'compacted', 'plain'])
+  try {
+    const epochs = s.asking.map(message => s.read(message).point?.epoch)
+    expect(epochs).toEqual(['epoch:0', 'epoch:4', 'epoch:7'])
+    for (const message of s.asking)
+      expect(s.read(message).point).toMatchObject({ upper: '1', position: String(s.tail()) })
+    expect(s.read('msg_never_written')).toEqual({ kind: 'none' })
+  } finally {
+    s.db.close()
+  }
+})
+
+it('looks for what asks in a bounded number of sessions', () => {
+  const s = thread(Array.from({ length: 12 }, () => 'plain' as const))
+  try {
+    expect(s.read(s.asking[3]!).kind).toBe('point')
+    expect(s.read(s.asking[2]!)).toEqual({ kind: 'none' })
+  } finally {
+    s.db.close()
+  }
+})
+
+it('starts the context of a fork where the session it was taken in began', () => {
+  const s = thread(['compacted', 'compacted', 'plain'])
+  try {
+    const origins = s.asking.map(message =>
+      originOfSource(s.port as never, s.scope, s.read(message).point!.epoch),
+    )
+    expect(origins).toEqual(s.begins.map(String))
+    expect(originOfSource(s.port as never, s.scope, 'epoch:0')).toBe('1')
+  } finally {
+    s.db.close()
+  }
+})
+
+it('finds where a session of the thread began, and its last epoch, by the index of the kinds', () => {
+  const s = thread(['compacted', 'plain'])
+  const plans: string[] = []
+  const port = {
+    execute: (sql: string, params: readonly never[]) => {
+      const { rows } = s.port.execute(`EXPLAIN QUERY PLAN ${sql}`, params)
+      plans.push(...rows.map(row => String(row.at(-1))).filter(step => step.includes('sl_entry')))
+      return s.port.execute(sql, params)
+    },
+  }
+  try {
+    expect(epochBefore(port as never, s.scope, BigInt(s.begins[1]!))).toBe('epoch:1')
+    expect(segmentAt(port as never, s.scope, 100n)).toEqual({
+      from: BigInt(s.begins[1]!),
+      ordinal: 2,
+    })
+    expect(plans).toHaveLength(4)
+    for (const plan of plans) expect(plan).toMatch(/INDEX sl_kind_idx .*kind=\? AND position/u)
   } finally {
     s.db.close()
   }

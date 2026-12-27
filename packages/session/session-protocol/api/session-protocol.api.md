@@ -9,6 +9,8 @@
 - `ObserveSessionFrame` · `session-protocol.d.ts`
 - `ObserveSessionOpen` · `session-protocol.d.ts`
 - `REASONING_EFFORTS` · `session-protocol.d.ts`
+- `RUN_OUTCOMES` · `session-protocol.d.ts`
+- `RunOutcome` · `session-protocol.d.ts`
 - `SessionProtocol` · `session-protocol.d.ts`
 - `UserAttachment` · `user-message.d.ts`
 - `UserMessage` · `user-message.d.ts`
@@ -173,6 +175,12 @@ export declare const historyPage: {
             };
             readonly optional: true;
         };
+        readonly segment: {
+            readonly rule: {
+                readonly kind: 'count';
+            };
+            readonly optional: true;
+        };
     };
 };
 export declare const readHistoryEntry: {
@@ -233,7 +241,7 @@ export declare const historyEntryPart: {
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { REASONING_EFFORTS, sessionProtocol, type ObserveSessionFrame, type ObserveSessionOpen, type SessionProtocol, } from './session-protocol.ts';
+export { REASONING_EFFORTS, RUN_OUTCOMES, sessionProtocol, type ObserveSessionFrame, type ObserveSessionOpen, type RunOutcome, type SessionProtocol, } from './session-protocol.ts';
 export { userMessage, userMessageId, userTextMessage, type UserAttachment, type UserMessage, } from './user-message.ts';
 ```
 
@@ -1407,6 +1415,13 @@ export declare const REASONING_EFFORTS: readonly [
     'xhigh',
     'max'
 ];
+export declare const RUN_OUTCOMES: readonly [
+    'completed',
+    'failed',
+    'cancelled',
+    'handed-off'
+];
+export type RunOutcome = (typeof RUN_OUTCOMES)[number];
 declare const observeSessionOpen: {
     readonly kind: 'object';
     readonly fields: {
@@ -2100,6 +2115,7 @@ export declare const sessionProtocol: {
                     readonly from?: string;
                     readonly next: string | null;
                     readonly scannedThrough: string;
+                    readonly segment?: number;
                     readonly upper: string;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
@@ -2272,15 +2288,12 @@ export declare const sessionProtocol: {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly fate: {
-                        readonly continuedBy?: string;
                         readonly kind: "pending";
                         readonly returnedFrom: string | null;
                     } | {
-                        readonly continuedBy?: string;
                         readonly kind: "taken";
                         readonly run: string;
                     } | {
-                        readonly continuedBy?: string;
                         readonly kind: "answered";
                         readonly run: string;
                         readonly terminal: "active" | "cancelled" | "completed" | "failed";
@@ -2584,7 +2597,7 @@ export declare const sessionProtocol: {
                     readonly kind: "ended";
                     readonly run: string;
                     readonly terminal: {
-                        readonly outcome: "cancelled" | "completed" | "failed";
+                        readonly outcome: "cancelled" | "completed" | "failed" | "handed-off";
                         readonly source: {
                             readonly digest: string;
                             readonly owner: string;
@@ -3216,7 +3229,7 @@ export declare const sessionProtocol: {
         };
     };
     readonly name: "session";
-    readonly major: 1;
+    readonly major: 2;
     readonly observations: {
         readonly 'observe-sessions': {
             readonly identity: "login";

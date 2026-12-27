@@ -63,8 +63,6 @@ import { sessionCommandReadsOf } from './session-interaction.ts'
 import { modelsCoursesOf, type CallCourses } from '../rows/model-tools/course.ts'
 import { toolSettingReadsOf } from '../rows/tool-host/setting-reads.ts'
 import { domainAnswersOf } from '../rows/tool-companions.ts'
-import { workReadsOf } from '../rows/session-provider/work-port.ts'
-import { handedOn, keepsForTheWork } from '../rows/session-provider/work-voice.ts'
 import { toolLimitsOf, type ToolSettingReads } from './tool-limits.ts'
 import { releaseOf, type ToolRelease } from './tool-release.ts'
 
@@ -91,10 +89,6 @@ export type ToolRequestPorts = ToolSettingReads &
     ): Promise<Outcome<WorkingDirectory | null, string>>
     held?(access: Access<unknown>, name: string): Promise<CurrentHeldTool>
     sourced?(): SourcedEntries
-    handedOn?(
-      at: Readonly<{ tenant: TenantId; session: SessionId }>,
-      tool: string,
-    ): Promise<string | null | undefined>
     answeredByDomain?(
       call: Readonly<{ tenant: TenantId; tool: string; command: string | null; params: JsonValue }>,
     ): Promise<string | null>
@@ -305,28 +299,7 @@ async function answeredInstead(
   const { definition } = asked
   const closed = await closedBySession(ports, asked.input, session, { definition, command })
   if ('failure' in closed || closed.ok !== null) return closed
-  const moved = await answeredElsewhere(ports, asked, session, command)
-  if ('failure' in moved || moved.ok !== null) return moved
   return answeredByDomain(ports, asked, command)
-}
-
-async function answeredElsewhere(
-  ports: ToolRequestPorts,
-  asked: CommandQuestion,
-  session: SessionId,
-  command: string | null,
-): Promise<Outcome<ToolCallAnswer | null, Failure>> {
-  const target = await targetOf(ports, asked.release, asked.input, {
-    definition: asked.definition,
-    command,
-  })
-  if (target === null || !keepsForTheWork(target.definition.name) || readsOnly(target))
-    return succeed(null)
-  const { tenant } = asked.input
-  const text = await ports.handedOn?.({ tenant, session }, target.definition.name)
-  if (text === undefined && ports.handedOn !== undefined)
-    return unavailable('who goes on with the work of this session cannot be read')
-  return succeed(text == null ? null : { kind: 'answered', text })
 }
 
 function actionOf(
@@ -717,7 +690,6 @@ export function releaseToolRequestsOf(ctx: Context): ReleaseToolRequests {
       if (ports === null) return fail('the Session or Runtime Context services are absent')
       return readHeldNeed(ports, access, workingDirectoryCallBinding)
     },
-    handedOn: (at, tool) => handedOn(workReadsOf(ctx), at, tool),
     held: (access, name) => currentHeldTool(ctx, access, name),
     sourced: () => sourcedEntriesOf(ctx),
     answeredByDomain: domainAnswersOf(ctx),

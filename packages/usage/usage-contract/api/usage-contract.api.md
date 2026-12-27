@@ -179,6 +179,7 @@ export interface UsageSessionScope<P> {
     }>): Promise<Outcome<Readonly<{
         kind: 'found';
         consumers: readonly UsageConsumer[];
+        current: UsageConsumer | null;
     }> | Readonly<{
         kind: 'absent';
     }>, UsagePortFailure>>;

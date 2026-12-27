@@ -164,6 +164,11 @@ export function scene(
       }),
       'start',
     )
+  /** The Run after one that was stopped: what that one began with ended with it, so the person says something else. */
+  const successor = async () => {
+    await accept('next')
+    return start('successor')
+  }
   const active = async () => {
     const snapshot = await read()
     if (snapshot.run.kind !== 'active' || snapshot.run.advance === null)
@@ -207,6 +212,7 @@ export function scene(
     create,
     accept,
     start,
+    successor,
     active,
     control,
   }

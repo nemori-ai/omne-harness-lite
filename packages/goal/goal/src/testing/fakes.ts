@@ -3,7 +3,6 @@ import {
   type AnsweredCard,
   type Attendance,
   type GoalCaller,
-  type GoalLineId,
   type JudgeConfig,
   type JudgeReply,
   type ObservedCall,
@@ -24,7 +23,6 @@ import type {
   GoalJudging,
 } from '../ports.ts'
 import { callRef, callsMeant } from '../call-ref.ts'
-import { headOf, type GoalLines, type WorkLine } from '../lines-port.ts'
 import type { Asked, Driven, GoalSessions, SendAnswer, WakeToSend } from '../sessions-port.ts'
 
 export type FakeAuthority = GoalAuthority &
@@ -44,41 +42,6 @@ export function fakeAuthority(): FakeAuthority {
     async decide(caller, session, action) {
       asked.push({ caller, session, action })
       return rule(action, caller)
-    },
-  }
-}
-
-export type FakeLines = GoalLines &
-  Readonly<{
-    /** `from` hands its work on to `to`; `created` false: that session is recorded and not there yet. */
-    handOn(from: string, to: string, created?: boolean): void
-    readable(on: boolean): void
-  }>
-
-/** Sessions that are each a line of their own until one hands its work on. */
-export function fakeLines(): FakeLines {
-  const next = new Map<string, string>()
-  const waiting = new Set<string>()
-  let canRead = true
-  const firstOf = (session: string): string => {
-    const before = [...next].find(([, to]) => to === session)
-    return before === undefined ? session : firstOf(before[0])
-  }
-  return {
-    handOn(from, to, created = true) {
-      next.set(from, to)
-      if (created) waiting.delete(to)
-      else waiting.add(to)
-    },
-    readable: on => void (canRead = on),
-    async read(_tenant, session) {
-      if (!canRead) return { kind: 'unavailable' }
-      const first = firstOf(session)
-      const segments = [first]
-      for (let to = next.get(first); to !== undefined; to = next.get(to)) segments.push(to)
-      const created = !waiting.has(segments.at(-1) ?? first)
-      const value = { line: first as GoalLineId, segments, created } as unknown as WorkLine
-      return { kind: 'read', value }
     },
   }
 }
@@ -114,14 +77,12 @@ export function fakeSessions(): FakeSessions {
     woken,
     run: (session, on) => void (on ? going.add(session) : going.delete(session)),
     at: (session, where) => void places.set(session, where),
-    async running(_tenant, work) {
-      return canRead && work.created
-        ? { kind: 'read', value: going.has(headOf(work)) }
-        : { kind: 'unavailable' }
+    async running(_tenant, session) {
+      return canRead ? { kind: 'read', value: going.has(session) } : { kind: 'unavailable' }
     },
     beginning: session => void fresh.add(session),
-    async begins(_tenant, work) {
-      return canRead ? { kind: 'read', value: fresh.has(headOf(work)) } : { kind: 'unavailable' }
+    async begins(_tenant, session) {
+      return canRead ? { kind: 'read', value: fresh.has(session) } : { kind: 'unavailable' }
     },
     add: (session, attendance) => void known.set(session, attendance),
     drive: (session, input) =>
@@ -129,14 +90,13 @@ export function fakeSessions(): FakeSessions {
     readable: on => void (canRead = on),
     ask: (session, asked) => void said.set(session, asked),
     askable: on => void (canAsk = on),
-    async asked(_tenant, work) {
-      const value = said.get(headOf(work)) ?? null
+    async asked(_tenant, session) {
+      const value = said.get(session) ?? null
       return canAsk ? { kind: 'read', value } : { kind: 'unavailable' }
     },
     sendNext: answer => void (next = answer),
-    async facts(_tenant, work) {
-      const session = headOf(work)
-      if (!canRead || !work.created) return { kind: 'unavailable' }
+    async facts(_tenant, session) {
+      if (!canRead) return { kind: 'unavailable' }
       const attendance = known.get(session)
       if (attendance === undefined) return { kind: 'read', value: null }
       moment += 1
@@ -207,7 +167,7 @@ export function fakeExamining(): FakeExamining {
       if (answer === 'refused') return { kind: 'refused', detail: NOT_TAKEN }
       if (answer === 'taking') return { kind: 'taking' }
       if (!handed.some(taken => taken.request === batch.request)) handed.push(batch)
-      const examiner = batch.examiner ?? `examiner-of-${batch.line}`
+      const examiner = batch.examiner ?? `examiner-of-${batch.session}`
       return answer === 'unknown' ? { kind: 'unknown' } : { kind: 'handed', examiner }
     },
     async calls(_tenant, examiner, request) {
@@ -235,22 +195,30 @@ export function fakeCards(): FakeCards {
 }
 
 export type FakeCalls = GoalCalls &
-  Readonly<{ made(...refs: string[]): void; readable(on: boolean): void; asked: string[][] }>
+  Readonly<{
+    made(...refs: string[]): void
+    /** The segment an id alone is of. The first one until this says another. */
+    segment(current: number): void
+    readable(on: boolean): void
+    asked: string[][]
+  }>
 
-/** The tool calls a line is known to have made, and what was asked about them. */
+/** The tool calls a session is known to have made, and what was asked about them. */
 export function fakeCalls(): FakeCalls {
   const real = new Set<string>()
   const asked: string[][] = []
   let canRead = true
+  let current = 1
   return {
     asked,
     made: (...refs) => void refs.forEach(ref => real.add(ref)),
+    segment: at => void (current = at),
     readable: on => void (canRead = on),
-    async cited(_tenant, work, refs, since) {
+    async cited(_tenant, _session, refs, since) {
       asked.push([since, ...refs])
       if (!canRead) return { kind: 'unavailable' }
       const value = refs.flatMap(given => {
-        const meant = callsMeant(given, work.segments.length)
+        const meant = callsMeant(given, current)
         const names = [given, ...meant.map(({ segment, id }) => callRef(segment, id))]
         const ref = names.find(name => real.has(name))
         return ref === undefined ? [] : [{ given, ref }]

@@ -341,7 +341,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     phase: 'composition',
   },
   'session-provider': {
-    provides: ['session', 'sessionContinuity', 'workLines'],
+    provides: ['session', 'sessionWorkPort'],
     injects: [
       'sessionAccessCheck',
       'sessionDelegatedTransactions',
@@ -351,7 +351,6 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'telemetry',
       'tenantDomains',
       'tenantDomainScannerPrincipal',
-      'continuityHandoffPrincipal',
     ],
     phase: 'business',
   },

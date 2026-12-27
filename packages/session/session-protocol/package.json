@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Protocol contract of the public protocol session/v1: Session's operations and observation",
+  "description": "Protocol contract of the public protocol session/v2: Session's operations and observation",
   "engines": {
     "node": ">=24"
   },

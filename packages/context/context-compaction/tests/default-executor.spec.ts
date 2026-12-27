@@ -298,7 +298,6 @@ describe('state-folded-wz default executor', () => {
       entries,
       origin: origin as never,
       archive: 'ses_0',
-      originChain: ['ses_a'],
       canHandoff: true,
       base,
       window: 200_000,
@@ -309,11 +308,10 @@ describe('state-folded-wz default executor', () => {
     if (result.outcome?.kind !== 'handoff-advised') throw new Error('expected handoff-advised')
     const baton = result.outcome.baton
     expect(baton.archive).toBe('ses_0')
-    expect(baton.originChain).toEqual(['ses_a', 'ses_0'])
     expect(baton.text).toContain('[OMNE_CONTINUITY_BATON_V1]')
     expect(baton.text).toContain('[OMNE_WZ_SPINE_V3]')
     expect(baton.text).toContain('[OMNE_FOLD_META epoch=0')
-    expect(baton.text).toContain('origin_chain=`ses_a -> ses_0`')
+    expect(baton.text).not.toMatch(/ancestor|origin_chain/u)
     expect(baton.text).toContain('Never touch /etc/hosts and keep sk-alpha intact.')
     expect(baton.text).toContain('session="ses_0"')
     expect(baton.text).toContain('after="new_user_1"')
@@ -370,7 +368,6 @@ describe('state-folded-wz default executor', () => {
       entries,
       origin: origin as never,
       archive: 'ses_0',
-      originChain: ['ses_a'],
       base,
       window: 200_000,
       ...('canHandoff' in patch ? { canHandoff: patch.canHandoff } : { canHandoff: true }),

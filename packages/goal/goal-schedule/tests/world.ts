@@ -8,7 +8,6 @@ import {
   fakeExamining,
   fakeHistory,
   fakeJudging,
-  fakeLines,
   fakeSessions,
 } from '@omne-harness/goal/testing'
 import {
@@ -93,7 +92,7 @@ export function jobOf(change: Partial<ScheduleExecutorJob> = {}): ScheduleExecut
   }
 }
 
-const standingOf = (held: Held): Omit<SessionStanding, 'line'> => ({
+const standingOf = (held: Held): SessionStanding => ({
   usable: held.usable,
   quiet: held.run === null && held.pending === 0 && held.background === 0,
   run: held.run,
@@ -114,15 +113,9 @@ export function world() {
   const store = createMemoryGoalStore()
   const goalSessions = fakeSessions()
   const authority = fakeAuthority()
-  const goalLines = fakeLines()
   let tick = 0
   const sessions = new Map<string, Held>()
   const rulesAsked: string[] = []
-  /** The sessions of one work in order, by the first of them; a session that never handed off is not here. */
-  const lines = new Map<string, readonly string[]>()
-  const lineOf = (session: string) =>
-    [...lines].find(([, segments]) => segments.includes(session))?.[0] ?? session
-  const headOf = (session: string) => lines.get(lineOf(session))?.at(-1) ?? session
   /** Whether a goal set from now on begins at the start of the history: no position stands before the work. */
   const origin = { first: false }
   const hooks: {
@@ -138,11 +131,11 @@ export function world() {
   const handing: typeof goalSessions = {
     ...goalSessions,
     /** A place in a history is told as the release tells it: the session, and the entry in it. */
-    async facts(tenant, work) {
-      const read = await goalSessions.facts(tenant, work)
+    async facts(tenant, at) {
+      const read = await goalSessions.facts(tenant, at)
       if (read.kind !== 'read' || read.value === null) return read
       const entry = origin.first ? null : read.value.moment
-      const session = lineOf(work.line) as Parameters<typeof encodePosition>[0]['session']
+      const session = at as Parameters<typeof encodePosition>[0]['session']
       return { ...read, value: { ...read.value, moment: encodePosition({ session, entry }) } }
     },
     async wake(tenant, wake) {
@@ -156,7 +149,6 @@ export function world() {
   const goals = createGoals({
     store,
     authority,
-    lines: goalLines,
     sessions: handing,
     cards: fakeCards(),
     calls: fakeCalls(),
@@ -188,7 +180,7 @@ export function world() {
   const reading: Goals['read'] = async (caller, session) => {
     const read = await goals.read(caller, session)
     await hooks.reading?.()
-    const outcome = ended.get(lineOf(session))
+    const outcome = ended.get(session)
     if (read.kind !== 'done' || read.value === null || outcome === undefined) return read
     const { attendance, generation, revision, rounds } = read.value.state
     const state = { status: 'settled', attendance, generation, revision, rounds, outcome }
@@ -235,38 +227,28 @@ export function world() {
       },
       async standing({ session }) {
         if (faults.standing) return { kind: 'unavailable' }
-        const head = headOf(session)
-        const held = sessions.get(head)
-        if (held === undefined)
-          return head === session ? { kind: 'read', value: null } : { kind: 'unavailable' }
-        return {
-          kind: 'read',
-          value: { line: lineOf(session), ...standingOf(held) },
-        }
+        const held = sessions.get(session)
+        return { kind: 'read', value: held === undefined ? null : standingOf(held) }
       },
       async stop({ session, ...asking }) {
-        const head = headOf(session)
-        const held = sessions.get(head)
+        const held = sessions.get(session)
         if (faults.stop) return 'later'
-        if (held === undefined) return head === session ? 'stopped' : 'later'
+        if (held === undefined) return 'stopped'
         if (held.run === null) return held.pending + held.background > 0 ? 'later' : 'stopped'
-        stopped.push({ ...asking, session: head, run: held.run })
+        stopped.push({ ...asking, session, run: held.run })
         return 'asked'
       },
       async roundAfter(input) {
         asked.runs.push(input)
         if (faults.runs === 'throws') throw new Error('the history is down')
         if (faults.runs) return { kind: 'unavailable' }
-        const { after } = input
-        const [session = '', run = null] = [...firstRuns][0] ?? [...sessions.keys()]
-        return { kind: 'read', value: { session, after, run: firstRuns.has(session) ? run : null } }
+        return { kind: 'read', value: firstRuns.get(input.session) ?? null }
       },
       async roundGoing({ session }) {
-        const held = sessions.get(headOf(session))
+        const held = sessions.get(session)
         if (faults.standing || held === undefined) return { kind: 'unavailable' }
         hooks.asking?.()
-        const inputs = [held.opener]
-        return { kind: 'read', value: held.run === null ? null : { session, inputs } }
+        return { kind: 'read', value: held.run === null ? null : [held.opener] }
       },
     },
     aims: () => aims,
@@ -284,18 +266,6 @@ export function world() {
     open(name: string, attendance: 'attended' | 'unattended' = 'attended') {
       sessions.set(name, { ...REST })
       goalSessions.add(name, attendance)
-    },
-    /** The session hands its work to another, which is not there before `arrives`. */
-    handsOff(from: string, to: string) {
-      const line = lineOf(from)
-      lines.set(line, [...(lines.get(line) ?? [line]), to])
-      goalLines.handOn(from, to, false)
-    },
-    arrives(name: string, change: Partial<Held> = {}) {
-      const segments = lines.get(lineOf(name)) ?? []
-      goalLines.handOn(segments.at(-2) ?? name, name)
-      goalSessions.add(name, 'unattended')
-      sessions.set(name, { ...REST, pending: 1, ...change })
     },
     at: (name: string, change: Partial<Held>) =>
       void Object.assign(sessions.get(name) ?? {}, change),

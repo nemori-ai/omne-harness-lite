@@ -1,4 +1,5 @@
 import type { ConsumptionId } from './identity.ts'
+import { inSegment } from './segment.ts'
 import { hasBeenAttached } from './workspace-selection.ts'
 import type { WorkSnapshot, WorkspaceDirectoryVisit } from './values.ts'
 
@@ -21,7 +22,7 @@ export function activeWorkspaceVisit(
 }
 
 type VisitFields = 'workspaceVisits' | 'workspaceVisit' | 'workspaceBackgroundVisits'
-type VisitState = Pick<WorkSnapshot, 'creation' | 'changes'> & {
+type VisitState = Pick<WorkSnapshot, 'creation' | 'changes' | 'segment' | 'workEntryIndex'> & {
   -readonly [K in VisitFields]?: NonNullable<WorkSnapshot[K]>
 }
 type Visited = Pick<WorkSnapshot, 'creation' | 'changes' | VisitFields>
@@ -44,6 +45,12 @@ export function workspaceVisitsNow(state: Visited): readonly WorkspaceDirectoryV
   return [...foregroundOf(state), ...background].filter(visit => hasBeenAttached(state, visit))
 }
 
+// A call of an earlier session that reports late: the current one never worked in that directory.
+function boundBefore(state: VisitState, consumption: ConsumptionId): boolean {
+  const call = state.workEntryIndex?.calls.find(item => item.consumption === consumption)
+  return call !== undefined && !inSegment(state, call.registered)
+}
+
 /** A foreground batch and each unresolved background outcome have independent lifetimes, in each workspace by itself. */
 export function applyWorkspaceVisit(
   state: VisitState,
@@ -52,6 +59,7 @@ export function applyWorkspaceVisit(
 ): void {
   if (!hasBeenAttached(state, visit)) return
   if (visit.batch !== undefined) {
+    if (boundBefore(state, consumption)) return
     const { instance } = visit
     const held = foregroundOf(state).filter(each => hasBeenAttached(state, each))
     const active = activeWorkspaceVisit(

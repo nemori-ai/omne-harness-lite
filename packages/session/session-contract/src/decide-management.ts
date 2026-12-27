@@ -10,21 +10,22 @@ import type { Decision, DecideReads, EncodedEntry } from './judgments.ts'
 import { judgeIdle, resolveControlScope, resolveCascade } from './judgments.ts'
 import { encodeEntry } from './entries.ts'
 import { contextScopeOf } from './context-scopes.ts'
-import { childrenOf } from './carried.ts'
 import { digestOf } from './operations.ts'
 import {
-  completeEvidence,
   entries,
   invalid,
   originOf,
   rejected,
   controlSource,
   sourceOf,
-  terminalEntries,
+  endRun,
+  withChangeover,
 } from './decision-support.ts'
+import { completeEvidence } from './identity.ts'
 import type { SessionOperationId } from './identity.ts'
 import { bornRegistrations } from './scope-registrations.ts'
 import { standingOf } from './standing.ts'
+import { workOf } from './segment.ts'
 
 export function scopeBinding(
   snapshot: Pick<WorkSnapshot, 'tenant' | 'session' | 'contextScopes'>,
@@ -60,14 +61,22 @@ function followsItsParent(snapshot: WorkSnapshot, intent: ControlIntent): boolea
   return relation.kind === 'child' && relation.parent === cascade.parent
 }
 
+// The person who stops a Run looks at the work: the Run that goes on with it is the one that stops.
+function reaching(snapshot: WorkSnapshot, asked: ControlIntent): ControlIntent {
+  if (asked.kind !== 'control' || asked.value.kind !== 'cancel-run') return asked
+  const run = workOf(snapshot, asked.value.run)
+  return run === 'not-started' ? asked : { ...asked, value: { ...asked.value, run } }
+}
+
 export function decideControl(
   snapshot: WorkSnapshot,
-  intent: ControlIntent,
+  asked: ControlIntent,
   operation: SessionOperationId,
   reads: DecideReads,
 ): Decision {
-  if (!followsItsParent(snapshot, intent))
+  if (!followsItsParent(snapshot, asked))
     return invalid('intent.cascade', 'the session is not a child of the session the archive names')
+  const intent = reaching(snapshot, asked)
   const scope = resolveControlScope(snapshot, intent)
   if (scope.kind === 'invalid') return invalid('intent', scope.reason)
   if (scope.kind === 'terminal') return rejected(scope)
@@ -89,7 +98,10 @@ export function decideControl(
     operation,
     target,
     intent,
-    state: settlesAtOnce(intent, scope.producers) ? 'reconciled' : 'propagating',
+    state:
+      scope.drops !== undefined || settlesAtOnce(intent, scope.producers)
+        ? 'reconciled'
+        : 'propagating',
     pending: scope.producers,
     pendingUnassociatedWaiting: scope.unassociatedWaiting ?? [],
   }
@@ -97,29 +109,30 @@ export function decideControl(
     encodeEntry({ kind: 'control.requested', progress }, originOf(source)),
     encodeEntry({ kind: 'control.progress', progress, fact: null }, originOf(source)),
   ]
-  if (scope.cancelsRun !== null)
-    out.push(
-      ...terminalEntries(
-        snapshot,
-        { run: scope.cancelsRun, outcome: 'cancelled', evidence: source },
-        source,
-        {
-          sequence: null,
-          cause: null,
-          disposition: source,
-          end: { conclusion: 'cancelled', failure: null },
-        },
-      ),
+  if (scope.drops !== undefined)
+    out.push(encodeEntry({ kind: 'intake.dropped', input: scope.drops }, originOf(source)))
+  if (scope.cancelsRun !== null) {
+    const terminal = { run: scope.cancelsRun, outcome: 'cancelled', evidence: source } as const
+    const ended = endRun(
+      snapshot,
+      terminal,
+      source,
+      {
+        sequence: null,
+        cause: null,
+        disposition: source,
+        end: { conclusion: 'cancelled', failure: null },
+      },
+      undefined,
     )
+    const closed = withChangeover(ended.entries, ended.next)
+    if (closed.kind !== 'entries') return closed
+    out.push(...closed.entries)
+  }
   if (archive) {
     const current = snapshot.contextScopes?.at(-1) ?? scopeBinding(snapshot, operation)
-    const children = childrenOf(snapshot)
-    const parentOf = new Map(children.map(child => [child.session, child.parent]))
     const tasks = [
-      ...resolveCascade(
-        snapshot,
-        children.map(({ session }) => session),
-      ),
+      ...resolveCascade(snapshot, snapshot.children ?? []),
       {
         kind: 'scope-release' as const,
         archive: operation,
@@ -135,7 +148,7 @@ export function decideControl(
             parentControl: operation,
             intent: {
               kind: 'archive' as const,
-              cascade: { parent: parentOf.get(task.child) ?? snapshot.session, control: operation },
+              cascade: { parent: snapshot.session, control: operation },
             },
           }
         : task,

@@ -96,14 +96,28 @@ function runEnded(fields: Fields): string {
   const terminal = record(fields['terminal'])
   const ended = `Run ${word(terminal?.['run'])} ended: ${word(terminal?.['outcome'])}`
   const cause = word(record(fields['cause'])?.['record'])
-  return cause === '' || word(terminal?.['outcome']) === 'completed'
+  return cause === '' || endedWell(word(terminal?.['outcome']), fields)
     ? ended
     : `${ended}\ncause: ${clip(cause)}`
+}
+
+/** A Run that handed off ended well too, unless a failure is what ended it. */
+function endedWell(outcome: string, fields: Fields): boolean {
+  const failure = record(record(fields['end'])?.['failure'])
+  return outcome === 'completed' || (outcome === 'handed-off' && failure === undefined)
+}
+
+function sessionOpened(fields: Fields): string {
+  const begins = `Session ${String(fields['ordinal'])} of this conversation begins`
+  return record(fields['goesOn']) === undefined
+    ? begins
+    : `${begins}; the work of Run ${word(fields['after'])} goes on in it`
 }
 
 const ENTRIES: Readonly<Record<string, (fields: Fields) => string>> = {
   'run.started': fields => `Run ${word(fields['run'])} started (entry ${word(fields['entry'])})`,
   'run.terminal': runEnded,
+  'session.opened': sessionOpened,
   'intake.routed': fields =>
     `Input ${word(fields['input'])} from ${word(record(fields['source'])?.['name'])}`,
 }

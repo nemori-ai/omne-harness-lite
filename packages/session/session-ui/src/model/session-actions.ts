@@ -13,6 +13,7 @@ import { callStanding, conversationItems } from './conversation.ts'
 import { NOTHING_TO_POINT_AT, type PointingDesk } from './pointing-desk.ts'
 import type { SessionDriver } from './session-driver.ts'
 import { underWay, type Open, type Run } from './session-machine.ts'
+import { canRetry } from './waiting.ts'
 import type { ResourceChoice } from './session-resources.ts'
 
 export type SessionActionDeps = Readonly<{
@@ -180,10 +181,8 @@ function runControls(deps: SessionActionDeps): readonly ActionItem[] {
     control('session.stop-call', '停掉在等的调用', 3, { available: calling, run: call('stop') }),
     control('session.retry', '重试失败的那一轮', 4, {
       available: () => {
-        const fact = open()?.waiting
-        return fact?.fact.kind === 'waiting' &&
-          fact.fact.pending > 0 &&
-          fact.retry.kind !== 'no-change'
+        const state = open()
+        return state !== undefined && canRetry(state.waiting, state.content.entries)
           ? true
           : '没有可以重试的一轮'
       },

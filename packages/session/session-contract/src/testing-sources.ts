@@ -3,6 +3,7 @@ import {
   createInputSourceRegistry,
   prepareEntriesTerms,
   prepareIntakeTerms,
+  prepareLogTerms,
   withIntakeTerms,
   type InputSources,
   type IntakeSubject,
@@ -32,6 +33,7 @@ export const TESTING_SOURCES = Object.freeze({
   live: named('test.live-call'),
   trace: named('test.live-trace'),
   others: named('test.others-changed'),
+  goesOn: named('test.goes-on'),
 })
 
 const SYSTEM = { subject: 'system', component: TESTING_SYSTEM_COMPONENT, screened: false } as const
@@ -56,6 +58,7 @@ export const TESTING_DECLARATIONS: readonly InputSourceDeclaration[] = Object.fr
   { name: TESTING_SOURCES.live, label: 'Live call', accepts: SYSTEM, wake: 'as-requested' },
   { name: TESTING_SOURCES.trace, label: 'Live call trace', accepts: SYSTEM, wake: 'never' },
   { name: TESTING_SOURCES.others, label: 'Others changed', accepts: SYSTEM, wake: 'never' },
+  { name: TESTING_SOURCES.goesOn, label: 'Work that goes on', accepts: SYSTEM, wake: 'always' },
 ])
 
 export function testingInputSources(): InputSourceRegistry {
@@ -71,6 +74,7 @@ const DERIVED: Readonly<Record<DerivedInputKind, InputSourceDeclaration['name']>
   'live-trace': TESTING_SOURCES.trace,
   'compaction-request': TESTING_SOURCES.compaction,
   'others-changed': TESTING_SOURCES.others,
+  'goes-on': TESTING_SOURCES.goesOn,
 }
 
 export function testingDerivedInputs(
@@ -131,5 +135,7 @@ export function testingWriter<P>(options: TestingWriterOptions) {
       )
     },
     entries: (): IntakeTerms['derived'] => prepareEntriesTerms(derived),
+    log: (observation: Parameters<typeof prepareLogTerms>[0]): IntakeTerms['derived'] =>
+      prepareLogTerms(observation, derived),
   }
 }

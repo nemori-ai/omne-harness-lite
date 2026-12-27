@@ -259,7 +259,7 @@ describe('read-history', () => {
 
     it('shows a page request that carries direction or pageBytes as protocol-rejected (control of the service model)', async () => {
       const service = await serve(historyService(pages))
-      const answer = await fetch(`${service.origin}/api/session/v1/read-history`, {
+      const answer = await fetch(`${service.origin}/api/session/v2/read-history`, {
         method: 'POST',
         headers: { 'omne-message-id': 'm' },
         body: JSON.stringify({
@@ -282,7 +282,7 @@ describe('read-history', () => {
       const result = await cli(['read-history', '--session', sessionId, '--json'])
       expect(result.code).toBe(0)
       const [sent] = reads(service)
-      expect(sent?.path).toBe('/api/session/v1/read-history')
+      expect(sent?.path).toBe('/api/session/v2/read-history')
       expect(sent?.headers['authorization']).toBe(`Bearer ${issuedProof}`)
       expect(sent?.headers['omne-acting-tenant']).toBeUndefined()
       expect(bodyOf(sent)['tenant']).toBe(otherTenantText)
@@ -619,6 +619,35 @@ describe('read-history', () => {
           '#6 run.terminal: Run run-2 ended: failed',
           `    cause: ${record}`,
           '#7 run.terminal: Run run-3 ended: completed',
+          '',
+        ].join('\n'),
+      )
+    })
+
+    it('shows where the next session of the conversation begins, and a handoff without a cause unless a failure ended it', async () => {
+      const cause = { owner: 'o', record: 'why', revision: '1', digest: 'd' }
+      const terminal = { run: 'run-1', outcome: 'handed-off', evidence: {} }
+      const failure = { kind: 'unit-paused' }
+      const entries = [
+        entry('6', 'run.terminal', {
+          terminal,
+          cause,
+          end: { conclusion: 'complete', failure: null },
+        }),
+        entry('7', 'session.opened', { ordinal: 2, after: 'run-1', goesOn: { input: 'in-2' } }),
+        entry('8', 'run.terminal', { terminal, cause, end: { conclusion: 'fail', failure } }),
+        entry('9', 'session.opened', { ordinal: 3, after: 'run-1', goesOn: null }),
+      ]
+      const service = await serve(historyService([page(entries, null)]))
+      await loginOwningSession(service)
+      const result = await cli(['read-history', '--session', sessionId])
+      expect(result.stdout).toBe(
+        [
+          '#6 run.terminal: Run run-1 ended: handed-off',
+          '#7 session.opened: Session 2 of this conversation begins; the work of Run run-1 goes on in it',
+          '#8 run.terminal: Run run-1 ended: handed-off',
+          '    cause: why',
+          '#9 session.opened: Session 3 of this conversation begins',
           '',
         ].join('\n'),
       )

@@ -63,18 +63,18 @@ async function until(check: () => boolean): Promise<void> {
 describe('页面与转发层的协议清单怎样比', () => {
   it('同名而主版本不同，算转发层不认得', () => {
     expect(
-      missingAtForwarding([{ name: 'session', major: 2 }], [{ name: 'session', major: 1 }]),
-    ).toEqual([{ name: 'session', major: 2 }])
+      missingAtForwarding([{ name: 'session', major: 3 }], [{ name: 'session', major: 2 }]),
+    ).toEqual([{ name: 'session', major: 3 }])
   })
 
   it('宿主清单里认不出是协议的一项略过，其余照读', () => {
     const state = JSON.parse(
-      writeLoginStanding({ state: 'signed-out' }, [{ name: 'session', major: 1 }]),
+      writeLoginStanding({ state: 'signed-out' }, [{ name: 'session', major: 2 }]),
     ) as {
       protocols: unknown[]
     }
     state.protocols.push(42, { name: 'identity' })
-    expect(readForwardingProtocols(JSON.stringify(state))).toEqual([{ name: 'session', major: 1 }])
+    expect(readForwardingProtocols(JSON.stringify(state))).toEqual([{ name: 'session', major: 2 }])
   })
 })
 
@@ -84,7 +84,7 @@ describe('页面的桥对着真的宿主', () => {
     expect(bridge.forwardingProtocols()).toEqual([
       { name: accessProtocol.name, major: accessProtocol.major },
       { name: 'identity', major: 1 },
-      { name: 'session', major: 1 },
+      { name: 'session', major: 2 },
     ])
     expect(
       missingAtForwarding([identityProtocol, sessionProtocol], bridge.forwardingProtocols()),
@@ -115,12 +115,12 @@ describe('页面的桥对着真的宿主', () => {
       outcome: 'unavailable',
     })
 
-    server.stream('session/v1 observe-session', async function* () {
+    server.stream('session/v2 observe-session', async function* () {
       yield value({ kind: 'refreshing' })
       return { kind: 'ended', reason: 'refresh-exhausted' }
     })
     const frames = bridge.transport.observe({
-      protocol: { name: 'session', major: 1 },
+      protocol: { name: 'session', major: 2 },
       observation: 'observe-session',
       messageId: 'm-1',
       open: value({}),
@@ -170,7 +170,7 @@ describe('网页宿主的通道：一页的观察走同一条事件流', () => {
   async function opened() {
     const server = fakeServer()
     let aborted = 0
-    server.stream('session/v1 observe-session', async function* (request) {
+    server.stream('session/v2 observe-session', async function* (request) {
       yield value({ kind: 'state' })
       await new Promise(resolve => request.signal.addEventListener('abort', resolve))
       aborted += 1
@@ -183,7 +183,7 @@ describe('网页宿主的通道：一页的观察走同一条事件流', () => {
     cleanups.push(() => bridge.close())
     const observe = (signal: AbortSignal) =>
       bridge.transport.observe({
-        protocol: { name: 'session', major: 1 },
+        protocol: { name: 'session', major: 2 },
         observation: 'observe-session',
         messageId: 'm',
         open: value({}),
@@ -373,13 +373,13 @@ describe('网页宿主的通道：页面这一头怎样读事件流', () => {
 
 describe('桥的本地答法：不论哪种通道', () => {
   const REQUEST = {
-    protocol: { name: 'session', major: 1 },
+    protocol: { name: 'session', major: 2 },
     operation: 'read-history',
     messageId: 'm',
     body: value({}),
   }
   const OBSERVE = {
-    protocol: { name: 'session', major: 1 },
+    protocol: { name: 'session', major: 2 },
     observation: 'observe-session',
     messageId: 'm',
     open: value({}),

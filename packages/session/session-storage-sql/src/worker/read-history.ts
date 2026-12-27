@@ -1,4 +1,5 @@
 import { readEntrySchemaOnly } from '../entry-codec.ts'
+import { segmentAt } from './segments.ts'
 import { readSharedBlobs } from './shared-blobs.ts'
 import { readHistoryEntryText, sharedBodyDigests } from './shared-messages.ts'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
@@ -124,10 +125,12 @@ export default handler('session.history', (raw, port) => {
   const lastPosition = lastTaken === undefined ? edge : big(lastTaken['position'])
   const positions = new Set(taken.map(row => big(row['position'])))
   let annotations: unknown[] = []
+  let segment = 1
   if (taken.length > 0) {
     const all = [...positions]
     const low = all.reduce((a, b) => (a < b ? a : b))
     const high = all.reduce((a, b) => (a > b ? a : b))
+    segment = segmentAt(port, scope, low)?.ordinal ?? 1
     const seen = new Set<bigint>()
     annotations = rowsOf(
       port,
@@ -172,6 +175,7 @@ export default handler('session.history', (raw, port) => {
       ? null
       : { edge: String(lastPosition), upper: String(upper), direction: input.direction },
     exhausted,
+    ...(segment === 1 ? {} : { segment }),
     annotations: annotations as never,
   }
 })

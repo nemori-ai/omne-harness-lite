@@ -23,7 +23,7 @@ const FOR_A_PERSON = [
   'drbs/v2/use',
   'human-intervention/v3/submit-form',
   'human-intervention/v3/submit-reply',
-  'session/v1/select-resource',
+  'session/v2/select-resource',
 ]
 const LIMITS = {
   maxBytes: 65_536,

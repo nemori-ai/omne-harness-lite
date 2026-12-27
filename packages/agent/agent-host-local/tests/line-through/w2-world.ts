@@ -495,10 +495,7 @@ export async function openW2World(options: W2Options) {
       const history =
         earlier === 'session'
           ? (() => {
-              const ad04 = createSessionHistorySource({
-                heads: { sessionOf: headOf },
-                successorAdmitted: async () => true,
-              })
+              const ad04 = createSessionHistorySource({ heads: { sessionOf: headOf } })
               return [[ad04.lowerBound], [ad04.source]] as const
             })()
           : []

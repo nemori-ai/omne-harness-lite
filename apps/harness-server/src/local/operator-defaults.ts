@@ -77,6 +77,7 @@ export const LOCAL_HISTORY_KINDS = [
   'session.command-recorded',
   'session.frozen',
   'session.adoption-noted',
+  'session.opened',
 ] as const
 
 export const LOCAL_CLIENT_HISTORY_KINDS = [
@@ -84,7 +85,6 @@ export const LOCAL_CLIENT_HISTORY_KINDS = [
   'call.bound',
   'run.call-recorded',
   'intake.routed',
-  'session.handed-off',
   'session.workspace-changed',
   'message.compaction',
 ] as const
@@ -138,6 +138,7 @@ export const LOCAL_DIAGNOSTICS_KINDS = [
   'message.tool_internal',
   'message.system_reminder',
   'message.compaction',
+  'session.opened',
 ] as const
 
 export const LOCAL_DIAGNOSTICS_LIMITS = { maxRuns: 32, maxCallsPerRun: 64 } as const

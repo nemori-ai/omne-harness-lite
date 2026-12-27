@@ -540,7 +540,7 @@ describe('the resolver of a member words', () => {
         name: 'omne-official:archive',
         args: '',
         asked: {
-          protocol: { name: 'session', major: 1 },
+          protocol: { name: 'session', major: 2 },
           operation: 'archive-session',
           fields: {},
         },
@@ -553,7 +553,7 @@ describe('the resolver of a member words', () => {
         name: 'omne-official:archive',
         args: '',
         asked: {
-          protocol: { name: 'session', major: 1 },
+          protocol: { name: 'session', major: 2 },
           operation: 'archive-session',
           fields: {},
         },

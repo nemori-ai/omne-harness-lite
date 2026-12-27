@@ -69,6 +69,7 @@ const PROJECTED_KINDS = [
   'message.tool_internal',
   'message.system_reminder',
   'message.compaction',
+  'session.opened',
 ]
 
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))

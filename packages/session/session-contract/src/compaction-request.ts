@@ -1,21 +1,13 @@
 import type { MessageId, SystemReminderMessage } from '@omne-harness/message'
-import { noTerms, reminderEntries } from './background-outcome.ts'
-import {
-  completeEvidence,
-  controlSource,
-  entries,
-  invalid,
-  originOf,
-  rejected,
-} from './decision-support.ts'
+import { reminderEntries } from './background-outcome.ts'
+import { controlSource, entries, invalid, originOf, rejected } from './decision-support.ts'
+import { completeEvidence } from './identity.ts'
 import { encodeEntry } from './entries.ts'
-import { carriedFrom } from './carried.ts'
 import { compactionInputId, compactionRequestOf } from './compaction-input.ts'
-import { CONTINUITY_HANDOFF_PURPOSE } from './continuity.ts'
-import type { InputId, SessionId, SessionOperationId } from './identity.ts'
-import { admitDerivedOf, type InputSourceName, type IntakeTerms } from './input-sources.ts'
-import { keptFromHandoff } from './intake.ts'
-import { deriveSessionOperation, digestOf } from './operations.ts'
+import type { SessionId, SessionOperationId } from './identity.ts'
+import { admitDerivedOf, noTerms, type InputSourceName, type IntakeTerms } from './input-sources.ts'
+import { batonMessage } from './changeover.ts'
+import { digestOf } from './operations.ts'
 import type { CompactionEnded, RoutedInput } from './values.ts'
 import { judgeAdvance, type Decision } from './judgments.ts'
 import type { SessionCommand } from './ports.ts'
@@ -94,50 +86,52 @@ export function decideCompactionEnd(
 
 type HandoffEnded = Extract<CompactionEnded, { ending: 'handoff-advised' }>
 
+function compactsOnly(
+  snapshot: Pick<WorkSnapshot, 'run' | 'session' | 'compactionRequest'>,
+): boolean {
+  const { run, session, compactionRequest } = snapshot
+  if (run.kind !== 'active' || compactionRequest === undefined) return false
+  const own = compactionInputId(session, compactionRequest)
+  return run.initial.every(input => input === own)
+}
+
 export const mayHandOff = (
-  snapshot: Pick<WorkSnapshot, 'relation' | 'continuedBy' | 'creation' | 'lifecycle' | 'frozen'>,
+  snapshot: Pick<
+    WorkSnapshot,
+    | 'relation'
+    | 'handedOff'
+    | 'creation'
+    | 'lifecycle'
+    | 'frozen'
+    | 'run'
+    | 'session'
+    | 'compactionRequest'
+  >,
 ): boolean =>
   snapshot.relation?.kind !== 'child' &&
-  snapshot.continuedBy === undefined &&
+  snapshot.handedOff === undefined &&
   snapshot.lifecycle === 'active' &&
   snapshot.frozen === null &&
-  snapshot.creation.noHandoff !== true
-
-export function deriveHandoffSessionId(
-  tenant: WorkSnapshot['tenant'],
-  session: SessionId,
-  operation: SessionOperationId,
-): SessionId {
-  return digestOf([CONTINUITY_HANDOFF_PURPOSE, tenant, session, operation]) as SessionId
-}
-
-function untakenInputs(snapshot: WorkSnapshot): readonly InputId[] {
-  const kept = keptFromHandoff(snapshot)
-  return snapshot.pending.filter(input => !kept.has(input) && !snapshot.handed.includes(input))
-}
+  snapshot.creation.noHandoff !== true &&
+  snapshot.creation.once !== true &&
+  !compactsOnly(snapshot)
 
 function handedOff(
   snapshot: WorkSnapshot,
   command: Extract<SessionCommand, { kind: 'endCompaction' }>,
   ended: HandoffEnded,
 ): Decision {
-  if (!mayHandOff(snapshot)) return invalid('ended', 'this session does not hand its work on')
-  const { tenant, session, operation, completion } = command.input
-  const successor = deriveHandoffSessionId(tenant, session, operation)
-  const createOperation = deriveSessionOperation({ kind: 'continuity-handoff', session, successor })
-  const forwarded = untakenInputs(snapshot)
-  const carried = carriedFrom(snapshot)
-  const entry = {
-    kind: 'session.handed-off',
-    successor,
-    createOperation,
-    baton: ended.baton,
-    forwarded,
-    ...(carried === undefined ? {} : { carried }),
-    calledFor: ended.calledFor,
-    reason: ended.reason,
-  } as const
-  return entries([encodeEntry(entry, originOf(completion))])
+  const { run } = snapshot
+  if (!mayHandOff(snapshot) || run.kind !== 'active')
+    return invalid('ended', 'this session does not hand its work on')
+  const { baton, calledFor, reason } = ended
+  if (batonMessage(run.run, baton) === null) return invalid('ended.baton', 'makes no message')
+  return entries([
+    encodeEntry(
+      { kind: 'session.handed-off', baton, calledFor, reason },
+      originOf(command.input.completion),
+    ),
+  ])
 }
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>

@@ -113,9 +113,9 @@
 
 ### UL-work-thread-log · 工作线日志 · Work Thread Log
 
-> **中**：一份只增不改的流水账，记录一条[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)该怎样：受理了什么输入、它们各有什么去处，人设了什么、许了什么，归没归档，当前走到第几个会话。它与各个会话的[会话日志](#ul-session-log--会话日志--session-log)同在一个事务域，各有各的写入者，需要时在同一次提交里成立。
+> **中**：一份只增不改的流水账，记录一条[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)该怎样：受理了什么输入、它们各有什么去处，人设了什么、许了什么，归没归档，当前走到第几个会话。它与各个会话的[会话日志](#ul-session-log--会话日志--session-log)写在同一条序列里，按条目的种类分归属，需要时在同一次提交里成立。
 >
-> **EN**: An append-only record of how a work thread stands: which inputs were accepted and what became of each, what the person set and allowed, whether it is archived, and which session it is at. It shares one transaction domain with the logs of its sessions; each has its own writer, and their entries can stand in one commit when needed.
+> **EN**: An append-only record of how a work thread stands: which inputs were accepted and what became of each, what the person set and allowed, whether it is archived, and which session it is at. It is written in one sequence with the logs of its sessions; the kind of an entry tells which of them it belongs to, and entries of both can stand in one commit when needed.
 
 - **形态**：对象
 - **出处**：[会话与工作：在协作历史中看清发生过什么](../../product/sessions-and-work/design.md#在协作历史中看清发生过什么)（rev 23）
@@ -1354,11 +1354,12 @@
 ### UL-live-call-opening-view · 通话开场视图 · Live Call Opening View
 
 > **中**：**接通一通[通话](interaction-and-dispatch.md#ul-live-call--通话--live-call)时为 `live` 类型的模型准备的那一份上下文**：
-> 这份 Agent 定义的指令，加这个会话给模型看的历史；只含文字，不超过这个型号的上限，历史装不下时只留装得下的最近一段。
+> 这份 Agent 定义的指令（定义写明通话里不带的段除外），加这个会话给模型看的历史；只含文字，不超过这个型号的上限，历史装不下时只留装得下的最近一段。
 > 它在接通时算一次，随这通调用的请求固定下来，之后不变；算它不改会话的历史。
 >
 > **EN**: **The context prepared for the `live` model when a live call connects**: the
-> instructions of the agent definition and the session history the model may read. It is text
+> instructions of the agent definition, without the parts the definition says a call leaves out,
+> and the session history the model may read. It is text
 > only and within the limits of that model; when the history does not fit, only the most recent
 > part that fits is kept. It is computed once at connection, fixed with the request of that
 > call, and does not change afterwards. Computing it does not change the session history.

@@ -10,9 +10,9 @@ type ValueOf<C> = C extends Codec<infer T> ? T : never
 type Body = ValueOf<Operation['body']>
 type Page = ValueOf<Operation['outcomes']['succeeded']>
 
-test('the contract is session-diagnostics major 3 with one operation', () => {
+test('the contract is session-diagnostics major 4 with one operation', () => {
   expectTypeOf(sessionDiagnosticsProtocol.name).toEqualTypeOf<'session-diagnostics'>()
-  expectTypeOf(sessionDiagnosticsProtocol.major).toEqualTypeOf<3>()
+  expectTypeOf(sessionDiagnosticsProtocol.major).toEqualTypeOf<4>()
   expectTypeOf<
     keyof SessionDiagnosticsProtocol['operations']
   >().toEqualTypeOf<'read-session-diagnostics'>()

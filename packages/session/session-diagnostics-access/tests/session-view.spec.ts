@@ -56,6 +56,7 @@ const ALL_KINDS = [
   'message.tool_internal',
   'message.system_reminder',
   'message.compaction',
+  'session.opened',
 ]
 
 function tree(value: unknown): JsonValue {
@@ -115,7 +116,7 @@ const bound = (id: string, kind: 'model' | 'tool', reference: string, purpose = 
 const terminal = (
   id: string,
   run: string,
-  outcome: 'completed' | 'failed' | 'cancelled',
+  outcome: 'completed' | 'failed' | 'cancelled' | 'handed-off',
   record: string | null = null,
   end: unknown = null,
 ) =>
@@ -137,8 +138,10 @@ type HistoryDouble = Pick<SessionHistory<P>, 'begin' | 'next'> &
 function historyOf(entries: readonly HistoryEntry[], perPage = 2, upper = '9'): HistoryDouble {
   const begins: unknown[] = []
   const page = (start: number): HistoryPage => {
-    const slice = entries.slice(Math.max(0, start - perPage + 1), start + 1).reverse()
+    const earliest = Math.max(0, start - perPage + 1)
+    const slice = entries.slice(earliest, start + 1).reverse()
     const end = start - slice.length
+    const opened = entries.slice(0, earliest + 1).filter(item => item.kind === 'session.opened')
     return {
       source: 'double',
       interpreter: adoption,
@@ -148,6 +151,7 @@ function historyOf(entries: readonly HistoryEntry[], perPage = 2, upper = '9'): 
       next: end >= 0 ? `cursor:${end}` : null,
       exhausted: end < 0,
       annotations: [],
+      ...(opened.length === 0 ? {} : { segment: opened.length + 1 }),
     }
   }
   const double = {
@@ -867,6 +871,49 @@ describe('the Run skeleton and the call branches', () => {
     })
     expect(page.gaps).toEqual([])
   })
+
+  it('writes a Run that handed off as an end of its own: no cause without a failure, and the failure where there was one', async () => {
+    const refusal = { kind: 'model-refused', failure: 'denied' }
+    const entries = [
+      started('e1', 'r1'),
+      terminal('e2', 'r1', 'handed-off', null, failedWith(null, 'complete')),
+      started('e3', 'r2'),
+      terminal('e4', 'r2', 'handed-off', null, failedWith(refusal)),
+      started('e5', 'r3'),
+      terminal('e6', 'r3', 'handed-off'),
+    ]
+    const page = await project({ entries, ports: {} })
+    expect(page.runs.map(run => [run.terminal?.outcome, run.terminal?.cause.structured])).toEqual([
+      ['handed-off', { kind: 'unknown', reason: 'not-recorded' }],
+      ['handed-off', refusal],
+      ['handed-off', { kind: 'none' }],
+    ])
+    expect(page.gaps).toEqual([{ source: 'session', subject: 'r3', reason: 'not-recorded' }])
+  })
+
+  it.each([1, 2, 3, 20])(
+    'says which session of the thread each Run was in, %i entries a page',
+    async perPage => {
+      const opened = (id: string) => entry(id, 'session.opened', {})
+      const entries = [
+        started('e1', 'r1'),
+        terminal('e2', 'r1', 'completed'),
+        started('e3', 'r2'),
+        opened('e4'),
+        started('e5', 'r3'),
+        opened('e6'),
+        message('e7', 'user', 'x'),
+        started('e8', 'r4'),
+      ]
+      const page = await project({ entries, ports: {}, perPage })
+      expect(page.runs.map(run => [run.run, run.segment])).toEqual([
+        ['r4', 3],
+        ['r3', 2],
+        ['r2', 1],
+        ['r1', 1],
+      ])
+    },
+  )
 })
 
 describe('gaps', () => {
@@ -2233,17 +2280,18 @@ describe('the call registrations of a Run', () => {
 describe('the Run collector', () => {
   it('stops at the requested Run, defaults what run.started lacks, and takes no entry after it stopped', () => {
     const collector = collectRuns({ run: 'r1', maxRuns: 10 })
-    expect(collector.feed(message('e5', 'user', 'x'))).toBe(false)
-    expect(collector.feed(entry('e4', 'run.started', { run: 'r2' }))).toBe(false)
-    expect(collector.feed(entry('e3', 'run.started', { run: 'r1' }))).toBe(true)
+    expect(collector.feed(message('e5', 'user', 'x'), 3)).toBe(false)
+    expect(collector.feed(entry('e4', 'run.started', { run: 'r2' }), 3)).toBe(false)
+    expect(collector.feed(entry('e3', 'run.started', { run: 'r1' }), 2)).toBe(true)
     expect(collector.stoppedAt()).toBe('e3')
-    expect(collector.feed(entry('e2', 'run.started', { run: 'r0' }))).toBe(true)
-    expect(collector.feed(message('e1', 'user', 'y'))).toBe(true)
+    expect(collector.feed(entry('e2', 'run.started', { run: 'r0' }), 2)).toBe(true)
+    expect(collector.feed(message('e1', 'user', 'y'), 2)).toBe(true)
     expect(collector.runs().map(run => ({ ...run, messages: [...run.messages] }))).toEqual([
       {
         run: 'r1',
         execution: 'unknown',
         entry: 'interactive',
+        segment: 2,
         position: 'e3',
         attempts: {
           started: 0,

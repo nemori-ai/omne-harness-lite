@@ -71,7 +71,12 @@ describe('whether work for a session that exists stands', () => {
     expect(await w.existing.start(periodic)).toMatchObject({ kind: 'started' })
     expect(w.goalSessions.woken.at(-1)).toMatchObject({
       kind: 'start',
-      priorContext: expect.stringContaining('Outcome of prior period: exit X1'),
+      priorContext: [
+        'Outcome of prior period: exit X1 (0 rounds).',
+        '',
+        'Unclosed from prior period:',
+        '- [A1] 周报写进了 report.md：没读过',
+      ].join('\n'),
     })
   })
 
@@ -421,7 +426,6 @@ describe('the end of a Job in a session that exists', () => {
       adopted: { name: 'coding', version: 'v7' },
       outcome: null,
       deliverables: [],
-      session: HERE,
       since: null,
       run: null,
     })

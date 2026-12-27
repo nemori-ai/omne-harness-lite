@@ -73,11 +73,12 @@ describe('the work index of a session with a long history', () => {
         answer = worker.workIndexOf(port, textOf(TENANT_A), SESSION, work, page)
       }
       expect(answer.index.attempts).toEqual(whole.index.attempts)
-      expect(answer.index.inputs.map(({ input, source }) => ({ input, source }))).toEqual(
-        whole.index.inputs
+      const waiting = ({ index }: typeof answer) =>
+        index.inputs
           .filter(item => work.pending.includes(item.input))
-          .map(({ input, source }) => ({ input, source })),
-      )
+          .map(({ input, source }) => ({ input, source }))
+      expect(waiting(answer)).toEqual(waiting(whole))
+      expect(waiting(answer)).toHaveLength(work.pending.length)
       expect(reads).toBe(Math.ceil(indexed / page) - 1)
     },
   )

@@ -33,6 +33,7 @@ const run = {
   run: 'run-1',
   entry: 'interactive',
   execution: 'exec-1',
+  segment: 1,
   started: { position: 'e1', at: { kind: 'unknown' } },
   attempts: {
     started: '1',
@@ -274,7 +275,17 @@ describe('read-session-diagnostics outcome bodies', () => {
     })
     expectRoundTrip(operation.outcomes.succeeded, {
       ...page,
-      runs: [{ ...run, terminal: null }],
+      runs: [
+        { ...run, terminal: null },
+        {
+          ...run,
+          segment: 2,
+          terminal: {
+            outcome: 'handed-off',
+            cause: { record: null, structured: { kind: 'none' } },
+          },
+        },
+      ],
     })
   })
 

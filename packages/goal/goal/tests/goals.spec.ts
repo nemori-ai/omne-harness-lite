@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  GoalLineIdSchema,
   impliedKey,
   renderBody,
   STALL_LIMIT,
@@ -439,7 +438,6 @@ describe('the reminder a change owes its session', () => {
     expect(store.rows(TENANT)[0]?.wake).toEqual({
       kind: 'start',
       request: 'start/1/1',
-      to: SESSION,
     })
     expect(hinted).toEqual([TENANT])
     await goals.reconcile(TENANT)
@@ -717,7 +715,6 @@ describe('more of the reminder a change owes', () => {
     expect(store.rows(TENANT)[0]?.wake).toEqual({
       kind: 'start',
       request: 'start/1/1',
-      to: SESSION,
     })
     expect(hinted).toEqual([TENANT])
     await goals.reconcile(TENANT)
@@ -996,7 +993,7 @@ describe('what the goals of a tenant mean for its sessions now', () => {
     const { goals, direct, store } = world()
     expect(await goals.standings(TENANT)).toEqual(none)
     const set = value(await goals.write(OWNER, direct()))
-    const implied = { ...set, session: impliedKey(GoalLineIdSchema.parse(JOB)) }
+    const implied = { ...set, session: impliedKey(JOB) }
     await store.commit(TENANT, { session: implied.session, expected: 0, next: implied })
     expect(await goals.standings(TENANT)).toEqual({
       kind: 'read',

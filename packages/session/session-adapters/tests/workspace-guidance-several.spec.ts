@@ -97,7 +97,12 @@ function session(first: WorkspaceGuidance) {
       succeed(scopes.filter(each => refused.has(each.instance))),
   })
   async function prepare() {
-    const prepared = await reminders.prepare({ ...access, scope, at: String(rows.length) })
+    const prepared = await reminders.prepare({
+      ...access,
+      scope,
+      segment: 1,
+      at: String(rows.length),
+    })
     if ('failure' in prepared) return prepared.failure
     const { projection, messages } = prepared.ok
     if (projection !== undefined) {

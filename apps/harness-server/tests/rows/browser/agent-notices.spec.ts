@@ -73,8 +73,11 @@ describe('telling the agent what the person did to its tab', () => {
   it('finds an agent that ended in between at rest', async () => {
     const ended = world({ answer: { failure: { kind: 'terminal' } } })
     expect(await ended.notices.tell(tenant, NOTICE)).toBe('idle')
-    const ordinary = world({ answer: { ok: { receipt: {}, progress: null } } })
-    expect(await ordinary.notices.tell(tenant, NOTICE)).toBe('idle')
+  })
+
+  it('tells one that is handing off as well: the Run that goes on with its work reads it', async () => {
+    const closing = world({ answer: { ok: { receipt: {}, progress: null } } })
+    expect(await closing.notices.tell(tenant, NOTICE)).toBe('interrupted')
   })
 
   it.each([

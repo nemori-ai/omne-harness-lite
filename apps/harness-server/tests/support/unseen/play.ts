@@ -1,31 +1,29 @@
-import type { SessionId } from '@omne-harness/session-contract'
+import { handsOff, type SessionId } from '@omne-harness/session-contract'
 import { sessionWorld, type Fault, type SessionWorld } from './sessions.ts'
 
-/** What one asks of a domain, as a number of a step decides it. `at` names any session of the work that was made: nobody is shown one that is only recorded. */
+/** What one asks of a domain, as a number of a step decides it. */
 export type Asked = Readonly<{ at: SessionId; pick: number; step: number }>
 export type Act = Readonly<{
-  /** The agent of the work acts where the work is; anybody else names any session of it, at any moment. */
+  /** The agent of the work acts in a Run of it; anybody else, at any moment. */
   by: 'agent' | 'other'
   does(asked: Asked): Promise<unknown>
 }>
 export type Domain = Readonly<{
   work: SessionId
   acts: Readonly<Record<string, Act>>
-  /** What an agent of a session the work has left tries; it must be told no. Absent: the domain has no such rule of its own. */
-  strays?(asked: Asked): Promise<unknown>
   /** The domain goes on with what it owes. */
   goesOn(): Promise<void>
   /** What is kept when everything came to rest, and what was done on it. */
   kept(): unknown
 }>
-export type MakesDomain = (sessions: SessionWorld, fault: Fault | null) => Domain
+export type MakesDomain = (sessions: SessionWorld) => Promise<Domain>
 
-const HANDOFFS = ['none', 'none', 'none', 'at-once', 'later', 'twice'] as const
-export type Phase = 'first' | 'on-the-way' | 'next'
+/** How far a handoff has come when somebody acts. `between`: the Run that handed off ended, and the next did not begin. */
+export type Phase = 'first' | 'closing' | 'between' | 'next'
+const HANDOFFS = ['none', 'none', 'none', 'closing', 'between', 'next'] as const
 type Step = Readonly<{
   act: string
   pick: number
-  segment: number
   loses: boolean
   handoff: (typeof HANDOFFS)[number]
   settles: boolean
@@ -44,7 +42,6 @@ export function stepsOf(seed: number, acts: readonly string[], length: number): 
   return Array.from({ length }, () => ({
     act: acts[next(acts.length)] ?? '',
     pick: next(1000),
-    segment: next(1000),
     loses: next(5) === 0,
     handoff: HANDOFFS[next(HANDOFFS.length)] ?? 'none',
     settles: next(3) > 0,
@@ -65,7 +62,6 @@ export type Played = Readonly<{
   told: readonly unknown[]
   kept: unknown
   delivered: readonly string[]
-  strays: readonly unknown[]
   covered: ReadonlySet<`${string}/${Phase}`>
   handoffs: number
 }>
@@ -77,6 +73,14 @@ const inNoOrder = (delivered: unknown): readonly string[] =>
 /** In steps: whatever a domain puts off is due by then. */
 const LONG_AFTER = 1000
 
+async function phaseOf(sessions: SessionWorld, work: SessionId): Promise<Phase> {
+  const now = await sessions.read({ session: work })
+  if (now === 'none') throw new Error('the work is gone')
+  if (handsOff(now)) return 'closing'
+  if (now.run.kind !== 'active' && now.goingOn !== undefined) return 'between'
+  return now.segment === undefined ? 'first' : 'next'
+}
+
 /** Plays the steps against a domain, with the handoffs among them or without. */
 export async function play(
   make: MakesDomain,
@@ -85,51 +89,41 @@ export async function play(
   fault: Fault | null = null,
 ): Promise<Played> {
   const sessions = sessionWorld(fault)
-  const domain = make(sessions, fault)
+  const domain = await make(sessions)
   const { work, acts } = domain
   const told: unknown[] = []
-  const strays: unknown[] = []
   const covered = new Set<`${string}/${Phase}`>()
   let handoffs = 0
 
-  for (const [step, { act: name, pick, segment, loses, handoff, settles }] of steps.entries()) {
+  for (const [step, { act: name, pick, loses, handoff, settles }] of steps.entries()) {
     sessions.state.step = step
-    if (handsOn && handoff !== 'none' && sessions.handsOn(work)) {
+    // Where a handoff may be, the Run is between two steps of its own: with or without one it took up what waits.
+    if (handoff !== 'none') await sessions.goesOn(work)
+    if (handsOn && handoff !== 'none' && (await sessions.handsOn(work))) {
       handoffs += 1
-      if (handoff !== 'later') sessions.arrives(work)
-      if (handoff === 'twice' && sessions.handsOn(work)) handoffs += 1
+      if (handoff !== 'closing') await sessions.changesOver(work)
+      if (handoff === 'next') await sessions.goesOn(work)
     }
     const act = acts[name]
     if (act === undefined) throw new Error(`no act ${name}`)
-    if (act.by === 'agent' && sessions.isOnTheWay(work)) sessions.arrives(work)
-    const all = sessions.segmentsOf(work).filter(id => sessions.seat(id).created)
-    const at = act.by === 'agent' ? sessions.headOf(work).id : (all[segment % all.length] ?? work)
-    const phase: Phase = sessions.isOnTheWay(work)
-      ? 'on-the-way'
-      : all.length > 1
-        ? 'next'
-        : 'first'
-    covered.add(`${name}/${phase}`)
-    if (domain.strays !== undefined && all.length > 1 && act.by === 'agent')
-      strays.push(await domain.strays({ at: all[segment % (all.length - 1)] ?? work, pick, step }))
+    if (act.by === 'agent') await sessions.goesOn(work)
+    covered.add(`${name}/${await phaseOf(sessions, work)}`)
+    const asked = { at: sessions.nameOf(work), pick, step }
     sessions.state.losesNextAnswer = loses
-    let answer = await act.does({ at, pick, step })
-    for (let again = 0; again < ASKS_AGAIN && isNotNow(answer); again += 1) {
-      if (sessions.isOnTheWay(work)) sessions.arrives(work)
-      answer = await act.does({ at, pick, step })
-    }
+    let answer = await act.does(asked)
+    for (let again = 0; again < ASKS_AGAIN && isNotNow(answer); again += 1)
+      answer = await act.does(asked)
     told.push([name, sessions.inTermsOfTheWork(work, withoutRepeats(answer))])
     if (settles) await domain.goesOn()
   }
   sessions.state.losesNextAnswer = false
   for (let round = 1; round <= 3; round += 1) {
     sessions.state.step = LONG_AFTER * round
-    sessions.arrives(work)
+    await sessions.goesOn(work)
     await domain.goesOn()
   }
   return {
     told,
-    strays,
     covered,
     handoffs,
     kept: sessions.inTermsOfTheWork(work, domain.kept()),

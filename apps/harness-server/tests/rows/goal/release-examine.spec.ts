@@ -214,7 +214,7 @@ describe('a criterion examined by a session of its own, on the release tree', ()
           examining: false,
           closed: [
             ...['ask', 'form'].map(command => ({ tool: 'Ask', command, reason: driven })),
-            { tool: 'Browser', command: 'handoff', reason: driven },
+            ...['Browser', 'Computer'].map(tool => ({ tool, command: 'handoff', reason: driven })),
             ...['brief', 'submit'].map(command => ({
               tool: 'Goal',
               command,

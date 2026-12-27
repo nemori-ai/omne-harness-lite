@@ -1,5 +1,5 @@
 // @module-tag slow
-// A block a plugin keeps for a session goes on with the work of that session, whichever of its sessions the plugin names.
+// A block a plugin keeps for a session is told on both sides of a handoff.
 import { list } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { PORTS_POINT, type PortItem } from '@omne-harness/plugin-host-local'
@@ -19,7 +19,6 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { blockIn } from '../../support/reminder-blocks.ts'
-import { FILED, misfiled } from '../../support/session-columns.ts'
 
 const POINT = 'session.context-blocks'
 const KEY = 'seats.focus'
@@ -59,7 +58,7 @@ async function publish(tree: ReleaseTree) {
   )
 }
 
-/** The agent fills its context until its session hands off; the session that goes on answers each request with a word. */
+/** The agent fills its context until it hands off; from then on it answers each request with a word. */
 function untilHandedOff(after: Asked[]): GatewayScript {
   let steps = 0
   return ({ asked }) => {
@@ -97,7 +96,7 @@ const runsEnded = (tree: ReleaseTree, session: string, least: number) =>
   )
 
 it(
-  'is told to the session that goes on, and what the plugin keeps for either session is the one value of the work',
+  'after a handoff the agent is told what the plugin kept for it before, and what the plugin keeps since',
   { timeout: 480_000 },
   async () => {
     const after: Asked[] = []
@@ -110,39 +109,17 @@ it(
     }
     await onReleaseTree(options, async tree => {
       await publish(tree)
-      const origin = await tree.startSession(`Find out who sits where. ${PADDING}`)
-      await storage(tree, 'put', { key: `focus/${origin}`, value: { writer: 'one' } })
-      const tenant = tenantOf(savedTenant(tree.home))
-      const successor = await pollUntil(
-        'the session to hand off',
-        async () => {
-          const answer = await tree.clients.session['list-sessions']({ tenant, cursor: null })
-          const sessions = answer.outcome === 'succeeded' ? answer.body.sessions : []
-          return String(sessions.find(item => item.origin === origin)?.session ?? '')
-        },
-        found => found !== '',
-      )
-      await runsEnded(tree, successor, 1)
+      const session = await tree.startSession(`Find out who sits where. ${PADDING}`)
+      const key = `focus/${session}`
+      await storage(tree, 'put', { key, value: { writer: 'one' } })
+      await runsEnded(tree, session, 2)
+      expect(blockIn(after[0], KEY)).toEqual({ value: { writer: 'one' } })
 
-      const say = async (text: string, runs: number) => {
-        // The machine that made the origin has no record of the successor: the server tells whose it is.
-        const sent = await tree.cli(['send-input', '--session', successor, '--text', text])
-        expect(sent.status, sent.stderr).toBe(0)
-        await runsEnded(tree, successor, runs)
-        return after.at(-1)
-      }
-      expect(blockIn(await say('who sits where?', 2), KEY)).toEqual({ value: { writer: 'one' } })
-
-      await storage(tree, 'put', { key: `focus/${successor}`, value: { writer: 'two' } })
-      expect(blockIn(await say('and now?', 3), KEY)).toEqual({ value: { writer: 'two' } })
-      const own = { found: true, value: { writer: 'two' } }
-      expect(await storage(tree, 'get', { key: `focus/${origin}` })).toEqual(own)
-      expect(await storage(tree, 'get', { key: `focus/${successor}` })).toEqual(own)
-      expect(await storage(tree, 'list', { prefix: 'focus/' })).toMatchObject({
-        entries: [{ key: `focus/${origin}` }],
-      })
-
-      expect(misfiled(tree.storageRoot, { origin, successor })).toEqual(FILED)
+      await storage(tree, 'put', { key, value: { writer: 'two' } })
+      const sent = await tree.cli(['send-input', '--session', session, '--text', 'and now?'])
+      expect(sent.status, sent.stderr).toBe(0)
+      await runsEnded(tree, session, 3)
+      expect(blockIn(after.at(-1), KEY)).toEqual({ value: { writer: 'two' } })
     })
   },
 )

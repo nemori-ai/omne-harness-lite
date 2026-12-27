@@ -6,6 +6,7 @@ import type { EntryId } from './identity.ts'
 import type { SessionCallWait } from './call-values.ts'
 import type { ControlProgress, WorkSnapshot } from './values.ts'
 import type { SessionWorkEntryIndex, SessionControlEntryReferences } from './work-entry-values.ts'
+import { inSegment } from './segment.ts'
 import { missingAt, nonempty, unavailableAt, unique } from './session-validation.ts'
 
 export function unsettled(control: ControlProgress): boolean {
@@ -29,6 +30,7 @@ function selectedWait(index: SessionWorkEntryIndex, wait: SessionCallWait) {
   }
 }
 
+/** The entries a compaction of the current session keeps: those of an earlier one are not in its context. */
 export function requiredWorkEntries(snapshot: WorkSnapshot): readonly EntryId[] {
   const waits = (snapshot.callWaits ?? []).filter(wait =>
     snapshot.callRegistrations?.some(
@@ -72,7 +74,7 @@ export function requiredWorkEntries(snapshot: WorkSnapshot): readonly EntryId[] 
     for (const selected of original.selected) addSelected(selected)
   }
   for (const ref of refs) nonempty(ref, 'workEntryIndex.reference')
-  return [...new Set(refs)]
+  return [...new Set(refs)].filter(ref => inSegment(snapshot, ref))
 }
 
 export function projectWorkEntries(

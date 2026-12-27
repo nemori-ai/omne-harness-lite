@@ -6,7 +6,7 @@ import { notSent } from './session-driver.ts'
 
 type Client = Pick<ClientOf<SessionProtocol>, 'read-session-place'>
 
-/** Where a session belongs for a person: the row of the list it is under, the session before it, its parent. */
+/** Where a session belongs for a person: the row of the list it is under, the session that dispatched the work to it, its parent. */
 export type SessionPlace = Readonly<{
   conversation: string
   earlier: string | null

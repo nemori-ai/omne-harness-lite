@@ -349,7 +349,7 @@ describe('absent ports and the read-only promise', () => {
     const world = setup({ ports: false })
     world.entries.push(...runEntries('r1', 1))
     const page = pageOf(await first(world, alice))
-    expect(page.gaps.filter(gap => gap.reason === 'not-disclosed')).toHaveLength(11)
+    expect(page.gaps.filter(gap => gap.reason === 'not-disclosed')).toHaveLength(12)
     expect(page.gaps.filter(gap => gap.reason !== 'not-disclosed')).toEqual([
       { source: 'model', subject: 'm-r1', reason: 'unsupported' },
     ])

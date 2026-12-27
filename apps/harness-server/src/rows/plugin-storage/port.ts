@@ -1,7 +1,6 @@
 import { PORTS_POINT, type PortCaller, type PortItem } from '@omne-harness/plugin-host-local'
 import type { PortAnswer, PortData, PortFactory } from '@omne-harness/plugin-protocol'
 import type { DataAnswer, PluginData, Refusal } from '@omne-harness/plugin-storage-sql'
-import type { KeptKey } from './work-key.ts'
 
 export const STORAGE_PORT = 'storage'
 const PAGE_BYTES = 1024 * 1024
@@ -110,10 +109,7 @@ const METHODS: Record<string, Method> = {
 }
 
 /** The port `storage`: each call reads and writes the data of the plugin that made it, in the tenant that holds that plugin. */
-export function storagePort(
-  data: () => PluginData | undefined,
-  kept: KeptKey,
-): PortFactory<PortCaller> {
+export function storagePort(data: () => PluginData | undefined): PortFactory<PortCaller> {
   return ({ tenant, plugin }) =>
     Object.fromEntries(
       Object.entries(METHODS).map(([name, method]) => [
@@ -124,13 +120,7 @@ export function storagePort(
           const store = data()
           if (store === undefined)
             return { outcome: 'unavailable', reason: 'the plugin data is not there now' }
-          const fields = input as Fields
-          const named = keyOf(fields)
-          if (named === undefined) return method(store, fields, tenant, plugin)
-          const key = await kept({ tenant, plugin }, named)
-          return key === undefined
-            ? { outcome: 'unavailable', reason: 'the session the key names cannot be read now' }
-            : method(store, { ...fields, key }, tenant, plugin)
+          return method(store, input as Fields, tenant, plugin)
         },
       ]),
     )
@@ -139,7 +129,7 @@ export function storagePort(
 const REFUSALS =
   'refused with invalid (a field is wrong), unavailable (the storage cannot answer; nothing changed), unknown (it may have changed; it is not done again)'
 
-export const storagePortEntry = (data: () => PluginData | undefined, kept: KeptKey) => ({
+export const storagePortEntry = (data: () => PluginData | undefined) => ({
   point: PORTS_POINT,
   key: STORAGE_PORT,
   id: '',
@@ -147,7 +137,7 @@ export const storagePortEntry = (data: () => PluginData | undefined, kept: KeptK
   rank: 0,
   digest: `${STORAGE_PORT}@plugin-storage`,
   item: {
-    make: storagePort(data, kept),
+    make: storagePort(data),
     methods: {
       get: {
         takes: {

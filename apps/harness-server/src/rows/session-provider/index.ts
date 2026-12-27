@@ -3,18 +3,16 @@ import type { SessionFaces, SessionIntakeLimits } from '@omne-harness/session-co
 import {
   SessionService,
   sessionAccessCheckKey,
-  sessionContinuityKey,
   sessionDelegatedTransactionsKey,
   sessionKey,
   sessionPrincipalsKey,
   sessionWorkPrincipalsKey,
-  workLinesKey,
+  sessionWorkPortKey,
 } from '@omne-harness/session-cordis-contract/cordis'
+import { SessionWorkPortProvider } from './work-port-provider.ts'
 import { defineRow } from '../../row.ts'
 import type { ArrivalObserver } from './arrival.ts'
-import { SessionContinuityProvider } from './continuity.ts'
 import { createSessionProviderFaces } from './faces.ts'
-import { WorkLinesProvider } from './work-lines.ts'
 
 export type { ArrivalObserver, SessionProviderArrival, SessionProviderMethod } from './arrival.ts'
 export { sessionProviderRealRow as sessionProviderRow } from './real.ts'
@@ -43,7 +41,7 @@ export function createSessionProviderRow(options: CreateSessionProviderRowOption
     row: 'session-provider',
     implementation: 'contract-double',
     manifest: {
-      provides: [sessionKey, sessionContinuityKey, workLinesKey],
+      provides: [sessionKey, sessionWorkPortKey],
       injects: [
         sessionAccessCheckKey,
         sessionDelegatedTransactionsKey,
@@ -52,8 +50,6 @@ export function createSessionProviderRow(options: CreateSessionProviderRowOption
       ],
       sameProviderGroup: null,
     },
-    contracts: { [sessionContinuityKey]: `${sessionContinuityKey}/1` },
-    forExternalRows: [sessionContinuityKey],
     lifecycle: { kind: 'none' },
     plugin: {
       name: 'session-provider-double',
@@ -66,8 +62,7 @@ export function createSessionProviderRow(options: CreateSessionProviderRowOption
             ...(options.intakeLimits === undefined ? {} : { intakeLimits: options.intakeLimits }),
           }),
         )
-        ctx.plugin(SessionContinuityProvider)
-        ctx.plugin(WorkLinesProvider)
+        ctx.plugin(SessionWorkPortProvider)
       },
     },
   })

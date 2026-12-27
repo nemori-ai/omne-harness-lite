@@ -82,6 +82,7 @@ it('归档只向它自己终结的那个 Run 的执行发送', async () => {
   open.push(f.h)
   await f.cancel()
   await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(1))
+  await f.h.accept('input-2')
   await vi.waitFor(async () => {
     const { run } = await readControlWork(f.h)
     if (run.kind !== 'active' || run.run === f.original.run) throw new Error('waiting for Run')

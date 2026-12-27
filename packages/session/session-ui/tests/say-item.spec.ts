@@ -744,7 +744,6 @@ describe('回的话：一轮在跑', () => {
     expect(made.heard).toEqual([])
   })
 
-  const wentOn = { kind: 'pending', returnedFrom: null, continuedBy: 'ses_next' }
   for (const [says, fate, heard] of [
     [
       '读到 run_1 取走了它：跟的是那一轮',
@@ -756,7 +755,6 @@ describe('回的话：一轮在跑', () => {
       { kind: 'taken', run: 'run_2' },
       [{ text: '下一轮的话', state: 'coming' }],
     ],
-    ['读到它随工作去了别的会话：这里没有哪一轮取走它', wentOn, [{ text: '', state: 'unknown' }]],
   ] as const)
     it(`这句话到时上一轮还在跑，${says}`, async () => {
       const made = await spoken()
@@ -828,6 +826,99 @@ describe('回的话：一轮收场', () => {
     )
     made.follow()
     expect(made.heard).toEqual([{ text: '好', state: 'ended' }])
+  })
+})
+
+describe('回的话：接这句话的一轮移交了', () => {
+  const opened = (id: string, after: string) =>
+    plainEntry(id, id, 'session.opened', { ordinal: 2, after, goesOn: { input: 'in_g' } })
+  const handedOff = (words: WireEntry) => [
+    words,
+    runStarted('2', 'run_1'),
+    assistantEntry('3', '3', '先做了一半'),
+    runEnded('4', 'run_1', 'handed-off'),
+    opened('5', 'run_1'),
+  ]
+  const taken = { kind: 'taken', run: 'run_1' }
+
+  it('跟着接着做的那一轮，文字接着往下加；那一轮再移交就再跟下一轮，最后一轮收场才算完', async () => {
+    const made = await spoken()
+    made.follow()
+    const first = handedOff(made.words('1'))
+    const second = [runStarted('6', 'run_2'), assistantEntry('7', '7', '又做了一段')]
+    const third = [
+      runEnded('8', 'run_2', 'handed-off'),
+      opened('9', 'run_2'),
+      runStarted('10', 'run_3'),
+      assistantEntry('11', '11', '做完了'),
+    ]
+    await reach(made, 'run_2', ...first, ...second)
+    await reach(made, 'run_3', ...first, ...second, ...third)
+    await reach(made, null, ...first, ...second, ...third, runEnded('12', 'run_3', 'completed'))
+    expect(made.heard).toEqual([
+      coming('先做了一半\n\n又做了一段'),
+      coming('先做了一半\n\n又做了一段\n\n做完了'),
+      { text: '先做了一半\n\n又做了一段\n\n做完了', state: 'ended' },
+    ])
+    expect(made.reads()).toBe(0)
+  })
+
+  for (const [says, fate] of [
+    ['随停止了结', { kind: 'settled', by: 'cancelled', run: null }],
+    ['随归档了结', { kind: 'settled', by: 'archived', run: null }],
+    ['没有人可等而了结', { kind: 'answered', run: 'run_1', terminal: 'failed' }],
+  ] as const)
+    it(`还没有哪一轮接着做：日志每动一次问一次；读到${says}就是 ended`, async () => {
+      const made = await spoken()
+      made.follow()
+      const said = handedOff(made.words('1'))
+      await reach(made, 'run_1', ...said.slice(0, 3))
+      await reach(made, null, ...said)
+      expect(made.heard).toEqual([coming('先做了一半')])
+      ;(await made.fake.next('read-input-fate')).answer(fateIs(taken))
+      await settle()
+      expect(made.heard).toHaveLength(1)
+      await made.frame(stateFrame(null, '5'))
+      expect(made.reads()).toBe(1)
+      await reach(made, null, ...said, userEntry('6', '6', '别的'))
+      ;(await made.fake.next('read-input-fate')).answer(fateIs(fate))
+      await settle()
+      expect(made.heard.at(-1)).toEqual({ text: '先做了一半', state: 'ended' })
+      expect(made.reads()).toBe(2)
+    })
+
+  it.each([
+    { kind: 'answered', run: 'run_2', terminal: 'completed' },
+    { kind: 'answered', run: 'run_1', terminal: 'active' },
+    { kind: 'settled', by: 'cancelled', run: 'run_2' },
+  ])('读到 %j：接着做的那一轮已经在日志里往前走，等日志，不先说完了', async fate => {
+    const made = await spoken()
+    made.follow()
+    const said = handedOff(made.words('1'))
+    await reach(made, null, ...said)
+    ;(await made.fake.next('read-input-fate')).answer(fateIs(fate))
+    await settle()
+    expect(made.heard).toEqual([coming('先做了一半')])
+  })
+
+  it('这句话到时在跑的那一轮移交了：接着做的一轮收场时才问，答的是其中一轮就算它答的', async () => {
+    const made = await spoken()
+    made.follow()
+    await made.log(
+      runStarted('1', 'run_1'),
+      made.words('4'),
+      assistantEntry('5', '5', '先做了一半'),
+      runEnded('6', 'run_1', 'handed-off'),
+      opened('7', 'run_1'),
+      runStarted('8', 'run_2'),
+      assistantEntry('9', '9', '做完了'),
+      runEnded('10', 'run_2', 'completed'),
+    )
+    ;(await made.fake.next('read-input-fate')).answer(
+      fateIs({ kind: 'answered', run: 'run_2', terminal: 'completed' }),
+    )
+    await settle()
+    expect(made.heard).toEqual([{ text: '先做了一半\n\n做完了', state: 'ended' }])
   })
 })
 

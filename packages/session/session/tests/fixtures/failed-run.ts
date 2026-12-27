@@ -108,7 +108,7 @@ function admitHandOvers(h: Harness, history: MemorySessionHistorySource, pair: (
   })
 }
 
-async function takeAndFail(h: Harness, pair: () => Pair, history: MemorySessionHistorySource) {
+async function take(h: Harness, pair: () => Pair, history: MemorySessionHistorySource) {
   await vi.waitFor(async () => expect((await read(h)).handed).toEqual(['input-1']))
   const snapshot = await read(h)
   if (snapshot.run.kind !== 'active') throw new Error('no active Run')
@@ -135,7 +135,11 @@ async function takeAndFail(h: Harness, pair: () => Pair, history: MemorySessionH
   }
   history.observe(observation)
   succeeded(await pair().transactions.controls.project(observation, operationId('take')), 'take')
+}
+
+async function fail(h: Harness) {
   const taken = await read(h)
+  if (taken.run.kind !== 'active') throw new Error('no active Run')
   const finished = succeeded(
     await h.backend.transactions.commit({
       access: h.access(),
@@ -144,7 +148,7 @@ async function takeAndFail(h: Harness, pair: () => Pair, history: MemorySessionH
         input: {
           ...h.access(),
           operation: operationId('finish'),
-          run: run.run,
+          run: taken.run.run,
           expected: expectedRevision(taken, 'finishRun'),
           bounded: { kind: 'uninterpretable', evidence: evidence('agent/uninterpretable') },
         },
@@ -154,7 +158,7 @@ async function takeAndFail(h: Harness, pair: () => Pair, history: MemorySessionH
     'finishRun',
   )
   h.instance.committed({
-    tenant: snapshot.tenant,
+    tenant: taken.tenant,
     session: h.access().session,
     revision: finished.receipt.revision,
     source: finished.receipt.source,
@@ -162,7 +166,8 @@ async function takeAndFail(h: Harness, pair: () => Pair, history: MemorySessionH
   })
 }
 
-export async function failedAfterTaking(open: Harness[], attendance?: Attendance) {
+/** `session-1` in a Run that took `input-1`. */
+export async function takenRun(open: Harness[], attendance?: Attendance) {
   const backend = memoryWithHistory()
   const h = await harness({ backend: backend.factory, advance: true })
   open.push(h)
@@ -182,6 +187,12 @@ export async function failedAfterTaking(open: Harness[], attendance?: Attendance
     return submit(input)
   }) satisfies AgentDrivePort['submit']
   await h.accept('input-1')
-  await takeAndFail(h, backend.pair, backend.history)
+  await take(h, backend.pair, backend.history)
   return { h, starts, handed, pair: backend.pair }
+}
+
+export async function failedAfterTaking(open: Harness[], attendance?: Attendance) {
+  const made = await takenRun(open, attendance)
+  await fail(made.h)
+  return made
 }

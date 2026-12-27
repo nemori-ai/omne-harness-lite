@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  createWorkLines,
+  createWorkPort,
   sourceRequestIdentities,
   type SessionFailure,
-  type WorkLinePorts,
+  type WorkPorts,
   type WorkRead,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
@@ -18,28 +18,21 @@ import {
 } from '../src/index.ts'
 import { LEGAL_TENANT, SESSION, single, TENANT, unit } from './world.ts'
 
-type Intake = WorkLinePorts<string>
+type Intake = WorkPorts
 type Asked = Parameters<Intake['accept']>[0]
 type Accepted = Readonly<{ ok: unknown }> | Readonly<{ failure: SessionFailure }>
 /** The session input channel goes through Session's own intake, so the principal it is handed opens nothing here. */
 const PRINCIPAL = Object.freeze({ kind: 'system', ref: 'notification' })
 
-function world(
-  answer: Accepted = { ok: null },
-  accept?: (input: Asked) => Promise<Accepted>,
-  read: Intake['read'] = async () => 'unavailable',
-) {
+function world(answer: Accepted = { ok: null }, read: Intake['read'] = async () => 'unavailable') {
   const asked: Asked[] = []
-  const lines = createWorkLines<string>({
+  const work = createWorkPort({
     read,
-    accept: accept ?? (async input => (asked.push(input), answer)),
+    accept: async input => (asked.push(input), answer),
     fate: async () => ({ failure: { kind: 'denied', action: 'fate' } }),
     cancelRun: async () => ({ ok: null }),
   })
-  const channel = sessionInputChannel({
-    minIntervalMs: 600_000,
-    work: { ...lines, send: request => lines.send({ principal: 'notification', ...request }) },
-  })
+  const channel = sessionInputChannel({ minIntervalMs: 600_000, work })
   const deliver = (id = 'u1', depth = 1) =>
     channel.deliver({
       principal: PRINCIPAL,
@@ -53,10 +46,6 @@ function world(
 
 const failure = (kind: SessionFailure['kind']): Accepted => ({
   failure: { kind, owner: 'session', diagnostic: kind } as SessionFailure,
-})
-
-const continued = (successor: string): Accepted => ({
-  failure: { kind: 'continued', successor: successor as Asked['session'] },
 })
 
 describe('the session input channel', () => {
@@ -148,62 +137,6 @@ describe('the session input channel', () => {
     expect(await world(failure(kind)).deliver()).toEqual(result)
   })
 
-  it('goes on along the line of work from the address: each session is asked for its own input, and the one that takes it ends the delivery', async () => {
-    const taken = new Map<string, string>()
-    const ahead: Readonly<Record<string, string>> = { [SESSION]: 'b', b: 'c' }
-    const asked: Asked[] = []
-    const { deliver } = world({ ok: null }, async input => {
-      asked.push(input)
-      const { session, operation } = input
-      if (taken.has(operation)) return { ok: 'recalled' }
-      const successor = ahead[session]
-      if (successor !== undefined) return continued(successor)
-      taken.set(operation, session)
-      return { ok: null }
-    })
-    expect(await deliver('u1')).toEqual({ kind: 'delivered' })
-    expect(asked.map(({ session }) => session)).toEqual([SESSION, 'b', 'c'])
-    expect(new Set(asked.map(({ operation }) => operation)).size).toBe(3)
-    for (const { session, operation, value } of asked) {
-      const ids = sourceRequestIdentities({
-        tenant: LEGAL_TENANT,
-        source: NOTIFICATION_INPUT_SOURCE,
-        request: 'u1',
-        session,
-      })
-      expect([operation, value.input]).toEqual([ids.accept, ids.input])
-    }
-    expect(await deliver('u1')).toEqual({ kind: 'delivered' })
-    expect([...taken.values()]).toEqual(['c'])
-  })
-
-  it('asks the address first: an input whose answer was lost there is not sent to the session that went on', async () => {
-    const taken = new Set<string>()
-    let handedOff = false
-    const asked: string[] = []
-    const { deliver } = world({ ok: null }, async ({ session, operation }) => {
-      asked.push(session)
-      if (taken.has(operation)) return { ok: 'recalled' }
-      if (handedOff && session === SESSION) return continued('b')
-      taken.add(operation)
-      return failure('commit-unknown')
-    })
-    expect(await deliver('u1')).toEqual({ kind: 'unknown' })
-    handedOff = true
-    expect(await deliver('u1')).toEqual({ kind: 'delivered' })
-    expect(asked).toEqual([SESSION, SESSION])
-  })
-
-  it.each(['denied', 'not-found'] as const)(
-    'does not know yet while the session that goes on is not created (it answers %s)',
-    async kind => {
-      const { deliver } = world({ ok: null }, async ({ session }) =>
-        session === SESSION ? continued('b') : failure(kind),
-      )
-      expect(await deliver()).toEqual({ kind: 'unknown' })
-    },
-  )
-
   it('refuses a recipient that is no agent and a tenant that is no tenant before Session is asked', async () => {
     const { asked, channel } = world()
     const delivery = {
@@ -226,9 +159,9 @@ describe('the session input channel', () => {
 })
 
 describe('whether the work at a place is busy', () => {
-  const record = (session: string, more: object = {}) =>
+  const record = (more: object = {}) =>
     ({
-      session,
+      session: SESSION,
       lifecycle: 'active',
       frozen: null,
       run: { kind: 'none' },
@@ -243,28 +176,25 @@ describe('whether the work at a place is busy', () => {
     recipient: { kind: 'agent', ref: SESSION },
     address: SESSION,
   } as const
-  const busyIn = (records: Record<string, WorkRead>, at: object = {}) =>
-    world({ ok: null }, undefined, async ({ session }) => records[session] ?? 'none').channel.busy!(
-      { ...place, ...at },
-    )
-  const HANDED_ON = record(SESSION, { ...RUNNING, continuedBy: 'b' })
+  const busyIn = (read: WorkRead, at: object = {}) =>
+    world({ ok: null }, async () => read).channel.busy!({ ...place, ...at })
+  const BETWEEN = { pending: ['g'], goingOn: { input: 'g', runs: ['r1'], loop: null } }
 
   it.each([
-    ['a turn is in progress', { [SESSION]: record(SESSION, RUNNING) }, true],
-    ['none is', { [SESSION]: record(SESSION) }, false],
-    ['the session that goes on has none', { [SESSION]: HANDED_ON, b: record('b') }, false],
-    ['the session that goes on has one', { [SESSION]: HANDED_ON, b: record('b', RUNNING) }, true],
-    ['the session that goes on is not created yet', { [SESSION]: HANDED_ON }, true],
-    ['it cannot be read', { [SESSION]: 'unavailable' }, 'unknown'],
-    ['there is no such session', {}, 'unknown'],
-  ] as const)('when %s', async (_name, records, answer) => {
-    expect(await busyIn(records)).toBe(answer)
+    ['a turn is in progress', record(RUNNING), true],
+    ['none is', record(), false],
+    ['an input waits for a turn', record({ pending: ['i'] }), false],
+    ['the last turn handed off and the next one is to begin', record(BETWEEN), true],
+    ['it did, and waits for a person', record({ ...BETWEEN, awaitingPerson: true }), false],
+    ['it cannot be read', 'unavailable', 'unknown'],
+    ['there is no such session', 'none', 'unknown'],
+  ] as const)('when %s', async (_name, read, answer) => {
+    expect(await busyIn(read)).toBe(answer)
   })
 
   it('is not known for a person and for a tenant that is no tenant', async () => {
-    const records = { [SESSION]: record(SESSION, RUNNING) }
-    expect(await busyIn(records, { recipient: { kind: 'person' } })).toBe('unknown')
-    expect(await busyIn(records, { tenant: 'nobody' })).toBe('unknown')
+    expect(await busyIn(record(RUNNING), { recipient: { kind: 'person' } })).toBe('unknown')
+    expect(await busyIn(record(RUNNING), { tenant: 'nobody' })).toBe('unknown')
   })
 })
 

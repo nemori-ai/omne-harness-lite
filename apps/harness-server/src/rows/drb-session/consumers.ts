@@ -2,7 +2,6 @@ import {
   instantSchema,
   type Actor,
   type Consumer,
-  type ConsumerLine,
   type Consumers,
   type DrbId,
   type Freed,
@@ -27,7 +26,6 @@ import {
   type SessionDirectory,
   type SessionId,
   type SessionListItem,
-  type WorkPort,
 } from '@omne-harness/session-contract'
 import type { SessionSide, SessionStands } from './session-side.ts'
 
@@ -36,7 +34,6 @@ export type ConsumerReads = Readonly<{
   directory(): SessionDirectory<unknown> | undefined
   system: unknown
   session: SessionSide
-  lines: Pick<WorkPort, 'standing'>
   targets: DrbTargets
   workspaces(): WorkspaceTargets | undefined
 }>
@@ -106,19 +103,6 @@ function legalTenant(tenant: DrbTenantId): TenantId | null {
   return parsed.ok ? parsed.value : null
 }
 
-async function lineNow(
-  lines: ConsumerReads['lines'],
-  tenant: TenantId,
-  session: string,
-): Promise<PortRead<ConsumerLine>> {
-  const at = await lines.standing({ tenant, session: session as SessionId })
-  if (at.kind === 'work') return read({ line: at.line, head: at.session })
-  if (at.kind === 'none') return unread(`session ${session} is not there`)
-  return at.kind === 'on-the-way'
-    ? unread(`the session that goes on from ${at.from} is not created yet`)
-    : unread(`the work of session ${session} cannot be read now`)
-}
-
 /** DRB's consumers port over Session: who selects a DRB is told by the session directory, so no session is waked for it; what is asked of one session is asked by its name. */
 export function sessionConsumers(reads: ConsumerReads): Consumers {
   const standing = async (
@@ -159,12 +143,6 @@ export function sessionConsumers(reads: ConsumerReads): Consumers {
         : read(value.selected)
     },
     stands: standing,
-    async lineOf(tenant, consumer) {
-      const legal = legalTenant(tenant)
-      return legal === null
-        ? unread('the tenant is no tenant of Session')
-        : lineNow(reads.lines, legal, consumer)
-    },
     select: (asker, by, consumer, to, request, seen, frees = []) =>
       selectFor(reads, { ...asker, by }, consumer as SessionId, { to, request, seen, frees }),
     selectable: async (_asker, ref) => read(instanceOf(ref) !== null),

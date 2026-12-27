@@ -7,7 +7,6 @@ export type {
   ExecutorCalls,
   PriorJob,
   Read,
-  RoundGoing,
   SessionCalls,
   SessionStanding,
 } from './ports.ts'

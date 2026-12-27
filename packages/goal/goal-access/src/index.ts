@@ -5,5 +5,4 @@ export type {
   GoalEntrance,
   GoalEntry,
   GoalFace,
-  GoalWorkLines,
 } from './ports.ts'

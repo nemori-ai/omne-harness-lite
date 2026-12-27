@@ -62,8 +62,7 @@ const NO_PICKER: Reader<DrbSessionPicker> = { get: () => undefined, subscribe: (
 const FOLLOW_MS = 5000
 const inFlight = (view: DrbViewBody): boolean =>
   [...view.recent, ...(view.handoffs ?? [])].some(
-    ({ fate }) =>
-      fate?.kind === 'waiting' || (fate?.kind === 'working' && fate.session === undefined),
+    ({ fate }) => fate?.kind === 'waiting' || fate?.kind === 'working',
   )
 
 export type DrbDetailProps = Readonly<{

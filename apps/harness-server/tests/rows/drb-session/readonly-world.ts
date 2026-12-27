@@ -244,10 +244,6 @@ export function openWorld() {
         : { kind: 'absent' },
     }),
     selectable: async () => ({ kind: 'read', value: true }),
-    lineOf: async (_tenant, consumer) => ({
-      kind: 'read',
-      value: { line: consumer, head: consumer },
-    }),
     async held(_asker, consumer, over) {
       const session = consumer as Session
       const read = await heldNow(ports, inputOf(session))

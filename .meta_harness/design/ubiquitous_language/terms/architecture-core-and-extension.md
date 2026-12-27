@@ -170,12 +170,12 @@
 ### UL-public-protocol · 公开协议 · Public Protocol
 
 > **中**：**一个领域对外公开的一整套操作与[公开观察](interaction-and-dispatch.md#ul-public-observation--公开观察--public-observation)，
-> 有一个名字和一个主版本**，例如 `session/v1`。它是服务端入口上一个可以被指名的位点：
+> 有一个名字和一个主版本**，例如 `session/v2`。它是服务端入口上一个可以被指名的位点：
 > 一个部署里，同名同主版本的协议上至多挂着一份[接入贡献](#ul-access-contribution--接入贡献--access-contribution)；
 > 没有挂着时，对它的调用得到「不存在」。它的形状由它的协议契约给出，协议契约是纯数据，归这个领域。
 >
 > **EN**: **The full set of operations and public observations that one domain exposes to clients,
-> under one name and one major version**, for example `session/v1`. It is a nameable point on the
+> under one name and one major version**, for example `session/v2`. It is a nameable point on the
 > server entry. In one deployment, at most one access contribution is mounted on a protocol of the
 > same name and major version. A call to a protocol with no mounted contribution gets "not found".
 > Its shape is given by its protocol contract, which is pure data and belongs to the domain.

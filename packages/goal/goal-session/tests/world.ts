@@ -1,17 +1,17 @@
 import type { PortRead } from '@omne-harness/goal'
 import { encodePosition } from '../src/index.ts'
-import { ownWork } from '../src/segments.ts'
 import { accountCodec, organizationCodec, tenant, tenantCodec } from '@omne-harness/legal-identity'
 import {
-  createWorkLines,
+  createWorkPort,
   type SessionFailure,
-  type WorkLinePorts,
+  type WorkPorts,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import {
   createGoalCalls,
   createGoalHistory,
   createGoalSessions,
+  OPENED,
   type DescribeCall,
   type Called,
   type HistoryResults,
@@ -26,8 +26,7 @@ const encoded = tenantCodec.encode(LEGAL_TENANT)
 if (!encoded.ok) throw new Error('the test tenant has no text')
 export const TENANT = encoded.value
 export const SESSION = 'a'.repeat(64)
-/** The session as a line of its own, and a place in its history. */
-export const WORK = ownWork(SESSION)
+/** A place in the history of the session. */
 export const at = (entry: string | null) => encodePosition({ session: SESSION as never, entry })
 
 export const NOWHERE = { workspace: null, workspaceAttachment: null } as const
@@ -52,7 +51,7 @@ export const describeRun: DescribeCall = call => ({
 })
 
 export function world(describe: DescribeCall = describeRun) {
-  const accepted: Parameters<WorkLinePorts<unknown>['accept']>[0][] = []
+  const accepted: Parameters<WorkPorts['accept']>[0][] = []
   const state = {
     work: { kind: 'read', value: work() } as PortRead<WorkSnapshot | null>,
     /** The sessions whose work is not `work`. */
@@ -61,7 +60,7 @@ export function world(describe: DescribeCall = describeRun) {
     head: { kind: 'read', value: '41' } as PortRead<string | null>,
     drives: { kind: 'read', value: false } as PortRead<boolean>,
     opened: { kind: 'read', value: null } as Awaited<ReturnType<SessionCalls['opened']>>,
-    firstRun: { kind: 'read', value: null } as PortRead<string | null>,
+    begins: { kind: 'read', value: false } as PortRead<boolean>,
     asked: { kind: 'read', value: null } as Awaited<ReturnType<SessionCalls['asked']>> | Error,
     where: { kind: 'read', value: null } as PortRead<string | null>,
     pages: [] as PortRead<HistoryResults>[],
@@ -69,7 +68,8 @@ export function world(describe: DescribeCall = describeRun) {
   const asked: { after: string | null; cursor: string | null }[] = []
   const read: { tenant: unknown; session: string }[] = []
   let broken = false
-  const opens = { count: 0 }
+  /** The rounds whose opening was asked for. */
+  const opens: string[] = []
   /** What the session reads as after each wait, one after the other. */
   const readsAfterWaits: PortRead<WorkSnapshot | null>[] = []
   const waited: number[] = []
@@ -77,7 +77,7 @@ export function world(describe: DescribeCall = describeRun) {
     waited.push(ms)
     state.work = readsAfterWaits.shift() ?? state.work
   }
-  const lines = createWorkLines<unknown>({
+  const port = createWorkPort({
     async read({ session }) {
       const found = state.works.get(session) ?? state.work
       if (found.kind !== 'read') return 'unavailable'
@@ -94,7 +94,7 @@ export function world(describe: DescribeCall = describeRun) {
     cancelRun: async () => ({ ok: null }),
   })
   const calls: SessionCalls = {
-    lines: { ...lines, send: request => lines.send({ principal: 'goal', ...request }) },
+    work: port,
     async head() {
       return state.head
     },
@@ -105,12 +105,12 @@ export function world(describe: DescribeCall = describeRun) {
       if (state.asked instanceof Error) throw state.asked
       return state.asked
     },
-    async opened() {
-      opens.count += 1
+    async opened({ run }) {
+      opens.push(run)
       return state.opened
     },
-    async firstRun() {
-      return state.firstRun
+    async begins() {
+      return state.begins
     },
     async where() {
       return state.where
@@ -119,12 +119,22 @@ export function world(describe: DescribeCall = describeRun) {
       asked.push({ after, cursor })
       read.push({ tenant, session })
       if (broken) throw new Error('down')
-      return state.pages[asked.length - 1] ?? { kind: 'read', value: { entries: [], next: null } }
+      return (
+        state.pages[asked.length - 1] ?? {
+          kind: 'read',
+          value: { entries: [], next: null, segment: 1 },
+        }
+      )
     },
     async callsAfter({ after, cursor }) {
       asked.push({ after, cursor })
       if (broken) throw new Error('down')
-      return state.pages[asked.length - 1] ?? { kind: 'read', value: { entries: [], next: null } }
+      return (
+        state.pages[asked.length - 1] ?? {
+          kind: 'read',
+          value: { entries: [], next: null, segment: 1 },
+        }
+      )
     },
   }
   return {
@@ -143,6 +153,9 @@ export function world(describe: DescribeCall = describeRun) {
   }
 }
 
+/** The entry a segment of the work begins with. */
+export const opened = (ordinal: number) => ({ kind: OPENED, payload: { ordinal } })
+
 /** A history entry holding the result of one tool call, as Session hands it out. */
 export const result = (callId: string) => ({
   id: callId,
@@ -158,8 +171,9 @@ export const result = (callId: string) => ({
 })
 export const page = (
   entries: readonly unknown[],
-  next: string | null,
+  next: string | null = null,
+  segment = 1,
 ): PortRead<HistoryResults> => ({
   kind: 'read',
-  value: { entries, next },
+  value: { entries, next, segment },
 })
