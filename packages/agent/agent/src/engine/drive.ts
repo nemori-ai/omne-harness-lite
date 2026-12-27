@@ -178,6 +178,9 @@ export type DriveFor<P> = Readonly<{
 
 type Unavailable = Extract<Failure, { kind: 'unavailable' }>
 
+const asksToCancel = ({ controls }: LoopRecordRead): boolean =>
+  controls.some(control => control.command.kind === 'cancel')
+
 export class LoopDrive<P, B extends ContentBlock> {
   readonly answers = new Answers<P, B>(this)
   readonly passes = new PassRun<P, B>(this)
@@ -320,13 +323,18 @@ export class LoopDrive<P, B extends ContentBlock> {
     const view = this.folded(read.ok)
     if (view.state.kind === 'finished') this.ending = true
     if (this.ending || this.stopped) return fail({ kind: 'terminal' })
-    const cancelling = read.ok.controls.some(control => control.command.kind === 'cancel')
-    if (by === 'reload' && (cancelling || view.calls.some(isAskedEnd)))
+    if (by === 'reload' && (asksToCancel(read.ok) || view.calls.some(isAskedEnd)))
       return fail({ kind: 'terminal' })
     const target = { ...this.at(), operation, authority: this.authority, reason }
     const answer = await this.deps.journal.detach(target)
-    this.ending = cancelling && Handover.tookBack(answer)
+    // The cancel may have been written since the record was read.
+    this.ending = Handover.tookBack(answer) && (await this.isCancelled())
     return this.ending ? fail({ kind: 'terminal' }) : answer
+  }
+
+  private async isCancelled(): Promise<boolean> {
+    const read = await this.deps.loops.journal.loadLoop(this.at())
+    return 'ok' in read && asksToCancel(read.ok)
   }
 
   at = () => ({ ...this.access, execution: this.execution })
