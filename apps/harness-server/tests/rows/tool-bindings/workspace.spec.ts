@@ -151,7 +151,7 @@ it('declares in the shared file when nothing is said, as the agent, installs not
     path: 'docs',
     file: '.omne/workspace.json',
     changed: true,
-    stands: { kind: 'in-effect', says: 'Notes.', skill: 'obsidian-vault' },
+    stands: { kind: 'in-effect', skill: 'obsidian-vault' },
   })
   expect(asked).toEqual([{ act: 'follow', convention: VAULT, into: 'shared', install: null }])
   expect(by).toEqual([AGENT])

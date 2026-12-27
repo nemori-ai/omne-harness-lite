@@ -82,7 +82,7 @@ it(
       const { assets } = savedClients(tree.port, bob.home)
       const held = await uploadPlugin(assets, tenant, 'recipe-box', { 'plugin.json': PLUGIN })
       expect(held.outcome, JSON.stringify(held)).toBe('succeeded')
-      expect(await declares()).toMatch(/no-change .*It is in effect: One dish\./su)
+      expect(await declares()).toMatch(/no-change .*It is in effect\./su)
       expect(git(clone, 'status', '--porcelain')).toBe('')
     })
     expect(exitCode).toBe(0)

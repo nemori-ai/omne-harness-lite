@@ -61,7 +61,7 @@ function whatIsMissing(convention: string, stocked: StockedPlugin | null): strin
   const { plugin, version, standing } = stocked
   switch (standing) {
     case 'absent':
-      return `${nothing}. ${plugin} ${version} came with this deployment and does: with OmneExtensions among your tools, install it by the name ${plugin} with OmneExtensions install; without it, ask the person to install it.`
+      return `${nothing}. With this deployment came: ${plugin} ${version}.`
     case 'disabled':
       return `The plugin ${plugin} interprets it and is disabled: with OmneExtensions among your tools, enable it with OmneExtensions enable; without it, ask the person to enable it.`
     case 'held':
@@ -74,10 +74,10 @@ function whatIsMissing(convention: string, stocked: StockedPlugin | null): strin
 function standingText(convention: string, stands: ConventionStands): string {
   switch (stands.kind) {
     case 'in-effect': {
-      const { says, skill } = stands
+      const { skill } = stands
       const first =
         skill === undefined ? '' : ` Read the Skill ${skill} before you change anything in it.`
-      return `It is in effect: ${says}${first}`
+      return `It is in effect.${first}`
     }
     case 'not-installed':
       return whatIsMissing(convention, stands.stocked)
@@ -122,7 +122,7 @@ async function clear(
       )
     case 'nothing':
       return succeed(
-        `no-change Workspace convention clear\nNothing to take back is declared of ${answer.path} itself. What is declared of a directory above it counts for it: clear that one, or set this one to code. ${answer.files.join(' and ')} tell what is declared.`,
+        `no-change Workspace convention clear\nNothing is declared of ${answer.path} itself. What is declared above it counts for it: to take it out, set it to code.`,
       )
     default:
       return fail(stopped(asked, answer))

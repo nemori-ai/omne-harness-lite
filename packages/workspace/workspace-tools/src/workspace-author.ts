@@ -33,13 +33,9 @@ const GATES: readonly ToolGate[] = [
 ]
 const returns = textReturns(workspaceAdoption)
 
-const guide =
-  'A convention says what a directory of a workspace holds and how it is written, such as obsidian-vault. It is one line in the workspace, so it goes with the files; a plugin interprets it, and until one is installed the directory opens as code does. The nearest declaration above a path counts for it. It gives nobody more to read or write. Declare one when the person says so or agrees.'
-
 const menu: CommandTable = {
   name: NAME,
   encoding: ENCODING,
-  guide,
   commands: workspaceCommandNames.map(name => ({
     name,
     summary: workspaceSummaries[name],
@@ -153,7 +149,7 @@ export function createWorkspaceAuthor(
     gates: GATES,
     implementation: {
       description:
-        'Declare what a directory of the workspace is, such as an Obsidian vault, so that you and the app treat its files accordingly.',
+        'Declare what a directory of the workspace is, such as obsidian-vault. What is declared of a directory counts for all below it. To take one below it out, set that one to code, which is the plain view. into local is for this machine alone and leaves the shared file as it is, with clear too.',
       backgroundAllowed: false,
       declarations: {
         adoption: workspaceAdoption,
@@ -165,7 +161,6 @@ export function createWorkspaceAuthor(
       },
     },
     encoding: ENCODING,
-    guide,
     commands,
   })
   return 'failure' in author

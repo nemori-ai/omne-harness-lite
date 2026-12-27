@@ -113,7 +113,7 @@ it(
 
       const declared = await said(set)
       expect(declared).toContain('done Workspace convention set')
-      expect(declared).toContain('install it by the name recipe-box with OmneExtensions install')
+      expect(declared).toContain('With this deployment came: recipe-box ')
       expect(settings()).toEqual({ conventions: { docs: 'recipe-box' } })
       await said(files('write', { path: 'docs/a.md', text: 'a', mode: 'create' }))
       const authors = await pollUntil('both changes to be on record', changedBy(tree, at), each =>
@@ -125,7 +125,7 @@ it(
 
       const installed = await said(extensions('install', { id: 'i-1', name: 'recipe-box' }), set)
       expect(installed).toContain('no-change Workspace convention set')
-      expect(installed).toContain('It is in effect: One dish.')
+      expect(installed).toContain('It is in effect.')
 
       const tenant = tenantOf(savedTenant(tree.home))
       const other = { 'plugin.json': manifest('other-recipes', 'Another way.') }

@@ -15,7 +15,7 @@ export type StockedPlugin = Readonly<{
   standing: 'absent' | 'held' | 'disabled' | 'other'
 }>
 export type ConventionStands =
-  | Readonly<{ kind: 'in-effect'; says: string; skill?: string | undefined }>
+  | Readonly<{ kind: 'in-effect'; skill?: string | undefined }>
   | Readonly<{ kind: 'not-installed'; stocked: StockedPlugin | null }>
   | Readonly<{ kind: 'conflict'; by: readonly string[] }>
   | Readonly<{ kind: 'untold'; reason: string }>
@@ -49,7 +49,7 @@ export type ClearAnswer =
       file: string
       still: Readonly<{ convention: string; file: string }> | null
     }>
-  | Readonly<{ kind: 'nothing'; path: string; files: readonly string[] }>
+  | Readonly<{ kind: 'nothing'; path: string }>
   | ConventionStop
 
 /** What this tool needs of whoever runs it. The session and its tenant are the binder's to know. */

@@ -142,11 +142,7 @@ function undone(
 function standsAs({ standing, stocked }: ConventionHere): ConventionStands {
   switch (standing.kind) {
     case 'in-effect':
-      return {
-        kind: 'in-effect',
-        says: standing.interpretation.says,
-        skill: standing.interpretation.skill,
-      }
+      return { kind: 'in-effect', skill: standing.interpretation.skill }
     case 'not-installed':
       return { kind: 'not-installed', stocked }
     case 'conflict':
@@ -235,8 +231,7 @@ export function boundConventions(
       const asked = clearingOf(said, into)
       const answer = asked === null ? null : await declare(place, asked)
       if (answer !== null && answer.kind !== 'declared') return answer
-      if (asked === null || !answer?.changed)
-        return { kind: 'nothing', path, files: [SHARED_SETTINGS, LOCAL_SETTINGS] }
+      if (asked === null || !answer?.changed) return { kind: 'nothing', path }
       const { convention, act } = asked
       if (act === 'not-here')
         return { kind: 'not-here', path, convention, file: SHARED_SETTINGS, still: null }

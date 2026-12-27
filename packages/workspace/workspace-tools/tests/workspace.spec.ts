@@ -16,7 +16,6 @@ import {
 const SHARED = '.omne/workspace.json'
 const IN_EFFECT: ConventionStands = {
   kind: 'in-effect',
-  says: 'Notes linked by name.',
   skill: 'obsidian-vault',
 }
 const declared = (stands: ConventionStands | null, changed = true): SetAnswer => ({
@@ -83,26 +82,30 @@ const setTo = (bound: BoundConventions, params: object = {}) =>
 const clear = (bound: BoundConventions, params: object = {}) =>
   call('convention clear', { directory: 'docs', ...params }, bound)
 
-it('tells where it was declared, and what to read before anything is changed there', async () => {
+it('tells where it was declared, and what to read before anything is changed there when its convention names a Skill', async () => {
   const { bound, asked } = answering(declared(IN_EFFECT))
   expect(await setTo(bound)).toBe(
-    'done Workspace convention set\ndocs is declared as obsidian-vault in .omne/workspace.json. It is in effect: Notes linked by name. Read the Skill obsidian-vault before you change anything in it.',
+    'done Workspace convention set\ndocs is declared as obsidian-vault in .omne/workspace.json. It is in effect. Read the Skill obsidian-vault before you change anything in it.',
   )
   expect(asked).toHaveBeenCalledWith({ directory: 'docs', convention: 'obsidian-vault' })
+  expect(await setTo(answering(declared({ kind: 'in-effect' })).bound)).toBe(
+    'done Workspace convention set\ndocs is declared as obsidian-vault in .omne/workspace.json. It is in effect.',
+  )
 })
 
 it.each([
-  ['absent', 'install it by the name obsidian-vault with OmneExtensions install;'],
+  ['absent', 'is installed. With this deployment came: obsidian-vault 0.2.0.'],
   ['disabled', 'enable it with OmneExtensions enable;'],
   ['held', 'OmneExtensions show tells why;'],
   ['other', 'but another plugin of the name obsidian-vault is held.'],
 ] as const)(
-  'says what comes next when the plugin that came along is %s, for an agent that may do it and one that may not',
+  'says what stands in the way when the plugin that came along is %s',
   async (standing, tells) => {
     const told = await setTo(answering(declared(missing(standing))).bound)
     expect(told).toContain('done Workspace convention set')
     expect(told).toContain(tells)
-    if (standing !== 'other') expect(told).toContain('without it, ask the person')
+    if (standing === 'disabled' || standing === 'held')
+      expect(told).toContain('without it, ask the person')
   },
 )
 
@@ -164,8 +167,8 @@ it.each<readonly [ClearAnswer, string]>([
     'done Workspace convention clear\ndocs is not declared as obsidian-vault in .omne.local/workspace.json any more. It still counts as file-drive: .omne/workspace.json says so.',
   ],
   [
-    { kind: 'nothing', path: 'docs', files: [SHARED] },
-    'no-change Workspace convention clear\nNothing to take back is declared of docs itself.',
+    { kind: 'nothing', path: 'docs' },
+    'no-change Workspace convention clear\nNothing is declared of docs itself. What is declared above it counts for it: to take it out, set it to code.',
   ],
 ])('says what became of %j', async (answer, tells) => {
   expect((await clear(answering(answer).bound)).startsWith(tells)).toBe(true)
