@@ -101,21 +101,29 @@ export function createStanding(deps: CopyDeps, places: Places) {
     return source?.address ?? origin.source
   }
 
+  async function standsOf(record: CopyRecord): Promise<CopyStands> {
+    const landings = await landingsOf(record)
+    return {
+      copy: viewOf(record),
+      sourceAt: await sourceAt(record),
+      landed: {
+        files: together(landings.map(({ files }) => files)),
+        checked: landings[0]?.checked ?? null,
+        isUnseen: landings[0]?.isUnseen === true,
+      },
+      ...(await leftIn(record)),
+      putAside: asideOf(landings[0]),
+    }
+  }
+
   return async (tenant: string, line: LineOfWork): Promise<readonly CopyStands[]> => {
     const found: CopyStands[] = []
     for (const record of readIn(await store.copiesFor(tenant, line))) {
-      const landings = await landingsOf(record)
-      found.push({
-        copy: viewOf(record),
-        sourceAt: await sourceAt(record),
-        landed: {
-          files: together(landings.map(({ files }) => files)),
-          checked: landings[0]?.checked ?? null,
-          isUnseen: landings[0]?.isUnseen === true,
-        },
-        ...(await leftIn(record)),
-        putAside: asideOf(landings[0]),
-      })
+      const stands = await standsOf(record)
+      // It may have landed and gone since it was looked up, and is told as it is now.
+      const now = 'unread' in stands.left ? readIn(await store.copy(record.copy)) : null
+      const isStill = now === null || now.state.kind === record.state.kind
+      found.push(isStill ? stands : await standsOf(now))
     }
     return found
   }

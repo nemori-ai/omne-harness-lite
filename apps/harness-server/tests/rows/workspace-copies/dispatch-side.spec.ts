@@ -279,3 +279,17 @@ it('foresees the gate of the file tool for both writes, and of the shell for wha
   expect(none.kind === 'read' && none.value).toHaveLength(2)
   expect(await permissions('unavailable').foresee(ctx, roots)).toEqual({ kind: 'unavailable' })
 })
+
+it('takes what a person allowed for this session alone for something that is asked, for it does not reach the one that works there', async () => {
+  const gate = { capability: 'Files', key: 'tool.write' }
+  const { foresee } = createCopyPermissions({
+    standing: async () => async () => ({ stands: 'allowed', gate, isHereOnly: true }),
+    prepareOf: async () => null,
+  })
+  expect(await foresee({} as CallContext, [])).toMatchObject({
+    value: [
+      { use: 'change-copy', stands: 'asks' },
+      { use: 'write-source', stands: 'asks' },
+    ],
+  })
+})

@@ -69,8 +69,12 @@ async function actionOf(
 
 /** `asks`: a person is asked at each call. */
 export type ActionStands = 'allowed' | 'asks' | 'denied' | 'unavailable'
-/** `gate`: the one it comes to; null where none is declared for it. */
-export type ActionStanding = Readonly<{ stands: ActionStands; gate: GateRef | null }>
+/** `gate`: the one it comes to; null where none is declared for it. `isHereOnly`: a person allowed it for this session, which reaches no other. */
+export type ActionStanding = Readonly<{
+  stands: ActionStands
+  gate: GateRef | null
+  isHereOnly?: true
+}>
 
 function gateOf({ declarations }: ActionStandingPorts, { tenant }: Asked, judged: Judged) {
   const { gate: action, capability, definition } = judged
@@ -99,8 +103,16 @@ export const actionStandingOf =
     const target = { owner: 'agent', kind: 'reading', key: canonicalText([execution]) }
     const argumentsDigest = effectiveArgumentsOf(effectiveArguments)
     const identity = await identityOf(admission, { principal, tenant }, target, argumentsDigest)
+    let by: string | null = null
+    const seen: typeof permission = permission && {
+      async check(input) {
+        const decision = await permission.check(input)
+        if (decision.kind === 'allow') ({ by } = decision.release)
+        return decision
+      },
+    }
     const answer = await judgeStanding(
-      { rules, identity, target, argumentsDigest, permission },
+      { rules, identity, target, argumentsDigest, permission: seen },
       judged,
       of => ({
         principal,
@@ -114,7 +126,10 @@ export const actionStandingOf =
       }),
     )
     const gate = gateOf(ports, asked, judged)
-    if (answer.kind === 'allow') return { stands: 'allowed', gate }
+    if (answer.kind === 'allow') {
+      const isHereOnly = by === 'session' || by === 'once'
+      return { stands: 'allowed', gate, ...(isHereOnly && { isHereOnly }) }
+    }
     if (answer.kind === 'ask') return { stands: 'asks', gate }
     const isForNow =
       answer.kind === 'unavailable' || (answer.kind === 'undecidable' && answer.passing === true)

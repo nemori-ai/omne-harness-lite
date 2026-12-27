@@ -1,6 +1,7 @@
 import { mkdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { createCopies } from '@omne-harness/workspace'
 import type { InstanceAt } from '@omne-harness/workspace-contract'
 import { linesOf } from './lines.ts'
 import { ALICE, filesOf, git, line, put, TERMS, world, type World } from './world.ts'
@@ -101,6 +102,27 @@ describe('how a line stands is told, though nothing says why its copy cannot be 
     expect(await here.service.discard(ALICE, fee.copy)).toMatchObject({ kind: 'closed' })
     expect(await stands()).toMatchObject({ left: { unread: expect.any(String) } })
     expect(await here.service.look(ALICE, fee.copy)).toMatchObject({ kind: 'unavailable' })
+  })
+
+  it('but not of one that has landed and gone between the two looks', async () => {
+    await setUp('plain')
+    await lines.land('fee', at)
+    const { store } = here.deps
+    const copiesFor: typeof store.copiesFor = async (...asked) => {
+      const read = await store.copiesFor(...asked)
+      await here.service.tidy()
+      return read
+    }
+    const service = createCopies({ ...here.deps, store: { ...store, copiesFor } })
+    expect(await service.stands(ALICE, line('fee'))).toMatchObject({
+      copies: [
+        {
+          copy: { state: { kind: 'closed' } },
+          landed: { files: { count: 1 } },
+          left: { count: 0 },
+        },
+      ],
+    })
   })
 
   it('after a while where it may be read again', async () => {

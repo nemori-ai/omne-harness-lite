@@ -273,8 +273,9 @@ export const createCopyPermissions = (ports: ForeseeingPorts): CopyPermissions =
     }
     const gates: ForeseenGate[] = []
     for (const { use, call, about } of asked) {
-      const { stands, gate } = await standing(call)
-      if (stands === 'unavailable') return UNAVAILABLE
+      const { stands: here, gate, isHereOnly } = await standing(call)
+      if (here === 'unavailable') return UNAVAILABLE
+      const stands = isHereOnly === true ? 'asks' : here
       // What no gate stands before is judged by the rules of the deployment alone, and named by the tool.
       const named: GateRef = gate ?? { capability: call.tool, key: call.command }
       gates.push({ use, about, stands, gate: named })
