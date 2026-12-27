@@ -3,6 +3,7 @@ import {
   decideAccept,
   decideMessage,
   deliveryDue,
+  deliveryPlaced,
   settleSend,
   settleWait,
   type AcceptFacts,
@@ -10,6 +11,7 @@ import {
   type MessageFacts,
   type SessionRef,
 } from '@omne-harness/dispatch-contract'
+import { dispatchIn } from './cells.ts'
 
 const sound: AcceptFacts = {
   mode: 'delegate',
@@ -199,8 +201,13 @@ describe('a message goes between any two open sessions of one tenant', () => {
   })
 })
 
-type Outcome = Pick<Dispatch, 'state' | 'delivery'>
-const due = (state: Dispatch['state']): Outcome => ({ state, delivery: { kind: 'pending' } })
+type Outcome = Parameters<typeof settleWait>[0]
+const PLAIN = { mode: 'delegate', isolation: null, stop: null } as const
+const due = (state: Dispatch['state'], isAfterWord?: true): Outcome => ({
+  ...PLAIN,
+  state,
+  delivery: { kind: 'pending', ...(isAfterWord && { isAfterWord }) },
+})
 const record = (delivery: object) => ({ kind: 'record', delivery })
 const HOLD = { kind: 'hold' }
 const ENDED = ['reported', 'failed', 'withdrawn', 'handed-off'] as const
@@ -208,16 +215,16 @@ const ENDED = ['reported', 'failed', 'withdrawn', 'handed-off'] as const
 describe('an outcome goes to the wait of the call first', () => {
   it('is due only while its delivery is pending', () => {
     expect(deliveryDue(due('reported'))).toBe(true)
-    expect(deliveryDue({ delivery: null })).toBe(false)
-    expect(deliveryDue({ delivery: { kind: 'delivered', to: 'result' } })).toBe(false)
+    expect(deliveryDue({ ...PLAIN, delivery: null })).toBe(false)
+    expect(deliveryDue({ ...PLAIN, delivery: { kind: 'delivered', to: 'result' } })).toBe(false)
   })
 
   it('takes no step for a dispatch whose delivery is not pending, whatever the wait answers', () => {
     for (const wait of ['delivered', 'closed', 'unreadable'] as const) {
-      expect(settleWait({ state: 'started', delivery: null }, wait)).toEqual(HOLD)
-      expect(settleWait({ state: 'reported', delivery: { kind: 'undeliverable' } }, wait)).toEqual(
-        HOLD,
-      )
+      expect(settleWait({ ...PLAIN, state: 'started', delivery: null }, wait)).toEqual(HOLD)
+      expect(
+        settleWait({ ...PLAIN, state: 'reported', delivery: { kind: 'undeliverable' } }, wait),
+      ).toEqual(HOLD)
     }
   })
 
@@ -232,6 +239,29 @@ describe('an outcome goes to the wait of the call first', () => {
 
   it.each(ENDED)('nothing moves for a %s dispatch while the wait cannot be read', state => {
     expect(settleWait(due(state), 'unreadable')).toEqual(HOLD)
+  })
+
+  it('waits for the stop of a workflow that was taken back while a word of it was still to be said', () => {
+    const held = { ...due('withdrawn'), mode: 'workflow', stop: 'requested' } as const
+    expect(deliveryDue(held)).toBe(false)
+    expect(deliveryDue({ ...held, stop: 'confirmed' })).toBe(true)
+    expect(deliveryDue({ ...held, mode: 'delegate' })).toBe(true)
+  })
+
+  it('goes on to the dispatching work where the wait may have taken an earlier word', () => {
+    for (const state of ['reported', 'failed'] as const)
+      for (const wait of ['delivered', 'closed'] as const)
+        expect(settleWait(due(state, true), wait)).toEqual({ kind: 'send-input' })
+    expect(settleWait(due('withdrawn', true), 'delivered')).toMatchObject({ kind: 'record' })
+  })
+
+  it('has its place only while the same is still to be handed over', () => {
+    const [word, last] = [{ kind: 'pending' }, { kind: 'pending', isAfterWord: true }] as const
+    const place = { kind: 'delivered', to: 'result' } as const
+    const reported = { ...dispatchIn('reported'), delivery: last }
+    expect(deliveryPlaced(reported, word, place)).toBeNull()
+    expect(deliveryPlaced(reported, last, place)?.delivery).toEqual(place)
+    expect(deliveryPlaced({ ...reported, delivery: place }, last, place)).toBeNull()
   })
 
   it('only a report has a second place to go to when the wait is closed', () => {

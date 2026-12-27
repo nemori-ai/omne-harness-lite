@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { isolationSchema, landingSchema } from './copies.ts'
-import { reportShapeSchema } from './shape.ts'
+
+export const reportShapeSchema = z.record(z.string(), z.json())
+export type ReportShape = z.infer<typeof reportShapeSchema>
 
 export const TEXT_CEILING = 200_000
 
@@ -75,7 +77,9 @@ export type DispatchFailure = z.infer<typeof failureSchema>
 
 /** Where the outcome of a dispatch went. Only a report has the input as its second place. */
 export const deliverySchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('pending') }).readonly(),
+  z
+    .strictObject({ kind: z.literal('pending'), isAfterWord: z.literal(true).exactOptional() })
+    .readonly(),
   z.strictObject({ kind: z.literal('delivered'), to: z.enum(['result', 'input']) }).readonly(),
   z.strictObject({ kind: z.literal('undeliverable') }).readonly(),
   z.strictObject({ kind: z.literal('wait-closed') }).readonly(),
@@ -142,7 +146,7 @@ export type ModelSelection = z.infer<typeof modelSelectionSchema>
 export const noticeSchema = z.enum(['pending', 'taken', 'refused'])
 export type Notice = z.infer<typeof noticeSchema>
 
-export const stopSchema = z.enum(['not-needed', 'requested', 'confirmed'])
+export const stopSchema = z.enum(['start-not-known', 'not-needed', 'requested', 'confirmed'])
 export type Stop = z.infer<typeof stopSchema>
 
 export const interrupterSchema = z.enum([
@@ -198,7 +202,3 @@ export const dispatchSchema = z
   })
   .readonly()
 export type Dispatch = z.infer<typeof dispatchSchema>
-
-export const OPEN_STATES: readonly DispatchState[] = ['accepted', 'started']
-export const isOpen = (dispatch: Pick<Dispatch, 'state'>): boolean =>
-  OPEN_STATES.includes(dispatch.state)

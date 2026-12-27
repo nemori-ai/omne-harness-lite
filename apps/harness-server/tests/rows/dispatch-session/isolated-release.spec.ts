@@ -4,11 +4,17 @@ import { existsSync, mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { expect, it } from 'vitest'
-import type { IsolatedCopies } from '@omne-harness/dispatch'
+import type { DispatchSessions, IsolatedCopies } from '@omne-harness/dispatch'
 import type { LandingNow } from '@omne-harness/dispatch-contract'
 import { dispatchHolder } from '../../../src/rows/dispatch/holder.ts'
 import { agents, cliOk, files, plan, plannedModel } from '../../support/planned-model.ts'
-import { onReleaseTreeRuns, pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
+import {
+  historyOf,
+  onReleaseTree,
+  onReleaseTreeRuns,
+  pollUntil,
+  type ReleaseTree,
+} from '../../support/release-tree.ts'
 import {
   drbOfWorkspaces,
   laidCopy,
@@ -26,7 +32,11 @@ type Projects = Readonly<Record<string, RegisteredWorkspace>>
 /** Copies as the test lays them, one for each root to write; what `landing` holds is what became of the changes. */
 function standIn(tree: ReleaseTree, base: string, projects: Projects) {
   const laid = new Map<string, Awaited<ReturnType<IsolatedCopies['lay']>>>()
-  const state = { landing: { kind: 'landing' } as LandingNow, full: false }
+  const state = {
+    landing: { kind: 'landing' } as LandingNow,
+    full: false,
+    discarded: [] as string[],
+  }
   const copies: IsolatedCopies = {
     async lay(_tenant, { operation, roots, name }) {
       if (state.full) return { kind: 'refused', reason: 'no room left' }
@@ -46,7 +56,10 @@ function standIn(tree: ReleaseTree, base: string, projects: Projects) {
       laid.set(operation, answer)
       return answer
     },
-    discard: async () => 'discarded',
+    async discard(_tenant, { line }) {
+      state.discarded.push(line)
+      return 'discarded'
+    },
     landing: async () => ({ kind: 'read', value: state.landing }),
   }
   const holder = dispatchHolder(tree.scope)
@@ -163,5 +176,118 @@ it(
       },
     ])
     expect(exits).toEqual([0, 0])
+  },
+)
+
+const HALF: LandingNow = {
+  kind: 'stopped',
+  reason: 'the check failed',
+  parts: [
+    {
+      source: '/shop',
+      copy: 'wsi_shop',
+      landed: { count: 1, first: ['one.txt'] },
+      left: { count: 1, first: ['two.txt'] },
+      checked: null,
+    },
+  ],
+}
+type Create = DispatchSessions['create']
+
+/** From here on nobody hears whether a session was made. `asked` are the creations that did not even get there. */
+function creationsUnheard(tree: ReleaseTree, arrives: boolean) {
+  const holder = dispatchHolder(tree.scope)
+  const real = holder.sessions!
+  const asked: Parameters<Create>[] = []
+  holder.sessions = {
+    ...real,
+    async create(...creation) {
+      if (arrives) await real.create(...creation)
+      else asked.push(creation)
+      return { kind: 'unknown' }
+    },
+  }
+  return {
+    asked,
+    arriveLate: () => Promise.all(asked.map(creation => real.create(...creation))),
+    over: () => void (holder.sessions = real),
+  }
+}
+
+it(
+  'work taken back when nobody heard whether its session was made: the session that is there stops and what came into the source is told; the one that is not there can never start any more',
+  { tags: ['slow'], timeout: 300_000 },
+  async () => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'isolated-')))
+    const held = Promise.withResolvers<void>()
+    const exit = await onReleaseTree(
+      {
+        script: async request => {
+          if (request.asked.mentions('hold the line')) await held.promise
+          return plannedModel(request)
+        },
+        permission: 'bypass-permissions',
+        withoutRows: ['workspace-copies'],
+        rowConfig: { 'system-extensions': { declared: ['others-changed-first'] } },
+      },
+      async tree => {
+        const shop = await registeredProject(tree, base, 'shop')
+        const state = standIn(tree, base, { shop })
+        state.landing = HALF
+        const parent = await tree.startSession('Say hello.')
+        await settled(tree, parent)
+        await cliOk(tree, ['select-resource', '--session', parent, ...shop.at])
+        const { dispatching, ctx, delivered } = await registryAs(tree, parent)
+        const begun = async (name: string) => {
+          const accepted = await dispatching.dispatch(ctx, {
+            mode: 'delegate',
+            agent: 'general-purpose',
+            instruction: `hold the line for ${name}`,
+            call: `call-${name}`,
+            name,
+            isolated: true,
+          } as never)
+          if (accepted.kind !== 'done') throw new Error(JSON.stringify(accepted))
+          expect(accepted.value.state).toBe('accepted')
+          return accepted.value
+        }
+        const kindsOf = async (session: string) =>
+          (await historyOf(tree, session)).map(({ kind }) => kind)
+
+        const there = creationsUnheard(tree, true)
+        const lost = await begun('lost')
+        await pollUntil(
+          'the lost session to be at work',
+          () => kindsOf(lost.session),
+          kinds => kinds.includes('run.started'),
+        )
+        await dispatching.withdraw(ctx, lost.id)
+        there.over()
+        expect(await delivered(lost.id)).toMatchObject({
+          state: 'withdrawn',
+          stop: 'confirmed',
+          landing: HALF,
+        })
+        const ends = (await historyOf(tree, lost.session)).filter(
+          ({ kind }) => kind === 'run.terminal',
+        )
+        expect(JSON.stringify(ends)).toContain('"outcome":"cancelled"')
+        expect(state.discarded).toEqual([])
+
+        const nowhere = creationsUnheard(tree, false)
+        const never = await begun('never')
+        await dispatching.withdraw(ctx, never.id)
+        expect(await delivered(never.id)).toMatchObject({ stop: 'not-needed', landing: null })
+        expect(state.discarded).toEqual([never.session])
+        await nowhere.arriveLate()
+        nowhere.over()
+        expect(nowhere.asked.length).toBeGreaterThan(0)
+        expect(await historyOf(tree, never.session)).toEqual([])
+        const unstarted = await dispatchHolder(tree.scope).sessions!.row(ctx.tenant, never.session)
+        expect(unstarted).toMatchObject({ value: { archived: true } })
+        held.resolve()
+      },
+    )
+    expect(exit).toBe(0)
   },
 )

@@ -4,7 +4,7 @@ import type { AgentsCommandName, ArgumentsOf } from './protocol.ts'
 import { fail } from '@omne-harness/operation-result'
 import { given } from '@omne-harness/tool-contract/provider'
 import { refusalOf } from './refusals.ts'
-import { completed, reading, silent, writing, type Answer } from './results.ts'
+import { completed, reading, silent, takenBackNote, writing, type Answer } from './results.ts'
 
 export type Reaching = Exclude<AgentsCommandName, 'help' | 'dispatch'>
 export type Handler<K extends Reaching> = (
@@ -174,7 +174,7 @@ export const HANDLERS: { [K in Reaching]: Handler<K> } = {
         state: value.state,
         stop: value.stop,
         recalled,
-        note: WITHDRAWN,
+        note: takenBackNote(value.stop, WITHDRAWN),
       }),
     ),
   report: ({ dispatching, context }, params) =>

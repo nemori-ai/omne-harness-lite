@@ -66,6 +66,9 @@ type Scripted = {
   accept: Called<unknown> | Error
   fates: Map<string, Called<InputFate> | Error>
   cancel: Called<unknown> | Error
+  archive: Called<unknown> | Error
+  /** Null: as the works say. */
+  there: PortRead<boolean> | Error | null
   pages: (Called<HistoryPage> | Error)[]
   selection: PortRead<SavedModelSelection | null> | Error
   /** Null: every place can be used as it is. */
@@ -80,6 +83,8 @@ export function world() {
     accept: { ok: null },
     fates: new Map(),
     cancel: { ok: null },
+    archive: { ok: null },
+    there: null,
     pages: [],
     selection: { kind: 'read', value: null },
     place: null,
@@ -114,6 +119,13 @@ export function world() {
         'checkPlace',
         input,
         script.place ?? { kind: 'read', value: { kind: 'usable', place: input.place } },
+      ),
+    archive: input => answer('archive', input, script.archive),
+    isThereAfterWritesSent: input =>
+      answer(
+        'isThere',
+        input,
+        script.there ?? { kind: 'read', value: script.works.has(input.session) },
       ),
     cancelRun: input => answer('cancelRun', input, script.cancel),
     history: input => answer('history', input, script.pages.shift() ?? denied),

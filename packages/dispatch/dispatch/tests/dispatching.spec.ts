@@ -1291,3 +1291,97 @@ describe('a dispatch driven from several sides at once', () => {
     expect(await Promise.all(others)).toEqual(['done', 'done'])
   })
 })
+
+describe('work taken back when nobody heard whether its session was made (DP-04, DP-05)', () => {
+  it('a session whose creation was answered to nobody is stopped when its work is taken back', async () => {
+    const w = world()
+    w.sessions.createNext('unknown-created')
+    const lost = valueOf(await w.registry.dispatch(w.ctx(), ASK))
+    await w.registry.withdraw(w.ctx(), lost.id)
+    expect(w.sessions.cancelled).toEqual([lost.session])
+    expect(await read(w, lost.id)).toMatchObject({ state: 'withdrawn', stop: 'confirmed' })
+  })
+
+  it('a session that was not made when its work was taken back can never be made after that', async () => {
+    const w = world()
+    w.sessions.createNext('unknown')
+    const lost = valueOf(await w.registry.dispatch(w.ctx(), ASK))
+    await w.registry.withdraw(w.ctx(), lost.id)
+    expect(await read(w, lost.id)).toMatchObject({ state: 'withdrawn', stop: 'not-needed' })
+    await w.sessions.create(TENANT, { session: lost.session, dispatch: lost, permission: 'never' })
+    expect([w.sessions.created, w.sessions.cancelled]).toEqual([[], []])
+  })
+
+  it('whether a session was made is asked until it is known, over restarts; the call is told after ten minutes that it is not', async () => {
+    const w = world()
+    w.sessions.createNext('unknown-created')
+    const { id, call, session } = valueOf(await w.registry.dispatch(w.ctx(), ASK))
+    w.sessions.makingKnown(false)
+    const taken = valueOf(await w.registry.withdraw(w.ctx(), id))
+    expect(taken).toMatchObject({ stop: 'start-not-known', delivery: null })
+    w.clock.advance(9 * 60_000)
+    await w.rebuilt().reconcile(TENANT)
+    expect(w.waits.handed).toEqual([])
+    w.clock.advance(60_000)
+    await w.rebuilt().reconcile(TENANT)
+    expect(w.waits.answers.get(call)).toMatchObject({ state: 'withdrawn', stop: 'start-not-known' })
+    await w.rebuilt().reconcile(TENANT)
+    expect([w.sessions.asked.length > 3, w.waits.handed.length]).toEqual([true, 1])
+    w.sessions.makingKnown(true)
+    await w.rebuilt().reconcile(TENANT)
+    expect(w.sessions.cancelled).toContain(session)
+    expect(await read(w, id)).toMatchObject({ stop: 'confirmed', delivery: { kind: 'delivered' } })
+    expect(w.waits.handed).toHaveLength(1)
+  })
+
+  it('a run that was taken back is asked to stop also while its call cannot be read', async () => {
+    const w = world()
+    const { id, session } = await started(w)
+    w.waits.unreadable(true)
+    await w.registry.withdraw(w.ctx(), id)
+    expect(w.sessions.cancelled).toEqual([session])
+  })
+})
+
+describe('work whose session nobody can tell of, though nobody took it back (DP-05)', () => {
+  const NEVER = Array.from({ length: 12 }, () => 'unknown' as const)
+
+  async function unheard() {
+    const w = world()
+    w.sessions.createNext(...NEVER)
+    const { id, call, session } = valueOf(await w.registry.dispatch(w.ctx(), ASK))
+    w.clock.advance(9 * 60_000)
+    await w.rebuilt().reconcile(TENANT)
+    expect(w.waits.handed).toEqual([])
+    w.clock.advance(60_000)
+    await w.rebuilt().reconcile(TENANT)
+    expect(w.waits.answers.get(call)).toMatchObject({ state: 'accepted' })
+    await w.rebuilt().reconcile(TENANT)
+    expect(w.waits.handed).toHaveLength(1)
+    expect((await read(w, id)).state).toBe('accepted')
+    w.sessions.createNext()
+    return { w, id, session }
+  }
+
+  it('its call is told so after ten minutes and once, over restarts; the report then comes as an input', async () => {
+    const { w, id, session } = await unheard()
+    await w.rebuilt().reconcile(TENANT)
+    expect((await read(w, id)).state).toBe('started')
+    await w.registry.report(w.ctx(session), 'the work is done')
+    expect(w.sessions.sent).toMatchObject([{ to: PARENT, text: 'the work is done' }])
+    expect((await read(w, id)).delivery).toEqual({ kind: 'delivered', to: 'input' })
+  })
+
+  it('and so does why it failed', async () => {
+    const { w, id } = await unheard()
+    w.sessions.createNext('failed')
+    await w.rebuilt().reconcile(TENANT)
+    expect(w.sessions.sent.map(({ text }) => text)).toEqual([
+      'There is no report, for the work failed: session-not-created: the session could not be created',
+    ])
+    expect(await read(w, id)).toMatchObject({
+      state: 'failed',
+      delivery: { kind: 'delivered', to: 'input' },
+    })
+  })
+})

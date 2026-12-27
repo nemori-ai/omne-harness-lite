@@ -1,5 +1,6 @@
 import {
   dispatchIdSchema,
+  stateSchema as dispatchStateSchema,
   type DispatchId,
   type dispatchRequestSchema,
 } from '@omne-harness/dispatch-contract'
@@ -34,7 +35,7 @@ const stateAdoption = describedAdoption({
 })
 const responseSchema = z.strictObject({
   dispatch: dispatchIdSchema,
-  state: z.enum(['reported', 'failed', 'withdrawn', 'handed-off']),
+  state: dispatchStateSchema,
   session: z.string(),
   report: z
     .strictObject({
@@ -46,6 +47,7 @@ const responseSchema = z.strictObject({
   failure: z.strictObject({ cause: z.string(), detail: z.string() }).nullable(),
   expectation: z.string().nullable(),
   shaped: z.boolean(),
+  stop: z.string().nullable(),
   interrupted: z
     .strictObject({ by: z.string(), done: z.array(z.string()), stopped: z.array(z.string()) })
     .nullable(),
@@ -97,6 +99,23 @@ function unreportedText({ dispatch, session, state, failure, copies }: Ended): s
   return `the dispatch ${dispatch} ended without a report: ${end}. What it did until then stands, and its session ${session} still exists.${goesOn ? '' : next}${kept}`
 }
 
+/** What was taken back before its session was known to be there. */
+function unstartedText({ dispatch, stop }: Ended): string | null {
+  const taken = `the dispatch ${dispatch} was taken back`
+  if (stop === 'not-needed')
+    return `${taken} before its session was made. Nothing of the work was done.`
+  if (stop === 'start-not-known')
+    return `${taken}, and it is not known whether its session was made before: asked for ten minutes, it could not be told. It is asked further, and the session is stopped if it is there. Do not take it that nothing was done: read how it stands with Agents show of ${dispatch}.`
+  return null
+}
+
+const NOTES_WHILE_OPEN: Partial<Readonly<Record<Ended['state'], string>>> = {
+  accepted:
+    'Asked for ten minutes, it could not be told whether the session of this work was made. It is asked further, and the work goes on once it is made: do not dispatch it again. Its report or its failure then comes to this session as a reminder. Read how it stands with Agents show, or take it back with Agents withdraw.',
+  started:
+    'The session of this work is made, and it goes on there: do not dispatch it again. Its report or its failure comes to this session as a reminder.',
+}
+
 const encoder = new TextEncoder()
 const ORIGINS = {
   report: 'what the dispatched agent handed back',
@@ -129,6 +148,8 @@ function copiesOf({ copies }: Ended) {
 function resultOf(command: CommandRef, outcome: Ended) {
   const { dispatch, session, state, report, interrupted } = outcome
   if (state === 'handed-off') return completed(command, { dispatch, session, state, note: HANDED })
+  const open = NOTES_WHILE_OPEN[state]
+  if (open !== undefined) return completed(command, { dispatch, session, state, note: open })
   if (state === 'reported' && report !== null)
     return completed(command, {
       dispatch,
@@ -141,7 +162,9 @@ function resultOf(command: CommandRef, outcome: Ended) {
       ...copiesOf(outcome),
       expectation: outcome.expectation,
     })
-  const end = interrupted === null ? unreportedText(outcome) : interruptedText(outcome, interrupted)
+  const end =
+    unstartedText(outcome) ??
+    (interrupted === null ? unreportedText(outcome) : interruptedText(outcome, interrupted))
   return fail({ kind: 'reported' as const, text: `${subjectOf(command)}: ${end}` })
 }
 

@@ -1,6 +1,13 @@
 import { createHash } from 'node:crypto'
 import type { WaitOutcome } from '@omne-harness/dispatch'
-import { dispatchIdSchema, landingText, type DispatchId } from '@omne-harness/dispatch-contract'
+import {
+  dispatchIdSchema,
+  landingText,
+  stateSchema,
+  stopSchema,
+  type DispatchId,
+  type DispatchState,
+} from '@omne-harness/dispatch-contract'
 import type { JsonValue } from '@omne-harness/json-text'
 import { defineSchema, jsonSchemaDefinition } from '@omne-harness/schema-provider'
 import {
@@ -19,12 +26,13 @@ const CHANGES_TEXT_BYTES = 16_000
 export type ReportWaitRequest = Readonly<{ dispatch: DispatchId }>
 export type ReportWaitResponse = Readonly<{
   dispatch: string
-  state: 'reported' | 'failed' | 'withdrawn' | 'handed-off'
+  state: DispatchState
   session: string
   report: Readonly<{ text: string; origin: 'report' | 'final-reply'; truncated: boolean }> | null
   failure: Readonly<{ cause: string; detail: string }> | null
   expectation: string | null
   shaped: boolean
+  stop: string | null
   interrupted: Readonly<{ by: string; done: readonly string[]; stopped: readonly string[] }> | null
   copies: Readonly<{
     changes: string | null
@@ -44,7 +52,7 @@ const orNull = (schema: unknown) => ({ anyOf: [{ type: 'null' }, schema] })
 const requestDocument = closed({ dispatch: { type: 'string', pattern: '^dsp_[0-9a-f]{64}$' } })
 const responseDocument = closed({
   dispatch: string,
-  state: { enum: ['reported', 'failed', 'withdrawn', 'handed-off'] },
+  state: { enum: stateSchema.options },
   session: string,
   report: orNull(
     closed({
@@ -56,6 +64,7 @@ const responseDocument = closed({
   failure: orNull(closed({ cause: string, detail: string })),
   expectation: orNull(string),
   shaped: { type: 'boolean' },
+  stop: orNull({ enum: stopSchema.options }),
   interrupted: orNull(
     closed({
       by: string,
@@ -96,9 +105,9 @@ const defined = defineToolWaitContract<ReportWaitResponse, 'ask'>({
   adoption: describedAdoption({
     owner: DISPATCH_TOOL_OWNER,
     name: 'report-wait',
-    revision: '4',
+    revision: '5',
     changes:
-      'A tool waits for the outcome of one dispatch: its report, its failure or its withdrawal. The answer says whether the report was held to a declared shape, and for an interrupted workflow who stopped it and which nodes finished and which were stopped; for work in copies of its own, what became of the changes and what it went without.',
+      'A tool waits for the outcome of one dispatch: its report, its failure or its withdrawal, or that it is not known whether its session was made. The answer says whether the report was held to a declared shape; for work that was taken back, whether there was a session to stop, as far as it is known; and for an interrupted workflow who stopped it and which nodes finished and which were stopped; for work in copies of its own, what became of the changes and what it went without.',
   }),
   expiry: 'forbidden',
   // A dispatching call waits for its report from the background: nobody answers it but the dispatch.
@@ -195,6 +204,7 @@ export function reportWaitAnswer(outcome: WaitOutcome): JsonValue {
         : object({ cause: text(failure.cause), detail: text(failure.detail) }),
     expectation: outcome.expectation === null ? NULL : text(outcome.expectation),
     shaped: { kind: 'boolean', value: outcome.shape !== null },
+    stop: outcome.stop === null ? NULL : text(outcome.stop),
     interrupted: interruptedOf(outcome),
     copies: copiesOf(outcome),
   })

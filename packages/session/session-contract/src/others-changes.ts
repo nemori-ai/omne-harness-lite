@@ -5,7 +5,7 @@ import type { ProducerFact } from './faces.ts'
 import { admitDerivedOf, noTerms, type IntakeTerms } from './input-sources.ts'
 import type { Decision } from './judgments.ts'
 import { othersChangedInput } from './others-changed-input.ts'
-import { toldFilesAfter, type FileMarked } from './told-files.ts'
+import { isToldSince, toldFilesAfter, type FileMarked } from './told-files.ts'
 import type { InInstance, TouchedFile } from './touched-files.ts'
 import type { RoutedInput, WorkSnapshot } from './values.ts'
 
@@ -85,7 +85,8 @@ export function applyOthersChanged(
 
 export const OTHERS_CHANGED_EVIDENCE_OWNER = 'session-others-changed'
 
-const isMoved = (snapshot: WorkSnapshot, { from, heard }: OthersChanges): boolean =>
+const isMoved = (snapshot: WorkSnapshot, { from, heard, marks }: OthersChanges): boolean =>
+  isToldSince(snapshot.touchedFiles ?? [], marks) ||
   heard.some(place => {
     const at = heardPlaceOf(snapshot, place)
     return at !== (from.find(each => keyOf(each) === keyOf(place))?.position ?? null)

@@ -38,7 +38,7 @@ import { constructionSchema, textParts, textReturns, type CommandEntry } from '.
 import { dispatchingExecutor } from './dispatching.ts'
 import { agentsOf } from './port.ts'
 import { commandCodec, contractOf } from './protocol.ts'
-import { reachFrom, writing } from './results.ts'
+import { reachFrom, takenBackNote, writing } from './results.ts'
 
 /** The nodes a workflow has: no model, act or compact node, no point, no live call, no take that waits for a person, no call it does not wait for; a finish says its reply. */
 export const WORKFLOW_NODE_CATALOG = narrowLoopCatalog(LOOP_DEFINITION_CATALOG, {
@@ -196,7 +196,7 @@ async function stopped(dispatch: DispatchId, context: ToolExecutionContext) {
     stop: value.stop,
     ...(value.interrupted === null ? {} : { interrupted: value.interrupted }),
     recalled,
-    note: STOPPING,
+    note: takenBackNote(value.stop, STOPPING),
   }))
 }
 

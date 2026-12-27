@@ -12,8 +12,12 @@ import type {
   ConsumptionId,
   DecisionCardDraft,
   DecisionCards,
+  EnabledExtension,
+  ExtensionInput,
   LoopExtensionDeclaration,
   LoopRecordEntry,
+  MemberActed,
+  SystemExtensions,
 } from '@omne-harness/agent-contract'
 import { reactLoop } from '@omne-harness/agent-contract/testing'
 import {
@@ -98,7 +102,34 @@ type Process = Readonly<{
   background?: boolean
   /** The first reply stops at a limit: its sealed call is whole, a second call arrived only in part. */
   cut?: boolean
+  /** A trusted member of the end has a check done for it once, and tells here what it heard of it. */
+  checks?: MemberActed[]
 }>
+
+const CHECKER = {
+  declaration: { name: 'checks', power: 'veto', position: 'before_terminal' },
+  implementation: { owner: 'test', record: 'checks', revision: '1', digest: 'test:checks' },
+} as unknown as EnabledExtension
+const checksAtEnd = (heard: MemberActed[]) =>
+  ({
+    read: async ({ position }: { position: string }) =>
+      succeed(position === 'before_terminal' ? [CHECKER] : []),
+    resolve: async () =>
+      succeed({
+        implementation: CHECKER.implementation,
+        invoke: async ({ acted = [] }: ExtensionInput) => {
+          const act = {
+            use: 'run',
+            key: 'check',
+            tool: 'read_file',
+            arguments: { path: 'CHECK.md' },
+          }
+          if (acted.length === 0) return { kind: 'act', act }
+          heard.splice(0, heard.length, ...acted)
+          return { kind: 'output', value: { kind: 'observed' } }
+        },
+      }),
+  }) as unknown as SystemExtensions<unknown>
 
 const RELEASE: DecisionCardDraft = {
   explanation: 'let it read?',
@@ -126,6 +157,7 @@ async function openProcess(process: Process) {
       ...(awaitsOutcome(consumer.position) ? placed : {}),
     }),
     loops,
+    ...(process.checks === undefined ? {} : { systemExtensions: checksAtEnd(process.checks) }),
     ...(root === undefined ? {} : { root }),
     ...(lostContact === undefined
       ? {}
@@ -201,10 +233,13 @@ async function quiet(w: W2World, execution: AgentExecutionId, commits: readonly 
 }
 
 // A draft kept ahead of its entry is one per pass, named by the revision that pass read and by what it holds (Agent
-// SPEC, the identity of a draft). A drive that comes back reads a later revision, so the records are compared without it.
+// SPEC, the identity of a draft). A drive that comes back reads a later revision, so the records are compared without it, and without when a member concluded.
 function passless<E>(entries: readonly E[]): E[] {
   const named = /\/\d+\/([0-9a-f]{32}\/(?:request|allowed))/g
-  return JSON.parse(JSON.stringify(entries).replace(named, '/$1')) as E[]
+  const text = JSON.stringify(entries).replace(named, '/$1')
+  return JSON.parse(text, (key, value) =>
+    key === 'conclusion' ? { ...value, at: null } : value,
+  ) as E[]
 }
 
 async function straightRun(
@@ -213,6 +248,7 @@ async function straightRun(
   compaction = false,
   background = false,
   cut = false,
+  checks?: MemberActed[],
 ) {
   const asked = { count: 0 }
   const compacting = compaction ? scriptedCompaction(() => 'summary') : undefined
@@ -220,6 +256,7 @@ async function straightRun(
     asked,
     background,
     cut,
+    ...(checks === undefined ? {} : { checks }),
     ...(person === undefined ? {} : { person }),
     ...(calls === undefined ? {} : { calls }),
     ...(compacting === undefined ? {} : { compacting }),
@@ -246,6 +283,7 @@ async function lostAfter(
   compaction = false,
   background = false,
   cut = false,
+  checks?: MemberActed[],
 ) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-crash-')))
   roots.push(root)
@@ -254,6 +292,7 @@ async function lostAfter(
   const seated = {
     background,
     cut,
+    ...(checks === undefined ? {} : { checks }),
     ...(person === undefined ? {} : { person }),
     ...(calls === undefined ? {} : { calls }),
     ...(compacting === undefined ? {} : { compacting }),
@@ -395,6 +434,23 @@ describe('C3: a loop execution whose actions wait on cards loses its live drive 
         ...same,
         settled: true,
       })
+  }, 900_000)
+})
+
+describe('what a member of the end has done for it, after a card, loses its live drive after any commit', () => {
+  it('is judged, asked about and sent once in all, and the member hears the same of it', async () => {
+    const person = (): Person => ({ presented: new Map(), reply: answered('allow-once') })
+    const heard: MemberActed[] = []
+    const straight = await straightRun(person(), undefined, false, false, false, heard)
+    expect(straight).toMatchObject({ outcome: 'completed', models: 2, tools: 3, presents: 3 })
+    expect(heard).toMatchObject([{ act: { key: 'check' }, end: { kind: 'ran', ok: true } }])
+    const { processed: _once, ...same } = straight
+    for (let freezeAfter = 1; freezeAfter < straight.commits; freezeAfter += 1) {
+      const again: MemberActed[] = []
+      const lost = await lostAfter(freezeAfter, person(), undefined, false, false, false, again)
+      expect({ freezeAfter, ...unvoided(lost) }).toEqual({ freezeAfter, ...same, settled: true })
+      expect({ freezeAfter, again }).toEqual({ freezeAfter, again: heard })
+    }
   }, 900_000)
 })
 
