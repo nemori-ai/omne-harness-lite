@@ -262,9 +262,8 @@ export class LoopDrive<P, B extends ContentBlock> {
     this.news.poke()
   }
 
-  handExecutionOver(asked: HandoverAsked, by: HandoverBy): Promise<HandoverAnswer> {
-    return this.handover.ask(by, asked, () => this.poke())
-  }
+  handExecutionOver = (asked: HandoverAsked, by: HandoverBy): Promise<HandoverAnswer> =>
+    this.handover.ask(by, asked, () => this.poke())
 
   async run(signal: AbortSignal): Promise<Failure | null> {
     this.signal = signal
@@ -324,7 +323,10 @@ export class LoopDrive<P, B extends ContentBlock> {
     const cancelling = read.ok.controls.some(control => control.command.kind === 'cancel')
     if (by === 'reload' && (cancelling || view.calls.some(isAskedEnd)))
       return fail({ kind: 'terminal' })
-    return this.deps.journal.detach({ ...this.at(), operation, authority: this.authority, reason })
+    const target = { ...this.at(), operation, authority: this.authority, reason }
+    const answer = await this.deps.journal.detach(target)
+    this.ending = cancelling && Handover.tookBack(answer)
+    return this.ending ? fail({ kind: 'terminal' }) : answer
   }
 
   at = () => ({ ...this.access, execution: this.execution })
