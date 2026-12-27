@@ -278,12 +278,12 @@ export const copyReads = {
     }
   },
   'landings-sorted': (port: SqlPort, tenant: string, line: string): LandingRecord[] =>
-    port
-      .execute(
-        `SELECT record FROM ws_landings WHERE ${SORTING_LINE} = ? AND ${SORTING} = 'asked'`,
-        [line],
-      )
-      .rows.map(row => JSON.parse(text(row[0])) as LandingRecord)
+    select(
+      port,
+      `SELECT record FROM ws_landings WHERE ${SORTING_LINE} = ? AND ${SORTING} = 'asked'`,
+      [line],
+    )
+      .map(row => JSON.parse(text(row[0])) as LandingRecord)
       .filter(record => record.tenant === tenant),
   'tellings-owed': (port: SqlPort, limit: string): OwedTelling[] =>
     port
