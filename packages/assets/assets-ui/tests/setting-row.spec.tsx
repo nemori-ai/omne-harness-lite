@@ -53,6 +53,47 @@ async function answer(fake: FakeClient, name: Parameters<FakeClient['next']>[0],
   return call
 }
 
+const flag = (own: boolean | null, more: object) =>
+  ordinary('unlimited', '不限次数', 'boolean', {
+    own: own === null ? { kind: 'unset' } : { kind: 'set', value: { kind: 'boolean', value: own } },
+    effective: {
+      value: { kind: 'set', value: { kind: 'boolean', value: false } },
+      source: 'default',
+    },
+    ...more,
+  })
+
+it('实验项在「实验功能」一组，写着后果与何时生效，照普通开关改', async () => {
+  const experiment = { consequence: '越早的细节丢得越多。', impact: '下一次压缩时。' }
+  const fake = await opened([flag(null, { experiment })])
+  const trials = within(screen.getByRole('region', { name: '实验功能' }))
+  expect(trials.getByText('可能的后果：越早的细节丢得越多。')).toBeTruthy()
+  expect(trials.getByText('何时生效：下一次压缩时。')).toBeTruthy()
+  fireEvent.click(trials.getByRole('switch'))
+  expect((await fake.next('set-setting')).body).toMatchObject({
+    item: 'unlimited',
+    value: { kind: 'ordinary', value: { kind: 'boolean', value: true } },
+  })
+})
+
+it('撤掉的一项写着为什么与现在怎样，设不了，清得掉', async () => {
+  const retired = { reason: '试下来不值。', now: '一律至多五次。' }
+  const fake = await opened([
+    flag(true, { retired, editable: { kind: 'no', reason: 'not-a-source' } }),
+  ])
+  const trials = within(screen.getByRole('region', { name: '实验功能' }))
+  expect(trials.getByText('这一项已经撤掉：试下来不值。')).toBeTruthy()
+  expect(trials.getByText('现在：一律至多五次。')).toBeTruthy()
+  expect(trials.queryByRole('switch')).toBeNull()
+  expect(trials.queryByText('这一层不能配这一项')).toBeNull()
+  fireEvent.keyDown(trials.getByRole('button', { name: '更多' }), { key: 'Enter' })
+  await settle()
+  fireEvent.click(screen.getByRole('menuitem', { name: '清除' }))
+  await settle()
+  fireEvent.click(trials.getByRole('button', { name: '清除' }))
+  expect((await fake.next('clear-setting')).body).toMatchObject({ item: 'unlimited' })
+})
+
 const permission = (overrides: Parameters<typeof permissionView>[0] = {}) =>
   permissionView({ owner: OWNER, ...overrides })
 const text = (value: string) => ({ kind: 'string', value }) as const

@@ -1,4 +1,5 @@
 import { decideCompactionEnd, decideCompactionStart } from './compaction-request.ts'
+import { decideHandoffLimit } from './handoff-limit.ts'
 import { initialLoopProblem, loopChoiceProblem } from './loop-selection.ts'
 import { declaredEntries } from './declared-entries.ts'
 import { decideModelProjection } from './model-projection.ts'
@@ -930,6 +931,8 @@ function decideCommand(
       return decideCompactionEnd(previous, command)
     case 'startCompaction':
       return decideCompactionStart(previous, command, reads.intake)
+    case 'noteHandoffLimit':
+      return decideHandoffLimit(previous, command)
     case 'control':
     case 'setResident':
     case 'recordCommand':

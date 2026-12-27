@@ -198,7 +198,12 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
     domain: options.domain,
     ...targetsRegistration,
   })
-  const independentTargets = independentTargetsOf(targetsOwner, options.scope.tenantRef)
+  const independentTargets = independentTargetsOf({
+    owner: targetsOwner,
+    tenantRef: options.scope.tenantRef,
+    releaseSettings,
+    warn: options.warn,
+  })
   const modeOf = claimedMode(options.unit, options.scope.tenantRef)
   async function installRelease(runtime: Created): Promise<string | undefined> {
     try {
@@ -266,15 +271,15 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
     await independentTargets.ensure(options.independentSettings())
     return assembly.readSettings(request)
   }
-  const valuesOf: TenantSettingsAccess['valuesOf'] = async target => {
+  const layersOf: TenantSettingsAccess['layersOf'] = async target => {
     if (target.kind === 'independent')
       await independentTargets.ensure(options.independentSettings())
-    return assembly.settings.valuesOf(target)
+    return assembly.settings.layersOf(target)
   }
   return {
     ...assembly,
     readSettings,
-    settings: { ...assembly.settings, read: readSettings, valuesOf },
+    settings: { ...assembly.settings, read: readSettings, layersOf },
     assets: holdingsOf(options),
     open: () => (opening ??= open()),
   }

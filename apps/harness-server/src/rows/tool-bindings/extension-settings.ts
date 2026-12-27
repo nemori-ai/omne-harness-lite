@@ -32,7 +32,8 @@ const WRITTEN: Readonly<Record<Exclude<WriteOutcome['kind'], 'not-writable'>, Se
 }
 
 function ordinary(view: Extract<ActingSettingView, { kind: 'ordinary' }>): HeldSetting {
-  const { editable, effective } = view
+  const { editable, effective, experiment } = view
+  const writable = experiment === undefined ? 'yes' : 'experiment'
   return {
     kind: 'ordinary',
     item: view.item,
@@ -42,7 +43,7 @@ function ordinary(view: Extract<ActingSettingView, { kind: 'ordinary' }>): HeldS
     own: view.own,
     effective: effective.value,
     source: effective.source,
-    writable: editable.kind === 'yes' ? 'yes' : editable.reason,
+    writable: editable.kind === 'yes' ? writable : editable.reason,
   }
 }
 
@@ -96,7 +97,9 @@ export function heldSettingsOf(input: HeldSettingsInput): HeldSettings {
       if (read === 'not-visible') return asset.category === 'independent' ? 'not-held' : []
       if (read === 'denied' || read === 'unavailable') return read
       const rows: HeldSetting[] = []
-      for (const view of read) rows.push(await rowOf(asset, view))
+      for (const view of read)
+        if (view.kind !== 'ordinary' || view.retired === undefined)
+          rows.push(await rowOf(asset, view))
       return rows
     },
     async write({ asset, item, operation, revision, change }) {

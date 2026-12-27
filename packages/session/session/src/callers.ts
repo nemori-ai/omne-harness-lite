@@ -64,6 +64,7 @@ const ADMITTED: Readonly<Record<FaceOperation, readonly SessionCallerClass[]>> =
   requestCompaction: [I],
   startCompaction: [C],
   endCompaction: [C],
+  noteHandoffLimit: [C],
   configureAutoArchive: [I],
   considerAutoArchive: [M],
   interrupt: [I],

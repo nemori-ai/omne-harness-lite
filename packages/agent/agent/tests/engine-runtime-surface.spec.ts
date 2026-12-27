@@ -66,6 +66,7 @@ type Of = Readonly<{
   opened?: Opened
   submitted?: () => Promise<Outcome<unknown, Failure>>
   abandoned?: () => Promise<Outcome<unknown, Failure>>
+  detached?: () => Promise<Outcome<unknown, Failure>>
   delaysMs?: readonly number[]
   graphs?: (input: Readonly<{ digest: string }>) => Promise<Outcome<unknown, Failure>>
 }>
@@ -119,6 +120,7 @@ function runtimeOf(of: Of = {}) {
       inputs.push('submit')
       return loose(of.submitted === undefined ? succeed({}) : await of.submitted())
     },
+    ...(of.detached === undefined ? {} : { detach: loose(of.detached) }),
     abandon: async (input: unknown) => {
       abandoned.push(input)
       return loose(of.abandoned === undefined ? succeed({}) : await of.abandoned())
@@ -461,6 +463,93 @@ describe('a receiver of the factory that throws (Agent SPEC 183, 189)', () => {
     expect(ended).toEqual([FAILURE])
     expect(stopped).toEqual([[execution(), null]])
     expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
+    expect(appended).toEqual([])
+  })
+})
+
+describe('a quiesce that comes when the Run is over in the log of the coordinator and the record is not', () => {
+  const pinned = {
+    name: 'default',
+    version: OFFICIAL_LOOP.version,
+    attendance: 'attended',
+    closing: 'custody',
+  } as const
+  const command = { kind: 'cancel', reason: evidence('cancel') }
+  const reached = { state: 'reached', source: evidence('cancel') }
+  const stages = {
+    accepted: reached,
+    'intent-established': reached,
+    'qualification-revoked': reached,
+  }
+  const cancel = { operation: operation('cancel'), command, stages }
+  const STALE = fail({ kind: 'stale-advance' } as const)
+  const DOWN = fail({ kind: 'unavailable', owner: 'journal', diagnostic: 'down' } as const)
+  type Meanwhile = Readonly<{ answer?: typeof STALE | typeof DOWN; written?: readonly unknown[] }>
+  const over = async (
+    controls: readonly unknown[],
+    { answer = STALE, written = controls }: Meanwhile = {},
+  ) => {
+    const asked: unknown[] = []
+    let record: object = {}
+    const away = fail({ kind: 'unavailable', owner: 'journal', diagnostic: 'away' } as const)
+    let read: Loaded = async () => away
+    const made = runtimeOf({
+      loaded: input => (made.appended.length === 0 ? read(input) : gone(input)),
+      detached: async (...given: readonly unknown[]) => {
+        asked.push(given[0])
+        record = { ...record, controls: written }
+        return answer
+      },
+      delaysMs: [60_000],
+    })
+    ok(await invoke(made.runtime))
+    await turns(5)
+    const entries = [{ kind: 'adopted', adoption: pinned }]
+    const held = authorityOf(execution())
+    const attached = {
+      executionAttachment: held,
+      lastAttachment: held,
+      inputWatermark: held.source,
+    }
+    const state = { kind: 'advancing' }
+    record = { revision: '2', entries, controls, effects: [], state, ...attached }
+    read = async () => succeed(loose(record))
+    return { ...made, asked, quiesced: ok(await quiesce(made.runtime)) }
+  }
+
+  it('waits while a cancelled Run writes its end, and is then drained', async () => {
+    const { runtime, appended, quiesced } = await over([cancel])
+    expect(quiesced).toMatchObject({ kind: 'drained', remaining: [] })
+    expect(JSON.stringify(appended)).toContain('"finished"')
+    expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
+  })
+
+  it('waits as well where the cancel is written between what the drive read and what it hands over', async () => {
+    const { runtime, appended, quiesced } = await over([], { written: [cancel] })
+    expect(quiesced).toMatchObject({ kind: 'drained', remaining: [] })
+    expect(JSON.stringify(appended)).toContain('"finished"')
+    expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
+  })
+
+  it('takes no other refusal for the end of a cancelled Run', async () => {
+    const { appended, quiesced } = await over([cancel], { answer: DOWN })
+    expect(quiesced).toMatchObject({ kind: 'unresolved', remaining: [execution()] })
+    expect(appended).toEqual([])
+  })
+
+  it('names the execution, its authority and the operation it lets go with', async () => {
+    const { asked } = await over([cancel])
+    expect(asked[0]).toMatchObject({
+      execution: execution(),
+      operation: expect.any(String),
+      authority: { instance: expect.anything() },
+      reason: expect.anything(),
+    })
+  })
+
+  it('is unresolved at once when nothing ends the execution', async () => {
+    const { appended, quiesced } = await over([])
+    expect(quiesced).toMatchObject({ kind: 'unresolved', remaining: [execution()] })
     expect(appended).toEqual([])
   })
 })

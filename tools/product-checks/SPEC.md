@@ -172,6 +172,13 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - 报出：类字段、模块顶层、`body`/`apply` 行体作用域或被嵌套闭包捕获的 `new Map(...)`、`new Set(...)` 可变集合，其标识符未登记在 `apps/harness-server/src/s0/aa-rows.json`（由 `docs/architecture/runtime/application-assembly.md`「内存状态登记」生成）对应行的状态列表里，或登记的种类不在许可的七种（`视图`、`活体`、`作业`、`信号`、`上限`、`进程自己的`、`固定的`）之内。
 - 不覆盖：单次请求函数局部且未被嵌套闭包捕获的集合、`WeakMap`/`WeakSet`、数组或普通对象字面量、动态导入与深度超过 3 层的间接模块。
 
+### 实验项的复核
+
+`experiments-reviewed` 登记在 `REPOSITORY_RULES`，守[实验项](../../packages/assets/docs/specs/experimental-settings.md)的退场。发行版本取 `apps/harness-server/package.json` 的 `version`。
+
+- 报出：`packages/`、`apps/` 的 `src` 里就地写着的 `experiment: { … }`，它的 `review` 不是就地写的 `x.y.z`，或发行版本已经到了、过了它；有实验项而读不出发行版本。
+- 不覆盖：实验面整个由别处算出或引用进来的声明；缺省值是不是真的等于没有这一项时的行为。
+
 ### 占用上限的登记
 
 `held-limits-registered` 登记在 `REPOSITORY_RULES`，守横切概念[上限与占用](../../docs/architecture/cross-cutting-concepts.md#上限与占用)。登记文件 `apps/harness-server/src/local/held-limits.json` 归 harness-server，本成员只读它。

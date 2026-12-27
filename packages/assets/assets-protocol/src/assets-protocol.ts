@@ -296,6 +296,16 @@ const settingView = {
         since: 7,
       },
       unit: { rule: anyText, optional: true, since: 7 },
+      experiment: {
+        rule: object({ consequence: { rule: anyText }, impact: { rule: anyText } }),
+        optional: true,
+        since: 17,
+      },
+      retired: {
+        rule: object({ reason: { rule: anyText }, now: { rule: anyText } }),
+        optional: true,
+        since: 17,
+      },
     }),
     object({
       ...head,

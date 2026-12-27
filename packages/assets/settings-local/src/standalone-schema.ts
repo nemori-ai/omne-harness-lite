@@ -51,6 +51,8 @@ export const StandaloneRecordSchema = z.strictObject({
   retired: z.boolean(),
   /** Withdrawn by its owner: out like a retired one, and the owner can restore it. */
   withdrawn: z.literal(true).optional(),
+  /** The definition before the one in force: what was set under it is compared with it. */
+  before: SettingDefinitionsSchema.optional(),
 })
 export const StandaloneProvisionItemSchema = z.strictObject({
   record: StandaloneTargetSchema,

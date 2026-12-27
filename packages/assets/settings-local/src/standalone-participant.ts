@@ -6,7 +6,11 @@ import {
   sourceTargetWriteBinding,
 } from './source-write.ts'
 import { readStandaloneSettingsRecord as row } from './standalone-records.ts'
-import { defineSettings, type SettingsTarget } from '@omne-harness/settings'
+import {
+  defineSettings,
+  type SettingsDefinitionRef,
+  type SettingsTarget,
+} from '@omne-harness/settings'
 import type { ParticipantModule, ParticipantPort } from '@omne-harness/sql-contract/worker'
 import { canonical, digest, equal, stateKey, withinBudget } from './encoding.ts'
 import { domainSchema } from './schema.ts'
@@ -72,6 +76,11 @@ function nextOwnerRevision(
   const revision = (previous?.projection.ownerRevision ?? 0) + 1
   return { kind: 'revision' as const, revision }
 }
+function definitionBefore(previous: ReturnType<typeof row>, next: SettingsDefinitionRef) {
+  if (previous === null) return undefined
+  const { definition, definitionRef } = previous.projection
+  return equal(definitionRef, next) ? previous.before : definition
+}
 function mutate(facts: Readonly<Record<string, unknown>>, port: ParticipantPort) {
   const domain = domainSchema.parse(facts['domain'])
   const command = StandaloneMutationSchema.parse(facts['command'])
@@ -98,8 +107,10 @@ function mutate(facts: Readonly<Record<string, unknown>>, port: ParticipantPort)
     const adopted = adoptDefinition(port, record)
     if ('kind' in adopted) return adopted
     const { definition, definitionRef } = adopted
+    const before = definitionBefore(previous, definitionRef)
     next = {
       retired: false,
+      ...(before === undefined ? {} : { before }),
       projection: {
         target,
         definition,
@@ -191,8 +202,10 @@ function provisionMany(facts: Readonly<Record<string, unknown>>, port: Participa
     }
     if (base >= Number.MAX_SAFE_INTEGER - 1) return fail('limit_exceeded')
     const revision = base + 1
+    const before = definitionBefore(previous, definitionRef)
     const next = {
       retired: false,
+      ...(before === undefined ? {} : { before }),
       projection: {
         target,
         definition,

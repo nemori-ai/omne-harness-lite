@@ -256,6 +256,17 @@ describe('对话的条目', () => {
       'unknown',
     ])
   })
+  it('V6c 交接到了上限画成给人看的一句：几次、之后怎样、哪里放开；缺了次数画成占位', () => {
+    const content = mergeHistory(EMPTY_CONTENT, [
+      plainEntry('1', '1', 'session.handoff-limit-reached', { handoffs: 5 }),
+      plainEntry('2', '2', 'session.handoff-limit-reached', {}),
+    ])
+    const [told, bare] = conversationItems(content, false)
+    const label = told?.kind === 'marker' ? told.label : ''
+    for (const words of ['已交接 5 次', '工作照常', '细节丢得越多', '实验功能', '不限交接次数'])
+      expect(label).toContain(words)
+    expect(bare?.kind).toBe('unknown')
+  })
   it('V7 进行中的回复画在最后，标为进行中；推理状态块不画', () => {
     const content = withLive([['0', '思考']])
     const items = conversationItems(content, true)

@@ -54,6 +54,23 @@ it('reads a tenant independent target of the actor tenant without an organizatio
   })
 })
 
+it('asks for nobody where a declaration carries over what was set, and for the person everywhere else', () => {
+  const standing = (upkeep?: boolean) => {
+    const material = standaloneCurrentMaterial(
+      { ...input(), ...(upkeep === undefined ? {} : { upkeep }) },
+      'tenant',
+      configuration,
+    )
+    if ('kind' in material) throw new Error(material.kind)
+    return material.standing
+  }
+  expect(standing(true)).toEqual({
+    kind: 'maintenance',
+    authority: { ownerRef: 'settings', subjectRef: digest(source), revision: expect.any(String) },
+  })
+  for (const upkeep of [false, undefined]) expect(standing(upkeep).kind).toBe('identity')
+})
+
 it('refuses another tenant, a system domain and a source outside the tenant', () => {
   const observed = input()
   const other = tenantCodec.encode(

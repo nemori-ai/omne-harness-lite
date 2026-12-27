@@ -16,6 +16,10 @@ export class Handover {
   private readonly held: Record<HandoverBy, Held | null> = { reload: null, quiesce: null }
   private closedAnswer: HandoverAnswer | null = null
 
+  static tookBack(answer: HandoverAnswer): boolean {
+    return 'failure' in answer && answer.failure.kind === 'stale-advance'
+  }
+
   ask(by: HandoverBy, asked: HandoverAsked, wake: () => void): Promise<HandoverAnswer> {
     if (this.closedAnswer !== null) return Promise.resolve(this.closedAnswer)
     const held = this.held[by]

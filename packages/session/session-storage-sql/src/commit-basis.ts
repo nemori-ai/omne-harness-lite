@@ -75,6 +75,7 @@ const commandKinds = {
   requestCompaction: true,
   startCompaction: true,
   endCompaction: true,
+  noteHandoffLimit: true,
   configureAutoArchive: true,
   considerAutoArchive: true,
   recordIdle: true,

@@ -1,6 +1,9 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { writeJsonText } from '@omne-harness/json-text'
+import { handoffsLiftedIn } from '@omne-harness/session-adapters/cordis'
 import {
+  HANDOFF_LIMIT,
+  handoffsSoFar,
   segmentOf,
   shortCallId,
   type BackgroundCallRecord,
@@ -100,6 +103,7 @@ const LOOK_BACK =
 /** What a session that follows others is told of them. Nothing while the conversation has one session. */
 export function lineageBlock(ctx: Context): SessionContextBlock {
   const known = kept<Readonly<{ ordinal: number; times: Times }>>(THREADS_KEPT)
+  const lifted = handoffsLiftedIn(ctx)
   return {
     async read(access, work) {
       const ordinal = segmentOf(work)
@@ -122,7 +126,8 @@ export function lineageBlock(ctx: Context): SessionContextBlock {
       return {
         conversation: access.session,
         this_session: ordinal,
-        handoffs_so_far: ordinal - 1,
+        handoffs_so_far: handoffsSoFar(work),
+        handoff_limit: (await lifted(access, work).catch(() => false)) ? 'none' : HANDOFF_LIMIT,
         sessions: told.map(number => ({
           session: number,
           began_at: at.get(number) ?? null,

@@ -3,6 +3,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import {
+  deriveSessionOperation,
   segmentOf,
   type ModelViewBasis,
   type SessionCommand,
@@ -16,6 +17,7 @@ import type {
   JournalCommitResult,
 } from '../journal-commit.ts'
 import type { PublishedBatch } from '../journal/index.ts'
+import { heldAtLimit, type HandoffsLifted } from './handoff-standing.ts'
 import { projectionCommand } from './model-projection-commit.ts'
 import {
   openContextScope,
@@ -51,6 +53,7 @@ const stepTell = (prepared: Preparation): Told => (prepared.kind === 'ready' ? n
 export type StepOpening<P> = Readonly<{
   reminders?: ModelReminders<P> | undefined
   directory?: StepDirectory<P> | undefined
+  handoffsLifted?: HandoffsLifted<P> | undefined
 }>
 
 export type ModelTellingPorts<P, B extends Book> = StepOpening<P> &
@@ -75,9 +78,35 @@ const failed = (failure: Failure): Extract<Told, { kind: 'answer' }> => ({
 const down = (diagnostic: string) =>
   failed({ kind: 'unavailable', owner: 'session-log-journal', diagnostic })
 
+async function tellLimit<P, B extends Book>(
+  ports: ModelTellingPorts<P, B>,
+  commit: ReturnType<typeof createModelTellingSteps<P, B>>['commit'],
+  at: Readonly<{ book: B; domain: DomainRef; principal: P; snapshot: WorkSnapshot }>,
+): Promise<void> {
+  const { book, domain, principal, snapshot } = at
+  const { tenant, session } = book
+  if (snapshot.limitTold === true) return
+  if (!(await heldAtLimit(snapshot, { tenant, session, principal }, ports.handoffsLifted))) return
+  const ordinal = segmentOf(snapshot)
+  const operation = deriveSessionOperation({ kind: 'handoff-limit', session, ordinal })
+  const input = { tenant, session, operation }
+  const outcome = await commit(book, domain, { kind: 'noteHandoffLimit', input })
+  const told = reminderOutcome(outcome, 'the word on the handoff limit')
+  if (typeof told !== 'string')
+    ports.fault?.(`the handoff limit is not told yet: ${JSON.stringify(told)}`)
+}
+
+const compacts = ({ commands }: Scratch): boolean =>
+  commands.some(item => item.kind === 'commitDerived' && item.input.value.kind === 'compaction')
+
 export function createModelTelling<P, B extends Book>(ports: ModelTellingPorts<P, B>) {
   const { reminders } = ports
   const { commit, submitGuidance, refresh } = createModelTellingSteps(ports)
+
+  function forgetScope(book: B, snapshot: WorkSnapshot | null): void {
+    const scope = snapshot && openContextScope({ ...book, snapshot })
+    if (scope !== null) reminders?.forget({ tenant: book.tenant, scope })
+  }
 
   async function prepareTell(
     book: B,
@@ -125,6 +154,15 @@ export function createModelTelling<P, B extends Book>(ports: ModelTellingPorts<P
     const submit = prepared.ok.modelView === undefined ? commit : submitGuidance
     const settled = reminderOutcome(await submit(book, domain, command, prepared.ok.advance))
     return typeof settled === 'string' ? { kind: 'again' } : failed(settled)
+  }
+
+  async function tellAnew(book: B, domain: DomainRef, principal: P): Promise<Told> {
+    const fresh = await ports.read(book, domain)
+    if ('failure' in fresh) return failed(fresh.failure)
+    return (
+      (await refresh(book, domain, principal, fresh.ok, 'compaction')) ??
+      stepTell(await prepareTell(book, domain, principal, fresh.ok))
+    )
   }
 
   return {
@@ -189,26 +227,15 @@ export function createModelTelling<P, B extends Book>(ports: ModelTellingPorts<P
       scratch: Scratch,
       outcome: JournalCommitResult,
     ): Promise<void> {
-      const compacted = scratch.commands.some(
-        item => item.kind === 'commitDerived' && item.input.value.kind === 'compaction',
-      )
-      if (reminders === undefined || !compacted || outcome.kind === 'refused') return
-      const before =
-        scratch.snapshot === null
-          ? null
-          : openContextScope({
-              tenant: book.tenant,
-              session: book.session,
-              snapshot: scratch.snapshot,
-            })
-      if (before !== null) reminders.forget({ tenant: book.tenant, scope: before })
+      if (!compacts(scratch) || outcome.kind === 'refused') return
+      const { snapshot } = scratch
+      const principal = principalOf<P>(write)
+      if (outcome.kind === 'committed' && snapshot !== null)
+        await tellLimit(ports, commit, { book, domain, principal, snapshot })
+      if (reminders === undefined) return
+      forgetScope(book, snapshot)
       if (outcome.kind !== 'committed') return
-      const fresh = await ports.read(book, domain)
-      const told =
-        'failure' in fresh
-          ? failed(fresh.failure)
-          : ((await refresh(book, domain, principalOf<P>(write), fresh.ok, 'compaction')) ??
-            stepTell(await prepareTell(book, domain, principalOf<P>(write), fresh.ok)))
+      const told = await tellAnew(book, domain, principal)
       // The original compaction remains committed. Resolving the next model view retries the repair.
       if (told?.kind === 'answer')
         ports.fault?.(
