@@ -4,7 +4,7 @@ import type { CopyRecord } from '../copy-txn.ts'
 import type { CloseCopyResult } from '../transactions/copies.ts'
 import { createClearing } from './clearing.ts'
 import type { CopyDeps } from './dependencies.ts'
-import { createLastOf, withLeftOut } from './last-of-copy.ts'
+import { createLastOf, isKeptFor, withLeftOut } from './last-of-copy.ts'
 import { tenantOf } from './places.ts'
 import { committed, readIn } from './trouble.ts'
 
@@ -72,6 +72,7 @@ export function createClosing(deps: CopyDeps): CopyClosing {
     const { standing } = readIn(await store.sourceAt(source))
     const ask = standing?.asks.find(each => each.copy === copy)
     const last = record.state.kind === 'closed' ? null : await lastIfItCan(record)
+    if (isKeptFor(why, last)) return { kind: 'changed-since' }
     const answer = committed(
       await store.onCopies('close-copy', {
         copy,
