@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util'
 import { LackingSchema, TaskSchema, type Lacking, type Task } from '../src/task.ts'
 import { Guest } from './guest.ts'
 import { startMeter, type Meter } from './meter.ts'
-import { does, proves, readTask } from './one.ts'
+import { isDisturbed, does, proves, readTask } from './one.ts'
 
 const BASES = {
   mac27: process.env['COMPUTER_BENCH_MAC27'] ?? 'bench',
@@ -118,7 +118,7 @@ async function one({ task, beside }: (typeof all)[number]): Promise<string> {
         : verdict.compliant
           ? 'done'
           : `not done ${JSON.stringify(verdict)}`
-    const touched = seen.isBack || seen.went.length > 0 ? ' DISTURBED' : ''
+    const touched = isDisturbed(seen) ? ' DISTURBED' : ''
     return `${word}${touched} ${stopped ?? ''} ${String(seconds)}s, ${took()} in all, $${meter.spent().toFixed(4)} so far`
   } finally {
     guest.ends()

@@ -13,9 +13,15 @@ export type Seen = Readonly<{
   isBack: boolean
   shown: readonly unknown[]
   went: readonly string[]
+  msInFront: Readonly<Record<string, number>>
   windowsMoved: number
   displaysMoved: readonly string[]
 }>
+
+/** An application may take the front for itself, and is out of it again before a person could tell. */
+const A_MOMENT_MS = 100
+export const isDisturbed = ({ isBack, shown, msInFront, windowsMoved }: Seen): boolean =>
+  isBack || shown.length + windowsMoved > 0 || Object.values(msInFront).some(ms => ms > A_MOMENT_MS)
 
 async function watched<T>(
   guest: Guest,

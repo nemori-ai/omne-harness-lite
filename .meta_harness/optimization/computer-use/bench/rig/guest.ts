@@ -16,6 +16,9 @@ function ended(at: ChildProcess): Promise<Pick<Ran, 'status' | 'err'>> {
   return new Promise(done => at.once('close', status => done({ status, err })))
 }
 
+/** After the login a program of the system has the front and keeps it. Whoever sits down has the Finder there. */
+const DESKTOP_IS_THERE = `pgrep -x Dock && osascript -l JavaScript -e 'ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationsWithBundleIdentifier("com.apple.finder").firstObject.activateWithOptions(0)' && sleep 0.5 && lsappinfo info "$(lsappinfo front)" | grep -q 'bundleID="com.apple.finder"'`
+
 export class Guest {
   readonly name: string
   #isUp = false
@@ -45,7 +48,7 @@ export class Guest {
     for (let looks = 0; looks < 240; looks += 1) {
       if (machine.exitCode !== null)
         throw new Error(`the guest ended with ${String(machine.exitCode)}`)
-      if ((await this.run('pgrep -x Dock && pgrep -x Finder', { seconds: 10 })).status === 0) return
+      if ((await this.run(DESKTOP_IS_THERE, { seconds: 10 })).status === 0) return
       await sleep(1_000)
     }
     throw new Error('nobody was logged in after four minutes')
