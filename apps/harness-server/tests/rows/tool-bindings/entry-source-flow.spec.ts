@@ -18,6 +18,7 @@ import {
   recoveryOf,
   settled,
   toolsCall as tools,
+  UNHURRIED_MS,
 } from '../../support/tools-flow.ts'
 import {
   answerCard,
@@ -80,6 +81,7 @@ function withProbeRule() {
 const options = (script: ReturnType<typeof scripted>['script']) => ({
   script,
   permission: 'auto_permission',
+  toolsAttemptMs: UNHURRIED_MS,
   addedRows: [PROBE_ROW],
   rowConfig: {
     governance: { categoryGates: [PROBE_TEMPLATE] },

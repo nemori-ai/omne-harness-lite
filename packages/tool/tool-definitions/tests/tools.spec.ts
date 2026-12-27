@@ -556,6 +556,31 @@ describe('Tools complete author', () => {
     },
   )
 
+  it.each([
+    [
+      'suspended',
+      true,
+      /待你决定.*Tell the person it waits\. What comes of it reaches you as a system reminder/u,
+    ],
+    ['suspended', undefined, /待你决定.*Tell the person it waits, and read it again later\.$/u],
+    ['waiting', true, /The target goes on\. What comes of it reaches you as a system reminder/u],
+    ['background', undefined, /completion\. Ending observation does not stop the target\.$/u],
+    ['commit-unknown', true, /completion\. Ending observation does not stop the target\.$/u],
+  ] as const)(
+    'a pending answer (%s, told %s) says that the outcome comes by itself only when it does',
+    async (reason, told, note) => {
+      const answer = { kind: 'pending', reason, reference, parent } as const
+      const reply = value(
+        await call(
+          'execute',
+          { name: 'Files', command: 'read', arguments: { path: '/a' } },
+          capability({ execute: async () => (told ? { ...answer, told } : answer) }),
+        ),
+      )
+      expect(JSON.parse(textOf(reply)).note).toMatch(note)
+    },
+  )
+
   it('keeps association unknown recoverable at the original parent slot', async () => {
     const reply = value(
       await call(

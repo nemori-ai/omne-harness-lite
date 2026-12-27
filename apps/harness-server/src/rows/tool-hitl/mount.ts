@@ -11,6 +11,7 @@ import { localityKey, type Locality } from '../../locality/index.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { mountDecisionRoute } from '../tool-runtime/decision-routes.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { callsOnSlots, callStandingsHere } from './call-standing.ts'
 import { createToolHitlBridge, TOOL_HITL_OWNER } from './bridge.ts'
 import { toolHitlHolder } from './holder.ts'
 import { createToolHitlHost } from './host.ts'
@@ -26,18 +27,26 @@ export function mountToolHitl(
 ): void {
   const tool = toolRuntimeHolder(ctx)
   const hitl = toolHitlHolder(ctx)
+  const calls = callsOnSlots(
+    ctx,
+    callStandingsHere(options.storage, () => ctx.get(slotDomainLookupKey, false) ?? undefined),
+    currentInstanceHost(ctx),
+  )
   const host = createToolHitlHost({
     ...options,
     owners: {
       sessions: () => ctx.get(sessionDomainLookupKey, false) ?? undefined,
-      slots: () => ctx.get(slotDomainLookupKey, false) ?? undefined,
+      calls: calls.standing,
     },
     verifier: () => tool.verifier(),
     standing: () => tool.standing(),
     reservations: () => hitl.reservations(),
     now: () => instantTextOf(ctx, 'tool-hitl'),
     custody: () => ctx.get(settingsSecretCustodyKey, false) ?? undefined,
-    decided: wakeOnDecision(currentInstanceHost(ctx), text => ctx.logger('tool-hitl').warn(text)),
+    decided: wakeOnDecision(
+      () => calls,
+      text => ctx.logger('tool-hitl').warn(text),
+    ),
   })
   const readWork = sessionWorkReaderOf(ctx)
   const bridge = createToolHitlBridge({

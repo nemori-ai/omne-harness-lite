@@ -42,8 +42,8 @@ import {
 } from '../../r9/support.ts'
 import { entriesOf, readHistoryPage, savedClients } from '../../support/protocol-clients.ts'
 import { connectable, until } from '../../support/listening.ts'
-import { EVERY_TOOL } from '../../support/release-tree.ts'
-import { createToolsRecovery } from '../../support/tools-flow.ts'
+import { EVERY_TOOL, withToolsAttempt } from '../../support/release-tree.ts'
+import { createToolsRecovery, UNHURRIED_MS } from '../../support/tools-flow.ts'
 
 const release: unknown = JSON.parse(
   readFileSync(new URL('../../../config/serve.distribution.json', import.meta.url), 'utf8'),
@@ -208,12 +208,15 @@ async function withTree<T>(
   const finished = runServe({
     distribution: release,
     operator: withHistoryKinds(
-      operatorLayer({
-        storageRoot: dir.storageRoot,
-        port,
-        modelRoute: gateway.url,
-        exaEndpoint: exa.url,
-      }),
+      withToolsAttempt(
+        operatorLayer({
+          storageRoot: dir.storageRoot,
+          port,
+          modelRoute: gateway.url,
+          exaEndpoint: exa.url,
+        }),
+        UNHURRIED_MS,
+      ),
     ),
     plugins: { ...cordis },
     stateRoot: dir.stateRoot,

@@ -27,6 +27,7 @@ import {
   DRB_COMPONENT,
   LIVE_COMPONENT,
   MODEL_TOOLS_COMPONENT,
+  TOOL_OUTCOMES_COMPONENT,
   WORKSPACE_COMPONENT,
   NOTIFICATION_COMPONENT,
   SCHEDULE_COMPONENT,
@@ -59,6 +60,7 @@ export const ENTRY_COMPONENTS = Object.freeze({
   notification: NOTIFICATION_COMPONENT,
   drb: DRB_COMPONENT,
   modelTools: MODEL_TOOLS_COMPONENT,
+  toolOutcomes: TOOL_OUTCOMES_COMPONENT,
   workspace: WORKSPACE_COMPONENT,
   live: LIVE_COMPONENT,
   browser: BROWSER_COMPONENT,
@@ -84,6 +86,7 @@ type EntryPrincipals = Readonly<{
   notificationActor: SystemPrincipal
   drbActor: SystemPrincipal
   modelToolsActor: SystemPrincipal
+  toolOutcomesActor: SystemPrincipal
   workspaceActor: SystemPrincipal
   liveActor: SystemPrincipal
   browserActor: SystemPrincipal
@@ -120,6 +123,7 @@ function createEntryPrincipals(): EntryPrincipals {
     notificationActor: issueSystem(issuer, ENTRY_COMPONENTS.notification),
     drbActor: issueSystem(issuer, ENTRY_COMPONENTS.drb),
     modelToolsActor: issueSystem(issuer, ENTRY_COMPONENTS.modelTools),
+    toolOutcomesActor: issueSystem(issuer, ENTRY_COMPONENTS.toolOutcomes),
     workspaceActor: issueSystem(issuer, ENTRY_COMPONENTS.workspace),
     liveActor: issueSystem(issuer, ENTRY_COMPONENTS.live),
     browserActor: issueSystem(issuer, ENTRY_COMPONENTS.browser),
@@ -329,6 +333,10 @@ export const sessionPrincipals: EntryObjectModule = {
 
 export function modelToolsPrincipalOf(env: EntryEnv): SystemPrincipal {
   return principalsOf(env).modelToolsActor
+}
+
+export function toolOutcomesPrincipalOf(env: EntryEnv): SystemPrincipal {
+  return principalsOf(env).toolOutcomesActor
 }
 
 export function workspacePrincipalOf(env: EntryEnv): SystemPrincipal {

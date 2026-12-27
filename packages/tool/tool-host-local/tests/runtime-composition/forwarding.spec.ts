@@ -46,6 +46,24 @@ it('forwards through the real executor binding at resource concurrency one and r
   }
 })
 
+it('a target that ends after its parent answered is told once, and only then the delivery of its result is over', async () => {
+  const world = await fixture(async () => 'came later', undefined, 2, true)
+  try {
+    const parent = accepted(await world.api.invoke(world.forwardInvocation('late')))
+    await world.settledState(parent)
+    const [answer] = world.forwarded
+    if (answer?.kind !== 'pending') throw new Error(JSON.stringify(answer))
+    expect(answer.told).toBe(true)
+    await world.settledState(answer.reference)
+    await expect.poll(() => world.plugins.diagnostics().executor?.knownCalls).toBe(0)
+    expect(world.outcomes).toHaveLength(1)
+    expect(world.outcomes[0]).toMatchObject({ principal: 'alice', wake: true })
+    expect(world.outcomes[0]!.text).toContain('came later')
+  } finally {
+    await world.close()
+  }
+})
+
 it('reports unavailable at host capacity one without running a target effect', async () => {
   const world = await fixture(undefined, undefined, 1, true)
   try {
