@@ -173,6 +173,12 @@ describe('a control on the line of a call (C14)', () => {
     })
     await settle()
     expect(document.querySelectorAll('.omne-process-note')).toHaveLength(0)
+    const second = screen.getAllByRole('button', { name: '这个调用' })[1]!
+    fireEvent.pointerDown(second, { button: 0, ctrlKey: false })
+    fireEvent.click(await screen.findByRole('menuitem', { name: '停掉这个调用' }))
+    expect((await fake.next('stop-call')).body).toMatchObject({
+      producer: { kind: 'tool', call: 'ref_2' },
+    })
   })
 })
 

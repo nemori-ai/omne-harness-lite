@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import {
   checkedWords,
   filesWords,
+  rawOfStop,
   reworkWords,
   shortNames,
   stageStanding,
@@ -129,6 +130,16 @@ describe('why a line stopped', () => {
     expect(stopWords(why, 'shop')).toBe(words)
     expect(words).not.toMatch(ENGLISH)
   })
+})
+
+it('how a round failed is kept as it was said, whatever it begins with', () => {
+  const why = { kind: 'round-failed', reason: 'timed-out: 5' } as const
+  expect(stopWords(why, 'shop')).toBe('这一轮失败了')
+  expect(rawOfStop(why)).toBe('timed-out: 5')
+  expect(rawOfStop({ ...why, reason: '' })).toBeNull()
+  const rework = { kind: 'check-failed', command: 'x', brief: null, said: 'not ok 7' } as const
+  expect(rawOfStop({ kind: 'given-up', rework })).toBe('not ok 7')
+  expect(rawOfStop({ kind: 'given-up', rework: { ...rework, said: '' } })).toBeNull()
 })
 
 describe('where a line is', () => {
