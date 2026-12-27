@@ -96,6 +96,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .computer-window [role='tab'] > .computer-window-of {
+    flex-shrink: 4;
+  }
   .computer-window-of {
     margin: 0;
     color: var(--omne-ink-faint);
