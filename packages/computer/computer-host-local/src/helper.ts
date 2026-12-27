@@ -248,10 +248,9 @@ export class Helper {
   private ready(server: ReturnType<typeof createServer>, token: string): Promise<Line> {
     const { readyMs = 15_000, log } = this.options
     return new Promise((resolve, reject) => {
-      const came = new Set<Socket>()
       const late = setTimeout(() => {
-        // Half of one is none: another is started next, and there is never a second beside it.
-        for (const socket of came) socket.destroy()
+        accepted?.line.end('only half of it came')
+        pictures?.destroy()
         reject(new HelperLost('it did not come'))
       }, readyMs)
       let accepted: Accepted | undefined
@@ -274,7 +273,6 @@ export class Helper {
         this.hears({ kind: 'lost' })
       }
       server.on('connection', socket => {
-        came.add(socket)
         const line = new Line(socket, { ...this.options, gone })
         const end = (because: string) => {
           const mine = pictures === socket ? accepted?.line : line

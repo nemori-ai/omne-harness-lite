@@ -7,7 +7,8 @@ export type Keeping = Readonly<{
   sent: string
 }>
 export type KeepingEvent =
-  Readonly<{ kind: 'want'; row: string }> | Readonly<{ kind: 'wrote'; well: boolean } | { kind: 'again' }>
+  | Readonly<{ kind: 'want'; row: string }>
+  | Readonly<{ kind: 'wrote'; well: boolean } | { kind: 'again' }>
 export type KeepingEffect = Readonly<{ do: 'write'; row: string } | { do: 'wait' }>
 type Step = Readonly<{ state: Keeping; effect: KeepingEffect | null }>
 

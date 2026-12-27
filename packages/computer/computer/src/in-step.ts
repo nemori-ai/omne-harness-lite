@@ -26,10 +26,7 @@ export class InStep<Value> {
   private readonly timers: Timers
   private isOver = false
 
-  constructor(
-    write: (name: string, value: Value | null) => Promise<boolean>,
-    timers: Timers,
-  ) {
+  constructor(write: (name: string, value: Value | null) => Promise<boolean>, timers: Timers) {
     this.write = write
     this.timers = timers
   }

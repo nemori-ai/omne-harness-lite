@@ -19,7 +19,6 @@ export type AppLockDeps = Readonly<{
 type Lock = {
   readonly name: string
   owed: readonly string[]
-  /** When the last key has gone by of what it cut. */
   readonly over: Promise<unknown>
   going: Promise<void> | undefined
 }
