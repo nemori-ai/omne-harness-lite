@@ -28,8 +28,7 @@ import { UNAVAILABLE, UNSETTLED, called, modesOf, read, sessionId, workOf } from
 const NO_MOMENT = 'the spawn has no moment to fork its session at'
 const NO_PLACE = 'the dispatch does not say where its session works'
 
-/** Where the session of a spawn starts from: the dispatching session at the moment its dispatch fixed.
- * Null: the dispatch is a spawn and holds no such moment. The other modes start from nothing. */
+/** Where the session of a spawn starts from: the dispatching session at the moment its dispatch fixed; null when it holds none. */
 function forkOf(dispatch: SessionToCreate['dispatch']): Pick<SessionCreation, 'fork'> | null {
   if (dispatch.mode !== 'spawn') return {}
   const point = dispatch.context === null ? null : parseForkPoint(dispatch.context)
