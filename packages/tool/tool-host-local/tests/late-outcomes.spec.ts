@@ -4,6 +4,7 @@ import {
   decodeToolOperationId,
   encodeToolInvocationRef,
   type ToolDelivery,
+  type ToolTerminal,
 } from '@omne-harness/tool-contract'
 import {
   decodeToolDeliveryId,
@@ -246,6 +247,78 @@ describe('what comes of a forwarded call goes one way: its parent brings it back
     expect(await f.push()).toMatchObject({ failure: { kind: 'unavailable' } })
     expect(f.sighted()).toBe(false)
     expect(f.told).toEqual([])
+  })
+})
+
+describe('an asker that ended without its answer leaves with the last step of its own delivery', () => {
+  const ended = async (terminal: ToolTerminal) => {
+    const f = await lateFixture()
+    await f.parentIs(RUNNING)
+    const { tenant, call, request } = f.parent
+    const farewell = () => f.source.releaseReceivedCopies({ tenant, call, request, terminal })
+    return { ...f, farewell, ends: () => f.parentIs({ phase: 'settled', terminal }) }
+  }
+
+  it('an outcome saved while it still waited is told then, and again until it is heard', async () => {
+    const f = await ended(lost)
+    ok(await f.push())
+    expect(f.told).toEqual([])
+    await f.ends()
+    f.teller.answers = [false]
+    expect(await f.farewell()).toBe('unavailable')
+    expect(await f.farewell()).toBe('released')
+    expect(f.told).toMatchObject([{ wake: true }, { wake: true }])
+    expect(f.told[1]!.request).toBe(f.told[0]!.request)
+    ok(await f.push())
+    expect(f.told).toHaveLength(2)
+  })
+
+  it.each([
+    [false, false],
+    [true, true],
+  ])('stopped, with the target answered %s: what it left wakes %s', async (isAnswered, wake) => {
+    const f = await ended(control)
+    if (isAnswered) await f.answered()
+    ok(await f.push())
+    await f.ends()
+    expect(await f.farewell()).toBe('released')
+    expect(f.told).toMatchObject([{ wake }])
+  })
+
+  it('with nothing saved yet it leaves its mark; that it was stopped holds after its own records are gone', async () => {
+    const f = await ended(control)
+    await f.ends()
+    expect(await f.farewell()).toBe('released')
+    expect(await f.marked()).toBe(true)
+    f.deleteParent()
+    ok(await f.push())
+    expect(f.told).toMatchObject([{ wake: false }])
+  })
+
+  it('a mark that cannot be written keeps the step owed', async () => {
+    const f = await ended(lost)
+    f.arm('unavailable')
+    expect(await f.farewell()).toBe('unavailable')
+    expect(await f.farewell()).toBe('released')
+  })
+
+  it('one that answered, and one with nobody to tell, write and tell nothing', async () => {
+    const f = await ended({ kind: 'completed' })
+    expect(await f.farewell()).toBe('released')
+    const g = await ended(lost)
+    g.teller.present = false
+    ok(await g.push())
+    expect(await g.farewell()).toBe('released')
+    expect([await f.marked(), await g.marked()]).toEqual([false, false])
+    expect([...f.told, ...g.told]).toEqual([])
+  })
+
+  it('one that never forwarded anything has nothing to leave', async () => {
+    const f = await forwardingFixture({ durableDeclaration: true })
+    const source = createLocalInvocationSource({ ...f.input, outcomes: () => async () => true })
+    const { tenant, call, request } = f.parent
+    const given = { tenant, call, request, terminal: lost }
+    expect(await source.releaseReceivedCopies(given)).toBe('released')
   })
 })
 

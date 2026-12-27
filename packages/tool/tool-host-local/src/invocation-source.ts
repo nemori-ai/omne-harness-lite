@@ -27,6 +27,7 @@ import type {
   ToolAvailabilityReference,
   ToolPlacement,
   ToolResultReceiver,
+  ToolTerminal,
 } from '@omne-harness/tool-contract'
 import type {
   CallAccess,
@@ -143,7 +144,8 @@ export type LocalInvocationSource<P, B extends ContentBlock = ContentBlock> = Re
       Readonly<{ admission: ToolOperationId; request: FixedToolRequest }>,
   ): Reply<{ principal: PrincipalJson }>
   releaseReceivedCopies(
-    input: Omit<CallAccess<P>, 'principal'> & Readonly<{ request: FixedToolRequest }>,
+    input: Omit<CallAccess<P>, 'principal'> &
+      Readonly<{ request: FixedToolRequest; terminal?: ToolTerminal }>,
   ): Promise<'released' | 'unavailable'>
   /** What the tool a request names declares of where it may run; nothing when it declares none or cannot be read. */
   placementOf(
