@@ -285,3 +285,45 @@ esac
     }
   },
 )
+
+describe('two that lay one out for the same place at once', () => {
+  const laidBeside = async (checkpoint: CheckpointId, directory: string, token: string) => {
+    const beside = here.checkpoints.besideOf(directory, token)
+    done(await here.checkpoints.lay({ checkpoint, directory: beside, of: here.source }))
+    return beside
+  }
+
+  it('leave one working copy, that of whoever was there last, and none once it is taken down', async () => {
+    const checkpoint = await recordShop()
+    const directory = join(here.copyAt('fee'), 'shop')
+    const [first, second] = [
+      await laidBeside(checkpoint, directory, 'one'),
+      await laidBeside(checkpoint, directory, 'two'),
+    ]
+    done(await here.checkpoints.moveIn({ beside: first, directory }))
+    const seen = { ...done(await here.checkpoints.standingAt(directory)), beside: [] }
+    const comes = async () => {
+      while (done(await here.checkpoints.moveIn({ beside: second, directory })).kind !== 'moved');
+    }
+    await Promise.all([comes(), here.checkpoints.takeDown(directory, seen)])
+    expect(await worktrees()).toHaveLength(2)
+    expect((await git(directory, 'rev-parse', '--show-toplevel')).trim()).toContain('shop')
+    done(await here.checkpoints.takeDown(directory))
+    expect(await worktrees()).toHaveLength(1)
+  })
+
+  it('are both forgotten though the first one went without a word', async () => {
+    const checkpoint = await recordShop()
+    const directory = join(here.copyAt('fee'), 'shop')
+    const [first, second] = [
+      await laidBeside(checkpoint, directory, 'one'),
+      await laidBeside(checkpoint, directory, 'two'),
+    ]
+    done(await here.checkpoints.moveIn({ beside: first, directory }))
+    await rm(directory, { recursive: true })
+    done(await here.checkpoints.moveIn({ beside: second, directory }))
+    expect(await worktrees()).toHaveLength(3)
+    done(await here.checkpoints.takeDown(directory))
+    expect(await worktrees()).toHaveLength(1)
+  })
+})

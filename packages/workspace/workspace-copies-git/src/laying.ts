@@ -12,7 +12,7 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises'
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type {
   CheckpointId,
   CopyLaid,
@@ -37,7 +37,8 @@ import { takingTurnsBy } from './taking-turns.ts'
 /** Written before the directory is registered and taken away after it no longer is: an old one without its directory is of a copy given up while the repository was away. */
 type Registration = Readonly<{ of: string; common: string; identity: string; directory: string }>
 
-const LOCK = ['--lock', '--reason', 'an isolated copy of omne: it is taken away there']
+const OURS = 'an isolated copy of omne: it is taken away there'
+const LOCK = ['--lock', '--reason', OURS]
 
 /** Git reads every registration of a repository to write one, and fails on one that is half written. */
 const registering = takingTurnsBy()
@@ -231,6 +232,32 @@ export async function standingAt(copiesDirectory: string, directory: string): Pr
   }
 }
 
+/** What a repository keeps of one of its working copies, as that one names it. */
+async function adminOf(directory: string): Promise<string | null> {
+  const text = await readFile(join(directory, '.git'), 'utf8').catch(() => null)
+  const [, admin] = /^gitdir: (.+?)\n?$/u.exec(text ?? '') ?? []
+  return admin === undefined ? null : resolve(directory, admin)
+}
+
+/** Git finds a working copy by its place alone, and where two were at one place it finds neither. */
+async function forget(admin: string, place: string): Promise<void> {
+  const at = await readFile(join(admin, 'gitdir'), 'utf8').catch(() => null)
+  if (at === null || resolve(admin, at.trim()) !== join(place, '.git')) return
+  const why = await readFile(join(admin, 'locked'), 'utf8').catch(() => '')
+  if (why.trim() !== OURS || basename(dirname(admin)) !== 'worktrees') return
+  await rm(admin, { recursive: true, force: true, maxRetries: 3 })
+}
+
+async function inTurn(admin: string, work: () => Promise<void>): Promise<void> {
+  const common = await stat(dirname(dirname(admin)), { bigint: true }).catch(missing)
+  if (common !== null) await registering(`${common.dev}:${common.ino}`, work)
+}
+
+async function forgetAllAt(common: string, place: string): Promise<void> {
+  const all = join(common, 'worktrees')
+  for (const name of (await readdir(all).catch(missing)) ?? []) await forget(join(all, name), place)
+}
+
 async function unregister(
   repository: PrivateRepository,
   copiesDirectory: string,
@@ -254,8 +281,9 @@ async function unregister(
     const listed = lines(stdout).flatMap(line =>
       line.startsWith('worktree ') ? [line.slice(9)] : [],
     )
-    for (const each of listed.filter(place => places.has(place)))
-      await repository.theirs(of, ['worktree', 'remove', '--force', '--force', each])
+    for (const each of new Set(listed.filter(place => places.has(place))))
+      if (listed.filter(place => place === each).length > 1) await forgetAllAt(theirs.common, each)
+      else await repository.theirs(of, ['worktree', 'remove', '--force', '--force', each])
   })
   for (const each of gone) await rm(each.note, { force: true })
   return 'none'
@@ -273,6 +301,7 @@ export async function takeDown(
   const parent = dirname(directory)
   const going = `${GOING}${randomUUID()}`
   const isThere = await identityOf(directory)
+  const admin = isThere !== null && isThere === identity ? await adminOf(directory) : null
   if (isThere !== null && isThere === identity) await rename(directory, join(parent, going))
   for (const name of new Set([...beside, going]))
     await rm(join(parent, name), { recursive: true, force: true, maxRetries: 3 })
@@ -281,7 +310,10 @@ export async function takeDown(
     .filter(name => name.startsWith(COMING))
     .map(name => join(parent, name, basename(directory)))
   for (const each of left) await unregister(repository, copiesDirectory, each)
-  if ((await identityOf(directory)) !== null) return { kind: 'taken-down', registration: 'none' }
+  if ((await identityOf(directory)) !== null) {
+    if (admin !== null) await inTurn(admin, () => forget(admin, directory))
+    return { kind: 'taken-down', registration: 'none' }
+  }
   return {
     kind: 'taken-down',
     registration: await unregister(repository, copiesDirectory, directory),
