@@ -80,7 +80,7 @@ export function applyEvent(txn: DispatchTxn, command: EventCommand): EventResult
 
 export type DeliveryCommand = Readonly<{
   id: DispatchId
-  handed: Extract<Delivery, { kind: 'pending' }>
+  handed: Dispatch['state']
   delivery: Exclude<Delivery, { kind: 'pending' }>
   at: Instant
 }>

@@ -23,7 +23,7 @@ import { SERVICES_SILENT, completed, reachFrom, silent, unsettled } from './resu
 
 /** What the call ends with when its wait is closed before the outcome came. */
 export const DISPATCH_CLOSED_RESULT =
-  'The dispatch is still in progress: this call stopped waiting, the dispatched work did not stop. Its report will come to this session later as a reminder. Read it with the command show, or take it back with withdraw.'
+  'The dispatch is still in progress: this call stopped waiting, the dispatched work did not stop. Its report, or a word that there is none, will come to this session later as a reminder. Read it with the command show, or take it back with withdraw.'
 
 const STATE_MAX_BYTES = 256
 const stateSchema = z.strictObject({ dispatch: dispatchIdSchema })
@@ -47,7 +47,7 @@ const responseSchema = z.strictObject({
   failure: z.strictObject({ cause: z.string(), detail: z.string() }).nullable(),
   expectation: z.string().nullable(),
   shaped: z.boolean(),
-  stop: z.string().nullable(),
+  unstarted: z.string().nullable(),
   interrupted: z
     .strictObject({ by: z.string(), done: z.array(z.string()), stopped: z.array(z.string()) })
     .nullable(),
@@ -100,21 +100,17 @@ function unreportedText({ dispatch, session, state, failure, copies }: Ended): s
 }
 
 /** What was taken back before its session was known to be there. */
-function unstartedText({ dispatch, stop }: Ended): string | null {
+function unstartedText({ dispatch, unstarted }: Ended): string | null {
   const taken = `the dispatch ${dispatch} was taken back`
-  if (stop === 'not-needed')
+  if (unstarted === 'not-needed')
     return `${taken} before its session was made. Nothing of the work was done.`
-  if (stop === 'start-not-known')
+  if (unstarted === 'start-not-known')
     return `${taken}, and it is not known whether its session was made before: asked for ten minutes, it could not be told. It is asked further, and the session is stopped if it is there. Do not take it that nothing was done: read how it stands with Agents show of ${dispatch}.`
   return null
 }
 
-const NOTES_WHILE_OPEN: Partial<Readonly<Record<Ended['state'], string>>> = {
-  accepted:
-    'Asked for ten minutes, it could not be told whether the session of this work was made. It is asked further, and the work goes on once it is made: do not dispatch it again. Its report or its failure then comes to this session as a reminder. Read how it stands with Agents show, or take it back with Agents withdraw.',
-  started:
-    'The session of this work is made, and it goes on there: do not dispatch it again. Its report or its failure comes to this session as a reminder.',
-}
+const NOT_KNOWN =
+  'Asked for ten minutes, it could not be told whether the session of this work was made. It is asked further, and the work goes on once it is made: do not dispatch it again. Its report, or a word that there is none, then comes to this session as a reminder; a handoff that is made gives no report. Read how it stands with Agents show, or take it back with Agents withdraw.'
 
 const encoder = new TextEncoder()
 const ORIGINS = {
@@ -148,8 +144,7 @@ function copiesOf({ copies }: Ended) {
 function resultOf(command: CommandRef, outcome: Ended) {
   const { dispatch, session, state, report, interrupted } = outcome
   if (state === 'handed-off') return completed(command, { dispatch, session, state, note: HANDED })
-  const open = NOTES_WHILE_OPEN[state]
-  if (open !== undefined) return completed(command, { dispatch, session, state, note: open })
+  if (state === 'accepted') return completed(command, { dispatch, session, state, note: NOT_KNOWN })
   if (state === 'reported' && report !== null)
     return completed(command, {
       dispatch,

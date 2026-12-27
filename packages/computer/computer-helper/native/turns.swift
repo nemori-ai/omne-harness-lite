@@ -84,8 +84,7 @@ final class Turn: @unchecked Sendable {
   }
   /// The characters that an input method offers lie where menus do, and are none.
   private static func isMethod(_ pid: pid_t) -> Bool {
-    var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
-    return proc_pidpath(pid, &path, UInt32(path.count)) > 0 && String(cString: path).contains("/Input Methods/")
+    program(of: pid)?.contains("/Input Methods/") ?? false
   }
   /// Whether the person writes now, where they may choose characters by an input method. The system hands the keyboard to
   /// whatever is dragged from, with no way round it: a word that is being chosen meanwhile comes to nothing, and so does going

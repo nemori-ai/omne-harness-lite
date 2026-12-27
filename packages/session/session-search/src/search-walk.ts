@@ -47,8 +47,8 @@ function hitOf(walk: Walk, row: CandidateRow, judged: Judged): SearchHit | null 
   if (cover !== undefined && BigInt(judged.revision) > cover) return null
   if (judged.match === null) return null
   const { session, position } = row
-  const { kind, snippet } = judged.match
-  return { session, position, kind, at: timeOf(row.doc), snippet }
+  const { kind, segment, snippet } = judged.match
+  return { session, segment, position, kind, at: timeOf(row.doc), snippet }
 }
 
 async function judgeBatch(walk: Walk, batch: readonly CandidateRow[]): Promise<WalkEnd | null> {

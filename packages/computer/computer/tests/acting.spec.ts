@@ -152,7 +152,7 @@ describe('a batch of steps', () => {
   it.each([
     ['disabled', 'c', 'disabled'],
     ['is no field', 'b', 'unfit'],
-    ['is for a password', 'p', 'unfit'],
+    ['is for a password', 'p', 'secret'],
     ['is not there', 'z', 'stale'],
   ])('sends nothing to an element that %s', async (_, at, why) => {
     const { hands, open, act } = world()
@@ -298,7 +298,7 @@ describe('a password', () => {
     )
     const ref = await open()
     const step: ActStep = { do: 'press', key, held }
-    expect(valueOf(await act(ref, [step])).steps).toEqual([{ end: 'refused', why: 'unfit' }])
+    expect(valueOf(await act(ref, [step])).steps).toEqual([{ end: 'refused', why: 'secret' }])
     expect(hands.did).toEqual([])
     expect(valueOf(await act(ref, [{ ...step, key: 'return', held: [] }])).steps).toEqual([
       { end: 'sent' },

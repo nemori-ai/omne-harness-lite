@@ -21,7 +21,7 @@ import {
 import { modelCallOf } from './support.ts'
 
 const HELD = 'models-held-prompt'
-const LATE = 'ended after the call stopped waiting'
+const LATE = 'ended after its call stopped waiting'
 
 // Each new user message `start: models <mark> <model>` runs one program that asks that model one held question.
 const programs = toolCallsByRequest(({ last }) => {

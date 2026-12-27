@@ -18,7 +18,7 @@ description: Tactics for getting work done in the applications of the person's o
 1. The outline of `open`. It is often enough to act.
 2. `find` with one or two words that stand in the window, with `role` when many match.
 3. `read` with `scope` on the one part you need. Follow `cursor` while it matters.
-4. `shot`, when the structure says `reading=none`, when the application only draws what you need (cells, a canvas, a chart), or when it matters how something looks. Give `scope` to enlarge a part.
+4. `shot`, when the structure says `reading=none`, when the application only draws what you need (cells, a canvas, a chart), or when it matters how something looks. Give `scope` to enlarge one element, or `region` to enlarge a part of the last picture: small letters, a small target. Places then count from the corner of that new picture.
 
 Do not take a picture to learn what a reference already tells you. What is not in the window now is not in a picture either: scroll, or read on.
 
@@ -33,16 +33,19 @@ Do not take a picture to learn what a reference already tells you. What is not i
 | A command on some text | `select`, then `menu` | drag over the text |
 | What a right click brings up, or the menu of a button | `menu` with `on` and the path in that menu; a wrong name answers with what is there | a click that only opens it |
 | What shows only under the pointer, such as a button in a row | `hover` on the row and ask for a picture, then `click` it by its place in that picture | saying it is not there |
+| A line, a shape, a signature | `drag` with `via`, one stroke through all its places | many short drags |
+| A long press, or a key kept down | `click` or `press` with `seconds` | the same click again |
+| What a step brings up only later | `wait` with the words that will stand there, or until "still", and then the next step in the same `act` | a new call to look, and another |
 | Another thing an element can do | `action`; a wrong name answers with those there are | a guess at its name |
 | Something far down | `scroll` with `on` alone | many pages one by one |
-| A place that has no reference | `[x, y]` in the last picture of that window | a guess from an older picture |
+| What has no reference, or was refused or came to nothing by it | `[x, y]` in the last picture of that window | a guess from an older picture |
 
 `set` and `scroll` do nothing when it is so already, so they are safe to say again.
 
 ## 4. Cut the work into batches
 
 - One `act` for the steps that belong together: all fields of a form, the choices beside them, the button at the end if it can be undone.
-- End the batch before a step whose result you need to see: a new window, a sheet, a list that is filtered again, anything that moves the elements you point at next.
+- End the batch before a step whose result you need to read before you can choose the next one: a new window, a sheet, a list that is filtered again, anything that moves the elements you point at next. Where you know already what comes and what to do then, put a `wait` for it in between and go on; when it does not come, the rest is not done.
 - End it before what cannot be undone: sending, paying, deleting, overwriting, publishing. Look at what is about to happen, and ask the person where they have not said it already.
 - In a grid that is only drawn, go by the keyboard: click one cell in a picture, then `press` the arrow keys, tab or return. A place in a picture is stale once the grid has scrolled.
 - Different applications can be worked in at the same time; two batches in one application wait for each other.
@@ -63,15 +66,18 @@ A reference is good for one look. After a sheet, a new window or a long list tha
 
 What it says tells what to do next. Do that, not the same call again. On top of it:
 
-- No quiet way: this step would take the person's screen. Take another step to the same end: `menu`, `press`, `set` or `action` in place of a click or a drag.
+- No quiet way, or an element that does not take a step: one way was not open, and the task is still yours. Go down this list yourself, and stop at the first that works:
+  1. Another step to the same end by reference: `menu`, `press`, `set` or `action`.
+  2. By sight. The answer brings a picture and says where the element is in it: `click` it by that `[x, y]`, then `press` the keys or `fill` there. Take a `shot` after it and compare.
+  3. Only when both came to nothing, say what you tried and what you saw, or hand the window over.
 - The person is at work in that application: do other work and come back.
 - The person has the window, or stopped you there: it is theirs now. Do not look for a way round, not in another window either. Finish what does not need it, and say what is left.
 - An application that is never looked at, or only looked at: a rule. Tell the person what there is to do.
-- Nothing works after two different ways: say so with what you saw. Do not try a third at random.
+- Nothing works by reference and nothing by sight: say so with what you saw. Do not try the same again at random.
 
 ## 7. Hand a window over well
 
-Use `handoff` for what only the person can do: a password, a fingerprint, a box of the system, a check that a human is there, a last confirmation they want to give themselves.
+Use `handoff` for what only the person can do, not for what was hard: a password, a fingerprint, a box of the system, a check that a human is there, a last confirmation they want to give themselves.
 
 - First bring the window to the very place: the right page, the field in view, all you can fill in filled in.
 - Say in one sentence, in their language, what to do and what to leave to you. "Enter the code from your phone and press Continue; I go on from there."

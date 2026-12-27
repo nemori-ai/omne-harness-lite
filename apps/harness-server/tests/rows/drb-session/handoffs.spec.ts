@@ -48,6 +48,7 @@ function world() {
   const fate: { answer: InputFate | 'denied' | 'unavailable' | 'throws' } = { answer: 'denied' }
   const away = { failure: { kind: 'unavailable', owner: 'session', diagnostic: 'away' } } as const
   const work = createWorkPort({
+    callOf: () => null,
     read: async ({ tenant, session }) =>
       live.session ? (ofTenant(tenant).get(session) ?? 'none') : 'unavailable',
     async accept(request) {

@@ -142,7 +142,7 @@ describe('what counts for an answer of the application', () => {
     paper!.elements = [{ ...seen('p', 'password field', 'Key', '[password]'), states: ['focused'] }]
     const window = await its.open()
     expect((await its.press(window, 's', ['cmd'])).steps).toEqual([{ end: 'sent' }])
-    expect((await its.press(window, 'v', ['cmd'])).steps).toMatchObject([{ why: 'unfit' }])
+    expect((await its.press(window, 'v', ['cmd'])).steps).toMatchObject([{ why: 'secret' }])
   })
 })
 

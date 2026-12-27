@@ -53,6 +53,7 @@ it('declares all Shell commands and explains platform, background and terminal s
 it('sends the model to its tool for files in what every request carries, not only in help it has to ask for', () => {
   const { description } = value(createShellAuthor(shellFixture().config)).facts
   expect(description).toMatch(/When a tool for files is among yours, .*not with cat, sed/u)
+  expect(description).toMatch(/One step over many files at once, .* are for commands\./u)
 })
 
 it('states the four lifetime rules in help, one phrase per rule', async () => {

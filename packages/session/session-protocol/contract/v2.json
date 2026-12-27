@@ -30,11 +30,12 @@
     "28": "sha256:078e37ebd89c9971366bcf4e3cc9186fa21d07bc92072f13bd3cfda49630927a",
     "29": "sha256:1cca4bde89f076825f3f0b608026d650ec808a35e2624b0d9b28aa7c8637b179",
     "30": "sha256:10ef492b424b2e6f1d375e90ec1854e634f68e91fd634605cb6cb7fc85f55315",
-    "31": "sha256:9e164431371e265c3354eba992f6e4ad4f7d5f3cc28cd369ce7671cc7208ad1e"
+    "31": "sha256:9e164431371e265c3354eba992f6e4ad4f7d5f3cc28cd369ce7671cc7208ad1e",
+    "32": "sha256:0f53f31698fe3ecb3fc694f5b7197815eccfec53c127db2ad66159de3f374e9b"
   },
   "major": 2,
   "name": "session",
-  "revision": 31,
+  "revision": 32,
   "rules": {
     "observations": {
       "observe-session": {
@@ -4861,6 +4862,13 @@
                 ]
               }
             },
+            "segment": {
+              "optional": true,
+              "rule": {
+                "kind": "positive-integer"
+              },
+              "since": 32
+            },
             "sessions": {
               "optional": true,
               "rule": {
@@ -4974,6 +4982,13 @@
                         "rule": {
                           "kind": "text"
                         }
+                      },
+                      "segment": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "positive-integer"
+                        },
+                        "since": 32
                       },
                       "session": {
                         "rule": {

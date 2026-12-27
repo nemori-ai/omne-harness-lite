@@ -86,6 +86,7 @@ export function world({ describe = describeRun, reminder, sinceTheLast }: Readin
     state.work = readsAfterWaits.shift() ?? state.work
   }
   const port = createWorkPort({
+    callOf: () => null,
     async read({ session }) {
       const found = state.works.get(session) ?? state.work
       if (found.kind !== 'read') return 'unavailable'

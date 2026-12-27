@@ -30,6 +30,7 @@ import {
 } from '../src/background-outcome.ts'
 import { decodeEntry, encodeEntry, type SessionEntry } from '../src/entries.ts'
 import { backgroundedControls, settledControls } from '../src/call-control.ts'
+import { namedText } from '../src/stop-reminder.ts'
 import { projectSessionEntries } from '../src/entries-interpretation.ts'
 import { reduce } from '../src/reduce.ts'
 import {
@@ -85,6 +86,25 @@ describe('a backgrounded call: the placeholder', () => {
     expect(await commitEntries(c, observation(c, 'p', 0, [[stray]]))).toMatchObject({
       failure: { kind: 'invalid' },
     })
+  })
+})
+
+describe('the opening of an outcome', () => {
+  it('names the session the call was started in when that is not the one it comes back to', () => {
+    const { ordinal, label, source } = CALL_FIELDS
+    const record = {
+      consumption: 'c-1' as ConsumptionId,
+      producer,
+      ordinal,
+      startedIn: 2,
+      label,
+      source,
+    }
+    const said = (current: number) => (namedText('msg_1', record, current) as { text: string }).text
+    expect(said(2)).toBe('This is background call b1 (Shell execute: build).')
+    expect(said(4)).toBe(
+      `${said(2)} It was started in session 2 of this conversation, which you do not have in your context: Sessions search finds what was said then, with this conversation in sessions and session_number 2.`,
+    )
   })
 })
 

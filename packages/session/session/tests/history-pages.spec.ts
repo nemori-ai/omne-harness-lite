@@ -89,6 +89,26 @@ const page = async (h: Harness, kinds: readonly string[]): Promise<HistoryPage> 
     'history.begin',
   )
 
+it('a read of one session of the thread, or with the prefix, reaches the store as it was asked', async () => {
+  const h = await created()
+  const read = (more: object) =>
+    h.faces('reader').history.begin({
+      ...h.access(),
+      kinds: [],
+      from: null,
+      direction: 'forward',
+      pageBytes: 1_000_000,
+      ...more,
+    } as never)
+  const whole = succeeded(await read({}), 'whole').entries
+  expect(succeeded(await read({ segment: 1 }), 'the first').entries).toEqual(whole)
+  expect(await read({ segment: 2 })).toMatchObject({ failure: { field: 'segment' } })
+  expect(await read({ inherited: true, from: whole[0]!.id })).toMatchObject({
+    failure: { field: 'inherited' },
+  })
+  expect(await read({ from: whole[0]!.id })).toHaveProperty('ok')
+})
+
 describe('history pages give the payload of the full form', () => {
   it('a page without the session.created entry expands the initial session.adoption from the snapshot, read once through the same view', async () => {
     const h = await created()

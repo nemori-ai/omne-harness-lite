@@ -1,0 +1,58 @@
+/** @module-tag slow */
+// Slow, and only by `pnpm run own-screen` in computer-testbed: what hangs on a window and takes its keys, one that its
+// application draws and the one to save in, which a program of the system draws.
+import { randomUUID } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { BOXES } from '@omne-harness/computer-testbed/apps'
+import { MAY_ADD_A_SCREEN, trialLog } from '@omne-harness/computer-testbed/outside'
+import { expect, it } from 'vitest'
+import { A_MOMENT_MS, longestInFront, trials, UNSEEN } from './own.ts'
+
+const log = trialLog('boxes')
+
+it(
+  'writes in what hangs on a window, also where the system draws it, and keeps what is there',
+  { skip: !MAY_ADD_A_SCREEN, timeout: 120_000 },
+  async () => {
+    log.forget()
+    const name = randomUUID().slice(0, 8)
+    const { came, seen, person } = await trials(
+      [BOXES.name],
+      async ({ agent, noted }) => {
+        const own = await agent('boxes', BOXES.name)
+        const does = (what: string, opener: string, how: () => Promise<unknown>) =>
+          noted(what, async () => {
+            await own.press(opener)
+            await sleep(1_500)
+            await how()
+            await sleep(1_000)
+            return log.lines().at(-1)
+          })
+        const writes = async (text: string, finish: 'stay' | 'enter') => {
+          const on = await own.ref(/text field [^\n]*?ref=(\S+)[^\n]* focused/u)
+          return own.act({ do: 'fill', on, text, where: 'all', finish })
+        }
+        await does('own', 'Rename', () => writes('plum', 'enter'))
+        await does('system', 'Store', async () => {
+          await writes(`${name}.txt`, 'stay')
+          await own.act({ do: 'press', key: 'return', held: [] })
+        })
+        await does('letters', 'Store', async () => {
+          await own.act({ do: 'press', key: 'a', held: ['cmd'] })
+          await own.act(...[...name].map(key => ({ do: 'press', key, held: [] }) as const))
+          await own.press('Save')
+          // There is one of that name: asked on a sheet of its own.
+          await sleep(1_000)
+          await own.press('Replace')
+        })
+      },
+      { typist: true },
+    )
+    const kept = expect.stringMatching(new RegExp(`^kept .*/${name}\\.txt$`, 'u'))
+    expect(came).toEqual({ own: 'named plum', system: kept, letters: kept })
+    expect(log.lines().filter(line => line.startsWith('kept'))).toHaveLength(2)
+    expect(person).toMatchObject({ lost: 0 })
+    expect(seen).toMatchObject(UNSEEN)
+    expect(longestInFront(seen)).toBeLessThan(A_MOMENT_MS)
+  },
+)

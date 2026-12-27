@@ -100,6 +100,7 @@ export function threadWorld(pageSize = 4) {
     } as never)
   }
   const port = createWorkPort({
+    callOf: () => null,
     read: async () => snapshot(),
     async accept({ operation, value }) {
       if (!taken.has(operation)) said('system_reminder', textOf(value))

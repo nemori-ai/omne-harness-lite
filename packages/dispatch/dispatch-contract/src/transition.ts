@@ -85,7 +85,7 @@ const to = (
 
 const PENDING = Object.freeze({ kind: 'pending' as const })
 const AFTER_WORD = Object.freeze({ kind: 'pending' as const, isAfterWord: true as const })
-const due = ({ delivery }: Dispatch) => (delivery === null ? PENDING : AFTER_WORD)
+const due = ({ delivery }: Dispatch) => (delivery?.kind === 'delivered' ? AFTER_WORD : PENDING)
 
 type Ended = Readonly<{ landing?: Landing }>
 const landingOf = ({ landing }: Ended) => (landing === undefined ? {} : { landing })
@@ -123,13 +123,15 @@ const NO_NODES: InterruptedNodes = Object.freeze({ done: [], stopped: [] })
 const interruptedBy = ({ mode }: Dispatch, by: Interrupter, nodes: InterruptedNodes | null) =>
   mode === 'workflow' ? { interrupted: { by, nodes } } : {}
 
-const withdrawn = (dispatch: Dispatch, at: Instant, by: Interrupter): Transition =>
-  to(dispatch, at, {
+const withdrawn = (dispatch: Dispatch, at: Instant, by: Interrupter): Transition => {
+  const kept = by === 'carrier' && dispatch.delivery !== null ? due(dispatch) : dispatch.delivery
+  return to(dispatch, at, {
     state: 'withdrawn',
     stop: 'requested',
     ...interruptedBy(dispatch, by, null),
-    delivery: dispatch.delivery ?? (isToldWhenStopped(dispatch) ? null : PENDING),
+    delivery: kept ?? (isToldWhenStopped(dispatch) ? null : PENDING),
   })
+}
 
 /** Its session is asked for once its copies are laid, and from then on it may be there without this being known. */
 const withdrawnUnstarted = (dispatch: Dispatch, at: Instant, by: Interrupter): Transition =>
@@ -186,11 +188,16 @@ const copiesLaid: Row<'copies-laid'> = {
   'handed-off': unreachable,
 }
 
+/** The wait takes what the dispatch has come to when it reads it, so the word gets its place before anything else can be told. */
+const hasWordToPlace = ({ delivery }: Dispatch): boolean => delivery?.kind === 'pending'
+
 const sessionCreated: Row<'session-created'> = {
-  accepted: (dispatch, _event, at) =>
-    dispatch.mode === 'handoff'
-      ? to(dispatch, at, { state: 'handed-off', delivery: due(dispatch) })
-      : to(dispatch, at, { state: 'started' }),
+  accepted: (dispatch, _event, at) => {
+    if (hasWordToPlace(dispatch)) return UNCHANGED
+    return dispatch.mode === 'handoff'
+      ? to(dispatch, at, { state: 'handed-off', delivery: dispatch.delivery ?? PENDING })
+      : to(dispatch, at, { state: 'started' })
+  },
   started: recalled,
   reported: unreachable,
   failed: unchanged,
@@ -201,13 +208,15 @@ const sessionCreated: Row<'session-created'> = {
 
 const sessionFailed: Row<'session-failed'> = {
   accepted: (dispatch, { cause = 'session-not-created' as const, detail }, at) =>
-    to(dispatch, at, {
-      state: 'failed',
-      failure: { cause, detail },
-      ...dropped(dispatch),
-      delivery: due(dispatch),
-      notice: cause === 'copies-not-laid' ? null : 'pending',
-    }),
+    hasWordToPlace(dispatch)
+      ? UNCHANGED
+      : to(dispatch, at, {
+          state: 'failed',
+          failure: { cause, detail },
+          ...dropped(dispatch),
+          delivery: due(dispatch),
+          notice: cause === 'copies-not-laid' ? null : 'pending',
+        }),
   started: unreachable,
   reported: unreachable,
   failed: recalled,

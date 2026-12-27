@@ -45,13 +45,20 @@ function callText(record: BackgroundCallRecord): string {
   return intent === null ? action : `${action}: ${intent}`
 }
 
-/** The block that opens a background outcome: which call it is, by short id, tool and intent; id ends `/named`. */
-export function namedText(message: string, record: BackgroundCallRecord): Block {
+/** Which call something is about, the way every reminder of it opens. */
+export const callOpening = (record: BackgroundCallRecord): string =>
+  `This is background call ${shortCallId(record.ordinal)} (${callText(record)}).`
+
+const startedBefore = ({ startedIn }: BackgroundCallRecord): string =>
+  ` It was started in session ${startedIn} of this conversation, which you do not have in your context: Sessions search finds what was said then, with this conversation in sessions and session_number ${startedIn}.`
+
+/** The block that opens a background outcome: which call it is, and the session it was started in when that is not `current`; id ends `/named`. */
+export function namedText(message: string, record: BackgroundCallRecord, current: number): Block {
   return {
     kind: 'text',
     id: `blk_${digestOf(['named', message, record.consumption]).slice(0, 32)}/named`,
     visibility: VISIBLE,
-    text: `This is background call ${shortCallId(record.ordinal)} (${callText(record)}).`,
+    text: `${callOpening(record)}${record.startedIn === current ? '' : startedBefore(record)}`,
   } as Block
 }
 

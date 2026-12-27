@@ -98,6 +98,17 @@ private final class Desk: NSObject, NSApplicationDelegate {
   func application(_: NSApplication, open files: [URL]) {
     for file in files where !papers.contains(where: { $0.file == file }) { papers.append(Paper(file)) }
   }
+  func applicationDidUnhide(_: Notification) {
+    guard Bundle.main.bundleIdentifier!.hasSuffix(".eager") else { return }
+    says("shown", nil)
+    // The system lets nothing to the front that shows no window, and one that takes itself for active does not ask again.
+    for after in [0.05, 6] {
+      DispatchQueue.main.asyncAfter(deadline: .now() + after) {
+        says("forward", nil)
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: NSWorkspace.OpenConfiguration())
+      }
+    }
+  }
   @objc private func save() { papers.first { $0.window.isKeyWindow }?.saveDocument(nil) }
 }
 private let desk = Desk()

@@ -1,5 +1,6 @@
 import {
   deliveryDue,
+  isAfterWord,
   isOpen,
   landingText,
   noticeDue,
@@ -10,6 +11,7 @@ import {
   type Delivery,
   type Dispatch,
   type DispatchEvent,
+  type DispatchFailure,
   type DispatchId,
   type Landing,
   type ReportSent,
@@ -20,7 +22,7 @@ import { reportInputOf } from './identity.ts'
 import type { IsolationPorts } from './copies-port.ts'
 import { endOf, laidFor, landingOf } from './isolating.ts'
 import type { Clock, DispatchReports } from './ports.ts'
-import type { DispatchSessions, InputFate, SessionRow } from './session-port.ts'
+import type { DispatchSessions, InputFate, InputToSend, SessionRow } from './session-port.ts'
 import type { ReportWaits, WaitOutcome } from './wait-port.ts'
 import type { DispatchStore } from './store.ts'
 
@@ -61,11 +63,37 @@ function workOf(fate: InputFate): WorkNow {
 
 const CREATED: DispatchEvent = { kind: 'session-created' }
 const NEVER_MADE: DispatchEvent = { kind: 'session-failed', detail: 'its session was never made' }
-const failureText = ({ failure }: Dispatch): string =>
-  `There is no report, for the work failed: ${failure?.cause}: ${failure?.detail}`
 const ARCHIVED: DispatchEvent = { kind: 'dispatcher-archived' }
 const NOT_KNOWN: DispatchEvent = { kind: 'start-still-not-known' }
 const UNTOLD_FOR_MS = 10 * 60_000
+
+const nodesOf = (nodes: readonly string[]) => (nodes.length === 0 ? 'none' : nodes.join(', '))
+const cancelledItself = ({ interrupted }: Dispatch): DispatchFailure | null =>
+  interrupted === null
+    ? null
+    : {
+        cause: 'run-cancelled',
+        detail: `it was cancelled in its own session. Nodes that finished: ${nodesOf(interrupted.nodes?.done ?? [])}. Nodes stopped: ${nodesOf(interrupted.nodes?.stopped ?? [])}`,
+      }
+
+function inputToDispatcher(dispatch: Dispatch): InputToSend {
+  const { id, report, call, landing } = dispatch
+  const failure = dispatch.failure ?? cancelledItself(dispatch)
+  return {
+    to: dispatch.dispatcher,
+    input: reportInputOf(id),
+    source: 'dispatch.report',
+    text: [
+      ...(report === null ? [] : [report.text]),
+      ...(landing === null ? [] : [landingText(landing)]),
+    ].join('\n\n'),
+    call,
+    ...(failure === null ? {} : { failure }),
+    from: { session: dispatch.session, agent: dispatch.agent },
+    dispatch: id,
+  }
+}
+
 export const there = (row: SessionRow | null): row is SessionRow => row !== null && !row.archived
 const mayRun = (dispatch: Dispatch): boolean => isOpen(dispatch) || stopDue(dispatch)
 
@@ -103,9 +131,10 @@ export function createAdvance(deps: AdvanceDependencies) {
   const apply = (dispatch: Dispatch, event: DispatchEvent) =>
     store.apply(dispatch.tenant, { of: { id: dispatch.id }, event, at: clock.now() })
 
-  type Pending = Extract<Delivery, { kind: 'pending' }>
-  const record = (dispatch: Dispatch, handed: Pending, delivery: Exclude<Delivery, Pending>) =>
-    store.recordDelivery(dispatch.tenant, { id: dispatch.id, handed, delivery, at: clock.now() })
+  const record = (
+    { tenant, id, state }: Dispatch,
+    delivery: Exclude<Delivery, { kind: 'pending' }>,
+  ) => store.recordDelivery(tenant, { id, handed: state, delivery, at: clock.now() })
 
   const ports = () => isolation?.() ?? null
 
@@ -149,29 +178,20 @@ export function createAdvance(deps: AdvanceDependencies) {
     return event === null ? undefined : apply(dispatch, event)
   }
 
-  async function sendReport(dispatch: Dispatch): Promise<ReportSent> {
-    const { landing, report } = dispatch
-    const said = report?.text ?? failureText(dispatch)
-    const answer = await sessions.send(dispatch.tenant, {
-      to: dispatch.dispatcher,
-      input: reportInputOf(dispatch.id),
-      source: 'dispatch.report',
-      text: [said, ...(landing === null ? [] : [landingText(landing)])].join('\n\n'),
-      from: { session: dispatch.session, agent: dispatch.agent },
-      dispatch: dispatch.id,
-    })
+  async function sendOutcome(dispatch: Dispatch): Promise<ReportSent> {
+    const answer = await sessions.send(dispatch.tenant, inputToDispatcher(dispatch))
     if (answer.kind === 'sent') return 'arrived'
     return answer.kind === 'refused' && answer.reason !== 'media-unreadable' ? 'gone' : 'unknown'
   }
 
   /** An outcome goes to the wait; only when Tool answers that the wait is closed is it sent to the work. */
   async function handOver(dispatch: Dispatch): Promise<unknown> {
-    const wait = await waits.hand(dispatch.tenant, dispatch, outcomeOf(dispatch))
+    const wait = isAfterWord(dispatch)
+      ? 'closed'
+      : await waits.hand(dispatch.tenant, dispatch, outcomeOf(dispatch))
     const first = settleWait(dispatch, wait)
-    const step = first.kind === 'send-input' ? settleSend(await sendReport(dispatch)) : first
-    const { delivery: handed } = dispatch
-    if (step.kind !== 'record' || handed?.kind !== 'pending') return undefined
-    return record(dispatch, handed, step.delivery)
+    const step = first.kind === 'send-input' ? settleSend(await sendOutcome(dispatch)) : first
+    return step.kind === 'record' ? record(dispatch, step.delivery) : undefined
   }
 
   async function nodesStopped({ mode, tenant, session }: Dispatch): Promise<boolean> {
@@ -216,8 +236,8 @@ export function createAdvance(deps: AdvanceDependencies) {
   }
 
   async function stepOf(dispatch: Dispatch): Promise<unknown> {
-    if (isOpen(dispatch) && deliveryDue(dispatch)) await handOver(dispatch)
-    if (dispatch.state === 'accepted') return create(dispatch)
+    if (dispatch.state === 'accepted')
+      return deliveryDue(dispatch) ? handOver(dispatch) : create(dispatch)
     if (dispatch.state === 'started') return follow(dispatch)
     if (dispatch.isolation?.copies.kind === 'dropping') await drop(dispatch)
     if (noticeDue(dispatch)) await tell(dispatch)

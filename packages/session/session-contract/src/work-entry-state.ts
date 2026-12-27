@@ -7,7 +7,7 @@ import type { SessionCallWait } from './call-values.ts'
 import type { ControlProgress, WorkSnapshot } from './values.ts'
 import type { SessionWorkEntryIndex, SessionControlEntryReferences } from './work-entry-values.ts'
 import { inSegment } from './segment.ts'
-import { missingAt, nonempty, unavailableAt, unique } from './session-validation.ts'
+import { equalValue, missingAt, nonempty, unavailableAt, unique } from './session-validation.ts'
 
 export function unsettled(control: ControlProgress): boolean {
   return (
@@ -30,6 +30,11 @@ function selectedWait(index: SessionWorkEntryIndex, wait: SessionCallWait) {
   }
 }
 
+// A stop of a backgrounded call is on its way between Session and Tool: no node waits for what comes of it.
+const stopsInBackground = ({ backgroundCalls = [] }: WorkSnapshot, { target }: ControlProgress) =>
+  target.kind === 'producer' &&
+  backgroundCalls.some(({ producer }) => equalValue(producer, target.producer))
+
 /** The entries a compaction of the current session keeps: those of an earlier one are not in its context. */
 export function requiredWorkEntries(snapshot: WorkSnapshot): readonly EntryId[] {
   const waits = (snapshot.callWaits ?? []).filter(wait =>
@@ -42,7 +47,9 @@ export function requiredWorkEntries(snapshot: WorkSnapshot): readonly EntryId[] 
     snapshot.callRegistrations?.some(call => call.registration.kind === 'tool-intent')
   )
     missingAt('workEntryIndex.originalWaiting')
-  const controls = snapshot.controls.filter(unsettled)
+  const controls = snapshot.controls.filter(
+    control => unsettled(control) && !stopsInBackground(snapshot, control),
+  )
   if (waits.length === 0 && controls.length === 0) return []
   const index = snapshot.workEntryIndex
   if (index === undefined) unavailableAt('workEntryIndex')

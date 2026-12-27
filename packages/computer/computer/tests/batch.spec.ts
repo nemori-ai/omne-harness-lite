@@ -35,6 +35,14 @@ describe('how far a batch of steps came', () => {
       { do: 'end', ends: ['done', 'done', 'done'], why: null },
     ])
   })
+  it('looks for what came of a step whatever it was, and goes on by what it saw', () => {
+    const looking = { onUnseen: true, unseenIsFine: true, looks: true } as const
+    const waits = batchOf([pressing, looking, pressing])
+    const { effects } = run(waits, [begin, said(0, 'sent'), said(1, 'done')])
+    expect(effects.map(effect => ('step' in effect ? effect.step : effect.do))).toEqual([0, 1, 2])
+    const late = run(waits, [begin, said(0, 'sent'), said(1, 'refused')])
+    expect(late.last).toEqual({ do: 'end', ends: ['sent', 'refused', 'not-done'], why: 'refused' })
+  })
   it('goes on writing when nobody saw an effect, but presses nothing on the strength of it', () => {
     const { effects } = run(three, [begin, said(0, 'sent'), said(1, 'sent')])
     expect(effects.at(1)).toEqual({ do: 'ask', step: 1 })

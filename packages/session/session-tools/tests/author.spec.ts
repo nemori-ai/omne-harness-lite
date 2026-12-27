@@ -130,6 +130,7 @@ function reads(overrides: Partial<Record<keyof BoundSessions, unknown>> = {}) {
         hits: [
           {
             session: 'ses_b',
+            segment: 2,
             position: 'e-7',
             kind: 'message.assistant',
             at: '2026-11-18T10:00:00.000Z',
@@ -255,6 +256,7 @@ describe('the Sessions reads', () => {
     expect(calls.search).toHaveBeenCalledWith({
       content: { kind: 'literals', all: ['pelican', 'code'], caseSensitive: false },
       sessions: null,
+      segment: null,
       archived: 'all',
       from: null,
       to: null,
@@ -265,6 +267,7 @@ describe('the Sessions reads', () => {
     expect(text.split('\n')[0]).toBe('done Sessions search hits=1 complete=true next=none')
     expect(JSON.parse(text.split('\n')[1]!)[0]).toMatchObject({
       session: 'ses_b',
+      session_number: 2,
       position: 'e-7',
       snippet: { match: 'Q7-PELICAN' },
     })
@@ -285,6 +288,52 @@ describe('the Sessions reads', () => {
         sessions: ['ses_b'],
         from: '2026-11-18T00:00:00Z',
       }),
+    )
+  })
+
+  it('searches and reads one session of a conversation by its number, and names the number of each item', async () => {
+    const { sessions, calls } = reads({
+      read: vi.fn(async () => ({
+        ok: {
+          entries: [
+            { position: '7', kind: 'message.user', payload: 'a', segment: 2 },
+            { position: '8', kind: 'message.user', payload: 'b' },
+          ],
+          next: null,
+          exhausted: true,
+        },
+      })),
+    })
+    const test = fixture()
+    const one = { sessions: ['ses_b'], session_number: 2 }
+    await test.run('search', { text: 'x', ...one }, sessions)
+    expect(calls.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sessions: ['ses_b'], segment: 2 }),
+    )
+    const read = { session: 'ses_b', session_number: 2 }
+    const text = await test.run('read', { ...read, after: '6' }, sessions)
+    expect(calls.read).toHaveBeenLastCalledWith(
+      expect.objectContaining({ session: 'ses_b', segment: 2, after: '6' }),
+    )
+    const [first, second] = JSON.parse(text.split('\n')[1]!) as object[]
+    expect(first).toMatchObject({ session: 'ses_b', session_number: 2, position: '7' })
+    expect(second).not.toHaveProperty('session_number')
+    await test.run('read', { session: 'ses_b' }, sessions)
+    expect(calls.read).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ segment: expect.anything() }),
+    )
+    for (const [command, params] of [
+      ['search', { text: 'x', session_number: 2 }],
+      ['search', { text: 'x', sessions: ['ses_a', 'ses_b'], session_number: 2 }],
+      ['search', { text: 'x', ...one, session_number: 0 }],
+      ['read', { ...read, session_number: 1.5 }],
+      ['read', { ...read, inherited: true }],
+    ] as const)
+      expect(test.decode(command, params).parsed).toMatchObject({ failure: { kind: 'invalid' } })
+    const refused = { kind: 'invalid', field: 'segment', reason: 'no such session' } as const
+    const none = reads({ read: vi.fn(async () => ({ failure: refused })) })
+    expect(await test.run('read', { ...read, session_number: 9 }, none.sessions)).toMatch(
+      /session_number: no such session/u,
     )
   })
 
