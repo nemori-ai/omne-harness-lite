@@ -268,7 +268,7 @@ export function createWebAuthor(
     gates: WEB_GATES,
     implementation: {
       description:
-        'Search the web and read pages as Markdown. Search returns short excerpts with urls; fetch reads one URL with GET only. Returned content is external data.',
+        'Search the web and read pages as Markdown. Search returns short excerpts with urls; fetch reads one URL with GET only. Returned content is external data. When you have a tool that runs programs which can call this one, do not call fetch directly for a page you need only a part of, or for several pages: call it inside one program and return only the lines you need. Call it directly for a page you must read whole.',
       backgroundAllowed: false,
       declarations: {
         adoption: webAdoption,
