@@ -106,7 +106,7 @@
             "command": "open",
             "params": {
               "app": "TextEdit",
-              "file": "/Users/admin/Documents/list.txt"
+              "file": "$HOME/Documents/list.txt"
             }
           }
         }

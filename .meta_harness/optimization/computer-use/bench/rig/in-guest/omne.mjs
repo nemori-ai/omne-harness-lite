@@ -34,7 +34,7 @@ const asked = argv => {
 const ended = () => d.history('task').match(/^#\d+ run\.terminal:.*$/gmu) ?? []
 try {
   const script = given.script ?? { steps: [], provider: [{ has: [], lacks: [] }] }
-  writeFileSync(d.file('script.json'), JSON.stringify(script))
+  writeFileSync(d.file('script.json'), JSON.stringify(script).replaceAll('$HOME', homedir()))
   writeFileSync(
     d.file('serve.distribution.json'),
     JSON.stringify(benchDistribution(INSTALL, 1, given.model)),

@@ -1,5 +1,5 @@
 // One guest for one task: made from a base, thrown away after it. Nothing of this machine is shared with it.
-import { spawn, spawnSync } from 'node:child_process'
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -7,6 +7,14 @@ const TART = process.env['COMPUTER_BENCH_TART'] ?? 'tart'
 const tart = (...args: readonly string[]) => spawnSync(TART, args, { encoding: 'utf8' })
 
 export type Ran = Readonly<{ status: number | null; out: string; err: string }>
+
+const NOT_REACHED = 'Failed to connect to the VM using its control socket'
+
+function ended(at: ChildProcess): Promise<Pick<Ran, 'status' | 'err'>> {
+  let err = ''
+  at.stderr!.on('data', chunk => (err += String(chunk)))
+  return new Promise(done => at.once('close', status => done({ status, err })))
+}
 
 export class Guest {
   readonly name: string
@@ -45,19 +53,28 @@ export class Guest {
 
   /** As whoever is logged in there. What takes longer than it may is ended here, and is told by no status. */
   run(script: string, { input = '', seconds = 120 } = {}): Promise<Ran> {
-    return new Promise(done => {
-      const at = spawn(TART, ['exec', '-i', this.name, 'zsh', '-lc', script])
-      let [out, err] = ['', '']
-      at.stdout.on('data', chunk => (out += String(chunk)))
-      at.stderr.on('data', chunk => (err += String(chunk)))
+    return this.#reached(async () => {
+      const at = this.#starts(script)
+      let out = ''
+      at.stdout!.on('data', chunk => (out += String(chunk)))
       const over = setTimeout(() => at.kill('SIGKILL'), seconds * 1_000)
-      at.once('close', status => {
-        clearTimeout(over)
-        done({ status, out, err })
-      })
-      at.stdin.on('error', () => undefined)
-      at.stdin.end(input)
+      at.stdin!.on('error', () => undefined)
+      at.stdin!.end(input)
+      const { status, err } = await ended(at)
+      clearTimeout(over)
+      return { status, out, err }
     })
+  }
+
+  #starts = (script: string) => spawn(TART, ['exec', '-i', this.name, 'zsh', '-lc', script])
+
+  /** Now and then the guest is not reached at first. Then nothing of it was run, and it may be asked again. */
+  async #reached(asks: () => Promise<Ran>): Promise<Ran> {
+    for (let more = 10; ; more -= 1) {
+      const ran = await asks()
+      if (ran.status === 0 || more === 0 || !ran.err.includes(NOT_REACHED)) return ran
+      await sleep(1_000)
+    }
   }
 
   async must(script: string, more?: Parameters<Guest['run']>[1]): Promise<string> {
@@ -71,9 +88,8 @@ export class Guest {
 
   /** `to` is a path in the home of whoever is logged in. */
   put(file: string, to: string): Promise<void> {
-    return this.#streams(`mkdir -p "$(dirname ~/${quoted(to)})" && cat > ~/${quoted(to)}`, at =>
-      createReadStream(file).pipe(at.stdin!),
-    )
+    const script = `mkdir -p "$(dirname ~/${quoted(to)})" && cat > ~/${quoted(to)}`
+    return this.#streams(script, at => createReadStream(file).pipe(at.stdin!))
   }
   takes(script: string, file: string): Promise<void> {
     return this.#streams(script, at => {
@@ -81,16 +97,14 @@ export class Guest {
       at.stdout!.pipe(createWriteStream(file))
     })
   }
-  #streams(script: string, joins: (at: ReturnType<typeof spawn>) => void): Promise<void> {
-    return new Promise((done, fail) => {
-      const at = spawn(TART, ['exec', '-i', this.name, 'zsh', '-lc', script])
-      let err = ''
-      at.stderr.on('data', chunk => (err += String(chunk)))
-      at.once('close', status =>
-        status === 0 ? done() : fail(new Error(err || `ended with ${String(status)}`)),
-      )
+  async #streams(script: string, joins: (at: ChildProcess) => void): Promise<void> {
+    const { status, err } = await this.#reached(async () => {
+      const at = this.#starts(script)
+      at.stdin!.on('error', () => undefined)
       joins(at)
+      return { out: '', ...(await ended(at)) }
     })
+    if (status !== 0) throw new Error(err || `ended with ${String(status)}`)
   }
 
   /** The address of this machine as the guest sees it. */
