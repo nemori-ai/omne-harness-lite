@@ -180,6 +180,7 @@ export class BatchSteps<P, B extends ContentBlock> {
     owed: OutsideCall,
     stance: Stance,
   ): Promise<Step> {
+    if (act.use !== undefined) return this.host.members.settle(read, view, act, owed, stance)
     const standing = await this.host.life.stand(read, view, owed, stance)
     switch (standing.kind) {
       case 'moved':
@@ -486,6 +487,13 @@ export class BatchSteps<P, B extends ContentBlock> {
     act: LoopAct,
     consumption: ConsumptionId,
   ): Promise<Outcome<Fields, Failure>> {
+    const delivery = await this.resultOf(act, consumption)
+    if ('failure' in delivery) return delivery
+    return succeed({ kind: 'result', ...(toolAnswer(delivery.ok) as Fields) })
+  }
+
+  /** What Tool gave for an action whose result came in. */
+  async resultOf(act: LoopAct, consumption: ConsumptionId): Promise<Outcome<Resulted, Failure>> {
     const entry = await this.receivedAs(consumption, 'result')
     if ('failure' in entry) return entry
     const { material: source, ...expected } = entry.ok
@@ -494,11 +502,15 @@ export class BatchSteps<P, B extends ContentBlock> {
     const delivery = readToolDeliveryMaterial(this.host.access, material.ok, expected)
     if (delivery?.kind !== 'result')
       throw new TypeError(`the result of ${act.action} is not readable`)
-    return succeed({ kind: 'result', ...(toolAnswer(delivery) as Fields) })
+    return succeed(delivery)
   }
 }
 
 type Fields = Readonly<{ [key: string]: LoopData }>
+type Resulted = Extract<
+  NonNullable<ReturnType<typeof readToolDeliveryMaterial>>,
+  { kind: 'result' }
+>
 type Told = Readonly<{
   message: Message
   source: MessageAt['source']

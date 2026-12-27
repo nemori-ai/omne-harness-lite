@@ -14,6 +14,7 @@ import {
   type ExtensionInvocationResult,
   type ExtensionOutput,
   type LoopExtensionDeclaration,
+  type MemberAct,
   type Passage,
   type PassageId,
   type AgentPoint,
@@ -140,6 +141,8 @@ function errorOutput(
 export type Concluded =
   | Readonly<{ kind: 'final'; conclusion: Conclusion }>
   | Readonly<{ kind: 'ask'; conclusion: With<'ask'> }>
+  /** Asked for by a trusted member before the end, `after` so many: it is called again once this is done. */
+  | Readonly<{ kind: 'act'; act: MemberAct; after: number }>
   /** The result is not known: the call stays as it is and is invoked again in replay. */
   | Readonly<{ kind: 'unresolved'; diagnostic: string }>
 
@@ -191,6 +194,8 @@ export function concludeCall(
       )
     case 'replayInconsistent':
       return errored('replayInconsistent')
+    case 'act':
+      return errored('bad_output: nothing is done for this extension here')
     case 'notStartedUnavailable':
       if (invocation.mode === 'replay')
         return {

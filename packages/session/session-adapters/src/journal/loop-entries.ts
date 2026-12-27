@@ -90,6 +90,7 @@ function split(entry: LoopRecordEntry): Split {
           }
         : { skeleton: entry, free: null }
     case 'card-opened':
+    case 'member-asked':
     case 'nested-asked':
       return { skeleton: { ...entry, request: null }, free: { data: entry.request } }
     case 'card-answered':
@@ -167,6 +168,7 @@ function join(skeleton: LoopRecordEntry, free: Free): LoopRecordEntry {
         ? { ...skeleton, slot: { kind: 'refused', reason: free.text ?? '' } }
         : skeleton
     case 'card-opened':
+    case 'member-asked':
     case 'nested-asked':
       return { ...skeleton, request: data }
     case 'card-answered':

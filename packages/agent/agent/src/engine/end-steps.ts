@@ -114,7 +114,9 @@ export function causeRecord(execution: string, failure: FixedFailure, call: numb
   return `${execution}/${stepOf(call)}/${reason}`
 }
 
-const owes = (view: LoopRecordView) => loopObligations(view).length > 0
+/** `asking`: the end whose own members may still have a person asked, which is no duty left over from before it. */
+const owes = (view: LoopRecordView, asking: number | null = null) =>
+  loopObligations(view).some(owed => owed.kind !== 'card' || owed.call !== asking)
 const owesBesidesLive = (view: LoopRecordView) =>
   loopObligations(view).some(duty => !view.openLive.includes(duty.call))
 
@@ -170,18 +172,24 @@ export class EndSteps<P, B extends ContentBlock> {
     const { outcome } = candidate
     const vetoable = candidate.kind === 'asked'
     const call = callOf(candidate)
-    const invalidated = await this.invalidated(read, view, call)
+    const asking = candidate.kind === 'asked' ? call : null
+    const invalidated = await this.invalidated(read, view, call, asking)
     if (invalidated !== null) return invalidated
     const live = await this.liveOpen(view, 'end')
     if (live !== null) return live
-    if (owes(view)) return 'idle'
-    if (candidate.kind === 'handoff') return this.end(read, view, candidate, outcome)
+    if (candidate.kind === 'handoff')
+      return owes(view) ? 'idle' : this.end(read, view, candidate, outcome)
     if (vetoable && outcome.kind === 'complete') {
       const waiting = await this.inputWaits(read)
       if (typeof waiting !== 'boolean') return waiting
+      if (waiting) {
+        const left = await this.released(read, view, call)
+        if (left !== null) return left
+      }
       if (waiting) return this.vetoed(read, call, NOT_TAKEN)
       if (this.leftUnanswered(read)) return this.vetoed(read, call, LEFT_UNANSWERED)
     }
+    if (owes(view, asking)) return 'idle'
     const passed = await this.beforeEnd(read, candidate)
     if (typeof passed !== 'object' || !('effect' in passed)) return passed
     const vetoed = vetoable && passed.effect.route === 'vetoed'
@@ -316,14 +324,20 @@ export class EndSteps<P, B extends ContentBlock> {
     await deps.liveCalls?.end({ ...access, call: invocation, operation })
   }
 
+  /** The pass is over before it ended: nobody is asked any more, and nothing of it runs on. */
+  private async released(read: LoopRecordRead, view: LoopRecordView, call: number) {
+    return (await this.invalidated(read, view, call)) ?? this.host.members.release(read, view, call)
+  }
+
   private async invalidated(
     read: LoopRecordRead,
     view: LoopRecordView,
     call: number,
+    asking: number | null = null,
   ): Promise<Step | null> {
     const entries: LoopRecordEntry[] = []
     for (const owed of loopObligations(view)) {
-      if (owed.kind !== 'card') continue
+      if (owed.kind !== 'card' || owed.call === asking) continue
       const left = await this.host.cards.withdraw(read, view, owed.round, 'invalidated')
       if (typeof left !== 'object' || !('answered' in left)) return left
       entries.push({ kind: 'card-closed', round: owed.round, why: 'invalidated' })

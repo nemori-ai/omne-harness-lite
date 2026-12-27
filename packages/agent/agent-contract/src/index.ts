@@ -114,6 +114,8 @@ export {
   loopDetachAction,
   loopLiveAction,
   loopReadAction,
+  memberActAction,
+  memberActPlace,
   stepOfToolAction,
   toolActionOf,
   admissionPassageOf,

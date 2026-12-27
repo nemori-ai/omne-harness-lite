@@ -11,7 +11,7 @@ import type {
   PassageId,
   UtcInstantText,
 } from './identity.ts'
-import type { AgentPoint } from './loop-record.ts'
+import type { AgentPoint, LoopData } from './loop-record.ts'
 import type { CardAnswer, CardRemark, Subject } from './passages.ts'
 
 /** A point a loop definition declares, written <loop>.<point>. */
@@ -51,6 +51,31 @@ export const ACTION_ADMISSION_IMPLEMENTATION: Adoption = Object.freeze({
   digest: 'agent:action-admission/1',
 })
 
+/** One action a trusted member has Agent do for it, under the admission the model's own would have. `key`: how the member knows it again. `judge`: only whether it may be done is asked. `withinMs`: once it runs that long it is taken back. */
+export type MemberAct = Readonly<{
+  key: string
+  use: 'run' | 'judge'
+  tool: string
+  arguments: LoopData
+  withinMs?: number
+}>
+export type MemberActEnd =
+  | Readonly<{ kind: 'allowed' }>
+  | Readonly<{ kind: 'denied'; reason: string }>
+  /** `brief`: the one line it was summed up in. `refused`: the tool answered that it could not do it. */
+  | Readonly<{
+      kind: 'ran'
+      ok: boolean
+      text: string
+      data: LoopData
+      brief: string | null
+      refused?: true
+      withdrawn?: true
+    }>
+  /** Allowed, and no result will come: the tool did not take it, or what it gave cannot be read. */
+  | Readonly<{ kind: 'no-result'; reason: string }>
+export type MemberActed = Readonly<{ act: MemberAct; end: MemberActEnd }>
+
 export type ExtensionInput = Readonly<{
   position: AgentPoint
   dimension?: Dimension
@@ -58,6 +83,8 @@ export type ExtensionInput = Readonly<{
   earlier: readonly Conclusion[]
   execution: AgentExecutionId
   passage: PassageId
+  /** What was done for this member on this passage, in the order it asked; it is asked again once all are. */
+  acted?: readonly MemberActed[]
 }>
 
 /** The object a loop hands a point it declares. */
@@ -196,6 +223,8 @@ export type ExtensionInvocationResult =
   | Readonly<{ kind: 'notStartedUnavailable' }>
   | Readonly<{ kind: 'replayInconsistent' }>
   | Readonly<{ kind: 'controlUnavailable' }>
+  /** Only of a trusted system member before the end: this is to be done before it concludes. */
+  | Readonly<{ kind: 'act'; act: MemberAct }>
   | InvocationUnresolved
 export interface LoopExtensionImplementation {
   readonly implementation: Adoption

@@ -291,6 +291,7 @@ const SETTLES_CANCEL: Settles = {
   judged: false,
   'nested-asked': false,
   'nested-judged': false,
+  'member-asked': false,
   sent: false,
   said: false,
   'card-opened': false,

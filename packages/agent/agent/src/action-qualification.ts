@@ -25,6 +25,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ToolDefinition } from '@omne-harness/tool-contract'
 import type { AgentDependencies } from './construction.ts'
 import { canonical } from './canonical.ts'
+import { memberToolCall } from './engine/member-steps.ts'
 import { askedIndex, askedReply, proposedAction } from './engine/model-call.ts'
 import type { ModelResult } from './model-result.ts'
 import { originalOf } from './engine/nested-judgment.ts'
@@ -295,7 +296,27 @@ async function qualifyLoop<P>(
   if (live && nested !== undefined) return qualifyNested(sources, input, fixed, record, nested)
   const detached = input.advance === null ? nestedPositionOf(input.action) : null
   if (detached !== null) return qualifyDetached(sources, input, fixed, record, detached)
+  const own = live ? memberCallOf(record, input.action) : null
+  if (own !== null) return qualifyCall(sources, input, fixed, { ...record, ...own })
   return live ? qualifyAsked(sources, input, fixed, record, proposedOf) : denied()
+}
+
+type Judged = Readonly<{
+  act: LoopAct | undefined
+  at: number
+  batch: readonly ActionId[]
+  call: LoopToolCall
+}>
+
+/** What a member of the end has done for it is judged from the request on record: no reply of a model holds it. */
+function memberCallOf(
+  { read, view }: Readonly<{ read: LoopRecordRead; view: LoopRecordView }>,
+  action: ActionId,
+): Judged | null {
+  const act = view.acts.find(item => item.action === action && item.use !== undefined)
+  const call = act?.verdict === null ? memberToolCall(read.entries, action) : null
+  if (act === undefined || call === null) return null
+  return { act, at: act.call, batch: [action], call }
 }
 
 async function qualifyAsked<P>(
@@ -310,29 +331,26 @@ async function qualifyAsked<P>(
   const call = await judgedCall(sources, input, record.view, found, proposedOf)
   if ('failure' in call) return call
   if (call.ok === null || !same(call.ok.original, fixed.original)) return denied()
-  return qualifyCall(sources, input, fixed, { ...record, ...found, call: call.ok })
+  const { act, asked } = found
+  const batch = asked.target.kind === 'act' ? asked.target.actions : [input.action]
+  const judged = { act, at: asked.call, batch, call: call.ok }
+  return qualifyCall(sources, input, fixed, { ...record, ...judged })
 }
 
 async function qualifyCall<P>(
   sources: AgentActionQualificationSources<P>,
   input: ActionQualificationRequest<P>,
   fixed: Fixed<P>,
-  judged: Readonly<{
-    read: LoopRecordRead
-    view: LoopRecordView
-    act: LoopAct | undefined
-    asked: AskedLoopCall
-    call: LoopToolCall
-  }>,
+  judged: Judged & Readonly<{ read: LoopRecordRead; view: LoopRecordView }>,
 ): Promise<Outcome<ActionQualification, Failure>> {
-  const { read, view, act, asked, call } = judged
+  const { read, view, act, at, batch, call } = judged
   const consumer = loopConsumer(input.execution, input.action)
   const described = await qualifyTool(sources.toolRequests, input, consumer, call.original)
   if ('failure' in described) return described
   // The arguments admission judges are the ones the before-call pass left: recomputed from its recorded conclusions.
   const serves = act?.action ?? null
   const before = view.passes.find(
-    pass => pass.call === asked.call && pass.point === 'before_action' && pass.action === serves,
+    pass => pass.call === at && pass.point === 'before_action' && pass.action === serves,
   )
   if (before?.outcome !== 'go') return denied()
   const subject = {
@@ -340,7 +358,7 @@ async function qualifyCall<P>(
     original: call.original,
     effectiveArguments: call.effectiveArguments,
     definition: described.ok,
-    batch: asked.target.kind === 'act' ? asked.target.actions : [input.action],
+    batch,
   }
   const effect = effectOf(subject, conclusionsOf(read.entries, before))
   if ((rewrittenArguments(effect) ?? call.effectiveArguments) !== fixed.effectiveArguments)
