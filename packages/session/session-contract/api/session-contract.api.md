@@ -492,6 +492,7 @@
 - `handsOff` · `segment.d.ts`
 - `heardPlaceOf` · `others-changes.d.ts`
 - `heldBack` · `intake.d.ts`
+- `inBackground` · `call-settlement.d.ts`
 - `inSegment` · `segment.d.ts`
 - `incompleteAuthorization` · `authorizations.d.ts`
 - `ingressFacts` · `decide-withdrawal.d.ts`
@@ -588,7 +589,6 @@
 - `sessionModesBlock` · `block.d.ts`
 - `settleMentions` · `mentions.d.ts`
 - `settledAt` · `fork-settled.d.ts`
-- `settledInBackground` · `call-settlement.d.ts`
 - `shortCallId` · `background-calls.d.ts`
 - `sourceRequestIdentities` · `source-requests.d.ts`
 - `spokenTitle` · `title.d.ts`
@@ -1199,7 +1199,7 @@ export type SettledCallLookup = (keys: SessionCallKeys) => readonly SessionCall[
 export declare function callKeysIn(value: unknown): SessionCallKeys;
 export declare function callOf(snapshot: WorkSnapshot, consumption: ConsumptionId): SessionCall | null;
 export declare function unansweredCalls(snapshot: WorkSnapshot, execution: string): ConsumptionId[];
-export declare const settledInBackground: (snapshot: WorkSnapshot, consumption: ConsumptionId) => boolean;
+export declare const inBackground: (snapshot: WorkSnapshot, consumption: ConsumptionId) => boolean;
 export declare function callOpen(snapshot: WorkSnapshot, call: SessionCall): boolean;
 export declare function recordsOf(snapshot: WorkSnapshot, producer: ProducerRef): readonly SessionCallRecord[];
 export declare function producerOut(snapshot: WorkSnapshot, producer: ProducerRef): boolean;
@@ -3335,7 +3335,7 @@ export { uninterpretedCalls } from './uninterpreted-calls.ts';
 export { boundConsumptions, committedBindings, withoutCommitted } from './committed-bindings.ts';
 export type { CommittedBinding } from './committed-bindings.ts';
 export type { SessionCallRegistration, SessionCallRecord, SessionCallWait } from './call-values.ts';
-export { bindingOf, boundCall, callKeysIn, callKeysOutside, callWithLate, lendCalls, settledInBackground, type SessionCallBinding, type SessionCall, type SessionCallKeys, type SessionLateCallFact, type SettledCallLookup, } from './call-settlement.ts';
+export { bindingOf, boundCall, callKeysIn, callKeysOutside, callWithLate, lendCalls, inBackground, type SessionCallBinding, type SessionCall, type SessionCallKeys, type SessionLateCallFact, type SettledCallLookup, } from './call-settlement.ts';
 export { readCallRegistration } from './call-registration.ts';
 export type { CallRegistrationView } from './call-registration.ts';
 export { readRunBoundary } from './run-boundary.ts';
@@ -5331,8 +5331,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:2a160197a2e5c839ee3ccf260f40769a2b393f599fd96c01b22ed9ebe701852a";
-export declare const SESSION_RELEASE_DIGEST = "sha256:2a160197a2e5c839ee3ccf260f40769a2b393f599fd96c01b22ed9ebe701852a";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:7e82ae632dfd4d7e953d79fb03f85f3781cde0778f81bed5bc370786930f7fe5";
+export declare const SESSION_RELEASE_DIGEST = "sha256:7e82ae632dfd4d7e953d79fb03f85f3781cde0778f81bed5bc370786930f7fe5";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

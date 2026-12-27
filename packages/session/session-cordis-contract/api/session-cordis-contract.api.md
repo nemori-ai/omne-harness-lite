@@ -510,6 +510,7 @@
 - `handsOff` · 包 `@omne-harness/session-contract`
 - `heardPlaceOf` · 包 `@omne-harness/session-contract`
 - `heldBack` · 包 `@omne-harness/session-contract`
+- `inBackground` · 包 `@omne-harness/session-contract`
 - `inSegment` · 包 `@omne-harness/session-contract`
 - `incompleteAuthorization` · 包 `@omne-harness/session-contract`
 - `ingressFacts` · 包 `@omne-harness/session-contract`
@@ -606,7 +607,6 @@
 - `sessionModesBlock` · 包 `@omne-harness/session-contract`
 - `settleMentions` · 包 `@omne-harness/session-contract`
 - `settledAt` · 包 `@omne-harness/session-contract`
-- `settledInBackground` · 包 `@omne-harness/session-contract`
 - `shortCallId` · 包 `@omne-harness/session-contract`
 - `sourceRequestIdentities` · 包 `@omne-harness/session-contract`
 - `spokenTitle` · 包 `@omne-harness/session-contract`

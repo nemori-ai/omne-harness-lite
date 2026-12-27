@@ -121,7 +121,11 @@ export function unansweredCalls(snapshot: WorkSnapshot, execution: string): Cons
   })
 }
 
-export const settledInBackground = (snapshot: WorkSnapshot, consumption: ConsumptionId): boolean =>
+/** Whether the call moved to the background, settled or not: its placeholder answered it, and nothing of this conversation waits for it. */
+export const inBackground = (snapshot: WorkSnapshot, consumption: ConsumptionId): boolean =>
+  (snapshot.backgroundCalls ?? []).some(item => item.consumption === consumption)
+
+const settledInBackground = (snapshot: WorkSnapshot, consumption: ConsumptionId): boolean =>
   (snapshot.backgroundCalls ?? []).some(
     item => item.consumption === consumption && item.settled !== undefined,
   )

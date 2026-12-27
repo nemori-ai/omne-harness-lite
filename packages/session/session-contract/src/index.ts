@@ -413,7 +413,7 @@ export {
   callKeysOutside,
   callWithLate,
   lendCalls,
-  settledInBackground,
+  inBackground,
   type SessionCallBinding,
   type SessionCall,
   type SessionCallKeys,

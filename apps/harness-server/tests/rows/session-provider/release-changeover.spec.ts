@@ -3,55 +3,33 @@ import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { agentLoopJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
-import type { AgentLoopJournal } from '@omne-harness/agent-contract'
+import {
+  at,
+  BATON,
+  count,
+  FIRST,
+  heldAfterTheBaton,
+  MODEL,
+  options,
+  outcomesOf,
+  PADDING,
+  reply,
+  settled,
+} from './changeover-support.ts'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
-import type { GatewayAnswer, GatewayScript } from '../../fixtures/model-gateway.ts'
-import { savedTenant } from '../../r9/support.ts'
-import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
+import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import {
   historyOf,
   onReleaseTree,
   onReleaseTreeRuns,
   pollUntil,
-  sse,
-  type Entry,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 
-const BATON = 'OMNE_CONTINUITY_BATON_V1'
-const PADDING = 'memo '.repeat(8_000)
 const TITLE = '查清构建为什么慢'
 const TODOS = ['量一次完整构建', '找出最慢的三步']
 const LISTED = 'both are still to do'
-const MODEL = 'moonshotai/kimi-k2.7-code'
 const SAID = 'PERSON-WORDS one more thing about the old page'
-
-type Call = Readonly<{ id: string; tool: string; command: string; params: object }>
-
-function reply({ model }: Asked, text: string, call?: Call): GatewayAnswer {
-  const serving = { model, provider: 'Moonshot AI' }
-  const called = call && {
-    index: 0,
-    id: call.id,
-    type: 'function',
-    function: {
-      name: call.tool,
-      arguments: JSON.stringify({ command: call.command, params: call.params }),
-    },
-  }
-  return {
-    status: 200,
-    contentType: 'text/event-stream',
-    body: sse([
-      { ...serving, choices: [{ delta: { content: text } }] },
-      ...(called === undefined
-        ? []
-        : [{ ...serving, choices: [{ delta: { tool_calls: [called] } }] }]),
-      { choices: [{ delta: {}, finish_reason: called === undefined ? 'stop' : 'tool_calls' }] },
-    ]),
-  }
-}
 
 /** The agent notes two to-dos and fills its context until its session hands off; what goes on lists the to-dos and stops. */
 function agentScript() {
@@ -81,58 +59,6 @@ function agentScript() {
 }
 const toolsOf = ({ tools }: Asked) => tools.map(({ name }) => name).toSorted()
 const answerIn = (asked: Asked | undefined) => asked?.by('tool').at(-1)?.text
-const options = (script: GatewayScript) => ({
-  script,
-  permission: 'bypass-permissions',
-  model: MODEL,
-  compactionTriggerPercent: '20',
-  unacknowledgedResults: 8,
-  extraHistoryKinds: ['message.system_reminder', 'session.handed-off', 'session.opened'],
-})
-const FIRST = `Find out why the build is slow. ${PADDING}`
-
-const count = (entries: readonly Entry[], kind: string): number =>
-  entries.filter(entry => entry.kind === kind).length
-const outcomesOf = (entries: readonly Entry[]) =>
-  entries.flatMap(({ kind, payload }) =>
-    kind === 'run.terminal' ? [(payload['terminal'] as { outcome: string }).outcome] : [],
-  )
-const settled = (tree: ReleaseTree, session: string, runs: number) =>
-  pollUntil(
-    `${String(runs)} Runs to end`,
-    () => historyOf(tree, session),
-    entries => count(entries, 'run.terminal') === runs && count(entries, 'run.started') === runs,
-  )
-const at = (tree: ReleaseTree, session: string) => ({
-  tenant: tenantOf(savedTenant(tree.home)),
-  session: sessionRef(session),
-})
-
-/** What the Agent writes after its Run saved the handoff does not get through, until it is let go. */
-function heldAfterTheBaton(tree: ReleaseTree) {
-  const journal: { appendLoop: AgentLoopJournal<unknown>['appendLoop'] } | undefined =
-    tree.scope.get(agentLoopJournalKey)
-  if (journal === undefined) throw new Error('the release has no loop journal')
-  const append = journal.appendLoop.bind(journal)
-  const state = { saved: false, letGo: false }
-  journal.appendLoop = async input => {
-    if (state.saved && !state.letGo)
-      return {
-        failure: { kind: 'unavailable', owner: 'test', diagnostic: 'held after the baton' },
-      }
-    const answer = await append(input)
-    const saves = input.append.some(
-      entry => entry.kind === 'fed' && entry.answer.kind === 'handed-off',
-    )
-    if (saves && 'ok' in answer) state.saved = true
-    return answer
-  }
-  return {
-    saved: () => pollUntil('the Run to save its handoff', async () => state.saved, Boolean),
-    letGo: () => void (state.letGo = true),
-  }
-}
-
 it(
   'a conversation that hands off once is one conversation: one row under its name, one history and one observation, and it goes on by itself (C5)',
   { timeout: 480_000 },
