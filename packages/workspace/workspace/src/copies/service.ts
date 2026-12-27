@@ -10,6 +10,7 @@ import { createLayingOut } from './laying-out.ts'
 import { createLanded, type Landed } from './landed.ts'
 import type { CopiesDependencies } from './dependencies.ts'
 import { createFinishing } from './finishing.ts'
+import { createGoingBack } from './going-back.ts'
 import { oneBehind } from './one-behind.ts'
 import { createPlaces } from './places.ts'
 import { createStanding } from './standing.ts'
@@ -37,7 +38,8 @@ export function createCopies<P>(deps: CopiesDependencies<P>): CopiesService<P> {
   const early = createEarly(deps, places)
   const detailsOf = createDetails(store)
   const landed = createLanded(deps, places)
-  const coming = createComingBack(deps, places, { closing, laying, early })
+  const coming = createComingBack(deps, places, { closing, laying })
+  const goingBack = createGoingBack(deps, places, early)
   const looking = oneBehind<Awaited<ReturnType<typeof changesIn>>>()
   const underWay = new Map<string, Promise<CopiesBuilt>>()
 
@@ -168,7 +170,7 @@ export function createCopies<P>(deps: CopiesDependencies<P>): CopiesService<P> {
       return tellOf(tenant, instance).catch(() => 'unavailable' as const)
     },
 
-    ...createSteering(deps, closing, coming),
+    ...createSteering(deps, closing, { ...coming, goBack: goingBack }),
     tidy: closing.tidy,
   }
 }

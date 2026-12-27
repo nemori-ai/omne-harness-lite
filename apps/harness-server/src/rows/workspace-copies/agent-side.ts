@@ -121,8 +121,14 @@ async function goBack(
         went_back: 'The files are as they were then. Read a file again before you change it.',
         again: 'to: last puts them back as they were just now.',
       })
+    case 'going-back':
+      return done({
+        going_back:
+          'Not every file is as it was then yet: that goes on before your next step. Read a file again before you change it.',
+      })
     case 'refused':
       return refused(back.reason)
+    case 'unknown':
     case 'not-permitted':
       return back
     case 'unavailable':

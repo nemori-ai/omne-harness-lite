@@ -4,6 +4,7 @@ import { NOT_PERMITTED, tenantText, unavailable } from '../gate.ts'
 import { answering } from './landed-asking.ts'
 import type { CopyClosing } from './closing.ts'
 import type { createComingBack } from './coming-back.ts'
+import type { GoingBack } from './going-back.ts'
 import type { CopiesDependencies } from './dependencies.ts'
 import { tenantOf } from './places.ts'
 import { seen } from './seen.ts'
@@ -26,7 +27,7 @@ async function leftInSource(
 export function createSteering<P>(
   deps: CopiesDependencies<P>,
   closing: CopyClosing,
-  coming: ReturnType<typeof createComingBack>,
+  coming: ReturnType<typeof createComingBack> & Readonly<{ goBack: GoingBack }>,
 ): Pick<
   WorkspaceCopies<P>,
   'discard' | 'bringBack' | 'reopen' | 'goBack' | 'continueWith' | 'wasAsked'

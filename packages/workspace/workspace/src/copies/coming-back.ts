@@ -1,18 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import type {
-  CheckpointId,
   CopyBroughtBack,
-  CopyGoneBack,
   CopyTerms,
   InstanceId,
   OperationId,
   SeenAt,
 } from '@omne-harness/workspace-contract'
-import type { CopyRecord, Taking } from '../copy-txn.ts'
+import type { CopyRecord } from '../copy-txn.ts'
 import type { BringBackResult } from '../transactions/coming-back.ts'
-import type { Early } from '../landing/early.ts'
 import type { CopyClosing } from './closing.ts'
-import { lineOf, type CopyDeps } from './dependencies.ts'
+import type { CopyDeps } from './dependencies.ts'
 import { NotBuilt, type LayingOut } from './laying-out.ts'
 import type { Places } from './places.ts'
 import { settingsIn } from './settings-of-copy.ts'
@@ -25,10 +22,10 @@ const TRIES = 3
 export function createComingBack(
   deps: CopyDeps,
   places: Places,
-  parts: Readonly<{ closing: CopyClosing; laying: LayingOut; early: Early }>,
+  parts: Readonly<{ closing: CopyClosing; laying: LayingOut }>,
 ) {
   const { store, copies, directories, now } = deps
-  const { closing, laying, early } = parts
+  const { closing, laying } = parts
 
   type Asked = Readonly<{
     copy: InstanceId
@@ -161,37 +158,6 @@ export function createComingBack(
         }
         throw new Hindered('now', 'others bring it back or take it away')
       })
-    },
-
-    /** How it is now is on record first, so going back can be gone back on as well. */
-    async goBack(
-      record: CopyRecord,
-      asked: Readonly<{ checkpoint: CheckpointId; base: CheckpointId }> | 'before-it-went-back',
-    ): Promise<CopyGoneBack> {
-      const { copy, workspace, origin, more } = record
-      const to = asked === 'before-it-went-back' ? more.wentBack : asked
-      if (to === null) return { kind: 'refused', reason: 'never-went-back' }
-      const found = await places.find(origin.tenant, workspace, copy)
-      if (found.kind !== 'place') throw new Hindered('now', found.kind)
-      const stood = await early.stand(origin.tenant, copy)
-      if ('missing' in stood) throw new Hindered('now', stood.missing)
-      const checkpoints = copies.checkpointsOf(workspace)
-      kept(await checkpoints.hold(lineOf.early(copy), [stood.checkpoint, to.checkpoint, to.base]))
-      const taking: Taking = {
-        left: stood.checkpoint,
-        into: to.checkpoint,
-        base: to.base,
-        rework: null,
-        brought: null,
-        sinceMs: now(),
-      }
-      const going = { copy, tenant: origin.tenant, from: origin.base, taking, atMs: now() }
-      const { kind } = committed(await store.onCopies('go-back', going))
-      if (kind === 'stale') throw new Hindered('now', 'the copy changed meanwhile')
-      if (kind === 'not-permitted') return { kind }
-      if (kind !== 'begun') return { kind: 'refused', reason: kind }
-      await early.goOn(readIn(await store.copy(copy))!, taking)
-      return { kind: 'gone-back', was: stood }
     },
   }
 }

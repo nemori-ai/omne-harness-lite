@@ -137,6 +137,21 @@ describe('a copy goes back to a checkpoint', () => {
     })
   })
 
+  it('says that it is on its way where a file cannot be written, and is there before the next step', async () => {
+    await put(fee.directory, { 'src/cart.ts': withLine(2, 'fee') })
+    const first = await stood()
+    await put(fee.directory, { 'src/cart.ts': withLine(3, 'later') })
+    const { contents } = here.deps
+    const away = { kind: 'unavailable', diagnostic: 'busy' } as const
+    const hindered = createCopies({
+      ...here.deps,
+      contents: { ...contents, write: async () => away },
+    })
+    expect(await hindered.goBack(ALICE, fee.copy, first)).toMatchObject({ kind: 'going-back' })
+    await service().takeIn(ALICE, line('fee'), fee.copy, new AbortController().signal)
+    expect(await filesOf(fee.directory)).toMatchObject({ 'src/cart.ts': withLine(2, 'fee') })
+  })
+
   it('out of a clash as well, and not while it lands', async () => {
     await put(fee.directory, { 'src/cart.ts': withLine(5, 'fee') })
     const before = await stood()

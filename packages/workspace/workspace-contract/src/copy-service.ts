@@ -135,7 +135,9 @@ export type CopyBroughtBack =
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 export type CopyGoneBack =
-  | Readonly<{ kind: 'gone-back'; was: StepStood }>
+  /** `going-back`: that is on record, and not every file is as it was then. The rest is done before the next step in it. */
+  | Readonly<{ kind: 'gone-back' | 'going-back'; was: StepStood }>
+  | Readonly<{ kind: 'unknown' }>
   | Readonly<{
       kind: 'refused'
       reason: 'not-built' | 'landing' | 'partly-in-source' | 'closed' | 'never-went-back'
