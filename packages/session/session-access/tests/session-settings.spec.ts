@@ -108,6 +108,30 @@ describe('list-session-settings', () => {
   })
 })
 
+describe('who may read and set them', () => {
+  it('is nobody who cannot act for the tenant, and nobody whose login is not known sets one', async () => {
+    const denied = await world()
+    denied.made.refuseTargets('denied')
+    expect(await denied.list()).toEqual({ outcome: 'denied' })
+    expect(await denied.set(on)).toEqual({ outcome: 'denied' })
+    const unknown = await world()
+    unknown.made.breakFacts('undescribed')
+    expect(await unknown.set(on)).toEqual({ outcome: 'basis-unavailable' })
+    expect([...denied.changes(), ...unknown.changes()]).toEqual([])
+  })
+
+  it('is told what Session answers where it does not open the work, or does not take the change', async () => {
+    const shut = await world()
+    shut.made.holdWork({ failure: { kind: 'not-found' } } as never)
+    expect(await shut.list()).toEqual({ outcome: 'not-found', body: {} })
+    expect(await shut.set(on)).toEqual({ outcome: 'not-found', body: {} })
+    expect(shut.changes()).toEqual([])
+    const refused = await world()
+    refused.made.session.controls.failNext({ kind: 'conflict' } as never)
+    expect(await refused.set(on)).toEqual({ outcome: 'conflict', body: {} })
+  })
+})
+
 describe('set-session-setting', () => {
   it('writes a declaration of the login into the log of the session, and clears it with null', async () => {
     const { set, changes } = await world([setting({ own: { kind: 'set', value: true } })])
