@@ -31,11 +31,10 @@ import { sessionActionStandingKey } from '../authorization/action-standing.ts'
 import { WORKSPACE_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { dispatchHolder } from '../dispatch/holder.ts'
-import { sessionWorkingDirectoryKey } from '../session-ad03/working-directory.ts'
+import { sessionReadingOf } from '../session-ad03/session-reading.ts'
 import { instancesOf } from '../session-others-changed/ports.ts'
 import { workPortOf } from '../session-provider/work-port.ts'
 import { SYSTEM_EXTENSIONS_KEY, type SystemExtensionsRegistry } from '../system-extensions/index.ts'
-import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { copiesHolder } from '../workspace/copies.ts'
 import { WORKSPACE_COPY_BLOCK, workspaceCopyBlock } from './block.ts'
@@ -58,31 +57,9 @@ const SETTINGS_MOST_BYTES = 256 * 1024
 const INSTANCE = { owner: 'harness-server', ref: 'workspace-copies' }
 
 function readingOf(ctx: Context) {
-  const maintainer = ctx.intercept(sessionKey, { caller: 'maintainer' })
   const reader = ctx.intercept(sessionKey, { caller: 'reader' })
-  const faces = (scope: Context) => scope.get(sessionKey, false) as SessionService | undefined
+  const { asSession, workOf, directoryOf } = sessionReadingOf(ctx)
 
-  /** The session, as the principal that works in it. */
-  async function asSession(tenant: TenantId, session: string): Promise<unknown> {
-    const issued = await toolRuntimeHolder(ctx)
-      .workPrincipals()
-      ?.forSession({ actor: 'maintainer', tenant, session: session as SessionId })
-    return issued !== undefined && 'ok' in issued ? issued.ok : null
-  }
-  async function workOf(tenant: TenantId, session: string): Promise<WorkSnapshot | null> {
-    const principal = await asSession(tenant, session)
-    if (principal === null) return null
-    const named = { principal, tenant, session: session as SessionId, opensAtRest: true }
-    const read = await faces(maintainer)?.work.readWork(named)
-    return read !== undefined && 'ok' in read ? read.ok : null
-  }
-  async function directoryOf(tenant: TenantId, work: WorkSnapshot) {
-    const principal = await asSession(tenant, work.session)
-    if (principal === null) return null
-    const directory = ctx.get(sessionWorkingDirectoryKey, false)
-    const at = await directory?.inForce({ principal, tenant, snapshot: work })
-    return at === undefined || 'unavailable' in at ? null : at
-  }
   async function standingAs(tenant: TenantId, work: WorkSnapshot) {
     const acting = sessionWorkOf(await asSession(tenant, work.session), tenant)
     const standing = ctx.get(sessionActionStandingKey, false)
@@ -98,7 +75,7 @@ function readingOf(ctx: Context) {
     standingAs,
     replyOf: async (at: Readonly<{ tenant: TenantId; session: SessionId }>) => {
       const principal = await asSession(at.tenant, at.session)
-      const service = faces(reader)
+      const service = reader.get(sessionKey, false) as SessionService | undefined
       if (principal === null || service === undefined) return ''
       return lastReply(asked => service.history.begin({ principal, ...at, ...asked }))
     },

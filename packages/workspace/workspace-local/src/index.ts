@@ -27,6 +27,13 @@ export {
   DEFAULT_CHANGE_KEEP_MS,
   workspaceChangeKeepingSettings,
 } from './change-keeping.ts'
+export {
+  CONVENTIONS_TOLD,
+  conventionsTold,
+  type ConventionsOf,
+  type ConventionsTold,
+  type NamedHere,
+} from './conventions-told.ts'
 export { copyTermsIn, workspaceCopiesSettings } from './copy-terms.ts'
 export {
   DEFAULT_MENTION_SEARCH_MS,

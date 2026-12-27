@@ -33,6 +33,9 @@ import {
   SessionWorkingDirectory,
   sessionWorkingDirectoryKey,
 } from './working-directory.ts'
+import { sessionReadingOf } from './session-reading.ts'
+import { instancesOf } from '../session-others-changed/ports.ts'
+import { mountStepInstances } from '../workspace/step-instances.ts'
 import { workspaceOutsideFilesKey } from '../workspace-outside-files/service.ts'
 import { workspaceTargets } from '../session-access/workspace-targets.ts'
 import { mentionHost } from './mention-host.ts'
@@ -126,6 +129,13 @@ const plugin: Plugin.Object = {
         const seats = contributedSeats(contextRecords ?? [], scope)
         return modes.settle(tenant, { session, scope, work: { ...snapshot, residents }, seats })
       },
+    })
+    const reading = sessionReadingOf(ctx)
+    mountStepInstances(ctx, async (tenant, session) => {
+      const work = await reading.workOf(tenant, session)
+      const at = work === null ? null : await reading.directoryOf(tenant, work)
+      if (at === null) return null
+      return { principal: await reading.asSession(tenant, session), instances: instancesOf(at) }
     })
     ctx.inject([sessionMentionSourcesKey], child => {
       child.sessionMentionSources.workFor(mentionHost(child))
