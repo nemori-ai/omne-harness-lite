@@ -24,8 +24,13 @@ export function lastKnownOf(file: TouchedFile): Omit<ToldMark, 'atMs'> {
     : { version: file.version, stamp: file.stamp, isGone: false, isCompared: false }
 }
 
-/** `from`: others moved it here, and the session knew it there. */
-export type FileMarked = InInstance & Readonly<{ path: string; from?: string }> & ToldMark
+/** `from`: others moved it here, and the session knew it there. `askedMs`: how late it was known when it was asked about. */
+export type FileMarked = InInstance &
+  Readonly<{ path: string; from?: string; askedMs: number }> &
+  ToldMark
+
+const keyOf = ({ workspace, instance, path }: InInstance & Readonly<{ path: string }>) =>
+  JSON.stringify([workspace, instance, path])
 
 const markOf = ({ atMs, version, stamp, isGone, isCompared }: ToldMark): ToldMark => ({
   atMs,
@@ -35,13 +40,22 @@ const markOf = ({ atMs, version, stamp, isGone, isCompared }: ToldMark): ToldMar
   isCompared,
 })
 
+/** Whether the session was told of one of these after it was asked about. */
+export function isToldSince(files: readonly TouchedFile[], marks: readonly FileMarked[]): boolean {
+  const toldMs = new Map(
+    files.flatMap(({ told, ...file }) => (told === undefined ? [] : [[keyOf(file), told.atMs]])),
+  )
+  return marks.some(({ workspace, instance, path, from = path, askedMs }) => {
+    const told = toldMs.get(keyOf({ workspace, instance, path: from }))
+    return told !== undefined && told > askedMs
+  })
+}
+
 /** Files the session was told others left so. One moved counts as touched where it is now. What it never touched, or touched since, is not marked. */
 export function toldFilesAfter(
   before: readonly TouchedFile[],
   marks: readonly FileMarked[],
 ): readonly TouchedFile[] {
-  const keyOf = ({ workspace, instance, path }: InInstance & Readonly<{ path: string }>) =>
-    JSON.stringify([workspace, instance, path])
   const told = new Map(marks.map(mark => [keyOf(mark), mark]))
   const files = before.filter(file => !isDirectoryGone(file))
   const known = new Map(files.map(file => [keyOf(file), file]))

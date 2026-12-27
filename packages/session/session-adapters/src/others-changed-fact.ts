@@ -90,6 +90,7 @@ const marksOf =
         path,
         ...(from === null ? {} : { from }),
         atMs: known === undefined ? atMs : Math.max(atMs, known.knownMs + 1),
+        askedMs: known?.knownMs ?? atMs,
         version,
         stamp,
         isGone,
