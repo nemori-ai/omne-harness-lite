@@ -41,7 +41,11 @@ function clashText({ path, kind, with: others, putAside }: Clash) {
 
 const failedText = ({ command, brief, said }: Extract<Rework, { kind: 'check-failed' }>) =>
   `the check \`${command}\` did not pass${brief === null ? '' : ` (${brief})`}` +
-  (said === '' ? '' : `. The end of what it printed:\n${said}\n`)
+  (said === null
+    ? '. What it printed could not be had'
+    : said === ''
+      ? ''
+      : `. The end of what it printed:\n${said}\n`)
 
 const OF_THE_FIRST = 'it is to be prepared first, and '
 const NOT_KNOWN = 'what came of it is not known'

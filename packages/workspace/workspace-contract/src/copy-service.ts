@@ -88,7 +88,7 @@ export type CheckWanted = Readonly<{
 }>
 export type CheckEnd =
   | Readonly<{ kind: 'passed' }>
-  | Readonly<{ kind: 'failed'; brief: string | null; said: string }>
+  | Readonly<{ kind: 'failed'; brief: string | null; said: string | null }>
   | Readonly<{ kind: 'unchecked'; reason: string }>
 
 export type CopyFinished =

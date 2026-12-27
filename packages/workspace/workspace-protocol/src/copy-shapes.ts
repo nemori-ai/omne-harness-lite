@@ -44,7 +44,7 @@ const rework = oneOf(
     kind: kind('check-failed'),
     command: { rule: string },
     brief: { rule: nullable(string) },
-    said: { rule: string },
+    said: { rule: nullable(string) },
   }),
   object({ kind: kind('unchecked'), command: { rule: string }, reason: { rule: string } }),
   object({ kind: kind('settings-unreadable'), file: { rule: string }, reason: { rule: string } }),

@@ -30,7 +30,8 @@ export type Rework =
   | Readonly<{ kind: 'markers-left'; files: FilesNamed }>
   /** The project has no check, and this came with the source: whether it still works is for the agent to see. */
   | Readonly<{ kind: 'brought-in'; files: FilesNamed; by: readonly LandedThere[] }>
-  | Readonly<{ kind: 'check-failed'; command: string; brief: string | null; said: string }>
+  /** `said`: the end of what it printed; null: that could not be had. */
+  | Readonly<{ kind: 'check-failed'; command: string; brief: string | null; said: string | null }>
   | Readonly<{ kind: 'unchecked'; command: string; reason: string }>
   | Readonly<{ kind: 'settings-unreadable'; file: RelativePath; reason: string }>
   | Readonly<{ kind: 'still-changing'; files: FilesNamed }>

@@ -1,7 +1,10 @@
+import { stripVTControlCharacters } from 'node:util'
 import type { MemberAct, MemberActed, MemberActEnd } from '@omne-harness/agent-contract'
+import { readShellText } from '@omne-harness/tool-definitions'
 import { because, type CheckEnd, type CheckWanted } from '@omne-harness/workspace-contract'
 
 const TAIL_KEPT = 4_000
+const BRIEF_KEPT = 200
 
 export type CheckGoesOn =
   | Readonly<{ kind: 'act'; act: MemberAct }>
@@ -10,7 +13,7 @@ export type CheckGoesOn =
 type Ran = Extract<MemberActEnd, { kind: 'ran' }>
 type NoEnd = 'not-allowed' | 'timed-out' | 'end-not-known' | 'not-run-to-its-end'
 type CommandEnd =
-  | Readonly<{ kind: 'exit'; code: number; brief: string | null; said: string }>
+  | Readonly<{ kind: 'exit'; code: number; brief: string | null; said: string | null }>
   | Readonly<{ kind: 'none'; word: NoEnd; about: string }>
 
 const run = (key: string, script: string, intent: string, wanted: CheckWanted): MemberAct => ({
@@ -21,21 +24,25 @@ const run = (key: string, script: string, intent: string, wanted: CheckWanted): 
   withinMs: wanted.timeoutMs,
 })
 
-const ENDED_WITH = /^completed exit=(\{[^}\n]*\})/mu
-/** Of a run that printed more than is kept, only its words tell how it ended. */
-function exitCodeOf({ text, data }: Ran): number | null {
-  const { exit_code: told } = (data ?? {}) as Readonly<{ exit_code?: unknown }>
-  if (typeof told === 'number') return told
-  const [, exit] = ENDED_WITH.exec(text) ?? []
-  const { code } = (exit === undefined ? {} : JSON.parse(exit)) as Readonly<{ code?: unknown }>
-  return typeof code === 'number' ? code : null
+const VISIBLE = /[^\p{C}\p{Z}]/u
+/** The last line with anything in it, for whoever is told in one line what it came to. */
+function lastLine(said: string | null): string | null {
+  const line = (said ?? '')
+    .split('\n')
+    .findLast(each => VISIBLE.test(each))
+    ?.trim()
+  return line === undefined ? null : [...line].slice(0, BRIEF_KEPT).join('')
 }
 
-function printed({ text, data }: Ran): string {
-  const { stdout, stderr } = (data ?? {}) as Readonly<{ stdout?: unknown; stderr?: unknown }>
-  const streams = [stdout, stderr].filter(each => typeof each === 'string')
-  const said = streams.length === 0 ? text : streams.map(each => each.trimEnd()).join('\n')
-  return said.trim().slice(-TAIL_KEPT)
+function printed({ text, data }: Ran): Readonly<{ code: number | null; said: string | null }> {
+  const { exitCode, printed: told } = readShellText(text)
+  const { stdout, stderr, exit_code: code } = (data ?? {}) as Readonly<Record<string, unknown>>
+  const streams = [stdout, stderr].flatMap(each => (typeof each === 'string' ? [each.trim()] : []))
+  const said = streams.length === 0 ? told : streams.filter(each => each !== '').join('\n')
+  return {
+    code: typeof code === 'number' ? code : exitCode,
+    said: said === null ? null : stripVTControlCharacters(said).trim().slice(-TAIL_KEPT),
+  }
 }
 
 function endOf(end: MemberActEnd, timeoutMs: number): CommandEnd {
@@ -49,10 +56,9 @@ function endOf(end: MemberActEnd, timeoutMs: number): CommandEnd {
     case 'ran': {
       if (end.withdrawn === true)
         return { kind: 'none', word: 'timed-out', about: String(timeoutMs / 1_000) }
-      const said = printed(end)
-      const code = exitCodeOf(end)
-      if (code !== null) return { kind: 'exit', code, brief: end.brief, said }
-      return { kind: 'none', word: 'not-run-to-its-end', about: said }
+      const { code, said } = printed(end)
+      if (code !== null) return { kind: 'exit', code, brief: end.brief ?? lastLine(said), said }
+      return { kind: 'none', word: 'not-run-to-its-end', about: said ?? '' }
     }
   }
 }
@@ -75,7 +81,7 @@ export function goOnWithCheck(wanted: CheckWanted, acted: readonly MemberActed[]
       const reason =
         prepared.kind === 'none'
           ? because(`prepare-${prepared.word}`, prepared.about)
-          : because('prepare-exit', `${String(prepared.code)}: ${prepared.said}`)
+          : because('prepare-exit', `${String(prepared.code)}: ${prepared.said ?? ''}`)
       return { kind: 'ended', end: { kind: 'unchecked', reason }, isPrepared: false }
     }
   }
