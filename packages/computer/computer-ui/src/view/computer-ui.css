@@ -90,10 +90,14 @@
     max-width: calc(var(--omne-control-height) * 7);
     min-width: 0;
   }
-  .computer-window-name {
+  .computer-window-name,
+  .computer-window [role='tab'] > .computer-window-of {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .computer-window [role='tab'] > .computer-window-of {
+    flex-shrink: 4;
   }
   .computer-window-of {
     margin: 0;

@@ -190,6 +190,7 @@ function world(target?: string) {
     },
   }
   const ports: ToolPermissionPorts = {
+    dispatcherGrant: async () => null,
     declarations: () => releasedEntries(declared).map(releasedDeclaration),
     inquiry: async () => inquiry,
     declarationState: async () => ({ kind: 'not-held' }),
@@ -258,6 +259,55 @@ it.each([
     expect(await createCurrentToolPermission(w.ports).check(w.input)).toMatchObject({ kind: 'ask' })
   },
 )
+
+describe('what the dispatcher of the session is released by', () => {
+  const grant = {
+    via: 'session-grant',
+    holder: 'dispatcher',
+    gate: { capability: binding.capabilityId, key: binding.enforcementKey },
+    source: decisionEvidence('card-answer', '1', {}),
+  } as const
+  const asked = async (
+    pick: 'auto' | 'ask' | 'deny',
+    policy: SessionInquiryView['inquiry']['policy'],
+    theirs: typeof grant | null = grant,
+    ceiling?: 'ask',
+  ) => {
+    const w = world()
+    w.current.evaluation.sources.tenant.rule.pick = pick
+    let times = 0
+    const decision = await createCurrentToolPermission({
+      ...w.ports,
+      inquiry: async () => ({ ...w.inquiry, inquiry: { ...w.inquiry.inquiry, policy } }),
+      dispatcherGrant: async () => ((times += 1), theirs),
+    }).check({ ...w.input, gate: { ...w.input.gate, ...(ceiling && { ceiling }) } })
+    return { decision, times }
+  }
+
+  it.each([
+    [{ onAsk: 'ask-human' }],
+    [{ onAsk: 'deny' }],
+    [{ onAsk: 'deny', denial: 'nobody-to-ask' }],
+  ] as const)(
+    'releases what would wait for a person or be refused for want of one: %o',
+    async policy => {
+      const { decision } = await asked('ask', policy)
+      expect(decision).toMatchObject({ kind: 'allow', release: { by: 'carried', grant } })
+      const { decision: without } = await asked('ask', policy, null)
+      expect(without.kind).toBe(policy.onAsk === 'deny' ? 'deny' : 'ask')
+    },
+  )
+
+  it('is not asked for what is released or prohibited anyway, nor where the gate takes none', async () => {
+    const deny = { onAsk: 'deny' } as const
+    expect(await asked('auto', deny)).toMatchObject({ decision: { kind: 'allow' }, times: 0 })
+    expect(await asked('deny', deny)).toMatchObject({ decision: { kind: 'deny' }, times: 0 })
+    expect(await asked('ask', deny, grant, 'ask')).toMatchObject({
+      decision: { kind: 'deny' },
+      times: 0,
+    })
+  })
+})
 
 it('releases an action of a gate released for the session while the basis of that release is current', async () => {
   const w = world()
@@ -1165,7 +1215,7 @@ it('denies an asking gate and says why when the session has nobody to ask', asyn
     category: 'rule',
     reason: 'nobody-to-ask',
     notice:
-      'This action needs the approval of a person, and no person can be asked here. Continue without it, or stop and report what you need.',
+      'This action needs the approval of a person, and no person can be asked here. Continue without it, or stop and report what you need. If another agent dispatched this session, nothing it let you use covers this now: it can name this under `allow` when it dispatches again.',
   })
   const refuse = { onAsk: 'deny' } as const
   const never = { ...w.inquiry, inquiry: { ...w.inquiry.inquiry, policy: refuse } }

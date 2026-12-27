@@ -7,14 +7,17 @@ import {
   type AppFacts,
   type DesktopPolicy,
   type FileFacts,
+  type Timers,
 } from '../src/index.ts'
 import {
   appFacts,
+  quickTimers,
   scriptedActing,
   scriptedDesktop,
   scriptedEyes,
   seen,
   type ScriptedApp,
+  type ScriptedWindow,
 } from '../src/testing.ts'
 
 const EDITOR = appFacts('Editor')
@@ -72,7 +75,7 @@ const editor = (more: Partial<ScriptedApp> = {}): ScriptedApp => ({
   windows: [{ id: '1', title: 'Old', elements: [seen('a', 'text area', '')] }],
   ...more,
 })
-function world(app = editor(), policy: Partial<DesktopPolicy> = {}) {
+function world(app = editor(), policy: Partial<DesktopPolicy> = {}, timers?: Timers) {
   const paper = scriptedDesktop([app])
   paper.files[PLAN.path] = PLAN
   const changes: ListChange[] = []
@@ -87,6 +90,7 @@ function world(app = editor(), policy: Partial<DesktopPolicy> = {}) {
     now: () => '',
     mark: 'm',
     policy,
+    ...(timers && { timers }),
   })
   const open = (path = PLAN.path, scope = 's') =>
     desktop.open('mine', scope, { allowed, window: null, file: path })
@@ -111,6 +115,72 @@ describe('opening a file', () => {
     const old = { id: '1', title: 'Old', elements: [] }
     const { open } = world(editor({ onFile: () => [old, { id: '2', title: 'New', elements: [] }] }))
     expect(told(await open())).toBe('New')
+  })
+
+  it('takes it as soon as it stands where none of the others there ever said what it shows', async () => {
+    const old = { id: '1', title: 'Old', elements: [] }
+    const { open } = world(
+      editor({ onFile: () => [old, { id: '2', title: 'New', elements: [] }] }),
+      { fileMs: 1e9 },
+    )
+    expect(told(await open())).toBe('New')
+  })
+
+  const titled = (id: string, title: string): ScriptedWindow => ({ id, title, elements: [] })
+  const [OLD, SPLASH] = [titled('1', 'Old'), titled('2', 'Splash')]
+  const [NEXT, NEW] = [titled('3', 'Next'), titled('4', 'New')]
+  const SAYS = { ...OLD, document: '/a/other.txt' }
+  const SHOWS = { ...NEW, document: PLAN.path }
+  it.each<
+    [string, readonly ScriptedWindow[], Readonly<Record<number, readonly ScriptedWindow[]>>, string]
+  >([
+    [
+      'waits on for the one that shows it where the others there say what they show',
+      [SAYS],
+      { 0: [SAYS, SPLASH], 5000: [SAYS, SPLASH, SHOWS] },
+      'New',
+    ],
+    [
+      'waits on where there was none before, as what comes first may be another',
+      [],
+      { 0: [SPLASH], 5000: [SPLASH, SHOWS] },
+      'New',
+    ],
+    [
+      'takes none that did not stand, and counts anew for each',
+      [OLD],
+      { 0: [OLD, SPLASH], 600: [OLD, NEXT], 1200: [OLD, NEW] },
+      'New',
+    ],
+    [
+      'takes the only new one once its time is over, also where others say what they show',
+      [SAYS],
+      { 0: [SAYS, NEW] },
+      'New',
+    ],
+    ['stays with the one there is where none is new', [SAYS], { 0: [SAYS] }, 'Old'],
+  ])('%s', async (_name, windows, coming, title) => {
+    const quick = quickTimers()
+    const after = (ms: number, then: () => void) =>
+      quick.after(ms, () => {
+        const at = Object.keys(coming).findLast(from => Number(from) > 0 && +from <= quick.now())
+        if (at !== undefined) paper.apps[0]!.windows = [...coming[Number(at)]!]
+        then()
+      })
+    const { paper, open } = world(
+      editor({ windows: [...windows], onFile: () => [...coming[0]!] }),
+      {},
+      { ...quick, after },
+    )
+    expect(told(await open())).toBe(title)
+  })
+
+  it('waits for its window no longer than until it is stopped', async () => {
+    const { paper, desktop, open } = world(editor({ onFile: () => [] }), { fileMs: 1e9 })
+    const opening = open()
+    await expect.poll(() => paper.asked.some(each => each.startsWith('open '))).toBe(true)
+    await desktop.stop('mine', 's')
+    expect(told(await opening)).toBe('cut-off')
   })
 
   it('lists the windows where more than one may be it', async () => {

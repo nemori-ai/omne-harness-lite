@@ -56,6 +56,17 @@ final class Stops: @unchecked Sendable {
   func clear(_ name: String) { lock.withLock { _ = locks.remove(name) } }
 }
 
+/// Sees to it and goes. While this program is there no other may do anything at the desktop: once its time is over it goes all
+/// the same, and the next one sees to what it left.
+func goes(within seconds: Double, _ first: () -> Void) -> Never {
+  Thread.detachNewThread {
+    Thread.sleep(forTimeInterval: seconds)
+    _exit(0)
+  }
+  first()
+  _exit(0)
+}
+
 /// The locks nobody else has written down yet, on a disk of this program's own: it is pressed also while the server hangs.
 struct LockBox {
   private let place: URL?

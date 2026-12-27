@@ -170,6 +170,7 @@ const plugin: Plugin.Object = {
       admission: ports.admission,
       permission,
       resolution,
+      targets: labeling,
       declarations: tenant => tenantPermissionDeclarations(ctx, tenant),
     })
     new SessionActionStanding(ctx, standing)

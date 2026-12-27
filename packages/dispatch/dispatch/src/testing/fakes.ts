@@ -2,9 +2,11 @@ import { createHash } from 'node:crypto'
 import type {
   CallContext,
   DispatchId,
+  GateRef,
   GraphFact,
   Instant,
   ModelSelection,
+  PermittedCall,
   SessionRef,
   TenantId,
   WaitAnswer,
@@ -21,6 +23,8 @@ import type {
   ModelAsked,
   ModelChoices,
   ModelFitAnswer,
+  OwnPermissions,
+  OwnStanding,
   WorkflowHeld,
 } from '../ports.ts'
 import type {
@@ -326,6 +330,26 @@ export const FAKE_MODEL_BASIS = Object.freeze({
   revision: '1',
   digest: 'sha256:model',
 })
+
+export const FAKE_GATE: GateRef = { capability: 'tool.fake', key: 'tool.use' }
+
+export function fakePermissions(): OwnPermissions &
+  Readonly<{
+    asked: readonly PermittedCall[]
+    answer(command: string, next: OwnStanding | 'unreadable'): void
+  }> {
+  const asked: PermittedCall[] = []
+  const answers = new Map<string, OwnStanding | 'unreadable'>()
+  return {
+    asked,
+    answer: (command, next) => void answers.set(command, next),
+    async standing(_ctx, call) {
+      asked.push(call)
+      const next = answers.get(call.command) ?? { gate: FAKE_GATE, stands: 'allowed' }
+      return next === 'unreadable' ? { kind: 'unavailable' } : { kind: 'read', value: next }
+    },
+  }
+}
 
 export function fakeModels(defaultRoute = 'default-model'): ModelChoices &
   Readonly<{

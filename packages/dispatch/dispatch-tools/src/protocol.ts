@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  ALLOW_CEILING,
   DISPATCH_MODES,
   DISPATCH_STATES,
   MESSAGE_MEDIA_CEILING,
@@ -7,6 +8,7 @@ import {
   contentReferenceSchema,
   dispatchIdSchema,
   loopNameSchema,
+  permittedCallSchema,
   sessionRefSchema,
   SHORT_NAME_SAYS,
   shortNameSchema,
@@ -95,6 +97,14 @@ const shapes = {
       loop: loopNameSchema.optional(),
       model: z.string().min(1).max(200).optional(),
       effort: z.enum(REASONING_EFFORTS).optional(),
+      allow: z
+        .array(permittedCallSchema)
+        .min(1)
+        .max(ALLOW_CEILING)
+        .optional()
+        .describe(
+          'What the agent may do on your permission, each as one call you could make yourself: the permission that call comes under is meant, for the application or site it names where it names one, and not that one call alone. It counts only while you may do it unasked yourself. Without it, what a person would have to approve is refused there: nobody can be asked.',
+        ),
       isolated: z
         .boolean()
         .optional()
@@ -110,6 +120,10 @@ const shapes = {
     .refine(({ mode, agent }) => mode === 'spawn' || agent !== undefined, {
       path: ['agent'],
       message: 'only a spawn may leave it out; Agents targets lists them',
+    })
+    .refine(({ mode, allow }) => mode !== 'handoff' || allow === undefined, {
+      path: ['allow'],
+      message: 'nothing with a handoff: the person who attends that session is asked there',
     })
     .refine(({ isolated, name }) => isolated !== true || name !== undefined, {
       path: ['name'],

@@ -6,6 +6,7 @@ import {
   fakeCopies,
   fakeDefinitions,
   fakeModels,
+  fakePermissions,
   fakeWaits,
 } from '@omne-harness/dispatch/testing'
 import type { CallContext, Dispatch, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
@@ -61,6 +62,7 @@ export const dispatchDomain: MakesDomain = async (sessions): Promise<Domain> => 
     copies: fakeCopies(),
     definitions: fakeDefinitions(),
     models: fakeModels(),
+    permissions: fakePermissions(),
     clock: fakeClock(),
     limits: { maxOpen: 4 },
     hints: { wake: () => {} },

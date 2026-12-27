@@ -52,6 +52,17 @@ function loopOf(dispatch: SessionToCreate['dispatch']) {
   }
 }
 
+function carriedOf({ allow }: SessionToCreate['dispatch']) {
+  if (allow.length === 0) return {}
+  return {
+    carried: allow.map(({ capability, key, target }) => ({
+      capabilityId: capability,
+      enforcementKey: key,
+      ...(target === undefined ? {} : { target }),
+    })),
+  }
+}
+
 /** The operation is named by the dispatch alone, so a creation held under it is this one: only the modes the dispatching session gave it changed since. */
 const madeBefore = (failure: SessionFailure): boolean => failure.kind === 'conflict'
 
@@ -103,7 +114,8 @@ export function createCreating(
     }
     const now = await modesOf(calls, tenant, dispatch.dispatcher)
     if (now.kind !== 'read') return undefined
-    const relation = { kind: 'child', parent, basis } as const
+    const carried = carriedOf(dispatch)
+    const relation = { kind: 'child', parent, basis, ...carried } as const
     return {
       agent,
       place,

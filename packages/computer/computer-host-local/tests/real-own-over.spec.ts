@@ -5,7 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { PastWindow, PersonInput } from '@omne-harness/computer-contract'
 import { MAY_ADD_A_SCREEN, trialLog } from '@omne-harness/computer-testbed/outside'
 import { expect, it } from 'vitest'
-import { A_MOMENT_MS, given, longestInFront, trials, UNSEEN } from './own.ts'
+import { A_MOMENT_MS, comesTo, given, longestInFront, trials, UNSEEN } from './own.ts'
 
 type Rect = Readonly<{ x: number; y: number; width: number; height: number }>
 type Listed = Readonly<{ window: string; run: string | null; layer: number; bounds: Rect }>
@@ -155,7 +155,7 @@ it(
         await sleep(400)
         told.push(box.isShown)
         process.stdout.write(`${JSON.stringify({ few, marks, deeper, box })}\n`)
-        const isAlone = at.past()
+        const isAlone = await comesTo(() => at.past() === null)
         // One is left open, and goes out of sight with its application all the same.
         await at.opens(...place('Ask'))
         await sleep(500)
@@ -186,7 +186,7 @@ it(
       `${JSON.stringify({ boxes: boxesLog.lines(), shell: shellLog.lines() })}\n`,
     )
     expect(came).toEqual({
-      boxes: { told: [true, true, true, true], isAlone: null },
+      boxes: { told: [true, true, true, true], isAlone: true },
       shell: [true, true],
     })
     expect(boxesLog.lines()).toEqual(

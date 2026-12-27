@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { MAY_ADD_A_SCREEN, trialLog } from '@omne-harness/computer-testbed/outside'
 import { expect, it } from 'vitest'
-import { A_MOMENT_MS, longestInFront, pointing, trials, UNSEEN } from './own.ts'
+import { A_MOMENT_MS, comesTo, longestInFront, pointing, trials, UNSEEN } from './own.ts'
 
 const ROUNDS = 4
 /** As long as a model may take to think of the next step. */
@@ -35,7 +35,8 @@ it(
           for (let round = 0; round < ROUNDS; round += 1) {
             ends.add(await hover(part(line)))
             await sleep(round === 0 ? THINKS_MS : 300)
-            if (/button "(?:Archive|Keep)"/u.test(await own.read('structure'))) isThere += 1
+            const tells = async () => /button "(?:Archive|Keep)"/u.test(await own.read('structure'))
+            if (await comesTo(tells)) isThere += 1
             ends.add(await click(part(button)))
             await hover([60, 60])
             await sleep(200)

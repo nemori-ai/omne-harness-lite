@@ -52,6 +52,7 @@ import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createDomainBindings, type Combination } from '../storage/tenant-bindings.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { dispatchHolder, isolationOf } from './holder.ts'
+import { ownPermissionsOf } from './own-permissions.ts'
 import {
   lateCopies,
   lateDefaultModels,
@@ -159,6 +160,7 @@ export const dispatchRow = defineRow({
         copies: lateCopies(holder),
         reports: lateReports(holder),
         isolation: () => isolationOf(holder),
+        permissions: ownPermissionsOf(ctx),
         definitions: definitionsOf(
           () => ctx.get(agentDefinitionCatalogKey),
           () => holder.turns,
