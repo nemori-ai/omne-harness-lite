@@ -7,9 +7,11 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 const PORT = 4399
 const NAME = 'desk-hand'
+/** With the words of their maker, which are read by `Skills`; the others tell theirs themselves. */
 const OWN = [
   { category: 'tool', name: 'Computer', resident: true },
-  { category: 'skill', name: 'computer-use', resident: false },
+  { category: 'tool', name: 'Skills', resident: true },
+  { category: 'skill', name: 'computer-use', resident: true },
 ]
 
 const must = (d, argv) => {
