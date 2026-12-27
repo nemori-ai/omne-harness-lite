@@ -15,6 +15,7 @@ import {
 import {
   lineOfWork,
   operationId,
+  type CopyFinished,
   type LineFinished,
   type LineOfWork,
   type OperationId,
@@ -23,6 +24,7 @@ import {
 import type { SystemExtensionProvider } from '../system-extensions/index.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { goOnWithCheck } from './checks.ts'
+import type { RoundEnd } from './happened.ts'
 import { createStepSide, type BeforeStep, type StepSidePorts } from './step-side.ts'
 import { notLandedText, sentBackText } from './words.ts'
 
@@ -102,6 +104,7 @@ export type SessionSidePorts = Readonly<{
     signal: AbortSignal,
   ): Promise<boolean>
   attached: StepSidePorts['attached']
+  now(): number
   warn(line: string): void
 }>
 
@@ -115,11 +118,17 @@ export type SessionSide = Readonly<{
     text: string,
   ): Promise<string | null>
   extension: SystemExtensionProvider
+  /** Known here alone: after a restart nothing is told of a round that ended before it. */
+  endOf(session: string): RoundEnd | null
   /** Whoever goes on working waits for no landing any more. `within` ends with the time a step waits. */
   beforeStep(
     at: Readonly<{ principal: unknown; tenant: TenantId; within: AbortSignal }>,
   ): Promise<BeforeStep>
 }>
+
+const isAllIn = (finished: CopyFinished): boolean =>
+  finished.kind === 'nothing-to-land' ||
+  (finished.kind === 'ended' && finished.end.kind === 'landed')
 
 const isComplete = (subject: object): boolean => {
   const { proposed } = subject as Readonly<{ proposed?: Readonly<{ kind?: unknown }> }>
@@ -139,6 +148,18 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     quiet.add(session)
     const [oldest] = quiet
     if (quiet.size > SESSIONS_REMEMBERED && oldest !== undefined) quiet.delete(oldest)
+  }
+
+  const ends = new Map<string, RoundEnd>()
+  /** A round may come to its end more than once with no step between. */
+  const endingOf = (session: SessionId): RoundEnd => {
+    const known = ends.get(session)
+    if (known !== undefined) return known
+    const ending = { sinceMs: ports.now(), landed: [] }
+    ends.set(session, ending)
+    const [oldest] = ends.keys()
+    if (ends.size > SESSIONS_REMEMBERED && oldest !== undefined) ends.delete(oldest)
+    return ending
   }
 
   const step = createStepSide({
@@ -236,6 +257,7 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     signal: AbortSignal,
   ): Promise<ExtensionInvocationResult> {
     quiet.delete(at.session)
+    const ending = endingOf(at.session)
     await step.settled(at.session, signal)
     const reply = await ports.replyOf(at)
     const answer = await finish(at, input, reply)
@@ -245,6 +267,8 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     remember(at.session)
     const sentOn = await sentBack(at, answer, input, signal)
     if (sentOn !== null) return sentOn
+    const landed = answer.copies.flatMap(({ copy, finished }) => (isAllIn(finished) ? [copy] : []))
+    ends.set(at.session, { ...ending, landed })
     await sorted(at, answer, reply)
     const text = notLandedText(answer)
     if (text === null) return OBSERVED
@@ -253,6 +277,7 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
 
   return {
     say,
+    endOf: session => ends.get(session) ?? null,
     extension: {
       name: LANDING_EXTENSION,
       members: [MEMBER],
@@ -275,6 +300,7 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
       const copies = ports.copies()
       if (session === undefined || copies === undefined) return { isMore: false }
       const line = lineNamed(session)
+      ends.delete(session)
       if (!quiet.has(session)) {
         await copies.reopen(access(principal, tenant), line)
         await copies.callAway(access(principal, tenant), line, null)

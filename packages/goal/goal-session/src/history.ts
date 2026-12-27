@@ -13,11 +13,13 @@ export type MadeCall = Readonly<{ tool: string; arguments: unknown; result: stri
 /** What a tool call was, and the text of it a judging reads. The assembly answers it: it knows the tools of the release. */
 export type CallReading = Omit<ObservedCall, 'ref' | 'order'>
 export type DescribeCall = (call: MadeCall) => CallReading
-/** What came to be in the directory of the session by no call of it: what others changed there, or a command the system ran in it. */
-export type HappenedBeside = CallReading & Readonly<{ ref: string; atMs: number }>
-export type BesideCalls = (
+/** What a reminder in the history tells of the files of the directory of the session: they were written there by no call of it. */
+export type DescribeReminder = (text: string) => readonly CallReading[]
+/** What came to be there since the last entry, and no entry tells of it yet. */
+export type HappenedSince = CallReading & Readonly<{ ref: string }>
+export type SinceTheLast = (
   at: Readonly<{ tenant: TenantId; session: string }>,
-) => Promise<PortRead<readonly HappenedBeside[]>>
+) => Promise<PortRead<readonly HappenedSince[]>>
 
 type Tagged = Readonly<{
   kind?: unknown
@@ -77,20 +79,22 @@ function answeredIn(blocks: readonly Block[]): Readonly<{ ref: string; result: s
   return { ref: head.callId, result: texts.join('\n') }
 }
 
-export function madeCalls(
-  entries: readonly unknown[],
-): readonly (MadeCall & Readonly<{ ref: string }>)[] {
+type Made = MadeCall & Readonly<{ ref: string }>
+
+/** For each entry the call it answers, or null. */
+function answersIn(entries: readonly unknown[]): readonly (Made | null)[] {
   const asked = new Map<string, Asked>()
-  const made: (MadeCall & { ref: string })[] = []
-  for (const entry of entries) {
+  return entries.map(entry => {
     const blocks = blocksOf(entry)
     for (const call of askedIn(blocks)) asked.set(call.ref, call)
     const answer = answeredIn(blocks)
     const call = answer === null ? undefined : asked.get(answer.ref)
-    if (answer !== null && call !== undefined) made.push({ ...call, result: answer.result })
-  }
-  return made
+    return answer === null || call === undefined ? null : { ...call, result: answer.result }
+  })
 }
+
+export const madeCalls = (entries: readonly unknown[]): readonly Made[] =>
+  answersIn(entries).filter(made => made !== null)
 
 /** What the agent said in the last of these entries it wrote, when it asked for no tool there; null otherwise. */
 export function lastSaid(entries: readonly unknown[]): string | null {
@@ -106,62 +110,46 @@ export function lastSaid(entries: readonly unknown[]): string | null {
   return said === '' ? null : said
 }
 
-const timeOf = (entry: unknown): number => {
-  const { at } = (entry as Readonly<{ at?: unknown }> | null) ?? {}
-  return typeof at === 'string' ? Date.parse(at) : Number.NaN
+export type Describing = Readonly<{ ofCall: DescribeCall; ofReminder?: DescribeReminder }>
+type Reading = Omit<ObservedCall, 'order'>
+
+/** Where a reminder stands among the calls is where the files were written, as far as the session knows. */
+function toldIn(entry: unknown, segment: number, reminder: DescribeReminder): readonly Reading[] {
+  const { id, payload } = (entry as (Entry & { id?: unknown }) | null) ?? {}
+  if (payload?.message?.role !== 'system_reminder') return []
+  const text = blocksOf(entry).flatMap(block =>
+    typeof block.text === 'string' ? [block.text] : [],
+  )
+  return reminder(text.join('\n')).map((reading, index) => ({
+    ref: callRef(segment, `${String(id)}/${String(index)}`),
+    ...reading,
+  }))
 }
 
-/** When each call was answered; an entry that does not tell is as late as the one before it. */
-function answerTimes(entries: readonly Placed[]): ReadonlyMap<string, number> {
-  const times = new Map<string, number>()
-  let latest = Number.NEGATIVE_INFINITY
-  for (const { segment, entry } of entries) {
-    const time = timeOf(entry)
-    if (!Number.isNaN(time)) latest = time
-    const answer = answeredIn(blocksOf(entry))
-    if (answer !== null) times.set(callRef(segment, answer.ref), latest)
-  }
-  return times
-}
-
-/** The calls of a history that is read by its segments: a provider may use the id of a call again in another one. What happened beside them stands where it happened. */
+/** The calls of a history that is read by its segments: a provider may use the id of a call again in another one. */
 function callsIn(
   entries: readonly Placed[],
-  describe: DescribeCall,
-  beside: readonly HappenedBeside[],
+  { ofCall, ofReminder = () => [] }: Describing,
+  since: readonly HappenedSince[],
 ): readonly ObservedCall[] {
   const segments = Map.groupBy(entries, ({ segment }) => segment)
-  const calls = [...segments].flatMap(([segment, part]) =>
-    madeCalls(part.map(({ entry }) => entry)).map(({ ref, ...call }) => ({
-      ref: callRef(segment, ref),
-      ...describe(call),
-    })),
-  )
-  const times = answerTimes(entries)
-  const begun = entries.map(({ entry }) => timeOf(entry)).find(time => !Number.isNaN(time))
-  const left = beside
-    .filter(({ atMs }) => begun !== undefined && atMs >= begun)
-    .toSorted((one, other) => one.atMs - other.atMs)
-  const all: Omit<ObservedCall, 'order'>[] = []
-  const until = (time: number) => {
-    while (left[0] !== undefined && left[0].atMs < time) {
-      const { atMs: _at, ...happened } = left.shift()!
-      all.push(happened)
-    }
-  }
-  for (const call of calls) {
-    until(times.get(call.ref) ?? Number.NEGATIVE_INFINITY)
-    all.push(call)
-  }
-  until(Number.POSITIVE_INFINITY)
-  return all.map((call, order) => ({ ...call, order }))
+  const read = [...segments].flatMap(([segment, part]) => {
+    const answers = answersIn(part.map(({ entry }) => entry))
+    return part.flatMap(({ entry }, index) => {
+      const answered = answers[index] ?? null
+      if (answered === null) return toldIn(entry, segment, ofReminder)
+      const { ref, ...call } = answered
+      return [{ ref: callRef(segment, ref), ...ofCall(call) }]
+    })
+  })
+  return [...read, ...since].map((reading, order) => ({ ...reading, order }))
 }
 
-/** The tool calls of a session since a goal was set, read from its history and described by the assembly. */
+/** The tool calls of a session since a goal was set, read from its history and described by the assembly, and what was written beside them. */
 export function createGoalHistory(
   calls: SessionCalls,
-  describe: DescribeCall,
-  beside: BesideCalls = async () => ({ kind: 'read', value: [] }),
+  describing: Describing,
+  sinceTheLast: SinceTheLast = async () => ({ kind: 'read', value: [] }),
 ): GoalHistory {
   async function read<T>(
     [tenant, session, since]: Parameters<GoalHistory['calls']>,
@@ -178,11 +166,11 @@ export function createGoalHistory(
   return {
     async calls(...at) {
       const legal = tenantCodec.parse(at[0])
-      const happened = legal.ok
-        ? await beside({ tenant: legal.value, session: at[1] }).catch(() => UNAVAILABLE)
+      const since = legal.ok
+        ? await sinceTheLast({ tenant: legal.value, session: at[1] }).catch(() => UNAVAILABLE)
         : ({ kind: 'read', value: [] } as const)
-      if (happened.kind !== 'read') return UNAVAILABLE
-      return read(at, [], entries => callsIn(entries, describe, happened.value))
+      if (since.kind !== 'read') return UNAVAILABLE
+      return read(at, [], entries => callsIn(entries, describing, since.value))
     },
     said: (...at) =>
       read<string | null>(at, null, entries => {

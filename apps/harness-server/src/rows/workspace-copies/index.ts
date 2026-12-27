@@ -167,6 +167,7 @@ export const workspaceCopiesRow = defineRow({
         const at = work === null ? null : await reading.directoryOf(tenant, work)
         return at === null ? null : idsOf(at)
       },
+      now: () => time.now(),
       warn,
     })
     const ask = createAgentSide({
@@ -178,6 +179,7 @@ export const workspaceCopiesRow = defineRow({
     })
     const happened = createHappened({
       copies,
+      endOf: side.endOf,
       asSession: reading.asSession,
       async attached({ tenant, session }) {
         const work = await reading.workOf(tenant, session)

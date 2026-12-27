@@ -12,7 +12,8 @@ import {
   createGoalHistory,
   createGoalSessions,
   OPENED,
-  type BesideCalls,
+  type DescribeReminder,
+  type SinceTheLast,
   type DescribeCall,
   type Called,
   type HistoryResults,
@@ -51,7 +52,13 @@ export const describeRun: DescribeCall = call => ({
   output: `shown: ${call.result}`,
 })
 
-export function world(describe: DescribeCall = describeRun, beside?: BesideCalls) {
+type Reading = Readonly<{
+  describe?: DescribeCall
+  reminder?: DescribeReminder
+  sinceTheLast?: SinceTheLast
+}>
+
+export function world({ describe = describeRun, reminder, sinceTheLast }: Reading = {}) {
   const accepted: Parameters<WorkPorts['accept']>[0][] = []
   const state = {
     work: { kind: 'read', value: work() } as PortRead<WorkSnapshot | null>,
@@ -142,7 +149,11 @@ export function world(describe: DescribeCall = describeRun, beside?: BesideCalls
     calls,
     sessions: createGoalSessions(calls, wait),
     cited: createGoalCalls(calls).cited,
-    history: createGoalHistory(calls, describe, beside),
+    history: createGoalHistory(
+      calls,
+      { ofCall: describe, ...(reminder && { ofReminder: reminder }) },
+      sinceTheLast,
+    ),
     accepted,
     asked,
     read,

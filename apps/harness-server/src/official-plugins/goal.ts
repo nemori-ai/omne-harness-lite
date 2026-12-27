@@ -44,6 +44,7 @@ import { holdLiveCall } from '../rows/tool-bindings/live-calls.ts'
 import { toolHitlHolder } from '../rows/tool-hitl/holder.ts'
 import { whoAsks } from '../rows/tool-runtime/who-asks.ts'
 import { sessionCopiesKey } from '../rows/workspace-copies/service.ts'
+import { describeReminder } from '../rows/workspace-copies/written.ts'
 import { monotonicClock } from '../shutdown.ts'
 
 const NAME = 'goal'
@@ -148,7 +149,8 @@ export const goalHost: GoalHost = {
     return { kind: 'read', value: nowhere ? null : (held.directory ?? null) }
   },
 
-  beside: ctx => async at => {
+  describeReminder,
+  sinceTheLast: ctx => async at => {
     const copies = ctx.get(sessionCopiesKey, false)
     return copies == null ? { kind: 'read', value: [] } : copies.happened(at)
   },

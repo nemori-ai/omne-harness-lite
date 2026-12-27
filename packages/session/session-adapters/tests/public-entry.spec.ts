@@ -23,6 +23,7 @@ it('root entry exports the pure functions that have landed', () => {
     'createSessionRuntimeContextTrust',
     'decodeSessionSlotRef',
     'encodeSessionSlotRef',
+    'filesInNews',
     'filesReachSchema',
     'historySessionOf',
     'projectSessionCollaborationMode',

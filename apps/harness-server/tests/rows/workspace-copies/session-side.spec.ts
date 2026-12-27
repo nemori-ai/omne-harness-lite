@@ -76,6 +76,7 @@ function world(
       },
     },
   } as unknown as WorkspaceCopies<unknown>
+  let clock = 0
   const side = createSessionSide({
     copies: () => (options.isAway === true ? undefined : copies),
     lines: {
@@ -91,6 +92,7 @@ function world(
       return (await options.handedIn?.()) ?? true
     },
     attached: async () => [],
+    now: () => (clock += 1),
     warn: text => seen.warned.push(text),
   })
   const [member] = side.extension.members
@@ -106,6 +108,7 @@ function world(
         ? (result.value as { kind: string; message?: unknown })
         : { kind: result.kind, ...('act' in result && { act: result.act }) }
     },
+    endOf: () => side.endOf('ses_1'),
     step: () => side.beforeStep({ principal, tenant, within: signal }),
   }
 }
@@ -114,6 +117,26 @@ it('a line whose work landed ends its round, and nothing is told', async () => {
   const { end, seen } = world({ finishing: [of(LANDED)] })
   expect(await end()).toEqual({ kind: 'observed' })
   expect(seen.sent).toEqual([])
+})
+
+it('knows since when a round is at its end and what is all in, until the session goes on', async () => {
+  const waiting: CopyFinished = {
+    kind: 'waiting',
+    landing: landingId('l1')!,
+    ahead: 1,
+    check: null,
+  }
+  const { end, endOf, step } = world({
+    finishing: [of(waiting, false), of(LANDED), of({ kind: 'put-off', reason: 'later' })],
+  })
+  expect(endOf()).toBeNull()
+  await end()
+  await end()
+  expect(endOf()).toEqual({ sinceMs: 1, landed: [COPY] })
+  await end('p2')
+  expect(endOf()).toEqual({ sinceMs: 1, landed: [] })
+  await step()
+  expect(endOf()).toBeNull()
 })
 
 it('answers that there is no end yet while a landing goes on, and asks the same again by the same name', async () => {

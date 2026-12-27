@@ -1,4 +1,5 @@
 export { createSessionRuntimeContextTrust } from './runtime-context-trust.ts'
+export { filesInNews } from './others-changed-words.ts'
 export { createSessionModesPublication } from './mode-publication.ts'
 export type {
   SessionModeDefaults,
