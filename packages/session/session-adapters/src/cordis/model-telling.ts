@@ -148,6 +148,15 @@ export function createModelTelling<P, B extends Book>(ports: ModelTellingPorts<P
     return typeof settled === 'string' ? { kind: 'again' } : failed(settled)
   }
 
+  async function tellAnew(book: B, domain: DomainRef, principal: P): Promise<Told> {
+    const fresh = await ports.read(book, domain)
+    if ('failure' in fresh) return failed(fresh.failure)
+    return (
+      (await refresh(book, domain, principal, fresh.ok, 'compaction')) ??
+      stepTell(await prepareTell(book, domain, principal, fresh.ok))
+    )
+  }
+
   return {
     async ensureHistory(
       book: B,
@@ -219,22 +228,10 @@ export function createModelTelling<P, B extends Book>(ports: ModelTellingPorts<P
       if (outcome.kind === 'committed' && snapshot !== null)
         await tellLimit(ports, commit, { book, domain, principal, snapshot })
       if (reminders === undefined) return
-      const before =
-        scratch.snapshot === null
-          ? null
-          : openContextScope({
-              tenant: book.tenant,
-              session: book.session,
-              snapshot: scratch.snapshot,
-            })
+      const before = snapshot && openContextScope({ ...book, snapshot })
       if (before !== null) reminders.forget({ tenant: book.tenant, scope: before })
       if (outcome.kind !== 'committed') return
-      const fresh = await ports.read(book, domain)
-      const told =
-        'failure' in fresh
-          ? failed(fresh.failure)
-          : ((await refresh(book, domain, principalOf<P>(write), fresh.ok, 'compaction')) ??
-            stepTell(await prepareTell(book, domain, principalOf<P>(write), fresh.ok)))
+      const told = await tellAnew(book, domain, principal)
       // The original compaction remains committed. Resolving the next model view retries the repair.
       if (told?.kind === 'answer')
         ports.fault?.(

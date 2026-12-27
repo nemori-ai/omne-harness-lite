@@ -10,6 +10,7 @@ import {
   type SettingExperiment,
   type SettingItem,
   type SettingPresence,
+  type SettingRetired,
 } from './schema.ts'
 
 export type SettingJson = z.infer<ReturnType<typeof z.json>>
@@ -94,6 +95,7 @@ export type SettingView = Readonly<{
         enumLabels?: readonly Readonly<{ value: SettingJson; title: string; description: string }>[]
         unit?: string
         experiment?: SettingExperiment
+        retired?: SettingRetired
       }>
     | (Readonly<{ kind: 'permission' }> &
         Omit<PermissionItemView, 'title' | 'purpose' | 'appliesAt'>)
@@ -338,6 +340,10 @@ function ownValueOf(view: SettingsTargetView, itemId: string): SettingPresence |
     ?.values.find(value => value.itemId === itemId)?.value
 }
 
+/** The source a change of this item goes to: an item given up is cleared, never set. */
+const sourceFor = ({ view, item }: Entry, action: 'set' | 'clear') =>
+  action === 'set' && item.presentation.retired !== undefined ? undefined : writable(view, action)
+
 function editableOf(view: SettingsTargetView, resolution: SettingResolution): Editable {
   if (writable(view, 'set') === undefined) return { kind: 'no', reason: 'not-a-source' }
   const lockedOutside =
@@ -361,13 +367,17 @@ function ordinaryViewOf(entry: Entry, head: ViewHead, declaration: ViewDeclarati
       source: layerOf(view, resolution.source),
     },
     lockedBy: lockedBy === 'organization' ? 'organization' : null,
-    editable: editableOf(view, resolution),
+    editable:
+      item.presentation.retired === undefined
+        ? editableOf(view, resolution)
+        : { kind: 'no', reason: 'not-a-source' },
     ...presentationOf(item.presentation),
   }
 }
 
-function presentationOf({ enumLabels, unit, experiment }: SettingItem['presentation']) {
+function presentationOf({ enumLabels, unit, experiment, retired }: SettingItem['presentation']) {
   return {
+    ...(retired === undefined ? {} : { retired }),
     ...(experiment === undefined ? {} : { experiment }),
     ...(enumLabels === undefined ? {} : { enumLabels: enumLabels.map(label => ({ ...label })) }),
     ...(unit === undefined ? {} : { unit }),
@@ -459,6 +469,9 @@ function entriesOf(
     for (const item of view.definition.items) {
       const resolution = evaluated.entries.find(value => value.itemId === item.id)
       if (resolution === undefined) return undefined
+      // An item given up is told of only to whom it matters: a tenant that had set it.
+      const set = ownValueOf(view, item.id)?.kind === 'value'
+      if (item.presentation.retired !== undefined && !set) continue
       found.push({ owner, view, item, resolution })
     }
   }
@@ -653,7 +666,7 @@ export function createTenantSettings<P>(ports: TenantSettingsPorts<P>): TenantSe
     parsed: Parsed,
   ): Prepared {
     if (entry.item.sensitivity === 'secret') return { kind: 'not-writable', reason: 'not-a-source' }
-    const sourceId = writable(entry.view, action)
+    const sourceId = sourceFor(entry, action)
     if (sourceId === undefined) return { kind: 'not-writable', reason: 'not-a-source' }
     if (entry.resolution.lockedBy !== null && entry.resolution.lockedBy !== sourceId)
       return { kind: 'not-writable', reason: 'locked' }

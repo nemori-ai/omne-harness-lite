@@ -386,8 +386,10 @@ export function createTenantSettingsWrite(options: TenantSettingsWriteOptions) {
     secretWritten,
     observe: async (target: SettingsTarget): Promise<ReleaseSettingsObservation> =>
       observationOf(await viewOf(shared, target)),
-    rebase: (target: SettingsTarget, decide: ReleaseSettingsRebaseDecision) =>
-      (entryOf(target) === undefined ? held : release).rebase(target, decide),
+    rebase: async (target: SettingsTarget, decide: ReleaseSettingsRebaseDecision) =>
+      target.kind === 'independent'
+        ? independent.rebase(target, await viewOf(shared, target), decide)
+        : (entryOf(target) === undefined ? held : release).rebase(target, decide),
     destination: {
       seal: (reservation: Parameters<typeof release.control.destination.seal>[0]) =>
         controlOf(reservation.binding.destination).destination.seal(reservation),

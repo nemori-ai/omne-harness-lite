@@ -198,7 +198,12 @@ export function prepareInstalledTenantGovernance(input: InstalledTenantOptions) 
     domain: options.domain,
     ...targetsRegistration,
   })
-  const independentTargets = independentTargetsOf(targetsOwner, options.scope.tenantRef)
+  const independentTargets = independentTargetsOf({
+    owner: targetsOwner,
+    tenantRef: options.scope.tenantRef,
+    releaseSettings,
+    warn: options.warn,
+  })
   const modeOf = claimedMode(options.unit, options.scope.tenantRef)
   async function installRelease(runtime: Created): Promise<string | undefined> {
     try {

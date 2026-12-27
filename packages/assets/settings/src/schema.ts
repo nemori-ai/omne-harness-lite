@@ -26,6 +26,8 @@ export const SettingExperimentSchema = z.strictObject({
   owner: text,
   review: z.string().regex(/^(0|[1-9]\d{0,5})(\.(0|[1-9]\d{0,5})){2}$/),
 })
+/** An item that was given up: it stays in the declaration, so nothing else takes its id, and has no effect any more. */
+export const SettingRetiredSchema = z.strictObject({ reason: text, now: text })
 export const SettingPresentationSchema = z.strictObject({
   title: text,
   description: text,
@@ -35,6 +37,7 @@ export const SettingPresentationSchema = z.strictObject({
   localizationKey: SettingsIdSchema.optional(),
   unit: text.optional(),
   experiment: SettingExperimentSchema.optional(),
+  retired: SettingRetiredSchema.optional(),
   enumLabels: z
     .array(z.strictObject({ value: z.json(), title: text, description: text }))
     .max(256)
@@ -77,6 +80,7 @@ export const SettingsEvaluationSchema = z.strictObject({
 export type SettingDefinitions = z.infer<typeof SettingDefinitionsSchema>
 export type SettingItem = z.infer<typeof SettingItemSchema>
 export type SettingExperiment = z.infer<typeof SettingExperimentSchema>
+export type SettingRetired = z.infer<typeof SettingRetiredSchema>
 export type SettingPresence = z.infer<typeof SettingPresenceSchema>
 export type SettingSource = z.infer<typeof SettingSourceSchema>
 export type SettingsEvaluation = z.infer<typeof SettingsEvaluationSchema>

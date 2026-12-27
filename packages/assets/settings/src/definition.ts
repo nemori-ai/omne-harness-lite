@@ -87,13 +87,15 @@ function enumMetadata(item: SettingItem): boolean {
   )
 }
 
-/** A person opts in to an experiment: it is an open item, and what holds without a word of theirs is written down. */
-const experimentHolds = ({ presentation, sensitivity, category, ...item }: SettingItem): boolean =>
-  presentation.experiment === undefined ||
-  (sensitivity === 'ordinary' && category !== 'governance' && item.default.kind === 'value')
+/** An experiment and an item given up: open to a person, with a value that holds without a word of theirs, and not both. */
+function standingHolds({ presentation, sensitivity, category, ...item }: SettingItem): boolean {
+  const { experiment, retired } = presentation
+  if (experiment === undefined && retired === undefined) return true
+  if (experiment !== undefined && retired !== undefined) return false
+  return sensitivity === 'ordinary' && category !== 'governance' && item.default.kind === 'value'
+}
 
 function semanticMetadata(item: SettingItem): boolean {
-  if (!experimentHolds(item)) return false
   const schema = item.valueSchema
   const types = Array.isArray(schema['type']) ? schema['type'] : [schema['type']]
   if ((types.includes('number') || types.includes('integer')) && !item.presentation.unit)
@@ -118,6 +120,7 @@ export function defineSettings(input: unknown): SettingsDefinitionResult {
     const validate = valueValidator(item)
     if (
       !semanticMetadata(item) ||
+      !standingHolds(item) ||
       !validate ||
       (item.default.kind === 'value' && !validate(item.default.value))
     )

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { defineSettings, settingsIdentity, type SettingDefinitions } from '../src/index.ts'
+import {
+  defineSettings,
+  evaluateSettings,
+  settingsIdentity,
+  type SettingDefinitions,
+} from '../src/index.ts'
 
 const FACE = { consequence: '用得更久，也更贵', owner: '会话', review: '0.2.0' }
 type Item = SettingDefinitions['items'][number]
@@ -63,5 +68,48 @@ describe('the experiment face of a setting', () => {
       expect(defineSettings(withFace(FACE, more))).toEqual({ kind: 'invalid_input' })
       expect(defineSettings({ ...plain, items: [{ ...item, ...more }] }).kind).toBe('defined')
     }
+  })
+})
+
+describe('an item that was given up', () => {
+  const GONE = { reason: '贵而没人用', now: '至多交接 5 次' }
+  const left = (more: Partial<Item['presentation']> = {}) => ({
+    ...plain,
+    items: [{ ...item, presentation: { ...item.presentation, retired: GONE, ...more } }],
+  })
+  const under = (definition: unknown) =>
+    evaluateSettings({
+      definition,
+      sources: [
+        { id: 'organization', values: [] },
+        {
+          id: 'tenant',
+          values: [{ itemId: item.id, value: { kind: 'value', value: true }, locked: true }],
+        },
+      ],
+    })
+
+  it('says why, and what holds now; it is no experiment any more', () => {
+    expect(defineSettings(left()).kind).toBe('defined')
+    expect(defineSettings(left({ experiment: FACE }))).toEqual({ kind: 'invalid_input' })
+    for (const key of ['reason', 'now'])
+      expect(defineSettings(left({ retired: { ...GONE, [key]: '' } }))).toEqual({
+        kind: 'invalid_input',
+      })
+  })
+
+  it('means the same, so what was set of it is kept, and has no effect: the default holds', () => {
+    expect(settingsIdentity(left())).toEqual(settingsIdentity(plain))
+    expect(under(plain)).toMatchObject({
+      entries: [{ value: { value: true }, source: 'tenant', lockedBy: 'tenant' }],
+    })
+    expect(under(left())).toMatchObject({
+      entries: [{ value: { value: false }, source: 'default', lockedBy: null }],
+    })
+  })
+
+  it('leaves its id to nothing else', () => {
+    const [gone] = left().items
+    expect(defineSettings({ ...plain, items: [gone, item] })).toEqual({ kind: 'invalid_input' })
   })
 })

@@ -25,6 +25,7 @@ export default {
         projection,
         retired: record.retired,
         withdrawn: record.withdrawn === true,
+        ...(record.before === undefined ? {} : { before: record.before }),
       }),
     }
   },

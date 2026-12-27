@@ -202,9 +202,19 @@ function world(
     kind?: 'asset' | 'independent'
     mixed?: boolean
     secondIndependent?: boolean
+    retired?: Readonly<{ reason: string; now: string }>
   }> = {},
 ) {
-  const definition = definitionOf(options.withNote === true)
+  const declared = definitionOf(options.withNote === true)
+  const { retired } = options
+  const definition: SettingDefinitions = {
+    ...declared,
+    items: declared.items.map(each =>
+      each.id === 'verbose' && retired !== undefined
+        ? { ...each, presentation: { ...each.presentation, retired } }
+        : each,
+    ),
+  }
   const target: SettingsTarget = options.kind === 'independent' ? INDEPENDENT_TARGET : ASSET_TARGET
   const definitionRef = {
     providerId: 'harness',
@@ -748,6 +758,54 @@ describe('clear', () => {
     expect(await w.face.clear(clear('v', '2', 'verbose'))).toEqual({
       kind: 'not-writable',
       reason: 'locked',
+    })
+  })
+})
+
+describe('an item that was given up', () => {
+  const GONE = { reason: '贵而没人用', now: '照简短的说' }
+  const listed = async (w: ReturnType<typeof world>) => {
+    const page = { principal: LOGIN_A, tenant: tenantA, scope: ASSETS, after: null, limit: 10 }
+    const got = await w.face.list(page)
+    if (got.kind !== 'listed') throw new Error(got.kind)
+    return got.items.find(({ item: id }) => id === 'verbose')
+  }
+
+  it('is not there for a tenant that never set it', async () => {
+    const w = world({ retired: GONE })
+    expect(await listed(w)).toBeUndefined()
+    expect(await w.face.describe(item(LOGIN_A, tenantA, 'verbose'))).toEqual({
+      kind: 'not-visible',
+    })
+  })
+
+  it('tells a tenant that had set it why it went and what holds now, until it is cleared', async () => {
+    const w = world({ retired: GONE })
+    w.assign('tenant', 'verbose', true)
+    expect(await listed(w)).toMatchObject({
+      own: { kind: 'set', value: true },
+      effective: { value: { kind: 'set', value: false }, source: 'default' },
+      retired: GONE,
+      editable: { kind: 'no', reason: 'not-a-source' },
+    })
+    const at = {
+      ...item(LOGIN_A, tenantA, 'verbose'),
+      expectedRevision: String(w.state().revision),
+    }
+    expect(
+      await w.face.set({ ...at, operation: 'back', value: { kind: 'ordinary', value: true } }),
+    ).toEqual({ kind: 'not-writable', reason: 'not-a-source' })
+    expect(await w.face.clear({ ...at, operation: 'seen' })).toMatchObject({ kind: 'written' })
+    expect(await listed(w)).toBeUndefined()
+  })
+
+  it('leaves the other items as they are, and says nothing where the settings cannot be read', async () => {
+    const w = world({ retired: GONE })
+    const other = await w.face.describe(item(LOGIN_A, tenantA, 'invoke'))
+    expect(other).toEqual(await world().face.describe(item(LOGIN_A, tenantA, 'invoke')))
+    w.flags.catalog = 'unavailable'
+    expect(await w.face.describe(item(LOGIN_A, tenantA, 'verbose'))).toEqual({
+      kind: 'unavailable',
     })
   })
 })

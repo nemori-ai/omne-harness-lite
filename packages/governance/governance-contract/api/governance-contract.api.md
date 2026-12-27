@@ -306,6 +306,10 @@ export declare const GovernanceDefinitionBundleSchema: z.ZodObject<{
                     owner: z.ZodString;
                     review: z.ZodString;
                 }, z.core.$strict>>;
+                retired: z.ZodOptional<z.ZodObject<{
+                    reason: z.ZodString;
+                    now: z.ZodString;
+                }, z.core.$strict>>;
                 enumLabels: z.ZodOptional<z.ZodArray<z.ZodObject<{
                     value: z.ZodJSONSchema;
                     title: z.ZodString;
@@ -507,6 +511,10 @@ export declare const GovernanceContributionCommandSchema: z.ZodObject<{
                         consequence: z.ZodString;
                         owner: z.ZodString;
                         review: z.ZodString;
+                    }, z.core.$strict>>;
+                    retired: z.ZodOptional<z.ZodObject<{
+                        reason: z.ZodString;
+                        now: z.ZodString;
                     }, z.core.$strict>>;
                     enumLabels: z.ZodOptional<z.ZodArray<z.ZodObject<{
                         value: z.ZodJSONSchema;
@@ -993,6 +1001,10 @@ export declare const GovernanceDefinitionReadSchema: z.ZodDiscriminatedUnion<[
                             consequence: z.ZodString;
                             owner: z.ZodString;
                             review: z.ZodString;
+                        }, z.core.$strict>>;
+                        retired: z.ZodOptional<z.ZodObject<{
+                            reason: z.ZodString;
+                            now: z.ZodString;
                         }, z.core.$strict>>;
                         enumLabels: z.ZodOptional<z.ZodArray<z.ZodObject<{
                             value: z.ZodJSONSchema;

@@ -97,7 +97,9 @@ export function heldSettingsOf(input: HeldSettingsInput): HeldSettings {
       if (read === 'not-visible') return asset.category === 'independent' ? 'not-held' : []
       if (read === 'denied' || read === 'unavailable') return read
       const rows: HeldSetting[] = []
-      for (const view of read) rows.push(await rowOf(asset, view))
+      for (const view of read)
+        if (view.kind !== 'ordinary' || view.retired === undefined)
+          rows.push(await rowOf(asset, view))
       return rows
     },
     async write({ asset, item, operation, revision, change }) {
