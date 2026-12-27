@@ -102,6 +102,7 @@ const CELLS: readonly Cell[] = [
     [
       ['names no gate', [{ capabilityId: 'tool.Computer', enforcementKey: '' }]],
       ['names an empty target', [{ ...NUMBERS, target: '' }]],
+      ['names what is no text', [{ ...WHOLE, enforcementKey: 7 as unknown as string }]],
       ['is there twice', [WHOLE, NUMBERS, { ...WHOLE }]],
     ] as const
   ).map(([what, carried]) => ({
