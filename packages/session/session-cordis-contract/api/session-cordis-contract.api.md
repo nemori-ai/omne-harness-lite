@@ -843,7 +843,7 @@ import type { SessionAccess, WorkSnapshot } from '@omne-harness/session-contract
 import { PointService, type ScopeOf } from './point-service.ts';
 export declare const SESSION_CONTEXT_BLOCKS_POINT = "session.context-blocks";
 export declare const SESSION_BLOCK_BYTES = 8192;
-export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'segment' | 'creation'>;
+export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'segment' | 'creation' | 'backgroundCalls'>;
 export type BornSessionBlock = Readonly<{
     key: ContextBlockKey;
     producer: ProducerRef;

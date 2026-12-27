@@ -902,6 +902,7 @@ export type BackgroundCallRecord = Readonly<{
     consumption: ConsumptionId;
     producer: ToolProducer;
     ordinal: number;
+    startedIn: number;
     label: BackgroundCallLabel;
     source: BackgroundCallSource;
     stop?: BackgroundCallStop;
@@ -5331,8 +5332,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:7e82ae632dfd4d7e953d79fb03f85f3781cde0778f81bed5bc370786930f7fe5";
-export declare const SESSION_RELEASE_DIGEST = "sha256:7e82ae632dfd4d7e953d79fb03f85f3781cde0778f81bed5bc370786930f7fe5";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:b66bedaf38a88790e84c8e440b473ac6e92d4a44435be67678f1279aead00a18";
+export declare const SESSION_RELEASE_DIGEST = "sha256:b66bedaf38a88790e84c8e440b473ac6e92d4a44435be67678f1279aead00a18";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
