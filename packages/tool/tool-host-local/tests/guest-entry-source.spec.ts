@@ -82,6 +82,7 @@ describe('the gates the plugin category gives', () => {
           title: '调用这份插件的工具',
           description: '{name} 带来的工具，没有点名别的关口的，都按这一项放行。',
           default: 'ask',
+          readingDefault: 'auto',
         },
       ],
       declared: { default: 'ask' },
@@ -90,6 +91,29 @@ describe('the gates the plugin category gives', () => {
 })
 
 describe('the form a plugin writes its tools in (TL-77)', () => {
+  it('opens the ports of a call for that very call, and tells the code nothing of it', async () => {
+    const opened: unknown[] = []
+    let given: unknown
+    const source = toldEntrySource<string>(
+      {
+        tools: {
+          forecast: { ...forecast, run: (_: unknown, call: unknown) => ((given = call), 1) },
+        },
+      },
+      {
+        ...host([]),
+        bind(principal, of) {
+          opened.push([principal, of])
+          return { ports: {}, close: () => undefined }
+        },
+      },
+      SHAPE,
+    )
+    await source.execute(call('weather__forecast', { city: 'Oslo' }))
+    expect(opened).toEqual([['alice-principal', 'call-1']])
+    expect(JSON.stringify(given)).not.toContain('call-1')
+  })
+
   it('makes each tool an entry named prefix and tool, of the plugin, under invoke when it names no gate, with no program calls and no background whatever it writes', async () => {
     const source = toldEntrySource<string>(
       {

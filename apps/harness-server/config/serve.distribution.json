@@ -273,7 +273,8 @@
                 "id": "invoke",
                 "title": "调用这份插件的工具",
                 "description": "{name} 带来的工具，没有点名别的关口的，都按这一项放行。",
-                "default": "ask"
+                "default": "ask",
+                "readingDefault": "auto"
               }
             ],
             "declared": {

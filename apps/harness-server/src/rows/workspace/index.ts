@@ -54,6 +54,8 @@ import { tenantIndependentSettingsKey } from '../governance/independent-settings
 import { conventionPorts } from './conventions.ts'
 import { conventionsBlockOf, WORKSPACE_CONVENTIONS_BLOCK } from './conventions-block.ts'
 import { recipeBoxExemplar } from './exemplar.ts'
+import { workspaceFilesPortEntry } from './files-port.ts'
+import { pluginReachPorts } from './plugin-reach-ports.ts'
 import { mentionPorts } from './mentions.ts'
 import { settingReader } from './setting-reader.ts'
 import { createHostContents } from './contents.ts'
@@ -115,6 +117,11 @@ export const workspaceRow = defineRow({
     const logger = ctx.logger('workspace')
     ctx.plugin(workspaceTypesPlugin)
     const copies = await hostCopies(ctx, places)
+    const contents = createHostContents({
+      now: () => time.now(),
+      setAside: () => hostSetAside(ctx),
+      diagnose: found => logger.warn(found),
+    })
     const provider = ctx.plugin(createWorkspaceLocalPlugin(), {
       node,
       sql: {
@@ -129,11 +136,7 @@ export const workspaceRow = defineRow({
         standing: () => ctx.get(tenantStandingKey) as TenantStandingSource | undefined,
       }),
       sources: { files: localSourceFiles, digests: assetDigests },
-      contents: createHostContents({
-        now: () => time.now(),
-        setAside: () => hostSetAside(ctx),
-        diagnose: found => logger.warn(found),
-      }),
+      contents,
       merger: copies.store,
       copies,
       clock: {
@@ -154,7 +157,10 @@ export const workspaceRow = defineRow({
     })
     await provider.await()
     offerFileNews(ctx)
-    ;(ctx.get(dynamisKey) as DynamisService).put([recipeBoxExemplar])
+    ;(ctx.get(dynamisKey) as DynamisService).put([
+      recipeBoxExemplar,
+      workspaceFilesPortEntry(pluginReachPorts(ctx, contents)),
+    ])
     // Whoever has a setting declares it; the assembly hands it to the independent settings point.
     ctx.plugin(
       independentSettingsPlugin('workspace-outside-files-settings', workspaceOutsideFilesSettings),

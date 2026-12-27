@@ -173,7 +173,12 @@ function needsOf(
         }
   return {
     kind: 'adopted',
-    bind: principal => bindPorts(factories, { principal, tenant, plugin }, callGuard),
+    bind: (principal, call) =>
+      bindPorts(
+        factories,
+        { principal, tenant, plugin, ...(call === undefined ? {} : { call }) },
+        callGuard,
+      ),
   }
 }
 

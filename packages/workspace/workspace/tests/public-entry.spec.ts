@@ -30,8 +30,10 @@ it('the public entry exports the service factories, the type registry and the sc
     'landingDueMs',
     'noteUnrecorded',
     'once',
+    'readDeclared',
     'recordChange',
     'registerWorkspace',
+    'rootOf',
     'typeLookup',
   ])
 })

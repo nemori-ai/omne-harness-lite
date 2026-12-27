@@ -5,7 +5,6 @@ import {
   declarationOver,
   pathBelow,
   pathSegments,
-  readDeclarations,
   relativePath,
   type ConventionHere,
   type ConventionProposal,
@@ -19,7 +18,7 @@ import {
 import { rootOf, type Root } from '../instance-place.ts'
 import { turns } from '../turns.ts'
 import type { ConventionsDependencies } from './dependencies.ts'
-import { readBothSettings } from './settings-files.ts'
+import { readDeclared } from './settings-files.ts'
 
 const LOOKS_AT_ONCE = 32
 
@@ -123,15 +122,10 @@ export function createLooking<P>({
     const place = await rootOf(instances, access, at)
     if (place.kind !== 'root') return place
     const { root } = place
-    const [read, stocked] = await Promise.all([
-      readBothSettings(contents, root),
-      stockedNow(access),
-    ])
-    if (read.kind === 'unreadable' || read.kind === 'file-refused')
-      return { kind: 'read', declared: read, proposed: [] }
-    if (read.kind !== 'both') return read
-    const said = readDeclarations({ shared: read.shared.text, local: read.local.text })
-    if (said.kind === 'unreadable') return { kind: 'read', declared: said, proposed: [] }
+    const [said, stocked] = await Promise.all([readDeclared(contents, root), stockedNow(access)])
+    if (said.kind === 'unreadable' || said.kind === 'file-refused')
+      return { kind: 'read', declared: said, proposed: [] }
+    if (said.kind !== 'read') return said
     const lookedAt = [...new Set(asked)].flatMap(text => relativePath(text) ?? [])
     const [directories, proposed] = await Promise.all([
       standings(access, root, said.declared.slice(0, CONVENTION_BOUNDS.declared), stocked),

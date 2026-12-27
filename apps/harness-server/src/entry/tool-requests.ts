@@ -48,7 +48,7 @@ import {
   toolAvailabilityReference,
 } from '@omne-harness/tool-contract/provider'
 import { toolCatalogKey } from '@omne-harness/tool-cordis-contract/cordis'
-import { forwardIntentOfCall } from '@omne-harness/tool-host-local'
+import { forwardIntentOfCall, isGuestTool } from '@omne-harness/tool-host-local'
 import { openedIn } from './opened-in.ts'
 import { sourcedEntriesOf, type SourcedEntries } from './tool-entry-sources.ts'
 import { rootsInDrb } from '../rows/drb-session/call-roots.ts'
@@ -520,7 +520,7 @@ async function directoryOf(
   access: SessionAccess<unknown>,
   definition: ToolAvailability['definition'],
 ): Promise<Outcome<Placed | ToolCallAnswer, Failure>> {
-  const carries = CARRIES_DIRECTORY.has(definition.name)
+  const carries = CARRIES_DIRECTORY.has(definition.name) || isGuestTool(definition)
   const needed = definition.declarations.environment !== null && !carries
   if (!needed && !carries) return succeed({ kind: 'pinned' })
   const read = await ports.workingDirectory(access)

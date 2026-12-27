@@ -54,10 +54,12 @@ export type ServerPoint =
     }> &
       (Readonly<{ takes: 'data' | 'directory' }> | Readonly<{ takes: 'none'; why: string }>))
 
+export type BindPorts = (principal: unknown, call?: string) => Bound
+
 export type GuestContext = Readonly<{
   key: string
   plugin: string
-  bind: (principal: unknown) => Bound
+  bind: BindPorts
   placed?: (point: string) => readonly PlacedData[]
   within?: <T>(run: () => T) => T
   reporting?: Reporting
@@ -67,7 +69,7 @@ export type GuestContext = Readonly<{
 export type GuestForm = (made: unknown, context: GuestContext) => unknown
 
 export type Needed =
-  | Readonly<{ kind: 'adopted'; bind: (principal: unknown) => Bound }>
+  | Readonly<{ kind: 'adopted'; bind: BindPorts }>
   | Readonly<{ kind: 'missing'; names: readonly string[] }>
 
 export type ServerInstallPorts = Readonly<{

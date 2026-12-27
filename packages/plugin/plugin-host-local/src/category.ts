@@ -604,6 +604,15 @@ export function placedData(
   return { name: manifest.name, items: placedAt(manifest.server?.members ?? [], point) }
 }
 
+export function serverAsks(
+  body: unknown,
+): Readonly<{ needs: readonly string[]; reachesOut: boolean }> | undefined {
+  const manifest = manifestOf(body)
+  if (typeof manifest === 'string') return undefined
+  const { needs = [], outbound } = manifest.server ?? {}
+  return { needs, reachesOut: outbound !== undefined }
+}
+
 function officialOptionalFault(
   manifest: PluginManifest,
   official: ((host: string) => boolean) | undefined,

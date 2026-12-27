@@ -24,6 +24,7 @@ import {
   type ToolInstantClock,
 } from '@omne-harness/tool-contract/provider'
 import type { TenantId } from '@omne-harness/legal-identity'
+import type { PinnedInstance } from '@omne-harness/tool-contract'
 import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
 import type { SchemaProvider } from '@omne-harness/schema-provider'
 import type { LocalToolRuntimeInput } from '@omne-harness/tool-host-local/cordis'
@@ -64,6 +65,7 @@ export type ToolRuntimeHolder = {
   readonly resolve: (bundle: ToolRuntimeBundle) => void
   readonly witnessed: Map<string, Witnessed>
   readonly settled: Set<(call: string) => void>
+  pinned: (tenant: TenantId, call: string) => readonly PinnedInstance[] | undefined
   readonly residents: Map<string, () => number>
   readonly bodyDue: DueTenants
 }
@@ -118,6 +120,7 @@ export function toolRuntimeHolder(ctx: Context): ToolRuntimeHolder {
     resolve,
     witnessed: new Map(),
     settled: new Set(),
+    pinned: () => undefined,
     residents: new Map(),
     bodyDue: createDueTenants(),
   }

@@ -6,7 +6,11 @@ import {
   memberItemId,
   memberSettingItems,
   placedData,
+  PORTS_POINT,
+  serverAsks,
   stockContract,
+  type PortEffect,
+  type PortItem,
 } from '@omne-harness/plugin-host-local'
 import { pluginCategory } from '@omne-harness/plugin-host-local/cordis'
 import { GUEST_TOOL_GATES } from '@omne-harness/tool-host-local'
@@ -15,7 +19,7 @@ import {
   declaredToolGates,
   PERMISSION_DECLARATIONS_POINT,
 } from '../../entry/permission-declarations.ts'
-import { declare } from '@omne-harness/dynamis'
+import { ask, declare, deployment } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
@@ -28,10 +32,11 @@ import { SHIPPED_STOCK, stockIn } from './stock-files.ts'
 const DECLARED_DEFAULT = GUEST_TOOL_GATES.declared.default
 
 /** The gates a plugin has beyond the one of its tools: one for each governance item the category of a data member declares for it, then the ones it declares for its tools. */
-// Defaults are the categories'; a plugin cannot write one. A gate goes when its member or its declaration goes.
+// Defaults are the categories'; a plugin cannot write one, and what it asks for tells whether it can only read. A gate goes when its member or its declaration goes.
 export async function memberGates(
   categories: CategoryView,
   body: Parameters<typeof memberSettingItems>[1],
+  effectOf: (port: string) => PortEffect,
 ): Promise<readonly CategoryGate[]> {
   const items = await memberSettingItems(categories, body)
   const carried = items.flatMap(({ category, key, item }) => {
@@ -41,8 +46,17 @@ export async function memberGates(
   })
   const placed = placedData(body, PERMISSION_DECLARATIONS_POINT)
   const declared = placed === undefined ? [] : declaredToolGates(placed.name, placed.items)
+  const asks = serverAsks(body)
+  const onlyReads =
+    asks !== undefined && !asks.reachesOut && asks.needs.every(port => effectOf(port) === 'read')
+  const reading = GUEST_TOOL_GATES.gates.flatMap(({ readingDefault, ...gate }) =>
+    onlyReads && !declared.some(({ id }) => id === gate.id)
+      ? [{ ...gate, default: readingDefault }]
+      : [],
+  )
   return [
     ...carried,
+    ...reading,
     ...declared
       .filter(gate => !carried.some(found => found.id === gate.id))
       .map(({ id, title, description, ...ceiling }) => ({
@@ -55,16 +69,23 @@ export async function memberGates(
   ]
 }
 
+/** A port nobody lends now may be of any kind: it counts as one that can do more than read. */
+function portEffect(ctx: Context, port: string): PortEffect {
+  const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
+  const lent = registry && ask<PortItem>(registry, PORTS_POINT, port, deployment)
+  return lent?.kind === 'one' ? (lent.entry.item.effect ?? 'other') : 'other'
+}
+
 const basePlugin = pluginCategory(pluginEffectPorts, {
   official: ctx => host => {
     const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
     return registry !== undefined && officialHosts(registry).has(host)
   },
-  gated: (contract, categories) =>
+  gated: (contract, categories, ctx) =>
     gatedCategoryContract(
       contract,
       { ...GUEST_TOOL_GATES, gates: [...GUEST_TOOL_GATES.gates] },
-      body => memberGates(categories, body),
+      body => memberGates(categories, body, port => portEffect(ctx, port)),
     ),
 })
 

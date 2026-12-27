@@ -5,8 +5,13 @@ import type { GuestForm } from './server-install.ts'
 
 export const PORTS_POINT = 'plugin.ports'
 
-/** Whom a port acts for in one call: the caller's principal, the tenant that holds the plugin, and that plugin's name (the loader's, not the code's). */
-export type PortCaller = Readonly<{ principal: unknown; tenant: string; plugin: string }>
+/** Whom a port acts for in one call: the caller's principal, the tenant that holds the plugin, that plugin's name (the loader's, not the code's), and the tool call it is made in, when it is one. */
+export type PortCaller = Readonly<{
+  principal: unknown
+  tenant: string
+  plugin: string
+  call?: string
+}>
 
 /** What one method of a port takes and answers, in a sentence each: data an agent reads before it writes a call. */
 export type PortMethod = Readonly<{
@@ -15,10 +20,12 @@ export type PortMethod = Readonly<{
   says?: string
   carriesCredential?: true
 }>
+export type PortEffect = 'read' | 'other'
 /** An item of `plugin.ports`. */
 export type PortItem = Readonly<{
   make: PortFactory<PortCaller>
   methods: Readonly<Record<string, PortMethod>>
+  effect?: PortEffect
   example: string
 }>
 /** An item of `plugin.guest-forms`: how the item is made, what the code is to give back, and a member to copy. */
@@ -128,6 +135,11 @@ export const portsContract: Contract = point(
             }),
           }),
           says: 'each method by name: what it takes and what its answers mean',
+        }),
+        effect: Object.freeze({
+          shape: Object.freeze({ kind: 'literal', values: ['read', 'other'] }),
+          optional: true,
+          says: 'read when nothing can be changed through it and nothing sent out; the tools of a plugin that needs only such ports, and reaches no host, do not ask by default',
         }),
         example: Object.freeze({
           shape: Object.freeze({ kind: 'text' }),

@@ -1,8 +1,10 @@
 import {
   LOCAL_SETTINGS,
+  readDeclarations,
   SHARED_SETTINGS,
   WRITE_BOUNDS,
   type ContentVersion,
+  type Declarations,
   type RefusedSettings,
   type SettingsFile,
   type UnreadableSettings,
@@ -69,4 +71,15 @@ export async function readBothSettings(
   ])
   if (shared.kind !== 'read') return shared
   return local.kind === 'read' ? { kind: 'both', shared, local } : local
+}
+
+/** What the two files of an instance declare together. */
+export async function readDeclared(
+  contents: Pick<WorkspaceContents, 'read'>,
+  root: Root,
+): Promise<Declarations | Exclude<Unread, UnreadableSettings>> {
+  const read = await readBothSettings(contents, root)
+  return read.kind === 'both'
+    ? readDeclarations({ shared: read.shared.text, local: read.local.text })
+    : read
 }

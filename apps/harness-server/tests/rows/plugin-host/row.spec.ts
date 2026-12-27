@@ -21,10 +21,12 @@ describe('the plugin-host row', () => {
 
 describe('the gates a plugin has beyond invoke', () => {
   const view = { atPoint: () => undefined, lookup: () => undefined } as never
+  const effectOf = (port: string) => (port.startsWith('reads-') ? 'read' : 'other')
   const bodyOf = (
     gates: readonly object[] | null,
     name = 'office',
     more: readonly object[] = [],
+    asked: object = {},
   ) => {
     const declaration = {
       point: 'governance.permission-declarations',
@@ -36,7 +38,11 @@ describe('the gates a plugin has beyond invoke', () => {
         schema: 1,
         name,
         summary: 'Office.',
-        server: { members: [...(gates === null ? [] : [declaration]), ...more] },
+        server: {
+          needs: ['storage'],
+          ...asked,
+          members: [...(gates === null ? [] : [declaration]), ...more],
+        },
       }),
       {
         maxBytes: 65_536,
@@ -60,6 +66,7 @@ describe('the gates a plugin has beyond invoke', () => {
         { id: 'share', title: '分享' },
         { id: 'Bad', title: 'x' },
       ]),
+      effectOf,
     )
     expect(gates).toEqual([
       { id: 'send', title: '发通知', description: '每次发通知之前问你。', default: 'ask' },
@@ -73,9 +80,11 @@ describe('the gates a plugin has beyond invoke', () => {
   })
 
   it('are none for a manifest that declares nothing, or declares for another plugin', async () => {
-    expect(await memberGates(view, bodyOf(null))).toEqual([])
-    expect(await memberGates(view, bodyOf([]))).toEqual([])
-    expect(await memberGates(view, bodyOf([{ id: 'send', title: '发通知' }], 'other'))).toEqual([])
+    expect(await memberGates(view, bodyOf(null), effectOf)).toEqual([])
+    expect(await memberGates(view, bodyOf([]), effectOf)).toEqual([])
+    expect(
+      await memberGates(view, bodyOf([{ id: 'send', title: '发通知' }], 'other'), effectOf),
+    ).toEqual([])
   })
 
   it('carry the gate a member brings first, and a declared gate of the same id is not another one', async () => {
@@ -102,10 +111,41 @@ describe('the gates a plugin has beyond invoke', () => {
         'office',
         [endpoint],
       ),
+      effectOf,
     )
     expect(gates.map(gate => [gate.id, gate.title])).toEqual([
       ['mcp-docs-invoke', 'docs：调用'],
       ['send', '发通知'],
     ])
+  })
+
+  it.each<[string, object, readonly object[], 'auto' | null]>([
+    ['no port', { needs: [] }, [], 'auto'],
+    ['only ports that read', { needs: ['reads-one', 'reads-two'] }, [], 'auto'],
+    ['a port that can do more', { needs: ['reads-one', 'storage'] }, [], null],
+    [
+      'ports that read, and hosts to reach',
+      { needs: ['reads-one'], outbound: { hosts: ['x.example'] } },
+      [],
+      null,
+    ],
+    [
+      'only ports that read, and a ceiling of its own',
+      { needs: ['reads-one'] },
+      [{ id: 'invoke', ceiling: 'ask' }],
+      null,
+    ],
+  ])('let its tools go without asking when it needs %s: %s', async (_, asked, gates, invoke) => {
+    const found = await memberGates(view, bodyOf(gates, 'office', [], asked), effectOf)
+    expect(found.find(({ id, default: pick }) => id === 'invoke' && pick === 'auto')).toEqual(
+      invoke === null
+        ? undefined
+        : {
+            id: 'invoke',
+            title: '调用这份插件的工具',
+            description: expect.any(String),
+            default: 'auto',
+          },
+    )
   })
 })

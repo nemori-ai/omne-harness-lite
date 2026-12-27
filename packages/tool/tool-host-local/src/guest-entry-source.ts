@@ -58,6 +58,7 @@ export const GUEST_TOOL_GATES = Object.freeze({
   gates: Object.freeze([
     Object.freeze({
       ...GUEST_TOOL_GATE,
+      readingDefault: 'auto' as const,
       description: '{name} 带来的工具，没有点名别的关口的，都按这一项放行。',
     }),
   ]),
@@ -77,6 +78,10 @@ const textBody = describedAdoption({
   encoding: 'UTF-8',
 })
 const declarations = describedAdoption({ owner: OWNER, name: 'guest-tool', revision: '1' })
+export const isGuestTool = (definition: Pick<ToolDefinition, 'declarations'>): boolean => {
+  const { owner, name } = definition.declarations.adoption
+  return owner === declarations.owner && name === declarations.name
+}
 export const guestToolExecutor: Adoption = describedAdoption({
   owner: OWNER,
   name: 'guest-tool-executor',
@@ -108,7 +113,10 @@ export type GuestTool = Readonly<{
 export type GuestEntryContext = Readonly<{
   key: string
   plugin: string
-  bind(principal: unknown): Readonly<{ ports: Readonly<Record<string, unknown>>; close(): void }>
+  bind(
+    principal: unknown,
+    call?: string,
+  ): Readonly<{ ports: Readonly<Record<string, unknown>>; close(): void }>
   placed?: (point: string) => readonly Readonly<{ key: string; data: unknown }>[]
   within?: <T>(run: () => T) => T
 }>
@@ -421,7 +429,7 @@ export function guestEntrySource<P>(
     run: (call: GuestCall) => unknown,
   ): Promise<Answer> {
     const { tool } = found
-    const bound = context.bind(at.access.principal)
+    const bound = context.bind(at.access.principal, at.access.call)
     try {
       const value: unknown = await (async () =>
         traced(() => run({ ...facts, ports: bound.ports })))().catch((error: unknown) => {

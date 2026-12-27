@@ -12,6 +12,7 @@ export {
   pluginBodyContract,
   pluginCategoryDisplay,
   pluginPluginsPoint,
+  serverAsks,
   skinBodyContract,
   type MemberSettingItem,
 } from './category.ts'
@@ -51,6 +52,7 @@ export {
   SERVER_RUNTIME,
   serverInstall,
   type Alongside,
+  type BindPorts,
   type GuestContext,
   type GuestForm,
   type Needed,
@@ -72,6 +74,7 @@ export {
   type ExemplarItem,
   type GuestFormItem,
   type PortCaller,
+  type PortEffect,
   type PortItem,
 } from './server-points.ts'
 export { OFFICIAL_SKILLS, type OfficialSkill } from './official-skills.ts'

@@ -33,12 +33,19 @@ function takesOneLine(takes: unknown): string {
   return typeof takes === 'string' ? takes : 'any JSON'
 }
 
-const BRIEF = 96
-const briefly = (said: string): string =>
-  said.length <= BRIEF ? said : `${said.slice(0, BRIEF - 1).trimEnd()}…`
+const BRIEF = { least: 24, most: 96, together: 900 } as const
+const briefly = (said: string, most: number): string =>
+  said.length <= most ? said : `${said.slice(0, most - 1).trimEnd()}…`
+
+/** How much of each answer is said: less the more methods there are, so that every one is listed in a first look. */
+function briefFor(ports: readonly ShownPort[]): number {
+  const methods = ports.reduce((sum, port) => sum + port.methods.length, 0)
+  return Math.max(BRIEF.least, Math.min(BRIEF.most, Math.floor(BRIEF.together / methods)))
+}
 
 export function lentPortLines(side: 'server' | 'client', ports: readonly ShownPort[]): string[] {
   if (ports.length === 0) return []
+  const most = briefFor(ports)
   return [
     `a plugin asks for a port by its key, under needs on its ${side} side: "${side}": { "needs": ["<key>"], "members": [...] }`,
     'its code then calls await ports["<key>"].<method>(input); a port it did not ask for is not there',
@@ -47,7 +54,7 @@ export function lentPortLines(side: 'server' | 'client', ports: readonly ShownPo
       `  ${port.key}`,
       ...port.methods.flatMap(method => [
         `    ${method.name}${method.says === undefined ? '' : ` — ${method.says}`}   takes: ${takesOneLine(method.takes)}`,
-        `    ${' '.repeat(method.name.length)}   answers: ${briefly(method.answers)}`,
+        `    ${' '.repeat(method.name.length)}   answers: ${briefly(method.answers, most)}`,
       ]),
     ]),
   ]

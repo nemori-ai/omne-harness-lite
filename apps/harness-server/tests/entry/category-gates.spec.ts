@@ -414,6 +414,21 @@ describe('a capability that carries the gates of its members', () => {
     )
   })
 
+  it('is named with the default for one that only reads where the assembly gives one, and with no other', () => {
+    const [invoke] = CARRIER.gates
+    const reading = new Map([
+      [CARRIER.category, { ...CARRIER, gates: [{ ...invoke!, readingDefault: 'auto' as const }] }],
+    ])
+    const having = (pick: 'ask' | 'auto' | 'deny') => ({
+      ...CARRIER,
+      gates: [{ ...invoke!, default: pick }],
+    })
+    expect(templateNamed(reading, having('auto'))).toBe(true)
+    expect(templateNamed(reading, having('ask'))).toBe(true)
+    expect(templateNamed(reading, having('deny'))).toBe(false)
+    expect(templateNamed(named, having('auto'))).toBe(false)
+  })
+
   it('is named with a gate an asset declares for itself only when its category says assets may, and with the default the category gives', () => {
     const declaring = new Map([
       [TEMPLATE.category, TEMPLATE],

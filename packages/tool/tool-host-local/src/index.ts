@@ -141,6 +141,7 @@ export {
 export { positionDigestOf, TOOL_PROGRAM_OWNER } from './program-source.ts'
 export {
   GUEST_TOOL_CATEGORY,
+  isGuestTool,
   GUEST_TOOL_GATE,
   GUEST_TOOL_GATES,
   guestEntrySource,
