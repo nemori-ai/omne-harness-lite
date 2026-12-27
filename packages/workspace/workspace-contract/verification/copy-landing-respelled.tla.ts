@@ -7,10 +7,10 @@ let world: World = START
 export const doEdit = (index: 0 | 1 | 2) => {
   world = model.edit(world, index)
 }
-export const doInCopy = (act: 'rename' | 'finish' | 'begin' | 'rework') => {
+export const doInCopy = (act: 'take in early' | 'rename' | 'finish' | 'begin' | 'rework') => {
   world = model.inCopy(world, 'a', act)
 }
-export const doInSource = (act: 'settle' | 'close' | 'stop' | 'stop waiting') => {
+export const doInSource = (act: 'settle' | 'close' | 'stop') => {
   world = model.inSource(world, act)
 }
 export const doWrite = (at: Path, how: 'alone' | 'and stop') => {
