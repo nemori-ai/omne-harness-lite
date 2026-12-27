@@ -1,6 +1,7 @@
 import type { CheckpointId, LandingEnd, RelativePath } from '@omne-harness/workspace-contract'
 import { marksLeft } from '../copies/marks-left.ts'
 import type { Place, Places } from '../copies/places.ts'
+import { lineOf } from '../copies/dependencies.ts'
 import { kept } from '../copies/trouble.ts'
 import type { CheckedBy, Taking, WorkInHand } from '../copy-txn.ts'
 import { createChecking } from './checking.ts'
@@ -76,6 +77,7 @@ async function keepAside(
   const baseIfStopped = await baseWithout(landing, taken.base, work.into, work.aside)
   await commits.noteWork(landing, work, { baseIfStopped })
   await commits.takenIn(landing, taken.base, null)
+  await checkpoints.release(lineOf.early(copy.copy))
 }
 
 /** The source goes into the copy, and what comes of it is seen there: what clashes or fails never is in the source. */
@@ -103,14 +105,18 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     const { base, came, left } = await takeIn(deps, landing, taking)
     await tellOfTaking(deps, landing, taking, came)
     const brought = broughtByNow(taking, came)
+    const line = lineOf.early(landing.copy.copy)
     if (taking.rework !== null) {
       const rework = asTaken(taking.rework, came, new Set(left.map(({ path }) => path)))
       if (rework === null) throw new Stop(copyCannotTake(left))
       await letGoOf(landing, taking.toldApart ?? [])
-      return sendBack(landing, base, rework, { ...taking, brought })
+      const sent = await sendBack(landing, base, rework, { ...taking, brought })
+      await landing.checkpoints.release(line)
+      return sent
     }
     await noteBase(commits, landing, base)
     await commits.takenIn(landing, base, brought)
+    await landing.checkpoints.release(line)
     return MORE
   }
 

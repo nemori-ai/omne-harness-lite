@@ -177,6 +177,10 @@ export type Plan = Readonly<{
   stops: number
   landings: number
   goesBack?: boolean
+  /** The source goes into the copy one file after the other, and so often it is gone meanwhile and the landing ends. */
+  goesAway?: number
+  /** With the landing goes what was known of that. */
+  forgetsHalf?: true
   /** What was set aside is let go before it is on record that somebody is told of it. */
   letsGoFirst?: true
   /** The agent gives the file `p` the name `q`. */
@@ -214,6 +218,9 @@ export type World = Readonly<{
   base: Each<Tree>
   copy: Each<CopyState>
   mark: Readonly<{ dir: Tree; base: Tree }> | null
+  /** What is on its way into a copy, and which files of it are there. */
+  half: Each<Readonly<{ left: Tree; into: Tree; base: Tree; done: readonly Path[] }> | null>
+  away: number
   doing: Doing | null
   log: readonly Landed[]
   made: readonly string[]
@@ -235,6 +242,8 @@ export const START: World = {
   base: { a: EMPTY, b: EMPTY },
   copy: { a: OPEN, b: OPEN },
   mark: null,
+  half: { a: null, b: null },
+  away: 0,
   doing: null,
   log: [],
   made: [],
@@ -261,7 +270,14 @@ const breaks = (world: World, what: string): World =>
   world.broken ? world : { ...world, broken: what }
 
 export type InCopy = 'take in early' | 'rename' | 'finish' | 'begin' | 'rework'
-export type InSource = 'settle' | 'close' | 'stop' | 'stop waiting'
+export type InSource =
+  | 'settle'
+  | 'bring p'
+  | 'bring q'
+  | 'is gone'
+  | 'close'
+  | 'stop'
+  | 'stop waiting'
 
 export function landingModel(plan: Plan) {
   const rules: Rules = { ...RULES, ...plan.rules }
@@ -304,6 +320,7 @@ export function landingModel(plan: Plan) {
 
   function takeInEarly(world: World, who: CopyName): World {
     if (world.copy[who].kind !== 'open' || moved(world.copy[who], 'take-in') === null) return world
+    if (world.half[who] !== null) return world
     const { src } = world
     const [dir, base] = [world.dir[who], world.base[who]]
     const isClean = (at: Path) => isMerged(base[at], dir[at], src[at])
@@ -360,6 +377,7 @@ export function landingModel(plan: Plan) {
 
   function settleLanding(world: World, doing: Extract<Doing, { kind: 'landing' }>): World {
     const { who } = doing
+    if (world.half[who] !== null) return world
     const apart = doing.work.aside.filter(each => isApart(each, world.src[sayPath(each.path)]))
     const work = { ...doing.work, aside: doing.work.aside.filter(each => !apart.includes(each)) }
     const telling = apart.flatMap(({ theirs }) => edits(theirs))
@@ -384,6 +402,11 @@ export function landingModel(plan: Plan) {
       dir: { ...world.dir, [who]: into },
       base: { ...world.base, [who]: people },
     }
+    const isNew = PATHS.some(at => people[at] !== base[at])
+    if (isClean && plan.goesAway !== undefined && isNew) {
+      const half = { left: dir, into, base: people, done: [] }
+      return { ...world, half: { ...world.half, [who]: half } }
+    }
     if (isClean && (plan.isChecked === false || !doesBreak(into)))
       return {
         ...next,
@@ -397,6 +420,35 @@ export function landingModel(plan: Plan) {
       copy: { ...world.copy, [who]: copyAfterLanding('sent-back', isPartly) },
       doing: isPartly ? { ...rest, work, at: 'wait' } : null,
     }
+  }
+
+  /** Whoever writes there meanwhile, that is merged. */
+  function bring(world: World, at: Path): World {
+    const { doing } = world
+    const half = doing?.kind === 'landing' ? world.half[doing.who] : null
+    if (doing?.kind !== 'landing' || half === null || half.done.includes(at)) return world
+    const { who } = doing
+    const now = world.dir[who]
+    const dir = { ...now, [at]: merged(half.left[at], now[at], half.into[at]) }
+    const done = PATHS.filter(path => path === at || half.done.includes(path))
+    const isAll = done.length === PATHS.length
+    return {
+      ...world,
+      dir: { ...world.dir, [who]: dir },
+      base: isAll ? { ...world.base, [who]: half.base } : world.base,
+      half: { ...world.half, [who]: isAll ? null : { ...half, done } },
+    }
+  }
+
+  function isGone(world: World): World {
+    const { doing } = world
+    if (doing?.kind !== 'landing' || doing.at !== 'look' || rules.hasWritten(doing.work))
+      return world
+    if (world.away >= (plan.goesAway ?? 0)) return world
+    const { who } = doing
+    const half = plan.forgetsHalf === true ? { ...world.half, [who]: null } : world.half
+    const copy = { ...world.copy, [who]: copyAfterLanding('stopped', false) }
+    return { ...world, away: world.away + 1, doing: null, half, copy }
   }
 
   function settleUndoing(world: World, doing: Extract<Doing, { kind: 'undoing' }>): World {
@@ -654,6 +706,8 @@ export function landingModel(plan: Plan) {
     },
     inSource: (world: World, act: InSource): World => {
       if (act === 'settle') return settle(world)
+      if (act === 'is gone') return isGone(world)
+      if (act === 'bring p' || act === 'bring q') return bring(world, act === 'bring p' ? 'p' : 'q')
       if (act === 'close') return close(world)
       return act === 'stop' ? stop(world) : stopWaiting(world)
     },

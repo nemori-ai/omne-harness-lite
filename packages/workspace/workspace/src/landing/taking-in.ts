@@ -15,6 +15,7 @@ import { recordCopy, type InCopy, type LandingDeps } from './dependencies.ts'
 import { fileWriterIn, type FileCame } from './file-writing.ts'
 import { givingBack } from './given-back.ts'
 import { asideSince } from './put-aside.ts'
+import { countedWithout } from './merging-sides.ts'
 import { respellDirectories } from './respelling.ts'
 import { between, eachContent, stateOf, type FileBetween } from './trees.ts'
 
@@ -138,15 +139,8 @@ export async function takeIn(
     await lay(target, laid)
   }
 
-  const files = [...left.keys()].map(path => ({
-    path,
-    kind: 'as-in' as const,
-    checkpoint: copy.origin.base,
-  }))
-  const base =
-    files.length === 0
-      ? taking.base
-      : kept(await checkpoints.compose({ into: taking.base, files, line })).checkpoint
+  const counted = { base: copy.origin.base, people: taking.base }
+  const base = await countedWithout({ checkpoints, line }, counted, [...left.keys()])
   const all = await between(checkpoints, taking.left, taking.into)
   const inCopyNow = all.filter(({ path }) => !left.has(path))
   return { base, came: inCopyNow, left: [...left].map(([path, why]) => ({ path, why })) }

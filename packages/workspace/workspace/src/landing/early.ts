@@ -70,7 +70,11 @@ async function sidesNow(
   const clashes = merge.kind === 'merged' ? [] : merge.clashes
   const ignored = await statesIn(trees, left, ignoredSince)
   const { checkpoint: into } = await placed(trees, clean, ignored)
-  const counted = await countedWithout(trees, { base, people }, clashes)
+  const counted = await countedWithout(
+    trees,
+    { base, people },
+    clashes.map(({ path }) => path),
+  )
   return { trees, people, left, into, counted, clashes }
 }
 

@@ -59,6 +59,10 @@ export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>
     async noteTaking(landing: InPlace, taking: Taking): Promise<void> {
       const at = of(landing)
       const noted = { ...taking, sinceMs: at.atMs }
+      const { left, into, base } = taking
+      const { checkpoints, copy } = landing
+      // Kept with the copy: it has half of it still if this landing ends on the way.
+      kept(await checkpoints.hold(lineOf.early(copy.copy), [left, into, base]))
       inPlace(committed(await store.onCopies('note-taking', { ...at, taking: noted })))
     },
 
