@@ -478,15 +478,18 @@ function companionItem(
   }
 }
 
-type Searching = Readonly<{
-  search: HistorySearchStore
-  titles: TitleSearchStore
-  places: WorkspaceSelectionStore
-}>
+type SearchClient = ConstructorParameters<typeof HistorySearchStore>[0] &
+  ConstructorParameters<typeof TitleSearchStore>[0]
+
+const searching = (client: SearchClient, places: WorkspaceSelectionStore) => ({
+  search: new HistorySearchStore(client),
+  titles: new TitleSearchStore(client),
+  places,
+})
 
 function searchPage(
   shell: ShellService,
-  { search, titles, places }: Searching,
+  { search, titles, places }: ReturnType<typeof searching>,
   workspaces: SessionWorkspaces,
   focus: EntryFocus,
   archived: ArchivedDirectory,
@@ -977,9 +980,7 @@ const apply = (
         </EntryFocusContext.Provider>,
       ),
   })
-  const search = new HistorySearchStore(client)
-  const titles = new TitleSearchStore(client)
-  searchPage(shell, { search, titles, places }, workspaces, focus, archived)
+  searchPage(shell, searching(client, places), workspaces, focus, archived)
   return () => {
     for (const stop of taken) stop()
     spoken.close()

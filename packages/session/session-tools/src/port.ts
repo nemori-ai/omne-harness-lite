@@ -50,7 +50,6 @@ export type SessionsHit = Readonly<{
   segment: number
   position: string
   kind: string
-  /** Words said, a thought, or a tool call. */
   part: string
   at: string | null
   snippet: Readonly<{ before: string; match: string; after: string }>
@@ -60,7 +59,6 @@ export type SessionsSearchPage = Readonly<{
   next: string | null
   complete: boolean
   incomplete: string | null
-  /** Sessions not searched: it is not known which workspaces they have attached. */
   unplaced: number
 }>
 

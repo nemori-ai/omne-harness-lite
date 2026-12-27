@@ -138,7 +138,6 @@ export function standingClauses(
   return clauses
 }
 
-/** The sessions whose title of now holds these words, case and width aside, as one clause. */
 export function titledClause(
   port: Executor,
   tenant: string,
@@ -170,7 +169,6 @@ export const listedOf = (row: Row): readonly ListedWorkspace[] | null =>
     ? null
     : (JSON.parse(text(row['attached'])) as readonly ListedWorkspace[])
 
-/** Whether one of these sessions has workspaces attached that were not written down: a listing by workspace may then lack it. */
 export function someUnknown(
   port: Executor,
   from: string,

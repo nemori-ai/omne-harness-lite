@@ -43,7 +43,6 @@ export type TestBlock = Readonly<{
   text?: string
   toModel?: boolean
   kind?: string
-  /** A tool call: its tool, and its arguments as plain data. */
   name?: string
   arguments?: unknown
 }>
@@ -68,7 +67,6 @@ export function testEntry(message: TestMessage, id: string, revision: string): H
       id: `b${String(at)}`,
       visibility: { toHuman: true, toModel: block.toModel ?? true },
       ...(block.text === undefined ? {} : { text: block.text }),
-      // A call carries its arguments as a JSON value in tagged form, which the log keeps as data.
       ...(block.name === undefined ? {} : { name: block.name, arguments: tree(block.arguments) }),
     })),
   }
@@ -94,7 +92,6 @@ export type MemoryLog = Readonly<{
   reader: HistoryLogReader
   commit(session: SessionId, messages: readonly TestMessage[], at: number | null): SessionRevision
   archive(session: SessionId, archived: boolean): void
-  /** Attaches these workspaces in a commit of its own, or leaves unknown which there are. */
   attach(session: SessionId, workspaces: readonly string[] | null): void
   sessions(): readonly SessionId[]
   tail(session: SessionId): SessionRevision

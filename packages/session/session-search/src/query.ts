@@ -34,7 +34,6 @@ export type SearchQuery = Readonly<{
   from: number | null
   to: number | null
   kinds: readonly SearchableKind[]
-  /** What was said, thought or written into tool calls; empty: all of them. */
   parts: readonly SearchPart[]
   modelReadable: 'only' | 'any'
   content: SearchContent
@@ -63,7 +62,6 @@ export type QueryLimits = PlanLimits &
     maxScopeSessions: number
   }>
 
-/** What decides whether an entry matches, as plain data: it goes to wherever the text is. */
 export type JudgeSpec = Readonly<{
   content: SearchContent
   kinds: readonly SearchableKind[]
@@ -187,7 +185,6 @@ type Told = Readonly<{ kind: SearchableKind; part: SearchPart; segment: number }
 export type Verdict = Told & Readonly<{ snippet: Snippet }>
 export type Judge = (document: IndexDocument) => Verdict | null
 
-/** The match of a query in one message: its first matching text, or null. One hit per message. */
 export function judgeWith(query: Pick<CompiledQuery, 'spec' | 'matches'>): Judge {
   const { kinds, parts, modelReadable, segment } = query.spec
   return document => {
@@ -214,7 +211,6 @@ export function createJudge(spec: JudgeSpec): Judge | null {
   return typeof query === 'string' ? null : judgeWith({ spec, matches: query.matches })
 }
 
-/** The last few judges a thread made: the batches of one search bring the same spec again. */
 export function createJudges(capacity = 8): (spec: JudgeSpec) => Judge {
   const judges = new Map<string, Judge>()
   return spec => {

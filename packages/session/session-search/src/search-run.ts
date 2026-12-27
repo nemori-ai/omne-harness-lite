@@ -36,7 +36,6 @@ export type SearchInput = Readonly<{
   limits: SearchLimits
 }>
 
-/** What one page works with: its ports, its query, what it found and what it spent. */
 export type Run = Readonly<{
   deps: SearchDeps
   input: SearchInput

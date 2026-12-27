@@ -5,7 +5,6 @@ import type { IndexDocument } from './extract.ts'
 import type { GramPlan } from './plan.ts'
 import type { JudgeSpec, Verdict } from './query.ts'
 
-/** The history index of one tenant. A generation is one build of it; a search reads one. */
 export type IndexState =
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'ready'; generation: number }>
@@ -22,7 +21,6 @@ export type Progress = Readonly<{ indexed: number; total: number }>
 /** The number of an index document, as decimal text: commit time, then a serial. Newer is larger. */
 export type DocId = string
 
-/** A row the plan named and the judge confirmed on the text the row holds. */
 export type CandidateRow = Readonly<{
   doc: DocId
   session: SessionId
@@ -91,7 +89,6 @@ export interface HistoryIndex {
     tenant: TenantId,
     generation: number,
   ): Promise<Outcome<ReadonlyMap<SessionId, Cover>, IndexFailure>>
-  /** Rows and the cover in one commit. What lies at or behind the cover is not written again. */
   append(input: AppendRequest): Promise<Outcome<null, IndexFailure>>
   beginRebuild(
     tenant: TenantId,

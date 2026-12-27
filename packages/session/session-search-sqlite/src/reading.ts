@@ -203,7 +203,6 @@ function rowsOf(
 
 const judgeOf = createJudges()
 
-// A row is judged on the text it was written with: the entry it came from never changes.
 function judged(
   { handles }: ReadContext,
   handle: Handle,

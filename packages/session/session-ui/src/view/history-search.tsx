@@ -61,11 +61,9 @@ type Props = Readonly<{
   store: HistorySearchStore
   titles: TitleSearchStore
   tenant: string
-  /** The name of a session the open or the archived list knows. */
   nameOf: (session: string) => Named | null
   onOpen: (hit: SearchHit) => void
   onOpenSession: (session: string) => void
-  /** The choice of one workspace, when the tenant's sessions work in more than one. */
   workspaceChoice?: (chosen: string | null, choose: (to: string | null) => void) => ReactNode
   shown?: boolean
 }>
@@ -92,7 +90,6 @@ const NOTHING_ASKED: SearchAsk = {
 }
 /** How long the typing rests before the words are looked for. */
 const REST_MS = 150
-/** How many hits of a session are shown before the others are asked for. */
 const FIRST = 3
 
 const whoOf = ({ kind, part }: SearchHit): string => {
@@ -143,7 +140,6 @@ function HitRows({ hits, now, onOpen }: RowsProps & { hits: readonly SearchHit[]
   )
 }
 
-/** What was found in one session: its name, the newest few, and the others where they are when asked for. */
 function SessionHits({
   group: { session, hits },
   name,
@@ -167,7 +163,6 @@ function SessionHits({
   )
 }
 
-/** The sessions whose title holds the words, before what was said in any. */
 function TitledSessions({
   view,
   now,
@@ -219,7 +214,6 @@ function ListedEnd({
   clear,
 }: {
   listed: Listed
-  /** Whether a session was found by its title: then the search did find something. */
   titled: boolean
   more: () => void
   clear: () => void
@@ -499,7 +493,6 @@ function Hosted({
   )
 }
 
-/** The search page as the shell mounts it: it opens the session of a hit through the workspace. */
 export function HistorySearch(props: HostProps) {
   const handle = useSession(props.workspaces, props.scope)
   if (handle.kind !== 'ready' || props.scope === undefined) return <div className="omne-search" />

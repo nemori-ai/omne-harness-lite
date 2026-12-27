@@ -11,13 +11,11 @@ type Page = Extract<Answer, { outcome: 'succeeded' }>['body']
 export type SearchHit = Page['hits'][number]
 export type SearchIncomplete = NonNullable<Page['incomplete']>
 
-/** What the person asked for: the words or the pattern, and the two switches of the search box. */
 export type SearchAsk = Readonly<{
   text: string
   mode: 'words' | 'regex'
   caseSensitive: boolean
   onlyMine: boolean
-  /** Only the sessions that have this workspace attached; null: all of them. */
   workspace: string | null
 }>
 
@@ -30,7 +28,6 @@ export type SearchView =
       hits: readonly SearchHit[]
       next: string | null
       incomplete: SearchIncomplete | null
-      /** Sessions left out: which workspaces they have attached is not known. */
       unplaced: number
     }>
   | Readonly<{ kind: 'refused'; ask: SearchAsk; hits: readonly SearchHit[]; text: string }>
@@ -57,7 +54,6 @@ export function incompleteText(incomplete: SearchIncomplete): string {
   return `还没搜完：${parts.join('，')}。`
 }
 
-/** Whether two asks are for the same thing: a space typed at the end asks for nothing else. */
 export function sameAsk(left: SearchAsk, right: SearchAsk): boolean {
   const asked = (ask: SearchAsk) => JSON.stringify([contentOf(ask), ask.onlyMine, ask.workspace])
   return asked(left) === asked(right)
@@ -120,7 +116,6 @@ export class HistorySearchStore {
     return this.ask(tenant, ask, null, [])
   }
 
-  /** Goes on from where the last page ended; does nothing when there is no way on. */
   more(tenant: string): Promise<void> {
     const shown = this.read(tenant)
     if (shown.kind !== 'listed' || shown.next === null) return Promise.resolve()

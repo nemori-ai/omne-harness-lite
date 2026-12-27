@@ -91,7 +91,6 @@ function writeBatch(
     )
 }
 
-/** Rows and cover in one transaction: both, or neither. */
 export function appendTo(
   context: ReadContext,
   request: StoreAppendRequest,

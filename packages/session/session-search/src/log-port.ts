@@ -50,7 +50,6 @@ export type LogRange = Readonly<{
 export interface HistoryLogReader {
   stamp(tenant: TenantId): Promise<Outcome<LogStamp, 'unavailable'>>
   sessions(tenant: TenantId): Promise<Outcome<readonly LoggedSession[], 'unavailable'>>
-  /** Whole commits of a session after a revision, each entry judged against the spec. */
   judge(
     input: LogRange & Readonly<{ spec: JudgeSpec }>,
   ): Promise<Outcome<LogPage<Judged>, 'unavailable'>>

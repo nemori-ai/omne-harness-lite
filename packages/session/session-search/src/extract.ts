@@ -26,7 +26,6 @@ const KIND_CODES: Readonly<Record<SearchableKind, string>> = {
   'message.compaction': 'c',
 }
 
-/** What a piece of text is in its message: said, thought, or written into a tool call. */
 export const SEARCH_PARTS = ['words', 'thinking', 'call'] as const
 export type SearchPart = (typeof SEARCH_PARTS)[number]
 const PART_CODES: Readonly<Record<SearchPart, string>> = { words: 'w', thinking: 't', call: 'c' }
@@ -47,10 +46,8 @@ export function isSearchableKind(kind: string): kind is SearchableKind {
 }
 
 export type SearchBlock = Readonly<{ part: SearchPart; text: string; toModel: boolean }>
-/** What one entry gives to the search: its texts as they were written, and where it stands. */
 export type IndexDocument = Readonly<{
   kind: SearchableKind
-  /** Which session of the work thread it was said in, the first being 1. */
   segment: number
   blocks: readonly SearchBlock[]
 }>

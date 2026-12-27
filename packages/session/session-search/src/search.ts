@@ -21,7 +21,6 @@ export type Incomplete = Readonly<{
 export type SearchPage = Readonly<{
   hits: readonly SearchHit[]
   next: SearchCursor | null
-  /** False: something in range was not looked at; `incomplete` says what. */
   complete: boolean
   incomplete: Incomplete | null
   /** Sessions not searched: which workspaces they have attached was not written down. */
