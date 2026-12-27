@@ -3,11 +3,14 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
+import { compile, SYSTEM } from '@omne-harness/computer-helper/compile'
 import { signApp, TRIAL } from '@omne-harness/computer-helper/signing'
 import {
   appPath,
   BOXES,
+  CANVAS,
   DESKS,
+  EAGER,
   ENGINE,
   FORWARD,
   HAND,
@@ -27,7 +30,7 @@ const plist = ({ name, bundle, hidden }: App) => `<?xml version="1.0" encoding="
 <key>CFBundleName</key><string>${name}</string>
 <key>CFBundleExecutable</key><string>${name}</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSMinimumSystemVersion</key><string>${SYSTEM}</string>
 <key>LSUIElement</key><${String(hidden)}/>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
@@ -37,6 +40,7 @@ const plist = ({ name, bundle, hidden }: App) => `<?xml version="1.0" encoding="
 const COMMON: Readonly<Record<string, (name: string) => boolean>> = {
   boxes: name => name.endsWith('card.swift'),
   desk: () => false,
+  canvas: () => false,
 }
 const swiftIn = (directory: string) =>
   readdirSync(join(root, 'native', directory))
@@ -53,7 +57,7 @@ function buildApp(app: App): void {
     ...swiftIn('common').filter(name => COMMON[app.source]?.(name) ?? true),
     ...swiftIn(app.source),
   ]
-  execFileSync('xcrun', ['swiftc', '-O', ...sources, '-o', executable], { stdio: 'inherit' })
+  compile(sources, executable)
   if (app === HAND) signApp(appPath(app), TRIAL)
   else signFreely(appPath(app))
 }
@@ -62,7 +66,7 @@ const signFreely = (app: string) =>
 
 /** Compiled once: the others differ by what they are called alone. */
 function buildDesks(): void {
-  const [first, ...rest] = DESKS as readonly [App, ...App[]]
+  const [first, ...rest] = [...DESKS, EAGER] as unknown as [App, ...App[]]
   buildApp(first)
   for (const app of rest) {
     const contents = join(appPath(app), 'Contents')
@@ -99,20 +103,19 @@ function buildEngine(): void {
 /** Programs without a window, that whoever runs the trials starts by themselves. */
 function buildTools(): void {
   mkdirSync(dirname(OUTSIDE), { recursive: true })
-  const displays = ['-import-objc-header', join(root, '../computer-helper/native/display.h')]
-  for (const args of [
-    [...swiftIn('outside'), '-o', OUTSIDE],
-    [...swiftIn('load'), '-o', LOAD],
-    [...displays, ...swiftIn('displays'), '-o', DISPLAYS],
-  ])
-    execFileSync('xcrun', ['swiftc', '-O', ...args], { stdio: 'inherit' })
+  compile(swiftIn('outside'), OUTSIDE)
+  compile(swiftIn('load'), LOAD)
+  compile(swiftIn('displays'), DISPLAYS, join(root, '../computer-helper/native/display.h'))
 }
 
 if (import.meta.main) {
   const own = process.argv.includes('--own-screen')
   if (process.platform === 'darwin') {
     // Building the driver anew asks for nothing: it is signed as before. It is left alone where it is not needed.
-    for (const app of own ? [BOXES] : [HAND, PERSON, SUBJECT, FORWARD, MODERN, BOXES]) buildApp(app)
+    for (const app of own
+      ? [BOXES, CANVAS]
+      : [HAND, PERSON, SUBJECT, FORWARD, MODERN, BOXES, CANVAS])
+      buildApp(app)
     buildDesks()
     buildEngine()
     buildTools()

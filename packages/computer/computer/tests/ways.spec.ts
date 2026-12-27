@@ -1,4 +1,4 @@
-import type { ActStep, Allowed } from '@omne-harness/computer-contract'
+import type { ActStep, Allowed, ScreenPart } from '@omne-harness/computer-contract'
 import { describe, expect, it } from 'vitest'
 import { Desktop, type HandSpot, type SeenElement } from '../src/index.ts'
 import {
@@ -12,6 +12,7 @@ import {
 import { cellOf, isOff } from '../src/seat.ts'
 import { wayOf, type Way } from '../src/ways.ts'
 
+type Done = Parameters<typeof wayOf>[0]
 const at = (one: SeenElement, depth: number): SeenElement => ({ ...one, depth })
 const ELEMENTS: readonly SeenElement[] = [
   at(seen('list', 'table', 'Files'), 0),
@@ -31,7 +32,7 @@ const click = (more: object = {}) =>
   ({ do: 'click', on: 'x', times: 1, held: [], ...more }) as Extract<ActStep, { do: 'click' }>
 
 describe('the way of a step', () => {
-  it.each<[string, ActStep, readonly (HandSpot | undefined)[], object]>([
+  it.each<[string, Done, readonly (HandSpot | undefined)[], object]>([
     ['a click', click(), [on('cell')], { do: 'click', at: on('cell'), turn: true }],
     ['a click in a page', click(), [on('link')], { do: 'click', turn: false }],
     ['a click in a picture', click(), [POINT], { do: 'click', at: POINT }],
@@ -105,7 +106,7 @@ describe('the way of a step', () => {
     expect(wayOf(step, spots, ELEMENTS)).toMatchObject({ step: wanted })
   })
 
-  it.each<[string, ActStep, readonly (HandSpot | undefined)[], string]>([
+  it.each<[string, Done, readonly (HandSpot | undefined)[], string]>([
     ['what opens a menu', click(), [on('pop')], 'opens-menu'],
     ['what opens a menu of commands', click(), [on('more')], 'opens-menu'],
     ['the right button', click({ held: ['control'] }), [on('cell')], 'opens-menu'],
@@ -144,7 +145,7 @@ describe('a key that hides or ends the application, fills the screen, or takes t
       press('c', 'cmd', 'option'),
       press('x', 'cmd'),
     ]
-    expect(new Set(none)).toEqual(new Set(['no-quiet-way']))
+    expect(new Set(none)).toEqual(new Set(['touches-person']))
   })
   it('is another with other keys held', () => {
     const others = [
@@ -216,6 +217,22 @@ describe('a place in a picture', () => {
     // The picture is 1000 wide and shows 800 by 400 points of the window.
     expect(hands.did).toMatchObject([{ at: { point: [400, 200], size: [800, 600] } }])
   })
+
+  it('counts from the corner of the part that was looked at more closely, as deep as one likes', async () => {
+    const { desktop, hands, window, act } = await opened()
+    const shot = (region: ScreenPart | null) =>
+      desktop.shot('mine', 's', { allowed: NOTES, window, scope: null, region, longSide: 1000 })
+    const refused = { kind: 'refused', refusal: { why: 'stale' } }
+    expect(await shot({ x: 0, y: 0, width: 10, height: 10 })).toEqual(refused)
+    await shot(null)
+    // 80 by 40 points at 160, 80; and in there 8 by 4 at 200, 100.
+    await shot({ x: 200, y: 100, width: 100, height: 50 })
+    await shot({ x: 500, y: 250, width: 100, height: 50 })
+    await act({ ...click(), on: [500, 250] })
+    expect(hands.did).toMatchObject([{ at: { point: [204, 102] } }])
+    for (const over of [{ x: 950 }, { y: 480 }, { width: 0 }, { x: -1 }])
+      expect(await shot({ x: 0, y: 0, width: 100, height: 50, ...over })).toEqual(refused)
+  })
 })
 
 describe('what the hands say of a step', () => {
@@ -276,7 +293,7 @@ describe('a way that touched what the person has', () => {
       stopped: 'seat',
     })
     hands.next = () => ({ kind: 'sent', kept: true })
-    expect((await act(pick(window))).steps).toEqual([{ end: 'refused', why: 'no-quiet-way' }])
+    expect((await act(pick(window))).steps).toMatchObject([{ end: 'refused', why: 'no-quiet-way' }])
     expect((await act(go(window))).steps).toMatchObject([{ end: 'done' }])
     expect(hands.did).toHaveLength(2)
     await settled()
@@ -290,7 +307,7 @@ describe('a way that touched what the person has', () => {
     hands.next = () => ({ kind: 'sent', kept: true })
     expect((await act(pick(window))).stopped).toBeNull()
     hands.touch('order')
-    expect((await act(pick(window))).steps).toEqual([{ end: 'refused', why: 'no-quiet-way' }])
+    expect((await act(pick(window))).steps).toMatchObject([{ end: 'refused', why: 'no-quiet-way' }])
   })
 
   it('is refused by the next holder of the same account, before anything is asked of the hands', async () => {
@@ -300,7 +317,7 @@ describe('a way that touched what the person has', () => {
     first.hands.touch('front')
     await settled()
     const { hands, window, act } = await opened(first.account)
-    expect((await act(pick(window))).steps).toEqual([{ end: 'refused', why: 'no-quiet-way' }])
+    expect((await act(pick(window))).steps).toMatchObject([{ end: 'refused', why: 'no-quiet-way' }])
     expect(hands.did).toEqual([])
   })
 

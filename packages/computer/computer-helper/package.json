@@ -8,7 +8,8 @@
     "node": ">=24"
   },
   "exports": {
-    "./signing": "./scripts/signing.ts"
+    "./signing": "./scripts/signing.ts",
+    "./compile": "./scripts/compile.ts"
   },
   "scripts": {
     "build": "node scripts/build.ts",

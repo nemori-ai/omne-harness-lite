@@ -135,6 +135,10 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
     { why: 'no-quiet-way' },
     'did not run: this application comes to the front over a file it is handed, so no more are opened in it while it runs. Sending it again will not help. Instead: ask the person to open it, or take another application.',
   ],
+  'not-tried-by-sight': [
+    { why: 'not-tried-by-sight' },
+    'did not run: the last step in this window was refused by one way only, and you have not tried it by sight yet. Take a shot, click it by its place [x, y] in that picture, press or fill there, and look what came of it. Where it is something only the person can do, such as a password or a check that a human is there, call Computer handoff again: it goes through then.',
+  ],
   'cut-off': [{ why: 'cut-off' }, 'Computer was stopped before it began. Nothing was done.'],
   locked: [
     { why: 'locked', what: 'all' },

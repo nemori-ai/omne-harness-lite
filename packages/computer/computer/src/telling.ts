@@ -7,6 +7,7 @@ import type {
 } from '@omne-harness/computer-contract'
 import type { AppRun, Look, SeenElement, SeenWindow } from './eyes.ts'
 import type { Judged } from './rules.ts'
+import { WRITABLE } from './ways.ts'
 
 export type Known = Readonly<{ run: AppRun; judged: Judged }>
 export type Seen = Extract<Look, { kind: 'seen' }>
@@ -32,12 +33,15 @@ export const named = (
 
 export function readingOf(seen: Seen): Reading {
   if (seen.building) return 'building'
-  if (!seen.elements.some(worthTelling)) return 'none'
+  if (!seen.elements.some(says)) return 'none'
   return seen.complete ? 'whole' : 'partial'
 }
 
-export const worthTelling = ({ role, name, value }: Omit<SeenElement, 'id'>): boolean =>
+const says = ({ role, name, value }: Omit<SeenElement, 'id'>): boolean =>
   role !== 'scroll bar' && (name !== '' || (value ?? '') !== '')
+/** Where something can be written it is worth telling also while it is empty and has no name. */
+export const worthTelling = (element: Omit<SeenElement, 'id'>): boolean =>
+  WRITABLE.has(element.role) || says(element)
 
 /** As a person types it: applications write with spaces and hyphens that do not break, and marks nobody sees. */
 export const plain = (text: string): string =>

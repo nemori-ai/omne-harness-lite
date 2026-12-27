@@ -1,10 +1,11 @@
 /** @module-tag slow */
 // Slow: compiles the helper without its own start, with a program that asks a part of it. It touches no screen.
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { compile, SYSTEM } from '../scripts/compile.ts'
 
 const NATIVE = join(import.meta.dirname, '../native')
 
@@ -100,6 +101,16 @@ it(
   },
 )
 
+it('takes no other program for the one by which the system opens and saves', DARWIN, () => {
+  const told = [
+    'one of that name runs: true',
+    'one of that name: false',
+    'this one: false',
+    'nobody: false',
+  ]
+  expect(said('panels.swift').split('\n')).toEqual(told)
+})
+
 it('it goes in time also where what it has to see to first is never over', DARWIN, () => {
   expect(said('leaving.swift')).toBe('begins')
 })
@@ -115,5 +126,22 @@ it(
       // This one is Dvorak, and American while a command is held.
       'com.apple.keylayout.DVORAK-QWERTYCMD': { a: 0, q: 12, '1': 18, '[': 33, é: null },
     })
+  },
+)
+
+it(
+  'what is compiled runs on the first system it says it does, not on this one alone',
+  DARWIN,
+  () => {
+    const place = realpathSync(mkdtempSync(join(tmpdir(), 'computer-helper-')))
+    try {
+      const [source, made] = [join(place, 'main.swift'), join(place, 'made')]
+      writeFileSync(source, 'print(1)')
+      compile([source], made)
+      const told = execFileSync('otool', ['-l', made], { encoding: 'utf8' })
+      expect(/minos ([\d.]+)/u.exec(told)?.[1]).toBe(SYSTEM)
+    } finally {
+      rmSync(place, { recursive: true, force: true })
+    }
   },
 )
