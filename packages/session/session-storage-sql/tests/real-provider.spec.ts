@@ -400,27 +400,26 @@ describe('session-contract commitEntries conformance on the real provider', () =
 })
 
 describe('a creation that nobody heard of', () => {
-  it('is never said to have made nothing while it can still make its session', async () => {
+  it('is known to have made its session by whoever asks while it is still being carried out', async () => {
+    const app = await open()
+    const { storage } = app
+    const commit = storage.commit
+    const carriedOut: Promise<unknown>[] = []
     const heard: string[] = []
-    for (const lockWaitMs of [1, 2, 4, 8]) {
-      const app = await open({ config: { lockWaitMs } })
-      for (let index = 0; index < 60; index += 1) {
-        const session = `late-${String(lockWaitMs)}-${String(index)}`
-        const answer = await app.create(TENANT_A, session)
-        if ('ok' in answer || answer.failure.kind !== 'commit-unknown') continue
-        const access = app.access(TENANT_A, session)
-        const operation = operationId(`create-${session}`)
-        const asked = await app.port.queryOperation({ ...access, operation })
-        const isThere = async () => {
-          const read = await app.port.readWork(access)
-          if ('ok' in read) return true
-          return read.failure.kind === 'denied' ? false : undefined
-        }
-        await expect.poll(isThere).not.toBeUndefined()
-        if (await isThere()) heard.push('ok' in asked ? asked.ok.kind : asked.failure.kind)
+    for (let index = 0; index < 50; index += 1) {
+      const session = `late-${String(index)}`
+      storage.commit = request => {
+        storage.commit = commit
+        carriedOut.push(commit(request))
+        return Promise.resolve({ kind: 'unknown', identity: request.identity, diagnostic: null })
       }
+      const answer = failureOf(await app.create(TENANT_A, session))
+      expect(answer).toMatchObject({ kind: 'commit-unknown' })
+      const access = app.access(TENANT_A, session)
+      const operation = operationId(`create-${session}`)
+      heard.push(ok<{ kind: string }>(await app.port.queryOperation({ ...access, operation })).kind)
     }
-    expect(heard.length).toBeGreaterThan(0)
-    expect(heard).not.toContain('denied')
-  }, 120_000)
+    expect(await Promise.all(carriedOut)).toMatchObject(heard.map(() => ({ kind: 'committed' })))
+    expect(new Set(heard)).toEqual(new Set(['committed']))
+  }, 60_000)
 })
