@@ -81,6 +81,7 @@ export const NOT_COVERED: Readonly<Record<string, string>> = {
   'control.progress': LIFECYCLE,
   'session.child-recorded': 'a child session; no workload hands work over or delegates',
   'session.handed-off': HANDS_OFF,
+  'session.handoff-limit-reached': HANDS_OFF,
   'session.opened': HANDS_OFF,
   'intake.dropped':
     'the work that waited to go on after a handoff, stopped before a run took it; no workload stops one there',

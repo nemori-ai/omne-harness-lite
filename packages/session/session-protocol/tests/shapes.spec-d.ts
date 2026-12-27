@@ -218,6 +218,8 @@ test('the operations are exactly the thirty-seven of session/v2', () => {
     | 'read-session-place'
     | 'rename-session'
     | 'pin-session'
+    | 'list-session-settings'
+    | 'set-session-setting'
   >()
   expectTypeOf<keyof SessionProtocol['observations']>().toEqualTypeOf<
     'observe-session' | 'observe-sessions'

@@ -87,6 +87,18 @@ function enumMetadata(item: SettingItem): boolean {
   )
 }
 
+/** An experiment and an item given up: open to a person, with a value that holds without a word of theirs, and not both. */
+function standingHolds({ presentation, category, ...item }: SettingItem): boolean {
+  const { experiment, retired } = presentation
+  if (experiment === undefined && retired === undefined) return true
+  if (experiment !== undefined && retired !== undefined) return false
+  return category !== 'governance' && item.default.kind === 'value'
+}
+
+const openLayers = ({ perSession, sensitivity, category, merge }: SettingItem): boolean =>
+  perSession !== true ||
+  (sensitivity === 'ordinary' && category === 'preference' && merge === 'override')
+
 function semanticMetadata(item: SettingItem): boolean {
   const schema = item.valueSchema
   const types = Array.isArray(schema['type']) ? schema['type'] : [schema['type']]
@@ -112,6 +124,8 @@ export function defineSettings(input: unknown): SettingsDefinitionResult {
     const validate = valueValidator(item)
     if (
       !semanticMetadata(item) ||
+      !openLayers(item) ||
+      !standingHolds(item) ||
       !validate ||
       (item.default.kind === 'value' && !validate(item.default.value))
     )
@@ -124,7 +138,9 @@ export type SettingsIdentity = Readonly<{
   providerId: string
   definitionId: string
   groups: readonly Readonly<{ id: string; parentId: string | null }>[]
-  items: readonly Readonly<Omit<SettingItem, 'presentation'> & { adoption: string }>[]
+  items: readonly Readonly<
+    Omit<SettingItem, 'presentation' | 'perSession'> & { adoption: string }
+  >[]
 }>
 
 /** What a definition means. The version label and how it is presented (titles, texts, labels, units, order) are not part of it. */
@@ -135,7 +151,7 @@ export function settingsIdentity(
     providerId: definition.providerId,
     definitionId: definition.definitionId,
     groups: definition.groups.map(({ id, parentId }) => ({ id, parentId })),
-    items: definition.items.map(({ presentation, ...item }) => ({
+    items: definition.items.map(({ presentation, perSession: _perSession, ...item }) => ({
       ...item,
       adoption: presentation.adoption,
     })),

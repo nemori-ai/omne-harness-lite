@@ -89,6 +89,8 @@ describe('command catalog', () => {
       'compact-session',
       'read-permission-mode',
       'change-permission-mode',
+      'list-session-settings',
+      'set-session-setting',
       'list-sessions',
       'list-archived-sessions',
       'calls',

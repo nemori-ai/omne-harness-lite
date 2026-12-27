@@ -53,6 +53,8 @@ import type {
   LoopSelectionReading,
   LoopSelections,
   OpenedWork,
+  SessionSetting,
+  SessionSettings,
   LoopTargetCheck,
   LoopTargets,
 } from '../../src/ports.ts'
@@ -165,6 +167,7 @@ type Port =
   | 'loopTargets'
   | 'loopSelections'
   | 'openedWork'
+  | 'sessionSettings'
   | 'mentions'
 
 type SearchCall = Parameters<HistorySearch<Principal>['search']>[0]
@@ -299,6 +302,7 @@ export type World = Readonly<{
   script(script: ObservationScript): void
   opens(): readonly SessionAccess<Principal>[]
   openedWorks: readonly SessionAccess<Principal>[]
+  holdSettings(next: readonly SessionSetting[] | undefined | 'throw'): void
   /** What was looked for, and by which session. */
   mentionCalls: readonly Readonly<{
     access: SessionAccess<Principal>
@@ -528,6 +532,13 @@ export function createWorld(
     openedWorks.push(access)
     return work
   }
+  let openToSession: readonly SessionSetting[] | undefined | 'throw' = []
+  const sessionSettings: SessionSettings = {
+    async read() {
+      if (openToSession === 'throw') throw new Error('settings fault')
+      return openToSession
+    },
+  }
   const loopSelections: LoopSelections = {
     async read(access) {
       loopReadCalls.push(access)
@@ -629,6 +640,7 @@ export function createWorld(
       loopTargets: () => (removed.has('loopTargets') ? undefined : loopTargets),
       loopSelections: () => (removed.has('loopSelections') ? undefined : loopSelections),
       openedWork: () => (removed.has('openedWork') ? undefined : openedWork),
+      sessionSettings: () => (removed.has('sessionSettings') ? undefined : sessionSettings),
       mentions: () => (removed.has('mentions') ? undefined : mentions),
       keptValues: () => undefined,
       permissionModes: () => (removed.has('permissionModes') ? undefined : permissionModes),
@@ -645,6 +657,7 @@ export function createWorld(
 
   return {
     openedWorks,
+    holdSettings: next => void (openToSession = next),
     mentionCalls,
     holdMentions: next => {
       mentionAnswers = { ...mentionAnswers, ...next }

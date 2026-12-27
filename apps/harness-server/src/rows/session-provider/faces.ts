@@ -87,6 +87,7 @@ const UNIMPLEMENTED_WORK = {
   preserveResult: unimplemented,
   completeConsumption: unimplemented,
   endCompaction: unimplemented,
+  noteHandoffLimit: unimplemented,
   completeExternalConsumption: unimplemented,
   bindExternalCall: unimplemented,
   commitDerived: unimplemented,

@@ -53,6 +53,8 @@ import type {
   Stop,
   TenantCommand,
 } from './session-command.ts'
+import { listSessionSettings, setSessionSetting } from './session-settings-command.ts'
+import { modeTarget, targeted, type ModeTarget, type Targeted } from './session-target.ts'
 import { tenantCommands } from './tenant-commands.ts'
 import { callsCommand } from './calls-command.ts'
 
@@ -280,18 +282,6 @@ const createSession: CreatingCommand<{
   },
 }
 
-type Targeted = {
-  session: string
-  tenant: TenantId | undefined
-  controlId: string | undefined
-}
-
-function targeted(values: Option): Targeted | undefined {
-  const tenant = tenantOption(values)
-  if (tenant === null) return undefined
-  return { session: values.get('--session') ?? '', tenant, controlId: values.get('--control-id') }
-}
-
 type InputCommand = ExistingCommand<
   Omit<Targeted, 'controlId'> & {
     text: string
@@ -476,13 +466,6 @@ const PERMISSION_MODES: readonly PermissionModeName[] = [
   'auto_permission',
   'bypass-permissions',
 ]
-type ModeTarget = Omit<Targeted, 'controlId'>
-
-const modeTarget = (values: Option): ModeTarget | undefined => {
-  const target = targeted(values)
-  return target === undefined ? undefined : { session: target.session, tenant: target.tenant }
-}
-
 type SessionRead =
   | 'read-permission-mode'
   | 'read-waiting-calls'
@@ -955,6 +938,19 @@ export const productionCommands: readonly CommandSpec[] = [
     summary:
       'Change the permission mode of a session (never, auto_permission or bypass-permissions) at the revision read.',
     run: (args, output, environment) => runSession(changePermissionMode, args, output, environment),
+  },
+  {
+    name: 'list-session-settings',
+    usage: '--session <id>',
+    summary: 'List the settings a session can have of its own, with what holds without that.',
+    run: (args, output, environment) => runSession(listSessionSettings, args, output, environment),
+  },
+  {
+    name: 'set-session-setting',
+    usage: '--session <id> --setting <provider>/<definition>/<item> (--value <JSON> | --clear)',
+    summary:
+      'Set one of them for this session alone, or clear it: the value of the tenant holds again.',
+    run: (args, output, environment) => runSession(setSessionSetting, args, output, environment),
   },
   {
     name: 'list-sessions',

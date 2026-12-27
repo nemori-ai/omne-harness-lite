@@ -45,7 +45,13 @@ function current(port: ReadPort, request: Request) {
       : historicalRevision(port, request)
   if ('kind' in value) return value
   return standaloneCurrentMaterial(
-    { source, projection, actorTenantRef: request.actorTenantRef, value },
+    {
+      source,
+      projection,
+      actorTenantRef: request.actorTenantRef,
+      value,
+      upkeep: rule === 'tenant' && request.commandKind === 'rebase',
+    },
     rule,
     configuration,
   )

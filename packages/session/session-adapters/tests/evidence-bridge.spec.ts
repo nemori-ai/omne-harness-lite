@@ -44,9 +44,9 @@ function command(kind: SessionCommand['kind'], base: typeof A = A): SessionComma
       ...(kind === 'change'
         ? {
             declaration: {
-              kind: 'declaration',
+              kind: 'recovery-input',
               item: 'fixture',
-              value: null,
+              value: evidence('recovery'),
               basis: evidence('declaration'),
             },
           }
@@ -220,6 +220,10 @@ describe('the material table, split by command', () => {
     [
       'a pin to the session',
       { kind: 'pinned', value: true, authorization: evidence('login-entry') },
+    ],
+    [
+      'a setting of this session alone to the access check of its commit',
+      { kind: 'declaration', item: 'setting:x', value: null, basis: evidence('login-entry') },
     ],
   ] as const)('leaves %s without adoption material', async (_, declaration) => {
     const { asked, prepare } = await assembled({ adoption: async () => succeed([]) })
