@@ -80,6 +80,7 @@ describe('calendar and calendar-access rows', () => {
           'session/intake',
           'workspace/before-step',
           'workspace/change-keeping',
+          'workspace/copies',
           'workspace/mention-search',
           'workspace/outside-files',
         ])

@@ -120,6 +120,41 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: 14 }, source: 'default' },
         ],
         [
+          'workspace/copies/away',
+          '隔离副本与合入',
+          { value: { kind: 'set', value: 5 }, source: 'default' },
+        ],
+        [
+          'workspace/copies/check',
+          '隔离副本与合入',
+          { value: { kind: 'set', value: 10 }, source: 'default' },
+        ],
+        [
+          'workspace/copies/hold',
+          '隔离副本与合入',
+          { value: { kind: 'set', value: 15 }, source: 'default' },
+        ],
+        [
+          'workspace/copies/keep-discarded',
+          '隔离副本与合入',
+          { value: { kind: 'set', value: 14 }, source: 'default' },
+        ],
+        [
+          'workspace/copies/keep-landings',
+          '隔离副本与合入',
+          { value: { kind: 'set', value: 30 }, source: 'default' },
+        ],
+        [
+          'workspace/copies/most',
+          '隔离副本与合入',
+          { value: { kind: 'set', value: 12 }, source: 'default' },
+        ],
+        [
+          'workspace/copies/sent-back',
+          '隔离副本与合入',
+          { value: { kind: 'set', value: 5 }, source: 'default' },
+        ],
+        [
           'workspace/mention-search/within',
           '用 @ 找工作区里的东西',
           { value: { kind: 'set', value: 1_000 }, source: 'default' },
