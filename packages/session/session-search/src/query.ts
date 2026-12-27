@@ -175,10 +175,8 @@ export function compileQuery(
   const { content, modelReadable, scope } = query
   const segment = scope.kind === 'sessions' ? (scope.segment ?? null) : null
   const kinds = someOf(query.kinds, DEFAULT_SEARCH_KINDS)
-  const spec = {
-    ...{ content, kinds, parts: someOf(query.parts, SEARCH_PARTS) },
-    ...{ modelReadable, segment, limits },
-  }
+  const parts = someOf(query.parts, SEARCH_PARTS)
+  const spec = { content, kinds, parts, modelReadable, segment, limits }
   return {
     spec,
     plan: and([matcher.plan, filterPlan(spec, limits)]),

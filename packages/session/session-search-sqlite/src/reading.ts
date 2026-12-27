@@ -10,26 +10,19 @@ import { buildingOf, directoryOf, fileOf, pointerOf } from './files.ts'
 import type { Handle, Handles } from './handles.ts'
 import { ALL, matchOf } from './match.ts'
 import { LAYOUT, SERIALS, dayOf, docOf } from './numbers.ts'
+import { standingOf, type BegunUnder, type Found, type Standing } from './standing.ts'
 
 export type ReadContext = Readonly<{
   root: string
   extraction: number
   vocabularyLimit: number
-  boot: number
+  now: BegunUnder
   handles: Handles
 }>
 
 export type StoreState =
-  | Readonly<{ kind: 'absent' }>
-  | Readonly<{ kind: 'ready'; generation: number }>
-  | Readonly<{
-      kind: 'rebuilding'
-      generation: number | null
-      building: number
-      indexed: number
-      total: number
-    }>
-  | Readonly<{ kind: 'broken'; diagnostic: string }>
+  | Exclude<Standing, { kind: 'rebuilding' }>
+  | (Extract<Standing, { kind: 'rebuilding' }> & Readonly<{ indexed: number; total: number }>)
 
 export type StoreFailure = 'generation-gone' | 'unavailable'
 export type StoreStamp = Readonly<{ sessions: number; total: string }>
@@ -62,43 +55,36 @@ export type CandidateFaults = Readonly<{ betweenReads?: () => void }>
 
 const FOREVER = 1n << 62n
 
-function brokenCurrent(context: ReadContext, file: string): string | null {
+function currentOf(context: ReadContext, directory: string): Found {
+  const pointer = pointerOf(directory)
+  if (pointer === null) return { kind: 'none' }
+  const { generation } = pointer
+  const file = fileOf(directory, generation)
+  const unreadable = (diagnostic: string): Found => ({ kind: 'unreadable', diagnostic })
   try {
-    if (!existsSync(file)) return 'the index file is missing'
+    if (!existsSync(file)) return unreadable('the index file is missing')
     const rows = context.handles.prepared(file, 'SELECT key, value FROM meta').all()
     const meta = new Map(rows.map(row => [String(row['key']), Number(row['value'])]))
-    if (meta.get('layout') !== LAYOUT) return 'the index file has another layout'
-    return meta.get('extraction') === context.extraction
-      ? null
-      : 'the index was built with other text rules'
+    const [layout, extraction] = [meta.get('layout'), meta.get('extraction')]
+    if (layout === undefined || extraction === undefined)
+      return unreadable('the index file does not say how it was written')
+    const sound = layout === LAYOUT && extraction === context.extraction
+    return sound ? { kind: 'sound', generation } : { kind: 'outdated' }
   } catch (cause) {
     context.handles.release(file)
-    return `the index cannot be opened: ${String(cause)}`
+    return unreadable(`the index cannot be opened: ${String(cause)}`)
   }
 }
 
 export function stateOf(context: ReadContext, tenant: string): StoreState {
   const directory = directoryOf(context.root, tenant)
-  const pointer = pointerOf(directory)
-  const building = buildingOf(directory, context.boot)
-  if (pointer !== null) {
-    const diagnostic = brokenCurrent(context, fileOf(directory, pointer.generation))
-    if (diagnostic !== null) return { kind: 'broken', diagnostic }
-  }
-  const current = pointer?.generation ?? null
-  if (building === null)
-    return current === null ? { kind: 'absent' } : { kind: 'ready', generation: current }
+  const building = buildingOf(directory, context.now)
+  const standing = standingOf(currentOf(context, directory), building?.generation ?? null)
+  if (standing.kind !== 'rebuilding') return standing
   try {
-    const file = fileOf(directory, building.generation)
+    const file = fileOf(directory, standing.building)
     const row = context.handles.prepared(file, 'SELECT count(*) AS n FROM session').get()
-    const indexed = Number(row?.['n'] ?? 0)
-    return {
-      kind: 'rebuilding',
-      generation: current,
-      building: building.generation,
-      indexed,
-      total: building.total,
-    }
+    return { ...standing, indexed: Number(row?.['n'] ?? 0), total: building?.total ?? 0 }
   } catch {
     return { kind: 'broken', diagnostic: 'the index being built cannot be opened' }
   }
@@ -121,8 +107,8 @@ const MATCH = {
   day: `SELECT ${ROW} FROM grams CROSS JOIN doc d ON d.id = grams.rowid JOIN session s ON s.ordinal = d.session WHERE grams MATCH ? AND grams.rowid >= ? AND grams.rowid < ? AND ${INSIDE}`,
 }
 
-type Found = Readonly<Record<string, unknown>>
-const docIn = (row: Found): string => docOf(row['at'] as bigint, row['id'] as bigint)
+type Cells = Readonly<Record<string, unknown>>
+const docIn = (row: Cells): string => docOf(row['at'] as bigint, row['id'] as bigint)
 
 type Bounds = Readonly<{ low: bigint; high: bigint; beforeAt: bigint; beforeId: bigint }>
 
@@ -135,12 +121,12 @@ function boundsOf(request: StoreCandidateRequest): Bounds {
   return { low, high, beforeAt, beforeId }
 }
 
-function inside({ low, high, beforeAt, beforeId }: Bounds, row: Found): boolean {
+function inside({ low, high, beforeAt, beforeId }: Bounds, row: Cells): boolean {
   const [at, id] = [row['at'] as bigint, row['id'] as bigint]
   return at >= low && at <= high && (at < beforeAt || (at === beforeAt && id < beforeId))
 }
 
-function newestFirst(left: Found, right: Found): number {
+function newestFirst(left: Cells, right: Cells): number {
   const [a, b] = [left['at'] as bigint, right['at'] as bigint]
   if (a !== b) return a > b ? -1 : 1
   return (left['id'] as bigint) > (right['id'] as bigint) ? -1 : 1
@@ -181,7 +167,7 @@ function rowsOf(
   handle: Handle,
   request: StoreCandidateRequest,
   scope: Scope,
-): readonly Found[] {
+): readonly Cells[] {
   const asked = askedOf(context, handle, request, scope)
   if (asked === null) return []
   const [sql, narrowed] = asked
@@ -189,7 +175,7 @@ function rowsOf(
   const bounds = boundsOf(request)
   const { low, high, beforeAt, beforeId } = bounds
   const floor = dayOf(low) * SERIALS
-  const rows: Found[] = []
+  const rows: Cells[] = []
   let ceiling = (dayOf(high < beforeAt ? high : beforeAt) + 1n) * SERIALS
   while (rows.length < request.limit) {
     const want = request.limit - rows.length
@@ -200,7 +186,7 @@ function rowsOf(
       floor,
     )
     if (cut === null) break
-    const found = cut.whole.flatMap((id): Found[] => {
+    const found = cut.whole.flatMap((id): Cells[] => {
       const row = statement(ONE).get(id)
       return row !== undefined && inside(bounds, row) ? [row] : []
     })
@@ -222,7 +208,7 @@ function judged(
   { handles }: ReadContext,
   handle: Handle,
   { spec, limit }: StoreCandidateRequest,
-  rows: readonly Found[],
+  rows: readonly Cells[],
 ): Pick<StoreCandidates, 'rows' | 'examined' | 'end'> {
   const judge = judgeOf(spec)
   const text = handles.statement(handle, 'SELECT document FROM text WHERE id = ?')
@@ -257,7 +243,7 @@ export function coversOf(
   generation: number,
 ): readonly CoverRow[] | StoreFailure {
   const directory = directoryOf(context.root, tenant)
-  const known = [pointerOf(directory)?.generation, buildingOf(directory, context.boot)?.generation]
+  const known = [pointerOf(directory)?.generation, buildingOf(directory, context.now)?.generation]
   if (!known.includes(generation)) return 'generation-gone'
   try {
     const handle = context.handles.handleOf(fileOf(directory, generation))

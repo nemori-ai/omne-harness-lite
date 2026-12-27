@@ -9,7 +9,6 @@ import {
   documentOf,
   MODEL_MARKER,
   kindMarker,
-  partMarker,
   judgeWith,
   planAdmits,
   type CompiledQuery,

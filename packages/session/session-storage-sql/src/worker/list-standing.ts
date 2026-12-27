@@ -154,8 +154,15 @@ export function titledClause(
   )
   if (rows.length > TITLED_ROWS) throw new Error('more sessions than a search by title reads')
   const found = rows.filter(row => foldText(text(row['title'])).includes(wanted))
-  const names = JSON.stringify(found.map(row => text(row['session'])))
-  return [[`${alias}session IN (SELECT value FROM json_each(?))`, [names]]]
+  const names = padded(found.map(row => text(row['session'])))
+  return names.length === 0 ? [['0', []]] : [[`${alias}session IN ${among(names)}`, names]]
+}
+
+// Each length is a statement of its own to compile and keep: the lengths are few, by repeating the last name.
+function padded(names: readonly string[]): readonly string[] {
+  let length = 1
+  while (length < names.length) length = Math.min(length * 2, TITLED_ROWS)
+  return names.length === 0 ? [] : names.concat(Array(length - names.length).fill(names.at(-1)))
 }
 
 export const listedOf = (row: Row): readonly ListedWorkspace[] | null =>

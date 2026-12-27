@@ -1,7 +1,7 @@
 // A row of the file is numbered by its day and a serial within the day. The index stores row
 // numbers whole at the head of each list, so they are kept small; the exact time is a column.
 export const SERIALS = 1n << 20n
-/** The layout of the file; a file written in another one is rebuilt. */
+/** The layout of the file; one written in another layout is not read, and is built anew. */
 export const LAYOUT = 3
 const DAY_MS = 86_400_000
 const FIRST_DAY = 18_262

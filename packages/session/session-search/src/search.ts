@@ -1,5 +1,4 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { SessionId } from '@omne-harness/session-contract'
 import type { FrozenCover, SearchCursor } from './cursor.ts'
 import type { SearchHit } from './hit.ts'
 import type { Candidates, IndexState, Progress } from './index-port.ts'

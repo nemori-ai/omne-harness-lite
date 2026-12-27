@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { EntryId, SessionId, SessionRevision } from '@omne-harness/session-contract'
+import type { SessionId, SessionRevision } from '@omne-harness/session-contract'
 import type { ReadRequest } from '@omne-harness/sql-contract'
 import { compileQuery, type Extracted, type JudgeSpec } from '@omne-harness/session-search'
 import { testEntry, tree } from '@omne-harness/session-search/testing'

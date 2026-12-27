@@ -5,6 +5,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import type { SessionId } from '@omne-harness/session-contract'
 import { compileQuery } from '@omne-harness/session-search'
+import { savedTenant } from '../../r9/support.ts'
+import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import { LOCAL_HISTORY_SEARCH } from '../../../src/local/operator-defaults.ts'
 import {
   historyOf,
@@ -149,6 +151,56 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
         })
         expect(await search(tree, '--regex', '(')).toMatchObject({ status: 3, outcome: 'invalid' })
         expect(await tails(tree)).toEqual(before)
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'finds what went into a tool call as it was written, tells it from what was said, and finds sessions by their title (C1, C5, C6)',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const typed = `grep -n "${WORD}" ./src`
+      const script = toolCallsThenText(() => [
+        {
+          id: 'c_look',
+          tool: 'Sessions',
+          arguments: JSON.stringify({ command: 'search', params: { text: typed } }),
+        },
+      ])
+      const exitCode = await onReleaseTree({ script }, async tree => {
+        const session = await tree.startSession('look for it')
+        await ended(tree, session)
+        const calls = await search(tree, '--text', typed, '--kinds', 'assistant')
+        expect(calls.hits).toMatchObject([{ session, kind: 'message.assistant', part: 'call' }])
+        const words = await search(
+          tree,
+          '--text',
+          typed,
+          '--kinds',
+          'assistant',
+          '--parts',
+          'words',
+        )
+        expect(words).toMatchObject({ status: 0, hits: [], complete: true })
+        const elsewhere = await search(tree, '--text', typed, '--workspace', 'wsp_elsewhere')
+        expect(elsewhere).toMatchObject({ status: 0, hits: [], complete: true })
+        const target = { tenant: tenantOf(savedTenant(tree.home)), session: sessionRef(session) }
+        const { session: client } = tree.clients
+        const named = { ...target, controlId: 'c-1', title: '修复：ＡＰＩ' }
+        expect((await client['rename-session'](named)).outcome).toBe('succeeded')
+        const titled = async (title: string) => {
+          const ran = await tree.cli(['list-sessions', '--title', title])
+          const { body } = JSON.parse(ran.stdout) as { body: { sessions: { session: string }[] } }
+          return body.sessions.map(item => item.session)
+        }
+        await pollUntil(
+          'the title to be listed',
+          () => titled('修复:api'),
+          found => found.length > 0,
+        )
+        expect(await titled('修复:api')).toEqual([session])
+        expect(await titled('nothing of the sort')).toEqual([])
       })
       expect(exitCode).toBe(0)
     },

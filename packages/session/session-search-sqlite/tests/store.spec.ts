@@ -160,15 +160,59 @@ describe('the states of the index of a tenant', () => {
     )
   })
 
-  it('is broken when its file is gone, cannot be opened, or was built with other text rules', () => {
+  it('is as if it were not there when it was built with other text rules or in another layout, until a new one is adopted (SH-8)', () => {
+    const root = rootOf()
+    const first = storeOf(root)
+    const generation = ready(first)
+    const batch = { tenant: TENANT, session: 's1', through: '1', at: 1001 }
+    first.append({ ...batch, generation, documents: [item(1, 'needle')] })
+    first.close()
+    const later = storeOf(root, { extraction: 2 })
+    expect(later.state(TENANT)).toEqual({ kind: 'absent' })
+    expect(later.beginRebuild(TENANT, 1)).toEqual({ generation: generation + 1 })
+    expect(later.state(TENANT)).toEqual({
+      kind: 'rebuilding',
+      generation: null,
+      building: generation + 1,
+      indexed: 0,
+      total: 1,
+    })
+    const documents = [item(1, 'needle anew')]
+    expect(later.append({ ...batch, generation: generation + 1, documents })).toBeNull()
+    expect(later.adopt(TENANT, generation + 1)).toBeNull()
+    expect(later.state(TENANT)).toEqual({ kind: 'ready', generation: generation + 1 })
+    expect(positions(later, ask(generation + 1, gram('nee')))).toEqual(['s1:1'])
+    later.close()
+    const file = new DatabaseSync(join(directoryIn(root), `g${String(generation + 1)}.db`))
+    file.exec("UPDATE meta SET value = '1' WHERE key = 'layout'")
+    file.close()
+    expect(storeOf(root, { extraction: 2 }).state(TENANT)).toEqual({ kind: 'absent' })
+  })
+
+  it('does not go on with a build begun under other text rules: it begins one of its own (SH-8)', () => {
+    const root = rootOf()
+    const first = storeOf(root)
+    const kept = ready(first)
+    expect(first.beginRebuild(TENANT, 9)).toEqual({ generation: kept + 1 })
+    first.close()
+    const later = storeOf(root, { extraction: 2 })
+    expect(later.state(TENANT)).toEqual({ kind: 'absent' })
+    const batch = { tenant: TENANT, session: 's1', through: '1', at: 1001 }
+    const documents = [item(1, 'needle')]
+    expect(later.append({ ...batch, generation: kept + 1, documents })).toBe('generation-gone')
+    const begun = later.beginRebuild(TENANT, 1)
+    if (begun === 'unavailable') throw new Error('begin')
+    expect(begun.generation).toBeGreaterThan(kept + 1)
+    expect(later.append({ ...batch, ...begun, documents })).toBeNull()
+    expect(later.adopt(TENANT, begun.generation)).toBeNull()
+    expect(later.state(TENANT)).toEqual({ kind: 'ready', ...begun })
+  })
+
+  it('is broken when its file is gone or cannot be opened, whatever rules it was built with', () => {
     const root = rootOf()
     const store = storeOf(root)
     const generation = ready(store)
     store.close()
-    expect(storeOf(root, { extraction: 2 }).state(TENANT)).toEqual({
-      kind: 'broken',
-      diagnostic: 'the index was built with other text rules',
-    })
     const directory = join(root, readdirSync(root)[0]!)
     writeFileSync(join(directory, `g${String(generation)}.db`), 'not a database')
     expect(storeOf(root).state(TENANT).kind).toBe('broken')
@@ -181,25 +225,21 @@ describe('the states of the index of a tenant', () => {
     expect(storeOf(root).candidates(ask(generation, ANY))).toBe('unavailable')
   })
 
-  it('is broken when its file is laid out another way: row numbers of another layout are not read', () => {
+  it('is broken when its file does not say how it was written', () => {
     const root = rootOf()
     const store = storeOf(root)
     const generation = ready(store)
     store.close()
     const file = new DatabaseSync(join(directoryIn(root), `g${String(generation)}.db`))
-    file.exec("UPDATE meta SET value = '1' WHERE key = 'layout'")
+    file.exec("DELETE FROM meta WHERE key = 'layout'")
     file.close()
     expect(storeOf(root).state(TENANT)).toEqual({
       kind: 'broken',
-      diagnostic: 'the index file has another layout',
+      diagnostic: 'the index file does not say how it was written',
     })
-    file.open()
-    file.exec("DELETE FROM meta WHERE key = 'layout'")
-    file.close()
-    expect(storeOf(root).state(TENANT).kind).toBe('broken')
   })
 
-  it('starts a new build from a broken index: the next generation, beside what is there', () => {
+  it('starts a new build from an outdated index: the next generation, beside what is there', () => {
     const root = rootOf()
     const generation = ready(storeOf(root))
     const other = storeOf(root, { extraction: 2 })

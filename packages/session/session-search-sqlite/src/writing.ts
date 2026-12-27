@@ -98,7 +98,7 @@ export function appendTo(
   faults: AppendFaults = {},
 ): null | StoreFailure {
   const directory = directoryOf(context.root, request.tenant)
-  const building = buildingOf(directory, context.boot)?.generation
+  const building = buildingOf(directory, context.now)?.generation
   if (![pointerOf(directory)?.generation, building].includes(request.generation))
     return 'generation-gone'
   let handle: Handle
@@ -129,7 +129,7 @@ export function beginRebuild(
   try {
     const directory = directoryOf(context.root, tenant)
     mkdirSync(directory, { recursive: true })
-    const building = buildingOf(directory, context.boot)
+    const building = buildingOf(directory, context.now)
     if (building !== null) return { generation: building.generation }
     const current = pointerOf(directory)?.generation ?? 0
     const taken = readdirSync(directory).map(name => Number(/^g(\d+)\.db/u.exec(name)?.[1] ?? 0))
@@ -148,7 +148,7 @@ export function beginRebuild(
       .prepared(file, `INSERT INTO meta (key, value) VALUES ('extraction', ?), ('layout', ?)`)
       .run(String(context.extraction), String(LAYOUT))
     db.exec('COMMIT')
-    writeJson(buildingFile(directory), { generation, total, boot: context.boot })
+    writeJson(buildingFile(directory), { generation, total, ...context.now })
     return { generation }
   } catch {
     return 'unavailable'
@@ -161,7 +161,7 @@ export function adopt(
   generation: number,
 ): null | StoreFailure {
   const directory = directoryOf(context.root, tenant)
-  if (buildingOf(directory, context.boot)?.generation !== generation) return 'generation-gone'
+  if (buildingOf(directory, context.now)?.generation !== generation) return 'generation-gone'
   try {
     const built = fileOf(directory, generation)
     // One merged index and no free pages: what a build leaves behind is larger and slower to read.
@@ -185,7 +185,7 @@ export function adopt(
 
 export function compact(context: ReadContext, tenant: string, pages: number): void {
   const directory = directoryOf(context.root, tenant)
-  const building = buildingOf(directory, context.boot)?.generation
+  const building = buildingOf(directory, context.now)?.generation
   for (const generation of [pointerOf(directory)?.generation, building])
     if (generation !== undefined)
       try {
