@@ -165,10 +165,15 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
         {
           id: 'c_look',
           tool: 'Sessions',
-          arguments: JSON.stringify({ command: 'search', params: { text: typed } }),
+          arguments: JSON.stringify({
+            command: 'search',
+            intent: `find ${WORD}`,
+            params: { text: typed },
+          }),
         },
       ])
-      const exitCode = await onReleaseTree({ script }, async tree => {
+      const options = { script, extraHistoryKinds: ['message.system_reminder'] }
+      const exitCode = await onReleaseTree(options, async tree => {
         const session = await tree.startSession('look for it')
         const entries = await ended(tree, session)
         const told = entries.filter(entry => entry.kind === 'message.system_reminder')
