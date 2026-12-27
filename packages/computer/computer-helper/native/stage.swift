@@ -66,6 +66,8 @@ final class Stage: @unchecked Sendable {
   private var isMoving = false
   /// The displays of the person as they were looked at last, and when they last changed.
   private var (persons, changed) = ([CGRect](), -Double.infinity)
+  /// Who was in front last that is none of those here.
+  private var home: pid_t?
   private let seat: SeatWatch
   private let keys: KeyGuard
   private let place: URL?
@@ -141,6 +143,7 @@ final class Stage: @unchecked Sendable {
       lock.broadcast()
     }
     keeps()
+    seat.shows(run.pid, for: 1.5)
     seat.acts(on: run.pid)
     AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, kCFBooleanFalse)
     if !wakes(run, app), forWindow {
@@ -166,6 +169,7 @@ final class Stage: @unchecked Sendable {
     quietly.activates = false
     quietly.addsToRecentItems = false
     stirs()
+    seat.shows(run.pid, for: 5)
     NSWorkspace.shared.openApplication(at: place, configuration: quietly)
     _ = waits(3, shows)
   }
@@ -255,6 +259,7 @@ final class Stage: @unchecked Sendable {
       for one in all { returns(one.run.name, isPersons: false) }
       return
     }
+    if !all.contains(where: { $0.run.pid == front }) { home = front }
     for var guest in all {
       guard Run(name: guest.run.name) != nil else {
         lock.withLock { _ = guests.removeValue(forKey: guest.run.name) }
@@ -266,8 +271,7 @@ final class Stage: @unchecked Sendable {
       if guest.isComing, let desktop = screen.desktop { Desktops.give(guest.run.pid, to: desktop) }
       if !visible(guest.run.pid).isEmpty || hasNew(&guest) { moves(&guest, onto: frame) }
       draws(&guest, over: frame)
-      // Whatever a step of an agent brings forward is given back at once: one that stays there is where the person went.
-      guest.frontSince = front == guest.run.pid ? guest.frontSince ?? uptime() : nil
+      guest.frontSince = isTheirs(guest.run.pid, front) ? guest.frontSince ?? uptime() : nil
       if let since = guest.frontSince, uptime() - since > 0.4 { returns(guest.run.name, isPersons: true); continue }
       lock.withLock {
         // It may have been brought here meanwhile: what is known of its windows since then stands.
@@ -282,6 +286,16 @@ final class Stage: @unchecked Sendable {
       }
       if guest.moved.count != before { keeps() }
     }
+  }
+
+  /// Whatever is watched is given back at once: one that stays there is where the person went. While nothing is, one that came
+  /// without a touch of theirs came by itself, as some do that take long to start.
+  private func isTheirs(_ guest: pid_t, _ front: pid_t) -> Bool {
+    guard front == guest else { return false }
+    let known = seat.whereabouts()
+    guard known == 0, let home, isRunning(home), !seat.isPersonAtIt() else { return known == 0 || known == guest }
+    seat.shows(guest, for: 1.5, from: home)
+    return false
   }
 
   /// The windows of the person are on this screen since their last display went. Without it the system finds them another place,

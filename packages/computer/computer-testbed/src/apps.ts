@@ -43,6 +43,14 @@ export const DESKS: readonly App[] = Array.from({ length: 8 }, (_, at) => ({
   hidden: false,
 }))
 
+/** The same once more, that asks for the front as soon as it is shown, as those do that asked for it while they were hidden. */
+export const EAGER: App = {
+  name: 'Trial Eager',
+  bundle: 'test.computer-testbed.eager',
+  source: 'desk',
+  hidden: false,
+}
+
 /** Where `scripts/build.ts` puts it. */
 export const appPath = (app: App): string =>
   join(import.meta.dirname, '..', 'out', `${app.name}.app`)
