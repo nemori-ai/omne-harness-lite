@@ -33,7 +33,6 @@ export type PluginReachPorts = Readonly<{
   mayRead(scope: FilesScope, real: string): Promise<boolean>
   /** The plugin whose item is the one interpretation of a convention now, for this tenant; null when no single one is. It throws when that cannot be read. */
   interpreterOf(access: Access<unknown>, convention: ConventionName): string | null
-  /** What the conventions bring that this plugin interprets so. It throws as well. */
   operationsOf(access: Access<unknown>, plugin: string): readonly ConventionOperation[]
 }>
 
@@ -113,7 +112,6 @@ async function heldInstance(
 const isOfGit = (path: RelativePath): boolean =>
   pathSegments(path).some(segment => segment.toLowerCase() === '.git')
 
-/** What is asked of the point of the conventions, which throws when it cannot be read. */
 function ofConventions<T>(ask: () => T): Readonly<{ told: T }> | NoReach {
   try {
     return { told: ask() }
@@ -164,7 +162,6 @@ async function saidIn(
   return { root, declared, mine: interpreted.told.map(({ path }) => path) }
 }
 
-/** The directory the call was made for, as the disk has it; null when it was made for none. */
 async function onlyIn(
   { contents }: PluginReachPorts,
   root: Root,
@@ -176,6 +173,37 @@ async function onlyIn(
   return named.kind === 'unavailable'
     ? unavailable(named.diagnostic)
     : refused(`outside: ${asked.directory} cannot be looked in`)
+}
+
+async function reachOver(
+  ports: PluginReachPorts,
+  files: FilesScope,
+  { root, declared, mine }: Said,
+  only: RelativePath | null,
+): Promise<PluginReach> {
+  const mineOver = (path: RelativePath): RelativePath | null => {
+    const over = declarationOver(declared, path)
+    return over !== null && mine.includes(over.path) ? over.path : null
+  }
+  const isUnbound = files.read === undefined && files.except === undefined
+  const mayRead = async (path: RelativePath): Promise<boolean> =>
+    !isOfGit(path) && (isUnbound || ports.mayRead(files, join(root.root, path)))
+  const holds = async (path: RelativePath): Promise<boolean> =>
+    directoryHolds(only ?? ROOT_PATH, path) && mineOver(path) !== null && mayRead(path)
+  const over = only === null ? null : mineOver(only)
+  const readable = await Promise.all(mine.map(mayRead))
+  return {
+    root,
+    directories: over === null ? mine.filter((_, at) => readable[at]) : [over],
+    only,
+    holds,
+    mayTell: mayRead,
+    async named(path) {
+      const name = await ports.contents.spelled({ ...root, path })
+      if (name.kind === 'read') return (await holds(name.value)) ? name.value : null
+      return name.kind === 'unavailable' ? unavailable(name.diagnostic) : null
+    },
+  }
 }
 
 /** Where the code of a plugin may read files now: in one instance, the directories declared as a convention that this plugin alone interprets, and of these only what the tool call it is made in may read and was made for. */
@@ -198,31 +226,6 @@ export async function pluginReach(
   if (isNoReach(within)) return within
   const said = await saidIn(ports, access, caller.plugin, within.at)
   if (isNoReach(said)) return said
-  const { root, declared, mine } = said
-  const part = await onlyIn(ports, root, asked)
-  if (isNoReach(part)) return part
-  const { only } = part
-  const mineOver = (path: RelativePath): RelativePath | null => {
-    const over = declarationOver(declared, path)
-    return over !== null && mine.includes(over.path) ? over.path : null
-  }
-  const isUnbound = within.files.read === undefined && within.files.except === undefined
-  const mayRead = async (path: RelativePath): Promise<boolean> =>
-    !isOfGit(path) && (isUnbound || ports.mayRead(within.files, join(root.root, path)))
-  const holds = async (path: RelativePath): Promise<boolean> =>
-    directoryHolds(only ?? ROOT_PATH, path) && mineOver(path) !== null && mayRead(path)
-  const over = only === null ? null : mineOver(only)
-  const readable = await Promise.all(mine.map(mayRead))
-  return {
-    root,
-    directories: over === null ? mine.filter((_, at) => readable[at]) : [over],
-    only,
-    holds,
-    mayTell: mayRead,
-    async named(path) {
-      const name = await ports.contents.spelled({ ...root, path })
-      if (name.kind === 'read') return (await holds(name.value)) ? name.value : null
-      return name.kind === 'unavailable' ? unavailable(name.diagnostic) : null
-    },
-  }
+  const part = await onlyIn(ports, said.root, asked)
+  return isNoReach(part) ? part : reachOver(ports, within.files, said, part.only)
 }

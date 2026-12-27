@@ -38,6 +38,7 @@ import {
   settledOf,
   type GuestAnswers,
   type GuestAsking,
+  type GuestSettled,
 } from './guest-asking.ts'
 import {
   contentOf,
@@ -411,6 +412,56 @@ function knownOf(
   return known
 }
 
+type Answer = ToolSourceAnswer<ToolMessageContentBlock>
+
+async function resultOf(
+  name: string,
+  tool: GuestTool,
+  { access, program }: Called,
+  value: unknown,
+  shape: GuestEntryShape,
+): Promise<Answer> {
+  const forProgram = program && tool.programmable
+  const given = contentOf(value)
+  if (given === undefined) return valued(name, value, forProgram)
+  if (forProgram && given.value === undefined) throw noValue(tool)
+  const media = { declared: tool.modalities, access, products: shape.products?.() }
+  const content = { ...shown(await shownBlocks({ ...given, ...media })), ...given.beside }
+  return forProgram ? { ...content, data: dataForProgram(given.value) } : content
+}
+
+function parkedOn(
+  name: string,
+  { input, round }: Called,
+  asked: Extract<GuestSettled, { kind: 'ask' }>,
+  { plugin }: GuestEntryContext,
+  asking: GuestAsking | undefined,
+): Answer {
+  if (asking === undefined) throw new Error('it asked a person, and nobody can be asked here')
+  const request = asking.person.request(personQuestions(plugin, asked.questions))
+  if (request === undefined)
+    throw new Error(
+      'its questions do not fit one request to a person: ask fewer or shorter ones at a time',
+    )
+  const questions = asked.questions.map(({ id, kind, choices, required }) => ({
+    id,
+    kind,
+    choices,
+    required,
+  }))
+  const state = encodeGuestKept({ tool: name, input, state: asked.state, questions, round })
+  if (state === undefined)
+    throw new Error(
+      `its state and questions are more than a parked call keeps (${String(GUEST_CHECKPOINT.maxBytes)} bytes)`,
+    )
+  return {
+    kind: 'suspended',
+    state,
+    wait: { kind: 'ask', key: 'input', contract: asking.person.contract, request },
+    closedResult: closedText(name, plugin),
+  }
+}
+
 /** Each tool the code gives becomes the entry prefix + name under its gate, with the plugin as capability; the function never sees the principal. */
 export function guestEntrySource<P>(
   made: unknown,
@@ -427,7 +478,6 @@ export function guestEntrySource<P>(
   const traced = <T>(run: () => T): T =>
     context.within === undefined ? run() : context.within(run)
   const { asking } = shape
-  type Answer = ToolSourceAnswer<ToolMessageContentBlock>
 
   /** What the function returned becomes the result, or the call parks on the questions it asked. */
   async function answerOf(
@@ -436,47 +486,15 @@ export function guestEntrySource<P>(
     at: Called,
     value: unknown,
   ): Promise<Answer> {
-    const { input, round, access } = at
-    const forProgram = at.program && tool.programmable
     const settled = settledOf(value, tool.resume !== undefined)
     if (settled.kind === 'breach') throw new Error(settled.reason)
     if (settled.kind === 'failed') {
       const failure = guestFailure(settled.failure, tool.effect, context.plugin)
       throw typeof failure === 'string' ? new Error(failure) : new ToolCallError(failure)
     }
-    if (settled.kind === 'done') {
-      const given = contentOf(settled.value)
-      if (given !== undefined) {
-        if (forProgram && given.value === undefined) throw noValue(tool)
-        const media = { declared: tool.modalities, access, products: shape.products?.() }
-        const content = { ...shown(await shownBlocks({ ...given, ...media })), ...given.beside }
-        return forProgram ? { ...content, data: dataForProgram(given.value) } : content
-      }
-      return valued(name, settled.value, forProgram)
-    }
-    if (asking === undefined) throw new Error('it asked a person, and nobody can be asked here')
-    const request = asking.person.request(personQuestions(context.plugin, settled.questions))
-    if (request === undefined)
-      throw new Error(
-        'its questions do not fit one request to a person: ask fewer or shorter ones at a time',
-      )
-    const questions = settled.questions.map(({ id, kind, choices, required }) => ({
-      id,
-      kind,
-      choices,
-      required,
-    }))
-    const state = encodeGuestKept({ tool: name, input, state: settled.state, questions, round })
-    if (state === undefined)
-      throw new Error(
-        `its state and questions are more than a parked call keeps (${String(GUEST_CHECKPOINT.maxBytes)} bytes)`,
-      )
-    return {
-      kind: 'suspended',
-      state,
-      wait: { kind: 'ask', key: 'input', contract: asking.person.contract, request },
-      closedResult: closedText(name, context.plugin),
-    } satisfies Answer
+    return settled.kind === 'done'
+      ? resultOf(name, tool, at, settled.value, shape)
+      : parkedOn(name, at, settled, context, asking)
   }
 
   async function called(

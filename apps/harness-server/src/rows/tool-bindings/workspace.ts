@@ -52,6 +52,13 @@ const FILES = { shared: SHARED_SETTINGS, local: LOCAL_SETTINGS } as const
 const unavailable = (diagnostic: string) => ({ kind: 'unavailable', diagnostic }) as const
 const closed = (why: string, besides = false) => ({ kind: 'closed', why, besides }) as const
 
+function deepestOver<W extends Readonly<{ root: string }>>(workspaces: readonly W[], path: string) {
+  return workspaces
+    .map(workspace => ({ workspace, below: relative(workspace.root, path) }))
+    .filter(({ below }) => !isAbsolute(below) && below.split(sep)[0] !== '..')
+    .toSorted((one, other) => other.workspace.root.length - one.workspace.root.length)[0]
+}
+
 /** Which attached instance a directory lies in, by the paths the session was told; the deepest root when one holds another. */
 export function conventionPlaceOf(
   { directory }: Request,
@@ -63,10 +70,7 @@ export function conventionPlaceOf(
   const outside = { kind: 'outside', roots: workspaces.map(({ root }) => root) } as const
   if (directory === undefined || (directory.path === null && !isAbsolute(written))) return outside
   const path = directory.path === null ? written : resolve(directory.path, written)
-  const within = workspaces
-    .map(workspace => ({ workspace, below: relative(workspace.root, path) }))
-    .filter(({ below }) => !isAbsolute(below) && below.split(sep)[0] !== '..')
-    .toSorted((one, other) => other.workspace.root.length - one.workspace.root.length)[0]
+  const within = deepestOver(workspaces, path)
   const instance = within && instanceId(within.workspace.instance)
   if (!within || !instance) return outside
   const { id: workspace, root } = within.workspace
@@ -166,6 +170,13 @@ function clearingOf(
     : null
 }
 
+/** What the other file says of the directory, which counts once this one says it no more. */
+function stillSaid({ shared, local }: DirectorySaid, cleared: SettingsFile) {
+  const [convention, file] =
+    cleared === 'local' ? [shared, SHARED_SETTINGS] : [local, LOCAL_SETTINGS]
+  return convention ? { convention, file } : null
+}
+
 export type ConventionBindingPorts = Readonly<{
   access: Access<unknown>
   conventions(): Pick<WorkspaceConventions<unknown>, 'of' | 'declare'> | undefined
@@ -229,9 +240,7 @@ export function boundConventions(
       const { convention, act } = asked
       if (act === 'not-here')
         return { kind: 'not-here', path, convention, file: SHARED_SETTINGS, still: null }
-      const counts = asked.into === 'local' ? said.shared : said.local
-      const other = asked.into === 'local' ? SHARED_SETTINGS : LOCAL_SETTINGS
-      const still = counts ? { convention: counts, file: other } : null
+      const still = stillSaid(said, asked.into)
       return { kind: 'cleared', path, convention, file: FILES[asked.into], still }
     },
   }
