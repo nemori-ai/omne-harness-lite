@@ -23,6 +23,7 @@ const search = (world: World, body: object = {}, who = ALICE) =>
 const S1 = 'session-1' as SessionId
 const hit = {
   session: S1,
+  segment: 2,
   position: '7' as never,
   kind: 'message.user' as const,
   at: Date.parse('2026-11-19T01:02:03.004Z'),
@@ -60,6 +61,7 @@ describe('search-history', () => {
     const pattern = { kind: 'regex', pattern: 'a+', caseSensitive: true } as const
     await search(world, {
       sessions: [S1],
+      segment: 2,
       archived: 'archived',
       from: instant('2026-11-01T00:00:00Z'),
       to: instant('2026-11-02T00:00:00.5Z'),
@@ -73,7 +75,7 @@ describe('search-history', () => {
       cursor: 'sealed',
       pageSize: 7,
       query: {
-        scope: { kind: 'sessions', sessions: [S1] },
+        scope: { kind: 'sessions', sessions: [S1], segment: 2 },
         archived: 'archived',
         from: Date.parse('2026-11-01T00:00:00Z'),
         to: Date.parse('2026-11-02T00:00:00.500Z'),

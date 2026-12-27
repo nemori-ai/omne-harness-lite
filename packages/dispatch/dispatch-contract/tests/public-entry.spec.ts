@@ -34,6 +34,7 @@ it('exports the values, the table of transitions, the pure decisions and the req
     'instantSchema',
     'interruptedSchema',
     'interrupterSchema',
+    'isAfterWord',
     'isOpen',
     'isToldWhenStopped',
     'isolationSchema',

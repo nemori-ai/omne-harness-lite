@@ -4,7 +4,6 @@ import {
   dispatchIdSchema,
   landingText,
   stateSchema,
-  stopSchema,
   type DispatchId,
   type DispatchState,
 } from '@omne-harness/dispatch-contract'
@@ -32,7 +31,7 @@ export type ReportWaitResponse = Readonly<{
   failure: Readonly<{ cause: string; detail: string }> | null
   expectation: string | null
   shaped: boolean
-  stop: string | null
+  unstarted: string | null
   interrupted: Readonly<{ by: string; done: readonly string[]; stopped: readonly string[] }> | null
   copies: Readonly<{
     changes: string | null
@@ -40,6 +39,7 @@ export type ReportWaitResponse = Readonly<{
   }> | null
 }>
 
+const UNSTARTED = ['not-needed', 'start-not-known'] as const
 const string = { type: 'string' } as const
 const closed = (properties: Readonly<Record<string, unknown>>) => ({
   type: 'object',
@@ -64,7 +64,7 @@ const responseDocument = closed({
   failure: orNull(closed({ cause: string, detail: string })),
   expectation: orNull(string),
   shaped: { type: 'boolean' },
-  stop: orNull({ enum: stopSchema.options }),
+  unstarted: orNull({ enum: UNSTARTED }),
   interrupted: orNull(
     closed({
       by: string,
@@ -177,6 +177,11 @@ function interruptedOf({ interrupted }: WaitOutcome): JsonValue {
   return object({ by: text(by), done: names(nodes.done), stopped: names(nodes.stopped) })
 }
 
+function unstartedOf({ stop }: WaitOutcome): JsonValue {
+  const found = UNSTARTED.find(each => each === stop)
+  return found === undefined ? NULL : text(found)
+}
+
 function copiesOf({ isolation, landing }: WaitOutcome): JsonValue {
   if (isolation === null) return NULL
   return object({
@@ -190,7 +195,7 @@ function copiesOf({ isolation, landing }: WaitOutcome): JsonValue {
   })
 }
 
-/** The answer of the wait: the outcome as the dispatch keeps it, with a long report cut and marked. */
+/** The answer of the wait: the outcome as the dispatch keeps it, with a long report cut and marked, and without how far a stop got: that changes while the answer is taken. */
 export function reportWaitAnswer(outcome: WaitOutcome): JsonValue {
   const { failure } = outcome
   return object({
@@ -204,7 +209,7 @@ export function reportWaitAnswer(outcome: WaitOutcome): JsonValue {
         : object({ cause: text(failure.cause), detail: text(failure.detail) }),
     expectation: outcome.expectation === null ? NULL : text(outcome.expectation),
     shaped: { kind: 'boolean', value: outcome.shape !== null },
-    stop: outcome.stop === null ? NULL : text(outcome.stop),
+    unstarted: unstartedOf(outcome),
     interrupted: interruptedOf(outcome),
     copies: copiesOf(outcome),
   })

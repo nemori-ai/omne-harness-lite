@@ -10,7 +10,7 @@ export const doOfDriver = (act: OfDriver) => {
 export const doOfWork = (act: 'is made late' | 'stops') => {
   world = model.ofWork(world, act)
 }
-export const doOfOthers = (act: 'withdraw') => {
+export const doOfOthers = (act: 'withdraw' | 'the wait takes it') => {
   world = model.ofOthers(world, act)
 }
 

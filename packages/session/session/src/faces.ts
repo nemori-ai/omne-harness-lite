@@ -42,6 +42,18 @@ function accessOf<P>(input: SessionAccess<P>): SessionAccess<P> {
   return { principal: input.principal, tenant: input.tenant, session: input.session }
 }
 
+function askedOf<P>(value: Parameters<SessionFaces<P>['history']['begin']>[0]) {
+  const { kinds, from, direction, pageBytes, inherited, segment } = value
+  return {
+    kinds,
+    from,
+    direction,
+    pageBytes,
+    ...(inherited === true ? { inherited } : {}),
+    ...(segment === undefined ? {} : { segment }),
+  }
+}
+
 function readSnapshotOf<P>(
   reads: Reads<P>,
   caller: SessionCallerClass,
@@ -347,14 +359,7 @@ export function createFaces<P>(
           view,
           accessOf(value),
           'history.begin',
-          view.history.begin({
-            ...accessOf(value),
-            kinds: value.kinds,
-            from: value.from,
-            direction: value.direction,
-            pageBytes: value.pageBytes,
-            ...(value.inherited === true ? { inherited: true } : {}),
-          }),
+          view.history.begin({ ...accessOf(value), ...askedOf(value) }),
         ),
       ),
     next: value =>

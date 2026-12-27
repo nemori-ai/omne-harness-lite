@@ -154,7 +154,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       })
       await store.recordDelivery(T1, {
         id: dispatch.id,
-        handed: { kind: 'pending' },
+        handed: 'failed',
         delivery: { kind: 'wait-closed' },
         at: at(31),
       })
@@ -305,7 +305,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const first = committed(
         await store.recordDelivery(T1, {
           id: before.id,
-          handed: { kind: 'pending' },
+          handed: 'reported',
           delivery: result,
           at: at(41),
         }),
@@ -315,7 +315,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const again = committed(
         await store.recordDelivery(T1, {
           id: before.id,
-          handed: { kind: 'pending' },
+          handed: 'reported',
           delivery: result,
           at: at(42),
         }),
@@ -330,7 +330,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         const other = committed(
           await store.recordDelivery(T1, {
             id: before.id,
-            handed: { kind: 'pending' },
+            handed: 'reported',
             delivery,
             at: at(43),
           }),
@@ -343,7 +343,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       same(stored?.changedAt, at(41), 'the time of the record')
       const absent = await store.recordDelivery(T1, {
         id: acceptedDispatch(9).id,
-        handed: { kind: 'pending' },
+        handed: 'reported',
         delivery: result,
         at: at(44),
       })
@@ -355,7 +355,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         committed(
           await store.recordDelivery(T1, {
             id: lost.id,
-            handed: { kind: 'pending' },
+            handed: 'reported',
             delivery,
             at: at(46),
           }),
@@ -369,7 +369,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const early = committed(
         await store.recordDelivery(T1, {
           id: started.id,
-          handed: { kind: 'pending' },
+          handed: 'accepted',
           delivery: result,
           at: at(45),
         }),
@@ -513,7 +513,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const delivered = await reported(store, 3)
       await store.recordDelivery(T1, {
         id: delivered.id,
-        handed: { kind: 'pending' },
+        handed: 'reported',
         delivery: { kind: 'delivered', to: 'result' },
         at: at(41),
       })
@@ -522,7 +522,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const result = { kind: 'delivered', to: 'result' } as const
       await store.recordDelivery(T1, {
         id: owing.id,
-        handed: { kind: 'pending' },
+        handed: 'reported',
         delivery: result,
         at: at(41),
       })
@@ -532,7 +532,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       await apply(store, stopping.id, { kind: 'withdraw', by: 'dispatcher' })
       await store.recordDelivery(T1, {
         id: stopping.id,
-        handed: { kind: 'pending' },
+        handed: 'withdrawn',
         delivery: { kind: 'wait-closed' },
         at: at(42),
       })

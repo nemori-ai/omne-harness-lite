@@ -95,6 +95,7 @@ describe(
             jobId: job,
             scheduleId: null,
             label: null,
+            asked: '整理回信',
             item,
             carrier,
             target,

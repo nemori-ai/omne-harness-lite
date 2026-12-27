@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { queryDigest, type SearchCursor } from '../src/index.ts'
+import { queryDigest, type SearchCursor, type SearchQuery } from '../src/index.ts'
 import { literals, queryOf } from './support.ts'
 import { S1, S2, S3, TENANT, keysOf, said, world } from './search-support.ts'
 
@@ -231,6 +231,7 @@ describe('one message, one hit (SH-6)', () => {
     expect(hits).toEqual([
       {
         session: S1,
+        segment: 1,
         position: '2',
         kind: 'message.user',
         at: 1234,
@@ -238,6 +239,7 @@ describe('one message, one hit (SH-6)', () => {
       },
       {
         session: S1,
+        segment: 1,
         position: '1',
         kind: 'message.assistant',
         at: 1234,
@@ -306,6 +308,35 @@ describe('the range of a search', () => {
     await w.page(query, { limits: { candidateBatch: 1 } })
     expect(w.index.reads.asked).toHaveLength(4)
     expect(w.index.reads.asked.every(asked => asked.sessions === sessions)).toBe(true)
+  })
+
+  it('keeps to one session of the thread it names, in the index and in the tail, and says of each hit which it is of', async () => {
+    const w = world()
+    const opened = { kind: 'session.opened', blocks: [] }
+    w.log.commit(S1, [said('needle one')], 1000)
+    w.log.commit(S1, [said('needle two'), opened, said('needle three')], 1100)
+    w.log.commit(S1, [said('needle four')], 1200)
+    w.log.commit(S1, [opened, said('needle five')], 1300)
+    w.log.commit(S2, [said('needle of another')], 1400)
+    const generation = w.index.ready()
+    const shown = async (scope: SearchQuery['scope']) =>
+      (await w.page(queryOf({ content: literals(['needle']), scope }))).hits.map(
+        ({ session, segment, position }) => `${session}/${String(segment)}#${position}`,
+      )
+    for (const upTo of [null, '2', '4']) {
+      if (upTo !== null) await w.follow(generation, S1, upTo)
+      const own = [
+        ['session-1/1#1', 'session-1/1#2'],
+        ['session-1/2#4', 'session-1/2#5'],
+        ['session-1/3#7'],
+        [],
+      ]
+      for (const [at, keys] of own.entries())
+        expect((await shown({ kind: 'sessions', sessions: [S1], segment: at + 1 })).sort()).toEqual(
+          keys,
+        )
+      expect((await shown({ kind: 'tenant' })).sort()).toEqual([...own.flat(), 'session-2/1#1'])
+    }
   })
 
   it('keeps to archived or unarchived sessions as asked', async () => {

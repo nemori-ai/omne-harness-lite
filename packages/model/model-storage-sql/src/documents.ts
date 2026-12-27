@@ -36,7 +36,7 @@ import {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import { TABLES, type Table } from './schema.ts'
-import { unsealed, type Sealed, type SealContent } from './sealed-content.ts'
+import { CONTENT_FIELDS, unsealed, type Sealed, type SealContent } from './sealed-content.ts'
 
 export type PartBody =
   | (Readonly<{ kind: 'open'; index: string; mode: 'append' | 'replace' }> & GrowingContent)
@@ -356,14 +356,6 @@ function indexOf(value: unknown, field: string): string {
   if (typeof value !== 'string' || !DECIMAL.test(value)) throw new RowError(field, 'index')
   return value
 }
-
-const CONTENT_FIELDS: readonly SealContent['field'][] = [
-  'text',
-  'inline',
-  'payload',
-  'arguments',
-  'block',
-]
 
 function sealContent(raw: unknown, field: string): SealContent | null {
   if (raw === null) return null

@@ -1,6 +1,7 @@
 import type {
   ContentRef,
   Dispatch,
+  DispatchFailure,
   DispatchId,
   InterruptedNodes,
   ModelSelection,
@@ -67,6 +68,8 @@ export type InputToSend = Readonly<{
   from: Readonly<{ session: SessionRef; agent: string | null }>
   media?: readonly ContentRef[]
   dispatch?: DispatchId
+  call?: string
+  failure?: DispatchFailure
 }>
 
 export type SendAnswer =

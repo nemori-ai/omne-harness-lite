@@ -193,6 +193,7 @@
 - `Modes` · 包 `@omne-harness/session-contract`
 - `Mutation` · 包 `@omne-harness/session-contract`
 - `MutationName` · 包 `@omne-harness/session-contract`
+- `NO_SUCH_SEGMENT` · 包 `@omne-harness/session-contract`
 - `NotedStart` · 包 `@omne-harness/session-contract`
 - `NothingSelected` · 包 `@omne-harness/session-contract`
 - `OTHERS_CHANGED_EVIDENCE_OWNER` · 包 `@omne-harness/session-contract`
@@ -511,6 +512,7 @@
 - `handsOff` · 包 `@omne-harness/session-contract`
 - `heardPlaceOf` · 包 `@omne-harness/session-contract`
 - `heldBack` · 包 `@omne-harness/session-contract`
+- `inBackground` · 包 `@omne-harness/session-contract`
 - `inSegment` · 包 `@omne-harness/session-contract`
 - `incompleteAuthorization` · 包 `@omne-harness/session-contract`
 - `ingressFacts` · 包 `@omne-harness/session-contract`
@@ -601,13 +603,13 @@
 - `samePlace` · 包 `@omne-harness/session-contract`
 - `screenInput` · 包 `@omne-harness/session-contract`
 - `segmentOf` · 包 `@omne-harness/session-contract`
+- `segmentRefusal` · 包 `@omne-harness/session-contract`
 - `selectedResource` · 包 `@omne-harness/session-contract`
 - `sessionInputBytes` · 包 `@omne-harness/session-contract`
 - `sessionIntakeLimits` · 包 `@omne-harness/session-contract`
 - `sessionModesBlock` · 包 `@omne-harness/session-contract`
 - `settleMentions` · 包 `@omne-harness/session-contract`
 - `settledAt` · 包 `@omne-harness/session-contract`
-- `settledInBackground` · 包 `@omne-harness/session-contract`
 - `shortCallId` · 包 `@omne-harness/session-contract`
 - `sourceRequestIdentities` · 包 `@omne-harness/session-contract`
 - `spokenTitle` · 包 `@omne-harness/session-contract`
@@ -844,7 +846,7 @@ import type { SessionAccess, WorkSnapshot } from '@omne-harness/session-contract
 import { PointService, type ScopeOf } from './point-service.ts';
 export declare const SESSION_CONTEXT_BLOCKS_POINT = "session.context-blocks";
 export declare const SESSION_BLOCK_BYTES = 8192;
-export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'segment' | 'creation'>;
+export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'segment' | 'creation' | 'backgroundCalls'>;
 export type BornSessionBlock = Readonly<{
     key: ContextBlockKey;
     producer: ProducerRef;

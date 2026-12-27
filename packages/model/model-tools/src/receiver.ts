@@ -33,6 +33,7 @@ export interface ModelResultSessions {
     tenant: TenantId,
     input: Readonly<{
       session: string
+      call: string
       request: string
       text: string
       shown: readonly ContentBlock[]
@@ -87,16 +88,11 @@ export function createModelsReceiver(input: ModelsReceiverInput): ModelResultRec
     const sessions = input.sessions()
     if (sessions === undefined) return UNAVAILABLE
     const { consumer, settlement, parts, key } = delivery
-    const text = lateText(
-      consumer.position,
-      consumer.purpose,
-      settlement,
-      contentOf(consumer.purpose, parts),
-    )
+    const text = lateText(consumer.purpose, settlement, contentOf(consumer.purpose, parts))
     const request = `model-result/${digestOf([call, key.result])}`
     const shown = consumer.purpose === 'generate' ? shownProducts(parts) : []
     const sent = await sessions
-      .send(tenant, { session: consumer.work, request, text, shown, wake })
+      .send(tenant, { session: consumer.work, call: consumer.position, request, text, shown, wake })
       .catch(() => 'unknown' as const)
     return sentAnswer(sent, () => saved(call, delivery))
   }
@@ -110,10 +106,17 @@ export function createModelsReceiver(input: ModelsReceiverInput): ModelResultRec
     const parts = delivery.products.map(block => ({ kind: 'sealed', trims: [], block }) as const)
     const digest = digestOf([call, key.dispatch, 'products'])
     const record = `model-products/${digest}`
-    const text = lateProductsText(consumer.position, parts)
+    const text = lateProductsText(parts)
     const shown = shownProducts(parts)
     const sent = await sessions
-      .send(tenant, { session: consumer.work, request: record, text, shown, wake: true })
+      .send(tenant, {
+        session: consumer.work,
+        call: consumer.position,
+        request: record,
+        text,
+        shown,
+        wake: true,
+      })
       .catch(() => 'unknown' as const)
     const evidence = { owner: OWNER, record, revision: '1', digest }
     return sentAnswer(sent, () => succeed({ key, evidence }))

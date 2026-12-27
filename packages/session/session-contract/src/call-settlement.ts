@@ -121,7 +121,10 @@ export function unansweredCalls(snapshot: WorkSnapshot, execution: string): Cons
   })
 }
 
-export const settledInBackground = (snapshot: WorkSnapshot, consumption: ConsumptionId): boolean =>
+export const inBackground = (snapshot: WorkSnapshot, consumption: ConsumptionId): boolean =>
+  (snapshot.backgroundCalls ?? []).some(item => item.consumption === consumption)
+
+const settledInBackground = (snapshot: WorkSnapshot, consumption: ConsumptionId): boolean =>
   (snapshot.backgroundCalls ?? []).some(
     item => item.consumption === consumption && item.settled !== undefined,
   )

@@ -225,6 +225,8 @@ describe('work taken back while it is not known whether its session was made (DP
     const told = said.next
     expect(told).toMatchObject({ state: 'accepted', stop: null, delivery: PENDING })
     expect(transition(told, EVENTS['start-still-not-known'], T1).kind).toBe('unchanged')
+    for (const event of [EVENTS['session-created'], EVENTS['session-failed']])
+      expect(transition(told, event, T1).kind).toBe('unchanged')
     const delivery = { kind: 'delivered', to: 'result' } as const
     const begun = transition({ ...told, delivery }, EVENTS['session-created'], T1)
     expect(begun).toMatchObject({ next: { state: 'started', delivery } })
@@ -236,6 +238,23 @@ describe('work taken back while it is not known whether its session was made (DP
       next: { state: 'reported', delivery: after },
     })
     expect(transition(begun.next, EVENTS.withdraw, T1)).toMatchObject({ next: { delivery } })
+  })
+
+  it('comes to its call as if nothing had been said where the call no longer waited for that word', () => {
+    const delivery = { kind: 'wait-closed' } as const
+    const missed = { ...dispatchIn('accepted'), delivery }
+    expect(transition(missed, EVENTS['session-failed'], T1)).toMatchObject({
+      next: { state: 'failed', delivery: PENDING },
+    })
+  })
+
+  it('is said of a workflow too: cancelled in its own session after that, it owes a word of it', () => {
+    const delivery = { kind: 'delivered', to: 'result' } as const
+    const running = { ...dispatchIn('started', 'workflow'), delivery }
+    expect(transition(running, EVENTS['run-cancelled'], T1)).toMatchObject({
+      next: { state: 'withdrawn', delivery: { kind: 'pending', isAfterWord: true } },
+    })
+    expect(transition(running, EVENTS.withdraw, T1)).toMatchObject({ next: { delivery } })
   })
 
   it('is never taken for stopped before that is known', () => {

@@ -7,7 +7,7 @@ import type {
 } from '@omne-harness/sql-contract'
 import type { MigrationModule, MigrationPort } from '@omne-harness/sql-contract/worker'
 import type { ModuleCache } from './modules.ts'
-import { SqlGateway, migrationDecision } from './ports.ts'
+import { SqlGateway, functionsStatementsCanCall, migrationDecision } from './ports.ts'
 
 export class MigrationFailed extends Error {}
 
@@ -111,7 +111,9 @@ export function runMigrations(
   pending: readonly MigrationDescriptor[],
   loaded: LoadedMigrations,
 ): void {
+  if (pending.length === 0) return
   const insert = 'insert into _sql_migration(owner, id, checksum) values (?, ?, ?)'
+  const callable = functionsStatementsCanCall(db)
   for (const item of pending) {
     const module = loaded.get(refId(item))
     if (module === undefined) throw new MigrationFailed('migration_not_loaded')
@@ -120,7 +122,7 @@ export function runMigrations(
     const required = [...requiredOwners(catalog, item)].flatMap(owner =>
       tablesOfOwner(catalog, owner),
     )
-    const decide = migrationDecision(tablesOfOwner(catalog, item.owner), required)
+    const decide = migrationDecision(tablesOfOwner(catalog, item.owner), required, callable)
     const step = <T>(run: (port: MigrationPort) => T, name: string): T => {
       const gateway = new SqlGateway(db, decide)
       try {

@@ -604,6 +604,7 @@ describe('the one report and its one place (DP-01, DP-02, DP-03)', () => {
         input: reportInputOf(dispatch.id),
         source: 'dispatch.report',
         text: 'late report',
+        call: 'call-1',
         from: { session: dispatch.session, agent: 'helper' },
         dispatch: dispatch.id,
       },
@@ -648,6 +649,28 @@ describe('the one report and its one place (DP-01, DP-02, DP-03)', () => {
     await w.registry.reconcile(TENANT)
     expect(w.sessions.sent).toHaveLength(1)
     expect((await read(w, dispatch.id)).delivery).toEqual({ kind: 'delivered', to: 'input' })
+  })
+
+  it('says into the dispatching session why no report comes, once, when the work failed after the wait was closed', async () => {
+    const w = world()
+    const dispatch = await started(w)
+    w.waits.close('call-1')
+    w.sessions.fate(dispatch.session, { kind: 'failed', detail: 'the model gave no reply' })
+    await w.registry.reconcile(TENANT)
+    await w.registry.reconcile(TENANT)
+    expect(await read(w, dispatch.id)).toMatchObject({
+      state: 'failed',
+      delivery: { kind: 'delivered', to: 'input' },
+    })
+    expect(w.sessions.sent).toMatchObject([
+      {
+        to: PARENT,
+        input: reportInputOf(dispatch.id),
+        source: 'dispatch.report',
+        call: 'call-1',
+        failure: { cause: 'run-failed', detail: 'the model gave no reply' },
+      },
+    ])
   })
 
   it('sends only after the wait answered closed', async () => {
@@ -1346,10 +1369,17 @@ describe('work taken back when nobody heard whether its session was made (DP-04,
 describe('work whose session nobody can tell of, though nobody took it back (DP-05)', () => {
   const NEVER = Array.from({ length: 12 }, () => 'unknown' as const)
 
-  async function unheard() {
+  const RUN = {
+    mode: 'workflow',
+    graph: { start: 'take', nodes: { take: { kind: 'take' } } },
+    instruction: 'the eight items',
+    call: 'call-run',
+  } as const
+
+  async function unheard(asked: typeof ASK | typeof RUN = ASK) {
     const w = world()
     w.sessions.createNext(...NEVER)
-    const { id, call, session } = valueOf(await w.registry.dispatch(w.ctx(), ASK))
+    const { id, call, session } = valueOf(await w.registry.dispatch(w.ctx(), asked))
     w.clock.advance(9 * 60_000)
     await w.rebuilt().reconcile(TENANT)
     expect(w.waits.handed).toEqual([])
@@ -1360,7 +1390,7 @@ describe('work whose session nobody can tell of, though nobody took it back (DP-
     expect(w.waits.handed).toHaveLength(1)
     expect((await read(w, id)).state).toBe('accepted')
     w.sessions.createNext()
-    return { w, id, session }
+    return { w, id, session, call }
   }
 
   it('its call is told so after ten minutes and once, over restarts; the report then comes as an input', async () => {
@@ -1373,15 +1403,44 @@ describe('work whose session nobody can tell of, though nobody took it back (DP-
   })
 
   it('and so does why it failed', async () => {
-    const { w, id } = await unheard()
+    const { w, id, call } = await unheard()
     w.sessions.createNext('failed')
     await w.rebuilt().reconcile(TENANT)
-    expect(w.sessions.sent.map(({ text }) => text)).toEqual([
-      'There is no report, for the work failed: session-not-created: the session could not be created',
-    ])
+    const failure = { cause: 'session-not-created', detail: 'the session could not be created' }
+    expect(w.sessions.sent).toMatchObject([{ to: PARENT, call, text: '', failure }])
     expect(await read(w, id)).toMatchObject({
       state: 'failed',
       delivery: { kind: 'delivered', to: 'input' },
     })
+  })
+
+  it('and so does that a workflow was cancelled in its own session, once it has stopped', async () => {
+    const { w, id, session, call } = await unheard(RUN)
+    await w.rebuilt().reconcile(TENANT)
+    w.sessions.fate(session, { kind: 'cancelled', detail: 'a person stopped it' })
+    await w.rebuilt().reconcile(TENANT)
+    expect(w.sessions.sent).toMatchObject([
+      { to: PARENT, call, text: '', failure: { cause: 'run-cancelled' } },
+    ])
+    expect(w.sessions.sent[0]?.failure?.detail).toContain('Nodes that finished: ')
+    expect(await read(w, id)).toMatchObject({ state: 'withdrawn', stop: 'confirmed' })
+  })
+
+  it('is not begun before its call has that word: whatever the call takes, it takes once', async () => {
+    const w = world()
+    w.sessions.createNext(...NEVER)
+    const { id, session } = valueOf(await w.registry.dispatch(w.ctx(), ASK))
+    w.clock.advance(10 * 60_000)
+    w.waits.unreadable(true)
+    await w.rebuilt().reconcile(TENANT)
+    w.sessions.createNext()
+    await w.rebuilt().reconcile(TENANT)
+    expect(await read(w, id)).toMatchObject({ state: 'accepted', delivery: { kind: 'pending' } })
+    expect(w.sessions.created).toEqual([])
+    w.waits.unreadable(false)
+    await w.rebuilt().reconcile(TENANT)
+    await w.registry.report(w.ctx(session), 'the work is done')
+    expect(w.waits.handed.at(-1)?.outcome.state).toBe('accepted')
+    expect(w.sessions.sent).toMatchObject([{ to: PARENT, text: 'the work is done' }])
   })
 })

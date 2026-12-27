@@ -27,6 +27,7 @@ export type ScriptedWindow = {
   building?: boolean
   asks?: boolean
   document?: string
+  glance?: readonly number[]
   onAnotherDesktop?: boolean
 }
 export type ScriptedApp = {
@@ -218,7 +219,11 @@ export function scriptedEyes(
       const { complete = true, building = false } = found.window
       return { kind: 'seen', elements, complete, building }
     },
-    async picture(id, element, longSide) {
+    async glance(id) {
+      return [...(holding(id)?.window.glance ?? [])]
+    },
+    async picture(id, of, longSide) {
+      const element = typeof of === 'string' ? of : null
       note(`picture ${id}`)
       const found = holding(id)
       if (found === undefined || under(found.window, element) === undefined) return 'gone'
@@ -232,7 +237,9 @@ export function scriptedEyes(
         mediaType: 'image/png',
         bytes: new Uint8Array([1]),
       } as const
-      return { image, part: { x: 0, y: 0, width: 800, height: 400 }, window: [800, 600] }
+      const whole = { x: 0, y: 0, width: 800, height: 400 }
+      const part = typeof of === 'object' && of !== null ? of : whole
+      return { image, part, window: [800, 600] }
     },
     screens: async () => desktop.screens,
     async shown() {

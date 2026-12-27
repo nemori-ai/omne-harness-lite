@@ -81,7 +81,7 @@ function world(
     copies: () => (options.isAway === true ? undefined : copies),
     lines: {
       async send(request) {
-        const { message } = request.input('in_1' as never)
+        const { message } = request.input('in_1' as never, null)
         seen.sent.push(JSON.stringify(message))
         return options.sent ?? ({ kind: 'arrived', input: 'in_1' } as never)
       },

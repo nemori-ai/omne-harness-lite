@@ -31,6 +31,7 @@ export function queryDigest(query: SearchQuery): string {
   const { content } = query
   const canonical = [
     scope,
+    query.scope.kind === 'tenant' ? null : (query.scope.segment ?? null),
     query.archived,
     query.from,
     query.to,

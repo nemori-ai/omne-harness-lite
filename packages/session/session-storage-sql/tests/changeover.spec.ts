@@ -11,10 +11,13 @@ import { evidence } from '@omne-harness/session-contract/testing'
 import { createSessionStorage } from '../src/index.ts'
 import { app, TENANT_A, textOf, type App } from './fixtures/app.ts'
 import {
+  ASKED,
+  beginSession,
   driver,
   handOver,
   memoryEnd,
   readOnAfter,
+  readSession,
   SESSION,
   sqlEnd,
   toldBy,
@@ -48,7 +51,7 @@ async function both() {
   }
   const drive = driver([end, memory], same)
   await drive.create()
-  return { a, drive }
+  return { a, drive, memory }
 }
 
 async function advanceOf(port: End['port']): Promise<AdvanceRef> {
@@ -80,6 +83,42 @@ describe('a work that hands itself on', () => {
     for (const [at, id] of ids.entries())
       expect(await readOnAfter(a.port, id)).toEqual(ids.slice(at + 1))
   })
+
+  it.each(['forward', 'backward'] as const)(
+    'is read %s one session at a time, and never past it',
+    async direction => {
+      const { a, drive, memory } = await both()
+      await drive.accept('input-1')
+      await handOver(drive, a.port)
+      await handOver(drive, a.port)
+      const { entries } = (await toldBy(a.port)).history
+      for (const port of [a.port, memory.port]) {
+        for (const segment of [1, 2, 3]) {
+          const own = entries.filter(entry => (entry.segment ?? 1) === segment).map(({ id }) => id)
+          expect(own.length).toBeGreaterThan(1)
+          expect(await readSession(port, segment, direction)).toEqual(
+            direction === 'forward' ? own : own.toReversed(),
+          )
+        }
+        for (const segment of [0, 4, 1.5])
+          expect(await beginSession(port, segment, direction)).toMatchObject({
+            failure: { kind: 'invalid', field: 'segment' },
+          })
+        const second = entries.filter(entry => entry.segment === 2).map(({ id }) => id)
+        const [from, after] = [second[1]!, entries.at(-1)!.id]
+        expect(await readSession(port, 2, direction, from)).toEqual(
+          direction === 'forward' ? second.slice(2) : [second[0]],
+        )
+        for (const outside of [entries[0]!.id, after])
+          expect(await beginSession(port, 2, direction, outside)).toMatchObject({
+            failure: { kind: 'invalid', field: 'from' },
+          })
+        expect(
+          await port.history.begin({ ...ASKED, direction: 'forward', segment: 1, inherited: true }),
+        ).toMatchObject({ failure: { kind: 'invalid', field: 'segment' } })
+      }
+    },
+  )
 
   it('opens the next session with any end of the Run, and goes on by itself unless it was stopped', async () => {
     const { a, drive } = await both()

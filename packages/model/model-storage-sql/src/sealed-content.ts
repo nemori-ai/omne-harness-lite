@@ -3,8 +3,10 @@ import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-
 import type { ModelBlock } from '@omne-harness/model-contract'
 
 const TEXT_FIELDS = ['text', 'inline', 'raw'] as const
-export type ContentField = (typeof TEXT_FIELDS)[number] | TreeField | 'block'
-type TreeField = 'arguments' | 'payload'
+const TREE_FIELDS = ['arguments', 'payload'] as const
+export const CONTENT_FIELDS = [...TEXT_FIELDS, ...TREE_FIELDS, 'block'] as const
+export type ContentField = (typeof CONTENT_FIELDS)[number]
+type TreeField = (typeof TREE_FIELDS)[number]
 export type SealContent = Readonly<{ field: ContentField; length: number; digest: string }>
 export type SealHead = Readonly<Record<string, unknown>>
 export type Sealed = Readonly<{ head: SealHead; content: SealContent | null }>

@@ -34,6 +34,7 @@ function portAnswering(answer: (asked: Asked) => unknown, caller = CALLER) {
   const asked: Asked[] = []
   const workFor = (principal: unknown) =>
     createWorkPort({
+      callOf: () => null,
       read: async () => 'unavailable',
       cancelRun: async () => ({ ok: {} }),
       fate: async () => ({ failure: { kind: 'denied', action: 'fate' } }),

@@ -1,5 +1,11 @@
 import type { Isolation, Landing, LandingNow } from '../src/copies.ts'
-import { deliveryDue, deliveryPlaced, settleSend, settleWait } from '../src/delivery.ts'
+import {
+  deliveryDue,
+  deliveryPlaced,
+  isAfterWord,
+  settleSend,
+  settleWait,
+} from '../src/delivery.ts'
 import { noticeDue, settleNotice } from '../src/notice.ts'
 import { isOpen, stopDue } from '../src/open.ts'
 import { copiesDropped, stopConfirmed, transition, type DispatchEvent } from '../src/transition.ts'
@@ -55,11 +61,12 @@ const ACCEPTED: Dispatch = {
 }
 
 export type Plan = Readonly<{
-  mode: 'delegate' | 'workflow'
+  mode: 'delegate' | 'workflow' | 'handoff'
   isInCopies?: true
   /** How often an answer may get lost, or the one who drives it be stopped. */
   losses: number
   move?: typeof transition
+  settle?: typeof settleWait
   /** A session that is not there now is taken for one that was never made. */
   isAbsenceTrusted?: true
   /** What is denied is taken for never made. */
@@ -68,6 +75,8 @@ export type Plan = Readonly<{
   isSaidFirst?: true
   /** Nothing about its session is ever answered. */
   isDeaf?: true
+  /** It goes on while its call may still take either: that it is not known, or what it came to. */
+  isGoingOnUnsaid?: true
   /** That nothing is answered is said to nobody. */
   isMute?: true
 }>
@@ -94,11 +103,10 @@ export type World = Readonly<{
   copies: 'none' | 'laid' | 'gone'
   landing: 'none' | 'landing' | 'landed' | 'stopped'
   parent: 'there' | 'archived'
-  wait: 'open' | 'taken' | 'closed'
-  /** What the dispatching work was told of it, the wait and the inputs together. */
-  told: readonly string[]
-  /** It was told that it is not known whether its session was made. */
-  isWarned: boolean
+  wait: 'open' | 'took' | 'closed'
+  /** What the call was told of it, and what the dispatching work was told after that. */
+  atWait: string | null
+  asInput: string | null
   isGranted: boolean
   losses: number
   broken: string
@@ -116,8 +124,8 @@ export const startOf = ({ mode, isInCopies }: Plan): World => ({
   landing: 'none',
   parent: 'there',
   wait: 'open',
-  told: [],
-  isWarned: false,
+  atWait: null,
+  asInput: null,
   isGranted: true,
   losses: 0,
   broken: '',
@@ -141,8 +149,16 @@ export type OfWork =
   | 'reports'
   | 'its changes are in'
   | 'its changes stay out'
-export type OfOthers = 'withdraw' | 'archive the parent' | 'close the wait' | 'take the grant away'
+  | 'is cancelled where it runs'
+export type OfOthers =
+  | 'the wait takes it'
+  | 'withdraw'
+  | 'archive the parent'
+  | 'close the wait'
+  | 'take the grant away'
 
+/** That it is not known whether its session was made. */
+const WORD = 'not known'
 const outcomeOf = (dispatch: Dispatch): string => {
   const { state, report, failure, landing, interrupted, stop } = dispatch
   const isUnstarted = stop === 'not-needed'
@@ -151,6 +167,7 @@ const outcomeOf = (dispatch: Dispatch): string => {
 
 export function dispatchModel(plan: Plan) {
   const move = plan.move ?? transition
+  const settle = plan.settle ?? settleWait
 
   const apply = (world: World, event: DispatchEvent): World => {
     const result = move(world.dispatch, event, AT)
@@ -178,11 +195,9 @@ export function dispatchModel(plan: Plan) {
 
   /** What is due for it, as whoever drives it finds that out. */
   function stepOf(world: World): Step | null {
-    return isOpen(world.dispatch) && deliveryDue(world.dispatch) ? 'hand' : ownStepOf(world)
-  }
-
-  function ownStepOf({ dispatch, parent }: World): Step | null {
+    const { dispatch, parent } = world
     if (dispatch.state === 'accepted') {
+      if (deliveryDue(dispatch) && plan.isGoingOnUnsaid !== true) return 'hand'
       if (parent === 'archived') return 'archive'
       return dispatch.isolation?.copies.kind === 'unlaid' ? 'lay' : 'create'
     }
@@ -206,20 +221,17 @@ export function dispatchModel(plan: Plan) {
   }
 
   function hands(world: World, read: Dispatch): World {
-    const { wait } = world
-    const isWord = isOpen(read) || read.stop === 'start-not-known'
-    const answer = wait === 'closed' ? 'closed' : 'delivered'
-    const step = settleWait(read, answer)
-    const placed = step.kind === 'send-input' ? settleSend('arrived') : step
-    if (placed.kind !== 'record') return world
-    const isHeard = wait === 'open' || step.kind === 'send-input'
-    const outcome = outcomeOf(read)
-    const isNew = isHeard && !isWord && !world.told.includes(outcome)
+    const { wait, parent } = world
+    const isPast = isAfterWord(read)
+    if (wait === 'open' && !isPast) return { ...world, drive: null }
+    const step = settle(read, wait === 'took' && !isPast ? 'delivered' : 'closed')
+    const isSent = step.kind === 'send-input'
+    const isThere = parent === 'there'
+    const placed = isSent ? settleSend(isThere ? 'arrived' : 'gone') : step
+    if (placed.kind !== 'record') return { ...world, drive: null }
     return {
       ...world,
-      wait: wait === 'open' ? 'taken' : wait,
-      isWarned: world.isWarned || (isHeard && isWord),
-      told: isNew ? [...world.told, outcome] : world.told,
+      asInput: world.asInput ?? (isSent && isThere ? outcomeOf(read) : null),
       drive: { ...world.drive!, came: { kind: 'placed', delivery: placed.delivery } },
     }
   }
@@ -289,10 +301,8 @@ export function dispatchModel(plan: Plan) {
           : now
       }
       case 'placed': {
-        const handed = world.drive?.read?.delivery
-        const placed =
-          handed?.kind === 'pending' ? deliveryPlaced(dispatch, handed, came.delivery) : null
-        return placed === null ? now : { ...now, dispatch: placed }
+        const handed = world.drive?.read?.state ?? dispatch.state
+        return { ...now, dispatch: deliveryPlaced(dispatch, handed, came.delivery) ?? dispatch }
       }
       case 'stopped': {
         const nodes = { done: [], stopped: [] }
@@ -327,10 +337,6 @@ export function dispatchModel(plan: Plan) {
       return { ...taken, drive: plan.isSaidFirst === true ? { ...drive, came } : null }
     }
     if (act === 'gets no answer') {
-      if (drive.step === 'hand' && isOpen(world.dispatch)) {
-        const step = ownStepOf(world)
-        return step === null ? world : { ...world, drive: { step, came: null } }
-      }
       const isLost = drive.step === 'create' && world.work === 'none' && world.isGranted
       if (isLost && !world.isOnItsWay && world.losses < plan.losses)
         return { ...world, drive: null, isOnItsWay: true, losses: world.losses + 1 }
@@ -379,6 +385,8 @@ export function dispatchModel(plan: Plan) {
             ? { ...world, work: 'cancelled' }
             : world
           : world
+      case 'is cancelled where it runs':
+        return work === 'going' ? { ...world, work: 'cancelled' } : world
       case 'reports':
         return work === 'going' ? apply(world, { kind: 'report', text: 'my report' }) : world
       case 'its changes are in':
@@ -391,6 +399,12 @@ export function dispatchModel(plan: Plan) {
   function ofOthers(world: World, act: OfOthers): World {
     if (world.broken !== '') return world
     switch (act) {
+      case 'the wait takes it': {
+        const { dispatch, wait } = world
+        if (wait !== 'open' || !deliveryDue(dispatch)) return world
+        const isWord = isOpen(dispatch) || dispatch.stop === 'start-not-known'
+        return { ...world, wait: 'took', atWait: isWord ? WORD : outcomeOf(dispatch) }
+      }
       case 'withdraw':
         return isOpen(world.dispatch) ? apply(world, { kind: 'withdraw', by: 'dispatcher' }) : world
       case 'archive the parent':
@@ -402,8 +416,14 @@ export function dispatchModel(plan: Plan) {
     }
   }
 
+  /** A call that waits no more was told that a report comes, or that there is none; a stopped workflow, that nothing does. */
+  const owes = ({ state, mode, interrupted }: Dispatch, isWarned: boolean): boolean =>
+    state === 'reported' ||
+    (state === 'failed' && (isWarned || mode !== 'workflow')) ||
+    (isWarned && interrupted?.by === 'carrier')
+
   function broken(world: World): string {
-    const { dispatch, told, work, drive } = world
+    const { dispatch, atWait, asInput, work, drive } = world
     if (world.broken !== '') return world.broken
     if (dispatch.report !== null && dispatch.state !== 'reported')
       return 'a report stands beside another end'
@@ -413,14 +433,20 @@ export function dispatchModel(plan: Plan) {
     if (isOver && mayStart) return 'it is said that it never started, and it did or still can'
     if (isOver && world.isTaken && !world.isPutAway) return 'a session with nothing to do is left'
     if (world.copies === 'gone' && mayStart) return 'the copies went from under the work'
-    if (told.length > 1) return 'the outcome was told in two ways'
-    if (told.length === 1 && dispatch.delivery !== null && told[0] !== outcomeOf(dispatch))
+    const isWarned = atWait === WORD
+    const told = isWarned ? asInput : (atWait ?? asInput)
+    if (atWait !== null && !isWarned && asInput !== null) return 'the outcome was told twice'
+    if (told !== null && dispatch.delivery !== null && told !== outcomeOf(dispatch))
       return 'another outcome was told than it has'
-    if (told.length === 1 && world.landing === 'landing')
+    if (told !== null && world.landing === 'landing')
       return 'the outcome was told before it was known what is in the source'
-    const isDelivered = drive === null && dispatch.delivery?.kind === 'delivered'
-    const isOwed = dispatch.state === 'reported' || (world.isWarned && dispatch.state === 'failed')
-    if (isDelivered && isOwed && told.length === 0) return 'what it came to reached nobody'
+    const isOwed = owes(dispatch, isWarned)
+    if (asInput !== null && !isOwed) return 'more is told than was said to come'
+    const isPlaced = drive === null && dispatch.delivery !== null && !deliveryDue(dispatch)
+    const isHeld = dispatch.delivery?.kind === 'pending'
+    const mayHear = world.parent === 'there'
+    if (isPlaced && !isHeld && isOwed && mayHear && told === null)
+      return 'what it came to reached nobody'
     const isLeft = drive === null && dispatch.state === 'withdrawn' && !stopDue(dispatch)
     if (isLeft && work === 'going') return 'what was taken back goes on and nobody stops it'
     return ''
@@ -436,8 +462,7 @@ export function dispatchModel(plan: Plan) {
     (work !== 'none' || copies !== 'laid')
 
   /** The one who dispatched it heard something of it, or waits no longer. */
-  const isHeard = ({ isWarned, told, wait }: World): boolean =>
-    isWarned || told.length > 0 || wait !== 'open'
+  const isHeard = ({ wait }: World): boolean => wait !== 'open'
 
   return { ofDriver, ofWork, ofOthers, broken, isAtRest, isHeard }
 }

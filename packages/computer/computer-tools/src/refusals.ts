@@ -242,6 +242,12 @@ const FAILURES: {
     why: 'this application comes to the front over a file it is handed, so no more are opened in it while it runs',
     instead: 'ask the person to open it, or take another application',
   }),
+  'not-tried-by-sight': () => ({
+    kind: 'denied',
+    why: 'the last step in this window was refused by one way only, and you have not tried it by sight yet',
+    change:
+      'Take a shot, click it by its place [x, y] in that picture, press or fill there, and look what came of it. Where it is something only the person can do, such as a password or a check that a human is there, call Computer handoff again: it goes through then',
+  }),
   'cut-off': () => ({
     kind: 'reported',
     text: 'Computer was stopped before it began. Nothing was done.',

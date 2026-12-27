@@ -1,5 +1,10 @@
 import type { PortRead } from '@omne-harness/dispatch'
-import type { CallClosing, Dispatch, DispatchId } from '@omne-harness/dispatch-contract'
+import {
+  deliveryDue,
+  type CallClosing,
+  type Dispatch,
+  type DispatchId,
+} from '@omne-harness/dispatch-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   DurableEvidence,
@@ -104,9 +109,9 @@ export function createReportBridge(input: ReportBridgeInput): Bridge {
   const registration = (access: Access, wait: ToolWaitId, dispatch: Dispatch) =>
     evidence(`report-wait/${dispatch.id}`, [dispatch.id, access.call, wait])
 
-  /** The outcome is there from the commit that ended the dispatch, and does not change after it. */
+  /** What is due to the call: the outcome, or before it the word that it is not known whether the work was started. */
   const decision = (dispatch: Dispatch) => {
-    if (dispatch.delivery === null) return null
+    if (!deliveryDue(dispatch)) return null
     const value = reportWaitAnswer(dispatch)
     return { value, evidence: evidence(`dispatch-outcome/${dispatch.id}`, [JSON.stringify(value)]) }
   }

@@ -105,7 +105,7 @@ export function createShellAuthor(
   return succeed(
     createAuthor<ShellAuthorEnvironment>(
       'Shell',
-      'Run shell commands and manage persistent terminals. One-shot commands and new terminals start in the session working directory by default. When a tool for files is among yours, read, search and change files with it, not with cat, sed or a here-document: a change made with it never writes over what others changed meanwhile and is shown to the user as it happens, and only of files you used it on are you told when others change them.',
+      'Run shell commands and manage persistent terminals. One-shot commands and new terminals start in the session working directory by default. When a tool for files is among yours, read, search and change files with it, not with cat, sed or a here-document: a change made with it never writes over what others changed meanwhile and is shown to the user as it happens, and only of files you used it on are you told when others change them. One step over many files at once, such as renaming them all, and running programs are for commands.',
       shellCommands,
       ['command', 'terminal'],
       maximum,

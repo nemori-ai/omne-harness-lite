@@ -334,6 +334,7 @@ export function sessionWorld(fault: Fault | null = null) {
     return { ...rest, pending: [] }
   }
   const work = createWorkPort({
+    callOf: () => null,
     read,
     async accept({ session, operation, value }) {
       if (!seats.has(real(session))) return failed({ kind: 'denied', action: 'accept' })

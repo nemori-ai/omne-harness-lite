@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   BROKEN,
   DEAF,
+  HANDOFF,
   IN_COPIES,
   PLAIN,
   TWICE_LOST,
@@ -37,8 +38,10 @@ const WORK: Readonly<Record<OfWork, boolean>> = {
   'has more to do': false,
   reports: false,
   'its changes stay out': false,
+  'is cancelled where it runs': false,
 }
 const OTHERS: Readonly<Record<OfOthers, boolean>> = {
+  'the wait takes it': true,
   withdraw: false,
   'archive the parent': false,
   'close the wait': false,
@@ -111,7 +114,18 @@ const REACHED: readonly (readonly [string, (world: World) => boolean])[] = [
   ],
   [
     'it was told that it is not known, and it became known',
-    ({ dispatch, isWarned }) => isWarned && dispatch.stop === 'confirmed',
+    ({ dispatch, atWait }) => atWait === 'not known' && dispatch.stop === 'confirmed',
+  ],
+  [
+    'it was told that it is not known, and then why no report comes',
+    ({ dispatch, atWait, asInput }) =>
+      atWait === 'not known' && asInput !== null && dispatch.report === null,
+  ],
+  [
+    'nobody waited any more when it failed',
+    ({ dispatch, atWait }) =>
+      (dispatch.state === 'failed' && atWait === null && dispatch.delivery?.kind === 'delivered') ||
+      (dispatch.mode === 'workflow' && dispatch.delivery?.kind === 'wait-closed'),
   ],
 ]
 
@@ -127,6 +141,14 @@ describe('whenever work is taken back, whatever answer is lost (DP-04, DP-05, DP
     expect(REACHED.filter(([, isReached]) => !states.some(isReached)).map(([n]) => n)).toEqual([])
   })
 
+  it('a handoff is told as it is known, and once it is made nothing more of it comes', () => {
+    const { states, broken, way } = everyOrder(HANDOFF)
+    expect({ broken, way }).toEqual({ broken: null, way: [] })
+    const isMadeLater = ({ dispatch, atWait }: World) =>
+      dispatch.state === 'handed-off' && atWait === 'not known'
+    expect(states.some(isMadeLater)).toBe(true)
+  })
+
   it('its dispatcher hears that nothing can be told, where nothing ever is', () => {
     const { broken, way } = everyOrder(DEAF, 'isHeard')
     expect({ broken, way }).toEqual({ broken: null, way: [] })
@@ -139,6 +161,8 @@ describe('whenever work is taken back, whatever answer is lost (DP-04, DP-05, DP
     ['absenceTrusted', MAY_BE_THERE],
     ['denialTrusted', MAY_BE_THERE],
     ['saidFirst', 'a session with nothing to do is left'],
+    ['goingOnUnsaid', 'the outcome was told twice'],
+    ['failureUnsaid', 'what it came to reached nobody'],
   ] as const)('finds out %s', (name, what) => {
     expect(everyOrder(BROKEN[name]).broken).toBe(what)
   })

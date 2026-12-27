@@ -7,7 +7,7 @@ import {
   inSegment,
   isAcceptedInputRecord,
   requiredWorkEntries,
-  settledInBackground,
+  inBackground,
   type ConsumptionId,
   type HistoryEntry,
   type WorkSnapshot,
@@ -110,10 +110,10 @@ export function writeCompactionIndex(
     )
     if (row !== undefined) protect(text(row['entry']))
   }
-  // The outcome of a backgrounded call comes in as an input: once Session settles the call, the
-  // results the index still counts never pair with it, so it protects nothing and its row closes.
+  // The placeholder answered a backgrounded call and its outcome comes in as an input: no result the
+  // index counts ever pairs with it, so it protects nothing and its row closes.
   for (const call of openCompactionCalls(port, { tenant, session }))
-    if (settledInBackground(snapshot, call.consumption as ConsumptionId))
+    if (inBackground(snapshot, call.consumption as ConsumptionId))
       closeCompactionCall(port, { tenant, session }, call.consumption)
     else call.entries.forEach(protect)
   port.execute(

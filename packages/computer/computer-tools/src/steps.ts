@@ -1,4 +1,5 @@
 import {
+  AWAITED,
   MODIFIERS,
   SCROLLS,
   type ActStep,
@@ -33,10 +34,14 @@ export const STEP_SCHEMA = {
         'window',
         'hover',
         'drag',
+        'wait',
       ],
     },
     on: spot,
-    times: { type: 'integer', enum: [1, 2] },
+    times: { type: 'integer', enum: [1, 2, 3] },
+    seconds: { type: 'number' },
+    until: { type: 'string', enum: AWAITED },
+    via: { type: 'array', items: spot },
     held: { type: 'array', items: { type: 'string', enum: MODIFIERS } },
     text,
     where: { type: 'string', enum: WHERE },
@@ -101,56 +106,84 @@ const KEYS: Readonly<Record<string, string>> = {
   backspace: 'delete',
   del: 'forward-delete',
   pageup: 'page-up',
+  pgup: 'page-up',
   pagedown: 'page-down',
-  arrowleft: 'left',
-  arrowright: 'right',
-  arrowup: 'up',
-  arrowdown: 'down',
+  pgdn: 'page-down',
+  spacebar: 'space',
+  plus: '+',
+  minus: '-',
 }
-/** `cmd+shift+s`: what comes last is the key, and all before it are held. */
-function pressOf(written: string, also: readonly Modifier[]): ActStep | string {
-  const words = written.split('+').map(word => word.trim())
-  const key = words.pop()!.toLowerCase()
+type Lasting = Readonly<{ seconds?: number }>
+const LONGEST_HOLD = 10
+const LONGEST_WAIT = 30
+function lastingIn(fields: Fields): Lasting | undefined {
+  if (!fields.has('seconds')) return {}
+  const seconds = numberIn(fields.get('seconds'))
+  return seconds !== undefined && seconds > 0 && seconds <= LONGEST_HOLD ? { seconds } : undefined
+}
+const LASTS = `seconds is how long it is kept down, up to ${String(LONGEST_HOLD)}`
+
+function keyOf(word: string): string {
+  const key = word.toLowerCase().replaceAll(/(?<=.)[_ ](?=.)/gu, '-')
+  const arrow = /^(?:arrow-?)?(left|right|up|down)(?:-?arrow)?$/u.exec(key)
+  return arrow?.[1] ?? KEYS[key] ?? key
+}
+/** `cmd+shift+s`: what comes last is the key, and all before it are held; `cmd++` is that sign. */
+function pressOf(written: string, also: readonly Modifier[], lasts: Lasting): ActStep | string {
+  const whole = written.trim()
+  const named = whole === '+' || whole.endsWith('++') ? `${whole.slice(0, -1)}plus` : whole
+  const words = named.split('+').map(word => word.trim())
+  const key = keyOf(words.pop()!)
   const held = [...words.map(modifierOf), ...also]
   if (key === '' || !held.every(each => each !== undefined))
     return `press key is a key with what is held before it, such as cmd+s; what can be held: ${MODIFIERS.join(', ')}`
-  return { do: 'press', key: KEYS[key] ?? key, held: [...new Set(held)] }
+  return { do: 'press', key, held: [...new Set(held)], ...lasts }
 }
 
 const TAKES: Readonly<Record<ActStep['do'], readonly string[]>> = {
-  click: ['on', 'times', 'held'],
+  click: ['on', 'times', 'held', 'seconds'],
   fill: ['on', 'text', 'where', 'finish'],
-  press: ['key', 'held'],
+  press: ['key', 'held', 'seconds'],
   pick: ['on', 'option'],
   set: ['on', 'to'],
   select: ['on', 'text'],
   menu: ['path', 'on'],
-  scroll: ['on', 'by', 'pages'],
+  scroll: ['on', 'by', 'pages', 'held'],
   action: ['on', 'name'],
   window: ['to'],
   hover: ['on'],
-  drag: ['from', 'to'],
+  drag: ['from', 'to', 'via'],
+  wait: ['until', 'text', 'seconds'],
 }
 const HELD = `held is a list of ${MODIFIERS.join(', ')}`
 const NEEDS_ON = 'needs on: the reference of an element'
 const NEEDS_SPOT = `${NEEDS_ON}, or [x, y] in the last picture of the window`
 const MOST_PAGES = 20
+const MOST_VIA = 200
+const TIMES = [1, 2, 3] as const
 const SWITCHED: Readonly<Record<string, 'on' | 'off'>> = {
   on: 'on',
   off: 'off',
   true: 'on',
   false: 'off',
 }
+function pagesIn(fields: Fields): number | undefined {
+  const pages = fields.has('pages') ? numberIn(fields.get('pages')) : 1
+  const isWhole = pages !== undefined && Number.isInteger(pages)
+  return isWhole && pages >= 1 && pages <= MOST_PAGES ? pages : undefined
+}
 const READ: Readonly<Record<ActStep['do'], Read>> = {
   click(fields) {
     const on = spotIn(fields, 'on')
     if (!on) return `click ${NEEDS_SPOT}`
-    const count = fields.get('times')
-    const times = count === undefined ? '1' : count.kind === 'number' ? count.lexeme : ''
-    if (times !== '1' && times !== '2') return 'click times is 1 or 2'
+    const times = fields.has('times')
+      ? TIMES.find(count => count === numberIn(fields.get('times')))
+      : 1
+    if (times === undefined) return 'click times is 1, 2 or 3'
     const held = heldIn(fields)
     if (held === undefined) return `click ${HELD}`
-    return { do: 'click', on, times: times === '1' ? 1 : 2, held }
+    const lasts = lastingIn(fields)
+    return lasts === undefined ? `click ${LASTS}` : { do: 'click', on, times, held, ...lasts }
   },
   fill(fields) {
     const [on, written] = [spotIn(fields, 'on'), textIn(fields, 'text')]
@@ -164,7 +197,9 @@ const READ: Readonly<Record<ActStep['do'], Read>> = {
   press(fields) {
     const [key, held] = [textIn(fields, 'key'), heldIn(fields)]
     if (held === undefined) return `press ${HELD}`
-    return key ? pressOf(key, held) : 'press needs key'
+    const lasts = lastingIn(fields)
+    if (lasts === undefined) return `press ${LASTS}`
+    return key ? pressOf(key, held, lasts) : 'press needs key'
   },
   pick(fields) {
     const [on, option] = [textIn(fields, 'on'), textIn(fields, 'option')]
@@ -196,14 +231,17 @@ const READ: Readonly<Record<ActStep['do'], Read>> = {
       : 'menu needs path: the names in the menu that on opens, such as ["Rename"]'
   },
   scroll(fields) {
-    const on = textIn(fields, 'on') || null
-    const by = oneOf(fields, 'by', on === null ? [...SCROLLS] : ['view', ...SCROLLS])
-    if (by === undefined || (by === 'view' && on === null))
+    const on = spotIn(fields, 'on') || null
+    const by = oneOf(fields, 'by', typeof on === 'string' ? ['view', ...SCROLLS] : [...SCROLLS])
+    const held = heldIn(fields)
+    if (held === undefined) return `scroll ${HELD}`
+    if (fields.has('on') && on === null)
+      return `scroll on is the reference of an element, or [x, y]`
+    if (by === undefined || (by === 'view' && typeof on !== 'string'))
       return `scroll by is one of ${SCROLLS.join(', ')}, or view with on`
-    const pages = fields.has('pages') ? numberIn(fields.get('pages')) : 1
-    if (pages === undefined || !Number.isInteger(pages) || pages < 1 || pages > MOST_PAGES)
-      return `scroll pages is 1 to ${String(MOST_PAGES)}`
-    return { do: 'scroll', on, by, pages }
+    const pages = pagesIn(fields)
+    if (pages === undefined) return `scroll pages is 1 to ${String(MOST_PAGES)}`
+    return { do: 'scroll', on, by, pages, ...(held.length > 0 && { held }) }
   },
   action(fields) {
     const [on, name] = [textIn(fields, 'on'), textIn(fields, 'name')]
@@ -222,18 +260,47 @@ const READ: Readonly<Record<ActStep['do'], Read>> = {
   },
   drag(fields) {
     const [from, to] = [spotIn(fields, 'from'), spotIn(fields, 'to')]
-    return from && to
-      ? { do: 'drag', from, to }
-      : 'drag needs from and to, each a reference or [x, y]'
+    if (!from || !to) return 'drag needs from and to, each a reference or [x, y]'
+    if (!fields.has('via')) return { do: 'drag', from, to }
+    const value = fields.get('via')
+    const via = value?.kind === 'array' ? value.items.map(pairOf) : []
+    return via.length > 0 && via.length <= MOST_VIA && via.every(place => place !== undefined)
+      ? { do: 'drag', from, to, via }
+      : `drag via is a list of 1 to ${String(MOST_VIA)} places [x, y] on the way`
+  },
+  wait(fields) {
+    const until = oneOf(fields, 'until', AWAITED)
+    const text = textIn(fields, 'text') || null
+    const seconds = fields.has('seconds') ? numberIn(fields.get('seconds')) : 10
+    if (until === undefined) return `wait until is one of ${AWAITED.join(', ')}`
+    if (seconds === undefined || seconds <= 0 || seconds > LONGEST_WAIT)
+      return `wait seconds is at most ${String(LONGEST_WAIT)}`
+    if (text === null && until !== 'still')
+      return `wait until ${until} needs text: words that stand in the window; with no such words use until "still"`
+    return { do: 'wait', until, text, seconds }
   },
 }
 const DOES = Object.keys(READ) as readonly ActStep['do'][]
+
+const MEANT: Readonly<Record<string, string>> = {
+  type: 'to write text use fill with on and text, for a key press with key',
+  key: 'for a key use press with key',
+  double_click: 'use click with times 2',
+  triple_click: 'use click with times 3',
+  long_press: 'use click with seconds',
+  right_click: 'use menu with on and the path in the menu it brings up',
+  move: 'use hover with on',
+  sleep: 'use wait with until and text, or until "still"',
+}
 
 function stepOf(value: JsonValue): ActStep | string {
   if (value.kind !== 'object') return 'a step is an object'
   const fields = new Map(value.entries.map(entry => [entry.key, entry.value]))
   const does = DOES.find(each => each === textIn(fields, 'do'))
-  if (does === undefined) return `do is one of ${DOES.join(', ')}`
+  if (does === undefined) {
+    const meant = MEANT[textIn(fields, 'do') ?? '']
+    return `do is one of ${DOES.join(', ')}${meant === undefined ? '' : `; ${meant}`}`
+  }
   const stray = [...fields.keys()].find(name => name !== 'do' && !TAKES[does].includes(name))
   return stray === undefined
     ? READ[does](fields)

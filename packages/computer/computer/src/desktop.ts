@@ -24,6 +24,7 @@ import {
   type ScreenPart,
   type ScreenPicture,
   type Spot,
+  type StepReport,
   type WayOff,
   type WindowBrief,
   type WindowFrame,
@@ -33,6 +34,8 @@ import {
 import type { DesktopAccount } from './account.ts'
 import type { Call, Somewhere } from './acting.ts'
 import type { Heard } from './sides.ts'
+import { barredIn, cameOf, partOf, withPlace } from './by-sight.ts'
+import { asksPerson, isBarredAfter } from './sight-first.ts'
 import { Rested, type Difference, type Sight } from './changes.ts'
 import type { DesktopEyes, Look, Picture, PictureKept, SeenWindow } from './eyes.ts'
 import type { DesktopHands, HandSpot } from './hands.ts'
@@ -127,6 +130,7 @@ type Held = Of & {
   stops: number
   turn: number
   picture?: Picture
+  isBarred: boolean
 }
 type ActInput = Readonly<{
   allowed: Allowed
@@ -138,6 +142,8 @@ type OpenInput = Readonly<{ allowed: Allowed; window: WindowRef | null; file?: s
 type Asked = Readonly<{ run?: string; key?: string; ref?: WindowRef | undefined }>
 type Place = Readonly<{ known: Known; held: Held }>
 
+/** Only where it is matters of a picture as small as this. */
+const SMALL = 64
 const given = <T>(value: T): Answer<T> => ({ kind: 'given', value })
 export class Desktop {
   private readonly eyes: DesktopEyes
@@ -373,6 +379,7 @@ export class Desktop {
       allowed: Allowed
       window: WindowRef
       scope: ElementRef | null
+      region?: ScreenPart | null
       longSide: number
     }>,
   ): Promise<Answer<WindowFrame>> {
@@ -382,7 +389,10 @@ export class Desktop {
     const under = this.elementOf(place.held, input.scope)
     if (under === undefined) return refused({ why: 'stale' })
     const longSide = Math.min(input.longSide, this.policy.frameLongSide)
-    const frame = await this.frame(place.held, under, longSide)
+    const { picture } = place.held
+    const part = input.region && picture && partOf(picture, input.region)
+    if (input.region && !part) return refused({ why: 'stale' })
+    const frame = await this.frame(place.held, part ?? under, longSide)
     return (await this.keptBack(place.known, place.held, input.allowed)) ?? frame
   }
 
@@ -414,22 +424,39 @@ export class Desktop {
         spots: input.steps.map(step => spotsOf(step).map(spot => this.spotOf(held, spot))),
         look: () => this.sight(held).catch(() => 'unread' as const),
         rested: held.rested,
+        glance: () => this.eyes.glance(held.id).catch(() => []),
       },
       held.stops === this.keeper.stops && held.turn === this.keeper.turnOf(held.key),
       call,
     )
     if (acted.kind === 'not-acted')
       return this.stopped(undefined, held) ?? refused(NOT_ACTED[acted.why])
-    const frame = input.look ? await this.frame(held, null, this.policy.frameLongSide) : undefined
     const by = this.keeper.keptBy({ run: held.run, window: held.key })
+    const { steps, frame } = await this.seenAfter(held, input, acted.steps, by !== undefined)
     const kept = by === undefined ? null : by === 'with-person' ? 'taken' : 'locked'
     return given({
       window: held.ref,
-      steps: acted.steps,
+      steps,
       stopped: kept ?? acted.stopped,
       change: kept !== null || acted.seen === null ? null : this.change(scope, held, acted.seen),
-      frame: frame?.kind === 'given' ? frame.value : null,
+      frame,
     })
+  }
+
+  private async seenAfter(
+    held: Held,
+    { steps, look }: ActInput,
+    reports: readonly StepReport[],
+    isKept: boolean,
+  ): Promise<Pick<ActReport, 'steps' | 'frame'>> {
+    const barred = barredIn(steps, reports)
+    held.isBarred = isBarredAfter(held.isBarred, cameOf(steps, reports))
+    const box = isKept ? undefined : await this.boxOf(held, barred?.on ?? null)
+    if (!look && box === undefined) return { steps: reports, frame: null }
+    const answer = await this.frame(held, null, this.policy.frameLongSide)
+    const frame = answer.kind === 'given' ? answer.value : null
+    const isShown = box !== undefined && frame !== null
+    return { steps: isShown ? withPlace(reports, barred!.at, held.picture, box) : reports, frame }
   }
 
   private async sight({ id, run }: Held): Promise<Sight | 'gone' | 'unread'> {
@@ -558,8 +585,8 @@ export class Desktop {
     const all = typeof windows === 'string' ? [] : windows
     const window = all.find(({ id }) => id === held?.id)
     if (held === undefined || window === undefined) return refused({ why: 'closed' })
-    const none = this.keeper.holdFor(held.key, scope)
-    if (none !== undefined) return refused(NOT_ACTED[none])
+    const none = this.notGiven(held, scope)
+    if (none !== undefined) return none
     const well = await this.keeper.sides.ask(held.key, input.token, input.returnAfterMs)
     if (!well) {
       const token = this.cardAt(held.key)
@@ -567,6 +594,13 @@ export class Desktop {
     }
     const app = (await this.eyes.apps()).find(({ run }) => run === held.run)?.app.name ?? ''
     return given({ app, title: window.title, name: held.key })
+  }
+  private notGiven(held: Held, scope: string): Refused | undefined {
+    const none = this.keeper.holdFor(held.key, scope)
+    if (none !== undefined) return refused(NOT_ACTED[none])
+    const { goes, isBarred } = asksPerson(held.isBarred)
+    held.isBarred = isBarred
+    return goes ? undefined : refused({ why: 'not-tried-by-sight' })
   }
   async takeBack(
     tenant: string,
@@ -699,6 +733,7 @@ export class Desktop {
       look: 0,
       stops: -1,
       turn: -1,
+      isBarred: false,
     }
     mine.set(held.ref, held)
     this.keeper.tells()
@@ -841,9 +876,16 @@ export class Desktop {
     })
   }
 
+  private async boxOf(held: Held, on: ElementRef | null): Promise<Picture['part'] | undefined> {
+    const element = this.elementOf(held, on)
+    if (typeof element !== 'string') return undefined
+    const own = await this.eyes.picture(held.id, element, SMALL)
+    return typeof own === 'string' ? undefined : own.part
+  }
+
   private async frame(
     held: Held,
-    under: string | null,
+    under: string | ScreenPart | null,
     longSide: number,
   ): Promise<Answer<WindowFrame>> {
     const before = this.stopped(undefined, held)

@@ -17,16 +17,9 @@ const dispatch = (instruction: string, allow?: readonly object[]) => ({
   intent: 'have it looked at',
   params: { mode: 'delegate', agent: 'coding', instruction, ...(allow && { allow }) },
 })
-/** Told to open them the way an agent does that does not keep the tool at hand. */
+/** Told to open them itself: coding keeps the tool at hand. */
 const opens = (...apps: readonly string[]) =>
-  `DO ${JSON.stringify(
-    apps.map(app => ({
-      tool: 'Tools',
-      command: 'execute',
-      intent: 'look at it',
-      params: { name: 'Computer', command: 'open', arguments: { app } },
-    })),
-  )}`
+  `DO ${JSON.stringify(apps.map(app => ({ tool: 'Computer', ...open(app) })))}`
 
 it(
   'a dispatched session uses an application on the permission of its dispatcher, only the one named, and only while that one may',

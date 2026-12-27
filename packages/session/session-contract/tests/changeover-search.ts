@@ -16,6 +16,7 @@ import {
   OPERATIONS,
   RUN_LOOP,
   accept,
+  keepsTheCall,
   takeBackFor,
   type Node,
   type Operation,
@@ -43,6 +44,11 @@ export const RULES = {
   loop: 'the work goes on in the loop it was in',
   anew: 'nothing the model read before counts as read in the session that follows',
   archived: 'an archived thread holds no input',
+  OutcomeIsTold:
+    'the outcome of a call in the background becomes one input, or is kept with its reason, whichever session it comes to',
+  NumbersDiffer: 'the number of a call stays, and names the session it was started in',
+  StoppedIsQuiet: 'the outcome of a stopped call opens no Run',
+  Unheld: 'a call in the background, stopped or not, holds no compaction back',
 } as const
 export type Rule = keyof typeof RULES
 export type Found = Readonly<{ path: readonly string[]; detail: string }>
@@ -224,6 +230,37 @@ function judgeLoop(before: Node, written: readonly SessionEntry[], now: WorkSnap
   if (ran !== runs) v('loop', `${ran} became ${runs}`)
 }
 
+const eligible = (snapshot: WorkSnapshot) =>
+  judgeRunStart(snapshot, 'interactive').kind === 'eligible'
+
+function judgeCall(before: Node, after: Node, written: readonly SessionEntry[], violate: Violate) {
+  const was = before.session.snapshot
+  const now = after.session.snapshot
+  const routed = ofKind(written, 'intake.routed').flatMap(entry =>
+    'input' in entry && entry.input.startsWith('bg_') ? [entry.input] : [],
+  )
+  const [settled] = ofKind(written, 'call.background-settled')
+  const told = settled?.disposition.kind === 'input' ? [settled.disposition.input] : []
+  if (text(routed) !== text(told))
+    violate('OutcomeIsTold', `${text(settled ?? null)} with ${text(routed)}`)
+  const all = ofKind(after.session.log, 'call.background-settled')
+  if (all.length > 1) violate('OutcomeIsTold', `told ${all.length} times`)
+  const closed = was.lifecycle === 'archived' || (was.run.kind !== 'active' && was.frozen !== null)
+  if (settled !== undefined && (told.length === 0) !== closed)
+    violate('OutcomeIsTold', text(settled.disposition))
+  const numbers = ({ backgroundCalls = [] }: WorkSnapshot) =>
+    backgroundCalls.map(({ ordinal, startedIn }) => [ordinal, startedIn])
+  const [moved] = ofKind(written, 'call.backgrounded')
+  const expected = moved === undefined ? numbers(was) : [[1, segmentOf(was)]]
+  if (text(numbers(now)) !== text(expected)) violate('NumbersDiffer', text(numbers(now)))
+  const stopped = before.used.includes('stop-call')
+  if (settled !== undefined && stopped && !eligible(was) && eligible(now))
+    violate('StoppedIsQuiet', 'a Run would open')
+  const kinds = ['call.backgrounded', 'control.requested', 'session.opened']
+  if (now.backgroundCalls !== undefined && written.some(({ kind }) => kinds.includes(kind)))
+    if (keepsTheCall(after.session)) violate('Unheld', written.map(({ kind }) => kind).join())
+}
+
 export function judge(before: Node, after: Node, name: string, violate: Violate): void {
   const written = after.session.log.slice(before.session.log.length)
   const now = after.session.snapshot
@@ -231,6 +268,7 @@ export function judge(before: Node, after: Node, name: string, violate: Violate)
   judgeStop(before, after, name, violate)
   judgeLoop(before, written, now, violate)
   judgePlaces(after, violate)
+  judgeCall(before, after, written, violate)
   if (now.lifecycle === 'archived' && now.pending.length > 0) violate('archived', text(now.pending))
 }
 
@@ -252,6 +290,12 @@ function digest({ session, used, first }: Node): string {
     [handedOff !== undefined, snapshot.compactionRequest, segment?.ordinal],
     goingOn === undefined ? null : [goingOn.input, goingOn.loop, goingOn.runs.map(names)],
     snapshot.controls.map(item => item.state),
+    session.caller === undefined ? null : [names(session.caller.run as RunId)],
+    (snapshot.backgroundCalls ?? []).map(item => [
+      item.startedIn,
+      item.stop?.operation,
+      item.settled,
+    ]),
   ]
   const all = text([standing, [...used].sort(), [...placesOf(session)]])
   return createHash('sha1').update(all).digest('base64')

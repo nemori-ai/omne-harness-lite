@@ -6,10 +6,10 @@ import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { DESKS } from '@omne-harness/computer-testbed/apps'
+import { DESKS, EAGER } from '@omne-harness/computer-testbed/apps'
 import { MAY_ADD_A_SCREEN } from '@omne-harness/computer-testbed/outside'
 import { describe, expect, it } from 'vitest'
-import { trials, UNSEEN } from './own.ts'
+import { A_MOMENT_MS, longestInFront, trials, UNSEEN } from './own.ts'
 import { helpers } from './real-desktop.ts'
 
 const DESK = DESKS[0]!.name
@@ -18,10 +18,26 @@ describe(
   'an application on the screen of the agents',
   { skip: !MAY_ADD_A_SCREEN, timeout: 60_000 },
   () => {
+    it('stays there where it takes the front by itself, as it is shown or long after', async () => {
+      const file = join(realpathSync(mkdtempSync(join(tmpdir(), 'eager-'))), 'eager.txt')
+      writeFileSync(file, '')
+      const { came, seen } = await trials([EAGER.name], async ({ agent, noted }) => {
+        const own = await agent('work', EAGER.name, file)
+        await sleep(8_000)
+        await noted('after', () => own.press('Count'))
+      })
+      expect(seen.msInFront, 'it does take it').toHaveProperty([EAGER.name])
+      expect(longestInFront(seen)).toBeLessThan(3 * A_MOMENT_MS)
+      expect(seen).toMatchObject(UNSEEN)
+      expect(came['after']).toMatchObject({ steps: [{ end: 'sent' }] })
+    })
+
     it('goes to the person who opens it', async () => {
-      const { came, seen } = await trials(['Calculator'], async ({ agent, noted }) => {
+      const { came, seen } = await trials(['Calculator'], async ({ agent, helper, noted }) => {
         const own = await agent('sum', 'Calculator')
-        await sleep(1_000)
+        // What comes forward just after it was shown there is no doing of a person.
+        await sleep(2_000)
+        await helper.ask('person', {}, 1_000)
         execFileSync('open', ['-a', 'Calculator'])
         await sleep(3_000)
         await noted('after', () => own.press('1'))

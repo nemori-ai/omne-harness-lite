@@ -121,11 +121,14 @@ private struct Running {
       return ([
         "kind": "seen", "elements": look.elements, "complete": look.complete, "building": building,
       ], nil)
+    case "glance":
+      let number = try await windows.ask(word("window")) { $0.number }
+      return (try await glance(at: number), nil)
     case "picture":
       let side = ask["longSide"] as? Double ?? 1568
       let id = word("window")
       let number = try await windows.ask(id) { $0.number }
-      let taken = try await picture(of: number, longSide: side) { [windows] in
+      let taken = try await picture(of: number, longSide: side, asked: rectangle(ask["part"])) { [windows] in
         // A page that has only begun to tell of itself has not told of its passwords.
         if try await windows.stillBuilding(id) { throw Refused.passwordsUnsure }
         return try await windows.ask(id) { try Places(in: $0, of: under) }

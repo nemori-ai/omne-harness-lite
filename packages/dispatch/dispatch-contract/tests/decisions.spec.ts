@@ -4,6 +4,7 @@ import {
   decideMessage,
   deliveryDue,
   deliveryPlaced,
+  isAfterWord,
   settleSend,
   settleWait,
   type AcceptFacts,
@@ -248,26 +249,34 @@ describe('an outcome goes to the wait of the call first', () => {
     expect(deliveryDue({ ...held, mode: 'delegate' })).toBe(true)
   })
 
-  it('goes on to the dispatching work where the wait may have taken an earlier word', () => {
-    for (const state of ['reported', 'failed'] as const)
-      for (const wait of ['delivered', 'closed'] as const)
-        expect(settleWait(due(state, true), wait)).toEqual({ kind: 'send-input' })
-    expect(settleWait(due('withdrawn', true), 'delivered')).toMatchObject({ kind: 'record' })
+  it('is owed as an input, whatever it is and whose, once the call was told that a word of it still comes', () => {
+    for (const state of ['reported', 'failed', 'withdrawn'] as const)
+      for (const mode of ['delegate', 'workflow'] as const) {
+        const after = { ...due(state, true), mode }
+        expect([isAfterWord(after), isAfterWord(due(state))]).toEqual([true, false])
+        expect(settleWait(after, 'closed')).toEqual({ kind: 'send-input' })
+      }
   })
 
-  it('has its place only while the same is still to be handed over', () => {
-    const [word, last] = [{ kind: 'pending' }, { kind: 'pending', isAfterWord: true }] as const
+  it('has its place only while it is still what was handed over', () => {
     const place = { kind: 'delivered', to: 'result' } as const
-    const reported = { ...dispatchIn('reported'), delivery: last }
-    expect(deliveryPlaced(reported, word, place)).toBeNull()
-    expect(deliveryPlaced(reported, last, place)?.delivery).toEqual(place)
-    expect(deliveryPlaced({ ...reported, delivery: place }, last, place)).toBeNull()
+    const reported = { ...dispatchIn('reported'), delivery: { kind: 'pending' } as const }
+    expect(deliveryPlaced(reported, 'accepted', place)).toBeNull()
+    expect(deliveryPlaced(reported, 'reported', place)?.delivery).toEqual(place)
+    expect(deliveryPlaced({ ...reported, delivery: place }, 'reported', place)).toBeNull()
   })
 
-  it('only a report has a second place to go to when the wait is closed', () => {
-    expect(settleWait(due('reported'), 'closed')).toEqual({ kind: 'send-input' })
-    for (const state of ['failed', 'withdrawn', 'handed-off'] as const)
+  it('a report, or that there is none, has a second place to go to when the wait is closed', () => {
+    for (const state of ['reported', 'failed'] as const)
+      expect(settleWait(due(state), 'closed')).toEqual({ kind: 'send-input' })
+    for (const state of ['withdrawn', 'handed-off'] as const)
       expect(settleWait(due(state), 'closed')).toEqual(record({ kind: 'wait-closed' }))
+  })
+
+  it('a stopped workflow was told that nothing follows, so its failure goes nowhere', () => {
+    expect(settleWait({ ...due('failed'), mode: 'workflow' }, 'closed')).toEqual(
+      record({ kind: 'wait-closed' }),
+    )
   })
 })
 
