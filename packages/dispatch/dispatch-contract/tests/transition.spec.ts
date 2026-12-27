@@ -100,7 +100,7 @@ const TABLE: Readonly<Record<DispatchEvent['kind'], Readonly<Record<DispatchStat
     'handed-off': '.',
   },
   'start-still-not-known': {
-    accepted: '.',
+    accepted: 'accepted',
     started: '.',
     reported: '.',
     failed: '.',
@@ -217,6 +217,25 @@ describe('work taken back while it is not known whether its session was made (DP
       expect(transition({ ...told.next, delivery }, event, T1)).toMatchObject({
         next: { delivery },
       })
+  })
+
+  it('is said once of open work too, and what comes of it then finds its way past the wait', () => {
+    const said = transition(dispatchIn('accepted'), EVENTS['start-still-not-known'], T1)
+    if (said.kind !== 'changed') throw new Error(said.kind)
+    const told = said.next
+    expect(told).toMatchObject({ state: 'accepted', stop: null, delivery: PENDING })
+    expect(transition(told, EVENTS['start-still-not-known'], T1).kind).toBe('unchanged')
+    const delivery = { kind: 'delivered', to: 'result' } as const
+    const begun = transition({ ...told, delivery }, EVENTS['session-created'], T1)
+    expect(begun).toMatchObject({ next: { state: 'started', delivery } })
+    const after = { kind: 'pending', isAfterWord: true }
+    const failed = transition({ ...told, delivery }, EVENTS['session-failed'], T1)
+    expect(failed).toMatchObject({ next: { state: 'failed', delivery: after } })
+    if (begun.kind !== 'changed') throw new Error(begun.kind)
+    expect(transition(begun.next, EVENTS.report, T1)).toMatchObject({
+      next: { state: 'reported', delivery: after },
+    })
+    expect(transition(begun.next, EVENTS.withdraw, T1)).toMatchObject({ next: { delivery } })
   })
 
   it('is never taken for stopped before that is known', () => {

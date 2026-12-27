@@ -5133,11 +5133,14 @@ export type SessionInternalPrincipals<P> = Readonly<{
     coordinator: P;
     maintainer: P;
 }>;
+type InTurn = Readonly<{
+    afterAllWritesSent?: true;
+}>;
 export interface SessionPrincipalBindingSource {
     read(input: Readonly<{
         tenant: TenantId;
         session: SessionId;
-    }>): Promise<Outcome<Readonly<{
+    }> & InTurn): Promise<Outcome<Readonly<{
         kind: 'bound';
         tenant: TenantId;
         session: SessionId;
@@ -5167,7 +5170,7 @@ export interface SessionWorkPrincipals<P> {
         actor: 'coordinator' | 'maintainer';
         tenant: TenantId;
         session: SessionId;
-    }>): Promise<Outcome<P, Extract<SessionFailure, {
+    }> & InTurn): Promise<Outcome<P, Extract<SessionFailure, {
         kind: 'denied' | 'unavailable' | 'quarantined';
     }>>>;
 }
@@ -5180,6 +5183,7 @@ export interface SessionNotifier {
         kinds: readonly string[];
     }>): Promise<void>;
 }
+export {};
 ```
 
 ## 声明文件 `projection.d.ts`
@@ -5337,8 +5341,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:1486ed129c3ec25d1b0170cf439687300a59bba2df8560bd70183f8626bcd763";
-export declare const SESSION_RELEASE_DIGEST = "sha256:1486ed129c3ec25d1b0170cf439687300a59bba2df8560bd70183f8626bcd763";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:20d3f9a761a77f4674fca12de43f20b2a0950bc3aa9dfd44315f607fc586834b";
+export declare const SESSION_RELEASE_DIGEST = "sha256:20d3f9a761a77f4674fca12de43f20b2a0950bc3aa9dfd44315f607fc586834b";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

@@ -121,6 +121,14 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
       if (service === undefined) return absent('the Session service')
       return service.work.readInputFate({ principal: system, tenant, session, input })
     },
+    async isThereAfterWritesSent({ tenant, session }) {
+      const issued = await ports
+        .workPrincipals()
+        ?.forSession({ actor: 'maintainer', tenant, session, afterAllWritesSent: true })
+      if (issued === undefined) return UNAVAILABLE
+      if ('ok' in issued) return { kind: 'read', value: true }
+      return issued.failure.kind === 'denied' ? { kind: 'read', value: false } : UNAVAILABLE
+    },
     async work({ tenant, session }) {
       const as = await asSession(tenant, session)
       if (as === 'none') return { kind: 'read', value: null }

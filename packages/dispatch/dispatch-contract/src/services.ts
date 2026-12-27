@@ -15,8 +15,8 @@ import {
   loopNameSchema,
   effortSchema,
   shortNameSchema,
+  reportShapeSchema,
 } from './values.ts'
-import { reportShapeSchema } from './shape.ts'
 
 /** What an operation of this group answers. `unknown`: it is not known whether the facts were written. */
 export type Outcome<T, R> =

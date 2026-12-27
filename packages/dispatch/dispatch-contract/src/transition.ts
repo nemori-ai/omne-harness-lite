@@ -1,4 +1,5 @@
 import type { Isolation, LaidRoot, Landing } from './copies.ts'
+import { isToldWhenStopped } from './delivery.ts'
 import { reportMisfit } from './shape.ts'
 import type {
   Dispatch,
@@ -83,6 +84,8 @@ const to = (
 })
 
 const PENDING = Object.freeze({ kind: 'pending' as const })
+const AFTER_WORD = Object.freeze({ kind: 'pending' as const, isAfterWord: true as const })
+const due = ({ delivery }: Dispatch) => (delivery === null ? PENDING : AFTER_WORD)
 
 type Ended = Readonly<{ landing?: Landing }>
 const landingOf = ({ landing }: Ended) => (landing === undefined ? {} : { landing })
@@ -92,7 +95,7 @@ const reported = (dispatch: Dispatch, at: Instant, report: Report, ended: Ended 
     state: 'reported',
     report,
     ...landingOf(ended),
-    delivery: PENDING,
+    delivery: due(dispatch),
     notice: 'pending',
   })
 
@@ -106,7 +109,7 @@ const failed = (
     state: 'failed',
     failure,
     ...landingOf(ended),
-    delivery: PENDING,
+    delivery: due(dispatch),
     notice: 'pending',
   })
 
@@ -117,10 +120,6 @@ const dropped = ({ isolation }: Dispatch) =>
 
 const NO_NODES: InterruptedNodes = Object.freeze({ done: [], stopped: [] })
 
-/** What a workflow, and work in copies, came to is told once its run is confirmed to have stopped. */
-const toldWhenStopped = ({ mode, isolation }: Dispatch): boolean =>
-  mode === 'workflow' || isolation !== null
-
 const interruptedBy = ({ mode }: Dispatch, by: Interrupter, nodes: InterruptedNodes | null) =>
   mode === 'workflow' ? { interrupted: { by, nodes } } : {}
 
@@ -129,7 +128,7 @@ const withdrawn = (dispatch: Dispatch, at: Instant, by: Interrupter): Transition
     state: 'withdrawn',
     stop: 'requested',
     ...interruptedBy(dispatch, by, null),
-    delivery: toldWhenStopped(dispatch) ? null : PENDING,
+    delivery: dispatch.delivery ?? (isToldWhenStopped(dispatch) ? null : PENDING),
   })
 
 /** Its session is asked for once its copies are laid, and from then on it may be there without this being known. */
@@ -140,13 +139,13 @@ const withdrawnUnstarted = (dispatch: Dispatch, at: Instant, by: Interrupter): T
         stop: 'not-needed',
         ...dropped(dispatch),
         ...interruptedBy(dispatch, by, NO_NODES),
-        delivery: PENDING,
+        delivery: dispatch.delivery ?? PENDING,
       })
     : to(dispatch, at, {
         state: 'withdrawn',
         stop: 'start-not-known',
         ...interruptedBy(dispatch, by, null),
-        delivery: null,
+        delivery: dispatch.delivery,
       })
 
 const foundUnstarted = (dispatch: Dispatch, at: Instant): Transition => {
@@ -162,7 +161,7 @@ const foundUnstarted = (dispatch: Dispatch, at: Instant): Transition => {
 const foundStarted = (dispatch: Dispatch, at: Instant): Transition =>
   to(dispatch, at, {
     stop: 'requested',
-    delivery: dispatch.delivery ?? (toldWhenStopped(dispatch) ? null : PENDING),
+    delivery: dispatch.delivery ?? (isToldWhenStopped(dispatch) ? null : PENDING),
   })
 
 /** Where a report does not fit the shape the dispatcher declared; null without a shape. */
@@ -190,7 +189,7 @@ const copiesLaid: Row<'copies-laid'> = {
 const sessionCreated: Row<'session-created'> = {
   accepted: (dispatch, _event, at) =>
     dispatch.mode === 'handoff'
-      ? to(dispatch, at, { state: 'handed-off', delivery: PENDING })
+      ? to(dispatch, at, { state: 'handed-off', delivery: due(dispatch) })
       : to(dispatch, at, { state: 'started' }),
   started: recalled,
   reported: unreachable,
@@ -206,7 +205,7 @@ const sessionFailed: Row<'session-failed'> = {
       state: 'failed',
       failure: { cause, detail },
       ...dropped(dispatch),
-      delivery: PENDING,
+      delivery: due(dispatch),
       notice: cause === 'copies-not-laid' ? null : 'pending',
     }),
   started: unreachable,
@@ -291,7 +290,8 @@ const dispatcherArchived: Row<'dispatcher-archived'> = {
 }
 
 const startStillNotKnown: Row<'start-still-not-known'> = {
-  accepted: unchanged,
+  accepted: (dispatch, _event, at) =>
+    dispatch.delivery === null ? to(dispatch, at, { delivery: PENDING }) : UNCHANGED,
   started: unchanged,
   reported: unchanged,
   failed: unchanged,

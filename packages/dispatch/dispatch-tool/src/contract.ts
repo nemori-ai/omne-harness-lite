@@ -3,8 +3,10 @@ import type { WaitOutcome } from '@omne-harness/dispatch'
 import {
   dispatchIdSchema,
   landingText,
+  stateSchema,
   stopSchema,
   type DispatchId,
+  type DispatchState,
 } from '@omne-harness/dispatch-contract'
 import type { JsonValue } from '@omne-harness/json-text'
 import { defineSchema, jsonSchemaDefinition } from '@omne-harness/schema-provider'
@@ -24,7 +26,7 @@ const CHANGES_TEXT_BYTES = 16_000
 export type ReportWaitRequest = Readonly<{ dispatch: DispatchId }>
 export type ReportWaitResponse = Readonly<{
   dispatch: string
-  state: 'reported' | 'failed' | 'withdrawn' | 'handed-off'
+  state: DispatchState
   session: string
   report: Readonly<{ text: string; origin: 'report' | 'final-reply'; truncated: boolean }> | null
   failure: Readonly<{ cause: string; detail: string }> | null
@@ -50,7 +52,7 @@ const orNull = (schema: unknown) => ({ anyOf: [{ type: 'null' }, schema] })
 const requestDocument = closed({ dispatch: { type: 'string', pattern: '^dsp_[0-9a-f]{64}$' } })
 const responseDocument = closed({
   dispatch: string,
-  state: { enum: ['reported', 'failed', 'withdrawn', 'handed-off'] },
+  state: { enum: stateSchema.options },
   session: string,
   report: orNull(
     closed({
@@ -105,7 +107,7 @@ const defined = defineToolWaitContract<ReportWaitResponse, 'ask'>({
     name: 'report-wait',
     revision: '5',
     changes:
-      'A tool waits for the outcome of one dispatch: its report, its failure or its withdrawal. The answer says whether the report was held to a declared shape; for work that was taken back, whether there was a session to stop, as far as it is known; and for an interrupted workflow who stopped it and which nodes finished and which were stopped; for work in copies of its own, what became of the changes and what it went without.',
+      'A tool waits for the outcome of one dispatch: its report, its failure or its withdrawal, or that it is not known whether its session was made. The answer says whether the report was held to a declared shape; for work that was taken back, whether there was a session to stop, as far as it is known; and for an interrupted workflow who stopped it and which nodes finished and which were stopped; for work in copies of its own, what became of the changes and what it went without.',
   }),
   expiry: 'forbidden',
   // A dispatching call waits for its report from the background: nobody answers it but the dispatch.

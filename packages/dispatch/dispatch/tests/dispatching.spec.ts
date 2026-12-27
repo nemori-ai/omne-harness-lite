@@ -1342,3 +1342,46 @@ describe('work taken back when nobody heard whether its session was made (DP-04,
     expect(w.sessions.cancelled).toEqual([session])
   })
 })
+
+describe('work whose session nobody can tell of, though nobody took it back (DP-05)', () => {
+  const NEVER = Array.from({ length: 12 }, () => 'unknown' as const)
+
+  async function unheard() {
+    const w = world()
+    w.sessions.createNext(...NEVER)
+    const { id, call, session } = valueOf(await w.registry.dispatch(w.ctx(), ASK))
+    w.clock.advance(9 * 60_000)
+    await w.rebuilt().reconcile(TENANT)
+    expect(w.waits.handed).toEqual([])
+    w.clock.advance(60_000)
+    await w.rebuilt().reconcile(TENANT)
+    expect(w.waits.answers.get(call)).toMatchObject({ state: 'accepted' })
+    await w.rebuilt().reconcile(TENANT)
+    expect(w.waits.handed).toHaveLength(1)
+    expect((await read(w, id)).state).toBe('accepted')
+    w.sessions.createNext()
+    return { w, id, session }
+  }
+
+  it('its call is told so after ten minutes and once, over restarts; the report then comes as an input', async () => {
+    const { w, id, session } = await unheard()
+    await w.rebuilt().reconcile(TENANT)
+    expect((await read(w, id)).state).toBe('started')
+    await w.registry.report(w.ctx(session), 'the work is done')
+    expect(w.sessions.sent).toMatchObject([{ to: PARENT, text: 'the work is done' }])
+    expect((await read(w, id)).delivery).toEqual({ kind: 'delivered', to: 'input' })
+  })
+
+  it('and so does why it failed', async () => {
+    const { w, id } = await unheard()
+    w.sessions.createNext('failed')
+    await w.rebuilt().reconcile(TENANT)
+    expect(w.sessions.sent.map(({ text }) => text)).toEqual([
+      'There is no report, for the work failed: session-not-created: the session could not be created',
+    ])
+    expect(await read(w, id)).toMatchObject({
+      state: 'failed',
+      delivery: { kind: 'delivered', to: 'input' },
+    })
+  })
+})

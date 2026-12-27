@@ -139,17 +139,18 @@ describe('whether the session of a dispatch was ever made (DP-04)', () => {
     const dispatch = dispatchOf(change)
     const { session, input, create } = startOf(dispatch.id)
     const asked = { session: session as unknown as SessionRef, dispatch }
-    return { input, create, wasMade: () => w.sessions.wasMade(TENANT, asked) }
+    const stands = (more: Partial<WorkSnapshot>) =>
+      w.script.works.set(session, { kind: 'read', value: work(session, more) })
+    return { input, create, stands, wasMade: () => w.sessions.wasMade(TENANT, asked) }
   }
-  const PENDING_INPUT = {
-    ok: { kind: 'pending', returnedFrom: null },
-  } as unknown as Called<InputFate>
-  const CONFLICT = { failure: { kind: 'conflict', operation: 'op' } } as unknown as Called<unknown>
+  const BEGUN = { pending: ['msg_1'] } as unknown as Partial<WorkSnapshot>
+  const DENIED = failure('denied')
+  const CONFLICT = failure('conflict')
 
   it('is made when its starting input is there, and nothing is written', async () => {
     const w = world()
     const { input, wasMade } = ask(w)
-    w.script.fates.set(input, PENDING_INPUT)
+    w.script.fates.set(input, { ok: { kind: 'pending', returnedFrom: null } })
     expect(await wasMade()).toBe('made')
     expect(w.made('create')).toEqual([])
   })
@@ -180,29 +181,40 @@ describe('whether the session of a dispatch was ever made (DP-04)', () => {
     async (_name, answer, said) => {
       const w = world()
       w.script.archive = answer
-      const { wasMade } = ask(w)
+      const { wasMade, stands } = ask(w)
       expect(await wasMade()).toBe(said)
-      w.script.create = CONFLICT
-      expect(await wasMade()).toBe(said)
-      const [first, second] = w.made('archive') as { session: string; operation: string }[]
-      expect(first).toMatchObject({ session: startOf(dispatchOf().id).session })
-      expect(second).toEqual(first)
+      stands({})
+      for (const taken of [CONFLICT, DENIED]) {
+        w.script.create = taken
+        expect(await wasMade()).toBe(said)
+      }
+      const put = w.made('archive') as { session: string; operation: string }[]
+      expect(put[0]).toMatchObject({ session: startOf(dispatchOf().id).session })
+      expect(put).toEqual([put[0], put[0], put[0]])
     },
   )
 
-  it('where the operation was taken meanwhile, the input tells which of the two it was', async () => {
+  it.each([
+    ['the operation is taken already', CONFLICT],
+    ['dispatch may not create any more', DENIED],
+  ])('is made where %s, and the session has work', async (_name, answer) => {
     const w = world()
-    const { input, wasMade } = ask(w)
-    w.script.create = CONFLICT
-    expect(await wasMade()).toBe('never')
-    const create = w.port.create
-    Object.assign(w.port, {
-      create: async (asked: Parameters<typeof create>[0]) => {
-        w.script.fates.set(input, PENDING_INPUT)
-        return create(asked)
-      },
-    })
+    const { wasMade, stands } = ask(w)
+    stands(BEGUN)
+    w.script.create = answer
     expect(await wasMade()).toBe('made')
+    expect(w.made('archive')).toEqual([])
+  })
+
+  it('is never made where dispatch may not create any more and no session is there; it is not known while that cannot be told', async () => {
+    const w = world()
+    w.script.create = DENIED
+    const { wasMade } = ask(w)
+    expect(await wasMade()).toBe('never')
+    for (const there of [{ kind: 'unavailable' } as const, new Error('down')]) {
+      w.script.there = there
+      expect(await wasMade()).toBe('unknown')
+    }
   })
 
   it.each<[string, Called<unknown> | Error, string]>([
@@ -213,7 +225,6 @@ describe('whether the session of a dispatch was ever made (DP-04)', () => {
       'unknown',
     ],
     ['has no known result', 'unknown', 'unknown'],
-    ['is not allowed', { failure: { kind: 'denied', action: 'create' } }, 'unknown'],
     ['fails', new Error('down'), 'unknown'],
   ])('when that creation %s', async (_name, answer, said) => {
     const w = world()
@@ -227,6 +238,43 @@ describe('whether the session of a dispatch was ever made (DP-04)', () => {
     w.script.fates.set(input, new Error('down'))
     expect(await wasMade()).toBe('unknown')
     expect(w.made('create')).toEqual([])
+  })
+})
+
+describe('a dispatch whose component may not ask of sessions any more', () => {
+  const SELF = startOf(dispatchOf().id).session
+  const denied = (stands: Partial<WorkSnapshot> | null) => {
+    const w = world()
+    w.script.create = failure('denied')
+    if (stands !== null) w.script.works.set(SELF, { kind: 'read', value: work(SELF, stands) })
+    const dispatch = dispatchOf()
+    const started = { ...dispatch, session: SELF as unknown as SessionRef }
+    return {
+      w,
+      create: () =>
+        w.sessions.create(TENANT, { session: started.session, dispatch, permission: 'never' }),
+      fate: () => w.sessions.startFate(TENANT, started),
+      stop: () => w.sessions.cancelStart(TENANT, started),
+    }
+  }
+  const GOING = { run: { kind: 'active', run: RUN } } as unknown as Partial<WorkSnapshot>
+
+  it('goes on where its session is there, and fails where it is not; it is not known while that cannot be told', async () => {
+    expect(await denied(GOING).create()).toEqual({ kind: 'created' })
+    const { w, create } = denied(null)
+    expect(await create()).toEqual({ kind: 'failed', detail: 'denied' })
+    w.script.there = { kind: 'unavailable' }
+    expect(await create()).toEqual({ kind: 'unknown' })
+  })
+
+  it('is followed and stopped by what the session itself tells', async () => {
+    const { w, fate, stop } = denied(GOING)
+    expect(await fate()).toEqual({ kind: 'read', value: { kind: 'running' } })
+    expect(await stop()).toEqual({ kind: 'requested' })
+    expect(w.made('cancelRun')).toMatchObject([{ session: SELF, run: RUN }])
+    const none = denied(null)
+    expect(await none.fate()).toEqual({ kind: 'read', value: { kind: 'absent' } })
+    expect(await none.stop()).toMatchObject({ kind: 'stopped' })
   })
 })
 
@@ -482,11 +530,7 @@ describe('creating the session of a dispatch', () => {
 
   it.each([
     ['a refusal', failure('archived'), { kind: 'failed', detail: 'archived' }],
-    [
-      'a denial, given before it is looked whether it was made,',
-      failure('denied'),
-      { kind: 'unknown' },
-    ],
+    ['a denial', failure('denied'), { kind: 'failed', detail: 'denied' }],
     [
       'an invalid creation',
       { failure: { kind: 'invalid', field: 'creation.relation', reason: 'depth' } },

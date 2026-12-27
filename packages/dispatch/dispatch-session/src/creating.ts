@@ -23,7 +23,16 @@ import { startOf } from './following.ts'
 import { instructionText, reminderInput } from './inputs.ts'
 import type { Called, CreationOfDispatch, SessionCalls } from './ports.ts'
 import { archiveOperationOf, identitiesOf, legalTenantOf } from './sources.ts'
-import { UNAVAILABLE, UNSETTLED, called, modesOf, read, sessionId, workOf } from './support.ts'
+import {
+  UNAVAILABLE,
+  UNSETTLED,
+  called,
+  hasBegun,
+  modesOf,
+  read,
+  sessionId,
+  workOf,
+} from './support.ts'
 
 const NO_MOMENT = 'the spawn has no moment to fork its session at'
 const NO_PLACE = 'the dispatch does not say where its session works'
@@ -71,8 +80,8 @@ function carriedOf({ allow }: SessionToCreate['dispatch']) {
 /** The operation is named by the dispatch alone, so a creation held under it is this one: only the modes the dispatching session gave it changed since. */
 const madeBefore = (failure: SessionFailure): boolean => failure.kind === 'conflict'
 
-/** Session denies who asks before it looks, so an earlier creation can still be on its way. Its other refusals come after one that was on its way. */
-const IS_OPEN_REFUSAL = new Set<SessionFailure['kind']>([...UNSETTLED, 'denied'])
+/** A denial is given before Session looks, so it says nothing of an earlier creation; every other refusal comes after one that was on its way. */
+const isDenied = (failure: SessionFailure): boolean => failure.kind === 'denied'
 
 const isPutAway = (answer: Called<unknown>): boolean =>
   answer !== 'unknown' &&
@@ -108,6 +117,9 @@ function withoutWork(
 export function createCreating(
   calls: SessionCalls,
 ): Pick<DispatchSessions, 'sessionOf' | 'placeOf' | 'create' | 'wasMade'> {
+  const isThere = (tenant: LegalTenant, session: SessionRef) =>
+    calls.isThereAfterWritesSent({ tenant, session: sessionId(session) }).catch(() => UNAVAILABLE)
+
   async function creationOf(
     tenant: LegalTenant,
     { dispatch, permission }: SessionToCreate,
@@ -195,9 +207,13 @@ export function createCreating(
       )
       if (answer === 'unknown') return { kind: 'unknown' }
       if ('ok' in answer || madeBefore(answer.failure)) return { kind: 'created' }
-      return IS_OPEN_REFUSAL.has(answer.failure.kind)
-        ? { kind: 'unknown' }
-        : { kind: 'failed', detail: detailOf(answer.failure) }
+      if (UNSETTLED.has(answer.failure.kind)) return { kind: 'unknown' }
+      if (isDenied(answer.failure)) {
+        const there = await isThere(legal, creation.session)
+        if (there.kind !== 'read') return { kind: 'unknown' }
+        if (there.value) return { kind: 'created' }
+      }
+      return { kind: 'failed', detail: detailOf(answer.failure) }
     },
 
     async wasMade(tenant, { session, dispatch }): Promise<MadeAnswer> {
@@ -213,10 +229,15 @@ export function createCreating(
       const taken = await called(() => calls.create({ ...at, operation: create, creation }))
       if (taken === 'unknown') return taken
       if ('failure' in taken) {
-        if (IS_OPEN_REFUSAL.has(taken.failure.kind)) return 'unknown'
-        if (!madeBefore(taken.failure)) return 'never'
-        const now = await startOf(calls, tenant, started)
-        if (now !== 'absent') return now === 'unknown' ? now : 'made'
+        const { failure } = taken
+        if (UNSETTLED.has(failure.kind)) return 'unknown'
+        if (!isDenied(failure) && !madeBefore(failure)) return 'never'
+        const there = isDenied(failure) ? await isThere(legal, session) : read(true)
+        if (there.kind !== 'read') return 'unknown'
+        if (!there.value) return 'never'
+        const work = await workOf(calls, legal, session)
+        if (work.kind !== 'read' || work.value === null) return 'unknown'
+        if (hasBegun(work.value)) return 'made'
       }
       const operation = archiveOperationOf(legal, at.session)
       const archived = await called(() => calls.archive({ ...at, operation }))

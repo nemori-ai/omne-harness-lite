@@ -49,6 +49,7 @@ export type SessionCalls = Readonly<{
   send: WorkPort['send']
   create(input: Write & Readonly<{ creation: CreationOfDispatch }>): Promise<Called<unknown>>
   fate(input: At & Readonly<{ input: InputId }>): Promise<Called<InputFate>>
+  isThereAfterWritesSent(input: At): Promise<PortRead<boolean>>
   work(input: At): Promise<PortRead<WorkSnapshot | null>>
   modes(input: At): Promise<PortRead<Modes>>
   checkPlace(

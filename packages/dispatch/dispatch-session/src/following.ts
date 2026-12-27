@@ -14,6 +14,7 @@ import {
   type RunState,
   type RunTerminal,
   type SessionId,
+  type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { SessionCalls } from './ports.ts'
 import {
@@ -25,7 +26,7 @@ import {
   type RunEnd,
 } from './reply.ts'
 import { cancelOperationOf, identitiesOf, legalTenantOf } from './sources.ts'
-import { UNAVAILABLE, called, read, sessionId } from './support.ts'
+import { UNAVAILABLE, called, hasBegun, read, sessionId } from './support.ts'
 
 const FAILED: InputFate = Object.freeze({ kind: 'failed', detail: 'the run failed' })
 const CANCELLED: InputFate = Object.freeze({ kind: 'cancelled', detail: 'the run was cancelled' })
@@ -116,14 +117,40 @@ export async function startOf(
   return answer.failure.kind === 'denied' ? 'absent' : 'unknown'
 }
 
-async function workflowRunOf(
+async function runOf(
   calls: SessionCalls,
   legal: LegalTenant,
   session: SessionId,
+  isRun: (work: WorkSnapshot) => boolean = () => true,
 ): Promise<PortRead<Standing | null>> {
   const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
   if (work.kind !== 'read') return UNAVAILABLE
-  return read(work.value === null ? null : standingOfRun(work.value.run))
+  return read(work.value === null || !isRun(work.value) ? null : standingOfRun(work.value.run))
+}
+
+const settled = async (
+  calls: SessionCalls,
+  legal: LegalTenant,
+  session: SessionId,
+  run: string,
+) => {
+  const nodes = await settledNodesOf(
+    (cursor, pageBytes) =>
+      calls.history({ tenant: legal, session, kinds: STANDING_KINDS, cursor, pageBytes }),
+    run,
+  )
+  if (nodes.kind !== 'read') return UNKNOWN
+  return nodes.value === null ? REQUESTED : { kind: 'stopped' as const, nodes: nodes.value }
+}
+
+const laterRun = async (
+  calls: SessionCalls,
+  legal: LegalTenant,
+  session: SessionId,
+): Promise<RunId | null | undefined> => {
+  const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
+  if (work.kind !== 'read') return undefined
+  return work.value?.run.kind === 'active' ? work.value.run.run : null
 }
 
 /** The starting input of a dispatched session: where it is, and the stop of its run. */
@@ -171,7 +198,7 @@ export function createFollowing(
     legal: LegalTenant,
     session: SessionId,
   ): Promise<PortRead<InputFate>> => {
-    const run = await workflowRunOf(calls, legal, session)
+    const run = await runOf(calls, legal, session)
     if (run.kind !== 'read') return UNAVAILABLE
     if (run.value === null) return read({ kind: 'absent' })
     if (run.value.at === 'waiting') return read({ kind: 'waiting' })
@@ -196,29 +223,25 @@ export function createFollowing(
     return onceAtRest(legal, session, () => byLatestEnd(legal, session, false))
   }
 
-  const settled = async (legal: LegalTenant, session: SessionId, run: string) => {
-    const nodes = await settledNodesOf(
-      (cursor, pageBytes) =>
-        calls.history({ tenant: legal, session, kinds: STANDING_KINDS, cursor, pageBytes }),
-      run,
-    )
-    if (nodes.kind !== 'read') return UNKNOWN
-    return nodes.value === null ? REQUESTED : { kind: 'stopped' as const, nodes: nodes.value }
-  }
-
-  const laterRun = async (
-    legal: LegalTenant,
-    session: SessionId,
-  ): Promise<RunId | null | undefined> => {
-    const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
-    if (work.kind !== 'read') return undefined
-    return work.value?.run.kind === 'active' ? work.value.run.run : null
+  /** Dispatch may be denied to ask of the input: then the session itself tells how its work stands. */
+  const fateByItself = async (
+    tenant: TenantId,
+    { session, mode }: Started,
+  ): Promise<PortRead<InputFate>> => {
+    const legal = legalTenantOf(tenant)
+    if (legal === undefined) return read({ kind: 'absent' })
+    const run = await runOf(calls, legal, sessionId(session), hasBegun)
+    if (run.kind !== 'read') return UNAVAILABLE
+    if (run.value === null) return read({ kind: 'absent' })
+    if (run.value.at === 'waiting') return read({ kind: 'waiting' })
+    const came = () => byLatestEnd(legal, sessionId(session), mode === 'workflow')
+    return onceAtRest(legal, sessionId(session), came)
   }
 
   return {
     async startFate(tenant, dispatch): Promise<PortRead<InputFate>> {
       const start = await startOf(calls, tenant, dispatch)
-      if (start === 'absent') return read({ kind: 'absent' })
+      if (start === 'absent') return fateByItself(tenant, dispatch)
       if (start === 'unknown') return UNAVAILABLE
       const { legal, fate } = start
       const session = sessionId(dispatch.session)
@@ -240,22 +263,24 @@ export function createFollowing(
 
     async cancelStart(tenant, dispatch): Promise<CancelAnswer> {
       const start = await startOf(calls, tenant, dispatch)
-      if (start === 'absent') return STOPPED
+      const legal = legalTenantOf(tenant)
       if (start === 'unknown') return UNKNOWN
-      const { legal } = start
+      if (legal === undefined) return STOPPED
       const to = sessionId(dispatch.session)
       const workflow = dispatch.mode === 'workflow'
       const found: PortRead<Standing | null> =
-        workflow && start.fate.kind === 'pending'
-          ? await workflowRunOf(calls, legal, to)
-          : read(standingOf(start.fate))
+        start === 'absent'
+          ? await runOf(calls, legal, to, hasBegun)
+          : workflow && start.fate.kind === 'pending'
+            ? await runOf(calls, legal, to)
+            : read(standingOf(start.fate))
       if (found.kind !== 'read') return UNKNOWN
       if (found.value === null) return STOPPED
       const stands = found.value
       if (stands.at === 'waiting') return REQUESTED
       if (stands.at === 'over' && workflow)
-        return stands.run === null ? STOPPED : settled(legal, to, stands.run)
-      const run = stands.at === 'over' ? await laterRun(legal, to) : stands.run
+        return stands.run === null ? STOPPED : settled(calls, legal, to, stands.run)
+      const run = stands.at === 'over' ? await laterRun(calls, legal, to) : stands.run
       if (run === undefined) return UNKNOWN
       if (run === null) return STOPPED
       const cancelled = await called(() =>

@@ -368,9 +368,10 @@ export interface SessionTransactionPort<P> {
   ): Reply<Readonly<{ scopes: readonly ReleasedScope[]; next: string | null }>>
 }
 export type SessionInternalPrincipals<P> = Readonly<{ coordinator: P; maintainer: P }>
+type InTurn = Readonly<{ afterAllWritesSent?: true }>
 export interface SessionPrincipalBindingSource {
   read(
-    input: Readonly<{ tenant: TenantId; session: SessionId }>,
+    input: Readonly<{ tenant: TenantId; session: SessionId }> & InTurn,
   ): Promise<
     Outcome<
       | Readonly<{ kind: 'bound'; tenant: TenantId; session: SessionId; source: DurableEvidence }>
@@ -392,7 +393,8 @@ export interface SessionScopeOwnerSource {
 }
 export interface SessionWorkPrincipals<P> {
   forSession(
-    input: Readonly<{ actor: 'coordinator' | 'maintainer'; tenant: TenantId; session: SessionId }>,
+    input: Readonly<{ actor: 'coordinator' | 'maintainer'; tenant: TenantId; session: SessionId }> &
+      InTurn,
   ): Promise<
     Outcome<P, Extract<SessionFailure, { kind: 'denied' | 'unavailable' | 'quarantined' }>>
   >

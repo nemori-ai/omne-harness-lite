@@ -474,6 +474,21 @@ describe('what the model reads of a dispatch that ended without a report', () =>
     )
   })
 
+  it.each([
+    ['accepted', 'it could not be told whether the session of this work was made'],
+    ['started', 'it goes on there'],
+  ] as const)('goes on where the work is still %s, and says so', async (is, said) => {
+    const answered = await dispatchExecutor.resume(
+      { checkpoint: state(ID), response: answer(dispatchOf({ state: is })) as never },
+      null,
+      {} as never,
+    )
+    const text = JSON.stringify(answered)
+    expect(answered).toHaveProperty('ok')
+    expect(text).toContain(said)
+    expect(text).toContain('do not dispatch it again')
+  })
+
   it('does not say that a session is there, or that nothing was done, where that is not known', async () => {
     expect(await ended({ state: 'withdrawn', stop: 'not-needed' })).toBe(
       `Agents dispatch: the dispatch ${ID} was taken back before its session was made. Nothing of the work was done.`,

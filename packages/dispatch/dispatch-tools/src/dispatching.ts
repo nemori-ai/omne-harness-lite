@@ -1,5 +1,6 @@
 import {
   dispatchIdSchema,
+  stateSchema as dispatchStateSchema,
   type DispatchId,
   type dispatchRequestSchema,
 } from '@omne-harness/dispatch-contract'
@@ -34,7 +35,7 @@ const stateAdoption = describedAdoption({
 })
 const responseSchema = z.strictObject({
   dispatch: dispatchIdSchema,
-  state: z.enum(['reported', 'failed', 'withdrawn', 'handed-off']),
+  state: dispatchStateSchema,
   session: z.string(),
   report: z
     .strictObject({
@@ -107,6 +108,13 @@ function unstartedText({ dispatch, stop }: Ended): string | null {
   return null
 }
 
+const NOTES_WHILE_OPEN: Partial<Readonly<Record<Ended['state'], string>>> = {
+  accepted:
+    'Asked for ten minutes, it could not be told whether the session of this work was made. It is asked further, and the work goes on once it is made: do not dispatch it again. Its report or its failure then comes to this session as a reminder. Read how it stands with Agents show, or take it back with Agents withdraw.',
+  started:
+    'The session of this work is made, and it goes on there: do not dispatch it again. Its report or its failure comes to this session as a reminder.',
+}
+
 const encoder = new TextEncoder()
 const ORIGINS = {
   report: 'what the dispatched agent handed back',
@@ -139,6 +147,8 @@ function copiesOf({ copies }: Ended) {
 function resultOf(command: CommandRef, outcome: Ended) {
   const { dispatch, session, state, report, interrupted } = outcome
   if (state === 'handed-off') return completed(command, { dispatch, session, state, note: HANDED })
+  const open = NOTES_WHILE_OPEN[state]
+  if (open !== undefined) return completed(command, { dispatch, session, state, note: open })
   if (state === 'reported' && report !== null)
     return completed(command, {
       dispatch,

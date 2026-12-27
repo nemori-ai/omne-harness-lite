@@ -86,8 +86,8 @@ export type FakeSessions = DispatchSessions &
     sent: readonly Sent[]
     cancelled: readonly SessionRef[]
     asked: readonly SessionRef[]
-    /** The next creation answers this instead of creating. `unknown-created` creates and answers unknown. */
-    createNext(answer: 'failed' | 'unknown' | 'unknown-created'): void
+    /** The next creations answer this instead of creating. `unknown-created` creates and answers unknown. */
+    createNext(...answers: readonly ('failed' | 'unknown' | 'unknown-created')[]): void
     holdCreations(): () => number
     /** The next send answers this; `unknown-sent` also puts the input in the session. `readable(false, only)` fails one kind of read. */
     sendNext(answer: 'unknown' | 'unknown-sent' | 'refused'): void
@@ -113,7 +113,7 @@ export function fakeSessions(): FakeSessions {
   const asked: SessionRef[] = []
   const taken = new Set<SessionRef>()
   let isMadeKnown = true
-  let nextCreate: 'failed' | 'unknown' | 'unknown-created' | null = null
+  let nextCreates: ('failed' | 'unknown' | 'unknown-created')[] = []
   let hold: (() => Promise<void>) | null = null
   let nextSend: 'unknown' | 'unknown-sent' | 'refused' | null = null
   const counted = { sends: 0 }
@@ -161,7 +161,7 @@ export function fakeSessions(): FakeSessions {
     cancelled,
     asked,
     makingKnown: on => void (isMadeKnown = on),
-    createNext: answer => void (nextCreate = answer),
+    createNext: (...answers) => void (nextCreates = [...answers]),
     sendNext: answer => void (nextSend = answer),
     counts: () => ({ ...counted }),
     fate: (session, fate) => void fates.set(session, fate),
@@ -198,8 +198,7 @@ export function fakeSessions(): FakeSessions {
     },
     async create(tenant, creation): Promise<CreateAnswer> {
       await hold?.()
-      const answer = nextCreate
-      nextCreate = null
+      const answer = nextCreates.shift()
       if (answer === 'failed') return { kind: 'failed', detail: 'the session could not be created' }
       if (answer === 'unknown') return { kind: 'unknown' }
       make(tenant, creation)

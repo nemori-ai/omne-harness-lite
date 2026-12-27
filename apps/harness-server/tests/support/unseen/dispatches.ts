@@ -36,6 +36,10 @@ function callsOver(sessions: SessionWorld): SessionCalls {
     checkPlace: async ({ place }) => ({ kind: 'read', value: { kind: 'usable', place } }),
     modelSelection: async () => ({ kind: 'read', value: null }),
     archive: async () => ({ ok: null }),
+    isThereAfterWritesSent: async at => ({
+      kind: 'read',
+      value: (await sessions.read(at)) !== 'none',
+    }),
     cancelRun: async () => ({ ok: null }),
     history: async () => denied,
     forkPoint: async () => ({ kind: 'unavailable' }),

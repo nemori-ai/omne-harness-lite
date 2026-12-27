@@ -127,7 +127,11 @@ export async function app(
   }
   const port = createSessionStorage<string>(storageOptions)
   const pair = createSessionStoragePair<string>(storageOptions)
-  const bindings = createSessionPrincipalBindings({ storage: provider.storage, domains })
+  const bindings = createSessionPrincipalBindings({
+    storage: provider.storage,
+    domains,
+    combination: storageOptions.combination,
+  })
   const access = (tenant: TenantId, session = 'session-1'): SessionAccess<string> => ({
     principal: 'tester',
     tenant,

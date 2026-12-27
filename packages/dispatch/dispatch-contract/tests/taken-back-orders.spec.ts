@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { BROKEN, IN_COPIES, PLAIN, TWICE_LOST, WORKFLOW } from '../verification/dispatch-plans.ts'
+import {
+  BROKEN,
+  DEAF,
+  IN_COPIES,
+  PLAIN,
+  TWICE_LOST,
+  WORKFLOW,
+} from '../verification/dispatch-plans.ts'
 import {
   dispatchModel,
   startOf,
@@ -16,7 +23,7 @@ const DRIVER: Readonly<Record<OfDriver, boolean>> = {
   acts: true,
   writes: true,
   fails: false,
-  'gets no answer': false,
+  'gets no answer': true,
   'stops halfway': false,
   'loses it': false,
 }
@@ -24,8 +31,8 @@ const WORK: Readonly<Record<OfWork, boolean>> = {
   ends: true,
   stops: true,
   'its changes are in': true,
-  'is made late': false,
-  'is never made': false,
+  'is made late': true,
+  'is never made': true,
   fails: false,
   'has more to do': false,
   reports: false,
@@ -35,6 +42,7 @@ const OTHERS: Readonly<Record<OfOthers, boolean>> = {
   withdraw: false,
   'archive the parent': false,
   'close the wait': false,
+  'take the grant away': false,
 }
 type Step = Readonly<{ name: string; isBound: boolean; take(world: World): World }>
 const stepsOf = <A extends string>(
@@ -47,7 +55,7 @@ const stepsOf = <A extends string>(
     take: world => take(world, act),
   }))
 
-function everyOrder(plan: Plan) {
+function everyOrder(plan: Plan, comesTo: 'isAtRest' | 'isHeard' = 'isAtRest') {
   const model = dispatchModel(plan)
   const steps = [
     ...stepsOf(DRIVER, model.ofDriver),
@@ -81,7 +89,7 @@ function everyOrder(plan: Plan) {
       if (isBound) before[reached]!.push(state)
     }
   const comesToRest = new Set(
-    states.flatMap((state, index) => (model.isAtRest(state) ? index : [])),
+    states.flatMap((state, index) => (model[comesTo](state) ? index : [])),
   )
   for (const index of comesToRest) for (const earlier of before[index]!) comesToRest.add(earlier)
   const stuck = states.findIndex((_, index) => !comesToRest.has(index))
@@ -103,8 +111,7 @@ const REACHED: readonly (readonly [string, (world: World) => boolean])[] = [
   ],
   [
     'it was told that it is not known, and it became known',
-    ({ dispatch, told }) =>
-      told[0]?.includes('not known') === true && dispatch.stop === 'confirmed',
+    ({ dispatch, isWarned }) => isWarned && dispatch.stop === 'confirmed',
   ],
 ]
 
@@ -118,6 +125,12 @@ describe('whenever work is taken back, whatever answer is lost (DP-04, DP-05, DP
     const { states, broken, way } = everyOrder(plan)
     expect({ broken, way }).toEqual({ broken: null, way: [] })
     expect(REACHED.filter(([, isReached]) => !states.some(isReached)).map(([n]) => n)).toEqual([])
+  })
+
+  it('its dispatcher hears that nothing can be told, where nothing ever is', () => {
+    const { broken, way } = everyOrder(DEAF, 'isHeard')
+    expect({ broken, way }).toEqual({ broken: null, way: [] })
+    expect(everyOrder(BROKEN.neverSaid, 'isHeard').broken).toBe('nobody goes on with it')
   })
 
   const MAY_BE_THERE = 'it is said that it never started, and it did or still can'
