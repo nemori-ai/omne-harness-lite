@@ -101,20 +101,29 @@ const KEYS: Readonly<Record<string, string>> = {
   backspace: 'delete',
   del: 'forward-delete',
   pageup: 'page-up',
+  pgup: 'page-up',
   pagedown: 'page-down',
-  arrowleft: 'left',
-  arrowright: 'right',
-  arrowup: 'up',
-  arrowdown: 'down',
+  pgdn: 'page-down',
+  spacebar: 'space',
+  plus: '+',
+  minus: '-',
 }
-/** `cmd+shift+s`: what comes last is the key, and all before it are held. */
+/** `Page_Up`, `ArrowLeft` and `left arrow` are those keys as well. */
+function keyOf(word: string): string {
+  const key = word.toLowerCase().replaceAll(/(?<=.)[_ ](?=.)/gu, '-')
+  const arrow = /^(?:arrow-?)?(left|right|up|down)(?:-?arrow)?$/u.exec(key)
+  return arrow?.[1] ?? KEYS[key] ?? key
+}
+/** `cmd+shift+s`: what comes last is the key, and all before it are held; `cmd++` is that sign. */
 function pressOf(written: string, also: readonly Modifier[]): ActStep | string {
-  const words = written.split('+').map(word => word.trim())
-  const key = words.pop()!.toLowerCase()
+  const whole = written.trim()
+  const named = whole === '+' || whole.endsWith('++') ? `${whole.slice(0, -1)}plus` : whole
+  const words = named.split('+').map(word => word.trim())
+  const key = keyOf(words.pop()!)
   const held = [...words.map(modifierOf), ...also]
   if (key === '' || !held.every(each => each !== undefined))
     return `press key is a key with what is held before it, such as cmd+s; what can be held: ${MODIFIERS.join(', ')}`
-  return { do: 'press', key: KEYS[key] ?? key, held: [...new Set(held)] }
+  return { do: 'press', key, held: [...new Set(held)] }
 }
 
 const TAKES: Readonly<Record<ActStep['do'], readonly string[]>> = {
@@ -229,11 +238,23 @@ const READ: Readonly<Record<ActStep['do'], Read>> = {
 }
 const DOES = Object.keys(READ) as readonly ActStep['do'][]
 
+/** What other tools call them. */
+const MEANT: Readonly<Record<string, string>> = {
+  type: 'to write text use fill with on and text, for a key press with key',
+  key: 'for a key use press with key',
+  double_click: 'use click with times 2',
+  right_click: 'use menu with on and the path in the menu it brings up',
+  move: 'use hover with on',
+}
+
 function stepOf(value: JsonValue): ActStep | string {
   if (value.kind !== 'object') return 'a step is an object'
   const fields = new Map(value.entries.map(entry => [entry.key, entry.value]))
   const does = DOES.find(each => each === textIn(fields, 'do'))
-  if (does === undefined) return `do is one of ${DOES.join(', ')}`
+  if (does === undefined) {
+    const meant = MEANT[textIn(fields, 'do') ?? '']
+    return `do is one of ${DOES.join(', ')}${meant === undefined ? '' : `; ${meant}`}`
+  }
   const stray = [...fields.keys()].find(name => name !== 'do' && !TAKES[does].includes(name))
   return stray === undefined
     ? READ[does](fields)

@@ -286,7 +286,7 @@ extension Hand {
         guard let menu else { throw Unable.unfit }
         do {
           let item = try item(step["path"] as? [String] ?? [], among: children(of: menu))
-          if try touches(item) { throw Unable.notTheKeyWindow }
+          if try touches(item) { throw Unable.touchesPerson }
           guard isHeard() else { throw Unable.oneAtATime }
           try ask(item, kAXPressAction)
         } catch {
@@ -326,7 +326,7 @@ extension Hand {
     try turned(["turn": true], aim) { _ in
       // The first menu is that of the system: it puts the machine to sleep and logs the person out.
       let at = try item(step["path"] as? [String] ?? [], among: below(bar as! AXUIElement, from: 1))
-      if touchesThePerson.contains(try text(at, kAXIdentifierAttribute) ?? "") { throw Unable.notTheKeyWindow }
+      if touchesThePerson.contains(try text(at, kAXIdentifierAttribute) ?? "") { throw Unable.touchesPerson }
       try ask(at, kAXPressAction)
       usleep(40_000)
     }

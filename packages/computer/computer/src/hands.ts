@@ -47,6 +47,8 @@ export type HandRefusal =
   | 'no-answer'
   | 'disabled'
   | 'unfit'
+  | 'touches-person'
+  | 'secret'
   | 'for-the-person'
   | 'out-of-view'
   | 'opens-menu'

@@ -36,6 +36,8 @@ struct Aim {
   let pid: pid_t
   let window: CGWindowID
   let bounds: CGRect
+  /// Whatever faces whoever works in it, where that is not the window itself: there the keys go, and what is done on it.
+  var front: Front?
   /// The keyboard and the pointer it is done with: nothing that the person or anybody else holds down is held in it.
   var hands = Aim.hands
 
@@ -46,7 +48,18 @@ struct Aim {
 
   /// `local` is counted from the top left corner of the window. The number of the event never changes: at a new one the
   /// application raises its window over that of the person.
-  func mouse(_ type: NSEvent.EventType, at local: CGPoint, count: Int, flags: NSEvent.ModifierFlags) {
+  func mouse(_ type: NSEvent.EventType, at place: CGPoint, count: Int, flags: NSEvent.ModifierFlags) {
+    let (aim, local) = faced(place)
+    aim.sends(type, at: local, count: count, flags: flags)
+  }
+  /// The same place, of whatever is there.
+  private func faced(_ local: CGPoint) -> (Aim, CGPoint) {
+    let at = CGPoint(x: bounds.minX + local.x, y: bounds.minY + local.y)
+    guard let front, front.bounds.contains(at) else { return (self, local) }
+    let aim = Aim(pid: front.pid, window: front.window, bounds: front.bounds)
+    return (aim, CGPoint(x: at.x - front.bounds.minX, y: at.y - front.bounds.minY))
+  }
+  private func sends(_ type: NSEvent.EventType, at local: CGPoint, count: Int, flags: NSEvent.ModifierFlags) {
     guard
       let event = NSEvent.mouseEvent(
         with: type, location: NSPoint(x: local.x, y: bounds.height - local.y), modifierFlags: flags,
@@ -67,8 +80,9 @@ struct Aim {
       userData: nil)?.cgEvent
     if let event { send(event, at: local) }
   }
-  func scroll(x: Int32, y: Int32, at local: CGPoint) {
-    if let event = Aim.wheel(from: hands, x: x, y: y) { send(event, at: local) }
+  func scroll(x: Int32, y: Int32, at place: CGPoint) {
+    let (aim, local) = faced(place)
+    if let event = Aim.wheel(from: hands, x: x, y: y) { aim.send(event, at: local) }
   }
   static func wheel(from hands: CGEventSource, x: Int32, y: Int32) -> CGEvent? {
     let event = CGEvent(scrollWheelEvent2Source: hands, units: .pixel, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0)
@@ -90,7 +104,7 @@ struct Aim {
     if let units = text.map({ Array($0.utf16) }) {
       event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
     }
-    postTo?(pid, event)
+    postTo?(front?.pid ?? pid, event)
   }
 
   /// Makes this window the one that has the keyboard inside its own application, which then takes itself for active. No
@@ -111,7 +125,7 @@ struct Aim {
   private func record(_ change: (inout [UInt8]) -> Void) {
     var bytes = [UInt8](repeating: 0, count: 0xf8)
     bytes[0x04] = 0xf8
-    withUnsafeBytes(of: window.littleEndian) { bytes.replaceSubrange(0x3c..<0x40, with: $0) }
+    withUnsafeBytes(of: (front?.key ?? window).littleEndian) { bytes.replaceSubrange(0x3c..<0x40, with: $0) }
     change(&bytes)
     var process: UInt64 = 0
     guard processFor?(pid, &process) == 0 else { return }

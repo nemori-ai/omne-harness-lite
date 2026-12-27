@@ -9,6 +9,10 @@ enum Unable: String, Error {
   case personUsing = "person-using"
   case notTheKeyWindow = "not-the-key-window"
   case disabled, unfit
+  /// Only the person types a password.
+  case secret
+  /// It would hide or end something of the person's, or write over what they copied.
+  case touchesPerson = "touches-person"
   case outOfView = "out-of-view"
   /// A menu that opens takes the keyboard of the person.
   case opensMenu = "opens-menu"
@@ -110,7 +114,7 @@ struct Hand {
     // The system lists none of an application that is hidden; the window itself still says where it is.
     let listed = (all.first?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
     guard let bounds = try listed ?? Box(window.element)?.frame else { throw Refused.gone }
-    return Aim(pid: window.run.pid, window: window.number, bounds: bounds)
+    return Aim(pid: window.run.pid, window: window.number, bounds: bounds, front: try window.front())
   }
   func element(_ step: [String: Any]) throws -> AXUIElement {
     guard let name = step["element"] as? String, let element = try window.part(name)
@@ -161,7 +165,7 @@ struct Hand {
     guard step["turn"] as? Bool == true else {
       // A page needs no keyboard for a press, but some take one that comes while they rest for nothing more than being woken,
       // and the system lets every application rest when the person goes from one to another.
-      if staysAwake { try gets(aim, hears: hasKeyboard) }
+      if staysAwake { try gets(aim, hears: window.hasKeyboard) }
       return try work(self.aim())
     }
     acts()
@@ -169,7 +173,7 @@ struct Hand {
     defer { if isAwake { rests(aim) } }
     try go()
     isAwake = true
-    try gets(aim, hears: hasKeyboard)
+    try gets(aim, hears: window.hasKeyboard)
     // The person may have moved it, or it has scrolled, since it was aimed at.
     try work(self.aim())
   }
@@ -196,11 +200,7 @@ struct Hand {
     try go()
     try hears()
   }
-  func hears() throws { guard try hasKeyboard() else { throw Unable.notTheKeyWindow } }
-  func hasKeyboard() throws -> Bool {
-    guard let one = try attribute(app, kAXFocusedWindowAttribute) else { return false }
-    return numberOf(one as! AXUIElement) == window.number
-  }
+  func hears() throws { guard try window.hasKeyboard() else { throw Unable.notTheKeyWindow } }
 
   /// A place in the window: of an element its middle, or a place in a picture taken when the window was this large.
   /// `opening`: what opens a menu is what is looked for there.
@@ -218,7 +218,7 @@ struct Hand {
   private func allowed(at point: CGPoint, in aim: Aim, opening: Bool) throws {
     let one = try under(point, in: aim)
     if !opening, try opensMenu(one) { throw Unable.opensMenu }
-    if try text(one, kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String { throw Unable.unfit }
+    if try text(one, kAXSubroleAttribute) == kAXSecureTextFieldSubrole as String { throw Unable.secret }
   }
   func under(_ point: CGPoint, in aim: Aim) throws -> AXUIElement {
     var raw: AXUIElement?
@@ -357,6 +357,9 @@ struct Hand {
     if finish == "stay" || finish == "leave" && manyLines && engine == nil { return { _ in } }
     if finish == "enter" {
       guard !manyLines, engine == nil, try actions(of: field).contains(kAXConfirmAction) else { return nil }
+      // Only the key itself presses the button that a return stands for there.
+      let box = try attribute(field, kAXTopLevelUIElementAttribute).map { $0 as! AXUIElement } ?? window.element
+      guard try attribute(box, kAXDefaultButtonAttribute) == nil else { return nil }
       return { try $0.ask(field, kAXConfirmAction) }
     }
     if engine == .webkit { return { try $0.put(kCFBooleanFalse, kAXFocusedAttribute, on: field) } }
@@ -373,7 +376,7 @@ struct Hand {
   private mutating func put(_ words: String, in field: AXUIElement, over part: NSRange?) throws {
     // Without the keyboard in it, a field shows what is put there and tells its application nothing.
     // An application that takes itself for active gives it only to its window in front, and another agent may have had one.
-    if staysAwake { try gets(aim(), hears: hasKeyboard) }
+    if staysAwake { try gets(aim(), hears: window.hasKeyboard) }
     if try hasFocus(field) { return try fills(field, words, over: part) }
     guard !staysAwake else { throw Unable.unfit }
     // One in a window behind another of its application gets it only while that window has the keyboard.

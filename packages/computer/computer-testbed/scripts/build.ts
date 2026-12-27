@@ -64,7 +64,7 @@ const signFreely = (app: string) =>
 
 /** Compiled once: the others differ by what they are called alone. */
 function buildDesks(): void {
-  const [first, ...rest] = [...DESKS, EAGER] as [App, ...App[]]
+  const [first, ...rest] = [...DESKS, EAGER] as unknown as [App, ...App[]]
   buildApp(first)
   for (const app of rest) {
     const contents = join(appPath(app), 'Contents')

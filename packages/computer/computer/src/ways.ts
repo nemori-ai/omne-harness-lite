@@ -3,7 +3,7 @@ import type { SeenElement } from './eyes.ts'
 import type { HandSpot, HandStep } from './hands.ts'
 
 /** Where text can be written. A password is the person's to type. */
-const WRITABLE: ReadonlySet<string> = new Set(['text field', 'text area', 'combo box'])
+export const WRITABLE: ReadonlySet<string> = new Set(['text field', 'text area', 'combo box'])
 const OPENS_MENU: ReadonlySet<string> = new Set(['pop up button', 'menu button'])
 const opensMenu = (element: SeenElement | undefined) =>
   element !== undefined && OPENS_MENU.has(element.role)
@@ -62,16 +62,17 @@ const WAYS: Ways = {
     return { step, at: element?.id ?? null, proves: 'itself' }
   },
   fill({ text, where, finish }, { spots, element, turn }) {
+    if (element?.role === 'password field') return 'secret'
     if (element !== undefined && !WRITABLE.has(element.role)) return 'unfit'
     const step = { do: 'type', at: spots[0]!, text, where, finish, turn } as const
     return { step, at: element?.id ?? null, proves: 'elsewhere' }
   },
   press(step, { elements, turn }) {
-    if (touchesThePerson(step)) return 'no-quiet-way'
+    if (touchesThePerson(step)) return 'touches-person'
     const inPassword = elements.some(
       ({ role, states }) => role === 'password field' && states.includes('focused'),
     )
-    if (inPassword && writes(step)) return 'unfit'
+    if (inPassword && writes(step)) return 'secret'
     const { key, held } = step
     return { step: { do: 'key', key, held, turn }, at: null, proves: 'itself' }
   },

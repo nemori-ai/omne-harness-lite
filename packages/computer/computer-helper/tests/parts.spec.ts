@@ -101,6 +101,16 @@ it(
   },
 )
 
+it('takes no other program for the one by which the system opens and saves', DARWIN, () => {
+  const told = [
+    'one of that name runs: true',
+    'one of that name: false',
+    'this one: false',
+    'nobody: false',
+  ]
+  expect(said('panels.swift').split('\n')).toEqual(told)
+})
+
 it('it goes in time also where what it has to see to first is never over', DARWIN, () => {
   expect(said('leaving.swift')).toBe('begins')
 })

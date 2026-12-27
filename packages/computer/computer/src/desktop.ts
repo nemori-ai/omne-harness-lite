@@ -33,6 +33,7 @@ import {
 import type { DesktopAccount } from './account.ts'
 import type { Call, Somewhere } from './acting.ts'
 import type { Heard } from './sides.ts'
+import { barredIn, middleIn, triedByPlace } from './by-sight.ts'
 import { Rested, type Difference, type Sight } from './changes.ts'
 import type { DesktopEyes, Look, Picture, PictureKept, SeenWindow } from './eyes.ts'
 import type { DesktopHands, HandSpot } from './hands.ts'
@@ -127,6 +128,8 @@ type Held = Of & {
   stops: number
   turn: number
   picture?: Picture
+  /** A step was refused here by one way, and none was done by its place in a picture since. */
+  isBarred?: boolean
 }
 type ActInput = Readonly<{
   allowed: Allowed
@@ -138,6 +141,8 @@ type OpenInput = Readonly<{ allowed: Allowed; window: WindowRef | null; file?: s
 type Asked = Readonly<{ run?: string; key?: string; ref?: WindowRef | undefined }>
 type Place = Readonly<{ known: Known; held: Held }>
 
+/** Only where it is matters of a picture as small as this. */
+const SMALL = 64
 const given = <T>(value: T): Answer<T> => ({ kind: 'given', value })
 export class Desktop {
   private readonly eyes: DesktopEyes
@@ -420,12 +425,24 @@ export class Desktop {
     )
     if (acted.kind === 'not-acted')
       return this.stopped(undefined, held) ?? refused(NOT_ACTED[acted.why])
-    const frame = input.look ? await this.frame(held, null, this.policy.frameLongSide) : undefined
     const by = this.keeper.keptBy({ run: held.run, window: held.key })
+    const barred = barredIn(input.steps, acted.steps)
+    if (barred !== undefined) held.isBarred = true
+    else if (triedByPlace(input.steps, acted.steps)) held.isBarred = false
+    const box = by === undefined && barred?.on ? await this.boxOf(held, barred.on) : undefined
+    const frame =
+      input.look || box !== undefined
+        ? await this.frame(held, null, this.policy.frameLongSide)
+        : undefined
+    const seenAt = box && held.picture && middleIn(held.picture, box)
     const kept = by === undefined ? null : by === 'with-person' ? 'taken' : 'locked'
     return given({
       window: held.ref,
-      steps: acted.steps,
+      steps: acted.steps.map((step, at) =>
+        seenAt !== undefined && at === barred!.at && step.end === 'refused'
+          ? { ...step, seenAt }
+          : step,
+      ),
       stopped: kept ?? acted.stopped,
       change: kept !== null || acted.seen === null ? null : this.change(scope, held, acted.seen),
       frame: frame?.kind === 'given' ? frame.value : null,
@@ -560,6 +577,10 @@ export class Desktop {
     if (held === undefined || window === undefined) return refused({ why: 'closed' })
     const none = this.keeper.holdFor(held.key, scope)
     if (none !== undefined) return refused(NOT_ACTED[none])
+    if (held.isBarred === true) {
+      held.isBarred = false
+      return refused({ why: 'not-tried-by-sight' })
+    }
     const well = await this.keeper.sides.ask(held.key, input.token, input.returnAfterMs)
     if (!well) {
       const token = this.cardAt(held.key)
@@ -839,6 +860,14 @@ export class Desktop {
       frame: frame?.kind === 'given' ? frame.value : null,
       launch,
     })
+  }
+
+  /** Where an element is, in points of its window. */
+  private async boxOf(held: Held, on: ElementRef): Promise<Picture['part'] | undefined> {
+    const element = this.elementOf(held, on)
+    if (typeof element !== 'string') return undefined
+    const own = await this.eyes.picture(held.id, element, SMALL)
+    return typeof own === 'string' ? undefined : own.part
   }
 
   private async frame(

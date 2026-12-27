@@ -35,7 +35,7 @@ Do not take a picture to learn what a reference already tells you. What is not i
 | What shows only under the pointer, such as a button in a row | `hover` on the row and ask for a picture, then `click` it by its place in that picture | saying it is not there |
 | Another thing an element can do | `action`; a wrong name answers with those there are | a guess at its name |
 | Something far down | `scroll` with `on` alone | many pages one by one |
-| A place that has no reference | `[x, y]` in the last picture of that window | a guess from an older picture |
+| What has no reference, or was refused or came to nothing by it | `[x, y]` in the last picture of that window | a guess from an older picture |
 
 `set` and `scroll` do nothing when it is so already, so they are safe to say again.
 
@@ -63,15 +63,18 @@ A reference is good for one look. After a sheet, a new window or a long list tha
 
 What it says tells what to do next. Do that, not the same call again. On top of it:
 
-- No quiet way: this step would take the person's screen. Take another step to the same end: `menu`, `press`, `set` or `action` in place of a click or a drag.
+- No quiet way, or an element that does not take a step: one way was not open, and the task is still yours. Go down this list yourself, and stop at the first that works:
+  1. Another step to the same end by reference: `menu`, `press`, `set` or `action`.
+  2. By sight. The answer brings a picture and says where the element is in it: `click` it by that `[x, y]`, then `press` the keys or `fill` there. Take a `shot` after it and compare.
+  3. Only when both came to nothing, say what you tried and what you saw, or hand the window over.
 - The person is at work in that application: do other work and come back.
 - The person has the window, or stopped you there: it is theirs now. Do not look for a way round, not in another window either. Finish what does not need it, and say what is left.
 - An application that is never looked at, or only looked at: a rule. Tell the person what there is to do.
-- Nothing works after two different ways: say so with what you saw. Do not try a third at random.
+- Nothing works by reference and nothing by sight: say so with what you saw. Do not try the same again at random.
 
 ## 7. Hand a window over well
 
-Use `handoff` for what only the person can do: a password, a fingerprint, a box of the system, a check that a human is there, a last confirmation they want to give themselves.
+Use `handoff` for what only the person can do, not for what was hard: a password, a fingerprint, a box of the system, a check that a human is there, a last confirmation they want to give themselves.
 
 - First bring the window to the very place: the right page, the field in view, all you can fill in filled in.
 - Say in one sentence, in their language, what to do and what to leave to you. "Enter the code from your phone and press Continue; I go on from there."

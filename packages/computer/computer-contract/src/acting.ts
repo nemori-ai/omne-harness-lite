@@ -47,6 +47,8 @@ export const STEP_REFUSALS = [
   'out-of-view',
   'no-such-key',
   'no-quiet-way',
+  'touches-person',
+  'secret',
   'person-using',
   'closed',
   'not-answering',
@@ -62,8 +64,15 @@ export type Proof = 'typed' | 'itself' | 'window' | 'elsewhere' | 'already'
 
 export type StepReport =
   | Readonly<{ end: 'done'; proof: Proof }>
-  /** `has`: some of what there is instead; `more`: how many besides. */
-  | Readonly<{ end: 'refused'; why: StepRefusal; has?: readonly string[]; more?: number }>
+  /** `has`: some of what there is instead; `more`: how many besides. `seenAt`: where it is in the picture of the report,
+   * when only the way by its reference was refused and the way by its place is open. */
+  | Readonly<{
+      end: 'refused'
+      why: StepRefusal
+      has?: readonly string[]
+      more?: number
+      seenAt?: readonly [x: number, y: number]
+    }>
   | Readonly<{ end: 'sent' | 'unknown' | 'not-done' }>
 
 /** Why the steps after the last one done were not. */

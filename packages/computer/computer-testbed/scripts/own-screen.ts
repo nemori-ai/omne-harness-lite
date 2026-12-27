@@ -19,6 +19,8 @@ const TRIALS = [
   'real-fronted',
   'real-own-over',
   'real-own-menus',
+  'real-own-panels',
+  'real-own-sight',
   'real-own-hover',
   'real-own-drag',
   'real-own-displays',

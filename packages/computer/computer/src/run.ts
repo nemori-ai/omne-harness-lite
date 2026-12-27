@@ -87,6 +87,8 @@ const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted' | 'locked'>, StepRe
   'no-answer': 'not-answering',
   disabled: 'disabled',
   unfit: 'unfit',
+  'touches-person': 'touches-person',
+  secret: 'secret',
   'for-the-person': 'for-the-person',
   'out-of-view': 'out-of-view',
   'opens-menu': 'opens-menu',

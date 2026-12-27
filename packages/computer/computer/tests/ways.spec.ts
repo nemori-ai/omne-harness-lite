@@ -144,7 +144,7 @@ describe('a key that hides or ends the application, fills the screen, or takes t
       press('c', 'cmd', 'option'),
       press('x', 'cmd'),
     ]
-    expect(new Set(none)).toEqual(new Set(['no-quiet-way']))
+    expect(new Set(none)).toEqual(new Set(['touches-person']))
   })
   it('is another with other keys held', () => {
     const others = [
@@ -276,7 +276,7 @@ describe('a way that touched what the person has', () => {
       stopped: 'seat',
     })
     hands.next = () => ({ kind: 'sent', kept: true })
-    expect((await act(pick(window))).steps).toEqual([{ end: 'refused', why: 'no-quiet-way' }])
+    expect((await act(pick(window))).steps).toMatchObject([{ end: 'refused', why: 'no-quiet-way' }])
     expect((await act(go(window))).steps).toMatchObject([{ end: 'done' }])
     expect(hands.did).toHaveLength(2)
     await settled()
@@ -290,7 +290,7 @@ describe('a way that touched what the person has', () => {
     hands.next = () => ({ kind: 'sent', kept: true })
     expect((await act(pick(window))).stopped).toBeNull()
     hands.touch('order')
-    expect((await act(pick(window))).steps).toEqual([{ end: 'refused', why: 'no-quiet-way' }])
+    expect((await act(pick(window))).steps).toMatchObject([{ end: 'refused', why: 'no-quiet-way' }])
   })
 
   it('is refused by the next holder of the same account, before anything is asked of the hands', async () => {
@@ -300,7 +300,7 @@ describe('a way that touched what the person has', () => {
     first.hands.touch('front')
     await settled()
     const { hands, window, act } = await opened(first.account)
-    expect((await act(pick(window))).steps).toEqual([{ end: 'refused', why: 'no-quiet-way' }])
+    expect((await act(pick(window))).steps).toMatchObject([{ end: 'refused', why: 'no-quiet-way' }])
     expect(hands.did).toEqual([])
   })
 

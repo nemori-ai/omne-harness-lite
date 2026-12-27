@@ -22,15 +22,20 @@ const SEEN: Readonly<Record<Proof, string>> = {
 const REFUSED: Readonly<Record<StepRefusal, string>> = {
   stale:
     'nothing in the window has this reference now, or its size is another than in the last picture; look again with find or shot',
-  disabled: 'it is greyed out now; something else has to be done first',
-  unfit: 'this cannot be done to it; a password is for the person to type, whole or key by key',
+  disabled:
+    'its application says it is greyed out; if it looks so in a picture too, something else has to be done first',
+  unfit: 'this element does not take this step',
+  secret:
+    'a password is for the person to type, whole or key by key; bring the window to that field and hand it over',
   'for-the-person':
     'on this page the person says what programs may do on this machine, and only they do; choose another page, or tell them what is to be done here',
   'out-of-view': 'it is scrolled out of sight and did not come into it; scroll there, then look',
   'no-such-key':
     'no key has this name; letters, digits, return, tab, space, delete, escape, arrows, home, end, page-up, page-down, f1 to f12',
   'no-quiet-way':
-    'there is no way to do this here without touching what the person has; take another step for it, or say what is left for them',
+    'this one way was not open here without touching what the person has, so nothing was done',
+  'touches-person':
+    'it would hide, end or cover what the person has, or write over what they copied; read gives you any text, and nothing here needs the clipboard',
   'person-using': 'the person is in this application now; do something else and come back',
   closed: 'the window is gone',
   'not-answering': 'the application does not answer now; wait a little, then look',
@@ -45,7 +50,7 @@ const STOPPED: Readonly<Record<Exclude<Stopped, 'refused'>, string>> = {
   unknown:
     'whether that step was carried out is not known: look at the window, and do not do it again before',
   unseen:
-    'nothing showed that it had an effect, and the next step counts on one: look, then go on from there',
+    'nothing showed that it had an effect, and the next step counts on one: look, then go on from there; what came to nothing by its reference may go by its place [x, y] in a picture',
   locked: 'the person stopped it; only they can let it go on. Do something else',
   taken: 'the person took this window over; you are told when they give it back',
   person: 'the person went to this window; look again once they are done',
@@ -66,13 +71,23 @@ export const quote = (text: string) => {
 const itemLine = ({ role, name, value, ref, states }: ElementInfo) =>
   `- ${role} ${quote(name)}${value === null ? '' : ` value=${quote(value)}`} ref=${ref}${states.length === 0 ? '' : ` ${states.join(' ')}`}`
 
+const LEADS_ON: ReadonlySet<StepRefusal> = new Set(['no-quiet-way', 'unfit', 'disabled'])
+/** Models that are told only what does not go give the work back: so the way that is left is told as a step to send. */
+function bySight({ why, seenAt }: Extract<StepReport, { end: 'refused' }>): string {
+  if (!LEADS_ON.has(why)) return ''
+  if (seenAt === undefined)
+    return '. That is about this way, not about the task: do it by sight. Take a shot, click it by its place [x, y] in that picture, then press or fill there'
+  const at = `[${seenAt.join(', ')}]`
+  return `. That is about this way, not about the task: do it by sight. In the picture below it is at ${at}, so send {"do":"click","on":${at}}, then press, or fill with on ${at}, and look at the picture after it`
+}
+
 function stepLine(step: StepReport, at: number): string {
   const n = `step ${String(at + 1)}`
   switch (step.end) {
     case 'done':
       return `${n} done: ${SEEN[step.proof]}`
     case 'refused':
-      return `${n} refused reason=${step.why}: ${REFUSED[step.why]}`
+      return `${n} refused reason=${step.why}: ${REFUSED[step.why]}${bySight(step)}`
     case 'sent':
       return `${n} sent, no effect seen`
     case 'unknown':

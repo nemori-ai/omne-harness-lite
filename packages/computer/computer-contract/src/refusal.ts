@@ -48,6 +48,8 @@ export type Refusal =
   | Readonly<{ why: 'runs-when-opened' }>
   | Readonly<{ why: 'no-quiet-way' }>
   | Readonly<{ why: 'cut-off' }>
+  /** A step here was refused by one way only, and nothing was tried by its place in a picture since. Said once. */
+  | Readonly<{ why: 'not-tried-by-sight' }>
   | Readonly<{ why: 'locked'; what: 'all' | 'app' | 'window' }>
   /** The person took the window over, or was asked to do something in it: then `token` is that of the call that asks. */
   | Readonly<{ why: 'with-person'; token: string | null; window: WindowRef | null }>
@@ -89,6 +91,7 @@ export function limitOf(refusal: Refusal): Limit {
     case 'look-first':
     case 'no-such-file':
     case 'no-quiet-way':
+    case 'not-tried-by-sight':
       return { by: 'nobody', changeable: false }
     case 'look-only':
       return { by: 'product', changeable: refusal.liftable }

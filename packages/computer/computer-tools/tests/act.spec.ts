@@ -188,7 +188,7 @@ describe('the report', () => {
   it('leaves the reason to the step that was refused', () => {
     const steps = [{ end: 'refused', why: 'unfit' }] as const
     const text = actText(report({ steps, stopped: 'refused' as Stopped }), false)
-    expect(text).toContain('step 1 refused reason=unfit: this cannot be done to it')
+    expect(text).toContain('step 1 refused reason=unfit: this element does not take this step')
     expect(text).not.toContain('why:')
   })
 

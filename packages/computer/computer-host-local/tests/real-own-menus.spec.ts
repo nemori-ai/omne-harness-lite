@@ -100,7 +100,7 @@ it(
       boxes: expect.not.arrayContaining(['unknown', 'not-done']),
       shell: [],
       text: {
-        kept: expect.objectContaining({ end: 'refused', why: 'no-quiet-way' }),
+        kept: expect.objectContaining({ end: 'refused', why: 'touches-person' }),
         isBold: true,
       },
     })

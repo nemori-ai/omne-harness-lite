@@ -116,6 +116,12 @@ describe('the steps of an act', () => {
     [{ key: 'Enter' }, 'return', []],
     [{ key: 'Backspace' }, 'delete', []],
     [{ key: 'ArrowLeft' }, 'left', []],
+    [{ key: 'left_arrow' }, 'left', []],
+    [{ key: 'Page Up' }, 'page-up', []],
+    [{ key: 'cmd++' }, '+', ['cmd']],
+    [{ key: 'cmd+plus' }, '+', ['cmd']],
+    [{ key: '+' }, '+', []],
+    [{ key: '_' }, '_', []],
   ])('take a key the way it is commonly written: %j', (written, key, held) => {
     expect(read({ do: 'press', ...written })).toEqual([{ do: 'press', key, held }])
   })
@@ -123,6 +129,10 @@ describe('the steps of an act', () => {
   it.each([
     [{}, DOES],
     [{ do: 'wave' }, DOES],
+    [
+      { do: 'type', text: 'x' },
+      `${DOES}; to write text use fill with on and text, for a key press with key`,
+    ],
     ['click', 'a step is an object'],
     [{ do: 'click' }, `click ${SPOT}`],
     [{ do: 'click', on: { x: 1, y: 2 } }, `click ${SPOT}`],
