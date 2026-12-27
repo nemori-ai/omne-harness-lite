@@ -40,6 +40,7 @@ import { readTenantText } from '@omne-harness/public-contract'
 import { EntryFocus } from './model/entry-focus.ts'
 import { SessionFigure } from './model/figure.ts'
 import { HistorySearchStore } from './model/history-search.ts'
+import { TitleSearchStore } from './model/title-search.ts'
 import { BackgroundCallsStore } from './model/background-calls.ts'
 import type { ComposerAssistant } from './model/composer-assistant.ts'
 import { ComposerDraftStore, type ComposerDrafts } from './model/composer-drafts.ts'
@@ -477,9 +478,15 @@ function companionItem(
   }
 }
 
+type Searching = Readonly<{
+  search: HistorySearchStore
+  titles: TitleSearchStore
+  places: WorkspaceSelectionStore
+}>
+
 function searchPage(
   shell: ShellService,
-  search: HistorySearchStore,
+  { search, titles, places }: Searching,
   workspaces: SessionWorkspaces,
   focus: EntryFocus,
   archived: ArchivedDirectory,
@@ -494,12 +501,14 @@ function searchPage(
     render: ({ scope }) => (
       <HistorySearch
         store={search}
+        titles={titles}
+        places={places}
         workspaces={workspaces}
         archived={archived}
         shown={shown}
         scope={scope}
         onShow={(session, entry) => {
-          focus.set({ session, entry })
+          if (entry !== null) focus.set({ session, entry })
           shell.navigate(CONVERSATION_PAGE)
         }}
       />
@@ -968,7 +977,9 @@ const apply = (
         </EntryFocusContext.Provider>,
       ),
   })
-  searchPage(shell, new HistorySearchStore(client), workspaces, focus, archived)
+  const search = new HistorySearchStore(client)
+  const titles = new TitleSearchStore(client)
+  searchPage(shell, { search, titles, places }, workspaces, focus, archived)
   return () => {
     for (const stop of taken) stop()
     spoken.close()

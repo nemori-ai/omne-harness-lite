@@ -1,6 +1,7 @@
 import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
+import { OneAtATime } from './one-at-a-time.ts'
 import { notSent } from './session-driver.ts'
 
 type Client = Pick<ClientOf<SessionProtocol>, 'search-history'>
@@ -16,6 +17,8 @@ export type SearchAsk = Readonly<{
   mode: 'words' | 'regex'
   caseSensitive: boolean
   onlyMine: boolean
+  /** Only the sessions that have this workspace attached; null: all of them. */
+  workspace: string | null
 }>
 
 export type SearchView =
@@ -27,6 +30,8 @@ export type SearchView =
       hits: readonly SearchHit[]
       next: string | null
       incomplete: SearchIncomplete | null
+      /** Sessions left out: which workspaces they have attached is not known. */
+      unplaced: number
     }>
   | Readonly<{ kind: 'refused'; ask: SearchAsk; hits: readonly SearchHit[]; text: string }>
 
@@ -51,6 +56,15 @@ export function incompleteText(incomplete: SearchIncomplete): string {
   if (incomplete.behind > 0) parts.push(`还有 ${incomplete.behind} 个会话没读完`)
   return `还没搜完：${parts.join('，')}。`
 }
+
+/** Whether two asks are for the same thing: a space typed at the end asks for nothing else. */
+export function sameAsk(left: SearchAsk, right: SearchAsk): boolean {
+  const asked = (ask: SearchAsk) => JSON.stringify([contentOf(ask), ask.onlyMine, ask.workspace])
+  return asked(left) === asked(right)
+}
+
+export const unplacedText = (sessions: number): string =>
+  `有 ${String(sessions)} 段会话认不出在哪个工作区，没有搜。`
 
 export function indexText(incomplete: SearchIncomplete): string | null {
   const { progress } = incomplete
@@ -81,7 +95,7 @@ export function refusalText(answer: Exclude<Answer, { outcome: 'succeeded' }> | 
 
 type Unsent = Readonly<{ outcome: 'unavailable' }>
 const IDLE: SearchView = { kind: 'idle' }
-type Entry = { view: SearchView; listeners: Set<() => void>; asked: number }
+type Entry = { view: SearchView; listeners: Set<() => void>; asked: number; line: OneAtATime }
 
 // Session is the authority: the store holds what it answered last, for the ask it was given.
 export class HistorySearchStore {
@@ -118,6 +132,7 @@ export class HistorySearchStore {
       view: IDLE,
       listeners: new Set(),
       asked: 0,
+      line: new OneAtATime(),
     }
     this.entries.set(tenant, entry)
     return entry
@@ -147,16 +162,35 @@ export class HistorySearchStore {
       cursor,
       modelReadable: 'only',
       ...(ask.onlyMine ? { kinds: ['message.user'] } : {}),
+      ...(ask.workspace === null ? {} : { workspace: ask.workspace }),
     }
-    const answer: Answer | Unsent =
-      owner === undefined
-        ? { outcome: 'unavailable' }
-        : await notSent(() => this.client['search-history'](body as Body))
-    // A newer ask was made meanwhile, an empty box too: its answer is the one to show.
-    if (turn !== entry.asked) return
-    if (answer.outcome !== 'succeeded')
-      return show({ kind: 'refused', ask, hits, text: refusalText(answer) })
-    const { next, incomplete } = answer.body
-    show({ kind: 'listed', ask, hits: [...hits, ...answer.body.hits], next, incomplete })
+    await entry.line.run(async () => {
+      if (turn !== entry.asked) return
+      const answer: Answer | Unsent =
+        owner === undefined
+          ? { outcome: 'unavailable' }
+          : await notSent(() => this.client['search-history'](body as Body))
+      // A newer ask was made meanwhile, an empty box too: its answer is the one to show.
+      if (turn !== entry.asked) return
+      if (answer.outcome !== 'succeeded')
+        return show({ kind: 'refused', ask, hits, text: refusalText(answer) })
+      const { next, incomplete, unplaced = 0 } = answer.body
+      const all = [...hits, ...answer.body.hits]
+      show({ kind: 'listed', ask, hits: all, next, incomplete, unplaced })
+    })
   }
+}
+
+export type HitGroup = Readonly<{ session: string; hits: readonly SearchHit[] }>
+
+/** The hits by the session they are of, in the order the first hit of each came: reading on adds to
+ * a group and never moves one. */
+export function groupsOf(hits: readonly SearchHit[]): readonly HitGroup[] {
+  return Array.from(
+    Map.groupBy(hits, hit => hit.session),
+    ([session, own]) => ({
+      session,
+      hits: own,
+    }),
+  )
 }

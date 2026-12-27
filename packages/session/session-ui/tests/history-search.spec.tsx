@@ -7,12 +7,15 @@ import { EntryFocus, rowFor } from '../src/model/entry-focus.ts'
 import {
   HistorySearchStore,
   contentOf,
+  groupsOf,
   incompleteText,
   indexText,
   refusalText,
+  sameAsk,
   type SearchAsk,
   type SearchHit,
 } from '../src/model/history-search.ts'
+import { TitleSearchStore, titleWordsOf } from '../src/model/title-search.ts'
 import { HistorySearchPage } from '../src/view/history-search.tsx'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import {
@@ -34,7 +37,13 @@ afterEach(() => {
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
-const WORDS: SearchAsk = { text: '受理', mode: 'words', caseSensitive: false, onlyMine: false }
+const WORDS: SearchAsk = {
+  text: '受理',
+  mode: 'words',
+  caseSensitive: false,
+  onlyMine: false,
+  workspace: null,
+}
 const hit = (position: string, over: Partial<SearchHit> = {}): SearchHit =>
   ({
     session: 'ses_a',
@@ -60,6 +69,20 @@ async function settle(): Promise<void> {
   })
 }
 
+type TitledRow = ReturnType<typeof listed>
+/** Answers every search by title with these sessions, or refuses it. */
+function titlesWith(open: readonly TitledRow[] = [], archived: readonly TitledRow[] = []) {
+  const answer = (sessions: readonly TitledRow[]) =>
+    vi.fn(async (_body: Record<string, unknown>) => ({
+      outcome: 'succeeded' as const,
+      body: { sessions, next: null, completeness: 'complete' as const },
+    }))
+  const [list, gone] = [answer(open), answer(archived)]
+  const client = { 'list-sessions': list, 'list-archived-sessions': gone }
+  return { titles: new TitleSearchStore(client as never), list, gone }
+}
+const quiet = () => ({ titles: titlesWith().titles, onOpenSession: () => {} })
+
 function storeWith(answers: readonly unknown[]) {
   const search = vi.fn(async (_body: Record<string, unknown>) => {
     const answer = answers[search.mock.calls.length - 1]
@@ -83,6 +106,33 @@ describe('what a search asks for', () => {
     })
     expect(contentOf({ ...WORDS, text: '   ' })).toBeNull()
     expect(contentOf({ ...WORDS, text: '', mode: 'regex' })).toBeNull()
+  })
+
+  it('tells whether two asks are for the same thing, and which words are looked for in titles', () => {
+    expect(sameAsk(WORDS, { ...WORDS, text: ' 受理 ' })).toBe(true)
+    for (const other of [
+      { text: '受理 a' },
+      { mode: 'regex' as const },
+      { caseSensitive: true },
+      { onlyMine: true },
+      { workspace: 'wsp_1' },
+    ])
+      expect(sameAsk(WORDS, { ...WORDS, ...other }), JSON.stringify(other)).toBe(false)
+    expect(titleWordsOf({ ...WORDS, text: ' a \n b ' })).toBe('a b')
+    expect(titleWordsOf({ ...WORDS, text: ' ' })).toBeNull()
+    expect(titleWordsOf({ ...WORDS, mode: 'regex' })).toBeNull()
+    expect(titleWordsOf({ ...WORDS, onlyMine: true })).toBeNull()
+    expect(titleWordsOf({ ...WORDS, text: '字'.repeat(200) })).not.toBeNull()
+    expect(titleWordsOf({ ...WORDS, text: '字'.repeat(201) })).toBeNull()
+  })
+
+  it('reading on adds to the groups and moves none', () => {
+    const first = [hit('9'), hit('8', { session: 'ses_b' })]
+    const names = (hits: readonly SearchHit[]) => groupsOf(hits).map(group => group.session)
+    expect(names(first)).toEqual(['ses_a', 'ses_b'])
+    const more = [...first, hit('7', { session: 'ses_c' }), hit('6', { session: 'ses_b' })]
+    expect(names(more)).toEqual(['ses_a', 'ses_b', 'ses_c'])
+    expect(groupsOf(more)[1]!.hits).toHaveLength(2)
   })
 
   it('says in words why a page is not through, and why a search was refused', () => {
@@ -181,12 +231,17 @@ describe('the store of a search', () => {
     const store = new HistorySearchStore(fake.client)
     const first = store.search(TENANT, { ...WORDS, text: '旧' })
     const older = await fake.next('search-history')
-    const second = store.search(TENANT, { ...WORDS, text: '新' })
-    const newer = await fake.next('search-history')
-    newer.answer(found([hit('2')]))
-    await second
+    const passed = store.search(TENANT, { ...WORDS, text: '新的一' })
+    const last = store.search(TENANT, { ...WORDS, text: '新' })
+    // The one in between is never asked: only the last waits for the one under way.
+    await passed
     older.answer(found([hit('1')]))
     await first
+    expect(store.read(TENANT)).toMatchObject({ kind: 'searching', ask: { text: '新' }, hits: [] })
+    const newer = await fake.next('search-history')
+    expect(newer.body).toMatchObject({ content: { all: ['新'] } })
+    newer.answer(found([hit('2')]))
+    await last
     expect(store.read(TENANT)).toMatchObject({ ask: { text: '新' }, hits: [hit('2')] })
   })
 
@@ -221,17 +276,31 @@ const NAMES: Readonly<Record<string, { name: string; archived: boolean }>> = {
 }
 
 describe('the search page', () => {
-  function shown(answers: readonly unknown[]) {
+  function shown(answers: readonly unknown[], byTitle = titlesWith()) {
     const { store, search } = storeWith(answers)
-    const onOpen = vi.fn()
+    const [onOpen, onOpenSession] = [vi.fn(), vi.fn()]
     const nameOf = (session: string) => NAMES[session] ?? null
-    render(<HistorySearchPage store={store} tenant={TENANT} nameOf={nameOf} onOpen={onOpen} />)
+    render(
+      <HistorySearchPage
+        store={store}
+        titles={byTitle.titles}
+        tenant={TENANT}
+        nameOf={nameOf}
+        onOpen={onOpen}
+        onOpenSession={onOpenSession}
+        workspaceChoice={(chosen, choose) => (
+          <button type="button" onClick={() => choose(chosen === null ? 'wsp_shop' : null)}>
+            工作区
+          </button>
+        )}
+      />,
+    )
     const ask = async (text: string) => {
       fireEvent.change(box(), { target: { value: text } })
       fireEvent.submit(box().form!)
       await settle()
     }
-    return { search, onOpen, ask, box }
+    return { search, onOpen, onOpenSession, ask, box }
   }
 
   it('is a single-column page named 搜索 whose one column is the reading measure, with no button to search', () => {
@@ -290,7 +359,7 @@ describe('the search page', () => {
     expect(search).toHaveBeenCalledTimes(1)
   })
 
-  it('lists the hits newest first as the rows of a list: the snippet, then who said it, in which session and when', async () => {
+  it('lists the hits newest first as the rows of a list: the snippet, then who said it and when, under the name of the session', async () => {
     const at = parseInstant(new Date(Date.now() - 3 * 60_000).toISOString())
     if (!at.ok) throw new Error('fixture instant')
     const tool = hit('5', { session: 'ses_unknown_session', kind: 'message.tool' })
@@ -304,7 +373,9 @@ describe('the search page', () => {
     const part = (name: string) =>
       rows.map(row => row.querySelector(`.list-reading-row-${name}`)?.textContent)
     expect(part('title')).toEqual(['关于受理的设计', '关于受理的设计'])
-    expect(part('facts')).toEqual(['你说的 · 甲 · 3 分钟前', '工具结果 · ses_unkn'])
+    expect(part('facts')).toEqual(['你说的 · 3 分钟前', '工具结果'])
+    const names = screen.getAllByRole('heading', { level: 2 }).map(name => name.textContent)
+    expect(names).toEqual(['甲', 'ses_unkn'])
     const snippet = rows[0]!.querySelector('.list-reading-row-title .omne-search-snippet')
     expect(snippet?.querySelector('mark')?.textContent).toBe('受理')
     expect(
@@ -314,11 +385,115 @@ describe('the search page', () => {
     expect(onOpen).toHaveBeenCalledWith(tool)
   })
 
-  it('names a hit of an archived session and says it is archived on the line of who and when', async () => {
+  it('looks for words once the typing rests, without Enter; not while an input method still holds them, and not a pattern (C7)', async () => {
+    vi.useFakeTimers()
+    try {
+      const { search, box } = shown([found([]), found([]), found([])])
+      const type = (value: string) => fireEvent.change(box(), { target: { value } })
+      const rest = () => act(() => vi.advanceTimersByTimeAsync(200))
+      type('受')
+      await act(() => vi.advanceTimersByTimeAsync(100))
+      type('受理')
+      await act(() => vi.advanceTimersByTimeAsync(100))
+      expect(search).not.toHaveBeenCalled()
+      await rest()
+      expect(search.mock.calls.map(([body]) => body['content'])).toEqual([
+        { kind: 'literals', all: ['受理'], caseSensitive: false },
+      ])
+      // A space at the end asks for nothing else.
+      type('受理 ')
+      await rest()
+      expect(search).toHaveBeenCalledTimes(1)
+      fireEvent.compositionStart(box())
+      type('受理 yu suan')
+      await rest()
+      expect(search).toHaveBeenCalledTimes(1)
+      type('受理 预算')
+      fireEvent.compositionEnd(box())
+      await rest()
+      expect(search).toHaveBeenCalledTimes(2)
+      expect(search.mock.calls[1]![0]).toMatchObject({ content: { all: ['受理', '预算'] } })
+      fireEvent.click(screen.getByRole('button', { name: '正则' }))
+      await rest()
+      type('受理(')
+      await rest()
+      expect(search).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('puts what was found in one session together, the newest three first, and the others where they are when asked for', async () => {
+    const mine = ['9', '7', '5', '4', '2'].map(position => hit(position))
+    const other = [
+      hit('8', { session: 'ses_b', kind: 'message.assistant', part: 'call' }),
+      hit('6', { session: 'ses_b', kind: 'message.assistant', part: 'thinking' }),
+      hit('3', { session: 'ses_b', kind: 'message.assistant', part: 'words' }),
+    ]
+    const { ask } = shown([found([mine[0]!, other[0]!, ...mine.slice(1), ...other.slice(1)])])
+    await ask('受理')
+    const groups = ['甲', '乙'].map(name => screen.getByRole('region', { name }))
+    expect(
+      groups[0]!.compareDocumentPosition(groups[1]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    const facts = [...groups[1]!.querySelectorAll('.list-reading-row-facts')]
+    expect(facts.map(fact => fact.textContent)).toEqual(
+      ['调用工具', '想的', '说的'].map((who, at) =>
+        at === 2 ? expect.stringMatching(/ 说的$/u) : who,
+      ),
+    )
+    expect(within(groups[1]!).queryByRole('button', { name: /还有/u })).toBeNull()
+    const others = within(groups[0]!).getByRole('button', { name: '还有 2 处' })
+    expect(others.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(others)
+    expect(others.getAttribute('aria-expanded')).toBe('true')
+    expect(groups[0]!.querySelectorAll('.list-reading-row')).toHaveLength(5)
+  })
+
+  it('puts the sessions whose title holds the words before what was said, open ones first, and opens them (C6, C7)', async () => {
+    const byTitle = titlesWith([listed('ses_t', '受理设计')], [listed('ses_old', '旧的受理')])
+    const { ask, search, onOpenSession } = shown([found([]), found([]), found([])], byTitle)
+    await ask(' 受理  设计 ')
+    const region = screen.getByRole('region', { name: '标题对上的会话' })
+    const rows = within(region).getAllByRole('button')
+    expect(rows.map(row => row.querySelector('.list-reading-row-title')?.textContent)).toEqual([
+      '受理设计',
+      '旧的受理',
+    ])
+    expect(rows[1]!.querySelector('.list-reading-row-facts')?.textContent).toContain('已归档')
+    expect(document.querySelector('.empty-state')).toBeNull()
+    fireEvent.click(rows[0]!)
+    expect(onOpenSession).toHaveBeenCalledWith('ses_t')
+    expect(byTitle.list.mock.calls[0]![0]).toMatchObject({
+      titleContains: '受理 设计',
+      conversations: true,
+      limit: 5,
+    })
+    fireEvent.click(screen.getByRole('button', { name: '工作区' }))
+    await settle()
+    expect(search.mock.calls[1]![0]).toMatchObject({ workspace: 'wsp_shop' })
+    expect(byTitle.gone.mock.calls[1]![0]).toMatchObject({ workspace: 'wsp_shop' })
+    fireEvent.click(screen.getByRole('checkbox', { name: '只看我说的' }))
+    await settle()
+    expect(byTitle.list).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('region', { name: '标题对上的会话' })).toBeNull()
+  })
+
+  it('says when titles cannot be searched, and how many sessions a search in one workspace left out', async () => {
+    const byTitle = titlesWith()
+    byTitle.gone.mockResolvedValue({ outcome: 'basis-unavailable' } as never)
+    const { ask } = shown([found([hit('1')], { unplaced: 2 })], byTitle)
+    await ask('受理')
+    expect(screen.getByText('标题暂时搜不了。')).toBeTruthy()
+    expect(screen.getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getByText('有 2 段会话认不出在哪个工作区，没有搜。')).toBeTruthy()
+  })
+
+  it('names a hit of an archived session and says it is archived over what was found in it', async () => {
     const { ask } = shown([found([hit('4', { session: 'ses_b' })])])
     await ask('受理')
-    const row = screen.getByRole('listitem')
-    expect(row.querySelector('.list-reading-row-facts')?.textContent).toBe('你说的 · 乙 · 已归档')
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('乙 · 已归档')
+    expect(document.querySelector('.list-reading-row-facts')?.textContent).toBe('你说的')
   })
 
   it('asks again at once when a switch or the way of asking changes with words in the field', async () => {
@@ -346,8 +521,11 @@ describe('the search page', () => {
 
   it('gives the field the focus each time the page comes up, with the words it holds selected', async () => {
     const { store } = storeWith([found([])])
+    const { titles } = titlesWith()
     const page = (on: boolean) => (
       <HistorySearchPage
+        titles={titles}
+        onOpenSession={() => {}}
         store={store}
         tenant={TENANT}
         nameOf={() => null}
@@ -371,7 +549,13 @@ describe('the search page', () => {
     const fake = createFakeClient()
     const store = new HistorySearchStore(fake.client)
     render(
-      <HistorySearchPage store={store} tenant={TENANT} nameOf={() => null} onOpen={() => {}} />,
+      <HistorySearchPage
+        {...quiet()}
+        store={store}
+        tenant={TENANT}
+        nameOf={() => null}
+        onOpen={() => {}}
+      />,
     )
     fireEvent.change(box(), { target: { value: ' 没有的词 ' } })
     fireEvent.submit(box().form!)
@@ -399,7 +583,13 @@ describe('the search page', () => {
     const fake = createFakeClient()
     const store = new HistorySearchStore(fake.client)
     render(
-      <HistorySearchPage store={store} tenant={TENANT} nameOf={() => null} onOpen={() => {}} />,
+      <HistorySearchPage
+        {...quiet()}
+        store={store}
+        tenant={TENANT}
+        nameOf={() => null}
+        onOpen={() => {}}
+      />,
     )
     fireEvent.change(box(), { target: { value: '受理' } })
     fireEvent.submit(box().form!)
@@ -587,6 +777,9 @@ describe('the row a hit is shown at', () => {
     fireEvent.submit(box().form!)
     ;(await fake.next('search-history')).answer(found([hit('4', { session: 'ses_gone' })]))
     await settle()
+    const byTitle = await fake.next('list-archived-sessions')
+    expect(byTitle.body).toMatchObject({ titleContains: '受理' })
+    byTitle.answer(listPage([]))
     ;(await fake.next('list-archived-sessions')).answer({
       outcome: 'succeeded',
       body: {
@@ -596,8 +789,7 @@ describe('the row a hit is shown at', () => {
       },
     })
     await settle()
-    const row = document.querySelector('.omne-search-hits li')!
-    expect(row.querySelector('.list-reading-row-facts')?.textContent).toBe('你说的 · 旧的 · 已归档')
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('旧的 · 已归档')
   })
 
   it('keeps one ask at a time and gives it up once it is taken', () => {
