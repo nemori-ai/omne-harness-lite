@@ -22,6 +22,7 @@ const TRIES = 4
 
 export type Taken = Readonly<{
   base: CheckpointId
+  came: readonly FileBetween[]
   /** What did not get into it: that is counted from where it was, so it is still to come. */
   left: readonly FileNotWritten[]
 }>
@@ -146,5 +147,7 @@ export async function takeIn(
     files.length === 0
       ? taking.base
       : kept(await checkpoints.compose({ into: taking.base, files, line })).checkpoint
-  return { base, left: [...left].map(([path, why]) => ({ path, why })) }
+  const all = await between(checkpoints, taking.left, taking.into)
+  const inCopyNow = all.filter(({ path }) => !left.has(path))
+  return { base, came: inCopyNow, left: [...left].map(([path, why]) => ({ path, why })) }
 }

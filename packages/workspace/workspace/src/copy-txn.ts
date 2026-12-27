@@ -134,6 +134,7 @@ export type Taking = Readonly<{
   rework: Readonly<{ cause: string; asked: Rework }> | null
   sinceMs?: number
   brought: Brought | null
+  notTaken?: readonly ClashMet[]
 }>
 
 export type LandingSpent = Readonly<{

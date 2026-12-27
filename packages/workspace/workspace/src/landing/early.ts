@@ -18,12 +18,13 @@ import { createCommits } from './commits.ts'
 import { recordCopy, recordSide, type LandingDeps } from './dependencies.ts'
 import { stopForBranch } from './expecting.ts'
 import { countedWithout, namesIn } from './merging-sides.ts'
-import { clashesMet, whatCame } from './rework.ts'
+import { broughtByNow, clashesMet, whatCame } from './rework.ts'
 import { placed, statesIn } from './rounds.ts'
 import { takeIn } from './taking-in.ts'
 import { tellOfTaking } from './telling.ts'
 import { between } from './trees.ts'
 
+type InByNow = Readonly<{ record: CopyRecord; brought: Brought | null }>
 const NOTHING: TakenEarly = { kind: 'nothing' }
 const COPIES_REMEMBERED = 1_000
 const MOST_READ_BYTES = 4 * 1024 * 1024
@@ -157,20 +158,21 @@ export function createEarly(deps: EarlyDeps, places: Places) {
   }
 
   /** After a stop it goes on from what is on record, whoever began it. */
-  async function goOn(record: CopyRecord, taking: Taking): Promise<CopyRecord> {
+  async function goOn(record: CopyRecord, taking: Taking): Promise<InByNow> {
     const { copy, workspace } = record
     const checkpoints = copies.checkpointsOf(workspace)
     const line = lineOf.early(copy)
     const inCopy = await placeOf(record, copy)
-    const { base } = await takeIn(deps, { checkpoints, copy: record, line, inCopy }, taking)
+    const landing = { checkpoints, copy: record, line, inCopy }
+    const { base, came } = await takeIn(deps, landing, taking)
+    const brought = broughtByNow(taking, came)
     await countedFrom({ copy: record, checkpoints }, base, async () => {
-      const took = { copy, from: record.origin.base, base, atMs: deps.now() }
+      const took = { copy, from: record.origin.base, base, brought, atMs: deps.now() }
       committed(await store.onCopies('took-in', took))
     })
-    if (taking.brought !== null)
-      await tellOfTaking(deps, { checkpoints, copy: record, inCopy }, taking)
+    if (brought !== null) await tellOfTaking(deps, landing, taking, came)
     await checkpoints.release(line)
-    return readIn(await store.copy(copy)) ?? record
+    return { record: readIn(await store.copy(copy)) ?? record, brought }
   }
 
   async function take(
@@ -182,7 +184,7 @@ export function createEarly(deps: EarlyDeps, places: Places) {
     const { copy, workspace } = record
     const { source } = record.origin
     if (record.origin.line !== line) return NOTHING
-    if (record.more.taking !== null) record = await goOn(record, record.more.taking)
+    if (record.more.taking !== null) ({ record } = await goOn(record, record.more.taking))
     if (onCopy(record.state, 'take-in', FACTS).kind !== 'do') return NOTHING
     const position = await latestIn(source)
     if (read.of(copy) === `${position} ${record.origin.base}`) return NOTHING
@@ -201,13 +203,7 @@ export function createEarly(deps: EarlyDeps, places: Places) {
       }
       const { people, left, into, counted, clashes } = sides
       const files = await between(checkpoints, left, into)
-      const brought: Brought | null = await whatCame(
-        store,
-        checkpoints,
-        record.origin,
-        people,
-        files,
-      )
+      const coming = await whatCame(store, checkpoints, record.origin, people, files)
       const met = await notTaken(deps, record, people, clashes, early)
       if (signal.aborted) return NOTHING
       const taking: Taking = {
@@ -215,7 +211,8 @@ export function createEarly(deps: EarlyDeps, places: Places) {
         into,
         base: counted,
         rework: null,
-        brought,
+        brought: coming,
+        notTaken: met,
         sinceMs: deps.now(),
       }
       const begun = committed(
@@ -223,13 +220,12 @@ export function createEarly(deps: EarlyDeps, places: Places) {
           copy,
           from: record.origin.base,
           taking,
-          notTaken: met,
           atMs: deps.now(),
         }),
       )
       if (begun.kind === 'stale') return NOTHING
       isBegun = true
-      const after = await goOn(record, taking)
+      const { record: after, brought } = await goOn(record, taking)
       read.note(copy, `${position} ${after.origin.base}`)
       return brought === null && met.length === 0
         ? NOTHING

@@ -17,7 +17,16 @@ import {
 import { expectBranch, expectWritable } from './expecting.ts'
 import { peopleIn } from './people-files.ts'
 import { asideSince } from './put-aside.ts'
-import { asked, asTaken, broughtIn, lookAt, named, whatCame, type Asked } from './rework.ts'
+import {
+  asked,
+  asTaken,
+  broughtIn,
+  broughtByNow,
+  lookAt,
+  named,
+  whatCame,
+  type Asked,
+} from './rework.ts'
 import { countedFrom, mergedNow, namesIn, type Sides } from './merging-sides.ts'
 import { createEarly } from './early.ts'
 import { takeIn } from './taking-in.ts'
@@ -85,17 +94,16 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
   }
 
   async function take(landing: WithCopy, taking: Taking): Promise<Looked> {
-    const { base, left } = await takeIn(deps, landing, taking)
-    await tellOfTaking(deps, landing, taking)
+    const { base, came, left } = await takeIn(deps, landing, taking)
+    await tellOfTaking(deps, landing, taking, came)
+    const brought = broughtByNow(taking, came)
     if (taking.rework !== null) {
-      const brought = await between(landing.checkpoints, taking.left, taking.into)
-      const paths = new Set(left.map(({ path }) => path))
-      const rework = asTaken(taking.rework, brought, paths)
+      const rework = asTaken(taking.rework, came, new Set(left.map(({ path }) => path)))
       if (rework === null) throw new Stop(copyCannotTake(left))
-      return sendBack(landing, base, rework, taking)
+      return sendBack(landing, base, rework, { ...taking, brought })
     }
     await noteBase(commits, landing, base)
-    await commits.takenIn(landing, base, taking.brought)
+    await commits.takenIn(landing, base, brought)
     return MORE
   }
 

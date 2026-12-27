@@ -20,7 +20,14 @@ import {
   type OperationKind,
   type RelativePath,
 } from '@omne-harness/workspace-contract'
-import { alsoBrought, landingDueMs, withTaken, type CopyRecord, type Taking } from '../copy-txn.ts'
+import {
+  alsoBrought,
+  landingDueMs,
+  withTaken,
+  type Brought,
+  type CopyRecord,
+  type Taking,
+} from '../copy-txn.ts'
 import type { WorkspaceTxn } from '../txn.ts'
 import { putStandingOf, withoutCopy } from './landing-standing.ts'
 import { once, type Named, type ScriptResult } from './script.ts'
@@ -199,20 +206,17 @@ export type TakeInCommand = Readonly<{
   copy: InstanceId
   from: CheckpointId
   taking: Taking
-  notTaken: readonly ClashMet[]
   atMs: number
 }>
 export type TakeInResult = Readonly<{ kind: 'begun' | 'stale' }>
 
 export function takeInEarly(txn: WorkspaceTxn, command: TakeInCommand): TakeInResult {
-  const { copy, from, taking, notTaken, atMs } = command
+  const { copy, from, taking, atMs } = command
   const record = txn.copy(copy)
   if (record === null || record.origin.base !== from || record.more.taking !== null)
     return { kind: 'stale' }
   if (onCopy(record.state, 'take-in', factsAt(atMs, 0)).kind !== 'do') return { kind: 'stale' }
-  const more = withTaken(record.more, taking.brought, notTaken, atMs)
-  const unlooked = alsoBrought(more.unlooked, taking.brought)
-  txn.updateCopy({ ...record, more: { ...more, taking, unlooked } })
+  txn.updateCopy({ ...record, more: { ...record.more, taking } })
   return { kind: 'begun' }
 }
 
@@ -233,16 +237,19 @@ export type TookInCommand = Readonly<{
   copy: InstanceId
   from: CheckpointId
   base: CheckpointId
+  brought: Brought | null
   atMs: number
 }>
 
 export function tookIn(
   txn: WorkspaceTxn,
-  { copy, from, base, atMs }: TookInCommand,
+  { copy, from, base, brought, atMs }: TookInCommand,
 ): Readonly<{ kind: 'changed' | 'stale' }> {
   const record = txn.copy(copy)
   if (record === null || record.more.taking === null) return { kind: 'stale' }
-  const more = { ...record.more, taking: null }
+  const known = withTaken(record.more, brought, record.more.taking.notTaken ?? [], atMs)
+  const unlooked = alsoBrought(known.unlooked, brought)
+  const more = { ...known, taking: null, unlooked }
   if (record.origin.base !== from || record.state.kind === 'closed') {
     txn.updateCopy({ ...record, more })
     return { kind: 'stale' }

@@ -13,7 +13,7 @@ import { readIn } from '../copies/trouble.ts'
 import { versionOf } from '../content-parts.ts'
 import type { Taking } from '../copy-txn.ts'
 import type { InCopy, LandingDeps } from './dependencies.ts'
-import { between, eachContent, type FileBetween } from './trees.ts'
+import { eachContent, type FileBetween } from './trees.ts'
 import type { Writing } from './writing.ts'
 
 const textOf = (bytes: Uint8Array | null): string | null => {
@@ -108,10 +108,11 @@ async function authorsIn(
 export async function tellOfTaking(
   deps: Pick<LandingDeps, 'store' | 'changes' | 'now' | 'diagnose'>,
   { checkpoints, copy, inCopy }: Pick<InCopy, 'checkpoints' | 'copy' | 'inCopy'>,
-  { left, into }: Pick<Taking, 'left' | 'into'>,
+  { into }: Pick<Taking, 'into'>,
+  came: readonly FileBetween[],
 ): Promise<void> {
   const { tenant } = inCopy.root
-  const files = await changedFiles(checkpoints, await between(checkpoints, left, into))
+  const files = await changedFiles(checkpoints, came)
   if (files.length === 0) return
   const authors = await authorsIn(deps, copy.origin)
   const groups = Map.groupBy(files, ({ path }) => authors.get(path) ?? null)

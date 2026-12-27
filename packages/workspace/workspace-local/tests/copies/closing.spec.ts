@@ -100,11 +100,11 @@ describe('a copy is discarded', () => {
 
   it('when it was not written to its end, and tells what is in the source', async () => {
     await put(fee.directory, DONE)
-    refuseToWrite('src/fee/new.ts')
+    refuseToWrite('src/gone.ts')
     await lines.land('fee', at)
     expect(await discard()).toMatchObject({
       kind: 'closed',
-      inSource: { count: 2, first: ['src/gone.ts', 'src/cart.ts'] },
+      inSource: { count: 2, first: ['src/fee/new.ts', 'src/cart.ts'] },
     })
   })
 
