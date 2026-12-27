@@ -134,7 +134,9 @@ it(
       expect(await said(set)).toMatch(/not in effect: .*(other-recipes|recipe-box) interpret it/u)
       expect(await said(held('r-1', 'remove', 'other-recipes'), set)).toContain('It is in effect')
 
-      expect(await said(held('r-2', 'remove', 'recipe-box'), set)).toContain('came with this')
+      expect(await said(held('r-2', 'remove', 'recipe-box'), set)).toContain(
+        'With this deployment came: ',
+      )
       expect(await said(extensions('install', { id: 'i-2', name: 'recipe-box' }), set)).toContain(
         'It is in effect',
       )

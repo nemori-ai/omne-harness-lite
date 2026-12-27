@@ -52,6 +52,12 @@ const FILES = { shared: SHARED_SETTINGS, local: LOCAL_SETTINGS } as const
 const unavailable = (diagnostic: string) => ({ kind: 'unavailable', diagnostic }) as const
 const closed = (why: string, besides = false) => ({ kind: 'closed', why, besides }) as const
 
+function pinnedWorkspaces(directory: Request['directory']) {
+  const read = pinnedRoots(directory)
+  const given = read.kind === 'read' ? read.roots.map(pinnedRoot) : []
+  return given.flatMap(root => (root?.workspace ? [root.workspace] : []))
+}
+
 function deepestOver<W extends Readonly<{ root: string }>>(workspaces: readonly W[], path: string) {
   return workspaces
     .map(workspace => ({ workspace, below: relative(workspace.root, path) }))
@@ -64,9 +70,7 @@ export function conventionPlaceOf(
   { directory }: Request,
   written: string,
 ): Place | Extract<ConventionStop, { kind: 'outside' }> {
-  const read = pinnedRoots(directory)
-  const given = read.kind === 'read' ? read.roots.map(pinnedRoot) : []
-  const workspaces = given.flatMap(root => (root?.workspace ? [root.workspace] : []))
+  const workspaces = pinnedWorkspaces(directory)
   const outside = { kind: 'outside', roots: workspaces.map(({ root }) => root) } as const
   if (directory === undefined || (directory.path === null && !isAbsolute(written))) return outside
   const path = directory.path === null ? written : resolve(directory.path, written)
