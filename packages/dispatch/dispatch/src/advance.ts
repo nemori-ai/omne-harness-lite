@@ -6,6 +6,7 @@ import {
   settleNotice,
   settleSend,
   settleWait,
+  stopDue,
   type Delivery,
   type Dispatch,
   type DispatchEvent,
@@ -40,6 +41,7 @@ const outcomeOf = (dispatch: Dispatch): WaitOutcome => ({
   failure: dispatch.failure,
   expectation: dispatch.expectation,
   shape: dispatch.shape,
+  stop: dispatch.stop,
   interrupted: dispatch.interrupted,
   isolation: dispatch.isolation,
   landing: dispatch.landing,
@@ -58,9 +60,12 @@ function workOf(fate: InputFate): WorkNow {
 }
 
 const CREATED: DispatchEvent = { kind: 'session-created' }
+const NEVER_MADE: DispatchEvent = { kind: 'session-failed', detail: 'its session was never made' }
 const ARCHIVED: DispatchEvent = { kind: 'dispatcher-archived' }
+const NOT_KNOWN: DispatchEvent = { kind: 'start-still-not-known' }
+const UNTOLD_FOR_MS = 10 * 60_000
 export const there = (row: SessionRow | null): row is SessionRow => row !== null && !row.archived
-const mayRun = (dispatch: Dispatch): boolean => isOpen(dispatch) || dispatch.stop === 'requested'
+const mayRun = (dispatch: Dispatch): boolean => isOpen(dispatch) || stopDue(dispatch)
 
 type Drive = (tenant: TenantId, id: DispatchId) => Promise<void>
 
@@ -165,6 +170,14 @@ export function createAdvance(deps: AdvanceDependencies) {
     return made.kind === 'read' && !made.value.some(mayRun)
   }
 
+  async function findOut(dispatch: Dispatch): Promise<unknown> {
+    const { tenant, session, delivery, changedAt } = dispatch
+    const made = await sessions.wasMade(tenant, { session, dispatch })
+    if (made !== 'unknown') return apply(dispatch, made === 'made' ? CREATED : NEVER_MADE)
+    const isLong = Date.parse(clock.now()) - Date.parse(changedAt) >= UNTOLD_FOR_MS
+    return delivery === null && isLong ? apply(dispatch, NOT_KNOWN) : undefined
+  }
+
   async function stop(dispatch: Dispatch): Promise<unknown> {
     const answer = await sessions.cancelStart(dispatch.tenant, dispatch)
     if (answer.kind !== 'stopped' || !(await nodesStopped(dispatch))) return undefined
@@ -198,7 +211,8 @@ export function createAdvance(deps: AdvanceDependencies) {
     if (dispatch.state === 'started') return follow(dispatch)
     if (dispatch.isolation?.copies.kind === 'dropping') await drop(dispatch)
     if (noticeDue(dispatch)) await tell(dispatch)
-    if (deliveryDue(dispatch)) return handOver(dispatch)
+    if (deliveryDue(dispatch)) await handOver(dispatch)
+    if (dispatch.stop === 'start-not-known') return findOut(dispatch)
     return dispatch.stop === 'requested' ? stop(dispatch) : undefined
   }
 

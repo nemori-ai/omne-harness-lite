@@ -97,7 +97,11 @@ const failedOr = (end: PortRead<RunEnd>, otherwise: InputFate): PortRead<InputFa
 }
 
 /** The fate of the starting input: absent for no such input or tenant, unknown when it cannot be read now. */
-async function startOf(calls: SessionCalls, tenant: TenantId, dispatch: Started): Promise<Start> {
+export async function startOf(
+  calls: SessionCalls,
+  tenant: TenantId,
+  dispatch: Started,
+): Promise<Start> {
   const legal = legalTenantOf(tenant)
   if (legal === undefined) return 'absent'
   const answer = await called(() =>

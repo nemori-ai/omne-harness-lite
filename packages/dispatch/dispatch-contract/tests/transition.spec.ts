@@ -19,6 +19,7 @@ const EVENTS: Readonly<Record<DispatchEvent['kind'], DispatchEvent>> = {
   'run-cancelled': { kind: 'run-cancelled', detail: 'cancelled by the person' },
   withdraw: { kind: 'withdraw', by: 'dispatcher' },
   'dispatcher-archived': { kind: 'dispatcher-archived' },
+  'start-still-not-known': { kind: 'start-still-not-known' },
 }
 
 /**
@@ -98,6 +99,14 @@ const TABLE: Readonly<Record<DispatchEvent['kind'], Readonly<Record<DispatchStat
     withdrawn: '.',
     'handed-off': '.',
   },
+  'start-still-not-known': {
+    accepted: '.',
+    started: '.',
+    reported: '.',
+    failed: '.',
+    withdrawn: '.',
+    'handed-off': '.',
+  },
 }
 
 const cells = Object.entries(TABLE).flatMap(([event, row]) =>
@@ -110,7 +119,7 @@ const cells = Object.entries(TABLE).flatMap(([event, row]) =>
 
 describe('the table of the specification, cell by cell', () => {
   it('has a cell for every event in every state', () => {
-    expect(cells).toHaveLength(9 * 6)
+    expect(cells).toHaveLength(10 * 6)
   })
 
   it.each(cells)('$event in $state: $cell', ({ event, state, cell }) => {
@@ -172,11 +181,46 @@ describe('what a change carries', () => {
     })
   })
 
-  it('a withdrawal asks the run to stop only when a run was started', () => {
-    expect(next('accepted', EVENTS.withdraw)).toMatchObject({ stop: 'not-needed', report: null })
+  it('a withdrawal asks the run to stop when a run was started, and leaves it open when that is not known', () => {
+    expect(next('accepted', EVENTS.withdraw)).toMatchObject({
+      stop: 'start-not-known',
+      delivery: null,
+    })
     expect(next('started', EVENTS.withdraw)).toMatchObject({ stop: 'requested', delivery: PENDING })
     expect(next('started', EVENTS['dispatcher-archived'])).toMatchObject({ stop: 'requested' })
-    expect(next('accepted', EVENTS['dispatcher-archived'])).toMatchObject({ stop: 'not-needed' })
+    expect(next('accepted', EVENTS['dispatcher-archived'])).toMatchObject({
+      stop: 'start-not-known',
+    })
+  })
+})
+
+describe('work taken back while it is not known whether its session was made (DP-04, DP-05)', () => {
+  const asked = () => {
+    const taken = transition(dispatchIn('accepted'), EVENTS.withdraw, T1)
+    if (taken.kind !== 'changed') throw new Error(taken.kind)
+    return taken.next
+  }
+
+  it('is stopped when its session is there, and has its outcome', () => {
+    expect(transition(asked(), EVENTS['session-created'], T1)).toMatchObject({
+      next: { state: 'withdrawn', stop: 'requested', delivery: PENDING },
+    })
+  })
+
+  it('has its outcome told once when it stays not known, and what is found out later does not tell it again', () => {
+    const told = transition(asked(), EVENTS['start-still-not-known'], T1)
+    if (told.kind !== 'changed') throw new Error(told.kind)
+    expect(told.next).toMatchObject({ stop: 'start-not-known', delivery: PENDING })
+    expect(transition(told.next, EVENTS['start-still-not-known'], T1).kind).toBe('unchanged')
+    const delivery = { kind: 'delivered', to: 'result' } as const
+    for (const event of [EVENTS['session-created'], EVENTS['session-failed']])
+      expect(transition({ ...told.next, delivery }, event, T1)).toMatchObject({
+        next: { delivery },
+      })
+  })
+
+  it('is never taken for stopped before that is known', () => {
+    expect(stopConfirmed(asked(), { done: [], stopped: [] }, T1)).toBeNull()
   })
 })
 
@@ -208,15 +252,25 @@ describe('a workflow stopped (C307, C308)', () => {
     },
   )
 
-  it('has its outcome at once when it is stopped before its session was made', () => {
-    expect(next('accepted', EVENTS.withdraw)).toMatchObject({
-      stop: 'not-needed',
-      interrupted: { by: 'dispatcher', nodes: NONE },
-      delivery: PENDING,
+  it('has its outcome once it is known that its session was never made', () => {
+    const known = (event: DispatchEvent) =>
+      transition(next('accepted', event), EVENTS['session-failed'], T1)
+    expect(known(EVENTS.withdraw)).toMatchObject({
+      next: {
+        stop: 'not-needed',
+        interrupted: { by: 'dispatcher', nodes: NONE },
+        delivery: PENDING,
+      },
     })
-    expect(next('accepted', EVENTS['dispatcher-archived'])).toMatchObject({
-      interrupted: { by: 'dispatcher-archived', nodes: NONE },
-      delivery: PENDING,
+    expect(known(EVENTS['dispatcher-archived'])).toMatchObject({
+      next: { interrupted: { by: 'dispatcher-archived', nodes: NONE }, delivery: PENDING },
+    })
+  })
+
+  it('still waits for its run when its session turns out to be there', () => {
+    const found = transition(next('accepted', EVENTS.withdraw), EVENTS['session-created'], T1)
+    expect(found).toMatchObject({
+      next: { stop: 'requested', interrupted: { nodes: null }, delivery: null },
     })
   })
 

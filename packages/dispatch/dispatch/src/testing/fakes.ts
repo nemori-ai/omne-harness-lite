@@ -85,6 +85,7 @@ export type FakeSessions = DispatchSessions &
     created: readonly Readonly<{ tenant: TenantId; creation: SessionToCreate }>[]
     sent: readonly Sent[]
     cancelled: readonly SessionRef[]
+    asked: readonly SessionRef[]
     /** The next creation answers this instead of creating. `unknown-created` creates and answers unknown. */
     createNext(answer: 'failed' | 'unknown' | 'unknown-created'): void
     holdCreations(): () => number
@@ -93,6 +94,7 @@ export type FakeSessions = DispatchSessions &
     counts(): Readonly<{ sends: number }>
     /** Where the starting input of a created session is. */
     fate(session: SessionRef, fate: InputFate): void
+    makingKnown(on: boolean): void
     cancelAnswers(answer: CancelAnswer['kind']): void
     readable(on: boolean, only?: 'rows' | 'models' | 'places'): void
     choose(tenant: TenantId, session: SessionRef, selection: ModelSelection | null): void
@@ -108,6 +110,9 @@ export function fakeSessions(): FakeSessions {
   const created: { tenant: TenantId; creation: SessionToCreate }[] = []
   const sent: Sent[] = []
   const cancelled: SessionRef[] = []
+  const asked: SessionRef[] = []
+  const taken = new Set<SessionRef>()
+  let isMadeKnown = true
   let nextCreate: 'failed' | 'unknown' | 'unknown-created' | null = null
   let hold: (() => Promise<void>) | null = null
   let nextSend: 'unknown' | 'unknown-sent' | 'refused' | null = null
@@ -131,7 +136,9 @@ export function fakeSessions(): FakeSessions {
   }
 
   function make(tenant: TenantId, creation: SessionToCreate): void {
-    const known = created.some(item => item.creation.session === creation.session)
+    const known =
+      taken.has(creation.session) ||
+      created.some(item => item.creation.session === creation.session)
     if (known) return
     created.push({ tenant, creation })
     seat(tenant, {
@@ -152,6 +159,8 @@ export function fakeSessions(): FakeSessions {
     created,
     sent,
     cancelled,
+    asked,
+    makingKnown: on => void (isMadeKnown = on),
     createNext: answer => void (nextCreate = answer),
     sendNext: answer => void (nextSend = answer),
     counts: () => ({ ...counted }),
@@ -195,6 +204,13 @@ export function fakeSessions(): FakeSessions {
       if (answer === 'unknown') return { kind: 'unknown' }
       make(tenant, creation)
       return answer === 'unknown-created' ? { kind: 'unknown' } : { kind: 'created' }
+    },
+    async wasMade(_tenant, { session }) {
+      asked.push(session)
+      if (!isMadeKnown) return 'unknown'
+      if (created.some(({ creation }) => creation.session === session)) return 'made'
+      taken.add(session)
+      return 'never'
     },
     startFate: async (_tenant, { session }) =>
       read('fates', fates.get(session) ?? { kind: 'absent' }),

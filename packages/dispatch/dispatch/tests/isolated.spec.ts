@@ -353,6 +353,36 @@ describe('work in copies that is taken back (DP-21)', () => {
   })
 })
 
+describe('work in copies taken back when nobody heard whether its session was made (DP-21)', () => {
+  it('keeps the copies while that is not known, and tells what had come into the source once the session stopped', async () => {
+    const w = isolated()
+    w.sessions.createNext('unknown-created')
+    const dispatch = await w.begun()
+    w.isolation.lands(landing('stopped', 'cart.ts overlaps'))
+    w.sessions.makingKnown(false)
+    await w.registry.withdraw(w.ctx(), dispatch.id)
+    await w.pass()
+    expect([w.isolation.dropped, w.waits.handed]).toEqual([[], []])
+    w.sessions.makingKnown(true)
+    await w.pass()
+    expect(w.sessions.cancelled).toEqual([dispatch.session])
+    expect(w.waits.answers.get(dispatch.call)).toMatchObject({
+      stop: 'confirmed',
+      landing: { kind: 'stopped', reason: 'cart.ts overlaps' },
+    })
+    expect(w.isolation.dropped).toEqual([])
+  })
+
+  it('discards them once it is known that no session was ever made', async () => {
+    const w = isolated()
+    w.sessions.createNext('unknown')
+    const dispatch = await w.begun()
+    await w.registry.withdraw(w.ctx(), dispatch.id)
+    expect(w.isolation.dropped).toEqual([dispatch.session])
+    expect(await read(w, dispatch.id)).toMatchObject({ stop: 'not-needed', landing: null })
+  })
+})
+
 describe('a dispatch in copies, read (DP-18)', () => {
   it('tells how the changes stand at this moment, also after it ended, or that it cannot be read', async () => {
     const w = isolated()

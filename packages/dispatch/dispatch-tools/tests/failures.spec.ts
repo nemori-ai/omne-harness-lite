@@ -474,6 +474,26 @@ describe('what the model reads of a dispatch that ended without a report', () =>
     )
   })
 
+  it('does not say that a session is there, or that nothing was done, where that is not known', async () => {
+    expect(await ended({ state: 'withdrawn', stop: 'not-needed' })).toBe(
+      `Agents dispatch: the dispatch ${ID} was taken back before its session was made. Nothing of the work was done.`,
+    )
+    const open = `the dispatch ${ID} was taken back, and it is not known whether its session was made before: asked for ten minutes, it could not be told. It is asked further, and the session is stopped if it is there. Do not take it that nothing was done: read how it stands with Agents show of ${ID}.`
+    expect(await ended({ state: 'withdrawn', stop: 'start-not-known' })).toBe(
+      `Agents dispatch: ${open}`,
+    )
+    const interrupted = { by: 'dispatcher', nodes: null } as const
+    const run = dispatchOf({
+      mode: 'workflow',
+      state: 'withdrawn',
+      stop: 'start-not-known',
+      interrupted,
+    })
+    expect(await resumed(runExecutor, 'DynamicWorkflow run', answer(run))).toBe(
+      `DynamicWorkflow run: ${open}`,
+    )
+  })
+
   it.each([
     ['call-stopped', 'a stop of the call that started it'],
     ['dispatcher', 'the session that started it'],

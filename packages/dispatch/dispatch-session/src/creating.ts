@@ -1,4 +1,9 @@
-import type { CreateAnswer, DispatchSessions, SessionToCreate } from '@omne-harness/dispatch'
+import type {
+  CreateAnswer,
+  DispatchSessions,
+  MadeAnswer,
+  SessionToCreate,
+} from '@omne-harness/dispatch'
 import type { DispatchId, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { TenantId as LegalTenant } from '@omne-harness/legal-identity'
@@ -14,6 +19,7 @@ import {
   type SessionFailure,
   type SessionPlace,
 } from '@omne-harness/session-contract'
+import { startOf } from './following.ts'
 import { instructionText, reminderInput } from './inputs.ts'
 import type { CreationOfDispatch, SessionCalls } from './ports.ts'
 import { identitiesOf, legalTenantOf } from './sources.ts'
@@ -81,9 +87,21 @@ function placeFor({ place, isolation }: SessionToCreate['dispatch']): string | n
   return isolation.copies.kind === 'laid' ? isolation.copies.place : null
 }
 
+function withoutWork(
+  { agent, mode, dispatcher, id }: SessionToCreate['dispatch'],
+  place: SessionPlace,
+): CreationOfDispatch {
+  const [other, basis] = [sessionId(dispatcher), BASIS(id)]
+  const standing =
+    mode === 'handoff'
+      ? ({ relation: { kind: 'handoff', origin: other, basis }, attendance: 'attended' } as const)
+      : ({ relation: { kind: 'child', parent: other, basis }, attendance: 'unattended' } as const)
+  return { agent, place, modes: null, standing: { ...standing, initial: null } }
+}
+
 export function createCreating(
   calls: SessionCalls,
-): Pick<DispatchSessions, 'sessionOf' | 'placeOf' | 'create'> {
+): Pick<DispatchSessions, 'sessionOf' | 'placeOf' | 'create' | 'wasMade'> {
   async function creationOf(
     tenant: LegalTenant,
     { dispatch, permission }: SessionToCreate,
@@ -174,6 +192,31 @@ export function createCreating(
       return UNSETTLED.has(answer.failure.kind)
         ? { kind: 'unknown' }
         : { kind: 'failed', detail: detailOf(answer.failure) }
+    },
+
+    async wasMade(tenant, { session, dispatch }): Promise<MadeAnswer> {
+      const legal = legalTenantOf(tenant)
+      const place = parsePlace(placeFor(dispatch) ?? '')
+      if (legal === undefined || place === null) return 'never'
+      const started = { id: dispatch.id, session, mode: dispatch.mode }
+      const start = await startOf(calls, tenant, started)
+      if (start !== 'absent') return start === 'unknown' ? start : 'made'
+      const answer = await called(() =>
+        calls.create({
+          tenant: legal,
+          session: sessionId(session),
+          operation: identitiesOf(legal, 'instruction', dispatch.id).create,
+          creation: withoutWork(dispatch, place),
+        }),
+      )
+      if (answer === 'unknown') return answer
+      if ('ok' in answer) return 'never'
+      const { kind } = answer.failure
+      if (kind === 'denied' || UNSETTLED.has(kind)) return 'unknown'
+      if (!madeBefore(answer.failure)) return 'never'
+      const now = await startOf(calls, tenant, started)
+      if (now === 'absent') return 'never'
+      return now === 'unknown' ? now : 'made'
     },
   }
 }

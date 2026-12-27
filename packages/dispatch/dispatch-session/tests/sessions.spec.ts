@@ -15,7 +15,7 @@ import {
   loopGraphDigest,
 } from '@omne-harness/session-contract'
 import { testingWorkspace } from '@omne-harness/session-contract/testing'
-import { DISPATCH_SOURCES } from '../src/index.ts'
+import { DISPATCH_SOURCES, type Called } from '../src/index.ts'
 import {
   LEGAL_TENANT,
   MODES,
@@ -131,6 +131,82 @@ describe('the row of a session', () => {
     const second = world()
     second.script.modes = { kind: 'unavailable' }
     expect(await second.sessions.row(TENANT, PARENT)).toEqual({ kind: 'unavailable' })
+  })
+})
+
+describe('whether the session of a dispatch was ever made (DP-04)', () => {
+  const ask = (w: ReturnType<typeof world>, change: Partial<Dispatch> = {}) => {
+    const dispatch = dispatchOf(change)
+    const { session, input, create } = startOf(dispatch.id)
+    const asked = { session: session as unknown as SessionRef, dispatch }
+    return { input, create, wasMade: () => w.sessions.wasMade(TENANT, asked) }
+  }
+  const PENDING_INPUT = {
+    ok: { kind: 'pending', returnedFrom: null },
+  } as unknown as Called<InputFate>
+  const CONFLICT = { failure: { kind: 'conflict', operation: 'op' } } as unknown as Called<unknown>
+
+  it('is made when its starting input is there, and nothing is written', async () => {
+    const w = world()
+    const { input, wasMade } = ask(w)
+    w.script.fates.set(input, PENDING_INPUT)
+    expect(await wasMade()).toBe('made')
+    expect(w.made('create')).toEqual([])
+  })
+
+  it.each(['delegate', 'handoff'] as const)(
+    'where the input is not there, the operation that would make the %s is taken by a session with nothing to do',
+    async mode => {
+      const w = world()
+      const { create, wasMade } = ask(w, { mode })
+      expect(await wasMade()).toBe('never')
+      const kind = mode === 'handoff' ? 'handoff' : 'child'
+      expect(w.made('create')).toMatchObject([
+        {
+          operation: create,
+          creation: { modes: null, standing: { initial: null, relation: { kind } } },
+        },
+      ])
+    },
+  )
+
+  it('where the operation was taken meanwhile, the input tells which of the two it was', async () => {
+    const w = world()
+    const { input, wasMade } = ask(w)
+    w.script.create = CONFLICT
+    expect(await wasMade()).toBe('never')
+    const create = w.port.create
+    Object.assign(w.port, {
+      create: async (asked: Parameters<typeof create>[0]) => {
+        w.script.fates.set(input, PENDING_INPUT)
+        return create(asked)
+      },
+    })
+    expect(await wasMade()).toBe('made')
+  })
+
+  it.each<[string, Called<unknown> | Error, string]>([
+    ['is refused', { failure: { kind: 'archived' } }, 'never'],
+    [
+      'is not carried out now',
+      { failure: { kind: 'unavailable', owner: 'o', diagnostic: 'd' } },
+      'unknown',
+    ],
+    ['has no known result', 'unknown', 'unknown'],
+    ['is not allowed', { failure: { kind: 'denied', action: 'create' } }, 'unknown'],
+    ['fails', new Error('down'), 'unknown'],
+  ])('when that creation %s', async (_name, answer, said) => {
+    const w = world()
+    w.script.create = answer
+    expect(await ask(w).wasMade()).toBe(said)
+  })
+
+  it('is not known while the input cannot be read, and then nothing is written', async () => {
+    const w = world()
+    const { input, wasMade } = ask(w)
+    w.script.fates.set(input, new Error('down'))
+    expect(await wasMade()).toBe('unknown')
+    expect(w.made('create')).toEqual([])
   })
 })
 

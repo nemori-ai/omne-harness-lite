@@ -142,7 +142,7 @@ export type ModelSelection = z.infer<typeof modelSelectionSchema>
 export const noticeSchema = z.enum(['pending', 'taken', 'refused'])
 export type Notice = z.infer<typeof noticeSchema>
 
-export const stopSchema = z.enum(['not-needed', 'requested', 'confirmed'])
+export const stopSchema = z.enum(['start-not-known', 'not-needed', 'requested', 'confirmed'])
 export type Stop = z.infer<typeof stopSchema>
 
 export const interrupterSchema = z.enum([
@@ -200,5 +200,7 @@ export const dispatchSchema = z
 export type Dispatch = z.infer<typeof dispatchSchema>
 
 export const OPEN_STATES: readonly DispatchState[] = ['accepted', 'started']
+export const stopDue = ({ stop }: Pick<Dispatch, 'stop'>): boolean =>
+  stop === 'requested' || stop === 'start-not-known'
 export const isOpen = (dispatch: Pick<Dispatch, 'state'>): boolean =>
   OPEN_STATES.includes(dispatch.state)

@@ -86,8 +86,8 @@ describe('the wait contract of the report of a dispatch', () => {
     ],
     [
       'a withdrawal',
-      { ...accepted, state: 'withdrawn' },
-      { state: 'withdrawn', report: null, failure: null },
+      { ...accepted, state: 'withdrawn', stop: 'start-not-known' },
+      { state: 'withdrawn', report: null, failure: null, stop: 'start-not-known' },
     ],
     [
       'a handed-off session',
@@ -103,6 +103,7 @@ describe('the wait contract of the report of a dispatch', () => {
         session: accepted.session,
         expectation: 'three lines',
         shaped: false,
+        stop: null,
         interrupted: null,
         copies: null,
         ...shown,
@@ -228,6 +229,7 @@ describe('the wait contract of the report of a dispatch', () => {
       'report',
       'failure',
       'expectation',
+      'stop',
       'interrupted',
       'copies',
     ])
@@ -250,6 +252,7 @@ describe('the wait contract of the report of a dispatch', () => {
       { expectation: { kind: 'number', lexeme: '3' } as JsonValue },
     ],
     ['a member the response does not have', { more: text('x') }],
+    ['a stop there is not', { stop: text('maybe') }],
     ['a shaped mark that is not a boolean', { shaped: text('yes') }],
     ['an interruption that names no nodes', { interrupted: object({ by: text('carrier') }) }],
   ])('does not take %s as a response', async (_name, change) => {
@@ -261,6 +264,7 @@ describe('the wait contract of the report of a dispatch', () => {
       failure: { kind: 'null' } as JsonValue,
       expectation: { kind: 'null' } as JsonValue,
       shaped: flag(false),
+      stop: { kind: 'null' } as JsonValue,
       interrupted: { kind: 'null' } as JsonValue,
       copies: { kind: 'null' } as JsonValue,
     }

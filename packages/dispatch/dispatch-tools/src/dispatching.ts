@@ -46,6 +46,7 @@ const responseSchema = z.strictObject({
   failure: z.strictObject({ cause: z.string(), detail: z.string() }).nullable(),
   expectation: z.string().nullable(),
   shaped: z.boolean(),
+  stop: z.string().nullable(),
   interrupted: z
     .strictObject({ by: z.string(), done: z.array(z.string()), stopped: z.array(z.string()) })
     .nullable(),
@@ -96,6 +97,16 @@ function unreportedText({ dispatch, session, state, failure, copies }: Ended): s
   return `the dispatch ${dispatch} ended without a report: ${end}. What it did until then stands, and its session ${session} still exists. ${next}${kept}`
 }
 
+/** What was taken back before its session was known to be there. */
+function unstartedText({ dispatch, stop }: Ended): string | null {
+  const taken = `the dispatch ${dispatch} was taken back`
+  if (stop === 'not-needed')
+    return `${taken} before its session was made. Nothing of the work was done.`
+  if (stop === 'start-not-known')
+    return `${taken}, and it is not known whether its session was made before: asked for ten minutes, it could not be told. It is asked further, and the session is stopped if it is there. Do not take it that nothing was done: read how it stands with Agents show of ${dispatch}.`
+  return null
+}
+
 const encoder = new TextEncoder()
 const ORIGINS = {
   report: 'what the dispatched agent handed back',
@@ -140,7 +151,9 @@ function resultOf(command: CommandRef, outcome: Ended) {
       ...copiesOf(outcome),
       expectation: outcome.expectation,
     })
-  const end = interrupted === null ? unreportedText(outcome) : interruptedText(outcome, interrupted)
+  const end =
+    unstartedText(outcome) ??
+    (interrupted === null ? unreportedText(outcome) : interruptedText(outcome, interrupted))
   return fail({ kind: 'reported' as const, text: `${subjectOf(command)}: ${end}` })
 }
 
