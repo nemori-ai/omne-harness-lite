@@ -244,7 +244,7 @@ function withProgramLimits(
   return { ops: ops.map(op => (op.id === 'tool-host' ? { ...op, config: given(op.config) } : op)) }
 }
 
-function withToolsAttempt(layer: unknown, attemptMs: number | undefined): unknown {
+export function withToolsAttempt(layer: unknown, attemptMs: number | undefined): unknown {
   if (attemptMs === undefined) return layer
   const { ops } = layer as { ops: Readonly<{ id: string; config?: { tools?: object } }>[] }
   return {
