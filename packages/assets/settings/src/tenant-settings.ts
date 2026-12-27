@@ -461,6 +461,10 @@ async function ownedViews(
   })
 }
 
+/** An item given up is told of only to whom it matters: a tenant that had set it. */
+const isTold = (view: SettingsTargetView, item: SettingItem): boolean =>
+  item.presentation.retired === undefined || ownValueOf(view, item.id)?.kind === 'value'
+
 function entriesOf(
   owned: readonly Readonly<{ owner: SettingOwner; view: SettingsTargetView }>[],
 ): Entry[] | undefined {
@@ -471,10 +475,7 @@ function entriesOf(
     for (const item of view.definition.items) {
       const resolution = evaluated.entries.find(value => value.itemId === item.id)
       if (resolution === undefined) return undefined
-      // An item given up is told of only to whom it matters: a tenant that had set it.
-      const set = ownValueOf(view, item.id)?.kind === 'value'
-      if (item.presentation.retired !== undefined && !set) continue
-      found.push({ owner, view, item, resolution })
+      if (isTold(view, item)) found.push({ owner, view, item, resolution })
     }
   }
   return found.sort((a, b) => {

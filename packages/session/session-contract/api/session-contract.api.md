@@ -113,7 +113,7 @@
 - `FreezeVerdict` · `values.d.ts`
 - `GoingOn` · `segment.d.ts`
 - `GuardCommand` · `ports.d.ts`
-- `HANDOFF_LIMIT` · `handoff-limit.d.ts`
+- `HANDOFF_LIMIT` · `handoff-count.d.ts`
 - `HandoffBaton` · `values.d.ts`
 - `HeardChange` · `others-changes.d.ts`
 - `HeardFile` · `others-changes.d.ts`
@@ -494,7 +494,7 @@
 - `forkPointText` · `fork.d.ts`
 - `forkRowOf` · `fork-settled.d.ts`
 - `handedGraphProblem` · `loop-selection.d.ts`
-- `handoffsSoFar` · `handoff-limit.d.ts`
+- `handoffsSoFar` · `handoff-count.d.ts`
 - `handsOff` · `segment.d.ts`
 - `heardPlaceOf` · `others-changes.d.ts`
 - `heldBack` · `intake.d.ts`
@@ -3091,6 +3091,17 @@ export declare function validateInterpretationEntry(snapshot: WorkSnapshot, entr
 export declare function validateReplayHistory(snapshot: WorkSnapshot, entries: readonly SessionEntry[], rows: readonly HistoryEntry[], reads?: SessionHistoryReads): ReadonlyMap<string, RunId>;
 ```
 
+## 声明文件 `handoff-count.d.ts`
+
+```ts
+import type { WorkSnapshot } from './values.ts';
+export declare const HANDOFF_LIMIT = 5;
+type Counted = Pick<WorkSnapshot, 'segment'>;
+export declare const handoffsSoFar: (snapshot: Counted) => number;
+export declare const handedOffEnough: (snapshot: Counted) => boolean;
+export {};
+```
+
 ## 声明文件 `handoff-limit.d.ts`
 
 ```ts
@@ -3098,8 +3109,6 @@ import { mayHandOff } from './compaction-request.ts';
 import type { Decision } from './judgments.ts';
 import type { SessionCommand } from './ports.ts';
 import type { WorkSnapshot } from './values.ts';
-export declare const HANDOFF_LIMIT = 5;
-export declare const handoffsSoFar: (snapshot: Pick<WorkSnapshot, 'segment'>) => number;
 export declare const atHandoffLimit: (snapshot: Parameters<typeof mayHandOff>[0] & Pick<WorkSnapshot, 'segment'>) => boolean;
 export declare function decideHandoffLimit(snapshot: WorkSnapshot, { input }: Extract<SessionCommand, {
     kind: 'noteHandoffLimit';
@@ -3326,7 +3335,8 @@ export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldO
 export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts';
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
 export { settingItem, threadSetting, type SettingName } from './session-settings.ts';
-export { HANDOFF_LIMIT, atHandoffLimit, handoffsSoFar } from './handoff-limit.ts';
+export { atHandoffLimit } from './handoff-limit.ts';
+export { HANDOFF_LIMIT, handoffsSoFar } from './handoff-count.ts';
 export { segmentOf, inSegment, handsOff, NO_SUCH_SEGMENT, segmentRefusal } from './segment.ts';
 export type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts';
 export { isGoesOnInput } from './changeover.ts';
@@ -5372,8 +5382,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:797fd7b9b1c3714c2f855ac37d99bf2a523fc8ccbd2f71782364fdb9661dddbb";
-export declare const SESSION_RELEASE_DIGEST = "sha256:797fd7b9b1c3714c2f855ac37d99bf2a523fc8ccbd2f71782364fdb9661dddbb";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:fa724e780b947b4aae11da60f2718f23c7389573bf32ede925239fa18455a7d5";
+export declare const SESSION_RELEASE_DIGEST = "sha256:fa724e780b947b4aae11da60f2718f23c7389573bf32ede925239fa18455a7d5";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

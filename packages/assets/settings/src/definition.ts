@@ -95,8 +95,9 @@ function standingHolds({ presentation, category, ...item }: SettingItem): boolea
   return category !== 'governance' && item.default.kind === 'value'
 }
 
-const openToSessions = ({ sensitivity, category, merge }: SettingItem): boolean =>
-  sensitivity === 'ordinary' && category === 'preference' && merge === 'override'
+const openLayers = ({ perSession, sensitivity, category, merge }: SettingItem): boolean =>
+  perSession !== true ||
+  (sensitivity === 'ordinary' && category === 'preference' && merge === 'override')
 
 function semanticMetadata(item: SettingItem): boolean {
   const schema = item.valueSchema
@@ -123,7 +124,7 @@ export function defineSettings(input: unknown): SettingsDefinitionResult {
     const validate = valueValidator(item)
     if (
       !semanticMetadata(item) ||
-      (item.perSession === true && !openToSessions(item)) ||
+      !openLayers(item) ||
       !standingHolds(item) ||
       !validate ||
       (item.default.kind === 'value' && !validate(item.default.value))
