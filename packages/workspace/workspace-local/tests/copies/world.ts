@@ -23,6 +23,7 @@ import {
   createInstances,
   createLandings,
   createManagementTypes,
+  withCopyNews,
   type CopiesDependencies,
   type LandingDeps,
 } from '@omne-harness/workspace'
@@ -115,7 +116,7 @@ const nobody: SessionOfLine = async () => ({
 export async function world({ permits, session = nobody, ...over }: Over = {}) {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'workspace-copies-')))
   const clock = { now: 1_000 }
-  const store = createInProcessStore()
+  const { store, news } = withCopyNews(createInProcessStore())
   const types = createManagementTypes()
   types.contribute(new DirectoryType())
   types.contribute(new GitType())
@@ -156,9 +157,14 @@ export async function world({ permits, session = nobody, ...over }: Over = {}) {
     store,
     types,
     minting,
+    news,
     node: 'node-1',
     copies,
     contents: disk.contents,
+    changes: {
+      record: (...told) => changes.record(...told),
+      missed: (...told) => changes.missed(...told),
+    },
     directories: localCopyDirectories,
     processes: { anyBelow: async at => busy.get(at) ?? 'none' },
     uses: { isInUse: async ({ line: of }) => inUse.has(of) },
@@ -178,13 +184,13 @@ export async function world({ permits, session = nobody, ...over }: Over = {}) {
     return answer.value
   }
 
-  const news = createFileNews((instance, after) =>
+  const fileNews = createFileNews((instance, after) =>
     store.changes({ instance, after: after ?? 0, limit: 30, atMs: clock.now }),
   )
   const changes = createFileChanges<string>({
     instances: createInstances(deps),
     store,
-    news,
+    news: fileNews,
     contents: disk.contents,
     now: () => clock.now,
     keepMs: async () => 1_000_000,
@@ -195,8 +201,6 @@ export async function world({ permits, session = nobody, ...over }: Over = {}) {
   const landings = (instead: Partial<LandingDeps> = {}) =>
     createLandings({
       ...deps,
-      contents: disk.contents,
-      changes,
       permits: permits ?? { mayWrite: async () => ({ kind: 'allowed' }) },
       ...instead,
     })

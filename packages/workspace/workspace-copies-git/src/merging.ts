@@ -1,3 +1,4 @@
+import { because } from '@omne-harness/workspace-contract'
 import type {
   ChangedLines,
   CheckpointId,
@@ -229,7 +230,7 @@ export async function compose(
   }
   const put = await fewAtOnce(files, async file => {
     if (file.path.split('/').some(part => part === '..' || part.toLowerCase() === '.git'))
-      throw unsupported(`no name for a file of a checkpoint: ${file.path}`)
+      throw unsupported(because('not-a-place', file.path))
     if (file.kind === 'as-in')
       return { path: file.path, state: states.get(file.checkpoint)!.get(file.path) ?? null }
     if (file.kind === 'state') return { path: file.path, state: file.state }

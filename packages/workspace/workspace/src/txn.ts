@@ -99,6 +99,7 @@ export interface WorkspaceTxn extends CopyTxn {
   /** The active instance at this position, whatever workspace it belongs to. */
   occupant(node: string, occupancy: string): InstanceRecord | null
   insertInstance(record: InstanceRecord): void
+  placeInstance(instance: string, at: Pick<InstanceRecord, 'occupancy' | 'material'>): void
   setInstanceState(instance: string, state: InstanceRecord['state']): void
   dissociateInstances(workspace: string): void
 

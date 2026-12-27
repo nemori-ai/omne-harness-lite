@@ -95,6 +95,7 @@ export function createInProcessStore(): InProcessStore {
     landing: landing => read('landing', landing),
     keptOver: (atMs, limit) => read('kept-over', String(atMs), String(limit)),
     landingsDue: (atMs, limit) => read('landings-due', String(atMs), String(limit)),
+    landingsSorted: (tenant, line) => read('landings-sorted', tenant, line),
     tellingsOwed: limit => read('tellings-owed', String(limit)),
     changes: ({ instance, after, limit, atMs }) =>
       read('changes', instance, String(after), String(limit), String(atMs)),

@@ -8,7 +8,7 @@ import type {
 } from '@omne-harness/workspace-contract'
 import { dyingAt } from './lines.ts'
 import { smallShop, withLine, type SmallShop } from './small-shop.ts'
-import { ALICE, filesOf, op, put, TERMS, type World } from './world.ts'
+import { ALICE, filesOf, line, op, put, TERMS, type World } from './world.ts'
 
 let here: World
 let lines: SmallShop['lines']
@@ -134,8 +134,12 @@ describe('a landing with a check', () => {
     expect(endOf(await lines.land('fee', at))).toMatchObject({
       rework: { kind: 'unchecked', reason: 'timed out' },
     })
-    expect(endOf(await lines.land('fee', at, undefined, why))).toMatchObject({ kind: 'landed' })
+    expect(
+      endOf(await lines.land('fee', at, undefined, { kind: 'unchecked', reason: why })),
+    ).toMatchObject({ kind: 'landed' })
     expect(await shop.landings()).toMatchObject([{ checked: { kind: 'unchecked', reason: why } }])
+    await put(fee.directory, { 'src/cart.ts': withLine(2, 'fee again') })
+    expect(endOf(await lines.land('fee', at))).toMatchObject({ rework: { kind: 'unchecked' } })
   })
 
   it('is checked again when something wrote in the copy meanwhile, and goes back the second time', async () => {
@@ -295,5 +299,32 @@ it('wakes whoever does the landings when a line says it is done, and answers it 
   expect((await lines.finish('fee', 'one')).copies[0]?.finished).toMatchObject({
     kind: 'waiting',
     ahead: 0,
+  })
+})
+
+describe('a copy whose agent puts its landing off', () => {
+  const putOff = { kind: 'put-off', reason: 'waits for the interface' } as const
+  const stands = async () => {
+    const now = await here.service.stands(ALICE, line('fee'))
+    return now.kind === 'read' ? now.copies.map(({ putOff: why }) => why) : now
+  }
+  beforeEach(() => put(fee.directory, FEE))
+
+  it('keeps every byte out of the source for that round alone, and says why', async () => {
+    const before = await filesOf(root)
+    expect(await lines.land('fee', at, undefined, putOff)).toEqual(putOff)
+    expect(await filesOf(root)).toEqual(before)
+    expect(await stands()).toEqual([putOff.reason])
+    expect(await here.service.look(ALICE, fee.copy)).toMatchObject({
+      copy: { stage: { kind: 'open', notYet: putOff.reason } },
+    })
+    expect(endOf(await lines.land('fee', at))).toMatchObject({ kind: 'landed' })
+    expect(await stands()).toEqual([null])
+    expect(await filesOf(root)).toMatchObject(FEE)
+  })
+
+  it('has nothing to put off once its copy is discarded', async () => {
+    await here.service.discard(ALICE, fee.copy)
+    expect(await here.service.say(ALICE, line('fee'), { ...putOff, run: 'one' })).toBe('no-copy')
   })
 })

@@ -53,11 +53,14 @@ export function standingOf(relation: Relation | null): Standing {
 /** The instance a piece of work chose and its version then. Only a verification makes one. */
 export type Attachment = Readonly<{ instance: InstanceId; basis: LoadBasis }>
 
+/** One that is not closed, where that keeps something from being done. `name`: null where it is the work of another tenant. */
+export type CopyInTheWay = Readonly<{ copy: InstanceId; name: string | null }>
+
 /** `unknown`: ask about the operation, do not repeat it. `not-permitted` never says what exists. */
 export type Answer<T> =
   | Readonly<{ kind: 'done'; value: T; changed: boolean }>
   | Readonly<{ kind: 'not-permitted' }>
-  | Readonly<{ kind: 'not-performed'; reason: Reason }>
+  | Readonly<{ kind: 'not-performed'; reason: Reason; copies?: readonly CopyInTheWay[] }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
   | Readonly<{ kind: 'unknown'; operation: OperationId }>
   | Readonly<{ kind: 'conflict' }>
@@ -79,9 +82,11 @@ export type InstanceAvailability =
   | Readonly<{ kind: 'unavailable'; reason: Reason }>
   | Readonly<{ kind: 'unknown'; diagnostic: string }>
 
+/** `copyOf`: the instance it is a copy of; null for one that is none. */
 export type InstanceView = Readonly<{
   instance: InstanceId
   address: string
+  copyOf: InstanceId | null
   availability: InstanceAvailability
 }>
 
@@ -133,6 +138,10 @@ export type OperationKind =
   | 'copy'
   | 'land'
   | 'undo'
+  | 'sort-out'
+  | 'discard'
+  | 'bring-back'
+  | 'continue'
 
 export type Json =
   | null

@@ -19,7 +19,9 @@ import { peopleIn } from './people-files.ts'
 import { asideSince } from './put-aside.ts'
 import { asked, asTaken, broughtIn, named, whatCame, type Asked } from './rework.ts'
 import { countedFrom, mergedNow, namesIn, type Sides } from './merging-sides.ts'
+import { createEarly } from './early.ts'
 import { takeIn } from './taking-in.ts'
+import { tellOfTaking } from './telling.ts'
 import { between } from './trees.ts'
 import { copyCannotTake, stopComing } from './coming-again.ts'
 import type { Counted } from './remembered.ts'
@@ -37,6 +39,7 @@ const MORE: Looked = { kind: 'more' }
 /** The source goes into the copy, and what comes of it is seen there: what clashes or fails never is in the source. */
 export function createLooking(deps: LandingDeps, places: Places, commits: Commits) {
   const checking = createChecking({ ...deps, places, commits })
+  const early = createEarly(deps, places)
 
   /** Before the copy is counted from there: if the landing ends after that, what was put aside still has to come from the copy. */
   async function noteBase(landing: Landing, base: CheckpointId): Promise<void> {
@@ -59,6 +62,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
 
   async function take(landing: WithCopy, taking: Taking): Promise<Looked> {
     const { base, left } = await takeIn(deps, landing, taking)
+    await tellOfTaking(deps, landing, taking)
     if (taking.rework !== null) {
       const brought = await between(landing.checkpoints, taking.left, taking.into)
       const paths = new Set(left.map(({ path }) => path))
@@ -85,7 +89,11 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
       const rework = { kind: 'markers-left', files: named(marked) } as const
       return sendBack(landing, people, asked(rework, into))
     }
-    await expectWritable(deps, landing, { seen: from, into }, files)
+    const { origin } = copy
+    const at = { tenant: landing.source.root.tenant, line: origin.line, source: landing.source.at }
+    await expectWritable(deps, landing, { seen: from, into }, files, paths =>
+      deps.permits.mayWrite({ ...at, paths }),
+    )
     const recordedAtMs = before?.recordedAtMs ?? deps.now()
     // Of another landing, whatever the clock says: nothing of this one is written yet.
     const lookedAt = before?.lookedAt ?? (await asideAt(landing, paths, recordedAtMs))
@@ -134,6 +142,11 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     const { ask, checkpoints } = landing
     if (ask.check?.end === null && deps.now() < ask.check.untilMs)
       return { kind: 'waiting', untilMs: ask.check.untilMs }
+    const { taking } = landing.copy.more
+    if (taking !== null) {
+      await early.goOn(landing.copy, taking)
+      return MORE
+    }
     if (ask.taking !== null) return take(landing, ask.taking)
     await expectBranch(landing)
     const {

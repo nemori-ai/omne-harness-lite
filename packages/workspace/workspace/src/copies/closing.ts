@@ -1,4 +1,5 @@
-import type { CopyWhy, InstanceId } from '@omne-harness/workspace-contract'
+import { because } from '@omne-harness/workspace-contract'
+import type { CopyWhy, InstanceId, OperationId } from '@omne-harness/workspace-contract'
 import type { CopyRecord } from '../copy-txn.ts'
 import type { CloseCopyResult } from '../transactions/copies.ts'
 import type { CopyDeps } from './dependencies.ts'
@@ -29,6 +30,7 @@ export type CopyClosing = Readonly<{
       why: CopyWhy
       keepMs: number
       asOf: CopyRecord | null
+      operation?: OperationId
     }>,
   ): Promise<CloseCopyResult>
   clear(record: CopyRecord): Promise<'cleared' | 'owed'>
@@ -49,6 +51,7 @@ export function createClosing(deps: CopyDeps): CopyClosing {
     why,
     keepMs,
     asOf,
+    operation = undefined,
   }: Parameters<CopyClosing['close']>[0]): Promise<CloseCopyResult> {
     const record = asOf ?? readIn(await store.copy(copy))
     if (record === null) return { kind: 'not-permitted' }
@@ -64,6 +67,7 @@ export function createClosing(deps: CopyDeps): CopyClosing {
         keepMs,
         last: last?.checkpoint ?? null,
         asOfMs: asOf?.changedAtMs ?? null,
+        operation: operation ?? null,
         atMs: now(),
       }),
     )
@@ -81,6 +85,8 @@ export function createClosing(deps: CopyDeps): CopyClosing {
   async function clear(record: CopyRecord): Promise<'cleared' | 'owed'> {
     const { copy, workspace, directory, state, changedAtMs } = record
     if ((await deps.processes.anyBelow(directory)) !== 'none') return 'owed'
+    const going = committed(await store.onCopies('copy-going', { copy, atMs: now() }))
+    if (going.kind !== 'going') return going.kind === 'coming-back' ? 'owed' : 'cleared'
     const keptUntilMs = state.kind === 'closed' ? state.keptUntilMs : Number.POSITIVE_INFINITY
     const last = await lastOf(record, true).catch(error => {
       // Nobody can have it back any more, so nothing waits for what it had last.
@@ -162,7 +168,7 @@ export function createClosing(deps: CopyDeps): CopyClosing {
         await close({
           copy,
           tenant: origin.tenant,
-          why: { kind: 'not-built', reason: 'stopped' },
+          why: { kind: 'not-built', reason: because('stopped') },
           keepMs: 0,
           asOf: null,
         })

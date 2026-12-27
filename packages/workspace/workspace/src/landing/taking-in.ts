@@ -1,4 +1,5 @@
 import {
+  because,
   FILE_PAGES,
   pathBelow,
   type CannotWrite,
@@ -9,7 +10,7 @@ import {
 } from '@omne-harness/workspace-contract'
 import { Hindered, kept } from '../copies/trouble.ts'
 import type { Taking } from '../copy-txn.ts'
-import { recordCopy, type LandingDeps, type WithCopy } from './dependencies.ts'
+import { recordCopy, type InCopy, type LandingDeps } from './dependencies.ts'
 import { fileWriterIn, type FileCame } from './file-writing.ts'
 import { givingBack } from './given-back.ts'
 import { asideSince } from './put-aside.ts'
@@ -26,7 +27,7 @@ export type Taken = Readonly<{
 /** Writes into the copy what the source brought, whoever writes there meanwhile, and answers what the copy is counted from then. After a stop it is asked again and goes on. */
 export async function takeIn(
   { contents }: Pick<LandingDeps, 'contents'>,
-  landing: Omit<WithCopy, 'source'>,
+  landing: InCopy,
   taking: Taking,
 ): Promise<Taken> {
   const { checkpoints, inCopy, copy, line } = landing
@@ -54,8 +55,7 @@ export async function takeIn(
       await giveBack(file, answer.overwritten)
     if (answer.kind === 'cannot') left.set(file.path, answer.why)
     else if (answer.kind === 'no-room') left.set(file.path, 'file-system')
-    else if (answer.kind === 'gone')
-      throw new Hindered('never', 'the copy is not there any more', 'copy')
+    else if (answer.kind === 'gone') throw new Hindered('never', because('copy-gone'), 'copy')
     else if (answer.kind === 'away' || answer.kind === 'unknown')
       throw new Hindered('now', `${file.path} could not be written`, 'copy')
     return answer.kind

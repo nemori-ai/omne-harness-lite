@@ -1,3 +1,4 @@
+import { because } from '@omne-harness/workspace-contract'
 import {
   mkdir,
   readFile,
@@ -48,13 +49,13 @@ async function expectOurs(copiesDirectory: string, directory: string): Promise<v
   await mkdir(copiesDirectory, { recursive: true, mode: 0o700 })
   const way = relative(copiesDirectory, directory)
   if (way === '' || way.split(sep).includes('..') || isAbsolute(way))
-    throw unsupported(`not a place for a copy: ${directory}`)
+    throw unsupported(because('not-a-place', directory))
   const [root, parent] = await Promise.all([
     realpath(copiesDirectory),
     realpath(dirname(directory)).catch(missing),
   ])
   if (parent !== null && parent !== join(root, dirname(way)))
-    throw unsupported(`not a place for a copy: ${directory}`)
+    throw unsupported(because('not-a-place', directory))
 }
 
 /** Two names of the checkpoint may be one name here: one of the files would be written over the other. */
@@ -68,7 +69,7 @@ async function expectDistinct(
   for (const { path } of await treeEntries(repository, checkpoint)) {
     const folded = path.normalize('NFC').toLowerCase()
     const other = seen.get(folded)
-    if (other !== undefined) throw unsupported(`one name on this disk: ${other}, ${path}`)
+    if (other !== undefined) throw unsupported(because('same-name-on-disk', `${other}, ${path}`))
     seen.set(folded, path)
   }
 }
@@ -111,7 +112,7 @@ async function register(
   const head = await repository
     .theirs(of, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'])
     .catch(() => null)
-  if (head === null) throw unsupported('the repository has no commit yet')
+  if (head === null) throw unsupported(because('no-commit-yet'))
   const commit = head.stdout.toString('utf8').trim()
 
   const note = noteOf(repository, directory)

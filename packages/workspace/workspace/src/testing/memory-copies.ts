@@ -46,7 +46,13 @@ export function copyFactsIn(
       open().filter(
         ({ origin, workspace }) => origin.tenant === tenant && isRelated(workspace, tenant),
       ).length,
-    openCopiesIn: workspace => open().filter(record => record.workspace === workspace).length,
+    openCopiesIn: (workspace, askedBy) =>
+      open()
+        .filter(record => record.workspace === workspace)
+        .map(({ copy, origin }) => ({
+          copy,
+          name: origin.tenant === askedBy ? origin.name : null,
+        })),
     standing: source => facts.standings.get(source)?.standing ?? null,
     putStanding: (standing, dueMs) =>
       void facts.standings.set(standing.source, { standing, dueMs }),
@@ -54,13 +60,12 @@ export function copyFactsIn(
     putWork: work => void facts.works.set(work.source, work),
     endWork: source => void facts.works.delete(source),
     landing: landing => facts.landings.get(landing) ?? null,
-    undoingOf: landing =>
-      [...facts.landings.values()].find(({ undoes }) => undoes === landing) ?? null,
     latestLanding: source => landingsOf(facts, source)[0]?.position ?? 0,
     insertLanding: record => void facts.landings.set(record.landing, record),
     updateLanding: record => void facts.landings.set(record.landing, record),
     forgetLanding: landing => void facts.landings.delete(landing),
     forgetCopy: copy => void facts.copies.delete(copy),
+    telling: telling => facts.tellings.get(telling) ?? null,
     insertTelling: telling => void facts.tellings.set(telling.telling, telling),
     endTelling: telling => void facts.tellings.delete(telling),
   }
@@ -137,6 +142,13 @@ export function copyReads(
           nextMs: all.find(({ dueMs }) => dueMs > atMs)?.dueMs ?? null,
         }
       }),
+    landingsSorted: async (tenant, line) =>
+      read(() =>
+        [...now().landings.values()].filter(
+          ({ tenant: of, tangle }) =>
+            of === tenant && tangle?.sorting.kind === 'asked' && tangle.sorting.line === line,
+        ),
+      ),
     tellingsOwed: async limit =>
       read(() =>
         [...now().tellings.values()]

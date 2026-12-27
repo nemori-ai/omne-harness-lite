@@ -14,6 +14,7 @@ import {
   createSources,
   type ConventionsDependencies,
   createUpkeep,
+  withCopyNews,
   type CopiesDependencies,
   type FileChangesDependencies,
   type FileNewsFeed,
@@ -149,10 +150,22 @@ export function createWorkspaceLocalApplication<P>(
   })
   const writesHere = atHolder(writes)
   const copiesOf = ({ store: copies, permits, ...rest }: CopiesOptions) => {
-    const own = { ...deps, ...rest, copies, contents, now: clock.now, diagnose: options.diagnose }
+    const own = {
+      ...deps,
+      ...rest,
+      ...withCopyNews(store),
+      copies,
+      contents,
+      changes: fileChanges,
+      now: clock.now,
+      diagnose: options.diagnose,
+    }
     const service = createCopies<P>(own)
-    const landings = createLandings({ ...own, changes: fileChanges, permits })
-    return { service, upkeep: createUpkeep(own, { landings, closing: service }) }
+    const landings = createLandings({ ...own, permits })
+    return {
+      service,
+      upkeep: createUpkeep(own, { landings, closing: service, landed: service.landed }),
+    }
   }
   return {
     ...forgetting(names, { governance: createGovernance(deps), instances }),

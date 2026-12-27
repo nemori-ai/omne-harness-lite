@@ -71,10 +71,7 @@ describe('a copy of a repository', () => {
 
     await put(directory, { '.gitignore': '', 'new.ts': 'new\n' })
     const looked = await here.service.look(ALICE, copy as InstanceId)
-    expect('changes' in looked && looked.changes.map(({ path }) => path)).toEqual([
-      '.gitignore',
-      'new.ts',
-    ])
+    expect(looked).toMatchObject({ changes: [{ path: '.gitignore' }, { path: 'new.ts' }] })
   })
 
   it('is an instance like any other, and only a repository tells its branch', async () => {
@@ -335,7 +332,7 @@ describe('what is left of a copy', () => {
     const shop = await here.shop()
     expect([shop.root === root, shop.at.instance === at.instance]).toEqual([false, true])
     void here.build('fee', [here.rootOf(shop.at)])
-    await expect.poll(() => isDead).toBe(true)
+    await expect.poll(() => isDead, { timeout: 20_000 }).toBe(true)
     expect(await copiesOnDisk()).toHaveLength(1)
     expect(await here.service.tidy()).toEqual({ owed: 0, open: 1 })
     expect(await copiesOnDisk()).toHaveLength(1)

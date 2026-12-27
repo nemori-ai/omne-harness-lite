@@ -1,4 +1,5 @@
 import {
+  because,
   LOCAL_SETTINGS,
   readCopySettings,
   SHARED_SETTINGS,
@@ -51,7 +52,11 @@ export async function settingsIn(
     await checkpoints.read(checkpoint, SHARED_SETTINGS, WRITE_BOUNDS.contentBytes),
   )
   if (shared.kind === 'link' || shared.kind === 'too-large')
-    return { kind: 'unreadable', file: SHARED_SETTINGS, reason: shared.kind }
+    return {
+      kind: 'unreadable',
+      file: SHARED_SETTINGS,
+      reason: because('not-readable', shared.kind),
+    }
   return readCopySettings({
     shared: shared.kind === 'file' ? textOf(shared.bytes) : null,
     local: await localText(deps, of),

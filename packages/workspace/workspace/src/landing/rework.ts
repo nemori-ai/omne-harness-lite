@@ -60,8 +60,10 @@ async function landedAt(
     people = first.before
   }
   // Of another tenant it is told that somebody else was there, and no more.
-  const told = ({ tenant, landing, name }: LandingRecord): LandedThere =>
-    tenant === reader ? { kind: 'named', landing, name } : { kind: 'another-participant' }
+  const told = ({ tenant, landing, root, name }: LandingRecord): LandedThere =>
+    tenant === reader
+      ? { kind: 'named', landing: root ?? landing, name }
+      : { kind: 'another-participant' }
   return new Map([...by].map(([path, records]) => [path, [...records].map(told)]))
 }
 
@@ -75,19 +77,52 @@ export async function whatCame(
 ): Promise<Brought | null> {
   if (files.length === 0) return null
   const paths = files.map(({ path }) => path)
-  const landed = await landedAt(store, checkpoints, source, tenant, people, paths.slice(0, NAMED))
-  const by = new Map(
-    [...landed.values()]
-      .flat()
-      .map(each => [each.kind === 'named' ? `${each.landing}` : each.kind, each]),
-  )
-  return { files: named(paths), by: [...by.values()] }
+  const at = { source, tenant }
+  const by = await landedBy(store, checkpoints, at, people, paths.slice(0, NAMED))
+  return { files: named(paths), by }
+}
+
+/** The same of all these files together, each landing once. */
+export async function landedBy(
+  store: Pick<WorkspaceStore, 'landings'>,
+  checkpoints: Pick<Checkpoints, 'compare'>,
+  { source, tenant }: Pick<CopyOrigin, 'source' | 'tenant'>,
+  people: CheckpointId,
+  paths: readonly RelativePath[],
+): Promise<readonly LandedThere[]> {
+  const landed = await landedAt(store, checkpoints, source, tenant, people, paths)
+  const keyOf = (each: LandedThere) => (each.kind === 'named' ? `${each.landing}` : each.kind)
+  return [...new Map([...landed.values()].flat().map(each => [keyOf(each), each])).values()]
+}
+
+type ClashLooks = (path: RelativePath, kind: ClashKind) => Pick<ClashMet, 'putAside' | 'inCopy'>
+const OWN_ALONE: ClashLooks = () => ({ putAside: null, inCopy: 'own' })
+
+/** The clashes as they are told: which lines, and whose the other side is. */
+export async function clashesMet(
+  store: Pick<WorkspaceStore, 'landings'>,
+  checkpoints: Pick<Checkpoints, 'compare'>,
+  { source, tenant }: Pick<CopyOrigin, 'source' | 'tenant'>,
+  people: CheckpointId,
+  clashes: readonly FileClash[],
+  looks: ClashLooks = OWN_ALONE,
+): Promise<readonly ClashMet[]> {
+  const told = clashes.slice(0, CLASHES_TOLD)
+  const paths = told.map(({ path }) => path)
+  const landed = await landedAt(store, checkpoints, source, tenant, people, paths)
+  return told.map(({ path, kind, lines }) => ({
+    path,
+    kind,
+    lines: lines?.slice(0, LINES_TOLD) ?? null,
+    with: landed.get(path) ?? [],
+    ...looks(path, kind),
+  }))
 }
 
 export async function clashing(
   store: Pick<WorkspaceStore, 'landings'>,
   checkpoints: Pick<Checkpoints, 'compare'>,
-  { source, tenant }: Pick<CopyOrigin, 'source' | 'tenant'>,
+  origin: Pick<CopyOrigin, 'source' | 'tenant'>,
   sides: Readonly<{ left: CheckpointId; people: CheckpointId }>,
   met: Readonly<{
     clashes: readonly FileClash[]
@@ -99,18 +134,12 @@ export async function clashing(
   const inCopy = (path: RelativePath, kind: ClashKind): ClashMet['inCopy'] =>
     kind === 'same-lines' ? 'both' : met.backAgain.has(path) ? 'theirs' : 'own'
   const asideOf = new Map(met.aside.map(each => [each.path, each.kept]))
-  const told = met.clashes.slice(0, CLASHES_TOLD)
-  const paths = told.map(({ path }) => path)
-  const landed = await landedAt(store, checkpoints, source, tenant, sides.people, paths)
+  const looks: ClashLooks = (path, kind) => ({
+    putAside: asideOf.get(path) ?? null,
+    inCopy: inCopy(path, kind),
+  })
   const clashes: readonly ClashMet[] = [
-    ...told.map(({ path, kind, lines }) => ({
-      path,
-      kind,
-      lines: lines?.slice(0, LINES_TOLD) ?? null,
-      with: landed.get(path) ?? [],
-      putAside: asideOf.get(path) ?? null,
-      inCopy: inCopy(path, kind),
-    })),
+    ...(await clashesMet(store, checkpoints, origin, sides.people, met.clashes, looks)),
     ...met.apart.map(({ path, kept: putAside }) => ({
       path,
       kind: 'same-lines' as const,

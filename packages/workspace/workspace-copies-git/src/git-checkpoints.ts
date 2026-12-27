@@ -20,6 +20,7 @@ import {
   bytesIn as bytesOf,
   compare,
   contents,
+  commitsIn,
   isAfter,
   read,
   sizesOf,
@@ -127,6 +128,11 @@ export function createGitCheckpoints(options: GitCheckpointsOptions): CopyStore 
         ofStates(async repository => ({
           kind: 'told' as const,
           isAfter: await isAfter(repository, directory, commits),
+        })),
+      commitsIn: directory =>
+        ofStates(async repository => ({
+          kind: 'told' as const,
+          commits: await commitsIn(repository, directory),
         })),
       withLine: (checkpoint, beginning, paths) =>
         inIt(repository => withLine(repository, checkpoint, beginning, paths)),

@@ -52,3 +52,7 @@ export type ScriptName =
   | 'record-change'
   | 'note-unrecorded'
   | CopyScriptName
+
+/** As it is asked for, word for word: an index on an expression serves no other way to write it. */
+export const SORTING = "json_extract(record, '$.tangle.sorting.kind')"
+export const SORTING_LINE = "json_extract(record, '$.tangle.sorting.line')"

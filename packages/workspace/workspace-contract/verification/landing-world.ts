@@ -106,8 +106,17 @@ export const RULES = {
 export type Rules = typeof RULES
 
 /** The source after an undoing, or null where it does not come apart from what was done since. */
-export function undone(pairs: Pairs, rounds: readonly LandingRound[], now: Tree): Tree | null {
+export function undone(
+  pairs: Pairs,
+  rounds: readonly LandingRound[],
+  now: Tree,
+  isWrittenOver = false,
+): Tree | null {
   let tree = now
+  if (isWrittenOver)
+    return rounds.flat().reduce((all, file) => {
+      return { ...all, [sayPath(file.path)]: text(file.before) }
+    }, tree)
   for (const { base, to } of undoingOf(rounds))
     for (const [index, { path: at, after }] of base.entries()) {
       const [here, left] = [sayPath(at), text(to[index]!.after)]
@@ -121,6 +130,14 @@ export const brought = (rounds: readonly LandingRound[]): readonly string[] =>
   rounds.flatMap(round =>
     round.flatMap(({ before, after }) =>
       edits(text(after)).filter(id => !edits(text(before)).includes(id)),
+    ),
+  )
+
+/** What the rounds took out of the source. */
+export const tookOut = (rounds: readonly LandingRound[]): readonly string[] =>
+  rounds.flatMap(round =>
+    round.flatMap(({ before, after }) =>
+      edits(text(before)).filter(id => !edits(text(after)).includes(id)),
     ),
   )
 
@@ -144,6 +161,10 @@ export type Plan = Readonly<{
   stops: number
   landings: number
   goesBack?: boolean
+  /** What was undone is brought in again, by undoing the undoing. */
+  redoes?: true
+  redoWritesOver?: true
+  isHalfRecorded?: false
   rules?: Partial<Rules>
   isChecked?: false
   isCompared?: false
@@ -155,7 +176,7 @@ export type Plan = Readonly<{
 type Doing = Readonly<
   { at: 'look' | 'write' | 'wait'; work: LandingWork; into: Tree } & (
     | { kind: 'landing'; who: CopyName }
-    | { kind: 'undoing'; of: number }
+    | { kind: 'undoing'; of: number; isGivingBack?: true }
   )
 >
 type Landed = Readonly<{ of: number | null; rounds: readonly LandingRound[] }>
@@ -274,7 +295,7 @@ export function landingModel(plan: Plan) {
 
   function undo(world: World, of: number): World {
     const landed = world.log[of]
-    if (landed === undefined || landed.of !== null) return world
+    if (landed === undefined || (landed.of !== null && plan.redoes !== true)) return world
     if (world.doing !== null && (world.doing.kind === 'undoing' || isRecorded(world.doing)))
       return world
     const undoings = world.log.filter(each => each.of !== null)
@@ -309,8 +330,18 @@ export function landingModel(plan: Plan) {
   function settleUndoing(world: World, doing: Extract<Doing, { kind: 'undoing' }>): World {
     const { of, work } = doing
     const people = trees(at => rules.people(work, at, world.src[at]))
-    const into = undone(clashes, world.log[of]!.rounds, people)
-    if (into === null) return leaveHalf(world, doing)
+    const { rounds } = world.log[of]!
+    const isOver = plan.redoWritesOver === true && world.log[of]!.of !== null
+    const into = undone(clashes, rounds, people, isOver)
+    if (into === null) {
+      // What a person wrote in the very instant of the undoing is in the source again before it is left.
+      if (work.aside.length === 0) return leaveHalf(world, doing)
+      const given = rules.start(work, world.src, people, people)
+      return {
+        ...world,
+        doing: { ...doing, isGivingBack: true, at: 'write', into: people, work: given },
+      }
+    }
     return {
       ...world,
       undone: add(world.undone, brought(world.log[of]!.rounds)),
@@ -359,7 +390,10 @@ export function landingModel(plan: Plan) {
       ...world,
       doing: null,
       safe: add(world.safe, asideOf(doing.work)),
-      log: rounds.length > 0 ? [...world.log, { of, rounds }] : world.log,
+      log:
+        rounds.length > 0 && (of === null || plan.isHalfRecorded !== false)
+          ? [...world.log, { of, rounds }]
+          : world.log,
     }
   }
 
@@ -421,14 +455,24 @@ export function landingModel(plan: Plan) {
     const end = rules.end(doing.work)
     if (end.kind === 'writing') return world
     if (end.kind === 'again') return { ...world, doing: { ...doing, at: 'look', work: end.work } }
+    if (doing.kind === 'undoing' && doing.isGivingBack === true) {
+      const { isGivingBack: _done, ...rest } = doing
+      return { ...world, doing: { ...rest, at: 'look', work: { ...NO_WORK, rounds: end.rounds } } }
+    }
     if (doing.kind === 'undoing') {
       const next = {
         ...world,
         doing: null,
         log: [...world.log, { of: doing.of, rounds: end.rounds }],
       }
-      const left = brought(world.log[doing.of]!.rounds).some(id => all(world.src).includes(id))
-      return left ? breaks(next, 'an undoing left something') : next
+      const { of, rounds } = world.log[doing.of]!
+      const inSource = all(world.src)
+      if (brought(rounds).some(id => inSource.includes(id)))
+        return breaks(next, 'an undoing left something')
+      const isAll = tookOut(rounds).every(id => inSource.includes(id))
+      return of === null || isAll
+        ? next
+        : breaks(next, 'what was brought in again is not all there')
     }
     return {
       ...world,
@@ -476,6 +520,12 @@ export function landingModel(plan: Plan) {
     const isOnRecord = doing !== null && isRecorded(doing)
     if (!isOnRecord && inSource.some(id => agents.has(id) && !recorded.includes(id)))
       return 'a part is in the source and not on record'
+    const taken = tookOut([
+      ...log.flatMap(({ of, rounds }) => (of === null ? [] : rounds)),
+      ...(doing?.kind === 'undoing' ? rules.rounds(doing.work) : []),
+    ])
+    if (!isOnRecord && recorded.some(id => ![...inSource, ...taken, ...world.dropped].includes(id)))
+      return 'what an undoing took out is not on record'
     const aside = doing === null ? [] : asideOf(doing.work)
     if (world.kept.some(id => ![...inSource, ...aside, ...world.safe].includes(id)))
       return 'what was set aside is forgotten'

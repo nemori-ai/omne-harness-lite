@@ -1,5 +1,6 @@
 import {
   reason,
+  type CheckpointId,
   type CopyBuilding,
   type CopyNotBuilt,
   type CopySettings,
@@ -73,21 +74,21 @@ export function createLayingOut(deps: CopyDeps, closing: CopyClosing) {
     }
   }
 
-  /** From here on there is a record of it, so that whatever is made can be taken away again. */
-  async function layOut(
+  /** The files of a checkpoint as a working copy, and beside them what is in none. */
+  async function layFiles(
     told: BuildTold,
     place: Place,
-    record: CopyRecord,
+    { copy, workspace, directory, origin }: CopyRecord,
+    from: CheckpointId,
     settings: CopySettings,
-  ): Promise<readonly RelativePath[]> {
+  ) {
     const untilMs = now() + BUILD_WITHIN_MS
-    const checkpoints = copies.checkpointsOf(record.workspace)
-    const { directory, origin } = record
+    const checkpoints = copies.checkpointsOf(workspace)
     const source = place.root.root
-    kept(await checkpoints.hold(lineOf.copy(record.copy), [origin.start]))
+    kept(await checkpoints.hold(lineOf.copy(copy), [from]))
     told.building?.({ source: origin.source, at: 'laying-out' })
     const of = place.as === 'working-copy' ? source : null
-    const laid = kept(await checkpoints.lay({ checkpoint: origin.start, directory, of }))
+    const laid = kept(await checkpoints.lay({ checkpoint: from, directory, of }))
     if (laid.kind === 'occupied') throw new Hindered('now', 'the place for the copy is taken')
     expectWanted(told, untilMs)
     told.building?.({ source: origin.source, at: 'bringing' })
@@ -99,16 +100,25 @@ export function createLayingOut(deps: CopyDeps, closing: CopyClosing) {
     if ('refused' in recognised) throw new Hindered('never', recognised.refused)
     expectWanted(told, untilMs)
     const { material, occupancy } = recognised.ok
-    const {
-      copy,
-      origin: { tenant },
-    } = record
+    return { material, occupancy, left: left.filter(path => path !== LOCAL) }
+  }
+
+  /** From here on there is a record of it, so that whatever is made can be taken away again. */
+  async function layOut(
+    told: BuildTold,
+    place: Place,
+    record: CopyRecord,
+    settings: CopySettings,
+  ): Promise<readonly RelativePath[]> {
+    const { start, tenant } = record.origin
+    const { copy, directory } = record
+    const { material, occupancy, left } = await layFiles(told, place, record, start, settings)
     const stored = { copy, tenant, node: deps.node, address: directory, occupancy, material }
     const built = committed(await store.onCopies('copy-built', { ...stored, atMs: now() }))
     if (built.kind !== 'built') throw new Hindered('never', built.kind)
-    return left.filter(path => path !== LOCAL)
+    return left
   }
 
-  return { expectWanted, begin, layOut, giveUp }
+  return { expectWanted, begin, layFiles, layOut, giveUp }
 }
 export type LayingOut = ReturnType<typeof createLayingOut>

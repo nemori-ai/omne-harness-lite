@@ -88,7 +88,7 @@ describe('a copy of a plain directory', () => {
     const directory = here.copyAt('both')
     const answer = await here.checkpoints.lay({ checkpoint: both.checkpoint, directory, of: null })
     if (process.platform === 'linux') expect(answer.kind).toBe('laid')
-    else expect(answer).toEqual({ kind: 'unsupported', reason: 'one name on this disk: A, a' })
+    else expect(answer).toEqual({ kind: 'unsupported', reason: 'same-name-on-disk: A, a' })
   })
 })
 
@@ -187,7 +187,7 @@ describe('a copy of a working copy', () => {
     const directory = here.copyAt('one')
     expect(await here.checkpoints.lay({ checkpoint, directory, of: here.source })).toEqual({
       kind: 'unsupported',
-      reason: 'the repository has no commit yet',
+      reason: 'no-commit-yet',
     })
     expect(await readdir(join(here.base, 'copies'))).toEqual([])
     expect(await worktrees()).toEqual([here.source])

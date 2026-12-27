@@ -4,6 +4,7 @@ import type {
   CopyLandings,
   InstanceAt,
   InstanceId,
+  LandingSaying,
   LandingStep,
   LineFinished,
 } from '@omne-harness/workspace-contract'
@@ -15,12 +16,8 @@ export function linesOf(here: World) {
   let passes = 0
   const newPass = () => `pass-${(passes += 1)}`
 
-  const finish = async (
-    of: string,
-    pass: string,
-    uncheckedFor: string | null = null,
-  ): Promise<LineFinished> => {
-    const asked = { pass: op(pass), about: `what ${of} did`, uncheckedFor }
+  const finish = async (of: string, pass: string): Promise<LineFinished> => {
+    const asked = { pass: op(pass), about: `what ${of} did`, run: pass }
     const answer = await here.service.finish(ALICE, line(of), asked)
     if (answer.kind !== 'asked') throw new Error(JSON.stringify(answer))
     return answer
@@ -67,12 +64,13 @@ export function linesOf(here: World) {
     of: string,
     at: InstanceAt,
     landings?: CopyLandings,
-    uncheckedFor: string | null = null,
+    said: Omit<LandingSaying, 'run'> | null = null,
   ): Promise<CopyFinished> {
     const pass = newPass()
-    await finish(of, pass, uncheckedFor)
+    if (said !== null) await here.service.say(ALICE, line(of), { ...said, run: pass })
+    await finish(of, pass)
     await work(at, landings)
-    const { copies } = await finish(of, pass, uncheckedFor)
+    const { copies } = await finish(of, pass)
     return copies.at(-1)!.finished
   }
   return { finish, work, answer, land, newPass }

@@ -66,11 +66,15 @@ export function createCatalog<P>(
       const summary = summaryOf(state.value)
       if (summary === null) return unavailable('stored-value')
       const type = deps.types.named(summary.type, access.tenant)
+      const copies = await deps.store.copiesIn(workspace)
+      if (copies.kind === 'unavailable') return unavailable('store')
+      const sources = new Map(copies.value.map(({ copy, origin }) => [copy, origin.source]))
       const instances: InstanceView[] = []
       for (const record of state.value.instances)
         instances.push({
           instance: record.instance,
           address: record.address,
+          copyOf: sources.get(record.instance) ?? null,
           availability: await availability(type, record),
         })
       return { kind: 'read', value: { ...summary, instances } }

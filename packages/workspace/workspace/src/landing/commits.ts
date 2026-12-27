@@ -1,4 +1,9 @@
-import type { CheckpointId, LandingEnd, LandingStop } from '@omne-harness/workspace-contract'
+import type {
+  CheckpointId,
+  FilesNamed,
+  LandingEnd,
+  LandingStop,
+} from '@omne-harness/workspace-contract'
 import { lineOf } from '../copies/dependencies.ts'
 import { committed, Hindered, kept, readIn } from '../copies/trouble.ts'
 import {
@@ -6,10 +11,12 @@ import {
   type Brought,
   type CheckAsked,
   type ClashHeld,
+  type CopyRecord,
   type Taking,
   type WorkInHand,
 } from '../copy-txn.ts'
-import type { InPlace, LandingDeps } from './dependencies.ts'
+import type { UndoingEnd } from '../transactions/undoing.ts'
+import type { InPlace, LandingDeps, Placing } from './dependencies.ts'
 import type { Asked } from './rework.ts'
 
 type Placed<T> = Exclude<T, { kind: 'not-in-place' }>
@@ -22,9 +29,9 @@ function inPlace<T extends { kind: string }>(answer: T): Placed<T> {
 export const NOT_IN_PLACE = 'the place is held by another'
 
 export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>) => {
-  const of = ({ copy, ask }: InPlace) => ({
-    source: copy.origin.source,
-    landing: ask.landing,
+  const of = ({ at: source, landing }: Pick<Placing, 'at' | 'landing'>) => ({
+    source,
+    landing,
     atMs: now(),
   })
 
@@ -47,6 +54,8 @@ export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>
   }
 
   return {
+    countedFrom,
+
     async noteTaking(landing: InPlace, taking: Taking): Promise<void> {
       const at = of(landing)
       const noted = { ...taking, sinceMs: at.atMs }
@@ -68,8 +77,21 @@ export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>
         inPlace(committed(await store.onCopies('record-work', command)))
       }),
 
+    async recordUndoing(work: WorkInHand): Promise<void> {
+      const command = { work, base: null, atMs: now() }
+      inPlace(committed(await store.onCopies('record-work', command)))
+    },
+
+    async endUndoing(
+      at: Pick<Placing, 'at' | 'landing'>,
+      end: UndoingEnd,
+      files: FilesNamed,
+    ): Promise<void> {
+      inPlace(committed(await store.onCopies('end-undoing', { ...of(at), end, files })))
+    },
+
     async noteWork(
-      landing: InPlace,
+      landing: Placing & Readonly<{ copy?: CopyRecord }>,
       work: WorkInHand,
       came: Partial<WorkInHand>,
     ): Promise<WorkInHand> {
@@ -78,7 +100,7 @@ export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>
       const seen = isUnseen === true ? { isUnseen } : {}
       const noted = { at, aside, lookedAt, rounds, hasWritten, ...seen, files, baseIfStopped }
       // Its time may be up without anybody here: then the copy is counted from there at once.
-      if (baseIfStopped !== null)
+      if (baseIfStopped !== null && landing.copy !== undefined)
         kept(await landing.checkpoints.hold(lineOf.copy(landing.copy.copy), [baseIfStopped]))
       inPlace(committed(await store.onCopies('note-work', { ...of(landing), ...noted })))
       return next
@@ -104,11 +126,11 @@ export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>
       )
     },
 
-    async end(landing: InPlace, stop: LandingStop | null): Promise<LandingEnd> {
+    async end(landing: InPlace, stop: LandingStop | null, commits: number): Promise<LandingEnd> {
       const { copy, ask } = landing
       const { work } = readIn(await store.sourceAt(copy.origin.source))
       const base = stop === null ? (work?.into ?? null) : (work?.baseIfStopped ?? null)
-      const command = { ...of(landing), stop, tell: [] }
+      const command = { ...of(landing), stop, commits }
       const ended = await countedFrom(
         landing,
         base,

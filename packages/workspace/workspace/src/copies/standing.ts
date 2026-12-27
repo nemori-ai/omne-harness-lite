@@ -1,3 +1,4 @@
+import { because } from '@omne-harness/workspace-contract'
 import type {
   CopyStands,
   FilesNamed,
@@ -9,7 +10,7 @@ import type { CopyRecord, LandingRecord } from '../copy-txn.ts'
 import { lineOf, type CopyDeps } from './dependencies.ts'
 import { tenantOf, type Places } from './places.ts'
 import { Hindered, kept, readIn } from './trouble.ts'
-import { viewOf } from './view.ts'
+import { putOffIn, viewOf } from './view.ts'
 
 const NAMED = 20
 const LANDINGS_LOOKED_AT = 200
@@ -61,7 +62,7 @@ export function createStanding(deps: CopyDeps, places: Places) {
       now = recorded.checkpoint
       repositories = named(recorded.repositoriesWithWork)
     }
-    if (now === null) throw new Hindered('never', 'nothing was kept of it')
+    if (now === null) throw new Hindered('never', because('kept-nothing'))
     if (now === origin.base) return { left: NOTHING, repositories }
     const { changes } = kept(await checkpoints.compare(origin.base, now))
     return { left: named(changes.map(({ path }) => path)), repositories }
@@ -113,6 +114,7 @@ export function createStanding(deps: CopyDeps, places: Places) {
       },
       ...(await leftIn(record)),
       putAside: asideOf(landings[0]),
+      putOff: putOffIn(record),
     }
   }
 

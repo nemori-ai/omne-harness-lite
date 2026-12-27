@@ -1,4 +1,5 @@
 import {
+  because,
   aheadOf,
   inLandingOrder,
   landingId,
@@ -8,6 +9,7 @@ import {
   type CopyTerms,
   type FinishAsked,
   type LandingEnd,
+  type LandingSaying,
   type LineFinished,
   type LineOfWork,
   type OperationId,
@@ -65,7 +67,7 @@ export function createFinishing(deps: CopyDeps, places: Places) {
   async function look(record: CopyRecord): Promise<Looked> {
     const { copy, workspace, origin } = record
     const found = await places.find(origin.tenant, workspace, copy)
-    if (found.kind !== 'place') throw new Hindered('never', 'the copy is not there')
+    if (found.kind !== 'place') throw new Hindered('never', because('copy-gone'))
     const { root, as } = found.place
     const checkpoints = copies.checkpointsOf(workspace)
     const asked = { directory: root.root, as, line: lineOf.copy(copy), beside: origin.base }
@@ -78,6 +80,14 @@ export function createFinishing(deps: CopyDeps, places: Places) {
     return { hasChanges: true, marked, at: checkpoint }
   }
 
+  /** What was said in an earlier round is over with that. */
+  async function saidIn({ copy, origin, more }: CopyRecord, run: string) {
+    if (more.said === null || more.said.run === run) return more.said
+    const over = { tenant: origin.tenant, copy, said: null }
+    committed(await store.onCopies('say-of-landing', over))
+    return null
+  }
+
   async function finishOne(
     record: CopyRecord,
     asked: FinishAsked,
@@ -87,14 +97,16 @@ export function createFinishing(deps: CopyDeps, places: Places) {
     const answered = await known(record, pass)
     if (answered !== null) return answered
     const { copy, origin } = record
+    const said = await saidIn(record, asked.run)
     const { hasChanges, marked, at } = await look(record).catch((error: unknown) => {
       deps.diagnose(`${copy} asks to land unread: ${String(error)}`)
       return UNREAD
     })
+    if (hasChanges && said?.kind === 'put-off') return { kind: 'put-off', reason: said.reason }
     const answer = committed(
       await store.onCopies('ask-to-land', {
-        ...asked,
         about: asked.about.slice(0, ABOUT_LENGTH),
+        uncheckedFor: said?.kind === 'unchecked' ? said.reason : null,
         pass,
         tenant: origin.tenant,
         copy,
@@ -113,6 +125,7 @@ export function createFinishing(deps: CopyDeps, places: Places) {
 
   const isDone = (finished: CopyFinished): boolean =>
     finished.kind === 'nothing-to-land' ||
+    finished.kind === 'put-off' ||
     (finished.kind === 'ended' && finished.end.kind === 'landed')
 
   const copiesOf = async (tenant: string, line: LineOfWork) =>
@@ -138,6 +151,14 @@ export function createFinishing(deps: CopyDeps, places: Places) {
             return { kind: 'asked', copies: done, isOver: finished.kind !== 'waiting' }
         }
       return { kind: 'asked', copies: done, isOver: true }
+    },
+
+    async say(tenant: string, line: LineOfWork, saying: LandingSaying) {
+      const mine = await copiesOf(tenant, line)
+      const said = { ...saying, reason: saying.reason.slice(0, ABOUT_LENGTH), atMs: now() }
+      for (const { copy } of mine)
+        committed(await store.onCopies('say-of-landing', { tenant, copy, said }))
+      return mine.length === 0 ? ('no-copy' as const) : ('said' as const)
     },
 
     async checked(

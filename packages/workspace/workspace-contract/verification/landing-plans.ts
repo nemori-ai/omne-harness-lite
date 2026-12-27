@@ -93,6 +93,37 @@ export const GOES_BACK: Plan = {
   goesBack: true,
 }
 
+/** An undoing took one file out when a person changes the other, and writes the first in the very instant it is written: what is out is on record, and what the person wrote is in the source. */
+export const UNDONE_HALF: Plan = {
+  edits: [
+    { id: 'a1', by: 'a', path: 'p' },
+    { id: 'a2', by: 'a', path: 'q' },
+    { id: 'm1', by: 'person', path: 'p' },
+    { id: 'm2', by: 'person', path: 'q' },
+  ],
+  clashes: [['a2', 'm2']],
+  again: settles,
+  undoings: 1,
+  races: 1,
+  stops: 1,
+  landings: 1,
+}
+
+/** What was undone is brought in again beside what a person wrote since, and undone once more. */
+export const REDONE: Plan = {
+  edits: [
+    { id: 'a1', by: 'a', path: 'p' },
+    { id: 'a2', by: 'a', path: 'q' },
+    { id: 'm1', by: 'person', path: 'p' },
+  ],
+  again: {},
+  undoings: 3,
+  races: 1,
+  stops: 1,
+  landings: 1,
+  redoes: true,
+}
+
 /** Each lacks one thing the design asks for. */
 export const BROKEN = {
   /** A file is written whatever it holds. */
@@ -124,6 +155,10 @@ export const BROKEN = {
   },
   /** A landing that looked again keeps only where it began and where it ended. */
   oneRound: { ...TWICE_IN_ONE, rules: { end: work => squeezed(RULES.end(work)) } },
+  /** What an undoing took out before it met what it cannot take out is told to nobody. */
+  halfForgotten: { ...UNDONE_HALF, isHalfRecorded: false },
+  /** What was undone is brought in again as the files were, over what was written since. */
+  redoneOver: { ...REDONE, redoWritesOver: true },
   /** After a stop it writes on without looking how far it came. */
   blindAfterStop: { ...ONE_CLASHES, rules: { stopped: work => work } },
 } as const satisfies Record<string, Plan>

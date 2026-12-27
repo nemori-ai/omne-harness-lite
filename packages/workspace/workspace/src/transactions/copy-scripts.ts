@@ -2,30 +2,32 @@ import type { CopyScriptName, CopyScripts } from '../copy-store.ts'
 import type { WorkspaceTxn } from '../txn.ts'
 import {
   beginCopy,
-  changeBase,
   clearedCopy,
   closeCopy,
   copyBuilt,
+  goingCopy,
   lastOfCopy,
   letGo,
+  takeInEarly,
+  tookIn,
 } from './copies.ts'
+import { bringBack, cameBack, continueCopy, goBack } from './coming-back.ts'
 import {
   askForLanding,
-  askForUndoing,
   callAway,
   checkEnded,
   endOfLanding,
-  endOfUndoing,
   holdsLetGo,
   nextTurn,
   noteTaking,
   noteWork,
   recordWork,
+  sayOfLanding,
   sendBackToAgent,
   takenIn,
-  tellingTaken,
   wantCheck,
 } from './landing.ts'
+import { askForUndoing, endOfUndoing, noteSorting, sortOut, wordTaken } from './undoing.ts'
 
 export const COPY_SCRIPTS: {
   readonly [N in CopyScriptName]: (
@@ -38,7 +40,13 @@ export const COPY_SCRIPTS: {
   'close-copy': closeCopy,
   'copy-last': lastOfCopy,
   'copy-cleared': clearedCopy,
-  'change-base': changeBase,
+  'copy-going': goingCopy,
+  'bring-back': bringBack,
+  'came-back': cameBack,
+  'go-back': goBack,
+  'continue-copy': continueCopy,
+  'take-in': takeInEarly,
+  'took-in': tookIn,
   'ask-to-land': askForLanding,
   'call-away': callAway,
   'next-turn': nextTurn,
@@ -49,10 +57,13 @@ export const COPY_SCRIPTS: {
   'taken-in': takenIn,
   'record-work': recordWork,
   'note-work': noteWork,
+  'say-of-landing': sayOfLanding,
   'send-back': sendBackToAgent,
   'end-landing': endOfLanding,
   'ask-to-undo': askForUndoing,
   'end-undoing': endOfUndoing,
+  sorting: noteSorting,
   'let-go': letGo,
-  'telling-taken': tellingTaken,
+  'sort-out': sortOut,
+  'word-taken': wordTaken,
 }

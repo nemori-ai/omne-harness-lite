@@ -4,15 +4,18 @@ import {
   GOES_BACK,
   ONE_CLASHES,
   RACED_TWICE,
+  REDONE,
   TWICE_IN_ONE,
   TWO_BREAK,
   TWO_CLASH,
+  UNDONE_HALF,
 } from '../verification/landing-plans.ts'
 import {
   PATHS,
   START,
   all,
   brought,
+  tookOut,
   landingModel,
   type Plan,
   type World,
@@ -67,6 +70,13 @@ const ENDINGS: Readonly<Record<string, (world: World) => boolean>> = {
   'both landed': world => hasLanded(world, 'a1') && hasLanded(world, 'b1'),
   'undone, and not the last one': ({ log }) => log.some(({ of }, at) => of !== null && of < at - 1),
   'landed in two rounds': world => landings(world).some(({ rounds }) => rounds.length > 1),
+  'half undone, with the rest in the source': ({ log, src, doing }) =>
+    doing === null &&
+    log.some(({ of, rounds }) => of !== null && tookOut(rounds).includes('a1')) &&
+    all(src).includes('a2') &&
+    !all(src).includes('a1'),
+  'brought in again beside what a person wrote since': ({ log, src }) =>
+    log.length === 3 && ['a1', 'a2', 'm1'].every(id => all(src).includes(id)),
 }
 
 describe('no order of landing, writing between, stopping and undoing loses anything', () => {
@@ -77,6 +87,8 @@ describe('no order of landing, writing between, stopping and undoing loses anyth
     ['TWICE_IN_ONE', TWICE_IN_ONE, [0, 1, 2, 6]],
     ['RACED_TWICE', RACED_TWICE, [3]],
     ['GOES_BACK', GOES_BACK, [5]],
+    ['UNDONE_HALF', UNDONE_HALF, [3, 7]],
+    ['REDONE', REDONE, [3, 8]],
   ] as const)('%s', (_name, plan, endings) => {
     const { states, broken, way } = everyOrder(plan)
     expect({ broken, way }).toEqual({ broken: null, way: [] })
@@ -98,6 +110,8 @@ describe('each part of the design is needed', () => {
     ['asideForAll', 'the source lost an edit'],
     ['peopleAfter', 'an undoing took more'],
     ['oneRound', 'an undoing took more'],
+    ['halfForgotten', 'what an undoing took out is not on record'],
+    ['redoneOver', 'an undoing took more'],
     ['blindAfterStop', 'a part is in the source and not on record'],
   ] as const)('%s: %s', (name, what) => {
     expect(everyOrder(BROKEN[name]).broken).toBe(what)
