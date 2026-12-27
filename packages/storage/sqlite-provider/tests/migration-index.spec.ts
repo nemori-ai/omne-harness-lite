@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { constants, DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { SqlMaterialCatalog } from '@omne-harness/sql-contract'
-import { SqlGateway, migrationDecision } from '../src/worker/ports.ts'
+import { SqlGateway, functionsStatementsCanCall, migrationDecision } from '../src/worker/ports.ts'
 import {
   DOMAIN,
   buildMaterials,
@@ -90,7 +90,10 @@ describe('REINDEX in a migration', () => {
       'create table t_a(id integer primary key, v text); create table t_b(id integer primary key, v text);' +
         'create index t_b_v_idx on t_b(v)',
     )
-    return { gateway: new SqlGateway(db, migrationDecision(owned, [])), db }
+    return {
+      gateway: new SqlGateway(db, migrationDecision(owned, [], functionsStatementsCanCall(db))),
+      db,
+    }
   }
 
   it('denies REINDEX of an index or a table the owner does not own', () => {
@@ -123,7 +126,10 @@ describe('ADD COLUMN in a migration', () => {
       'create table t_a(id integer primary key, v text) strict; create table t_b(id integer primary key, v text) strict;' +
         "insert into t_a(v) values ('kept')",
     )
-    return { gateway: new SqlGateway(db, migrationDecision(owned, [])), db }
+    return {
+      gateway: new SqlGateway(db, migrationDecision(owned, [], functionsStatementsCanCall(db))),
+      db,
+    }
   }
 
   it('allows the quick check SQLite runs when a STRICT owned table gains a checked column', () => {
@@ -138,6 +144,33 @@ describe('ADD COLUMN in a migration', () => {
     }
   })
 
+  // SQLite 3.55 began to call the first two; what it asks is put to the port, whichever version runs here.
+  it.each(['sqlite_fail', 'sqlite_check_type', 'sqlite_of_a_later_version'])(
+    'allows %s, which SQLite calls itself and a statement cannot',
+    name => {
+      const { gateway, db } = gatewayOf(['t_a'])
+      try {
+        expect(gateway.judge(constants.SQLITE_FUNCTION, null, name)).toBe(constants.SQLITE_OK)
+        expect(() => gateway.execute(`select ${name}('no', 1)`, [])).toThrow(/no such function/u)
+      } finally {
+        gateway.close()
+        db.close()
+      }
+    },
+  )
+
+  it('denies a function that is neither of its own list nor of SQLite itself', () => {
+    const { gateway, db } = gatewayOf(['t_a'])
+    try {
+      expect(gateway.judge(constants.SQLITE_FUNCTION, null, 'of_an_extension')).toBe(
+        constants.SQLITE_DENY,
+      )
+    } finally {
+      gateway.close()
+      db.close()
+    }
+  })
+
   // Each on its own gateway: a refused statement closes the port, and every later one would throw for that.
   it.each([
     ['a read of a table it neither owns nor requires', 'select v from t_b'],
@@ -146,6 +179,9 @@ describe('ADD COLUMN in a migration', () => {
     ['the quick check of the whole file', 'pragma quick_check'],
     ['the quick check read as a table', "select * from pragma_quick_check('t_b')"],
     ['a column added to a table it does not own', 'alter table t_b add column w text'],
+    ['a function of SQLite a statement can call', 'select sqlite_version()'],
+    ['an owned table renamed', 'alter table t_a rename to t_c'],
+    ['a column of an owned table dropped', 'alter table t_a drop column v'],
   ])('denies %s', (_, sql) => {
     const { gateway, db } = gatewayOf(['t_a'])
     try {

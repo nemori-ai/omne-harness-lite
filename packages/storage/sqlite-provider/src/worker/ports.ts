@@ -83,13 +83,23 @@ export function participantDecision(
   }
 }
 
+export function functionsStatementsCanCall(db: DatabaseSync): ReadonlySet<string> {
+  const rows = db.prepare('select distinct name from pragma_function_list').all()
+  return new Set(rows.map(row => String(row['name']).toLowerCase()))
+}
+
+const RENAMES_OR_DROPS = /^sqlite_(rename|drop)_/u
+
 export function migrationDecision(
   ownedTables: readonly string[],
   requiredTables: readonly string[],
+  callable: ReadonlySet<string>,
 ): Decision {
   const write = new Set(ownedTables)
   const read = new Set([...ownedTables, ...requiredTables])
   const functions = functionSet([])
+  const calledBySqliteToAdd = (name: string) =>
+    name.startsWith('sqlite_') && !callable.has(name) && !RENAMES_OR_DROPS.test(name)
   const createdIndexes = new Set<string>()
   return (action, arg1, arg2) => {
     switch (action) {
@@ -120,8 +130,10 @@ export function migrationDecision(
       // allowed, so a REINDEX of another owner's index or table stays denied.
       case C.SQLITE_REINDEX:
         return arg1 !== null && createdIndexes.has(arg1)
-      case C.SQLITE_FUNCTION:
-        return arg2 !== null && functions.has(arg2.toLowerCase())
+      case C.SQLITE_FUNCTION: {
+        const name = arg2?.toLowerCase()
+        return name !== undefined && (functions.has(name) || calledBySqliteToAdd(name))
+      }
       // ADD COLUMN on a STRICT or checked table runs `pragma_quick_check(<table>)`: only for an owned table.
       case C.SQLITE_PRAGMA:
         return arg1 === 'quick_check' && arg2 !== null && write.has(arg2)
