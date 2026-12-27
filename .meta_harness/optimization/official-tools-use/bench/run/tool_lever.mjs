@@ -8,9 +8,14 @@
 //     用真实 decodeCommandCallText 与各工具命令真实的 parameter codec 逐条核验模型调用。
 //   node --experimental-strip-types tool_lever.mjs check-literals
 //     零场景字面量编译门：扫描全部官方工具的声明、菜单与 help guide，禁止任何评测世界名、题库名或测试夹具名混入产品工具定义。
+//   node --experimental-strip-types tool_lever.mjs measured
+//     把工具关系子集涉及的工具此刻给模型的说明与签名记成「量过的」。只在一轮收口、真的量过之后跑。
+//   node --experimental-strip-types tool_lever.mjs drift
+//     和「量过的」比：哪几件的说明或签名变了，该重测哪几组关系。只提醒，总是退出 0。
 //   node --experimental-strip-types tool_lever.mjs selftest
 //     在植入坏输入与植入违规词的控制组上自检，确认每类错误都被精确拦截。
 
+import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -212,6 +217,31 @@ function scanForbiddenLiterals(texts, extraForbidden = []) {
   return hits
 }
 
+// 说明与签名一变就该重测的工具，各落在 relations 的哪几组关系上。
+const RELATIONS = {
+  Files: ['files-shell', 'files-computer', 'window-file', 'skill-shell', 'discovery'],
+  Shell: ['files-shell', 'skill-shell', 'download-open', 'discovery'],
+  Web: ['web-browser', 'web-code', 'download-open'],
+  Code: ['web-code', 'calls-code'],
+  Tools: ['calls-code', 'service-computer', 'discovery'],
+  Skills: ['skill-shell'],
+  Browser: ['web-browser', 'browser-computer'],
+  Computer: ['browser-computer', 'files-computer', 'service-computer', 'window-file'],
+}
+const MEASURED = join(here, '../../rounds/measured-texts.json')
+const textOf = item =>
+  `sha256:${createHash('sha256').update(JSON.stringify(item.wireTool)).digest('hex')}`
+
+export function drifted(measured, now) {
+  return Object.keys(RELATIONS).filter(name => measured[name] !== now[name])
+}
+
+function reminder(changed) {
+  if (changed.length === 0) return null
+  const groups = [...new Set(changed.flatMap(name => RELATIONS[name]))]
+  return `提醒：${changed.join('、')} 给模型的说明或签名变了，课题 official-tools-use 还没有重测。改的是措辞时，用 bench/run/relations.py 重测这几组：${groups.join('、')}。不拦提交。`
+}
+
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2)
   const ctx = await loadAll()
@@ -266,6 +296,18 @@ async function main() {
         totalSchemaBytes: payload.totalSchemaBytes,
       }),
     )
+    return
+  }
+
+  if (cmd === 'measured' || cmd === 'drift') {
+    const now = Object.fromEntries(
+      Object.keys(RELATIONS).map(name => [name, textOf(ctx.loaded.get(name))]),
+    )
+    if (cmd === 'measured') writeFileSync(MEASURED, `${JSON.stringify(now, null, 2)}\n`)
+    else {
+      const said = reminder(drifted(JSON.parse(readFileSync(MEASURED, 'utf8')), now))
+      if (said !== null) console.log(said)
+    }
     return
   }
 
@@ -351,6 +393,11 @@ async function main() {
       },
     ]
     const failures = []
+    const same = Object.fromEntries(Object.keys(RELATIONS).map(name => [name, 'a']))
+    if (reminder(drifted(same, same)) !== null) failures.push('drift: 没变却提醒了')
+    const said = reminder(drifted(same, { ...same, Web: 'b' }))
+    if (!said?.includes('web-code') || said.includes('files-shell'))
+      failures.push('drift: 变了一件，提醒的组不对')
     for (const c of cases) {
       const got = validateOneCall(ctx, c.tool, c.args)
       if (got.ok !== c.expect) failures.push({ case: c.name, expected: c.expect, got })
