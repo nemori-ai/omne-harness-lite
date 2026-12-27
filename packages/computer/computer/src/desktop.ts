@@ -130,6 +130,7 @@ type Held = Of & {
   stops: number
   turn: number
   picture?: Picture
+  text?: Readonly<{ text: string; what: string; look: number; reading: Reading }>
   isBarred: boolean
 }
 type ActInput = Readonly<{
@@ -151,10 +152,6 @@ export class Desktop {
   private readonly policy: DesktopPolicy
   private readonly timers: Timers
   private readonly scopes = new Map<string, Map<WindowRef, Held>>()
-  private readonly looks = new Map<
-    WindowRef,
-    Readonly<{ text: string; what: string; look: number; reading: Reading }>
-  >()
   private readonly keeper: Keeper
   private readonly launching: Launching
   readonly person: PersonSide
@@ -368,7 +365,7 @@ export class Desktop {
     const whole = text.join('\n')
     const { look } = looked.held
     const reading = readingOf(looked.seen)
-    this.looks.set(input.window, { text: whole, what: input.what, look, reading })
+    looked.held.text = { text: whole, what: input.what, look, reading }
     return given(this.part(input.window, input.what, whole, 0, look, reading))
   }
 
@@ -619,7 +616,6 @@ export class Desktop {
   private drop(scope: string, ref: WindowRef): void {
     const mine = this.scopes.get(scope)
     mine?.delete(ref)
-    this.looks.delete(ref)
     if (mine?.size === 0) this.scopes.delete(scope)
     this.keeper.tells()
   }
@@ -908,7 +904,7 @@ export class Desktop {
     const place = await this.place(tenant, scope, input, ['accessibility'])
     if ('kind' in place) return place
     const [look, from] = cursor.split('.').map(Number)
-    const kept = this.looks.get(input.window)
+    const kept = place.held.text
     if (
       kept === undefined ||
       kept.look !== look ||
