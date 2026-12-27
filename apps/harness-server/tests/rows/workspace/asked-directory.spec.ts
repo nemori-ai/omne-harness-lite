@@ -20,9 +20,9 @@ type Given = Readonly<{
   asked?: PortCaller['asked'] | null
   operations?: AskedDirectoryPorts['operationsOf']
   rootOf?: AskedDirectoryPorts['rootOf']
-  held?: readonly string[]
   declared?: Readonly<Record<string, string>>
-  finding?: Readonly<{ skipped?: readonly object[]; answer?: object }>
+  /** What the port itself says it may read. */
+  told?: readonly string[]
 }>
 const operation = {
   name: 'backlinks',
@@ -40,12 +40,7 @@ const calling = (args: object, tool = 'vault__backlinks') => ({
   arguments: args,
 })
 
-/** The whole instance, three hits to a page. */
-function contentsOf({
-  held = [],
-  declared = { docs: 'vault' },
-  finding = {},
-}: Given): AskedDirectoryPorts['contents'] {
+function contentsOf({ declared = { docs: 'vault' } }: Given): AskedDirectoryPorts['contents'] {
   const text = new TextEncoder().encode(JSON.stringify({ conventions: declared }))
   return {
     read: async ({ path }) =>
@@ -55,20 +50,6 @@ function contentsOf({
             value: { version: 'sha256:0', bytes: text.length, from: 0, part: text },
           }
         : { kind: 'absent' },
-    find: async ({ path: below }, asked) => {
-      if (finding.answer !== undefined) return finding.answer as never
-      const { name } = asked.pattern as { name: string }
-      const all = held
-        .filter(path => path.startsWith(`${below}/`))
-        .filter(path => path.toLowerCase().includes(name.toLowerCase()))
-      const from = asked.after === undefined ? 0 : all.indexOf(asked.after.path) + 1
-      const hits = all.slice(from, from + 3).map(path => ({ path, kind: 'file', line: null }))
-      const more = from + 3 < all.length
-      const end = more
-        ? { kind: 'more', after: { path: hits.at(-1)!.path }, stopped: 'hits' }
-        : { kind: 'all' }
-      return { kind: 'read', value: { hits, skipped: finding.skipped ?? [], end } } as never
-    },
   }
 }
 
@@ -80,7 +61,7 @@ function port(given: Given = {}) {
     () => ({
       list: async input => {
         reached.push(['list', input])
-        const entries = [{ name: 'docs' }, { name: 'notes' }]
+        const entries = (given.told ?? ['docs', 'notes']).map(name => ({ name }))
         return { outcome: 'done', value: { entries, skipped: [], next: 'more' } }
       },
       find: async input => {
@@ -163,56 +144,43 @@ describe('the files a tool may read when its call says where to look', () => {
     expect(none.reached).toEqual([])
   })
 
-  it('stand in that directory alone when the tool asks which directories it may read', async () => {
-    expect(await port().ask('list', {})).toEqual({
-      outcome: 'done',
-      value: { entries: [{ name: 'docs/drafts', kind: 'directory' }], skipped: [], next: null },
-    })
-    const elsewhere = port({ asked: calling({ instance: HERE, vault: 'src' }) })
-    expect(await elsewhere.ask('list', {})).toMatchObject({
+  it.each<[string, Given, string]>([
+    ['a part of it is asked for', {}, 'docs'],
+    ['a part of it is asked for and the port may read no more than that', { told: [] }, 'docs'],
+    ['all of it is asked for', { asked: calling({ instance: HERE, vault: 'docs' }) }, 'docs'],
+    [
+      'it is declared in a vault of its own',
+      { declared: { '.': 'vault', 'docs/drafts': 'vault' } },
+      'docs/drafts',
+    ],
+  ])(
+    'stand in the directory that is declared, which the tool is told when %s',
+    async (_, given, declared) => {
+      const { ask, reached } = port(given)
+      expect(await ask('list', {})).toEqual({
+        outcome: 'done',
+        value: { entries: [{ name: declared, kind: 'directory' }], skipped: [], next: null },
+      })
+      expect(reached).toEqual([['list', { instance: HERE }]])
+    },
+  )
+
+  it.each<[string, Given]>([
+    ['nothing is declared over it', { asked: calling({ instance: HERE, vault: 'src' }) }],
+    ['another convention is', { declared: { docs: 'vault', 'docs/drafts': 'code' } }],
+    ['the workspace is not there', { rootOf: async () => null }],
+  ])('stand where the port says when %s', async (_, given) => {
+    expect(await port(given).ask('list', {})).toMatchObject({
       value: { entries: [{ name: 'docs' }, { name: 'notes' }] },
     })
   })
 
-  it.each<[string, Given, boolean | null]>([
-    ['is elsewhere in the directory declared', { held: ['docs/old/Prices.md'] }, true],
-    [
-      'comes after many that only have it in their name',
-      { held: [...[1, 2, 3, 4, 5].map(n => `docs/a/${n}-prices.md`), 'docs/z/prices.md'] },
-      true,
-    ],
-    ['is where it may look', { held: ['docs/drafts/prices.md'] }, false],
-    ['is part of another name alone', { held: ['docs/old/old-prices.md'] }, false],
-    ['is outside of what is declared', { held: ['src/prices.md'] }, false],
-    [
-      'is where another convention is declared',
-      { held: ['docs/code/prices.md'], declared: { docs: 'vault', 'docs/code': 'code' } },
-      false,
-    ],
-    [
-      'is in the directory asked for, which is the one declared',
-      { held: ['docs/old/prices.md'], asked: calling({ instance: HERE, vault: 'docs' }) },
-      false,
-    ],
-    ['may be where it did not look', { finding: { skipped: [{ why: 'x' }] } }, null],
-    [
-      'cannot be looked for',
-      { finding: { answer: { kind: 'unavailable', diagnostic: 'x' } } },
-      null,
-    ],
-    ['is of a directory no longer declared', { declared: {} }, null],
-    ['is of a workspace that is not there', { rootOf: async () => null }, null],
-  ])(
-    'tell of a name they were searched for whether it is outside, and not where: it %s',
-    async (_, given, outside) => {
-      const { ask } = port(given)
-      const path = given.asked === undefined ? 'docs/drafts' : 'docs'
-      expect(await ask('find', { path, name: 'prices.md' })).toEqual({
-        outcome: 'done',
-        value: { hits: [], outside },
-      })
-    },
-  )
+  it('are searched by a name with nothing told of what is outside', async () => {
+    expect(await port().ask('find', { path: 'docs/drafts', name: 'prices.md' })).toEqual({
+      outcome: 'done',
+      value: { hits: [] },
+    })
+  })
 
   it('are of no other instance than the one it says', async () => {
     const { ask, reached } = port()

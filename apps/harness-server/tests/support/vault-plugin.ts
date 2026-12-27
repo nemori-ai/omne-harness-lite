@@ -41,10 +41,11 @@ export const tools = () => ({ tools: {
       const linking = files.filter(each => each.kind === 'read' && each.text.includes('[[' + note.replace(/\\.md$/, '') + ']]'))
       const from = linking.map(({ path }) => path)
       const isHere = files.some(({ path }) => ('/' + path).endsWith('/' + note))
-      const { outside } = isHere ? {} : await page(port.find, { instance, path: vault ?? 'docs', name: note })
+      const declared = (await page(port.list, { instance })).entries.map(({ name }) => name)
+      const isPart = vault !== undefined && !declared.includes(vault)
       return {
         content: [{ kind: 'text', text: from.length + ' notes link to ' + note + ': ' + from.join(', ') }],
-        value: { note, vault: vault ?? null, where: isHere ? 'here' : outside === true ? 'outside' : outside === null ? 'unknown' : 'nowhere', from, whole: files.every(({ kind }) => kind === 'read') },
+        value: { note, vault: vault ?? null, where: isHere ? 'here' : isPart ? 'not-looked' : 'nowhere', from, whole: files.every(({ kind }) => kind === 'read') },
       }
     },
   },

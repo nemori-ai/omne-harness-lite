@@ -102,17 +102,20 @@ it(
         '{"note":"prices.md","vault":"docs","where":"here","from":["docs/home.md","docs/rules/refunds.md"],"whole":true}',
       )
       expect(await act('rules.backlinks')).toContain(
-        '{"note":"prices.md","vault":"docs/rules","where":"outside","from":["docs/rules/refunds.md"],"whole":true}',
+        '{"note":"prices.md","vault":"docs/rules","where":"not-looked","from":["docs/rules/refunds.md"],"whole":true}',
       )
       expect(await act('rules.backlinks', { note: 'gone.md' })).toContain(
-        '{"note":"gone.md","vault":"docs/rules","where":"nowhere","from":[],"whole":true}',
+        '{"note":"gone.md","vault":"docs/rules","where":"not-looked","from":[],"whole":true}',
+      )
+      expect(await act('vault.backlinks', { note: 'gone.md' })).toContain(
+        '{"note":"gone.md","vault":"docs","where":"nowhere","from":[],"whole":true}',
       )
       expect(await act('rules.backlinks', { note: '../home.md' })).toContain(
         'DRB do did not run: note: path leaves this member by ..',
       )
       const strayed = await act('rules.stray', { note: 'docs/home.md' })
       expect(strayed).toContain('{"path":"docs/home.md","kind":"refused","reason":"outside"}')
-      expect(strayed).toContain('"entries":[{"name":"docs/rules","kind":"directory"}]')
+      expect(strayed).toContain('"entries":[{"name":"docs","kind":"directory"}]')
       const torn = await act('rules.stray', { note: 'boom' })
       expect(torn).toContain(
         'Error: the index is torn. This tool only reads, so nothing was changed',

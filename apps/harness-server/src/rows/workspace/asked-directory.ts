@@ -1,16 +1,13 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { access as asking, tenantCodec, type Access } from '@omne-harness/legal-identity'
-import type { PortCaller, PortItem } from '@omne-harness/plugin-host-local'
+import type { PortCaller } from '@omne-harness/plugin-host-local'
 import type { Port, PortAnswer, PortData, PortFactory } from '@omne-harness/plugin-protocol'
 import { readDeclared, rootOf, type Root } from '@omne-harness/workspace'
 import {
-  declarationOver,
-  FILE_PAGES,
   pathSegments,
   relativePath,
   ROOT_PATH,
   type ConventionOperation,
-  type FilesPosition,
   type RelativePath,
   type WorkspaceContents,
 } from '@omne-harness/workspace-contract'
@@ -23,7 +20,7 @@ import { refused, unavailable, type PluginReachPorts } from './plugin-reach.ts'
 export type AskedDirectoryPorts = Readonly<{
   operationsOf(access: Access<unknown>, plugin: string): readonly ConventionOperation[]
   rootOf(access: Access<unknown>, instance: string): Promise<Root | null>
-  contents: Pick<WorkspaceContents, 'read' | 'find'>
+  contents: Pick<WorkspaceContents, 'read'>
   interpreterOf: PluginReachPorts['interpreterOf']
 }>
 
@@ -69,17 +66,16 @@ async function isIn(
 }
 
 const OUTSIDE = 'outside'
-const MOST_PAGES = 20
 
 type Bounds = Readonly<{
   asked: Asked
   root: () => Promise<Root | null>
-  /** Whether a file of just this name is in the directory that is declared, and not in the one asked for; null when that cannot be told. */
-  isOutside: (name: string) => Promise<boolean | null>
+  /** The directory that is declared, which the one asked for is or is a part of; null when that cannot be told. */
+  declared: () => Promise<RelativePath | null>
 }>
 
 /** The port as it reads for one call: below the directory the call was made for and nowhere else. It gives nothing the port itself does not. */
-function bounded(port: Port, { asked: { instance, directory }, root, isOutside }: Bounds) {
+function bounded(port: Port, { asked: { instance, directory }, root, declared }: Bounds) {
   const holds = async (written: string) => {
     const path = relativePath(written)
     return path !== null && (await isIn(directory, path, root))
@@ -91,24 +87,11 @@ function bounded(port: Port, { asked: { instance, directory }, root, isOutside }
     const path = textIn(fields, 'path')
     if (path !== undefined && !(await holds(path))) return outside(path)
     const answer = await port[method]!(fields)
-    if (answer.outcome !== 'done') return answer
-    const name = method === 'find' ? textIn(fields, 'name') : undefined
-    if (name !== undefined)
-      return {
-        outcome: 'done',
-        value: { ...(answer.value as Fields), outside: await isOutside(name) },
-      }
-    if (method === 'find' || path !== undefined) return answer
-    const { entries } = answer.value as { entries: readonly { name: string }[] }
-    const over = await Promise.all(
-      entries.map(async ({ name }) => {
-        const each = relativePath(name)
-        return each !== null && (await isIn(each, directory, root))
-      }),
-    )
-    if (!over.includes(true)) return answer
-    const only = [{ name: directory, kind: 'directory' }]
-    return { outcome: 'done', value: { entries: only, skipped: [], next: null } }
+    if (method === 'find' || path !== undefined || answer.outcome !== 'done') return answer
+    const over = await declared()
+    if (over === null) return answer
+    const entries = [{ name: over, kind: 'directory' }]
+    return { outcome: 'done', value: { entries, skipped: [], next: null } }
   }
 
   async function read(fields: Fields): Promise<PortAnswer> {
@@ -149,35 +132,17 @@ function bounded(port: Port, { asked: { instance, directory }, root, isOutside }
 type Asking = Pick<Bounds, 'asked' | 'root'> &
   Readonly<{ access: Access<unknown>; caller: PortCaller }>
 
-async function namedOutside(
+async function declaredOver(
   { contents, interpreterOf }: AskedDirectoryPorts,
   { access, caller, asked: { directory }, root }: Asking,
-  name: string,
-): Promise<boolean | null> {
+): Promise<RelativePath | null> {
   const at = await root()
   const said = at === null ? null : await readDeclared(contents, at)
   if (at === null || said?.kind !== 'read') return null
   const over = await declaredOnDisk(at.root, said.declared, directory)
-  if (over === null || interpreterOf(access, over.convention) !== caller.plugin) return null
-  if (await isIn(directory, over.path, root)) return false
-  let after: FilesPosition | undefined
-  for (let page = 0; page < MOST_PAGES; page += 1) {
-    const asked = { pattern: { by: 'name', name }, limit: FILE_PAGES.hits } as const
-    const found = await contents.find(
-      { ...at, path: over.path },
-      after === undefined ? asked : { ...asked, after },
-    )
-    if (found.kind !== 'read') return null
-    for (const { path, kind } of found.value.hits) {
-      const isNamed = kind === 'file' && folded(pathSegments(path).at(-1)!) === folded(name)
-      if (!isNamed || declarationOver(said.declared, path)?.path !== over.path) continue
-      if (!(await isIn(directory, path, root))) return true
-    }
-    const { end, skipped } = found.value
-    if (end.kind !== 'more') return skipped.length === 0 ? false : null
-    after = end.after
-  }
-  return null
+  return over !== null && interpreterOf(access, over.convention) === caller.plugin
+    ? over.path
+    : null
 }
 
 export const withinAsked =
@@ -198,24 +163,9 @@ export const withinAsked =
     const { instance } = asked
     let known: Promise<Root | null> | undefined
     const root = () => (known ??= ports.rootOf(access, instance))
-    const isOutside = (name: string) => namedOutside(ports, { access, caller, asked, root }, name)
-    return bounded(port, { asked, root, isOutside })
+    const declared = () => declaredOver(ports, { access, caller, asked, root })
+    return bounded(port, { asked, root, declared })
   }
-
-/** The port as it is lent: `find` by a name tells besides, for such a call, whether that name is outside of where it may look. */
-export const boundByCall = <E extends Readonly<{ item: PortItem }>>(
-  entry: E,
-  ports: AskedDirectoryPorts,
-): E => {
-  const { find, ...methods } = entry.item.methods
-  const answers = `${find!.answers}. In a call that says which directory it is for, find by name has outside as well: true when a file of just that name is elsewhere in the directory that is declared, false when none is, null when that cannot be told.`
-  const item = {
-    ...entry.item,
-    make: withinAsked(entry.item.make, ports),
-    methods: { ...methods, find: { ...find!, answers } },
-  }
-  return { ...entry, item }
-}
 
 export const askedDirectoryPorts = (
   ctx: Context,
