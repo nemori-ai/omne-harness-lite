@@ -62,11 +62,9 @@ function scripted(asked: Asked) {
   const { model, said } = asked
   const at = said.findLastIndex(each => each.from === 'person')
   if (said[at]?.text.includes('改名叫') !== true) return saying(model, '好。')
-  const given = said
-    .slice(at + 1)
-    .filter(each => each.from === 'tool')
-    .map(each => each.text)
-  const reading = readOn(said.at(-1))
+  const tools = said.slice(at + 1).filter(each => each.from === 'tool')
+  const given = tools.map(each => each.text)
+  const reading = readOn(tools.at(-1))
   if (reading !== undefined) return calling(model, `call-${String(given.length)}`, 'Tools', reading)
   answers = given.filter(each => !PENDING.test(each))
   const step = STEPS[answers.length]
