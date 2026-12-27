@@ -39,15 +39,17 @@ import {
   type PreviewTab,
   type PreviewTarget,
 } from '../model/preview-tabs.ts'
-import type {
-  FileSources,
-  FileViewer,
-  PreviewDoor,
-  PreviewFile,
-  SeenFile,
+import {
+  isSurface,
+  type FileSources,
+  type FileViewer,
+  type PreviewDoor,
+  type Previewed,
+  type PreviewFile,
+  type SeenFile,
 } from '../model/preview-files.ts'
 import { PreviewTabStrip } from './preview-tab-strip.tsx'
-import { FileTitle } from './file-title.tsx'
+import { FileTitle, SurfaceTitle } from './file-title.tsx'
 import { CloseQuestion, useTabDrafts, type AskedToClose } from './tab-drafts.tsx'
 import { LookingDesk } from '../model/looking-at.ts'
 import type { SaidMention } from '../model/said-mentions.ts'
@@ -258,12 +260,12 @@ const previewEntry = (node: ReactNode): AttachedEntry => ({
   node,
 })
 
-function useDoor(door: PreviewDoor | undefined, open: (file: PreviewFile) => void): void {
+function useDoor(door: PreviewDoor | undefined, open: (shown: Previewed) => void): void {
   const latest = useRef(open)
   useLayoutEffect(() => {
     latest.current = open
   })
-  useEffect(() => door?.attach(file => latest.current(file)), [door])
+  useEffect(() => door?.attach(shown => latest.current(shown)), [door])
 }
 
 function Looking({
@@ -277,8 +279,9 @@ function Looking({
 }>) {
   const [desk] = useState(() => new LookingDesk())
   const target = tabs.find(({ key }) => key === active)?.target
-  const file = target?.kind === 'file' ? target.file : null
-  useEffect(() => desk.show(file, viewer), [desk, file, viewer])
+  const shown =
+    target?.kind === 'file' ? target.file : target?.kind === 'surface' ? target.surface : null
+  useEffect(() => desk.show(shown, viewer), [desk, shown, viewer])
   useEffect(() => () => desk.close(), [desk])
   const pointing = useContext(PointingContext)?.desk
   useEffect(() => pointing?.follow(() => desk.pointed()), [pointing, desk])
@@ -397,16 +400,21 @@ export function PreviewBoundary({
     latest.current = follow
   })
   const taking = scope !== undefined && session !== null
-  useDoor(taking ? door : undefined, file => select({ kind: 'file', file }))
+  useDoor(taking ? door : undefined, shown =>
+    select(isSurface(shown) ? { kind: 'surface', surface: shown } : { kind: 'file', file: shown }),
+  )
   const titleOf = (tab: PreviewTab): ReactNode =>
     tab.target.kind === 'file' ? (
       <FileTitle source={tab.target.file.source} tabs={previews.tabs} />
+    ) : tab.target.kind === 'surface' ? (
+      <SurfaceTitle surface={tab.target.surface} tabs={previews.tabs} />
     ) : (
       previewTitle(tab)
     )
   const render = (tab: PreviewTab): ReactNode => {
     const { target } = tab
     if (target.kind === 'missing') return <NotFound target={target} />
+    if (target.kind === 'surface') return target.surface.draw()
     if (target.kind === 'file')
       return viewer === undefined ? (
         <p role="status">这里打不开文件预览。</p>

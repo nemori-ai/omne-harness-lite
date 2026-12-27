@@ -214,6 +214,18 @@ describe('what the client tells the server of itself', () => {
     expect(await t.quiet()).toBe(after)
   })
 
+  it('tells all of it again once it observes anew, though nothing changed: the server kept it for the observation that ended', async () => {
+    const t = await world()
+    t.source.set(ALICE, [given('brand', 'v1', colored('red'))])
+    await vi.waitFor(() => expect(t.last()?.plugins).toHaveLength(1))
+    const told = await t.quiet()
+    const before = t.last()
+    t.source.drop()
+    await vi.waitFor(() => expect(t.sent().length).toBe(told + 1))
+    expect(t.last()).toEqual(before)
+    expect(await t.quiet()).toBe(told + 1)
+  })
+
   it('tells nothing before it has read what to load: the server keeps what it is told only for a client that observes', async () => {
     const t = await world()
     t.source.set(ALICE, 'unavailable')

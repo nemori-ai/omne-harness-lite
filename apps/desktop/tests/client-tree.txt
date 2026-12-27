@@ -158,6 +158,8 @@ system
           workspace-ui#1  [effective]
         workspace.choices
           workspace-ui#1  [effective]
+        workspace.convention-view
+          workspace-ui#1  [effective]
         workspace.file-opener
           workspace-ui#1  [effective]
   client
@@ -1666,5 +1668,6 @@ system
         workspace-ui#1  [effective]
       workspace.choices  [one, closed: grants-itself]
         workspace-ui#1  [effective]
+      workspace.convention-view  [keyed-one]
       workspace.file-opener  [one, closed: grants-itself]
         workspace-ui#1  [effective]

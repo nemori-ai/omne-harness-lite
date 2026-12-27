@@ -1,9 +1,10 @@
 import type { FileSource } from '@omne-harness/file-view-contract'
 import { previewLink, type MissingTarget, type WebTarget } from './file-preview.ts'
-import type { PreviewFile } from './preview-files.ts'
+import type { PreviewFile, PreviewSurface } from './preview-files.ts'
 
 export type PreviewTarget =
   | Readonly<{ kind: 'file'; file: PreviewFile }>
+  | Readonly<{ kind: 'surface'; surface: PreviewSurface }>
   | WebTarget
   | MissingTarget
 
@@ -13,9 +14,16 @@ export type PreviewTabs = Readonly<{ tabs: readonly PreviewTab[]; active: string
 export const EMPTY_PREVIEWS: PreviewTabs = { tabs: [], active: null }
 
 export function previewKey(target: PreviewTarget): string {
-  if (target.kind === 'web') return JSON.stringify(['web', target.url])
-  if (target.kind === 'missing') return JSON.stringify(['missing', target.label])
-  return JSON.stringify(['file', target.file.source.identity])
+  switch (target.kind) {
+    case 'web':
+      return JSON.stringify(['web', target.url])
+    case 'missing':
+      return JSON.stringify(['missing', target.label])
+    case 'surface':
+      return JSON.stringify(['surface', target.surface.identity])
+    case 'file':
+      return JSON.stringify(['file', target.file.source.identity])
+  }
 }
 
 /** A tab whose file moved shows that one; a page that was navigated is still the tab of the link that opened it. */
@@ -74,12 +82,17 @@ export function closePreview(state: PreviewTabs, key: string): PreviewTabs {
   }
 }
 
-export function previewTitle(tab: PreviewTab): string {
-  return tab.target.kind === 'file'
-    ? tab.target.file.source.facts().name
-    : tab.target.kind === 'missing'
-      ? tab.target.label
-      : new URL(tab.target.url).hostname
+export function previewTitle({ target }: PreviewTab): string {
+  switch (target.kind) {
+    case 'file':
+      return target.file.source.facts().name
+    case 'surface':
+      return target.surface.title
+    case 'missing':
+      return target.label
+    case 'web':
+      return new URL(target.url).hostname
+  }
 }
 
 export function navigatePreview(state: PreviewTabs, key: string, url: string): PreviewTabs {

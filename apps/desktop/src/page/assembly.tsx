@@ -402,6 +402,8 @@ const BESIDE_SESSION = {
   side: sessionSide,
   attached: sessionResourcesKey,
   place: sessionPreviewKey,
+  surfaces: sessionPreviewKey,
+  preferences: accountPreferencesKey,
   viewer: fileViewerKey,
   hearing: sessionSaveHearingKey,
   pointing: sessionPointingKey,

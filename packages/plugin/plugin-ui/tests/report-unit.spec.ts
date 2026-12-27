@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   beforeRevisionEight,
   beforeRevisionEleven,
@@ -312,5 +312,25 @@ describe('the telling', () => {
     await t.answer(true)
     t.reporter.touch()
     expect(t.sent).toHaveLength(1)
+  })
+})
+
+describe('one telling at a time', () => {
+  it('what was on its way when the server started over does not count as told', async () => {
+    const answers: ((took: boolean) => void)[] = []
+    const reporter = createReporter(
+      () => ({ plugins: [], parts: [], points: [] }),
+      () => new Promise(resolve => void answers.push(resolve)),
+    )
+    reporter.touch()
+    reporter.anew()
+    reporter.touch()
+    expect(answers).toHaveLength(1)
+    answers[0]?.(true)
+    await vi.waitFor(() => expect(answers).toHaveLength(2))
+    answers[1]?.(true)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    reporter.touch()
+    expect(answers).toHaveLength(2)
   })
 })

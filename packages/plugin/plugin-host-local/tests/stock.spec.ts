@@ -92,10 +92,11 @@ describe('what is kept in stock', () => {
       hosts: [],
     })
     expect(read.plugins[1]).toMatchObject({ needs: ['workspace-files'], hosts: ['example.org'] })
-    expect(read.plugins[1]?.places.map(({ side, code }) => [side, code])).toEqual([
-      ['client', false],
-      ['server', false],
+    expect(read.plugins[1]?.places.map(({ side, code, data }) => [side, code, data])).toEqual([
+      ['client', false, {}],
+      ['server', false, { title: '库' }],
     ])
+    expect(read.plugins[0]?.places[0]?.data).toBeNull()
   })
 
   it('is found by a point and a key, or by a key on any point; what nobody draws finds none', () => {

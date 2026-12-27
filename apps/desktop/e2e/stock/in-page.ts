@@ -42,9 +42,12 @@ export const calling = (model: string, id: string, name: string, args: object) =
     { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
   ])
 
-export async function pageStand(scripted: (asked: Asked) => ReturnType<typeof streamed>) {
+export async function pageStand(
+  scripted: (asked: Asked) => ReturnType<typeof streamed>,
+  stockDirectory?: string,
+) {
   if (CHROME === undefined) throw new Error(`not run: ${NO_CHROME}`)
-  const stack = await startLiveStack(scripted, offer => offer)
+  const stack = await startLiveStack(scripted, offer => offer, stockDirectory)
   const port = await freePort()
   const host = spawn(process.execPath, [PAGE, '--server', stack.origin, '--port', String(port)], {
     stdio: ['ignore', 'pipe', 'inherit'],

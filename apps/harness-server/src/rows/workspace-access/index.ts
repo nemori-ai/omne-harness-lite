@@ -8,13 +8,17 @@ import type {
 } from '@omne-harness/workspace-access'
 import { createWorkspaceAccessPlugin } from '@omne-harness/workspace-access/cordis'
 import {
+  conventionsOnPoint,
   workspaceCatalogKey,
   workspaceContentsKey,
+  workspaceConventionsKey,
   workspaceInstancesKey,
   workspaceGovernanceKey,
 } from '@omne-harness/workspace-cordis-contract/cordis'
-import { tenantCodec } from '@omne-harness/legal-identity'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { workspaceStorageDomain } from '@omne-harness/workspace-local'
+import { tenantScope } from '../../entry/tenant-scope.ts'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
@@ -34,12 +38,20 @@ function facesOf(ctx: Context): WorkspaceFaces | undefined {
   const instances = ctx.get(workspaceInstancesKey)
   const catalog = ctx.get(workspaceCatalogKey)
   const files = ctx.get(workspaceContentsKey)
+  const conventions = ctx.get(workspaceConventionsKey)
   return governance === undefined ||
     instances === undefined ||
     catalog === undefined ||
-    files === undefined
+    files === undefined ||
+    conventions === undefined
     ? undefined
-    : { governance, instances, catalog, files, record: files.changes }
+    : { governance, instances, catalog, files, record: files.changes, conventions }
+}
+
+/** What a convention is taken for is read with the files, so its change is told as theirs. */
+function conventionsChanged(ctx: Context, tenant: TenantId, changed: () => void): () => void {
+  if (ctx.get(dynamisKey, false) === undefined) return () => undefined
+  return conventionsOnPoint(ctx).watch(tenantScope(tenant), changed)
 }
 
 type Told = (tenant: string) => void
@@ -73,8 +85,11 @@ export function workspaceFileChangesOf(ctx: Context): WorkspaceFileChanges {
       const contents = ctx.get(workspaceContentsKey)
       if (contents === undefined || !tenantCodec.encode(tenant).ok) return undefined
       return bothEnded(
-        contents.news.subscribe(instance, listener),
-        elsewhere(() => contents.news.recordedElsewhere()),
+        bothEnded(
+          contents.news.subscribe(instance, listener),
+          elsewhere(() => contents.news.recordedElsewhere()),
+        ),
+        conventionsChanged(ctx, tenant, () => listener.changed(null)),
       )
     },
   }

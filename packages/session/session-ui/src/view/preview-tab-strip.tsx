@@ -1,6 +1,21 @@
-import { Button, CloseIcon, FileIcon, IconButton, LinkIcon, SlideStrip } from '@omne-harness/ui-kit'
+import {
+  Button,
+  CloseIcon,
+  FileIcon,
+  FolderIcon,
+  IconButton,
+  LinkIcon,
+  SlideStrip,
+} from '@omne-harness/ui-kit'
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { closePreview, type PreviewTab, type PreviewTabs } from '../model/preview-tabs.ts'
+
+const ICONS = { file: FileIcon, missing: FileIcon, surface: FolderIcon, web: LinkIcon } as const
+
+function TabIcon({ kind }: Readonly<{ kind: PreviewTab['target']['kind'] }>) {
+  const Icon = ICONS[kind]
+  return <Icon aria-hidden="true" />
+}
 
 export function PreviewTabStrip({
   id,
@@ -83,11 +98,7 @@ export function PreviewTabStrip({
               }
             }}
           >
-            {tab.target.kind === 'web' ? (
-              <LinkIcon aria-hidden="true" />
-            ) : (
-              <FileIcon aria-hidden="true" />
-            )}
+            <TabIcon kind={tab.target.kind} />
             <span id={`${id}-title-${index}`}>{title(tab)}</span>
             {drafts.has(tab.key) ? (
               <span className="omne-preview-draft" role="img" aria-label="有没存的改动" />

@@ -232,6 +232,13 @@ export class FileTree {
     return this.children.get(id) ?? []
   }
 
+  openDirectories(root: FileRoot): readonly string[] {
+    return [...this.inSight()].flatMap(id => {
+      const at = this.placeOf(id)
+      return at?.root === root ? [at.path] : []
+    })
+  }
+
   readMore(directory: string): void {
     this.opened.get(directory)?.directory.readMore()
   }

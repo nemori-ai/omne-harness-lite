@@ -1,4 +1,10 @@
-import type { FileContent, SettledSave, SourceAccess } from '@omne-harness/file-view-contract'
+import { contentOf } from '@omne-harness/file-view-contract'
+import type {
+  FileContent,
+  SettledSave,
+  SourceAccess,
+  SourceRead,
+} from '@omne-harness/file-view-contract'
 import { PART_BYTES, readParts } from './file-parts.ts'
 import { unreadable, type FileAt, type FileReads } from './file-reads.ts'
 import type { FileWrites } from './file-writes.ts'
@@ -52,6 +58,27 @@ export type SaveTold = Readonly<{
   saved: (version: string, id: string) => void
 }>
 
+/** What was written over, or left by a change that was stopped, by the name it was put away under. */
+async function readAside(
+  reads: Pick<FileReads, 'overwritten'>,
+  of: FileAt['at'],
+  id: string,
+): Promise<SourceRead> {
+  const at = (from: number, limit: number) => reads.overwritten(of, id, from, limit)
+  const start = await at(0, PART_BYTES)
+  if (start.kind !== 'read') return unreadable(start)
+  const { version, bytes } = start.value
+  const read = await readParts({ from: 0, to: bytes, version }, at)
+  return read.kind === 'other-version' ? { kind: 'changed' } : unreadable(read)
+}
+
+/** Null when it cannot be read now, or is no text. */
+export async function asideText(...asked: Parameters<typeof readAside>): Promise<string | null> {
+  const read = await readAside(...asked)
+  const content = read.kind === 'read' ? contentOf(read.bytes) : null
+  return typeof content === 'string' ? content : null
+}
+
 /** How a file is saved. The draft is told that it met another version only once that one was looked at. */
 export function savingOf(
   file: FileAt,
@@ -95,13 +122,6 @@ export function savingOf(
           return told(fate, id)
       }
     },
-    async readAside({ id }) {
-      const at = (from: number, limit: number) => reads.overwritten(file.at, id, from, limit)
-      const start = await at(0, PART_BYTES)
-      if (start.kind !== 'read') return unreadable(start)
-      const { version, bytes } = start.value
-      const read = await readParts({ from: 0, to: bytes, version }, at)
-      return read.kind === 'other-version' ? { kind: 'changed' } : unreadable(read)
-    },
+    readAside: ({ id }) => readAside(reads, file.at, id),
   }
 }

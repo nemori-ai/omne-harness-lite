@@ -63,6 +63,8 @@ export type Stack = Readonly<{
 export async function startLiveStack(
   scripted: (asked: Asked) => GatewayAnswer | Promise<GatewayAnswer>,
   answerOf: (offer: string) => string | Promise<string>,
+  /** The plugins the deployment carries, instead of those of the release. */
+  stockDirectory?: string,
 ): Promise<Stack> {
   const scratch = newScratch('desktop-live-')
   const gateway = await startModelGateway(async request => scripted(request.asked))
@@ -79,8 +81,10 @@ export async function startLiveStack(
     port,
     modelRoute: gateway.url,
   }) as {
-    ops: { id: string; config?: Record<string, unknown> }[]
+    ops: { kind: string; id: string; config?: Record<string, unknown> }[]
   }
+  if (stockDirectory !== undefined)
+    layer.ops.push({ kind: 'replace', id: 'plugin-host', config: { stockDirectory } })
   for (const op of layer.ops)
     if (op.id === 'model-records') {
       const sendStage = op.config?.['sendStage'] as { endpoints: Record<string, string> }

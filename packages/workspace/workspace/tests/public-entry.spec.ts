@@ -11,6 +11,7 @@ it('the public entry exports the service factories, the type registry and the sc
     'associateInstance',
     'changeRelation',
     'createCatalog',
+    'createConventions',
     'createCopies',
     'createFileChanges',
     'createFileNews',
