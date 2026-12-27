@@ -63,6 +63,7 @@ const contents = {
     return absent()
   },
   stat: absent,
+  spelled: absent,
   read: absent,
   find: absent,
   overwrittenSince: absent,

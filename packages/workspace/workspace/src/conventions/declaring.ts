@@ -1,6 +1,7 @@
 import type { Access } from '@omne-harness/legal-identity'
 import {
   relativePath,
+  type ChangeAuthor,
   type DeclareAsked,
   type FileAt,
   type NotReached,
@@ -29,12 +30,17 @@ export function createDeclaring<P>({
     at: FileAt,
     name: WriteName,
     asked: DeclareAsked,
+    by?: ChangeAuthor,
   ): Promise<Readonly<{ kind: 'reached'; declaring: Declaring<P> }> | NotDeclared | NotReached> {
     const place = await rootOf(instances, access, at)
     if (place.kind !== 'root') return place
     const path = relativePath(at.path)
     if (path === null) return not({ kind: 'refused', reason: 'bad-path' })
-    return { kind: 'reached', declaring: { access, at, root: place.root, path, name, asked } }
+    const { root } = place
+    const named = await contents.spelled({ ...root, path })
+    if (named.kind !== 'read') return not({ kind: 'unavailable' })
+    const declaring = { access, at, root, path: named.value, name, asked, by }
+    return { kind: 'reached', declaring }
   }
 
   async function directoryRefusal({ root, path }: Declaring<P>): Promise<NotDeclared | null> {
@@ -56,8 +62,8 @@ export function createDeclaring<P>({
   }
 
   return {
-    async declare(access, at, name, asked) {
-      const place = await reached(access, at, name, asked)
+    async declare(access, at, name, asked, by) {
+      const place = await reached(access, at, name, asked, by)
       if (place.kind === 'not-declared') return { ...place, isInstalled: false, aside: [] }
       if (place.kind !== 'reached') return place
       const { declaring } = place

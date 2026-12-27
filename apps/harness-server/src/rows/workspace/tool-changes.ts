@@ -7,6 +7,7 @@ import type { FileChangeKeeper } from '@omne-harness/tool-host-local'
 import {
   instanceId,
   relativePath,
+  type ChangeAuthor,
   type ChangedFile,
   type InstanceAt,
   type WorkspaceFileChanges,
@@ -16,7 +17,8 @@ import type { SessionScopeOwnershipSource } from '../../entry/session-scope-sour
 import { toolHitlHolder } from '../tool-hitl/holder.ts'
 import { pinnedWorkspace } from '../tool-runtime/pinned-root.ts'
 
-const AGENT = 'agent'
+/** An agent as the one who made a change, by the session it worked in, or by the call when that is not known. */
+export const agentAuthor = (reference: string): ChangeAuthor => ({ reference, name: 'agent' })
 
 function changedFile(touch: ToolFileTouch): ChangedFile | null {
   const path = relativePath(touch.path)
@@ -99,7 +101,7 @@ export function keepToolChanges(ports: ToolChangePorts): FileChangeKeeper {
       const recorded = await changes.record(tenant, at, {
         id: `call:${canonicalDigest([call, instance])}`,
         atMs: Math.max(...made.map(({ atMs }) => atMs)),
-        by: { reference, name: AGENT },
+        by: agentAuthor(reference),
         files: made.map(changedFile).filter(file => file !== null),
       })
       if (recorded.kind === 'unavailable') return recorded.diagnostic

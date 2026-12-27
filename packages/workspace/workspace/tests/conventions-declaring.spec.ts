@@ -53,6 +53,44 @@ describe('declaring a directory', () => {
     expect(other.made).toEqual([SHARED])
   })
 
+  it('is recorded as made by whoever makes it, a person when nobody is named', async () => {
+    const shop = world({ [SHARED]: '{}' })
+    await declare(shop)
+    const agent = { reference: 'session:one', name: 'agent' }
+    const away = { act: 'withdraw', convention: VAULT, into: 'shared', install: null } as const
+    await shop.conventions.declare(ALICE, docs, name(), away, agent)
+    expect(shop.authors).toEqual(['person', 'session:one'])
+  })
+
+  it('knows the directory again however it is spelled, and keeps the spelling that is there', async () => {
+    const shop = world()
+    expect(await declare(shop, {}, name(), 'DOCS')).toEqual(DONE)
+    expect(shop.text(SHARED)).toBe(FRESH)
+    const mine = world({ [SHARED]: '{"conventions":{"Docs":"code","DOCS":"file-drive"}}' })
+    expect(await declare(mine)).toEqual(DONE)
+    expect(mine.text(SHARED)).toBe('{"conventions":{"Docs":"code","DOCS":"obsidian-vault"}}')
+    const away = { act: 'withdraw', convention: VAULT, into: 'shared', install: null } as const
+    await mine.conventions.declare(ALICE, docs, name(), away)
+    expect(mine.text(SHARED)).toBe('{"conventions":{}}')
+  })
+
+  it('tells what each file says of exactly one directory, and what stands for it', async () => {
+    const shop = world({
+      [SHARED]: '{"conventions":{"Docs":"obsidian-vault","src":"code"}}',
+      [LOCAL]: '{"conventions":{"src":null}}',
+    })
+    const of = (path: string) => shop.conventions.of(ALICE, { ...HERE, path: path as never })
+    expect(await of('docs')).toMatchObject({
+      kind: 'read',
+      path: 'docs',
+      shared: VAULT,
+      local: undefined,
+      here: { path: 'docs', isThere: true, standing: { kind: 'not-installed' } },
+    })
+    expect(await of('src')).toMatchObject({ shared: 'code', local: null, here: null })
+    expect(await of('docs/.obsidian')).toMatchObject({ shared: undefined, here: null })
+  })
+
   it('writes the local file when that is asked for, and the shared one stays', async () => {
     const shop = world({ [SHARED]: '{}' })
     expect(await declare(shop, { into: 'local' })).toEqual(DONE)

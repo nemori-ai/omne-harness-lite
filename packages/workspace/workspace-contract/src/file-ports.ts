@@ -12,6 +12,7 @@ import type {
   FilesFound,
   FilesListAsked,
   FilesPage,
+  RelativePath,
 } from './files.ts'
 import type {
   ContentsWrite,
@@ -31,6 +32,8 @@ export interface WorkspaceContents {
   look(at: ContentsAt): Promise<ContentsAnswer<FileLooked>>
   /** What is there, and no more: nothing is opened. `isBarred`: a file that no file tool would read. */
   stat(at: ContentsAt): Promise<ContentsAnswer<FileThing & Readonly<{ isBarred?: boolean }>>>
+  /** The path as the disk has it, which may take several spellings for one name. What is not there, or is a link, keeps the name it was asked by below the last directory that is. */
+  spelled(at: ContentsAt): Promise<ContentsAnswer<RelativePath>>
   /** Reading stops once `signal` is aborted, and then answers unavailable. */
   read(at: ContentsAt, range: FileRange, signal?: AbortSignal): Promise<ContentsAnswer<FilePart>>
   find(
@@ -61,7 +64,6 @@ export interface WorkspaceFiles<P> extends WorkspaceFileWrites<P> {
     signal?: AbortSignal,
   ): Promise<FilesAnswer<FilePart>>
   find(access: Access<P>, at: FileAt, asked: FilesFindAsked): Promise<FilesAnswer<FilesFound>>
-  /** What another wrote and a write of this group put aside. */
   readOverwritten(
     access: Access<P>,
     at: InstanceAt,

@@ -49,15 +49,19 @@ export function conventionsIn(text: string): WrittenConventions {
 const byPath = (left: DeclaredConvention, right: DeclaredConvention): number =>
   left.path < right.path ? -1 : 1
 
-/** What is written locally goes before what is shared, path by path. */
-export function readDeclarations(files: SettingsTexts): Declarations {
+export type Spelled = (path: RelativePath) => RelativePath
+export const asWritten: Spelled = path => path
+
+/** What is written locally goes before what is shared, directory by directory. */
+export function readDeclarations(files: SettingsTexts, spelled: Spelled = asWritten): Declarations {
   const read = readBoth(files, conventionsIn)
   if (read.kind === 'unreadable') return read
   const said = new Map(
     (['shared', 'local'] as const).flatMap(writtenIn =>
-      [...(read[writtenIn] ?? [])].map(
-        ([path, convention]) => [path, { path, convention, writtenIn }] as const,
-      ),
+      [...(read[writtenIn] ?? [])].map(([written, convention]) => {
+        const path = spelled(written)
+        return [path, { path, convention, writtenIn }] as const
+      }),
     ),
   )
   const declared = [...said.values()].flatMap(({ convention, ...each }) =>

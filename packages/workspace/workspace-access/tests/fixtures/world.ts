@@ -125,6 +125,7 @@ export function world() {
     find: reading('find'),
     readOverwritten: reading('readOverwritten'),
     overwrittenSince: nothing,
+    spelled: nothing,
     async write(...asked) {
       read.asked.push(['write', ...asked])
       return edits.written
@@ -172,7 +173,12 @@ export function world() {
     catalog: createCatalog(deps),
     files: createFiles({ instances, contents, writes }),
     record: recording,
-    conventions: { read: saying('read'), declare: saying('declared'), fate: saying('fate') },
+    conventions: {
+      read: saying('read'),
+      of: async () => ({ kind: 'not-permitted' }),
+      declare: saying('declared'),
+      fate: saying('fate'),
+    },
   }
   const state = {
     login: 'acting' as LoginAnswer,

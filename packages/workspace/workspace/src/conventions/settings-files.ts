@@ -6,12 +6,15 @@ import {
   type ContentVersion,
   type Declarations,
   type RefusedSettings,
+  type RelativePath,
   type SettingsFile,
+  type Spelled,
   type UnreadableSettings,
   type WorkspaceContents,
 } from '@omne-harness/workspace-contract'
 import { unavailable, type Unavailable } from '../gate.ts'
 import { INSTANCE_REPLACED, type Root } from '../instance-place.ts'
+import { turns } from '../turns.ts'
 
 export const FILE_OF = { shared: SHARED_SETTINGS, local: LOCAL_SETTINGS } as const
 
@@ -73,13 +76,47 @@ export async function readBothSettings(
   return local.kind === 'read' ? { kind: 'both', shared, local } : local
 }
 
-/** What the two files of an instance declare together. */
+const NAMES_AT_ONCE = 32
+
+export type BothSaid = Readonly<{
+  kind: 'said'
+  read: BothRead
+  texts: Readonly<Record<SettingsFile, string | null>>
+  spelled: Spelled
+}>
+
+/** Both files, and the directory each path in them names on the disk. */
+export async function readBothSaid(
+  contents: Pick<WorkspaceContents, 'read' | 'spelled'>,
+  root: Root,
+): Promise<BothSaid | Unread> {
+  const read = await readBothSettings(contents, root)
+  if (read.kind !== 'both') return read
+  const texts = { shared: read.shared.text, local: read.local.text }
+  const written = new Set<RelativePath>()
+  const said = readDeclarations(texts, path => (written.add(path), path))
+  if (said.kind === 'unreadable') return said
+  const names = new Map<RelativePath, RelativePath>()
+  const inTurn = turns(NAMES_AT_ONCE)
+  const found = await Promise.all(
+    [...written].map(async path => {
+      const name = await inTurn(() => contents.spelled({ ...root, path }))
+      if (name.kind === 'read') names.set(path, name.value)
+      return name
+    }),
+  )
+  for (const each of found) {
+    if (each.kind === 'unavailable') return each
+    if (each.kind === 'replaced') return INSTANCE_REPLACED
+  }
+  return { kind: 'said', read, texts, spelled: path => names.get(path) ?? path }
+}
+
+/** What the two files of an instance declare together, by the directories as the disk names them. */
 export async function readDeclared(
-  contents: Pick<WorkspaceContents, 'read'>,
+  contents: Pick<WorkspaceContents, 'read' | 'spelled'>,
   root: Root,
 ): Promise<Declarations | Exclude<Unread, UnreadableSettings>> {
-  const read = await readBothSettings(contents, root)
-  return read.kind === 'both'
-    ? readDeclarations({ shared: read.shared.text, local: read.local.text })
-    : read
+  const said = await readBothSaid(contents, root)
+  return said.kind === 'said' ? readDeclarations(said.texts, said.spelled) : said
 }

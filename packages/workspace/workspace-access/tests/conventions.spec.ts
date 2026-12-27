@@ -36,7 +36,7 @@ it('tells what is declared and what a directory looks like, and nothing of what 
   const here = (
     standing: ConventionHere['standing'],
     of: StockedConvention | null = null,
-  ): ConventionHere => ({ path, writtenIn: 'local', standing, stocked: of })
+  ): ConventionHere => ({ path, isThere: true, writtenIn: 'local', standing, stocked: of })
   w.said.read = {
     kind: 'read',
     declared: {

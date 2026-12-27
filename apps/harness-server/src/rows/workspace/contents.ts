@@ -26,7 +26,7 @@ import {
   type WorkspaceContents,
 } from '@omne-harness/workspace-contract'
 import { createKnownVersions } from './content-version.ts'
-import { meet, refused, type Met } from './contents-place.ts'
+import { meet, refused, spelledOnDisk, type Met } from './contents-place.ts'
 import {
   createHostWays,
   failureOf,
@@ -275,6 +275,7 @@ export function createHostContents(
         const isBarred = stat.isFile() && (stat.nlink > 1n || !(await isReadable(path)))
         return { kind: 'read', value: { ...thingAt(stat), ...(isBarred && { isBarred }) } }
       }),
+    spelled: spelledOnDisk,
     read: (at, range, signal) =>
       steady(
         at,

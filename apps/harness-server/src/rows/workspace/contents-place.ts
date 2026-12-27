@@ -1,11 +1,15 @@
 import type { BigIntStats } from 'node:fs'
-import { lstat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { lstat, realpath } from 'node:fs/promises'
+import { join, relative, sep } from 'node:path'
 import {
+  pathBelow,
   pathSegments,
+  relativePath,
+  ROOT_PATH,
   type ContentsAnswer,
   type ContentsAt,
   type FileRefusal,
+  type RelativePath,
 } from '@omne-harness/workspace-contract'
 
 export type Unread = Exclude<ContentsAnswer<never>, { kind: 'read' }>
@@ -51,4 +55,25 @@ export async function meet(at: ContentsAt): Promise<Met | Unread> {
     stat = next
   }
   return { kind: 'met', path, stat }
+}
+
+/** What cannot be met, and a link, which is not followed, is named below the directory that holds it. */
+export async function spelledOnDisk(at: ContentsAt): Promise<ContentsAnswer<RelativePath>> {
+  const met = await meet(at)
+  if (met.kind === 'replaced' || met.kind === 'unavailable') return met
+  if (met.kind === 'met' && !met.stat.isSymbolicLink()) {
+    const real = await Promise.all([realpath(at.root), realpath(met.path)]).catch(() => null)
+    if (real === null) return unavailable('changing')
+    const below = relative(...real)
+    const path = below === '' ? ROOT_PATH : relativePath(below.split(sep).join('/'))
+    return path === null ? refused('through-link') : { kind: 'read', value: path }
+  }
+  const segments = pathSegments(at.path)
+  const name = segments.at(-1)
+  if (name === undefined) return met.kind === 'met' ? refused('is-link') : met
+  const above = (segments.slice(0, -1).join('/') || ROOT_PATH) as RelativePath
+  const directory = await spelledOnDisk({ ...at, path: above })
+  return directory.kind === 'read'
+    ? { kind: 'read', value: pathBelow(directory.value, name) }
+    : directory
 }

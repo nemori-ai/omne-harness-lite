@@ -6,6 +6,6 @@ import { createLooking } from './looking.ts'
 export const createConventions = <P>(
   deps: ConventionsDependencies<P>,
 ): WorkspaceConventions<P> => ({
-  read: createLooking(deps),
+  ...createLooking(deps),
   ...createDeclaring(deps),
 })

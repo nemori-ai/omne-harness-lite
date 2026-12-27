@@ -132,11 +132,13 @@ class LocalContents extends WorkspaceContentsService {
 
 class LocalConventions extends WorkspaceConventionsService {
   readonly read: WorkspaceConventions<unknown>['read']
+  readonly of: WorkspaceConventions<unknown>['of']
   readonly declare: WorkspaceConventions<unknown>['declare']
   readonly fate: WorkspaceConventions<unknown>['fate']
   constructor(ctx: Context, face: WorkspaceConventions<unknown>) {
     super(ctx)
     this.read = face.read
+    this.of = face.of
     this.declare = face.declare
     this.fate = face.fate
   }

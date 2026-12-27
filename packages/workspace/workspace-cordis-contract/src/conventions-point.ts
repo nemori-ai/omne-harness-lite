@@ -161,6 +161,7 @@ export abstract class WorkspaceConventionsService
   }
 
   abstract readonly read: WorkspaceConventions<unknown>['read']
+  abstract readonly of: WorkspaceConventions<unknown>['of']
   abstract readonly declare: WorkspaceConventions<unknown>['declare']
   abstract readonly fate: WorkspaceConventions<unknown>['fate']
 }

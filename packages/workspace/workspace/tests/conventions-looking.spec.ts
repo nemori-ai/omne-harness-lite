@@ -37,12 +37,14 @@ describe('what is declared', () => {
     expect(await directories(shop)).toEqual([
       {
         path: 'docs',
+        isThere: true,
         writtenIn: 'shared',
         standing: { kind: 'not-installed', convention: VAULT, isThere: true },
         stocked: null,
       },
       {
         path: 'gone',
+        isThere: false,
         writtenIn: 'shared',
         standing: { kind: 'not-installed', convention: VAULT, isThere: false },
         stocked: null,
