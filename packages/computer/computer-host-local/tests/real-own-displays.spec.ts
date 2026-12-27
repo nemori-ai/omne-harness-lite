@@ -94,7 +94,7 @@ it(
       expect(person!.desktops).toBeGreaterThan(1)
       expect(person!.typed).toBeGreaterThan(50)
       // The one window there was before them is the one that they made larger and smaller again.
-      expect(seen.displaysMoved).toBe(false)
+      expect(seen.displaysMoved).toEqual([])
       expect(longestInFront(seen)).toBeLessThan(A_MOMENT_MS)
     })
   },

@@ -28,7 +28,7 @@ describe(
       })
       expect(seen.shown.map(({ name }) => name)).toEqual(['Calculator'])
       expect(seen.shown[0]!.ms).toBeGreaterThan(2_000)
-      expect(seen).toMatchObject({ windowsMoved: 0, displaysMoved: false })
+      expect(seen).toMatchObject({ windowsMoved: 0, displaysMoved: [] })
       // Where the person is, nothing is pressed.
       expect(came['after']).toMatchObject({ steps: [{ end: 'refused', why: 'person-using' }] })
     })
@@ -74,7 +74,7 @@ describe(
         await noted('next', async () => helpers().some(pid => pid !== killed))
       })
       expect(came).toEqual({ next: true })
-      expect(seen).toMatchObject({ windowsMoved: 0, displaysMoved: false })
+      expect(seen).toMatchObject({ windowsMoved: 0, displaysMoved: [] })
       expect(seen.shown.reduce((most, { ms }) => Math.max(most, ms), 0)).toBeLessThan(2_500)
     })
   },

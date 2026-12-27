@@ -211,7 +211,7 @@ export async function trials(
   return { came, seen, person }
 }
 /** Nothing of it was before the person, and nothing of theirs was moved. */
-export const UNSEEN = { shown: [], windowsMoved: 0, displaysMoved: false }
+export const UNSEEN = { shown: [], windowsMoved: 0, displaysMoved: [] }
 /** An application may take the front for itself, and is out of it again before a person could tell. */
 export const longestInFront = ({ msInFront }: Exposure): number =>
   Math.max(0, ...Object.values(msInFront))
