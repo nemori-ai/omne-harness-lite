@@ -12,7 +12,7 @@ import {
   type ToolMessageContentBlock,
   type ToolOperationParameters,
 } from '@omne-harness/tool-contract/provider'
-import { conventionsOf } from './conventions-port.ts'
+import { conventionsOf, describedConventionsOf } from './conventions-port.ts'
 import { answerConvention, type Answer } from './declaring.ts'
 import { resultMaxBytesOf, textResult, textReturns } from './text-results.ts'
 import {
@@ -67,18 +67,34 @@ async function answered(
   return bound === undefined ? NOT_SET_UP : answerConvention(bound, args)
 }
 
-const describeDeclaring: ToolReleaseDescriber<WorkspaceArguments> = async ({ arguments: args }) => {
+const IN_FILE: Readonly<Record<string, string>> = {
+  shared: '共享的一份，跟着工作区给每个拿到它的人',
+  local: '本地的一份，只在这台机器上算数',
+}
+
+const describeDeclaring: ToolReleaseDescriber<WorkspaceArguments> = async ({
+  arguments: args,
+  signal,
+}) => {
   if (args.command === 'help') throw new TypeError('help is not asked about')
-  const { directory, into } = args.params
+  const { directory } = args.params
+  const isSet = args.command === 'convention set'
+  const found = await describedConventionsOf(signal)
+    ?.target(args.params, isSet ? 'set' : 'clear')
+    .catch(() => null)
+  const where = found
+    ? found.file === null
+      ? '不会写：那里没有它的声明'
+      : `${IN_FILE[found.into]}（${found.file}）`
+    : '现在认不出'
   return {
     rows: [
-      { label: '目录', value: directory },
-      args.command === 'convention set'
+      { label: '工作区', value: found?.workspace ?? '现在认不出是哪一个' },
+      { label: '目录', value: found?.path ?? directory },
+      isSet
         ? { label: '声明成', value: args.params.convention }
         : { label: '要做的', value: '去掉它的声明' },
-      ...(into === undefined
-        ? []
-        : [{ label: '写在', value: into === 'shared' ? '共享的一份' : '只在这台机器' }]),
+      { label: '写进', value: where },
     ],
   }
 }

@@ -9,9 +9,16 @@ import {
   type ConventionHere,
   type DeclareAnswer,
   type DeclareAsked,
+  type DirectorySaid,
 } from '@omne-harness/workspace-contract'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { boundConventions, conventionPlaceOf } from '../../../src/rows/tool-bindings/workspace.ts'
+import {
+  boundConventions,
+  conventionPlaceOf,
+  describedConventions,
+  type ConventionBindingPorts,
+} from '../../../src/rows/tool-bindings/workspace.ts'
+import { agentAuthor } from '../../../src/rows/workspace/tool-changes.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const parsed = workspaceCodec.parse('wsp_00000000000000000000000000')
@@ -86,6 +93,7 @@ it('lets the file be written only where the call may write it', async () => {
 const VAULT = conventionName('obsidian-vault')!
 const inEffect: ConventionHere = {
   path: relativePath('docs')!,
+  isThere: true,
   writtenIn: 'shared',
   stocked: null,
   standing: {
@@ -96,45 +104,48 @@ const inEffect: ConventionHere = {
   },
 }
 const DECLARED: DeclareAnswer = { kind: 'declared', changed: true, aside: [] }
-const SAME: DeclareAnswer = { kind: 'declared', changed: false, aside: [] }
 const not = (why: Extract<DeclareAnswer, { kind: 'not-declared' }>['why']): DeclareAnswer => ({
   kind: 'not-declared',
   why,
   isInstalled: false,
   aside: [],
 })
+const AGENT = agentAuthor('session:one')
+
+type Files = Partial<Pick<DirectorySaid, 'shared' | 'local' | 'here'>>
 
 function declaring(
-  here: ConventionHere | null,
-  answers: readonly DeclareAnswer[] = [DECLARED],
+  { shared, local, here = null }: Files,
+  answer: DeclareAnswer = DECLARED,
   files: ToolCallDirectory['files'] = {},
 ) {
-  const left = [...answers]
   const asked: DeclareAsked[] = []
-  const bound = boundConventions(
-    { directory: pinned({ files }) },
-    {
-      access: access<unknown>('someone', fixtureTenant('a')),
-      name: () => ({ id: 'one', atMs: 1 }),
-      conventions: () => ({
-        read: async () => ({
-          kind: 'read',
-          proposed: [],
-          declared: { kind: 'read', directories: here === null ? [] : [here], total: 1 },
-        }),
-        declare: async (_access, _at, _name, each) => {
-          asked.push(each)
-          return left.shift() ?? SAME
-        },
-      }),
-    },
-  )
-  return { bound, asked }
+  const by: unknown[] = []
+  const request = { directory: pinned({ files }) }
+  const ports: ConventionBindingPorts = {
+    access: access<unknown>('someone', fixtureTenant('a')),
+    by: AGENT,
+    name: () => ({ id: 'one', atMs: 1 }),
+    conventions: () => ({
+      of: async () => ({ kind: 'read', path: relativePath('docs')!, shared, local, here }),
+      declare: async (_access, _at, _name, each, author) => {
+        asked.push(each)
+        by.push(author)
+        return answer
+      },
+    }),
+  }
+  return {
+    bound: boundConventions(request, ports),
+    described: describedConventions(request, ports),
+    asked,
+    by,
+  }
 }
 const docs = { directory: 'docs', convention: 'obsidian-vault' }
 
-it('declares in the shared file when nothing is said, installs nothing, and tells what stands', async () => {
-  const { bound, asked } = declaring(inEffect)
+it('declares in the shared file when nothing is said, as the agent, installs nothing, and tells what stands', async () => {
+  const { bound, asked, by } = declaring({ here: inEffect })
   expect(await bound.set(docs)).toEqual({
     kind: 'declared',
     path: 'docs',
@@ -143,10 +154,11 @@ it('declares in the shared file when nothing is said, installs nothing, and tell
     stands: { kind: 'in-effect', says: 'Notes.', skill: 'obsidian-vault' },
   })
   expect(asked).toEqual([{ act: 'follow', convention: VAULT, into: 'shared', install: null }])
+  expect(by).toEqual([AGENT])
 })
 
 it('asks for nothing where the call may not write, or of what is no name', async () => {
-  const { bound, asked } = declaring(inEffect, [], { write: [] })
+  const { bound, asked } = declaring({ shared: VAULT }, DECLARED, { write: [] })
   expect(await bound.set(docs)).toMatchObject({ kind: 'closed', besides: false })
   expect(await bound.clear({ directory: 'docs' })).toMatchObject({ kind: 'closed' })
   expect(await bound.set({ ...docs, convention: 'Not One' })).toEqual({ kind: 'not-a-name' })
@@ -162,36 +174,71 @@ it.each<readonly [string, DeclareAnswer, object]>([
   ['it may not work there', { kind: 'not-permitted' }, { kind: 'closed', besides: false }],
   ['it is away', { kind: 'unavailable', diagnostic: 'x' }, { kind: 'unavailable' }],
 ])('stops as what it is when %s', async (_name, answer, expected) => {
-  expect(await declaring(null, [answer]).bound.set(docs)).toMatchObject(expected)
+  expect(await declaring({}, answer).bound.set(docs)).toMatchObject(expected)
 })
 
-it.each<readonly [string, 'local' | undefined, ConventionHere, object, string]>([
-  ['the file it is in', undefined, inEffect, { act: 'withdraw', into: 'shared' }, 'cleared'],
+const DRIVE = conventionName('file-drive')!
+const SHARED_FILE = '.omne/workspace.json'
+const LOCAL_FILE = '.omne.local/workspace.json'
+it.each<readonly [string, 'local' | 'shared' | undefined, Files, object | null, object]>([
   [
-    'the local file it is in',
+    'the file it is in',
     undefined,
-    { ...inEffect, writtenIn: 'local' },
-    { act: 'withdraw', into: 'local' },
-    'cleared',
+    { shared: VAULT },
+    { act: 'withdraw', into: 'shared', convention: VAULT },
+    { kind: 'cleared', file: SHARED_FILE, still: null },
   ],
-  ['this machine alone', 'local', inEffect, { act: 'not-here', into: 'local' }, 'not-here'],
-])('takes it back in %s', async (_name, into, here, expected, kind) => {
-  const { bound, asked } = declaring(here)
-  const answer = await bound.clear({ directory: 'docs', into })
-  expect(answer).toMatchObject({ kind, convention: VAULT })
-  expect(asked).toMatchObject([expected])
+  [
+    'the local file, and tells what the shared one says then',
+    undefined,
+    { shared: DRIVE, local: VAULT },
+    { act: 'withdraw', into: 'local', convention: VAULT },
+    { kind: 'cleared', file: LOCAL_FILE, still: { convention: DRIVE, file: SHARED_FILE } },
+  ],
+  [
+    'this machine alone',
+    'local',
+    { shared: VAULT },
+    { act: 'not-here', into: 'local', convention: VAULT },
+    { kind: 'not-here', file: SHARED_FILE },
+  ],
+  [
+    'whichever file says that it is code',
+    undefined,
+    { local: conventionName('code')! },
+    { act: 'withdraw', into: 'local', convention: 'code' },
+    { kind: 'cleared' },
+  ],
+  ['no file that does not say it', 'shared', { local: VAULT }, null, { kind: 'nothing' }],
+  [
+    'no file twice for this machine',
+    'local',
+    { shared: VAULT, local: null },
+    null,
+    { kind: 'nothing' },
+  ],
+])('takes it back in %s', async (_name, into, files, expected, answer) => {
+  const { bound, described, asked } = declaring(files)
+  const target = await described.target({ directory: 'docs', into }, 'clear')
+  expect(target).toMatchObject({
+    workspace: join(base, 'shop'),
+    path: 'docs',
+    file:
+      expected === null
+        ? null
+        : (expected as { into: string }).into === 'shared'
+          ? SHARED_FILE
+          : LOCAL_FILE,
+  })
+  expect(await bound.clear({ directory: 'docs', into })).toMatchObject(answer)
+  expect(asked).toMatchObject(expected === null ? [] : [expected])
 })
 
-it('takes back that a directory is code from whichever file says it, or says that none does', async () => {
-  const found = declaring(null, [SAME, DECLARED])
-  expect(await found.bound.clear({ directory: 'docs' })).toMatchObject({
-    kind: 'cleared',
-    convention: 'code',
-    file: '.omne.local/workspace.json',
+it('tells the person where a declaring lands, and nothing of a directory in no workspace', async () => {
+  const { described } = declaring({})
+  expect(await described.target({ directory: 'docs' }, 'set')).toMatchObject({ into: 'shared' })
+  expect(await described.target({ directory: 'docs', into: 'local' }, 'set')).toMatchObject({
+    file: LOCAL_FILE,
   })
-  expect(found.asked.map(({ into }) => into)).toEqual(['shared', 'local'])
-  expect(await declaring(null, []).bound.clear({ directory: 'docs' })).toMatchObject({
-    kind: 'nothing',
-    path: 'docs',
-  })
+  expect(await described.target({ directory: '../elsewhere' }, 'set')).toBeNull()
 })

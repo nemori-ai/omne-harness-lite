@@ -146,12 +146,22 @@ it.each<readonly [ConventionStop, string]>([
 
 it.each<readonly [ClearAnswer, string]>([
   [
-    { kind: 'cleared', path: 'docs', convention: 'obsidian-vault', file: SHARED },
+    { kind: 'cleared', path: 'docs', convention: 'obsidian-vault', file: SHARED, still: null },
     'done Workspace convention clear\ndocs is not declared as obsidian-vault in .omne/workspace.json any more.',
   ],
   [
-    { kind: 'not-here', path: 'docs', convention: 'obsidian-vault', file: SHARED },
+    { kind: 'not-here', path: 'docs', convention: 'obsidian-vault', file: SHARED, still: null },
     'done Workspace convention clear\ndocs does not count as obsidian-vault on this machine; .omne/workspace.json still says it.',
+  ],
+  [
+    {
+      kind: 'cleared',
+      path: 'docs',
+      convention: 'obsidian-vault',
+      file: '.omne.local/workspace.json',
+      still: { convention: 'file-drive', file: SHARED },
+    },
+    'done Workspace convention clear\ndocs is not declared as obsidian-vault in .omne.local/workspace.json any more. It still counts as file-drive: .omne/workspace.json says so.',
   ],
   [
     { kind: 'nothing', path: 'docs', files: [SHARED] },

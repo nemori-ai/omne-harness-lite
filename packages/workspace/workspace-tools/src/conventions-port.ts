@@ -1,4 +1,4 @@
-import { attachments } from './attached.ts'
+import { attachments, lendings } from './attached.ts'
 
 type Into = 'shared' | 'local'
 export type SetAsked = Readonly<{
@@ -42,7 +42,13 @@ export type SetAnswer =
 
 /** `not-here`: the shared file still says it, and it does not count on this machine. */
 export type ClearAnswer =
-  | Readonly<{ kind: 'cleared' | 'not-here'; path: string; convention: string; file: string }>
+  | Readonly<{
+      kind: 'cleared' | 'not-here'
+      path: string
+      convention: string
+      file: string
+      still: Readonly<{ convention: string; file: string }> | null
+    }>
   | Readonly<{ kind: 'nothing'; path: string; files: readonly string[] }>
   | ConventionStop
 
@@ -51,6 +57,17 @@ export type BoundConventions = Readonly<{
   set(asked: SetAsked): Promise<SetAnswer>
   clear(asked: ClearAsked): Promise<ClearAnswer>
 }>
+
+/** Where a declaring would land: `workspace` is the directory of the workspace, `path` is below it, and `file` is null when nothing would be written. */
+export type ConventionTarget = Readonly<{ workspace: string; path: string }> &
+  (Readonly<{ file: string; into: Into }> | Readonly<{ file: null }>)
+export type DescribedConventions = Readonly<{
+  target(asked: ClearAsked, act: 'set' | 'clear'): Promise<ConventionTarget | null>
+}>
+
+const lent = lendings<DescribedConventions>()
+export const describedConventionsOf = lent.of
+export const lendConventions = lent.lend
 
 const bindings = attachments<BoundConventions>()
 export const conventionsOf = bindings.of

@@ -1,20 +1,22 @@
 import { randomUUID } from 'node:crypto'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import { access, type Access } from '@omne-harness/legal-identity'
+import { access, type Access, type TenantId } from '@omne-harness/legal-identity'
+import type { SessionId } from '@omne-harness/session-contract'
 import { pinnedFiles, pinnedRoots, type FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import {
-  CODE_CONVENTION,
   LOCAL_SETTINGS,
   ROOT_PATH,
   SHARED_SETTINGS,
   conventionName,
   instanceId,
   relativePath,
+  type ChangeAuthor,
   type ConventionHere,
   type DeclareAnswer,
   type DeclareAsked,
+  type DirectorySaid,
   type InstanceAt,
   type NotDeclaredReason,
   type NotReached,
@@ -26,16 +28,22 @@ import {
 import { workspaceConventionsKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import {
   attachConventions,
+  lendConventions,
   type BoundConventions,
   type ConventionStands,
   type ConventionStop,
+  type DescribedConventions,
 } from '@omne-harness/workspace-tools'
 import { pinnedRoot } from '../tool-runtime/pinned-root.ts'
+import { sessionWorkOf } from '../tool-runtime/session-work.ts'
+import { stepInstancesOf } from '../workspace/step-instances.ts'
+import { agentAuthor } from '../workspace/tool-changes.ts'
 import { mayWriteIn } from './workspace-directory.ts'
 
 type Request = Pick<FixedToolRequest, 'directory'>
 type Place = Readonly<{
   kind: 'at'
+  root: string
   at: InstanceAt & Readonly<{ path: RelativePath }>
   mayWrite(into: SettingsFile): Promise<boolean>
 }>
@@ -66,6 +74,7 @@ export function conventionPlaceOf(
   if (below === null) return outside
   return {
     kind: 'at',
+    root,
     at: { workspace, instance, path: below },
     mayWrite: into => mayWriteIn({ path: root, files: pinnedFiles(directory) }, FILES[into]),
   }
@@ -143,52 +152,54 @@ function standsAs({ standing, stocked }: ConventionHere): ConventionStands {
   }
 }
 
-/** `code` is in no list of what is declared, so it is taken out of whichever file has it. */
-function clearings(here: ConventionHere | null, into: SettingsFile | undefined): DeclareAsked[] {
+/** What to do so that the directory is not declared so any more: nothing where the file asked for does not say it. */
+function clearingOf(
+  { shared, local }: DirectorySaid,
+  into: SettingsFile | undefined,
+): DeclareAsked | null {
   const install = null
-  if (here === null)
-    return (into === undefined ? (['shared', 'local'] as const) : [into]).map(file => ({
-      act: 'withdraw',
-      convention: CODE_CONVENTION,
-      into: file,
-      install,
-    }))
-  const { convention } = here.standing
-  return into === 'local' && here.writtenIn === 'shared'
-    ? [{ act: 'not-here', convention, into, install }]
-    : [{ act: 'withdraw', convention, into: into ?? here.writtenIn, install }]
+  const file = into ?? (local ? 'local' : 'shared')
+  const said = file === 'local' ? local : shared
+  if (said) return { act: 'withdraw', convention: said, into: file, install }
+  return into === 'local' && local === undefined && shared
+    ? { act: 'not-here', convention: shared, into, install }
+    : null
 }
 
 export type ConventionBindingPorts = Readonly<{
   access: Access<unknown>
-  conventions(): Pick<WorkspaceConventions<unknown>, 'read' | 'declare'> | undefined
+  conventions(): Pick<WorkspaceConventions<unknown>, 'of' | 'declare'> | undefined
   name(): WriteName
+  by: ChangeAuthor
 }>
+
+const ABSENT = unavailable('what is declared in the workspace cannot be asked about now')
+
+async function saidAt(
+  { access: asker, conventions }: Pick<ConventionBindingPorts, 'access' | 'conventions'>,
+  { at }: Place,
+): Promise<DirectorySaid | ConventionStop> {
+  const said = await conventions()?.of(asker, at)
+  if (said === undefined) return ABSENT
+  if (said.kind === 'read') return said
+  return said.kind === 'unreadable' || said.kind === 'file-refused'
+    ? notDeclared(said, 'local')
+    : notReached(said)
+}
 
 /** The declaring of a person, asked for by an agent: in the workspaces its call was pinned to, and only where that call may write. */
 export function boundConventions(
   request: Request,
-  { access: asker, conventions, name }: ConventionBindingPorts,
+  ports: ConventionBindingPorts,
 ): BoundConventions {
-  const ABSENT = unavailable('what is declared in the workspace cannot be asked about now')
+  const { access: asker, conventions, name, by } = ports
 
   async function declare({ at, mayWrite }: Place, asked: DeclareAsked) {
     const { into } = asked
     if (!(await mayWrite(into))) return closed(`this session may not write ${FILES[into]} there`)
-    const answer = await conventions()?.declare(asker, at, name(), asked)
+    const answer = await conventions()?.declare(asker, at, name(), asked, by)
     if (answer === undefined) return ABSENT
     return answer.kind === 'declared' ? answer : undone(answer, into)
-  }
-
-  /** What is written of exactly this directory. That it is code is not told here. */
-  async function writtenOf({ at }: Place) {
-    const read = await conventions()?.read(asker, at, [])
-    if (read === undefined) return ABSENT
-    if (read.kind !== 'read') return notReached(read)
-    const { declared } = read
-    if (declared.kind !== 'read') return notDeclared(declared, 'local')
-    const here = declared.directories.find(({ path }) => path === at.path) ?? null
-    return { kind: 'read', here } as const
   }
 
   return {
@@ -199,44 +210,85 @@ export function boundConventions(
       if (convention === null) return { kind: 'not-a-name' }
       const answer = await declare(place, { act: 'follow', convention, into, install: null })
       if (answer.kind !== 'declared') return answer
-      const written = await writtenOf(place).catch(() => ABSENT)
-      const here = written.kind === 'read' ? written.here : null
+      const said = await saidAt(ports, place).catch(() => ABSENT)
+      const { path, here } = said.kind === 'read' ? said : { path: place.at.path, here: null }
       const stands = here === null ? null : standsAs(here)
-      const { changed } = answer
-      return { kind: 'declared', path: place.at.path, file: FILES[into], changed, stands }
+      return { kind: 'declared', path, file: FILES[into], changed: answer.changed, stands }
     },
     async clear({ directory, into }) {
       const place = conventionPlaceOf(request, directory)
       if (place.kind === 'outside') return place
-      const written = await writtenOf(place)
-      if (written.kind !== 'read') return written
-      const { path } = place.at
-      for (const asked of clearings(written.here, into)) {
-        const answer = await declare(place, asked)
-        if (answer.kind !== 'declared') return answer
-        const { convention, act } = asked
-        const isNotHere = act === 'not-here'
-        const file = isNotHere ? SHARED_SETTINGS : FILES[asked.into]
-        if (answer.changed)
-          return { kind: isNotHere ? 'not-here' : 'cleared', path, convention, file }
-      }
-      return { kind: 'nothing', path, files: [SHARED_SETTINGS, LOCAL_SETTINGS] }
+      const said = await saidAt(ports, place)
+      if (said.kind !== 'read') return said
+      const { path } = said
+      const asked = clearingOf(said, into)
+      const answer = asked === null ? null : await declare(place, asked)
+      if (answer !== null && answer.kind !== 'declared') return answer
+      if (asked === null || !answer?.changed)
+        return { kind: 'nothing', path, files: [SHARED_SETTINGS, LOCAL_SETTINGS] }
+      const { convention, act } = asked
+      if (act === 'not-here')
+        return { kind: 'not-here', path, convention, file: SHARED_SETTINGS, still: null }
+      const counts = asked.into === 'local' ? said.shared : said.local
+      const other = asked.into === 'local' ? SHARED_SETTINGS : LOCAL_SETTINGS
+      const still = counts ? { convention: counts, file: other } : null
+      return { kind: 'cleared', path, convention, file: FILES[asked.into], still }
     },
   }
 }
+
+/** Where a declaring would land, for the person who is asked whether it may. */
+export function describedConventions(
+  request: Request,
+  ports: Pick<ConventionBindingPorts, 'access' | 'conventions'>,
+): DescribedConventions {
+  return {
+    async target({ directory, into }, act) {
+      const place = conventionPlaceOf(request, directory)
+      if (place.kind === 'outside') return null
+      const { root: workspace } = place
+      const said = await saidAt(ports, place)
+      if (said.kind !== 'read') return null
+      const file = act === 'set' ? (into ?? 'shared') : clearingOf(said, into)?.into
+      const at = { workspace, path: said.path }
+      return file === undefined ? { ...at, file: null } : { ...at, file: FILES[file], into: file }
+    },
+  }
+}
+
+const conventionsNow = (ctx: Context) => () => ctx.get(workspaceConventionsKey, false) ?? undefined
 
 export function bindReleaseWorkspace(
   ctx: Context,
   parent: CallAccess<unknown> & Readonly<{ request: Request }>,
   scope: ToolExecutionScope,
 ): ToolExecutionScope {
+  const line = sessionWorkOf(parent.principal, parent.tenant)?.session
   const ports: ConventionBindingPorts = {
     access: access(parent.principal, parent.tenant),
-    conventions: () => ctx.get(workspaceConventionsKey, false) ?? undefined,
+    conventions: conventionsNow(ctx),
+    by: agentAuthor(line === undefined ? `call:${parent.call}` : `session:${line}`),
     name: () => ({
       id: `convention-${randomUUID()}`,
       atMs: /* wall-clock: operation-timing -- names one write, by which it is told from an earlier one */ Date.now(),
     }),
   }
   return attachConventions(scope, boundConventions(parent.request, ports))
+}
+
+/** The release card of a declaring says which workspace and which file it is about. */
+export function attachReleaseWorkspace(
+  ctx: Context,
+  input: Readonly<{ principal: unknown; tenant: TenantId; name: string; signal: AbortSignal }>,
+): () => void {
+  const line = sessionWorkOf(input.principal, input.tenant)?.session
+  if (input.name !== 'Workspace' || line === undefined) return () => undefined
+  const ports = { access: access(input.principal, input.tenant), conventions: conventionsNow(ctx) }
+  return lendConventions(input.signal, {
+    async target(asked, act) {
+      const at = await stepInstancesOf(ctx)(input.tenant, line as SessionId)
+      const request = at?.directory === undefined ? {} : { directory: at.directory }
+      return describedConventions(request, ports).target(asked, act)
+    },
+  })
 }

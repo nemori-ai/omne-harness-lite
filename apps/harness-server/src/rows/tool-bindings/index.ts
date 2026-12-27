@@ -55,7 +55,7 @@ import { bindReleaseAgents } from './agents.ts'
 import { bindReleaseModels } from './models.ts'
 import { bindReleaseUsage } from './usage.ts'
 import { bindReleaseSwitchWorkspace } from './switch-workspace.ts'
-import { bindReleaseWorkspace } from './workspace.ts'
+import { attachReleaseWorkspace, bindReleaseWorkspace } from './workspace.ts'
 import { bindReleaseLoops } from './loops.ts'
 import { bindReleaseExtensionPoints } from './extension-points.ts'
 import { attachReleaseExtensions, bindReleaseExtensions } from './extensions.ts'
@@ -284,6 +284,7 @@ const bindingsPlugin: Plugin.Object = {
             attachReleaseScheduleReads(ctx, input),
             attachReleaseExtensions(ctx, input),
             attachReleaseDrb(ctx, input),
+            attachReleaseWorkspace(ctx, input),
             companionOf(input.name)?.lendToRelease?.(ctx, input) ?? (() => undefined),
             attachReleaseWeb(ctx, input),
           ]

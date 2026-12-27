@@ -11,6 +11,7 @@ it('the public entry exports the tool modules, their ports and the parameter pro
     'conventionsOf',
     'createSwitchWorkspaceAuthor',
     'createWorkspaceAuthor',
+    'lendConventions',
     'switchAdoption',
     'switchContract',
     'switchParameterCodec',

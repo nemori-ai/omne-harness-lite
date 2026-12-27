@@ -108,10 +108,14 @@ async function clear(
 ): Promise<Answer> {
   const answer = await bound.clear(asked)
   switch (answer.kind) {
-    case 'cleared':
+    case 'cleared': {
+      const { path, convention, file, still } = answer
+      const other =
+        still === null ? '' : ` It still counts as ${still.convention}: ${still.file} says so.`
       return succeed(
-        `done Workspace convention clear\n${answer.path} is not declared as ${answer.convention} in ${answer.file} any more.`,
+        `done Workspace convention clear\n${path} is not declared as ${convention} in ${file} any more.${other}`,
       )
+    }
     case 'not-here':
       return succeed(
         `done Workspace convention clear\n${answer.path} does not count as ${answer.convention} on this machine; ${answer.file} still says it.`,
