@@ -201,10 +201,15 @@ export const lookedAfterStop = (
 export const hasWritten = ({ rounds, files }: LandingWork): boolean =>
   files.some(isWritten) || rounds.some(round => round.length > 0)
 
+const hasOtherSpelling = ({ peopleHadBefore }: FileToWrite) => peopleHadBefore !== undefined
+
 export function roundsOf({ rounds, files }: LandingWork): readonly LandingRound[] {
   const written = files
-    .filter(isWritten)
-    .map(({ path, people, into }): LandedFile => ({ path, before: people, after: into }))
+    .filter(file => isWritten(file) || hasOtherSpelling(file))
+    .map((file): LandedFile => {
+      const { path, people, now, into } = file
+      return { path, before: people, after: isWritten(file) ? into : now }
+    })
   return [...rounds, written].filter(round => round.length > 0)
 }
 

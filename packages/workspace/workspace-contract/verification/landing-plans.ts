@@ -249,6 +249,9 @@ export const REMOVED_HALF: Plan = {
 /** The same where the disk takes both names for one, and a person goes on under the one it has. */
 export const RESPELLED: Plan = { ...RENAMED, clashes: [['m1', 'm2']], folds: true }
 
+/** It has its other spelling, and what is new in it cannot be written. */
+export const RESPELLED_HALF: Plan = { ...RESPELLED, races: 0, stops: 0, landings: 3, cannot: 1 }
+
 const goneFirst = ({ into }: Readonly<{ into: string | null }>) => Number(into !== null)
 const GOES_FIRST: Partial<Rules> = {
   start: (work, now, people, into) => {
@@ -319,6 +322,17 @@ export const BROKEN = {
   removedAgainBlindly: { ...REMOVED_HALF, removal: 'done again blindly' },
   /** What only gets another name is taken away under the first one and written anew under the other. */
   respelledLate: { ...RESPELLED, respellsLate: true, rules: GOES_FIRST },
+  /** Of one that has its other spelling already, only the first one is on record as gone. */
+  respellingUnsaid: {
+    ...RESPELLED_HALF,
+    rules: {
+      rounds: ({ files, ...work }) =>
+        RULES.rounds({
+          ...work,
+          files: files.map(({ peopleHadBefore: _known, ...file }) => file),
+        }),
+    },
+  },
   /** It is taken away though the other one could not be written yet. */
   waitsForNone: {
     ...RENAMED,

@@ -11,6 +11,7 @@ const [FIRST, NEW, GONE, CART] = [
   'src/gone.ts',
   'src/cart.ts',
 ] as const
+const CART_WAS = withLine(2, '2')
 const never = new AbortController().signal
 
 const REFUSED = async () => ({ kind: 'refused', reason: 'no-access' }) as const
@@ -214,4 +215,18 @@ it('leaves every file it had not removed, and says to its line who brought them 
       ],
     ],
   ])
+})
+
+it('is taken out as a whole where a file has its other spelling and not yet what is new in it', async () => {
+  const other = 'src/PRICE.ts'
+  const work: Act = async ({ fee }) => {
+    await rename(join(fee.directory, FIRST), join(fee.directory, other))
+    await put(fee.directory, { [other]: 'price\nand fee\n', 'src/a.ts': 'a\n' })
+  }
+  const was = { [FIRST]: 'price\n', [GONE]: 'gone\n', [CART]: CART_WAS }
+  const { source: once } = await after(work, 'cannot be written', [out], [other])
+  expect(once).toEqual(was)
+  const { source, copy } = await after(work, 'cannot be written', [out, lands], [other])
+  expect(source).toEqual({ ...was, [FIRST]: 'price\nand fee\n', 'src/a.ts': 'a\n' })
+  expect(copy).toEqual(source)
 })

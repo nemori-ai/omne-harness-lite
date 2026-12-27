@@ -1,6 +1,7 @@
 import { lineChanges } from '@omne-harness/line-changes'
 import {
   CHANGE_BOUNDS,
+  foldedPath,
   roundsOf,
   type ChangeAuthor,
   type ChangedFile,
@@ -14,7 +15,7 @@ import { versionOf } from '../content-parts.ts'
 import type { Taking } from '../copy-txn.ts'
 import { changeOfRound, changeOfTaking, isByLine, isOfLanding } from './change-names.ts'
 import type { InCopy, LandingDeps } from './dependencies.ts'
-import { eachContent, type FileBetween } from './trees.ts'
+import { eachContent, stateOf, type FileBetween } from './trees.ts'
 import type { Writing } from './writing.ts'
 
 const textOf = (bytes: Uint8Array | null): string | null => {
@@ -66,9 +67,17 @@ export async function tellOfRound(
   all: ReadonlyMap<RelativePath, FileBetween>,
 ): Promise<void> {
   const written = roundsOf({ ...done, rounds: [] }).flat()
+  const spelledOnly = (file: FileBetween) =>
+    [...all.values()].find(
+      ({ path, to }) => to === null && foldedPath(path) === foldedPath(file.path),
+    )?.from ?? null
   const files = await changedFiles(
     checkpoints,
-    written.flatMap(({ path }) => all.get(path) ?? []),
+    written.flatMap(({ path, after }) => {
+      const file = all.get(path)
+      if (file === undefined) return []
+      return stateOf(file.to) === after ? file : { ...file, to: spelledOnly(file) }
+    }),
   )
   if (files.length === 0) return
   const { tenant } = source.root
