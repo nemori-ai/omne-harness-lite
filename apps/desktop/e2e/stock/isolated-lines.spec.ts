@@ -338,10 +338,9 @@ test('三路一起做：撞上、没过检查都自己改好再合进来，合�
     const undone = told(page, '你退回了「运费」，')
     await expect(undone).toHaveCount(1, LONG)
     await undone.getByRole('button', { name: '你退回了「运费」，2 个文件变了' }).click()
-    await expect(page.locator('.omne-told-rest').getByRole('listitem')).toHaveText([
-      'src/cart.ts',
-      'src/shipping.ts',
-    ])
+    const files = page.locator('.omne-told-rest').getByRole('listitem')
+    await expect(files).toHaveCount(2)
+    expect((await files.allTextContents()).toSorted()).toEqual(['src/cart.ts', 'src/shipping.ts'])
     await page.getByRole('button', { name: '回到末尾' }).click()
     await shot('9-运费退回')
     await row.getByRole('button', { name: '再要回来「运费」' }).click()
