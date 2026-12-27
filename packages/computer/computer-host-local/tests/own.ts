@@ -135,6 +135,8 @@ export type Typed = Readonly<{
   why: string
   /** How many they went to. */
   desktops: number
+  /** The longest it took from asking for the other desktop until their window stood there and had the keyboard. */
+  slowestTurnMs: number
   /** Of what was typed, by an input method and in another application of theirs. */
   chosen: number
   elsewhere: number

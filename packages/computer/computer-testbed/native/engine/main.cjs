@@ -49,12 +49,14 @@ by('shelf').ondragover = event => event.preventDefault()
 by('shelf').ondrop = event => { event.preventDefault(); says('dropped ' + event.dataTransfer.getData('text/plain')) }
 by('few').onchange = () => says('few ' + by('few').value)
 // Where the middle of each is, from the upper left corner of the window: told at first, and again when they have moved.
-let bar = 0
 const tells = () => {
+  // The engine may have measured the page and not yet its window.
+  if (outerHeight < innerHeight) return void setTimeout(tells, 50)
+  const bar = outerHeight - innerHeight
   const middle = id => { const { x, y, width, height } = by(id).getBoundingClientRect(); return [x + width / 2, bar + y + height / 2] }
   says(JSON.stringify(Object.fromEntries(['menu', 'few', 'line', 'area', 'ask', 'row', 'keep', 'knob', 'card', 'heavy', 'shelf'].map(id => [id, middle(id)]))))
 }
-onload = () => { bar = outerHeight - innerHeight; tells() }
+onload = tells
 let moved
 onscroll = () => { if (scrollY > 50) says('scrolled'); clearTimeout(moved); moved = setTimeout(tells, 100) }
 // Made very small for a moment, it scrolls to what has the keyboard, and stays there.

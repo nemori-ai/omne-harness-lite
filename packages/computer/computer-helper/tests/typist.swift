@@ -13,6 +13,7 @@ import Carbon
   /// They also choose characters by their sounds, and go to another application of theirs to write there and back again.
   static let isBusy = CommandLine.arguments.contains("busy")
   nonisolated(unsafe) static var second: pid_t = 0
+  nonisolated(unsafe) static var (hasSettled, slowestTurn) = (false, 0.0)
   static let isSounding = CommandLine.arguments.contains("sounds")
   /// Those that took the front, also for less than it takes to press a key.
   nonisolated(unsafe) static var others: [String: Int] = [:]
@@ -66,11 +67,17 @@ import Carbon
       if isFull {
         window.collectionBehavior = .fullScreenPrimary
         page.autoresizingMask = [.width, .height]
-        window.toggleFullScreen(nil)
+        for turned in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+          NotificationCenter.default.addObserver(forName: turned, object: window, queue: nil) { _ in hasSettled = true }
+        }
       }
     }
     Thread {
-      usleep(isFull ? 3_000_000 : 1_200_000)
+      usleep(1_200_000)
+      if isFull, !turns(window) {
+        print("their window never came to fill the display")
+        exit(1)
+      }
       if isBusy, !bothStand() {
         print("the other application never came")
         exit(1)
@@ -136,8 +143,7 @@ import Carbon
         }
         if isFull {
           if let here = Desktops.shown(on: CGMainDisplayID()) { desktops.insert(here) }
-          DispatchQueue.main.async { window.toggleFullScreen(nil) }
-          usleep(2_000_000)
+          if !turns(window) { (isOver, why) = (true, "their window never settled") }
         }
         if isVoid || DispatchQueue.main.sync(execute: { others }) != before { continue }
         typed += part.count
@@ -147,7 +153,7 @@ import Carbon
         TISSelectInputSource(was)
         let said: [String: Any] = [
           "typed": typed, "lost": lost, "wrong": wrong, "left": left, "copied": NSPasteboard.general.changeCount - copies, "stuck": stuck, "why": why, "others": others,
-          "desktops": desktops.count, "chosen": chosen, "elsewhere": gone,
+          "desktops": desktops.count, "slowestTurnMs": Int(slowestTurn * 1_000), "chosen": chosen, "elsewhere": gone,
         ]
         print(String(decoding: try! JSONSerialization.data(withJSONObject: said, options: .sortedKeys), as: UTF8.self))
         exit(0)
@@ -226,6 +232,22 @@ import Carbon
       usleep(100_000)
     }
     return false
+  }
+  /// To the other desktop. They write on once their window stands there with the keyboard, and not while it still moves.
+  static func turns(_ window: NSWindow) -> Bool {
+    let from = ProcessInfo.processInfo.systemUptime
+    DispatchQueue.main.sync {
+      hasSettled = false
+      window.toggleFullScreen(nil)
+    }
+    let isThere = { DispatchQueue.main.sync { hasSettled && window.isKeyWindow } }
+    while !isThere() {
+      guard ProcessInfo.processInfo.systemUptime - from < 15 else { return false }
+      usleep(20_000)
+    }
+    slowestTurn = max(slowestTurn, ProcessInfo.processInfo.systemUptime - from)
+    usleep(300_000)
+    return true
   }
   static func arrives(_ pid: pid_t) -> Bool {
     for _ in 0..<200 where frontPid() != pid { usleep(10_000) }
