@@ -233,6 +233,9 @@
     flex: none;
     margin-inline-start: auto;
   }
+  .workspace-convention-plain {
+    padding: var(--omne-ring-room);
+  }
   .workspace-convention-body {
     flex: 1 1 0;
     min-height: 0;
