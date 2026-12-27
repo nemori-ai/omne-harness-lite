@@ -114,7 +114,7 @@ describe('a tool and a definition kept in the workspace, on the release tree', (
         const told = await there(String(plain.body['session']), [
           extensions('help', { name: 'publish', category: 'AgentDefinition' }),
         ])
-        expect(told).toContain('a session is made with it by its name only once it is published')
+        expect(told).toContain('a person can start a session with it only once it is published')
       })
     },
   )

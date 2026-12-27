@@ -1,4 +1,7 @@
 // @module-tag slow
+import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { agentLoopJournalKey } from '@omne-harness/agent-cordis-contract/cordis'
 import type { AgentLoopJournal } from '@omne-harness/agent-contract'
@@ -21,6 +24,7 @@ const PADDING = 'memo '.repeat(8_000)
 const TITLE = '查清构建为什么慢'
 const TODOS = ['量一次完整构建', '找出最慢的三步']
 const LISTED = 'both are still to do'
+const MODEL = 'moonshotai/kimi-k2.7-code'
 const SAID = 'PERSON-WORDS one more thing about the old page'
 
 type Call = Readonly<{ id: string; tool: string; command: string; params: object }>
@@ -80,7 +84,7 @@ const answerIn = (asked: Asked | undefined) => asked?.by('tool').at(-1)?.text
 const options = (script: GatewayScript) => ({
   script,
   permission: 'bypass-permissions',
-  model: 'moonshotai/kimi-k2.7-code',
+  model: MODEL,
   compactionTriggerPercent: '20',
   unacknowledgedResults: 8,
   extraHistoryKinds: ['message.system_reminder', 'session.handed-off', 'session.opened'],
@@ -249,5 +253,53 @@ it(
         for (const text of TODOS) expect(answerIn(after[1])).toContain(text)
       },
     ])
+  },
+)
+
+/** A definition of the tenant with the tools of the official ones. */
+async function publishRunner(tree: ReleaseTree, type: 'master' | 'non-master'): Promise<void> {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'handed-on-')))
+  const inherit = '{ from: official, categories: [tool, skill], resident: true }'
+  const head = `name: runner\ntype: ${type}\nsummary: Runs long.\ndefaultModel: { name: ${MODEL} }\ninherit: ${inherit}`
+  writeFileSync(join(dir, 'AGENT.md'), `---\n${head}\n---\nWork.\n`)
+  const published = await tree.cli(['asset', 'create', 'AgentDefinition:runner', '--dir', dir])
+  expect(published.status, published.stderr + published.stdout).toBe(0)
+}
+
+it(
+  'the system carries on a conversation whose definition a person can no longer start with: the next session is made of the same one (C7)',
+  { timeout: 480_000 },
+  async () => {
+    const { after, script } = agentScript()
+    await onReleaseTree(options(script), async tree => {
+      const { session: client } = tree.clients
+      const begin = (id: string) =>
+        client['create-session']({ createCallId: id, definition: 'runner', purpose: '' })
+      const first = await tree.cli(['create-session', '--definition', 'coding'])
+      expect(first.status, first.stderr + first.stdout).toBe(0)
+      await publishRunner(tree, 'master')
+      const begun = await begin('while-master')
+      if (begun.outcome !== 'succeeded') throw new Error(JSON.stringify(begun))
+      const session = String(begun.body.session)
+      await publishRunner(tree, 'non-master')
+      expect(await begin('no-longer')).toMatchObject({
+        outcome: 'invalid',
+        body: { definition: { reason: 'not-master' } },
+      })
+
+      const sent = await tree.cli(['send-input', '--session', session, '--text', FIRST])
+      expect(sent.status, sent.stderr).toBe(0)
+      const entries = await settled(tree, session, 2)
+      expect(outcomesOf(entries)).toEqual(['handed-off', 'completed'])
+      expect(count(entries, 'session.opened')).toBe(1)
+      expect(answerIn(after[1])).toContain(TODOS[0])
+      const list = await client['list-sessions']({
+        tenant: at(tree, session).tenant,
+        cursor: null,
+      })
+      expect(list.outcome === 'succeeded' && list.body.sessions).toContainEqual(
+        expect.objectContaining({ session, definition: 'runner' }),
+      )
+    })
   },
 )
