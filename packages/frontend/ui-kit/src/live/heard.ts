@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { BlockRead } from '../patterns/read-block.tsx'
-import { timeout, type Schedule } from './follow.ts'
+import { Again, timeout } from './again.ts'
 
 const AGAIN_MS = 5_000
 
@@ -8,14 +8,13 @@ export class Heard {
   #times = 0
   #holders = 0
   #hearing: AbortController | null = null
-  #retry: (() => void) | null = null
   readonly #listeners = new Set<() => void>()
   readonly #open: (signal: AbortSignal) => AsyncIterable<unknown>
-  readonly #schedule: Schedule
+  readonly #again: Again
 
   constructor(open: (signal: AbortSignal) => AsyncIterable<unknown>, schedule = timeout) {
     this.#open = open
-    this.#schedule = schedule
+    this.#again = new Again(AGAIN_MS, schedule)
   }
 
   getTimes = (): number => this.#times
@@ -35,10 +34,10 @@ export class Heard {
       if (this.#holders > 0) return
       this.#hearing?.abort()
       this.#hearing = null
-      this.#retry?.()
-      this.#retry = null
+      this.#again.stop()
     }
   }
+  now = (): void => this.#again.now()
 
   async #hear(): Promise<void> {
     const controller = new AbortController()
@@ -46,15 +45,13 @@ export class Heard {
     try {
       for await (const _said of this.#open(controller.signal)) {
         if (controller.signal.aborted) break
+        this.#again.came()
         this.#times += 1
         for (const listener of this.#listeners) listener()
       }
     } catch {}
     if (controller.signal.aborted || this.#holders === 0) return
-    this.#retry = this.#schedule(AGAIN_MS, () => {
-      this.#retry = null
-      if (this.#holders > 0) void this.#hear()
-    })
+    this.#again.later(() => void this.#hear())
   }
 }
 
@@ -77,5 +74,9 @@ export function useReadAgain<T>(
       live = false
     }
   }, [times, asked])
-  return [read, () => setAsked(count => count + 1)] as const
+  const again = () => {
+    heard.now()
+    setAsked(count => count + 1)
+  }
+  return [read, again] as const
 }
