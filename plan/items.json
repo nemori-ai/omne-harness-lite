@@ -1612,5 +1612,16 @@
   ],
   "lines": 350,
   "like": "没有直接同类，按一个驱动脚本加一个库夹具估"
+ },
+ "D22": {
+  "what": "「让 agent 知道目录是什么」做成实验项：后果、负责人、复核版本；只收人的写入，缺省关，关着时每一步不读声明",
+  "spec": "contents-and-conventions.md「告诉 agent」；assets/docs/specs/experimental-settings.md",
+  "now": "实验面的代码由卡 #2766 做，未合入；块的供值在分支 panqiwei/workspace-aware",
+  "members": [
+   "packages/workspace/workspace-local",
+   "apps/harness-server"
+  ],
+  "lines": 150,
+  "like": "workspace-before-step 那几项设置的登记，换成带实验面"
  }
 }
