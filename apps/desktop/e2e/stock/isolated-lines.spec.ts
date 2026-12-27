@@ -230,6 +230,8 @@ const landing = (page: Page, name: string) =>
     .filter({ has: page.locator('strong', { hasText: name }) })
 const inTalk = (page: Page, name: string) =>
   page.locator('.workspace-crew-line').filter({ hasText: name })
+const told = (page: Page, words: string) =>
+  page.locator('.omne-marker').filter({ hasText: `agent 感知到：${words}` })
 
 test('三路一起做：撞上、没过检查都自己改好再合进来，合进来的退得了也要得回来', async () => {
   test.setTimeout(480_000)
@@ -333,13 +335,34 @@ test('三路一起做：撞上、没过检查都自己改好再合进来，合�
     await expect(row).toContainText('退回了', LONG)
     expect(cart()).not.toContain('99')
     expect(cart()).toContain('tax: total / 10')
+    const undone = told(page, '你退回了「运费」，')
+    await expect(undone).toHaveCount(1, LONG)
+    await undone.getByRole('button', { name: '你退回了「运费」，2 个文件变了' }).click()
+    await expect(page.locator('.omne-told-rest').getByRole('listitem')).toHaveText([
+      'src/cart.ts',
+      'src/shipping.ts',
+    ])
+    await page.getByRole('button', { name: '回到末尾' }).click()
     await shot('9-运费退回')
     await row.getByRole('button', { name: '再要回来「运费」' }).click()
     await expect(row.getByRole('button', { name: '退回「运费」' })).toBeVisible(LONG)
     await expect(row).not.toContainText('退回了')
     expect(cart()).toContain('99')
+    await expect(told(page, '你把「运费」要回来了，')).toHaveCount(1, LONG)
+    await expect(told(page, '你退回了「运费」，')).toHaveCount(1)
     await shot('9b-再要回来')
     expect(readFileSync(at('notes.md'), 'utf8')).toBe('人自己写的，没有提交\n')
+  })
+
+  await test.step('把运费那一条指给 agent，从那句话里点回去', async () => {
+    await landing(page, '运费').hover()
+    await landing(page, '运费').getByRole('button', { name: '把「运费」指给 agent' }).click()
+    await page.keyboard.type('这一条看过了')
+    await page.getByRole('button', { name: '发送' }).click()
+    await page.getByRole('button', { name: '打开 运费' }).click(LONG)
+    await expect(side(page).locator('.workspace-landing-changes')).toContainText('99', LONG)
+    await shot('9c-指给agent')
+    await tab(page, '文件').click()
   })
 
   await test.step('副本列在「工作区」页里，挑工作区时不出现', async () => {
