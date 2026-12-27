@@ -1,7 +1,7 @@
 import { cpSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { DrbId, DrbServices } from '@omne-harness/drb-contract'
+import type { DrbId, DrbServices, NewMember } from '@omne-harness/drb-contract'
 import { drbKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { drbTenantOf } from '../../src/rows/drb-session/targets.ts'
@@ -115,28 +115,40 @@ export async function releaseDrb(tree: ReleaseTree, drb: string): Promise<void> 
 export type WorkspaceMember = RegisteredWorkspace &
   Readonly<{ subdirectory?: string; readonly?: true }>
 
-/** A DRB of these workspaces in this order, made by the registrar of the tree; its identity. */
+/** The members of a DRB as the registrar of the tree reads them. */
+export async function membersOfDrb(tree: ReleaseTree, drb: string) {
+  const { services, asker } = drbAsRegistrar(tree)
+  const read = await services.manage.show(asker, drb as DrbId)
+  if (read.kind !== 'done') throw new Error(`DRB answered ${JSON.stringify(read)}`)
+  return read.value.drb.definition.members
+}
+
+/** A DRB of these workspaces in this order, and then of what else it is given, made by the registrar of the tree; its identity. */
 export async function drbOfWorkspaces(
   tree: ReleaseTree,
   members: readonly WorkspaceMember[],
+  others: readonly NewMember[] = [],
 ): Promise<string> {
   const { services, asker } = drbAsRegistrar(tree)
   const made = await services.manage.create(asker, person, {
     title: 'workspaces together',
     purpose: 'a test',
     scope: '',
-    members: members.map(({ workspace, instance, subdirectory, readonly }, index) => ({
-      ref: {
-        kind: 'workspace',
-        identity: workspace,
-        scope: {
-          instance,
-          ...(subdirectory === undefined ? {} : { directory: subdirectory }),
-          ...(readonly === undefined ? {} : { readonly }),
+    members: [
+      ...members.map(({ workspace, instance, subdirectory, readonly }, index) => ({
+        ref: {
+          kind: 'workspace',
+          identity: workspace,
+          scope: {
+            instance,
+            ...(subdirectory === undefined ? {} : { directory: subdirectory }),
+            ...(readonly === undefined ? {} : { readonly }),
+          },
         },
-      },
-      role: { name: `workspace${String(index)}`, purpose: 'a directory to work in' },
-    })),
+        role: { name: `workspace${String(index)}`, purpose: 'a directory to work in' },
+      })),
+      ...others,
+    ],
     request: `drb-of-${members.map(({ instance, readonly }) => `${instance}${readonly ? 'r' : ''}`).join('-')}`,
   })
   if (made.kind !== 'done') throw new Error(`DRB answered ${JSON.stringify(made)}`)

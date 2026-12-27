@@ -17,6 +17,7 @@ import {
 } from '../../support/release-tree.ts'
 import {
   drbOfWorkspaces,
+  membersOfDrb,
   laidCopy,
   registeredProject,
   selectionOf,
@@ -91,7 +92,11 @@ it(
         const docs = await registeredProject(tree, base, 'docs')
         kept.projects = { shop, docs }
         const state = standIn(tree, base, kept.projects)
-        const drb = await drbOfWorkspaces(tree, [shop, docs])
+        const helper = {
+          ref: { kind: 'dispatch.agent', identity: 'general-purpose' },
+          role: { name: 'helper', purpose: 'to hand work to' },
+        }
+        const drb = await drbOfWorkspaces(tree, [shop, docs], [helper])
         const parent = await tree.startSession('Say hello.')
         kept.parent = parent
         await settled(tree, parent)
@@ -136,7 +141,16 @@ it(
         ])
         const stands = await selectionOf(tree, both.session)
         expect(stands).toMatchObject({ resource: { kind: 'drb' } })
-        expect((stands['resource'] as { drb: string }).drb).not.toBe(drb)
+        const own = (stands['resource'] as { drb: string }).drb
+        expect(own).not.toBe(drb)
+        const [others, members] = await Promise.all([drb, own].map(id => membersOfDrb(tree, id)))
+        expect(members!.map(({ role }) => role)).toEqual(others!.map(({ role }) => role))
+        expect(members!.map(({ ref }) => ref.kind)).toEqual([
+          'workspace',
+          'workspace',
+          'dispatch.agent',
+        ])
+        expect(members![2]).toMatchObject(helper)
         expect(existsSync(join(String(stands['directory']), 'here.txt'))).toBe(true)
         expect(await selectionOf(tree, parent)).toMatchObject({ resource: { drb } })
 

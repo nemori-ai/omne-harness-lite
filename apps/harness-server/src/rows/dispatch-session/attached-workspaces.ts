@@ -3,11 +3,11 @@ import type { AttachedNow, AttachedWorkspaces, PlaceForNew } from '@omne-harness
 import type { LaidRoot } from '@omne-harness/dispatch-contract'
 import {
   drbIdSchema,
+  markReadonly,
   type Actor,
   type Asker,
   type DrbServices,
   type ResourceRef,
-  type SelectedMember,
 } from '@omne-harness/drb-contract'
 import { withinScope } from '@omne-harness/execution-environment-contract'
 import { hostPathStyle } from '@omne-harness/execution-environment-host-local'
@@ -105,7 +105,9 @@ export function createAttachedWorkspaces(sources: AttachedSources): AttachedWork
     const there = await copyAt(asking, workspace.value, copy)
     if (there === undefined) return undefined
     const directory = relative(there.directory, root)
-    const { directory: _directory, ...scope } = ref.scope as Readonly<Record<string, never>>
+    const { directory: _directory, ...scope } = markReadonly(ref, false).scope as Readonly<
+      Record<string, never>
+    >
     return {
       ...ref,
       scope: { ...scope, instance: copy, ...(directory === '' ? {} : { directory }) },
@@ -126,26 +128,26 @@ export function createAttachedWorkspaces(sources: AttachedSources): AttachedWork
     if (selected.kind !== 'done') return UNAVAILABLE
     if (selected.value.state !== 'usable') return refused(selected.value.reason)
     const { members } = selected.value
-    const other = members.find(({ ref }) => ref.kind !== WORKSPACE_KIND)
-    if (other !== undefined)
-      return refused(`${other.role.name} is no workspace, and a DRB with it is not made anew yet`)
-    const refOf = async ({ from, ref }: SelectedMember) => {
-      const root = laid.find(each => each.at === pathText(from))
-      return root === undefined ? ref : inCopy(asking, ref, root)
-    }
-    const kept = members.filter(({ from }) => !without.includes(pathText(from)))
-    const places = await Promise.all(kept.map(refOf))
-    const known = places.filter(ref => ref !== undefined)
-    if (known.length < places.length) return UNAVAILABLE
-    const made = await services.attached.forNew(asker, BY, line, {
-      places: known,
+    const memberAt = (at: string) => members.find(({ from }) => pathText(from) === at)
+    const gone = laid.find(root => memberAt(root.at) === undefined)
+    if (gone !== undefined) return refused(`${gone.source} is not attached any more`)
+    const put = await Promise.all(
+      laid.map(async root => {
+        const { from, ref } = memberAt(root.at)!
+        return { at: from, ref: await inCopy(asking, ref, root) }
+      }),
+    )
+    const known = put.flatMap(({ at, ref }) => (ref === undefined ? [] : [{ at, ref }]))
+    if (known.length < put.length) return UNAVAILABLE
+    const made = await services.attached.another(asker, BY, line, {
+      from: id.data,
+      put: known,
+      leave: without.map(memberAt).flatMap(member => (member === undefined ? [] : [member.from])),
       request: operation,
     })
     if (made.kind === 'refused') return refused(made.refusal.reason)
     if (made.kind !== 'done') return { kind: 'unknown' }
-    if (made.value.kind === 'nothing-made')
-      return refused(made.value.places.map(({ reason }) => reason).join('; '))
-    const drb = made.value.drb
+    const { drb } = made.value
     const check = await sources.targets.drbs()?.check({ ...asking, drb } as never)
     if (check?.kind === 'refused') return refused(`the DRB ${drb} is ${check.reason}`)
     if (check?.kind !== 'selectable') return UNAVAILABLE

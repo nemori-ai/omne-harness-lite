@@ -5142,11 +5142,14 @@ export type SessionInternalPrincipals<P> = Readonly<{
     coordinator: P;
     maintainer: P;
 }>;
+type InTurn = Readonly<{
+    afterAllWritesSent?: true;
+}>;
 export interface SessionPrincipalBindingSource {
     read(input: Readonly<{
         tenant: TenantId;
         session: SessionId;
-    }>): Promise<Outcome<Readonly<{
+    }> & InTurn): Promise<Outcome<Readonly<{
         kind: 'bound';
         tenant: TenantId;
         session: SessionId;
@@ -5176,7 +5179,7 @@ export interface SessionWorkPrincipals<P> {
         actor: 'coordinator' | 'maintainer';
         tenant: TenantId;
         session: SessionId;
-    }>): Promise<Outcome<P, Extract<SessionFailure, {
+    }> & InTurn): Promise<Outcome<P, Extract<SessionFailure, {
         kind: 'denied' | 'unavailable' | 'quarantined';
     }>>>;
 }
@@ -5189,6 +5192,7 @@ export interface SessionNotifier {
         kinds: readonly string[];
     }>): Promise<void>;
 }
+export {};
 ```
 
 ## 声明文件 `projection.d.ts`
@@ -5346,8 +5350,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:55d129bd59b153d979ce52fb9823c2a1ee37af2c6e1745b71ddc85e2ad3575f9";
-export declare const SESSION_RELEASE_DIGEST = "sha256:55d129bd59b153d979ce52fb9823c2a1ee37af2c6e1745b71ddc85e2ad3575f9";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:dee57941430f254cb58fb5d09b8459976b325e389b24097a042a8d2cd0efddc0";
+export declare const SESSION_RELEASE_DIGEST = "sha256:dee57941430f254cb58fb5d09b8459976b325e389b24097a042a8d2cd0efddc0";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6593,7 +6597,9 @@ export declare function lastKnownOf(file: TouchedFile): Omit<ToldMark, 'atMs'>;
 export type FileMarked = InInstance & Readonly<{
     path: string;
     from?: string;
+    askedMs: number;
 }> & ToldMark;
+export declare function isToldSince(files: readonly TouchedFile[], marks: readonly FileMarked[]): boolean;
 export declare function toldFilesAfter(before: readonly TouchedFile[], marks: readonly FileMarked[]): readonly TouchedFile[];
 ```
 

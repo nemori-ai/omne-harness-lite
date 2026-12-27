@@ -13,9 +13,11 @@
 - `Admission` · `lifecycle.d.ts`
 - `Adopted` · `services.d.ts`
 - `Aggregate` · `aggregate.d.ts`
+- `AnotherMember` · `another.d.ts`
 - `Applied` · `attaching.d.ts`
 - `Asker` · `resource.d.ts`
 - `AttachAdjust` · `attachment.d.ts`
+- `AttachAnother` · `attachment.d.ts`
 - `AttachDone` · `attachment.d.ts`
 - `AttachForNew` · `attachment.d.ts`
 - `AttachInput` · `attachment.d.ts`
@@ -104,6 +106,7 @@
 - `ListQuery` · `services.d.ts`
 - `Listed` · `services.d.ts`
 - `MEMBER_LIMIT` · `values.d.ts`
+- `MadeForNew` · `attachment.d.ts`
 - `Mark` · `marks.d.ts`
 - `MarkNo` · `values.d.ts`
 - `Member` · `values.d.ts`
@@ -138,6 +141,7 @@
 - `PortAnswer` · `ports.d.ts`
 - `PortRead` · `ports.d.ts`
 - `ProgramCalls` · `ports.d.ts`
+- `PutAt` · `another.d.ts`
 - `Reached` · `derive.d.ts`
 - `ReadingMark` · `values.d.ts`
 - `Recipient` · `subscriptions.d.ts`
@@ -228,6 +232,7 @@
 - `memberAt` · `derive.d.ts`
 - `memberIdSchema` · `values.d.ts`
 - `memberSchema` · `values.d.ts`
+- `membersOfAnother` · `another.d.ts`
 - `membersReached` · `derive.d.ts`
 - `namingOf` · `naming.d.ts`
 - `outersOf` · `graph.d.ts`
@@ -343,6 +348,27 @@ export type Aggregate = Readonly<{
 }>;
 export declare function aggregate(answers: readonly MemberAvailability[]): Aggregate;
 export declare function innerAvailability(state: 'awake' | 'sleeping' | 'released' | 'deleted' | 'absent'): Availability;
+```
+
+## 声明文件 `another.d.ts`
+
+```ts
+import type { PlacedMember } from './change.ts';
+import { type Tenant } from './graph.ts';
+import { type DrbId, type MemberPath, type ReadingMark } from './values.ts';
+export type PutAt = Omit<PlacedMember, 'role'> & Readonly<{
+    at: MemberPath;
+}>;
+export type AnotherMember = PlacedMember & Readonly<{
+    mark?: ReadingMark;
+}>;
+export declare function membersOfAnother(tenant: Tenant, from: DrbId, put: readonly PutAt[], leave: readonly MemberPath[]): Readonly<{
+    kind: 'members';
+    members: readonly AnotherMember[];
+}> | Readonly<{
+    kind: 'unnamed';
+    at: MemberPath;
+}>;
 ```
 
 ## 声明文件 `attached.d.ts`
@@ -546,16 +572,26 @@ export type AttachForNew = Readonly<{
     places: readonly ResourceRef[];
     request: string;
 }>;
+export type AttachAnother = Readonly<{
+    from: DrbId;
+    put: readonly Readonly<{
+        at: MemberPath;
+        ref: ResourceRef;
+    }>[];
+    leave: readonly MemberPath[];
+    request: string;
+}>;
 export type PlaceRefused = Readonly<{
     at: number;
     code: string;
     reason: string;
     next: string;
 }>;
-export type ForNew = Readonly<{
+export type MadeForNew = Readonly<{
     kind: 'made' | 'recalled';
     drb: DrbId;
-}> | Readonly<{
+}>;
+export type ForNew = MadeForNew | Readonly<{
     kind: 'nothing-made';
     places: readonly PlaceRefused[];
 }>;
@@ -580,6 +616,7 @@ export interface DrbAttached {
     adjust(asker: Asker, by: Actor, consumer: string, input: AttachAdjust): Promise<Outcome<AttachDone>>;
     make(asker: Asker, by: Actor, consumer: string, input: AttachMake): Promise<Outcome<AttachDone>>;
     forNew(asker: Asker, by: Actor, consumer: string, input: AttachForNew): Promise<Outcome<ForNew>>;
+    another(asker: Asker, by: Actor, consumer: string, input: AttachAnother): Promise<Outcome<MadeForNew>>;
 }
 export {};
 ```
@@ -729,6 +766,7 @@ export declare function touchedAt(records: readonly RecordEntry[]): Instant | nu
 export * from './adjust.ts';
 export * from './adjust-members.ts';
 export * from './aggregate.ts';
+export * from './another.ts';
 export * from './attached.ts';
 export * from './attaching.ts';
 export type * from './attachment.ts';
