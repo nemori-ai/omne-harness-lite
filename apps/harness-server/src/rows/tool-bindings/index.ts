@@ -54,6 +54,7 @@ import { bindReleaseSessions } from './sessions.ts'
 import { bindReleaseAgents } from './agents.ts'
 import { bindReleaseModels } from './models.ts'
 import { bindReleaseUsage } from './usage.ts'
+import { bindReleaseIsolatedCopies } from './isolated-copies.ts'
 import { bindReleaseSwitchWorkspace } from './switch-workspace.ts'
 import { bindReleaseLoops } from './loops.ts'
 import { bindReleaseExtensionPoints } from './extension-points.ts'
@@ -82,6 +83,7 @@ const DOMAIN_TOOLS = [
   ['Models', bindReleaseModels],
   ['Usage', bindReleaseUsage],
   ['SwitchWorkspace', bindReleaseSwitchWorkspace],
+  ['IsolatedCopies', bindReleaseIsolatedCopies],
   ['Loops', bindReleaseLoops],
   ['OmneExtensionPoints', bindReleaseExtensionPoints],
   ['OmneExtensions', bindReleaseExtensions],

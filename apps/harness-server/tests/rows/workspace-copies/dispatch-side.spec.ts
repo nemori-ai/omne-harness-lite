@@ -37,6 +37,7 @@ const stands = (
     why = null as object | null,
     putAside = null as object | null,
     isUnseen = false,
+    putOff = null as string | null,
   } = {},
 ): CopyStands =>
   ({
@@ -46,6 +47,7 @@ const stands = (
     left,
     repositories,
     putAside,
+    putOff,
   }) as never
 const OPEN = { kind: 'open' }
 const LEAVE_IT =
@@ -105,6 +107,16 @@ it('names what keeps a line from being landed by the first copy that has somethi
     kind: 'open',
     reason: 'the copy was discarded',
   })
+})
+
+it('says that its agent put it off, whatever kept it out before, and not of what changed nothing', () => {
+  const left = files('fee.ts')
+  const putOff = 'waits for the interface'
+  const back = { kind: 'markers-left', files: left }
+  expect(
+    landingNow([stands({ kind: 'rework', isPartly: false }, { left, why: back, putOff })]),
+  ).toMatchObject({ kind: 'put-off', reason: putOff, parts: [{ left }] })
+  expect(landingNow([stands(OPEN, { putOff })])).toMatchObject({ kind: 'no-changes' })
 })
 
 it('leaves the source to the person where a person keeps the changes out, and only there', () => {

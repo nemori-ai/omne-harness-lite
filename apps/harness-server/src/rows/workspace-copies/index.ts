@@ -1,14 +1,11 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { segmentsBelow } from '@omne-harness/execution-environment-contract'
 import { hostPathStyle } from '@omne-harness/execution-environment-host-local'
-import { access, tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
+import { access, tenantCodec, workspaceCodec } from '@omne-harness/legal-identity'
 import { untilHandedIn } from '@omne-harness/session-adapters'
-import type { SessionId, WorkSnapshot } from '@omne-harness/session-contract'
 import {
   sessionContextBlocksKey,
   sessionInputSourcesKey,
-  sessionKey,
-  type SessionService,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
 import { sleep } from '@omne-harness/time-source'
@@ -27,16 +24,11 @@ import { runTimeOf } from '../../entry/time.ts'
 import { WORKSPACE_PRINCIPAL_KEY } from '../../entry/workspace-principal.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
-import { sessionActionStandingKey } from '../authorization/action-standing.ts'
 import { WORKSPACE_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { dispatchHolder } from '../dispatch/holder.ts'
-import { sessionWorkingDirectoryKey } from '../session-ad03/working-directory.ts'
-import { instancesOf } from '../session-others-changed/ports.ts'
 import { workPortOf } from '../session-provider/work-port.ts'
 import { SYSTEM_EXTENSIONS_KEY, type SystemExtensionsRegistry } from '../system-extensions/index.ts'
-import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
-import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { copiesHolder } from '../workspace/copies.ts'
 import { WORKSPACE_COPY_BLOCK, workspaceCopyBlock } from './block.ts'
 import {
@@ -45,10 +37,22 @@ import {
   type ForeseeingPorts,
 } from './dispatch-side.ts'
 import { createLandingJob, type LandingJob } from './job.ts'
-import { lastReply } from './last-reply.ts'
 import { SessionCopies } from './service.ts'
+import { instancesOf } from '../session-others-changed/ports.ts'
+import { createAgentSide } from './agent-side.ts'
+import { createHappened } from './happened.ts'
+import {
+  copyLinesOf,
+  dispatchedBy,
+  dispatchedIn,
+  idsOf,
+  readingOf,
+  type Reading,
+} from './reading.ts'
+import { stepsSeenBy } from './steps-seen.ts'
 import { createSessionSide, landingInputSource } from './session-side.ts'
 import { tellLandingEnded } from './telemetry.ts'
+import { createWordSide } from './word-side.ts'
 import { attemptIsOver, copyUsesOf, landingPermits, type PermitPorts } from './uses.ts'
 
 export const LANDING_JOB = 'workspace-landing'
@@ -56,55 +60,6 @@ const RETRY_MS = 1_000
 const RETRY_CAP_MS = 30_000
 const SETTINGS_MOST_BYTES = 256 * 1024
 const INSTANCE = { owner: 'harness-server', ref: 'workspace-copies' }
-
-function readingOf(ctx: Context) {
-  const maintainer = ctx.intercept(sessionKey, { caller: 'maintainer' })
-  const reader = ctx.intercept(sessionKey, { caller: 'reader' })
-  const faces = (scope: Context) => scope.get(sessionKey, false) as SessionService | undefined
-
-  /** The session, as the principal that works in it. */
-  async function asSession(tenant: TenantId, session: string): Promise<unknown> {
-    const issued = await toolRuntimeHolder(ctx)
-      .workPrincipals()
-      ?.forSession({ actor: 'maintainer', tenant, session: session as SessionId })
-    return issued !== undefined && 'ok' in issued ? issued.ok : null
-  }
-  async function workOf(tenant: TenantId, session: string): Promise<WorkSnapshot | null> {
-    const principal = await asSession(tenant, session)
-    if (principal === null) return null
-    const named = { principal, tenant, session: session as SessionId, opensAtRest: true }
-    const read = await faces(maintainer)?.work.readWork(named)
-    return read !== undefined && 'ok' in read ? read.ok : null
-  }
-  async function directoryOf(tenant: TenantId, work: WorkSnapshot) {
-    const principal = await asSession(tenant, work.session)
-    if (principal === null) return null
-    const directory = ctx.get(sessionWorkingDirectoryKey, false)
-    const at = await directory?.inForce({ principal, tenant, snapshot: work })
-    return at === undefined || 'unavailable' in at ? null : at
-  }
-  async function standingAs(tenant: TenantId, work: WorkSnapshot) {
-    const acting = sessionWorkOf(await asSession(tenant, work.session), tenant)
-    const standing = ctx.get(sessionActionStandingKey, false)
-    if (acting === undefined || standing === undefined) return null
-    // Of the session and not of the round it is in: one that only begins has nothing on record to be judged by.
-    const who = { principal: acting.principal, tenant, execution: null }
-    return (call: Parameters<typeof standing.of>[1]) => standing.of(who, call)
-  }
-  return {
-    asSession,
-    workOf,
-    directoryOf,
-    standingAs,
-    replyOf: async (at: Readonly<{ tenant: TenantId; session: SessionId }>) => {
-      const principal = await asSession(at.tenant, at.session)
-      const service = faces(reader)
-      if (principal === null || service === undefined) return ''
-      return lastReply(asked => service.history.begin({ principal, ...at, ...asked }))
-    },
-  }
-}
-type Reading = ReturnType<typeof readingOf>
 
 const WRITE = { tool: 'Files', command: 'write', params: { path: '.', text: '', mode: 'create' } }
 
@@ -207,9 +162,31 @@ export const workspaceCopiesRow = defineRow({
         const pause = async (ms: number, until: AbortSignal) => void (await sleep(time, ms, until))
         return untilHandedIn({ readWork, pause }, input, signal)
       },
+      async attached({ tenant, session }) {
+        const work = await reading.workOf(tenant, session)
+        const at = work === null ? null : await reading.directoryOf(tenant, work)
+        return at === null ? null : idsOf(at)
+      },
       warn,
     })
-    new SessionCopies(ctx, side.beforeStep)
+    const ask = createAgentSide({
+      copies,
+      dispatchedBy: dispatchedBy(ctx, reading),
+      stepsOf: stepsSeenBy(ctx, reading, warn),
+      now: () => runTimeOf(ctx).now(),
+      pause: async (ms, signal) => void (await sleep(time, ms, signal)),
+    })
+    const happened = createHappened({
+      copies,
+      asSession: reading.asSession,
+      async attached({ tenant, session }) {
+        const work = await reading.workOf(tenant, session)
+        const at = work === null ? null : await reading.directoryOf(tenant, work)
+        return at === null ? null : instancesOf(at)
+      },
+    })
+    const { beforeStep } = side
+    new SessionCopies(ctx, { beforeStep, ask, lines: copyLinesOf(ctx, lines), happened })
     ;(ctx.get(SYSTEM_EXTENSIONS_KEY) as SystemExtensionsRegistry).contribute(side.extension)
     ctx.inject([sessionInputSourcesKey], child => {
       child[sessionInputSourcesKey].register(landingInputSource(WORKSPACE_COMPONENT))
@@ -220,7 +197,7 @@ export const workspaceCopiesRow = defineRow({
         async attached({ tenant, session }) {
           const work = await reading.workOf(tenant, session)
           const at = work === null ? null : await reading.directoryOf(tenant, work)
-          return at === null ? null : instancesOf(at).map(({ instance }) => instance)
+          return at === null ? null : idsOf(at)
         },
       })
       child[sessionContextBlocksKey].register(WORKSPACE_COPY_BLOCK, block)
@@ -246,6 +223,7 @@ export const workspaceCopiesRow = defineRow({
             if (figures !== null)
               tellLandingEnded(ctx.get(telemetryKey, false), INSTANCE, end, figures)
           },
+          tell: createWordSide({ lines, dispatched: dispatchedIn(ctx, reading), say: side.say }),
           warn,
           retryMs: RETRY_MS,
           retryCapMs: RETRY_CAP_MS,

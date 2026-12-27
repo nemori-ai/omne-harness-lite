@@ -35,7 +35,7 @@ import {
   type WorkspaceInstances,
 } from '@omne-harness/workspace-contract'
 import type { ActionStanding, ToolCallAsked } from '../authorization/action-standing.ts'
-import { filesText, recordText, whyText } from './words.ts'
+import { filesText, reasonText, recordText, whyText } from './words.ts'
 
 const FILES_NAMED = 10
 const REASON_MOST = 4_000
@@ -51,9 +51,9 @@ export type DispatchSidePorts = Readonly<{
 export function notBuiltText(refusal: CopyNotBuilt): string {
   switch (refusal.why) {
     case 'unsupported':
-      return refusal.reason
+      return reasonText(refusal.reason)
     case 'settings-unreadable':
-      return `${refusal.file} cannot be read: ${refusal.reason}`
+      return `${refusal.file} cannot be read: ${reasonText(refusal.reason)}`
     case 'no-room':
       return `the disk has ${String(Math.ceil(refusal.missingBytes / MIB))} MiB too little for a copy`
     case 'too-many':
@@ -184,15 +184,21 @@ function heldBy({ copy, left, repositories }: CopyStands): Landing['kind'] | nul
   }
 }
 
+const isNothing = (left: CopyStands['left']) => 'count' in left && left.count === 0
+
 export function landingNow(copies: readonly CopyStands[]): LandingNow {
   if (copies.some(({ copy }) => copy.state.kind === 'landing')) return { kind: 'landing' }
   const parts = copies.map(partOf)
+  const putOff = copies.find(({ putOff: why, left }) => why !== null && !isNothing(left))
+  if (putOff !== undefined)
+    return { kind: 'put-off', reason: putOff.putOff!.slice(0, REASON_MOST), parts }
   const held = copies.find(each => heldBy(each) !== null)
   if (held !== undefined) {
     const { why } = held.copy
     const { putAside } = held
     const told = putAside === null ? '' : `.${recordText(putAside.landing)}`
-    const unread = 'unread' in held.left ? `the copy cannot be read: ${held.left.unread}` : null
+    const unread =
+      'unread' in held.left ? `the copy cannot be read: ${reasonText(held.left.unread)}` : null
     const own = held.repositories.count === 0 ? null : `${OWN}: ${filesText(held.repositories)}`
     const parted = [why === null ? unread : whyText(why), own].filter(text => text !== null)
     const said = parted.length === 0 ? null : parted.join('; ')

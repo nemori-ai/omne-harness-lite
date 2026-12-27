@@ -4,7 +4,6 @@ import { withinScope } from '@omne-harness/execution-environment-contract'
 import { hostPathStyle } from '@omne-harness/execution-environment-host-local'
 import { decodeAgentExecutionId } from '@omne-harness/agent-contract'
 import { workspaceCodec } from '@omne-harness/legal-identity'
-import { sleep, type TimeSource } from '@omne-harness/time-source'
 import type {
   AttachedInstance,
   FilesReach,
@@ -19,12 +18,10 @@ import {
   type TouchedHere,
 } from '@omne-harness/workspace-contract'
 import { workspaceContentsKey } from '@omne-harness/workspace-cordis-contract/cordis'
-import { runTimeOf } from '../../entry/time.ts'
 import { sessionFileReadingKey, type ReadingNow } from '../authorization/file-reading.ts'
-import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 import { sessionWorkingDirectoryKey } from '../session-ad03/working-directory.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
-import { beforeStepLimitReader } from '../workspace/before-step.ts'
+import { stepLimitPorts } from '../workspace/before-step.ts'
 
 type Attached = AttachedInstance & Readonly<{ root: string; files: FilesReach }>
 
@@ -48,12 +45,6 @@ export function instancesOf(value: WorkingDirectory): readonly Attached[] {
 export function othersChangedPorts(ctx: Context): OthersChangedPorts<unknown, Attached> {
   const coordinator = ctx.intercept(sessionKey, { caller: 'coordinator' })
   const session = () => coordinator.get(sessionKey, false)
-  const time = runTimeOf(ctx)
-  const waits: TimeSource = {
-    ...time,
-    after: (ms, fire) => time.after(ms, fire, { background: true }),
-  }
-  const limitMs = beforeStepLimitReader(() => ctx.get(tenantIndependentSettingsKey, false))
 
   return {
     async readWork(at) {
@@ -113,9 +104,7 @@ export function othersChangedPorts(ctx: Context): OthersChangedPorts<unknown, At
         : input => faces.reconciliation.receive({ principal, ...input })
     },
 
-    limitMs,
-    now: () => time.now(),
-    pause: async (ms, signal) => void (await sleep(waits, ms, signal)),
+    ...stepLimitPorts(ctx),
     warn: line => ctx.logger('session-others-changed').warn(line),
   }
 }

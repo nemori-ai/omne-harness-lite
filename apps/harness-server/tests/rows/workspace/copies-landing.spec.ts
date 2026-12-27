@@ -16,6 +16,7 @@ import {
   createCopies,
   createGovernance,
   createLandings,
+  withCopyNews,
   createManagementTypes,
   type LandingDeps,
 } from '@omne-harness/workspace'
@@ -86,7 +87,7 @@ async function shopWithCopy() {
   const contents = createHostContents({ now, setAside })
   const deps = {
     authority: fakeAuthority(),
-    store: createMemoryStore(),
+    ...withCopyNews(createMemoryStore()),
     types,
     minting: fakeMinting(),
     node: 'node-1',
@@ -100,6 +101,10 @@ async function shopWithCopy() {
     }),
     directories: localCopyDirectories,
     processes: { anyBelow: async () => 'none' as const },
+    changes: {
+      record: async () => ({ kind: 'recorded' as const, position: 1 }),
+      missed: async () => true,
+    },
     uses: { isInUse: async () => true },
     terms: async () => copyTermsIn({}),
     copiesDirectory: join(base, 'copies'),
@@ -127,15 +132,11 @@ async function shopWithCopy() {
     source: at.instance,
     copy: built.roots[0]!.directory,
     finish: (pass = 'pass') =>
-      copies.finish(ALICE, FEE, { pass: op(pass), about: 'adds the fee', uncheckedFor: null }),
+      copies.finish(ALICE, FEE, { pass: op(pass), about: 'adds the fee', run: pass }),
     /** As a process that takes the landings up: it knows nothing but what is on record. */
     landings: (instead: Partial<LandingDeps> = {}) =>
       createLandings({
         ...deps,
-        changes: {
-          record: async () => ({ kind: 'recorded', position: 1 }),
-          missed: async () => true,
-        },
         permits: { mayWrite: async () => ({ kind: 'allowed' }) },
         ...instead,
       }),

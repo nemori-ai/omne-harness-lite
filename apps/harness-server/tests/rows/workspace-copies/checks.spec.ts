@@ -69,24 +69,24 @@ const NOT_CHECKED: readonly (readonly [string, readonly MemberActed[], RegExp])[
   [
     'was not allowed',
     [did('check', { kind: 'denied', reason: 'the gate' })],
-    /not allowed: the gate/u,
+    /^not-allowed: the gate$/u,
   ],
   [
     'ran out of time',
     [did('check', ended(0, { ok: false, withdrawn: true }))],
-    /within 600 seconds/u,
+    /^timed-out: 600$/u,
   ],
   [
     'has no known end',
     [did('check', { kind: 'no-result', reason: 'unknown' })],
-    /not known: unknown/u,
+    /^end-not-known: unknown$/u,
   ],
   [
     'was ended by a signal',
     [did('check', ended(0, { data: { exit_code: null, stdout: 'cut', stderr: '' }, text: '' }))],
-    /could not be run to its end/u,
+    /^not-run-to-its-end: cut$/u,
   ],
-  ['could not be prepared', [did('prepare', ended(7))], /`npm ci` .* exit code 7: ran 3\noh/su],
+  ['could not be prepared', [did('prepare', ended(7))], /^prepare-exit: 7: ran 3\noh$/u],
 ]
 it.each(NOT_CHECKED)('a check that %s tells nothing of the work', (_, acted, reason) => {
   const of = acted[0]!.act.key.endsWith('prepare') ? both : wanted

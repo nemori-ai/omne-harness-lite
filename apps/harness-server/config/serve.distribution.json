@@ -138,6 +138,11 @@
               "tool": "SwitchWorkspace"
             },
             {
+              "id": "isolated-copies",
+              "effect": "allow",
+              "tool": "IsolatedCopies"
+            },
+            {
               "id": "extensions",
               "effect": "allow",
               "tool": "OmneExtensions"

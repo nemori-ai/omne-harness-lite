@@ -17,6 +17,7 @@ import {
   tenantDomainLookupKey,
 } from '@omne-harness/sql-contract/cordis'
 import { defineRow } from '../../row.ts'
+import { lendStepNotes } from './step-notes.ts'
 
 export function defaultModesOf(
   mappings: Pick<DefinitionReading, 'modesFor'>,
@@ -60,6 +61,7 @@ const plugin: Plugin.Object = {
   name: 'session-conditions',
   inject: INJECTS,
   async apply(ctx: Context) {
+    lendStepNotes(ctx)
     await ctx.plugin(
       createSessionConditionsPlugin<unknown>({
         defaultModes: defaultModesOf(ctx[definitionMappingsKey]),

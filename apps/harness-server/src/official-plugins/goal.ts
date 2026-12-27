@@ -43,6 +43,7 @@ import { domainCallerOf } from '../rows/tool-bindings/domain-caller.ts'
 import { holdLiveCall } from '../rows/tool-bindings/live-calls.ts'
 import { toolHitlHolder } from '../rows/tool-hitl/holder.ts'
 import { whoAsks } from '../rows/tool-runtime/who-asks.ts'
+import { sessionCopiesKey } from '../rows/workspace-copies/service.ts'
 import { monotonicClock } from '../shutdown.ts'
 
 const NAME = 'goal'
@@ -145,6 +146,11 @@ export const goalHost: GoalHost = {
     const nowhere =
       held.state === 'unusable' || (selected.kind === 'none' && selected.why === 'emptied')
     return { kind: 'read', value: nowhere ? null : (held.directory ?? null) }
+  },
+
+  beside: ctx => async at => {
+    const copies = ctx.get(sessionCopiesKey, false)
+    return copies == null ? { kind: 'read', value: [] } : copies.happened(at)
   },
 
   async decidedCards(ctx, access) {

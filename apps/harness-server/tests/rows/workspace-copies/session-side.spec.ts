@@ -51,6 +51,9 @@ function world(
     sent: [] as string[],
     waited: [] as string[],
     away: 0,
+    reopened: 0,
+    checked: [] as object[],
+    sorted: [] as object[],
     warned: [] as string[],
   }
   const copies = {
@@ -61,6 +64,17 @@ function world(
       return answer
     },
     callAway: async () => void (seen.away += 1),
+    reopen: async () => ((seen.reopened += 1), 'none'),
+    checked: async (_access: unknown, _line: unknown, of: object) => {
+      seen.checked.push(of)
+      return 'taken'
+    },
+    landed: {
+      sorted: async (_access: unknown, _line: unknown, of: object) => {
+        seen.sorted.push(of)
+        return 'nothing'
+      },
+    },
   } as unknown as WorkspaceCopies<unknown>
   const side = createSessionSide({
     copies: () => (options.isAway === true ? undefined : copies),
@@ -76,22 +90,23 @@ function world(
       seen.waited.push(input)
       return (await options.handedIn?.()) ?? true
     },
+    attached: async () => [],
     warn: text => seen.warned.push(text),
   })
   const [member] = side.extension.members
-  const input = (passage: string, kind = 'complete') =>
-    ({ subject: { proposed: { kind } }, execution: 'exec_1', passage }) as never
+  const input = (passage: string, kind = 'complete', acted: readonly object[] = []) =>
+    ({ subject: { proposed: { kind } }, execution: 'exec_1', passage, acted }) as never
   const { signal } = new AbortController()
   return {
     seen,
-    end: async (passage = 'p1', kind?: string) => {
+    end: async (passage = 'p1', kind?: string, acted?: readonly object[]) => {
       const as = { principal, tenant } as never
-      const result = await side.extension.invoke(as, member!, input(passage, kind), signal)
+      const result = await side.extension.invoke(as, member!, input(passage, kind, acted), signal)
       return result.kind === 'output'
         ? (result.value as { kind: string; message?: unknown })
-        : { kind: result.kind }
+        : { kind: result.kind, ...('act' in result && { act: result.act }) }
     },
-    step: () => side.beforeStep({ principal, tenant }),
+    step: () => side.beforeStep({ principal, tenant, within: signal }),
   }
 }
 
@@ -203,4 +218,43 @@ it('a step calls away what still waits to land, once for as long as the session 
   await end()
   await step()
   expect(seen.away).toBe(2)
+})
+
+it('has the check run by the session, tells what came of it once, and then waits for the landing', async () => {
+  const check = {
+    id: 'run-1',
+    directory: '/copies/fee',
+    prepare: null,
+    command: 'npm test',
+    timeoutMs: 1_000,
+  }
+  const wanted: CopyFinished = { kind: 'waiting', landing: landingId('l1')!, ahead: 0, check }
+  const { end, seen } = world({ finishing: [of(wanted, false), of(wanted, false), of(LANDED)] })
+  const asked = await end()
+  expect(asked).toMatchObject({ kind: 'act', act: { key: 'run-1/check', tool: 'Shell' } })
+  const ran = { kind: 'ran', ok: true, text: '', data: { exit_code: 0 }, brief: null }
+  const acted = [{ act: (asked as unknown as { act: object }).act, end: ran }]
+  expect(await end('p1', 'complete', acted)).toEqual({ kind: 'invocationUnresolved' })
+  expect(seen.checked).toEqual([
+    { copy: COPY, id: 'run-1', isPrepared: false, end: { kind: 'passed' } },
+  ])
+  expect(await end('p1', 'complete', acted)).toEqual({ kind: 'observed' })
+})
+
+it('has looked at what the line was asked to take out by hand once its round is over, with what landed and what it said', async () => {
+  const { end, seen } = world({ finishing: [of(LANDED)] })
+  await end()
+  expect(seen.sorted).toEqual([{ landed: 'l1', said: 'all of it is done' }])
+})
+
+it.each([
+  [{ kind: 'check-failed', command: 'npm test', brief: '1 of 2 passed', said: 'no fee' }, 'no fee'],
+  [{ kind: 'unchecked', command: 'npm test', reason: 'no such command' }, 'no such command'],
+  [{ kind: 'markers-left', files: FEE }, 'src/fee.ts'],
+  [{ kind: 'still-changing', files: FEE }, 'background'],
+  [{ kind: 'settings-unreadable', file: '.omne/workspace.json', reason: 'no JSON' }, 'no JSON'],
+])('has the agent go on in the same round after %o', async (rework, told) => {
+  const { end, seen } = world({ finishing: [of(sentBack(rework))] })
+  expect(await end()).toMatchObject({ kind: 'veto' })
+  expect(seen.sent[0]).toContain(told)
 })

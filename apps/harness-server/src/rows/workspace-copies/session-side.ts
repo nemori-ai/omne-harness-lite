@@ -23,6 +23,7 @@ import {
 import type { SystemExtensionProvider } from '../system-extensions/index.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { goOnWithCheck } from './checks.ts'
+import { createStepSide, type BeforeStep, type StepSidePorts } from './step-side.ts'
 import { notLandedText, sentBackText } from './words.ts'
 
 export const LANDING_EXTENSION = 'workspace-landing'
@@ -100,15 +101,24 @@ export type SessionSidePorts = Readonly<{
     input: string,
     signal: AbortSignal,
   ): Promise<boolean>
+  attached: StepSidePorts['attached']
   warn(line: string): void
 }>
 
 type At = Readonly<{ principal: unknown; tenant: TenantId; session: SessionId }>
 
 export type SessionSide = Readonly<{
+  /** One input of a session for each request; null: it cannot be told now. */
+  say(
+    at: Readonly<{ tenant: TenantId; session: SessionId }>,
+    request: string,
+    text: string,
+  ): Promise<string | null>
   extension: SystemExtensionProvider
-  /** Whoever goes on working waits for no landing any more. */
-  beforeStep(at: Readonly<{ principal: unknown; tenant: TenantId }>): Promise<void>
+  /** Whoever goes on working waits for no landing any more. `within` ends with the time a step waits. */
+  beforeStep(
+    at: Readonly<{ principal: unknown; tenant: TenantId; within: AbortSignal }>,
+  ): Promise<BeforeStep>
 }>
 
 const isComplete = (subject: object): boolean => {
@@ -131,15 +141,47 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     if (quiet.size > SESSIONS_REMEMBERED && oldest !== undefined) quiet.delete(oldest)
   }
 
-  async function finish(at: At, input: Passed) {
+  const step = createStepSide({
+    copies: ports.copies,
+    attached: ports.attached,
+    async tell(at, request, text, signal) {
+      const arrived = await say(at, request, text)
+      return arrived !== null && (await ports.handedIn(at, arrived, signal))
+    },
+    warn: ports.warn,
+  })
+
+  /** One input of the session for each request, whoever asks again; null: it cannot be told now. */
+  async function say(
+    { tenant, session }: Pick<At, 'tenant' | 'session'>,
+    request: string,
+    text: string,
+  ): Promise<string | null> {
+    const sent = await ports.lines.send({
+      tenant,
+      session,
+      source: LANDING_SOURCE,
+      request,
+      input: id => ({
+        kind: 'ordinary',
+        input: id,
+        message: reminder(id, text) as never,
+        origin: { owner: OWNER, record: id, revision: '1', digest: `sha256:${sha256(id)}` },
+        source: LANDING_SOURCE,
+      }),
+    })
+    return sent.kind === 'arrived' ? sent.input : null
+  }
+
+  async function finish(at: At, input: Passed, about: string) {
     const copies = ports.copies()
     if (copies === undefined) return null
     const { principal, tenant, session } = at
     const ask = async (pass: string) =>
       copies.finish(access(principal, tenant), lineNamed(session), {
         pass: operationId(`end-${sha256(pass)}`) as OperationId,
-        about: await ports.replyOf({ tenant, session }),
-        uncheckedFor: null,
+        about,
+        run: input.execution,
       })
     const answer = await ask(passOf(input))
     // It was taken for over, and it is not: the same round says it again.
@@ -158,21 +200,9 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     )
     if (reworks.length === 0) return null
     const text = reworks.map(sentBackText).join('\n\n')
-    const sent = await ports.lines.send({
-      tenant: at.tenant,
-      session: at.session,
-      source: LANDING_SOURCE,
-      request: passOf(input),
-      input: id => ({
-        kind: 'ordinary',
-        input: id,
-        message: reminder(id, text) as never,
-        origin: { owner: OWNER, record: id, revision: '1', digest: `sha256:${sha256(id)}` },
-        source: LANDING_SOURCE,
-      }),
-    })
-    if (sent.kind !== 'arrived') return unresolved(input)
-    return (await ports.handedIn(at, sent.input, signal)) ? VETO : unresolved(input)
+    const arrived = await say(at, passOf(input), text)
+    if (arrived === null) return unresolved(input)
+    return (await ports.handedIn(at, arrived, signal)) ? VETO : unresolved(input)
   }
 
   /** Null: no copy of the line waits for a check. What came of one is told, and the landing goes on by itself. */
@@ -188,25 +218,41 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     return null
   }
 
+  /** What the line was asked to take out by hand is looked at once its round is over. */
+  async function sorted(at: At, { copies }: LineFinished, said: string): Promise<void> {
+    const landed = copies.flatMap(({ finished }) =>
+      finished.kind === 'ended' && finished.end.kind === 'landed' ? [finished.end.landing] : [],
+    )
+    const of = { landed: landed.at(-1) ?? null, said }
+    const noted = await ports
+      .copies()
+      ?.landed.sorted(access(at.principal, at.tenant), lineNamed(at.session), of)
+    if (noted === 'unavailable') ports.warn(`what ${at.session} took out by hand is not noted`)
+  }
+
   async function before(
     at: At,
     input: Passed,
     signal: AbortSignal,
   ): Promise<ExtensionInvocationResult> {
     quiet.delete(at.session)
-    const answer = await finish(at, input)
+    await step.settled(at.session, signal)
+    const reply = await ports.replyOf(at)
+    const answer = await finish(at, input, reply)
     if (answer === null || answer.kind === 'unavailable') return unresolved(input)
     if (answer.kind === 'not-permitted') return OBSERVED
     if (!answer.isOver) return (await check(at, answer, input)) ?? unresolved(input)
     remember(at.session)
     const sentOn = await sentBack(at, answer, input, signal)
     if (sentOn !== null) return sentOn
+    await sorted(at, answer, reply)
     const text = notLandedText(answer)
     if (text === null) return OBSERVED
     return { kind: 'output', value: { kind: 'inject', message: reminder(passOf(input), text) } }
   }
 
   return {
+    say,
     extension: {
       name: LANDING_EXTENSION,
       members: [MEMBER],
@@ -224,12 +270,17 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
       },
     },
 
-    async beforeStep({ principal, tenant }) {
+    async beforeStep({ principal, tenant, within }) {
       const session = sessionWorkOf(principal, tenant)?.session as SessionId | undefined
       const copies = ports.copies()
-      if (session === undefined || copies === undefined || quiet.has(session)) return
-      await copies.callAway(access(principal, tenant), lineNamed(session), null)
-      remember(session)
+      if (session === undefined || copies === undefined) return { isMore: false }
+      const line = lineNamed(session)
+      if (!quiet.has(session)) {
+        await copies.reopen(access(principal, tenant), line)
+        await copies.callAway(access(principal, tenant), line, null)
+        remember(session)
+      }
+      return step.before({ principal, tenant, session, line }, within)
     },
   }
 }
