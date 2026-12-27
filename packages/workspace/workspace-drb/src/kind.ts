@@ -57,7 +57,7 @@ export type WorkspaceMemberPorts = Readonly<{
   place(asker: Asker, root: string, instance: string): Promise<PlaceAnswer>
   brought(
     asker: Asker,
-    at: Readonly<{ workspace: string; instance: InstanceId; root: string }>,
+    at: Readonly<{ workspace: string; instance: InstanceId }>,
     directory: RelativePath,
   ): Promise<ConventionBrought | null>
   /** The instant a version kept now is of. */
@@ -219,8 +219,7 @@ async function broughtTo(
     const directory = await pathOnDisk(ports, look, asker)
     if (directory === null) return []
     const { workspace, instance } = look.target
-    const at = { workspace, instance, root: look.instance }
-    const brought = await ports.brought(asker, at, directory)
+    const brought = await ports.brought(asker, { workspace, instance }, directory)
     return brought === null ? [] : conventionOperations(brought, { instance, directory }, files)
   } catch {
     return []

@@ -13,8 +13,9 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { FilesScope } from '@omne-harness/execution-environment-contract'
 import { workspaceCodec } from '@omne-harness/legal-identity'
+import type { PortCaller } from '@omne-harness/plugin-host-local'
 import { bindPorts, type PortAnswer, type PortData } from '@omne-harness/plugin-protocol'
-import { instanceId } from '@omne-harness/workspace-contract'
+import { instanceId, type ConventionOperation } from '@omne-harness/workspace-contract'
 import { afterEach, describe, expect, it } from 'vitest'
 import { allowed } from '../../../src/rows/tool-bindings/workspace-directory.ts'
 import { createHostContents } from '../../../src/rows/workspace/contents.ts'
@@ -51,7 +52,24 @@ function madeOf(
   return root
 }
 
-function portOn(root: string, files: FilesScope = { read: [root] }) {
+const operation: ConventionOperation = {
+  name: 'backlinks',
+  says: 's',
+  tool: 'vault__backlinks',
+  command: 'run',
+  effect: 'internal',
+  requires: [],
+  paths: [],
+  fills: { instance: 'instance', directory: 'vault' },
+}
+const madeFor = (args: object, tool = operation.tool) => ({
+  tool,
+  command: 'run',
+  arguments: args,
+})
+const lookingIn = (vault: string) => madeFor({ instance: PINNED.instance, vault })
+
+function portOn(root: string, files: FilesScope = { read: [root] }, asked?: PortCaller['asked']) {
   const { dev, ino } = lstatSync(root, { bigint: true })
   const port = workspaceFilesPort({
     catalog: () => undefined,
@@ -63,8 +81,15 @@ function portOn(root: string, files: FilesScope = { read: [root] }) {
     mayRead: (scope, real) => allowed(scope, 'read', real, 'itself'),
     pinned: () => ({ instances: [PINNED], files }),
     interpreterOf: (_, convention) => (convention === 'vault' ? 'notes' : null),
+    operationsOf: () => [operation],
   })
-  const caller = { principal: 'alice', tenant: TENANT, plugin: 'notes', call: 'call-1' }
+  const caller = {
+    principal: 'alice',
+    tenant: TENANT,
+    plugin: 'notes',
+    call: 'call-1',
+    ...(asked && { asked }),
+  }
   const { ports } = bindPorts({ files: () => port }, caller)
   const ask = (method: string, input: PortData): Promise<PortAnswer> =>
     ports['files']![method]!(input)
@@ -188,4 +213,79 @@ it('what was left out is named only where it may be', async () => {
   expect(answer).toMatchObject({ value: { skipped: [{ why: 'shared', count: 4 }] } })
   expect(JSON.stringify(answer)).not.toContain('salary')
   expect(JSON.stringify(answer)).toContain('docs/b.md')
+})
+
+describe('of the directory the call it is made in was made for', () => {
+  const files = {
+    'docs/home.md': 'home',
+    'docs/rules/a.md': 'a rule',
+    'docs/rules/code/x.ts': 'code',
+    'docs/rules-old/b.md': 'an old rule',
+    'src/c.md': 'src',
+  }
+  const declared = { docs: 'vault', 'docs/rules/code': 'code' }
+  const paths = ['docs/home.md', 'docs/rules/a.md', 'docs/rules-old/b.md', 'docs/rules/code/x.ts']
+
+  it('and of no other: what is outside is named so, in the order it was asked for', async () => {
+    const { ask, read, found } = portOn(madeOf(files, declared), undefined, lookingIn('docs/rules'))
+    expect(await read(...paths)).toEqual(['refused', 'a rule', 'refused', 'refused'])
+    expect(await found('docs/rules', 'rule')).toEqual(['docs/rules/a.md'])
+    for (const path of ['docs', '.', 'docs/rules-old', 'src'])
+      for (const method of ['list', 'find'])
+        expect(await ask(method, { path, text: 'rule' })).toEqual({
+          outcome: 'refused',
+          reason: `outside: ${path} is not in docs/rules, which this call was made for`,
+        })
+  })
+
+  it.runIf(folds('a', 'A') && folds(NFC, NFD))(
+    'told by the disk, however the call or the code spells it',
+    async () => {
+      const root = madeOf({ ...files, [`docs/${NFC}/k.md`]: 'accent' }, declared)
+      const upper = portOn(root, undefined, lookingIn('DOCS/Rules'))
+      expect(await upper.read('docs/RULES/a.md', 'DOCS/home.md')).toEqual(['a rule', 'refused'])
+      const accent = portOn(root, undefined, lookingIn(`docs/${NFD}`))
+      expect(await accent.read(`docs/${NFC}/k.md`, 'docs/home.md')).toEqual(['accent', 'refused'])
+    },
+  )
+
+  it.each<[string, string, Readonly<Record<string, string>>, readonly string[] | null]>([
+    ['the one declared over it', 'docs/rules', declared, ['docs']],
+    ['the one it is', 'docs', declared, ['docs']],
+    ['the nearest', 'docs/rules', { '.': 'vault', 'docs/rules': 'vault' }, ['docs/rules']],
+    ['the one declared, though the session may not read all of it', 'docs/rules', declared, null],
+    ['any that is declared when none is over it', 'src', declared, ['docs']],
+  ])('and tells the tool which directory is declared: %s', async (_, asked, said, wanted) => {
+    const root = madeOf(files, said)
+    const scope = { read: [wanted === null ? join(root, 'docs/rules') : root] }
+    const answer = await portOn(root, scope, lookingIn(asked)).ask('list', {})
+    const names = (answer as unknown as { value: { entries: { name: string }[] } }).value.entries
+    expect(names.map(({ name }) => name)).toEqual(wanted ?? ['docs'])
+  })
+
+  it('and is in no other instance than the one it was made for', async () => {
+    const { ask } = portOn(madeOf(files, declared), undefined, lookingIn('docs/rules'))
+    expect(await ask('list', { path: 'docs/rules', instance: 'wsi_other' })).toEqual({
+      outcome: 'refused',
+      reason: `outside: this call was made for the instance ${PINNED.instance}`,
+    })
+  })
+
+  it('and never past a link', async () => {
+    const root = madeOf(files, declared)
+    symlinkSync(join(root, 'src'), join(root, 'docs/away'))
+    const { read, ask } = portOn(root, undefined, lookingIn('docs/away'))
+    expect(await read('docs/away/c.md', 'src/c.md')).toEqual(['refused', 'refused'])
+    expect((await ask('list', { path: 'src' })).outcome).toBe('refused')
+  })
+
+  it.each([
+    ['its tool is no operation of a convention', madeFor({}, 'vault__other')],
+    ['it does not say in which instance', madeFor({ vault: 'docs/rules' })],
+    ['it does not say which directory', madeFor({ instance: PINNED.instance })],
+    ['what it says is no path', lookingIn('../docs')],
+  ])('or all that is declared when %s', async (_, asked) => {
+    const { read } = portOn(madeOf(files, declared), undefined, asked)
+    expect(await read(...paths)).toEqual(['home', 'a rule', 'an old rule', 'refused'])
+  })
 })

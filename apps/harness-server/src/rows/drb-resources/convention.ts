@@ -5,6 +5,7 @@ import { access, tenantCodec, workspaceCodec, type Access } from '@omne-harness/
 import { GUEST_TOOL_CATEGORY, GUEST_TOOL_PROGRAM_CALLS } from '@omne-harness/tool-host-local'
 import type { ToolSourceEntry } from '@omne-harness/tool-contract/provider'
 import {
+  declarationOver,
   type ConventionName,
   type ConventionOperation,
   type WorkspaceConventions,
@@ -14,7 +15,6 @@ import { workspaceConventionsKey } from '@omne-harness/workspace-cordis-contract
 import { listedEntry } from '../../entry/tool-entry-sources.ts'
 import { domainCallerOf } from '../tool-bindings/domain-caller.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
-import { declaredOnDisk } from '../workspace/on-disk.ts'
 import { conventionInterpreter } from '../workspace/plugin-reach-ports.ts'
 
 export type ConventionSources = Readonly<{
@@ -72,14 +72,14 @@ function targetIn(
 
 /** The convention in effect where a member is, with each operation joined to the tool it names as that stands for the asker now. */
 export function conventionBrought(sources: ConventionSources): WorkspaceMemberPorts['brought'] {
-  return async (asker: Asker, { workspace, instance, root }, directory) => {
+  return async (asker: Asker, { workspace, instance }, directory) => {
     const tenant = tenantCodec.parse(asker.tenant)
     const id = workspaceCodec.parse(workspace)
     if (!tenant.ok || !id.ok) return null
     const who = access(asker.principal, tenant.value)
     const here = await sources.conventions()?.read(who, { workspace: id.value, instance }, [])
     if (here?.kind !== 'read' || here.declared.kind !== 'read') return null
-    const over = await declaredOnDisk(root, here.declared.directories, directory)
+    const over = declarationOver(here.declared.directories, directory)
     if (over?.standing.kind !== 'in-effect') return null
     const { convention, interpretation } = over.standing
     const { title, operations = [] } = interpretation

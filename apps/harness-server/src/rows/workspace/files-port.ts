@@ -35,7 +35,9 @@ const text = (value: PortData | undefined): string | undefined =>
 const given = <K extends string, T>(key: K, value: T | undefined) =>
   (value === undefined ? {} : { [key]: value }) as Readonly<Partial<Record<K, T>>>
 
-function outside({ directories }: PluginReach, path: string): PortAnswer {
+function outside({ directories, only }: PluginReach, path: string): PortAnswer {
+  if (only !== null)
+    return refused(`outside: ${path} is not in ${only}, which this call was made for`)
   const where =
     directories.length === 0
       ? 'there is no directory of this workspace that is declared so and that this call may read'

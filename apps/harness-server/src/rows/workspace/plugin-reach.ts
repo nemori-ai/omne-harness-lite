@@ -5,9 +5,13 @@ import type { PortCaller } from '@omne-harness/plugin-host-local'
 import type { PortAnswer } from '@omne-harness/plugin-protocol'
 import {
   declarationOver,
+  directoryHolds,
   instanceId,
   pathSegments,
+  ROOT_PATH,
   type ConventionName,
+  type ConventionOperation,
+  type DeclaredConvention,
   type InstanceAt,
   type RelativePath,
   type WorkspaceCatalog,
@@ -16,6 +20,7 @@ import {
 import { join } from 'node:path'
 import { nameOfDirectory } from '../session-access/workspace-targets.ts'
 import type { PinnedPlace } from '../tool-runtime/holder.ts'
+import { askedPlace, type AskedPlace } from './asked-place.ts'
 import { heldInstances } from './held-instances.ts'
 import type { PortContents } from './reading-turns.ts'
 
@@ -28,13 +33,16 @@ export type PluginReachPorts = Readonly<{
   mayRead(scope: FilesScope, real: string): Promise<boolean>
   /** The plugin whose item is the one interpretation of a convention now, for this tenant; null when no single one is. It throws when that cannot be read. */
   interpreterOf(access: Access<unknown>, convention: ConventionName): string | null
+  /** What the conventions bring that this plugin interprets so. It throws as well. */
+  operationsOf(access: Access<unknown>, plugin: string): readonly ConventionOperation[]
 }>
 
 type NoReach = Extract<PortAnswer, { outcome: 'refused' | 'unavailable' }>
 export type PluginReach = Readonly<{
   root: Root
-  /** What this plugin interprets, by the path from the root of the instance. */
+  /** What this plugin interprets, by the path from the root of the instance: of a call made for one directory, the one that is declared over it. */
   directories: readonly RelativePath[]
+  only: RelativePath | null
   /** The path as the disk has it, when what is declared nearest over that directory is one of these and the call may read it. */
   named(path: RelativePath): Promise<RelativePath | NoReach | null>
   holds(path: RelativePath): Promise<boolean>
@@ -105,7 +113,72 @@ async function heldInstance(
 const isOfGit = (path: RelativePath): boolean =>
   pathSegments(path).some(segment => segment.toLowerCase() === '.git')
 
-/** Where the code of a plugin may read files now: in one instance, the directories declared as a convention that this plugin alone interprets, and of these only what the tool call it is made in may read. */
+/** What is asked of the point of the conventions, which throws when it cannot be read. */
+function ofConventions<T>(ask: () => T): Readonly<{ told: T }> | NoReach {
+  try {
+    return { told: ask() }
+  } catch (error) {
+    return unavailable(`what interprets a convention cannot be read now: ${String(error)}`)
+  }
+}
+
+async function instanceFor(
+  ports: PluginReachPorts,
+  access: Access<unknown>,
+  { call }: PortCaller,
+  written: string | undefined,
+): Promise<Within | NoReach> {
+  if (call === undefined) return heldInstance(ports, access, written)
+  const pinned = ports.pinned(access, call)
+  return pinned === undefined ? NOT_ATTACHED : pinnedInstance(pinned, written)
+}
+
+type Said = Readonly<{
+  root: Root
+  declared: readonly DeclaredConvention[]
+  mine: readonly RelativePath[]
+}>
+
+async function saidIn(
+  ports: PluginReachPorts,
+  access: Access<unknown>,
+  plugin: string,
+  at: InstanceAt,
+): Promise<Said | NoReach> {
+  const instances = ports.instances()
+  if (instances === undefined) return unavailable('the workspaces are not there now')
+  const place = await rootOf(instances, access, at)
+  if (place.kind === 'not-permitted') return NOT_PERMITTED
+  if (place.kind !== 'root') return cannotTell(place)
+  const { root } = place
+  const said = await readDeclared(ports.contents, root)
+  if (said.kind === 'unreadable') return unavailable(`${said.file} cannot be read: ${said.reason}`)
+  if (said.kind === 'file-refused')
+    return unavailable(`${said.file} cannot be read: ${said.refused}`)
+  if (said.kind !== 'read') return cannotTell(said)
+  const { declared } = said
+  const interpreted = ofConventions(() =>
+    declared.filter(({ convention }) => ports.interpreterOf(access, convention) === plugin),
+  )
+  if (isNoReach(interpreted)) return interpreted
+  return { root, declared, mine: interpreted.told.map(({ path }) => path) }
+}
+
+/** The directory the call was made for, as the disk has it; null when it was made for none. */
+async function onlyIn(
+  { contents }: PluginReachPorts,
+  root: Root,
+  asked: AskedPlace | null,
+): Promise<Readonly<{ only: RelativePath | null }> | NoReach> {
+  if (asked === null) return { only: null }
+  const named = await contents.spelled({ ...root, path: asked.directory })
+  if (named.kind === 'read') return { only: named.value }
+  return named.kind === 'unavailable'
+    ? unavailable(named.diagnostic)
+    : refused(`outside: ${asked.directory} cannot be looked in`)
+}
+
+/** Where the code of a plugin may read files now: in one instance, the directories declared as a convention that this plugin alone interprets, and of these only what the tool call it is made in may read and was made for. */
 export async function pluginReach(
   ports: PluginReachPorts,
   caller: PortCaller,
@@ -113,52 +186,41 @@ export async function pluginReach(
 ): Promise<PluginReach | NoReach> {
   const tenant = tenantCodec.parse(caller.tenant)
   if (!tenant.ok) return NOT_PERMITTED
-  const { contents } = ports
   const access = asking(caller.principal, tenant.value)
-  const pinned = caller.call === undefined ? undefined : ports.pinned(access, caller.call)
-  const within =
-    caller.call === undefined
-      ? await heldInstance(ports, access, written)
-      : pinned === undefined
-        ? NOT_ATTACHED
-        : pinnedInstance(pinned, written)
+  const operations = ofConventions(() =>
+    caller.asked === undefined ? [] : ports.operationsOf(access, caller.plugin),
+  )
+  if (isNoReach(operations)) return operations
+  const asked = askedPlace(caller.asked, operations.told)
+  if (asked !== null && (written ?? asked.instance) !== asked.instance)
+    return refused(`outside: this call was made for the instance ${asked.instance}`)
+  const within = await instanceFor(ports, access, caller, asked?.instance ?? written)
   if (isNoReach(within)) return within
-  const instances = ports.instances()
-  if (instances === undefined) return unavailable('the workspaces are not there now')
-  const place = await rootOf(instances, access, within.at)
-  if (place.kind === 'not-permitted') return NOT_PERMITTED
-  if (place.kind !== 'root') return cannotTell(place)
-  const { root } = place
-  const said = await readDeclared(contents, root)
-  if (said.kind === 'unreadable') return unavailable(`${said.file} cannot be read: ${said.reason}`)
-  if (said.kind === 'file-refused')
-    return unavailable(`${said.file} cannot be read: ${said.refused}`)
-  if (said.kind !== 'read') return cannotTell(said)
-  let mine: readonly RelativePath[]
-  try {
-    mine = said.declared
-      .filter(({ convention }) => ports.interpreterOf(access, convention) === caller.plugin)
-      .map(({ path }) => path)
-  } catch (error) {
-    return unavailable(`what interprets a convention cannot be read now: ${String(error)}`)
+  const said = await saidIn(ports, access, caller.plugin, within.at)
+  if (isNoReach(said)) return said
+  const { root, declared, mine } = said
+  const part = await onlyIn(ports, root, asked)
+  if (isNoReach(part)) return part
+  const { only } = part
+  const mineOver = (path: RelativePath): RelativePath | null => {
+    const over = declarationOver(declared, path)
+    return over !== null && mine.includes(over.path) ? over.path : null
   }
+  const isUnbound = within.files.read === undefined && within.files.except === undefined
   const mayRead = async (path: RelativePath): Promise<boolean> =>
-    !isOfGit(path) &&
-    (within.files.read === undefined && within.files.except === undefined
-      ? true
-      : ports.mayRead(within.files, join(root.root, path)))
-  const holds = async (path: RelativePath): Promise<boolean> => {
-    const over = declarationOver(said.declared, path)
-    return over !== null && mine.includes(over.path) && mayRead(path)
-  }
+    !isOfGit(path) && (isUnbound || ports.mayRead(within.files, join(root.root, path)))
+  const holds = async (path: RelativePath): Promise<boolean> =>
+    directoryHolds(only ?? ROOT_PATH, path) && mineOver(path) !== null && mayRead(path)
+  const over = only === null ? null : mineOver(only)
   const readable = await Promise.all(mine.map(mayRead))
   return {
     root,
-    directories: mine.filter((_, at) => readable[at]),
+    directories: over === null ? mine.filter((_, at) => readable[at]) : [over],
+    only,
     holds,
     mayTell: mayRead,
     async named(path) {
-      const name = await contents.spelled({ ...root, path })
+      const name = await ports.contents.spelled({ ...root, path })
       if (name.kind === 'read') return (await holds(name.value)) ? name.value : null
       return name.kind === 'unavailable' ? unavailable(name.diagnostic) : null
     },

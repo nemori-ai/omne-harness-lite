@@ -3,6 +3,7 @@ import { ask } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { pluginOfFiber } from '@omne-harness/plugin-protocol'
 import {
+  conventionsOnPoint,
   WORKSPACE_CONVENTIONS_POINT,
   workspaceCatalogKey,
   workspaceInstancesKey,
@@ -25,11 +26,21 @@ export const conventionInterpreter =
 export const pluginReachPorts = (
   ctx: Context,
   contents: PluginReachPorts['contents'],
-): PluginReachPorts => ({
-  contents,
-  catalog: () => ctx.get(workspaceCatalogKey, false) ?? undefined,
-  instances: () => ctx.get(workspaceInstancesKey, false) ?? undefined,
-  mayRead: (scope, real) => allowed(scope, 'read', real, 'itself'),
-  pinned: ({ tenant }, call) => toolRuntimeHolder(ctx).pinned(tenant, call),
-  interpreterOf: conventionInterpreter(ctx),
-})
+): PluginReachPorts => {
+  const interpreterOf = conventionInterpreter(ctx)
+  return {
+    contents,
+    catalog: () => ctx.get(workspaceCatalogKey, false) ?? undefined,
+    instances: () => ctx.get(workspaceInstancesKey, false) ?? undefined,
+    mayRead: (scope, real) => allowed(scope, 'read', real, 'itself'),
+    pinned: ({ tenant }, call) => toolRuntimeHolder(ctx).pinned(tenant, call),
+    interpreterOf,
+    operationsOf(access, plugin) {
+      const all = conventionsOnPoint(ctx).all(tenantScope(access.tenant))
+      if (all === null) throw new Error('the conventions cannot be read')
+      return [...all].flatMap(([convention, { operations = [] }]) =>
+        operations.length > 0 && interpreterOf(access, convention) === plugin ? operations : [],
+      )
+    },
+  }
+}

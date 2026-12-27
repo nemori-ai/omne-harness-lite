@@ -76,9 +76,7 @@ describe('what a convention brings to a workspace member', () => {
       },
     })
     expect(last(all)).not.toHaveProperty('conditions')
-    expect(world.broughtTo).toEqual([
-      [{ workspace: 'ws-1', instance: INSTANCE, root: ROOT }, 'docs'],
-    ])
+    expect(world.broughtTo).toEqual([[{ workspace: 'ws-1', instance: INSTANCE }, 'docs']])
   })
 
   it.each<[string, object, string]>([

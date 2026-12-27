@@ -33,6 +33,7 @@ it('the public entry exports the value parsers, the paths of files, who made a c
     'decide',
     'declarationOver',
     'declaringStep',
+    'directoryHolds',
     'editedSettings',
     'endOfRound',
     'endUndoing',

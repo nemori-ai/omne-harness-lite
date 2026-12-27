@@ -179,3 +179,10 @@ describe('what a plugin reads of files', () => {
     expect(await ask('find', { path: 'docs', name: 'a', text: 'b' })).toEqual(refusedAs('invalid'))
   })
 })
+
+it('is told that nothing can be read while what the conventions bring cannot be', async () => {
+  const asked = { tool: 'vault__backlinks', command: 'run', arguments: {} }
+  expect(await portOf({ asked, operations: null }).ask('list', {})).toMatchObject({
+    outcome: 'unavailable',
+  })
+})

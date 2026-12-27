@@ -1,6 +1,3 @@
-import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import type { Asker } from '@omne-harness/drb-contract'
 import { readJsonText } from '@omne-harness/json-text'
 import {
@@ -72,10 +69,6 @@ const entryOf = ({
     },
   }) as never
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'drb-convention-')))
-for (const path of ['docs/drafts', 'docs-old', 'notes/é'])
-  mkdirSync(join(root, path), { recursive: true })
-
 type Given = Readonly<{
   declared?: Readonly<Record<string, ConventionStanding>>
   tool?: Parameters<ConventionSources['tool']>[1] | Tool
@@ -106,7 +99,7 @@ function brought(directory: string, given: Given = {}) {
     tool: async () => (typeof tool === 'string' ? tool : entryOf(tool)),
     isPerson: async () => isPerson,
   }
-  const at = { workspace: 'wsp_00000000000000000000000001', instance: INSTANCE, root }
+  const at = { workspace: 'wsp_00000000000000000000000001', instance: INSTANCE }
   return conventionBrought(sources)(ASKER, at, relativePath(directory)!)
 }
 const targetOf = async (given: Given) => (await brought('docs', given))?.operations[0]?.target
@@ -144,16 +137,6 @@ describe('the convention in effect where a DRB member is', () => {
     const gone: ConventionStanding = { kind: 'not-installed', convention: VAULT, isThere: true }
     expect(await brought('docs', { declared: { docs: gone } })).toBeNull()
   })
-
-  it.runIf(process.platform === 'darwin')(
-    'is known by the directory on the disk, not by how workspace.json spells it',
-    async () => {
-      expect(await brought('docs', { declared: { DOCS: inEffect } })).not.toBeNull()
-      const spelled = 'notes/e\u0301'
-      expect(await brought('notes/é', { declared: { [spelled]: inEffect } })).not.toBeNull()
-      expect(await brought('docs-old', { declared: { DOCS: inEffect } })).toBeNull()
-    },
-  )
 
   it.each<[string, Given]>([
     ['the conventions are not there', { conventions: undefined }],

@@ -70,7 +70,7 @@ export function readDeclarations(files: SettingsTexts, spelled: Spelled = asWrit
   return { kind: 'read', declared: declared.sort(byPath) }
 }
 
-const holds = (directory: RelativePath, path: RelativePath): boolean =>
+export const directoryHolds = (directory: RelativePath, path: RelativePath): boolean =>
   directory === ROOT_PATH || directory === path || path.startsWith(`${directory}/`)
 
 export function declarationOver<D extends Pick<DeclaredConvention, 'path'>>(
@@ -79,7 +79,7 @@ export function declarationOver<D extends Pick<DeclaredConvention, 'path'>>(
 ): D | null {
   const depth = (each: D) => (each.path === ROOT_PATH ? 0 : each.path.length)
   return declared
-    .filter(each => holds(each.path, path))
+    .filter(each => directoryHolds(each.path, path))
     .reduce<D | null>(
       (nearest, each) => (nearest === null || depth(each) > depth(nearest) ? each : nearest),
       null,

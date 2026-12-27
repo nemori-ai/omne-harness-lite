@@ -1,9 +1,11 @@
 import { workspaceCodec } from '@omne-harness/legal-identity'
+import type { PortCaller } from '@omne-harness/plugin-host-local'
 import { bindPorts, type PortAnswer, type PortData } from '@omne-harness/plugin-protocol'
 import type { PinnedInstance } from '@omne-harness/tool-contract'
 import {
   instanceId,
   relativePath,
+  type ConventionOperation,
   type FilePart,
   type ContentsAnswer,
 } from '@omne-harness/workspace-contract'
@@ -28,6 +30,8 @@ export type Given = Readonly<{
   held?: readonly (typeof HERE)[] | 'one-away' | null
   call?: string | null
   interpreters?: Readonly<Record<string, string>> | null
+  asked?: PortCaller['asked']
+  operations?: readonly ConventionOperation[] | null
   texts?: Readonly<Record<string, string | Uint8Array | ContentsAnswer<FilePart>>>
 }>
 
@@ -40,6 +44,8 @@ export function portOf({
   held = [HERE, THERE],
   call = 'call-1',
   interpreters = { vault: 'notes' },
+  asked: made,
+  operations = [],
   texts = {},
 }: Given = {}) {
   const asked: unknown[] = []
@@ -78,6 +84,10 @@ export function portOf({
     interpreterOf(_, convention) {
       if (interpreters === null) throw new Error('away')
       return interpreters[convention] ?? null
+    },
+    operationsOf() {
+      if (operations === null) throw new Error('away')
+      return operations
     },
     mayRead: async () => true,
     contents: {
@@ -122,6 +132,7 @@ export function portOf({
     tenant: TENANT,
     plugin: 'notes',
     ...(call === null ? {} : { call }),
+    ...(made === undefined ? {} : { asked: made }),
   }
   const { ports: lent } = bindPorts({ files: () => workspaceFilesPort(ports) }, caller)
   const ask = (method: string, input: PortData): Promise<PortAnswer> =>
