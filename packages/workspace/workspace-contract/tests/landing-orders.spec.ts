@@ -10,6 +10,7 @@ import {
   REDONE,
   RENAMED,
   RENAMED_HALF,
+  REMOVED_HALF,
   RESPELLED,
   SET_APART,
   TWICE_IN_ONE,
@@ -51,7 +52,16 @@ function everyOrder(plan: Plan) {
       ]),
       ...COPIES.flatMap(who =>
         (
-          ['take in early', 'rename', 'finish', 'begin', 'rework', 'discard', 'bring back'] as const
+          [
+            'take in early',
+            'rename',
+            'remove',
+            'finish',
+            'begin',
+            'rework',
+            'discard',
+            'bring back',
+          ] as const
         ).map(act => step(`${act} ${who}`, world => model.inCopy(world, who, act))),
       ),
       ...(
@@ -123,6 +133,8 @@ const ENDINGS: Readonly<Record<string, (world: World) => boolean>> = {
     src,
     cannot,
   }) => cannot === 1 && log.length === 3 && log[1]?.of === 0 && log[2]?.of === null && src.p !== '',
+  'removed after all, for it was brought in again': ({ log, src, cannot }) =>
+    cannot === 1 && log.length === 4 && log[2]?.of === 1 && src.p === '',
 }
 
 describe('no order of landing, writing between, stopping and undoing loses anything', () => {
@@ -140,7 +152,8 @@ describe('no order of landing, writing between, stopping and undoing loses anyth
     ['UNDONE_HALF', UNDONE_HALF, [3, 7]],
     ['REDONE', REDONE, [3, 8]],
     ['RENAMED', RENAMED, [3, 9, 10]],
-    ['RENAMED_HALF', RENAMED_HALF, [16]],
+    ['RENAMED_HALF', RENAMED_HALF, [16, 17]],
+    ['REMOVED_HALF', REMOVED_HALF, [16, 17]],
     ['RESPELLED', RESPELLED, [3, 9]],
   ] as const)('%s', { timeout: 30_000 }, (_name, plan, endings) => {
     const { states, broken, way } = everyOrder(plan)
@@ -175,6 +188,8 @@ describe('each part of the design is needed', () => {
     ['takenAwayFirst', 'the source lost an edit'],
     ['losesBothNames', 'the source lost an edit'],
     ['newNameTakenForOld', 'the source lost an edit'],
+    ['removedAfterAll', 'the source lost an edit'],
+    ['removedAgainBlindly', 'the source lost an edit'],
     ['respelledLate', 'the source lost an edit'],
     ['waitsForNone', 'the source lost an edit'],
     ['blindAfterStop', 'what was set aside is forgotten'],
@@ -183,56 +198,57 @@ describe('each part of the design is needed', () => {
   })
 })
 
-describe('what came halfway and is taken out again leaves nothing that a whole one would not', () => {
-  const plan = (at: Path): Plan => ({
-    ...RENAMED_HALF,
-    edits: RENAMED_HALF.edits.map(edit => (edit.id === 'm2' ? { ...edit, path: at } : edit)),
+describe('what a landing had not removed when it stopped ends as if it had', () => {
+  const PLANS = { renamed: RENAMED_HALF, removed: REMOVED_HALF } as const
+  const thatOf = (what: keyof typeof PLANS, at: Path): Plan => ({
+    ...PLANS[what],
+    landings: 6,
+    edits: PLANS[what].edits.map(edit => (edit.id === 'm2' ? { ...edit, path: at } : edit)),
   })
 
-  function walk(model: ReturnType<typeof landingModel>) {
+  type Act = (world: World) => World
+  const inTurn = (world: World, acts: readonly Act[]) => acts.reduce((now, act) => act(now), world)
+  function walk(what: keyof typeof PLANS, model: ReturnType<typeof landingModel>) {
     const source = (act: InSource) => (world: World) => model.inSource(world, act)
     const copy = (act: InCopy) => (world: World) => model.inCopy(world, 'a', act)
     const write = (at: Path) => (world: World) => model.write(world, at, 'alone')
-    type Act = (world: World) => World
-    const inTurn = (world: World, acts: readonly Act[]) =>
-      acts.reduce((now, act) => act(now), world)
+    const edit = (index: number) => (world: World) => model.edit(world, index)
     const toItsEnd = [source('settle'), write('q'), write('p'), write('q'), source('close')]
-    const begun = [
-      (world: World) => model.edit(world, 0),
-      copy('take in early'),
-      copy('rename'),
-      copy('finish'),
-      copy('begin'),
-      source('settle'),
-      write('q'),
-    ]
-    const half = inTurn(START, [...begun, source('cannot go on')])
-    const whole = inTurn(START, [...begun, write('p'), source('close')])
     const landed = [copy('finish'), copy('begin'), ...toItsEnd]
-    return { inTurn, half, whole, toItsEnd, landed, copy }
+    const taken = copy('take in early')
+    const work = what === 'renamed' ? [copy('rename')] : [edit(1), copy('remove')]
+    const begun = [edit(0), taken, ...work, copy('finish'), copy('begin')]
+    const first = [...begun, source('settle'), write('q')]
+    const half = inTurn(START, [...first, source('cannot go on')])
+    const whole = inTurn(START, [...first, write('p'), source('close')])
+    const undo = (of: number) => [(world: World) => model.undo(world, of), ...toItsEnd]
+    const goesOn = [edit(1), ...landed, copy('rework'), ...landed, taken]
+    return { half, whole, goesOn, landed, taken, undo, aPerson: edit(2) }
   }
 
-  const meanwhile = ['nothing', 'take in early', 'a person', 'take in early and a person'] as const
-  it.each(PATHS.flatMap(at => meanwhile.map(what => [what, at] as const)))(
-    '%s in between, at %s',
-    (what, at) => {
-      const model = landingModel(plan(at))
-      const { inTurn, half, whole, toItsEnd, landed, copy } = walk(model)
-      const after = (world: World) =>
-        inTurn(world, [
-          now => model.undo(now, 0),
-          ...toItsEnd,
-          ...(what.startsWith('take in early') ? [copy('take in early')] : []),
-          ...(what.endsWith('a person') ? [(now: World) => model.edit(now, 2)] : []),
-          now => model.edit(now, 1),
-          ...landed,
-          copy('rework'),
-          ...landed,
-        ])
-      const [one, other] = [after(half), after(whole)]
-      expect(one.copy.a).toEqual({ kind: 'open' })
-      expect({ src: one.src, dir: one.dir.a }).toEqual({ src: other.src, dir: other.dir.a })
-      expect(all(one.src)).toContain('m1')
-    },
-  )
+  const MEANWHILE = {
+    out: ({ undo }) => undo(0),
+    'out, and taken in': ({ undo, taken }) => [...undo(0), taken],
+    'out, and a person writes': ({ undo, aPerson }) => [...undo(0), aPerson],
+    'out, taken in and a person writes': ({ undo, taken, aPerson }) => [...undo(0), taken, aPerson],
+    'out and in': ({ undo }) => [...undo(0), ...undo(1)],
+    'out, landed, and in': ({ undo, landed, taken }) => [...undo(0), ...landed, ...undo(1), taken],
+  } satisfies Record<string, (walked: ReturnType<typeof walk>) => readonly Act[]>
+
+  it.each(
+    (['renamed', 'removed'] as const).flatMap(what =>
+      PATHS.flatMap(at =>
+        (Object.keys(MEANWHILE) as (keyof typeof MEANWHILE)[]).map(
+          then => [what, at, then] as const,
+        ),
+      ),
+    ),
+  )('%s, a person at %s: %s', (what, at, then) => {
+    const walked = walk(what, landingModel(thatOf(what, at)))
+    const ends = (world: World) => inTurn(world, [...MEANWHILE[then](walked), ...walked.goesOn])
+    const [one, other] = [ends(walked.half), ends(walked.whole)]
+    expect(one.copy.a).toEqual({ kind: 'open' })
+    expect({ src: one.src, dir: one.dir.a }).toEqual({ src: other.src, dir: other.dir.a })
+    expect(one.src.p.includes('m1')).toBe(!then.endsWith('in') || then.endsWith('taken in'))
+  })
 })

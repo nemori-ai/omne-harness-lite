@@ -41,7 +41,7 @@ import {
   type LandingSpent,
   type LandingTerms,
   type OwedTelling,
-  type Renamed,
+  type RemovalLeft,
   type SourceStanding,
   type Taking,
   type TakingNamed,
@@ -277,7 +277,7 @@ const unfinished = (
 function afterLanding(
   more: CopyMore,
   exit: LandingExit,
-  renamedHalfway: readonly Renamed[],
+  removals: readonly RemovalLeft[],
   landing: LandingId | null,
   atMs: number,
 ): CopyMore {
@@ -288,10 +288,10 @@ function afterLanding(
           clash: null,
           isClashUntold: false,
           settling: [],
-          renamedHalfway: [],
+          removalsLeft: removals.filter(({ moved }) => moved?.isOut === true),
           unlooked: null,
         }
-      : { ...more, renamedHalfway }
+      : { ...more, removalsLeft: removals }
   return landing === null ? left : withMark(left, { kind: 'landed', atMs, landing })
 }
 
@@ -330,8 +330,8 @@ function endLanding(
   putStandingOf(txn, withoutCopy(standing, copy))
   const wasPartly = work === null && isPartlyThere(copy)
   const base = exit === 'landed' ? (work?.into ?? null) : (work?.baseIfStopped ?? null)
-  const { renames = copy.more.renamedHalfway ?? [] } = isPartly && work !== null ? work : {}
-  const more = afterLanding(copy.more, exit, renames, landed, atMs)
+  const { removals = copy.more.removalsLeft ?? [] } = isPartly && work !== null ? work : {}
+  const more = afterLanding(copy.more, exit, removals, landed, atMs)
   setCopy(txn, copy, {
     state: copyAfterLanding(exit, isPartly || wasPartly),
     why: stop,

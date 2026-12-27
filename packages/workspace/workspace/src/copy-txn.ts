@@ -11,6 +11,7 @@ import type {
   CopyState,
   CopyWhy,
   DirectoryKind,
+  FileState,
   FilesNamed,
   Handing,
   InstanceId,
@@ -44,10 +45,12 @@ export type CopyRecord = Readonly<{
   more: CopyMore
 }>
 
-export type Renamed = Readonly<{
-  from: RelativePath
-  to: RelativePath
-  landing: LandingId
+export type RemovalLeft = Readonly<{
+  path: RelativePath
+  was: FileState
+  as?: RelativePath
+  landings: readonly LandingId[]
+  moved?: Readonly<{ by: LandingId; isOut: boolean }>
 }>
 
 export type ClashHeld = Readonly<{
@@ -112,7 +115,7 @@ export type CopyMore = Readonly<{
   /** What came with it beside its checkpoint, and its agent removed: it does not come again. */
   notBrought?: readonly RelativePath[]
   settling: readonly ClashMet[]
-  renamedHalfway?: readonly Renamed[]
+  removalsLeft?: readonly RemovalLeft[]
   /** What came in while its line was at work. Where no check says whether it goes together, the line looks at it once, before it lands. */
   unlooked?: Brought | null
   marks: readonly CopyMark[]
@@ -144,14 +147,14 @@ export type Taking = Readonly<{
   brought: Brought | null
   notTaken?: readonly ClashMet[]
   toldApart?: readonly string[]
-  renamedHalfway?: readonly Renamed[]
+  removalsLeft?: readonly RemovalLeft[]
   by?: LandingId
 }>
 
 export const withoutTaking = ({ taking, ...more }: CopyMore): CopyMore => ({
   ...more,
   taking: null,
-  renamedHalfway: taking?.renamedHalfway ?? more.renamedHalfway ?? [],
+  removalsLeft: taking?.removalsLeft ?? more.removalsLeft ?? [],
 })
 
 const CLASHES_KEPT = 30
@@ -270,7 +273,7 @@ export type WorkInHand = Readonly<{
   isGivingBack?: true
   baseIfStopped: CheckpointId | null
   files: FilesNamed
-  renames?: readonly Renamed[]
+  removals?: readonly RemovalLeft[]
   checked: CheckedBy
   recordedAtMs: number
 }>

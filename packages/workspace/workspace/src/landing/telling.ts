@@ -12,7 +12,7 @@ import {
 import { readIn } from '../copies/trouble.ts'
 import { versionOf } from '../content-parts.ts'
 import type { Taking } from '../copy-txn.ts'
-import { changeOfRound, changeOfTaking, isByLine } from './change-names.ts'
+import { changeOfRound, changeOfTaking, isByLine, isOfLanding } from './change-names.ts'
 import type { InCopy, LandingDeps } from './dependencies.ts'
 import { eachContent, type FileBetween } from './trees.ts'
 import type { Writing } from './writing.ts'
@@ -87,10 +87,11 @@ const CHANGES_LOOKED_AT = 300
 type Author = Readonly<{ by: ChangeAuthor; isLine: boolean }>
 const ANOTHER: ChangeAuthor = { reference: 'another-participant', name: 'another participant' }
 
-/** Who changed each file of the source last, as its changes tell. */
+/** Who changed each file of the source last, as its changes tell. What a copy had removed stays by whoever took that landing out. */
 async function authorsIn(
   { store, now }: Pick<LandingDeps, 'store' | 'now'>,
   { source, tenant }: Pick<CopyOrigin, 'source' | 'tenant'>,
+  { removalsLeft = [] }: Pick<Taking, 'removalsLeft'>,
 ): Promise<ReadonlyMap<RelativePath, Author>> {
   const asked = { instance: source, limit: CHANGE_BOUNDS.page, atMs: now() }
   const { latest } = readIn(await store.changes({ ...asked, after: Number.MAX_SAFE_INTEGER }))
@@ -98,7 +99,12 @@ async function authorsIn(
   for (let after = Math.max(0, latest - CHANGES_LOOKED_AT); after < latest;) {
     const read = readIn(await store.changes({ ...asked, after }))
     for (const change of read.changes)
-      for (const { path } of change.files)
+      for (const path of [
+        ...change.files.map(file => file.path),
+        ...removalsLeft.flatMap(one =>
+          one.moved && isOfLanding(change.id, one.moved.by) ? [one.path] : [],
+        ),
+      ])
         authors.set(
           path,
           change.tenant === tenant
@@ -115,16 +121,16 @@ async function authorsIn(
 export async function tellOfTaking(
   deps: Pick<LandingDeps, 'store' | 'changes' | 'now' | 'diagnose'>,
   { checkpoints, copy, inCopy }: Pick<InCopy, 'checkpoints' | 'copy' | 'inCopy'>,
-  { into }: Pick<Taking, 'into'>,
+  taking: Pick<Taking, 'into' | 'removalsLeft'>,
   came: readonly FileBetween[],
 ): Promise<void> {
   const { tenant } = inCopy.root
   const files = await changedFiles(checkpoints, came)
   if (files.length === 0) return
-  const authors = await authorsIn(deps, copy.origin)
+  const authors = await authorsIn(deps, copy.origin, taking)
   const nameOf = (path: RelativePath) => {
     const { by, isLine = false } = authors.get(path) ?? {}
-    return changeOfTaking(into, by?.reference ?? '', isLine).slice(0, CHANGE_BOUNDS.idLength)
+    return changeOfTaking(taking.into, by?.reference ?? '', isLine).slice(0, CHANGE_BOUNDS.idLength)
   }
   for (const [id, changed] of Map.groupBy(files, ({ path }) => nameOf(path))) {
     const { by } = authors.get(changed[0]!.path) ?? {}

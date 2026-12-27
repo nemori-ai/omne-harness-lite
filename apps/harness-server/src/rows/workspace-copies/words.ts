@@ -213,6 +213,9 @@ const notThereText = (standing: LandingStanding): string =>
     ? ` These files of it were not in their place, and may be there by another name: ${filesText(standing.notThere)}.`
     : ''
 
+const STAYS =
+  ' It had come in only in part, and what it was still to remove stays: a file you removed may be in your copy again.'
+
 export function wordText({ landing, what, askedBy }: LandingWord): string {
   const name = landing.kind === 'own' && landing.name !== '' ? `"${landing.name}"` : 'that work'
   const files = filesText(landing.files)
@@ -224,7 +227,7 @@ export function wordText({ landing, what, askedBy }: LandingWord): string {
   if (what === 'redone')
     return `${TAKEN_OUT_HEAD}${who.toLowerCase()} brought ${name} in again ${at}.`
   if (what === 'undone' || standing.kind !== 'entangled')
-    return `${TAKEN_OUT_HEAD}${who.toLowerCase()} took ${name} out again ${at}.${notThereText(standing)} That was meant: do not bring it back. Make what needed it do without it.`
+    return `${TAKEN_OUT_HEAD}${who.toLowerCase()} took ${name} out again ${at}.${notThereText(standing)}${landing.isPartly ? STAYS : ''} That was meant: do not bring it back. Make what needed it do without it.`
   const wanted = standing.toward === 'out' ? 'taken out again' : 'brought in again'
   return `${TAKEN_OUT_HEAD}${name} is to be ${wanted} ${at}, and that cannot be done by itself: ${tangleText(standing)}`
 }

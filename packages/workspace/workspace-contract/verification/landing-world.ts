@@ -240,10 +240,15 @@ export type Plan = Readonly<{
   letsGoFirst?: true
   /** The agent gives the file `p` the name `q`. */
   renames?: true
+  /** The agent removes the file `p`. */
+  removes?: true
   /** The source can be written no more in the middle, so often: the landing ends with a part there. */
   cannot?: number
-  /** What only got another name in a copy goes under both, once the source has not the new one any more. */
-  keepsFirstName?: 'never' | 'while nobody writes at the new one'
+  /** What is wrong with a removal that a landing had not done when it stopped. */
+  removal?:
+    | 'done although it is out'
+    | 'done where somebody writes at the new name'
+    | 'done again blindly'
   /** The disk of the source takes both names for one. */
   folds?: true
   /** There one is taken away before the other comes, instead of only getting its name. */
@@ -286,8 +291,10 @@ export type World = Readonly<{
   half: Each<Readonly<{ left: Tree; into: Tree; base: Tree; done: readonly Path[] }> | null>
   away: number
   cannot: number
-  /** Which landing brought the new name and left the first one there. */
-  renamedBy: number | null
+  /** The agent removed the file `p`, or gave it another name. `stopped`: which landing was to do so, and did not. */
+  removed: Readonly<{ in: CopyName; was: readonly string[]; stopped?: number }> | null
+  /** Which landing was to remove it and stopped before, and whether that is known to be out. */
+  removalLeft: Readonly<{ in: CopyName; by: number; was: string; isOut: boolean }> | null
   doing: Doing | null
   log: readonly Landed[]
   made: readonly string[]
@@ -295,7 +302,6 @@ export type World = Readonly<{
   safe: readonly string[]
   kept: readonly string[]
   undone: readonly string[]
-  isRenamed: boolean
   races: number
   stops: number
   leftover: Leftover
@@ -317,7 +323,8 @@ export const START: World = {
   half: { a: null, b: null },
   away: 0,
   cannot: 0,
-  renamedBy: null,
+  removed: null,
+  removalLeft: null,
   doing: null,
   log: [],
   made: [],
@@ -325,7 +332,6 @@ export const START: World = {
   safe: [],
   kept: [],
   undone: [],
-  isRenamed: false,
   races: 0,
   stops: 0,
   leftover: null,
@@ -348,6 +354,7 @@ const breaks = (world: World, what: string): World =>
 export type InCopy =
   | 'take in early'
   | 'rename'
+  | 'remove'
   | 'finish'
   | 'begin'
   | 'rework'
@@ -387,7 +394,7 @@ export function landingModel(plan: Plan) {
     const other = at === 'p' ? 'q' : 'p'
     return plan.folds === true && tree[at] === '' && tree[other] !== '' ? other : at
   }
-  const isOfFiles = plan.renames === true
+  const isOfFiles = plan.renames === true || plan.removes === true
   const isMerged = (base: string, left: string, right: string) =>
     !(isOfFiles && isTorn(base, left, right)) && clashing(clashes, base, left, right).length === 0
   const isTwice = ({ p, q }: Tree) => plan.folds === true && p !== '' && q !== ''
@@ -410,12 +417,11 @@ export function landingModel(plan: Plan) {
     if (!isTaken && moved(world.copy[who], 'take-in') === null) return world
     if (world.half[who] !== null) return whole(world, who)
     const { src } = world
-    const dir = world.dir[who]
-    const { base, renamedBy } = countedAs(world, who, src)
+    const { base, dir, removalLeft } = countedAs(world, who, src)
     const isClean = (at: Path) => isMerged(base[at], dir[at], src[at])
     return {
       ...world,
-      renamedBy,
+      removalLeft,
       dir: {
         ...world.dir,
         [who]: trees(at => (isClean(at) ? merged(base[at], dir[at], src[at]) : dir[at])),
@@ -429,9 +435,19 @@ export function landingModel(plan: Plan) {
 
   function rename(world: World, who: CopyName): World {
     const { p, q } = world.dir[who]
-    if (plan.renames !== true || world.isRenamed || world.copy[who].kind !== 'open') return world
+    if (plan.renames !== true || world.removed !== null || world.copy[who].kind !== 'open')
+      return world
     if (p === '' || q !== '') return world
-    return { ...world, isRenamed: true, dir: { ...world.dir, [who]: { p: '', q: p } } }
+    const removed = { in: who, was: edits(p) }
+    return { ...world, removed, dir: { ...world.dir, [who]: { p: '', q: p } } }
+  }
+
+  function remove(world: World, who: CopyName): World {
+    const { p, q } = world.dir[who]
+    const isAtWork = world.copy[who].kind === 'open' || world.copy[who].kind === 'rework'
+    if (plan.removes !== true || world.removed !== null || !isAtWork || p === '') return world
+    const removed = { in: who, was: edits(p) }
+    return { ...world, removed, dir: { ...world.dir, [who]: { p: '', q } } }
   }
 
   function finish(world: World, who: CopyName): World {
@@ -489,16 +505,18 @@ export function landingModel(plan: Plan) {
         ? rules.people(work, at, world.src[at])
         : merged(text(outOfIt.into), text(outOfIt.people), world.src[at])
     })
-    const dir = world.dir[who]
-    const { base, renamedBy } = countedAs(world, who, people)
-    const into = trees(at => merged(base[at], dir[at], people[at]))
+    const { base, dir, removalLeft } = countedAs(world, who, people)
+    // What the agent removed and another changed is there again for it to look at.
+    const isBack = (at: Path) => isOfFiles && dir[at] === '' && isTorn(base[at], '', people[at])
+    const into = trees(at => (isBack(at) ? people[at] : merged(base[at], dir[at], people[at])))
     const isClean =
       apart.length === 0 &&
       !isTwice(into) &&
       PATHS.every(at => isMerged(base[at], dir[at], people[at]))
     const next: World = {
       ...world,
-      renamedBy,
+      removalLeft,
+      ...(isBack('p') && { removalLeft: null, removed: null }),
       dir: { ...world.dir, [who]: into },
       base: { ...world.base, [who]: people },
     }
@@ -566,31 +584,51 @@ export function landingModel(plan: Plan) {
       rules.rounds(doing.work).flatMap(round => round.map(file => [file.path, text(file.after)])),
     )
     const base = trees(at => after.get(pathOf(at)) ?? world.base[who][at])
+    const { removalLeft: left } = world
+    const isToGo =
+      world.removed?.in === who && left === null && doing.into.p === '' && world.src.p !== ''
     return {
       ...leaveHalf(world, doing),
       cannot: world.cannot + 1,
-      renamedBy:
-        after.has(pathOf('q')) && !after.has(pathOf('p')) ? world.log.length : world.renamedBy,
+      ...(isToGo && {
+        removed: { ...world.removed!, stopped: world.log.length },
+        removalLeft: { in: who, by: world.log.length, was: base.p, isOut: false },
+      }),
       base: { ...world.base, [who]: base },
       copy: { ...world.copy, [who]: copyAfterLanding('stopped', true) },
     }
   }
 
-  const isOut = (world: World, landed: number): boolean =>
+  const isOut = (world: Pick<World, 'log'>, landed: number): boolean =>
     world.log.some(({ of }, at) => of === landed && !isOut(world, at))
 
-  /** A file that landed under another name only halfway, and was taken out again under that one, counts as if it had landed whole. */
+  /** What its agent removed goes, but not once a landing that was to remove it is taken out. */
+  function mayRemove({ removed, ...world }: World, who: CopyName): readonly string[] {
+    if (plan.removes !== true || removed?.in !== who) return []
+    const isKept = removed.stopped !== undefined && isOut(world, removed.stopped)
+    return isKept ? [] : removed.was
+  }
+
+  /** As the copy is to be counted where a landing stopped before it removed what it was to remove: out, it had never to; in again, it has to again. */
   function countedAs(
     world: World,
     who: CopyName,
     people: Tree,
-  ): Pick<World, 'renamedBy'> & Readonly<{ base: Tree }> {
-    const { base, dir, renamedBy } = { ...world, base: world.base[who], dir: world.dir[who] }
-    const isRenamed = renamedBy !== null && base.q !== '' && dir.p === '' && dir.q !== ''
-    const isSeen = plan.keepsFirstName === undefined && isRenamed && isOut(world, renamedBy)
-    const isKept = isRenamed && (people.q === '' || isSeen)
-    if (!isKept || plan.keepsFirstName === 'never') return { base, renamedBy }
-    return { base: { ...base, p: '' }, renamedBy: null }
+  ): Pick<World, 'removalLeft'> & Readonly<{ base: Tree; dir: Tree }> {
+    const [base, dir, left] = [world.base[who], world.dir[who], world.removalLeft]
+    const { removal } = plan
+    const same = { base, dir, removalLeft: left }
+    if (left?.in !== who || removal === 'done although it is out') return same
+    const isGone = plan.renames === true && !left.isOut && base.q !== '' && people.q === ''
+    const isSeen = removal !== 'done where somebody writes at the new name'
+    const isNowOut = isSeen && isOut(world, left.by)
+    const stays = dir.p === '' ? { ...base, p: '' } : base
+    if (isNowOut === left.isOut) return isGone ? { base: stays, dir, removalLeft: null } : same
+    const removalLeft = { ...left, isOut: isNowOut }
+    if (isNowOut) return { base: stays, dir, removalLeft }
+    const isAsItWas = [base.p, dir.p, people.p].every(now => now === left.was)
+    const goes = isAsItWas || removal === 'done again blindly'
+    return { base, dir: goes ? { ...dir, p: '' } : dir, removalLeft }
   }
 
   function settleUndoing(world: World, doing: Extract<Doing, { kind: 'undoing' }>): World {
@@ -691,7 +729,10 @@ export function landingModel(plan: Plan) {
     const may =
       doing.kind === 'undoing'
         ? [...brought(undone), ...itsOwn].filter(id => agents.has(id) || inTwo.includes(id))
-        : world.dropped.filter(id => own(doing.who).includes(id))
+        : [
+            ...world.dropped.filter(id => own(doing.who).includes(id)),
+            ...mayRemove(world, doing.who),
+          ]
     const lost = gone.filter(id => !may.includes(id) && !all(next.src).includes(id))
     if (lost.length === 0) return next
     return breaks(
@@ -809,7 +850,8 @@ export function landingModel(plan: Plan) {
     return {
       ...world,
       doing: null,
-      renamedBy: null,
+      removalLeft:
+        world.removalLeft?.in === doing.who && !world.removalLeft.isOut ? null : world.removalLeft,
       log: [...world.log, { of: null, rounds: end.rounds }],
       base: { ...world.base, [doing.who]: doing.into },
       copy: { ...world.copy, [doing.who]: copyAfterLanding('landed', false) },
@@ -935,6 +977,7 @@ export function landingModel(plan: Plan) {
       const does = {
         'take in early': takeInEarly,
         rename,
+        remove,
         finish,
         begin,
         rework,

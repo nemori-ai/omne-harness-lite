@@ -33,8 +33,9 @@ import {
 import { countedFrom, mergedNow, namesIn, type Sides } from './merging-sides.ts'
 import { createEarly } from './early.ts'
 import { takeIn } from './taking-in.ts'
+import { removalsOf } from './removals.ts'
 import { tellOfTaking } from './telling.ts'
-import { areAmong, between, type FileBetween } from './trees.ts'
+import { areAmong, between } from './trees.ts'
 import { copyCannotTake, stopComing } from './coming-again.ts'
 import type { Counted } from './remembered.ts'
 import { baseWithout } from './writing.ts'
@@ -93,15 +94,6 @@ async function keepAside(
   await commits.noteWork(landing, work, { baseIfStopped })
   await commits.takenIn(landing, taking, taken.base, null, untoldOf(taking, taken.left))
   await checkpoints.release(lineOf.early(copy.copy))
-}
-
-function renamedBy({ ask, copy, work }: WithCopy, files: readonly FileBetween[]) {
-  const earlier = work?.renames ?? copy.more.renamedHalfway ?? []
-  const renamed = files.flatMap(({ path: to, firstName: from }) =>
-    from === undefined ? [] : [{ from, to, landing: ask.landing }],
-  )
-  const again = new Set(renamed.map(({ to }) => to))
-  return [...earlier.filter(({ to }) => !again.has(to)), ...renamed]
 }
 
 /** The source goes into the copy, and what comes of it is seen there: what clashes or fails never is in the source. */
@@ -180,7 +172,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
       hasWritten: before?.hasWritten ?? false,
       baseIfStopped: null,
       files: named(paths),
-      renames: renamedBy(landing, files),
+      removals: removalsOf(landing, files),
       checked,
       recordedAtMs,
     }

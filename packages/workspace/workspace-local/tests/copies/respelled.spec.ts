@@ -110,8 +110,10 @@ it.each(STOPS.flatMap(stop => [stop, { ...stop, isBack: true }]))(
     await rename(join(root, 'README.md'), join(root, 'Readme.md'))
     await put(root, { 'Readme.md': 'read\nus\n' })
     await takesIn(dyingAt(write, when))
-    const names = Object.keys(await filesOf(fee.directory))
-    expect(names.filter(name => /^readme/iu.test(name))).toHaveLength(1)
+    const readmesIn = async (directory: string) =>
+      Object.keys(await filesOf(directory)).filter(name => /^readme/iu.test(name))
+    // A disk that tells the two names apart has both between the two writes.
+    expect(await readmesIn(fee.directory)).not.toEqual([])
     if (isBack) {
       await here.service.discard(ALICE, fee.copy)
       await here.service.bringBack(ALICE, fee.copy)
@@ -123,6 +125,7 @@ it.each(STOPS.flatMap(stop => [stop, { ...stop, isBack: true }]))(
       'Readme.md': 'read\nus\n',
       'src/mine.ts': 'mine\n',
     })
+    expect(await readmesIn(root)).toEqual(['Readme.md'])
   },
 )
 

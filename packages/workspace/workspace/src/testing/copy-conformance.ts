@@ -655,6 +655,9 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
       })
     const { last } = await copy(A)
     const early = { ...(await asRead()), ...by, token: 'early', atMs: 40 }
+    assert.deepEqual(await act('bring-back', { ...early, tenant: 'bob' }), {
+      kind: 'not-permitted',
+    })
     assert.deepEqual(await back('one'), { kind: 'begun' })
     assert.deepEqual(await back(null), { kind: 'not-there' })
     assert.deepEqual(await go(41), { kind: 'coming-back' })
@@ -674,6 +677,41 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     await close(A)
     assert.deepEqual(await back(null), { kind: 'open' })
     assert.equal(taken(await store.copiesLaidOut(5)).length, 1)
+  },
+
+  async 'one goes back only for whoever has it and from where it was read, and stands in line no more'({
+    store,
+    act,
+    lay,
+    ask,
+    next,
+    copy,
+  }) {
+    await lay(A)
+    await ask(A, '1')
+    await next()
+    const rework = { kind: 'markers-left', files: { count: 1, first: [file] } } as const
+    const back = { cause: 'marks', rework, base: point('2'), clash: null, taking: null }
+    await act('send-back', { ...of('landing-1'), ...back, brought: null })
+    const inLine = async () => taken(await store.sourceAt(SOURCE)).standing?.asks.length ?? 0
+    assert.equal(await inLine(), 1)
+    const taking = {
+      left: point('6'),
+      into: point('7'),
+      base: point('0'),
+      rework: null,
+      brought: null,
+    }
+    const asked = { copy: A, tenant: 'alice', from: point('2'), taking, atMs: 15 }
+    assert.deepEqual(await act('go-back', { ...asked, tenant: 'bob' }), { kind: 'not-permitted' })
+    assert.deepEqual(await act('go-back', { ...asked, from: point('0') }), { kind: 'stale' })
+    assert.equal(await inLine(), 1)
+    assert.deepEqual(await act('go-back', asked), { kind: 'begun' })
+    assert.equal(await inLine(), 0)
+    const { state, why, more } = await copy(A)
+    assert.deepEqual([state, why, more.taking], [{ kind: 'open' }, null, taking])
+    assert.deepEqual(more.wentBack, { checkpoint: point('6'), base: point('2') })
+    assert.deepEqual(await act('go-back', { ...asked, from: point('2') }), { kind: 'stale' })
   },
 
   async 'one that is sent back for the same again is stopped and says so'({

@@ -9,3 +9,5 @@ export const changeOfTaking = (into: string, by: string, isLanded: boolean): str
   `${isLanded ? LANDED : ''}${TAKEN}${into}:${by}`
 
 export const isByLine = (change: string): boolean => change.startsWith(LANDED)
+export const isOfLanding = (change: string, landing: LandingId): boolean =>
+  change.startsWith(`${landing}:`)
