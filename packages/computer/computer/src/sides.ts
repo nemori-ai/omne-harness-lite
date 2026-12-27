@@ -12,6 +12,7 @@ import {
   type WordKind,
 } from '@omne-harness/handover'
 import type { DesktopAccount } from './account.ts'
+import { InStep } from './in-step.ts'
 import type { Timers } from './timers.ts'
 
 const AGAIN_MS = 1000
@@ -29,13 +30,6 @@ export type SideWord = Readonly<{ name: string; what: WordKind; window: string }
 /** `interrupted`: it was at work and stopped for that, so that it is to hear when it may go on. */
 export type Heard = 'interrupted' | 'heard' | 'not-told'
 
-/** Whoever keeps the account now does not have it, so nobody is told that it is so. */
-export class NotOnDisk extends Error {
-  constructor() {
-    super('this is not on the disk')
-  }
-}
-
 export type SideDeps = Readonly<{
   account: Pick<DesktopAccount, 'side'>
   timers: Timers
@@ -51,14 +45,11 @@ export type SideDeps = Readonly<{
 type Side = {
   state: Handover
   word: Readonly<{ number: number; name: string }> | null
-  disk: string
-  keeping: Promise<void> | undefined
   telling: boolean
   over: Promise<unknown>
   lapse: (() => void) | undefined
 }
 
-const PLAIN = JSON.stringify(null)
 const rowOf = ({ state, word }: Side): KeptSide | null => {
   const { hold, owed, interrupted, returnAfterMs } = state
   if (hold.holder === 'agent' && !hold.locked && owed === null && !interrupted) return null
@@ -70,11 +61,14 @@ const rowOf = ({ state, word }: Side): KeptSide | null => {
 export class Sides {
   private readonly deps: SideDeps
   private readonly all = new Map<string, Side>()
+  /** By the window and not by who has it: one that closed may be there again before the disk took that it was gone. */
+  private readonly disk: InStep<KeptSide>
   private outer: (window: string) => boolean = () => false
-  over = false
+  private over = false
 
   constructor(deps: SideDeps) {
     this.deps = deps
+    this.disk = new InStep((window, row) => deps.account.side(window, row), deps.timers)
   }
 
   read(rows: Readonly<Record<string, KeptSide>>): void {
@@ -84,7 +78,7 @@ export class Sides {
       const state = { ...handoverOf(hold, this.now()), turn: 1, owed, interrupted, returnAfterMs }
       const side = this.made(window, state)
       side.word = word && { number: 1, name: word.name }
-      side.disk = JSON.stringify(row)
+      this.disk.read(window, row)
       this.follow(window, side)
     }
   }
@@ -159,12 +153,12 @@ export class Sides {
     if (side === undefined) return
     side.lapse?.()
     this.all.delete(window)
-    side.state = handoverOf()
-    void this.keep(window, side)
+    void this.disk.put(window, null).catch(() => undefined)
     this.deps.changed()
   }
   end(): void {
     this.over = true
+    this.disk.end()
     for (const side of this.all.values()) side.lapse?.()
   }
 
@@ -176,8 +170,6 @@ export class Sides {
     const side: Side = {
       state: { ...state, outer },
       word: null,
-      disk: PLAIN,
-      keeping: undefined,
       telling: false,
       over: Promise.resolve(),
       lapse: undefined,
@@ -203,33 +195,14 @@ export class Sides {
       const name = `${window}/${this.deps.tenure}/${String(owed.number)}/${owed.what}`
       side.word = { number: owed.number, name }
     }
-    void this.keep(window, side)
+    void this.disk.put(window, rowOf(side)).catch(() => undefined)
     void this.tell(window, side)
     this.count(window, side)
     this.deps.changed()
   }
 
   private async settled(window: string): Promise<void> {
-    const side = this.all.get(window)
-    await Promise.all([side?.over, side?.keeping])
-    if (this.over && side && JSON.stringify(rowOf(side)) !== side.disk) throw new NotOnDisk()
-  }
-  private keep(window: string, side: Side): Promise<void> {
-    side.keeping ??= this.written(window, side)
-    return side.keeping
-  }
-  private async written(window: string, side: Side): Promise<void> {
-    await Promise.resolve()
-    for (;;) {
-      const row = rowOf(side)
-      const text = JSON.stringify(row)
-      if (this.over || text === side.disk) {
-        side.keeping = undefined
-        return
-      }
-      if (await this.deps.account.side(window, row).catch(() => false)) side.disk = text
-      else await this.waits(AGAIN_MS)
-    }
+    await Promise.all([this.all.get(window)?.over, this.disk.there(window)])
   }
   private waits(ms: number): Promise<void> {
     return new Promise(done => void this.deps.timers.after(ms, done))
@@ -243,8 +216,8 @@ export class Sides {
       while (!this.over && this.all.get(window) === side && side.state.owed !== null) {
         const { number, what }: Word = side.state.owed
         await side.over
-        await side.keeping
-        if (side.state.owed?.number !== number) continue
+        await this.disk.there(window).catch(() => undefined)
+        if (this.over || side.state.owed?.number !== number) continue
         const scope = this.deps.ownerOf(window)
         const word = { name: side.word!.name, what, window }
         const heard =
