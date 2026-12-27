@@ -654,7 +654,7 @@ export const ItemView = memo(function ItemView({
     case 'call':
       return <CallTranscript block={item} />
     case 'others-changed':
-      return <OthersChanged files={item.files} />
+      return <OthersChanged files={item.files} landings={item.landings} />
     case 'unknown':
       return <div className="omne-placeholder">这一条记录在这里显示不了</div>
   }

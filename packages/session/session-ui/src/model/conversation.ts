@@ -9,7 +9,13 @@ import {
 } from './content.ts'
 import { deliveredFiles } from './file-preview.ts'
 import { wordsOf, type InLine } from './waiting-words.ts'
-import { inputOf, toldBy, type ToldChange, type ToldFile } from './others-changed.ts'
+import {
+  inputOf,
+  toldBy,
+  type ToldChange,
+  type ToldFile,
+  type ToldLanding,
+} from './others-changed.ts'
 import { callHeads, callPiece, type CallBlock, type CallHead } from './live-call.ts'
 import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
 import { movedBy, workspaceChangeWords } from './workspace-change.ts'
@@ -77,7 +83,12 @@ export type Item =
       after?: string
     }>
   | CallBlock
-  | Readonly<{ kind: 'others-changed'; key: string; files: readonly ToldFile[] }>
+  | Readonly<{
+      kind: 'others-changed'
+      key: string
+      files: readonly ToldFile[]
+      landings: readonly ToldLanding[]
+    }>
   | Readonly<{ kind: 'unknown'; key: string; entryKind: string }>
 
 type Block = { readonly [key: string]: Plain }
@@ -553,15 +564,21 @@ const userItem: ItemFrom = (walk, entry) => {
 }
 
 function changesItem(walk: Walk, key: string, changes: readonly ToldChange[]): Item | null {
+  const isNew = (...named: readonly string[]): boolean => {
+    const drawn = JSON.stringify(named)
+    if (walk.drawnChanges.has(drawn)) return false
+    walk.drawnChanges.add(drawn)
+    return true
+  }
   const files = changes.flatMap(({ id, files }) =>
-    files.filter(({ workspace, instance, path }) => {
-      const drawn = JSON.stringify([id, workspace, instance, path])
-      if (walk.drawnChanges.has(drawn)) return false
-      walk.drawnChanges.add(drawn)
-      return true
-    }),
+    files.filter(({ workspace, instance, path }) => isNew(id, workspace, instance, path)),
   )
-  return files.length === 0 ? null : { kind: 'others-changed', key, files }
+  const landings = changes.flatMap(({ id, landing }) =>
+    landing !== null && isNew(id) ? [landing] : [],
+  )
+  return files.length + landings.length === 0
+    ? null
+    : { kind: 'others-changed', key, files, landings }
 }
 
 const deliveredItem: ItemFrom = (walk, entry) => {
