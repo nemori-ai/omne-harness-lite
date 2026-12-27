@@ -22,6 +22,14 @@ export * from './copy-settings.ts'
 export * from './conventions.ts'
 export * from './declaring.ts'
 export * from './copy-states.ts'
+export {
+  isRecordedFrom,
+  LAID_WITHIN_MS,
+  onLodging,
+  type Lodging,
+  type LodgingAct,
+  type LodgingDecision,
+} from './copy-lodging.ts'
 export * from './reasons.ts'
 export type * from './copy-ports.ts'
 export type * from './copy-service.ts'

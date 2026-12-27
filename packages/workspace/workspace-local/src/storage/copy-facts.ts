@@ -34,8 +34,6 @@ const NOTHING_MORE = {
   taking: null,
   said: null,
   wentBack: null,
-  goingAtMs: null,
-  backAtMs: null,
   settling: [],
   marks: [],
 }
@@ -60,7 +58,11 @@ const copyOf = (row: Row): CopyRecord => ({
   as: text(row[15]) as DirectoryKind,
   more:
     row[16] === null
-      ? { startedAtMs: count(row[13]), ...NOTHING_MORE }
+      ? {
+          startedAtMs: count(row[13]),
+          ...NOTHING_MORE,
+          lodging: { kind: count(row[14]) === 1 ? 'gone' : 'whole' },
+        }
       : (JSON.parse(text(row[16])) as CopyMore),
 })
 

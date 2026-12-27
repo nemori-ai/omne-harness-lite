@@ -1,10 +1,12 @@
 import {
   reason,
   type CheckpointId,
+  type Checkpoints,
   type CopyBuilding,
   type CopyNotBuilt,
   type CopySettings,
   type CopyTerms,
+  type InstanceId,
   type RelativePath,
 } from '@omne-harness/workspace-contract'
 import type { CopyRecord } from '../copy-txn.ts'
@@ -74,14 +76,24 @@ export function createLayingOut(deps: CopyDeps, closing: CopyClosing) {
     }
   }
 
+  async function recordedNow(
+    copy: InstanceId,
+    { root, as }: Place,
+    checkpoints: Checkpoints,
+  ): Promise<CheckpointId> {
+    const asked = { directory: root.root, as, line: lineOf.early(copy) }
+    return kept(await checkpoints.record({ ...asked, leavesRepositoriesOut: true })).checkpoint
+  }
+
   /** The files of a checkpoint as a working copy, and beside them what is in none. */
   async function layFiles(
     told: BuildTold,
     place: Place,
-    { copy, workspace, directory, origin }: CopyRecord,
+    { copy, workspace, origin, more }: CopyRecord,
+    directory: string,
     from: CheckpointId,
     settings: CopySettings,
-  ) {
+  ): Promise<readonly RelativePath[]> {
     const untilMs = now() + BUILD_WITHIN_MS
     const checkpoints = copies.checkpointsOf(workspace)
     const source = place.root.root
@@ -93,14 +105,24 @@ export function createLayingOut(deps: CopyDeps, closing: CopyClosing) {
     expectWanted(told, untilMs)
     told.building?.({ source: origin.source, at: 'bringing' })
     const paths = [LOCAL, ...settings.bring.filter(path => path !== LOCAL)]
-    const { brought, left } = await directories.bring({ from: source, to: directory, paths })
-    kept(await checkpoints.leaveOut({ directory, as: place.as, paths: brought }))
-    const recognised = await recognise(place.type, directory)
+    const but = more.notBrought ?? []
+    const asked = { from: source, to: directory, paths, but }
+    const { brought, left } = await directories.bring(asked)
+    const isMore = brought.some(path => path !== LOCAL)
+    // Only what is ignored there now is brought: anything else its people and its agents share.
+    const unlessIn = isMore ? await recordedNow(copy, place, checkpoints) : null
+    const leaving = { directory, as: place.as, paths: [...brought, ...but] }
+    kept(await checkpoints.leaveOut({ ...leaving, ...(unlessIn !== null && { unlessIn }) }))
+    expectWanted(told, untilMs)
+    return left.filter(path => path !== LOCAL)
+  }
+
+  async function known({ type }: Place, directory: string) {
+    const recognised = await recognise(type, directory)
     if ('unavailable' in recognised) throw new Hindered('now', recognised.unavailable)
     if ('refused' in recognised) throw new Hindered('never', recognised.refused)
-    expectWanted(told, untilMs)
     const { material, occupancy } = recognised.ok
-    return { material, occupancy, left: left.filter(path => path !== LOCAL) }
+    return { material, occupancy }
   }
 
   /** From here on there is a record of it, so that whatever is made can be taken away again. */
@@ -112,13 +134,19 @@ export function createLayingOut(deps: CopyDeps, closing: CopyClosing) {
   ): Promise<readonly RelativePath[]> {
     const { start, tenant } = record.origin
     const { copy, directory } = record
-    const { material, occupancy, left } = await layFiles(told, place, record, start, settings)
-    const stored = { copy, tenant, node: deps.node, address: directory, occupancy, material }
+    const left = await layFiles(told, place, record, directory, start, settings)
+    const stored = {
+      ...(await known(place, directory)),
+      copy,
+      tenant,
+      node: deps.node,
+      address: directory,
+    }
     const built = committed(await store.onCopies('copy-built', { ...stored, atMs: now() }))
     if (built.kind !== 'built') throw new Hindered('never', built.kind)
     return left
   }
 
-  return { expectWanted, begin, layFiles, layOut, giveUp }
+  return { expectWanted, begin, layFiles, known, layOut, giveUp }
 }
 export type LayingOut = ReturnType<typeof createLayingOut>

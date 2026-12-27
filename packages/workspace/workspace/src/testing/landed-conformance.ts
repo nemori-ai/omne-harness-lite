@@ -218,6 +218,12 @@ export const LANDED_CASES: Readonly<Record<string, (shop: Shop) => Promise<void>
     await letGo(again)
     assert.equal(taken(await store.landing(landing('landing-1'))), null)
 
+    const cleared = async (of: InstanceId) => {
+      const { changedAtMs: asOfMs, more } = taken(await store.copy(of))!
+      const as = { copy: of, token: 't', seen: more.lodging, asOfMs }
+      await act('copy-going', { ...as, last: null, why: null, notBrought: [], sinceMs: 21 })
+      await act('copy-went', { copy: of, token: 't' })
+    }
     const line = 'x' as LineOfWork
     const origin = { source: A, start: point('0'), base: point('0'), line, name: 'x' }
     await begin(B, 'alice', { origin })
@@ -225,10 +231,10 @@ export const LANDED_CASES: Readonly<Record<string, (shop: Shop) => Promise<void>
     await close(A)
     await letGo(1_000, [A])
     assert.ok(taken(await store.copy(A)))
-    await act('copy-cleared', { copy: A, atMs: 21 })
+    await cleared(A)
     assert.deepEqual(await over(1_000), [[], [], null])
     await close(B)
-    await act('copy-cleared', { copy: B, atMs: 21 })
+    await cleared(B)
     assert.deepEqual(await over(69), [[], [], 70])
     assert.deepEqual(await over(70), [[], [B], null])
     await letGo(69, [B])

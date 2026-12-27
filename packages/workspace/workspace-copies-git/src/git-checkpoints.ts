@@ -2,8 +2,8 @@ import { readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Checkpoints, CopyStore, CopyTrouble } from '@omne-harness/workspace-contract'
 import { createGitCopies, type GitCopiesOptions } from './git-copies.ts'
-import { leaveOut } from './left-out.ts'
-import { lay, layFiles, takeDown } from './laying.ts'
+import { leaveOut, leftOutGone } from './left-out.ts'
+import { besideOf, lay, layFiles, moveIn, standingAt, takeDown } from './laying.ts'
 import { compose, merge } from './merging.ts'
 import {
   answering,
@@ -111,7 +111,16 @@ export function createGitCheckpoints(options: GitCheckpointsOptions): CopyStore 
       record: (asked, signal) => inIt(repository => record(repository, leaving, asked, signal)),
       lay: asked => inIt(repository => lay(repository, copiesDirectory, asked)),
       leaveOut: asked => inIt(repository => leaveOut(repository, options.person, asked)),
-      takeDown: directory => inIt(repository => takeDown(repository, copiesDirectory, directory)),
+      leftOutGone: directory => inIt(repository => leftOutGone(repository, directory)),
+      standingAt: directory =>
+        inIt(async () => ({
+          kind: 'seen' as const,
+          ...(await standingAt(copiesDirectory, directory)),
+        })),
+      takeDown: (directory, seen) =>
+        inIt(repository => takeDown(repository, copiesDirectory, directory, seen)),
+      besideOf,
+      moveIn: asked => inIt(repository => moveIn(repository, copiesDirectory, asked)),
       compare: (from, to) => inIt(repository => compare(repository, from, to)),
       merge: asked => inIt(repository => merge(repository, merger, asked)),
       compose: asked => inIt(repository => compose(repository, asked)),

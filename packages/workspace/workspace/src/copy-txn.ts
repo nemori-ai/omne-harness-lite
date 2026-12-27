@@ -21,6 +21,7 @@ import type {
   LandingQueue,
   LandingSaying,
   LandingStop,
+  Lodging,
   LineOfWork,
   OperationId,
   RelativePath,
@@ -39,6 +40,7 @@ export type CopyRecord = Readonly<{
   why: CopyWhy | null
   last: CheckpointId | null
   changedAtMs: number
+  /** Nothing is at its place: of the record, for whoever looks for what is laid out. */
   isCleared: boolean
   more: CopyMore
 }>
@@ -85,8 +87,9 @@ export type CopyMore = Readonly<{
   taking: Taking | null
   said: SaidOfLanding | null
   wentBack: Readonly<{ checkpoint: CheckpointId; base: CheckpointId }> | null
-  goingAtMs: number | null
-  backAtMs: number | null
+  lodging: Lodging
+  /** What came with it beside its checkpoint, and its agent removed: it does not come again. */
+  notBrought?: readonly RelativePath[]
   settling: readonly ClashMet[]
   marks: readonly CopyMark[]
 }>

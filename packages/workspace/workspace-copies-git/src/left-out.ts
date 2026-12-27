@@ -1,6 +1,8 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { DirectoryKind, RelativePath } from '@omne-harness/workspace-contract'
+import { foldedPath } from '@omne-harness/workspace-contract'
+import type { CheckpointId, DirectoryKind, RelativePath } from '@omne-harness/workspace-contract'
+import { entriesAt } from './index-entries.ts'
 import { ignoresOf, type PersonalPlaces } from './personal-ignores.ts'
 import { lines, missing, nameOf, type PrivateRepository } from './private-repository.ts'
 
@@ -35,7 +37,7 @@ export async function leftOutOf(
   const text = await readFile(noteOf(repository, directory), 'utf8').catch(missing)
   if (text === null) return null
   const kept = JSON.parse(text) as Kept
-  const here = (path: string) => (foldsCase ? path.normalize('NFC').toLowerCase() : path)
+  const here = (path: string) => (foldsCase ? foldedPath(path) : path)
   const paths = new Set(kept.paths.map(here))
   const magic = `:(top,exclude,glob${foldsCase ? ',icase' : ''})`
   return { ...kept, magic, has: path => paths.has(here(path)) }
@@ -65,12 +67,39 @@ export async function leaveOut(
     directory: string
     as: DirectoryKind
     paths: readonly RelativePath[]
+    unlessIn?: CheckpointId
   }>,
 ): Promise<Readonly<{ kind: 'left-out' }>> {
-  const { directory, as, paths } = asked
+  const { directory, as, unlessIn } = asked
+  const known = unlessIn === undefined ? [] : await entriesAt(repository, unlessIn, asked.paths)
+  for (const { path } of known) await rm(join(directory, path), { force: true })
+  const isKnown = new Set<string>(known.map(({ path }) => path))
+  const paths = asked.paths.filter(path => !isKnown.has(path))
   const ignores = as === 'plain' ? null : await ignoresOf(repository, directory, person)
   await keep(repository, directory, { paths, ignores })
   return { kind: 'left-out' }
+}
+
+/** Of a directory that is gone with all that was in it, only the directory. */
+export async function leftOutGone(
+  repository: PrivateRepository,
+  directory: string,
+): Promise<Readonly<{ kind: 'told'; paths: readonly RelativePath[] }>> {
+  const kept = await leftOutOf(repository, directory, false)
+  const isThere = new Map<string, Promise<boolean>>()
+  const there = (path: string) => {
+    const known = isThere.get(path) ?? lstat(join(directory, path)).then(Boolean, () => false)
+    isThere.set(path, known)
+    return known
+  }
+  const gone = new Set<string>()
+  for (const path of kept?.paths ?? []) {
+    if (await there(path)) continue
+    let highest = path
+    while (dirname(highest) !== '.' && !(await there(dirname(highest)))) highest = dirname(highest)
+    gone.add(highest)
+  }
+  return { kind: 'told', paths: [...gone] as RelativePath[] }
 }
 
 /** What is ignored here when its repository cannot be asked any more. */
@@ -85,3 +114,12 @@ export async function keepIgnores(
 
 export const forgetLeftOut = (repository: PrivateRepository, directory: string): Promise<void> =>
   rm(noteOf(repository, directory), { force: true })
+
+export async function moveLeftOut(
+  repository: PrivateRepository,
+  from: string,
+  to: string,
+): Promise<void> {
+  const moved = await rename(noteOf(repository, from), noteOf(repository, to)).catch(missing)
+  if (moved === null) await forgetLeftOut(repository, to)
+}
