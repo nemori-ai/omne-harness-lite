@@ -11,6 +11,7 @@ import { localityKey, type Locality } from '../../locality/index.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
 import { mountDecisionRoute } from '../tool-runtime/decision-routes.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { callStandingsHere, callStandingsOnSlots } from './call-standing.ts'
 import { createToolHitlBridge, TOOL_HITL_OWNER } from './bridge.ts'
 import { toolHitlHolder } from './holder.ts'
 import { createToolHitlHost } from './host.ts'
@@ -30,7 +31,10 @@ export function mountToolHitl(
     ...options,
     owners: {
       sessions: () => ctx.get(sessionDomainLookupKey, false) ?? undefined,
-      slots: () => ctx.get(slotDomainLookupKey, false) ?? undefined,
+      calls: callStandingsOnSlots(
+        ctx,
+        callStandingsHere(options.storage, () => ctx.get(slotDomainLookupKey, false) ?? undefined),
+      ),
     },
     verifier: () => tool.verifier(),
     standing: () => tool.standing(),
