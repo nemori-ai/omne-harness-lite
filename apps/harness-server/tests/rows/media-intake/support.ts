@@ -62,7 +62,7 @@ export function treeOf(value: unknown): JsonValue {
   return { kind: 'object', entries }
 }
 
-/** One input of the logged-in member through session/v1, with the blocks given. */
+/** One input of the logged-in member through session/v2, with the blocks given. */
 export async function send(tree: ReleaseTree, session: string, input: string, blocks: unknown[]) {
   const message = treeOf({ id: await userMessageId(input), role: 'user', blocks })
   return tree.clients.session['send-input']({

@@ -3,7 +3,7 @@ import type { GuestContext } from '@omne-harness/plugin-host-local'
 import type { DataAnswer, PluginData } from '@omne-harness/plugin-storage-sql'
 import type { StaticBlock, SupplyAnswer } from '@omne-harness/runtime-context-contract'
 import type { SessionContextBlock } from '@omne-harness/session-cordis-contract/cordis'
-import type { WorkSnapshot, SessionLineId } from '@omne-harness/session-contract'
+import type { WorkSnapshot } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
 import {
   sessionBlockForm,
@@ -170,18 +170,6 @@ describe('the guest form of session.context-blocks (SE-58)', () => {
       answer = { kind }
       expect(await block.read(access, WORK)).toBeUndefined()
     }
-  })
-
-  it('reads one key for every session of a line of work, the one its line names', async () => {
-    const asked: unknown[] = []
-    const block = formed({ from: 'focus' }, 'remember.focus', async (_tenant, _plugin, key) => {
-      asked.push(key)
-      return NONE
-    })
-    const line = 'ses-1' as SessionLineId
-    await block.read({ ...access, session: 'ses-2' as never }, { ...WORK, line })
-    await block.read({ ...access, session: 'ses-3' as never }, { ...WORK, line })
-    expect(asked).toEqual(['focus/ses-1', 'focus/ses-1'])
   })
 
   it('tells every session the same words when the member says them itself, and asks the storage nothing', async () => {

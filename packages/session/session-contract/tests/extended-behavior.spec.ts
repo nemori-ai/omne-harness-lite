@@ -167,7 +167,7 @@ describe('Session governance beyond the first path', () => {
       kind: 'terminal',
       terminal: { outcome: 'completed' },
     })
-    await s.start('successor')
+    await s.successor()
     const successor = (await s.read()).run
     succeeded(
       await s.project({ ...observation, sequence: null }, operationId('late-end')),
@@ -192,7 +192,7 @@ describe('Session governance beyond the first path', () => {
       }),
       'cancel',
     )
-    await s.start('successor')
+    await s.successor()
     const successor = (await s.read()).run
     succeeded(
       await s.project(

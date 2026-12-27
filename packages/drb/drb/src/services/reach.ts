@@ -9,11 +9,11 @@ import type {
   PortRead,
   TenantId,
 } from '@omne-harness/drb-contract'
-import { done, unavailable, uncommitted, unread } from '../outcome.ts'
+import { done, uncommitted, unread } from '../outcome.ts'
 import type { InUse } from '../store.ts'
-import { graphOf, lineOf, NO_PORT, UNREAD, type DrbDependencies } from './context.ts'
+import { graphOf, NO_PORT, UNREAD, type DrbDependencies } from './context.ts'
 
-/** Ends the intents of the work a consumer is at on the DRBs its selection no longer reaches: what was written for them is removed at the next reconciling. One that handed its work on ends none. */
+/** Ends the intents of a consumer on the DRBs its selection no longer reaches: what was written for them is removed at the next reconciling. */
 export async function pruneOutOfReach(
   deps: DrbDependencies,
   asker: Asker,
@@ -22,19 +22,15 @@ export async function pruneOutOfReach(
 ): Promise<Outcome<null>> {
   const following = await deps.store.following(asker.tenant)
   if (following.kind === 'unavailable') return done(null)
-  const followers = following.value.intents.flatMap(({ recipient }) =>
-    recipient.kind === 'session' ? [recipient.consumer] : [],
+  const follows = following.value.intents.some(
+    ({ recipient }) => recipient.kind === 'session' && recipient.consumer === consumer,
   )
-  if (followers.length === 0) return done(null)
-  const at = await lineOf(deps, asker.tenant, consumer)
-  if (at.kind === 'unavailable') return unavailable(at.reason)
-  const { line, head } = at.value
-  if (head !== consumer || !followers.includes(line)) return done(null)
+  if (!follows) return done(null)
   const graph = await graphOf(deps, asker.tenant, selected === null ? [] : [selected])
   if (graph.kind === 'unavailable') return done(null)
   const from = selected === null ? null : { kind: DRB_KIND, identity: selected }
   const reached = reach(graph.value, from)
-  const command = { kind: 'leave', consumer: line, reached, at: deps.clock.now() } as const
+  const command = { kind: 'leave', consumer, reached, at: deps.clock.now() } as const
   await deps.store.subscription(asker.tenant, command)
   return done(null)
 }

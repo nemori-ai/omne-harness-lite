@@ -1,5 +1,5 @@
 import { systemScope, tenantScope, type TenantId } from '@omne-harness/legal-identity'
-import type { RunId, SessionId } from '@omne-harness/session-contract'
+import type { RunId, RunTerminal, SessionId } from '@omne-harness/session-contract'
 import {
   defineEvent,
   defineSegment,
@@ -20,7 +20,13 @@ const SEGMENT_PREFIX = 'omne.session.'
 
 export const SESSION_SEGMENT_DEFINITION_LIMIT = 64
 
-const ROUND_OUTCOMES = ['completed', 'failed', 'cancelled', 'unknown'] as const
+const ENDINGS: Readonly<Record<RunTerminal['outcome'], true>> = {
+  completed: true,
+  failed: true,
+  cancelled: true,
+  'handed-off': true,
+}
+const ROUND_OUTCOMES = ['unknown', ...(Object.keys(ENDINGS) as RunTerminal['outcome'][])] as const
 const DIAGNOSTIC_REASONS = [
   'retries-exhausted',
   'agent-absent',
@@ -43,7 +49,6 @@ const DIAGNOSTIC_REASONS = [
   'not-ready',
   'login-required',
   'not-authorized',
-  'waits',
   'other',
 ] as const
 
@@ -64,7 +69,7 @@ export const sessionDiagnosticEvent = defineEvent({
   version: 1,
   level: 'warn',
   schema: {
-    owner: { kind: 'enum', values: ['S1', 'C2', 'handoff'] },
+    owner: { kind: 'enum', values: ['S1', 'C2'] },
     step: {
       kind: 'enum',
       values: [
@@ -81,7 +86,6 @@ export const sessionDiagnosticEvent = defineEvent({
         'resume',
         'close',
         'release',
-        'hand-on',
       ],
     },
     reason: { kind: 'enum', values: DIAGNOSTIC_REASONS },

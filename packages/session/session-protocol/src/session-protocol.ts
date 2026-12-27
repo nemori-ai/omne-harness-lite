@@ -292,7 +292,8 @@ const waitingCalls = object({
     },
   },
 })
-const continuedBy = { rule: text, optional: true, since: 25 } as const
+export const RUN_OUTCOMES = ['completed', 'failed', 'cancelled', 'handed-off'] as const
+export type RunOutcome = (typeof RUN_OUTCOMES)[number]
 const inputFate = object({
   fate: {
     rule: {
@@ -301,14 +302,12 @@ const inputFate = object({
         object({
           kind: { rule: literal('pending') },
           returnedFrom: { rule: nullable(text) },
-          continuedBy,
         }),
-        object({ kind: { rule: literal('taken') }, run, continuedBy }),
+        object({ kind: { rule: literal('taken') }, run }),
         object({
           kind: { rule: literal('answered') },
           run,
           terminal: { rule: literal('active', 'completed', 'failed', 'cancelled') },
-          continuedBy,
         }),
         object({
           kind: { rule: literal('settled') },
@@ -375,7 +374,7 @@ const loopRefusal = literal('unknown-name', 'disabled', 'not-allowed', 'unfit')
 
 export const sessionProtocol = defineProtocol({
   name: 'session',
-  major: 1,
+  major: 2,
   operations: {
     'create-session': {
       identity: 'acting-tenant',
@@ -650,7 +649,7 @@ export const sessionProtocol = defineProtocol({
           controlAnswer(
             { run: { rule: text } },
             object({
-              outcome: { rule: literal('completed', 'failed', 'cancelled') },
+              outcome: { rule: literal(...RUN_OUTCOMES) },
               source: { rule: terminalSource },
             }),
           ),

@@ -91,7 +91,6 @@ describe('the row of a session', () => {
       kind: 'read',
       value: {
         session: PEER,
-        line: PEER,
         room: MAX_SESSION_DEPTH - 2,
         archived: true,
         agent: 'coding',
@@ -674,6 +673,17 @@ describe('where the starting input of the session is', () => {
     expect(answer).toEqual({ kind: 'read', value: expected })
   })
 
+  it('is running after a run that handed off, whose work goes on in the next session: neither ended nor cancelled', async () => {
+    const handedOff = () => [page([ended('run_2', 'handed-off'), said('handing over')])]
+    const completed: InputFate = { kind: 'answered', run: RUN, terminal: 'completed' }
+    const untaken: InputFate = { kind: 'pending', returnedFrom: null }
+    const past = { run: { kind: 'terminal', terminal: { run: RUN, outcome: 'handed-off' } } }
+    const delegate = await fateOf(completed, handedOff())
+    const workflow = await fateOf(untaken, handedOff(), past as never, 'workflow')
+    for (const { answer } of [delegate, workflow])
+      expect(answer).toEqual({ kind: 'read', value: { kind: 'running' } })
+  })
+
   it('says no node of the latest run that failed at one, for an ordinary dispatch', async () => {
     const completed: InputFate = { kind: 'answered', run: RUN, terminal: 'completed' }
     const failedAt = entry('run.terminal', {
@@ -774,9 +784,7 @@ describe('where the starting input of the session is', () => {
       })
       script.works.set(identities.session, { kind: 'unavailable' })
       expect(await sessions.startFate(TENANT, start)).toEqual({ kind: 'unavailable' })
-      Object.assign(port, {
-        lines: { ...port.lines, standing: () => Promise.reject(new Error('down')) },
-      })
+      Object.assign(port, { work: () => Promise.reject(new Error('down')) })
       expect(await sessions.startFate(TENANT, start)).toEqual({ kind: 'unavailable' })
     })
   })
@@ -815,6 +823,7 @@ describe('where the starting input of the session is', () => {
   it.each([
     ['the history cannot be read', [failure('unavailable')]],
     ['the end of the run is not in the history that can be read', [page([said('x')])]],
+    ['the end of the run has an outcome not known here', [page([ended(RUN, 'other'), said('x')])]],
     [
       'the pages do not end within the bound',
       Array.from({ length: 9 }, () => page([said('x')], 'more')),
@@ -837,7 +846,7 @@ describe('sending an input of a dispatch', () => {
 
   it('sends a report as a system reminder under the identity derived from the dispatch', async () => {
     const { sessions, made } = world()
-    expect(await sessions.send(TENANT, report())).toEqual({ kind: 'sent', to: PARENT })
+    expect(await sessions.send(TENANT, report())).toEqual({ kind: 'sent' })
     const identities = sourceRequestIdentities({
       tenant: LEGAL_TENANT,
       source: DISPATCH_SOURCES.report,
@@ -871,11 +880,41 @@ describe('sending an input of a dispatch', () => {
       }),
     })
     const message = { ...report('hello'), source: 'dispatch.message', input: 'message/1' } as const
-    expect(await sessions.send(TENANT, message)).toEqual({ kind: 'sent', to: PARENT })
+    expect(await sessions.send(TENANT, message)).toEqual({ kind: 'sent' })
     const text = JSON.stringify(made('accept'))
     for (const part of ['hello', PEER, 'helper', 'child', 'dispatch.message'])
       expect(text).toContain(part)
   })
+
+  const of = (relation: object, root: string, depth: number) =>
+    ({ relation: { ...relation, basis: {} }, tree: { root, depth } }) as never
+  it.each([
+    ['parent', of({ kind: 'main' }, PEER, 0), of({ kind: 'child', parent: PEER }, PEER, 1)],
+    [
+      'sibling',
+      of({ kind: 'child', parent: 'p' }, 'p', 1),
+      of({ kind: 'child', parent: 'p' }, 'p', 1),
+    ],
+    [
+      'handed-off',
+      of({ kind: 'handoff', origin: PARENT }, PEER, 0),
+      of({ kind: 'main' }, PARENT, 0),
+    ],
+    [
+      'handed-from',
+      of({ kind: 'main' }, PEER, 0),
+      of({ kind: 'handoff', origin: PEER }, PARENT, 0),
+    ],
+  ] as const)(
+    'says the sender is %s to the receiver, by the sessions they are',
+    async (relation, sender, receiver) => {
+      const { sessions, script, made } = world()
+      script.works.set(PEER, { kind: 'read', value: work(PEER, sender) })
+      script.works.set(PARENT, { kind: 'read', value: work(PARENT, receiver) })
+      await sessions.send(TENANT, { ...report('hello'), source: 'dispatch.message', input: 'm/1' })
+      expect(made('accept')).toMatchObject([{ value: { said: { relation } } }])
+    },
+  )
 
   it('carries what it said as data beside the words for people: who sent it, what it is to the receiver, the text', async () => {
     const { sessions, script, made } = world()
@@ -1087,8 +1126,14 @@ describe('stopping the run the starting input started', () => {
         expect(made('cancelRun')).toEqual([])
       })
 
-      it('asks Session to cancel that run while it goes on', async () => {
-        const child = { run: { kind: 'active', run: RUN } }
+      it.each([
+        ['it goes on', { kind: 'active', run: RUN }],
+        [
+          'its work goes on in the next session',
+          { kind: 'terminal', terminal: { run: RUN, outcome: 'handed-off' } },
+        ],
+      ])('asks Session to cancel that run while %s', async (_name, run) => {
+        const child = { run }
         const { answer, made } = await stop(UNTAKEN, undefined, {
           pages: [],
           child: child as never,

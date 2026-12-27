@@ -3,7 +3,6 @@ import type {
   CallContext,
   LaidRoot,
   LandingNow,
-  LineRef,
   SessionRef,
   TenantId,
 } from '@omne-harness/dispatch-contract'
@@ -23,7 +22,7 @@ export interface IsolatedCopies {
     tenant: TenantId,
     asked: Readonly<{
       operation: string
-      line: LineRef
+      line: SessionRef
       dispatcher: SessionRef
       name: string
       roots: readonly AttachedRoot[]
@@ -32,9 +31,9 @@ export interface IsolatedCopies {
   /** Discards all that was laid for a line, and keeps it from laying any more. Nothing laid is discarded as well. */
   discard(
     tenant: TenantId,
-    asked: Readonly<{ line: LineRef; dispatcher: SessionRef }>,
+    asked: Readonly<{ line: SessionRef; dispatcher: SessionRef }>,
   ): Promise<'discarded' | 'unknown'>
-  landing(tenant: TenantId, line: LineRef): Promise<PortRead<LandingNow>>
+  landing(tenant: TenantId, line: SessionRef): Promise<PortRead<LandingNow>>
 }
 
 export type AttachedNow =
@@ -57,7 +56,7 @@ export interface AttachedWorkspaces {
     tenant: TenantId,
     asked: Readonly<{
       operation: string
-      line: LineRef
+      line: SessionRef
       dispatcher: SessionRef
       place: string
       laid: readonly LaidRoot[]

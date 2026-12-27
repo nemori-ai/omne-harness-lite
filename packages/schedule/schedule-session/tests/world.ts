@@ -69,23 +69,13 @@ export function world(
         created.push(input)
         return { kind: 'created' }
       },
-      standing: async ({ session }) => ({
+      standing: async () => ({
         kind: 'read',
-        value: {
-          line: session,
-          usable: true,
-          quiet: true,
-          free: true,
-          run: null,
-          adopted,
-        },
+        value: { usable: true, quiet: true, free: true, run: null, adopted },
       }),
       stop: async () => 'stopped',
-      roundAfter: async ({ session, after }) => ({
-        kind: 'read',
-        value: { session, after, run: 'run-1' },
-      }),
-      roundGoing: async ({ session }) => ({ kind: 'read', value: { session, inputs: ['in-1'] } }),
+      roundAfter: async () => ({ kind: 'read', value: 'run-1' }),
+      roundGoing: async () => ({ kind: 'read', value: ['in-1'] }),
       ...answers,
     },
     aims: () => (typeof there === 'string' ? there : noted),

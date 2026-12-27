@@ -144,9 +144,14 @@ describe('a loop whose run is cancelled after it dispatched', () => {
         )
         if (dispatch === undefined) throw new Error('the registry has no dispatch of the parent')
         await pollUntil(
-          'a Shell call to run',
+          'the dispatched session to start',
+          () => registry.shown(dispatch.id),
+          shown => shown.state === 'started',
+        )
+        await pollUntil(
+          'the Shell calls of both sessions to run',
           () => toolLedger(tree.storageRoot).filter(row => row.tool === 'Shell'),
-          rows => rows.some(row => row.execution === 'live'),
+          rows => rows.filter(row => row.execution === 'live').length === 2,
         )
 
         await cancelFirstRun(tree, parent)

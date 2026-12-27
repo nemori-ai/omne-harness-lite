@@ -682,7 +682,6 @@ describe('describe', () => {
       adopted: { name: 'coding', version: 'v7' },
       outcome: null,
       deliverables: [],
-      session: w.session(),
       since,
       run: null,
     })
@@ -702,7 +701,6 @@ describe('describe', () => {
       adopted: { name: 'coding', version: 'v7' },
       outcome: 'exit:X2',
       deliverables: ['report.md'],
-      session: w.session(),
       since,
       run: 'run-1',
     })
@@ -726,7 +724,6 @@ describe('describe', () => {
       adopted: { name: 'coding', version: 'v7' },
       outcome: null,
       deliverables: [],
-      session: w.session(),
       since: null,
       run: null,
     }

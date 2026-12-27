@@ -104,13 +104,13 @@ function start(more: readonly ProtocolContract[] = []) {
 }
 
 const CALL = {
-  protocol: { name: 'session', major: 1 },
+  protocol: { name: 'session', major: 2 },
   operation: 'read-history',
   messageId: 'm-1',
   body: { tenant: 't', session: 's' },
 }
 const OBSERVE = {
-  protocol: { name: 'session', major: 1 },
+  protocol: { name: 'session', major: 2 },
   observation: 'observe-session',
   messageId: 'm-2',
   open: { session: 's' },
@@ -253,7 +253,7 @@ describe('登录 cookie', () => {
     await page.login()
     await page.json('/bridge/call', { ...CALL, revision: 3 })
     await page.json('/bridge/call', CALL)
-    const carried = server.seen.filter(item => item.target === 'session/v1 read-history')
+    const carried = server.seen.filter(item => item.target === 'session/v2 read-history')
     expect(carried.map(item => item.revision)).toEqual([3, undefined])
     expect((await page.post('/bridge/call', { ...CALL, revision: 0 })).status).toBe(400)
   })
@@ -267,7 +267,7 @@ describe('登录 cookie', () => {
       await page.json('/bridge/login-standing'),
     )
     expect(await other.json('/bridge/call', CALL)).toEqual(await page.json('/bridge/call', CALL))
-    const carried = server.seen.filter(item => item.target === 'session/v1 read-history')
+    const carried = server.seen.filter(item => item.target === 'session/v2 read-history')
     expect(carried.map(item => item.credentials)).toEqual([
       { proof: PROOF_SENTINEL },
       { proof: PROOF_SENTINEL },
@@ -283,7 +283,7 @@ describe('登录状态', () => {
       protocols: [
         { name: 'access', major: 1 },
         { name: 'identity', major: 1 },
-        { name: 'session', major: 1 },
+        { name: 'session', major: 2 },
       ],
       playsParts: true,
     })
@@ -310,7 +310,7 @@ describe('登录状态', () => {
   it('一次调用答 denied 不清 cookie', async () => {
     const { page, server } = start()
     await page.login()
-    server.answer('session/v1 read-history', () => answered('denied'))
+    server.answer('session/v2 read-history', () => answered('denied'))
     expect(await page.json('/bridge/call', CALL)).toMatchObject({ outcome: 'denied' })
     expect(page.cookie).toBeDefined()
   })
@@ -339,7 +339,7 @@ describe('转发规则', () => {
     await page.json('/bridge/call', CALL)
     await page.login()
     await page.json('/bridge/call', CALL)
-    const sent = server.seen.filter(item => item.target === 'session/v1 read-history')
+    const sent = server.seen.filter(item => item.target === 'session/v2 read-history')
     expect(sent.map(item => item.credentials)).toEqual([{}, { proof: PROOF_SENTINEL }])
   })
 
@@ -349,7 +349,7 @@ describe('转发规则', () => {
     const before = server.seen.length
     for (const call of [
       { ...CALL, protocol: { name: 'nothing', major: 1 } },
-      { ...CALL, protocol: { name: 'session', major: 2 } },
+      { ...CALL, protocol: { name: 'session', major: 3 } },
       { ...CALL, operation: 'no-such-operation' },
       {
         protocol: { name: 'identity', major: 1 },
@@ -611,7 +611,7 @@ describe('清单之外的目标：记着的答复跟着登录与可用性走（D
   it('清单里别的观察的帧不当成可用性读：帧里写着 scoped 变了，记着的答复照旧', async () => {
     const { page, server } = start()
     tellsWeather(server)
-    server.stream('session/v1 observe-session', async function* () {
+    server.stream('session/v2 observe-session', async function* () {
       yield value({ kind: 'snapshot', revision: 1, protocols: [], conflicts: [], scoped: 9 })
       return { kind: 'ended', reason: 'done' } as const
     })
@@ -681,7 +681,7 @@ describe('一页一条事件流', () => {
   it('开观察：登记之后立刻答复；一帧一个事件，最后一个事件是怎样结束的', async () => {
     const { page, server } = start()
     const first = gate<void>()
-    server.stream('session/v1 observe-session', async function* () {
+    server.stream('session/v2 observe-session', async function* () {
       await first.promise
       yield value({ kind: 'state', n: 1 })
       return { kind: 'ended', reason: 'refresh-exhausted' }
@@ -711,7 +711,7 @@ describe('一页一条事件流', () => {
       aborted += 1
       return { kind: 'aborted' } as const
     }
-    started.server.stream('session/v1 observe-session', live)
+    started.server.stream('session/v2 observe-session', live)
     started.server.stream('access/v1 availability', live)
     await started.page.login()
     const events = reading(await started.page.get('/bridge/events?page=p'))
@@ -761,7 +761,7 @@ describe('一页一条事件流', () => {
     let signal: AbortSignal | undefined
     const entered = gate<void>()
     server.answer(
-      'session/v1 read-history',
+      'session/v2 read-history',
       () =>
         new Promise(resolve => {
           entered.open()
@@ -800,7 +800,7 @@ describe('一页一条事件流', () => {
     const { page, server } = start()
     const frame = 'x'.repeat(64 * 1024)
     let pulled = 0
-    server.stream('session/v1 observe-session', async function* (request) {
+    server.stream('session/v2 observe-session', async function* (request) {
       while (!request.signal.aborted) {
         pulled += 1
         yield value({ pad: frame })

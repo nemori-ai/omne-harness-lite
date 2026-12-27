@@ -2,6 +2,7 @@ import { isTestPath, type Rule, type SourceFile } from '@omne-harness/repo-toolc
 
 const RULE_ID = 'tool-text-stands-alone'
 const RELEASE_MANIFEST = 'apps/harness-server/src/entry/tool-release-manifest.ts'
+const PLUGIN_DECLARES = /^packages\/[\w-]+\/[\w-]+-plugin\/src\/declares\.ts$/u
 
 /** Where the texts a model reads of an official tool are written: the members that define tools, and what they take their guides from. */
 const TEXT_SOURCES =
@@ -42,7 +43,7 @@ const DECLARED = /(?:\bsummary:|createAuthor(?:<[^(]*>)?\(\s*'\w+',|\bdescriptio
 type Released = ReadonlyMap<string, string>
 
 /** The names of the official tools, each with the member that defines it, as the release lists them. */
-function releasedIn(text: string): Released {
+function listedIn(text: string): Released {
   const packages = new Map(
     [...text.matchAll(/const (\w+_PACKAGE) = '@omne-harness\/([\w-]+)'/gu)].map(
       ([, name = '', member = '']) => [name, member] as const,
@@ -54,6 +55,13 @@ function releasedIn(text: string): Released {
     ),
   )
 }
+
+const declaredByPlugin = (text: string): Released =>
+  new Map(
+    [...text.matchAll(/\bname: '(\w+)',\s*package: '@omne-harness\/([\w-]+)'/gu)].map(
+      ([, tool = '', member = '']) => [tool, member] as const,
+    ),
+  )
 
 function ownTools(path: string, released: Released): readonly string[] {
   const [, , member = '', , file = ''] = path.split('/')
@@ -93,9 +101,14 @@ export const toolTextStandsAlone: Rule = {
   check(files) {
     const manifest = files.find(file => file.path === RELEASE_MANIFEST)
     if (manifest === undefined) return []
-    const released = releasedIn(manifest.text)
-    if (released.size === 0)
+    const listed = listedIn(manifest.text)
+    if (listed.size === 0)
       return [{ rule: RULE_ID, path: RELEASE_MANIFEST, line: 1, message: '读不出官方工具的清单' }]
+    const declared = files.filter(({ path }) => PLUGIN_DECLARES.test(path))
+    const released = new Map([
+      ...listed,
+      ...declared.flatMap(({ text }) => [...declaredByPlugin(text)]),
+    ])
     return files
       .filter(({ path }) => TEXT_SOURCES.test(path) && !isTestPath(path) && !FOR_A_PERSON.has(path))
       .flatMap(file => violationsIn(file, released))

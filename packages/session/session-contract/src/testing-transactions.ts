@@ -1,3 +1,4 @@
+import { pageSegment, residentReferences } from './testing-residents.ts'
 import { sessionIntakeLimits, type SessionIntakeLimits } from './intake.ts'
 import {
   createMemorySessionHistorySource,
@@ -481,6 +482,7 @@ export function createMemorySessionTransactionPair<P>(
         gone.lentFor(store, prepared, observation),
         observation,
         material?.reads,
+        writer.log(observation),
       ),
     }
   }
@@ -796,6 +798,7 @@ export function createMemorySessionTransactionPair<P>(
       }
       stores.set(key.ok, {
         ...publishedLog(store, reduced.snapshot, entries, observation, answer),
+        inputs: withInputs(store.inputs, decision.admitted ?? []),
         left: gone.leftAfter(store, reduced),
       })
       return succeed(answer)
@@ -832,6 +835,7 @@ export function createMemorySessionTransactionPair<P>(
         scannedThrough: String(scanned),
         next: exhausted ? null : token,
         exhausted,
+        ...pageSegment(store.entries, forward ? taken[0] : taken.at(-1)),
         annotations: store.entries.slice(0, upper).filter(entry => {
           const decoded = decodeEntry(entry)
           return (
@@ -1033,24 +1037,8 @@ export function createMemorySessionTransactionPair<P>(
         const scope = `references:${input.key}:`
         if (input.after !== null && !input.after.startsWith(scope))
           return fail({ kind: 'invalid', field: 'after', reason: 'wrong directory cursor' })
-        const rows = [...stores.values()].flatMap(store =>
-          store.snapshot.lifecycle === 'archived'
-            ? []
-            : (store.snapshot.residentKeys ?? []).flatMap(pair => {
-                const resident = store.snapshot.residents.find(
-                  item => item.capability === pair.capability,
-                )
-                return pair.key === input.key && resident !== undefined
-                  ? [
-                      {
-                        tenant: store.snapshot.tenant,
-                        session: store.snapshot.session,
-                        capability: pair.capability,
-                        shape: resident.shape,
-                      },
-                    ]
-                  : []
-              }),
+        const rows = [...stores.values()].flatMap(({ snapshot }) =>
+          residentReferences(snapshot, input.key),
         )
         const offset = input.after === null ? 0 : Number(input.after.slice(scope.length))
         if (!Number.isInteger(offset) || offset < 0 || offset > rows.length)

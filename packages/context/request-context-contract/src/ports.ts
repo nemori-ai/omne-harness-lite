@@ -30,7 +30,6 @@ export type HistoryReadResult =
 export type CompactionContextValue = CompactionContext &
   Readonly<{
     archive?: string
-    originChain?: readonly string[]
     canHandoff?: boolean
   }>
 

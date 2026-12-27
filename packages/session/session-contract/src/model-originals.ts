@@ -9,9 +9,10 @@ export function originalModelRows(
   entries: readonly HistoryEntry[],
   denied: ReadonlySet<string>,
 ): readonly ModelViewRow[] {
-  const rows = [...inherited]
+  let rows = [...inherited]
   const lastWithdrawal = new Map<string, bigint>()
   for (const [index, entry] of entries.entries()) {
+    if (entry.kind === 'session.opened') rows = []
     if (entry.kind === 'session.model-projected') {
       const event = decodeEntry(entry)
       if (!('ok' in event) || event.ok.kind !== 'session.model-projected')

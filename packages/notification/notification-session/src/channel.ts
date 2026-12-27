@@ -5,7 +5,7 @@ import {
   type ChannelName,
   type DeliveryResult,
 } from '@omne-harness/notification-contract'
-import type { SessionId, WorkPort, WorkSent } from '@omne-harness/session-contract'
+import type { SessionId, WorkPort, WorkSent, WorkStanding } from '@omne-harness/session-contract'
 import { unitInput } from './inputs.ts'
 import { NOTIFICATION_INPUT_SOURCE } from './sources.ts'
 
@@ -20,7 +20,12 @@ function resultOf(sent: WorkSent): DeliveryResult {
   return sent.kind === 'refused' ? refused(`session-${sent.reason}`) : UNKNOWN
 }
 
-/** The channel that puts a delivery unit into the work of an entrusted agent. The address is the session the agent is kept under. */
+/** A turn is in progress, or the last one handed off and the next is about to go on with its work. */
+const inHand = ({ stands, work }: Extract<WorkStanding, { kind: 'work' }>): boolean =>
+  stands === 'running' ||
+  (stands === 'waiting' && work.goingOn !== undefined && work.awaitingPerson !== true)
+
+/** The channel that puts a delivery unit into the work of an entrusted agent. The address is the session of the agent. */
 export function sessionInputChannel({
   work,
   minIntervalMs,
@@ -33,8 +38,7 @@ export function sessionInputChannel({
       const legal = tenantCodec.parse(tenant)
       if (recipient.kind !== 'agent' || !legal.ok) return 'unknown'
       const at = await work.standing({ tenant: legal.value, session: address as SessionId })
-      if (at.kind === 'on-the-way') return true
-      return at.kind === 'work' ? at.stands === 'running' : 'unknown'
+      return at.kind === 'work' ? inHand(at) : 'unknown'
     },
     name: SESSION_INPUT,
     label: '会话输入',
@@ -48,7 +52,7 @@ export function sessionInputChannel({
       return resultOf(
         await work.send({
           tenant: legal.value,
-          address: address as SessionId,
+          session: address as SessionId,
           source: NOTIFICATION_INPUT_SOURCE,
           request: unit.id,
           input: id => unitInput(unit, id),

@@ -26,7 +26,7 @@ it('a copy is in use while a round of its line goes on or is to come, and it is 
   expect(await uses(work('waiting'))).toBe(true)
   for (const stands of ['quiet', 'archived', 'frozen']) expect(await uses(work(stands))).toBe(false)
   expect(await uses({ kind: 'none' })).toBe(false)
-  for (const kind of ['on-the-way', 'unavailable']) expect(await uses({ kind })).toBe('unavailable')
+  expect(await uses({ kind: 'unavailable' })).toBe('unavailable')
 })
 
 it('an attempt is over once its round is, and not while that cannot be told', async () => {
@@ -34,7 +34,7 @@ it('an attempt is over once its round is, and not while that cannot be told', as
   expect(await isOver(work('running'))).toBe(false)
   expect(await isOver(work('quiet'))).toBe(true)
   expect(await isOver({ kind: 'none' })).toBe(true)
-  for (const kind of ['on-the-way', 'unavailable']) expect(await isOver({ kind })).toBe(false)
+  expect(await isOver({ kind: 'unavailable' })).toBe(false)
 })
 
 const PATHS = ['src/fee.ts', 'src/gen/fee.ts', 'kept/tax.ts'].map(path => relativePath(path)!)
@@ -65,7 +65,7 @@ it('names the paths that are only read, but not those below that may be written'
 
 it('judges nothing while the session, its gate or the source cannot be told', async () => {
   for (const options of [
-    { line: { kind: 'on-the-way' } },
+    { line: { kind: 'unavailable' } },
     { stands: 'unavailable' },
     { root: null },
   ])

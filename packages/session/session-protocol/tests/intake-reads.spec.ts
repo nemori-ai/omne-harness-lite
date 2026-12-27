@@ -114,12 +114,6 @@ describe('read-input-fate', () => {
     ['answered and completed', { kind: 'answered', run: 'run-1', terminal: 'completed' }],
     ['answered and failed', { kind: 'answered', run: 'run-1', terminal: 'failed' }],
     ['answered and cancelled', { kind: 'answered', run: 'run-1', terminal: 'cancelled' }],
-    ['waiting in the session that goes on', { ...PENDING, continuedBy: 'session-2' }],
-    ['taken into work that goes on', { kind: 'taken', run: 'run-1', continuedBy: 'session-2' }],
-    [
-      'answered by work that goes on',
-      { kind: 'answered', run: 'run-1', terminal: 'active', continuedBy: 'session-2' },
-    ],
     ['settled by a cancel', { kind: 'settled', by: 'cancelled', run: 'run-1' }],
     ['settled by the archive', { kind: 'settled', by: 'archived', run: null }],
     ['settled by the freeze', { kind: 'settled', by: 'frozen', run: null }],
@@ -132,7 +126,8 @@ describe('read-input-fate', () => {
     ['of an unknown kind', { kind: 'lost' }],
     ['taken without its Run', { kind: 'taken' }],
     ['answered with an unknown terminal', { kind: 'answered', run: 'r', terminal: 'ended' }],
-    ['settled in work that goes on', { ...PENDING, kind: 'settled', continuedBy: 'session-2' }],
+    ['answered by a Run that handed off', { kind: 'answered', run: 'r', terminal: 'handed-off' }],
+    ['that names another session', { ...PENDING, continuedBy: 'session-2' }],
     ['settled by something else', { kind: 'settled', by: 'timeout', run: null }],
     ['pending with a member of another cell', { kind: 'pending', returnedFrom: null, run: 'r' }],
   ])('refuses a fate %s', (_label, fate) => {

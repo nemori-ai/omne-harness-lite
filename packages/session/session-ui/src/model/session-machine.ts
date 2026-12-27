@@ -13,8 +13,8 @@ import {
   applyDelta,
   applySnapshot,
   EMPTY_CONTENT,
-  failedTerminalArrived,
-  lastTerminalFailed,
+  mayWaitAfterArrived,
+  mayWaitAfterLast,
   mergeHistory,
   reachesKnown,
   readThroughTo,
@@ -351,7 +351,7 @@ function afterSend(before: State, next: Step): Step {
 
 function afterFrame(before: State, frame: ObserveSessionFrame, next: Step): Step {
   if (frame.kind !== 'state' || frame.run !== null || next.state === before) return next
-  return next.state.kind === 'open' && lastTerminalFailed(next.state.content)
+  return next.state.kind === 'open' && mayWaitAfterLast(next.state.content)
     ? alsoReadWaiting(next)
     : next
 }
@@ -363,7 +363,7 @@ function afterHistory(
 ): Step {
   if (before.kind !== 'open' || before.history.reading !== event.token) return next
   if (before.session !== event.session || event.answer.outcome !== 'succeeded') return next
-  return failedTerminalArrived(before.content, event.answer.body.entries)
+  return mayWaitAfterArrived(before.content, event.answer.body.entries)
     ? alsoReadWaiting(next)
     : next
 }
@@ -745,7 +745,7 @@ function historyRefused(
 function historyPage(state: Open, token: number, page: HistoryPage): Step {
   const opening = state.content.entries.length === 0
   const known = reachesKnown(state.content, page.entries)
-  const content = mergeHistory(state.content, page.entries)
+  const content = mergeHistory(state.content, page.entries, page.segment)
   const merged: Open = {
     ...state,
     content,
@@ -797,7 +797,7 @@ function onOlderRead(state: State, event: Extract<Event, { kind: 'older-read' }>
   if (answer.outcome === 'invalid' && state.older.asked !== null)
     return onOlderWanted({ ...state, older: olderRestarted(state.older) }, state.session)
   if (answer.outcome !== 'succeeded') return same({ ...state, older: olderUnread(state.older) })
-  const content = mergeHistory(state.content, answer.body.entries)
+  const content = mergeHistory(state.content, answer.body.entries, answer.body.segment)
   const next: Open = {
     ...state,
     content,

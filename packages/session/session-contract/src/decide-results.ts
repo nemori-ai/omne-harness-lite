@@ -5,14 +5,8 @@ import type { SessionCommand } from './ports.ts'
 import { judgeAdvance, type Decision } from './judgments.ts'
 import { resultParticipationError } from './result-state.ts'
 import { encodeEntry } from './entries.ts'
-import {
-  completeEvidence,
-  entries,
-  invalid,
-  originOf,
-  rejected,
-  sourceOf,
-} from './decision-support.ts'
+import { entries, invalid, originOf, rejected, sourceOf } from './decision-support.ts'
+import { completeEvidence } from './identity.ts'
 import { digestOf } from './operations.ts'
 import type { SessionHistoryReads, SessionUninterpretedCall } from './history-values.ts'
 

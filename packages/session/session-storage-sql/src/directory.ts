@@ -14,7 +14,7 @@ import { open, seal } from './cursor.ts'
 
 type Listing = Parameters<SessionDirectory<unknown>['listArchived']>[0] &
   Parameters<SessionDirectory<unknown>['list']>[0]
-type Common = Pick<Listing, 'tenant' | 'after' | 'limit' | 'filter' | 'reference' | 'earlier'>
+type Common = Pick<Listing, 'tenant' | 'after' | 'limit' | 'filter' | 'reference'>
 type Filters = Readonly<{
   from: string | null
   to: string | null
@@ -103,8 +103,8 @@ async function page<P>(
 ) {
   const domain = await admit(context, input, extra.refused)
   if ('failure' in domain) return domain
-  const { filter, reference, earlier } = input
-  const fields = defined({ ...extra.fields, filter, reference, earlier })
+  const { filter, reference } = input
+  const fields = defined({ ...extra.fields, filter, reference })
   const under = sha256(JSON.stringify(fields))
   const binding = { kind: list, tenant: domain.ok.text, session: null }
   const after = await resumeAt(context, binding, input.after, under)

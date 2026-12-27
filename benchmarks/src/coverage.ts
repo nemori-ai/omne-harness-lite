@@ -44,6 +44,9 @@ const BETWEEN_ROUNDS =
 const LIFECYCLE =
   'a turn of the life of a session (cancel, archive, freeze, recovery); no workload makes it yet, the sixth run of #1667 adds it'
 
+const HANDS_OFF =
+  'a compaction that hands the work on to the next session of the thread; every workload that compacts stays in its first one'
+
 export const NOT_COVERED: Readonly<Record<string, string>> = {
   'session.permission-assigned': BETWEEN_ROUNDS,
   'session.authorization-expressed': BETWEEN_ROUNDS,
@@ -77,8 +80,10 @@ export const NOT_COVERED: Readonly<Record<string, string>> = {
   'control.requested': LIFECYCLE,
   'control.progress': LIFECYCLE,
   'session.child-recorded': 'a child session; no workload hands work over or delegates',
-  'session.handed-off':
-    'a compaction whose work goes on in a successor session; every workload that compacts keeps one session',
+  'session.handed-off': HANDS_OFF,
+  'session.opened': HANDS_OFF,
+  'intake.dropped':
+    'the work that waited to go on after a handoff, stopped before a run took it; no workload stops one there',
   'message.tool_internal': 'a call that waits for a person; every workload runs without asking',
   'hitl.decision': 'a call that waits for a person; every workload runs without asking',
   'call.result-preserved':

@@ -37,7 +37,7 @@ import {
 } from '@omne-harness/drb-contract'
 import type { Asking } from '../asking.ts'
 import { adjustRefused, done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
-import { lineOf, liveOf, NO_PORT, type DrbDependencies } from './context.ts'
+import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { derivedFrom } from './derived.ts'
 import { drbsIn } from '../txn.ts'
 import { placed, unmarkable } from './placed.ts'
@@ -99,23 +99,11 @@ async function memberView(asking: Asking, member: Member): Promise<MemberView> {
   }
 }
 
-/** Who follows a DRB, a session named as the one at the work now. */
-const followsOf = (
-  deps: DrbDependencies,
-  intents: readonly Intent[],
-  { id, tenant }: Drb,
-): Promise<readonly Follow[]> =>
-  Promise.all(
-    intents
-      .filter(intent => intent.drb === id)
-      .sort((a, b) => (intentKey(a) < intentKey(b) ? -1 : 1))
-      .map(async ({ recipient, member, level }) => {
-        if (recipient.kind === 'person') return { recipient, member, level }
-        const at = await lineOf(deps, tenant, recipient.consumer)
-        const consumer = at.kind === 'read' ? at.value.head : recipient.consumer
-        return { recipient: { kind: 'session', consumer }, member, level }
-      }),
-  )
+const followsOf = (intents: readonly Intent[], id: DrbId): readonly Follow[] =>
+  intents
+    .filter(intent => intent.drb === id)
+    .sort((a, b) => (intentKey(a) < intentKey(b) ? -1 : 1))
+    .map(({ recipient, member, level }) => ({ recipient, member, level }))
 
 async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Outcome<DrbView>> {
   const live = await liveOf(deps, asker, [drb.id])
@@ -161,7 +149,7 @@ async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Ou
         ? { kind: 'read', value: users.value.map(({ ref, idleSince }) => ({ ref, idleSince })) }
         : users,
     subscribers,
-    follows: await followsOf(deps, following.value.intents, drb),
+    follows: followsOf(following.value.intents, drb.id),
     recorded: records.value.length,
     recent: readIn(recent),
     handoffs: readIn(handed),

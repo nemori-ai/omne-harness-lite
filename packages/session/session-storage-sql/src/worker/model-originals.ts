@@ -5,6 +5,7 @@ import { writeEntryText } from '../entry-codec.ts'
 import { readViewShape } from './model-view-shape.ts'
 import { readSharedEntry, viewMessageText } from './shared-messages.ts'
 import { FIRST_EPOCH, viewOf } from './fork.ts'
+import { segmentAt } from './segments.ts'
 import { MAX_COMPACTION_ROWS } from './compaction-window.ts'
 import { big, packed, rowsOf, text, PAGE_ROWS, type Executor, type Scope } from './support.ts'
 
@@ -21,15 +22,17 @@ const isEntryId = (value: unknown): value is EntryId =>
 
 const MAX_RECOVERY_BYTES = 64 * 1024 * 1024
 
-/** Recover the fork prefix and local originals; exceed the model row ceiling or 64 MiB: unreadable. */
+/** Recover the originals of the current session, for the first one with the fork prefix; past the model row ceiling or 64 MiB: unreadable. */
 export function readModelOriginals(
   port: Executor,
   scope: Scope,
   before: bigint,
 ): Readonly<{ inherited: readonly ModelViewRow[]; entries: readonly HistoryEntry[] }> | null {
   try {
+    const begins = segmentAt(port, scope, before - 1n)?.from ?? null
     const view = viewOf(port, scope, FIRST_EPOCH)
-    if (view.inherited < 0n || view.inherited > BigInt(MAX_COMPACTION_ROWS)) return null
+    const prefix = begins === null ? view.inherited : 0n
+    if (prefix < 0n || prefix > BigInt(MAX_COMPACTION_ROWS)) return null
     let bytesRead = 0
     const charge = (bytes: number): boolean => {
       if (!Number.isSafeInteger(bytes) || bytes < 0 || bytes > MAX_RECOVERY_BYTES - bytesRead)
@@ -39,8 +42,8 @@ export function readModelOriginals(
     }
     const inherited: ModelViewRow[] = []
     let after = 0n
-    while (after < view.inherited) {
-      const page = view.rows(after, view.inherited, PAGE_ROWS)
+    while (after < prefix) {
+      const page = view.rows(after, prefix, PAGE_ROWS)
       if (page.length === 0) return null
       for (const row of page) {
         const seq = big(row['seq'])
@@ -75,7 +78,7 @@ export function readModelOriginals(
     }
 
     const entries: HistoryEntry[] = []
-    after = 0n
+    after = begins ?? 0n
     for (;;) {
       const page = rowsOf(
         port,

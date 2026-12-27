@@ -8,7 +8,7 @@ export type {
 } from './ports.ts'
 export { answeredCalls, CITED_PAGE_LIMIT, createGoalCalls } from './calls.ts'
 export { decodePosition, encodePosition, type Position } from './positions.ts'
-export { createGoalLines, HANDED_OFF } from './segments.ts'
+export { OPENED } from './thread.ts'
 export { GOAL_SOURCES, goalInputSources, type GoalSource } from './sources.ts'
 export { continueText, resumeText, startText } from './inputs.ts'
 export {

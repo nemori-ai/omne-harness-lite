@@ -64,7 +64,6 @@ function failure(value: SessionFailure): TodoAuthorFailure {
     case 'not-found':
     case 'nothing-pending':
     case 'cancelled':
-    case 'continued':
     case 'limited':
       return {
         kind: 'unavailable',

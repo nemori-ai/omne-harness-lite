@@ -39,7 +39,7 @@ const ask = <T>(read: () => Promise<PortRead<T>>): Promise<PortRead<T>> =>
 
 type Writing = Pick<
   ReturnType<typeof createWriting>,
-  'permitted' | 'entered' | 'settle' | 'briefOf' | 'standingOf'
+  'barred' | 'settle' | 'briefOf' | 'standingOf'
 >
 type Refused = Exclude<Outcome<never, GoalRefusal>, { kind: 'done' }>
 type Named = NonNullable<ReturnType<typeof batchOfRequest>>
@@ -59,7 +59,7 @@ function handedIn(submission: unknown): HandedIn | null {
   return parsed.success && named !== null ? { ...named, ...parsed.data } : null
 }
 
-/** The reading with each of its citations under the full name of the call it means. An examination stays in one session, so an id alone is of that one. */
+/** The reading with each of its citations under the full name of the call it means. The session of an examination hands nothing on, so an id alone is of its first segment. */
 function citedAmong(reading: Submitted, real: readonly string[]): Submitted {
   const named = (given: string) =>
     callsMeant(given, 1)
@@ -79,7 +79,7 @@ function decided(step: SubmitStep, current: GoalRecord, made: readonly ObservedC
 /** What the session that examines for a goal asks of it: the brief of the batch that is out, and to hand in its readings. The goal is found by that session; no other session reaches it this way. */
 export function createSubmitting(
   deps: GoalsDependencies,
-  { permitted, entered, settle, briefOf, standingOf }: Writing,
+  { barred, settle, briefOf, standingOf }: Writing,
 ): Pick<Goals, 'brief' | 'submit' | 'examines'> & Pick<GoalChecking, 'reran'> {
   const { store } = deps
 
@@ -99,8 +99,8 @@ export function createSubmitting(
 
   /** The goal this session examines for, once the authority let the call through; or the answer that ends the call. */
   async function examinedFor(caller: GoalCaller, examiner: string, action: 'brief' | 'submit') {
-    const allowed = await permitted(caller, examiner, action)
-    if (typeof allowed === 'object') return allowed
+    const stop = await barred(caller, examiner, action)
+    if (stop !== null) return stop
     const found = await store.examinedBy(caller.tenant, examiner)
     if (found.kind === 'unavailable') return UNAVAILABLE
     return found.value ?? DENIED
@@ -108,9 +108,9 @@ export function createSubmitting(
 
   return {
     async reran(caller, { session, request, results }) {
-      const at = await entered(caller, session, 'rerun')
-      if ('kind' in at) return at
-      const key = goalKey(at.work.line)
+      const stop = await barred(caller, session, 'rerun')
+      if (stop !== null) return stop
+      const key = goalKey(session)
       const named = batchOfRequest(request)
       const ran = ranOf(results)
       if (named === null || ran === null) return refused({ kind: 'invalid', issues: [UNRUN] })

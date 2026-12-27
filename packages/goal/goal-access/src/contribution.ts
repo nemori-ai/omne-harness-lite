@@ -13,13 +13,12 @@ import { goalProtocol } from '@omne-harness/goal-protocol'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { createGoalObservation } from './observe.ts'
-import type { GoalChangeFeed, GoalEntrance, GoalFace, GoalWorkLines } from './ports.ts'
+import type { GoalChangeFeed, GoalEntrance, GoalFace } from './ports.ts'
 import { viewOf } from './view.ts'
 
 export type GoalContributionInput = Readonly<{
   goals: () => GoalFace | undefined
   entrance: GoalEntrance
-  lines: () => GoalWorkLines | undefined
   changes: () => GoalChangeFeed | undefined
 }>
 

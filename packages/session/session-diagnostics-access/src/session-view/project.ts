@@ -45,9 +45,10 @@ export const PROJECTED_KINDS: readonly string[] = Object.freeze([
   'message.tool_internal',
   'message.system_reminder',
   'message.compaction',
+  'session.opened',
 ])
 
-const RUN_OUTCOMES = ['completed', 'failed', 'cancelled'] as const
+const RUN_OUTCOMES = ['completed', 'failed', 'cancelled', 'handed-off'] as const
 const ENTRY_CLASSES = ['interactive', 'dispatch'] as const
 const CONTROL_TARGETS = ['run', 'producer', 'session'] as const
 const CONTROL_INTENTS = ['control', 'interrupt', 'auto-archive'] as const
@@ -99,11 +100,12 @@ export type RunSkeleton = Readonly<{
   run: string
   execution: string
   entry: 'interactive' | 'dispatch'
+  segment: number
   position: string
   attempts: AttemptCounts
   controls: readonly SessionRunControl[]
   terminal: Readonly<{
-    outcome: 'completed' | 'failed' | 'cancelled'
+    outcome: (typeof RUN_OUTCOMES)[number]
     record: string | null
     end: JsonValue | null
   }> | null
@@ -226,6 +228,7 @@ function fold(draft: Draft, entry: HistoryEntry): void {
 function skeletonOf(
   started: HistoryEntry,
   run: string,
+  segment: number,
   later: readonly HistoryEntry[],
 ): RunSkeleton {
   const draft: Draft = {
@@ -245,13 +248,15 @@ function skeletonOf(
     run,
     execution: textAt(started.payload, 'execution') ?? 'unknown',
     entry: oneOf(textAt(started.payload, 'entry'), ENTRY_CLASSES) ?? 'interactive',
+    segment,
     position: started.id,
     ...draft,
   }
 }
 
 export type RunCollector = Readonly<{
-  feed(entry: HistoryEntry): boolean
+  /** `segment`: which session of the thread the entry was written in. */
+  feed(entry: HistoryEntry, segment: number): boolean
   runs(): readonly RunSkeleton[]
   stoppedAt(): string | null
 }>
@@ -263,7 +268,7 @@ export function collectRuns(
   let pending: HistoryEntry[] = []
   let stoppedAt: string | null = null
   return {
-    feed(entry) {
+    feed(entry, segment) {
       if (stoppedAt !== null) return true
       const run = entry.kind === 'run.started' ? textAt(entry.payload, 'run') : undefined
       if (run === undefined) {
@@ -272,7 +277,7 @@ export function collectRuns(
       }
       const later = pending.reverse()
       pending = []
-      if (limit.run === null || limit.run === run) runs.push(skeletonOf(entry, run, later))
+      if (limit.run === null || limit.run === run) runs.push(skeletonOf(entry, run, segment, later))
       const done = limit.run === null ? runs.length >= limit.maxRuns : limit.run === run
       if (done) stoppedAt = entry.id
       return done
@@ -357,10 +362,11 @@ function failureOf(failure: JsonValue): SessionRunCause {
 
 function causeOf(terminal: NonNullable<RunSkeleton['terminal']>): SessionRunCause {
   if (terminal.outcome === 'completed') return { kind: 'none' }
-  const { end } = terminal
+  const { end, outcome } = terminal
   if (end === null) return unknown('not-recorded')
   const failure = member(end, 'failure')
   if (failure === undefined || failure.kind === 'null') {
+    if (outcome === 'handed-off') return { kind: 'none' }
     const conclusion = oneOf(textAt(end, 'conclusion'), CONCLUSIONS)
     return conclusion === undefined ? unknown('unsupported') : { kind: 'no-failure', conclusion }
   }
@@ -742,6 +748,7 @@ export function projectRun(
       run: skeleton.run,
       entry: skeleton.entry,
       execution: skeleton.execution,
+      segment: skeleton.segment,
       started: { position: skeleton.position, at: { kind: 'unknown' } },
       attempts: attemptsViewOf(skeleton.attempts),
       controls: skeleton.controls,

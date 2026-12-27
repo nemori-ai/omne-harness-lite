@@ -21,7 +21,7 @@ async function settle(): Promise<void> {
   })
 }
 
-async function openFailed(fake: FakeClient): Promise<void> {
+async function openEnded(fake: FakeClient, ...ending: Parameters<typeof page>[0]): Promise<void> {
   await mountModule(fake.client, TENANT)
   ;(await fake.next('list-sessions')).answer(listPage([listed(SESSION, '会话')]))
   await settle()
@@ -29,16 +29,16 @@ async function openFailed(fake: FakeClient): Promise<void> {
   await settle()
   ;(await fake.next('read-history')).answer({
     outcome: 'succeeded',
-    body: page(
-      [
-        userEntry('1', '1', '帮我查一下', 'msg_a'),
-        plainEntry('2', '2', 'run.terminal', { terminal: { run: 'run_1', outcome: 'failed' } }),
-      ],
-      '2',
-    ),
+    body: page([userEntry('1', '1', '帮我查一下', 'msg_a'), ...ending], ending.at(-1)!.revision),
   })
   await settle()
 }
+
+const openFailed = (fake: FakeClient) =>
+  openEnded(
+    fake,
+    plainEntry('2', '2', 'run.terminal', { terminal: { run: 'run_1', outcome: 'failed' } }),
+  )
 
 type Told = {
   kind: string
@@ -146,6 +146,26 @@ it('重试的结果不知道：如实显示，再问一次用同一个编号；�
   ;(await fake.next('read-waiting')).answer({ outcome: 'succeeded', body: { waiting: null } })
   await settle()
   expect(screen.queryByRole('status', { name: '这一轮失败了' })).toBeNull()
+})
+
+it('等的那一轮已移交：提示在交接的分割线下面，写原因，不写失败，没有「重试」，说发一条新消息', async () => {
+  const fake = createFakeClient()
+  await openEnded(
+    fake,
+    plainEntry('2', '2', 'run.terminal', { terminal: { run: 'run_1', outcome: 'handed-off' } }),
+    plainEntry('3', '2', 'session.opened', { ordinal: 2, after: 'run_1', goesOn: { input: 'g' } }),
+    plainEntry('4', '4', 'message.compaction', {}),
+  )
+  ;(await fake.next('read-waiting')).answer(waiting(2, { kind: 'unit-paused', detail: null }))
+  await settle()
+  const block = screen.getByRole('status', { name: '工作停下来了' })
+  expect(block.previousElementSibling?.textContent).toBe(
+    '前面的内容已经交接，上下文还在，接着说就行',
+  )
+  expect(block.textContent).toContain('已经停止自动继续')
+  expect(block.textContent).toContain('发一条新消息让它接着做')
+  expect(document.body.textContent).not.toContain('失败')
+  expect(screen.queryByRole('button', { name: '重试' })).toBeNull()
 })
 
 it('提示挂在等的那一轮的失败那一行下面，不挂在别的失败下面，也不挂在末尾', async () => {

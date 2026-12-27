@@ -147,6 +147,37 @@ describe('recentToolCallsIn and recentToolCallsOf', () => {
     ).toEqual([{ id: 'c60', tool: 'Files', target: exact60 }])
   })
 
+  it('goes no further back than where the current session began, and asks no page beyond it', async () => {
+    const page = (...entries: readonly { kind: string; payload: unknown }[]) => ({
+      ok: {
+        entries: entries.map(({ kind, payload }) => ({ kind, payload: jsonOf(payload) })),
+        exhausted: false,
+        next: 'cur',
+      },
+    })
+    const call = (id: string) => assistantCall(id, 'Files', { path: `${id}.ts` })
+    const opened = { kind: 'session.opened', payload: { ordinal: 2 } }
+    const asked: (readonly string[])[] = []
+    const ctx = new Context()
+    ctx.provide(sessionKey)
+    ctx[sessionKey] = {
+      history: {
+        begin: async ({ kinds }: { kinds: readonly string[] }) => (
+          asked.push(kinds),
+          page(toolResult('late'), toolResult('new'), call('new'))
+        ),
+        next: async () => (
+          asked.push([]),
+          page(opened, toolResult('old'), call('old'), call('late'))
+        ),
+      },
+    } as never
+    expect(await recentToolCallsOf(ctx, access)).toEqual({
+      calls: [{ id: 'new', tool: 'Files', target: 'new.ts' }],
+    })
+    expect(asked).toEqual([['message.assistant', 'message.tool', 'session.opened'], []])
+  })
+
   it('reads two backward pages in chronological order, further while a result read has its call further back, stops at 12 on page 1, and answers undefined on failure', async () => {
     const emptyCtx = new Context()
     expect(await recentToolCallsOf(emptyCtx, access)).toBeUndefined()

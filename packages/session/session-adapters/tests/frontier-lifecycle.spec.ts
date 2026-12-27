@@ -8,13 +8,22 @@ import {
   evidence,
   submitInput,
 } from './fixtures/common-journal.ts'
-import { take, cancel, start, freeze, accept, end, handed } from './fixtures/progression.ts'
+import {
+  take,
+  cancel,
+  failRun,
+  start,
+  freeze,
+  accept,
+  end,
+  handed,
+} from './fixtures/progression.ts'
 import { askedOf, commitOf, nextCall, read } from './fixtures/loop-writes.ts'
 
 it('interprets an old taken before selecting a successor and never admits the same input twice', async () => {
   const s = await scene('old-taken')
   await take(s)
-  ok(await cancel(s))
+  await failRun({ access: s.access, port: s.backend.transactions })
   await accept(s, 'input-2')
   const successor = ok(await start(s)),
     snapshot = ok(await s.backend.transactions.readWork(s.access))
@@ -39,7 +48,8 @@ it('interprets an old taken before selecting a successor and never admits the sa
 })
 it('hands the original untaken input to a successor with a second actual admission in the same Session', async () => {
   const s = await scene('old-untaken')
-  ok(await cancel(s))
+  await failRun({ access: s.access, port: s.backend.transactions })
+  await accept(s, 'input-2')
   const successor = ok(await start(s))
   expect(successor.initial).toEqual(s.initial)
   const snapshot = ok(await s.backend.transactions.readWork(s.access)),
@@ -54,7 +64,7 @@ it('hands the original untaken input to a successor with a second actual admissi
       operation: operationId('take-second'),
     }),
   )
-  expect(ok(await s.backend.transactions.readWork(s.access)).pending).toEqual([])
+  expect(ok(await s.backend.transactions.readWork(s.access)).pending).toEqual(['input-2'])
   const root = s.view.controls.root()
   const stale = await commitOf(s, 'stale-old', {
     append: [askedOf(nextCall(await read(s)), 'stale-old')],

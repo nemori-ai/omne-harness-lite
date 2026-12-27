@@ -1,8 +1,7 @@
 import type { Attendance, Wake } from '@omne-harness/goal-contract'
-import type { WorkLine, WorkSession } from './lines-port.ts'
 import type { PortRead } from './ports.ts'
 
-/** The input that opened the round in progress: its words, and where the history stood at it. A round the work was handed on in goes on in the first round of the next session. */
+/** The input that opened the round in progress: its words, and where the history stood at it. A round that goes on with a round that handed off is about the input of that one. */
 export type Driven = Readonly<{ since: string; text: string }>
 export type SessionFacts = Readonly<{
   attendance: Attendance
@@ -10,27 +9,26 @@ export type SessionFacts = Readonly<{
   drive: Driven | null
   where?: string | null
 }>
-/** What the person last said on the line in their own words, and where in its history that stands. */
+/** What the person last said in their own words, and where in the history that stands. */
 export type Asked = Readonly<{ at: string; text: string }>
 /** `implied`: the reminder is of the goal the session implies, which no person set and no tool reads. `left`: how many more checks may come no closer before the goal stops. */
-export type WakeToSend = Omit<Wake, 'to'> &
+export type WakeToSend = Wake &
   Readonly<{
-    /** The session it is first sent to; from there it follows the work. */
-    session: WorkSession
+    session: string
     rendered: string
     open: string
     implied: boolean
     left: number
     progress?: string | undefined
   }>
-/** `refused`: the session the work is in takes no input any more. `unknown`: sent or not, nobody can tell. */
+/** `refused`: the session takes no input any more. `unknown`: sent or not, nobody can tell. */
 export type SendAnswer = 'sent' | 'refused' | 'unknown'
 
-/** What a goal reads of the session its work is in now, and what it sends there. While that session is recorded and not created yet every read is `unavailable`. */
+/** What a goal reads of its session, and what it sends there. `running`: a round is going, or is to go on with one that handed off. `begins`: the round in progress is the first one after the work was handed on. */
 export interface GoalSessions {
-  facts(tenant: string, work: WorkLine): Promise<PortRead<SessionFacts | null>>
-  asked(tenant: string, work: WorkLine): Promise<PortRead<Asked | null>>
+  facts(tenant: string, session: string): Promise<PortRead<SessionFacts | null>>
+  asked(tenant: string, session: string): Promise<PortRead<Asked | null>>
   wake(tenant: string, wake: WakeToSend): Promise<SendAnswer>
-  running(tenant: string, work: WorkLine): Promise<PortRead<boolean>>
-  begins(tenant: string, work: WorkLine): Promise<PortRead<boolean>>
+  running(tenant: string, session: string): Promise<PortRead<boolean>>
+  begins(tenant: string, session: string): Promise<PortRead<boolean>>
 }

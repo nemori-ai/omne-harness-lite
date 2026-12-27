@@ -1,5 +1,10 @@
-import { dispatchSchema, isOpen, type Dispatch } from '@omne-harness/dispatch-contract'
-import { isUnfinished, type DispatchRows, type DispatchTxn } from '@omne-harness/dispatch'
+import {
+  dispatchSchema,
+  isOpen,
+  type Dispatch,
+  type DispatchQuery,
+} from '@omne-harness/dispatch-contract'
+import { isUnfinished, type DispatchTxn } from '@omne-harness/dispatch'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 import { ROW_LIMIT } from './schema.ts'
 
@@ -15,10 +20,8 @@ function select(port: SqlPort, sql: string, params: readonly SqlValue[]): QueryR
 
 /** Every stored row is parsed where it is read: a row that does not fit its schema fails the read. */
 function dispatches(port: SqlPort, where: string, params: readonly SqlValue[]): Dispatch[] {
-  const sql = `SELECT record, line FROM dp_dispatches WHERE ${where} ORDER BY accepted_at, id`
-  return select(port, sql, params).map(([record, line]) =>
-    dispatchSchema.parse({ ...(JSON.parse(String(record)) as object), line }),
-  )
+  const sql = `SELECT record FROM dp_dispatches WHERE ${where} ORDER BY accepted_at, id`
+  return select(port, sql, params).map(row => dispatchSchema.parse(JSON.parse(String(row[0]))))
 }
 
 const flag = (on: boolean) => (on ? 1 : 0)
@@ -28,14 +31,13 @@ export function sqlTxn(port: SqlPort): DispatchTxn {
   return {
     dispatch: id => dispatches(port, 'id = ?', [id])[0] ?? null,
     ofSession: session => dispatches(port, 'session = ?', [session])[0] ?? null,
-    openOf: line => dispatches(port, 'line = ? AND open = 1', [line]),
+    openOf: dispatcher => dispatches(port, 'dispatcher = ? AND open = 1', [dispatcher]),
     insert(dispatch) {
       port.execute(
-        'INSERT INTO dp_dispatches (id, dispatcher, line, session, state, open, unfinished, accepted_at, record) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO dp_dispatches (id, dispatcher, session, state, open, unfinished, accepted_at, record) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         [
           dispatch.id,
           dispatch.dispatcher,
-          dispatch.line,
           dispatch.session,
           dispatch.state,
           flag(isOpen(dispatch)),
@@ -60,14 +62,13 @@ export function sqlTxn(port: SqlPort): DispatchTxn {
   }
 }
 
-function namedBy(by: DispatchRows['by']): Readonly<{ where: string; params: string[] }> {
-  if ('line' in by) return { where: 'line = ?', params: [by.line] }
+function namedBy(by: DispatchQuery['by']): Readonly<{ where: string; params: string[] }> {
   if ('dispatcher' in by) return { where: 'dispatcher = ?', params: [by.dispatcher] }
   return { where: `session IN (${marks(by.sessions.length)})`, params: [...by.sessions] }
 }
 
-/** The dispatches of a line of work or of one session of it, or the ones that created the named sessions, in the order they were accepted. */
-export function listDispatches(port: SqlPort, query: DispatchRows): Dispatch[] {
+/** The dispatches one session made, or the ones that created the named sessions, in the order they were accepted. */
+export function listDispatches(port: SqlPort, query: DispatchQuery): Dispatch[] {
   const { by, states } = query
   if ('sessions' in by && by.sessions.length === 0) return []
   if (states?.length === 0) return []

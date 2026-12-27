@@ -116,13 +116,10 @@ export function createScheduleJobs(ports: Ports): ScheduleJobs {
       executionRef: where.sessionRef,
       acceptedAt: detail.job.acceptedAt,
     }
-    const left = await Promise.resolve()
+    const account = await Promise.resolve()
       .then(() => ports.executor?.(work)?.describe?.(job))
       .catch(() => null)
-    if (left == null) return detail
-    // It ran in the session that went on with the work then: that session's history holds the position and the run.
-    const { session: sessionRef, ...account } = left
-    return { ...detail, executionWhere: { kind: 'session', sessionRef, account } }
+    return account == null ? detail : { ...detail, executionWhere: { ...where, account } }
   }
   const visible = async (ctx: ScheduleCallContext, detail: ScheduleJobDetail) => {
     if (detail.scheduleId !== null)

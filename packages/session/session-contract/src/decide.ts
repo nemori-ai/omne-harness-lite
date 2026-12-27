@@ -16,8 +16,6 @@ import {
 import { decideTodos } from './decide-todos.ts'
 import { decideAccept } from './decide-accept.ts'
 import { decideDelivery } from './decide-delivery.ts'
-import { continuedAnswer } from './continued.ts'
-import { continuationProblem } from './continuity.ts'
 import { requiredWorkEntries } from './work-entry-state.ts'
 import { decodeEntries } from './entries.ts'
 import { validateFrontierBatch } from './frontier-state.ts'
@@ -37,6 +35,7 @@ import type {
   BoundedClose,
   DeclarationChange,
   RoutedInput,
+  RunEnd,
   RunTerminal,
   SessionCreation,
   WorkSnapshot,
@@ -74,9 +73,11 @@ import {
   entries,
   adoptionEntries,
   adoptionNoted,
-  completeEvidence,
+  endRun,
   sessionOrigin,
+  withChangeover,
 } from './decision-support.ts'
+import { completeEvidence } from './identity.ts'
 import { decideWithdrawal, ingressGate } from './decide-withdrawal.ts'
 import { decideTakeBack } from './take-back.ts'
 import { judgeSelected } from './judge-selected.ts'
@@ -84,8 +85,7 @@ import { standsAlready } from './session-place.ts'
 import { attachedWorkspaces, selectionIs } from './workspace-selection.ts'
 import { judgeFork, judgeStanding } from './standing.ts'
 import { isTitle } from './title.ts'
-import { closingEntries } from './run-closure.ts'
-import { pendingAfterTerminal } from './input-leases.ts'
+import { handsOff, workOf } from './segment.ts'
 import { digestOf } from './operations.ts'
 import {
   canonicalInitializationValue,
@@ -161,8 +161,6 @@ function decideCreate(
     return invalid('creation.entryContract', 'incomplete adoption')
   if (creation.title !== undefined && !isTitle(creation.title))
     return invalid('creation.title', 'not a folded title within the limit')
-  const continued = continuationProblem(creation)
-  if (continued !== null) return invalid(continued.field, continued.reason)
   const initial = initialSelectionsRefusal(creation)
   if (initial !== null) return initial
   const selected = judgeSelected(creation, creation.workspaceAttachment, {
@@ -190,7 +188,8 @@ function decideCreate(
       return invalid('creation.initial', 'the initial input has no identity or no content')
     const admitted = admitInput(creation.initial, 0, { reads, limits }, 'creation.initial')
     if ('kind' in admitted) return admitted
-    out.push(...acceptedOrdinary(creation.initial, 'next-run', null, admitted.source))
+    const place = { destination: 'next-run', run: null } as const
+    out.push(...acceptedOrdinary(creation.initial, place, admitted.source))
   }
   return entries(out)
 }
@@ -288,6 +287,7 @@ function decideRecordMessage(
 function decideFinishRun(
   snapshot: WorkSnapshot,
   command: Extract<SessionCommand, { kind: 'finishRun' }>,
+  { intake }: DecideReads,
 ): Decision {
   const { run, expected, bounded } = command.input
   const judgment = judgeAdvance(snapshot, { kind: 'bounded', run, expected, basis: bounded })
@@ -319,49 +319,35 @@ function decideFinishRun(
         rejects.origin,
       ),
     )
-  const terminal: RunTerminal = { run, outcome: 'failed', evidence: basis.evidence }
-  out.push(...closingEntries(snapshot, terminal, source, sessionOrigin(source)))
-  if (active.advance !== null)
-    out.push(
-      encodeEntry(
-        { kind: 'run.attempt-released', run, attempt: active.advance.attempt, reason: 'bounded' },
-        sessionOrigin(source),
-      ),
-    )
-  out.push(
-    encodeEntry(
-      {
-        kind: 'run.terminal',
-        terminal,
-        sequence: null,
-        cause:
-          bounded.kind === 'drive-refused' || bounded.kind === 'unit-paused'
-            ? basis.evidence
-            : null,
-        disposition: null,
-        bounded,
-        end:
-          bounded.kind === 'unit-paused'
-            ? {
-                conclusion: 'fail',
-                failure: {
-                  kind: 'unit-paused',
-                  interruptions: bounded.interruptions,
-                  traced: bounded.traced,
-                },
-              }
-            : null,
-      },
-      sessionOrigin(source),
-    ),
-  )
-  const remaining = pendingAfterTerminal(snapshot, terminal.outcome)
-  if (snapshot.frozen !== null && remaining.length > 0) {
-    const inputs = remaining.filter(input => !rejects.inputs.includes(input))
-    out.push(encodeEntry({ kind: 'intake.released', inputs }, sessionOrigin(source)))
+  const kept = {
+    ...snapshot,
+    pending: snapshot.pending.filter(input => !rejects.inputs.includes(input)),
   }
-  return entries(out)
+  const terminal: RunTerminal = { run, outcome: 'failed', evidence: basis.evidence }
+  const ended = endRun(
+    kept,
+    terminal,
+    source,
+    {
+      sequence: null,
+      cause:
+        bounded.kind === 'drive-refused' || bounded.kind === 'unit-paused' ? basis.evidence : null,
+      disposition: null,
+      bounded,
+      end: bounded.kind === 'unit-paused' ? pausedEnd(bounded) : null,
+    },
+    intake?.derived,
+  )
+  return withChangeover([...out, ...ended.entries], ended.next)
 }
+
+const pausedEnd = ({
+  interruptions,
+  traced,
+}: Extract<BoundedClose, { kind: 'unit-paused' }>): RunEnd => ({
+  conclusion: 'fail',
+  failure: { kind: 'unit-paused', interruptions, traced },
+})
 
 type BoundedBasis = Readonly<{
   evidence: DurableEvidence
@@ -829,16 +815,15 @@ function decideInterrupt(
   )
     return invalid('urgent', 'empty or duplicate input')
   const { urgent, decision, operation } = command.input
-  const along = continuedAnswer(previous, { operation, value: urgent }, reads)
-  if (along !== null) return along
   const pending = pendingIntakeCount(previous)
   const admitted = admitInput(command.input.urgent, pending, { reads, limits }, 'urgent')
   if ('kind' in admitted) return admitted
   const verdict = intakeAccessVerdictOf(reads)
   if ('kind' in verdict) return verdict
   const { source } = admitted
-  const run = command.input.run ?? (previous.run.kind === 'active' ? previous.run.run : null)
-  if (run === null) {
+  const named = command.input.run ?? (previous.run.kind === 'active' ? previous.run.run : null)
+  const run = named === null ? null : workOf(previous, named)
+  if (run === null || run === 'not-started' || handsOff(previous)) {
     const { tenant, session } = command.input
     return decideAccept(
       previous,
@@ -855,7 +840,7 @@ function decideInterrupt(
   )
   return control.kind === 'entries'
     ? entries([
-        ...acceptedOrdinary(urgent, 'current-run', run, source, verdict),
+        ...acceptedOrdinary(urgent, { destination: 'current-run', run }, source, verdict),
         ...control.entries,
       ])
     : control
@@ -874,6 +859,8 @@ function decideFreeze(
           diagnostic: 'the original freeze receipt is required for state recall',
         })
       : { kind: 'recovered', receipt: reads.frozenReceipt }
+  // The next session meets its own adoption point: nothing freezes a session that is closing.
+  if (handsOff(previous)) return rejected({ kind: 'changed', revision: previous.revision })
   return decideManagement(previous, command, reads)
 }
 
@@ -917,7 +904,7 @@ function decideCommand(
     case 'receive':
       return decideReceive(previous, command, reads)
     case 'finishRun':
-      return decideFinishRun(previous, command)
+      return decideFinishRun(previous, command, reads)
     case 'change':
       return decideDeclarationChange(previous, command, reads)
     case 'claim':

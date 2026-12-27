@@ -92,6 +92,7 @@ describe('a session as usage consumer scopes (C20)', () => {
           { owner: owners.compaction, works: [taskWork('compaction/k1')], session: 's-1' },
           ...SESSION_WORK,
         ],
+        current: { owner: owners.agent, works: ['exec-1', 'exec-2'], session: 's-1' },
       },
     })
     expect(h.asked).toEqual([
@@ -99,7 +100,7 @@ describe('a session as usage consumer scopes (C20)', () => {
         principal: 'reader',
         tenant,
         session: 's-1',
-        kinds: ['run.started', 'message.compaction', 'session.child-recorded'],
+        kinds: ['run.started', 'message.compaction', 'session.child-recorded', 'session.opened'],
         from: null,
         direction: 'forward',
         pageBytes: 4096,
@@ -137,10 +138,24 @@ describe('a session as usage consumer scopes (C20)', () => {
       ok: {
         kind: 'found',
         consumers: [{ owner: owners.agent, works: ['exec-1'], session: 's-1' }, ...SESSION_WORK],
+        current: { owner: owners.agent, works: ['exec-1'], session: 's-1' },
       },
     })
     expect(await resolve(history([page([], null)]).face)).toEqual({
-      ok: { kind: 'found', consumers: [...SESSION_WORK] },
+      ok: { kind: 'found', consumers: [...SESSION_WORK], current: null },
+    })
+  })
+
+  it('has as its current scope the executions since its context last began anew, and none before the first of them', async () => {
+    const opened = entry('session.opened', { ordinal: 2 })
+    const before = [started('exec-1'), opened, started('exec-2'), opened]
+    const agent = (...works: string[]) => ({ owner: owners.agent, works, session: 's-1' })
+    expect(await resolve(history([page(before, null)]).face)).toEqual({
+      ok: { kind: 'found', consumers: [agent('exec-1', 'exec-2'), ...SESSION_WORK], current: null },
+    })
+    const since = [page(before, 'c-1'), page([started('exec-3'), started('exec-4')], null)]
+    expect(await resolve(history(since).face)).toMatchObject({
+      ok: { current: agent('exec-3', 'exec-4') },
     })
   })
 
@@ -221,6 +236,7 @@ describe('a session with the sessions it dispatched', () => {
           ...own('s-3', 'e-3'),
           ...own('s-4', 'e-4'),
         ],
+        current: own('s-1', 'e-1')[0],
       },
     })
   })
@@ -231,7 +247,11 @@ describe('a session with the sessions it dispatched', () => {
       's-2': [started('e-2'), child('s-1')],
     })
     expect(await resolve(h.face)).toEqual({
-      ok: { kind: 'found', consumers: [...own('s-1', 'e-1'), ...own('s-2', 'e-2')] },
+      ok: {
+        kind: 'found',
+        consumers: [...own('s-1', 'e-1'), ...own('s-2', 'e-2')],
+        current: own('s-1', 'e-1')[0],
+      },
     })
     expect(h.read).toEqual(['s-1', 's-2'])
   })
@@ -239,7 +259,7 @@ describe('a session with the sessions it dispatched', () => {
   it('passes over a dispatched session that is gone, and answers unavailable for one it cannot read now', async () => {
     const gone = histories({ 's-1': [started('e-1'), child('s-2')] })
     expect(await resolve(gone.face)).toEqual({
-      ok: { kind: 'found', consumers: own('s-1', 'e-1') },
+      ok: { kind: 'found', consumers: own('s-1', 'e-1'), current: own('s-1', 'e-1')[0] },
     })
     const away = histories({
       's-1': [started('e-1'), child('s-2')],

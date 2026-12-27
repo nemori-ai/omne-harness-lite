@@ -47,12 +47,11 @@ function representationOf(candidate: RequestCandidate) {
 }
 
 export function handoffStandingOf(
-  window: Readonly<{ archive?: string; originChain?: readonly string[]; canHandoff?: boolean }>,
+  window: Readonly<{ archive?: string; canHandoff?: boolean }>,
   asksNothing: boolean,
-): Readonly<{ archive?: string; originChain?: readonly string[]; canHandoff?: boolean }> {
+): Readonly<{ archive?: string; canHandoff?: boolean }> {
   return {
     ...(window.archive === undefined ? {} : { archive: window.archive }),
-    ...(window.originChain === undefined ? {} : { originChain: window.originChain }),
     ...(window.canHandoff === undefined ? {} : { canHandoff: window.canHandoff && !asksNothing }),
   }
 }

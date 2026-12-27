@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { DrbServices } from '@omne-harness/drb-contract'
 import { drbKey, drbPortsKey, type DrbPortsService } from '@omne-harness/drb-cordis-contract/cordis'
 import { scheduleCarriersKey } from '@omne-harness/schedule-cordis-contract/cordis'
-import type { SessionDirectory, WorkPort } from '@omne-harness/session-contract'
+import type { SessionDirectory } from '@omne-harness/session-contract'
 import {
   sessionInputSourcesKey,
   sessionKey,
@@ -71,16 +71,12 @@ function sessionPorts(ctx: Context): SessionSidePorts {
 }
 
 /** Session read the way DRB's consumers port reads it, each service taken at each read. */
-function consumerReads(
-  ctx: Context,
-  system: unknown,
-): ConsumerReads & Readonly<{ lines: WorkPort }> {
+function consumerReads(ctx: Context, system: unknown): ConsumerReads {
   const reader = ctx.intercept(sessionKey, { caller: 'reader' })
   const ports = sessionPorts(ctx)
   return {
     system,
     session: sessionSide(ports, answerDrbConsumers(ctx, ports)),
-    lines: workPortOf(ctx, system),
     targets: drbTargets(ctx),
     workspaces: () => workspaceTargets(ctx),
     directory: () =>
@@ -141,11 +137,12 @@ export const drbSessionRow = defineRow({
         personCallReceiver(arrivals),
       ),
     )
-    const reads = consumerReads(ctx, ctx.get(DRB_PRINCIPAL_KEY) as unknown)
+    const system = ctx.get(DRB_PRINCIPAL_KEY) as unknown
+    const reads = consumerReads(ctx, system)
     const consumers = sessionConsumers(reads)
     followAttached(ctx, reads)
     followReach(ctx, reads, { kind: 'system', component: DRB_COMPONENT })
-    const handoffs = drbHandoffs(reads.lines)
+    const handoffs = drbHandoffs(workPortOf(ctx, system))
     ctx.inject([drbPortsKey], child => {
       ;(child.get(drbPortsKey) as DrbPortsService).attach('consumers', consumers)
       ;(child.get(drbPortsKey) as DrbPortsService).attach('programCalls', calls)

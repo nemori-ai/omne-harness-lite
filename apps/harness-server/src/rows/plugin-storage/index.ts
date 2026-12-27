@@ -14,14 +14,12 @@ import {
   type TenantDomainRegistration,
 } from '../governance/tenant-domain-registration-service.ts'
 import { createTenantBindings, type Combination } from '../media-storage-sql/binding.ts'
-import { namedWorkOf, workReadsOf } from '../session-provider/work-port.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { blockFormEntry, sessionBlockFormEntry, valueRead } from './block-form.ts'
 import { declarationFormEntry, pointsPortEntry } from './points.ts'
 import { storagePortEntry } from './port.ts'
 import { notesBoardExemplar } from './exemplar.ts'
 import { pluginDataKey, providePluginData } from './service.ts'
-import { blocksOf, keptKey } from './work-key.ts'
 
 const PARTICIPANTS = [pluginStoreParticipant]
 
@@ -68,9 +66,8 @@ export const pluginStorageRow = defineRow({
       providePluginData(ctx, data)
       const tree = ctx.get(dynamisKey) as DynamisService
       const registry = () => tree.registry()
-      const kept = keptKey(caller => blocksOf(registry(), caller), namedWorkOf(workReadsOf(ctx)))
       tree.put([
-        storagePortEntry(() => data, kept),
+        storagePortEntry(() => data),
         blockFormEntry(valueRead(data)),
         sessionBlockFormEntry(valueRead(data)),
         pointsPortEntry(registry),

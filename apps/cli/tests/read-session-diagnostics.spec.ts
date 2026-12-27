@@ -431,6 +431,21 @@ describe('read-session-diagnostics', () => {
       )
     })
 
+    it('shows a run that handed off as ended so, without a reason, and which session a later run was in', async () => {
+      const cause = { record: null, structured: { kind: 'none' } }
+      const handedOff = run({ run: 'run-1', terminal: { outcome: 'handed-off', cause } })
+      const next = run({ run: 'run-2', segment: 2, terminal: { outcome: 'completed', cause } })
+      const service = await serve(diagnosticsService([page([next, handedOff], null)]))
+      await loginOwningSession(service)
+      const result = await cli([name, '--session', sessionId])
+      const lines = result.stdout.split('\n')
+      expect(lines.filter(line => /^Run|session:|reason:/u.test(line))).toEqual([
+        'Run run-2 (entry interactive, execution exec-1): completed',
+        '  session: 2 of this conversation',
+        'Run run-1 (entry interactive, execution exec-1): handed-off',
+      ])
+    })
+
     it('shows a completed run without a reason line, and a run that has not ended', async () => {
       const completed = run({
         run: 'run-3',
@@ -732,7 +747,7 @@ describe('read-session-diagnostics', () => {
       const result = await cli([name, '--session', sessionId, '--json'])
       expect(result.code).toBe(0)
       const [sent] = reads(service)
-      expect(sent?.path).toBe('/api/session-diagnostics/v3/read-session-diagnostics')
+      expect(sent?.path).toBe('/api/session-diagnostics/v4/read-session-diagnostics')
       expect(sent?.headers['authorization']).toBe(`Bearer ${issuedProof}`)
       expect(sent?.headers['omne-acting-tenant']).toBeUndefined()
       expect(bodyOf(sent)['tenant']).toBe(otherTenantText)

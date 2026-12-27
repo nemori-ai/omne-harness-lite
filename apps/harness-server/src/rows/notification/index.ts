@@ -56,8 +56,7 @@ import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { callOrigin } from '../tool-bindings/live-calls.ts'
 import { bringOfficialSkills } from '../skills/official-skills.ts'
 import { createNotificationAuthority } from './authority.ts'
-import { namedWorkOf, workReadsOf } from '../session-provider/work-port.ts'
-import { referencesOf } from './session-side.ts'
+import { standingByName, standingIn } from '../session-provider/work-port.ts'
 import { subscriptionCreators } from './creators.ts'
 import { createTenantBindings, NOTIFICATION_PARTICIPANTS, type Combination } from './binding.ts'
 import { OWNER_POSTS } from './owner-source.ts'
@@ -145,7 +144,7 @@ export const notificationRow = defineRow({
         }
       }, 'notification.tenant-job')
     })
-    const work = namedWorkOf(workReadsOf(ctx))
+    const standing = standingByName(standingIn(ctx))
     const provider = ctx.plugin(createNotificationLocalPlugin(), {
       policy,
       sql: bindings,
@@ -153,11 +152,10 @@ export const notificationRow = defineRow({
         owns: tenant => held?.owns(tenant) ?? Promise.resolve(false),
         authority: createNotificationAuthority({
           async sessionOfTenant(tenant, session) {
-            const at = await work.lineOf(tenant, session)
-            return at.kind === 'unavailable' ? undefined : at.kind === 'line'
+            const at = await standing(tenant, session)
+            return at.kind === 'unavailable' ? undefined : at.kind === 'work'
           },
         }),
-        references: referencesOf(work),
         creators: subscriptionCreators(callOrigin(ctx)),
         standing: createStandingItemsReader<unknown>({
           scope: () => ctx.get(runtimeContextTenantScopeKey),

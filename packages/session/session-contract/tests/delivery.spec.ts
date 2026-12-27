@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deliveryOf, type SessionFailure } from '@omne-harness/session-contract'
-import { operationId, sessionId } from '@omne-harness/session-contract/testing'
+import { operationId } from '@omne-harness/session-contract/testing'
 
 const read = (failure: SessionFailure) => deliveryOf({ failure })
 
@@ -30,7 +30,6 @@ describe('what the answer to an input means to whoever sent it', () => {
     [{ kind: 'limited', resource: 'pending-inputs', limit: 1 }, 'pending-inputs is full'],
     [{ kind: 'unavailable', owner: 'session', diagnostic: 'not now' }, 'session: not now'],
     [{ kind: 'quarantined', diagnostic: 'set aside' }, 'set aside'],
-    [{ kind: 'continued', successor: sessionId('s-2') }, 'continued'],
     [{ kind: 'stale-advance', current: null }, 'stale-advance'],
     [{ kind: 'not-ready' }, 'not-ready'],
     [{ kind: 'run-active' }, 'run-active'],

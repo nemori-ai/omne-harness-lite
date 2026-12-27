@@ -36,27 +36,36 @@ const failureOf = (dependency: UsageDependency, failure: UsagePortFailure): Usag
     ? { kind: 'denied', dependency }
     : { kind: 'unavailable', dependency, diagnostic: failure.diagnostic }
 
-async function consumerOf<P>(
+type Scoped = Extract<
+  Extract<Awaited<ReturnType<UsageSessionScope<unknown>['resolve']>>, { ok: unknown }>['ok'],
+  { kind: 'found' }
+>
+
+async function scopeOf<P>(
   deps: UsageDeps<P>,
-  input: Access<P> & Readonly<{ scope: UsageQuery['scope'] }>,
-): Promise<Outcome<readonly UsageConsumer[] | null, UsageFailure>> {
-  if (input.scope.kind !== 'session') return succeed(null)
+  { principal, tenant, session }: Access<P> & Readonly<{ session: string }>,
+): Promise<Outcome<Scoped, UsageFailure>> {
   const dependency: UsageDependency = { kind: 'session-scope' }
   const scope = deps.sessionScope()
   if (scope === undefined)
     return fail({ kind: 'unavailable', dependency, diagnostic: 'no session scope is registered' })
   try {
-    const answer = await scope.resolve({
-      principal: input.principal,
-      tenant: input.tenant,
-      session: input.scope.session,
-    })
+    const answer = await scope.resolve({ principal, tenant, session })
     if ('failure' in answer) return fail(failureOf(dependency, answer.failure))
     if (answer.ok.kind === 'absent') return fail({ kind: 'not-found', what: 'session' })
-    return succeed(answer.ok.consumers)
+    return succeed(answer.ok)
   } catch {
     return fail({ kind: 'unavailable', dependency, diagnostic: 'the session scope threw' })
   }
+}
+
+async function consumerOf<P>(
+  deps: UsageDeps<P>,
+  { scope, principal, tenant }: Access<P> & Readonly<{ scope: UsageQuery['scope'] }>,
+): Promise<Outcome<readonly UsageConsumer[] | null, UsageFailure>> {
+  if (scope.kind !== 'session') return succeed(null)
+  const found = await scopeOf(deps, { principal, tenant, session: scope.session })
+  return 'failure' in found ? found : succeed(found.ok.consumers)
 }
 
 function chunks(
@@ -216,13 +225,11 @@ export function createUsage<P>(deps: UsageDeps<P>): Usage<P> {
     },
 
     async occupancy(input) {
-      const consumers = await consumerOf(deps, {
-        ...input,
-        scope: { kind: 'session', session: input.session },
-      })
-      if ('failure' in consumers) return consumers
+      const scope = await scopeOf(deps, input)
+      if ('failure' in scope) return scope
       const { principal, tenant } = input
-      const request = { principal, tenant, range: null, consumers: consumers.ok }
+      const { current } = scope.ok
+      const request = { principal, tenant, range: null, consumers: current ? [current] : [] }
       const known = sourcesOf(deps)
       if ('failure' in known) return known
       const read = await readAll(known.ok, request, limits)

@@ -448,7 +448,7 @@ async function openWorldStage(input: {
       const entries: { kind: string; payload: unknown }[] = []
       let body: object = { session, cursor: null, direction: 'forward', pageBytes: '65536' }
       for (;;) {
-        const r = await api('session/v1', 'read-history', body)
+        const r = await api('session/v2', 'read-history', body)
         const page = r.body as
           | {
               entries?: { kind: string; payload: unknown }[]
@@ -589,7 +589,7 @@ export async function runSingleDraft(input: {
       stage.mustCli('create-session', ['create-session', '--definition', FOREGROUND]),
     ) as { body: { session: string } }
     const session = created.body.session
-    await stage.api('session/v1', 'select-model', {
+    await stage.api('session/v2', 'select-model', {
       session: { sessionId: session },
       controlId: 'sel-high',
       model,
@@ -687,7 +687,7 @@ export async function runSingleWorld(input: {
         stage.mustCli('create-session', ['create-session', '--definition', FOREGROUND]),
       ) as { body: { session: string } }
       const session = created.body.session
-      await stage.api('session/v1', 'select-model', {
+      await stage.api('session/v2', 'select-model', {
         session: { sessionId: session },
         controlId: 'sel-base',
         model,
@@ -815,7 +815,7 @@ export async function runSingleWorld(input: {
         stage.mustCli('create-session', ['create-session', '--definition', FOREGROUND]),
       ) as { body: { session: string } }
       session = created.body.session
-      await stage.api('session/v1', 'select-model', {
+      await stage.api('session/v2', 'select-model', {
         session: { sessionId: session },
         controlId: 'sel-drive',
         model,
@@ -846,7 +846,7 @@ export async function runSingleWorld(input: {
         stage.mustCli('create-session', ['create-session', '--definition', FOREGROUND]),
       ) as { body: { session: string } }
       session = created.body.session
-      await stage.api('session/v1', 'select-model', {
+      await stage.api('session/v2', 'select-model', {
         session: { sessionId: session },
         controlId: 'sel-joint',
         model,

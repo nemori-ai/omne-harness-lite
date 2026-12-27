@@ -302,7 +302,7 @@ describe('session commands', () => {
       const printed = parsed(result.stdout)
       expect(printed).toMatchObject({ result: 'response', outcome: 'succeeded' })
       const sent = service.seen.at(-1)
-      expect(sent?.path).toBe(`/api/session/v1/${name}`)
+      expect(sent?.path).toBe(`/api/session/v2/${name}`)
       expect(sent?.headers['authorization']).toBe(`Bearer ${issuedProof}`)
       expect(JSON.stringify(sent?.body)).not.toContain(issuedProof)
       for (const text of [result.stdout, result.stderr]) expect(text).not.toContain(issuedProof)
@@ -571,7 +571,7 @@ describe('session commands', () => {
     await loginOwningSession(service)
     await cli(['interrupt-input', '--session', sessionId, '--text', 'read this first'])
     const seen = service.seen.at(-1)
-    expect(seen?.path).toBe('/api/session/v1/interrupt-input')
+    expect(seen?.path).toBe('/api/session/v2/interrupt-input')
     const body = seen?.body as { session: string; message: { blocks: { text: string }[] } }
     expect(body.session).toBe(sessionId)
     expect(body.message.blocks.map(block => block.text)).toEqual(['read this first'])
@@ -640,7 +640,7 @@ describe('session commands', () => {
       await loginOwningSession(service)
       const result = await cli([name, '--session', sessionId])
       const request = parsed(result.stdout)['request'] as Record<string, string>
-      expect(service.seen.at(-1)?.path).toBe(`/api/session/v1/${name}`)
+      expect(service.seen.at(-1)?.path).toBe(`/api/session/v2/${name}`)
       expect(service.seen.at(-1)?.body).toEqual({
         tenant: tenantText,
         session: sessionId,
@@ -655,7 +655,7 @@ describe('session commands', () => {
     const service = await serve()
     await loginOwningSession(service)
     await cli(['read-permission-mode', '--session', sessionId])
-    expect(service.seen.at(-1)?.path).toBe('/api/session/v1/read-permission-mode')
+    expect(service.seen.at(-1)?.path).toBe('/api/session/v2/read-permission-mode')
     expect(service.seen.at(-1)?.body).toEqual({ tenant: tenantText, session: sessionId })
     await cli([
       'change-permission-mode',
@@ -666,7 +666,7 @@ describe('session commands', () => {
       '--expected-revision',
       '3',
     ])
-    expect(service.seen.at(-1)?.path).toBe('/api/session/v1/change-permission-mode')
+    expect(service.seen.at(-1)?.path).toBe('/api/session/v2/change-permission-mode')
     expect(service.seen.at(-1)?.body).toEqual({
       tenant: tenantText,
       session: sessionId,
@@ -680,7 +680,7 @@ describe('session commands', () => {
     await loginOwningSession(service)
     const first = await cli(['read-pending', '--session', sessionId])
     expect(first.stderr).toBe('')
-    expect(service.seen.at(-1)?.path).toBe('/api/session/v1/read-pending')
+    expect(service.seen.at(-1)?.path).toBe('/api/session/v2/read-pending')
     expect(service.seen.at(-1)?.body).toEqual({
       tenant: tenantText,
       session: sessionId,
@@ -695,10 +695,10 @@ describe('session commands', () => {
       limit: 3,
     })
     await cli(['read-waiting-calls', '--session', sessionId])
-    expect(service.seen.at(-1)?.path).toBe('/api/session/v1/read-waiting-calls')
+    expect(service.seen.at(-1)?.path).toBe('/api/session/v2/read-waiting-calls')
     expect(service.seen.at(-1)?.body).toEqual({ tenant: tenantText, session: sessionId })
     await cli(['read-input-fate', '--session', sessionId, '--input-id', 'input-1'])
-    expect(service.seen.at(-1)?.path).toBe('/api/session/v1/read-input-fate')
+    expect(service.seen.at(-1)?.path).toBe('/api/session/v2/read-input-fate')
     expect(service.seen.at(-1)?.body).toEqual({
       tenant: tenantText,
       session: sessionId,
@@ -827,7 +827,7 @@ describe('session commands', () => {
     )
     await loginOwningSession(service)
     const result = await cli(['read-model-selection', '--session', sessionId])
-    expect(service.seen.at(-1)?.path).toBe('/api/session/v1/read-model-selection')
+    expect(service.seen.at(-1)?.path).toBe('/api/session/v2/read-model-selection')
     expect(service.seen.at(-1)?.body).toEqual({ tenant: tenantText, session: sessionId })
     expect(parsed(result.stdout)).toMatchObject({
       outcome: 'succeeded',
@@ -854,7 +854,7 @@ describe('session commands', () => {
     })
     await loginOwningSession(service)
     const result = await cli(['read-resource-selection', '--session', sessionId])
-    expect(service.seen.at(-1)?.path).toBe('/api/session/v1/read-resource-selection')
+    expect(service.seen.at(-1)?.path).toBe('/api/session/v2/read-resource-selection')
     expect(service.seen.at(-1)?.body).toEqual({ tenant: tenantText, session: sessionId })
     expect(parsed(result.stdout)).toMatchObject({
       outcome: 'succeeded',
@@ -896,7 +896,7 @@ describe('session commands', () => {
     const service = await serve()
     await loginOwningSession(service)
     await cli(['list-archived-sessions'])
-    expect(service.seen.at(-1)?.path).toBe('/api/session/v1/list-archived-sessions')
+    expect(service.seen.at(-1)?.path).toBe('/api/session/v2/list-archived-sessions')
     expect(service.seen.at(-1)?.body).toEqual({
       tenant: tenantText,
       cursor: null,
@@ -935,7 +935,7 @@ describe('session commands', () => {
     const service = await serve()
     await loginOwningSession(service)
     await cli(['list-sessions'])
-    expect(service.seen.at(-1)?.path).toBe('/api/session/v1/list-sessions')
+    expect(service.seen.at(-1)?.path).toBe('/api/session/v2/list-sessions')
     expect(service.seen.at(-1)?.body).toEqual({ tenant: tenantText, cursor: null })
     const filters = [
       '--relation',
@@ -1132,7 +1132,7 @@ describe('session commands', () => {
     await cli(args, { omneServer: second.origin })
     await cli([...args, '--server', third.origin], { omneServer: second.origin })
     const sessionCalls = (service: FakeService) =>
-      service.seen.filter(seen => seen.path === '/api/session/v1/cancel-run').length
+      service.seen.filter(seen => seen.path === '/api/session/v2/cancel-run').length
     expect([sessionCalls(first), sessionCalls(second), sessionCalls(third)]).toEqual([1, 1, 1])
   })
 })

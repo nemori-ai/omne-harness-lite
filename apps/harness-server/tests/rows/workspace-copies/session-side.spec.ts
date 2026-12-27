@@ -40,13 +40,12 @@ const of = (finished: CopyFinished, isOver = true): LineFinishing => ({
 function world(
   options: Readonly<{
     finishing?: LineFinishing[]
-    line?: 'none' | 'unavailable'
     sent?: WorkSent
     isAway?: boolean
     handedIn?: () => Promise<boolean>
   }>,
 ) {
-  const { finishing = [], line } = options
+  const { finishing = [] } = options
   const seen = {
     passes: [] as string[],
     sent: [] as string[],
@@ -66,12 +65,10 @@ function world(
   const side = createSessionSide({
     copies: () => (options.isAway === true ? undefined : copies),
     lines: {
-      lineOf: async () =>
-        (line === undefined ? { kind: 'line', line: 'ses_1' } : { kind: line }) as never,
       async send(request) {
-        const { message } = request.input('in_1' as never, 'ses_1' as SessionId)
+        const { message } = request.input('in_1' as never)
         seen.sent.push(JSON.stringify(message))
-        return options.sent ?? ({ kind: 'arrived', session: 'ses_1', input: 'in_1' } as never)
+        return options.sent ?? ({ kind: 'arrived', input: 'in_1' } as never)
       },
     },
     replyOf: async () => 'all of it is done',
@@ -179,19 +176,18 @@ it('asks once more by another name when the attempt was called away while this r
   expect(new Set(seen.passes).size).toBe(2)
 })
 
-it('answers that there is no end yet, and lets nothing pass, while the copies or the line cannot be told', async () => {
+it('answers that there is no end yet, and lets nothing pass, while the copies cannot be told', async () => {
   const unavailable: LineFinishing = { kind: 'unavailable', diagnostic: 'no storage' }
-  for (const options of [{ isAway: true }, { line: 'unavailable' }, { finishing: [unavailable] }])
+  for (const options of [{ isAway: true }, { finishing: [unavailable] }])
     expect(await world(options as never).end()).toEqual({ kind: 'invocationUnresolved' })
   const broken = world({})
   expect(await broken.end()).toEqual({ kind: 'invocationUnresolved' })
   expect(broken.seen.warned).toHaveLength(1)
 })
 
-it('asks nothing at the end of a round that failed, or of a session that is of no line', async () => {
+it('asks nothing at the end of a round that failed', async () => {
   const failed = world({})
   expect(await failed.end('p1', 'fail')).toEqual({ kind: 'observed' })
-  expect(await world({ line: 'none' }).end()).toEqual({ kind: 'observed' })
   expect(failed.seen.passes).toEqual([])
 })
 
@@ -203,7 +199,4 @@ it('a step calls away what still waits to land, once for as long as the session 
   await end()
   await step()
   expect(seen.away).toBe(2)
-  const later = world({ line: 'unavailable' })
-  await later.step()
-  expect(later.seen.away).toBe(0)
 })

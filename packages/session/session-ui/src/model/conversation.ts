@@ -1,5 +1,6 @@
 import { saidMentions, type SaidMention } from './said-mentions.ts'
 import {
+  EMPTY_CONTENT,
   terminalOf,
   type Content,
   type HistoryEntry,
@@ -71,7 +72,7 @@ export type Item =
       failedRun: string | null
       run?: string
       failures?: number
-      successor?: string
+      after?: string
     }>
   | CallBlock
   | Readonly<{ kind: 'others-changed'; key: string; files: readonly ToldFile[] }>
@@ -267,13 +268,15 @@ function terminalMarker(entry: HistoryEntry): Item {
 }
 
 type Walk = {
+  readonly segments: Content['segments']
+  segment: number
   readonly results: Map<string, ToolResultView>
-  readonly calls: Map<string, Part>
+  readonly byReference: Map<string, Part>
   readonly references: Map<string, string>
   readonly toolParts: Map<string, Part[]>
   readonly callIds: Set<string>
-  readonly endedCalls: Set<string>
-  readonly openCalls: string[]
+  readonly endedCalls: Set<Part>
+  readonly openCalls: Part[]
   readonly taken: Set<string>
   readonly accepted: Map<string, string>
   readonly saw: Map<string, readonly string[]>
@@ -295,6 +298,13 @@ type Walk = {
 
 const idOf = (message: MessageRead | null): string | null => message?.id ?? null
 
+const called = (walk: Walk, callId: string): string => `${walk.segment}/${callId}`
+
+function enter(walk: Walk, entry: HistoryEntry): void {
+  const next = entry.kind === 'session.opened' ? walk.segment + 1 : walk.segment
+  walk.segment = walk.segments[entry.entryId] ?? next
+}
+
 type Closed = { readonly revision: string; readonly result: { outcome: CallOutcome } }
 
 function settleClosed(entries: readonly HistoryEntry[], closed: readonly Closed[]): void {
@@ -305,10 +315,12 @@ function settleClosed(entries: readonly HistoryEntry[], closed: readonly Closed[
     if (cancelled.has(revision)) result.outcome = 'cancelled'
 }
 
-function walkOf(entries: readonly HistoryEntry[], replies: Content['replies']): Walk {
+function walkOf({ entries, segments, replies }: Content): Walk {
   const walk: Walk = {
+    segments,
+    segment: 1,
     results: new Map(),
-    calls: new Map(),
+    byReference: new Map(),
     references: new Map(),
     toolParts: new Map(),
     callIds: new Set(),
@@ -334,6 +346,7 @@ function walkOf(entries: readonly HistoryEntry[], replies: Content['replies']): 
   const closed: Closed[] = []
   const bound = new Map<string, string>()
   for (const entry of entries) {
+    enter(walk, entry)
     if (entry.kind === 'call.bound') noteBinding(bound, entry.payload)
     const told = toldBy(entry)
     if (told !== null) walk.toldOf.set(told.input, told.changes)
@@ -345,6 +358,7 @@ function walkOf(entries: readonly HistoryEntry[], replies: Content['replies']): 
     noteToolMessage(walk, closed, entry, message)
   }
   settleClosed(entries, closed)
+  walk.segment = 1
   return walk
 }
 
@@ -392,20 +406,20 @@ function noteToolMessage(
     if (part.kind !== 'tool-result') continue
     if (part.result.outcome === 'ended')
       closed.push({ revision: entry.revision, result: part.result as Closed['result'] })
-    if (!walk.results.has(part.callId)) walk.results.set(part.callId, part.result)
+    const call = called(walk, part.callId)
+    if (!walk.results.has(call)) walk.results.set(call, part.result)
   }
 }
 
 function linkCall(walk: Walk, part: Part): Part {
-  if (part.kind !== 'tool-call') return part
-  if (part.callId !== null) {
-    walk.callIds.add(part.callId)
-    walk.openCalls.push(part.callId)
-  }
-  const result = part.callId === null ? null : (walk.results.get(part.callId) ?? null)
-  const reference = part.callId === null ? undefined : walk.references.get(part.callId)
+  if (part.kind !== 'tool-call' || part.callId === null) return part
+  const call = called(walk, part.callId)
+  const result = walk.results.get(call) ?? null
+  const reference = walk.references.get(call)
   const linked = { ...part, result, ...(reference === undefined ? {} : { reference }) }
-  if (part.callId !== null) walk.calls.set(part.callId, linked)
+  walk.callIds.add(call)
+  walk.openCalls.push(linked)
+  if (reference !== undefined) walk.byReference.set(reference, linked)
   return linked
 }
 
@@ -436,7 +450,7 @@ function noteReferences(
     const call = textOf(block['callId'])
     if (id?.endsWith('/result') !== true || call === undefined) continue
     const reference = bound.get(id.slice(0, -'/result'.length))
-    if (reference !== undefined) walk.references.set(call, reference)
+    if (reference !== undefined) walk.references.set(called(walk, call), reference)
   }
 }
 
@@ -541,8 +555,8 @@ const toolItem: ItemFrom = (walk, entry) => {
   const unpaired = (walk.toolParts.get(entry.entryId) ?? []).filter(
     part =>
       part.kind !== 'tool-result' ||
-      !walk.callIds.has(part.callId) ||
-      walk.results.get(part.callId) !== part.result,
+      !walk.callIds.has(called(walk, part.callId)) ||
+      walk.results.get(called(walk, part.callId)) !== part.result,
   )
   if (unpaired.length === 0) return null
   return { kind: 'message', key: entry.entryId, role: 'tool', parts: unpaired, live: false }
@@ -574,8 +588,7 @@ const outcomeItem: ItemFrom = (walk, entry) => {
   const call = isRecord(entry.payload) ? callOfOutcome(entry.payload['source']) : undefined
   const message = messageOf(entry)
   if (call === undefined || message === null) return null
-  const found = [...walk.references].find(([, reference]) => reference === call)
-  const original = found === undefined ? undefined : walk.calls.get(found[0])
+  const original = walk.byReference.get(call)
   if (original?.kind !== 'tool-call') return null
   const key = entry.entryId
   const { outcome, parts } = outcomeOf(message, key)
@@ -627,20 +640,19 @@ const adoptionNoteItem: ItemFrom = (walk, entry) => {
   return { kind: 'marker', key: entry.entryId, label, failedRun: null }
 }
 
-const handedOffItem: ItemFrom = (walk, entry) => {
-  const successor = isRecord(entry.payload) ? textOf(entry.payload['successor']) : undefined
-  if (successor === undefined) return unknownItem(walk, entry)
+const openedItem: ItemFrom = (_walk, entry) => {
+  const after = isRecord(entry.payload) ? textOf(entry.payload['after']) : undefined
   return {
     kind: 'marker',
     key: entry.entryId,
-    label: '前面的对话已交接到新会话',
+    label: '前面的内容已经交接，上下文还在，接着说就行',
     failedRun: null,
-    successor,
+    ...(after === undefined ? {} : { after }),
   }
 }
 
 const terminalItem: ItemFrom = (walk, entry) => {
-  for (const callId of walk.openCalls.splice(0)) walk.endedCalls.add(callId)
+  for (const call of walk.openCalls.splice(0)) walk.endedCalls.add(call)
   walk.runOpen = false
   walk.runSeen = true
   return terminalMarker(entry)
@@ -671,7 +683,8 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['run.terminal', terminalItem],
   ['session.command-recorded', commandItem],
   ['session.frozen', frozenItem],
-  ['session.handed-off', handedOffItem],
+  ['session.handed-off', () => null],
+  ['session.opened', openedItem],
   ['session.adoption-noted', adoptionNoteItem],
   ['session.workspace-changed', workspaceItem],
   ['intake.routed', (walk, entry) => callPiece(entry, walk.heads, walk.headed)],
@@ -700,16 +713,12 @@ const ended = (part: Part): Part => (part.kind === 'tool-call' ? { ...part, ende
 const timed = (item: Item, { at }: HistoryEntry): Item =>
   item.kind === 'message' && at !== undefined ? { ...item, time: at } : item
 
-function walked(
-  entries: readonly HistoryEntry[],
-  runActive: boolean,
-  kept: readonly Kept[] = [],
-  replies: Content['replies'] = {},
-): Readonly<{ walk: Walk; items: Item[] }> {
-  const walk = walkOf(entries, replies)
+function walked(content: Content, runActive: boolean): Readonly<{ walk: Walk; items: Item[] }> {
+  const walk = walkOf(content)
   const items: Item[] = []
-  let left = kept
-  for (const entry of entries) {
+  let left = content.kept
+  for (const entry of content.entries) {
+    enter(walk, entry)
     if (entry.kind === 'run.terminal') {
       const before = left.filter(each => compareDecimal(each.anchor, entry.revision) < 0)
       left = left.filter(each => !before.includes(each))
@@ -728,7 +737,7 @@ function walked(
 }
 
 export function inLine(entries: readonly HistoryEntry[], runActive: boolean): InLine {
-  const lined = walked(entries, runActive).walk.inLine
+  const lined = walked({ ...EMPTY_CONTENT, entries }, runActive).walk.inLine
   const users = entries.filter(entry => entry.kind === 'message.user')
   return position => {
     const message = users.findLast(entry => compareDecimal(entry.entryId, position) < 0)
@@ -746,7 +755,7 @@ export function movedSince(entries: readonly HistoryEntry[]): (position: string)
 }
 
 export function conversationItems(content: Content, runActive: boolean): readonly Item[] {
-  const { walk, items } = walked(content.entries, runActive, content.kept, content.replies)
+  const { walk, items } = walked(content, runActive)
   if (content.live !== null)
     items.push({
       kind: 'message',
@@ -759,12 +768,12 @@ export function conversationItems(content: Content, runActive: boolean): readonl
   return items.map(item => endCalls(item, walk.endedCalls, runActive))
 }
 
-function endCalls(item: Item, ended: ReadonlySet<string>, runActive: boolean): Item {
+function endCalls(item: Item, ended: ReadonlySet<Part>, runActive: boolean): Item {
   if (item.kind !== 'message' && item.kind !== 'note') return item
   let changed = false
   const parts = item.parts.map(part => {
     if (part.kind !== 'tool-call' || part.result !== null || part.ended) return part
-    if (!runActive || (part.callId !== null && ended.has(part.callId))) {
+    if (!runActive || ended.has(part)) {
       changed = true
       return { ...part, ended: true }
     }

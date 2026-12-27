@@ -200,7 +200,7 @@ export const SESSION_POLICY = Object.freeze({
     deny(OUTSIDE_MATRIX),
   ),
   retryRun: row(
-    member('与 `cancelRun` 相同：SW:265 J-SW06，`session/v1` 的 `retry-run`，SS:588'),
+    member('与 `cancelRun` 相同：SW:265 J-SW06，`session/v2` 的 `retry-run`，SS:588'),
     member('与 `cancelRun` 相同：SS:588，DA4 §4.1'),
     deny(OUTSIDE_MATRIX),
   ),
@@ -225,34 +225,34 @@ export const SESSION_POLICY = Object.freeze({
   ),
   readWork: row(
     member(
-      '`session/v1` 的 `read-permission-mode` 与 `change-permission-mode`：本人读本会话的当前模式与权限修订，packages/session/SPEC.md「协议、接入与界面」',
+      '`session/v2` 的 `read-permission-mode` 与 `change-permission-mode`：本人读本会话的当前模式与权限修订，packages/session/SPEC.md「协议、接入与界面」',
     ),
     member('SS:552，DA4 §4.1'),
     deny(NO_SYSTEM_READ),
   ),
   readCurrentScope: row(deny(NO_SOURCE), member('SS:95，当前作用域窄读'), deny(NO_SYSTEM_READ)),
   readWaiting: row(
-    member('`session/v1` 的 `read-waiting`，packages/session/SPEC.md「等人」'),
+    member('`session/v2` 的 `read-waiting`，packages/session/SPEC.md「等人」'),
     deny(NO_SOURCE),
     deny(NO_SYSTEM_READ),
   ),
   readPending: row(
-    member('`session/v1` 的 `read-pending`，packages/session/SPEC.md「读取与投影」'),
+    member('`session/v2` 的 `read-pending`，packages/session/SPEC.md「读取与投影」'),
     deny(NO_SOURCE),
     deny(NO_SYSTEM_READ),
   ),
   readWaitingCalls: row(
-    member('`session/v1` 的 `read-waiting-calls`，packages/session/SPEC.md「读取与投影」'),
+    member('`session/v2` 的 `read-waiting-calls`，packages/session/SPEC.md「读取与投影」'),
     deny(NO_SOURCE),
     deny(NO_SYSTEM_READ),
   ),
   readInputFate: row(
-    member('`session/v1` 的 `read-input-fate`，packages/session/SPEC.md「读取与投影」，SE-33'),
+    member('`session/v2` 的 `read-input-fate`，packages/session/SPEC.md「读取与投影」，SE-33'),
     deny(NO_SOURCE),
     matrix('input-fate', SYSTEM_PARTS),
   ),
   readBackgroundCalls: row(
-    member('`session/v1` 的 `list-background-calls`，packages/session/SPEC.md「协议、接入与界面」'),
+    member('`session/v2` 的 `list-background-calls`，packages/session/SPEC.md「协议、接入与界面」'),
     member('BkgToolCalls 的绑定读本会话的后台调用，#1329 C23'),
     deny(NO_SYSTEM_READ),
   ),

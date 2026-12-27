@@ -188,7 +188,7 @@ export async function openStage(
         const entries: Entry[] = []
         let body: object = { session: of, cursor: null, direction: 'forward', pageBytes: '65536' }
         for (;;) {
-          const page = (await call('session/v1', 'read-history', body)).body as {
+          const page = (await call('session/v2', 'read-history', body)).body as {
             entries: Entry[]
             exhausted: boolean
             next: unknown

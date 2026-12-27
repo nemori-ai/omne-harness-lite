@@ -25,18 +25,21 @@ function told(
   work: object = {},
   closed: unknown = CLOSED,
 ) {
-  const lines: string[] = []
+  const asked = { of: [] as string[], tools: [] as unknown[] }
   const answer =
     standing === 'unavailable' ? { kind: 'unavailable' } : { kind: 'read', value: standing }
-  const service = { of: async (_: string, line: string) => (lines.push(line), answer) }
+  const service = { of: async (_: string, session: string) => (asked.of.push(session), answer) }
   const ctx = {
     get: (key: unknown) => (key === goalStandingKey && standing !== 'absent' ? service : undefined),
   } as unknown as Context
   const block = goalBlock(ctx, {
-    closedBy: async () => (closed === 'unreadable' ? undefined : closed) as never,
+    async closedBy(_ctx, _access, residents) {
+      asked.tools.push(residents)
+      return (closed === 'unreadable' ? undefined : closed) as never
+    },
   })
-  const snapshot = { residents: [], creation: { purpose: null }, line: 'line-1', ...work } as never
-  return Promise.resolve(block.read(access, snapshot)).then(value => ({ value, lines }))
+  const snapshot = { residents: [], creation: { purpose: null }, ...work } as never
+  return Promise.resolve(block.read(access, snapshot)).then(value => ({ value, ...asked }))
 }
 
 it('is told to a session with a goal, one that examines, and one made to examine; no other has the block', async () => {
@@ -56,10 +59,12 @@ it('is not known, rather than left out, while goals, the tools of the session or
   expect((await told(has, {}, 'unreadable')).value).toBeUndefined()
 })
 
-it('is of the line of work, whichever session goes on with it', async () => {
+it('is judged by the tools the session keeps', async () => {
   const has = { examines: false, has: true }
-  expect((await told(has)).lines).toEqual(['line-1'])
-  expect((await told(has, { line: undefined })).lines).toEqual(['session-1'])
+  expect(await told(has, { residents: ['Goal'] })).toMatchObject({
+    of: ['session-1'],
+    tools: [['Goal']],
+  })
 })
 
 type Supplied = Readonly<{ supply(asked: object): unknown }>

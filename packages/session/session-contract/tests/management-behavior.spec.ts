@@ -569,7 +569,7 @@ describe('management and derived history behavior', () => {
       }),
       'cancel',
     )
-    await s.start('successor')
+    await s.successor()
     expect(judgeCompletion(await s.read(), run.execution.execution).kind).toBe('cancelled')
     expect(judgeCompletion(await s.read(), 'never-bound').kind).toBe('allowed')
   })

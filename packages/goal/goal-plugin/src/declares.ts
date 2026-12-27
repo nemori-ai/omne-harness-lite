@@ -15,7 +15,6 @@ export const goalDeclares = {
       export: 'goalToolModule',
       capabilities: [],
       construction: { resultMaxBytes: 1_048_576 },
-      forTheWork: true,
     },
   ],
   modelConsumers: [

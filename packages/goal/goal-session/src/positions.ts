@@ -3,7 +3,7 @@ import type { SessionId } from '@omne-harness/session-contract'
 /** The place before the first entry of a session: every entry comes after it. */
 const BEFORE_ALL = '0'
 
-/** A place in the history of a line of work: an entry of one of its sessions, or null before the first entry of that session. */
+/** A place in the history of a session: one of its entries, or null before the first one. */
 export type Position = Readonly<{ session: SessionId; entry: string | null }>
 
 /** A place as goals keep it. Only here it is put together and taken apart. */

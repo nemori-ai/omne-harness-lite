@@ -4,6 +4,7 @@ import {
   openCompactionCalls,
 } from './compaction-calls.ts'
 import {
+  inSegment,
   isAcceptedInputRecord,
   requiredWorkEntries,
   settledInBackground,
@@ -48,13 +49,17 @@ export function writeCompactionIndex(
   )
   if (previous !== null && (old === undefined || big(old['covered']) !== BigInt(previous.revision)))
     throw new Error('the compaction index does not cover the previous log revision')
-  const origin = originOf(port, { tenant, session }, old, entries)
+  let origin = originOf(port, { tenant, session }, old, entries)
   let lastUser =
     old?.['last_user'] === undefined || old['last_user'] === null ? null : text(old['last_user'])
   for (const [index, entry] of entries.entries()) {
     indexCompactionCall(port, { tenant, session }, entry)
     const body = plainOf(entry.payload) as Record<string, unknown> | null
     if (body === null) throw new Error('the indexed entry has no payload')
+    if (entry.kind === 'session.opened') {
+      origin = entry.id
+      lastUser = null
+    }
     if (entry.kind.startsWith('message.') && !isAcceptedInputRecord(entries, index)) {
       const message = body['message'] as Message
       if (message.role === 'user') lastUser = entry.id
@@ -92,25 +97,30 @@ export function writeCompactionIndex(
       )
     }
   }
+  // What an earlier session left open is not in the context of this one: nothing here protects it.
   const open = new Set<string>(requiredWorkEntries(snapshot))
+  const protect = (entry: string): void => {
+    if (inSegment(snapshot, entry)) open.add(entry)
+  }
   for (const id of new Set([...snapshot.pending, ...(snapshot.taken ?? [])])) {
     const row = oneRow(
       port,
       'SELECT entry FROM sl_compaction_input WHERE tenant = ? AND session = ? AND input = ? LIMIT 1',
       [...scope, id],
     )
-    if (row !== undefined) open.add(text(row['entry']))
+    if (row !== undefined) protect(text(row['entry']))
   }
   // The outcome of a backgrounded call comes in as an input: once Session settles the call, the
   // results the index still counts never pair with it, so it protects nothing and its row closes.
   for (const call of openCompactionCalls(port, { tenant, session }))
     if (settledInBackground(snapshot, call.consumption as ConsumptionId))
       closeCompactionCall(port, { tenant, session }, call.consumption)
-    else for (const entry of call.entries) open.add(entry)
+    else call.entries.forEach(protect)
   port.execute(
     `INSERT INTO sl_compaction_head (tenant, session, covered, origin, protection, last_user)
     VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (tenant, session) DO UPDATE SET
-    covered = excluded.covered, protection = excluded.protection, last_user = excluded.last_user`,
+    covered = excluded.covered, origin = excluded.origin, protection = excluded.protection,
+    last_user = excluded.last_user`,
     [...scope, BigInt(snapshot.revision), origin, JSON.stringify([...open]), lastUser],
   )
 }

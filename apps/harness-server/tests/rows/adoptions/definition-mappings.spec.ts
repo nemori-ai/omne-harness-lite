@@ -92,6 +92,8 @@ describe('mappedDefinitionFor', () => {
     expect(await mappedDefinitionFor(absent, asker, 'missing')).toBeUndefined()
     const unread = answering({ kind: 'unavailable', diagnostic: 'the layer is down' })
     expect(await mappedDefinitionFor(unread, asker, 'alpha')).toBe('unavailable')
+    expect(await startableDefinitionFor(absent, asker, 'missing')).toBeUndefined()
+    expect(await startableDefinitionFor(unread, asker, 'alpha')).toBe('unavailable')
   })
 
   test('an initial model selection is passed on when the entry has one', async () => {

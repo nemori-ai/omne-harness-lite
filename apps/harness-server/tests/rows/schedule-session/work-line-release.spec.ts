@@ -17,7 +17,6 @@ import {
   type ScriptedToolCall,
 } from '../../support/release-tree.ts'
 import { DRAFT, WRITE } from '../goal/journey.ts'
-import { FILED, misfiled } from '../../support/session-columns.ts'
 
 const BATON = 'OMNE_CONTINUITY_BATON_V1'
 const PADDING = 'memo '.repeat(8_000)
@@ -65,7 +64,7 @@ function saying(asked: Asked, text: string, calls: readonly ScriptedToolCall[]) 
   }
 }
 
-/** The agent makes a schedule for its own session and fills its context until the session hands off; the successor pauses that schedule; the round of the Job does the work. */
+/** The agent makes a schedule for its own session and fills its context until it hands off; then it pauses that schedule; the round of the Job does the work. */
 function agentScript(): GatewayScript {
   let made = ''
   let steps = 0
@@ -95,14 +94,17 @@ function succeeded(run: CliRun): Record<string, unknown> {
 }
 const count = (entries: readonly Entry[], kind: string) =>
   entries.filter(entry => entry.kind === kind).length
-const quiet = (entries: readonly Entry[]) =>
-  count(entries, 'run.started') > 0 &&
-  count(entries, 'run.started') === count(entries, 'run.terminal')
-const settled = (tree: ReleaseTree, session: string) =>
-  pollUntil(`${session} to be quiet`, () => historyOf(tree, session), quiet)
+const settled = (tree: ReleaseTree, session: string, runs: number) =>
+  pollUntil(
+    `${String(runs)} runs of ${session} to end`,
+    () => historyOf(tree, session),
+    entries =>
+      count(entries, 'run.started') >= runs &&
+      count(entries, 'run.started') === count(entries, 'run.terminal'),
+  )
 
 it(
-  'after a handoff the successor manages the schedule its work made, a Job for the old session runs once in the successor though the old one is archived, and each of the two sessions names that Job',
+  'after a handoff the agent manages the schedule it made before, and a Job for its session runs there once and is found by that session',
   { timeout: 600_000 },
   async () => {
     const options = {
@@ -113,19 +115,8 @@ it(
       unacknowledgedResults: 8,
     }
     await onReleaseTree(options, async tree => {
-      const origin = await tree.startSession(`Keep the monthly report going. ${PADDING}`)
-      const sessions = async () =>
-        succeeded(await tree.cli(['list-sessions']))['sessions'] as {
-          session: string
-          origin?: string | null
-        }[]
-      const successor = await pollUntil(
-        'the session to hand off',
-        async () => (await sessions()).find(item => item.origin === origin)?.session ?? '',
-        found => found !== '',
-      )
-      await settled(tree, origin)
-      const next = await settled(tree, successor)
+      const session = await tree.startSession(`Keep the monthly report going. ${PADDING}`)
+      const next = await settled(tree, session, 2)
       const listed = succeeded(await tree.cli(['schedule', 'list']))
       const [schedule] = listed['items'] as { schedule: string; label: string }[]
       const shown = succeeded(
@@ -136,10 +127,11 @@ it(
         'paused',
       ])
 
-      expect('ok' in (await tree.archive(origin))).toBe(true)
       const file = join(dirname(tree.home), 'work.json')
-      const session = { mode: 'existing', sessionRef: origin }
-      writeFileSync(file, JSON.stringify({ ...WORK, session }))
+      writeFileSync(
+        file,
+        JSON.stringify({ ...WORK, session: { mode: 'existing', sessionRef: session } }),
+      )
       const started = succeeded(
         await tree.cli(['schedule', 'start-job', '--work-file', file, '--start-id', 'after']),
       )
@@ -150,18 +142,14 @@ it(
         read => read['state'] === 'concluded',
       )
       expect([done['outcome'], done['reason']]).toEqual(['succeeded', null])
-      expect(done['where']).toMatchObject({ session: successor, account: { outcome: 'achieved' } })
-      const after = await settled(tree, successor)
-      expect(count(after, 'run.started')).toBe(2)
-      expect(count(await historyOf(tree, origin), 'run.started')).toBe(1)
-      const runs = after.filter(entry => entry.kind === 'run.started')
-      expect(done['where']).toMatchObject({ account: { run: runs.at(-1)?.payload['run'] } })
-
-      for (const named of [origin, successor]) {
-        const jobs = succeeded(await tree.cli(['schedule', 'session-jobs', '--session', named]))
-        expect((jobs['items'] as { job: string }[]).map(item => item.job)).toEqual([job])
-      }
-      expect(misfiled(tree.storageRoot, { origin, successor })).toEqual(FILED)
+      const runs = (await settled(tree, session, 3)).filter(entry => entry.kind === 'run.started')
+      expect(runs).toHaveLength(3)
+      expect(done['where']).toMatchObject({
+        session,
+        account: { outcome: 'achieved', run: runs.at(-1)?.payload['run'] },
+      })
+      const jobs = succeeded(await tree.cli(['schedule', 'session-jobs', '--session', session]))
+      expect((jobs['items'] as { job: string }[]).map(item => item.job)).toEqual([job])
     })
   },
 )

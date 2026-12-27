@@ -13,23 +13,21 @@ import type {
 export type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 export type Called<T> = Readonly<{ ok: T }> | Readonly<{ failure: SessionFailure }> | 'unknown'
 type At = Readonly<{ tenant: TenantId; session: SessionId }>
-/** The part a session had in the work. `closed`: it handed the work on, and what came after that is not read. */
-type Part = At & Readonly<{ closed: boolean }>
 
 /** What a goal asks of Session. Its reminders go out as the system principal of goals; a history is read as the session itself. */
 export type SessionCalls = Readonly<{
-  lines: Pick<WorkPort, 'standing' | 'send'>
+  work: Pick<WorkPort, 'standing' | 'send'>
   /** The latest entry of the session's history, or null when it has none yet. Read as the session itself. */
   head(input: At): Promise<PortRead<string | null>>
   drives(input: At & Readonly<{ work: WorkSnapshot }>): Promise<PortRead<boolean>>
-  /** The input that opened the latest round: its words, its place in the history, and the entry the round began with. Null when the history shows none. */
+  /** The input that opened this round: its words and its place in the history. A round that goes on with one that handed off is about the input of that one. Null when the history shows none. */
   opened(
-    input: Part,
-  ): Promise<PortRead<Readonly<{ since: string; text: string; run: string }> | null>>
-  firstRun(input: At): Promise<PortRead<string | null>>
-  asked(input: Part): Promise<PortRead<Readonly<{ at: string; text: string }> | null>>
+    input: At & Readonly<{ run: string }>,
+  ): Promise<PortRead<Readonly<{ since: string; text: string }> | null>>
+  begins(input: At): Promise<PortRead<boolean>>
+  asked(input: At): Promise<PortRead<Readonly<{ at: string; text: string }> | null>>
   where(input: At & Readonly<{ work: WorkSnapshot }>): Promise<PortRead<string | null>>
-  /** One page of the tool results of the session after an entry, oldest first, with the entry it handed the work on by; `after` null reads from its beginning; `next` null: the end. */
+  /** One page of the tool results of the session after an entry, oldest first, with the entries its segments began with; `after` null reads from its beginning. */
   resultsAfter(
     input: At & Readonly<{ after: string | null; cursor: string | null }>,
   ): Promise<PortRead<HistoryResults>>
@@ -52,4 +50,9 @@ export type ExaminerCalls = Readonly<{
   archive(input: At & Readonly<{ operation: SessionOperationId }>): Promise<void>
   reminderWith(input: At & Readonly<{ line: string }>): Promise<PortRead<string | null>>
 }>
-export type HistoryResults = Readonly<{ entries: readonly unknown[]; next: string | null }>
+/** `next` null: the end. `segment`: the one the first entry of the page was written in. */
+export type HistoryResults = Readonly<{
+  entries: readonly unknown[]
+  next: string | null
+  segment: number
+}>

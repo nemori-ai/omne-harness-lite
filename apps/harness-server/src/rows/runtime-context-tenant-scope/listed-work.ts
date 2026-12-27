@@ -12,7 +12,6 @@ import {
 import { failureWords } from '@omne-harness/operation-result'
 import { listingOf } from '../../entry/official-listing.ts'
 import { tenantScopePrincipalsKey } from '../../entry/tenant-scope-principals.ts'
-import { workReadsOf } from '../session-provider/work-port.ts'
 
 const NOT_LISTED: WorkListed = { kind: 'not-listed' }
 
@@ -57,11 +56,7 @@ export function listedWorkIn(ctx: Context): ListedWorkReads {
       unavailable(String(error)),
     )
     if (lists.kind !== 'read') return lists
-    if (lists.items.size === 0) return NOT_LISTED
-    const voice = await workReadsOf(ctx).voiceOf({ tenant, session })
-    if (voice.kind === 'moved') return NOT_LISTED
-    if (voice.kind !== 'acts') return unavailable('whether the work goes on here is not known')
-    const says = lists.items.get(voice.line)
+    const says = lists.items.get(session)
     return says === undefined ? NOT_LISTED : { kind: 'listed', says }
   }
 }

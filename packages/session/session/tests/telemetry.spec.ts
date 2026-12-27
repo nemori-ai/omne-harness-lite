@@ -267,13 +267,18 @@ describe('the round-complete event', () => {
     expect(actingScopeEquals(record.binding.scope, tenantScope(tenant))).toBe(true)
   })
 
-  it('an unknown or absent outcome is `unknown`; an absent run leaves no attempt; no tenant is discarded through the port as invalid', () => {
+  it('each outcome of a Run stays itself, and an unknown or absent one is `unknown`; an absent run leaves no attempt; no tenant is discarded through the port as invalid', () => {
     const { capture, discards, telemetry } = facade()
     telemetry.measure(round({ run: null, outcome: null }))
+    telemetry.measure(round({ run, outcome: 'handed-off' }))
     telemetry.measure(round({ run, outcome: 'something-else' }))
     telemetry.measure(round({ run, outcome: 'completed', tenant: undefined }))
     const events = capture.records().filter(record => record.kind === 'event')
-    expect(events.map(record => record.fields.outcome)).toEqual(['unknown', 'unknown'])
+    expect(events.map(record => record.fields.outcome)).toEqual([
+      'unknown',
+      'handed-off',
+      'unknown',
+    ])
     expect(events[0]?.binding.attempt).toBeUndefined()
     expect(discards).toEqual([['omne.session.round-complete', 'invalid']])
     expect(capture.dropped()).toBe(1)

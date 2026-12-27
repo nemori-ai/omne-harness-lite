@@ -67,6 +67,7 @@ import {
 import {
   decodeDispatchId,
   decodeModelInstanceId,
+  type AssembledModelInput,
   type ModelCallId,
   type ModelOperationId,
   decodeResultVersion,
@@ -979,11 +980,13 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     },
   }
   const assembled: Message[][] = []
+  const preparedInputs: AssembledModelInput[] = []
   class Preparation extends ModelRequestPreparationService<unknown> {
     readonly prepare = (
       input: Parameters<ModelRequestPreparationService<unknown>['prepare']>[0],
     ) => {
       assembled.push([...input.assembled.messages])
+      preparedInputs.push(input.assembled)
       preparationDouble.setPlan(
         {
           tenant: input.tenant,
@@ -1278,6 +1281,8 @@ export async function openLineWorld(options: LineWorldOptions = {}) {
     sessionClock,
     resolved,
     assembled,
+    /** What each request handed to the model holds, with the call it continues. */
+    preparedInputs,
     async close(): Promise<void> {
       for (const fiber of mounted.splice(0).reverse()) {
         try {

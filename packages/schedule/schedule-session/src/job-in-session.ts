@@ -68,6 +68,7 @@ export function acceptanceOf(aims: AimsOfJobs, refusalOf: Refusal) {
 type Abandoned = Readonly<{ kind: 'abandoned' }>
 /** What the facts say of the Job. Abandoned: the session is at rest and nothing will go on with the aim, which did not end. */
 function seen(
+  executionRef: string,
   facts: Facts | 'unknown' | 'no-session',
   begun: boolean,
 ): ScheduleExecutorInspection | Abandoned {
@@ -79,7 +80,7 @@ function seen(
       ? unknown('the session no longer carries the goal this Job set')
       : later('the goal of the Job is not set')
   const { handing, end } = found.aim
-  if (!standing.quiet || handing) return { kind: 'running', executionRef: standing.line }
+  if (!standing.quiet || handing) return { kind: 'running', executionRef }
   return end === null ? { kind: 'abandoned' } : endOf(end)
 }
 
@@ -100,11 +101,12 @@ export function jobInSession(sessions: SessionCalls, aims: AimsOfJobs) {
       : unknown('whether the goal was aborted is not known')
   }
 
-  async function began(tenant: string, line: string, aim: AimNow | null) {
-    const nowhere = { session: line, after: null, run: null }
+  async function began(ids: JobIdentities, aim: AimNow | null) {
+    const nowhere = { since: null, run: null }
     if (aim === null || aim.since === null) return nowhere
-    const read = await sessions.roundAfter({ tenant, ...aim.since }).catch(() => UNAVAILABLE)
-    return read.kind === 'read' ? read.value : nowhere
+    const { after } = aim.since
+    const read = await sessions.roundAfter({ ...at(ids), after }).catch(() => UNAVAILABLE)
+    return read.kind === 'read' ? { since: after, run: read.value } : nowhere
   }
 
   return {
@@ -112,9 +114,9 @@ export function jobInSession(sessions: SessionCalls, aims: AimsOfJobs) {
 
     /** `begun`: an earlier start answered that the aim of the Job was set, so a session without it has lost it. */
     async inspect(ids: JobIdentities, begun: boolean): Promise<ScheduleExecutorInspection> {
-      const first = seen(await factsOf(ids), begun)
+      const first = seen(ids.session, await factsOf(ids), begun)
       if (first.kind !== 'abandoned') return first
-      const again = seen(await factsOf(ids), begun)
+      const again = seen(ids.session, await factsOf(ids), begun)
       return again.kind === 'abandoned' ? aborted(ids) : again
     },
 
@@ -143,10 +145,9 @@ export function jobInSession(sessions: SessionCalls, aims: AimsOfJobs) {
       if (typeof facts === 'string') return null
       const { standing, found } = facts
       const aim = found.kind === 'own' ? found.aim : null
-      const { session, after: since, run } = await began(ids.tenant, standing.line, aim)
       const outcome = aim?.end?.reason ?? null
       const deliverables = aim?.deliverables ?? []
-      return { adopted: standing.adopted, outcome, deliverables, session, since, run }
+      return { adopted: standing.adopted, outcome, deliverables, ...(await began(ids, aim)) }
     },
 
     /** Whether a run of the session is going: asked after the aim was set, to say whether the work has begun. */

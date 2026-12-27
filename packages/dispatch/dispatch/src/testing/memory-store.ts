@@ -2,17 +2,11 @@ import {
   isOpen,
   type Dispatch,
   type DispatchId,
-  type LineRef,
+  type DispatchQuery,
   type SessionRef,
   type TenantId,
 } from '@omne-harness/dispatch-contract'
-import {
-  isUnfinished,
-  type DispatchRows,
-  type DispatchStore,
-  type StoreAnswer,
-  type StoreRead,
-} from '../store.ts'
+import { isUnfinished, type DispatchStore, type StoreAnswer, type StoreRead } from '../store.ts'
 import {
   acceptDispatch,
   applyEvent,
@@ -31,16 +25,15 @@ export function memoryTxn(rows: TenantDispatches): DispatchTxn {
   return {
     dispatch: id => rows.get(id) ?? null,
     ofSession: session => all().find(row => row.session === session) ?? null,
-    openOf: line => all().filter(row => row.line === line && isOpen(row)),
+    openOf: dispatcher => all().filter(row => row.dispatcher === dispatcher && isOpen(row)),
     insert: dispatch => void rows.set(dispatch.id, dispatch),
     replace: dispatch => void rows.set(dispatch.id, dispatch),
   }
 }
 
-export function matches(dispatch: Dispatch, query: DispatchRows): boolean {
+export function matches(dispatch: Dispatch, query: DispatchQuery): boolean {
   const { by, states } = query
   const named = (): boolean => {
-    if ('line' in by) return dispatch.line === by.line
     if ('dispatcher' in by) return dispatch.dispatcher === by.dispatcher
     return by.sessions.includes(dispatch.session)
   }
@@ -104,7 +97,7 @@ export function createMemoryDispatchStore(): MemoryDispatchStore {
     dropCopies: (tenant, command) => commit(tenant, txn => dropCopies(txn, command)),
     dispatch: (tenant, id: DispatchId) => read(tenant, txn => txn.dispatch(id)),
     ofSession: (tenant, session: SessionRef) => read(tenant, txn => txn.ofSession(session)),
-    openOf: (tenant, line: LineRef) => read(tenant, txn => txn.openOf(line).length),
+    openOf: (tenant, dispatcher) => read(tenant, txn => txn.openOf(dispatcher).length),
     list: (tenant, query) =>
       read(tenant, (_txn, rows) => rows.filter(row => matches(row, query)).sort(byTime)),
     unfinished: tenant => read(tenant, (_txn, rows) => rows.filter(isUnfinished).sort(byTime)),

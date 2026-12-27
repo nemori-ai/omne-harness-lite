@@ -2,7 +2,7 @@ import type { MaintenanceGrant, MaintenanceGrantSource } from '@omne-harness/aut
 import { officialGrants } from '../../official-declared.ts'
 import type { SystemPurpose } from './cells.ts'
 
-export const MAINTENANCE_GRANT_REVISION = '15'
+export const MAINTENANCE_GRANT_REVISION = '16'
 
 export const AGENT_HOST_COMPONENT = 'agent-host'
 export const TOOL_RESIDENCY_COMPONENT = 'toolResidencyPrincipal'
@@ -17,7 +17,6 @@ export const WORKSPACE_COMPONENT = 'workspace'
 export const LIVE_COMPONENT = 'live'
 export const BROWSER_COMPONENT = 'browser'
 export const COMPUTER_COMPONENT = 'computer'
-export const SESSION_CONTINUITY_HANDOFF_COMPONENT = 'session-continuity-handoff'
 
 type OwnHolder =
   | typeof AGENT_HOST_COMPONENT
@@ -33,7 +32,6 @@ type OwnHolder =
   | typeof LIVE_COMPONENT
   | typeof BROWSER_COMPONENT
   | typeof COMPUTER_COMPONENT
-  | typeof SESSION_CONTINUITY_HANDOFF_COMPONENT
 
 /** A holder of this release, or a component an official Plugin acts as. */
 export type GrantHolder = string
@@ -69,10 +67,6 @@ const OWN_GRANTS: OwnGrants = Object.freeze({
   [LIVE_COMPONENT]: record(LIVE_COMPONENT, ['session-input']),
   [BROWSER_COMPONENT]: record(BROWSER_COMPONENT, ['session-input', 'session-interrupt']),
   [COMPUTER_COMPONENT]: record(COMPUTER_COMPONENT, ['session-input', 'session-interrupt']),
-  [SESSION_CONTINUITY_HANDOFF_COMPONENT]: record(SESSION_CONTINUITY_HANDOFF_COMPONENT, [
-    'session-create',
-    'session-input',
-  ]),
   [AGENT_HOST_COMPONENT]: record(AGENT_HOST_COMPONENT, [
     'agent-instance-publish',
     'agent-instance-quiesce',
@@ -108,7 +102,6 @@ export const ROW_INSTALLED_GRANTS: ReadonlySet<GrantHolder> = new Set<GrantHolde
   LIVE_COMPONENT,
   BROWSER_COMPONENT,
   COMPUTER_COMPONENT,
-  SESSION_CONTINUITY_HANDOFF_COMPONENT,
 ])
 
 export function releaseMaintenanceGrants(

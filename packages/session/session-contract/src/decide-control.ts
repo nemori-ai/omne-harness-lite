@@ -10,6 +10,7 @@ import type { DecideReads } from './judgments.ts'
 import { decideRetryRun } from './decide-retry.ts'
 import { backgroundRecordOf, withStopReminder } from './background-outcome.ts'
 import { equalValue } from './session-validation.ts'
+import { workOf } from './segment.ts'
 
 const REASON_MAX_CHARS = 500
 
@@ -69,7 +70,8 @@ export function decideCancelRun(
     if (lookup.covered !== snapshot.revision) return unknownLookup('the Run lookup')
     return { kind: 'control-answer', answer: { kind: 'not-found' }, source: snapshot.source }
   }
-  if (lookup.terminal !== null)
+  const wentOn = workOf(snapshot, run) !== run
+  if (lookup.terminal !== null && !wentOn)
     return {
       kind: 'control-answer',
       answer: { kind: 'ended', terminal: lookup.terminal },

@@ -72,6 +72,8 @@ export type FixedValues = Readonly<{
   representations?: readonly unknown[]
   /** The last history row the request was built on, as Request Context counts it. */
   upper?: string
+  /** The epoch of that history. */
+  epoch?: string
 }>
 
 /** A prefix as Request Context records it for a request built on the history up to row 2. */
@@ -89,6 +91,17 @@ export function samplePrefix(target: ContextTarget): ContinuationPrefix {
   return value as unknown as ContinuationPrefix
 }
 
+function historyOf({ upper, epoch }: FixedValues) {
+  if (upper === undefined && epoch === undefined) return {}
+  const seq = upper ?? '2'
+  const history = {
+    epoch: epoch ?? 'epoch:1',
+    upper: { kind: 'entry', seq },
+    prefixDigest: `chain:${seq}`,
+  }
+  return { history }
+}
+
 export function fixedRecord(target: ContextTarget, tag = '1', values: FixedValues = {}) {
   const record: FixedRequestRecord = {
     schema: 'request-context/fixed-request/1',
@@ -96,15 +109,7 @@ export function fixedRecord(target: ContextTarget, tag = '1', values: FixedValue
     candidate: must(decodeCandidateRef(values.candidate ?? `candidate:${tag}`)),
     coverage: {
       ...sampleCoverage(target, tag),
-      ...(values.upper === undefined
-        ? {}
-        : {
-            history: {
-              epoch: 'epoch:1',
-              upper: { kind: 'entry', seq: values.upper },
-              prefixDigest: `chain:${values.upper}`,
-            },
-          }),
+      ...historyOf(values),
       representations: (values.representations ?? []) as Coverage['representations'],
     } as Coverage,
     continuation: values.continuation ?? null,

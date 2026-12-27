@@ -65,7 +65,7 @@ const requested = (name: string, args: string, asked: Asked, session: string): S
     'invalid' in asked
       ? asked
       : {
-          protocol: { name: 'session', major: 1 },
+          protocol: { name: 'session', major: 2 },
           operation: asked.operation,
           fields: { ...target, ...asked.fields },
         }

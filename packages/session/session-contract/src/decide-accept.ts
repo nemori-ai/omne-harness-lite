@@ -1,11 +1,11 @@
-import { acceptedOrdinary } from './accepted-ordinary.ts'
-import { continuedAnswer } from './continued.ts'
+import { acceptedOrdinary, intakePlace } from './accepted-ordinary.ts'
 import { declaredEntries } from './declared-entries.ts'
 import { admitInput, intakeAccessVerdictOf } from './decide-intake.ts'
-import { completeEvidence, entries, invalid, rejected, sessionOrigin } from './decision-support.ts'
+import { entries, invalid, rejected, sessionOrigin } from './decision-support.ts'
+import { completeEvidence } from './identity.ts'
 import { encodeEntry } from './entries.ts'
 import { pendingIntakeCount, type SessionIntakeLimits } from './intake.ts'
-import { routeInput, type DecideReads, type Decision } from './judgments.ts'
+import { routeInput, type DecideReads, type Decision, type EncodedEntry } from './judgments.ts'
 import { loopChoiceProblem, loopSelection } from './loop-selection.ts'
 import type { SessionCommand } from './ports.ts'
 import type { WorkSnapshot } from './values.ts'
@@ -21,8 +21,6 @@ export function decideAccept(
   limits: SessionIntakeLimits,
   reads: DecideReads,
 ): Decision {
-  const along = continuedAnswer(snapshot, command.input, reads)
-  if (along !== null) return along
   const route = routeInput(snapshot, command.input.value)
   switch (route.kind) {
     case 'rejected':
@@ -31,7 +29,7 @@ export function decideAccept(
     case 'business':
       return acceptRouted(command, reads)
     case 'queue':
-      return acceptQueued(snapshot, command, route.destination, { limits, reads })
+      return acceptQueued(snapshot, command, { limits, reads })
   }
 }
 
@@ -74,7 +72,6 @@ function acceptRouted(command: AcceptCommand, reads: DecideReads): Decision {
 function acceptQueued(
   snapshot: WorkSnapshot,
   command: AcceptCommand,
-  destination: Extract<AcceptRoute, { kind: 'queue' }>['destination'],
   { limits, reads }: Readonly<{ limits: SessionIntakeLimits; reads: DecideReads }>,
 ): Decision {
   const { value, reselect } = command.input
@@ -85,24 +82,21 @@ function acceptQueued(
   if ('kind' in admitted) return admitted
   const verdict = intakeAccessVerdictOf(reads)
   if ('kind' in verdict) return verdict
-  const run = snapshot.run.kind === 'active' ? snapshot.run.run : null
-  if (reselect === undefined)
-    return entries(acceptedOrdinary(value, destination, run, admitted.source, verdict))
+  const asked = value.afterRun === true
+  const taken = (waits: boolean) =>
+    acceptedOrdinary(value, intakePlace(snapshot, waits), admitted.source, verdict)
+  if (reselect === undefined) return entries(taken(asked))
   if (admitted.source.entry !== 'login') return invalid('reselect', MEMBER_ONLY)
-  return acceptReselecting(snapshot, command.input.operation, reselect, [
-    value,
-    destination,
-    run,
-    admitted.source,
-    verdict,
-  ])
+  return acceptReselecting(snapshot, command.input.operation, reselect, differs =>
+    taken(asked || differs),
+  )
 }
 
 function acceptReselecting(
   snapshot: WorkSnapshot,
   operation: AcceptCommand['input']['operation'],
   reselect: NonNullable<AcceptCommand['input']['reselect']>,
-  [value, destination, run, source, verdict]: Parameters<typeof acceptedOrdinary>,
+  taken: (differs: boolean) => readonly EncodedEntry[],
 ): Decision {
   const choice = { name: reselect.loop, authorization: reselect.authorization }
   const wrong = loopChoiceProblem(snapshot, choice, { choice: 'reselect', name: 'reselect.loop' })
@@ -112,9 +106,8 @@ function acceptReselecting(
     now.kind === 'named' && now.name === reselect.loop
       ? []
       : declaredEntries(snapshot, operation, { kind: 'loop', ...choice })
-  // A run that started on another loop never takes the input: it waits for that run to end.
-  const started = snapshot.run.kind === 'active' ? snapshot.run.loop : undefined
-  const held = run !== null && !(started?.kind === 'named' && started.name === reselect.loop)
-  const taken = { ...value, stays: true as const, ...(held ? { afterRun: true as const } : {}) }
-  return entries([...reselected, ...acceptedOrdinary(taken, destination, run, source, verdict)])
+  // A run on another loop never takes the input: it waits for that run to end, one that is to go on with the work included.
+  const going = snapshot.run.kind === 'active' ? snapshot.run.loop : snapshot.goingOn?.loop
+  const same = going?.kind === 'named' && going.name === reselect.loop
+  return entries([...reselected, ...taken(!same)])
 }

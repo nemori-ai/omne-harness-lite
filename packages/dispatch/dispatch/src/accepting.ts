@@ -10,7 +10,6 @@ import {
   type CallContext,
   type Dispatch,
   type DispatchRequest,
-  type LineRef,
   type Dispatching,
   type ModelSelection,
   type NamedLoop,
@@ -45,7 +44,6 @@ type Defined =
 const NOT_DEFINED: Defined = { kind: 'none' }
 
 type Judged = Readonly<{
-  line: LineRef
   facts: AcceptFacts
   agent: string
   context: string | null
@@ -180,7 +178,7 @@ async function dispatcherOf(env: Environment, ctx: CallContext, request: Dispatc
   if (row.kind !== 'read') return null
   const dispatcher = row.value
   if (dispatcher === null) return GONE
-  const open = await env.store.openOf(tenant, dispatcher.line)
+  const open = await env.store.openOf(tenant, session)
   if (open.kind !== 'read') return null
   const agent = request.mode === 'workflow' ? dispatcher.agent : (request.agent ?? dispatcher.agent)
   const type = await env.definitions.typeOf(tenant, agent, session)
@@ -240,17 +238,7 @@ async function factsOf(
     definition: definitionFact(request, defined),
   }
   const context = copy.value.kind === 'moment' ? copy.value.moment : null
-  return {
-    line: dispatcher.line,
-    facts,
-    agent,
-    context,
-    loop,
-    model,
-    place: place.value,
-    isolation,
-    defined,
-  }
+  return { facts, agent, context, loop, model, place: place.value, isolation, defined }
 }
 
 const UNSETTLED =
@@ -328,7 +316,7 @@ function candidate(
   env: Environment,
   ctx: CallContext,
   request: DispatchRequest,
-  { agent, line }: Pick<Dispatch, 'agent' | 'line'>,
+  { agent }: Pick<Dispatch, 'agent'>,
 ): Dispatch {
   const id = dispatchIdOf(ctx.tenant, ctx.session, request.call)
   const now = env.clock.now()
@@ -337,7 +325,6 @@ function candidate(
     id,
     tenant: ctx.tenant,
     dispatcher: ctx.session,
-    line,
     call: request.call,
     mode: request.mode,
     agent,

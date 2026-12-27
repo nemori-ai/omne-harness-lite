@@ -1,7 +1,7 @@
 import { it, expect } from 'vitest'
 import { scene, ok, operationId, evidence } from './fixtures/common-journal.ts'
 import { append, askedOf, nextCall, read, takeWrite } from './fixtures/loop-writes.ts'
-import { cancel, freeze } from './fixtures/progression.ts'
+import { accept, cancel, freeze } from './fixtures/progression.ts'
 
 it('an indivisible final batch exceeding capacity leaves neither freeze nor release entries', async () => {
   const s = await scene('capacity-final', { entries: 8, bytes: 4096, capacityBytes: 1024 * 1024 })
@@ -57,6 +57,7 @@ it('oversized required original material fails preparation without releasing its
 })
 it('Session final publication wins before a paused business taken and the old grant is rejected', async () => {
   const s = await scene('session-wins')
+  await accept(s, 'input-2')
   const request = await takeWrite(s, 'paused-taken')
   const pause = s.view.controls.pauseWrite(request, 'appendLoop'),
     write = s.view.loopJournal.appendLoop(request)

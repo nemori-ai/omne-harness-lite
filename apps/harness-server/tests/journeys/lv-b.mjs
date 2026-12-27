@@ -56,7 +56,7 @@ await journey('lv-b', '乙段：live 型号可选；没有通话可开时环换�
     return false
   }
   const selected = async () =>
-    (await d.call('session/v1', 'read-loop-selection', { session: id }, { revision: 9 })).json?.body
+    (await d.call('session/v2', 'read-loop-selection', { session: id }, { revision: 9 })).json?.body
       ?.loop
 
   say('只在这个工作目录里做：记住这个词：海獭。只回答「记住了」。')

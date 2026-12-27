@@ -1,16 +1,13 @@
 import {
   isImpliedKey,
-  lineOfKey,
-  type GoalLineId,
+  sessionOfKey,
   type GoalOutcome,
   type GoalRecord,
 } from '@omne-harness/goal-contract'
-import type { WorkSession } from './lines-port.ts'
 
-/** A goal that settled, in the words of goals: whose it was, which one, how it ended, what it was for, and the session the work was in then. */
+/** A goal that settled, in the words of goals: whose it was, which one, how it ended and what it was for. */
 export type GoalClosure = Readonly<{
-  line: GoalLineId
-  session: WorkSession
+  session: string
   generation: number
   outcome: GoalOutcome
   purpose: string
@@ -41,7 +38,7 @@ export function withClosure(before: GoalRecord | null, next: GoalRecord, at: str
 }
 
 /** The closure a record owes, or null. */
-export function closureOf(record: GoalRecord, session: WorkSession): GoalClosure | null {
+export function closureOf(record: GoalRecord): GoalClosure | null {
   const { closure, state, body } = record
   if (closure === null || state.status !== 'settled') return null
   const { outcome } = state
@@ -50,8 +47,7 @@ export function closureOf(record: GoalRecord, session: WorkSession): GoalClosure
       ? (body.exits.find(entry => entry.id === outcome.exit)?.statement ?? outcome.exit)
       : null
   return {
-    line: lineOfKey(record.session),
-    session,
+    session: sessionOfKey(record.session),
     generation: state.generation,
     outcome,
     purpose: body.purpose,
