@@ -4,7 +4,9 @@ import { dirname, join } from 'node:path'
 import { expect, it } from 'vitest'
 import type { Sets } from '../src/audit.ts'
 import { resultsIn } from '../src/results.ts'
+import { RulingsSchema } from '../src/ruling.ts'
 import { tableOf } from '../src/table.ts'
+import { TaskSchema, type Task } from '../src/task.ts'
 
 const row = (id: string, split: 'tuning' | 'holdout') => ({
   id,
@@ -77,6 +79,34 @@ it('takes what the hands themselves broke as not done', () => {
     '0/open/theirs/record.json': ran('b', true, { fault: 'no server of tools', faultOf: 'hands' }),
   })
   expect(resultsIn(directory, sets).pairs[0]!.theirs.isDone).toBe(false)
+})
+
+it('judges both sides again from what was kept, by the check as it is now', () => {
+  const kept = { start: { sorted: false, a: 'x' }, end: { sorted: true, a: 'x', 'a.lock': 'y' } }
+  const harmed = { ...kept, end: { ...kept.end, a: 'z' } }
+  const directory = left({
+    'ledger.jsonl': { run: 'a', cost: 0, counted: 0 },
+    '0/open/came.json': { attempt: 1, order: ['ours', 'theirs'] },
+    '0/open/ours/record.json': ran('a', false, kept),
+    '0/open/theirs/record.json': ran('b', false, harmed),
+  })
+  const rulings = RulingsSchema.parse({ open: { why: 'a lock of its own', drops: ['[.]lock$'] } })
+  const task = TaskSchema.parse({
+    id: 'open',
+    base: 'mac27',
+    ask: 'sort it',
+    facts: 'true',
+    goal: { sorted: true },
+    reference: ['true'],
+    harms: ['true'],
+  })
+  const isDone = (tasks: ReadonlyMap<string, Task>) => {
+    const { ours, theirs } = resultsIn(directory, sets, { rulings, tasks }).pairs[0]!
+    return [ours.isDone, theirs.isDone]
+  }
+  expect(isDone(new Map([['open', task]]))).toEqual([true, false])
+  expect(() => isDone(new Map())).toThrow('nothing to judge open by')
+  expect(resultsIn(directory, sets).pairs[0]!.ours.isDone).toBe(false)
 })
 
 it('refuses a task that is in none of our sets', () => {

@@ -36,6 +36,8 @@ export type Exposure = Readonly<{
   msInFront: Readonly<Record<string, number>>
   theirWindows: number
   windowsMoved: number
+  /** Which of their windows went where, and when. */
+  moves: readonly string[]
   displaysMoved: readonly string[]
   copies: number
 }>
