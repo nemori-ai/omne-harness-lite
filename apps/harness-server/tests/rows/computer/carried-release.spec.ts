@@ -3,6 +3,7 @@
 // from there: what the new session may do on that permission is what the dispatching one may do itself at that moment.
 import { expect, it } from 'vitest'
 import { onReleaseTree, pollUntil, toolResults, historyOf } from '../../support/release-tree.ts'
+import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
 import { registryAs, settled, settledWhen } from '../dispatch/release-support.ts'
 import { desktop, doingAsTold, open, round } from './support.ts'
 
@@ -83,11 +84,29 @@ it(
 
       // What was allowed for the session rests on the settings of then: the dispatcher itself would be asked again now.
       expect((await round(tree, [open('Paint')], 'allow-always')).results).toHaveLength(1)
-      const asked = { to: named.session, text: opens('Notes'), id: 'once-more' }
-      expect(await registry.dispatching.message(registry.ctx, asked)).toMatchObject({
-        kind: 'done',
-      })
-      expect((await did(named.session, 2)).at(-1), 'the dispatcher may no more').toMatch(NOBODY)
+      let messages = 0
+      const asksAgain = async () => {
+        messages += 1
+        const sent = { to: named.session, text: opens('Notes'), id: `again-${messages}` }
+        expect(await registry.dispatching.message(registry.ctx, sent)).toMatchObject({
+          kind: 'done',
+        })
+        return (await did(named.session, 1 + messages)).at(-1)
+      }
+      expect(await asksAgain(), 'the dispatcher may no more').toMatch(NOBODY)
+
+      await tells(open('Notes'))
+      const card = await pendingCard(tree, parent, 'the card of the dispatcher')
+      await answerCard(tree, card, ['--option', 'allow-session'], 'reply-again')
+      await settledWhen(tree, parent, 'Notes again', ({ results: all }) =>
+        /Lisbon.*Lisbon/su.test(all),
+      )
+      expect(await asksAgain(), 'the dispatcher may again').toContain('Lisbon')
+
+      await round(tree, [open('Notes')], 'deny-always')
+      const never = await asksAgain()
+      expect(never, 'the person said never').toMatch(/a rule or a prohibition does not allow it/u)
+      expect(never).not.toMatch(NOBODY)
     })
     expect(exitCode).toBe(0)
   },
