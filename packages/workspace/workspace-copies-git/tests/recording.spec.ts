@@ -292,3 +292,24 @@ it('a directory in place of a file, and a name written in another case, are foll
   const [name] = recorded.filter(path => path.toLowerCase() === 'name')
   expect(await here.text(checkpoint, name!)).toBe('changed\n')
 })
+
+it.each(['plain', 'working-copy'] as const)(
+  'tells of a name that is only spelled otherwise now, of a file and of a directory: %s',
+  async as => {
+    await shop(here)
+    await put(here.source, { 'README.md': 'read\nme\n', 'Lib/one.ts': 'one\n' })
+    await git(here.source, 'add', '-A')
+    const before = (await here.record(here.source, 'source', as)).checkpoint
+    await rename(join(here.source, 'README.md'), join(here.source, 'Readme.md'))
+    await rename(join(here.source, 'Lib'), join(here.source, 'lib'))
+    const again = { directory: here.source, as, line: 'source', beside: before } as const
+    const { checkpoint, ignoredSince } = done(await here.checkpoints.record(again))
+    expect(ignoredSince).toEqual([])
+    const { changes } = done(await here.checkpoints.compare(before, checkpoint))
+    expect(changes).toMatchObject([
+      { kind: 'renamed', from: 'README.md', path: 'Readme.md' },
+      { kind: 'renamed', from: 'Lib/one.ts', path: 'lib/one.ts' },
+    ])
+    expect(done(await here.checkpoints.record(again)).checkpoint).toBe(checkpoint)
+  },
+)

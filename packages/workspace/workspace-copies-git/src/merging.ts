@@ -155,10 +155,11 @@ export async function merge(
     names?: Readonly<{ left: string; right: string }>
   }>,
 ): Promise<CheckpointMerge> {
-  const { base, left, right, line } = asked
-  await expectKept(repository, [base, left, right])
+  const { line } = asked
+  await expectKept(repository, [asked.base, asked.left, asked.right])
   const given = await judged(repository, asked)
   const of = given.sides
+  const { base, left, right } = given.whole
   const args = ['merge-tree', '--write-tree', '-z', `--merge-base=${of.base}`, of.left, of.right]
   const run = await repository.ask(args)
   if (run.code !== MERGED && run.code !== CLASHED) throw new Error(run.stderr.trim())

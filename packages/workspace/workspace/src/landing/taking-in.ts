@@ -14,6 +14,7 @@ import { recordCopy, type InCopy, type LandingDeps } from './dependencies.ts'
 import { fileWriterIn, type FileCame } from './file-writing.ts'
 import { givingBack } from './given-back.ts'
 import { asideSince } from './put-aside.ts'
+import { respellDirectories } from './respelling.ts'
 import { between, eachContent, stateOf, type FileBetween } from './trees.ts'
 
 const TRIES = 4
@@ -115,6 +116,7 @@ export async function takeIn(
         ] as FileState[],
       }))
     const inTheWay = new Set<RelativePath>()
+    await respellDirectories(contents, inCopy.root, files)
     await eachContent(checkpoints, written, async ({ file }, [from = null, to = null]) => {
       const kind = await came(file, await write({ file, from, to }))
       if (kind === 'elsewhere') inTheWay.add(file.path)
