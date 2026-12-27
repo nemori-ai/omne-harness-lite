@@ -133,18 +133,21 @@ const calledBy =
   }
 const quoted = (text: string) => JSON.stringify(text)
 const TOWARDS = { down: '往下', up: '往上', left: '往左', right: '往右' } as const
+const CLICKS = { 1: '点', 2: '双击', 3: '连点三下' } as const
+const lasting = (seconds: number | undefined) =>
+  seconds === undefined ? '' : `，按住 ${String(seconds)} 秒`
 type Rows = { [K in ActStep['do']]: (step: Extract<ActStep, { do: K }>, called: Called) => string }
 // What is written comes last: only the end of a row may be cut.
 const ROWS: Rows = {
-  click({ on, times, held }, called) {
+  click({ on, times, held, seconds }, called) {
     const with_ = held.length === 0 ? '' : `按住 ${heldOf(held)} `
-    return `${with_}${times === 2 ? '双击' : '点'} ${called(on)}`
+    return `${with_}${CLICKS[times]} ${called(on)}${lasting(seconds)}`
   },
   fill({ on, text, where, finish }, called) {
     const does = `${where === 'all' ? '填' : '接着写'}${finish === 'enter' ? '好再按回车' : ''}`
     return `在 ${called(on)} 里${does}：${quoted(text)}`
   },
-  press: ({ key, held }) => `按 ${heldOf(held)}${key}`,
+  press: ({ key, held, seconds }) => `按 ${heldOf(held)}${key}${lasting(seconds)}`,
   pick: ({ on, option }, called) => `在 ${called(on)} 里选 ${quoted(option)}`,
   set: ({ on, to }, called) =>
     typeof to === 'number'
@@ -156,14 +159,17 @@ const ROWS: Rows = {
     const way = path.map(inShort).join(' → ')
     return on === null ? `走菜单 ${way}` : `在 ${called(on)} 的菜单里选 ${way}`
   },
-  scroll: ({ on, by, pages }, called) =>
+  scroll: ({ on, by, pages, held }, called) =>
     by === 'view' && on !== null
       ? `滚到看得见 ${called(on)}`
-      : `${on === null ? '' : `在 ${called(on)} 里`}${TOWARDS[by as keyof typeof TOWARDS]}滚 ${String(pages)} 页`,
+      : `${on === null ? '' : `在 ${called(on)} 里`}${TOWARDS[by as keyof typeof TOWARDS]}滚 ${String(pages)} 页${held === undefined ? '' : `，按着 ${heldOf(held)}`}`,
   action: ({ on, name }, called) => `对 ${called(on)} 做 ${quoted(name)}`,
   window: ({ to }) => (to === 'minimized' ? '收起窗口' : `把窗口改成 ${to.join(' × ')}`),
   hover: ({ on }, called) => `把 agent 自己的指针停在 ${called(on)} 上`,
-  drag: ({ from, to }, called) => `从 ${called(from)} 拖到 ${called(to)}`,
+  wait: ({ until, text, seconds }) =>
+    `等到${until === 'still' ? '画面静下来' : `${until === 'appears' ? '出现' : '不见了'} ${quoted(text ?? '')}`}，最多 ${String(seconds)} 秒`,
+  drag: ({ from, to, via }, called) =>
+    `从 ${called(from)} 拖到 ${called(to)}${via === undefined ? '' : `，一笔经过 ${String(via.length)} 处`}`,
 }
 const rowOf = (step: ActStep, called: Called): string =>
   (ROWS[step.do] as (step: ActStep, called: Called) => string)(step, called)

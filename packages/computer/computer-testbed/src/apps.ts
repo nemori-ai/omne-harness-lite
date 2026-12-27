@@ -28,6 +28,12 @@ export const BOXES: App = {
   source: 'boxes',
   hidden: false,
 }
+export const CANVAS: App = {
+  name: 'Trial Canvas',
+  bundle: 'test.computer-testbed.canvas',
+  source: 'canvas',
+  hidden: false,
+}
 export const ENGINE: App = {
   name: 'Trial Shell',
   bundle: 'test.computer-testbed.engine',
@@ -42,6 +48,13 @@ export const DESKS: readonly App[] = Array.from({ length: 8 }, (_, at) => ({
   source: 'desk',
   hidden: false,
 }))
+
+export const EAGER: App = {
+  name: 'Trial Eager',
+  bundle: 'test.computer-testbed.eager',
+  source: 'desk',
+  hidden: false,
+}
 
 /** Where `scripts/build.ts` puts it. */
 export const appPath = (app: App): string =>
