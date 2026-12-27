@@ -1,4 +1,5 @@
 // @module-tag slow
+import { UNHURRIED_MS } from '../../support/tools-flow.ts'
 import { describe, expect, it } from 'vitest'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { planner, plannedFollowing, type PlannedCall } from '../../support/planned-model.ts'
@@ -79,69 +80,72 @@ describe('the Usage tool on the release tree', () => {
     'lets the agent of one session read what its own session and another of its tenant used, as the owner reads it, and answers a missing session as not found',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const exitCode = await onReleaseTree({ script: plannedWithUsage }, async tree => {
-        const target = await tree.startSession('PRIVATE-WORDS spend something')
-        await ended(tree, target)
-        const range = ['--since', SINCE, '--before', BEFORE, '--session', target]
-        await pollUntil(
-          'the main dispatch of the other session to settle',
-          () => run(tree, 'list-usage-records', ...range),
-          read =>
-            (read.body?.entries ?? []).some(
-              (entry: any) => entry.consumer.purpose === 'main' && entry.outcome !== 'pending',
-            ),
-        )
-        const summed = await run(
-          tree,
-          'query-usage',
-          ...range,
-          '--zone',
-          'UTC',
-          '--group-by',
-          'model',
-        )
-        expect(summed).toMatchObject({ status: 0, outcome: 'succeeded' })
+      const exitCode = await onReleaseTree(
+        { script: plannedWithUsage, toolsAttemptMs: UNHURRIED_MS },
+        async tree => {
+          const target = await tree.startSession('PRIVATE-WORDS spend something')
+          await ended(tree, target)
+          const range = ['--since', SINCE, '--before', BEFORE, '--session', target]
+          await pollUntil(
+            'the main dispatch of the other session to settle',
+            () => run(tree, 'list-usage-records', ...range),
+            read =>
+              (read.body?.entries ?? []).some(
+                (entry: any) => entry.consumer.purpose === 'main' && entry.outcome !== 'pending',
+              ),
+          )
+          const summed = await run(
+            tree,
+            'query-usage',
+            ...range,
+            '--zone',
+            'UTC',
+            '--group-by',
+            'model',
+          )
+          expect(summed).toMatchObject({ status: 0, outcome: 'succeeded' })
 
-        const created = await run(tree, 'create-session', '--definition', 'coding')
-        expect(created).toMatchObject({ status: 0, outcome: 'succeeded' })
-        const reader = String(created.body.session)
-        const missing = `${target.slice(0, -1)}${target.endsWith('a') ? 'b' : 'a'}`
-        const results = await planner(tree)(
-          reader,
-          [usage('query')],
-          [usage('query', { session: target })],
-          [usage('records', { session: target })],
-          [usage('query', { session: missing })],
-        )
+          const created = await run(tree, 'create-session', '--definition', 'coding')
+          expect(created).toMatchObject({ status: 0, outcome: 'succeeded' })
+          const reader = String(created.body.session)
+          const missing = `${target.slice(0, -1)}${target.endsWith('a') ? 'b' : 'a'}`
+          const results = await planner(tree)(
+            reader,
+            [usage('query')],
+            [usage('query', { session: target })],
+            [usage('records', { session: target })],
+            [usage('query', { session: missing })],
+          )
 
-        const own = answerOf(results, `done Usage query session=${reader}`)
-        expect(own.line).toMatch(/ from=1970-01-01T00:00:00\.000Z to=\d{4}-\d\d-\d\dT[\d:.]+Z$/)
-        expect(own.value.coverage.sources).toEqual(['model', 'tool'])
-        expect(own.value.total.calls).toBeGreaterThan(0)
+          const own = answerOf(results, `done Usage query session=${reader}`)
+          expect(own.line).toMatch(/ from=1970-01-01T00:00:00\.000Z to=\d{4}-\d\d-\d\dT[\d:.]+Z$/)
+          expect(own.value.coverage.sources).toEqual(['model', 'tool'])
+          expect(own.value.total.calls).toBeGreaterThan(0)
 
-        const other = answerOf(results, `done Usage query session=${target}`)
-        for (const measure of ['calls', 'units', 'tokens', 'cost'] as const)
-          expect(other.value.total[measure], measure).toEqual(summed.body.total[measure])
-        expect(other.value.total.tokens['cache-read']).toEqual({
-          known: '500',
-          unknown: 0,
-          provisional: 0,
-        })
-        expect(other.value.groups.map((cell: any) => cell.key)).toEqual(
-          summed.body.groups.map((cell: any) => cell.key),
-        )
+          const other = answerOf(results, `done Usage query session=${target}`)
+          for (const measure of ['calls', 'units', 'tokens', 'cost'] as const)
+            expect(other.value.total[measure], measure).toEqual(summed.body.total[measure])
+          expect(other.value.total.tokens['cache-read']).toEqual({
+            known: '500',
+            unknown: 0,
+            provisional: 0,
+          })
+          expect(other.value.groups.map((cell: any) => cell.key)).toEqual(
+            summed.body.groups.map((cell: any) => cell.key),
+          )
 
-        const records = answerOf(results, `done Usage records session=${target}`)
-        expect(records.line).toMatch(/ entries=[1-9]\d* next=\S+$/)
-        const units = new Set((await everyRecord(tree, range)).map(entry => entry.unit))
-        for (const entry of records.value) expect(units.has(entry.unit), entry.unit).toBe(true)
-        expect(records.value[0]).toMatchObject({ source: 'model', outcome: 'completed' })
-        expect(results).not.toContain('PRIVATE-WORDS')
+          const records = answerOf(results, `done Usage records session=${target}`)
+          expect(records.line).toMatch(/ entries=[1-9]\d* next=\S+$/)
+          const units = new Set((await everyRecord(tree, range)).map(entry => entry.unit))
+          for (const entry of records.value) expect(units.has(entry.unit), entry.unit).toBe(true)
+          expect(records.value[0]).toMatchObject({ source: 'model', outcome: 'completed' })
+          expect(results).not.toContain('PRIVATE-WORDS')
 
-        expect(results).toContain(
-          `session: there is no such session; with Sessions among your tools, list gives them; you gave "${missing}".`,
-        )
-      })
+          expect(results).toContain(
+            `session: there is no such session; with Sessions among your tools, list gives them; you gave "${missing}".`,
+          )
+        },
+      )
       expect(exitCode).toBe(0)
     },
   )
