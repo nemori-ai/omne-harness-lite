@@ -4696,6 +4696,7 @@ export type ChangedBy = Readonly<{
 }> | Readonly<{
     kind: 'agent';
     session: string | null;
+    landedLine?: string;
 }> | Readonly<{
     kind: 'participant';
 }> | Readonly<{
@@ -5354,8 +5355,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:3677b9b9c13d9c1d90f4c8ae0a66d438cfe620e37f72bea98fd23ba1a59c6780";
-export declare const SESSION_RELEASE_DIGEST = "sha256:3677b9b9c13d9c1d90f4c8ae0a66d438cfe620e37f72bea98fd23ba1a59c6780";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:54681ba69da562bafb363a5bf7cb2efbe00121e23c58578a2d918f12b843fdbd";
+export declare const SESSION_RELEASE_DIGEST = "sha256:54681ba69da562bafb363a5bf7cb2efbe00121e23c58578a2d918f12b843fdbd";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
