@@ -17,6 +17,8 @@ import { fileWriterIn, type FileCame } from './file-writing.ts'
 import { givingBack } from './given-back.ts'
 import { asideSince } from './put-aside.ts'
 import { countedWithout } from './merging-sides.ts'
+import { stayingIn } from './removals.ts'
+import { composed } from './rounds.ts'
 import { respellDirectories, respellFiles } from './respelling.ts'
 import { areAmong, between, eachContent, stateOf, type FileBetween } from './trees.ts'
 
@@ -156,7 +158,10 @@ export async function takeIn(
     await lay(target, laid)
   }
 
-  const counted = { base: copy.origin.base, people: taking.base }
+  const stays = [...stayingIn(taking, copy.more)].filter(path => left.has(path))
+  const was = new Map(stays.map(path => [path, null]))
+  const before = await composed({ checkpoints, line }, copy.origin.base, was)
+  const counted = { base: before, people: taking.base }
   const base = await countedWithout({ checkpoints, line }, counted, [...left.keys()])
   const all = await between(checkpoints, taking.left, taking.into)
   const isLeft = areAmong(left.keys())

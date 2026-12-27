@@ -226,13 +226,23 @@ export const RENAMED: Plan = {
   redoes: true,
 }
 
-/** The new name is in the source when it can be written no more, and that is taken out again: the file keeps the first one. */
-export const RENAMED_HALF: Plan = {
-  ...RENAMED,
+/** The new name is in the source when it can be written no more, and that is taken out again and brought in again: out, the file keeps the first one. */
+export const RENAMED_HALF: Plan = { ...RENAMED, races: 0, stops: 0, landings: 3, cannot: 1 }
+
+/** The same with a file that is removed, and a person writes there. */
+export const REMOVED_HALF: Plan = {
+  edits: [
+    { id: 'm1', by: 'person', path: 'p' },
+    { id: 'a1', by: 'a', path: 'q' },
+    { id: 'm2', by: 'person', path: 'p' },
+  ],
+  again: {},
+  undoings: 2,
   races: 0,
   stops: 0,
-  undoings: 1,
-  landings: 3,
+  landings: 5,
+  removes: true,
+  redoes: true,
   cannot: 1,
 }
 
@@ -300,10 +310,13 @@ export const BROKEN = {
     ...RENAMED,
     rules: GOES_FIRST,
   },
-  /** Taken out again halfway, a file goes under its first name as well. */
-  losesBothNames: { ...RENAMED_HALF, keepsFirstName: 'never' },
+  /** Of a landing that is out, what it had not removed yet is removed by the next. */
+  losesBothNames: { ...RENAMED_HALF, removal: 'done although it is out' },
+  removedAfterAll: { ...REMOVED_HALF, removal: 'done although it is out' },
   /** Where somebody wrote at the new name since, it is not seen to have been taken out. */
-  newNameTakenForOld: { ...RENAMED_HALF, keepsFirstName: 'while nobody writes at the new one' },
+  newNameTakenForOld: { ...RENAMED_HALF, removal: 'done where somebody writes at the new name' },
+  /** In again, it is removed whoever wrote there meanwhile. */
+  removedAgainBlindly: { ...REMOVED_HALF, removal: 'done again blindly' },
   /** What only gets another name is taken away under the first one and written anew under the other. */
   respelledLate: { ...RESPELLED, respellsLate: true, rules: GOES_FIRST },
   /** It is taken away though the other one could not be written yet. */

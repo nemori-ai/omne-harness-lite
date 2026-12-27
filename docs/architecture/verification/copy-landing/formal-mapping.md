@@ -105,6 +105,7 @@
 | `copy-landing-redone.tla.ts`         | 退回之后再要回来，期间人与别的副本照样改                                           | 再要回来只带回那次合入的，不盖掉期间写的                                    |
 | `copy-landing-renamed.tla.ts`        | 一份副本把人写的文件改名，人在新名字上插进来写；停、退、再要回来                   | 人写的字每一刻都在源里，在旧处或新处                                        |
 | `copy-landing-renamed-half.tla.ts`   | 改名合到一半写不进了：新处写上了，旧处还没删；然后退回，人在新名字上另写，再合一次 | 旧处留着，人写的字没丢                                                      |
+| `copy-landing-removed-half.tla.ts`   | 删一个文件的合入停在删之前；退回、再要回来，人在那个文件里写，再合                 | 退回了的，那个文件不会因为它少；再要回来的照旧删，人写过的不删              |
 | `copy-landing-respelled.tla.ts`      | 同上，盘把两个名字当成一个（只改大小写）                                           | 同上：先只改名，再写内容                                                    |
 | `copy-landing-set-apart.tla.ts`      | 写进源的那一瞬有人也写，之后同一处又写了一次，三方合不到一起；停                   | 先把没进文件的那几句说给 agent，再放开手里的那一份                          |
 | `copy-landing-raced-by-two.tla.ts`   | 写进源的那一瞬有两个人各写了一次；停                                               | 两份另存都合回来，或都说给 agent                                            |
@@ -118,7 +119,9 @@
 | `bad-landing-redone-over`            | 再要回来时照当初的样子写，不和源此刻的合           | 盖掉退回之后别人写的                                                                       |
 | `bad-landing-taken-away-first`       | 先删旧处，再写新处                                 | 停在中间，人写的字源里哪都没有                                                             |
 | `bad-landing-waits-for-none`         | 新处没写成，旧处照删                               | 同上                                                                                       |
-| `bad-landing-loses-both-names`       | 改名合到一半再退回，旧处照样当成副本删了的         | 下一次合入把旧处也删了，两个名字下都没有                                                   |
+| `bad-landing-loses-both-names`       | 退回了的合入，没写到的删除照旧算数                 | 下一次合入把旧处也删了，两个名字下都没有                                                   |
+| `bad-landing-removed-after-all`      | 同上，单是删除                                     | 退回了，文件却在下一次合入时没了                                                           |
+| `bad-landing-removed-again-blindly`  | 再要回来时不看那个文件动过没有就删                 | 人在退回之后写的跟着没了                                                                   |
 | `bad-landing-new-name-taken-for-old` | 只看新名字那里有没有文件，不看那次合入退回了没有   | 人在新名字上另写了一份，旧处照样被删                                                       |
 | `bad-landing-respelled-late`         | 只改大小写的也先删再写                             | 同上                                                                                       |
 | `bad-landing-let-go-first`           | 先放开手里那一份，再说给 agent                     | 停在中间，人写的那几句没有人知道                                                           |
@@ -129,7 +132,7 @@
 | `bad-landing-taken-in-midway`        | 合到一半退回的副本，下一步之前照样先取源里新来的   | 源里那时少着人被另存的几行，照样子算成见过，下一次就成了「别人删了它写的」，它做的一处没了 |
 | `bad-landing-own-taken-for-theirs`   | 停下之后先问有没有别人写的，再认只改了大小写的名字 | 自己的上一版被当成别人的，旧名字已删却不在记录里；再要回来时照记录删，源里那份没了         |
 
-改名合到一半再退回，之后再合一次：源与副本和「先合完整、再退回」的那条路逐字相同，人在退回之后改了、删了旧处，或在新名字上另写的，都照人的。这一句在 `landing-orders.spec.ts` 里用同一份模型两条路对照着走，真文件上由 [`renamed-half.spec.ts`](../../../../packages/workspace/workspace-local/tests/copies/renamed-half.spec.ts) 走。同一次合入里没写到的别的改动不在内：它们留在副本里，下次再合。
+合到一半停下时没写到的删除，改名的旧名字是其中一种：退回、再要回来、期间人写了什么，之后再合，源与副本和「先合完整、再走同样几步」的那条路逐字相同。这一句在 `landing-orders.spec.ts` 里用同一份模型两条路对照着走，真文件上由 [`removed-half.spec.ts`](../../../../packages/workspace/workspace-local/tests/copies/removed-half.spec.ts) 走。没写到的新增与改动不在内：它们留在副本里，下次再合。
 
 合并的规则在有改名的那几份里按 Git 的来：一边没了一边改了，两边都新建而内容不同，都算撞上。
 
@@ -199,7 +202,7 @@
 - 写进源的逐字等于副本里验过的样子，在模型里是 `Settle` 的写法，不是检查出来的结论。
 - 检查在模型里总能看出合不来的两处。真的检查没覆盖到的行为会直接进源；验不成、照样合入与没写检查都不在模型里。
 - 退回之后再要回来，与退回写到一半才碰到合不开的，不在 `CopyLanding.tla` 里，由源码级那几份守。
-- 写不进源，模型里只有改名合到一半的那一种；其余的写不进，保留期，合进几个源，都由用例守。
+- 写不进源，模型里只有停在删除之前的那一种；其余的写不进，保留期，合进几个源，都由用例守。
 - `CopyLanding.tla` 里改动只有加，没有文件的删除、新建与改名；删除与改名在源码级那几份里。合并按行怎样做，由 `CopyStore` 的契约测试守。
 - 文件与目录互换那一瞬不在模型里：先让开才写得进，停在那一瞬，字只在记录里。产品撞见目录挡着就整次停下，不丢字。
 - 只改大小写的文件带进**副本**的那几步不在模型里，模型里只有写源那一头。由 [`respelled.spec.ts`](../../../../packages/workspace/workspace-local/tests/copies/respelled.spec.ts) 逐个停机点守：每一次写的前、中、后各停一次。
