@@ -48,6 +48,16 @@ describe('what a dispatch lets its session do on the permission of the dispatche
     expect(w.sessions.created).toEqual([])
   })
 
+  it('is not spoken of where the dispatch is refused for something before it', async () => {
+    const w = world()
+    w.permissions.answer('open', { gate: NOTES, stands: 'asks' })
+    const asked = { ...ASK, agent: 'nobody', allow: [OPEN] }
+    expect(await w.registry.dispatch(w.ctx(), asked)).toEqual({
+      kind: 'refused',
+      reason: 'unknown-agent',
+    })
+  })
+
   it('says of a long call what tells it from the others, and not all of it', async () => {
     const w = world()
     w.permissions.answer('execute', { gate: null, stands: 'denied' })
