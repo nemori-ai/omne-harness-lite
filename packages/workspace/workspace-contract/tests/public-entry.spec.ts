@@ -72,6 +72,7 @@ it('the public entry exports the value parsers, the paths of files, who made a c
     'recordInPlace',
     'relativePath',
     'respelled',
+    'respellingsAmong',
     'respellingsIn',
     'roundsOf',
     'roundsToTake',

@@ -23,6 +23,7 @@ import {
   asTaken,
   broughtIn,
   broughtByNow,
+  clashingIn,
   lookAt,
   named,
   whatCame,
@@ -32,7 +33,7 @@ import { countedFrom, mergedNow, namesIn, type Sides } from './merging-sides.ts'
 import { createEarly } from './early.ts'
 import { takeIn } from './taking-in.ts'
 import { tellOfTaking } from './telling.ts'
-import { between } from './trees.ts'
+import { areAmong, between } from './trees.ts'
 import { copyCannotTake, stopComing } from './coming-again.ts'
 import type { Counted } from './remembered.ts'
 import { baseWithout } from './writing.ts'
@@ -185,10 +186,8 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     } = await mergedNow(deps.store, landing)
     const { people, into } = sides
     const brought = await between(checkpoints, left, intoCopy)
-    const clashed = new Set(
-      rework?.asked.kind === 'clashing' ? rework.asked.clashes.map(({ path }) => path) : [],
-    )
-    const came = brought.filter(({ path }) => !clashed.has(path))
+    const isClashing = areAmong(clashingIn(rework))
+    const came = brought.filter(file => !isClashing(file))
     const whole = await whatCame(deps.store, checkpoints, landing.copy.origin, people, came)
     const bring = async (why: Taking['rework']) => {
       const told = apart.length > 0 ? { toldApart: apart.map(({ kept: id }) => id) } : {}

@@ -77,16 +77,18 @@ function hasNoPlaceBeside(those: readonly Ahead[]): (file: Ahead) => boolean {
   }
 }
 
-export type Respelling = Readonly<{ from: FileToWrite; to: FileToWrite }>
+export type Respelling<T = FileToWrite> = Readonly<{ from: T; to: T }>
 
-export function respellingsIn({ files }: LandingWork): readonly Respelling[] {
-  const left = files.filter(({ came }) => came === 'left')
-  const coming = new Map(left.filter(comes).map(file => [foldedPath(file.path), file]))
-  return left.filter(goes).flatMap(from => {
+export function respellingsAmong<T extends Ahead>(files: readonly T[]): readonly Respelling<T>[] {
+  const coming = new Map(files.filter(comes).map(file => [foldedPath(file.path), file]))
+  return files.filter(goes).flatMap(from => {
     const to = coming.get(foldedPath(from.path))
     return to === undefined || from.now === null ? [] : [{ from, to }]
   })
 }
+
+export const respellingsIn = ({ files }: LandingWork): readonly Respelling[] =>
+  respellingsAmong(files.filter(({ came }) => came === 'left'))
 
 export function respelled(work: LandingWork, { from, to }: Respelling): LandingWork {
   const files = work.files.map(file =>

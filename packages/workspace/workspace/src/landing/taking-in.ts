@@ -3,6 +3,7 @@ import {
   FILE_PAGES,
   inWritingOrder,
   pathBelow,
+  respellingsAmong,
   type CannotWrite,
   type CheckpointId,
   type FileNotWritten,
@@ -16,10 +17,15 @@ import { fileWriterIn, type FileCame } from './file-writing.ts'
 import { givingBack } from './given-back.ts'
 import { asideSince } from './put-aside.ts'
 import { countedWithout } from './merging-sides.ts'
-import { respellDirectories } from './respelling.ts'
-import { between, eachContent, stateOf, type FileBetween } from './trees.ts'
+import { respellDirectories, respellFiles } from './respelling.ts'
+import { areAmong, between, eachContent, stateOf, type FileBetween } from './trees.ts'
 
 const TRIES = 4
+const aheadOf = (file: FileBetween) => ({
+  ...file,
+  now: stateOf(file.from),
+  into: stateOf(file.to),
+})
 
 export type Taken = Readonly<{
   base: CheckpointId
@@ -65,9 +71,13 @@ export async function takeIn(
     return answer.kind
   }
 
-  /** Whoever stopped may have put it aside, and it is not back yet. */
+  /** Whoever stopped may have put it aside, and it is not back yet. What a file had under its other name was put there by the system. */
   async function giveBackUntold(sinceMs: number): Promise<void> {
-    const files = await between(checkpoints, taking.left, taking.into)
+    const all = await between(checkpoints, taking.left, taking.into)
+    const first = new Map(
+      respellingsAmong(all.map(aheadOf)).map(({ from, to }) => [to.path, from.from]),
+    )
+    const files = all.map(file => ({ ...file, from: file.from ?? first.get(file.path) ?? null }))
     const paths = files.map(({ path }) => path)
     for (const { id, path } of await asideSince(contents, inCopy.root, paths, sinceMs))
       await giveBack(
@@ -101,16 +111,23 @@ export async function takeIn(
   for (let tries = 1; ; tries += 1) {
     const { checkpoint: now } = await recordCopy(landing, inCopy, line, taking.left)
     const target = await targetFrom(now)
-    const files = (await between(checkpoints, now, target)).filter(({ path }) => !left.has(path))
+    const isLeft = areAmong(left.keys())
+    const files = (await between(checkpoints, now, target)).filter(file => !isLeft(file))
     if (files.length === 0) break
     if (tries > TRIES) {
       files.forEach(({ path }) => left.set(path, 'changing'))
       break
     }
-    // No write on a condition makes a link, so what is there goes on one first.
-    const written = inWritingOrder(
-      files.map(file => ({ ...file, now: stateOf(file.from), into: stateOf(file.to) })),
+    const ahead = files.map(aheadOf)
+    await respellDirectories(contents, inCopy.root, files)
+    const pairs = respellingsAmong(ahead).filter(
+      ({ from, to }) => from.from?.isLink !== true && to.to?.isLink !== true,
     )
+    const respelled = await respellFiles({ contents, checkpoints }, inCopy.root, pairs)
+    for (const { pair, answer } of respelled) await came(pair.from, answer)
+    if (respelled.length > 0) continue
+    // No write on a condition makes a link, so what is there goes on one first.
+    const written = inWritingOrder(ahead)
       .filter(file => file.to?.isLink !== true || file.from?.isLink === false)
       .filter(file => file.from?.isLink !== true)
       .map(file => ({
@@ -121,15 +138,15 @@ export async function takeIn(
         ] as FileState[],
       }))
     const inTheWay = new Set<RelativePath>()
-    await respellDirectories(contents, inCopy.root, files)
     await eachContent(checkpoints, written, async ({ file }, [from = null, to = null]) => {
       const kind = await came(file, await write({ file, from, to }))
       if (kind === 'elsewhere') inTheWay.add(file.path)
     })
     const laid: FileBetween[] = []
+    const isLeftNow = areAmong(left.keys())
     for (const file of files) {
       const { path, from, to } = file
-      if (left.has(path)) continue
+      if (isLeftNow(file)) continue
       if (from?.isLink === true) laid.push(file)
       else if (to?.isLink === true || (from === null && inTheWay.has(path))) {
         if (await isFree(path)) laid.push(file)
@@ -142,6 +159,7 @@ export async function takeIn(
   const counted = { base: copy.origin.base, people: taking.base }
   const base = await countedWithout({ checkpoints, line }, counted, [...left.keys()])
   const all = await between(checkpoints, taking.left, taking.into)
-  const inCopyNow = all.filter(({ path }) => !left.has(path))
+  const isLeft = areAmong(left.keys())
+  const inCopyNow = all.filter(file => !isLeft(file))
   return { base, came: inCopyNow, left: [...left].map(([path, why]) => ({ path, why })) }
 }
