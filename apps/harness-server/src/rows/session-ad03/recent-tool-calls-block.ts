@@ -18,7 +18,7 @@ const RECENT_LIMIT = 12
 const TARGET_MAX = 60
 const PAGE_BYTES = 65_536
 const PAGES = 2
-const CALL_KINDS = ['message.assistant', 'message.tool']
+const CALL_KINDS = ['message.assistant', 'message.tool', 'session.opened']
 const ARGUMENT_LIMITS = {
   maxBytes: 4 * PAGE_BYTES,
   maxDepth: 64,
@@ -83,7 +83,10 @@ export const SESSION_RECENT_TOOL_CALLS_BLOCK: Adoption = Object.freeze({
 })
 
 type Block = Readonly<{ kind?: unknown; callId?: unknown; name?: unknown; arguments?: unknown }>
-type Entry = Readonly<{ payload?: Readonly<{ message?: Readonly<{ blocks?: readonly Block[] }> }> }>
+type Entry = Readonly<{
+  kind?: unknown
+  payload?: Readonly<{ message?: Readonly<{ blocks?: readonly Block[] }> }>
+}>
 type Summary = Omit<RecentToolCallItem, 'id'>
 
 function clipHead(raw: string): string {
@@ -149,6 +152,12 @@ function answeredIn(entries: readonly unknown[]) {
   return { calls: answered.slice(-RECENT_LIMIT), unpaired }
 }
 
+/** What the current session holds of the entries, and whether they reach back to where it began. */
+function ofThisSession(entries: readonly unknown[]) {
+  const opened = entries.findLastIndex(entry => (entry as Entry).kind === 'session.opened')
+  return { held: entries.slice(opened + 1), whole: opened !== -1 }
+}
+
 function decodePage(entries: readonly Readonly<{ kind: string; payload: JsonValue }>[]): unknown[] {
   return [...entries].reverse().map(entry => ({
     kind: entry.kind,
@@ -174,9 +183,11 @@ export async function recentToolCallsOf(
   let entries: unknown[] = []
   for (let read = 1; ; read += 1) {
     if (!('ok' in page)) return undefined
-    entries = [...decodePage(page.ok.entries), ...entries]
+    const { held, whole } = ofThisSession(decodePage(page.ok.entries))
+    entries = [...held, ...entries]
     const { calls, unpaired } = answeredIn(entries)
     if (
+      whole ||
       page.ok.exhausted ||
       page.ok.next === null ||
       calls.length >= RECENT_LIMIT ||

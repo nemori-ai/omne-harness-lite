@@ -165,8 +165,8 @@ describe('S1 and C2: a commit that leaves a startable input opens the Run', () =
         const next = await read(h)
         expect(next.run.kind).toBe('active')
         if (next.run.kind === 'active') expect(next.run.run).not.toBe(oldRun)
-        expect(next.handed).toContain('input-1')
-        expect(next.pending).toContain('input-2')
+        expect(next.handed).toEqual(['input-2'])
+        expect(next.pending).toEqual(['input-2'])
       })
       expect(invoke.mock.calls.filter(([input]) => input.execution === oldExecution)).toHaveLength(
         1,

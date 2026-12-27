@@ -15,10 +15,10 @@ import type { EndPausedRun, TenantGate, UnitGate, UnitHold } from '../../../src/
 const TENANT =
   '{"organization":"org_1agv4vfym4e07zx6k6nt7md0nr","account":"acc_znvan1y6t8hz4rr91pmkan1cx4"}'
 const HEADERS: Readonly<Record<string, string | undefined>> = { 'omne-acting-tenant': TENANT }
-const SEND: RouteDeclaration = { address: 'session/v1/send-input', field: 'session', commits: true }
+const SEND: RouteDeclaration = { address: 'session/v2/send-input', field: 'session', commits: true }
 const declared: Declarations = {
   at: address => (address === SEND.address ? SEND : undefined),
-  starts: address => address === 'session/v1/open',
+  starts: address => address === 'session/v2/open',
 }
 const elsewhere: UnitHold = { kind: 'elsewhere', owner: 'worker-2' }
 
@@ -45,7 +45,7 @@ describe('the unit a routed request must be held under', () => {
       { unit: () => gate, tenant: () => async () => ({ kind: 'held' }) },
       () => declared,
     )
-    expect(await hold(request('/api/session/v1/send-input?x=1', { session: 's-1' }))).toEqual(
+    expect(await hold(request('/api/session/v2/send-input?x=1', { session: 's-1' }))).toEqual(
       elsewhere,
     )
     expect(asked).toEqual([{ tenant: TENANT, session: 's-1' }])
@@ -69,11 +69,11 @@ describe('the unit a routed request must be held under', () => {
     }
     const no = acting('no')
     const send = {
-      ...request('/api/session/v1/send-input', { session: 's-1' }),
+      ...request('/api/session/v2/send-input', { session: 's-1' }),
       actsFor: no.actsFor,
     }
     expect(await hold(send)).toEqual({ kind: 'refused' })
-    const list = { ...request('/api/session/v1/list-sessions', {}), actsFor: no.actsFor }
+    const list = { ...request('/api/session/v2/list-sessions', {}), actsFor: no.actsFor }
     expect(await hold(list)).toEqual({ kind: 'refused' })
     expect([no.named, unit.asked, stood]).toEqual([[TENANT, TENANT], [], []])
     const unknown = acting('unknown')
@@ -111,14 +111,14 @@ describe('the unit a routed request must be held under', () => {
       const headers = { 'omne-acting-tenant': other }
       const session = { session: `s-${String(next())}` }
       expect(
-        await hold({ ...request('/api/session/v1/send-input', session, headers), actsFor }),
+        await hold({ ...request('/api/session/v2/send-input', session, headers), actsFor }),
       ).toEqual({ kind: 'refused' })
       expect(
-        await hold({ ...request('/api/session/v1/list-sessions', {}, headers), actsFor }),
+        await hold({ ...request('/api/session/v2/list-sessions', {}, headers), actsFor }),
       ).toEqual({ kind: 'refused' })
     }
     expect([unit.asked, stood]).toEqual([[], []])
-    expect(await hold({ ...request('/api/session/v1/list-sessions', {}), actsFor })).toEqual({
+    expect(await hold({ ...request('/api/session/v2/list-sessions', {}), actsFor })).toEqual({
       kind: 'held',
     })
     expect(stood).toEqual([mine])
@@ -133,9 +133,9 @@ describe('the unit a routed request must be held under', () => {
     )
     const held = { kind: 'held' }
     expect(await hold(request('/not-an-address', { session: 's-1' }))).toEqual(held)
-    expect(await hold(request('/api/session/v1/list-sessions', { session: 's-1' }))).toEqual(held)
-    expect(await hold(request('/api/session/v1/send-input', { other: 's-1' }))).toEqual(held)
-    expect(await hold(request('/api/session/v1/send-input', { session: 's-1' }, {}))).toEqual(held)
+    expect(await hold(request('/api/session/v2/list-sessions', { session: 's-1' }))).toEqual(held)
+    expect(await hold(request('/api/session/v2/send-input', { other: 's-1' }))).toEqual(held)
+    expect(await hold(request('/api/session/v2/send-input', { session: 's-1' }, {}))).toEqual(held)
     expect(asked).toEqual([])
   })
 
@@ -143,7 +143,7 @@ describe('the unit a routed request must be held under', () => {
     let gate: UnitGate | undefined
     let declarations: Declarations = declared
     const hold = holdForRequest({ unit: () => gate, tenant: () => undefined }, () => declarations)
-    const send = request('/api/session/v1/send-input', { session: 's-1' })
+    const send = request('/api/session/v2/send-input', { session: 's-1' })
     expect(await hold(send)).toEqual({ kind: 'unavailable', diagnostic: 'unit_gate_unavailable' })
     gate = gateAnswering(elsewhere).gate
     declarations = { at: () => undefined, starts: () => false }
@@ -154,7 +154,7 @@ describe('the unit a routed request must be held under', () => {
 })
 
 describe('what a worker notes of the units it serves, for the daemon to hear at the next beat', () => {
-  const send = { path: '/api/session/v1/send-input', headers: HEADERS, body: { session: 's-1' } }
+  const send = { path: '/api/session/v2/send-input', headers: HEADERS, body: { session: 's-1' } }
   const KEY = `${TENANT}/s-1`
 
   it('a request of a unit this worker holds is noted; one it does not hold, or that names no unit, is not', async () => {
@@ -274,7 +274,7 @@ describe('a unit the daemon hands on paused, or with a Run open', () => {
     )
     const header = { ...HEADERS, [UNIT_PAUSED_HEADER]: pauseHeaderOf(PAUSE) }
     const answer = await hold({
-      path: '/api/session/v1/send-input',
+      path: '/api/session/v2/send-input',
       headers: header,
       body: { session: 's-1' },
     })
@@ -335,7 +335,7 @@ describe('a call of a tenant that names no session', () => {
       expect(await hold(request(READ, {}))).toEqual(answer)
       expect(await hold(request(READ, { tenant: readTenantText(OTHER) }))).toEqual(answer)
       expect(
-        await hold(request('/api/session/v1/list-sessions?x=1', { tenant: OTHER }, {})),
+        await hold(request('/api/session/v2/list-sessions?x=1', { tenant: OTHER }, {})),
       ).toEqual(answer)
       expect(asked).toEqual([
         [TENANT, false],
@@ -367,7 +367,7 @@ describe('a call of a tenant that names no session', () => {
     const { gate, asked } = tenantGate(elsewhere)
     const hold = holding(gate)
     const held = { kind: 'held' }
-    expect(await hold(request('/api/session/v1/open', {}))).toEqual(held)
+    expect(await hold(request('/api/session/v2/open', {}))).toEqual(held)
     expect(await hold(request(READ, {}, {}))).toEqual(held)
     expect(await hold(request('/not-an-address', { tenant: OTHER }))).toEqual(held)
     expect(await holding(undefined)(request(READ, {}))).toEqual({
@@ -381,7 +381,7 @@ describe('a call of a tenant that names no session', () => {
     const tenants = tenantGate({ kind: 'unavailable', diagnostic: 'not asked' })
     const units = gateAnswering(elsewhere)
     const hold = holding(tenants.gate, units.gate)
-    expect(await hold(request('/api/session/v1/send-input', { session: 's-1' }))).toEqual(elsewhere)
+    expect(await hold(request('/api/session/v2/send-input', { session: 's-1' }))).toEqual(elsewhere)
     expect(tenants.asked).toEqual([])
     expect(units.asked).toEqual([{ tenant: TENANT, session: 's-1' }])
   })

@@ -21,7 +21,7 @@ const pad = (at: number) => ({
   text: { seed: at, bytes: 40_000 },
   call: [{ id: mark(at), tool: 'Ask', arguments: { command: 'unknown-command', params: {} } }],
 })
-/** The agent fills its context until its session hands the work on; the next one only says it is done, which it never is. */
+/** The agent fills its context until it hands the work on; from then on it only says it is done, which it never is. */
 const SCRIPT = {
   usage: true,
   steps: [
@@ -37,7 +37,6 @@ const SCRIPT = {
   judgings: [{ when: {}, criterion: 'fails', exit: 0.01 }],
 }
 type Goal = Readonly<{ state: Readonly<{ status: string; rounds: number }> }>
-type Item = Readonly<{ session: string; origin?: string | null }>
 
 let lab: LabDaemon
 beforeAll(async () => {
@@ -53,13 +52,13 @@ afterAll(async () => {
 }, 60_000)
 
 it(
-  'what is kept for a work is found while its first session rests: a person sends the paused goal on from the session that goes on',
+  'the work of a session that went on after a handoff is found while it rests: a person sends its paused goal on',
   { timeout: 480_000 },
   async () => {
     const world = await place(lab, 'together', 'rest')
     const { first: origin } = world
     const tenant = tenantOf(world.tenant)
-    const { goal, session } = world.clients()
+    const { goal } = world.clients()
     const at = { tenant, session: sessionRef(origin) }
     const setting = () =>
       goal['write-goal']({
@@ -71,17 +70,13 @@ it(
     const set = await eventually(setting, answer => answer.outcome === 'succeeded', 30_000)
     expect(set).toMatchObject({ outcome: 'succeeded' })
 
-    const successorOf = async (): Promise<string> => {
-      const listed = await session['list-sessions']({ tenant, cursor: null })
-      const items = listed.outcome === 'succeeded' ? (listed.body.sessions as readonly Item[]) : []
-      return items.find(item => item.origin === origin)?.session ?? ''
-    }
+    const times = async (kind: RegExp) =>
+      (await world.omne(['read-history', '--session', origin])).stdout.match(kind)?.length ?? 0
     await until(
-      async () => (await successorOf()) !== '',
+      async () => (await times(/session\.opened/gu)) > 0,
       'the session to hand its work on',
       240_000,
     )
-    const successor = await successorOf()
     const goalSeen = async (): Promise<Goal | null> => {
       const read = await goal['read-goal'](at)
       return read.outcome === 'succeeded' ? (read.body.goal as Goal | null) : null
@@ -91,14 +86,12 @@ it(
 
     const holder = (of: string) => lab.holderOf(world.tenant, sessionDomainOf(world.tenant, of))
 
-    const runs = async () =>
-      (await world.omne(['read-history', '--session', successor])).stdout.match(/run\.started/gu)
-        ?.length ?? 0
+    const runs = () => times(/run\.started/gu)
     const before = await runs()
-    await until(async () => (await holder(origin)) === undefined, 'the origin to rest', 120_000)
+    await until(async () => (await holder(origin)) === undefined, 'the session to rest', 120_000)
     const resumed = await goal['command-goal']({
       tenant,
-      session: sessionRef(successor),
+      session: sessionRef(origin),
       generation: 1,
       command: { kind: 'resume' },
     } as never)

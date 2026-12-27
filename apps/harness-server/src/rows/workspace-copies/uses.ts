@@ -13,7 +13,6 @@ import type { ActionStands } from '../authorization/action-standing.ts'
 type Head = Extract<WorkStanding, { kind: 'work' }>
 type Reads = Pick<WorkPort, 'standing'>
 
-/** The name of a line is that of its first session. */
 const standingOf = async (
   lines: Reads,
   tenant: string,

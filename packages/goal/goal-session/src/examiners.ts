@@ -12,7 +12,6 @@ import { createExaminerPlaces, MOVED } from './examiner-places.ts'
 import { reminderInput } from './inputs.ts'
 import type { ExaminerCalls, SessionCalls } from './ports.ts'
 import { encodePosition } from './positions.ts'
-import { ownWork, sessionOf } from './segments.ts'
 import { GOAL_SOURCES } from './sources.ts'
 
 const FAMILY = 'goal-session/1'
@@ -25,8 +24,8 @@ const operation = (what: string, parts: readonly string[]) =>
     .update(JSON.stringify([`${FAMILY}:${what}`, ...parts]))
     .digest('hex')}` as SessionOperationId
 
-function requestOf(tenant: TenantId, batch: Pick<BatchOut, 'line' | 'request'>) {
-  const request = `${batch.line}/${batch.request}`
+function requestOf(tenant: TenantId, batch: Pick<BatchOut, 'session' | 'request'>) {
+  const request = `${batch.session}/${batch.request}`
   return { tenant, source: GOAL_SOURCES.examine, request }
 }
 
@@ -77,9 +76,9 @@ export function createSessionExamining(
     session: SessionId,
     batch: Parameters<GoalExamining['hand']>[1],
   ) {
-    const sent = await calls.lines.send({
+    const sent = await calls.work.send({
       ...requestOf(tenant, batch),
-      address: session,
+      session,
       input: id => reminderInput('examine', id, batch.brief),
     })
     if (sent.kind === 'arrived') return 'sent'
@@ -107,13 +106,13 @@ export function createSessionExamining(
     const legal = legalOf(tenant)
     if (legal === undefined) return 'gone' as const
     const at = { tenant: legal, session: examiner as SessionId }
-    const now = await calls.lines.standing(at).catch(() => UNAVAILABLE)
+    const now = await calls.work.standing(at).catch(() => UNAVAILABLE)
     return now.kind === 'unavailable' ? null : { at, standing: examinerStanding(now) }
   }
 
   async function archived(at: At) {
     for (let look = 0; look < CLOSE_LOOKS; look += 1) {
-      const standing = examinerStanding(await calls.lines.standing(at).catch(() => UNAVAILABLE))
+      const standing = examinerStanding(await calls.work.standing(at).catch(() => UNAVAILABLE))
       if (standing === 'gone') return
       if (standing === 'quiet') break
       await options.wait(CLOSE_WAIT_MS)
@@ -147,7 +146,7 @@ export function createSessionExamining(
     async hand(tenant, batch) {
       const legal = legalOf(tenant)
       if (legal === undefined) return { kind: 'refused' }
-      const placed = await places.beside(legal, sessionOf(batch.beside))
+      const placed = await places.beside(legal, batch.session as SessionId)
       if (placed === null) return { kind: 'unknown' }
       if (placed.kind === 'unusable') return { kind: 'refused', detail: placed.detail }
       const { place } = placed
@@ -172,7 +171,7 @@ export function createSessionExamining(
       if (brief.kind !== 'read') return UNAVAILABLE
       if (brief.value === null) return { kind: 'read', value: [] }
       const since = encodePosition({ session: at.session, entry: brief.value })
-      return options.history.calls(tenant, ownWork(examiner), since).catch(() => UNAVAILABLE)
+      return options.history.calls(tenant, examiner, since).catch(() => UNAVAILABLE)
     },
 
     async ended(tenant, batch) {

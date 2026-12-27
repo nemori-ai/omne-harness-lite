@@ -10,11 +10,6 @@ import type {
 } from '@omne-harness/session-contract'
 import { createAdvance, type Advance } from './advance.ts'
 import { cascadeTasks, type CascadeRelay } from './cascade.ts'
-import {
-  createContinuityHandoffDrive,
-  type ContinuityHandoffDrive,
-  type ContinuityHandoffPort,
-} from './continuity-handoff.ts'
 import { ADVANCE_KINDS, createCommandHandler } from './command.ts'
 import { createControlPropagation, type ControlPropagation } from './control.ts'
 import { checkStartConditions, type SessionDependencies } from './dependencies.ts'
@@ -47,7 +42,6 @@ export type SessionInstanceOptions = Readonly<{
   measure?: SessionMeasure
   diagnose?: SessionDiagnose
   relay?: CascadeRelay<unknown>
-  continuityHandoff?: ContinuityHandoffPort
 }>
 
 export type SessionInstance<P> = Readonly<{
@@ -86,14 +80,13 @@ const WAKES_ADVANCE: ReadonlySet<MutationName> = new Set([
 ])
 
 /** The drives a commit can wake: an interrupt of the advance, or a trigger of one of the drives. */
-type Wake = 'interrupt' | 'controls' | 'tasks' | 'handoffs' | 'advance'
+type Wake = 'interrupt' | 'controls' | 'tasks' | 'advance'
 
 /** Which commands wake which drive, in the order they are woken: the advance is interrupted first, triggered last. */
 const COMMAND_WAKES: readonly (readonly [ReadonlySet<MutationName>, Wake])[] = [
   [new Set(['cancelRun', 'control', 'interrupt', 'finishRun']), 'interrupt'],
   [new Set(['cancelRun', 'stopCall', 'control', 'interrupt']), 'controls'],
   [new Set(['control', 'considerAutoArchive']), 'tasks'],
-  [new Set(['endCompaction']), 'handoffs'],
   [WAKES_ADVANCE, 'advance'],
 ]
 
@@ -105,7 +98,6 @@ const ENTRY_WAKES: readonly (readonly [
 ])[] = [
   [new Set(['control.requested', 'control.progress']), 'controls'],
   [new Set(['control.requested', 'control.progress', 'session.archived']), 'tasks'],
-  [new Set(['session.handed-off']), 'handoffs'],
 ]
 
 const CALLERS: readonly SessionCallerClass[] = ['intake', 'coordinator', 'maintainer', 'reader']
@@ -178,12 +170,10 @@ export function createSessionInstance<P>(
   let advance: Advance | null = null
   let controls: ControlPropagation | null = null
   let tasks: TaskDrive | null = null
-  let handoffs: ContinuityHandoffDrive | null = null
   const wakes: Readonly<Record<Wake, (ref: SessionRef) => void>> = {
     interrupt: ref => void advance?.interrupt(ref),
     controls: ref => controls?.trigger(ref),
     tasks: ref => tasks?.trigger(ref),
-    handoffs: ref => handoffs?.trigger(ref),
     advance: ref => advance?.trigger(ref),
   }
   const handle = createCommandHandler({
@@ -270,14 +260,6 @@ export function createSessionInstance<P>(
     relay: options.relay as CascadeRelay<P> | undefined,
   })
   tasks = taskDrive
-  const handingOff = createContinuityHandoffDrive({
-    lifecycle,
-    policy,
-    scheduling,
-    maintainer: faces.maintainer,
-    port: options.continuityHandoff,
-  })
-  handoffs = handingOff
   const scan = createScan({
     lifecycle,
     policy,
@@ -289,7 +271,6 @@ export function createSessionInstance<P>(
     controls: controlPropagation,
     recovery,
     tasks: taskDrive,
-    handoffs: handingOff,
   })
 
   return Object.freeze({
@@ -303,7 +284,6 @@ export function createSessionInstance<P>(
       const interrupted = (control || notice.kinds.includes('run.terminal')) && wired.interrupt(ref)
       for (const [kinds, wake] of ENTRY_WAKES)
         if (notice.kinds.some(kind => kinds.has(kind))) wakes[wake](ref)
-      if (notice.kinds.includes('run.terminal')) handingOff.runEnded(ref)
       if (interrupted || notice.kinds.some(kind => ADVANCE_KINDS.has(kind))) wired.trigger(ref)
     },
     changed: () => undefined,

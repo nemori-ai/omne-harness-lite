@@ -20,10 +20,7 @@ import {
   instantSchema,
   sourceNameSchema,
 } from '@omne-harness/notification-contract'
-import { withReferences } from '@omne-harness/notification-local'
 import { SESSION_INPUT, sessionInputChannel } from '@omne-harness/notification-session'
-import { referencesOf } from '../../../src/rows/notification/session-side.ts'
-import { namedWorkOf } from '../../../src/rows/session-provider/work-port.ts'
 import type { Domain, MakesDomain } from './play.ts'
 import { TENANT } from './sessions.ts'
 
@@ -41,8 +38,8 @@ const agent = (ref: string) => ({ kind: 'agent', ref }) as const
 const as = (ref: string) => context(TENANT, { kind: 'agent', recipient: agent(ref) })
 
 /** What an agent subscribed to and what waits for it, while its work goes from session to session. */
-export const noticeDomain: MakesDomain = (sessions): Domain => {
-  const work = sessions.open('the work')
+export const noticeDomain: MakesDomain = async (sessions): Promise<Domain> => {
+  const work = await sessions.open('the work')
   const store = createMemoryStore()
   const authority = fakeAuthority()
   const clock = { now: () => instantOf(sessions.state.step) }
@@ -66,32 +63,23 @@ export const noticeDomain: MakesDomain = (sessions): Domain => {
     ],
   })
   const channels = createChannelRegistry()
-  const channel = {
-    ...sessions.lines,
-    send: (request: Parameters<typeof sessions.lines.send>[0]) =>
-      sessions.lines.send({ ...request, principal: 'notification' }),
-  }
-  channels.register(sessionInputChannel({ work: channel as never, minIntervalMs: MINUTE }))
+  channels.register(sessionInputChannel({ work: sessions.work, minIntervalMs: MINUTE }))
   const basis = { authority, store, sources, clock }
-  const faces = withReferences(
-    {
-      sending: createSending({
-        ...basis,
-        limits: { bodyLength: 1000, causalDepth: 3 },
-        defaults,
-        accepted: () => {},
-      }),
-      inbox: createInbox({ ...basis, standing, pageLimit: 50, changed: () => {} }),
-      subscriptions: createSubscriptions({
-        ...basis,
-        creators: fakeCreators(),
-        defaults,
-        beatRange: { min: 5, max: 1440 },
-      }),
-    },
-    referencesOf(namedWorkOf(sessions.lines)),
-    sources,
-  )
+  const faces = {
+    sending: createSending({
+      ...basis,
+      limits: { bodyLength: 1000, causalDepth: 3 },
+      defaults,
+      accepted: () => {},
+    }),
+    inbox: createInbox({ ...basis, standing, pageLimit: 50, changed: () => {} }),
+    subscriptions: createSubscriptions({
+      ...basis,
+      creators: fakeCreators(),
+      defaults,
+      beatRange: { min: 5, max: 1440 },
+    }),
+  }
   const delivery = createDelivery({
     ...basis,
     principal: 'notification',
@@ -114,8 +102,8 @@ export const noticeDomain: MakesDomain = (sessions): Domain => {
       pick % 2 === 0 ? { kind: 'all' as const } : { kind: 'subject' as const, equals: 'repo/a' },
   })
   const box = { filter: 'all', after: null, limit: 50 } as const
-  sessions.says(work, '开始')
-  sessions.takesUp(work)
+  await sessions.says(work, '开始')
+  await sessions.takesUp(work)
   const tenant = context(TENANT).tenant
 
   return {
@@ -168,12 +156,12 @@ export const noticeDomain: MakesDomain = (sessions): Domain => {
           return faces.inbox.mark(as(at), { recipient: agent(at), identity }, 'seen')
         },
       },
-      rests: { by: 'agent', does: async ({ at }) => sessions.rests(at) },
+      rests: { by: 'agent', does: ({ at }) => sessions.rests(at) },
       speaks: {
         by: 'agent',
         async does({ at, step }) {
-          sessions.says(at, `第 ${String(step)} 句`)
-          sessions.takesUp(at)
+          await sessions.says(at, `第 ${String(step)} 句`)
+          await sessions.takesUp(at)
         },
       },
     },

@@ -84,6 +84,26 @@ describe('the portrait of an agent definition', () => {
     })
   })
 
+  it('says what an agent takes in of the official layer, and that it keeps nothing at hand only when that is so', () => {
+    const said = (inherit?: AgentDefinition['inherit']) => {
+      const bare = { ...definition, references: [], ...(inherit && { inherit }) }
+      const drawn = drawAgentPortrait({ ...facts, definition: bare, references: [] })
+      return blockOf(drawn, 'recipe', 'facts').facts.map(({ name, value }) => [
+        name,
+        value.map(part => (part.kind === 'text' ? part.text : part.kind)).join(''),
+      ])
+    }
+    const nothing = ['常驻的能力', '没有']
+    expect(said()).toEqual([nothing])
+    expect(said({ from: 'official', categories: ['tool', 'skill'], resident: true })).toEqual([
+      ['另外常驻', '官方的全部工具与技能'],
+    ])
+    expect(said({ from: 'official', categories: ['skill'] })).toEqual([
+      ['另外带着', '官方的全部技能'],
+      nothing,
+    ])
+  })
+
   it('carries the texts it is given as they are, and is a portrait the assets entry reads', () => {
     expect(blockOf(portrait, 'agent', 'footprint').texts).toEqual([
       { name: '系统提示词', text: facts.texts.prompt },

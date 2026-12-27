@@ -2,8 +2,6 @@
 import { expect, it } from 'vitest'
 import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../fixtures/model-gateway.ts'
-import { savedTenant } from '../r9/support.ts'
-import { tenantOf } from '../support/protocol-clients.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -44,12 +42,11 @@ function longRun(main: Asked[]): GatewayScript {
   }
 }
 
-async function walked(steps: number) {
+async function walked(
+  steps: number,
+): Promise<Readonly<{ main: Asked[]; entries: readonly Entry[] }>> {
   const main: Asked[] = []
-  const seen: { sessions: string[]; histories: (readonly Entry[])[] } = {
-    sessions: [],
-    histories: [],
-  }
+  let entries: readonly Entry[] = []
   const exitCode = await onReleaseTree(
     {
       permission: 'bypass-permissions',
@@ -57,48 +54,34 @@ async function walked(steps: number) {
       model: 'moonshotai/kimi-k2.7-code',
       compactionTriggerPercent: '20',
       unacknowledgedResults: 8,
-      extraHistoryKinds: ['session.handed-off'],
+      extraHistoryKinds: ['session.handed-off', 'session.opened'],
       rowConfig: { 'context-compaction': { handoff: { distortionThreshold: 0.99, steps } } },
       script: longRun(main),
     },
     async (tree: ReleaseTree) => {
-      const root = await tree.startSession('Do the long work to its end.')
-      const tenant = tenantOf(savedTenant(tree.home))
-      const read = async () => {
-        const answer = await tree.clients.session['list-sessions']({ tenant, cursor: null })
-        const listed = answer.outcome === 'succeeded' ? answer.body.sessions : []
-        const sessions = [root, ...listed.map(item => String(item.session)).filter(s => s !== root)]
-        const histories: (readonly Entry[])[] = []
-        for (const session of sessions) histories.push(await historyOf(tree, session))
-        const done = histories.some(entries =>
-          entries.some(
-            entry =>
-              entry.kind === 'message.assistant' &&
-              JSON.stringify(entry.payload).includes('the long work is done'),
-          ),
-        )
-        return { sessions, histories, done }
-      }
-      const last = await pollUntil('the long work to end', read, state => state.done)
-      seen.sessions = last.sessions
-      seen.histories = last.histories
+      const session = await tree.startSession('Do the long work to its end.')
+      entries = await pollUntil('the long work to end', () => historyOf(tree, session), isDone)
     },
   )
   expect(exitCode).toBe(0)
-  const kinds = seen.histories.map(entries => entries.map(entry => entry.kind))
-  return { main, sessions: seen.sessions, histories: seen.histories, kinds }
+  return { main, entries }
 }
+const isDone = (entries: readonly Entry[]): boolean =>
+  entries.some(
+    ({ kind, payload }) =>
+      kind === 'message.assistant' && JSON.stringify(payload).includes('the long work is done'),
+  )
 
 it(
   'goes on in the next session once the configured steps are folded, and the work reaches its end there',
   { tags: ['slow'], timeout: 600_000 },
   async () => {
-    const { main, sessions, histories, kinds } = await walked(8)
+    const { main, entries } = await walked(8)
     expect(main.length).toBe(STEPS)
-    expect(sessions.length).toBeGreaterThan(1)
-    expect(kinds[0]).toContain('session.handed-off')
-    expect(kinds[0]).not.toContain('run.failed')
-    expect(JSON.stringify(histories[0])).not.toContain('the long work is done')
+    const kinds = entries.map(({ kind }) => kind)
+    expect(kinds).toContain('session.handed-off')
+    expect(kinds).not.toContain('run.failed')
+    expect(isDone(entries.slice(0, kinds.indexOf('session.opened')))).toBe(false)
     const taken = main.find(asked => asked.mentions(BATON))
     expect(taken?.mentions('steps-reached(D=')).toBe(true)
   },
@@ -108,10 +91,10 @@ it(
   'control: with the line out of reach the same work ends in the session it began in',
   { tags: ['slow'], timeout: 600_000 },
   async () => {
-    const { main, sessions, kinds } = await walked(1_000)
+    const { main, entries } = await walked(1_000)
     expect(main.length).toBe(STEPS)
-    expect(sessions).toHaveLength(1)
-    expect(kinds[0]).toContain('message.compaction')
-    expect(kinds[0]).not.toContain('session.handed-off')
+    const kinds = entries.map(({ kind }) => kind)
+    expect(kinds).toContain('message.compaction')
+    expect(kinds).not.toContain('session.opened')
   },
 )

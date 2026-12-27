@@ -73,12 +73,13 @@ async function sessionOf(runs: number): Promise<App> {
   const a = await app()
   a.provider.answerWithoutCarried(true)
   ok(await a.create(TENANT_A))
-  for (let run = 1; run <= INPUTS; run += 1) {
+  for (let run = 1; run <= runs; run += 1) {
     ok(await a.accept(TENANT_A, SESSION, `input-${String(run)}`))
-    if (run > runs) continue
     ok(await startRun(a, `start-run-${String(run)}`))
     ok(await cancelRun(a, activeRun(await readWork(a.port, a)).run, `cancel-${String(run)}`))
   }
+  for (let input = 1; input <= INPUTS; input += 1)
+    ok(await a.accept(TENANT_A, SESSION, `input-waits-${String(input)}`))
   return a
 }
 

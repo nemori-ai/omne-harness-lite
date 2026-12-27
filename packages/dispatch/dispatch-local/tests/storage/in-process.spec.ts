@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { acceptedDispatch, storeConformanceCases } from '@omne-harness/dispatch/testing'
 import migration from '../../src/storage/migration.ts'
 import line from '../../src/storage/migration-line.ts'
+import byDispatcher from '../../src/storage/migration-dispatcher.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 import { TABLES } from '../../src/storage/schema.ts'
-import { createInProcessStore, migrate, portOf } from './in-process.ts'
+import { createInProcessStore, migrate, migrations, portOf } from './in-process.ts'
 
 describe('the SQL scripts and reads conform to the repository contract, in the test process', () => {
   it.each(storeConformanceCases)('$name', async conformance => {
@@ -25,8 +26,7 @@ describe('the migration', () => {
   it('creates every table it declares, with its indexes, and verifies them', () => {
     const db = new DatabaseSync(':memory:')
     migrate(db)
-    for (const each of [migration, line])
-      expect(each.verify(port(db))).toEqual({ kind: 'verified' })
+    for (const each of migrations) expect(each.verify(port(db))).toEqual({ kind: 'verified' })
     const named = (type: string) =>
       db
         .prepare('SELECT name FROM sqlite_master WHERE type = ? ORDER BY name')
@@ -36,7 +36,6 @@ describe('the migration', () => {
     expect(named('table')).toEqual([...TABLES].sort())
     expect(named('index')).toEqual([
       'dp_dispatches_dispatcher',
-      'dp_dispatches_line',
       'dp_dispatches_session',
       'dp_dispatches_unfinished',
     ])
@@ -50,32 +49,32 @@ describe('the migration', () => {
   })
 })
 
-describe('a dispatch recorded before lines were', () => {
-  it('is of the line of its dispatcher, so it is read, listed and counted as it was', () => {
+describe('a dispatch recorded under the line of its work', () => {
+  it('is of the session that dispatched it: read, listed and counted by that session', () => {
     const db = new DatabaseSync(':memory:')
     migration.up(portOf(db))
-    const { line: own, ...before } = acceptedDispatch(1)
+    line.up(portOf(db))
+    const known = acceptedDispatch(1)
     db.prepare(
-      'INSERT INTO dp_dispatches (id, dispatcher, session, state, open, unfinished, accepted_at, record) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO dp_dispatches (id, dispatcher, line, session, state, open, unfinished, accepted_at, record) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     ).run(
-      before.id,
-      before.dispatcher,
-      before.session,
+      known.id,
+      known.dispatcher,
+      'an-earlier-session',
+      known.session,
       'accepted',
       1,
       1,
       't',
-      JSON.stringify(before),
+      JSON.stringify({ ...known, line: 'an-earlier-session' }),
     )
-    line.up(portOf(db))
+    expect(byDispatcher.verify(portOf(db))).toMatchObject({ kind: 'failed' })
+    byDispatcher.up(portOf(db))
     const read = (input: unknown) => reader.read(input as never, portOf(db))
-    const known = { ...before, line: own }
+    const by = { dispatcher: known.dispatcher }
     expect(read({ read: 'unfinished', args: [] })).toEqual({ kind: 'read', output: [known] })
-    expect(read({ read: 'list', args: [{ by: { line: own } }] })).toEqual({
-      kind: 'read',
-      output: [known],
-    })
-    expect(read({ read: 'openOf', args: [own] })).toEqual({ kind: 'read', output: 1 })
+    expect(read({ read: 'list', args: [{ by }] })).toEqual({ kind: 'read', output: [known] })
+    expect(read({ read: 'openOf', args: [known.dispatcher] })).toEqual({ kind: 'read', output: 1 })
   })
 })
 

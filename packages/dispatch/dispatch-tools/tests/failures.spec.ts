@@ -264,7 +264,7 @@ const REFUSED: readonly (readonly [Asked, string, string | undefined, string])[]
     'dispatch',
     'asks-a-person',
     'Running the check of the project (pnpm test)',
-    'Agents dispatch did not run: nobody attends that session, and it would have to ask a person: Running the check of the project (pnpm test). First do that once in this session, and when the person allows it for the session, dispatch again; or dispatch the works one at a time without isolated. Then send the same call again.',
+    'Agents dispatch did not run: nobody attends that session, so what a person would be asked there is refused, and what they allow for this session does not reach it: Running the check of the project (pnpm test). Sending it again will not help. Instead: do these works here yourself, one after another, where the person can be asked.',
   ],
   [
     'dispatch',

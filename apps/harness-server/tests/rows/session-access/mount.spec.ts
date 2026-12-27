@@ -14,7 +14,7 @@ function createSession(tree: ReleaseTree): Promise<{ status: number; body: strin
         host: '127.0.0.1',
         port: tree.port,
         method: 'POST',
-        path: '/api/session/v1/create-session',
+        path: '/api/session/v2/create-session',
         headers: {
           host: `127.0.0.1:${tree.port}`,
           authorization: `Bearer ${savedLoginProof(tree.home)}`,
@@ -91,7 +91,7 @@ describe('session-access row', () => {
   })
 
   it(
-    'loads on the release tree, session/v1 appears in availability, and a login creates a session',
+    'loads on the release tree, session/v2 appears in availability, and a login creates a session',
     { tags: ['slow'], timeout: 120_000 },
     async () => {
       const exitCode = await onReleaseTree(
@@ -101,7 +101,7 @@ describe('session-access row', () => {
           try {
             const snapshot = await availability.first
             expect(snapshot.kind).toBe('snapshot')
-            expect(snapshot.protocols).toContainEqual({ name: 'session', major: 1 })
+            expect(snapshot.protocols).toContainEqual({ name: 'session', major: 2 })
             const created = await createSession(tree)
             expect(created.status).toBe(200)
             expect(JSON.parse(created.body)).toMatchObject({

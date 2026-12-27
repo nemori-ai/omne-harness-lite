@@ -12,7 +12,7 @@ const ABANDONED_MS = 15 * 60_000
 /** A copy nothing was done in is not taken for one that is done with before somebody can have begun. */
 const UNTOUCHED_MS = 15 * 60_000
 const MOST_LOOKED_AT = 10_000
-/** A repository that is not there may only be away. If it comes back later than that, its own git finds that the copy is not there. */
+/** A repository that is not there may only be away. If it comes back later than that, the next copy of it that goes takes this registration away as well. */
 const REGISTERED_MS = 24 * 60 * 60_000
 
 export type Tidied = Readonly<{
@@ -113,7 +113,8 @@ export function createClosing(deps: CopyDeps): CopyClosing {
     if (origin.base === origin.start && now() - changedAtMs < UNTOUCHED_MS) return false
     const of = { copy, tenant: origin.tenant, line: origin.line }
     if ((await deps.uses.isInUse(of)) !== false) return false
-    return (await lastOf(record, false))?.checkpoint === origin.base
+    const last = await lastOf(record, false)
+    return last?.leftOut === null && last.checkpoint === origin.base
   }
 
   async function closeIfDone(record: CopyRecord): Promise<boolean> {

@@ -330,6 +330,13 @@ export function noteTaking(
 
 export type TakenInCommand = OfLanding & Readonly<{ base: CheckpointId }>
 
+function countRounds(txn: WorkspaceTxn, source: InstanceId): void {
+  const work = txn.workInHand(source)
+  if (work === null) return
+  const baseIfStopped = work.aside.length > 0 ? work.baseIfStopped : null
+  txn.putWork({ ...work, baseIfStopped, roundsInBase: work.rounds.length })
+}
+
 export function takenIn(
   txn: WorkspaceTxn,
   { source, landing, base, atMs }: TakenInCommand,
@@ -338,6 +345,7 @@ export function takenIn(
   if (found === null) return NOT_IN_PLACE
   putStandingOf(txn, withAsk(found, { taking: null }))
   setCopy(txn, found.copy, { origin: { ...found.copy.origin, base }, changedAtMs: atMs })
+  countRounds(txn, source)
   return ACTED
 }
 
@@ -398,6 +406,7 @@ export function sendBackToAgent(txn: WorkspaceTxn, command: SendBackCommand): Se
   const { tenant } = found.copy.origin
   const copy: CopyRecord =
     base === null ? found.copy : { ...found.copy, origin: { ...found.copy.origin, base } }
+  if (base !== null) countRounds(txn, source)
   const work = txn.workInHand(source)
   const isPartly = work?.hasWritten === true || (work === null && isPartlyThere(copy))
   const { queue, outcome } = sendBack(

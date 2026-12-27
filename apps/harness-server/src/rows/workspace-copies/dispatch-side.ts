@@ -27,6 +27,7 @@ import {
   operationId,
   type CopyNotBuilt,
   type CopyStands,
+  type CopyWhy,
   type FilesNamed,
   type LineOfWork,
   type RootOfWork,
@@ -34,7 +35,7 @@ import {
   type WorkspaceInstances,
 } from '@omne-harness/workspace-contract'
 import type { ActionStanding, ToolCallAsked } from '../authorization/action-standing.ts'
-import { recordText, whyText } from './words.ts'
+import { filesText, recordText, whyText } from './words.ts'
 
 const FILES_NAMED = 10
 const REASON_MOST = 4_000
@@ -170,7 +171,7 @@ const partOf = ({ copy, sourceAt, landed, left }: CopyStands): LandedPart => ({
   checked: landed.checked,
 })
 
-function heldBy({ copy, left }: CopyStands): Landing['kind'] | null {
+function heldBy({ copy, left, repositories }: CopyStands): Landing['kind'] | null {
   switch (copy.state.kind) {
     case 'rework':
       return 'sent-back'
@@ -179,7 +180,7 @@ function heldBy({ copy, left }: CopyStands): Landing['kind'] | null {
     default: {
       const isStopped = copy.why !== null && copy.state.kind !== 'closed'
       if ('unread' in left) return isStopped ? 'stopped' : 'unknown'
-      if (left.count === 0) return null
+      if (left.count === 0 && repositories.count === 0) return null
       return isStopped ? 'stopped' : 'open'
     }
   }
@@ -194,15 +195,36 @@ export function landingNow(copies: readonly CopyStands[]): LandingNow {
     const { putAside } = held
     const told = putAside === null ? '' : `.${recordText(putAside.landing)}`
     const unread = 'unread' in held.left ? `the copy cannot be read: ${held.left.unread}` : null
-    const said = why === null ? unread : whyText(why)
+    const own = held.repositories.count === 0 ? null : `${OWN}: ${filesText(held.repositories)}`
+    const parted = [why === null ? unread : whyText(why), own].filter(text => text !== null)
+    const said = parted.length === 0 ? null : parted.join('; ')
     const unseen = held.landed.isUnseen ? UNSEEN : ''
-    const reason = said === null ? null : `${said}${unseen}${told}`.slice(0, REASON_MOST)
-    return { kind: heldBy(held)!, reason, parts }
+    const reason = said === null ? null : `${said}${unseen}${told}`.slice(0, REASON_MOST - 300)
+    const isTheirs = why !== null && reason !== null && isForPeople(why)
+    const next = isTheirs ? `${reason.endsWith('.') ? '' : '.'} ${LEAVE_IT}` : ''
+    return { kind: heldBy(held)!, reason: reason && `${reason}${next}`, parts }
   }
   const isLanded = parts.some(({ landed }) => landed.count > 0)
   return { kind: isLanded ? 'landed' : 'no-changes', reason: null, parts }
 }
 
+function isForPeople(why: CopyWhy): boolean {
+  switch (why.kind) {
+    case 'other-branch':
+    case 'under-way':
+    case 'not-permitted':
+      return true
+    case 'cannot-write':
+      return why.files.some(({ why: each }) => each === 'read-only' || each === 'not-allowed')
+    default:
+      return false
+  }
+}
+
+const LEAVE_IT =
+  'Do not bring them into the source yourself, nor change what keeps them out: that is for the person, so tell them. Once it is out of the way, send that session a message to go on, and its changes are taken in.'
+const OWN =
+  'repositories made in the copy stay there and are never taken into the source, so copy out by hand what is needed of them'
 const UNSEEN = '. How far the writing came could not be seen, so some of its files may not be there'
 
 type Foreseen = Readonly<{ use: ForeseenGate['use']; call: ToolCallAsked; about: string }>
@@ -251,8 +273,9 @@ export const createCopyPermissions = (ports: ForeseeingPorts): CopyPermissions =
     }
     const gates: ForeseenGate[] = []
     for (const { use, call, about } of asked) {
-      const { stands, gate } = await standing(call)
-      if (stands === 'unavailable') return UNAVAILABLE
+      const { stands: here, gate, isHereOnly } = await standing(call)
+      if (here === 'unavailable') return UNAVAILABLE
+      const stands = isHereOnly === true ? 'asks' : here
       // What no gate stands before is judged by the rules of the deployment alone, and named by the tool.
       const named: GateRef = gate ?? { capability: call.tool, key: call.command }
       gates.push({ use, about, stands, gate: named })

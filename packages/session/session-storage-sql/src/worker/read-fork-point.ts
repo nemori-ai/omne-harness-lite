@@ -4,8 +4,9 @@ import {
   forkPointBefore,
   type ForkPoint,
 } from '@omne-harness/session-contract'
-import { forkOf, viewOf } from './fork.ts'
+import { anchorOf, forkOf, viewOf } from './fork.ts'
 import { readViewShape } from './model-view-shape.ts'
+import { epochBefore, segmentAt } from './segments.ts'
 import {
   big,
   handler,
@@ -19,10 +20,12 @@ import {
 
 /** The newest rows looked at for the asking message: the call it made reads its point soon after the step. */
 export const FORK_POINT_WINDOW = 64
+/** How many sessions of the thread before the current one an asking message is looked for in. */
+const SESSIONS_BACK = 8
 
 type Asked = Readonly<{ scope: Scope; epoch: string; forked: bigint; tail: string }>
 
-function before({ scope, epoch, forked, tail }: Asked, port: Executor, asking: string) {
+function askingRow({ scope, epoch, forked }: Asked, port: Executor, asking: string) {
   // Only a row the session wrote itself can be its asking message: its entry lies above the fork.
   const newest = rowsOf(
     port,
@@ -33,8 +36,20 @@ function before({ scope, epoch, forked, tail }: Asked, port: Executor, asking: s
     [scope.tenant, scope.session, epoch, forked, BigInt(FORK_POINT_WINDOW)],
   )
   const row = newest.find(each => each['id'] === asking)
-  const found = row === undefined ? undefined : { seq: String(row['seq']), role: text(row['role']) }
-  return forkPointBefore(epoch, found, tail)
+  return row === undefined ? undefined : { seq: String(row['seq']), role: text(row['role']) }
+}
+
+/** What a session left in the background may ask after the next one was opened: its message stands in the last view of its own session. */
+function before(asked: Asked, port: Executor, asking: string): ForkPoint | null {
+  let { epoch } = asked
+  for (let back = 0; back <= SESSIONS_BACK; back += 1) {
+    const found = askingRow({ ...asked, epoch }, port, asking)
+    if (found !== undefined) return forkPointBefore(epoch, found, asked.tail)
+    const opened = segmentAt(port, asked.scope, anchorOf(epoch))
+    if (opened === null) return null
+    epoch = epochBefore(port, asked.scope, opened.from)
+  }
+  return null
 }
 
 function atEnd({ scope, epoch, tail }: Asked, port: Executor): ForkPoint | null {

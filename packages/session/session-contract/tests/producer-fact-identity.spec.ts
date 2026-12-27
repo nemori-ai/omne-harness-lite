@@ -15,7 +15,6 @@ const KINDS = [
   'release',
   'cascade',
   'routed-input',
-  'continuity-handoff',
   'scope-release',
   'control-refused',
 ] as const satisfies readonly Kind[]
@@ -108,8 +107,6 @@ function factOf(kind: Kind, pick: (n: number) => number): { fact: ProducerFact; 
     }
     case 'routed-input':
       return { fact: { kind, originalOperation: op(a), source }, key: [a] }
-    case 'continuity-handoff':
-      return { fact: { kind, successor: session(a), createOperation: op(b), source }, key: [a, b] }
     case 'scope-release':
       return {
         fact: { kind, archive: op(a), scope: `scope-${b}`, dispositions: ['released'], source },

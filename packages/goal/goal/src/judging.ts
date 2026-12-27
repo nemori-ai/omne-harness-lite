@@ -19,7 +19,6 @@ import {
   type Packed,
 } from '@omne-harness/goal-contract'
 import type { GoalsDependencies } from './goals.ts'
-import { headOf, type WorkLine, type WorkSession } from './lines-port.ts'
 
 /** A request that got no whole answer is asked again as a new call, this many times at most. */
 export const DECISION_RETRIES = 2
@@ -61,13 +60,13 @@ function numbers(body: GoalRecord['body'], calls: readonly ObservedCall[]) {
   return Object.fromEntries(entries) as Partial<Record<MetricId, number>>
 }
 
-/** One judging of a goal as it stands: the material of its line of work, the decision calls, and what they come to. */
+/** One judging of a goal as it stands: the material of its session, the decision calls, and what they come to. */
 export function createJudging(deps: GoalsDependencies) {
   /** One request, asked until it has a whole answer: each asking is a new call with its own identity. */
   async function asked(
     caller: GoalCaller,
     record: GoalRecord,
-    session: WorkSession,
+    session: string,
     config: JudgeConfig,
     request: JudgeRequest,
     name: string,
@@ -86,7 +85,7 @@ export function createJudging(deps: GoalsDependencies) {
   async function votesOf(
     caller: GoalCaller,
     record: GoalRecord,
-    session: WorkSession,
+    session: string,
     config: JudgeConfig,
     packed: Packed,
   ): Promise<readonly (readonly JudgeReply[])[]> {
@@ -109,30 +108,29 @@ export function createJudging(deps: GoalsDependencies) {
     return votes
   }
 
-  /** What the line of work shows a judging: the calls made since a moment and, when a criterion stands on what was done in the round, what the agent said last. Null: not readable. */
-  async function shownOf(tenant: string, work: WorkLine, since: string, withReply: boolean) {
+  /** What the session shows a judging: the calls made since a moment and, when a criterion stands on what was done in the round, what the agent said last. Null: not readable. */
+  async function shownOf(tenant: string, session: string, since: string, withReply: boolean) {
     const [made, said] = await Promise.all([
-      deps.history.calls(tenant, work, since),
-      withReply ? deps.history.said(tenant, work, since) : NOTHING_SAID,
+      deps.history.calls(tenant, session, since),
+      withReply ? deps.history.said(tenant, session, since) : NOTHING_SAID,
     ])
     if (made.kind === 'unavailable' || said.kind === 'unavailable') return null
     const reply = said.value === null ? [] : [replyAs(made.value.length, said.value)]
     return { made: made.value, calls: [...made.value, ...reply] }
   }
 
-  /** Null: the line of work or the configuration of the judging cannot be read. */
+  /** Null: the session or the configuration of the judging cannot be read. */
   return async function judge(
     caller: GoalCaller,
-    work: WorkLine,
+    session: string,
     record: GoalRecord,
   ): Promise<Judged | null> {
     const { tenant } = caller
     const { body, progress, state } = record
-    const session = headOf(work)
-    const chosen = await deps.store.chosen(tenant, work.line)
+    const chosen = await deps.store.chosen(tenant, session)
     if (chosen.kind === 'unavailable') return null
     const [shown, config] = await Promise.all([
-      shownOf(tenant, work, record.since, body.criteria.some(standsOnTheRound)),
+      shownOf(tenant, session, record.since, body.criteria.some(standsOnTheRound)),
       deps.judging.config(tenant, session, chosen.value),
     ])
     if (shown === null || config.kind === 'unavailable') return null

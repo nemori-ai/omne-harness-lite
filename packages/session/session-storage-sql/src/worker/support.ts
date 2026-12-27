@@ -1,4 +1,4 @@
-import type { HistoryEntry } from '@omne-harness/session-contract'
+import type { HistoryEntry, IntakeTerms } from '@omne-harness/session-contract'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import {
   unpackText,
@@ -10,6 +10,7 @@ import {
   type SqlCell,
   type SqlValue,
 } from '@omne-harness/sql-contract/worker'
+import { decodeValue } from '../codec.ts'
 import { StoredEntryMalformed } from '../entry-codec.ts'
 import { PROTOCOL } from './schema.ts'
 
@@ -156,3 +157,6 @@ export function scopeOf(input: unknown): Scope | null {
     ? { tenant, session }
     : null
 }
+
+export const derivedOf = (value: JsonValue | undefined): IntakeTerms['derived'] =>
+  value === undefined ? {} : (decodeValue(value) as IntakeTerms['derived'])

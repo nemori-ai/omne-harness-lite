@@ -6,7 +6,6 @@ import type {
   GoalDecisions,
   GoalExamining,
   GoalHistory,
-  GoalLines,
   GoalSessions,
 } from '@omne-harness/goal'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
@@ -19,10 +18,6 @@ import { GOAL_COMPONENT } from './declares.ts'
 const SCHEDULE_COMPONENT = 'schedule'
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
-
-export function lateLines(holder: Mounted): GoalLines {
-  return { read: (...input) => holder.lines?.read(...input) ?? Promise.resolve(UNAVAILABLE) }
-}
 
 /** The session port as it is mounted now. While the side that knows sessions is not up every read is unavailable and no reminder is sent. */
 export function lateSessions(holder: Mounted): GoalSessions {
@@ -138,8 +133,9 @@ export function createGoalAuthority(
         .catch(() => ({ kind: 'unavailable' }) as const)
       const standing = standingOf(who)
       if (standing === 'unavailable') return 'unavailable'
-      if (!allowed(standing, checked !== undefined, session, action, ofTheAgent)) return 'denied'
-      return typeof standing === 'object' ? 'permitted-as-its-work' : 'permitted'
+      return allowed(standing, checked !== undefined, session, action, ofTheAgent)
+        ? 'permitted'
+        : 'denied'
     },
   }
 }

@@ -1,5 +1,5 @@
 // @module-tag slow
-// Slow: runs the release tree in process; reads and changes the permission mode over session/v1.
+// Slow: runs the release tree in process; reads and changes the permission mode over session/v2.
 import { describe, expect, it } from 'vitest'
 import { sessionInquiryBinding } from '@omne-harness/session-adapters/cordis'
 import type { SessionId } from '@omne-harness/session-contract'
@@ -17,7 +17,7 @@ let sequence = 0
 async function call(tree: ReleaseTree, operation: string, body: object): Promise<Answer> {
   sequence += 1
   const response = await fetch(
-    `http://127.0.0.1:${String(tree.port)}/api/session/v1/${operation}`,
+    `http://127.0.0.1:${String(tree.port)}/api/session/v2/${operation}`,
     {
       method: 'POST',
       headers: {
@@ -54,7 +54,7 @@ async function inquiryOf(tree: ReleaseTree, session: string) {
   return read.ok
 }
 
-describe('the permission mode over session/v1 on the release tree', () => {
+describe('the permission mode over session/v2 on the release tree', () => {
   it(
     'reads the mode in force, changes it at the revision read, and authorization reads the new value',
     { timeout: 180_000 },

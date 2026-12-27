@@ -94,6 +94,7 @@ export type WorkInHand = Readonly<{
   /** By its name, all that was put aside since this is on record and was looked at: none of it is taken in twice. */
   lookedAt: readonly string[]
   rounds: readonly RoundCheckpoints[]
+  roundsInBase?: number
   hasWritten: boolean
   isUnseen?: true
   /** What the copy is counted from if it ends here, half done: with what was put aside not in it, so that it still comes. */

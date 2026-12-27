@@ -56,7 +56,7 @@ function withHost(port: number, host: string, path = '/'): Promise<number> {
 }
 
 const OBSERVE = {
-  protocol: { name: 'session', major: 1 },
+  protocol: { name: 'session', major: 2 },
   observation: 'observe-session',
   messageId: 'm-2',
   open: { session: 's' },
@@ -97,7 +97,7 @@ describe('独立转发进程', () => {
     expect(cookie).toMatch(/HttpOnly/i)
     expect(await login.text()).toBe('{"result":"signed-in"}')
     const call = {
-      protocol: { name: 'session', major: 1 },
+      protocol: { name: 'session', major: 2 },
       operation: 'read-history',
       messageId: 'm-1',
       body: { tenant: 't', session: 's' },
@@ -117,7 +117,7 @@ describe('独立转发进程', () => {
   it('页面断开连接：开着的事件流与上面的观察被取消', async () => {
     const { server, base, post } = await start()
     let aborted = false
-    server.stream('session/v1 observe-session', async function* (request) {
+    server.stream('session/v2 observe-session', async function* (request) {
       yield value({ kind: 'state', n: 1 })
       await new Promise(resolve => request.signal.addEventListener('abort', resolve))
       aborted = true

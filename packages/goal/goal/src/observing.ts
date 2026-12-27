@@ -16,7 +16,6 @@ import {
 } from '@omne-harness/goal-contract'
 import type { GoalsDependencies } from './goals.ts'
 import { createJudging, lastWrite } from './judging.ts'
-import type { WorkLine } from './lines-port.ts'
 import type { Driven } from './sessions-port.ts'
 import { done, UNAVAILABLE, type Answer } from './answers.ts'
 import { createWriting } from './writing.ts'
@@ -50,18 +49,18 @@ export function createObserving(
   deps: GoalsDependencies,
 ): Pick<GoalChecking, 'observe' | 'compacted' | 'begun'> {
   const { store } = deps
-  const { entered, deliver, commit } = createWriting(deps)
+  const { barred, deliver, commit } = createWriting(deps)
   const judge = createJudging(deps)
 
   async function judged(
     caller: GoalCaller,
-    work: WorkLine,
+    session: string,
     record: GoalRecord,
     call: string,
   ): Promise<Answer<CheckAnswer> | 'again'> {
-    const found = await judge(caller, work, record)
+    const found = await judge(caller, session, record)
     if (found === null) return UNAVAILABLE
-    const made = await deps.history.calls(caller.tenant, work, record.since)
+    const made = await deps.history.calls(caller.tenant, session, record.since)
     if (made.kind === 'unavailable') return UNAVAILABLE
     const at = atOf(record, found.written)
     const { written: _written, ...read } = found
@@ -73,33 +72,33 @@ export function createObserving(
     return written.kind === 'done' ? answeredOnceDelivered(written.value, written.left) : written
   }
 
-  /** The goal the line implies for the round in progress, begun when the round has none yet. Null: it implies none. */
+  /** The goal the session implies for the round in progress, begun when the round has none yet. Null: it implies none. */
   async function impliedOf(
     tenant: string,
-    work: WorkLine,
+    session: string,
   ): Promise<Answer<GoalRecord | null> | 'again'> {
     const [facts, kept] = await Promise.all([
-      deps.sessions.facts(tenant, work),
-      store.latest(tenant, impliedKey(work.line)),
+      deps.sessions.facts(tenant, session),
+      store.latest(tenant, impliedKey(session)),
     ])
     if (facts.kind === 'unavailable' || kept.kind === 'unavailable') return UNAVAILABLE
     const drive = facts.value?.drive ?? null
     if (drive === null) return done(null)
     return kept.value?.since === drive.since
       ? done(kept.value)
-      : implied(tenant, work, drive, kept.value)
+      : implied(tenant, session, drive, kept.value)
   }
 
   /** Begins the implied goal of a round over the one of the round before. Null: the input has no words to judge by. */
   async function implied(
     tenant: string,
-    work: WorkLine,
+    session: string,
     drive: Driven,
     before: GoalRecord | null,
   ): Promise<Answer<GoalRecord | null> | 'again'> {
     const body = impliedBody(drive.text)
     if (body === null) return done(null)
-    const start = { line: work.line, body, since: drive.since, at: deps.clock.now() }
+    const start = { session, body, since: drive.since, at: deps.clock.now() }
     const written = await commit(tenant, before, impliedRecord(before, start))
     return written === 'stale' ? 'again' : written
   }
@@ -107,7 +106,7 @@ export function createObserving(
   /** One look at the goal under a key for a round about to end. `none`: no goal in progress stands under it. */
   async function looked(
     caller: GoalCaller,
-    work: WorkLine,
+    session: string,
     check: Check,
     record: GoalRecord | null,
   ): Promise<Answer<CheckAnswer> | 'again' | 'none'> {
@@ -117,64 +116,50 @@ export function createObserving(
     if (check.candidate === 'failed') return done(PASS)
     if (record?.state.status === 'paused') return done(PASS)
     if (record?.state.status !== 'active') return 'none'
-    return judged(caller, work, record, check.call)
+    return judged(caller, session, record, check.call)
   }
 
-  /** One check on what stands now: the goal of the line of work, or else the one it implies. */
-  async function checked(
-    caller: GoalCaller,
-    work: WorkLine,
-    check: Check,
-  ): Promise<Answer<CheckAnswer> | 'again'> {
-    const read = await store.latest(caller.tenant, goalKey(work.line))
+  /** One check on what stands now: the goal of the session, or else the one it implies. */
+  async function checked(caller: GoalCaller, check: Check): Promise<Answer<CheckAnswer> | 'again'> {
+    const { session } = check
+    const read = await store.latest(caller.tenant, goalKey(session))
     if (read.kind === 'unavailable') return UNAVAILABLE
-    const own = await looked(caller, work, check, read.value)
+    const own = await looked(caller, session, check, read.value)
     if (own !== 'none') return own
-    const found = await impliedOf(caller.tenant, work)
+    const found = await impliedOf(caller.tenant, session)
     if (found === 'again' || found.kind !== 'done') return found
-    const answer = await looked(caller, work, check, found.value)
+    const answer = await looked(caller, session, check, found.value)
     return answer === 'none' ? done(PASS) : answer
-  }
-
-  /** The line of work a check is of. Null: the work of that session goes on in another one, so a round of it stands under no goal. */
-  async function checkedWork(caller: GoalCaller, session: string) {
-    const at = await entered(caller, session, 'observe')
-    return 'kind' in at && at.kind === 'refused' && at.reason.kind === 'continued' ? null : at
   }
 
   return {
     async observe(caller, check: Check) {
-      const at = await checkedWork(caller, check.session)
-      if (at === null) return done(PASS)
-      if ('kind' in at) return at
+      const stop = await barred(caller, check.session, 'observe')
+      if (stop !== null) return stop
       for (let attempt = 0; attempt < OBSERVATIONS; attempt += 1) {
-        const answer = await checked(caller, at.work, check)
+        const answer = await checked(caller, check)
         if (answer !== 'again') return answer
       }
       return UNAVAILABLE
     },
 
     async compacted(caller, session) {
-      const at = await checkedWork(caller, session)
-      if (at === null) return done(null)
-      if ('kind' in at) return at
-      const read = await store.latest(caller.tenant, goalKey(at.work.line))
+      const stop = await barred(caller, session, 'observe')
+      if (stop !== null) return stop
+      const read = await store.latest(caller.tenant, goalKey(session))
       if (read.kind === 'unavailable') return UNAVAILABLE
       return done(read.value === null ? null : compactedNote(read.value))
     },
 
     async begun(caller, session) {
-      const at = await checkedWork(caller, session)
-      if (at === null) return done(null)
-      if ('kind' in at) return at
-      if (at.work.segments.length === 1) return done(null)
-      const read = await store.latest(caller.tenant, goalKey(at.work.line))
-      if (read.kind === 'unavailable') return UNAVAILABLE
-      const note = read.value === null ? null : takenOverNote(read.value)
-      if (note === null) return done(null)
-      const first = await deps.sessions.begins(caller.tenant, at.work)
+      const stop = await barred(caller, session, 'observe')
+      if (stop !== null) return stop
+      const first = await deps.sessions.begins(caller.tenant, session)
       if (first.kind === 'unavailable') return UNAVAILABLE
-      return done(first.value ? note : null)
+      if (!first.value) return done(null)
+      const read = await store.latest(caller.tenant, goalKey(session))
+      if (read.kind === 'unavailable') return UNAVAILABLE
+      return done(read.value === null ? null : takenOverNote(read.value))
     },
   }
 }

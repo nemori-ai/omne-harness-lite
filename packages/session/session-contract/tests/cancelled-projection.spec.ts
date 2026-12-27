@@ -80,7 +80,7 @@ describe('Agent cancelled requires the original Run cancellation', () => {
       if (state !== 'active') await fail(s, original.run.run)
       if (state === 'successor-active' || state === 'successor-cancelled') {
         await s.accept('after-failure')
-        await s.start('successor')
+        await s.successor()
         if (state === 'successor-cancelled') await cancel(s, (await s.active()).run.run)
       }
       const observation = ended(s, original)
@@ -175,7 +175,7 @@ describe('Agent cancelled requires the original Run cancellation', () => {
       const s = await open()
       const original = await s.active()
       await cancel(s, original.run.run)
-      if (successor) await s.start('successor')
+      if (successor) await s.successor()
       const before = await s.read()
       const observation = ended(s, original, outcome)
       const operation = operationId('recognize-cancelled')
@@ -205,7 +205,7 @@ describe('Agent cancelled requires the original Run cancellation', () => {
       const s = await open()
       const original = await s.active()
       await cancel(s, original.run.run)
-      await s.start('successor')
+      await s.successor()
       const observation = ended(s, original)
       s.history.observe(observation)
       const snapshot = await s.read()
@@ -314,7 +314,7 @@ describe('Agent cancelled requires the original Run cancellation', () => {
       } else if (conflict === 'active-run') {
         material = { ...snapshot, run: original.run }
       } else {
-        await s.start('successor')
+        await s.successor()
         const successor = await s.active()
         material = {
           ...snapshot,
@@ -335,7 +335,7 @@ describe('Agent cancelled requires the original Run cancellation', () => {
     const s = await open()
     const original = await s.active()
     await cancel(s, original.run.run)
-    await s.start('successor')
+    await s.successor()
     const successor = await s.active()
     const observation = ended(s, original)
     s.history.observe(observation)

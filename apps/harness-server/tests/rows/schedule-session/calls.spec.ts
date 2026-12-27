@@ -7,9 +7,6 @@ type Work = Parameters<typeof standingOf>[0]
 const standing = (stands: Work['stands'], change: Record<string, unknown> = {}) =>
   standingOf({
     kind: 'work',
-    line: 'ses_1',
-    segments: ['ses_1'],
-    session: 'ses_1',
     stands,
     work: {
       run: { kind: 'none' },
@@ -21,9 +18,8 @@ const standing = (stands: Work['stands'], change: Record<string, unknown> = {}) 
   } as never)
 
 describe('where the work of a session stands, as a Job reads it', () => {
-  it('names the work, the definition adopted and the run going', () => {
+  it('names the definition adopted and the run going', () => {
     expect(standing('running', { run: { kind: 'active', run: 'run-1' } })).toEqual({
-      line: 'ses_1',
       usable: true,
       quiet: false,
       free: false,

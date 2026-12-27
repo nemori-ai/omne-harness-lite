@@ -113,9 +113,9 @@
 
 ### UL-work-thread-log · 工作线日志 · Work Thread Log
 
-> **中**：一份只增不改的流水账，记录一条[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)该怎样：受理了什么输入、它们各有什么去处，人设了什么、许了什么，归没归档，当前走到第几个会话。它与各个会话的[会话日志](#ul-session-log--会话日志--session-log)同在一个事务域，各有各的写入者，需要时在同一次提交里成立。
+> **中**：一份只增不改的流水账，记录一条[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)该怎样：受理了什么输入、它们各有什么去处，人设了什么、许了什么，归没归档，当前走到第几个会话。它与各个会话的[会话日志](#ul-session-log--会话日志--session-log)写在同一条序列里，按条目的种类分归属，需要时在同一次提交里成立。
 >
-> **EN**: An append-only record of how a work thread stands: which inputs were accepted and what became of each, what the person set and allowed, whether it is archived, and which session it is at. It shares one transaction domain with the logs of its sessions; each has its own writer, and their entries can stand in one commit when needed.
+> **EN**: An append-only record of how a work thread stands: which inputs were accepted and what became of each, what the person set and allowed, whether it is archived, and which session it is at. It is written in one sequence with the logs of its sessions; the kind of an entry tells which of them it belongs to, and entries of both can stand in one commit when needed.
 
 - **形态**：对象
 - **出处**：[会话与工作：在协作历史中看清发生过什么](../../product/sessions-and-work/design.md#在协作历史中看清发生过什么)（rev 23）

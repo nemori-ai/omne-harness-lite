@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { DispatchId } from '@omne-harness/dispatch-contract'
 import { reportInputOf } from '@omne-harness/dispatch'
-import { FAKE_LOOP_BASIS, lineNamed, sessionNamed, tenantOf } from '@omne-harness/dispatch/testing'
+import { FAKE_LOOP_BASIS, sessionNamed, tenantOf } from '@omne-harness/dispatch/testing'
 import { ASKING, PARENT, TENANT, read, started, valueOf, world } from './world.ts'
 
 const ASK = {
@@ -1282,7 +1282,7 @@ describe('a dispatch driven from several sides at once', () => {
     const release = w.sessions.holdCreations()
     const asked = w.registry.dispatch(w.ctx(), ASK)
     await vi.waitFor(async () =>
-      expect(await w.store.openOf(TENANT, lineNamed(PARENT))).toEqual({ kind: 'read', value: 1 }),
+      expect(await w.store.openOf(TENANT, PARENT)).toEqual({ kind: 'read', value: 1 }),
     )
     const others = [w.registry.reconcile(TENANT), w.registry.reconcile(TENANT)]
     await new Promise(resolve => setTimeout(resolve, 5))

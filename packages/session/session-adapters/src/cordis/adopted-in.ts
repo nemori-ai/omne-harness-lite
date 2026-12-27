@@ -2,7 +2,8 @@ import type { AgentExecutionId, DurableEvidence } from '@omne-harness/agent-cont
 import type { TenantId } from '@omne-harness/legal-identity'
 import { resolveModelInvocationRef } from '@omne-harness/model-contract'
 import { decodeFixedRequestRecord } from '@omne-harness/request-context-contract'
-import type { SessionId } from '@omne-harness/session-contract'
+import type { Outcome } from '@omne-harness/operation-result'
+import type { SessionId, WorkSnapshot } from '@omne-harness/session-contract'
 import type { SessionRequestChoice } from '@omne-harness/session-cordis-contract'
 import {
   SESSION_FORK_CALL_HANDLER,
@@ -19,7 +20,7 @@ import { viewOfItems, type ExecutionView, type RequestView } from '../journal/in
 import { SESSION_FORM } from './adoption-rows.ts'
 import { blobRowDigest } from './journal-batch.ts'
 import { readBlob, type Reader, type Scope } from './journal-read.ts'
-import { contextEpochOf } from './history-epoch.ts'
+import { contextEpochOf, epochBegins } from './history-epoch.ts'
 import { keep } from '../testing/canonical.ts'
 
 type AdoptedPart = Readonly<{
@@ -330,6 +331,40 @@ export async function readAdoptedIn(
   )
     return { kind: 'value', value: retained }
   return live(input.read, input.scope, input.blobs, latest)
+}
+
+const NOTHING: AdoptedRead = { kind: 'value', value: null }
+
+function adoptedBefore({ record }: AdoptedPart, begins: bigint): boolean {
+  const decoded = decodeFixedRequestRecord(record)
+  return 'ok' in decoded && epochBegins(decoded.ok.coverage.history.epoch) < begins
+}
+
+type Failed = Readonly<{ kind: string; diagnostic?: string }>
+export const unreadOf = ({ kind, diagnostic }: Failed): Unread =>
+  unread(kind === 'unavailable' && diagnostic !== undefined ? diagnostic : kind)
+
+export const beginsOf = (work: Outcome<WorkSnapshot | null, Failed>): bigint | Unread =>
+  'failure' in work ? unreadOf(work.failure) : BigInt(work.ok?.segment?.from ?? 0)
+
+export async function readAdopted(
+  input: Parameters<typeof readAdoptedIn>[0],
+  current: () => Promise<bigint | Unread>,
+): Promise<AdoptedRead | Forked> {
+  const { reference, call, point, fork } = input.by
+  if ([reference, call, point, fork].some(name => name !== undefined)) return readAdoptedIn(input)
+  const begins = await current()
+  return typeof begins === 'bigint' ? readAdoptedSince(input, begins) : begins
+}
+
+export async function readAdoptedSince(
+  input: Parameters<typeof readAdoptedIn>[0],
+  begins: bigint,
+): Promise<AdoptedRead | Forked> {
+  if (begins === 0n) return readAdoptedIn(input)
+  const read = await readAdoptedIn(input)
+  const earlier = read.kind === 'value' && read.value !== null && adoptedBefore(read.value, begins)
+  return earlier ? NOTHING : read
 }
 
 const FORMS: ReadonlySet<unknown> = new Set(Object.values(SESSION_FORM))

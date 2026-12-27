@@ -1,9 +1,10 @@
 import { applyPermissionEvent } from './permission-state.ts'
 import { reduceAuthorizations } from './authorizations.ts'
 import type { SessionEntry } from './entries.ts'
-import { staysHere } from './intake.ts'
-import type { RecoveryTask, RunTerminal, WorkSnapshot } from './values.ts'
-import type { DurableEvidence, SessionId, SessionOperationId } from './identity.ts'
+import { beginAdoption, nextSession, segmentOf } from './segment.ts'
+import { keptChanges, keptRecords } from './kept-declarations.ts'
+import type { RecoveryTask, WorkSnapshot } from './values.ts'
+import type { DurableEvidence, EntryId } from './identity.ts'
 import type { SessionEntriesProgress } from './interpretation-values.ts'
 import { applyResult, applyProducerFact } from './reduce-results.ts'
 import { requestControl, validateControlProgress } from './control-state.ts'
@@ -50,6 +51,7 @@ function applyResidentAdmitted(
   draft: Draft,
   entry: Extract<SessionEntry, { kind: 'session.tool-resident-admitted' }>,
 ): string | null {
+  beginAdoption(draft)
   if (draft.residents.some(item => item.capability === entry.resident.capability))
     return 'resident admitted twice'
   draft.residents = [...draft.residents, entry.resident]
@@ -60,6 +62,7 @@ function applySegmentAdmitted(
   draft: Draft,
   entry: Extract<SessionEntry, { kind: 'session.prompt-segment-admitted' }>,
 ): string | null {
+  beginAdoption(draft)
   const { segment } = entry
   const segments = draft.segments ?? []
   const prior = segments.find(item => item.key === segment.key)
@@ -183,6 +186,8 @@ function applyInputsReleased(
 ): string | null {
   draft.pending = draft.pending.filter(input => !entry.inputs.includes(input))
   draft.handed = draft.handed.filter(input => !entry.inputs.includes(input))
+  if (draft.goingOn !== undefined && entry.inputs.includes(draft.goingOn.input))
+    delete draft.goingOn
   return null
 }
 
@@ -298,70 +303,57 @@ function applyExtensionPassage(
 
 function applyHandedOff(
   draft: Draft,
-  entry: Extract<SessionEntry, { kind: 'session.handed-off' }>,
-  source: DurableEvidence,
+  { baton }: Extract<SessionEntry, { kind: 'session.handed-off' }>,
 ): string | null {
-  if (draft.continuedBy !== undefined) return 'a second handoff'
-  const { pending } = draft
-  if (entry.forwarded.some(input => !pending.includes(input)))
-    return 'a forwarded input is not pending'
+  if (draft.run.kind !== 'active') return 'a handoff outside a Run'
+  if (draft.handedOff !== undefined) return 'a second handoff of one Run'
   delete draft.compactionRequest
-  draft.continuedBy = entry.successor
-  if (draft.run.kind === 'active') draft.handedOffRun = draft.run.run
-  draft.pending = pending.filter(input => !entry.forwarded.includes(input))
-  draft.wentAlong = entry.forwarded
-  const held = draft.pending.filter(input => !staysHere(draft, input))
-  if (entry.carried?.children !== undefined) {
-    delete draft.children
-    delete draft.broughtChildren
-  }
-  const gone = new Set(entry.carried?.todos?.map(todo => todo.id))
-  if (gone.size > 0) draft.todos = draft.todos?.filter(todo => !gone.has(todo.id)) ?? []
-  draft.tasks = [
-    ...draft.tasks,
-    {
-      kind: 'continuity-handoff',
-      successor: entry.successor,
-      createOperation: entry.createOperation,
-      baton: entry.baton,
-      ...(entry.carried === undefined ? {} : { carried: entry.carried }),
-      forwarded: pending.filter(input => !staysHere(draft, input)),
-      held,
-      basis: source,
-      state: 'pending',
-    },
-  ]
+  draft.handedOff = { run: draft.run.run, baton }
   return null
 }
 
-/** The Run that handed off ends: every input still pending goes along, in the order they came, but one that chose the loop here. */
-export function forwardPending(draft: Draft, outcome: RunTerminal['outcome']): void {
-  const staying = draft.pending.filter(input => staysHere(draft, input))
-  const still = new Set(draft.pending.filter(input => !staying.includes(input)))
-  draft.tasks = draft.tasks.map(task => {
-    if (task.kind !== 'continuity-handoff') return task
-    const { held } = task
-    const kept = task.forwarded.filter(input => !held.includes(input) || still.has(input))
-    const late = [...still].filter(input => !held.includes(input))
-    return { ...task, forwarded: [...kept, ...late], held: [], outcome }
-  })
-  draft.pending = staying
-  draft.wentAlong = [...(draft.wentAlong ?? []), ...still]
-  delete draft.compactionRequest
-  delete draft.handedOffRun
-  delete draft.unanswered
+// Whoever waits for the work to come to an end waits no longer: nothing goes on by itself.
+function releaseWaiting(draft: Draft): void {
+  if (draft.deferredInputs !== undefined)
+    draft.deferredInputs = draft.deferredInputs.filter(({ run }) => run !== null)
 }
 
-/** The handoff task a fact of its successor settles: the same successor, created by the same operation. */
-export function isHandoffTaskOf(
-  task: RecoveryTask,
-  fact: Readonly<{ successor: SessionId; createOperation: SessionOperationId }>,
-): task is Extract<RecoveryTask, { kind: 'continuity-handoff' }> {
-  return (
-    task.kind === 'continuity-handoff' &&
-    task.successor === fact.successor &&
-    task.createOperation === fact.createOperation
-  )
+/** The next session begins: its own half starts anew, and the work thread stays as it is. */
+export function applyOpened(
+  draft: Draft,
+  entry: Extract<SessionEntry, { kind: 'session.opened' }>,
+  from: EntryId,
+): string | null {
+  const { after, goesOn, ordinal } = entry
+  if (draft.run.kind !== 'terminal' || draft.run.terminal.run !== after)
+    return 'a session opened before the Run of the handoff ended'
+  if (draft.handedOff?.run !== after) return 'a session opened without a handoff'
+  if (ordinal !== segmentOf(draft) + 1) return `session ${ordinal} does not follow the current one`
+  const next = nextSession(draft, { ordinal, from })
+  for (const [key, value] of Object.entries(next))
+    if (value === undefined) Reflect.deleteProperty(draft, key)
+    else Object.assign(draft, { [key]: value })
+  const runs = [...(draft.goingOn?.runs ?? []), after]
+  delete draft.goingOn
+  if (goesOn === null) releaseWaiting(draft)
+  else draft.goingOn = { ...goesOn, runs }
+  if (entry.waits === true) draft.awaitingPerson = true
+  if (draft.changes !== undefined) draft.changes = keptChanges(draft.changes)
+  if (draft.contextRecords !== undefined) draft.contextRecords = keptRecords(draft.contextRecords)
+  return null
+}
+
+function applyDropped(
+  draft: Draft,
+  { input }: Extract<SessionEntry, { kind: 'intake.dropped' }>,
+): string | null {
+  if (draft.goingOn?.input !== input || !draft.pending.includes(input))
+    return 'not the input that goes on with the work'
+  draft.pending = draft.pending.filter(item => item !== input)
+  delete draft.goingOn
+  delete draft.awaitingPerson
+  releaseWaiting(draft)
+  return null
 }
 
 function applyControlRequested(
@@ -395,11 +387,6 @@ function applyControlProgress(
       fact.refusal === undefined
         ? draft.tasks.filter(task => !answered(task))
         : draft.tasks.map(task => (answered(task) ? { ...task, state: 'denied' } : task))
-  }
-  if (fact.kind === 'continuity-handoff') {
-    draft.tasks = draft.tasks.filter(task => !isHandoffTaskOf(task, fact))
-    const lost = new Set(fact.undelivered?.map(({ input }) => input))
-    if (lost.size > 0) draft.wentAlong = draft.wentAlong?.filter(input => !lost.has(input)) ?? []
   }
   if (fact.kind === 'routed-input')
     draft.tasks = draft.tasks.filter(
@@ -436,6 +423,7 @@ function applyArchived(
   draft.taken = []
   delete draft.unanswered
   delete draft.awaitingPerson
+  delete draft.goingOn
   draft.tasks = [...draft.tasks.filter(task => task.kind !== 'routed-input'), ...entry.tasks]
   const existing = draft.contextScopes ?? []
   draft.contextScopes = [
@@ -494,7 +482,9 @@ export function applyExtended(
       delete draft.compactionRequest
       return null
     case 'session.handed-off':
-      return applyHandedOff(draft, entry, source)
+      return applyHandedOff(draft, entry)
+    case 'intake.dropped':
+      return applyDropped(draft, entry)
     case 'session.child-recorded':
       return applyChildRecorded(draft, entry)
     case 'session.idle-evidence':

@@ -10,7 +10,6 @@ import {
   inputSourceName,
   type InputSourceDeclaration,
   type SessionId,
-  type SessionLineId,
   type WorkPort,
 } from '@omne-harness/session-contract'
 import {
@@ -92,7 +91,7 @@ function reminder(id: string, text: string) {
 
 export type SessionSidePorts = Readonly<{
   copies(): WorkspaceCopies<unknown> | undefined
-  lines: Pick<WorkPort, 'lineOf' | 'send'>
+  lines: Pick<WorkPort, 'send'>
   replyOf(at: Readonly<{ tenant: TenantId; session: SessionId }>): Promise<string>
   /** Whether the running round has the input now, and takes it with its next step. */
   handedIn(
@@ -116,8 +115,8 @@ const isComplete = (subject: object): boolean => {
   return proposed?.kind === 'complete'
 }
 
-const lineNamed = (line: SessionLineId): LineOfWork => {
-  const named = lineOfWork(line)
+const lineNamed = (session: SessionId): LineOfWork => {
+  const named = lineOfWork(session)
   if (named === null) throw new TypeError('a line of work has a name that is none')
   return named
 }
@@ -131,17 +130,12 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     if (quiet.size > SESSIONS_REMEMBERED && oldest !== undefined) quiet.delete(oldest)
   }
 
-  async function lineAt({ tenant, session }: At): Promise<LineOfWork | 'none' | 'unavailable'> {
-    const read = await ports.lines.lineOf({ tenant, session })
-    return read.kind === 'line' ? lineNamed(read.line) : read.kind
-  }
-
-  async function finish(at: At, line: LineOfWork, input: Passed) {
+  async function finish(at: At, input: Passed) {
     const copies = ports.copies()
     if (copies === undefined) return null
     const { principal, tenant, session } = at
     const ask = async (pass: string) =>
-      copies.finish(access(principal, tenant), line, {
+      copies.finish(access(principal, tenant), lineNamed(session), {
         pass: operationId(`end-${sha256(pass)}`) as OperationId,
         about: await ports.replyOf({ tenant, session }),
         uncheckedFor: null,
@@ -169,7 +163,7 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     const text = files.map(broughtInText).join('\n\n')
     const sent = await ports.lines.send({
       tenant: at.tenant,
-      address: at.session,
+      session: at.session,
       source: LANDING_SOURCE,
       request: passOf(input),
       input: id => ({
@@ -181,8 +175,7 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
       }),
     })
     if (sent.kind !== 'arrived') return unresolved(input)
-    const taker = { tenant: at.tenant, session: sent.session }
-    return (await ports.handedIn(taker, sent.input, signal)) ? VETO : unresolved(input)
+    return (await ports.handedIn(at, sent.input, signal)) ? VETO : unresolved(input)
   }
 
   async function before(
@@ -190,11 +183,8 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     input: Passed,
     signal: AbortSignal,
   ): Promise<ExtensionInvocationResult> {
-    const line = await lineAt(at)
-    if (line === 'none') return OBSERVED
-    if (line === 'unavailable') return unresolved(input)
     quiet.delete(at.session)
-    const answer = await finish(at, line, input)
+    const answer = await finish(at, input)
     if (answer === null || answer.kind === 'unavailable') return unresolved(input)
     if (answer.kind === 'not-permitted') return OBSERVED
     if (!answer.isOver) return unresolved(input)
@@ -227,9 +217,7 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
       const session = sessionWorkOf(principal, tenant)?.session as SessionId | undefined
       const copies = ports.copies()
       if (session === undefined || copies === undefined || quiet.has(session)) return
-      const line = await lineAt({ principal, tenant, session })
-      if (line === 'unavailable') return
-      if (line !== 'none') await copies.callAway(access(principal, tenant), line, null)
+      await copies.callAway(access(principal, tenant), lineNamed(session), null)
       remember(session)
     },
   }

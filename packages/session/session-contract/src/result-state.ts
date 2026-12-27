@@ -1,7 +1,7 @@
 import { evidenceFields, nonempty } from './session-validation.ts'
 import type { RunId } from './identity.ts'
 import type { CallBinding, Participation, WorkSnapshot } from './values.ts'
-import { completeEvidence } from './decision-support.ts'
+import { completeEvidence } from './identity.ts'
 import { originalAttempt } from './history-validation.ts'
 
 type ParticipationState = Pick<WorkSnapshot, 'run' | 'executions'>

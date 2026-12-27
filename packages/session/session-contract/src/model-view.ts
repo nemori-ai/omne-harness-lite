@@ -100,6 +100,12 @@ export function materializeModelView(
       epoch = `epoch:${entry.id}`
       continue
     }
+    if (entry.kind === 'session.opened') {
+      past = new Map(past).set(epoch, numbered(rows))
+      rows = []
+      epoch = `epoch:${entry.id}`
+      continue
+    }
     const message = viewMessageOf(committed, index)
     if (
       message === null ||
@@ -150,14 +156,28 @@ export function materializeModelView(
   return { epoch, rows: numbered(rows), ...(past === undefined ? {} : { past }) }
 }
 
-/** `inherited` leading entries stand behind a forked prefix: they are referred to, never reduced. */
+function segmentStart(
+  log: readonly HistoryEntry[],
+  { segment }: WorkSnapshot,
+  forked: number,
+): number | null {
+  if (segment === undefined) return 0
+  const at = log.findIndex((entry, index) => index >= forked && entry.id === segment.from)
+  return at < 0 ? null : at
+}
+
+/** `forked` leading entries stand behind a forked prefix: they are referred to, never reduced. */
 export function compactionReads(
-  entries: readonly HistoryEntry[],
+  log: readonly HistoryEntry[],
   snapshot: WorkSnapshot,
   through: string,
-  inherited = 0,
+  forked = 0,
   visible?: ReadonlySet<string>,
 ): CompactionContext | null {
+  const begins = segmentStart(log, snapshot, forked)
+  if (begins === null) return null
+  const entries = log.slice(begins)
+  const inherited = Math.max(0, forked - begins)
   const end = entries.findIndex(entry => entry.id === through)
   const first = entries[0]
   if (end < 0 || first === undefined) return null

@@ -12,10 +12,9 @@ import {
   succeeded,
   testingDerivedInputs,
 } from '@omne-harness/session-contract/testing'
-import { noTerms } from '../src/background-outcome.ts'
 import { decodeEntry } from '../src/entries.ts'
 import type { HistoryEntry } from '../src/faces.ts'
-import { prepareEntriesTerms } from '../src/input-sources.ts'
+import { noTerms, prepareEntriesTerms } from '../src/input-sources.ts'
 import { decideLive, isLiveInput, liveInputId } from '../src/live-heard.ts'
 import type { LiveFrameFact } from '../src/live-fold.ts'
 import { digestOf } from '../src/operations.ts'

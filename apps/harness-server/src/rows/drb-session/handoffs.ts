@@ -1,20 +1,14 @@
 import { createHash } from 'node:crypto'
-import type {
-  HandAnswer,
-  Handoffs,
-  HandoffStanding,
-  PortAnswer,
-  PortRead,
-} from '@omne-harness/drb-contract'
+import type { Handoffs, HandoffStanding, PortAnswer, PortRead } from '@omne-harness/drb-contract'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   parseInputSourceName,
+  type InputFate,
   type InputId,
   type InputSourceDeclaration,
   type InputSourceName,
   type RoutedInput,
   type SessionId,
-  type WorkFate,
   type WorkPort,
 } from '@omne-harness/session-contract'
 
@@ -58,25 +52,21 @@ function reminderInput(
   }
 }
 
-/** Where a handoff stands, from where its input is; work a session handed on is not over with the run that took it. */
-export function handoffStandingOf(
-  to: string,
-  { session, fate }: Extract<WorkFate, { kind: 'known' }>,
-): HandoffStanding {
-  const wentOn = session === to ? {} : { session }
+/** Where a handoff stands, from where its input is. What a Run that handed off took goes on with the work: it is `taken` until that ends. */
+export function handoffStandingOf(fate: InputFate): HandoffStanding {
   switch (fate.kind) {
     case 'pending':
-      return { kind: 'waiting', returnedFrom: fate.returnedFrom, ...wentOn }
+      return { kind: 'waiting', returnedFrom: fate.returnedFrom }
     case 'taken':
-      return { kind: 'working', run: fate.run, ...wentOn }
+      return { kind: 'working', run: fate.run }
     case 'answered':
-      return fate.terminal === 'active' || fate.continuedBy !== undefined
-        ? { kind: 'working', run: fate.run, ...wentOn }
-        : { kind: 'ended', outcome: fate.terminal, run: fate.run, ...wentOn }
+      return fate.terminal === 'active'
+        ? { kind: 'working', run: fate.run }
+        : { kind: 'ended', outcome: fate.terminal, run: fate.run }
     case 'settled':
-      return { kind: 'settled', by: fate.by, ...wentOn }
+      return { kind: 'settled', by: fate.by }
     case 'refused':
-      return { kind: 'not-taken', reason: fate.reason, ...wentOn }
+      return { kind: 'not-taken', reason: fate.reason }
   }
 }
 
@@ -86,35 +76,33 @@ const NO_TENANT = refused('the tenant is no tenant of Session')
 
 /** DRB's handoffs port over Session: DRB is an input source of the session named, so the input goes in as DRB's own
  * component under its source (who may hand it over was decided where it was asked); the same request key is the same input. */
-export function drbHandoffs(lines: Pick<WorkPort, 'standing' | 'send' | 'fate'>): Handoffs {
+export function drbHandoffs(work: Pick<WorkPort, 'standing' | 'send' | 'fate'>): Handoffs {
   return {
     async able(asker, to): Promise<PortAnswer> {
       const legal = tenantCodec.parse(asker.tenant)
       if (!legal.ok) return NO_TENANT
-      const at = await lines.standing({ tenant: legal.value, session: to as SessionId })
+      const at = await work.standing({ tenant: legal.value, session: to as SessionId })
       if (at.kind === 'none') return refused('there is no such session of this tenant')
-      if (at.kind === 'on-the-way')
-        return unavailable(`the session that goes on from ${at.from} is not created yet`)
       if (at.kind === 'unavailable') return unavailable('the session cannot be read now')
       return at.stands === 'archived' || at.stands === 'frozen'
         ? refused(`the session is ${at.stands}`)
         : { kind: 'done' }
     },
 
-    async hand(asker, to, request, words): Promise<HandAnswer> {
+    async hand(asker, to, request, words): Promise<PortAnswer> {
       const legal = tenantCodec.parse(asker.tenant)
       if (!legal.ok) return NO_TENANT
       if (words === '') return refused('a handoff says what to take over')
-      const sent = await lines.send({
+      const sent = await work.send({
         tenant: legal.value,
-        address: to as SessionId,
+        session: to as SessionId,
         source: DRB_HANDOFF_SOURCE,
         request,
         input: id => reminderInput(words, request, id),
       })
       switch (sent.kind) {
         case 'arrived':
-          return { kind: 'done', to: sent.session }
+          return { kind: 'done' }
         case 'later':
           return unavailable(sent.diagnostic)
         case 'unknown':
@@ -127,16 +115,16 @@ export function drbHandoffs(lines: Pick<WorkPort, 'standing' | 'send' | 'fate'>)
     async fate(asker, to, request): Promise<PortRead<HandoffStanding>> {
       const legal = tenantCodec.parse(asker.tenant)
       if (!legal.ok) return { kind: 'read', value: { kind: 'absent' } }
-      const known = await lines.fate({
+      const known = await work.fate({
         tenant: legal.value,
-        address: to as SessionId,
+        session: to as SessionId,
         source: DRB_HANDOFF_SOURCE,
         request,
       })
       if (known.kind === 'unavailable') return unavailable(known.diagnostic)
       return {
         kind: 'read',
-        value: known.kind === 'absent' ? known : handoffStandingOf(to, known),
+        value: known.kind === 'absent' ? known : handoffStandingOf(known.fate),
       }
     },
   }

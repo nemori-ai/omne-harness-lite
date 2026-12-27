@@ -35,6 +35,7 @@ export const run = (fields: Record<string, unknown>) => ({
   run: 'run-1',
   entry: 'interactive',
   execution: 'exec-1',
+  segment: 1,
   started: { position: '2', at: { kind: 'unknown' } },
   attempts: {
     started: '1',

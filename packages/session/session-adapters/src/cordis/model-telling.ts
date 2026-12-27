@@ -2,11 +2,12 @@ import type { Failure } from '@omne-harness/agent-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
-import type {
-  ModelViewBasis,
-  SessionCommand,
-  SessionId,
-  WorkSnapshot,
+import {
+  segmentOf,
+  type ModelViewBasis,
+  type SessionCommand,
+  type SessionId,
+  type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
 import type {
@@ -93,6 +94,7 @@ export function createModelTelling<P, B extends Book>(ports: ModelTellingPorts<P
       principal,
       tenant: book.tenant,
       scope,
+      segment: segmentOf(snapshot),
       at: String(snapshot.revision),
     })
     if ('failure' in prepared) return failed(reminderReadFailure(prepared.failure))

@@ -1,5 +1,5 @@
 export { SESSION_INPUT, sessionInputChannel } from './channel.ts'
-export { DEPTH_KINDS, turnDepthAlong, type HistoryEntry, type HistoryPages } from './depth.ts'
+export { DEPTH_KINDS, turnDepth, type HistoryEntry, type HistoryPages } from './depth.ts'
 export {
   UNIT_ORIGIN_OWNER,
   unitInput,

@@ -7,7 +7,6 @@ import { done, git, put, world, type World } from './repositories.ts'
 let here: World
 let copy: string
 let start: CheckpointId
-const paths = ['.env', '密钥.txt', 'a[1]*.key', 'secrets'] as never[]
 const SECRET = 'a-secret'
 const secrets = {
   '.env': SECRET,
@@ -16,6 +15,7 @@ const secrets = {
   'secrets/one': SECRET,
   'secrets/deep/two': SECRET,
 }
+const paths = Object.keys(secrets) as never[]
 
 beforeEach(async () => {
   here = await world()
@@ -35,7 +35,7 @@ beforeEach(async () => {
   copy = here.copyAt('fee')
   done(await checkpoints.lay({ checkpoint: start, directory: copy, of: source }))
   await put(copy, secrets)
-  done(await checkpoints.leaveOut({ directory: copy, as: 'working-copy', paths, besides: start }))
+  done(await checkpoints.leaveOut({ directory: copy, as: 'working-copy', paths }))
 })
 afterEach(() => here.clear())
 

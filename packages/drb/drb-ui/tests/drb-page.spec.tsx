@@ -743,8 +743,8 @@ it('says where each handoff went, opens the round that took it, keeps a handoff 
   expect(opens).toEqual([['session-7', 'run-2']])
 })
 
-it('says of a handoff whose work was handed on that it goes on in that session, and opens that one', async () => {
-  const fate = { kind: 'working', run: 'run-2', session: 'session-8' }
+it('says of a handoff being worked on that it is, and opens the round that works on it', async () => {
+  const fate = { kind: 'working', run: 'run-2' }
   const what = { kind: 'handoff', to: 'session-7', input: 'req-1' }
   const opens: (readonly [string, string | undefined])[] = []
   const { page } = await opened(
@@ -757,9 +757,9 @@ it('says of a handoff whose work was handed on that it goes on in that session, 
     },
     { onOpenSession: (session: string, run?: string) => opens.push([session, run]) },
   )
-  expect(page.getByText(/接手 · 在.*里接着做/u)).toBeTruthy()
+  expect(page.getByText(/接手 · 正在处理/u)).toBeTruthy()
   fireEvent.click(page.getByRole('button', { name: '打开这次处理' }))
-  expect(opens).toEqual([['session-8', undefined]])
+  expect(opens).toEqual([['session-7', 'run-2']])
 })
 
 it('leaves a remark on the whole DRB or one member under one request key, and reads the page again', async () => {

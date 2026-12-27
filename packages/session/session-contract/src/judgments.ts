@@ -3,6 +3,7 @@ import { heldBack, runStartInputs, wakingInputs, type SessionIntakeLimits } from
 import type { IntakeTerms } from './input-sources.ts'
 import type { TakeBackFacts } from './take-back.ts'
 import { originalAttempt } from './history-validation.ts'
+import { handsOff, workOf } from './segment.ts'
 import { waitKey } from './call-state.ts'
 import { backgroundCalls } from './call-control.ts'
 import { isOthersChangedInput } from './others-changed-input.ts'
@@ -100,6 +101,7 @@ export type ControlScope =
       cancelsRun: RunId | null
       cascade: readonly RecoveryTask[]
       scopeRelease: boolean
+      drops?: InputId
     }>
   | Readonly<{ kind: 'terminal'; terminal: RunTerminal }>
   | Readonly<{ kind: 'invalid'; reason: string }>
@@ -248,7 +250,8 @@ export function routeInput(snapshot: WorkSnapshot, input: RoutedInput): RouteJud
     case 'ordinary': {
       if (input.input.length === 0 || input.message.blocks.length === 0)
         return { kind: 'rejected', reason: 'invalid' }
-      if (snapshot.run.kind === 'active') return { kind: 'queue', destination: 'current-run' }
+      if (snapshot.run.kind === 'active' && !handsOff(snapshot))
+        return { kind: 'queue', destination: 'current-run' }
       if (snapshot.frozen !== null) return { kind: 'rejected', reason: 'frozen' }
       return { kind: 'queue', destination: 'next-run' }
     }
@@ -346,8 +349,7 @@ export function openWork(snapshot: WorkSnapshot): OpenWork {
 }
 
 const endsRegardlessOfInput = (snapshot: WorkSnapshot, conclusion: string | undefined): boolean =>
-  conclusion === 'failed' ||
-  (snapshot.run.kind === 'active' && snapshot.handedOffRun === snapshot.run.run)
+  conclusion === 'failed' || handsOff(snapshot)
 
 export function judgeCompletion(
   snapshot: WorkSnapshot,
@@ -431,6 +433,16 @@ function archiveScope(snapshot: WorkSnapshot): ControlScope {
   }
 }
 
+const NOT_STARTED = (drops: InputId): ControlScope => ({
+  kind: 'scope',
+  producers: [],
+  revokes: [],
+  cancelsRun: null,
+  cascade: [],
+  scopeRelease: false,
+  drops,
+})
+
 function runScope(
   snapshot: WorkSnapshot,
   run: RunId,
@@ -438,6 +450,9 @@ function runScope(
 ): ControlScope {
   if (snapshot.lifecycle === 'archived')
     return { kind: 'invalid', reason: 'the session is archived' }
+  const reached = workOf(snapshot, run)
+  if (reached === 'not-started') return NOT_STARTED(snapshot.goingOn!.input)
+  if (reached !== run) return runScope(snapshot, reached, kind)
   const old = snapshot.executions?.find(item => item.run === run)?.terminal
   if (old != null) return { kind: 'terminal', terminal: old }
   if (snapshot.run.kind === 'terminal' && snapshot.run.terminal.run === run)

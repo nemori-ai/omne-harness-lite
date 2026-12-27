@@ -346,6 +346,47 @@ describe('the first run of a session forked under the definition of its source',
   })
 })
 
+describe('the first run of a session that follows another', () => {
+  const run = 'run-1' as RunId
+  /** What is resident is that of the one before. */
+  const opened = (adopted = candidateOf('alpha')): WorkSnapshot =>
+    ({
+      session: access.session,
+      definition: { name: 'alpha', adopted },
+      creation: { workspace: null, workspaceAttachment: null },
+      run: { kind: 'terminal', terminal: { run: 'run-0', outcome: 'handed-off' } },
+      declarations: [],
+      ...KEPT,
+      adoptsAnew: true,
+    }) as unknown as WorkSnapshot
+
+  it('adopts the residents of its definition whole, and none where the definition names none', async () => {
+    const coding = await sourceOn(deployed(CODING))
+    const whole = await coding.source.forRun(access, { work: opened(), run })
+    if (!('ok' in whole) || whole.ok.kind !== 'adopt') throw new Error(JSON.stringify(whole))
+    const names = whole.ok.residentAdoption?.residents.map(item => item.capability)
+    expect(names).toEqual(['Files', 'Shell'])
+    const plain = await sourceOn(deployed(brought('alpha')), { tools: 'absent' })
+    expect(await plain.source.forRun(access, { work: opened(), run })).toEqual({
+      ok: {
+        kind: 'adopt',
+        candidate: candidateOf('alpha'),
+        residentAdoption: { residents: [], keys: [] },
+      },
+    })
+  })
+
+  it('goes on with what the one before stood at while its definition cannot be told, and waits when that is gone too', async () => {
+    const { source } = await sourceOn(deployed(CODING), { tools: 'absent' })
+    const kept = await source.forRun(access, { work: opened(), run })
+    expect(kept).toMatchObject({ ok: { kind: 'keep', reason: expect.stringContaining('alpha') } })
+    const { adoptsAnew: _anew, ...ordinary } = opened()
+    expect(await source.forRun(access, { work: ordinary, run })).toMatchObject({
+      failure: { kind: 'unavailable' },
+    })
+  })
+})
+
 describe('a mapping that names no resident tool', () => {
   it('gives no residents and reads no Tool service: the tree has no tool rows at all', async () => {
     const { source } = await sourceOn(deployed(brought('alpha')), { tools: 'absent' })

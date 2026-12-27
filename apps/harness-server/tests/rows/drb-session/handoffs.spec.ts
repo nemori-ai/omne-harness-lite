@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createDrbServices } from '@omne-harness/drb'
 import { createMemoryStore, directoryKind, fakePorts, kindsOf } from '@omne-harness/drb/testing'
 import type { Actor, DrbId, HandoffFate, Instant } from '@omne-harness/drb-contract'
-import {
-  createWorkLines,
-  type InputFate,
-  type SessionId,
-  type WorkSnapshot,
-} from '@omne-harness/session-contract'
+import { createWorkPort, type InputFate, type WorkSnapshot } from '@omne-harness/session-contract'
 import { drbHandoffs } from '../../../src/rows/drb-session/handoffs.ts'
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { fixtureTenant } from '../../entry/support.ts'
@@ -46,24 +41,17 @@ function world() {
     input: unknown
     text: unknown
     role: unknown
-    principal: unknown
   }[] = []
   const live = { session: true }
-  const asked: { session: unknown; input: unknown; principal: unknown; tenant: string }[] = []
+  const asked: { session: unknown; input: unknown; tenant: string }[] = []
   /** What Session answers for the fate of an input: a fate, a failure kind, or a throw. */
   const fate: { answer: InputFate | 'denied' | 'unavailable' | 'throws' } = { answer: 'denied' }
-  /** The fate one session gives, in place of `answer`. */
-  const fates = new Map<string, InputFate | 'denied'>()
-  const system = 'drb-system'
   const away = { failure: { kind: 'unavailable', owner: 'session', diagnostic: 'away' } } as const
-  const lines = createWorkLines<unknown>({
+  const work = createWorkPort({
     read: async ({ tenant, session }) =>
       live.session ? (ofTenant(tenant).get(session) ?? 'none') : 'unavailable',
     async accept(request) {
       if (!live.session) return away
-      const { continuedBy } = ofTenant(request.tenant).get(request.session)!
-      if (continuedBy !== undefined)
-        return { failure: { kind: 'continued', successor: continuedBy } }
       const value = request.value as unknown as {
         input: unknown
         message: { role: unknown; blocks: { text: unknown }[] }
@@ -74,7 +62,6 @@ function world() {
         input: value.input,
         text: value.message.blocks[0]?.text,
         role: value.message.role,
-        principal: request.principal,
       })
       return { ok: {} }
     },
@@ -83,21 +70,16 @@ function world() {
       asked.push({
         session: request.session,
         input: request.input,
-        principal: request.principal,
         tenant: keyOf(request.tenant),
       })
-      const answer = fates.get(request.session) ?? fate.answer
+      const { answer } = fate
       if (answer === 'throws') throw new Error('the log cannot be read')
       if (answer === 'unavailable') return away
       return answer === 'denied' ? { failure: { kind: 'denied', action: 'fate' } } : { ok: answer }
     },
     cancelRun: async () => away,
   })
-  const handoffs = drbHandoffs({
-    standing: lines.standing,
-    send: request => lines.send({ principal: system, ...request }),
-    fate: request => lines.fate({ principal: system, ...request }),
-  })
+  const handoffs = drbHandoffs(work)
   const ports = fakePorts()
   let minted = 0
   const services = createDrbServices({
@@ -132,15 +114,7 @@ function world() {
     if (history.kind !== 'done') throw new Error(JSON.stringify(history))
     return history.value.map(each => each.fate)
   }
-  /** The first session hands its work on to the second, which is there only when `created`. */
-  const handOn = (from: string, to: string, created = true) => {
-    const mine = ofTenant(fixtureTenant('a'))
-    const handed = { ...mine.get(from), continuedBy: to } as unknown as WorkSnapshot
-    mine.set(from, handed)
-    const relation = { kind: 'handoff', origin: from, chain: [from] }
-    if (created) mine.set(to, idle(to, { line: from, relation }))
-  }
-  return { live, accepted, asked, fate, fates, make, hand, handoffsOf, fateOf, handOn }
+  return { live, accepted, asked, fate, make, hand, handoffsOf, fateOf }
 }
 
 const refused = (reason: string) => ({
@@ -153,8 +127,8 @@ describe('handing a DRB over to a session: each cell of the table', () => {
     const w = world()
     const drb = await w.make()
     expect(await w.hand(drb, 's-live')).toEqual({ kind: 'done', value: null })
-    expect(w.accepted.map(each => [each.session, each.text, each.role, each.principal])).toEqual([
-      ['s-live', `接手 DRB ${drb}：take the draft over`, 'system_reminder', 'drb-system'],
+    expect(w.accepted.map(each => [each.session, each.text, each.role])).toEqual([
+      ['s-live', `接手 DRB ${drb}：take the draft over`, 'system_reminder'],
     ])
     expect(await w.handoffsOf(drb)).toEqual([{ kind: 'handoff', to: 's-live', input: 'h1' }])
   })
@@ -200,31 +174,6 @@ describe('handing a DRB over to a session: each cell of the table', () => {
   })
 })
 
-describe('a DRB handed to a session that handed its work on', () => {
-  it('goes to the session that goes on, once, though the one named is archived, and is recorded there', async () => {
-    const w = world()
-    const drb = await w.make()
-    w.handOn('s-old', 's-next')
-    for (let time = 0; time < 2; time += 1)
-      expect(await w.hand(drb, 's-old')).toEqual({ kind: 'done', value: null })
-    expect(w.accepted.map(each => each.session)).toEqual(['s-next', 's-next'])
-    expect(w.accepted[1]?.operation).toEqual(w.accepted[0]?.operation)
-    expect(await w.handoffsOf(drb)).toEqual([{ kind: 'handoff', to: 's-next', input: 'h1' }])
-  })
-
-  it('is refused when the session that goes on is archived, and waits while it is not created', async () => {
-    const w = world()
-    const drb = await w.make()
-    w.handOn('s-live', 's-old', false)
-    expect(await w.hand(drb, 's-live')).toEqual(refused('the session is archived'))
-    const early = world()
-    const other = await early.make()
-    early.handOn('s-live', 's-next', false)
-    expect((await early.hand(other, 's-live')).kind).toBe('basis-unavailable')
-    expect([w.accepted, early.accepted, await early.handoffsOf(other)]).toEqual([[], [], []])
-  })
-})
-
 const RUN = 'run-7' as never
 const CELLS: readonly (readonly [
   string,
@@ -241,7 +190,11 @@ const CELLS: readonly (readonly [
     { kind: 'pending', returnedFrom: RUN },
     { kind: 'waiting', returnedFrom: 'run-7' },
   ],
-  ['taken', { kind: 'taken', run: RUN }, { kind: 'working', run: 'run-7' }],
+  [
+    'taken, also by a run whose work goes on in the next session',
+    { kind: 'taken', run: RUN },
+    { kind: 'working', run: 'run-7' },
+  ],
   [
     'answered, the run still going',
     { kind: 'answered', run: RUN, terminal: 'active' },
@@ -296,7 +249,7 @@ describe('where a handoff went: each cell of the table, read from the fate of it
     expect(await w.fateOf(drb)).toEqual([expected])
   })
 
-  it('asks after the very input it handed over, as DRB\u2019s own system part, in the asker\u2019s tenant', async () => {
+  it('asks after the very input it handed over, in the asker\u2019s tenant', async () => {
     const w = world()
     const drb = await w.make()
     await w.hand(drb, 's-live')
@@ -305,44 +258,9 @@ describe('where a handoff went: each cell of the table, read from the fate of it
       {
         session: 's-live',
         input: w.accepted[0]!.input,
-        principal: 'drb-system',
         tenant: keyOf(fixtureTenant('a')),
       },
     ])
-  })
-
-  it('goes on in the next session when the one that took it handed its work on: it is not over with that run', async () => {
-    const next = 's-next' as SessionId
-    const answered = { kind: 'answered', run: RUN, terminal: 'completed' } as const
-    const w = world()
-    const drb = await w.make()
-    await w.hand(drb, 's-live')
-    const seen = []
-    for (const fate of [{ kind: 'taken', run: RUN } as const, answered]) {
-      w.fates.set('s-live', { ...fate, continuedBy: next })
-      seen.push(...(await w.fateOf(drb)))
-    }
-    const goesOn = { kind: 'working', run: 'run-7', session: 's-next' }
-    expect(seen).toEqual([goesOn, goesOn])
-    expect(w.asked.map(each => each.session)).toEqual(['s-live', 's-live'])
-  })
-
-  it('follows an input that still waited into the next session, and waits there until it is forwarded', async () => {
-    const w = world()
-    const drb = await w.make()
-    await w.hand(drb, 's-live')
-    const pending = { kind: 'pending', returnedFrom: null } as const
-    w.fates.set('s-live', { ...pending, continuedBy: 's-next' as SessionId })
-    w.fates.set('s-next', 'denied')
-    expect(await w.fateOf(drb)).toEqual([
-      { kind: 'waiting', returnedFrom: null, session: 's-next' },
-    ])
-    w.fates.set('s-next', { ...pending, continuedBy: 's-last' as SessionId })
-    w.fates.set('s-last', { kind: 'answered', run: RUN, terminal: 'completed' })
-    expect(await w.fateOf(drb)).toEqual([
-      { kind: 'ended', outcome: 'completed', run: 'run-7', session: 's-last' },
-    ])
-    expect(new Set(w.asked.map(each => each.input))).toEqual(new Set([w.accepted[0]!.input]))
   })
 
   it('answers unavailable while Session is not there', async () => {

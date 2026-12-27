@@ -111,7 +111,7 @@ async function forkLeavesOneCopy(
   const tenant = savedTenant(tree.home)
   const search = async () => {
     const response = await fetch(
-      `http://127.0.0.1:${String(tree.port)}/api/session/v1/search-history`,
+      `http://127.0.0.1:${String(tree.port)}/api/session/v2/search-history`,
       {
         method: 'POST',
         headers: {
@@ -741,7 +741,7 @@ describe('the Agents tool on the release tree', () => {
         expect(byOf(dispatch.session)).toBe('parent')
         expect(archived).not.toContain(bystander)
         const response = await fetch(
-          `http://127.0.0.1:${String(tree.port)}/api/session/v1/list-sessions`,
+          `http://127.0.0.1:${String(tree.port)}/api/session/v2/list-sessions`,
           {
             method: 'POST',
             headers: {

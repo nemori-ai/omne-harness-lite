@@ -12,7 +12,7 @@ import { estimateTokens, isLowSurrogate } from './folded-text.ts'
 export const STATEMENTS_HEADER =
   '## Latest Statements of the User (quoted, whole unless marked; the last one is the newest)'
 const LATEST_HEADER =
-  '## Latest Messages (quoted, long ones cut where marked; the ones before them are in the ancestor log)'
+  '## Latest Messages (quoted, long ones cut where marked; the ones before them are in the log)'
 
 export type Statement = Readonly<{ ordinal: number; text: string }>
 

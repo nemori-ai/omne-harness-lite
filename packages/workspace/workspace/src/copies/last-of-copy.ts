@@ -1,4 +1,3 @@
-import { join } from 'node:path'
 import type { CheckpointId, CopyWhy, FilesNamed } from '@omne-harness/workspace-contract'
 import type { CopyRecord } from '../copy-txn.ts'
 import { lineOf, type CopyDeps } from './dependencies.ts'
@@ -24,14 +23,10 @@ export const createLastOf =
     }
     const first = await checkpoints.record({ ...asked, as })
     // Its repository may be away for good, so what is there is kept by its files alone.
-    const { checkpoint, repositoriesLeftOut } =
+    const { checkpoint, repositoriesWithWork: paths } =
       first.kind === 'recorded' || as === 'plain'
         ? kept(first)
         : kept(await checkpoints.record({ ...asked, as: 'plain' }))
-    const there = await Promise.all(
-      repositoriesLeftOut.map(path => directories.isThere(join(directory, path, '.git'))),
-    )
-    const paths = repositoriesLeftOut.filter((_, index) => there[index])
     const leftOut = { count: paths.length, first: paths.slice(0, NAMED) }
     return { checkpoint, leftOut: paths.length === 0 ? null : leftOut }
   }

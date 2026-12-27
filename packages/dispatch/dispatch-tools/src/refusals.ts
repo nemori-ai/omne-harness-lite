@@ -133,10 +133,9 @@ const REFUSALS: Readonly<Record<Refusal, Told>> = {
     instead: null,
   }),
   'asks-a-person': (_called, detail) => ({
-    kind: 'needs',
-    why: `nobody attends that session, and it would have to ask a person: ${detail}`,
-    first:
-      'do that once in this session, and when the person allows it for the session, dispatch again; or dispatch the works one at a time without isolated',
+    kind: 'closed',
+    why: `nobody attends that session, so what a person would be asked there is refused, and what they allow for this session does not reach it: ${detail}`,
+    instead: 'do these works here yourself, one after another, where the person can be asked',
   }),
   'copies-not-laid': (_called, detail) => ({
     kind: 'closed',

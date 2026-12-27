@@ -7,11 +7,13 @@ import type {
 } from '@omne-harness/dispatch'
 import type { TenantId } from '@omne-harness/dispatch-contract'
 import type { TenantId as LegalTenant } from '@omne-harness/legal-identity'
-import type {
-  InputFate as SessionInputFate,
-  RunId,
-  RunState,
-  SessionId,
+import {
+  standsOf,
+  type InputFate as SessionInputFate,
+  type RunId,
+  type RunState,
+  type RunTerminal,
+  type SessionId,
 } from '@omne-harness/session-contract'
 import type { SessionCalls } from './ports.ts'
 import {
@@ -55,6 +57,13 @@ function standingOf(fate: SessionInputFate): Standing {
   }
 }
 
+const AFTER: { readonly [O in RunTerminal['outcome']]: 'going' | 'over' } = {
+  completed: 'over',
+  failed: 'over',
+  cancelled: 'over',
+  'handed-off': 'going',
+}
+
 function standingOfRun(run: RunState): Standing {
   switch (run.kind) {
     case 'none':
@@ -62,20 +71,29 @@ function standingOfRun(run: RunState): Standing {
     case 'active':
       return { at: 'going', run: run.run }
     case 'terminal':
-      return { at: 'over', run: run.terminal.run }
+      return { at: AFTER[run.terminal.outcome], run: run.terminal.run }
   }
 }
 const REQUESTED: CancelAnswer = Object.freeze({ kind: 'requested' })
 const UNKNOWN: CancelAnswer = Object.freeze({ kind: 'unknown' })
 
-const endedBy = ({ outcome, reason, node }: RunEnd, located: boolean): InputFate =>
-  outcome === 'failed'
-    ? { kind: 'failed', detail: failedDetail(reason, located ? node : null) }
-    : CANCELLED
+function endedBy({ outcome, reason, node, reply }: RunEnd, located: boolean): InputFate {
+  switch (outcome) {
+    case 'completed':
+      return { kind: 'ended', reply }
+    case 'failed':
+      return { kind: 'failed', detail: failedDetail(reason, located ? node : null) }
+    case 'cancelled':
+      return CANCELLED
+    case 'handed-off':
+      return { kind: 'running' }
+  }
+}
 
 const failedOr = (end: PortRead<RunEnd>, otherwise: InputFate): PortRead<InputFate> => {
   if (end.kind !== 'read') return UNAVAILABLE
-  return read(end.value.outcome === 'failed' ? endedBy(end.value, false) : otherwise)
+  const ended = endedBy(end.value, false)
+  return read(ended.kind === 'failed' ? ended : otherwise)
 }
 
 /** The fate of the starting input: absent for no such input or tenant, unknown when it cannot be read now. */
@@ -119,9 +137,7 @@ export function createFollowing(
     located: boolean,
   ): Promise<PortRead<InputFate>> => {
     const end = await latestEnd(legal, session)
-    if (end.kind !== 'read') return UNAVAILABLE
-    const { outcome, reply } = end.value
-    return read(outcome === 'completed' ? { kind: 'ended', reply } : endedBy(end.value, located))
+    return end.kind === 'read' ? read(endedBy(end.value, located)) : UNAVAILABLE
   }
 
   /** What a session came to once nothing moves it by itself; until then its work goes on. */
@@ -130,12 +146,13 @@ export function createFollowing(
     session: SessionId,
     came: () => Promise<PortRead<InputFate>>,
   ): Promise<PortRead<InputFate>> => {
-    const at = await calls.lines.standing({ tenant: legal, session }).catch(() => UNAVAILABLE)
-    if (at.kind === 'none') return read({ kind: 'absent' })
-    if (at.kind === 'unavailable') return UNAVAILABLE
-    if (at.kind === 'on-the-way' || at.stands === 'running') return read({ kind: 'running' })
-    if (at.stands !== 'waiting') return came()
-    const { run } = at.work
+    const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
+    if (work.kind !== 'read') return UNAVAILABLE
+    if (work.value === null) return read({ kind: 'absent' })
+    const stands = standsOf(work.value)
+    if (stands === 'running') return read({ kind: 'running' })
+    if (stands !== 'waiting') return came()
+    const { run } = work.value
     const isOver = run.kind === 'terminal' && run.terminal.outcome === 'completed'
     return read({ kind: isOver ? 'between' : 'running' })
   }
@@ -189,11 +206,9 @@ export function createFollowing(
     legal: LegalTenant,
     session: SessionId,
   ): Promise<RunId | null | undefined> => {
-    const at = await calls.lines.standing({ tenant: legal, session }).catch(() => UNAVAILABLE)
-    if (at.kind === 'none') return null
-    if (at.kind !== 'work') return undefined
-    const { run } = at.work
-    return run.kind === 'active' ? run.run : null
+    const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
+    if (work.kind !== 'read') return undefined
+    return work.value?.run.kind === 'active' ? work.value.run.run : null
   }
 
   return {

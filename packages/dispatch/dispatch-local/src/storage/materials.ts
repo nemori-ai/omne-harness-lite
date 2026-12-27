@@ -6,6 +6,7 @@ import type {
   ReadHandlerDescriptor,
 } from '@omne-harness/sql-contract'
 import {
+  DISPATCHER_MIGRATION,
   HANDLER,
   LINE_MIGRATION,
   MIGRATION,
@@ -33,6 +34,7 @@ export function dispatchSqlMaterials(): DispatchSqlMaterials {
   const participant = file('participant')
   const migration = file('migration')
   const line = file('migration-line')
+  const dispatcher = file('migration-dispatcher')
   const reader = file('read')
   return {
     participants: [
@@ -57,6 +59,12 @@ export function dispatchSqlMaterials(): DispatchSqlMaterials {
         checksum: line.digest,
         requires: [MIGRATION],
       },
+      {
+        ...DISPATCHER_MIGRATION,
+        moduleUrl: dispatcher.moduleUrl,
+        checksum: dispatcher.digest,
+        requires: [LINE_MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -66,7 +74,7 @@ export function dispatchSqlMaterials(): DispatchSqlMaterials {
         codeDigest: reader.digest,
         ordering: 'snapshot',
         readTables: TABLES,
-        requiresMigrations: [MIGRATION, LINE_MIGRATION],
+        requiresMigrations: [MIGRATION, LINE_MIGRATION, DISPATCHER_MIGRATION],
         maxRowsRead: 4 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,
       },

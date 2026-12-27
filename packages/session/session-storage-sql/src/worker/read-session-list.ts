@@ -110,7 +110,7 @@ function page(
   reference: Parameters<typeof standingClauses>[1],
 ): Row[] {
   const filters = listFilters(input, reference)
-  const index = indexOf(input.filter ?? {}, reference)
+  const index = indexOf(input.filter ?? {})
   const rows: Row[] = []
   for (const [sql, params] of listStatements(input, filters, index)) {
     const left = input.limit + 1 - rows.length
@@ -164,9 +164,7 @@ export default handler('session.list', (raw, port) => {
   const input = raw as unknown as Input
   if (!valid(input)) throw new Error('invalid input')
   const reference =
-    input.reference === undefined
-      ? null
-      : referenceOf(port, input.tenant, input.reference, input.earlier)
+    input.reference === undefined ? null : referenceOf(port, input.tenant, input.reference)
   if (input.reference !== undefined && reference === null) return { reference: 'absent' }
   const rows = page(port, input, reference)
   const shown = rows.slice(0, input.limit)

@@ -16,7 +16,6 @@ import {
   COMMAND_SKELETON_BYTES,
   DELIVERY_SKELETON_BYTES,
   REPLY_CAPACITY_BYTES,
-  SUCCESSOR_CREATION_BYTES,
   checkReplyLimits,
 } from '../src/reply-limits.ts'
 import { DISTRIBUTION_SESSION_READ_OUTPUT_LIMIT_BYTES } from '../src/rows/storage/catalog.ts'
@@ -56,7 +55,7 @@ describe('what one model reply meets on its way is of one origin', () => {
   })
 
   it('refuses a command bound below the body chunk of the Model and its skeleton, naming both numbers and why', () => {
-    const chunk = SUCCESSOR_CREATION_BYTES + 4096
+    const chunk = DEFAULT_CONTENT_CHUNK_BYTES + 4096
     const need = COMMAND_SKELETON_BYTES + chunk
     expect(() => checkReplyLimits(tree({ ...ROOMY, maxCommandBytes: need }, chunk))).not.toThrow()
     const refused = () => checkReplyLimits(tree({ ...ROOMY, maxCommandBytes: need - 1 }, chunk))
@@ -88,10 +87,10 @@ describe('what one model reply meets on its way is of one origin', () => {
     })
   })
 
-  it('counts the chunks of the session and of the tool ledger, and the creation of the session that takes a work over, as well as the one the operator gives', () => {
+  it('counts the chunks of the session and of the tool ledger as well as the one the operator gives', () => {
     const session = COMMAND_SKELETON_BYTES + DEFAULT_CONTENT_CHUNK_BYTES
     const ledger = COMMAND_SKELETON_BYTES + Math.ceil(ARGUMENTS_CHUNK_BYTES / 3) * 4
-    const need = Math.max(session, ledger, COMMAND_SKELETON_BYTES + SUCCESSOR_CREATION_BYTES)
+    const need = Math.max(session, ledger)
     expect(() => checkReplyLimits(tree({ ...ROOMY, maxCommandBytes: need }, 1024))).not.toThrow()
     expect(() => checkReplyLimits(tree({ ...ROOMY, maxCommandBytes: need - 1 }, 1024))).toThrow(
       ConfigError,

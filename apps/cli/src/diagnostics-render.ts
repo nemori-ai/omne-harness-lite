@@ -236,6 +236,7 @@ function renderRun(run: SessionRunDiagnostic): string[] {
   const messages = run.messages.map(entry => `${entry.kind} ${entry.count}`).join(', ')
   return [
     `Run ${run.run} (entry ${run.entry}, execution ${run.execution}): ${terminal?.outcome ?? 'not ended'}`,
+    ...(run.segment === 1 ? [] : [at(1, `session: ${run.segment} of this conversation`)]),
     at(1, `started: position ${run.started.position} at ${started}`),
     attemptsLine(run.attempts),
     ...(record === null ? [] : [at(1, `cause: ${record}`)]),

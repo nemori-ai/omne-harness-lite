@@ -16,7 +16,7 @@ const call = (command: string, params: Record<string, unknown>) =>
 /** The owner's side over HTTP with the login the tree saved. */
 async function asOwner(tree: ReleaseTree, operation: string, body: Record<string, unknown>) {
   const response = await fetch(
-    `http://127.0.0.1:${String(tree.port)}/api/session/v1/${operation}`,
+    `http://127.0.0.1:${String(tree.port)}/api/session/v2/${operation}`,
     {
       method: 'POST',
       headers: {

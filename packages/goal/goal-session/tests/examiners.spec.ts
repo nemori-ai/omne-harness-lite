@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BatchToHand, PortRead, WorkSession } from '@omne-harness/goal'
+import type { BatchToHand, PortRead } from '@omne-harness/goal'
 import {
   sourceRequestIdentities,
   type SessionId,
@@ -23,7 +23,6 @@ import {
   result,
   SESSION,
   TENANT,
-  WORK,
   work,
   world,
 } from './world.ts'
@@ -32,8 +31,7 @@ const BATCH = 'examine/1/1/call-1'
 const BRIEF = `Batch: ${BATCH}\n\nExamine each of these criteria yourself.`
 const EXAMINED = { id: 'A2', evidence: { kind: 'examination', method: '走一局' } } as const
 const batchOf = (change: Partial<BatchToHand> = {}): BatchToHand => ({
-  line: WORK.line,
-  beside: SESSION as WorkSession,
+  session: SESSION,
   request: BATCH,
   examiner: null,
   where: '/work',
@@ -385,7 +383,7 @@ describe('a batch handed to a session that examines', () => {
 })
 
 describe('what became of the round an examining session gave a batch', () => {
-  const out = { line: WORK.line, request: BATCH, examiner: 'e'.repeat(64) }
+  const out = { session: SESSION, request: BATCH, examiner: 'e'.repeat(64) }
   const active = (initial: readonly string[]) =>
     work({ run: { kind: 'active', run: 'run-3', initial } as never, pending: [] })
   const quiet = () => work({ pending: [], backgroundPlaceholders: [] })
@@ -422,7 +420,7 @@ describe('what became of the round an examining session gave a batch', () => {
     w.state.work = { kind: 'read', value: quiet() }
     expect(await w.examining.ended(TENANT, { ...out, examiner: null })).toBe('unknown')
     const standing = () => Promise.reject(new Error('down'))
-    const down = w.open({ lines: { ...w.calls.lines, standing } })
+    const down = w.open({ work: { ...w.calls.work, standing } })
     expect(await down.ended(TENANT, out)).toBe('unknown')
   })
 

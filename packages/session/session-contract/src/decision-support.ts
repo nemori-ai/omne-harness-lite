@@ -1,13 +1,24 @@
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { Adoption, DurableEvidence, RunId, SessionOperationId } from './identity.ts'
-import type { AdoptionNote, WorkSnapshot, ResidentAdoption, RunEnd, RunTerminal } from './values.ts'
+import type {
+  AdoptionNote,
+  BoundedClose,
+  WorkSnapshot,
+  ResidentAdoption,
+  RunEnd,
+  RunTerminal,
+} from './values.ts'
 import type { HistoryEntry, SessionFailure, StartAdoption } from './faces.ts'
 import type { Message } from '@omne-harness/message'
 import { encodeEntry } from './entries.ts'
+import { completeEvidence } from './identity.ts'
 import { deriveDriveOperation, digestOf } from './operations.ts'
 import type { Decision, EncodedEntry } from './judgments.ts'
 import { closingEntries } from './run-closure.ts'
 import { pendingAfterTerminal } from './input-leases.ts'
+import { changeover, NO_SOURCE, type Changeover } from './changeover.ts'
+import { noTerms, type IntakeTerms } from './input-sources.ts'
+import { handsOff } from './segment.ts'
 
 type Origin = HistoryEntry['origin']
 
@@ -28,6 +39,18 @@ export const sourceOf = (operation: SessionOperationId, what: string): DurableEv
   revision: '1',
   digest: `sha256:${digestOf({ operation, what })}`,
 })
+export function withChangeover(
+  values: readonly EncodedEntry[],
+  next: Changeover | typeof NO_SOURCE,
+): Decision {
+  if (next === NO_SOURCE) return rejected(noTerms('what goes on with the work'))
+  const { admitted } = next
+  return {
+    kind: 'entries',
+    entries: [...values, ...next.entries],
+    ...(admitted === null ? {} : { admitted: [admitted] }),
+  }
+}
 const CONTROL = 'control'
 export const controlSource = (operation: SessionOperationId): DurableEvidence =>
   sourceOf(operation, CONTROL)
@@ -66,9 +89,6 @@ export const originOf = (source: DurableEvidence): HistoryEntry['origin'] => ({
   via: 'direct',
   source,
 })
-export const completeEvidence = (source: DurableEvidence): boolean =>
-  [source.owner, source.record, source.revision, source.digest].every(part => part.length > 0)
-
 function segmentEntries(
   snapshot: Pick<WorkSnapshot, 'segments'> | null,
   segments: NonNullable<ResidentAdoption['segments']>,
@@ -141,14 +161,16 @@ export function residentEntries(
 
 export function adoptionEntries(
   snapshot: WorkSnapshot,
-  material: StartAdoption | undefined,
+  given: StartAdoption | undefined,
   candidate: Adoption,
   current: Adoption,
   source: DurableEvidence,
 ): Decision {
+  const anew = snapshot.adoptsAnew === true
+  const material = given ?? (anew ? standing(snapshot) : undefined)
   if (material?.verdict !== undefined)
     return rejected({ kind: 'frozen', verdict: material.verdict })
-  const residents = residentEntries(snapshot, material, source)
+  const residents = residentEntries(anew ? null : snapshot, material, source)
   if (residents.kind !== 'entries') return residents
   if (digestOf(candidate) === digestOf(current) && material === undefined) return residents
   const notice = material?.notice
@@ -160,6 +182,14 @@ export function adoptionEntries(
     ...noticed(snapshot, residents.entries, notice, source),
     encodeEntry({ kind: 'session.adoption', adopted: candidate, ...keys }, originOf(source)),
   ])
+}
+
+function standing({
+  residents,
+  residentKeys: keys = [],
+  segments = [],
+}: WorkSnapshot): StartAdoption {
+  return { keys, residents, segments }
 }
 
 /** The notice of an adoption, written where it admits a resident into a session that continues the layers of a request. */
@@ -176,9 +206,10 @@ function noticed(
 }
 
 // A session that ran continues the layers of its last request; a forked one, before its first run, those of its source.
-// Any other has fixed no request before its first run: that one declares every tool it keeps.
+// Any other has fixed no request before its first run, and neither has one that follows another: that run declares every tool it keeps.
 const continuesLayers = (snapshot: WorkSnapshot): boolean =>
-  snapshot.run.kind !== 'none' || snapshot.creation.fork !== undefined
+  snapshot.adoptsAnew !== true &&
+  (snapshot.run.kind !== 'none' || snapshot.creation.fork !== undefined)
 
 function noticeEntry(message: Message, source: DurableEvidence): EncodedEntry {
   return encodeEntry(
@@ -200,17 +231,30 @@ export function adoptionNoted(note: AdoptionNote | undefined, source: DurableEvi
   return entries([encodeEntry({ kind: 'session.adoption-noted', note }, originOf(source))])
 }
 
-export function terminalEntries(
+type Interpreted = Readonly<{
+  sequence: string | null
+  cause: DurableEvidence | null
+  disposition: DurableEvidence | null
+  end: RunEnd | null
+  bounded?: BoundedClose
+}>
+
+const releaseReason = ({ outcome }: RunTerminal, bounded: BoundedClose | undefined) => {
+  if (outcome === 'cancelled') return 'cancelled'
+  return bounded === undefined ? 'ended' : 'bounded'
+}
+
+export function endRun(
   snapshot: WorkSnapshot,
-  terminal: RunTerminal,
+  asked: RunTerminal,
   source: DurableEvidence,
-  interpretation?: Readonly<{
-    sequence: string | null
-    cause: DurableEvidence | null
-    disposition: DurableEvidence
-    end: RunEnd | null
-  }>,
-): EncodedEntry[] {
+  { sequence, cause, disposition, end, bounded }: Interpreted,
+  terms: IntakeTerms['derived'],
+): Readonly<{ entries: readonly EncodedEntry[]; next: Changeover | typeof NO_SOURCE }> {
+  const terminal: RunTerminal =
+    handsOff(snapshot) && asked.outcome !== 'cancelled'
+      ? { ...asked, outcome: 'handed-off' }
+      : asked
   const out: EncodedEntry[] = closingEntries(snapshot, terminal, source, originOf(source))
   if (snapshot.run.kind === 'active' && snapshot.run.advance !== null)
     out.push(
@@ -219,7 +263,7 @@ export function terminalEntries(
           kind: 'run.attempt-released',
           run: snapshot.run.run,
           attempt: snapshot.run.advance.attempt,
-          reason: terminal.outcome === 'cancelled' ? 'cancelled' : 'ended',
+          reason: releaseReason(terminal, bounded),
         },
         originOf(source),
       ),
@@ -229,17 +273,19 @@ export function terminalEntries(
       {
         kind: 'run.terminal',
         terminal,
-        sequence: interpretation?.sequence ?? null,
-        cause: interpretation?.cause ?? null,
-        disposition: interpretation?.disposition ?? source,
-        bounded: null,
-        end: interpretation?.end ?? null,
+        sequence,
+        cause,
+        disposition,
+        bounded: bounded ?? null,
+        end,
       },
       originOf(source),
     ),
   )
-  const remaining = pendingAfterTerminal(snapshot, terminal.outcome)
+  const initial = snapshot.run.kind === 'active' ? snapshot.run.initial : []
+  const remaining = pendingAfterTerminal(snapshot, initial, terminal.outcome)
   if (snapshot.frozen !== null && remaining.length > 0)
     out.push(encodeEntry({ kind: 'intake.released', inputs: remaining }, originOf(source)))
-  return out
+  const paused = bounded?.kind === 'unit-paused'
+  return { entries: out, next: changeover(snapshot, terminal, source, { paused, terms }) }
 }

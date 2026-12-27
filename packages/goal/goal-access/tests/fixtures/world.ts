@@ -1,7 +1,6 @@
 import type { AnswerOf, BodyOf, LoginIdentity } from '@omne-harness/access-cordis-contract'
 import {
   goalKey,
-  GoalLineIdSchema,
   NO_PROGRESS,
   NO_EXAMINATION,
   NO_READINGS,
@@ -79,7 +78,7 @@ const checked = validateDraft(
 if (checked.kind !== 'valid') throw new Error(JSON.stringify(checked.issues))
 
 export const RECORD: GoalRecord = {
-  session: goalKey(GoalLineIdSchema.parse(SESSION)),
+  session: goalKey(SESSION),
   version: 3,
   state: {
     status: 'paused',
@@ -174,7 +173,6 @@ export function world() {
     judge: done<JudgeModel | null>(null) as Scripted<JudgeModel | null>,
     mounted: true,
     fed: true,
-    line: SESSION as string | null | Error,
   }
   const goals: GoalFace = {
     read: (...input) => (asked.push(['read', ...input]), played(script.read)),
@@ -192,12 +190,6 @@ export function world() {
         return script.entry
       },
     },
-    lines: () => ({
-      async lineOf() {
-        if (script.line instanceof Error) throw script.line
-        return script.line
-      },
-    }),
     changes: () =>
       script.fed
         ? {

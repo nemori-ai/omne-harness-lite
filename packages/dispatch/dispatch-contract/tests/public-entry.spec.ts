@@ -36,7 +36,6 @@ it('exports the values, the table of transitions, the pure decisions and the req
     'landedEnd',
     'landingSchema',
     'landingText',
-    'lineRefSchema',
     'loopNameSchema',
     'mayHaveLanded',
     'messageRequestSchema',

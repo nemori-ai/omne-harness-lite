@@ -1,16 +1,42 @@
+import { writeJsonText } from '@omne-harness/json-text'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import { decodePosition, HANDED_OFF } from '@omne-harness/goal-session'
 import {
-  createWorkLines,
+  createWorkPort,
+  handsOff,
+  INPUT_FATE_KINDS,
+  inputFateOfRows,
+  runStartInputs,
+  type HistoryEntry,
+  type InputFate,
   type InputId,
+  type InputSourceLookup,
   type RoutedInput,
-  type RunId,
+  type SessionCommand,
   type SessionFailure,
   type SessionId,
-  type WorkLines,
+  type SessionLogConsequence,
+  type SessionLogObservation,
+  type WorkAt,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { sessionId, testingTenant } from '@omne-harness/session-contract/testing'
+import {
+  TESTING_SOURCES,
+  adoptedInitializationFixture,
+  createMemoryInitializationSource,
+  createMemorySessionHistorySource,
+  createMemorySessionTransactionPair,
+  createPolicySessionAccessCheck,
+  creation,
+  evidence,
+  initializationFixtureFacts,
+  initializationFixtureGuard,
+  operationId,
+  ordinaryInput,
+  sessionId,
+  succeeded,
+  testingTenant,
+  type MemorySessionHistorySource,
+} from '@omne-harness/session-contract/testing'
 
 export const LEGAL = testingTenant(
   'org_h0ff0000000000000000000000',
@@ -20,217 +46,410 @@ const encoded = tenantCodec.encode(LEGAL)
 if (!encoded.ok) throw new Error('the test tenant has no text')
 export const TENANT = encoded.value
 
-/** What a domain could get wrong about a line of work. Each must be seen by the comparison. */
-export type Fault =
-  | 'starts-at-the-head'
-  | 'keyed-by-session'
-  | 'not-created-is-gone'
-  | 'calls-without-segment'
-  | 'any-session-acts'
+/** What a domain could get wrong about a work that goes from session to session. Each must be seen by the comparison. */
+export type Fault = 'keyed-by-segment' | 'handed-off-is-done' | 'drops-what-comes-between'
 
-export type Entry = Readonly<{ id: string; kind: string; payload: unknown }>
-type Waiting = Readonly<{ input: InputId; role: 'user' | 'system_reminder'; text: string }>
-type Seat = {
-  readonly id: SessionId
-  readonly line: SessionId
-  readonly entries: Entry[]
-  readonly taken: Set<string>
-  waiting: Waiting[]
-  next: SessionId | null
-  created: boolean
-  archived: boolean
-  run: Readonly<{ id: RunId; initial: readonly InputId[] }> | null
-  calls: number
-}
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
-export type Delivered = Readonly<{ line: SessionId; source: string; text: string }>
+type Command<K extends SessionCommand['kind']> = Extract<SessionCommand, { kind: K }>
+export type Entry = Readonly<{ id: string; kind: string; payload: unknown }>
+export type Delivered = Readonly<{ session: SessionId; source: string; text: string }>
 
-const BATON = 'the baton'
+const PERSON = 'person'
+const OPENED = 'session.opened'
+const FATE_KINDS: ReadonlySet<string> = new Set(INPUT_FATE_KINDS)
+const SYSTEM = { kind: 'system', component: 'test' } as const
+const sourceNamed = (name: Ordinary['source']): InputSourceLookup => ({
+  kind: 'registered',
+  declaration: {
+    name,
+    label: name,
+    accepts:
+      name === TESTING_SOURCES.person
+        ? { subject: 'member' }
+        : { subject: 'system', component: SYSTEM.component, screened: false },
+    wake: 'always',
+  },
+})
+const hex = (at: number) => at.toString(16).padStart(64, '0') as SessionId
+const failed = (failure: object) => ({ failure: failure as SessionFailure })
+const plainOf = ({ payload }: HistoryEntry): unknown => JSON.parse(writeJsonText(payload))
 const textOf = ({ message }: Ordinary): string =>
   message.blocks.map(block => ('text' in block ? String(block.text) : '')).join('')
-const failed = (failure: object) => ({ failure: failure as SessionFailure })
-const hex = (at: number) => sessionId(at.toString(16).padStart(64, '0'))
 
-/** Sessions as a domain meets them through the work line: histories, runs, and a handoff that can be made at any step. */
-// That an input on a line is processed once is held by the checks of Session itself, on its real decisions.
+const FOLDED: ReadonlySet<string> = new Set([
+  'session.created',
+  'intake.routed',
+  'run.started',
+  'run.attempt-started',
+  'run.batch-taken',
+  'history.annotated',
+])
+// The creation is by far the longest row, and only a digest is taken over it.
+const shortDigest = (row: HistoryEntry): HistoryEntry =>
+  row.kind === 'session.created'
+    ? Object.defineProperty({ ...row }, 'toJSON', { value: () => row.id })
+    : row
+/** The history of the sessions as the memory source folds it, one log read once: a comparison makes very many commits. */
+function historyOnce(): MemorySessionHistorySource {
+  const source = createMemorySessionHistorySource()
+  const held = new Map<string, ReturnType<MemorySessionHistorySource['read']>>()
+  return {
+    observe: observation => (held.clear(), source.observe(observation)),
+    admit: (...admitted) => (held.clear(), source.admit(...admitted)),
+    read(snapshot, rows, scope) {
+      const key = `${snapshot.session} ${String(rows.length)}`
+      const folded = () =>
+        source.read(snapshot, rows.filter(({ kind }) => FOLDED.has(kind)).map(shortDigest), scope)
+      const read = held.get(key) ?? folded()
+      held.set(key, read)
+      return { index: read.index, reads: { ...read.reads, scope } }
+    },
+  }
+}
+
+/** Session itself, in memory: every command is judged and reduced as it is in a release, and what its Agent does is said to it. */
+function sessionsInMemory() {
+  const history = historyOnce()
+  const initialization = createMemoryInitializationSource()
+  const { transactions } = createMemorySessionTransactionPair<string>({
+    history,
+    initialization,
+    sources: { lookup: sourceNamed, official: sourceNamed },
+    accessCheck: createPolicySessionAccessCheck(({ access: { principal }, operation }) => ({
+      kind: 'allowed',
+      evidence: evidence(`access/${operation}`),
+      subject: principal === PERSON ? { kind: 'member' } : SYSTEM,
+    })),
+  })
+  let operations = 0
+  const operation = (what: string) => operationId(`${what}-${String((operations += 1))}`)
+  const at = (session: SessionId) => ({ tenant: LEGAL, session })
+  const read = async (session: SessionId): Promise<WorkSnapshot> =>
+    succeeded(await transactions.readWork({ principal: PERSON, ...at(session) }), 'read')
+  const rows = (session: SessionId) => transactions.controls.entriesOf(LEGAL, session)
+  const commit = <K extends SessionCommand['kind']>(
+    kind: K,
+    input: Omit<Command<K>['input'], 'tenant'> & Readonly<{ session: SessionId }>,
+    principal = 'agent',
+  ) =>
+    transactions.commit({
+      access: { principal, ...at(input.session) },
+      command: { kind, input: { ...input, tenant: LEGAL } } as unknown as Command<K>,
+      guards: [],
+    })
+
+  async function active(session: SessionId) {
+    const work = await read(session)
+    if (work.run.kind !== 'active' || work.run.advance === null) throw new Error('no Run goes on')
+    return { work, run: work.run, advance: work.run.advance }
+  }
+  const seen = new Map<string, number>()
+  function observationOf(
+    session: SessionId,
+    run: Extract<WorkSnapshot['run'], { kind: 'active' }>,
+    consequences: readonly SessionLogConsequence[],
+  ): SessionLogObservation {
+    const sequence = seen.get(run.run) ?? 0
+    seen.set(run.run, sequence + 1)
+    const source = evidence(`event/${run.run}/${String(sequence)}`)
+    return {
+      ...at(session),
+      run: run.run,
+      execution: run.execution.execution,
+      sequence: sequence === 0 ? null : String(sequence),
+      revision: String(sequence + 1),
+      source,
+      executionEvidence: source,
+      consequences,
+    }
+  }
+  async function observe(session: SessionId, consequence: SessionLogConsequence) {
+    const { run } = await active(session)
+    const observation = observationOf(session, run, [consequence])
+    history.observe(observation)
+    succeeded(
+      await transactions.controls.project(observation, operation(consequence.kind)),
+      'project',
+    )
+  }
+  /** The Agent takes one input of the Run over. */
+  async function hand(session: SessionId, input: InputId) {
+    const { work, run, advance } = await active(session)
+    const accepted = evidence(`accepted/${input}/${run.run}`)
+    if (!seen.has(run.run)) history.observe(observationOf(session, run, []))
+    const { index } = history.read(work, rows(session), { kind: 'selected', inputs: [input] })
+    const attempt = index.attempts.find(item => item.attempt === advance.attempt)
+    const { execution } = run.execution
+    const begun = index.executions.find(item => item.execution === execution)
+    if (attempt === undefined || begun === undefined) throw new Error('no attempt in the history')
+    const received = operation(`hand-${input}`)
+    history.admit(at(session), input, {
+      ordinal: index.inputs.find(item => item.input === input)?.count ?? '0',
+      run: run.run,
+      execution,
+      operation: received,
+      accepted,
+      attempt: attempt.attempt,
+      runStarted: begun.started,
+      attemptStarted: attempt.started,
+      attachment: 'attachment',
+      grant: evidence('grant'),
+    })
+    const result = { kind: 'accepted', receipt: accepted } as const
+    const fact = { kind: 'input-handover', execution, input, result } as const
+    succeeded(await commit('receive', { session, operation: received, fact }), 'receive')
+  }
+
+  return {
+    read,
+    rows,
+    commit,
+    operation,
+    async fate(session: SessionId, input: InputId) {
+      const told = rows(session).filter(({ kind }) => FATE_KINDS.has(kind))
+      const found = inputFateOfRows(input, told, (await read(session)).attendance ?? 'attended')
+      if (found === 'unreadable') throw new Error('a row does not read')
+      return found.fate
+    },
+    async create(session: SessionId, more: Parameters<typeof creation>[0] = {}) {
+      const input = { ...at(session), operation: operation('create'), creation: creation(more) }
+      const command: Command<'create'> = { kind: 'create', input }
+      const facts = initializationFixtureFacts(command, null, adoptedInitializationFixture(command))
+      initialization.controls.register(command, initializationFixtureGuard(facts))
+      const guards = succeeded(await initialization.prepare(command), 'initialization')
+      const access = { principal: PERSON, ...at(session) }
+      succeeded(await transactions.commit({ access, command, guards }), 'create')
+    },
+    async start(session: SessionId) {
+      const started = operation('start')
+      const { definition } = await read(session)
+      const answer = await commit('startRun', {
+        session,
+        operation: started,
+        entry: 'interactive',
+        candidate: definition.adopted,
+        instance: { owner: 'agent', id: started },
+      })
+      succeeded(answer, 'startRun')
+    },
+    /** One step of the Run: it takes up everything that waits. */
+    async take(session: SessionId) {
+      const { work } = await active(session)
+      const waiting = work.pending.filter(input => !work.handed.includes(input))
+      for (const input of waiting) await hand(session, input)
+      if (work.pending.length === 0) return
+      const id = operation('batch') as never
+      const batch = { id, ordered: work.pending, watermark: evidence('watermark') }
+      await observe(session, { kind: 'input-taken', batch })
+    },
+    ends: (session: SessionId) =>
+      observe(session, {
+        kind: 'ended',
+        outcome: 'completed',
+        cause: null,
+        disposition: evidence('completed'),
+        end: null,
+      }),
+    async handsOff(session: SessionId) {
+      const { run } = await active(session)
+      const saved = operation('handoff')
+      const answer = await commit('endCompaction', {
+        session,
+        operation: saved,
+        participation: {
+          execution: run.execution.execution,
+          operation: saved,
+          joint: 'processed',
+          written: '2',
+          handover: evidence('processed'),
+        },
+        ended: {
+          ending: 'handoff-advised',
+          calledFor: 'budget',
+          reason: 'sensor',
+          baton: { text: 'the baton', archive: null, diagnostic: 'sensor' },
+        },
+        completion: evidence(saved),
+      })
+      succeeded(answer, 'endCompaction')
+    },
+  }
+}
+
+type Started = Readonly<{ run: string; initial: readonly string[] }>
+type Opened = Readonly<{ after: string; goesOn: Readonly<{ input: string }> | null }>
+/** What opened the work a Run is at: one that goes on with others that handed off was opened by what opened the first of them. */
+export function openingOf(entries: readonly Entry[], run: string): readonly string[] | undefined {
+  const at = entries.findIndex(
+    ({ kind, payload }) => kind === 'run.started' && (payload as Started).run === run,
+  )
+  const started = entries[at]?.payload as Started | undefined
+  const before = entries.slice(0, Math.max(at, 0)).findLast(({ kind }) => kind === OPENED)
+  const { after, goesOn } = (before?.payload ?? {}) as Partial<Opened>
+  const wentOn = goesOn != null && started?.initial.includes(goesOn.input) === true
+  return wentOn && after !== undefined ? openingOf(entries, after) : started?.initial
+}
+
+type Seat = { readonly id: SessionId; readonly entries: Entry[]; copied: number; calls: number }
+const MESSAGE = /^message\.(?:user|assistant|tool)$/u
+
+/** The sessions of one comparison as a domain meets them: through the work port and their histories, with a handoff that can be made at any step. */
 export function sessionWorld(fault: Fault | null = null) {
-  const seats = new Map<SessionId, Seat>()
+  const memory = sessionsInMemory()
+  const seats = new Map<string, Seat>()
   const delivered: Delivered[] = []
   const callNumbers = new Map<string, number>()
   const names = new Map<string, string>()
   const state = { losesNextAnswer: false, stopped: 0, step: 0 }
   let made = 0
 
-  const seat = (session: string): Seat => {
-    const found = seats.get(session as SessionId)
+  /** Under `keyed-by-segment` a domain knows each segment of a work by a name of its own. */
+  const real = (session: string) => session.replace(/@\d+$/u, '') as SessionId
+  function seat(session: string): Seat {
+    const found = seats.get(real(session))
     if (found === undefined) throw new Error(`no session ${session}`)
     return found
   }
-  function add(id: SessionId, line: SessionId, created: boolean): Seat {
-    const blank = { entries: [], taken: new Set<string>(), waiting: [], next: null }
-    const fresh: Seat = { id, line, ...blank, created, archived: false, run: null, calls: 0 }
-    seats.set(id, fresh)
-    return fresh
+  /** The history as a reader has it: what Session wrote, and between that the calls of the agent, which its Agent writes there. */
+  function entriesOf(session: string): readonly Entry[] {
+    const at = seat(session)
+    const rows = memory.rows(at.id)
+    for (const row of rows.slice(at.copied)) append(at, row.kind, plainOf(row))
+    at.copied = rows.length
+    return at.entries
   }
-  const segmentsOf = (line: SessionId) => [...seats.values()].filter(each => each.line === line)
-  function headOf(session: string): Seat {
-    let at = seat(session)
-    while (at.next !== null) at = seat(at.next)
-    return at
-  }
-  const append = ({ entries }: Seat, kind: string, payload: unknown = {}) =>
+  const append = ({ entries }: Seat, kind: string, payload: unknown) =>
     void entries.push({ id: String(entries.length + 1), kind, payload })
-  const said = (at: Seat, role: string, text: string) =>
-    append(at, `message.${role}`, { message: { role, blocks: [{ kind: 'text', text }] } })
+  const segmentAt = (entries: readonly Entry[], until: string): number =>
+    1 + entries.filter(({ id, kind }) => kind === OPENED && Number(id) <= Number(until)).length
+  const segmentNow = (session: string) => segmentAt(entriesOf(session), 'Infinity')
 
-  function begin(at: Seat, inputs: readonly Waiting[]) {
-    for (const { role, text } of inputs) said(at, role, text)
-    append(at, 'run.started')
-    made += 1
-    at.run = { id: `run-${String(made)}` as RunId, initial: inputs.map(({ input }) => input) }
+  const isBetween = ({ run, goingOn }: WorkSnapshot) =>
+    run.kind !== 'active' && goingOn !== undefined
+  async function read({ session }: Pick<WorkAt, 'session'>): Promise<WorkSnapshot | 'none'> {
+    if (!seats.has(real(session))) return 'none'
+    const work = await memory.read(real(session))
+    if (fault !== 'handed-off-is-done' || !isBetween(work)) return work
+    const { goingOn: _none, ...rest } = work
+    return { ...rest, pending: [] }
   }
-
-  function snapshotOf(at: Seat): WorkSnapshot {
-    const chain = segmentsOf(at.line)
-      .slice(0, segmentsOf(at.line).indexOf(at))
-      .map(({ id }) => id)
-    const line = fault === 'keyed-by-session' ? at.id : at.line
-    const took = { line, relation: { kind: 'handoff', origin: chain.at(-1), chain } }
-    return {
-      tenant: LEGAL,
-      session: at.id,
-      lifecycle: at.archived ? 'archived' : at.run === null ? 'dormant' : 'active',
-      frozen: null,
-      attendance: 'unattended',
-      definition: { name: 'coding', adopted: { revision: '1' } },
-      creation: { workspace: null, workspaceAttachment: null },
-      run:
-        at.run === null
-          ? { kind: 'none' }
-          : { kind: 'active', run: at.run.id, initial: at.run.initial },
-      pending: at.waiting.map(({ input }) => input),
-      ...(chain.length === 0 ? {} : took),
-      ...(at.next === null ? {} : { continuedBy: at.next }),
-    } as unknown as WorkSnapshot
-  }
-
-  const real = createWorkLines<unknown>({
-    async read({ session }) {
-      const found = seats.get(session)
-      return found?.created === true ? snapshotOf(found) : 'none'
-    },
+  const work = createWorkPort({
+    read,
     async accept({ session, operation, value }) {
-      const at = seats.get(session)
-      if (at?.created !== true) return failed({ kind: 'denied', action: 'accept' })
-      if (!at.taken.has(operation)) {
-        if (at.next !== null) return failed({ kind: 'continued', successor: at.next })
-        if (at.archived) return failed({ kind: 'archived' })
-        at.taken.add(operation)
-        const text = textOf(value)
-        at.waiting.push({ input: value.input, role: 'system_reminder', text })
-        delivered.push({ line: at.line, source: value.source, text })
-      }
+      if (!seats.has(real(session))) return failed({ kind: 'denied', action: 'accept' })
+      const now = await memory.read(real(session))
+      if (fault === 'drops-what-comes-between' && (handsOff(now) || isBetween(now)))
+        return { ok: null }
+      const input = { session: real(session), operation, value }
+      const answer = await memory.commit('accept', input, 'system')
+      if ('failure' in answer) return answer as never
+      if (!answer.ok.recovered)
+        delivered.push({ session: real(session), source: value.source, text: textOf(value) })
       const lost = state.losesNextAnswer
       state.losesNextAnswer = false
       return lost ? failed({ kind: 'commit-unknown', operation }) : { ok: null }
     },
-    fate: async () => failed({ kind: 'denied', action: 'fate' }),
-    async cancelRun({ session, run }) {
-      const at = seat(session)
-      if (at.run?.id === run) {
-        at.run = null
-        state.stopped += 1
-      }
-      return { ok: null }
+    fate: ({ session, input }) => fateOf(session, input),
+    async cancelRun({ session, ...asked }) {
+      const answer = await memory.commit('cancelRun', { ...asked, session: real(session) })
+      if ('ok' in answer) state.stopped += 1
+      return answer as never
     },
   })
-
-  const gone = fault === 'not-created-is-gone'
-  const broken: Partial<WorkLines<unknown>> = {
-    ...(fault === 'keyed-by-session' && {
-      lineOf: async at => ({ kind: 'line', line: at.session as never }),
-      async standing(at) {
-        const now = await real.standing(at)
-        return now.kind === 'none' || now.kind === 'unavailable'
-          ? now
-          : { ...now, line: at.session as never }
-      },
-    }),
-    ...(gone && {
-      async standing(at) {
-        const now = await real.standing(at)
-        return now.kind === 'on-the-way' ? { kind: 'none' } : now
-      },
-      async send(request) {
-        const sent = await real.send(request)
-        return sent.kind === 'later' ? { kind: 'refused', reason: 'denied', detail: '' } : sent
-      },
-    }),
-    ...(fault === 'starts-at-the-head' && {
-      async send(request) {
-        const at = await real.standing({ tenant: request.tenant, session: request.address })
-        return real.send(at.kind === 'work' ? { ...request, address: at.session } : request)
-      },
-    }),
+  async function fateOf(session: SessionId, input: InputId) {
+    const fate = await memory.fate(real(session), input)
+    if (fate === null) return failed({ kind: 'denied', action: 'fate' })
+    if (fault !== 'handed-off-is-done' || fate.kind !== 'taken') return { ok: fate }
+    const { run } = fate
+    const now = await memory.read(real(session))
+    const ended = now.executions?.find(item => item.run === run)?.terminal
+    const done: InputFate = { kind: 'answered', run, terminal: 'completed' }
+    return { ok: ended === undefined || ended === null ? fate : done }
   }
-  const lines: WorkLines<unknown> = { ...real, ...broken }
 
-  /** The entries of the work itself up to a place, over every session before it: the same number wherever the handoffs were. */
-  function placeOf(position: string): number {
-    const place = decodePosition(position)
-    if (place === null) throw new Error(`no place: ${position}`)
-    const segments = segmentsOf(seat(place.session).line)
-    const before = segments.slice(0, segments.indexOf(seat(place.session)))
-    const until = seat(place.session).entries.filter(({ id }) => Number(id) <= Number(place.entry))
-    const all = [...before.flatMap(({ entries }) => entries), ...until]
-    return all.filter(({ kind }) => /^message\.(?:user|assistant|tool)$/u.test(kind)).length
-  }
+  /** The message entries of the work itself up to a place: the same number wherever the handoffs were. */
+  const placeOf = (session: string, entry: string): number =>
+    entriesOf(session).filter(({ id, kind }) => Number(id) <= Number(entry) && MESSAGE.test(kind))
+      .length
   const named = /s(\d+):(call_\d+)/gu
-  const placed = /\b([0-9a-f]{64})#(\d+)/gu
-  const identity = /\b(?:[a-z]+_)?[0-9a-f]{64}\b/gu
+  const placed = /\b([0-9a-f]{64})(?:@\d+)?#(\d+)/gu
+  const identity = /\b((?:[a-z]+_)?[0-9a-f]{64})(@\d+)?\b/gu
 
   return {
-    lines,
+    work,
     state,
     delivered,
-    seat,
-    headOf,
-    segmentsOf: (session: string) => segmentsOf(seat(session).line).map(({ id }) => id),
-    open(name: string): SessionId {
-      made += 1
-      names.set(hex(made), name)
-      return add(hex(made), hex(made), true).id
+    names,
+    read,
+    fateOf,
+    entriesOf,
+    segmentAt,
+    /** The message that opened the work a Run is at. */
+    openedBy(session: string, run: string): Entry | undefined {
+      const entries = entriesOf(session)
+      const [first] = openingOf(entries, run) ?? []
+      const routed = entries.findIndex(
+        ({ kind, payload }) =>
+          kind === 'intake.routed' && (payload as { input?: string }).input === first,
+      )
+      return entries
+        .slice(0, Math.max(routed, 0))
+        .findLast(({ kind }) => kind.startsWith('message.'))
+    },
+    /** The name a domain has for a session at this moment. */
+    nameOf: (session: SessionId): SessionId =>
+      fault === 'keyed-by-segment'
+        ? (`${session}@${String(segmentNow(session))}` as SessionId)
+        : session,
+    async open(name: string): Promise<SessionId> {
+      const id = sessionId(hex((made += 1)))
+      await this.opens(id, name)
+      return id
     },
     /** A session a domain makes itself, known to the comparison by a name of its own. */
-    opens(id: SessionId, name: string) {
+    async opens(id: SessionId, name: string) {
       names.set(id, name)
-      if (!seats.has(id)) add(id, id, true)
+      if (seats.has(id)) return
+      await memory.create(id)
+      seats.set(id, { id, entries: [], copied: 0, calls: 0 })
     },
-    names,
-    snapshotOf: (session: string): WorkSnapshot | null => {
-      const found = seats.get(session as SessionId)
-      return found?.created === true ? snapshotOf(found) : null
+    async says(session: string, text: string) {
+      const value = ordinaryInput(`said-${String((made += 1))}`)
+      const [block] = value.message.blocks
+      const message = { ...value.message, blocks: [{ ...block, text }] } as Ordinary['message']
+      const input = {
+        session: real(session),
+        operation: memory.operation('says'),
+        value: { ...value, message },
+      }
+      succeeded(await memory.commit('accept', input, PERSON), 'says')
     },
-    /** A person says something where the work is. */
-    says(session: string, text: string) {
-      made += 1
-      headOf(session).waiting.push({ input: `in-${String(made)}` as InputId, role: 'user', text })
-    },
-    /** The session takes up what waits; false when it is at work already or nothing waits. */
-    takesUp(session: string): boolean {
-      const at = headOf(session)
-      if (!at.created || at.archived || at.run !== null || at.waiting.length === 0) return false
-      const { waiting } = at
-      at.waiting = []
-      begin(at, waiting)
+    /** The session takes up what waits, in the Run at work or a new one; false when it stays at rest. */
+    async takesUp(session: string): Promise<boolean> {
+      const id = real(session)
+      const now = await memory.read(id)
+      if (now.run.kind !== 'active') {
+        if (runStartInputs(now).length === 0) return false
+        await memory.start(id)
+      }
+      await memory.take(id)
       return true
     },
-    rests: (session: string) => void (headOf(session).run = null),
-    /** One tool call of the agent, asked for and answered; its name is counted per session, as a model does. */
+    async isAtWork(session: string): Promise<boolean> {
+      return (await memory.read(real(session))).run.kind === 'active'
+    },
+    async rests(session: string) {
+      if (await this.isAtWork(session)) await memory.ends(real(session))
+    },
+    /** One tool call of the agent, asked for and answered; its name is counted per segment, as a model does. */
     calls(session: string, name: string, args: Readonly<Record<string, string>>, shown: string) {
-      const at = headOf(session)
-      at.calls += 1
-      const callId = `call_${String(at.calls)}`
+      const at = seat(session)
+      const segment = segmentNow(session)
+      const ordinal =
+        entriesOf(session).filter(
+          ({ id, kind }) => kind === 'message.assistant' && segmentAt(at.entries, id) === segment,
+        ).length + 1
+      const callId = `call_${String(ordinal)}`
       const entries = Object.entries(args).map(([key, value]) => ({
         key,
         value: { kind: 'string', value },
@@ -242,44 +461,39 @@ export function sessionWorld(fault: Fault | null = null) {
         { kind: 'text', text: shown },
       ]
       append(at, 'message.tool', { message: { role: 'tool', blocks } })
-      const segments = segmentsOf(at.line)
-      const ref = `s${String(segments.indexOf(at) + 1)}:${callId}`
-      const before = segments
-        .slice(0, segments.indexOf(at))
-        .reduce((sum, { calls }) => sum + calls, 0)
-      callNumbers.set(`${at.line}/${ref}`, before + at.calls)
+      at.calls += 1
+      const ref = `s${String(segment)}:${callId}`
+      callNumbers.set(`${at.id}/${ref}`, at.calls)
       return { ref, callId }
     },
-    /** The session at work hands the work on; the next one is recorded and not there yet. */
-    handsOn(session: string): boolean {
-      const at = headOf(session)
-      if (at.run === null || !at.created) return false
-      append(at, HANDED_OFF)
-      at.run = null
-      made += 1
-      const next = add(hex(made), at.line, false)
-      next.waiting = at.waiting
-      at.waiting = []
-      at.next = next.id
+    /** The Run at work saves a handoff; false when none is, or it saved one before. */
+    async handsOn(session: string): Promise<boolean> {
+      const now = await memory.read(real(session))
+      if (now.run.kind !== 'active' || handsOff(now)) return false
+      await memory.handsOff(real(session))
       return true
     },
-    isOnTheWay: (session: string) => !headOf(session).created,
-    /** The next session is made and goes on with the round it took over. */
-    arrives(session: string) {
-      const at = headOf(session)
-      if (at.created) return
-      at.created = true
-      begin(at, [{ input: `baton-${at.id}` as InputId, role: 'system_reminder', text: BATON }])
+    /** A Run that saved a handoff ends, and the next segment is there. */
+    async changesOver(session: string) {
+      if (handsOff(await memory.read(real(session)))) await memory.ends(real(session))
     },
-    archive: (session: string) => void (seat(session).archived = true),
-    /** A value as the work has it: a session, a place or a call named by what it is on its line. */
-    inTermsOfTheWork<T>(session: string, value: T): unknown {
-      const { line } = seat(session)
+    /** Whatever of a handoff is not done yet is done, and the Run at work takes up what waits. */
+    async goesOn(session: string) {
+      await this.changesOver(session)
+      const now = await memory.read(real(session))
+      if (now.run.kind === 'active' || isBetween(now)) await this.takesUp(session)
+    },
+    /** A value as the work has it: a session, a place or a call named by what it is in its work. */
+    inTermsOfTheWork(session: string, value: unknown): unknown {
+      const { id: at } = seat(session)
       const text = JSON.stringify(value)
-        .replace(placed, place => `@${String(placeOf(place))}`)
-        .replace(named, ref => `#${String(callNumbers.get(`${line}/${ref}`) ?? ref)}`)
-        .replace(identity, id => names.get(seats.get(id as SessionId)?.line ?? id) ?? id)
-      return JSON.parse(text) as unknown
+        .replace(placed, (_all, id: string, entry: string) => `@${String(placeOf(id, entry))}`)
+        .replace(named, ref => `#${String(callNumbers.get(`${at}/${ref}`) ?? ref)}`)
+        .replace(identity, (all, id: string, segment = '') => {
+          const name = names.get(id)
+          return name === undefined ? all : `${name}${segment}`
+        })
+      return JSON.parse(text)
     },
   }
 }

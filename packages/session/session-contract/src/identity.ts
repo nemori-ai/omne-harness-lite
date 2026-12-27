@@ -1,3 +1,4 @@
+import type { DurableEvidence } from '@omne-harness/exchange-refs'
 import type { Access } from '@omne-harness/legal-identity'
 
 export type { Adoption, ConsumerRef, DurableEvidence } from '@omne-harness/exchange-refs'
@@ -26,3 +27,6 @@ export type SessionAccess<P> = Access<P> & Readonly<{ session: SessionId }>
 export type WorkReadAccess<P> = SessionAccess<P> & Readonly<{ opensAtRest?: boolean }>
 export type Mutation<P> = SessionAccess<P> & Readonly<{ operation: SessionOperationId }>
 export type AdvanceRef = Readonly<{ run: RunId; attempt: AttemptId; instance: AgentInstanceRef }>
+
+export const completeEvidence = (source: DurableEvidence): boolean =>
+  [source.owner, source.record, source.revision, source.digest].every(part => part.length > 0)

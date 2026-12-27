@@ -74,7 +74,7 @@ describe('original result responsibility', () => {
       const s = await callScene()
       if (state === 'archived') await s.control('archive')
       else await s.cancel()
-      if (state === 'successor') await s.start('successor')
+      if (state === 'successor') await s.successor()
       const before = await s.read()
       expect(refused(await s.process('late-processed'), 'late').kind).toBe(
         state === 'archived' ? 'archived' : state === 'successor' ? 'stale-advance' : 'terminal',
@@ -156,7 +156,7 @@ describe('original result responsibility', () => {
       }
       succeeded(await s.preserve('high', evidence('custody'), high), 'high')
       if (state !== 'active') await s.cancel()
-      if (state === 'successor') await s.start('successor')
+      if (state === 'successor') await s.successor()
       const before = await s.read()
       const original = structuredClone(before)
       const prefix = {
@@ -514,7 +514,7 @@ describe('historical calls and archived context', () => {
   it('an old Model call cannot clear successor taken inputs, while its own Model call can', async () => {
     const s = await callScene()
     await s.cancel()
-    await s.start('successor')
+    await s.successor()
     const { run } = await s.active()
     succeeded(
       await s.commit({

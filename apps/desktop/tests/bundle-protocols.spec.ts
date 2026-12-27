@@ -30,6 +30,6 @@ describe('页面包的协议清单', () => {
   it('构建写出的清单读回来就是这一版页面说的那些协议', () => {
     const text = bundleProtocolsText(domainProtocols)
     expect(bundleContracts(domainProtocols, text)).toEqual(domainProtocols)
-    expect(JSON.parse(text)).toContainEqual({ name: 'session', major: 1 })
+    expect(JSON.parse(text)).toContainEqual({ name: 'session', major: 2 })
   })
 })

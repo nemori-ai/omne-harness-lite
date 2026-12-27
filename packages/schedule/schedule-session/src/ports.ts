@@ -19,9 +19,8 @@ export type Created =
   | Readonly<{ kind: 'refused'; recoverable: boolean; reason: string }>
   | Readonly<{ kind: 'unknown' }>
 
-/** Where the work of a session stands. `line` names it, whichever of its sessions was asked about. `quiet`: no run is going and none is to come by itself. `free`: it is quiet, and a round opened in it takes along no input that waited. `usable`: it still takes work. */
+/** Where the work of a session stands. `quiet`: no run is going and none is to come by itself. `free`: it is quiet, and a round opened in it takes along no input that waited. `usable`: it still takes work. */
 export type SessionStanding = Readonly<{
-  line: string
   usable: boolean
   quiet: boolean
   free: boolean
@@ -29,9 +28,6 @@ export type SessionStanding = Readonly<{
   adopted: Readonly<{ name: string; version: string }>
 }>
 
-/** Where work began: the session whose history holds it, the position to read after, null at the start of that history, and the first run begun after it. */
-export type RoundOfWork = Readonly<{ session: string; after: string | null; run: string | null }>
-export type RoundGoing = Readonly<{ session: string; inputs: readonly string[] }>
 /** The calls of Session a Job makes as the system principal of schedule: only on the sessions it created. */
 export type SessionCalls = Readonly<{
   definition(input: Readonly<{ tenant: string; agent: string }>): Promise<Read<boolean>>
@@ -45,10 +41,9 @@ export type SessionCalls = Readonly<{
   stop(
     input: At & Readonly<{ request: string; urgency: 'graceful' | 'forced' }>,
   ): Promise<'stopped' | 'asked' | 'later'>
-  roundAfter(
-    input: Readonly<{ tenant: string; session: string; after: string | null }>,
-  ): Promise<Read<RoundOfWork>>
-  roundGoing(input: At): Promise<Read<RoundGoing | null>>
+  roundAfter(input: At & Readonly<{ after: string | null }>): Promise<Read<string | null>>
+  /** The inputs that opened the round going now, also when it goes on with the work of one that handed off; null when none is going. */
+  roundGoing(input: At): Promise<Read<readonly string[] | null>>
 }>
 
 export type PriorJob = Readonly<{ jobId: string; session: string }>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import type { HandoffBaton, WorkSnapshot } from '@omne-harness/session-contract'
+import type { WorkSnapshot } from '@omne-harness/session-contract'
 import {
   creation,
   evidence,
@@ -10,8 +10,6 @@ import {
 import { turn } from './fixtures/control-fixture.ts'
 import { memoryBackend } from './fixtures/backends.ts'
 import { harness, TENANT_A, type Harness } from './fixtures/harness.ts'
-import { endRun } from './fixtures/ended-run.ts'
-import type { ContinuityHandoffPort } from '../src/index.ts'
 
 // Each drive is woken by the commit hook of this instance and by the notice of a commit made elsewhere;
 // either one alone wakes it, before any scan comes round.
@@ -26,82 +24,6 @@ const settle = async () => {
 }
 const read = async (h: Harness, session: string): Promise<WorkSnapshot> =>
   succeeded(await h.backend.transactions.readWork(h.access(session)), `read ${session}`)
-
-describe('the wake of the handoff drive', () => {
-  const baton: HandoffBaton = {
-    text: '[OMNE_CONTINUITY_BATON_V1]\nledger',
-    archive: 'session-1',
-    originChain: [],
-    diagnostic: 'hot-state-saturation(D=0.244,k=14)',
-  }
-
-  const LATER = { kind: 'later', diagnostic: 'not now' } as const
-
-  async function activeRun() {
-    const asked: string[] = []
-    const port: ContinuityHandoffPort = {
-      create: async input => {
-        asked.push(String(input.successor))
-        return LATER
-      },
-      forward: async () => LATER,
-    }
-    const h = await harness({ backend: memoryBackend, advance: true, continuityHandoff: port })
-    open.push(h)
-    await h.create()
-    await h.accept('first')
-    await settle()
-    const snapshot = await read(h, 'session-1')
-    if (snapshot.run.kind !== 'active') throw new Error('expected an active Run')
-    const input = {
-      ...h.access(),
-      operation: operationId('handoff-op'),
-      participation: {
-        execution: snapshot.run.execution.execution,
-        operation: 'agent-processed',
-        joint: 'processed',
-        written: '2',
-        handover: evidence('processed'),
-      },
-      ended: { ending: 'handoff-advised', calledFor: 'budget', reason: 'sensor', baton },
-      completion: evidence('handoff/completion'),
-    } as const
-    return { h, asked, input }
-  }
-
-  it('is woken by the commit hook when the handoff is committed here, with no notice', async () => {
-    const { h, asked, input } = await activeRun()
-    succeeded(await h.faces('coordinator').work.endCompaction(input), 'endCompaction')
-    await settle()
-    await endRun(h)
-    await settle()
-    expect(asked).toHaveLength(1)
-  })
-
-  it('is not woken by a handoff committed elsewhere until its notice comes', async () => {
-    const { h, asked, input } = await activeRun()
-    const ended = succeeded(
-      await h.backend.transactions.commit({
-        access: h.access(),
-        command: { kind: 'endCompaction', input },
-        guards: [],
-      }),
-      'endCompaction',
-    )
-    await endRun(h)
-    await settle()
-    expect(asked).toEqual([])
-    h.instance.committed({
-      tenant: TENANT_A,
-      session: h.access().session,
-      revision: ended.revision,
-      source: ended.source,
-      kinds: ['session.handed-off'],
-    })
-    await settle()
-    expect(asked).toHaveLength(1)
-  })
-})
 
 describe('the wake of the cascade', () => {
   async function tree() {

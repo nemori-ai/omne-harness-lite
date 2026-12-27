@@ -6,7 +6,7 @@ import { createSessionCommandSource } from '../src/commands.ts'
 const tenant = { name: 'TenantId' } as unknown as TenantId
 const asker = { principal: 'p', tenant, session: 's-1' }
 const signal = new AbortController().signal
-const SESSION = { name: 'session', major: 1 }
+const SESSION = { name: 'session', major: 2 }
 
 type Ports = Parameters<typeof createSessionCommandSource<string>>[0]
 

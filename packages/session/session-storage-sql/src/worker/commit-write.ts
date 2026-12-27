@@ -93,6 +93,10 @@ export function maintainModelView(
   let current = epoch
   const writeRow = modelRowWriter(port, tenant, session)
   for (const [index, entry] of entries.entries()) {
+    if (entry.kind === 'session.opened') {
+      current = `epoch:${entry.id}`
+      continue
+    }
     if (entry.kind === 'session.model-projected') {
       const projection = plainOf(entry.payload) as {
         blocks: readonly string[]

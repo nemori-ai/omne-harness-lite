@@ -5,11 +5,10 @@ import type {
   SendAnswer,
   SessionRow,
 } from '@omne-harness/dispatch'
-import type { LineRef, SessionRef } from '@omne-harness/dispatch-contract'
+import type { SessionRef } from '@omne-harness/dispatch-contract'
 import type { TenantId as LegalTenant } from '@omne-harness/legal-identity'
 import {
   MAX_SESSION_DEPTH,
-  lineOf,
   relationToReference,
   standingOf,
   type DirectoryStanding,
@@ -60,7 +59,7 @@ function wordsOf(
 const MEDIUM = /\.blocks\[\d+\]: (?<reason>.*)$/su
 
 function sendAnswer(sent: WorkSent): SendAnswer {
-  if (sent.kind === 'arrived') return { kind: 'sent', to: refOf(sent.session) }
+  if (sent.kind === 'arrived') return { kind: 'sent' }
   if (sent.kind !== 'refused') return { kind: 'unknown' }
   const { reason, detail } = sent
   if (reason === 'archived' || reason === 'frozen') return { kind: 'refused', reason: 'archived' }
@@ -71,32 +70,10 @@ function sendAnswer(sent: WorkSent): SendAnswer {
     : { kind: 'refused', reason: 'media-unreadable', detail: medium }
 }
 
-/** The rows of sessions, and the inputs sent to the work of one. */
+/** The rows of sessions, and the inputs sent to one. */
 export function createSending(
   calls: SessionCalls,
-): Pick<DispatchSessions, 'row' | 'headRow' | 'modelOf' | 'send'> {
-  /** The place of a session with each session of it named by its line: work that was handed on keeps what it was to others. */
-  async function ofLines(
-    tenant: LegalTenant,
-    place: DirectoryStanding,
-  ): Promise<DirectoryStanding | null> {
-    const lines = new Map<SessionId, SessionId>()
-    for (const session of [place.session, place.parent, place.origin, place.root]) {
-      if (session === null || lines.has(session)) continue
-      const line = await calls.lines.lineOf({ tenant, session })
-      if (line.kind !== 'line') return null
-      lines.set(session, line.line as string as SessionId)
-    }
-    const named = (id: SessionId) => lines.get(id) ?? id
-    return {
-      session: named(place.session),
-      parent: place.parent === null ? null : named(place.parent),
-      origin: place.origin === null ? null : named(place.origin),
-      root: named(place.root),
-      depth: place.depth,
-    }
-  }
-
+): Pick<DispatchSessions, 'row' | 'modelOf' | 'send'> {
   async function relationOf(
     tenant: LegalTenant,
     from: SessionRef,
@@ -108,10 +85,7 @@ export function createSending(
     ])
     if (sender.kind !== 'read' || receiver.kind !== 'read') return null
     if (sender.value === null || receiver.value === null) return null
-    const [row, reference] = [standing(sender.value), standing(receiver.value)]
-    if (lineOf(sender.value) === lineOf(receiver.value)) return relationToReference(row, reference)
-    const [work, other] = await Promise.all([ofLines(tenant, row), ofLines(tenant, reference)])
-    return work === null || other === null ? null : relationToReference(work, other)
+    return relationToReference(standing(sender.value), standing(receiver.value))
   }
 
   async function rowOf(tenant: LegalTenant, work: WorkSnapshot): Promise<PortRead<SessionRow>> {
@@ -120,7 +94,6 @@ export function createSending(
     if (modes.kind !== 'read') return UNAVAILABLE
     return read({
       session,
-      line: lineOf(work) as string as LineRef,
       room: MAX_SESSION_DEPTH - standingOf(work).tree.depth,
       archived: work.lifecycle === 'archived',
       agent: work.definition.name,
@@ -135,14 +108,6 @@ export function createSending(
       const work = await workOf(calls, legal, session)
       if (work.kind !== 'read') return UNAVAILABLE
       return work.value === null ? read(null) : rowOf(legal, work.value)
-    },
-
-    async headRow(tenant, session): Promise<PortRead<SessionRow | null>> {
-      const legal = legalTenantOf(tenant)
-      if (legal === undefined) return read(null)
-      const at = await calls.lines.standing({ tenant: legal, session: sessionId(session) })
-      if (at.kind === 'none') return read(null)
-      return at.kind === 'work' ? rowOf(legal, at.work) : UNAVAILABLE
     },
 
     async modelOf(tenant, session) {
@@ -163,9 +128,9 @@ export function createSending(
       const { text, said } = wordsOf(input, source, relation)
       const extra = { media: input.media, said, sender: sessionId(input.from.session) }
       return sendAnswer(
-        await calls.lines.send({
+        await calls.send({
           tenant: legal,
-          address: sessionId(input.to),
+          session: sessionId(input.to),
           source: DISPATCH_SOURCES[source],
           request: input.input,
           input: id => reminderInput(source, id, text, extra),

@@ -10,7 +10,6 @@ import {
   type IsolationRefusal,
   type LandingNow,
   type LeftOut,
-  type LineRef,
   type WorkEnded,
   type WorkNow,
 } from '@omne-harness/dispatch-contract'
@@ -119,9 +118,14 @@ async function laidOnce(
   { id, tenant, session, dispatcher, name, place, isolation }: Dispatch,
 ): Promise<DispatchEvent | null> {
   if (ports === null || isolation === null || name === null || place === null) return null
-  const line = session as string as Dispatch['line']
   const { roots, without } = isolation
-  const laid = await ports.copies.lay(tenant, { operation: id, line, dispatcher, name, roots })
+  const laid = await ports.copies.lay(tenant, {
+    operation: id,
+    line: session,
+    dispatcher,
+    name,
+    roots,
+  })
   if (laid.kind === 'refused') return { ...NOT_LAID, detail: laid.reason }
   if (laid.kind !== 'laid') return null
   const missing = roots.filter(({ at, writable }) => writable && !laid.roots.some(r => r.at === at))
@@ -129,7 +133,7 @@ async function laidOnce(
     return { ...NOT_LAID, detail: `no copy of ${missing.map(root => root.name).join(', ')}` }
   const placed = await ports.workspaces.forNew(tenant, {
     operation: id,
-    line,
+    line: session,
     dispatcher,
     place,
     laid: laid.roots,
@@ -145,7 +149,7 @@ export async function landingOf(
   ports: IsolationPorts | null,
   { tenant, session }: Dispatch,
 ): Promise<LandingNow | null> {
-  const read = await ports?.copies.landing(tenant, session as string as LineRef)
+  const read = await ports?.copies.landing(tenant, session)
   return read?.kind === 'read' ? read.value : null
 }
 

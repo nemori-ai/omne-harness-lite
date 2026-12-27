@@ -50,6 +50,20 @@ test.each([
   expect(check(path, text)).toEqual([])
 })
 
+test('a tool an official Plugin brings is one of them: another that names it is reported, its own text is not', () => {
+  const declares = {
+    path: 'packages/goal/goal-plugin/src/declares.ts',
+    text: "tools: [\n    {\n      name: 'Goal',\n      package: '@omne-harness/goal-tools',\n    },\n  ],",
+  }
+  const by = (path: string) => {
+    const text = "summary: 'Set one with Goal first.'"
+    return toolTextStandsAlone.check([MANIFEST, declares, { path, text }])
+  }
+  expect(by(SHELL)).toMatchObject([{ rule: 'tool-text-stands-alone', path: SHELL }])
+  for (const own of ['goal-tools', 'goal-contract'])
+    expect(by(`packages/goal/${own}/src/author.ts`)).toEqual([])
+})
+
 test('a manifest it cannot read is reported, not taken as no tools', () => {
   expect(toolTextStandsAlone.check([{ ...MANIFEST, text: '' }])).toHaveLength(1)
 })

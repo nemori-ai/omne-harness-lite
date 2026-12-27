@@ -223,45 +223,19 @@ describe('folded encoder helpers', () => {
   })
 
   it('renders the baton header only for baton requests', () => {
-    const chainInput = makeInput({
-      entries: [entry('ref_b_01', 1, userMessage('hello'))],
-      originChain: ['ses_0', 'ses_1'],
-    }).input
-    const chainRequest = {
-      kind: 'baton',
-      input: chainInput,
-      diagnostic: 'custom-reason',
-    } as unknown as FoldEncodeRequest
-    expect(batonHeaderOf({ ...chainRequest, kind: 'compaction' }, 'ses_cur')).toBe('')
-    expect(batonHeaderOf(chainRequest, 'ses_cur')).toBe(
+    const { input } = makeInput({ entries: [entry('ref_b_01', 1, userMessage('hello'))] })
+    const request = { kind: 'baton', input } as unknown as FoldEncodeRequest
+    expect(batonHeaderOf({ ...request, kind: 'compaction' }, 'ses_cur')).toBe('')
+    expect(batonHeaderOf({ ...request, diagnostic: 'custom-reason' }, 'ses_cur')).toBe(
       [
         '[OMNE_CONTINUITY_BATON_V1]',
-        '[Kernel Session Handoff Baton | archive=`ses_cur` | origin_chain=`ses_0 -> ses_1 -> ses_cur` | reason=`custom-reason`]',
-        'All ancestor session logs remain immutable and searchable/readable verbatim in this tenant via `Sessions`; use the map coordinates below (`session` and `after`) to read any ancestor session around a position.',
+        '[Kernel Session Handoff Baton | archive=`ses_cur` | reason=`custom-reason`]',
+        'This is one conversation: what follows tells the part of it before this point, which you no longer have in your context. The log of this same session still holds that part verbatim; read it with `Sessions` by the map coordinates below (`session` and `after`).',
       ].join('\n'),
     )
-    const bareInput = makeInput({ entries: [entry('ref_b_02', 1, userMessage('hello'))] }).input
-    const bareRequest = { kind: 'baton', input: bareInput } as unknown as FoldEncodeRequest
-    expect(batonHeaderOf(bareRequest, null)).toContain(
-      '[Kernel Session Handoff Baton | archive=`none` | origin_chain=`none` | reason=`degradation-sensor`]',
+    expect(batonHeaderOf(request, null)).toContain(
+      '[Kernel Session Handoff Baton | archive=`none` | reason=`degradation-sensor`]',
     )
-    expect(batonHeaderOf(bareRequest, 'ses_only')).toContain(
-      'archive=`ses_only` | origin_chain=`ses_only` | reason=`degradation-sensor`',
-    )
-  })
-
-  it('names each ancestor once and only the nearest eight of a long chain', () => {
-    const originChain = ['ses_0', 'ses_0', ...Array.from({ length: 12 }, (_, at) => `ses_${at}`)]
-    const { input } = makeInput({
-      entries: [entry('ref_b_03', 1, userMessage('hello'))],
-      originChain,
-    })
-    const header = batonHeaderOf(
-      { kind: 'baton', input } as unknown as FoldEncodeRequest,
-      'ses_cur',
-    )
-    const nearest = [5, 6, 7, 8, 9, 10, 11].map(at => `ses_${at}`).join(' -> ')
-    expect(header).toContain(`origin_chain=\`... -> ${nearest} -> ses_cur\``)
   })
 })
 

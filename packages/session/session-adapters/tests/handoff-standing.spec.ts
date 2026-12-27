@@ -1,86 +1,64 @@
 import type {
   Relation,
+  RunId,
   SessionFrozen,
   SessionId,
   WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { creation, memoryAccess } from '@omne-harness/session-contract/testing'
+import { creation } from '@omne-harness/session-contract/testing'
 import { describe, expect, it } from 'vitest'
-import { handoffOffered, handoffStanding } from '../src/cordis/handoff-standing.ts'
+import { handoffStanding } from '../src/cordis/handoff-standing.ts'
 import { evidence } from './fixtures/journal-facts.ts'
 
 const SESSION = 'a'.repeat(64) as SessionId
-const active = {
+type Asked = NonNullable<Parameters<typeof handoffStanding>[0]>
+const active: Asked = {
+  session: SESSION,
   lifecycle: 'active',
   frozen: null,
+  run: { kind: 'none' },
+  relation: { kind: 'main' },
   creation: creation(),
-} as const
+}
+const runOf = (initial: readonly string[]) =>
+  ({ kind: 'active', run: 'run-1', initial }) as unknown as WorkSnapshot['run']
+const offered = (more: Partial<Asked>, openWork = 0) =>
+  handoffStanding({ ...active, ...more }, SESSION, openWork).canHandoff
 
-describe('what a compaction may know of where its history came from', () => {
-  it('lets an active main session with no open work hand off, naming itself as the archive', () => {
-    expect(handoffStanding({ ...active, relation: { kind: 'main' } }, SESSION, 0)).toEqual({
-      archive: SESSION,
-      originChain: [],
-      canHandoff: true,
-    })
+describe('what a compaction may know of its session', () => {
+  it('names the session as the archive and lets a main one with no open work go on in the next', () => {
+    expect(handoffStanding(active, SESSION, 0)).toEqual({ archive: SESSION, canHandoff: true })
   })
 
-  it('carries the chain of a session that was handed off to, its last sixteen at most', () => {
-    const chain = Array.from({ length: 20 }, (_, at) => String(at).padStart(64, '0') as SessionId)
-    const origin = chain[19]!
-    const relation: Relation = { kind: 'handoff', origin, basis: evidence('handoff'), chain }
-    expect(handoffStanding({ ...active, relation }, SESSION, 0).originChain).toEqual(chain.slice(4))
-    const first: Relation = { kind: 'handoff', origin: chain[0]!, basis: evidence('handoff') }
-    expect(handoffStanding({ ...active, relation: first }, SESSION, 0).originChain).toEqual([
-      chain[0],
-    ])
+  it('lets a session that another agent handed its work to go on in the next as well', () => {
+    const relation: Relation = { kind: 'handoff', origin: SESSION, basis: evidence('dispatch') }
+    expect(offered({ relation })).toBe(true)
   })
 
-  it('never hands off a session that another one continues, or one created to keep its work', () => {
-    const relation: Relation = { kind: 'main' }
-    const continuedBy = 'b'.repeat(64) as SessionId
-    expect(handoffStanding({ ...active, relation, continuedBy }, SESSION, 0).canHandoff).toBe(false)
-    const keeping = { ...active, relation, creation: creation({ noHandoff: true }) }
-    expect(handoffStanding(keeping, SESSION, 0).canHandoff).toBe(false)
+  it('offers none to a child, to one created to keep its work, and to one that is asked once', () => {
+    const relation: Relation = { kind: 'child', parent: SESSION, basis: evidence('child') }
+    expect(offered({ relation })).toBe(false)
+    expect(offered({ creation: creation({ noHandoff: true }) })).toBe(false)
+    expect(offered({ creation: creation({ once: true }) })).toBe(false)
   })
 
-  it('never hands off a child, an unknown, a session that is not active or frozen, or open work', () => {
-    const child: Relation = { kind: 'child', parent: SESSION, basis: evidence('child') }
-    expect(handoffStanding({ ...active, relation: child }, SESSION, 0).canHandoff).toBe(false)
-    expect(handoffStanding(null, SESSION, 0)).toEqual({
-      archive: SESSION,
-      originChain: [],
-      canHandoff: false,
-    })
-    expect(handoffStanding({ ...active, lifecycle: 'dormant' }, SESSION, 0).canHandoff).toBe(false)
+  it('offers none while the session is unknown, not active or frozen, or work of it is open', () => {
+    expect(handoffStanding(null, SESSION, 0)).toEqual({ archive: SESSION, canHandoff: false })
+    expect(offered({ lifecycle: 'dormant' })).toBe(false)
     const frozen: SessionFrozen = {
       cause: 'tool-shape-lost',
       capability: 'Files',
       evidence: evidence('frozen'),
       commit: evidence('frozen-commit'),
     }
-    expect(handoffStanding({ ...active, frozen }, SESSION, 0).canHandoff).toBe(false)
-    expect(handoffStanding(active, SESSION, 1).canHandoff).toBe(false)
-  })
-})
-
-describe('a handoff that is offered to a compaction', () => {
-  const { tenant } = memoryAccess('system')
-  const origin = { ...active, relation: { kind: 'main' } } as unknown as WorkSnapshot
-  const offered = async (admitted: Parameters<typeof handoffOffered>[3], of = origin) =>
-    (await handoffOffered(of, { tenant, session: SESSION }, 0, admitted)).canHandoff
-
-  it('is one whose next session can be created now; else the compaction ends in this session', async () => {
-    expect(await offered(async () => true)).toBe(true)
-    expect(await offered(async () => false)).toBe(false)
-    expect(await offered(() => Promise.reject(new Error('not now')))).toBe(false)
-    expect(await offered(undefined)).toBe(false)
+    expect(offered({ frozen })).toBe(false)
+    expect(offered({}, 1)).toBe(false)
   })
 
-  it('is not asked about for a session that would not hand its work on', async () => {
-    const asked: unknown[] = []
-    const ask = async (_tenant: unknown, at: WorkSnapshot) => asked.push(at) > 0
-    expect(await offered(ask, { ...origin, lifecycle: 'archived' })).toBe(false)
-    expect(asked).toEqual([])
+  it('offers none to a Run that saved a handoff already', () => {
+    const run = runOf(['input-1'])
+    expect(offered({ run })).toBe(true)
+    const baton = { text: 'baton', archive: SESSION, diagnostic: 'sensor' }
+    expect(offered({ run, handedOff: { run: 'run-1' as RunId, baton } })).toBe(false)
   })
 })

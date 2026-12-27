@@ -20,7 +20,7 @@ import {
 import type { Asking } from '../asking.ts'
 import { done, refused, unavailable, uncommitted } from '../outcome.ts'
 import { pathOf } from './address.ts'
-import { graphOf, keptRecipient, liveOf, NO_PORT, type DrbDependencies } from './context.ts'
+import { graphOf, liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { feedsFrom, settlingOf } from './subscriptions.ts'
 
 export const NO_MEMBER = (reason: string) =>
@@ -116,11 +116,9 @@ export async function subscribeTo(
   if ('refusal' in named) return refused(named.refusal)
   const origin = await subscriptions.origin(asker, recipient)
   if (origin.kind !== 'read') return unavailable(origin.reason)
-  const kept = await keptRecipient(deps, asker.tenant, recipient)
-  if (kept.kind !== 'read') return unavailable(kept.reason)
   const intent: Intent = {
     drb,
-    recipient: kept.value,
+    recipient,
     member: named.path,
     level: input.level ?? 'weak',
     origin: origin.value,
@@ -144,9 +142,7 @@ export async function unsubscribeFrom(
   const path =
     input.member === null ? null : pathOf(live.value.tenant, input.drb, input.member.split('/'))
   if (typeof path === 'string') return refused(NO_MEMBER(path))
-  const kept = await keptRecipient(deps, asker.tenant, input.recipient)
-  if (kept.kind !== 'read') return unavailable(kept.reason)
-  const key = intentKey({ drb: input.drb, recipient: kept.value, member: path })
+  const key = intentKey({ drb: input.drb, recipient: input.recipient, member: path })
   const answer = await store.subscription(asker.tenant, {
     kind: 'forget',
     key,

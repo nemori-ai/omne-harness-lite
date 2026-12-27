@@ -21,10 +21,10 @@ export type CopyTermsReader = (tenant: TenantId) => Promise<CopyTerms | null>
 export interface CopyDirectories {
   freeBytes(directory: string): Promise<number>
   isThere(path: string): Promise<boolean>
-  /** A directory is taken with what is below it, a link never. Answers those that were not taken. */
+  /** A directory is taken with what is below it, a link never, and nothing over what is there. `brought` names files alone. */
   bring(
     asked: Readonly<{ from: string; to: string; paths: readonly RelativePath[] }>,
-  ): Promise<readonly RelativePath[]>
+  ): Promise<Readonly<{ brought: readonly RelativePath[]; left: readonly RelativePath[] }>>
 }
 
 export interface ProcessesBelow {

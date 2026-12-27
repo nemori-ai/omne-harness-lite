@@ -47,7 +47,7 @@ export function acceptDispatch(txn: DispatchTxn, command: AcceptCommand): Accept
     return sameRequest(known, dispatch)
       ? { kind: 'recalled', dispatch: known }
       : { kind: 'conflict' }
-  const open = txn.openOf(dispatch.line)
+  const open = txn.openOf(dispatch.dispatcher)
   if (open.length >= command.maxOpen) return { kind: 'refused', reason: 'too-many-open' }
   const reason = namingRefusal(dispatch, command.asked, open)
   if (reason !== null) return { kind: 'refused', reason }

@@ -149,6 +149,7 @@ export type DerivedInputKind =
   | 'live-trace'
   | 'compaction-request'
   | 'others-changed'
+  | 'goes-on'
 
 export type DerivedAdmission = Readonly<{
   declaration: InputSourceDeclaration
@@ -263,6 +264,7 @@ export async function commitWithinBudget<R>(
 const DERIVED_BY_COMMAND: Readonly<Partial<Record<SessionCommand['kind'], DerivedInputKind>>> = {
   stopCall: 'background-stop',
   startCompaction: 'compaction-request',
+  finishRun: 'goes-on',
 }
 
 const VERDICT_COMMANDS: ReadonlySet<SessionCommand['kind']> = new Set([
@@ -296,6 +298,19 @@ export function prepareIntakeTerms(
       : DERIVED_BY_COMMAND[command.kind]
   const derived = kind === undefined ? null : (basis.derived?.admission(kind) ?? null)
   return derived === null || kind === undefined ? null : { derived: { [kind]: derived } }
+}
+
+export function prepareLogTerms(
+  {
+    consequences,
+  }: Readonly<{
+    consequences: readonly Readonly<{ kind: string; outcome?: string }>[]
+  }>,
+  derived: SessionDerivedInputs | null,
+): IntakeTerms['derived'] {
+  const ends = consequences.some(item => item.kind === 'ended' && item.outcome !== 'cancelled')
+  const goesOn = ends ? (derived?.admission('goes-on') ?? null) : null
+  return goesOn === null ? {} : { 'goes-on': goesOn }
 }
 
 export function prepareEntriesTerms(derived: SessionDerivedInputs | null): IntakeTerms['derived'] {
@@ -398,3 +413,9 @@ export function admitDerived(
   const admitted = admitSource(admission.declaration, admission.subject, request)
   return admitted.kind === 'admitted' ? admitted.source : null
 }
+
+export const noTerms = (what: string): Extract<SessionFailure, { kind: 'unavailable' }> => ({
+  kind: 'unavailable',
+  owner: INTAKE_GUARD_OWNER,
+  diagnostic: `the source of ${what} is not registered, or refuses Session`,
+})

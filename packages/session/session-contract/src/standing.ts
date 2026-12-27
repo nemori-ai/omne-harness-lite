@@ -1,4 +1,5 @@
-import { completeEvidence, invalid, originOf, rejected, sourceOf } from './decision-support.ts'
+import { invalid, originOf, rejected, sourceOf } from './decision-support.ts'
+import { completeEvidence } from './identity.ts'
 import { encodeEntry } from './entries.ts'
 import { judgeForkPoint, type ForkFacts } from './fork.ts'
 import type { SessionId, SessionOperationId } from './identity.ts'

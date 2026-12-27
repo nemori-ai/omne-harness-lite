@@ -41,7 +41,8 @@ export type Recorded = Readonly<{
   kind: 'recorded'
   checkpoint: CheckpointId
   repositoriesLeftOut: readonly RelativePath[]
-  /** Files of `beside` that are there and ignored now. To ignore one is not to remove it, so each is as it is in that one. */
+  repositoriesWithWork: readonly RelativePath[]
+  /** `repositoriesWithWork`: of those left out, not a submodule that is as its commit says. `ignoredSince`: files of `beside` that are there and ignored now. To ignore one is not to remove it, so each is as it is in that one. */
   ignoredSince: readonly RelativePath[]
 }>
 
@@ -122,13 +123,12 @@ export interface Checkpoints {
       of: string | null
     }>,
   ): Promise<CopyLaid | CopyTrouble>
-  /** From then on no checkpoint of that directory has these paths, whatever is ignored there, but for the files of `besides`. Nor has one that is recorded `leftOutLike` it. */
+  /** From then on no checkpoint of that directory has these files, whatever is ignored there. Nor has one that is recorded `leftOutLike` it. */
   leaveOut(
     asked: Readonly<{
       directory: string
       as: DirectoryKind
       paths: readonly RelativePath[]
-      besides: CheckpointId
     }>,
   ): Promise<Readonly<{ kind: 'left-out' }> | CopyTrouble>
   /** Taking down what is not there, or only half, is done as well. Asked again, it tries the registration again. */

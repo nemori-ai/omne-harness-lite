@@ -1,7 +1,6 @@
-import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
-  createWorkLines,
+  createWorkPort,
   inputSourceName,
   sourceRequestIdentities,
   type SessionFailure,
@@ -33,16 +32,17 @@ const SEND = {
 type Asked = Record<string, any>
 function portAnswering(answer: (asked: Asked) => unknown, caller = CALLER) {
   const asked: Asked[] = []
-  const lines = createWorkLines<unknown>({
-    read: async () => 'unavailable',
-    cancelRun: async () => ({ ok: {} }),
-    fate: async () => ({ failure: { kind: 'denied', action: 'fate' } }),
-    accept: async request => {
-      asked.push(request)
-      return answer(request) as never
-    },
-  })
-  const port = sessionsPort(() => lines)(caller) as { send(input: unknown): Promise<unknown> }
+  const workFor = (principal: unknown) =>
+    createWorkPort({
+      read: async () => 'unavailable',
+      cancelRun: async () => ({ ok: {} }),
+      fate: async () => ({ failure: { kind: 'denied', action: 'fate' } }),
+      accept: async request => {
+        asked.push({ principal, ...request })
+        return answer(request) as never
+      },
+    })
+  const port = sessionsPort(workFor)(caller) as { send(input: unknown): Promise<unknown> }
   return { send: port.send, asked }
 }
 const accepted = () => ({ ok: { recovered: false } })
@@ -94,40 +94,6 @@ describe('the sessions port: one input of a source of this plugin, as the caller
     expect(seen[2]).toEqual([ids('r-2').accept, ids('r-2').input])
   })
 
-  it('goes on to the session that continues the work, as the input the request is there', async () => {
-    const line = new Map([
-      ['ses_one', 'ses_two'],
-      ['ses_two', 'ses_three'],
-    ])
-    const { send, asked } = portAnswering(({ session }) => {
-      const successor = line.get(session)
-      return successor === undefined ? accepted() : { failure: { kind: 'continued', successor } }
-    })
-    const at = (session: string) => ids('r-1', SEND.source, session)
-    expect(await send(SEND)).toEqual({
-      outcome: 'done',
-      value: { session: 'ses_three', input: at('ses_three').input },
-    })
-    expect(asked.map(each => [each.session, each.operation, each.value.input])).toEqual(
-      ['ses_one', 'ses_two', 'ses_three'].map(session => [
-        session,
-        at(session).accept,
-        at(session).input,
-      ]),
-    )
-    expect(asked[2]?.value.message).toEqual(asked[0]?.value.message)
-  })
-
-  it('is unavailable while the session that continues the work is not created yet', async () => {
-    const { send } = portAnswering(({ session }) => ({
-      failure:
-        session === 'ses_one'
-          ? { kind: 'continued', successor: 'ses_two' }
-          : { kind: 'denied', action: 'accept' },
-    }))
-    expect(await send(SEND)).toMatchObject({ outcome: 'unavailable' })
-  })
-
   it('passes wake only when it is given', async () => {
     const { send, asked } = portAnswering(accepted)
     await send({ ...SEND, wake: false })
@@ -165,14 +131,7 @@ describe('the sessions port: what it refuses before asking Session', () => {
     expect(asked).toEqual([])
   })
 
-  it('is unavailable without Session or for a tenant text that is no tenant', async () => {
-    const absent = sessionsPort(() => undefined)(CALLER) as {
-      send(input: unknown): Promise<unknown>
-    }
-    expect(await absent.send(SEND)).toEqual({
-      outcome: 'unavailable',
-      reason: 'Session is not there now',
-    })
+  it('is unavailable for a tenant text that is no tenant', async () => {
     const odd = portAnswering(accepted, { ...CALLER, tenant: 'not a tenant' })
     expect(await odd.send(SEND)).toEqual({
       outcome: 'unavailable',
@@ -221,8 +180,7 @@ describe("the sessions port: Session's answer", () => {
   })
 
   it('is the item sessions on plugin.ports and says that the request makes the input', () => {
-    const ctx = { intercept: () => ({ get: () => undefined }) } as unknown as Context
-    const entry = sessionsPortEntry(ctx)
+    const entry = sessionsPortEntry(() => ({ send: () => Promise.reject(new Error('not asked')) }))
     expect([entry.point, entry.key, Object.keys(entry.item.methods)]).toEqual([
       'plugin.ports',
       SESSIONS_PORT,

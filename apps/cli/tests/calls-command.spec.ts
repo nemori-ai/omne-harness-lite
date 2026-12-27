@@ -56,7 +56,7 @@ const last = (service: FakeService) => service.seen.at(-1)
 const parsed = (text: string) => JSON.parse(text) as Record<string, unknown>
 const owned = ['--session', sessionId, '--tenant', tenantText]
 
-describe('calls list, stop and background speak session/v1 for the owner tenant', () => {
+describe('calls list, stop and background speak session/v2 for the owner tenant', () => {
   const listed = (id: string, extra: Record<string, unknown> = {}) => ({
     id,
     producer: { kind: 'tool', call: `${REFERENCE}-${id}` },
@@ -82,7 +82,7 @@ describe('calls list, stop and background speak session/v1 for the owner tenant'
     )
     const result = await cli(['list', ...owned, '--json'])
     expect(last(service)).toMatchObject({
-      path: '/api/session/v1/list-background-calls',
+      path: '/api/session/v2/list-background-calls',
       body: { tenant: tenantText, session: sessionId },
     })
     expect(result.code).toBe(0)
@@ -141,14 +141,14 @@ describe('calls list, stop and background speak session/v1 for the owner tenant'
     })
     expect((await cli(['stop', ...owned, '--call', 'b2', '--control-id', 'ctl'])).code).toBe(0)
     expect(last(service)).toMatchObject({
-      path: '/api/session/v1/stop-call',
+      path: '/api/session/v2/stop-call',
       body: { producer: { kind: 'tool', call: `${REFERENCE}-b2` } },
     })
     expect(last(service)?.body).not.toHaveProperty('reason')
     const args = ['stop', ...owned, '--call', 'b2', '--control-id', 'ctl', '--reason', 'not needed']
     expect((await cli(args)).code).toBe(0)
     expect(last(service)).toMatchObject({
-      path: '/api/session/v1/stop-call',
+      path: '/api/session/v2/stop-call',
       body: { producer: { kind: 'tool', call: `${REFERENCE}-b2` }, reason: 'not needed' },
     })
     expect((await cli(['output', ...owned, '--call', 'b1'])).code).toBe(0)
@@ -178,7 +178,7 @@ describe('calls list, stop and background speak session/v1 for the owner tenant'
       )
       const result = await cli([action, ...owned, '--call', REFERENCE, '--control-id', 'ctl'])
       expect(last(service)).toMatchObject({
-        path: `/api/session/v1/${operation}`,
+        path: `/api/session/v2/${operation}`,
         body: {
           tenant: tenantText,
           session: sessionId,

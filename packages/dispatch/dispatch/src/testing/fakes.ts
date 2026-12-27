@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto'
-import { lineNamed } from './store-conformance.ts'
 import type {
   CallContext,
   DispatchId,
@@ -79,7 +78,6 @@ export type FakeSessions = DispatchSessions &
     seat(tenant: TenantId, row: Partial<SessionRow> & Pick<SessionRow, 'session'>): void
     archive(tenant: TenantId, session: SessionRef): void
     remove(tenant: TenantId, session: SessionRef): void
-    handOff(tenant: TenantId, from: SessionRef, to: SessionRef, created?: boolean): void
     created: readonly Readonly<{ tenant: TenantId; creation: SessionToCreate }>[]
     sent: readonly Sent[]
     cancelled: readonly SessionRef[]
@@ -101,8 +99,6 @@ const key = (tenant: TenantId, session: SessionRef) => JSON.stringify([tenant, s
 
 export function fakeSessions(): FakeSessions {
   const rows = new Map<string, SessionRow>()
-  const nexts = new Map<string, SessionRef>()
-  const lines = new Map<string, SessionRow['line']>()
   const inputs = new Map<string, Set<string>>()
   const fates = new Map<SessionRef, InputFate>()
   const created: { tenant: TenantId; creation: SessionToCreate }[] = []
@@ -122,18 +118,12 @@ export function fakeSessions(): FakeSessions {
 
   function seat(tenant: TenantId, row: Partial<SessionRow> & Pick<SessionRow, 'session'>): void {
     rows.set(key(tenant, row.session), {
-      line: lines.get(key(tenant, row.session)) ?? lineNamed(row.session),
       room: 3,
       archived: false,
       agent: 'coding',
       permission: 'auto_permission',
       ...row,
     })
-  }
-
-  function segments(tenant: TenantId, session: SessionRef): readonly [SessionRef, ...SessionRef[]] {
-    const next = nexts.get(key(tenant, session))
-    return next === undefined ? [session] : [session, ...segments(tenant, next)]
   }
 
   function make(tenant: TenantId, creation: SessionToCreate): void {
@@ -153,11 +143,6 @@ export function fakeSessions(): FakeSessions {
     archive: (tenant, session) => {
       const row = rows.get(key(tenant, session))
       if (row !== undefined) rows.set(key(tenant, session), { ...row, archived: true })
-    },
-    handOff(tenant, from, to, there = true) {
-      nexts.set(key(tenant, from), to)
-      lines.set(key(tenant, to), lines.get(key(tenant, from)) ?? lineNamed(from))
-      if (there) seat(tenant, { session: to })
     },
     remove: (tenant, session) => void rows.delete(key(tenant, session)),
     created,
@@ -182,12 +167,6 @@ export function fakeSessions(): FakeSessions {
         .update(JSON.stringify([tenant, dispatch]))
         .digest('hex') as SessionRef,
     row: async (tenant, session) => read('rows', rows.get(key(tenant, session)) ?? null),
-    async headRow(tenant, session) {
-      const head = segments(tenant, session).at(-1)!
-      const row = rows.get(key(tenant, head)) ?? null
-      if (row === null && head !== session) return { kind: 'unavailable' }
-      return read('rows', row)
-    },
     modelOf: async (tenant, session) => read('models', models.get(key(tenant, session)) ?? null),
     placeOf: async (tenant, session) =>
       read(
@@ -217,24 +196,19 @@ export function fakeSessions(): FakeSessions {
       read('fates', fates.get(session) ?? { kind: 'absent' }),
     async send(tenant, input): Promise<SendAnswer> {
       counted.sends += 1
-      const along = segments(tenant, input.to)
-      const holding = (to: SessionRef) => inputs.get(key(tenant, to))?.has(input.input)
-      const to = along.find(holding) ?? along.at(-1)!
-      const row = rows.get(key(tenant, to))
-      if (row === undefined)
-        return to === input.to
-          ? { kind: 'refused', reason: 'no-such-session' }
-          : { kind: 'unknown' }
+      const to = key(tenant, input.to)
+      const row = rows.get(to)
+      if (row === undefined) return { kind: 'refused', reason: 'no-such-session' }
       if (row.archived) return { kind: 'refused', reason: 'archived' }
       const answer = nextSend
       nextSend = null
       if (answer === 'unknown') return { kind: 'unknown' }
       if (answer === 'refused') return { kind: 'refused', reason: 'archived' }
-      const held = inputs.get(key(tenant, to)) ?? new Set()
-      inputs.set(key(tenant, to), held)
-      if (!held.has(input.input)) sent.push({ ...input, to, tenant })
+      const held = inputs.get(to) ?? new Set()
+      inputs.set(to, held)
+      if (!held.has(input.input)) sent.push({ ...input, tenant })
       held.add(input.input)
-      return answer === 'unknown-sent' ? { kind: 'unknown' } : { kind: 'sent', to }
+      return answer === 'unknown-sent' ? { kind: 'unknown' } : { kind: 'sent' }
     },
     async cancelStart(_tenant, { session }) {
       cancelled.push(session)

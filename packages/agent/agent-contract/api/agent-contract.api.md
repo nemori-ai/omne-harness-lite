@@ -734,7 +734,6 @@ export type VisibleHistoryEntry = Readonly<{
 export type CompactionBaton = Readonly<{
     text: string;
     archive: string | null;
-    originChain: readonly string[];
     diagnostic: string;
 }>;
 export type CompactionHistory = Readonly<{
@@ -748,7 +747,6 @@ export type CompactionHistory = Readonly<{
     barriers: readonly RecordEntryRef[];
     protected: readonly RecordEntryRef[];
     archive?: string;
-    originChain?: readonly string[];
     canHandoff?: boolean;
 }>;
 export type CompactionTarget = Readonly<{

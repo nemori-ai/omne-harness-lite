@@ -18,9 +18,8 @@ import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import { instantTextOf } from '../../entry/time.ts'
 import { scheduleSessionSide } from '../schedule/session-side.ts'
-import { workReadsOf } from '../session-provider/work-port.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
-import { domainCallerOf, workCallerOf } from './domain-caller.ts'
+import { domainCallerOf } from './domain-caller.ts'
 import { holdLiveCall } from './live-calls.ts'
 
 type Parent = CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>
@@ -46,12 +45,11 @@ export function attachReleaseScheduleReads(
   return attachScheduleReads(input.signal, reads)
 }
 
-/** The session agent's context of one call, for Schedules and Jobs alike: what it keeps, it keeps for the work of its session. */
+/** The session agent's context of one call, for Schedules and Jobs alike. */
 function agentContext(ctx: Context, parent: Called & Readonly<{ call: string }>, tool: string) {
   return async () => {
-    const caller = await workCallerOf(
+    const caller = await domainCallerOf(
       toolRuntimeHolder(ctx).verifier(),
-      workReadsOf(ctx),
       parent.principal,
       parent.tenant,
     )

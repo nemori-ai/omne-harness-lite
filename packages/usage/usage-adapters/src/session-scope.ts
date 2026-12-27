@@ -13,7 +13,12 @@ export type ScopeOwners = Readonly<{
   sessionWork: readonly string[]
 }>
 
-const KINDS = ['run.started', 'message.compaction', 'session.child-recorded'] as const
+const KINDS = [
+  'run.started',
+  'message.compaction',
+  'session.child-recorded',
+  'session.opened',
+] as const
 
 /** A text at a path of keys in the typed JSON tree of a history payload; null when it is not there. */
 function textAt(value: JsonValue, ...path: readonly string[]): string | null {
@@ -40,24 +45,35 @@ function readOf(
   tenant: TenantId,
   session: string,
   owners: ScopeOwners,
-): Readonly<{ consumers: readonly UsageConsumer[]; children: readonly string[] }> {
+): Readonly<{
+  consumers: readonly UsageConsumer[]
+  current: UsageConsumer | null
+  children: readonly string[]
+}> {
   const executions = new Set<string>()
+  const current = new Set<string>()
   const compactions = new Set<string>()
   const children = new Set<string>()
   for (const entry of entries) {
+    if (entry.kind === 'session.opened') current.clear()
     const execution = entry.kind === 'run.started' ? textAt(entry.payload, 'execution') : null
-    if (execution !== null) executions.add(execution)
+    if (execution !== null) {
+      executions.add(execution)
+      current.add(execution)
+    }
     const work = entry.kind === 'message.compaction' ? compactionWork(entry, tenant) : null
     if (work !== null) compactions.add(work)
     const child = entry.kind === 'session.child-recorded' ? textAt(entry.payload, 'child') : null
     if (child !== null) children.add(child)
   }
   const consumers: UsageConsumer[] = []
-  if (executions.size > 0) consumers.push({ owner: owners.agent, works: [...executions], session })
+  const agent = (works: ReadonlySet<string>): UsageConsumer[] =>
+    works.size === 0 ? [] : [{ owner: owners.agent, works: [...works], session }]
+  consumers.push(...agent(executions))
   if (compactions.size > 0)
     consumers.push({ owner: owners.compaction, works: [...compactions], session })
   for (const owner of owners.sessionWork) consumers.push({ owner, works: [session], session })
-  return { consumers, children: [...children] }
+  return { consumers, current: agent(current)[0] ?? null, children: [...children] }
 }
 
 type Read = Outcome<HistoryEntry[] | null, Readonly<{ kind: 'unavailable'; diagnostic: string }>>
@@ -106,19 +122,21 @@ export function sessionUsageScope<P>(
       if (history === undefined)
         return fail({ kind: 'unavailable', diagnostic: 'the session history is not here' })
       const consumers: UsageConsumer[] = []
+      let current: UsageConsumer | null = null
       const seen = new Set([session])
       const queue = [session]
       for (let at = 0; at < queue.length; at += 1) {
-        const current = queue[at] as string
-        const access = { principal, tenant, session: current as SessionId }
+        const which = queue[at] as string
+        const access = { principal, tenant, session: which as SessionId }
         const entries = await entriesOf(history, access, input.pageBytes)
         if ('failure' in entries) return entries
         if (entries.ok === null) {
-          if (current === session) return succeed({ kind: 'absent' })
+          if (which === session) return succeed({ kind: 'absent' })
           continue
         }
-        const found = readOf(entries.ok, tenant, current, input.owners)
+        const found = readOf(entries.ok, tenant, which, input.owners)
         consumers.push(...found.consumers)
+        if (which === session) current = found.current
         for (const child of found.children) {
           if (seen.has(child)) continue
           if (seen.size >= input.maxSessions)
@@ -130,7 +148,7 @@ export function sessionUsageScope<P>(
           queue.push(child)
         }
       }
-      return succeed({ kind: 'found', consumers })
+      return succeed({ kind: 'found', consumers, current })
     },
   }
 }

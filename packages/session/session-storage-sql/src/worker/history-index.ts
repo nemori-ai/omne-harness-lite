@@ -1,7 +1,9 @@
 import {
   executionReadThrough,
   uninterpretedCalls,
+  type AttemptId,
   type DurableEvidence,
+  type EntryId,
   type ExecutionHistoryBoundary,
   type SettledExecution,
   type InputAdmissionBoundary,
@@ -26,6 +28,7 @@ import {
 } from '@omne-harness/session-contract'
 import type { SqlCell } from '@omne-harness/sql-contract/worker'
 import { canonicalText, sha256 } from '../codec.ts'
+import { earlierWorkOf } from '../work-input.ts'
 import {
   boundedReader,
   evidenceOf,
@@ -38,7 +41,16 @@ import {
   type Reader,
   type Scope,
 } from './history-rows.ts'
+import { earlierReads, copyOf, noEarlier, type EarlierRows } from './earlier-runs.ts'
 import { logRoot } from './log-root.ts'
+import {
+  attemptIn,
+  attemptRowOf,
+  grantsAfter,
+  startOf,
+  type AttemptRow,
+  type Start,
+} from './run-rows.ts'
 import { big, oneRow, packed, rowsOf, text, type Executor, type Row } from './support.ts'
 
 const MAX_ROWS = 100_000
@@ -66,6 +78,8 @@ const isConsequenceKind = (kind: unknown): kind is SessionFactKind =>
 export type HistoryFocus = Readonly<{
   executions: readonly string[]
   event: Readonly<{ execution: string; sequence: string }> | null
+  /** Attempts the judged command names, of whichever session of the thread. */
+  attempts?: readonly AttemptId[]
 }>
 
 export const NO_FOCUS: HistoryFocus = { executions: [], event: null }
@@ -83,6 +97,15 @@ export type WorkIndexInput = Readonly<{
     | Readonly<{ kind: 'active'; run: RunId; execution: ExecutionReference }>
     | Readonly<{ kind: Exclude<WorkSnapshot['run']['kind'], 'active'> }>
   executions?: readonly Readonly<{ run: RunId; execution: ExecutionReference }>[]
+  /** Null: the first session of the thread, or work that names nothing before the current one. */
+  earlier: EarlierWork | null
+}>
+
+/** Where the current session begins, and what live work still names of the ones before it. */
+export type EarlierWork = Readonly<{
+  from: EntryId
+  attempts: readonly AttemptId[]
+  controls: readonly EntryId[]
 }>
 
 export type SessionHistory = Readonly<{
@@ -101,19 +124,9 @@ export function historyFor(history: SessionHistory, held: unknown) {
   }
 }
 
-type Start = Readonly<{ run: RunId; started: DurableEvidence }>
-
 export class BelowKept extends Error {}
 
 export class LogGap extends Error {}
-
-type AttemptRow = Readonly<{
-  run: unknown
-  attempt: unknown
-  ordinal: string
-  started: DurableEvidence
-  grant?: DurableEvidence
-}>
 
 type SessionRowsIndex = {
   through: bigint
@@ -128,6 +141,7 @@ type SessionRowsIndex = {
   attemptsByRun: Map<unknown, SessionAttemptRecord[]>
   controls: SessionControlOrigin[]
   active: string | null
+  earlier: EarlierRows
 }
 
 type SessionRowsView = Readonly<{
@@ -137,6 +151,7 @@ type SessionRowsView = Readonly<{
   attemptsDigest: string
   attemptsByRun: ReadonlyMap<unknown, readonly SessionAttemptRecord[]>
   controls: SessionControlOrigin[]
+  earlier: EarlierRows
 }>
 
 const INDEX_CACHE_SESSIONS = 256
@@ -145,7 +160,7 @@ const INDEX_CACHE_ROWS = 262_144
 const kept = new Map<string, SessionRowsIndex>()
 
 const INDEXED_KINDS =
-  "('intake.routed', 'run.started', 'run.attempt-started', 'run.terminal', 'control.requested')"
+  "('intake.routed', 'run.started', 'run.attempt-started', 'run.terminal', 'control.requested', 'session.opened')"
 
 function emptyIndex(): SessionRowsIndex {
   return {
@@ -161,6 +176,7 @@ function emptyIndex(): SessionRowsIndex {
     attemptsByRun: new Map(),
     controls: [],
     active: null,
+    earlier: noEarlier(),
   }
 }
 
@@ -175,21 +191,13 @@ function cloneIndex(index: SessionRowsIndex): SessionRowsIndex {
     attemptDigests: [...index.attemptDigests],
     attemptsByRun: new Map([...index.attemptsByRun].map(([run, list]) => [run, [...list]])),
     controls: [...index.controls],
+    earlier: copyOf(index.earlier),
   }
 }
 
 function resolved(index: SessionRowsIndex, row: AttemptRow): SessionAttemptRecord | null {
   const execution = index.runs.get(String(row.run))
-  return execution === undefined
-    ? null
-    : Object.freeze({
-        run: row.run as never,
-        attempt: row.attempt as never,
-        execution,
-        ordinal: row.ordinal,
-        started: row.started,
-        ...(row.grant === undefined ? {} : { grant: row.grant }),
-      })
+  return execution === undefined ? null : attemptIn(execution, row)
 }
 
 function addAttempt(index: SessionRowsIndex, record: SessionAttemptRecord): void {
@@ -205,7 +213,10 @@ function addAttempt(index: SessionRowsIndex, record: SessionAttemptRecord): void
 function fold(index: SessionRowsIndex, scope: Scope, rows: readonly Planted[]): void {
   const added: AttemptRow[] = []
   let again = false
-  for (const row of rows) {
+  // The index is of the current session of the thread: it starts anew where that one was opened.
+  const opened = rows.findLastIndex(row => row.entry.kind === 'session.opened')
+  if (opened >= 0) Object.assign(index, emptyIndex())
+  for (const row of rows.slice(Math.max(opened, 0))) {
     if (foldRow(index, scope, row, added)) again = true
     index.count += 1
   }
@@ -252,28 +263,11 @@ function foldStart(index: SessionRowsIndex, scope: Scope, row: Planted): boolean
   const { data } = row
   const run = String(data['run'])
   const execution = String(data['execution'])
-  index.starts.set(
-    execution,
-    Object.freeze({
-      run: data['run'] as RunId,
-      started: Object.freeze(rowEvidence(scope, row)),
-    }),
-  )
+  index.starts.set(execution, startOf(scope, row))
   const again = index.attemptRows.some(item => String(item.run) === run)
   index.runs.set(run, execution)
   index.active = execution
   return again
-}
-
-function attemptRowOf(scope: Scope, row: Planted): AttemptRow {
-  const { data } = row
-  return Object.freeze({
-    run: data['run'],
-    attempt: data['attempt'],
-    ordinal: String(data['ordinal']),
-    started: Object.freeze(rowEvidence(scope, row)),
-    ...(row.grant === undefined ? {} : { grant: Object.freeze(row.grant) }),
-  })
 }
 
 function foldControl(index: SessionRowsIndex, row: Planted): void {
@@ -318,6 +312,7 @@ const viewOf = (index: SessionRowsIndex): SessionRowsView => ({
   attemptsDigest: index.attemptDigests.at(-1) ?? '',
   attemptsByRun: index.attemptsByRun,
   controls: [...index.controls],
+  earlier: index.earlier,
 })
 
 // Rows at or below the journal tail count as committed only because the session participant is grouping: 'singleton'; a groupable participant needs another cache design first.
@@ -326,12 +321,14 @@ function sessionRows(
   read: Reader,
   port: Executor,
   scope: Scope,
-  upto?: bigint,
-  page?: number,
-  keeps = true,
+  options: Readonly<{ start: bigint; upto?: bigint; page?: number; keeps: boolean }>,
 ): SessionRowsView {
-  if (upto !== undefined) return sessionRowsThrough(read, port, scope, upto)
-  const { key, base, after } = loadBase(read, port, scope, undefined, page)
+  const { start, upto, page, keeps } = options
+  if (upto !== undefined) return sessionRowsThrough(read, port, scope, { start, upto })
+  const { key, base, after } = loadBase(read, port, scope, {
+    start,
+    ...(page === undefined ? {} : { page }),
+  })
   if (after.added === 0n) {
     if (base === undefined) return viewOf(emptyIndex())
     keep(key, base)
@@ -361,9 +358,9 @@ function sessionRowsThrough(
   read: Reader,
   port: Executor,
   scope: Scope,
-  upto: bigint,
+  bounds: Readonly<{ start: bigint; upto: bigint }>,
 ): SessionRowsView {
-  const { base, after } = loadBase(read, port, scope, upto)
+  const { base, after } = loadBase(read, port, scope, bounds)
   if (after.added === 0n) return viewOf(base ?? emptyIndex())
   const index = base === undefined ? emptyIndex() : cloneIndex(base)
   fold(
@@ -380,14 +377,13 @@ function loadBase(
   read: Reader,
   port: Executor,
   scope: Scope,
-  upto?: bigint,
-  page?: number,
+  { start, upto, page }: Readonly<{ start: bigint; upto?: bigint; page?: number }>,
 ): Loaded {
   const key = JSON.stringify([scope.tenant, scope.session])
   const base = provenBase(port, scope, key)
   if (upto !== undefined && base !== undefined && base.through > upto)
     throw new BelowKept(`the kept index is past position ${String(upto)}`)
-  const from = base?.through ?? 0n
+  const from = base?.through ?? start
   read.charge(base?.count ?? 0)
   const after = rowsAfter(read, port, scope, from, upto, page)
   if (base !== undefined && after.last - from !== after.added) {
@@ -452,28 +448,6 @@ function indexedRows(
     [scope.tenant, scope.session, ...(upto === undefined ? [from] : [from, upto])],
   )
   return { rows, end: upto, more: false }
-}
-
-function grantsAfter(
-  read: Reader,
-  scope: Scope,
-  from: bigint,
-  upto?: bigint,
-): ReadonlyMap<string, DurableEvidence> {
-  const bounded = upto === undefined ? '' : ' AND position <= ?'
-  const bounds = upto === undefined ? [from] : [from, upto]
-  const rows = read(
-    `SELECT position, grant FROM sl_attempt_grant
-      WHERE tenant = ? AND session = ? AND position > ?${bounded}
-      ORDER BY position LIMIT ?`,
-    [scope.tenant, scope.session, ...bounds],
-  )
-  const grants = new Map<string, DurableEvidence>()
-  for (const row of rows) {
-    const grant = evidenceOf(readable(row['grant']))
-    if (grant !== null) grants.set(text(row['position']), grant)
-  }
-  return grants
 }
 
 function rowsAfter(
@@ -564,11 +538,17 @@ function endedOf(cell: SqlCell | undefined): ExecutionHistoryBoundary['ended'] |
     : 'malformed'
 }
 
+/** The Runs a read is about: those of the current session, and an earlier one when something names it. */
+type Runs = Readonly<{
+  startOf(execution: string): Start | undefined
+  attemptsOf(run: RunId): readonly SessionAttemptRecord[]
+}>
+
 type Context = Readonly<{
   read: Reader
   scope: Scope
   snapshot: WorkIndexInput
-  starts: ReadonlyMap<string, Start>
+  runs: Runs
   focus: HistoryFocus
   upto?: bigint
 }>
@@ -605,7 +585,7 @@ function boundaryOf(
   calls: SessionUninterpretedCall[]
 }> | null {
   const { read, scope, snapshot } = context
-  const start = context.starts.get(execution)
+  const start = context.runs.startOf(execution)
   if (start === undefined) return null
   const row = read(
     `SELECT revision, receipt, emitted_through, ended FROM er_execution
@@ -619,7 +599,8 @@ function boundaryOf(
   if (receipt === null || receipt.digest === 'unknown') return null
   const ended = endedOf(row['ended'])
   if (ended === 'malformed') return null
-  const readThrough = executionReadThrough(snapshot as WorkSnapshot, start.run, execution) ?? '0'
+  const readThrough =
+    executionReadThrough(snapshot as unknown as WorkSnapshot, start.run, execution) ?? '0'
   const events = factsAfter(read, [scope.tenant, execution, scope.session], {
     after: BigInt(readThrough),
     focused: focusedSequence(context, execution),
@@ -760,12 +741,10 @@ function closeOver(context: Context, inputs: readonly string[]): Closure {
 }
 
 function attemptOf(
-  attemptsByRun: ReadonlyMap<unknown, readonly SessionAttemptRecord[]>,
-  run: RunId,
+  ofRun: readonly SessionAttemptRecord[],
   grant: DurableEvidence | null,
   recorded: string | null,
 ): SessionAttemptRecord | null {
-  const ofRun = attemptsByRun.get(run) ?? []
   if (recorded !== null) return ofRun.find(item => item.attempt === recorded) ?? null
   const named = grant === null ? undefined : ofRun.find(item => grantNames(item, grant))
   return named ?? (ofRun.length === 1 ? (ofRun[0] ?? null) : null)
@@ -779,19 +758,15 @@ export function grantNames(attempt: SessionAttemptRecord, grant: DurableEvidence
   )
 }
 
-function admissionsOf(
-  rows: readonly Row[],
-  starts: ReadonlyMap<string, Start>,
-  attemptsByRun: ReadonlyMap<unknown, readonly SessionAttemptRecord[]>,
-): SessionInputAdmission[] | null {
+function admissionsOf(rows: readonly Row[], runs: Runs): SessionInputAdmission[] | null {
   const records: SessionInputAdmission[] = []
   for (const row of rows) {
     const execution = text(row['execution'])
-    const start = starts.get(execution)
+    const start = runs.startOf(execution)
     if (start === undefined) return null
     const accepted = evidenceOf(readable(row['accepted']))
     const grant = evidenceOf(readable(row['grant_ref']))
-    const attempt = attemptOf(attemptsByRun, start.run, grant, optionalText(row['attempt']))
+    const attempt = attemptOf(runs.attemptsOf(start.run), grant, optionalText(row['attempt']))
     if (attempt === null || accepted === null || grant === null) return null
     records.push({
       ordinal: text(row['ordinal']),
@@ -817,10 +792,7 @@ function directoriesOf(
     root: DurableEvidence
     unadmitted: boolean
   }>,
-  relations: Readonly<{
-    starts: ReadonlyMap<string, Start>
-    attemptsByRun: ReadonlyMap<unknown, readonly SessionAttemptRecord[]>
-  }>,
+  runs: Runs,
 ) {
   const inputs: InputAdmissionBoundary[] = []
   const admissions: InputAdmissionPage[] = []
@@ -828,7 +800,7 @@ function directoriesOf(
   if (sources.unadmitted) for (const input of sources.routed.keys()) listed.set(input, [])
   for (const [input, rows] of closure.admissions) listed.set(input, rows)
   for (const [input, rows] of listed) {
-    const records = admissionsOf(rows, relations.starts, relations.attemptsByRun)
+    const records = admissionsOf(rows, runs)
     if (records === null) continue
     const directory = `${scope.tenant}/${scope.session}/${input}`
     const version = String(records.length)
@@ -894,6 +866,18 @@ export function observedPrefix(
       }
 }
 
+function withEarlier(
+  before: readonly SessionAttemptRecord[],
+  { attempts, attemptsDigest }: SessionRowsView,
+): Readonly<{ attempts: readonly SessionAttemptRecord[]; attemptsDigest: string }> {
+  return before.length === 0
+    ? { attempts, attemptsDigest }
+    : {
+        attempts: [...before, ...attempts],
+        attemptsDigest: sha256(`${JSON.stringify(before)}\n${attemptsDigest}`),
+      }
+}
+
 export type HistoryReadOptions = Readonly<{
   limit?: number
   focus?: HistoryFocus
@@ -906,22 +890,32 @@ export function readHistory(
   port: Executor,
   tenant: string,
   session: string,
-  snapshot: WorkIndexInput,
+  asked: WorkSnapshot | WorkIndexInput,
   scope: SessionInputScope,
   options: HistoryReadOptions = {},
 ): SessionHistory | 'too-many' {
   const { limit = MAX_ROWS, focus = NO_FOCUS, upto, page, keeps = true } = options
   const where: Scope = { tenant, session }
+  const snapshot: WorkIndexInput =
+    'earlier' in asked ? asked : { ...asked, earlier: earlierWorkOf(asked) }
   const read = boundedReader(port, page === undefined ? limit : Number.MAX_SAFE_INTEGER)
   try {
-    const { routed, starts, attempts, attemptsDigest, attemptsByRun, controls } = sessionRows(
-      read,
-      port,
-      where,
-      upto,
-      page,
+    const start = snapshot.earlier === null ? 0n : BigInt(snapshot.earlier.from) - 1n
+    const rows = sessionRows(read, port, where, {
+      start,
       keeps,
-    )
+      ...(upto === undefined ? {} : { upto }),
+      ...(page === undefined ? {} : { page }),
+    })
+    const { routed } = rows
+    const before = earlierReads({ read, scope: where }, snapshot, {
+      held: rows.earlier,
+      named: focus.attempts ?? [],
+    })
+    const runs: Runs = {
+      startOf: execution => rows.starts.get(execution) ?? before.startOf(execution),
+      attemptsOf: run => rows.attemptsByRun.get(run) ?? before.attemptsOf(run) ?? [],
+    }
     const common = logRoot(port, tenant, session, snapshot.revision, upto)
     const root: SessionLogRoot = {
       tenant: snapshot.tenant,
@@ -936,13 +930,13 @@ export function readHistory(
               read,
               scope: where,
               snapshot,
-              starts,
+              runs,
               focus,
               ...(upto === undefined ? {} : { upto }),
             },
             scope.inputs,
           )
-        : admittedBy({ read, scope: where, snapshot, starts, focus }, scope.inputs)
+        : admittedBy({ read, scope: where, snapshot, runs, focus }, scope.inputs)
     const unadmitted =
       read(
         'SELECT input FROM er_admission_idx WHERE tenant = ? AND session = ? LIMIT ?',
@@ -953,8 +947,9 @@ export function readHistory(
       where,
       closure,
       { routed, root: root.source, unadmitted },
-      { starts, attemptsByRun },
+      runs,
     )
+    const { attempts, attemptsDigest } = withEarlier(before.attempts(), rows)
     const found = [...closure.executions.values()].filter(boundary => boundary !== null)
     const executions = found.filter(boundary => 'revision' in boundary)
     const settled = found.filter(boundary => !('revision' in boundary))
@@ -971,7 +966,7 @@ export function readHistory(
         prefixes,
         attempts,
         taken: [],
-        controls,
+        controls: [...before.controls(), ...rows.controls],
         uninterpreted: closure.calls,
       },
       attemptsDigest,
@@ -988,7 +983,7 @@ export function workIndexOf(
   port: Executor,
   tenant: string,
   session: string,
-  snapshot: WorkIndexInput,
+  snapshot: WorkSnapshot | WorkIndexInput,
   page = WORK_INDEX_PAGE,
 ): SessionHistory | 'too-many' {
   const scope: SessionInputScope = { kind: 'pending', inputs: snapshot.pending }

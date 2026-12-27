@@ -84,7 +84,7 @@ export function createSqlGoalStore(options: GoalSqlOptions): GoalStore {
     owing: tenant => read(tenant, 'owing'),
     live: tenant => read(tenant, 'live'),
     examinedBy: (tenant, examiner) => read(tenant, 'examinedBy', examiner),
-    chosen: (tenant, line) => read(tenant, 'chosen', line),
-    choose: (tenant, line, judge) => commit(tenant, { session: line, judge }, 'choose'),
+    chosen: (tenant, session) => read(tenant, 'chosen', session),
+    choose: (tenant, session, judge) => commit(tenant, { session, judge }, 'choose'),
   }
 }
