@@ -4,7 +4,9 @@ import {
   ANOTHER,
   checkedWords,
   filesWords,
+  NAMED,
   rawOfStop,
+  shortNames,
   stopWords,
   whoseWords,
 } from './copy-words.ts'
@@ -41,10 +43,20 @@ const QUIET = {
   raw: null,
 } as const
 
-function entangledSaid({ toward, with: by, moved, sorting }: Entangled): Standing {
+/** How far it went before it met what came later. */
+function movedWords({ toward, moved, isUnseen }: Entangled): string {
+  const isBack = toward === 'in'
+  const some = moved.count === 0 ? null : filesWords(moved)
+  if (isUnseen !== true) return some === null ? '' : `，${some} 已经${isBack ? '回来' : '退掉'}了`
+  const far = `，停下时读不到源，不知道${isBack ? '放回' : '退'}到了哪`
+  return some === null ? far : `${far}：${some} 可能${isBack ? '回来' : '退'}了，也可能没有`
+}
+
+function entangledSaid(standing: Entangled): Standing {
+  const { toward, with: by, sorting } = standing
   const isBack = toward === 'in'
   const knot = `和${whoseWords(by) ?? '后来'}的改动连着`
-  const some = moved.count === 0 ? '' : `，${filesWords(moved)} 已经${isBack ? '回来' : '退掉'}了`
+  const some = movedWords(standing)
   switch (sorting.kind) {
     case 'asked':
       return { ...QUIET, isOut: isBack, standing: `${knot}，正在理顺${some}` }
@@ -61,6 +73,7 @@ function entangledSaid({ toward, with: by, moved, sorting }: Entangled): Standin
         isOut: !isBack,
         standing: isBack ? '已由 agent 放回来' : '已由 agent 拿掉',
         isAt: sorting.landing,
+        move: isBack ? 'redo-landing' : 'undo-landing',
       }
     case 'not-sorted':
       return {
@@ -134,12 +147,21 @@ function standingSaid({ standing }: WorkspaceLandingBody, source: string): Stand
   }
 }
 
+/** Files it had made that were not where it had put them when it was taken out: nobody looked for them. */
+function notThereNotes({ standing }: WorkspaceLandingBody): readonly string[] {
+  if (standing.kind !== 'out' || standing.notThere === undefined) return []
+  const { count, first } = standing.notThere
+  const named = shortNames(first.slice(0, NAMED)).join('、')
+  const which = `${named}${count > NAMED ? ' 等' : ''}`
+  return [`它新建的 ${String(count)} 个文件退回时已经不在原处，可能被改了名，没有动：${which}`]
+}
+
 /** `source`: what the workspace it landed in is called. */
 export function landingSaid(landing: WorkspaceLandingBody, source = '工作区'): LandingSaid {
   const standing = standingSaid(landing, source)
   const files = filesWords(landing.files)
   const checked = checkedWords(landing.checked)
-  const partly = landing.isPartly ? ['只合进来了一部分'] : []
+  const partly = [...(landing.isPartly ? ['只合进来了一部分'] : []), ...notThereNotes(landing)]
   if (landing.kind !== 'own')
     return {
       ...standing,

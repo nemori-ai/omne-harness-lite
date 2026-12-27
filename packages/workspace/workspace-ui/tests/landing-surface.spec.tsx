@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { crewBeside, crewWorld, idle, SHOP } from './fixtures/crew-beside.tsx'
+import { tenant } from './fixtures/fake-files.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { stubSight } from './fixtures/in-sight.ts'
 
@@ -58,6 +59,22 @@ it('the same landing is the same tab, another one is another, and none is that o
   expect(again).toBe(one)
   expect(other).not.toBe(one)
   expect(one).not.toContain('cart.ts')
+})
+
+it('pointed at in a message it opens again in the same tab, and says when it cannot', async () => {
+  const beside = await crewBeside()
+  await beside.through('coupon-landed')
+  await press(row('优惠券'))
+  const { coupon: landing } = beside.crew.landings
+  const at = { tenant, workspace: SHOP.workspace }
+  expect(await beside.changed.openNamed({ at, landing })).toBe('opened')
+  const [pressed, named] = beside.shown
+  expect([named?.identity, named?.title]).toEqual([pressed?.identity, '优惠券'])
+  expect(await beside.changed.openNamed({ at, landing: 'lnd_none' })).toBe('cannot')
+  const left = await crewBeside({ isLeft: true, world: crewWorld() })
+  await left.through('coupon-landed')
+  const there = { at, landing: left.crew.landings.coupon }
+  expect(await left.changed.openNamed(there)).toBe('cannot')
 })
 
 it('no session is open where it could stand: the row says so', async () => {

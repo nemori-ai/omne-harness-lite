@@ -17,7 +17,7 @@ type Clash = Pick<WorkspaceCopyClashBody, 'path' | 'how' | 'with'> &
 type NotWrittenStop = Extract<WorkspaceCopyStopBody, { files: readonly unknown[] }>
 type NotWritten = NotWrittenStop['files'][number]['why']
 
-const NAMED = 3
+export const NAMED = 3
 export const ANOTHER = '另一位参与者'
 
 const lastPart = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
@@ -80,7 +80,8 @@ export function reworkWords(why: WorkspaceCopyReworkBody): string {
     case 'brought-in':
       return `${whoseWords(why.by) ?? '别处'}改的 ${filesWords(why.files)} 带进来了，要再看一遍`
     case 'check-failed':
-      return why.brief === null || why.brief === '' ? '检查没过' : `检查没过：${why.brief}`
+      if (why.brief !== null && why.brief !== '') return `检查没过：${why.brief}`
+      return why.said === null ? '检查没过，它打印了什么没有拿到' : '检查没过'
     case 'unchecked':
       return withReason('没验成', why.reason)
     case 'settings-unreadable':

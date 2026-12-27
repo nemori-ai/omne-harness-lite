@@ -4,15 +4,16 @@ import type { WorkspaceLandingBody, WorkspaceProtocol } from '@omne-harness/work
 import { createElement } from 'react'
 import type { CopiesKit } from './copies-kit.ts'
 import { notDone } from './model/commits.ts'
+import type { WorkspaceAt } from './model/copies-book.ts'
 import { asideText } from './model/file-saving.ts'
 import type { FileReads } from './model/file-reads.ts'
 import { FilesViewChoice } from './model/files-view-choice.ts'
 import { readBothSides } from './model/landed-files.ts'
 import { landingSaid, type LandingMove } from './model/landing-words.ts'
-import type { SourceNow } from './model/session-copies.ts'
 import type { TextStore } from './model/tree-memory.ts'
+import type { SourceNow } from './model/session-copies.ts'
 import type { ComparesFiles, DoingReader, SurfacePlace } from './ports.ts'
-import { LandingSurface, type LandingReads } from './view/landing-surface.tsx'
+import { LandingSurface, type LandingReads, type LandingSeen } from './view/landing-surface.tsx'
 import type { ChangesKit } from './view/changes-view.tsx'
 
 type Given = Readonly<{
@@ -25,17 +26,18 @@ type Given = Readonly<{
   viewer: ComparesFiles
 }>
 
-type Opened = Readonly<{ landing: WorkspaceLandingBody; now: SourceNow }>
-
 /** One tab for each landing: pressed again it is the same one, and never that of the file itself. */
-function openLanding(place: SurfacePlace | undefined, reads: LandingReads, given: Opened): boolean {
-  const { landing, now } = given
-  const of = { at: now.at, landing: landing.landing }
+function openLanding(
+  place: SurfacePlace | undefined,
+  reads: LandingReads,
+  { at, landing }: Readonly<{ at: WorkspaceAt; landing: WorkspaceLandingBody }>,
+): boolean {
+  const of = { at, landing: landing.landing }
   const open = place?.here() ?? null
   return (
     open !== null &&
     open({
-      identity: JSON.stringify(['workspace-landing', now.at.workspace, landing.landing]),
+      identity: JSON.stringify(['workspace-landing', at.workspace, landing.landing]),
       title: landingSaid(landing).name,
       origin: '这一次合进来的改动',
       draw: () => createElement(LandingSurface, { key: of.landing, of, reads }),
@@ -45,7 +47,11 @@ function openLanding(place: SurfacePlace | undefined, reads: LandingReads, given
 }
 
 /** What the changes of a session are read from and acted on with, one for all sessions of the module. */
-export function changesKit(given: Given): ChangesKit {
+export function changesKit(given: Given): ChangesKit &
+  Readonly<{
+    /** Opens what one landing brought, known by its record alone. */
+    openNamed: (of: LandingSeen) => Promise<'opened' | 'cannot'>
+  }> {
   const { client, reads, store, doing } = given
   const { book, acts, isServed, sessions } = given.copies
 
@@ -76,6 +82,13 @@ export function changesKit(given: Given): ChangesKit {
     compares: given.viewer,
   }
   return {
+    async openNamed(of) {
+      const read = await landingReads.read(of)
+      if (read.kind !== 'read') return 'cannot'
+      const { landing } = read.value
+      const isOpen = openLanding(given.surfaces.get(), landingReads, { at: of.at, landing })
+      return isOpen ? 'opened' : 'cannot'
+    },
     copies: book,
     isServed,
     views: new FilesViewChoice(store),
@@ -85,7 +98,7 @@ export function changesKit(given: Given): ChangesKit {
       acts,
       move: (name, landing, now) => void move(name, landing, now),
       open(landing, now) {
-        if (openLanding(given.surfaces.get(), landingReads, { landing, now })) return
+        if (openLanding(given.surfaces.get(), landingReads, { at: now.at, landing })) return
         acts.refuse(landing.landing, '现在没有打开的会话，看不了')
       },
       readAside: ({ at, source }, id) => asideText(reads, { ...at, instance: source }, id),

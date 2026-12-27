@@ -74,6 +74,10 @@ describe('why a line was sent back', () => {
       '检查没过：31 条里 1 条没过',
     ],
     [{ kind: 'check-failed', command: 'x', brief: null, said: 'not ok 7' }, '检查没过'],
+    [
+      { kind: 'check-failed', command: 'x', brief: null, said: null },
+      '检查没过，它打印了什么没有拿到',
+    ],
     [{ kind: 'unchecked', command: 'x', reason: 'too many files are open' }, '没验成'],
     [{ kind: 'unchecked', command: 'x', reason: 'said: 本机没有装浏览器' }, '没验成'],
     [
@@ -140,6 +144,7 @@ it('how a round failed is kept as it was said, whatever it begins with', () => {
   const rework = { kind: 'check-failed', command: 'x', brief: null, said: 'not ok 7' } as const
   expect(rawOfStop({ kind: 'given-up', rework })).toBe('not ok 7')
   expect(rawOfStop({ kind: 'given-up', rework: { ...rework, said: '' } })).toBeNull()
+  expect(rawOfStop({ kind: 'given-up', rework: { ...rework, said: null } })).toBeNull()
 })
 
 describe('where a line is', () => {
@@ -240,11 +245,11 @@ describe('how a landing stands, and what can be done with it', () => {
     ],
     [
       { ...knot, toward: 'out', sorting: { kind: 'sorted', session: 's', atMs: 1, landing: null } },
-      ['已由 agent 拿掉', null, true],
+      ['已由 agent 拿掉', 'undo-landing', true],
     ],
     [
       { ...knot, toward: 'in', sorting: { kind: 'sorted', session: 's', atMs: 1, landing: null } },
-      ['已由 agent 放回来', null, false],
+      ['已由 agent 放回来', 'redo-landing', false],
     ],
     [
       {
@@ -254,8 +259,45 @@ describe('how a landing stands, and what can be done with it', () => {
       },
       ['和优惠券的改动连着，没有理顺', 'sort-out-landing', false],
     ],
+    [
+      { ...knot, moved: files('b.ts'), isUnseen: true, toward: 'out', sorting: { kind: 'nobody' } },
+      [
+        '和优惠券的改动连着，还没有谁来理顺，停下时读不到源，不知道退到了哪：b.ts 可能退了，也可能没有',
+        'sort-out-landing',
+        false,
+      ],
+    ],
+    [
+      { ...knot, moved: files('b.ts'), isUnseen: true, toward: 'in', sorting: asked },
+      [
+        '和优惠券的改动连着，正在理顺，停下时读不到源，不知道放回到了哪：b.ts 可能回来了，也可能没有',
+        null,
+        true,
+      ],
+    ],
+    [
+      { ...knot, isUnseen: true, toward: 'out', sorting: asked },
+      ['和优惠券的改动连着，正在理顺，停下时读不到源，不知道退到了哪', null, false],
+    ],
+    [
+      { ...knot, isUnseen: true, toward: 'in', sorting: asked },
+      ['和优惠券的改动连着，正在理顺，停下时读不到源，不知道放回到了哪', null, true],
+    ],
   ]
   it.each(told)('%j', (standing, expected) => expect(said(standing)).toEqual(expected))
+
+  it('files it had made that were not in their place any more are named, and said to be left alone', () => {
+    const notes = (...paths: string[]) => {
+      const notThere = { ...files(...paths), first: paths.slice(0, 20) }
+      return landingSaid({ ...row, standing: { kind: 'out', atMs: 1, untilMs: 9, notThere } }).notes
+    }
+    expect(notes('src/a.ts')).toEqual([
+      '它新建的 1 个文件退回时已经不在原处，可能被改了名，没有动：a.ts',
+    ])
+    expect(notes('a.ts', 'b.ts', 'c.ts', 'd.ts')).toEqual([
+      '它新建的 4 个文件退回时已经不在原处，可能被改了名，没有动：a.ts、b.ts、c.ts 等',
+    ])
+  })
 
   it('what is of another participant can be undone only by whoever may, and tells no command', () => {
     const theirs = {

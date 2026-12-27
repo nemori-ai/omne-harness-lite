@@ -50,6 +50,39 @@ export const pointedAt = (
   within,
 })
 
+const LANDING = 'landing'
+type LandingNamed = Readonly<{ workspace: string; landing: string }>
+
+/** What a line of work brought in, as a thing an agent can be pointed at. */
+export const pointedLanding = (
+  { workspace, landing }: LandingNamed,
+  { name, within }: Readonly<{ name: string; within: string }>,
+): PointedThing => ({
+  source: KIND,
+  identity: JSON.stringify([LANDING, workspace, landing]),
+  version: null,
+  shown: `@${name}`,
+  kind: '合入',
+  icon: 'compare',
+  name,
+  within,
+})
+
+/** The landing an identity is of; null when it is of something else. */
+export function landingOf(identity: string): LandingNamed | null {
+  try {
+    const [kind, workspace, landing, ...more] = JSON.parse(identity) as readonly unknown[]
+    return kind === LANDING &&
+      typeof workspace === 'string' &&
+      typeof landing === 'string' &&
+      more.length === 0
+      ? { workspace, landing }
+      : null
+  } catch {
+    return null
+  }
+}
+
 /** The file an identity is of, or the workspace itself at its root; null when it is of something else. */
 export function fileOf(identity: string): Named | null {
   try {

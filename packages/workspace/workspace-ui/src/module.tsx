@@ -271,6 +271,7 @@ function filesBesideSession(
     reads,
     attached: () => given.attached.get(),
     open,
+    openLanding: changesNow.openNamed,
     show(session, file) {
       const beside = given.sideOpener.get()
       if (beside === undefined) return false

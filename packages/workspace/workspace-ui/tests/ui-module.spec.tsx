@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspace-protocol'
+import { fakeCopies } from '@omne-harness/workspace-protocol/testing'
 import { definePoint, partsOn, serviceKey } from '@omne-harness/shell-contract'
 import { providedOn, provideOn, serveProtocol } from '@omne-harness/shell-contract/testing'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
@@ -16,6 +17,7 @@ import {
   type SideOpener,
   type WorkspaceFileOpener,
 } from '../src/cordis.ts'
+import type { SurfacePlace } from '../src/ports.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { fakeFiles, place as placeOf, TENANT } from './fixtures/fake-files.ts'
@@ -241,13 +243,18 @@ it('opens what was pointed at in a message as it is now, and tells one that is g
     apply: (ctx: typeof root) => side.declare(ctx.shell),
   })
   const world = fakeFiles({ 'src/cart.ts': 'a' })
-  await serveProtocol(root, workspaceProtocol, world.client)
+  const { workspace, instance } = placeOf()
+  const copies = fakeCopies({ workspace, source: instance })
+  copies.land(copies.copy({ name: '运费' }), { 'a.ts': [null, 'a'] }, { landing: 'lnd_1' })
+  const client = { ...world.client, ...copies.calls }
+  await serveProtocol(root, workspaceProtocol, client as typeof world.client)
   const openers = new Map<string, MentionOpener>()
   const mentionOpen: MentionOpenSink = {
     put: (_shell, key, opener) => (openers.set(key, opener), () => undefined),
   }
   const sideOpener = serviceKey<SideOpener>('test.side-opener')
-  const files = { side, attached, place, mentionOpen, sideOpener }
+  const surfaces = serviceKey<SurfacePlace>('test.surfaces')
+  const files = { side, attached, place, mentionOpen, sideOpener, surfaces }
   await root.plugin(createWorkspaceUiModule({ files }))
   const shown: string[] = []
   const turned: string[][] = []
@@ -260,7 +267,6 @@ it('opens what was pointed at in a message as it is now, and tells one that is g
     here: () => file => (shown.push(file.source.facts().name), 'opened'),
   })
   let places: readonly object[] = [placeOf()]
-  const { workspace, instance } = placeOf()
   const open = (...path: string[]) =>
     openers.get('workspace')?.open({
       tenant: TENANT,
@@ -282,6 +288,22 @@ it('opens what was pointed at in a message as it is now, and tells one that is g
     places = now
     expect(await open('src')).toBe('gone')
   }
+  const landing = (...named: unknown[]) => {
+    const mention = { identity: JSON.stringify(['landing', workspace, ...named]) }
+    return { tenant: TENANT, session: 'ses_a', mention }
+  }
+  const opener = openers.get('workspace')!
+  expect(await opener.open(landing('lnd_1'))).toBe('cannot')
+  const surfaced: string[] = []
+  await provideOn(root, surfaces, {
+    here: () => surface => (surfaced.push(surface.title), 'opened'),
+  })
+  expect(await opener.open(landing('lnd_1'))).toBe('opened')
+  expect(await opener.open({ ...landing('lnd_1'), tenant: '?' })).toBe('cannot')
+  expect(surfaced).toEqual(['运费'])
+  expect(await opener.copy(landing('lnd_1'))).toBeNull()
+  for (const named of [['lnd_2'], [], ['lnd_1', 'x'], [7]])
+    expect(await opener.open(landing(...named))).toBe('cannot')
   places = []
   expect(await open()).toBe('gone')
   expect(turned).toHaveLength(2)

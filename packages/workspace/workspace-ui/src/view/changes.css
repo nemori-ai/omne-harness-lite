@@ -88,6 +88,12 @@
     gap: var(--omne-space-inline);
     min-width: 0;
   }
+  @media (hover: hover) {
+    .workspace-landing-row:not(:hover, :focus-within)
+      > .workspace-file-acts:not(:has([role='status'])) {
+      opacity: 0;
+    }
+  }
   .workspace-landing-face {
     flex: 1 1 0;
     min-width: 0;

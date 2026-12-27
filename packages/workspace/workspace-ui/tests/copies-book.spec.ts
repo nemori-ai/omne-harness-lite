@@ -191,29 +191,15 @@ describe('while somebody looks', () => {
     expect([countOf(book), asked('look-at-copy')]).toEqual(['5', 3])
   })
 
-  it('while any is under way all are read again: its session tells what nothing is heard of', async () => {
+  it('while nothing is heard the copies are not asked for again: whatever becomes of one is told', async () => {
     const { book, fake, rest, asked, pass } = ticking()
     fake.copy({ name: '税', session: null })
     book.watch(at)
     await rest()
-    const [copy] = fake.copies()
-    if (copy?.kind !== 'own') throw new TypeError('no copy')
-    const session = { session: 'ses_1', dispatchedBy: null, callId: null, isArchived: false }
-    const over = { ...copy, session, stage: { kind: 'done', landed: null } } as const
-    for (let time = 0; time < 2; time += 1)
-      fake.answers('list-copies', {
-        outcome: 'succeeded',
-        body: { copies: [over], next: null, support: { kind: 'supported' } },
-      })
     const before = asked('list-copies')
     await pass()
-    const read = book.copies(at)
-    expect(read.kind === 'read' && read.value.copies[0]).toMatchObject({
-      session,
-      stage: over.stage,
-    })
     await pass()
-    expect(asked('list-copies')).toBe(before + 1)
+    expect(asked('list-copies')).toBe(before)
   })
 
   it('one that is slow to answer is not asked a second time meanwhile', async () => {

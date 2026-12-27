@@ -21,6 +21,8 @@ import { landingSaid, type LandingMove, type LandingSaid } from '../model/landin
 import { workspaceLanding } from '../parts.ts'
 import type { SourceNow } from '../model/session-copies.ts'
 import { ActButton } from './act-button.tsx'
+import { pointedLanding } from '../model/file-identity.ts'
+import { PointAt, usePointAt } from './point-at.tsx'
 import { RawWords } from './raw-words.tsx'
 import { KeptAsides } from './kept-aside.tsx'
 
@@ -135,6 +137,12 @@ function LandingRow({
   useArrival(row, { still })
   const said = landingSaid(landing, now.name)
   const id = landing.landing
+  const pointed = usePointAt(
+    pointedLanding(
+      { workspace: now.at.workspace, landing: id },
+      { name: said.name, within: now.name },
+    ),
+  )
   const isAt = rows.find(each => each.landing === said.isAt)
   return (
     <li
@@ -145,6 +153,7 @@ function LandingRow({
     >
       <div className="workspace-landing-row">
         <LandingFace said={said} {...given} />
+        {pointed === null ? null : <PointAt {...pointed} tabIndex={0} />}
         <MoveButton said={said} {...given} />
       </div>
       {isAt === undefined ? null : (

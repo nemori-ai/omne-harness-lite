@@ -16,10 +16,12 @@ import type {
   AttachedReader,
   CompareFiles,
   Doing,
+  Pointing,
   SessionOpening,
   ShownSurface,
 } from '../../src/ports.ts'
 import { FilesTab } from '../../src/view/files-tab.tsx'
+import { PointingContext } from '../../src/view/point-at.tsx'
 import { fakeFiles, place, TENANT, tenant } from './fake-files.ts'
 import { openerOf } from './opener.ts'
 
@@ -52,6 +54,7 @@ export async function crewBeside(
     isLeft?: boolean | 'late'
     /** The instances of the workspace, as it describes them. */
     describes?: readonly object[]
+    pointing?: Pointing
     makes?: Awaited<ReturnType<SessionOpening['make']>>
   }> = {},
 ) {
@@ -125,7 +128,9 @@ export async function crewBeside(
   }
   const kit = { ...opener, drafts: NO_DRAFTS, memory: treeMemory(), changed }
   const view = render(
-    <FilesTab kit={kit} attached={attached} scope={TENANT} tenant={tenant} session={session} />,
+    <PointingContext.Provider value={given.pointing ?? null}>
+      <FilesTab kit={kit} attached={attached} scope={TENANT} tenant={tenant} session={session} />
+    </PointingContext.Provider>,
   )
   await idle()
   return {

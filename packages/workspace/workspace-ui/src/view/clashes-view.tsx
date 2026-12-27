@@ -5,14 +5,16 @@ import type {
 } from '@omne-harness/workspace-protocol'
 import { useEffect, useRef, useState } from 'react'
 import type { CopiesBook } from '../model/copies-book.ts'
-import { clashKindWords, whoseWords } from '../model/copy-words.ts'
+import { ANOTHER, clashKindWords, whoseWords } from '../model/copy-words.ts'
 import type { SourceNow } from '../model/session-copies.ts'
 
 type Settled = WorkspaceLandingReadBody['settled']
 type Piece = Settled[number]['now']
 
 const isClashing = (copy: SourceNow['copies'][number]): boolean =>
-  copy.kind === 'own' && copy.stage.kind === 'rework' && copy.stage.why.kind === 'clashing'
+  copy.kind === 'own'
+    ? copy.stage.kind === 'rework' && copy.stage.why.kind === 'clashing'
+    : copy.stage === 'rework'
 
 function PieceText({ who, piece }: Readonly<{ who: string; piece: Piece }>) {
   const { lines, more } = piece
@@ -21,6 +23,29 @@ function PieceText({ who, piece }: Readonly<{ who: string; piece: Piece }>) {
       <CodeSurface name={who} text={lines.length === 0 ? '（这几行删掉了）' : lines.join('\n')} />
       {more === 0 ? null : <small>{`还有 ${String(more)} 行没有列出`}</small>}
     </>
+  )
+}
+
+type Sides = NonNullable<WorkspaceCopyPlaceBody['sides']>
+
+/** Of another participant it is told where the lines are and how many, and not what is in them. */
+const isUntold = ({ lines, more }: Piece): boolean => lines.length === 0 && more > 0
+const sizeWords = ({ line, more }: Piece): string =>
+  more === 0 ? '删掉了' : `第 ${String(line)} 行起 ${String(more)} 行`
+
+function BothSides({
+  name,
+  other,
+  sides,
+}: Readonly<{ name: string; other: string; sides: Sides }>) {
+  const { own, theirs } = sides
+  return isUntold(own) || isUntold(theirs) ? (
+    <small>{`源里${sizeWords(theirs)}，它那一份里${sizeWords(own)}；写了什么这里看不到`}</small>
+  ) : (
+    <div className="workspace-clash-sides">
+      <PieceText who={other} piece={theirs} />
+      <PieceText who={name} piece={own} />
+    </div>
   )
 }
 
@@ -38,12 +63,7 @@ function Place({ name, place }: Readonly<{ name: string; place: WorkspaceCopyPla
         {kind === null ? lineAt(sides?.theirs) : null}
         <span>{kind === null ? '两边改了同一处' : `${kind}，另一边是${other}`}</span>
       </h5>
-      {sides === null ? null : (
-        <div className="workspace-clash-sides">
-          <PieceText who={other} piece={sides.theirs} />
-          <PieceText who={name} piece={sides.own} />
-        </div>
-      )}
+      {sides === null ? null : <BothSides name={name} other={other} sides={sides} />}
     </li>
   )
 }
@@ -124,14 +144,18 @@ export function ClashesView({
 }: Readonly<{ book: CopiesBook; now: SourceNow; isSeen: boolean }>) {
   const settled = useSettled(book, now, isSeen)
   const group = (copy: SourceNow['copies'][number]) => {
-    if (copy.kind !== 'own') return null
     if (isClashing(copy)) {
       const look = book.look(now.at, copy)
       const places = look.kind === 'read' ? look.value.places : []
       return places.length === 0 ? null : (
-        <Clashing key={copy.copy} name={copy.name} places={places} />
+        <Clashing
+          key={copy.copy}
+          name={copy.kind === 'own' ? copy.name : ANOTHER}
+          places={places}
+        />
       )
     }
+    if (copy.kind !== 'own') return null
     const done = settled.get(copy.copy) ?? []
     return done.length === 0 || !('landed' in copy.stage) ? null : (
       <CameTo key={copy.copy} name={copy.name} settled={done} />

@@ -550,3 +550,62 @@ it('in a session that works in a copy the source is called what it is called its
   await press('改动 3')
   expect(lanes()).toHaveLength(3)
 })
+
+it('where a line of another participant clashes only how many lines are told, and no empty frame stands for them', async () => {
+  const { fake } = await crewBeside()
+  const id = fake.copyOfAnother({ stage: 'rework' })
+  const another = { kind: 'another-participant' } as const
+  const clash = { how: 'same-lines', with: [another], inCopy: 'both' } as const
+  fake.look(id, {
+    places: [
+      {
+        ...clash,
+        path: 'src/cart.ts',
+        sides: { own: { line: 5, lines: [], more: 2 }, theirs: { line: 4, lines: [], more: 1 } },
+      },
+      {
+        ...clash,
+        path: 'src/tax.ts',
+        sides: { own: { line: 1, lines: [], more: 0 }, theirs: { line: 1, lines: [], more: 3 } },
+      },
+      { ...clash, path: 'logo.png', how: 'whole-file', sides: null },
+    ],
+  })
+  await idle()
+  await press('改动 1')
+  await idle()
+  const clashes = document.querySelector('.workspace-clashes')!
+  expect(clashes.querySelector('h4')?.textContent).toBe('另一位参与者撞着的地方')
+  expect([...clashes.querySelectorAll('li')].map(each => each.textContent)).toEqual([
+    'src/cart.ts 第 4 行两边改了同一处源里第 4 行起 1 行，它那一份里第 5 行起 2 行；写了什么这里看不到',
+    'src/tax.ts 第 1 行两边改了同一处源里第 1 行起 3 行，它那一份里删掉了；写了什么这里看不到',
+    'logo.png两边都换过，不能按行合，另一边是另一位参与者',
+  ])
+  expect(clashes.querySelector('.workspace-clash-sides')).toBeNull()
+})
+
+it('a landing can be pointed out to the agent by the name of its record, and not where nobody points', async () => {
+  const none = await crewBeside()
+  await none.through('coupon-landed')
+  expect(screen.queryByRole('button', { name: '把「优惠券」指给 agent' })).toBeNull()
+  cleanup()
+  const pointed: unknown[] = []
+  const pointing = { drag: 'x', point: (things: unknown) => (pointed.push(things), true as const) }
+  const { through, crew } = await crewBeside({ pointing: { ...pointing, offer: () => () => {} } })
+  await through('coupon-landed')
+  await press('把「优惠券」指给 agent')
+  expect(pointed).toEqual([
+    [
+      {
+        source: 'workspace',
+        identity: JSON.stringify(['landing', SHOP.workspace, crew.landings.coupon]),
+        version: null,
+        shown: '@优惠券',
+        kind: '合入',
+        icon: 'compare',
+        name: '优惠券',
+        within: 'shop',
+      },
+    ],
+  ])
+})
