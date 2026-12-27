@@ -356,6 +356,7 @@ describe('a store that answers what this group never wrote', () => {
         workspace: { workspace: 'wsp_x', type: 'plain' as never, revision: 1 },
         relation: { role: 'owner' },
         instances: [],
+        copies: [],
       },
     }),
   })

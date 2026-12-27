@@ -44,6 +44,7 @@ function setup(verification: Verification = ATTACHABLE, answer?: ContentsAnswer<
       look: said('look'),
       read: said('read'),
       find: said('find'),
+      overwrittenSince: said('overwrittenSince'),
       readOverwritten: said('readOverwritten'),
     } as unknown as WorkspaceContents,
     writes: {} as WorkspaceFileWrites<string>,

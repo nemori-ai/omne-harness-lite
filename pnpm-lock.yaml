@@ -12063,9 +12063,15 @@ importers:
       '@omne-harness/sqlite-provider':
         specifier: workspace:*
         version: link:../../storage/sqlite-provider
+      '@omne-harness/workspace-copies-git':
+        specifier: workspace:*
+        version: link:../workspace-copies-git
       '@omne-harness/workspace-filesystem':
         specifier: workspace:*
         version: link:../workspace-filesystem
+      '@omne-harness/workspace-git':
+        specifier: workspace:*
+        version: link:../workspace-git
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6

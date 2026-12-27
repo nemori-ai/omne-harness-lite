@@ -3,6 +3,7 @@ import {
   reason,
   typeName,
   type Admission,
+  type Checkout,
   type Inspection,
   type Material,
   type Recognised,
@@ -10,7 +11,7 @@ import {
   type TypeName,
 } from '@omne-harness/workspace-contract'
 import { DirectoryType, type DirectoryMaterial } from '@omne-harness/workspace-filesystem'
-import { readWorkingCopy, type Repository } from './git-facts.ts'
+import { readCheckout, readWorkingCopy, type Repository } from './git-facts.ts'
 
 export type GitMaterial = DirectoryMaterial & Readonly<{ repository: Repository }>
 
@@ -53,5 +54,9 @@ export class GitType extends DirectoryType {
     if (!('ok' in copy)) return copy
     if (!same(repositoryOf(material), copy.ok.repository)) return { refused: reason('replaced') }
     return { ok: { ...directory.ok, basis: loadBasis(copy.ok.head) } }
+  }
+
+  checkout(directory: string): Promise<TypeAnswer<Checkout>> {
+    return readCheckout(directory)
   }
 }

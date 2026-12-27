@@ -1,0 +1,143 @@
+import type {
+  CheckpointId,
+  Checkpoints,
+  ClashKind,
+  ClashMet,
+  CopyOrigin,
+  FileClash,
+  FilesNamed,
+  LandedThere,
+  RelativePath,
+  Rework,
+} from '@omne-harness/workspace-contract'
+import { kept, readIn } from '../copies/trouble.ts'
+import type { AsideKept, LandingRecord, Taking } from '../copy-txn.ts'
+import { digestOf } from '../gate.ts'
+import type { WorkspaceStore } from '../store.ts'
+import { composed, statesIn, type Trees } from './rounds.ts'
+import type { FileBetween } from './trees.ts'
+
+const NAMED = 20
+const CLASHES_TOLD = 30
+const LINES_TOLD = 20
+const LANDINGS_LOOKED_AT = 30
+
+export const named = (paths: readonly RelativePath[]): FilesNamed => ({
+  count: paths.length,
+  first: paths.slice(0, NAMED),
+})
+
+export type Asked = NonNullable<Taking['rework']>
+
+/** `alike`: what makes it the same as one it was sent back for before. */
+export const asked = (rework: Rework, alike: unknown): Asked => ({
+  cause: digestOf([rework.kind, JSON.stringify(alike)]),
+  asked: rework,
+})
+
+/** Which landings the other side of each clash came by. One that was written over since by somebody else came by none. */
+async function landedAt(
+  store: Pick<WorkspaceStore, 'landings'>,
+  checkpoints: Pick<Checkpoints, 'compare'>,
+  source: string,
+  reader: string,
+  people: CheckpointId,
+  paths: readonly RelativePath[],
+): Promise<ReadonlyMap<RelativePath, readonly LandedThere[]>> {
+  const by = new Map<RelativePath, Set<LandingRecord>>(paths.map(path => [path, new Set()]))
+  let looked = new Set(paths)
+  for (const record of readIn(await store.landings(source, null, LANDINGS_LOOKED_AT))) {
+    if (looked.size === 0) break
+    const [first, last] = [record.rounds.at(0), record.rounds.at(-1)]
+    if (first === undefined || last === undefined) continue
+    // What is as this landing left it is in no comparison of the two.
+    const since = kept(await checkpoints.compare(last.after, people)).changes
+    const changed = new Set(since.map(({ path }) => path))
+    looked = new Set([...looked].filter(path => !changed.has(path)))
+    for (const { before, after } of record.rounds)
+      for (const { path } of kept(await checkpoints.compare(before, after)).changes)
+        if (looked.has(path)) by.get(path)!.add(record)
+    people = first.before
+  }
+  // Of another tenant it is told that somebody else was there, and no more.
+  const told = ({ tenant, landing, name }: LandingRecord): LandedThere =>
+    tenant === reader ? { kind: 'named', landing, name } : { kind: 'another-participant' }
+  return new Map([...by].map(([path, records]) => [path, [...records].map(told)]))
+}
+
+export async function clashing(
+  store: Pick<WorkspaceStore, 'landings'>,
+  checkpoints: Pick<Checkpoints, 'compare'>,
+  { source, tenant }: Pick<CopyOrigin, 'source' | 'tenant'>,
+  sides: Readonly<{ left: CheckpointId; people: CheckpointId }>,
+  met: Readonly<{
+    clashes: readonly FileClash[]
+    aside: readonly AsideKept[]
+    apart: readonly AsideKept[]
+    backAgain: ReadonlySet<RelativePath>
+  }>,
+): Promise<Asked> {
+  const inCopy = (path: RelativePath, kind: ClashKind): ClashMet['inCopy'] =>
+    kind === 'same-lines' ? 'both' : met.backAgain.has(path) ? 'theirs' : 'own'
+  const asideOf = new Map(met.aside.map(each => [each.path, each.kept]))
+  const told = met.clashes.slice(0, CLASHES_TOLD)
+  const paths = told.map(({ path }) => path)
+  const landed = await landedAt(store, checkpoints, source, tenant, sides.people, paths)
+  const clashes: readonly ClashMet[] = [
+    ...told.map(({ path, kind, lines }) => ({
+      path,
+      kind,
+      lines: lines?.slice(0, LINES_TOLD) ?? null,
+      with: landed.get(path) ?? [],
+      putAside: asideOf.get(path) ?? null,
+      inCopy: inCopy(path, kind),
+    })),
+    ...met.apart.map(({ path, kept: putAside }) => ({
+      path,
+      kind: 'same-lines' as const,
+      lines: null,
+      with: [],
+      putAside,
+      inCopy: 'own' as const,
+    })),
+  ]
+  const count = met.clashes.length + met.apart.length
+  return asked({ kind: 'clashing', clashes, count, source: sides.people }, sides)
+}
+
+export const broughtIn = (files: readonly FileBetween[]): Asked =>
+  asked(
+    { kind: 'brought-in', files: named(files.map(({ path }) => path)) },
+    files.map(({ path, to }) => [path, to?.state ?? null]),
+  )
+
+/** What the line removed and another changed is there again to be looked at: once it is removed again, that was seen. */
+export async function withWhatWasRemoved(
+  trees: Trees,
+  marked: CheckpointId,
+  { left, people }: Readonly<{ left: CheckpointId; people: CheckpointId }>,
+  clashes: readonly FileClash[],
+): Promise<Readonly<{ into: CheckpointId; backAgain: ReadonlySet<RelativePath> }>> {
+  const gone = clashes.filter(({ kind }) => kind === 'gone-and-changed').map(({ path }) => path)
+  const [mine, theirs] = await Promise.all([left, people].map(side => statesIn(trees, side, gone)))
+  const back = gone.filter(path => mine!.get(path) === null)
+  const files = new Map(back.map(path => [path, theirs!.get(path)!]))
+  return { into: await composed(trees, marked, files), backAgain: new Set(back) }
+}
+
+/** The same without what did not get into the copy after all. Null: then there is nothing in it to look at. */
+export function asTaken(
+  { cause, asked: rework }: Asked,
+  brought: readonly FileBetween[],
+  left: ReadonlySet<RelativePath>,
+): Asked | null {
+  if (rework.kind === 'clashing') {
+    const clashes = rework.clashes.map(clash =>
+      left.has(clash.path) ? { ...clash, inCopy: 'own' as const } : clash,
+    )
+    return { cause, asked: { ...rework, clashes } }
+  }
+  if (rework.kind !== 'brought-in') return { cause, asked: rework }
+  const files = brought.map(({ path }) => path).filter(path => !left.has(path))
+  return files.length === 0 ? null : { cause, asked: { ...rework, files: named(files) } }
+}

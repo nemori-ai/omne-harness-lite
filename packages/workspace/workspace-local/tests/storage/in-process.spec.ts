@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { storeConformanceCases } from '@omne-harness/workspace/testing'
+import { copyConformanceCases, storeConformanceCases } from '@omne-harness/workspace/testing'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 import migration from '../../src/storage/migration.ts'
@@ -9,7 +9,7 @@ import { select } from '../../src/storage/sql-port.ts'
 import { createInProcessStore, portOf } from './in-process.ts'
 
 describe('the participant and the read handler conform to the repository contract', () => {
-  it.each(storeConformanceCases)('$name', async conformance => {
+  it.each([...storeConformanceCases, ...copyConformanceCases])('$name', async conformance => {
     await expect(conformance.run(async () => createInProcessStore())).resolves.toBeUndefined()
   })
 })

@@ -25,6 +25,7 @@ import type {
   SessionStanding,
 } from '@omne-harness/schedule-session'
 import {
+  wakingInputs,
   type EntryId,
   type SessionCreation,
   type SessionFailure,
@@ -58,9 +59,11 @@ type Work = Extract<WorkStanding, { kind: 'work' }>
 
 export function standingOf({ stands, work }: Work): SessionStanding {
   const { name, adopted } = work.definition
+  const quiet = stands !== 'running' && stands !== 'waiting'
   return {
     usable: stands !== 'archived' && work.frozen === null,
-    quiet: stands !== 'running' && stands !== 'waiting',
+    quiet,
+    free: quiet && wakingInputs(work).length === 0,
     run: work.run.kind === 'active' ? work.run.run : null,
     adopted: { name, version: adopted.revision },
   }

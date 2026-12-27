@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest'
+import {
+  BROKEN,
+  GOES_BACK,
+  ONE_CLASHES,
+  RACED_TWICE,
+  TWICE_IN_ONE,
+  TWO_BREAK,
+  TWO_CLASH,
+} from '../verification/landing-plans.ts'
+import {
+  PATHS,
+  START,
+  all,
+  brought,
+  landingModel,
+  type Plan,
+  type World,
+} from '../verification/landing-world.ts'
+import { explore } from './explore.ts'
+
+const COPIES = ['a', 'b'] as const
+const upTo = (count: number) => Array.from({ length: count }, (_, index) => index)
+
+function everyOrder(plan: Plan) {
+  const model = landingModel(plan)
+  const step = (name: string, take: (world: World) => World) => ({ name, take })
+  return explore(
+    START,
+    [
+      ...upTo(plan.edits.length).flatMap(at => [
+        step(`edit ${plan.edits[at]!.id}`, world => model.edit(world, at)),
+        step(`written over ${plan.edits[at]!.id}`, world => model.writeWhilePersonDoes(world, at)),
+      ]),
+      ...COPIES.flatMap(who =>
+        (['take in early', 'finish', 'begin', 'rework'] as const).map(act =>
+          step(`${act} ${who}`, world => model.inCopy(world, who, act)),
+        ),
+      ),
+      ...(['settle', 'close', 'stop', 'stop waiting'] as const).map(act =>
+        step(act, world => model.inSource(world, act)),
+      ),
+      ...PATHS.flatMap(at =>
+        (['alone', 'and stop'] as const).map(how =>
+          step(`write ${at} ${how}`, world => model.write(world, at, how)),
+        ),
+      ),
+      ...upTo(plan.landings + 1).map(of => step(`undo ${of}`, world => model.undo(world, of))),
+      step('mark', model.markCopy),
+      step('go back', model.goBack),
+    ],
+    model.broken,
+  )
+}
+
+const landings = ({ log }: World) => log.filter(({ of }) => of === null)
+const hasLanded = (world: World, id: string) =>
+  landings(world).some(({ rounds }) => brought(rounds).includes(id))
+
+/** Each is an ending that has to be reached, or the promises would hold because nothing happens. */
+const ENDINGS: Readonly<Record<string, (world: World) => boolean>> = {
+  'landed after it was settled again': world => hasLanded(world, 'a1x') || hasLanded(world, 'a2x'),
+  'waits for its agent with a part in the source': ({ doing }) => doing?.at === 'wait',
+  'stopped with a part in the source': ({ copy }) => copy.a.kind === 'unfinished',
+  'what was set aside is in the source again': ({ kept, src }) =>
+    kept.length > 0 && kept.every(id => all(src).includes(id)),
+  'both landed': world => hasLanded(world, 'a1') && hasLanded(world, 'b1'),
+  'undone, and not the last one': ({ log }) => log.some(({ of }, at) => of !== null && of < at - 1),
+  'landed in two rounds': world => landings(world).some(({ rounds }) => rounds.length > 1),
+}
+
+describe('no order of landing, writing between, stopping and undoing loses anything', () => {
+  it.each([
+    ['ONE_CLASHES', ONE_CLASHES, [0, 1, 2, 3, 5]],
+    ['TWO_CLASH', TWO_CLASH, [0, 4, 5]],
+    ['TWO_BREAK', TWO_BREAK, [3, 5]],
+    ['TWICE_IN_ONE', TWICE_IN_ONE, [0, 1, 2, 6]],
+    ['RACED_TWICE', RACED_TWICE, [3]],
+    ['GOES_BACK', GOES_BACK, [5]],
+  ] as const)('%s', (_name, plan, endings) => {
+    const { states, broken, way } = everyOrder(plan)
+    expect({ broken, way }).toEqual({ broken: null, way: [] })
+    const reached = Object.entries(ENDINGS).filter((_, at) => endings.some(each => each === at))
+    expect(
+      reached.filter(([, isReached]) => !states.some(isReached)).map(([ending]) => ending),
+    ).toEqual([])
+  })
+})
+
+describe('each part of the design is needed', () => {
+  it.each([
+    ['uncompared', 'the source lost an edit'],
+    ['unrecorded', 'a part is in the source and not on record'],
+    ['unchecked', 'the source does not work'],
+    ['clashTakenIn', 'the source lost an edit'],
+    ['baseStays', 'the source lost an edit'],
+    ['asideForgotten', 'what was set aside is forgotten'],
+    ['asideForAll', 'the source lost an edit'],
+    ['peopleAfter', 'an undoing took more'],
+    ['oneRound', 'an undoing took more'],
+    ['blindAfterStop', 'a part is in the source and not on record'],
+  ] as const)('%s: %s', (name, what) => {
+    expect(everyOrder(BROKEN[name]).broken).toBe(what)
+  })
+})

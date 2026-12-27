@@ -56,6 +56,7 @@ export type {
   StepCommittedBlocks,
 } from './runtime-context-trust.ts'
 export { createFilesTouched, type FilesTouchedInput } from './files-touched.ts'
+export { untilHandedIn } from './handed-in.ts'
 export {
   createOthersChanged,
   type AttachedInstance,

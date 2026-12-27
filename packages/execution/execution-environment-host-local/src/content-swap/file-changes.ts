@@ -26,7 +26,7 @@ import {
   type ScopedPaths,
 } from '../host-paths.ts'
 import type { HeldDirectory, HeldSystem, Place } from './held-directory.ts'
-import { readKept } from './kept-reading.ts'
+import { listKept, readKept } from './kept-reading.ts'
 import { createPlaces, isAnythingLeftBeside } from './places.ts'
 import {
   createFileSwap,
@@ -98,6 +98,7 @@ export type FileChanges = Readonly<{
   /** Whether the open file has a second name while no change is under way that would give it one. */
   isShared(path: string, file: FileHandle): Promise<boolean>
   offered(at: FileHandle): Promise<ContentCheckedChanges>
+  listKept: Files['listKept']
   readKept(request: Parameters<Files['readKept']>[0]): ReturnType<Files['readKept']>
 }>
 
@@ -309,6 +310,7 @@ export function createFileChanges(env: FileChangesEnvironment): FileChanges {
       }
     },
     offered: at => offeredAt(env, at),
+    listKept: request => listKept(request, env),
     readKept: request => readKept(request, env),
   }
 }

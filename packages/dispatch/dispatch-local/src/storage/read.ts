@@ -12,7 +12,7 @@ export type ReadName = keyof typeof READS
 const READS = {
   dispatch: (port: SqlPort, id: never) => sqlTxn(port).dispatch(id),
   ofSession: (port: SqlPort, session: never) => sqlTxn(port).ofSession(session),
-  openOf: (port: SqlPort, dispatcher: never) => sqlTxn(port).openOf(dispatcher),
+  openOf: (port: SqlPort, dispatcher: never) => sqlTxn(port).openOf(dispatcher).length,
   list: (port: SqlPort, query: DispatchQuery) => listDispatches(port, query),
   unfinished: unfinishedDispatches,
 } as const

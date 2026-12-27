@@ -341,6 +341,28 @@ it('gives the new content the permissions the file was given meanwhile', async (
   expect((await stat(path)).mode & 0o777).toBe(0o755)
 })
 
+it.each([
+  [0o644, 0o755, false],
+  [0o755, 0o644, true],
+  [0o644, 0o755, undefined],
+  [0o644, 0o640, true],
+])(
+  'keeps whether the file may be run as it was given at that instant: %o, then %o, asked for %s',
+  async (was, given, executable) => {
+    await chmod(path, was)
+    const files = filesOf(b, { onStep: once('checked', () => chmod(path, given)) })
+    const answer = await files.write({
+      ...(await at(path)),
+      mode: 'replace',
+      bytes: text('after'),
+      expected: { digest: digestOf('before'), executable: was === 0o755 },
+      ...(executable !== undefined && { executable }),
+    })
+    expect(answer).toMatchObject({ kind: 'done' })
+    expect((await stat(path)).mode & 0o777).toBe(given === 0o640 ? 0o750 : given)
+  },
+)
+
 it('never puts in place what a change elsewhere has under the name, nor takes it away', async () => {
   const { staged } = sides(path)
   const takeOver = once('checked', async () => {
@@ -496,6 +518,34 @@ it('reads what was set aside by its id, a part at a time, only where the scope m
   } finally {
     await clear(elsewhere)
   }
+})
+
+it('lists what was set aside of a file or below a directory since a moment, only where the scope may read', async () => {
+  let now = 1_000
+  const other = join(b.dir, 'other.md')
+  await writeFile(other, 'before')
+  const crossed = async (at: string) => {
+    now += 100
+    const step = once('checked', () => writeFile(at, `theirs in ${at.slice(b.dir.length)}`))
+    const files = filesOf(b, { rooted: true, now: () => now, onStep: step })
+    const answer = await replaceOn(files, at, 'before', 'after')
+    return (answer as { value: { kept: { id: string } } }).value.kept.id
+  }
+  const [first, second] = [await crossed(path), await crossed(other)]
+  const files = filesOf(b, { rooted: true, now: () => now })
+  const listed = async (at: string, sinceMs: number, on = files) => {
+    const answer = await on.listKept({ ...common, path: at, sinceMs })
+    return answer.kind === 'done' ? answer.value.kept.map(({ id }) => id) : answer
+  }
+  expect(await listed(b.dir, 0)).toEqual([first, second])
+  expect(await listed(b.dir, 1_101)).toEqual([second])
+  expect(await listed(path, 0)).toEqual([first])
+  expect(await files.listKept({ ...common, path, sinceMs: 0 })).toMatchObject({
+    value: { kept: [{ path, keptAtMs: 1_100, digest: digestOf('theirs in /note.md') }] },
+  })
+  expect(await listed(b.state, 0)).toEqual(refused('notAuthorized'))
+  const whole = filesOf(b, { rooted: false, now: () => now + 100_000_000_000 })
+  expect(await listed(b.dir, 0, whole)).toEqual([])
 })
 
 it('does not give out by its number what was set aside in a directory left out of the reads', async () => {
@@ -677,11 +727,12 @@ it('tells of what a stopped change had left as that, and not as written by anoth
   expect(told).toEqual(ids.sort().map(kept => ({ kind: 'leftoverSetAside', path, kept })))
   expect(ids).toHaveLength(2)
 
-  await writeFile(sides(path).staged, 'never in place')
+  await writeFile(sides(path).staged, 'a part of what never got there')
   const next = await replaceOn(files, path, 'after', 'more')
   expect(next).toMatchObject({ kind: 'done' })
   expect(next).not.toHaveProperty('value.leftover')
-  expect(told).toHaveLength(3)
+  expect(told).toHaveLength(2)
+  expect(await readdir(asideIn(b))).toHaveLength(2)
 
   for (const expected of [undefined, { digest: digestOf('again') }]) {
     await writeFile(path, 'again')

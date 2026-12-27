@@ -5,8 +5,8 @@ export interface DispatchTxn {
   dispatch(id: DispatchId): Dispatch | null
   /** The dispatch that created this session, when a dispatch did. */
   ofSession(session: SessionRef): Dispatch | null
-  /** How many dispatches of this session are accepted or started. */
-  openOf(dispatcher: SessionRef): number
+  /** The dispatches of this session that are accepted or started. */
+  openOf(dispatcher: SessionRef): readonly Dispatch[]
   insert(dispatch: Dispatch): void
   replace(dispatch: Dispatch): void
 }

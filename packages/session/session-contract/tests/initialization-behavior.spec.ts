@@ -195,6 +195,25 @@ describe('trusted initialization admission and atomic creation', () => {
     expect(await s.history()).toEqual(log)
   })
 
+  it('answers a creation asked again with another first adoption that the session is there: it keeps the first', async () => {
+    const s = initializationScenario()
+    await s.create()
+    const state = await s.read()
+    const facts = s.facts()
+    const { initialAdoption } = facts
+    if (initialAdoption === null) throw new Error('a creation adopts')
+    const guards = await s.prepare(s.command, {
+      ...facts,
+      initialAdoption: { ...initialAdoption, boundary: evidence('boundary/later') },
+    })
+    const asked = { access: s.access, command: s.command, guards }
+    expect(refused(await s.port.commit(asked), 'another adoption')).toEqual({
+      kind: 'conflict',
+      operation: s.command.input.operation,
+    })
+    expect(await s.read()).toEqual(state)
+  })
+
   it('does not publish a partial initialization batch and recalls a committed lost reply', async () => {
     const s = initializationScenario({
       initialization: { sources: [execution], results: [ready('execution', 'prepare')] },

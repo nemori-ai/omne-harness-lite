@@ -31,10 +31,7 @@ export function sqlTxn(port: SqlPort): DispatchTxn {
   return {
     dispatch: id => dispatches(port, 'id = ?', [id])[0] ?? null,
     ofSession: session => dispatches(port, 'session = ?', [session])[0] ?? null,
-    // The rows are counted here: the storage lets a read call no SQL function, COUNT included.
-    openOf: dispatcher =>
-      select(port, 'SELECT id FROM dp_dispatches WHERE dispatcher = ? AND open = 1', [dispatcher])
-        .length,
+    openOf: dispatcher => dispatches(port, 'dispatcher = ? AND open = 1', [dispatcher]),
     insert(dispatch) {
       port.execute(
         'INSERT INTO dp_dispatches (id, dispatcher, session, state, open, unfinished, accepted_at, record) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',

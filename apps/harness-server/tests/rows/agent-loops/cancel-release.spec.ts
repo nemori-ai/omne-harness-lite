@@ -159,7 +159,12 @@ describe('a loop whose run is cancelled after it dispatched', () => {
         expect(
           JSON.stringify(cancelled.entries.find(entry => entry.kind === 'run.terminal')),
         ).toContain('"outcome":"cancelled"')
-        expect((await registry.shown(dispatch.id)).state).toBe('started')
+        const made = await pollUntil(
+          'the session of the dispatch to be made',
+          () => registry.shown(dispatch.id),
+          shown => shown.state !== 'accepted',
+        )
+        expect(made.state).toBe('started')
 
         writeFileSync(inWorkspace(tree, 'go'), '')
         expect(await registry.delivered(dispatch.id)).toMatchObject({

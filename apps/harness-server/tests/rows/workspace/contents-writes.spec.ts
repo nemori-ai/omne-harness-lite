@@ -87,6 +87,28 @@ describe('a content', () => {
     expect([s.there('src/cart.ts'), s.names('src')]).toEqual(['two\n', ['cart.ts']])
   })
 
+  it('makes a file a program, or no program, only where it is as it was seen', async () => {
+    const isProgram = (path: string) => (statSync(join(s.root, path)).mode & 0o100) !== 0
+    const as = (value: string, over: ContentVersion | 'absent', was: boolean, becomes: boolean) =>
+      ({ ...put(value, over), program: { was, becomes } }) as ContentsWrite
+    const one = sha('one\n')
+    expect(await write('src/cart.ts', as('one\n', one, true, true))).toEqual(
+      conflict('src/cart.ts', one),
+    )
+    expect(await write('src/cart.ts', as('one\n', one, false, true))).toEqual(written(one))
+    expect(isProgram('src/cart.ts')).toBe(true)
+    expect(await write('src/cart.ts', put('two\n', one))).toEqual(written(sha('two\n')))
+    expect(isProgram('src/cart.ts')).toBe(true)
+    expect(await write('src/cart.ts', as('two\n', sha('two\n'), true, false))).toMatchObject({
+      kind: 'written',
+    })
+    expect(isProgram('src/cart.ts')).toBe(false)
+    expect(await write('src/run.sh', as('run\n', 'absent', false, true))).toMatchObject({
+      kind: 'written',
+    })
+    expect(isProgram('src/run.sh')).toBe(true)
+  })
+
   it('goes over nothing else, and says what is there now', async () => {
     expect(await write('src/cart.ts', put('two\n', sha('zero\n')))).toEqual(
       conflict('src/cart.ts', sha('one\n')),

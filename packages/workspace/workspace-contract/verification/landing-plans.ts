@@ -1,0 +1,129 @@
+import { RULES, squeezed, type Plan } from './landing-world.ts'
+
+const settles = { a1: 'a1x', b1: 'b1x', a2: 'a2x' }
+
+/** One copy and a person who touch the same place: it clashes, is written over, stops and is undone in every order. */
+export const ONE_CLASHES: Plan = {
+  edits: [
+    { id: 'a1', by: 'a', path: 'p' },
+    { id: 'a2', by: 'a', path: 'q' },
+    { id: 'm1', by: 'person', path: 'p' },
+  ],
+  clashes: [['a1', 'm1']],
+  again: settles,
+  undoings: 1,
+  races: 1,
+  stops: 1,
+  landings: 2,
+}
+
+/** Two copies that touch the same place: the later one is settled again, and either can be undone. */
+export const TWO_CLASH: Plan = {
+  edits: [
+    { id: 'a1', by: 'a', path: 'p' },
+    { id: 'b1', by: 'b', path: 'p' },
+    { id: 'b2', by: 'b', path: 'q' },
+    { id: 'm1', by: 'person', path: 'q' },
+  ],
+  clashes: [['a1', 'b1']],
+  again: settles,
+  undoings: 1,
+  races: 0,
+  stops: 1,
+  landings: 3,
+}
+
+/** Two copies that touch different places and do not work together: what fails the check never comes to the source. */
+export const TWO_BREAK: Plan = {
+  edits: [
+    { id: 'a1', by: 'a', path: 'p' },
+    { id: 'b1', by: 'b', path: 'q' },
+    { id: 'm1', by: 'person', path: 'p' },
+  ],
+  breaks: [['a1', 'b1']],
+  again: settles,
+  undoings: 1,
+  races: 1,
+  stops: 0,
+  landings: 3,
+}
+
+/** One landing writes the same file twice, with an edit of a person between: undone, it takes only its own. */
+export const TWICE_IN_ONE: Plan = {
+  edits: [
+    { id: 'a1', by: 'a', path: 'p' },
+    { id: 'a2', by: 'a', path: 'q' },
+    { id: 'a3', by: 'a', path: 'p' },
+    { id: 'm1', by: 'person', path: 'q' },
+    { id: 'm2', by: 'person', path: 'p' },
+  ],
+  clashes: [['a2', 'm1']],
+  again: settles,
+  undoings: 1,
+  races: 0,
+  stops: 0,
+  landings: 1,
+}
+
+/** A person writes twice in the very instant the system writes the same file: neither writing is lost. */
+export const RACED_TWICE: Plan = {
+  edits: [
+    { id: 'a1', by: 'a', path: 'p' },
+    { id: 'm1', by: 'person', path: 'p' },
+    { id: 'm2', by: 'person', path: 'p' },
+  ],
+  again: {},
+  undoings: 1,
+  races: 2,
+  stops: 1,
+  landings: 2,
+}
+
+/** A copy taken back to a checkpoint takes its base back too, so that what it lands next takes nothing of others. */
+export const GOES_BACK: Plan = {
+  edits: [
+    { id: 'a1', by: 'a', path: 'p' },
+    { id: 'm1', by: 'person', path: 'q' },
+  ],
+  again: {},
+  undoings: 1,
+  races: 0,
+  stops: 1,
+  landings: 2,
+  goesBack: true,
+}
+
+/** Each lacks one thing the design asks for. */
+export const BROKEN = {
+  /** A file is written whatever it holds. */
+  uncompared: { ...ONE_CLASHES, isCompared: false },
+  /** What will be written is not recorded before the first file. */
+  unrecorded: { ...ONE_CLASHES, isRecorded: false },
+  /** What the copy holds is written without the check. */
+  unchecked: { ...TWO_BREAK, isChecked: false },
+  /** A file that clashes counts as taken in although it was not. */
+  clashTakenIn: { ...ONE_CLASHES, clashIsTakenIn: true },
+  /** A copy goes back to a checkpoint and its base does not. */
+  baseStays: { ...GOES_BACK, baseStays: true },
+  /** What another wrote in the same instant is let go. */
+  asideForgotten: {
+    ...ONE_CLASHES,
+    rules: {
+      came: (work, at, theirs) => RULES.came(work, at, theirs === 'elsewhere' ? theirs : null),
+    },
+  },
+  /** What was set aside is taken for all that people have. */
+  asideForAll: {
+    ...RACED_TWICE,
+    rules: { people: (work, _at, now) => work.aside[0]?.theirs ?? now },
+  },
+  /** What people wrote meanwhile counts as brought by the landing. */
+  peopleAfter: {
+    ...ONE_CLASHES,
+    rules: { start: (work, now, _people, into) => RULES.start(work, now, now, into) },
+  },
+  /** A landing that looked again keeps only where it began and where it ended. */
+  oneRound: { ...TWICE_IN_ONE, rules: { end: work => squeezed(RULES.end(work)) } },
+  /** After a stop it writes on without looking how far it came. */
+  blindAfterStop: { ...ONE_CLASHES, rules: { stopped: work => work } },
+} as const satisfies Record<string, Plan>

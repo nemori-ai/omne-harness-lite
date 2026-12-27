@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { RegisteredWorkspace } from '@omne-harness/workspace-contract'
+import { tenantCodec, workspaceCodec } from '@omne-harness/legal-identity'
+import type {
+  CheckpointId,
+  InstanceId,
+  LineOfWork,
+  RegisteredWorkspace,
+} from '@omne-harness/workspace-contract'
 import { fakeAccess } from '@omne-harness/workspace/testing'
-import { op, world } from './world.ts'
+import { named, op, world } from './world.ts'
 
 const ALICE = fakeAccess(1)
 const BOB = fakeAccess(2)
@@ -211,5 +217,49 @@ describe('dissociating an instance', () => {
     })
     expect(again).toMatchObject({ kind: 'done', changed: true })
     expect((await w.catalog.list(ALICE)).kind === 'read').toBe(true)
+  })
+})
+
+describe('verifying a copy', () => {
+  it('tells the directory it was made from; an instance that is no copy has none', async () => {
+    const w = world()
+    const made = await registered(w, '/a')
+    w.things.put('/copies/1', { kinds: ['plain', 'versioned'], resource: 'repo' })
+    const known = await w.types.named(named('versioned'), ALICE.tenant)!.recognise('/copies/1')
+    if (!('ok' in known)) throw new Error('not recognised')
+    const copy = 'wsi_0000000000000000000000000a' as InstanceId
+    const [tenant, workspace] = [
+      tenantCodec.encode(ALICE.tenant),
+      workspaceCodec.encode(made.workspace),
+    ]
+    if (!tenant.ok || !workspace.ok) throw new Error('no text')
+    const start = '0'.repeat(40) as CheckpointId
+    const of = { tenant: tenant.value, copy, atMs: 1 }
+    const line = 'line-1' as LineOfWork
+    await w.store.onCopies('begin-copy', {
+      ...of,
+      operation: 'c1',
+      digest: 'd',
+      workspace: workspace.value,
+      origin: { source: made.instance, start, base: start, line, name: 'copy' },
+      branch: null,
+      directory: '/copies/1',
+      as: 'plain',
+      most: 1,
+    })
+    await w.store.onCopies('copy-built', {
+      ...of,
+      node: 'node-1',
+      occupancy: '/copies/1',
+      address: '/copies/1',
+      material: known.ok.material,
+    })
+    const at = { workspace: made.workspace, instance: copy }
+    expect(await w.instances.verify(ALICE, at)).toMatchObject({
+      kind: 'attachable',
+      directory: '/copies/1',
+      copiedFrom: ['/a'],
+    })
+    expect(await w.instances.verify(ALICE, made)).not.toHaveProperty('copiedFrom')
   })
 })

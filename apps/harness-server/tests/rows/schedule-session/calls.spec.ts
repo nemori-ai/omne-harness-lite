@@ -10,6 +10,7 @@ const standing = (stands: Work['stands'], change: Record<string, unknown> = {}) 
     stands,
     work: {
       run: { kind: 'none' },
+      pending: [],
       frozen: null,
       definition: { name: 'coding', adopted },
       ...change,
@@ -21,6 +22,7 @@ describe('where the work of a session stands, as a Job reads it', () => {
     expect(standing('running', { run: { kind: 'active', run: 'run-1' } })).toEqual({
       usable: true,
       quiet: false,
+      free: false,
       run: 'run-1',
       adopted: { name: 'coding', version: 'v7' },
     })
@@ -33,6 +35,15 @@ describe('where the work of a session stands, as a Job reads it', () => {
     ['archived', true, false],
   ] as const)('that is %s is quiet: %s, still takes work: %s', (stands, quiet, usable) => {
     expect(standing(stands)).toMatchObject({ quiet, usable })
+  })
+
+  it('is free when it is quiet and no input that opens a round waits in it', () => {
+    expect(standing('quiet')).toMatchObject({ free: true })
+    expect(standing('quiet', { pending: ['in-1'], quietInputs: ['in-1'] })).toMatchObject({
+      free: true,
+    })
+    expect(standing('quiet', { pending: ['in-1'] })).toMatchObject({ quiet: true, free: false })
+    expect(standing('waiting')).toMatchObject({ free: false })
   })
 
   it('takes no work once it is frozen, also while its last run goes on', () => {

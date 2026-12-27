@@ -25,6 +25,10 @@ const ARGS = {
     command: 'dispatch',
     params: { mode: 'delegate', agent: 'helper', instruction: 'w', effort: 'xhigh' },
   },
+  nameAlone: {
+    command: 'dispatch',
+    params: { mode: 'delegate', agent: 'helper', instruction: 'w', name: '运费' },
+  },
   shaped: {
     command: 'dispatch',
     params: { mode: 'delegate', agent: 'helper', instruction: 'w', shape: { type: 'string' } },
@@ -239,6 +243,36 @@ const REFUSED: readonly (readonly [Asked, string, string | undefined, string])[]
     'Agents message did not run: that session is archived and takes no message. Sending it again will not help.',
   ],
   [
+    'nameAlone',
+    'name-taken',
+    undefined,
+    'Agents dispatch did not run: one thing to correct. name: another of your works in a copy has it and is still open; name what this one does; you gave "运费".',
+  ],
+  [
+    'nameAlone',
+    'isolation-unsaid',
+    undefined,
+    'Agents dispatch did not run: one thing to correct. isolated: you have other work open in this place, so say which is meant: true, when it changes any file, also one that no other work touches: it does so in a copy of its own, and the system takes that into yours; false, when it changes no file, or must work on what the others have not finished.',
+  ],
+  [
+    'dispatch',
+    'copies-not-laid',
+    'no room left',
+    'Agents dispatch did not run: its copy could not be laid, and nothing was started: no room left. Sending it again will not help. Instead: dispatch the works one at a time, without isolated.',
+  ],
+  [
+    'dispatch',
+    'asks-a-person',
+    'Running the check of the project (pnpm test)',
+    'Agents dispatch did not run: nobody attends that session, so what a person would be asked there is refused, and what they allow for this session does not reach it: Running the check of the project (pnpm test). Sending it again will not help. Instead: do these works here yourself, one after another, where the person can be asked.',
+  ],
+  [
+    'dispatch',
+    'nothing-to-copy',
+    'this session has no workspace it may write',
+    'Agents dispatch did not run: this session has no workspace it may write. Sending it again will not help. Instead: leave isolated out.',
+  ],
+  [
     'message',
     'media-unreadable',
     'the reference names no medium that is ready',
@@ -423,6 +457,11 @@ describe('what the model reads of a dispatch that ended without a report', () =>
       }),
     ).toBe(
       `Agents dispatch: the dispatch ${ID} never started, because its session could not be made: archived. Nothing of the work was done.`,
+    )
+    expect(
+      await ended({ state: 'failed', failure: { cause: 'copies-not-laid', detail: 'no room' } }),
+    ).toBe(
+      `Agents dispatch: the dispatch ${ID} never started, because its copy could not be laid: no room. Nothing of the work was done.`,
     )
     expect(await ended({ state: 'withdrawn', stop: 'requested' })).toBe(
       `Agents dispatch: the dispatch ${ID} ended without a report: withdrawn. What it did until then stands, and its session ${SESSION} still exists. It was taken back: do not dispatch it again unless you are asked to.`,

@@ -22,6 +22,7 @@ export type KeptFiles = Readonly<{
   /** Over again until a last look finds nothing in the file but what is set aside, or the `known`. */
   keepAll(file: FileHandle, at: KeepAt): Promise<Accounted>
   discard(kept: FileKeptRef): Promise<void>
+  since(ms: number): Promise<readonly (FileKeptRef & KeptFile)[]>
   open(kept: FileKeptRef): Promise<Readonly<{ facts: KeptFile; content: FileHandle }> | undefined>
 }>
 
@@ -89,20 +90,20 @@ export function createKeptFiles(
 ): KeptFiles {
   const expired = (keptAtMs: number) => now() - keptAtMs >= limits.overwrittenKeepMs
 
+  function keptAtOf(id: string): number | undefined {
+    const [, keptAtMs] = NAMED.exec(id) ?? []
+    return keptAtMs === undefined || id.startsWith(PARTIAL) || expired(Number(keptAtMs))
+      ? undefined
+      : Number(keptAtMs)
+  }
+
   /** Two of the largest fit, so one file alone never stops the changes of the others. */
   const mostBytes = Math.max(1, Math.floor(limits.overwrittenRetainedBytes / 2))
 
   async function refusalFor(size: bigint): Promise<FileSetAsideRoom | undefined> {
     if (size > BigInt(mostBytes)) return { full: 'tooLargeToSetAside', mostBytes }
-    let names: string[]
-    try {
-      names = await readdir(directory)
-    } catch (error) {
-      if (errorCode(error) === 'ENOENT') return undefined
-      throw error
-    }
     const left: (readonly [keptAtMs: number, bytes: number])[] = []
-    for (const name of names) {
+    for (const name of await namesHere()) {
       const [, keptAtMs] = NAMED.exec(name) ?? []
       if (keptAtMs === undefined) continue
       if (expired(Number(keptAtMs)))
@@ -122,6 +123,15 @@ export function createKeptFiles(
     }
     return freesAtMs === undefined ? undefined : { full: 'setAside', freesAtMs }
   }
+
+  const namesHere = () =>
+    readdir(directory).catch(error => {
+      if (errorCode(error) === 'ENOENT') return []
+      throw error
+    })
+
+  const factsOf = async (id: string) =>
+    JSON.parse(await readFile(join(directory, id, FACTS), 'utf8')) as KeptFile
 
   async function copyOf(file: FileHandle, path: string) {
     await atRest(file)
@@ -170,12 +180,22 @@ export function createKeptFiles(
     refusalFor,
     keepAll,
     discard: ({ id }) => rm(join(directory, id), { recursive: true, force: true }),
+    async since(ms) {
+      const found: (FileKeptRef & KeptFile)[] = []
+      for (const id of await namesHere()) {
+        const keptAtMs = keptAtOf(id)
+        if (keptAtMs === undefined || keptAtMs < ms) continue
+        const facts = await factsOf(id).catch(error => {
+          if (errorCode(error) !== 'ENOENT') throw error
+        })
+        if (facts !== undefined) found.push({ id, ...facts })
+      }
+      return found.toSorted((one, other) => one.keptAtMs - other.keptAtMs)
+    },
     async open({ id }) {
-      const [, keptAtMs] = NAMED.exec(id) ?? []
-      if (keptAtMs === undefined || id.startsWith(PARTIAL) || expired(Number(keptAtMs)))
-        return undefined
+      if (keptAtOf(id) === undefined) return undefined
       try {
-        const facts = JSON.parse(await readFile(join(directory, id, FACTS), 'utf8')) as KeptFile
+        const facts = await factsOf(id)
         return { facts, content: await open(join(directory, id, CONTENT), 'r') }
       } catch (error) {
         if (errorCode(error) === 'ENOENT') return undefined

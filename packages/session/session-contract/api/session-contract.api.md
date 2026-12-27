@@ -3378,8 +3378,13 @@ export { touchedSince, type FileMark, type FileTouch, type SessionFileTouches, t
 ```ts
 import { type JsonValue } from '@omne-harness/json-text';
 import type { Adoption, DurableEvidence } from './identity.ts';
+import type { SessionOperationId } from './identity.ts';
 import type { ContextMaterial, InitializationResult } from './values.ts';
 export declare class InitializationInvalid extends Error {
+}
+export declare class OtherInitialAdoption extends Error {
+    readonly operation: SessionOperationId;
+    constructor(operation: SessionOperationId);
 }
 export declare function object(value: unknown, keys: readonly string[]): Record<string, unknown>;
 export declare function text(value: unknown): string;
@@ -5331,8 +5336,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:2a160197a2e5c839ee3ccf260f40769a2b393f599fd96c01b22ed9ebe701852a";
-export declare const SESSION_RELEASE_DIGEST = "sha256:2a160197a2e5c839ee3ccf260f40769a2b393f599fd96c01b22ed9ebe701852a";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:285b340f37e0d7a9803410e52fc404f79cd783beec2873292908d844c57f3b7c";
+export declare const SESSION_RELEASE_DIGEST = "sha256:285b340f37e0d7a9803410e52fc404f79cd783beec2873292908d844c57f3b7c";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

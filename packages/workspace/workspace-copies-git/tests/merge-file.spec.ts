@@ -1,12 +1,12 @@
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import type { CopyStore } from '@omne-harness/workspace-contract'
+import type { FileMerger } from '@omne-harness/workspace-contract'
 import { createGitCopies } from '@omne-harness/workspace-copies-git'
 import { mergedText, scratch, span, versions } from './scratch.ts'
 
 let place: Awaited<ReturnType<typeof scratch>>
-let copies: CopyStore
+let copies: FileMerger
 
 beforeAll(async () => {
   place = await scratch()

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { WaitOutcome } from '@omne-harness/dispatch'
-import { dispatchIdSchema, type DispatchId } from '@omne-harness/dispatch-contract'
+import { dispatchIdSchema, landingText, type DispatchId } from '@omne-harness/dispatch-contract'
 import type { JsonValue } from '@omne-harness/json-text'
 import { defineSchema, jsonSchemaDefinition } from '@omne-harness/schema-provider'
 import {
@@ -14,6 +14,7 @@ import {
 export const DISPATCH_TOOL_OWNER = '@omne-harness/dispatch-tool'
 /** The report text of an answer stays under this many bytes of JSON; the whole report is read from the dispatch. */
 export const REPORT_TEXT_ANSWER_BYTES = 400_000
+const CHANGES_TEXT_BYTES = 16_000
 
 export type ReportWaitRequest = Readonly<{ dispatch: DispatchId }>
 export type ReportWaitResponse = Readonly<{
@@ -25,6 +26,10 @@ export type ReportWaitResponse = Readonly<{
   expectation: string | null
   shaped: boolean
   interrupted: Readonly<{ by: string; done: readonly string[]; stopped: readonly string[] }> | null
+  copies: Readonly<{
+    changes: string | null
+    without: readonly Readonly<{ name: string; reason: string }>[]
+  }> | null
 }>
 
 const string = { type: 'string' } as const
@@ -58,6 +63,12 @@ const responseDocument = closed({
       stopped: { type: 'array', items: string },
     }),
   ),
+  copies: orNull(
+    closed({
+      changes: orNull(string),
+      without: { type: 'array', items: closed({ name: string, reason: string }) },
+    }),
+  ),
 })
 
 const sha256 = (text: string): string => `sha256:${createHash('sha256').update(text).digest('hex')}`
@@ -85,9 +96,9 @@ const defined = defineToolWaitContract<ReportWaitResponse, 'ask'>({
   adoption: describedAdoption({
     owner: DISPATCH_TOOL_OWNER,
     name: 'report-wait',
-    revision: '3',
+    revision: '4',
     changes:
-      'A tool waits for the outcome of one dispatch: its report, its failure or its withdrawal. The answer says whether the report was held to a declared shape, and for an interrupted workflow who stopped it and which nodes finished and which were stopped.',
+      'A tool waits for the outcome of one dispatch: its report, its failure or its withdrawal. The answer says whether the report was held to a declared shape, and for an interrupted workflow who stopped it and which nodes finished and which were stopped; for work in copies of its own, what became of the changes and what it went without.',
   }),
   expiry: 'forbidden',
   // A dispatching call waits for its report from the background: nobody answers it but the dispatch.
@@ -157,6 +168,19 @@ function interruptedOf({ interrupted }: WaitOutcome): JsonValue {
   return object({ by: text(by), done: names(nodes.done), stopped: names(nodes.stopped) })
 }
 
+function copiesOf({ isolation, landing }: WaitOutcome): JsonValue {
+  if (isolation === null) return NULL
+  return object({
+    changes: landing === null ? NULL : text(fitted(landingText(landing), CHANGES_TEXT_BYTES)),
+    without: {
+      kind: 'array',
+      items: isolation.without.map(({ name, reason }) =>
+        object({ name: text(name), reason: text(reason) }),
+      ),
+    },
+  })
+}
+
 /** The answer of the wait: the outcome as the dispatch keeps it, with a long report cut and marked. */
 export function reportWaitAnswer(outcome: WaitOutcome): JsonValue {
   const { failure } = outcome
@@ -172,5 +196,6 @@ export function reportWaitAnswer(outcome: WaitOutcome): JsonValue {
     expectation: outcome.expectation === null ? NULL : text(outcome.expectation),
     shaped: { kind: 'boolean', value: outcome.shape !== null },
     interrupted: interruptedOf(outcome),
+    copies: copiesOf(outcome),
   })
 }

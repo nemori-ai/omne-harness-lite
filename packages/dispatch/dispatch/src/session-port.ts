@@ -33,6 +33,8 @@ export type SessionToCreate = Readonly<{
     | 'place'
     | 'loop'
     | 'model'
+    | 'name'
+    | 'isolation'
   >
   permission: string
 }>
@@ -46,11 +48,13 @@ export type PlaceAnswer =
   | Readonly<{ kind: 'usable'; place: string }>
   | Readonly<{ kind: 'unusable'; detail: string }>
 
-/** Where the run an input started is now. `absent`: the session has no such input. */
+/** Where the run an input started is now. `absent`: the session has no such input. `between`: the last run of its work completed, and something can open another by itself. */
 export type InputFate =
   | Readonly<{ kind: 'absent' | 'waiting' | 'running' }>
+  | Readonly<{ kind: 'between' }>
   | Readonly<{ kind: 'ended'; reply: string }>
-  | Readonly<{ kind: 'failed' | 'cancelled'; detail: string }>
+  | Readonly<{ kind: 'failed'; detail: string }>
+  | Readonly<{ kind: 'cancelled'; detail: string }>
 
 export type InputToSend = Readonly<{
   to: SessionRef

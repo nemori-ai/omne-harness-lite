@@ -603,6 +603,8 @@ export function operatorLayer(options: {
         config: {
           node: 'local',
           mergeDirectory: join(options.storageRoot, 'workspace-merges'),
+          checkpointsDirectory: join(options.storageRoot, 'workspace-checkpoints'),
+          copiesDirectory: join(options.storageRoot, 'workspace-copies'),
           sentParts: { heldBytes: 64 * 1024 * 1024, keepMs: 600_000 },
         },
       },

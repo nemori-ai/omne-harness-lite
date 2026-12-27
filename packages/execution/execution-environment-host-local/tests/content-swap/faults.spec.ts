@@ -294,12 +294,11 @@ it('gives a file that the disk cannot read its name again only where it stood th
   await filesOf(b, { diagnose: each => void told.push(each) }).list(await at(b.dir))
   expect(await readFile(path, 'utf8')).toBe(sideNames('note.md').held)
   const found = (await readdir(b.dir)).filter(name => name !== 'note.md')
-  expect(await Promise.all(found.map(name => readFile(join(b.dir, name), 'utf8')))).toEqual(
-    expect.arrayContaining([sideNames('new.md').staged, long.held]),
-  )
-  expect(found).toHaveLength(2)
+  expect(await Promise.all(found.map(name => readFile(join(b.dir, name), 'utf8')))).toEqual([
+    long.held,
+  ])
   expect(found.every(name => name.includes('.omne-found-'))).toBe(true)
-  expect(told.map(({ kind }) => kind)).toEqual(['leftoverFound', 'leftoverFound'])
+  expect(told.map(({ kind }) => kind)).toEqual(['leftoverFound'])
 })
 
 it('refuses a change beside a file that can be neither read nor put elsewhere', async () => {

@@ -1,11 +1,13 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import type { DrbId, DrbServices } from '@omne-harness/drb-contract'
 import { drbKey } from '@omne-harness/drb-cordis-contract/cordis'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import { drbTenantOf } from '../../src/rows/drb-session/targets.ts'
 import { savedTenant } from '../r9/support.ts'
 import { cliOk, type Acting } from './planned-model.ts'
-import type { ReleaseTree } from './release-tree.ts'
+import { sqliteFiles, type ReleaseTree } from './release-tree.ts'
 
 export type RegisteredWorkspace = Readonly<{
   workspace: string
@@ -31,6 +33,65 @@ export async function registeredProject(
     directory,
     at: ['--workspace', workspace, '--instance', instance],
   }
+}
+
+let laid = 0
+
+/** A copy of an instance as the workspace store has one once it is built, at a directory of this name under `base` that holds what the source holds. It is written into the database of the tree. */
+export function laidCopy(
+  tree: ReleaseTree,
+  base: string,
+  name: string,
+  source: RegisteredWorkspace,
+): RegisteredWorkspace {
+  laid += 1
+  const directory = join(base, name)
+  cpSync(source.directory, directory, { recursive: true })
+  const { dev, ino } = statSync(directory, { bigint: true })
+  const tenant = tenantCodec.encode(tree.registrar().tenant)
+  if (!tenant.ok) throw new Error('the registrar has no tenant text')
+  const { workspace } = source
+  const copy = `wsi_${String(laid).padStart(26, '0')}`
+  const start = '0'.repeat(40)
+  const material = { scope: { root: directory }, rootIdentity: `${dev}:${ino}` }
+  const db = databaseWith(tree.storageRoot, 'ws_copies')
+  db.exec('BEGIN IMMEDIATE')
+  db.prepare(
+    'INSERT INTO ws_instances (instance, workspace, node, occupancy, address, material, active) SELECT ?, workspace, node, ?, ?, ?, 1 FROM ws_instances WHERE instance = ?',
+  ).run(copy, directory, directory, JSON.stringify(material), source.instance)
+  db.prepare(
+    'INSERT INTO ws_copies (copy, workspace, tenant, line, source, start, base, name, branch, directory, state, is_open, why, last, changed_ms, is_cleared, laid_as) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 1, NULL, NULL, 1, 0, ?)',
+  ).run(
+    copy,
+    workspace,
+    tenant.value,
+    `line-${copy}`,
+    source.instance,
+    start,
+    start,
+    name,
+    directory,
+    '{"kind":"open"}',
+    'plain',
+  )
+  db.exec('COMMIT')
+  db.close()
+  return {
+    workspace,
+    instance: copy,
+    directory,
+    at: ['--workspace', workspace, '--instance', copy],
+  }
+}
+
+/** The database under a storage root that has this table. */
+function databaseWith(storageRoot: string, table: string): DatabaseSync {
+  for (const file of sqliteFiles(storageRoot)) {
+    const db = new DatabaseSync(file, { timeout: 5_000 })
+    if (db.prepare('SELECT 1 FROM sqlite_master WHERE name = ?').get(table) !== undefined) return db
+    db.close()
+  }
+  throw new Error(`no database has ${table}`)
 }
 
 const person = { kind: 'person', principal: 'registrar' } as const

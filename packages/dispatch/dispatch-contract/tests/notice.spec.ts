@@ -4,43 +4,9 @@ import {
   noticeDue,
   settleNotice,
   transition,
-  type Dispatch,
   type DispatchEvent,
-  type DispatchId,
-  type DispatchState,
-  type Instant,
-  type SessionRef,
-  type TenantId,
 } from '@omne-harness/dispatch-contract'
-
-const T0 = '2026-11-20T00:00:00.000Z' as Instant
-const T1 = '2026-11-20T00:00:01.000Z' as Instant
-
-const dispatchIn = (state: DispatchState): Dispatch => ({
-  id: `dsp_${'a'.repeat(64)}` as DispatchId,
-  tenant: 'tenant-1' as TenantId,
-  dispatcher: 'session-parent' as SessionRef,
-  call: 'call-1',
-  mode: state === 'handed-off' ? 'handoff' : 'delegate',
-  agent: 'helper',
-  instruction: 'look into it',
-  expectation: null,
-  shape: null,
-  context: null,
-  place: null,
-  session: 'session-child' as SessionRef,
-  state,
-  report: state === 'reported' ? { text: 'the report', origin: 'report' } : null,
-  failure: state === 'failed' ? { cause: 'run-failed', detail: 'refused' } : null,
-  stop: null,
-  delivery: null,
-  notice: null,
-  loop: null,
-  model: null,
-  interrupted: null,
-  acceptedAt: T0,
-  changedAt: T0,
-})
+import { AT, dispatchIn } from './cells.ts'
 
 const EVENTS: readonly DispatchEvent[] = [
   { kind: 'session-created' },
@@ -58,7 +24,7 @@ it('owes an event exactly on the steps that make a dispatch report or fail', () 
   for (const event of EVENTS) {
     const row: Record<string, string | null> = {}
     for (const state of DISPATCH_STATES) {
-      const result = transition(dispatchIn(state), event, T1)
+      const result = transition(dispatchIn(state), event, AT)
       row[state] = result.kind === 'changed' ? result.next.notice : '-'
     }
     table[event.kind] = row

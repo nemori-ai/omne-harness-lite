@@ -40,9 +40,14 @@ export const tenantOf = (name: string) => `tenant-${name}` as TenantId
 export const sessionNamed = (name: string) => `session-${name}` as SessionRef
 
 /** A clock a test moves by hand. Every reading is one millisecond later than the one before. */
-export function fakeClock(start = Date.parse('2026-11-20T00:00:00.000Z')): Clock {
+export function fakeClock(
+  start = Date.parse('2026-11-20T00:00:00.000Z'),
+): Clock & Readonly<{ advance(ms: number): void }> {
   let now = start
-  return { now: () => new Date(now++).toISOString() as Instant }
+  return {
+    now: () => new Date(now++).toISOString() as Instant,
+    advance: ms => void (now += ms),
+  }
 }
 
 export type FakeAuthority = DispatchAuthority &
@@ -78,6 +83,7 @@ export type FakeSessions = DispatchSessions &
     cancelled: readonly SessionRef[]
     /** The next creation answers this instead of creating. `unknown-created` creates and answers unknown. */
     createNext(answer: 'failed' | 'unknown' | 'unknown-created'): void
+    holdCreations(): () => number
     /** The next send answers this; `unknown-sent` also puts the input in the session. `readable(false, only)` fails one kind of read. */
     sendNext(answer: 'unknown' | 'unknown-sent' | 'refused'): void
     counts(): Readonly<{ sends: number }>
@@ -99,6 +105,7 @@ export function fakeSessions(): FakeSessions {
   const sent: Sent[] = []
   const cancelled: SessionRef[] = []
   let nextCreate: 'failed' | 'unknown' | 'unknown-created' | null = null
+  let hold: (() => Promise<void>) | null = null
   let nextSend: 'unknown' | 'unknown-sent' | 'refused' | null = null
   const counted = { sends: 0 }
   let cancelAnswer: CancelAnswer = { kind: 'stopped', nodes: { done: [], stopped: [] } }
@@ -166,7 +173,18 @@ export function fakeSessions(): FakeSessions {
         'places',
         places.get(key(tenant, session)) ?? { kind: 'usable', place: `place-of-${session}` },
       ),
+    holdCreations() {
+      const held = Promise.withResolvers<void>()
+      let asked = 0
+      hold = () => ((asked += 1), held.promise)
+      return () => {
+        hold = null
+        held.resolve()
+        return asked
+      }
+    },
     async create(tenant, creation): Promise<CreateAnswer> {
+      await hold?.()
       const answer = nextCreate
       nextCreate = null
       if (answer === 'failed') return { kind: 'failed', detail: 'the session could not be created' }

@@ -546,6 +546,11 @@
       "config": {}
     },
     {
+      "id": "workspace-copies",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "canvas",
       "plugin": "stubPlugin",
       "config": {}

@@ -1,6 +1,7 @@
 import {
   decide,
   govern,
+  reason,
   standingOf,
   type RelationOperation,
 } from '@omne-harness/workspace-contract'
@@ -43,6 +44,8 @@ export function destroyWorkspace(txn: WorkspaceTxn, command: DestroyCommand): De
     const { workspace, tenant } = command
     const caller = standingOf(txn.relation(workspace, tenant))
     if (decide(caller, 'destroy') !== 'allow') return { kind: 'not-permitted' }
+    if (txn.openCopiesIn(workspace) > 0)
+      return { kind: 'not-performed', reason: reason('copies-open') }
     txn.bumpSources(workspace)
     txn.endRelations(workspace)
     txn.dissociateInstances(workspace)

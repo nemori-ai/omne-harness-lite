@@ -157,8 +157,13 @@ describe('an unknown definition produces no business write', () => {
       'entryContract',
     ],
     [
-      'explicit modes',
-      createCommand('alpha', { modes: { kind: 'explicit', value: modesOf('auto-drive') } }),
+      'environment of explicit modes',
+      createCommand('alpha', {
+        modes: {
+          kind: 'explicit',
+          value: { ...modesOf(), environment: adoptionOf('x', 'environment') },
+        },
+      }),
       'modes',
     ],
     [
@@ -173,6 +178,14 @@ describe('an unknown definition produces no business write', () => {
       consumers(services).create(command),
     )
     expect(failureOf(value)).toMatchObject({ kind: 'invalid', field })
+  })
+
+  test('a creation for a session whose person changed how it asks is accepted with what that one has', async () => {
+    const value = { ...modesOf('auto-drive'), permission: 'auto_permission' } as const
+    const { value: made } = await withLiveTree(deployed(), services =>
+      consumers(services).create(createCommand('alpha', { modes: { kind: 'explicit', value } })),
+    )
+    expect(made).toMatchObject({ ok: {} })
   })
 
   test('a creation that names the modes adoption of its entry is accepted', async () => {
