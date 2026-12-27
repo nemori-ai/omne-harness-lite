@@ -51,6 +51,7 @@ export function acceptedDispatch(number: number, change: Partial<Dispatch> = {})
     loop: null,
     model: null,
     interrupted: null,
+    callId: null,
     acceptedAt: at(number),
     changedAt: at(number),
     ...change,

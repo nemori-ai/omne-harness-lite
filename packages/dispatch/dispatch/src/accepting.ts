@@ -326,6 +326,7 @@ function candidate(
     tenant: ctx.tenant,
     dispatcher: ctx.session,
     call: request.call,
+    callId: ctx.callId ?? null,
     mode: request.mode,
     agent,
     name: request.mode === 'workflow' ? null : (request.name ?? null),
