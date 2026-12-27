@@ -12,6 +12,7 @@ import {
   RENAMED_HALF,
   REMOVED_HALF,
   RESPELLED,
+  RESPELLED_HALF,
   SET_APART,
   TWICE_IN_ONE,
   TWO_BREAK,
@@ -135,6 +136,12 @@ const ENDINGS: Readonly<Record<string, (world: World) => boolean>> = {
   }) => cannot === 1 && log.length === 3 && log[1]?.of === 0 && log[2]?.of === null && src.p !== '',
   'removed after all, for it was brought in again': ({ log, src, cannot }) =>
     cannot === 1 && log.length === 4 && log[2]?.of === 1 && src.p === '',
+  'has its first spelling again, once half of the other was taken out': ({
+    log,
+    src,
+    cannot,
+    doing,
+  }) => cannot === 1 && doing === null && log[1]?.of === 0 && src.p.includes('m1') && src.q === '',
 }
 
 describe('no order of landing, writing between, stopping and undoing loses anything', () => {
@@ -155,7 +162,8 @@ describe('no order of landing, writing between, stopping and undoing loses anyth
     ['RENAMED_HALF', RENAMED_HALF, [16, 17]],
     ['REMOVED_HALF', REMOVED_HALF, [16, 17]],
     ['RESPELLED', RESPELLED, [3, 9]],
-  ] as const)('%s', { timeout: 30_000 }, (_name, plan, endings) => {
+    ['RESPELLED_HALF', RESPELLED_HALF, [18]],
+  ] as const)('%s', { timeout: 120_000 }, (_name, plan, endings) => {
     const { states, broken, way } = everyOrder(plan)
     expect({ broken, way }).toEqual({ broken: null, way: [] })
     const reached = Object.entries(ENDINGS).filter((_, at) => endings.some(each => each === at))
@@ -191,9 +199,10 @@ describe('each part of the design is needed', () => {
     ['removedAfterAll', 'the source lost an edit'],
     ['removedAgainBlindly', 'the source lost an edit'],
     ['respelledLate', 'the source lost an edit'],
+    ['respellingUnsaid', 'a name came and that is not on record'],
     ['waitsForNone', 'the source lost an edit'],
     ['blindAfterStop', 'what was set aside is forgotten'],
-  ] as const)('%s: %s', { timeout: 30_000 }, (name, what) => {
+  ] as const)('%s: %s', { timeout: 120_000 }, (name, what) => {
     expect(everyOrder(BROKEN[name]).broken).toBe(what)
   })
 })

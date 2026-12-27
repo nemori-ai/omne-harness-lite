@@ -107,6 +107,7 @@
 | `copy-landing-renamed-half.tla.ts`   | 改名合到一半写不进了：新处写上了，旧处还没删；然后退回，人在新名字上另写，再合一次 | 旧处留着，人写的字没丢                                                      |
 | `copy-landing-removed-half.tla.ts`   | 删一个文件的合入停在删之前；退回、再要回来，人在那个文件里写，再合                 | 退回了的，那个文件不会因为它少；再要回来的照旧删，人写过的不删              |
 | `copy-landing-respelled.tla.ts`      | 同上，盘把两个名字当成一个（只改大小写）                                           | 同上：先只改名，再写内容                                                    |
+| `copy-landing-respelled-half.tla.ts` | 同上，名字先改好了，新内容写不进，停在一半；再退回                                 | 新名字在记录里，退得回原来的写法                                            |
 | `copy-landing-set-apart.tla.ts`      | 写进源的那一瞬有人也写，之后同一处又写了一次，三方合不到一起；停                   | 先把没进文件的那几句说给 agent，再放开手里的那一份                          |
 | `copy-landing-raced-by-two.tla.ts`   | 写进源的那一瞬有两个人各写了一次；停                                               | 两份另存都合回来，或都说给 agent                                            |
 | `copy-landing-half-taken.tla.ts`     | 源里新来的取进副本取到一半，源所在的盘不见了，合入到此为止；退回、再要回来         | 取了一半的记录跟着副本走，下一次接着取；已经拿掉的不会当成 agent 删的合进源 |
@@ -124,6 +125,7 @@
 | `bad-landing-removed-again-blindly`  | 再要回来时不看那个文件动过没有就删                 | 人在退回之后写的跟着没了                                                                   |
 | `bad-landing-new-name-taken-for-old` | 只看新名字那里有没有文件，不看那次合入退回了没有   | 人在新名字上另写了一份，旧处照样被删                                                       |
 | `bad-landing-respelled-late`         | 只改大小写的也先删再写                             | 同上                                                                                       |
+| `bad-landing-respelling-unsaid`      | 名字改了、内容没写进时，只记旧名字没了             | 盘上是新名字，记录里没有，退回时旧名字被它占着，永远退不掉                                 |
 | `bad-landing-let-go-first`           | 先放开手里那一份，再说给 agent                     | 停在中间，人写的那几句没有人知道                                                           |
 | `bad-landing-other-aside-forgotten`  | 同一瞬两个人写的，只留一份                         | 另一个人写的那几句没有人知道                                                               |
 | `bad-landing-half-forgotten-in-copy` | 合入收场时连同取了一半的记录一起丢掉               | 副本里少的被当成 agent 删的，合进源                                                        |

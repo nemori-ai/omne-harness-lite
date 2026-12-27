@@ -583,6 +583,10 @@ export function landingModel(plan: Plan) {
     const after = new Map(
       rules.rounds(doing.work).flatMap(round => round.map(file => [file.path, text(file.after)])),
     )
+    const isUnsaid = ({ path, people }: LandingWork['files'][number]) =>
+      people === null && !after.has(path) && world.src[sayPath(path)].includes('m1')
+    if (doing.work.files.some(isUnsaid))
+      return breaks(world, 'a name came and that is not on record')
     const base = trees(at => after.get(pathOf(at)) ?? world.base[who][at])
     const { removalLeft: left } = world
     const isToGo =
