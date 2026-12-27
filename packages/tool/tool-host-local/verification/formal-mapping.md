@@ -49,29 +49,29 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 
 模型 [DeliveryBackoff.tla](models/DeliveryBackoff.tla)。退避状态只在内存里，模型不含进程重启，假设 `now()` 不后退。模型的 `End` 在转移的那一刻释放表项；源码在 worker 下一次观察到离开时释放，延迟至多一个重试间隔。
 
-| 编号 | 性质                                   | 守的规则                                                                         | 代码位置与守卫                                                                                                                                                                                        |
-| ---- | -------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q1   | `PushesPaced`                          | 连续第 k 次没有保存的推送不早于前 k−1 次等待之和，不论接收方答的是什么           | [delivery-pacing.ts](../src/delivery-pacing.ts) 的 `pace` 与 `away`；`tests/delivery/backoff-bound.spec.ts`、`tests/delivery/unavailable-receiver.spec.ts`、`tests/delivery/receiver-failure.spec.ts` |
-| Q2   | `DelayCapped`                          | 等待不超过 `maxMs`                                                               | `pace`：`delay = last ? min(2·last, maxMs) : initialMs`                                                                                                                                               |
-| Q3   | `OwedUntilSaved`                       | unavailable 与确定失败都不结束交付责任                                           | `push` 只在保存后 `settled` 并 `state.save`                                                                                                                                                           |
-| Q5   | `WarnPerPacedPush`                     | 每次答 unavailable 的推送写一条具名 warn，带下一次的等待                         | `unavailable` 里的 `input.say`                                                                                                                                                                        |
-| Q6   | `WarnPerDefiniteFailure`               | 每次确定失败（denied、invalid、异常）写一条具名 warn，带下一次的等待，交付仍待推 | `failed`；`push` 与 `receiverOf` 的 `try`；`tests/delivery/receiver-failure.spec.ts`                                                                                                                  |
-| Q7   | `TableFollowsDelivery`、`TableBounded` | 只有仍待推的交付有表项，表的大小不超过在途交付数                                 | `unpaceCall`（撤权）、`retainPaced`（run 结束）、`release`（执行器放弃）、`paced.clear()`（关闭）；`tests/delivery/receiver-failure.spec.ts`、`tests/executor-retirement.spec.ts`                     |
-| L    | 无（只有守卫）                         | 等待结束后的驱动一定推送                                                         | `tests/delivery/backoff-bound.spec.ts`                                                                                                                                                                |
+| 编号 | 性质                                   | 守的规则                                                         | 代码位置与守卫                                                                                                                                                                    |
+| ---- | -------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1 | `PushesPaced` | 连续第 k 次没有保存的推送不早于前 k−1 次等待之和，不论接收方答的是什么 | [delivery-pacing.ts](../src/delivery-pacing.ts) 的 `pace` 与 `away`；`tests/delivery/backoff-bound.spec.ts`、`tests/delivery/unavailable-receiver.spec.ts`、`tests/delivery/receiver-failure.spec.ts` |
+| Q2   | `DelayCapped`                          | 等待不超过 `maxMs`                                               | `pace`：`delay = last ? min(2·last, maxMs) : initialMs`                                                                                                                           |
+| Q3 | `OwedUntilSaved` | unavailable 与确定失败都不结束交付责任 | `push` 只在保存后 `settled` 并 `state.save` |
+| Q5 | `WarnPerPacedPush` | 每次答 unavailable 的推送写一条具名 warn，带下一次的等待 | `unavailable` 里的 `input.say` |
+| Q6 | `WarnPerDefiniteFailure` | 每次确定失败（denied、invalid、异常）写一条具名 warn，带下一次的等待，交付仍待推 | `failed`；`push` 与 `receiverOf` 的 `try`；`tests/delivery/receiver-failure.spec.ts` |
+| Q7   | `TableFollowsDelivery`、`TableBounded` | 只有仍待推的交付有表项，表的大小不超过在途交付数                 | `unpaceCall`（撤权）、`retainPaced`（run 结束）、`release`（执行器放弃）、`paced.clear()`（关闭）；`tests/delivery/receiver-failure.spec.ts`、`tests/executor-retirement.spec.ts` |
+| L    | 无（只有守卫）                         | 等待结束后的驱动一定推送                                         | `tests/delivery/backoff-bound.spec.ts`                                                                                                                                            |
 
-| 配置                                             | 种类 | 预期                                                                  |
-| ------------------------------------------------ | ---- | --------------------------------------------------------------------- |
-| `DeliveryBackoff.cfg`                            | 正控 | 全部不变式成立（一个交付）                                            |
-| `DeliveryBackoff-table.cfg`                      | 正控 | 全部不变式成立，含 `TableFollowsDelivery`、`TableBounded`（两个交付） |
-| `DeliveryBackoff-unsafe-hot-loop.cfg`            | 负控 | 违反 `PushesPaced`（推送从不等）                                      |
-| `DeliveryBackoff-unsafe-no-cap.cfg`              | 负控 | 违反 `DelayCapped`                                                    |
-| `DeliveryBackoff-unsafe-hot-loop-on-failure.cfg` | 负控 | 违反 `PushesPaced`（确定失败之后不等，下一轮驱动立刻再推）            |
-| `DeliveryBackoff-unsafe-drop.cfg`                | 负控 | 违反 `OwedUntilSaved`                                                 |
-| `DeliveryBackoff-unsafe-drop-on-failure.cfg`     | 负控 | 违反 `OwedUntilSaved`（确定失败结束了交付）                           |
-| `DeliveryBackoff-unsafe-silent.cfg`              | 负控 | 违反 `WarnPerPacedPush`                                               |
-| `DeliveryBackoff-unsafe-silent-failure.cfg`      | 负控 | 违反 `WarnPerDefiniteFailure`                                         |
-| `DeliveryBackoff-unsafe-keep-on-end.cfg`         | 负控 | 违反 `TableBounded`                                                   |
-| `DeliveryBackoff-unsafe-keep-on-end-entry.cfg`   | 负控 | 违反 `TableFollowsDelivery`                                           |
+| 配置                                           | 种类 | 预期                                                                  |
+| ---------------------------------------------- | ---- | --------------------------------------------------------------------- |
+| `DeliveryBackoff.cfg`                          | 正控 | 全部不变式成立（一个交付）                                            |
+| `DeliveryBackoff-table.cfg`                    | 正控 | 全部不变式成立，含 `TableFollowsDelivery`、`TableBounded`（两个交付） |
+| `DeliveryBackoff-unsafe-hot-loop.cfg` | 负控 | 违反 `PushesPaced`（推送从不等） |
+| `DeliveryBackoff-unsafe-no-cap.cfg`            | 负控 | 违反 `DelayCapped`                                                    |
+| `DeliveryBackoff-unsafe-hot-loop-on-failure.cfg` | 负控 | 违反 `PushesPaced`（确定失败之后不等，下一轮驱动立刻再推） |
+| `DeliveryBackoff-unsafe-drop.cfg`              | 负控 | 违反 `OwedUntilSaved`                                                 |
+| `DeliveryBackoff-unsafe-drop-on-failure.cfg`   | 负控 | 违反 `OwedUntilSaved`（确定失败结束了交付）                           |
+| `DeliveryBackoff-unsafe-silent.cfg`            | 负控 | 违反 `WarnPerPacedPush`                                               |
+| `DeliveryBackoff-unsafe-silent-failure.cfg`    | 负控 | 违反 `WarnPerDefiniteFailure`                                         |
+| `DeliveryBackoff-unsafe-keep-on-end.cfg`       | 负控 | 违反 `TableBounded`                                                   |
+| `DeliveryBackoff-unsafe-keep-on-end-entry.cfg` | 负控 | 违反 `TableFollowsDelivery`                                           |
 
 ## DormantCalls
 
@@ -173,41 +173,41 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 
 模型 [Telling.tla](models/roots/Telling.tla)：一次调用改了什么，怎样到每个实例的改动记录与会话。它有两个结果版本（停下时先出的一版、真正收场的一版）、断电一次、停用租户、实例换掉、改动记录的拥有者时有时无。`truth` 是真的发生过什么，`touches` 是结果里写着的，`owed` 是账本里的 `file-changes` 待办，`told` 是宿主内存里已告诉到的，`recs`、`ids`、`gaps` 是工作区那边的记录、标识与空位。
 
-| 性质                         | 守的规则                                                                                                                                               | 代码位置与守卫                                                                                                                                                                                                                                                                             |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Remembered`                 | 执行的结局一落账，改过的每个文件就记上了、占了空位，或账本里还欠着                                                                                     | [ledger-file-changes.ts](../../tool/src/ledger-file-changes.ts) 的 `owedFileChanges`，收场（[ledger-settlement.ts](../../tool/src/ledger-settlement.ts)）与丢失（[ledger-lost.ts](../../tool/src/ledger-lost.ts) 的两条路）在同一次提交里写；`tool` 的 `tests/ledger-file-changes.spec.ts` |
-| `RightOwner`、`Exactly`      | 一个文件记在它所在的实例名下，看见而且放得下的照原样记                                                                                                 | `tool-contract` 的 `ownerOf`；[file-touches.ts](../src/file-touches.ts)；`tests/environment-adapter/file-touches.spec.ts`                                                                                                                                                                  |
-| `Once`                       | 再告诉一次，认回的是同一条                                                                                                                             | 标识带调用与实例：`apps/harness-server/src/rows/workspace/tool-changes.ts`；`apps/harness-server/tests/rows/workspace/tool-changes.spec.ts`                                                                                                                                                |
-| `FewGaps`、`NoGapForNothing` | 没有改动就没有空位。模型里只有一个进程在还，空位只在它断过时多占一个；几个进程同时还同一笔，或告诉到了而答复未知时，也会多占，多占的只让读的人多比一次 | [change-telling.ts](../src/change-telling.ts) 记着已经告诉到的那几样；`tests/change-telling.spec.ts`                                                                                                                                                                                       |
-| `SessionKnows`               | 会话收到的是整列                                                                                                                                       | `session-adapters` 的 `sessionFileTouches`，一个事实带一列                                                                                                                                                                                                                                 |
-| `NobodyWaits`                | 推结果从不等改动记录；只剩这笔待办的调用不占执行器的名额，别的调用也不等它                                                                             | [runtime-executor.ts](../src/runtime-executor.ts) 的退役与扫描、[call-dormancy.ts](../src/call-dormancy.ts) 的 `hasPendingTask`；`tests/runtime-composition/file-changes.spec.ts`                                                                                                          |
-| `PaidAtLast`                 | 欠着的，拥有者在就最终还清，不看那个租户的资格                                                                                                         | `change-telling.ts` 的退避与 [recovery-scans.ts](../src/recovery-scans.ts)；同一用例文件；`apps/harness-server/tests/rows/workspace-access/changes-owed-release.spec.ts`                                                                                                                   |
+| 性质 | 守的规则 | 代码位置与守卫 |
+| --- | --- | --- |
+| `Remembered` | 执行的结局一落账，改过的每个文件就记上了、占了空位，或账本里还欠着 | [ledger-file-changes.ts](../../tool/src/ledger-file-changes.ts) 的 `owedFileChanges`，收场（[ledger-settlement.ts](../../tool/src/ledger-settlement.ts)）与丢失（[ledger-lost.ts](../../tool/src/ledger-lost.ts) 的两条路）在同一次提交里写；`tool` 的 `tests/ledger-file-changes.spec.ts` |
+| `RightOwner`、`Exactly` | 一个文件记在它所在的实例名下，看见而且放得下的照原样记 | `tool-contract` 的 `ownerOf`；[file-touches.ts](../src/file-touches.ts)；`tests/environment-adapter/file-touches.spec.ts` |
+| `Once` | 再告诉一次，认回的是同一条 | 标识带调用与实例：`apps/harness-server/src/rows/workspace/tool-changes.ts`；`apps/harness-server/tests/rows/workspace/tool-changes.spec.ts` |
+| `FewGaps`、`NoGapForNothing` | 没有改动就没有空位。模型里只有一个进程在还，空位只在它断过时多占一个；几个进程同时还同一笔，或告诉到了而答复未知时，也会多占，多占的只让读的人多比一次 | [change-telling.ts](../src/change-telling.ts) 记着已经告诉到的那几样；`tests/change-telling.spec.ts` |
+| `SessionKnows` | 会话收到的是整列 | `session-adapters` 的 `sessionFileTouches`，一个事实带一列 |
+| `NobodyWaits` | 推结果从不等改动记录；只剩这笔待办的调用不占执行器的名额，别的调用也不等它 | [runtime-executor.ts](../src/runtime-executor.ts) 的退役与扫描、[call-dormancy.ts](../src/call-dormancy.ts) 的 `hasPendingTask`；`tests/runtime-composition/file-changes.spec.ts` |
+| `PaidAtLast` | 欠着的，拥有者在就最终还清，不看那个租户的资格 | `change-telling.ts` 的退避与 [recovery-scans.ts](../src/recovery-scans.ts)；同一用例文件；`apps/harness-server/tests/rows/workspace-access/changes-owed-release.spec.ts` |
 
 模型里 `PaidAtLast` 的配置不含断电；断电之后由启动扫描捡到，靠用例验。执行还没落账而租户已停用的，正在写的与断电在写到一半的都算：账本要等租户恢复才收得下结局，模型不要求它在那之前有着落。
 
-| 配置                                                 | 种类 | 预期                                              |
-| ---------------------------------------------------- | ---- | ------------------------------------------------- |
-| `Telling.cfg`                                        | 正控 | 除 `PaidAtLast` 之外的性质都成立                  |
-| `Telling-pays.cfg`                                   | 正控 | `PaidAtLast` 成立                                 |
-| `Telling-unsafe-outermost.cfg`                       | 负控 | 归给最外层的实例，违反 `RightOwner`               |
-| `Telling-unsafe-owner-by-attached.cfg`               | 负控 | 按挂着的目录而不按实例的根归属，违反 `Remembered` |
-| `Telling-unsafe-drop-unsure.cfg`                     | 负控 | 说不准的写不留痕，违反 `Remembered`               |
-| `Telling-unsafe-cannot-place-means-none.cfg`         | 负控 | 定不下来在哪就当不在哪个里，违反 `Remembered`     |
-| `Telling-unsafe-gap-at-first.cfg`                    | 负控 | 停下时就占空位，违反 `Remembered`                 |
-| `Telling-unsafe-no-word-after-a-stop.cfg`            | 负控 | 停过的调用丢了就不再写待办，违反 `Remembered`     |
-| `Telling-unsafe-forget-lost.cfg`                     | 负控 | 执行丢了不写待办，违反 `Remembered`               |
-| `Telling-unsafe-tell-from-memory.cfg`                | 负控 | 落账前从内存说一次，违反 `Remembered`             |
-| `Telling-unsafe-old-name-only.cfg`                   | 负控 | 实例换了只记在旧名下，违反 `Remembered`           |
-| `Telling-unsafe-one-id.cfg`                          | 负控 | 标识不带实例，违反 `Exactly`                      |
-| `Telling-unsafe-no-id.cfg`                           | 负控 | 不按标识认回，违反 `Once`                         |
-| `Telling-unsafe-record-leaves-a-gap.cfg`             | 负控 | 没记成就占空位，违反 `FewGaps`                    |
-| `Telling-unsafe-session-by-share.cfg`                | 负控 | 逐个实例各告诉会话一次，违反 `SessionKnows`       |
-| `Telling-unsafe-told-before-pushed.cfg`              | 负控 | 先告诉记录再推结果，违反 `NobodyWaits`            |
-| `Telling-unsafe-holds-its-place.cfg`                 | 负控 | 还欠着就一直占着名额，违反 `NobodyWaits`          |
-| `Telling-unsafe-asks-the-standing-of-the-caller.cfg` | 负控 | 告诉之前核调用方的资格，违反 `PaidAtLast`         |
-| `Telling-witness-late-gap.cfg`                       | 见证 | 停下之后丢了，仍占到空位                          |
-| `Telling-witness-two-records.cfg`                    | 见证 | 一次调用记进两个实例                              |
-| `Telling-witness-without-standing.cfg`               | 见证 | 租户停用着，照样还清                              |
+| 配置 | 种类 | 预期 |
+| --- | --- | --- |
+| `Telling.cfg` | 正控 | 除 `PaidAtLast` 之外的性质都成立 |
+| `Telling-pays.cfg` | 正控 | `PaidAtLast` 成立 |
+| `Telling-unsafe-outermost.cfg` | 负控 | 归给最外层的实例，违反 `RightOwner` |
+| `Telling-unsafe-owner-by-attached.cfg` | 负控 | 按挂着的目录而不按实例的根归属，违反 `Remembered` |
+| `Telling-unsafe-drop-unsure.cfg` | 负控 | 说不准的写不留痕，违反 `Remembered` |
+| `Telling-unsafe-cannot-place-means-none.cfg` | 负控 | 定不下来在哪就当不在哪个里，违反 `Remembered` |
+| `Telling-unsafe-gap-at-first.cfg` | 负控 | 停下时就占空位，违反 `Remembered` |
+| `Telling-unsafe-no-word-after-a-stop.cfg` | 负控 | 停过的调用丢了就不再写待办，违反 `Remembered` |
+| `Telling-unsafe-forget-lost.cfg` | 负控 | 执行丢了不写待办，违反 `Remembered` |
+| `Telling-unsafe-tell-from-memory.cfg` | 负控 | 落账前从内存说一次，违反 `Remembered` |
+| `Telling-unsafe-old-name-only.cfg` | 负控 | 实例换了只记在旧名下，违反 `Remembered` |
+| `Telling-unsafe-one-id.cfg` | 负控 | 标识不带实例，违反 `Exactly` |
+| `Telling-unsafe-no-id.cfg` | 负控 | 不按标识认回，违反 `Once` |
+| `Telling-unsafe-record-leaves-a-gap.cfg` | 负控 | 没记成就占空位，违反 `FewGaps` |
+| `Telling-unsafe-session-by-share.cfg` | 负控 | 逐个实例各告诉会话一次，违反 `SessionKnows` |
+| `Telling-unsafe-told-before-pushed.cfg` | 负控 | 先告诉记录再推结果，违反 `NobodyWaits` |
+| `Telling-unsafe-holds-its-place.cfg` | 负控 | 还欠着就一直占着名额，违反 `NobodyWaits` |
+| `Telling-unsafe-asks-the-standing-of-the-caller.cfg` | 负控 | 告诉之前核调用方的资格，违反 `PaidAtLast` |
+| `Telling-witness-late-gap.cfg` | 见证 | 停下之后丢了，仍占到空位 |
+| `Telling-witness-two-records.cfg` | 见证 | 一次调用记进两个实例 |
+| `Telling-witness-without-standing.cfg` | 见证 | 租户停用着，照样还清 |
 
 ### Scope
 
@@ -215,25 +215,25 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 
 固定请求此刻至多填一个根，答复只有全许与什么都不许，对应 `OneRoot`：`apps/harness-server/src/rows/tool-runtime/environment.ts` 的 `admittedDirectory` 逐个根核，有一个没过就围到空；`apps/harness-server/tests/rows/tool-runtime/pinned-directory.spec.ts`。其余性质是填几个根时那个收窄的函数要守的，它还没有实现。
 
-| 性质              | 守的规则                                                   |
-| ----------------- | ---------------------------------------------------------- |
-| `SaysTheRule`     | 算出的范围和规则一格不差：不多许，也不多挡                 |
+| 性质 | 守的规则 |
+| --- | --- |
+| `SaysTheRule` | 算出的范围和规则一格不差：不多许，也不多挡 |
 | `TurnedInBetween` | 围栏判完、路上的目录换了指向，打开的那一刻仍照同一份范围判 |
-| `WholeTrees`      | 整棵的操作，底下有一处不许就整个不做                       |
-| `ReadOnlyKept`    | 只读的目录写不进去，它没了资格也一样                       |
-| `AllHold`         | 以上四条，加上不比钉住的宽，加上只有一个根时照旧           |
+| `WholeTrees` | 整棵的操作，底下有一处不许就整个不做 |
+| `ReadOnlyKept` | 只读的目录写不进去，它没了资格也一样 |
+| `AllHold` | 以上四条，加上不比钉住的宽，加上只有一个根时照旧 |
 
-| 配置                                        | 种类 | 预期                                           |
-| ------------------------------------------- | ---- | ---------------------------------------------- |
-| `Scope.cfg`                                 | 正控 | `AllHold` 成立                                 |
-| `Scope-unsafe-asks-one-only.cfg`            | 负控 | 几个根时不逐个问，违反 `SaysTheRule`           |
-| `Scope-unsafe-reached-from-outside.cfg`     | 负控 | 没站住的目录没有除外，违反 `SaysTheRule`       |
-| `Scope-unsafe-keeps-its-setting.cfg`        | 负控 | 没站住的根带来的许可还算数，违反 `SaysTheRule` |
-| `Scope-unsafe-read-not-given-back.cfg`      | 负控 | 里层站得住的没有还回来，违反 `SaysTheRule`     |
-| `Scope-unsafe-forget-readonly.cfg`          | 负控 | 写的一侧忘了只读，违反 `ReadOnlyKept`          |
-| `Scope-unsafe-placed-by-ceiling.cfg`        | 负控 | 落点用上限而不用收窄的，违反 `WholeTrees`      |
-| `Scope-unsafe-placed-by-ceiling-turned.cfg` | 负控 | 同上，违反 `TurnedInBetween`                   |
-| `Scope-witness-inside-one-left-out.cfg`     | 见证 | 外层没站住，里层站得住的照样能写               |
+| 配置 | 种类 | 预期 |
+| --- | --- | --- |
+| `Scope.cfg` | 正控 | `AllHold` 成立 |
+| `Scope-unsafe-asks-one-only.cfg` | 负控 | 几个根时不逐个问，违反 `SaysTheRule` |
+| `Scope-unsafe-reached-from-outside.cfg` | 负控 | 没站住的目录没有除外，违反 `SaysTheRule` |
+| `Scope-unsafe-keeps-its-setting.cfg` | 负控 | 没站住的根带来的许可还算数，违反 `SaysTheRule` |
+| `Scope-unsafe-read-not-given-back.cfg` | 负控 | 里层站得住的没有还回来，违反 `SaysTheRule` |
+| `Scope-unsafe-forget-readonly.cfg` | 负控 | 写的一侧忘了只读，违反 `ReadOnlyKept` |
+| `Scope-unsafe-placed-by-ceiling.cfg` | 负控 | 落点用上限而不用收窄的，违反 `WholeTrees` |
+| `Scope-unsafe-placed-by-ceiling-turned.cfg` | 负控 | 同上，违反 `TurnedInBetween` |
+| `Scope-witness-inside-one-left-out.cfg` | 见证 | 外层没站住，里层站得住的照样能写 |
 
 硬链接、路径大小写、写到一半的成批写不在两个模型里，由真文件系统的用例验。
 
@@ -241,24 +241,24 @@ P2 的守卫以失效证据返回的那一步作为围栏点，比模型的提�
 
 [WebSearch.tla](models/web-search/WebSearch.tla) 检查一次 Web 搜索从获准、领取外发位置到发送与认回的安全性质。两个租户各有两个可选地址、三个配置修订和两个适配器代际。一份原调用归其中一个租户，预算允许一个或两个外发位置。每个位置代表宿主向供应商提交的一份协议请求。托管服务内部可能执行多次检索。上游检索次数、金额、时限和来源质量由适配器与服务的契约另行验证。
 
-| 性质                                        | 实现须对应的事实与原子边界                                                                                                                                                                                       |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ExactTarget`                               | 放行依据含租户、资产持有与修订、引擎代际、获准目的地、凭据引用与请求摘要。模型把其中的可变部分抽象成目标印记。领取与断言原依据仍有效必须线性化。领取后发送只使用冻结的请求和原代际的有效借用。                   |
-| `Once`、`UnknownNeverResends`               | 每个位置从原租户与调用派生身份。发送前在 Tool 原调用内原子领取并登记责任。重复交付、并发恢复和宿主重启都认回该位置。领取后丢失发送结局时，仅接收原位置的可靠证据。传输层的自动重试、重定向也须受到外发边界约束。 |
-| `ReceiptBeforeContinuation`、`WithinBudget` | 只有供应商协议定义的暂停回执允许创建后继。回执须来自原响应并可归属到原调用、原位置和原目标。认回检查点时，校验预算、领取唯一后继并记下其原回执是一项原子决定。原回执是受控数据，续接只能走声明的路线。           |
+| 性质 | 实现须对应的事实与原子边界 |
+| --- | --- |
+| `ExactTarget` | 放行依据含租户、资产持有与修订、引擎代际、获准目的地、凭据引用与请求摘要。模型把其中的可变部分抽象成目标印记。领取与断言原依据仍有效必须线性化。领取后发送只使用冻结的请求和原代际的有效借用。 |
+| `Once`、`UnknownNeverResends` | 每个位置从原租户与调用派生身份。发送前在 Tool 原调用内原子领取并登记责任。重复交付、并发恢复和宿主重启都认回该位置。领取后丢失发送结局时，仅接收原位置的可靠证据。传输层的自动重试、重定向也须受到外发边界约束。 |
+| `ReceiptBeforeContinuation`、`WithinBudget` | 只有供应商协议定义的暂停回执允许创建后继。回执须来自原响应并可归属到原调用、原位置和原目标。认回检查点时，校验预算、领取唯一后继并记下其原回执是一项原子决定。原回执是受控数据，续接只能走声明的路线。 |
 
 直连模式的实现契约由三处共同验证。发行准入把目的地和印记放进原问题，回答时读回同一个问题。Web 宿主取得原代际租约，按租户、稳定持有和地址取得凭据。SDK 与发行出口共用 SQL 发送位置，以原租户与调用标识唯一领取；两次核对印记后只向冻结的地址发送。实现测试用两个受控接收端观察查询次数，在领取后、接收后各终止一个子进程，再打开原数据库认回同一位置。[发行准入](../../../../apps/harness-server/tests/rows/authorization/admission-asking.spec.ts) · [实际 HTTP 协议](../tests/web/direct-search.spec.ts) · [SQL 竞争与进程重启](../../tool-storage-sql/tests/web-search-position.spec.ts) [人工放行与接收计数](../../../../apps/harness-server/tests/rows/web-search/released-destination.spec.ts) · [SDK 同步屏障与提交回执丢失](../tests/web/bound-search.spec.ts)。
 
 模型把一次物理外发当作原子事件。配置修订、适配器代际和领取身份在生命周期内不复用。已知回执可以与发送丢失交错。模型将领取后已无可靠证据抽象为 `Lose`，`Recover` 只结束本地推进，未知效果仍保留。模型没有保证进展。实际多进程竞争、秘密保管、HTTP 客户端与服务端之间的行为须在真实实现上验证。
 
-| 配置                                                         | 种类 | 预期                                                 |
-| ------------------------------------------------------------ | ---- | ---------------------------------------------------- |
-| [WebSearch.cfg](models/web-search/WebSearch.cfg)             | 正控 | 五条安全性质成立                                     |
-| [Rebind.cfg](models/web-search/Rebind.cfg)                   | 负控 | 发送时改读现址，违反 `SameDestination`               |
-| [Replay.cfg](models/web-search/Replay.cfg)                   | 负控 | 恢复后又领取原位置，违反 `Once`                      |
-| [Unreceipted.cfg](models/web-search/Unreceipted.cfg)         | 负控 | 未获上游回执就续接，违反 `ReceiptBeforeContinuation` |
-| [OverBudget.cfg](models/web-search/OverBudget.cfg)           | 负控 | 一个位置的预算发出两个位置，违反 `WithinBudget`      |
-| [ContinueWitness.cfg](models/web-search/ContinueWitness.cfg) | 见证 | 合法续接违反否定命题 `NoContinuation`                |
+| 配置 | 种类 | 预期 |
+| --- | --- | --- |
+| [WebSearch.cfg](models/web-search/WebSearch.cfg) | 正控 | 五条安全性质成立 |
+| [Rebind.cfg](models/web-search/Rebind.cfg) | 负控 | 发送时改读现址，违反 `SameDestination` |
+| [Replay.cfg](models/web-search/Replay.cfg) | 负控 | 恢复后又领取原位置，违反 `Once` |
+| [Unreceipted.cfg](models/web-search/Unreceipted.cfg) | 负控 | 未获上游回执就续接，违反 `ReceiptBeforeContinuation` |
+| [OverBudget.cfg](models/web-search/OverBudget.cfg) | 负控 | 一个位置的预算发出两个位置，违反 `WithinBudget` |
+| [ContinueWitness.cfg](models/web-search/ContinueWitness.cfg) | 见证 | 合法续接违反否定命题 `NoContinuation` |
 
 ## 迟到的结局
 
