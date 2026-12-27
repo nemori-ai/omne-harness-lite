@@ -8,7 +8,7 @@ import { copyReads } from './copy-facts.ts'
 import { changesFrom, storedChange, storedChanges } from './change-facts.ts'
 
 /** Each read of the repository port, by its name. All but the last are for a tenant and return only what that tenant is related to. */
-const READS = {
+export const READS = {
   state: stateOf,
   memberships: membershipsOf,
   operation: (port: SqlPort, tenant: string, operation: string) =>
