@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { trialLog } from '@omne-harness/computer-testbed/outside'
 import { expect } from 'vitest'
-import { comesToHold, pointing, trials } from './own.ts'
+import { comesTo, comesToHold, pointing, trials } from './own.ts'
 
 const APPS = ['TextEdit', 'Calculator', 'Trial Boxes', 'TrialShell']
 /** Once for the number, and once for what came before it. */
@@ -88,15 +88,17 @@ export async function works(
                 () => part('shelf'),
               ),
             )
-          await sleep(500)
-          const came = log.lines().slice(before)
           // Beside somebody who writes on and on nothing is dragged, and the step says so.
           const isPutOff = ends.at(-1) === 'refused: one-at-a-time'
           if (isPutOff) putOff += 1
-          right(came.includes('keep') && (!drags || isPutOff || came.includes('dropped card')), {
+          const wanted = ['keep', ...(drags && !isPutOff ? ['dropped card'] : [])]
+          const came = () => log.lines().slice(before)
+          const isDone = await comesTo(() => wanted.every(line => came().includes(line)))
+          await sleep(500)
+          right(isDone, {
             nth,
             ends,
-            came: came.slice(-4),
+            came: came().slice(-4),
           })
         }
       }

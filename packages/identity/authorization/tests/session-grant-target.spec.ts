@@ -63,7 +63,7 @@ describe('a release for the session is recorded with the scope it was given for'
   }
 
   it('names no target when the release was for the whole gate, though the action landed on one', () => {
-    expect(releasedBy(WHOLE).grant).toEqual({
+    expect(releasedBy(WHOLE).grant).toStrictEqual({
       via: 'session-grant',
       holder: 's',
       gate: { capability: 'tool.Browser', key: 'tool.act' },

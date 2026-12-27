@@ -36,6 +36,7 @@ export type SessionToCreate = Readonly<{
     | 'model'
     | 'name'
     | 'isolation'
+    | 'allow'
   >
   permission: string
 }>

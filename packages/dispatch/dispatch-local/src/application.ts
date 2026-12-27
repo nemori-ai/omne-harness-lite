@@ -9,6 +9,7 @@ import {
   type DispatchSessions,
   type IsolationPorts,
   type ModelChoices,
+  type OwnPermissions,
   type ReportWaits,
 } from '@omne-harness/dispatch'
 import { parsePolicy } from './policy.ts'
@@ -31,6 +32,7 @@ export type DispatchLocalOptions = Readonly<{
     copies: ContextCopies
     definitions: AgentDefinitions
     models: ModelChoices
+    permissions: OwnPermissions
     reports?: DispatchReports
     isolation?: () => IsolationPorts | null
     owns?: (tenant: TenantId) => Promise<boolean>

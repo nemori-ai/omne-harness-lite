@@ -45,6 +45,7 @@
 - `CONTEXT_SCOPE_KINDS` · `context-scopes.d.ts`
 - `CallBinding` · `values.d.ts`
 - `CallRegistrationView` · `call-registration.d.ts`
+- `CarriedPermission` · `values.d.ts`
 - `ChangedBy` · `others-changes.d.ts`
 - `CheckMention` · `mentions.d.ts`
 - `ChildRecord` · `standing.d.ts`
@@ -3286,7 +3287,7 @@ export declare const completeEvidence: (source: DurableEvidence) => boolean;
 export type { Adoption, AdvanceRef, AgentInstanceRef, AttemptId, BatchId, ConsumerRef, ConsumptionId, DurableEvidence, EntryId, InitialBatch, InputId, Mutation, ResidentKey, RunId, SessionAccess, SessionCallerClass, SessionId, SessionIdentity, SessionOperationId, SessionRevision, TodoItemId, WorkReadAccess, } from './identity.ts';
 export { advanceAnswerOf, startAnswerOf } from './start-answer.ts';
 export { requiredWorkEntries, compactionCallChangeOf } from './work-entry-state.ts';
-export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, HandoffBaton, CompactionEnded, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, AttachedWorkspace, SelectedDrb, FreedMark, WorkspaceChanger, WorkspaceAttachment, } from './values.ts';
+export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, HandoffBaton, CompactionEnded, CarriedPermission, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, AttachedWorkspace, SelectedDrb, FreedMark, WorkspaceChanger, WorkspaceAttachment, } from './values.ts';
 export type { AdmittedMessage, DeliveredInputs, CommitReceipt, InputWithdrawal, CompactionContextRead, Completion, EntryClass, ExternalCompletion, HistoryEntry, HistoryPage, ModelViewBasis, ForkPointRead, ModelViewRead, ModelViewRow, OperationResolution, PendingReason, ProducerFact, ReleasedScope, Reply, ResidentReference, SessionDirectory, SessionFaces, SessionFailure, SessionHistory, ArchivedBy, SessionListFilter, SessionListItem, SessionListPage, SessionListRelation, UnarchivedLifecycle, SessionManagement, SessionReconciliation, SessionWork, StartAdoption, NotedStart, ReloadOutcome, PausedRunOutcome, CompactionRequestOutcome, StartedRun, } from './faces.ts';
 export { compactionAfterTerminal, judgeCompactionRequest, type CompactionRequestAnswer, type CompactionRequestQuestion, mayHandOff, } from './compaction-request.ts';
 export { INGRESS_FAMILIES, deriveDriveOperation, deriveIngressOperation, deriveSessionOperation, commandControlOf, ingressOperations, withdrawalOf, type DriveOperationElements, type IngressFamily, type IngressOperations, type SessionOperationElements, } from './operations.ts';
@@ -5340,8 +5341,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:f3911a2201fb3eadbab9279aad3996782b1f290e649ca1d1448806028cfcb04b";
-export declare const SESSION_RELEASE_DIGEST = "sha256:f3911a2201fb3eadbab9279aad3996782b1f290e649ca1d1448806028cfcb04b";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:8618f3a7fd7212f16b94fc08247c882151aa92b1ee8b67456c33021048bb788b";
+export declare const SESSION_RELEASE_DIGEST = "sha256:8618f3a7fd7212f16b94fc08247c882151aa92b1ee8b67456c33021048bb788b";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -7289,12 +7290,18 @@ export type DeclarationChange = Readonly<{
     value: DurableEvidence;
     basis: DurableEvidence;
 }>;
+export type CarriedPermission = Readonly<{
+    capabilityId: string;
+    enforcementKey: string;
+    target?: string;
+}>;
 export type Relation = Readonly<{
     kind: 'main';
 }> | Readonly<{
     kind: 'child';
     parent: SessionId;
     basis: DurableEvidence;
+    carried?: readonly CarriedPermission[];
 }> | Readonly<{
     kind: 'handoff';
     origin: SessionId;

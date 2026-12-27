@@ -105,6 +105,9 @@ describe('the dispatch command: the first segment', () => {
       isolated: true,
       name: '运费',
     })
+    const allow = [{ tool: 'Computer', command: 'open', params: { app: 'Notes' } }]
+    expect(await asked({ allow })).toMatchObject({ allow })
+    expect(await asked({})).not.toHaveProperty('allow')
     expect(await asked({ isolated: false })).toMatchObject({ isolated: false })
     expect(await asked({ name: '运费' })).not.toHaveProperty('isolated')
   })

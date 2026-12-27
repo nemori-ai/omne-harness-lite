@@ -41,6 +41,23 @@ export function difference(before: Sight, after: Sight): Difference {
   }
 }
 
+/** What came while a pointer rested goes when it does: that it is gone says nothing of the step that took the pointer away. */
+export class Rested {
+  private before: ReadonlySet<string> | undefined
+  private brought: ReadonlySet<string> = new Set()
+
+  begins({ elements }: Sight, isRest: boolean): void {
+    const [before, now] = [this.before, elements.map(({ id }) => id)]
+    this.brought = new Set(
+      now.filter(id => this.brought.has(id) || (before !== undefined && !before.has(id))),
+    )
+    this.before = isRest ? new Set(now) : undefined
+  }
+  without(gone: readonly string[]): readonly string[] {
+    return gone.filter(id => !this.brought.has(id))
+  }
+}
+
 /** What the application did of its own accord after a step at this element; null when nothing of the kind is seen. What we
  * wrote into the element is not of its own accord. */
 export function proofOf(seen: Difference, at: string | null, wrote: boolean): Proof | null {

@@ -102,6 +102,11 @@ const REFUSALS: Readonly<Record<Refusal, Told>> = {
     const takes = `the new session cannot start on it: ${detail}; name another model or effort, or leave them out`
     return { kind: 'invalid', problems: [{ at, got: valueOf(called, at), takes }] }
   },
+  'allow-unfit': wrong(
+    'allow',
+    detail =>
+      `only what you may do unasked yourself: ${detail}. Get it approved here first, by doing it once and having it approved for this session, or leave it out`,
+  ),
   'place-unusable': (_called, detail) => ({
     kind: 'needs',
     why: `new sessions work where this one does, and that place cannot be used now: ${detail}`,

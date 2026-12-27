@@ -10,6 +10,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { ToolActionResolution } from '@omne-harness/tool-contract'
 import { toolCapability, type PermissionDeclaration } from '../../entry/permission-declarations.ts'
 import { releaseToolConsumer, type ForwardRequestPorts } from '../../entry/tool-forward-requests.ts'
+import type { ToolCallTargets } from '../../entry/tool-action-resolution.ts'
 import { identityOf, judgeStanding, type Judged } from './action-admission.ts'
 import type { ActionRules } from './action-rules.ts'
 import {
@@ -40,6 +41,7 @@ export type ActionStandingPorts = Pick<ForwardRequestPorts, 'release' | 'catalog
     admission: AdmissionCheck
     permission: ToolPermissionCheck
     resolution: ToolActionResolution<unknown>
+    targets: ToolCallTargets
     declarations(tenant: TenantId): readonly PermissionDeclaration[]
   }>
 
@@ -63,8 +65,9 @@ async function actionOf(
   const resolved = await resolution.resolve({ ...access, name, definition, effectiveArguments })
   if ('failure' in resolved) return 'unavailable'
   if (resolved.ok.kind !== 'own') return null
-  const { gate, capability = toolCapability(name) } = resolved.ok
-  return { capability, definition, effectiveArguments, gate }
+  const { gate, target, capability = toolCapability(name) } = resolved.ok
+  const lands = target === undefined ? {} : { target }
+  return { capability, definition, effectiveArguments, gate, ...lands }
 }
 
 /** `asks`: a person is asked at each call. */
@@ -76,7 +79,12 @@ export type ActionStanding = Readonly<{
   isHereOnly?: true
 }>
 
-function gateOf({ declarations }: ActionStandingPorts, { tenant }: Asked, judged: Judged) {
+function gateOf(
+  { declarations }: ActionStandingPorts,
+  { tenant }: Asked,
+  judged: Judged,
+  target: string | undefined,
+) {
   const { gate: action, capability, definition } = judged
   if (action.kind === 'ungated') return null
   const found = declaredPermission(declarations(tenant), {
@@ -86,7 +94,11 @@ function gateOf({ declarations }: ActionStandingPorts, { tenant }: Asked, judged
   })
   if (found === undefined) return null
   const { capabilityId, enforcementKey } = found.interpretation.binding
-  return { capability: capabilityId, key: enforcementKey }
+  return {
+    capability: capabilityId,
+    key: enforcementKey,
+    ...(action.gate.targeted === true && target !== undefined ? { target } : {}),
+  }
 }
 
 /** Whether a tool of a session would do this for it now, by the same judgement a call of it gets. Nothing is done, and nobody is asked. */
@@ -99,7 +111,13 @@ export const actionStandingOf =
     if (judged === null) return { stands: 'denied', gate: null }
     if (judged === 'unavailable') return { stands: 'unavailable', gate: null }
     const { principal, tenant, execution } = asked
-    const { effectiveArguments } = judged
+    const { effectiveArguments, definition } = judged
+    const landing =
+      judged.target === true
+        ? await ports.targets.target({ principal, tenant, definition, effectiveArguments })
+        : null
+    if (landing?.kind === 'unavailable') return { stands: 'unavailable', gate: null }
+    const lands = landing?.kind === 'target' ? landing.key : undefined
     const target = { owner: 'agent', kind: 'reading', key: canonicalText([execution]) }
     const argumentsDigest = effectiveArgumentsOf(effectiveArguments)
     const identity = await identityOf(admission, { principal, tenant }, target, argumentsDigest)
@@ -122,10 +140,11 @@ export const actionStandingOf =
         definition: { ...judged.definition },
         effectiveArguments,
         gate: { ...of },
+        ...(of.targeted === true && lands !== undefined ? { target: lands } : {}),
         origin: { kind: 'session-reading', execution },
       }),
     )
-    const gate = gateOf(ports, asked, judged)
+    const gate = gateOf(ports, asked, judged, lands)
     if (answer.kind === 'allow') {
       const isHereOnly = by === 'session' || by === 'once'
       return { stands: 'allowed', gate, ...(isHereOnly && { isHereOnly }) }

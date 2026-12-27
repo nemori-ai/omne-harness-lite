@@ -63,6 +63,7 @@ describe('whose keys an application takes', () => {
     expect(run([come(1, 'a', true)]).effects).toEqual([start(1)])
   })
   it('turns away whoever comes to a full line, and whoever waited long', () => {
+    expect(TURNS_WAITING).toBeGreaterThan(8)
     const line = Array.from({ length: TURNS_WAITING + 2 }, (_, at) => come(at + 1, 'a'))
     const { state, effects } = run(line)
     expect(effects).toEqual([start(1), refuse(TURNS_WAITING + 2, 'busy')])

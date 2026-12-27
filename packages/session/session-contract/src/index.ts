@@ -53,6 +53,7 @@ export type {
   RecoveryTask,
   HandoffBaton,
   CompactionEnded,
+  CarriedPermission,
   Relation,
   Attendance,
   ClosingDisposition,

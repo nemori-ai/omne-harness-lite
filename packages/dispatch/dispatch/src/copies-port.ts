@@ -1,4 +1,5 @@
 import type {
+  GateRef,
   AttachedRoot,
   CallContext,
   LaidRoot,
@@ -64,9 +65,6 @@ export interface AttachedWorkspaces {
     }>,
   ): Promise<PlaceForNew>
 }
-
-/** A gate as whoever judges releases names it. */
-export type GateRef = Readonly<{ capability: string; key: string; target?: string }>
 
 /** A gate the work in copies comes to. `partly`: paths of the source have rules of their own. */
 export type ForeseenGate = Readonly<{

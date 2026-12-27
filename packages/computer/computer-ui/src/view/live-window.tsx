@@ -109,13 +109,24 @@ const DOES: Readonly<Record<string, string>> = {
   drag: '拖动',
   window: '摆放',
 }
+const NAME_ROOM = 12
+const shortly = (name: string): string => {
+  const all = Array.from(name)
+  return all.length > NAME_ROOM ? `${all.slice(0, NAME_ROOM).join('')}…` : name
+}
 const CAME = { going: '', done: '', sent: '，没看到效果', unknown: '，不知道成没成' } as const
 /** Where the agent is at work, in this picture alone: no pointer of the person's screen moves for it. */
-function StepMark({ step, at, end, past }: AgentStep & Readonly<{ past: PastWindow | null }>) {
+function StepMark({
+  step,
+  at,
+  end,
+  past,
+  agent,
+}: AgentStep & Readonly<{ past: PastWindow | null; agent: string | null }>) {
   const { x, y } = inPicture(at, past)
   return (
     <AgentMark left={x / LIVE_SHARE} top={y / LIVE_SHARE} data-end={end}>
-      {`agent ${DOES[step] ?? '操作'}${CAME[end]}`}
+      {`${agent === null ? 'agent' : shortly(agent)} ${DOES[step] ?? '操作'}${CAME[end]}`}
     </AgentMark>
   )
 }
@@ -156,12 +167,14 @@ export function LiveWindow({
   client,
   tenant,
   view,
+  agent,
   allLocked,
   onTurned,
 }: Readonly<{
   client: ComputerClient
   tenant: TenantId
   view: ComputerWindowView
+  agent: string | null
   allLocked: boolean
   onTurned: (turn: WindowTurn, answer: Answer) => void
 }>) {
@@ -267,7 +280,9 @@ export function LiveWindow({
                 top: `${String((pressed.y / LIVE_SHARE) * 100)}%`,
               }}
             />
-            {state.agent === null ? null : <StepMark {...state.agent} past={state.past} />}
+            {state.agent === null ? null : (
+              <StepMark {...state.agent} past={state.past} agent={agent} />
+            )}
           </>
         }
         {...computerStage.props}
