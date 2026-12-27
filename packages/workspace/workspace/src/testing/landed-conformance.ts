@@ -333,4 +333,22 @@ export const LANDED_CASES: Readonly<Record<string, (shop: Shop) => Promise<void>
     })
     assert.deepEqual(await undo('u3', { ...second, toward: 'in' }), { kind: 'not-permitted' })
   },
+
+  async 'once a later try has taken it out, nobody is told of the one before that did not'(all) {
+    const { store, act, lay, next } = all
+    await lay(A)
+    await land(all, A, '1')
+    const undo = undoIn(all)
+    const owed = async () => taken(await store.tellingsOwed(5)).map(each => each.telling)
+    const places = [{ path: file, lines: [9], putAside: null }]
+    const entangled = { kind: 'entangled', with: [], places, seen: point('5') } as const
+    await undo('u1')
+    await next(31)
+    await act('end-undoing', { ...of('undoing-u1', 31), end: entangled, files: NO_FILES })
+    assert.deepEqual(await owed(), ['undoing-u1:entangled'])
+    assert.deepEqual(await undo('u2'), { kind: 'accepted' })
+    await next(32)
+    await act('end-undoing', { ...of('undoing-u2', 32), end: MOVED, files: MARKED })
+    assert.deepEqual(await owed(), ['undoing-u2:undone'])
+  },
 }

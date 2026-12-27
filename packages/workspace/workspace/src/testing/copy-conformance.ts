@@ -714,6 +714,19 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.deepEqual(await act('go-back', { ...asked, from: point('2') }), { kind: 'stale' })
   },
 
+  async 'another line goes on in a copy only for whoever has it'({ act, lay, copy }) {
+    await lay(A)
+    const line = 'line-next' as LineOfWork
+    const from = `line-${A}` as LineOfWork
+    const asked = { copy: A, tenant: 'alice', from, line, operation: null, atMs: 9 }
+    assert.deepEqual(await act('continue-copy', { ...asked, tenant: 'bob' }), {
+      kind: 'not-permitted',
+    })
+    assert.notEqual((await copy(A)).origin.line, line)
+    assert.equal((await act('continue-copy', asked)).kind, 'done')
+    assert.equal((await copy(A)).origin.line, line)
+  },
+
   async 'one that is sent back for the same again is stopped and says so'({
     act,
     lay,
