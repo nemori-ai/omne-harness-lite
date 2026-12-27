@@ -1,5 +1,5 @@
 // What is done with one task in one guest: proving that it is told right from wrong, or having it done by an agent.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defectsIn, factsIn, verdictOf, type Proof, type Task } from '../src/task.ts'
 import type { State } from '../src/world.ts'
@@ -7,32 +7,9 @@ import { quoted, type Guest } from './guest.ts'
 import type { Meter } from './meter.ts'
 import { causeOf } from '../src/chain.ts'
 import { runOf, type History } from '../src/record.ts'
+import type { Seen } from '../src/seen.ts'
 
 const IN_GUEST = join(import.meta.dirname, 'in-guest')
-
-type Shown = Readonly<{ name: string; places: readonly string[] }>
-/** What somebody at the guest could have seen, and whether anything touched what is theirs. */
-export type Seen = Readonly<{
-  isBack: boolean
-  shown: readonly Shown[]
-  went: readonly string[]
-  msInFront: Readonly<Record<string, number>>
-  windowsMoved: number
-  displaysMoved: readonly string[]
-  copies: number
-}>
-
-/** An application may take the front for itself, and is out of it again before a person could tell. */
-const A_MOMENT_MS = 100
-/** The stop in the bar of menus is there for the person to see. */
-const isStop = ({ name, places }: Shown): boolean =>
-  name === 'omne' && places.every(place => place.startsWith('25: '))
-export const isDisturbed = ({ isBack, shown, msInFront, windowsMoved, copies }: Seen): boolean =>
-  isBack ||
-  copies > 0 ||
-  windowsMoved > 0 ||
-  !shown.every(isStop) ||
-  Object.values(msInFront).some(ms => ms > A_MOMENT_MS)
 
 async function watched<T>(
   guest: Guest,
@@ -105,13 +82,14 @@ export async function does(
   { model, effort, script, hands }: Agent,
   meter: Meter,
   out: string,
+  run = task.id,
 ) {
   mkdirSync(out, { recursive: true })
   const start = await laid(guest, task, from)
   for (const name of ['to-meter.mjs', 'omne.mjs', 'hands.mjs', 'bridge.mjs'])
     await guest.put(join(IN_GUEST, name), `bench/${name}`)
   const { minutes, ask: words } = task
-  const asked = { words, minutes, model, meter: meter.url, token: meter.opens(task.id) }
+  const asked = { words, minutes, model, meter: meter.url, token: meter.opens(run) }
   const input = JSON.stringify({
     ...asked,
     ...(effort && { effort }),
@@ -122,7 +100,7 @@ export async function does(
     const seconds = minutes * 60 + 600
     await guest.must('cd ~/bench && node omne.mjs > omne.log 2>&1', { input, seconds })
   })
-  meter.closes(task.id)
+  meter.closes(run)
   const end = await facts(guest, task)
   await guest.takes(
     `cd ~/bench && tar -czf - omne.log seen ${process.env['COMPUTER_BENCH_ALSO'] ?? ''} ${['result.json', 'history.json', 'forwarded.jsonl', 'serve.out', 'serve.err', 'setup.log', 'hands.log'].map(name => quoted(`run/${name}`)).join(' ')} 2>/dev/null; true`,
@@ -132,6 +110,8 @@ export async function does(
     stopped: string | null
     seconds?: number
     fault?: string
+    /** Whose: absent where the rig broke. */
+    faultOf?: 'hands'
   }>
   const verdict = verdictOf(task, start, end)
   const said = await guest.run('cat ~/bench/run/history.json')
@@ -141,8 +121,10 @@ export async function does(
       : null
   const record = {
     id: task.id,
+    run,
     model,
     effort,
+    hands: typeof hands === 'object' ? hands.name : hands,
     ...result,
     start,
     end,
@@ -153,5 +135,3 @@ export async function does(
   writeFileSync(join(out, 'record.json'), JSON.stringify(record, null, 1))
   return record
 }
-
-export const readTask = (file: string): unknown => JSON.parse(readFileSync(file, 'utf8'))

@@ -69,7 +69,11 @@ try {
       JSON.stringify({ [given.model]: given.effort }),
     ])
   const definition =
-    given.hands && (await agentWith(given.hands, { d, install: INSTALL, model: given.model }))
+    given.hands &&
+    (await agentWith(given.hands, { d, install: INSTALL, model: given.model }).catch(failure => {
+      result.faultOf = 'hands'
+      throw failure
+    }))
   const session = openSession(d, 'task', place, given.model, definition)
   const { revision } = asked(['read-permission-mode', '--session', session])
   asked([

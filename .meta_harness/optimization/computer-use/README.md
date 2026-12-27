@@ -61,7 +61,7 @@ anchor: 还没有；`act` 不占座的部分交付时，那一版定为锚点
 | `data-pin.json` | 钉住数据仓库里的那一版 |
 | `bench/` | 量具，工作区成员 |
 | `rounds/` | 台账、量具自检、留出集用了几次（`heldout-uses.tsv`） |
-| `prereg/` | 预先登记，现在只有第一轮的草稿 |
+| `prereg/` | 预先登记：第一轮的草稿；与 Aside 的对照 |
 | `report/` | 系统现在用的版本，还没有内容 |
 
 `papers/` 与 `figures/` 还没有。

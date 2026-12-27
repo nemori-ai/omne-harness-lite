@@ -2,13 +2,16 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { loadPacked, pack, pinnedAt } from './pack.ts'
 import type { Sets } from './audit.ts'
+import { resultsIn } from './results.ts'
 import { madeIn, standingsOf, type Standing } from './standing.ts'
+import { tableOf } from './table.ts'
 
 const TOPIC = join(import.meta.dirname, '..', '..')
 const USAGE = `usage:
   bench pack --authored <directory> --out <directory> --version <name>   write the packed sets and their manifest
   bench verify [--data <directory>] [--checkout <directory>]              read the data back and check every task
-  bench tasks [--data <directory>] [--checkout <directory>]               what became of every public task we take`
+  bench tasks [--data <directory>] [--checkout <directory>]               what became of every public task we take
+  bench versus --results <directory> --model <route> [--data ...]         two sorts of hands on the same tasks`
 
 const countsOf = (sets: Sets): string =>
   Object.entries(sets)
@@ -37,13 +40,15 @@ const { positionals, values } = parseArgs({
     version: { type: 'string' },
     data: { type: 'string' },
     checkout: { type: 'string' },
+    results: { type: 'string' },
+    model: { type: 'string' },
   },
 })
 
 if (positionals[0] === 'pack' && values.authored && values.out && values.version) {
   pack(values.authored, values.out, values.version)
   console.log(countsOf(loadPacked(values.out)))
-} else if (positionals[0] === 'verify' || positionals[0] === 'tasks') {
+} else if (['verify', 'tasks', 'versus'].includes(positionals[0] ?? '')) {
   const checkout =
     values.checkout ??
     process.env['OMNE_BENCHMARKS_DIR'] ??
@@ -51,6 +56,8 @@ if (positionals[0] === 'pack' && values.authored && values.out && values.version
   const data = values.data ?? pinnedAt(join(TOPIC, 'data-pin.json'), checkout)
   const sets = loadPacked(data)
   if (positionals[0] === 'verify') console.log(countsOf(sets))
+  else if (positionals[0] === 'versus')
+    console.log(tableOf(resultsIn(values.results ?? '.', sets), values.model ?? ''))
   else {
     const standings = standingsOf(sets, madeIn(data))
     console.log(listed(standings))

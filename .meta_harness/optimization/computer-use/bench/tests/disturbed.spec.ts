@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { isDisturbed, type Seen } from '../rig/one.ts'
+import { isDisturbed, type Seen } from '../src/seen.ts'
 
 const quiet: Seen = {
   isBack: false,
