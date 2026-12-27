@@ -240,6 +240,7 @@ describe('listing a directory', () => {
       const {
         ignored: _ignored,
         saving: _saving,
+        mark: _mark,
         ...there
       } = await read(it.contents.look(it.at(path)))
       expect(await read(it.contents.stat(it.at(path)))).toEqual(there)

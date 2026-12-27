@@ -170,6 +170,7 @@ export function createDisk(now: () => number = () => 0) {
       return { kind: 'read', value: { entries, skipped: [], next } }
     },
     find: unused,
+    seek: unused,
     spelled: async ({ path }) => ({ kind: 'read', value: path }),
     async stat(at) {
       const file = await reached(at)
