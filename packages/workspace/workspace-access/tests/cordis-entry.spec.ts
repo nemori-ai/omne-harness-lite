@@ -49,7 +49,7 @@ it('mounts workspace/v1 with every operation under its own name', async () => {
   expect(Object.keys(contribution.operations).sort()).toEqual(
     Object.keys(workspaceProtocol.operations).sort(),
   )
-  expect(Object.keys(contribution.observations)).toEqual(['observe-files'])
+  expect(Object.keys(contribution.observations)).toEqual(['observe-files', 'observe-copies'])
   expect(seen).toHaveLength(1)
 })
 

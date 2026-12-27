@@ -26,6 +26,11 @@ const declaration = {
   install: null,
 }
 
+const ofWorkspace = { workspace: WORKSPACE }
+const [COPY, LANDING] = ['wsi_00000000000000000000000002', 'lnd_1']
+const bothOf = (names: readonly string[], sample: object) =>
+  Object.fromEntries(names.flatMap(name => [name, `query-${name}`]).map(name => [name, sample]))
+
 /** One body per operation that the protocol reads and the domain takes. */
 const SAMPLES: Record<Name, Record<string, unknown>> = {
   register,
@@ -62,12 +67,17 @@ const SAMPLES: Record<Name, Record<string, unknown>> = {
   'merge-files': { ...onInstance, operation: named, base: empty, left: empty, right: empty },
   'read-overwritten': { ...onInstance, overwritten: 'aside' },
   'read-changes': { ...onInstance, after: 0 },
-  ...Object.fromEntries(
-    ON_TARGET.flatMap(name => [name, `query-${name}`]).map(name => [name, onOther]),
-  ),
-  ...Object.fromEntries(
-    ON_SELF.flatMap(name => [name, `query-${name}`]).map(name => [name, ending]),
-  ),
+  'list-copies': ofWorkspace,
+  'look-at-copy': { ...ofWorkspace, copy: COPY },
+  'list-landings': { ...ofWorkspace, source: INSTANCE },
+  'read-landing': { ...ofWorkspace, landing: LANDING },
+  'read-landed-file': { ...ofWorkspace, landing: LANDING, path: 'a', side: 'before' },
+  ...bothOf(['discard-copy', 'bring-back-copy'], { ...ending, copy: COPY }),
+  ...bothOf(['continue-copy'], { ...ending, copy: COPY, session: 'ses_1' }),
+  ...bothOf(['undo-landing', 'redo-landing'], { ...ending, landing: LANDING }),
+  ...bothOf(['sort-out-landing'], { ...ending, landing: LANDING, session: 'ses_1' }),
+  ...bothOf(ON_TARGET, onOther),
+  ...bothOf(ON_SELF, ending),
 } as unknown as Record<Name, Record<string, unknown>>
 
 describe('the first three steps', () => {

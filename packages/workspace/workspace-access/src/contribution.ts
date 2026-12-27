@@ -25,6 +25,7 @@ import type {
 } from '@omne-harness/workspace-protocol'
 import { createChangeHandlers } from './change-handlers.ts'
 import { createConventionHandlers } from './convention-handlers.ts'
+import { createCopyHandlers, createCopyObservation } from './copy-handlers.ts'
 import { createFileHandlers } from './file-handlers.ts'
 import { createFileObservation } from './observe-files.ts'
 import type { WorkspaceFaces } from './ports.ts'
@@ -287,7 +288,11 @@ export function createWorkspaceContribution(
       ...createWriteHandlers(input),
       ...createChangeHandlers(input),
       ...createConventionHandlers(input),
+      ...createCopyHandlers(input),
     },
-    observations: { 'observe-files': createFileObservation(input) },
+    observations: {
+      'observe-files': createFileObservation(input),
+      'observe-copies': createCopyObservation(input),
+    },
   }
 }

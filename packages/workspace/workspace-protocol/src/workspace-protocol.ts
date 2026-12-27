@@ -1,22 +1,24 @@
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
-
-type Fields = Readonly<Record<string, { readonly rule: Rule; readonly optional?: true }>>
-
-const text = { kind: 'text' } as const
-const tenant = { kind: 'tenant' } as const
-const string = { kind: 'string' } as const
-const count = { kind: 'count' } as const
-
-const object = <const F extends Fields>(fields: F) => ({ kind: 'object', fields }) as const
-const literal = <const V extends readonly string[]>(...values: V) =>
-  ({ kind: 'literal', values }) as const
-const array = <const R extends Rule>(item: R) => ({ kind: 'array', item }) as const
-const oneOf = <const R extends readonly Rule[]>(...rules: R) => ({ kind: 'one-of', rules }) as const
-const kind = <const K extends string>(value: K) => ({ rule: literal(value) })
-
-const ofTenant = { tenant: { rule: tenant } } as const
-const none = ruleCodec(object({}))
-const refused = ruleCodec(object({ reason: { rule: text } }))
+import { copyObservations, copyOperations } from './copy-operations.ts'
+import {
+  array,
+  boolean,
+  commit,
+  count,
+  kind,
+  literal,
+  none,
+  nullable,
+  object,
+  ofTenant,
+  oneOf,
+  read,
+  refused,
+  string,
+  tenant,
+  text,
+  type Fields,
+} from './rules.ts'
 
 const registration = {
   ...ofTenant,
@@ -46,14 +48,6 @@ const instance = object({
   availability: { rule: availability },
 })
 const view = object({ ...summaryFields, instances: { rule: array(instance) } })
-
-const read = { identity: 'login', effect: 'read', limit: 'small', countsAsAccess: true } as const
-const commit = {
-  identity: 'login',
-  effect: 'commit',
-  limit: 'small',
-  countsAsAccess: true,
-} as const
 
 const changeFields = { ...ofTenant, operation: { rule: text }, workspace: { rule: text } } as const
 const changes = <const F extends Fields>(fields: F) => ({
@@ -101,7 +95,6 @@ const fileEntry = oneOf(
 const skipped = array(
   object({ why: { rule: text }, count: { rule: count }, first: { rule: array(string) } }),
 )
-const nullable = <const R extends Rule>(rule: R) => oneOf(rule, { kind: 'null' } as const)
 const position = object({ path: { rule: string }, line: { rule: count, optional: true } })
 const pattern = oneOf(
   object({ by: kind('name'), name: { rule: string } }),
@@ -243,7 +236,6 @@ const span = object({ start: { rule: count }, count: { rule: count } })
 const spans = { base: { rule: span }, left: { rule: span }, right: { rule: span } } as const
 const by = { rule: literal('left', 'right', 'both') } as const
 
-const boolean = { kind: 'boolean' } as const
 const pluginNamed = { plugin: { rule: text }, version: { rule: text } } as const
 const stocked = object({
   ...pluginNamed,
@@ -641,6 +633,7 @@ export const workspaceProtocol = defineProtocol({
         invalid: refused,
       },
     },
+    ...copyOperations,
   },
   observations: {
     /** A frame says files of the instance may have changed, and which when that is known. The observer reads again. */
@@ -651,6 +644,7 @@ export const workspaceProtocol = defineProtocol({
       frame: ruleCodec(object({ kind: kind('changed'), change: { rule: change, optional: true } })),
       ends: [],
     },
+    ...copyObservations,
   },
 })
 

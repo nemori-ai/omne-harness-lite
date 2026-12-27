@@ -7,7 +7,15 @@ const ON_TARGET = ['grant-participation', 'grant-admin', 'revoke-admin', 'remove
 const ON_SELF = ['leave', 'destroy'] as const
 const CHANGES = [...ON_TARGET, ...ON_SELF]
 const QUERIED: readonly string[] = ['register', 'associate', 'dissociate', ...CHANGES]
-const COMMITS: readonly string[] = [...QUERIED, 'claim']
+const COPIES = [
+  'undo-landing',
+  'redo-landing',
+  'sort-out-landing',
+  'discard-copy',
+  'bring-back-copy',
+]
+const OF_COPIES: readonly string[] = [...COPIES, 'continue-copy']
+const COMMITS: readonly string[] = [...QUERIED, 'claim', ...OF_COPIES]
 const FILES = ['list-files', 'look-at-file', 'read-file', 'find-files']
 const LONG = ['write-file', 'send-file-part', 'merge-files', 'read-conventions']
 const WRITES = ['write-file', 'send-file-part', 'declare-convention']
@@ -19,7 +27,12 @@ const READS = [
   ...FILES,
   ...AROUND,
   ...CONVENTIONS,
-  ...QUERIED.map(name => `query-${name}`),
+  ...[...QUERIED, ...OF_COPIES].map(name => `query-${name}`),
+  'list-copies',
+  'look-at-copy',
+  'list-landings',
+  'read-landing',
+  'read-landed-file',
 ]
 const workspace = 'wsp_00000000000000000000000001'
 const instance = 'wsi_00000000000000000000000001'
@@ -27,10 +40,10 @@ const registered = { workspace, instance, type: 'directory' }
 const registration = { tenant, operation: 'op-1', address: '/Users/me/projects/blog' }
 
 describe('workspace/v1', () => {
-  it('is workspace major 1: reads, commits, a query for each commit but a part and the claim, and one observation', () => {
+  it('is workspace major 1: reads, commits, a query for each commit but a part and the claim, and two observations', () => {
     expect([workspaceProtocol.name, workspaceProtocol.major]).toEqual(['workspace', 1])
     expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS, ...WRITES].sort())
-    expect(Object.keys(observations)).toEqual(['observe-files'])
+    expect(Object.keys(observations)).toEqual(['observe-files', 'observe-copies'])
     for (const [name, operation] of Object.entries(operations)) {
       expect([name, operation.effect]).toEqual([name, READS.includes(name) ? 'read' : 'commit'])
       expect([name, operation.identity, operation.limit, operation.countsAsAccess]).toEqual([
