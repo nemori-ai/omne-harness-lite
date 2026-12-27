@@ -48,7 +48,6 @@ async function entangledAt(
   const paths = told.map(({ path }) => path)
   const { source } = root
   const landed = await landedBy(store, checkpoints, { source, tenant: ask.tenant }, people, paths)
-  // Held for as long as the record is: what is done by hand is seen beside it.
   kept(await checkpoints.hold(lineOf.landed(ask.root), [people]))
   return {
     seen: people,
@@ -129,6 +128,13 @@ async function notThere(
   return gone.length === 0 ? {} : { notThere: named(gone) }
 }
 
+/** It was, and was seen to be: only where an agent said so once is this asked, for otherwise what clashes is for one to look at. */
+async function isOutByHand(undoing: Undoing, now: CheckpointId): Promise<boolean> {
+  const { root, rounds } = undoing
+  if (root.tangle?.sorting.kind !== 'sorted') return false
+  return (await leftOf(undoing, rounds, now, root.tangle.seen)).length === 0
+}
+
 /** Takes out of a source what one landing brought, or what taking one out took: from its last round back to the first, each merged into what is there now. So only what it brought goes, and all others wrote stays. */
 export function createUndoing(
   deps: LandingDeps,
@@ -207,14 +213,6 @@ export function createUndoing(
     return writeOn({ ...placed, work: begun }, signal)
   }
 
-  /** It was, and was seen to be: only where an agent said so once is this asked, for otherwise what clashes is for one to look at. */
-  async function isOutByHand(undoing: Undoing, now: CheckpointId): Promise<boolean> {
-    const { root, rounds } = undoing
-    if (root.tangle?.sorting.kind !== 'sorted') return false
-    return (await leftOf(undoing, rounds, now, root.tangle.seen)).length === 0
-  }
-
-  /** Where nobody can see how far it came, all of it counts as written, for a part may be. */
   async function unseen(undoing: Undoing, work: WorkInHand): Promise<WorkInHand> {
     const round = { before: work.people, after: work.into }
     kept(

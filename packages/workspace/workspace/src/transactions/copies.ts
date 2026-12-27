@@ -106,7 +106,6 @@ export type CopyBuiltCommand = Readonly<{
 }>
 export type CopyBuiltResult = Readonly<{ kind: 'built' | 'not-building' | 'occupied' }>
 
-/** One commit: from here on it is an instance like any other. */
 export function copyBuilt(txn: WorkspaceTxn, command: CopyBuiltCommand): CopyBuiltResult {
   const { copy, tenant, node, occupancy, address, material, atMs } = command
   const record = txn.copy(copy)
@@ -199,7 +198,6 @@ export function closeCopy(txn: WorkspaceTxn, command: CloseCopyCommand): CloseCo
 
 export type TakeInCommand = Readonly<{
   copy: InstanceId
-  /** The base this was worked out from: another one now means that it is worked out again. */
   from: CheckpointId
   taking: Taking
   notTaken: readonly ClashMet[]
@@ -276,13 +274,11 @@ export type CopyGoingCommand = Readonly<{
   copy: InstanceId
   token: string
   seen: Lodging
-  /** What it has last, as it was recorded just now; null: nothing was, and what is on record stays. */
   last: CheckpointId | null
   why: CopyWhy | null
   notBrought: readonly RelativePath[]
   /** It is closed as it was when that was recorded, and was not a copy again in between. */
   asOfMs: number
-  /** When its place was looked at. */
   sinceMs: number
 }>
 export type CopyGoingResult = Readonly<{

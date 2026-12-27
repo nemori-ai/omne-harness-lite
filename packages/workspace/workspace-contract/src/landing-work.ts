@@ -4,7 +4,6 @@ import type { Toward } from './landed-service.ts'
 /** What a place in a directory holds, as the store of the copies names it; null: no file. */
 export type FileState = string | null
 
-/** One file as the source was looked at (`now`) and as it is to become (`into`). `people` is what it would hold without this landing. */
 export type FileAhead = Readonly<{
   path: RelativePath
   now: FileState
@@ -149,7 +148,6 @@ export function endOfRound(work: LandingWork): RoundEnd {
 
 type Round<T> = Readonly<{ before: T; after: T }>
 
-/** What is merged into what is there now, one after the other: from the last round to the first, each as if it went back from what it wrote to what was there. */
 export const undoingOf = <T>(
   rounds: readonly Round<T>[],
 ): readonly Readonly<{ base: T; toward: T }>[] =>

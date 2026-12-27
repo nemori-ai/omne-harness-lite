@@ -46,7 +46,6 @@ const INTO_ONE_PACK = ['-c', 'core.bigFileThreshold=1']
 const NO_COMMIT = /^error: '(.+?)\/?' does not have a commit checked out$/u
 const NOT_TAKEN = /^error: unable to index file '(.+?)\/?'$/u
 
-/** Whether two spellings of a name are one file here. Only looked at, by a name that is there. */
 export async function foldsCase(directory: string): Promise<boolean> {
   const other = (name: string) =>
     name === name.toUpperCase() ? name.toLowerCase() : name.toUpperCase()

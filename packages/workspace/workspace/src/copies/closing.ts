@@ -1,25 +1,21 @@
-import { randomUUID } from 'node:crypto'
-import { because, isRecordedFrom } from '@omne-harness/workspace-contract'
+import { because } from '@omne-harness/workspace-contract'
 import type { CopyWhy, InstanceId, OperationId } from '@omne-harness/workspace-contract'
 import type { CopyRecord } from '../copy-txn.ts'
 import type { CloseCopyResult } from '../transactions/copies.ts'
+import { createClearing } from './clearing.ts'
 import type { CopyDeps } from './dependencies.ts'
 import { createLastOf, withLeftOut } from './last-of-copy.ts'
 import { tenantOf } from './places.ts'
-import { committed, kept, readIn } from './trouble.ts'
+import { committed, readIn } from './trouble.ts'
 
 /** Longer than building one may take: whoever began it and has not ended it by then is gone. */
 export const BUILD_WITHIN_MS = 10 * 60_000
 const ABANDONED_MS = 15 * 60_000
-/** A copy nothing was done in is not taken for one that is done with before somebody can have begun. */
 const UNTOUCHED_MS = 15 * 60_000
 const MOST_LOOKED_AT = 10_000
-/** A repository that is not there may only be away. If it comes back later than that, the next copy of it that goes takes this registration away as well. */
-const REGISTERED_MS = 24 * 60 * 60_000
 
 export type Tidied = Readonly<{
   owed: number
-  /** Copies that may come to be done with: whoever knows of the end of a session has them looked at again. */
   open: number
 }>
 
@@ -43,8 +39,9 @@ export type CopyClosing = Readonly<{
 }>
 
 export function createClosing(deps: CopyDeps): CopyClosing {
-  const { store, copies, now } = deps
+  const { store, now } = deps
   const lastOf = createLastOf(deps)
+  const clear = createClearing(deps, lastOf)
   const laidOut = async () => readIn(await store.copiesLaidOut(MOST_LOOKED_AT))
   const isOpen = ({ state }: CopyRecord) => state.kind !== 'closed'
 
@@ -97,52 +94,6 @@ export function createClosing(deps: CopyDeps): CopyClosing {
       deps.diagnose(`what the copy ${record.copy} had last is only in its directory: ${error}`)
       return null
     })
-
-  /** From its directory as long as that is whole. Once its time is over nobody can have it back, so nothing waits for that. */
-  async function lastBeforeItGoes(record: CopyRecord) {
-    if (!isRecordedFrom(record.more.lodging)) return null
-    const { state } = record
-    const isOver = state.kind === 'closed' && now() >= state.keptUntilMs
-    return lastOf(record, true).catch(error => {
-      if (!isOver) throw error
-      return null
-    })
-  }
-
-  async function clear({ copy }: Pick<CopyRecord, 'copy'>): Promise<'cleared' | 'owed'> {
-    const record = readIn(await store.copy(copy))
-    if (record?.state.kind !== 'closed') return 'cleared'
-    const { workspace, directory, state, changedAtMs, why, more } = record
-    const sinceMs = now()
-    if ((await deps.processes.anyBelow(directory)) !== 'none') return 'owed'
-    const checkpoints = copies.checkpointsOf(workspace)
-    // Seen before the commit: whatever is laid out there after it is another one, and is left alone.
-    const seen = kept(await checkpoints.standingAt(directory))
-    const last = await lastBeforeItGoes(record)
-    const token = randomUUID()
-    const gone = last === null ? [] : kept(await checkpoints.leftOutGone(directory)).paths
-    const { kind } = committed(
-      await store.onCopies('copy-going', {
-        copy,
-        token,
-        seen: more.lodging,
-        last: last?.checkpoint ?? null,
-        why: withLeftOut(why, last),
-        notBrought: gone,
-        asOfMs: changedAtMs,
-        sinceMs,
-      }),
-    )
-    if (kind === 'coming-back' || kind === 'changed-since') return 'owed'
-    if (kind !== 'going') return 'cleared'
-    const { registration } = kept(await checkpoints.takeDown(directory, seen))
-    if (registration === 'held') {
-      if (now() < Math.max(state.keptUntilMs, changedAtMs + REGISTERED_MS)) return 'owed'
-      deps.diagnose(`the copy ${copy} may still be registered in a repository that is not there`)
-    }
-    const went = committed(await store.onCopies('copy-went', { copy, token }))
-    return went.kind === 'superseded' ? 'owed' : 'cleared'
-  }
 
   const clearing = (record: CopyRecord) =>
     clearAlone(record).catch(error => {

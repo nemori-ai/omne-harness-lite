@@ -9,7 +9,6 @@ import { toldFilesAfter, type FileMarked } from './told-files.ts'
 import type { InInstance, TouchedFile } from './touched-files.ts'
 import type { RoutedInput, WorkSnapshot } from './values.ts'
 
-/** How far a session has heard what others changed in one instance. */
 export type HeardPlace = InInstance & Readonly<{ position: number }>
 
 export type ChangedBy =

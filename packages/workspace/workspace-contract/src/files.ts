@@ -35,7 +35,6 @@ export type FileThing =
 
 export type FileLook = FileThing & Readonly<{ ignored: boolean }>
 
-/** Whether what a file holds, or a new file in a directory, can be written here, and if not, why. */
 export type Saving =
   | Readonly<{ kind: 'offered' }>
   | Readonly<{

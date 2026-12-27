@@ -221,7 +221,6 @@ export type RoutedInput =
       wake?: boolean
       afterRun?: true
       said?: unknown
-      /** What others changed, where this input tells of that and of nothing else. */
       othersChanged?: readonly HeardChange[]
       sender?: SessionId
       mentions?: readonly HeldMention[]

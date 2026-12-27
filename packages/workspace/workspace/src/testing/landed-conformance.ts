@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import type { InstanceId, LineOfWork, Sorting } from '@omne-harness/workspace-contract'
+import type { InstanceId, LineOfWork } from '@omne-harness/workspace-contract'
 import {
   A,
   B,

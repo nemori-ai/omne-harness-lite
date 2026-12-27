@@ -163,7 +163,6 @@ export type CopyClosed =
   | Readonly<{ kind: 'not-permitted' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-/** `repositories`: made in it, and never taken into the source. `changes`: null where it cannot be read, with why. */
 export type CopyLooked =
   | Readonly<{
       kind: 'read'
@@ -195,7 +194,6 @@ export type LineStands =
   | Readonly<{ kind: 'not-permitted' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-/** What whoever works in a copy is to know of it. `notHere`: ignored in the source, and not taken along. */
 export type CopyTold = Readonly<{
   copy: InstanceId
   workspace: WorkspaceId

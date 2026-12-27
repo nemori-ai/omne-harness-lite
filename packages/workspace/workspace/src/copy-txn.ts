@@ -40,7 +40,6 @@ export type CopyRecord = Readonly<{
   why: CopyWhy | null
   last: CheckpointId | null
   changedAtMs: number
-  /** Nothing is at its place: of the record, for whoever looks for what is laid out. */
   isCleared: boolean
   more: CopyMore
 }>
@@ -55,7 +54,6 @@ export type SaidOfLanding = LandingSaying & Readonly<{ atMs: number }>
 
 export type Brought = Readonly<{ files: FilesNamed; by: readonly LandedThere[] }>
 
-/** Both, each file and each landing told once. */
 export function alsoBrought(
   one: Brought | null | undefined,
   other: Brought | null,
@@ -103,7 +101,6 @@ export type CopyMore = Readonly<{
   said: SaidOfLanding | null
   wentBack: Readonly<{ checkpoint: CheckpointId; base: CheckpointId }> | null
   lodging: Lodging
-  /** The round that works in it, or did last. */
   run?: string
   /** What came with it beside its checkpoint, and its agent removed: it does not come again. */
   notBrought?: readonly RelativePath[]
@@ -130,7 +127,6 @@ export const heldBy = ({ origin, last, more }: CopyRecord): ReadonlySet<Checkpoi
 export type LandingTerms = LandingLimits &
   Readonly<{ checkMs: number; keepMs: number; awayMs: number }>
 
-/** What the source brought is on its way into the copy: from how the copy was, to how it is to be. After a stop it goes on from here. */
 export type Taking = Readonly<{
   left: CheckpointId
   into: CheckpointId
@@ -193,11 +189,9 @@ export type Tangle = Readonly<{
   why: LandingStop | null
   moved: FilesNamed
   seen: CheckpointId | null
-  /** Nobody could see how much of `moved` is through. */
   isUnseen?: true
 }> &
   Handing
-/** What a landing worked out is held in the store of the checkpoints until whoever does the landings has let go of it. */
 export type LandingOver = Readonly<{ landing: LandingId; workspace: string }>
 
 export type SourceStanding = Readonly<{

@@ -106,7 +106,6 @@ export type CheckpointRead =
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'too-large'; bytes: number }>
 
-/** The checkpoints of one workspace. Nothing here changes a repository of the user, but for the list of its working copies. */
 export interface Checkpoints {
   record(
     asked: Readonly<{
@@ -135,17 +134,13 @@ export interface Checkpoints {
       unlessIn?: CheckpointId
     }>,
   ): Promise<Readonly<{ kind: 'left-out' }> | CopyTrouble>
-  /** What was left out of its checkpoints and is not there any more. Of a directory that is gone, that alone. */
   leftOutGone(
     directory: string,
   ): Promise<Readonly<{ kind: 'told'; paths: readonly RelativePath[] }> | CopyTrouble>
-  /** What is at a place now, for whoever is about to take it away. */
   standingAt(directory: string): Promise<(Readonly<{ kind: 'seen' }> & SeenAt) | CopyTrouble>
   /** Taking down what is not there, or only half, is done as well. Asked again, it tries the registration again. Nothing goes but what was `seen`, which is moved out of the way before the first file of it does; without it, what is there now. */
   takeDown(directory: string, seen?: SeenAt): Promise<CopyTakenDown | CopyTrouble>
-  /** Where one is laid out that is to come to this place: another for each token. */
   besideOf(directory: string, token: string): string
-  /** Laid out at `beside`, it comes to `directory` whole, in one step. */
   moveIn(
     asked: Readonly<{ beside: string; directory: string }>,
   ): Promise<Readonly<{ kind: 'moved' | 'occupied' }> | CopyTrouble>

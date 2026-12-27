@@ -216,7 +216,6 @@ const identityOf = async (directory: string): Promise<string | null> => {
   return found === null ? null : `${found.dev}:${found.ino}`
 }
 
-/** Beside a place, a directory of its own for whoever lays one out for it. */
 export const besideOf = (directory: string, token: string): string =>
   join(dirname(directory), `${COMING}${token}`, basename(directory))
 

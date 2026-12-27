@@ -197,11 +197,10 @@ function fileDiagnostic(
 
 type Joined = ReturnType<DomainInternals['joinEngine']>
 
-/** Which directory each root is now: another at the same path is another root. */
 const rootsNow = (scope: FilesScope): Promise<readonly string[]> =>
   Promise.all(
-    (['read', 'write'] as const)
-      .flatMap(effect => scopeRoots(scope, effect) ?? [])
+    [...new Set((['read', 'write'] as const).flatMap(effect => scopeRoots(scope, effect) ?? []))]
+      .toSorted()
       .map(root =>
         tokenAt(root).then(
           ({ token }) => token,

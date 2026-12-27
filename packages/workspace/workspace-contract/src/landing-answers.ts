@@ -60,7 +60,6 @@ export type LandingStop =
   | Readonly<{ kind: 'unsupported'; reason: string }>
   | Readonly<{ kind: 'source-keeps-changing' }>
   | Readonly<{ kind: 'out-of-time' }>
-  /** Sent back once more than is allowed, or twice for the same. */
   | Readonly<{ kind: 'given-up'; rework: Rework }>
 
 export type CopyWhy =
