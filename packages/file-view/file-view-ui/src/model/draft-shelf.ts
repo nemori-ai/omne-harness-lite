@@ -25,14 +25,19 @@ export type DraftMarks = Readonly<{
   relocate: (from: string, to: string) => Promise<void>
 }>
 
-/** The drafts of one person, on the device or only here. One write at a time for each file; one holder of each draft. */
+/** One draft from when it is made, whatever its file is called meanwhile. `unkept`: what the device has not taken. */
+type Draft = { at: string | null; unkept: StoredDraft | null }
+
+/** The drafts of one person, on the device or only here. One write at a time; one holder of each draft. */
 export class DraftShelf implements DraftMarks {
   readonly #device: DeviceDrafts | undefined
   readonly #listeners = new Set<() => void>()
-  /** Not on the device, or not yet; null is one to be taken away. */
-  readonly #here = new Map<string, StoredDraft | null>()
-  readonly #writing = new Map<string, Promise<void>>()
-  readonly #goOnceItLands = new Map<string, ReadonlySet<string>>()
+  readonly #drafts = new Map<string, Draft>()
+  /** Whose draft the device has, or may have, under each name. */
+  readonly #onDevice = new Map<string, Draft>()
+  readonly #due = new Set<Draft>()
+  readonly #waiting = new Set<() => void>()
+  #writing: ReadonlySet<Draft> | null = null
   readonly #sealed = new Set<string>()
   readonly #leftBehind = new Map<string, Readonly<{ identity: string; where: string }>>()
   readonly #open = new Map<string, number>()
@@ -44,7 +49,10 @@ export class DraftShelf implements DraftMarks {
     void device?.identities().then(
       identities => {
         for (const identity of identities)
-          if (!this.#marks.has(identity)) this.#mark(identity, 'drafted')
+          if (!this.#marks.has(identity) && !this.#onDevice.has(identity)) {
+            this.#draftAt(identity)
+            this.#mark(identity, 'drafted')
+          }
       },
       () => undefined,
     )
@@ -79,9 +87,9 @@ export class DraftShelf implements DraftMarks {
   }
 
   async find(identity: string): Promise<unknown> {
-    const here = this.#here.get(identity)
-    if (here !== undefined) return here ?? undefined
-    if ([...this.#goOnceItLands.values()].some(names => names.has(identity))) return undefined
+    const draft = this.#drafts.get(identity)
+    if (draft !== undefined && draft.unkept !== null) return draft.unkept
+    if (draft === undefined && this.#onDevice.has(identity)) return undefined
     try {
       return await this.#device?.read(identity)
     } catch {
@@ -90,51 +98,51 @@ export class DraftShelf implements DraftMarks {
     }
   }
 
-  keep(identity: string, draft: StoredDraft | null): void {
-    if (draft === null && !this.#marks.has(identity)) return
-    const isSealed = this.#sealed.has(identity)
-    if (this.#device === undefined || isSealed) {
-      if (draft === null) this.#here.delete(identity)
-      else this.#here.set(identity, draft)
-      this.#mark(identity, draft !== null ? 'only-here' : isSealed ? 'drafted' : null)
-      return
-    }
-    this.#here.set(identity, draft)
-    if (draft !== null) this.#hasItsOwn(identity)
-    if (draft === null) this.#mark(identity, null)
-    else if (!this.#marks.has(identity)) this.#mark(identity, 'drafted')
-    if (!this.#writing.has(identity))
-      this.#writing.set(identity, this.#write(identity, this.#device))
+  keep(identity: string, stored: StoredDraft | null): void {
+    if (stored === null) return this.#letGo(identity)
+    const draft = this.#draftAt(identity)
+    draft.unkept = stored
+    if (this.#device === undefined || this.#sealed.has(identity))
+      return this.#mark(identity, 'only-here')
+    if (!this.#marks.has(identity)) this.#mark(identity, 'drafted')
+    this.#write(draft, this.#device)
   }
 
-  move(from: string, to: string, draft: StoredDraft): void {
-    if (this.#device === undefined || this.#sealed.has(from)) this.keep(from, null)
+  move(from: string, to: string, stored: StoredDraft): void {
+    if (this.#device === undefined || this.#sealed.has(from)) this.#letGo(from)
     else {
-      const names = [
-        ...(this.#goOnceItLands.get(to) ?? []),
-        ...(this.#goOnceItLands.get(from) ?? []),
-        from,
-      ]
-      this.#goOnceItLands.delete(from)
-      this.#goOnceItLands.set(to, new Set(names.filter(name => name !== to)))
-      this.#here.delete(from)
+      const draft = this.#draftAt(from)
+      const writtenOver = this.#drafts.get(to)
+      if (writtenOver !== undefined) writtenOver.at = null
+      this.#drafts.delete(from)
+      this.#drafts.set(to, draft)
+      draft.at = to
       this.#mark(from, null)
     }
-    this.keep(to, draft)
+    this.keep(to, stored)
   }
 
   isAllKept(): boolean {
-    return [...this.#here.values()].every(draft => draft === null)
+    return [...this.#drafts.values()].every(({ unkept }) => unkept === null)
   }
 
-  readonly kept = (identity: string): Promise<boolean> => this.#keptOf([identity])
-  readonly allKept = (): Promise<boolean> => this.#keptOf([...this.#here.keys()])
+  readonly kept = (identity: string): Promise<boolean> => {
+    const draft = this.#drafts.get(identity)
+    return this.#keptOf(draft === undefined ? [] : [draft])
+  }
+  readonly allKept = (): Promise<boolean> => this.#keptOf([...this.#drafts.values()])
 
-  async #keptOf(identities: readonly string[]): Promise<boolean> {
-    await within(LONGEST_WAIT_MS, Promise.all(identities.map(each => this.#writing.get(each))))
-    const left = identities.filter(each => (this.#here.get(each) ?? null) !== null)
-    for (const each of left) this.#mark(each, 'only-here')
+  async #keptOf(drafts: readonly Draft[]): Promise<boolean> {
+    await within(LONGEST_WAIT_MS, Promise.all(drafts.map(each => this.#answered(each))))
+    const left = drafts.filter(({ unkept }) => unkept !== null)
+    for (const { at } of left) if (at !== null) this.#mark(at, 'only-here')
     return left.length === 0
+  }
+
+  /** Once the device took what is typed by then, or did not. */
+  async #answered(draft: Draft): Promise<void> {
+    while (this.#due.has(draft) || this.#writing?.has(draft) === true)
+      await new Promise<void>(resolve => void this.#waiting.add(resolve))
   }
 
   hold(identity: string): () => void {
@@ -159,11 +167,13 @@ export class DraftShelf implements DraftMarks {
   }
 
   async giveUp(identity: string): Promise<void> {
-    await this.#device?.remove([identity])
+    await this.#device?.writeAll([], [identity])
     this.#sealed.delete(identity)
-    const here = this.#here.get(identity)
-    if (here === undefined) this.#mark(identity, null)
-    else this.keep(identity, here)
+    const unkept = this.#drafts.get(identity)?.unkept ?? null
+    if (unkept !== null) return this.keep(identity, unkept)
+    this.#drafts.delete(identity)
+    this.#onDevice.delete(identity)
+    this.#mark(identity, null)
   }
 
   leaveBehind(identity: string, left: Readonly<{ identity: string; where: string }>): void {
@@ -176,33 +186,75 @@ export class DraftShelf implements DraftMarks {
     return left !== undefined && this.#marks.has(left.identity) ? left.where : undefined
   }
 
-  async #write(identity: string, device: DeviceDrafts): Promise<void> {
-    for (let draft = this.#here.get(identity); draft !== undefined;) {
-      const before = this.#goOnceItLands.get(identity)
-      const gone = [...(before ?? [])]
-      const isTaken = await (
-        draft === null ? device.remove([identity, ...gone]) : device.write(identity, draft, gone)
-      ).then(
-        () => true,
-        () => false,
-      )
-      const isAsBefore = this.#goOnceItLands.get(identity) === before
-      if (isTaken && isAsBefore) this.#goOnceItLands.delete(identity)
-      const latest = this.#here.get(identity)
-      if (latest === draft && isAsBefore) {
-        if (isTaken) this.#here.delete(identity)
-        if (draft !== null) this.#mark(identity, isTaken ? 'drafted' : 'only-here')
-        break
-      }
-      draft = latest
-    }
-    this.#writing.delete(identity)
+  /** What the device has under a name nobody has asked for yet is taken for an earlier text of the same draft. */
+  #draftAt(identity: string): Draft {
+    const known = this.#drafts.get(identity)
+    if (known !== undefined) return known
+    const draft: Draft = { at: identity, unkept: null }
+    this.#drafts.set(identity, draft)
+    if (!this.#onDevice.has(identity)) this.#onDevice.set(identity, draft)
+    return draft
   }
 
-  #hasItsOwn(name: string): void {
-    for (const [identity, names] of this.#goOnceItLands)
-      if (names.has(name))
-        this.#goOnceItLands.set(identity, new Set([...names].filter(each => each !== name)))
+  #letGo(identity: string): void {
+    const draft = this.#drafts.get(identity)
+    if (draft === undefined) return
+    const isSealed = this.#sealed.has(identity)
+    draft.unkept = null
+    if (isSealed) return this.#mark(identity, 'drafted')
+    draft.at = null
+    this.#drafts.delete(identity)
+    this.#mark(identity, null)
+    if (this.#device !== undefined) this.#write(draft, this.#device)
+  }
+
+  #write(draft: Draft, device: DeviceDrafts): void {
+    this.#due.add(draft)
+    if (this.#writing === null) void this.#writeAll(device)
+  }
+
+  /** With one draft go those of which the device has the last text under a name that is written over. */
+  #together(draft: Draft): ReadonlyMap<string, readonly [Draft, StoredDraft]> {
+    const all = new Map<string, readonly [Draft, StoredDraft]>()
+    for (let each: Draft | undefined = draft; each !== undefined;) {
+      const { at, unkept }: Draft = each
+      if (at === null || unkept === null || all.has(at)) break
+      all.set(at, [each, unkept])
+      each = this.#onDevice.get(at)
+    }
+    return all
+  }
+
+  async #writeAll(device: DeviceDrafts): Promise<void> {
+    for (const draft of this.#due) {
+      const entries = this.#together(draft)
+      const written = new Set([draft, ...[...entries.values()].map(([each]) => each)])
+      const gone = [...this.#onDevice].flatMap(([name, { at }]) =>
+        !entries.has(name) && (at === null || entries.has(at)) ? [name] : [],
+      )
+      for (const each of written) this.#due.delete(each)
+      if (entries.size + gone.length === 0) continue
+      this.#writing = written
+      const isTaken = await device
+        .writeAll(
+          [...entries].map(([name, [, stored]]) => [name, stored]),
+          gone,
+        )
+        .then(
+          () => true,
+          () => false,
+        )
+      for (const name of isTaken ? gone : []) this.#onDevice.delete(name)
+      for (const [name, [each, stored]] of entries) {
+        if (isTaken) this.#onDevice.set(name, each)
+        if (each.at !== name || each.unkept !== stored) continue
+        if (isTaken) each.unkept = null
+        this.#mark(name, isTaken ? 'drafted' : 'only-here')
+      }
+      this.#writing = null
+      for (const look of this.#waiting) look()
+      this.#waiting.clear()
+    }
   }
 
   #mark(identity: string, place: DraftPlace | null): void {
