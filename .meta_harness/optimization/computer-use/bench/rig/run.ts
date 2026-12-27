@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { TaskSchema, type Task } from '../src/task.ts'
+import { LackingSchema, TaskSchema, type Lacking, type Task } from '../src/task.ts'
 import { Guest } from './guest.ts'
 import { startMeter, type Meter } from './meter.ts'
 import { does, proves, readTask } from './one.ts'
@@ -45,12 +45,15 @@ if (
 }
 const [TASKS, OUT] = [resolve(values.tasks), resolve(values.out)]
 mkdirSync(OUT, { recursive: true })
+const read = (file: string): Task | Lacking => {
+  const said = readTask(file)
+  const lacking = LackingSchema.safeParse(said)
+  return lacking.success ? lacking.data : TaskSchema.parse(said)
+}
 const all = readdirSync(TASKS, { recursive: true, encoding: 'utf8' })
   .filter(name => name.endsWith('.task.json'))
-  .map(name => ({
-    beside: dirname(join(TASKS, name)),
-    task: TaskSchema.parse(readTask(join(TASKS, name))),
-  }))
+  .toSorted()
+  .map(name => ({ beside: dirname(join(TASKS, name)), task: read(join(TASKS, name)) }))
   .filter(({ task }) => values.only === undefined || values.only.includes(task.id))
 if (all.length === 0) throw new Error('no such task')
 
@@ -87,8 +90,8 @@ const meterAt = (host: string): Promise<Meter> =>
     ...(script === undefined && { key: key() }),
   }))
 
-async function one({ task, beside }: Readonly<{ task: Task; beside: string }>): Promise<string> {
-  if (task.lacks !== undefined) return `cannot be run: ${task.lacks}`
+async function one({ task, beside }: (typeof all)[number]): Promise<string> {
+  if ('lacks' in task) return `cannot be run: ${task.lacks}`
   const from = performance.now()
   const guest = await Guest.from(BASES[task.base], `t-${task.id}-${String(process.pid)}`)
   const took = () => `${String(Math.round((performance.now() - from) / 1_000))}s`

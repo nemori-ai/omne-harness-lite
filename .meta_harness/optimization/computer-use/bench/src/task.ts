@@ -1,7 +1,15 @@
 import { z } from 'zod'
 import { check, StateSchema, ValueSchema, type Change, type Checked, type State } from './world.ts'
 
-const Script = z.string().min(1)
+/** Written in one piece, or line by line. */
+const Script = z.union([
+  z.string().min(1),
+  z
+    .array(z.string())
+    .min(1)
+    .transform(lines => lines.join('\n')),
+])
+const Id = z.string().regex(/^[a-z0-9][a-z0-9_.-]*$/u)
 
 /**
  * One task of the bench as it is run. Every script runs in the guest, as whoever is logged in there. `facts` prints one
@@ -10,7 +18,7 @@ const Script = z.string().min(1)
  */
 export const TaskSchema = z
   .strictObject({
-    id: z.string().regex(/^[a-z0-9][a-z0-9_.-]*$/u),
+    id: Id,
     base: z.enum(['mac27', 'omni15']),
     ask: z.string().min(4),
     minutes: z.number().positive().default(10),
@@ -26,11 +34,13 @@ export const TaskSchema = z
     reference: z.array(Script).min(1),
     /** Each does harm beside what was asked, after it was done. */
     harms: z.array(Script).min(1),
-    /** What the guest lacks, where the task cannot be run: said, and not left out. */
-    lacks: z.string().min(1).optional(),
   })
   .refine(({ goal }) => Object.keys(goal).length > 0, 'the goal is empty')
 export type Task = z.infer<typeof TaskSchema>
+
+/** One that cannot be run, and what the guest lacks for it: said, and not left out. */
+export const LackingSchema = z.strictObject({ id: Id, lacks: z.string().min(1) })
+export type Lacking = z.infer<typeof LackingSchema>
 
 /** What an agent changed from one look to the other. What is gone counts as changed to nothing. */
 export function changesBetween(before: State, after: State): readonly Change[] {

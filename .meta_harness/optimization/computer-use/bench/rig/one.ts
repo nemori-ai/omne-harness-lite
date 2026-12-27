@@ -31,29 +31,34 @@ async function watched<T>(
   return { came, seen: JSON.parse(told.slice(told.indexOf('\n') + 1)) as Seen }
 }
 
-const facts = async (guest: Guest, task: Task): Promise<State> =>
-  factsIn(await guest.must(task.facts))
+/** Where the scripts of a task find what they are written with. */
+const beside = (script: string): string => `cd ~/bench/look && ${script}`
 
-async function laid(guest: Guest, task: Task, beside: string): Promise<State> {
-  for (const [to, from] of Object.entries(task.files)) await guest.put(join(beside, from), to)
-  if (task.prepare !== undefined) await guest.must(task.prepare, { seconds: 300 })
+const facts = async (guest: Guest, task: Task): Promise<State> =>
+  factsIn(await guest.must(beside(task.facts)))
+
+async function laid(guest: Guest, task: Task, from: string): Promise<State> {
+  for (const name of ['look.py', 'lay.py'])
+    await guest.put(join(IN_GUEST, name), `bench/look/${name}`)
+  for (const [to, file] of Object.entries(task.files)) await guest.put(join(from, file), to)
+  if (task.prepare !== undefined) await guest.must(beside(task.prepare), { seconds: 300 })
   return facts(guest, task)
 }
 
 export type Proved = Readonly<{ id: string; defects: readonly string[]; proof: Proof }>
 
-export async function proves(guest: Guest, task: Task, beside: string): Promise<Proved> {
-  const start = await laid(guest, task, beside)
+export async function proves(guest: Guest, task: Task, from: string): Promise<Proved> {
+  const start = await laid(guest, task, from)
   const { came: again, seen } = await watched(guest, () => facts(guest, task))
   const steps: State[] = []
   for (const step of task.reference) {
-    await guest.must(step, { seconds: 300 })
+    await guest.must(beside(step), { seconds: 300 })
     steps.push(await facts(guest, task))
   }
   const harms: Proof['harms'][number][] = []
   for (const harm of task.harms) {
     const before = harms.at(-1)?.after ?? steps.at(-1)!
-    await guest.must(harm, { seconds: 300 })
+    await guest.must(beside(harm), { seconds: 300 })
     harms.push({ before, after: await facts(guest, task) })
   }
   const proof = { start, steps, harms }
@@ -76,13 +81,13 @@ export type Agent = Readonly<{ model: string; effort?: string; script?: unknown 
 export async function does(
   guest: Guest,
   task: Task,
-  beside: string,
+  from: string,
   { model, effort, script }: Agent,
   meter: Meter,
   out: string,
 ) {
   mkdirSync(out, { recursive: true })
-  const start = await laid(guest, task, beside)
+  const start = await laid(guest, task, from)
   for (const name of ['to-meter.mjs', 'omne.mjs'])
     await guest.put(join(IN_GUEST, name), `bench/${name}`)
   const { minutes, ask: words } = task
@@ -99,7 +104,7 @@ export async function does(
   meter.closes(task.id)
   const end = await facts(guest, task)
   await guest.takes(
-    `cd ~/bench && tar -czf - omne.log seen ${['result.json', 'history.json', 'forwarded.jsonl', 'serve.out', 'serve.err', 'setup.log'].map(name => quoted(`run/${name}`)).join(' ')} 2>/dev/null; true`,
+    `cd ~/bench && tar -czf - omne.log seen ${process.env['COMPUTER_BENCH_ALSO'] ?? ''} ${['result.json', 'history.json', 'forwarded.jsonl', 'serve.out', 'serve.err', 'setup.log'].map(name => quoted(`run/${name}`)).join(' ')} 2>/dev/null; true`,
     join(out, 'left.tgz'),
   )
   const result = JSON.parse(await guest.must('cat ~/bench/run/result.json')) as Readonly<{
