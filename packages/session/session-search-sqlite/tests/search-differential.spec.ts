@@ -58,8 +58,12 @@ afterEach(async () => {
 async function prepared(seed: number, rebuilding: boolean) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'history-index-diff-')))
   roots.push(root)
-  const index = createSqliteHistoryIndex({ root })
-  indexes.push(index)
+  const open = () => {
+    const opened = createSqliteHistoryIndex({ root })
+    indexes.push(opened)
+    return opened
+  }
+  const index = open()
   const log = createMemoryLog()
   const rng = random(seed)
   const clock = { at: 1000 }
@@ -106,7 +110,8 @@ async function prepared(seed: number, rebuilding: boolean) {
     return [...log.scan(compiled)].sort()
   }
   const follow = (session: SessionId) => indexThrough(deps, { tenant: TENANT, generation, session })
-  return { log, rng, clock, page, scan, follow }
+  const reopen = () => (deps.index = open())
+  return { deps, log, rng, clock, page, scan, follow, reopen }
 }
 
 const keysOf = (pages: readonly SearchPage[]): string[] =>
@@ -173,8 +178,7 @@ describe('following a tenant on the SQLite index (SH-3)', () => {
   it('builds and adopts a first generation, and builds a new one when the files are lost', async () => {
     const w = await prepared(424242, false)
     const root = roots.at(-1)!
-    const index = indexes.at(-1)!
-    const deps = { index, log: w.log.reader }
+    const { deps } = w
     const limits = { pageBytes: 4096, maxSteps: 3 }
     let pass = await followTenant(deps, TENANT, limits)
     for (let turn = 0; turn < 200 && 'ok' in pass && pass.ok.behind > 0; turn += 1)
@@ -183,8 +187,9 @@ describe('following a tenant on the SQLite index (SH-3)', () => {
     const query = randomQuery(w.rng, w.clock.at, SESSIONS)
     expect(keysOf([await w.page(query, null, { pageSize: 10_000 })]).sort()).toEqual(w.scan(query))
     // The index is a projection: with its files gone it is absent, and one pass after another rebuilds it.
-    await index.close()
+    await deps.index.close()
     for (const name of readdirSync(root)) rmSync(join(root, name), { recursive: true, force: true })
+    const index = w.reopen()
     expect(await index.state(TENANT)).toEqual({ kind: 'absent' })
     let rebuilt = await followTenant(deps, TENANT, limits)
     expect(await index.state(TENANT)).toMatchObject({ kind: 'rebuilding', generation: null })

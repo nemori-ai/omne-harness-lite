@@ -117,8 +117,8 @@ describe('the history index through its two threads', () => {
     expect(await index.adopt(TENANT, 4)).toEqual({ failure: 'generation-gone' })
   })
 
-  it('starts its threads again after it was closed: nothing lives in a thread that the files do not hold', async () => {
-    const { index } = fresh()
+  it('holds nothing in a thread that the files do not hold: another index on them answers the same, and the closed one no more', async () => {
+    const { index, root } = fresh()
     await index.beginRebuild(TENANT, 0)
     await index.adopt(TENANT, 1)
     await index.append({
@@ -130,8 +130,11 @@ describe('the history index through its two threads', () => {
       documents: [at(1, 'needle')],
     })
     await index.close()
-    expect(await index.state(TENANT)).toEqual({ kind: 'ready', generation: 1 })
-    const found = await index.candidates(request(1, gram('nee')))
+    expect(await index.state(TENANT)).toMatchObject({ kind: 'broken' })
+    const again = createSqliteHistoryIndex({ root })
+    indexes.push(again)
+    expect(await again.state(TENANT)).toEqual({ kind: 'ready', generation: 1 })
+    const found = await again.candidates(request(1, gram('nee')))
     expect('ok' in found && found.ok.rows).toHaveLength(1)
   })
 })
