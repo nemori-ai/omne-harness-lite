@@ -126,6 +126,7 @@ describe('each part of the design is needed', () => {
     ['clashTakenIn', 'the source lost an edit'],
     ['baseStays', 'the source lost an edit'],
     ['halfForgottenInCopy', 'the source lost an edit'],
+    ['takenInMidway', 'the source lost an edit'],
     ['letGoFirst', 'what was set aside is forgotten'],
     ['asideForgotten', 'what was set aside is forgotten'],
     ['asideForAll', 'the source lost an edit'],

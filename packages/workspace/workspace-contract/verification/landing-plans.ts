@@ -195,6 +195,8 @@ export const BROKEN = {
   baseStays: { ...GOES_BACK, baseStays: true },
   /** A landing that ends takes with it what was known of what is half in the copy. */
   halfForgottenInCopy: { ...HALF_TAKEN, forgetsHalf: true },
+  /** What is in the source counts as seen by a copy, also what the landing of that copy put over the words of a person. */
+  takenInMidway: { ...ONE_CLASHES, takesInMidway: true },
   /** It is let go in one commit, and in the next one somebody is told of it. */
   letGoFirst: { ...SET_APART, letsGoFirst: true },
   /** What another wrote in the same instant is let go. */

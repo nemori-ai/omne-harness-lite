@@ -181,6 +181,8 @@ export type Plan = Readonly<{
   goesAway?: number
   /** With the landing goes what was known of that. */
   forgetsHalf?: true
+  /** Before a step of its agent, a copy of which a part is in the source takes in what is there. */
+  takesInMidway?: true
   /** What was set aside is let go before it is on record that somebody is told of it. */
   letsGoFirst?: true
   /** The agent gives the file `p` the name `q`. */
@@ -319,7 +321,8 @@ export function landingModel(plan: Plan) {
   }
 
   function takeInEarly(world: World, who: CopyName): World {
-    if (world.copy[who].kind !== 'open' || moved(world.copy[who], 'take-in') === null) return world
+    const isTaken = plan.takesInMidway === true && world.copy[who].kind === 'rework'
+    if (!isTaken && moved(world.copy[who], 'take-in') === null) return world
     if (world.half[who] !== null) return world
     const { src } = world
     const [dir, base] = [world.dir[who], world.base[who]]
