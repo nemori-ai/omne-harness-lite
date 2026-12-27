@@ -474,9 +474,21 @@ export type DeclarationChange =
       value: DurableEvidence
       basis: DurableEvidence
     }>
+/** A gate as a permission assignment names it, and one release target of it, or the whole of it. */
+export type CarriedPermission = Readonly<{
+  capabilityId: string
+  enforcementKey: string
+  target?: string
+}>
 export type Relation =
   | Readonly<{ kind: 'main' }>
-  | Readonly<{ kind: 'child'; parent: SessionId; basis: DurableEvidence }>
+  | Readonly<{
+      kind: 'child'
+      parent: SessionId
+      basis: DurableEvidence
+      /** What its parent let it carry. Whether one counts is judged from the side of the parent each time. */
+      carried?: readonly CarriedPermission[]
+    }>
   | Readonly<{ kind: 'handoff'; origin: SessionId; basis: DurableEvidence }>
 export type Attendance = 'attended' | 'unattended'
 

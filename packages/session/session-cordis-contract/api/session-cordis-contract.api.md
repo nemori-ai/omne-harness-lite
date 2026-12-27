@@ -45,6 +45,7 @@
 - `CONTEXT_SCOPE_KINDS` · 包 `@omne-harness/session-contract`
 - `CallBinding` · 包 `@omne-harness/session-contract`
 - `CallRegistrationView` · 包 `@omne-harness/session-contract`
+- `CarriedPermission` · 包 `@omne-harness/session-contract`
 - `ChangedBy` · 包 `@omne-harness/session-contract`
 - `CheckMention` · 包 `@omne-harness/session-contract`
 - `ChildRecord` · 包 `@omne-harness/session-contract`

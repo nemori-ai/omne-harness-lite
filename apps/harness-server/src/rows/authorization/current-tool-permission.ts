@@ -119,7 +119,14 @@ export type CurrentPermissionSource = Readonly<{
 }>
 export type ToolPermissionContext = ToolPermissionAction &
   Readonly<{ inquiry: SessionInquiryView | null }>
+/** What the session that dispatched this one is released by now, at the same gate and target; null where nothing carries. */
+export type DispatcherGrant = (
+  input: ToolPermissionAction,
+  request: PermissionBasisRequest,
+  check: ToolPermissionCheck['check'],
+) => Promise<GrantRef | null>
 export type ToolPermissionPorts = Readonly<{
+  dispatcherGrant: DispatcherGrant
   declarations(tenant: TenantId): readonly PermissionDeclaration[]
   declarationState(input: ToolPermissionAction): Promise<DeclarationState>
   source(): CurrentPermissionSource | undefined
@@ -263,6 +270,7 @@ function interpretReading(
   interpretation: PermissionInterpretation,
   read: CurrentPermissionRead,
   inquiry: SessionInquiryView | null,
+  dispatcherGrant: GrantRef | null = null,
 ): ToolPermissionDecision {
   const parsed = PermissionBasisReadingSchema.safeParse(read.reading)
   if (!parsed.success) return undecidable('The permission reading is malformed.')
@@ -315,6 +323,7 @@ function interpretReading(
       basis: revision,
     },
     sessionGrant: sessionGrantFor(request, read, revision),
+    dispatcherGrant,
   })
 }
 
@@ -346,6 +355,7 @@ type Found = Readonly<{
   once?: OnceAuthorization | null
   gate?: AskedGate
   sessionGrant?: SessionGrant | null
+  dispatcherGrant?: GrantRef | null
 }>
 
 export function permissionDecisionOf(
@@ -355,8 +365,8 @@ export function permissionDecisionOf(
   found: Found,
 ): ToolPermissionDecision {
   const session = sessionFactsOf(inquiry, found.once?.source ?? null, found.sessionGrant ?? null)
-  const { holders, gateRef: gate, ceiling } = found
-  const facts = { carrier, verdict, session, holders, gate, ceiling }
+  const { holders, gateRef: gate, ceiling, dispatcherGrant = null } = found
+  const facts = { carrier, verdict, session, holders, gate, ceiling, dispatcherGrant }
   return releaseDecision(decideRelease(facts), found)
 }
 
@@ -404,8 +414,13 @@ function releaseDecision(decided: ReleaseDecision, found: Found): ToolPermission
   }
 }
 
+/** The action waits for a person, or is refused for want of one: what the session was let carry may still release it. */
+const wantsAPerson = (decision: ToolPermissionDecision): boolean =>
+  decision.kind === 'ask' ||
+  (decision.kind === 'deny' && ['inquiry-policy', 'nobody-to-ask'].includes(decision.reason))
+
 export function createCurrentToolPermission(ports: ToolPermissionPorts): ToolPermissionCheck {
-  return {
+  const permission: ToolPermissionCheck = {
     async check(input) {
       try {
         const captured = {
@@ -435,10 +450,17 @@ export function createCurrentToolPermission(ports: ToolPermissionPorts): ToolPer
         const parsed = PermissionBasisRequestSchema.safeParse(read.request)
         if (!parsed.success || !toolPermissionRequestMatches(captured, parsed.data, interpretation))
           return undecidable('The permission source answered for another request.')
-        return interpretReading(captured, parsed.data, interpretation, read, inquiry)
+        const request = parsed.data
+        const own = interpretReading(captured, request, interpretation, read, inquiry)
+        if (!wantsAPerson(own) || captured.gate.ceiling === 'ask') return own
+        const grant = await ports.dispatcherGrant(captured, request, permission.check)
+        return grant === null
+          ? own
+          : interpretReading(captured, request, interpretation, read, inquiry, grant)
       } catch {
         return { ...undecidable('The current permission check failed.'), passing: true as const }
       }
     },
   }
+  return permission
 }

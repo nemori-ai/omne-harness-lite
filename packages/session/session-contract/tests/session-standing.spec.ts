@@ -25,6 +25,9 @@ const basis = evidence('dispatch')
 const child: Relation = { kind: 'child', parent: parentId, basis }
 const handoff: Relation = { kind: 'handoff', origin: parentId, basis }
 
+const WHOLE = { capabilityId: 'tool.Computer', enforcementKey: 'tool.use' }
+const NUMBERS = { ...WHOLE, target: 'com.apple.Numbers' }
+
 const related = (
   depth: number,
   lifecycle: RelatedSession['lifecycle'] = 'dormant',
@@ -83,6 +86,30 @@ const CELLS: readonly Cell[] = [
     related: related(0),
     answer: { tree: { root: parentId, depth: 1 } },
   },
+  {
+    name: 'a child may carry permissions of the session that made it',
+    creation: {
+      relation: {
+        ...child,
+        carried: [NUMBERS, { ...NUMBERS, target: 'com.apple.Notes' }, WHOLE],
+      },
+      attendance: 'unattended',
+    },
+    related: related(0),
+    answer: { tree: { root: parentId, depth: 1 } },
+  },
+  ...(
+    [
+      ['names no gate', [{ capabilityId: 'tool.Computer', enforcementKey: '' }]],
+      ['names an empty target', [{ ...NUMBERS, target: '' }]],
+      ['is there twice', [WHOLE, NUMBERS, { ...WHOLE }]],
+    ] as const
+  ).map(([what, carried]) => ({
+    name: `a carried permission that ${what} is refused`,
+    creation: { relation: { ...child, carried }, attendance: 'unattended' as const },
+    related: related(0),
+    answer: invalid('creation.relation.carried', 'an incomplete or repeated permission'),
+  })),
   {
     name: 'a child of a depth 1 session stands at depth 2 under the same root',
     creation: { relation: child, attendance: 'unattended' },
@@ -212,6 +239,15 @@ describe('a child session and the record of it in its parent commit together', (
     expect(after.children).toEqual([sessionId('child-1')])
     expect(BigInt(after.revision)).toBe(BigInt(before.revision) + 1n)
     expect(childEntries(parent)).toHaveLength(1)
+  })
+
+  it('keeps what a child may carry as it was at its creation', async () => {
+    const parent = scene()
+    await parent.create()
+    const kid = parent.peer('child-1')
+    const relation = { ...child, carried: [NUMBERS, WHOLE] }
+    await kid.create(childCreation('session-1', { relation }))
+    expect((await kid.read()).relation).toEqual(relation)
   })
 
   it('recalls the same child for the same request and records it once', async () => {
