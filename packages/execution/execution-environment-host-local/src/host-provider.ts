@@ -19,7 +19,7 @@ import type {
   ProviderFacts,
   Retirement,
 } from '@omne-harness/execution-environment-contract'
-import { filesScopeKey } from '@omne-harness/execution-environment-contract'
+import { filesScopeKey, scopeRoots } from '@omne-harness/execution-environment-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import { commandSettings, type HostCommandOptions } from './host-command.ts'
@@ -47,6 +47,7 @@ import {
 } from './host-domain.ts'
 import type { HostFileDiagnostic, HostFilesLimits } from './host-files.ts'
 import { settlementOf } from './device.ts'
+import { tokenAt } from './host-paths.ts'
 import type { HostTerminalPrerequisite } from './linux-execution/prerequisites.ts'
 
 const defaultDrainBoundMs = 10_000
@@ -196,16 +197,29 @@ function fileDiagnostic(
 
 type Joined = ReturnType<DomainInternals['joinEngine']>
 
-/** One engine for each files scope a placement names; in it a root keeps the identity it was first seen with. */
+/** Which directory each root is now: another at the same path is another root. */
+const rootsNow = (scope: FilesScope): Promise<readonly string[]> =>
+  Promise.all(
+    (['read', 'write'] as const)
+      .flatMap(effect => scopeRoots(scope, effect) ?? [])
+      .map(root =>
+        tokenAt(root).then(
+          ({ token }) => token,
+          () => '',
+        ),
+      ),
+  )
+
+/** One engine for each files scope a placement names, and for the directories its roots are as it is acquired: in it each keeps that identity. */
 function enginesByScope(
   internals: DomainInternals,
   options: Pick<HostFilesProviderOptions, 'stateDirectory' | 'limits'>,
   diagnose: Parameters<DomainInternals['joinEngine']>[1],
 ) {
   const joined = new Map<string, Joined>()
-  const join = (scope: FilesScope = {}): Joined['engine'] => {
-    const key = JSON.stringify(filesScopeKey(scope))
-    const known = joined.get(key) ?? internals.joinEngine({ ...options, scope }, diagnose)
+  const join = (scope: FilesScope = {}, roots: readonly string[] = []): Joined['engine'] => {
+    const key = JSON.stringify([filesScopeKey(scope), roots])
+    const known = joined.get(key) ?? internals.joinEngine({ ...options, scope }, diagnose, roots)
     joined.set(key, known)
     return known.engine
   }
@@ -213,9 +227,9 @@ function enginesByScope(
   join()
   return {
     /** Undefined: a root is not an absolute path, so it names no directory to keep the files in. */
-    under(scope: FilesScope | undefined): Joined['engine'] | undefined {
+    async under(scope: FilesScope | undefined): Promise<Joined['engine'] | undefined> {
       try {
-        return join(scope)
+        return join(scope, await rootsNow(scope ?? {}))
       } catch {
         return undefined
       }
@@ -465,7 +479,7 @@ export function createHostFilesProvider(options: HostFilesProviderOptions): Envi
         ...(input.retention === undefined ? {} : { retentionScope: input.retention.scope }),
         placement: input.placement,
       }
-      const engine = engines.under(input.placement.filesScope)
+      const engine = await engines.under(input.placement.filesScope)
       if (engine === undefined) return { kind: 'rejected', reason: 'invalidInput' }
       const elsewhere = await internals.elsewhere(input.tenant)
       if (retired) return { kind: 'rejected', reason: 'providerUnavailable' }

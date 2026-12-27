@@ -121,7 +121,12 @@ export type SessionSide = Readonly<{
   endOf(session: string): RoundEnd | null
   /** Whoever goes on working waits for no landing any more. `within` ends with the time a step waits. */
   beforeStep(
-    at: Readonly<{ principal: unknown; tenant: TenantId; within: AbortSignal }>,
+    at: Readonly<{
+      principal: unknown
+      tenant: TenantId
+      execution: string
+      within: AbortSignal
+    }>,
   ): Promise<BeforeStep>
 }>
 
@@ -171,11 +176,12 @@ async function sorted(
 }
 
 export function createSessionSide(ports: SessionSidePorts): SessionSide {
-  /** The sessions of which it is known here that they wait for nothing. One that is forgotten is asked about once more. */
-  const quiet = new Set<SessionId>()
-  const remember = (session: SessionId): void => {
-    quiet.add(session)
-    const [oldest] = quiet
+  /** By session, the round of which it is known here that its copies are open and wait for nothing. Between two rounds a copy may close by itself, so the next one asks anew. */
+  const quiet = new Map<SessionId, string>()
+  const remember = (session: SessionId, execution: string): void => {
+    quiet.delete(session)
+    quiet.set(session, execution)
+    const [oldest] = quiet.keys()
     if (quiet.size > SESSIONS_REMEMBERED && oldest !== undefined) quiet.delete(oldest)
   }
 
@@ -267,7 +273,7 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     if (answer === null || answer.kind === 'unavailable') return unresolved(input)
     if (answer.kind === 'not-permitted') return OBSERVED
     if (!answer.isOver) return (await check(at, answer, input)) ?? unresolved(input)
-    remember(at.session)
+    remember(at.session, input.execution)
     const sentOn = await sentBack(at, answer, input, signal)
     if (sentOn !== null) return sentOn
     const landed = answer.copies.flatMap(({ copy, finished }) => (isAllIn(finished) ? [copy] : []))
@@ -298,16 +304,16 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
       },
     },
 
-    async beforeStep({ principal, tenant, within }) {
+    async beforeStep({ principal, tenant, execution, within }) {
       const session = sessionWorkOf(principal, tenant)?.session as SessionId | undefined
       const copies = ports.copies()
       if (session === undefined || copies === undefined) return { isMore: false }
       const line = lineNamed(session)
       ends.forget(session)
-      if (!quiet.has(session)) {
+      if (quiet.get(session) !== execution) {
         await copies.reopen(access(principal, tenant), line)
         await copies.callAway(access(principal, tenant), line, null)
-        remember(session)
+        remember(session, execution)
       }
       return step.before({ principal, tenant, session, line }, within)
     },

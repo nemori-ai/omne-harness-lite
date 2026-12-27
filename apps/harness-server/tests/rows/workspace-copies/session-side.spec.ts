@@ -109,7 +109,8 @@ function world(
         : { kind: result.kind, ...('act' in result && { act: result.act }) }
     },
     endOf: () => side.endOf('ses_1'),
-    step: () => side.beforeStep({ principal, tenant, within: signal }),
+    step: (execution = 'exec_1') =>
+      side.beforeStep({ principal, tenant, execution, within: signal }),
   }
 }
 
@@ -241,6 +242,19 @@ it('a step calls away what still waits to land, once for as long as the session 
   await end()
   await step()
   expect(seen.away).toBe(2)
+})
+
+it('has its copies open again before the first step of each round, whether the one before it ended or was cut short', async () => {
+  const { end, step, seen } = world({ finishing: [of(LANDED)] })
+  await step()
+  await end()
+  await step()
+  expect(seen.reopened).toBe(1)
+  await step('exec_2')
+  await step('exec_2')
+  expect(seen.reopened).toBe(2)
+  await step('exec_3')
+  expect(seen.reopened).toBe(3)
 })
 
 it('has the check run by the session, tells what came of it once, and then waits for the landing', async () => {
