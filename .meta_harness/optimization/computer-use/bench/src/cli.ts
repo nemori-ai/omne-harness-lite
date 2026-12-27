@@ -45,25 +45,35 @@ const { positionals, values } = parseArgs({
   },
 })
 
-if (positionals[0] === 'pack' && values.authored && values.out && values.version) {
-  pack(values.authored, values.out, values.version)
-  console.log(countsOf(loadPacked(values.out)))
-} else if (['verify', 'tasks', 'versus'].includes(positionals[0] ?? '')) {
-  const checkout =
+const pinned = (): string =>
+  pinnedAt(
+    join(TOPIC, 'data-pin.json'),
     values.checkout ??
-    process.env['OMNE_BENCHMARKS_DIR'] ??
-    join(TOPIC, '..', '..', '..', '..', 'omne-harness-benchmarks')
-  const data = values.data ?? pinnedAt(join(TOPIC, 'data-pin.json'), checkout)
-  const sets = loadPacked(data)
-  if (positionals[0] === 'verify') console.log(countsOf(sets))
-  else if (positionals[0] === 'versus')
-    console.log(tableOf(resultsIn(values.results ?? '.', sets), values.model ?? ''))
-  else {
-    const standings = standingsOf(sets, madeIn(data))
+      process.env['OMNE_BENCHMARKS_DIR'] ??
+      join(TOPIC, '..', '..', '..', '..', 'omne-harness-benchmarks'),
+  )
+const verbs: Readonly<Record<string, () => void>> = {
+  pack() {
+    const { authored, out, version } = values
+    if (authored === undefined || out === undefined || version === undefined) return usage()
+    pack(authored, out, version)
+    console.log(countsOf(loadPacked(out)))
+  },
+  verify: () => console.log(countsOf(loadPacked(values.data ?? pinned()))),
+  tasks() {
+    const data = values.data ?? pinned()
+    const standings = standingsOf(loadPacked(data), madeIn(data))
     console.log(listed(standings))
     if (standings.some(({ stands }) => stands.startsWith('not'))) process.exitCode = 1
-  }
-} else {
+  },
+  versus() {
+    const { results, model } = values
+    if (results === undefined || model === undefined) return usage()
+    console.log(tableOf(resultsIn(results, loadPacked(values.data ?? pinned())), model))
+  },
+}
+function usage(): void {
   console.error(USAGE)
   process.exitCode = 2
 }
+;(verbs[positionals[0] ?? ''] ?? usage)()

@@ -1,8 +1,8 @@
 ---
 topic: computer-use
 piece: 工具（Computer）、执行环境的图形界面设施与它的策略、官方技能 computer-use
-status: 立起来了，第一轮没有跑；要等产品能不占座地动手、评测台搭好、公开题改编完
-anchor: 还没有；`act` 不占座的部分交付时，那一版定为锚点
+status: 产品能不占座地动手，评测台与题都备好了；起点成绩与第一轮没有跑，缺的是模型的预算
+anchor: 还没有；量起点成绩的那一版定为锚点
 ---
 
 # 课题：桌面操作
@@ -22,11 +22,11 @@ anchor: 还没有；`act` 不占座的部分交付时，那一版定为锚点
 
 ## 现行做法
 
-产品还没有实现。规则在[图形界面设施的规格](../../../packages/computer/SPEC.md)与[元能力 Computer()](../../design/product/official-tools/design.md#tool-computer)。
+产品已经实现。规则在[图形界面设施的规格](../../../packages/computer/SPEC.md)与[元能力 Computer()](../../design/product/official-tools/design.md#tool-computer)。
 
 ## 最近一次读数
 
-没有。产品没有建，四类读数都没量。[量具自检](rounds/m0-instrument/README.md)写着哪些已经成立、哪些还没有。
+没有成绩。题与判分自证过，还没有请模型做。[量具自检](rounds/m0-instrument/README.md)写着哪些已经成立、哪些还没有。
 
 ## 数据
 
@@ -34,7 +34,7 @@ anchor: 还没有；`act` 不占座的部分交付时，那一版定为锚点
 
 | 子集 | 条数 | 诊断 | 调优 | 留出 | 留出还能看几次 |
 | --- | --- | --- | --- | --- | --- |
-| `ground` 看图点哪儿 | 2,104 | 0 | 499 | 1,605 | 5 |
+| `ground` 看图点哪儿 | 2,204 | 0 | 539 | 1,665 | 5 |
 | `route` 该走哪条路 | 119 | 0 | 77 | 42 | 5 |
 | `undisturbed` 人在做事时 | 24 | 0 | 12 | 12 | 5 |
 | `together` 几个 agent 一起 | 12 | 0 | 6 | 6 | 5 |
@@ -42,14 +42,15 @@ anchor: 还没有；`act` 不占座的部分交付时，那一版定为锚点
 | `public-short` 公开短任务 | 103，用 75 | 10 | 32 | 61，用 33 | 5 |
 | `public-long` 公开长任务 | 48，用 44 | 0 | 18 | 30，用 26 | 5 |
 
-语言：`route`、`careful`、`together` 七种都有；`undisturbed` 六种，缺俄语；`ground` 只有英、法、西、荷、意、德。难度还没有测。新鲜集还没有造。
+公开任务里 75 道能跑，44 道没法跑，各写着缺什么：多数缺 Numbers、Pages、Keynote，要在来宾机里登苹果账号才装得上。`bench tasks` 逐道列出。
+
+语言：`route`、`careful`、`together` 七种都有；`undisturbed` 六种，缺俄语；`ground` 有中、英、法、西、荷、意、德。难度还没有测。新鲜集还没有造。
 
 ## 还没做的
 
-- 自报真值的测试应用、座位见证程序、走法表：跟着产品做。
 - 覆盖的格子有没有对应的题，还没有对过。
-- 评测台那台 macOS 虚拟机没有搭；公开题没有改编。
 - 起点读数没有量，难度没有测，花费上限没有定。
+- 与别家桌面操作的同台对照。
 
 ## 目录
 
