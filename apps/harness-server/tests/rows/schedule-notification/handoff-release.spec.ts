@@ -272,7 +272,7 @@ describe('a timed handoff on the release tree', () => {
                 `${jobId}:return`,
                 'named',
                 { kind: 'job', ref: jobId },
-                `作业：${jobId}\n会话：${session}`,
+                `当初交代的：${DRAFT.purpose}\n作业：${jobId}\n会话：${session}`,
               ],
             ])
             const shown = succeeded(await tree.cli(['schedule', 'job', '--job', jobId]))
@@ -320,6 +320,7 @@ describe('a timed handoff on the release tree', () => {
               jobId: jobId as never,
               scheduleId: null,
               label: null,
+              asked: null,
               item: 'return',
               carrier: { kind: 'return', ref: null },
               target: elsewhere,

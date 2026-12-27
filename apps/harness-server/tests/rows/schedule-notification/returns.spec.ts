@@ -29,6 +29,7 @@ const delivery = (over: Partial<ScheduleDelivery> = {}): ScheduleDelivery => ({
   jobId: JOB,
   scheduleId: SCHEDULE,
   label: '周报交接',
+  asked: '把这一周的改动写成周报',
   item: 'return',
   carrier: { kind: 'return', ref: null },
   target: 'ses_master',
@@ -61,11 +62,16 @@ describe('the return of a timed handoff', () => {
       subject: SCHEDULE,
       at: AT,
       title: '周报交接 做完了',
-      body: `作业：${JOB}\n会话：ses_child`,
+      body: `当初交代的：把这一周的改动写成周报\n作业：${JOB}\n会话：ses_child`,
       locator: { kind: 'job', ref: JOB },
       named: [{ kind: 'agent', ref: 'ses_master' }],
     })
-    const failed = delivery({ outcome: 'failed', reason: 'no-final-result', executionRef: null })
+    const failed = delivery({
+      asked: null,
+      outcome: 'failed',
+      reason: 'no-final-result',
+      executionRef: null,
+    })
     expect([returnEvent(failed)?.title, returnEvent(failed)?.body]).toEqual([
       '周报交接 失败了',
       `作业：${JOB}\n原因：no-final-result`,
@@ -76,6 +82,11 @@ describe('the return of a timed handoff', () => {
       title: '定时交接 取消了',
       subject: JOB,
     })
+  })
+
+  it('says a long one only as far as it is needed to know which it was', () => {
+    const [asked] = returnEvent(delivery({ asked: '长'.repeat(5_000) }))?.body?.split('\n') ?? []
+    expect(asked).toBe(`当初交代的：${'长'.repeat(400)}…`)
   })
 
   it('has no event without a tenant or a master session to name', () => {

@@ -16,7 +16,7 @@ import {
 } from '@omne-harness/schedule-contract'
 import type { ParticipantPort, ReadPort } from '@omne-harness/sql-contract/worker'
 import { canonical, equal } from './encoding.ts'
-import { readJob, recordNotice } from './dispatch-jobs.ts'
+import { readJob, recordNotice, type JobRecord } from './dispatch-jobs.ts'
 import { readRecord } from './records.ts'
 
 const stored = z.strictObject({
@@ -73,6 +73,11 @@ export function jobDeliveries(
     }))
 }
 
+function askedOf({ purpose }: JobRecord): string | null {
+  const work = purpose.kind === 'execution' ? purpose.work : null
+  return work?.kind === 'agent' ? work.instruction.purpose : null
+}
+
 /** The deliveries of this owner not yet taken or refused, earliest first, each with the facts of its Job a carrier needs. */
 export function pendingDeliveries(
   port: ReadPort,
@@ -111,6 +116,7 @@ export function pendingDeliveries(
           jobId: job.summary.jobId,
           scheduleId: job.scheduleId as never,
           label: schedule?.view.definition.label ?? null,
+          asked: askedOf(job),
           item: row.item,
           carrier: row.carrier,
           target: row.target,
