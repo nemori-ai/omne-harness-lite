@@ -92,6 +92,21 @@ function diff(expected, committed) {
   return out
 }
 
+const TEXTS_MEASURED = join(
+  memberDir,
+  '../../.meta_harness/optimization/official-tools-use/bench/run/tool_lever.mjs',
+)
+
+/** Whoever changes what a model reads of a tool comes through here: say which readings are out of date. It never fails the write. */
+function remindOfReadings() {
+  if (!existsSync(TEXTS_MEASURED)) return
+  try {
+    execFileSync(process.execPath, [TEXTS_MEASURED, 'drift'], { stdio: 'inherit' })
+  } catch {
+    console.error('tool-release: whether the texts were measured could not be told')
+  }
+}
+
 async function main(argv) {
   const { command, manifestPath } = parseArgs(argv)
   const { manifest, text } = await compute()
@@ -102,6 +117,7 @@ async function main(argv) {
       execFileSync(process.execPath, [join(memberDir, 'scripts', 'storage-materials.mjs')], {
         stdio: 'inherit',
       })
+    if (manifestPath === DEFAULT_MANIFEST) remindOfReadings()
     return 0
   }
   const committed = readFileSync(manifestPath, 'utf8')

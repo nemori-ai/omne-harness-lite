@@ -1,6 +1,6 @@
 {
   "repo": "nemori-ai/omne-harness-benchmarks",
   "path": "official-tools-use",
-  "commit": "229ddf96a3cd96e4dc0c058a7ca426c2d2b98c47",
-  "note": "第九版（2026-12-15）：对齐最新轨道头 26 个官方工具，含基础与高难挑战调优集（119 条）、封存留出集（42 条）、全新七语种分布外新鲜集 bench-a.fresh（34 条）与完整数据集卡说明（157 条参考调用 100% 通过真实 codec 核验，总计 2,546 条）"
+  "commit": "00f6bbe65c347a1ecccdb0ddd475af2168f60275",
+  "note": "第十版（2026-12-27）：加 relations 子集（工具之间怎样挑，调优 85 条、留出 76 条），其余与第九版逐字节相同，总计 2,707 条；bench-a.fresh 从这一版起只当调优用"
 }
