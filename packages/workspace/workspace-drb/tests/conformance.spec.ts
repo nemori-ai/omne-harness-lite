@@ -8,10 +8,12 @@ async function subject(): Promise<KindSubject> {
   const files = { read: ROOT, write: ROOT }
   const place = async () => ({ kind: 'read', value: { directory: ROOT, files } }) as const
   const now = () => '2026-12-02T09:00:00.000Z'
+  const brought = async () => null
   return {
     kind: createWorkspaceKind({
       now,
       place,
+      brought,
       verify: async (asker, at) =>
         asker.principal === 'p1' && at.workspace === 'ws-1'
           ? attachable(ROOT)
@@ -20,6 +22,7 @@ async function subject(): Promise<KindSubject> {
     blind: createWorkspaceKind({
       now,
       place,
+      brought,
       verify: async () => ({ kind: 'unavailable', diagnostic: 'the workspace row is not there' }),
     }),
     asker: ASKER,

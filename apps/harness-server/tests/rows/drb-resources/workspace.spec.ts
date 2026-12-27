@@ -51,6 +51,7 @@ function world(outsideFiles: OutsideFiles = 'none') {
       },
     }),
     outsideFiles: () => ({ read: async () => succeed(outsideFiles) }),
+    brought: async () => null,
   })
   const text = { value: 'wsp_00000000000000000000000001' }
   const member = (directory?: string): ResourceRef => ({
@@ -149,6 +150,7 @@ describe('the workspace kind of DRB over the workspace row', () => {
       now: () => '2026-12-02T09:00:00.000Z',
       instances: () => undefined,
       outsideFiles: () => undefined,
+      brought: async () => null,
     })
     expect(await absent.verify(ASKER, { workspace: 'x', instance: INSTANCE as never })).toEqual({
       kind: 'unavailable',

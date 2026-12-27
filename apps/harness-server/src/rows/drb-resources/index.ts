@@ -20,6 +20,7 @@ import { DISPATCH_REPORTS } from '../dispatch-notification/sources.ts'
 import { mcpMemberLookKey } from '../mcp/member-look.ts'
 import { SCHEDULE_JOBS } from '../schedule-notification/sources.ts'
 import { workspaceOutsideFilesKey } from '../workspace-outside-files/service.ts'
+import { conventionBrought, conventionSources } from './convention.ts'
 import { dispatchMemberPorts } from './dispatch.ts'
 import { mediaMemberPorts } from './media.ts'
 import { scheduleMemberPorts } from './schedule.ts'
@@ -51,6 +52,7 @@ export const drbResourcesRow = defineRow({
           now: () => instantTextOf(ctx, 'drb-resources'),
           instances: () => child.get(workspaceInstancesKey, false),
           outsideFiles: () => child.get(workspaceOutsideFilesKey, false),
+          brought: conventionBrought(conventionSources(child)),
         }),
       )
       putResourceKind(child, WORKSPACE_KIND, kind)

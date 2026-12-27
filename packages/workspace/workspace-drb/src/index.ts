@@ -1,3 +1,4 @@
+export type { ConventionBrought, ConventionTarget } from './convention-operations.ts'
 export {
   createWorkspaceKind,
   sourcesKept,

@@ -44,20 +44,29 @@ const operationShape = {
   fields: {
     name: { shape: text, says: 'what the operation is called' },
     says: { shape: text, says: 'one line on what it does' },
-    tool: { shape: text, says: 'the name of the tool that does it' },
+    tool: {
+      shape: text,
+      says: 'the name of the tool that does it, which has programmable: true for a DRB to call it',
+    },
     command: { shape: text, says: 'the command of that tool' },
     effect: {
       shape: { kind: 'literal', values: ['internal', 'external'] },
       says: 'external when it changes something outside this application',
     },
     requires: { shape: texts, says: 'the conditions a caller has to give' },
-    paths: { shape: texts, says: 'the parameters that are paths below the directory' },
+    paths: {
+      shape: texts,
+      says: 'the parameters that are paths, relative to the directory that is filled in',
+    },
     fills: {
       shape: {
         kind: 'object',
         fields: {
           instance: { shape: text, says: 'the parameter the instance goes into' },
-          directory: { shape: text, says: 'the parameter the directory goes into' },
+          directory: {
+            shape: text,
+            says: 'the parameter the directory goes into: the one declared, or one below it; the tool answers for that alone',
+          },
         },
       },
       says: 'the two parameters that are filled in for the caller',
