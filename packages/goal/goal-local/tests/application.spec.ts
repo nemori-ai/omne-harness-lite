@@ -162,6 +162,45 @@ describe('the local provider', () => {
     await application.close()
   })
 
+  it('does not take a read that ends late for what is owed now: the reminder is still made up', async () => {
+    const sql = await world()
+    const ports = fakePorts()
+    let hold: Promise<void> | undefined
+    const storage = new Proxy(sql.storage, {
+      get(target, key, receiver) {
+        if (key !== 'read') return Reflect.get(target, key, receiver) as unknown
+        return async (...args: Parameters<typeof target.read>) => {
+          const late = hold
+          hold = undefined
+          const answer = await target.read(...args)
+          await late
+          return answer
+        }
+      },
+    })
+    const { options } = optionsOf(sql, ports, {
+      sql: { storage, bind: tenant => sql.bind(tenant), tenants: async () => [T1] },
+    })
+    const application = await createGoalLocalApplication(options)
+    await application.goals.read(OWNER, SESSION)
+
+    const { promise, resolve: letGo } = Promise.withResolvers<void>()
+    hold = promise
+    const slow = application.scan()
+    await settled()
+    ports.sessions.sendNext('unknown')
+    await application.goals.write(OWNER, SET)
+    ports.sessions.sendNext('unknown')
+    await application.scan()
+    letGo()
+    await slow
+    expect(await sql.store.owing(T1)).toMatchObject({ kind: 'read', value: [{ session: SESSION }] })
+
+    await application.scan()
+    expect(await sql.store.owing(T1)).toEqual({ kind: 'read', value: [] })
+    await application.close()
+  })
+
   it('once closing began it admits nothing and settles no goal', async () => {
     const sql = await world()
     const { application, manual } = await openApplication(sql, fakePorts())
