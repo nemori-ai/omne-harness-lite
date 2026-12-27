@@ -3,7 +3,7 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
 import { callPreview } from './call-preview.ts'
 import { EMPTY_CONTENT, mergeHistory, type HistoryEntry } from './content.ts'
-import { conversationItems } from './conversation.ts'
+import { conversationItems, type Part } from './conversation.ts'
 import { intentOf } from './plain.ts'
 import { notSent } from './session-driver.ts'
 
@@ -27,34 +27,46 @@ type Answer = Awaited<ReturnType<Client['read-history']>> | Readonly<{ outcome: 
 const PAGE_BYTES = '32768'
 const PAGES = 3
 const EVERY_MS = 2_000
+const NOT_SAID = '在用一件工具'
 const UNREAD: DoingNow = { kind: 'unread' }
 const NOTHING: DoingNow = { kind: 'nothing' }
 const UNREADABLE: DoingNow = { kind: 'unreadable' }
 
-const timeOf = (entry: HistoryEntry | undefined): number | null => {
-  const at = entry?.at === undefined ? Number.NaN : Date.parse(entry.at)
-  return Number.isNaN(at) ? null : at
+const timeOf = (entry: HistoryEntry | undefined): number =>
+  entry?.at === undefined ? 0 : Date.parse(entry.at) || 0
+
+type ToolCall = Extract<Part, { kind: 'tool-call' }>
+
+function latestCall(entries: readonly HistoryEntry[]) {
+  for (const item of conversationItems({ ...EMPTY_CONTENT, entries }, true).toReversed()) {
+    if (item.kind !== 'message' || item.role !== 'assistant') continue
+    const call = item.parts.findLast(
+      (part): part is ToolCall => part.kind === 'tool-call' && part.name !== null,
+    )
+    if (call !== undefined)
+      return { call, began: entries.find(({ entryId }) => entryId === item.key) }
+  }
+  return null
+}
+
+function wordsFor({ arguments: given }: ToolCall): string {
+  const { lead, place, name } = callPreview(given)
+  const preview = [lead, `${place}${name}`].filter(part => part !== '').join(' ')
+  return intentOf(given) ?? (preview === '' ? NOT_SAID : preview)
 }
 
 export function doingOf(entries: readonly HistoryEntry[]): DoingNow {
-  const items = conversationItems({ ...EMPTY_CONTENT, entries }, true)
-  for (const item of items.toReversed()) {
-    if (item.kind !== 'message' || item.role !== 'assistant') continue
-    const call = item.parts.findLast(part => part.kind === 'tool-call')
-    if (call?.kind !== 'tool-call' || call.name === null) continue
-    const { lead, place, name } = callPreview(call.arguments)
-    const preview = [lead, `${place}${name}`].filter(part => part !== '').join(' ')
-    const began = entries.find(({ entryId }) => entryId === item.key)
-    const isOver = call.result !== null && call.result.outcome !== 'background'
-    const ended = isOver ? entries.findLast(({ kind }) => kind === 'message.tool') : undefined
-    return {
-      kind: 'doing',
-      words: intentOf(call.arguments) ?? (preview === '' ? call.name : preview),
-      result: isOver ? (call.result?.brief ?? null) : null,
-      atMs: Math.max(timeOf(began) ?? 0, timeOf(ended) ?? 0),
-    }
+  const latest = latestCall(entries)
+  if (latest === null) return NOTHING
+  const { call, began } = latest
+  const over = call.result === null || call.result.outcome === 'background' ? null : call.result
+  const ended = over && entries.findLast(({ kind }) => kind === 'message.tool')
+  return {
+    kind: 'doing',
+    words: wordsFor(call),
+    result: over?.brief ?? null,
+    atMs: Math.max(timeOf(began), timeOf(ended ?? undefined)),
   }
-  return NOTHING
 }
 
 const same = (one: DoingNow, other: DoingNow): boolean =>

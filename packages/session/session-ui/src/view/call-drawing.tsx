@@ -34,6 +34,7 @@ function calledBy(sayIn: SayIn, passedOn: PassedOnReader) {
         session,
         call: part.reference ?? null,
         name: called,
+        startedAtMs: part.saidAt === undefined ? null : Date.parse(part.saidAt),
         arguments: given,
         state: generating && !part.ended ? 'writing' : toolCallState(part),
         why: toolCallWhy(part),

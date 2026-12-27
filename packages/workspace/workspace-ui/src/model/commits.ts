@@ -67,6 +67,10 @@ const said = (text: string | null, tone: ToldTone, changed = false): Told => ({
   pending: null,
 })
 
+export const DONE: Told = said(null, 'neutral', true)
+export const notDone = (name: CommitName, why: string | null, tone: ToldTone = 'danger'): Told =>
+  said(why === null ? `没有${VERBS[name]}成。` : `没有${VERBS[name]}：${why}`, tone)
+
 function refusal(verb: string, reason: string): Told {
   const known = COPY_REASONS[reason] ?? REASONS[reason]
   return said(known === undefined ? `没有${verb}成。` : `没有${verb}：${known}`, 'danger')

@@ -50,7 +50,7 @@ export async function crewBeside(
     session?: string
     /** No session is open where a surface could stand. */
     isLeft?: boolean
-    opened?: Awaited<ReturnType<SessionOpening['open']>>
+    makes?: Awaited<ReturnType<SessionOpening['make']>>
   }> = {},
 ) {
   const { world = crewWorld(), places, isOld = false, store, session = 'ses_1' } = given
@@ -74,13 +74,15 @@ export async function crewBeside(
       }
     },
   }
+  const made: unknown[] = []
   const opened: unknown[] = []
   const shown: ShownSurface[] = []
   const opening: SessionOpening = {
-    async open(asked) {
-      opened.push(asked)
-      return given.opened ?? { kind: 'opened', session: 'ses_new' }
+    async make(asked) {
+      made.push(asked)
+      return given.makes ?? { kind: 'made', session: 'ses_new' }
     },
+    show: (...asked) => void opened.push(asked),
   }
   const opener = openerOf(files, { place: () => ({ here: () => null }) })
   const copies = copiesKit({
@@ -122,6 +124,7 @@ export async function crewBeside(
     crew,
     ports: { attached: always(attached), doing: always(reader), copies },
     changed,
+    made,
     opened,
     shown,
     view,

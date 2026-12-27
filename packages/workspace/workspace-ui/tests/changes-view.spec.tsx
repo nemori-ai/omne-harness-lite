@@ -7,9 +7,11 @@ import { place } from './fixtures/fake-files.ts'
 import { stubSight } from './fixtures/in-sight.ts'
 
 let sight: ReturnType<typeof stubSight>
+let clock = 0
 beforeEach(() => {
   stubAnimation()
   sight = stubSight()
+  vi.spyOn(performance, 'now').mockImplementation(() => clock)
 })
 afterEach(() => {
   cleanup()
@@ -37,7 +39,9 @@ const landings = () =>
       .map(each => each.textContent?.trim())
       .join(' | '),
   )
+/** A person who presses once and looks what came of it. */
 const press = async (name: string) => {
+  clock += 1_000
   fireEvent.click(screen.getByRole('button', { name }))
   await idle()
 }
@@ -191,13 +195,14 @@ it('what landed stands with the latest first; one is taken out without a questio
   expect(fake.asked.filter(({ operation }) => operation.endsWith('do-landing'))).toHaveLength(2)
 })
 
-it('while it is taken out the row says so and whom it waits for, and there is nothing to press', async () => {
+it('while it is taken out the row says so and whom it waits for, and a press does nothing', async () => {
   const world = crewWorld({ moves: 'held' })
   const { crew, fake, through } = await crewBeside({ world })
   await through('tax-landed')
   await press('退回「运费」')
   expect(landings()[1]).toContain('正在退回')
-  expect(screen.queryByRole('button', { name: /「运费」/u })).toBeNull()
+  await press('退回「运费」')
+  expect(fake.asked.filter(({ operation }) => operation === 'undo-landing')).toHaveLength(1)
   fake.stand(crew.landings.shipping, {
     kind: 'going',
     toward: 'out',
@@ -208,7 +213,7 @@ it('while it is taken out the row says so and whom it waits for, and there is no
 })
 
 it('one that hangs together with later changes says so; when nobody sorts it out a session can be opened for it', async () => {
-  const { crew, fake, opened, through } = await crewBeside()
+  const { crew, fake, made, opened, through } = await crewBeside()
   await through('tax-landed')
   const { shipping, tax } = crew.landings
   const knot = { with: [{ kind: 'named', landing: tax, name: '税' }], places: [] } as const
@@ -217,16 +222,17 @@ it('one that hangs together with later changes says so; when nobody sorts it out
   await press('退回「运费」')
   expect(landings()[1]).toContain('和税的改动连着，还没有谁来理顺')
   await press('在一个会话里处理「运费」')
-  expect(opened).toEqual([
-    expect.objectContaining({ in: { workspace: SHOP.workspace, instance: SHOP.source } }),
+  expect(made).toEqual([
+    expect.objectContaining({ workspace: SHOP.workspace, instance: SHOP.source }),
   ])
+  expect(opened).toEqual([['ses_new', 'workspace.files']])
   expect(landings()[1]).toContain('和税的改动连着，正在理顺')
   expect(fake.standing(shipping)).toMatchObject({ sorting: { kind: 'asked', session: 'ses_new' } })
 })
 
 it('no session could be opened for it: the row says why, and it is not handed to anybody', async () => {
-  const opened = { kind: 'not-opened', reason: '这个目录现在用不了' } as const
-  const { crew, fake, through } = await crewBeside({ opened })
+  const makes = { kind: 'not-made', reason: '这个目录现在用不了' } as const
+  const { crew, fake, opened, through } = await crewBeside({ makes })
   await through('tax-landed')
   const moved = { count: 0, first: [] }
   fake.entangle(crew.landings.tax, { with: [], places: [], moved, sorting: { kind: 'nobody' } })
@@ -234,6 +240,120 @@ it('no session could be opened for it: the row says why, and it is not handed to
   await press('在一个会话里处理「税」')
   expect(screen.getByText('没有交给会话处理：这个目录现在用不了')).toBeTruthy()
   expect(fake.asked.some(({ operation }) => operation === 'sort-out-landing')).toBe(false)
+  expect(opened).toEqual([])
+})
+
+it('it could not be handed to the session made for it: the person stays, reads why, and asks again with the same', async () => {
+  const { crew, fake, made, opened, through } = await crewBeside()
+  await through('tax-landed')
+  const moved = { count: 0, first: [] }
+  fake.entangle(crew.landings.tax, { with: [], places: [], moved, sorting: { kind: 'nobody' } })
+  await press('退回「税」')
+  fake.answers('sort-out-landing', { outcome: 'basis-unavailable' })
+  await press('在一个会话里处理「税」')
+  expect(opened).toEqual([])
+  expect(screen.getByText('没有交给会话处理：服务暂时不可用，稍后再试')).toBeTruthy()
+  await press('在一个会话里处理「税」')
+  expect([made.length, opened]).toEqual([1, [['ses_new', 'workspace.files']]])
+})
+
+it('pressed twice at once it is one session, and the button is busy from the press on', async () => {
+  const { crew, fake, made, through } = await crewBeside()
+  await through('tax-landed')
+  const moved = { count: 0, first: [] }
+  fake.entangle(crew.landings.tax, { with: [], places: [], moved, sorting: { kind: 'nobody' } })
+  await press('退回「税」')
+  const button = screen.getByRole('button', { name: '在一个会话里处理「税」' })
+  clock += 1_000
+  fireEvent.click(button)
+  expect(button.getAttribute('aria-busy')).toBe('true')
+  fireEvent.click(button)
+  await idle()
+  expect(made).toHaveLength(1)
+})
+
+it('two quick presses on taking out are one: it is not asked back right after', async () => {
+  const { fake, through } = await crewBeside()
+  await through('coupon-landed')
+  const button = screen.getByRole('button', { name: '退回「优惠券」' })
+  await press('退回「优惠券」')
+  clock += 300
+  expect(screen.getByRole('button', { name: '再要回来「优惠券」' })).toBe(button)
+  fireEvent.click(button)
+  await idle()
+  const moves = () => fake.asked.filter(({ operation }) => operation.endsWith('do-landing')).length
+  expect(moves()).toBe(1)
+  await press('再要回来「优惠券」')
+  expect(moves()).toBe(2)
+})
+
+it('while one is being taken out its button stays, busy, and the keys stay with it', async () => {
+  const world = crewWorld({ moves: 'held' })
+  const { fake, through } = await crewBeside({ world })
+  await through('tax-landed')
+  const button = screen.getByRole('button', { name: '退回「运费」' })
+  button.focus()
+  await press('退回「运费」')
+  expect(landings()[1]).toContain('正在退回')
+  expect([document.activeElement, button.getAttribute('aria-busy')]).toEqual([button, 'true'])
+  fake.settle()
+  await idle()
+  expect(document.activeElement).toBe(button)
+  expect([button.getAttribute('aria-label'), button.getAttribute('aria-busy')]).toEqual([
+    '再要回来「运费」',
+    null,
+  ])
+})
+
+it('not known how the last press ended: pressed again it is asked after by the same name first', async () => {
+  const { fake, through } = await crewBeside()
+  await through('coupon-landed')
+  fake.answers('undo-landing', { outcome: 'uncertain' })
+  fake.answers('query-undo-landing', { outcome: 'uncertain' })
+  fake.answers('query-undo-landing', { outcome: 'uncertain' })
+  await press('退回「优惠券」')
+  await press('退回「优惠券」')
+  const asked = () =>
+    fake.asked
+      .filter(({ operation }) => operation.endsWith('undo-landing'))
+      .map(({ operation, body }) => [operation, (body as { operation: string }).operation])
+  expect(asked().map(([operation]) => operation)).toEqual([
+    'undo-landing',
+    'query-undo-landing',
+    'query-undo-landing',
+  ])
+  expect(new Set(asked().map(([, name]) => name)).size).toBe(1)
+  await press('退回「优惠券」')
+  expect(asked().map(([operation]) => operation)).toEqual([
+    'undo-landing',
+    'query-undo-landing',
+    'query-undo-landing',
+    'query-undo-landing',
+    'undo-landing',
+  ])
+  expect(landings()[0]).toContain('退回了')
+})
+
+it('out of sight nobody follows what the lines do', async () => {
+  const { followed, through } = await crewBeside()
+  await through('dispatched')
+  expect(followed()).toHaveLength(3)
+  sight.see(false)
+  await idle()
+  expect(followed()).toEqual([])
+})
+
+it('the person goes to another window from the files: that is not leaving them', async () => {
+  const { through } = await crewBeside()
+  const field = screen.getByRole('combobox', { name: '按名字或内容找' })
+  field.focus()
+  await through('dispatched')
+  field.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
+  await idle()
+  expect(isOn('改动 3')).toBe(false)
+  field.blur()
+  await idle()
+  expect(isOn('改动 3')).toBe(true)
 })
 
 it('no answer came to taking one out: it is asked whether it was done, never done twice', async () => {
@@ -263,6 +383,8 @@ it('the connection goes: what was read stays, with a word that it may be old, an
   expect(landings()).toHaveLength(1)
   await press('退回「优惠券」')
   expect(screen.getByText('没有退回：连不上服务')).toBeTruthy()
+  await press('收掉')
+  expect(screen.queryByText('没有退回：连不上服务')).toBeNull()
   fake.offline(false)
   fireEvent(window, new Event('focus'))
   await idle(120)

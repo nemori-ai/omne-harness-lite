@@ -8,10 +8,10 @@ import {
   useSettleCue,
   type StateLabel,
 } from '@omne-harness/ui-kit'
-import type { WorkspaceCopyBody } from '@omne-harness/workspace-protocol'
+import type { WorkspaceCopyBody, WorkspaceOwnCopyBody } from '@omne-harness/workspace-protocol'
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
-import { isClosed, type CopiesBook, type WorkspaceAt } from '../model/copies-book.ts'
-import { callStanding, copyOf, lineNameOf } from '../model/crew-calls.ts'
+import type { CopiesBook, WorkspaceAt } from '../model/copies-book.ts'
+import { callStanding, copiesLaid, lineNameOf, type Laid } from '../model/crew-calls.ts'
 import { laneSaid } from '../model/lane-words.ts'
 import { workspaceCrew } from '../parts.ts'
 import type {
@@ -31,7 +31,7 @@ export type CrewKit = Readonly<{
   isServed: () => boolean
   attached: Reader<AttachedReader>
   doing: Reader<DoingReader>
-  openSession: (scope: string, session: string) => void
+  openSession: (session: string) => void
   showChanges: (session: string) => void
 }>
 type Whose = Readonly<{ scope: string; session: string }>
@@ -91,9 +91,13 @@ function useCopies(kit: CrewKit, scope: string, places: readonly AttachedPlace[]
 }
 
 /** What landed in the sources of these lines is read too: their rows name the files. */
-function useLandings(book: CopiesBook, found: readonly Found[], isSeen: boolean): void {
-  const sources = [...new Set(found.map(({ at, copy }) => JSON.stringify([at, copy.source])))]
-  const named = sources.join('\n')
+function useLandings(book: CopiesBook, lines: readonly Line[], isSeen: boolean): void {
+  const sources = new Set(
+    lines.flatMap(({ at, laid }) =>
+      laid.kind === 'laid' && at !== null ? [JSON.stringify([at, laid.copy.source])] : [],
+    ),
+  )
+  const named = [...sources].join('\n')
   useEffect(() => {
     if (!isSeen || named === '') return undefined
     const stops = named.split('\n').map(each => {
@@ -111,15 +115,14 @@ type Told = Readonly<{
   opens: string | null
   hasChanges: boolean
 }>
+type Line = Readonly<{ call: ToolCallTold; at: WorkspaceAt | null; laid: Laid }>
 
-const hasChanged = (copy: WorkspaceCopyBody): boolean =>
-  copy.kind === 'own' && copy.stage.kind !== 'building' && !isUnchanged(copy)
-const isUnchanged = (copy: Extract<WorkspaceCopyBody, { kind: 'own' }>): boolean =>
-  (copy.stage.kind === 'done' || isClosed(copy)) &&
-  'landed' in copy.stage &&
-  copy.stage.landed === null
+const OLD = '现在读不到是哪个会话在做，这是上一次读到的'
 
-function CrewRow({ told, kit, whose }: Readonly<{ told: Told; kit: CrewKit; whose: Whose }>) {
+const isUnchanged = ({ stage }: WorkspaceOwnCopyBody): boolean =>
+  (stage.kind === 'done' || stage.kind === 'closed') && stage.landed === null
+
+function CrewRow({ told, kit, session }: Readonly<{ told: Told; kit: CrewKit; session: string }>) {
   const { name, state, words, opens, hasChanges } = told
   const said = useRef<HTMLSpanElement>(null)
   useSettleCue(said, `${state}\u0000${words.join('\u0000')}`)
@@ -144,14 +147,10 @@ function CrewRow({ told, kit, whose }: Readonly<{ told: Told; kit: CrewKit; whos
           {face.time}
         </div>
       ) : (
-        <ListReadingRow {...face} onSelect={() => openSession(whose.scope, opens)} />
+        <ListReadingRow {...face} onSelect={() => openSession(opens)} />
       )}
       {hasChanges ? (
-        <IconButton
-          label={`看「${name}」的改动`}
-          size="icon"
-          onClick={() => showChanges(whose.session)}
-        >
+        <IconButton label={`看「${name}」的改动`} size="icon" onClick={() => showChanges(session)}>
           <CompareIcon aria-hidden="true" />
         </IconButton>
       ) : null}
@@ -160,6 +159,68 @@ function CrewRow({ told, kit, whose }: Readonly<{ told: Told; kit: CrewKit; whos
 }
 
 const DOES_SOMETHING: ReadonlySet<string> = new Set(['working', 'rework'])
+
+/** Which copy each call is in; what was told of one is kept, for it may not be told again. */
+function useLines(calls: readonly ToolCallTold[], found: readonly Found[]): readonly Line[] {
+  const before = useRef(new Map<string, WorkspaceOwnCopyBody>())
+  const laid = copiesLaid(
+    calls,
+    found.map(({ copy }) => copy),
+    before.current,
+  )
+  useEffect(() => {
+    laid.forEach((each, index) => {
+      const call = calls[index]?.call ?? null
+      if (call !== null && each.kind === 'laid') before.current.set(call, each.copy)
+    })
+  })
+  return calls.map((call, index) => {
+    const each = laid[index] ?? { kind: 'none' }
+    const of = each.kind === 'laid' ? each.copy.copy : null
+    return { call, laid: each, at: found.find(({ copy }) => copy.copy === of)?.at ?? null }
+  })
+}
+
+const sessionDoing = ({ laid }: Line): readonly string[] =>
+  laid.kind === 'laid' && laid.copy.session !== null && DOES_SOMETHING.has(laid.copy.stage.kind)
+    ? [laid.copy.session.session]
+    : []
+
+type Reads = Readonly<{
+  book: CopiesBook
+  isKnown: boolean
+  sourceName: (source: string) => string
+  doing: (session: string) => Doing
+}>
+
+/** What a line says of the copy it is in. */
+function copyTold(
+  { copy, isOld }: Extract<Laid, { kind: 'laid' }>,
+  at: WorkspaceAt,
+  { book, sourceName, doing: doingOf }: Reads,
+): Omit<Told, 'name'> {
+  const session = copy.session?.session ?? null
+  const { standing, why, doing } = laneSaid(copy, {
+    source: sourceName(copy.source),
+    doing: session === null ? NOTHING : doingOf(session),
+    landed: landingOf({ landings: book.landings(at, copy.source) }, copy),
+  })
+  return {
+    state: standing.state,
+    words: [why, doing, isOld ? OLD : null].filter(each => each !== null),
+    opens: session,
+    hasChanges: copy.stage.kind !== 'building' && !isUnchanged(copy),
+  }
+}
+
+/** What a line says: of its copy where it has one, else of the call itself. */
+function lineTold({ call, at, laid }: Line, reads: Reads): Told {
+  const name = lineNameOf(call.arguments) ?? ''
+  if (laid.kind === 'laid' && at !== null) return { name, ...copyTold(laid, at, reads) }
+  const known = laid.kind === 'untold' ? 'untold' : reads.isKnown ? 'read' : 'unread'
+  const { state, why } = callStanding(call, known)
+  return { name, state, words: why === null ? [] : [why], opens: null, hasChanges: false }
+}
 
 /** The works one reply sent out in copies of their own: a line each, and what is told of it changes in its place. */
 export function CrewBlock({
@@ -171,64 +232,24 @@ export function CrewBlock({
   const { copies: book } = kit
   const places = usePlaces(kit.attached, whose)
   const { found, isLost, isKnown } = useCopies(kit, whose.scope, places, isSeen)
-  const lines = calls.map(call => {
-    const copy = copyOf(
-      call,
-      found.map(each => each.copy),
-    )
-    return { call, of: found.find(each => each.copy === copy) ?? null }
-  })
-  useLandings(
-    book,
-    lines.flatMap(({ of }) => of ?? []),
-    isSeen,
-  )
-  const sessions = lines.flatMap(({ of }) =>
-    of?.copy.kind === 'own' && DOES_SOMETHING.has(of.copy.stage.kind)
-      ? (of.copy.session?.session ?? [])
-      : [],
-  )
+  const lines = useLines(calls, found)
+  useLandings(book, lines, isSeen)
   const doing = useDoing(
     useSyncExternalStore(kit.doing.subscribe, kit.doing.get),
     whose.scope,
-    isSeen ? sessions : [],
+    isSeen ? lines.flatMap(sessionDoing) : [],
   )
-  const toldOf = ({ call, of }: (typeof lines)[number]): Told => {
-    const name = lineNameOf(call.arguments) ?? ''
-    if (of === null || of.copy.kind !== 'own') {
-      const { state, why } = callStanding(call, isKnown)
-      const words = why === null ? [] : [why]
-      return { name, state, words, opens: null, hasChanges: false }
-    }
-    const { at, copy } = of
-    const session = copy.session?.session ?? null
-    const source = places.find(({ instance }) => instance === copy.source)?.name ?? '工作区'
-    const {
-      standing,
-      why,
-      doing: now,
-    } = laneSaid(copy, {
-      source,
-      doing: session === null ? NOTHING : doing(session),
-      landed: landingOf({ landings: book.landings(at, copy.source) }, copy),
-    })
-    return {
-      name,
-      state: standing.state,
-      words: [why, now].filter(each => each !== null),
-      opens: session,
-      hasChanges: hasChanged(copy),
-    }
-  }
+  const sourceName = (source: string): string =>
+    places.find(({ instance }) => instance === source)?.name ?? '工作区'
   return (
     <div ref={element} className="workspace-crew" {...workspaceCrew.props}>
       <ul aria-label={`分出去的 ${String(calls.length)} 路`}>
         {lines.map((line, index) => (
           <CrewRow
             key={line.call.call ?? `${String(index)}`}
-            told={toldOf(line)}
+            told={lineTold(line, { book, isKnown, sourceName, doing })}
             kit={kit}
-            whose={whose}
+            session={whose.session}
           />
         ))}
       </ul>

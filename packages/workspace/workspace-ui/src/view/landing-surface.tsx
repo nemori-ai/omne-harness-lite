@@ -8,7 +8,8 @@ import {
 } from '@omne-harness/ui-kit'
 import type { WorkspaceLandingReadBody } from '@omne-harness/workspace-protocol'
 import { useEffect, useState } from 'react'
-import type { Reading, WorkspaceAt } from '../model/copies-book.ts'
+import type { WorkspaceAt } from '../model/copies-book.ts'
+import type { Reading } from '../model/reading.ts'
 import { landingSaid } from '../model/landing-words.ts'
 import { shortNames } from '../model/copy-words.ts'
 import type { LandedFile, TwoSides } from '../model/landed-files.ts'
@@ -96,27 +97,11 @@ function FileRow({
   )
 }
 
-/** What one landing brought, file by file, and nothing of what others wrote beside it. */
-export function LandingSurface({ of, reads }: Readonly<{ of: LandingSeen; reads: LandingReads }>) {
-  const [reading, setReading] = useState<Reading<WorkspaceLandingReadBody>>({ kind: 'unread' })
-  const [turn, again] = useState(0)
-  useEffect(() => {
-    let isLive = true
-    void reads.read(of).then(read => (isLive ? setReading(read) : undefined))
-    return () => void (isLive = false)
-  }, [of, reads, turn])
-  if (reading.kind === 'unread') return <LoadingState label="正在读这一次的改动…" />
-  if (reading.kind === 'unreadable')
-    return (
-      <InlineNotice
-        tone="neutral"
-        role="status"
-        action={{ label: '再读一次', icon: RetryIcon, onClick: () => again(count => count + 1) }}
-      >
-        现在读不到这一次的改动：{reading.reason}。
-      </InlineNotice>
-    )
-  const { landing, files, count } = reading.value
+function Brought({
+  brought,
+  ...from
+}: Readonly<{ brought: WorkspaceLandingReadBody; of: LandingSeen; reads: LandingReads }>) {
+  const { landing, files, count } = brought
   const { checked, command } = landingSaid(landing)
   const names = shortNames(files.map(({ path }) => path))
   return (
@@ -141,8 +126,7 @@ export function LandingSurface({ of, reads }: Readonly<{ of: LandingSeen; reads:
               name={names[index] ?? file.path}
               file={file}
               isFirst={index === 0}
-              of={of}
-              reads={reads}
+              {...from}
             />
           ))}
         </ul>
@@ -152,4 +136,27 @@ export function LandingSurface({ of, reads }: Readonly<{ of: LandingSeen; reads:
       ) : null}
     </div>
   )
+}
+
+/** What one landing brought, file by file, and nothing of what others wrote beside it. */
+export function LandingSurface({ of, reads }: Readonly<{ of: LandingSeen; reads: LandingReads }>) {
+  const [reading, setReading] = useState<Reading<WorkspaceLandingReadBody>>({ kind: 'unread' })
+  const [turn, again] = useState(0)
+  useEffect(() => {
+    let isLive = true
+    void reads.read(of).then(read => (isLive ? setReading(read) : undefined))
+    return () => void (isLive = false)
+  }, [of, reads, turn])
+  if (reading.kind === 'unread') return <LoadingState label="正在读这一次的改动…" />
+  if (reading.kind === 'unreadable')
+    return (
+      <InlineNotice
+        tone="neutral"
+        role="status"
+        action={{ label: '再读一次', icon: RetryIcon, onClick: () => again(count => count + 1) }}
+      >
+        现在读不到这一次的改动：{reading.reason}。
+      </InlineNotice>
+    )
+  return <Brought brought={reading.value} of={of} reads={reads} />
 }

@@ -48,6 +48,14 @@ function Place({ name, place }: Readonly<{ name: string; place: WorkspaceCopyPla
   )
 }
 
+/** Which of these copies landed, each with its landing. */
+const landedOf = (copies: SourceNow['copies'], wanted: ReadonlySet<string>): readonly string[] =>
+  copies.flatMap(copy => {
+    if (copy.kind !== 'own' || !wanted.has(copy.copy) || !('landed' in copy.stage)) return []
+    const landing = copy.stage.landed?.landing
+    return landing === undefined ? [] : [`${copy.copy}\n${landing}`]
+  })
+
 /** What the clashes a person saw came to: read once each line that had some has landed, and kept until they go. */
 function useSettled(book: CopiesBook, { at, copies }: SourceNow, isSeen: boolean) {
   const seen = useRef(new Set<string>())
@@ -58,12 +66,7 @@ function useSettled(book: CopiesBook, { at, copies }: SourceNow, isSeen: boolean
     setSettled(new Map())
   }, [isSeen])
   for (const copy of copies) if (isClashing(copy)) seen.current.add(copy.copy)
-  const landed = copies.flatMap(copy =>
-    copy.kind === 'own' && seen.current.has(copy.copy) && 'landed' in copy.stage
-      ? [[copy.copy, copy.stage.landed?.landing ?? ''] as const]
-      : [],
-  )
-  const wanted = landed.filter(([, landing]) => landing !== '').map(pair => pair.join('\n'))
+  const wanted = landedOf(copies, seen.current)
   useEffect(() => {
     let isLive = true
     for (const pair of wanted) {
@@ -78,50 +81,61 @@ function useSettled(book: CopiesBook, { at, copies }: SourceNow, isSeen: boolean
   return settled
 }
 
+function Clashing({
+  name,
+  places,
+}: Readonly<{ name: string; places: readonly WorkspaceCopyPlaceBody[] }>) {
+  return (
+    <section className="workspace-clashes">
+      <h4>{`${name}撞着的地方`}</h4>
+      <ul>
+        {places.map((place, index) => (
+          <Place key={`${place.path}-${String(index)}`} name={name} place={place} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function CameTo({ name, settled }: Readonly<{ name: string; settled: Settled }>) {
+  return (
+    <section className="workspace-clashes">
+      <h4>{`${name}撞着的地方，解成了这样`}</h4>
+      <ul>
+        {settled.map(({ path, now: piece }, index) => (
+          <li key={`${path}-${String(index)}`}>
+            <h5>
+              {path}
+              {lineAt(piece)}
+            </h5>
+            <PieceText who="写进去的" piece={piece} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 /** Under the lines: each place where one of them clashes now, and what it was made into once it has landed. */
 export function ClashesView({
   book,
   now,
   isSeen,
 }: Readonly<{ book: CopiesBook; now: SourceNow; isSeen: boolean }>) {
-  const { at, copies } = now
   const settled = useSettled(book, now, isSeen)
-  const groups = copies.flatMap(copy => {
-    if (copy.kind !== 'own') return []
+  const group = (copy: SourceNow['copies'][number]) => {
+    if (copy.kind !== 'own') return null
     if (isClashing(copy)) {
-      const look = book.look(at, copy)
-      return look.kind === 'read' && look.value.places.length > 0
-        ? [
-            <section key={copy.copy} className="workspace-clashes">
-              <h4>{`${copy.name}撞着的地方`}</h4>
-              <ul>
-                {look.value.places.map((place, index) => (
-                  <Place key={`${place.path}-${String(index)}`} name={copy.name} place={place} />
-                ))}
-              </ul>
-            </section>,
-          ]
-        : []
+      const look = book.look(now.at, copy)
+      const places = look.kind === 'read' ? look.value.places : []
+      return places.length === 0 ? null : (
+        <Clashing key={copy.copy} name={copy.name} places={places} />
+      )
     }
     const done = settled.get(copy.copy) ?? []
-    return done.length === 0 || !('landed' in copy.stage)
-      ? []
-      : [
-          <section key={copy.copy} className="workspace-clashes">
-            <h4>{`${copy.name}撞着的地方，解成了这样`}</h4>
-            <ul>
-              {done.map(({ path, now: piece }, index) => (
-                <li key={`${path}-${String(index)}`}>
-                  <h5>
-                    {path}
-                    {lineAt(piece)}
-                  </h5>
-                  <PieceText who="写进去的" piece={piece} />
-                </li>
-              ))}
-            </ul>
-          </section>,
-        ]
-  })
-  return <>{groups}</>
+    return done.length === 0 || !('landed' in copy.stage) ? null : (
+      <CameTo key={copy.copy} name={copy.name} settled={done} />
+    )
+  }
+  return <>{now.copies.map(group)}</>
 }

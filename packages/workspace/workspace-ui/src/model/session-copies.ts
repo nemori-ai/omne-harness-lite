@@ -3,9 +3,10 @@ import type {
   WorkspaceLandingBody,
   WorkspaceOwnCopyBody,
 } from '@omne-harness/workspace-protocol'
-import { isClosed, type CopiesBook, type Reading, type WorkspaceAt } from './copies-book.ts'
+import type { CopiesBook, WorkspaceAt } from './copies-book.ts'
 import type { FileRoot } from './file-tree.ts'
-import { isUnderWay } from './lane-picture.ts'
+import { isClosed, isUnderWay } from './copy-stages.ts'
+import type { Reading } from './reading.ts'
 
 /** One instance a session works in, or the one its copy was made of, with the copies made of it. */
 export type SourceNow = Readonly<{

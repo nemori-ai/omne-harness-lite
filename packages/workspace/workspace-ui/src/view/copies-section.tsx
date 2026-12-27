@@ -4,7 +4,6 @@ import {
   Ago,
   DeleteIcon,
   formatInstant,
-  IconButton,
   InlineNotice,
   OpenIcon,
   RetryIcon,
@@ -12,13 +11,16 @@ import {
   StateWord,
   UndoIcon,
 } from '@omne-harness/ui-kit'
-import type { WorkspaceCopyBody } from '@omne-harness/workspace-protocol'
+import type { WorkspaceCopyBody, WorkspaceOwnCopyBody } from '@omne-harness/workspace-protocol'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { isClosed, type CopiesBook, type Reading } from '../model/copies-book.ts'
+import type { CopiesBook, ListedCopies } from '../model/copies-book.ts'
+import { isBeingWritten, isClosed } from '../model/copy-stages.ts'
+import { UNREAD, type Reading } from '../model/reading.ts'
 import type { CopyActs } from '../model/copy-acts.ts'
 import { ANOTHER, stageStanding, standingOf } from '../model/copy-words.ts'
 import { workspaceCopies } from '../parts.ts'
 import type { SessionOpening, SessionTitles } from '../ports.ts'
+import { ActButton } from './act-button.tsx'
 import { ActTold } from './landings-view.tsx'
 import { StaleNotice } from './stale-notice.tsx'
 
@@ -31,13 +33,9 @@ export type CopiesDoing = Readonly<{
   titles: Reader<SessionTitles>
 }>
 
-const kindOf = ({ stage }: WorkspaceCopyBody): string =>
-  typeof stage === 'string' ? stage : stage.kind
-
-/** Until when it can be had back; null when it was not closed, or never can be. */
+/** Until when it can be had back; null when it was not closed, never can be, or is not this person's to have back. */
 function backUntil(copy: WorkspaceCopyBody): number | null {
-  if (!isClosed(copy)) return null
-  if (copy.kind !== 'own') return copy.keptUntilMs
+  if (copy.kind !== 'own') return null
   const { stage } = copy
   return stage.kind === 'closed' && stage.as.why !== 'not-built' ? stage.keptUntilMs : null
 }
@@ -48,10 +46,14 @@ type Row = Readonly<{
   left: Reading<Readonly<{ left: Readonly<{ kind: string; count?: number }> }>>
 }>
 
+const LEFT_UNREAD = '现在读不出还有几个文件没合'
+
 function leftWords({ copy, left }: Row): string | null {
-  if (isClosed(copy) || left.kind !== 'read') return null
-  const { kind, count = 0 } = left.value.left
-  if (kind !== 'read') return '现在读不出还有几个文件没合'
+  if (isClosed(copy) || left.kind === 'unread') return null
+  if (left.kind === 'unreadable' || left.value.left.kind !== 'read') return LEFT_UNREAD
+  const { count = 0 } = left.value.left
+  if (left.behind !== null)
+    return count === 0 ? LEFT_UNREAD : `${LEFT_UNREAD}，上一次是 ${String(count)} 个`
   return count === 0 ? null : `还有 ${String(count)} 个文件没合`
 }
 
@@ -68,48 +70,73 @@ function sessionWords(copy: WorkspaceCopyBody, titles: ReadonlyMap<string, strin
 const untilWords = (untilMs: number): string =>
   `${formatInstant(new Date(untilMs).toISOString())} 之前找得回来`
 
-function CopyRow({
-  row,
-  tenant,
-  workspace,
-  doing,
-  titles,
-}: Readonly<{
-  row: Row
+type RowActs = Readonly<{
+  copy: WorkspaceOwnCopyBody
   tenant: TenantId
   workspace: string
   doing: CopiesDoing
-  titles: ReadonlyMap<string, string | null>
-}>) {
-  const { copy, source } = row
+}>
+
+/** What can be done with a copy of one's own: go on with it, and close it or have it back. */
+function CopyButtons({ copy, tenant, workspace, doing }: RowActs) {
   const { acts, book, goOn, opening } = doing
   const opener = useSyncExternalStore(opening.subscribe, opening.get)
-  const id = copy.copy
+  const { copy: id, name } = copy
+  const now = acts.doing(id)
+  const isShut = isClosed(copy)
+  const isLost = isShut && backUntil(copy) === null
+  const toShut = isShut ? 'bring-back-copy' : 'discard-copy'
+  const send = (): void => {
+    const body = { tenant, workspace, copy: id, operation: crypto.randomUUID() }
+    void acts.send(id, { name: toShut, body }, () => book.readCopiesAgain({ tenant, workspace }))
+  }
+  return (
+    <>
+      {opener === undefined || isLost ? null : (
+        <ActButton
+          act="continue-copy"
+          label={`在一个会话里接着做「${name}」`}
+          isBusy={now === 'continue-copy'}
+          onAct={() => void goOn(tenant, workspace, copy)}
+        >
+          <OpenIcon aria-hidden="true" />
+        </ActButton>
+      )}
+      {isLost || isBeingWritten(copy) ? null : (
+        <ActButton
+          act={toShut}
+          label={isShut ? `找回「${name}」` : `丢弃「${name}」`}
+          isBusy={now === toShut}
+          onAct={send}
+        >
+          {isShut ? <UndoIcon aria-hidden="true" /> : <DeleteIcon aria-hidden="true" />}
+        </ActButton>
+      )}
+    </>
+  )
+}
+
+function CopyRow({
+  row,
+  titles,
+  ...where
+}: Omit<RowActs, 'copy'> & Readonly<{ row: Row; titles: ReadonlyMap<string, string | null> }>) {
+  const { copy, source } = row
   const { state, why } =
     copy.kind === 'own' ? standingOf(copy.stage, source) : stageStanding(copy.stage)
   const until = backUntil(copy)
-  const isOwn = copy.kind === 'own'
-  const canGoOn = opener !== undefined && isOwn && (!isClosed(copy) || until !== null)
   const facts = [
     why,
     leftWords(row),
     sessionWords(copy, titles),
     until === null ? null : untilWords(until),
   ].filter(each => each !== null)
-  const act = acts.of(id)
-  const isBusy = (act !== null && 'doing' in act) || undefined
-  const send = async (name: 'discard-copy' | 'bring-back-copy'): Promise<void> => {
-    const body = { tenant, workspace, copy: id, operation: crypto.randomUUID() }
-    await acts.send(id, { name, body })
-    await book.readCopiesAgain({ tenant, workspace })
-  }
-  const name = copy.kind === 'own' ? copy.name : ANOTHER
   return (
     <li className="workspace-copy">
       <div className="workspace-landing-row">
         <div className="workspace-copy-face">
           <span>
-            <strong>{name}</strong> <StateWord state={state} />
+            <strong>{copy.kind === 'own' ? copy.name : ANOTHER}</strong> <StateWord state={state} />
           </span>
           <span className="workspace-landing-facts">
             {facts.map(each => (
@@ -118,36 +145,9 @@ function CopyRow({
             <Ago at={new Date(copy.changedAtMs).toISOString()} />
           </span>
         </div>
-        {canGoOn ? (
-          <IconButton
-            label={`在一个会话里接着做「${name}」`}
-            aria-busy={isBusy}
-            onClick={() => void goOn(tenant, workspace, copy)}
-          >
-            <OpenIcon aria-hidden="true" />
-          </IconButton>
-        ) : null}
-        {isClosed(copy) ? (
-          until === null || !isOwn ? null : (
-            <IconButton
-              label={`找回「${name}」`}
-              aria-busy={isBusy}
-              onClick={() => void send('bring-back-copy')}
-            >
-              <UndoIcon aria-hidden="true" />
-            </IconButton>
-          )
-        ) : !isOwn || kindOf(copy) === 'writing' ? null : (
-          <IconButton
-            label={`丢弃「${name}」`}
-            aria-busy={isBusy}
-            onClick={() => void send('discard-copy')}
-          >
-            <DeleteIcon aria-hidden="true" />
-          </IconButton>
-        )}
+        {copy.kind === 'own' ? <CopyButtons copy={copy} {...where} /> : null}
       </div>
-      <ActTold acts={acts} id={id} again={() => void acts.askAgain(id)} />
+      <ActTold acts={where.doing.acts} id={copy.copy} />
     </li>
   )
 }
@@ -178,31 +178,65 @@ function useTitles(
 
 const NO_COPIES_HERE = '这里做不了隔离的副本：几个会话一起改时，改的是同一份文件。'
 
-/** Every copy of one workspace that can be seen, those that are not closed first. Without any there is no such part. */
-export function CopiesSection({
-  doing,
-  tenant,
-  workspace,
-  nameOf,
-}: Readonly<{
+type Of = Readonly<{
   doing: CopiesDoing
   tenant: TenantId
   workspace: string
   nameOf: (instance: string) => string
-}>) {
+}>
+
+function ReadCopies({
+  read,
+  nameOf,
+  ...where
+}: Of & Readonly<{ read: Extract<Reading<ListedCopies>, { kind: 'read' }> }>) {
+  const { doing, tenant, workspace } = where
+  const { copies, support, more } = read.value
+  const at = { tenant, workspace }
+  const titles = useTitles(doing.titles, tenant, copies)
+  return (
+    <div className="workspace-copies" {...workspaceCopies.props}>
+      <StaleNotice why={doing.book.behind(at) ?? read.behind} />
+      {support.kind === 'supported' ? null : <p>{NO_COPIES_HERE}</p>}
+      <ul>
+        {copies.map(copy => (
+          <CopyRow
+            key={copy.copy}
+            row={{
+              copy,
+              source: nameOf(copy.source),
+              left: isClosed(copy) ? UNREAD : doing.book.look(at, copy),
+            }}
+            titles={titles}
+            {...where}
+          />
+        ))}
+      </ul>
+      {more ? <p>更早关掉的没有列全。</p> : null}
+    </div>
+  )
+}
+
+const hasNothing = ({ copies, support }: ListedCopies): boolean =>
+  copies.length === 0 && support.kind === 'supported'
+
+/** Every copy of one workspace that can be seen, those that are not closed first. Without any there is no such part. */
+export function CopiesSection(given: Of) {
+  const { doing, tenant, workspace } = given
   const { book, acts, isServed } = doing
   const isAsked = isServed()
   const at = useMemo(() => ({ tenant, workspace }), [tenant, workspace])
   useSyncExternalStore(book.told.subscribe, book.told.count)
   useSyncExternalStore(acts.told.subscribe, acts.told.count)
   useEffect(() => (isAsked ? book.watch(at) : undefined), [book, at, isAsked])
-  const reading = book.copies(at)
-  const copies = reading.kind === 'read' ? reading.value.copies : []
-  const titles = useTitles(doing.titles, tenant, copies)
-  if (!isAsked || reading.kind === 'unread') return null
-  if (reading.kind === 'unreadable')
-    return (
-      <Section id="workspace-copies" title="副本">
+  const reading = isAsked ? book.copies(at) : UNREAD
+  if (reading.kind === 'unread' || (reading.kind === 'read' && hasNothing(reading.value)))
+    return null
+  return (
+    <Section id="workspace-copies" title="副本">
+      {reading.kind === 'read' ? (
+        <ReadCopies read={reading} {...given} />
+      ) : (
         <InlineNotice
           tone="neutral"
           action={{
@@ -213,33 +247,7 @@ export function CopiesSection({
         >
           看不了：{reading.reason}
         </InlineNotice>
-      </Section>
-    )
-  const { support, more } = reading.value
-  if (copies.length === 0 && support.kind === 'supported') return null
-  return (
-    <Section id="workspace-copies" title="副本">
-      <div className="workspace-copies" {...workspaceCopies.props}>
-        <StaleNotice why={book.behind(at) ?? reading.behind} />
-        {support.kind === 'supported' ? null : <p>{NO_COPIES_HERE}</p>}
-        <ul>
-          {copies.map(copy => (
-            <CopyRow
-              key={copy.copy}
-              row={{
-                copy,
-                source: nameOf(copy.source),
-                left: isClosed(copy) ? { kind: 'unread' } : book.look(at, copy),
-              }}
-              tenant={tenant}
-              workspace={workspace}
-              doing={doing}
-              titles={titles}
-            />
-          ))}
-        </ul>
-        {more ? <p>更早关掉的没有列全。</p> : null}
-      </div>
+      )}
     </Section>
   )
 }

@@ -27,6 +27,7 @@ type Item = Readonly<{
 const call = (name: string, given: Partial<ToolCallTold> = {}): ToolCallTold => ({
   session: 'ses_1',
   call: `ref_${name}`,
+  startedAtMs: 0,
   arguments: { command: 'dispatch', params: { isolated: true, name } },
   state: 'working',
   why: null,
@@ -105,9 +106,7 @@ it('a press on a line opens the session it goes on in; another opens the changes
   const { changed, crew, opened, sides, through } = await block()
   await through('dispatched')
   fireEvent.click(screen.getByRole('button', { name: /^运费/u }))
-  expect(opened).toEqual([
-    { scope: TENANT, in: { session: `ses_${crew.lines.shipping}` }, side: null },
-  ])
+  expect(opened).toEqual([[`ses_${crew.lines.shipping}`, null]])
   changed.views.choose('ses_1', 'all')
   fireEvent.click(screen.getByRole('button', { name: '看「税」的改动' }))
   expect(sides).toEqual([['ses_1', 'workspace.files']])
@@ -151,6 +150,7 @@ it('out of sight nothing is watched for it', async () => {
   const { fake, followed, through } = await block()
   await through('dispatched')
   expect(fake.observers()).toBe(1)
+  expect(followed()).toHaveLength(3)
   sight.see(false)
   await idle()
   expect([fake.observers(), followed()]).toEqual([0, []])
@@ -173,4 +173,24 @@ it('one reading that failed among those that are heard: it says that this may be
   await idle()
   expect(rows()).toHaveLength(3)
   expect(screen.getByText('现在读不到各到哪了，上面是上一次读到的。')).toBeTruthy()
+})
+
+it('nobody can tell now which session a line goes on in: the line stays as it was and says so', async () => {
+  const { crew, fake, opened, through } = await block()
+  await through('shipping-clashes')
+  const [first] = document.querySelectorAll('.workspace-crew-line')
+  fake.change(crew.lines.coupon, { session: null })
+  await idle()
+  expect(rows()[0]).toBe(
+    '优惠券 | 改了 cart.ts、coupon.ts | 现在读不到是哪个会话在做，这是上一次读到的 | 合进来了',
+  )
+  expect(document.querySelectorAll('.workspace-crew-line')[0]).toBe(first)
+  fireEvent.click(screen.getByRole('button', { name: /^优惠券/u }))
+  expect(opened).toEqual([[`ses_${crew.lines.coupon}`, null]])
+})
+
+it('one that was refused does not read as the one of its name that landed', async () => {
+  const { through } = await block({}, [call('优惠券', { state: 'no-result', why: 'denied' })])
+  await through('coupon-landed')
+  expect(rows()).toEqual(['优惠券 | 被拒'])
 })

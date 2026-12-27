@@ -16,48 +16,43 @@ function setup(made: unknown, found: unknown = { outcome: 'not-found' }) {
   return { create, query, shown, opening }
 }
 
-it('one that is there is shown, with the tab that was named', async () => {
+const make = ({ opening }: ReturnType<typeof setup>, operation = 'op_1') =>
+  opening.make({ scope: SCOPE, ...SHOP, operation })
+
+it('one that is there is shown, with the tab that was named', () => {
   const { opening, shown, create } = setup(null)
-  const opened = await opening.open({ scope: SCOPE, in: { session: 'ses_a' }, side: 'files' })
-  expect(opened).toEqual({ kind: 'opened', session: 'ses_a' })
+  opening.show('ses_a', 'files')
   expect(shown).toEqual([['ses_a', 'files']])
   expect(create).not.toHaveBeenCalled()
 })
 
-it('for an instance a new one is made that works in it, and is shown', async () => {
-  const { opening, shown, create } = setup({
-    outcome: 'succeeded',
-    body: { session: 'ses_new', recovered: false },
+it('a new one works in the instance, and nobody is taken to it yet', async () => {
+  const world = setup({ outcome: 'succeeded', body: { session: 'ses_new', recovered: false } })
+  expect(await make(world)).toEqual({ kind: 'made', session: 'ses_new' })
+  expect(world.create.mock.calls[0]![0]).toMatchObject({
+    createCallId: 'op_1',
+    resource: { kind: 'workspace', ...SHOP },
   })
-  const opened = await opening.open({ scope: SCOPE, in: SHOP, side: null })
-  expect(opened).toEqual({ kind: 'opened', session: 'ses_new' })
-  expect(create.mock.calls[0]![0]).toMatchObject({ resource: { kind: 'workspace', ...SHOP } })
-  expect(shown).toEqual([['ses_new', null]])
+  expect(world.shown).toEqual([])
 })
 
-it('not known whether it was made: it is asked for by the same request, and never made twice', async () => {
+it('not known whether it was made: it is asked for by the same request', async () => {
   const known = setup(
     { outcome: 'unknown' },
     { outcome: 'succeeded', body: { session: 'ses_new' } },
   )
-  expect(await known.opening.open({ scope: SCOPE, in: SHOP, side: null })).toMatchObject({
-    session: 'ses_new',
-  })
-  expect(known.query.mock.calls[0]![0].createCallId).toBe(
-    known.create.mock.calls[0]![0].createCallId,
-  )
+  expect(await make(known)).toEqual({ kind: 'made', session: 'ses_new' })
+  expect(known.query.mock.calls[0]![0].createCallId).toBe('op_1')
   const lost = setup({ outcome: 'uncertain' }, { outcome: 'uncertain' })
-  expect(await lost.opening.open({ scope: SCOPE, in: SHOP, side: null })).toEqual({
-    kind: 'not-opened',
-    reason: '不知道会话建好没有，看一下会话列表再说',
+  expect(await make(lost)).toEqual({
+    kind: 'not-made',
+    reason: '不知道会话建好没有，稍后再试',
   })
-  expect(lost.create).toHaveBeenCalledTimes(1)
-  expect(lost.shown).toEqual([])
+  await make(lost)
+  expect(lost.create.mock.calls.map(([body]) => body.createCallId)).toEqual(['op_1', 'op_1'])
 })
 
-it('refused: why, in words for a person, and nothing is shown', async () => {
-  const { opening, shown } = setup({ outcome: 'unavailable' })
-  const opened = await opening.open({ scope: SCOPE, in: SHOP, side: null })
-  expect(opened.kind === 'not-opened' && opened.reason).toMatch(/\p{Script=Han}/u)
-  expect(shown).toEqual([])
+it('refused: why, in words for a person', async () => {
+  const made = await make(setup({ outcome: 'unavailable' }))
+  expect(made.kind === 'not-made' && made.reason).toMatch(/\p{Script=Han}/u)
 })

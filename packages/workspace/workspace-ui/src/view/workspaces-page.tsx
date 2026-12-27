@@ -398,6 +398,106 @@ function Availability({
   return availability.directory === instance.address ? null : <>{availability.directory}</>
 }
 
+type OfWorkspace = Readonly<{ client: Client; tenant: TenantId; workspace: string }>
+
+function Directories({
+  view,
+  copies,
+  tenant,
+}: Readonly<{
+  view: Read<WorkspaceViewBody>
+  copies: CopiesDoing | undefined
+  tenant: TenantId
+}>): JSX.Element {
+  useSyncExternalStore(copies?.book.told.subscribe ?? NOT_TOLD, copies?.book.told.count ?? NONE)
+  return (
+    <Section id="workspace-instances" title="目录">
+      {view.kind === 'unread' ? <LoadingState label="正在读取目录" /> : null}
+      {view.kind === 'unreadable' ? (
+        <InlineNotice tone="neutral">看不了：{view.reason}</InlineNotice>
+      ) : null}
+      {view.kind === 'read' ? (
+        <ul className="workspace-instances">
+          {instancesIn(view.value, copies, tenant).map(instance => (
+            <li key={instance.instance} {...workspaceInstance.props}>
+              <span className="workspace-instance-address">{instance.address}</span>
+              <span className="workspace-instance-state">
+                <Availability instance={instance} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Section>
+  )
+}
+
+function Participation({
+  client,
+  tenant,
+  workspace,
+  changed,
+  newId,
+}: OfWorkspace & Readonly<{ changed: () => void; newId: () => string }>): JSX.Element {
+  const [target, setTarget] = useState('')
+  const [wrong, setWrong] = useState(false)
+  const [asked, ask] = useState(0)
+  const actions = useRef<HTMLDivElement>(null)
+  const { busy, told, send, again } = useCommits(client, changed)
+  // 移除 is asked afresh after each answer; the focus goes back to it rather than to the page.
+  useEffect(() => {
+    if (asked > 0)
+      actions.current?.querySelector<HTMLElement>('.omne-inline-confirm button')?.focus()
+  }, [asked])
+  const change = async (name: 'grant-participation' | 'remove') => {
+    if (busy !== null) return
+    const other = readTenantText(target.trim())
+    setWrong(other === undefined)
+    if (other === undefined) return
+    const result = await send({
+      name,
+      body: { tenant, operation: newId(), workspace, target: other },
+    })
+    if (name === 'remove') ask(value => value + 1)
+    if (result?.changed === true) setTarget('')
+  }
+  return (
+    <Section id="workspace-participation" title="参与">
+      <div className="workspace-form">
+        <Field id="workspace-target" label="对方的租户" hint="授予参与或移除的那个租户">
+          <Input
+            id="workspace-target"
+            value={target}
+            onChange={event => setTarget(event.target.value)}
+          />
+        </Field>
+        {wrong ? <InlineNotice tone="danger">这不是一个租户标识</InlineNotice> : null}
+        <div className="workspace-actions" ref={actions}>
+          <Button
+            aria-busy={busy === 'grant-participation' || undefined}
+            onClick={() => void change('grant-participation')}
+          >
+            {busy === 'grant-participation' && <LoadingIndicator size="sm" />}
+            授予参与
+          </Button>
+          <InlineConfirm
+            key={asked}
+            variant="outline"
+            tone="default"
+            confirmLabel="移除"
+            consequence="移除后，对方不能再在这个工作区里工作。"
+            pending={busy === 'remove'}
+            onConfirm={() => void change('remove')}
+          >
+            移除
+          </InlineConfirm>
+        </div>
+        {told === null ? null : <ToldLine told={told} onAgain={pending => void again(pending)} />}
+      </div>
+    </Section>
+  )
+}
+
 function WorkspaceDetail({
   client,
   tenant,
@@ -418,34 +518,11 @@ function WorkspaceDetail({
   copies: CopiesDoing | undefined
 }>): JSX.Element {
   const workspace = row.summary.workspace
-  useSyncExternalStore(copies?.book.told.subscribe ?? NOT_TOLD, copies?.book.told.count ?? NONE)
-  const [target, setTarget] = useState('')
-  const [wrong, setWrong] = useState(false)
-  const [asked, ask] = useState(0)
-  const actions = useRef<HTMLDivElement>(null)
-  const { busy, told, send, again } = useCommits(client, changed)
-  // 移除 is asked afresh after each answer; the focus goes back to it rather than to the page.
-  useEffect(() => {
-    if (asked > 0)
-      actions.current?.querySelector<HTMLElement>('.omne-inline-confirm button')?.focus()
-  }, [asked])
   const view = useRead(
     async () =>
       answered(await client.describe({ tenant, workspace }), body => body as WorkspaceViewBody),
     `${workspace}:${String(round)}`,
   )
-  const change = async (name: 'grant-participation' | 'remove') => {
-    if (busy !== null) return
-    const other = readTenantText(target.trim())
-    setWrong(other === undefined)
-    if (other === undefined) return
-    const result = await send({
-      name,
-      body: { tenant, operation: newId(), workspace, target: other },
-    })
-    if (name === 'remove') ask(value => value + 1)
-    if (result?.changed === true) setTarget('')
-  }
   return (
     <>
       <ReadingToolbar
@@ -455,24 +532,7 @@ function WorkspaceDetail({
       />
       <ReadingDocument>
         <div className="workspace-detail" {...workspaceDetail.props}>
-          <Section id="workspace-instances" title="目录">
-            {view.kind === 'unread' ? <LoadingState label="正在读取目录" /> : null}
-            {view.kind === 'unreadable' ? (
-              <InlineNotice tone="neutral">看不了：{view.reason}</InlineNotice>
-            ) : null}
-            {view.kind === 'read' ? (
-              <ul className="workspace-instances">
-                {instancesIn(view.value, copies, tenant).map(instance => (
-                  <li key={instance.instance} {...workspaceInstance.props}>
-                    <span className="workspace-instance-address">{instance.address}</span>
-                    <span className="workspace-instance-state">
-                      <Availability instance={instance} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </Section>
+          <Directories view={view} copies={copies} tenant={tenant} />
           {copies === undefined ? null : (
             <CopiesSection
               doing={copies}
@@ -481,41 +541,7 @@ function WorkspaceDetail({
               nameOf={source => nameOfInstance(view, source) ?? nameOf(row)}
             />
           )}
-          <Section id="workspace-participation" title="参与">
-            <div className="workspace-form">
-              <Field id="workspace-target" label="对方的租户" hint="授予参与或移除的那个租户">
-                <Input
-                  id="workspace-target"
-                  value={target}
-                  onChange={event => setTarget(event.target.value)}
-                />
-              </Field>
-              {wrong ? <InlineNotice tone="danger">这不是一个租户标识</InlineNotice> : null}
-              <div className="workspace-actions" ref={actions}>
-                <Button
-                  aria-busy={busy === 'grant-participation' || undefined}
-                  onClick={() => void change('grant-participation')}
-                >
-                  {busy === 'grant-participation' && <LoadingIndicator size="sm" />}
-                  授予参与
-                </Button>
-                <InlineConfirm
-                  key={asked}
-                  variant="outline"
-                  tone="default"
-                  confirmLabel="移除"
-                  consequence="移除后，对方不能再在这个工作区里工作。"
-                  pending={busy === 'remove'}
-                  onConfirm={() => void change('remove')}
-                >
-                  移除
-                </InlineConfirm>
-              </div>
-              {told === null ? null : (
-                <ToldLine told={told} onAgain={pending => void again(pending)} />
-              )}
-            </div>
-          </Section>
+          <Participation {...{ client, tenant, workspace, changed, newId }} />
         </div>
       </ReadingDocument>
     </>

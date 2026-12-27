@@ -1,8 +1,14 @@
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { Reader } from '@omne-harness/shell-contract'
-import type { WorkspaceCopyBody, WorkspaceProtocol } from '@omne-harness/workspace-protocol'
-import { CopiesBook, isClosed } from './model/copies-book.ts'
+import type {
+  WorkspaceCopyBody,
+  WorkspaceOwnCopyBody,
+  WorkspaceProtocol,
+} from '@omne-harness/workspace-protocol'
+import { DONE, notDone, type Told } from './model/commits.ts'
+import { CopiesBook, type WorkspaceAt } from './model/copies-book.ts'
+import { isClosed } from './model/copy-stages.ts'
 import { CopyActs } from './model/copy-acts.ts'
 import type { SessionOpening, SessionTitles } from './ports.ts'
 import type { CopiesDoing } from './view/copies-section.tsx'
@@ -16,63 +22,82 @@ type Given = Readonly<{
   side: string
 }>
 type Place = Readonly<{ workspace: string; instance: string }>
+type Made = Readonly<{ session: string }> | Readonly<{ why: string }>
 
-/** A new session for one thing. When what it was opened for could not be done, asked again it is the same session. */
-export function sessionsFor(given: Pick<Given, 'scope' | 'opening' | 'side'>, acts: CopyActs) {
-  const opened = new Map<string, string>()
+/** New sessions, one for each thing that needs one: until that is done it is the same session, asked again too. */
+export function sessionsFor(given: Pick<Given, 'scope' | 'opening' | 'side'>) {
+  const begun = new Map<string, { readonly operation: string; session: string | null }>()
   return {
-    async open(id: string, place: Place, notDone: string): Promise<string | null> {
-      const known = opened.get(id)
-      if (known !== undefined) return known
+    async of(id: string, place: Place): Promise<Made> {
+      const one = begun.get(id) ?? { operation: crypto.randomUUID(), session: null }
+      begun.set(id, one)
+      if (one.session !== null) return { session: one.session }
       const [scope, opener] = [given.scope(), given.opening.get()]
-      if (scope === undefined || opener === undefined) {
-        acts.refuse(id, `${notDone}：现在开不了新会话`)
-        return null
-      }
-      const made = await opener.open({ scope, in: place, side: given.side })
-      if (made.kind === 'opened') opened.set(id, made.session)
-      else acts.refuse(id, `${notDone}：${made.reason}`)
-      return made.kind === 'opened' ? made.session : null
+      if (scope === undefined || opener === undefined) return { why: '现在开不了新会话' }
+      const made = await opener.make({ scope, ...place, operation: one.operation })
+      if (made.kind !== 'made') return { why: made.reason }
+      one.session = made.session
+      return { session: made.session }
     },
-    done: (id: string) => void opened.delete(id),
+    /** What it was made for is done: only now the person is taken to it. */
+    show(id: string): void {
+      const session = begun.get(id)?.session ?? null
+      begun.delete(id)
+      if (session !== null) given.opening.get()?.show(session, given.side)
+    },
   }
 }
 export type CopiesKit = CopiesDoing & Readonly<{ sessions: ReturnType<typeof sessionsFor> }>
+
+const NOT_TOLD = '现在说不出是哪个会话在用它，稍后再试'
 
 export function copiesKit(given: Given): CopiesKit {
   const { client, isServed, opening, titles } = given
   const book = new CopiesBook(client)
   const acts = new CopyActs(client)
-  const sessions = sessionsFor(given, acts)
+  const sessions = sessionsFor(given)
 
-  /** The session it goes on in, if it is there; else a new one that works in it and has it from then on. */
-  async function goOn(tenant: TenantId, workspace: string, copy: WorkspaceCopyBody) {
-    const id = copy.copy
-    const at = { tenant, workspace }
-    const operation = (): string => crypto.randomUUID()
-    if (copy.kind !== 'own') return
-    const { session } = copy
-    const scope = given.scope()
-    if (!isClosed(copy) && session?.isArchived === false && scope !== undefined) {
-      const shown = await opening.get()?.open({
-        scope,
-        in: { session: session.session },
-        side: given.side,
-      })
-      if (shown?.kind === 'not-opened') acts.refuse(id, `打不开用它的会话：${shown.reason}`)
-      return
-    }
-    if (isClosed(copy)) {
-      const body = { ...at, copy: id, operation: operation() }
-      const isBack = await acts.send(id, { name: 'bring-back-copy', body })
-      await book.readCopiesAgain(at)
-      if (!isBack) return
-    }
-    const to = await sessions.open(id, { workspace, instance: id }, '没有接着做')
-    if (to === null) return
-    const body = { ...at, copy: id, session: to, operation: operation() }
-    if (await acts.send(id, { name: 'continue-copy', body })) sessions.done(id)
+  async function sessionOf(at: WorkspaceAt, { copy, session }: WorkspaceOwnCopyBody) {
+    if (session !== null) return session
     await book.readCopiesAgain(at)
+    const read = book.copies(at)
+    const now = read.kind === 'read' ? read.value.copies.find(each => each.copy === copy) : null
+    return now?.kind === 'own' ? now.session : null
+  }
+
+  /** A new session works in it and has it from then on; a closed one is had back first. */
+  async function handOver(at: WorkspaceAt, copy: WorkspaceOwnCopyBody): Promise<Told> {
+    const of = () => ({ ...at, copy: copy.copy, operation: crypto.randomUUID() })
+    if (isClosed(copy)) {
+      const back = await acts.commit({ name: 'bring-back-copy', body: of() })
+      if (!back.changed) return back
+    }
+    const made = await sessions.of(copy.copy, { workspace: at.workspace, instance: copy.copy })
+    return 'why' in made
+      ? notDone('continue-copy', made.why)
+      : acts.commit({ name: 'continue-copy', body: { ...of(), session: made.session } })
+  }
+
+  /** The session it goes on in, if it is there; else a new one. The person is taken there once it is so. */
+  async function goOn(tenant: TenantId, workspace: string, copy: WorkspaceCopyBody) {
+    if (copy.kind !== 'own') return
+    const at = { tenant, workspace }
+    let there: string | null = null
+    await acts.do(copy.copy, {
+      name: 'continue-copy',
+      async run() {
+        const session = await sessionOf(at, copy)
+        if (session === null) return notDone('continue-copy', NOT_TOLD, 'caution')
+        if (isClosed(copy) || session.isArchived) return handOver(at, copy)
+        there = session.session
+        return DONE
+      },
+      over(isDone) {
+        if (there !== null) opening.get()?.show(there, given.side)
+        else if (isDone) sessions.show(copy.copy)
+        return book.readCopiesAgain(at)
+      },
+    })
   }
 
   return { book, acts, isServed, goOn, sessions, opening, titles }

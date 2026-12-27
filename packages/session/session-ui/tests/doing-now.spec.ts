@@ -51,6 +51,10 @@ it('the latest call is what a session does now: what it is for, else what is see
   plain.store.subscribe(TENANT, 'ses_a', () => undefined)
   await pass()
   expect(plain.store.read(TENANT, 'ses_a')).toMatchObject({ words: 'read src/a.ts' })
+  const bare = setup([called('2', {}, 'WorkspaceFiles')])
+  bare.store.subscribe(TENANT, 'ses_a', () => undefined)
+  await pass()
+  expect(bare.store.read(TENANT, 'ses_a')).toMatchObject({ words: '在用一件工具' })
 })
 
 it('once it is over it has what it came to, and the time it ended', async () => {

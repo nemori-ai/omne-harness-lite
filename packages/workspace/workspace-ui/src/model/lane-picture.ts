@@ -1,5 +1,5 @@
 import type { WorkspaceCopyBody, WorkspaceCopyMarkBody } from '@omne-harness/workspace-protocol'
-import { isClosed } from './copies-book.ts'
+import { isClosed, isUnderWay } from './copy-stages.ts'
 
 export type LaneMark = Readonly<{ key: string; at: number; kind: 'in' | 'out' | 'clash' }>
 /** In columns from the left. `to`: where its line ends; one still under way goes on to `now`. */
@@ -45,11 +45,6 @@ function columnsOf(events: readonly Event[]): readonly (readonly Event[])[] {
     else columns.push([event])
   }
   return columns
-}
-
-export const isUnderWay = ({ stage }: WorkspaceCopyBody): boolean => {
-  const kind = typeof stage === 'string' ? stage : stage.kind
-  return kind !== 'done' && kind !== 'closed'
 }
 
 /** Where everything stands on the lines, in the order it happened. The oldest move together when there is no room. */

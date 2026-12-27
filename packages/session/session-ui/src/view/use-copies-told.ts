@@ -1,6 +1,6 @@
 import type { Reader } from '@omne-harness/shell-contract'
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
-import type { CopiesTold } from '../model/copies-here.ts'
+import type { CopiesTold, Unlanded } from '../model/copies-here.ts'
 
 type Placed = Readonly<{
   key: string
@@ -15,7 +15,7 @@ export function useCopiesTold(
   told: Told,
   tenant: string,
   places: readonly Placed[],
-): ReadonlyMap<string, number | null> {
+): ReadonlyMap<string, Unlanded> {
   const teller = useSyncExternalStore(told.subscribe, told.get)
   const named = JSON.stringify([...new Set(places.flatMap(({ at }) => at?.workspace ?? []))])
   const subscribe = useCallback(
@@ -35,5 +35,5 @@ export function useCopiesTold(
       }),
     ),
   )
-  return useMemo(() => new Map(JSON.parse(now) as readonly [string, number | null][]), [now])
+  return useMemo(() => new Map(JSON.parse(now) as readonly [string, Unlanded][]), [now])
 }

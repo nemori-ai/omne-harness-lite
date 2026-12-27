@@ -1,3 +1,4 @@
+import { parseInstant } from '@omne-harness/utc-instant'
 import { expect, it, vi } from 'vitest'
 import { EMPTY_CONTENT, mergeHistory, type WireEntry } from '../src/model/content.ts'
 import { conversationItems, type Item } from '../src/model/conversation.ts'
@@ -111,4 +112,19 @@ it('the calls on the page are known by their reference for the session they are 
   stop()
   shown.show('ses_a', [])
   expect(heard).toHaveBeenCalledTimes(1)
+})
+
+it('each has the time its reply was written, before which it did not begin', () => {
+  const at = '2027-01-15T08:00:00.000Z'
+  const written = parseInstant(at)
+  if (!written.ok) throw new Error(at)
+  const timed = LOG.map(entry =>
+    entry.kind === 'message.assistant' ? { ...entry, at: written.value } : entry,
+  )
+  const calls = gatherCalls(itemsOf(timed), isAgents).flatMap(item =>
+    item.kind === 'message'
+      ? item.parts.flatMap(part => (part.kind === 'gathered' ? part.calls : []))
+      : [],
+  )
+  expect(calls.map(({ saidAt }) => saidAt)).toEqual([at, at])
 })

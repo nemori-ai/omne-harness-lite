@@ -142,15 +142,12 @@ export interface DoingReader {
 }
 
 export interface SessionOpening {
-  open(
-    given: Readonly<{
-      scope: string
-      in: Readonly<{ session: string }> | Readonly<{ workspace: string; instance: string }>
-      side: string | null
-    }>,
+  make(
+    given: Readonly<{ scope: string; workspace: string; instance: string; operation: string }>,
   ): Promise<
-    Readonly<{ kind: 'opened'; session: string }> | Readonly<{ kind: 'not-opened'; reason: string }>
+    Readonly<{ kind: 'made'; session: string }> | Readonly<{ kind: 'not-made'; reason: string }>
   >
+  show(session: string, side: string | null): void
 }
 
 export type CompareFiles = (
@@ -161,6 +158,7 @@ export type ComparesFiles = Reader<Readonly<{ compare?: CompareFiles }>>
 export type ToolCallTold = Readonly<{
   session: string
   call: string | null
+  startedAtMs: number | null
   arguments: unknown
   state: 'writing' | 'working' | 'completed' | 'failed' | 'no-result'
   why: 'denied' | 'cancelled' | 'ended' | null

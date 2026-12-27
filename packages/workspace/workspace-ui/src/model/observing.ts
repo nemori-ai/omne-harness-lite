@@ -17,7 +17,7 @@ export type ObservingPorts = Readonly<{
 /** Coming back to a window tells itself twice: it is seen, and it has the focus. */
 const SAME_RETURN_MS = 50
 
-const browserPorts: ObservingPorts = {
+export const browserPorts: ObservingPorts = {
   after(delayMs, run) {
     const timer = setTimeout(run, delayMs)
     return () => clearTimeout(timer)

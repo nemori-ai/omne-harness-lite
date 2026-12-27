@@ -16,12 +16,14 @@ export type LandingSaid = Readonly<{
   isAt: string | null
   /** What else there is to know of it. */
   notes: readonly string[]
+  /** While it is on its way there, `isGoing`, it is what it was asked to do. */
   move: LandingMove | null
+  isGoing: boolean
 }>
 
-type Standing = Pick<LandingSaid, 'isOut' | 'standing' | 'isAt' | 'move'>
+type Standing = Pick<LandingSaid, 'isOut' | 'standing' | 'isAt' | 'move' | 'isGoing'>
 type Entangled = Extract<WorkspaceLandingBody['standing'], { kind: 'entangled' }>
-const QUIET = { isOut: false, standing: null, isAt: null, move: null } as const
+const QUIET = { isOut: false, standing: null, isAt: null, move: null, isGoing: false } as const
 
 function entangledSaid({ toward, with: by, moved, sorting }: Entangled): Standing {
   const isBack = toward === 'in'
@@ -82,6 +84,8 @@ function standingSaid({ standing }: WorkspaceLandingBody): Standing {
         ...QUIET,
         isOut: toward === 'in',
         standing: `${toward === 'out' ? '正在退回' : '正在放回来'}${wait}`,
+        move: toward === 'out' ? 'undo-landing' : 'redo-landing',
+        isGoing: true,
       }
     }
     case 'entangled':

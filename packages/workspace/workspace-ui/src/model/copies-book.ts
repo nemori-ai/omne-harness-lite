@@ -3,14 +3,16 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import type {
   WorkspaceCopyBody,
   WorkspaceCopyLookedBody,
-  WorkspaceLandingBody,
   WorkspaceLandingReadBody,
   WorkspaceProtocol,
 } from '@omne-harness/workspace-protocol'
+import { CopyLooks } from './copy-looks.ts'
+import { isClosed } from './copy-stages.ts'
+import { LandingsRead, type ListedLandings } from './landings-read.ts'
 import { Listeners } from './listeners.ts'
-import { observeChanges, type ObservingPorts } from './observing.ts'
+import { browserPorts, observeChanges, type ObservingPorts } from './observing.ts'
 import { oneAtATime } from './one-at-a-time.ts'
-import { readRefusal } from './words.ts'
+import { answered, over, UNREAD, type Answered, type Reading } from './reading.ts'
 
 export type CopiesClient = Pick<
   ClientOf<WorkspaceProtocol>,
@@ -24,46 +26,22 @@ export type ListedCopies = Readonly<{
   support: Support
   more: boolean
 }>
-export type ListedLandings = Readonly<{
-  landings: readonly WorkspaceLandingBody[]
-  next: number | null
-}>
-export type Reading<T> =
-  | Readonly<{ kind: 'unread' }>
-  | Readonly<{ kind: 'unreadable'; reason: string }>
-  | Readonly<{ kind: 'read'; value: T; behind: string | null }>
-type Answered<T> = Exclude<Reading<T>, { kind: 'unread' }>
-
-const UNREAD = { kind: 'unread' } as const
 const PAGES = 4
 const WORKSPACES_KEPT = 20
+const LOOK_AGAIN_MS = 10_000
+const isWindowShown = (): boolean =>
+  typeof document === 'undefined' || document.visibilityState !== 'hidden'
 
 type Held = {
   readonly at: WorkspaceAt
   copies: Reading<ListedCopies>
-  readonly landings: Map<string, Reading<ListedLandings>>
-  readonly looks: Map<string, Readonly<{ of: number; look: Reading<WorkspaceCopyLookedBody> }>>
+  readonly readCopies: () => Promise<void>
+  readonly landings: Map<string, LandingsRead>
+  readonly looks: CopyLooks
   watchers: number
   behind: string | null
   stop: () => void
 }
-
-async function answered<T>(
-  call: () => Promise<Readonly<{ outcome: string; body?: unknown }>>,
-): Promise<Answered<T>> {
-  const { outcome, body } = await call().catch(() => ({ outcome: 'unavailable', body: undefined }))
-  return outcome === 'succeeded'
-    ? { kind: 'read', value: body as T, behind: null }
-    : { kind: 'unreadable', reason: readRefusal(outcome) }
-}
-
-const over = <T>(before: Reading<T>, now: Answered<T>): Reading<T> =>
-  now.kind === 'unreadable' && before.kind === 'read'
-    ? { ...before, behind: `${now.reason}，看到的可能是旧的。` }
-    : now
-
-export const isClosed = ({ stage }: WorkspaceCopyBody): boolean =>
-  (typeof stage === 'string' ? stage : stage.kind) === 'closed'
 
 /** The copies of the workspaces somebody looks at now, and what landed of them. What was read of a workspace nobody
  *  looks at any more is kept for the next look, of the last twenty. */
@@ -71,9 +49,9 @@ export class CopiesBook {
   readonly told = new Listeners()
   private readonly held = new Map<string, Held>()
   private readonly client: CopiesClient
-  private readonly ports: ObservingPorts | undefined
+  private readonly ports: ObservingPorts
 
-  constructor(client: CopiesClient, ports?: ObservingPorts) {
+  constructor(client: CopiesClient, ports: ObservingPorts = browserPorts) {
     this.client = client
     this.ports = ports
   }
@@ -88,28 +66,12 @@ export class CopiesBook {
   }
 
   landings(at: WorkspaceAt, source: string): Reading<ListedLandings> {
-    return this.held.get(keyOf(at))?.landings.get(source) ?? UNREAD
+    return this.held.get(keyOf(at))?.landings.get(source)?.now ?? UNREAD
   }
 
-  /** How a copy is on the disk; read when it is asked for, and again once the copy has changed. */
-  look(
-    at: WorkspaceAt,
-    { copy, changedAtMs }: WorkspaceCopyBody,
-  ): Reading<WorkspaceCopyLookedBody> {
+  look(at: WorkspaceAt, copy: WorkspaceCopyBody): Reading<WorkspaceCopyLookedBody> {
     const held = this.held.get(keyOf(at))
-    if (held === undefined || held.watchers === 0) return UNREAD
-    const known = held.looks.get(copy)
-    if (known?.of === changedAtMs) return known.look
-    const before = known?.look ?? UNREAD
-    held.looks.set(copy, { of: changedAtMs, look: before })
-    void answered<WorkspaceCopyLookedBody>(() =>
-      this.client['look-at-copy']({ ...held.at, copy }),
-    ).then(now => {
-      if (held.looks.get(copy)?.of !== changedAtMs) return
-      held.looks.set(copy, { of: changedAtMs, look: over(before, now) })
-      this.told.tell()
-    })
-    return before
+    return held === undefined || held.watchers === 0 ? UNREAD : held.looks.of(copy)
   }
 
   readLanding(at: WorkspaceAt, landing: string): Promise<Answered<WorkspaceLandingReadBody>> {
@@ -120,10 +82,19 @@ export class CopiesBook {
   watch(at: WorkspaceAt, source?: string): () => void {
     const held = this.open(at)
     held.watchers += 1
+    held.looks.allOld()
     if (source !== undefined && !held.landings.has(source)) {
-      held.landings.set(source, UNREAD)
-      void this.readLandings(held, source)
+      const landings = new LandingsRead(
+        after =>
+          answered(() =>
+            this.client['list-landings']({ ...held.at, source, ...(after !== null && { after }) }),
+          ),
+        () => this.told.tell(),
+      )
+      held.landings.set(source, landings)
+      void landings.again()
     }
+    if (held.copies.kind === 'read') this.told.tell()
     let isOver = false
     return () => {
       if (isOver) return
@@ -134,51 +105,44 @@ export class CopiesBook {
   }
 
   async readCopiesAgain(at: WorkspaceAt): Promise<void> {
-    const held = this.held.get(keyOf(at))
-    if (held !== undefined) await this.readCopies(held)
+    await this.held.get(keyOf(at))?.readCopies()
   }
 
   async readAgain(at: WorkspaceAt, source: string): Promise<void> {
-    const held = this.held.get(keyOf(at))
-    if (held !== undefined) await this.readLandings(held, source)
+    await this.held.get(keyOf(at))?.landings.get(source)?.again()
   }
 
   async readMore(at: WorkspaceAt, source: string): Promise<void> {
-    const held = this.held.get(keyOf(at))
-    const shown = held?.landings.get(source)
-    if (held === undefined || shown?.kind !== 'read' || shown.value.next === null) return
-    const page = await this.landingsPage(held.at, source, shown.value.next)
-    if (held.landings.get(source) !== shown) return
-    held.landings.set(
-      source,
-      page.kind === 'read'
-        ? {
-            ...page,
-            value: { ...page.value, landings: [...shown.value.landings, ...page.value.landings] },
-          }
-        : over(shown, page),
-    )
-    this.told.tell()
+    await this.held.get(keyOf(at))?.landings.get(source)?.more()
   }
 
   private open(at: WorkspaceAt): Held {
     const key = keyOf(at)
     const known = this.held.get(key)
     if (known !== undefined && known.watchers > 0) return known
-    const { tenant, workspace } = at
-    const held: Held = known ?? {
-      at: { tenant, workspace },
-      copies: UNREAD,
-      landings: new Map(),
-      looks: new Map(),
-      watchers: 0,
-      behind: null,
-      stop: () => undefined,
-    }
+    const held = known ?? this.hold({ tenant: at.tenant, workspace: at.workspace })
     this.held.delete(key)
     this.held.set(key, held)
     this.forgetOldest()
     this.observe(held)
+    return held
+  }
+
+  /** Everything read of one workspace is read by turns, also by one who left and came back meanwhile. */
+  private hold(at: WorkspaceAt): Held {
+    const held: Held = {
+      at,
+      copies: UNREAD,
+      readCopies: oneAtATime(() => this.readCopies(held)),
+      landings: new Map(),
+      looks: new CopyLooks(
+        copy => answered(() => this.client['look-at-copy']({ ...at, copy })),
+        () => this.told.tell(),
+      ),
+      watchers: 0,
+      behind: null,
+      stop: () => undefined,
+    }
     return held
   }
 
@@ -190,18 +154,21 @@ export class CopiesBook {
   }
 
   private observe(held: Held): void {
-    const readCopies = oneAtATime(() => this.readCopies(held))
-    const readings = new Map<string, () => Promise<void>>()
     const readAgain = (source: string | undefined): void => {
-      void readCopies()
-      for (const each of held.landings.keys()) {
-        if (source !== undefined && source !== each) continue
-        const read = readings.get(each) ?? oneAtATime(() => this.readLandings(held, each))
-        readings.set(each, read)
-        void read()
-      }
+      held.looks.allOld()
+      void held.readCopies()
+      for (const [each, landings] of held.landings)
+        if (source === undefined || source === each) void landings.again()
     }
-    held.stop = observeChanges(
+    let cancelLook: () => void = () => undefined
+    const lookAgain = (): void => {
+      cancelLook = this.ports.after(LOOK_AGAIN_MS, () => {
+        lookAgain()
+        if (isWindowShown() && held.looks.timePassed()) this.told.tell()
+      })
+    }
+    lookAgain()
+    const stopHearing = observeChanges(
       signal => this.client.observe['observe-copies'](held.at, { signal }),
       {
         heard: frame => readAgain(frame?.source),
@@ -212,16 +179,17 @@ export class CopiesBook {
       },
       this.ports,
     )
-    void readCopies()
+    held.stop = () => {
+      cancelLook()
+      stopHearing()
+    }
+    void held.readCopies()
   }
 
   private async readCopies(held: Held): Promise<void> {
-    const now = await this.allOpen(held.at)
-    held.copies = over(held.copies, now)
-    if (held.copies.kind === 'read') {
-      const known = new Set(held.copies.value.copies.map(({ copy }) => copy))
-      for (const copy of held.looks.keys()) if (!known.has(copy)) held.looks.delete(copy)
-    }
+    held.copies = over(held.copies, await this.allOpen(held.at))
+    if (held.copies.kind === 'read')
+      held.looks.keepOnly(new Set(held.copies.value.copies.map(({ copy }) => copy)))
     this.told.tell()
   }
 
@@ -244,35 +212,6 @@ export class CopiesBook {
         return { ...read, value: { copies, support, more: next !== null } }
       after = next
     }
-  }
-
-  private async readLandings(held: Held, source: string): Promise<void> {
-    const before = held.landings.get(source) ?? UNREAD
-    const wanted = before.kind === 'read' ? before.value.landings.length : 0
-    const landings: WorkspaceLandingBody[] = []
-    let now: Answered<ListedLandings>
-    let next: number | null = null
-    do {
-      now = await this.landingsPage(held.at, source, next)
-      if (now.kind !== 'read') break
-      landings.push(...now.value.landings)
-      next = now.value.next
-    } while (next !== null && landings.length < wanted)
-    held.landings.set(
-      source,
-      over(before, now.kind === 'read' ? { ...now, value: { landings, next } } : now),
-    )
-    this.told.tell()
-  }
-
-  private landingsPage(
-    at: WorkspaceAt,
-    source: string,
-    after: number | null,
-  ): Promise<Answered<ListedLandings>> {
-    return answered(() =>
-      this.client['list-landings']({ ...at, source, ...(after !== null && { after }) }),
-    )
   }
 }
 

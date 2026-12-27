@@ -20,8 +20,7 @@ export const crewKit = (given: Given): CrewKit => ({
   isServed: given.changes.isServed,
   attached: given.attached,
   doing: given.doing,
-  openSession: (scope, session) =>
-    void given.copies.opening.get()?.open({ scope, in: { session }, side: null }),
+  openSession: session => given.copies.opening.get()?.show(session, null),
   showChanges(session) {
     given.changes.views.choose(session, 'changes')
     given.sideOpener.get()?.open(session, given.side)

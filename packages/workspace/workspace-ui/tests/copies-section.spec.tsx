@@ -11,9 +11,14 @@ import { crewWorld, idle, SHOP } from './fixtures/crew-beside.tsx'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { TENANT, tenant } from './fixtures/fake-files.ts'
 
-beforeEach(stubAnimation)
+let clock = 0
+beforeEach(() => {
+  stubAnimation()
+  vi.spyOn(performance, 'now').mockImplementation(() => clock)
+})
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -24,7 +29,7 @@ async function section(
   given: Readonly<{
     isOld?: boolean
     canOpen?: boolean
-    opens?: Awaited<ReturnType<SessionOpening['open']>>
+    makes?: Awaited<ReturnType<SessionOpening['make']>>
   }> = {},
 ) {
   const { fake } = world
@@ -33,11 +38,13 @@ async function section(
     observe: fake.observe,
   } as unknown as ClientOf<WorkspaceProtocol>
   const asked: unknown[] = []
+  const shown: string[] = []
   const opening: SessionOpening = {
-    async open(to) {
-      asked.push(to.in)
-      return given.opens ?? { kind: 'opened', session: 'ses_new' }
+    async make({ workspace, instance }) {
+      asked.push({ workspace, instance })
+      return given.makes ?? { kind: 'made', session: 'ses_new' }
     },
+    show: session => void shown.push(session),
   }
   const doing = copiesKit({
     client,
@@ -56,7 +63,7 @@ async function section(
     />,
   )
   await idle()
-  return { ...world, asked, doing }
+  return { ...world, asked, shown, doing }
 }
 
 const rows = () =>
@@ -65,7 +72,9 @@ const rows = () =>
       .map(each => each.textContent)
       .join(' | '),
   )
+/** A person who presses once and looks what came of it. */
 const press = async (name: string) => {
+  clock += 1_000
   fireEvent.click(screen.getByRole('button', { name }))
   await idle()
 }
@@ -121,9 +130,9 @@ it('why one could not be discarded stands on its row', async () => {
 it('going on: in its session while that is there', async () => {
   const world = crewWorld()
   const id = world.fake.copy({ name: '税' })
-  const { asked, fake } = await section(world)
+  const { asked, fake, shown } = await section(world)
   await press('在一个会话里接着做「税」')
-  expect(asked).toEqual([{ session: `ses_${id}` }])
+  expect([asked, shown]).toEqual([[], [`ses_${id}`]])
   expect(fake.asked.some(({ operation }) => operation === 'continue-copy')).toBe(false)
 })
 
@@ -155,12 +164,13 @@ it('it could not be handed to the new session: asked again it is the same sessio
   const world = crewWorld()
   const session = { session: 'ses_old', dispatchedBy: null, isArchived: true }
   world.fake.copy({ name: '税', session })
-  const { asked, fake } = await section(world)
+  const { asked, fake, shown } = await section(world)
   fake.answers('continue-copy', { outcome: 'invalid', body: { reason: 'landing' } })
   await press('在一个会话里接着做「税」')
+  expect(shown).toEqual([])
   expect(screen.getByText('没有交给这个会话接着做：它正在合进去，等合完')).toBeTruthy()
   await press('在一个会话里接着做「税」')
-  expect(asked).toHaveLength(1)
+  expect([asked.length, shown]).toEqual([1, ['ses_new']])
   expect(fake.copies()[0]).toMatchObject({ session: { session: 'ses_new' } })
 })
 
@@ -214,7 +224,7 @@ it('others learn which instance is a copy, and how many of its files are not in 
   })
   world.fake.change(id, {})
   await idle()
-  expect(here.unlanded(TENANT, at(id))).toBe(2)
+  expect(here.unlanded(TENANT, at(id))).toEqual({ kind: 'read', count: 2, isOld: false })
   expect(here.unlanded(TENANT, at(SHOP.source))).toBeUndefined()
   expect(heard).toHaveBeenCalled()
   stop()
@@ -225,4 +235,82 @@ it('a service that knows no copies is not asked about them for others either', a
   copiesHere(doing.book, doing.isServed).subscribe(TENANT, SHOP.workspace, () => undefined)
   await idle()
   expect([fake.asked, fake.observers()]).toEqual([[], 0])
+})
+
+const ARCHIVED = { session: 'ses_old', dispatchedBy: null, isArchived: true }
+
+it('pressed twice at once it is one session, and the button is busy from the press on', async () => {
+  const world = crewWorld()
+  world.fake.copy({ name: '税', session: ARCHIVED })
+  const { asked, fake, shown } = await section(world)
+  const button = screen.getByRole('button', { name: '在一个会话里接着做「税」' })
+  fireEvent.click(button)
+  expect(button.getAttribute('aria-busy')).toBe('true')
+  fireEvent.click(button)
+  await idle()
+  expect([asked.length, shown]).toEqual([1, ['ses_new']])
+  expect(fake.asked.filter(({ operation }) => operation === 'continue-copy')).toHaveLength(1)
+})
+
+it('it was not known whether it was handed over: once that is known the person is taken there', async () => {
+  const world = crewWorld()
+  world.fake.copy({ name: '税', session: ARCHIVED })
+  const { fake, shown } = await section(world)
+  fake.answers('query-continue-copy', { outcome: 'uncertain' })
+  fake.answers('continue-copy', { outcome: 'uncertain' })
+  await press('在一个会话里接着做「税」')
+  expect([shown, screen.getByText('不知道交给这个会话接着做成没有')]).toMatchObject([[], {}])
+  fake.answers('query-continue-copy', { outcome: 'succeeded', body: {} })
+  await press('再确认一次')
+  expect(shown).toEqual(['ses_new'])
+})
+
+it('nobody can tell the session it is in: it is read once more, and left alone while that stays so', async () => {
+  const world = crewWorld()
+  const id = world.fake.copy({ name: '税', session: null })
+  const { asked, fake, shown } = await section(world)
+  await press('在一个会话里接着做「税」')
+  expect(
+    screen.getByText('没有交给这个会话接着做：现在说不出是哪个会话在用它，稍后再试'),
+  ).toBeTruthy()
+  expect([asked, shown, fake.asked.some(({ operation }) => operation === 'continue-copy')]).toEqual(
+    [[], [], false],
+  )
+  fake.change(id, { session: { session: 'ses_now', dispatchedBy: null, isArchived: false } })
+  await press('在一个会话里接着做「税」')
+  expect([asked, shown]).toEqual([[], ['ses_now']])
+})
+
+it('nobody could tell at first, and it was only the page that was old: the session is opened', async () => {
+  const world = crewWorld()
+  const session = { session: 'ses_now', dispatchedBy: null, isArchived: false }
+  world.fake.copy({ name: '税', session })
+  const { doing, shown } = await section(world)
+  const [copy] = world.fake.copies()
+  if (copy?.kind !== 'own') throw new TypeError('no copy')
+  await doing.goOn(tenant, SHOP.workspace, { ...copy, session: null })
+  expect(shown).toEqual(['ses_now'])
+})
+
+it('one of another participant that is closed is not said to be had back', async () => {
+  const world = crewWorld()
+  world.fake.copyOfAnother({ stage: 'closed', keptUntilMs: 1_900_000_000_000 })
+  await section(world)
+  expect(rows()).toEqual(['另一位参与者 | 已关闭'])
+})
+
+it('how many files are not in cannot be read now: it says so, with what was read last', async () => {
+  const world = crewWorld()
+  const id = world.fake.copy({ name: '税' })
+  world.fake.look(id, { left: { kind: 'read', count: 5, files: [] } })
+  world.fake.answers('look-at-copy', { outcome: 'basis-unavailable' })
+  await section(world)
+  expect(rows()[0]).toContain('现在读不出还有几个文件没合 |')
+  world.fake.tell()
+  await idle()
+  expect(rows()[0]).toContain('还有 5 个文件没合')
+  world.fake.answers('look-at-copy', { outcome: 'basis-unavailable' })
+  world.fake.tell()
+  await idle()
+  expect(rows()[0]).toContain('现在读不出还有几个文件没合，上一次是 5 个')
 })

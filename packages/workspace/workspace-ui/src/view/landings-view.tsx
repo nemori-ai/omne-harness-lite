@@ -1,7 +1,6 @@
 import {
   Ago,
   Button,
-  IconButton,
   InlineNotice,
   ConversationIcon,
   DoneIcon,
@@ -18,9 +17,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { CopiesBook } from '../model/copies-book.ts'
 import type { CopyActs } from '../model/copy-acts.ts'
 import type { KeptAside } from '../model/directory-conventions.ts'
-import { landingSaid, type LandingMove } from '../model/landing-words.ts'
+import { landingSaid, type LandingMove, type LandingSaid } from '../model/landing-words.ts'
 import { workspaceLanding } from '../parts.ts'
 import type { SourceNow } from '../model/session-copies.ts'
+import { ActButton } from './act-button.tsx'
 import { KeptAsides } from './kept-aside.tsx'
 
 type Face = Readonly<{ icon: typeof UndoIcon; label: string; isReversed: boolean }>
@@ -31,11 +31,7 @@ const MOVES: Readonly<Record<LandingMove, Face>> = {
 }
 
 /** What came of what a person asked of a copy or a landing, under its row. */
-export function ActTold({
-  acts,
-  id,
-  again,
-}: Readonly<{ acts: CopyActs; id: string; again: () => void }>) {
+export function ActTold({ acts, id }: Readonly<{ acts: CopyActs; id: string }>) {
   const act = acts.of(id)
   if (act === null || 'doing' in act || act.told.text === null) return null
   const { text, tone, pending } = act.told
@@ -47,7 +43,13 @@ export function ActTold({
       onDismiss={() => acts.putAway(id)}
       {...(pending === null
         ? {}
-        : { action: { label: '再确认一次', icon: RetryIcon, onClick: again } })}
+        : {
+            action: {
+              label: '再确认一次',
+              icon: RetryIcon,
+              onClick: () => void acts.askAgain(id),
+            },
+          })}
     >
       {text}
     </InlineNotice>
@@ -62,92 +64,88 @@ export type LandingDoing = Readonly<{
   readAside: (now: SourceNow, id: string) => Promise<string | null>
 }>
 
-function LandingRow({
-  landing,
-  now,
-  doing,
-  rows,
-  still,
-}: Readonly<{
-  landing: WorkspaceLandingBody
-  now: SourceNow
-  doing: LandingDoing
-  rows: readonly WorkspaceLandingBody[]
-  still: boolean
-}>) {
-  const row = useRef<HTMLLIElement>(null)
-  useArrival(row, { still })
-  const { acts } = doing
-  const {
-    name,
-    files,
-    checked,
-    isChecked,
-    command,
-    isOut,
-    standing,
-    isAt: at,
-    notes,
-    move,
-  } = landingSaid(landing)
-  const id = landing.landing
-  const isAt = rows.find(each => each.landing === at)
-  const act = acts.of(id)
+type RowGiven = Readonly<{ landing: WorkspaceLandingBody; now: SourceNow; doing: LandingDoing }>
+
+function LandingFace({ said, landing, now, doing }: RowGiven & Readonly<{ said: LandingSaid }>) {
+  const { name, files, checked, isChecked, command, isOut, standing, notes } = said
   const words = useRef<HTMLSpanElement>(null)
   useSettleCue(words, standing ?? '')
-  const facts = [checked, ...notes].join('；')
-  const aside: readonly KeptAside[] =
-    landing.kind === 'own'
-      ? landing.aside.map(({ overwritten }) => ({ id: overwritten, what: 'overwritten' }))
-      : []
   const Mark = isOut ? UndoIcon : isChecked ? DoneIcon : QuestionIcon
-  const face = move === null ? null : MOVES[move]
+  return (
+    <ListReadingRow
+      className="workspace-landing-face"
+      mark={<Mark />}
+      title={
+        <span className="workspace-landing-what">
+          <strong>{name}</strong> <span>{files}</span>
+        </span>
+      }
+      facts={
+        <span ref={words} className="workspace-landing-facts">
+          {standing === null ? null : <b>{standing}</b>}
+          <span>
+            {[checked, ...notes].join('；')}
+            {command === null ? null : (
+              <>
+                {' '}
+                <code>{command}</code>
+              </>
+            )}
+          </span>
+          <Ago at={new Date(landing.atMs).toISOString()} />
+        </span>
+      }
+      onSelect={() => doing.open(landing, now)}
+    />
+  )
+}
+
+function MoveButton({ said, landing, now, doing }: RowGiven & Readonly<{ said: LandingSaid }>) {
+  const { move, name, isGoing } = said
+  if (move === null) return null
+  const { icon: Icon, label, isReversed } = MOVES[move]
+  return (
+    <ActButton
+      act={move}
+      label={`${label}「${name}」`}
+      size="icon"
+      isBusy={isGoing || doing.acts.doing(landing.landing) !== null}
+      onAct={() => doing.move(move, landing, now)}
+    >
+      <Icon
+        aria-hidden="true"
+        {...(isReversed && { 'data-icon-reversed': '', className: '-scale-x-100' })}
+      />
+    </ActButton>
+  )
+}
+
+const keptAside = (landing: WorkspaceLandingBody): readonly KeptAside[] =>
+  landing.kind === 'own'
+    ? landing.aside.map(({ overwritten }) => ({ id: overwritten, what: 'overwritten' }))
+    : []
+
+function LandingRow({
+  rows,
+  still,
+  ...given
+}: RowGiven & Readonly<{ rows: readonly WorkspaceLandingBody[]; still: boolean }>) {
+  const { landing, now, doing } = given
+  const row = useRef<HTMLLIElement>(null)
+  useArrival(row, { still })
+  const said = landingSaid(landing)
+  const id = landing.landing
+  const isAt = rows.find(each => each.landing === said.isAt)
   return (
     <li
       ref={row}
       className="workspace-landing"
-      data-out={isOut || undefined}
+      data-out={said.isOut || undefined}
       {...workspaceLanding.props}
     >
       <div className="workspace-landing-row">
-        <ListReadingRow
-          className="workspace-landing-face"
-          mark={<Mark />}
-          title={
-            <span className="workspace-landing-what">
-              <strong>{name}</strong> <span>{files}</span>
-            </span>
-          }
-          facts={
-            <span ref={words} className="workspace-landing-facts">
-              {standing === null ? null : <b>{standing}</b>}
-              <span>
-                {facts}
-                {command === null ? null : (
-                  <>
-                    {' '}
-                    <code>{command}</code>
-                  </>
-                )}
-              </span>
-              <Ago at={new Date(landing.atMs).toISOString()} />
-            </span>
-          }
-          onSelect={() => doing.open(landing, now)}
-        />
-        {face === null || move === null ? null : (
-          <IconButton
-            label={`${face.label}「${name}」`}
-            size="icon"
-            aria-busy={(act !== null && 'doing' in act) || undefined}
-            onClick={() => doing.move(move, landing, now)}
-          >
-            <face.icon
-              aria-hidden="true"
-              {...(face.isReversed && { 'data-icon-reversed': '', className: '-scale-x-100' })}
-            />
-          </IconButton>
-        )}
+        <LandingFace said={said} {...given} />
+        <MoveButton said={said} {...given} />
       </div>
       {isAt === undefined ? null : (
         <Button
@@ -159,10 +157,10 @@ function LandingRow({
           看 agent 改了什么
         </Button>
       )}
-      <ActTold acts={acts} id={id} again={() => void acts.askAgain(id)} />
+      <ActTold acts={doing.acts} id={id} />
       <KeptAsides
         file="同一个文件"
-        aside={aside}
+        aside={keptAside(landing)}
         read={overwritten => doing.readAside(now, overwritten)}
       />
     </li>

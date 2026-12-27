@@ -203,8 +203,11 @@ describe('how a landing stands, and what can be done with it', () => {
     [{ kind: 'in', untilMs: null }, ['过了期限，退不了了', null, false]],
     [{ kind: 'out', atMs: 1, untilMs: 9 }, ['退回了', 'redo-landing', true]],
     [{ kind: 'out', atMs: 1, untilMs: null }, ['退回了，过了期限，要不回来了', null, true]],
-    [{ kind: 'going', toward: 'out', waitsFor: null }, ['正在退回', null, false]],
-    [{ kind: 'going', toward: 'in', waitsFor: coupon }, ['正在放回来，等优惠券写完', null, true]],
+    [{ kind: 'going', toward: 'out', waitsFor: null }, ['正在退回', 'undo-landing', false]],
+    [
+      { kind: 'going', toward: 'in', waitsFor: coupon },
+      ['正在放回来，等优惠券写完', 'redo-landing', true],
+    ],
     [{ ...knot, toward: 'out', sorting: asked }, ['和优惠券的改动连着，正在理顺', null, false]],
     [
       { ...knot, with: [], moved: files('b.ts'), toward: 'out', sorting: { kind: 'nobody' } },

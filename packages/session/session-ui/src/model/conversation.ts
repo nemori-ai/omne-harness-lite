@@ -37,6 +37,7 @@ export type Part =
       result: ToolResultView | null
       ended: boolean
       reference?: string
+      saidAt?: string
       writing?: string
     }>
   | Readonly<{ kind: 'gathered'; key: string; calls: readonly ToolCallView[] }>
@@ -295,6 +296,7 @@ type Walk = {
   readonly replies: Content['replies']
   runOpen: boolean
   runSeen: boolean
+  at: string | undefined
 }
 
 const idOf = (message: MessageRead | null): string | null => message?.id ?? null
@@ -343,6 +345,7 @@ function walkOf({ entries, segments, replies }: Content): Walk {
     replies,
     runOpen: false,
     runSeen: false,
+    at: undefined,
   }
   const closed: Closed[] = []
   const bound = new Map<string, string>()
@@ -417,7 +420,12 @@ function linkCall(walk: Walk, part: Part): Part {
   const call = called(walk, part.callId)
   const result = walk.results.get(call) ?? null
   const reference = walk.references.get(call)
-  const linked = { ...part, result, ...(reference === undefined ? {} : { reference }) }
+  const linked = {
+    ...part,
+    result,
+    ...(reference === undefined ? {} : { reference }),
+    ...(walk.at === undefined ? {} : { saidAt: walk.at }),
+  }
   walk.callIds.add(call)
   walk.openCalls.push(linked)
   if (reference !== undefined) walk.byReference.set(reference, linked)
@@ -728,6 +736,7 @@ function walked(content: Content, runActive: boolean): Readonly<{ walk: Walk; it
         items.push({ ...item, parts: item.parts.map(ended) })
       }
     }
+    walk.at = entry.at
     const beganBeforeLoaded = runActive && !walk.runSeen && WITHIN_RUN.has(entry.kind)
     if (beganBeforeLoaded) walk.runOpen = true
     const item = (ENTRY_ITEM.get(entry.kind) ?? unknownItem)(walk, entry)

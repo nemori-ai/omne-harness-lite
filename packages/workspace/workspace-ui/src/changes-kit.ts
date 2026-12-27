@@ -3,6 +3,7 @@ import type { Reader } from '@omne-harness/shell-contract'
 import type { WorkspaceLandingBody, WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { createElement } from 'react'
 import type { CopiesKit } from './copies-kit.ts'
+import { notDone } from './model/commits.ts'
 import { asideText } from './model/file-saving.ts'
 import type { FileReads } from './model/file-reads.ts'
 import { FilesViewChoice } from './model/files-view-choice.ts'
@@ -51,15 +52,22 @@ export function changesKit(given: Given): ChangesKit {
   async function move(name: LandingMove, { landing }: WorkspaceLandingBody, now: SourceNow) {
     const { at, source } = now
     const body = { ...at, landing, operation: crypto.randomUUID() }
-    if (name !== 'sort-out-landing') {
-      await acts.send(landing, { name, body })
-      return book.readAgain(at, source)
-    }
-    const place = { workspace: at.workspace, instance: source }
-    const session = await sessions.open(landing, place, '没有交给会话处理')
-    if (session === null) return
-    if (await acts.send(landing, { name, body: { ...body, session } })) sessions.done(landing)
-    return book.readAgain(at, source)
+    const over = (): Promise<void> => book.readAgain(at, source)
+    if (name !== 'sort-out-landing') return acts.send(landing, { name, body }, over)
+    return acts.do(landing, {
+      name,
+      async run() {
+        const place = { workspace: at.workspace, instance: source }
+        const made = await sessions.of(landing, place)
+        return 'why' in made
+          ? notDone(name, made.why)
+          : acts.commit({ name, body: { ...body, session: made.session } })
+      },
+      over(isDone) {
+        if (isDone) sessions.show(landing)
+        return over()
+      },
+    })
   }
 
   const landingReads: LandingReads = {

@@ -74,7 +74,7 @@ function ChangesView({
       ? (copy.session?.session ?? null)
       : null
   const sessions = sources.flatMap(({ copies }) => copies.flatMap(copy => sessionOf(copy) ?? []))
-  const doing = useDoing(kit.doing(), scope, sessions)
+  const doing = useDoing(kit.doing(), scope, isSeen ? sessions : [])
   if (sources.length === 0) return empty
   return (
     <>
@@ -128,7 +128,7 @@ function useView(
     const isBusy = (): boolean => element?.contains(document.activeElement) === true
     if (chosen !== null || element === null || !isBusy()) return show(wanted)
     const left = ({ relatedTarget }: FocusEvent): void => {
-      if (!element.contains(relatedTarget as Node | null)) show(wanted)
+      if (!element.contains(relatedTarget as Node | null) && !isBusy()) show(wanted)
     }
     element.addEventListener('focusout', left)
     return () => element.removeEventListener('focusout', left)

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { crewBeside, crewWorld, idle } from './fixtures/crew-beside.tsx'
+import { crewBeside, crewWorld, idle, SHOP } from './fixtures/crew-beside.tsx'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { stubSight } from './fixtures/in-sight.ts'
 
@@ -95,6 +95,21 @@ it('what could not be read says why and is read when asked again; what was clear
   expect(screen.getByText(/那时的内容过了保留期，已经清掉了/u)).toBeTruthy()
   await press(screen.getByRole('button', { name: '再读一次' }))
   expect(files()).toHaveLength(1)
+})
+
+it('of more files than are listed it says how many are not', async () => {
+  const beside = await crewBeside()
+  await beside.through('coupon-landed')
+  const { body } = (await beside.fake.calls['read-landing']({
+    ...SHOP,
+    landing: beside.crew.landings.coupon,
+  } as never)) as { body: object }
+  beside.fake.answers('read-landing', {
+    outcome: 'succeeded',
+    body: { ...body, count: 9 },
+  } as never)
+  await opened('优惠券', beside)
+  expect(screen.getByText('还有 7 个文件没有列出。')).toBeTruthy()
 })
 
 it('a long file is read part by part, all of it', async () => {

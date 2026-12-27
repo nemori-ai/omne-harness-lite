@@ -50,36 +50,38 @@ function doingSince(doing: Doing, sinceMs: number): string | null {
   return doing.result === null ? doing.words : `${doing.words}，${doing.result}`
 }
 
+type OwnCopy = Extract<WorkspaceCopyBody, { kind: 'own' }>
+
+/** What is done in it now; where nothing was since something came into it, what came. */
+function nowIn({ stage, marks }: OwnCopy, doing: Doing): string | null {
+  if (stage.kind !== 'working' && stage.kind !== 'rework') return null
+  const last = marks.at(-1)
+  const now = doingSince(doing, last?.atMs ?? 0)
+  return now === null && stage.kind === 'working' && last?.kind === 'took' ? tookWords(last) : now
+}
+
 /** What each line says of itself, with what its session does now and what of it landed. */
 export function laneSaid(
   copy: WorkspaceCopyBody,
   given: Readonly<{ source: string; doing: Doing; landed: WorkspaceLandingBody | null }>,
 ): LaneSaid {
   const { source, doing, landed } = given
-  if (copy.kind !== 'own') {
-    const standing = stageStanding(copy.stage)
-    return { name: ANOTHER, standing, why: null, doing: null, told: `从 ${source} 分出去` }
-  }
-  const { name, stage, marks } = copy
-  const standing = standingOf(stage, source)
-  const told = [`从 ${source} 分出去`, ...marks.map(markWords)].join('；')
-  const last = marks.at(-1)
-  const said = { name, standing, told, why: standing.why, doing: null }
-  switch (stage.kind) {
-    case 'working': {
-      const now = doingSince(doing, last?.atMs ?? 0)
-      return now === null && last?.kind === 'took'
-        ? { ...said, doing: tookWords(last) }
-        : { ...said, doing: now }
+  const from = `从 ${source} 分出去`
+  if (copy.kind !== 'own')
+    return {
+      name: ANOTHER,
+      standing: stageStanding(copy.stage),
+      why: null,
+      doing: null,
+      told: from,
     }
-    case 'rework':
-      return { ...said, doing: doingSince(doing, last?.atMs ?? 0) }
-    case 'done':
-    case 'closed':
-      return standing.state === 'landed' && landed !== null
-        ? { ...said, why: `改了 ${filesWords(landed.files)}` }
-        : said
-    default:
-      return said
+  const standing = standingOf(copy.stage, source)
+  const isIn = standing.state === 'landed' && landed !== null
+  return {
+    name: copy.name,
+    standing,
+    why: isIn ? `改了 ${filesWords(landed.files)}` : standing.why,
+    doing: nowIn(copy, doing),
+    told: [from, ...copy.marks.map(markWords)].join('；'),
   }
 }

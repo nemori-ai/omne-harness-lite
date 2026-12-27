@@ -2,6 +2,7 @@
 import { act, cleanup, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { CopiesTold } from '../src/cordis.ts'
+import type { Unlanded } from '../src/model/copies-here.ts'
 import { attachedHere } from './fixtures/attached-world.ts'
 import { chips, docs, line, shop, world } from './fixtures/attached-line-world.tsx'
 import { providerOf, TAKEN } from './fixtures/shell.tsx'
@@ -17,7 +18,7 @@ afterEach(() => {
 })
 
 function teller() {
-  const left = new Map<string, number | null>()
+  const left = new Map<string, Unlanded>()
   const listeners = new Set<() => void>()
   const told: CopiesTold = {
     unlanded: (_tenant, { instance }) => left.get(instance),
@@ -26,9 +27,9 @@ function teller() {
       return () => void listeners.delete(listener)
     },
   }
-  const tell = (instance: string, count: number | null) =>
+  const tell = (instance: string, count: number | Unlanded) =>
     act(() => {
-      left.set(instance, count)
+      left.set(instance, typeof count === 'number' ? { kind: 'read', count, isOld: false } : count)
       for (const listener of listeners) listener()
     })
   return { told, tell, listeners }
@@ -46,7 +47,11 @@ it('a copy is called one, with how many of its files are not in the source yet, 
   expect(chip.title).toContain('收口时照样合')
   tell(instance, 0)
   expect(chips()).toEqual(['shop 的副本', 'docs'])
-  tell(instance, null)
+  tell(instance, { kind: 'read', count: 3, isOld: true })
+  expect(chips()).toEqual(['shop 的副本 现在读不出还有几个文件没合，上一次是 3 个', 'docs'])
+  tell(instance, { kind: 'unreadable' })
+  expect(chips()).toEqual(['shop 的副本 现在读不出还有几个文件没合', 'docs'])
+  tell(instance, { kind: 'unread' })
   expect(chips()).toEqual(['shop 的副本', 'docs'])
   cleanup()
   expect(listeners.size).toBe(0)
