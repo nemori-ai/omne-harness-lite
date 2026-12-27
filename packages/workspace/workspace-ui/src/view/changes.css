@@ -127,6 +127,7 @@
     flex-direction: column;
     gap: var(--omne-space-inline);
     min-width: 0;
+    padding-block-start: var(--omne-space-inline);
     font-size: var(--omne-text-ui);
     line-height: var(--omne-leading-wrapped);
   }

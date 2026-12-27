@@ -8,7 +8,7 @@ import type {
   WorkspaceViewBody,
 } from '@omne-harness/workspace-protocol'
 import { CopyLooks } from './copy-looks.ts'
-import { isClosed } from './copy-stages.ts'
+import { isClosed, isUnderWay } from './copy-stages.ts'
 import { LandingsRead, type ListedLandings } from './landings-read.ts'
 import { Listeners } from './listeners.ts'
 import { browserPorts, observeChanges, type ObservingPorts } from './observing.ts'
@@ -180,7 +180,9 @@ export class CopiesBook {
     const lookAgain = (): void => {
       cancelLook = this.ports.after(LOOK_AGAIN_MS, () => {
         lookAgain()
-        if (isWindowShown() && held.looks.timePassed()) this.told.tell()
+        if (!isWindowShown()) return
+        if (held.looks.timePassed()) this.told.tell()
+        if (isAnyUnderWay(held.copies)) void held.readCopies()
       })
     }
     lookAgain()
@@ -217,7 +219,6 @@ export class CopiesBook {
     this.told.tell()
   }
 
-  /** Reads on while the page ends with one that is not closed: those come first. */
   private async allOpen(at: WorkspaceAt): Promise<Answered<ListedCopies>> {
     const copies: WorkspaceCopyBody[] = []
     let after: string | undefined
@@ -238,5 +239,9 @@ export class CopiesBook {
     }
   }
 }
+
+/** Whose a copy is, and that its round is over, come from its session, and nothing is heard of that. */
+const isAnyUnderWay = (copies: Reading<ListedCopies>): boolean =>
+  copies.kind === 'read' && copies.value.copies.some(isUnderWay)
 
 const keyOf = ({ tenant, workspace }: WorkspaceAt): string => JSON.stringify([tenant, workspace])

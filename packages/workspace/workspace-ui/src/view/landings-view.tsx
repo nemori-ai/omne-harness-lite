@@ -107,7 +107,6 @@ function MoveButton({ said, landing, now, doing }: RowGiven & Readonly<{ said: L
   const { icon: Icon, label, isReversed } = MOVES[move]
   return (
     <ActButton
-      act={move}
       label={`${label}「${name}」`}
       size="icon"
       isBusy={isGoing || doing.acts.doing(landing.landing) !== null}

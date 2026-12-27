@@ -99,7 +99,6 @@ function GoOnButton({ copy, tenant, workspace, doing }: RowActs<WorkspaceOwnCopy
   if (opener === undefined || (isClosed(copy) && backUntil(copy) === null)) return null
   return (
     <ActButton
-      act="continue-copy"
       label={`在一个会话里接着做「${copy.name}」`}
       isBusy={acts.doing(copy.copy) === 'continue-copy'}
       onAct={() => void goOn(tenant, workspace, copy)}
@@ -119,7 +118,6 @@ function ShutButton({ copy, tenant, workspace, doing }: RowActs) {
   const Icon = isShut ? UndoIcon : DeleteIcon
   return (
     <ActButton
-      act={name}
       label={`${isShut ? '找回' : '丢弃'}「${nameOfCopy(copy)}」`}
       isBusy={acts.doing(id) === name}
       onAct={() => {

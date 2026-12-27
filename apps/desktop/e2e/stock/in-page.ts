@@ -50,9 +50,10 @@ export const callingAll = (model: string, calls: readonly Called[], content?: st
 export async function pageStand(
   scripted: (asked: Asked) => ReturnType<typeof streamed> | Promise<ReturnType<typeof streamed>>,
   stockDirectory?: string,
+  callsAtOnce?: number,
 ) {
   if (CHROME === undefined) throw new Error(`not run: ${NO_CHROME}`)
-  const stack = await startLiveStack(scripted, offer => offer, stockDirectory)
+  const stack = await startLiveStack(scripted, offer => offer, stockDirectory, callsAtOnce)
   const port = await freePort()
   const host = spawn(process.execPath, [PAGE, '--server', stack.origin, '--port', String(port)], {
     stdio: ['ignore', 'pipe', 'inherit'],

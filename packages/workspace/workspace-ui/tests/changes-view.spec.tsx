@@ -272,19 +272,34 @@ it('pressed twice at once it is one session, and the button is busy from the pre
   expect(made).toHaveLength(1)
 })
 
-it('two quick presses on taking out are one: it is not asked back right after', async () => {
+it('two quick presses, or a key held down, take one out and do not ask it back; a press once it is out does', async () => {
   const { fake, through } = await crewBeside()
   await through('coupon-landed')
   const button = screen.getByRole('button', { name: '退回「优惠券」' })
   await press('退回「优惠券」')
-  clock += 300
+  for (let time = 0; time < 3; time += 1) {
+    clock += 400
+    fireEvent.click(button)
+    await idle()
+  }
   expect(screen.getByRole('button', { name: '再要回来「优惠券」' })).toBe(button)
-  fireEvent.click(button)
-  await idle()
   const moves = () => fake.asked.filter(({ operation }) => operation.endsWith('do-landing')).length
   expect(moves()).toBe(1)
   await press('再要回来「优惠券」')
   expect(moves()).toBe(2)
+})
+
+it('it took a while to take one out: a press the moment it is out is taken', async () => {
+  const world = crewWorld({ moves: 'held' })
+  const { fake, through } = await crewBeside({ world })
+  await through('coupon-landed')
+  await press('退回「优惠券」')
+  clock += 2_000
+  fake.settle()
+  await idle()
+  fireEvent.click(screen.getByRole('button', { name: '再要回来「优惠券」' }))
+  await idle()
+  expect(fake.asked.some(({ operation }) => operation === 'redo-landing')).toBe(true)
 })
 
 it('while one is being taken out its button stays, busy, and the keys stay with it', async () => {
