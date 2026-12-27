@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { Asked, Said } from '../../src/lab/model-gateway/asked.ts'
 import { endedRuns } from '../rows/authorization/release-flow-support.ts'
-import { toolResults, type ReleaseTree } from './release-tree.ts'
+import { textsOf, toolResults, type ReleaseTree } from './release-tree.ts'
 
 /** One call of Tools, as a scripted model writes it. */
 export const toolsCall = (id: string, command: string, params: unknown) => ({
@@ -147,6 +147,16 @@ export async function journey(
 
 export const lastResult = async (tree: ReleaseTree, session: string, runs: number) =>
   toolResults(await endedRuns(tree, session, runs)).at(-1) ?? ''
+
+/** What calls through Tools that ended after they had answered told the session on their own, once it has ended that many Runs. The tree has to read `message.system_reminder`. */
+export const toldOutcomes = async (tree: ReleaseTree, session: string, runs: number) =>
+  (await endedRuns(tree, session, runs))
+    .filter(entry => entry.kind === 'message.system_reminder')
+    .map(entry => textsOf(entry.payload).join('\n'))
+    .filter(text => /^The .+ call you made through Tools has ended\./u.test(text))
+
+/** Long enough for a spec that is not about calls answered as pending. */
+export const UNHURRIED_MS = 60_000
 
 type FoundTool = Readonly<{
   name: string

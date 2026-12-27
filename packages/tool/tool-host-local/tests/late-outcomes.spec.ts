@@ -100,8 +100,8 @@ async function lateFixture() {
         },
       },
     )
-  /** A wait of the target that got its answer. */
-  const answered = () => {
+  /** A wait of the target that closed; by default because it got its answer. */
+  const answered = (cause: 'continued' | 'cancelled' = 'continued') => {
     const wait = ok(decodeToolWaitId('wait-1'))
     const record = {
       kind: 'wait',
@@ -109,7 +109,7 @@ async function lateFixture() {
         record: {
           intent: { kind: 'ask', wait },
           phase: 'closed',
-          cause: 'continued',
+          cause,
           evidence: evidence('yes'),
         },
         fact: evidence('fact'),
@@ -171,7 +171,9 @@ describe('what comes of a forwarded call goes one way: its parent brings it back
     expect(await received()).toBe(true)
     ok(await f.push())
     expect(f.told).toHaveLength(3)
-    expect(new Set(f.told.map(({ request }) => request)).size).toBe(1)
+    expect(new Set(f.told.map(({ request }) => request))).toEqual(
+      new Set([`tool-outcome/${f.target.call}/result-1`]),
+    )
     expect(f.told[2]).toMatchObject({ parent: f.parent.call, wake: true })
     expect(f.told[2]!.text).toBe(
       'The read_file call you made through Tools has ended. What came of it:\nthe person said yes',
@@ -211,6 +213,22 @@ describe('what comes of a forwarded call goes one way: its parent brings it back
     if (isAnswered) await f.answered()
     ok(await f.push())
     expect(f.told).toMatchObject([{ wake }])
+  })
+
+  it('a wait of the target that was cancelled is no answer', async () => {
+    const f = await lateFixture()
+    await f.parentIs({ terminal: control })
+    await f.answered('cancelled')
+    ok(await f.push())
+    expect(f.told).toMatchObject([{ wake: false }])
+  })
+
+  it('a parent that left with a pending answer and whose records are gone since: it is told and wakes', async () => {
+    const f = await lateFixture()
+    await f.leave()
+    f.deleteParent()
+    ok(await f.push())
+    expect(f.told).toMatchObject([{ wake: true }])
   })
 
   it('the records of the parent are gone: it is told and wakes', async () => {

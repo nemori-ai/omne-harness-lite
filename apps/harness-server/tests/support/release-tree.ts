@@ -244,6 +244,18 @@ function withProgramLimits(
   return { ops: ops.map(op => (op.id === 'tool-host' ? { ...op, config: given(op.config) } : op)) }
 }
 
+function withToolsAttempt(layer: unknown, attemptMs: number | undefined): unknown {
+  if (attemptMs === undefined) return layer
+  const { ops } = layer as { ops: Readonly<{ id: string; config?: { tools?: object } }>[] }
+  return {
+    ops: ops.map(op =>
+      op.id === 'tool-bindings'
+        ? { ...op, config: { ...op.config, tools: { ...op.config?.tools, attemptMs } } }
+        : op,
+    ),
+  }
+}
+
 function withObservation(
   layer: unknown,
   policy: Readonly<Record<string, number>> | undefined,
@@ -875,6 +887,8 @@ export type ReleaseTreeOptions = Readonly<{
   toolSettings?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   /** The limits of one program of Code, over the operator defaults. */
   programLimits?: Readonly<Record<string, number>>
+  /** How long a call of Tools waits for what it calls before it answers that it is pending; absent: the operator default. */
+  toolsAttemptMs?: number
   /** The rows left out of every run, or of each run by its index. */
   withoutRows?: readonly string[] | ((run: number) => readonly string[])
   /** The official tools this release does not bring. */
@@ -1120,46 +1134,49 @@ async function serveOnce(
     operator: withExternalRows(
       withoutOfficialPlugins(
         withoutRows(
-          withProgramLimits(
-            withToolSettings(
-              withObservation(
-                withAgentWaitInterval(
-                  withQueueCapacity(
-                    withHistoryKinds(
-                      withCompaction(
-                        withModelEndpoints(
-                          withHostDevices(
-                            operatorLayer({
-                              storageRoot: dir.storageRoot,
-                              port,
-                              modelRoute: state.modelRoute,
-                              ...(options.unacknowledgedResults === undefined
-                                ? {}
-                                : { unacknowledgedResults: options.unacknowledgedResults }),
-                            }),
-                            {
-                              ...(options.hostBrowser === undefined
-                                ? {}
-                                : { browser: { executable: options.hostBrowser } }),
-                              ...options.hostDevices,
-                            },
+          withToolsAttempt(
+            withProgramLimits(
+              withToolSettings(
+                withObservation(
+                  withAgentWaitInterval(
+                    withQueueCapacity(
+                      withHistoryKinds(
+                        withCompaction(
+                          withModelEndpoints(
+                            withHostDevices(
+                              operatorLayer({
+                                storageRoot: dir.storageRoot,
+                                port,
+                                modelRoute: state.modelRoute,
+                                ...(options.unacknowledgedResults === undefined
+                                  ? {}
+                                  : { unacknowledgedResults: options.unacknowledgedResults }),
+                              }),
+                              {
+                                ...(options.hostBrowser === undefined
+                                  ? {}
+                                  : { browser: { executable: options.hostBrowser } }),
+                                ...options.hostDevices,
+                              },
+                            ),
+                            options.modelEndpoints,
                           ),
-                          options.modelEndpoints,
+                          options,
                         ),
-                        options,
+                        options.extraHistoryKinds,
                       ),
-                      options.extraHistoryKinds,
+                      options.queueCapacity,
                     ),
-                    options.queueCapacity,
+                    options.reconciliationDelaysMs,
                   ),
-                  options.reconciliationDelaysMs,
+                  options.observationPolicy,
+                  options.observationLocatePages,
                 ),
-                options.observationPolicy,
-                options.observationLocatePages,
+                options.toolSettings,
               ),
-              options.toolSettings,
+              options.programLimits,
             ),
-            options.programLimits,
+            options.toolsAttemptMs,
           ),
           'ops',
           rowsLeftOut(options.withoutRows, 0),

@@ -9,11 +9,16 @@ import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   onReleaseTree,
   onReleaseTreeRuns,
-  textsOf,
   toolCallsByRequest,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import { lastResult, recoveryOf, settled, toolsCall } from '../../support/tools-flow.ts'
+import {
+  lastResult,
+  recoveryOf,
+  settled,
+  toldOutcomes,
+  toolsCall,
+} from '../../support/tools-flow.ts'
 import {
   answerCard,
   endedRuns,
@@ -62,8 +67,6 @@ export function tools() {
   }
 }
 `
-
-const DAY_TOLD = 'The desk__book run call you made through Tools has ended. What came of it:'
 
 // Each user message asks for one call of Tools; a pending answer is read once, and what comes of it later is not asked for.
 const script = toolCallsByRequest(asked => {
@@ -120,13 +123,6 @@ async function desk(tree: ReleaseTree, pick: 'ask' | 'auto') {
   return tenant
 }
 
-/** What the ended calls told the session on their own, once it has ended that many Runs. */
-const toldBy = async (tree: ReleaseTree, session: string, runs: number) =>
-  (await endedRuns(tree, session, runs))
-    .filter(entry => entry.kind === 'message.system_reminder')
-    .map(entry => textsOf(entry.payload).join('\n'))
-    .filter(text => text.startsWith(DAY_TOLD))
-
 const questionOf = async (tree: ReleaseTree, session: string, what: string) => {
   const card = await pendingCard(tree, session, what)
   return { card, text: JSON.stringify(card.question) }
@@ -154,8 +150,9 @@ describe('a tool of a plugin that asks the person, on the release tree', () => {
         expect(await lastResult(tree, session, 1)).toContain('"reason":"suspended"')
 
         await answerCard(tree, asked.card, ['--text', 'Tuesday'], 'reply-day')
-        const done = await toldBy(tree, session, 2)
+        const done = await toldOutcomes(tree, session, 2)
         expect(done).toHaveLength(1)
+        expect(done[0]).toContain('The desk__book run call')
         expect(done[0]).toContain('done desk__book')
         expect(done[0]).toContain('{"booked":"a on Tuesday","same":true,"runs":1,"resumes":1}')
 
@@ -163,7 +160,7 @@ describe('a tool of a plugin that asks the person, on the release tree', () => {
         const second = await questionOf(tree, session, 'the second question of desk')
         await endedRuns(tree, session, 3)
         await answerCard(tree, second.card, ['--decline'], 'decline-day')
-        const declined = await toldBy(tree, session, 4)
+        const declined = await toldOutcomes(tree, session, 4)
         expect(declined).toHaveLength(2)
         expect(declined[1]).toContain('{"booked":false,"why":"declined","runs":2,"resumes":2}')
 
@@ -202,7 +199,7 @@ describe('a tool of a plugin that asks the person, on the release tree', () => {
         expect(third.card.question).toMatchObject({ kind: 'question' })
         await endedRuns(tree, session, 5)
         await answerCard(tree, third.card, ['--text', 'Friday'], 'reply-c')
-        const booked = await toldBy(tree, session, 6)
+        const booked = await toldOutcomes(tree, session, 6)
         expect(booked).toHaveLength(3)
         expect(booked[2]).toContain('{"booked":"c on Friday","same":true,"runs":3,"resumes":3}')
       })
@@ -237,7 +234,7 @@ describe('a tool of a plugin that asks the person, on the release tree', () => {
           expect(asked.text).toContain('Plugin desk 问：Which day for the room?')
           expect(await once(tree, 'probe')).toBe('already')
           await answerCard(tree, asked.card, ['--text', 'Tuesday'], 'reply-day')
-          const told = await toldBy(tree, parked, 2)
+          const told = await toldOutcomes(tree, parked, 2)
           expect(told).toHaveLength(1)
           expect(told[0]).toContain('{"booked":"a on Tuesday","same":true,"runs":1,"resumes":1}')
         },
