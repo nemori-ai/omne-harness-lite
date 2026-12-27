@@ -13,7 +13,7 @@ import {
 import type { ConventionTarget, WorkspaceMemberPorts } from '@omne-harness/workspace-drb'
 import { workspaceConventionsKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import { listedEntry } from '../../entry/tool-entry-sources.ts'
-import { domainCallerOf } from '../tool-bindings/domain-caller.ts'
+import { isPersonCall } from '../tool-bindings/domain-caller.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { conventionInterpreter } from '../workspace/plugin-reach-ports.ts'
 
@@ -31,8 +31,7 @@ export const conventionSources = (ctx: Context): ConventionSources => ({
   conventions: () => ctx.get(workspaceConventionsKey, false),
   interpreterOf: conventionInterpreter(ctx),
   tool: (asker, name) => listedEntry(ctx, asker, name),
-  isPerson: async ({ principal, tenant }) =>
-    (await domainCallerOf(toolRuntimeHolder(ctx).verifier(), principal, tenant)) === undefined,
+  isPerson: ({ principal }) => isPersonCall(toolRuntimeHolder(ctx).verifier(), principal),
 })
 
 const missing = (condition: string, next: string, parameters: Json | null = null) =>

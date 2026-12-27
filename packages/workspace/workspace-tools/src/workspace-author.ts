@@ -149,7 +149,7 @@ export function createWorkspaceAuthor(
     gates: GATES,
     implementation: {
       description:
-        'Declare what a directory of the workspace is, such as obsidian-vault. What is declared of a directory counts for all below it. To take one below it out, set that one to code, which is the plain view. into local is for this machine alone and leaves the shared file as it is, with clear too.',
+        'Declare what a directory of the workspace is, such as obsidian-vault, when the person says so or agrees. What is declared of a directory counts for all below it. To take one below it out, set that one to code, which is the plain view. into local is for this machine alone and leaves the shared file as it is, with clear too.',
       backgroundAllowed: false,
       declarations: {
         adoption: workspaceAdoption,

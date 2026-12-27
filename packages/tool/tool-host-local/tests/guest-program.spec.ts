@@ -203,8 +203,19 @@ describe('a tool of a plugin and the programs that call it', () => {
     const before = await made({ run: () => content }).execute(call(false))
     const source = made({ programmable: true, run: () => ({ ...content, value: FOUND }) })
     expect(await source.execute(call(false))).toEqual(before)
+    if ('kind' in before) throw new Error('it waits')
+    const [shown] = before.content
+    const bytes = String(Buffer.byteLength(JSON.stringify(FOUND)))
     expect(await source.execute(call(true))).toEqual({
       ...before,
+      content: [
+        shown,
+        {
+          ...shown,
+          id: 'plugin.result.1',
+          text: `Besides this, ${bytes} bytes of JSON went to the program.`,
+        },
+      ],
       data: expect.objectContaining({ kind: 'json', value: json(FOUND) }),
     })
     const closed = made({ run: () => ({ ...content, value: FOUND }) })

@@ -23,6 +23,7 @@ import { schemaGap } from '@omne-harness/tool-definitions/authoring'
 import {
   anyJsonProgram,
   dataForProgram,
+  givenBesides,
   GUEST_TOOL_PROGRAM_CALLS,
   offered,
   shownBesideData,
@@ -426,7 +427,9 @@ async function resultOf(
   if (given === undefined) return valued(name, value, forProgram)
   if (forProgram && given.value === undefined) throw noValue(tool)
   const media = { declared: tool.modalities, access, products: shape.products?.() }
-  const content = { ...shown(await shownBlocks({ ...given, ...media })), ...given.beside }
+  const said = forProgram ? [{ kind: 'text', text: givenBesides(given.value) }] : []
+  const blocks = await shownBlocks({ ...media, blocks: [...given.blocks, ...said] })
+  const content = { ...shown(blocks), ...given.beside }
   return forProgram ? { ...content, data: dataForProgram(given.value) } : content
 }
 

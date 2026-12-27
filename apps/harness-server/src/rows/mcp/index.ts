@@ -85,7 +85,7 @@ import {
   type MemberSources,
 } from './member-look.ts'
 import { troublesOnHolder } from './troubles.ts'
-import { domainCallerOf } from '../tool-bindings/domain-caller.ts'
+import { isPersonCall } from '../tool-bindings/domain-caller.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { mcpPersonAsk } from './person.ts'
 import { mcpExemplar } from './exemplar.ts'
@@ -381,9 +381,7 @@ const mcpPlugin: Plugin.Object = {
       discovery: () =>
         ctx.get(mcpActionDiscoveryKey, false) as ActionDiscovery<unknown> | undefined,
       // An asker that is no agent of a session is the person acting for the tenant.
-      person: async (asker, tenant) =>
-        (await domainCallerOf(toolRuntimeHolder(ctx).verifier(), asker.principal, tenant)) ===
-        undefined,
+      person: asker => isPersonCall(toolRuntimeHolder(ctx).verifier(), asker.principal),
       troubles: troublesOnHolder(ctx),
       connectBound: config.bridge.connectBoundMs as Millis,
       async connection(access, ref) {

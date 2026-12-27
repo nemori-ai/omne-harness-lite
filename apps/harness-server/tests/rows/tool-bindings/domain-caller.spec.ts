@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PrincipalVerifier } from '@omne-harness/identity'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { SESSION_WORK_OWNER } from '../../../src/rows/authorization/principals.ts'
-import { domainCallerOf } from '../../../src/rows/tool-bindings/domain-caller.ts'
+import { domainCallerOf, isPersonCall } from '../../../src/rows/tool-bindings/domain-caller.ts'
 import { SESSION_WORK_COMPONENT } from '../../../src/rows/tool-runtime/session-work.ts'
 
 const tenantOf = (account: string): TenantId => {
@@ -33,6 +33,17 @@ const verifier = (
       return answer
     },
   }) as unknown as PrincipalVerifier
+
+it('takes for a person only one that was verified and is no agent, of whichever tenant', async () => {
+  const login = { kind: 'login' }
+  const verified = (principal: object) => verifier({ kind: 'verified', principal } as never)
+  expect(await isPersonCall(verified(login), login)).toBe(true)
+  for (const agent of [work(A), work(B)])
+    expect(await isPersonCall(verified(agent), agent)).toBe(false)
+  for (const answer of [new Error('down'), { kind: 'rejected' }, { kind: 'unavailable' }])
+    expect(await isPersonCall(verifier(answer as never), login)).toBe(false)
+  expect(await isPersonCall(undefined, login)).toBe(false)
+})
 
 describe('domainCallerOf: who a domain tool call acts for', () => {
   it('names the call tenant and account as owner, and the session agent as actor', async () => {
