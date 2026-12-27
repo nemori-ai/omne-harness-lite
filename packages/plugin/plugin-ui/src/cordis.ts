@@ -320,10 +320,8 @@ function loadFor(
       membersOf = new Map(list.map(each => [each.name, each.members] as const))
       skins = new Set(list.filter(isSkin).map(each => each.name))
       loader.converge(list)
-      if (renewed) {
-        loader.renewed()
-        reporter.anew()
-      }
+      if (renewed) loader.renewed()
+      if (renewed) reporter.anew()
       listed = true
       settle()
       asleep.changed(true)

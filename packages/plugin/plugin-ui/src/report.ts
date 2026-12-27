@@ -274,7 +274,6 @@ export function createReporter(
   }
   return {
     touch,
-    /** The server knows nothing of what was told before: all of it is told the next time. */
     anew() {
       taken = undefined
       round += 1

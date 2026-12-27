@@ -94,6 +94,8 @@ import {
   type PartRender,
 } from './part.ts'
 import {
+  keptDrawings,
+  sameNames,
   standingDrawing,
   type DrawingItem,
   type DrawingSource,
@@ -135,8 +137,6 @@ const reasonOf = (error: unknown): string =>
 
 /** What a drawing threw while it drew. */
 export type Thrown = Readonly<{ error: unknown }>
-const sameNames = (left: readonly string[], right: readonly string[]): boolean =>
-  left.length === right.length && left.every((each, at) => each === right[at])
 type Withdrawing = Readonly<{ withdraw(owner: object): void }>
 
 const NO_PAGE = { get: () => undefined, subscribe: () => () => undefined }
@@ -248,12 +248,10 @@ export abstract class ShellService extends Service implements ShellSlots {
       }>
     | undefined
   private adopted: Readonly<{ registry: Registry; of: Map<string, Adoption> }> | undefined
-  /** What stands on each key a point was asked for, while the registry is the one it was read from. */
   private drawings:
     | Readonly<{ registry: Registry; of: Map<string, StandingDrawing | undefined> }>
     | undefined
-  /** One object for as long as the same item stands: a host tells by it whether to draw anew. */
-  private readonly stood = new WeakMap<DrawingItem, StandingDrawing>()
+  private readonly asItStood = keptDrawings()
 
   constructor(ctx: Context) {
     super(ctx, ShellService.provide)
@@ -721,15 +719,6 @@ export abstract class ShellService extends Service implements ShellSlots {
     const found = this.asItStood(standingDrawing(registry, point, key, asker))
     of.set(known, found)
     return found
-  }
-
-  private asItStood(now: StandingDrawing | undefined): StandingDrawing | undefined {
-    if (now === undefined) return undefined
-    const was = this.stood.get(now.item)
-    if (was !== undefined && sameNames(was.scope, now.scope) && sameNames(was.by, now.by))
-      return was
-    this.stood.set(now.item, now)
-    return now
   }
 
   protected fallingBack<D>(

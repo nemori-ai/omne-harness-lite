@@ -262,6 +262,21 @@ export function standingDrawing(
   }
 }
 
+export const sameNames = (left: readonly string[], right: readonly string[]): boolean =>
+  left.length === right.length && left.every((each, at) => each === right[at])
+
+export function keptDrawings(): (now: StandingDrawing | undefined) => StandingDrawing | undefined {
+  const kept = new WeakMap<DrawingItem, StandingDrawing>()
+  return now => {
+    if (now === undefined) return undefined
+    const was = kept.get(now.item)
+    if (was !== undefined && sameNames(was.scope, now.scope) && sameNames(was.by, now.by))
+      return was
+    kept.set(now.item, now)
+    return now
+  }
+}
+
 /** The drawing that stands on one key of a point for one asker; none when nothing does. */
 export function drawingOn(
   registry: Registry,
