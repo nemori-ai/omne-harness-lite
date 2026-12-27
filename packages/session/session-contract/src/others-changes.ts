@@ -13,7 +13,7 @@ export type HeardPlace = InInstance & Readonly<{ position: number }>
 
 export type ChangedBy =
   | Readonly<{ kind: 'person' }>
-  | Readonly<{ kind: 'agent'; session: string | null }>
+  | Readonly<{ kind: 'agent'; session: string | null; landedLine?: string }>
   | Readonly<{ kind: 'participant' }>
   | Readonly<{ kind: 'unknown' }>
 

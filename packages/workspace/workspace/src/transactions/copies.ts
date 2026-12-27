@@ -6,7 +6,6 @@ import {
   reason,
   standingOf,
   type CheckpointId,
-  type ClashMet,
   type CopyFacts,
   type CopyOrigin,
   type CopyRefusal,

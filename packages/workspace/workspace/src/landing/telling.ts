@@ -12,6 +12,7 @@ import {
 import { readIn } from '../copies/trouble.ts'
 import { versionOf } from '../content-parts.ts'
 import type { Taking } from '../copy-txn.ts'
+import { changeOfRound, changeOfTaking, isByLine } from './change-names.ts'
 import type { InCopy, LandingDeps } from './dependencies.ts'
 import { eachContent, type FileBetween } from './trees.ts'
 import type { Writing } from './writing.ts'
@@ -60,7 +61,7 @@ const changedFiles = async (
 /** Whoever works in the source hears of what came, as of any other change. Told again after a stop, it is the same change. */
 export async function tellOfRound(
   { changes, now, diagnose }: Pick<LandingDeps, 'changes' | 'now' | 'diagnose'>,
-  { checkpoints, source, landing, by, work }: Writing,
+  { checkpoints, source, landing, by, work, isUndoing }: Writing,
   done: LandingWork,
   all: ReadonlyMap<RelativePath, FileBetween>,
 ): Promise<void> {
@@ -72,7 +73,7 @@ export async function tellOfRound(
   if (files.length === 0) return
   const { tenant } = source.root
   const recorded = await changes.record(tenant, source.at, {
-    id: `${landing}:${work.rounds.length}`,
+    id: changeOfRound(landing, work.rounds.length, isUndoing === true),
     atMs: now(),
     by,
     files,
@@ -83,21 +84,27 @@ export async function tellOfRound(
 }
 
 const CHANGES_LOOKED_AT = 300
+type Author = Readonly<{ by: ChangeAuthor; isLine: boolean }>
 const ANOTHER: ChangeAuthor = { reference: 'another-participant', name: 'another participant' }
 
 /** Who changed each file of the source last, as its changes tell. */
 async function authorsIn(
   { store, now }: Pick<LandingDeps, 'store' | 'now'>,
   { source, tenant }: Pick<CopyOrigin, 'source' | 'tenant'>,
-): Promise<ReadonlyMap<RelativePath, ChangeAuthor>> {
+): Promise<ReadonlyMap<RelativePath, Author>> {
   const asked = { instance: source, limit: CHANGE_BOUNDS.page, atMs: now() }
   const { latest } = readIn(await store.changes({ ...asked, after: Number.MAX_SAFE_INTEGER }))
-  const authors = new Map<RelativePath, ChangeAuthor>()
+  const authors = new Map<RelativePath, Author>()
   for (let after = Math.max(0, latest - CHANGES_LOOKED_AT); after < latest;) {
     const read = readIn(await store.changes({ ...asked, after }))
     for (const change of read.changes)
       for (const { path } of change.files)
-        authors.set(path, change.tenant === tenant ? change.by : ANOTHER)
+        authors.set(
+          path,
+          change.tenant === tenant
+            ? { by: change.by, isLine: isByLine(change.id) }
+            : { by: ANOTHER, isLine: false },
+        )
     if (read.position <= after) break
     after = read.position
   }
@@ -115,11 +122,14 @@ export async function tellOfTaking(
   const files = await changedFiles(checkpoints, came)
   if (files.length === 0) return
   const authors = await authorsIn(deps, copy.origin)
-  const groups = Map.groupBy(files, ({ path }) => authors.get(path) ?? null)
-  for (const [by, changed] of groups) {
-    const id = `taken:${into}:${by?.reference ?? ''}`.slice(0, CHANGE_BOUNDS.idLength)
+  const nameOf = (path: RelativePath) => {
+    const { by, isLine = false } = authors.get(path) ?? {}
+    return changeOfTaking(into, by?.reference ?? '', isLine).slice(0, CHANGE_BOUNDS.idLength)
+  }
+  for (const [id, changed] of Map.groupBy(files, ({ path }) => nameOf(path))) {
+    const { by } = authors.get(changed[0]!.path) ?? {}
     const recorded =
-      by === null
+      by === undefined
         ? null
         : await deps.changes.record(tenant, inCopy.at, { id, atMs: deps.now(), by, files: changed })
     if (recorded?.kind === 'recorded') continue

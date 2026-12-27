@@ -94,6 +94,13 @@ describe('what the source has since comes into a copy before a step', () => {
     expect(await take()).toEqual({ kind: 'nothing' })
   })
 
+  it('and of all that one author changed, however often they did, it is told once and of every file', async () => {
+    await written({ 'src/one.ts': '1\n' }, 'coupon', 'first')
+    await written({ 'src/two.ts': '2\n' }, 'coupon', 'second')
+    await take()
+    expect(await changesIn()).toEqual([{ by: 'coupon', files: ['src/one.ts', 'src/two.ts'] }])
+  })
+
   it('but what cannot be written there is told by nobody as in it, until it is', async () => {
     const price = join(fee.directory, 'src/price.ts')
     await written({ 'src/price.ts': 'theirs\n', 'src/coupon.ts': 'coupon\n' })

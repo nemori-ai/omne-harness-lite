@@ -209,6 +209,7 @@ describe('what others changed, brought into a session before a step', () => {
     const bys: NewsChange['by'][] = [
       { kind: 'another-participant' },
       { kind: 'named', reference: 'session:ses_other', name: 'agent' },
+      { kind: 'named', reference: 'session:ses_coupon', name: '优惠券', isLandedLine: true },
       { kind: 'named', reference: 'program', name: 'a program' },
       { kind: 'unknown' },
     ]
@@ -230,6 +231,7 @@ describe('what others changed, brought into a session before a step', () => {
     expect(fact?.kind === 'others-changed' && fact.changes.map(({ by }) => by)).toEqual([
       { kind: 'participant' },
       { kind: 'agent', session: 'ses_other' },
+      { kind: 'agent', session: 'ses_coupon', landedLine: '优惠券' },
       { kind: 'agent', session: null },
       { kind: 'unknown' },
     ])
