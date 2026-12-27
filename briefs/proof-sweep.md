@@ -34,3 +34,5 @@
 树 `/Users/shandatn/PQW/omne-harness-lite/.worktrees/ws-attach`，分支从 `b16d41caa3` 新开 `panqiwei/workspace-proof`；依赖已装、已编。自己的东西放 `tmp/ws/proof/`。单份常驻模型要在数秒内跑完。互不相干的几份同时跑，别把机器打满。不改 `packages/workspace/workspace/src/{copies,landing,transactions}` 与 `rows/workspace-copies`（另有人在写），那里有毛病只报告。
 
 同时起几个 TLC 时，各给一个自己的临时目录（`JAVA_TOOL_OPTIONS=-Djava.io.tmpdir=<目录>`）：它们把标准库解到同一处会互相踩，报解析失败，返回码 150。看结果要核返回码与预期，不只看有没有红。
+
+这台 Mac 上（tla2tools 2.19，Java 25）TLC 另有一处自己的毛病：搜完、没有违反、报告成功时，估「撞指纹概率」的那行会除以零，返回码 255（栈在 `AbstractChecker.reportSuccess`；`copy-landing` 的 `two-clash` 几乎每次，`file-save` 的 `apart` 偶发）。加 `-Dtlc2.tool.fp.FPSet.impl=tlc2.tool.fp.OffHeapDiskFPSet` 就稳，7 次全通、状态数相同。各 `run-tlc.sh` 能认 `JAVA_TOOL_OPTIONS`，两样写在一起即可，不改脚本。遇到 255 要换法重跑到 0 才算过，不许当成没事。
