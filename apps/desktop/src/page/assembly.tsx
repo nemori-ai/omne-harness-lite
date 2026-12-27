@@ -169,6 +169,7 @@ import { isolatedAt } from './isolated/frame.ts'
 import type { ViewReading } from './shell/view.ts'
 import { domainProtocols } from '../shared/protocols.ts'
 import {
+  COMPARED_VIEWS_KEY,
   FILE_VIEWS_KEY,
   LOOK_KEY,
   NEW_SESSION_AGENT_KEY,
@@ -201,6 +202,7 @@ function fileViewHost(
     pdfData: PDF_DATA,
     asleep: asleepPluginsKey,
     picks: storedText(store, FILE_VIEWS_KEY),
+    comparePicks: storedText(store, COMPARED_VIEWS_KEY),
     addressOf: playedParts.addressOf,
     ...(isKeeping(viewing) ? { drafts: databaseDrafts(indexedDB, FILE_DRAFTS_DATABASE) } : {}),
     ...leaving,

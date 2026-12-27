@@ -8,6 +8,7 @@ export type LandingSaid = Readonly<{
   name: string
   files: string
   checked: string
+  isChecked: boolean
   command: string | null
   isOut: boolean
   /** How it stands, when it is not simply in. `isAt`: another landing that tells more. */
@@ -99,6 +100,7 @@ export function landingSaid(landing: WorkspaceLandingBody): LandingSaid {
       name: ANOTHER,
       files,
       checked,
+      isChecked: landing.checked === 'passed',
       command: null,
       notes: partly,
       move: landing.mayUndo ? standing.move : null,
@@ -108,6 +110,7 @@ export function landingSaid(landing: WorkspaceLandingBody): LandingSaid {
     name: landing.name,
     files,
     checked,
+    isChecked: landing.checked.kind === 'passed',
     command: landing.checked.kind === 'passed' ? landing.checked.command : null,
     notes: [
       ...partly,

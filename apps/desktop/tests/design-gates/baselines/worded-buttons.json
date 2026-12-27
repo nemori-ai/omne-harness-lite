@@ -247,6 +247,9 @@
     "packages/workspace/workspace-ui/src/view/elsewhere-panel.tsx | 在存/存在这里": {
       "commit": 1
     },
+    "packages/workspace/workspace-ui/src/view/landings-view.tsx | 看 agent 改了什么": {
+      "name": 1
+    },
     "packages/workspace/workspace-ui/src/view/file-found-view.tsx | 也找被忽略的": {
       "choice": 1
     },

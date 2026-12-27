@@ -1,5 +1,5 @@
 import type { FileSource } from '@omne-harness/file-view-contract'
-import type { ItemPutter } from '@omne-harness/shell-contract'
+import type { ItemPutter, Reader } from '@omne-harness/shell-contract'
 import type { ReactNode } from 'react'
 
 /** One workspace a session works in. `subdirectory`: only that directory of the instance is. A reason is words for a person; `path`: where it was, null when that is not known. */
@@ -151,3 +151,8 @@ export interface SessionOpening {
     Readonly<{ kind: 'opened'; session: string }> | Readonly<{ kind: 'not-opened'; reason: string }>
   >
 }
+
+export type CompareFiles = (
+  two: Readonly<{ name: string; before: FileSource | null; after: FileSource | null }>,
+) => ReactNode
+export type ComparesFiles = Reader<Readonly<{ compare?: CompareFiles }>>

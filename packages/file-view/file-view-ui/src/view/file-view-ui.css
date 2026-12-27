@@ -16,6 +16,46 @@
   .omne-media-code-reader:empty {
     display: none;
   }
+  .omne-compare,
+  .omne-compare-file,
+  .omne-compare-side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+  }
+  .omne-compare-head {
+    display: flex;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-compare-head:not(:has(p, button)) {
+    display: none;
+  }
+  .omne-compare-head > p {
+    flex: 1 1 0;
+    margin: 0;
+  }
+  .omne-compare-head > .omne-preview-actions {
+    margin-inline-start: auto;
+  }
+  .omne-compare-apart {
+    display: grid;
+    gap: var(--omne-space-block);
+    min-width: 0;
+  }
+  .omne-compare-apart[data-beside] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .omne-compare-side > h5 {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    font-weight: var(--omne-weight-regular);
+  }
   .omne-media-code > .omne-prose {
     padding-inline: var(--omne-ring-room);
   }

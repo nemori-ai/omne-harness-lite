@@ -39,6 +39,7 @@ import { mentionOpener } from './model/mention-opener.ts'
 import type {
   AccountPreferences,
   AttachedReader,
+  CompareFiles,
   DoingReader,
   FilePlace,
   MentionOpener,
@@ -67,13 +68,15 @@ export const workspaceFileOpenerKey = serviceKey<WorkspaceFileOpener>('workspace
 export const workspaceChangedFilesKey = serviceKey<ChangedFiles>('workspace.changed-files')
 export const workspaceChoicesKey = serviceKey<WorkspaceChoices>('workspace.choices')
 
+type Viewer = Readonly<{ drafts: DraftMarks; compare?: CompareFiles }>
+
 /** Where the files beside a session go, who tells what it works in and who shows a file: the assembly says. */
 export type SessionFiles = Readonly<{
   side: PointSink<Readonly<{ session: string }>>
   attached: ServiceKey<AttachedReader>
   place: ServiceKey<FilePlace>
   surfaces?: ServiceKey<SurfacePlace>
-  viewer?: ServiceKey<Readonly<{ drafts: DraftMarks }>>
+  viewer?: ServiceKey<Viewer>
   hearing?: ServiceKey<SaveHearing>
   pointing?: ServiceKey<Pointing>
   mentionOpen?: MentionOpenSink
@@ -139,7 +142,7 @@ function filesBesideSession(
     place: Reader<FilePlace>
     surfaces: Reader<SurfacePlace>
     choices: WorkspaceChoices
-    viewer: Reader<Readonly<{ drafts: DraftMarks }>>
+    viewer: Reader<Viewer>
     hearing: Reader<SaveHearing>
     pointing: Reader<Pointing>
     sideOpener: Reader<SideOpener>
@@ -230,13 +233,11 @@ function filesBesideSession(
     conventions,
     openDirectory,
     changed: changesKit({
+      ...given,
       client,
       reads,
       isServed: () => serves(shell, 'list-copies'),
-      store: given.store,
       scope: () => shell.scope.get(),
-      doing: given.doing,
-      opening: given.opening,
       side: WORKSPACE_FILES_ID,
     }),
   }

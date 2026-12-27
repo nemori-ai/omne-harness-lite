@@ -1601,6 +1601,8 @@ system
           workspace-ui#1  [effective]
         workspace.landing
           workspace-ui#1  [effective]
+        workspace.landing-changes
+          workspace-ui#1  [effective]
         workspace.list
           workspace-ui#1  [effective]
         workspace.page

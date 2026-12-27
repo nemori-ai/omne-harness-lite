@@ -185,6 +185,7 @@ it('declares its parts', async () => {
     ['workspace.instance', 'workspace.detail'],
     ['workspace.item', 'workspace.list'],
     ['workspace.landing', 'workspace.changes'],
+    ['workspace.landing-changes', 'session.side'],
     ['workspace.list', 'workspace.page'],
     ['workspace.page', 'shell.workspace.page'],
     ['workspace.register', 'workspace.page'],

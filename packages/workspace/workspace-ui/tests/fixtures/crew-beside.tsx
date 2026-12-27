@@ -6,10 +6,18 @@ import {
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { act, render } from '@testing-library/react'
+import { useEffect, useState } from 'react'
 import { changesKit } from '../../src/changes-kit.ts'
 import { NO_DRAFTS } from '../../src/model/file-drafts.ts'
 import { treeMemory, type TextStore } from '../../src/model/tree-memory.ts'
-import type { Attached, AttachedReader, Doing, SessionOpening } from '../../src/ports.ts'
+import type {
+  Attached,
+  AttachedReader,
+  CompareFiles,
+  Doing,
+  SessionOpening,
+  ShownSurface,
+} from '../../src/ports.ts'
 import { FilesTab } from '../../src/view/files-tab.tsx'
 import { fakeFiles, place, TENANT, tenant } from './fake-files.ts'
 import { openerOf } from './opener.ts'
@@ -39,6 +47,8 @@ export async function crewBeside(
     isOld?: boolean
     store?: () => TextStore
     session?: string
+    /** No session is open where a surface could stand. */
+    isLeft?: boolean
     opened?: Awaited<ReturnType<SessionOpening['open']>>
   }> = {},
 ) {
@@ -64,6 +74,7 @@ export async function crewBeside(
     },
   }
   const opened: unknown[] = []
+  const shown: ShownSurface[] = []
   const opening: SessionOpening = {
     async open(asked) {
       opened.push(asked)
@@ -80,6 +91,10 @@ export async function crewBeside(
     doing: always(reader),
     opening: always(opening),
     side: 'workspace.files',
+    surfaces: always({
+      here: () => (given.isLeft === true ? null : surface => (shown.push(surface), 'opened')),
+    }),
+    viewer: always({ compare: comparedInWords }),
   })
   const now = {
     kind: 'attached',
@@ -101,6 +116,7 @@ export async function crewBeside(
     crew,
     changed,
     opened,
+    shown,
     view,
     followed: () => [...followed.keys()].toSorted(),
     through: async (step: Parameters<typeof crew.through>[0]) => {
@@ -119,3 +135,21 @@ export async function crewBeside(
 }
 
 const NOTHING: Doing = { kind: 'nothing' }
+
+/** Each side as it reads, for what draws two versions is of another package. */
+const InWords: React.FC<Parameters<CompareFiles>[0]> = ({ name, before, after }) => {
+  const [words, say] = useState('')
+  useEffect(() => {
+    const textOf = async (side: typeof before) => {
+      const read = side === null ? null : await side.read()
+      return read === null
+        ? '没有'
+        : read.kind === 'read'
+          ? new TextDecoder().decode(read.bytes)
+          : read.kind
+    }
+    void Promise.all([textOf(before), textOf(after)]).then(both => say(both.join(' ⇒ ')))
+  }, [before, after])
+  return <pre data-file={name}>{words}</pre>
+}
+const comparedInWords: CompareFiles = two => <InWords {...two} />

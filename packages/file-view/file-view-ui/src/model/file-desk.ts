@@ -19,6 +19,7 @@ export type FileDeskGiven = Readonly<{
   person?: SignedIn | undefined
   mostWrites?: (() => number) | undefined
   picks?: DeviceText | undefined
+  comparePicks?: DeviceText | undefined
 }>
 
 const NOBODY: SignedIn = { get: () => undefined, subscribe: () => () => undefined }
@@ -28,6 +29,7 @@ export class FileDesk {
   /** How often one press of save may write anew while others keep changing the file. */
   readonly mostWrites: () => number
   readonly picks: Picks
+  readonly comparePicks: Picks
   readonly sights = new Sights()
   readonly #device: DeviceDrafts | undefined
   readonly #person: SignedIn
@@ -39,11 +41,13 @@ export class FileDesk {
     person = NOBODY,
     mostWrites = () => mostWritesOf(undefined),
     picks,
+    comparePicks,
   }: FileDeskGiven = {}) {
     this.#device = drafts
     this.#person = person
     this.mostWrites = mostWrites
     this.picks = new Picks(picks)
+    this.comparePicks = new Picks(comparePicks)
   }
 
   readonly shelf = (): DraftShelf => {

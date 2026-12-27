@@ -1,12 +1,13 @@
 import type { SourceFacts } from '@omne-harness/file-view-contract'
 import { AppTooltipProvider, DownloadIcon, IconButton } from '@omne-harness/ui-kit'
-import { StrictMode, useState } from 'react'
+import { StrictMode, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { databaseDrafts } from '../../src/model/device-drafts.ts'
 import { FileDesk } from '../../src/model/file-desk.ts'
 import { heldUntilKept } from '../../src/model/held-window.ts'
 import type { SeenNow } from '../../src/model/sights.ts'
 import type { GoTo } from '../../src/view-point.ts'
+import { FileCompare } from '../../src/view/file-compare.tsx'
 import { FileView } from '../../src/view/file-view.tsx'
 import { LivingFile, textOf } from '../fixtures/living-file.ts'
 
@@ -27,6 +28,7 @@ document.addEventListener('keydown', event => {
 let show: (file: LivingFile) => void = () => undefined
 let go: (goTo: GoTo) => void = () => undefined
 let living: LivingFile
+let put: (two: readonly [LivingFile, LivingFile]) => void = () => undefined
 
 const pointed: (SeenNow['chosen'] | 'all')[] = []
 const lab = {
@@ -40,6 +42,8 @@ const lab = {
     living = await LivingFile.of(origin, new Uint8Array(bytes))
     show(living)
   },
+  compare: async (origin: string, before: string, after: string) =>
+    put([await LivingFile.of(origin, before), await LivingFile.of(origin, after)]),
   write: (text: string, by?: string) => living.write(text, by),
   disk: () => textOf(living.disk),
   file: () => living,
@@ -54,6 +58,11 @@ function Page() {
   show = setShown
   const [goTo, setGoTo] = useState<GoTo>()
   go = setGoTo
+  const [two, setTwo] = useState<readonly [LivingFile, LivingFile] | null>(null)
+  put = setTwo
+  const sides = useMemo(() => two?.map(each => each.source()) ?? null, [two])
+  if (sides !== null)
+    return <FileCompare name="cart.ts" before={sides[0] ?? null} after={sides[1] ?? null} />
   return Array.from({ length: Number(asked.get('places') ?? 1) }, (_, place) => (
     <div className="pane" key={place}>
       {shown === null ? null : (

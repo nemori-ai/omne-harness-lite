@@ -122,6 +122,8 @@ catalog:
   # file-view-ui：文件预览里的代码编辑器。行号、查找、折叠、着色与撤销；语言由 language-data 按文件名认、按需加载。
   '@codemirror/state': 6.7.6
   '@codemirror/view': 6.44.2
+  # 比较两版的画法：上下接成一份与左右并排，都由它对齐、折起没变的行；只由 file-view-ui 用。
+  '@codemirror/merge': 6.13.0
   '@codemirror/commands': 6.11.2
   '@codemirror/language': 6.13.1
   '@codemirror/search': 6.7.3

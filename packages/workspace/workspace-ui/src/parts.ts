@@ -97,6 +97,15 @@ export const workspaceLanding = definePart({
   when: '有一路合进来之后',
 })
 
+export const workspaceLandingChanges = definePart({
+  name: 'workspace.landing-changes',
+  label: '一次合入的改动',
+  summary: '这一次带来的加与减，一个文件一段',
+  within: 'session.side',
+  depths: ['tokens', 'style'],
+  when: '点开「合进来的」里的一条之后',
+})
+
 export const workspaceParts = [
   workspacePage,
   workspaceItem,
@@ -109,4 +118,5 @@ export const workspaceParts = [
   workspaceElsewhere,
   workspaceChanges,
   workspaceLanding,
+  workspaceLandingChanges,
 ] as const

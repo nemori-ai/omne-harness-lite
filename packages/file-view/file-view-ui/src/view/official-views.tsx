@@ -42,6 +42,7 @@ export const TEXT: FileView = {
   id: 'text',
   title: '文字与代码',
   edits: true,
+  compares: true,
   render: ({ subject }: Readonly<{ subject: FileViewGiven }>) => <DraftedText {...subject} />,
 }
 

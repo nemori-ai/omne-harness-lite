@@ -19,7 +19,6 @@ export type CopiesClient = Pick<
 export type WorkspaceAt = Readonly<{ tenant: TenantId; workspace: string }>
 type Support = Readonly<{ kind: 'supported' }> | Readonly<{ kind: 'unsupported'; reason: string }>
 
-/** `more`: the service has further ones that were not read. */
 export type ListedCopies = Readonly<{
   copies: readonly WorkspaceCopyBody[]
   support: Support
@@ -58,7 +57,6 @@ async function answered<T>(
     : { kind: 'unreadable', reason: readRefusal(outcome) }
 }
 
-/** What was read before stays on show when it cannot be read again, with why it may be old. */
 const over = <T>(before: Reading<T>, now: Answered<T>): Reading<T> =>
   now.kind === 'unreadable' && before.kind === 'read'
     ? { ...before, behind: `${now.reason}，看到的可能是旧的。` }

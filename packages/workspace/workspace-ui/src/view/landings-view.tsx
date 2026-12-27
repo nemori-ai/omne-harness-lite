@@ -1,11 +1,15 @@
 import {
   Ago,
+  Button,
   IconButton,
   InlineNotice,
   ConversationIcon,
+  DoneIcon,
+  ListReadingRow,
   LoadingState,
   RetryIcon,
   UndoIcon,
+  QuestionIcon,
   useArrival,
   useSettleCue,
 } from '@omne-harness/ui-kit'
@@ -54,6 +58,7 @@ export type LandingDoing = Readonly<{
   book: CopiesBook
   acts: CopyActs
   move: (move: LandingMove, landing: WorkspaceLandingBody, now: SourceNow) => void
+  open: (landing: WorkspaceLandingBody, now: SourceNow) => void
   readAside: (now: SourceNow, id: string) => Promise<string | null>
 }>
 
@@ -61,18 +66,32 @@ function LandingRow({
   landing,
   now,
   doing,
+  rows,
   still,
 }: Readonly<{
   landing: WorkspaceLandingBody
   now: SourceNow
   doing: LandingDoing
+  rows: readonly WorkspaceLandingBody[]
   still: boolean
 }>) {
   const row = useRef<HTMLLIElement>(null)
   useArrival(row, { still })
   const { acts } = doing
-  const { name, files, checked, command, isOut, standing, notes, move } = landingSaid(landing)
+  const {
+    name,
+    files,
+    checked,
+    isChecked,
+    command,
+    isOut,
+    standing,
+    isAt: at,
+    notes,
+    move,
+  } = landingSaid(landing)
   const id = landing.landing
+  const isAt = rows.find(each => each.landing === at)
   const act = acts.of(id)
   const words = useRef<HTMLSpanElement>(null)
   useSettleCue(words, standing ?? '')
@@ -81,6 +100,7 @@ function LandingRow({
     landing.kind === 'own'
       ? landing.aside.map(({ overwritten }) => ({ id: overwritten, what: 'overwritten' }))
       : []
+  const Mark = isOut ? UndoIcon : isChecked ? DoneIcon : QuestionIcon
   const face = move === null ? null : MOVES[move]
   return (
     <li
@@ -90,24 +110,31 @@ function LandingRow({
       {...workspaceLanding.props}
     >
       <div className="workspace-landing-row">
-        <div className="workspace-landing-face">
-          <span className="workspace-landing-what">
-            <strong>{name}</strong> <span>{files}</span>
-          </span>
-          <span ref={words} className="workspace-landing-facts">
-            {standing === null ? null : <b>{standing}</b>}
-            <span>
-              {facts}
-              {command === null ? null : (
-                <>
-                  {' '}
-                  <code>{command}</code>
-                </>
-              )}
+        <ListReadingRow
+          className="workspace-landing-face"
+          mark={<Mark />}
+          title={
+            <span className="workspace-landing-what">
+              <strong>{name}</strong> <span>{files}</span>
             </span>
-            <Ago at={new Date(landing.atMs).toISOString()} />
-          </span>
-        </div>
+          }
+          facts={
+            <span ref={words} className="workspace-landing-facts">
+              {standing === null ? null : <b>{standing}</b>}
+              <span>
+                {facts}
+                {command === null ? null : (
+                  <>
+                    {' '}
+                    <code>{command}</code>
+                  </>
+                )}
+              </span>
+              <Ago at={new Date(landing.atMs).toISOString()} />
+            </span>
+          }
+          onSelect={() => doing.open(landing, now)}
+        />
         {face === null || move === null ? null : (
           <IconButton
             label={`${face.label}「${name}」`}
@@ -122,6 +149,16 @@ function LandingRow({
           </IconButton>
         )}
       </div>
+      {isAt === undefined ? null : (
+        <Button
+          variant="link"
+          size="compact"
+          className="workspace-landing-at"
+          onClick={() => doing.open(isAt, now)}
+        >
+          看 agent 改了什么
+        </Button>
+      )}
       <ActTold acts={acts} id={id} again={() => void acts.askAgain(id)} />
       <KeptAsides
         file="同一个文件"
@@ -193,6 +230,7 @@ export function LandingsView({ now, doing }: Readonly<{ now: SourceNow; doing: L
                 landing={landing}
                 now={now}
                 doing={doing}
+                rows={rows}
                 still={first.has(landing.landing)}
               />
             ))}

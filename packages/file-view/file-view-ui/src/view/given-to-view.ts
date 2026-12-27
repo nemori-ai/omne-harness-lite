@@ -15,8 +15,9 @@ import { TEXT } from './official-views.tsx'
 import { PreviewTools } from './preview-tools.tsx'
 import type { Way } from './use-way.ts'
 
-const UNKNOWN_TYPE = 'application/octet-stream'
-const knownByName = (name: string): string | undefined => kindOf(extensionOf(name))?.mediaType
+export const UNKNOWN_TYPE = 'application/octet-stream'
+export const knownByName = (name: string): string | undefined =>
+  kindOf(extensionOf(name))?.mediaType
 
 export type Drawing = Readonly<{
   id: number
@@ -100,6 +101,7 @@ export function useGiven(
   const given = useMemo(
     () => ({
       file: seen,
+      before: null,
       bytes,
       read,
       draft,
