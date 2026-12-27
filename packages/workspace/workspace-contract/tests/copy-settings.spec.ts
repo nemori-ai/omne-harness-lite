@@ -43,6 +43,7 @@ it.each([
   ['a path upward', { copies: { bring: ['../.env'] } }],
   ['a path from the root', { copies: { bring: ['/etc/passwd'] } }],
   ['the whole workspace', { copies: { bring: ['.'] } }],
+  ['a good path beside a bad one', { copies: { bring: ['.env', '../.env'] } }],
   ['paths that are no list', { copies: { bring: '.env' } }],
 ])('does not read %s, and says in which file', (_name, written) => {
   expect(read(written)).toMatchObject({ kind: 'unreadable', file: '.omne/workspace.json' })

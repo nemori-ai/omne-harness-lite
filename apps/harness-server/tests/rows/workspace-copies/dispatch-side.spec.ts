@@ -107,6 +107,18 @@ it('names what keeps a line from being landed by the first copy that has somethi
   })
 })
 
+it('leaves the source to the person where a person keeps the changes out, and only there', () => {
+  const reasonOf = (...whys: string[]) => {
+    const written = whys.map((why, index) => ({ path: `f${String(index)}`, why }))
+    const why = { kind: 'cannot-write', files: written, count: whys.length }
+    const now = landingNow([stands(OPEN, { left: files('f0'), why })])
+    return now.kind === 'landing' ? null : now.reason
+  }
+  expect(reasonOf('link')).toBe('these cannot be written in the source: f0 (link)')
+  expect(reasonOf('link', 'read-only')).toContain(LEAVE_IT)
+  expect(reasonOf('not-allowed')).toContain(LEAVE_IT)
+})
+
 it('says that how far the writing came is not known, where nobody could see that', () => {
   const why = { kind: 'source-gone', reason: 'absent' }
   const state = { kind: 'unfinished' }

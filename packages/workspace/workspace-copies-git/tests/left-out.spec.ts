@@ -90,6 +90,20 @@ describe('what was brought into a copy beside its checkpoint', () => {
     expect(await changedIn(checkpoint)).toEqual(['changed .gitignore'])
   })
 
+  it('is left out just the same when it is a great many files, and what is beside them is not', async () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 70 }, (_, index) => [`secrets/${index}.pem`, SECRET]),
+    )
+    await put(copy, many)
+    const all = [...paths, ...Object.keys(many)] as never[]
+    const asked = { directory: copy, as: 'working-copy', paths: all } as const
+    done(await here.checkpoints.leaveOut(asked))
+    await put(copy, { '.gitignore': '.env\n', 'secrets/new': 'work\n' })
+    const { checkpoint } = await recorded()
+    expect(await changedIn(checkpoint)).toEqual(['changed .gitignore', 'added secrets/new'])
+    expect(await isNowhere(SECRET)).toBe(true)
+  })
+
   it('is forgotten with the copy', async () => {
     done(await here.checkpoints.takeDown(copy))
     await mkdir(copy, { recursive: true })
