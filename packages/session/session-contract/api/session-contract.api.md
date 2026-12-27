@@ -5337,8 +5337,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:8db587dd9a42af2918266f7ff7f0a710ef0ae3038034cd3abb8aea55e22cff29";
-export declare const SESSION_RELEASE_DIGEST = "sha256:8db587dd9a42af2918266f7ff7f0a710ef0ae3038034cd3abb8aea55e22cff29";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:1486ed129c3ec25d1b0170cf439687300a59bba2df8560bd70183f8626bcd763";
+export declare const SESSION_RELEASE_DIGEST = "sha256:1486ed129c3ec25d1b0170cf439687300a59bba2df8560bd70183f8626bcd763";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6584,7 +6584,9 @@ export declare function lastKnownOf(file: TouchedFile): Omit<ToldMark, 'atMs'>;
 export type FileMarked = InInstance & Readonly<{
     path: string;
     from?: string;
+    askedMs: number;
 }> & ToldMark;
+export declare function isToldSince(files: readonly TouchedFile[], marks: readonly FileMarked[]): boolean;
 export declare function toldFilesAfter(before: readonly TouchedFile[], marks: readonly FileMarked[]): readonly TouchedFile[];
 ```
 

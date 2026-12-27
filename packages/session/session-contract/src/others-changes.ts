@@ -71,7 +71,6 @@ export function applyOthersChanged(
 
 export const OTHERS_CHANGED_EVIDENCE_OWNER = 'session-others-changed'
 
-/** What no record tells of moves no place: there it is the file that was told of since. */
 const isMoved = (snapshot: WorkSnapshot, { from, heard, marks }: OthersChanges): boolean =>
   isToldSince(snapshot.touchedFiles ?? [], marks) ||
   heard.some(place => {
