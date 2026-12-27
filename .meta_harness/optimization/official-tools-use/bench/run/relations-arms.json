@@ -140,5 +140,16 @@
         "append": "Reading several pages, or a few lines of a long one, is such a case: what the program does not return never enters the conversation."
       }
     }
+  },
+  "final": {
+    "why": "定稿候选：web-strong 加给 Shell 划边的一句",
+    "tools": {
+      "Web": {
+        "append": "When you have a tool that runs programs which can call this one, do not call fetch directly for a page you need only a part of, or for several pages: call it inside one program and return only the lines you need. Call it directly for a page you must read whole."
+      },
+      "Shell": {
+        "append": "One step over many files at once, such as renaming them all, and running programs are for commands."
+      }
+    }
   }
 }
