@@ -1,16 +1,17 @@
 import type { Contract } from '@omne-harness/dynamis'
 import type { Shape } from '@omne-harness/shape'
 import type { PortFactory } from '@omne-harness/plugin-protocol'
-import type { GuestForm } from './server-install.ts'
+import type { AskedCall, GuestForm } from './server-install.ts'
 
 export const PORTS_POINT = 'plugin.ports'
 
-/** Whom a port acts for in one call: the caller's principal, the tenant that holds the plugin, that plugin's name (the loader's, not the code's), and the tool call it is made in, when it is one. */
+/** Whom a port acts for in one call: the caller's principal, the tenant that holds the plugin, that plugin's name (the loader's, not the code's), and the tool call it is made in, when it is one: `asked` is that call as the host took it. */
 export type PortCaller = Readonly<{
   principal: unknown
   tenant: string
   plugin: string
   call?: string
+  asked?: AskedCall
 }>
 
 /** What one method of a port takes and answers, in a sentence each: data an agent reads before it writes a call. */

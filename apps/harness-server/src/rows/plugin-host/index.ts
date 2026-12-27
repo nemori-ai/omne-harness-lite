@@ -27,6 +27,7 @@ import { defineRow } from '../../row.ts'
 import { officialHosts } from '../plugin-storage/points.ts'
 import { bringOfficialSkills } from '../skills/official-skills.ts'
 import { pluginEffectPorts } from './effect-ports.ts'
+import { withProgramCalls } from './program-calls.ts'
 import { SHIPPED_STOCK, stockIn } from './stock-files.ts'
 
 const DECLARED_DEFAULT = GUEST_TOOL_GATES.declared.default
@@ -83,7 +84,7 @@ const basePlugin = pluginCategory(pluginEffectPorts, {
   },
   gated: (contract, categories, ctx) =>
     gatedCategoryContract(
-      contract,
+      withProgramCalls(contract),
       { ...GUEST_TOOL_GATES, gates: [...GUEST_TOOL_GATES.gates] },
       body => memberGates(categories, body, port => portEffect(ctx, port)),
     ),

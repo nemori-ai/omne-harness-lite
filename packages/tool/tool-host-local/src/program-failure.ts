@@ -18,6 +18,7 @@ function toldOf(failure: CallFailure): Told {
     case 'stale':
       return { kind: 'failed', effect: 'none' }
     case 'refused':
+      return { kind: 'failed', effect: failure.effect ?? 'unknown' }
     case 'reported':
       return { kind: 'failed', effect: 'unknown' }
     case 'unknown':

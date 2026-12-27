@@ -54,7 +54,8 @@ export type ServerPoint =
     }> &
       (Readonly<{ takes: 'data' | 'directory' }> | Readonly<{ takes: 'none'; why: string }>))
 
-export type BindPorts = (principal: unknown, call?: string) => Bound
+export type AskedCall = Readonly<{ tool: string; command: string; arguments: unknown }>
+export type BindPorts = (principal: unknown, call?: string, asked?: AskedCall) => Bound
 
 export type GuestContext = Readonly<{
   key: string

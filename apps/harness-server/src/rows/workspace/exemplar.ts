@@ -99,6 +99,7 @@ const TOOLS_JS = [
   '    required: ["ingredient"],',
   '  },',
   '  effect: "read",',
+  '  programmable: true,',
   '  async run({ ingredient, box, instance }, { ports }) {',
   '    const files = ports["workspace-files"]',
   '    const boxes = await files.list({ instance })',

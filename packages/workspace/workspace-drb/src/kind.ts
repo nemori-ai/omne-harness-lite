@@ -1,4 +1,4 @@
-import { basename } from 'node:path'
+import { basename, relative, sep } from 'node:path'
 import {
   settledOnWake,
   bindDirectoryPath,
@@ -8,16 +8,21 @@ import {
   type Contribution,
   type DirectoryRoot,
   type Json,
+  type OperationSpec,
   type Resolved,
   type ResourceKind,
   type ResourceRef,
 } from '@omne-harness/drb-contract'
 import {
   instanceId,
+  relativePath,
+  ROOT_PATH,
   type InstanceId,
   type Read,
+  type RelativePath,
   type Verification,
 } from '@omne-harness/workspace-contract'
+import { conventionOperations, type ConventionBrought } from './convention-operations.ts'
 import { fileOperations, type MemberUse } from './operations.ts'
 
 export const WORKSPACE_KIND = 'workspace'
@@ -50,6 +55,11 @@ export type WorkspaceMemberPorts = Readonly<{
   ): Promise<Verification>
   /** Where `root`, a directory under the instance's `instance`, is, and how far the asker's file requests reach when a session works there. `linked`: a link stands on the way to it, which is not followed; `leads`: where it leads, null when that cannot be told or is outside. */
   place(asker: Asker, root: string, instance: string): Promise<PlaceAnswer>
+  brought(
+    asker: Asker,
+    at: Readonly<{ workspace: string; instance: InstanceId; root: string }>,
+    directory: RelativePath,
+  ): Promise<ConventionBrought | null>
   /** The instant a version kept now is of. */
   now(): string
 }>
@@ -186,6 +196,37 @@ function usable(look: Look): Extract<Look, { state: 'ready' }> | string {
   return look.state === 'missing' ? `the instance is not available: ${look.reason}` : NOT_FOUND
 }
 
+type Ready = Extract<Look, { state: 'ready' }>
+
+async function pathOnDisk(
+  ports: WorkspaceMemberPorts,
+  { target, root, instance }: Ready,
+  asker: Asker,
+): Promise<RelativePath | null> {
+  if (target.directory === null) return ROOT_PATH
+  const place = await ports.place(asker, root, instance)
+  if (place.kind !== 'read') return null
+  return relativePath(relative(instance, place.value.directory).split(sep).join('/') || ROOT_PATH)
+}
+
+async function broughtTo(
+  ports: WorkspaceMemberPorts,
+  look: Ready,
+  asker: Asker,
+  files: readonly OperationSpec[],
+): Promise<readonly OperationSpec[]> {
+  try {
+    const directory = await pathOnDisk(ports, look, asker)
+    if (directory === null) return []
+    const { workspace, instance } = look.target
+    const at = { workspace, instance, root: look.instance }
+    const brought = await ports.brought(asker, at, directory)
+    return brought === null ? [] : conventionOperations(brought, { instance, directory }, files)
+  } catch {
+    return []
+  }
+}
+
 /** The DRB resource kind `workspace`: an instance of a workspace, or a directory under it. */
 export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
   const optionsOf = (target: WorkspaceMemberTarget) => ({
@@ -207,9 +248,12 @@ export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
     },
     async operations(ref, _role, asker) {
       const look = usable(await lookAt(ports, ref, asker))
-      return typeof look === 'string'
-        ? { state: 'unsupported', reason: look }
-        : { state: 'supported', value: fileOperations(look.root, optionsOf(look.target)) }
+      if (typeof look === 'string') return { state: 'unsupported', reason: look }
+      const files = fileOperations(look.root, optionsOf(look.target))
+      return {
+        state: 'supported',
+        value: [...files, ...(await broughtTo(ports, look, asker, files))],
+      }
     },
     changes: async () => ({
       state: 'query-only',

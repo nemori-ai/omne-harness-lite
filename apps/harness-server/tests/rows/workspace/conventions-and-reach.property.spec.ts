@@ -34,7 +34,12 @@ async function reachOf(setting: OutsideFiles) {
   const { dev, ino } = lstatSync(root, { bigint: true })
   const checked = { kind: 'attachable', directory: root, rootIdentity: `${dev}:${ino}` }
   const check = async () => checked as unknown as WorkspaceTargetCheck
-  const members = workspaceMemberPorts({ now: () => '', instances: () => undefined, outsideFiles })
+  const members = workspaceMemberPorts({
+    now: () => '',
+    instances: () => undefined,
+    outsideFiles,
+    brought: async () => null,
+  })
   const asker = { tenant: TENANT_TEXT, principal: 'alice' } as never
   const input = { principal: 'alice', tenant: fixtureTenant('a'), workspace: 'w', instance: 'i' }
   return Promise.all([

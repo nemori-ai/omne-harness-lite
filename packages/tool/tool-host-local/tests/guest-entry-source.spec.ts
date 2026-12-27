@@ -114,11 +114,11 @@ describe('the form a plugin writes its tools in (TL-77)', () => {
     expect(JSON.stringify(given)).not.toContain('call-1')
   })
 
-  it('makes each tool an entry named prefix and tool, of the plugin, under invoke when it names no gate, with no program calls and no background whatever it writes', async () => {
+  it('makes each tool an entry named prefix and tool, of the plugin, under invoke when it names no gate, with no program calls and no background', async () => {
     const source = toldEntrySource<string>(
       {
         tools: {
-          forecast: { ...forecast, run: () => 'sunny', programmable: true },
+          forecast: { ...forecast, run: () => 'sunny' },
           remember: { ...forecast, effect: 'write', run: () => null },
         },
       },

@@ -7,9 +7,9 @@ import {
   type OperationSpec,
 } from '@omne-harness/drb-contract'
 
-type JsonObject = { readonly [key: string]: Json }
+export type JsonObject = { readonly [key: string]: Json }
 
-const REFUSED = {
+export const REFUSED = {
   empty: 'path is empty',
   nul: 'path has a NUL character',
   absolute: 'path is absolute; give it relative to this member',
@@ -96,8 +96,8 @@ const SHAPES: readonly Shape[] = [
   },
 ]
 
-const refuse = (reason: string) => ({ ok: false, reason }) as const
-const isObject = (value: Json): value is JsonObject =>
+export const refuse = (reason: string) => ({ ok: false, reason }) as const
+export const isObject = (value: Json): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function bindShape(shape: Shape, root: string, input: Json): Bound {

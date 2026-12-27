@@ -117,6 +117,7 @@ export function guestFailure(
       by: `${kept(given['by'] as string, NAME_MAX)}, as the plugin ${JSON.stringify(plugin)} tells,`,
       words: kept(given['words'] as string),
       next: isWords(given['next']) ? kept(given['next']) : null,
+      ...(effect === 'read' && { effect: 'none' }),
     }
   const words = [
     ...text.map(key => [key, kept(given[key] as string)]),

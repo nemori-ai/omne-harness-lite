@@ -6,7 +6,11 @@ import {
   type Read,
   type Verification,
 } from '@omne-harness/workspace-contract'
-import { createWorkspaceKind, type FileReach } from '@omne-harness/workspace-drb'
+import {
+  createWorkspaceKind,
+  type ConventionBrought,
+  type FileReach,
+} from '@omne-harness/workspace-drb'
 
 export const ASKER: Asker = { tenant: 'tenant-1' as TenantId, principal: 'p1' }
 export const ROLE: Role = { name: 'drafts', purpose: 'the drafts' }
@@ -40,6 +44,9 @@ export function workspaceWorld(options: Readonly<{ now?: () => string }> = {}) {
   let verification: Verification | Error = attachable(ROOT)
   let reach: Read<FileReach> | Error = { kind: 'read', value: { read: ROOT, write: ROOT } }
   const links = new Map<string, string | null>()
+  const standing = new Map<string, string>()
+  const broughtTo: unknown[] = []
+  let gives: ConventionBrought | null | Error = null
   const kind = createWorkspaceKind({
     async verify(_asker, at) {
       asked.push(at)
@@ -53,8 +60,13 @@ export function workspaceWorld(options: Readonly<{ now?: () => string }> = {}) {
       if (reach.kind !== 'read') return reach
       const leads = links.get(root)
       return leads === undefined
-        ? { kind: 'read', value: { directory: root, files: reach.value } }
+        ? { kind: 'read', value: { directory: standing.get(root) ?? root, files: reach.value } }
         : { kind: 'linked', leads }
+    },
+    async brought(_asker, at, directory) {
+      broughtTo.push([at, directory])
+      if (gives instanceof Error) throw gives
+      return gives
     },
     now: options.now ?? (() => '2026-11-30T10:00:00.000Z'),
   })
@@ -69,6 +81,14 @@ export function workspaceWorld(options: Readonly<{ now?: () => string }> = {}) {
     reaches(next: Read<FileReach> | Error) {
       reach = next
     },
+    /** Where a directory is as the disk writes it. */
+    stands(written: string, really: string) {
+      standing.set(written, really)
+    },
+    brings(next: ConventionBrought | null | Error) {
+      gives = next
+    },
+    broughtTo,
     links,
     attachable,
   }

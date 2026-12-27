@@ -26,6 +26,7 @@ import {
   PERMISSION_DECLARATIONS_POINT,
 } from '../../entry/permission-declarations.ts'
 import { defineRow } from '../../row.ts'
+import { programCallsAllowed } from '../plugin-host/program-calls.ts'
 import { pluginDataKey, type PluginDataService } from '../plugin-storage/service.ts'
 import { personAsk } from '../tool-hitl/person-ask.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
@@ -86,12 +87,13 @@ const declaredOf = (context: GuestEntryContext): ReadonlyMap<string, GuestGate> 
     ),
   )
 
-/** How the code of a plugin becomes a source of tools: each tool under invoke or a gate the plugin declares, the plugin as capability, no program calls. */
+/** How the code of a plugin becomes a source of tools: each tool under invoke or a gate the plugin declares, the plugin as capability, open to programs where the tenant says so. */
 // The contract of the kept result is one at any limit; the tool host's codec holds the cap.
 const toolsGuestForm = (
   asking: GuestAsking,
   products: () => GuestProducts | undefined,
   facts: NonNullable<GuestEntryShape['facts']>,
+  mayProgramsCall: NonNullable<GuestEntryShape['mayProgramsCall']>,
 ): GuestForm => {
   const shape = Object.freeze({
     resultContract: createToolMessageResultCodec(1).adoption,
@@ -99,14 +101,15 @@ const toolsGuestForm = (
     gates: declaredOf,
     products,
     facts,
+    mayProgramsCall,
   })
   return (made, context) => guestEntrySource(made, context, shape)
 }
 
 export const TOOLS_GIVES =
-  '{ tools }: each tool is { summary: one sentence, params: an object JSON Schema, effect: read | write, run(input, { ports, session }) }. The host checks arguments by params before run and refuses a rule it cannot check. run returns JSON; for what did not work return { failure } alone, one of ' +
+  '{ tools }: each tool is { summary: one sentence, params: an object JSON Schema, effect: read | write, run(input, { ports, session }) }. The host checks arguments by params, and takes no rule it cannot. run returns JSON; if always whole, add programmable: true: a person can open it to programs and DRB. For what did not work return { failure } alone, one of ' +
   GUEST_FAILURE_FORMS +
-  '. Throw only for a fault of your code: repeated throws stop the plugin. For a picture, voice clip or file return { content: [blocks] } alone, a block such as { kind: "image", ref }, ref a content reference, never its bytes, and set modalities: ["image"]; picture-dropbox does. The key is a lower-case prefix ending with __. A call asks the person by the gate invoke, or by gate: "<id>" declared on governance.permission-declarations (ceiling: "ask" for what spends); do not ask for it inside the tool. For what the person decides mid-call add resume(input, { ports, session, answers, state }) and return { done: result }, { failure } or { ask: { questions: [{ id, title, kind: text | choice | yes-no, choices?, required }], state } }; answers is { outcome: answered, values } or { outcome: declined }, and allows nothing.'
+  '. Throw only for a fault of your code; repeats stop it. For a picture, voice or file return { content: [blocks] }, such as { kind: "image", ref }, ref a content reference, never its bytes, with modalities: ["image"] and value for programs; picture-dropbox does. The key is a lower-case prefix ending with __. A call is asked for by the gate invoke, or by gate: "<id>" declared on governance.permission-declarations (ceiling: "ask" for what spends), not inside the tool. To ask mid-call add resume(input, { ports, session, answers, state }) and return { done: result }, { failure } or { ask: { questions: [{ id, title, kind: text | choice | yes-no, choices?, required }], state } }; answers is { outcome: answered, values } or { outcome: declined }, and allows nothing.'
 
 export const TOOLS_EXAMPLE = [
   '{"point":"tool.entry-sources","key":"weather__","module":"tools.js","export":"tools"}',
@@ -158,6 +161,7 @@ export const toolEntrySourcesRow = defineRow({
               calledIn((principal, tenant) =>
                 verifySessionWork(toolRuntimeHolder(ctx).verifier(), principal, tenant),
               ),
+              (tenant, plugin) => programCallsAllowed(ctx, tenant, plugin),
             ),
             gives: TOOLS_GIVES,
             example: TOOLS_EXAMPLE,

@@ -58,3 +58,20 @@ it('gives a caller that is no program what the tool told of its failure, beside 
     await world.close()
   }
 })
+
+it('ends a call as a failed result when the tool ran and gave no result that its caller can take', async () => {
+  const world = await fixture(async () => {
+    throw new ToolCallError({ kind: 'fault', what: 'it gave no value', effect: 'done' }, 'result')
+  })
+  try {
+    const delivered = await world.settled(
+      accepted(await world.api.invoke(world.invocation('no-value'))),
+    )
+    expect(delivered).toMatchObject({
+      terminal: { kind: 'failed', cause: 'result' },
+      value: { data: { failure: { kind: 'failed', effect: 'occurred' } } },
+    })
+  } finally {
+    await world.close()
+  }
+})
