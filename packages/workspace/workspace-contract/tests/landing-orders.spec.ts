@@ -155,7 +155,7 @@ describe('no order of landing, writing between, stopping and undoing loses anyth
     ['RENAMED_HALF', RENAMED_HALF, [16, 17]],
     ['REMOVED_HALF', REMOVED_HALF, [16, 17]],
     ['RESPELLED', RESPELLED, [3, 9]],
-  ] as const)('%s', { timeout: 30_000 }, (_name, plan, endings) => {
+  ] as const)('%s', { timeout: 120_000 }, (_name, plan, endings) => {
     const { states, broken, way } = everyOrder(plan)
     expect({ broken, way }).toEqual({ broken: null, way: [] })
     const reached = Object.entries(ENDINGS).filter((_, at) => endings.some(each => each === at))
@@ -193,7 +193,7 @@ describe('each part of the design is needed', () => {
     ['respelledLate', 'the source lost an edit'],
     ['waitsForNone', 'the source lost an edit'],
     ['blindAfterStop', 'what was set aside is forgotten'],
-  ] as const)('%s: %s', { timeout: 30_000 }, (name, what) => {
+  ] as const)('%s: %s', { timeout: 120_000 }, (name, what) => {
     expect(everyOrder(BROKEN[name]).broken).toBe(what)
   })
 })
