@@ -10,6 +10,8 @@ import {
 import {
   evaluateSettings,
   type ChangeSignal,
+  type SettingDefinitions,
+  type SettingSource,
   type SettingsTarget,
   type TenantSettingsWriter,
 } from '@omne-harness/settings'
@@ -91,6 +93,9 @@ const failure = (reason: 'forbidden' | 'unavailable' | 'unsupported') =>
 
 const unsupported = async () => failure('unsupported')
 
+export type SetLayers =
+  | Readonly<{ definition: SettingDefinitions; sources: readonly SettingSource[] }>
+  | 'unknown'
 /** What was set for one target, by item. A default nobody set is not among them. */
 export type SetValues = Readonly<Record<string, unknown>> | 'unknown'
 
@@ -195,7 +200,8 @@ async function viewOf(shared: Shared, target: SettingsTarget): Promise<TargetVie
 }
 
 /** The last layer that set an item gives it. */
-export function setValuesIn(stored: Parameters<typeof evaluateSettings>[0]): SetValues {
+export function setValuesIn(stored: SetLayers): SetValues {
+  if (stored === 'unknown') return stored
   const evaluated = evaluateSettings(stored)
   if (evaluated.kind !== 'complete') return 'unknown'
   return Object.fromEntries(
@@ -205,11 +211,11 @@ export function setValuesIn(stored: Parameters<typeof evaluateSettings>[0]): Set
   )
 }
 
-async function valuesOf(shared: Shared, target: SettingsTarget): Promise<SetValues> {
+async function layersOf(shared: Shared, target: SettingsTarget): Promise<SetLayers> {
   const read = await viewOf(shared, target)
   if (read === undefined || read.presence === 'unavailable') return 'unknown'
   const { definition, state } = read.view
-  return setValuesIn({ definition, sources: state.sources })
+  return { definition, sources: state.sources }
 }
 
 /** Changes to a release tool's targets: its governance declaration and adoption are current facts. */
@@ -381,7 +387,7 @@ export function createTenantSettingsWrite(options: TenantSettingsWriteOptions) {
   }
   return {
     writer,
-    valuesOf: (target: SettingsTarget) => valuesOf(shared, target),
+    layersOf: (target: SettingsTarget) => layersOf(shared, target),
     changes,
     secretWritten,
     observe: async (target: SettingsTarget): Promise<ReleaseSettingsObservation> =>

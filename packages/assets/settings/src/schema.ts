@@ -52,6 +52,8 @@ export const SettingItemSchema = z.strictObject({
   default: SettingPresenceSchema,
   merge: z.enum(['override', 'disabled']),
   sensitivity: z.enum(['ordinary', 'secret']),
+  /** The person can set it for one session as well; absent, the tenant is the innermost layer. */
+  perSession: z.literal(true).optional(),
 })
 export const SettingDefinitionsSchema = z.strictObject({
   providerId: SettingsIdSchema,

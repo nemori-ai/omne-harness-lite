@@ -174,6 +174,12 @@ export {
   sessionIntakeSettings,
   sessionIntakeSettingsPlugin,
 } from './intake-settings.ts'
+export {
+  handoffsLiftedBy,
+  sessionHandoffSettings,
+  sessionHandoffSettingsPlugin,
+  unlimitedHandoffsItem,
+} from './handoff-settings.ts'
 
 export {
   SessionHandoffsLifted,

@@ -391,6 +391,7 @@
 - `SessionWork` · 包 `@omne-harness/session-contract`
 - `SessionWorkEntryIndex` · 包 `@omne-harness/session-contract`
 - `SessionWorkPrincipals` · 包 `@omne-harness/session-contract`
+- `SettingName` · 包 `@omne-harness/session-contract`
 - `SettledCallLookup` · 包 `@omne-harness/session-contract`
 - `SettledExecution` · 包 `@omne-harness/session-contract`
 - `SettledMentions` · 包 `@omne-harness/session-contract`
@@ -611,6 +612,7 @@
 - `sessionInputBytes` · 包 `@omne-harness/session-contract`
 - `sessionIntakeLimits` · 包 `@omne-harness/session-contract`
 - `sessionModesBlock` · 包 `@omne-harness/session-contract`
+- `settingItem` · 包 `@omne-harness/session-contract`
 - `settleMentions` · 包 `@omne-harness/session-contract`
 - `settledAt` · 包 `@omne-harness/session-contract`
 - `shortCallId` · 包 `@omne-harness/session-contract`
@@ -622,6 +624,7 @@
 - `summarizeModelProvenance` · 包 `@omne-harness/session-contract`
 - `takeBackFacts` · 包 `@omne-harness/session-contract`
 - `takeBackOf` · 包 `@omne-harness/session-contract`
+- `threadSetting` · 包 `@omne-harness/session-contract`
 - `touchedSince` · 包 `@omne-harness/session-contract`
 - `uninterpretedCalls` · 包 `@omne-harness/session-contract`
 - `waitingCalls` · 包 `@omne-harness/session-contract`
@@ -849,7 +852,7 @@ import type { SessionAccess, WorkSnapshot } from '@omne-harness/session-contract
 import { PointService, type ScopeOf } from './point-service.ts';
 export declare const SESSION_CONTEXT_BLOCKS_POINT = "session.context-blocks";
 export declare const SESSION_BLOCK_BYTES = 8192;
-export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'segment' | 'creation' | 'backgroundCalls'>;
+export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'segment' | 'creation' | 'backgroundCalls' | 'changes'>;
 export type BornSessionBlock = Readonly<{
     key: ContextBlockKey;
     producer: ProducerRef;

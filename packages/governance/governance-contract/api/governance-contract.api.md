@@ -334,6 +334,7 @@ export declare const GovernanceDefinitionBundleSchema: z.ZodObject<{
                 ordinary: "ordinary";
                 secret: "secret";
             }>;
+            perSession: z.ZodOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>;
     }, z.core.$strict>>;
     permissions: z.ZodArray<z.ZodObject<{
@@ -540,6 +541,7 @@ export declare const GovernanceContributionCommandSchema: z.ZodObject<{
                     ordinary: "ordinary";
                     secret: "secret";
                 }>;
+                perSession: z.ZodOptional<z.ZodLiteral<true>>;
             }, z.core.$strict>>;
         }, z.core.$strict>>;
         permissions: z.ZodArray<z.ZodObject<{
@@ -1030,6 +1032,7 @@ export declare const GovernanceDefinitionReadSchema: z.ZodDiscriminatedUnion<[
                         ordinary: "ordinary";
                         secret: "secret";
                     }>;
+                    perSession: z.ZodOptional<z.ZodLiteral<true>>;
                 }, z.core.$strict>>;
             }, z.core.$strict>>;
             permissions: z.ZodArray<z.ZodObject<{

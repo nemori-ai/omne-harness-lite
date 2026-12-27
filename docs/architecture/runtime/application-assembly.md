@@ -127,6 +127,7 @@
 | `runtime-context` | `@omne-harness/runtime-context-cordis` 的插件 | `runtimeContext` | `runtimeContextTrust`（受信） | 无 | `retention`（初值 64）；`replayCapacity`（初值 10000）；`supplyBoundMs`（初值 30000）；`settleBoundMs`（初值 1000）；`readCacheEntries`（初值 256，0 表示不缓存）；`diagnostics`（诊断级别）。初值由装配给 |
 | `runtime-context-tenant-scope` | 一个行内插件，加载 `@omne-harness/runtime-context-cordis-contract` 的 `runtimeContextTenantBlocksPlugin` 与 `@omne-harness/static-scope-holder` 的 `./cordis` 插件 `tenantScopePlugin`：租户级作用域的登记面与持有者。登记面在 Runtime Context 不在时也在；持有者随 Runtime Context 来去 | `runtimeContextTenantBlocks`：登记面 `runtime-context.tenant-blocks`，拥有块的行贡献块声明与供值函数，要读的行贡献需要绑定，贡献方卸下就撤走；`runtimeContextTenantScope`：持有者，确保一个租户的作用域、签发读者、读；`listedWork`：应用自己定义的窄读口，答一个会话的工作在不在供给某项需要的清单里，读的人交会话与需要的名字，拿不到这个作用域的主体 | `runtimeContext` | 无 | 无 |
 | `session-intake-budget` | 行体：加载 `@omne-harness/session-adapters` 的 `sessionIntakeSettingsPlugin`（会话自己带的一项按租户的设置「待处理输入的上限」），并向登记面贡献块 `session.intake-budget`，供值时经 `tenantIndependentSettings` 读这个租户此刻的值，读不到答依据不可用 | 无 | `runtimeContextTenantBlocks`、`tenantIndependentSettings` | 无 | 无 |
+| `session-handoffs` | 行体：加载 `@omne-harness/session-adapters` 的 `sessionHandoffSettingsPlugin`（会话自己带的实验项「不限交接次数」，可配租户与一段对话两层），并答此刻对一条工作线放没放开交接的上限：经 `tenantIndependentSettings` 读租户那几层与它们的锁，不提交，再加上工作线日志里这段对话自己的那一层；读不出答没有放开。`session-ad04`、`agent-journal` 与 `session-ad03` 按调用现取 | `sessionHandoffsLifted` | `tenantIndependentSettings` | 无 | 无 |
 | `workspace-outside-files` | 行体：「工作区之外的文件」这项设置经 Runtime Context 供给的两头。向登记面贡献块 `workspace.outside-files`（工作区声明的独立设置在这个租户此刻的档），供值时经 `tenantIndependentSettings` 读，读不到答依据不可用；并提供读这一块的服务：以协调者类读者经租户这一层的作用域读，读不到时答原因，不答成任何一档。会话一步开始之前的动作（行 `session-ad03` 的工作区目标端口）算文件范围时问这个服务，不认识治理的设置服务 | `workspaceOutsideFiles` | `runtimeContextTenantBlocks`、`tenantIndependentSettings` | 无 | 无 |
 | `session-observation` | `@omne-harness/session-observation` 的 `./cordis` 插件 `createSessionObservationPlugin` | `sessionObservation`：会话观察的领域面，登录的人以自己的主体对一条工作线建立观察，得到状态帧、快照与增量 | `session`（`caller: 'reader'`，只用日志读取面的 `begin`、`next`、`since`）、`modelStreamReferences`、`modelStreamObservation` | 无 | `policy`（刷新策略 `ObservationRefreshPolicy` 的部分字段）与 `locatePages`，都可省，省掉的取成员的默认初值（间隔 1000 ms、退避 1.5、次数 60、累计等待 30 分钟、取流等待 5 s、待流间隔 200 ms、待流窗口 30 s、翻页 4）；发行层不写。唤醒定位的种类集合是 `call.bound`、`run.started`、`run.terminal`，会话站位的 `session.model-selected`、`session.mode-changed`、`session.workspace-changed`、`session.archived`、`session.unarchived`，加本部署读历史的种类（运维者层 `LOCAL_HISTORY_KINDS`，与读历史同一个来源）；刷新策略取成员的默认初值。插件在树上只挂一个 `session-cordis-contract/committed` 监听者，按租户与工作线分发给各次观察。见[会话观察的 Cordis 页](../../../packages/session/SPEC.md#会话观察) |
 | `dispatch` | 应用成员的派发组合：`@omne-harness/dispatch-local` 的 `./cordis` 插件 `createDispatchLocalPlugin`，一个提供者服务全部租户；每个租户的派发登记存在这个租户自己的事务域里（`tenantDomainLookup` 查，未登记时经 `tenantDomainRegistration` 先登记），第一次问到时在那里登记派发的存储组合。本应用在这一行接上派发留的端口：资格（调用方是不是它所说的那个会话核验过的工作主体；派发的系统主体只许读）、Agent 定义的类型（读 `agentDefinitionCatalog`）、隔离副本（`workspace` 行的副本面）、挂着的工作区（`drb` 行）与许可预核（身份与授权）；会话端口与报告等待端口由 `dispatch-session`、`dispatch-tool` 两行挂上来，每次调用现取，没挂着时读答依据不可用、写不发生 | `dispatching`、`dispatchReconciling` | `storage`、`tenantDomainLookup`、`tenantDomains`、`tenantDomainScannerPrincipal`（受信；启动时与按间隔的对账以部署扫描主体枚举租户）、`dispatchPrincipal`（受信） | `tenantDomainRegistration`（受信；第一次要某个租户的派发时现取）；`agentDefinitionCatalog`；`composition`，行体承载，停止时先不接新的、等在途的各有结局，再停对账，不取消任何派发 | 策略 `policy`：同时开着的派发数上限与对账间隔，由运维层给，发行层不写数值；缺失或无效时这一行不启动 |
@@ -321,6 +322,9 @@ flowchart LR
   session-before-intake -. sessionMentionSources .-> session-provider
   session-before-intake -. sessionMentionSources .-> workspace
   session-before-intake -. sessionMentionSources .-> session-ad03
+  session-handoffs -. sessionHandoffsLifted .-> session-ad03
+  session-handoffs -. sessionHandoffsLifted .-> session-ad04
+  session-handoffs -. sessionHandoffsLifted .-> agent-journal
   session-input-sources -. sessionInputSources .-> session-provider
   storage --> workspace
   authorization --> session-storage
@@ -799,6 +803,7 @@ flowchart LR
 | `runtime-context` | 无 |
 | `runtime-context-tenant-scope` | `requests`（进程自己的／进程／—） |
 | `session-intake-budget` | 无 |
+| `session-handoffs` | 无 |
 | `workspace-outside-files` | 无 |
 | `session-observation` | 无 |
 | `dispatch` | `pending`（作业／租户／e-gaps）；`quiet`（作业／租户／e-gaps）；`woken`（作业／租户／e-gaps） |

@@ -374,6 +374,7 @@
 - `SessionWork` · `faces.d.ts`
 - `SessionWorkEntryIndex` · `work-entry-values.d.ts`
 - `SessionWorkPrincipals` · `ports.d.ts`
+- `SettingName` · `session-settings.d.ts`
 - `SettledCallLookup` · `call-settlement.d.ts`
 - `SettledExecution` · `history-values.d.ts`
 - `SettledMentions` · `mentions.d.ts`
@@ -593,6 +594,7 @@
 - `sessionInputBytes` · `intake.d.ts`
 - `sessionIntakeLimits` · `intake.d.ts`
 - `sessionModesBlock` · `block.d.ts`
+- `settingItem` · `session-settings.d.ts`
 - `settleMentions` · `mentions.d.ts`
 - `settledAt` · `fork-settled.d.ts`
 - `shortCallId` · `background-calls.d.ts`
@@ -604,6 +606,7 @@
 - `summarizeModelProvenance` · `model-provenance.d.ts`
 - `takeBackFacts` · `take-back.d.ts`
 - `takeBackOf` · `take-back.d.ts`
+- `threadSetting` · `session-settings.d.ts`
 - `touchedSince` · `touched-files.d.ts`
 - `uninterpretedCalls` · `uninterpreted-calls.d.ts`
 - `waitingCalls` · `intake-reads.d.ts`
@@ -3322,6 +3325,7 @@ export { decide, commandDigest, runIdOf } from './decide.ts';
 export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldOperation, type IngressLookup, } from './decide-withdrawal.ts';
 export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts';
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
+export { settingItem, threadSetting, type SettingName } from './session-settings.ts';
 export { HANDOFF_LIMIT, atHandoffLimit, handoffsSoFar } from './handoff-limit.ts';
 export { segmentOf, inSegment, handsOff, NO_SUCH_SEGMENT, segmentRefusal } from './segment.ts';
 export type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts';
@@ -5368,8 +5372,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:f72e7a92e6fc27600a17dcf174cce137bee4414163ea2a7bd5262f67e54429bb";
-export declare const SESSION_RELEASE_DIGEST = "sha256:f72e7a92e6fc27600a17dcf174cce137bee4414163ea2a7bd5262f67e54429bb";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:797fd7b9b1c3714c2f855ac37d99bf2a523fc8ccbd2f71782364fdb9661dddbb";
+export declare const SESSION_RELEASE_DIGEST = "sha256:797fd7b9b1c3714c2f855ac37d99bf2a523fc8ccbd2f71782364fdb9661dddbb";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5519,6 +5523,19 @@ export declare function standsAlready(snapshot: Pick<WorkSnapshot, 'creation' | 
 }>): boolean;
 export declare function placeText(place: SessionPlace): string;
 export declare function parsePlace(text: string): SessionPlace | null;
+```
+
+## 声明文件 `session-settings.d.ts`
+
+```ts
+import type { WorkSnapshot } from './values.ts';
+export type SettingName = Readonly<{
+    providerId: string;
+    definitionId: string;
+    itemId: string;
+}>;
+export declare const settingItem: ({ providerId, definitionId, itemId }: SettingName) => string;
+export declare function threadSetting(snapshot: Pick<WorkSnapshot, 'changes'>, name: SettingName): unknown;
 ```
 
 ## 声明文件 `session-validation.d.ts`

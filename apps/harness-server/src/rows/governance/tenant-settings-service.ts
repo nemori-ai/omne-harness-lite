@@ -22,7 +22,7 @@ import type { DeclaredAsset } from '../settings/tenant-secrets.ts'
 import { createSettingsGuard, type CardsReader } from '../authorization/settings-access.ts'
 import { actingAdmit, createActingSettings, type ActingSettings } from './acting-settings.ts'
 import type { TenantGovernanceHost } from './tenant-host.ts'
-import type { SetValues } from './tenant-settings-write.ts'
+import { setValuesIn, type SetValues } from './tenant-settings-write.ts'
 import { createTenantSettingsPermissions } from './tenant-settings-permissions.ts'
 import { createSettingsRevisions, type SettingsRevisions } from './settings-revisions.ts'
 
@@ -359,7 +359,7 @@ export function holdingValuesOf({
     const target = { kind: 'asset', holdingRef, scopeRef } as const
     try {
       if ((await holdingOf(tenant, target)) === undefined) return {}
-      return (await (await host.settings(scopeRef))?.valuesOf(target)) ?? 'unknown'
+      return setValuesIn((await (await host.settings(scopeRef))?.layersOf(target)) ?? 'unknown')
     } catch {
       return 'unknown'
     }

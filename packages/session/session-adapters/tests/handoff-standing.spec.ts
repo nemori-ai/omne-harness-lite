@@ -77,13 +77,14 @@ describe('the limit of the handoffs of a work thread', () => {
   it('holds back from the sixth session on, unless it was lifted; what cannot be read lifts nothing', async () => {
     for (let ordinal = 1; ordinal <= HANDOFF_LIMIT + 3; ordinal += 1)
       for (const [name, answer] of Object.entries(reads)) {
+        const snapshot = session(ordinal)
         let asked = 0
-        const lifted = async () => {
+        const lifted = async (_: unknown, work: unknown) => {
           asked += 1
+          expect(work).toBe(snapshot)
           if (answer === 'throws') throw new Error('the settings cannot be read')
           return answer === true
         }
-        const snapshot = session(ordinal)
         const held = await heldAtLimit(snapshot, access, name === 'absent' ? undefined : lifted)
         const past = ordinal > HANDOFF_LIMIT
         expect([ordinal, name, held]).toEqual([ordinal, name, past && name !== 'lifted'])

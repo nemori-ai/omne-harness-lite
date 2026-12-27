@@ -95,6 +95,9 @@ function standingHolds({ presentation, category, ...item }: SettingItem): boolea
   return category !== 'governance' && item.default.kind === 'value'
 }
 
+const openToSessions = ({ sensitivity, category, merge }: SettingItem): boolean =>
+  sensitivity === 'ordinary' && category === 'preference' && merge === 'override'
+
 function semanticMetadata(item: SettingItem): boolean {
   const schema = item.valueSchema
   const types = Array.isArray(schema['type']) ? schema['type'] : [schema['type']]
@@ -120,6 +123,7 @@ export function defineSettings(input: unknown): SettingsDefinitionResult {
     const validate = valueValidator(item)
     if (
       !semanticMetadata(item) ||
+      (item.perSession === true && !openToSessions(item)) ||
       !standingHolds(item) ||
       !validate ||
       (item.default.kind === 'value' && !validate(item.default.value))
@@ -133,7 +137,9 @@ export type SettingsIdentity = Readonly<{
   providerId: string
   definitionId: string
   groups: readonly Readonly<{ id: string; parentId: string | null }>[]
-  items: readonly Readonly<Omit<SettingItem, 'presentation'> & { adoption: string }>[]
+  items: readonly Readonly<
+    Omit<SettingItem, 'presentation' | 'perSession'> & { adoption: string }
+  >[]
 }>
 
 /** What a definition means. The version label and how it is presented (titles, texts, labels, units, order) are not part of it. */
@@ -144,7 +150,7 @@ export function settingsIdentity(
     providerId: definition.providerId,
     definitionId: definition.definitionId,
     groups: definition.groups.map(({ id, parentId }) => ({ id, parentId })),
-    items: definition.items.map(({ presentation, ...item }) => ({
+    items: definition.items.map(({ presentation, perSession: _perSession, ...item }) => ({
       ...item,
       adoption: presentation.adoption,
     })),
