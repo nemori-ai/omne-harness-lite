@@ -1,6 +1,15 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { z } from 'zod'
@@ -19,6 +28,8 @@ export const ManifestSchema = z.strictObject({
   version: z.string(),
   scorer_version: z.string(),
   files: z.record(z.string(), EntrySchema),
+  /** Archives beside the sets: pictures taken by us, and the public tasks as they are run. */
+  beside: z.record(z.string(), EntrySchema.omit({ lines: true })).default({}),
 })
 
 export const PinSchema = z.looseObject({
@@ -30,6 +41,49 @@ export const PinSchema = z.looseObject({
 
 const digest = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
 const names = Object.keys(SETS) as SetName[]
+
+export const unpack = (archive: string, into: string): void => {
+  execFileSync('tar', ['-xzf', archive, '-C', into])
+}
+
+const PICTURES = 'pictures'
+const BESIDE = [PICTURES, 'tasks'] as const
+const besideOf = (directory: string): readonly string[] =>
+  BESIDE.flatMap(kind =>
+    existsSync(join(directory, kind))
+      ? readdirSync(join(directory, kind))
+          .filter(name => name.endsWith('.tar.gz'))
+          .toSorted()
+          .map(name => `${kind}/${name}`)
+      : [],
+  )
+
+/** Pictures we took ourselves are kept with the data, one archive for a source: each has to be the one its entry names. */
+function pictureDefects(directory: string, sets: Sets): readonly string[] {
+  return besideOf(directory)
+    .filter(path => path.startsWith(`${PICTURES}/`))
+    .flatMap(path => {
+      const source = path.slice(PICTURES.length + 1, -'.tar.gz'.length)
+      const place = mkdtempSync(join(tmpdir(), 'bench-pictures-'))
+      try {
+        unpack(join(directory, path), place)
+        return (sets.ground ?? [])
+          .filter(row => row.source === source)
+          .flatMap(({ id, image }) => {
+            if (!existsSync(join(place, image.path))) return [`${id}: no picture ${image.path}`]
+            const bytes = readFileSync(join(place, image.path))
+            const isIt =
+              digest(bytes) === image.sha256 &&
+              bytes.length === image.bytes &&
+              bytes.readUInt32BE(16) === image.width &&
+              bytes.readUInt32BE(20) === image.height
+            return isIt ? [] : [`${id}: ${image.path} is not the picture it names`]
+          })
+      } finally {
+        rmSync(place, { recursive: true, force: true })
+      }
+    })
+}
 
 /** The authored sets, one JSON array per file, checked against their shapes and against each other. */
 export function readAuthored(directory: string): Sets {
@@ -71,6 +125,12 @@ export function pack(
     version,
     scorer_version: SCORER_VERSION,
     files,
+    beside: Object.fromEntries(
+      besideOf(out).map(path => {
+        const bytes = readFileSync(join(out, path))
+        return [path, { sha256: digest(bytes), bytes: bytes.length }]
+      }),
+    ),
   }
   writeFileSync(join(out, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   return manifest
@@ -97,15 +157,18 @@ export function loadPacked(directory: string): Sets {
       throw new Error(`${path} holds rows of another split`)
     sets[name] = [...(sets[name] ?? []), ...rows]
   }
+  for (const [path, entry] of Object.entries(manifest.beside))
+    if (digest(readFileSync(join(directory, path))) !== entry.sha256)
+      throw new Error(`${path} is not the file in the manifest`)
   const absent = names.filter(name => sets[name] === undefined)
   if (absent.length > 0) throw new Error(`the data has no ${absent.join(', ')}`)
-  const defects = auditOf(sets as Sets)
+  const defects = [...auditOf(sets as Sets), ...pictureDefects(directory, sets as Sets)]
   if (defects.length > 0) throw new Error(defects.join('\n'))
   return sets as Sets
 }
 
 /** The pinned data. The checkout must stand at the pinned commit; another version is never read in silence. */
-export function loadPinned(pinFile: string, checkout: string): Sets {
+export function pinnedAt(pinFile: string, checkout: string): string {
   const pin = PinSchema.parse(JSON.parse(readFileSync(pinFile, 'utf8')))
   const git = (...args: string[]): string =>
     execFileSync('git', ['-C', checkout, ...args], { encoding: 'utf8' }).trim()
@@ -116,5 +179,8 @@ export function loadPinned(pinFile: string, checkout: string): Sets {
   if (changed !== '') throw new Error(`the data differs from its commit:\n${changed}`)
   if (pin.scorer_version !== SCORER_VERSION)
     throw new Error(`the pin names ${pin.scorer_version}, this bench is ${SCORER_VERSION}`)
-  return loadPacked(join(checkout, pin.path))
+  return join(checkout, pin.path)
 }
+
+export const loadPinned = (pinFile: string, checkout: string): Sets =>
+  loadPacked(pinnedAt(pinFile, checkout))
