@@ -448,6 +448,20 @@ declare const looked: {
                     readonly optional: true;
                     readonly since: 3;
                 };
+                readonly mark: {
+                    readonly optional: true;
+                    readonly since: 5;
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                };
+                readonly spelled: {
+                    readonly optional: true;
+                    readonly since: 5;
+                    readonly rule: {
+                        readonly kind: 'string';
+                    };
+                };
             };
         },
         {
@@ -1785,6 +1799,7 @@ export declare const workspaceProtocol: {
                     readonly bytes: number;
                     readonly ignored: boolean;
                     readonly kind: "file";
+                    readonly mark?: string;
                     readonly modifiedMs: number;
                     readonly saving?: {
                         readonly kind: "offered";
@@ -1792,6 +1807,7 @@ export declare const workspaceProtocol: {
                         readonly kind: "absent";
                         readonly why: "file-system" | "no-access" | "nowhere-to-keep" | "platform" | "shared" | "too-large";
                     };
+                    readonly spelled?: string;
                 } | {
                     readonly ignored: boolean;
                     readonly kind: "directory";
@@ -1830,6 +1846,38 @@ export declare const workspaceProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
                 readonly workspace: string;
             }>;
+        };
+        readonly 'seek-file': {
+            readonly outcomes: {
+                succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly isWhole: boolean;
+                    readonly path: string | null;
+                }>;
+                'not-found': import("@omne-harness/public-contract").Codec<{
+                    readonly what: "path";
+                } | {
+                    readonly reason: string;
+                    readonly what: "instance";
+                }>;
+                invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: string;
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly instance: string;
+                readonly mark: string;
+                readonly path: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly workspace: string;
+            }>;
+            readonly since: 5;
         };
         readonly 'read-file': {
             readonly outcomes: {

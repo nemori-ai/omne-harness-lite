@@ -12,6 +12,8 @@ import { NO_DRAFTS } from '../model/file-drafts.ts'
 import { ROOT } from '../model/file-identity.ts'
 import type { FileReads } from '../model/file-reads.ts'
 import { asideText } from '../model/file-saving.ts'
+import type { FileMarks } from '../model/file-marks.ts'
+import type { FileSeeking } from '../model/file-seeking.ts'
 import type { FileTrails } from '../model/file-trails.ts'
 import { FileTree, type FileRoot } from '../model/file-tree.ts'
 import type { FileWrites } from '../model/file-writes.ts'
@@ -19,6 +21,7 @@ import type { FreshMarks } from '../model/fresh-marks.ts'
 import type { ConventionPlace } from '../model/open-directory.ts'
 import type { FileOpener } from '../model/open-file.ts'
 import type { WatchInstance } from '../model/shared-watch.ts'
+import { ShownFile } from '../model/shown-file.ts'
 import type { SurfaceSight } from '../model/surface-sight.ts'
 import { TreeActs } from '../model/tree-acts.ts'
 import type { TreeDoubts } from '../model/tree-doubts.ts'
@@ -47,6 +50,8 @@ export type ConventionKit = Readonly<{
   doubts: TreeDoubts
   watch: WatchInstance
   trails: FileTrails
+  marks: FileMarks
+  seeking: FileSeeking
   fresh: FreshMarks
   memory: TreeMemory
   open: FileOpener
@@ -121,6 +126,7 @@ function useSubject(
       moved: move => void trails.said(at, move),
       setAside,
     })
+    const shown = new ShownFile(kit)
     return Object.freeze({
       convention,
       title,
@@ -128,14 +134,19 @@ function useSubject(
       directory,
       files,
       canWrite,
-      watch: listener => watchDirectory(kit, at, directory, listener),
+      watch: listener =>
+        watchDirectory({ ...kit, settled: () => shown.settle() }, at, directory, listener),
       place: {
         get was() {
           return places.read(at, directory)
         },
         keep: words => places.keep(at, directory, words),
       },
-      showing: sight.show,
+      showing(what) {
+        sight.show(what)
+        const path = what === null ? null : placeIn(directory, what.path)
+        shown.show(path === null ? null : { at, path })
+      },
       async open(path) {
         const there = placeIn(directory, path)
         if (there === null) return notOpenedWords(path, '这个路径不在这个目录里')

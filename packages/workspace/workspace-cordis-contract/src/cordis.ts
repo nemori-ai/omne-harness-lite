@@ -104,6 +104,7 @@ export abstract class WorkspaceContentsService extends Service implements Worksp
 
   abstract readonly list: WorkspaceFiles<unknown>['list']
   abstract readonly look: WorkspaceFiles<unknown>['look']
+  abstract readonly seek: WorkspaceFiles<unknown>['seek']
   abstract readonly read: WorkspaceFiles<unknown>['read']
   abstract readonly find: WorkspaceFiles<unknown>['find']
   abstract readonly readOverwritten: WorkspaceFiles<unknown>['readOverwritten']

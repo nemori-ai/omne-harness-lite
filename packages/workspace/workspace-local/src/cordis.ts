@@ -103,6 +103,7 @@ type Contents = Pick<
 class LocalContents extends WorkspaceContentsService {
   readonly list: WorkspaceFiles<unknown>['list']
   readonly look: WorkspaceFiles<unknown>['look']
+  readonly seek: WorkspaceFiles<unknown>['seek']
   readonly read: WorkspaceFiles<unknown>['read']
   readonly find: WorkspaceFiles<unknown>['find']
   readonly readOverwritten: WorkspaceFiles<unknown>['readOverwritten']
@@ -117,6 +118,7 @@ class LocalContents extends WorkspaceContentsService {
     super(ctx)
     this.list = files.list
     this.look = files.look
+    this.seek = files.seek
     this.read = files.read
     this.find = files.find
     this.readOverwritten = files.readOverwritten

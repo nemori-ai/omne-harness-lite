@@ -120,6 +120,7 @@ export function world() {
   const contents: WorkspaceContents = {
     list: reading('list'),
     look: reading('look'),
+    seek: reading('seek'),
     stat: nothing,
     read: reading('read'),
     find: reading('find'),

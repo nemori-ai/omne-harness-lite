@@ -79,13 +79,14 @@ const outcomes = async ({ client }: ReturnType<typeof person>, at: Attached, pat
   const answers = await Promise.all([
     client['list-files'](where),
     client['look-at-file'](where),
+    client['seek-file']({ ...where, mark: '7:9' }),
     client['read-file']({ ...where, path: path === 'src' ? 'src/cart.ts' : path }),
     client['find-files']({ ...where, pattern: { by: 'text', text: 'discount' } }),
   ])
   return answers.map(answer => answer.outcome)
 }
-const SUCCEEDED = Array(4).fill('succeeded')
-const DENIED = Array(4).fill('denied')
+const SUCCEEDED = Array(5).fill('succeeded')
+const DENIED = Array(5).fill('denied')
 
 describe('the files of a workspace over workspace/v1', () => {
   it(
@@ -121,6 +122,16 @@ describe('the files of a workspace over workspace/v1', () => {
         expect(await client['read-file']({ ...cart, from: 6, limit: 5 })).toMatchObject({
           body: { version: sha('const total = 2\n'), part: Uint8Array.from(Buffer.from('total')) },
         })
+        const looked = await client['look-at-file'](cart)
+        const mark =
+          looked.outcome === 'succeeded' && looked.body.kind === 'file' && looked.body.mark
+        if (typeof mark !== 'string') throw new Error('it has no mark')
+        renameSync(join(root, 'src'), join(root, 'lib'))
+        expect(await client['seek-file']({ ...cart, mark })).toEqual({
+          outcome: 'succeeded',
+          body: { path: 'lib/cart.ts', isWhole: true },
+        })
+        renameSync(join(root, 'lib'), join(root, 'src'))
         const found = await client['find-files']({
           ...at,
           path: '.',

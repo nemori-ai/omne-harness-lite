@@ -27,6 +27,7 @@ import {
 } from '@omne-harness/workspace-contract'
 import { createKnownVersions } from './content-version.ts'
 import { meet, refused, spelledOnDisk, type Met } from './contents-place.ts'
+import { markOf, seekFile } from './contents-seeking.ts'
 import {
   createHostWays,
   failureOf,
@@ -269,8 +270,19 @@ async function lookAt(ways: HostWays, at: ContentsAt, met: Met): Promise<Attempt
   if (saving.kind !== 'read') return saving
   const isIgnored = at.path !== ROOT_PATH && ignoredPaths(rules)(at.path, met.stat.isDirectory())
   const version = met.stat.isFile() ? ways.known.of(met.stat) : undefined
-  const thing = { ...thingAt(met.stat), ignored: isIgnored, saving: saving.value }
-  return { kind: 'read', value: { ...thing, ...(version !== undefined && { version }) } }
+  const mark = markOf(met.stat)
+  const spelled = mark === undefined ? undefined : await spelledOnDisk(at)
+  return {
+    kind: 'read',
+    value: {
+      ...thingAt(met.stat),
+      ignored: isIgnored,
+      saving: saving.value,
+      ...(version !== undefined && { version }),
+      ...(mark !== undefined && { mark }),
+      ...(spelled?.kind === 'read' && spelled.value !== at.path && { spelled: spelled.value }),
+    },
+  }
 }
 
 export function createHostContents(
@@ -287,6 +299,7 @@ export function createHostContents(
         return { kind: 'read', value: { ...thingAt(stat), ...(isBarred && { isBarred }) } }
       }),
     spelled: spelledOnDisk,
+    seek: (at, mark) => seekFile(at, mark, options.now),
     read: (at, range, signal) =>
       steady(
         at,

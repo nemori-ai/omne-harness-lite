@@ -13,7 +13,8 @@ import { OTHER, TENANT, tenantOf, world } from './fixtures/world.ts'
 const INSTANCE = 'wsi_00000000000000000000000001'
 const WORKSPACE = 'wsp_00000000000000000000000001'
 const AT = { workspace: WORKSPACE, instance: INSTANCE, path: 'src' }
-const NAMES = ['list-files', 'look-at-file', 'read-file', 'find-files'] as const
+const NAMES = ['list-files', 'look-at-file', 'seek-file', 'read-file', 'find-files'] as const
+const MARK = { mark: '7:9' }
 const PATTERN = { by: 'name', name: 'a' }
 
 async function shop() {
@@ -25,14 +26,19 @@ async function shop() {
       NAMES.map(name =>
         w.call(
           name,
-          { ...AT, ...(name === 'find-files' ? { pattern: PATTERN } : {}), ...overrides },
+          {
+            ...AT,
+            ...(name === 'find-files' ? { pattern: PATTERN } : {}),
+            ...(name === 'seek-file' ? MARK : {}),
+            ...overrides,
+          },
           tenant,
         ),
       ),
     )
   const answers = (answer: unknown) =>
     (w.read.answers = Object.fromEntries(
-      ['list', 'look', 'read', 'find'].map(name => [name, answer]),
+      ['list', 'look', 'seek', 'read', 'find'].map(name => [name, answer]),
     ) as never)
   return { ...w, every, answers }
 }
@@ -43,6 +49,7 @@ describe('reading the files of an instance', () => {
     const place = { tenant: tenantOf(TENANT), root: '/shop', rootIdentity: '1:1', path: 'src' }
     await w.call('list-files', { ...AT, after: 'b', limit: 2 })
     await w.call('look-at-file', AT)
+    await w.call('seek-file', { ...AT, ...MARK })
     await w.call('read-file', { ...AT, from: 3, limit: 4 })
     const after = { path: 'src/a.ts', line: 7 }
     const asked = { pattern: PATTERN, ignoreCase: true, everything: true, after }
@@ -50,6 +57,7 @@ describe('reading the files of an instance', () => {
     expect(w.read.asked).toEqual([
       ['list', place, { after: 'b', limit: 2 }],
       ['look', place],
+      ['seek', place, '7:9'],
       ['read', place, { from: 3, bytes: 4 }, undefined],
       ['find', place, { ...asked, limit: FILE_PAGES.hits }],
     ])
@@ -69,7 +77,13 @@ describe('reading the files of an instance', () => {
         skipped,
         next: 'out',
       }),
-      look: read({ ...file, saving: { kind: 'absent', why: 'shared' } }),
+      look: read({
+        ...file,
+        saving: { kind: 'absent', why: 'shared' },
+        mark: '7:9',
+        spelled: 'Src',
+      }),
+      seek: read({ path: 'lib/a.ts', isWhole: true }),
       read: read({ version: 'sha256:0', bytes: 3, from: 0, part: Uint8Array.of(0, 1, 2) }),
       find: read({
         hits: [{ path: 'src/a.ts', kind: 'file', line: { number: 1, excerpt: 'a' } }],
@@ -86,7 +100,14 @@ describe('reading the files of an instance', () => {
         skipped,
         next: 'out',
       },
-      { ...file, modifiedMs: 0, saving: { kind: 'absent', why: 'shared' } },
+      {
+        ...file,
+        modifiedMs: 0,
+        saving: { kind: 'absent', why: 'shared' },
+        mark: '7:9',
+        spelled: 'Src',
+      },
+      { path: 'lib/a.ts', isWhole: true },
       { version: 'sha256:0', bytes: 3, from: 0, part: 'AAEC' },
       {
         hits: [{ path: 'src/a.ts', kind: 'file', line: { number: 1, excerpt: 'a' } }],
@@ -110,12 +131,12 @@ describe('reading the files of an instance', () => {
   ])('answers %j as %j', async (answer, outcome) => {
     const w = await shop()
     w.answers(answer)
-    expect(await w.every()).toEqual(Array(4).fill(outcome))
+    expect(await w.every()).toEqual(Array(5).fill(outcome))
   })
 
   it('is denied to a tenant without a relation, and to anyone for what is no workspace or instance', async () => {
     const w = await shop()
-    const denied = Array(4).fill({ outcome: 'denied' })
+    const denied = Array(5).fill({ outcome: 'denied' })
     expect(await w.every({}, OTHER)).toEqual(denied)
     expect(await w.every({ workspace: 'nope' })).toEqual(denied)
     expect(await w.every({ workspace: 'wsp_00000000000000000000000009' })).toEqual(denied)
@@ -126,7 +147,7 @@ describe('reading the files of an instance', () => {
   it('refuses a path that is not below the root, and a place to go on from that is none', async () => {
     const w = await shop()
     expect(await w.every({ path: '../secret' })).toEqual(
-      Array(4).fill({ outcome: 'invalid', body: { reason: 'bad-path' } }),
+      Array(5).fill({ outcome: 'invalid', body: { reason: 'bad-path' } }),
     )
     expect(await w.call('find-files', { ...AT, pattern: PATTERN, after: { path: '/a' } })).toEqual({
       outcome: 'invalid',

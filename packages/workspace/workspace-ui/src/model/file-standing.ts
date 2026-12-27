@@ -5,8 +5,14 @@ import { notSaved } from './words.ts'
 
 export const GONE = '这个文件不在了，看到的是它最后的样子。'
 
-/** The beginning of a file as it was just read, and why it cannot be saved: null when it can. */
-export type FirstLook = Readonly<{ part: ReadPart; shut: string | null }>
+/** The beginning of a file as it was just read, and why it cannot be saved: null when it can. `mark`: what it is found by
+ * once it is not at its path. `spelled`: its path as the disk has it, when that is another. */
+export type FirstLook = Readonly<{
+  part: ReadPart
+  shut: string | null
+  mark: string | null
+  spelled: string | null
+}>
 /** `gone`: only a draft of it is left. */
 export type FirstSeen = FirstLook | 'gone'
 
@@ -26,7 +32,9 @@ export async function lookAt(
         ? '它不在了'
         : look.reason
       : notSaved(look.value.kind === 'file' ? look.value.saving : undefined)
-  return { kind: 'read', value: { part: read.value, shut } }
+  const { mark = null, spelled = null } =
+    look.kind === 'read' && look.value.kind === 'file' ? look.value : {}
+  return { kind: 'read', value: { part: read.value, shut, mark, spelled } }
 }
 
 const doubtOf = (lost: Lost): string =>

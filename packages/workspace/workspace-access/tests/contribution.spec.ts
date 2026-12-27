@@ -42,6 +42,7 @@ const SAMPLES: Record<Name, Record<string, unknown>> = {
   'query-dissociate': { ...ending, instance: INSTANCE },
   'list-files': { workspace: WORKSPACE, instance: INSTANCE, path: '.' },
   'look-at-file': { workspace: WORKSPACE, instance: INSTANCE, path: 'a' },
+  'seek-file': { workspace: WORKSPACE, instance: INSTANCE, path: 'a', mark: '7:9' },
   'read-file': { workspace: WORKSPACE, instance: INSTANCE, path: 'a' },
   'find-files': {
     workspace: WORKSPACE,

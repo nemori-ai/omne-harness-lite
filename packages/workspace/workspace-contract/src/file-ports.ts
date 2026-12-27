@@ -4,8 +4,10 @@ import type {
   ContentsAt,
   FileAt,
   FileLooked,
+  FileMark,
   FilePart,
   FileRange,
+  FileSought,
   FileThing,
   FilesAnswer,
   FilesFindAsked,
@@ -34,6 +36,7 @@ export interface WorkspaceContents {
   stat(at: ContentsAt): Promise<ContentsAnswer<FileThing & Readonly<{ isBarred?: boolean }>>>
   /** The path as the disk has it, which may take several spellings for one name. What is not there, or is a link, keeps the name it was asked by below the last directory that is. */
   spelled(at: ContentsAt): Promise<ContentsAnswer<RelativePath>>
+  seek(at: ContentsAt, mark: FileMark): Promise<ContentsAnswer<FileSought>>
   read(at: ContentsAt, range: FileRange, signal?: AbortSignal): Promise<ContentsAnswer<FilePart>>
   /** `without`: directories that are not looked in, for one who is not to know of what is there; what is kept of git is left out as well then, `everything` or not. */
   find(
@@ -57,6 +60,7 @@ export interface WorkspaceContents {
 export interface WorkspaceFiles<P> extends WorkspaceFileWrites<P> {
   list(access: Access<P>, at: FileAt, asked?: FilesListAsked): Promise<FilesAnswer<FilesPage>>
   look(access: Access<P>, at: FileAt): Promise<FilesAnswer<FileLooked>>
+  seek(access: Access<P>, at: FileAt, mark: FileMark): Promise<FilesAnswer<FileSought>>
   read(
     access: Access<P>,
     at: FileAt,
