@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HANDED_OFF, type SessionCalls } from '@omne-harness/goal-session'
+import { OPENED, type SessionCalls } from '@omne-harness/goal-session'
 import { readJsonText } from '@omne-harness/json-text'
 import { sessionCallsOf, type SessionCallPorts } from '../src/session-calls.ts'
 
@@ -83,7 +83,7 @@ function calls(
       },
     }),
     host: {
-      work: (_: unknown, system: unknown) => `lines as ${String(system)}`,
+      work: (_: unknown, system: unknown) => `work as ${String(system)}`,
       drivesByDefault: async () => true,
       directoryOf: async (_: unknown, as: unknown, work: unknown) => read({ as, work }),
     },
@@ -94,6 +94,7 @@ function calls(
 const USER = 'message.user'
 const REMINDER = 'message.system_reminder'
 const START = 'run.started'
+const started = (run: string): Entry => ({ id: run, kind: START, payload: { run, initial: [] } })
 const FAR = Array.from({ length: 20 }, (_, n) => entry(`far-${n}`, REMINDER, 'another line'))
 
 describe('what goals ask of the history of a session', () => {
@@ -105,47 +106,30 @@ describe('what goals ask of the history of a session', () => {
     expect(w.asked).toMatchObject([{ principal: 'the session itself', ...AT }])
   })
 
-  it('the head is the newest message, not an entry that says nothing; the first run is the oldest', async () => {
-    const log = [
-      entry('r1', START),
-      entry('e1', USER),
-      entry('r2', START),
-      entry('x', 'model.call'),
-    ]
+  it('the head is the newest message, not an entry that says nothing', async () => {
+    const log = [started('r1'), entry('e1', USER), started('r2'), entry('x', 'model.call')]
     const { of } = calls(log)
     expect(await of.head(AT)).toEqual(read('e1'))
-    expect(await of.firstRun(AT)).toEqual(read('r1'))
     for (const kind of ['message.assistant', 'message.tool', REMINDER])
       expect(await calls([...log, entry('last', kind)]).of.head(AT)).toEqual(read('last'))
     expect(await calls([]).of.head(AT)).toEqual(read(null))
-    expect(await calls([]).of.firstRun(AT)).toEqual(read(null))
   })
 
   it('goes back page after page to what it looks for, and stops there', async () => {
-    const log = [entry('e1', USER, 'do it'), entry('r1', START), ...FAR.slice(0, 5)]
+    const log = [entry('e1', USER, 'do it'), started('r1'), ...FAR.slice(0, 5)]
     const w = calls(log)
-    expect(await w.of.opened({ ...AT, closed: false })).toEqual(
-      read({ since: 'e1', text: 'do it', run: 'r1' }),
-    )
+    expect(await w.of.opened({ ...AT, run: 'r1' })).toEqual(read({ since: 'e1', text: 'do it' }))
     expect(w.asked.slice(1)).toMatchObject([{ cursor: 'c1' }, { cursor: 'c2' }, { cursor: 'c3' }])
   })
 
   it('goes back eight pages at most: a beginning further off is told as none', async () => {
-    const log = [entry('e1', USER, 'do it'), entry('r1', START), ...FAR]
+    const log = [entry('e1', USER, 'do it'), started('r1'), ...FAR]
     const w = calls(log)
-    expect(await w.of.opened({ ...AT, closed: false })).toEqual(read(null))
+    expect(await w.of.opened({ ...AT, run: 'r1' })).toEqual(read(null))
     expect(w.asked.length).toBeLessThanOrEqual(9)
     const shorter = calls([...log.slice(0, 2), ...FAR.slice(0, 14)])
-    expect(await shorter.of.opened({ ...AT, closed: false })).toMatchObject(read({ run: 'r1' }))
-  })
-
-  it('of a session that handed its work on, only what stood before that is of the work', async () => {
-    const log = [entry('e1', USER, 'the first'), entry('h', HANDED_OFF), entry('e2', USER, 'later')]
-    expect(await calls(log).of.asked({ ...AT, closed: true })).toEqual(
-      read({ at: 'e1', text: 'the first' }),
-    )
-    expect(await calls(log).of.asked({ ...AT, closed: false })).toEqual(
-      read({ at: 'e2', text: 'later' }),
+    expect(await shorter.of.opened({ ...AT, run: 'r1' })).toEqual(
+      read({ since: 'e1', text: 'do it' }),
     )
   })
 
@@ -166,13 +150,13 @@ describe('what goals ask of the history of a session', () => {
       entry('a1', 'message.assistant', 'call'),
       entry('t1', 'message.tool', 'one'),
       entry('t2', 'message.tool'),
-      entry('h', HANDED_OFF),
+      entry('h', OPENED),
     ]
     const { of } = calls(log)
     const ids = (page: unknown) =>
       (page as { value: { entries: Entry[] } }).value.entries.map(({ id }) => id)
     const first = await of.resultsAfter({ ...AT, after: 't0', cursor: null })
-    expect(first).toEqual(read({ entries: [log[2], log[3]], next: 'c1' }))
+    expect(first).toEqual(read({ entries: [log[2], log[3]], next: 'c1', segment: 1 }))
     const last = await of.resultsAfter({ ...AT, after: 't0', cursor: 'c1' })
     expect([ids(last), last]).toMatchObject([['h'], read({ next: null })])
     expect(ids(await of.resultsAfter({ ...AT, after: null, cursor: null }))).toEqual(['t0', 't1'])
@@ -180,7 +164,7 @@ describe('what goals ask of the history of a session', () => {
   })
 
   it('that cannot be read is unavailable, never empty: no service, no principal, or a page that fails', async () => {
-    const log = [entry('e1', USER, 'do it'), entry('r1', START), ...FAR.slice(0, 5)]
+    const log = [entry('e1', USER, 'do it'), started('r1'), ...FAR.slice(0, 5)]
     for (const w of [
       calls(log, { up: false }),
       calls(log, { issued: false }),
@@ -188,12 +172,12 @@ describe('what goals ask of the history of a session', () => {
     ])
       for (const answer of [
         w.of.head(AT),
-        w.of.firstRun(AT),
-        w.of.opened({ ...AT, closed: false }),
+        w.of.begins(AT),
+        w.of.opened({ ...AT, run: 'r1' }),
         w.of.resultsAfter({ ...AT, after: null, cursor: null }),
       ])
         expect(await answer).toEqual(UNAVAILABLE)
-    expect(await calls(log, { broken: 2 }).of.opened({ ...AT, closed: false })).toEqual(UNAVAILABLE)
+    expect(await calls(log, { broken: 2 }).of.opened({ ...AT, run: 'r1' })).toEqual(UNAVAILABLE)
   })
 
   it('asks the host where a session works as the session itself, and hands it the works of a tenant as goals', async () => {
@@ -204,7 +188,7 @@ describe('what goals ask of the history of a session', () => {
     )
     expect(w.issues).toEqual([{ actor: 'maintainer', ...AT }])
     expect(await calls([], { issued: false }).of.where({ ...AT, work })).toEqual(UNAVAILABLE)
-    expect(calls([]).of.lines).toBe('lines as goals')
+    expect(calls([]).of.work).toBe('work as goals')
     const modes = { creation: { modes: { kind: 'default', source: 's' } }, changes: [] } as never
     expect(await calls([]).of.drives({ ...AT, work: modes })).toEqual(read(true))
   })

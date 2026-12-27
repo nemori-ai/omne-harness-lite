@@ -37,7 +37,6 @@ const OPTIMISTIC: ReadonlySet<MutationName> = new Set([
 ])
 
 const STATE_REFUSALS: ReadonlySet<SessionFailure['kind']> = new Set([
-  'continued',
   'archived',
   'frozen',
   'run-active',

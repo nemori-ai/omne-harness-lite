@@ -10,7 +10,6 @@ import {
   type GoalClosures,
   type GoalExamining,
   type GoalJudging,
-  type GoalLines,
   type GoalSessions,
 } from '@omne-harness/goal'
 import type {
@@ -34,7 +33,6 @@ export type GoalLocalOptions = Readonly<{
     }>
   ports: Readonly<{
     authority: GoalAuthority
-    lines: GoalLines
     sessions: GoalSessions
     cards: GoalCards
     calls: GoalCalls

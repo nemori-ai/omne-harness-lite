@@ -1,13 +1,12 @@
-import { callRef, type GoalHistory, type PortRead, type WorkLine } from '@omne-harness/goal'
+import { callRef, type GoalHistory, type PortRead } from '@omne-harness/goal'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { SessionCalls } from './ports.ts'
-import { encodePosition } from './positions.ts'
-import { entriesOf, segmentsSince, type Segment } from './segments.ts'
+import { entriesSince, type Placed } from './thread.ts'
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
 type Read = Extract<Awaited<ReturnType<GoalHistory['calls']>>, { kind: 'read' }>
 type ObservedCall = Read['value'][number]
-/** How many pages of the history of one session one read of its calls takes before it says it could not tell. */
+/** How many pages of the history of one segment one read of its calls takes before it says it could not tell. */
 export const HISTORY_PAGE_LIMIT = 256
 
 export type MadeCall = Readonly<{ tool: string; arguments: unknown; result: string }>
@@ -102,53 +101,39 @@ export function lastSaid(entries: readonly unknown[]): string | null {
   return said === '' ? null : said
 }
 
-type LineCall = Omit<ObservedCall, 'order'>
+/** The calls of a history that is read by its segments: a provider may use the id of a call again in another one. */
+function callsIn(entries: readonly Placed[], describe: DescribeCall): readonly ObservedCall[] {
+  const segments = Map.groupBy(entries, ({ segment }) => segment)
+  return [...segments]
+    .flatMap(([segment, part]) =>
+      madeCalls(part.map(({ entry }) => entry)).map(({ ref, ...call }) => ({
+        ref: callRef(segment, ref),
+        ...describe(call),
+      })),
+    )
+    .map((call, order) => ({ ...call, order }))
+}
 
-/** The tool calls of a line of work since a goal was set, read from the history of each of its sessions and described by the assembly. */
+/** The tool calls of a session since a goal was set, read from its history and described by the assembly. */
 export function createGoalHistory(calls: SessionCalls, describe: DescribeCall): GoalHistory {
-  /** The calls of the sessions that ended their part, kept as long as the reading of the line they were read for: their part does not change. */
-  const closed = new WeakMap<WorkLine, Map<string, readonly LineCall[]>>()
-
-  async function callsOf(segment: Segment): Promise<readonly LineCall[] | null> {
-    const entries = await entriesOf(calls.callsAfter, segment, HISTORY_PAGE_LIMIT)
-    if (entries === null) return null
-    return madeCalls(entries).map(({ ref, ...call }) => ({
-      ref: callRef(segment.number, ref),
-      ...describe(call),
-    }))
-  }
-
-  async function callsOn(work: WorkLine, segment: Segment): Promise<readonly LineCall[] | null> {
-    if (segment.number === work.segments.length) return callsOf(segment)
-    const kept = closed.get(work) ?? new Map<string, readonly LineCall[]>()
-    closed.set(work, kept)
-    const key = encodePosition({ session: segment.session, entry: segment.after })
-    const made = kept.get(key) ?? (await callsOf(segment))
-    if (made !== null) kept.set(key, made)
-    return made
+  async function read<T>(
+    [tenant, session, since]: Parameters<GoalHistory['calls']>,
+    none: T,
+    of: (entries: readonly Placed[]) => T,
+  ): Promise<PortRead<T>> {
+    const legal = tenantCodec.parse(tenant)
+    if (!legal.ok) return { kind: 'read', value: none }
+    const at = { tenant: legal.value, session, since }
+    const entries = await entriesSince(calls.callsAfter, at, HISTORY_PAGE_LIMIT)
+    return entries === null ? UNAVAILABLE : { kind: 'read', value: of(entries) }
   }
 
   return {
-    async calls(tenant, work, since): Promise<PortRead<readonly ObservedCall[]>> {
-      const legal = tenantCodec.parse(tenant)
-      if (!legal.ok) return { kind: 'read', value: [] }
-      const segments = segmentsSince(legal.value, work, since)
-      if (segments === null) return UNAVAILABLE
-      const made: LineCall[] = []
-      for (const segment of segments) {
-        const part = await callsOn(work, segment)
-        if (part === null) return UNAVAILABLE
-        made.push(...part)
-      }
-      return { kind: 'read', value: made.map((call, order) => ({ ...call, order })) }
-    },
-    async said(tenant, work, since) {
-      const legal = tenantCodec.parse(tenant)
-      if (!legal.ok) return { kind: 'read', value: null }
-      const head = segmentsSince(legal.value, work, since)?.at(-1)
-      if (head === undefined) return UNAVAILABLE
-      const entries = await entriesOf(calls.callsAfter, head, HISTORY_PAGE_LIMIT)
-      return entries === null ? UNAVAILABLE : { kind: 'read', value: lastSaid(entries) }
-    },
+    calls: (...at) => read(at, [], entries => callsIn(entries, describe)),
+    said: (...at) =>
+      read<string | null>(at, null, entries => {
+        const current = entries.at(-1)?.segment
+        return lastSaid(entries.filter(({ segment }) => segment === current).map(e => e.entry))
+      }),
   }
 }

@@ -26,7 +26,7 @@ const needsXvfb = process.platform === 'linux'
 const hasDisplay = !needsXvfb || spawnSync('xvfb-run', ['--help']).error === undefined
 
 const OBSERVE = JSON.stringify({
-  protocol: { name: 'session', major: 1 },
+  protocol: { name: 'session', major: 2 },
   observation: 'observe-session',
   messageId: 'm-1',
   open: { session: 's' },
@@ -153,13 +153,13 @@ it(
         protocols: [
           { name: 'access', major: 1 },
           { name: 'identity', major: 1 },
-          { name: 'session', major: 1 },
+          { name: 'session', major: 2 },
         ],
       })
       await new Promise(resolve => request.signal.addEventListener('abort', resolve))
       return { kind: 'aborted' }
     })
-    server.stream('session/v1 observe-session', async function* (request) {
+    server.stream('session/v2 observe-session', async function* (request) {
       yield value({ kind: 'state', n: 1 })
       await new Promise(resolve => request.signal.addEventListener('abort', resolve))
       cancelled += 1

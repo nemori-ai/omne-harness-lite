@@ -1,0 +1,119 @@
+// @module-tag slow
+import { beforeAll, describe, expect, it } from 'vitest'
+import { RULES, search, type Bounds, type Found, type Rule } from './changeover-search.ts'
+import { REAL, type Core } from './changeover-session.ts'
+
+const TIMEOUT = 300_000
+
+/** Every operation for a few steps from each point of a handoff; then the operations of one question for more. */
+const SEARCHES: readonly Omit<Bounds, 'core'>[] = [
+  { depth: 4 },
+  { depth: 4, given: ['handoff'] },
+  { depth: 4, given: ['handoff', 'completed'] },
+  { depth: 3, given: ['handoff', 'paused'] },
+  { depth: 3, given: ['handoff', 'completed', 'start'] },
+  { depth: 3, given: ['handoff', 'paused'], attendance: 'unattended' },
+  {
+    depth: 7,
+    operations: ['person', 'later', 'handoff', 'completed', 'stop-first', 'start', 'hand', 'take'],
+  },
+  {
+    depth: 7,
+    operations: ['call-other', 'handoff', 'completed', 'failed', 'start', 'stop', 'interrupt'],
+  },
+  {
+    depth: 7,
+    operations: ['person', 'handoff', 'completed', 'archive', 'unarchive', 'freeze', 'compact'],
+  },
+]
+
+describe('a work thread through its handoffs, over the real decide and reduce', () => {
+  const broken = new Map<Rule, Found>()
+  const reached = new Set<string>()
+  beforeAll(() => {
+    for (const bounds of SEARCHES) {
+      const found = search({ core: REAL, ...bounds })
+      for (const pair of found.reached) reached.add(pair)
+      for (const [rule, shortest] of found.broken)
+        if (shortest.path.length < (broken.get(rule)?.path.length ?? Infinity))
+          broken.set(rule, shortest)
+    }
+  }, TIMEOUT)
+
+  it.each(Object.entries(RULES) as [Rule, string][])('%s: %s', rule => {
+    const found = broken.get(rule)
+    if (found !== undefined) expect.fail(`${found.path.join(' > ')}\n${found.detail}`)
+  })
+
+  it('reaches what a person may do while a session closes, between two, and in the one that goes on', () => {
+    const stops = ['stop-first', 'archive', 'person', 'later', 'call-other', 'interrupt', 'compact']
+    const expected = stops.flatMap(name =>
+      ['closing', 'between', 'goes-on'].map(phase => `${name}@${phase}`),
+    )
+    expect(expected.filter(pair => !reached.has(pair))).toEqual([])
+  })
+})
+
+type Reduce = Core['reduce']
+type Snapshot = Extract<ReturnType<Reduce>, { kind: 'reduced' }>['snapshot']
+const spoiled = (spoil: (before: Snapshot, after: Snapshot) => Snapshot): Core => ({
+  ...REAL,
+  reduce: (before, batch, ...reads) => {
+    const reduced = REAL.reduce(before, batch, ...reads)
+    if (reduced.kind !== 'reduced' || before === null) return reduced
+    return { ...reduced, snapshot: spoil(before, reduced.snapshot) }
+  },
+})
+const opens = (before: Snapshot, after: Snapshot) =>
+  after.segment?.ordinal !== before.segment?.ordinal
+const without = (after: Snapshot, field: keyof Snapshot): Snapshot =>
+  Object.fromEntries(Object.entries(after).filter(([key]) => key !== field)) as Snapshot
+
+/** One rule taken out of the real pair each time: the search has to see it. */
+const CONTROLS: readonly Readonly<{ what: string; core: Core; breaks: Rule }>[] = [
+  {
+    what: 'a stop that names the Run before finds nothing to stop',
+    core: spoiled((_before, after) =>
+      after.goingOn === undefined ? after : { ...after, goingOn: { ...after.goingOn, runs: [] } },
+    ),
+    breaks: 'AStopIsAStop',
+  },
+  {
+    what: 'the person is not waited for after a pause',
+    core: spoiled((before, after) =>
+      opens(before, after) ? without(after, 'awaitingPerson') : after,
+    ),
+    breaks: 'goesOn',
+  },
+  {
+    what: 'a session goes on in the loop chosen since',
+    core: spoiled((_before, after) =>
+      after.run.kind === 'active' && after.segment !== undefined
+        ? { ...after, run: { ...after.run, loop: { kind: 'named', name: 'live' } } }
+        : after,
+    ),
+    breaks: 'loop',
+  },
+  {
+    what: 'what the Run took comes back as well',
+    core: spoiled((before, after) =>
+      opens(before, after)
+        ? { ...after, pending: [...(before.unanswered ?? []), ...after.pending] }
+        : after,
+    ),
+    breaks: 'place',
+  },
+  {
+    what: 'the residents of the session before stay admitted',
+    core: spoiled((before, after) => (opens(before, after) ? without(after, 'adoptsAnew') : after)),
+    breaks: 'anew',
+  },
+]
+
+it.each(CONTROLS)('the search sees it when $what', ({ core, breaks }) => {
+  const operations = ['call-other', 'handoff', 'completed', 'paused', 'start', 'stop-first']
+  const given = ['take']
+  expect([
+    ...search({ core, depth: 5, operations: [...operations, ...given] }).broken.keys(),
+  ]).toContain(breaks)
+})

@@ -10,6 +10,7 @@ import {
   BACKGROUND_CALLS_COMPONENT,
   BACKGROUND_OUTCOME_SOURCE,
   BACKGROUND_STOP_SOURCE,
+  GOES_ON_SOURCE,
   createBackgroundDerivedInputs,
   createSessionCallControlPlugin,
   LIVE_CALL_SOURCE,
@@ -108,6 +109,11 @@ describe('the admissions of the inputs Session derives from background calls', (
     const derived = createBackgroundDerivedInputs(() => undefined)
     expect(derived.admission('background-outcome')).toBeNull()
     expect(derived.admission('background-stop')).toBeNull()
+  })
+
+  it('answer what goes on with the work whoever is registered: a handoff waits for nobody', () => {
+    const goesOn = { declaration: GOES_ON_SOURCE, subject: SESSION }
+    expect(createBackgroundDerivedInputs(() => undefined).admission('goes-on')).toEqual(goesOn)
   })
 })
 

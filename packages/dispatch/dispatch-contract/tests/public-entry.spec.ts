@@ -29,7 +29,6 @@ it('exports the values, the table of transitions, the pure decisions and the req
     'interruptedSchema',
     'interrupterSchema',
     'isOpen',
-    'lineRefSchema',
     'loopNameSchema',
     'messageRequestSchema',
     'modeSchema',

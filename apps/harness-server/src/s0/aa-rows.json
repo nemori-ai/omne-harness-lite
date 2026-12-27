@@ -301,10 +301,6 @@
         "sessionWorkPrincipals",
         "sessionDelegatedTransactions",
         "tenantDomainScannerPrincipal",
-        "continuityHandoffPrincipal",
-        "definitionMappings",
-        "sessionModesInstallation",
-        "sessionWorkingDirectory",
         "principalVerifier",
         "principalIssuer"
       ]

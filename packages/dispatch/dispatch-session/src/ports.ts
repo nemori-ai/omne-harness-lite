@@ -46,7 +46,7 @@ export type PlaceCheck =
 /** The calls of Session a dispatch makes. What it creates, sends and asks of an input it does as the system principal of dispatch;
  * the rest as the work principal of the session they read or control, which the assembly issues. */
 export type SessionCalls = Readonly<{
-  lines: Pick<WorkPort, 'lineOf' | 'standing' | 'send'>
+  send: WorkPort['send']
   create(input: Write & Readonly<{ creation: CreationOfDispatch }>): Promise<Called<unknown>>
   fate(input: At & Readonly<{ input: InputId }>): Promise<Called<InputFate>>
   work(input: At): Promise<PortRead<WorkSnapshot | null>>

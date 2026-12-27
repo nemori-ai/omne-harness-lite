@@ -37,7 +37,6 @@ const HANDOFF: CompactionOutcome = {
   baton: {
     text: 'baton text',
     archive: 'ses_origin',
-    originChain: ['ses_origin'],
     diagnostic: 'pressure',
   },
   diagnostic: 'pressure',

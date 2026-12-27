@@ -52,6 +52,7 @@ function pageOf(page: HistoryPage, bound: number) {
     scannedThrough: page.scannedThrough,
     upper: page.upper,
     ...(page.from === undefined ? {} : { from: page.from }),
+    ...(page.segment === undefined ? {} : { segment: page.segment }),
   }
 }
 

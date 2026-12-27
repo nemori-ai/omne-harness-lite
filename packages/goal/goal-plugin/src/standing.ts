@@ -83,7 +83,7 @@ export const goalBlock = (ctx: Context, host: Pick<GoalHost, 'closedBy'>): Sessi
   async read(access, work) {
     const tenant = tenantCodec.encode(access.tenant)
     const standing = tenant.ok
-      ? await ctx.get(goalStandingKey, false)?.of(tenant.value, work.line ?? access.session)
+      ? await ctx.get(goalStandingKey, false)?.of(tenant.value, access.session)
       : undefined
     if (standing?.kind !== 'read' || work.residents === undefined) return undefined
     const { examines: examining, has } = standing.value

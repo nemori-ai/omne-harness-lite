@@ -26,5 +26,5 @@ export function usePlace(
   )
 }
 
-/** The session the one a transcript shows was handed off from; null where it was not handed off. */
+/** The session that dispatched its work to the one a transcript shows; null where none did. */
 export const EarlierSessionContext = createContext<string | null>(null)

@@ -36,7 +36,6 @@
 - `CloseResult` · `release.d.ts`
 - `Closed` · `services.d.ts`
 - `Consumer` · `ports.d.ts`
-- `ConsumerLine` · `ports.d.ts`
 - `ConsumerStands` · `ports.d.ts`
 - `Consumers` · `ports.d.ts`
 - `Contribution` · `resource.d.ts`
@@ -77,7 +76,6 @@
 - `Freed` · `ports.d.ts`
 - `Given` · `attachment.d.ts`
 - `GivenMark` · `services.d.ts`
-- `HandAnswer` · `ports.d.ts`
 - `HandoffFate` · `values.d.ts`
 - `HandoffStanding` · `values.d.ts`
 - `Handoffs` · `ports.d.ts`
@@ -873,10 +871,6 @@ export type Consumer = Readonly<{
     drb: DrbId;
     idleSince: Instant | null;
 }>;
-export type ConsumerLine = Readonly<{
-    line: string;
-    head: string;
-}>;
 export type ConsumerStands = Readonly<{
     kind: 'absent';
 }> | Readonly<{
@@ -898,7 +892,6 @@ export interface Consumers {
     held(asker: Asker, consumer: string, over: readonly string[]): Promise<PortRead<readonly HeldMark[]>>;
     selected(tenant: TenantId, consumer: string): Promise<PortRead<Selected>>;
     stands(tenant: TenantId, consumer: string): Promise<PortRead<ConsumerStands>>;
-    lineOf(tenant: TenantId, consumer: string): Promise<PortRead<ConsumerLine>>;
 }
 export type PortAnswer = Readonly<{
     kind: 'done';
@@ -922,15 +915,9 @@ export interface Subscriptions {
     write(tenant: TenantId, wanted: Wanted): Promise<PortAnswer>;
     remove(tenant: TenantId, recipient: Recipient, target: Target): Promise<PortAnswer>;
 }
-export type HandAnswer = Exclude<PortAnswer, {
-    kind: 'done';
-}> | Readonly<{
-    kind: 'done';
-    to: string;
-}>;
 export interface Handoffs {
     able(asker: Asker, to: string): Promise<PortAnswer>;
-    hand(asker: Asker, to: string, input: string, words: string): Promise<HandAnswer>;
+    hand(asker: Asker, to: string, input: string, words: string): Promise<PortAnswer>;
     fate(asker: Asker, to: string, input: string): Promise<PortRead<HandoffStanding>>;
 }
 export interface Schedules {
@@ -2338,26 +2325,23 @@ export type RecordEntry = Readonly<{
     what: RecordWhat;
 }>;
 export type RecordKind = RecordWhat['kind'];
-type WentOn = Readonly<{
-    session?: string;
-}>;
-export type HandoffStanding = (Readonly<{
+export type HandoffStanding = Readonly<{
     kind: 'waiting';
     returnedFrom: string | null;
-}> & WentOn) | (Readonly<{
+}> | Readonly<{
     kind: 'working';
     run: string;
-}> & WentOn) | (Readonly<{
+}> | Readonly<{
     kind: 'ended';
     outcome: 'completed' | 'failed' | 'cancelled';
     run: string;
-}> & WentOn) | (Readonly<{
+}> | Readonly<{
     kind: 'settled';
     by: 'cancelled' | 'archived' | 'frozen';
-}> & WentOn) | (Readonly<{
+}> | Readonly<{
     kind: 'not-taken';
     reason: string;
-}> & WentOn) | Readonly<{
+}> | Readonly<{
     kind: 'absent';
 }>;
 export type HandoffFate = HandoffStanding | Readonly<{

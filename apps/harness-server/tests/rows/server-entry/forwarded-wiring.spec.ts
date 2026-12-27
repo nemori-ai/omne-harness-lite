@@ -32,7 +32,7 @@ const bodiesOf = (bus: Bus, self: string) =>
   }) as unknown as LocalityRuntime
 
 const CALL: ForwardedCall = {
-  protocol: { name: 'session', major: 1 },
+  protocol: { name: 'session', major: 2 },
   operation: 'send-input',
   body: { session: 's-1' },
   tenant: 'tenant-a',

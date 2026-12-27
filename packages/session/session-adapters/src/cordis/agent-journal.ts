@@ -66,11 +66,12 @@ import {
   type PublishedBatch,
 } from '../journal/index.ts'
 import {
-  readAdoptedIn,
+  beginsOf,
+  readAdopted,
   readChoices,
+  unreadOf,
   type AdoptedScope,
   type ChoicesRead,
-  type Unread,
 } from './adopted-in.ts'
 import { CHECK_ONLY, sessionCheckOf } from './session-checks.ts'
 import { forwardedWrites } from './journal-writes.ts'
@@ -553,11 +554,6 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
 
   const sweep = createTenantSweep({ ...options, generations })
   type TenantAt = Pick<Book<P>, 'tenant' | 'tenantText' | 'session'>
-  const unreadOf = (failure: Failure): Unread => ({
-    kind: 'unavailable',
-    diagnostic: failure.kind === 'unavailable' ? failure.diagnostic : failure.kind,
-  })
-
   // Opening the execution log is per tenant: the door the row asks for at boot.
   async function tenantDomainOf(
     at: Readonly<{ tenant: TenantId; tenantText: string }>,
@@ -843,7 +839,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     return succeed(book.copy)
   }
 
-  async function readAdopted(scope: AdoptedScope): ReturnType<typeof readAdoptedIn> {
+  async function adoptedOf(scope: AdoptedScope): ReturnType<typeof readAdopted> {
     const book = bookOf(scope.tenant, scope.session)
     if (book === null) return { kind: 'unavailable', diagnostic: 'the tenant is not minted' }
     return serial(book, async () => {
@@ -851,14 +847,15 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
       if ('failure' in domain) return unreadOf(domain.failure)
       const synced = await sync(book, domain.ok)
       if ('failure' in synced) return unreadOf(synced.failure)
-      return readAdoptedIn({
+      const asked = {
         executions: book.view.executions.values(),
         by: scope,
         read: readerOf(options.storage, domain.ok),
         session: readerOf(options.storage, domain.ok, SESSION_READ_PROTOCOL),
         scope: scopeOf(book),
         blobs: book.blobs,
-      })
+      }
+      return readAdopted(asked, () => snapshotOf(book, domain.ok).then(beginsOf))
     })
   }
 
@@ -1378,7 +1375,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     forSession,
     letGo,
     ensureModelHistory,
-    readAdopted,
+    readAdopted: adoptedOf,
     readRequestChoices,
     openTenant: tenantDomainOf,
     durability: 'storage' as const,

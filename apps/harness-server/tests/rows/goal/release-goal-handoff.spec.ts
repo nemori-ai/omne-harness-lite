@@ -23,7 +23,6 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { count, DRAFT, reminders, SENT_ON, WRITE } from './journey.ts'
-import { FILED, misfiled } from '../../support/session-columns.ts'
 
 const TAKEN_OVER = 'This session goes on with the work of an earlier session.'
 const BATON = 'OMNE_CONTINUITY_BATON_V1'
@@ -34,9 +33,8 @@ type GoalRead = Readonly<{
   outcome: string
   body?: { goal?: { state: { status: string } } | null }
 }>
-type Item = Readonly<{ session: string; relation?: string | null; origin?: string | null }>
 
-/** The agent fills its context until the session hands off; the successor stops once, and works when sent on. */
+/** The agent fills its context until the round hands off; the one that goes on stops once, and works when sent on. */
 function agentScript(before: Asked[], after: Asked[], strays: Asked[]): GatewayScript {
   return ({ asked }) => {
     const serving = { model: asked.model, provider: 'Moonshot AI' }
@@ -92,23 +90,24 @@ function agentScript(before: Asked[], after: Asked[], strays: Asked[]): GatewayS
   }
 }
 
-const sessionsOf = async (tree: ReleaseTree): Promise<readonly Item[]> => {
+const sessionsOf = async (tree: ReleaseTree): Promise<readonly string[]> => {
   const tenant = tenantOf(savedTenant(tree.home))
   const answer = await tree.clients.session['list-sessions']({ tenant, cursor: null })
-  return answer.outcome === 'succeeded' ? (answer.body.sessions as readonly Item[]) : []
+  if (answer.outcome !== 'succeeded') throw new Error(answer.outcome)
+  return (answer.body.sessions as readonly { session: string }[]).map(item => item.session)
 }
 
 it(
-  'a goal goes on in the session that takes the work over: the origin runs no further round, and the successor is told of the same goal before its first request, is sent on once and is judged against it',
+  'a goal goes on in the round after a handoff: the session stays the one it was, the round that handed off is not judged, and the next one is told of the goal before its first request, is sent on once and is judged against it',
   { timeout: 480_000 },
   async () => {
     const before: Asked[] = []
     const after: Asked[] = []
     const strays: Asked[] = []
-    let loopOfSuccessor: unknown = null
+    let loopAfter: unknown = null
     let seenLoop = async (): Promise<unknown> => null
     const script = answeringDecisions(agentScript(before, after, strays), async () => {
-      if (after.length > 0) loopOfSuccessor ??= await seenLoop()
+      if (after.length > 0) loopAfter ??= await seenLoop()
       return { criterion: after.some(asked => asked.mentions(WRITE.id)) ? 'holds' : 'fails' }
     })
     const options = {
@@ -117,7 +116,7 @@ it(
       model: 'moonshotai/kimi-k2.7-code',
       compactionTriggerPercent: '20',
       unacknowledgedResults: 8,
-      extraHistoryKinds: ['message.system_reminder', 'session.handed-off'],
+      extraHistoryKinds: ['message.system_reminder', 'session.opened'],
     }
     await onReleaseTree(options, async tree => {
       const tenant = tenantOf(savedTenant(tree.home))
@@ -127,10 +126,7 @@ it(
         protocolTransport(originOf(tree.port), savedCredentials(tree.home)),
       )
       const session = await tree.startSession(FIRST)
-      const successorOf = async () =>
-        (await sessionsOf(tree)).find(item => item.origin === session)?.session ?? ''
-      seenLoop = async () =>
-        agents['read-session-loop']({ tenant, session: sessionRef(await successorOf()) })
+      seenLoop = () => agents['read-session-loop']({ tenant, session: sessionRef(session) })
       const set = await goal['write-goal']({
         tenant,
         session: sessionRef(session),
@@ -139,31 +135,31 @@ it(
         words: '把改动说明写进 CHANGELOG',
       } as never)
       expect(set).toMatchObject({ outcome: 'succeeded' })
-      const successor = await pollUntil('the session to hand off', successorOf, id => id !== '')
-      const read = async (at: string) =>
-        (await goal['read-goal']({ tenant, session: sessionRef(at) })) as GoalRead
+      const read = async () =>
+        (await goal['read-goal']({ tenant, session: sessionRef(session) })) as GoalRead
       const settled = await pollUntil(
         'the goal to settle',
-        () => read(successor),
+        read,
         found => found.body?.goal?.state.status === 'settled',
       )
-      const quiet = (entries: readonly Entry[]) =>
-        count(entries, 'run.started') === count(entries, 'run.terminal')
-      const [origin, next] = await pollUntil(
-        'both sessions to be quiet',
-        async () => [await historyOf(tree, session), await historyOf(tree, successor)] as const,
-        histories => histories.every(quiet),
+      const entries = await pollUntil(
+        'both rounds to end',
+        () => historyOf(tree, session),
+        found => count(found, 'run.terminal') === 2,
       )
 
       expect(strays).toHaveLength(0)
-      expect([origin, next].map(entries => count(entries, 'run.started'))).toEqual([1, 1])
-      const sentOn = (entries: readonly Entry[]) =>
-        reminders(entries).filter(text => text.includes(SENT_ON)).length
-      expect([origin, next].map(sentOn)).toEqual([0, 1])
+      expect(await sessionsOf(tree)).toEqual([session])
+      expect(count(entries, 'run.started')).toBe(2)
+      const opened = entries.findIndex(entry => entry.kind === 'session.opened')
+      const [ofFirst, ofNext] = [entries.slice(0, opened), entries.slice(opened)]
+      const telling = (part: readonly Entry[], text: string) =>
+        reminders(part).filter(words => words.includes(text)).length
+      expect([ofFirst, ofNext].map(part => telling(part, SENT_ON))).toEqual([0, 1])
+      expect([ofFirst, ofNext].map(part => telling(part, TAKEN_OVER))).toEqual([0, 1])
       expect(after[0]?.mentions(TAKEN_OVER)).toBe(true)
       expect(after[0]?.mentions(`Purpose: ${DRAFT.purpose}`)).toBe(true)
-      expect(reminders(next).filter(text => text.includes(TAKEN_OVER))).toHaveLength(1)
-      expect(loopOfSuccessor).toMatchObject({
+      expect(loopAfter).toMatchObject({
         outcome: 'succeeded',
         body: { loop: { attendance: 'unattended' } },
       })
@@ -178,8 +174,6 @@ it(
           },
         },
       })
-      expect(await read(session)).toEqual(settled)
-      expect(misfiled(tree.storageRoot, { origin: session, successor })).toEqual(FILED)
     })
   },
 )

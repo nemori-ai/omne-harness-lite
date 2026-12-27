@@ -5,7 +5,6 @@ import type {
   GoalDecisions,
   GoalExamining,
   GoalHistory,
-  GoalLines,
   GoalSessions,
 } from '@omne-harness/goal'
 import type { TenantJob } from './host.ts'
@@ -14,7 +13,6 @@ import { createGoalChangePublisher, type GoalChangePublisher } from './changes.t
 /** What the sides of goals give the provider: read at each call, absent while a side is not up. */
 export type Mounted = {
   job: TenantJob | null
-  lines: GoalLines | null
   sessions: GoalSessions | null
   calls: GoalCalls | null
   history: GoalHistory | null
@@ -30,7 +28,6 @@ export class GoalPartsService extends Service {
   static readonly provide = 'goalParts'
   readonly mounted: Mounted = {
     job: null,
-    lines: null,
     sessions: null,
     calls: null,
     history: null,

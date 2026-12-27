@@ -15,7 +15,7 @@ import { drbsAs } from '../drb-resources/person.ts'
 type Body = Record<string, any>
 
 async function creates(tree: ReleaseTree, createCallId: string, drb: string) {
-  const url = `http://127.0.0.1:${String(tree.port)}/api/session/v1/create-session`
+  const url = `http://127.0.0.1:${String(tree.port)}/api/session/v2/create-session`
   const response = await fetch(url, {
     method: 'POST',
     headers: {

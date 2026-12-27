@@ -106,6 +106,7 @@ type SessionSuccessBodies = {
     readonly exhausted: boolean
     readonly scannedThrough: string
     readonly from?: string
+    readonly segment?: number
   }
   'cancel-run':
     | { readonly kind: 'requested'; readonly controlId: string; readonly run: string }
@@ -114,7 +115,7 @@ type SessionSuccessBodies = {
         readonly controlId: string
         readonly run: string
         readonly terminal: {
-          readonly outcome: 'completed' | 'failed' | 'cancelled'
+          readonly outcome: 'completed' | 'failed' | 'cancelled' | 'handed-off'
           readonly source: TerminalSource
         }
       }
@@ -173,7 +174,7 @@ type SessionOutcomes = {
     | 'unsupported'
 }
 
-test('the operations are exactly the thirty-seven of session/v1', () => {
+test('the operations are exactly the thirty-seven of session/v2', () => {
   expectTypeOf<Name>().toEqualTypeOf<
     | 'create-session'
     | 'query-create-session'
@@ -222,7 +223,7 @@ test('the operations are exactly the thirty-seven of session/v1', () => {
     'observe-session' | 'observe-sessions'
   >()
   expectTypeOf(sessionProtocol.name).toEqualTypeOf<'session'>()
-  expectTypeOf(sessionProtocol.major).toEqualTypeOf<1>()
+  expectTypeOf(sessionProtocol.major).toEqualTypeOf<2>()
 })
 
 test('each body is the old request body', () => {

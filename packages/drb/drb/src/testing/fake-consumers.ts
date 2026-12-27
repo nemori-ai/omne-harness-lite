@@ -49,7 +49,7 @@ export function fakeConsumers(answer: () => PortAnswer) {
       return { kind: 'resource', ref, name: ref.identity.split('/').at(-1) ?? '' }
     return { kind: 'none', emptied: drb === null }
   }
-  const consumers: Omit<Consumers, 'lineOf'> = {
+  const consumers: Consumers = {
     async using(_tenant: TenantId, drbs: readonly DrbId[] | 'any') {
       const using: Consumer[] = []
       for (const [ref, drb] of selected)

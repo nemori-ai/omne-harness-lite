@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { INITIAL, step, type Event, type Open, type State } from '../src/model/session-machine.ts'
+import { EMPTY_CONTENT, mergeHistory } from '../src/model/content.ts'
 import {
+  canRetry,
   causeSentence,
   NO_WAITING,
   readWaiting,
@@ -59,6 +61,10 @@ function open(): Open {
 
 const failed = (entryId: string, runId = 'run_1') =>
   plainEntry(entryId, entryId, 'run.terminal', { terminal: { run: runId, outcome: 'failed' } })
+const handedOff = (entryId: string) =>
+  plainEntry(entryId, entryId, 'run.terminal', {
+    terminal: { run: 'run_1', outcome: 'handed-off' },
+  })
 const completed = (entryId: string) =>
   plainEntry(entryId, entryId, 'run.terminal', { terminal: { run: 'run_0', outcome: 'completed' } })
 
@@ -100,6 +106,41 @@ describe('什么时候读等人', () => {
   it('读历史读到一条新的失败终结：读一次', () => {
     const next = run(open(), historyRead(open(), [failed('1')], '1'))
     expect(readsWaiting(next.effects)).toEqual([{ kind: 'read-waiting', session: S, token: 2 }])
+  })
+
+  it('已移交的终结和失败的一样读：读历史读到时一次，状态帧说没有进行中的一轮时一次', () => {
+    const next = run(open(), historyRead(open(), [handedOff('1')], '1'), {
+      kind: 'waiting-read',
+      session: S,
+      token: 2,
+      answer: waitingAnswer(1),
+    })
+    expect(readsWaiting(next.effects)).toEqual([{ kind: 'read-waiting', session: S, token: 2 }])
+    const quiet = {
+      kind: 'frame',
+      session: S,
+      generation: 1,
+      frame: stateFrame(null, '2'),
+    } as const
+    expect(readsWaiting([...step(next.state, quiet).effects])).toEqual([
+      { kind: 'read-waiting', session: S, token: 3 },
+    ])
+  })
+
+  it('等的那一轮已移交：没有可以重试的一轮；失败的才有，没有没处理的就没有', () => {
+    const waits = (pending: number): Waiting => ({
+      ...NO_WAITING,
+      fact: { kind: 'waiting', run: 'run_1', pending, cause: null },
+    })
+    const entries = (ending: ReturnType<typeof failed>) =>
+      mergeHistory(EMPTY_CONTENT, [ending]).entries
+    expect(canRetry(waits(1), entries(handedOff('1')))).toBe(false)
+    expect(canRetry(waits(1), entries(failed('1')))).toBe(true)
+    expect(canRetry(waits(0), entries(failed('1')))).toBe(false)
+    expect(canRetry({ ...waits(1), retry: { kind: 'no-change' } }, entries(failed('1')))).toBe(
+      false,
+    )
+    expect(canRetry(NO_WAITING, entries(failed('1')))).toBe(false)
   })
 
   it('失败终结已经在手里、或终结不是失败：不读', () => {

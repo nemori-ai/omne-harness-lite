@@ -27,6 +27,7 @@ import {
   type W2World,
 } from './w2-world.ts'
 
+type Ended = Readonly<{ terminal: Readonly<{ outcome: string }> }>
 const worlds: W2World[] = []
 afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
@@ -72,7 +73,6 @@ const ADVISED = {
   baton: {
     text: '[OMNE_CONTINUITY_BATON_V1]\n[OMNE_WZ_SPINE_V3]\nthe readme was read and said hello.',
     archive: null,
-    originChain: [],
     diagnostic: 'hot-state-saturation(D=0.244,k=14)',
   },
   diagnostic: 'hot-state-saturation(D=0.244,k=14)',
@@ -141,15 +141,13 @@ describe('a loop execution whose request needs compaction', () => {
     ])
   })
 
-  it('ends complete when the compaction advises a handoff: the baton goes to Session and the model is not asked again', async () => {
-    const { w, compaction, model } = await compactingWorld(() => ADVISED)
+  it('ends handed off when the compaction advises it, and the work goes on from the baton alone, in a request that continues no call', async () => {
+    const { w, compaction } = await compactingWorld(() => ADVISED)
     const landed = appendedTo(w)
     await w.createSession('loop-compaction-handoff')
     await w.runRound(1, 'read it', 60_000)
-    expect(await w.lastOutcome()).toBe('completed')
-    expect(model.asked()).toBe(1)
     const history = compaction.requests[0]?.input.history
-    expect(history).toMatchObject({ canHandoff: true, originChain: [] })
+    expect(history).toMatchObject({ canHandoff: true })
     expect(typeof history?.archive).toBe('string')
     expect(failureOf(landed)).toEqual([])
     expect(landed).toContainEqual(
@@ -163,7 +161,15 @@ describe('a loop execution whose request needs compaction', () => {
       { baton: ADVISED.baton, calledFor: 'budget', reason: ADVISED.diagnostic },
     ])
     expect(await w.logOf(['session.compaction-ended'])).toEqual([])
-    expect((await w.modelView()).map(message => message.role)).not.toContain('compaction')
+    const terminals = async () =>
+      (await w.logOf(['run.terminal'])).map(({ payload }) => (payload as Ended).terminal.outcome)
+    await w.until(async () => (await terminals()).length === 2, 60_000)
+    expect(await terminals()).toEqual(['handed-off', 'completed'])
+    expect(compaction.requests).toHaveLength(1)
+    const next = w.preparedInputs[1]
+    expect(next).toMatchObject({ change: 'none', continues: null })
+    expect(next?.messages[0]?.blocks).toMatchObject([{ text: ADVISED.baton.text }])
+    expect(JSON.stringify(next)).not.toContain(LONG)
   })
 
   it('fails as cannot-fit with the reason the compaction gave when the protected entries alone do not fit', async () => {

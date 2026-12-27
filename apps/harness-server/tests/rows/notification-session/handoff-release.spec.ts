@@ -8,7 +8,6 @@ import {
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -17,7 +16,6 @@ import {
   type Entry,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import { FILED, misfiled } from '../../support/session-columns.ts'
 
 const BATON = 'OMNE_CONTINUITY_BATON_V1'
 const PADDING = 'memo '.repeat(8_000)
@@ -112,7 +110,7 @@ async function reports(tree: ReleaseTree) {
 }
 
 it(
-  'after a handoff the successor has the subscriptions and the posts of its line; an event reaches it once and the origin not at all; the person who followed the origin hears of its posts and is led to the successor',
+  'after a handoff the agent has its subscriptions and its posts, and an event reaches it once; the person who follows it hears of what it posts on both sides',
   { timeout: 480_000 },
   async () => {
     const before: Asked[] = []
@@ -123,7 +121,7 @@ it(
       model: 'moonshotai/kimi-k2.7-code',
       compactionTriggerPercent: '20',
       unacknowledgedResults: 8,
-      extraHistoryKinds: ['message.system_reminder', 'session.handed-off'],
+      extraHistoryKinds: ['message.system_reminder', 'session.opened'],
     }
     await onReleaseTree(options, async tree => {
       const settled = (session: string, runs: number) =>
@@ -134,37 +132,26 @@ it(
         )
       const writer = await tree.startSession('you post when you are asked')
       await settled(writer, 1)
-      const origin = await tree.startSession(`watch ${writer}. ${PADDING}`)
+      const watcher = await tree.startSession(`watch ${writer}. ${PADDING}`)
       const subscriptions = tree.scope.get(notificationSubscriptionsKey)!
       const followed = {
         recipient: PERSON,
         source: POSTS,
         type: 'routine',
-        scope: { kind: 'subject', equals: origin },
+        scope: { kind: 'subject', equals: watcher },
         level: 'strong',
         note: null,
         term: { kind: 'standing' },
       } as const
       expect(await subscriptions.set(ownerOf(tree), followed)).toMatchObject({ kind: 'done' })
 
-      const listed = async () => {
-        const tenant = tenantOf(savedTenant(tree.home))
-        const answer = await tree.clients.session['list-sessions']({ tenant, cursor: null })
-        const found = answer.outcome === 'succeeded' ? answer.body.sessions : []
-        return found as readonly Readonly<{ session: string; origin?: string | null }>[]
-      }
-      const successor = await pollUntil(
-        'the session to hand off',
-        async () => (await listed()).find(item => item.origin === origin)?.session ?? '',
-        found => found !== '',
-      )
-      await settled(origin, 1)
-      await settled(successor, 1)
+      const gone = await settled(watcher, 2)
+      expect(count(gone, 'session.opened')).toBe(1)
       expect(after[2]?.last?.text).toContain(writer)
 
       const [first, second] = await reports(tree)
-      // A routine post is weak for a person: this one is strong because the person follows the line.
-      expect(second).toMatchObject({ title: 'Report r2', level: 'strong', subject: successor })
+      // A routine post is weak for a person: this one is strong because the person follows the agent.
+      expect(second).toMatchObject({ title: 'Report r2', level: 'strong', subject: watcher })
       expect(first).toMatchObject({
         title: 'Report r1',
         marks: { supersededBy: second?.identity },
@@ -172,14 +159,7 @@ it(
 
       const told = await tree.cli(['send-input', '--session', writer, '--text', 'post now: p1'])
       expect(told.status, told.stderr).toBe(0)
-      const woken = await settled(successor, 2)
-      expect(heard(woken, 'p1')).toBe(1)
-      const old = await historyOf(tree, origin)
-      expect([heard(old, 'p1'), count(old, 'run.started')]).toEqual([0, 1])
-      expect(await subscriptions.list(ownerOf(tree), PERSON)).toMatchObject({
-        value: [{ scope: { equals: successor } }],
-      })
-      expect(misfiled(tree.storageRoot, { origin, successor })).toEqual(FILED)
+      expect(heard(await settled(watcher, 3), 'p1')).toBe(1)
     })
   },
 )

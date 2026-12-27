@@ -59,6 +59,10 @@ function reminderOrigins(
   return succeed({ scopes: index.scopes, blocks: new Set(blocks.map(block => block.id)) })
 }
 
+type OriginalRange = Pick<
+  Parameters<SessionHistory<never>['begin']>[0],
+  'from' | 'inherited' | 'kinds'
+>
 type OriginalReadBudget = Readonly<{
   page(): Reply<void>
   record(encoded: string): Reply<void>
@@ -68,6 +72,31 @@ function readFailure(failure: SessionFailure): Reply<never> {
   return failure.kind === 'denied'
     ? fail({ kind: 'denied' })
     : unavailable('the original guidance records are unreadable')
+}
+
+async function openedBy<P>(
+  history: OriginalHistory<P>,
+  access: SessionAccess<P>,
+  budget: OriginalReadBudget,
+): Promise<Reply<HistoryEntry['id'] | null>> {
+  let page = await history.begin({
+    ...access,
+    kinds: ['session.opened'],
+    from: null,
+    direction: 'backward',
+    pageBytes: 1,
+  })
+  const cursors = new Set<string>()
+  for (;;) {
+    if ('failure' in page) return readFailure(page.failure)
+    const counted = budget.page()
+    if ('failure' in counted) return counted
+    const [opened] = page.ok.entries
+    if (opened !== undefined || page.ok.exhausted) return succeed(opened?.id ?? null)
+    const cursor = budget.cursor(page.ok.next, cursors)
+    if ('failure' in cursor) return cursor
+    page = await history.next({ ...access, cursor: cursor.ok })
+  }
 }
 
 /** A filtered inherited page may be empty. Only an actual inherited summary lacks originals. */
@@ -114,7 +143,7 @@ function originalScan<P>(
   const tenant = tenantCodec.encode(access.tenant)
   const blocks = new Set<string>()
   const scopes = new Map<string, WorkspaceGuidanceScope>()
-  let creation = false
+  let origin = false
   let forkProof: Promise<Reply<void>> | undefined
   let records = 0
   let bytes = 0
@@ -141,15 +170,15 @@ function originalScan<P>(
   const budget: OriginalReadBudget = { page: takePage, record: takeRecord, cursor: advance }
 
   async function acceptOrigin(value: Original, id: string): Promise<Reply<void>> {
-    const origin = value.creation
-    if (!origin || (!origin.fork && id !== '1'))
+    const { creation } = value
+    if (!creation || (!creation.fork && id !== '1'))
       return unavailable('the original scope of this session cannot be verified')
-    if (origin.fork) {
+    if (creation.fork) {
       forkProof ??= verifyFork(history, access, budget)
       const proof = await forkProof
       if ('failure' in proof) return proof
     }
-    creation = true
+    origin = true
     return succeed(undefined)
   }
 
@@ -189,11 +218,21 @@ function originalScan<P>(
   }
 
   function result(): Reply<GuidanceOrigins> {
-    return creation
+    return origin
       ? succeed({ scopes: [...scopes.values()], blocks })
       : unavailable('the session origin for the original guidance is unavailable')
   }
-  return { acceptPage, advance, result }
+  async function begin(): Promise<Reply<OriginalRange>> {
+    const opened = await openedBy(history, access, budget)
+    if ('failure' in opened) return opened
+    origin = opened.ok !== null
+    return succeed(
+      opened.ok === null
+        ? { from: null, inherited: true, kinds: ['session.created', 'message.system_reminder'] }
+        : { from: opened.ok, kinds: ['message.system_reminder'] },
+    )
+  }
+  return { begin, acceptPage, advance, result }
 }
 
 /** Only the exceptional recovery path reads original author records. Raw user and tool text is irrelevant here. */
@@ -204,11 +243,11 @@ export async function readGuidanceOriginals<P>(
   before?: string,
 ): Promise<Reply<GuidanceOrigins>> {
   const scan = originalScan(history, access, partition, before)
+  const range = await scan.begin()
+  if ('failure' in range) return range
   let page = await history.begin({
     ...access,
-    inherited: true,
-    kinds: ['session.created', 'message.system_reminder'],
-    from: null,
+    ...range.ok,
     direction: 'forward',
     pageBytes: 1_048_576,
   })

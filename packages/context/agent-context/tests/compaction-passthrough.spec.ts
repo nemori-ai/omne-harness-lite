@@ -4,7 +4,6 @@ import { createWorld, meterBy } from './fixtures/context-world.ts'
 async function frozenFor(
   extras?: {
     archive?: string
-    originChain?: readonly string[]
     canHandoff?: boolean
   },
   overrides: Parameters<Awaited<ReturnType<typeof createWorld>>['prepareInput']>[0] = {},
@@ -28,14 +27,12 @@ async function frozenFor(
 }
 
 describe('the compaction context handed to the frozen input', () => {
-  it('passes archive, originChain and canHandoff through', async () => {
+  it('passes archive and canHandoff through', async () => {
     const frozen = await frozenFor({
       archive: 'ses_0',
-      originChain: ['ses_a', 'ses_b'],
       canHandoff: true,
     })
     expect(frozen.history.archive).toBe('ses_0')
-    expect(frozen.history.originChain).toEqual(['ses_a', 'ses_b'])
     expect(frozen.history.canHandoff).toBe(true)
   })
 
@@ -47,7 +44,6 @@ describe('the compaction context handed to the frozen input', () => {
   it('leaves the fields absent when the holder supplies none', async () => {
     const frozen = await frozenFor()
     expect(frozen.history).not.toHaveProperty('archive')
-    expect(frozen.history).not.toHaveProperty('originChain')
     expect(frozen.history).not.toHaveProperty('canHandoff')
   })
 })

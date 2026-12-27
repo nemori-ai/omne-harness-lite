@@ -196,9 +196,17 @@ const indexMigrations = [
   MODEL_PROVENANCE_MIGRATION,
   migrationRef,
   attemptGrantMigrationRef,
+  indexMigrationRef,
   recordMigrationRef,
   admissionAttemptMigrationRef,
   factBlobMigrationRef,
+]
+// What an answer of the history index is read from, beside the journal.
+const INDEX_READ_TABLES = [
+  'sl_entry',
+  ...ATTEMPT_GRANT_TABLES,
+  ...EXECUTION_INDEX_TABLES,
+  ...EXECUTION_RECORD_INDEX_TABLES,
 ]
 const factMigrations = [
   migrationRef,
@@ -287,14 +295,7 @@ export const HANDLERS: readonly Handler[] = [
   {
     handler: 'session.work',
     file: 'read-work',
-    tables: [
-      'sl_journal',
-      'sl_state',
-      ...STATE_ITEM_TABLES,
-      'sl_entry',
-      ...ATTEMPT_GRANT_TABLES,
-      ...EXECUTION_RECORD_INDEX_TABLES,
-    ],
+    tables: ['sl_journal', 'sl_state', ...STATE_ITEM_TABLES, ...INDEX_READ_TABLES],
     migrations: [stateItemMigrationRef, ...indexMigrations],
     maxRowsRead: WORK_ROWS_READ,
   },
@@ -314,7 +315,7 @@ export const HANDLERS: readonly Handler[] = [
   {
     handler: 'session.work-index',
     file: 'read-work-index',
-    tables: ['sl_journal', 'sl_entry', ...ATTEMPT_GRANT_TABLES, ...EXECUTION_RECORD_INDEX_TABLES],
+    tables: ['sl_journal', ...INDEX_READ_TABLES],
     migrations: indexMigrations,
   },
   {
@@ -326,7 +327,7 @@ export const HANDLERS: readonly Handler[] = [
   {
     handler: 'session.work-reads',
     file: 'read-work-reads',
-    tables: ['sl_journal', 'sl_entry', ...ATTEMPT_GRANT_TABLES, ...EXECUTION_RECORD_INDEX_TABLES],
+    tables: ['sl_journal', ...INDEX_READ_TABLES],
     migrations: indexMigrations,
   },
   {
@@ -364,7 +365,8 @@ export const HANDLERS: readonly Handler[] = [
     file: 'read-fork-point',
     tables: ['sl_journal', 'sl_model_view', MODEL_PROVENANCE_TABLE, 'sl_entry', ...FORK_TABLES],
     migrations: [migrationRef, FORK_MIGRATION, MODEL_VIEW_SHAPE_MIGRATION],
-    maxRowsRead: 128,
+    // The newest rows of the current session of the thread and of eight before it, and where each begins.
+    maxRowsRead: 640,
   },
   {
     handler: 'session.fork-call',
@@ -703,6 +705,7 @@ function executionRecordParticipant(
       'sl_state',
       ...STATE_ITEM_TABLES,
       ...ATTEMPT_GRANT_TABLES,
+      ...EXECUTION_INDEX_TABLES,
     ],
     requiresFacts: [],
     providesFacts: [],

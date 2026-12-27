@@ -16,17 +16,15 @@ function roundTrip(input: unknown) {
 const baton = {
   text: 'folded state',
   archive: 'ses_0',
-  originChain: ['ses_a', 'ses_b'],
   diagnostic: 'predicted distortion above threshold',
 }
 
 describe('the optional history metadata of a compaction input', () => {
-  it('round-trips archive, originChain and canHandoff', () => {
+  it('round-trips archive and canHandoff', () => {
     const base = sampleCompactionInput()
     const history = {
       ...base.history,
       archive: 'ses_0',
-      originChain: ['ses_a', 'ses_b'],
       canHandoff: true,
     }
     const { entries: _kept, ...told } = history
@@ -37,7 +35,6 @@ describe('the optional history metadata of a compaction input', () => {
     const decoded = roundTrip(sampleCompactionInput())
     if (!('ok' in decoded)) throw new Error(JSON.stringify(decoded.failure))
     expect(decoded.ok.history).not.toHaveProperty('archive')
-    expect(decoded.ok.history).not.toHaveProperty('originChain')
     expect(decoded.ok.history).not.toHaveProperty('canHandoff')
   })
 
@@ -52,8 +49,6 @@ describe('the optional history metadata of a compaction input', () => {
   it.each([
     ['a numeric archive', { archive: 1 }],
     ['an empty archive', { archive: '' }],
-    ['a non-array originChain', { originChain: 'ses_a' }],
-    ['an originChain with a non-string', { originChain: ['ses_a', 2] }],
     ['a non-boolean canHandoff', { canHandoff: 'yes' }],
     ['a member nobody declared', { handedOff: true }],
   ])('refuses %s', (_case, extra) => {
@@ -73,8 +68,8 @@ describe('a handoff-advised outcome', () => {
     expect(decodeCompactionOutcome(JSON.stringify(outcome))).toEqual({ ok: outcome })
   })
 
-  it('accepts a baton without an archive and an empty origin chain', () => {
-    const bare = { ...baton, archive: null, originChain: [] }
+  it('accepts a baton without an archive', () => {
+    const bare = { ...baton, archive: null }
     const outcome = { kind: 'handoff-advised', baton: bare, diagnostic: 'over threshold' }
     expect(decodeCompactionOutcome(JSON.stringify(outcome))).toEqual({ ok: outcome })
   })

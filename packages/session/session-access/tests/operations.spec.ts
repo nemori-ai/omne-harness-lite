@@ -615,6 +615,24 @@ describe('read-history', () => {
     expect(next).toMatchObject({ body: { upper: '1' } })
   })
 
+  it('says which session of the thread a page begins in, and nothing for the first', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    for (const [id, kind] of [
+      ['e1', 'message.user'],
+      ['e2', 'session.opened'],
+    ] as const)
+      world.session.controls.addEntry(session as SessionId, { id, kind, payload: id })
+    const page = await ops(world)['read-history'](as(login()), first(session, '64'))
+    const next = await ops(world)['read-history'](as(login()), {
+      tenant: ALICE.tenant,
+      session,
+      cursor: 'cursor:1',
+    })
+    expect('body' in page && 'segment' in page.body).toBe(false)
+    expect(next).toMatchObject({ outcome: 'succeeded', body: { segment: 2 } })
+  })
+
   it('asks for the prefix of a forked session when the request does, and says whose entries a page holds', async () => {
     const world = createWorld()
     const session = await created(world)

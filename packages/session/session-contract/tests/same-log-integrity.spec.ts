@@ -29,7 +29,7 @@ async function twoRuns() {
     }),
     'cancel',
   )
-  await scene.start('successor')
+  await scene.successor()
   const current = await scene.active()
   const registration: SessionCallRegistration = {
     kind: 'associated',

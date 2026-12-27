@@ -65,6 +65,23 @@ function rowsOfEpoch(source: Held, key: string, epoch: string): readonly ModelVi
   return name === view.epoch ? view.rows : (view.past?.get(name) ?? null)
 }
 
+const epochsOf = ({
+  modelView: { epoch, rows, past },
+}: Held): (readonly [string, readonly ModelViewRow[]])[] => [...(past ?? []), [epoch, rows]]
+
+function beganAt(epoch: string): bigint {
+  const [, at] = /^epoch:(\d+)$/.exec(epoch) ?? []
+  return BigInt(at ?? 0)
+}
+
+function beginningOf(source: Held, key: string, point: ForkPoint): string | undefined {
+  const at = beganAt(point.epoch.slice(key.length + 1))
+  const opened = source.entries.findLast(
+    entry => entry.kind === 'session.opened' && BigInt(entry.id) <= at,
+  )
+  return (opened ?? chainOf(source)[0])?.id
+}
+
 const prefixOf = (source: Held, key: string, point: ForkPoint): readonly ModelViewRow[] =>
   rowsOfEpoch(source, key, point.epoch)?.slice(0, Number(point.upper) || 0) ?? []
 
@@ -126,7 +143,8 @@ export function startOf(
   if ('failure' in key || source === undefined) return undefined
   const rows = prefixOf(source, key.ok, fork.point)
   const named = new Set(rows.map(row => String(row.entry)))
-  const inherited = chainOf(source).filter((entry, index) => index === 0 || named.has(entry.id))
+  const first = beginningOf(source, key.ok, fork.point)
+  const inherited = chainOf(source).filter(entry => entry.id === first || named.has(entry.id))
   const owners = new Map(
     inherited.map(entry => [entry.id, source.fork?.owners.get(entry.id) ?? fork.source]),
   )
@@ -189,13 +207,25 @@ export function pointRead(
   return succeed(point === null ? { kind: 'none' } : { kind: 'point', point })
 }
 
+function lastOfEachSession(store: Held): ReturnType<typeof epochsOf> {
+  const opened = store.entries.filter(entry => entry.kind === 'session.opened')
+  const epochs = epochsOf(store).toReversed()
+  const ends = [null, ...opened.map(entry => BigInt(entry.id)).toReversed()]
+  return ends.flatMap(end => {
+    const last = epochs.find(([epoch]) => end === null || beganAt(epoch) < end)
+    return last === undefined ? [] : [last]
+  })
+}
+
 function before(store: Held, epoch: string, asking: string, tail: string): ForkPoint | null {
   const from = BigInt(store.fork?.fork.point.position ?? '0')
-  const own = store.modelView.rows.find(
-    row => BigInt(row.entry) > from && row.message.id === asking,
-  )
+  const asked = (rows: readonly ModelViewRow[]) =>
+    rows.find(row => BigInt(row.entry) > from && row.message.id === asking)
+  const held = lastOfEachSession(store).find(([, rows]) => asked(rows) !== undefined)
+  const own = held === undefined ? undefined : asked(held[1])
   const found = own === undefined ? undefined : { seq: own.seq, role: own.message.role }
-  return forkPointBefore(epoch, found, tail)
+  const of = held === undefined ? epoch : `${epoch.slice(0, epoch.lastIndexOf('/'))}/${held[0]}`
+  return forkPointBefore(of, found, tail)
 }
 
 const atEnd = (epoch: string, rows: readonly ModelViewRow[], tail: string): ForkPoint | null =>

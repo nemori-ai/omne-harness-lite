@@ -7,9 +7,7 @@
   },
   "tenant": "{\"organization\":\"org_9kvzrfkz2e9vk60ac601w67z10\",\"account\":\"acc_zcja5yfxercf1dxs4c5t8t88q0\"}",
   "fact": {
-    "directories": [
-      "/private/tmp/old-shop/shop/src"
-    ],
+    "directories": ["/private/tmp/old-shop/shop/src"],
     "generation": "0",
     "instance": "wsi_wc9sak6fggxgm10td2v8wytpmk",
     "workspace": "wsp_5fpb7d2h04a016eqg40reanwfh",

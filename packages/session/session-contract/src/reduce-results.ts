@@ -6,7 +6,7 @@ import { evidenceFields } from './session-validation.ts'
 import type { SessionEntry } from './entries.ts'
 import type { WorkSnapshot, ResultConsumption } from './values.ts'
 import { digestOf } from './operations.ts'
-import { completeEvidence } from './decision-support.ts'
+import { completeEvidence } from './identity.ts'
 import { judgeAdvance } from './judgments.ts'
 import { applyParticipation, resultParticipationError } from './result-state.ts'
 

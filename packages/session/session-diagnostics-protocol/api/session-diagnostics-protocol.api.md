@@ -223,6 +223,7 @@ export declare const sessionDiagnosticsProtocol: {
                             readonly reference: string;
                         }[];
                         readonly run: string;
+                        readonly segment: number;
                         readonly started: {
                             readonly at: {
                                 readonly kind: "unknown";
@@ -280,7 +281,7 @@ export declare const sessionDiagnosticsProtocol: {
                                     readonly kind: "guard";
                                 };
                             };
-                            readonly outcome: "cancelled" | "completed" | "failed";
+                            readonly outcome: "cancelled" | "completed" | "failed" | "handed-off";
                         } | null;
                         readonly toolCalls: readonly {
                             readonly account: {
@@ -361,7 +362,7 @@ export declare const sessionDiagnosticsProtocol: {
         };
     };
     readonly name: "session-diagnostics";
-    readonly major: 3;
+    readonly major: 4;
     readonly observations: {};
 };
 export type SessionDiagnosticsProtocol = typeof sessionDiagnosticsProtocol;

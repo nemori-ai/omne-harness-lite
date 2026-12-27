@@ -65,7 +65,7 @@ describe('omne commands as a process', () => {
     expect(result.status).toBe(0)
     expect(result.stderr).toBe('')
     const sent = service.seen.at(-1)
-    expect(sent?.path).toBe('/api/session/v1/cancel-run')
+    expect(sent?.path).toBe('/api/session/v2/cancel-run')
     expect(sent?.headers['authorization']).toBe(`Bearer ${issuedProof}`)
     expect(sent?.body).toMatchObject({ run: 'run-7', urgency: 'graceful' })
   })

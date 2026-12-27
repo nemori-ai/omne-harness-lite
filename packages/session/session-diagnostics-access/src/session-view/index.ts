@@ -2,6 +2,7 @@ import type { Access } from '@omne-harness/legal-identity'
 import type { SessionDiagnosticGap, SessionRunDiagnostic } from '../view-types.ts'
 import type {
   EntryId,
+  HistoryEntry,
   HistoryPage,
   SessionAccess,
   SessionFailure,
@@ -85,8 +86,16 @@ function readPage<P>(
   return history.next({ ...access, cursor: previous.next as string })
 }
 
+const isOpening = (entry: HistoryEntry): boolean => entry.kind === 'session.opened'
+
 function feedPage(collector: RunCollector, page: HistoryPage): number {
-  for (const [index, entry] of page.entries.entries()) if (collector.feed(entry)) return index
+  // The page goes back: its segment is that of its last entry, and each line crossed on the way there is one session less.
+  const crossed = page.entries.slice(0, -1).filter(isOpening).length
+  let segment = (page.segment ?? 1) + crossed
+  for (const [index, entry] of page.entries.entries()) {
+    if (collector.feed(entry, segment)) return index
+    if (isOpening(entry)) segment -= 1
+  }
   return -1
 }
 

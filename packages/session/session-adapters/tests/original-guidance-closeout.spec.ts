@@ -63,12 +63,14 @@ function page(
     ...(from === undefined ? {} : { from: from as NonNullable<HistoryPage['from']> }),
   }
 }
+const NOT_FOLLOWED = 'session.opened'
 function reader(pages: readonly HistoryPage[], prefix?: HistoryPage): OriginalHistory<string> {
   let at = 0
   return {
-    begin: vi.fn(async input => ({
-      ok: input.kinds?.[0] === 'message.compaction' ? (prefix ?? page([])) : pages[0]!,
-    })),
+    begin: vi.fn(async ({ kinds: [kind] }) => {
+      if (kind === NOT_FOLLOWED) return { ok: page([]) }
+      return { ok: kind === 'message.compaction' ? (prefix ?? page([])) : pages[0]! }
+    }),
     next: vi.fn(async () => ({ ok: pages[++at]! })),
   }
 }
@@ -146,6 +148,40 @@ it.each([undefined, 'parent'] as const)(
   },
 )
 
+it('reads only from the entry a handoff opened the session with, and asks for no fork proof', async () => {
+  const reminders = [plain(8), plain(9)]
+  const begin = vi.fn<OriginalHistory<string>['begin']>(async ({ kinds: [kind] }) => {
+    if (kind === NOT_FOLLOWED) return { ok: page([], 'back') }
+    return { ok: page(reminders) }
+  })
+  const next = vi.fn(async () => ({ ok: page([entry(7, 'session.opened', { ordinal: 3 })]) }))
+  expect(await read({ begin, next })).toMatchObject({ ok: { scopes: [] } })
+  expect(
+    begin.mock.calls.map(([{ kinds, from, direction, inherited }]) => [
+      kinds,
+      from,
+      direction,
+      inherited,
+    ]),
+  ).toEqual([
+    [['session.opened'], null, 'backward', undefined],
+    [['message.system_reminder'], '7', 'forward', undefined],
+  ])
+})
+
+it('does not read from the beginning when the entry that opened the session cannot be looked for', async () => {
+  const begin = vi.fn(async () => ({
+    failure: { kind: 'unavailable' as const, owner: 'test-history', diagnostic: 'source lost' },
+  }))
+  expect(await read({ begin, next: vi.fn() })).toMatchObject({ failure: { kind: 'unavailable' } })
+  expect(begin).toHaveBeenCalledTimes(1)
+  const lost = vi.fn(async () => ({ ok: { ...page([]), exhausted: false } }))
+  expect(await read({ begin: lost, next: vi.fn() })).toMatchObject({
+    failure: { kind: 'unavailable', diagnostic: 'the original guidance history is incomplete' },
+  })
+  expect(lost).toHaveBeenCalledTimes(1)
+})
+
 it('allows legitimate empty inherited pages and later own creation', async () => {
   const h = reader([page([], 'p1', 'parent'), page([], 'p2', 'parent'), page([created()])])
   expect(await read(h)).toMatchObject({ ok: { scopes: [] } })
@@ -166,7 +202,9 @@ it('keeps denied distinct from unavailable and rejects a repeated cursor', async
 it('bounds changing cursors even if every filtered page is empty', async () => {
   let calls = 0
   const h: OriginalHistory<string> = {
-    begin: async () => ({ ok: page([created()], 'p0') }),
+    begin: async ({ kinds }) => ({
+      ok: kinds[0] === NOT_FOLLOWED ? page([]) : page([created()], 'p0'),
+    }),
     next: async () => ({ ok: ++calls <= 100_001 ? page([], 'p' + String(calls)) : page([]) }),
   }
   expect(await read(h)).toMatchObject({
@@ -204,14 +242,15 @@ it('bounds the cursor bytes retained by the legacy scan', async () => {
 it('proves the current fork prefix once even when several original creations name a fork', async () => {
   const h = reader([page([created(true), created(true)])])
   expect(await read(h)).toMatchObject({ ok: { scopes: [] } })
-  expect(h.begin).toHaveBeenCalledTimes(2)
+  expect(h.begin).toHaveBeenCalledTimes(3)
 })
 
 function forkReader(prefix: readonly HistoryPage[]): OriginalHistory<string> {
   return {
-    begin: vi.fn(async input => ({
-      ok: input.kinds?.[0] === 'message.compaction' ? prefix[0]! : page([created(true)]),
-    })),
+    begin: vi.fn(async ({ kinds: [kind] }) => {
+      if (kind === NOT_FOLLOWED) return { ok: page([]) }
+      return { ok: kind === 'message.compaction' ? prefix[0]! : page([created(true)]) }
+    }),
     next: vi.fn(async input => {
       const previous = prefix.findIndex(value => value.next === input.cursor)
       return { ok: prefix[previous + 1]! }

@@ -47,6 +47,7 @@ import {
   takeLoop,
   type LoopScene,
 } from './fixtures/loop-writes.ts'
+import { failRun } from './fixtures/progression.ts'
 import {
   cannotFit,
   endOpened,
@@ -613,6 +614,7 @@ describe('the Session acknowledges an execution once it has received all of it',
   it('the first message, which two executions of one session both name, is stored once: every block the open items of the second name is its own or shared', async () => {
     const s = await scene('blocks-per-execution')
     ok(await s.view.loopJournal.openLoop(s.openInput))
+    await failRun({ access: s.sessionAccess, port: s.port })
     const sibling = await nextRun(s, 2)
     ok(await s.view.loopJournal.openLoop(sibling.openInput))
     const select = (sql: string) => s.controls?.select(sql).rows ?? []

@@ -51,7 +51,7 @@ SessionService 是内部工作治理面，不是网络 SDK。外部调用者经�
 
 受理、控制与输入的身份都从工作线标识派生，所以换会话之后重送仍认得回第一次。会话的标识由工作线标识与第几段得出，不在这里派生，见[两个聚合](../../../packages/session/docs/specs/work-thread.md#两个聚合)。
 
-这些数组里的文本写进了工作线的身份与创建材料，一个字都不改；旧的接入位置删除之后也照旧。会话一族的派生在 `session/v1` 的接入插件（`packages/session/session-access/src/derivation.ts`）；人工介入答复的提交身份用 `["hitl-public/1-reply", 租户文本, replyId]`，派生在 `human-intervention/v3` 的接入插件（`packages/human-intervention/human-intervention-access/src/derivation.ts`）；租户缺省模式的采用引用的 owner 文本 `@omne-harness/server-entry` 在 `apps/harness-server/src/rows/agent-adoptions/definition-mappings.ts`。
+这些数组里的文本写进了工作线的身份与创建材料，一个字都不改；旧的接入位置删除之后也照旧。会话一族的派生在 `session/v2` 的接入插件（`packages/session/session-access/src/derivation.ts`）；人工介入答复的提交身份用 `["hitl-public/1-reply", 租户文本, replyId]`，派生在 `human-intervention/v3` 的接入插件（`packages/human-intervention/human-intervention-access/src/derivation.ts`）；租户缺省模式的采用引用的 owner 文本 `@omne-harness/server-entry` 在 `apps/harness-server/src/rows/agent-adoptions/definition-mappings.ts`。
 
 租户文本是公开契约判断次序第 1 步解析出的 `TenantId` 再经 tenantCodec 编码的文本，不是调用者原文，所以同一租户只有一种写法；它含账号，不同账号的同名调用标识不会撞。工作线文本就是工作线标识摘要的十六进制文本。登录文本是这份登录的 loginStateCodec 文本，同一登录在同一条工作线内重试同一次中断，得到同一个控制操作身份。工作线标识与 `InputId` 的摘要到 Session 品牌值的转换由服务端接入完成。
 

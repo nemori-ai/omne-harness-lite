@@ -65,7 +65,7 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import { canonical } from '../testing/canonical.ts'
 import { under, type ParentScope } from './context-scope-readers.ts'
-import { handoffOffered, type SuccessorAdmitted } from './handoff-standing.ts'
+import { handoffStanding } from './handoff-standing.ts'
 import { adoptedFactOf, layersNamedBy, tenantText, type AdoptedFrom } from './adopted-fact.ts'
 import { createLayersHolder } from './layers-holder.ts'
 
@@ -88,7 +88,6 @@ export type SessionHistorySourceInput = Readonly<{
   scopeIndexEntries?: number
   pageBytes?: number
   parentScope?: ParentScope
-  successorAdmitted?: SuccessorAdmitted
 }>
 
 const ADOPTED_AUTHORITY: AdoptedRequestSource<unknown>['authority'] = {
@@ -911,8 +910,7 @@ class SessionHolderSources extends ContextHolderSourcesService<unknown> {
   /** A snapshot that cannot be read leaves the history unable to hand off; the compaction still runs. */
   private async standingOf(work: WorkReads, session: SessionAccess<unknown>, openWork: number) {
     const read = await this.call(() => work.readWork(session))
-    const { successorAdmitted } = this.shared.input
-    return handoffOffered('ok' in read ? read.ok : null, session, openWork, successorAdmitted)
+    return handoffStanding('ok' in read ? read.ok : null, session.session, openWork)
   }
 }
 

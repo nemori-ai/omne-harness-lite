@@ -1,26 +1,26 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { HANDED_OFF, type ExaminerCalls, type SessionCalls } from '@omne-harness/goal-session'
+import { OPENED, type ExaminerCalls, type SessionCalls } from '@omne-harness/goal-session'
 import { writeJsonText } from '@omne-harness/json-text'
 import type { EntryId, SessionWorkPrincipals } from '@omne-harness/session-contract'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import {
   askedIn,
-  beforeHandedOn,
+  BEGINNINGS,
+  beginsIn,
   drivesItself,
   openedIn,
   reminderIn,
   ROUND_KINDS,
-  RUN_KINDS,
   type RoundEntry,
 } from './drive.ts'
 import type { GoalHost } from './host.ts'
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
 const HEAD_KINDS = ['message.user', 'message.assistant', 'message.tool', 'message.system_reminder']
-const RESULT_KINDS = ['message.tool', HANDED_OFF]
+const RESULT_KINDS = ['message.tool', OPENED]
 const PERSON_KINDS = ['message.user']
 const REMINDER_KINDS = ['message.system_reminder']
-const CALL_KINDS = ['message.assistant', 'message.tool', HANDED_OFF]
+const CALL_KINDS = ['message.assistant', 'message.tool', OPENED]
 const HEAD_PAGE_BYTES = 65_536
 const RESULT_PAGE_BYTES = 262_144
 /** How many pages back the beginning of the round in progress is looked for. */
@@ -72,14 +72,6 @@ export function sessionCallsOf(
     }
     return { kind: 'read', value: null }
   }
-  const backInPart = <T>(
-    { closed, ...at }: Parameters<SessionCalls['opened']>[0],
-    kinds: readonly string[],
-    found: (entries: readonly RoundEntry[]) => T | 'more',
-  ) =>
-    closed
-      ? backward(at, [...kinds, HANDED_OFF], beforeHandedOn(found))
-      : backward(at, kinds, found)
   type After = Parameters<SessionCalls['resultsAfter']>[0]
   /** One page of the entries of these kinds after an entry, oldest first. */
   async function pageAfter(
@@ -101,11 +93,12 @@ export function sessionCallsOf(
       kind: entry.kind,
       payload: JSON.parse(writeJsonText(entry.payload)) as unknown,
     }))
-    return { kind: 'read', value: { entries, next: exhausted ? null : next } }
+    const { segment = 1 } = page.ok
+    return { kind: 'read', value: { entries, next: exhausted ? null : next, segment } }
   }
 
   return {
-    lines: host.work(ctx, ports.system),
+    work: host.work(ctx, ports.system),
     async head(at) {
       const found = await historyOf(at)
       if (found === undefined) return UNAVAILABLE
@@ -126,16 +119,13 @@ export function sessionCallsOf(
       if (issued === undefined || !('ok' in issued)) return UNAVAILABLE
       return host.directoryOf(ctx, { principal: issued.ok, tenant }, work)
     },
-    opened: part => backInPart(part, ROUND_KINDS, openedIn),
-    async firstRun(at) {
-      const found = await historyOf(at)
-      if (found === undefined) return UNAVAILABLE
-      const reading = { ...found.access, kinds: RUN_KINDS, pageBytes: HEAD_PAGE_BYTES }
-      const page = await found.history.begin({ ...reading, from: null, direction: 'forward' })
-      return 'ok' in page ? { kind: 'read', value: page.ok.entries[0]?.id ?? null } : UNAVAILABLE
+    opened: ({ run, ...at }) => backward(at, ROUND_KINDS, openedIn(run)),
+    async begins(at) {
+      const first = await backward(at, BEGINNINGS, beginsIn)
+      return first.kind === 'read' ? { kind: 'read', value: first.value === true } : first
     },
     reminderWith: ({ line, ...at }) => backward(at, REMINDER_KINDS, reminderIn(line)),
-    asked: part => backInPart(part, PERSON_KINDS, askedIn),
+    asked: at => backward(at, PERSON_KINDS, askedIn),
     resultsAfter: input => pageAfter(RESULT_KINDS, input),
     callsAfter: input => pageAfter(CALL_KINDS, input),
   }

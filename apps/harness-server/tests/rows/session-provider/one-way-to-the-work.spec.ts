@@ -6,20 +6,17 @@ const ROOT = join(import.meta.dirname, '../../../../..')
 const HOME =
   /^packages\/session\/|^apps\/harness-server\/src\/rows\/session-(?:provider|input-sources)\//u
 
-/** What only Session itself does: walk a line, send into one session, or stop a Run of it. */
+/** What only the work port of Session does: send into a session, or stop a Run of it. */
 const REACHES = {
-  'walks the line by itself': /\.continuedBy\b|\bsendAlongLine\b|\bcarriedFrom\(snapshot/u,
   'sends into a session by itself':
     /\bwork(?:\(\)\??)?\.accept\(|\bmanagement(?:\(\)\??)?\.interrupt\(/u,
   'stops a Run by itself': /\.work\.cancelRun\(/u,
 } as const
 
-/** The ones that do it in one session on purpose, each with why. */
+/** The ones that do it by themselves on purpose, each with why. */
 const ON_PURPOSE: Readonly<Record<string, string>> = {
-  'apps/harness-server/src/rows/drb-session/handoffs.ts':
-    'reads of an answer about an input whether its work went on; it walks nothing',
   'apps/harness-server/src/rows/live/index.ts':
-    'a call is answered in the session it was made to, whatever that session hands on',
+    'a call is accepted with the loop that answers it, which the port does not carry',
   'apps/harness-server/src/rows/dispatch-session/calls.ts':
     'stops the Run of a session a dispatch made, which never hands its work on',
   'packages/goal/goal-plugin/src/examiner-calls.ts':
@@ -38,7 +35,7 @@ function sources(directory: string): string[] {
   })
 }
 
-describe('the work of a session is reached one way, through the lines of Session (HS-87)', () => {
+describe('the work of a session is reached one way, through the work port of Session (HS-87)', () => {
   const found = ['packages', 'apps/harness-server/src']
     .flatMap(directory => sources(join(ROOT, directory)))
     .map(path => [relative(ROOT, path), readFileSync(path, 'utf8')] as const)

@@ -948,7 +948,6 @@ export type HistoryReadResult = Readonly<{
 }>;
 export type CompactionContextValue = CompactionContext & Readonly<{
     archive?: string;
-    originChain?: readonly string[];
     canHandoff?: boolean;
 }>;
 export type CompactionContextResult = Readonly<{

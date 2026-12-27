@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { askAgent, brief } from './common.mjs'
 import { journey, sleep } from './lib.mjs'
 
-const SESSION = 'session/v1'
+const SESSION = 'session/v2'
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
 
 await journey('lv-a', '甲段：建会话与派发的参数补全', async d => {

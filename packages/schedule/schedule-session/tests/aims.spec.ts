@@ -156,8 +156,8 @@ describe.each(PATHS)('the aim of a Job in a session (%s)', path => {
   it('tells where its work began and what it left', async () => {
     const since = { session: 'session-0', after: '41' }
     const w = world(found(own({ since, deliverables: ['report.md'] })))
-    expect(await w.of[path].describe?.(jobOf(path, 'x'))).toMatchObject({
-      session: 'session-0',
+    expect(await w.of[path].describe?.(jobOf(path, 'x'))).toEqual({
+      adopted: { name: 'coding', version: 'v7' },
       since: '41',
       run: 'run-1',
       outcome: null,
@@ -279,13 +279,12 @@ describe('what cannot be told of a Job', () => {
     })
   })
 
-  it('where its work began, before a round of it: the session is named and nothing else', async () => {
+  it('where its work began, before a round of it, is not told: what it adopted is', async () => {
     const w = world(found(own({})))
     expect(await w.of.existing.describe?.(jobOf('existing', 'session-9'))).toEqual({
       adopted: { name: 'coding', version: 'v7' },
       outcome: null,
       deliverables: [],
-      session: 'session-9',
       since: null,
       run: null,
     })
@@ -298,7 +297,6 @@ describe('what the session of a Job says before anything is set', () => {
       ({
         kind: 'read',
         value: {
-          line: 'session-9',
           usable: true,
           quiet: true,
           run: null,

@@ -420,7 +420,7 @@ describe('the observed-only tail of an earlier execution', () => {
     const run = await open(s, 1)
     await interpreted(s, run, 1)
     ok(await s.a.accept(TENANT_A, SESSION, 'input-2'))
-    const second = (await workOf(s.a)).pending[0]
+    const second = (await workOf(s.a)).pending.at(-1)
     if (second === undefined) throw new Error('input-2 is not pending')
     await s.agent.admit({
       tenant: TENANT_A,
@@ -517,7 +517,7 @@ describe('a pending input that a settled and swept execution admitted', () => {
     const run = await open(s, 1)
     await interpreted(s, run, 1)
     ok(await s.a.accept(TENANT_A, SESSION, 'input-2'))
-    const second = (await workOf(s.a)).pending[0]
+    const second = (await workOf(s.a)).pending.at(-1)
     if (second === undefined) throw new Error('input-2 is not pending')
     await s.agent.admit({
       tenant: TENANT_A,
@@ -759,7 +759,7 @@ describe('the rows a decision reads per Run', () => {
       const run = await open(s, 1)
       await interpreted(s, run, 1)
       ok(await s.a.accept(TENANT_A, SESSION, 'input-2'))
-      const second = (await workOf(s.a)).pending[0]
+      const second = (await workOf(s.a)).pending.at(-1)
       if (second === undefined) throw new Error('input-2 is not pending')
       await s.agent.admit({
         tenant: TENANT_A,

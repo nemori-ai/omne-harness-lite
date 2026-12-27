@@ -1,3 +1,4 @@
+import { intakePlace } from './accepted-ordinary.ts'
 import type { Message } from '@omne-harness/message'
 import type { BackgroundCallRecord, BackgroundCallStop } from './background-calls.ts'
 import type { SessionEntry } from './entries.ts'
@@ -21,7 +22,7 @@ import { equalValue } from './session-validation.ts'
 import { namedText, stopReminderInput, stoppedText } from './stop-reminder.ts'
 import { controlSource, originOf } from './decision-support.ts'
 import {
-  INTAKE_GUARD_OWNER,
+  noTerms,
   admitDerivedOf,
   type AdmittedSource,
   type InputSourceName,
@@ -202,7 +203,7 @@ export function reminderEntries(
   }> = {},
 ): readonly EncodedEntry[] {
   const { said, brief, frame, othersChanged } = carried
-  const run = snapshot.run.kind === 'active' ? snapshot.run.run : null
+  const { destination, run } = intakePlace(snapshot, false)
   return [
     encodeEntry(
       {
@@ -220,7 +221,7 @@ export function reminderEntries(
       {
         kind: 'intake.routed',
         input: input.input,
-        destination: run === null ? 'next-run' : 'current-run',
+        destination,
         run,
         origin: input.origin,
         source,
@@ -233,12 +234,6 @@ export function reminderEntries(
     ),
   ]
 }
-
-export const noTerms = (what: string): Extract<SessionFailure, { kind: 'unavailable' }> => ({
-  kind: 'unavailable',
-  owner: INTAKE_GUARD_OWNER,
-  diagnostic: `the source of ${what} is not registered, or refuses Session`,
-})
 
 // A person's stop of a call in the background leaves one reminder; it never starts a Run itself.
 export function withStopReminder(

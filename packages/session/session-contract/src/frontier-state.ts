@@ -51,6 +51,7 @@ export function validateFrontierBatch(
   let pending = [...snapshot.pending]
   let unanswered = [...(snapshot.unanswered ?? [])]
   const active = snapshot.run.kind === 'active' ? snapshot.run.run : null
+  const initial = snapshot.run.kind === 'active' ? snapshot.run.initial : []
   for (const entry of entries) {
     if (entry.kind === 'intake.handed-over' && entry.result.kind === 'rejected')
       pending = pending.filter(input => input !== entry.input)
@@ -59,10 +60,9 @@ export function validateFrontierBatch(
       if (entry.run === active) unanswered = [...unanswered, ...entry.batch.ordered]
     }
     if (entry.kind === 'message.assistant') unanswered = []
+    if (entry.kind === 'intake.dropped') pending = pending.filter(input => input !== entry.input)
     if (entry.kind === 'run.terminal') {
-      pending = [
-        ...pendingAfterTerminal({ ...snapshot, pending, unanswered }, entry.terminal.outcome),
-      ]
+      pending = [...pendingAfterTerminal({ pending, unanswered }, initial, entry.terminal.outcome)]
       unanswered = []
     }
     if (entry.kind === 'intake.released') {

@@ -48,7 +48,7 @@ it('qualifies a summary without provenance against a real SQLite session with no
       s.access,
       'scope',
     )
-    expect(begin).toHaveBeenCalledTimes(1)
+    expect(begin).toHaveBeenCalledTimes(2)
     expect(result).toMatchObject({ ok: { summarizedScopes: [] } })
   } finally {
     await s.close()

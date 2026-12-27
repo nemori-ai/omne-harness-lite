@@ -180,6 +180,7 @@ describe('the one-off facts between two states (arrivedMoment)', () => {
     ['a turn that landed', [terminal('5', 'completed')], 'landed'],
     ['a turn that failed', [terminal('5', 'failed')], 'could-not'],
     ['a turn that was cancelled', [terminal('5', 'cancelled')], 'could-not'],
+    ['a turn whose work goes on in the next session', [terminal('5', 'handed-off')], undefined],
     ['a turn ended some other way', [terminal('5', 'abandoned')], undefined],
     ['only its words', [assistantEntry('5', '5', '嗯')], undefined],
     [

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { ExaminationSchema, NO_EXAMINATION } from './awaited.ts'
 import { GoalBodySchema } from './body.ts'
 import { ReadingsSchema } from './gap.ts'
-import { GoalKeySchema } from './line.ts'
+import { GoalKeySchema } from './key.ts'
 import { ProgressSchema } from './progress.ts'
 import { SetGoalStateSchema, type GoalState } from './state.ts'
 
@@ -23,8 +23,6 @@ export const WakeSchema = z.strictObject({
   kind: z.enum(['start', 'resume', 'continue']),
   request: z.string().min(1),
   priorContext: z.string().min(1).optional(),
-  /** The session it is first sent to, written with the debt: every sending begins there, so a repeat is known where the first one was taken. */
-  to: z.string().min(1).optional(),
 })
 /** A reminder owed to the work: written with the change that owes it, cleared when it was handed over. */
 export type Wake = z.infer<typeof WakeSchema>
@@ -39,7 +37,6 @@ export const ObservedSchema = z.strictObject({
 export type Observed = z.infer<typeof ObservedSchema>
 
 export const GoalRecordSchema = z.strictObject({
-  /** The key it is kept under: its line of work, not the session the work is in now. */
   session: GoalKeySchema,
   version: z.int().positive(),
   state: SetGoalStateSchema,
@@ -47,14 +44,14 @@ export const GoalRecordSchema = z.strictObject({
   history: z.array(ProvenanceSchema).min(1),
   readings: ReadingsSchema,
   progress: ProgressSchema,
-  /** Where the history of the line stood when this goal was set: what the agent cites must come after it. */
+  /** Where the history of the session stood when this goal was set: what the agent cites must come after it. */
   since: z.string().min(1),
   wake: WakeSchema.nullable(),
   observed: ObservedSchema.nullable(),
   examination: ExaminationSchema.default(NO_EXAMINATION),
   closure: ClosureSchema.nullable().default(null),
 })
-/** Everything kept about one goal of a line of work: the facts live here and nowhere in a session. */
+/** Everything kept about one goal of a session: the facts live here and nowhere in the session. */
 export type GoalRecord = z.infer<typeof GoalRecordSchema>
 
 export const CardBaseSchema = z.strictObject({

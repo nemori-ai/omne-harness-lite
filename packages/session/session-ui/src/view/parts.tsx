@@ -13,7 +13,6 @@ import {
   IconButton,
   MediaPile,
   MoreIcon,
-  OpenIcon,
   ProcessIcon,
   ProcessLine,
   Prose,
@@ -626,14 +625,12 @@ export const ItemView = memo(function ItemView({
   failed = false,
   receipt = false,
   sending,
-  onOpenSession,
 }: {
   readonly item: Item
   /** A marker of a run that failed: its words take the failure colour. */
   readonly failed?: boolean
   readonly receipt?: boolean
   readonly sending?: Sending
-  readonly onOpenSession?: (session: string) => void
 }) {
   switch (item.kind) {
     case 'message':
@@ -646,19 +643,9 @@ export const ItemView = memo(function ItemView({
       )
     case 'marker': {
       if (receipt) return <Receipt run={item.run} />
-      const { successor } = item
       return (
         <div className="omne-marker" data-tone={failed ? 'danger' : undefined}>
           {item.label}
-          {successor === undefined || onOpenSession === undefined ? null : (
-            <IconButton
-              label="打开后继会话"
-              size="icon-compact"
-              onClick={() => onOpenSession(successor)}
-            >
-              <OpenIcon aria-hidden="true" />
-            </IconButton>
-          )}
         </div>
       )
     }

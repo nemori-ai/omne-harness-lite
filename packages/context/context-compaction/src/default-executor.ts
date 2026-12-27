@@ -440,11 +440,8 @@ function batonMessage(input: CompactionInput, text: string) {
   })
 }
 
-/** A successor counts its own compactions: what a person asked for goes on in the ledger of the baton, not in the counters. */
+/** The next session counts its own compactions: what a person asked for goes on in the ledger of the baton, not in the counters. */
 const FRESH_META: FoldMeta = { epoch: 0, inv: 0, mut: 0, dup: 0, steps: 0 }
-
-const ancestorOf = (archive: string | null): readonly string[] =>
-  archive === null ? [] : [archive]
 
 function messagesAtWork<P>({ input, byRef }: ExecutionContext<P>): Message[] {
   const { logOrder } = input.history
@@ -485,7 +482,6 @@ async function handoffWithin<P>(
   const retained = retainPercentOf(configuration, plan.genre)
   const most = configuration.postCompactionMaxPercent
   const archive = input.history.archive ?? null
-  const originChain = [...(input.history.originChain ?? []), ...ancestorOf(archive)]
   const diagnostic = `${reading.dominantReason}(D=${reading.estimatedDistortion.toFixed(3)},steps=${reading.steps}/${reading.handoffSteps},k=${epoch})`
   const material = await inStretches(
     gatherFold({
@@ -514,7 +510,7 @@ async function handoffWithin<P>(
   const fit = await requestFits(context, written.messages)
   if ('failure' in fit) return { kind: 'done', reply: settledOr(fit) }
   if (!fit.ok) return { kind: 'over-limit' }
-  const baton: CompactionBaton = { text: written.value, archive, originChain, diagnostic }
+  const baton: CompactionBaton = { text: written.value, archive, diagnostic }
   const outcome = terminal({ kind: 'handoff-advised', baton, diagnostic })
   return { kind: 'done', reply: succeed(outcome) }
 }

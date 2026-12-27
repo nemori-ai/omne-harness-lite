@@ -208,7 +208,7 @@ async function loadedUp(port: number, served: Daemon, workers: number): Promise<
   const running = () =>
     served.all().some(r => r['kind'] === 'child-started' && r['slot'] === workers)
   const send = (at: number) =>
-    fetch(`http://127.0.0.1:${String(port)}/api/session/v1/send-input`, {
+    fetch(`http://127.0.0.1:${String(port)}/api/session/v2/send-input`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ session: `ses_load_${String(at)}`, text: 'x' }),
@@ -922,7 +922,7 @@ describe('N workers under one daemon', () => {
       routes().findLast(r => String(r['unit']).endsWith(`/${named}`))
     const ask = async (named: string) =>
       (
-        await fetch(`${front}/api/session/v1/send-input`, {
+        await fetch(`${front}/api/session/v2/send-input`, {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'omne-acting-tenant': tenant },
           body: JSON.stringify({ session: named, text: 'x' }),
@@ -1016,7 +1016,7 @@ describe('N workers under one daemon', () => {
     let sent = 0
     const list = async (origin: string) => {
       sent += 1
-      const response = await fetch(`${origin}/api/session/v1/list-sessions`, {
+      const response = await fetch(`${origin}/api/session/v2/list-sessions`, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -1221,7 +1221,7 @@ describe('N workers under one daemon', () => {
       const holder = Number(String(held?.owner).slice(-1))
       const other = 3 - holder
       const calls: (readonly [string, Record<string, unknown>])[] = [
-        ['session/v1/list-sessions', { cursor: null }],
+        ['session/v2/list-sessions', { cursor: null }],
         ['notification/v2/list-standing', { recipient: person }],
         ['notification/v2/list-sources', {}],
       ]
@@ -1259,7 +1259,7 @@ describe('N workers under one daemon', () => {
         process.execPath,
         [
           '-e',
-          `fetch('http://127.0.0.1:${String(port)}/api/session/v1/send-input',{method:'POST',body:JSON.stringify({session:'${'a'.repeat(64)}',text:'x'.repeat(2*1024*1024)})}).then(r=>{process.stdout.write(String(r.status));r.text().catch(()=>null)}).catch(e=>process.stdout.write('failed:'+String((e&&e.cause&&e.cause.code)||e)))`,
+          `fetch('http://127.0.0.1:${String(port)}/api/session/v2/send-input',{method:'POST',body:JSON.stringify({session:'${'a'.repeat(64)}',text:'x'.repeat(2*1024*1024)})}).then(r=>{process.stdout.write(String(r.status));r.text().catch(()=>null)}).catch(e=>process.stdout.write('failed:'+String((e&&e.cause&&e.cause.code)||e)))`,
         ],
         { cwd: root, env: process.env },
       )

@@ -128,7 +128,7 @@ describe('the release tree and the list of models (C20, C21, C22)', () => {
         const ids = tree.records.filter(r => r['kind'] === 'tree').map(r => r['id'])
         expect(ids).not.toContain('model-access')
         await pollUntil(
-          'session/v1 to be mounted',
+          'session/v2 to be mounted',
           () => tree.cli(['list-archived-sessions']),
           ran => ran.status === 0,
         )

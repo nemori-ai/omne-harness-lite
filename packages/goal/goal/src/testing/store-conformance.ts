@@ -1,6 +1,5 @@
 import {
   goalKey,
-  GoalLineIdSchema,
   NO_PROGRESS,
   NO_EXAMINATION,
   NO_READINGS,
@@ -17,8 +16,7 @@ export type StoreConformanceCase = Readonly<{
 
 const T1 = 'conformance-tenant-1'
 const T2 = 'conformance-tenant-2'
-const lineOf = (text: string) => GoalLineIdSchema.parse(text)
-const L1 = lineOf('conformance-session-1')
+const L1 = 'conformance-session-1'
 const S1 = goalKey(L1)
 
 function hold(condition: boolean, what: string): asserts condition {
@@ -166,7 +164,7 @@ export const storeConformance: readonly StoreConformanceCase[] = [
       const store = await open()
       const owing = conformanceGoal({ wake: { kind: 'start', request: 'start/1/1' } })
       committed(await store.commit(T1, { session: S1, expected: 0, next: owing }))
-      const other = { ...conformanceGoal(), session: goalKey(lineOf('conformance-session-2')) }
+      const other = { ...conformanceGoal(), session: goalKey('conformance-session-2') }
       committed(await store.commit(T1, { session: other.session, expected: 0, next: other }))
       hold(
         same(
@@ -284,9 +282,9 @@ export const storeConformance: readonly StoreConformanceCase[] = [
     async run(open) {
       const store = await open()
       hold(read(await store.live(T1)).length === 0, 'a tenant without goals lists one')
-      const active = conformanceGoal({ session: goalKey(lineOf('live-b')) })
+      const active = conformanceGoal({ session: goalKey('live-b') })
       const paused = conformanceGoal({
-        session: goalKey(lineOf('live-a')),
+        session: goalKey('live-a'),
         state: {
           ...active.state,
           status: 'paused',
@@ -294,7 +292,7 @@ export const storeConformance: readonly StoreConformanceCase[] = [
         } as GoalRecord['state'],
         examination: { ...NO_EXAMINATION, examiner: 'examiner-1' },
       })
-      const over = settled(conformanceGoal({ session: goalKey(lineOf('live-c')) }))
+      const over = settled(conformanceGoal({ session: goalKey('live-c') }))
       for (const next of [active, paused, over])
         committed(await store.commit(T1, { session: next.session, expected: 0, next }))
       const listed = [
@@ -314,10 +312,7 @@ export const storeConformance: readonly StoreConformanceCase[] = [
       wrote(await store.choose(T1, L1, 'typesafe/jev-1.14'))
       wrote(await store.choose(T1, L1, 'typesafe/jev-1.13'))
       hold(read(await store.chosen(T1, L1)) === 'typesafe/jev-1.13', 'the last choice is not read')
-      hold(
-        read(await store.chosen(T1, lineOf('another-session'))) === null,
-        'another session reads it',
-      )
+      hold(read(await store.chosen(T1, 'another-session')) === null, 'another session reads it')
       hold(read(await store.chosen(T2, L1)) === null, 'another tenant reads it')
       wrote(await store.choose(T1, L1, null))
       wrote(await store.choose(T1, L1, null))

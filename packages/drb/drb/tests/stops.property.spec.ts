@@ -92,10 +92,6 @@ function started(disk: Disk | null, flaw?: Flaw) {
       sync()
       return { kind: 'read', value: log.selected }
     },
-    lineOf: async (_tenant, consumer) => ({
-      kind: 'read',
-      value: { line: consumer, head: consumer },
-    }),
     selectable: async (_asker, ref) => ({ kind: 'read', value: !readsOnly(ref) }),
     held: async () => ({ kind: 'read', value: [] }),
     async select(_asker, _by, _consumer, to, request, seen) {

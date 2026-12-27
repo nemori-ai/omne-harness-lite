@@ -20,7 +20,15 @@ import { callsBefore } from './work-carried.ts'
 import type { ParticipantPort } from '@omne-harness/sql-contract/worker'
 import { decodeValue } from '../codec.ts'
 import { readCoveringSnapshot, type CoveringSnapshot } from './log.ts'
-import { assignPositions, big, oneRow, packed, text, type DefiniteFailure } from './support.ts'
+import {
+  assignPositions,
+  big,
+  derivedOf,
+  oneRow,
+  packed,
+  text,
+  type DefiniteFailure,
+} from './support.ts'
 
 export type JournalRow = Readonly<{ tail: bigint; seq: bigint; epoch: string }>
 
@@ -53,10 +61,6 @@ type Input = Readonly<{
   start: SessionEntriesStart
   derived: IntakeTerms['derived']
 }>
-
-function derivedOf(value: JsonValue | undefined): IntakeTerms['derived'] {
-  return value === undefined ? {} : (decodeValue(value) as IntakeTerms['derived'])
-}
 
 function inputOf(facts: Readonly<Record<string, JsonValue>>): Input | string {
   if (typeof facts['observation'] !== 'object' || typeof facts['start'] !== 'object')

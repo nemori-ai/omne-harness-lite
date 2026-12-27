@@ -174,17 +174,6 @@ function labelsOf(row: CachedRow, snapshot: Listed, entries: readonly HistoryEnt
   }
 }
 
-function pinAlong(entries: readonly HistoryEntry[]): boolean | undefined {
-  for (const { kind, payload } of entries) {
-    if (kind !== 'session.created' && kind !== 'session.handed-off') continue
-    const { creation, carried } = plainOf(payload) as Readonly<
-      Record<'creation' | 'carried', { pinned?: true } | undefined>
-    >
-    if ((creation ?? carried)?.pinned === true) return kind === 'session.created'
-  }
-  return undefined
-}
-
 function attachedText(standing: Pick<WorkSnapshot, 'creation' | 'changes'>): string | null {
   const listed = listedWorkspaces(standing)
   return listed === null ? null : JSON.stringify(listed)
@@ -205,9 +194,8 @@ export function placeInState(port: Executor, tenant: string, session: string) {
 
 function pinnedOf(row: CachedRow, entries: readonly HistoryEntry[], at: string | null) {
   const last = lastDeclared(entries, 'pinned')
-  const pinned = last === undefined ? pinAlong(entries) : last.value === true
-  if (pinned === undefined) return nullable(row?.['pinned_at'] ?? null)
-  return pinned ? (at ?? '') : null
+  if (last === undefined) return nullable(row?.['pinned_at'] ?? null)
+  return last.value === true ? (at ?? '') : null
 }
 
 /** The commit time lands here; the tenant's directory row follows as a projection, in its own commit. */

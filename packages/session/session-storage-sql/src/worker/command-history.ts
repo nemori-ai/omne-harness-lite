@@ -26,7 +26,13 @@ function commandFocus(command: SessionCommand, previous: WorkSnapshot): HistoryF
       ? command.input.fact.execution
       : undefined
   const execution = named ?? refused ?? active
-  return execution === undefined ? NO_FOCUS : { executions: [execution], event: null }
+  const focus = execution === undefined ? NO_FOCUS : { ...NO_FOCUS, executions: [execution] }
+  // The unit of an attempt exits after the end of its Run, so its report may come in the next session of the thread.
+  return command.kind === 'receive' &&
+    command.input.fact.kind === 'agent-exit' &&
+    previous.segment !== undefined
+    ? { ...focus, attempts: [command.input.fact.advance.attempt] }
+    : focus
 }
 
 export function commandBasis(

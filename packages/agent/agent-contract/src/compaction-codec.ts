@@ -81,18 +81,15 @@ const base = z.discriminatedUnion('kind', [
 ])
 type HistoryMetadata = Readonly<{
   archive?: string | undefined
-  originChain?: readonly string[] | undefined
   canHandoff?: boolean | undefined
 }>
 function withHistoryMetadata<T extends HistoryMetadata>(
   value: T,
-): Omit<T, keyof HistoryMetadata> &
-  Readonly<{ archive?: string; originChain?: readonly string[]; canHandoff?: boolean }> {
-  const { archive, originChain, canHandoff, ...rest } = value
+): Omit<T, keyof HistoryMetadata> & Readonly<{ archive?: string; canHandoff?: boolean }> {
+  const { archive, canHandoff, ...rest } = value
   return {
     ...rest,
     ...(archive === undefined ? {} : { archive }),
-    ...(originChain === undefined ? {} : { originChain }),
     ...(canHandoff === undefined ? {} : { canHandoff }),
   }
 }
@@ -127,7 +124,6 @@ const historyObject = z.strictObject({
   barriers: z.array(entryRef),
   protected: z.array(entryRef),
   archive: text.optional(),
-  originChain: z.array(text).optional(),
   canHandoff: z.boolean().optional(),
 })
 const history = historyObject.transform(withHistoryMetadata)
@@ -182,7 +178,6 @@ const operation = checked(decodeCompactionOperationId)
 const baton = z.strictObject({
   text,
   archive: text.nullable(),
-  originChain: z.array(text),
   diagnostic: text,
 })
 const outcome = z.discriminatedUnion('kind', [

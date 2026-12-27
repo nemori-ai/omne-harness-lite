@@ -11,7 +11,7 @@ it('the public entry exports the source, the channel, the words of a unit and th
     'UNIT_ORIGIN_OWNER',
     'notificationInputSource',
     'sessionInputChannel',
-    'turnDepthAlong',
+    'turnDepth',
     'unitInput',
     'unitOfRecord',
     'unitRecord',
