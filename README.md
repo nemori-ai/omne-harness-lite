@@ -41,9 +41,11 @@
 | `server-slow-before-2711-and-goal-specs.json` | `356c6a567f`（`2677-base`）上的几份；`2678` 是改好的两份目标用例 |
 | `three-way.json` | 并入轨道之前的三方对照，各 8 遍 |
 | `stops-*.jsonl` | 每次停服没收完的行，三棵树各 10 次 |
-| `mutation/` | 差分变异。`full1` 是 #2677，`full2` 是 #2678；`mut-*` 第一遍，`re-*` 补用例之后重量，`srv-*` 是 `harness-server` 三块（`srv-root2` 的范围里混有主线别人的 20 处） |
+| `mutation/` | 差分变异。`full1` 是 #2677，`full2` 是 #2678；`mut-*` 第一遍，`re-*` 补用例之后重量，`srv-*` 是 `harness-server` 三块（`srv-root2` 的范围里混有主线别人的 20 处）。`full1` 里名字带 `-b` 或 `srv?b` 的，是剔掉沙箱里起不来的用例之后量成的 |
 | `metrics/`、`full*-metrics.log` | 全量结构读数 |
 | `tests-rest-462f83c845.json` | 整程影响面 111 个成员里其余 78 个，快慢两层 |
 | `repeats-a-gaps-k22-and-held.json` | `a-gaps` 的 K2-2：`356c6a567f`（`2677-base`）与 `462f83c845`（`2678-deploy`）各 10 遍，`31fe063246`（`k22.31fe.*`）16 遍；`held` 与轨道头 `a63f231063`（`2677-run`）各 3 遍 |
 | `server-slow-at-line-start-df2e2fbef3.json` | 整条线起点的 `harness-server` 慢层 |
 | `server-slow-with-2711-before-merge.json` | 含 #2711、并入轨道之前的 `harness-server` 慢层 |
+| `four-fast-reds-elsewhere.json` | 快层现在红的四份，在整条线起点与含 #2711 的树上的结果 |
+| `stop-runs/` | 量停服那几遍的用例结果 |

@@ -1,0 +1,98 @@
+{
+ "df2e2fbef3 apps__harness-server.fast.json": {
+  "checkout": "2677-base",
+  "passed": 5991,
+  "failed": 4,
+  "skipped": 53,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/aa-rows.spec.ts",
+    "status": "passed",
+    "passed": 18
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-storage/principal-bindings.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "apps/harness-server/tests/rows/storage/session-storage.spec.ts",
+    "status": "passed",
+    "passed": 24
+   }
+  ]
+ },
+ "df2e2fbef3 packages__session__session-adapters.fast.json": {
+  "checkout": "2677-base",
+  "passed": 1649,
+  "failed": 1,
+  "skipped": 4,
+  "files": [
+   {
+    "file": "packages/session/session-adapters/tests/compaction-inputs-sql.spec.ts",
+    "status": "passed",
+    "passed": 10
+   },
+   {
+    "file": "packages/session/session-adapters/tests/compaction-inputs.spec.ts",
+    "status": "failed",
+    "passed": 9,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "gives way to the other work of the process while it goes through a long history",
+      "why": "AssertionError: expected 0 to be greater than 0"
+     }
+    ]
+   }
+  ]
+ },
+ "with #2711, before merge apps__harness-server.fast.json": {
+  "checkout": "2678",
+  "passed": 6317,
+  "failed": 0,
+  "skipped": 49,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/aa-rows.spec.ts",
+    "status": "passed",
+    "passed": 18
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-storage/principal-bindings.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "apps/harness-server/tests/rows/storage/session-storage.spec.ts",
+    "status": "passed",
+    "passed": 24
+   }
+  ]
+ },
+ "with #2711, before merge packages__session__session-adapters.fast.json": {
+  "checkout": "2678",
+  "passed": 1688,
+  "failed": 1,
+  "skipped": 4,
+  "files": [
+   {
+    "file": "packages/session/session-adapters/tests/compaction-inputs-sql.spec.ts",
+    "status": "passed",
+    "passed": 10
+   },
+   {
+    "file": "packages/session/session-adapters/tests/compaction-inputs.spec.ts",
+    "status": "failed",
+    "passed": 9,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "gives way to the other work of the process while it goes through a long history",
+      "why": "AssertionError: expected 0 to be greater than 0"
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,51 @@
+     ✓ K1-5: when calendar supply risks change on the system-unit worker, a tenant held on another worker also delivers the supply risk reminder  24894ms
+     ✓ K1-1: when an agent sends a notification on another worker, the tenant holder delivers it without waiting for an unrelated trigger  23566ms
+     ✓ K1-2: when an agent dispatches work on another worker after the tenant holder marked the tenant quiet, periodic reconciliation still settles the dispatch  35537ms
+     ✓ K3-13: when the tenant holder hands over a dispatch report, it reaches the dispatching tool call even when that call lives in another worker slot  36178ms
+     ✓ K1-3: when a goal owes a rerun batch written on another worker after the tenant holder marked the tenant quiet, periodic reconciliation still runs the batch and settles the goal  47217ms
+     ✓ K1-4: when an agent creates a schedule awaiting archive confirmation on another worker, the tenant holder recomputes and delivers the standing reminder  61511ms
+     ✓ K1-6: when a busy session on another worker finishes its turn, the tenant holder immediately delivers the strong notification held for that session  52090ms
+     × K4-7: when a worker that already scanned an unheld tenant takes over holding it, Notification still pulls that tenant pull sources on schedule 67786ms
+     ✓ K2-3: a session on another worker sees updated provider reasoning-effort preferences on its next turn and in list-models  38326ms
+     ✓ K3-12 (tool): reading and observing a tool call on tool/v1 succeeds even when the session runs on another worker  30049ms
+     ✓ K3-12 (mcp): read-endpoint reflects the live MCP connection state after a session on another worker loses the peer  61108ms
+     × K5-3: the per-tenant limit of 64 unsettled host acquisitions holds across the whole tenant rather than per worker process 115115ms
+     ✓ K6-7 (Ub-4): querying session or tenant usage returns model and tool calls executed on another worker slot  36841ms
+     ✓ K3-11: after the worker holding a session falls and comes back, session observation still receives the live model stream  107758ms
+     ✓ K6-2 (#2305): after the worker holding a session falls following a reasoning turn, the next turn completes instead of waiting forever on source-unreadable  107929ms
+     ✓ K1-7: Sessions.search from an agent session returns complete results once commits have settled  68036ms
+     ✓ K1-8: search-history finds a mid-run message committed in an active session on another worker  27662ms
+     ✓ K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot  17686ms
+     ✓ K2-5: creating a session immediately after publishing a tenant agent definition succeeds on any worker  30090ms
+     ✓ K2-6 (Ua-3): a placed tool call reads the updated session permission mode after the session commits a mode change  73052ms
+     ✓ K2-7 (Ua-7): answering a second HITL card with allow-always in the same open execution reads the new material across workers  60736ms
+     ✓ K3-1: list-background-calls state and stop-call work when a background tool call runs on another execution slot  46984ms
+     ✓ K3-2: a plugin protocol on the tenant holder delivers an input through ports.sessions.send to a session on another worker  41334ms
+     ✓ K3-3: archiving a parent session cascades archive to its child session, also after the worker holding them fell and came back  101471ms
+     × K3-5: a Code program placed on another execution slot admits nested tool actions through the session Agent runtime 54602ms
+     ✓ K3-4 (with Ua-6): read-session-diagnostics returns model dispatch facts and tool diagnostics after the worker holding the session falls and comes back  53561ms
+     ✓ K6-1: query-send-input does not report not-committed for a request queued in the slot journal when the worker falls and comes back  50306ms
+ ✓ tests/lab/placement-gaps/c-gaps.spec.ts (7 tests) 363633ms
+     ✓ K1-9: delivers an observe-assets changed frame when a session tool writes a tenant setting on another worker  71533ms
+     ✓ K2-4: invalidates a session worker MCP adoption cache when a static secret is written on the tenant holder  61702ms
+     ✓ K3-6: lets OmneExtensions in a session read client-reported plugin points held on the tenant holder  32501ms
+     ✓ K3-7: shows a plugin halted by consecutive guest failures on another worker as stopped in asset show  50484ms
+     ✓ K3-8: releases the tenant interface inspection quota on the holder when a cross-worker AppView call is cancelled  41022ms
+     ✓ K3-9: includes watching standing on an mcp.endpoint DRB member when inspected from a non-holder session worker  29304ms
+     ✓ K4-4: lets two tenants held on different workers begin OAuth MCP connections concurrently without port 8788 collision  58274ms
+ ✓ tests/lab/placement-gaps/d-gaps.spec.ts (7 tests) 252542ms
+     ✓ K1-10: an observer of a medium hears when a conversion on another worker starts and fails  44058ms
+     ✓ K3-10: describe-media reports running while another worker converts the medium  27177ms
+     ✓ K4-2: prepare-media and a session loop convert the same medium once across workers (ME-11)  19247ms
+     ✓ K4-3: reconciling which DRB a session uses runs serially across workers without duplicate marks  50758ms
+     ✓ K4-8 (Uf-6): unsubscribing in a session waits for an in-flight subscription pass on the tenant holder so no forgotten subscription remains  56636ms
+     ✓ K5-4a (Uf-5): remote transcription engine concurrency cap holds across the whole deployment rather than per worker  23190ms
+     ✓ K7-2: a failed conversion on one worker is reported as failed rather than not-started or unended on another worker  15580ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/lab/placement-gaps/a-gaps.spec.ts > group a placement gaps (session and agent) > K3-5: a Code program placed on another execution slot admits nested tool actions through the session Agent runtime
+AssertionError: expected { codeResult: 'stalled:unanswerable' } to deeply equal { Object (codeResult) }
+ FAIL  tests/lab/placement-gaps/b-gaps.spec.ts > group b placement gaps across model, tool, execution-host and usage > K5-3: the per-tenant limit of 64 unsettled host acquisitions holds across the whole tenant rather than per worker process
+AssertionError: expected { Object (sixtyFifth) } to deeply equal { sixtyFifth: [ StringContaining{…} ] }
+ FAIL  tests/lab/placement-gaps/e-gaps.spec.ts > placement gaps: group e (notification, dispatch, goal, schedule, calendar) > K4-7: when a worker that already scanned an unheld tenant takes over holding it, Notification still pulls that tenant pull sources on schedule
+ Test Files  3 failed | 2 passed (5)
+      Tests  3 failed | 38 passed (41)

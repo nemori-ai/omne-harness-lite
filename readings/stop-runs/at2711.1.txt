@@ -1,0 +1,50 @@
+ ✓ tests/lab/placement-gaps/d-gaps.spec.ts (7 tests) 420442ms
+     ✓ K1-10: an observer of a medium hears when a conversion on another worker starts and fails  63456ms
+     ✓ K3-10: describe-media reports running while another worker converts the medium  36343ms
+     ✓ K4-2: prepare-media and a session loop convert the same medium once across workers (ME-11)  49674ms
+     ✓ K4-3: reconciling which DRB a session uses runs serially across workers without duplicate marks  74916ms
+     ✓ K4-8 (Uf-6): unsubscribing in a session waits for an in-flight subscription pass on the tenant holder so no forgotten subscription remains  96484ms
+     ✓ K5-4a (Uf-5): remote transcription engine concurrency cap holds across the whole deployment rather than per worker  33361ms
+     ✓ K7-2: a failed conversion on one worker is reported as failed rather than not-started or unended on another worker  38766ms
+ ✓ tests/lab/placement-gaps/e-gaps.spec.ts (8 tests) 502458ms
+     ✓ K1-5: when calendar supply risks change on the system-unit worker, a tenant held on another worker also delivers the supply risk reminder  53660ms
+     ✓ K1-1: when an agent sends a notification on another worker, the tenant holder delivers it without waiting for an unrelated trigger  37166ms
+     ✓ K1-2: when an agent dispatches work on another worker after the tenant holder marked the tenant quiet, periodic reconciliation still settles the dispatch  68775ms
+     ✓ K3-13: when the tenant holder hands over a dispatch report, it reaches the dispatching tool call even when that call lives in another worker slot  70376ms
+     ✓ K1-3: when a goal owes a rerun batch written on another worker after the tenant holder marked the tenant quiet, periodic reconciliation still runs the batch and settles the goal  52801ms
+     ✓ K1-4: when an agent creates a schedule awaiting archive confirmation on another worker, the tenant holder recomputes and delivers the standing reminder  37541ms
+     ✓ K1-6: when a busy session on another worker finishes its turn, the tenant holder immediately delivers the strong notification held for that session  37091ms
+     ✓ K4-7: when a worker that already scanned an unheld tenant takes over holding it, Notification still pulls that tenant pull sources on schedule  114841ms
+ ✓ tests/lab/placement-gaps/c-gaps.spec.ts (7 tests) 524528ms
+     ✓ K1-9: delivers an observe-assets changed frame when a session tool writes a tenant setting on another worker  72806ms
+     ✓ K2-4: invalidates a session worker MCP adoption cache when a static secret is written on the tenant holder  84265ms
+     ✓ K3-6: lets OmneExtensions in a session read client-reported plugin points held on the tenant holder  49412ms
+     ✓ K3-7: shows a plugin halted by consecutive guest failures on another worker as stopped in asset show  80546ms
+     ✓ K3-8: releases the tenant interface inspection quota on the holder when a cross-worker AppView call is cancelled  55968ms
+     ✓ K3-9: includes watching standing on an mcp.endpoint DRB member when inspected from a non-holder session worker  65798ms
+     ✓ K4-4: lets two tenants held on different workers begin OAuth MCP connections concurrently without port 8788 collision  87039ms
+     ✓ K1-7: Sessions.search from an agent session returns complete results once commits have settled  133502ms
+     ✓ K1-8: search-history finds a mid-run message committed in an active session on another worker  41833ms
+     ✓ K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot  24290ms
+     ✓ K2-5: creating a session immediately after publishing a tenant agent definition succeeds on any worker  29992ms
+     ✓ K2-6 (Ua-3): a placed tool call reads the updated session permission mode after the session commits a mode change  52563ms
+     ✓ K2-7 (Ua-7): answering a second HITL card with allow-always in the same open execution reads the new material across workers  43339ms
+     ✓ K3-1: list-background-calls state and stop-call work when a background tool call runs on another execution slot  40276ms
+     ✓ K3-2: a plugin protocol on the tenant holder delivers an input through ports.sessions.send to a session on another worker  37106ms
+     ✓ K3-3: archiving a parent session cascades archive to its child session, also after the worker holding them fell and came back  78738ms
+     × K3-5: a Code program placed on another execution slot admits nested tool actions through the session Agent runtime 50757ms
+     ✓ K3-4 (with Ua-6): read-session-diagnostics returns model dispatch facts and tool diagnostics after the worker holding the session falls and comes back  47852ms
+     ✓ K6-1: query-send-input does not report not-committed for a request queued in the slot journal when the worker falls and comes back  43762ms
+ ✓ tests/lab/placement-gaps/b-gaps.spec.ts (7 tests) 340168ms
+     ✓ K2-3: a session on another worker sees updated provider reasoning-effort preferences on its next turn and in list-models  52453ms
+     ✓ K3-12 (tool): reading and observing a tool call on tool/v1 succeeds even when the session runs on another worker  27332ms
+     ✓ K3-12 (mcp): read-endpoint reflects the live MCP connection state after a session on another worker loses the peer  54977ms
+     ✓ K5-3: the per-tenant limit of 64 unsettled host acquisitions holds across the whole tenant rather than per worker process  67755ms
+     ✓ K6-7 (Ub-4): querying session or tenant usage returns model and tool calls executed on another worker slot  24394ms
+     ✓ K3-11: after the worker holding a session falls and comes back, session observation still receives the live model stream  39124ms
+     ✓ K6-2 (#2305): after the worker holding a session falls following a reasoning turn, the next turn completes instead of waiting forever on source-unreadable  50671ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/lab/placement-gaps/a-gaps.spec.ts > group a placement gaps (session and agent) > K3-5: a Code program placed on another execution slot admits nested tool actions through the session Agent runtime
+AssertionError: expected { codeResult: 'stalled:unanswerable' } to deeply equal { Object (codeResult) }
+ Test Files  1 failed | 4 passed (5)
+      Tests  1 failed | 40 passed (41)

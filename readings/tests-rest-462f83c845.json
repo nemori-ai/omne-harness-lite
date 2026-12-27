@@ -1,4 +1,70 @@
 {
+ ".meta_harness__optimization__goal__bench.fast": {
+  "checkout": "2678-deploy",
+  "passed": 105,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": ".meta_harness/optimization/goal/bench/tests/bench.spec.ts",
+    "status": "passed",
+    "passed": 26
+   },
+   {
+    "file": ".meta_harness/optimization/goal/bench/tests/cli.spec.ts",
+    "status": "passed",
+    "passed": 3
+   },
+   {
+    "file": ".meta_harness/optimization/goal/bench/tests/compare.spec.ts",
+    "status": "passed",
+    "passed": 15
+   },
+   {
+    "file": ".meta_harness/optimization/goal/bench/tests/examine.spec.ts",
+    "status": "passed",
+    "passed": 13
+   },
+   {
+    "file": ".meta_harness/optimization/goal/bench/tests/kept.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": ".meta_harness/optimization/goal/bench/tests/ledger.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": ".meta_harness/optimization/goal/bench/tests/score.spec.ts",
+    "status": "passed",
+    "passed": 28
+   },
+   {
+    "file": ".meta_harness/optimization/goal/bench/tests/version-and-ltt.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": ".meta_harness/optimization/goal/bench/tests/world-scoring.spec.ts",
+    "status": "passed",
+    "passed": 4
+   }
+  ]
+ },
+ ".meta_harness__optimization__goal__bench.slow": {
+  "checkout": "2678-deploy",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": ".meta_harness/optimization/goal/bench/tests/products.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
  "apps__agent-browser.fast": {
   "checkout": "2678-deploy",
   "passed": 1,

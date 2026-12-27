@@ -1,0 +1,17 @@
+$ omne asset list plugin
+NAME             ENABLED  ORIGIN      VERSION              TITLE
+goal             yes      official    sha256:b2c7e007206a  goal
+official-agents  yes      official    sha256:1523f13a9b49  official-agents
+review-team      yes      customized  sha256:8e55ff9e699e  review-team
+
+$ omne create-session --definition fact-checker
+{"result":"response","outcome":"invalid","body":{"definition":{"reason":"not-master"}},"request":{"messageId":"ad3e1bc6-feec-4c45-b31b-0e8f1e42229f","createCallId":"e8f1cb0c-1974-4eac-9b47-3927508682a
+omne create-session: the Agent definition fact-checker is non-master: other sessions hand it work, and a person cannot start a session with it
+
+$ omne list-sessions（只留定义与来源）
+{'session': 'c388524fc035c510157d947beb00266afdb79f4efdf0d1ae9fec7200908e3fce', 'title': '审一下 draft.md，数字以 facts.csv 为准。', 'definition': 'review-lead', 'relation': 'main', 'origin': None}
+{'session': 'd835306ba803f9ed3f18e4e023d96bfd0161393a43133615a91f8ea47edf46fb', 'title': 'Review draft.md. Verify all nume', 'definition': 'fact-checker', 'relation': 'child', 'origin': None}
+{'session': '362b85117db299e77dd0ef0853c2bb95afecc2579b59b78a2cbae58c0793a31c', 'title': '第三段：看看这里有什么，一句话。', 'definition': 'coding', 'relation': 'main', 'origin': None}
+{'session': '01be65bd0293700f9fa397420213146d73b0b0829df1d2458d1cae5945f9a0f1', 'title': '这段会话叫「没有目标的闲聊」。用一句话打个招呼。', 'definition': 'general-purpose', 'relation': 'main', 'origin': None}
+{'session': '2300b48f147d90b7a23b9cc089417474b536fdec9eefa37c3938ca6dfdfe0a33', 'title': '看一眼这个目录，用一句话说说里面有什么。', 'definition': 'coding', 'relation': 'main', 'origin': None}
+{'session': '50021f9b38f4245c6dc8ec32779f30617ee0d7266a5b7fcd5afe8f49e9e6ebd1', 'title': None, 'definition': 'general-purpose', 'relation': 'main', 'origin': None}
