@@ -292,4 +292,42 @@ describe('what the tree of the interface has now', () => {
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(notified).toBeGreaterThan(0)
   })
+
+  it('answers one and the same drawing for as long as its item stands, whatever else is put, and another for another item', async () => {
+    const picks: unknown[] = []
+    class PickingShell extends ReferenceShell {
+      protected override fallingBack<D>(pick: () => D | undefined) {
+        picks.push(pick())
+        return null
+      }
+    }
+    const { shell, root } = await startShellOf(PickingShell)
+    const card = defineRenderPoint({
+      title: '卡',
+      name: 'notes.kept-card',
+      key: 'kind',
+      summary: 'Card.',
+    })
+    await root.plugin({
+      name: 'notes-ui',
+      inject: ['shell'],
+      apply: (ctx: Context) => void card.declare(ctx.shell),
+    })
+    const scope = tenantScope('t1')
+    const put = (name: string, key: string) =>
+      shell.host(name, inside => void card.put(inside, key, () => name, []), scope)
+    const look = () => {
+      shell.drawnAt('notes.kept-card', 'k1', {}, () => 'fallback')
+      return picks.at(-1)
+    }
+    const first = await put('plugin:first', 'k1')
+    const stood = look()
+    expect(stood).toMatchObject({ by: ['plugin:first'] })
+    await put('plugin:other', 'k2')
+    expect(look()).toBe(stood)
+    await first.dispose()
+    expect(look()).toBeUndefined()
+    await put('plugin:second', 'k1')
+    expect(look()).toMatchObject({ by: ['plugin:second'] })
+  })
 })
