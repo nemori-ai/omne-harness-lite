@@ -30,7 +30,7 @@ import type {
   WorkspaceSummaryBody,
   WorkspaceViewBody,
 } from '@omne-harness/workspace-protocol'
-import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
+import { useEffect, useRef, useState, type JSX } from 'react'
 import {
   workspaceDetail,
   workspaceInstance,
@@ -41,7 +41,13 @@ import {
 } from '../parts.ts'
 import { commit, recheck, type CommitName, type Pending, type Told } from '../model/commits.ts'
 import { CopiesSection, type CopiesDoing } from './copies-section.tsx'
-import { availabilityText, directoryName, readRefusal, standingText } from '../model/words.ts'
+import {
+  availabilityText,
+  directoryName,
+  isNoCopy,
+  readRefusal,
+  standingText,
+} from '../model/words.ts'
 
 type Client = ClientOf<WorkspaceProtocol>
 type Answer = Readonly<{ outcome: string; body?: unknown }>
@@ -58,8 +64,6 @@ export const REGISTER_HINT =
 const TITLE = '工作区'
 const DESCRIPTION = '工作区是服务端机器上登记过的目录。'
 const UNREAD = { kind: 'unread' } as const
-const NOT_TOLD = () => () => undefined
-const NONE = () => 0
 
 const answered = <T,>(answer: Answer, pick: (body: unknown) => T): Read<T> =>
   answer.outcome === 'succeeded'
@@ -373,16 +377,6 @@ function Register({
   )
 }
 
-function instancesIn(
-  { workspace, instances }: WorkspaceViewBody,
-  copies: CopiesDoing | undefined,
-  tenant: TenantId,
-): WorkspaceViewBody['instances'] {
-  const read = copies?.book.copies({ tenant, workspace })
-  const apart = new Set(read?.kind === 'read' ? read.value.copies.map(({ copy }) => copy) : [])
-  return instances.filter(({ instance }) => !apart.has(instance))
-}
-
 function nameOfInstance(view: Read<WorkspaceViewBody>, id: string): string | null {
   const found =
     view.kind === 'read' ? view.value.instances.find(each => each.instance === id) : null
@@ -400,16 +394,7 @@ function Availability({
 
 type OfWorkspace = Readonly<{ client: Client; tenant: TenantId; workspace: string }>
 
-function Directories({
-  view,
-  copies,
-  tenant,
-}: Readonly<{
-  view: Read<WorkspaceViewBody>
-  copies: CopiesDoing | undefined
-  tenant: TenantId
-}>): JSX.Element {
-  useSyncExternalStore(copies?.book.told.subscribe ?? NOT_TOLD, copies?.book.told.count ?? NONE)
+function Directories({ view }: Readonly<{ view: Read<WorkspaceViewBody> }>): JSX.Element {
   return (
     <Section id="workspace-instances" title="目录">
       {view.kind === 'unread' ? <LoadingState label="正在读取目录" /> : null}
@@ -418,7 +403,7 @@ function Directories({
       ) : null}
       {view.kind === 'read' ? (
         <ul className="workspace-instances">
-          {instancesIn(view.value, copies, tenant).map(instance => (
+          {view.value.instances.filter(isNoCopy).map(instance => (
             <li key={instance.instance} {...workspaceInstance.props}>
               <span className="workspace-instance-address">{instance.address}</span>
               <span className="workspace-instance-state">
@@ -532,7 +517,7 @@ function WorkspaceDetail({
       />
       <ReadingDocument>
         <div className="workspace-detail" {...workspaceDetail.props}>
-          <Directories view={view} copies={copies} tenant={tenant} />
+          <Directories view={view} />
           {copies === undefined ? null : (
             <CopiesSection
               doing={copies}

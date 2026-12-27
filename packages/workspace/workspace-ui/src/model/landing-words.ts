@@ -1,6 +1,14 @@
 import { STATE_LABELS } from '@omne-harness/ui-kit'
 import type { WorkspaceLandingBody } from '@omne-harness/workspace-protocol'
-import { ANOTHER, checkedWords, filesWords, reasonOf, whoseWords } from './copy-words.ts'
+import {
+  ANOTHER,
+  checkedWords,
+  filesWords,
+  rawOfStop,
+  stopWords,
+  whoseWords,
+} from './copy-words.ts'
+import { reasonSaid } from './reasons.ts'
 
 /** What a person can do with a landing now. */
 export type LandingMove = 'undo-landing' | 'redo-landing' | 'sort-out-landing'
@@ -19,11 +27,19 @@ export type LandingSaid = Readonly<{
   /** While it is on its way there, `isGoing`, it is what it was asked to do. */
   move: LandingMove | null
   isGoing: boolean
+  raw: string | null
 }>
 
-type Standing = Pick<LandingSaid, 'isOut' | 'standing' | 'isAt' | 'move' | 'isGoing'>
+type Standing = Pick<LandingSaid, 'isOut' | 'standing' | 'isAt' | 'move' | 'isGoing' | 'raw'>
 type Entangled = Extract<WorkspaceLandingBody['standing'], { kind: 'entangled' }>
-const QUIET = { isOut: false, standing: null, isAt: null, move: null, isGoing: false } as const
+const QUIET = {
+  isOut: false,
+  standing: null,
+  isAt: null,
+  move: null,
+  isGoing: false,
+  raw: null,
+} as const
 
 function entangledSaid({ toward, with: by, moved, sorting }: Entangled): Standing {
   const isBack = toward === 'in'
@@ -46,36 +62,61 @@ function entangledSaid({ toward, with: by, moved, sorting }: Entangled): Standin
         standing: isBack ? '已由 agent 放回来' : '已由 agent 拿掉',
         isAt: sorting.landing,
       }
-    case 'not-sorted': {
-      const reason = reasonOf(sorting.reason)
+    case 'not-sorted':
       return {
         ...QUIET,
         isOut: isBack,
-        standing: `${knot}，没有理顺${reason === null ? '' : `：${reason}`}${some}`,
+        standing: `${knot}，没有理顺${some}`,
         move: 'sort-out-landing',
+        raw: sorting.reason === '' ? null : sorting.reason,
       }
-    }
   }
 }
 
-function standingSaid({ standing }: WorkspaceLandingBody): Standing {
+type Settled = Extract<WorkspaceLandingBody['standing'], { kind: 'in' | 'out' }>
+
+/** What it was last asked to do and did not. */
+function couldNotSaid(
+  { couldNot }: Settled,
+  source: string,
+): Pick<Standing, 'raw'> & Readonly<{ words: string | null }> {
+  if (couldNot === undefined) return { words: null, raw: null }
+  const { toward, why } = couldNot
+  return {
+    words: `上次没有${toward === 'out' ? '退成' : '放回来'}：${stopWords(why, source)}`,
+    raw: rawOfStop(why),
+  }
+}
+
+const together = (...said: readonly (string | null)[]): string | null =>
+  said.filter(each => each !== null).join('；') || null
+
+function standingSaid({ standing }: WorkspaceLandingBody, source: string): Standing {
   switch (standing.kind) {
-    case 'in':
+    case 'in': {
+      const { words, raw } = couldNotSaid(standing, source)
       return {
         ...QUIET,
-        standing: standing.untilMs === null ? '过了期限，退不了了' : null,
+        standing: together(standing.untilMs === null ? '过了期限，退不了了' : null, words),
         move: standing.untilMs === null ? null : 'undo-landing',
+        raw,
       }
-    case 'out':
+    }
+    case 'out': {
+      const { words, raw } = couldNotSaid(standing, source)
       return {
         ...QUIET,
         isOut: true,
-        standing:
+        standing: together(
           standing.untilMs === null
             ? `${STATE_LABELS.takenBack}，过了期限，要不回来了`
             : STATE_LABELS.takenBack,
+          words,
+        ),
         move: standing.untilMs === null ? null : 'redo-landing',
+        raw,
       }
+    }
     case 'going': {
       const { toward, waitsFor } = standing
       const who = waitsFor === null ? null : whoseWords([waitsFor])
@@ -93,8 +134,9 @@ function standingSaid({ standing }: WorkspaceLandingBody): Standing {
   }
 }
 
-export function landingSaid(landing: WorkspaceLandingBody): LandingSaid {
-  const standing = standingSaid(landing)
+/** `source`: what the workspace it landed in is called. */
+export function landingSaid(landing: WorkspaceLandingBody, source = '工作区'): LandingSaid {
+  const standing = standingSaid(landing, source)
   const files = filesWords(landing.files)
   const checked = checkedWords(landing.checked)
   const partly = landing.isPartly ? ['只合进来了一部分'] : []
@@ -109,8 +151,11 @@ export function landingSaid(landing: WorkspaceLandingBody): LandingSaid {
       notes: partly,
       move: landing.mayUndo ? standing.move : null,
     }
+  const unchecked =
+    landing.checked.kind === 'unchecked' ? reasonSaid(landing.checked.reason).raw : null
   return {
     ...standing,
+    raw: [standing.raw, unchecked].filter(each => each !== null).join('\n\n') || null,
     name: landing.name,
     files,
     checked,

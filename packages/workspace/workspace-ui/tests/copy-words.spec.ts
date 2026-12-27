@@ -74,10 +74,14 @@ describe('why a line was sent back', () => {
     ],
     [{ kind: 'check-failed', command: 'x', brief: null, said: 'not ok 7' }, '检查没过'],
     [{ kind: 'unchecked', command: 'x', reason: 'too many files are open' }, '没验成'],
-    [{ kind: 'unchecked', command: 'x', reason: '本机没有装浏览器' }, '没验成：本机没有装浏览器'],
+    [{ kind: 'unchecked', command: 'x', reason: 'said: 本机没有装浏览器' }, '没验成'],
     [
       { kind: 'settings-unreadable', file: '.omne/workspace.json', reason: 'x' },
       '.omne/workspace.json 现在读不出，没法验',
+    ],
+    [
+      { kind: 'settings-unreadable', file: '.omne/workspace.json', reason: 'not-json: 3' },
+      '.omne/workspace.json 现在读不出，没法验：第 3 行写得不对',
     ],
   ]
   it.each(told)('%j', (why, words) => expect(reworkWords(why)).toBe(words))
@@ -90,9 +94,17 @@ describe('why a line stopped', () => {
     [{ kind: 'source-away', reason: 'ENOENT' }, '现在读不到 shop'],
     [{ kind: 'copy-gone', reason: 'x-y' }, '它的那一份目录不在了'],
     [{ kind: 'copy-away', reason: 'x-y' }, '现在读不到它的那一份目录'],
-    [{ kind: 'unsupported', reason: 'x-y' }, '这台机器现在合不了'],
+    [{ kind: 'unsupported', reason: 'x-y' }, '这里现在合不了'],
+    [
+      { kind: 'unsupported', reason: 'git-missing: 2.40 or newer is needed' },
+      '服务所在的机器上没有装 Git',
+    ],
+    [
+      { kind: 'source-away', reason: 'store-away' },
+      '现在读不到 shop：存着各份底子的地方现在读不到',
+    ],
     [{ kind: 'round-failed', reason: 'too many files' }, '这一轮失败了'],
-    [{ kind: 'round-failed', reason: '模型断了' }, '这一轮失败了：模型断了'],
+    [{ kind: 'round-failed', reason: '模型断了' }, '这一轮失败了'],
     [{ kind: 'round-cancelled' }, '这一轮被取消了'],
     [{ kind: 'not-permitted' }, '没有权限写 shop'],
     [{ kind: 'source-keeps-changing' }, '一直有程序在写 shop'],
@@ -149,7 +161,8 @@ describe('where a line is', () => {
       '丢弃了',
       '里面自建的仓库 x 没有留下',
     ],
-    [{ ...closed, as: { why: 'not-built', reason: 'stopped' } }, '没建成', null],
+    [{ ...closed, as: { why: 'not-built', reason: 'stopped' } }, '没建成', '建到一半被取消了'],
+    [{ ...closed, as: { why: 'not-built', reason: 'said: EACCES' } }, '没建成', null],
   ]
   it.each(told)('%j', (stage, word, why) => {
     const { state, why: said } = standingOf(stage, 'shop')
@@ -171,8 +184,9 @@ it('what came in and what was left for later are told together', () => {
 
 it('what was not checked never reads as checked', () => {
   expect(checkedWords('no-check')).toBe('没有验过，项目没写检查')
-  expect(checkedWords({ kind: 'unchecked', reason: '要真机才跑得了' })).toBe(
-    '没有验过：要真机才跑得了',
+  expect(checkedWords({ kind: 'unchecked', reason: '要真机才跑得了' })).toBe('没有验过')
+  expect(checkedWords({ kind: 'unchecked', reason: 'timed-out: 60' })).toBe(
+    '没有验过：检查跑了 60 秒还没跑完',
   )
   expect(checkedWords({ kind: 'unchecked', reason: 'timed out' })).toBe('没有验过')
 })
@@ -227,7 +241,7 @@ describe('how a landing stands, and what can be done with it', () => {
         toward: 'out',
         sorting: { kind: 'not-sorted', session: 's', reason: '测试过不了' },
       },
-      ['和优惠券的改动连着，没有理顺：测试过不了', 'sort-out-landing', false],
+      ['和优惠券的改动连着，没有理顺', 'sort-out-landing', false],
     ],
   ]
   it.each(told)('%j', (standing, expected) => expect(said(standing)).toEqual(expected))

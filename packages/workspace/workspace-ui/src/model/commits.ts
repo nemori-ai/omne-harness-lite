@@ -53,6 +53,7 @@ const COPY_REASONS: Readonly<Partial<Record<string, string>>> = {
   'source-gone': '它的源目录不在了',
   closed: '它已经关了，先找回来',
   landing: '它正在合进去，等合完',
+  'round-running': '原来那个会话正有一轮在跑，等它停下',
   'no-session': '那个会话已经不在了',
   'not-in-copy': '那个会话没有在这份副本里工作',
   'not-entangled': '它已经理顺了',

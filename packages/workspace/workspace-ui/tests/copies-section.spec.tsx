@@ -73,6 +73,8 @@ const rows = () =>
       .join(' | '),
   )
 /** A person who presses once and looks what came of it. */
+const isRawShown = () =>
+  document.querySelector('.workspace-raw')?.getAttribute('data-state') === 'open'
 const press = async (name: string) => {
   clock += 1_000
   fireEvent.click(screen.getByRole('button', { name }))
@@ -138,7 +140,7 @@ it('going on: in its session while that is there', async () => {
 
 it('going on where the session is archived: a new one that works in the copy, and has it from then on', async () => {
   const world = crewWorld()
-  const session = { session: 'ses_old', dispatchedBy: null, isArchived: true }
+  const session = { session: 'ses_old', dispatchedBy: null, callId: null, isArchived: true }
   const id = world.fake.copy({ name: '税', session })
   const { asked, fake } = await section(world)
   await press('在一个会话里接着做「税」')
@@ -162,7 +164,7 @@ it('going on with one that is closed: it is had back first', async () => {
 
 it('it could not be handed to the new session: asked again it is the same session, not one more', async () => {
   const world = crewWorld()
-  const session = { session: 'ses_old', dispatchedBy: null, isArchived: true }
+  const session = { session: 'ses_old', dispatchedBy: null, callId: null, isArchived: true }
   world.fake.copy({ name: '税', session })
   const { asked, fake, shown } = await section(world)
   fake.answers('continue-copy', { outcome: 'invalid', body: { reason: 'landing' } })
@@ -189,8 +191,8 @@ it('where no copies can be made it says what that means, and draws nothing to pr
   world.fake.supports({ kind: 'unsupported', reason: 'git 2.30 is too old' })
   await section(world)
   expect(document.body.textContent).toContain('这里做不了隔离的副本')
-  expect(document.body.textContent).not.toContain('git 2.30')
-  expect(screen.queryAllByRole('button')).toEqual([])
+  expect(isRawShown()).toBe(false)
+  expect(screen.getAllByRole('button').map(each => each.textContent)).toEqual(['看原话'])
 })
 
 it('it cannot be read: it says why, and is read again', async () => {
@@ -237,7 +239,7 @@ it('a service that knows no copies is not asked about them for others either', a
   expect([fake.asked, fake.observers()]).toEqual([[], 0])
 })
 
-const ARCHIVED = { session: 'ses_old', dispatchedBy: null, isArchived: true }
+const ARCHIVED = { session: 'ses_old', dispatchedBy: null, callId: null, isArchived: true }
 
 it('pressed twice at once it is one session, and the button is busy from the press on', async () => {
   const world = crewWorld()
@@ -276,14 +278,16 @@ it('nobody can tell the session it is in: it is read once more, and left alone w
   expect([asked, shown, fake.asked.some(({ operation }) => operation === 'continue-copy')]).toEqual(
     [[], [], false],
   )
-  fake.change(id, { session: { session: 'ses_now', dispatchedBy: null, isArchived: false } })
+  fake.change(id, {
+    session: { session: 'ses_now', dispatchedBy: null, callId: null, isArchived: false },
+  })
   await press('在一个会话里接着做「税」')
   expect([asked, shown]).toEqual([[], ['ses_now']])
 })
 
 it('nobody could tell at first, and it was only the page that was old: the session is opened', async () => {
   const world = crewWorld()
-  const session = { session: 'ses_now', dispatchedBy: null, isArchived: false }
+  const session = { session: 'ses_now', dispatchedBy: null, callId: null, isArchived: false }
   world.fake.copy({ name: '税', session })
   const { doing, shown } = await section(world)
   const [copy] = world.fake.copies()
@@ -292,7 +296,7 @@ it('nobody could tell at first, and it was only the page that was old: the sessi
   expect(shown).toEqual(['ses_now'])
 })
 
-it('one of another participant that is closed is not said to be had back', async () => {
+it('one of another participant that this person may not close has nothing to press, and is not said to be had back', async () => {
   const world = crewWorld()
   world.fake.copyOfAnother({ stage: 'closed', keptUntilMs: 1_900_000_000_000 })
   await section(world)
@@ -313,4 +317,50 @@ it('how many files are not in cannot be read now: it says so, with what was read
   world.fake.tell()
   await idle()
   expect(rows()[0]).toContain('现在读不出还有几个文件没合，上一次是 5 个')
+})
+
+it('one of another participant that this person may close is discarded and had back as any other', async () => {
+  const world = crewWorld()
+  world.fake.copyOfAnother({ mayDiscard: true })
+  await section(world)
+  await press('丢弃「另一位参与者」')
+  expect(rows()[0]).toMatch(/^另一位参与者 \| 已关闭 \| .*之前找得回来$/u)
+  expect(screen.getAllByRole('button')).toHaveLength(1)
+  await press('找回「另一位参与者」')
+  expect(rows()[0]).toBe('另一位参与者 | 已结束')
+})
+
+it('what a program said of it is there for whoever opens it, and not in the row', async () => {
+  const world = crewWorld()
+  const id = world.fake.copy({ name: '税' })
+  world.fake.stage(id, {
+    kind: 'stopped',
+    why: { kind: 'round-failed', reason: 'socket hang up' },
+    isPartly: false,
+  })
+  await section(world)
+  expect(rows()[0]).toContain('税 | 停下了 | 这一轮失败了')
+  expect(isRawShown()).toBe(false)
+  await press('看原话')
+  expect(isRawShown()).toBe(true)
+  expect(screen.getByText('socket hang up')).toBeTruthy()
+})
+
+it('it says why no copies can be made here', async () => {
+  const world = crewWorld()
+  world.fake.supports({
+    kind: 'unsupported',
+    reason: 'git-too-old: git version 2.30; 2.40 or newer',
+  })
+  await section(world)
+  expect(document.body.textContent).toContain('服务所在的机器上的 Git 太旧。这里做不了隔离的副本')
+})
+
+it('its session has a round running: it is not taken over, and says so', async () => {
+  const world = crewWorld()
+  world.fake.copy({ name: '税', session: ARCHIVED })
+  const { fake } = await section(world)
+  fake.answers('continue-copy', { outcome: 'invalid', body: { reason: 'round-running' } })
+  await press('在一个会话里接着做「税」')
+  expect(screen.getByText(/原来那个会话正有一轮在跑，等它停下/u)).toBeTruthy()
 })

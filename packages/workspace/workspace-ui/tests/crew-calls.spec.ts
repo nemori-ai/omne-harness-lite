@@ -10,6 +10,7 @@ const sent = (name: string, isolated = true) => ({
 const call = (given: Partial<ToolCallTold> = {}): ToolCallTold => ({
   session: 'ses_1',
   call: 'ref_1',
+  callId: null,
   startedAtMs: 5,
   arguments: sent('运费'),
   state: 'working',
@@ -28,7 +29,7 @@ const copy = (id: string, given: Partial<WorkspaceOwnCopyBody> = {}): WorkspaceO
   name: '运费',
   directory: '/x',
   stage: { kind: 'working', notYet: null },
-  session: { session: `ses_${id}`, dispatchedBy: 'ses_1', isArchived: false },
+  session: { session: `ses_${id}`, dispatchedBy: 'ses_1', callId: null, isArchived: false },
   marks: [],
   ...given,
 })
@@ -62,7 +63,7 @@ it('a call under way has the copy of its name that this session made after it be
   expect(laid([call()], [now, old])).toEqual(['now'])
   expect(laid([call()], [old])).toEqual(['none'])
   expect(laid([call({ startedAtMs: null })], [now])).toEqual(['none'])
-  const by = { session: 's', dispatchedBy: 'ses_other', isArchived: false }
+  const by = { session: 's', dispatchedBy: 'ses_other', callId: null, isArchived: false }
   expect(
     laid(
       [call()],
@@ -98,6 +99,21 @@ it('once the call told which session the work was in, that one it is, whatever c
   expect(laid([call({ state: 'failed', result: 'ended {not json' })], [old, now])).toEqual(['none'])
   const gone = '{"session":"ses_gone"}'
   expect(laid([call({ state: 'completed', result: gone })], [old, now])).toEqual(['none'])
+})
+
+it('a copy that names its call is of that call, whatever else its name or time would tell', () => {
+  const named = (id: string, callId: string, startedAtMs: number) =>
+    copy(id, {
+      startedAtMs,
+      session: { session: `ses_${id}`, dispatchedBy: 'ses_1', callId, isArchived: false },
+    })
+  const [one, other] = [named('one', 'call_b', 6), named('other', 'call_a', 7)]
+  const calls = [call({ call: 'a', callId: 'call_a' }), call({ call: 'b', callId: 'call_b' })]
+  expect(laid(calls, [one, other])).toEqual(['other', 'one'])
+  expect(laid([call({ callId: 'call_c' })], [one, other])).toEqual(['none'])
+  expect(laid([call({ callId: 'call_b', state: 'failed' })], [one])).toEqual(['one'])
+  const [before, again] = [named('before', 'call_0', 1), named('again', 'call_0', 8)]
+  expect(laid([call({ callId: 'call_0' })], [before, again])).toEqual(['again'])
 })
 
 it('nobody can tell now whose a copy is: what was told of the call before stays, and says it is old', () => {

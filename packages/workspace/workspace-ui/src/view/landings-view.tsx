@@ -21,6 +21,7 @@ import { landingSaid, type LandingMove, type LandingSaid } from '../model/landin
 import { workspaceLanding } from '../parts.ts'
 import type { SourceNow } from '../model/session-copies.ts'
 import { ActButton } from './act-button.tsx'
+import { RawWords } from './raw-words.tsx'
 import { KeptAsides } from './kept-aside.tsx'
 
 type Face = Readonly<{ icon: typeof UndoIcon; label: string; isReversed: boolean }>
@@ -133,7 +134,7 @@ function LandingRow({
   const { landing, now, doing } = given
   const row = useRef<HTMLLIElement>(null)
   useArrival(row, { still })
-  const said = landingSaid(landing)
+  const said = landingSaid(landing, now.name)
   const id = landing.landing
   const isAt = rows.find(each => each.landing === said.isAt)
   return (
@@ -157,6 +158,7 @@ function LandingRow({
           看 agent 改了什么
         </Button>
       )}
+      <RawWords raw={said.raw} />
       <ActTold acts={doing.acts} id={id} />
       <KeptAsides
         file="同一个文件"

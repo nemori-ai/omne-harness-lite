@@ -158,6 +158,7 @@ export type ComparesFiles = Reader<Readonly<{ compare?: CompareFiles }>>
 export type ToolCallTold = Readonly<{
   session: string
   call: string | null
+  callId: string | null
   startedAtMs: number | null
   arguments: unknown
   state: 'writing' | 'working' | 'completed' | 'failed' | 'no-result'

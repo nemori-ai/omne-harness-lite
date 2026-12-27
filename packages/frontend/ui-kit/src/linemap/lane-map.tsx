@@ -18,6 +18,7 @@ export type LaneFace = Readonly<{
   to: number
   isUndone: boolean
   marks: readonly LaneMarkFace[]
+  more?: ReactNode
 }>
 
 const at = (column: number, columns: number): CSSProperties =>
@@ -116,6 +117,7 @@ function LaneRow({
         {lane.name}
       </span>
       <Words lane={lane} />
+      {lane.more == null ? null : <div className="omne-lane-more">{lane.more}</div>}
     </li>
   )
 }

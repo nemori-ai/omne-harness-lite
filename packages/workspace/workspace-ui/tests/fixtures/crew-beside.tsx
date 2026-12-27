@@ -50,6 +50,8 @@ export async function crewBeside(
     session?: string
     /** No session is open where a surface could stand. */
     isLeft?: boolean | 'late'
+    /** The instances of the workspace, as it describes them. */
+    describes?: readonly object[]
     makes?: Awaited<ReturnType<SessionOpening['make']>>
   }> = {},
 ) {
@@ -59,6 +61,10 @@ export async function crewBeside(
   const client = {
     ...files.client,
     ...fake.calls,
+    describe: async () => ({
+      outcome: 'succeeded',
+      body: { instances: given.describes ?? [{ instance: SHOP.source, address: '/work/shop' }] },
+    }),
     observe: { ...files.client.observe, ...fake.observe },
   } as unknown as ClientOf<WorkspaceProtocol>
   const doing = new Map<string, Doing>()

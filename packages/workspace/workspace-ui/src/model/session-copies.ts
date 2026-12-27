@@ -32,7 +32,8 @@ export function sourcesOf(book: CopiesBook, roots: readonly Root[]): readonly So
     for (const source of [instance, ...(own === undefined ? [] : [own.source])]) {
       if (found.has(source)) continue
       const copies = all.filter(copy => copy.source === source)
-      found.set(source, { at: { tenant, workspace }, source, name, copies })
+      const called = source === instance ? name : (book.nameOf(at, source) ?? '原来的目录')
+      found.set(source, { at: { tenant, workspace }, source, name: called, copies })
     }
   }
   return [...found.values()]

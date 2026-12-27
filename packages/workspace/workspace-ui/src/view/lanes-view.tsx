@@ -15,6 +15,7 @@ import { batchOf, lanePicture } from '../model/lane-picture.ts'
 import { laneSaid, type LaneSaid } from '../model/lane-words.ts'
 import type { SourceNow } from '../model/session-copies.ts'
 import type { Doing } from '../ports.ts'
+import { RawWords } from './raw-words.tsx'
 
 const MOST_LANES = 8
 
@@ -49,7 +50,7 @@ export function countWords(said: readonly LaneSaid[]): string {
 }
 
 const faceOf = (
-  { name, standing, why, doing, told }: LaneSaid,
+  { name, standing, why, doing, told, raw }: LaneSaid,
   { copy, from, to, marks }: ReturnType<typeof lanePicture>['places'][number],
 ): LaneFace => ({
   key: copy,
@@ -63,6 +64,7 @@ const faceOf = (
   to,
   isUndone: standing.state === 'takenBack',
   marks,
+  more: raw === null ? null : <RawWords raw={raw} />,
 })
 
 /** The lines of work made from one instance: those under way first when there are more than have room. */

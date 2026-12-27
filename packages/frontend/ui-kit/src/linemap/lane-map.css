@@ -62,6 +62,14 @@
   font-size: var(--omne-text-caption);
   overflow-wrap: anywhere;
 }
+.omne-lane-more {
+  grid-area: 3 / 2;
+  position: relative;
+  justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+  background-color: var(--omne-lane-ground, var(--omne-surface-page));
+}
 .omne-lane:not([data-main]) {
   grid-template-rows: var(--omne-control-height-compact) auto;
 }

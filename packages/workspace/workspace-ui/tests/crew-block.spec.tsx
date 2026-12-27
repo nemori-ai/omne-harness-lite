@@ -27,6 +27,7 @@ type Item = Readonly<{
 const call = (name: string, given: Partial<ToolCallTold> = {}): ToolCallTold => ({
   session: 'ses_1',
   call: `ref_${name}`,
+  callId: null,
   startedAtMs: 0,
   arguments: { command: 'dispatch', params: { isolated: true, name } },
   state: 'working',

@@ -41,6 +41,18 @@ type Way = (call: ToolCallTold, free: Own) => Found | null
 const now = (copy: WorkspaceOwnCopyBody | undefined): Found | null =>
   copy === undefined ? null : { copy, isOld: false }
 
+const byCallId: Way = ({ callId, session, startedAtMs }, free) =>
+  callId === null
+    ? null
+    : now(
+        free.find(
+          copy =>
+            copy.session?.callId === callId &&
+            copy.session.dispatchedBy === session &&
+            copy.startedAtMs >= (startedAtMs ?? 0),
+        ),
+      )
+
 const bySession: Way = (call, free) => {
   const session = sessionIn(call.result)
   return session === null ? null : now(free.find(copy => copy.session?.session === session))
@@ -63,10 +75,14 @@ const likely = ({ arguments: args, startedAtMs }: ToolCallTold, free: Own): Own 
 
 const byName: Way = (call, free) =>
   call.state === 'working'
-    ? now(likely(call, free).find(({ session }) => session?.dispatchedBy === call.session))
+    ? now(
+        likely(call, free).find(
+          ({ session }) => session?.callId === null && session.dispatchedBy === call.session,
+        ),
+      )
     : null
 
-/** The one place that tells which copy each call was laid, for a copy does not name its call. `before`: what was
+/** The one place that tells which copy each call was laid, where a copy does not name its call. `before`: what was
  *  told of the calls last. No copy is that of two calls. */
 export function copiesLaid(
   calls: readonly ToolCallTold[],
@@ -77,7 +93,7 @@ export function copiesLaid(
     .filter(copy => copy.kind === 'own')
     .toSorted((one, other) => one.startedAtMs - other.startedAtMs)
   const laid = new Map<ToolCallTold, Laid>()
-  for (const way of [bySession, asBefore(before), byName])
+  for (const way of [byCallId, bySession, asBefore(before), byName])
     for (const call of calls) {
       const found = laid.has(call) ? null : way(call, free)
       if (found === null) continue

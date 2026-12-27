@@ -247,6 +247,15 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
   }
+  .workspace-raw pre {
+    max-height: 12lh;
+    margin: 0;
+    overflow: auto;
+    font-family: var(--omne-font-mono);
+    font-size: var(--omne-text-caption);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   .workspace-copy {
     display: grid;
     gap: var(--omne-space-inline);

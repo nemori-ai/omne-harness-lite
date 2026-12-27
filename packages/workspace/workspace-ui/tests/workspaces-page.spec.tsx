@@ -377,7 +377,11 @@ it('its copies have a part of their own between the directories and who takes pa
   await listed(fake, [BLOG])
   fireEvent.click(screen.getByRole('button', { name: /blog/u }))
   await settle()
-  ;(await fake.next('describe')).answer({ outcome: 'succeeded', body: describedBody(BLOG) })
+  const view = describedBody(BLOG)
+  const instances = (view.instances as readonly { instance: string }[]).map(each =>
+    each.instance === 'wsi_old' ? { ...each, copyOf: 'wsi_main' } : each,
+  )
+  ;(await fake.next('describe')).answer({ outcome: 'succeeded', body: { ...view, instances } })
   await settle()
   await settle()
   const parts = [...document.querySelectorAll('.workspace-detail > section')]

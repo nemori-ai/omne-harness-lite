@@ -12226,6 +12226,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
         version: 4.1.0
+      '@omne-harness/workspace-contract':
+        specifier: workspace:*
+        version: link:../workspace-contract
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2

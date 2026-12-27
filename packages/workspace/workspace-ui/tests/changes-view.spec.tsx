@@ -500,3 +500,38 @@ it('a session that works in a copy sees the others made of the same source, and 
   expect(lanes().map(lane => lane.split(' | ')[0])).toEqual(['优惠券', '运费', '税'])
   expect(document.body.textContent).not.toContain('别处的')
 })
+
+it('what one was last asked and did not do is told, with why', async () => {
+  const { crew, fake, through } = await crewBeside()
+  await through('tax-landed')
+  const untilMs = 9_000_000_000_000
+  const why = { kind: 'under-way', what: 'rebase' } as const
+  fake.stand(crew.landings.tax, { kind: 'in', untilMs, couldNot: { toward: 'out', atMs: 1, why } })
+  fake.stand(crew.landings.coupon, {
+    kind: 'out',
+    atMs: 1,
+    untilMs,
+    couldNot: { toward: 'in', atMs: 2, why: { kind: 'unsupported', reason: 'kept-no-more' } },
+  })
+  await idle()
+  expect(landings()[0]).toContain('上次没有退成：shop 正在变基')
+  expect(landings()[2]).toContain('退回了；上次没有放回来：过了保留期，那时的内容已经清掉了')
+})
+
+it('in a session that works in a copy the source is called what it is called itself', async () => {
+  const world = crewWorld()
+  world.crew.through('dispatched')
+  const { tax } = world.crew.lines
+  const instances = [
+    { instance: SHOP.source, address: '/work/shop' },
+    { instance: tax, address: '/copies/tax-1', copyOf: SHOP.source },
+  ]
+  await crewBeside({
+    world,
+    describes: instances,
+    session: 'ses_x',
+    places: [place({ workspace: SHOP.workspace, instance: tax, name: 'tax-1' })],
+  })
+  await press('改动 3')
+  expect(lanes()).toHaveLength(3)
+})

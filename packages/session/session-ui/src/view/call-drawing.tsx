@@ -33,6 +33,7 @@ function calledBy(sayIn: SayIn, passedOn: PassedOnReader) {
       subject: () => ({
         session,
         call: part.reference ?? null,
+        callId: part.callId,
         name: called,
         startedAtMs: part.saidAt === undefined ? null : Date.parse(part.saidAt),
         arguments: given,

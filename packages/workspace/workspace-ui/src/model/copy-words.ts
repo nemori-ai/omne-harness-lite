@@ -9,7 +9,7 @@ import type {
   WorkspaceLandingBody,
   WorkspaceWhoseBody,
 } from '@omne-harness/workspace-protocol'
-import { REASONS } from './words.ts'
+import { reasonSaid, withReason } from './reasons.ts'
 
 type By = readonly WorkspaceWhoseBody[]
 type Clash = Pick<WorkspaceCopyClashBody, 'path' | 'how' | 'with'> &
@@ -39,15 +39,6 @@ export function filesWords({ count, first }: WorkspaceFilesNamedBody): string {
 export function whoseWords(by: By): string | null {
   const names = by.map(each => (each.kind === 'named' ? each.name : ANOTHER))
   return names.length === 0 ? null : [...new Set(names)].join('、')
-}
-
-/** A reason as a person reads it; null for one that only a machine would. */
-export const reasonOf = (reason: string): string | null =>
-  REASONS[reason] ?? (/\p{Script=Han}/u.test(reason) ? reason : null)
-
-const withReason = (words: string, reason: string): string => {
-  const said = reasonOf(reason)
-  return said === null ? words : `${words}：${said}`
 }
 
 const HOW_CLASHING = {
@@ -93,7 +84,20 @@ export function reworkWords(why: WorkspaceCopyReworkBody): string {
     case 'unchecked':
       return withReason('没验成', why.reason)
     case 'settings-unreadable':
-      return `${why.file} 现在读不出，没法验`
+      return withReason(`${why.file} 现在读不出，没法验`, why.reason)
+  }
+}
+
+/** What was printed, or said by a program, where a line was sent back: too long for its row. */
+function rawOfRework(why: WorkspaceCopyReworkBody): string | null {
+  switch (why.kind) {
+    case 'check-failed':
+      return why.said === '' ? null : why.said
+    case 'unchecked':
+    case 'settings-unreadable':
+      return reasonSaid(why.reason).raw
+    default:
+      return null
   }
 }
 
@@ -137,17 +141,17 @@ const branch = (name: string | null): string =>
 export function stopWords(why: WorkspaceCopyStopBody, source: string): string {
   switch (why.kind) {
     case 'source-gone':
-      return `${source} 不在了`
+      return withReason(`${source} 不在了`, why.reason)
     case 'source-away':
-      return `现在读不到 ${source}`
+      return withReason(`现在读不到 ${source}`, why.reason)
     case 'copy-gone':
       return '它的那一份目录不在了'
     case 'copy-away':
-      return '现在读不到它的那一份目录'
+      return withReason('现在读不到它的那一份目录', why.reason)
     case 'unsupported':
-      return '这台机器现在合不了'
+      return reasonSaid(why.reason).words ?? '这里现在合不了'
     case 'round-failed':
-      return withReason('这一轮失败了', why.reason)
+      return '这一轮失败了'
     case 'round-cancelled':
       return '这一轮被取消了'
     case 'not-permitted':
@@ -175,8 +179,14 @@ export function stopWords(why: WorkspaceCopyStopBody, source: string): string {
   }
 }
 
-/** Where a line of work is, in a word of the shared table, and why when the word does not say enough. */
-export type Standing = Readonly<{ state: StateLabel; why: string | null }>
+export function rawOfStop(why: WorkspaceCopyStopBody): string | null {
+  if (why.kind === 'round-failed') return why.reason === '' ? null : why.reason
+  if (why.kind === 'given-up') return rawOfRework(why.rework)
+  return 'reason' in why ? reasonSaid(why.reason).raw : null
+}
+
+/** Where a line of work is, in a word of the shared table, and why when the word does not say enough. `raw`: as in a reason. */
+export type Standing = Readonly<{ state: StateLabel; why: string | null; raw?: string | null }>
 
 const landedStanding = (landed: Readonly<{ isOut: boolean }> | null): Standing =>
   landed === null
@@ -197,8 +207,10 @@ function closedStanding({ as, landed }: Closed): Standing {
             ? null
             : `里面自建的仓库 ${filesWords(as.repositoriesNotKept)} 没有留下`,
       }
-    case 'not-built':
-      return { state: 'notBuilt', why: reasonOf(as.reason) }
+    case 'not-built': {
+      const { words, raw } = reasonSaid(as.reason)
+      return { state: 'notBuilt', why: words, raw }
+    }
   }
 }
 
@@ -226,10 +238,18 @@ export function standingOf(stage: WorkspaceCopyStageBody, source: string): Stand
     case 'writing':
       return { state: 'checking', why: `验过了，正在写进 ${source}` }
     case 'rework':
-      return { state: 'rework', why: partly(reworkWords(stage.why), stage.isPartly) }
+      return {
+        state: 'rework',
+        why: partly(reworkWords(stage.why), stage.isPartly),
+        raw: rawOfRework(stage.why),
+      }
     case 'stopped': {
       const state = stage.why.kind === 'round-cancelled' ? 'calledOff' : 'halted'
-      return { state, why: partly(stopWords(stage.why, source), stage.isPartly) }
+      return {
+        state,
+        why: partly(stopWords(stage.why, source), stage.isPartly),
+        raw: rawOfStop(stage.why),
+      }
     }
     case 'done':
       return landedStanding(stage.landed)

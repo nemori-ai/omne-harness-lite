@@ -5,6 +5,7 @@ import type {
   WorkspaceCopyLookedBody,
   WorkspaceLandingReadBody,
   WorkspaceProtocol,
+  WorkspaceViewBody,
 } from '@omne-harness/workspace-protocol'
 import { CopyLooks } from './copy-looks.ts'
 import { isClosed } from './copy-stages.ts'
@@ -12,11 +13,12 @@ import { LandingsRead, type ListedLandings } from './landings-read.ts'
 import { Listeners } from './listeners.ts'
 import { browserPorts, observeChanges, type ObservingPorts } from './observing.ts'
 import { oneAtATime } from './one-at-a-time.ts'
+import { directoryName } from './words.ts'
 import { answered, over, UNREAD, type Answered, type Reading } from './reading.ts'
 
 export type CopiesClient = Pick<
   ClientOf<WorkspaceProtocol>,
-  'list-copies' | 'look-at-copy' | 'list-landings' | 'read-landing' | 'observe'
+  'list-copies' | 'look-at-copy' | 'list-landings' | 'read-landing' | 'describe' | 'observe'
 >
 export type WorkspaceAt = Readonly<{ tenant: TenantId; workspace: string }>
 type Support = Readonly<{ kind: 'supported' }> | Readonly<{ kind: 'unsupported'; reason: string }>
@@ -38,6 +40,7 @@ type Held = {
   readonly readCopies: () => Promise<void>
   readonly landings: Map<string, LandingsRead>
   readonly looks: CopyLooks
+  readonly names: Map<string, string | null>
   watchers: number
   behind: string | null
   stop: () => void
@@ -74,6 +77,17 @@ export class CopiesBook {
     return held === undefined || held.watchers === 0 ? UNREAD : held.looks.of(copy)
   }
 
+  nameOf(at: WorkspaceAt, instance: string): string | null {
+    const held = this.held.get(keyOf(at))
+    if (held === undefined) return null
+    const known = held.names.get(instance)
+    if (known === undefined) {
+      held.names.set(instance, null)
+      void this.readNames(held)
+    }
+    return known ?? null
+  }
+
   readLanding(at: WorkspaceAt, landing: string): Promise<Answered<WorkspaceLandingReadBody>> {
     return answered(() => this.client['read-landing']({ ...at, landing }))
   }
@@ -83,6 +97,7 @@ export class CopiesBook {
     const held = this.open(at)
     held.watchers += 1
     held.looks.allOld()
+    for (const [each, name] of held.names) if (name === null) held.names.delete(each)
     if (source !== undefined && !held.landings.has(source)) {
       const landings = new LandingsRead(
         after =>
@@ -139,6 +154,7 @@ export class CopiesBook {
         copy => answered(() => this.client['look-at-copy']({ ...at, copy })),
         () => this.told.tell(),
       ),
+      names: new Map(),
       watchers: 0,
       behind: null,
       stop: () => undefined,
@@ -190,6 +206,14 @@ export class CopiesBook {
     held.copies = over(held.copies, await this.allOpen(held.at))
     if (held.copies.kind === 'read')
       held.looks.keepOnly(new Set(held.copies.value.copies.map(({ copy }) => copy)))
+    this.told.tell()
+  }
+
+  private async readNames(held: Held): Promise<void> {
+    const read = await answered<WorkspaceViewBody>(() => this.client.describe(held.at))
+    if (read.kind !== 'read') return
+    for (const { instance, address } of read.value.instances)
+      held.names.set(instance, directoryName(address))
     this.told.tell()
   }
 

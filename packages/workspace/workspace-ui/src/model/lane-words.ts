@@ -21,6 +21,7 @@ export type LaneSaid = Readonly<{
   why: string | null
   doing: string | null
   told: string
+  raw: string | null
 }>
 
 const SENT_BACK = {
@@ -74,6 +75,7 @@ export function laneSaid(
       why: null,
       doing: null,
       told: from,
+      raw: null,
     }
   const standing = standingOf(copy.stage, source)
   const isIn = standing.state === 'landed' && landed !== null
@@ -83,5 +85,6 @@ export function laneSaid(
     why: isIn ? `改了 ${filesWords(landed.files)}` : standing.why,
     doing: nowIn(copy, doing),
     told: [from, ...copy.marks.map(markWords)].join('；'),
+    raw: standing.raw ?? null,
   }
 }

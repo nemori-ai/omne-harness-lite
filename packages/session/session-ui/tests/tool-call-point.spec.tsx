@@ -121,6 +121,7 @@ it('给一个工具放了画法，只有它的调用变：收到会话、调用�
       brief: '3 处，在 2 个文件里',
       gathered: null,
       startedAtMs: null,
+      callId: expect.any(String),
       say: expect.any(Function),
     },
   })
@@ -255,6 +256,7 @@ it('一次调用转给了别的工具：按目标的名字画，交出给它的�
       brief: null,
       gathered: null,
       startedAtMs: null,
+      callId: expect.any(String),
       say: expect.any(Function),
     },
   ])

@@ -189,7 +189,7 @@ const sessionDoing = ({ laid }: Line): readonly string[] =>
 type Reads = Readonly<{
   book: CopiesBook
   isKnown: boolean
-  sourceName: (source: string) => string
+  sourceName: (at: WorkspaceAt, source: string) => string
   doing: (session: string) => Doing
 }>
 
@@ -201,7 +201,7 @@ function copyTold(
 ): Omit<Told, 'name'> {
   const session = copy.session?.session ?? null
   const { standing, why, doing } = laneSaid(copy, {
-    source: sourceName(copy.source),
+    source: sourceName(at, copy.source),
     doing: session === null ? NOTHING : doingOf(session),
     landed: landingOf({ landings: book.landings(at, copy.source) }, copy),
   })
@@ -239,8 +239,8 @@ export function CrewBlock({
     whose.scope,
     isSeen ? lines.flatMap(sessionDoing) : [],
   )
-  const sourceName = (source: string): string =>
-    places.find(({ instance }) => instance === source)?.name ?? '工作区'
+  const sourceName = (at: WorkspaceAt, source: string): string =>
+    places.find(({ instance }) => instance === source)?.name ?? book.nameOf(at, source) ?? '工作区'
   return (
     <div ref={element} className="workspace-crew" {...workspaceCrew.props}>
       <ul aria-label={`分出去的 ${String(calls.length)} 路`}>

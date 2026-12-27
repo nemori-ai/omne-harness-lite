@@ -24,6 +24,7 @@ describe('the examples of the points the session draws by key', () => {
       why: null,
       brief: null,
       startedAtMs: null,
+      callId: null,
       gathered: null,
       result: '三条结果',
       say: async () => ({ kind: 'sent' as const }),
