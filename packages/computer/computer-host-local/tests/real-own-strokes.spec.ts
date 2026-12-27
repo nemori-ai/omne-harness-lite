@@ -86,7 +86,16 @@ describe('a window that is only drawn', { skip: !MAY_ADD_A_SCREEN, timeout: 120_
         given(await desktop.shot('mine', 'draws', asked)).image.width / own.opened.window.width
       const [from, ...via] = circle.map(([x, y]) => [x * dense, y * dense] as const)
       const to = via.pop()!
-      await noted('stroke', async () => (await own.act({ do: 'drag', from: from!, to, via })).steps)
+      await noted('stroke', async () => {
+        for (let left = 3; ; left -= 1) {
+          const { steps } = await own.act({ do: 'drag', from: from!, to, via })
+          const [said] = steps
+          // Somebody else has a menu open or carries something: it says to come again after a while.
+          const isTaken = said?.end === 'refused' && said.why === 'one-at-a-time'
+          if (!isTaken || left === 0) return steps
+          await sleep(2_000)
+        }
+      })
     })
     expect(came).toEqual({ stroke: [{ end: 'sent' }] })
     const [stroke] = told('stroke')
