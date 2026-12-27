@@ -10,9 +10,16 @@
     {
       "name": "obsidian-vault",
       "repository": "nemori-ai/omne-obsidian-vault-plugin",
-      "version": "0.1.1",
-      "digest": "sha256:989ac2222e01b834eb76448b14a847856101e259dc6f7d8ce7147bafb89ba916",
-      "archive": "sha256:e8c825ef5e4f930c3a5b3bab453a08b10e33e2c8e0cd1091fec00bd4daad77d8"
+      "version": "0.2.0",
+      "digest": "sha256:a5a34bbdfcf6d792a5251ab8b844f3d747842d46c73118e743f0a62b8ea9f64b",
+      "archive": null
+    },
+    {
+      "name": "file-drive",
+      "repository": "nemori-ai/omne-file-drive-plugin",
+      "version": "0.1.0",
+      "digest": "sha256:e0f7b6f1485bc8c1ad60a9ff808e8acf5eb582fa6c7f9ee033ad575011f88017",
+      "archive": null
     }
   ]
 }
