@@ -1,6 +1,7 @@
 import {
   because,
   FILE_PAGES,
+  inWritingOrder,
   pathBelow,
   type CannotWrite,
   type CheckpointId,
@@ -105,7 +106,9 @@ export async function takeIn(
       break
     }
     // No write on a condition makes a link, so what is there goes on one first.
-    const written = files
+    const written = inWritingOrder(
+      files.map(file => ({ ...file, now: stateOf(file.from), into: stateOf(file.to) })),
+    )
       .filter(file => file.to?.isLink !== true || file.from?.isLink === false)
       .filter(file => file.from?.isLink !== true)
       .map(file => ({

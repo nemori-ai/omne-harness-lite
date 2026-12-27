@@ -13,10 +13,6 @@ export type FileBetween = Readonly<{
   to: CheckpointFile | null
 }>
 
-/** Those that go first, for a directory may come where a file was. */
-const goingFirst = (one: FileBetween, other: FileBetween) =>
-  Number(one.to !== null) - Number(other.to !== null) || (one.path < other.path ? -1 : 1)
-
 export async function between(
   checkpoints: Pick<Checkpoints, 'compare'>,
   from: CheckpointId,
@@ -41,7 +37,7 @@ export async function between(
           ]
       }
     })
-    .toSorted(goingFirst)
+    .toSorted((one, other) => (one.path < other.path ? -1 : 1))
 }
 
 export const stateOf = (file: CheckpointFile | null): FileState => file?.state ?? null

@@ -124,6 +124,24 @@ export const REDONE: Plan = {
   redoes: true,
 }
 
+/** A file a person wrote gets another name in a copy, and a person writes at that name in between: what they wrote is in the source at every instant, in the one file or in the other. */
+export const RENAMED: Plan = {
+  edits: [
+    { id: 'm1', by: 'person', path: 'p' },
+    { id: 'a1', by: 'a', path: 'q' },
+    { id: 'm2', by: 'person', path: 'q' },
+  ],
+  again: {},
+  undoings: 2,
+  races: 1,
+  stops: 1,
+  landings: 2,
+  renames: true,
+  redoes: true,
+}
+
+const goneFirst = ({ into }: Readonly<{ into: string | null }>) => Number(into !== null)
+
 /** Each lacks one thing the design asks for. */
 export const BROKEN = {
   /** A file is written whatever it holds. */
@@ -159,6 +177,29 @@ export const BROKEN = {
   halfForgotten: { ...UNDONE_HALF, isHalfRecorded: false },
   /** What was undone is brought in again as the files were, over what was written since. */
   redoneOver: { ...REDONE, redoWritesOver: true },
+  /** A file that goes is taken away before the one that comes is there. */
+  takenAwayFirst: {
+    ...RENAMED,
+    rules: {
+      start: (work, now, people, into) => {
+        const { files, ...rest } = RULES.start(work, now, people, into)
+        return { ...rest, files: files.toSorted((one, other) => goneFirst(one) - goneFirst(other)) }
+      },
+    },
+  },
+  /** It is taken away though the other one could not be written yet. */
+  waitsForNone: {
+    ...RENAMED,
+    rules: {
+      came: (work, at, theirs) => {
+        const next = RULES.came(work, at, theirs)
+        const files = next.files.map(file =>
+          file.path === `${at}` ? file : work.files.find(({ path }) => path === file.path)!,
+        )
+        return { ...next, files }
+      },
+    },
+  },
   /** After a stop it writes on without looking how far it came. */
   blindAfterStop: { ...ONE_CLASHES, rules: { stopped: work => work } },
 } as const satisfies Record<string, Plan>

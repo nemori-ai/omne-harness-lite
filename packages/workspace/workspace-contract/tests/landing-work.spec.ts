@@ -93,7 +93,12 @@ describe('after a stop, what a file holds tells how far the writing came', () =>
     ['nothing', null, 'elsewhere'],
   ] as const)('%s', (_name, holds, came) => {
     const looked = lookedAfterStop(two, path => (path === p ? holds : null))
-    expect(looked.files.map(file => file.came)).toEqual([came, 'left'])
+    expect(new Map(looked.files.map(file => [file.path, file.came]))).toEqual(
+      new Map([
+        [p, came],
+        [q, 'left'],
+      ]),
+    )
   })
 
   it('does not look again at what is known', () => {
@@ -156,4 +161,70 @@ it('takes what was written into a content that was taken back again for a change
     { written: { now: 'p1', people: 'a', into: 'b' } },
   ])
   expect(alsoAside(startRound(NO_WORK, [ahead(p, 'p0', 'p1')]), p, 'pm').aside).toEqual([])
+})
+
+describe('in which order it is written', () => {
+  const at = (path: string) => relativePath(path)!
+  const comes = (path: string) => ahead(at(path), null, `${path} new`)
+  const goes = (path: string) => ahead(at(path), `${path} old`, null)
+  const changes = (path: string) => ahead(at(path), `${path} old`, `${path} new`)
+  const orderOf = (...files: readonly FileAhead[]) =>
+    startRound(NO_WORK, files).files.map(({ path }) => path)
+
+  it('nothing is taken away before all that comes and changes is there', () => {
+    expect(orderOf(goes('a'), changes('b'), comes('c'), goes('d'), comes('e'))).toEqual([
+      'c',
+      'e',
+      'b',
+      'a',
+      'd',
+    ])
+  })
+
+  it.each([
+    ['a directory comes where it was', 'x', 'x/y'],
+    ['it was in a directory where a file comes', 'x/y', 'x'],
+    ['its name is only spelled otherwise', 'Read.md', 'READ.md'],
+    ['a directory above is only spelled otherwise', 'Lib', 'lib/y'],
+  ])('but what is in the way: %s', (_, going, coming) => {
+    expect(orderOf(goes(going), comes(coming), goes('a'), comes('z'), changes('b'))).toEqual([
+      'z',
+      'b',
+      going,
+      coming,
+      'a',
+    ])
+  })
+
+  it('of as many files as a landing may have at once', () => {
+    const many = Array.from({ length: 20_000 }, (_, nth) => nth)
+    const files = many.flatMap(nth => [goes(`old/${nth}`), comes(`new/${nth}`)])
+    expect(orderOf(...files).at(-1)).toBe('old/19999')
+  })
+
+  it('what goes is held back when something that comes could not be written, and is no part of the round', () => {
+    const work = startRound(NO_WORK, [goes('a'), changes('b'), comes('c'), goes('x'), comes('x/y')])
+    const met = fileCame(fileCame(work, at('c'), elsewhere), at('b'), written)
+    expect(met.files.map(({ path, came }) => [path, came])).toEqual([
+      ['c', 'elsewhere'],
+      ['b', 'written'],
+      ['x', 'left'],
+      ['x/y', 'left'],
+      ['a', 'elsewhere'],
+    ])
+    const all = fileCame(fileCame(met, at('x'), written), at('x/y'), written)
+    expect(endOfRound(all)).toMatchObject({ kind: 'again' })
+    expect(
+      roundsOf(all)
+        .flat()
+        .map(({ path }) => path),
+    ).toEqual(['b', 'x', 'x/y'])
+  })
+
+  it('what was taken away before a stop is on record, whatever another wrote since at the new name', () => {
+    const work = startRound(NO_WORK, [goes('a'), comes('c')])
+    const looked = lookedAfterStop(work, path => (path === at('c') ? 'theirs' : null))
+    expect(roundsOf(looked)).toEqual([[{ path: at('a'), before: 'a old', after: null }]])
+    expect(endOfRound(looked)).toMatchObject({ kind: 'again' })
+  })
 })

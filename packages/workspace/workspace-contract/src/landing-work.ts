@@ -1,8 +1,9 @@
-import type { RelativePath } from './files.ts'
+import { foldedPath, type RelativePath } from './files.ts'
 import type { Toward } from './landed-service.ts'
 
-/** What a place in a directory holds, as the store of the copies names it; null: no file. */
-export type FileState = string | null
+type NoFile = null
+type NameOfContent = string
+export type FileState = NameOfContent | NoFile
 
 export type FileAhead = Readonly<{
   path: RelativePath
@@ -61,9 +62,35 @@ function foldedIn(work: LandingWork, path: RelativePath): LandingWork {
   }
 }
 
+type Ahead = Pick<FileAhead, 'path' | 'now' | 'into'>
+const comes = ({ now, into }: Ahead) => now === null && into !== null
+const goes = ({ into }: Ahead) => into === null
+
+function hasNoPlaceBeside(those: readonly Ahead[]): (file: Ahead) => boolean {
+  const above = (path: string) =>
+    path.split('/').map((_, at, all) => all.slice(0, at + 1).join('/'))
+  const names = new Set(those.map(({ path }) => foldedPath(path)))
+  const directories = new Set([...names].flatMap(above))
+  return ({ path }) =>
+    directories.has(foldedPath(path)) || above(foldedPath(path)).some(name => names.has(name))
+}
+
+/** What goes from one file to another is in both before it is in one, wherever the writing stops: so all that can be is written before anything is taken away, and nothing is while some of it could not be. */
+export function inWritingOrder<T extends Ahead>(all: readonly T[]): readonly T[] {
+  const [going, coming] = [all.filter(goes), all.filter(comes)]
+  const [waits, makesRoom] = [hasNoPlaceBeside(going), hasNoPlaceBeside(coming)]
+  return [
+    ...coming.filter(file => !waits(file)),
+    ...all.filter(file => !goes(file) && !comes(file)),
+    ...going.filter(makesRoom),
+    ...coming.filter(waits),
+    ...going.filter(file => !makesRoom(file)),
+  ]
+}
+
 export function startRound(work: LandingWork, ahead: readonly FileAhead[]): LandingWork {
   const isAside = ({ path }: FileAhead) => work.aside.some(each => each.path === path)
-  const files = ahead
+  const files = inWritingOrder(ahead)
     .filter(file => file.now !== file.into || isAside(file))
     .map((file): FileToWrite => ({ ...file, came: file.now === file.into ? 'written' : 'left' }))
   return files
@@ -83,9 +110,15 @@ export function fileCame(
   const file = work.files.find(each => each.path === path)
   if (file?.came !== 'left') return work
   const { came: _left, ...written } = file
+  const isMissed = answer.kind === 'elsewhere' && file.into !== null
+  const makesRoom = isMissed ? hasNoPlaceBeside(work.files.filter(comes)) : null
+  const waits = (each: FileToWrite) =>
+    makesRoom !== null && each.came === 'left' && goes(each) && !makesRoom(each)
   const noted: LandingWork = {
     ...work,
-    files: work.files.map(each => (each === file ? { ...each, came: answer.kind } : each)),
+    files: work.files.map(each =>
+      each === file || waits(each) ? { ...each, came: answer.kind } : each,
+    ),
   }
   if (answer.kind === 'elsewhere') return noted
   const folded = foldedIn(noted, path)
@@ -115,13 +148,16 @@ export function alsoAside(work: LandingWork, path: RelativePath, theirs: string)
 export const lookedAfterStop = (
   work: LandingWork,
   holds: (path: RelativePath) => FileState,
-): LandingWork =>
-  work.files.reduce((sofar, { path, now, into, came }) => {
-    if (came !== 'left') return sofar
-    const present = holds(path)
-    if (present === into) return fileCame(sofar, path, { kind: 'written', theirs: null })
-    return present === now ? sofar : fileCame(sofar, path, { kind: 'elsewhere' })
-  }, work)
+): LandingWork => {
+  const isThere = ({ path, into }: FileToWrite) => holds(path) === into
+  const isOther = (file: FileToWrite) => !isThere(file) && holds(file.path) !== file.now
+  const written = work.files
+    .filter(isThere)
+    .reduce((sofar, { path }) => fileCame(sofar, path, { kind: 'written', theirs: null }), work)
+  return work.files
+    .filter(isOther)
+    .reduce((sofar, { path }) => fileCame(sofar, path, { kind: 'elsewhere' }), written)
+}
 
 export const hasWritten = ({ rounds, files }: LandingWork): boolean =>
   files.some(isWritten) || rounds.some(round => round.length > 0)

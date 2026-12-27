@@ -151,6 +151,7 @@ export function createRound(
       await respellDirectories(contents, source.root, files)
       await eachContent(checkpoints, left, async ({ path }, [from = null, to = null]) => {
         if (signal?.aborted === true) throw new Hindered('now', 'stopping')
+        if (!leftNow().some(file => file.path === path)) return true
         await came(path, await write({ file: fileAt(path), from, to }))
         return stop === null
       })

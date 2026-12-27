@@ -46,6 +46,7 @@ it('the public entry exports the value parsers, the paths of files, who made a c
     'hasWritten',
     'inLandingOrder',
     'inWords',
+    'inWritingOrder',
     'instanceId',
     'isNotSettings',
     'isRecordedFrom',

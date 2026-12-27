@@ -89,6 +89,9 @@ export const RULES = {
     const file = work.files.find(each => sayPath(each.path) === at)
     return file?.came === 'left' ? text(file.now) : null
   },
+  /** Another file is written before this one. */
+  isBefore: (work: LandingWork, at: Path): boolean =>
+    sayPath(work.files.find(({ came }) => came === 'left')!.path) !== at,
   writes: (work: LandingWork, at: Path): string =>
     text(work.files.find(each => sayPath(each.path) === at)!.into),
   came: (work: LandingWork, at: Path, theirs: string | null | 'elsewhere'): LandingWork =>
@@ -130,20 +133,17 @@ export function undone(
   return tree
 }
 
-export const brought = (rounds: readonly LandingRound[]): readonly string[] =>
-  rounds.flatMap(round =>
-    round.flatMap(({ before, after }) =>
-      edits(text(after)).filter(id => !edits(text(before)).includes(id)),
-    ),
-  )
+const inRound = (round: LandingRound, side: 'before' | 'after'): readonly string[] =>
+  round.flatMap(file => edits(text(file[side])))
+const without = (ids: readonly string[], others: readonly string[]) =>
+  ids.filter(id => !others.includes(id))
 
-/** What the rounds took out of the source. */
+/** What went from one file to another is neither brought nor taken out. */
+export const brought = (rounds: readonly LandingRound[]): readonly string[] =>
+  rounds.flatMap(round => without(inRound(round, 'after'), inRound(round, 'before')))
+
 export const tookOut = (rounds: readonly LandingRound[]): readonly string[] =>
-  rounds.flatMap(round =>
-    round.flatMap(({ before, after }) =>
-      edits(text(before)).filter(id => !edits(text(after)).includes(id)),
-    ),
-  )
+  rounds.flatMap(round => without(inRound(round, 'before'), inRound(round, 'after')))
 
 export const asideOf = (work: LandingWork): readonly string[] =>
   work.aside.flatMap(({ theirs }) => edits(theirs))
@@ -165,6 +165,8 @@ export type Plan = Readonly<{
   stops: number
   landings: number
   goesBack?: boolean
+  /** The agent gives the file `p` the name `q`. */
+  renames?: true
   /** What was undone is brought in again, by undoing the undoing. */
   redoes?: true
   redoWritesOver?: true
@@ -198,6 +200,7 @@ export type World = Readonly<{
   safe: readonly string[]
   kept: readonly string[]
   undone: readonly string[]
+  isRenamed: boolean
   races: number
   stops: number
   /** The first promise a step broke. */
@@ -218,6 +221,7 @@ export const START: World = {
   safe: [],
   kept: [],
   undone: [],
+  isRenamed: false,
   races: 0,
   stops: 0,
   broken: '',
@@ -235,7 +239,7 @@ const trees = (of: (at: Path) => string): Tree => ({ p: of('p'), q: of('q') })
 const breaks = (world: World, what: string): World =>
   world.broken ? world : { ...world, broken: what }
 
-export type InCopy = 'take in early' | 'finish' | 'begin' | 'rework'
+export type InCopy = 'take in early' | 'rename' | 'finish' | 'begin' | 'rework'
 export type InSource = 'settle' | 'close' | 'stop' | 'stop waiting'
 
 export function landingModel(plan: Plan) {
@@ -280,6 +284,13 @@ export function landingModel(plan: Plan) {
         [who]: trees(at => (isClean(at) || plan.clashIsTakenIn === true ? src[at] : base[at])),
       },
     }
+  }
+
+  function rename(world: World, who: CopyName): World {
+    const { p, q } = world.dir[who]
+    if (plan.renames !== true || world.isRenamed || world.copy[who].kind !== 'open') return world
+    if (p === '' || q !== '') return world
+    return { ...world, isRenamed: true, dir: { ...world.dir, [who]: { p: '', q: p } } }
   }
 
   function finish(world: World, who: CopyName): World {
@@ -417,7 +428,7 @@ export function landingModel(plan: Plan) {
       doing.kind === 'undoing'
         ? brought(world.log[doing.of]!.rounds).filter(id => agents.has(id))
         : world.dropped.filter(id => own(doing.who).includes(id))
-    const lost = gone.filter(id => !may.includes(id))
+    const lost = gone.filter(id => !may.includes(id) && !all(next.src).includes(id))
     if (lost.length === 0) return next
     return breaks(
       next,
@@ -429,7 +440,7 @@ export function landingModel(plan: Plan) {
     const { doing } = world
     if (doing?.at !== 'write') return world
     const expected = rules.expects(doing.work, at)
-    if (expected === null) return world
+    if (expected === null || rules.isBefore(doing.work, at)) return world
     if (isStopped && (world.stops >= plan.stops || world.src[at] !== expected)) return world
     if (racing === null) {
       if (plan.isCompared !== false && world.src[at] !== expected)
@@ -471,7 +482,7 @@ export function landingModel(plan: Plan) {
       }
       const { of, rounds } = world.log[doing.of]!
       const inSource = all(world.src)
-      if (brought(rounds).some(id => inSource.includes(id)))
+      if (brought(rounds).some(id => agents.has(id) && inSource.includes(id)))
         return breaks(next, 'an undoing left something')
       const isAll = tookOut(rounds).every(id => inSource.includes(id))
       return of === null || isAll
@@ -560,6 +571,7 @@ export function landingModel(plan: Plan) {
     },
     inCopy: (world: World, who: CopyName, act: InCopy): World => {
       if (act === 'take in early') return takeInEarly(world, who)
+      if (act === 'rename') return rename(world, who)
       if (act === 'finish') return finish(world, who)
       return act === 'begin' ? begin(world, who) : rework(world, who)
     },
