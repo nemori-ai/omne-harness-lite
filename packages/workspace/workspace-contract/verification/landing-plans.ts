@@ -79,6 +79,21 @@ export const RACED_TWICE: Plan = {
   landings: 2,
 }
 
+/** A person writes in the very instant the system does, and then at the same place once more: no merge has both, and the agent is told of what is not in the file. */
+export const SET_APART: Plan = {
+  edits: [
+    { id: 'a1', by: 'a', path: 'p' },
+    { id: 'm1', by: 'person', path: 'p' },
+    { id: 'm2', by: 'person', path: 'p' },
+  ],
+  clashes: [['m1', 'm2']],
+  again: {},
+  undoings: 0,
+  races: 1,
+  stops: 1,
+  landings: 2,
+}
+
 /** A copy taken back to a checkpoint takes its base back too, so that what it lands next takes nothing of others. */
 export const GOES_BACK: Plan = {
   edits: [
@@ -163,6 +178,8 @@ export const BROKEN = {
   clashTakenIn: { ...ONE_CLASHES, clashIsTakenIn: true },
   /** A copy goes back to a checkpoint and its base does not. */
   baseStays: { ...GOES_BACK, baseStays: true },
+  /** It is let go in one commit, and in the next one somebody is told of it. */
+  letGoFirst: { ...SET_APART, letsGoFirst: true },
   /** What another wrote in the same instant is let go. */
   asideForgotten: {
     ...ONE_CLASHES,

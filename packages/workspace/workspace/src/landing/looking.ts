@@ -93,6 +93,12 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     return { kind: 'sent-back', end: await commits.sendBack(landing, base, rework, taken) }
   }
 
+  async function letGoOf({ work, ...landing }: WithCopy, told: readonly string[]): Promise<void> {
+    const aside = work?.aside.filter(each => !told.includes(each.kept)) ?? []
+    if (work === null || aside.length === work.aside.length) return
+    await commits.noteWork({ ...landing, work }, work, { aside })
+  }
+
   async function take(landing: WithCopy, taking: Taking): Promise<Looked> {
     const { base, came, left } = await takeIn(deps, landing, taking)
     await tellOfTaking(deps, landing, taking, came)
@@ -100,6 +106,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     if (taking.rework !== null) {
       const rework = asTaken(taking.rework, came, new Set(left.map(({ path }) => path)))
       if (rework === null) throw new Stop(copyCannotTake(left))
+      await letGoOf(landing, taking.toldApart ?? [])
       return sendBack(landing, base, rework, { ...taking, brought })
     }
     await noteBase(commits, landing, base)
@@ -171,11 +178,6 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
       counted: isFrom,
     } = await mergedNow(deps.store, landing)
     const { people, into } = sides
-    let { work } = landing
-    if (work !== null && apart.length > 0) {
-      const aside = work.aside.filter(each => !apart.includes(each))
-      work = await commits.noteWork(landing, work, { aside })
-    }
     const brought = await between(checkpoints, left, intoCopy)
     const clashed = new Set(
       rework?.asked.kind === 'clashing' ? rework.asked.clashes.map(({ path }) => path) : [],
@@ -183,9 +185,10 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     const came = brought.filter(({ path }) => !clashed.has(path))
     const whole = await whatCame(deps.store, checkpoints, landing.copy.origin, people, came)
     const bring = async (why: Taking['rework']) => {
-      const taking = { left, into: intoCopy, base: isFrom, rework: why, brought: whole }
+      const told = apart.length > 0 ? { toldApart: apart.map(({ kept: id }) => id) } : {}
+      const taking = { left, into: intoCopy, base: isFrom, rework: why, brought: whole, ...told }
       await commits.noteTaking(landing, taking)
-      return take({ ...landing, work }, taking)
+      return take(landing, taking)
     }
     if (rework !== null) return bring(rework)
     const settings = await checking.settings(landing, into)

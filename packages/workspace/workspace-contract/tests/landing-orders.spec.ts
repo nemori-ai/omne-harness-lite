@@ -7,6 +7,7 @@ import {
   REDONE,
   RENAMED,
   RESPELLED,
+  SET_APART,
   TWICE_IN_ONE,
   TWO_BREAK,
   TWO_CLASH,
@@ -84,6 +85,8 @@ const ENDINGS: Readonly<Record<string, (world: World) => boolean>> = {
     log.some(({ of }) => of !== null) && src.p === 'm1' && !src.q.includes('m1'),
   'stopped with a part in the source, and it has both names': ({ copy, src }) =>
     copy.a.kind === 'unfinished' && src.p.includes('m1') && src.q.includes('m1'),
+  'what does not go into the file is told': ({ safe, src }) =>
+    safe.includes('m1') && !src.p.includes('m1') && src.p.includes('m2'),
 }
 
 describe('no order of landing, writing between, stopping and undoing loses anything', () => {
@@ -93,6 +96,7 @@ describe('no order of landing, writing between, stopping and undoing loses anyth
     ['TWO_BREAK', TWO_BREAK, [3, 5]],
     ['TWICE_IN_ONE', TWICE_IN_ONE, [0, 1, 2, 6]],
     ['RACED_TWICE', RACED_TWICE, [3]],
+    ['SET_APART', SET_APART, [12]],
     ['GOES_BACK', GOES_BACK, [5]],
     ['UNDONE_HALF', UNDONE_HALF, [3, 7]],
     ['REDONE', REDONE, [3, 8]],
@@ -115,6 +119,7 @@ describe('each part of the design is needed', () => {
     ['unchecked', 'the source does not work'],
     ['clashTakenIn', 'the source lost an edit'],
     ['baseStays', 'the source lost an edit'],
+    ['letGoFirst', 'what was set aside is forgotten'],
     ['asideForgotten', 'what was set aside is forgotten'],
     ['asideForAll', 'the source lost an edit'],
     ['peopleAfter', 'an undoing took more'],

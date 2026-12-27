@@ -135,6 +135,7 @@ export type Taking = Readonly<{
   sinceMs?: number
   brought: Brought | null
   notTaken?: readonly ClashMet[]
+  toldApart?: readonly string[]
 }>
 
 export type LandingSpent = Readonly<{

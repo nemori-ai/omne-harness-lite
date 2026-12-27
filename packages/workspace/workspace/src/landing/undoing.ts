@@ -4,6 +4,7 @@ import {
   roundsToTake,
   type CheckpointId,
   type FileClash,
+  type FileState,
   type FilesNamed,
   type InstanceId,
   type LandingStep,
@@ -26,7 +27,7 @@ import type { createRoundWriting } from './rounds-written.ts'
 import { composed, statesIn } from './rounds.ts'
 import { takenOut } from './taken-out.ts'
 import { leftOf } from './what-is-left.ts'
-import { between, type FileBetween } from './trees.ts'
+import { between, stateOf, type FileBetween } from './trees.ts'
 
 const MORE: LandingStep = { kind: 'more' }
 const MOST_ROUNDS = 20
@@ -119,13 +120,15 @@ async function notThere(
   moved: ReadonlySet<RelativePath>,
 ): Promise<Readonly<{ notThere?: FilesNamed }>> {
   if (ask.toward !== 'out') return {}
-  const made = new Set<RelativePath>()
+  const made = new Map<RelativePath, FileState>()
   for (const { before, after } of root.rounds)
     for (const { path, from, to } of await between(checkpoints, before, after))
       if (to === null) made.delete(path)
-      else if (from === null) made.add(path)
-  const states = await statesIn({ checkpoints, line }, people, [...made])
-  const gone = [...made].filter(path => states.get(path) === null && !moved.has(path))
+      else if (from === null) made.set(path, stateOf(to))
+  const states = await statesIn({ checkpoints, line }, people, [...made.keys()])
+  const isElsewhere = (path: RelativePath) =>
+    !moved.has(path) && states.get(path) !== made.get(path)
+  const gone = [...made.keys()].filter(isElsewhere)
   return gone.length === 0 ? {} : { notThere: named(gone) }
 }
 
