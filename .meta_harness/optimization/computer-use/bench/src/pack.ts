@@ -136,6 +136,17 @@ export function pack(
   return manifest
 }
 
+function rowsIn(path: string, bytes: Uint8Array, lines: number): readonly [SetName, unknown[]] {
+  const said = gunzipSync(bytes).toString('utf8').split('\n').filter(Boolean)
+  if (said.length !== lines) throw new Error(`${path} has ${String(said.length)} lines`)
+  const [, split = ''] = /\.([a-z]+)\.jsonl\.gz$/u.exec(path) ?? []
+  const name = names.find(one => path === `${one}/${one}.${split}.jsonl.gz`)
+  if (name === undefined) throw new Error(`${path} belongs to no set`)
+  const rows = said.map(line => SETS[name].parse(JSON.parse(line)))
+  if (rows.some(row => row.split !== split)) throw new Error(`${path} holds rows of another split`)
+  return [name, rows]
+}
+
 /** Reads packed data back. A file that is missing, changed or still a storage pointer throws. */
 export function loadPacked(directory: string): Sets {
   const manifest = ManifestSchema.parse(
@@ -143,28 +154,23 @@ export function loadPacked(directory: string): Sets {
   )
   if (manifest.scorer_version !== SCORER_VERSION)
     throw new Error(`the data was packed for ${manifest.scorer_version}, not ${SCORER_VERSION}`)
-  const sets: Partial<Record<SetName, unknown[]>> = {}
-  for (const [path, entry] of Object.entries(manifest.files)) {
+  const asPacked = (path: string, sha256: string): Uint8Array => {
     const bytes = readFileSync(join(directory, path))
-    if (digest(bytes) !== entry.sha256) throw new Error(`${path} is not the file in the manifest`)
-    const lines = gunzipSync(bytes).toString('utf8').split('\n').filter(Boolean)
-    if (lines.length !== entry.lines) throw new Error(`${path} has ${String(lines.length)} lines`)
-    const [, named, , split] = /^([a-z-]+)\/([a-z-]+)\.([a-z]+)\.jsonl\.gz$/u.exec(path) ?? []
-    const name = names.find(one => path === `${one}/${one}.${split ?? ''}.jsonl.gz`)
-    if (name === undefined || named !== name) throw new Error(`${path} belongs to no set`)
-    const rows = lines.map(line => SETS[name].parse(JSON.parse(line)))
-    if (rows.some(row => row.split !== split))
-      throw new Error(`${path} holds rows of another split`)
-    sets[name] = [...(sets[name] ?? []), ...rows]
+    if (digest(bytes) !== sha256) throw new Error(`${path} is not the file in the manifest`)
+    return bytes
   }
-  for (const [path, entry] of Object.entries(manifest.beside))
-    if (digest(readFileSync(join(directory, path))) !== entry.sha256)
-      throw new Error(`${path} is not the file in the manifest`)
-  const absent = names.filter(name => sets[name] === undefined)
+  const found: Partial<Record<SetName, unknown[]>> = {}
+  for (const [path, { sha256, lines }] of Object.entries(manifest.files)) {
+    const [name, rows] = rowsIn(path, asPacked(path, sha256), lines)
+    found[name] = [...(found[name] ?? []), ...rows]
+  }
+  for (const [path, { sha256 }] of Object.entries(manifest.beside)) asPacked(path, sha256)
+  const absent = names.filter(name => found[name] === undefined)
   if (absent.length > 0) throw new Error(`the data has no ${absent.join(', ')}`)
-  const defects = [...auditOf(sets as Sets), ...pictureDefects(directory, sets as Sets)]
+  const sets = found as Sets
+  const defects = [...auditOf(sets), ...pictureDefects(directory, sets)]
   if (defects.length > 0) throw new Error(defects.join('\n'))
-  return sets as Sets
+  return sets
 }
 
 /** The pinned data. The checkout must stand at the pinned commit; another version is never read in silence. */
