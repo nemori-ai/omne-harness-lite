@@ -99,7 +99,11 @@ function runModel(modelPath) {
   const violated =
     /Invariant .* is violated/u.test(output) ||
     /The first argument of Assert evaluated to FALSE/u.test(output)
-  const passed = expectFail ? result.status !== 0 && violated : result.status === 0 && !violated
+  // What the tool itself cannot run fails with an Assert too: that is no violation a bad-* model was to show.
+  const unsupported = /"tla-ts can't /u.test(output)
+  const passed = expectFail
+    ? result.status !== 0 && violated && !unsupported
+    : result.status === 0 && !violated
   return { rel, expectFail, passed, status: result.status, states, elapsedMs, output }
 }
 

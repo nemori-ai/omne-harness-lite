@@ -3,19 +3,13 @@ import { entries, invalid, originOf, sourceOf } from './decision-support.ts'
 import { encodeEntry } from './entries.ts'
 import type { Decision } from './judgments.ts'
 import type { SessionCommand } from './ports.ts'
-import { segmentOf } from './segment.ts'
+import { handedOffEnough, handoffsSoFar } from './handoff-count.ts'
 import type { WorkSnapshot } from './values.ts'
-
-/** How often a work thread hands off while nobody lifted the limit. */
-export const HANDOFF_LIMIT = 5
-
-export const handoffsSoFar = (snapshot: Pick<WorkSnapshot, 'segment'>): number =>
-  segmentOf(snapshot) - 1
 
 /** The session would hand its work on, were it not for how often the work was handed on already. */
 export const atHandoffLimit = (
   snapshot: Parameters<typeof mayHandOff>[0] & Pick<WorkSnapshot, 'segment'>,
-): boolean => mayHandOff(snapshot) && handoffsSoFar(snapshot) >= HANDOFF_LIMIT
+): boolean => mayHandOff(snapshot) && handedOffEnough(snapshot)
 
 export function decideHandoffLimit(
   snapshot: WorkSnapshot,

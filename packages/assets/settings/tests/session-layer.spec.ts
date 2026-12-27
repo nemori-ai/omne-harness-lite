@@ -113,3 +113,27 @@ describe('an item a session may have its own value of', () => {
     )
   })
 })
+
+it('is what the innermost layer says up to the first lock, for every way two layers and a session can be set', () => {
+  const says = [undefined, true, false]
+  const layers = says.flatMap(value => [false, true].map(locked => ({ value, locked })))
+  const { presentation } = open
+  const retired = { ...presentation, retired: { reason: 'r', now: 'n' } }
+  const kinds = [open, item('unlimited'), { ...open, presentation: retired }]
+  let walked = 0
+  for (const [at, kind] of kinds.entries())
+    for (const outer of layers)
+      for (const inner of layers)
+        for (const own of [...says, 'odd']) {
+          const sources = [{ ...tenant(outer), id: 'organization' }, tenant(inner)]
+          const session = own === undefined ? {} : { unlimited: own }
+          const result = evaluateForSession({ definition: definitionOf(kind), sources, session })
+          const held = outer.locked || inner.locked
+          const inside = at === 0 && !held && typeof own === 'boolean' ? own : undefined
+          const second = outer.locked ? undefined : inner.value
+          const due = at === 2 ? false : (inside ?? second ?? outer.value ?? false)
+          expect(result).toMatchObject({ entries: [{ value: { kind: 'value', value: due } }] })
+          walked += 1
+        }
+  expect(walked).toBe(3 * 6 * 6 * 4)
+})
