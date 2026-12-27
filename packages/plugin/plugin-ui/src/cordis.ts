@@ -75,7 +75,11 @@ export const asleepPluginsKey: ServiceKey<Asleep> = serviceKey('plugin-ui.asleep
 
 const isSkin = (listed: Listed): boolean => listed.kind === 'skin'
 
-const SILENT = Object.freeze({ touch: () => undefined, stop: () => undefined })
+const SILENT = Object.freeze({
+  touch: () => undefined,
+  anew: () => undefined,
+  stop: () => undefined,
+})
 
 const formOf = (form: string | undefined) => (form === undefined ? {} : { form })
 
@@ -316,7 +320,10 @@ function loadFor(
       membersOf = new Map(list.map(each => [each.name, each.members] as const))
       skins = new Set(list.filter(isSkin).map(each => each.name))
       loader.converge(list)
-      if (renewed) loader.renewed()
+      if (renewed) {
+        loader.renewed()
+        reporter.anew()
+      }
       listed = true
       settle()
       asleep.changed(true)

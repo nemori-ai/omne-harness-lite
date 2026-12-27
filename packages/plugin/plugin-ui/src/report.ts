@@ -241,8 +241,9 @@ export function beforeRevisionThree(told: Reported): Reported {
 export function createReporter(
   tell: () => Reported,
   send: (reported: Reported) => Promise<boolean>,
-): Readonly<{ touch(): void; stop(): void }> {
+): Readonly<{ touch(): void; anew(): void; stop(): void }> {
   let taken: string | undefined
+  let round = 0
   let sending = false
   let pending = false
   let stopped = false
@@ -257,11 +258,12 @@ export function createReporter(
     if (text === taken) return
     sending = true
     pending = false
+    const at = round
     void send(reported)
       .catch(() => false)
       .then(took => {
         sending = false
-        if (took) {
+        if (took && at === round) {
           taken = text
           touch()
         } else if (pending) {
@@ -272,6 +274,11 @@ export function createReporter(
   }
   return {
     touch,
+    /** The server knows nothing of what was told before: all of it is told the next time. */
+    anew() {
+      taken = undefined
+      round += 1
+    },
     stop() {
       stopped = true
     },
