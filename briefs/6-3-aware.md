@@ -1,6 +1,6 @@
 # 6.3 让 agent 知道目录是什么：做成实验项（最后的追加程，卡 #2605）
 
-**等什么：** 卡 #2766 的「实验面」合入 `integration/mainline`（C3、C4 与 C6 里设置页那一组）；6.2 已合入。两样都到了才开工。
+**等什么：** 只等 6.2 合入。实验面 2026-12-27 已进主线（`fe08c6e284`）。
 
 **目标一句话：** 人在设置页「实验功能」里打开「让 agent 知道目录是什么」，agent 下一步起就知道哪个目录是哪种约定、该读哪份 Skill；不打开时，和没有这套一样。
 
@@ -13,13 +13,15 @@
 - 规格：`packages/workspace/docs/specs/contents-and-conventions.md`「告诉 agent」；`packages/assets/docs/specs/experimental-settings.md`。
 - 块里的话用 6.2 熵探测的定稿，没有定稿的句子不写。
 
-- 登记法（做 #2766 的会话 2026-12-27 两次答复，第二次更正了第一次）：照 `independentSettingsPlugin(...)` 登记，实验面是声明 `presentation` 之下可选的一栏，三栏是后果、负责人、复核版本；agent 写答被拒、设置页「实验功能」一组都按这一栏认。
+- 登记法：实验面已进主线（`fe08c6e284`，PR #2778）。规则归 `packages/assets/docs/specs/experimental-settings.md`，照抄 `packages/session/session-adapters/src/handoff-settings.ts`。
+  - 声明的 `presentation` 之下加 `experiment: { consequence, owner, review }`，`review` 写发行版本号。要有缺省值，缺省等于没有这一项时的行为；不能是秘密或治理类。
+  - 撤掉时改用 `retired: { reason, now }`，这一项留在声明里。
+  - 要能只对一段对话配，在那一项上加 `perSession: true`。
+  - agent 读得到，写答被拒。设置页自动收进「实验功能」一组。
+  - 到了复核版本还没处理，仓库检查 `experiments-reviewed` 报红。
+  - 加一项独立设置，要同步 `apps/harness-server` 里列全部独立设置的那两份用例清单。
 - **用全新的一份声明**（自己的 `definitionId`），不混进 `workspace-before-step` 那几份。
-- 定论（做 #2766 的会话 2026-12-27 第三次答复，在其本地提交 1328a2a037，未合入；以合入后的为准）：
-  - 字段是 `presentation.experiment: { consequence, owner, review }`，`review` 写成 `x.y.z`；这一项要有缺省值，不能是秘密或治理类。
-  - 以后改声明里任何字（说明、实验面、复核版本都算）都要换 `version`，人设过的值照旧有效；同版本换了内容，那一组答不可用。
-  - 单位、采用时点、类型、缺省算含义：改了，这一项设过的值会丢，回到缺省并留一条警告。
-  - #2766 合入之前，主线仍是旧行为。
+- 改声明里任何字都要换 `version`，人设过的值照旧有效。单位、采用时点、类型、缺省算含义，改了会丢设过的值。
 
 ## 做完的样子
 1. 设置页「实验功能」里有这一项，写着后果（每一步多占多少字、可能更慢更贵、量到过什么好处）、谁负责、哪个版本复核。
