@@ -97,6 +97,7 @@ export type CopyMore = Readonly<{
   startedAtMs: number
   prepared: CheckpointId | null
   clash: ClashHeld | null
+  isClashUntold?: boolean
   taking: Taking | null
   said: SaidOfLanding | null
   wentBack: Readonly<{ checkpoint: CheckpointId; base: CheckpointId }> | null
@@ -136,7 +137,36 @@ export type Taking = Readonly<{
   brought: Brought | null
   notTaken?: readonly ClashMet[]
   toldApart?: readonly string[]
+  by?: LandingId
 }>
+
+const CLASHES_KEPT = 30
+export const alsoClashing = (
+  known: readonly ClashMet[],
+  met: readonly ClashMet[],
+): readonly ClashMet[] =>
+  [...new Map([...known, ...met].map(clash => [clash.path, clash])).values()].slice(-CLASHES_KEPT)
+
+export const withUntold = (more: CopyMore, clash: ClashHeld | null): CopyMore =>
+  clash === null
+    ? more
+    : {
+        ...more,
+        clash,
+        isClashUntold: true,
+        settling: alsoClashing(more.settling, clash.clashes),
+      }
+
+export const clashingWith = ({ clashes, source }: ClashHeld): Rework => ({
+  kind: 'clashing',
+  clashes,
+  count: clashes.length,
+  source,
+})
+
+export type TakingNamed = Pick<Taking, 'left' | 'into'>
+export const isHalfIn = ({ more: { taking } }: CopyRecord, named: TakingNamed): boolean =>
+  taking?.left === named.left && taking.into === named.into
 
 export type LandingSpent = Readonly<{
   turnAtMs: number | null
@@ -152,7 +182,6 @@ export type LandingAsk = Readonly<{
   about: string
   uncheckedFor: string | null
   askedAtMs: number
-  taking: Taking | null
   check?: CheckAsked | null
   spent?: LandingSpent
 }>

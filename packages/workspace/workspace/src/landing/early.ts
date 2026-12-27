@@ -18,7 +18,7 @@ import { createCommits } from './commits.ts'
 import { recordCopy, recordSide, type LandingDeps } from './dependencies.ts'
 import { stopForBranch } from './expecting.ts'
 import { countedWithout, namesIn } from './merging-sides.ts'
-import { broughtByNow, clashesMet, whatCame } from './rework.ts'
+import { broughtByNow, clashesMet, untoldOf, whatCame } from './rework.ts'
 import { placed, statesIn } from './rounds.ts'
 import { takeIn } from './taking-in.ts'
 import { tellOfTaking } from './telling.ts'
@@ -122,11 +122,10 @@ async function openOne(
   return record.state.kind === 'building' || record.state.kind === 'closed' ? null : record
 }
 
-/** What is done for a copy before each step of whoever works in it. A landing does all of it again, so none of it is a promise. */
-export function createEarly(deps: EarlyDeps, places: Places) {
+/** What came in halfway is brought in whole, whoever began it. */
+function createWhole(deps: EarlyDeps, places: Places) {
   const { store, copies } = deps
   const { countedFrom } = createCommits(deps)
-  const read = createReadTo()
 
   async function placeOf({ origin, workspace }: CopyRecord, instance: InstanceId): Promise<Place> {
     const found = await places.find(origin.tenant, workspace, instance)
@@ -134,10 +133,58 @@ export function createEarly(deps: EarlyDeps, places: Places) {
     throw new Hindered('now', found.kind === 'gone' ? found.reason : found.kind)
   }
 
+  async function goOn(record: CopyRecord, taking: Taking): Promise<InByNow> {
+    const { copy, workspace } = record
+    const checkpoints = copies.checkpointsOf(workspace)
+    const line = lineOf.early(copy)
+    const inCopy = await placeOf(record, copy)
+    const landing = { checkpoints, copy: record, line, inCopy }
+    const { base, came, left: notIn } = await takeIn(deps, landing, taking)
+    const clash = untoldOf(taking, notIn)
+    const brought = broughtByNow(taking, came)
+    if (brought !== null) await tellOfTaking(deps, landing, taking, came)
+    const { left, into } = taking
+    const took = await countedFrom(
+      { copy: record, checkpoints },
+      base,
+      async () => {
+        const command = { copy, taking: { left, into }, base, clash, brought, atMs: deps.now() }
+        return committed(await store.onCopies('took-in', command)).kind === 'stale' ? null : 'took'
+      },
+      clash ?? record.more.clash,
+    )
+    const now = readIn(await store.copy(copy)) ?? record
+    if (now.more.taking === null) await checkpoints.release(line)
+    return { record: now, brought: took === null ? null : brought }
+  }
+
+  /** Half of what came in is no state of its own to stand at. Null: its landing is at it. */
+  async function whole(record: CopyRecord): Promise<CopyRecord | null> {
+    const { taking } = record.more
+    if (taking === null) return record
+    return record.state.kind === 'landing' ? null : (await goOn(record, taking)).record
+  }
+
+  return { placeOf, goOn, whole }
+}
+
+/** What is done for a copy before each step of whoever works in it. A landing does all of it again, so none of it is a promise. */
+export function createEarly(deps: EarlyDeps, places: Places) {
+  const { store, copies } = deps
+  const { placeOf, goOn, whole } = createWhole(deps, places)
+  const read = createReadTo()
+
+  const latestIn = async (source: InstanceId): Promise<number> => {
+    const asked = { instance: source, after: Number.MAX_SAFE_INTEGER, limit: 1, atMs: deps.now() }
+    return readIn(await store.changes(asked)).latest
+  }
+
   async function stand(tenant: string, copy: InstanceId): Promise<StepStood> {
     try {
-      const record = await openOne(deps, tenant, copy)
-      if (record === null) return { copy, missing: 'closed' }
+      const found = await openOne(deps, tenant, copy)
+      if (found === null) return { copy, missing: 'closed' }
+      const record = await whole(found)
+      if (record === null) return { copy, missing: 'landing' }
       const { root, as } = await placeOf(record, copy)
       const { checkpoint } = kept(
         await copies.checkpointsOf(record.workspace).record({
@@ -154,29 +201,6 @@ export function createEarly(deps: EarlyDeps, places: Places) {
     } catch (error) {
       return { copy, missing: error instanceof Error ? error.message : String(error) }
     }
-  }
-
-  const latestIn = async (source: InstanceId): Promise<number> => {
-    const asked = { instance: source, after: Number.MAX_SAFE_INTEGER, limit: 1, atMs: deps.now() }
-    return readIn(await store.changes(asked)).latest
-  }
-
-  /** After a stop it goes on from what is on record, whoever began it. */
-  async function goOn(record: CopyRecord, taking: Taking): Promise<InByNow> {
-    const { copy, workspace } = record
-    const checkpoints = copies.checkpointsOf(workspace)
-    const line = lineOf.early(copy)
-    const inCopy = await placeOf(record, copy)
-    const landing = { checkpoints, copy: record, line, inCopy }
-    const { base, came } = await takeIn(deps, landing, taking)
-    const brought = broughtByNow(taking, came)
-    if (brought !== null) await tellOfTaking(deps, landing, taking, came)
-    await countedFrom({ copy: record, checkpoints }, base, async () => {
-      const took = { copy, from: record.origin.base, base, brought, atMs: deps.now() }
-      committed(await store.onCopies('took-in', took))
-    })
-    await checkpoints.release(line)
-    return { record: readIn(await store.copy(copy)) ?? record, brought }
   }
 
   async function take(
@@ -242,6 +266,7 @@ export function createEarly(deps: EarlyDeps, places: Places) {
 
   return {
     stand,
+    whole,
     goOn,
 
     async among(tenant: string, instances: readonly InstanceId[]): Promise<readonly InstanceId[]> {

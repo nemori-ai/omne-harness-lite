@@ -39,6 +39,7 @@ export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>
   async function countedFrom<T>(
     { copy, checkpoints }: Pick<InPlace, 'copy' | 'checkpoints'>,
     base: CheckpointId | null,
+    /** Null: it was not moved. */
     commit: () => Promise<T>,
     clash: ClashHeld | null = copy.more.clash,
   ): Promise<T> {
@@ -48,6 +49,7 @@ export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>
     const come = [...is].filter(each => !was.has(each) || each === base)
     if (come.length > 0) kept(await checkpoints.hold(line, come))
     const answer = await commit()
+    if (answer === null) return answer
     const gone = [...was].filter(each => !is.has(each))
     if (gone.length > 0) await checkpoints.release(line, gone)
     return answer
@@ -66,10 +68,22 @@ export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>
       inPlace(committed(await store.onCopies('note-taking', { ...at, taking: noted })))
     },
 
-    takenIn: (landing: InPlace, base: CheckpointId, brought: Brought | null): Promise<void> =>
-      countedFrom(landing, base, async () => {
-        inPlace(committed(await store.onCopies('taken-in', { ...of(landing), base, brought })))
-      }),
+    takenIn: (
+      landing: InPlace,
+      { left, into }: Taking,
+      base: CheckpointId,
+      brought: Brought | null,
+      clash: ClashHeld | null = null,
+    ): Promise<void> =>
+      countedFrom(
+        landing,
+        base,
+        async () => {
+          const command = { ...of(landing), taking: { left, into }, base, clash, brought }
+          inPlace(committed(await store.onCopies('taken-in', command)))
+        },
+        clash ?? landing.copy.more.clash,
+      ),
 
     async wantCheck(landing: InPlace, check: Omit<CheckAsked, 'end'> | null): Promise<void> {
       inPlace(committed(await store.onCopies('want-check', { ...of(landing), check })))
@@ -114,14 +128,15 @@ export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>
       landing: InPlace,
       base: CheckpointId,
       { cause, asked }: Asked,
-      taken: Pick<Taking, 'left' | 'brought'> | null,
+      taken: Pick<Taking, 'left' | 'into' | 'brought'> | null,
     ): Promise<LandingEnd> => {
       const clash =
         asked.kind === 'clashing' && taken !== null
           ? { clashes: asked.clashes, own: taken.left, source: asked.source }
           : landing.copy.more.clash
       const brought = taken?.brought ?? null
-      const command = { ...of(landing), cause, rework: asked, base, clash, brought }
+      const taking = taken === null ? null : { left: taken.left, into: taken.into }
+      const command = { ...of(landing), cause, rework: asked, base, clash, taking, brought }
       return countedFrom(
         landing,
         base,

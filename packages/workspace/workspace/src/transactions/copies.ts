@@ -21,11 +21,15 @@ import {
 } from '@omne-harness/workspace-contract'
 import {
   alsoBrought,
+  isHalfIn,
   landingDueMs,
   withTaken,
+  withUntold,
   type Brought,
+  type ClashHeld,
   type CopyRecord,
   type Taking,
+  type TakingNamed,
 } from '../copy-txn.ts'
 import type { WorkspaceTxn } from '../txn.ts'
 import { putStandingOf, withoutCopy } from './landing-standing.ts'
@@ -234,25 +238,24 @@ export function roundBegins(
 
 export type TookInCommand = Readonly<{
   copy: InstanceId
-  from: CheckpointId
+  taking: TakingNamed
   base: CheckpointId
+  clash: ClashHeld | null
   brought: Brought | null
   atMs: number
 }>
 
 export function tookIn(
   txn: WorkspaceTxn,
-  { copy, from, base, brought, atMs }: TookInCommand,
+  { copy, taking, base, clash, brought, atMs }: TookInCommand,
 ): Readonly<{ kind: 'changed' | 'stale' }> {
   const record = txn.copy(copy)
-  if (record === null || record.more.taking === null) return { kind: 'stale' }
-  const known = withTaken(record.more, brought, record.more.taking.notTaken ?? [], atMs)
+  if (record === null || !isHalfIn(record, taking)) return { kind: 'stale' }
+  const isLastMaybeHalf = record.state.kind === 'closed'
+  if (isLastMaybeHalf) return { kind: 'stale' }
+  const known = withTaken(record.more, brought, record.more.taking?.notTaken ?? [], atMs)
   const unlooked = alsoBrought(known.unlooked, brought)
-  const more = { ...known, taking: null, unlooked }
-  if (record.origin.base !== from || record.state.kind === 'closed') {
-    txn.updateCopy({ ...record, more })
-    return { kind: 'stale' }
-  }
+  const more = { ...withUntold(known, clash), taking: null, unlooked }
   txn.updateCopy({ ...record, more, origin: { ...record.origin, base }, changedAtMs: atMs })
   return { kind: 'changed' }
 }

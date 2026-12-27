@@ -11,6 +11,7 @@ import {
   recordInPlace,
   sendBack,
   stepAway,
+  turnAway,
   turnOf,
   waitInPlace,
   type LandingLimits,
@@ -30,6 +31,11 @@ export type TurnsPlan = Readonly<{
   ends: number
   /** Its work never passes the check. */
   failing?: Line
+  /** Its files have marks in them when it says that it is done. */
+  marked?: Line
+  /** It is sent back for the same each time. */
+  stuck?: Line
+  causeOf?: (line: Line, times: number) => string
   /** Their agents may go for good. */
   mortal?: readonly Line[]
   /** An agent may be so slow that its time is up. */
@@ -46,6 +52,8 @@ export type Turns = Readonly<{
   dead: readonly Line[]
   /** How many came to an end, landed or not. */
   ended: number
+  /** How often in a row one was sent back for the same. */
+  same: number
   undoings: number
   broken: string
 }>
@@ -55,11 +63,12 @@ export const TURNS: Turns = {
   touched: [],
   dead: [],
   ended: 0,
+  same: 0,
   undoings: 0,
   broken: '',
 }
 
-export type OfLine = 'ask' | 'decide' | 'step away' | 'die'
+export type OfLine = 'ask' | 'ask with marks' | 'decide' | 'step away' | 'die'
 export type OfPlace = 'give' | 'write' | 'time is up' | 'ask to undo' | 'undone'
 
 export function turnsModel(plan: TurnsPlan) {
@@ -81,12 +90,38 @@ export function turnsModel(plan: TurnsPlan) {
     }
   }
 
+  const causeOf =
+    plan.causeOf ??
+    ((line: Line, times: number) => (plan.stuck === line ? 'the same' : `cause ${times}`))
+  const mayGiveUp = (line: Line) => [plan.failing, plan.stuck, plan.marked].includes(line)
+  const sameNow = (turns: Turns, line: Line, outcome: string): number =>
+    plan.stuck !== line ? turns.same : outcome === 'given-up' ? 0 : turns.same + 1
+
+  /** The one that asks with marks has no turn yet, or is with its agent. */
+  function askWithMarks(turns: Turns, line: Line): Turns {
+    const { queue } = turns
+    const turn = turnOf(queue, copy(line))
+    if (plan.marked !== line || (turn !== undefined && turn.at !== 'with-agent')) return turns
+    const { place } = queue
+    const cause = causeOf(line, turn?.timesSentBack ?? 0)
+    const away = turnAway(queue, copy(line), cause, limits)
+    const isGivenUp = away.outcome === 'given-up'
+    const isMoved = !isGivenUp && JSON.stringify(away.queue.place) !== JSON.stringify(place)
+    return {
+      ...turns,
+      queue: away.queue,
+      same: sameNow(turns, line, away.outcome),
+      ended: turns.ended + (isGivenUp ? 1 : 0),
+      broken: isMoved ? 'one that has marks left moved the place' : '',
+    }
+  }
+
   function decide(turns: Turns, line: Line): Turns {
     const { queue, touched } = turns
     const acting = actingIn(queue)
     if (acting?.kind !== 'landing' || acting.copy !== copy(line) || turns.dead.includes(line))
       return turns
-    if (!touched.includes(line) && plan.failing !== line) {
+    if (!touched.includes(line) && plan.failing !== line && plan.stuck !== line) {
       const isLong = turnOf(queue, copy('long')) !== undefined && line !== 'long'
       return {
         ...turns,
@@ -95,16 +130,19 @@ export function turnsModel(plan: TurnsPlan) {
         touched: isLong && !touched.includes('long') ? [...touched, 'long'] : touched,
       }
     }
-    const times = turnOf(queue, copy(line))!.timesSentBack
     const back = sendBack(
       queue,
       copy(line),
-      { cause: `cause ${times}`, isPartly: queue.place?.isRecorded === true },
+      {
+        cause: causeOf(line, turnOf(queue, copy(line))!.timesSentBack),
+        isPartly: queue.place?.isRecorded === true,
+      },
       0,
       limits,
     )
     return {
       ...turns,
+      same: sameNow(turns, line, back.outcome),
       queue:
         back.outcome === 'rework-in-place'
           ? (plan.afterSendBack?.(back.queue) ?? back.queue)
@@ -112,7 +150,7 @@ export function turnsModel(plan: TurnsPlan) {
       touched: touched.filter(each => each !== line),
       ended: turns.ended + (back.outcome === 'given-up' ? 1 : 0),
       broken:
-        back.outcome === 'given-up' && plan.failing !== line && plan.isSlow !== true
+        back.outcome === 'given-up' && !mayGiveUp(line) && plan.isSlow !== true
           ? 'one in time and in order gave up'
           : '',
     }
@@ -134,7 +172,8 @@ export function turnsModel(plan: TurnsPlan) {
       return plan.mortal?.includes(line) === true
         ? { ...turns, dead: [...dead, line].toSorted() }
         : turns
-    if (act === 'ask' && turns.ended >= plan.ends) return turns
+    if (act.startsWith('ask') && turns.ended >= plan.ends) return turns
+    if (act === 'ask with marks') return askWithMarks(turns, line)
     if (act === 'step away' && plan.isSlow !== true) return turns
     const next = act === 'ask' ? askToLand(queue, copy(line)) : stepAway(queue, copy(line))
     return next === queue ? turns : { ...turns, queue: next }
@@ -157,7 +196,7 @@ export function turnsModel(plan: TurnsPlan) {
       : { ...turns, queue: recordInPlace(queue, acting.copy) }
   }
 
-  function broken({ queue, broken: what }: Turns): string {
+  function broken({ queue, same, broken: what }: Turns): string {
     const { place, turns, undoings, isUndoing } = queue
     if (what !== '') return what
     const inside = turns.filter(({ at }) => at === 'in')
@@ -168,6 +207,7 @@ export function turnsModel(plan: TurnsPlan) {
       return 'an agent keeps the place without end'
     if (turns.some(({ timesSentBack }) => timesSentBack >= LIMITS.giveUpAfter))
       return 'one is sent back without end'
+    if (same > 1) return 'one that gets nowhere is sent back again'
     const isFree = place === null && !isUndoing
     const isWanted = undoings.length > 0 || turns.some(({ at }) => at === 'ready')
     if (isFree && isWanted && actingIn(give(queue)) === null) return 'the place is free and wanted'
