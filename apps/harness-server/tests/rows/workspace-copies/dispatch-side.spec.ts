@@ -9,13 +9,14 @@ import {
   type RootOfWork,
   type WorkspaceCopies,
 } from '@omne-harness/workspace-contract'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   createCopyPermissions,
   createIsolatedCopies,
   landingNow,
   notBuiltText,
 } from '../../../src/rows/workspace-copies/dispatch-side.ts'
+import type { ActionStanding } from '../../../src/rows/authorization/action-standing.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const text = tenantCodec.encode(fixtureTenant('a'))
@@ -270,53 +271,70 @@ it('discards every copy that is not closed, and is not done while one of them is
   expect(await held.discard()).toBe('unknown')
 })
 
-it('foresees the gate of the file tool for both writes, and of the shell for what prepares a copy', async () => {
-  const asked: string[] = []
-  const permissions = (prepare: string | null | 'unavailable') =>
-    createCopyPermissions({
+describe('the gates work in copies comes to are foreseen', () => {
+  const FILES = { capability: 'tool:Files', key: 'tool.write' }
+  const SHELL = { capability: 'tool:Shell', key: 'tool.execute', target: 'pnpm' }
+  const roots = [root('shop', SOURCE, true), root('docs', OTHER, false)]
+  const allowed = { stands: 'allowed', gate: FILES } as const
+  const foreseen = async (
+    shell: ActionStanding,
+    commands: Parameters<typeof commandsFor>[0] = { prepare: null, check: 'pnpm test' },
+    files: ActionStanding = allowed,
+  ) => {
+    const asked: string[] = []
+    const { foresee } = createCopyPermissions({
       standing: async () => async call => {
         asked.push(`${call.tool} ${call.command}`)
-        return call.tool === 'Files'
-          ? { stands: 'allowed', gate: { capability: 'Files', key: 'tool.write' } }
-          : ({ stands: 'asks', gate: null } as never)
+        return call.tool === 'Files' ? files : shell
       },
-      prepareOf: async () => prepare,
+      commandsOf: commandsFor(commands),
     })
-  const ctx = {} as CallContext
-  const roots = [root('shop', SOURCE, true), root('docs', OTHER, false)]
-  expect(await permissions('make deps').foresee(ctx, roots)).toEqual({
-    kind: 'read',
-    value: [
-      ...['change-copy', 'write-source'].map(use => ({
-        use,
-        about: 'the Files tool, write',
-        stands: 'allowed',
-        gate: { capability: 'Files', key: 'tool.write' },
-      })),
-      {
-        use: 'run-prepare',
-        about: 'make deps',
-        stands: 'asks',
-        gate: { capability: 'Shell', key: 'execute' },
-      },
-    ],
-  })
-  expect(asked).toEqual(['Files write', 'Files write', 'Shell execute'])
-  const none = await permissions(null).foresee(ctx, roots)
-  expect(none.kind === 'read' && none.value).toHaveLength(2)
-  expect(await permissions('unavailable').foresee(ctx, roots)).toEqual({ kind: 'unavailable' })
-})
+    return { asked, answer: await foresee({} as CallContext, roots) }
+  }
+  const commandsFor =
+    (commands: Readonly<{ prepare: string | null; check: string | null }> | 'unavailable') =>
+    async () =>
+      commands
+  const standsOf = async (...of: Parameters<typeof foreseen>) => {
+    const { answer } = await foreseen(...of)
+    return answer.kind === 'read' ? answer.value.map(({ use, stands }) => [use, stands]) : answer
+  }
 
-it('takes what a person allowed for this session alone for something that is asked, for it does not reach the one that works there', async () => {
-  const gate = { capability: 'Files', key: 'tool.write' }
-  const { foresee } = createCopyPermissions({
-    standing: async () => async () => ({ stands: 'allowed', gate, isHereOnly: true }),
-    prepareOf: async () => null,
+  it('that of the file tool for both writes, and that of the shell for what prepares and checks a copy', async () => {
+    const both = { prepare: 'make deps', check: 'pnpm test' }
+    const { asked, answer } = await foreseen({ stands: 'allowed', gate: SHELL }, both)
+    expect(answer).toEqual({
+      kind: 'read',
+      value: [
+        { use: 'change-copy', about: 'the Files tool, write', stands: 'allowed', gate: FILES },
+        { use: 'write-source', about: 'the Files tool, write', stands: 'allowed', gate: FILES },
+        { use: 'run-prepare', about: 'make deps', stands: 'allowed', gate: SHELL },
+        { use: 'run-check', about: 'pnpm test', stands: 'allowed', gate: SHELL },
+      ],
+    })
+    expect(asked).toEqual(['Files write', 'Files write', 'Shell execute', 'Shell execute'])
+    const none = await foreseen(allowed, { prepare: null, check: null })
+    expect(none.answer).toMatchObject({ value: { length: 2 } })
+    expect((await foreseen(allowed, 'unavailable')).answer).toEqual({ kind: 'unavailable' })
   })
-  expect(await foresee({} as CallContext, [])).toMatchObject({
-    value: [
-      { use: 'change-copy', stands: 'asks' },
-      { use: 'write-source', stands: 'asks' },
-    ],
+
+  it.each([
+    ['what a person allowed for this session holds there', {}, 'allowed'],
+    ['what a person allowed this once does not', { isOnce: true }, 'asks'],
+    ['where a person is asked at each, nothing is carried', { asksEach: true }, 'denied'],
+  ] as const)('%s', async (_name, more, stands) => {
+    const shell = { stands: 'allowed', gate: SHELL, ...more } as const
+    expect(await standsOf(shell)).toContainEqual(['run-check', stands])
+  })
+
+  it('what asks, is denied or cannot be told stands so', async () => {
+    const shell = (stands: ActionStanding['stands']) => ({ stands, gate: SHELL })
+    expect(await standsOf(shell('asks'))).toContainEqual(['run-check', 'asks'])
+    expect(await standsOf(shell('denied'))).toContainEqual(['run-check', 'denied'])
+    expect(await standsOf({ ...shell('asks'), asksEach: true })).toContainEqual([
+      'run-check',
+      'denied',
+    ])
+    expect(await standsOf(shell('unavailable'))).toEqual({ kind: 'unavailable' })
   })
 })

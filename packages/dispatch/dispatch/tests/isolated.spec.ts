@@ -177,6 +177,7 @@ describe('work that asks for copies of its own (DP-16)', () => {
 })
 
 describe('the gates work in copies comes to (DP-20)', () => {
+  const SHELL = { capability: 'tool:Shell', key: 'tool.execute' }
   const gate = (use: ForeseenGate['use'], stands: ForeseenGate['stands']): ForeseenGate => ({
     use,
     stands,
@@ -194,12 +195,41 @@ describe('the gates work in copies comes to (DP-20)', () => {
     expect(valueOf(answer).isolation?.notes).toEqual([])
   })
 
+  it('are open to the session itself: carried to the work, each once, beside what was named', async () => {
+    const w = isolated()
+    const check = { ...gate('run-check', 'allowed'), gate: { ...SHELL, target: 'pnpm' } }
+    const gates = [
+      gate('change-copy', 'allowed'),
+      gate('write-source', 'allowed'),
+      check,
+      { ...check, about: 'no gate stands before it', gate: null },
+      { ...gate('run-prepare', 'denied'), gate: SHELL },
+    ]
+    w.isolation.foresees({ kind: 'read', value: gates })
+    const named = Array.from({ length: 16 }, (_, index) => ({
+      tool: 'Computer',
+      command: `act-${String(index)}`,
+      params: {},
+    }))
+    named.forEach(({ command }, index) =>
+      w.permissions.answer(command, {
+        stands: 'allowed',
+        gate: index === 0 ? gates[0]!.gate : { capability: 'app', key: `k${String(index)}` },
+      }),
+    )
+    const { allow } = valueOf(await w.ask({ allow: named }))
+    expect(allow).toHaveLength(17)
+    expect(allow).toContainEqual({ capability: 'tool:Files', key: 'tool.write' })
+    expect(allow).toContainEqual({ ...SHELL, target: 'pnpm' })
+    expect(allow).not.toContainEqual(SHELL)
+  })
+
   it('would ask a person: refused before any copy is laid, naming which', async () => {
     const { w, answer } = await asked(gate('change-copy', 'allowed'), gate('run-check', 'asks'))
     expect(answer).toEqual({
       kind: 'refused',
       reason: 'asks-a-person',
-      detail: 'Running the check of the project (pnpm test)',
+      detail: 'Running the check of the project (pnpm test; its gate is tool:Files tool.write)',
     })
     expect(w.isolation.laid).toEqual([])
   })
@@ -207,7 +237,7 @@ describe('the gates work in copies comes to (DP-20)', () => {
   it('do not let it: dispatched all the same and told so, but refused when the source could not be written', async () => {
     const { answer } = await asked(gate('run-check', 'denied'), gate('write-source', 'partly'))
     expect(valueOf(answer).isolation?.notes).toEqual([
-      'Running the check of the project (pnpm test) is not allowed.',
+      'Running the check of the project (pnpm test; its gate is tool:Files tool.write) is not allowed.',
       'Taking changes into the source is judged again for some paths: pnpm test.',
     ])
     const barred = await asked(gate('write-source', 'denied'))

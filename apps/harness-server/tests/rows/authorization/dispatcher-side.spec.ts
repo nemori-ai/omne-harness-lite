@@ -109,4 +109,32 @@ describe('what a session was let carry', () => {
     const gone = world([NOTES], undefined, { principal: async () => null })
     expect(await gone.of(NOTES)).toBeNull()
   })
+
+  it.each([
+    ['may', allowed('session'), [NOTES], grant],
+    ['is asked itself again', { kind: 'ask', evidence }, [NOTES], null],
+    ['may, but the one between was let carry something else', allowed('session'), [], null],
+  ] as const)(
+    'goes up to the one at the top, which %s, where the dispatcher was dispatched itself',
+    async (_name, theirs, between, counts) => {
+      const parentOf: Readonly<Record<string, string>> = { child: 'between', between: 'top' }
+      const grantOf = createDispatcherGrant({
+        carried: async ({ session }) => ({
+          parent: parentOf[session] as SessionId,
+          permissions: session === 'between' ? between : [NOTES],
+        }),
+        stands: async () => true,
+        principal: async (_tenant, session) => workOf(session),
+      })
+      const request = NOTES as unknown as PermissionBasisRequest
+      const check = async (input: ToolPermissionAction): Promise<ToolPermissionDecision> => {
+        if (sessionWorkOf(input.principal, input.tenant)?.session === 'top') return theirs
+        const carried = await grantOf(input, request, check)
+        const release = carried === null ? null : { by: 'carried' as const, grant: carried }
+        return release === null ? { kind: 'ask', evidence } : { kind: 'allow', evidence, release }
+      }
+      const action = { principal: workOf('child'), tenant: TOOL_RELEASE_TENANT }
+      expect(await grantOf(action as ToolPermissionAction, request, check)).toEqual(counts)
+    },
+  )
 })

@@ -104,7 +104,7 @@ function foreseeingPorts(ctx: Context, reading: Reading): ForeseeingPorts {
       const work = at === null ? null : await reading.workOf(at.tenant, at.session)
       return at === null || work === null ? null : reading.standingAs(at.tenant, work)
     },
-    async prepareOf({ tenant, session }, root) {
+    async commandsOf({ tenant, session }, root) {
       const at = await asked(tenant, session)
       const contents = ctx.get(workspaceContentsKey, false)
       const workspace = workspaceCodec.parse(root.workspace)
@@ -124,7 +124,7 @@ function foreseeingPorts(ctx: Context, reading: Reading): ForeseeingPorts {
       if (shared === 'unavailable' || local === 'unavailable') return 'unavailable'
       // What cannot be read is refused with its reason when the copy is asked for.
       const settings = readCopySettings({ shared, local })
-      return settings.kind === 'read' ? settings.settings.prepare : null
+      return settings.kind === 'read' ? settings.settings : { prepare: null, check: null }
     },
   }
 }

@@ -77,7 +77,7 @@ const own = {
     { kind: 'landed', atMs: 5, landing: 'lnd_1' },
   ],
 }
-const theirs = { ...another, ...ofCopy, stage: 'rework', keptUntilMs: null }
+const theirs = { ...another, ...ofCopy, stage: 'rework', keptUntilMs: null, mayDiscard: true }
 const listed = { copies: [own, theirs], next: null, support: { kind: 'supported' } }
 const knot = {
   kind: 'entangled',

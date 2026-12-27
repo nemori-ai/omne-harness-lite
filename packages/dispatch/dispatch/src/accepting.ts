@@ -174,6 +174,13 @@ const SAID_ROOM = 200
 const said = ({ tool, command, params }: PermittedCall): string =>
   `${tool} ${command} ${JSON.stringify(params).slice(0, SAID_ROOM)}`
 
+/** Each once, whether it was named or is needed by the work in copies. */
+const eachOnce = (gates: readonly GateRef[]): readonly GateRef[] => [
+  ...new Map(
+    gates.map(gate => [JSON.stringify([gate.capability, gate.key, gate.target]), gate] as const),
+  ).values(),
+]
+
 async function allowJudged(
   env: Environment,
   ctx: CallContext,
@@ -181,19 +188,18 @@ async function allowJudged(
 ): Promise<AllowJudged | null> {
   const calls = request.mode === 'workflow' ? [] : (request.allow ?? [])
   if (calls.length === 0) return { fact: 'none', gates: [] }
-  const gates = new Map<string, GateRef>()
+  const gates: GateRef[] = []
   const lacking: string[] = []
   for (const call of calls) {
     const read = await env.permissions.standing(ctx, call)
     if (read.kind !== 'read') return null
     const { gate, stands } = read.value
     if (stands !== 'allowed') lacking.push(`${said(call)}: ${LACKS[stands]}`)
-    else if (gate !== null)
-      gates.set(JSON.stringify([gate.capability, gate.key, gate.target]), gate)
+    else if (gate !== null) gates.push(gate)
   }
   return lacking.length > 0
     ? { fact: 'unfit', detail: lacking.join('; ') }
-    : { fact: 'fits', gates: [...gates.values()] }
+    : { fact: 'fits', gates: eachOnce(gates) }
 }
 
 async function graphJudged(
@@ -342,7 +348,9 @@ async function judgedOffer(env: Environment, ctx: CallContext, request: Dispatch
   const model = judged.model.fact === 'unfit' ? null : judged.model.selection
   const place = judged.place.kind === 'usable' ? judged.place.place : null
   const isolation = judged.isolation.fact === 'ready' ? judged.isolation.isolation : null
-  const allow = judged.allow.fact === 'unfit' ? [] : judged.allow.gates
+  const named = judged.allow.fact === 'unfit' ? [] : judged.allow.gates
+  const needed = judged.isolation.fact === 'ready' ? judged.isolation.carried : []
+  const allow = eachOnce([...named, ...needed])
   const proposed = { ...candidate(env, ctx, request, judged), model, allow, place, isolation }
   const { context, defined } = judged
   if (defined.kind === 'found') {

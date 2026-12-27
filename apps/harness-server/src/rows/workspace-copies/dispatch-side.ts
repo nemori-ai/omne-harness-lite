@@ -8,7 +8,6 @@ import type {
 import type {
   AttachedRoot,
   CallContext,
-  GateRef,
   LandedPart,
   Landing,
   LandingNow,
@@ -26,6 +25,7 @@ import {
   lineOfWork,
   operationId,
   type CopyNotBuilt,
+  type CopySettings,
   type CopyStands,
   type CopyWhy,
   type FilesNamed,
@@ -246,22 +246,36 @@ const CHANGES: readonly Foreseen[] = [
     about: 'the Files tool, write',
   },
 ]
-const preparing = (command: string): Foreseen => ({
-  use: 'run-prepare',
-  call: {
-    tool: 'Shell',
-    command: 'execute',
-    intent: 'prepare the copy',
-    params: { script: command },
-  },
-  about: command,
-})
+const running = (
+  use: 'run-prepare' | 'run-check',
+  intent: string,
+  command: string | null,
+): readonly Foreseen[] =>
+  command === null
+    ? []
+    : [
+        {
+          use,
+          call: { tool: 'Shell', command: 'execute', intent, params: { script: command } },
+          about: command,
+        },
+      ]
+
+/** What only the one doing of it was allowed for is asked again there. Where a person is asked at each, nothing can be carried, so there it is not allowed. */
+function standsThere({ stands, isOnce, asksEach }: ActionStanding): ActionStanding['stands'] {
+  if (stands === 'unavailable' || stands === 'denied') return stands
+  if (asksEach === true) return 'denied'
+  return isOnce === true ? 'asks' : stands
+}
 
 export type ForeseeingPorts = Readonly<{
   /** How a call would stand for the dispatching session now. Null: the session cannot be told now. */
   standing(ctx: CallContext): Promise<((call: ToolCallAsked) => Promise<ActionStanding>) | null>
-  /** What the project of a root names to be run in a copy first; null where it names nothing. */
-  prepareOf(ctx: CallContext, root: AttachedRoot): Promise<string | null | 'unavailable'>
+  /** What the project of a root names to be run in a copy: first, and before it lands. */
+  commandsOf(
+    ctx: CallContext,
+    root: AttachedRoot,
+  ): Promise<Pick<CopySettings, 'prepare' | 'check'> | 'unavailable'>
 }>
 
 export const createCopyPermissions = (ports: ForeseeingPorts): CopyPermissions => ({
@@ -270,19 +284,18 @@ export const createCopyPermissions = (ports: ForeseeingPorts): CopyPermissions =
     if (standing === null) return UNAVAILABLE
     const asked: Foreseen[] = [...CHANGES]
     for (const root of roots.filter(({ writable }) => writable)) {
-      const prepare = await ports.prepareOf(ctx, root)
-      if (prepare === 'unavailable') return UNAVAILABLE
-      // A check is no gate yet: a project that names one is given no copy.
-      if (prepare !== null) asked.push(preparing(prepare))
+      const commands = await ports.commandsOf(ctx, root)
+      if (commands === 'unavailable') return UNAVAILABLE
+      const { prepare, check } = commands
+      asked.push(...running('run-prepare', 'prepare the copy', prepare))
+      asked.push(...running('run-check', 'check the work before it lands', check))
     }
     const gates: ForeseenGate[] = []
     for (const { use, call, about } of asked) {
-      const { stands: here, gate, isHereOnly } = await standing(call)
-      if (here === 'unavailable') return UNAVAILABLE
-      const stands = isHereOnly === true ? 'asks' : here
-      // What no gate stands before is judged by the rules of the deployment alone, and named by the tool.
-      const named: GateRef = gate ?? { capability: call.tool, key: call.command }
-      gates.push({ use, about, stands, gate: named })
+      const here = await standing(call)
+      const stands = standsThere(here)
+      if (stands === 'unavailable') return UNAVAILABLE
+      gates.push({ use, about, stands, gate: here.gate })
     }
     return { kind: 'read', value: gates }
   },
