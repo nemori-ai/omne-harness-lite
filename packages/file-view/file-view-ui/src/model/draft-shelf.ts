@@ -16,7 +16,6 @@ const within = (ms: number, done: Promise<unknown>): Promise<void> =>
   })
 
 export type DraftMarks = Readonly<{
-  /** The same map until something in it changes. */
   read: () => ReadonlyMap<string, DraftPlace>
   watch: (listener: () => void) => () => void
   /** Whether this device has all of it, once it has said so or takes too long: what it has not is `only-here` then. */
@@ -25,15 +24,12 @@ export type DraftMarks = Readonly<{
   relocate: (from: string, to: string) => Promise<void>
 }>
 
-/** One draft from when it is made, whatever its file is called meanwhile. `unkept`: what the device has not taken. */
 type Draft = { at: string | null; unkept: StoredDraft | null }
 
-/** The drafts of one person, on the device or only here. One write at a time; one holder of each draft. */
 export class DraftShelf implements DraftMarks {
   readonly #device: DeviceDrafts | undefined
   readonly #listeners = new Set<() => void>()
   readonly #drafts = new Map<string, Draft>()
-  /** Whose draft the device has, or may have, under each name. */
   readonly #onDevice = new Map<string, Draft>()
   readonly #due = new Set<Draft>()
   readonly #waiting = new Set<() => void>()
@@ -139,7 +135,6 @@ export class DraftShelf implements DraftMarks {
     return left.length === 0
   }
 
-  /** Once the device took what is typed by then, or did not. */
   async #answered(draft: Draft): Promise<void> {
     while (this.#due.has(draft) || this.#writing?.has(draft) === true)
       await new Promise<void>(resolve => void this.#waiting.add(resolve))
