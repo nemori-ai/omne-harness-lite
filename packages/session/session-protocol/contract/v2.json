@@ -32,11 +32,12 @@
     "30": "sha256:10ef492b424b2e6f1d375e90ec1854e634f68e91fd634605cb6cb7fc85f55315",
     "31": "sha256:9e164431371e265c3354eba992f6e4ad4f7d5f3cc28cd369ce7671cc7208ad1e",
     "32": "sha256:0f53f31698fe3ecb3fc694f5b7197815eccfec53c127db2ad66159de3f374e9b",
-    "33": "sha256:911f62580a04a5df6c355c5c1b3e60193fefcdde32b0e932138408125f88f982"
+    "33": "sha256:911f62580a04a5df6c355c5c1b3e60193fefcdde32b0e932138408125f88f982",
+    "34": "sha256:7185a3ee62f0790d299aa7be3ed4ca7934cd13b000c36a37d49a1e378cc96188"
   },
   "major": 2,
   "name": "session",
-  "revision": 33,
+  "revision": 34,
   "rules": {
     "observations": {
       "observe-session": {
@@ -2551,6 +2552,21 @@
               "rule": {
                 "kind": "tenant"
               }
+            },
+            "titleContains": {
+              "optional": true,
+              "rule": {
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "kind": "string"
+                  },
+                  {
+                    "kind": "null"
+                  }
+                ]
+              },
+              "since": 34
             },
             "withWorkspaces": {
               "optional": true,
@@ -5108,6 +5124,22 @@
                 ]
               }
             },
+            "parts": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "kind": "literal",
+                  "values": [
+                    "words",
+                    "thinking",
+                    "call"
+                  ]
+                },
+                "kind": "array",
+                "max": 3
+              },
+              "since": 34
+            },
             "segment": {
               "optional": true,
               "rule": {
@@ -5151,6 +5183,21 @@
                   }
                 ]
               }
+            },
+            "workspace": {
+              "optional": true,
+              "rule": {
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "kind": "text"
+                  },
+                  {
+                    "kind": "null"
+                  }
+                ]
+              },
+              "since": 34
             }
           },
           "kind": "object"
@@ -5223,6 +5270,18 @@
                             "message.compaction"
                           ]
                         }
+                      },
+                      "part": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "words",
+                            "thinking",
+                            "call"
+                          ]
+                        },
+                        "since": 34
                       },
                       "position": {
                         "rule": {
@@ -5336,6 +5395,13 @@
                     }
                   ]
                 }
+              },
+              "unplaced": {
+                "optional": true,
+                "rule": {
+                  "kind": "count"
+                },
+                "since": 34
               }
             },
             "kind": "object"

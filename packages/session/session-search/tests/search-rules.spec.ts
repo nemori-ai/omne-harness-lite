@@ -206,7 +206,7 @@ describe('rule: what was not looked at is said', () => {
     expect(counted.map(page => page.hits.length)).toEqual([5, 5, 2])
     expect(counted[0]!.incomplete).toEqual({ reason: 'budget', behind: 0, progress: null })
     w.clock.step = 10
-    const timed = await w.pages(NEEDLE, { limits: { timeBudgetMs: 40 } })
+    const timed = await w.pages(NEEDLE, { limits: { timeBudgetMs: 40, candidateBatch: 1 } })
     expect(timed.length).toBeGreaterThan(2)
     expect(timed.slice(0, -1).every(page => page.incomplete?.reason === 'budget')).toBe(true)
     expect(keysOf(timed).sort()).toEqual(w.scan(NEEDLE))
@@ -227,11 +227,13 @@ describe('rule: what was not looked at is said', () => {
     expect(bytes.incomplete?.reason).toBe('tail-budget')
     await w.followAll(generation)
     w.clock.step = 10
-    const timed = await w.page(NEEDLE, { limits: { timeBudgetMs: 10 } })
+    const timed = await w.page(NEEDLE, { limits: { timeBudgetMs: 10, candidateBatch: 1 } })
     expect(timed.hits).toHaveLength(1)
     expect(timed.incomplete?.reason).toBe('budget')
     // The time is counted from where the page began, not from zero.
-    expect((await w.page(NEEDLE, { limits: { timeBudgetMs: 30 } })).hits).toHaveLength(3)
+    expect(
+      (await w.page(NEEDLE, { limits: { timeBudgetMs: 30, candidateBatch: 1 } })).hits,
+    ).toHaveLength(3)
   })
 
   it('gets somewhere on every page, however small the budgets: a search always ends', async () => {
@@ -318,12 +320,11 @@ describe('the cursor as data', () => {
     frozen: [[S1, '4' as never, 1000]],
     tail: { session: S1, through: '5' as never, at: 1000, position: '9' as never },
     before: '1048576001',
-    last: { session: S2, position: '7' as never },
   }
 
   it('reads back what it wrote', () => {
     expect(parseCursor(JSON.parse(JSON.stringify(cursor)))).toEqual(cursor)
-    const bare = { ...cursor, frozen: [], tail: null, before: null, last: null }
+    const bare = { ...cursor, frozen: [], tail: null, before: null }
     expect(parseCursor(bare)).toEqual(bare)
     const zero = {
       ...cursor,
@@ -353,8 +354,6 @@ describe('the cursor as data', () => {
     ['a tail that is no object', { ...cursor, tail: 5 }],
     ['a document number that is no number', { ...cursor, before: '12a' }],
     ['a document number that is not text', { ...cursor, before: 12 }],
-    ['a last hit with no position', { ...cursor, last: { session: S2 } }],
-    ['a last hit that is no object', { ...cursor, last: 'x' }],
     ['a missing field', { query: cursor.query, generation: 3, frozen: [] }],
   ])('refuses %s', (_name, value) => {
     expect(parseCursor(value)).toBeNull()
@@ -377,6 +376,7 @@ describe('the cursor as data', () => {
       { ...base, content: literals(['a', 'b'], true) },
       { ...base, content: { kind: 'regex' as const, pattern: 'a', caseSensitive: false } },
       { ...base, kinds: ['message.user'] as const },
+      { ...base, parts: ['call'] as const },
       { ...base, scope: { kind: 'tenant' as const } },
       { ...base, scope: { kind: 'sessions' as const, sessions: [S1] } },
       { ...base, scope: { kind: 'sessions' as const, sessions: [S1], segment: 1 } },

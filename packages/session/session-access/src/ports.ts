@@ -116,7 +116,8 @@ export interface SessionListChanges {
 
 export interface SessionListing {
   list(
-    input: ListingInput & Readonly<{ withWorkspaces: boolean; pinnedFirst?: true }>,
+    input: ListingInput &
+      Readonly<{ withWorkspaces: boolean; pinnedFirst?: true; titleContains?: string }>,
   ): ListingAnswer
   listArchived(input: ListingInput & ArchiveFilters): ListingAnswer
   place(

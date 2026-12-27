@@ -153,7 +153,7 @@ export function createBoundSessions(parent: Parent, ports: SessionsBindingPorts)
             by: null,
             titleContains: title,
           })
-        : await directory.list(asked)
+        : await directory.list({ ...asked, ...(title === null ? {} : { titleContains: title }) })
       return 'failure' in page ? { failure: failureOf(page.failure) } : { ok: pageOf(page.ok) }
     },
     async show(session) {
@@ -225,6 +225,8 @@ export function createBoundSessions(parent: Parent, ports: SessionsBindingPorts)
         from: millisOf(input.from),
         to: millisOf(input.to),
         kinds: input.kinds as SearchQuery['kinds'],
+        parts: input.parts as SearchQuery['parts'],
+        workspace: input.workspace,
         modelReadable: 'only',
         content: input.content,
       }
@@ -235,13 +237,14 @@ export function createBoundSessions(parent: Parent, ports: SessionsBindingPorts)
         pageSize: input.limit,
       })
       if ('failure' in found) return { failure: failureOf(found.failure) }
-      const { hits, next, complete, incomplete } = found.ok
+      const { hits, next, complete, incomplete, unplaced } = found.ok
       return {
         ok: {
           hits: hits.map(hit => ({ ...hit, at: isoOf(hit.at) })),
           next,
           complete,
           incomplete: incomplete?.reason ?? null,
+          unplaced,
         },
       }
     },

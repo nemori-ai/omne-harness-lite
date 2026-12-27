@@ -9,6 +9,7 @@ import {
   someUnknown,
   standingClauses,
   standingOfRow,
+  titledClause,
   type Clause,
   type StandingQuery,
 } from './list-standing.ts'
@@ -77,16 +78,9 @@ function pinnedFirst(after: Key | null): readonly Clause[] {
   ]
 }
 
-function own(input: Pick<Input, 'lifecycle' | 'titleContains'>): readonly Clause[] {
-  return [
-    input.lifecycle === undefined
-      ? ["lifecycle <> 'archived'", []]
-      : ['lifecycle = ?', [input.lifecycle]],
-    ...(input.titleContains === undefined
-      ? []
-      : [["INSTR(COALESCE(title, ''), ?) > 0", [input.titleContains]] as const]),
-  ]
-}
+const own = ({ lifecycle }: Pick<Input, 'lifecycle'>): readonly Clause[] => [
+  lifecycle === undefined ? ["lifecycle <> 'archived'", []] : ['lifecycle = ?', [lifecycle]],
+]
 
 /** One statement a segment, each ordered as its segment says; the caller appends the row limit. */
 export function listStatements(
@@ -104,12 +98,7 @@ export function listStatements(
   ])
 }
 
-function page(
-  port: Executor,
-  input: Input,
-  reference: Parameters<typeof standingClauses>[1],
-): Row[] {
-  const filters = listFilters(input, reference)
+function page(port: Executor, input: Input, filters: readonly Clause[]): Row[] {
   const index = indexOf(input.filter ?? {})
   const rows: Row[] = []
   for (const [sql, params] of listStatements(input, filters, index)) {
@@ -122,7 +111,7 @@ function page(
 
 /** The clauses of one listing of the sessions not archived. */
 export function listFilters(
-  input: Omit<Input, 'tenant' | 'after' | 'limit'>,
+  input: Omit<Input, 'tenant' | 'after' | 'limit' | 'titleContains'>,
   reference: Reference,
 ): readonly Clause[] {
   return [...own(input), ...standingClauses(input.filter ?? {}, reference)]
@@ -166,7 +155,8 @@ export default handler('session.list', (raw, port) => {
   const reference =
     input.reference === undefined ? null : referenceOf(port, input.tenant, input.reference)
   if (input.reference !== undefined && reference === null) return { reference: 'absent' }
-  const rows = page(port, input, reference)
+  const titled = titledClause(port, input.tenant, input.titleContains)
+  const rows = page(port, input, [...listFilters(input, reference), ...titled])
   const shown = rows.slice(0, input.limit)
   const selects = selectsOf(port, input.tenant, input.filter, shown)
   const items = shown.map(row => ({
@@ -193,7 +183,7 @@ export default handler('session.list', (raw, port) => {
             : {}),
         }
       : null
-  const all = anyWorkspace(input, reference)
+  const all = [...anyWorkspace(input, reference), ...titled]
   const narrowed = input.filter?.workspace !== undefined
   const told = input.withWorkspaces === true
   const unknown = (narrowed || told) && someUnknown(port, 'sl_session_list', input.tenant, all)

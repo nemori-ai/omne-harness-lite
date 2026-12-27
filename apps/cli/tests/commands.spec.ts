@@ -964,6 +964,12 @@ describe('session commands', () => {
     await cli(['list-sessions'])
     expect(service.seen.at(-1)?.path).toBe('/api/session/v2/list-sessions')
     expect(service.seen.at(-1)?.body).toEqual({ tenant: tenantText, cursor: null })
+    await cli(['list-sessions', '--title', '登录'])
+    expect(service.seen.at(-1)?.body).toEqual({
+      tenant: tenantText,
+      cursor: null,
+      titleContains: '登录',
+    })
     const filters = [
       '--relation',
       'child',

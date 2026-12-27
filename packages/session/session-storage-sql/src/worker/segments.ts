@@ -23,6 +23,23 @@ export function segmentAt(
   return { from: big(row['position']), ordinal }
 }
 
+/** The place in the thread of entries asked for in log order: the log is read again only where the next session was opened. */
+export function segmentsAlong(port: Executor, scope: Scope): (position: bigint) => number {
+  let held: Readonly<{ ordinal: number; upto: bigint | null }> | null = null
+  return position => {
+    if (held !== null && (held.upto === null || position < held.upto)) return held.ordinal
+    const next = oneRow(
+      port,
+      `SELECT position FROM sl_entry WHERE tenant = ? AND session = ? AND kind = 'session.opened'
+        AND position > ? ORDER BY position LIMIT 1`,
+      [scope.tenant, scope.session, position],
+    )
+    const upto = next === undefined ? null : big(next['position'])
+    held = { ordinal: segmentAt(port, scope, position)?.ordinal ?? 1, upto }
+    return held.ordinal
+  }
+}
+
 /** Where the entries of one session of a thread lie: past `above`, and up to `upto` when another followed it. Null: there is none. */
 export function segmentBounds(
   port: Executor,

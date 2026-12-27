@@ -18,6 +18,7 @@ const SEARCHABLE_KINDS = [
   'message.tool_internal',
   'message.compaction',
 ] as const
+const SEARCH_PARTS = ['words', 'thinking', 'call'] as const
 export const searchHistory = object({
   tenant: { rule: tenant },
   sessions: { rule: nullable({ kind: 'array', item: session, max: 64 }), optional: true },
@@ -27,6 +28,13 @@ export const searchHistory = object({
   to: { rule: nullable(instant), optional: true },
   kinds: { rule: { kind: 'array', item: literal(...SEARCHABLE_KINDS), max: 6 }, optional: true },
   modelReadable: { rule: literal('only', 'any'), optional: true },
+  // What was said, thought or written into tool calls; all of them when left out.
+  parts: {
+    rule: { kind: 'array', item: literal(...SEARCH_PARTS), max: 3 },
+    optional: true,
+    since: 34,
+  },
+  workspace: { rule: nullable(text), optional: true, since: 34 },
   content: {
     rule: {
       kind: 'one-of',
@@ -52,6 +60,7 @@ const searchHit = object({
   segment: { rule: { kind: 'positive-integer' }, optional: true, since: 32 },
   position: { rule: text },
   kind: { rule: literal(...SEARCHABLE_KINDS) },
+  part: { rule: literal(...SEARCH_PARTS), optional: true, since: 34 },
   at: { rule: nullable(instant) },
   snippet: {
     rule: object({ before: { rule: anyText }, match: { rule: anyText }, after: { rule: anyText } }),
@@ -61,6 +70,8 @@ export const searchPage = object({
   hits: { rule: { kind: 'array', item: searchHit } },
   next: { rule: nullable(text) },
   complete: { rule: boolean },
+  // Sessions left out of a search in one workspace: which ones they have attached is not known.
+  unplaced: { rule: { kind: 'count' }, optional: true, since: 34 },
   incomplete: {
     rule: nullable(
       object({

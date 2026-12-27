@@ -219,6 +219,7 @@
 - `ProducerFact` · `faces.d.ts`
 - `ProducerRef` · `values.d.ts`
 - `RELATIONS_TO_REFERENCE` · `directory-relation.d.ts`
+- `RUNTIME_CONTEXT_EVIDENCE_OWNER` · `values.d.ts`
 - `RecoveryTask` · `values.d.ts`
 - `ReduceResult` · `judgments.d.ts`
 - `RelatedSession` · `standing.d.ts`
@@ -3366,6 +3367,7 @@ export { digestSessionLog, executionReadThrough } from './log-interpretation.ts'
 export { decideControlConsequences, type SessionControlDecisionInput, type SessionControlEvidence, type SessionControlOrigin, type SessionControlRecordEvidence, type SessionControlSettlement, type SessionControlStage, } from './control-normalization.ts';
 export { isDeferredFact, type SessionFactKind } from './history-values.ts';
 export type { ResidentAdoption, ResidentSegment, ResidentSegmentSource, RunExecution, ContextScopeBinding, } from './values.ts';
+export { RUNTIME_CONTEXT_EVIDENCE_OWNER } from './values.ts';
 export { INITIALIZATION_PROTOCOL, initializationCommandInput, recordedInput, } from './initialization-schema.ts';
 export type { InitialAdoption, InitializationAdoption, InitializationGuardFacts, InitializationGuardResult, InitializationConsequence, InitializationState, InitializationFactReference, } from './initialization-schema.ts';
 export { initializationRegistrationCommit } from './initialization-plan.ts';
@@ -5382,8 +5384,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:fa724e780b947b4aae11da60f2718f23c7389573bf32ede925239fa18455a7d5";
-export declare const SESSION_RELEASE_DIGEST = "sha256:fa724e780b947b4aae11da60f2718f23c7389573bf32ede925239fa18455a7d5";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:abc45e8351731720cfe22fd35dc29e230600aa24db3b8e6940ce90d764667d85";
+export declare const SESSION_RELEASE_DIGEST = "sha256:abc45e8351731720cfe22fd35dc29e230600aa24db3b8e6940ce90d764667d85";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -7155,6 +7157,7 @@ export type ModelProvenance = Readonly<{
     key: string;
     blocks: readonly string[];
 }>;
+export declare const RUNTIME_CONTEXT_EVIDENCE_OWNER = "runtime-context";
 export type DerivedMessage = Readonly<{
     kind: 'model-projection';
     epoch: string;

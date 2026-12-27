@@ -1,6 +1,6 @@
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { EntryId, SessionId, SessionRevision } from '@omne-harness/session-contract'
+import type { SessionId, SessionRevision } from '@omne-harness/session-contract'
 import {
   SEARCHABLE_KINDS,
   type Extracted,
@@ -21,7 +21,6 @@ export type SessionSearchLogOptions = Pick<SessionStorageOptions<unknown>, 'stor
 
 const SESSIONS_PAGE = 20_000
 const SESSIONS_PAGES = 8
-const POINTS_PAGE = 256
 
 type Unavailable = Outcome<never, 'unavailable'>
 const UNAVAILABLE: Unavailable = fail('unavailable')
@@ -31,13 +30,6 @@ type Told<T> = Omit<T, 'at'> & Readonly<{ at: string | null }>
 function timed<T extends Judged | Extracted>(told: Told<T>): T {
   const at = told.at === null ? Number.NaN : Date.parse(told.at)
   return { ...told, at: Number.isNaN(at) ? null : at } as unknown as T
-}
-
-function namesPoint(point: unknown): boolean {
-  if (typeof point !== 'object' || point === null) return false
-  const { session, position } = point as { session?: unknown; position?: unknown }
-  const named = (value: unknown) => typeof value === 'string' && value !== ''
-  return named(session) && named(position)
 }
 
 /** How the history search reads the log. It asks no access question: its holder has decided. */
@@ -96,7 +88,6 @@ export function createSessionSearchLog(options: SessionSearchLogOptions): Histor
     as: object,
   ): Promise<Outcome<LogPage<T>, 'unavailable'>> {
     const out = await read(input.tenant, input.session, 'session.search-entries', text => ({
-      mode: 'range',
       tenant: text,
       session: input.session,
       after: input.after,
@@ -133,9 +124,14 @@ export function createSessionSearchLog(options: SessionSearchLogOptions): Histor
           limit: SESSIONS_PAGE,
         }))
         if (out === null) return UNAVAILABLE
-        const rows = out['sessions'] as [string, string, boolean][]
-        for (const [session, tail, archived] of rows)
-          sessions.push({ session: session as SessionId, tail: tail as SessionRevision, archived })
+        const rows = out['sessions'] as [
+          SessionId,
+          SessionRevision,
+          boolean,
+          readonly string[] | null,
+        ][]
+        for (const [session, tail, archived, workspaces] of rows)
+          sessions.push({ session, tail, archived, workspaces })
         if (out['more'] !== true) return succeed(sessions)
         after = rows.at(-1)?.[0] ?? null
       }
@@ -144,43 +140,7 @@ export function createSessionSearchLog(options: SessionSearchLogOptions): Histor
     },
 
     judge: input => page<Judged>(input, { kind: 'judged', spec: input.spec }),
-    extract: input => page<Extracted>(input, { kind: 'rows' }),
-
-    async judgeAt(input) {
-      if (!(input.points as readonly unknown[]).every(namesPoint)) return UNAVAILABLE
-      const bySession = new Map<string, number[]>()
-      input.points.forEach((point, at) => {
-        const held = bySession.get(point.session) ?? []
-        held.push(at)
-        bySession.set(point.session, held)
-      })
-      const found: (Judged | null)[] = Array.from<Judged | null>({
-        length: input.points.length,
-      }).fill(null)
-      let anyRead = false
-      for (const [session, ats] of bySession) {
-        for (let from = 0; from < ats.length; from += POINTS_PAGE) {
-          const chunk = ats.slice(from, from + POINTS_PAGE)
-          const out = await read(input.tenant, session, 'session.search-entries', text => ({
-            mode: 'points',
-            tenant: text,
-            points: chunk.map(at => ({
-              session,
-              position: input.points[at]?.position as EntryId,
-            })),
-            as: { kind: 'judged', spec: input.spec },
-          }))
-          if (out === null || out['kind'] !== 'points') return UNAVAILABLE
-          anyRead = true
-          const entries = out['entries'] as (Told<Judged> | null)[]
-          chunk.forEach((at, slot) => {
-            const told = entries[slot]
-            found[at] = told === undefined || told === null ? null : timed(told)
-          })
-        }
-      }
-      return anyRead || input.points.length === 0 ? succeed(found) : UNAVAILABLE
-    },
+    extract: input => page<Extracted>(input, { kind: 'documents' }),
   }
 }
 

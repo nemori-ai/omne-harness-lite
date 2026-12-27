@@ -1,5 +1,6 @@
 import { bootOf } from './files.ts'
 import { createHandles } from './handles.ts'
+import { LAYOUT } from './numbers.ts'
 import {
   candidatesOf,
   coversOf,
@@ -31,7 +32,9 @@ export type StoreOptions = Readonly<{
 /** The synchronous half of the index: one instance lives in one thread. */
 export function createStore(options: StoreOptions) {
   const handles = createHandles(options.readOnly)
-  const context: ReadContext = { ...options, boot: options.boot ?? bootOf(), handles }
+  const rules = `${String(LAYOUT)}.${String(options.extraction)}`
+  const now = { boot: options.boot ?? bootOf(), rules }
+  const context: ReadContext = { ...options, now, handles }
   return {
     state: (tenant: string) => stateOf(context, tenant),
     candidates: (request: StoreCandidateRequest, faults?: CandidateFaults) =>

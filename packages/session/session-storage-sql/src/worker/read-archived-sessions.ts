@@ -5,6 +5,7 @@ import {
   someUnknown,
   standingClauses,
   standingOfRow,
+  titledClause,
   type Clause,
   type StandingQuery,
 } from './list-standing.ts'
@@ -58,9 +59,6 @@ function filters(input: Input, standing: readonly Clause[]): readonly Clause[] {
     ...(input.from === null ? [] : [['a.archived_at >= ?', [input.from]] as const]),
     ...(input.to === null ? [] : [['a.archived_at < ?', [input.to]] as const]),
     ...(input.by === null ? [] : [['a.archived_by = ?', [input.by]] as const]),
-    ...(input.titleContains === null
-      ? []
-      : [["INSTR(COALESCE(l.title, ''), ?) > 0", [input.titleContains]] as const]),
     ...(after === null
       ? []
       : [
@@ -79,14 +77,19 @@ export default handler('session.list-archived', (raw, port) => {
     input.reference === undefined ? null : referenceOf(port, input.tenant, input.reference)
   if (input.reference !== undefined && reference === null) return { reference: 'absent' }
   const { workspace, ...others } = input.filter ?? {}
-  const where = filters(input, standingClauses(input.filter ?? {}, reference, 'l.'))
+  const titled = titledClause(port, input.tenant, input.titleContains, 'l.')
+  const standing = (filter: Input['filter'] = {}) => [
+    ...standingClauses(filter, reference, 'l.'),
+    ...titled,
+  ]
+  const where = filters(input, standing(input.filter))
   const unknown =
     workspace !== undefined &&
     someUnknown(
       port,
       FROM,
       input.tenant,
-      filters({ ...input, after: null }, standingClauses(others, reference, 'l.')),
+      filters({ ...input, after: null }, standing(others)),
       'l.',
     )
   const rows = rowsOf(

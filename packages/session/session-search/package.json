@@ -13,6 +13,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./fold": {
+      "source": "./src/fold.ts",
+      "types": "./dist/fold.d.ts",
+      "import": "./dist/fold.js"
+    },
     "./testing": {
       "source": "./src/testing.ts",
       "types": "./dist/testing.d.ts",

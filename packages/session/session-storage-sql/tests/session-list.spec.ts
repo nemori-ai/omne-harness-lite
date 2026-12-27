@@ -42,7 +42,8 @@ describe('the materials', () => {
     expect(read?.requiresMigrations).toEqual([
       { owner: 'session.directory', id: '004-selected-drb' },
     ])
-    expect(read?.maxRowsRead).toBe(2204)
+    // Two scans of the list, the workspaces of a listing, and the titles a search by title reads.
+    expect(read?.maxRowsRead).toBe(2204 + 20_001)
   })
 })
 

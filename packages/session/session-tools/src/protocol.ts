@@ -25,7 +25,7 @@ const vocabulary = describedAdoption({
 const limits = {
   maxBytes: 65_536,
   maxDepth: 8,
-  maxItems: 64,
+  maxItems: 128,
   maxMembers: 16,
   maxStringLength: 4096,
   maxNumberLength: 32,
@@ -47,6 +47,7 @@ export const SEARCHABLE_KINDS = [
   'message.tool_internal',
   'message.compaction',
 ] as const
+export const SEARCH_PARTS = ['words', 'thinking', 'call'] as const
 export type SessionsArguments =
   | Readonly<{ kind: 'help'; name?: string }>
   | Readonly<{ kind: 'list'; input: SessionsListInput }>
@@ -112,6 +113,8 @@ const PARSERS = {
       from: instant,
       to: instant,
       kinds: z.array(z.enum(SEARCHABLE_KINDS)).min(1).max(6).default([]),
+      parts: z.array(z.enum(SEARCH_PARTS)).min(1).max(3).default([]),
+      workspace: z.string().min(1).max(256).optional(),
       cursor,
       limit: z.int().min(1).max(50).default(PAGE),
     })
@@ -168,6 +171,8 @@ const BUILD: { readonly [N in SessionsCommandName]: (params: Params<N>) => Sessi
       from: params.from ?? null,
       to: params.to ?? null,
       kinds: params.kinds,
+      parts: params.parts,
+      workspace: params.workspace ?? null,
       cursor: params.cursor ?? null,
       limit: params.limit,
     },
@@ -214,7 +219,7 @@ export const sessionsCommands: readonly Command[] = [
     required: [],
     descriptions: {
       archived: 'true lists the archived sessions; false or omitted lists the others.',
-      title: 'Only with archived: keep the sessions whose title contains this text.',
+      title: 'Keep the sessions whose title contains this text.',
       relation: 'Filter by lineage relation: main, child, or handoff.',
       parent: 'Keep only sessions created under this parent session id.',
       attendance: 'Filter by attendance: attended or unattended.',
@@ -236,6 +241,8 @@ export const sessionsCommands: readonly Command[] = [
       from: text,
       to: text,
       kinds: { type: 'array', items: { type: 'string', enum: SEARCHABLE_KINDS }, minItems: 1 },
+      parts: { type: 'array', items: { type: 'string', enum: SEARCH_PARTS }, minItems: 1 },
+      workspace: text,
       cursor: text,
       limit: page,
     },
@@ -250,6 +257,9 @@ export const sessionsCommands: readonly Command[] = [
       from: 'Only messages at or after this instant, as 2026-11-19T08:00:00Z.',
       to: 'Only messages at or before this instant.',
       kinds: 'Which messages; user, assistant, tool and reminder messages when omitted.',
+      parts:
+        'words said, thinking, or the call of a tool with its arguments; all of them when omitted.',
+      workspace: 'Only sessions that have this workspace attached now: its id.',
       cursor: CURSOR,
       limit: LIMIT,
     },
