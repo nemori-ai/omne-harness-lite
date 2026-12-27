@@ -1,6 +1,6 @@
 import type { ActStep, StepRefusal, StepReport } from '@omne-harness/computer-contract'
 import { describe, expect, it } from 'vitest'
-import { barredIn, partOf, triedByPlace, withPlace } from '../src/by-sight.ts'
+import { barredIn, cameOf, partOf, withPlace } from '../src/by-sight.ts'
 import type { Picture } from '../src/eyes.ts'
 
 const click = (on: string | readonly [number, number]): ActStep => ({
@@ -38,12 +38,14 @@ describe('the step that one way was refused for', () => {
   })
 })
 
-it('a place in a picture was tried once a step for it was asked, and not where it never came to it', () => {
-  expect(triedByPlace([click('a'), click([1, 2])], [SENT, SENT])).toBe(true)
-  expect(triedByPlace([click('a'), click([1, 2])], [no('unfit'), NOT_DONE])).toBe(false)
-  expect(triedByPlace([click('a'), press], [SENT, SENT])).toBe(false)
-  const drag: ActStep = { do: 'drag', from: 'a', to: [1, 2] }
-  expect(triedByPlace([drag], [SENT])).toBe(true)
+it('what came of the steps is told by the refusal first, and then by a place that it came to', () => {
+  const both = [click('a'), click([1, 2])]
+  expect(cameOf(both, [SENT, SENT])).toBe('by-place')
+  expect(cameOf(both, [no('unfit'), NOT_DONE])).toBe('refused-one-way')
+  expect(cameOf(both, [no('secret'), NOT_DONE])).toBe('neither')
+  expect(cameOf([click([1, 2]), click('a')], [SENT, no('unfit')])).toBe('refused-one-way')
+  expect(cameOf([click('a'), press], [SENT, SENT])).toBe('neither')
+  expect(cameOf([{ do: 'drag', from: 'a', to: [1, 2] }], [SENT])).toBe('by-place')
 })
 
 describe('a part of a picture', () => {

@@ -34,7 +34,8 @@ import {
 import type { DesktopAccount } from './account.ts'
 import type { Call, Somewhere } from './acting.ts'
 import type { Heard } from './sides.ts'
-import { barredIn, partOf, triedByPlace, withPlace } from './by-sight.ts'
+import { barredIn, cameOf, partOf, withPlace } from './by-sight.ts'
+import { asksPerson, isBarredAfter } from './sight-first.ts'
 import { Rested, type Difference, type Sight } from './changes.ts'
 import type { DesktopEyes, Look, Picture, PictureKept, SeenWindow } from './eyes.ts'
 import type { DesktopHands, HandSpot } from './hands.ts'
@@ -129,7 +130,7 @@ type Held = Of & {
   stops: number
   turn: number
   picture?: Picture
-  isBarred?: boolean
+  isBarred: boolean
 }
 type ActInput = Readonly<{
   allowed: Allowed
@@ -449,8 +450,7 @@ export class Desktop {
     isKept: boolean,
   ): Promise<Pick<ActReport, 'steps' | 'frame'>> {
     const barred = barredIn(steps, reports)
-    const isOld = held.isBarred === true && !triedByPlace(steps, reports)
-    held.isBarred = barred !== undefined || isOld
+    held.isBarred = isBarredAfter(held.isBarred, cameOf(steps, reports))
     const box = isKept ? undefined : await this.boxOf(held, barred?.on ?? null)
     if (!look && box === undefined) return { steps: reports, frame: null }
     const answer = await this.frame(held, null, this.policy.frameLongSide)
@@ -598,9 +598,9 @@ export class Desktop {
   private notGiven(held: Held, scope: string): Refused | undefined {
     const none = this.keeper.holdFor(held.key, scope)
     if (none !== undefined) return refused(NOT_ACTED[none])
-    if (held.isBarred !== true) return undefined
-    held.isBarred = false
-    return refused({ why: 'not-tried-by-sight' })
+    const { goes, isBarred } = asksPerson(held.isBarred)
+    held.isBarred = isBarred
+    return goes ? undefined : refused({ why: 'not-tried-by-sight' })
   }
   async takeBack(
     tenant: string,
@@ -733,6 +733,7 @@ export class Desktop {
       look: 0,
       stops: -1,
       turn: -1,
+      isBarred: false,
     }
     mine.set(held.ref, held)
     this.keeper.tells()

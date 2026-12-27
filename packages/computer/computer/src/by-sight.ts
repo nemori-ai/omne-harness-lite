@@ -6,6 +6,7 @@ import {
   type StepReport,
 } from '@omne-harness/computer-contract'
 import type { Picture } from './eyes.ts'
+import type { Came } from './sight-first.ts'
 
 /** They say that one way is not open, and nothing of the others. That an element is greyed out is what its application says
  * of it, and one that draws its own may say so of all of them. */
@@ -24,11 +25,16 @@ export function barredIn(
 }
 
 /** Whether something was done by its place in a picture, whatever came of it. */
-export const triedByPlace = (steps: readonly ActStep[], reports: readonly StepReport[]): boolean =>
+const triedByPlace = (steps: readonly ActStep[], reports: readonly StepReport[]): boolean =>
   steps.some(
     (step, at) =>
       reports[at]!.end !== 'not-done' && spotsOf(step).some(spot => typeof spot !== 'string'),
   )
+
+export function cameOf(steps: readonly ActStep[], reports: readonly StepReport[]): Came {
+  if (barredIn(steps, reports) !== undefined) return 'refused-one-way'
+  return triedByPlace(steps, reports) ? 'by-place' : 'neither'
+}
 
 /** A part of a picture, in points of the window; undefined where it goes over the edge. */
 export function partOf(
