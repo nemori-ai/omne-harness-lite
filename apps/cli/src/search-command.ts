@@ -71,6 +71,10 @@ function refused(
   )
 }
 
+type Stated<T> = { [K in keyof T]?: Exclude<T[K], undefined> }
+const stated = <T extends object>(given: T): Stated<T> =>
+  Object.fromEntries(Object.entries(given).filter(([, value]) => value !== undefined)) as Stated<T>
+
 function queryOf(values: Option): Query | undefined {
   const content = contentOf(values)
   const from = instantOption(values, '--since')
@@ -89,11 +93,13 @@ function queryOf(values: Option): Query | undefined {
     to,
     archived: ARCHIVED[archived as keyof typeof ARCHIVED],
     modelReadable: values.has('--any-visibility') ? 'any' : 'only',
-    ...(kinds === undefined ? {} : { kinds: kinds.map(kind => KINDS[kind]!) }),
-    ...(parts === undefined ? {} : { parts: parts as readonly Part[] }),
-    ...(workspace === undefined ? {} : { workspace }),
-    ...(sessions === undefined ? {} : { sessions }),
-    ...(limit === undefined ? {} : { limit: Number(limit) }),
+    ...stated({
+      kinds: kinds?.map(kind => KINDS[kind]!),
+      parts: parts as readonly Part[] | undefined,
+      workspace,
+      sessions,
+      limit: limit === undefined ? undefined : Number(limit),
+    }),
   }
 }
 
@@ -177,6 +183,15 @@ async function read(
   return { hits, last, stopped: null, pages: maxPages }
 }
 
+function notesOf({ incomplete, unplaced, next }: Page): readonly string[] {
+  const notes: string[] = []
+  if (incomplete !== null) notes.push(`not through: ${renderIncomplete(incomplete)}`)
+  if (unplaced !== undefined)
+    notes.push(`${String(unplaced)} sessions not searched: their workspace is not known`)
+  if (next !== null) notes.push(`more with --cursor ${next}`)
+  return notes
+}
+
 function statusOf(reading: Reading, output: CliOutput): ExitCode {
   const { last, stopped } = reading
   if (stopped !== null) {
@@ -188,13 +203,7 @@ function statusOf(reading: Reading, output: CliOutput): ExitCode {
     output.stderr(`omne ${name}: page ${String(reading.pages)} was ${detail}\n`)
     return exitCodeOf(stopped)
   }
-  if (last?.incomplete != null)
-    output.stderr(`omne ${name}: not through: ${renderIncomplete(last.incomplete)}\n`)
-  if (last?.unplaced !== undefined)
-    output.stderr(
-      `omne ${name}: ${String(last.unplaced)} sessions not searched: their workspace is not known\n`,
-    )
-  if (last?.next != null) output.stderr(`omne ${name}: more with --cursor ${last.next}\n`)
+  for (const note of last === null ? [] : notesOf(last)) output.stderr(`omne ${name}: ${note}\n`)
   return 0
 }
 
@@ -234,7 +243,7 @@ function shownOf(reading: Reading, json: boolean, request: unknown): string {
     next: last?.next ?? null,
     complete: through,
     incomplete: last?.incomplete ?? null,
-    ...(last?.unplaced === undefined ? {} : { unplaced: last.unplaced }),
+    unplaced: last?.unplaced,
   }
   const answered = answeredOf(stopped)
   const said =

@@ -31,23 +31,30 @@ export type SearchFailure = 'unavailable' | 'index-broken' | 'cursor-stale'
 
 type Scope = Pick<Run, 'inScope' | 'only'> & Pick<SearchPage, 'unplaced'>
 
+type Placed = Readonly<{ placed: readonly LoggedSession[]; unplaced: number }>
+
+function placedIn(workspace: string | null, asked: readonly LoggedSession[]): Placed {
+  if (workspace === null) return { placed: asked, unplaced: 0 }
+  return {
+    placed: asked.filter(item => item.workspaces?.includes(workspace) === true),
+    unplaced: asked.filter(item => item.workspaces === null).length,
+  }
+}
+
 function scopeOf(query: CompiledQuery, sessions: readonly LoggedSession[]): Scope {
   const named = query.scope.kind === 'sessions' ? new Set(query.scope.sessions) : null
   const { archived, workspace } = query
   if (named === null && archived === 'all' && workspace === null)
     return { inScope: () => true, only: null, unplaced: 0 }
-  const asked = sessions.filter(
-    item =>
-      (named === null || named.has(item.session)) &&
-      (archived === 'all' || item.archived === (archived === 'archived')),
-  )
-  const placed =
-    workspace === null ? asked : asked.filter(item => item.workspaces?.includes(workspace) === true)
+  const asked = sessions
+    .filter(item => named === null || named.has(item.session))
+    .filter(item => archived === 'all' || item.archived === (archived === 'archived'))
+  const { placed, unplaced } = placedIn(workspace, asked)
   const within = new Set(placed.map(item => item.session))
   return {
     inScope: session => within.has(session),
     only: within.size <= query.spec.limits.maxScopeSessions ? [...within] : null,
-    unplaced: workspace === null ? 0 : asked.filter(item => item.workspaces === null).length,
+    unplaced,
   }
 }
 

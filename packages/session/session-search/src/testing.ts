@@ -103,6 +103,13 @@ export type MemoryLog = Readonly<{
 const sizeOf = (entry: HistoryEntry): number => JSON.stringify(entry.payload).length
 const revisionOf = (value: bigint): SessionRevision => String(value) as SessionRevision
 
+function scans(query: CompiledQuery, session: SessionId, log: Logged): boolean {
+  const { scope, archived, workspace } = query
+  if (scope.kind === 'sessions' && !scope.sessions.includes(session)) return false
+  if (archived !== 'all' && log.archived !== (archived === 'archived')) return false
+  return workspace === null || log.workspaces?.includes(workspace) === true
+}
+
 export function createMemoryLog(): MemoryLog {
   const logs = new Map<SessionId, Logged>()
   const faults = { sessions: false, entries: false, stamps: false }
@@ -214,13 +221,10 @@ export function createMemoryLog(): MemoryLog {
     sessions: () => [...logs.keys()],
     tail: session => revisionOf(BigInt(logs.get(session)?.commits.length ?? 0)),
     scan(query) {
-      const named = query.scope.kind === 'sessions' ? query.scope.sessions : null
       const judge = judgeWith(query)
       const keys: string[] = []
       for (const [session, log] of logs) {
-        if (named !== null && !named.includes(session)) continue
-        if (query.archived !== 'all' && log.archived !== (query.archived === 'archived')) continue
-        if (query.workspace !== null && log.workspaces?.includes(query.workspace) !== true) continue
+        if (!scans(query, session, log)) continue
         let when = 0
         for (const commit of log.commits)
           for (const entry of commit.entries) {
