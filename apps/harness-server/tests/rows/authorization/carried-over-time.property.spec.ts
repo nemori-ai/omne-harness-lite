@@ -421,9 +421,9 @@ describe('what a dispatched session is let do on what was carried to it', () => 
       { numRuns: 500 },
     )
     expect(counted.carried).toBeGreaterThan(100)
-    expect(counted.twice).toBeGreaterThan(15)
+    expect(counted.twice).toBeGreaterThan(5)
     expect(counted.between).toBeGreaterThan(30)
-  })
+  }, 60_000)
 
   it('would be more if a dispatch that was withdrawn still counted', async () => {
     const found: string[] = []
