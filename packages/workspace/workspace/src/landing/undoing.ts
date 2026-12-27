@@ -105,7 +105,6 @@ async function filesMoved({ checkpoints, work }: Undoing): Promise<ReadonlySet<R
   return paths
 }
 
-/** Files it had made that were gone from their place before anything was taken out. Under which other name they are now is not guessed. */
 async function notThere(
   { store }: Pick<LandingDeps, 'store'>,
   { checkpoints, line, ask, of }: Undoing,

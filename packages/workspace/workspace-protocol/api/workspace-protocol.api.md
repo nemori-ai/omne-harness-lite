@@ -942,6 +942,10 @@ export declare const copyOperations: {
                             };
                         };
                         readonly kind: "out";
+                        readonly notThere?: {
+                            readonly count: number;
+                            readonly first: readonly string[];
+                        };
                         readonly untilMs: number | null;
                     } | {
                         readonly kind: "going";
@@ -1161,6 +1165,10 @@ export declare const copyOperations: {
                             };
                         };
                         readonly kind: "out";
+                        readonly notThere?: {
+                            readonly count: number;
+                            readonly first: readonly string[];
+                        };
                         readonly untilMs: number | null;
                     } | {
                         readonly kind: "going";
@@ -1425,6 +1433,10 @@ export declare const copyOperations: {
                             };
                         };
                         readonly kind: "out";
+                        readonly notThere?: {
+                            readonly count: number;
+                            readonly first: readonly string[];
+                        };
                         readonly untilMs: number | null;
                     } | {
                         readonly kind: "going";
@@ -1644,6 +1656,10 @@ export declare const copyOperations: {
                             };
                         };
                         readonly kind: "out";
+                        readonly notThere?: {
+                            readonly count: number;
+                            readonly first: readonly string[];
+                        };
                         readonly untilMs: number | null;
                     } | {
                         readonly kind: "going";
@@ -8697,6 +8713,27 @@ declare const landingStanding: {
                     };
                     readonly optional: true;
                 };
+                readonly notThere: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly count: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly first: {
+                                rule: {
+                                    readonly kind: 'array';
+                                    readonly item: {
+                                        readonly kind: 'string';
+                                    };
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                };
             };
         },
         {
@@ -10127,6 +10164,27 @@ export declare const landing: {
                                                                 };
                                                             }
                                                         ];
+                                                    };
+                                                };
+                                            };
+                                        };
+                                        readonly optional: true;
+                                    };
+                                    readonly notThere: {
+                                        readonly rule: {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly count: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                                readonly first: {
+                                                    rule: {
+                                                        readonly kind: 'array';
+                                                        readonly item: {
+                                                            readonly kind: 'string';
+                                                        };
                                                     };
                                                 };
                                             };
@@ -11673,6 +11731,27 @@ export declare const landing: {
                                         };
                                         readonly optional: true;
                                     };
+                                    readonly notThere: {
+                                        readonly rule: {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly count: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                                readonly first: {
+                                                    rule: {
+                                                        readonly kind: 'array';
+                                                        readonly item: {
+                                                            readonly kind: 'string';
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                        };
+                                        readonly optional: true;
+                                    };
                                 };
                             },
                             {
@@ -13193,6 +13272,27 @@ export declare const landingRead: {
                                                                             };
                                                                         }
                                                                     ];
+                                                                };
+                                                            };
+                                                        };
+                                                    };
+                                                    readonly optional: true;
+                                                };
+                                                readonly notThere: {
+                                                    readonly rule: {
+                                                        readonly kind: 'object';
+                                                        readonly fields: {
+                                                            readonly count: {
+                                                                rule: {
+                                                                    readonly kind: 'count';
+                                                                };
+                                                            };
+                                                            readonly first: {
+                                                                rule: {
+                                                                    readonly kind: 'array';
+                                                                    readonly item: {
+                                                                        readonly kind: 'string';
+                                                                    };
                                                                 };
                                                             };
                                                         };
@@ -14739,6 +14839,27 @@ export declare const landingRead: {
                                                     };
                                                     readonly optional: true;
                                                 };
+                                                readonly notThere: {
+                                                    readonly rule: {
+                                                        readonly kind: 'object';
+                                                        readonly fields: {
+                                                            readonly count: {
+                                                                rule: {
+                                                                    readonly kind: 'count';
+                                                                };
+                                                            };
+                                                            readonly first: {
+                                                                rule: {
+                                                                    readonly kind: 'array';
+                                                                    readonly item: {
+                                                                        readonly kind: 'string';
+                                                                    };
+                                                                };
+                                                            };
+                                                        };
+                                                    };
+                                                    readonly optional: true;
+                                                };
                                             };
                                         },
                                         {
@@ -15775,6 +15896,10 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
                 };
             };
             readonly kind: "out";
+            readonly notThere?: {
+                readonly count: number;
+                readonly first: readonly string[];
+            };
             readonly untilMs: number | null;
         } | {
             readonly kind: "going";
@@ -15994,6 +16119,10 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
                 };
             };
             readonly kind: "out";
+            readonly notThere?: {
+                readonly count: number;
+                readonly first: readonly string[];
+            };
             readonly untilMs: number | null;
         } | {
             readonly kind: "going";
@@ -16202,6 +16331,10 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
             };
         };
         readonly kind: "out";
+        readonly notThere?: {
+            readonly count: number;
+            readonly first: readonly string[];
+        };
         readonly untilMs: number | null;
     } | {
         readonly kind: "going";
@@ -16248,6 +16381,7 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
         })[];
     };
     entangle: (landing: string, knot: Omit<Entangled, 'kind' | 'toward'>) => undefined;
+    renamedSince: (landing: string, ...paths: readonly string[]) => undefined;
     settle(): void;
     stand: (id: string, standing: WorkspaceLandingStandingBody) => void;
     calls: CopyCalls;
@@ -18433,6 +18567,10 @@ export declare const workspaceProtocol: {
                                 };
                             };
                             readonly kind: "out";
+                            readonly notThere?: {
+                                readonly count: number;
+                                readonly first: readonly string[];
+                            };
                             readonly untilMs: number | null;
                         } | {
                             readonly kind: "going";
@@ -18652,6 +18790,10 @@ export declare const workspaceProtocol: {
                                 };
                             };
                             readonly kind: "out";
+                            readonly notThere?: {
+                                readonly count: number;
+                                readonly first: readonly string[];
+                            };
                             readonly untilMs: number | null;
                         } | {
                             readonly kind: "going";
@@ -18921,6 +19063,10 @@ export declare const workspaceProtocol: {
                                 };
                             };
                             readonly kind: "out";
+                            readonly notThere?: {
+                                readonly count: number;
+                                readonly first: readonly string[];
+                            };
                             readonly untilMs: number | null;
                         } | {
                             readonly kind: "going";
@@ -19140,6 +19286,10 @@ export declare const workspaceProtocol: {
                                 };
                             };
                             readonly kind: "out";
+                            readonly notThere?: {
+                                readonly count: number;
+                                readonly first: readonly string[];
+                            };
                             readonly untilMs: number | null;
                         } | {
                             readonly kind: "going";

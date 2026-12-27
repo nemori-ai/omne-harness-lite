@@ -118,7 +118,6 @@ export type Taking = Readonly<{
   brought: Brought | null
 }>
 
-/** What an attempt took so far, by the clock: `turnAtMs` is when it had the place first. */
 export type LandingSpent = Readonly<{
   turnAtMs: number | null
   takingInMs: number

@@ -413,7 +413,6 @@ function commitsOf(world: World, moves: 'at-once' | 'held') {
     /** What came later hangs together with this one, so that its next move ends with somebody who sorts it out. */
     entangle: (landing: string, knot: Omit<Entangled, 'kind' | 'toward'>) =>
       void hanging.set(landing, knot),
-    /** Files it made that a person gave other names since: its next undoing leaves them, and says so. */
     renamedSince: (landing: string, ...paths: readonly string[]) => void away.set(landing, paths),
     settle() {
       for (const [id, end] of going) stand(id, end)

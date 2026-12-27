@@ -21,7 +21,6 @@ export type ScheduleSessionDefaults = Readonly<{
     /** The DRB the session of the caller selects, in place of a workspace. */
     drbRef?: string
     emptied?: true
-    /** One of what that DRB holds is a copy, which goes with the work it was made for. */
     holdsCopy?: true
   }> | null
 }>
