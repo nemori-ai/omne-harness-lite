@@ -1,9 +1,14 @@
 import type { ConventionHere, ConventionsHere } from '@omne-harness/workspace-contract'
 
 export type ConventionsOf = Readonly<{ workspace: string; here: ConventionsHere }>
-export type ToldBounds = Readonly<{ directories: number; bytes: number }>
+export type ToldBounds = Readonly<{ directories: number; bytes: number; letters: number }>
 
-export const CONVENTIONS_TOLD: ToldBounds = Object.freeze({ directories: 50, bytes: 8_000 })
+/** `letters`: of one path, and of why a file could not be read. */
+export const CONVENTIONS_TOLD: ToldBounds = Object.freeze({
+  directories: 50,
+  bytes: 8_000,
+  letters: 300,
+})
 
 type ToldConvention = Readonly<{ name: string }> &
   (
@@ -13,7 +18,7 @@ type ToldConvention = Readonly<{ name: string }> &
     | Readonly<{ state: 'not-readable'; reason: string }>
   )
 type In = Readonly<{ workspace?: string }>
-type ToldDirectory = In & Readonly<{ path: string; convention: string; isMissing?: true }>
+type ToldDirectory = In & Readonly<{ path: string; convention: string }>
 type ToldUnread = In & Readonly<{ file: string; reason: string }>
 
 export type ConventionsTold = Readonly<{
@@ -60,10 +65,10 @@ function toldConvention({ standing, stocked }: ConventionHere, named: NamedHere)
   }
 }
 
-const isMissing = ({ standing }: ConventionHere): boolean =>
-  'isThere' in standing && !standing.isThere
+const cut = (text: string, most: number): string =>
+  text.length <= most ? text : `${text.slice(0, most - 1)}…`
 
-/** What an agent is told of the directories declared so where it works; null when none is. */
+/** What an agent is told of the directories declared so where it works; null when none is. Those that are not there, or have too long a path, are only counted. */
 export function conventionsTold(
   instances: readonly ConventionsOf[],
   named: NamedHere,
@@ -73,11 +78,13 @@ export function conventionsTold(
   const unread = instances.flatMap(({ workspace, here: { declared } }) => {
     if (declared.kind === 'read') return []
     const reason = declared.kind === 'unreadable' ? declared.reason : declared.refused
-    return [{ ...inside(workspace), file: declared.file, reason }]
+    return [{ ...inside(workspace), file: declared.file, reason: cut(reason, bounds.letters) }]
   })
   const declared = instances.flatMap(({ workspace, here }) =>
     here.declared.kind === 'read'
-      ? here.declared.directories.map(each => ({ workspace, each }))
+      ? here.declared.directories
+          .filter(({ isThere, path }) => isThere && path.length <= bounds.letters)
+          .map(each => ({ workspace, each }))
       : [],
   )
   const total = instances.reduce(
@@ -98,7 +105,6 @@ export function conventionsTold(
         ...inside(workspace),
         path: each.path,
         convention: each.standing.convention,
-        ...(isMissing(each) ? { isMissing: true } : {}),
       })),
       conventions: [...conventions.values()],
       ...(total > count

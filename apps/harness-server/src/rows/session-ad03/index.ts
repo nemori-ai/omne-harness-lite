@@ -33,6 +33,7 @@ import {
   SessionWorkingDirectory,
   sessionWorkingDirectoryKey,
 } from './working-directory.ts'
+import { pinnedDirectory } from '../../entry/tool-requests.ts'
 import { sessionReadingOf } from './session-reading.ts'
 import { instancesOf } from '../session-others-changed/ports.ts'
 import { mountStepInstances } from '../workspace/step-instances.ts'
@@ -135,7 +136,11 @@ const plugin: Plugin.Object = {
       const work = await reading.workOf(tenant, session)
       const at = work === null ? null : await reading.directoryOf(tenant, work)
       if (at === null) return null
-      return { principal: await reading.asSession(tenant, session), instances: instancesOf(at) }
+      const placed = pinnedDirectory(at)
+      const directory =
+        'ok' in placed && placed.ok.kind === 'pinned' ? placed.ok.directory : undefined
+      const principal = await reading.asSession(tenant, session)
+      return { principal, instances: instancesOf(at), directory }
     })
     ctx.inject([sessionMentionSourcesKey], child => {
       child.sessionMentionSources.workFor(mentionHost(child))

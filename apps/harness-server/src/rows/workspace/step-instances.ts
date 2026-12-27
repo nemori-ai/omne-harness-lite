@@ -1,10 +1,16 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { SessionId } from '@omne-harness/session-contract'
+import type { ToolCallDirectory } from '@omne-harness/tool-contract'
 
 export type StepInstance = Readonly<{ workspace: string; instance: string; name: string }>
 /** Where a session works at the step that begins, and as whom. */
-export type StepInstances = Readonly<{ principal: unknown; instances: readonly StepInstance[] }>
+export type StepInstances = Readonly<{
+  principal: unknown
+  instances: readonly StepInstance[]
+  /** What a tool call made now would be pinned to. */
+  directory: ToolCallDirectory | undefined
+}>
 
 type Holder = {
   /** Mounted by whoever works that directory out. Null: it cannot be told now. */

@@ -35,7 +35,13 @@ const at = (
   path: string,
   standing: ConventionHere['standing'] = inEffect(),
   stocked: ConventionHere['stocked'] = null,
-): ConventionHere => ({ path: relativePath(path)!, writtenIn: 'shared', standing, stocked })
+): ConventionHere => ({
+  path: relativePath(path)!,
+  isThere: !('isThere' in standing) || standing.isThere,
+  writtenIn: 'shared',
+  standing,
+  stocked,
+})
 const here = (directories: readonly ConventionHere[], total = directories.length) =>
   ({
     kind: 'read',
@@ -89,8 +95,8 @@ describe('what an agent is told of the conventions where it works', () => {
     })
   })
 
-  it('names the plugin that knows it when it only has to be installed, and a directory that is gone', () => {
-    const standing = { kind: 'not-installed', convention: VAULT, isThere: false } as const
+  it('names the plugin that knows it when it only has to be installed', () => {
+    const standing = { kind: 'not-installed', convention: VAULT, isThere: true } as const
     const stocked = {
       plugin: 'obsidian-vault',
       version: 'sha256:0',
@@ -99,9 +105,26 @@ describe('what an agent is told of the conventions where it works', () => {
       standing: 'absent',
     } as const
     expect(conventionsTold(one(at('docs', standing, stocked)), ALL)).toMatchObject({
-      directories: [{ path: 'docs', isMissing: true }],
+      directories: [{ path: 'docs' }],
       conventions: [{ plugin: 'obsidian-vault' }],
     })
+  })
+
+  it('only counts a directory that is gone and one with a path too long to be told', () => {
+    const gone = at('docs', { kind: 'not-installed', convention: VAULT, isThere: false })
+    const told = conventionsTold(one(gone, at('y'.repeat(7_000)), at('wiki')), ALL)
+    expect(told?.directories).toEqual([{ path: 'wiki', convention: VAULT }])
+    expect(told?.more).toEqual({ directories: 2, writtenIn: '.omne/workspace.json' })
+  })
+
+  it('cuts why a file could not be read, which may repeat what it says', () => {
+    const file = relativePath('.omne/workspace.json')!
+    const declared = { kind: 'unreadable', file, reason: 'z'.repeat(50_000) } as const
+    const told = conventionsTold(
+      [{ workspace: 'shop', here: { kind: 'read', declared, proposed: [] } }],
+      ALL,
+    )
+    expect(JSON.stringify(told).length).toBeLessThan(1_000)
   })
 
   it('says of which workspace each is once there are several, and of one it cannot read, why', () => {

@@ -24,6 +24,7 @@ const DECLARED: ConventionsHere = {
     directories: [
       {
         path: relativePath('docs')!,
+        isThere: true,
         writtenIn: 'shared',
         standing: { kind: 'not-installed', convention: conventionName('vault')!, isThere: true },
         stocked: null,
@@ -46,8 +47,10 @@ function blockOf(
         return read
       },
     }),
-    attached: async () => (instances === null ? null : { principal: 'session', instances }),
+    attached: async () =>
+      instances === null ? null : { principal: 'session', instances, directory: undefined },
     named: () => ({ skill: () => true, tool: () => true }),
+    inTime: async (_tenant, work) => work,
   })
   return { read: () => block.read(at, {} as never), asked }
 }
