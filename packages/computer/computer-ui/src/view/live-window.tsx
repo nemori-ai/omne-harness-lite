@@ -109,7 +109,6 @@ const DOES: Readonly<Record<string, string>> = {
   drag: '拖动',
   window: '摆放',
 }
-/** A title may be a whole sentence; what is written at a point of the picture may not. */
 const NAME_ROOM = 12
 const shortly = (name: string): string => {
   const all = Array.from(name)
@@ -175,7 +174,6 @@ export function LiveWindow({
   client: ComputerClient
   tenant: TenantId
   view: ComputerWindowView
-  /** What the agent at this window goes by, where it is not the one of the session looked at. */
   agent: string | null
   allLocked: boolean
   onTurned: (turn: WindowTurn, answer: Answer) => void

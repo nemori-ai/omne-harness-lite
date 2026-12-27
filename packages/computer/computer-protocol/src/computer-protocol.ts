@@ -55,7 +55,6 @@ const windowView = object({
   app: { rule: object({ run: { rule: text }, name: { rule: string }, locked: { rule: boolean } }) },
   title: { rule: string },
   session,
-  /** What the session that has it goes by, where another one sent it out. */
   agent: { rule: text, optional: true, since: 4 },
   busy: { rule: boolean },
   hold: { rule: hold },

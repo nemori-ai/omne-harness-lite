@@ -41,7 +41,6 @@ const text = z.string().min(1).max(TEXT_CEILING)
 const callSchema = z.string().min(1).max(400)
 
 export const ALLOW_CEILING = 16
-/** A permission meant by a call that comes under it: which gate that is, and for what, is told from the call. */
 export const permittedCallSchema = z
   .strictObject({
     tool: z.string().min(1).max(200),

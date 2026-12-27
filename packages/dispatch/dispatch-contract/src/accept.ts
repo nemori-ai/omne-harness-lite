@@ -46,7 +46,6 @@ export type AcceptFacts = Readonly<{
   /** The loop the request names, as Agent judges it against the target definition now; `none`: it names none. */
   loop: 'none' | 'fits' | 'unfit'
   model: 'none' | 'fits' | 'unfit'
-  /** Whether the dispatcher itself may do now, unasked, all that the request lets its session do. */
   allow: 'none' | 'fits' | 'unfit'
   place: 'usable' | 'unusable'
   isolation: 'none' | 'ready' | IsolationRefusal

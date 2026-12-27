@@ -62,7 +62,10 @@ it(
       expect(named.allow).toMatchObject([{ target: 'key.notes' }])
       const both = await did(named.session)
       expect(both.join('\n'), 'what was named').toContain('Lisbon')
-      expect(both.filter(each => NOBODY.test(each)), 'what was not').toHaveLength(1)
+      expect(
+        both.filter(each => NOBODY.test(each)),
+        'what was not',
+      ).toHaveLength(1)
       expect(await tree.cards({ sessionRef: named.session })).toEqual([])
 
       const held = await registry.delivered(named.id)

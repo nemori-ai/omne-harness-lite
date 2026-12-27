@@ -55,7 +55,6 @@ export interface DesktopPeople {
   returnAfterMs(tenant: TenantId): Promise<number | null>
 }
 
-/** The one asked about, or one it sent out with what that goes by; null where it was given nothing. */
 export type WindowPlace = Readonly<{ session: string; title?: string | null }>
 /** Which session has a window; `elsewhere` any other than those. */
 export type WindowPlaces =

@@ -119,7 +119,6 @@ export type CurrentPermissionSource = Readonly<{
 }>
 export type ToolPermissionContext = ToolPermissionAction &
   Readonly<{ inquiry: SessionInquiryView | null }>
-/** What the session that dispatched this one is released by now, at the same gate and target; null where nothing carries. */
 export type DispatcherGrant = (
   input: ToolPermissionAction,
   request: PermissionBasisRequest,
@@ -414,7 +413,6 @@ function releaseDecision(decided: ReleaseDecision, found: Found): ToolPermission
   }
 }
 
-/** The action waits for a person, or is refused for want of one: what the session was let carry may still release it. */
 const wantsAPerson = (decision: ToolPermissionDecision): boolean =>
   decision.kind === 'ask' ||
   (decision.kind === 'deny' && ['inquiry-policy', 'nobody-to-ask'].includes(decision.reason))

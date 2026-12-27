@@ -36,7 +36,6 @@ export type Exposure = Readonly<{
   msInFront: Readonly<Record<string, number>>
   theirWindows: number
   windowsMoved: number
-  /** Each display of theirs that was not where it was at first, where it was then, and how long after the start. */
   displaysMoved: readonly string[]
 }>
 
