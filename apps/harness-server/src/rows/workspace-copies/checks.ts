@@ -24,14 +24,14 @@ const run = (key: string, script: string, intent: string, wanted: CheckWanted): 
   withinMs: wanted.timeoutMs,
 })
 
-const VISIBLE = /[^\p{C}\p{Z}]/u
-/** The last line with anything in it, for whoever is told in one line what it came to. */
-function lastLine(said: string | null): string | null {
-  const line = (said ?? '')
-    .split('\n')
-    .findLast(each => VISIBLE.test(each))
-    ?.trim()
-  return line === undefined ? null : [...line].slice(0, BRIEF_KEPT).join('')
+const SAYS = /[\p{L}\p{N}]/u
+const COUNTS_FAILURES =
+  /(?<![\p{N}.])[1-9]\d*\s+(?:\p{L}+\s+)?(?:fail(?:ed|ing|ures?)?|errors?)(?!\p{L})|(?<!\p{L})(?:fail(?:ed|ures?)?|errors?)\s*[:=]?\s*[1-9]\d*(?![\p{N}.])/iu
+/** For whoever is told in one line what it came to: how many failed, where the program counts them, or the last line with a word in it. */
+function shortOf(said: string | null): string | null {
+  const lines = (said ?? '').split('\n').filter(each => SAYS.test(each))
+  const line = lines.findLast(each => COUNTS_FAILURES.test(each)) ?? lines.at(-1)
+  return line === undefined ? null : [...line.trim()].slice(0, BRIEF_KEPT).join('')
 }
 
 function printed({ text, data }: Ran): Readonly<{ code: number | null; said: string | null }> {
@@ -57,7 +57,7 @@ function endOf(end: MemberActEnd, timeoutMs: number): CommandEnd {
       if (end.withdrawn === true)
         return { kind: 'none', word: 'timed-out', about: String(timeoutMs / 1_000) }
       const { code, said } = printed(end)
-      if (code !== null) return { kind: 'exit', code, brief: end.brief ?? lastLine(said), said }
+      if (code !== null) return { kind: 'exit', code, brief: end.brief ?? shortOf(said), said }
       return { kind: 'none', word: 'not-run-to-its-end', about: said ?? '' }
     }
   }

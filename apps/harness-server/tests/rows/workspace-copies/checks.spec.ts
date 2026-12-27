@@ -111,3 +111,17 @@ it.each(NOT_CHECKED)('a check that %s tells nothing of the work', (_, acted, rea
     isPrepared: false,
   })
 })
+
+it.each([
+  [['✔ a', '✖ b', 'ℹ tests 7', 'ℹ fail 6', "  code: 'ERR',", '  operator: 6', '}'], 'ℹ fail 6'],
+  [['Tests  2 failed | 376 passed (380)', 'Duration  1.2s'], 'Tests  2 failed | 376 passed (380)'],
+  [['=== 1 failed, 3 passed in 0.12s ==='], '=== 1 failed, 3 passed in 0.12s ==='],
+  [['Found 3 errors in 2 files.', ''], 'Found 3 errors in 2 files.'],
+  [['0 failed', 'coverage is too low', '})'], 'coverage is too low'],
+  [['{', '}'], null],
+])('the short result of %j is a line that says something', (lines, brief) => {
+  const data = { exit_code: 1, stdout: lines.join('\n'), stderr: '' }
+  expect(goOnWithCheck(wanted, [did('check', ended(1, { data }))])).toMatchObject({
+    end: { kind: 'failed', brief },
+  })
+})

@@ -78,12 +78,14 @@ export type Ready = Readonly<{
 const whose = ({ own }: Ready, line: LineOfWork) =>
   line === own ? 'yours' : `dispatched by you, in session ${line}`
 
-function standsText({ copy, left, landed, putOff }: CopyStands): string {
+function standsText({ own }: Ready, { copy, left, landed, putOff }: CopyStands): string {
   if (putOff !== null) return `put off: ${putOff}`
   const { state, why } = copy
   if (state.kind === 'closed') return `closed: ${whyText(why ?? { kind: 'discarded' })}`
   const isKept = why !== null && state.kind !== 'landing'
-  if (isKept) return `${state.kind === 'rework' ? 'sent back' : 'not landed'}: ${whyText(why)}`
+  const sentBack =
+    copy.line === own ? 'sent back to you' : 'sent back to its session, which is putting it right'
+  if (isKept) return `${state.kind === 'rework' ? sentBack : 'not landed'}: ${whyText(why)}`
   if (state.kind !== 'open') return stageText(state.kind)
   if ('unread' in left) return `cannot be read: ${reasonText(left.unread)}`
   if (left.count > 0) return 'being worked in'
@@ -134,7 +136,7 @@ export async function status(ready: Ready): Promise<CopiesAnswer> {
       of: whose(ready, each.copy.line),
       directory: each.copy.directory,
       source: each.sourceAt,
-      stands: standsText(each),
+      stands: standsText(ready, each),
       ...('count' in each.left && each.left.count > 0 ? { not_landed: filesOf(each.left) } : {}),
     })),
     landings: landings
