@@ -1,3 +1,4 @@
+import type { HeardChange } from './others-changes.ts'
 import type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts'
 import type { SessionLoopSelection } from './loop-selection.ts'
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts'
@@ -220,6 +221,7 @@ export type RoutedInput =
       wake?: boolean
       afterRun?: true
       said?: unknown
+      othersChanged?: readonly HeardChange[]
       sender?: SessionId
       mentions?: readonly HeldMention[]
     }>
@@ -474,9 +476,19 @@ export type DeclarationChange =
       value: DurableEvidence
       basis: DurableEvidence
     }>
+export type CarriedPermission = Readonly<{
+  capabilityId: string
+  enforcementKey: string
+  target?: string
+}>
 export type Relation =
   | Readonly<{ kind: 'main' }>
-  | Readonly<{ kind: 'child'; parent: SessionId; basis: DurableEvidence }>
+  | Readonly<{
+      kind: 'child'
+      parent: SessionId
+      basis: DurableEvidence
+      carried?: readonly CarriedPermission[]
+    }>
   | Readonly<{ kind: 'handoff'; origin: SessionId; basis: DurableEvidence }>
 export type Attendance = 'attended' | 'unattended'
 
@@ -559,6 +571,7 @@ export type WorkSnapshot = Readonly<{
   segment?: SessionSegment
   adoptsAnew?: true
   handedOff?: SavedHandoff
+  limitTold?: true
   goingOn?: GoingOn
   spokenTitle?: string
   backgroundPlaceholders?: readonly ConsumptionId[]

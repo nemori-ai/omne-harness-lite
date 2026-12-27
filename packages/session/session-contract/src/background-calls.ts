@@ -20,11 +20,12 @@ export type BackgroundCallStop = Readonly<{
   operation: SessionOperationId
 }>
 
-/** A call of the session in the background: its short number orders the calls of the session. */
+/** A call in the background: its short number orders the calls of the work thread; `startedIn`: which session of it that was. */
 export type BackgroundCallRecord = Readonly<{
   consumption: ConsumptionId
   producer: ToolProducer
   ordinal: number
+  startedIn: number
   label: BackgroundCallLabel
   source: BackgroundCallSource
   stop?: BackgroundCallStop

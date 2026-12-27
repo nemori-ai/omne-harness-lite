@@ -1,5 +1,4 @@
 import { readShape, valueUnder } from '@omne-harness/json-shape'
-import { z } from 'zod'
 
 // A report shape is a schema of the one subset the system checks itself; a report is held to it as JSON.
 const WORDS = { schema: 'the report shape', text: 'the report' } as const
@@ -29,6 +28,3 @@ export function inputMisfit(shape: unknown, text: string): string | null {
   const value = 'ok' in read ? valueUnder(read.ok, text, INPUT) : read
   return 'failure' in value ? value.failure : null
 }
-
-export const reportShapeSchema = z.record(z.string(), z.json())
-export type ReportShape = z.infer<typeof reportShapeSchema>

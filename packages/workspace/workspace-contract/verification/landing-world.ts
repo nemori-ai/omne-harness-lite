@@ -8,11 +8,14 @@ import {
   roundsOf,
   startRound,
   undoingOf,
+  respelled,
+  respellingsIn,
   type FileAhead,
   type FileState,
   type LandedFile,
   type LandingRound,
   type LandingWork,
+  type Respelling,
   type RoundEnd,
 } from '../src/landing-work.ts'
 import { copyAfterLanding, onCopy, type CopyOperation, type CopyState } from '../src/copy-states.ts'
@@ -41,6 +44,12 @@ export type Pairs = readonly (readonly [string, string])[]
 export const inPairs = (pairs: Pairs, one: string, other: string): boolean =>
   pairs.some(([a, b]) => (a === one && b === other) || (a === other && b === one))
 
+/** As git has it of files that come and go: gone on one side and changed on the other, or there on both without having been. */
+function isTorn(base: string, left: string, right: string): boolean {
+  if (left === base || right === base || left === right) return false
+  return [base, left, right].includes('')
+}
+
 /** The edits of `left` that touch a place `right` touched too, each in its own way. */
 export function clashing(
   pairs: Pairs,
@@ -61,8 +70,10 @@ export function clashing(
 
 const state = (text: string): FileState => (text === '' ? null : text)
 const text = (held: FileState): string => held ?? ''
-const path = (at: Path) => at as unknown as RelativePath
-const sayPath = (at: RelativePath) => at as unknown as Path
+/** They differ in case alone, so that some disks take them for one. */
+const NAMES: Readonly<Record<Path, string>> = { p: 'readme', q: 'README' }
+export const pathOf = (at: Path) => NAMES[at] as RelativePath
+const sayPath = (at: RelativePath): Path => (at === pathOf('p') ? 'p' : 'q')
 
 /** The decisions of the source, over the words of the model. A broken variant replaces one of them. */
 export const RULES = {
@@ -79,7 +90,7 @@ export const RULES = {
     startRound(
       work,
       PATHS.map((at): FileAhead => ({
-        path: path(at),
+        path: pathOf(at),
         now: state(now[at]),
         people: state(people[at]),
         into: state(into[at]),
@@ -89,12 +100,15 @@ export const RULES = {
     const file = work.files.find(each => sayPath(each.path) === at)
     return file?.came === 'left' ? text(file.now) : null
   },
+  /** Another file is written before this one. */
+  isBefore: (work: LandingWork, at: Path): boolean =>
+    sayPath(work.files.find(({ came }) => came === 'left')!.path) !== at,
   writes: (work: LandingWork, at: Path): string =>
     text(work.files.find(each => sayPath(each.path) === at)!.into),
   came: (work: LandingWork, at: Path, theirs: string | null | 'elsewhere'): LandingWork =>
     fileCame(
       work,
-      path(at),
+      pathOf(at),
       theirs === 'elsewhere' ? { kind: 'elsewhere' } : { kind: 'written', theirs },
     ),
   end: endOfRound,
@@ -106,23 +120,42 @@ export const RULES = {
 export type Rules = typeof RULES
 
 /** The source after an undoing, or null where it does not come apart from what was done since. */
-export function undone(pairs: Pairs, rounds: readonly LandingRound[], now: Tree): Tree | null {
+export function undone(
+  pairs: Pairs,
+  rounds: readonly LandingRound[],
+  now: Tree,
+  { isWrittenOver = false, isOfFiles = false } = {},
+): Tree | null {
   let tree = now
-  for (const { base, to } of undoingOf(rounds))
-    for (const [index, { path: at, after }] of base.entries()) {
-      const [here, left] = [sayPath(at), text(to[index]!.after)]
-      if (clashing(pairs, text(after), tree[here], left).length > 0) return null
-      tree = { ...tree, [here]: merged(text(after), tree[here], left) }
+  if (isWrittenOver)
+    return rounds.flat().reduce((all, file) => {
+      return { ...all, [sayPath(file.path)]: text(file.before) }
+    }, tree)
+  const sides = rounds.map(round => ({
+    before: round.map(({ path, before }) => ({ path, state: before })),
+    after: round.map(({ path, after }) => ({ path, state: after })),
+  }))
+  for (const { base, toward } of undoingOf(sides))
+    for (const [index, { path: at, state: was }] of base.entries()) {
+      const [here, left] = [sayPath(at), text(toward[index]!.state)]
+      if (isOfFiles && isTorn(text(was), tree[here], left)) return null
+      if (clashing(pairs, text(was), tree[here], left).length > 0) return null
+      tree = { ...tree, [here]: merged(text(was), tree[here], left) }
     }
   return tree
 }
 
+const inRound = (round: LandingRound, side: 'before' | 'after'): readonly string[] =>
+  round.flatMap(file => edits(text(file[side])))
+const without = (ids: readonly string[], others: readonly string[]) =>
+  ids.filter(id => !others.includes(id))
+
+/** What went from one file to another is neither brought nor taken out. */
 export const brought = (rounds: readonly LandingRound[]): readonly string[] =>
-  rounds.flatMap(round =>
-    round.flatMap(({ before, after }) =>
-      edits(text(after)).filter(id => !edits(text(before)).includes(id)),
-    ),
-  )
+  rounds.flatMap(round => without(inRound(round, 'after'), inRound(round, 'before')))
+
+export const tookOut = (rounds: readonly LandingRound[]): readonly string[] =>
+  rounds.flatMap(round => without(inRound(round, 'before'), inRound(round, 'after')))
 
 export const asideOf = (work: LandingWork): readonly string[] =>
   work.aside.flatMap(({ theirs }) => edits(theirs))
@@ -144,6 +177,18 @@ export type Plan = Readonly<{
   stops: number
   landings: number
   goesBack?: boolean
+  /** What was set aside is let go before it is on record that somebody is told of it. */
+  letsGoFirst?: true
+  /** The agent gives the file `p` the name `q`. */
+  renames?: true
+  /** The disk of the source takes both names for one. */
+  folds?: true
+  /** There one is taken away before the other comes, instead of only getting its name. */
+  respellsLate?: true
+  /** What was undone is brought in again, by undoing the undoing. */
+  redoes?: true
+  redoWritesOver?: true
+  isHalfRecorded?: false
   rules?: Partial<Rules>
   isChecked?: false
   isCompared?: false
@@ -153,10 +198,13 @@ export type Plan = Readonly<{
 }>
 
 type Doing = Readonly<
-  { at: 'look' | 'write' | 'wait'; work: LandingWork; into: Tree } & (
-    | { kind: 'landing'; who: CopyName }
-    | { kind: 'undoing'; of: number }
-  )
+  {
+    at: 'look' | 'write' | 'wait'
+    work: LandingWork
+    into: Tree
+    /** What does not go into the file any more, and the agent is to be told of. */
+    telling?: readonly string[]
+  } & ({ kind: 'landing'; who: CopyName } | { kind: 'undoing'; of: number; isGivingBack?: true })
 >
 type Landed = Readonly<{ of: number | null; rounds: readonly LandingRound[] }>
 
@@ -173,6 +221,7 @@ export type World = Readonly<{
   safe: readonly string[]
   kept: readonly string[]
   undone: readonly string[]
+  isRenamed: boolean
   races: number
   stops: number
   /** The first promise a step broke. */
@@ -193,6 +242,7 @@ export const START: World = {
   safe: [],
   kept: [],
   undone: [],
+  isRenamed: false,
   races: 0,
   stops: 0,
   broken: '',
@@ -210,7 +260,7 @@ const trees = (of: (at: Path) => string): Tree => ({ p: of('p'), q: of('q') })
 const breaks = (world: World, what: string): World =>
   world.broken ? world : { ...world, broken: what }
 
-export type InCopy = 'take in early' | 'finish' | 'begin' | 'rework'
+export type InCopy = 'take in early' | 'rename' | 'finish' | 'begin' | 'rework'
 export type InSource = 'settle' | 'close' | 'stop' | 'stop waiting'
 
 export function landingModel(plan: Plan) {
@@ -229,13 +279,26 @@ export function landingModel(plan: Plan) {
     return (plan.breaks ?? []).some(pair => pair.every(id => ids.includes(id)))
   }
 
+  /** Under which name a file is there: of two that are one, whichever it has. */
+  const nameIn = (tree: Tree, at: Path): Path => {
+    const other = at === 'p' ? 'q' : 'p'
+    return plan.folds === true && tree[at] === '' && tree[other] !== '' ? other : at
+  }
+  const isOfFiles = plan.renames === true
+  const isMerged = (base: string, left: string, right: string) =>
+    !(isOfFiles && isTorn(base, left, right)) && clashing(clashes, base, left, right).length === 0
+  const isTwice = ({ p, q }: Tree) => plan.folds === true && p !== '' && q !== ''
+
   function edit(world: World, index: number): World {
     const made = plan.edits[index]
     if (made === undefined || world.made.includes(made.id)) return world
     const { id, by, path: at } = made
     const next = { ...world, made: add(world.made, [id]) }
-    if (by === 'person') return { ...next, src: { ...world.src, [at]: plus(world.src[at], id) } }
-    const dir = { ...world.dir[by], [at]: plus(world.dir[by][at], id) }
+    const one = by === 'person' ? world.src : world.dir[by]
+    const there = nameIn(one, at)
+    const now = { ...one, [there]: plus(one[there], id) }
+    if (by === 'person') return { ...next, src: now }
+    const dir = now
     return { ...next, dir: { ...world.dir, [by]: dir } }
   }
 
@@ -243,7 +306,7 @@ export function landingModel(plan: Plan) {
     if (world.copy[who].kind !== 'open' || moved(world.copy[who], 'take-in') === null) return world
     const { src } = world
     const [dir, base] = [world.dir[who], world.base[who]]
-    const isClean = (at: Path) => clashing(clashes, base[at], dir[at], src[at]).length === 0
+    const isClean = (at: Path) => isMerged(base[at], dir[at], src[at])
     return {
       ...world,
       dir: {
@@ -255,6 +318,13 @@ export function landingModel(plan: Plan) {
         [who]: trees(at => (isClean(at) || plan.clashIsTakenIn === true ? src[at] : base[at])),
       },
     }
+  }
+
+  function rename(world: World, who: CopyName): World {
+    const { p, q } = world.dir[who]
+    if (plan.renames !== true || world.isRenamed || world.copy[who].kind !== 'open') return world
+    if (p === '' || q !== '') return world
+    return { ...world, isRenamed: true, dir: { ...world.dir, [who]: { p: '', q: p } } }
   }
 
   function finish(world: World, who: CopyName): World {
@@ -274,7 +344,7 @@ export function landingModel(plan: Plan) {
 
   function undo(world: World, of: number): World {
     const landed = world.log[of]
-    if (landed === undefined || landed.of !== null) return world
+    if (landed === undefined || (landed.of !== null && plan.redoes !== true)) return world
     if (world.doing !== null && (world.doing.kind === 'undoing' || isRecorded(world.doing)))
       return world
     const undoings = world.log.filter(each => each.of !== null)
@@ -282,12 +352,33 @@ export function landingModel(plan: Plan) {
     return { ...world, doing: { kind: 'undoing', of, at: 'look', work: NO_WORK, into: EMPTY } }
   }
 
+  /** Two people wrote at one place: no merge has both. */
+  function isApart({ theirs, written }: LandingWork['aside'][number], now: string): boolean {
+    const byPeople = clashes.filter(pair => pair.every(id => !agents.has(id)))
+    return clashing(byPeople, text(written.now), text(theirs), now).length > 0
+  }
+
   function settleLanding(world: World, doing: Extract<Doing, { kind: 'landing' }>): World {
-    const { who, work } = doing
-    const people = trees(at => rules.people(work, at, world.src[at]))
+    const { who } = doing
+    const apart = doing.work.aside.filter(each => isApart(each, world.src[sayPath(each.path)]))
+    const work = { ...doing.work, aside: doing.work.aside.filter(each => !apart.includes(each)) }
+    const telling = apart.flatMap(({ theirs }) => edits(theirs))
+    if (apart.length > 0 && plan.letsGoFirst === true)
+      return { ...world, doing: { ...doing, work } }
+    if (apart.length > 0 && doing.telling === undefined)
+      return { ...world, doing: { ...doing, telling } }
+    const people = trees(at => {
+      const outOfIt = apart.find(({ path }) => sayPath(path) === at)?.written
+      return outOfIt === undefined
+        ? rules.people(work, at, world.src[at])
+        : merged(text(outOfIt.into), text(outOfIt.people), world.src[at])
+    })
     const [dir, base] = [world.dir[who], world.base[who]]
     const into = trees(at => merged(base[at], dir[at], people[at]))
-    const isClean = PATHS.every(at => clashing(clashes, base[at], dir[at], people[at]).length === 0)
+    const isClean =
+      apart.length === 0 &&
+      !isTwice(into) &&
+      PATHS.every(at => isMerged(base[at], dir[at], people[at]))
     const next: World = {
       ...world,
       dir: { ...world.dir, [who]: into },
@@ -299,18 +390,30 @@ export function landingModel(plan: Plan) {
         doing: { ...doing, at: 'write', into, work: rules.start(work, world.src, people, into) },
       }
     const isPartly = rules.hasWritten(work)
+    const { telling: _told, ...rest } = doing
     return {
       ...next,
+      safe: add(next.safe, telling),
       copy: { ...world.copy, [who]: copyAfterLanding('sent-back', isPartly) },
-      doing: isPartly ? { ...doing, at: 'wait' } : null,
+      doing: isPartly ? { ...rest, work, at: 'wait' } : null,
     }
   }
 
   function settleUndoing(world: World, doing: Extract<Doing, { kind: 'undoing' }>): World {
     const { of, work } = doing
     const people = trees(at => rules.people(work, at, world.src[at]))
-    const into = undone(clashes, world.log[of]!.rounds, people)
-    if (into === null) return leaveHalf(world, doing)
+    const { rounds } = world.log[of]!
+    const isWrittenOver = plan.redoWritesOver === true && world.log[of]!.of !== null
+    const into = undone(clashes, rounds, people, { isWrittenOver, isOfFiles })
+    if (into === null || isTwice(into)) {
+      // What a person wrote in the very instant of the undoing is in the source again before it is left.
+      if (work.aside.length === 0) return leaveHalf(world, doing)
+      const given = rules.start(work, world.src, people, people)
+      return {
+        ...world,
+        doing: { ...doing, isGivingBack: true, at: 'write', into: people, work: given },
+      }
+    }
     return {
       ...world,
       undone: add(world.undone, brought(world.log[of]!.rounds)),
@@ -359,7 +462,10 @@ export function landingModel(plan: Plan) {
       ...world,
       doing: null,
       safe: add(world.safe, asideOf(doing.work)),
-      log: rounds.length > 0 ? [...world.log, { of, rounds }] : world.log,
+      log:
+        rounds.length > 0 && (of === null || plan.isHalfRecorded !== false)
+          ? [...world.log, { of, rounds }]
+          : world.log,
     }
   }
 
@@ -375,11 +481,16 @@ export function landingModel(plan: Plan) {
     const into = rules.writes(doing.work, at)
     const next = { ...world, src: { ...world.src, [at]: into } }
     const gone = edits(was).filter(id => !edits(into).includes(id))
+    const { rounds: undone = [] } = doing.kind === 'undoing' ? world.log[doing.of]! : {}
+    const itsOwn = doing.kind === 'undoing' && doing.isGivingBack === true ? tookOut(undone) : []
+    // One landing brought the file under its new name and another took the first one away: each is undone by itself.
+    const others = doing.kind === 'undoing' ? world.log.filter((_, at) => at !== doing.of) : []
+    const inTwo = tookOut(others.flatMap(({ rounds }) => rounds))
     const may =
       doing.kind === 'undoing'
-        ? brought(world.log[doing.of]!.rounds).filter(id => agents.has(id))
+        ? [...brought(undone), ...itsOwn].filter(id => agents.has(id) || inTwo.includes(id))
         : world.dropped.filter(id => own(doing.who).includes(id))
-    const lost = gone.filter(id => !may.includes(id))
+    const lost = gone.filter(id => !may.includes(id) && !all(next.src).includes(id))
     if (lost.length === 0) return next
     return breaks(
       next,
@@ -387,14 +498,28 @@ export function landingModel(plan: Plan) {
     )
   }
 
+  function respell(world: World, doing: Doing, pair: Respelling, isStopped: boolean): World {
+    const [from, to] = [sayPath(pair.from.path), sayPath(pair.to.path)]
+    const isMet = world.src[from] !== pair.from.now
+    if (isStopped && (world.stops >= plan.stops || isMet)) return world
+    if (isMet)
+      return { ...world, doing: { ...doing, work: rules.came(doing.work, from, 'elsewhere') } }
+    const src = { ...world.src, [from]: '', [to]: world.src[from] }
+    const work = isStopped ? doing.work : respelled(doing.work, pair)
+    return { ...world, src, doing: { ...doing, work } }
+  }
+
   function write(world: World, at: Path, racing: number | null, isStopped: boolean): World {
     const { doing } = world
     if (doing?.at !== 'write') return world
+    const [pair] = plan.folds === true ? respellingsIn(doing.work) : []
+    if (pair !== undefined && plan.respellsLate !== true)
+      return racing === null ? respell(world, doing, pair, isStopped) : world
     const expected = rules.expects(doing.work, at)
-    if (expected === null) return world
+    if (expected === null || rules.isBefore(doing.work, at)) return world
     if (isStopped && (world.stops >= plan.stops || world.src[at] !== expected)) return world
     if (racing === null) {
-      if (plan.isCompared !== false && world.src[at] !== expected)
+      if (plan.isCompared !== false && world.src[nameIn(world.src, at)] !== expected)
         return { ...world, doing: { ...doing, work: rules.came(doing.work, at, 'elsewhere') } }
       const next = writing(world, doing, at, world.src[at])
       return isStopped
@@ -402,7 +527,8 @@ export function landingModel(plan: Plan) {
         : { ...next, doing: { ...doing, work: rules.came(doing.work, at, null) } }
     }
     const theirs = plan.edits[racing]
-    if (theirs === undefined || theirs.by !== 'person' || theirs.path !== at) return world
+    if (theirs === undefined || theirs.by !== 'person') return world
+    if (nameIn(world.src, theirs.path) !== at) return world
     if (world.made.includes(theirs.id) || world.races >= plan.races) return world
     if (world.src[at] !== expected) return world
     const next = writing(world, doing, at, world.src[at])
@@ -421,14 +547,24 @@ export function landingModel(plan: Plan) {
     const end = rules.end(doing.work)
     if (end.kind === 'writing') return world
     if (end.kind === 'again') return { ...world, doing: { ...doing, at: 'look', work: end.work } }
+    if (doing.kind === 'undoing' && doing.isGivingBack === true) {
+      const { isGivingBack: _done, ...rest } = doing
+      return { ...world, doing: { ...rest, at: 'look', work: { ...NO_WORK, rounds: end.rounds } } }
+    }
     if (doing.kind === 'undoing') {
       const next = {
         ...world,
         doing: null,
         log: [...world.log, { of: doing.of, rounds: end.rounds }],
       }
-      const left = brought(world.log[doing.of]!.rounds).some(id => all(world.src).includes(id))
-      return left ? breaks(next, 'an undoing left something') : next
+      const { of, rounds } = world.log[doing.of]!
+      const inSource = all(world.src)
+      if (brought(rounds).some(id => agents.has(id) && inSource.includes(id)))
+        return breaks(next, 'an undoing left something')
+      const isAll = tookOut(rounds).every(id => inSource.includes(id))
+      return of === null || isAll
+        ? next
+        : breaks(next, 'what was brought in again is not all there')
     }
     return {
       ...world,
@@ -476,7 +612,13 @@ export function landingModel(plan: Plan) {
     const isOnRecord = doing !== null && isRecorded(doing)
     if (!isOnRecord && inSource.some(id => agents.has(id) && !recorded.includes(id)))
       return 'a part is in the source and not on record'
-    const aside = doing === null ? [] : asideOf(doing.work)
+    const taken = tookOut([
+      ...log.flatMap(({ of, rounds }) => (of === null ? [] : rounds)),
+      ...(doing?.kind === 'undoing' ? rules.rounds(doing.work) : []),
+    ])
+    if (!isOnRecord && recorded.some(id => ![...inSource, ...taken, ...world.dropped].includes(id)))
+      return 'what an undoing took out is not on record'
+    const aside = doing === null ? [] : [...asideOf(doing.work), ...(doing.telling ?? [])]
     if (world.kept.some(id => ![...inSource, ...aside, ...world.safe].includes(id)))
       return 'what was set aside is forgotten'
     const found = [...inSource, ...world.dropped, ...world.safe, ...recorded]
@@ -506,6 +648,7 @@ export function landingModel(plan: Plan) {
     },
     inCopy: (world: World, who: CopyName, act: InCopy): World => {
       if (act === 'take in early') return takeInEarly(world, who)
+      if (act === 'rename') return rename(world, who)
       if (act === 'finish') return finish(world, who)
       return act === 'begin' ? begin(world, who) : rework(world, who)
     },

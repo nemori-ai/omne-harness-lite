@@ -61,14 +61,21 @@ export function actionPositionExecution(consumer: ConsumerRef): AgentExecutionId
   return 'ok' in execution ? execution.ok : null
 }
 
-const ACTION_STEP = /^(step-(?:0|[1-9][0-9]*))\/tool\/(?:0|[1-9][0-9]*)$/u
+const ACTION_STEP = /^(step-(?:0|[1-9][0-9]*))\/tool\/(0|[1-9][0-9]*)$/u
 
 /** The assistant message that made the tool action a consumer names: the reply of its step. Null for any other consumer. */
-export function askingMessageOf(consumer: ConsumerRef): Message['id'] | null {
+export const askingMessageOf = (consumer: ConsumerRef): Message['id'] | null =>
+  askingCallOf(consumer)?.message ?? null
+
+/** Which of the tool calls of that message it is, counted from nought. */
+export function askingCallOf(
+  consumer: ConsumerRef,
+): Readonly<{ message: Message['id']; ordinal: number }> | null {
   const execution = actionPositionExecution(consumer)
-  const step = ACTION_STEP.exec(consumer.position)?.[1]
+  const [, step, ordinal] = ACTION_STEP.exec(consumer.position) ?? []
   if (execution === null || step === undefined) return null
-  return replyMessageId(execution, minted(decodeStepId(step), step))
+  const message = replyMessageId(execution, minted(decodeStepId(step), step))
+  return { message, ordinal: Number(ordinal) }
 }
 
 export function stepOf(ordinal: number): StepId {

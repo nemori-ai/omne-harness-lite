@@ -114,6 +114,7 @@ export const TEST_CONSTRUCTION = Object.freeze({
   Goal: { resultMaxBytes: 4096 },
   SwitchWorkspace: { resultMaxBytes: 4096 },
   Workspace: { resultMaxBytes: 4096 },
+  IsolatedCopies: { resultMaxBytes: 4096 },
   Loops: { resultMaxBytes: 4096 },
   OmneExtensionPoints: { resultMaxBytes: 4096 },
   OmneExtensions: { resultMaxBytes: 4096 },

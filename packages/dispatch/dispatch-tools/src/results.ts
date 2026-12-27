@@ -1,4 +1,4 @@
-import type { Outcome as DomainOutcome } from '@omne-harness/dispatch-contract'
+import type { Dispatch, Outcome as DomainOutcome } from '@omne-harness/dispatch-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { CallFailure } from '@omne-harness/tool-contract/provider'
 import type { BoundAgents, Reached } from './port.ts'
@@ -98,4 +98,14 @@ export async function reachFrom(
   if ('unreachable' in reached)
     return reached.unreachable === 'forbidden' ? fail(NO_SESSION) : silent(SERVICES_SILENT)
   return { reached, bound }
+}
+
+const NOTHING_TO_STOP = 'Its session was not made yet, so nothing of the work was done.'
+const START_NOT_KNOWN =
+  'Whether its session was made is not known yet: this is being asked, and the session is stopped if it is there. Do not take it that nothing was done. See show for what came of it.'
+
+/** What to say of work that was taken back, by what is known of its session. */
+export const takenBackNote = (stop: Dispatch['stop'], going: string): string => {
+  if (stop === 'not-needed') return NOTHING_TO_STOP
+  return stop === 'start-not-known' ? START_NOT_KNOWN : going
 }

@@ -37,6 +37,7 @@ const delivery = (item: ScheduleDelivery['item'], ref: string | null): ScheduleD
   target: item === 'return' ? 'ses_master' : null,
   operationKey: `job-1:${item}`,
   outcome: 'succeeded',
+  asked: null,
   reason: null,
   executionRef: 'ses_child',
   result: { ref: 'job-1', seriesId: null, scheduledAt: null },

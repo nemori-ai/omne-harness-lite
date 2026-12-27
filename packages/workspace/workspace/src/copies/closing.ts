@@ -1,23 +1,21 @@
-import type { CopyWhy, InstanceId } from '@omne-harness/workspace-contract'
+import { because } from '@omne-harness/workspace-contract'
+import type { CopyWhy, InstanceId, OperationId } from '@omne-harness/workspace-contract'
 import type { CopyRecord } from '../copy-txn.ts'
 import type { CloseCopyResult } from '../transactions/copies.ts'
+import { createClearing } from './clearing.ts'
 import type { CopyDeps } from './dependencies.ts'
 import { createLastOf, withLeftOut } from './last-of-copy.ts'
 import { tenantOf } from './places.ts'
-import { committed, kept, readIn } from './trouble.ts'
+import { committed, readIn } from './trouble.ts'
 
 /** Longer than building one may take: whoever began it and has not ended it by then is gone. */
 export const BUILD_WITHIN_MS = 10 * 60_000
 const ABANDONED_MS = 15 * 60_000
-/** A copy nothing was done in is not taken for one that is done with before somebody can have begun. */
 const UNTOUCHED_MS = 15 * 60_000
 const MOST_LOOKED_AT = 10_000
-/** A repository that is not there may only be away. If it comes back later than that, the next copy of it that goes takes this registration away as well. */
-const REGISTERED_MS = 24 * 60 * 60_000
 
 export type Tidied = Readonly<{
   owed: number
-  /** Copies that may come to be done with: whoever knows of the end of a session has them looked at again. */
   open: number
 }>
 
@@ -29,19 +27,36 @@ export type CopyClosing = Readonly<{
       why: CopyWhy
       keepMs: number
       asOf: CopyRecord | null
+      operation?: OperationId
     }>,
   ): Promise<CloseCopyResult>
-  clear(record: CopyRecord): Promise<'cleared' | 'owed'>
+  /** In this process one at a time takes the directory of a copy away or lays it out. */
+  alone<T>(copy: InstanceId, work: () => Promise<T>): Promise<T>
+  clear(record: Pick<CopyRecord, 'copy'>): Promise<'cleared' | 'owed'>
   closeDone(tenant: string | null): Promise<number>
   openOf(tenant: string): Promise<readonly CopyRecord[]>
   tidy(): Promise<Tidied>
 }>
 
 export function createClosing(deps: CopyDeps): CopyClosing {
-  const { store, copies, now } = deps
+  const { store, now } = deps
   const lastOf = createLastOf(deps)
+  const clear = createClearing(deps, lastOf)
   const laidOut = async () => readIn(await store.copiesLaidOut(MOST_LOOKED_AT))
   const isOpen = ({ state }: CopyRecord) => state.kind !== 'closed'
+
+  const turns = new Map<InstanceId, Promise<unknown>>()
+  function alone<T>(copy: InstanceId, work: () => Promise<T>): Promise<T> {
+    const mine = (turns.get(copy) ?? Promise.resolve()).then(work, work)
+    const over = mine
+      .catch(() => undefined)
+      .then(() => {
+        if (turns.get(copy) === over) turns.delete(copy)
+      })
+    turns.set(copy, over)
+    return mine
+  }
+  const clearAlone = (of: Pick<CopyRecord, 'copy'>) => alone(of.copy, () => clear(of))
 
   async function close({
     copy,
@@ -49,6 +64,7 @@ export function createClosing(deps: CopyDeps): CopyClosing {
     why,
     keepMs,
     asOf,
+    operation = undefined,
   }: Parameters<CopyClosing['close']>[0]): Promise<CloseCopyResult> {
     const record = asOf ?? readIn(await store.copy(copy))
     if (record === null) return { kind: 'not-permitted' }
@@ -64,6 +80,7 @@ export function createClosing(deps: CopyDeps): CopyClosing {
         keepMs,
         last: last?.checkpoint ?? null,
         asOfMs: asOf?.changedAtMs ?? null,
+        operation: operation ?? null,
         atMs: now(),
       }),
     )
@@ -78,31 +95,8 @@ export function createClosing(deps: CopyDeps): CopyClosing {
       return null
     })
 
-  async function clear(record: CopyRecord): Promise<'cleared' | 'owed'> {
-    const { copy, workspace, directory, state, changedAtMs } = record
-    if ((await deps.processes.anyBelow(directory)) !== 'none') return 'owed'
-    const keptUntilMs = state.kind === 'closed' ? state.keptUntilMs : Number.POSITIVE_INFINITY
-    const last = await lastOf(record, true).catch(error => {
-      // Nobody can have it back any more, so nothing waits for what it had last.
-      if (now() < keptUntilMs) throw error
-      return null
-    })
-    if (last !== null && last.checkpoint !== record.last) {
-      const why = withLeftOut(record.why, last)
-      const noted = { copy, last: last.checkpoint, why, atMs: now() }
-      committed(await store.onCopies('copy-last', noted))
-    }
-    const { registration } = kept(await copies.checkpointsOf(workspace).takeDown(directory))
-    if (registration === 'held') {
-      if (now() < Math.max(keptUntilMs, changedAtMs + REGISTERED_MS)) return 'owed'
-      deps.diagnose(`the copy ${copy} may still be registered in a repository that is not there`)
-    }
-    committed(await store.onCopies('copy-cleared', { copy, atMs: now() }))
-    return 'cleared'
-  }
-
   const clearing = (record: CopyRecord) =>
-    clear(record).catch(error => {
+    clearAlone(record).catch(error => {
       deps.diagnose(`the directory of the copy ${record.copy} is still there: ${error.message}`)
       return 'owed' as const
     })
@@ -148,7 +142,8 @@ export function createClosing(deps: CopyDeps): CopyClosing {
 
   return {
     close,
-    clear,
+    alone,
+    clear: clearAlone,
     closeDone,
     openOf: async tenant =>
       (await laidOut()).filter(record => isOpen(record) && record.origin.tenant === tenant),
@@ -162,7 +157,7 @@ export function createClosing(deps: CopyDeps): CopyClosing {
         await close({
           copy,
           tenant: origin.tenant,
-          why: { kind: 'not-built', reason: 'stopped' },
+          why: { kind: 'not-built', reason: because('stopped') },
           keepMs: 0,
           asOf: null,
         })

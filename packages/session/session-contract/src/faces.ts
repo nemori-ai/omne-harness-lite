@@ -261,6 +261,7 @@ export interface SessionWork<P> {
         completion: DurableEvidence
       }>,
   ): Reply<CommitReceipt>
+  noteHandoffLimit(input: Mutation<P>): Reply<CommitReceipt>
   completeExternalConsumption(
     input: Mutation<P> &
       Readonly<{
@@ -536,6 +537,7 @@ export interface SessionHistory<P> {
         direction: 'forward' | 'backward'
         pageBytes: number
         inherited?: true
+        segment?: number
       }>,
   ): Reply<HistoryPage>
   next(input: SessionAccess<P> & Readonly<{ cursor: string }>): Reply<HistoryPage>

@@ -1,6 +1,7 @@
 import type {
   ContentRef,
   Dispatch,
+  DispatchFailure,
   DispatchId,
   InterruptedNodes,
   ModelSelection,
@@ -35,6 +36,7 @@ export type SessionToCreate = Readonly<{
     | 'model'
     | 'name'
     | 'isolation'
+    | 'allow'
   >
   permission: string
 }>
@@ -43,6 +45,8 @@ export type CreateAnswer =
   | Readonly<{ kind: 'created' }>
   | Readonly<{ kind: 'failed'; detail: string }>
   | Readonly<{ kind: 'unknown' }>
+
+export type MadeAnswer = 'made' | 'never' | 'unknown'
 
 export type PlaceAnswer =
   | Readonly<{ kind: 'usable'; place: string }>
@@ -64,6 +68,8 @@ export type InputToSend = Readonly<{
   from: Readonly<{ session: SessionRef; agent: string | null }>
   media?: readonly ContentRef[]
   dispatch?: DispatchId
+  call?: string
+  failure?: DispatchFailure
 }>
 
 export type SendAnswer =
@@ -86,7 +92,8 @@ export interface DispatchSessions {
   modelOf(tenant: TenantId, session: SessionRef): Promise<PortRead<ModelSelection | null>>
   placeOf(tenant: TenantId, session: SessionRef): Promise<PortRead<PlaceAnswer>>
   create(tenant: TenantId, creation: SessionToCreate): Promise<CreateAnswer>
-  /** Where the starting input of the session a dispatch created is now. */
+  /** Whether the session of a dispatch was made with its work, for good. Where it is not there, its identity is taken without the work, so a creation still on its way makes nothing. */
+  wasMade(tenant: TenantId, asked: Omit<SessionToCreate, 'permission'>): Promise<MadeAnswer>
   startFate(tenant: TenantId, dispatch: Started): Promise<PortRead<InputFate>>
   send(tenant: TenantId, input: InputToSend): Promise<SendAnswer>
   /** Asks the run the starting input of this session started to stop. */

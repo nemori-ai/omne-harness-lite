@@ -15,7 +15,7 @@ import {
   loopGraphDigest,
 } from '@omne-harness/session-contract'
 import { testingWorkspace } from '@omne-harness/session-contract/testing'
-import { DISPATCH_SOURCES } from '../src/index.ts'
+import { DISPATCH_SOURCES, type Called } from '../src/index.ts'
 import {
   LEGAL_TENANT,
   MODES,
@@ -134,6 +134,150 @@ describe('the row of a session', () => {
   })
 })
 
+describe('whether the session of a dispatch was ever made (DP-04)', () => {
+  const ask = (w: ReturnType<typeof world>, change: Partial<Dispatch> = {}) => {
+    const dispatch = dispatchOf(change)
+    const { session, input, create } = startOf(dispatch.id)
+    const asked = { session: session as unknown as SessionRef, dispatch }
+    const stands = (more: Partial<WorkSnapshot>) =>
+      w.script.works.set(session, { kind: 'read', value: work(session, more) })
+    return { input, create, stands, wasMade: () => w.sessions.wasMade(TENANT, asked) }
+  }
+  const BEGUN = { pending: ['msg_1'] } as unknown as Partial<WorkSnapshot>
+  const DENIED = failure('denied')
+  const CONFLICT = failure('conflict')
+
+  it('is made when its starting input is there, and nothing is written', async () => {
+    const w = world()
+    const { input, wasMade } = ask(w)
+    w.script.fates.set(input, { ok: { kind: 'pending', returnedFrom: null } })
+    expect(await wasMade()).toBe('made')
+    expect(w.made('create')).toEqual([])
+  })
+
+  it.each(['delegate', 'handoff'] as const)(
+    'where the input is not there, the operation that would make the %s is taken by a session with nothing to do',
+    async mode => {
+      const w = world()
+      const { create, wasMade } = ask(w, { mode })
+      expect(await wasMade()).toBe('never')
+      const kind = mode === 'handoff' ? 'handoff' : 'child'
+      expect(w.made('create')).toMatchObject([
+        {
+          operation: create,
+          creation: { modes: null, standing: { initial: null, relation: { kind } } },
+        },
+      ])
+    },
+  )
+
+  it.each<[string, Called<unknown> | Error, string]>([
+    ['is done', { ok: null }, 'never'],
+    ['was done before', { failure: { kind: 'invalid', field: 'intent', reason: 'r' } }, 'never'],
+    ['has no known result', 'unknown', 'unknown'],
+    ['is not carried out now', new Error('down'), 'unknown'],
+  ])(
+    'the session with nothing to do is put away, and it is not known before that %s',
+    async (_name, answer, said) => {
+      const w = world()
+      w.script.archive = answer
+      const { wasMade, stands } = ask(w)
+      expect(await wasMade()).toBe(said)
+      stands({})
+      for (const taken of [CONFLICT, DENIED]) {
+        w.script.create = taken
+        expect(await wasMade()).toBe(said)
+      }
+      const put = w.made('archive') as { session: string; operation: string }[]
+      expect(put[0]).toMatchObject({ session: startOf(dispatchOf().id).session })
+      expect(put).toEqual([put[0], put[0], put[0]])
+    },
+  )
+
+  it.each([
+    ['the operation is taken already', CONFLICT],
+    ['dispatch may not create any more', DENIED],
+  ])('is made where %s, and the session has work', async (_name, answer) => {
+    const w = world()
+    const { wasMade, stands } = ask(w)
+    stands(BEGUN)
+    w.script.create = answer
+    expect(await wasMade()).toBe('made')
+    expect(w.made('archive')).toEqual([])
+  })
+
+  it('is never made where dispatch may not create any more and no session is there; it is not known while that cannot be told', async () => {
+    const w = world()
+    w.script.create = DENIED
+    const { wasMade } = ask(w)
+    expect(await wasMade()).toBe('never')
+    for (const there of [{ kind: 'unavailable' } as const, new Error('down')]) {
+      w.script.there = there
+      expect(await wasMade()).toBe('unknown')
+    }
+  })
+
+  it.each<[string, Called<unknown> | Error, string]>([
+    ['is refused', { failure: { kind: 'archived' } }, 'never'],
+    [
+      'is not carried out now',
+      { failure: { kind: 'unavailable', owner: 'o', diagnostic: 'd' } },
+      'unknown',
+    ],
+    ['has no known result', 'unknown', 'unknown'],
+    ['fails', new Error('down'), 'unknown'],
+  ])('when that creation %s', async (_name, answer, said) => {
+    const w = world()
+    w.script.create = answer
+    expect(await ask(w).wasMade()).toBe(said)
+  })
+
+  it('is not known while the input cannot be read, and then nothing is written', async () => {
+    const w = world()
+    const { input, wasMade } = ask(w)
+    w.script.fates.set(input, new Error('down'))
+    expect(await wasMade()).toBe('unknown')
+    expect(w.made('create')).toEqual([])
+  })
+})
+
+describe('a dispatch whose component may not ask of sessions any more', () => {
+  const SELF = startOf(dispatchOf().id).session
+  const denied = (stands: Partial<WorkSnapshot> | null) => {
+    const w = world()
+    w.script.create = failure('denied')
+    if (stands !== null) w.script.works.set(SELF, { kind: 'read', value: work(SELF, stands) })
+    const dispatch = dispatchOf()
+    const started = { ...dispatch, session: SELF as unknown as SessionRef }
+    return {
+      w,
+      create: () =>
+        w.sessions.create(TENANT, { session: started.session, dispatch, permission: 'never' }),
+      fate: () => w.sessions.startFate(TENANT, started),
+      stop: () => w.sessions.cancelStart(TENANT, started),
+    }
+  }
+  const GOING = { run: { kind: 'active', run: RUN } } as unknown as Partial<WorkSnapshot>
+
+  it('goes on where its session is there, and fails where it is not; it is not known while that cannot be told', async () => {
+    expect(await denied(GOING).create()).toEqual({ kind: 'created' })
+    const { w, create } = denied(null)
+    expect(await create()).toEqual({ kind: 'failed', detail: 'denied' })
+    w.script.there = { kind: 'unavailable' }
+    expect(await create()).toEqual({ kind: 'unknown' })
+  })
+
+  it('is followed and stopped by what the session itself tells', async () => {
+    const { w, fate, stop } = denied(GOING)
+    expect(await fate()).toEqual({ kind: 'read', value: { kind: 'running' } })
+    expect(await stop()).toEqual({ kind: 'requested' })
+    expect(w.made('cancelRun')).toMatchObject([{ session: SELF, run: RUN }])
+    const none = denied(null)
+    expect(await none.fate()).toEqual({ kind: 'read', value: { kind: 'absent' } })
+    expect(await none.stop()).toMatchObject({ kind: 'stopped' })
+  })
+})
+
 describe('creating the session of a dispatch', () => {
   it('creates an unattended child of the dispatching session with the instruction as its starting input', async () => {
     const { sessions, made } = world()
@@ -170,6 +314,26 @@ describe('creating the session of a dispatch', () => {
     const text = JSON.stringify(call.creation)
     for (const part of [dispatch.instruction, 'three lines', dispatch.id, PARENT, 'report'])
       expect(text).toContain(part)
+  })
+
+  it('is let carry what its dispatch names, by the names Session keeps a gate by, and is told of nothing where none is', async () => {
+    const { sessions, made } = world()
+    const gate = { capability: 'tool.Computer', key: 'tool.use' }
+    const named = { capabilityId: 'tool.Computer', enforcementKey: 'tool.use' }
+    const relationOf = async (allow: Dispatch['allow']) => {
+      const dispatch = dispatchOf({ allow })
+      const session = startOf(dispatch.id).session as unknown as SessionRef
+      await sessions.create(TENANT, { session, dispatch, permission: 'never' })
+      const { creation } = made('create').at(-1) as { creation: { standing: { relation: object } } }
+      return creation.standing.relation
+    }
+    const all = await relationOf([{ ...gate, target: 'com.apple.Notes' }, gate])
+    expect(all).toMatchObject({ parent: PARENT })
+    expect((all as { carried: unknown }).carried).toStrictEqual([
+      { ...named, target: 'com.apple.Notes' },
+      named,
+    ])
+    expect(await relationOf([])).not.toHaveProperty('carried')
   })
 
   it('works in the copies when it has them, under the name of the work, and is not made while they are not laid', async () => {
@@ -868,6 +1032,42 @@ describe('sending an input of a dispatch', () => {
     ])
     const text = JSON.stringify(made('accept'))
     for (const part of ['done', PEER, 'helper']) expect(text).toContain(part)
+  })
+
+  it.each([
+    ['by itself', '', false],
+    ['with what became of its copy', 'the copy is kept', true],
+  ])('sends the word that there is no report %s', async (_name, text, more) => {
+    const { sessions, made } = world()
+    const failure = { cause: 'run-failed', detail: 'it broke' } as const
+    const word = { ...report(text), dispatch: 'dsp_1', failure } as never
+    expect(await sessions.send(TENANT, word)).toEqual({ kind: 'sent' })
+    const sent = JSON.stringify(made('accept'))
+    for (const part of ['ended without a report', 'dsp_1', 'run-failed: it broke', PEER])
+      expect(sent).toContain(part)
+    expect(sent.includes('\\n\\nthe copy is kept')).toBe(more)
+    expect(sent).not.toContain('\\n\\n"')
+  })
+
+  it('opens an outcome with the call it is of when the session has it in the background, and waits while that cannot be read', async () => {
+    const { sessions, script, made } = world()
+    const producer = { kind: 'tool', call: 'tool:call-7' }
+    const label = { tool: 'Agents', command: 'dispatch', intent: 'look it up', preview: '' }
+    script.thread = work(PARENT, {
+      backgroundCalls: [{ producer, ordinal: 4, startedIn: 1, label }] as never,
+    })
+    const of = async (call: string) => {
+      expect(await sessions.send(TENANT, { ...report(), call })).toEqual({ kind: 'sent' })
+      return JSON.stringify(made('accept').at(-1))
+    }
+    const opening = 'This is background call b4 (Agents dispatch: look it up).\\n\\n'
+    expect(await of('call-7')).toContain(opening)
+    expect(await of('call-8')).not.toContain('This is background call')
+    script.thread = 'unavailable'
+    expect(await sessions.send(TENANT, { ...report(), call: 'call-7' })).toEqual({
+      kind: 'unknown',
+    })
+    expect(made('accept')).toHaveLength(2)
   })
 
   it('sends a message with the session of the sender, its definition and what it is to the receiver', async () => {

@@ -1,11 +1,13 @@
 import type {
   CallContext,
   Dispatch,
+  GateRef,
   GraphFact,
   Instant,
   LoopGraph,
   ModelSelection,
   NamedLoop,
+  PermittedCall,
   ReasoningEffort,
   ReportShape,
   ReportsAnswer,
@@ -94,6 +96,12 @@ export type ModelFitAnswer =
 
 export interface ModelChoices {
   check(ctx: CallContext, asked: ModelAsked): Promise<PortRead<ModelFitAnswer>>
+}
+
+export type OwnStanding = Readonly<{ gate: GateRef | null; stands: 'allowed' | 'asks' | 'denied' }>
+
+export interface OwnPermissions {
+  standing(ctx: CallContext, call: PermittedCall): Promise<PortRead<OwnStanding>>
 }
 
 export interface DispatchReports {

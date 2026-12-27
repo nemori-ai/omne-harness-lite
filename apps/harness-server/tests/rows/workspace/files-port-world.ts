@@ -107,6 +107,7 @@ export function portOf({
             instances: (held ?? []).map((instance, at) => ({
               instance,
               address: `/work/place-${String(at)}`,
+              copyOf: null,
               availability: { kind: 'unknown', diagnostic: '' },
             })),
           },

@@ -1,3 +1,4 @@
+import { STATE_LABELS } from '@omne-harness/ui-kit'
 import type { HistoryEntry } from './content.ts'
 import { isRecord, listOf, textOf, type Plain } from './plain.ts'
 
@@ -17,7 +18,20 @@ export type ToldFile = Readonly<{
   lines: readonly Span[] | null
   who: Who
 }>
-export type ToldChange = Readonly<{ id: string; files: readonly ToldFile[] }>
+/** `name` is empty where it is of another participant; `isAsked`: it is still to be done by hand; `files`: the first. */
+export type ToldLanding = Readonly<{
+  name: string
+  toward: 'out' | 'in'
+  isAsked: boolean
+  count: number
+  who: Who
+  files: readonly ToldFile[]
+}>
+export type ToldChange = Readonly<{
+  id: string
+  files: readonly ToldFile[]
+  landing: ToldLanding | null
+}>
 
 const WHO: ReadonlySet<string> = new Set<Who>(['person', 'agent', 'participant', 'unknown'])
 const HOW: ReadonlySet<string> = new Set<ToldFile['how']>([
@@ -53,6 +67,14 @@ function fileOf(
   ]
 }
 
+function landingOf(value: Plain, files: readonly ToldFile[], who: Who): ToldLanding | null {
+  if (!isRecord(value)) return null
+  const { toward, count } = value
+  if ((toward !== 'out' && toward !== 'in') || typeof count !== 'number') return null
+  const name = textOf(value['name']) ?? ''
+  return { name, toward, isAsked: value['is'] === 'asked', count, who, files }
+}
+
 function changeOf(value: Plain): readonly ToldChange[] {
   if (!isRecord(value)) return []
   const { by } = value
@@ -61,7 +83,11 @@ function changeOf(value: Plain): readonly ToldChange[] {
   if (id === undefined || workspace === undefined || instance === undefined) return []
   const who = kind !== undefined && WHO.has(kind) ? (kind as Who) : 'unknown'
   const of = { workspace, instance, name: textOf(value['name']) ?? null, who }
-  return [{ id, files: listOf(value['files'] ?? null).flatMap(file => fileOf(file, of)) }]
+  const files = listOf(value['files'] ?? null).flatMap(file => fileOf(file, of))
+  const { landing } = value
+  return landing === undefined
+    ? [{ id, files, landing: null }]
+    : [{ id, files: [], landing: landingOf(landing, files, who) }]
 }
 
 /** What the reminder of an input tells the agent others changed; null for every other input. */
@@ -124,4 +150,20 @@ export function wordsOf(file: ToldFile): Readonly<{ before: string; after: strin
         ? { before: '', after: ' 变了' }
         : { before: `${actor}改了 `, after: linesSaid(lines) }
   }
+}
+
+const landingName = ({ name }: ToldLanding): string =>
+  name === '' ? '另一位参与者合进来的那一份' : `「${name}」`
+
+export function landingWords(landing: ToldLanding): string {
+  const { who, toward, isAsked, count } = landing
+  const actor = who === 'unknown' ? '有人' : ACTOR[who]
+  const what = landingName(landing)
+  if (isAsked) {
+    const asked = toward === 'out' ? `退回${what}` : `把${what}要回来`
+    return `${actor}要${asked}，它和后来的改动连着，正在理顺`
+  }
+  const done =
+    toward === 'out' ? `${actor}${STATE_LABELS.takenBack}${what}` : `${actor}把${what}要回来了`
+  return `${done}，${String(count)} 个文件变了`
 }

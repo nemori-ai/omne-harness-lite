@@ -77,6 +77,13 @@ function cleanupTraces(dir) {
   }
 }
 
+/** A counterexample that takes no step shows what the model starts from, not what the broken rule does. */
+function noStepTaken(output, states) {
+  if (/is violated by the initial state/u.test(output))
+    return 'it is broken before its first step: a variable without a value starts as any'
+  return /^State 2:/mu.test(output) ? null : `it has no counterexample of a step (${states} states)`
+}
+
 function runModel(modelPath) {
   const rel = relative(ROOT, modelPath)
   const expectFail = rel.includes('/bad-') || rel.endsWith('.bad.tla.ts')
@@ -99,8 +106,25 @@ function runModel(modelPath) {
   const violated =
     /Invariant .* is violated/u.test(output) ||
     /The first argument of Assert evaluated to FALSE/u.test(output)
-  const passed = expectFail ? result.status !== 0 && violated : result.status === 0 && !violated
-  return { rel, expectFail, passed, status: result.status, states, elapsedMs, output }
+  const started = Number(
+    /(\d+)(?: distinct)? (?:initial )?states? (?:generated|\.\.\.)/u.exec(output)?.[1] ?? 0,
+  )
+  const isRefuted = result.status !== 0 && violated
+  // What the tool itself cannot run fails with an Assert too: that is no violation a bad-* model was to show.
+  const unsupported = /"tla-ts can't /u.test(output) ? 'tla-ts cannot run something in it' : null
+  const unproven = isRefuted ? (unsupported ?? noStepTaken(output, states)) : null
+  const passed = expectFail ? isRefuted && unproven === null : result.status === 0 && !violated
+  return {
+    rel,
+    expectFail,
+    passed,
+    unproven,
+    started,
+    status: result.status,
+    states,
+    elapsedMs,
+    output,
+  }
 }
 
 function parseArgs(argv) {
@@ -164,12 +188,16 @@ function main() {
     const res = runModel(model)
     const tag = res.expectFail ? 'NEG' : 'POS'
     if (res.passed) {
-      console.log(`PASS [${tag}] ${res.rel} (${res.states} distinct states, ${res.elapsedMs}ms)`)
+      const starts = res.started > 1 ? `, from ${res.started} initial ones` : ''
+      console.log(
+        `PASS [${tag}] ${res.rel} (${res.states} distinct states${starts}, ${res.elapsedMs}ms)`,
+      )
     } else {
       failures += 1
       console.error(
         `FAIL [${tag}] ${res.rel} (exit=${res.status}, states=${res.states}, ${res.elapsedMs}ms)`,
       )
+      if (res.expectFail && res.unproven !== null) console.error(`  not refuted: ${res.unproven}`)
       console.error(res.output.trim().split('\n').slice(-20).join('\n'))
     }
   }

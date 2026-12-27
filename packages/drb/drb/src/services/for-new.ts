@@ -1,10 +1,15 @@
 import {
+  admit,
   attachedAs,
+  membersOfAnother,
   refusal,
+  standingOf,
   type Asker,
+  type AttachAnother,
   type DrbId,
   type Entry,
   type ForNew,
+  type MemberPath,
   type Outcome,
   type PlaceRefused,
   type Refusal,
@@ -17,6 +22,7 @@ import type { NewDrb } from '../transactions/manage.ts'
 import { NO_WORDS, onlyForNow } from './attach-plan.ts'
 import { addedBy, type Now } from './attached-now.ts'
 import { liveOf, type DrbDependencies } from './context.ts'
+import { placed } from './placed.ts'
 
 const NOTHING = refused(
   refusal('nothing-to-attach', 'no place is named', 'name at least one, the main one first'),
@@ -28,6 +34,12 @@ const refusedAt = (at: number, { code, reason, next }: Refusal): PlaceRefused =>
   reason,
   next,
 })
+const notThere = (at: MemberPath): Refusal =>
+  refusal(
+    'member-not-found',
+    `it has no member in use at ${at.join('/')}`,
+    'read it again, and name the members as they are now',
+  )
 const untold = (reason: string): Refusal =>
   refusal('cannot-be-told', reason, 'ask again, or start without it')
 
@@ -57,7 +69,34 @@ export async function plannedForNew(
     }
   }
   if (unfit.length > 0) return done({ kind: 'nothing-made', places: unfit })
-  return done(onlyForNow(deps, asker, consumer, entries, NO_WORDS, undefined))
+  const members = entries.map(each => each.member)
+  return done(onlyForNow(deps, asker, consumer, members, NO_WORDS, undefined))
+}
+
+/** Only what is put in is looked at: what comes along as it is does so whether it answers now or not. */
+export async function plannedAnother(
+  deps: DrbDependencies,
+  asker: Asker,
+  consumer: string,
+  { from, put, leave }: AttachAnother,
+): Promise<Outcome<NewDrb>> {
+  const live = await liveOf(deps, asker, [from])
+  if (live.kind !== 'done') return live
+  const { tenant, asking } = live.value
+  const source = tenant.get(from)
+  const admission = admit('work', standingOf(source))
+  if (admission.kind === 'refused') return refused(admission.refusal)
+  const roleOf = (path: MemberPath) => ({ name: path.join('/'), purpose: '' })
+  const seen = await placed(
+    asking,
+    put.map(({ at, ref }) => ({ at, ref, role: roleOf(at) })),
+  )
+  if (seen.kind !== 'done') return seen
+  const puts = seen.value.map(({ role: _role, ...each }) => each)
+  const another = membersOfAnother(tenant, from, puts, leave)
+  if (another.kind === 'unnamed') return refused(notThere(another.at))
+  const { members } = another
+  return done(onlyForNow(deps, asker, consumer, members, source!.definition, source))
 }
 
 /** `made` is null: the consumer selects it as it is created, so nobody is owed a selection. */

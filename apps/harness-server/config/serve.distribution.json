@@ -143,6 +143,11 @@
               "tool": "Workspace"
             },
             {
+              "id": "isolated-copies",
+              "effect": "allow",
+              "tool": "IsolatedCopies"
+            },
+            {
               "id": "extensions",
               "effect": "allow",
               "tool": "OmneExtensions"
@@ -789,6 +794,11 @@
     {
       "id": "session-intake-budget",
       "plugin": "sessionIntakeBudgetRow",
+      "config": {}
+    },
+    {
+      "id": "session-handoffs",
+      "plugin": "sessionHandoffsRow",
       "config": {}
     },
     {

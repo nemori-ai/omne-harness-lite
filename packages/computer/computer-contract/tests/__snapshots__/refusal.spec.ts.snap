@@ -182,6 +182,13 @@ exports[`limitOf > says who keeps the agent from it: 'not-running-and-not-starte
 }
 `;
 
+exports[`limitOf > says who keeps the agent from it: 'not-tried-by-sight' 1`] = `
+{
+  "by": "nobody",
+  "changeable": false,
+}
+`;
+
 exports[`limitOf > says who keeps the agent from it: 'off-limits' 1`] = `
 {
   "by": "product",

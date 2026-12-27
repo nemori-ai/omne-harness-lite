@@ -69,7 +69,7 @@
 | `usage-adapters` | `@omne-harness/usage-adapters` 的 `./cordis` 插件 `createUsageAdaptersPlugin`：装上时向 `usageSources` 登记模型与工具两个来源、提供会话范围，卸下时撤回自己那两份。会话范围读会话日志的 Run 开始与压缩消息，答出 Agent 拥有者下的执行与压缩提供者拥有者下的压缩任务；两个拥有者名由本行显式给出（`@omne-harness/agent`、`@omne-harness/context-compaction`） | `usageSessionScope` | `usageSources` | `modelDispatchFacts`、`toolAccounts`、`session`（以 `reader` 调用方）。取不到时那一个来源或会话范围答依据不可用 | 无 |
 | `session-provider` | `@omne-harness/session-cordis` 的插件 | `session`（四个面）；协调器与调度器，含推进触发调度器 S1 | `sessionAccessCheck`、`sessionDelegatedTransactions`（受信）、`sessionPrincipals`、`sessionWorkPrincipals`（受信）、`assemblyLifecycle`、`telemetry`（行体在它上面构造 Session 遥测 facade，把 `measure` 与 `diagnose` 交给插件；记录按访问的租户作用域）、`tenantDomains`、`tenantDomainScannerPrincipal`（受信；行体以部署扫描主体调用 `tenantDomains.enumerate`，在只对插件可见的子作用域里提供 `sessionTenants`，插件在有序启动时据此给每个租户绑定扫描者）；`principalVerifier`、`principalIssuer`（受信，按调用现取）：子会话此刻由别的工作进程持有时，行体给实例的级联转交口把对子会话的控制交那个进程的 `session` 维护者面受理，主体在这边核过、只送描述，到那边重签 | `sessionIdentity`、`sessionEvidence`、`sessionContextInput`、`sessionIdleInput`、`sessionAgentDrive`、`sessionScopeRelease`、`sessionClock`、`sessionTransactions`（只服务 `pending`、`references`、`releasedScopes` 三项目录读取）；`sessionBeforeIntake`、`sessionInputSources`（每次受理现取：处理件按当下登记着的运行；登记着处理件时，来源声明定这条输入过不过处理；要用到而缺席时这条输入答 `unavailable`，已受理的照样认回） | `admission`：省略；写 `'none'` 表示本部署声明没有处理件，这时不取登记面 |
 | `session-ad02` | AD-02 Agent 同日志解释（session-adapters 的 `createSessionJournalInterpretationPlugin`） | 无 | `session`（`'coordinator'`）、`sessionTransactions`（`commitLog` 所在的端口，日志解释的写口，与 AD-05 同构）；`agentJournal`（会话收完一个执行之后向它确认）、`sessionExecutionStatus`（同一提供者，读执行的修订与事件位置，两种执行记录都答）；`storage`、`tenantDomainLookup`（受信，只读该 execution 的执行记录分区）；`sessionWorkPrincipals`（受信，取协调者主体） | 协调者主体来源（经受信 `sessionWorkPrincipals` 的 `forSession` 构造） | 无：插件不取配置 |
-| `session-ad03` | AD-03 持有者、回放、事实及按租户装配的模式生产者。注册成功后刷新；提交事件仅唤醒原来源重读。另装配会话工作目录的步前动作：它只在一步开始之前被叫到，核验所选实例并读「工作区之外的文件」算出文件范围；所选的是 DRB 时按调用现取 `drb`，问它此刻的根与范围（`drb-session` 行目录下的 `targets.ts`），得到的值和块里的不同时把一条步提交写进工作线日志；同一个动作再用这组实例发布约定与副本两块；提交事件不刷新它。又声明点 `session.context-blocks`，把发行自己的三块放上去，按租户装这个点上每一块的生产者，每一步之前现问各块的值，给新的一块写登记、给撤下的写移除；撤没撤下按调用现取 `pluginServer` 与应用报的「外部行都起来了没有」，说不准就按读不到 | `runtimeContextReaderEligibility`、`sessionReplayFacts`、`sessionScopeLookup`、`sessionModesInstallation`、`sessionWorkingDirectory`、`sessionContextBlocks` | `dynamis`、`runtimeContext`、`session`、`sessionWorkPrincipals`、`sessionModesPrincipals`、`principalVerifier`、`storage`、`tenantDomainLookup`、`definitionMappings` | 协调者主体及模式租户主体；共享精确采用定义表；`sessionModesInstallation` 是应用装配口，不授予权限 | `scopeIndexEntries`、`pageBytes`、`defaultDirectory`（没有附着工作区的会话的工作目录；运维者层给服务端工作区设置的真实路径） |
+| `session-ad03` | AD-03 持有者、回放、事实及按租户装配的模式生产者。注册成功后刷新；提交事件仅唤醒原来源重读。另装配会话工作目录的步前动作：它只在一步开始之前被叫到，核验所选实例并读「工作区之外的文件」算出文件范围；所选的是 DRB 时按调用现取 `drb`，问它此刻的根与范围（`drb-session` 行目录下的 `targets.ts`），得到的值和块里的不同时把一条步提交写进工作线日志；同一个动作再用这组实例发布约定与副本两块；提交事件不刷新它。又声明点 `session.context-blocks`，把发行自己的三块与工作线的两块（来历、没结束的后台调用）放上去，按租户装这个点上每一块的生产者，每一步之前现问各块的值，给新的一块写登记、给撤下的写移除；撤没撤下按调用现取 `pluginServer` 与应用报的「外部行都起来了没有」，说不准就按读不到 | `runtimeContextReaderEligibility`、`sessionReplayFacts`、`sessionScopeLookup`、`sessionModesInstallation`、`sessionWorkingDirectory`、`sessionContextBlocks` | `dynamis`、`runtimeContext`、`session`、`sessionWorkPrincipals`、`sessionModesPrincipals`、`principalVerifier`、`storage`、`tenantDomainLookup`、`definitionMappings` | 协调者主体及模式租户主体；共享精确采用定义表；`sessionModesInstallation` 是应用装配口，不授予权限 | `scopeIndexEntries`、`pageBytes`、`defaultDirectory`（没有附着工作区的会话的工作目录；运维者层给服务端工作区设置的真实路径） |
 | `session-ad04` | AD-04 历史源（session-adapters 的 `createSessionHistorySource`） | `contextHolderSources`（K-RQ 持有者部件） | `session`（`'reader'`；下界子插件 `'coordinator'`） | 历史头解码 `historySessionOf`；`sessionAdoptedRequests`（会话自己记录的固定请求事实，`agent-journal` 行的提供者给出），窄采用来源 `adopted` 每次读取时现取，缺席时答不可用。`sessionModelHistoryReadiness` 由 `agent-journal` 提供。读取模型历史时现取，核对工作区来源资格并取得已补齐正文的历史基准。服务缺席时返回不可用 | `scopeIndexEntries`、`pageBytes`，由运维者层给 |
 | `session-ad05` | AD-05 Model 日志消费适配（session-adapters 的 `createSessionModelLogConsumptionPlugin`） | 无 | `session`（`'coordinator'`）；`agentJournal`、`sessionExecutionStatus`、`agentJournalEntries`（条目端口）、`agentMaterials`（同一 Journal 提供者）；`sessionTransactions`（`commitEntries` 所在的端口）；`sessionWorkPrincipals`（受信，取协调者主体） | 协调者主体来源 | 无：插件不取配置 |
 | `session-ad06` | AD-06 Tool 日志消费适配 | 无 | `session`（`'coordinator'`）；同一 Journal 提供者的 results、条目与材料视图（`agentJournal`、`sessionExecutionStatus`、`agentJournalEntries`、`agentMaterials`）；`sessionTransactions`（`commitEntries` 所在的端口，后果、进度与答案的同批提交只经它）；`sessionWorkPrincipals`（受信，取协调者主体） | 协调者主体来源；Agent 自有交付材料解码 | 超时与重试退避 |
@@ -127,6 +127,7 @@
 | `runtime-context` | `@omne-harness/runtime-context-cordis` 的插件 | `runtimeContext` | `runtimeContextTrust`（受信） | 无 | `retention`（初值 64）；`replayCapacity`（初值 10000）；`supplyBoundMs`（初值 30000）；`settleBoundMs`（初值 1000）；`readCacheEntries`（初值 256，0 表示不缓存）；`diagnostics`（诊断级别）。初值由装配给 |
 | `runtime-context-tenant-scope` | 一个行内插件，加载 `@omne-harness/runtime-context-cordis-contract` 的 `runtimeContextTenantBlocksPlugin` 与 `@omne-harness/static-scope-holder` 的 `./cordis` 插件 `tenantScopePlugin`：租户级作用域的登记面与持有者。登记面在 Runtime Context 不在时也在；持有者随 Runtime Context 来去 | `runtimeContextTenantBlocks`：登记面 `runtime-context.tenant-blocks`，拥有块的行贡献块声明与供值函数，要读的行贡献需要绑定，贡献方卸下就撤走；`runtimeContextTenantScope`：持有者，确保一个租户的作用域、签发读者、读；`listedWork`：应用自己定义的窄读口，答一个会话的工作在不在供给某项需要的清单里，读的人交会话与需要的名字，拿不到这个作用域的主体 | `runtimeContext` | 无 | 无 |
 | `session-intake-budget` | 行体：加载 `@omne-harness/session-adapters` 的 `sessionIntakeSettingsPlugin`（会话自己带的一项按租户的设置「待处理输入的上限」），并向登记面贡献块 `session.intake-budget`，供值时经 `tenantIndependentSettings` 读这个租户此刻的值，读不到答依据不可用 | 无 | `runtimeContextTenantBlocks`、`tenantIndependentSettings` | 无 | 无 |
+| `session-handoffs` | 行体：加载 `@omne-harness/session-adapters` 的 `sessionHandoffSettingsPlugin`（会话自己带的实验项「不限交接次数」，可配租户与一段对话两层），并答此刻对一条工作线放没放开交接的上限：经 `tenantIndependentSettings` 读租户那几层与它们的锁，不提交，再加上工作线日志里这段对话自己的那一层；读不出答没有放开。`session-ad04`、`agent-journal` 与 `session-ad03` 按调用现取 | `sessionHandoffsLifted` | `tenantIndependentSettings` | 无 | 无 |
 | `workspace-outside-files` | 行体：「工作区之外的文件」这项设置经 Runtime Context 供给的两头。向登记面贡献块 `workspace.outside-files`（工作区声明的独立设置在这个租户此刻的档），供值时经 `tenantIndependentSettings` 读，读不到答依据不可用；并提供读这一块的服务：以协调者类读者经租户这一层的作用域读，读不到时答原因，不答成任何一档。会话一步开始之前的动作（行 `session-ad03` 的工作区目标端口）算文件范围时问这个服务，不认识治理的设置服务 | `workspaceOutsideFiles` | `runtimeContextTenantBlocks`、`tenantIndependentSettings` | 无 | 无 |
 | `session-observation` | `@omne-harness/session-observation` 的 `./cordis` 插件 `createSessionObservationPlugin` | `sessionObservation`：会话观察的领域面，登录的人以自己的主体对一条工作线建立观察，得到状态帧、快照与增量 | `session`（`caller: 'reader'`，只用日志读取面的 `begin`、`next`、`since`）、`modelStreamReferences`、`modelStreamObservation` | 无 | `policy`（刷新策略 `ObservationRefreshPolicy` 的部分字段）与 `locatePages`，都可省，省掉的取成员的默认初值（间隔 1000 ms、退避 1.5、次数 60、累计等待 30 分钟、取流等待 5 s、待流间隔 200 ms、待流窗口 30 s、翻页 4）；发行层不写。唤醒定位的种类集合是 `call.bound`、`run.started`、`run.terminal`，会话站位的 `session.model-selected`、`session.mode-changed`、`session.workspace-changed`、`session.archived`、`session.unarchived`，加本部署读历史的种类（运维者层 `LOCAL_HISTORY_KINDS`，与读历史同一个来源）；刷新策略取成员的默认初值。插件在树上只挂一个 `session-cordis-contract/committed` 监听者，按租户与工作线分发给各次观察。见[会话观察的 Cordis 页](../../../packages/session/SPEC.md#会话观察) |
 | `dispatch` | 应用成员的派发组合：`@omne-harness/dispatch-local` 的 `./cordis` 插件 `createDispatchLocalPlugin`，一个提供者服务全部租户；每个租户的派发登记存在这个租户自己的事务域里（`tenantDomainLookup` 查，未登记时经 `tenantDomainRegistration` 先登记），第一次问到时在那里登记派发的存储组合。本应用在这一行接上派发留的端口：资格（调用方是不是它所说的那个会话核验过的工作主体；派发的系统主体只许读）、Agent 定义的类型（读 `agentDefinitionCatalog`）、隔离副本（`workspace` 行的副本面）、挂着的工作区（`drb` 行）与许可预核（身份与授权）；会话端口与报告等待端口由 `dispatch-session`、`dispatch-tool` 两行挂上来，每次调用现取，没挂着时读答依据不可用、写不发生 | `dispatching`、`dispatchReconciling` | `storage`、`tenantDomainLookup`、`tenantDomains`、`tenantDomainScannerPrincipal`（受信；启动时与按间隔的对账以部署扫描主体枚举租户）、`dispatchPrincipal`（受信） | `tenantDomainRegistration`（受信；第一次要某个租户的派发时现取）；`agentDefinitionCatalog`；`composition`，行体承载，停止时先不接新的、等在途的各有结局，再停对账，不取消任何派发 | 策略 `policy`：同时开着的派发数上限与对账间隔，由运维层给，发行层不写数值；缺失或无效时这一行不启动 |
@@ -321,6 +322,9 @@ flowchart LR
   session-before-intake -. sessionMentionSources .-> session-provider
   session-before-intake -. sessionMentionSources .-> workspace
   session-before-intake -. sessionMentionSources .-> session-ad03
+  session-handoffs -. sessionHandoffsLifted .-> session-ad03
+  session-handoffs -. sessionHandoffsLifted .-> session-ad04
+  session-handoffs -. sessionHandoffsLifted .-> agent-journal
   session-input-sources -. sessionInputSources .-> session-provider
   storage --> workspace
   authorization --> session-storage
@@ -741,7 +745,7 @@ flowchart LR
 | `usage-adapters` | 无 |
 | `session-provider` | `cursors`（进程自己的／进程／—）；`inputs`（进程自己的／进程／—）；`operations`（进程自己的／进程／—）；`tenants`（进程自己的／进程／—） |
 | `session-ad02` | 无 |
-| `session-ad03` | `captured`（进程自己的／进程／—）；`coordinates`（进程自己的／进程／—）；`directories`（进程自己的／进程／—）；`entries`（进程自己的／进程／—）；`inFlight`（进程自己的／进程／—）；`known`（进程自己的／进程／—）；`live`（进程自己的／进程／—）；`made`（进程自己的／进程／—）；`mounted`（进程自己的／进程／—）；`pending`（进程自己的／进程／—）；`producers`（进程自己的／进程／—）；`refused`（进程自己的／进程／—）；`unstarted`（进程自己的／进程／—） |
+| `session-ad03` | `captured`（进程自己的／进程／—）；`coordinates`（进程自己的／进程／—）；`directories`（进程自己的／进程／—）；`entries`（进程自己的／进程／—）；`inFlight`（进程自己的／进程／—）；`known`（进程自己的／进程／—）；`live`（进程自己的／进程／—）；`made`（进程自己的／进程／—）；`mounted`（进程自己的／进程／—）；`pending`（进程自己的／进程／—）；`producers`（进程自己的／进程／—）；`refused`（进程自己的／进程／—）；`unstarted`（进程自己的／进程／—）；`values`（进程自己的／进程／—） |
 | `session-ad04` | 无 |
 | `session-ad05` | 无 |
 | `session-ad06` | 无 |
@@ -799,6 +803,7 @@ flowchart LR
 | `runtime-context` | 无 |
 | `runtime-context-tenant-scope` | `requests`（进程自己的／进程／—） |
 | `session-intake-budget` | 无 |
+| `session-handoffs` | 无 |
 | `workspace-outside-files` | 无 |
 | `session-observation` | 无 |
 | `dispatch` | `pending`（作业／租户／e-gaps）；`quiet`（作业／租户／e-gaps）；`woken`（作业／租户／e-gaps） |
@@ -810,7 +815,7 @@ flowchart LR
 | `model-tools-session` | 无 |
 | `system-extensions` | 无 |
 | `session-others-changed` | 无 |
-| `workspace-copies` | `known`（进程自己的／进程／—）；`hindered`（作业／系统／—）；`quiet`（活体／会话／—） |
+| `workspace-copies` | `known`（进程自己的／进程／—）；`hindered`（作业／系统／—）；`quiet`（活体／会话／—）；`ends`（活体／会话／—）；`running`（作业／会话／—）；`told`（活体／会话／—） |
 | `canvas` | 无 |
 | `session-canvas` | 无 |
 | `media-canvas` | 无 |

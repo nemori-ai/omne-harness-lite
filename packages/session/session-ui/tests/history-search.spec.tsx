@@ -38,6 +38,7 @@ const WORDS: SearchAsk = { text: '受理', mode: 'words', caseSensitive: false, 
 const hit = (position: string, over: Partial<SearchHit> = {}): SearchHit =>
   ({
     session: 'ses_a',
+    segment: 1,
     position,
     kind: 'message.user',
     at: null,

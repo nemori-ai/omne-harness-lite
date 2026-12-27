@@ -75,7 +75,7 @@ final class PersonHands: @unchecked Sendable {
       let (aim, at) = try hand.over(input, nil)
       let (isLeft, clicks) = (input["button"] as? String != "right", input["clicks"] as? Int ?? 1)
       // They may be about to drag, to anywhere in it.
-      if isLeft, hand.staysAwake, aim.window == hand.window.number { try? hand.comesUp(CGRect(origin: .zero, size: aim.bounds.size), of: aim) }
+      if isLeft, hand.staysAwake, aim.window == hand.window.number, aim.front == nil { try? hand.comesUp(CGRect(origin: .zero, size: aim.bounds.size), of: aim) }
       held.button = (isLeft, aim, at, clicks)
       if isLeft { downs.put(Down(run: hand.window.run.name, window: aim.window, at: at, bounds: aim.bounds)) }
       hand.acts()
@@ -121,7 +121,7 @@ extension Hand {
   fileprivate func over(_ input: [String: Any], _ kept: Aim?) throws -> (Aim, CGPoint) {
     let own = try aim()
     let at = place(of: input, in: own)
-    let hung = family().first { $0.frame.contains(at) }.map { Aim(pid: own.pid, window: $0.number, bounds: $0.frame) }
+    let hung = family().first { $0.frame.contains(at) }.flatMap { $0.number == own.front?.key ? nil : $0 }.map { Aim(pid: own.pid, window: $0.number, bounds: $0.frame) }
     let aim = kept ?? hung ?? own
     return (aim, CGPoint(x: at.x - aim.bounds.minX, y: at.y - aim.bounds.minY))
   }
@@ -134,6 +134,6 @@ extension Hand {
     awake = hears ? focused : window.number
     let own = try aim()
     let one = hears ? Aim(pid: own.pid, window: focused!, bounds: own.bounds) : own
-    try gets(one, hears: { try hears || hasKeyboard() })
+    try gets(one, hears: { try hears || window.hasKeyboard() })
   }
 }

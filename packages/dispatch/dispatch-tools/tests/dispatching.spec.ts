@@ -39,7 +39,7 @@ describe('the dispatch command: the first segment', () => {
     })
     expect(first.ok.closedResult).toBe(DISPATCH_CLOSED_RESULT)
     expect(DISPATCH_CLOSED_RESULT).toBe(
-      'The dispatch is still in progress: this call stopped waiting, the dispatched work did not stop. Its report will come to this session later as a reminder. Read it with the command show, or take it back with withdraw.',
+      'The dispatch is still in progress: this call stopped waiting, the dispatched work did not stop. Its report, or a word that there is none, will come to this session later as a reminder. Read it with the command show, or take it back with withdraw.',
     )
     expect(JSON.parse(new TextDecoder().decode(first.ok.state))).toEqual({ dispatch: accepted.id })
     expect(w.made('dispatch')).toEqual([
@@ -105,6 +105,9 @@ describe('the dispatch command: the first segment', () => {
       isolated: true,
       name: '运费',
     })
+    const allow = [{ tool: 'Computer', command: 'open', params: { app: 'Notes' } }]
+    expect(await asked({ allow })).toMatchObject({ allow })
+    expect(await asked({})).not.toHaveProperty('allow')
     expect(await asked({ isolated: false })).toMatchObject({ isolated: false })
     expect(await asked({ name: '运费' })).not.toHaveProperty('isolated')
   })
@@ -198,7 +201,10 @@ describe('the dispatch command: the segment after the wait', () => {
       answered(dispatchOf({ state: 'failed', failure, isolation, landing })),
     )
     expect(JSON.stringify(failed)).toContain('cart.ts overlaps')
-    expect(JSON.stringify(failed)).toContain('write to that session with Agents message')
+    expect(JSON.stringify(failed)).toContain('Have it go on with Agents message to that session')
+    const taken = await resume(answered(dispatchOf({ state: 'withdrawn', isolation, landing })))
+    expect(JSON.stringify(taken)).toContain('do not dispatch it again')
+    expect(JSON.stringify(taken)).not.toContain('Have it go on')
   })
 
   it('says when the report is the last reply of the run, and when it was cut', async () => {

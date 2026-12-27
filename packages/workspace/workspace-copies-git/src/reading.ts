@@ -87,6 +87,14 @@ export async function isAfter(
   return false
 }
 
+export async function commitsIn(
+  { theirs }: Pick<PrivateRepository, 'theirs'>,
+  directory: string,
+): Promise<number> {
+  const onNone = ['rev-list', '--count', 'HEAD', '--not', '--branches', '--tags', '--remotes']
+  return Number((await theirs(directory, onNone)).stdout.toString('utf8').trim())
+}
+
 export async function sizesOf(
   repository: PrivateRepository,
   states: readonly string[],

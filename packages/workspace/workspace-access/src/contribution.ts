@@ -25,6 +25,7 @@ import type {
 } from '@omne-harness/workspace-protocol'
 import { createChangeHandlers } from './change-handlers.ts'
 import { createConventionHandlers } from './convention-handlers.ts'
+import { createCopyHandlers, createCopyObservation } from './copy-handlers.ts'
 import { createFileHandlers } from './file-handlers.ts'
 import { createFileObservation } from './observe-files.ts'
 import type { WorkspaceFaces } from './ports.ts'
@@ -63,10 +64,16 @@ function summaryOf(summary: WorkspaceSummary): WorkspaceSummaryBody {
   return { workspace, type, standing: summary.standing }
 }
 
-function instanceOf({ instance, address, availability }: InstanceView): WorkspaceInstanceBody {
+function instanceOf({
+  instance,
+  address,
+  copyOf,
+  availability,
+}: InstanceView): WorkspaceInstanceBody {
   return {
     instance,
     address,
+    ...(copyOf !== null && { copyOf }),
     availability: availability.kind === 'unknown' ? { kind: 'unknown' } : availability,
   }
 }
@@ -92,7 +99,13 @@ function committed<T, B>(answer: Answer<T>, body: (value: T) => B) {
     case 'not-permitted':
       return DENIED
     case 'not-performed':
-      return invalid(answer.reason)
+      return {
+        outcome: 'invalid',
+        body: {
+          reason: answer.reason,
+          ...(answer.copies && { copies: answer.copies.map(each => ({ ...each })) }),
+        },
+      } as const
     case 'conflict':
       return { outcome: 'conflict', body: {} } as const
     case 'unavailable':
@@ -229,8 +242,11 @@ export function createWorkspaceContribution(
         faces.governance[method](caller, { ...named, target: body.target }),
       nothing,
     )
-  const onSelf = (method: 'leave' | 'destroy') =>
-    changed((faces, caller, named) => faces.governance[method](caller, named), nothing)
+  const leave = changed((faces, caller, named) => faces.governance.leave(caller, named), nothing)
+  const destroy = changed(
+    (faces, caller, named) => faces.governance.destroy(caller, named),
+    nothing,
+  )
   const associate = changed(
     (faces, caller, named, body: ChangeBody & { address: string }) =>
       faces.instances.associate(caller, { ...named, address: body.address }),
@@ -279,15 +295,19 @@ export function createWorkspaceContribution(
       'query-revoke-admin': queried('revoke-admin', nothing),
       remove: onTarget('remove'),
       'query-remove': queried('remove', nothing),
-      leave: onSelf('leave'),
+      leave,
       'query-leave': queried('leave', nothing),
-      destroy: onSelf('destroy'),
+      destroy,
       'query-destroy': queried('destroy', nothing),
       ...createFileHandlers(input),
       ...createWriteHandlers(input),
       ...createChangeHandlers(input),
       ...createConventionHandlers(input),
+      ...createCopyHandlers(input),
     },
-    observations: { 'observe-files': createFileObservation(input) },
+    observations: {
+      'observe-files': createFileObservation(input),
+      'observe-copies': createCopyObservation(input),
+    },
   }
 }

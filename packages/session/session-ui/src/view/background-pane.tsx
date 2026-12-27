@@ -26,6 +26,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react'
+import type { GatheredCalls } from '../model/gathered-calls.ts'
 import type { BackgroundCallItem, BackgroundCallsStore } from '../model/background-calls.ts'
 import { SideFrameContext } from './side-frame.tsx'
 import { SessionLoopTab } from './session-loop-tab.tsx'
@@ -212,19 +213,27 @@ export function BackgroundPane({
   )
 }
 
+const NOTHING_SHOWN: ReadonlySet<string> = new Set()
+const NOT_GATHERED = { of: () => NOTHING_SHOWN, subscribe: () => () => undefined }
+
 /** One line of receipt weight above the composer while calls run in the background; it opens 后台. */
 export function BackgroundHint({
   store,
+  gathered = NOT_GATHERED,
   tenant,
   session,
 }: {
   readonly store: BackgroundCallsStore
+  readonly gathered?: Pick<GatheredCalls, 'of' | 'subscribe'>
   readonly tenant: string
   readonly session: string
 }) {
   const frame = useContext(SideFrameContext)
   const view = useBackgroundCalls(store, tenant, session)
-  if (view.kind !== 'listed' || view.calls.length === 0) return null
+  const shown = useSyncExternalStore(gathered.subscribe, () => gathered.of(session))
+  if (view.kind !== 'listed') return null
+  const count = view.calls.filter(({ producer }) => !shown.has(producer.call)).length
+  if (count === 0) return null
   return (
     <Button
       variant="ghost"
@@ -234,7 +243,7 @@ export function BackgroundHint({
       // A click the keyboard made has no pointer count: then the bubble takes the focus, as from the figure.
       onClick={event => frame?.reveal(BACKGROUND_CALLS, event.detail === 0)}
     >
-      后台有 {view.calls.length} 项在跑
+      后台有 {count} 项在跑
     </Button>
   )
 }

@@ -11,6 +11,7 @@ import {
   fakeCopies,
   fakeDefinitions,
   fakeModels,
+  fakePermissions,
   fakeSessions,
   fakeWaits,
 } from '@omne-harness/dispatch/testing'
@@ -69,6 +70,7 @@ export function fakePorts() {
     copies: fakeCopies(),
     definitions: fakeDefinitions(),
     models: fakeModels(),
+    permissions: fakePermissions(),
   }
 }
 

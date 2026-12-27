@@ -78,6 +78,25 @@ const fill = (on: string, text: string, finish: 'leave' | 'stay' = 'leave'): Act
 const save: ActStep = { do: 'press', key: 's', held: ['cmd'] }
 
 describe('a batch of steps', () => {
+  it('takes nothing for its doing that came under a pointer at rest and is gone with it', async () => {
+    const { hands, paper, open, act } = world()
+    const ref = await open()
+    const window = paper.apps[0]!.windows[0]!
+    const plain = window.elements
+    const under = [...plain, seen('k', 'button', 'Keep')]
+    const drag: ActStep = { do: 'drag', from: `${ref}:b`, to: `${ref}:d` }
+    hands.next = step => {
+      if (step.do === 'hover') window.elements = under
+      if (step.do === 'drag') window.elements = plain
+      return { kind: 'sent', kept: false }
+    }
+    const hover: ActStep = { do: 'hover', on: `${ref}:b` }
+    expect(valueOf(await act(ref, [hover])).steps).toEqual([{ end: 'done', proof: 'elsewhere' }])
+    // It is still there after a step in between, and the pointer leaves with the one after that.
+    expect(valueOf(await act(ref, [click(`${ref}:b`)])).steps).toEqual([{ end: 'sent' }])
+    expect(valueOf(await act(ref, [drag])).steps).toEqual([{ end: 'sent' }])
+  })
+
   it('is done one step after the other, and tells what each came to and what changed', async () => {
     const { hands, says, open, act } = world()
     const ref = await open()
@@ -133,7 +152,7 @@ describe('a batch of steps', () => {
   it.each([
     ['disabled', 'c', 'disabled'],
     ['is no field', 'b', 'unfit'],
-    ['is for a password', 'p', 'unfit'],
+    ['is for a password', 'p', 'secret'],
     ['is not there', 'z', 'stale'],
   ])('sends nothing to an element that %s', async (_, at, why) => {
     const { hands, open, act } = world()
@@ -279,7 +298,7 @@ describe('a password', () => {
     )
     const ref = await open()
     const step: ActStep = { do: 'press', key, held }
-    expect(valueOf(await act(ref, [step])).steps).toEqual([{ end: 'refused', why: 'unfit' }])
+    expect(valueOf(await act(ref, [step])).steps).toEqual([{ end: 'refused', why: 'secret' }])
     expect(hands.did).toEqual([])
     expect(valueOf(await act(ref, [{ ...step, key: 'return', held: [] }])).steps).toEqual([
       { end: 'sent' },

@@ -98,21 +98,29 @@ anchor: 最新联调轨道头 117f4d4714（mainline-v0 基线，26 个官方工�
 
 ![Gemini Helium 在 official-tools-use 第 1 阶与第 2 阶实测总览](figures/gemini-helium-eval.svg)
 
+### 工具之间怎样挑（relations-r01，2026-12-27）
+
+`Web` 与 `Shell` 的说明各加一句之后，「许多页各取一点」合成一个程序的比例在留出集上从 27% 升到 55%，别的题与旧考卷不变差；大页面的真部署省 63%，小页面贵 6%。`Computer` 从这一轮起进了考卷，只考选不选它。读法与还没弄清的几格在[这一轮的台账](rounds/relations-r01/README.md)。
+
+工具给模型的说明一改，`tool-release` 写清单时会提醒哪几组关系该重测；它比的是 [`rounds/measured-texts.json`](rounds/measured-texts.json)，量过之后用 `tool_lever.mjs measured` 更新。
+
 ## 怎样爬与一键核验
 
-开工或评审时先运行以下四条确定性校验命令，确认代码、数据钉子、零字面量编译门及全部图表/论文表一致：
+开工或评审时先运行以下五条确定性校验命令，确认代码、数据钉子、零字面量编译门及全部图表/论文表一致：
 
 ```sh
 node .meta_harness/optimization/official-tools-use/bench/run/tool_lever.mjs selftest
 node .meta_harness/optimization/official-tools-use/bench/run/tool_lever.mjs check-literals
 python3 -I .meta_harness/optimization/official-tools-use/bench/papers.py --check
+python3 .meta_harness/optimization/official-tools-use/bench/run/relations.py selftest --data ../omne-harness-benchmarks/official-tools-use/relations
 uv run --no-project --with datasets==5.2.0 python -I .meta_harness/optimization/protocol/tools/load_check.py ../omne-harness-benchmarks/official-tools-use
 ```
 
-## 数据（第九版 `229ddf96a3`，共 2,546 条）
+## 数据（第十版 `00f6bbe65c`，共 2,707 条）
 
-数据存放在私有仓库 [nemori-ai/omne-harness-benchmarks](https://github.com/nemori-ai/omne-harness-benchmarks) 的 `official-tools-use/`，由 [data-pin.json](data-pin.json) 钉住提交 `229ddf96a3cd96e4dc0c058a7ca426c2d2b98c47`：
+数据存放在私有仓库 [nemori-ai/omne-harness-benchmarks](https://github.com/nemori-ai/omne-harness-benchmarks) 的 `official-tools-use/`，由 [data-pin.json](data-pin.json) 钉住提交 `00f6bbe65c347a1ecccdb0ddd475af2168f60275`：
 
+- **`relations`（161 条）**：工具之间怎样挑，调优 85 条、留出 76 条（已用 `1 / 5` 次），见[覆盖规格 3g](coverage.md#3g-工具关系集)。
 - **`bench-a`（195 条，157 条参考调用 100% 通过真实 OMNE codec 核验）**：`tuning` 119 条（基础 85 + 高难挑战 `hard-*` 34）、`holdout` 42 条（已用 `2 / 5` 次留出预算，余 `3 / 5` 次）、`fresh` 34 条（七语种多轮转向与盲区 OOD 新鲜集，已完成 `1 / 1` 次终验使命，下一周期按规矩降入 `tuning` 并另造新一批 `fresh`）。
 - **原私仓第三方多轮任务库（2,351 条，14 个配置）**：1,179 条跨 12 领域场景载体 + 621 条真实部署回放 `d = 0` 的旋钮变体 + 551 条 `records-desk` 参数化专属集（`Code`、`Ask`、`Tools`、`DynamicWorkflow`）。详见[覆盖规格](coverage.md)。
 

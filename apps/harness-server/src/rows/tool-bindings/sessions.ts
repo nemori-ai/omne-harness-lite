@@ -10,6 +10,7 @@ import type {
   SessionListItem,
   SessionListPage,
   EntryId,
+  HistoryPage,
 } from '@omne-harness/session-contract'
 import { sessionKey, sessionSearchKey } from '@omne-harness/session-cordis-contract/cordis'
 import type { HistorySearch, HistorySearchFailure, SearchQuery } from '@omne-harness/session-search'
@@ -99,6 +100,17 @@ const isoOf = (millis: number | null) =>
     ? null
     : new Date(millis).toISOString()
 
+/** Which session of the thread each entry of a page is of: the page says it of its earliest, and each one that opens says so. */
+function segmentsOf({ entries, segment = 1 }: HistoryPage): readonly number[] {
+  const backward = entries.length > 1 && BigInt(entries[0]!.id) > BigInt(entries.at(-1)!.id)
+  const written = backward ? entries.toReversed() : entries
+  let current = segment
+  const told = written.map(({ kind }, at) =>
+    at > 0 && kind === 'session.opened' ? (current += 1) : current,
+  )
+  return backward ? told.reverse() : told
+}
+
 type Listing = (after: string | null) => ReturnType<SessionDirectory<unknown>['list']>
 
 /** One list walked for one session: found, not in it, or walked as far as allowed. */
@@ -120,7 +132,6 @@ async function findIn(
   return { failure: { kind: 'limited' } }
 }
 
-/** The reads of one call: the call's principal and tenant, never anything the model named. */
 export function createBoundSessions(parent: Parent, ports: SessionsBindingPorts): BoundSessions {
   const { principal, tenant } = parent
   // Only a verified session work principal of this tenant reads; the access check then decides.
@@ -169,7 +180,7 @@ export function createBoundSessions(parent: Parent, ports: SessionsBindingPorts)
       }
       return { failure: { kind: 'not-found' } }
     },
-    async read({ session, cursor, direction, pageBytes, inherited, after }) {
+    async read({ session, cursor, direction, pageBytes, inherited, after, segment }) {
       const history = ports.history()
       if (history === undefined) return absent('the session history')
       if (!(await admitted())) return { failure: { kind: 'denied' } }
@@ -184,14 +195,17 @@ export function createBoundSessions(parent: Parent, ports: SessionsBindingPorts)
               direction,
               pageBytes,
               ...(inherited === true ? { inherited: true as const } : {}),
+              ...(segment === undefined ? {} : { segment }),
             })
       if ('failure' in page) return { failure: namedAs(failureOf(page.failure), after) }
-      const entries = page.ok.entries.map(entry => ({
+      const { next, exhausted, from } = page.ok
+      const segments = segmentsOf(page.ok)
+      const entries = page.ok.entries.map((entry, at) => ({
         position: entry.id,
         kind: entry.kind,
         payload: JSON.parse(writeJsonText(entry.payload)) as unknown,
+        ...(from === undefined ? { segment: segments[at]! } : {}),
       }))
-      const { next, exhausted, from } = page.ok
       return { ok: { entries, next, exhausted, ...(from === undefined ? {} : { from }) } }
     },
     async search(input) {
@@ -202,7 +216,11 @@ export function createBoundSessions(parent: Parent, ports: SessionsBindingPorts)
         scope:
           input.sessions === null
             ? { kind: 'tenant' }
-            : { kind: 'sessions', sessions: input.sessions as readonly SessionId[] },
+            : {
+                kind: 'sessions',
+                sessions: input.sessions as readonly SessionId[],
+                ...(input.segment === null ? {} : { segment: input.segment }),
+              },
         archived: input.archived,
         from: millisOf(input.from),
         to: millisOf(input.to),

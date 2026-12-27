@@ -49,4 +49,8 @@ export type LoopAct = Readonly<{
   slot: LoopSlot | null
   held: boolean
   said: boolean
+  /** A member of the end asked for it, and no model did. */
+  use?: 'run' | 'judge'
+  /** When what a member asked for is taken back, if it still runs then. */
+  untilMs?: number
 }>

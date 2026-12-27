@@ -1,9 +1,10 @@
-import type { RelativePath } from './files.ts'
+import { foldedPath, type RelativePath } from './files.ts'
+import type { Toward } from './landed-service.ts'
 
-/** What a place in a directory holds, as the store of the copies names it; null: no file. */
-export type FileState = string | null
+type NoFile = null
+type NameOfContent = string
+export type FileState = NameOfContent | NoFile
 
-/** One file as the source was looked at (`now`) and as it is to become (`into`). `people` is what it would hold without this landing. */
 export type FileAhead = Readonly<{
   path: RelativePath
   now: FileState
@@ -13,7 +14,7 @@ export type FileAhead = Readonly<{
 
 export type FileWritten = 'left' | 'written' | 'elsewhere'
 
-export type FileToWrite = FileAhead & Readonly<{ came: FileWritten }>
+export type FileToWrite = FileAhead & Readonly<{ came: FileWritten; peopleHadBefore?: FileState }>
 
 const isWritten = ({ came }: FileToWrite): boolean => came === 'written'
 
@@ -61,9 +62,56 @@ function foldedIn(work: LandingWork, path: RelativePath): LandingWork {
   }
 }
 
+type Ahead = Pick<FileAhead, 'path' | 'now' | 'into'>
+const comes = ({ now, into }: Ahead) => now === null && into !== null
+const goes = ({ into }: Ahead) => into === null
+
+function hasNoPlaceBeside(those: readonly Ahead[]): (file: Ahead) => boolean {
+  const above = (path: string) =>
+    path.split('/').map((_, at, all) => all.slice(0, at + 1).join('/'))
+  const names = new Set(those.map(({ path }) => foldedPath(path)))
+  const directories = new Set([...names].flatMap(above))
+  return ({ path }) => {
+    const name = foldedPath(path)
+    return !names.has(name) && (directories.has(name) || above(name).some(each => names.has(each)))
+  }
+}
+
+export type Respelling = Readonly<{ from: FileToWrite; to: FileToWrite }>
+
+export function respellingsIn({ files }: LandingWork): readonly Respelling[] {
+  const left = files.filter(({ came }) => came === 'left')
+  const coming = new Map(left.filter(comes).map(file => [foldedPath(file.path), file]))
+  return left.filter(goes).flatMap(from => {
+    const to = coming.get(foldedPath(from.path))
+    return to === undefined || from.now === null ? [] : [{ from, to }]
+  })
+}
+
+export function respelled(work: LandingWork, { from, to }: Respelling): LandingWork {
+  const files = work.files.map(file =>
+    file === to ? { ...file, now: from.now, peopleHadBefore: from.people } : file,
+  )
+  const moved = fileCame({ ...work, files }, from.path, { kind: 'written', theirs: null })
+  return from.now === to.into ? fileCame(moved, to.path, { kind: 'written', theirs: null }) : moved
+}
+
+/** What goes from one file to another is in both before it is in one, wherever the writing stops: so all that can be is written before anything is taken away, and nothing is while some of it could not be. */
+export function inWritingOrder<T extends Ahead>(all: readonly T[]): readonly T[] {
+  const [going, coming] = [all.filter(goes), all.filter(comes)]
+  const [waits, makesRoom] = [hasNoPlaceBeside(going), hasNoPlaceBeside(coming)]
+  return [
+    ...coming.filter(file => !waits(file)),
+    ...all.filter(file => !goes(file) && !comes(file)),
+    ...going.filter(makesRoom),
+    ...coming.filter(waits),
+    ...going.filter(file => !makesRoom(file)),
+  ]
+}
+
 export function startRound(work: LandingWork, ahead: readonly FileAhead[]): LandingWork {
   const isAside = ({ path }: FileAhead) => work.aside.some(each => each.path === path)
-  const files = ahead
+  const files = inWritingOrder(ahead)
     .filter(file => file.now !== file.into || isAside(file))
     .map((file): FileToWrite => ({ ...file, came: file.now === file.into ? 'written' : 'left' }))
   return files
@@ -82,10 +130,22 @@ export function fileCame(
 ): LandingWork {
   const file = work.files.find(each => each.path === path)
   if (file?.came !== 'left') return work
-  const { came: _left, ...written } = file
+  const { came: _left, peopleHadBefore = file.people, ...ahead } = file
+  const written: FileAhead = { ...ahead, people: peopleHadBefore }
+  const isMet = answer.kind === 'elsewhere' || answer.theirs !== null
+  const isMissed = isMet && file.into !== null
+  const makesRoom = isMissed ? hasNoPlaceBeside(work.files.filter(comes)) : null
+  const waits = (each: FileToWrite) =>
+    makesRoom !== null && each.came === 'left' && goes(each) && !makesRoom(each)
   const noted: LandingWork = {
     ...work,
-    files: work.files.map(each => (each === file ? { ...each, came: answer.kind } : each)),
+    files: work.files.map(each =>
+      each === file
+        ? { ...each, came: answer.kind }
+        : waits(each)
+          ? { ...each, came: 'elsewhere' }
+          : each,
+    ),
   }
   if (answer.kind === 'elsewhere') return noted
   const folded = foldedIn(noted, path)
@@ -97,11 +157,11 @@ export function fileCame(
 export function alsoAside(work: LandingWork, path: RelativePath, theirs: string): LandingWork {
   const file = work.files.find(each => each.path === path)
   if (file === undefined || file.came === 'left') return work
-  const { came, ...ahead } = file
+  const { came, peopleHadBefore = file.people, ...ahead } = file
   const last = work.rounds.flat().findLast(each => each.path === path)
   const written: FileAhead =
     came === 'written'
-      ? ahead
+      ? { ...ahead, people: peopleHadBefore }
       : {
           path,
           now: ahead.into,
@@ -115,13 +175,20 @@ export function alsoAside(work: LandingWork, path: RelativePath, theirs: string)
 export const lookedAfterStop = (
   work: LandingWork,
   holds: (path: RelativePath) => FileState,
-): LandingWork =>
-  work.files.reduce((sofar, { path, now, into, came }) => {
-    if (came !== 'left') return sofar
-    const present = holds(path)
-    if (present === into) return fileCame(sofar, path, { kind: 'written', theirs: null })
-    return present === now ? sofar : fileCame(sofar, path, { kind: 'elsewhere' })
-  }, work)
+): LandingWork => {
+  const [one] = respellingsIn(work).filter(
+    ({ from, to }) => holds(from.path) === null && holds(to.path) === from.now,
+  )
+  if (one !== undefined) return lookedAfterStop(respelled(work, one), holds)
+  const isThere = ({ path, into }: FileToWrite) => holds(path) === into
+  const isOther = (file: FileToWrite) => !isThere(file) && holds(file.path) !== file.now
+  const written = work.files
+    .filter(isThere)
+    .reduce((sofar, { path }) => fileCame(sofar, path, { kind: 'written', theirs: null }), work)
+  return work.files
+    .filter(isOther)
+    .reduce((sofar, { path }) => fileCame(sofar, path, { kind: 'elsewhere' }), written)
+}
 
 export const hasWritten = ({ rounds, files }: LandingWork): boolean =>
   files.some(isWritten) || rounds.some(round => round.length > 0)
@@ -146,10 +213,21 @@ export function endOfRound(work: LandingWork): RoundEnd {
     : { kind: 'again', work: { files: [], aside: work.aside, rounds } }
 }
 
-export const undoingOf = (
-  rounds: readonly LandingRound[],
-): readonly Readonly<{ base: LandingRound; to: LandingRound }>[] =>
-  rounds.toReversed().map(round => ({
-    base: round,
-    to: round.map(({ path, before, after }) => ({ path, before: after, after: before })),
-  }))
+type Round<T> = Readonly<{ before: T; after: T }>
+
+export const undoingOf = <T>(
+  rounds: readonly Round<T>[],
+): readonly Readonly<{ base: T; toward: T }>[] =>
+  rounds.toReversed().map(({ before, after }) => ({ base: after, toward: before }))
+
+/** What is to be taken out of the source for that, as if it had come by these rounds. Where the last to move it wrote nothing, for it was so by then, it is what the landing itself wrote. */
+export function roundsToTake<T>(
+  landed: readonly Round<T>[],
+  latest: readonly Round<T>[],
+  toward: Toward,
+): readonly Round<T>[] {
+  if (latest.length > 0) return latest
+  return toward === 'out'
+    ? landed
+    : landed.toReversed().map(({ before, after }) => ({ before: after, after: before }))
+}

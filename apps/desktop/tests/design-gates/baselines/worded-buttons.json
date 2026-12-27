@@ -196,7 +196,7 @@
     "packages/session/session-ui/src/view/attached-line.tsx | 收起/列出全部": {
       "name": 1
     },
-    "packages/session/session-ui/src/view/background-pane.tsx | 后台有 {view.calls.length} 项在跑": {
+    "packages/session/session-ui/src/view/background-pane.tsx | 后台有 {count} 项在跑": {
       "name": 1
     },
     "packages/session/session-ui/src/view/composer-menu.tsx | 按原样发送": {
@@ -247,6 +247,9 @@
     "packages/workspace/workspace-ui/src/view/elsewhere-panel.tsx | 在存/存在这里": {
       "commit": 1
     },
+    "packages/workspace/workspace-ui/src/view/landings-view.tsx | 看 agent 改了什么": {
+      "name": 1
+    },
     "packages/workspace/workspace-ui/src/view/file-found-view.tsx | 也找被忽略的": {
       "choice": 1
     },
@@ -271,7 +274,7 @@
     "packages/computer/computer-ui/src/view/window-card.tsx | 去看这扇窗": {
       "choice": 1
     },
-    "packages/computer/computer-ui/src/view/window-strip.tsx | {nameOf(view)} 派出的 agent": {
+    "packages/computer/computer-ui/src/view/window-strip.tsx | {nameOf(view)} {agent}": {
       "name": 1
     },
     "packages/plugin/plugin-ui/src/view/plugin-page.tsx | {name}": {

@@ -1,6 +1,7 @@
 export * from './adjust.ts'
 export * from './adjust-members.ts'
 export * from './aggregate.ts'
+export * from './another.ts'
 export * from './attached.ts'
 export * from './attaching.ts'
 export type * from './attachment.ts'

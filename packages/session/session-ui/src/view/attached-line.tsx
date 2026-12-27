@@ -8,10 +8,13 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
+import type { Reader } from '@omne-harness/shell-contract'
 import type { BackgroundCallsStore } from '../model/background-calls.ts'
+import { asCopies, type CopiesTold } from '../model/copies-here.ts'
 import { outcomeSentence } from '../model/notices.ts'
 import {
   chipsHere,
+  keyIn,
   chipsOf,
   EMPTIED_WORDS,
   GOING,
@@ -24,7 +27,13 @@ import {
 import { standingIn } from '../model/place-actions.ts'
 import type { PickHow, PlaceAsking, PlaceAttempt } from '../model/place-change.ts'
 import { placeKey } from '../model/place-memory.ts'
-import { pathIn, resourceOf, toldCloser, type ResourceChoice } from '../model/session-resources.ts'
+import {
+  pathIn,
+  resourceOf,
+  toldCloser,
+  type ResourceChoice,
+  type SessionResource,
+} from '../model/session-resources.ts'
 import type { SessionWorkStore } from '../model/session-work.ts'
 import type { InLine } from '../model/waiting-words.ts'
 import type {
@@ -37,6 +46,7 @@ import { ChipRow } from './attached-chips.tsx'
 import { ComposerKeysContext } from './composer.tsx'
 import { LeftRunning } from './left-running.tsx'
 import { PlaceNotice, PlacePopover, usePlaceAttempt, type PlacePicking } from './place-picker.tsx'
+import { NO_COPIES_TOLD, useCopiesTold } from './use-copies-told.ts'
 import { useOffered } from './use-offered.ts'
 
 const NO_CHOICES = '现在没有能选的工作区'
@@ -76,6 +86,7 @@ type LineProps = PlacePicking &
     session: string
     titleOf: (session: string) => string | null
     onOpenDrb?: (drb: string) => void
+    copies?: Reader<CopiesTold>
   }>
 
 function useSelection({
@@ -284,6 +295,21 @@ function Told({
   )
 }
 
+const placesIn = (resource: SessionResource) =>
+  resource.kind === 'attached'
+    ? resource.places.map(place => ({ key: keyIn(place), at: place }))
+    : []
+
+const actionsOn = (line: LineProps, drb: string | null): readonly ChipAction[] => {
+  const { choice, tenant, session, onOpenDrb } = line
+  return [
+    { label: '换成别的…', run: () => void choice.ask(tenant, session) },
+    ...(drb === null || onOpenDrb === undefined
+      ? []
+      : [{ label: '打开这份 DRB', run: () => onOpenDrb(drb) }]),
+  ]
+}
+
 /** The last line of the composer's sheet: what the session works in, and where a person changes it. */
 export function AttachedLine(props: LineProps) {
   const { store, memory, changes, pickDirectory, choice, tenant, session, shut } = props
@@ -315,15 +341,7 @@ export function AttachedLine(props: LineProps) {
   const resource = toldCloser(resourceOf(view, title), here, pathOf)
   const back = (): void => handles?.current()?.focus()
   const doing = why === null ? doingOn(props, open, back) : null
-  const actions: readonly ChipAction[] =
-    why === null
-      ? [
-          { label: '换成别的…', run: () => void choice.ask(tenant, session) },
-          ...(drb === null || onOpenDrb === undefined
-            ? []
-            : [{ label: '打开这份 DRB', run: () => onOpenDrb(drb) }]),
-        ]
-      : []
+  const actions = why === null ? actionsOn(props, drb) : []
   // With nobody to list workspaces there is none to choose: the line only says where that is.
   const plain = view.kind === 'read' && view.resource === null && !offered ? view.directory : null
   const isPlaced = here !== null && (here.places.length > 0 || here.drb?.named === true)
@@ -337,9 +355,14 @@ export function AttachedLine(props: LineProps) {
       : isPlaced
         ? chipsHere(here, resource, doing, onOpenDrb, pathOf)
         : [...chipsOf(resource).map(chip => ({ ...chip, actions })), ...kept]
+  const copies = useCopiesTold(
+    props.copies ?? NO_COPIES_TOLD,
+    tenant,
+    isPlaced ? here.places : placesIn(resource),
+  )
   // It shows where the session is going at once, and goes back to where it is when it did not get there.
   const shown = !going
-    ? standing
+    ? asCopies(standing, copies)
     : attempt.ahead === null
       ? [{ key: 'going', words: attempt.name, hint: GOING, goes: true } as const]
       : attempt.ahead.map(goingChip)

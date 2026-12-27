@@ -176,6 +176,17 @@ describe('withdraw', () => {
     })
     expect(w.made('withdraw')).toEqual([[CONTEXT, withdrawn.id]])
   })
+
+  it.each([
+    ['not-needed', 'so nothing of the work was done'],
+    ['start-not-known', 'Do not take it that nothing was done'],
+  ] as const)('says what is known of its session: %s', async (stop, said) => {
+    const w = world({ withdraw: async () => done(dispatchOf({ state: 'withdrawn', stop })) })
+    const params = { dispatch: reported.id }
+    const { value } = valueOf(await ask(w, { command: 'withdraw', params }))
+    expect(value['stop']).toBe(stop)
+    expect(value['note']).toContain(said)
+  })
 })
 
 describe('a dispatch in copies of its own', () => {

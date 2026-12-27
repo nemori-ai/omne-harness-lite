@@ -56,6 +56,17 @@ final class Stops: @unchecked Sendable {
   func clear(_ name: String) { lock.withLock { _ = locks.remove(name) } }
 }
 
+/// Sees to it and goes. While this program is there no other may do anything at the desktop: once its time is over it goes all
+/// the same, and the next one sees to what it left.
+func goes(within seconds: Double, _ first: () -> Void) -> Never {
+  Thread.detachNewThread {
+    Thread.sleep(forTimeInterval: seconds)
+    _exit(0)
+  }
+  first()
+  _exit(0)
+}
+
 /// The locks nobody else has written down yet, on a disk of this program's own: it is pressed also while the server hangs.
 struct LockBox {
   private let place: URL?
@@ -87,13 +98,16 @@ struct LockBox {
   }
 }
 
-/// Where the button of a drag went down, on the disk until it is up: when this program is killed on the way, an application
-/// would go on dragging, and the next helper lets go there before it does anything else.
+/// Where a button went down that stays so for a while, or which key did, on the disk until it is up: when this program is
+/// killed on the way, an application would go on dragging, and the next helper lets go there before it does anything else.
 struct Down: Codable {
   let run: String
   let window: UInt32
   let at: CGPoint
   let bounds: CGRect
+  /// Of whoever hears the keys there, and which it is.
+  var key: Key?
+  struct Key: Codable { let pid: pid_t; let code: CGKeyCode }
 }
 struct DownBox: Sendable {
   private let place: URL?
@@ -108,7 +122,8 @@ struct DownBox: Sendable {
   func lifts() {
     guard let place, let kept = try? Data(contentsOf: place) else { return }
     if let down = try? JSONDecoder().decode(Down.self, from: kept), let run = Run(name: down.run) {
-      Aim(pid: run.pid, window: down.window, bounds: down.bounds).mouse(.leftMouseUp, at: down.at, count: 1, flags: [])
+      let aim = Aim(pid: down.key?.pid ?? run.pid, window: down.window, bounds: down.bounds)
+      if let key = down.key { aim.key(key.code, down: false) } else { aim.mouse(.leftMouseUp, at: down.at, count: 1, flags: []) }
     }
     empty()
   }

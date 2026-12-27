@@ -19,6 +19,10 @@ export {
   plainOf,
   type CallReading,
   type DescribeCall,
+  type HappenedSince,
+  type SinceTheLast,
+  type DescribeReminder,
+  type Describing,
   type MadeCall,
 } from './history.ts'
 export { createGoalSessions } from './sessions.ts'

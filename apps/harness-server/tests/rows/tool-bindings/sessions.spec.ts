@@ -56,7 +56,7 @@ function world(
     listArchived: vi.fn(async () => ({ ok: { items: [], next: null, completeness: 'complete' } })),
     begin: vi.fn(async () => ({
       ok: {
-        entries: [{ id: 'e-1', kind: 'message.user', payload: { kind: 'object', entries: [] } }],
+        entries: [{ id: '1', kind: 'message.user', payload: { kind: 'object', entries: [] } }],
         next: null,
         exhausted: true,
       },
@@ -67,6 +67,7 @@ function world(
         hits: [
           {
             session: 'ses_b',
+            segment: 2,
             position: 'e-9',
             kind: 'message.user',
             at: Date.parse('2026-11-18T10:00:00.000Z'),
@@ -148,6 +149,46 @@ describe('the Sessions binding of the release', () => {
     const other = { kind: 'invalid', field: 'pageBytes', reason: 'too small' }
     const small = world({ begin: async () => ({ failure: other }) })
     expect(await small.bound.read({ ...ask, after: '94' })).toEqual({ failure: other })
+  })
+
+  it('reads and searches one session of a conversation when the call asks for one, and says of each entry which it is of', async () => {
+    const entry = (id: number, kind = 'message.user') => ({
+      id: String(id),
+      kind,
+      payload: { kind: 'object', entries: [] },
+    })
+    const rows = [entry(4), entry(5, 'session.opened'), entry(6), entry(9, 'session.opened')]
+    const paged = async (entries: readonly object[], segment?: number) => {
+      const page = { entries, next: null, exhausted: true, ...(segment && { segment }) }
+      const { bound, fns } = world({ begin: vi.fn(async () => ({ ok: page })) })
+      const ask = { session: 'ses_b', cursor: null, direction: 'forward', pageBytes: 9 } as const
+      const read = await bound.read({ ...ask, segment: 2 })
+      expect(fns.begin).toHaveBeenCalledWith(expect.objectContaining({ segment: 2, from: null }))
+      if ('failure' in read) throw new Error('the read failed')
+      return read.ok.entries.map(item => item.segment)
+    }
+    expect(await paged(rows)).toEqual([1, 2, 2, 3])
+    expect(await paged(rows, 4)).toEqual([4, 5, 5, 6])
+    expect(await paged(rows.toReversed(), 4)).toEqual([6, 5, 5, 4])
+    expect(await paged(rows.slice(1), 2)).toEqual([2, 2, 3])
+    expect(await paged(rows.slice(1).toReversed(), 2)).toEqual([3, 2, 2])
+    expect(await paged([])).toEqual([])
+    const { bound, fns } = world()
+    await bound.search({
+      content: { kind: 'literals', all: ['x'], caseSensitive: false },
+      sessions: ['ses_b'],
+      segment: 2,
+      archived: 'all',
+      from: null,
+      to: null,
+      kinds: [],
+      cursor: null,
+      limit: 20,
+    })
+    const scope = { kind: 'sessions', sessions: ['ses_b'], segment: 2 }
+    expect(fns.search).toHaveBeenCalledWith(
+      expect.objectContaining({ query: expect.objectContaining({ scope }) }),
+    )
   })
 
   it('asks for the prefix of a forked session only when the call does, and hands on whose entries a page holds', async () => {
@@ -283,7 +324,7 @@ describe('the Sessions binding of the release', () => {
       await bound.read({ session: 's', cursor: null, direction: 'forward', pageBytes: 1 }),
     ).toEqual({
       ok: {
-        entries: [{ position: 'e-1', kind: 'message.user', payload: {} }],
+        entries: [{ position: '1', kind: 'message.user', payload: {}, segment: 1 }],
         next: null,
         exhausted: true,
       },
@@ -291,6 +332,7 @@ describe('the Sessions binding of the release', () => {
     const found = await bound.search({
       content: { kind: 'literals', all: ['x'], caseSensitive: false },
       sessions: null,
+      segment: null,
       archived: 'all',
       from: '2026-11-18T00:00:00Z',
       to: null,
@@ -316,6 +358,7 @@ describe('the Sessions binding of the release', () => {
         hits: [
           {
             session: 'ses_b',
+            segment: 2,
             position: 'e-9',
             kind: 'message.user',
             at: '2026-11-18T10:00:00.000Z',
@@ -348,6 +391,7 @@ describe('the Sessions binding of the release', () => {
       await bound.search({
         content: { kind: 'regex', pattern: 'x', caseSensitive: true },
         sessions: ['s'],
+        segment: null,
         archived: 'all',
         from: null,
         to: null,

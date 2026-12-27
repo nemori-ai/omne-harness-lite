@@ -33,6 +33,7 @@ test('no step takes the front, the pointer or the menu of the person', () => {
     | 'window'
     | 'hover'
     | 'drag'
+    | 'wait'
   >()
   // @ts-expect-error there is no way to put a window in front
   const front: ActStep = { do: 'window', to: 'front' }

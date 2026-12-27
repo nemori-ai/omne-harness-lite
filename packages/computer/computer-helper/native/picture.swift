@@ -25,10 +25,7 @@ struct Places: Sendable {
   }
 }
 
-/// One window's own pixels, its password fields painted over before anything leaves this process.
-func picture(
-  of number: CGWindowID, longSide: Double, places: () async throws -> Places
-) async throws -> (png: Data, width: Int, height: Int, part: CGRect, window: CGSize) {
+private func pixels(of number: CGWindowID) async throws -> (image: CGImage, frame: CGRect, dense: Double) {
   let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
   guard let shown = content.windows.first(where: { $0.windowID == number }) else { throw Refused.gone }
   guard shown.isOnScreen else { throw Refused.notOnScreen }
@@ -41,14 +38,39 @@ func picture(
   settings.scalesToFit = true
   settings.showsCursor = false
   settings.ignoreShadowsSingleWindow = true
-  let whole = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: settings)
+  return (try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: settings), frame, dense)
+}
+
+/// How light each part of a window is, in 32 rows of 32, from 0 to 255: whether something moves, and nothing that can be read.
+func glance(at number: CGWindowID) async throws -> [Int] {
+  let (whole, side) = (try await pixels(of: number).image, 32)
+  var light = [UInt8](repeating: 0, count: side * side)
+  light.withUnsafeMutableBytes { cells in
+    let canvas = CGContext(
+      data: cells.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side, space: CGColorSpaceCreateDeviceGray(),
+      bitmapInfo: CGImageAlphaInfo.none.rawValue)
+    canvas?.interpolationQuality = .medium
+    canvas?.draw(whole, in: CGRect(x: 0, y: 0, width: side, height: side))
+  }
+  return light.map(Int.init)
+}
+
+/// One window's own pixels, its password fields painted over before anything leaves this process. `asked`: a part of it.
+func picture(
+  of number: CGWindowID, longSide: Double, asked wanted: CGRect?, places: () async throws -> Places
+) async throws -> (png: Data, width: Int, height: Int, part: CGRect, window: CGSize) {
+  let (whole, frame, dense) = try await pixels(of: number)
   let asked = try await places()
   var part = CGRect(origin: .zero, size: frame.size)
-  if let element = asked.element {
+  if let wanted {
+    part = wanted.intersection(part)
+    guard !part.isEmpty else { throw Refused.notOnScreen }
+  } else if let element = asked.element {
     part = element.offsetBy(dx: -frame.minX, dy: -frame.minY).intersection(part)
     guard !part.isEmpty else { throw Refused.notOnScreen }
   }
-  let scale = min(longSide / max(part.width, part.height), max(dense, 2))
+  // Who asks for a part of it wants it larger, also than it was drawn: what is small in a picture is lost on whoever looks.
+  let scale = min(longSide / max(part.width, part.height), max(dense, 2) * (wanted == nil ? 1 : 3))
   let (width, height) = (max(Int(part.width * scale), 1), max(Int(part.height * scale), 1))
   guard
     let canvas = CGContext(

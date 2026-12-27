@@ -45,10 +45,12 @@ private struct Guest {
   var frontSince: Double?
   /// Started here a moment ago, and not shown yet: whatever comes of it is for the screen of the agents.
   var isComing = false
-  var wanted = Date(timeIntervalSinceNow: 60)
+  /// Until then somebody may be about to have a window of it.
+  var wanted = soon()
   /// Nobody has it any more, and it could not be hidden, as while a box of it asks something: it is tried again after this.
   var leaves: Double?
 }
+private func soon() -> Date { Date(timeIntervalSinceNow: 60) }
 /// On a disk while they are there: were this program killed, the system would put their windows before the person.
 private struct Kept: Codable { let run: String; let windows: [UInt32: CGRect] }
 
@@ -56,12 +58,16 @@ final class Stage: @unchecked Sendable {
   let screen = OwnScreen()
   private let lock = NSCondition()
   private var guests: [String: Guest] = [:]
+  /// Those that an agent has a window of; and those on their way back, of which nobody else may move a window meanwhile.
+  private var (had, going) = (Set<String>(), Set<String>())
   private var stirred = 0.0
   private var closing: Date?
   /// Everybody on it is on the way from one screen to the next.
   private var isMoving = false
   /// The displays of the person as they were looked at last, and when they last changed.
   private var (persons, changed) = ([CGRect](), -Double.infinity)
+  /// Who was in front last that is none of those here.
+  private var home: pid_t?
   private let seat: SeatWatch
   private let keys: KeyGuard
   private let place: URL?
@@ -110,9 +116,16 @@ final class Stage: @unchecked Sendable {
   /// Not for the main thread: a display takes its time to come.
   /// `forWindow`: one that shows none is asked for one, as when a person clicks it in the dock.
   func takes(_ run: Run, forWindow: Bool) -> Staged {
-    let known = lock.withLock { guests[run.name] }
+    let known = lock.withLock { () -> Guest? in
+      let end = Date(timeIntervalSinceNow: 8)
+      while going.contains(run.name), lock.wait(until: end) {}
+      return guests[run.name]
+    }
     if let known, !known.isComing {
-      lock.withLock { guests[run.name]?.leaves = nil }
+      lock.withLock {
+        guests[run.name]?.leaves = nil
+        guests[run.name]?.wanted = soon()
+      }
       return .staged
     }
     guard Run(name: run.name) != nil else { return .gone }
@@ -130,6 +143,7 @@ final class Stage: @unchecked Sendable {
       lock.broadcast()
     }
     keeps()
+    seat.shows(run.pid, for: 1.5)
     seat.acts(on: run.pid)
     AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, kCFBooleanFalse)
     if !wakes(run, app), forWindow {
@@ -155,6 +169,7 @@ final class Stage: @unchecked Sendable {
     quietly.activates = false
     quietly.addsToRecentItems = false
     stirs()
+    seat.shows(run.pid, for: 5)
     NSWorkspace.shared.openApplication(at: place, configuration: quietly)
     _ = waits(3, shows)
   }
@@ -166,11 +181,15 @@ final class Stage: @unchecked Sendable {
 
   /// Those whose windows an agent has now; one that nobody has any more goes back.
   func wants(_ runs: [String]) {
-    let over = lock.withLock { () -> [Guest] in
+    lock.withLock {
+      had = Set(runs)
       for run in runs { guests[run]?.wanted = .distantPast }
-      return guests.values.filter { !runs.contains($0.run.name) && $0.wanted < Date() }
     }
-    DispatchQueue.global(qos: .userInitiated).async { [self] in for one in over { returns(one.run.name, isPersons: false) } }
+    DispatchQueue.global(qos: .userInitiated).async(execute: unwanted)
+  }
+  private func unwanted() {
+    let over = lock.withLock { guests.values.filter { !had.contains($0.run.name) && $0.wanted < Date() } }
+    for one in over { returns(one.run.name, isPersons: false) }
   }
   func endsAll() { for run in lock.withLock({ Array(guests.keys) }) { returns(run, isPersons: false, isLast: true) } }
 
@@ -189,7 +208,18 @@ final class Stage: @unchecked Sendable {
 
   /// `isLast`: the screen goes, and whatever is on it goes back as it is.
   private func returns(_ name: String, isPersons: Bool, isLast: Bool = false) {
-    guard let guest = lock.withLock({ guests.removeValue(forKey: name) }) else { return }
+    let found = lock.withLock { () -> Guest? in
+      guard let guest = guests.removeValue(forKey: name) else { return nil }
+      going.insert(name)
+      return guest
+    }
+    guard let guest = found else { return }
+    defer {
+      lock.withLock {
+        going.remove(name)
+        lock.broadcast()
+      }
+    }
     let app = asked(guest.run)
     if !isPersons, !hides(app), !isLast {
       // Back on the desktop of the person it would stand before them.
@@ -220,6 +250,7 @@ final class Stage: @unchecked Sendable {
       }
       return
     }
+    unwanted()
     let (front, all) = (frontPid(), lock.withLock { Array(guests.values) })
     if screen.persons != persons { (persons, changed) = (screen.persons, uptime()) }
     if screen.isAlone { return comesAgain(all) }
@@ -228,6 +259,7 @@ final class Stage: @unchecked Sendable {
       for one in all { returns(one.run.name, isPersons: false) }
       return
     }
+    if !all.contains(where: { $0.run.pid == front }) { home = front }
     for var guest in all {
       guard Run(name: guest.run.name) != nil else {
         lock.withLock { _ = guests.removeValue(forKey: guest.run.name) }
@@ -239,8 +271,7 @@ final class Stage: @unchecked Sendable {
       if guest.isComing, let desktop = screen.desktop { Desktops.give(guest.run.pid, to: desktop) }
       if !visible(guest.run.pid).isEmpty || hasNew(&guest) { moves(&guest, onto: frame) }
       draws(&guest, over: frame)
-      // Whatever a step of an agent brings forward is given back at once: one that stays there is where the person went.
-      guest.frontSince = front == guest.run.pid ? guest.frontSince ?? uptime() : nil
+      guest.frontSince = isTheirs(guest.run.pid, front) ? guest.frontSince ?? uptime() : nil
       if let since = guest.frontSince, uptime() - since > 0.4 { returns(guest.run.name, isPersons: true); continue }
       lock.withLock {
         // It may have been brought here meanwhile: what is known of its windows since then stands.
@@ -255,6 +286,16 @@ final class Stage: @unchecked Sendable {
       }
       if guest.moved.count != before { keeps() }
     }
+  }
+
+  /// Whatever is watched is given back at once: one that stays there is where the person went. While nothing is, one that came
+  /// without a touch of theirs came by itself, as some do that take long to start.
+  private func isTheirs(_ guest: pid_t, _ front: pid_t) -> Bool {
+    guard front == guest else { return false }
+    let known = seat.whereabouts()
+    guard known == 0, let home, isRunning(home), !seat.isPersonAtIt() else { return known == 0 || known == guest }
+    seat.shows(guest, for: 1.5, from: home)
+    return false
   }
 
   /// The windows of the person are on this screen since their last display went. Without it the system finds them another place,

@@ -302,6 +302,15 @@ export declare const GovernanceDefinitionBundleSchema: z.ZodObject<{
                 localizationKey: z.ZodOptional<z.ZodString>;
                 unit: z.ZodOptional<z.ZodString>;
                 byPerson: z.ZodOptional<z.ZodLiteral<true>>;
+                experiment: z.ZodOptional<z.ZodObject<{
+                    consequence: z.ZodString;
+                    owner: z.ZodString;
+                    review: z.ZodString;
+                }, z.core.$strict>>;
+                retired: z.ZodOptional<z.ZodObject<{
+                    reason: z.ZodString;
+                    now: z.ZodString;
+                }, z.core.$strict>>;
                 enumLabels: z.ZodOptional<z.ZodArray<z.ZodObject<{
                     value: z.ZodJSONSchema;
                     title: z.ZodString;
@@ -326,6 +335,7 @@ export declare const GovernanceDefinitionBundleSchema: z.ZodObject<{
                 ordinary: "ordinary";
                 secret: "secret";
             }>;
+            perSession: z.ZodOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>;
     }, z.core.$strict>>;
     permissions: z.ZodArray<z.ZodObject<{
@@ -500,6 +510,15 @@ export declare const GovernanceContributionCommandSchema: z.ZodObject<{
                     localizationKey: z.ZodOptional<z.ZodString>;
                     unit: z.ZodOptional<z.ZodString>;
                     byPerson: z.ZodOptional<z.ZodLiteral<true>>;
+                    experiment: z.ZodOptional<z.ZodObject<{
+                        consequence: z.ZodString;
+                        owner: z.ZodString;
+                        review: z.ZodString;
+                    }, z.core.$strict>>;
+                    retired: z.ZodOptional<z.ZodObject<{
+                        reason: z.ZodString;
+                        now: z.ZodString;
+                    }, z.core.$strict>>;
                     enumLabels: z.ZodOptional<z.ZodArray<z.ZodObject<{
                         value: z.ZodJSONSchema;
                         title: z.ZodString;
@@ -524,6 +543,7 @@ export declare const GovernanceContributionCommandSchema: z.ZodObject<{
                     ordinary: "ordinary";
                     secret: "secret";
                 }>;
+                perSession: z.ZodOptional<z.ZodLiteral<true>>;
             }, z.core.$strict>>;
         }, z.core.$strict>>;
         permissions: z.ZodArray<z.ZodObject<{
@@ -982,6 +1002,15 @@ export declare const GovernanceDefinitionReadSchema: z.ZodDiscriminatedUnion<[
                         localizationKey: z.ZodOptional<z.ZodString>;
                         unit: z.ZodOptional<z.ZodString>;
                         byPerson: z.ZodOptional<z.ZodLiteral<true>>;
+                        experiment: z.ZodOptional<z.ZodObject<{
+                            consequence: z.ZodString;
+                            owner: z.ZodString;
+                            review: z.ZodString;
+                        }, z.core.$strict>>;
+                        retired: z.ZodOptional<z.ZodObject<{
+                            reason: z.ZodString;
+                            now: z.ZodString;
+                        }, z.core.$strict>>;
                         enumLabels: z.ZodOptional<z.ZodArray<z.ZodObject<{
                             value: z.ZodJSONSchema;
                             title: z.ZodString;
@@ -1006,6 +1035,7 @@ export declare const GovernanceDefinitionReadSchema: z.ZodDiscriminatedUnion<[
                         ordinary: "ordinary";
                         secret: "secret";
                     }>;
+                    perSession: z.ZodOptional<z.ZodLiteral<true>>;
                 }, z.core.$strict>>;
             }, z.core.$strict>>;
             permissions: z.ZodArray<z.ZodObject<{

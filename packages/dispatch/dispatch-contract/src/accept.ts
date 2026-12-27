@@ -11,6 +11,7 @@ export type AcceptRefusal =
   | 'graph-refused'
   | 'loop-unfit'
   | 'model-unfit'
+  | 'allow-unfit'
   | 'place-unusable'
   | 'shape-outside-subset'
   | 'too-many-open'
@@ -45,6 +46,7 @@ export type AcceptFacts = Readonly<{
   /** The loop the request names, as Agent judges it against the target definition now; `none`: it names none. */
   loop: 'none' | 'fits' | 'unfit'
   model: 'none' | 'fits' | 'unfit'
+  allow: 'none' | 'fits' | 'unfit'
   place: 'usable' | 'unusable'
   isolation: 'none' | 'ready' | IsolationRefusal
   graph: Readonly<{ kind: 'none' }> | GraphFact
@@ -80,6 +82,7 @@ const CHECKS: readonly (readonly [(facts: AcceptFacts) => boolean, AcceptRefusal
   [facts => facts.mode !== 'handoff' && facts.dispatcher.room < layersOf(facts), 'too-deep'],
   [facts => facts.loop === 'unfit', 'loop-unfit'],
   [facts => facts.model === 'unfit', 'model-unfit'],
+  [facts => facts.allow === 'unfit', 'allow-unfit'],
   [facts => facts.place === 'unusable', 'place-unusable'],
   ...ISOLATION_REFUSALS.map(
     refusal => [(facts: AcceptFacts) => facts.isolation === refusal, refusal] as const,

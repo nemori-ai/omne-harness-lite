@@ -40,6 +40,7 @@ import type { WatchedInstance } from '../model/file-watch.ts'
 import { NO_RECORD, notOpenedWords } from '../model/words.ts'
 import { workspaceFiles } from '../parts.ts'
 import type { Attached, AttachedReader } from '../ports.ts'
+import { WithChanges, type ChangesKit } from './changes-view.tsx'
 import { FileFoundView, foundRows, nextRow, rowId, type FoundRow } from './file-found-view.tsx'
 import { FileTreeView, type OpenedAt, type Revealed } from './file-tree-view.tsx'
 import { MovePanel } from './move-panel.tsx'
@@ -64,10 +65,12 @@ export type FilesKit = Readonly<{
   shown: ShownInTree
   conventions: DirectoryConventions
   openDirectory: DirectoryOpener
+  changed: ChangesKit | null
 }>
 
 type Kit = Omit<FilesKit, 'open' | 'openDirectory'> &
   Readonly<{
+    scope: string
     session: string
     open: (
       root: FileRoot,
@@ -95,6 +98,7 @@ export function FilesTab({
   const beside = useMemo(
     () => ({
       ...kit,
+      scope,
       session,
       open: (root: FileRoot, path: string, several: boolean, apart: string | null) =>
         kit.open(root, path, several, { scope, session }, apart),
@@ -179,12 +183,14 @@ function AttachedFiles({
   if (roots.length === 0)
     return <EmptyState icon={FolderIcon} title={`${title ?? '这个会话'}里没有工作区。`} />
   return (
-    <Files
-      key={JSON.stringify(roots.map(({ key, shut, writable }) => [key, shut, writable]))}
-      kit={kit}
-      roots={roots}
-      through={title}
-    />
+    <WithChanges kit={kit.changed} roots={roots} scope={kit.scope} session={kit.session}>
+      <Files
+        key={JSON.stringify(roots.map(({ key, shut, writable }) => [key, shut, writable]))}
+        kit={kit}
+        roots={roots}
+        through={title}
+      />
+    </WithChanges>
   )
 }
 

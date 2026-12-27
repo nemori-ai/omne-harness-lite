@@ -100,6 +100,7 @@ export function threadWorld(pageSize = 4) {
     } as never)
   }
   const port = createWorkPort({
+    callOf: () => null,
     read: async () => snapshot(),
     async accept({ operation, value }) {
       if (!taken.has(operation)) said('system_reminder', textOf(value))
@@ -142,7 +143,7 @@ export function threadWorld(pageSize = 4) {
 
   const store = createMemoryGoalStore()
   const [decisions, examining, cards] = [fakeDecisions(), fakeExamining(), fakeCards()]
-  const history: GoalHistory = createGoalHistory(calls, describe)
+  const history: GoalHistory = createGoalHistory(calls, { ofCall: describe })
   let tick = 0
   const goals = createGoals({
     store,

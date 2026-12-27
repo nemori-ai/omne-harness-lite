@@ -9,6 +9,7 @@ import type { ActReport, ActStep } from './acting.ts'
 import type { AppClass, AppIdentity, AppInfo } from './apps.ts'
 import type { GivenWindow } from './person.ts'
 import type { Answer, Permission } from './refusal.ts'
+import type { ScreenPart } from './screens.ts'
 import type {
   ElementInfo,
   ElementRef,
@@ -46,7 +47,13 @@ export interface DesktopFacility<P> {
   shot(
     request: Asked<
       P,
-      { allowed: Allowed; window: WindowRef; scope: ElementRef | null; longSide: number }
+      {
+        allowed: Allowed
+        window: WindowRef
+        scope: ElementRef | null
+        region?: ScreenPart | null
+        longSide: number
+      }
     >,
   ): Told<WindowFrame>
   /** Does the steps one after the other and stops at the first that is not done. Asked again it would do them again. */

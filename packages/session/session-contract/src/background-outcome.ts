@@ -18,6 +18,7 @@ import type {
   WorkSnapshot,
 } from './values.ts'
 import { backgroundedControls, settledControls } from './call-control.ts'
+import { segmentOf } from './segment.ts'
 import { equalValue } from './session-validation.ts'
 import { namedText, stopReminderInput, stoppedText } from './stop-reminder.ts'
 import { controlSource, originOf } from './decision-support.ts'
@@ -138,7 +139,8 @@ function decideBackgrounded(
   const ordinal = (snapshot.backgroundOrdinal ?? 0) + 1
   const { producer, label, how: source } = fact
   const bound = snapshot.consumptions.find(item => item.id === consumption)?.binding.producer
-  const record = { consumption, producer: bound ?? producer, ordinal, label, source }
+  const startedIn = segmentOf(snapshot)
+  const record = { consumption, producer: bound ?? producer, ordinal, startedIn, label, source }
   const reconciled = backgroundedControls(snapshot.controls, bound ?? producer)
   return {
     kind: 'entries',
@@ -166,12 +168,16 @@ function reminderInput(
   record: BackgroundCallRecord | null,
   stop: BackgroundCallStop | null,
   name: InputSourceName,
+  current: number,
 ): Ordinary {
   const { producer, result, reminder, source } = fact
   const named =
     record === null
       ? reminder
-      : ({ ...reminder, blocks: [namedText(reminder.id, record), ...reminder.blocks] } as Message)
+      : ({
+          ...reminder,
+          blocks: [namedText(reminder.id, record, current), ...reminder.blocks],
+        } as Message)
   const message =
     stop === null
       ? named
@@ -311,6 +317,7 @@ function decideOutcome(
     backgroundRecordOf(snapshot, consumption),
     judged.stop,
     source.name,
+    segmentOf(snapshot),
   )
   return {
     kind: 'entries',
@@ -353,7 +360,9 @@ export function applyBackgrounded(
   if (bound.binding.producer.kind !== 'tool') return 'a placeholder of a call that is not a tool'
   draft.backgroundPlaceholders = [...placeholders, entry.consumption]
   const { consumption, ordinal, label, source } = entry
-  const record = { consumption, producer: bound.binding.producer, ordinal, label, source }
+  const startedIn = segmentOf(draft)
+  const { producer } = bound.binding
+  const record = { consumption, producer, ordinal, startedIn, label, source }
   draft.backgroundCalls = [...(draft.backgroundCalls ?? []), record]
   draft.backgroundOrdinal = Math.max(draft.backgroundOrdinal ?? 0, ordinal)
   return null

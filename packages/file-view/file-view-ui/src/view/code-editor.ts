@@ -122,9 +122,9 @@ const WORDS = EditorState.phrases.of({
 })
 
 const FOUND = new Set(['Mod-f', 'F3', 'Mod-g', 'Escape'])
-const FINDING = searchKeymap.filter(binding => FOUND.has(binding.key ?? ''))
+export const FINDING = searchKeymap.filter(binding => FOUND.has(binding.key ?? ''))
 /** The whole text, not the lines drawn: only those are in the page for the browser to select. */
-const WHOLE = {
+export const WHOLE = {
   key: 'Mod-a',
   run: (view: EditorView): boolean => {
     view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } })
@@ -180,7 +180,7 @@ const isShown = Annotation.define<true>()
 
 const NO_CARET = EditorView.theme({ '.cm-cursorLayer': { display: 'none' } })
 
-const editing = (isEditable: boolean): Extension => [
+export const editing = (isEditable: boolean): Extension => [
   EditorState.readOnly.of(!isEditable),
   EditorView.editable.of(isEditable),
   isEditable
@@ -283,7 +283,7 @@ function applied(view: EditorView, splices: readonly Splice[], isOwn: boolean): 
   if (held !== null) hold(view, { at: follow(held.at), y: held.y })
 }
 
-function loadLanguage(
+export function loadLanguage(
   view: EditorView,
   { name, language }: Pick<OpenedCode, 'name' | 'language'>,
   slot: Compartment,
@@ -312,10 +312,10 @@ const chosenHere = EditorView.editorAttributes.of(({ state }) =>
   state.selection.main.empty ? null : { class: 'omne-code-chosen' },
 )
 
-const labelled = (name: string): Extension =>
+export const labelled = (name: string): Extension =>
   EditorView.contentAttributes.of({ 'aria-label': name })
 
-const BASE: Extension = [
+export const BASE: Extension = [
   numbers,
   drawSelection(),
   chosenHere,

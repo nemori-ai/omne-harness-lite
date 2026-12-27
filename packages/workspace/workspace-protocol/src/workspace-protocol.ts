@@ -1,22 +1,24 @@
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
-
-type Fields = Readonly<Record<string, { readonly rule: Rule; readonly optional?: true }>>
-
-const text = { kind: 'text' } as const
-const tenant = { kind: 'tenant' } as const
-const string = { kind: 'string' } as const
-const count = { kind: 'count' } as const
-
-const object = <const F extends Fields>(fields: F) => ({ kind: 'object', fields }) as const
-const literal = <const V extends readonly string[]>(...values: V) =>
-  ({ kind: 'literal', values }) as const
-const array = <const R extends Rule>(item: R) => ({ kind: 'array', item }) as const
-const oneOf = <const R extends readonly Rule[]>(...rules: R) => ({ kind: 'one-of', rules }) as const
-const kind = <const K extends string>(value: K) => ({ rule: literal(value) })
-
-const ofTenant = { tenant: { rule: tenant } } as const
-const none = ruleCodec(object({}))
-const refused = ruleCodec(object({ reason: { rule: text } }))
+import { copyObservations, copyOperations } from './copy-operations.ts'
+import {
+  array,
+  boolean,
+  commit,
+  count,
+  kind,
+  literal,
+  none,
+  nullable,
+  object,
+  ofTenant,
+  oneOf,
+  read,
+  refused,
+  string,
+  tenant,
+  text,
+  type Fields,
+} from './rules.ts'
 
 const registration = {
   ...ofTenant,
@@ -43,17 +45,10 @@ const availability = oneOf(
 const instance = object({
   instance: { rule: text },
   address: { rule: text },
+  copyOf: { rule: text, optional: true, since: 5 },
   availability: { rule: availability },
 })
 const view = object({ ...summaryFields, instances: { rule: array(instance) } })
-
-const read = { identity: 'login', effect: 'read', limit: 'small', countsAsAccess: true } as const
-const commit = {
-  identity: 'login',
-  effect: 'commit',
-  limit: 'small',
-  countsAsAccess: true,
-} as const
 
 const changeFields = { ...ofTenant, operation: { rule: text }, workspace: { rule: text } } as const
 const changes = <const F extends Fields>(fields: F) => ({
@@ -70,6 +65,16 @@ const changes = <const F extends Fields>(fields: F) => ({
 })
 const onTarget = changes({ ...changeFields, target: { rule: tenant } })
 const onSelf = changes(changeFields)
+const notDestroyed = ruleCodec(
+  object({
+    reason: { rule: text },
+    copies: {
+      rule: array(object({ copy: { rule: text }, name: { rule: nullable(string) } })),
+      optional: true,
+      since: 5,
+    },
+  }),
+)
 const onInstance = changes({ ...changeFields, instance: { rule: text } })
 const claimedInstance = ruleCodec(
   object({
@@ -101,7 +106,6 @@ const fileEntry = oneOf(
 const skipped = array(
   object({ why: { rule: text }, count: { rule: count }, first: { rule: array(string) } }),
 )
-const nullable = <const R extends Rule>(rule: R) => oneOf(rule, { kind: 'null' } as const)
 const position = object({ path: { rule: string }, line: { rule: count, optional: true } })
 const pattern = oneOf(
   object({ by: kind('name'), name: { rule: string } }),
@@ -140,14 +144,14 @@ const saving = {
   since: 3,
 } as const
 
-const known5 = { optional: true, since: 5 } as const
+const known6 = { optional: true, since: 6 } as const
 const looked = oneOf(
   object({
     ignored,
     saving,
     ...fileLook,
-    mark: { rule: text, ...known5 },
-    spelled: { rule: string, ...known5 },
+    mark: { rule: text, ...known6 },
+    spelled: { rule: string, ...known6 },
   }),
   object({ ignored, saving, ...directoryLook }),
   object({ ignored, ...linkLook }),
@@ -250,7 +254,6 @@ const span = object({ start: { rule: count }, count: { rule: count } })
 const spans = { base: { rule: span }, left: { rule: span }, right: { rule: span } } as const
 const by = { rule: literal('left', 'right', 'both') } as const
 
-const boolean = { kind: 'boolean' } as const
 const pluginNamed = { plugin: { rule: text }, version: { rule: text } } as const
 const stocked = object({
   ...pluginNamed,
@@ -425,7 +428,10 @@ export const workspaceProtocol = defineProtocol({
     'query-remove': onTarget.query,
     leave: onSelf.change,
     'query-leave': onSelf.query,
-    destroy: onSelf.change,
+    destroy: {
+      ...onSelf.change,
+      outcomes: { ...onSelf.change.outcomes, invalid: notDestroyed },
+    },
     'query-destroy': onSelf.query,
     'list-files': ofFiles(
       { after: { rule: string, optional: true }, limit: { rule: count, optional: true } },
@@ -441,7 +447,7 @@ export const workspaceProtocol = defineProtocol({
         { mark: { rule: text } },
         object({ path: { rule: nullable(string) }, isWhole: { rule: { kind: 'boolean' } } }),
       ),
-      since: 5,
+      since: 6,
     },
     'read-file': ofFiles(
       { from: { rule: count, optional: true }, limit: { rule: count, optional: true } },
@@ -655,6 +661,7 @@ export const workspaceProtocol = defineProtocol({
         invalid: refused,
       },
     },
+    ...copyOperations,
   },
   observations: {
     /** A frame says files of the instance may have changed, and which when that is known. The observer reads again. */
@@ -665,6 +672,7 @@ export const workspaceProtocol = defineProtocol({
       frame: ruleCodec(object({ kind: kind('changed'), change: { rule: change, optional: true } })),
       ends: [],
     },
+    ...copyObservations,
   },
 })
 

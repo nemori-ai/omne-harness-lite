@@ -209,6 +209,7 @@ describe('what others changed, brought into a session before a step', () => {
     const bys: NewsChange['by'][] = [
       { kind: 'another-participant' },
       { kind: 'named', reference: 'session:ses_other', name: 'agent' },
+      { kind: 'named', reference: 'session:ses_coupon', name: '优惠券', isLandedLine: true },
       { kind: 'named', reference: 'program', name: 'a program' },
       { kind: 'unknown' },
     ]
@@ -230,6 +231,7 @@ describe('what others changed, brought into a session before a step', () => {
     expect(fact?.kind === 'others-changed' && fact.changes.map(({ by }) => by)).toEqual([
       { kind: 'participant' },
       { kind: 'agent', session: 'ses_other' },
+      { kind: 'agent', session: 'ses_coupon', landedLine: '优惠券' },
       { kind: 'agent', session: null },
       { kind: 'unknown' },
     ])
@@ -629,6 +631,47 @@ describe('an ask that never comes back', () => {
     expect(await bringIn(w.access, running())).toBe('told')
   })
 
+  it.each(['what changed', 'the session'] as const)(
+    'tells nothing once it wakes up, where a later one told how the file is by then: it waited for %s',
+    async waited => {
+      const w = await working()
+      const woken = Promise.withResolvers<void>()
+      let [version, asks, isInTime] = ['A', 0, true]
+      const holds = async (what: typeof waited) => {
+        if (waited === what && asks === 2) await woken.promise
+      }
+      const { bringIn } = createOthersChanged(
+        portsOf(w, {
+          news: async (_at, _place, { files: [file] }) => {
+            const found = file!.version === version ? news(0, []) : written(version, file!)
+            asks += 1
+            await holds('what changed')
+            return found
+          },
+          receive: async () => {
+            await holds('the session')
+            return ({ fact }) => w.receive(fact)
+          },
+          pause: async (_ms, signal) => {
+            if (isInTime) await new Promise(resolve => signal.addEventListener('abort', resolve))
+          },
+        }),
+      )
+      expect(await bringIn(w.access, running())).toBe('told')
+      ;[version, isInTime] = ['B', false]
+      expect(await bringIn(w.access, running())).toBe('not-asked')
+      expect(await bringIn(w.access, running())).toBe('not-asked')
+      ;[version, isInTime] = ['C', true]
+      expect(await bringIn(w.access, running())).toBe('told')
+      woken.resolve()
+      for (let turn = 0; turn < 50; turn += 1) await Promise.resolve()
+      const { pending, touchedFiles } = await w.read()
+      expect(pending.filter(input => input.startsWith('oc_'))).toHaveLength(2)
+      expect(touchedFiles?.map(({ told }) => told?.version)).toEqual(['C'])
+      expect(await bringIn(w.access, running())).toBe('nothing')
+    },
+  )
+
   it('holds up nobody who is told to stop, and leaves nothing on the signal it was given', async () => {
     const w = await working()
     const cancel = new AbortController()
@@ -692,4 +735,62 @@ it('tells every change that comes while it works, and none twice, wherever the p
     }),
     { numRuns: 60 },
   )
+})
+
+it('tells how a file is that no record tells of, and never goes back to how it was, whichever ask wakes up when', async () => {
+  const step = constantFrom('write', 'ask', 'hang', 'hang', 'wake first', 'wake last')
+  let overtaken = 0
+  await property(
+    asyncProperty(array(step, { maxLength: 16, size: 'max' }), async steps => {
+      const w = await working()
+      const said: number[] = []
+      const asleep: (() => void)[] = []
+      let [version, isHanging] = [1, false]
+      const sleeps = () =>
+        isHanging ? new Promise<void>(resolve => void asleep.push(resolve)) : Promise.resolve()
+      const { bringIn } = createOthersChanged(
+        portsOf(w, {
+          news: async (_at, _place, { files: [file] }) => {
+            const now = String(version)
+            const found = file!.version === now ? news(0, []) : written(now, file!)
+            if (version % 2 === 0) await sleeps()
+            return found
+          },
+          async receive() {
+            await sleeps()
+            return async ({ fact }) => {
+              const answer = await w.receive(fact)
+              if (fact.kind !== 'others-changed') return answer
+              if ('ok' in answer && !answer.ok.recovered)
+                said.push(...fact.changes.map(({ files }) => Number(files[0]!.version)))
+              else if ('failure' in answer) overtaken += 1
+              return answer
+            }
+          },
+          pause: async (_ms, signal) => {
+            if (!isHanging) await new Promise(resolve => signal.addEventListener('abort', resolve))
+          },
+        }),
+      )
+      const turns = async () => {
+        for (let turn = 0; turn < 40; turn += 1) await Promise.resolve()
+      }
+      for (const one of [...steps, 'wake all', 'ask'] as const) {
+        if (one === 'write') version += 1
+        else if (one === 'wake first') asleep.shift()?.()
+        else if (one === 'wake last') asleep.pop()?.()
+        else if (one === 'wake all') for (const wake of asleep.splice(0)) wake()
+        else {
+          isHanging = one === 'hang'
+          for (let ask = 0; ask < 2; ask += 1) await bringIn(w.access, running())
+          isHanging = false
+        }
+        await turns()
+      }
+      expect(said).toEqual([...new Set(said)].toSorted((left, right) => left - right))
+      expect(said.at(-1)).toBe(version)
+    }),
+    { numRuns: 300 },
+  )
+  expect(overtaken).toBeGreaterThan(0)
 })

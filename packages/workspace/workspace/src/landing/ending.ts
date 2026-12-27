@@ -56,20 +56,28 @@ export function createEnding(
     }
   }
 
+  /** Only to be told of, so nothing waits for it. */
+  async function commitsIn({ copy, checkpoints }: InPlace): Promise<number> {
+    if (copy.as === 'plain') return 0
+    const told = await checkpoints.commitsIn(copy.directory).catch(() => null)
+    return told?.kind === 'told' ? told.commits : 0
+  }
+
   async function end(landing: InPlace, stop: LandingStop | null): Promise<LandingEnd> {
     const { work } = landing
     if (stop !== null && work !== null) {
       if (work.aside.length > 0) await keepIfItCan(landing)
       else if (work.hasWritten && work.isUnseen !== true) await countWritten(landing, work)
     }
+    const made = work?.hasWritten === true ? await commitsIn(landing) : 0
     try {
-      return await commits.end(landing, stop)
+      return await commits.end(landing, stop, made)
     } catch (error) {
       if (stop === null || work === null) throw error
       if (!(error instanceof Hindered) || error.is !== 'never') throw error
       // Where it was to be counted from is not kept any more: it is counted from where it is.
       await commits.noteWork(landing, work, { baseIfStopped: null })
-      return commits.end(landing, stop)
+      return commits.end(landing, stop, made)
     }
   }
 

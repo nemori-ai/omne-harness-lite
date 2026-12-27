@@ -79,6 +79,51 @@ export const workspaceElsewhere = definePart({
   when: '打开的文件不在了或存不回去，按「另存到…」之后',
 })
 
+export const workspaceChanges = definePart({
+  name: 'workspace.changes',
+  label: '改动',
+  summary: '分出去的几路各到哪了，和合进来的',
+  within: 'workspace.files',
+  depths: ['tokens', 'style'],
+  when: '有几路在改这个工作区，并切到「改动」时',
+})
+
+export const workspaceLanding = definePart({
+  name: 'workspace.landing',
+  label: '合进来的一条',
+  summary: '谁改的哪几个文件，验过没有，和退回',
+  within: 'workspace.changes',
+  depths: ['tokens', 'style'],
+  when: '有一路合进来之后',
+})
+
+export const workspaceLandingChanges = definePart({
+  name: 'workspace.landing-changes',
+  label: '一次合入的改动',
+  summary: '这一次带来的加与减，一个文件一段',
+  within: 'session.side',
+  depths: ['tokens', 'style'],
+  when: '点开「合进来的」里的一条之后',
+})
+
+export const workspaceCrew = definePart({
+  name: 'workspace.crew',
+  label: '分出去的几路',
+  summary: '一条回复里派出去的几路，一路一行，各到哪了',
+  within: 'session.transcript',
+  depths: ['tokens', 'style'],
+  when: '一条回复里派出几份各改各的工作时',
+})
+
+export const workspaceCopies = definePart({
+  name: 'workspace.copies',
+  label: '副本',
+  summary: '这个工作区分出去的每一份，在做什么，和接着做、丢弃、找回',
+  within: 'workspace.detail',
+  depths: ['tokens', 'style'],
+  when: '这个工作区有副本，或这里做不了副本时',
+})
+
 export const workspaceParts = [
   workspacePage,
   workspaceItem,
@@ -89,4 +134,9 @@ export const workspaceParts = [
   workspaceFiles,
   workspaceFile,
   workspaceElsewhere,
+  workspaceChanges,
+  workspaceLanding,
+  workspaceLandingChanges,
+  workspaceCrew,
+  workspaceCopies,
 ] as const

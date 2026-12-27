@@ -120,7 +120,7 @@ describe('what a dispatch carries', () => {
   })
 
   it('takes the three stops', () => {
-    for (const stop of ['not-needed', 'requested', 'confirmed'])
+    for (const stop of ['start-not-known', 'not-needed', 'requested', 'confirmed'])
       expect(takes(stopSchema, stop)).toBe(true)
     expect(takes(stopSchema, 'stopped')).toBe(false)
   })
@@ -187,6 +187,22 @@ describe('what is asked of the registry', () => {
     expect(takes(dispatchRequestSchema, nameless)).toBe(true)
     for (const mode of ['delegate', 'handoff'])
       expect(takes(dispatchRequestSchema, { ...nameless, mode })).toBe(false)
+  })
+
+  it('names a permission by a call, up to sixteen, and not with a handoff; an old record carries none (DP-12)', () => {
+    const call = { tool: 'Computer', command: 'open', params: { app: 'Notes' } }
+    const taken = (allow: unknown, more = {}) =>
+      takes(dispatchRequestSchema, { ...ask, ...more, allow })
+    expect(taken([call, { ...call, intent: 'write' }])).toBe(true)
+    expect(taken(Array(16).fill(call))).toBe(true)
+    expect(taken(Array(17).fill(call))).toBe(false)
+    expect(taken([{ ...call, params: 'Notes' }])).toBe(false)
+    expect(taken([{ ...call, gate: 'use' }])).toBe(false)
+    expect(taken([call], { mode: 'handoff' })).toBe(false)
+    expect(dispatchSchema.parse(RECORD).allow).toEqual([])
+    const gate = { capability: 'tool.Computer', key: 'tool.use' }
+    const allow = [gate, { ...gate, target: 'com.apple.Notes' }]
+    expect(dispatchSchema.parse({ ...RECORD, allow }).allow).toEqual(allow)
   })
 
   it('reads a record written before dispatches carried a model as one without (C104)', () => {

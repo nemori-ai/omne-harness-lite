@@ -6,7 +6,7 @@ import type {
   WorkspaceViewBody,
 } from '@omne-harness/workspace-protocol'
 import type { PlaceChoice } from './elsewhere-ask.ts'
-import { availabilityText, directoryName, readRefusal, REASONS } from './words.ts'
+import { availabilityText, directoryName, isNoCopy, readRefusal, REASONS } from './words.ts'
 
 type Client = Pick<ClientOf<WorkspaceProtocol>, 'claim' | 'describe' | 'list'>
 
@@ -50,7 +50,7 @@ const noteOf = (availability: WorkspaceInstanceBody['availability']): string | n
   availability.kind === 'available' ? null : availabilityText(availability)
 
 const choicesOf = (view: WorkspaceViewBody): readonly WorkspaceChoice[] =>
-  view.instances.map(({ instance, address, availability }) => ({
+  view.instances.filter(isNoCopy).map(({ instance, address, availability }) => ({
     workspace: view.workspace,
     instance,
     label: directoryName(address),

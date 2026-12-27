@@ -117,7 +117,39 @@ const dir: fc.Arbitrary<Dir> = fc.record(
   },
   { requiredKeys: ['path', 'isReadOnly', 'reads', 'writes', 'isLost'] },
 )
-const dirs = fc.array(dir, { minLength: 1, maxLength: 4 })
+/** One in another in another, the one between lost, and the innermost for reading only and let of. */
+const around = fc
+  .tuple(
+    dir,
+    dir,
+    dir,
+    fc.constantFrom('a', 'b'),
+    fc.constantFrom('a', 'b'),
+    fc.array(dir, { maxLength: 1 }),
+  )
+  .map(([outer, between, inner, one, two, more]): readonly Dir[] => [
+    { ...outer, path: '/a', isLost: false },
+    { ...between, path: `/a/${one}`, isLost: true },
+    { freed: '', ...inner, path: `/a/${one}/${two}`, isReadOnly: true, isLost: false },
+    ...more,
+  ])
+const dirs = fc.oneof(
+  { weight: 3, arbitrary: fc.array(dir, { minLength: 1, maxLength: 4 }) },
+  { weight: 1, arbitrary: around },
+)
+const isWrittenAround = (given: readonly Dir[], at: string) =>
+  given.some(
+    lost =>
+      lost.isLost &&
+      given.some(
+        inner =>
+          inner.isReadOnly &&
+          inner.freed !== undefined &&
+          inner.path !== lost.path &&
+          holds(lost.path, inner.path) &&
+          holds(freedIn(inner), at),
+      ),
+  )
 const EVERY = ['a', 'b'].flatMap(one =>
   ['', '/a', '/b'].flatMap(two =>
     (two === '' ? ['', '/a'] : ['', '/a', '/b']).map(three => `/${one}${two}${three}`),
@@ -127,19 +159,25 @@ const EVERY = ['a', 'b'].flatMap(one =>
 describe('what is left of the files of a call when some of its roots are lost', () => {
   it('is what the rule says of every path, and never more than it was pinned to', () => {
     const seen = new Set<string>()
+    let writtenAround = 0
     fc.assert(
-      fc.property(dirs, path(4), (given, at) => {
+      fc.property(dirs, path(4), (given, drawn) => {
         const { pinned, now } = left(given)
-        for (const effect of EFFECTS) {
-          const may = withinScope(now, effect, at, 'posix')
-          seen.add(`${effect} ${String(may)}`)
-          expect(may, `${effect} ${at}`).toBe(mayTouch(given, effect, at))
-          expect(!may || withinScope(pinned, effect, at, 'posix')).toBe(true)
+        for (const at of new Set([drawn, ...given.map(each => each.path)])) {
+          for (const effect of EFFECTS) {
+            const may = withinScope(now, effect, at, 'posix')
+            seen.add(`${effect} ${String(may)}`)
+            expect(may, `${effect} ${at}`).toBe(mayTouch(given, effect, at))
+            expect(!may || withinScope(pinned, effect, at, 'posix')).toBe(true)
+          }
+          if (withinScope(now, 'write', at, 'posix') && isWrittenAround(given, at))
+            writtenAround += 1
         }
       }),
       { numRuns: 5_000 },
     )
     expect(seen.size).toBe(4)
+    expect(writtenAround).toBeGreaterThan(100)
   })
 
   it('lets a whole tree be taken only when nothing in it is out', () => {
@@ -195,6 +233,21 @@ describe('what is left of the files of a call when some of its roots are lost', 
     for (const files of [pinned, now])
       expect(withinScope(files, 'write', '/b/b/x', 'posix')).toBe(false)
     expect(withinScope(now, 'read', '/b/b/x', 'posix')).toBe(true)
+  })
+
+  it('still writes a root for reading only that a person let of, inside one that is lost, by the one around both', () => {
+    const own = { reads: 'own', writes: 'own', isLost: false } as const
+    const { pinned, now } = left([
+      { path: '/a', ...own, isReadOnly: false },
+      { path: '/a/a', ...own, isReadOnly: false, isLost: true },
+      { path: '/a/a/b', ...own, isReadOnly: true, freed: '' },
+    ])
+    const writes = (files: FilesScope) =>
+      ['/a/x', '/a/a/x', '/a/a/b', '/a/a/b/x'].filter(at =>
+        withinScope(files, 'write', at, 'posix'),
+      )
+    expect(writes(pinned)).toEqual(['/a/x', '/a/a/x', '/a/a/b', '/a/a/b/x'])
+    expect(writes(now)).toEqual(['/a/x', '/a/a/b', '/a/a/b/x'])
   })
 
   it('says why a directory is out', () => {

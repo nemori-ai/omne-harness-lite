@@ -1,5 +1,7 @@
 import {
+  because,
   FILE_PAGES,
+  inWritingOrder,
   pathBelow,
   type CannotWrite,
   type CheckpointId,
@@ -9,16 +11,18 @@ import {
 } from '@omne-harness/workspace-contract'
 import { Hindered, kept } from '../copies/trouble.ts'
 import type { Taking } from '../copy-txn.ts'
-import { recordCopy, type LandingDeps, type WithCopy } from './dependencies.ts'
+import { recordCopy, type InCopy, type LandingDeps } from './dependencies.ts'
 import { fileWriterIn, type FileCame } from './file-writing.ts'
 import { givingBack } from './given-back.ts'
 import { asideSince } from './put-aside.ts'
+import { respellDirectories } from './respelling.ts'
 import { between, eachContent, stateOf, type FileBetween } from './trees.ts'
 
 const TRIES = 4
 
 export type Taken = Readonly<{
   base: CheckpointId
+  came: readonly FileBetween[]
   /** What did not get into it: that is counted from where it was, so it is still to come. */
   left: readonly FileNotWritten[]
 }>
@@ -26,7 +30,7 @@ export type Taken = Readonly<{
 /** Writes into the copy what the source brought, whoever writes there meanwhile, and answers what the copy is counted from then. After a stop it is asked again and goes on. */
 export async function takeIn(
   { contents }: Pick<LandingDeps, 'contents'>,
-  landing: Omit<WithCopy, 'source'>,
+  landing: InCopy,
   taking: Taking,
 ): Promise<Taken> {
   const { checkpoints, inCopy, copy, line } = landing
@@ -54,8 +58,7 @@ export async function takeIn(
       await giveBack(file, answer.overwritten)
     if (answer.kind === 'cannot') left.set(file.path, answer.why)
     else if (answer.kind === 'no-room') left.set(file.path, 'file-system')
-    else if (answer.kind === 'gone')
-      throw new Hindered('never', 'the copy is not there any more', 'copy')
+    else if (answer.kind === 'gone') throw new Hindered('never', because('copy-gone'), 'copy')
     else if (answer.kind === 'away' || answer.kind === 'unknown')
       throw new Hindered('now', `${file.path} could not be written`, 'copy')
     return answer.kind
@@ -104,7 +107,9 @@ export async function takeIn(
       break
     }
     // No write on a condition makes a link, so what is there goes on one first.
-    const written = files
+    const written = inWritingOrder(
+      files.map(file => ({ ...file, now: stateOf(file.from), into: stateOf(file.to) })),
+    )
       .filter(file => file.to?.isLink !== true || file.from?.isLink === false)
       .filter(file => file.from?.isLink !== true)
       .map(file => ({
@@ -115,6 +120,7 @@ export async function takeIn(
         ] as FileState[],
       }))
     const inTheWay = new Set<RelativePath>()
+    await respellDirectories(contents, inCopy.root, files)
     await eachContent(checkpoints, written, async ({ file }, [from = null, to = null]) => {
       const kind = await came(file, await write({ file, from, to }))
       if (kind === 'elsewhere') inTheWay.add(file.path)
@@ -141,5 +147,7 @@ export async function takeIn(
     files.length === 0
       ? taking.base
       : kept(await checkpoints.compose({ into: taking.base, files, line })).checkpoint
-  return { base, left: [...left].map(([path, why]) => ({ path, why })) }
+  const all = await between(checkpoints, taking.left, taking.into)
+  const inCopyNow = all.filter(({ path }) => !left.has(path))
+  return { base, came: inCopyNow, left: [...left].map(([path, why]) => ({ path, why })) }
 }

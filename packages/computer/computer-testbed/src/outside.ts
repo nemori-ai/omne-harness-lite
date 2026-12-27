@@ -36,7 +36,7 @@ export type Exposure = Readonly<{
   msInFront: Readonly<Record<string, number>>
   theirWindows: number
   windowsMoved: number
-  displaysMoved: boolean
+  displaysMoved: readonly string[]
 }>
 
 /** Looks on from outside until `ends`, or until the person is back: then `whenBack` is told at once. */
@@ -68,7 +68,7 @@ export function lookOn(whenBack: () => unknown, { typist = false } = {}) {
 }
 
 /** What an application of the trials was told since `forget`. */
-export const trialLog = (name: 'boxes' | 'shell') => {
+export const trialLog = (name: 'boxes' | 'canvas' | 'shell' | `desk${string}`) => {
   const file = join(TRIAL_APPS, `${name}.log`)
   return {
     forget: () => {

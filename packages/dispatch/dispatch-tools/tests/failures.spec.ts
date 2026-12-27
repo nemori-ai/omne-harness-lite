@@ -117,6 +117,12 @@ const REFUSED: readonly (readonly [Asked, string, string | undefined, string])[]
     'Agents dispatch did not run: one thing to correct. effort: the new session cannot start on it: model gpt-x takes no effort xhigh; name another model or effort, or leave them out; you gave "xhigh".',
   ],
   [
+    'dispatch',
+    'allow-unfit',
+    'Computer open is asked about here',
+    'Agents dispatch did not run: one thing to correct. allow: only what you may do unasked yourself: Computer open is asked about here. Get it approved here first, by doing it once and having it approved for this session, or leave it out.',
+  ],
+  [
     'shaped',
     'shape-outside-subset',
     'the root is no object',
@@ -252,7 +258,7 @@ const REFUSED: readonly (readonly [Asked, string, string | undefined, string])[]
     'nameAlone',
     'isolation-unsaid',
     undefined,
-    'Agents dispatch did not run: one thing to correct. isolated: you have other work open in this place, so say which is meant: true, when it changes any file, also one that no other work touches: it does so in a copy of its own, and the system takes that into yours; false, when it changes no file, or must work on what the others have not finished.',
+    'Agents dispatch did not run: one thing to correct. isolated: you have other work open in this place, so say which is meant: true, when it changes any file, also one that no other work touches; false, when it changes none, or must work on what the others have not finished.',
   ],
   [
     'dispatch',
@@ -264,7 +270,7 @@ const REFUSED: readonly (readonly [Asked, string, string | undefined, string])[]
     'dispatch',
     'asks-a-person',
     'Running the check of the project (pnpm test)',
-    'Agents dispatch did not run: nobody attends that session, so what a person would be asked there is refused, and what they allow for this session does not reach it: Running the check of the project (pnpm test). Sending it again will not help. Instead: do these works here yourself, one after another, where the person can be asked.',
+    'Agents dispatch did not run: nobody attends that session, so nobody could be asked there, and this needs a person to allow it: Running the check of the project (pnpm test). First do that once here yourself, so that the person is asked and can allow it for this session, which then holds for the work as well; once only does not. Where they do not allow it, dispatch the works one at a time without isolated instead. Then send the same call again.',
   ],
   [
     'dispatch',
@@ -465,6 +471,38 @@ describe('what the model reads of a dispatch that ended without a report', () =>
     )
     expect(await ended({ state: 'withdrawn', stop: 'requested' })).toBe(
       `Agents dispatch: the dispatch ${ID} ended without a report: withdrawn. What it did until then stands, and its session ${SESSION} still exists. It was taken back: do not dispatch it again unless you are asked to.`,
+    )
+  })
+
+  it('goes on where it is not known whether the work was started, and says so', async () => {
+    const answered = await dispatchExecutor.resume(
+      { checkpoint: state(ID), response: answer(dispatchOf({ state: 'accepted' })) as never },
+      null,
+      {} as never,
+    )
+    const text = JSON.stringify(answered)
+    expect(answered).toHaveProperty('ok')
+    expect(text).toContain('it could not be told whether the session of this work was made')
+    expect(text).toContain('do not dispatch it again')
+  })
+
+  it('does not say that a session is there, or that nothing was done, where that is not known', async () => {
+    expect(await ended({ state: 'withdrawn', stop: 'not-needed' })).toBe(
+      `Agents dispatch: the dispatch ${ID} was taken back before its session was made. Nothing of the work was done.`,
+    )
+    const open = `the dispatch ${ID} was taken back, and it is not known whether its session was made before: asked for ten minutes, it could not be told. It is asked further, and the session is stopped if it is there. Do not take it that nothing was done: read how it stands with Agents show of ${ID}.`
+    expect(await ended({ state: 'withdrawn', stop: 'start-not-known' })).toBe(
+      `Agents dispatch: ${open}`,
+    )
+    const interrupted = { by: 'dispatcher', nodes: null } as const
+    const run = dispatchOf({
+      mode: 'workflow',
+      state: 'withdrawn',
+      stop: 'start-not-known',
+      interrupted,
+    })
+    expect(await resumed(runExecutor, 'DynamicWorkflow run', answer(run))).toBe(
+      `DynamicWorkflow run: ${open}`,
     )
   })
 

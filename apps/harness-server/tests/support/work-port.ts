@@ -5,6 +5,7 @@ export const workPortReading = (read: (session: string) => object | 'none' | 'un
   const away = async () =>
     ({ failure: { kind: 'unavailable', owner: 'test', diagnostic: '' } }) as const
   const port = createWorkPort({
+    callOf: () => null,
     read: async ({ session }) => read(session) as WorkRead,
     accept: away,
     fate: away,

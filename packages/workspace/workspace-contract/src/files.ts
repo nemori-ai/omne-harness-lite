@@ -23,6 +23,8 @@ export function pathBelow(directory: RelativePath, name: string): RelativePath {
   return (directory === ROOT_PATH ? name : `${directory}/${name}`) as RelativePath
 }
 
+export const foldedPath = (path: string): string => path.normalize('NFC').toLowerCase()
+
 export const FILE_PAGES = Object.freeze({ entries: 500, hits: 200, partBytes: 512 * 1024 })
 
 export type FileThing =

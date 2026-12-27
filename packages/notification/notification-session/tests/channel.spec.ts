@@ -27,6 +27,7 @@ const PRINCIPAL = Object.freeze({ kind: 'system', ref: 'notification' })
 function world(answer: Accepted = { ok: null }, read: Intake['read'] = async () => 'unavailable') {
   const asked: Asked[] = []
   const work = createWorkPort({
+    callOf: () => null,
     read,
     accept: async input => (asked.push(input), answer),
     fate: async () => ({ failure: { kind: 'denied', action: 'fate' } }),

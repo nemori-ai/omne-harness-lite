@@ -6,6 +6,7 @@ import {
   fakeCopies,
   fakeDefinitions,
   fakeModels,
+  fakePermissions,
   fakeWaits,
 } from '@omne-harness/dispatch/testing'
 import type { CallContext, Dispatch, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
@@ -34,6 +35,11 @@ function callsOver(sessions: SessionWorld): SessionCalls {
     modes: async () => ({ kind: 'read', value: modes as never }),
     checkPlace: async ({ place }) => ({ kind: 'read', value: { kind: 'usable', place } }),
     modelSelection: async () => ({ kind: 'read', value: null }),
+    archive: async () => ({ ok: null }),
+    isThereAfterWritesSent: async at => ({
+      kind: 'read',
+      value: (await sessions.read(at)) !== 'none',
+    }),
     cancelRun: async () => ({ ok: null }),
     history: async () => denied,
     forkPoint: async () => ({ kind: 'unavailable' }),
@@ -61,6 +67,7 @@ export const dispatchDomain: MakesDomain = async (sessions): Promise<Domain> => 
     copies: fakeCopies(),
     definitions: fakeDefinitions(),
     models: fakeModels(),
+    permissions: fakePermissions(),
     clock: fakeClock(),
     limits: { maxOpen: 4 },
     hints: { wake: () => {} },

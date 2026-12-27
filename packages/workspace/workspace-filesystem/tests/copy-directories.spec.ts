@@ -56,6 +56,15 @@ it('leaves what the copy has already as it is', async () => {
   expect(await textAt('to/config/b')).toBe('theirs')
 })
 
+it('passes by what it is told to, with all that is below it', async () => {
+  for (const path of ['from/lib/a', 'from/lib/deep/b', 'from/lib/deep/er/c']) await put(path, 'x')
+  const [from, to] = [join(base, 'from'), join(base, 'to')]
+  const but = ['lib/deep'] as unknown as readonly RelativePath[]
+  const paths = ['lib'] as unknown as readonly RelativePath[]
+  const { brought } = await localCopyDirectories.bring({ from, to, paths, but })
+  expect(brought).toEqual(['lib/a'])
+})
+
 it('tells whether something is there', async () => {
   await put('from/a', 'a')
   for (const path of ['from', 'from/a'])

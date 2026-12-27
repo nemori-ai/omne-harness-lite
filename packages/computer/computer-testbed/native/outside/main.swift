@@ -61,7 +61,7 @@ private struct Shown: Encodable {
   var places: Set<String> = []
 }
 private struct Said: Encodable {
-  let isBack: Bool, seconds: Double, shown: [Shown], home: String, went: [String], msInFront: [String: Double], theirWindows: Int, windowsMoved: Int, displaysMoved: Bool
+  let isBack: Bool, seconds: Double, shown: [Shown], home: String, went: [String], msInFront: [String: Double], theirWindows: Int, windowsMoved: Int, displaysMoved: [String]
 }
 
 private let (began, idleAtFirst) = (uptime(), idle())
@@ -126,7 +126,7 @@ private func theirs() -> [UInt32: CGRect] {
   Dictionary(uniqueKeysWithValues: windows().filter { $0.layer == 0 && old.contains($0.pid) }.map { ($0.id, $0.frame) })
 }
 private let was = theirs()
-private var (shown, runs, front, displaysMoved, last) = ([pid_t: Shown](), [pid_t: Double](), [String: Double](), false, uptime())
+private var (shown, runs, front, displaysMoved, last) = ([pid_t: Shown](), [pid_t: Double](), [String: Double](), [String](), uptime())
 
 private func ends(isBack: Bool) -> Never {
   usleep(500_000)
@@ -143,7 +143,10 @@ private func looks() {
   last = now
   if idle() + 1 < idleAtFirst + now - began { ends(isBack: true) }
   let displays = theirDisplays()
-  if atFirst.contains(where: { displays[$0.key] != $0.value }) { displaysMoved = true }
+  for (id, first) in atFirst where displays[id] != first {
+    let moved = "\(id): \(first) to \(displays[id].map { "\($0)" } ?? "nowhere")"
+    if !displaysMoved.contains(where: { $0.hasPrefix(moved) }) { displaysMoved.append("\(moved), \(Int((now - began) * 1_000)) ms in") }
+  }
   var (over, up) = ([CGRect](), Set<pid_t>())
   let desktops = desktops()
   let all = windows()

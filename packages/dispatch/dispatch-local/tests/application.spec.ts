@@ -1,6 +1,6 @@
 // @module-tag slow
 // Opens a real SQLite storage with its worker threads for every case.
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Dispatch } from '@omne-harness/dispatch-contract'
 import { DispatchPolicyError } from '@omne-harness/dispatch-local'
 import { ASK, PARENT, T1, ctx, fakePorts, openApplication, policy, settled } from './fixture.ts'
@@ -132,8 +132,7 @@ describe('the registry is in the storage of the tenant, and reconciliation goes 
     expect(manual.delays()).toEqual([60_000])
     known = true
     expect(manual.fire(60_000)).toBe(1)
-    await settled()
-    expect((await stored(sql, accepted.id)).state).toBe('started')
+    await vi.waitFor(async () => expect((await stored(sql, accepted.id)).state).toBe('started'))
     expect(manual.delays()).toEqual([60_000])
     await application.close()
   })
@@ -202,9 +201,8 @@ describe('the registry is in the storage of the tenant, and reconciliation goes 
     await settled()
     const before = reads
     expect(manual.fire(60_000)).toBe(1)
-    await settled()
+    await vi.waitFor(async () => expect((await stored(sql, made.id)).state).toBe('started'))
     expect(reads).toBeGreaterThan(before)
-    expect((await stored(sql, made.id)).state).toBe('started')
     await application.close()
   })
 
@@ -217,8 +215,7 @@ describe('the registry is in the storage of the tenant, and reconciliation goes 
     expect(manual.delays()).toEqual([0, 60_000])
     ports.sessions.fate(first.session, { kind: 'ended', reply: 'all done' })
     expect(manual.fire(0)).toBe(1)
-    await settled()
-    expect((await stored(sql, first.id)).state).toBe('reported')
+    await vi.waitFor(async () => expect((await stored(sql, first.id)).state).toBe('reported'))
     await application.close()
   })
 })

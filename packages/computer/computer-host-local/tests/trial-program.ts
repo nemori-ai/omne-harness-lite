@@ -3,13 +3,27 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { buildTrial } from '../../computer-helper/scripts/build.ts'
 
+/** Compiled once for all the trials of one file: that takes longer than most of them. */
+const compiled = new Map<string, Readonly<{ place: string; executable: string }>>()
+function builtIn(place: string, main: string): string {
+  const known = compiled.get(main)
+  if (known === undefined) {
+    const kept = realpathSync(mkdtempSync(join(tmpdir(), 'trial-program-')))
+    process.once('exit', () => rmSync(kept, { recursive: true, force: true }))
+    compiled.set(main, { place: kept, executable: buildTrial(kept, main) })
+    return builtIn(place, main)
+  }
+  execFileSync('cp', ['-cR', `${known.place}/.`, place])
+  return join(place, relative(known.place, known.executable))
+}
+
 export function trialProgram(main: string) {
   const place = realpathSync(mkdtempSync(join(tmpdir(), 'trial-program-')))
-  const executable = buildTrial(place, main)
+  const executable = builtIn(place, main)
   const told = join(place, 'told')
   const app = dirname(dirname(dirname(executable)))
   const saidNow = () => (existsSync(told) ? readFileSync(told, 'utf8').trim() : '')

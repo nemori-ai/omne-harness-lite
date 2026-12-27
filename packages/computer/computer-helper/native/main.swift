@@ -4,7 +4,6 @@ import AppKit
 
 private let protocolVersion = 9
 private enum Exit: Int32 {
-  case disconnected = 0
   case arguments = 64
   case noChannel = 69
   func now() -> Never { _exit(rawValue) }
@@ -122,11 +121,14 @@ private struct Running {
       return ([
         "kind": "seen", "elements": look.elements, "complete": look.complete, "building": building,
       ], nil)
+    case "glance":
+      let number = try await windows.ask(word("window")) { $0.number }
+      return (try await glance(at: number), nil)
     case "picture":
       let side = ask["longSide"] as? Double ?? 1568
       let id = word("window")
       let number = try await windows.ask(id) { $0.number }
-      let taken = try await picture(of: number, longSide: side) { [windows] in
+      let taken = try await picture(of: number, longSide: side, asked: rectangle(ask["part"])) { [windows] in
         // A page that has only begun to tell of itself has not told of its passwords.
         if try await windows.stillBuilding(id) { throw Refused.passwordsUnsure }
         return try await windows.ask(id) { try Places(in: $0, of: under) }
@@ -321,11 +323,12 @@ let helper = MainActor.assumeIsolated { Helper(channel, pictures, stops, box, se
 }
 /// What is held down goes up and what was taken goes back before this program goes, or nobody would see to it.
 @Sendable private func leaves() {
-  let end = Date(timeIntervalSinceNow: 3)
-  stops.endsAll(until: end)
-  seat.rests(until: end)
-  stage.endsAll()
-  Exit.disconnected.now()
+  goes(within: 15) {
+    let end = Date(timeIntervalSinceNow: 3)
+    stops.endsAll(until: end)
+    seat.rests(until: end)
+    stage.endsAll()
+  }
 }
 channel.listen(
   { line in

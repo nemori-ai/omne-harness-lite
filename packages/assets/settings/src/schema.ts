@@ -20,6 +20,14 @@ export const SettingGroupSchema = z.strictObject({
   description: text,
   order: z.number().int().min(-10000).max(10000),
 })
+/** What makes an item an experiment: for people and for the upkeep of the release, never for what a value means. */
+export const SettingExperimentSchema = z.strictObject({
+  consequence: text,
+  owner: text,
+  review: z.string().regex(/^(0|[1-9]\d{0,5})(\.(0|[1-9]\d{0,5})){2}$/),
+})
+/** An item that was given up: it stays in the declaration, so nothing else takes its id, and has no effect any more. */
+export const SettingRetiredSchema = z.strictObject({ reason: text, now: text })
 export const SettingPresentationSchema = z.strictObject({
   title: text,
   description: text,
@@ -30,6 +38,8 @@ export const SettingPresentationSchema = z.strictObject({
   unit: text.optional(),
   /** What it opens is a person's own to open: it is read by everybody, and no agent writes it. */
   byPerson: z.literal(true).optional(),
+  experiment: SettingExperimentSchema.optional(),
+  retired: SettingRetiredSchema.optional(),
   enumLabels: z
     .array(z.strictObject({ value: z.json(), title: text, description: text }))
     .max(256)
@@ -44,6 +54,8 @@ export const SettingItemSchema = z.strictObject({
   default: SettingPresenceSchema,
   merge: z.enum(['override', 'disabled']),
   sensitivity: z.enum(['ordinary', 'secret']),
+  /** The person can set it for one session as well; absent, the tenant is the innermost layer. */
+  perSession: z.literal(true).optional(),
 })
 export const SettingDefinitionsSchema = z.strictObject({
   providerId: SettingsIdSchema,
@@ -71,6 +83,8 @@ export const SettingsEvaluationSchema = z.strictObject({
 })
 export type SettingDefinitions = z.infer<typeof SettingDefinitionsSchema>
 export type SettingItem = z.infer<typeof SettingItemSchema>
+export type SettingExperiment = z.infer<typeof SettingExperimentSchema>
+export type SettingRetired = z.infer<typeof SettingRetiredSchema>
 export type SettingPresence = z.infer<typeof SettingPresenceSchema>
 export type SettingSource = z.infer<typeof SettingSourceSchema>
 export type SettingsEvaluation = z.infer<typeof SettingsEvaluationSchema>

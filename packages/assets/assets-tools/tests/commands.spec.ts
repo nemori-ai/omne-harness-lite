@@ -1126,6 +1126,20 @@ describe('configure', () => {
       expect(
         await s.failure('configure', { id: 'c9', ...DOCS, item: 'program-calls', ...change }),
       ).toContain(why)
+  })
+
+  it('an experiment is read and never written, neither set nor cleared', async () => {
+    const { w, s } = configuring()
+    const found = DOCS_SETTINGS.find(one => one.item === 'program-calls')!
+    w.settings.items.set('note/docs', [{ ...found, writable: 'experiment' } as typeof found])
+    const why = 'it is an experiment, which a person sets on the settings page'
+    const listed = await s.text('settings', DOCS)
+    expect(listed).toMatch(/^program-calls\s+false\s+default\s+boolean\s+cannot be written here/mu)
+    expect(listed).toContain(why)
+    for (const change of [{ value: true }, { clear: true }])
+      expect(
+        await s.failure('configure', { id: 'c9', ...DOCS, item: 'program-calls', ...change }),
+      ).toContain(`program-calls cannot be written here: ${why}`)
     expect(w.settings.written).toEqual([])
   })
 

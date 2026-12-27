@@ -4,6 +4,7 @@ import {
   attachWhile,
   needPoint,
   type PointSink,
+  type Reader,
   needProtocol,
   serviceKey,
   type AttachedEntry,
@@ -29,12 +30,7 @@ import type { AttachedSource } from './model/attached-here.ts'
 import { ArchiveStore, archivedStanding } from './model/archive.ts'
 import { BlockReads, type BlockReadsSource, type ReadsPoint } from './model/block-reads.ts'
 import { writeConversationSubject } from './model/conversation-subject.ts'
-import {
-  toolCallState,
-  toolCallWhy,
-  toolResultText,
-  type BlockSource,
-} from './model/conversation.ts'
+import { type BlockSource } from './model/conversation.ts'
 import { GONE } from './model/say.ts'
 import { readTenantText } from '@omne-harness/public-contract'
 import { EntryFocus } from './model/entry-focus.ts'
@@ -51,7 +47,6 @@ import {
   type ModelChoiceAsk,
 } from './model/model-choice-ask.ts'
 import { ModelSelectionStore, type ModelChoiceSource } from './model/model-selection.ts'
-import { partialJson } from './model/partial-json.ts'
 import type { PictureIntake } from './model/pictures.ts'
 import {
   ArchivedDirectory,
@@ -69,6 +64,10 @@ import { SessionPlaces } from './model/session-place.ts'
 import type { SessionsWaiting } from './model/sessions-waiting.ts'
 import { SessionWorkStore } from './model/session-work.ts'
 import { SessionWorkspaces } from './model/session-workspaces.ts'
+import type { CopiesTold } from './model/copies-here.ts'
+import { GatheredCalls } from './model/gathered-calls.ts'
+import { DoingStore, type SessionDoing } from './model/doing-now.ts'
+import { sessionOpening, type SessionOpening } from './model/session-opening.ts'
 import { createSessionPicker, type SessionPicker } from './model/session-picker.ts'
 import {
   DefinitionChoiceStore,
@@ -100,11 +99,10 @@ import {
   sessionToolCall,
   type SessionRunFailureSubject,
   type SessionBlockSubject,
-  type SaidFromDrawing,
-  type SessionToolCallSubject,
 } from './points.ts'
 import { ArchivedSessions } from './view/archive.tsx'
 import { HeadingVerbs, type SessionVerbStores } from './view/session-verbs.tsx'
+import { SessionOwnSettings } from './model/session-own-settings.ts'
 import { SessionPins } from './model/session-pins.ts'
 import { ChildSessionsStore } from './model/child-sessions.ts'
 import { CallRecordsStore } from './model/call-records.ts'
@@ -118,12 +116,12 @@ import {
 } from './view/background-pane.tsx'
 import { MainArea } from './view/carrier-main.tsx'
 import { Companion, COMPANION } from './view/companion.tsx'
+import { callsOf, type PassedOnReader, type SayIn } from './view/call-drawing.tsx'
 import { ConversationPage, type ConversationPageProps } from './view/conversation-page.tsx'
 import { FigureReport } from './view/figure-report.tsx'
 import { ReadBlock, ReplyReceipt } from './view/read-block.tsx'
 import { HistorySearch } from './view/history-search.tsx'
 import { ModelAction } from './view/model-selection.tsx'
-import type { ToolCallPart } from './view/block-slot.ts'
 import { LookingChoice, type AccountPreferences } from './model/looking-choice.ts'
 import type { ChangedFiles } from './model/pointing-ports.ts'
 import { providedPointing } from './pointing-module.tsx'
@@ -185,6 +183,7 @@ export type SessionUiOptions = Readonly<{
   personalSettings?: PointSink<Readonly<Record<string, never>>>
   preferences?: ServiceKey<AccountPreferences>
   changedFiles?: ServiceKey<ChangedFiles>
+  copies?: ServiceKey<CopiesTold>
   drafts?: DeviceDrafts
   passages?: string
   leaving?: (allKept: () => Promise<boolean>) => () => void
@@ -206,10 +205,14 @@ export const sessionComposerIntakeKey = serviceKey<ComposerDrafts>('session.comp
 export const sessionComposerKey = serviceKey<SessionComposer>('session.composer')
 export const sessionModelChoiceKey =
   serviceKey<Pick<ModelChoiceAsk, 'open'>>('session.model-choice')
+export type { PassedOnCall, PassedOnReader } from './view/call-drawing.tsx'
+
 export const sessionPickerKey = serviceKey<SessionPicker>('session.picker')
 export const sessionPreviewKey = serviceKey<SessionPreview>('session.preview')
 export type SessionSideOpener = Readonly<{ open: (session: string, side: string) => void }>
 export const sessionSideOpenerKey = serviceKey<SessionSideOpener>('session.side-opener')
+export const sessionDoingKey = serviceKey<SessionDoing>('session.doing')
+export const sessionOpeningKey = serviceKey<SessionOpening>('session.opening')
 export const sessionSaveHearingKey = serviceKey<SaveHearing>('session.save-hearing')
 export const sessionRunsEndedKey = serviceKey<SessionRunsEnded>('session.runs-ended')
 export const sessionResourcesKey = serviceKey<SessionResources>('session.resources')
@@ -266,19 +269,6 @@ function replyDrawer(reads: BlockReads, scope: string | undefined) {
   )
 }
 
-/** The call another one passes on: the tool it is for, what it hands that tool, and the blocks of the result that tool did not write. */
-export type PassedOnCall = Readonly<{
-  name: string
-  arguments: unknown
-  notItsBlock: (block: string | undefined) => boolean
-}>
-
-export type PassedOnReader = (name: string, args: unknown) => PassedOnCall | null
-
-const passesNothingOn: PassedOnReader = () => null
-
-type SayIn = (session: string, words: string) => Promise<SaidFromDrawing>
-
 const UNASKED =
   'say(words) speaks as the person: call it in answer to what they just did in the drawing'
 const personJustActed = (): boolean => navigator.userActivation?.isActive === true
@@ -295,44 +285,6 @@ function sayingIn(workspaces: SessionWorkspaces, scope: string | undefined): Say
     } finally {
       lease.release()
     }
-  }
-}
-
-/** A call still being written is drawn only by a drawing that says it draws that too. */
-function toolCallDrawer(
-  shell: ShellService,
-  sayIn: SayIn,
-  passedOn: PassedOnReader = passesNothingOn,
-) {
-  return (session: string, part: ToolCallPart, generic: () => ReactNode): ReactNode => {
-    const name = part.name ?? part.writing
-    if (name === undefined) return generic()
-    const generating = part.state === 'generating'
-    const args = generating ? partialJson(part.raw ?? '') : part.arguments
-    const base = {
-      session,
-      call: part.reference ?? null,
-      state: generating && !part.ended ? ('writing' as const) : toolCallState(part),
-      why: toolCallWhy(part),
-      brief: part.result?.brief ?? null,
-      say: (words: string) => sayIn(session, words),
-    }
-    const drawn = (call: Omit<SessionToolCallSubject, keyof typeof base>, or: () => ReactNode) =>
-      generating && sessionToolCall.item(shell, call.name)?.['writing'] !== true
-        ? or()
-        : sessionToolCall.draw(shell, call.name, { ...base, ...call }, or)
-    const own = () => drawn({ name, arguments: args, result: toolResultText(part) }, generic)
-    const target = passedOn(name, args)
-    return target === null
-      ? own()
-      : drawn(
-          {
-            name: target.name,
-            arguments: target.arguments,
-            result: toolResultText(part, target.notItsBlock),
-          },
-          own,
-        )
   }
 }
 
@@ -586,6 +538,7 @@ const needsOf = (options: SessionUiOptions) => ({
   toldFiles: needPoint(options.toldFiles, { optional: true }),
   preferences: needPoint(options.preferences, { optional: true }),
   changedFiles: needPoint(options.changedFiles, { optional: true }),
+  copies: needPoint(options.copies, { optional: true }),
 })
 
 type Apply = UiModuleDefinition<ReturnType<typeof needsOf>>['apply']
@@ -659,9 +612,15 @@ function drbOpenerOf(shell: Given[0], place: SessionUiOptions['drbPlace']) {
   }
 }
 
+const verbStoresOf = (client: Given[1]['session'], names: SessionNames) => ({
+  names,
+  pins: new SessionPins(client),
+  settings: new SessionOwnSettings(client),
+})
+
 const verbsDrawer =
   (
-    stores: SessionVerbStores,
+    stores: SessionVerbStores & Readonly<{ settings: SessionOwnSettings }>,
     workspaces: SessionWorkspaces,
     scope: string | undefined,
   ): NonNullable<ConversationPageProps['more']> =>
@@ -670,6 +629,7 @@ const verbsDrawer =
       <HeadingVerbs
         stores={stores}
         workspaces={workspaces}
+        settings={stores.settings}
         tenant={scope}
         session={session}
         {...at}
@@ -725,7 +685,11 @@ const titlesIn =
 
 function attachedLine(
   { picking, choice }: Omit<ReturnType<typeof providedPlaces>, 'place'>,
-  stores: Readonly<{ work: SessionWorkStore; background: BackgroundCallsStore }>,
+  stores: Readonly<{
+    work: SessionWorkStore
+    background: BackgroundCallsStore
+    copies: Reader<CopiesTold>
+  }>,
   onOpenDrb: ((drb: string) => void) | undefined,
   titleOf: (tenant: string, session: string) => string | null,
   scope: string | undefined,
@@ -775,13 +739,37 @@ const sideOpenerOf = (shell: Given[0], focus: EntryFocus): SessionSideOpener => 
   },
 })
 
-function hintBackground(shell: Given[0], background: BackgroundCallsStore): void {
+/** What other modules open a session with, and learn what one does from. */
+function provideWaysIn(
+  shell: Given[0],
+  client: Given[1]['session'],
+  provide: Given[2],
+  focus: EntryFocus,
+): void {
+  const beside = sideOpenerOf(shell, focus)
+  provide(sessionSideOpenerKey, beside)
+  provide(sessionDoingKey, new DoingStore(client))
+  const show = (session: string, side: string | null): void =>
+    side === null ? enterOf(shell)(session) : beside.open(session, side)
+  provide(sessionOpeningKey, sessionOpening(client, show))
+}
+
+function hintBackground(
+  shell: Given[0],
+  background: BackgroundCallsStore,
+  gathered: GatheredCalls,
+): void {
   sessionDock.contribute(shell, {
     id: BACKGROUND_HINT,
     order: 10,
     render: ({ scope, subject }) =>
       scope === undefined ? null : (
-        <BackgroundHint store={background} tenant={scope} session={subject.session} />
+        <BackgroundHint
+          store={background}
+          gathered={gathered}
+          tenant={scope}
+          session={subject.session}
+        />
       ),
   })
 }
@@ -870,18 +858,19 @@ const apply = (
   const held = new SessionWorkStore(client)
   const waitingCalls = waitingCallsOf(held)
   const focus = new EntryFocus()
-  provide(sessionSideOpenerKey, sideOpenerOf(shell, focus))
+  provideWaysIn(shell, client, provide, focus)
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
   const { archive, archived, standing } = archivesOf(client)
   const resources = { resources: place.resources, archived: standing }
   provide(sessionSaveHearingKey, saveHearingOf(workspaces, resources))
-  const verbs = { archive, pins: new SessionPins(client), names: listed.page.names }
+  const verbs = { ...verbStoresOf(client, listed.page.names), archive }
   putOnCanvas(shell, options, workspaces, archived)
   const keys = sessionKeys(shell, workspaces, client, PAGES, placed, drafts)
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
-  hintBackground(shell, background)
+  const gathered = new GatheredCalls()
+  hintBackground(shell, background, gathered)
   const looking = lookingChoiceOf(shell, options, listReads, taken)
   const said = { ...keys, looking, focus, passages: options.passages }
   const around = providedPointing(shell, provide, placed.picking, listReads.changedFiles, said)
@@ -931,7 +920,7 @@ const apply = (
                   waitingCalls={waitingCalls}
                   attached={attachedLine(
                     placed,
-                    { work: held, background },
+                    { work: held, background, copies: listReads.copies },
                     drbOpenerOf(shell, options.drbPlace),
                     titlesIn(workspaces),
                     scope,
@@ -946,11 +935,7 @@ const apply = (
                   preview={{ sources, viewer, door }}
                   {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
                   reply={replyDrawer(reads, scope)}
-                  toolCall={toolCallDrawer(
-                    shell,
-                    sayingIn(workspaces, scope),
-                    options.passedOnCall,
-                  )}
+                  {...callsOf(shell, sayingIn(workspaces, scope), options.passedOnCall, gathered)}
                   side={sideDrawer(shell, background, loopTab, place, scope)}
                   main={mainDrawer(loopTab, scope)}
                 />

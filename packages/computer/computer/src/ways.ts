@@ -3,7 +3,7 @@ import type { SeenElement } from './eyes.ts'
 import type { HandSpot, HandStep } from './hands.ts'
 
 /** Where text can be written. A password is the person's to type. */
-const WRITABLE: ReadonlySet<string> = new Set(['text field', 'text area', 'combo box'])
+export const WRITABLE: ReadonlySet<string> = new Set(['text field', 'text area', 'combo box'])
 const OPENS_MENU: ReadonlySet<string> = new Set(['pop up button', 'menu button'])
 const opensMenu = (element: SeenElement | undefined) =>
   element !== undefined && OPENS_MENU.has(element.role)
@@ -41,39 +41,42 @@ function touchesThePerson({ key, held }: Of<'press'>): boolean {
  * nothing but what the hands read back. */
 type Proves = 'itself' | 'elsewhere' | 'kept'
 export type Way = Readonly<{ step: HandStep; at: string | null; proves: Proves }>
-type Of<K extends ActStep['do']> = Extract<ActStep, { do: K }>
+type Done = Exclude<ActStep, { do: 'wait' }>
+type Of<K extends Done['do']> = Extract<Done, { do: K }>
 type Touched = Readonly<{
   spots: readonly HandSpot[]
   element: SeenElement | undefined
   elements: readonly SeenElement[]
   turn: boolean
 }>
-type Ways = { [K in ActStep['do']]: (step: Of<K>, touched: Touched) => Way | StepRefusal }
+type Ways = { [K in Done['do']]: (step: Of<K>, touched: Touched) => Way | StepRefusal }
 
 const WAYS: Ways = {
-  click({ times, held }, { spots, element, elements, turn }) {
+  click({ times, held, seconds }, { spots, element, elements, turn }) {
     const isRightButton = held.includes('control')
     if (opensMenu(element) || isRightButton) return 'opens-menu'
     const row = element && within(elements, element.id, 'row')
-    const how = held.length !== 1 || times === 2 ? undefined : CHOOSES[held[0]!]
+    const how = held.length !== 1 || times !== 1 ? undefined : CHOOSES[held[0]!]
     if (row !== undefined && turn && how !== undefined)
       return { step: { do: 'rows', element: row.id, how }, at: row.id, proves: 'elsewhere' }
-    const step = { do: 'click', at: spots[0]!, times, held, turn } as const
+    const step = { do: 'click', at: spots[0]!, times, held, turn, ...lasting(seconds) } as const
     return { step, at: element?.id ?? null, proves: 'itself' }
   },
   fill({ text, where, finish }, { spots, element, turn }) {
+    if (element?.role === 'password field') return 'secret'
     if (element !== undefined && !WRITABLE.has(element.role)) return 'unfit'
     const step = { do: 'type', at: spots[0]!, text, where, finish, turn } as const
     return { step, at: element?.id ?? null, proves: 'elsewhere' }
   },
   press(step, { elements, turn }) {
-    if (touchesThePerson(step)) return 'no-quiet-way'
+    if (touchesThePerson(step)) return 'touches-person'
     const inPassword = elements.some(
       ({ role, states }) => role === 'password field' && states.includes('focused'),
     )
-    if (inPassword && writes(step)) return 'unfit'
-    const { key, held } = step
-    return { step: { do: 'key', key, held, turn }, at: null, proves: 'itself' }
+    if (inPassword && writes(step)) return 'secret'
+    const { key, held, seconds } = step
+    const way = { do: 'key', key, held, turn, ...lasting(seconds) } as const
+    return { step: way, at: null, proves: 'itself' }
   },
   pick: ({ option }, { element, turn }) =>
     element?.role === 'pop up button'
@@ -84,11 +87,16 @@ const WAYS: Ways = {
     own(touched, element => ({ do: 'select', element, text }), 'elsewhere'),
   action: ({ name }, touched) =>
     own(touched, element => ({ do: 'action', element, name }), 'itself'),
-  scroll: ({ by, pages }, { element }) => ({
-    step: { do: 'scroll', element: element?.id ?? null, by, pages },
-    at: null,
-    proves: 'itself',
-  }),
+  scroll({ by, pages, held = [] }, { spots, element }) {
+    const [at] = spots
+    const place = at !== undefined && 'point' in at && { at }
+    const keys = held.length > 0 && { held }
+    return {
+      step: { do: 'scroll', element: element?.id ?? null, by, pages, ...place, ...keys },
+      at: null,
+      proves: 'itself',
+    }
+  },
   menu: ({ path, on }, { spots, element, turn }) =>
     on === null
       ? { step: { do: 'menu', path }, at: null, proves: 'itself' }
@@ -107,18 +115,25 @@ const WAYS: Ways = {
     opensMenu(element)
       ? 'opens-menu'
       : {
-          step: { do: 'drag', from: spots[0]!, to: spots[1]!, turn },
+          step: {
+            do: 'drag',
+            from: spots[0]!,
+            to: spots[1]!,
+            turn,
+            ...(spots.length > 2 && { via: spots.slice(2) }),
+          },
           at: element?.id ?? null,
           proves: 'itself',
         },
 }
+const lasting = (seconds: number | undefined) => seconds !== undefined && { seconds }
 const CHOOSES: Readonly<Partial<Record<string, 'add' | 'range'>>> = { cmd: 'add', shift: 'range' }
 const own = ({ element }: Touched, step: (id: string) => HandStep, proves: Proves) =>
   element === undefined ? 'stale' : { step: step(element.id), at: element.id, proves }
 
 /** How a step goes: the way that is known not to disturb the person, or why it cannot go at all. */
 export function wayOf(
-  step: ActStep,
+  step: Done,
   spots: readonly (HandSpot | undefined)[],
   elements: readonly SeenElement[],
 ): Way | StepRefusal {
@@ -133,7 +148,7 @@ export function wayOf(
     element === undefined
       ? elements.some(({ role }) => role === 'web area')
       : within(elements, element.id, 'web area') !== undefined
-  return (WAYS[step.do] as (step: ActStep, touched: Touched) => Way | StepRefusal)(step, {
+  return (WAYS[step.do] as (step: Done, touched: Touched) => Way | StepRefusal)(step, {
     spots,
     element,
     elements,

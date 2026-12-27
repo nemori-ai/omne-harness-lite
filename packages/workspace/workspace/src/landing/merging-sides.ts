@@ -1,4 +1,4 @@
-import type { CheckpointId, CheckpointMerge } from '@omne-harness/workspace-contract'
+import type { CheckpointId, CheckpointMerge, FileClash } from '@omne-harness/workspace-contract'
 import { SIDES } from '../copies/dependencies.ts'
 import { kept } from '../copies/trouble.ts'
 import type { AsideKept, CopyRecord } from '../copy-txn.ts'
@@ -18,15 +18,27 @@ export type MergedNow = Readonly<{
   counted: CheckpointId
 }>
 
-/** What the copy is counted from once it has what came of the two. Of a file and a directory by one name it has only its own, so these are counted from where they were: they meet again until one of them has another name. */
+type Counted = Readonly<{ base: CheckpointId; people: CheckpointId }>
+
+/** Of what did not come into the copy it has only its own, so that is counted from where it was, and is still to come. */
+export const countedWithout = async (
+  trees: Trees,
+  { base, people }: Counted,
+  clashes: readonly FileClash[],
+): Promise<CheckpointId> => {
+  const paths = clashes.map(({ path }) => path)
+  return composed(trees, people, await statesIn(trees, base, paths))
+}
+
+/** What the copy is counted from once it has what came of the two. Of a file and a directory by one name it has only its own: they meet again until one of them has another name. */
 export async function countedFrom(
   trees: Trees,
-  { base, people }: Readonly<{ base: CheckpointId; people: CheckpointId }>,
+  counted: Counted,
   merge: CheckpointMerge,
 ): Promise<CheckpointId> {
   const clashes = merge.kind === 'merged' ? [] : merge.clashes
-  const met = clashes.filter(({ kind }) => kind === 'file-and-directory').map(({ path }) => path)
-  return composed(trees, people, await statesIn(trees, base, met))
+  const met = clashes.filter(({ kind }) => kind === 'file-and-directory')
+  return countedWithout(trees, counted, met)
 }
 
 export const namesIn = ({ origin }: CopyRecord) => ({

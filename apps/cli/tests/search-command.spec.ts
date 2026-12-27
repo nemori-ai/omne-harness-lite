@@ -30,6 +30,7 @@ afterEach(async () => {
 
 const hit = (position: string, over: Record<string, unknown> = {}) => ({
   session: sessionId,
+  segment: 1,
   position,
   kind: 'message.user',
   at: '2026-11-19T01:02:03.004Z',

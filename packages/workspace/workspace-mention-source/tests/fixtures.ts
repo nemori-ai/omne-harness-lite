@@ -176,6 +176,7 @@ export function world(
         })),
     }),
     changes: () => undefined,
+    landed: () => undefined,
     attachable: async () => attachable,
     canAttach: async () => true,
     addressOf: async () => null,

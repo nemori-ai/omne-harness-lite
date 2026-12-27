@@ -13,6 +13,8 @@ export type OrganizationCurrentInput = {
   actorTenantRef: string
   projection: SettingsTargetProjection
   value: { revision: number; presence: 'absent' | 'present' }
+  /** The owner of a declaration moves what was set to its next one: nobody's standing is asked. */
+  upkeep?: boolean
 }
 export function matchesOrganizationCurrentSource(source: SourceReference, actorTenantRef: string) {
   const actor = tenantCodec.parse(actorTenantRef)
@@ -114,12 +116,15 @@ export function standaloneCurrentMaterial(
         },
       ],
     },
-    standing: {
-      kind: 'identity',
-      destination: configuration.destination,
-      scopeRef: actorTenantRef,
-      required,
-    },
+    standing:
+      input.upkeep === true
+        ? { kind: 'maintenance', authority }
+        : {
+            kind: 'identity',
+            destination: configuration.destination,
+            scopeRef: actorTenantRef,
+            required,
+          },
     sources: { route: configuration.sourceRoute, sources: [] },
     definition: projection.definition,
     grants: projection.grants,

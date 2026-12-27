@@ -31,6 +31,7 @@ export function acceptedDispatch(number: number, change: Partial<Dispatch> = {})
     tenant: T1,
     dispatcher: PARENT,
     call: `call-${number}`,
+    callId: null,
     mode: 'delegate',
     agent: 'helper',
     name: null,
@@ -40,6 +41,7 @@ export function acceptedDispatch(number: number, change: Partial<Dispatch> = {})
     context: null,
     place: null,
     isolation: null,
+    allow: [],
     session: `conformance-child-${number}` as SessionRef,
     state: 'accepted',
     report: null,
@@ -152,6 +154,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       })
       await store.recordDelivery(T1, {
         id: dispatch.id,
+        handed: 'failed',
         delivery: { kind: 'wait-closed' },
         at: at(31),
       })
@@ -300,12 +303,22 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const before = await reported(store, 1)
       const result = { kind: 'delivered', to: 'result' } as const
       const first = committed(
-        await store.recordDelivery(T1, { id: before.id, delivery: result, at: at(41) }),
+        await store.recordDelivery(T1, {
+          id: before.id,
+          handed: 'reported',
+          delivery: result,
+          at: at(41),
+        }),
         'recordDelivery',
       )
       same(first.kind, 'recorded', 'the first record')
       const again = committed(
-        await store.recordDelivery(T1, { id: before.id, delivery: result, at: at(42) }),
+        await store.recordDelivery(T1, {
+          id: before.id,
+          handed: 'reported',
+          delivery: result,
+          at: at(42),
+        }),
         'recordDelivery',
       )
       same(again.kind, 'recalled', 'the same place again')
@@ -315,7 +328,12 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         { kind: 'wait-closed' },
       ] as const) {
         const other = committed(
-          await store.recordDelivery(T1, { id: before.id, delivery, at: at(43) }),
+          await store.recordDelivery(T1, {
+            id: before.id,
+            handed: 'reported',
+            delivery,
+            at: at(43),
+          }),
           'recordDelivery',
         )
         same(other.kind, 'conflict', `another place: ${JSON.stringify(delivery)}`)
@@ -325,6 +343,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       same(stored?.changedAt, at(41), 'the time of the record')
       const absent = await store.recordDelivery(T1, {
         id: acceptedDispatch(9).id,
+        handed: 'reported',
         delivery: result,
         at: at(44),
       })
@@ -334,7 +353,12 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const closed = { kind: 'wait-closed' } as const
       const placed = async (delivery: typeof undeliverable | typeof closed) =>
         committed(
-          await store.recordDelivery(T1, { id: lost.id, delivery, at: at(46) }),
+          await store.recordDelivery(T1, {
+            id: lost.id,
+            handed: 'reported',
+            delivery,
+            at: at(46),
+          }),
           'recordDelivery',
         ).kind
       same(await placed(undeliverable), 'recorded', 'a place that is not a delivery')
@@ -343,7 +367,12 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const started = acceptedDispatch(2)
       await accept(store, started)
       const early = committed(
-        await store.recordDelivery(T1, { id: started.id, delivery: result, at: at(45) }),
+        await store.recordDelivery(T1, {
+          id: started.id,
+          handed: 'accepted',
+          delivery: result,
+          at: at(45),
+        }),
         'recordDelivery',
       )
       same(early.kind, 'conflict', 'a dispatch without an outcome has no delivery to record')
@@ -484,19 +513,26 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const delivered = await reported(store, 3)
       await store.recordDelivery(T1, {
         id: delivered.id,
+        handed: 'reported',
         delivery: { kind: 'delivered', to: 'result' },
         at: at(41),
       })
       await store.recordNotice(T1, { id: delivered.id, notice: 'refused', at: at(41) })
       const owing = await reported(store, 6)
       const result = { kind: 'delivered', to: 'result' } as const
-      await store.recordDelivery(T1, { id: owing.id, delivery: result, at: at(41) })
+      await store.recordDelivery(T1, {
+        id: owing.id,
+        handed: 'reported',
+        delivery: result,
+        at: at(41),
+      })
       const stopping = acceptedDispatch(4)
       await accept(store, stopping)
       await apply(store, stopping.id, { kind: 'session-created' })
       await apply(store, stopping.id, { kind: 'withdraw', by: 'dispatcher' })
       await store.recordDelivery(T1, {
         id: stopping.id,
+        handed: 'withdrawn',
         delivery: { kind: 'wait-closed' },
         at: at(42),
       })

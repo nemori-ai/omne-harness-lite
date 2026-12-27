@@ -148,11 +148,12 @@ function createStandaloneSettingsCurrent(
       const failure = failureSchema.safeParse(response)
       if (failure.success) return failure.data
       const plan = preparationPlanSchema.parse(response)
-      if (
-        plan.standing.kind !== 'identity' ||
-        plan.standing.destination !== configuration.destination ||
-        plan.sources.route !== configuration.sourceRoute
-      )
+      const upkeep = rule === 'tenant' && intent.kind === 'rebase'
+      const stands = upkeep
+        ? plan.standing.kind === 'maintenance'
+        : plan.standing.kind === 'identity' &&
+          plan.standing.destination === configuration.destination
+      if (!stands || plan.sources.route !== configuration.sourceRoute)
         throw new Error('Standalone current configuration mismatch')
       return plan
     },

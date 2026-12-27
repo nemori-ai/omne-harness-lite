@@ -6,7 +6,12 @@ export {
 } from './engine/runtime.ts'
 export type { LoopEngineDependencies, LoopEnginePorts } from './engine/drive.ts'
 export { nextLoop, pinnedLoop, type PinnedLoop, type ShownLoop } from './engine/loop-shown.ts'
-export { askingMessageOf } from './identities.ts'
+export {
+  actionPositionExecution,
+  askingCallOf,
+  askingMessageOf,
+  replyMessageId,
+} from './identities.ts'
 export { toolRequestMaterial } from './tool-calls.ts'
 export type {
   AgentConfiguration,

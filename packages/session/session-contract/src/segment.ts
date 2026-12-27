@@ -20,6 +20,17 @@ export const segmentOf = (snapshot: Pick<WorkSnapshot, 'segment'>): number =>
 export const inSegment = (snapshot: Pick<WorkSnapshot, 'segment'>, entry: string): boolean =>
   snapshot.segment === undefined || BigInt(entry) >= BigInt(snapshot.segment.from)
 
+const wrongSegment = (reason: string) => ({ kind: 'invalid', field: 'segment', reason }) as const
+export const NO_SUCH_SEGMENT = wrongSegment('the work thread has no such session')
+
+export function segmentRefusal(
+  asked: Readonly<{ segment?: number; inherited?: true }>,
+): ReturnType<typeof wrongSegment> | null {
+  if (asked.segment === undefined) return null
+  if (asked.inherited === true) return wrongSegment('not with inherited')
+  return Number.isSafeInteger(asked.segment) && asked.segment >= 1 ? null : NO_SUCH_SEGMENT
+}
+
 export const handsOff = (snapshot: Pick<WorkSnapshot, 'run' | 'handedOff'>): boolean =>
   snapshot.run.kind === 'active' && snapshot.handedOff?.run === snapshot.run.run
 
@@ -37,6 +48,7 @@ type SessionField =
   | 'segment'
   | 'adoptsAnew'
   | 'handedOff'
+  | 'limitTold'
   | 'frozen'
   | 'definition'
   | 'residents'
@@ -117,6 +129,7 @@ export function nextSession(closed: WorkSnapshot, segment: SessionSegment): Next
     segment,
     adoptsAnew: true,
     handedOff: undefined,
+    limitTold: undefined,
     frozen: null,
     definition: closed.definition,
     residents: closed.residents,

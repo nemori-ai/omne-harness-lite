@@ -5,7 +5,9 @@ export {
   createSessionUiModule,
   sessionComposerIntakeKey,
   sessionComposerKey,
+  sessionDoingKey,
   sessionModelChoiceKey,
+  sessionOpeningKey,
   sessionPickerKey,
   sessionPreviewKey,
   sessionResourcesKey,
@@ -29,6 +31,7 @@ export type { PictureIntake, PicturesTaken } from './model/pictures.ts'
 export type { SessionLoopSource } from './model/session-loop.ts'
 export type { SessionComposer } from './model/composer-handles.ts'
 export type { SessionPointing } from './model/pointing-desk.ts'
+export type { CopiesTold } from './model/copies-here.ts'
 export type { ChangedFiles } from './model/pointing-ports.ts'
 export type { Pointed } from './model/words.ts'
 export type { SaidMention } from './model/said-mentions.ts'
@@ -39,6 +42,8 @@ export type {
   SessionResources,
 } from './model/session-resources.ts'
 export type { SavedFile, SaveHearing } from './model/save-hearing.ts'
+export type { DoingNow, SessionDoing } from './model/doing-now.ts'
+export type { SessionOpening } from './model/session-opening.ts'
 export type { SessionRunsEnded } from './model/runs-ended.ts'
 export type { ToldFileOpener } from './view/others-changed.tsx'
 export type { SessionsWaiting } from './model/sessions-waiting.ts'

@@ -57,7 +57,7 @@ export async function smallShop(...over: Parameters<typeof world>) {
           if (merge.kind !== 'merged') throw new Error(JSON.stringify(merge))
           now = merge.checkpoint
         }
-      const directory = join(here.base, 'copies', `back-${Math.random()}`)
+      const directory = join(here.base, 'copies', `back-${Math.random()}`, 'shop')
       await checkpoints.lay({ checkpoint: now, directory, of: null })
       return filesOf(directory)
     },

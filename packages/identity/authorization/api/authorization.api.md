@@ -69,6 +69,7 @@
 - `SystemActionRow` · `system-matrix.d.ts`
 - `SystemActionTarget` · `system-action.d.ts`
 - `canonicalText` · `evidence.d.ts`
+- `carriedGrantOf` · `release.d.ts`
 - `decideAdmission` · `admission.d.ts`
 - `decideRelease` · `release.d.ts`
 - `decideSystemAction` · `system-action.d.ts`
@@ -208,7 +209,7 @@ export declare function parseGrantRef(value: string): GrantRef | null;
 
 ```ts
 export { decideAdmission } from './admission.ts';
-export { decideRelease, sessionGrantOf } from './release.ts';
+export { carriedGrantOf, decideRelease, sessionGrantOf } from './release.ts';
 export { GRANT_REF_TEXT_LIMIT, grantLayerOf, grantRefText, parseGrantRef } from './grant.ts';
 export type { GateRef, GrantLayer, GrantRef } from './grant.ts';
 export { RELEASE_ARGUMENTS_LIMIT, RELEASE_OPTIONS, releaseCard } from './release-card.ts';
@@ -499,6 +500,7 @@ export type ReleaseFacts = Readonly<{
     }>;
     gate: GateRef;
     ceiling?: 'ask' | 'deny' | undefined;
+    dispatcherGrant?: GrantRef | null;
 }>;
 export type ReleaseBasis = Readonly<{
     verdict: string;
@@ -510,7 +512,7 @@ export type ReleaseDecision = Readonly<{
     basis: ReleaseBasis;
 }> | Readonly<{
     kind: 'release';
-    by: 'verdict' | 'once' | 'session' | 'skip-ask';
+    by: 'verdict' | 'once' | 'session' | 'carried' | 'skip-ask';
     basis: ReleaseBasis;
     grant: GrantRef;
 }> | Readonly<{
@@ -524,6 +526,7 @@ export type ReleaseDecision = Readonly<{
     kind: 'unavailable';
     missing: 'verdict' | 'session';
 }>;
+export declare const carriedGrantOf: (decision: ReleaseDecision) => GrantRef | null;
 export declare function decideRelease(facts: ReleaseFacts): ReleaseDecision;
 ```
 

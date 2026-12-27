@@ -1,4 +1,5 @@
 import {
+  foldedPath,
   pathSegments,
   ROOT_PATH,
   type CannotWrite,
@@ -10,7 +11,8 @@ import {
 } from '@omne-harness/workspace-contract'
 import { Hindered, kept } from '../copies/trouble.ts'
 import type { Root } from '../instance-place.ts'
-import { Stop, type Landing, type LandingDeps } from './dependencies.ts'
+import type { Place } from '../copies/places.ts'
+import { Stop, type LandingDeps, type Placing } from './dependencies.ts'
 import { whyRefused } from './file-writing.ts'
 import { MOST_BYTES, type FileBetween } from './trees.ts'
 
@@ -32,17 +34,16 @@ const parentOf = (path: RelativePath) =>
   (pathSegments(path).slice(0, -1).join('/') || ROOT_PATH) as RelativePath
 
 const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
-type Branches = Pick<Landing, 'source' | 'copy' | 'checkpoints'>
+type Branches = Pick<Placing, 'branch' | 'checkpoints'> & Readonly<{ source: Place }>
 
 /** A copy of a copy is of no branch, and what is committed there changes nothing for it. A source on no branch goes on with each commit made there, as a branch does. */
 export async function stopForBranch({
   source: { checkout, root },
-  copy,
+  branch: was,
   checkpoints,
 }: Branches): Promise<LandingStop | null> {
   if (checkout === null) return null
   if (checkout.underWay !== null) return { kind: 'under-way', what: checkout.underWay }
-  const was = copy.branch
   const now = was === null ? checkout.branch : (checkout.branch ?? checkout.detachedAt)
   if (now === was) return null
   if (was !== null && COMMIT.test(was) && checkout.branch === null && now !== null) {
@@ -64,6 +65,7 @@ export async function notWritable(
   files: readonly FileBetween[],
 ): Promise<readonly FileNotWritten[]> {
   const removed = new Set(files.filter(({ to }) => to === null).map(({ path }) => path))
+  const respelled = new Set([...removed].map(foldedPath))
   const look = (path: RelativePath) => contents.look({ ...root, path })
 
   async function whyNotBelow(path: RelativePath): Promise<CannotWrite | null> {
@@ -90,7 +92,10 @@ export async function notWritable(
     const looked = await look(path)
     if (looked.kind === 'replaced' || looked.kind === 'unavailable')
       throw new Hindered('now', looked.kind)
-    if (from === null) return looked.kind === 'read' ? 'in-the-way' : whyNotIn(parentOf(path))
+    if (from === null) {
+      if (looked.kind !== 'read') return whyNotIn(parentOf(path))
+      return respelled.has(foldedPath(path)) ? null : 'in-the-way'
+    }
     // Gone or changed since it was seen: the condition of the write finds it out.
     if (looked.kind === 'absent') return null
     if (looked.kind === 'refused') return whyRefused(looked.reason)
@@ -107,10 +112,11 @@ export async function notWritable(
 
 /** Whatever can be told before anything is written: then the source keeps every byte it has. */
 export async function expectWritable(
-  deps: Pick<LandingDeps, 'contents' | 'permits' | 'directories'>,
-  { source, copy, checkpoints }: Landing,
+  deps: Pick<LandingDeps, 'contents' | 'directories'>,
+  { source, checkpoints }: Pick<Placing, 'checkpoints'> & Readonly<{ source: Place }>,
   { seen, into }: Readonly<{ seen: CheckpointId; into: CheckpointId }>,
   files: readonly FileBetween[],
+  mayWrite: (paths: readonly RelativePath[]) => ReturnType<LandingDeps['permits']['mayWrite']>,
 ): Promise<void> {
   if (files.length === 0) return
   const { root } = source
@@ -126,9 +132,7 @@ export async function expectWritable(
     ...[...large].map(path => ({ path, why: 'too-large' as const })),
     ...(await notWritable(deps.contents, root, plain)),
   ]
-  const paths = files.map(({ path }) => path)
-  const { line, tenant } = { line: copy.origin.line, tenant: source.root.tenant }
-  const may = await deps.permits.mayWrite({ tenant, line, source: source.at, paths })
+  const may = await mayWrite(files.map(({ path }) => path))
   if (may.kind === 'unavailable') throw new Hindered('now', may.diagnostic)
   if (may.kind === 'denied')
     not.push(...may.paths.map(path => ({ path, why: 'not-allowed' as const })))

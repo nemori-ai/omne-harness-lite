@@ -20,21 +20,26 @@ export const saying = (model: string, content: string) =>
     { choices: [{ delta: {}, finish_reason: 'stop' }] },
   ])
 
+export type Called = Readonly<{ id: string; name: string; args: object }>
+
 export const calling = (model: string, id: string, name: string, args: object) =>
+  callingAll(model, [{ id, name, args }])
+
+/** One reply with several calls in it, after some words if there are any. */
+export const callingAll = (model: string, calls: readonly Called[], content?: string) =>
   streamed([
     {
       model,
       choices: [
         {
           delta: {
-            tool_calls: [
-              {
-                index: 0,
-                id,
-                type: 'function',
-                function: { name, arguments: JSON.stringify(args) },
-              },
-            ],
+            ...(content !== undefined && { content }),
+            tool_calls: calls.map(({ id, name, args }, index) => ({
+              index,
+              id,
+              type: 'function',
+              function: { name, arguments: JSON.stringify(args) },
+            })),
           },
         },
       ],
@@ -43,11 +48,12 @@ export const calling = (model: string, id: string, name: string, args: object) =
   ])
 
 export async function pageStand(
-  scripted: (asked: Asked) => ReturnType<typeof streamed>,
+  scripted: (asked: Asked) => ReturnType<typeof streamed> | Promise<ReturnType<typeof streamed>>,
   stockDirectory?: string,
+  callsAtOnce?: number,
 ) {
   if (CHROME === undefined) throw new Error(`not run: ${NO_CHROME}`)
-  const stack = await startLiveStack(scripted, offer => offer, stockDirectory)
+  const stack = await startLiveStack(scripted, offer => offer, stockDirectory, callsAtOnce)
   const port = await freePort()
   const host = spawn(process.execPath, [PAGE, '--server', stack.origin, '--port', String(port)], {
     stdio: ['ignore', 'pipe', 'inherit'],
@@ -88,4 +94,22 @@ export async function pageStand(
       await stack.stop()
     },
   }
+}
+
+type Clients = ReturnType<typeof protocolClients>
+type Tenant = ReturnType<typeof tenantOf>
+
+/** The latest session of a person, who is not asked about anything it does. */
+export async function unaskedSession(clients: Clients, tenant: Tenant): Promise<string> {
+  const listed = await clients.session['list-sessions']({ tenant, cursor: null, limit: 5 })
+  const session = listed.outcome === 'succeeded' ? listed.body.sessions[0]?.session : undefined
+  if (session === undefined) throw new Error('no session')
+  const at = { tenant, session }
+  const read = await clients.session['read-permission-mode'](at)
+  if (read.outcome !== 'succeeded') throw new Error(`mode: ${read.outcome}`)
+  const expectedRevision = read.body.revision
+  const changed = { ...at, mode: 'bypass-permissions', expectedRevision } as const
+  const { outcome } = await clients.session['change-permission-mode'](changed)
+  if (outcome !== 'succeeded' && outcome !== 'no-change') throw new Error(`mode: ${outcome}`)
+  return session
 }

@@ -78,6 +78,7 @@ export const LOCAL_HISTORY_KINDS = [
   'session.frozen',
   'session.adoption-noted',
   'session.opened',
+  'session.handoff-limit-reached',
 ] as const
 
 export const LOCAL_CLIENT_HISTORY_KINDS = [
@@ -713,6 +714,7 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Usage: { resultMaxBytes: 131_072 },
   SwitchWorkspace: { resultMaxBytes: 65_536 },
   Workspace: { resultMaxBytes: 65_536 },
+  IsolatedCopies: { resultMaxBytes: 65_536 },
   Loops: { resultMaxBytes: 65_536 },
   OmneExtensions: { resultMaxBytes: 131_072 },
   OmneExtensionPoints: { resultMaxBytes: 131_072 },

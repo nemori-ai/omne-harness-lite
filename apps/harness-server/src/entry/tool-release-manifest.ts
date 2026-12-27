@@ -238,6 +238,13 @@ const OWN_TOOLS = Object.freeze([
     construction: Object.freeze(['resultMaxBytes']),
   }),
   Object.freeze({
+    name: 'IsolatedCopies',
+    package: WORKSPACE_TOOLS_PACKAGE,
+    capabilities: Object.freeze(['workspace.copies']),
+    export: 'isolatedCopiesToolModule',
+    construction: Object.freeze(['resultMaxBytes']),
+  }),
+  Object.freeze({
     name: 'OmneExtensionPoints',
     package: PLUGIN_TOOLS_PACKAGE,
     capabilities: Object.freeze([] as string[]),

@@ -88,7 +88,7 @@ it('says that it cannot keep copies, and why, where there is no git', async () =
     copiesDirectory: join(here.base, 'copies'),
     git: join(here.base, 'none'),
   })
-  const reason = 'This needs git 2.40 or newer; none is installed.'
+  const reason = 'git-missing: 2.40 or newer is needed'
   expect(await none.support()).toEqual({ kind: 'unsupported', reason })
   expect(await here.store.support()).toEqual({ kind: 'supported' })
   const asked = { directory: here.source, as: 'plain', line: 's' } as const

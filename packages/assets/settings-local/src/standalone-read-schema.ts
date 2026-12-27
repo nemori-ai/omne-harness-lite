@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { SettingsTargetSchema } from '@omne-harness/settings'
+import { SettingDefinitionsSchema, SettingsTargetSchema } from '@omne-harness/settings'
 import { domainSchema, failureSchema } from './schema.ts'
 import { SettingsTargetProjectionSchema } from './projection.ts'
 
@@ -17,6 +17,7 @@ export const StandaloneTargetReadResultSchema = z.union([
     projection: SettingsTargetProjectionSchema,
     retired: z.boolean(),
     withdrawn: z.boolean(),
+    before: SettingDefinitionsSchema.optional(),
   }),
   z.strictObject({ kind: z.literal('not_found') }),
   failureSchema,

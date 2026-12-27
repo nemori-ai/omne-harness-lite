@@ -225,6 +225,7 @@ export function archiveDelivery(tree: ReleaseTree, detail: ScheduleJobDetail): S
     target: archive.target,
     operationKey: archive.operationKey,
     outcome: 'succeeded',
+    asked: null,
     reason: null,
     executionRef,
     result: archive.result,

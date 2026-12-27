@@ -7,6 +7,7 @@ import type { Decision, EncodedEntry } from './judgments.ts'
 import { digestOf } from './operations.ts'
 import type {
   Attendance,
+  CarriedPermission,
   ClosingDisposition,
   Relation,
   SessionCreation,
@@ -50,6 +51,18 @@ export function relatedOf(snapshot: WorkSnapshot): RelatedSession {
   }
 }
 
+function mayCarry(carried: readonly CarriedPermission[]): boolean {
+  const named = carried.map(({ capabilityId, enforcementKey, target }) => [
+    capabilityId,
+    enforcementKey,
+    ...(target === undefined ? [] : [target]),
+  ])
+  return (
+    named.every(names => names.every(name => typeof name === 'string' && name.length > 0)) &&
+    new Set(named.map(names => JSON.stringify(names))).size === named.length
+  )
+}
+
 function judgeChild(
   session: SessionId,
   relation: Extract<Relation, { kind: 'child' }>,
@@ -59,6 +72,8 @@ function judgeChild(
   if (relation.parent === session) return invalid('creation.relation.parent', 'self parenting')
   if (attendance !== 'unattended')
     return invalid('creation.attendance', 'a child session is unattended')
+  if (!mayCarry(relation.carried ?? []))
+    return invalid('creation.relation.carried', 'an incomplete or repeated permission')
   if (parent.lifecycle === 'archived') return rejected({ kind: 'archived' })
   if (parent.lifecycle === 'frozen') return rejected({ kind: 'frozen', verdict: null })
   if (atDeepestLayer(parent.tree))

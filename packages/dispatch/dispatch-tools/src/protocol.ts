@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  ALLOW_CEILING,
   DISPATCH_MODES,
   DISPATCH_STATES,
   MESSAGE_MEDIA_CEILING,
@@ -7,6 +8,7 @@ import {
   contentReferenceSchema,
   dispatchIdSchema,
   loopNameSchema,
+  permittedCallSchema,
   sessionRefSchema,
   SHORT_NAME_SAYS,
   shortNameSchema,
@@ -95,21 +97,26 @@ const shapes = {
       loop: loopNameSchema.optional(),
       model: z.string().min(1).max(200).optional(),
       effort: z.enum(REASONING_EFFORTS).optional(),
-      isolated: z
-        .boolean()
+      allow: z
+        .array(permittedCallSchema)
+        .min(1)
+        .max(ALLOW_CEILING)
         .optional()
         .describe(
-          'true: the agent changes files in a copy of its own, and the system takes them into yours when it is done. Give it to every one of several works that change files at the same time, also when each changes files of its own.',
+          'What it may do on your permission, each as one call you could make unasked yourself. One call stands for all that this permission covers, as a whole site.',
         ),
+      isolated: z.boolean().optional(),
       name: shortNameSchema
         .optional()
-        .describe(
-          `What this work does, for the person who watches it, as 运费: at most ${SHORT_NAME_SAYS}. Needed with isolated: true, and different for each.`,
-        ),
+        .describe(`What this work does, as 运费: at most ${SHORT_NAME_SAYS}.`),
     })
     .refine(({ mode, agent }) => mode === 'spawn' || agent !== undefined, {
       path: ['agent'],
       message: 'only a spawn may leave it out; Agents targets lists them',
+    })
+    .refine(({ mode, allow }) => mode !== 'handoff' || allow === undefined, {
+      path: ['allow'],
+      message: 'nothing with a handoff: the person who attends that session is asked there',
     })
     .refine(({ isolated, name }) => isolated !== true || name !== undefined, {
       path: ['name'],
@@ -151,7 +158,7 @@ export const agentsSummaries: Readonly<Record<AgentsCommandName, string>> = {
   help: 'Read command usage.',
   targets: 'List agent definitions you can dispatch to now with their types and descriptions.',
   dispatch:
-    'Start work in a new background session: delegate (instruction alone; the subagent reads files and inspects context in its own session) and spawn (forked prior conversation plus instruction) wake you with a report reminder when done (do not poll); handoff transfers to an attended session with no report. Works that change files side by side each get isolated: true and a name, also when each has files of its own: each then works in a copy, and the system takes it into yours. agent is from targets (optional only for spawn); shape is an optional strict JSON Schema object constraining a JSON report.',
+    'Start work in a new background session: delegate (instruction alone; the subagent reads files and inspects context in its own session) and spawn (forked prior conversation plus instruction) wake you with a report reminder when done (do not poll); handoff transfers to an attended session with no report. Works that change files side by side each get isolated: true and a name, also when no file is shared: each works in a copy, and the system takes it into yours when it is done. You do not merge. agent is from targets (optional only for spawn); shape is an optional strict JSON Schema object constraining a JSON report.',
   show: 'Read one dispatch: state, report, destination, and stop progress.',
   withdraw: 'Stop a dispatch you made before its report returns.',
   report: 'Submit the single report of work dispatched to this session.',

@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import { quotedName, type Mention } from '@omne-harness/session-contract'
 import { identityOf, namedBy, rootOf, topOf, type Named } from './identity.ts'
+import { landingFound, landingNamed, landingThing } from './landing.ts'
 import { located } from './locating.ts'
 import { nameOfPlace, placeNamed } from './placing.ts'
 import { movedFrom } from './moved.ts'
@@ -197,13 +198,21 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
           : inside(reach, looking, within.root, within.directory, asked.after)
       })
     },
-    locate: (given, at) => located(ports, given, at),
+    async locate(given, at) {
+      const landing = 'identity' in at ? landingNamed(at.identity) : null
+      return 'identity' in at && landing !== null
+        ? landingThing(ports.landed(), given, landing, at.identity)
+        : located(ports, given, at)
+    },
     async check(given, mention) {
+      const landing = landingNamed(mention.identity)
+      if (landing !== null) return landingFound(ports.landed(), given, landing)
       const named = namedBy(mention.identity)
       if (named === null || rootOf(given, named) === undefined) return GONE
       return named.path === null ? here(null) : look(given, named, mention)
     },
     write(given, mention, found) {
+      if (landingNamed(mention.identity) !== null) return found.noted ?? ''
       const named = namedBy(mention.identity)
       const root = named === null ? undefined : rootOf(given, named)
       if (named === null || root === undefined) throw new Error('it is in no root of the session')

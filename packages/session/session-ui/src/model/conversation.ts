@@ -9,7 +9,13 @@ import {
 } from './content.ts'
 import { deliveredFiles } from './file-preview.ts'
 import { wordsOf, type InLine } from './waiting-words.ts'
-import { inputOf, toldBy, type ToldChange, type ToldFile } from './others-changed.ts'
+import {
+  inputOf,
+  toldBy,
+  type ToldChange,
+  type ToldFile,
+  type ToldLanding,
+} from './others-changed.ts'
 import { callHeads, callPiece, type CallBlock, type CallHead } from './live-call.ts'
 import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
 import { movedBy, workspaceChangeWords } from './workspace-change.ts'
@@ -37,8 +43,10 @@ export type Part =
       result: ToolResultView | null
       ended: boolean
       reference?: string
+      saidAt?: string
       writing?: string
     }>
+  | Readonly<{ kind: 'gathered'; key: string; calls: readonly ToolCallView[] }>
   | Readonly<{ kind: 'tool-result'; key: string; callId: string; result: ToolResultView }>
   | Readonly<{
       kind: 'media'
@@ -75,7 +83,12 @@ export type Item =
       after?: string
     }>
   | CallBlock
-  | Readonly<{ kind: 'others-changed'; key: string; files: readonly ToldFile[] }>
+  | Readonly<{
+      kind: 'others-changed'
+      key: string
+      files: readonly ToldFile[]
+      landings: readonly ToldLanding[]
+    }>
   | Readonly<{ kind: 'unknown'; key: string; entryKind: string }>
 
 type Block = { readonly [key: string]: Plain }
@@ -294,6 +307,7 @@ type Walk = {
   readonly replies: Content['replies']
   runOpen: boolean
   runSeen: boolean
+  at: string | undefined
 }
 
 const idOf = (message: MessageRead | null): string | null => message?.id ?? null
@@ -342,16 +356,23 @@ function walkOf({ entries, segments, replies }: Content): Walk {
     replies,
     runOpen: false,
     runSeen: false,
+    at: undefined,
   }
   const closed: Closed[] = []
   const bound = new Map<string, string>()
+  let asked: readonly string[] = []
   for (const entry of entries) {
     enter(walk, entry)
-    if (entry.kind === 'call.bound') noteBinding(bound, entry.payload)
+    if (entry.kind === 'call.bound') {
+      const made = noteBinding(bound, entry.payload)
+      const call = made === null ? undefined : asked[made.ordinal]
+      if (made !== null && call !== undefined) walk.references.set(call, made.reference)
+    }
     const told = toldBy(entry)
     if (told !== null) walk.toldOf.set(told.input, told.changes)
     noteBrief(walk.briefsOfCalls, entry)
     const message = messageOf(entry)
+    if (entry.kind === 'message.assistant') asked = callsAsked(walk, message)
     noteMessage(walk, entry, message)
     if (entry.kind !== 'message.tool' || message === null) continue
     noteReferences(walk, bound, message)
@@ -416,7 +437,12 @@ function linkCall(walk: Walk, part: Part): Part {
   const call = called(walk, part.callId)
   const result = walk.results.get(call) ?? null
   const reference = walk.references.get(call)
-  const linked = { ...part, result, ...(reference === undefined ? {} : { reference }) }
+  const linked = {
+    ...part,
+    result,
+    ...(reference === undefined ? {} : { reference }),
+    ...(walk.at === undefined ? {} : { saidAt: walk.at }),
+  }
   walk.callIds.add(call)
   walk.openCalls.push(linked)
   if (reference !== undefined) walk.byReference.set(reference, linked)
@@ -428,14 +454,30 @@ const endOf = (block: Plain): string | undefined => {
   return id?.slice(id.lastIndexOf('/') + 1)
 }
 
-function noteBinding(bound: Map<string, string>, payload: Plain): void {
+const callsAsked = (walk: Walk, message: MessageRead | null): readonly string[] =>
+  (message?.blocks ?? []).flatMap(block => {
+    if (!isRecord(block) || !ASKED.has(textOf(block['kind']) ?? '')) return []
+    return [called(walk, textOf(block['callId']) ?? '')]
+  })
+
+const ASKED: ReadonlySet<string> = new Set(['tool_call', 'tool_call_unparsed'])
+const PLACE = /^step-\d+\/tool\/(\d+)$/u
+
+/** A call is bound before it runs: which of the calls of the reply before it, and its reference. */
+function noteBinding(
+  bound: Map<string, string>,
+  payload: Plain,
+): Readonly<{ ordinal: number; reference: string }> | null {
   const registration = isRecord(payload) ? payload['registration'] : undefined
   const binding = isRecord(registration) ? registration['binding'] : undefined
   const producer = isRecord(binding) ? binding['producer'] : undefined
-  if (!isRecord(binding) || !isRecord(producer) || producer['kind'] !== 'tool') return
+  if (!isRecord(binding) || !isRecord(producer) || producer['kind'] !== 'tool') return null
   const action = textOf(binding['action'])
   const reference = textOf(producer['call'])
-  if (action !== undefined && reference !== undefined) bound.set(action, reference)
+  if (action === undefined || reference === undefined) return null
+  bound.set(action, reference)
+  const [, ordinal] = PLACE.exec(action) ?? []
+  return ordinal === undefined ? null : { ordinal: Number(ordinal), reference }
 }
 
 /** An action is named by its place in its round, so a later round binds the same name again: a result is of the last one bound before it. */
@@ -522,15 +564,21 @@ const userItem: ItemFrom = (walk, entry) => {
 }
 
 function changesItem(walk: Walk, key: string, changes: readonly ToldChange[]): Item | null {
+  const isNew = (...named: readonly string[]): boolean => {
+    const drawn = JSON.stringify(named)
+    if (walk.drawnChanges.has(drawn)) return false
+    walk.drawnChanges.add(drawn)
+    return true
+  }
   const files = changes.flatMap(({ id, files }) =>
-    files.filter(({ workspace, instance, path }) => {
-      const drawn = JSON.stringify([id, workspace, instance, path])
-      if (walk.drawnChanges.has(drawn)) return false
-      walk.drawnChanges.add(drawn)
-      return true
-    }),
+    files.filter(({ workspace, instance, path }) => isNew(id, workspace, instance, path)),
   )
-  return files.length === 0 ? null : { kind: 'others-changed', key, files }
+  const landings = changes.flatMap(({ id, landing }) =>
+    landing !== null && isNew(id) ? [landing] : [],
+  )
+  return files.length + landings.length === 0
+    ? null
+    : { kind: 'others-changed', key, files, landings }
 }
 
 const deliveredItem: ItemFrom = (walk, entry) => {
@@ -651,6 +699,13 @@ const openedItem: ItemFrom = (_walk, entry) => {
   }
 }
 
+const limitItem: ItemFrom = (walk, entry) => {
+  const handoffs = isRecord(entry.payload) ? entry.payload['handoffs'] : undefined
+  if (typeof handoffs !== 'number') return unknownItem(walk, entry)
+  const label = `已交接 ${String(handoffs)} 次，到上限了。工作照常，之后只在原处压缩，越早的细节丢得越多。要放开「不限交接次数」：在设置的「实验功能」里对全部对话打开，或在这段对话的「更多」里只对它打开`
+  return { kind: 'marker', key: entry.entryId, label, failedRun: null }
+}
+
 const terminalItem: ItemFrom = (walk, entry) => {
   for (const call of walk.openCalls.splice(0)) walk.endedCalls.add(call)
   walk.runOpen = false
@@ -685,6 +740,7 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['session.frozen', frozenItem],
   ['session.handed-off', () => null],
   ['session.opened', openedItem],
+  ['session.handoff-limit-reached', limitItem],
   ['session.adoption-noted', adoptionNoteItem],
   ['session.workspace-changed', workspaceItem],
   ['intake.routed', (walk, entry) => callPiece(entry, walk.heads, walk.headed)],
@@ -727,6 +783,7 @@ function walked(content: Content, runActive: boolean): Readonly<{ walk: Walk; it
         items.push({ ...item, parts: item.parts.map(ended) })
       }
     }
+    walk.at = entry.at
     const beganBeforeLoaded = runActive && !walk.runSeen && WITHIN_RUN.has(entry.kind)
     if (beganBeforeLoaded) walk.runOpen = true
     const item = (ENTRY_ITEM.get(entry.kind) ?? unknownItem)(walk, entry)

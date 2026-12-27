@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DraftDesk } from '../src/model/draft-desk.ts'
 import { SessionDriver } from '../src/model/session-driver.ts'
 import { chipsBetween, joined, wordsOf, type Pointed, type Words } from '../src/model/words.ts'
@@ -30,7 +30,25 @@ const GONE = {
   },
 }
 const LIMITED = { outcome: 'limited', body: {} }
-const settle = () => new Promise(resolve => setTimeout(resolve, 5))
+/** The name of a message is worked out on another thread, which takes as long as it takes. */
+const beingNamed = new Set<Promise<unknown>>()
+beforeEach(() => {
+  const digest = crypto.subtle.digest.bind(crypto.subtle)
+  vi.spyOn(crypto.subtle, 'digest').mockImplementation((...given) => {
+    const name = digest(...given)
+    beingNamed.add(name)
+    void name.finally(() => beingNamed.delete(name))
+    return name
+  })
+})
+afterEach(() => void vi.restoreAllMocks())
+/** Until nothing is being worked out any more, nor what comes of it. */
+const settle = async () => {
+  do {
+    await Promise.all(beingNamed)
+    await new Promise(resolve => setTimeout(resolve, 0))
+  } while (beingNamed.size > 0)
+}
 const idOf = ({ body }: { body: unknown }) => (body as { acceptId: string }).acceptId
 
 /** One page of the application: its driver over what this device keeps. */

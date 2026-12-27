@@ -17,18 +17,43 @@ const record = (delivery: Exclude<Delivery, { kind: 'pending' }>): DeliveryStep 
   delivery,
 })
 
-export function deliveryDue(dispatch: Pick<Dispatch, 'delivery'>): boolean {
-  return dispatch.delivery?.kind === 'pending'
+type Told = Pick<Dispatch, 'delivery' | 'mode' | 'isolation' | 'stop'>
+
+/** What a workflow, and work in copies, came to is told once its run is confirmed to have stopped. */
+export const isToldWhenStopped = ({ mode, isolation }: Pick<Told, 'mode' | 'isolation'>): boolean =>
+  mode === 'workflow' || isolation !== null
+
+export function deliveryDue(dispatch: Told): boolean {
+  const isHeld = dispatch.stop === 'requested' && isToldWhenStopped(dispatch)
+  return dispatch.delivery?.kind === 'pending' && !isHeld
 }
 
-/** Only the answer "closed" sends a report on to its second place: while the wait cannot be read, nothing moves. */
+export const isAfterWord = ({ delivery }: Pick<Told, 'delivery'>): boolean =>
+  delivery?.kind === 'pending' && delivery.isAfterWord === true
+
+// A call that stopped waiting was told that a word of its work still comes: the report, or that there is none. A stopped workflow was told that nothing follows, and whoever takes work back knows it.
+const owesAWord = (dispatch: Told & Pick<Dispatch, 'state'>): boolean =>
+  isAfterWord(dispatch) ||
+  dispatch.state === 'reported' ||
+  (dispatch.state === 'failed' && dispatch.mode !== 'workflow')
+
+/** Only the answer "closed" sends an outcome on to its second place: while the wait cannot be read, nothing moves. */
 export function settleWait(
-  dispatch: Pick<Dispatch, 'state' | 'delivery'>,
+  dispatch: Told & Pick<Dispatch, 'state'>,
   wait: WaitAnswer,
 ): DeliveryStep {
   if (!deliveryDue(dispatch) || wait === 'unreadable') return HOLD
   if (wait === 'delivered') return record({ kind: 'delivered', to: 'result' })
-  return dispatch.state === 'reported' ? { kind: 'send-input' } : record({ kind: 'wait-closed' })
+  return owesAWord(dispatch) ? { kind: 'send-input' } : record({ kind: 'wait-closed' })
+}
+
+export function deliveryPlaced(
+  dispatch: Dispatch,
+  handed: Dispatch['state'],
+  delivery: Exclude<Delivery, { kind: 'pending' }>,
+): Dispatch | null {
+  const isStillDue = dispatch.delivery?.kind === 'pending' && dispatch.state === handed
+  return isStillDue ? Object.freeze({ ...dispatch, delivery }) : null
 }
 
 /** The second place of a report is the dispatching work. A send made again is recognised there, so nothing is looked up before it. */

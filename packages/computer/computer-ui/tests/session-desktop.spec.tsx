@@ -99,6 +99,22 @@ it('shows the window as it comes, in its own proportions, and leaves it when it 
   expect(sights[0]!.signal.aborted).toBe(true)
 })
 
+it.each([
+  ['运费', '运费 点按'],
+  ['把上个月的运费按仓库分开算出来', '把上个月的运费按仓库分开… 点按'],
+  [undefined, '派出的 agent 点按'],
+])('writes at the pointer which agent it is: %s', async (agent, words) => {
+  const child = { session: 'f'.repeat(64), ...(agent && { agent }) }
+  const { see } = await shown([view('w1', child)])
+  await see(picture(1, 'avc1'), {
+    kind: 'agent',
+    step: 'click',
+    at: { x: 2500, y: 5000 },
+    end: 'done',
+  })
+  expect(document.querySelector('.omne-live-agent')?.textContent).toBe(words)
+})
+
 it('shows where the agent is at work on the picture, tells what was not seen to work, and forgets it when it is not the agent any more', async () => {
   const { see } = await shown([view('w1')])
   const step = { kind: 'agent', step: 'click', at: { x: 2500, y: 5000 }, end: 'done' } as const
@@ -275,8 +291,16 @@ it('stays where the person went while they waited for the answer', async () => {
 
 it('shows one that waits for the person first, and marks those of an agent that was sent out', async () => {
   const child = view('w3', { session: 'f'.repeat(64), busy: true })
-  const { list } = await shown([child, view('w1')])
-  expect(screen.getByRole('tab', { name: /w3/u }).textContent).toContain('派出的 agent')
+  const named = view('w4', { session: 'e'.repeat(64), agent: '运费' })
+  const { list } = await shown([child, view('w1'), named])
+  const tabs = ['w3', 'w4', 'w1'].map(
+    one => screen.getByRole('tab', { name: new RegExp(one, 'u') }).textContent,
+  )
+  expect(tabs).toEqual([
+    expect.stringContaining('派出的 agent'),
+    expect.stringContaining('运费'),
+    expect.not.stringMatching(/运费|派出/u),
+  ])
   await list([child, view('w1', { hold: mine({ asked: true, operating: false }) })])
   expect(selected()).toContain('Plan w1')
   expect(selected()).toContain('待回复')

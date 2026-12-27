@@ -944,6 +944,44 @@ declare const settingView: {
                     readonly optional: true;
                     readonly since: 7;
                 };
+                readonly experiment: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly consequence: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                            readonly impact: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 17;
+                };
+                readonly retired: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly reason: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                            readonly now: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                    readonly since: 17;
+                };
             };
         },
         {
@@ -3585,6 +3623,10 @@ export declare const assetsProtocol: {
                             readonly title: string;
                             readonly value: import("@omne-harness/json-text").JsonValue;
                         }[];
+                        readonly experiment?: {
+                            readonly consequence: string;
+                            readonly impact: string;
+                        };
                         readonly item: string;
                         readonly kind: "ordinary";
                         readonly lockedBy: "organization" | null;
@@ -3602,6 +3644,10 @@ export declare const assetsProtocol: {
                             readonly category: string;
                             readonly kind: "asset";
                             readonly name: string;
+                        };
+                        readonly retired?: {
+                            readonly now: string;
+                            readonly reason: string;
                         };
                         readonly revision: string;
                         readonly unit?: string;
@@ -3759,6 +3805,10 @@ export declare const assetsProtocol: {
                             readonly title: string;
                             readonly value: import("@omne-harness/json-text").JsonValue;
                         }[];
+                        readonly experiment?: {
+                            readonly consequence: string;
+                            readonly impact: string;
+                        };
                         readonly item: string;
                         readonly kind: "ordinary";
                         readonly lockedBy: "organization" | null;
@@ -3776,6 +3826,10 @@ export declare const assetsProtocol: {
                             readonly category: string;
                             readonly kind: "asset";
                             readonly name: string;
+                        };
+                        readonly retired?: {
+                            readonly now: string;
+                            readonly reason: string;
                         };
                         readonly revision: string;
                         readonly unit?: string;

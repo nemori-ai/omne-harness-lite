@@ -24,7 +24,7 @@ export type TurnEffect =
 type Step = Readonly<{ state: TurnState; effects: readonly TurnEffect[] }>
 
 export const TURN_START: TurnState = { at: 'free', by: null, dialog: null, waiting: [] }
-export const TURNS_WAITING = 4
+export const TURNS_WAITING = 16
 
 const still = (state: TurnState): Step => ({ state, effects: [] })
 const refuse = (batch: number, why: NoTurn): TurnEffect => ({ do: 'refuse', batch, why })

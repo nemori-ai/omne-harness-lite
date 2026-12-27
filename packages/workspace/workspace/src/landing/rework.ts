@@ -11,7 +11,7 @@ import type {
   Rework,
 } from '@omne-harness/workspace-contract'
 import { kept, readIn } from '../copies/trouble.ts'
-import type { AsideKept, LandingRecord, Taking } from '../copy-txn.ts'
+import type { AsideKept, Brought, LandingRecord, Taking } from '../copy-txn.ts'
 import { digestOf } from '../gate.ts'
 import type { WorkspaceStore } from '../store.ts'
 import { composed, statesIn, type Trees } from './rounds.ts'
@@ -60,15 +60,66 @@ async function landedAt(
     people = first.before
   }
   // Of another tenant it is told that somebody else was there, and no more.
-  const told = ({ tenant, landing, name }: LandingRecord): LandedThere =>
-    tenant === reader ? { kind: 'named', landing, name } : { kind: 'another-participant' }
+  const told = ({ tenant, landing, root, name }: LandingRecord): LandedThere =>
+    tenant === reader
+      ? { kind: 'named', landing: root ?? landing, name }
+      : { kind: 'another-participant' }
   return new Map([...by].map(([path, records]) => [path, [...records].map(told)]))
+}
+
+export async function whatCame(
+  store: Pick<WorkspaceStore, 'landings'>,
+  checkpoints: Pick<Checkpoints, 'compare'>,
+  { source, tenant }: Pick<CopyOrigin, 'source' | 'tenant'>,
+  people: CheckpointId,
+  files: readonly FileBetween[],
+): Promise<Brought | null> {
+  if (files.length === 0) return null
+  const paths = files.map(({ path }) => path)
+  const at = { source, tenant }
+  const by = await landedBy(store, checkpoints, at, people, paths.slice(0, NAMED))
+  return { files: named(paths), by }
+}
+
+export async function landedBy(
+  store: Pick<WorkspaceStore, 'landings'>,
+  checkpoints: Pick<Checkpoints, 'compare'>,
+  { source, tenant }: Pick<CopyOrigin, 'source' | 'tenant'>,
+  people: CheckpointId,
+  paths: readonly RelativePath[],
+): Promise<readonly LandedThere[]> {
+  const landed = await landedAt(store, checkpoints, source, tenant, people, paths)
+  const keyOf = (each: LandedThere) => (each.kind === 'named' ? `${each.landing}` : each.kind)
+  return [...new Map([...landed.values()].flat().map(each => [keyOf(each), each])).values()]
+}
+
+type ClashLooks = (path: RelativePath, kind: ClashKind) => Pick<ClashMet, 'putAside' | 'inCopy'>
+const OWN_ALONE: ClashLooks = () => ({ putAside: null, inCopy: 'own' })
+
+export async function clashesMet(
+  store: Pick<WorkspaceStore, 'landings'>,
+  checkpoints: Pick<Checkpoints, 'compare'>,
+  { source, tenant }: Pick<CopyOrigin, 'source' | 'tenant'>,
+  people: CheckpointId,
+  clashes: readonly FileClash[],
+  looks: ClashLooks = OWN_ALONE,
+): Promise<readonly ClashMet[]> {
+  const told = clashes.slice(0, CLASHES_TOLD)
+  const paths = told.map(({ path }) => path)
+  const landed = await landedAt(store, checkpoints, source, tenant, people, paths)
+  return told.map(({ path, kind, lines }) => ({
+    path,
+    kind,
+    lines: lines?.slice(0, LINES_TOLD) ?? null,
+    with: landed.get(path) ?? [],
+    ...looks(path, kind),
+  }))
 }
 
 export async function clashing(
   store: Pick<WorkspaceStore, 'landings'>,
   checkpoints: Pick<Checkpoints, 'compare'>,
-  { source, tenant }: Pick<CopyOrigin, 'source' | 'tenant'>,
+  origin: Pick<CopyOrigin, 'source' | 'tenant'>,
   sides: Readonly<{ left: CheckpointId; people: CheckpointId }>,
   met: Readonly<{
     clashes: readonly FileClash[]
@@ -80,18 +131,12 @@ export async function clashing(
   const inCopy = (path: RelativePath, kind: ClashKind): ClashMet['inCopy'] =>
     kind === 'same-lines' ? 'both' : met.backAgain.has(path) ? 'theirs' : 'own'
   const asideOf = new Map(met.aside.map(each => [each.path, each.kept]))
-  const told = met.clashes.slice(0, CLASHES_TOLD)
-  const paths = told.map(({ path }) => path)
-  const landed = await landedAt(store, checkpoints, source, tenant, sides.people, paths)
+  const looks: ClashLooks = (path, kind) => ({
+    putAside: asideOf.get(path) ?? null,
+    inCopy: inCopy(path, kind),
+  })
   const clashes: readonly ClashMet[] = [
-    ...told.map(({ path, kind, lines }) => ({
-      path,
-      kind,
-      lines: lines?.slice(0, LINES_TOLD) ?? null,
-      with: landed.get(path) ?? [],
-      putAside: asideOf.get(path) ?? null,
-      inCopy: inCopy(path, kind),
-    })),
+    ...(await clashesMet(store, checkpoints, origin, sides.people, met.clashes, looks)),
     ...met.apart.map(({ path, kept: putAside }) => ({
       path,
       kind: 'same-lines' as const,
@@ -105,11 +150,14 @@ export async function clashing(
   return asked({ kind: 'clashing', clashes, count, source: sides.people }, sides)
 }
 
-export const broughtIn = (files: readonly FileBetween[]): Asked =>
+export const broughtIn = (files: readonly FileBetween[], { by }: Brought): Asked =>
   asked(
-    { kind: 'brought-in', files: named(files.map(({ path }) => path)) },
+    { kind: 'brought-in', files: named(files.map(({ path }) => path)), by },
     files.map(({ path, to }) => [path, to?.state ?? null]),
   )
+
+export const lookAt = (brought: Brought): Asked =>
+  asked({ kind: 'brought-in', ...brought }, brought)
 
 /** What the line removed and another changed is there again to be looked at: once it is removed again, that was seen. */
 export async function withWhatWasRemoved(
@@ -128,7 +176,7 @@ export async function withWhatWasRemoved(
 /** The same without what did not get into the copy after all. Null: then there is nothing in it to look at. */
 export function asTaken(
   { cause, asked: rework }: Asked,
-  brought: readonly FileBetween[],
+  came: readonly FileBetween[],
   left: ReadonlySet<RelativePath>,
 ): Asked | null {
   if (rework.kind === 'clashing') {
@@ -138,6 +186,16 @@ export function asTaken(
     return { cause, asked: { ...rework, clashes } }
   }
   if (rework.kind !== 'brought-in') return { cause, asked: rework }
-  const files = brought.map(({ path }) => path).filter(path => !left.has(path))
-  return files.length === 0 ? null : { cause, asked: { ...rework, files: named(files) } }
+  if (came.length === 0) return null
+  return { cause, asked: { ...rework, files: named(came.map(({ path }) => path)) } }
+}
+
+export function broughtByNow(
+  { brought, rework }: Pick<Taking, 'brought' | 'rework'>,
+  came: readonly FileBetween[],
+): Brought | null {
+  const { asked } = rework ?? {}
+  const clashed = asked?.kind === 'clashing' ? asked.clashes.map(({ path }) => path) : []
+  const paths = came.map(({ path }) => path).filter(path => !clashed.includes(path))
+  return brought === null || paths.length === 0 ? null : { ...brought, files: named(paths) }
 }

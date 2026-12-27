@@ -72,7 +72,7 @@ describe('a person writes in the instant the system writes the same file', () =>
     const { state, why } = await here.recordOf(fee.copy)
     expect([state, why]).toEqual([{ kind: 'unfinished' }, { kind: 'out-of-time' }])
     const kept = await shop.landings()
-    expect(kept).toMatchObject([{ isPartly: true, files: { count: 3 } }])
+    expect(kept).toMatchObject([{ isPartly: true, files: { count: 2 } }])
     await here.copies
       .checkpointsOf((await here.recordOf(fee.copy)).workspace)
       .release(`landed ${kept[0]!.landing}`)
@@ -114,7 +114,7 @@ describe('a person writes in the instant the system writes the same file', () =>
         await writeFile(instant.file, withLine(8, 'a person'))
     }
     here.disk.hooks.after = async (instant: Instant) => {
-      if (instant.path === 'src/fee/new.ts')
+      if (instant.path === 'src/cart.ts' && times === 1)
         await put(root, { 'src/cart.ts': withLine(2, 'fee, and a person') })
     }
     expect(await settled()).toMatchObject({ rework: { kind: 'clashing', count: 1 } })
@@ -137,8 +137,8 @@ describe('it is found out while writing', () => {
 
   it('that a file cannot be written: what came is on record, and once it can the rest comes', async () => {
     await put(fee.directory, DONE)
-    refuse('src/fee/new.ts')
-    const why = { path: 'src/fee/new.ts' as RelativePath, why: 'read-only' }
+    refuse('src/gone.ts')
+    const why = { path: 'src/gone.ts' as RelativePath, why: 'read-only' }
     const stop = { kind: 'cannot-write', files: [why], count: 1 }
     expect(await lines.land('fee', at)).toMatchObject({ end: { kind: 'stopped', stop } })
     expect((await here.recordOf(fee.copy)).state).toEqual({ kind: 'unfinished' })
@@ -154,7 +154,7 @@ describe('it is found out while writing', () => {
 
   it('that nothing was written yet, so that the source is as it was and the copy is open', async () => {
     await put(fee.directory, DONE)
-    refuse('src/gone.ts')
+    refuse('src/fee/new.ts')
     const before = await filesOf(root)
     expect(await lines.land('fee', at)).toMatchObject({ end: { kind: 'stopped', landing: null } })
     expect((await here.recordOf(fee.copy)).state).toEqual({ kind: 'open' })

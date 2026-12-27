@@ -83,6 +83,8 @@ const STANDINGS: Readonly<Record<WorkspaceSummaryBody['standing'], string>> = {
   owner: '拥有者',
 }
 
+export const isNoCopy = ({ copyOf }: WorkspaceInstanceBody): boolean => copyOf === undefined
+
 /** A workspace as a person names it: the last part of its directory. */
 export const directoryName = (address: string): string =>
   address

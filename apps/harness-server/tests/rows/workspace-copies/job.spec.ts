@@ -5,6 +5,7 @@ import {
   type InstanceId,
   type LandingAttempt,
   type LandingStep,
+  type LandingWord,
 } from '@omne-harness/workspace-contract'
 import { expect, it } from 'vitest'
 import { createLandingJob, type LandingJobPorts } from '../../../src/rows/workspace-copies/job.ts'
@@ -22,13 +23,23 @@ const turns = async () => {
 /** Steps are answered in turn, by source; one that has none left is idle. */
 function world(steps: Partial<Record<InstanceId, LandingStep[]>>, tidy = { owed: 0, open: 0 }) {
   const time = simulatedTime({ wall: START })
-  const seen = { steps: [] as InstanceId[], ended: 0, left: 0, tidied: 0, warned: [] as string[] }
+  const seen = {
+    steps: [] as InstanceId[],
+    ended: 0,
+    left: 0,
+    tidied: 0,
+    warned: [] as string[],
+    asked: 0,
+    taken: [] as string[],
+  }
   const state = {
     due: Object.keys(steps) as InstanceId[],
     tidy,
     nextMs: null as number | null,
     attempt: null as LandingAttempt | null,
     isOver: false,
+    words: [] as LandingWord[],
+    isAway: false,
   }
   const ports: LandingJobPorts = {
     upkeep: {
@@ -41,10 +52,17 @@ function world(steps: Partial<Record<InstanceId, LandingStep[]>>, tidy = { owed:
       tidy: async () => ((seen.tidied += 1), state.tidy),
       forget: async () => ({ nextMs: state.nextMs }),
       figuresOf: async () => null,
+      words: async () => state.words,
+      wordGoing: async () => true,
+      wordTaken: async telling => {
+        seen.taken.push(telling)
+        state.words = state.words.filter(word => word.telling !== telling)
+      },
     },
     isOver: async () => state.isOver,
     leave: async () => void ((seen.left += 1), (state.attempt = null)),
     ended: async () => void (seen.ended += 1),
+    tell: async () => ((seen.asked += 1), state.isAway ? null : { kind: 'nobody' }),
     warn: line => seen.warned.push(line),
     retryMs: 1_000,
     retryCapMs: 30_000,
@@ -153,4 +171,18 @@ it('takes no step once it is stopped', async () => {
   job.asked(SOURCE)
   await after(MINUTE)
   expect(seen.steps).toHaveLength(1)
+})
+
+it('tells what is owed once a source was worked at, and goes on trying while a session cannot be told', async () => {
+  const { seen, state, job, after } = world({ [SOURCE]: [] })
+  await turns()
+  state.words = ['a', 'b'].map(telling => ({ telling }) as LandingWord)
+  state.isAway = true
+  job.asked(SOURCE)
+  await turns()
+  expect([seen.asked, seen.taken]).toEqual([2, []])
+  state.isAway = false
+  await after(2_000)
+  expect(seen.taken).toEqual(['a', 'b'])
+  job.stop()
 })

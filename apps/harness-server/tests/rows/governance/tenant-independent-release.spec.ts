@@ -105,6 +105,11 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: {} }, source: 'default' },
         ],
         [
+          'session/handoffs/unlimited',
+          '接续交接',
+          { value: { kind: 'set', value: false }, source: 'default' },
+        ],
+        [
           'session/intake/pending-limit',
           '输入排队',
           { value: { kind: 'set', value: 64 }, source: 'default' },
@@ -118,6 +123,41 @@ it('a login principal lists the independent settings with their defaults apart f
           'workspace/change-keeping/days',
           '工作区的改动记录',
           { value: { kind: 'set', value: 14 }, source: 'default' },
+        ],
+        [
+          'workspace/copies/away',
+          '隔离副本与合入',
+          { value: { kind: 'set', value: 5 }, source: 'default' },
+        ],
+        [
+          'workspace/copies/check',
+          '隔离副本与合入',
+          { value: { kind: 'set', value: 10 }, source: 'default' },
+        ],
+        [
+          'workspace/copies/hold',
+          '隔离副本与合入',
+          { value: { kind: 'set', value: 15 }, source: 'default' },
+        ],
+        [
+          'workspace/copies/keep-discarded',
+          '隔离副本与合入',
+          { value: { kind: 'set', value: 14 }, source: 'default' },
+        ],
+        [
+          'workspace/copies/keep-landings',
+          '隔离副本与合入',
+          { value: { kind: 'set', value: 30 }, source: 'default' },
+        ],
+        [
+          'workspace/copies/most',
+          '隔离副本与合入',
+          { value: { kind: 'set', value: 12 }, source: 'default' },
+        ],
+        [
+          'workspace/copies/sent-back',
+          '隔离副本与合入',
+          { value: { kind: 'set', value: 5 }, source: 'default' },
         ],
         [
           'workspace/mention-search/within',

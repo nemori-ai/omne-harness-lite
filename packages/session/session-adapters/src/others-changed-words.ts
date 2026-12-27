@@ -12,7 +12,7 @@ export type NewsFile = Readonly<{
 }>
 
 export type NewsAuthor =
-  | Readonly<{ kind: 'named'; reference: string; name: string }>
+  | Readonly<{ kind: 'named'; reference: string; name: string; isLandedLine?: true }>
   | Readonly<{ kind: 'another-participant' }>
   | Readonly<{ kind: 'unknown' }>
 
@@ -121,6 +121,25 @@ export function newsText(news: readonly NewsHere[]): string {
           `- Changed too, ${left.length} more: ${left.slice(0, FILES_NAMED).join(', ')}${left.length > FILES_NAMED ? ', and others' : ''}.`,
         ]),
   ].join('\n')
+}
+
+const FILE_LINE =
+  /^- (?<path>.+?), (?:changed by |removed by |moved to (?<to>.+) by |which was gone, was put there again by )/u
+const MORE_LINE = /^- Changed too, \d+ more: (?<names>.+)\.$/u
+const BESIDES_LINE =
+  /^ {2}The same change touched \d+ more files? you have not read here, such as (?<names>.+)\.$/u
+
+/** The files such a reminder names, for whoever reads it later in the history; null: it is another one. */
+export function filesInNews(text: string): readonly string[] | null {
+  const [head, ...lines] = text.split('\n')
+  if (head !== HEAD) return null
+  const named = lines.flatMap(line => {
+    const file = FILE_LINE.exec(line)?.groups
+    if (file !== undefined) return [file['path'], file['to']]
+    const more = (MORE_LINE.exec(line) ?? BESIDES_LINE.exec(line))?.groups
+    return (more?.['names'] ?? '').replace(/, and others$/u, '').split(', ')
+  })
+  return [...new Set(named.filter(path => path !== undefined && path !== ''))] as string[]
 }
 
 export function newsReminder(record: string, news: readonly NewsHere[]): SystemReminderMessage {

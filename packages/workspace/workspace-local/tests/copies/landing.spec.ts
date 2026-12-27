@@ -100,6 +100,7 @@ describe('a landing', () => {
     expect(reworkOf(await lines.land('fee', at))).toEqual({
       kind: 'brought-in',
       files: { count: 2, first: ['src/cart.ts', 'src/coupon.ts'] },
+      by: [],
     })
     expect(await filesOf(root)).toEqual(before)
     expect(await filesOf(fee.directory)).toMatchObject({
@@ -192,17 +193,13 @@ describe('two lines with the same source', () => {
     )
     expect((await here.recordOf(fee.copy)).state).toEqual({ kind: 'rework', isPartly: false })
 
-    const { copies } = await lines.finish('fee', 'too-early')
-    expect(copies[0]?.finished).toEqual({
-      kind: 'refused',
-      reason: 'markers-left',
-      files: ['src/cart.ts'],
-    })
+    const left = {
+      kind: 'ended',
+      end: { rework: { kind: 'markers-left', files: { count: 1, first: ['src/cart.ts'] } } },
+    }
+    expect((await lines.finish('fee', 'too-early')).copies[0]?.finished).toMatchObject(left)
     await put(fee.directory, { 'src/cart.ts': linesWith([5, 'fee\n=======\ncoupon']) })
-    expect((await lines.finish('fee', 'half')).copies[0]?.finished).toMatchObject({
-      reason: 'markers-left',
-      files: ['src/cart.ts'],
-    })
+    expect((await lines.finish('fee', 'half')).copies[0]?.finished).toMatchObject(left)
     await put(fee.directory, { 'src/cart.ts': linesWith([5, 'fee and coupon']) })
     landed(await lines.land('fee', at))
     expect(await filesOf(root)).toMatchObject({

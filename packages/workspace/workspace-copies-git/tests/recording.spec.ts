@@ -208,7 +208,7 @@ describe('other repositories in the directory', () => {
       await here.checkpoints.record({ directory: here.source, as: 'plain', line: 's' }),
     ).toEqual({
       kind: 'unsupported',
-      reason: 'other repositories are in the directory: tools/one, two',
+      reason: 'other-repositories: tools/one, two',
     })
   })
 
@@ -230,13 +230,14 @@ describe('other repositories in the directory', () => {
       'lib',
     )
     await nest('fresh', false)
+    await nest('fresher', false)
     for (const _ of [1, 2]) {
       const { checkpoint, repositoriesLeftOut } = await here.record(
         here.source,
         'source',
         'working-copy',
       )
-      expect(repositoriesLeftOut).toEqual(['fresh', 'lib'])
+      expect(repositoriesLeftOut).toEqual(['fresh', 'fresher', 'lib'])
       const recorded = await paths(checkpoint)
       expect(recorded).toContain('.gitmodules')
       expect(recorded.filter(path => /^(?:lib|fresh)/u.test(path))).toEqual([])
@@ -250,7 +251,7 @@ describe('what is kept of the last time only saves time', () => {
     const first = await here.record()
     const kept = join(here.base, 'kept')
     const [store] = (await readdir(kept)).filter(name => name !== 'home')
-    const indexes = join(kept, store!, 'indexes')
+    const indexes = join(kept, store!, 'index')
     for (const name of await readdir(indexes)) await writeFile(join(indexes, name), '')
     expect(await here.record()).toEqual(first)
     expect(await readdir(join(kept, store!))).toEqual(
@@ -291,3 +292,24 @@ it('a directory in place of a file, and a name written in another case, are foll
   const [name] = recorded.filter(path => path.toLowerCase() === 'name')
   expect(await here.text(checkpoint, name!)).toBe('changed\n')
 })
+
+it.each(['plain', 'working-copy'] as const)(
+  'tells of a name that is only spelled otherwise now, of a file and of a directory: %s',
+  async as => {
+    await shop(here)
+    await put(here.source, { 'README.md': 'read\nme\n', 'Lib/one.ts': 'one\n' })
+    await git(here.source, 'add', '-A')
+    const before = (await here.record(here.source, 'source', as)).checkpoint
+    await rename(join(here.source, 'README.md'), join(here.source, 'Readme.md'))
+    await rename(join(here.source, 'Lib'), join(here.source, 'lib'))
+    const again = { directory: here.source, as, line: 'source', beside: before } as const
+    const { checkpoint, ignoredSince } = done(await here.checkpoints.record(again))
+    expect(ignoredSince).toEqual([])
+    const { changes } = done(await here.checkpoints.compare(before, checkpoint))
+    expect(changes).toMatchObject([
+      { kind: 'renamed', from: 'README.md', path: 'Readme.md' },
+      { kind: 'renamed', from: 'Lib/one.ts', path: 'lib/one.ts' },
+    ])
+    expect(done(await here.checkpoints.record(again)).checkpoint).toBe(checkpoint)
+  },
+)

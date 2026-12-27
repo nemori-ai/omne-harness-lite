@@ -4,15 +4,21 @@ import {
   GOES_BACK,
   ONE_CLASHES,
   RACED_TWICE,
+  REDONE,
+  RENAMED,
+  RESPELLED,
+  SET_APART,
   TWICE_IN_ONE,
   TWO_BREAK,
   TWO_CLASH,
+  UNDONE_HALF,
 } from '../verification/landing-plans.ts'
 import {
   PATHS,
   START,
   all,
   brought,
+  tookOut,
   landingModel,
   type Plan,
   type World,
@@ -33,7 +39,7 @@ function everyOrder(plan: Plan) {
         step(`written over ${plan.edits[at]!.id}`, world => model.writeWhilePersonDoes(world, at)),
       ]),
       ...COPIES.flatMap(who =>
-        (['take in early', 'finish', 'begin', 'rework'] as const).map(act =>
+        (['take in early', 'rename', 'finish', 'begin', 'rework'] as const).map(act =>
           step(`${act} ${who}`, world => model.inCopy(world, who, act)),
         ),
       ),
@@ -67,6 +73,20 @@ const ENDINGS: Readonly<Record<string, (world: World) => boolean>> = {
   'both landed': world => hasLanded(world, 'a1') && hasLanded(world, 'b1'),
   'undone, and not the last one': ({ log }) => log.some(({ of }, at) => of !== null && of < at - 1),
   'landed in two rounds': world => landings(world).some(({ rounds }) => rounds.length > 1),
+  'half undone, with the rest in the source': ({ log, src, doing }) =>
+    doing === null &&
+    log.some(({ of, rounds }) => of !== null && tookOut(rounds).includes('a1')) &&
+    all(src).includes('a2') &&
+    !all(src).includes('a1'),
+  'brought in again beside what a person wrote since': ({ log, src }) =>
+    log.length === 3 && ['a1', 'a2', 'm1'].every(id => all(src).includes(id)),
+  'a file has its other name': ({ src }) => src.p === '' && all(src).includes('m1'),
+  'it has the first one again': ({ log, src }) =>
+    log.some(({ of }) => of !== null) && src.p === 'm1' && !src.q.includes('m1'),
+  'stopped with a part in the source, and it has both names': ({ copy, src }) =>
+    copy.a.kind === 'unfinished' && src.p.includes('m1') && src.q.includes('m1'),
+  'what does not go into the file is told': ({ safe, src }) =>
+    safe.includes('m1') && !src.p.includes('m1') && src.p.includes('m2'),
 }
 
 describe('no order of landing, writing between, stopping and undoing loses anything', () => {
@@ -76,7 +96,12 @@ describe('no order of landing, writing between, stopping and undoing loses anyth
     ['TWO_BREAK', TWO_BREAK, [3, 5]],
     ['TWICE_IN_ONE', TWICE_IN_ONE, [0, 1, 2, 6]],
     ['RACED_TWICE', RACED_TWICE, [3]],
+    ['SET_APART', SET_APART, [12]],
     ['GOES_BACK', GOES_BACK, [5]],
+    ['UNDONE_HALF', UNDONE_HALF, [3, 7]],
+    ['REDONE', REDONE, [3, 8]],
+    ['RENAMED', RENAMED, [3, 9, 10]],
+    ['RESPELLED', RESPELLED, [3, 9]],
   ] as const)('%s', (_name, plan, endings) => {
     const { states, broken, way } = everyOrder(plan)
     expect({ broken, way }).toEqual({ broken: null, way: [] })
@@ -94,10 +119,16 @@ describe('each part of the design is needed', () => {
     ['unchecked', 'the source does not work'],
     ['clashTakenIn', 'the source lost an edit'],
     ['baseStays', 'the source lost an edit'],
+    ['letGoFirst', 'what was set aside is forgotten'],
     ['asideForgotten', 'what was set aside is forgotten'],
     ['asideForAll', 'the source lost an edit'],
     ['peopleAfter', 'an undoing took more'],
     ['oneRound', 'an undoing took more'],
+    ['halfForgotten', 'what an undoing took out is not on record'],
+    ['redoneOver', 'an undoing took more'],
+    ['takenAwayFirst', 'the source lost an edit'],
+    ['respelledLate', 'the source lost an edit'],
+    ['waitsForNone', 'the source lost an edit'],
     ['blindAfterStop', 'a part is in the source and not on record'],
   ] as const)('%s: %s', (name, what) => {
     expect(everyOrder(BROKEN[name]).broken).toBe(what)

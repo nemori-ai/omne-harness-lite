@@ -58,6 +58,14 @@ describe('what the check refuses in the shape of a graph', () => {
     expect(problemsOf(graph)).toEqual([at('misplaced-kind', 'bad', null, ['each'])])
   })
 
+  it('keeps compaction to the top, where one node goes at a time: a session never hands its work on while a node waits', () => {
+    const graph = fanning()
+    const exits = { done: { to: 'fail' } }
+    graph['nodes']['each']['body']['nodes']['compacts'] = { kind: 'compact', exits }
+
+    expect(problemsOf(graph)).toContainEqual(at('misplaced-kind', 'compacts', null, ['each']))
+  })
+
   it('refuses a node without the exit of one of its outcomes', () => {
     const graph = conversing()
     delete graph['nodes']['model']['exits']['lost']
@@ -498,6 +506,11 @@ describe('what the check refuses in the shape of a graph', () => {
       expect('failure' in parsed && parsed.failure.map(problem => problem.reason)).toEqual([
         'agent: agent is required unless mode is spawn',
       ])
+      const copied = { kind: 'agent', agent: "'coder'", instruction, exits }
+      expect(placed({ ...copied, isolated: true, name: 'item' })).toEqual([])
+      expect(placed({ ...copied, isolated: false })).toEqual([])
+      expect(placed({ ...copied, isolated: true })).toEqual([missing])
+      expect(placed({ ...copied, isolated: 'yes', name: 'item' })).toEqual([wrong('invalid-field')])
       expect(placed({ kind: 'agent', mode: 'fork', instruction, exits })).toEqual([
         wrong('invalid-field'),
       ])

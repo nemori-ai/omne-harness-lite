@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { chmod, lstat, mkdir, readFile, readdir, readlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
@@ -78,8 +79,12 @@ export async function world(options: Partial<GitCheckpointsOptions> = {}) {
     source,
     text,
     copyAt: (name: string) => join(place.base, 'copies', name, 'shop'),
-    record: async (directory = source, line = 'source', as: 'plain' | 'working-copy' = 'plain') =>
-      done(await checkpoints.record({ directory, as, line })),
+    async record(directory = source, line = 'source', as: 'plain' | 'working-copy' = 'plain') {
+      const isCopy = directory.startsWith(join(place.base, 'copies'))
+      if (isCopy && !existsSync(join(directory, '..', '.omne-left-out')))
+        done(await checkpoints.leaveOut({ directory, as, paths: [] }))
+      return done(await checkpoints.record({ directory, as, line }))
+    },
   }
 }
 export type World = Awaited<ReturnType<typeof world>>

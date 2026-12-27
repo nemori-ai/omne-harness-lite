@@ -7,7 +7,24 @@ export type SettingGroup = Readonly<{
   rows: readonly Row[]
 }>
 
+const EXPERIMENTS = {
+  key: 'experiments',
+  title: '实验功能',
+  description: '还在试的功能，缺省都关着。每一项写着打开之后可能怎样；试完之后，它会转正或撤掉。',
+}
+
+/** On trial, or given up after its trial: it is read with its like, whichever domain brought it. */
+const isExperiment = ({ view }: Row): boolean =>
+  view.kind === 'ordinary' && (view.experiment !== undefined || view.retired !== undefined)
+
+/** The groups as they were declared, and last the experiments of all of them. */
 export function groupsOf(rows: readonly Row[]): readonly SettingGroup[] {
+  const experiments = rows.filter(row => row.view.owner.kind === 'independent' && isExperiment(row))
+  const declared = declaredGroupsOf(rows.filter(row => !isExperiment(row)))
+  return experiments.length === 0 ? declared : [...declared, { ...EXPERIMENTS, rows: experiments }]
+}
+
+function declaredGroupsOf(rows: readonly Row[]): readonly SettingGroup[] {
   const groups: { key: string; title: string; description: string; rows: Row[] }[] = []
   for (const row of rows) {
     const owner = row.view.owner

@@ -2,9 +2,11 @@ import { createHash } from 'node:crypto'
 import type {
   CallContext,
   DispatchId,
+  GateRef,
   GraphFact,
   Instant,
   ModelSelection,
+  PermittedCall,
   SessionRef,
   TenantId,
   WaitAnswer,
@@ -21,6 +23,8 @@ import type {
   ModelAsked,
   ModelChoices,
   ModelFitAnswer,
+  OwnPermissions,
+  OwnStanding,
   WorkflowHeld,
 } from '../ports.ts'
 import type {
@@ -81,14 +85,16 @@ export type FakeSessions = DispatchSessions &
     created: readonly Readonly<{ tenant: TenantId; creation: SessionToCreate }>[]
     sent: readonly Sent[]
     cancelled: readonly SessionRef[]
-    /** The next creation answers this instead of creating. `unknown-created` creates and answers unknown. */
-    createNext(answer: 'failed' | 'unknown' | 'unknown-created'): void
+    asked: readonly SessionRef[]
+    /** The next creations answer this instead of creating. `unknown-created` creates and answers unknown. */
+    createNext(...answers: readonly ('failed' | 'unknown' | 'unknown-created')[]): void
     holdCreations(): () => number
     /** The next send answers this; `unknown-sent` also puts the input in the session. `readable(false, only)` fails one kind of read. */
     sendNext(answer: 'unknown' | 'unknown-sent' | 'refused'): void
     counts(): Readonly<{ sends: number }>
     /** Where the starting input of a created session is. */
     fate(session: SessionRef, fate: InputFate): void
+    makingKnown(on: boolean): void
     cancelAnswers(answer: CancelAnswer['kind']): void
     readable(on: boolean, only?: 'rows' | 'models' | 'places'): void
     choose(tenant: TenantId, session: SessionRef, selection: ModelSelection | null): void
@@ -104,7 +110,10 @@ export function fakeSessions(): FakeSessions {
   const created: { tenant: TenantId; creation: SessionToCreate }[] = []
   const sent: Sent[] = []
   const cancelled: SessionRef[] = []
-  let nextCreate: 'failed' | 'unknown' | 'unknown-created' | null = null
+  const asked: SessionRef[] = []
+  const taken = new Set<SessionRef>()
+  let isMadeKnown = true
+  let nextCreates: ('failed' | 'unknown' | 'unknown-created')[] = []
   let hold: (() => Promise<void>) | null = null
   let nextSend: 'unknown' | 'unknown-sent' | 'refused' | null = null
   const counted = { sends: 0 }
@@ -127,7 +136,9 @@ export function fakeSessions(): FakeSessions {
   }
 
   function make(tenant: TenantId, creation: SessionToCreate): void {
-    const known = created.some(item => item.creation.session === creation.session)
+    const known =
+      taken.has(creation.session) ||
+      created.some(item => item.creation.session === creation.session)
     if (known) return
     created.push({ tenant, creation })
     seat(tenant, {
@@ -148,7 +159,9 @@ export function fakeSessions(): FakeSessions {
     created,
     sent,
     cancelled,
-    createNext: answer => void (nextCreate = answer),
+    asked,
+    makingKnown: on => void (isMadeKnown = on),
+    createNext: (...answers) => void (nextCreates = [...answers]),
     sendNext: answer => void (nextSend = answer),
     counts: () => ({ ...counted }),
     fate: (session, fate) => void fates.set(session, fate),
@@ -185,12 +198,18 @@ export function fakeSessions(): FakeSessions {
     },
     async create(tenant, creation): Promise<CreateAnswer> {
       await hold?.()
-      const answer = nextCreate
-      nextCreate = null
+      const answer = nextCreates.shift()
       if (answer === 'failed') return { kind: 'failed', detail: 'the session could not be created' }
       if (answer === 'unknown') return { kind: 'unknown' }
       make(tenant, creation)
       return answer === 'unknown-created' ? { kind: 'unknown' } : { kind: 'created' }
+    },
+    async wasMade(_tenant, { session }) {
+      asked.push(session)
+      if (!isMadeKnown) return 'unknown'
+      if (created.some(({ creation }) => creation.session === session)) return 'made'
+      taken.add(session)
+      return 'never'
     },
     startFate: async (_tenant, { session }) =>
       read('fates', fates.get(session) ?? { kind: 'absent' }),
@@ -326,6 +345,26 @@ export const FAKE_MODEL_BASIS = Object.freeze({
   revision: '1',
   digest: 'sha256:model',
 })
+
+export const FAKE_GATE: GateRef = { capability: 'tool.fake', key: 'tool.use' }
+
+export function fakePermissions(): OwnPermissions &
+  Readonly<{
+    asked: readonly PermittedCall[]
+    answer(command: string, next: OwnStanding | 'unreadable'): void
+  }> {
+  const asked: PermittedCall[] = []
+  const answers = new Map<string, OwnStanding | 'unreadable'>()
+  return {
+    asked,
+    answer: (command, next) => void answers.set(command, next),
+    async standing(_ctx, call) {
+      asked.push(call)
+      const next = answers.get(call.command) ?? { gate: FAKE_GATE, stands: 'allowed' }
+      return next === 'unreadable' ? { kind: 'unavailable' } : { kind: 'read', value: next }
+    },
+  }
+}
 
 export function fakeModels(defaultRoute = 'default-model'): ModelChoices &
   Readonly<{

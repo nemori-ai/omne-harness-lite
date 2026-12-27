@@ -215,11 +215,12 @@ const isName = (value: LoopData | undefined): value is string =>
   typeof value === 'string' && value !== ''
 
 function dispatchParams({ mode = 'delegate', ...fields }: LoopFields): LoopFields | string {
-  const { agent, instruction, model, effort } = fields
+  const { agent, instruction, model, effort, name } = fields
   if (!(agent === undefined ? mode === 'spawn' : isName(agent)) || typeof instruction !== 'string')
     return 'agent is not the name of an agent definition, or instruction is not text'
   if (model !== undefined && !isName(model)) return 'model is not the name of a model'
   if (effort !== undefined && !isName(effort)) return 'effort is not text'
+  if (name !== undefined && !isName(name)) return 'name is not text'
   return { mode, ...fields }
 }
 

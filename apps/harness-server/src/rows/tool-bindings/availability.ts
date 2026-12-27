@@ -32,6 +32,7 @@ import type { ToolReleaseManifest } from '../../entry/tool-release-manifest.ts'
 import { hostOffers, programOffered } from '../execution-host/offers.ts'
 import { personCallOf } from '../tool-runtime/person-call.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
+import { sessionCopiesKey } from '../workspace-copies/service.ts'
 import { definitionDigest } from './definition-digest.ts'
 
 const unavailable = (diagnostic: string) =>
@@ -151,6 +152,7 @@ const CAPABILITY_SERVICES: Readonly<Record<string, string | ((ctx: Context) => b
   'session.search': sessionSearchKey,
   'session.loop': sessionKey,
   'workspace.switch': workspaceInstancesKey,
+  'workspace.copies': sessionCopiesKey,
   'drb.services': drbKey,
   'usage.read': usageKey,
 }

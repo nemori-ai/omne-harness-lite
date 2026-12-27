@@ -44,7 +44,7 @@ import {
 } from './real-provider.ts'
 
 export const SESSION = 'session-1'
-const base = { tenant: TENANT_A, session: sessionId(SESSION) }
+export const base = { tenant: TENANT_A, session: sessionId(SESSION) }
 const access = { principal: 'tester', ...base }
 type Port = SessionTransactionPort<string>
 type Active = ReturnType<typeof activeRun>
@@ -197,6 +197,32 @@ async function historyOf(port: Port) {
 export async function readOnAfter(port: Port, after: EntryId): Promise<readonly EntryId[]> {
   const told: EntryId[] = []
   let read = await port.history.since({ ...access, kinds: [], after, pageBytes: 1 })
+  for (;;) {
+    if ('failure' in read) throw new Error(`history: ${JSON.stringify(read.failure)}`)
+    told.push(...read.ok.entries.map(({ id }) => id))
+    if (read.ok.next === null) return told
+    read = await port.history.next({ ...access, cursor: read.ok.next })
+  }
+}
+
+type Way = 'forward' | 'backward'
+export const ASKED = { ...access, kinds: [], from: null, pageBytes: 1 } as const
+export const beginSession = (
+  port: Port,
+  segment: number,
+  direction: Way,
+  from: EntryId | null = null,
+) => port.history.begin({ ...ASKED, from, direction, segment })
+
+/** The entries of one session of the thread, page by page. */
+export async function readSession(
+  port: Port,
+  segment: number,
+  direction: Way,
+  from: EntryId | null = null,
+) {
+  const told: EntryId[] = []
+  let read = await beginSession(port, segment, direction, from)
   for (;;) {
     if ('failure' in read) throw new Error(`history: ${JSON.stringify(read.failure)}`)
     told.push(...read.ok.entries.map(({ id }) => id))

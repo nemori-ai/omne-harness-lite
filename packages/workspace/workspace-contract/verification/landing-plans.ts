@@ -1,4 +1,4 @@
-import { RULES, squeezed, type Plan } from './landing-world.ts'
+import { pathOf, RULES, squeezed, type Plan, type Rules } from './landing-world.ts'
 
 const settles = { a1: 'a1x', b1: 'b1x', a2: 'a2x' }
 
@@ -79,6 +79,21 @@ export const RACED_TWICE: Plan = {
   landings: 2,
 }
 
+/** A person writes in the very instant the system does, and then at the same place once more: no merge has both, and the agent is told of what is not in the file. */
+export const SET_APART: Plan = {
+  edits: [
+    { id: 'a1', by: 'a', path: 'p' },
+    { id: 'm1', by: 'person', path: 'p' },
+    { id: 'm2', by: 'person', path: 'p' },
+  ],
+  clashes: [['m1', 'm2']],
+  again: {},
+  undoings: 0,
+  races: 1,
+  stops: 1,
+  landings: 2,
+}
+
 /** A copy taken back to a checkpoint takes its base back too, so that what it lands next takes nothing of others. */
 export const GOES_BACK: Plan = {
   edits: [
@@ -93,6 +108,64 @@ export const GOES_BACK: Plan = {
   goesBack: true,
 }
 
+/** An undoing took one file out when a person changes the other, and writes the first in the very instant it is written: what is out is on record, and what the person wrote is in the source. */
+export const UNDONE_HALF: Plan = {
+  edits: [
+    { id: 'a1', by: 'a', path: 'p' },
+    { id: 'a2', by: 'a', path: 'q' },
+    { id: 'm1', by: 'person', path: 'p' },
+    { id: 'm2', by: 'person', path: 'q' },
+  ],
+  clashes: [['a2', 'm2']],
+  again: settles,
+  undoings: 1,
+  races: 1,
+  stops: 1,
+  landings: 1,
+}
+
+/** What was undone is brought in again beside what a person wrote since, and undone once more. */
+export const REDONE: Plan = {
+  edits: [
+    { id: 'a1', by: 'a', path: 'p' },
+    { id: 'a2', by: 'a', path: 'q' },
+    { id: 'm1', by: 'person', path: 'p' },
+  ],
+  again: {},
+  undoings: 3,
+  races: 1,
+  stops: 1,
+  landings: 1,
+  redoes: true,
+}
+
+/** A file a person wrote gets another name in a copy, and a person writes at that name in between: what they wrote is in the source at every instant, in the one file or in the other. */
+export const RENAMED: Plan = {
+  edits: [
+    { id: 'm1', by: 'person', path: 'p' },
+    { id: 'a1', by: 'a', path: 'q' },
+    { id: 'm2', by: 'person', path: 'q' },
+  ],
+  again: {},
+  undoings: 2,
+  races: 1,
+  stops: 1,
+  landings: 2,
+  renames: true,
+  redoes: true,
+}
+
+/** The same where the disk takes both names for one, and a person goes on under the one it has. */
+export const RESPELLED: Plan = { ...RENAMED, clashes: [['m1', 'm2']], folds: true }
+
+const goneFirst = ({ into }: Readonly<{ into: string | null }>) => Number(into !== null)
+const GOES_FIRST: Partial<Rules> = {
+  start: (work, now, people, into) => {
+    const { files, ...rest } = RULES.start(work, now, people, into)
+    return { ...rest, files: files.toSorted((one, other) => goneFirst(one) - goneFirst(other)) }
+  },
+}
+
 /** Each lacks one thing the design asks for. */
 export const BROKEN = {
   /** A file is written whatever it holds. */
@@ -105,6 +178,8 @@ export const BROKEN = {
   clashTakenIn: { ...ONE_CLASHES, clashIsTakenIn: true },
   /** A copy goes back to a checkpoint and its base does not. */
   baseStays: { ...GOES_BACK, baseStays: true },
+  /** It is let go in one commit, and in the next one somebody is told of it. */
+  letGoFirst: { ...SET_APART, letsGoFirst: true },
   /** What another wrote in the same instant is let go. */
   asideForgotten: {
     ...ONE_CLASHES,
@@ -124,6 +199,30 @@ export const BROKEN = {
   },
   /** A landing that looked again keeps only where it began and where it ended. */
   oneRound: { ...TWICE_IN_ONE, rules: { end: work => squeezed(RULES.end(work)) } },
+  /** What an undoing took out before it met what it cannot take out is told to nobody. */
+  halfForgotten: { ...UNDONE_HALF, isHalfRecorded: false },
+  /** What was undone is brought in again as the files were, over what was written since. */
+  redoneOver: { ...REDONE, redoWritesOver: true },
+  /** A file that goes is taken away before the one that comes is there. */
+  takenAwayFirst: {
+    ...RENAMED,
+    rules: GOES_FIRST,
+  },
+  /** What only gets another name is taken away under the first one and written anew under the other. */
+  respelledLate: { ...RESPELLED, respellsLate: true, rules: GOES_FIRST },
+  /** It is taken away though the other one could not be written yet. */
+  waitsForNone: {
+    ...RENAMED,
+    rules: {
+      came: (work, at, theirs) => {
+        const next = RULES.came(work, at, theirs)
+        const files = next.files.map(file =>
+          file.path === pathOf(at) ? file : work.files.find(({ path }) => path === file.path)!,
+        )
+        return { ...next, files }
+      },
+    },
+  },
   /** After a stop it writes on without looking how far it came. */
   blindAfterStop: { ...ONE_CLASHES, rules: { stopped: work => work } },
 } as const satisfies Record<string, Plan>

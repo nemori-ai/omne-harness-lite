@@ -49,12 +49,14 @@ export type SessionCalls = Readonly<{
   send: WorkPort['send']
   create(input: Write & Readonly<{ creation: CreationOfDispatch }>): Promise<Called<unknown>>
   fate(input: At & Readonly<{ input: InputId }>): Promise<Called<InputFate>>
+  isThereAfterWritesSent(input: At): Promise<PortRead<boolean>>
   work(input: At): Promise<PortRead<WorkSnapshot | null>>
   modes(input: At): Promise<PortRead<Modes>>
   checkPlace(
     input: At & Readonly<{ place: SessionPlace; work: WorkSnapshot }>,
   ): Promise<PortRead<PlaceCheck>>
   modelSelection(input: At): Promise<PortRead<SavedModelSelection | null>>
+  archive(input: Write): Promise<Called<unknown>>
   cancelRun(input: Write & Readonly<{ run: RunId }>): Promise<Called<unknown>>
   history(
     input: At & Readonly<{ kinds: readonly string[]; cursor: string | null; pageBytes: number }>,

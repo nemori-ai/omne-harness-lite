@@ -99,6 +99,7 @@
     "runtime-context",
     "runtime-context-tenant-scope",
     "session-intake-budget",
+    "session-handoffs",
     "workspace-outside-files",
     "session-observation",
     "dispatch",
@@ -1952,6 +1953,12 @@
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
+        },
+        {
+          "name": "values",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
         }
       ]
     },
@@ -3453,6 +3460,10 @@
       "states": []
     },
     {
+      "row": "session-handoffs",
+      "states": []
+    },
+    {
       "row": "workspace-outside-files",
       "states": []
     },
@@ -3539,6 +3550,24 @@
         },
         {
           "name": "quiet",
+          "kind": "活体",
+          "scope": "会话",
+          "scenario": "—"
+        },
+        {
+          "name": "ends",
+          "kind": "活体",
+          "scope": "会话",
+          "scenario": "—"
+        },
+        {
+          "name": "running",
+          "kind": "作业",
+          "scope": "会话",
+          "scenario": "—"
+        },
+        {
+          "name": "told",
           "kind": "活体",
           "scope": "会话",
           "scenario": "—"

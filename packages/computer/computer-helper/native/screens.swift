@@ -46,7 +46,7 @@ func outermost(_ place: URL) -> URL {
   return URL(fileURLWithPath: NSString.path(withComponents: Array(parts[...first])))
 }
 
-private func program(of pid: pid_t) -> String? {
+func program(of pid: pid_t) -> String? {
   var path = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
   return proc_pidpath(pid, &path, UInt32(path.count)) > 0 ? String(cString: path) : nil
 }

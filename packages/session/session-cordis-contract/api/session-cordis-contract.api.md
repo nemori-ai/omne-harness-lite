@@ -45,6 +45,7 @@
 - `CONTEXT_SCOPE_KINDS` · 包 `@omne-harness/session-contract`
 - `CallBinding` · 包 `@omne-harness/session-contract`
 - `CallRegistrationView` · 包 `@omne-harness/session-contract`
+- `CarriedPermission` · 包 `@omne-harness/session-contract`
 - `ChangedBy` · 包 `@omne-harness/session-contract`
 - `CheckMention` · 包 `@omne-harness/session-contract`
 - `ChildRecord` · 包 `@omne-harness/session-contract`
@@ -112,9 +113,11 @@
 - `FreezeVerdict` · 包 `@omne-harness/session-contract`
 - `GoingOn` · 包 `@omne-harness/session-contract`
 - `GuardCommand` · 包 `@omne-harness/session-contract`
+- `HANDOFF_LIMIT` · 包 `@omne-harness/session-contract`
 - `HandoffBaton` · 包 `@omne-harness/session-contract`
 - `HeardChange` · 包 `@omne-harness/session-contract`
 - `HeardFile` · 包 `@omne-harness/session-contract`
+- `HeardLanding` · 包 `@omne-harness/session-contract`
 - `HeardPlace` · 包 `@omne-harness/session-contract`
 - `HeldMention` · 包 `@omne-harness/session-contract`
 - `HeldOperation` · 包 `@omne-harness/session-contract`
@@ -192,6 +195,7 @@
 - `Modes` · 包 `@omne-harness/session-contract`
 - `Mutation` · 包 `@omne-harness/session-contract`
 - `MutationName` · 包 `@omne-harness/session-contract`
+- `NO_SUCH_SEGMENT` · 包 `@omne-harness/session-contract`
 - `NotedStart` · 包 `@omne-harness/session-contract`
 - `NothingSelected` · 包 `@omne-harness/session-contract`
 - `OTHERS_CHANGED_EVIDENCE_OWNER` · 包 `@omne-harness/session-contract`
@@ -388,6 +392,7 @@
 - `SessionWork` · 包 `@omne-harness/session-contract`
 - `SessionWorkEntryIndex` · 包 `@omne-harness/session-contract`
 - `SessionWorkPrincipals` · 包 `@omne-harness/session-contract`
+- `SettingName` · 包 `@omne-harness/session-contract`
 - `SettledCallLookup` · 包 `@omne-harness/session-contract`
 - `SettledExecution` · 包 `@omne-harness/session-contract`
 - `SettledMentions` · 包 `@omne-harness/session-contract`
@@ -445,6 +450,7 @@
 - `advanceAnswerOf` · 包 `@omne-harness/session-contract`
 - `archiveCollapse` · 包 `@omne-harness/session-contract`
 - `atDeepestLayer` · 包 `@omne-harness/session-contract`
+- `atHandoffLimit` · 包 `@omne-harness/session-contract`
 - `attachedChangeOperation` · 包 `@omne-harness/session-contract`
 - `attachedWorkspaces` · 包 `@omne-harness/session-contract`
 - `backgroundCallView` · 包 `@omne-harness/session-contract`
@@ -507,9 +513,11 @@
 - `forkPointText` · 包 `@omne-harness/session-contract`
 - `forkRowOf` · 包 `@omne-harness/session-contract`
 - `handedGraphProblem` · 包 `@omne-harness/session-contract`
+- `handoffsSoFar` · 包 `@omne-harness/session-contract`
 - `handsOff` · 包 `@omne-harness/session-contract`
 - `heardPlaceOf` · 包 `@omne-harness/session-contract`
 - `heldBack` · 包 `@omne-harness/session-contract`
+- `inBackground` · 包 `@omne-harness/session-contract`
 - `inSegment` · 包 `@omne-harness/session-contract`
 - `incompleteAuthorization` · 包 `@omne-harness/session-contract`
 - `ingressFacts` · 包 `@omne-harness/session-contract`
@@ -600,13 +608,14 @@
 - `samePlace` · 包 `@omne-harness/session-contract`
 - `screenInput` · 包 `@omne-harness/session-contract`
 - `segmentOf` · 包 `@omne-harness/session-contract`
+- `segmentRefusal` · 包 `@omne-harness/session-contract`
 - `selectedResource` · 包 `@omne-harness/session-contract`
 - `sessionInputBytes` · 包 `@omne-harness/session-contract`
 - `sessionIntakeLimits` · 包 `@omne-harness/session-contract`
 - `sessionModesBlock` · 包 `@omne-harness/session-contract`
+- `settingItem` · 包 `@omne-harness/session-contract`
 - `settleMentions` · 包 `@omne-harness/session-contract`
 - `settledAt` · 包 `@omne-harness/session-contract`
-- `settledInBackground` · 包 `@omne-harness/session-contract`
 - `shortCallId` · 包 `@omne-harness/session-contract`
 - `sourceRequestIdentities` · 包 `@omne-harness/session-contract`
 - `spokenTitle` · 包 `@omne-harness/session-contract`
@@ -616,6 +625,7 @@
 - `summarizeModelProvenance` · 包 `@omne-harness/session-contract`
 - `takeBackFacts` · 包 `@omne-harness/session-contract`
 - `takeBackOf` · 包 `@omne-harness/session-contract`
+- `threadSetting` · 包 `@omne-harness/session-contract`
 - `touchedSince` · 包 `@omne-harness/session-contract`
 - `uninterpretedCalls` · 包 `@omne-harness/session-contract`
 - `waitingCalls` · 包 `@omne-harness/session-contract`
@@ -843,7 +853,7 @@ import type { SessionAccess, WorkSnapshot } from '@omne-harness/session-contract
 import { PointService, type ScopeOf } from './point-service.ts';
 export declare const SESSION_CONTEXT_BLOCKS_POINT = "session.context-blocks";
 export declare const SESSION_BLOCK_BYTES = 8192;
-export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'segment' | 'creation'>;
+export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'segment' | 'creation' | 'backgroundCalls' | 'changes'>;
 export type BornSessionBlock = Readonly<{
     key: ContextBlockKey;
     producer: ProducerRef;

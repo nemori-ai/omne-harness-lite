@@ -64,7 +64,7 @@ function setup(
   const view = render(
     <PointingContext.Provider value={pointing}>
       <FilesTab
-        kit={{ ...world, drafts, memory }}
+        kit={{ ...world, drafts, memory, changed: null }}
         attached={attached}
         scope={TENANT}
         tenant={tenant}

@@ -28,10 +28,31 @@ export const BOXES: App = {
   source: 'boxes',
   hidden: false,
 }
+export const CANVAS: App = {
+  name: 'Trial Canvas',
+  bundle: 'test.computer-testbed.canvas',
+  source: 'canvas',
+  hidden: false,
+}
 export const ENGINE: App = {
   name: 'Trial Shell',
   bundle: 'test.computer-testbed.engine',
   source: 'engine',
+  hidden: false,
+}
+
+/** One program under as many names and identities as there may be agents, each of them at one of its own. */
+export const DESKS: readonly App[] = Array.from({ length: 8 }, (_, at) => ({
+  name: `Trial Desk ${String(at + 1)}`,
+  bundle: `test.computer-testbed.desk${String(at + 1)}`,
+  source: 'desk',
+  hidden: false,
+}))
+
+export const EAGER: App = {
+  name: 'Trial Eager',
+  bundle: 'test.computer-testbed.eager',
+  source: 'desk',
   hidden: false,
 }
 

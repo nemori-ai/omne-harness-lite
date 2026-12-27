@@ -102,6 +102,33 @@ describe('a loop execution on SQL storage', () => {
     expect(await pendings({ ...s.view, loopJournal: s.fresh().loopJournal })).toEqual([intent])
   })
 
+  it('what stood before a step is on record with the step, for whoever reads the log later', async () => {
+    const { s, authority } = await opened('loop-sql-before-step')
+    const at = { ...s.access, execution: s.execution }
+    const known = ok(await s.view.loopJournal.loadLoop(at))
+    const { batch } = ok(await s.view.journal.inputs({ ...at, watermark: known.inputWatermark }))
+    const before = { copies: [{ copy: 'c1', checkpoint: 'p1' }] }
+    ok(
+      await s.view.loopJournal.appendLoop({
+        ...at,
+        operation: operation('take'),
+        authority,
+        expected: known.revision,
+        append: [
+          { kind: 'taken', call: 1, batch: batch.id },
+          { kind: 'fed', call: 1, answer: { kind: 'inline', value: null } },
+        ],
+        events: [{ kind: 'input-taken', batch, before }],
+        effects: [],
+        caller: { kind: 'none' },
+      }),
+    )
+    const page = ok(await s.fresh().journal.output.read({ ...at, after: null, limit: 100 }))
+    if (page.kind !== 'page') throw new Error('no page of events')
+    const taken = page.events.find(({ body }) => body.kind === 'input-taken')
+    expect(taken?.body).toMatchObject({ kind: 'input-taken', before })
+  })
+
   it('a later writer generation reads the same record, revision and output positions, values of any size and keys included', async () => {
     const { s, authority } = await opened('loop-sql-restart')
     const at = { ...s.access, execution: s.execution }

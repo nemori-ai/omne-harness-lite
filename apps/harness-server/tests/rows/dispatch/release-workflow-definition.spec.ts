@@ -213,6 +213,7 @@ describe('workflow definitions on the release tree (C309)', () => {
           mode: 'workflow',
           state: 'reported',
           interrupted: null,
+          callId: null,
           report: { text: 'triaged: {"city":"Paris"}' },
           loop: { definition: { name: 'triage', version: expect.stringMatching(/^sha256:/u) } },
         })

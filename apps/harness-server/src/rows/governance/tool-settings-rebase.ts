@@ -9,6 +9,7 @@ import {
   type SettingsDefinitionRef,
   type SettingsRebase,
   type SettingsState,
+  type SettingsTarget,
 } from '@omne-harness/settings'
 import type {
   ReleaseSettingsObservation,
@@ -16,12 +17,9 @@ import type {
   ReleaseSettingsRebaseResult,
 } from './settings-rebase.ts'
 
-export type ReleaseSettingsMaintenance = Readonly<{
-  observe(target: AssetTarget): Promise<ReleaseSettingsObservation>
-  rebase(
-    target: AssetTarget,
-    decide: ReleaseSettingsRebaseDecision,
-  ): Promise<ReleaseSettingsRebaseResult>
+export type ReleaseSettingsMaintenance<T extends SettingsTarget = AssetTarget> = Readonly<{
+  observe(target: T): Promise<ReleaseSettingsObservation>
+  rebase(target: T, decide: ReleaseSettingsRebaseDecision): Promise<ReleaseSettingsRebaseResult>
 }>
 export type GovernedToolSettings = Readonly<{
   name: string

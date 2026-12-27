@@ -42,6 +42,7 @@ export type LoopRecordRule =
   | 'not-compacting'
   | 'parent-settled'
   | 'nested-again'
+  | 'member-waits'
   | 'said-again'
   | 'unslotted'
   | 'unsaid'

@@ -1,5 +1,6 @@
 import {
   dispatchIdSchema,
+  stateSchema as dispatchStateSchema,
   type DispatchId,
   type dispatchRequestSchema,
 } from '@omne-harness/dispatch-contract'
@@ -22,7 +23,7 @@ import { SERVICES_SILENT, completed, reachFrom, silent, unsettled } from './resu
 
 /** What the call ends with when its wait is closed before the outcome came. */
 export const DISPATCH_CLOSED_RESULT =
-  'The dispatch is still in progress: this call stopped waiting, the dispatched work did not stop. Its report will come to this session later as a reminder. Read it with the command show, or take it back with withdraw.'
+  'The dispatch is still in progress: this call stopped waiting, the dispatched work did not stop. Its report, or a word that there is none, will come to this session later as a reminder. Read it with the command show, or take it back with withdraw.'
 
 const STATE_MAX_BYTES = 256
 const stateSchema = z.strictObject({ dispatch: dispatchIdSchema })
@@ -34,7 +35,7 @@ const stateAdoption = describedAdoption({
 })
 const responseSchema = z.strictObject({
   dispatch: dispatchIdSchema,
-  state: z.enum(['reported', 'failed', 'withdrawn', 'handed-off']),
+  state: dispatchStateSchema,
   session: z.string(),
   report: z
     .strictObject({
@@ -46,6 +47,7 @@ const responseSchema = z.strictObject({
   failure: z.strictObject({ cause: z.string(), detail: z.string() }).nullable(),
   expectation: z.string().nullable(),
   shaped: z.boolean(),
+  unstarted: z.string().nullable(),
   interrupted: z
     .strictObject({ by: z.string(), done: z.array(z.string()), stopped: z.array(z.string()) })
     .nullable(),
@@ -74,7 +76,7 @@ const interruptedText = (
   `the workflow ${dispatch} was interrupted by ${STOPPED_BY[by] ?? by}. Nodes that finished: ${listed(done)}. Nodes stopped: ${listed(stopped)}. Its session ${session} still exists.`
 
 const GO_ON =
-  'To have it go on from there, write to that session with Agents message: the session and the copy are the same, and its changes come in when it is done.'
+  'Have it go on with Agents message to that session: its copy is kept, and its changes come in when it is done.'
 
 /** Without it there is no session to read. */
 const NEVER_MADE: Readonly<Record<string, string>> = {
@@ -87,14 +89,28 @@ function unreportedText({ dispatch, session, state, failure, copies }: Ended): s
   if (failure !== null && missing !== undefined)
     return `the dispatch ${dispatch} never started, because its ${missing}: ${failure.detail}. Nothing of the work was done.`
   const end = failure === null ? state : `${failure.cause}: ${failure.detail}`
+  const changes = copies?.changes ?? null
   const next =
     state === 'withdrawn'
-      ? 'It was taken back: do not dispatch it again unless you are asked to.'
-      : 'Read there what was done before you dispatch the work again.'
-  const changes = copies?.changes ?? null
-  const kept = changes === null ? '' : `\n\n${changes}\n${GO_ON}`
-  return `the dispatch ${dispatch} ended without a report: ${end}. What it did until then stands, and its session ${session} still exists. ${next}${kept}`
+      ? ' It was taken back: do not dispatch it again unless you are asked to.'
+      : ' Read there what was done before you dispatch the work again.'
+  const goesOn = state !== 'withdrawn' && changes !== null
+  const kept = changes === null ? '' : `\n\n${changes}${goesOn ? `\n${GO_ON}` : ''}`
+  return `the dispatch ${dispatch} ended without a report: ${end}. What it did until then stands, and its session ${session} still exists.${goesOn ? '' : next}${kept}`
 }
+
+/** What was taken back before its session was known to be there. */
+function unstartedText({ dispatch, unstarted }: Ended): string | null {
+  const taken = `the dispatch ${dispatch} was taken back`
+  if (unstarted === 'not-needed')
+    return `${taken} before its session was made. Nothing of the work was done.`
+  if (unstarted === 'start-not-known')
+    return `${taken}, and it is not known whether its session was made before: asked for ten minutes, it could not be told. It is asked further, and the session is stopped if it is there. Do not take it that nothing was done: read how it stands with Agents show of ${dispatch}.`
+  return null
+}
+
+const NOT_KNOWN =
+  'Asked for ten minutes, it could not be told whether the session of this work was made. It is asked further, and the work goes on once it is made: do not dispatch it again. Its report, or a word that there is none, then comes to this session as a reminder; a handoff that is made gives no report. Read how it stands with Agents show, or take it back with Agents withdraw.'
 
 const encoder = new TextEncoder()
 const ORIGINS = {
@@ -128,6 +144,7 @@ function copiesOf({ copies }: Ended) {
 function resultOf(command: CommandRef, outcome: Ended) {
   const { dispatch, session, state, report, interrupted } = outcome
   if (state === 'handed-off') return completed(command, { dispatch, session, state, note: HANDED })
+  if (state === 'accepted') return completed(command, { dispatch, session, state, note: NOT_KNOWN })
   if (state === 'reported' && report !== null)
     return completed(command, {
       dispatch,
@@ -140,7 +157,9 @@ function resultOf(command: CommandRef, outcome: Ended) {
       ...copiesOf(outcome),
       expectation: outcome.expectation,
     })
-  const end = interrupted === null ? unreportedText(outcome) : interruptedText(outcome, interrupted)
+  const end =
+    unstartedText(outcome) ??
+    (interrupted === null ? unreportedText(outcome) : interruptedText(outcome, interrupted))
   return fail({ kind: 'reported' as const, text: `${subjectOf(command)}: ${end}` })
 }
 
@@ -220,7 +239,7 @@ export const dispatchExecutor = dispatchingExecutor<Args>({
   closed: DISPATCH_CLOSED_RESULT,
   request({ params }, call) {
     const { mode, agent, instruction, expectation, loop, shape, model, effort } = params
-    const { name, isolated } = params
+    const { name, isolated, allow } = params
     return {
       mode,
       ...(agent === undefined ? {} : { agent }),
@@ -233,6 +252,7 @@ export const dispatchExecutor = dispatchingExecutor<Args>({
       ...(effort === undefined ? {} : { effort }),
       ...(name === undefined ? {} : { name }),
       ...(isolated === undefined ? {} : { isolated }),
+      ...(allow === undefined ? {} : { allow }),
     }
   },
 })

@@ -546,7 +546,7 @@ describe('the details of editing (C28)', () => {
   })
 
   it('reads again for another range, and at the interval the assembly gives while the page is visible', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'performance'] })
     onTestFinished(() => void vi.useRealTimers())
     const { fake } = await page({ refreshMs: 200 })
     const ranges = () =>

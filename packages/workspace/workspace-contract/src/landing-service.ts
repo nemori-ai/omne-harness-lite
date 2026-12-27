@@ -1,4 +1,6 @@
 import type { LandingEnd } from './copy-service.ts'
+import type { Rework } from './landing-answers.ts'
+import type { LandingWord, WordTaken } from './landed-service.ts'
 import type { LandingId, LineOfWork } from './copy-values.ts'
 import type { InstanceId } from './values.ts'
 
@@ -21,11 +23,15 @@ export type LandingAttempt = Readonly<{ tenant: string; line: LineOfWork }>
 export type LandingFigures = Readonly<{
   tenant: string
   timesSentBack: number
+  sentBackFor: Readonly<Partial<Record<Rework['kind'], number>>>
   written: Readonly<{
     files: number
     rounds: number
     checked: 'passed' | 'no-check' | 'unchecked'
     untilRecordedMs: number
+    queuedMs: number
+    takingInMs: number
+    checkingMs: number
     writingMs: number
   }> | null
 }>
@@ -36,5 +42,10 @@ export interface CopyUpkeep extends CopyLandings {
   tidy(): Promise<Readonly<{ owed: number; open: number }>>
   /** Lets go of what was kept for a time that is over. `nextMs`: when the next is; 0 where some is left now. */
   forget(): Promise<Readonly<{ nextMs: number | null }>>
+  /** Word that no session was told of yet. */
+  words(limit: number): Promise<readonly LandingWord[]>
+  /** Asked before a line is told: false, if another word took its place by then. */
+  wordGoing(telling: string, line: LineOfWork): Promise<boolean>
+  wordTaken(telling: string, taken: WordTaken): Promise<void>
   figuresOf(copy: InstanceId, landing: LandingId | null): Promise<LandingFigures | null>
 }

@@ -1,4 +1,4 @@
-// pnpm run own-screen [-- --calm <seconds>] [--displays 2560x1440,1920x1080] [--only real-own-work]: the trials that add the screen of the agents to this machine. It waits until
+// pnpm run own-screen [-- --calm <seconds>] [--displays 2560x1440,1920x1080] [--only real-own-work] [--named 'a menu']: the trials that add the screen of the agents to this machine. It waits until
 // nobody touched the keyboard or the pointer for that long, takes about three minutes, and ends at once when somebody does.
 // Where the machine has no display on, or others are named, such as no wire goes to stand for those of the person.
 // Before the first: `node scripts/build.ts --own-screen` here, `node scripts/build.ts --trial` in computer-helper.
@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
-import { appPath, BOXES, ENGINE } from '../src/apps.ts'
+import { appPath, BOXES, CANVAS, DESKS, EAGER, ENGINE } from '../src/apps.ts'
 import { isNone, personsDisplays } from '../src/displays.ts'
 import { SCREEN_ALLOWED, TRIAL_APPS } from '../src/outside.ts'
 
@@ -19,11 +19,15 @@ const TRIALS = [
   'real-fronted',
   'real-own-over',
   'real-own-menus',
+  'real-own-panels',
+  'real-own-sight',
+  'real-own-strokes',
   'real-own-hover',
   'real-own-drag',
   'real-own-displays',
   // The system asks the person about a picture of a whole display, and what it asks with takes the front for a while.
   'real-own-edge',
+  'real-own-many',
 ]
 // pnpm hands its own `--` on.
 const args = process.argv.slice(2).filter(arg => arg !== '--')
@@ -33,6 +37,7 @@ const { values } = parseArgs({
     calm: { type: 'string', default: '180' },
     displays: { type: 'string' },
     only: { type: 'string' },
+    named: { type: 'string' },
   },
 })
 const say = (what: string) => process.stdout.write(`${what}\n`)
@@ -85,7 +90,7 @@ const endTrialApps = () => {
 }
 
 mkdirSync(TRIAL_APPS, { recursive: true })
-for (const app of [BOXES, ENGINE]) {
+for (const app of [BOXES, CANVAS, EAGER, ENGINE, ...DESKS]) {
   const place = join(TRIAL_APPS, basename(appPath(app)))
   rmSync(place, { recursive: true, force: true })
   execFileSync('cp', ['-cR', appPath(app), place])
@@ -106,7 +111,8 @@ try {
     const hasOwn = name === 'real-own-displays'
     if (hasOwn) await displays?.end()
     const run = ['exec', 'vitest', 'run', '--mode', 'slow', '--typecheck.enabled=false']
-    const { status } = spawnSync('pnpm', [...run, `tests/${name}.spec.ts`], {
+    const those = values.named === undefined ? [] : ['-t', values.named]
+    const { status } = spawnSync('pnpm', [...run, `tests/${name}.spec.ts`, ...those], {
       cwd: resolve(import.meta.dirname, '../../computer-host-local'),
       env: { ...process.env, OMNE_OWN_SCREEN: '1' },
       stdio: 'inherit',

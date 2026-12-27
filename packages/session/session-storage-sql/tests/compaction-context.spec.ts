@@ -282,7 +282,7 @@ it('maintains protection without enumerating the historical consumption collecti
   }
 })
 
-it('stops protecting a backgrounded call once Session settled it, whatever results the index still counts', async () => {
+it('does not protect a backgrounded call, settled or not, whatever results the index still counts', async () => {
   const a = await app()
   expect(await a.create(TENANT_A)).toHaveProperty('ok')
   const work = await a.port.readWork(a.access(TENANT_A))
@@ -312,14 +312,17 @@ it('stops protecting a backgrounded call once Session settled it, whatever resul
       1n,
     ])
     const record = { consumption: 'c', producer: { kind: 'tool', call: 'bg' }, ordinal: 1 }
-    const protection = (settled: string | undefined) => {
+    const protection = (settled: string | undefined, consumption = 'c') => {
+      port.execute('UPDATE sl_compaction_call SET open = 1', [])
       port.execute('DELETE FROM sl_compaction_head', [])
       head()
       const snapshot = {
         ...work.ok,
         pending: [],
         taken: [],
-        backgroundCalls: [settled === undefined ? record : { ...record, settled }],
+        backgroundCalls: [
+          { ...record, consumption, ...(settled === undefined ? {} : { settled }) },
+        ],
       } as unknown as typeof work.ok
       writeCompactionIndex(port, {
         tenant: 't',
@@ -332,7 +335,8 @@ it('stops protecting a backgrounded call once Session settled it, whatever resul
         String(port.execute('SELECT protection FROM sl_compaction_head', []).rows[0]?.[0]),
       ) as string[]
     }
-    expect(protection(undefined)).toContain('4091')
+    expect(protection(undefined, 'another')).toContain('4091')
+    expect(protection(undefined)).not.toContain('4091')
     expect(protection('input')).not.toContain('4091')
     expect(port.execute('SELECT open FROM sl_compaction_call', []).rows).toEqual([[0n]])
   } finally {

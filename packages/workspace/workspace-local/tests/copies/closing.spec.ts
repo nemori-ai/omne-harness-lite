@@ -2,11 +2,11 @@ import { existsSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createInstances, createUpkeep } from '@omne-harness/workspace'
-import type { InstanceAt, InstanceId } from '@omne-harness/workspace-contract'
+import { createCatalog, createCopies, createInstances, createUpkeep } from '@omne-harness/workspace'
+import type { CopyLooked, InstanceAt, InstanceId } from '@omne-harness/workspace-contract'
 import type { Instant } from './disk.ts'
 import { DONE, smallShop, withLine, type SmallShop } from './small-shop.ts'
-import { ALICE, BOB, filesOf, git, op, put, TERMS, type World } from './world.ts'
+import { ALICE, BOB, filesOf, git, line, op, put, TERMS, type World } from './world.ts'
 
 let here: World
 let lines: SmallShop['lines']
@@ -37,6 +37,10 @@ const CLOSED = [
   false,
 ]
 
+/** Null where they could not be read. */
+const changesOf = (looked: CopyLooked) =>
+  looked.kind === 'read' && !('unread' in looked.changes) ? looked.changes : null
+
 describe('a copy is discarded', () => {
   it('without asking, and what it had last can still be seen', async () => {
     await put(fee.directory, DONE)
@@ -48,7 +52,8 @@ describe('a copy is discarded', () => {
     expect(await closed()).toEqual(CLOSED)
     const looked = await here.service.look(ALICE, fee.copy)
     expect(looked).toMatchObject({ kind: 'read', copy: { why: { kind: 'discarded' } } })
-    expect('changes' in looked && looked.changes.map(({ kind, path }) => [kind, path])).toEqual([
+    const changes = changesOf(looked)
+    expect(changes?.map(({ kind, path }) => [kind, path])).toEqual([
       ['changed', 'src/cart.ts'],
       ['added', 'src/fee/new.ts'],
       ['removed', 'src/gone.ts'],
@@ -95,11 +100,11 @@ describe('a copy is discarded', () => {
 
   it('when it was not written to its end, and tells what is in the source', async () => {
     await put(fee.directory, DONE)
-    refuseToWrite('src/fee/new.ts')
+    refuseToWrite('src/gone.ts')
     await lines.land('fee', at)
     expect(await discard()).toMatchObject({
       kind: 'closed',
-      inSource: { count: 2, first: ['src/gone.ts', 'src/cart.ts'] },
+      inSource: { count: 2, first: ['src/fee/new.ts', 'src/cart.ts'] },
     })
   })
 
@@ -113,6 +118,19 @@ describe('a copy is discarded', () => {
       return 'copies' in all ? all.copies.map(({ line }) => line) : all
     }
     expect([await listed(), await listed(BOB)]).toEqual([['fee', 'theirs'], ['theirs']])
+    const steers = async (by = ALICE) => {
+      const all = await here.service.list(by, at.workspace)
+      return 'copies' in all ? all.copies.map(({ isOwn, mayDiscard }) => [isOwn, mayDiscard]) : all
+    }
+    expect(await steers()).toEqual([
+      [true, true],
+      [false, true],
+    ])
+    const seenBy = async (by: typeof ALICE) => {
+      const view = await createCatalog(here.deps).describe(by, at.workspace)
+      return view.kind === 'read' ? view.value.instances.map(({ copyOf }) => copyOf) : view
+    }
+    expect(await seenBy(BOB)).toEqual([null, at.instance])
     expect(await discard(BOB)).toEqual({ kind: 'not-permitted' })
     expect(await here.service.look(BOB, fee.copy)).toEqual({ kind: 'not-permitted' })
     const [{ copy } = { copy: null }] = theirs.roots
@@ -124,7 +142,7 @@ describe('a copy is discarded', () => {
 
 const lastChanges = async (copy = fee.copy) => {
   const looked = await here.service.look(ALICE, copy)
-  return 'changes' in looked ? looked.changes.map(({ path }) => path) : looked
+  return changesOf(looked)?.map(({ path }) => path) ?? looked
 }
 
 describe('nothing that was not landed goes with the directory of a copy', () => {
@@ -181,7 +199,11 @@ describe('nothing that was not landed goes with the directory of a copy', () => 
 
 describe('a closed copy comes to its end', () => {
   const upkeep = () =>
-    createUpkeep(here.deps, { landings: here.landings(), closing: { tidy: here.service.tidy } })
+    createUpkeep(here.deps, {
+      landings: here.landings(),
+      closing: here.service,
+      landed: here.service.landed,
+    })
   const isForgotten = async (copy: InstanceId) => {
     const read = await here.store.copy(copy)
     return read.kind === 'read' && read.value === null
@@ -222,7 +244,11 @@ describe('a workspace with copies', () => {
       kind: 'not-performed',
       reason: 'discard-copy-instead',
     })
-    expect(await destroy('one')).toEqual({ kind: 'not-performed', reason: 'copies-open' })
+    expect(await destroy('one')).toEqual({
+      kind: 'not-performed',
+      reason: 'copies-open',
+      copies: [{ copy: fee.copy, name: 'fee' }],
+    })
     await discard()
     expect(await destroy('two')).toMatchObject({ kind: 'done' })
   })
@@ -257,4 +283,25 @@ describe('a copy closes by itself', () => {
     here.clock.now += 3_600_000
     expect(await tidied()).toBe('rework')
   })
+})
+
+it('does not close by itself under a round that begins just as somebody looks whether it is done with', async () => {
+  await put(fee.directory, DONE)
+  await lines.land('fee', at)
+  here.clock.now += 1
+  let begun: string | null = null
+  const tidying = createCopies({
+    ...here.deps,
+    uses: {
+      isInUse: async () => {
+        here.clock.now += 1
+        begun ??= await here.service.beginRound(ALICE, line('fee'), 'next')
+        return false
+      },
+    },
+  })
+  await tidying.tidy()
+  expect(begun).toBe('none')
+  expect((await here.recordOf(fee.copy)).state).toEqual({ kind: 'open' })
+  expect(existsSync(fee.directory)).toBe(true)
 })

@@ -23,7 +23,8 @@
   "files": [
     "dist",
     "src/view/workspace-ui.css",
-    "src/view/files.css"
+    "src/view/files.css",
+    "src/view/changes.css"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
@@ -50,6 +51,7 @@
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "catalog:",
+    "@omne-harness/workspace-contract": "workspace:*",
     "@testing-library/dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/node": "catalog:",
