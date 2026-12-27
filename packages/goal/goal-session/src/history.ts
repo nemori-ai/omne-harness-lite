@@ -1,5 +1,5 @@
 import { callRef, type GoalHistory, type PortRead } from '@omne-harness/goal'
-import { tenantCodec } from '@omne-harness/legal-identity'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SessionCalls } from './ports.ts'
 import { entriesSince, type Placed } from './thread.ts'
 
@@ -13,6 +13,11 @@ export type MadeCall = Readonly<{ tool: string; arguments: unknown; result: stri
 /** What a tool call was, and the text of it a judging reads. The assembly answers it: it knows the tools of the release. */
 export type CallReading = Omit<ObservedCall, 'ref' | 'order'>
 export type DescribeCall = (call: MadeCall) => CallReading
+/** What came to be in the directory of the session by no call of it: what others changed there, or a command the system ran in it. */
+export type HappenedBeside = CallReading & Readonly<{ ref: string; atMs: number }>
+export type BesideCalls = (
+  at: Readonly<{ tenant: TenantId; session: string }>,
+) => Promise<PortRead<readonly HappenedBeside[]>>
 
 type Tagged = Readonly<{
   kind?: unknown
@@ -101,21 +106,63 @@ export function lastSaid(entries: readonly unknown[]): string | null {
   return said === '' ? null : said
 }
 
-/** The calls of a history that is read by its segments: a provider may use the id of a call again in another one. */
-function callsIn(entries: readonly Placed[], describe: DescribeCall): readonly ObservedCall[] {
+const timeOf = (entry: unknown): number => {
+  const { at } = (entry as Readonly<{ at?: unknown }> | null) ?? {}
+  return typeof at === 'string' ? Date.parse(at) : Number.NaN
+}
+
+/** When each call was answered; an entry that does not tell is as late as the one before it. */
+function answerTimes(entries: readonly Placed[]): ReadonlyMap<string, number> {
+  const times = new Map<string, number>()
+  let latest = Number.NEGATIVE_INFINITY
+  for (const { segment, entry } of entries) {
+    const time = timeOf(entry)
+    if (!Number.isNaN(time)) latest = time
+    const answer = answeredIn(blocksOf(entry))
+    if (answer !== null) times.set(callRef(segment, answer.ref), latest)
+  }
+  return times
+}
+
+/** The calls of a history that is read by its segments: a provider may use the id of a call again in another one. What happened beside them stands where it happened. */
+function callsIn(
+  entries: readonly Placed[],
+  describe: DescribeCall,
+  beside: readonly HappenedBeside[],
+): readonly ObservedCall[] {
   const segments = Map.groupBy(entries, ({ segment }) => segment)
-  return [...segments]
-    .flatMap(([segment, part]) =>
-      madeCalls(part.map(({ entry }) => entry)).map(({ ref, ...call }) => ({
-        ref: callRef(segment, ref),
-        ...describe(call),
-      })),
-    )
-    .map((call, order) => ({ ...call, order }))
+  const calls = [...segments].flatMap(([segment, part]) =>
+    madeCalls(part.map(({ entry }) => entry)).map(({ ref, ...call }) => ({
+      ref: callRef(segment, ref),
+      ...describe(call),
+    })),
+  )
+  const times = answerTimes(entries)
+  const begun = entries.map(({ entry }) => timeOf(entry)).find(time => !Number.isNaN(time))
+  const left = beside
+    .filter(({ atMs }) => begun !== undefined && atMs >= begun)
+    .toSorted((one, other) => one.atMs - other.atMs)
+  const all: Omit<ObservedCall, 'order'>[] = []
+  const until = (time: number) => {
+    while (left[0] !== undefined && left[0].atMs < time) {
+      const { atMs: _at, ...happened } = left.shift()!
+      all.push(happened)
+    }
+  }
+  for (const call of calls) {
+    until(times.get(call.ref) ?? Number.NEGATIVE_INFINITY)
+    all.push(call)
+  }
+  until(Number.POSITIVE_INFINITY)
+  return all.map((call, order) => ({ ...call, order }))
 }
 
 /** The tool calls of a session since a goal was set, read from its history and described by the assembly. */
-export function createGoalHistory(calls: SessionCalls, describe: DescribeCall): GoalHistory {
+export function createGoalHistory(
+  calls: SessionCalls,
+  describe: DescribeCall,
+  beside: BesideCalls = async () => ({ kind: 'read', value: [] }),
+): GoalHistory {
   async function read<T>(
     [tenant, session, since]: Parameters<GoalHistory['calls']>,
     none: T,
@@ -129,7 +176,14 @@ export function createGoalHistory(calls: SessionCalls, describe: DescribeCall): 
   }
 
   return {
-    calls: (...at) => read(at, [], entries => callsIn(entries, describe)),
+    async calls(...at) {
+      const legal = tenantCodec.parse(at[0])
+      const happened = legal.ok
+        ? await beside({ tenant: legal.value, session: at[1] }).catch(() => UNAVAILABLE)
+        : ({ kind: 'read', value: [] } as const)
+      if (happened.kind !== 'read') return UNAVAILABLE
+      return read(at, [], entries => callsIn(entries, describe, happened.value))
+    },
     said: (...at) =>
       read<string | null>(at, null, entries => {
         const current = entries.at(-1)?.segment

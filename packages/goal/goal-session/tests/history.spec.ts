@@ -183,6 +183,51 @@ describe('the tool calls a judging is shown', () => {
     })
   })
 
+  describe('beside what happened by none of them', () => {
+    const second = (n: number) => new Date(n * 1_000).toISOString()
+    const timed = <T extends object>(n: number, entry: T) => ({ ...entry, at: second(n) })
+    const wrote = (n: number, path: string) => ({
+      ref: `took/${path}`,
+      atMs: n * 1_000,
+      tool: 'by the system',
+      command: null,
+      path,
+      exit: null,
+      writes: true,
+      output: `${path} was brought in`,
+    })
+    const pages = () => [
+      page([
+        timed(10, asking(['c1', 'Shell', run('test')])),
+        timed(12, answering('c1', 'passed')),
+        timed(20, asking(['c2', 'Shell', run('test')])),
+        timed(22, answering('c2', 'passed again')),
+      ]),
+    ]
+
+    it('stand where it happened, and nothing of before the goal does', async () => {
+      const happened = [wrote(21, 'b.ts'), wrote(9, 'long-ago.ts'), wrote(15, 'a.ts')]
+      const { history, state } = world(undefined, async () => ({ kind: 'read', value: happened }))
+      state.pages = pages()
+      const read = await history.calls(TENANT, SESSION, at('41'))
+      expect(read).toMatchObject({ kind: 'read' })
+      const calls = read.kind === 'read' ? read.value : []
+      expect(calls.map(({ order, path, command }) => [order, path ?? command])).toEqual([
+        [0, 'test'],
+        [1, 'a.ts'],
+        [2, 'b.ts'],
+        [3, 'test'],
+      ])
+      expect(calls[1]).not.toHaveProperty('atMs')
+    })
+
+    it('cannot be told while that cannot be', async () => {
+      const { history, state } = world(undefined, async () => ({ kind: 'unavailable' }))
+      state.pages = pages()
+      expect(await history.calls(TENANT, SESSION, at('41'))).toEqual({ kind: 'unavailable' })
+    })
+  })
+
   it('are none for a text that names no tenant: nothing is read', async () => {
     const { history, asked } = world()
     expect(await history.calls('not-a-tenant', SESSION, at('41'))).toEqual({

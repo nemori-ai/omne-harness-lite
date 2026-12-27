@@ -37,7 +37,7 @@ export const goalSessionSide = (host: GoalHost): Plugin.Object => ({
     }
     const ports = { system, workPrincipals, examiner, host }
     const examinerCalls = examinerCallsOf(ctx, ports, calls.reminderWith)
-    const history = createGoalHistory(calls, describeCall)
+    const history = createGoalHistory(calls, describeCall, host.beside(ctx))
     const examining = createExamining({
       rerun: {
         runner: afterGate(shellRunner, host.beforeOutbound(ctx)),

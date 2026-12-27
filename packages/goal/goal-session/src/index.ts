@@ -17,8 +17,10 @@ export {
   lastSaid,
   madeCalls,
   plainOf,
+  type BesideCalls,
   type CallReading,
   type DescribeCall,
+  type HappenedBeside,
   type MadeCall,
 } from './history.ts'
 export { createGoalSessions } from './sessions.ts'
