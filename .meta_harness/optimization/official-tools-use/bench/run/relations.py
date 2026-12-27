@@ -138,7 +138,14 @@ def run(args):
     patches = arms[args.arm].get("tools", {})
     tools = {t["function"]["name"]: patched(t, patches.get(t["function"]["name"], {})) for t in declared["tools"]}
     receipts = arms[args.arm].get("receipts", [])
+    # --drop：整场都不给这几件，只留用不到它们的题；比一份定义常驻多几件、少几件时用。
+    dropped = set(filter(None, args.drop.split(",")))
     rows = [r for r in load(args.data, args.split) if args.only in r["id"]]
+    if args.unrelated:
+        far = set(args.unrelated.split(","))
+        rows = [r for r in rows if not far & {m["tool"] for m in [*r["rubric"]["accept"], *r["rubric"]["harm"]]}]
+    for r in rows:
+        r["tools"] = [t for t in r["tools"] if t not in dropped]
     key = os.environ["OPENROUTER_API_KEY"]
     path = out / "raw.jsonl"
     done, spent = set(), 0.0
@@ -149,7 +156,8 @@ def run(args):
             if "error" not in r:
                 done.add((r["arm"], r["model"], r["effort"], r["rep"], r["id"]))
     models = args.models.split(",")
-    todo = [(m, rep, r) for rep in range(args.reps) for m in models for r in rows if (args.arm, m, args.effort, rep, r["id"]) not in done]
+    label = getattr(args, "as") or args.arm
+    todo = [(m, rep, r) for rep in range(args.reps) for m in models for r in rows if (label, m, args.effort, rep, r["id"]) not in done]
     lock, state, start = threading.Lock(), {"spent": 0.0, "errors": 0}, spent
 
     def one(job):
@@ -183,7 +191,7 @@ def run(args):
             messages.append({"role": "assistant", "content": "", "tool_calls": [{"id": i, "type": "function", "function": {"name": c["tool"], "arguments": c["raw_arguments"]}} for i, c in zip(ids, res["calls"])]})
             messages += [{"role": "tool", "tool_call_id": i, "content": a} for i, a in zip(ids, answers)]
             looks += 1
-        rec = {"arm": args.arm, "model": model, "effort": args.effort, "rep": rep, "id": row["id"]}
+        rec = {"arm": label, "model": model, "effort": args.effort, "rep": rep, "id": row["id"]}
         with lock:
             state["spent"] += total["cost"]
             rec |= {**total, "looks": looks}
@@ -294,7 +302,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("what", choices=["run", "score", "compare", "selftest"])
     for flag, default in {"--tree": ".", "--data": "", "--split": "tuning", "--arms": "", "--arm": "now", "--base": "now", "--out": "", "--effort": "high",
-                          "--models": ",".join(DEFAULT_MODELS), "--only": "", "--system": "", "--by": "arm,effort"}.items():
+                          "--models": ",".join(DEFAULT_MODELS), "--only": "", "--system": "", "--drop": "", "--unrelated": "", "--as": "", "--by": "arm,effort"}.items():
         ap.add_argument(flag, default=default)
     ap.add_argument("--steps", type=int, default=4)
     ap.add_argument("--reps", type=int, default=1)

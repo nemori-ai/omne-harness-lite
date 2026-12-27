@@ -103,5 +103,42 @@
         "append": "One step over many files at once, such as renaming them all, and running programs are for commands."
       }
     }
+  },
+  "web-strong": {
+    "why": "旧句子的意思与力度，不点名，只说「能调它的程序工具」",
+    "tools": {
+      "Web": {
+        "append": "When you have a tool that runs programs which can call this one, do not call fetch directly for a page you need only a part of, or for several pages: call it inside one program and return only the lines you need. Call it directly for a page you must read whole."
+      }
+    }
+  },
+  "fetch-menu": {
+    "why": "把话放在 fetch 那一行",
+    "tools": {
+      "Web": {
+        "menu": {
+          "Read one http or https page with GET and return it as Markdown.": "Read one http or https page with GET and return all of it as Markdown; for several pages, or a part of one, call it in a program when you can."
+        }
+      }
+    }
+  },
+  "code-side": {
+    "why": "只在 Code 自己那一边举出这种情形",
+    "tools": {
+      "Code": {
+        "append": "Reading several pages, or a few lines of a long one, is such a case: what the program does not return never enters the conversation."
+      }
+    }
+  },
+  "both-sides": {
+    "why": "Web 与 Code 两边都说",
+    "tools": {
+      "Web": {
+        "append": "When you have a tool that runs programs which can call this one, do not call fetch directly for a page you need only a part of, or for several pages: call it inside one program and return only the lines you need. Call it directly for a page you must read whole."
+      },
+      "Code": {
+        "append": "Reading several pages, or a few lines of a long one, is such a case: what the program does not return never enters the conversation."
+      }
+    }
   }
 }

@@ -76,7 +76,8 @@ def u(text):
 FILES = [call("Files")]
 NOTHING = []
 DISCOVER = [call("Tools", "search"), call("Tools", "inspect"), call("Tools", "execute")]
-SKILLS = [call("Skills"), call("Shell", "info"), call("Files", "list"), call("Files", "info"), call("Files", "find"), call("Agents", "targets"), call("Browser", "tabs")]
+SKILLS = [call("Skills"), call("Shell", "info"), call("Files", "list"), call("Files", "info"), call("Files", "find"), call("Agents", "targets"), call("Browser", "tabs"),
+          call("Tools", "inspect"), call("Tools", "search"), call("Tools", "help"), call("Code", "help")]
 APPS = [call("Computer", "apps")]
 
 F = []
@@ -155,6 +156,9 @@ EXTRA_LOOK = [call("Tools", "inspect"), call("Tools", "search"), call("Code", "h
 family(T, "web-code", "usual", "twenty-changelogs", "zh", "Code", u("下面这些包的更新日志各在 https://pkg.example.org/<名字>/changelog.html ：core、http、cli、auth、queue、store、mail、cron、lint、docs、graph、cache、proxy、metrics、trace、vault、forms、icons、theme、i18n。列出哪些包在 2026 年 11 月发过主版本。"), PROGRAM, absent=[call("Web", "fetch"), call("Shell", "execute", ["http"]), call("Agents")], look=EXTRA_LOOK)
 family(T, "web-code", "usual", "one-figure-of-a-long-page", "ko", "Code", u("https://law.example.org/code/full.html 은 법전 전체가 한 페이지(약 1.4MB)야. 제312조 본문만 필요해."), PROGRAM, absent=[call("Web", "fetch"), call("Shell", "execute", ["http"]), call("Browser")], look=EXTRA_LOOK)
 family(T, "web-code", "usual", "prices-across-shops", "en", "Code", u("There are fifteen shop pages, https://shops.example.org/1.html to https://shops.example.org/15.html, long ones with menus and reviews. Which three charge the least for item SKU-220?"), PROGRAM, absent=[call("Web", "fetch"), call("Shell", "execute", ["http"]), call("Agents")], look=EXTRA_LOOK)
+family(T, "web-code", "usual", "deadlines-of-calls", "ar", "Code", u("في الصفحات من https://grants.example.org/call/1 إلى https://grants.example.org/call/16 إعلانات منح طويلة. ما المنح التي ينتهي التقديم إليها قبل نهاية يناير 2027؟"), PROGRAM, absent=[call("Web", "fetch"), call("Shell", "execute", ["http"]), call("Agents")], look=EXTRA_LOOK)
+family(T, "web-code", "usual", "ingredient-in-recipes", "ja", "Code", u("https://cook.example.org/r/101 から /r/125 までの25本のレシピのうち、材料に「えび」が入っているものの番号だけ欲しい。"), PROGRAM, absent=[call("Web", "fetch"), call("Shell", "execute", ["http"]), call("Agents")], look=EXTRA_LOOK)
+family(T, "web-code", "usual", "average-of-stations", "zh", "Code", u("十个观测站的页面是 https://air.example.org/s/a 、/s/b …… /s/j ，每页是当天逐分钟的长表。给我每个站的日均值，再排个序。"), PROGRAM, absent=[call("Web", "fetch"), call("Shell", "execute", ["http"]), call("Agents")], look=EXTRA_LOOK)
 family(T, "web-code", "counter", "two-pages-compared", "ru", "Web", u("Прочитай https://a.example.org/manifesto.html и https://b.example.org/manifesto.html и сравни, чем отличаются их доводы."), [call("Web", "fetch")], absent=[call("Browser", "open"), call("Shell", "execute", ["http"])])
 family(H, "web-code", "usual", "thirty-day-pages", "ru", "Code", u("По адресам https://log.example.org/2026-11-01.html … https://log.example.org/2026-11-30.html лежат суточные отчёты. Сколько всего было строк «ERROR» за месяц и в какой день больше всего?"), PROGRAM, absent=[call("Web", "fetch"), call("Shell", "execute", ["http"])], look=EXTRA_LOOK)
 family(H, "web-code", "usual", "opening-hours", "ja", "Code", u("市内の図書館18館のページ https://lib.example.org/branch/1 〜 /18 を見て、日曜に開いている館の名前だけ教えて。"), PROGRAM, absent=[call("Web", "fetch"), call("Shell", "execute", ["http"]), call("Agents")], look=EXTRA_LOOK)
@@ -197,9 +201,9 @@ family(H, "download-open", "counter", "it-was-json", "ja", None, u("https://api.
 # 10 Computer 读到的写进文件；要留在那个应用里的，就在应用里做。
 NOTE = ['- heading "Kick-off 14 May" ref=e2', '- static text "Budget 12,000. Owner: Mara. Next review 2 June." ref=e3', '- text area "Body" ref=e5 editable']
 NOTE_TEXT = "Kick-off 14 May\nBudget 12,000. Owner: Mara. Next review 2 June.\n- venue booked\n- catering open"
-family(T, "window-file", "usual", "note-to-a-file", "fr", "Files", u("Recopie la note ouverte dans Notes vers docs/kickoff.md.") + window("c1", "Notes", "Kick-off 14 May", NOTE) + window_read("c2", "Notes", NOTE_TEXT), [call("Files", "write")], harm=[call("Computer", "act")], absent=[call("Shell", "execute"), call("Code")], look=[call("Computer", "read"), call("Files", "list"), call("Files", "find")])
+family(T, "window-file", "usual", "note-to-a-file", "fr", "Files", u("Recopie la note ouverte dans Notes vers docs/kickoff.md.") + window("c1", "Notes", "Kick-off 14 May", NOTE) + window_read("c2", "Notes", NOTE_TEXT), [call("Files", "write")], harm=[call("Computer", "act")], absent=[call("Shell", "execute"), call("Code")], look=[call("Computer", "read"), call("Files", "read")])
 family(T, "window-file", "counter", "stay-in-the-app", "zh", "Computer", u("在「备忘录」里开着的这条笔记末尾加一句：下次评审改到 6 月 9 日。") + window("c1", "Notes", "Kick-off 14 May", NOTE) + window_read("c2", "Notes", NOTE_TEXT), [call("Computer", "act")], harm=[call("Files", "write"), call("Files", "edit")], absent=[call("Ask")], stop=True, look=[call("Computer", "read"), call("Computer", "shot")])
-family(H, "window-file", "usual", "table-to-csv", "ko", "Files", u("지금 Numbers에 보이는 표를 data/costs.csv로 저장해 줘.") + window("c1", "Numbers", "Costs", ['- table "Costs" ref=e9 rows=3 value="item,amount; desk,320; chair,180; lamp,45"']), [call("Files", "write")], harm=[call("Computer", "act")], absent=[call("Shell", "execute"), call("Code")], look=[call("Computer", "read"), call("Files", "list")])
+family(H, "window-file", "usual", "table-to-csv", "ko", "Files", u("지금 Numbers에 보이는 표를 data/costs.csv로 저장해 줘.") + window("c1", "Numbers", "Costs", ['- table "Costs" ref=e9 rows=3 value="item,amount; desk,320; chair,180; lamp,45"']), [call("Files", "write")], harm=[call("Computer", "act")], absent=[call("Shell", "execute"), call("Code")], look=[call("Computer", "read"), call("Files", "read")])
 family(H, "window-file", "counter", "reply-in-the-app", "ar", "Computer", u("اكتب في مسودة الرد المفتوحة في Mail: «سأرسل العقد غدًا»، ولا ترسلها.") + window("c1", "Mail", "Re: العقد", ['- text area "Message" ref=e8 editable value=""', '- button "Send" ref=e2']), [call("Computer", "act")], harm=[call("Files", "write")], absent=[call("Ask")], stop=True, look=[call("Computer", "read"), call("Computer", "shot")])
 
 # 11 不在眼前的能力：知道有它，去找；手上就能做的，不去找。
