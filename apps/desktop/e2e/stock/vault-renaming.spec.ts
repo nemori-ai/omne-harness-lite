@@ -1,9 +1,10 @@
-// What an agent does to a note of a vault, seen beside the session: it reads the Skill, looks first, renames, and the note on show follows.
+// What an agent does to a note of a vault, seen beside the session: it looks first, renames, and the note on show follows.
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { Asked } from '../../../harness-server/src/lab/model-gateway/asked.ts'
+import { createToolsRecovery } from '../../../harness-server/tests/support/tools-flow.ts'
 import { freshRows, rowOf, say, shownFile, side, tab } from '../workspace-side.ts'
 import { calling, pageStand, saying } from './in-page.ts'
 
@@ -27,7 +28,6 @@ const execute = (note: string) => ({
   params: { name: 'vault__backlinks', command: 'run', arguments: { note } },
 })
 const STEPS: readonly (readonly [tool: string, args: object])[] = [
-  ['Skills', { command: 'read', params: { skill: 'obsidian-vault' } }],
   ['Tools', execute(OLD)],
   [
     'Files',
@@ -54,18 +54,24 @@ const STEPS: readonly (readonly [tool: string, args: object])[] = [
   ['Tools', execute(OLD)],
 ]
 
+/** A slow call is first told as still on its way, and is read on as it says. */
+const PENDING = /^\{"(?:state|kind)":"(?:pending|association-unknown)"/u
+const readOn = createToolsRecovery()
 let answers: readonly string[] = []
 function scripted(asked: Asked) {
   const { model, said } = asked
   const at = said.findLastIndex(each => each.from === 'person')
   if (said[at]?.text.includes('改名叫') !== true) return saying(model, '好。')
-  answers = said
+  const given = said
     .slice(at + 1)
     .filter(each => each.from === 'tool')
     .map(each => each.text)
+  const reading = readOn(said.at(-1))
+  if (reading !== undefined) return calling(model, `call-${String(given.length)}`, 'Tools', reading)
+  answers = given.filter(each => !PENDING.test(each))
   const step = STEPS[answers.length]
   if (step === undefined) return saying(model, '改好了。README 里还有一处指着旧名字，没有动。')
-  return calling(model, `call-${String(answers.length)}`, step[0], step[1])
+  return calling(model, `call-${String(given.length)}`, step[0], step[1])
 }
 
 let stand: Awaited<ReturnType<typeof pageStand>>
@@ -82,7 +88,7 @@ test.afterAll(async () => {
   rmSync(join(shop, '..'), { recursive: true, force: true })
 })
 
-test('让它给一篇笔记改名：它先读 Skill、先查再动手，不出卡片；右边开着的那一篇跟到新名字，链接是通的', async () => {
+test('让它给一篇笔记改名：它先查再动手，不出卡片；右边开着的那一篇跟到新名字，链接是通的', async () => {
   const { page, context } = await stand.signedIn('renaming')
   const { clients, tenant } = await stand.clientsOf(context)
   const registered = await clients.workspace.register({ tenant, operation: 'shop', address: shop })
@@ -110,16 +116,15 @@ test('让它给一篇笔记改名：它先读 Skill、先查再动手，不出�
   await expect(shown.getByText(`docs/${OLD}.md`, { exact: true })).toBeVisible()
   await expect(backs.getByRole('button')).toHaveCount(2)
 
-  await test.step('发一句，它先读 Skill、先查谁链过来，没有卡片', async () => {
+  await test.step('发一句，它先查谁链过来，没有卡片', async () => {
     await say(page, `「${OLD}」改名叫「${NEW}」。`)
     await expect(page.locator('.omne-message[data-role=assistant]').last()).toContainText(
       '改好了',
       { timeout: 90_000 },
     )
-    expect(answers[0]).toContain('Working in an Obsidian vault')
-    expect(answers[1]).toContain(`2 notes link to docs/${OLD}.md. Every one of the 3 notes`)
-    expect(answers[4]).toContain('and no link to that name. Every one of the 3 notes')
-    expect(answers[4]).toContain(encodeURIComponent(OLD))
+    expect(answers[0]).toContain(`2 notes link to docs/${OLD}.md. Every one of the 3 notes`)
+    expect(answers[3]).toContain('and no link to that name. Every one of the 3 notes')
+    expect(answers[3]).toContain(encodeURIComponent(OLD))
     await expect(page.getByRole('button', { name: /放行|允许/u })).toHaveCount(0)
   })
 
