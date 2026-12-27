@@ -157,7 +157,7 @@ test('obsidian-vault：点一次就装上，一篇篇笔记看得到、点得过
     await expect(docs).toContainText(`像一个 ${TITLE}`)
     await expect(side(page).getByText('像一个')).toHaveCount(1)
     await docs.getByRole('button', { name: '按知识库看', exact: true }).click()
-    await expect(title).toBeVisible({ timeout: 30_000 })
+    await expect(title).toHaveAttribute('data-in-effect', 'true', { timeout: 30_000 })
   })
 
   let letGo = (): void => undefined

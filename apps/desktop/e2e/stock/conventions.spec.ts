@@ -73,7 +73,7 @@ test('一个目录像某种约定：点一次就装上、记下、换成它的�
 
   await test.step('点一次：行上变成标题，文件里只多一条', async () => {
     await docs.getByRole('button', { name: '按菜谱看', exact: true }).click()
-    await expect(title).toBeVisible({ timeout: 30_000 })
+    await expect(title).toHaveAttribute('data-in-effect', 'true', { timeout: 30_000 })
     await expect(docs).not.toContainText('像一个')
     expect(readFileSync(join(shop, SHARED), 'utf8')).toBe(
       FILES[SHARED].replace(
