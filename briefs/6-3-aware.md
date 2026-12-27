@@ -13,7 +13,9 @@
 - 规格：`packages/workspace/docs/specs/contents-and-conventions.md`「告诉 agent」；`packages/assets/docs/specs/experimental-settings.md`。
 - 块里的话用 6.2 熵探测的定稿，没有定稿的句子不写。
 
-- 登记法不用换（做 #2766 的会话 2026-12-27 答复，当时代码还没落，字段名以合入为准）：照 `workspace-before-step` 那几项走 `independentSettingsPlugin(...)`，实验面是声明 `presentation` 之下可选的一栏，三栏是后果、负责人、复核版本；值照旧用 `valuesOf` 读，读不出按缺省。agent 写答被拒、设置页「实验功能」那一组都按这一栏认，不用另接。`panqiwei/workspace-aware` 上那项普通设置加上这一栏就是。
+- 登记法（做 #2766 的会话 2026-12-27 两次答复，第二次更正了第一次）：照 `independentSettingsPlugin(...)` 登记，实验面是声明 `presentation` 之下可选的一栏，三栏是后果、负责人、复核版本；agent 写答被拒、设置页「实验功能」一组都按这一栏认。
+- **用全新的一份声明**（自己的 `definitionId`），不往 `workspace-before-step` 那几份已有的里加项或改字：`rows/governance/independent-settings.ts` 的 `provisionOne` 拿整份声明的摘要比，展示文字也算；租户存过旧声明的，改一个字那一组就答 `unavailable`。#2766 在处理这一处，没有定论之前照此做。
+- 也因为这样，这一项的文字要一次写定再合入：合进主线之后再改字，同样会踩上。`panqiwei/workspace-aware` 上那份普通设置若是并在别的声明里，拆成单独一份。
 
 ## 做完的样子
 1. 设置页「实验功能」里有这一项，写着后果（每一步多占多少字、可能更慢更贵、量到过什么好处）、谁负责、哪个版本复核。
