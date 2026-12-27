@@ -229,13 +229,14 @@ function standingOf(
     case 'going':
       return standing
     case 'entangled': {
-      const { toward, places, moved, sorting, with: by } = standing
+      const { toward, places, moved, isUnseen, sorting, with: by } = standing
       return {
         kind: 'entangled',
         toward,
         with: whoseOf(by),
         places: places.map(({ path, lines: at }) => ({ path, lines: [...at] })),
         moved: filesOf(moved),
+        ...(isUnseen === true && { isUnseen }),
         sorting: sortingOf(sorting, lines),
       }
     }

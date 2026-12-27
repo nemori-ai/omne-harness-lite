@@ -53,6 +53,7 @@ function world(steps: Partial<Record<InstanceId, LandingStep[]>>, tidy = { owed:
       forget: async () => ({ nextMs: state.nextMs }),
       figuresOf: async () => null,
       words: async () => state.words,
+      wordGoing: async () => true,
       wordTaken: async telling => {
         seen.taken.push(telling)
         state.words = state.words.filter(word => word.telling !== telling)

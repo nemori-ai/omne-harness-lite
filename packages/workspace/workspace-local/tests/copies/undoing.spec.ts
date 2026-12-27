@@ -222,6 +222,14 @@ describe('one that later changes hang together with', () => {
     return first
   }
 
+  const tellTo = async (of: string) => {
+    const owed = await here.store.tellingsOwed(1)
+    if (owed.kind !== 'read') throw new Error(owed.kind)
+    const { telling } = owed.value[0]!
+    await here.store.onCopies('word-going', { telling, line: line(of) })
+    await here.store.onCopies('word-taken', { telling, taken: { kind: 'told', line: line(of) } })
+  }
+
   it('is not taken out: the source keeps every byte, and it is told what hangs together, and with whom', async () => {
     const id = await entangled()
     const before = await filesOf(root)
@@ -259,9 +267,58 @@ describe('one that later changes hang together with', () => {
     })
     const again = { operation: op('hand'), landing: id, line: line('third') }
     expect(await of.sortOut(ALICE, again)).toEqual({ kind: 'accepted' })
+    expect(await of.sorted(ALICE, line('third'), said)).toBe('nothing')
+    await tellTo('third')
     await put(root, { 'src/cart.ts': withLine(5, 'coupon') })
     expect(await of.sorted(ALICE, line('third'), said)).toBe('noted')
+    expect(await standingOf(id)).toMatchObject({ sorting: { kind: 'not-sorted', line: 'third' } })
+    await put(root, { 'src/fee.ts': null })
+    expect(await of.sorted(ALICE, line('third'), said)).toBe('noted')
     expect(await standingOf(id)).toMatchObject({ sorting: { kind: 'sorted', line: 'third' } })
+  })
+
+  it('is not told as taken out where only a person went on in the same file', async () => {
+    const id = await entangled()
+    await moved(id)
+    await tellTo('fee')
+    await put(root, { 'src/cart.ts': `${withLine(5, 'fee and coupon')}a person went on\n` })
+    await here.service.landed.sorted(ALICE, line('fee'), { landed: null, said: 'I could not' })
+    expect(await standingOf(id)).toMatchObject({
+      sorting: { kind: 'not-sorted', reason: 'I could not' },
+    })
+    expect(await move(id)).toBe('accepted')
+  })
+
+  it('once taken out by hand it can be called out, and brought in again with all it had', async () => {
+    const id = await entangled()
+    await moved(id)
+    await tellTo('fee')
+    await put(root, { 'src/cart.ts': withLine(5, 'coupon'), 'src/fee.ts': null })
+    await here.service.landed.sorted(ALICE, line('fee'), { landed: null, said: '' })
+    await moved(id)
+    expect(await standingOf(id)).toMatchObject({ kind: 'out' })
+    await put(root, { 'src/cart.ts': CART })
+    await moved(id, 'in')
+    expect(await standingOf(id)).toMatchObject({ kind: 'in' })
+    expect(await filesOf(root)).toMatchObject({
+      'src/cart.ts': withLine(5, 'fee'),
+      'src/fee.ts': 'fee\n',
+    })
+  })
+
+  it('stays with whom a person named, though the word of before is settled only then', async () => {
+    const id = await entangled()
+    await moved(id)
+    const first = await here.store.tellingsOwed(1)
+    if (first.kind !== 'read') throw new Error(first.kind)
+    const { landed: of } = here.service
+    await of.sortOut(ALICE, { operation: op('to-bee'), landing: id, line: line('bee') })
+    await here.store.onCopies('word-taken', {
+      telling: first.value[0]!.telling,
+      taken: { kind: 'nobody' },
+    })
+    expect(await standingOf(id)).toMatchObject({ sorting: { kind: 'asked', line: 'bee' } })
+    expect(await words()).toEqual([['entangled', 'bee']])
   })
 
   it('met midway: what is out by then has a record of its own, and the rest is for somebody to take out by hand', async () => {
@@ -291,6 +348,39 @@ it('that a source cannot be written is told, and nothing of it is out', async ()
     couldNot: { toward: 'out', why: { kind: 'source-gone' } },
   })
   expect(await words()).toEqual([])
+})
+
+it('that half of it is out, and nobody can read how far, is told as that, and an agent is to look', async () => {
+  await put(fee.directory, { 'src/a.ts': 'a\n', 'src/b.ts': 'b\n', 'src/c.ts': 'c\n' })
+  const id = await landed('fee')
+  expect(await move(id)).toBe('accepted')
+  let writes = 0
+  const { contents } = here.deps
+  const away = here.landings({
+    contents: {
+      ...contents,
+      write: async (...given) => {
+        writes += 1
+        if (writes === 2) await rename(root, `${root}.away`)
+        return writes < 2
+          ? contents.write(...given)
+          : { kind: 'unavailable', diagnostic: 'the disk went away' }
+      },
+    },
+  })
+  for (let step = 0; step < 12; step += 1) {
+    const { kind } = await away.step(at.instance)
+    if (kind === 'idle') break
+    if (kind === 'hindered') here.clock.now += TERMS.awayMs
+  }
+  await rename(`${root}.away`, root)
+  expect(await standingOf(id)).toMatchObject({
+    kind: 'entangled',
+    isUnseen: true,
+    moved: { count: 3 },
+    why: { kind: 'source-gone' },
+  })
+  expect(await words()).toEqual([['entangled', 'fee']])
 })
 
 describe('whatever stops it midway, whoever takes over takes all of it out, and nobody loses a word', () => {

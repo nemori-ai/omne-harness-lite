@@ -40,9 +40,10 @@ export type CopyScripts = Readonly<{
   'end-landing': [landing.EndLandingCommand, landing.EndLandingResult]
   'ask-to-undo': [undoing.AskToUndoCommand, undoing.AskToUndoResult]
   'end-undoing': [undoing.EndUndoingCommand, undoing.EndUndoingResult]
-  sorting: [undoing.SortingCommand, ReturnType<typeof undoing.noteSorting>]
+  'sorted-out': [undoing.SortedOutCommand, ReturnType<typeof undoing.noteSortedOut>]
   'let-go': [copies.LetGoCommand, landing.Acted]
   'sort-out': [undoing.SortOutCommand, undoing.SortOutResult]
+  'word-going': [undoing.WordGoingCommand, ReturnType<typeof undoing.wordGoing>]
   'word-taken': [undoing.WordTakenCommand, landing.Acted]
 }>
 export type CopyScriptName = keyof CopyScripts

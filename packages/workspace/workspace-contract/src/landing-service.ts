@@ -44,6 +44,8 @@ export interface CopyUpkeep extends CopyLandings {
   forget(): Promise<Readonly<{ nextMs: number | null }>>
   /** Word that no session was told of yet. */
   words(limit: number): Promise<readonly LandingWord[]>
+  /** Asked before a line is told: false, if another word took its place by then. */
+  wordGoing(telling: string, line: LineOfWork): Promise<boolean>
   wordTaken(telling: string, taken: WordTaken): Promise<void>
   figuresOf(copy: InstanceId, landing: LandingId | null): Promise<LandingFigures | null>
 }

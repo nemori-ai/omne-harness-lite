@@ -225,7 +225,12 @@ export const workspaceCopiesRow = defineRow({
             if (figures !== null)
               tellLandingEnded(ctx.get(telemetryKey, false), INSTANCE, end, figures)
           },
-          tell: createWordSide({ lines, dispatched: dispatchedIn(ctx, reading), say: side.say }),
+          tell: createWordSide({
+            lines,
+            dispatched: dispatchedIn(ctx, reading),
+            mayTell: upkeep.wordGoing,
+            say: side.say,
+          }),
           warn,
           retryMs: RETRY_MS,
           retryCapMs: RETRY_CAP_MS,

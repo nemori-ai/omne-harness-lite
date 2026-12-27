@@ -26,7 +26,14 @@ import {
   takenIn,
   wantCheck,
 } from './landing.ts'
-import { askForUndoing, endOfUndoing, noteSorting, sortOut, wordTaken } from './undoing.ts'
+import {
+  askForUndoing,
+  endOfUndoing,
+  noteSortedOut,
+  sortOut,
+  wordGoing,
+  wordTaken,
+} from './undoing.ts'
 
 export const COPY_SCRIPTS: {
   readonly [N in CopyScriptName]: (
@@ -60,8 +67,9 @@ export const COPY_SCRIPTS: {
   'end-landing': endOfLanding,
   'ask-to-undo': askForUndoing,
   'end-undoing': endOfUndoing,
-  sorting: noteSorting,
+  'sorted-out': noteSortedOut,
   'let-go': letGo,
   'sort-out': sortOut,
+  'word-going': wordGoing,
   'word-taken': wordTaken,
 }

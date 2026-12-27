@@ -13,6 +13,8 @@ export type WordSidePorts = Readonly<{
   lines: Pick<WorkPort, 'standing'>
   /** The latest dispatch of that work; null: nobody dispatched it. */
   dispatched(tenant: TenantId, line: LineOfWork): Promise<DispatchedAs | null | 'unavailable'>
+  /** Asked just before a line is told of what is to be taken out by hand: false, if another was named by then. */
+  mayTell(telling: string, line: LineOfWork): Promise<boolean>
   /** One input of the session for each request, whoever asks again; null: it cannot be told now. */
   say(
     at: Readonly<{ tenant: TenantId; session: SessionId }>,
@@ -50,6 +52,7 @@ export const createWordSide = (ports: WordSidePorts) => {
     if (at.kind === 'none') return NOBODY
     if (at.kind !== 'work') return null
     if (at.stands === 'archived' || at.stands === 'frozen') return NOBODY
+    if (!(await ports.mayTell(word.telling, line))) return NOBODY
     const said = await ports.say({ tenant, session }, `word/${word.telling}`, wordText(word))
     return said === null ? null : { kind: 'told', line }
   }

@@ -226,15 +226,21 @@ export function wordText({ landing, what, askedBy }: LandingWord): string {
   return `${TAKEN_OUT_HEAD}${name} is to be ${wanted} ${at}, and that cannot be done by itself: ${tangleText(standing)} ${WHERE} If it cannot be done, say why when you end the round.`
 }
 
-function tangleText({ toward, places, moved, why, with: by }: Entangled): string {
+const movedText = ({ moved, isUnseen }: Entangled): string => {
+  if (moved.count === 0) return 'Nothing of it is done yet.'
+  return isUnseen === true
+    ? `The source could not be read when it stopped, so look which of these are done: ${filesText(moved)}.`
+    : `Done already: ${filesText(moved)}.`
+}
+
+function tangleText(standing: Entangled): string {
+  const { toward, places, why, with: by } = standing
   const reason =
     why === null
       ? `${namesText(by)} hangs together with it at ${placesText(places)}`
       : stopText(why)
-  const done =
-    moved.count === 0 ? 'Nothing of it is done yet.' : `Done already: ${filesText(moved)}.`
   const act = toward === 'out' ? 'Take out' : 'Bring in'
-  return `${reason}. ${done} ${act} by hand what it brought there, and leave what others did.`
+  return `${reason}. ${movedText(standing)} ${act} by hand what it brought there, and leave what others did.`
 }
 
 export const byText = (by: Clash['with']): string =>

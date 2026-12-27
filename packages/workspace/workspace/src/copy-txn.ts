@@ -4,7 +4,6 @@ import type {
   EntangledAt,
   CopyInTheWay,
   CopyMark,
-  Sorting,
   Toward,
   CheckpointId,
   ClashMet,
@@ -13,6 +12,7 @@ import type {
   CopyWhy,
   DirectoryKind,
   FilesNamed,
+  Handing,
   InstanceId,
   LandedChecked,
   LandedThere,
@@ -174,8 +174,10 @@ export type Tangle = Readonly<{
   why: LandingStop | null
   moved: FilesNamed
   seen: CheckpointId | null
-  sorting: Sorting
-}>
+  /** Nobody could see how much of `moved` is through. */
+  isUnseen?: true
+}> &
+  Handing
 /** What a landing worked out is held in the store of the checkpoints until whoever does the landings has let go of it. */
 export type LandingOver = Readonly<{ landing: LandingId; workspace: string }>
 

@@ -131,6 +131,10 @@ export function createUpkeep(
       return words
     },
 
+    async wordGoing(telling, line) {
+      return committed(await store.onCopies('word-going', { telling, line })).kind === 'going'
+    },
+
     wordTaken: settle,
 
     async figuresOf(copy, landing) {

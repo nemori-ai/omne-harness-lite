@@ -45,6 +45,8 @@ export type LandingStanding =
       places: readonly EntangledAt[]
       why: LandingStop | null
       moved: FilesNamed
+      /** Nobody could see how much of `moved` is through. */
+      isUnseen?: true
       sorting: Sorting
     }>
 

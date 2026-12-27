@@ -20,7 +20,7 @@ import type {
 } from '@omne-harness/workspace-contract'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 import { count, select, text, type SqlPort } from './sql-port.ts'
-import { SORTING, SORTING_LINE } from './schema.ts'
+import { SORTING_LINE, SORTING_NOW } from './schema.ts'
 
 type Row = QueryRows['rows'][number]
 
@@ -280,11 +280,9 @@ export const copyReads = {
     }
   },
   'landings-sorted': (port: SqlPort, tenant: string, line: string): LandingRecord[] =>
-    select(
-      port,
-      `SELECT record FROM ws_landings WHERE ${SORTING_LINE} = ? AND ${SORTING} = 'asked'`,
-      [line],
-    )
+    select(port, `SELECT record FROM ws_landings WHERE ${SORTING_LINE} = ? AND ${SORTING_NOW}`, [
+      line,
+    ])
       .map(row => JSON.parse(text(row[0])) as LandingRecord)
       .filter(record => record.tenant === tenant),
   'tellings-owed': (port: SqlPort, limit: string): OwedTelling[] =>

@@ -42,9 +42,10 @@ function side(
     dispatched?: DispatchedAs | null | 'unavailable'
     stands?: WorkStands | 'none' | 'unavailable'
     isAway?: boolean
+    mayTell?: boolean
   }> = {},
 ) {
-  const { dispatched = null, stands = 'quiet', isAway = false } = options
+  const { dispatched = null, stands = 'quiet', isAway = false, mayTell = true } = options
   const said: { session: string; request: string; text: string }[] = []
   const tell = createWordSide({
     lines: {
@@ -54,6 +55,7 @@ function side(
           : { kind: 'work', stands, work: {} as never },
     },
     dispatched: async () => dispatched,
+    mayTell: async () => mayTell,
     async say({ session }, request, text) {
       if (isAway) return null
       said.push({ session, request, text })
@@ -97,6 +99,12 @@ it('does not wake the one who asked for it, who has the answer, and tells the on
   expect(asked.said).toEqual([])
   const chosen = side({ dispatched: PARENT })
   expect(await chosen.tell(word({ to: line('third') }))).toEqual({ kind: 'told', line: 'third' })
+})
+
+it('says nothing once another was named, though the word was read before', async () => {
+  const late = side({ mayTell: false })
+  expect(await late.tell(word({ what: 'entangled' }))).toEqual({ kind: 'nobody' })
+  expect(late.said).toEqual([])
 })
 
 it('tells of a landing that stopped half done only where the end of the dispatch did not tell it', async () => {

@@ -3,24 +3,20 @@ import {
   askToUndo,
   decide,
   endUndoing,
+  mayMoveAgain,
+  onHanding,
   standingOf,
   type FilesNamed,
+  type Handing,
+  type HandingAct,
   type InstanceId,
   type LandingId,
   type LandingStop,
   type LineOfWork,
   type OperationId,
-  type Sorting,
   type WordTaken,
 } from '@omne-harness/workspace-contract'
-import type {
-  LandingRecord,
-  OwedTelling,
-  SourceStanding,
-  Tangle,
-  UndoAsk,
-  WorkInHand,
-} from '../copy-txn.ts'
+import type { LandingRecord, SourceStanding, Tangle, UndoAsk, WorkInHand } from '../copy-txn.ts'
 import type { WorkspaceTxn } from '../txn.ts'
 import { putStandingOf, standingAt } from './landing-standing.ts'
 
@@ -50,10 +46,6 @@ const said = (kind: AskToUndoResult['kind']): AskToUndoResult => ({ kind })
 const digestOf = ({ root, toward }: Pick<AskToUndoCommand, 'root' | 'toward'>) =>
   `${toward} ${root}`
 
-/** One that is entangled is an agent's to take out by hand. Tried again it is only where nobody is at it, and nothing of it is out. */
-const isClosed = ({ sorting, moved }: Tangle): boolean =>
-  sorting.kind === 'asked' || sorting.kind === 'sorted' || moved.count > 0
-
 export function askForUndoing(txn: WorkspaceTxn, command: AskToUndoCommand): AskToUndoResult {
   const { tenant, operation, root, toward, atMs } = command
   const answered = txn.operation(tenant, operation)
@@ -69,7 +61,9 @@ export function askForUndoing(txn: WorkspaceTxn, command: AskToUndoCommand): Ask
   const standing = standingAt(txn, landed.source)
   const asked = standing.undoings.find(ask => ask.root === root)
   if (asked !== undefined) return said(asked.operation === operation ? 'accepted' : 'going')
-  if (landed.tangle !== null && isClosed(landed.tangle)) return said('entangled')
+  const { tangle } = landed
+  if (tangle !== null && !mayMoveAgain(tangle.sorting, tangle.moved.count > 0))
+    return said('entangled')
   if ((toward === 'out') === (landed.now?.isOut === true)) return said('no-change')
   const latest = txn.landing(landed.now?.by ?? root)
   if (latest === null || latest.isLetGo === true || latest.keptUntilMs <= atMs)
@@ -180,11 +174,13 @@ export function endOfUndoing(
   const isMoved = end.kind === 'moved'
   const root = txn.landing(ask.root)
   const { toward } = ask
+  const telling = `${ask.landing}:${isMoved ? WHAT[toward] : 'entangled'}`
   if (root !== null) {
     const isPartly = !isMoved && files.count > 0
     const kept = recordOf(txn, ask, root, work, { isPartly, files, atMs })
     if (isMoved || isPartly) txn.insertLanding(kept)
     const isTangled = end.kind === 'entangled' || isPartly
+    const isHeard = root.line !== null && root.tenant === ask.tenant
     const tangle: Tangle | null = isTangled
       ? {
           toward,
@@ -195,7 +191,9 @@ export function endOfUndoing(
           why: end.kind === 'stopped' ? end.stop : null,
           moved: kept.files,
           seen: end.kind === 'entangled' ? end.seen : (work?.into ?? null),
+          ...(work?.isUnseen === true && { isUnseen: true as const }),
           sorting: { kind: 'nobody' },
+          word: isHeard ? { id: telling, isGoing: false } : null,
         }
       : null
     const { keptUntilMs } = kept
@@ -213,20 +211,21 @@ export function endOfUndoing(
       tangle: isMoved || isTangled ? tangle : root.tangle,
       couldNot: end.kind === 'stopped' && !isTangled ? { toward, atMs, why: end.stop } : null,
     })
-    const isOfAnother = root.tenant !== ask.tenant
-    if ((isMoved || isTangled) && root.line !== null && !isOfAnother) {
-      const telling: OwedTelling = {
-        telling: `${ask.landing}:${isMoved ? WHAT[toward] : 'entangled'}`,
+    const isOver = isMoved || isTangled
+    // The word of a try before this one is of what is no more.
+    if (isOver && root.tangle?.word != null) txn.endTelling(root.tangle.word.id)
+    if (isOver && isHeard) {
+      txn.insertTelling({
+        telling,
         source,
         landing: root.landing,
         tenant: root.tenant,
-        line: root.line,
+        line: root.line!,
         askedBy: ask.by,
         to: null,
         what: isMoved ? WHAT[toward] : 'entangled',
         sinceMs: atMs,
-      }
-      txn.insertTelling(telling)
+      })
     }
   }
   txn.endWork(source)
@@ -241,16 +240,24 @@ export function endOfUndoing(
   return { kind: 'ended' }
 }
 
-export type SortingCommand = Readonly<{ landing: LandingId; sorting: Tangle['sorting'] }>
+function handed(txn: WorkspaceTxn, record: LandingRecord | null, by: HandingAct): Handing | null {
+  if (record === null || record.tangle === null) return null
+  const { sorting, word = null } = record.tangle
+  const next = onHanding({ sorting, word }, by)
+  if (next !== null) txn.updateLanding({ ...record, tangle: { ...record.tangle, ...next } })
+  return next
+}
 
-export function noteSorting(
+export type SortedOutCommand = Readonly<{ landing: LandingId }> &
+  Omit<Extract<HandingAct, { act: 'round-ended' }>, 'act'>
+
+/** Of whoever is at it a round ended: what is in the source still is for whoever asks this to say. */
+export function noteSortedOut(
   txn: WorkspaceTxn,
-  { landing, sorting }: SortingCommand,
-): Readonly<{ kind: 'noted' | 'not-entangled' }> {
-  const record = txn.landing(landing)
-  if (record === null || record.tangle === null) return { kind: 'not-entangled' }
-  txn.updateLanding({ ...record, tangle: { ...record.tangle, sorting } })
-  return { kind: 'noted' }
+  { landing, ...ended }: SortedOutCommand,
+): Readonly<{ kind: 'noted' | 'not-theirs' }> {
+  const next = handed(txn, txn.landing(landing), { act: 'round-ended', ...ended })
+  return { kind: next === null ? 'not-theirs' : 'noted' }
 }
 
 export type SortOutCommand = Readonly<{
@@ -272,13 +279,15 @@ export function sortOut(
   const answered = txn.operation(tenant, operation)
   if (answered !== null) return { kind: answered.digest === digest ? 'accepted' : 'conflict' }
   const record = txn.landing(landing)
-  const sorting = record?.tangle?.sorting
-  if (record === null || sorting === undefined || sorting.kind === 'sorted')
+  const tangle = record?.tangle ?? null
+  if (record === null || tangle === null || tangle.sorting.kind === 'sorted')
     return { kind: 'not-entangled' }
-  if (sorting.kind === 'asked' && sorting.line === line) return { kind: 'no-change' }
-  noteSorting(txn, { landing, sorting: { kind: 'asked', line } })
+  const telling = `${landing}:sort-out:${operation}`
+  if (handed(txn, record, { act: 'given', line, word: telling }) === null)
+    return { kind: 'no-change' }
+  if (tangle.word != null) txn.endTelling(tangle.word.id)
   txn.insertTelling({
-    telling: `${landing}:sort-out:${operation}`,
+    telling,
     source: record.source,
     landing,
     tenant,
@@ -292,9 +301,23 @@ export function sortOut(
   return { kind: 'accepted' }
 }
 
+export type WordGoingCommand = Readonly<{ telling: string; line: LineOfWork }>
+
+/** On record before the line hears it, so that whoever names another afterwards knows of this one. */
+export function wordGoing(
+  txn: WorkspaceTxn,
+  { telling, line }: WordGoingCommand,
+): Readonly<{ kind: 'going' | 'superseded' }> {
+  const owed = txn.telling(telling)
+  if (owed === null) return { kind: 'superseded' }
+  if (owed.what !== 'entangled') return { kind: 'going' }
+  const next = handed(txn, txn.landing(owed.landing), { act: 'going', line, word: telling })
+  return { kind: next === null ? 'superseded' : 'going' }
+}
+
 export type WordTakenCommand = Readonly<{ telling: string; taken: WordTaken }>
 
-/** Settled once. Whoever was told of what hangs together with later changes is at it from then on. */
+/** Settled once. */
 export function wordTaken(
   txn: WorkspaceTxn,
   { telling, taken }: WordTakenCommand,
@@ -302,10 +325,7 @@ export function wordTaken(
   const owed = txn.telling(telling)
   if (owed === null) return { kind: 'acted' }
   txn.endTelling(telling)
-  if (owed.what === 'entangled') {
-    const sorting: Sorting =
-      taken.kind === 'told' ? { kind: 'asked', line: taken.line } : { kind: 'nobody' }
-    noteSorting(txn, { landing: owed.landing, sorting })
-  }
+  if (owed.what === 'entangled')
+    handed(txn, txn.landing(owed.landing), { act: 'settled', taken, word: telling })
   return { kind: 'acted' }
 }

@@ -53,8 +53,9 @@ async function standingTold(
       waitsFor: await waitsFor(store, source, tenant),
     }
   if (tangle !== null) {
-    const { toward, places, why, moved, sorting, with: others } = tangle
-    return { kind: 'entangled', toward, with: others, places, why, moved, sorting }
+    const { toward, places, why, moved, sorting, isUnseen, with: others } = tangle
+    const unseen = isUnseen === true ? { isUnseen } : {}
+    return { kind: 'entangled', toward, with: others, places, why, moved, ...unseen, sorting }
   }
   const kept = latest?.keptUntilMs ?? record.keptUntilMs
   const isKept = kept > now() && (latest !== null || isLetGo !== true)

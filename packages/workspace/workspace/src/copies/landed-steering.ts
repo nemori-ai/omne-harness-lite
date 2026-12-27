@@ -1,11 +1,12 @@
 import {
   landingId,
   type LandingId,
-  type Sorting,
   type Toward,
   type WorkspaceLanded,
 } from '@omne-harness/workspace-contract'
 import type { LandingRecord } from '../copy-txn.ts'
+import { roundsToTake } from '../landing/taken-out.ts'
+import { leftOf } from '../landing/what-is-left.ts'
 import { digestOf, NOT_PERMITTED, tenantText, unavailable } from '../gate.ts'
 import { lineOf, type CopiesDependencies } from './dependencies.ts'
 import { answering, isAnswer, type LandedAsking } from './landed-asking.ts'
@@ -14,27 +15,25 @@ import { committed, Hindered, kept, readIn } from './trouble.ts'
 
 const SAID_LENGTH = 500
 
-/** Whether anything was done since where it was to be taken out by hand. That what was done is right is for nobody here to say. */
-async function wasChanged(
-  { copies }: Pick<CopiesDependencies<unknown>, 'copies'>,
+/** Whether any of what is to be taken out by hand is in the source still. That what was done is right is for nobody here to say. */
+async function isLeft(
+  { store, copies }: Pick<CopiesDependencies<unknown>, 'store' | 'copies'>,
   places: Places,
   tenant: string,
-  { workspace, source, landing, tangle, files }: LandingRecord,
-) {
-  if (tangle === null || tangle.seen === null) return false
+  record: LandingRecord,
+): Promise<boolean> {
+  const { workspace, source, landing, tangle } = record
+  if (tangle === null) return false
   const found = await places.find(tenant, workspace, source)
   if (found.kind !== 'place') throw new Hindered('now', found.kind)
   const { root, as } = found.place
   const checkpoints = copies.checkpointsOf(workspace)
-  const asked = { directory: root.root, as, line: lineOf.landed(landing), beside: tangle.seen }
+  const line = lineOf.landed(landing)
+  const asked = { directory: root.root, as, line, ...(tangle.seen && { beside: tangle.seen }) }
   const { checkpoint } = kept(await checkpoints.record(asked))
-  const { changes } = kept(await checkpoints.compare(tangle.seen, checkpoint))
-  const paths = new Set(
-    tangle.places.length > 0 ? tangle.places.map(({ path }) => path) : files.first,
-  )
-  return changes.some(
-    change => paths.has(change.path) || (change.kind === 'renamed' && paths.has(change.from)),
-  )
+  const latest = record.now === null ? record : readIn(await store.landing(record.now.by))
+  const rounds = roundsToTake(record, latest ?? record, tangle.toward)
+  return (await leftOf({ checkpoints, line }, rounds, checkpoint, tangle.seen)).length > 0
 }
 
 const moveDigest = (landing: LandingId, toward: Toward) => `${toward} ${landing}`
@@ -117,12 +116,15 @@ export function createLandedSteering<P>(
       const done = await answering(async () => {
         let noted = 0
         for (const record of readIn(await store.landingsSorted(tenant, line))) {
-          const isDone = await wasChanged(deps, places, tenant, record)
-          const sorting: Sorting = isDone
-            ? { kind: 'sorted', line, atMs: now(), landing: landed }
-            : { kind: 'not-sorted', line, reason: said.slice(0, SAID_LENGTH) }
-          committed(await store.onCopies('sorting', { landing: record.landing, sorting }))
-          noted += 1
+          const answer = await store.onCopies('sorted-out', {
+            landing: record.landing,
+            line,
+            isLeft: await isLeft(deps, places, tenant, record),
+            by: landed,
+            said: said.slice(0, SAID_LENGTH),
+            atMs: now(),
+          })
+          if (committed(answer).kind === 'noted') noted += 1
         }
         return noted
       })

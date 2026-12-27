@@ -30,6 +30,7 @@ export {
   type LodgingAct,
   type LodgingDecision,
 } from './copy-lodging.ts'
+export { mayMoveAgain, onHanding, type Handing, type HandingAct } from './handing.ts'
 export * from './reasons.ts'
 export type * from './copy-ports.ts'
 export type * from './copy-service.ts'
