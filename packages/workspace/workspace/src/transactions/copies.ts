@@ -217,15 +217,16 @@ export function takeInEarly(txn: WorkspaceTxn, command: TakeInCommand): TakeInRe
   return { kind: 'begun' }
 }
 
-export type RoundBeginsCommand = Readonly<{ copy: InstanceId; run: string }>
+export type RoundBeginsCommand = Readonly<{ copy: InstanceId; run: string; atMs: number }>
 
 export function roundBegins(
   txn: WorkspaceTxn,
-  { copy, run }: RoundBeginsCommand,
+  { copy, run, atMs }: RoundBeginsCommand,
 ): Readonly<{ kind: 'changed' | 'stale' }> {
   const record = txn.copy(copy)
   if (record === null || record.state.kind === 'closed') return { kind: 'stale' }
-  txn.updateCopy({ ...record, more: { ...record.more, run } })
+  // Whoever is about to close it looked before this round began, and finds that it changed.
+  txn.updateCopy({ ...record, changedAtMs: atMs, more: { ...record.more, run } })
   return { kind: 'changed' }
 }
 

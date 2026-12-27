@@ -14,9 +14,11 @@ const plus = (files: Files, more: Files): Files =>
   [...new Set([...files, ...more])].toSorted().join('')
 
 type Directory = Readonly<{ id: number; files: Files }>
-type Doing = 'take it away' | 'bring it back'
+/** `close it`: it is done with, as far as one can see who looks at whether anybody works in it. */
+type Doing = 'take it away' | 'bring it back' | 'close it'
 type Step =
   | 'look'
+  | 'close'
   | 'record'
   | 'settle'
   | 'take'
@@ -46,6 +48,9 @@ export type World = Readonly<{
   source: Files
   copy: CopyState
   changed: number
+  /** A round goes on in it. */
+  isInUse: boolean
+  rounds: number
   last: Files | null
   lodging: Lodging
   place: Directory | null
@@ -64,6 +69,8 @@ export const START: World = {
   source: 'u',
   copy: { kind: 'open' },
   changed: 0,
+  isInUse: false,
+  rounds: 0,
   last: null,
   lodging: { kind: 'whole' },
   place: { id: 1, files: 'u' },
@@ -84,6 +91,10 @@ export type Plan = Readonly<{
   /** How often somebody sets about it, in either way. */
   begins: number
   stops: number
+  /** Its time is over once anybody waited. */
+  expires?: true
+  /** How many rounds begin in it. */
+  rounds?: number
   /** One that lays it out may stand still for longer than anybody waits for it. Then a directory may be left that nobody takes away, and nothing else. */
   outlasts?: true
   /** What it had last is recorded from the directory however much of that is there. */
@@ -96,15 +107,20 @@ export type Plan = Readonly<{
   takesWhateverIsThere?: true
   /** One that is slow says that it is gone for a later one. */
   slowOneEnds?: true
+  /** That a round began in it is not on record. */
+  beginsUnseen?: true
   /** What was read may be old by the time it is acted on, and nobody asks. */
   neverMindsMeanwhile?: true
 }>
 
-const FACTS = { hasChanges: false, hasMarkers: false, keepMs: 100 * LAID_WITHIN_MS }
 const breaks = (world: World, what: string): World =>
   world.broken === '' ? { ...world, broken: what } : world
 
 export function lodgingModel(plan: Plan) {
+  const keepMs = plan.expires === true ? LAID_WITHIN_MS : 100 * LAID_WITHIN_MS
+  const FACTS = { hasChanges: false, hasMarkers: false, keepMs }
+  const mayComeBack = ({ copy, now: nowMs }: World): boolean =>
+    onCopy(copy, 'bring-back', { ...FACTS, nowMs }).kind === 'do'
   const act = (world: World, by: LodgingAct): World | null => {
     const decision = onLodging(world.lodging, by)
     return decision.kind === 'do' ? { ...world, lodging: decision.next } : null
@@ -161,8 +177,16 @@ export function lodgingModel(plan: Plan) {
     }
   }
 
+  /** A person says so, whoever works in it: its round is of no copy any more. */
+  function discard(world: World): World {
+    const next = close(world)
+    return next === world ? world : { ...next, isInUse: false }
+  }
+
   function begin(world: World, name: WorkerName, doing: Doing): World {
-    if (world.workers[name] !== null || world.copy.kind !== 'closed') return world
+    if (world.workers[name] !== null) return world
+    if (world.copy.kind !== (doing === 'close it' ? 'open' : 'closed')) return world
+    if (doing === 'close it' && world.closes >= plan.closes) return world
     if (world.begun >= plan.begins || (name === 'y' && world.workers.x === null)) return world
     return put({ ...world, begun: world.begun + 1 }, name, {
       doing,
@@ -248,7 +272,7 @@ export function lodgingModel(plan: Plan) {
         })
       }
       case 'stand again': {
-        if (world.copy.kind !== 'closed') return done(world)
+        if (!mayComeBack(world)) return done(world)
         const next = act(world, { act: 'stand-again' })
         if (next !== null) return done(opened(next))
         return done(
@@ -258,7 +282,7 @@ export function lodgingModel(plan: Plan) {
         )
       }
       case 'claim': {
-        if (world.copy.kind !== 'closed' || world.changed !== worker.asOf) return done(world)
+        if (!mayComeBack(world) || world.changed !== worker.asOf) return done(world)
         const token = `t${String(world.ids + 1)}`
         const { lodging: seen } = worker
         const next = act(world, { act: 'lay-anew', token, seen, nowMs: world.now })
@@ -295,9 +319,27 @@ export function lodgingModel(plan: Plan) {
     }
   }
 
+  /** As it was looked at, or not at all. */
+  function closeIt(world: World, name: WorkerName, worker: Worker): World {
+    if (worker.at === 'look')
+      return put(world, name, world.isInUse ? null : { ...worker, at: 'close' })
+    const after = put(world, name, null)
+    return world.changed === worker.asOf ? close(after) : after
+  }
+
+  /** The line goes on in it: what closed by itself is there again before it does anything. */
+  function beginRound(world: World, name: WorkerName): World {
+    if (world.isInUse || world.rounds >= (plan.rounds ?? 0)) return world
+    const next = { ...world, rounds: world.rounds + 1 }
+    if (world.copy.kind === 'closed') return begin(next, name, 'bring it back')
+    const changed = plan.beginsUnseen === true ? world.changed : world.changed + 1
+    return { ...next, changed, isInUse: true }
+  }
+
   function goOn(world: World, name: WorkerName): World {
     const worker = world.workers[name]
     if (worker === null) return world
+    if (worker.doing === 'close it') return closeIt(world, name, worker)
     return worker.doing === 'take it away'
       ? takeAway(world, name, worker)
       : bringBack(world, name, worker)
@@ -326,6 +368,8 @@ export function lodgingModel(plan: Plan) {
   function broken(world: World): string {
     if (world.broken !== '') return world.broken
     const { copy, place, lodging, made, source, last } = world
+    if (world.isInUse && copy.kind !== 'open')
+      return 'it is closed under the round that goes on in it'
     if (copy.kind === 'open') {
       if (place === null) return 'a copy is open and nothing is at its place'
       if (!has(place.files, 'u')) return 'an open copy lacks a file nobody took out of it'
@@ -339,6 +383,7 @@ export function lodgingModel(plan: Plan) {
     const cleared = ended(later, 'take it away')
     if (cleared.lodging.kind !== 'gone' || (cleared.place !== null && plan.outlasts !== true))
       return 'nobody can end what was begun'
+    if (!mayComeBack(world)) return ''
     const back = ended(world, 'bring it back')
     if (back.copy.kind !== 'open' || back.place === null) return 'it cannot be brought back'
     if (!has(back.place.files, 'u') || (made !== '' && !has(back.place.files + source, 'm')))
@@ -356,7 +401,7 @@ export function lodgingModel(plan: Plan) {
     return now
   }
 
-  return { edit, land, close, begin, goOn, stop, later, broken, after }
+  return { edit, land, close: discard, begin, beginRound, goOn, stop, later, broken, after }
 }
 
 /** The ways that were found broken, each as it was. */
@@ -372,6 +417,7 @@ export const BROKEN = {
   laysInPlace: { closes: 1, begins: 3, stops: 0, worksInPlace: true },
   takesWhateverIsThere: { closes: 1, begins: 2, stops: 0, takesWhateverIsThere: true },
   slowOneEnds: { closes: 1, begins: 3, stops: 1, slowOneEnds: true },
+  beginsUnseen: { closes: 1, begins: 1, stops: 0, rounds: 1, beginsUnseen: true },
   neverMindsMeanwhile: { closes: 2, begins: 3, stops: 1, neverMindsMeanwhile: true },
 } as const satisfies Readonly<Record<string, Plan>>
 

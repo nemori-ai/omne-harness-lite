@@ -20,6 +20,11 @@ function everyWay(plan: Plan) {
       name: `${name} sets about bringing it back`,
       take: (world: World) => model.begin(world, name, 'bring it back'),
     },
+    {
+      name: `${name} looks whether it is done with`,
+      take: (world: World) => model.begin(world, name, 'close it'),
+    },
+    { name: `a round begins, by ${name}`, take: (world: World) => model.beginRound(world, name) },
     { name: `${name} goes on`, take: (world: World) => model.goOn(world, name) },
     { name: `${name} is gone`, take: (world: World) => model.stop(world, name) },
   ]
@@ -40,6 +45,8 @@ function everyWay(plan: Plan) {
 describe('the directory of a copy, whoever takes it away or lays it out, and wherever they stop', () => {
   it.each<[string, Plan]>([
     ['three set about it and one is gone', { closes: 1, begins: 3, stops: 1 }],
+    ['it closes by itself while its line goes on', { closes: 1, begins: 3, stops: 0, rounds: 1 }],
+    ['its time is over while somebody is at it', { closes: 1, begins: 3, stops: 1, expires: true }],
     ['it is closed twice', { closes: 2, begins: 3, stops: 1 }],
     [
       'one lays it out for longer than anybody waits',

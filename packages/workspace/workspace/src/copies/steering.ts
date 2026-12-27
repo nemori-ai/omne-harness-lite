@@ -24,14 +24,14 @@ async function leftInSource(
 }
 
 /** Only what is done in one round is gone back on, so only of that one is it kept how each step found the copy. */
-async function forgetSteps(
-  { store, copies }: Pick<CopiesDependencies<unknown>, 'store' | 'copies'>,
+async function beginIn(
+  { store, copies, now }: Pick<CopiesDependencies<unknown>, 'store' | 'copies' | 'now'>,
   { copy, workspace, state, more }: CopyRecord,
   run: string,
 ): Promise<void> {
   if (state.kind === 'closed' || more.run === run) return
   kept(await copies.checkpointsOf(workspace).release(lineOf.steps(copy)))
-  committed(await store.onCopies('round-begins', { copy, run }))
+  committed(await store.onCopies('round-begins', { copy, run, atMs: now() }))
 }
 
 /** A copy is discarded, brought back, gone back on or handed to another line, by whoever may. */
@@ -84,8 +84,9 @@ export function createSteering<P>(
       if (tenant === null) return 'none'
       const done = await answering(async () => {
         const all = readIn(await store.copiesFor(tenant, line))
-        await Promise.all(all.map(record => forgetSteps(deps, record, run)))
-        const closed = all.filter(
+        await Promise.all(all.map(record => beginIn(deps, record, run)))
+        // One may have closed by itself until then, and none that is this round's does from here on.
+        const closed = readIn(await store.copiesFor(tenant, line)).filter(
           ({ state, why }) => state.kind === 'closed' && why?.kind === 'all-landed',
         )
         if (closed.length === 0) return 'none' as const

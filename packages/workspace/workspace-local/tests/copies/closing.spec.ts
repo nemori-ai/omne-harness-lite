@@ -2,11 +2,11 @@ import { existsSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createCatalog, createInstances, createUpkeep } from '@omne-harness/workspace'
+import { createCatalog, createCopies, createInstances, createUpkeep } from '@omne-harness/workspace'
 import type { CopyLooked, InstanceAt, InstanceId } from '@omne-harness/workspace-contract'
 import type { Instant } from './disk.ts'
 import { DONE, smallShop, withLine, type SmallShop } from './small-shop.ts'
-import { ALICE, BOB, filesOf, git, op, put, TERMS, type World } from './world.ts'
+import { ALICE, BOB, filesOf, git, line, op, put, TERMS, type World } from './world.ts'
 
 let here: World
 let lines: SmallShop['lines']
@@ -283,4 +283,25 @@ describe('a copy closes by itself', () => {
     here.clock.now += 3_600_000
     expect(await tidied()).toBe('rework')
   })
+})
+
+it('does not close by itself under a round that begins just as somebody looks whether it is done with', async () => {
+  await put(fee.directory, DONE)
+  await lines.land('fee', at)
+  here.clock.now += 1
+  let begun: string | null = null
+  const tidying = createCopies({
+    ...here.deps,
+    uses: {
+      isInUse: async () => {
+        here.clock.now += 1
+        begun ??= await here.service.beginRound(ALICE, line('fee'), 'next')
+        return false
+      },
+    },
+  })
+  await tidying.tidy()
+  expect(begun).toBe('none')
+  expect((await here.recordOf(fee.copy)).state).toEqual({ kind: 'open' })
+  expect(existsSync(fee.directory)).toBe(true)
 })
