@@ -220,12 +220,7 @@ export class Sides {
         await side.over
         await this.disk.there(window).catch(() => undefined)
         if (this.over || side.state.owed?.number !== number) continue
-        const scope = this.deps.ownerOf(window)
-        const word = { name: side.word!.name, what, window }
-        const heard =
-          scope === undefined
-            ? 'heard'
-            : await this.deps.tell(scope, word).catch(() => 'not-told' as const)
+        const heard = await this.says(window, { name: side.word!.name, what, window })
         if (heard === 'not-told') await this.waits(TELL_AGAIN_MS)
         else if (this.all.get(window) === side)
           this.apply(window, { kind: 'heard', number, interrupted: heard === 'interrupted' })
@@ -233,6 +228,12 @@ export class Sides {
     } finally {
       side.telling = false
     }
+  }
+
+  private async says(window: string, word: SideWord): Promise<Heard> {
+    const scope = this.deps.ownerOf(window)
+    if (scope === undefined) return 'heard'
+    return this.deps.tell(scope, word).catch(() => 'not-told')
   }
 
   private count(window: string, side: Side): void {

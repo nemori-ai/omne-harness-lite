@@ -250,7 +250,7 @@ export class Helper {
     return new Promise((resolve, reject) => {
       const late = setTimeout(() => {
         accepted?.line.end('only half of it came')
-        pictures?.destroy()
+        gone()
         reject(new HelperLost('it did not come'))
       }, readyMs)
       let accepted: Accepted | undefined
