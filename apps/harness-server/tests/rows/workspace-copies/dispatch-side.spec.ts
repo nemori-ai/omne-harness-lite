@@ -225,12 +225,15 @@ it('lays a copy of each root to write, at the same directory below it, and leave
   })
 })
 
-it('refuses a project that names a check, and says why', async () => {
-  const build = { kind: 'refused', refusal: { why: 'has-check', command: 'npm test' } }
+it('says why no copy could be laid', async () => {
+  const file = '.omne/workspace.json'
+  const build = {
+    kind: 'refused',
+    refusal: { why: 'settings-unreadable', file, reason: 'no JSON' },
+  }
   expect(await side({ build }).lay([root('shop', SOURCE, true)])).toEqual({
     kind: 'refused',
-    reason:
-      'the project names a check (copies.check: npm test), and copies of a project with one are not laid yet',
+    reason: '.omne/workspace.json cannot be read: no JSON',
   })
   expect(notBuiltText({ why: 'no-room', missingBytes: 3 * 1024 * 1024 + 1 })).toContain('4 MiB')
 })

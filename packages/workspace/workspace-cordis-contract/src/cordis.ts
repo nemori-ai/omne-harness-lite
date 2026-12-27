@@ -130,6 +130,7 @@ export abstract class WorkspaceCopiesService extends Service implements Workspac
   abstract readonly list: WorkspaceCopies<unknown>['list']
   abstract readonly look: WorkspaceCopies<unknown>['look']
   abstract readonly finish: WorkspaceCopies<unknown>['finish']
+  abstract readonly checked: WorkspaceCopies<unknown>['checked']
   abstract readonly callAway: WorkspaceCopies<unknown>['callAway']
   abstract readonly stands: WorkspaceCopies<unknown>['stands']
   abstract readonly tell: WorkspaceCopies<unknown>['tell']

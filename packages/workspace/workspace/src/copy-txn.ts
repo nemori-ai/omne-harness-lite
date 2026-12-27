@@ -1,5 +1,7 @@
 import type {
+  CheckEnd,
   CheckpointId,
+  ClashMet,
   CopyOrigin,
   CopyState,
   CopyWhy,
@@ -7,6 +9,7 @@ import type {
   FilesNamed,
   InstanceId,
   LandedChecked,
+  LandedThere,
   LandingId,
   LandingLimits,
   LandingQueue,
@@ -29,7 +32,53 @@ export type CopyRecord = Readonly<{
   last: CheckpointId | null
   changedAtMs: number
   isCleared: boolean
+  more: CopyMore
 }>
+
+/** What it clashed in last, until that is in the source: `own` as the copy had it before both sides were in it. */
+export type ClashHeld = Readonly<{
+  clashes: readonly ClashMet[]
+  own: CheckpointId
+  source: CheckpointId
+}>
+
+export type Brought = Readonly<{ files: FilesNamed; by: readonly LandedThere[] }>
+
+export type CopyMark = Readonly<{ atMs: number }> &
+  (
+    | (Readonly<{ kind: 'took'; notTaken: readonly ClashMet[] }> & Brought)
+    | Readonly<{ kind: 'sent-back'; why: Rework['kind'] }>
+    | Readonly<{ kind: 'landed'; landing: LandingId }>
+  )
+
+const MARKS_KEPT = 50
+export const withMark = ({ marks, ...more }: CopyMore, mark: CopyMark): CopyMore => ({
+  ...more,
+  marks: [...marks, mark].slice(-MARKS_KEPT),
+})
+
+/** `prepared`: how the copy was when the system last had it prepared; null: never. `marks`: what happened to it, the earliest first. */
+export type CopyMore = Readonly<{
+  startedAtMs: number
+  prepared: CheckpointId | null
+  clash: ClashHeld | null
+  /** All it clashed in since something of it landed last. */
+  settling: readonly ClashMet[]
+  marks: readonly CopyMark[]
+}>
+
+/** What the copy itself holds in the store of the checkpoints, whatever else does. */
+export const heldBy = ({ origin, last, more }: CopyRecord): ReadonlySet<CheckpointId> =>
+  new Set(
+    [
+      origin.start,
+      origin.base,
+      last,
+      more.prepared,
+      more.clash?.own ?? null,
+      more.clash?.source ?? null,
+    ].filter(each => each !== null),
+  )
 
 export type LandingTerms = LandingLimits &
   Readonly<{ checkMs: number; keepMs: number; awayMs: number }>
@@ -41,6 +90,8 @@ export type Taking = Readonly<{
   base: CheckpointId
   rework: Readonly<{ cause: string; asked: Rework }> | null
   sinceMs?: number
+  /** What of it did not clash. */
+  brought: Brought | null
 }>
 
 export type LandingAsk = Readonly<{
@@ -51,9 +102,21 @@ export type LandingAsk = Readonly<{
   terms: LandingTerms
   about: string
   uncheckedFor: string | null
-  was: CopyWhy | null
   askedAtMs: number
   taking: Taking | null
+  check?: CheckAsked | null
+}>
+
+/** `end` is null while the session of the line has not told what came of it. */
+export type CheckAsked = Readonly<{
+  id: string
+  checkpoint: CheckpointId
+  prepare: string | null
+  command: string
+  askedAtMs: number
+  /** Whoever does the landings waits no longer to hear of it. */
+  untilMs: number
+  end: CheckEnd | null
 }>
 
 export type UndoAsk = Readonly<{
@@ -110,6 +173,7 @@ export type LandingRecord = Readonly<{
   source: InstanceId
   position: number
   tenant: string
+  copy: InstanceId | null
   line: LineOfWork | null
   name: string
   about: string
@@ -120,6 +184,8 @@ export type LandingRecord = Readonly<{
   files: FilesNamed
   isUnseen?: true
   putAside: readonly Readonly<{ path: RelativePath; kept: string }>[]
+  /** What it clashed in on its way, and the agent settled. */
+  settled: readonly ClashMet[]
   timesSentBack: number
   askedAtMs: number
   recordedAtMs: number

@@ -137,7 +137,6 @@ async function shopWithCopy() {
           missed: async () => true,
         },
         permits: { mayWrite: async () => ({ kind: 'allowed' }) },
-        checks: { check: async () => ({ kind: 'unchecked', reason: 'none' }) },
         ...instead,
       }),
   }

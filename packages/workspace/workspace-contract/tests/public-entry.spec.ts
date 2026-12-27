@@ -64,6 +64,7 @@ it('the public entry exports the value parsers, the paths of files, who made a c
     'standingOf',
     'startRound',
     'stepAway',
+    'turnAway',
     'turnOf',
     'typeName',
     'undoingOf',

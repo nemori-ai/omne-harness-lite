@@ -30,6 +30,8 @@ import { fakeAccess, fakeAuthority, fakeMinting } from '@omne-harness/workspace/
 import {
   lineOfWork,
   operationId,
+  type CheckEnd,
+  type CheckWanted,
   type CopyTerms,
   type InstanceAt,
   type InstanceId,
@@ -97,9 +99,20 @@ export const line = (name: string) => lineOfWork(name) as LineOfWork
 const CART = '1\n2\n3\n4\n5\n6\n7\n8\n9\n'
 
 /** Copies over real repositories, real files and the scripts of the store as it runs them. */
-type Over = Partial<CopiesDependencies<string>> & Partial<Pick<LandingDeps, 'permits' | 'checks'>>
+type Over = Partial<CopiesDependencies<string>> &
+  Partial<Pick<LandingDeps, 'permits'>> &
+  Readonly<{ session?: SessionOfLine }>
 
-export async function world({ permits, checks, ...over }: Over = {}) {
+/** Runs what a landing wants checked, as the session of the line does; null: it still runs. */
+export type SessionOfLine = (
+  wanted: CheckWanted,
+) => Promise<Readonly<{ end: CheckEnd; isPrepared?: true }> | null>
+
+const nobody: SessionOfLine = async () => ({
+  end: { kind: 'unchecked', reason: 'nobody runs checks here' },
+})
+
+export async function world({ permits, session = nobody, ...over }: Over = {}) {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'workspace-copies-')))
   const clock = { now: 1_000 }
   const store = createInProcessStore()
@@ -185,9 +198,6 @@ export async function world({ permits, checks, ...over }: Over = {}) {
       contents: disk.contents,
       changes,
       permits: permits ?? { mayWrite: async () => ({ kind: 'allowed' }) },
-      checks: checks ?? {
-        check: async () => ({ kind: 'unchecked', reason: 'nobody runs checks here' }),
-      },
       ...instead,
     })
 
@@ -229,6 +239,7 @@ export async function world({ permits, checks, ...over }: Over = {}) {
     deps,
     service,
     changes,
+    session,
     landings,
     register,
     rootOf,

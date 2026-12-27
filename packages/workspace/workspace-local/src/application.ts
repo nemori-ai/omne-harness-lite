@@ -53,7 +53,7 @@ export type CopiesOptions = Readonly<{ store: CopyStore }> &
     CopiesDependencies<never>,
     'copiesDirectory' | 'directories' | 'landingAsked' | 'processes' | 'terms' | 'uses'
   > &
-  Pick<LandingDeps, 'checks' | 'permits'>
+  Pick<LandingDeps, 'permits'>
 
 export type WorkspaceLocalOptions<P> = Readonly<{
   sql: WorkspaceSqlOptions
@@ -148,10 +148,10 @@ export function createWorkspaceLocalApplication<P>(
     mostBytes: NAMES_MOST_BYTES,
   })
   const writesHere = atHolder(writes)
-  const copiesOf = ({ store: copies, checks, permits, ...rest }: CopiesOptions) => {
+  const copiesOf = ({ store: copies, permits, ...rest }: CopiesOptions) => {
     const own = { ...deps, ...rest, copies, contents, now: clock.now, diagnose: options.diagnose }
     const service = createCopies<P>(own)
-    const landings = createLandings({ ...own, changes: fileChanges, checks, permits })
+    const landings = createLandings({ ...own, changes: fileChanges, permits })
     return { service, upkeep: createUpkeep(own, { landings, closing: service }) }
   }
   return {

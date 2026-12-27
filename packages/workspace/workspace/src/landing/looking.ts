@@ -17,7 +17,7 @@ import {
 import { expectBranch, expectWritable } from './expecting.ts'
 import { peopleIn } from './people-files.ts'
 import { asideSince } from './put-aside.ts'
-import { asked, asTaken, broughtIn, named, type Asked } from './rework.ts'
+import { asked, asTaken, broughtIn, named, whatCame, type Asked } from './rework.ts'
 import { countedFrom, mergedNow, namesIn, type Sides } from './merging-sides.ts'
 import { takeIn } from './taking-in.ts'
 import { between } from './trees.ts'
@@ -31,14 +31,12 @@ export type Looked =
   | Readonly<{ kind: 'waiting'; untilMs: number }>
   | Readonly<{ kind: 'on-record'; landing: Landing & Readonly<{ work: WorkInHand }> }>
 
-/** Longer than the check, so that how the check ended is heard of first. */
-const CHECK_GRACE_MS = 60_000
 const MOST_CHANGED = 2
 const MORE: Looked = { kind: 'more' }
 
 /** The source goes into the copy, and what comes of it is seen there: what clashes or fails never is in the source. */
 export function createLooking(deps: LandingDeps, places: Places, commits: Commits) {
-  const checking = createChecking({ ...deps, places })
+  const checking = createChecking({ ...deps, places, commits })
 
   /** Before the copy is counted from there: if the landing ends after that, what was put aside still has to come from the copy. */
   async function noteBase(landing: Landing, base: CheckpointId): Promise<void> {
@@ -49,9 +47,14 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     await commits.noteWork(landing, work, { baseIfStopped })
   }
 
-  async function sendBack(landing: WithCopy, base: CheckpointId, rework: Asked): Promise<Looked> {
+  async function sendBack(
+    landing: WithCopy,
+    base: CheckpointId,
+    rework: Asked,
+    taken: Taking | null = null,
+  ): Promise<Looked> {
     await noteBase(landing, base)
-    return { kind: 'sent-back', end: await commits.sendBack(landing, base, rework) }
+    return { kind: 'sent-back', end: await commits.sendBack(landing, base, rework, taken) }
   }
 
   async function take(landing: WithCopy, taking: Taking): Promise<Looked> {
@@ -61,10 +64,10 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
       const paths = new Set(left.map(({ path }) => path))
       const rework = asTaken(taking.rework, brought, paths)
       if (rework === null) throw new Stop(copyCannotTake(left))
-      return sendBack(landing, base, rework)
+      return sendBack(landing, base, rework, taking)
     }
     await noteBase(landing, base)
-    await commits.takenIn(landing, base)
+    await commits.takenIn(landing, base, taking.brought)
     return MORE
   }
 
@@ -77,7 +80,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     const files = await between(checkpoints, from, into)
     const paths = files.map(({ path }) => path)
     const written = files.flatMap(({ path, to }) => (to === null ? [] : [path]))
-    const marked = await marksLeft(checkpoints, { base: from, now: into }, ask.was, written)
+    const marked = await marksLeft(checkpoints, { base: from, now: into }, copy.more, written)
     if (marked.length > 0) {
       const rework = { kind: 'markers-left', files: named(marked) } as const
       return sendBack(landing, people, asked(rework, into))
@@ -119,16 +122,18 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     const merge = kept(await checkpoints.merge({ base, left, right: people, line, names }))
     const into = merge.kind === 'merged' ? merge.checkpoint : merge.marked
     const isFrom = await countedFrom(landing, { base, people }, merge)
-    const taking = { left, into, base: isFrom, rework: null }
+    const taking = { left, into, base: isFrom, rework: null, brought: null }
     await commits.noteTaking(landing, taking)
     const taken = await takeIn(deps, { ...landing, inCopy }, taking)
     const baseIfStopped = await baseWithout(landing, taken.base, work.into, work.aside)
     await commits.noteWork(landing, work, { baseIfStopped })
-    await commits.takenIn(landing, taken.base)
+    await commits.takenIn(landing, taken.base, null)
   }
 
   async function look(landing: WithCopy, counted: Counted): Promise<Looked> {
     const { ask, checkpoints } = landing
+    if (ask.check?.end === null && deps.now() < ask.check.untilMs)
+      return { kind: 'waiting', untilMs: ask.check.untilMs }
     if (ask.taking !== null) return take(landing, ask.taking)
     await expectBranch(landing)
     const {
@@ -145,19 +150,24 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
       const aside = work.aside.filter(each => !apart.includes(each))
       work = await commits.noteWork(landing, work, { aside })
     }
+    const brought = await between(checkpoints, left, intoCopy)
+    const clashed = new Set(
+      rework?.asked.kind === 'clashing' ? rework.asked.clashes.map(({ path }) => path) : [],
+    )
+    const came = brought.filter(({ path }) => !clashed.has(path))
+    const whole = await whatCame(deps.store, checkpoints, landing.copy.origin, people, came)
     const bring = async (why: Taking['rework']) => {
-      const taking = { left, into: intoCopy, base: isFrom, rework: why }
+      const taking = { left, into: intoCopy, base: isFrom, rework: why, brought: whole }
       await commits.noteTaking(landing, taking)
       return take({ ...landing, work }, taking)
     }
     if (rework !== null) return bring(rework)
     const settings = await checking.settings(landing, into)
-    const brought = await between(checkpoints, left, intoCopy)
-    if (brought.length > 0) {
+    if (whole !== null) {
       const stop = await stopComing(deps, landing, brought, counted)
       if (stop !== null) throw new Stop(stop)
       const isForAgent = settings.kind === 'read' && settings.settings.check === null
-      return bring(isForAgent ? broughtIn(brought) : null)
+      return bring(isForAgent ? broughtIn(brought, whole) : null)
     }
 
     const checked = await checking.check(landing, into, settings)
@@ -167,13 +177,10 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
       case 'changed':
         if ((counted.timesChanged += 1) >= MOST_CHANGED)
           return sendBack(landing, people, checked.rework)
-        await commits.waitForSession(landing, null)
+        await commits.wantCheck(landing, null)
         return MORE
-      case 'running': {
-        const untilMs = deps.now() + checked.forMs + CHECK_GRACE_MS
-        await commits.waitForSession(landing, untilMs)
-        return { kind: 'waiting', untilMs }
-      }
+      case 'running':
+        return { kind: 'waiting', untilMs: checked.untilMs }
       case 'checked':
         return record(landing, sides, checked.by)
     }

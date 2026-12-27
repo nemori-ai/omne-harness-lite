@@ -183,28 +183,18 @@ describe('several roots of one line', () => {
   })
 })
 
+it('a copy of a project that names a check is built like any other, and its line is told of it', async () => {
+  const { root, at } = await here.shop()
+  await put(root, { '.omne/workspace.json': JSON.stringify({ copies: { check: 'pnpm test' } }) })
+  const { roots } = await built('fee', [here.rootOf(at)])
+  expect(await here.service.tell(ALICE, roots[0]!.copy!)).toMatchObject({ check: 'pnpm test' })
+})
+
 describe('a copy is not built', () => {
   const refusal = async (...args: Parameters<World['build']>) => {
     const answer = await here.build(...args)
     return answer.kind === 'refused' ? answer.refusal : answer
   }
-
-  it('where the project has a check, as long as nobody can run it', async () => {
-    const { root, at } = await here.shop()
-    const settings = { copies: { check: 'pnpm test' } }
-    await put(root, { '.omne/workspace.json': JSON.stringify(settings) })
-    expect(await refusal('fee', [here.rootOf(at)])).toEqual({
-      why: 'has-check',
-      command: 'pnpm test',
-    })
-    await put(root, {
-      '.omne.local/workspace.json': JSON.stringify({ copies: { check: null } }),
-    })
-    const { roots } = await built('fee', [here.rootOf(at)], { operation: 'again' })
-    await put(root, { '.omne.local/workspace.json': null })
-    const copied = { ...at, instance: roots[0]!.copy! }
-    expect(await refusal('nested', [here.rootOf(copied)])).toMatchObject({ why: 'has-check' })
-  })
 
   it('from settings that cannot be read', async () => {
     const { root, at } = await here.shop()

@@ -33,6 +33,10 @@ function clashText({ path, kind, with: others, putAside }: Clash) {
   return `${path} (${how}; the other side is by ${whom}${at})`
 }
 
+const failedText = ({ command, brief, said }: Extract<Rework, { kind: 'check-failed' }>) =>
+  `the check \`${command}\` did not pass${brief === null ? '' : ` (${brief})`}` +
+  (said === '' ? '' : `. The end of what it printed:\n${said}\n`)
+
 function reworkText(rework: Rework): string {
   switch (rework.kind) {
     case 'clashing':
@@ -45,7 +49,7 @@ function reworkText(rework: Rework): string {
     case 'brought-in':
       return `the source brought in ${filesText(rework.files)}, and nobody looked at the two together`
     case 'check-failed':
-      return `the check \`${rework.command}\` did not pass: ${rework.said}`
+      return failedText(rework)
     case 'unchecked':
       return `the check \`${rework.command}\` could not be run: ${rework.reason}`
     case 'settings-unreadable':
@@ -135,9 +139,36 @@ const TOLD =
   'Whoever asked for the work is told the same. Say so when you report; do not write to the source yourself.'
 const isThere = ({ kind }: LandingStop) => kind !== 'copy-gone' && kind !== 'copy-away'
 
-/** What the agent does next: it looks at the two together once, and says again that it is done. */
-export const broughtInText = (files: FilesNamed): string =>
-  `${BROUGHT_IN_HEAD}others changed the source meanwhile, and what they changed is in your copy now: ${filesText(files)}. The project names no check, so see for yourself that your work still holds with it, and put right what does not. When you end this round again, your changes go into the source.`
+const SETTLE =
+  'Settle each place so that what the other side meant is kept beside what you meant, take the marks out, and see that the two work together. Where nobody is named, a person or a program wrote it: keep what they meant.'
+
+function nextText(rework: Rework): string {
+  switch (rework.kind) {
+    case 'clashing':
+    case 'markers-left':
+      return SETTLE
+    case 'brought-in':
+      return 'The project names no check, so see for yourself that your work still holds with it, and put right what does not.'
+    case 'check-failed':
+      return 'It ran in your copy, where what others changed in the source is as well, so either side may be the cause. Put it right there.'
+    case 'unchecked':
+      return 'Put right what keeps it from running, or how it is written in `copies.check`.'
+    case 'settings-unreadable':
+      return 'Put that file right.'
+    case 'still-changing':
+      return 'Stop what you left running in the background, or wait for it to end.'
+  }
+}
+
+const broughtText = ({ files, by }: Extract<Rework, { kind: 'brought-in' }>): string => {
+  const names = by.flatMap(each => (each.kind === 'named' ? [`"${each.name}"`] : []))
+  const who = names.length === 0 ? 'others' : names.join(', ')
+  return `${who} changed the source meanwhile, and what they changed is in your copy now: ${filesText(files)}`
+}
+
+/** What the agent does next in the same round, before it says again that it is done. */
+export const sentBackText = (rework: Rework): string =>
+  `${BROUGHT_IN_HEAD}${rework.kind === 'brought-in' ? broughtText(rework) : `${reworkText(rework)}${inCopyText(rework)}`}. ${nextText(rework)} When you end this round again, your changes go into the source.`
 
 /** Where the agent finds the two sides: the marks alone would leave it to look for what is not there. */
 function inCopyText(rework: Rework): string {
@@ -174,17 +205,10 @@ function unlanded(
   if (finished.kind === 'ended') {
     const { end } = finished
     if (end.kind === 'stopped') return { why: stopText(end.stop), landing: end.landing }
-    if (end.kind === 'sent-back')
-      return { why: `${reworkText(end.rework)}${inCopyText(end.rework)}`, landing: null }
     return end.kind === 'called-away' ? { why: 'the round went on', landing: null } : null
   }
   if (finished.kind !== 'refused') return null
-  const files = { count: finished.files.length, first: finished.files }
-  const why =
-    finished.reason === 'markers-left'
-      ? reworkText({ kind: 'markers-left', files })
-      : `the copy is ${finished.reason}`
-  return { why, landing: null }
+  return { why: `the copy is ${finished.reason}`, landing: null }
 }
 
 /** Null where all of it came to its sources, or there was nothing to bring. */

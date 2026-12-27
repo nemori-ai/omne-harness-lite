@@ -102,14 +102,19 @@ it('a line whose work landed ends its round, and nothing is told', async () => {
 })
 
 it('answers that there is no end yet while a landing goes on, and asks the same again by the same name', async () => {
-  const waiting: CopyFinished = { kind: 'waiting', landing: landingId('l1')!, ahead: 1 }
+  const waiting: CopyFinished = {
+    kind: 'waiting',
+    landing: landingId('l1')!,
+    ahead: 1,
+    check: null,
+  }
   const { end, seen } = world({ finishing: [of(waiting, false), of(LANDED)] })
   expect(await end()).toEqual({ kind: 'invocationUnresolved' })
   expect(await end()).toEqual({ kind: 'observed' })
   expect(new Set(seen.passes).size).toBe(1)
 })
 
-it('ends the round of a line that clashed, with the file and whose it is in its words', async () => {
+it('has the agent of a line that clashed go on in the same round, with the file and whose it is in its words', async () => {
   const clash = {
     path: 'src/fee.ts',
     kind: 'same-lines',
@@ -125,10 +130,9 @@ it('ends the round of a line that clashed, with the file and whose it is in its 
     { ...clash, path: 'lib/a.ts', kind: 'file-and-directory', inCopy: 'own' },
   ]
   const rework = { kind: 'clashing', clashes: [clash, ...others], count: 5, source: 'c' }
-  const { end } = world({ finishing: [of(sentBack(rework, false))] })
-  const told = await end()
-  expect(told.kind).toBe('inject')
-  const text = JSON.stringify(told.message)
+  const { end, seen } = world({ finishing: [of(sentBack(rework, false))] })
+  expect(await end()).toMatchObject({ kind: 'veto' })
+  const [text] = seen.sent
   expect(text).toContain('src/fee.ts (changed the same lines; the other side is by \\"tax\\")')
   expect(text).toContain('both sides are in your copy now, between marks, in src/fee.ts;')
   expect(text).toContain('what the other side made of it is in your copy again: gone.ts;')
@@ -147,7 +151,7 @@ it('does not say that a copy is kept which is not there', async () => {
 })
 
 it('has the agent look once more at what came with the source, as an input of the same round', async () => {
-  const brought = sentBack({ kind: 'brought-in', files: FEE })
+  const brought = sentBack({ kind: 'brought-in', files: FEE, by: [] })
   const { end, seen } = world({ finishing: [of(brought)] })
   expect(await end()).toMatchObject({ kind: 'veto' })
   expect(seen.sent).toHaveLength(1)
@@ -157,7 +161,7 @@ it('has the agent look once more at what came with the source, as an input of th
 })
 
 it('goes on only once the round has what it is to look at, or it would ask the model with nothing new', async () => {
-  const brought = sentBack({ kind: 'brought-in', files: FEE })
+  const brought = sentBack({ kind: 'brought-in', files: FEE, by: [] })
   const arriving = Promise.withResolvers<boolean>()
   const { end, seen } = world({ finishing: [of(brought)], handedIn: () => arriving.promise })
   let answer: unknown = null

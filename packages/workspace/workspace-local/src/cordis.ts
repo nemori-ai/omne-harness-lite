@@ -149,6 +149,7 @@ class LocalCopies extends WorkspaceCopiesService {
   readonly list: WorkspaceCopies<unknown>['list']
   readonly look: WorkspaceCopies<unknown>['look']
   readonly finish: WorkspaceCopies<unknown>['finish']
+  readonly checked: WorkspaceCopies<unknown>['checked']
   readonly callAway: WorkspaceCopies<unknown>['callAway']
   readonly stands: WorkspaceCopies<unknown>['stands']
   readonly tell: WorkspaceCopies<unknown>['tell']
@@ -160,6 +161,7 @@ class LocalCopies extends WorkspaceCopiesService {
     this.list = service.list
     this.look = service.look
     this.finish = service.finish
+    this.checked = service.checked
     this.callAway = service.callAway
     this.stands = service.stands
     this.tell = service.tell

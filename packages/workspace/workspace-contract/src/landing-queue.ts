@@ -145,6 +145,24 @@ export function sendBack(
   }
 }
 
+/** Said to be done before it came to its turn at all, with something left that keeps it from landing. It counts like being sent back. */
+export function turnAway(
+  queue: LandingQueue,
+  copy: InstanceId,
+  cause: string,
+  { giveUpAfter }: Pick<LandingLimits, 'giveUpAfter'>,
+): SentBack {
+  const asked = turnOf(queue, copy) === undefined ? askToLand(queue, copy) : queue
+  const turn = turnOf(asked, copy)!
+  const timesSentBack = turn.timesSentBack + 1
+  if (timesSentBack >= giveUpAfter || turn.lastCause === cause)
+    return { queue: leaveQueue(asked, copy), outcome: 'given-up' }
+  return {
+    queue: withTurn(asked, copy, { at: 'with-agent', timesSentBack, lastCause: cause }),
+    outcome: holds(asked, copy) ? 'rework-in-place' : 'rework',
+  }
+}
+
 export function stepAway(queue: LandingQueue, copy: InstanceId): LandingQueue {
   const turn = turnOf(queue, copy)
   if (turn === undefined || turn.at === 'with-agent') return queue

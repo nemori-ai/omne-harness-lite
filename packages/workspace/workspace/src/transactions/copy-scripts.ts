@@ -13,6 +13,7 @@ import {
   askForLanding,
   askForUndoing,
   callAway,
+  checkEnded,
   endOfLanding,
   endOfUndoing,
   holdsLetGo,
@@ -23,7 +24,7 @@ import {
   sendBackToAgent,
   takenIn,
   tellingTaken,
-  waitForSession,
+  wantCheck,
 } from './landing.ts'
 
 export const COPY_SCRIPTS: {
@@ -42,7 +43,8 @@ export const COPY_SCRIPTS: {
   'call-away': callAway,
   'next-turn': nextTurn,
   'holds-let-go': holdsLetGo,
-  'wait-for-session': waitForSession,
+  'want-check': wantCheck,
+  'check-ended': checkEnded,
   'note-taking': noteTaking,
   'taken-in': takenIn,
   'record-work': recordWork,

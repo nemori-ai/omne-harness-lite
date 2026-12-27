@@ -1,7 +1,6 @@
 import type {
   CheckpointId,
   Checkpoints,
-  CopyChecks,
   LandingPermits,
   LandingStop,
   WorkspaceContents,
@@ -23,7 +22,6 @@ export type LandingDeps = Pick<
     >
     changes: Pick<WorkspaceFileChanges<never>, 'record' | 'missed'>
     permits: LandingPermits
-    checks: CopyChecks
   }>
 
 /** The landing that has the place. What it works out is held by a line of its own until it ends. */

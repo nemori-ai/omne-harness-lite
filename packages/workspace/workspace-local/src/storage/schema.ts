@@ -14,6 +14,8 @@ export const CHANGES_MIGRATION = { owner: PARTICIPANT, id: 'workspace-4' }
 export const CHANGES_TABLE = 'ws_file_changes'
 export const CHANGE_HEADS_TABLE = 'ws_file_change_heads'
 export const COPIES_MIGRATION = { owner: PARTICIPANT, id: 'workspace-5' }
+/** One column more: what is told of a copy beside where it stands. */
+export const MORE_OF_COPIES_MIGRATION = { owner: PARTICIPANT, id: 'workspace-6' }
 export const COPY_TABLES = [
   'ws_copies',
   'ws_landing_sources',

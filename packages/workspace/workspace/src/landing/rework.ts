@@ -11,7 +11,7 @@ import type {
   Rework,
 } from '@omne-harness/workspace-contract'
 import { kept, readIn } from '../copies/trouble.ts'
-import type { AsideKept, LandingRecord, Taking } from '../copy-txn.ts'
+import type { AsideKept, Brought, LandingRecord, Taking } from '../copy-txn.ts'
 import { digestOf } from '../gate.ts'
 import type { WorkspaceStore } from '../store.ts'
 import { composed, statesIn, type Trees } from './rounds.ts'
@@ -65,6 +65,25 @@ async function landedAt(
   return new Map([...by].map(([path, records]) => [path, [...records].map(told)]))
 }
 
+/** What came, without what clashed, and which landings it came by. */
+export async function whatCame(
+  store: Pick<WorkspaceStore, 'landings'>,
+  checkpoints: Pick<Checkpoints, 'compare'>,
+  { source, tenant }: Pick<CopyOrigin, 'source' | 'tenant'>,
+  people: CheckpointId,
+  files: readonly FileBetween[],
+): Promise<Brought | null> {
+  if (files.length === 0) return null
+  const paths = files.map(({ path }) => path)
+  const landed = await landedAt(store, checkpoints, source, tenant, people, paths.slice(0, NAMED))
+  const by = new Map(
+    [...landed.values()]
+      .flat()
+      .map(each => [each.kind === 'named' ? `${each.landing}` : each.kind, each]),
+  )
+  return { files: named(paths), by: [...by.values()] }
+}
+
 export async function clashing(
   store: Pick<WorkspaceStore, 'landings'>,
   checkpoints: Pick<Checkpoints, 'compare'>,
@@ -105,9 +124,9 @@ export async function clashing(
   return asked({ kind: 'clashing', clashes, count, source: sides.people }, sides)
 }
 
-export const broughtIn = (files: readonly FileBetween[]): Asked =>
+export const broughtIn = (files: readonly FileBetween[], { by }: Brought): Asked =>
   asked(
-    { kind: 'brought-in', files: named(files.map(({ path }) => path)) },
+    { kind: 'brought-in', files: named(files.map(({ path }) => path)), by },
     files.map(({ path, to }) => [path, to?.state ?? null]),
   )
 

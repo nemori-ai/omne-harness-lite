@@ -52,8 +52,6 @@ export function notBuiltText(refusal: CopyNotBuilt): string {
   switch (refusal.why) {
     case 'unsupported':
       return refusal.reason
-    case 'has-check':
-      return `the project names a check (copies.check: ${refusal.command}), and copies of a project with one are not laid yet`
     case 'settings-unreadable':
       return `${refusal.file} cannot be read: ${refusal.reason}`
     case 'no-room':

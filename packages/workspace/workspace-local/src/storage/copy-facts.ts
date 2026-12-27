@@ -1,5 +1,6 @@
 import {
   landingDueMs,
+  type CopyMore,
   type CopyRecord,
   type CopyTxn,
   type KeptOver,
@@ -25,7 +26,8 @@ type Row = QueryRows['rows'][number]
 const orNull = (cell: unknown): string | null => (cell === null ? null : text(cell))
 
 const COPY =
-  'SELECT copy, workspace, tenant, line, source, start, base, name, branch, directory, state, why, last, changed_ms, is_cleared, laid_as FROM ws_copies'
+  'SELECT copy, workspace, tenant, line, source, start, base, name, branch, directory, state, why, last, changed_ms, is_cleared, laid_as, more FROM ws_copies'
+const NOTHING_MORE = { prepared: null, clash: null, settling: [], marks: [] }
 const copyOf = (row: Row): CopyRecord => ({
   copy: text(row[0]) as InstanceId,
   workspace: text(row[1]),
@@ -45,6 +47,10 @@ const copyOf = (row: Row): CopyRecord => ({
   changedAtMs: count(row[13]),
   isCleared: count(row[14]) === 1,
   as: text(row[15]) as DirectoryKind,
+  more:
+    row[16] === null
+      ? { startedAtMs: count(row[13]), ...NOTHING_MORE }
+      : (JSON.parse(text(row[16])) as CopyMore),
 })
 
 /** The rest is looked at once some of these are gone. */
@@ -79,9 +85,10 @@ export function copyFacts(port: SqlPort): CopyTxn {
       last,
       changedAtMs,
       isCleared,
+      more,
     }) =>
       run(
-        'INSERT INTO ws_copies (copy, workspace, tenant, line, source, start, base, name, branch, directory, state, is_open, why, last, changed_ms, is_cleared, laid_as) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO ws_copies (copy, workspace, tenant, line, source, start, base, name, branch, directory, state, is_open, why, last, changed_ms, is_cleared, laid_as, more) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           copy,
           workspace,
@@ -100,11 +107,12 @@ export function copyFacts(port: SqlPort): CopyTxn {
           changedAtMs,
           isCleared ? 1 : 0,
           as,
+          JSON.stringify(more),
         ],
       ),
-    updateCopy: ({ copy, origin, state, why, last, changedAtMs, isCleared }) =>
+    updateCopy: ({ copy, origin, state, why, last, changedAtMs, isCleared, more }) =>
       run(
-        'UPDATE ws_copies SET line = ?, base = ?, state = ?, is_open = ?, why = ?, last = ?, changed_ms = ?, is_cleared = ? WHERE copy = ?',
+        'UPDATE ws_copies SET line = ?, base = ?, state = ?, is_open = ?, why = ?, last = ?, changed_ms = ?, is_cleared = ?, more = ? WHERE copy = ?',
         [
           origin.line,
           origin.base,
@@ -114,6 +122,7 @@ export function copyFacts(port: SqlPort): CopyTxn {
           last,
           changedAtMs,
           isCleared ? 1 : 0,
+          JSON.stringify(more),
           copy,
         ],
       ),

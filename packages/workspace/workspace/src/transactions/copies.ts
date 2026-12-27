@@ -56,6 +56,7 @@ export function beginCopy(txn: WorkspaceTxn, command: BeginCopyCommand): BeginCo
       last: null,
       changedAtMs: atMs,
       isCleared: false,
+      more: { startedAtMs: atMs, prepared: null, clash: null, settling: [], marks: [] },
     })
     return { kind: 'done', value: { copy }, changed: true }
   })

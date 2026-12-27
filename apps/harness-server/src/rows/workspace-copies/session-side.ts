@@ -22,7 +22,8 @@ import {
 } from '@omne-harness/workspace-contract'
 import type { SystemExtensionProvider } from '../system-extensions/index.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
-import { broughtInText, notLandedText } from './words.ts'
+import { goOnWithCheck } from './checks.ts'
+import { notLandedText, sentBackText } from './words.ts'
 
 export const LANDING_EXTENSION = 'workspace-landing'
 export const LANDING_SOURCE = inputSourceName('workspace.landing')
@@ -59,11 +60,11 @@ const VETO: ExtensionInvocationResult = {
   kind: 'output',
   value: {
     kind: 'veto',
-    reason: 'the source changed, and the agent is to look at the two together',
+    reason: 'what the agent changed is not in the source yet, and it was told what is left to do',
   },
 }
 
-type Passed = Pick<ExtensionInput, 'execution' | 'passage'>
+type Passed = Pick<ExtensionInput, 'execution' | 'passage' | 'acted'>
 const passOf = ({ execution, passage }: Passed) => `${execution}/${passage}`
 
 /** No answer yet: the Agent waits, and asks the same again. */
@@ -150,17 +151,13 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     return isLeft ? ask(`${passOf(input)}/again`) : answer
   }
 
-  /** What came with the source is told as an input, so that the round takes one more step for it. */
-  async function broughtIn(at: At, { copies }: LineFinished, input: Passed, signal: AbortSignal) {
-    const files = copies.flatMap(({ finished }) =>
-      finished.kind === 'ended' &&
-      finished.end.kind === 'sent-back' &&
-      finished.end.rework.kind === 'brought-in'
-        ? [finished.end.rework.files]
-        : [],
+  /** What is left to do is told as an input, so that the same round takes one more step for it. */
+  async function sentBack(at: At, { copies }: LineFinished, input: Passed, signal: AbortSignal) {
+    const reworks = copies.flatMap(({ finished }) =>
+      finished.kind === 'ended' && finished.end.kind === 'sent-back' ? [finished.end.rework] : [],
     )
-    if (files.length === 0) return null
-    const text = files.map(broughtInText).join('\n\n')
+    if (reworks.length === 0) return null
+    const text = reworks.map(sentBackText).join('\n\n')
     const sent = await ports.lines.send({
       tenant: at.tenant,
       session: at.session,
@@ -178,6 +175,19 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     return (await ports.handedIn(at, sent.input, signal)) ? VETO : unresolved(input)
   }
 
+  /** Null: no copy of the line waits for a check. What came of one is told, and the landing goes on by itself. */
+  async function check(at: At, { copies }: LineFinished, { acted = [] }: Passed) {
+    for (const { copy, finished } of copies) {
+      if (finished.kind !== 'waiting' || finished.check === null) continue
+      const goesOn = goOnWithCheck(finished.check, acted)
+      if (goesOn.kind === 'act') return goesOn
+      const { end, isPrepared } = goesOn
+      const of = { copy, id: finished.check.id, isPrepared, end }
+      await ports.copies()?.checked(access(at.principal, at.tenant), lineNamed(at.session), of)
+    }
+    return null
+  }
+
   async function before(
     at: At,
     input: Passed,
@@ -187,9 +197,9 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     const answer = await finish(at, input)
     if (answer === null || answer.kind === 'unavailable') return unresolved(input)
     if (answer.kind === 'not-permitted') return OBSERVED
-    if (!answer.isOver) return unresolved(input)
+    if (!answer.isOver) return (await check(at, answer, input)) ?? unresolved(input)
     remember(at.session)
-    const sentOn = await broughtIn(at, answer, input, signal)
+    const sentOn = await sentBack(at, answer, input, signal)
     if (sentOn !== null) return sentOn
     const text = notLandedText(answer)
     if (text === null) return OBSERVED
@@ -203,12 +213,13 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
       async invoke({ principal, tenant }, _member, input, signal) {
         const session = sessionWorkOf(principal, tenant)?.session as SessionId | undefined
         if (session === undefined || !isComplete(input.subject)) return OBSERVED
-        const { execution, passage } = input as Passed
+        const { execution, passage, acted } = input as Passed
+        const passed = { execution, passage, ...(acted !== undefined && { acted }) }
         try {
-          return await before({ principal, tenant, session }, { execution, passage }, signal)
+          return await before({ principal, tenant, session }, passed, signal)
         } catch (error) {
           ports.warn(`the end of a round in ${session} waits: ${String(error)}`)
-          return unresolved({ execution, passage })
+          return unresolved(passed)
         }
       },
     },

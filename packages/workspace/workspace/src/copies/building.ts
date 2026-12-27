@@ -74,8 +74,6 @@ function createOneBuilding(deps: CopyDeps, places: Places, laying: LayingOut) {
     })
     if (read.kind === 'unreadable')
       throw new NotBuilt({ why: 'settings-unreadable', file: read.file, reason: read.reason })
-    if (read.settings.check !== null)
-      throw new NotBuilt({ why: 'has-check', command: read.settings.check })
     return read.settings
   }
 

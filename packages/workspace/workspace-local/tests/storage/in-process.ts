@@ -7,6 +7,7 @@ import sources from '../../src/storage/migration-sources.ts'
 import adoptions from '../../src/storage/migration-adoptions.ts'
 import changes from '../../src/storage/migration-changes.ts'
 import copies from '../../src/storage/migration-copies.ts'
+import moreOfCopies from '../../src/storage/migration-copies-more.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 
@@ -40,6 +41,7 @@ export function createInProcessStore(): InProcessStore {
   adoptions.up(portOf(db))
   changes.up(portOf(db))
   copies.up(portOf(db))
+  moreOfCopies.up(portOf(db))
 
   async function commit<T>(script: string, command: unknown): Promise<StoreAnswer<T>> {
     db.exec('BEGIN')

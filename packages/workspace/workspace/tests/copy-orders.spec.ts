@@ -113,7 +113,8 @@ it('no order of commits leaves a copy, its turn and its work telling different t
             about: '',
             uncheckedFor: null,
             hasChanges: true,
-            hasMarkers: false,
+            marked: made % 4 === 0 ? { count: 1, first: [] } : { count: 0, first: [] },
+            at: null,
           })
         else if (act === 'next') await store.onCopies('next-turn', { source: SOURCE, atMs })
         else if (act === 'later') atMs += 5
@@ -155,6 +156,8 @@ it('no order of commits leaves a copy, its turn and its work telling different t
             cause: `cause-${made}`,
             rework: { kind: 'markers-left', files },
             base: null,
+            clash: null,
+            brought: null,
           })
         else if (act === 'end' && acting?.kind === 'undoing')
           await store.onCopies('end-undoing', { ...of, isEntangled: which === 0, tell: [] })

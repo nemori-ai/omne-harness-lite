@@ -149,6 +149,13 @@ export function createCopies<P>(deps: CopiesDependencies<P>): CopiesService<P> {
       )
     },
 
+    async checked(access, line, of) {
+      const tenant = tenantText(access)
+      if (tenant === null) return 'taken'
+      const took = await answering(async () => finishing.checked(tenant, line, of))
+      return took === undefined ? 'taken' : 'unavailable'
+    },
+
     async callAway(access, line, pass) {
       const tenant = tenantText(access)
       if (tenant !== null) await finishing.callAway(tenant, line, pass)

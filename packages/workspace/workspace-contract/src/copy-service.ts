@@ -36,7 +36,6 @@ export type CopyLeftOut = Readonly<{
 
 export type CopyNotBuilt =
   | Readonly<{ why: 'unsupported'; reason: string }>
-  | Readonly<{ why: 'has-check'; command: string }>
   | Readonly<{ why: 'settings-unreadable'; file: RelativePath; reason: string }>
   | Readonly<{ why: 'no-room'; missingBytes: number }>
   | Readonly<{ why: 'too-many'; most: number; oldest: readonly CopyView[] }>
@@ -71,11 +70,24 @@ export type LandingEnd =
   | Readonly<{ kind: 'stopped'; stop: LandingStop; landing: LandingId | null }>
   | Readonly<{ kind: 'called-away' }>
 
+/** What the session of the line runs in its copy before it can land. `id`: this one run, whoever asks again. */
+export type CheckWanted = Readonly<{
+  id: string
+  directory: string
+  prepare: string | null
+  command: string
+  timeoutMs: number
+}>
+export type CheckEnd =
+  | Readonly<{ kind: 'passed' }>
+  | Readonly<{ kind: 'failed'; brief: string | null; said: string }>
+  | Readonly<{ kind: 'unchecked'; reason: string }>
+
 export type CopyFinished =
-  | Readonly<{ kind: 'waiting'; landing: LandingId; ahead: number }>
+  | Readonly<{ kind: 'waiting'; landing: LandingId; ahead: number; check: CheckWanted | null }>
   | Readonly<{ kind: 'ended'; end: LandingEnd }>
   | Readonly<{ kind: 'nothing-to-land' }>
-  | Readonly<{ kind: 'refused'; reason: CopyRefusal; files: readonly RelativePath[] }>
+  | Readonly<{ kind: 'refused'; reason: CopyRefusal }>
   | Readonly<{ kind: 'not-permitted' | 'conflict' }>
 
 export type FinishAsked = Readonly<{
@@ -160,6 +172,12 @@ export interface WorkspaceCopies<P> {
 
   /** The line says that it is done: what it changed in each of its copies is to land. Asked again by the same `pass`, it goes on. */
   finish(access: Access<P>, line: LineOfWork, asked: FinishAsked): Promise<LineFinishing>
+  /** What came of a check that was wanted. Said again, or of one that nobody waits for any more, it changes nothing. */
+  checked(
+    access: Access<P>,
+    line: LineOfWork,
+    of: Readonly<{ copy: InstanceId; id: string; isPrepared: boolean; end: CheckEnd }>,
+  ): Promise<'taken' | 'unavailable'>
   /** The attempt is over, or whichever there is. A landing on record is written to its end all the same. */
   callAway(access: Access<P>, line: LineOfWork, pass: OperationId | null): Promise<void>
   stands(access: Access<P>, line: LineOfWork): Promise<LineStands>

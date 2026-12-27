@@ -35,7 +35,7 @@ function copyOf({ isolation }: DispatchShown): string {
 }
 
 it(
-  'of two that change the same line the first comes to the source; the other stops, names the file, and keeps its copy',
+  'of two that change the same line the first comes to the source; the other, whose agent settles nothing, stops, names the file and whose it is, and keeps its copy',
   { timeout: 480_000 },
   async () => {
     const root = shopIn(newBase(), { 'src/fee.ts': 'fee: none\n', 'src/tax.ts': 'tax: none\n' })
@@ -52,9 +52,9 @@ it(
       )
       const ends = await Promise.all(lines.map(({ id }) => ended(id)))
       const kinds = ends.map(end => end.landing?.kind)
-      expect([...kinds].sort()).toEqual(['landed', 'sent-back'])
+      expect([...kinds].sort()).toEqual(['landed', 'stopped'])
       const [first, late] = kinds[0] === 'landed' ? ['one', 'two'] : ['two', 'one']
-      const stopped = ends[kinds.indexOf('sent-back')]!
+      const stopped = ends[kinds.indexOf('stopped')]!
       expect(stopped).toMatchObject({
         state: 'reported',
         report: { text: `${late} is done` },
@@ -69,7 +69,7 @@ it(
       const both = readFileSync(join(copyOf(stopped), 'src/fee.ts'), 'utf8')
       for (const side of ['one', 'two']) expect(both).toContain(`fee: ${side}\n`)
       expect(readFileSync(join(copyOf(stopped), `src/${late}.ts`), 'utf8')).toBe(`${late}\n`)
-      const { entries } = await settled(tree, lines[kinds.indexOf('sent-back')]!.session)
+      const { entries } = await settled(tree, lines[kinds.indexOf('stopped')]!.session)
       expect(JSON.stringify(entries)).toContain(`${late} is done`)
     })
     expect(exit).toBe(0)
@@ -119,23 +119,16 @@ it(
 )
 
 it(
-  'a project that names what prepares a copy has its gate foreseen, and one that names a check is refused and told why',
+  'a project that names what prepares a copy has its gate foreseen',
   { timeout: 480_000 },
   async () => {
     const settings = (copies: object) => ({ [SHARED_SETTINGS]: JSON.stringify({ copies }) })
     const prepared = shopIn(newBase(), settings({ prepare: 'true' }))
-    const checked = shopIn(newBase(), settings({ check: 'npm test' }))
     const exit = await onReleaseTree(OPTIONS, async tree => {
       const one = await dispatcherIn(tree, await registered(tree, prepared))
       const { id } = await one.begun('one', [[write('one.txt', 'one\n')], [report('one is done')]])
       const ended = await one.ended(id)
       expect(ended).toMatchObject({ isolation: { notes: [] }, landing: { kind: 'landed' } })
-      const two = await dispatcherIn(tree, await registered(tree, checked))
-      expect(await two.ask('two', [[report('never')]])).toMatchObject({
-        kind: 'refused',
-        reason: 'copies-not-laid',
-        detail: expect.stringContaining('copies.check: npm test') as unknown,
-      })
     })
     expect(exit).toBe(0)
   },
