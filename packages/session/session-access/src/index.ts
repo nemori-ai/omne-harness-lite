@@ -14,6 +14,8 @@ export type {
   LoopSelections,
   LoopTargetCheck,
   OpenedWork,
+  SessionSetting,
+  SessionSettings,
   LoopTargets,
   ModelTargetCheck,
   ModelTargets,

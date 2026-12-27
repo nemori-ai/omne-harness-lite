@@ -4,6 +4,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { historySessionOf } from '@omne-harness/session-adapters'
 import {
   createSessionHistorySource,
+  handoffsLiftedIn,
   sessionModelHistoryReadinessKey,
 } from '@omne-harness/session-adapters/cordis'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
@@ -32,6 +33,7 @@ const plugin: Plugin.Object = {
   async apply(ctx: Context, config: SessionAd04Config) {
     const bundle = createSessionHistorySource({
       heads: { sessionOf: sessionHeadOf },
+      handoffsLifted: handoffsLiftedIn(ctx),
       // A Session scope hangs under the tenant-level scope, as the holder put it there.
       parentScope: tenant => ctx.get(runtimeContextTenantScopeKey, false)?.scopeOf(tenant),
       qualifyHistory: async (input, sources) => {

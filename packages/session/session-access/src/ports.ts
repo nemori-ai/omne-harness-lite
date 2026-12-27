@@ -24,6 +24,7 @@ import type {
   NothingSelected,
   SelectedDrb,
   SelectedResource,
+  SettingName,
   SessionWork,
   WorkSnapshot,
   WorkspaceAttachment,
@@ -206,6 +207,31 @@ export type ResourceSelectionReading =
 
 export type ResourceSelections = Readonly<{
   read(access: SessionAccess<Principal>): Promise<ResourceSelectionReading>
+}>
+
+export type SettingPresence =
+  | Readonly<{ kind: 'unset' }>
+  | Readonly<{ kind: 'set'; value: unknown }>
+
+export type SessionSetting = Readonly<{
+  name: SettingName
+  title: string
+  purpose: string
+  appliesAt: string
+  consequence: string | null
+  valueSchema: unknown
+  own: SettingPresence
+  outer: SettingPresence
+  effective: Readonly<{ value: SettingPresence; source: 'default' | 'tenant' | 'session' | null }>
+  locked: boolean
+  takes(value: unknown): boolean
+}>
+
+export type SessionSettings = Readonly<{
+  read(
+    tenant: TenantId,
+    work: Pick<WorkSnapshot, 'changes'>,
+  ): Promise<readonly SessionSetting[] | undefined>
 }>
 
 export type LoopTargetCheck =

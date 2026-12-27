@@ -569,6 +569,7 @@ export type WorkSnapshot = Readonly<{
   segment?: SessionSegment
   adoptsAnew?: true
   handedOff?: SavedHandoff
+  limitTold?: true
   goingOn?: GoingOn
   spokenTitle?: string
   backgroundPlaceholders?: readonly ConsumptionId[]

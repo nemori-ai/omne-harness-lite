@@ -85,6 +85,7 @@ import { announcePublished } from './published-queue.ts'
 import { createSqlCompactionInputs } from './compaction-inputs-sql.ts'
 import { createRequestContents, sessionPlacesOf } from './request-contents.ts'
 import { readGuidanceHistory } from './guidance-history.ts'
+import { handoffsLiftedIn } from './handoff-standing.ts'
 import { createModelReminders } from './model-reminders.ts'
 import { forwardedWrites } from './journal-writes.ts'
 import type { StepDirectory } from './working-directory-step.ts'
@@ -727,6 +728,9 @@ class SessionLogAdoptedRequests extends SessionAdoptedRequestsService<unknown> {
   }
 }
 
+const notInstalled = (what: string) =>
+  Promise.resolve(fail({ kind: 'unavailable' as const, diagnostic: `${what} is not installed` }))
+
 function stoppedWith(ctx: Context): () => boolean {
   let stopped = false
   ctx.effect(() => () => void (stopped = true))
@@ -791,18 +795,14 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
         announcePublished(ctx, line => logger.warn(line), { tenant, session, execution }),
       fault: diagnostic => logger.error(diagnostic),
       report: report ?? logged,
+      handoffsLifted: handoffsLiftedIn(ctx),
       ...(descriptors === undefined
         ? {}
         : {
             reminders: createModelReminders<unknown>({
               inspectHistory: (input, scopes) =>
                 ctx.get(sessionModelHistoryReadinessKey, false)?.qualify(input, scopes) ??
-                Promise.resolve(
-                  fail({
-                    kind: 'unavailable',
-                    diagnostic: 'workspace history inspection is not installed',
-                  }),
-                ),
+                notInstalled('workspace history inspection'),
               qualifyHistory: (input, scopes) =>
                 directory?.qualifyHistory?.(input, scopes) ??
                 Promise.resolve(

@@ -45,6 +45,8 @@ const table = {
   'read-session-place': { identity: 'login', effect: 'read', limit: 'small' },
   'rename-session': { identity: 'login', effect: 'commit', limit: 'small' },
   'pin-session': { identity: 'login', effect: 'commit', limit: 'small' },
+  'list-session-settings': { identity: 'login', effect: 'read', limit: 'small' },
+  'set-session-setting': { identity: 'login', effect: 'commit', limit: 'small' },
 } as const
 
 const outcomes = {
@@ -90,6 +92,8 @@ const outcomes = {
   'read-session-place': [],
   'rename-session': ['invalid', 'not-found', 'conflict', 'unknown'],
   'pin-session': ['not-found', 'conflict', 'unknown'],
+  'list-session-settings': ['not-found'],
+  'set-session-setting': ['invalid', 'not-found', 'not-writable', 'conflict', 'unknown'],
 } as const
 const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 
@@ -214,6 +218,44 @@ describe('pin-session', () => {
     expect(observed.since).toBe(23)
     expectRoundTrip(observed.open, { tenant })
     expectRoundTrip(observed.frame, { kind: 'changed' })
+  })
+})
+
+describe('the settings of one session', () => {
+  const setting = { providerId: 'session', definitionId: 'handoffs', item: 'unlimited' }
+  const [unset, on] = [{ kind: 'unset' }, { kind: 'set', value: { kind: 'boolean', value: true } }]
+
+  it('are read with what was set for the session, what holds without it and whether it is locked, since minor 33', () => {
+    const operation = operations['list-session-settings']
+    expect(operation.since).toBe(33)
+    expectRoundTrip(operation.body, { tenant, session })
+    const shown = {
+      setting,
+      title: '不限交接次数',
+      purpose: '',
+      appliesAt: '',
+      consequence: null,
+      valueSchema: { kind: 'object', entries: [] },
+      own: on,
+      outer: unset,
+      effective: { value: on, source: 'session' },
+      locked: false,
+    }
+    expectRoundTrip(operation.outcomes.succeeded, { settings: [] })
+    expectRoundTrip(operation.outcomes.succeeded, {
+      settings: [shown, { ...shown, own: unset, effective: { value: unset, source: null } }],
+    })
+    const elsewhere = { ...shown, effective: { value: on, source: 'organization' } }
+    expect(readSample(operation.outcomes.succeeded, { settings: [elsewhere] }).ok).toBe(false)
+  })
+
+  it('are set or cleared one by one under a control identity, since minor 33', () => {
+    const operation = operations['set-session-setting']
+    expect(operation.since).toBe(33)
+    const body = { tenant, session, controlId: 'c-1', setting }
+    for (const value of [on, unset]) expectRoundTrip(operation.body, { ...body, value })
+    expect(readSample(operation.body, body).ok).toBe(false)
+    expectRoundTrip(operation.outcomes['not-writable'], { reason: 'locked' })
   })
 })
 

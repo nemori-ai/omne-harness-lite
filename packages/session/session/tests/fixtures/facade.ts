@@ -37,6 +37,7 @@ const CALLER: Readonly<Record<SessionCommand['kind'], SessionCallerClass>> = {
   requestCompaction: 'intake',
   startCompaction: 'coordinator',
   endCompaction: 'coordinator',
+  noteHandoffLimit: 'coordinator',
   configureAutoArchive: 'intake',
   considerAutoArchive: 'maintainer',
   recordIdle: 'maintainer',

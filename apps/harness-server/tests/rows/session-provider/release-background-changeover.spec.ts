@@ -114,6 +114,7 @@ it(
         conversation: session,
         this_session: 2,
         handoffs_so_far: 1,
+        handoff_limit: 5,
         sessions: [{ session: 1 }, { session: 2 }],
       })
       expect(toldBy(all[0], 'session.background-calls')).toBeUndefined()

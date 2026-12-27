@@ -118,6 +118,8 @@ export function createFakeClient(): FakeClient {
     'read-session-place',
     'rename-session',
     'pin-session',
+    'list-session-settings',
+    'set-session-setting',
   ]
   const client = Object.fromEntries(names.map(name => [name, operation(name)])) as Record<
     string,

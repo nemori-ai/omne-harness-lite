@@ -10,12 +10,8 @@ import type {
   LoopRecordRead,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import {
-  LoopDrive,
-  drivenLoop,
-  type DriveFor,
-  type LoopEngineDependencies,
-} from '../src/engine/drive.ts'
+import { LoopDrive, drivenLoop, type LoopEngineDependencies } from '../src/engine/drive.ts'
+import type { DriveFor } from '../src/engine/drive-for.ts'
 import { createAgentMeasurer } from '../src/measure.ts'
 import { OFFICIAL_LOOP } from '../src/official-loop/index.ts'
 import { declare, implementations, observed, output } from './extension-support.ts'

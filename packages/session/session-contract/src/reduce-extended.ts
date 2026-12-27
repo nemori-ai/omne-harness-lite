@@ -481,6 +481,9 @@ export function applyExtended(
     case 'session.compaction-ended':
       delete draft.compactionRequest
       return null
+    case 'session.handoff-limit-reached':
+      draft.limitTold = true
+      return null
     case 'session.handed-off':
       return applyHandedOff(draft, entry)
     case 'intake.dropped':

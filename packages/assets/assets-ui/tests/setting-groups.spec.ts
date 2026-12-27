@@ -44,4 +44,21 @@ describe('the blocks of the settings page', () => {
       ['别的', '别的 的说明', ['e']],
     ])
   })
+
+  it('the experiments of every owner are one block after the others, with those given up', () => {
+    const tried = (key: string, owner: SettingView['owner'], more: object): Row => {
+      const made = row(key, owner, group('own'))
+      return { ...made, view: { ...made.view, ...more } as SettingView }
+    }
+    const rows = [
+      tried('a', CALENDAR, { experiment: { consequence: 'c', impact: 'i' } }),
+      row('b', CALENDAR, group('environment', '日历与时区')),
+      tried('c', SCHEDULE, { retired: { reason: 'r', now: 'n' } }),
+      tried('d', { kind: 'asset', category: 'tool', name: 'Shell' }, { experiment: {} }),
+    ]
+    expect(groupsOf(rows).map(block => [block.title, block.rows.map(r => r.key)])).toEqual([
+      ['日历与时区', ['b']],
+      ['实验功能', ['a', 'c']],
+    ])
+  })
 })

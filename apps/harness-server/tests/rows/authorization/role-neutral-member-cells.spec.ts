@@ -146,6 +146,7 @@ const MUTATING = new Set([
   'requestCompaction',
   'startCompaction',
   'endCompaction',
+  'noteHandoffLimit',
   'configureAutoArchive',
   'considerAutoArchive',
   'recordIdle',

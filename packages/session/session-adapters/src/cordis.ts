@@ -174,7 +174,19 @@ export {
   sessionIntakeSettings,
   sessionIntakeSettingsPlugin,
 } from './intake-settings.ts'
+export {
+  handoffsLiftedBy,
+  sessionHandoffSettings,
+  sessionHandoffSettingsPlugin,
+  unlimitedHandoffsItem,
+} from './handoff-settings.ts'
 
+export {
+  SessionHandoffsLifted,
+  handoffsLiftedIn,
+  handoffsLiftedKey,
+  type HandoffsLifted,
+} from './cordis/handoff-standing.ts'
 export { sessionModelHistoryReadinessKey } from './cordis/model-history-readiness.ts'
 export { sessionExecutionStatusKey } from './cordis/execution-status.ts'
 export {

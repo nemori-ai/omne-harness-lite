@@ -44,7 +44,7 @@ import {
 } from './real-provider.ts'
 
 export const SESSION = 'session-1'
-const base = { tenant: TENANT_A, session: sessionId(SESSION) }
+export const base = { tenant: TENANT_A, session: sessionId(SESSION) }
 const access = { principal: 'tester', ...base }
 type Port = SessionTransactionPort<string>
 type Active = ReturnType<typeof activeRun>

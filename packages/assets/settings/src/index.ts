@@ -11,6 +11,7 @@ export {
   type SettingsEvaluationResult,
   type SettingResolution,
 } from './evaluation.ts'
+export { SESSION_LAYER, evaluateForSession, sessionTakes } from './session-layer.ts'
 export {
   AssetTargetSchema,
   IndependentTargetSchema,
