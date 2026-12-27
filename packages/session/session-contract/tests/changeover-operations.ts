@@ -1,8 +1,12 @@
 import { takeBackOf, type InputId, type RunId, type SessionCommand } from '../src/index.ts'
 import { creation, evidence } from '../src/testing.ts'
+import { compactionReads } from '../src/model-view.ts'
 import {
+  CALL,
   base,
+  bindCall,
   commit,
+  hearOfCall,
   handIn,
   nextToHand,
   observe,
@@ -75,7 +79,30 @@ const ends = (outcome: 'completed' | 'failed'): Operation => ({
           end: null,
         })),
 })
+/** Whether the compaction of a session has to keep the call: then no handoff is advised (Agent freezes it so). */
+export function keepsTheCall({ rows, snapshot }: Session): boolean {
+  const open = compactionReads(rows, snapshot, rows.at(-1)!.id)?.open ?? []
+  return rows.some(row => row.kind === 'call.bound' && open.some(ref => String(ref) === row.id))
+}
+
+/** One call in the background: started, moved there, stopped, ended; its outcome may be handed over again. */
+const CALL_OPERATIONS: readonly Operation[] = [
+  { name: 'call', act: ({ session }) => bindCall(session) },
+  { name: 'moves', act: ({ session }) => hearOfCall(session, 'placeholder') },
+  { name: 'outcome', most: 2, act: ({ session }, name) => hearOfCall(session, name) },
+  {
+    name: 'stop-call',
+    act: ({ session }) =>
+      session.snapshot.backgroundCalls === undefined
+        ? null
+        : commit(session, {
+            kind: 'stopCall',
+            input: { ...base, operation: operationOf('stop-call'), producer: CALL },
+          }),
+  },
+]
 export const OPERATIONS: readonly Operation[] = [
+  ...CALL_OPERATIONS,
   says('person', 'person'),
   says('later', 'person', words => ({ ...words, afterRun: true })),
   says('plugin', 'plugin'),
@@ -129,7 +156,7 @@ export const OPERATIONS: readonly Operation[] = [
     most: 2,
     act: ({ session }, name) => {
       const { run } = session.snapshot
-      if (run.kind !== 'active') return null
+      if (run.kind !== 'active' || keepsTheCall(session)) return null
       return commit(session, {
         kind: 'endCompaction',
         input: {

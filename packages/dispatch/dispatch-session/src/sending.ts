@@ -17,7 +17,7 @@ import {
   type WorkSent,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { messageText, reminderInput, reportText, type Said } from './inputs.ts'
+import { messageText, reminderInput, reportText, unreportedText, type Said } from './inputs.ts'
 import type { SessionCalls } from './ports.ts'
 import { DISPATCH_SOURCES, legalTenantOf } from './sources.ts'
 import { UNAVAILABLE, modesOf, read, sessionId, workOf } from './support.ts'
@@ -36,20 +36,25 @@ function standing(work: WorkSnapshot): DirectoryStanding {
   }
 }
 
+function outcomeText({ failure, from, dispatch, text }: InputToSend): string {
+  if (failure === undefined) return reportText(from, text)
+  const ended = unreportedText(from, dispatch ?? 'unknown', failure)
+  return text === '' ? ended : `${ended}\n\n${text}`
+}
+
 function wordsOf(
   input: InputToSend,
   source: 'report' | 'message',
   relation: RelationToReference | null,
 ): Readonly<{ text: string; said: Said }> {
+  const { failure } = input
   const text =
-    source === 'report'
-      ? reportText(input.from, input.text)
-      : messageText(input.from, relation, input.text)
+    source === 'message' ? messageText(input.from, relation, input.text) : outcomeText(input)
   const said: Said = {
     from: input.from.session,
     agent: input.from.agent ?? 'unknown',
     relation: relation ?? 'unknown',
-    text: input.text,
+    text: failure === undefined ? input.text : `${failure.cause}: ${failure.detail}`,
     ...(input.dispatch === undefined ? {} : { dispatch: input.dispatch }),
   }
   return { text, said }
@@ -133,7 +138,9 @@ export function createSending(
           session: sessionId(input.to),
           source: DISPATCH_SOURCES[source],
           request: input.input,
-          input: id => reminderInput(source, id, text, extra),
+          ...(input.call === undefined ? {} : { about: input.call }),
+          input: (id, opening) =>
+            reminderInput(source, id, opening === null ? text : `${opening}\n\n${text}`, extra),
         }),
       )
     },

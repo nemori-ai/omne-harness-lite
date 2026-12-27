@@ -32,7 +32,12 @@ export type SessionsListPage = Readonly<{
   next: string | null
   complete: boolean
 }>
-export type SessionsEntry = Readonly<{ position: string; kind: string; payload: unknown }>
+export type SessionsEntry = Readonly<{
+  position: string
+  kind: string
+  payload: unknown
+  segment?: number
+}>
 export type SessionsHistoryPage = Readonly<{
   entries: readonly SessionsEntry[]
   next: string | null
@@ -42,6 +47,7 @@ export type SessionsHistoryPage = Readonly<{
 }>
 export type SessionsHit = Readonly<{
   session: string
+  segment: number
   position: string
   kind: string
   at: string | null
@@ -72,12 +78,14 @@ export type SessionsReadInput = Readonly<{
   /** First the conversation a forked session started from. */
   inherited?: true
   after?: string
+  segment?: number
 }>
 export type SessionsSearchInput = Readonly<{
   content:
     | Readonly<{ kind: 'literals'; all: readonly string[]; caseSensitive: boolean }>
     | Readonly<{ kind: 'regex'; pattern: string; caseSensitive: boolean }>
   sessions: readonly string[] | null
+  segment: number | null
   archived: 'unarchived' | 'archived' | 'all'
   from: string | null
   to: string | null

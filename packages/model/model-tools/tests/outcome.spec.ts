@@ -8,8 +8,8 @@ describe('what a session reads of a call that ended after it stopped waiting', (
   it('is why it failed and what it cost, by the reason the settlement keeps', () => {
     const fault = { cause: 'output-unavailable', diagnostic: 'storage-budget', made: true }
     const settlement = { termination: { kind: 'failed', fault } } as never
-    expect(lateText('tc_1', 'generate', settlement, undefined)).toBe(
-      'The Models generate of call tc_1 ended after the call stopped waiting for it. Models generate ran to its end and its effects stand, but its result cannot be given: the provider made it, and the storage of this tenant is full (tell the person). It is charged. Do not send it again for the result.',
+    expect(lateText('generate', settlement, undefined)).toBe(
+      'A Models generate ended after its call stopped waiting for it. Models generate ran to its end and its effects stand, but its result cannot be given: the provider made it, and the storage of this tenant is full (tell the person). It is charged. Do not send it again for the result.',
     )
   })
 })

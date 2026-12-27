@@ -22,7 +22,7 @@ import { SERVICES_SILENT, completed, reachFrom, silent, unsettled } from './resu
 
 /** What the call ends with when its wait is closed before the outcome came. */
 export const DISPATCH_CLOSED_RESULT =
-  'The dispatch is still in progress: this call stopped waiting, the dispatched work did not stop. Its report will come to this session later as a reminder. Read it with the command show, or take it back with withdraw.'
+  'The dispatch is still in progress: this call stopped waiting, the dispatched work did not stop. Its report, or a word that there is none, will come to this session later as a reminder. Read it with the command show, or take it back with withdraw.'
 
 const STATE_MAX_BYTES = 256
 const stateSchema = z.strictObject({ dispatch: dispatchIdSchema })

@@ -21,6 +21,7 @@ const SEARCHABLE_KINDS = [
 export const searchHistory = object({
   tenant: { rule: tenant },
   sessions: { rule: nullable({ kind: 'array', item: session, max: 64 }), optional: true },
+  segment: { rule: { kind: 'positive-integer' }, optional: true, since: 32 },
   archived: { rule: literal('unarchived', 'archived', 'all'), optional: true },
   from: { rule: nullable(instant), optional: true },
   to: { rule: nullable(instant), optional: true },
@@ -48,6 +49,7 @@ export const searchHistory = object({
 })
 const searchHit = object({
   session: { rule: session },
+  segment: { rule: { kind: 'positive-integer' }, optional: true, since: 32 },
   position: { rule: text },
   kind: { rule: literal(...SEARCHABLE_KINDS) },
   at: { rule: nullable(instant) },

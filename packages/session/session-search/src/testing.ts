@@ -87,6 +87,11 @@ export function createMemoryLog(): MemoryLog {
       archived: log.archived,
     }))
   const unavailable = () => fail('unavailable' as const)
+  const segmentAt = (session: SessionId, position: string): number =>
+    (logs.get(session)?.commits ?? [])
+      .flatMap(commit => commit.entries)
+      .filter(({ id, kind }) => kind === 'session.opened' && BigInt(id) <= BigInt(position))
+      .length + 1
 
   type Read = Readonly<{ entry: HistoryEntry; at: number | null }>
   const pageOf = (input: LogRange): LogPage<Read> | null => {
@@ -129,7 +134,7 @@ export function createMemoryLog(): MemoryLog {
         position: entry.id,
         revision: entry.revision,
         at,
-        match: judge(entry),
+        match: judge(entry, () => segmentAt(input.session, entry.id)),
       }))
       return succeed({ ...page, entries })
     },
@@ -157,7 +162,7 @@ export function createMemoryLog(): MemoryLog {
                 position: entry.id,
                 revision: entry.revision,
                 at: commit.at,
-                match: judge(entry),
+                match: judge(entry, () => segmentAt(point.session, entry.id)),
               }
           }
           return null
@@ -189,6 +194,7 @@ export function createMemoryLog(): MemoryLog {
     tail: session => revisionOf(BigInt(logs.get(session)?.commits.length ?? 0)),
     scan(query) {
       const named = query.scope.kind === 'sessions' ? query.scope.sessions : null
+      const { segment } = query.spec
       const keys: string[] = []
       for (const [session, log] of logs) {
         if (named !== null && !named.includes(session)) continue
@@ -198,6 +204,7 @@ export function createMemoryLog(): MemoryLog {
           for (const entry of commit.entries) {
             if (!isSearchableKind(entry.kind)) continue
             if (commit.at !== null) when = commit.at
+            if (segment !== null && segmentAt(session, entry.id) !== segment) continue
             if (inWindow(query.window, when) && matchEntry(query, entry) !== null)
               keys.push(`${session}#${entry.id}`)
           }
@@ -417,12 +424,13 @@ export function randomCommit(
   sessions: readonly SessionId[],
 ): void {
   const messages = Array.from({ length: 1 + rng.below(3) }, () => ({
-    kind: rng.pick(RANDOM_KINDS),
+    kind: rng.pick(RANDOM_KINDS) as string,
     blocks: Array.from({ length: rng.below(4) }, () => ({
       text: randomText(rng, 12),
       toModel: rng.below(3) > 0,
     })),
   }))
+  if (rng.below(6) === 0) messages.splice(rng.below(2), 0, { kind: 'session.opened', blocks: [] })
   clock.at += rng.below(3) * 50
   log.commit(rng.pick(sessions), messages, rng.below(4) === 0 ? null : clock.at)
 }
@@ -439,6 +447,13 @@ export function randomQuery(rng: Rng, top: number, sessions: readonly SessionId[
       ? { kind: 'regex', pattern: rng.pick(RANDOM_PATTERNS), caseSensitive }
       : { kind: 'literals', all: rng.below(4) === 0 ? [word(), word()] : [word()], caseSensitive }
   const from = rng.below(4) === 0 ? rng.below(top + 1) : null
+  const scope = (): SearchQuery['scope'] => {
+    const asked = rng.below(6)
+    if (asked > 1) return { kind: 'tenant' }
+    if (asked === 1)
+      return { kind: 'sessions', sessions: sessions.filter(() => rng.below(2) === 0) }
+    return { kind: 'sessions', sessions: [rng.pick(sessions)], segment: 1 + rng.below(3) }
+  }
   return {
     content,
     kinds: SEARCHABLE_KINDS.filter(() => rng.below(3) === 0),
@@ -446,9 +461,6 @@ export function randomQuery(rng: Rng, top: number, sessions: readonly SessionId[
     to: rng.below(4) === 0 ? (from ?? 0) + rng.below(top + 1) : null,
     modelReadable: rng.below(3) === 0 ? 'only' : 'any',
     archived: rng.pick(['all', 'all', 'archived', 'unarchived'] as const),
-    scope:
-      rng.below(4) === 0
-        ? { kind: 'sessions', sessions: sessions.filter(() => rng.below(2) === 0) }
-        : { kind: 'tenant' },
+    scope: scope(),
   }
 }

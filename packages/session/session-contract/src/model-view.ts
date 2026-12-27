@@ -5,6 +5,7 @@ import {
   summarizeModelProvenance,
 } from './model-provenance.ts'
 import { projectModelMessage } from './model-projection.ts'
+import { inBackground } from './call-settlement.ts'
 import { requiredWorkEntries } from './work-entry-state.ts'
 import { SessionValidationFailure } from './session-validation.ts'
 import {
@@ -241,6 +242,7 @@ export function compactionReads(
             item.id === value.consumption &&
             item.results.every(result => result.completion === null),
         ) &&
+        !inBackground(snapshot, value.consumption) &&
         !(snapshot.callRegistrations ?? []).some(
           item => item.consumption === value.consumption && item.voided !== undefined,
         ))

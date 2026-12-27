@@ -205,6 +205,32 @@ export async function readOnAfter(port: Port, after: EntryId): Promise<readonly 
   }
 }
 
+type Way = 'forward' | 'backward'
+export const ASKED = { ...access, kinds: [], from: null, pageBytes: 1 } as const
+export const beginSession = (
+  port: Port,
+  segment: number,
+  direction: Way,
+  from: EntryId | null = null,
+) => port.history.begin({ ...ASKED, from, direction, segment })
+
+/** The entries of one session of the thread, page by page. */
+export async function readSession(
+  port: Port,
+  segment: number,
+  direction: Way,
+  from: EntryId | null = null,
+) {
+  const told: EntryId[] = []
+  let read = await beginSession(port, segment, direction, from)
+  for (;;) {
+    if ('failure' in read) throw new Error(`history: ${JSON.stringify(read.failure)}`)
+    told.push(...read.ok.entries.map(({ id }) => id))
+    if (read.ok.next === null) return told
+    read = await port.history.next({ ...access, cursor: read.ok.next })
+  }
+}
+
 /** Everything a reader of the session is told, but the index over the rows of each store. */
 export async function toldBy(port: Port) {
   const { historyIndex: _index, ...work } = await workOf(port)

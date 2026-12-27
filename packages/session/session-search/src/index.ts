@@ -65,6 +65,7 @@ export {
   matchEntry,
   type BlockMatch,
   type CompiledQuery,
+  type Judge,
   type JudgeSpec,
   type QueryLimits,
   type QueryRefusal,

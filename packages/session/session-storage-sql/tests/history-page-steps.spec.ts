@@ -37,8 +37,8 @@ const twoBounds = (edge: bigint, kinds: readonly string[]) => ({
   params: [...BIND, edge, BigInt(ENTRIES), ...kinds, 201n],
 })
 
-const backward = (edge: bigint, kinds: readonly string[]) =>
-  pageQuery({ bind: BIND, forward: false, edge, upper: BigInt(ENTRIES), kinds })
+const backward = (edge: bigint, kinds: readonly string[], above = 0n) =>
+  pageQuery({ bind: BIND, forward: false, edge, upper: BigInt(ENTRIES), above, kinds })
 
 const positions = (
   db: DatabaseSync,
@@ -66,12 +66,17 @@ describe('reading a page of a long history backward, only some kinds', () => {
     const db = longSession()
     db.exec(`UPDATE sl_entry SET kind = 'run.terminal' WHERE position = 7`)
     const rare = ['run.terminal', 'session.archived']
-    const forward = { bind: BIND, forward: true, edge: 0n, upper: BigInt(ENTRIES), kinds: rare }
+    const within = { edge: 0n, upper: BigInt(ENTRIES), above: 0n }
+    const forward = { bind: BIND, forward: true, ...within, kinds: rare }
     for (const query of [backward(BigInt(ENTRIES + 1), rare), pageQuery(forward)]) {
       const measured = measureStatement(db, query.sql, query.params as SQLInputValue[])
       expect(measured.rows).toBe(1)
       expect(measured.vmSteps).toBeLessThanOrEqual(1_000)
     }
+    const later = backward(BigInt(ENTRIES + 1), rare, 7n)
+    const none = measureStatement(db, later.sql, later.params as SQLInputValue[])
+    expect(none.rows).toBe(0)
+    expect(none.vmSteps).toBeLessThanOrEqual(1_000)
     const walked = twoBounds(BigInt(ENTRIES + 1), rare)
     const before = measureStatement(db, walked.sql, walked.params as SQLInputValue[])
     expect(before.vmSteps).toBeGreaterThan(ENTRIES)

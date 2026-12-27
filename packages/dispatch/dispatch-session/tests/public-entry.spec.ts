@@ -14,5 +14,6 @@ it('exports the sources, the texts of the three inputs, the adapter of the sessi
     'messageText',
     'reportText',
     'sessionOfDispatch',
+    'unreportedText',
   ])
 })

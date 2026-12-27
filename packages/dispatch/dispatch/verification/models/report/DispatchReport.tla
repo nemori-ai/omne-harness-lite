@@ -2,8 +2,8 @@
 (* One dispatch (spawn or delegate) of one dispatching call. Each action is one
    commit of its owner: the dispatch registry, the Tool ledger of the dispatching
    call, or the log of the dispatching session. The model checks that a report is
-   made at most once, is handed over at exactly one place, and that the
-   dispatching call always gets an outcome. *)
+   made at most once, that it, or that there is none, is handed over at exactly
+   one place, and that the dispatching call always gets an outcome. *)
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS MaxTries
@@ -15,8 +15,8 @@ VARIABLES
   run,          \* the run the assignment started: running, ok, bad
   wait,         \* the wait of the dispatching call: open, answered, closed
   answer,       \* what the wait was answered with
-  delivery,     \* where the report went: none, pending, result, input, undeliverable
-  log,          \* report inputs in the log of the dispatching session, by submission id
+  delivery,     \* where the report, or that there is none, went: none, pending, result, input, undeliverable
+  log,          \* inputs of the outcome in the log of the dispatching session, by submission id
   tries,        \* how many times the input was sent
   archived      \* the dispatching session is archived
 
@@ -26,7 +26,9 @@ CanReport == state = "started"
 CanWithdraw == state = "started"
 WaitGone == wait = "closed"
 SubOf(n) == "rep"
-CanSendInput == state = "reported" /\ delivery = "pending" /\ WaitGone /\ ~archived
+\* What a call that stopped waiting was told still comes.
+Owed == state \in {"reported", "failed"}
+CanSendInput == Owed /\ delivery = "pending" /\ WaitGone /\ ~archived
 Outcome ==
   CASE state = "reported" -> "report"
     [] state = "withdrawn" -> "withdrawn"
@@ -55,8 +57,8 @@ RunEndsOk ==
 \* The run fails or is cancelled; without a report the dispatch fails.
 RunEndsBad ==
   /\ run = "running" /\ run' = "bad"
-  /\ state' = IF state = "started" THEN "failed" ELSE state
-  /\ UNCHANGED <<reports, withdrawn, wait, answer, delivery, log, tries, archived>>
+  /\ IF state = "started" THEN state' = "failed" /\ delivery' = "pending" ELSE UNCHANGED <<state, delivery>>
+  /\ UNCHANGED <<reports, withdrawn, wait, answer, log, tries, archived>>
 
 \* The dispatcher withdraws the work.
 Withdraw ==
@@ -83,13 +85,13 @@ AnswerWait ==
   /\ wait' = "answered" /\ answer' = Outcome
   /\ UNCHANGED <<state, reports, withdrawn, run, delivery, log, tries, archived>>
 
-\* The registry records that the report became the result of the call.
+\* The registry records that the outcome became the result of the call.
 RecordResult ==
-  /\ state = "reported" /\ delivery = "pending" /\ wait = "answered" /\ answer = "report"
+  /\ Owed /\ delivery = "pending" /\ wait = "answered" /\ answer = Outcome
   /\ delivery' = "result"
   /\ UNCHANGED <<state, reports, withdrawn, run, wait, answer, log, tries, archived>>
 
-\* The wait is gone: the report is sent into the dispatching session. The outcome
+\* The wait is gone: the outcome is sent into the dispatching session. The outcome
 \* of the send may stay unknown, so it can be sent again.
 SendInput ==
   /\ CanSendInput /\ tries < MaxTries
@@ -102,7 +104,7 @@ RecordInput ==
   /\ UNCHANGED <<state, reports, withdrawn, run, wait, answer, log, tries, archived>>
 
 RecordUndeliverable ==
-  /\ state = "reported" /\ delivery = "pending" /\ archived /\ WaitGone /\ log = {}
+  /\ Owed /\ delivery = "pending" /\ archived /\ WaitGone /\ log = {}
   /\ delivery' = "undeliverable"
   /\ UNCHANGED <<state, reports, withdrawn, run, wait, answer, log, tries, archived>>
 
@@ -124,14 +126,14 @@ TypeOK ==
 
 AtMostOneReport == reports <= 1
 
-DeliveredOnce == Cardinality(log) <= 1 /\ ~(answer = "report" /\ log # {})
+DeliveredOnce == Cardinality(log) <= 1 /\ ~(answer # "none" /\ log # {})
 
 WithdrawExcludesReport == ~(withdrawn /\ reports > 0)
 
 Settled == run # "running" /\ ~ENABLED SysNext
 
 NoStrandedReport ==
-  (Settled /\ state = "reported" /\ ~archived) => delivery \in {"result", "input"}
+  (Settled /\ Owed /\ ~archived) => delivery \in {"result", "input"}
 
 CallAlwaysSettles == Settled => wait # "open"
 ===============================================================================

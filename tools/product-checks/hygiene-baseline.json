@@ -78,7 +78,7 @@
       "packages/session/session-adapters/src/testing/factory.ts": 1107,
       "packages/session/session-adapters/src/testing/journal.ts": 1990,
       "packages/session/session-adapters/src/testing/session.ts": 1087,
-      "packages/session/session-contract/src/testing-transactions.ts": 2300,
+      "packages/session/session-contract/src/testing-transactions.ts": 2291,
       "packages/tool/tool-contract/src/testing-executor-binding.ts": 1022,
       "packages/tool/tool-cordis-contract/src/testing.ts": 1374,
       "packages/tool/tool-host-local/src/start-coordinator.ts": 1037,

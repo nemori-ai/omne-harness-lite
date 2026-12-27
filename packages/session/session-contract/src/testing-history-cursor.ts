@@ -1,6 +1,8 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { HistoryEntry, SessionFailure } from './faces.ts'
+import type { HistoryEntry, SessionFailure, SessionHistory } from './faces.ts'
+import { NO_SUCH_SEGMENT, segmentRefusal } from './segment.ts'
+import { segmentRange } from './testing-residents.ts'
 import type { EntryId, SessionId } from './identity.ts'
 
 /** Where a history read of the memory double stands; `inherited` counts the pages of the prefix given. */
@@ -9,6 +11,8 @@ export type Cursor = Readonly<{
   session: SessionId
   kinds: readonly string[]
   direction: 'forward' | 'backward'
+  /** Set for a read of one session of the thread: where its entries begin. */
+  lower?: number
   upper: number
   scanned: number
   pageBytes: number
@@ -33,6 +37,37 @@ export function decodeCursor(text: string): Cursor | null {
   } catch {
     return null
   }
+}
+
+type Held = Readonly<{ entries: readonly HistoryEntry[] }>
+const wrong = (field: string, reason: string) => fail({ kind: 'invalid', field, reason } as const)
+
+export function beginCursor(
+  { entries }: Held,
+  input: Parameters<SessionHistory<unknown>['begin']>[0],
+): Outcome<Cursor, SessionFailure> {
+  const { session, kinds, direction, pageBytes, from } = input
+  if (!Number.isInteger(pageBytes) || pageBytes < 1)
+    return wrong('pageBytes', 'not a positive integer')
+  const refused = segmentRefusal(input)
+  if (refused !== null) return fail(refused)
+  const range = segmentRange(entries, input.segment)
+  if (range === null) return fail(NO_SUCH_SEGMENT)
+  const at = from === null ? null : entries.findIndex(entry => entry.id === from)
+  if (at !== null && (at < range.lower || at >= range.upper))
+    return wrong('from', 'not an entry of this session')
+  const forward = direction === 'forward'
+  const tenant = (tenantCodec.encode(input.tenant) as { ok: true; value: string }).value
+  return succeed({
+    tenant,
+    session,
+    kinds,
+    direction,
+    pageBytes,
+    lower: range.lower,
+    upper: forward ? range.upper : (at ?? range.upper),
+    scanned: forward ? (at === null ? range.lower : at + 1) : 0,
+  })
 }
 
 export function sinceCursor(

@@ -7,7 +7,14 @@ import {
 import { fixtureTenant } from '../entry/support.ts'
 
 type Sending = Parameters<WorkPort['send']>[0]
-const RESULT = { session: 'ses-1', request: 'r-1', text: 'done', shown: [], wake: true }
+const RESULT = {
+  session: 'ses-1',
+  call: 'call-1',
+  request: 'r-1',
+  text: 'done',
+  shown: [],
+  wake: true,
+}
 
 async function sending(sent: WorkSent) {
   const asked: Sending[] = []
@@ -20,9 +27,15 @@ describe('a result of Models that no call waits for any more', () => {
     const { answer, asked } = await sending({ kind: 'arrived', input: 'in' as never })
     expect(answer).toBe('sent')
     expect(asked).toMatchObject([
-      { session: 'ses-1', source: MODEL_RESULTS_SOURCE, request: 'r-1' },
+      { session: 'ses-1', source: MODEL_RESULTS_SOURCE, request: 'r-1', about: 'call-1' },
     ])
-    const value = asked[0]?.input('in' as never)
+    const texts = (opening: string | null) =>
+      (asked[0]!.input('in' as never, opening).message.blocks as unknown as { text: string }[]).map(
+        ({ text }) => text,
+      )
+    expect(texts(null)).toEqual(['done'])
+    expect(texts('This is background call b1.')).toEqual(['This is background call b1.\n\ndone'])
+    const value = asked[0]?.input('in' as never, null)
     expect(value).toMatchObject({
       input: 'in',
       source: MODEL_RESULTS_SOURCE,

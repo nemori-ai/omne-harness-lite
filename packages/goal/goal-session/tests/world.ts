@@ -78,6 +78,7 @@ export function world(describe: DescribeCall = describeRun) {
     state.work = readsAfterWaits.shift() ?? state.work
   }
   const port = createWorkPort({
+    callOf: () => null,
     async read({ session }) {
       const found = state.works.get(session) ?? state.work
       if (found.kind !== 'read') return 'unavailable'

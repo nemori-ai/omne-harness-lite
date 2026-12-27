@@ -199,8 +199,12 @@ describe('a message goes between any two open sessions of one tenant', () => {
   })
 })
 
-type Outcome = Pick<Dispatch, 'state' | 'delivery'>
-const due = (state: Dispatch['state']): Outcome => ({ state, delivery: { kind: 'pending' } })
+type Outcome = Pick<Dispatch, 'state' | 'delivery' | 'mode'>
+const due = (state: Dispatch['state']): Outcome => ({
+  state,
+  mode: 'delegate',
+  delivery: { kind: 'pending' },
+})
 const record = (delivery: object) => ({ kind: 'record', delivery })
 const HOLD = { kind: 'hold' }
 const ENDED = ['reported', 'failed', 'withdrawn', 'handed-off'] as const
@@ -214,10 +218,13 @@ describe('an outcome goes to the wait of the call first', () => {
 
   it('takes no step for a dispatch whose delivery is not pending, whatever the wait answers', () => {
     for (const wait of ['delivered', 'closed', 'unreadable'] as const) {
-      expect(settleWait({ state: 'started', delivery: null }, wait)).toEqual(HOLD)
-      expect(settleWait({ state: 'reported', delivery: { kind: 'undeliverable' } }, wait)).toEqual(
-        HOLD,
-      )
+      expect(settleWait({ state: 'started', mode: 'delegate', delivery: null }, wait)).toEqual(HOLD)
+      expect(
+        settleWait(
+          { state: 'reported', mode: 'delegate', delivery: { kind: 'undeliverable' } },
+          wait,
+        ),
+      ).toEqual(HOLD)
     }
   })
 
@@ -234,10 +241,17 @@ describe('an outcome goes to the wait of the call first', () => {
     expect(settleWait(due(state), 'unreadable')).toEqual(HOLD)
   })
 
-  it('only a report has a second place to go to when the wait is closed', () => {
-    expect(settleWait(due('reported'), 'closed')).toEqual({ kind: 'send-input' })
-    for (const state of ['failed', 'withdrawn', 'handed-off'] as const)
+  it('a report, or that there is none, has a second place to go to when the wait is closed', () => {
+    for (const state of ['reported', 'failed'] as const)
+      expect(settleWait(due(state), 'closed')).toEqual({ kind: 'send-input' })
+    for (const state of ['withdrawn', 'handed-off'] as const)
       expect(settleWait(due(state), 'closed')).toEqual(record({ kind: 'wait-closed' }))
+  })
+
+  it('a stopped workflow was told that nothing follows, so its failure goes nowhere', () => {
+    expect(settleWait({ ...due('failed'), mode: 'workflow' }, 'closed')).toEqual(
+      record({ kind: 'wait-closed' }),
+    )
   })
 })
 

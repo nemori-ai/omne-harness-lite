@@ -536,6 +536,7 @@ export interface SessionHistory<P> {
         direction: 'forward' | 'backward'
         pageBytes: number
         inherited?: true
+        segment?: number
       }>,
   ): Reply<HistoryPage>
   next(input: SessionAccess<P> & Readonly<{ cursor: string }>): Reply<HistoryPage>

@@ -21,14 +21,18 @@ export function deliveryDue(dispatch: Pick<Dispatch, 'delivery'>): boolean {
   return dispatch.delivery?.kind === 'pending'
 }
 
-/** Only the answer "closed" sends a report on to its second place: while the wait cannot be read, nothing moves. */
+// A call that stopped waiting was told that a word of its work still comes: the report, or that there is none. A stopped workflow was told that nothing follows, and whoever takes work back knows it.
+const owesAWord = ({ state, mode }: Pick<Dispatch, 'state' | 'mode'>): boolean =>
+  state === 'reported' || (state === 'failed' && mode !== 'workflow')
+
+/** Only the answer "closed" sends an outcome on to its second place: while the wait cannot be read, nothing moves. */
 export function settleWait(
-  dispatch: Pick<Dispatch, 'state' | 'delivery'>,
+  dispatch: Pick<Dispatch, 'state' | 'delivery' | 'mode'>,
   wait: WaitAnswer,
 ): DeliveryStep {
   if (!deliveryDue(dispatch) || wait === 'unreadable') return HOLD
   if (wait === 'delivered') return record({ kind: 'delivered', to: 'result' })
-  return dispatch.state === 'reported' ? { kind: 'send-input' } : record({ kind: 'wait-closed' })
+  return owesAWord(dispatch) ? { kind: 'send-input' } : record({ kind: 'wait-closed' })
 }
 
 /** The second place of a report is the dispatching work. A send made again is recognised there, so nothing is looked up before it. */

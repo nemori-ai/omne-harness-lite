@@ -39,7 +39,7 @@ describe('the dispatch command: the first segment', () => {
     })
     expect(first.ok.closedResult).toBe(DISPATCH_CLOSED_RESULT)
     expect(DISPATCH_CLOSED_RESULT).toBe(
-      'The dispatch is still in progress: this call stopped waiting, the dispatched work did not stop. Its report will come to this session later as a reminder. Read it with the command show, or take it back with withdraw.',
+      'The dispatch is still in progress: this call stopped waiting, the dispatched work did not stop. Its report, or a word that there is none, will come to this session later as a reminder. Read it with the command show, or take it back with withdraw.',
     )
     expect(JSON.parse(new TextDecoder().decode(first.ok.state))).toEqual({ dispatch: accepted.id })
     expect(w.made('dispatch')).toEqual([
