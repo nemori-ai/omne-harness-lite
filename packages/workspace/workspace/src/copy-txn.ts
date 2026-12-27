@@ -103,6 +103,8 @@ export type CopyMore = Readonly<{
   said: SaidOfLanding | null
   wentBack: Readonly<{ checkpoint: CheckpointId; base: CheckpointId }> | null
   lodging: Lodging
+  /** The round that works in it, or did last. */
+  run?: string
   /** What came with it beside its checkpoint, and its agent removed: it does not come again. */
   notBrought?: readonly RelativePath[]
   settling: readonly ClashMet[]

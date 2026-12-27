@@ -1,6 +1,7 @@
 import {
   because,
   PERSON,
+  roundsToTake,
   type CheckpointId,
   type FileClash,
   type FilesNamed,
@@ -23,7 +24,7 @@ import type { Remembered } from './remembered.ts'
 import { landedBy, named } from './rework.ts'
 import type { createRoundWriting } from './rounds-written.ts'
 import { composed, statesIn } from './rounds.ts'
-import { roundsToTake, takenOut } from './taken-out.ts'
+import { takenOut } from './taken-out.ts'
 import { leftOf } from './what-is-left.ts'
 import { between, type FileBetween } from './trees.ts'
 
@@ -73,8 +74,13 @@ async function record(
 ): Promise<WorkInHand> {
   const { work: before, source, landing, at } = undoing
   const paths = files.map(({ path }) => path)
-  // Whoever may take it out was asked when it was asked for.
-  const may = async () => ({ kind: 'allowed' as const })
+  const { by } = undoing.ask
+  const tenant = source.root.tenant
+  // A person may by what they are in the workspace, which was asked when they did. An agent may write here what it might by itself.
+  const may = async (paths: readonly RelativePath[]) =>
+    by === null || isGivingBack
+      ? ({ kind: 'allowed' } as const)
+      : deps.permits.mayWrite({ tenant, line: by, source: source.at, paths })
   await expectWritable(deps, undoing, { seen: sides.from, into: sides.into }, files, may)
   const recordedAtMs = before?.recordedAtMs ?? deps.now()
   const aside = await asideSince(deps.contents, source.root, paths, recordedAtMs)
@@ -252,7 +258,7 @@ export function createUndoing(
     signal?: AbortSignal,
   ): Promise<LandingStep> => {
     const [of, root] = [await store.landing(ask.of), await store.landing(ask.root)].map(readIn)
-    const rounds = of && root ? roundsToTake(root, of, ask.toward) : []
+    const rounds = of && root ? roundsToTake(root.rounds, of.rounds, ask.toward) : []
     if (!of || !root || of.isLetGo === true || (rounds.length === 0 && root.isLetGo === true)) {
       const stop: LandingStop = { kind: 'unsupported', reason: because('kept-no-more') }
       const end = { kind: 'stopped', stop } as const

@@ -23,6 +23,7 @@ export type CopyScripts = Readonly<{
   'came-back': [back.CameBackCommand, ReturnType<typeof back.cameBack>]
   'go-back': [back.GoBackCommand, ReturnType<typeof back.goBack>]
   'continue-copy': [back.ContinueCopyCommand, ReturnType<typeof back.continueCopy>]
+  'round-begins': [copies.RoundBeginsCommand, ReturnType<typeof copies.roundBegins>]
   'take-in': [copies.TakeInCommand, copies.TakeInResult]
   'took-in': [copies.TookInCommand, ReturnType<typeof copies.tookIn>]
   'ask-to-land': [landing.AskToLandCommand, landing.AskToLandResult]

@@ -89,11 +89,9 @@ export function createStanding(deps: CopyDeps, places: Places) {
     }
   }
 
-  async function landingsOf({ origin }: CopyRecord): Promise<readonly LandingRecord[]> {
+  async function landingsOf({ copy, origin }: CopyRecord): Promise<readonly LandingRecord[]> {
     const all = readIn(await store.landings(origin.source, null, LANDINGS_LOOKED_AT))
-    const isTheirs = ({ line, tenant, undoes }: LandingRecord) =>
-      line === origin.line && tenant === origin.tenant && undoes === null
-    return all.filter(isTheirs)
+    return all.filter(each => each.copy === copy)
   }
 
   async function sourceAt({ origin, workspace }: CopyRecord): Promise<string> {

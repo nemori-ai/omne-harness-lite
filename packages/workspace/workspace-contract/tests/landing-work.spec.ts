@@ -10,6 +10,7 @@ import {
   relativePath,
   roundsOf,
   startRound,
+  roundsToTake,
   undoingOf,
   type FileAhead,
   type FileState,
@@ -109,12 +110,26 @@ it('takes an answer about a file once', () => {
 
 it('undoes the last round first', () => {
   const rounds = [
-    [{ path: p, before: 'p0', after: 'p1' }],
-    [{ path: p, before: 'p1m', after: 'p2' }],
+    { before: 'p0', after: 'p1' },
+    { before: 'p1m', after: 'p2' },
   ]
-  expect(undoingOf(rounds).map(({ base, to }) => [base[0]!.after, to[0]!.after])).toEqual([
-    ['p2', 'p1m'],
-    ['p1', 'p0'],
+  expect(undoingOf(rounds)).toEqual([
+    { base: 'p2', toward: 'p1m' },
+    { base: 'p1', toward: 'p0' },
+  ])
+})
+
+it('takes back what the last to move it wrote, and where that wrote nothing, what the landing did', () => {
+  const landed = [
+    { before: 'p0', after: 'p1' },
+    { before: 'p1m', after: 'p2' },
+  ]
+  const latest = [{ before: 'x', after: 'y' }]
+  expect(roundsToTake(landed, latest, 'in')).toBe(latest)
+  expect(roundsToTake(landed, [], 'out')).toBe(landed)
+  expect(undoingOf(roundsToTake(landed, [], 'in'))).toEqual([
+    { base: 'p0', toward: 'p1' },
+    { base: 'p1m', toward: 'p2' },
   ])
 })
 

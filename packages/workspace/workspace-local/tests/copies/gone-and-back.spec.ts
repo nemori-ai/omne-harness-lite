@@ -97,7 +97,7 @@ describe('a copy whose directory was half gone when the process stopped', () => 
     here.clock.now += 1
     await diesAt('takeDown', service => service.tidy(), half)
     await here.service.tidy()
-    expect(await here.service.reopen(ALICE, line('fee'))).toBe('reopened')
+    expect(await here.service.beginRound(ALICE, line('fee'), 'round')).toBe('reopened')
     await put(fee.directory, { 'note.md': 'n\n' })
     expect(await landed()).toBe('landed')
     expect(await filesOf(root)).toEqual({ ...before, 'note.md': 'n\n' })
@@ -221,6 +221,7 @@ describe('what is brought along beside the checkpoint, once the copy is brought 
     await here.service.takeIn(ALICE, line('gee'), fee.copy, new AbortController().signal)
     const both = { 'fix/new.txt': 'a person made this\nand gee went on\n' }
     await put(fee.directory, both)
+    expect(await lines.land('gee', at)).toMatchObject({ end: { rework: { kind: 'brought-in' } } })
     expect(await lines.land('gee', at)).toMatchObject({ kind: 'ended', end: { kind: 'landed' } })
     expect(await filesOf(root)).toMatchObject(both)
   })

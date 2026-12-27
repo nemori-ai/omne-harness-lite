@@ -311,7 +311,7 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
       const line = lineNamed(session)
       ends.forget(session)
       if (quiet.get(session) !== execution) {
-        await copies.reopen(access(principal, tenant), line)
+        await copies.beginRound(access(principal, tenant), line, execution)
         await copies.callAway(access(principal, tenant), line, null)
         remember(session, execution)
       }

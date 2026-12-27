@@ -272,7 +272,12 @@ export interface WorkspaceCopies<P> {
 
   discard(access: Access<P>, copy: InstanceId, operation?: OperationId): Promise<CopyClosed>
   bringBack(access: Access<P>, copy: InstanceId, operation?: OperationId): Promise<CopyBroughtBack>
-  reopen(access: Access<P>, line: LineOfWork): Promise<'none' | 'reopened' | 'unavailable'>
+  /** Asked before the first thing it does in that round: a copy that closed by itself is there again, and how its copies were in the round before is kept no more. */
+  beginRound(
+    access: Access<P>,
+    line: LineOfWork,
+    run: string,
+  ): Promise<'none' | 'reopened' | 'unavailable'>
   goBack(
     access: Access<P>,
     copy: InstanceId,

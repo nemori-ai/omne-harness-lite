@@ -219,6 +219,18 @@ export function takeInEarly(txn: WorkspaceTxn, command: TakeInCommand): TakeInRe
   return { kind: 'begun' }
 }
 
+export type RoundBeginsCommand = Readonly<{ copy: InstanceId; run: string }>
+
+export function roundBegins(
+  txn: WorkspaceTxn,
+  { copy, run }: RoundBeginsCommand,
+): Readonly<{ kind: 'changed' | 'stale' }> {
+  const record = txn.copy(copy)
+  if (record === null || record.state.kind === 'closed') return { kind: 'stale' }
+  txn.updateCopy({ ...record, more: { ...record.more, run } })
+  return { kind: 'changed' }
+}
+
 export type TookInCommand = Readonly<{
   copy: InstanceId
   from: CheckpointId

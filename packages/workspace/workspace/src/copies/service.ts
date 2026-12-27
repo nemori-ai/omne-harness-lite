@@ -100,7 +100,7 @@ export function createCopies<P>(deps: CopiesDependencies<P>): CopiesService<P> {
           changes: { unread: error instanceof Error ? error.message : String(error) },
           repositories: NONE,
         }))
-        const placed = await placesOfClash(record, checkpoints).catch(() => [])
+        const placed = await placesOfClash(record, checkpoints, detail!.isOwn).catch(() => [])
         return {
           kind: 'read',
           copy: detail!,

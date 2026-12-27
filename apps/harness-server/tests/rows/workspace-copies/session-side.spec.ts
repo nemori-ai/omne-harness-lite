@@ -64,7 +64,7 @@ function world(
       return answer
     },
     callAway: async () => void (seen.away += 1),
-    reopen: async () => ((seen.reopened += 1), 'none'),
+    beginRound: async () => ((seen.reopened += 1), 'none'),
     checked: async (_access: unknown, _line: unknown, of: object) => {
       seen.checked.push(of)
       return 'taken'

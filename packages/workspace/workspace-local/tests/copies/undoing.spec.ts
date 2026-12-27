@@ -383,6 +383,35 @@ it('that half of it is out, and nobody can read how far, is told as that, and an
   expect(await words()).toEqual([['entangled', 'fee']])
 })
 
+it('an agent takes out only what it might write there itself, and is told which files; a person is not held to that', async () => {
+  await put(fee.directory, { 'src/a.ts': 'a\n', 'src/b.ts': 'b\n' })
+  const id = await landed('fee')
+  const asked: unknown[] = []
+  const kept = here.landings({
+    permits: {
+      mayWrite: async ({ line: of, paths }) => {
+        asked.push([of, [...paths].toSorted()])
+        return { kind: 'denied', paths: paths.filter(path => path.endsWith('a.ts')) }
+      },
+    },
+  })
+  const before = await filesOf(root)
+  expect(await move(id, 'out', 'other')).toBe('accepted')
+  await lines.work(at, kept)
+  expect(asked).toEqual([['other', ['src/a.ts', 'src/b.ts']]])
+  expect(await filesOf(root)).toEqual(before)
+  expect(await standingOf(id)).toMatchObject({
+    kind: 'in',
+    couldNot: {
+      why: { kind: 'cannot-write', files: [{ path: 'src/a.ts', why: 'not-allowed' }] },
+    },
+  })
+  expect(await move(id)).toBe('accepted')
+  await lines.work(at, kept)
+  expect(asked).toHaveLength(1)
+  expect(await standingOf(id)).toMatchObject({ kind: 'out' })
+})
+
 describe('whatever stops it midway, whoever takes over takes all of it out, and nobody loses a word', () => {
   it.each(Array.from({ length: 14 }, (_, nth) => nth + 1))('at the effect number %i', async nth => {
     await put(fee.directory, DONE)

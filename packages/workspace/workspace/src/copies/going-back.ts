@@ -1,5 +1,5 @@
 import type { CheckpointId, CopyGoneBack } from '@omne-harness/workspace-contract'
-import type { CopyRecord, Taking } from '../copy-txn.ts'
+import { heldBy, type CopyRecord, type Taking } from '../copy-txn.ts'
 import type { Early } from '../landing/early.ts'
 import { lineOf, type CopyDeps } from './dependencies.ts'
 import type { Places } from './places.ts'
@@ -20,6 +20,8 @@ export const createGoingBack =
     if ('missing' in was) throw new Hindered('now', was.missing)
     const checkpoints = copies.checkpointsOf(workspace)
     kept(await checkpoints.hold(lineOf.early(copy), [was.checkpoint, to.checkpoint, to.base]))
+    // For longer than this round: that is where it can be put back to.
+    kept(await checkpoints.hold(lineOf.copy(copy), [was.checkpoint, origin.base]))
     const taking: Taking = {
       left: was.checkpoint,
       into: to.checkpoint,
@@ -36,7 +38,11 @@ export const createGoingBack =
     if (kind === 'not-permitted') return { kind }
     if (kind !== 'begun') return { kind: 'refused', reason: kind }
     try {
-      await early.goOn(readIn(await store.copy(copy)) ?? record, taking)
+      const now = readIn(await store.copy(copy)) ?? record
+      const isHeld = heldBy(now)
+      const gone = [...heldBy(record)].filter(each => !isHeld.has(each))
+      if (gone.length > 0) await checkpoints.release(lineOf.copy(copy), gone)
+      await early.goOn(now, taking)
       return { kind: 'gone-back', was }
     } catch (error) {
       // On record is that it goes back, so whoever works in it next finds it there or brings it there.

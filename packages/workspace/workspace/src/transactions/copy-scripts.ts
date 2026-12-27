@@ -7,6 +7,7 @@ import {
   copyWent,
   copyBuilt,
   letGo,
+  roundBegins,
   takeInEarly,
   tookIn,
 } from './copies.ts'
@@ -50,6 +51,7 @@ export const COPY_SCRIPTS: {
   'came-back': cameBack,
   'go-back': goBack,
   'continue-copy': continueCopy,
+  'round-begins': roundBegins,
   'take-in': takeInEarly,
   'took-in': tookIn,
   'ask-to-land': askForLanding,

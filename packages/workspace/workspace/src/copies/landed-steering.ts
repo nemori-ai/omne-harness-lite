@@ -1,11 +1,11 @@
 import {
   landingId,
+  roundsToTake,
   type LandingId,
   type Toward,
   type WorkspaceLanded,
 } from '@omne-harness/workspace-contract'
 import type { LandingRecord } from '../copy-txn.ts'
-import { roundsToTake } from '../landing/taken-out.ts'
 import { leftOf } from '../landing/what-is-left.ts'
 import { digestOf, NOT_PERMITTED, tenantText, unavailable } from '../gate.ts'
 import { lineOf, type CopiesDependencies } from './dependencies.ts'
@@ -32,7 +32,7 @@ async function isLeft(
   const asked = { directory: root.root, as, line, ...(tangle.seen && { beside: tangle.seen }) }
   const { checkpoint } = kept(await checkpoints.record(asked))
   const latest = record.now === null ? record : readIn(await store.landing(record.now.by))
-  const rounds = roundsToTake(record, latest ?? record, tangle.toward)
+  const rounds = roundsToTake(record.rounds, (latest ?? record).rounds, tangle.toward)
   return (await leftOf({ checkpoints, line }, rounds, checkpoint, tangle.seen)).length > 0
 }
 
