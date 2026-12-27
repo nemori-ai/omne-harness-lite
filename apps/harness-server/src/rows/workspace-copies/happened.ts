@@ -1,4 +1,3 @@
-import type { HappenedSince, SinceTheLast } from '@omne-harness/goal-session'
 import { access, workspaceCodec, type Access, type TenantId } from '@omne-harness/legal-identity'
 import {
   instanceId,
@@ -7,7 +6,7 @@ import {
   type InstanceId,
   type WorkspaceCopies,
 } from '@omne-harness/workspace-contract'
-import { written } from './written.ts'
+import { written, type Written } from './written.ts'
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
 const CHECKED = 'The system ran it in the copy, with what the source had, and it passed.'
@@ -15,6 +14,11 @@ const CHECKED = 'The system ran it in the copy, with what the source had, and it
 /** The end of a round: when it began, and the copies of which all is in their sources. */
 export type RoundEnd = Readonly<{ sinceMs: number; landed: readonly InstanceId[] }>
 type At = Readonly<{ tenant: TenantId; session: string }>
+/** In the terms a tool call of a session is judged by, which has the same members. */
+type HappenedSince = Written & Readonly<{ ref: string }>
+export type SinceTheLast = (
+  at: At,
+) => Promise<Readonly<{ kind: 'read'; value: readonly HappenedSince[] }> | typeof UNAVAILABLE>
 
 export type HappenedPorts = Readonly<{
   copies(): WorkspaceCopies<unknown> | undefined

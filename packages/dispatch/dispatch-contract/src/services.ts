@@ -34,7 +34,6 @@ export type CallContext = Readonly<{
   session: SessionRef
   /** The message of the session that made this call: a spawn is forked before it. Null where no model step made it. */
   asking: string | null
-  /** The call that asks, by the name that message has for it. */
   callId?: string | null
 }>
 

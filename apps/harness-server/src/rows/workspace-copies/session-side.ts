@@ -111,7 +111,6 @@ export type SessionSidePorts = Readonly<{
 type At = Readonly<{ principal: unknown; tenant: TenantId; session: SessionId }>
 
 export type SessionSide = Readonly<{
-  /** One input of a session for each request; null: it cannot be told now. */
   say(
     at: Readonly<{ tenant: TenantId; session: SessionId }>,
     request: string,
@@ -141,6 +140,36 @@ const lineNamed = (session: SessionId): LineOfWork => {
   return named
 }
 
+function createEnds(now: () => number) {
+  const ends = new Map<string, RoundEnd>()
+  return {
+    of: (session: string): RoundEnd | null => ends.get(session) ?? null,
+    forget: (session: string) => void ends.delete(session),
+    noted(session: string, landed: RoundEnd['landed'] | null): void {
+      const known = ends.get(session) ?? { sinceMs: now(), landed: [] }
+      ends.set(session, { ...known, ...(landed !== null && { landed }) })
+      const [oldest] = ends.keys()
+      if (ends.size > SESSIONS_REMEMBERED && oldest !== undefined) ends.delete(oldest)
+    },
+  }
+}
+
+async function sorted(
+  ports: SessionSidePorts,
+  at: At,
+  { copies }: LineFinished,
+  said: string,
+): Promise<void> {
+  const landed = copies.flatMap(({ finished }) =>
+    finished.kind === 'ended' && finished.end.kind === 'landed' ? [finished.end.landing] : [],
+  )
+  const of = { landed: landed.at(-1) ?? null, said }
+  const noted = await ports
+    .copies()
+    ?.landed.sorted(access(at.principal, at.tenant), lineNamed(at.session), of)
+  if (noted === 'unavailable') ports.warn(`what ${at.session} took out by hand is not noted`)
+}
+
 export function createSessionSide(ports: SessionSidePorts): SessionSide {
   /** The sessions of which it is known here that they wait for nothing. One that is forgotten is asked about once more. */
   const quiet = new Set<SessionId>()
@@ -150,18 +179,7 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     if (quiet.size > SESSIONS_REMEMBERED && oldest !== undefined) quiet.delete(oldest)
   }
 
-  const ends = new Map<string, RoundEnd>()
-  /** A round may come to its end more than once with no step between. */
-  const endingOf = (session: SessionId): RoundEnd => {
-    const known = ends.get(session)
-    if (known !== undefined) return known
-    const ending = { sinceMs: ports.now(), landed: [] }
-    ends.set(session, ending)
-    const [oldest] = ends.keys()
-    if (ends.size > SESSIONS_REMEMBERED && oldest !== undefined) ends.delete(oldest)
-    return ending
-  }
-
+  const ends = createEnds(ports.now)
   const step = createStepSide({
     copies: ports.copies,
     attached: ports.attached,
@@ -172,7 +190,6 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     warn: ports.warn,
   })
 
-  /** One input of the session for each request, whoever asks again; null: it cannot be told now. */
   async function say(
     { tenant, session }: Pick<At, 'tenant' | 'session'>,
     request: string,
@@ -214,7 +231,6 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     return isLeft ? ask(`${passOf(input)}/again`) : answer
   }
 
-  /** What is left to do is told as an input, so that the same round takes one more step for it. */
   async function sentBack(at: At, { copies }: LineFinished, input: Passed, signal: AbortSignal) {
     const reworks = copies.flatMap(({ finished }) =>
       finished.kind === 'ended' && finished.end.kind === 'sent-back' ? [finished.end.rework] : [],
@@ -226,7 +242,6 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     return (await ports.handedIn(at, arrived, signal)) ? VETO : unresolved(input)
   }
 
-  /** Null: no copy of the line waits for a check. What came of one is told, and the landing goes on by itself. */
   async function check(at: At, { copies }: LineFinished, { acted = [] }: Passed) {
     for (const { copy, finished } of copies) {
       if (finished.kind !== 'waiting' || finished.check === null) continue
@@ -239,25 +254,13 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     return null
   }
 
-  /** What the line was asked to take out by hand is looked at once its round is over. */
-  async function sorted(at: At, { copies }: LineFinished, said: string): Promise<void> {
-    const landed = copies.flatMap(({ finished }) =>
-      finished.kind === 'ended' && finished.end.kind === 'landed' ? [finished.end.landing] : [],
-    )
-    const of = { landed: landed.at(-1) ?? null, said }
-    const noted = await ports
-      .copies()
-      ?.landed.sorted(access(at.principal, at.tenant), lineNamed(at.session), of)
-    if (noted === 'unavailable') ports.warn(`what ${at.session} took out by hand is not noted`)
-  }
-
   async function before(
     at: At,
     input: Passed,
     signal: AbortSignal,
   ): Promise<ExtensionInvocationResult> {
     quiet.delete(at.session)
-    const ending = endingOf(at.session)
+    ends.noted(at.session, null)
     await step.settled(at.session, signal)
     const reply = await ports.replyOf(at)
     const answer = await finish(at, input, reply)
@@ -268,8 +271,8 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     const sentOn = await sentBack(at, answer, input, signal)
     if (sentOn !== null) return sentOn
     const landed = answer.copies.flatMap(({ copy, finished }) => (isAllIn(finished) ? [copy] : []))
-    ends.set(at.session, { ...ending, landed })
-    await sorted(at, answer, reply)
+    ends.noted(at.session, landed)
+    await sorted(ports, at, answer, reply)
     const text = notLandedText(answer)
     if (text === null) return OBSERVED
     return { kind: 'output', value: { kind: 'inject', message: reminder(passOf(input), text) } }
@@ -277,7 +280,7 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
 
   return {
     say,
-    endOf: session => ends.get(session) ?? null,
+    endOf: ends.of,
     extension: {
       name: LANDING_EXTENSION,
       members: [MEMBER],
@@ -300,7 +303,7 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
       const copies = ports.copies()
       if (session === undefined || copies === undefined) return { isMore: false }
       const line = lineNamed(session)
-      ends.delete(session)
+      ends.forget(session)
       if (!quiet.has(session)) {
         await copies.reopen(access(principal, tenant), line)
         await copies.callAway(access(principal, tenant), line, null)

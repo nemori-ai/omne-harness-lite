@@ -178,7 +178,6 @@ export function whyText(why: CopyWhy): string {
   }
 }
 
-/** It says what is and what is not: no mark comes into a file while somebody works on it. */
 export function notTakenText(clash: Clash & Readonly<{ theirs: string | null }>): string {
   const { lines, theirs } = clash
   const at = lines?.map(({ left }) => String(left.start + 1)).join(', ') ?? ''
@@ -206,7 +205,6 @@ export const TAKEN_OUT_HEAD = 'What landed in the source was changed: '
 const WHERE =
   'Work where you work now: in a copy of your own, it goes into the source when your round ends; in the source itself, run its checks yourself.'
 
-/** Whoever goes on with the work is told what happened to it, and what is left for them. */
 export function wordText({ landing, what, askedBy }: LandingWord): string {
   const name = landing.kind === 'own' && landing.name !== '' ? `"${landing.name}"` : 'that work'
   const files = filesText(landing.files)
@@ -247,7 +245,6 @@ const STAGES: Readonly<Record<CopyView['state']['kind'], string>> = {
 }
 export const stageText = (stage: CopyView['state']['kind']): string => STAGES[stage]
 
-/** How a landing stands, for the agent that asks of it or moved it. */
 export function landingWordsOf(standing: LandingStanding): string {
   switch (standing.kind) {
     case 'in':
@@ -305,7 +302,6 @@ const broughtText = ({ files, by }: Extract<Rework, { kind: 'brought-in' }>): st
   return `${who} changed the source meanwhile, and what they changed is in your copy now: ${filesText(files)}`
 }
 
-/** What the agent does next in the same round, before it says again that it is done. */
 export const sentBackText = (rework: Rework): string =>
   `${BROUGHT_IN_HEAD}${rework.kind === 'brought-in' ? broughtText(rework) : `${reworkText(rework)}${inCopyText(rework)}`}. ${nextText(rework)} When you end this round again, your changes go into the source.`
 

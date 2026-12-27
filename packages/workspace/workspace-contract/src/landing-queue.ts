@@ -145,7 +145,6 @@ export function sendBack(
   }
 }
 
-/** Said to be done before it came to its turn at all, with something left that keeps it from landing. It counts like being sent back. */
 export function turnAway(
   queue: LandingQueue,
   copy: InstanceId,

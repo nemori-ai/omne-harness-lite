@@ -111,7 +111,6 @@ export type GoalHost = Readonly<{
     work: WorkSnapshot,
   ): Promise<Readonly<{ kind: 'read'; value: string | null }> | Unavailable>
 
-  /** What a reminder of this release tells was written where the session works. */
   readonly describeReminder: DescribeReminder
   /** What the end of the round brought into the directory of a session, and what the system ran there. */
   sinceTheLast(ctx: Context): SinceTheLast

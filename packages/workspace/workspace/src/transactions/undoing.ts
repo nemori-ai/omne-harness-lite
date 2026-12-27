@@ -26,9 +26,7 @@ import { putStandingOf, standingAt } from './landing-standing.ts'
 
 export type AskToUndoCommand = Readonly<{
   operation: OperationId
-  /** The name of what is about to be done. */
   landing: LandingId
-  /** The landing that is taken out, or in again. */
   root: LandingId
   toward: 'out' | 'in'
   tenant: string
@@ -237,7 +235,6 @@ export function endOfUndoing(
 
 export type SortingCommand = Readonly<{ landing: LandingId; sorting: Tangle['sorting'] }>
 
-/** Who takes out by hand what could not be taken out, and what came of it. */
 export function noteSorting(
   txn: WorkspaceTxn,
   { landing, sorting }: SortingCommand,
@@ -259,7 +256,6 @@ export type SortOutResult = Readonly<{
   kind: 'accepted' | 'no-change' | 'not-entangled' | 'conflict'
 }>
 
-/** A person hands it to a session of their choice, which is told as any other is. */
 export function sortOut(
   txn: WorkspaceTxn,
   { tenant, operation, landing, line, atMs }: SortOutCommand,

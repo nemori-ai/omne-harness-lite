@@ -135,7 +135,6 @@ async function addAll(
   if (run.code === 0) return []
   const said = run.stderr.split('\n').filter(line => /^(?:error|fatal): /u.test(line))
   const unborn = said.flatMap(line => NO_COMMIT.exec(line)?.[1] ?? [])
-  // Git says twice of each that it did not take it.
   const others = said.filter(line => {
     const path = NO_COMMIT.exec(line)?.[1] ?? NOT_TAKEN.exec(line)?.[1]
     return path === undefined || !unborn.includes(path)

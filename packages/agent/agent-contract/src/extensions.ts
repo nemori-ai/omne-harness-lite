@@ -62,7 +62,6 @@ export type MemberAct = Readonly<{
 export type MemberActEnd =
   | Readonly<{ kind: 'allowed' }>
   | Readonly<{ kind: 'denied'; reason: string }>
-  /** `brief`: the one line it was summed up in. `refused`: the tool answered that it could not do it. */
   | Readonly<{
       kind: 'ran'
       ok: boolean
@@ -72,7 +71,6 @@ export type MemberActEnd =
       refused?: true
       withdrawn?: true
     }>
-  /** Allowed, and no result will come: the tool did not take it, or what it gave cannot be read. */
   | Readonly<{ kind: 'no-result'; reason: string }>
 export type MemberActed = Readonly<{ act: MemberAct; end: MemberActEnd }>
 
@@ -83,7 +81,6 @@ export type ExtensionInput = Readonly<{
   earlier: readonly Conclusion[]
   execution: AgentExecutionId
   passage: PassageId
-  /** What was done for this member on this passage, in the order it asked; it is asked again once all are. */
   acted?: readonly MemberActed[]
 }>
 
@@ -223,7 +220,6 @@ export type ExtensionInvocationResult =
   | Readonly<{ kind: 'notStartedUnavailable' }>
   | Readonly<{ kind: 'replayInconsistent' }>
   | Readonly<{ kind: 'controlUnavailable' }>
-  /** Only of a trusted system member before the end: this is to be done before it concludes. */
   | Readonly<{ kind: 'act'; act: MemberAct }>
   | InvocationUnresolved
 export interface LoopExtensionImplementation {

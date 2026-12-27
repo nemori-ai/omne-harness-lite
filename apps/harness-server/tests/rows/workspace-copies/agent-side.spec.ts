@@ -9,10 +9,8 @@ import {
 } from '@omne-harness/workspace-contract'
 import type { CopiesAsked } from '@omne-harness/workspace-tools'
 import { describe, expect, it } from 'vitest'
-import {
-  createAgentSide,
-  type AgentSidePorts,
-} from '../../../src/rows/workspace-copies/agent-side.ts'
+import type { AgentSidePorts } from '../../../src/rows/workspace-copies/agent-looks.ts'
+import { createAgentSide } from '../../../src/rows/workspace-copies/agent-side.ts'
 import { didText } from '../../../src/rows/workspace-copies/steps-seen.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 

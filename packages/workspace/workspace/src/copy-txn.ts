@@ -43,7 +43,6 @@ export type CopyRecord = Readonly<{
   more: CopyMore
 }>
 
-/** What it clashed in last, until that is in the source: `own` as the copy had it before both sides were in it. */
 export type ClashHeld = Readonly<{
   clashes: readonly ClashMet[]
   own: CheckpointId
@@ -63,7 +62,6 @@ export const withMark = ({ marks, ...more }: CopyMore, mark: CopyMark): CopyMore
 const placesOf = (clashes: readonly ClashMet[]) =>
   JSON.stringify(clashes.map(({ path, kind, lines }) => [path, kind, lines]))
 
-/** What came in, and what clashed and did not. The same clash as the last time, with nothing beside it, is no news. */
 export function withTaken(
   more: CopyMore,
   brought: Brought | null,
@@ -84,21 +82,15 @@ export type CopyMore = Readonly<{
   startedAtMs: number
   prepared: CheckpointId | null
   clash: ClashHeld | null
-  /** Of the source, on its way in while the line works. */
   taking: Taking | null
-  /** What the agent said of its landing, for the run it said it in alone. */
   said: SaidOfLanding | null
-  /** How it was before it last went back. */
   wentBack: Readonly<{ checkpoint: CheckpointId; base: CheckpointId }> | null
-  /** Its directory is being taken away since then, or laid out once more; null: neither. */
   goingAtMs: number | null
   backAtMs: number | null
-  /** All it clashed in since something of it landed last. */
   settling: readonly ClashMet[]
   marks: readonly CopyMark[]
 }>
 
-/** What the copy itself holds in the store of the checkpoints, whatever else does. */
 export const heldBy = ({ origin, last, more }: CopyRecord): ReadonlySet<CheckpointId> =>
   new Set(
     [
@@ -123,14 +115,12 @@ export type Taking = Readonly<{
   base: CheckpointId
   rework: Readonly<{ cause: string; asked: Rework }> | null
   sinceMs?: number
-  /** What of it did not clash. */
   brought: Brought | null
 }>
 
 export type LandingAsk = Readonly<{
   copy: InstanceId
   landing: LandingId
-  /** The one attempt of a run to come to its end that asked last; null once it was answered. */
   pass: OperationId | null
   terms: LandingTerms
   about: string
@@ -140,14 +130,12 @@ export type LandingAsk = Readonly<{
   check?: CheckAsked | null
 }>
 
-/** `end` is null while the session of the line has not told what came of it. */
 export type CheckAsked = Readonly<{
   id: string
   checkpoint: CheckpointId
   prepare: string | null
   command: string
   askedAtMs: number
-  /** Whoever does the landings waits no longer to hear of it. */
   untilMs: number
   end: CheckEnd | null
 }>
@@ -160,7 +148,6 @@ export type UndoAsk = Readonly<{
   of: LandingId
   toward: Toward
   tenant: string
-  /** The line that asked for it; null: a person did. */
   by: LineOfWork | null
   keepMs: number
   awayMs: number
@@ -176,7 +163,6 @@ export type Tangle = Readonly<{
   places: readonly EntangledAt[]
   why: LandingStop | null
   moved: FilesNamed
-  /** The source as it was when that was met: what is done by hand is seen beside it. */
   seen: CheckpointId | null
   sorting: Sorting
 }>
@@ -206,15 +192,12 @@ export type WorkInHand = Readonly<{
   people: CheckpointId
   into: CheckpointId
   aside: readonly AsideKept[]
-  /** By its name, all that was put aside since this is on record and was looked at: none of it is taken in twice. */
   lookedAt: readonly string[]
   rounds: readonly RoundCheckpoints[]
   roundsInBase?: number
   hasWritten: boolean
   isUnseen?: true
-  /** It puts back what somebody wrote in the instant the last round did, and is no end of itself. */
   isGivingBack?: true
-  /** What the copy is counted from if it ends here, half done: with what was put aside not in it, so that it still comes. */
   baseIfStopped: CheckpointId | null
   files: FilesNamed
   checked: CheckedBy
@@ -231,10 +214,8 @@ export type LandingRecord = Readonly<{
   line: LineOfWork | null
   name: string
   about: string
-  /** Its copy was of this branch, and it is taken out of no other. */
   branch: string | null
   undoes: LandingId | null
-  /** Of what takes one out or in: which that is about. Null: it is one itself, and the next three tell how it stands. */
   root: LandingId | null
   now: Readonly<{ by: LandingId; isOut: boolean; atMs: number; keptUntilMs: number }> | null
   tangle: Tangle | null
@@ -245,9 +226,7 @@ export type LandingRecord = Readonly<{
   files: FilesNamed
   isUnseen?: true
   putAside: readonly Readonly<{ path: RelativePath; kept: string }>[]
-  /** What it clashed in on its way, and the agent settled. */
   settled: readonly ClashMet[]
-  /** Made in the copy, on no branch: files alone landed. */
   commits: number
   timesSentBack: number
   askedAtMs: number
@@ -263,9 +242,7 @@ export type OwedTelling = Readonly<{
   landing: LandingId
   tenant: string
   line: LineOfWork
-  /** Who asked for it hears of it by the answer. */
   askedBy: LineOfWork | null
-  /** It is that session's to do; null: whoever goes on with the work is found out when it is sent. */
   to: LineOfWork | null
   what: 'undone' | 'redone' | 'entangled' | 'unfinished'
   sinceMs: number

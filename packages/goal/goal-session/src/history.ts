@@ -13,9 +13,7 @@ export type MadeCall = Readonly<{ tool: string; arguments: unknown; result: stri
 /** What a tool call was, and the text of it a judging reads. The assembly answers it: it knows the tools of the release. */
 export type CallReading = Omit<ObservedCall, 'ref' | 'order'>
 export type DescribeCall = (call: MadeCall) => CallReading
-/** What a reminder in the history tells of the files of the directory of the session: they were written there by no call of it. */
 export type DescribeReminder = (text: string) => readonly CallReading[]
-/** What came to be there since the last entry, and no entry tells of it yet. */
 export type HappenedSince = CallReading & Readonly<{ ref: string }>
 export type SinceTheLast = (
   at: Readonly<{ tenant: TenantId; session: string }>,
@@ -81,7 +79,6 @@ function answeredIn(blocks: readonly Block[]): Readonly<{ ref: string; result: s
 
 type Made = MadeCall & Readonly<{ ref: string }>
 
-/** For each entry the call it answers, or null. */
 function answersIn(entries: readonly unknown[]): readonly (Made | null)[] {
   const asked = new Map<string, Asked>()
   return entries.map(entry => {
@@ -145,7 +142,6 @@ function callsIn(
   return [...read, ...since].map((reading, order) => ({ ...reading, order }))
 }
 
-/** The tool calls of a session since a goal was set, read from its history and described by the assembly, and what was written beside them. */
 export function createGoalHistory(
   calls: SessionCalls,
   describing: Describing,

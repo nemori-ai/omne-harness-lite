@@ -79,7 +79,6 @@ export type LandingEnd =
   | Readonly<{ kind: 'stopped'; stop: LandingStop; landing: LandingId | null }>
   | Readonly<{ kind: 'called-away' }>
 
-/** What the session of the line runs in its copy before it can land. `id`: this one run, whoever asks again. */
 export type CheckWanted = Readonly<{
   id: string
   directory: string
@@ -92,7 +91,6 @@ export type CheckEnd =
   | Readonly<{ kind: 'failed'; brief: string | null; said: string }>
   | Readonly<{ kind: 'unchecked'; reason: string }>
 
-/** `put-off`: the agent said that it is not to land this round. */
 export type CopyFinished =
   | Readonly<{ kind: 'waiting'; landing: LandingId; ahead: number; check: CheckWanted | null }>
   | Readonly<{ kind: 'ended'; end: LandingEnd }>
@@ -101,13 +99,10 @@ export type CopyFinished =
   | Readonly<{ kind: 'refused'; reason: CopyRefusal }>
   | Readonly<{ kind: 'not-permitted' | 'conflict' }>
 
-/** `run`: the round that is ending. What the agent said of its landing holds for the one it said it in alone. */
 export type FinishAsked = Readonly<{ pass: OperationId; about: string; run: string }>
 
-/** `put-off`: it is not to land this round. `unchecked`: it lands although the check could not be run. */
 export type LandingSaying = Readonly<{ kind: 'put-off' | 'unchecked'; run: string; reason: string }>
 
-/** Every source of a line in turn, always in the same order: the first that has not landed is the last one asked. */
 export type LineFinished = Readonly<{
   kind: 'asked'
   copies: readonly Readonly<{ copy: InstanceId; source: InstanceId; finished: CopyFinished }>[]
@@ -119,12 +114,10 @@ export type LineFinishing =
   | Readonly<{ kind: 'not-permitted' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-/** How the files of a copy were before a step, and what they were counted from then, or why that is not known. */
 export type StepStood =
   | Readonly<{ copy: InstanceId; checkpoint: CheckpointId; base: CheckpointId }>
   | Readonly<{ copy: InstanceId; missing: string }>
 
-/** What of the source came into a copy while its line works. `id`: the same as long as the other side of the clash is. */
 export type TakenEarly =
   | Readonly<{ kind: 'nothing' }>
   | Readonly<{
@@ -134,7 +127,6 @@ export type TakenEarly =
     }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-/** `no-change`: it is no closed one. */
 export type CopyBroughtBack =
   | Readonly<{ kind: 'open' | 'no-change' | 'not-permitted' | 'conflict' | 'unknown' }>
   | Readonly<{ kind: 'refused'; reason: 'expired' | 'not-built' | 'source-gone' }>
@@ -142,7 +134,6 @@ export type CopyBroughtBack =
   | Readonly<{ kind: 'no-room'; missingBytes: number }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-/** `was`: how it was before, so that this can be gone back on. */
 export type CopyGoneBack =
   | Readonly<{ kind: 'gone-back'; was: StepStood }>
   | Readonly<{
@@ -157,7 +148,6 @@ export type CopyContinued =
   | Readonly<{ kind: 'refused'; reason: 'closed' | 'not-built' | 'landing' | 'round-running' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-/** What was asked of a copy under a name of its own. `line`: for `continue` alone. */
 export type AskedOfCopy = Readonly<{
   operation: OperationId
   what: 'discard' | 'bring-back' | 'continue'
@@ -196,7 +186,6 @@ export type CopyStands = Readonly<{
   left: FilesNamed | Readonly<{ unread: string }>
   repositories: FilesNamed
   putAside: Readonly<{ landing: LandingId; files: FilesNamed }> | null
-  /** Why the agent did not let it land at the end of its last round. */
   putOff: string | null
 }>
 export type LineStands =
@@ -220,16 +209,13 @@ export type CopiesListed =
   | Readonly<{
       kind: 'read'
       copies: readonly CopyDetail[]
-      /** Whether this machine can make any at all, and why not. */
       support: Readonly<{ kind: 'supported' }> | Readonly<{ kind: 'unsupported'; reason: string }>
     }>
   | Readonly<{ kind: 'not-permitted' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-/** Tells that a copy or a landing of a workspace may have changed, and no more: whoever hears it reads again. */
 export interface CopyNews {
   subscribe(workspace: WorkspaceId, changed: () => void): () => void
-  /** Another process may have written: of which workspace is not known here. */
   changedElsewhere(): void
 }
 
@@ -252,14 +238,11 @@ export interface WorkspaceCopies<P> {
   readonly news: CopyNews
   look(access: Access<P>, copy: InstanceId): Promise<CopyLooked>
 
-  /** Which of these are copies of the tenant that somebody can work in now. */
   among(
     access: Access<P>,
     instances: readonly InstanceId[],
   ): Promise<readonly InstanceId[] | 'unavailable'>
-  /** It fails nothing: whoever works goes on without it. */
   stand(access: Access<P>, copy: InstanceId): Promise<StepStood>
-  /** What the source has since comes into the copy of that line, but for what clashes: that waits for the landing. */
   takeIn(
     access: Access<P>,
     line: LineOfWork,
@@ -269,13 +252,11 @@ export interface WorkspaceCopies<P> {
 
   /** The line says that it is done: what it changed in each of its copies is to land. Asked again by the same `pass`, it goes on. */
   finish(access: Access<P>, line: LineOfWork, asked: FinishAsked): Promise<LineFinishing>
-  /** Of each copy of the line, for the end of that round. The later word takes the place of the earlier. */
   say(
     access: Access<P>,
     line: LineOfWork,
     saying: LandingSaying,
   ): Promise<'said' | 'no-copy' | 'unavailable'>
-  /** What came of a check that was wanted. Said again, or of one that nobody waits for any more, it changes nothing. */
   checked(
     access: Access<P>,
     line: LineOfWork,
@@ -285,15 +266,11 @@ export interface WorkspaceCopies<P> {
   callAway(access: Access<P>, line: LineOfWork, pass: OperationId | null): Promise<void>
   stands(access: Access<P>, line: LineOfWork): Promise<LineStands>
 
-  /** Null for what is no copy, or is one of nobody any more. */
   tell(access: Access<P>, instance: InstanceId): Promise<CopyTold | null | 'unavailable'>
 
   discard(access: Access<P>, copy: InstanceId, operation?: OperationId): Promise<CopyClosed>
-  /** The same copy, with what it had last. A session that has it attached goes on in it. */
   bringBack(access: Access<P>, copy: InstanceId, operation?: OperationId): Promise<CopyBroughtBack>
-  /** Those of the line that went by themselves, once all in them had landed: somebody works on. */
   reopen(access: Access<P>, line: LineOfWork): Promise<'none' | 'reopened' | 'unavailable'>
-  /** Its files alone: nothing is taken back that was sent, or is in the source already. */
   goBack(
     access: Access<P>,
     copy: InstanceId,
@@ -306,7 +283,6 @@ export interface WorkspaceCopies<P> {
     line: LineOfWork,
     operation?: OperationId,
   ): Promise<CopyContinued>
-  /** Whether it was done; asked after an answer that was lost. */
   wasAsked(
     access: Access<P>,
     asked: AskedOfCopy,

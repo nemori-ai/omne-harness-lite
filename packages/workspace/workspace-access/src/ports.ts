@@ -29,7 +29,6 @@ export type WorkspaceFaces = Readonly<{
   files: WorkspaceFiles<unknown>
   record: Pick<WorkspaceChangeRecord<unknown>, 'since'>
   conventions: WorkspaceConventions<unknown>
-  /** Null: no copies are laid here. */
   copies: WorkspaceCopyFaces | null
 }>
 
@@ -46,7 +45,6 @@ export type LineNow = Readonly<{
     | Readonly<{ kind: 'failed'; reason: string }>
 }>
 
-/** What whoever knows the sessions tells of them. A line that cannot be told is left out. */
 export interface CopyLines {
   now(
     caller: Access<unknown>,

@@ -170,7 +170,6 @@ export const dispatchSchema = z
     dispatcher: sessionRefSchema,
     /** The reference of the dispatching call, as its host names it. The wait is found by it. */
     call: z.string().min(1).max(400),
-    /** The same call by the name the conversation of the dispatcher has for it; null: it is in none of its messages. */
     callId: z.string().min(1).max(400).nullable().default(null),
     mode: modeSchema,
     agent: z.string().min(1).max(200),

@@ -7,7 +7,6 @@ import type { RelativePath } from './files.ts'
 import type { FilesNamed, LandedThere, LandingStop } from './landing-answers.ts'
 import type { InstanceId, OperationId } from './values.ts'
 
-/** Lines of one file: `line` counts from one, and `more` were left out after them. */
 export type Piece = Readonly<{ line: number; lines: readonly string[]; more: number }>
 
 export type Toward = 'out' | 'in'
@@ -43,7 +42,6 @@ export type LandingStanding =
       sorting: Sorting
     }>
 
-/** Of another tenant it is told that somebody landed, which files and when, and no more. */
 export type LandingTold = Readonly<{
   landing: LandingId
   source: InstanceId
@@ -73,7 +71,6 @@ export type LandingTold = Readonly<{
 
 export type LandingRead = Readonly<{
   landing: LandingTold
-  /** Null: what it changed is kept no more. */
   changes: readonly CheckpointChange[] | null
   settled: readonly Readonly<{ path: RelativePath; with: readonly LandedThere[]; now: Piece }>[]
 }>
@@ -89,23 +86,19 @@ export type LandedFileRead =
   | Readonly<{ kind: 'link'; to: string }>
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'too-large'; bytes: number }>
-  /** `path`: it changed no such file. `contents`: they are kept no more. */
   | Readonly<{ kind: 'not-found'; what: 'path' | 'contents' }>
 
 export type MoveAsked = Readonly<{
   operation: OperationId
   landing: LandingId
   toward: Toward
-  /** The line whose agent asks for it; null: a person does. */
   by: LineOfWork | null
 }>
 export type LandingMoved = Readonly<{
   kind: 'accepted' | 'no-change' | 'going' | 'entangled' | 'kept-no-more' | 'conflict' | 'unknown'
 }>
 
-/** What landed in a source, each once: what took one out or in again is how that one stands. */
 export interface WorkspaceLanded<P> {
-  /** The latest first; `before`: a position that was told. */
   list(
     access: Access<P>,
     at: InstanceAt,
@@ -113,7 +106,6 @@ export interface WorkspaceLanded<P> {
   ): Promise<
     Readonly<{ kind: 'read'; landings: readonly LandingTold[]; next: number | null }> | NotReached
   >
-  /** By its record alone. */
   told(
     access: Access<P>,
     landing: LandingId,
@@ -125,7 +117,6 @@ export interface WorkspaceLanded<P> {
     access: Access<P>,
     landing: LandingId,
   ): Promise<Readonly<{ kind: 'read'; value: LandingRead }> | NotReached>
-  /** The two sides differ in what this landing brought, and in nothing else. */
   readFile(
     access: Access<P>,
     of: Readonly<{ landing: LandingId; path: RelativePath; side: 'before' | 'after' }>,
@@ -134,13 +125,11 @@ export interface WorkspaceLanded<P> {
 
   /** It is done by whoever does the landings, before any that waits. The same operation is the same move. */
   move(access: Access<P>, asked: MoveAsked): Promise<LandingMoved | NotReached>
-  /** Whether that operation was taken; asked after an answer that was lost. */
   wasAsked(
     access: Access<P>,
     asked: Omit<MoveAsked, 'by'>,
   ): Promise<Readonly<{ kind: 'accepted' | 'not-accepted' | 'conflict' }> | NotReached>
 
-  /** That line takes it out by hand from here on, and is told what to take out. */
   sortOut(
     access: Access<P>,
     of: Readonly<{ operation: OperationId; landing: LandingId; line: LineOfWork }>,
@@ -152,7 +141,6 @@ export interface WorkspaceLanded<P> {
     access: Access<P>,
     of: Readonly<{ operation: OperationId; landing: LandingId; line: LineOfWork }>,
   ): Promise<'accepted' | 'not-accepted' | 'unavailable'>
-  /** The round of that line is over: whether it took out what it was asked to is seen in the source. */
   sorted(
     access: Access<P>,
     line: LineOfWork,
@@ -166,7 +154,6 @@ export type LandingWord = Readonly<{
   tenant: string
   line: LineOfWork
   askedBy: LineOfWork | null
-  /** That session and no other; null: whoever goes on with the work. */
   to: LineOfWork | null
   what: 'undone' | 'redone' | 'entangled' | 'unfinished'
   landing: LandingTold

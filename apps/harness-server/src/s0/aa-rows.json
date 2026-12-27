@@ -3536,6 +3536,24 @@
           "kind": "活体",
           "scope": "会话",
           "scenario": "—"
+        },
+        {
+          "name": "ends",
+          "kind": "活体",
+          "scope": "会话",
+          "scenario": "—"
+        },
+        {
+          "name": "running",
+          "kind": "作业",
+          "scope": "会话",
+          "scenario": "—"
+        },
+        {
+          "name": "told",
+          "kind": "活体",
+          "scope": "会话",
+          "scenario": "—"
         }
       ]
     },

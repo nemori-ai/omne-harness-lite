@@ -7,7 +7,7 @@ import type { StepNote } from '@omne-harness/session-adapters/cordis'
 import type { SessionId } from '@omne-harness/session-contract'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import { stepNotesHolder } from '../session-conditions/step-notes.ts'
-import type { StepSeen } from './agent-side.ts'
+import type { StepSeen } from './agent-looks.ts'
 import type { Reading } from './reading.ts'
 
 const KIND = 'message.assistant'

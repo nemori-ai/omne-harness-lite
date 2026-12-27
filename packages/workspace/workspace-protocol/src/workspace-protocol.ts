@@ -42,7 +42,6 @@ const availability = oneOf(
   object({ kind: kind('unavailable'), reason: { rule: text } }),
   object({ kind: kind('unknown') }),
 )
-/** `copyOf`: the instance it is a copy of; it is made and closed by the system, and is no place to choose. */
 const instance = object({
   instance: { rule: text },
   address: { rule: text },
@@ -66,7 +65,6 @@ const changes = <const F extends Fields>(fields: F) => ({
 })
 const onTarget = changes({ ...changeFields, target: { rule: tenant } })
 const onSelf = changes(changeFields)
-/** `copies`: those that keep it from being done; `name` is null where one is the work of another participant. */
 const notDestroyed = ruleCodec(
   object({
     reason: { rule: text },

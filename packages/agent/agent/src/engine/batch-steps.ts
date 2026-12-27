@@ -492,7 +492,6 @@ export class BatchSteps<P, B extends ContentBlock> {
     return succeed({ kind: 'result', ...(toolAnswer(delivery.ok) as Fields) })
   }
 
-  /** What Tool gave for an action whose result came in. */
   async resultOf(act: LoopAct, consumption: ConsumptionId): Promise<Outcome<Resulted, Failure>> {
     const entry = await this.receivedAs(consumption, 'result')
     if ('failure' in entry) return entry

@@ -33,6 +33,77 @@ type Undoing = Placing & Readonly<{ ask: UndoAsk; of: LandingRecord }>
 type Placed = Undoing & Readonly<{ source: Place }>
 type Entangled = Pick<Tangle, 'with' | 'places' | 'seen'>
 
+async function entangledAt(
+  store: LandingDeps['store'],
+  { checkpoints, of, ask }: Undoing,
+  people: CheckpointId,
+  clashes: readonly FileClash[],
+  apart: readonly AsideKept[],
+): Promise<Entangled> {
+  const told = clashes.slice(0, PLACES_TOLD)
+  const paths = told.map(({ path }) => path)
+  const { source } = of
+  const landed = await landedBy(store, checkpoints, { source, tenant: ask.tenant }, people, paths)
+  // Held for as long as the record is: what is done by hand is seen beside it.
+  kept(await checkpoints.hold(lineOf.landed(ask.root), [people]))
+  return {
+    seen: people,
+    with: landed.filter(each => each.kind !== 'named' || each.landing !== ask.root),
+    places: [
+      ...told.map(({ path, lines }) => ({
+        path,
+        lines: (lines ?? []).map(({ left }) => left.start + 1),
+        putAside: null,
+      })),
+      ...apart.map(({ path, kept: putAside }) => ({ path, lines: [], putAside })),
+    ],
+  }
+}
+
+async function record(
+  deps: LandingDeps,
+  commits: Commits,
+  undoing: Placed,
+  sides: Readonly<{ from: CheckpointId; people: CheckpointId; into: CheckpointId }>,
+  files: readonly FileBetween[],
+  isGivingBack = false,
+): Promise<WorkInHand> {
+  const { work: before, source, landing, at } = undoing
+  const paths = files.map(({ path }) => path)
+  // Whoever may take it out was asked when it was asked for.
+  const may = async () => ({ kind: 'allowed' as const })
+  await expectWritable(deps, undoing, { seen: sides.from, into: sides.into }, files, may)
+  const recordedAtMs = before?.recordedAtMs ?? deps.now()
+  const aside = await asideSince(deps.contents, source.root, paths, recordedAtMs)
+  const work: WorkInHand = {
+    source: at,
+    landing,
+    at: 'writing',
+    seen: sides.from,
+    people: sides.people,
+    into: sides.into,
+    aside: before?.aside ?? [],
+    lookedAt: before?.lookedAt ?? aside.map(({ id }) => id),
+    rounds: before?.rounds ?? [],
+    hasWritten: before?.hasWritten ?? false,
+    ...(isGivingBack && { isGivingBack }),
+    baseIfStopped: null,
+    files: named(paths),
+    checked: { kind: 'no-check' },
+    recordedAtMs,
+  }
+  await commits.recordUndoing(work)
+  return work
+}
+
+/** A file that was given back in between is as it was, so it is none of them. */
+async function filesMoved({ checkpoints, work }: Undoing) {
+  const paths = new Set<RelativePath>()
+  for (const { before, after } of work?.rounds ?? [])
+    (await between(checkpoints, before, after)).forEach(({ path }) => paths.add(path))
+  return named([...paths])
+}
+
 /** Takes out of a source what one landing brought, or what taking one out took: from its last round back to the first, each merged into what is there now. So only what it brought goes, and all others wrote stays. */
 export function createUndoing(
   deps: LandingDeps,
@@ -49,32 +120,6 @@ export function createUndoing(
     throw new Stop(found.kind === 'gone' ? { ...found, kind: 'source-gone' } : found)
   }
 
-  async function entangledAt(
-    { checkpoints, of, ask }: Undoing,
-    people: CheckpointId,
-    clashes: readonly FileClash[],
-    apart: readonly AsideKept[],
-  ): Promise<Entangled> {
-    const told = clashes.slice(0, PLACES_TOLD)
-    const paths = told.map(({ path }) => path)
-    const { source } = of
-    const landed = await landedBy(store, checkpoints, { source, tenant: ask.tenant }, people, paths)
-    // Held for as long as the record is: what is done by hand is seen beside it.
-    kept(await checkpoints.hold(lineOf.landed(ask.root), [people]))
-    return {
-      seen: people,
-      with: landed.filter(each => each.kind !== 'named' || each.landing !== ask.root),
-      places: [
-        ...told.map(({ path, lines }) => ({
-          path,
-          lines: (lines ?? []).map(({ left }) => left.start + 1),
-          putAside: null,
-        })),
-        ...apart.map(({ path, kept: putAside }) => ({ path, lines: [], putAside })),
-      ],
-    }
-  }
-
   /** Of what cannot be taken out, somebody wrote a part in the instant it was: the source has that again first. Null: it has. */
   async function givenBack(
     undoing: Placed,
@@ -87,43 +132,9 @@ export function createUndoing(
     const into = await composed(undoing, from, await statesIn(undoing, people, paths))
     const files = await between(undoing.checkpoints, from, into)
     if (files.length === 0) return null
-    const given = await record(undoing, { from, people, into }, files, true)
+    const given = await record(deps, commits, undoing, { from, people, into }, files, true)
     remembered.begin(given)
     return given
-  }
-
-  async function record(
-    undoing: Placed,
-    sides: Readonly<{ from: CheckpointId; people: CheckpointId; into: CheckpointId }>,
-    files: readonly FileBetween[],
-    isGivingBack = false,
-  ): Promise<WorkInHand> {
-    const { work: before, source, landing, at } = undoing
-    const paths = files.map(({ path }) => path)
-    // Whoever may take it out was asked when it was asked for.
-    const may = async () => ({ kind: 'allowed' as const })
-    await expectWritable(deps, undoing, { seen: sides.from, into: sides.into }, files, may)
-    const recordedAtMs = before?.recordedAtMs ?? now()
-    const aside = await asideSince(deps.contents, source.root, paths, recordedAtMs)
-    const work: WorkInHand = {
-      source: at,
-      landing,
-      at: 'writing',
-      seen: sides.from,
-      people: sides.people,
-      into: sides.into,
-      aside: before?.aside ?? [],
-      lookedAt: before?.lookedAt ?? aside.map(({ id }) => id),
-      rounds: before?.rounds ?? [],
-      hasWritten: before?.hasWritten ?? false,
-      ...(isGivingBack && { isGivingBack }),
-      baseIfStopped: null,
-      files: named(paths),
-      checked: { kind: 'no-check' },
-      recordedAtMs,
-    }
-    await commits.recordUndoing(work)
-    return work
   }
 
   async function writeOn(undoing: Placed & { work: WorkInHand }, signal?: AbortSignal) {
@@ -134,14 +145,6 @@ export function createUndoing(
     if (end !== 'again' && end !== 'done') return finish(after, { kind: 'stopped', stop: end })
     if ((remembered.of(undoing.landing).rounds += 1) < MOST_ROUNDS) return MORE
     return finish(after, { kind: 'stopped', stop: { kind: 'source-keeps-changing' } })
-  }
-
-  /** A file that was given back in between is as it was, so it is none of them. */
-  async function filesMoved({ checkpoints, work }: Undoing) {
-    const paths = new Set<RelativePath>()
-    for (const { before, after } of work?.rounds ?? [])
-      (await between(checkpoints, before, after)).forEach(({ path }) => paths.add(path))
-    return named([...paths])
   }
 
   async function finish(undoing: Undoing, end: UndoingEnd): Promise<LandingStep> {
@@ -161,12 +164,12 @@ export function createUndoing(
     if (clashes.length + apart.length > 0) {
       const given = await givenBack(placed, from, people, apart)
       if (given !== null) return writeOn({ ...placed, work: given }, signal)
-      const tangle = await entangledAt(undoing, people, clashes, apart)
+      const tangle = await entangledAt(store, undoing, people, clashes, apart)
       return finish(undoing, { kind: 'entangled', ...tangle })
     }
     const files = await between(checkpoints, from, into)
     if (files.length === 0) return finish(undoing, { kind: 'moved' })
-    const begun = await record(placed, { from, people, into }, files)
+    const begun = await record(deps, commits, placed, { from, people, into }, files)
     remembered.begin(begun)
     return writeOn({ ...placed, work: begun }, signal)
   }

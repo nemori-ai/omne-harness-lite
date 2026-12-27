@@ -308,7 +308,6 @@ type Judged = Readonly<{
   call: LoopToolCall
 }>
 
-/** What a member of the end has done for it is judged from the request on record: no reply of a model holds it. */
 function memberCallOf(
   { read, view }: Readonly<{ read: LoopRecordRead; view: LoopRecordView }>,
   action: ActionId,

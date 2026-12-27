@@ -608,6 +608,13 @@ function foldCursorMoved(draft: Draft, fact: FactOf<'cursor.moved'>, pub: number
   }
 }
 
+function foldStepBegun(draft: Draft, fact: FactOf<'step.begun'>, pub: number): InputBatch | null {
+  const { step, before } = fact
+  const batch = takenBatch(draft, fact)
+  draft.steps = [...draft.steps, { step, batch, pub, ...(before !== undefined && { before }) }]
+  return batch
+}
+
 function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
   const { pub, revision } = stamp
   const event = eventOf(draft, fact)
@@ -626,16 +633,7 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
       foldInputAccepted(draft, fact, pub, revision)
       break
     case 'step.begun':
-      taken = takenBatch(draft, fact)
-      draft.steps = [
-        ...draft.steps,
-        {
-          step: fact.step,
-          batch: taken,
-          pub,
-          ...(fact.before !== undefined && { before: fact.before }),
-        },
-      ]
+      taken = foldStepBegun(draft, fact, pub)
       break
     case 'request.adopted':
       foldRequestAdopted(draft, fact, pub)

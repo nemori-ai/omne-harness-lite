@@ -117,7 +117,6 @@ export function loopToolCall(
   return asked === null ? null : ownToolCall(`loop-call-${call}`, asked.tool, asked.arguments)
 }
 
-/** A tool call that no model made, named by what asked for it. */
 export const ownToolCall = (id: string, tool: string, given: LoopData): LoopToolCall => ({
   original: {
     kind: 'tool_call',

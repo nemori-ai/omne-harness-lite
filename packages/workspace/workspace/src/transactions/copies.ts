@@ -21,7 +21,6 @@ import type { WorkspaceTxn } from '../txn.ts'
 import { putStandingOf, withoutCopy } from './landing-standing.ts'
 import { once, type Named, type ScriptResult } from './script.ts'
 
-/** Asked again by the same name, it is known to be done. */
 export function noteOperation(
   txn: WorkspaceTxn,
   {
@@ -152,7 +151,6 @@ export const factsAt = (atMs: number, keepMs: number): CopyFacts => ({
   keepMs,
 })
 
-/** Whoever it was built for, and whoever governs the workspace: they see it, discard it and bring it back. */
 export function maySteer(
   relation: Parameters<typeof standingOf>[0],
   { origin }: Pick<CopyRecord, 'origin'>,
@@ -206,7 +204,6 @@ export type TakeInCommand = Readonly<{
 }>
 export type TakeInResult = Readonly<{ kind: 'begun' | 'stale' }>
 
-/** Before the first file is written: whoever comes after a stop knows how the copy was. */
 export function takeInEarly(txn: WorkspaceTxn, command: TakeInCommand): TakeInResult {
   const { copy, from, taking, notTaken, atMs } = command
   const record = txn.copy(copy)
@@ -240,7 +237,6 @@ export function tookIn(
   return { kind: 'changed' }
 }
 
-/** Longer than it may take to lay one out: whoever began and has not ended by then is gone. */
 const BACK_WITHIN_MS = 10 * 60_000
 
 export type CopyClearedCommand = Readonly<{ copy: InstanceId; atMs: number }>

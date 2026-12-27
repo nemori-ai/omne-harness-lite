@@ -1,7 +1,7 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type { CopyLines } from '@omne-harness/workspace-access'
-import type { SinceTheLast } from '@omne-harness/goal-session'
 import type { AgentSide } from './agent-side.ts'
+import type { SinceTheLast } from './happened.ts'
 import type { SessionSide } from './session-side.ts'
 
 export const sessionCopiesKey = 'sessionCopies'

@@ -48,19 +48,80 @@ async function theirsAt(
 
 type EarlyDeps = Pick<LandingDeps, 'store' | 'copies' | 'contents' | 'changes' | 'now' | 'diagnose'>
 
+async function sidesNow(
+  { copies }: Pick<EarlyDeps, 'copies'>,
+  record: CopyRecord,
+  source: Place,
+  inCopy: Place,
+) {
+  const { copy, workspace, origin } = record
+  const { base } = origin
+  const line = lineOf.early(copy)
+  const checkpoints = copies.checkpointsOf(workspace)
+  const trees = { checkpoints, line }
+  const at = { checkpoints, copy: record }
+  const { checkpoint: people } = kept(await recordSide(at, source, line, base))
+  if (people === base) return null
+  const { checkpoint: left, ignoredSince } = await recordCopy(at, inCopy, line, base)
+  const names = namesIn(record)
+  const merge = kept(await checkpoints.merge({ base, left, right: people, line, names }))
+  const clean = merge.kind === 'merged' ? merge.checkpoint : merge.clean
+  const clashes = merge.kind === 'merged' ? [] : merge.clashes
+  const ignored = await statesIn(trees, left, ignoredSince)
+  const { checkpoint: into } = await placed(trees, clean, ignored)
+  const counted = await countedWithout(trees, { base, people }, clashes)
+  return { trees, people, left, into, counted, clashes }
+}
+
+async function notTaken(
+  { store, copies }: Pick<EarlyDeps, 'store' | 'copies'>,
+  { origin, workspace }: CopyRecord,
+  people: CheckpointId,
+  clashes: readonly FileClash[],
+  line: string,
+): Promise<Extract<TakenEarly, { kind: 'took' }>['notTaken']> {
+  if (clashes.length === 0) return []
+  const checkpoints = copies.checkpointsOf(workspace)
+  const met = await clashesMet(store, checkpoints, origin, people, clashes)
+  const paths = met.map(({ path }) => path)
+  const states = await statesIn({ checkpoints, line }, people, paths)
+  const theirs = await Promise.all(met.map(clash => theirsAt(checkpoints, people, clash)))
+  return met.map((clash, at) => ({
+    ...clash,
+    id: digestOf([origin.source, clash.path, states.get(clash.path) ?? null]).slice(0, 32),
+    theirs: theirs[at]!,
+  }))
+}
+
+/** How each source was when it was taken in last, by the position of its changes: with none since, it is not looked at. */
+function createReadTo() {
+  const readTo = new Map<InstanceId, string>()
+  return {
+    of: (copy: InstanceId) => readTo.get(copy),
+    note(copy: InstanceId, at: string): void {
+      readTo.delete(copy)
+      readTo.set(copy, at)
+      const [oldest] = readTo.keys()
+      if (readTo.size > COPIES_REMEMBERED) readTo.delete(oldest!)
+    },
+  }
+}
+
+async function openOne(
+  { store }: Pick<EarlyDeps, 'store'>,
+  tenant: string,
+  copy: InstanceId,
+): Promise<CopyRecord | null> {
+  const record = readIn(await store.copy(copy))
+  if (record?.origin.tenant !== tenant) return null
+  return record.state.kind === 'building' || record.state.kind === 'closed' ? null : record
+}
+
 /** What is done for a copy before each step of whoever works in it. A landing does all of it again, so none of it is a promise. */
 export function createEarly(deps: EarlyDeps, places: Places) {
   const { store, copies } = deps
   const { countedFrom } = createCommits(deps)
-  /** The source as it was taken in last, by the position of its changes: with none since, it is not looked at. */
-  const readTo = new Map<InstanceId, string>()
-
-  const remember = (copy: InstanceId, at: string): void => {
-    readTo.delete(copy)
-    readTo.set(copy, at)
-    const [oldest] = readTo.keys()
-    if (readTo.size > COPIES_REMEMBERED) readTo.delete(oldest!)
-  }
+  const read = createReadTo()
 
   async function placeOf({ origin, workspace }: CopyRecord, instance: InstanceId): Promise<Place> {
     const found = await places.find(origin.tenant, workspace, instance)
@@ -68,15 +129,9 @@ export function createEarly(deps: EarlyDeps, places: Places) {
     throw new Hindered('now', found.kind === 'gone' ? found.reason : found.kind)
   }
 
-  async function openOne(tenant: string, copy: InstanceId): Promise<CopyRecord | null> {
-    const record = readIn(await store.copy(copy))
-    if (record?.origin.tenant !== tenant) return null
-    return record.state.kind === 'building' || record.state.kind === 'closed' ? null : record
-  }
-
   async function stand(tenant: string, copy: InstanceId): Promise<StepStood> {
     try {
-      const record = await openOne(tenant, copy)
+      const record = await openOne(deps, tenant, copy)
       if (record === null) return { copy, missing: 'closed' }
       const { root, as } = await placeOf(record, copy)
       const { checkpoint } = kept(
@@ -118,45 +173,6 @@ export function createEarly(deps: EarlyDeps, places: Places) {
     return readIn(await store.copy(copy)) ?? record
   }
 
-  async function sidesNow(record: CopyRecord, source: Place, inCopy: Place) {
-    const { copy, workspace, origin } = record
-    const { base } = origin
-    const line = lineOf.early(copy)
-    const checkpoints = copies.checkpointsOf(workspace)
-    const trees = { checkpoints, line }
-    const at = { checkpoints, copy: record }
-    const { checkpoint: people } = kept(await recordSide(at, source, line, base))
-    if (people === base) return null
-    const { checkpoint: left, ignoredSince } = await recordCopy(at, inCopy, line, base)
-    const names = namesIn(record)
-    const merge = kept(await checkpoints.merge({ base, left, right: people, line, names }))
-    const clean = merge.kind === 'merged' ? merge.checkpoint : merge.clean
-    const clashes = merge.kind === 'merged' ? [] : merge.clashes
-    const ignored = await statesIn(trees, left, ignoredSince)
-    const { checkpoint: into } = await placed(trees, clean, ignored)
-    const counted = await countedWithout(trees, { base, people }, clashes)
-    return { trees, people, left, into, counted, clashes }
-  }
-
-  async function notTaken(
-    { origin, workspace }: CopyRecord,
-    people: CheckpointId,
-    clashes: readonly FileClash[],
-    line: string,
-  ): Promise<Extract<TakenEarly, { kind: 'took' }>['notTaken']> {
-    if (clashes.length === 0) return []
-    const checkpoints = copies.checkpointsOf(workspace)
-    const met = await clashesMet(store, checkpoints, origin, people, clashes)
-    const paths = met.map(({ path }) => path)
-    const states = await statesIn({ checkpoints, line }, people, paths)
-    const theirs = await Promise.all(met.map(clash => theirsAt(checkpoints, people, clash)))
-    return met.map((clash, at) => ({
-      ...clash,
-      id: digestOf([origin.source, clash.path, states.get(clash.path) ?? null]).slice(0, 32),
-      theirs: theirs[at]!,
-    }))
-  }
-
   async function take(
     asked: CopyRecord,
     line: LineOfWork,
@@ -169,7 +185,7 @@ export function createEarly(deps: EarlyDeps, places: Places) {
     if (record.more.taking !== null) record = await goOn(record, record.more.taking)
     if (onCopy(record.state, 'take-in', FACTS).kind !== 'do') return NOTHING
     const position = await latestIn(source)
-    if (readTo.get(copy) === `${position} ${record.origin.base}`) return NOTHING
+    if (read.of(copy) === `${position} ${record.origin.base}`) return NOTHING
 
     const [from, inCopy] = [await placeOf(record, source), await placeOf(record, copy)]
     const checkpoints = copies.checkpointsOf(workspace)
@@ -178,9 +194,9 @@ export function createEarly(deps: EarlyDeps, places: Places) {
     const early = lineOf.early(copy)
     let isBegun = false
     try {
-      const sides = await sidesNow(record, from, inCopy)
+      const sides = await sidesNow(deps, record, from, inCopy)
       if (sides === null) {
-        remember(copy, `${position} ${record.origin.base}`)
+        read.note(copy, `${position} ${record.origin.base}`)
         return NOTHING
       }
       const { people, left, into, counted, clashes } = sides
@@ -192,7 +208,7 @@ export function createEarly(deps: EarlyDeps, places: Places) {
         people,
         files,
       )
-      const met = await notTaken(record, people, clashes, early)
+      const met = await notTaken(deps, record, people, clashes, early)
       if (signal.aborted) return NOTHING
       const taking: Taking = {
         left,
@@ -214,7 +230,7 @@ export function createEarly(deps: EarlyDeps, places: Places) {
       if (begun.kind === 'stale') return NOTHING
       isBegun = true
       const after = await goOn(record, taking)
-      remember(copy, `${position} ${after.origin.base}`)
+      read.note(copy, `${position} ${after.origin.base}`)
       return brought === null && met.length === 0
         ? NOTHING
         : { kind: 'took', brought, notTaken: met }
@@ -231,7 +247,7 @@ export function createEarly(deps: EarlyDeps, places: Places) {
     async among(tenant: string, instances: readonly InstanceId[]): Promise<readonly InstanceId[]> {
       const found: InstanceId[] = []
       for (const instance of new Set(instances))
-        if ((await openOne(tenant, instance)) !== null) found.push(instance)
+        if ((await openOne(deps, tenant, instance)) !== null) found.push(instance)
       return found
     },
 

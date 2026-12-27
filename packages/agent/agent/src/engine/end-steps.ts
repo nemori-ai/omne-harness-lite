@@ -114,7 +114,6 @@ export function causeRecord(execution: string, failure: FixedFailure, call: numb
   return `${execution}/${stepOf(call)}/${reason}`
 }
 
-/** `asking`: the end whose own members may still have a person asked, which is no duty left over from before it. */
 const owes = (view: LoopRecordView, asking: number | null = null) =>
   loopObligations(view).some(owed => owed.kind !== 'card' || owed.call !== asking)
 const owesBesidesLive = (view: LoopRecordView) =>
@@ -324,7 +323,6 @@ export class EndSteps<P, B extends ContentBlock> {
     await deps.liveCalls?.end({ ...access, call: invocation, operation })
   }
 
-  /** The pass is over before it ended: nobody is asked any more, and nothing of it runs on. */
   private async released(read: LoopRecordRead, view: LoopRecordView, call: number) {
     return (await this.invalidated(read, view, call)) ?? this.host.members.release(read, view, call)
   }

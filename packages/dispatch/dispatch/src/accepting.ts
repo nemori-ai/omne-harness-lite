@@ -174,7 +174,6 @@ const SAID_ROOM = 200
 const said = ({ tool, command, params }: PermittedCall): string =>
   `${tool} ${command} ${JSON.stringify(params).slice(0, SAID_ROOM)}`
 
-/** Each once, whether it was named or is needed by the work in copies. */
 const eachOnce = (gates: readonly GateRef[]): readonly GateRef[] => [
   ...new Map(
     gates.map(gate => [JSON.stringify([gate.capability, gate.key, gate.target]), gate] as const),

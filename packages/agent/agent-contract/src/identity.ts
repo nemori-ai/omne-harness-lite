@@ -133,7 +133,6 @@ export function loopReadAction(call: number): ReturnType<typeof decodeActionId> 
 
 export type MemberActPlace = Readonly<{ call: number; member: number; ordinal: number }>
 
-/** The action a trusted member of the pass before the end has done for it, one after another. */
 export function memberActAction({
   call,
   member,

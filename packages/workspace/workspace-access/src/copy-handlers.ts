@@ -52,7 +52,6 @@ const NO_CHANGE = { outcome: 'no-change', body: {} } as const
 const CONFLICT = { outcome: 'conflict', body: {} } as const
 const NOT_COMMITTED = { outcome: 'not-committed', body: {} } as const
 const AT_ONCE = { most: 100, usual: 50 }
-const NO_LINES: LinesNow = new Map()
 
 type InWorkspace = Readonly<{ tenant: TenantId; workspace: string }>
 type Ready = WorkspaceCopyFaces & Readonly<{ caller: Access<unknown>; workspace: WorkspaceId }>
@@ -106,7 +105,7 @@ function stepsOf(input: WorkspaceContributionInput) {
     })
 
   const now = async ({ lines, caller }: Ready, of: readonly LineOfWork[]): Promise<LinesNow> =>
-    of.length === 0 ? NO_LINES : lines.now(caller, [...new Set(of)])
+    of.length === 0 ? new Map() : lines.now(caller, [...new Set(of)])
 
   async function copyIn({ copies, caller, workspace }: Ready, { copy }: OfCopy) {
     const looked = await copies.look(caller, asCopy(copy))
@@ -129,7 +128,40 @@ function stepsOf(input: WorkspaceContributionInput) {
 }
 type Steps = ReturnType<typeof stepsOf>
 
-function copyHandlers({ inWorkspace, acting, recalling, now, copyIn }: Steps) {
+const listing = ({ inWorkspace, now }: Steps) =>
+  inWorkspace(async (ready, body: Body<'list-copies'>) => {
+    const { copies, caller, workspace } = ready
+    const listed = await copies.list(caller, workspace)
+    if (listed.kind !== 'read') return listed.kind === 'not-permitted' ? DENIED : UNAVAILABLE
+    const isClosed = ({ stage }: CopyDetail) => Number(stage.kind === 'closed')
+    const all = listed.copies
+      .filter(({ source }) => body.source === undefined || source === body.source)
+      .toSorted(
+        (one, other) =>
+          isClosed(one) - isClosed(other) ||
+          other.changedAtMs - one.changedAtMs ||
+          (one.copy < other.copy ? -1 : 1),
+      )
+    const from = body.after === undefined ? 0 : all.findIndex(({ copy }) => copy === body.after) + 1
+    if (body.after !== undefined && from === 0) return invalid('invalid-request')
+    const limit = Math.max(1, Math.min(body.limit ?? AT_ONCE.usual, AT_ONCE.most))
+    const page = all.slice(from, from + limit)
+    const lines = await now(ready, linesOf(page))
+    return {
+      outcome: 'succeeded',
+      body: {
+        copies: page.map(each => copyBody(each, lines)),
+        next: from + limit < all.length ? (page.at(-1)?.copy ?? null) : null,
+        support:
+          listed.support.kind === 'supported'
+            ? listed.support
+            : { ...listed.support, reason: inWords(listed.support.reason) },
+      },
+    } as const
+  })
+
+function copyHandlers(steps: Steps) {
+  const { inWorkspace, acting, recalling, now, copyIn } = steps
   const wasAsked = (what: 'discard' | 'bring-back' | 'continue') =>
     recalling(
       async ({ copies, caller, lines }, body: Named<OfCopy & { session?: string }>, operation) => {
@@ -142,37 +174,7 @@ function copyHandlers({ inWorkspace, acting, recalling, now, copyIn }: Steps) {
     )
 
   return {
-    'list-copies': inWorkspace(async (ready, body: Body<'list-copies'>) => {
-      const { copies, caller, workspace } = ready
-      const listed = await copies.list(caller, workspace)
-      if (listed.kind !== 'read') return listed.kind === 'not-permitted' ? DENIED : UNAVAILABLE
-      const isClosed = ({ stage }: CopyDetail) => Number(stage.kind === 'closed')
-      const all = listed.copies
-        .filter(({ source }) => body.source === undefined || source === body.source)
-        .toSorted(
-          (one, other) =>
-            isClosed(one) - isClosed(other) ||
-            other.changedAtMs - one.changedAtMs ||
-            (one.copy < other.copy ? -1 : 1),
-        )
-      const from =
-        body.after === undefined ? 0 : all.findIndex(({ copy }) => copy === body.after) + 1
-      if (body.after !== undefined && from === 0) return invalid('invalid-request')
-      const limit = Math.max(1, Math.min(body.limit ?? AT_ONCE.usual, AT_ONCE.most))
-      const page = all.slice(from, from + limit)
-      const lines = await now(ready, linesOf(page))
-      return {
-        outcome: 'succeeded',
-        body: {
-          copies: page.map(each => copyBody(each, lines)),
-          next: from + limit < all.length ? (page.at(-1)?.copy ?? null) : null,
-          support:
-            listed.support.kind === 'supported'
-              ? listed.support
-              : { ...listed.support, reason: inWords(listed.support.reason) },
-        },
-      } as const
-    }),
+    'list-copies': listing(steps),
     'look-at-copy': inWorkspace(async (ready, body: Body<'look-at-copy'>) => {
       const looked = await copyIn(ready, body)
       if ('outcome' in looked) return looked

@@ -85,7 +85,6 @@ export interface CopyRecords {
   landing(landing: string): Promise<StoreRead<LandingRecord | null>>
   keptOver(atMs: number, limit: number): Promise<StoreRead<KeptOver>>
   landingsDue(atMs: number, limit: number): Promise<StoreRead<LandingsDue>>
-  /** Which that line was asked to take out by hand, and was not seen to. */
   landingsSorted(tenant: string, line: string): Promise<StoreRead<readonly LandingRecord[]>>
   tellingsOwed(limit: number): Promise<StoreRead<readonly OwedTelling[]>>
 }

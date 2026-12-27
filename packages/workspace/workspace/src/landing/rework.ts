@@ -67,7 +67,6 @@ async function landedAt(
   return new Map([...by].map(([path, records]) => [path, [...records].map(told)]))
 }
 
-/** What came, without what clashed, and which landings it came by. */
 export async function whatCame(
   store: Pick<WorkspaceStore, 'landings'>,
   checkpoints: Pick<Checkpoints, 'compare'>,
@@ -82,7 +81,6 @@ export async function whatCame(
   return { files: named(paths), by }
 }
 
-/** The same of all these files together, each landing once. */
 export async function landedBy(
   store: Pick<WorkspaceStore, 'landings'>,
   checkpoints: Pick<Checkpoints, 'compare'>,
@@ -98,7 +96,6 @@ export async function landedBy(
 type ClashLooks = (path: RelativePath, kind: ClashKind) => Pick<ClashMet, 'putAside' | 'inCopy'>
 const OWN_ALONE: ClashLooks = () => ({ putAside: null, inCopy: 'own' })
 
-/** The clashes as they are told: which lines, and whose the other side is. */
 export async function clashesMet(
   store: Pick<WorkspaceStore, 'landings'>,
   checkpoints: Pick<Checkpoints, 'compare'>,

@@ -55,7 +55,6 @@ export type AskToLandCommand = Readonly<{
   uncheckedFor: string | null
   hasChanges: boolean
   marked: FilesNamed
-  /** How the copy is now; null where it could not be read. */
   at: CheckpointId | null
   atMs: number
 }>
@@ -133,7 +132,6 @@ export function askForLanding(txn: WorkspaceTxn, command: AskToLandCommand): Ask
   return waiting(queue, landing)
 }
 
-/** Its marks are still there, so it does not even queue: told to the agent as often as anything else it is sent back for. */
 function turnedAway(
   txn: WorkspaceTxn,
   { standing, ask, copy }: Landing,
