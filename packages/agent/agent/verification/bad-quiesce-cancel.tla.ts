@@ -1,47 +1,63 @@
 import { Handover } from '../src/engine/handover.ts'
 
-/** A quiesce asks for the execution while the session cancels it: the cancel takes the grant back in one commit, and may land at any wait of the drive. */
+/** A quiesce asks for the execution while the session cancels it: the cancel takes the grant back in one commit and may land at any wait of the drive. What is left is the end of the record, which the drive may or may not come to write. */
 const handover = new Handover()
-type Drive = 'asked' | 'read' | 'refused' | 'answered' | 'closing' | 'closed'
+type Drive = 'works' | 'read' | 'refused' | 'finishing' | 'rests' | 'gone'
 let cancelled = false
-let drive: Drive = 'asked'
-let sawCancel = false
-let refused = false
+let ended = false
+let drive: Drive = 'works'
+let asked = 0
+/** What the quiesce was told: that the record ends, so that it waits for the drive to leave, or that nothing is handed over. */
+let told: 'nothing' | 'handed over' | 'it ends' | 'not handed over' = 'nothing'
+
+const refusal = (kind: string) => ({ failure: { kind } }) as never
+const answer = (what: typeof told, value: never) => {
+  if (handover.pending !== null) handover.answer(handover.pending, value)
+  told = what
+}
 
 export const doQuiesceAsks = () => {
-  if (drive !== 'asked' || handover.pending !== null) return
+  if (asked === 2 || drive === 'gone' || handover.pending !== null || told === 'it ends') return
+  asked += 1
+  told = 'nothing'
   void handover.ask('quiesce', { operation: 'op' as never, reason: 'r' as never }, () => {})
+  if (drive === 'rests') drive = 'works'
 }
 export const doSessionCancels = () => {
-  if (drive !== 'closed') cancelled = true
+  if (drive !== 'gone') cancelled = true
 }
 export const doDriveReads = () => {
-  if (drive !== 'asked' || handover.pending === null) return
-  sawCancel = cancelled
-  drive = 'read'
+  if (drive === 'works' && handover.pending !== null) drive = 'read'
 }
 export const doDriveHandsOver = () => {
   if (drive !== 'read') return
-  const answer = (cancelled ? { failure: { kind: 'stale-advance' } } : { ok: {} }) as never
-  if (Handover.tookBack(answer)) {
-    drive = 'refused'
-    return
+  if (cancelled) drive = 'refused'
+  else {
+    answer('handed over', { ok: {} } as never)
+    drive = 'gone'
   }
-  handover.answer(handover.pending!, answer)
-  drive = 'answered'
 }
+// The fault: a cancel alone is taken for the end, and the quiesce waits for a drive that may never leave.
 export const doDriveReadsAgain = () => {
   if (drive !== 'refused') return
-  // The fault: it goes by what it read before it was refused.
-  const kind = sawCancel ? 'terminal' : 'stale-advance'
-  handover.answer(handover.pending!, { failure: { kind } } as never)
-  refused = !sawCancel
-  drive = sawCancel ? 'closing' : 'answered'
+  answer('it ends', refusal('terminal'))
+  drive = 'finishing'
 }
-export const doDriveEndsTheRecord = () => {
-  if (drive === 'closing') drive = 'closed'
+export const doDriveWritesTheEnd = () => {
+  if (drive !== 'finishing') return
+  ended = true
+  told = 'it ends'
+  handover.close(refusal('terminal'))
+  drive = 'gone'
 }
-/** A quiesce is never left unresolved because the session was quicker: the drive writes the end, and it waits for that. */
-export const invACancelLeavesNothingUnresolved = () => !refused
-export const invEveryAskIsAnswered = () =>
-  (drive !== 'answered' && drive !== 'closing' && drive !== 'closed') || handover.pending === null
+/** Such as where a Model cannot say whether it took the call: the record cannot end now. */
+export const doDriveGetsNoFurther = () => {
+  if (drive !== 'finishing') return
+  drive = 'rests'
+}
+
+export const invToldOfAnEndOnlyWhereItCame = () =>
+  told !== 'it ends' || ended || drive === 'finishing'
+export const invNobodyWaitsForADriveAtRest = () =>
+  (drive !== 'rests' && drive !== 'gone') || handover.pending === null
+export const invRefusedOnlyWhereItCannotEnd = () => told !== 'not handed over' || !ended

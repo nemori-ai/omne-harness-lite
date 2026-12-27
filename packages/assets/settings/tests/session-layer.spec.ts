@@ -29,7 +29,7 @@ const definitionOf = (...items: Item[]): SettingDefinitions => ({
 })
 const open = item('unlimited', { perSession: true })
 const definition = definitionOf(open, item('elsewhere'))
-type Held = Readonly<{ value?: boolean; locked?: boolean }>
+type Held = Readonly<{ value?: boolean | undefined; locked?: boolean }>
 const tenant = ({ value, locked = false }: Held): SettingSource => ({
   id: 'tenant',
   values:
