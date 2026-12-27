@@ -138,6 +138,10 @@ function viewOf(view: SettingView): WireView {
               })),
             }),
         ...(view.unit === undefined ? {} : { unit: view.unit }),
+        ...(view.experiment === undefined
+          ? {}
+          : { experiment: { consequence: view.experiment.consequence } }),
+        ...(view.retired === undefined ? {} : { retired: { ...view.retired } }),
       }
     case 'permission':
       return {

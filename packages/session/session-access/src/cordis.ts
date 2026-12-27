@@ -39,6 +39,7 @@ import type {
   KeptValues,
   LoopSelections,
   OpenedWork,
+  SessionSettings,
   LoopTargets,
   RunFailureCauses,
   SessionAccessFaces,
@@ -73,6 +74,8 @@ export type SessionAccessPluginInput<S = SessionAccessSettings> = Readonly<{
   /** The loop a session has selected; the release reads it from the work. */
   loopSelections?: (ctx: Context) => LoopSelections | undefined
   openedWork?: (ctx: Context) => OpenedWork | undefined
+  /** The settings a session can have of its own; the release asks the settings of the tenant. */
+  sessionSettings?: (ctx: Context) => SessionSettings | undefined
   keptValues?: (ctx: Context) => KeptValues | undefined
   permissionModes?: (ctx: Context) => SessionPermissionModes | undefined
   listChanges?: (ctx: Context) => SessionListChanges | undefined
@@ -166,6 +169,7 @@ export function createSessionAccessPlugin<S extends SessionAccessSettings>(
               loopTargets: () => input.loopTargets?.(ctx),
               loopSelections: () => input.loopSelections?.(ctx),
               openedWork: () => input.openedWork?.(ctx),
+              sessionSettings: () => input.sessionSettings?.(ctx),
               mentions: () =>
                 provide(sessionMentionSourcesKey) as MentionSearch<Principal> | undefined,
               keptValues: () => input.keptValues?.(ctx),

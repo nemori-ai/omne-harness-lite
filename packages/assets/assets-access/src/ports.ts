@@ -74,6 +74,8 @@ export type SettingView = Readonly<{
         editable: Editable
         enumLabels?: readonly Readonly<{ value: SettingJson; title: string; description: string }>[]
         unit?: string
+        experiment?: Readonly<{ consequence: string }>
+        retired?: Readonly<{ reason: string; now: string }>
       }>
     | Readonly<{
         kind: 'permission'

@@ -42,6 +42,7 @@ import type {
   KeptValues,
   LoopSelections,
   OpenedWork,
+  SessionSettings,
   LoopTargets,
   RunFailureCauses,
   SessionAccessFaces,
@@ -53,6 +54,7 @@ import type {
 } from './ports.ts'
 import { changePermissionMode, readPermissionMode } from './permission-mode.ts'
 import { pinSession } from './pin-session.ts'
+import { listSessionSettings, setSessionSetting } from './session-settings.ts'
 import { renameSession } from './rename-session.ts'
 import { readCallRecord } from './read-call-record.ts'
 import { readHistoryEntry } from './read-history-entry.ts'
@@ -80,6 +82,7 @@ export type SessionContributionInput = Readonly<{
   loopTargets: () => LoopTargets | undefined
   loopSelections: () => LoopSelections | undefined
   openedWork: () => OpenedWork | undefined
+  sessionSettings: () => SessionSettings | undefined
   mentions: () => MentionSearch<Principal> | undefined
   keptValues: () => KeptValues | undefined
   permissionModes: () => SessionPermissionModes | undefined
@@ -225,6 +228,7 @@ export function createSessionContribution(
     loops: input.loopTargets,
     loopSelections: input.loopSelections,
     openedWork: input.openedWork,
+    sessionSettings: input.sessionSettings,
     mentions: input.mentions,
   }
   const sending = { target, factOf, faces: input.faces, requests: input.requests }
@@ -272,6 +276,8 @@ export function createSessionContribution(
       'select-loop': (call, body) => selectLoop(held, call.principal, body),
       'rename-session': (call, body) => renameSession(held, call.principal, body),
       'pin-session': (call, body) => pinSession(held, call.principal, body),
+      'list-session-settings': (call, body) => listSessionSettings(held, call.principal, body),
+      'set-session-setting': (call, body) => setSessionSetting(held, call.principal, body),
       'read-loop-selection': (call, body) => readLoopSelection(held, call.principal, body),
       'retry-run': (call, body) => retryRun(held, call.principal, body),
       'reload-session': (call, body) => reloadSession(held, call.principal, body),
