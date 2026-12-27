@@ -48,6 +48,16 @@ describe('what a dispatch lets its session do on the permission of the dispatche
     expect(w.sessions.created).toEqual([])
   })
 
+  it('says of a long call what tells it from the others, and not all of it', async () => {
+    const w = world()
+    w.permissions.answer('execute', { gate: null, stands: 'denied' })
+    const long = { ...RUN, params: { script: 'x'.repeat(5000) } }
+    const refused = await w.registry.dispatch(w.ctx(), { ...ASK, allow: [long] })
+    expect((refused as { detail: string }).detail).toMatch(
+      /^Shell execute \{"script":"x{189}: you may not do it yourself$/u,
+    )
+  })
+
   it('registers nothing while it cannot be told whether the dispatcher may', async () => {
     const w = world()
     w.permissions.answer('open', 'unreadable')
