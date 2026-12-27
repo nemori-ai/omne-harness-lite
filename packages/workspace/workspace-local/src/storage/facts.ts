@@ -3,6 +3,7 @@ import type {
   Membership,
   OperationRecord,
   WorkspaceRecord,
+  CopySources,
   WorkspaceState,
   WorkspaceTxn,
 } from '@omne-harness/workspace'
@@ -15,6 +16,7 @@ import type {
 } from '@omne-harness/workspace-contract'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 import { changeFacts } from './change-facts.ts'
+import { copyFacts } from './copy-facts.ts'
 import { SOURCES_TABLE } from './schema.ts'
 import { sourceFacts } from './source-facts.ts'
 import { count, select, text, type SqlPort } from './sql-port.ts'
@@ -77,6 +79,12 @@ export function sqlTxn(port: SqlPort): WorkspaceTxn {
         'INSERT INTO ws_operations (tenant, operation, kind, digest, value) VALUES (?, ?, ?, ?, ?)',
         [tenant, operation, kind, digest, JSON.stringify(value)],
       ),
+    forgetOperation: (tenant, kind, value) =>
+      run('DELETE FROM ws_operations WHERE tenant = ? AND kind = ? AND value = ?', [
+        tenant,
+        kind,
+        JSON.stringify(value),
+      ]),
     workspace: workspace => one(select(port, WORKSPACE, [workspace]), workspaceOf),
     insertWorkspace: ({ workspace, type, revision }) =>
       run('INSERT INTO ws_workspaces (workspace, type, revision) VALUES (?, ?, ?)', [
@@ -143,6 +151,7 @@ export function sqlTxn(port: SqlPort): WorkspaceTxn {
       run('UPDATE ws_instances SET active = 0 WHERE workspace = ? AND active = 1', [workspace]),
     ...sourceFacts(port),
     ...changeFacts(port),
+    ...copyFacts(port),
   }
 }
 
@@ -153,6 +162,22 @@ const membershipOf = (row: Row): Membership => ({
   relation: relationOf(row[3], row[4]),
 })
 
+const COPY_SOURCES = `
+WITH RECURSIVE above(copy, source, step) AS (
+  SELECT c.copy, c.source, 0 FROM ws_copies c JOIN ws_instances i ON i.instance = c.copy AND i.active = 1 WHERE c.workspace = ?
+  UNION ALL SELECT a.copy, c.source, a.step + 1 FROM above a JOIN ws_copies c ON c.copy = a.source
+)
+SELECT a.copy, COALESCE(c.directory, i.address) FROM above a
+LEFT JOIN ws_copies c ON c.copy = a.source LEFT JOIN ws_instances i ON i.instance = a.source
+ORDER BY a.copy, a.step`
+
+function copySourcesOf(port: SqlPort, workspace: string): readonly CopySources[] {
+  const above = new Map<string, string[]>()
+  for (const [copy, directory] of select(port, COPY_SOURCES, [workspace]))
+    above.set(text(copy), [...(above.get(text(copy)) ?? []), text(directory)])
+  return [...above].map(([copy, directories]) => ({ copy: copy as InstanceId, directories }))
+}
+
 /** A workspace as one tenant sees it. Without a relation it reads the same as one that does not exist. */
 export function stateOf(port: SqlPort, tenant: string, workspace: string): WorkspaceState | null {
   const found = one(
@@ -161,7 +186,8 @@ export function stateOf(port: SqlPort, tenant: string, workspace: string): Works
   )
   if (found === null) return null
   const active = `${INSTANCE} WHERE workspace = ? AND active = 1 ORDER BY rowid`
-  return { ...found, instances: select(port, active, [workspace]).map(instanceOf) }
+  const instances = select(port, active, [workspace]).map(instanceOf)
+  return { ...found, instances, copies: copySourcesOf(port, workspace) }
 }
 
 export function membershipsOf(port: SqlPort, tenant: string): Membership[] {

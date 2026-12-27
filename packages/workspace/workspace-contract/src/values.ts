@@ -93,12 +93,13 @@ export type RegisteredWorkspace = Readonly<{
   type: TypeName
 }>
 
-/** `attachable` is not a permit: every later use of the instance verifies again. */
+/** `attachable` is not a permit: every later use of the instance verifies again. `copiedFrom`: the directories a copy comes from, its source first, then what that is a copy of; a session at the copy writes none of them. */
 export type Verification =
   | Readonly<{
       kind: 'attachable'
       directory: string
       rootIdentity?: string
+      copiedFrom?: readonly string[]
       attachment: Attachment
       evidence: DurableEvidence
     }>
@@ -123,7 +124,15 @@ export type OperationView =
   | NotPermitted
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-export type OperationKind = 'register' | 'associate' | 'dissociate' | RelationOperation | 'destroy'
+export type OperationKind =
+  | 'register'
+  | 'associate'
+  | 'dissociate'
+  | RelationOperation
+  | 'destroy'
+  | 'copy'
+  | 'land'
+  | 'undo'
 
 export type Json =
   | null

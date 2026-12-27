@@ -33,7 +33,7 @@ type BoundCommand = Omit<BoundFacility<CommandFacility<unknown>>, 'retention' | 
 }
 export type FileOperations = Omit<
   BoundFacility<FileSystemFacility<unknown>>,
-  'move' | 'copy' | 'commitBatch' | 'readKept'
+  'move' | 'copy' | 'commitBatch' | 'listKept' | 'readKept'
 >
 type Transfer = BoundRequest<Parameters<FileSystemFacility<unknown>['move']>[0]>
 

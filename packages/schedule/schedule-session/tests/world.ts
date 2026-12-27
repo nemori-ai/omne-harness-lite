@@ -71,7 +71,7 @@ export function world(
       },
       standing: async () => ({
         kind: 'read',
-        value: { usable: true, quiet: true, run: null, adopted },
+        value: { usable: true, quiet: true, free: true, run: null, adopted },
       }),
       stop: async () => 'stopped',
       roundAfter: async () => ({ kind: 'read', value: 'run-1' }),

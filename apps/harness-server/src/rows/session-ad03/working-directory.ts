@@ -10,6 +10,7 @@ import {
   type StepDirectoryPorts,
   type WorkingDirectoryTargets,
 } from '@omne-harness/session-adapters/cordis'
+import { sourcesKept } from '@omne-harness/workspace-drb'
 import { filesScopeOf } from '../workspace-outside-files/reach.ts'
 import type { WorkspaceOutsideFilesService } from '../workspace-outside-files/service.ts'
 
@@ -104,7 +105,10 @@ export function reachingTargets(
         kind: 'attachable',
         directory: checked.directory,
         ...(checked.rootIdentity === undefined ? {} : { rootIdentity: checked.rootIdentity }),
-        files: filesScopeOf(outside.ok, checked.directory),
+        files: {
+          ...filesScopeOf(outside.ok, checked.directory),
+          ...sourcesKept(checked.directory, checked.copiedFrom),
+        },
       }
     },
   }

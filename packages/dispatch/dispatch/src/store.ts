@@ -11,6 +11,7 @@ import type {
   AcceptResult,
   DeliveryCommand,
   DeliveryResult,
+  DropCommand,
   EventCommand,
   EventResult,
   NoticeCommand,
@@ -34,6 +35,7 @@ export interface DispatchStore {
   recordDelivery(tenant: TenantId, command: DeliveryCommand): Promise<StoreAnswer<DeliveryResult>>
   recordNotice(tenant: TenantId, command: NoticeCommand): Promise<StoreAnswer<NoticeResult>>
   confirmStop(tenant: TenantId, command: StopCommand): Promise<StoreAnswer<Dispatch | null>>
+  dropCopies(tenant: TenantId, command: DropCommand): Promise<StoreAnswer<Dispatch | null>>
 
   dispatch(tenant: TenantId, id: DispatchId): Promise<StoreRead<Dispatch | null>>
   ofSession(tenant: TenantId, session: SessionRef): Promise<StoreRead<Dispatch | null>>
@@ -43,9 +45,10 @@ export interface DispatchStore {
   unfinished(tenant: TenantId): Promise<StoreRead<readonly Dispatch[]>>
 }
 
-/** True when a dispatch still has a step to take: it is open, its outcome or its event is not handed over, or its stop is not confirmed. */
+/** True when a dispatch still has a step to take: it is open, its outcome or its event is not handed over, its stop is not confirmed, or its copies are to be discarded. */
 export const isUnfinished = (dispatch: Dispatch): boolean =>
   isOpen(dispatch) ||
   dispatch.delivery?.kind === 'pending' ||
   dispatch.notice === 'pending' ||
-  dispatch.stop === 'requested'
+  dispatch.stop === 'requested' ||
+  dispatch.isolation?.copies.kind === 'dropping'

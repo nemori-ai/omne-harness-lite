@@ -40,7 +40,7 @@ import {
   type HostWays,
   type SetAsideHere,
 } from './contents-reach.ts'
-import { readSetAside, writeContents } from './contents-writing.ts'
+import { readSetAside, setAsideSince, writeContents } from './contents-writing.ts'
 
 const RULES = '.gitignore'
 const RULES_MOST_BYTES = 256 * 1024
@@ -286,6 +286,7 @@ export function createHostContents(
     find: (at, asked) =>
       steady(at, async met => directoryRefusal(met) ?? searchBelow(ways, at, met, asked)),
     write: (at, asked) => writeContents(ways, at, asked),
+    overwrittenSince: (at, ms) => setAsideSince(ways, at, ms),
     readOverwritten: (at, id, range) => readSetAside(ways, at, id, range),
   }
 }

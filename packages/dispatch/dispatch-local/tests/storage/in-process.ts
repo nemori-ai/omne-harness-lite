@@ -86,6 +86,7 @@ export function createInProcessStore(): DispatchStore {
     recordDelivery: (tenant, command) => commit(tenant, 'recordDelivery', command),
     recordNotice: (tenant, command) => commit(tenant, 'recordNotice', command),
     confirmStop: (tenant, command) => commit(tenant, 'confirmStop', command),
+    dropCopies: (tenant, command) => commit(tenant, 'dropCopies', command),
     dispatch: (tenant, id) => read(tenant, 'dispatch', id),
     ofSession: (tenant, session) => read(tenant, 'ofSession', session),
     openOf: (tenant, dispatcher) => read(tenant, 'openOf', dispatcher),

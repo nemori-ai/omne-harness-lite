@@ -672,6 +672,8 @@ describe('localOperatorLayer over the bundled distribution', () => {
     expect(configOf(layer, 'workspace')).toEqual({
       node: 'local',
       mergeDirectory: expect.stringMatching(/workspace-merges$/) as string,
+      checkpointsDirectory: expect.stringMatching(/workspace-checkpoints$/) as string,
+      copiesDirectory: expect.stringMatching(/workspace-copies$/) as string,
       sentParts: { heldBytes: 67_108_864, keepMs: 600_000 },
     })
   })

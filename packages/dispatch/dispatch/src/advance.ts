@@ -1,6 +1,7 @@
 import {
   deliveryDue,
   isOpen,
+  landingText,
   noticeDue,
   settleNotice,
   settleSend,
@@ -9,10 +10,14 @@ import {
   type Dispatch,
   type DispatchEvent,
   type DispatchId,
+  type Landing,
   type ReportSent,
   type TenantId,
+  type WorkNow,
 } from '@omne-harness/dispatch-contract'
 import { reportInputOf } from './identity.ts'
+import type { IsolationPorts } from './copies-port.ts'
+import { endOf, laidFor, landingOf } from './isolating.ts'
 import type { Clock, DispatchReports } from './ports.ts'
 import type { DispatchSessions, InputFate, SessionRow } from './session-port.ts'
 import type { ReportWaits, WaitOutcome } from './wait-port.ts'
@@ -24,6 +29,7 @@ export type AdvanceDependencies = Readonly<{
   waits: ReportWaits
   clock: Clock
   reports?: DispatchReports
+  isolation?: () => IsolationPorts | null
 }>
 
 const outcomeOf = (dispatch: Dispatch): WaitOutcome => ({
@@ -35,13 +41,20 @@ const outcomeOf = (dispatch: Dispatch): WaitOutcome => ({
   expectation: dispatch.expectation,
   shape: dispatch.shape,
   interrupted: dispatch.interrupted,
+  isolation: dispatch.isolation,
+  landing: dispatch.landing,
 })
 
-const endOf = (fate: InputFate): DispatchEvent | null => {
-  if (fate.kind === 'ended') return { kind: 'run-ended', reply: fate.reply }
-  if (fate.kind === 'failed') return { kind: 'run-failed', detail: fate.detail }
-  if (fate.kind === 'cancelled') return { kind: 'run-cancelled', detail: fate.detail }
-  return null
+const GOING: WorkNow = { kind: 'going' }
+function workOf(fate: InputFate): WorkNow {
+  switch (fate.kind) {
+    case 'absent':
+    case 'waiting':
+    case 'running':
+      return GOING
+    default:
+      return fate
+  }
 }
 
 const CREATED: DispatchEvent = { kind: 'session-created' }
@@ -49,9 +62,36 @@ const ARCHIVED: DispatchEvent = { kind: 'dispatcher-archived' }
 export const there = (row: SessionRow | null): row is SessionRow => row !== null && !row.archived
 const mayRun = (dispatch: Dispatch): boolean => isOpen(dispatch) || dispatch.stop === 'requested'
 
+type Drive = (tenant: TenantId, id: DispatchId) => Promise<void>
+
+/** One drive of a dispatch at a time: a step is slow, and two at once would do it twice. Asked while one goes on, that one looks once more. */
+function oneAtATime(drive: Drive): Drive {
+  const driven = new Map<DispatchId, { again: boolean; done: Promise<void> }>()
+  return (tenant, id) => {
+    const going = driven.get(id)
+    if (going !== undefined) {
+      going.again = true
+      return going.done
+    }
+    const own = { again: true, done: Promise.resolve() }
+    driven.set(id, own)
+    own.done = (async () => {
+      try {
+        while (own.again) {
+          own.again = false
+          await drive(tenant, id)
+        }
+      } finally {
+        driven.delete(id)
+      }
+    })()
+    return own.done
+  }
+}
+
 /** Every step re-does the same thing under the same identity; an unknown result leaves the dispatch where it is. */
 export function createAdvance(deps: AdvanceDependencies) {
-  const { store, sessions, waits, clock, reports } = deps
+  const { store, sessions, waits, clock, reports, isolation } = deps
 
   const apply = (dispatch: Dispatch, event: DispatchEvent) =>
     store.apply(dispatch.tenant, { of: { id: dispatch.id }, event, at: clock.now() })
@@ -59,11 +99,19 @@ export function createAdvance(deps: AdvanceDependencies) {
   const record = (dispatch: Dispatch, delivery: Exclude<Delivery, { kind: 'pending' }>) =>
     store.recordDelivery(dispatch.tenant, { id: dispatch.id, delivery, at: clock.now() })
 
+  const ports = () => isolation?.() ?? null
+
+  async function lay(dispatch: Dispatch): Promise<unknown> {
+    const event = await laidFor(ports(), dispatch, clock.now())
+    return event === null ? undefined : apply(dispatch, event)
+  }
+
   /** `accepted`: the session is created with the permission mode the dispatching work has now. */
   async function create(dispatch: Dispatch): Promise<unknown> {
     const row = await sessions.row(dispatch.tenant, dispatch.dispatcher)
     if (row.kind !== 'read') return undefined
     if (!there(row.value)) return apply(dispatch, ARCHIVED)
+    if (dispatch.isolation?.copies.kind === 'unlaid') return lay(dispatch)
     const { session } = dispatch
     const { permission } = row.value
     const answer = await sessions.create(dispatch.tenant, { session, dispatch, permission })
@@ -79,7 +127,7 @@ export function createAdvance(deps: AdvanceDependencies) {
   async function follow(dispatch: Dispatch): Promise<unknown> {
     const fate = await sessions.startFate(dispatch.tenant, dispatch)
     if (fate.kind !== 'read') return undefined
-    const event = endOf(fate.value)
+    const event = await endOf(ports(), dispatch, workOf(fate.value))
     if (event?.kind === 'run-ended') return apply(dispatch, event)
     const row = await sessions.row(dispatch.tenant, dispatch.dispatcher)
     if (row.kind !== 'read') return undefined
@@ -88,11 +136,14 @@ export function createAdvance(deps: AdvanceDependencies) {
   }
 
   async function sendReport(dispatch: Dispatch): Promise<ReportSent> {
+    const { landing } = dispatch
     const answer = await sessions.send(dispatch.tenant, {
       to: dispatch.dispatcher,
       input: reportInputOf(dispatch.id),
       source: 'dispatch.report',
-      text: dispatch.report?.text ?? '',
+      text: [dispatch.report?.text ?? '', ...(landing === null ? [] : [landingText(landing)])].join(
+        '\n\n',
+      ),
       from: { session: dispatch.session, agent: dispatch.agent },
       dispatch: dispatch.id,
     })
@@ -117,8 +168,14 @@ export function createAdvance(deps: AdvanceDependencies) {
   async function stop(dispatch: Dispatch): Promise<unknown> {
     const answer = await sessions.cancelStart(dispatch.tenant, dispatch)
     if (answer.kind !== 'stopped' || !(await nodesStopped(dispatch))) return undefined
-    const { nodes } = answer
-    return store.confirmStop(dispatch.tenant, { id: dispatch.id, at: clock.now(), nodes })
+    const settle = (landing: Landing | null) => {
+      const { nodes } = answer
+      const { id, tenant } = dispatch
+      return store.confirmStop(tenant, { id, at: clock.now(), nodes, landing })
+    }
+    if (dispatch.isolation === null) return settle(null)
+    const landing = await landingOf(ports(), dispatch)
+    return landing === null || landing.kind === 'landing' ? undefined : settle(landing)
   }
 
   async function tell(dispatch: Dispatch): Promise<unknown> {
@@ -129,9 +186,17 @@ export function createAdvance(deps: AdvanceDependencies) {
     return store.recordNotice(dispatch.tenant, { id: dispatch.id, notice, at: clock.now() })
   }
 
+  async function drop(dispatch: Dispatch): Promise<unknown> {
+    const { tenant, id, dispatcher, session } = dispatch
+    const asked = { line: session, dispatcher }
+    if ((await ports()?.copies.discard(tenant, asked)) !== 'discarded') return undefined
+    return store.dropCopies(tenant, { id, at: clock.now() })
+  }
+
   async function stepOf(dispatch: Dispatch): Promise<unknown> {
     if (dispatch.state === 'accepted') return create(dispatch)
     if (dispatch.state === 'started') return follow(dispatch)
+    if (dispatch.isolation?.copies.kind === 'dropping') await drop(dispatch)
     if (noticeDue(dispatch)) await tell(dispatch)
     if (deliveryDue(dispatch)) return handOver(dispatch)
     return dispatch.stop === 'requested' ? stop(dispatch) : undefined
@@ -143,7 +208,7 @@ export function createAdvance(deps: AdvanceDependencies) {
   }
 
   /** Takes one step after another while each one changes the dispatch, and stops at the first that does not. */
-  return async function advance(tenant: TenantId, id: DispatchId): Promise<void> {
+  async function drive(tenant: TenantId, id: DispatchId): Promise<void> {
     let before: string | null = null
     for (;;) {
       const known = await current(tenant, id)
@@ -153,4 +218,6 @@ export function createAdvance(deps: AdvanceDependencies) {
       await stepOf(known)
     }
   }
+
+  return oneAtATime(drive)
 }

@@ -1,0 +1,140 @@
+import { mkdir, readdir, rename, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { CheckpointId } from '@omne-harness/workspace-contract'
+import { done, git, put, world, type World } from './repositories.ts'
+
+let here: World
+let copy: string
+let start: CheckpointId
+const SECRET = 'a-secret'
+const secrets = {
+  '.env': SECRET,
+  '密钥.txt': SECRET,
+  'a[1]*.key': SECRET,
+  'secrets/one': SECRET,
+  'secrets/deep/two': SECRET,
+}
+const paths = Object.keys(secrets) as never[]
+
+beforeEach(async () => {
+  here = await world()
+  const { source, checkpoints } = here
+  await git(source, 'init', '--quiet', '-b', 'main')
+  await put(source, {
+    '.gitignore': '.env\n密钥.txt\n*.key\nsecrets/*\n!secrets/known\n',
+    'secrets/known': 'one\n',
+    a: 'a\n',
+  })
+  await git(source, 'add', '-A')
+  await git(source, 'commit', '--quiet', '-m', 'start')
+  await put(source, { '.git/info/exclude': 'private\n' })
+  start = done(
+    await checkpoints.record({ directory: source, as: 'working-copy', line: 'source' }),
+  ).checkpoint
+  copy = here.copyAt('fee')
+  done(await checkpoints.lay({ checkpoint: start, directory: copy, of: source }))
+  await put(copy, secrets)
+  done(await checkpoints.leaveOut({ directory: copy, as: 'working-copy', paths }))
+})
+afterEach(() => here.clear())
+
+const recorded = async (
+  as: 'working-copy' | 'plain' = 'working-copy',
+  over: Readonly<{ leavesRepositoriesOut?: true }> = {},
+) =>
+  done(await here.checkpoints.record({ directory: copy, as, line: 'copy', beside: start, ...over }))
+const changedIn = async (checkpoint: CheckpointId) =>
+  done(await here.checkpoints.compare(start, checkpoint)).changes.map(
+    ({ kind, path }) => `${kind} ${path}`,
+  )
+/** Not even as an object that no checkpoint names. */
+async function isNowhere(text: string): Promise<boolean> {
+  const [name] = (await readdir(join(here.base, 'kept'))).filter(each => each !== 'home')
+  const store = join(here.base, 'kept', name!, 'store.git')
+  const all = await git(store, 'cat-file', '--batch-all-objects', '--batch')
+  return !all.includes(text)
+}
+
+describe('what was brought into a copy beside its checkpoint', () => {
+  it.each([
+    ['nothing is ignored any more', async () => put(copy, { '.gitignore': '' })],
+    [
+      'it was added by its agent',
+      async () => void (await git(copy, 'add', '-f', '.env', 'secrets')),
+    ],
+  ])('is in no checkpoint, though %s', async (_, happens) => {
+    await happens()
+    await put(copy, { b: 'b\n' })
+    const { checkpoint } = await recorded()
+    expect((await changedIn(checkpoint)).filter(each => !each.includes('.gitignore'))).toEqual([
+      'added b',
+    ])
+    expect(await isNowhere(SECRET)).toBe(true)
+  })
+
+  it('leaves the files that were in the checkpoint as they are: changed, and gone', async () => {
+    await put(copy, { 'secrets/known': 'two\n' })
+    expect(await changedIn((await recorded()).checkpoint)).toEqual(['changed secrets/known'])
+    await rm(join(copy, 'secrets/known'))
+    expect(await changedIn((await recorded()).checkpoint)).toEqual(['removed secrets/known'])
+  })
+
+  it('is left out of its source as well where that is asked for, whatever others had recorded there', async () => {
+    const { source, checkpoints } = here
+    await put(source, { '.env': SECRET, '.gitignore': '' })
+    const asked = { directory: source, as: 'working-copy', line: 'source', beside: start } as const
+    const plain = done(await checkpoints.record(asked)).checkpoint
+    expect(await changedIn(plain)).toEqual(['added .env', 'changed .gitignore'])
+    const { checkpoint } = done(await checkpoints.record({ ...asked, leftOutLike: copy }))
+    expect(await changedIn(checkpoint)).toEqual(['changed .gitignore'])
+  })
+
+  it('is left out just the same when it is a great many files, and what is beside them is not', async () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 70 }, (_, index) => [`secrets/${index}.pem`, SECRET]),
+    )
+    await put(copy, many)
+    const all = [...paths, ...Object.keys(many)] as never[]
+    const asked = { directory: copy, as: 'working-copy', paths: all } as const
+    done(await here.checkpoints.leaveOut(asked))
+    await put(copy, { '.gitignore': '.env\n', 'secrets/new': 'work\n' })
+    const { checkpoint } = await recorded()
+    expect(await changedIn(checkpoint)).toEqual(['changed .gitignore', 'added secrets/new'])
+    expect(await isNowhere(SECRET)).toBe(true)
+  })
+
+  it('is forgotten with the copy', async () => {
+    done(await here.checkpoints.takeDown(copy))
+    await mkdir(copy, { recursive: true })
+    await put(copy, { '.env': 'no secret here\n' })
+    const { checkpoint } = await recorded('plain')
+    expect(await changedIn(checkpoint)).toContain('added .env')
+  })
+})
+
+describe('a copy whose repository cannot be asked any more', () => {
+  it('is recorded by its files, and what that repository ignored is ignored still', async () => {
+    await put(copy, { private: SECRET, b: 'b\n' })
+    await rename(here.source, `${here.source}-away`)
+    await put(copy, { c: 'c\n' })
+    expect(await changedIn((await recorded('plain')).checkpoint)).toEqual(['added b', 'added c'])
+    expect(await isNowhere(SECRET)).toBe(true)
+  })
+
+  it('is recorded without the repositories in it where that is asked for, and names them', async () => {
+    await put(copy, { 'sub/x': 'x\n', b: 'b\n' })
+    await git(join(copy, 'sub'), 'init', '--quiet')
+    await git(join(copy, 'sub'), 'add', '-A')
+    await git(join(copy, 'sub'), 'commit', '--quiet', '-m', 'theirs')
+    await put(copy, { 'empty/y': 'y\n' })
+    await git(join(copy, 'empty'), 'init', '--quiet')
+    const asked = { directory: copy, as: 'plain', line: 'copy', beside: start } as const
+    expect(await here.checkpoints.record(asked)).toMatchObject({ kind: 'unsupported' })
+    const { checkpoint, repositoriesLeftOut } = await recorded('plain', {
+      leavesRepositoriesOut: true,
+    })
+    expect(repositoriesLeftOut).toEqual(['empty', 'sub'])
+    expect(await changedIn(checkpoint)).toEqual(['added b'])
+  })
+})

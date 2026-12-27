@@ -8,7 +8,7 @@ import type {
   FileVersion,
 } from '@omne-harness/execution-environment-contract'
 import { errorCode, versionOf, type CloseHandle, type FileStats } from '../host-paths.ts'
-import { contentOf, digestOf, meets } from './file-content.ts'
+import { contentOf, digestOf, isExecutable, meets } from './file-content.ts'
 import { readFlags, type Place, type SwapWay } from './held-directory.ts'
 import type { KeptFiles } from './kept-files.ts'
 import { isSame, openedAt, pathAt, statAt } from './places.ts'
@@ -304,7 +304,10 @@ export function putOver(
   const { place, condition } = taking
   const following: Taking = {
     ...taking,
-    follow: late => giveMode(place, staged.stat, withExecutable(late.mode, executable), ways.close),
+    follow(late) {
+      const asked = isExecutable(late) === isExecutable(taking.was) ? executable : undefined
+      return giveMode(place, staged.stat, withExecutable(late.mode, asked), ways.close)
+    },
   }
   return condition.by === 'exchange'
     ? byExchange(ways, following, staged)

@@ -104,6 +104,7 @@ describe('the wait contract of the report of a dispatch', () => {
         expectation: 'three lines',
         shaped: false,
         interrupted: null,
+        copies: null,
         ...shown,
       })
       expect(await judge('response', answer)).toBe('valid')
@@ -149,6 +150,28 @@ describe('the wait contract of the report of a dispatch', () => {
       plain(reportWaitAnswer({ ...stopped, interrupted: { by: 'carrier', nodes: null } })),
     ).toMatchObject({
       interrupted: null,
+    })
+  })
+
+  it('says what became of the changes of work in copies, and what it went without', async () => {
+    const landing = { kind: 'stopped', reason: 'cart.ts overlaps', parts: [] } as const
+    const isolation = {
+      roots: [],
+      without: [{ at: 'docs', name: 'docs', reason: 'the disk is away' }],
+      notes: [],
+      copies: { kind: 'dropped' },
+      kept: null,
+    } as const
+    const answer = reportWaitAnswer({ ...reported, isolation, landing })
+    expect(plain(answer)).toMatchObject({
+      copies: {
+        changes: 'Its changes were not taken into the source: cart.ts overlaps.',
+        without: [{ name: 'docs', reason: 'the disk is away' }],
+      },
+    })
+    expect(await judge('response', answer)).toBe('valid')
+    expect(plain(reportWaitAnswer({ ...reported, isolation }))).toMatchObject({
+      copies: { changes: null },
     })
   })
 
@@ -206,6 +229,7 @@ describe('the wait contract of the report of a dispatch', () => {
       'failure',
       'expectation',
       'interrupted',
+      'copies',
     ])
   })
 
@@ -238,6 +262,7 @@ describe('the wait contract of the report of a dispatch', () => {
       expectation: { kind: 'null' } as JsonValue,
       shaped: flag(false),
       interrupted: { kind: 'null' } as JsonValue,
+      copies: { kind: 'null' } as JsonValue,
     }
     expect(await judge('response', object(members))).toBe('valid')
     expect(await judge('response', object({ ...members, ...change }))).not.toBe('valid')

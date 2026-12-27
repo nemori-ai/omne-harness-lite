@@ -115,6 +115,12 @@ export type MergeAnswer =
   | Refused<'bad-request' | 'wrong-digest' | 'too-large'>
   | NotReached
 
+export type OverwrittenHere = Readonly<{
+  id: string
+  path: RelativePath
+  version: ContentVersion
+  atMs: number
+}>
 export type OverwrittenPart = FilePart & Readonly<{ path: RelativePath; atMs: number }>
 
 export interface WorkspaceFileWrites<P> {
@@ -135,7 +141,12 @@ export interface WorkspaceFileWrites<P> {
 }
 
 export type ContentsWrite =
-  | Readonly<{ kind: 'put'; bytes: Uint8Array; over: ContentVersion | 'absent' }>
+  | Readonly<{
+      kind: 'put'
+      bytes: Uint8Array
+      over: ContentVersion | 'absent'
+      program?: Readonly<{ was: boolean; becomes: boolean }>
+    }>
   | Readonly<{ kind: 'make-directory' }>
   | Readonly<{ kind: 'move'; to: RelativePath; seen: Seen }>
   | Readonly<{ kind: 'remove'; seen: Seen }>

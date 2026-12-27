@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { AcceptRefusal } from './accept.ts'
 import type { MessageRefusal } from './message.ts'
 import type { TransitionRefusal } from './transition.ts'
+import type { DispatchShown } from './work-end.ts'
 import {
   TEXT_CEILING,
   modeSchema,
@@ -13,6 +14,7 @@ import {
   type TenantId,
   loopNameSchema,
   effortSchema,
+  shortNameSchema,
 } from './values.ts'
 import { reportShapeSchema } from './shape.ts'
 
@@ -51,8 +53,18 @@ const ordinaryRequest = z
     loop: loopNameSchema.nullable().optional(),
     model: z.string().min(1).max(200).nullable().optional(),
     effort: effortSchema.nullable().optional(),
+    name: shortNameSchema.optional(),
+    isolated: z.boolean().optional(),
   })
   .readonly()
+  .refine(({ isolated, name }) => isolated !== true || name !== undefined, {
+    path: ['name'],
+    message: 'work in copies of its own is named',
+  })
+  .refine(({ mode, isolated }) => mode !== 'handoff' || isolated === undefined, {
+    path: ['isolated'],
+    message: 'a handoff goes on in the same place',
+  })
   .refine(request => request.mode === 'spawn' || request.agent !== undefined, {
     path: ['agent'],
     message: 'only a spawn may leave the agent definition out',
@@ -113,7 +125,7 @@ export interface Dispatching {
     ctx: CallContext,
     request: z.input<typeof messageRequestSchema>,
   ): Promise<Outcome<MessageSent, ParseRefusal | MessageRefusal>>
-  show(ctx: CallContext, id: DispatchId): Promise<Outcome<Dispatch, ShowRefusal>>
+  show(ctx: CallContext, id: DispatchId): Promise<Outcome<DispatchShown, ShowRefusal>>
   list(
     ctx: CallContext,
     query: DispatchQuery,

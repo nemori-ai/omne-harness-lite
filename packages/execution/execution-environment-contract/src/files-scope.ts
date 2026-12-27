@@ -33,6 +33,7 @@ export const fileEffects = Object.freeze({
   list: reads,
   search: reads,
   recoverBatch: reads,
+  listKept: reads,
   readKept: reads,
   write: writes,
   mkdir: writes,

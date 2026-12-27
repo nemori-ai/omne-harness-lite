@@ -1,4 +1,5 @@
-import type { Relation } from '@omne-harness/workspace-contract'
+import type { InstanceId, Relation } from '@omne-harness/workspace-contract'
+import type { CopyRecords } from './copy-store.ts'
 import type {
   DestroyCommand,
   DestroyResult,
@@ -31,8 +32,11 @@ export type StoreRead<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kin
 
 export type Membership = Readonly<{ workspace: WorkspaceRecord; relation: Relation }>
 
-/** A membership with the workspace's active instances, read at one moment. */
-export type WorkspaceState = Membership & Readonly<{ instances: readonly InstanceRecord[] }>
+export type CopySources = Readonly<{ copy: InstanceId; directories: readonly string[] }>
+
+/** A membership with the workspace's active instances, read at one moment; of those that are copies, the directories they come from, also of what is no instance any more. */
+export type WorkspaceState = Membership &
+  Readonly<{ instances: readonly InstanceRecord[]; copies: readonly CopySources[] }>
 
 export type ChangesQuery = Readonly<{
   instance: string
@@ -50,7 +54,7 @@ export type StoredChanges = Readonly<{
 }>
 
 /** The repository, in the words of the domain. */
-export interface WorkspaceStore {
+export interface WorkspaceStore extends CopyRecords {
   register(command: RegisterCommand): Promise<StoreAnswer<RegisterResult>>
   associate(command: AssociateCommand): Promise<StoreAnswer<AssociateResult>>
   dissociate(command: DissociateCommand): Promise<StoreAnswer<DissociateResult>>

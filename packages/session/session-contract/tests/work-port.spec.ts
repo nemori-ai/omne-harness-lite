@@ -19,6 +19,10 @@ const AT = { tenant, session }
 const ASKED = { ...AT, source: inputSourceName('test.notice'), request: 'notice-1' }
 const MINE = sourceRequestIdentities(ASKED).input
 const RUNNING = { kind: 'active', run: 'run-1' }
+const FAILED_AND_WAITS = {
+  run: { kind: 'terminal', terminal: { run: 'run-1', outcome: 'failed' } },
+  awaitingPerson: true,
+}
 const GOES_ON = { pending: ['in-g'], goingOn: { input: 'in-g', runs: ['run-0', 'run-x', 'run-1'] } }
 
 const record = (more: object = {}): WorkSnapshot =>
@@ -62,6 +66,8 @@ describe('how some work stands', () => {
     ['waiting', GOES_ON],
     ['waiting', { backgroundPlaceholders: [{}] }],
     ['quiet', { pending: ['in-1'], quietInputs: ['in-1'] }],
+    ['quiet', { ...FAILED_AND_WAITS, pending: ['in-1'] }],
+    ['quiet', { ...FAILED_AND_WAITS, backgroundPlaceholders: [{}] }],
     ['archived', { lifecycle: 'archived' }],
     ['frozen', { frozen: {} }],
   ])('%s: %j', async (stands, more) => {
@@ -131,6 +137,8 @@ describe('stopping some work', () => {
     ['stopped', record()],
     ['later', 'unavailable'],
     ['later', record({ pending: ['in-1'] })],
+    ['stopped', record({ ...FAILED_AND_WAITS, pending: ['in-1'] })],
+    ['later', record({ ...FAILED_AND_WAITS, backgroundPlaceholders: [{}] })],
   ])('is %s with no Run to name', async (told, read) => {
     expect(await stop(read)).toEqual({ told, stopped: [] })
   })

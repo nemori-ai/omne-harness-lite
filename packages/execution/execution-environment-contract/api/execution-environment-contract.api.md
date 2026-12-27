@@ -1071,6 +1071,12 @@ export interface FileSystemFacility<P> {
     }): Promise<FacilityResult<{
         readonly removed: ObjectToken;
     } & FileSetAside> | FileContentConflict | FileSetAsideFull | FileUnsettled>;
+    listKept(request: FacilityRequest<P> & {
+        readonly path: string;
+        readonly sinceMs: number;
+    }): Promise<FacilityResult<{
+        readonly kept: readonly (FileKeptRef & KeptFile)[];
+    }>>;
     readKept(request: FacilityRequest<P> & {
         readonly kept: FileKeptRef;
         readonly offsetBytes?: number;
@@ -1487,6 +1493,9 @@ export declare const fileEffects: Readonly<{
         path: 'read';
     }>;
     recoverBatch: Readonly<{
+        path: 'read';
+    }>;
+    listKept: Readonly<{
         path: 'read';
     }>;
     readKept: Readonly<{

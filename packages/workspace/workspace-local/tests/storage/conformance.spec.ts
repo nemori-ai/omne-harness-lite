@@ -2,7 +2,7 @@
 // Opens a real SQLite storage with its worker threads for every case.
 import { afterEach, describe, expect, it } from 'vitest'
 import type { SqlStorage } from '@omne-harness/sql-contract'
-import { storeConformanceCases } from '@omne-harness/workspace/testing'
+import { copyConformanceCases, storeConformanceCases } from '@omne-harness/workspace/testing'
 import { openSqlWorld, type SqlWorld } from './world.ts'
 
 const open: SqlWorld[] = []
@@ -29,7 +29,7 @@ const REGISTER = {
 }
 
 describe('the SQL store conforms to the repository contract', () => {
-  it.each(storeConformanceCases)('$name', async conformance => {
+  it.each([...storeConformanceCases, ...copyConformanceCases])('$name', async conformance => {
     await expect(conformance.run(async () => (await world()).store)).resolves.toBeUndefined()
   })
 })

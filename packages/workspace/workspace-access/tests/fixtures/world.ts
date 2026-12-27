@@ -120,6 +120,7 @@ export function world() {
     read: reading('read'),
     find: reading('find'),
     readOverwritten: reading('readOverwritten'),
+    overwrittenSince: nothing,
     async write(...asked) {
       read.asked.push(['write', ...asked])
       return edits.written

@@ -1275,3 +1275,19 @@ describe('the dispatching call closed by a withdrawal or a stop, found by its ca
     expect(await read(w, dispatch.id)).toMatchObject({ state: 'started' })
   })
 })
+
+describe('a dispatch driven from several sides at once', () => {
+  it('is driven once: whoever else asks waits for the creation that goes on', async () => {
+    const w = world()
+    const release = w.sessions.holdCreations()
+    const asked = w.registry.dispatch(w.ctx(), ASK)
+    await vi.waitFor(async () =>
+      expect(await w.store.openOf(TENANT, PARENT)).toEqual({ kind: 'read', value: 1 }),
+    )
+    const others = [w.registry.reconcile(TENANT), w.registry.reconcile(TENANT)]
+    await new Promise(resolve => setTimeout(resolve, 5))
+    expect(release()).toBe(1)
+    expect(valueOf(await asked)).toMatchObject({ state: 'started' })
+    expect(await Promise.all(others)).toEqual(['done', 'done'])
+  })
+})

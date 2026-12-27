@@ -7,13 +7,13 @@ import type {
 } from '@omne-harness/dispatch'
 import type { TenantId } from '@omne-harness/dispatch-contract'
 import type { TenantId as LegalTenant } from '@omne-harness/legal-identity'
-import type {
-  InputFate as SessionInputFate,
-  RunId,
-  RunState,
-  RunTerminal,
-  SessionId,
-  WorkSnapshot,
+import {
+  standsOf,
+  type InputFate as SessionInputFate,
+  type RunId,
+  type RunState,
+  type RunTerminal,
+  type SessionId,
 } from '@omne-harness/session-contract'
 import type { SessionCalls } from './ports.ts'
 import {
@@ -29,12 +29,6 @@ import { UNAVAILABLE, called, read, sessionId } from './support.ts'
 
 const FAILED: InputFate = Object.freeze({ kind: 'failed', detail: 'the run failed' })
 const CANCELLED: InputFate = Object.freeze({ kind: 'cancelled', detail: 'the run was cancelled' })
-
-/** No run going, no input waiting and no call in the background: nothing will move the session by itself. */
-const quiet = (work: WorkSnapshot): boolean =>
-  work.run.kind !== 'active' &&
-  work.pending.length === 0 &&
-  (work.backgroundPlaceholders ?? []).length === 0
 
 type Start = 'absent' | 'unknown' | Readonly<{ legal: LegalTenant; fate: SessionInputFate }>
 
@@ -146,17 +140,28 @@ export function createFollowing(
     return end.kind === 'read' ? read(endedBy(end.value, located)) : UNAVAILABLE
   }
 
-  /** A starting input a failed run gave back: no run takes it again by itself, so the work failed with that run. */
-  const givenBack = async (
+  /** What a session came to once nothing moves it by itself; until then its work goes on. */
+  const onceAtRest = async (
     legal: LegalTenant,
     session: SessionId,
+    came: () => Promise<PortRead<InputFate>>,
   ): Promise<PortRead<InputFate>> => {
     const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
     if (work.kind !== 'read') return UNAVAILABLE
     if (work.value === null) return read({ kind: 'absent' })
-    if (work.value.run.kind === 'active') return read({ kind: 'running' })
-    return failedOr(await latestEnd(legal, session), { kind: 'waiting' })
+    const stands = standsOf(work.value)
+    if (stands === 'running') return read({ kind: 'running' })
+    if (stands !== 'waiting') return came()
+    const { run } = work.value
+    const isOver = run.kind === 'terminal' && run.terminal.outcome === 'completed'
+    return read({ kind: isOver ? 'between' : 'running' })
   }
+
+  /** A starting input a failed run gave back: no run takes it again by itself, so the work failed with that run. */
+  const givenBack = (legal: LegalTenant, session: SessionId): Promise<PortRead<InputFate>> =>
+    onceAtRest(legal, session, async () =>
+      failedOr(await latestEnd(legal, session), { kind: 'waiting' }),
+    )
 
   const workflowFate = async (
     legal: LegalTenant,
@@ -184,12 +189,7 @@ export function createFollowing(
     if (fate.terminal === 'active') return read({ kind: 'running' })
     if (fate.terminal === 'cancelled') return read(CANCELLED)
     if (fate.terminal === 'failed') return failedOr(await latestEnd(legal, session), FAILED)
-    // The work can go on past its first run: it is over when the session is quiet.
-    const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
-    if (work.kind !== 'read') return UNAVAILABLE
-    if (work.value === null) return read({ kind: 'absent' })
-    if (!quiet(work.value)) return read({ kind: 'running' })
-    return byLatestEnd(legal, session, false)
+    return onceAtRest(legal, session, () => byLatestEnd(legal, session, false))
   }
 
   const settled = async (legal: LegalTenant, session: SessionId, run: string) => {
@@ -200,6 +200,15 @@ export function createFollowing(
     )
     if (nodes.kind !== 'read') return UNKNOWN
     return nodes.value === null ? REQUESTED : { kind: 'stopped' as const, nodes: nodes.value }
+  }
+
+  const laterRun = async (
+    legal: LegalTenant,
+    session: SessionId,
+  ): Promise<RunId | null | undefined> => {
+    const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
+    if (work.kind !== 'read') return undefined
+    return work.value?.run.kind === 'active' ? work.value.run.run : null
   }
 
   return {
@@ -240,16 +249,17 @@ export function createFollowing(
       if (found.value === null) return STOPPED
       const stands = found.value
       if (stands.at === 'waiting') return REQUESTED
-      if (stands.at === 'over') {
-        const { run } = stands
-        return workflow && run !== null ? settled(legal, to, run) : STOPPED
-      }
+      if (stands.at === 'over' && workflow)
+        return stands.run === null ? STOPPED : settled(legal, to, stands.run)
+      const run = stands.at === 'over' ? await laterRun(legal, to) : stands.run
+      if (run === undefined) return UNKNOWN
+      if (run === null) return STOPPED
       const cancelled = await called(() =>
         calls.cancelRun({
           tenant: legal,
           session: to,
-          operation: cancelOperationOf(legal, to),
-          run: stands.run,
+          operation: cancelOperationOf(legal, to, stands.at === 'over' ? run : null),
+          run,
         }),
       )
       return cancelled !== 'unknown' && 'ok' in cancelled ? REQUESTED : UNKNOWN

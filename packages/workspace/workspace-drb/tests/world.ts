@@ -20,12 +20,13 @@ export const member = (scope?: Json, identity = 'ws-1'): ResourceRef => ({
   ...(scope === undefined ? {} : { scope }),
 })
 
-const attachable = (directory: string): Verification => {
+const attachable = (directory: string, copiedFrom?: readonly string[]): Verification => {
   const instance = instanceId(INSTANCE)
   if (instance === null) throw new TypeError('the fixture instance is an instance id')
   return {
     kind: 'attachable',
     directory,
+    ...(copiedFrom === undefined ? {} : { copiedFrom }),
     attachment: { instance, basis: loadBasis('b1') },
     evidence: { owner: 'workspace', record: 'r1', revision: '1', digest: 'd1' },
   }

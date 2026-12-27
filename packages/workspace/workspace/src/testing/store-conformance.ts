@@ -169,6 +169,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
             state: 'active',
           },
         ],
+        copies: [],
       })
     },
   },

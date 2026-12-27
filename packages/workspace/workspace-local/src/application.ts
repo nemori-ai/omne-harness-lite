@@ -1,31 +1,39 @@
 import {
   createCatalog,
+  createCopies,
   createFileChanges,
   createFileNews,
   createFiles,
   createFileWrites,
   createGovernance,
   createInstances,
+  createLandings,
   createNameIndex,
   forgetting,
   createSources,
+  createUpkeep,
+  type CopiesDependencies,
   type FileChangesDependencies,
   type FileNewsFeed,
   type FileWrites,
   type FileWritesDependencies,
+  type LandingDeps,
   type TypeLookup,
   type WorkspaceAuthority,
 } from '@omne-harness/workspace'
 import type {
   CopyStore,
+  CopyUpkeep,
+  FileMerger,
   InstanceId,
   SourceDigests,
   SourceFiles,
   WorkspaceCatalog,
   WorkspaceContents,
+  WorkspaceCopies,
   WorkspaceFileChanges,
-  WorkspaceFiles,
   WorkspaceFileWrites,
+  WorkspaceFiles,
   WorkspaceGovernance,
   WorkspaceInstances,
   WorkspaceNames,
@@ -37,6 +45,13 @@ import { createSqlWorkspaceStore, type WorkspaceSqlOptions } from './storage/sto
 
 const NAMES_MOST_BYTES = 64 * 1024 * 1024
 
+export type CopiesOptions = Readonly<{ store: CopyStore }> &
+  Pick<
+    CopiesDependencies<never>,
+    'copiesDirectory' | 'directories' | 'landingAsked' | 'processes' | 'terms' | 'uses'
+  > &
+  Pick<LandingDeps, 'checks' | 'permits'>
+
 export type WorkspaceLocalOptions<P> = Readonly<{
   sql: WorkspaceSqlOptions
   authority: WorkspaceAuthority<P>
@@ -44,10 +59,11 @@ export type WorkspaceLocalOptions<P> = Readonly<{
   node: string
   sources: Readonly<{ files: SourceFiles; digests: SourceDigests }>
   contents: WorkspaceContents
-  copies: CopyStore
+  merger: FileMerger
+  /** Without them no copies are laid here. */
+  copies?: CopiesOptions
   clock: Pick<FileWritesDependencies<P>, 'now'> & Pick<FileWritesDependencies<P>['parts'], 'after'>
   keepChangesMs: FileChangesDependencies<P>['keepMs']
-  /** The parts of contents still being sent, held in this process. */
   parts: Omit<FileWritesDependencies<P>['parts'], 'after'>
   /** Takes the calls on a write to the one process that answers for the tenant; without it that is this one. */
   atHolder?: (here: FileWrites<P>) => WorkspaceFileWrites<P>
@@ -67,6 +83,7 @@ export type WorkspaceLocalApplication<P> = Readonly<{
   fileNews: FileNewsFeed
   fileChanges: WorkspaceFileChanges<P>
   names: WorkspaceNames<P>
+  copies: Readonly<{ service: WorkspaceCopies<P>; upkeep: CopyUpkeep }> | null
   close(): Promise<void>
 }>
 
@@ -83,7 +100,7 @@ export function createWorkspaceLocalApplication<P>(
     node: options.node,
   }
   const instances = createInstances(deps)
-  const { contents, copies, clock, parts, atHolder = here => here, tellElsewhere } = options
+  const { contents, merger, clock, parts, atHolder = here => here, tellElsewhere } = options
   const { store } = deps
   const fileNews = createFileNews((instance, after) =>
     store.changes({
@@ -106,7 +123,7 @@ export function createWorkspaceLocalApplication<P>(
   const writes = createFileWrites({
     instances,
     contents,
-    copies,
+    copies: merger,
     news: {
       tell(news) {
         fileNews.tell(news)
@@ -125,6 +142,12 @@ export function createWorkspaceLocalApplication<P>(
     now: clock.now,
     mostBytes: NAMES_MOST_BYTES,
   })
+  const copiesOf = ({ store: copies, checks, permits, ...rest }: CopiesOptions) => {
+    const own = { ...deps, ...rest, copies, contents, now: clock.now, diagnose: options.diagnose }
+    const service = createCopies<P>(own)
+    const landings = createLandings({ ...own, changes: fileChanges, checks, permits })
+    return { service, upkeep: createUpkeep(own, { landings, closing: service }) }
+  }
   return {
     ...forgetting(names, { governance: createGovernance(deps), instances }),
     catalog: createCatalog(deps),
@@ -133,6 +156,7 @@ export function createWorkspaceLocalApplication<P>(
     fileNews,
     fileChanges,
     names,
+    copies: options.copies === undefined ? null : copiesOf(options.copies),
     async close() {
       names.close()
       await fileChanges.noteOwed()

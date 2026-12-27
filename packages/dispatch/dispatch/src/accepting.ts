@@ -6,6 +6,7 @@ import {
   reportShapeDefect,
   type AcceptDecision,
   type AcceptFacts,
+  type AskedIsolation,
   type CallContext,
   type Dispatch,
   type DispatchRequest,
@@ -16,6 +17,7 @@ import {
 import { INVALID, UNAVAILABLE, UNKNOWN, done, type Environment } from './answers.ts'
 import { dispatchIdOf } from './identity.ts'
 import type { ContextMoment, PortRead, WorkflowHeld } from './ports.ts'
+import { isolationJudged, type IsolationJudged } from './isolating.ts'
 import type { PlaceAnswer } from './session-port.ts'
 
 const NO_COPY: PortRead<ContextMoment> = { kind: 'read', value: { kind: 'none' } }
@@ -48,6 +50,7 @@ type Judged = Readonly<{
   loop: LoopJudged
   model: ModelJudged
   place: PlaceAnswer
+  isolation: IsolationJudged
   defined: Defined
 }>
 
@@ -66,6 +69,11 @@ function askedOf(request: DispatchRequest) {
   }
   const loop = { graph: request.graph }
   return { loop, key: dispatchLoopKey(loop), ...rest }
+}
+
+function askedIsolation(request: DispatchRequest): AskedIsolation {
+  if (request.mode === 'workflow' || request.isolated === false) return 'shared'
+  return request.isolated === true ? 'own' : 'unsaid'
 }
 
 const definitionOf = (request: DispatchRequest): string | null =>
@@ -178,6 +186,18 @@ async function dispatcherOf(env: Environment, ctx: CallContext, request: Dispatc
   return { dispatcher, open: open.value, agent, agentType: type.value }
 }
 
+const SHARED: IsolationJudged = { fact: 'none' }
+
+async function isolationOf(
+  env: Environment,
+  ctx: CallContext,
+  request: DispatchRequest,
+  place: PlaceAnswer,
+): Promise<IsolationJudged | null> {
+  if (askedIsolation(request) !== 'own' || place.kind !== 'usable') return SHARED
+  return isolationJudged(env.isolation?.() ?? null, ctx, place.place)
+}
+
 async function factsOf(
   env: Environment,
   ctx: CallContext,
@@ -200,6 +220,8 @@ async function factsOf(
   const spawn = request.mode === 'spawn'
   const copy = spawn ? await env.copies.moment(tenant, session, ctx.asking) : NO_COPY
   if (copy.kind !== 'read') return null
+  const isolation = await isolationOf(env, ctx, request, place.value)
+  if (isolation === null) return null
   const facts: AcceptFacts = {
     mode: request.mode,
     permitted: true,
@@ -211,11 +233,12 @@ async function factsOf(
     loop: loop.fact,
     model: model.fact,
     place: place.value.kind,
+    isolation: isolation.fact === 'refused' ? isolation.reason : isolation.fact,
     graph,
     definition: definitionFact(request, defined),
   }
   const context = copy.value.kind === 'moment' ? copy.value.moment : null
-  return { facts, agent, context, loop, model, place: place.value, defined }
+  return { facts, agent, context, loop, model, place: place.value, isolation, defined }
 }
 
 const UNSETTLED =
@@ -233,7 +256,9 @@ function refusalOf(
   if ('problems' in decision)
     return { kind: 'refused', reason, detail: decision.problems.join('\n') } as const
   if ('detail' in decision) return { kind: 'refused', reason, detail: decision.detail } as const
-  const { loop, model, place } = judged
+  const { loop, model, place, isolation } = judged
+  if (isolation.fact === 'refused' && reason === isolation.reason)
+    return { kind: 'refused', reason, detail: isolation.detail } as const
   if (reason === 'loop-unfit' && loop.fact === 'unfit')
     return { kind: 'refused', reason, detail: loop.detail } as const
   if (reason === 'model-unfit' && model.fact === 'unfit')
@@ -256,7 +281,9 @@ function sameModel(request: DispatchRequest, known: Dispatch): boolean {
 function keptOffer(env: Environment, ctx: CallContext, request: DispatchRequest, known: Dispatch) {
   const asked = askedOf(request)
   const agent = request.mode === 'workflow' ? known.agent : (request.agent ?? known.agent)
-  const proposed = { ...candidate(env, ctx, request, known), agent, model: known.model }
+  const isolation = askedIsolation(request) === 'own' ? known.isolation : null
+  const proposed = { ...candidate(env, ctx, request, known), agent, model: known.model, isolation }
+  if ((askedIsolation(request) === 'own') !== (known.isolation !== null)) return CONFLICT
   if (dispatchLoopKey(known.loop) !== asked.key || !sameModel(request, known)) return CONFLICT
   const shape = definitionOf(request) === null ? proposed.shape : known.shape
   if (JSON.stringify(known.shape) !== JSON.stringify(shape)) return CONFLICT
@@ -271,7 +298,8 @@ async function judgedOffer(env: Environment, ctx: CallContext, request: Dispatch
   if (decision.kind === 'refuse') return refusalOf(decision, judged, ctx)
   const model = judged.model.fact === 'unfit' ? null : judged.model.selection
   const place = judged.place.kind === 'usable' ? judged.place.place : null
-  const proposed = { ...candidate(env, ctx, request, judged), model, place }
+  const isolation = judged.isolation.fact === 'ready' ? judged.isolation.isolation : null
+  const proposed = { ...candidate(env, ctx, request, judged), model, place, isolation }
   const { context, defined } = judged
   if (defined.kind === 'found') {
     const { name, held } = defined
@@ -300,15 +328,18 @@ function candidate(
     call: request.call,
     mode: request.mode,
     agent,
+    name: request.mode === 'workflow' ? null : (request.name ?? null),
     instruction: request.instruction,
     expectation,
     shape,
     context: null,
     place: null,
+    isolation: null,
     session: env.sessions.sessionOf(ctx.tenant, id),
     state: 'accepted',
     report: null,
     failure: null,
+    landing: null,
     stop: null,
     delivery: null,
     notice: null,
@@ -342,13 +373,17 @@ export function createAccepting(env: Environment): Pick<Dispatching, 'dispatch'>
           : keptOffer(env, ctx, request, known.value)
       if (!('offer' in offered)) return offered
       const { maxOpen } = env.limits
-      const answer = await env.store.accept(ctx.tenant, { dispatch: offered.offer, maxOpen })
+      const asked = askedIsolation(request)
+      const answer = await env.store.accept(ctx.tenant, { dispatch: offered.offer, asked, maxOpen })
       if (answer.kind === 'unknown') return UNKNOWN
       if (answer.kind === 'rolled-back') return UNAVAILABLE
       const result = answer.value
       if (result.kind === 'conflict') return CONFLICT
-      if (result.kind === 'too-many-open') return { kind: 'refused', reason: 'too-many-open' }
+      if (result.kind === 'refused') return { kind: 'refused', reason: result.reason }
       const dispatch = await env.afterSteps(ctx.tenant, result.dispatch)
+      const { failure } = dispatch
+      if (failure?.cause === 'copies-not-laid')
+        return { kind: 'refused', reason: failure.cause, detail: failure.detail }
       return done(dispatch, result.kind === 'recalled')
     },
   }

@@ -1,6 +1,6 @@
 import type { GuardCommand, SessionCommand } from './ports.ts'
 import type { WorkSnapshot } from './values.ts'
-import { InitializationInvalid } from './initialization-parse.ts'
+import { InitializationInvalid, OtherInitialAdoption } from './initialization-parse.ts'
 import {
   initializationKey,
   initializationPlan,
@@ -89,7 +89,7 @@ export function initializationGuard(
       previous?.initialization !== undefined &&
       !same(previous.initialization.initialAdoption, initial)
     )
-      throw new InitializationInvalid('initial adoption contradicts the original creation facts')
+      throw new OtherInitialAdoption(command.input.operation)
   } else {
     if (facts.initialAdoption !== null || facts.requirements !== null)
       throw new InitializationInvalid('completion cannot replace creation adoption or requirements')

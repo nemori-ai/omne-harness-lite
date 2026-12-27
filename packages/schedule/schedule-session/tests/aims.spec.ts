@@ -299,6 +299,7 @@ describe('what the session of a Job says before anything is set', () => {
         value: {
           usable: true,
           quiet: true,
+          free: true,
           run: null,
           adopted: null,
           ...change,
@@ -336,11 +337,21 @@ describe('what the session of a Job says before anything is set', () => {
     await refuses(world(another), 'the session already has a goal in progress', {
       recoverable: true,
     })
-    await refuses(world({}, undefined, inThere({ quiet: false })), 'the session is busy', {
+    await refuses(
+      world({}, undefined, inThere({ quiet: false, free: false })),
+      'the session is busy',
+      {
+        recoverable: true,
+        busy: true,
+      },
+    )
+  })
+
+  it('one where an input waits for a person is busy, though nothing opens a round by itself', () =>
+    refuses(world({}, undefined, inThere({ free: false })), 'the session is busy', {
       recoverable: true,
       busy: true,
-    })
-  })
+    }))
 })
 
 describe('whether the round going is the one the setting opened', () => {

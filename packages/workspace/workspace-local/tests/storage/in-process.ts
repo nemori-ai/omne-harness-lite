@@ -6,6 +6,7 @@ import migration from '../../src/storage/migration.ts'
 import sources from '../../src/storage/migration-sources.ts'
 import adoptions from '../../src/storage/migration-adoptions.ts'
 import changes from '../../src/storage/migration-changes.ts'
+import copies from '../../src/storage/migration-copies.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 
@@ -38,6 +39,7 @@ export function createInProcessStore(): InProcessStore {
   sources.up(portOf(db))
   adoptions.up(portOf(db))
   changes.up(portOf(db))
+  copies.up(portOf(db))
 
   async function commit<T>(script: string, command: unknown): Promise<StoreAnswer<T>> {
     db.exec('BEGIN')
@@ -73,6 +75,7 @@ export function createInProcessStore(): InProcessStore {
     adopt: command => commit('adopt', command),
     recordChange: command => commit('record-change', command),
     noteUnrecorded: command => commit('note-unrecorded', command),
+    onCopies: (script, command) => commit(script, command),
     state: (tenant, workspace) => read('state', tenant, workspace),
     memberships: tenant => read('memberships', tenant),
     operation: (tenant, operation) => read('operation', tenant, operation),
@@ -80,6 +83,17 @@ export function createInProcessStore(): InProcessStore {
     adoption: (tenant, key) => read('adoption', tenant, key),
     change: (tenant, id, atMs) => read('change', tenant, id, String(atMs)),
     changesFrom: (instance, atMs) => read('changes-from', instance, String(atMs)),
+    copy: copy => read('copy', copy),
+    copiesIn: workspace => read('copies-in', workspace),
+    copiesLaidOut: limit => read('copies-laid-out', String(limit)),
+    copiesFor: (tenant, line) => read('copies-for', tenant, line),
+    sourceAt: source => read('source-at', source),
+    landings: (source, before, limit) =>
+      read('landings', source, String(before ?? Number.MAX_SAFE_INTEGER), String(limit)),
+    landing: landing => read('landing', landing),
+    keptOver: (atMs, limit) => read('kept-over', String(atMs), String(limit)),
+    landingsDue: (atMs, limit) => read('landings-due', String(atMs), String(limit)),
+    tellingsOwed: limit => read('tellings-owed', String(limit)),
     changes: ({ instance, after, limit, atMs }) =>
       read('changes', instance, String(after), String(limit), String(atMs)),
   }

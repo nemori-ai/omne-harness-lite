@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { reportInputOf } from '@omne-harness/dispatch'
-import type { SessionRef } from '@omne-harness/dispatch-contract'
+import type { Dispatch, SessionRef } from '@omne-harness/dispatch-contract'
 import {
   forkPointText,
   placeText,
@@ -170,6 +170,27 @@ describe('creating the session of a dispatch', () => {
     const text = JSON.stringify(call.creation)
     for (const part of [dispatch.instruction, 'three lines', dispatch.id, PARENT, 'report'])
       expect(text).toContain(part)
+  })
+
+  it('works in the copies when it has them, under the name of the work, and is not made while they are not laid', async () => {
+    const { sessions, made } = world()
+    const there = { ...NOWHERE, drb: { drb: 'drb_copies' } } as unknown as SessionPlace
+    const isolation = {
+      roots: [],
+      without: [],
+      notes: [],
+      copies: { kind: 'laid', roots: [], place: placeText(there) },
+      kept: null,
+    } as const
+    const create = (dispatch: Dispatch) =>
+      sessions.create(TENANT, { session: PEER, dispatch, permission: 'never' })
+    await create(dispatchOf({ name: '运费', isolation }))
+    expect(made('create')).toMatchObject([
+      { creation: { place: there, standing: { title: '运费' } } },
+    ])
+    const unlaid = { ...isolation, copies: { kind: 'unlaid' } } as const
+    expect((await create(dispatchOf({ isolation: unlaid }))).kind).toBe('failed')
+    expect(made('create')).toHaveLength(1)
   })
 
   it.each(['delegate', 'handoff'] as const)(
@@ -615,6 +636,34 @@ describe('where the starting input of the session is', () => {
     },
   )
 
+  it('is between two runs once the last completed and a call in the background can open another', async () => {
+    const completed: InputFate = { kind: 'answered', run: RUN, terminal: 'completed' }
+    const between = (outcome: string) => ({
+      run: { kind: 'terminal', terminal: { run: 'run_2', outcome } },
+      backgroundPlaceholders: ['consumption-1'],
+    })
+    const of = async (outcome: string) =>
+      (await fateOf(completed, [], between(outcome) as unknown as Partial<WorkSnapshot>)).answer
+    expect(await of('completed')).toEqual({ kind: 'read', value: { kind: 'between' } })
+    expect(await of('failed')).toEqual({ kind: 'read', value: { kind: 'running' } })
+  })
+
+  it.each([
+    ['an input that opens no run', { pending: ['input-1'], quietInputs: ['input-1'] }],
+    [
+      'the input a failed run gave back, for a person to go on with',
+      { pending: ['input-1'], awaitingPerson: true },
+    ],
+  ] as const)('is over with only %s left', async (_name, child) => {
+    const completed: InputFate = { kind: 'answered', run: RUN, terminal: 'completed' }
+    const { answer } = await fateOf(
+      completed,
+      [page([ended(RUN), said('done')])],
+      child as unknown as Partial<WorkSnapshot>,
+    )
+    expect(answer).toEqual({ kind: 'read', value: { kind: 'ended', reply: 'done' } })
+  })
+
   it.each([
     ['failed', { kind: 'failed', detail: 'the run failed' }],
     ['cancelled', { kind: 'cancelled', detail: 'the run was cancelled' }],
@@ -952,6 +1001,32 @@ describe('stopping the run the starting input started', () => {
     const again = await stop({ kind: 'answered', run: RUN, terminal: 'active' })
     expect((again.made('cancelRun') as [{ operation: string }])[0].operation).toBe(call.operation)
     expect(call.operation).toMatch(/^sop_[0-9a-f]{64}$/u)
+  })
+
+  it('asks for the run that goes on now when the first one is over', async () => {
+    const over: InputFate = { kind: 'answered', run: RUN, terminal: 'completed' }
+    const { sessions, script, made } = world()
+    const dispatch = dispatchOf()
+    const { input, session } = startOf(dispatch.id)
+    script.fates.set(input, { ok: over })
+    const goes = (run: object) =>
+      void script.works.set(session, { kind: 'read', value: work(session, { run } as never) })
+    const asked = {
+      id: dispatch.id,
+      session: session as unknown as SessionRef,
+      mode: dispatch.mode,
+    }
+    goes({ kind: 'active', run: 'run_2' })
+    expect(await sessions.cancelStart(TENANT, asked)).toEqual({ kind: 'requested' })
+    goes({ kind: 'active', run: 'run_3' })
+    await sessions.cancelStart(TENANT, asked)
+    const calls = made('cancelRun') as { run: string; operation: string }[]
+    expect(calls.map(({ run }) => run)).toEqual(['run_2', 'run_3'])
+    expect(new Set(calls.map(({ operation }) => operation)).size).toBe(2)
+    goes({ kind: 'none' })
+    expect((await sessions.cancelStart(TENANT, asked)).kind).toBe('stopped')
+    script.works.set(session, { kind: 'unavailable' })
+    expect((await sessions.cancelStart(TENANT, asked)).kind).toBe('unknown')
   })
 
   it.each([

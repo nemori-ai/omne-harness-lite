@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process'
 import { access, constants } from 'node:fs/promises'
-import { devNull } from 'node:os'
+import { availableParallelism, devNull } from 'node:os'
 import { join } from 'node:path'
+import { takingTurns } from './taking-turns.ts'
 
 /** `--merge-base` of `git merge-tree` came with it. */
 const OLDEST = [2, 40] as const
@@ -28,9 +29,11 @@ export type GitRequest = Readonly<{
   settings?: readonly string[]
   args: readonly string[]
   input?: Buffer
-  /** Where the command runs and what it takes for the home of the user: a directory with nothing else in it. */
   directory: string
+  at?: string
+  variables?: Readonly<Record<string, string | undefined>>
   timeoutMs: number
+  signal?: AbortSignal
 }>
 
 /** Every variable git is given. Whatever the server was started with, `GIT_*` among it, does not get through. */
@@ -49,15 +52,23 @@ function environmentOf(directory: string): NodeJS.ProcessEnv {
   }
 }
 
-export function runGit(git: Git, request: GitRequest): Promise<GitRun> {
-  const { settings = [], args, input, directory, timeoutMs } = request
+/** Each is a process and three open files of ours, and is busy with a processor or the disk: more of them end no sooner. Every git of this process is started here. */
+export const GITS_AT_ONCE = Math.min(8, Math.max(2, availableParallelism()))
+const inTurn = takingTurns(GITS_AT_ONCE)
+
+export const runGit = (git: Git, request: GitRequest): Promise<GitRun> =>
+  inTurn(() => started(git, request))
+
+function started(git: Git, request: GitRequest): Promise<GitRun> {
+  const { settings = [], args, input, directory, at = directory, timeoutMs, signal } = request
   return new Promise((resolve, reject) => {
     const child = execFile(
       git.path,
       [...settings, ...args],
       {
-        cwd: directory,
-        env: environmentOf(directory),
+        cwd: at,
+        env: { ...environmentOf(directory), ...request.variables },
+        ...(signal !== undefined && { signal }),
         encoding: 'buffer',
         maxBuffer: Number.POSITIVE_INFINITY,
         timeout: timeoutMs,
@@ -92,7 +103,7 @@ async function placeOf(given: string | undefined): Promise<string | undefined> {
   return undefined
 }
 
-const needed = `Merging needs git ${OLDEST.join('.')} or newer`
+const needed = `This needs git ${OLDEST.join('.')} or newer`
 
 export async function findGit(
   given: string | undefined,
