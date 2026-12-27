@@ -71,6 +71,21 @@ function namedHere(ctx: Context, tenant: TenantId): NamedHere {
   }
 }
 
+export const inTimeOf =
+  (
+    time: Parameters<typeof sleep>[0],
+    limitMs: (tenant: TenantId) => Promise<number>,
+  ): ConventionsBlockPorts['inTime'] =>
+  async (tenant, work) => {
+    const stop = new AbortController()
+    try {
+      const limit = limitMs(tenant).then(ms => sleep(time, ms, stop.signal))
+      return await Promise.race([work, limit.then(() => undefined)])
+    } finally {
+      stop.abort()
+    }
+  }
+
 export function conventionsBlockOf(ctx: Context): SessionContextBlock {
   const time = runTimeOf(ctx)
   const limitMs = beforeStepLimitReader(() => ctx.get(tenantIndependentSettingsKey, false))
@@ -78,14 +93,6 @@ export function conventionsBlockOf(ctx: Context): SessionContextBlock {
     conventions: () => ctx.get(workspaceConventionsKey, false) ?? undefined,
     attached: stepInstancesOf(ctx),
     named: tenant => namedHere(ctx, tenant),
-    async inTime(tenant, work) {
-      const stop = new AbortController()
-      try {
-        const limit = limitMs(tenant).then(ms => sleep(time, ms, stop.signal))
-        return await Promise.race([work, limit.then(() => undefined)])
-      } finally {
-        stop.abort()
-      }
-    },
+    inTime: inTimeOf(time, limitMs),
   })
 }

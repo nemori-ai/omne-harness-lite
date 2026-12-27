@@ -1,4 +1,5 @@
 import type { SessionId } from '@omne-harness/session-contract'
+import { simulatedTime } from '@omne-harness/time-source/simulated'
 import {
   conventionName,
   relativePath,
@@ -6,6 +7,7 @@ import {
 } from '@omne-harness/workspace-contract'
 import { expect, it } from 'vitest'
 import {
+  inTimeOf,
   workspaceConventionsBlock,
   type ConventionsBlockPorts,
 } from '../../../src/rows/workspace/conventions-block.ts'
@@ -35,9 +37,14 @@ const DECLARED: ConventionsHere = {
   proposed: [],
 }
 
+type Read = Awaited<
+  ReturnType<NonNullable<ReturnType<ConventionsBlockPorts['conventions']>>['read']>
+>
+
 function blockOf(
   instances: readonly ReturnType<typeof id>[] | null,
-  read: Awaited<ReturnType<NonNullable<ReturnType<ConventionsBlockPorts['conventions']>>['read']>>,
+  read: Read | Promise<Read>,
+  inTime: ConventionsBlockPorts['inTime'] = async (_tenant, work) => work,
 ) {
   const asked: unknown[] = []
   const block = workspaceConventionsBlock({
@@ -50,7 +57,7 @@ function blockOf(
     attached: async () =>
       instances === null ? null : { principal: 'session', instances, directory: undefined },
     named: () => ({ skill: () => true, tool: () => true }),
-    inTime: async (_tenant, work) => work,
+    inTime,
   })
   return { read: () => block.read(at, {} as never), asked }
 }
@@ -68,4 +75,20 @@ it('has nothing where the session works in no workspace, and is not read where t
   expect(await blockOf([], DECLARED).read()).toBeNull()
   expect(await blockOf(null, DECLARED).read()).toBeUndefined()
   expect(await blockOf([id('a')], { kind: 'unavailable', diagnostic: 'x' }).read()).toBeUndefined()
+})
+
+it('is not read, and holds up nothing, once a disk answers later than a step waits', async () => {
+  const time = simulatedTime()
+  const inTime = inTimeOf(time.source, async () => 3_000)
+  const slow = blockOf([id('a')], new Promise<never>(() => undefined), inTime).read()
+  let said: unknown = 'nothing yet'
+  void slow.then(value => (said = value))
+  await new Promise(resolve => setImmediate(resolve))
+  await time.advance(2_999)
+  expect(said).toBe('nothing yet')
+  await time.advance(1)
+  expect(await slow).toBeUndefined()
+  expect(await blockOf([id('a')], DECLARED, inTime).read()).toMatchObject({
+    directories: [{ path: 'docs' }],
+  })
 })
