@@ -87,7 +87,7 @@ export function createClosing(deps: CopyDeps): CopyClosing {
       if (now() < keptUntilMs) throw error
       return null
     })
-    if (last?.leftOut === null && last.checkpoint !== record.last) {
+    if (last !== null && last.checkpoint !== record.last) {
       const why = withLeftOut(record.why, last)
       const noted = { copy, last: last.checkpoint, why, atMs: now() }
       committed(await store.onCopies('copy-last', noted))

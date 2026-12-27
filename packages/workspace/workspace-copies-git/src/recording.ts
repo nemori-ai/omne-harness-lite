@@ -17,14 +17,8 @@ import type {
   Recorded,
   RelativePath,
 } from '@omne-harness/workspace-contract'
-import {
-  entriesAt,
-  indexEntries,
-  isOtherRepository,
-  partsOf,
-  treeOf,
-  withFiles,
-} from './index-entries.ts'
+import { entriesAt, indexEntries, isOtherRepository, treeOf, withFiles } from './index-entries.ts'
+import { changedAmong } from './submodules.ts'
 import { keepIgnores, leftOutOf, patternsOf } from './left-out.ts'
 import { ignoresOf, type PersonalPlaces } from './personal-ignores.ts'
 import {
@@ -188,26 +182,6 @@ async function withIgnoredSince(
   if (ignoredSince.length === 0) return { tree, ignoredSince }
   const files = await entriesAt(repository, beside, ignoredSince)
   return { tree: await withFiles(repository, tree, files), ignoredSince }
-}
-
-async function changedAmong(
-  repository: PrivateRepository,
-  directory: string,
-  submodules: Tracked,
-): Promise<readonly string[]> {
-  const isChanged = async ({ path, state }: Tracked[number]): Promise<boolean> => {
-    const at = join(directory, path)
-    if (!(await isThere(join(at, '.git')))) return false
-    const run = await repository.askTheirs(at, ['status', '--porcelain=v2', '--branch'])
-    const said = run.stdout.toString('utf8').split('\n').filter(Boolean)
-    return (
-      !said.includes(`# branch.oid ${partsOf(state).object}`) ||
-      said.some(line => !line.startsWith('# '))
-    )
-  }
-  const found: string[] = []
-  for (const submodule of submodules) if (await isChanged(submodule)) found.push(submodule.path)
-  return found
 }
 
 export type LeavingOut = Readonly<{ person: PersonalPlaces | null; names: readonly string[] }>

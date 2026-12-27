@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { InstanceAt } from '@omne-harness/workspace-contract'
 import { linesOf } from './lines.ts'
-import { ALICE, filesOf, git, line, put, world, type World } from './world.ts'
+import { ALICE, filesOf, git, line, put, TERMS, world, type World } from './world.ts'
 
 let here: World
 let lines: ReturnType<typeof linesOf>
@@ -107,39 +107,101 @@ describe('repositories in a copy', () => {
     expect(await standsOf('fee')).toMatchObject({ repositories: { first: ['lib'] } })
     expect(await isThereAfterLong(directory)).toBe(true)
   })
+
+  it('run no program by what they are told to, whoever wrote that', async () => {
+    const { at } = await here.shop()
+    const { directory } = await here.copyOf('fee', at)
+    const lib = join(directory, 'lib')
+    await put(lib, { 'f.txt': 'one\n' })
+    await init(lib)
+    await git(lib, 'add', '-A')
+    await git(lib, 'commit', '--quiet', '-m', 'one')
+    const commit = (await git(lib, 'rev-parse', 'HEAD')).trim()
+    const ran = join(here.base, 'ran')
+    await git(lib, 'config', 'filter.x.clean', `sh -c 'touch ${ran}; cat'`)
+    await put(lib, { '.gitattributes': '* filter=x\n', 'f.txt': 'two\n' })
+    await git(directory, 'update-index', '--add', '--cacheinfo', `160000,${commit},lib`)
+    expect(await standsOf('fee')).toMatchObject({ repositories: { first: ['lib'] } })
+    expect(existsSync(ran)).toBe(false)
+  })
+
+  it('do not keep what was written beside them after the copy was discarded from being kept', async () => {
+    const { at } = await here.shop()
+    const { copy, directory } = await here.copyOf('fee', at)
+    await put(directory, { 'tool/main.ts': 'work\n' })
+    await init(join(directory, 'tool'))
+    here.busy.set(directory, 'some')
+    await here.service.discard(ALICE, copy)
+    await put(directory, { 'src/late.ts': 'late\n' })
+    here.busy.clear()
+    await here.service.tidy()
+    expect(existsSync(directory)).toBe(false)
+    expect(await here.service.look(ALICE, copy)).toMatchObject({
+      copy: { why: { repositoriesNotKept: { first: ['tool'] } } },
+      changes: [{ kind: 'added', path: 'src/late.ts' }],
+    })
+  })
 })
 
-it('a file that a person took back is still in the copy when the landing of it stops later', async () => {
-  const { root, at } = await here.shop()
-  const { directory } = await here.copyOf('fee', at)
+describe('a file that a person took back is still in the copy', () => {
   const fee = { 'run.sh': '#!/bin/sh\nfee\n' }
-  await put(directory, { ...fee, 'src/price.ts': 'fee\n' })
-  let isDone = false
-  here.disk.hooks.before = async ({ path }) => {
-    if (isDone || path !== 'src/price.ts') return undefined
-    isDone = true
-    await put(root, { 'src/price.ts': 'theirs\nprice\n' })
-    return undefined
-  }
-  await lines.finish('fee', 'one')
-  const landings = here.landings()
-  for (let steps = 0; !isDone && steps < 9; steps += 1) await landings.step(at.instance)
-  expect((await filesOf(root))['run.sh']).toBe(fee['run.sh'])
-  await put(root, { 'run.sh': '#!/bin/sh\n' })
-  await lines.work(at, landings)
+  const redone = { ...fee, 'src/price.ts': 'theirs\nfee\n' }
+  const LEFT = { left: { count: 2, first: ['run.sh', 'src/price.ts'] } }
+  const switchTo = (root: string, ...branch: string[]) =>
+    git(root, 'checkout', '--quiet', '-m', ...branch)
+  let root: string
+  let at: InstanceAt
+  let directory: string
 
-  await put(directory, { ...fee, 'src/price.ts': 'theirs\nfee\n' })
-  await lines.finish('fee', 'two')
-  await git(root, 'checkout', '--quiet', '-m', '-b', 'other')
-  await lines.work(at, landings)
-  expect(await standsOf('fee')).toMatchObject({
-    left: { count: 2, first: ['run.sh', 'src/price.ts'] },
+  /** One of the two files is written, and a person has changed the other. */
+  beforeEach(async () => {
+    ;({ root, at } = await here.shop())
+    ;({ directory } = await here.copyOf('fee', at))
+    await put(directory, { ...fee, 'src/price.ts': 'fee\n' })
+    let isDone = false
+    here.disk.hooks.before = async ({ path }) => {
+      if (isDone || path !== 'src/price.ts') return undefined
+      isDone = true
+      await put(root, { 'src/price.ts': 'theirs\nprice\n' })
+      return undefined
+    }
+    await lines.finish('fee', 'one')
+    const landings = here.landings()
+    for (let steps = 0; !isDone && steps < 9; steps += 1) await landings.step(at.instance)
+    expect((await filesOf(root))['run.sh']).toBe(fee['run.sh'])
   })
-  await git(root, 'checkout', '--quiet', '-m', 'main')
-  await lines.land('fee', at)
-  expect((await filesOf(directory))['run.sh']).toBe(fee['run.sh'])
-  await lines.land('fee', at)
-  expect((await filesOf(root))['run.sh']).toBe(fee['run.sh'])
+
+  it('when the landing of it stops later', async () => {
+    await put(root, { 'run.sh': '#!/bin/sh\n' })
+    await lines.work(at)
+    await put(directory, redone)
+    await lines.finish('fee', 'two')
+    await switchTo(root, '-b', 'other')
+    await lines.work(at)
+    expect(await standsOf('fee')).toMatchObject(LEFT)
+    await switchTo(root, 'main')
+    await lines.land('fee', at)
+    expect((await filesOf(directory))['run.sh']).toBe(fee['run.sh'])
+    await lines.land('fee', at)
+    expect((await filesOf(root))['run.sh']).toBe(fee['run.sh'])
+  })
+
+  it('when it was about to stop before, and its time is up later', async () => {
+    await switchTo(root, '-b', 'other')
+    const { store } = here.deps
+    const onCopies: typeof store.onCopies = async (kind, command) => {
+      if (kind === 'end-landing') throw new Error('killed')
+      return store.onCopies(kind, command)
+    }
+    await here.landings({ store: { ...store, onCopies } }).step(at.instance)
+    await switchTo(root, 'main')
+    await put(root, { 'run.sh': '#!/bin/sh\n' })
+    await lines.work(at)
+    await put(directory, redone)
+    here.clock.now += TERMS.holdMs + 1
+    await lines.work(at)
+    expect(await standsOf('fee')).toMatchObject(LEFT)
+  })
 })
 
 it('what a copy given up left registered in a repository goes with the next copy of it', async () => {

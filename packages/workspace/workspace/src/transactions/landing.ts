@@ -332,7 +332,9 @@ export type TakenInCommand = OfLanding & Readonly<{ base: CheckpointId }>
 
 function countRounds(txn: WorkspaceTxn, source: InstanceId): void {
   const work = txn.workInHand(source)
-  if (work !== null) txn.putWork({ ...work, roundsInBase: work.rounds.length })
+  if (work === null) return
+  const baseIfStopped = work.aside.length > 0 ? work.baseIfStopped : null
+  txn.putWork({ ...work, baseIfStopped, roundsInBase: work.rounds.length })
 }
 
 export function takenIn(
@@ -404,6 +406,7 @@ export function sendBackToAgent(txn: WorkspaceTxn, command: SendBackCommand): Se
   const { tenant } = found.copy.origin
   const copy: CopyRecord =
     base === null ? found.copy : { ...found.copy, origin: { ...found.copy.origin, base } }
+  if (base !== null) countRounds(txn, source)
   const work = txn.workInHand(source)
   const isPartly = work?.hasWritten === true || (work === null && isPartlyThere(copy))
   const { queue, outcome } = sendBack(
@@ -421,7 +424,6 @@ export function sendBackToAgent(txn: WorkspaceTxn, command: SendBackCommand): Se
     return { kind: 'sent-back', end }
   }
   if (work !== null && !isPartly) txn.endWork(source)
-  else if (base !== null) countRounds(txn, source)
   putStandingOf(txn, { ...withAsk(found, { pass: null, taking: null }), queue })
   setCopy(txn, copy, {
     state: copyAfterLanding('sent-back', isPartly),
