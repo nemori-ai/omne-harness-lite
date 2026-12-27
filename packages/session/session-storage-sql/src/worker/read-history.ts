@@ -65,18 +65,18 @@ type Input = Readonly<{
 
 type Stands = Readonly<{ edge: bigint; upper: bigint; above: bigint }>
 
-/** Where a page goes on from, and what it does not go past on either side. */
+function goesOnAt({ edge, upper, above = '0' }: Input): Stands {
+  if (edge === null || upper === null) throw new Error('invalid input')
+  return { edge: BigInt(edge), upper: BigInt(upper), above: BigInt(above) }
+}
+
+/** Where a read begins, and what it does not go past on either side. */
 function standsAt(
   port: Executor,
   scope: Scope,
   input: Input,
   head: bigint,
 ): Stands | Readonly<{ wrong: string }> {
-  if (input.mode === 'next') {
-    if (input.edge === null || input.upper === null) throw new Error('invalid input')
-    const above = BigInt(input.above ?? '0')
-    return { edge: BigInt(input.edge), upper: BigInt(input.upper), above }
-  }
   const whole = { above: 0n, upto: null }
   const bounds = input.segment === undefined ? whole : segmentBounds(port, scope, input.segment)
   if (bounds === null) return { wrong: 'segment' }
@@ -126,7 +126,8 @@ export default handler('session.history', (raw, port) => {
     bind,
   )
   const forward = input.direction === 'forward'
-  const stands = standsAt(port, scope, input, big(head?.['p'] ?? 0n))
+  const stands =
+    input.mode === 'next' ? goesOnAt(input) : standsAt(port, scope, input, big(head?.['p'] ?? 0n))
   if ('wrong' in stands) return { kind: 'invalid', field: stands.wrong }
   const { edge, upper, above } = stands
   const query = pageQuery({ bind, forward, edge, upper, above, kinds: input.kinds })

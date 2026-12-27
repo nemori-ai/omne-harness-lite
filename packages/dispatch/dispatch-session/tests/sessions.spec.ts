@@ -870,6 +870,21 @@ describe('sending an input of a dispatch', () => {
     for (const part of ['done', PEER, 'helper']) expect(text).toContain(part)
   })
 
+  it.each([
+    ['by itself', '', false],
+    ['with what became of its copy', 'the copy is kept', true],
+  ])('sends the word that there is no report %s', async (_name, text, more) => {
+    const { sessions, made } = world()
+    const failure = { cause: 'run-failed', detail: 'it broke' } as const
+    const word = { ...report(text), dispatch: 'dsp_1', failure } as never
+    expect(await sessions.send(TENANT, word)).toEqual({ kind: 'sent' })
+    const sent = JSON.stringify(made('accept'))
+    for (const part of ['ended without a report', 'dsp_1', 'run-failed: it broke', PEER])
+      expect(sent).toContain(part)
+    expect(sent.includes('\\n\\nthe copy is kept')).toBe(more)
+    expect(sent).not.toContain('\\n\\n"')
+  })
+
   it('sends a message with the session of the sender, its definition and what it is to the receiver', async () => {
     const { sessions, script, made } = world()
     script.works.set(PEER, {

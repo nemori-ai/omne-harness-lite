@@ -102,10 +102,11 @@ const isoOf = (millis: number | null) =>
 
 /** Which session of the thread each entry of a page is of: the page says it of its earliest, and each one that opens says so. */
 function segmentsOf({ entries, segment = 1 }: HistoryPage): readonly number[] {
-  const backward = BigInt(entries[0]?.id ?? 0) > BigInt(entries.at(-1)?.id ?? 0)
-  let current = segment - (entries.at(backward ? -1 : 0)?.kind === 'session.opened' ? 1 : 0)
-  const told = (backward ? entries.toReversed() : entries).map(({ kind }) =>
-    kind === 'session.opened' ? (current += 1) : current,
+  const backward = entries.length > 1 && BigInt(entries[0]!.id) > BigInt(entries.at(-1)!.id)
+  const written = backward ? entries.toReversed() : entries
+  let current = segment
+  const told = written.map(({ kind }, at) =>
+    at > 0 && kind === 'session.opened' ? (current += 1) : current,
   )
   return backward ? told.reverse() : told
 }

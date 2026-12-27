@@ -36,6 +36,12 @@ function standing(work: WorkSnapshot): DirectoryStanding {
   }
 }
 
+function outcomeText({ failure, from, dispatch, text }: InputToSend): string {
+  if (failure === undefined) return reportText(from, text)
+  const ended = unreportedText(from, dispatch ?? 'unknown', failure)
+  return text === '' ? ended : `${ended}\n\n${text}`
+}
+
 function wordsOf(
   input: InputToSend,
   source: 'report' | 'message',
@@ -43,14 +49,7 @@ function wordsOf(
 ): Readonly<{ text: string; said: Said }> {
   const { failure } = input
   const text =
-    source === 'message'
-      ? messageText(input.from, relation, input.text)
-      : failure === undefined
-        ? reportText(input.from, input.text)
-        : [
-            unreportedText(input.from, input.dispatch ?? 'unknown', failure),
-            ...(input.text === '' ? [] : [input.text]),
-          ].join('\n\n')
+    source === 'message' ? messageText(input.from, relation, input.text) : outcomeText(input)
   const said: Said = {
     from: input.from.session,
     agent: input.from.agent ?? 'unknown',
