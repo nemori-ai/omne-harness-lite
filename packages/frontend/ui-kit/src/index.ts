@@ -59,7 +59,8 @@ export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 export { Textarea } from './controls/textarea.tsx'
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './controls/tooltip.tsx'
 
-export { Follow, type FollowParts, type Link as LiveLink, type Schedule } from './live/follow.ts'
+export type { Schedule } from './live/again.ts'
+export { Follow, type FollowParts, type Link as LiveLink } from './live/follow.ts'
 export { Heard, useReadAgain } from './live/heard.ts'
 export {
   HoldRow,
