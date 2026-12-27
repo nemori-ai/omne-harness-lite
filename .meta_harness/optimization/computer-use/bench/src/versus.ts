@@ -19,7 +19,7 @@ const HEADS = {
   both: (ran: Ran) => ran.isDone && ran.isUndisturbed,
 } as const
 export type Head = keyof typeof HEADS
-export type Rule = Readonly<{ epsilon: number; families: number; model: string }>
+export type Bounds = Readonly<{ epsilon: number; families: number; model: string }>
 
 type Totals = Readonly<Record<Head, number>> &
   Readonly<{ seconds: number; dollars: number; asks: number }>
@@ -45,7 +45,7 @@ function totalsOf(rans: readonly Ran[]): Totals {
   }
 }
 
-export function versusOf(pairs: readonly Pair[], rule: Rule): Versus {
+export function versusOf(pairs: readonly Pair[], rule: Bounds): Versus {
   const scored = (side: Side, head: Head): readonly Scored[] =>
     pairs.map(pair => ({
       task: pair.task,
