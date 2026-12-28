@@ -750,7 +750,6 @@ export function createLoopJournal<P>(hooks: LoopHooks<P>) {
       const execution = found.ok
       return succeed({
         revision: revisionOf(execution.revision),
-        // The list itself, not a copy: its reader knows the next one goes on from it.
         entries: Object.freeze(execution.loop.entries),
         inputWatermark: hooks.watermarkOf(execution),
         effects: copy(execution.effects),

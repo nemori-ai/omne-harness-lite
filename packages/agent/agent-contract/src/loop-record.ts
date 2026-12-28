@@ -204,7 +204,6 @@ const actsIn = (
 export const loopPass = (view: LoopRecordView, passing: Passing): AgentPass | undefined =>
   view.passes[passIn(view, closedThrough.get(view) ?? NONE_CLOSED, passing)]
 
-/** The actions of a call, in the order they were named. */
 export const loopActs = (view: LoopRecordView, call: CallNo): readonly LoopAct[] =>
   actsIn(view, closedThrough.get(view) ?? NONE_CLOSED, call)
 
@@ -665,7 +664,6 @@ function nestedJudged(
 const memberActsOpen = (draft: Draft, call: CallNo): boolean =>
   actsOf(draft, call).some(act => act.use !== undefined && !actClosed(act))
 
-/** One after another for the member the pass is at, and none once it concluded. */
 function memberAsked(
   draft: Draft,
   { call, action, use }: Extract<LoopRecordEntry, { kind: 'member-asked' }>,
@@ -863,7 +861,6 @@ function concluded(draft: Draft, call: CallNo, index: number): Step {
 
 const AT_ONCE: ReadonlySet<string> = new Set(['read', 'live'])
 
-/** Whether a call of this target is answered at once: asked and fed in one commit, never issued. */
 export function answersAtOnce(target: LoopEffectTarget): target is LoopAtOnceTarget {
   return AT_ONCE.has(target.kind)
 }

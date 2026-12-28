@@ -185,7 +185,6 @@ function fileJson(
   return { ok: { json, block } }
 }
 
-// The system prompt is one text: its shown text blocks joined as they are.
 function systemText(input: ResponsesProjectionInput): Outcome<string | null, TransportFailure> {
   const texts: string[] = []
   for (const [index, block] of input.system.entries()) {

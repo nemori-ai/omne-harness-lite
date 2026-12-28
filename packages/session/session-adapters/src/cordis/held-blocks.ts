@@ -4,7 +4,7 @@ export class HeldBlocks extends Map<string, string> {
   readonly #loose = new Set<string>()
   readonly #unread = new Set<string>()
   // How many of the blocks a growing record names are known to be here: what it names does not leave before it.
-  readonly #fetched = new WeakMap<object, number>()
+  #fetched = new WeakMap<object, number>()
 
   override set(row: string, payload: string): this {
     if (!this.has(row)) {
@@ -36,6 +36,7 @@ export class HeldBlocks extends Map<string, string> {
 
   /** A record that named blocks is gone: any of them may leave now. */
   loosen(): void {
+    this.#fetched = new WeakMap()
     for (const row of this.keys()) this.#loose.add(row)
   }
 

@@ -593,7 +593,6 @@ export function receivedBy(view: ExecutionView): Map<ConsumptionId, ReceivedView
   return by
 }
 
-/** Every received delivery that holds custody of an entry. */
 export function receivedViews(view: ExecutionView): readonly ReceivedView[] {
   return [...view.results.values()].flatMap(item => (item.received === null ? [] : [item.received]))
 }

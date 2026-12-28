@@ -752,9 +752,9 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
   }
 }
 
+// A batch is folded where it is judged and again where it is published: the second time gives the same items and list.
 const loopItems = new WeakMap<FactBody, LoopEntryView>()
 
-/** One item for one fact: a batch is folded where it is judged and again where it is published. */
 function loopItem(
   fact: FactOf<'loop.entry'>,
   pub: number,
@@ -773,7 +773,6 @@ function loopItem(
 type Grown = Readonly<{ items: readonly LoopEntryView[]; loop: readonly LoopEntryView[] }>
 const lastGrown = new WeakMap<readonly LoopEntryView[], Grown>()
 
-/** The list with the items after its own: the same one when the same batch is folded over it again. */
 function loopWith(
   loop: readonly LoopEntryView[],
   items: readonly LoopEntryView[],
@@ -828,8 +827,7 @@ function foldAllMembers(view: SessionJournalView, batch: PublishedBatch): Sessio
   return { head: batch.pub, executions }
 }
 
-// A fold of one batch together with the items it opened, changed or closed in its execution. The
-// view it answers holds the open items only: what the batch closed has left it.
+// The items the batch opened, changed or closed, and the view after it: of the open items only.
 export function foldItems(
   view: SessionJournalView,
   batch: PublishedBatch,

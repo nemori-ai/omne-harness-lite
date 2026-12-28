@@ -1,7 +1,6 @@
 type Reading<E, S> = { list: readonly E[]; through: number; so: S }
 
-/** Lists cut from one that only grows: `tip` is how far the longest of them reaches, `kin` how far the lists of
- *  another line are known to hold the same entries. It holds none of the lists, and names other lines by number. */
+/** Lists cut from one that only grows: how far the longest reaches, and how far those of other lines are the same. */
 type Line = { readonly name: number; tip: number; readonly kin: Map<number, number> }
 const lines = new WeakMap<object, Readonly<{ line: Line; length: number }>>()
 const MOST_KIN = 64
@@ -47,8 +46,7 @@ export function grownBy<E>(list: readonly E[], added: readonly E[]): E[] {
   return grown
 }
 
-/** Whether the list goes on from the first `through` entries of the one read before: the same objects, in the same
- *  places. Lists known to be of one line are not compared, those of two lines only past what they are known to share. */
+/** Whether the list begins with the first `through` entries of the one read before; what is known of both is not compared. */
 export function goesOn<E>(before: readonly E[], through: number, list: readonly E[]): boolean {
   if (through > list.length) return false
   if (before === list) return true

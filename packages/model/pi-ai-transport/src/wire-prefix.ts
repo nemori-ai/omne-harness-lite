@@ -83,7 +83,6 @@ function blockOf(value: JsonValue, head = ''): Block {
 
 const blocksOfMessage = new WeakMap<JsonValue, readonly Block[]>()
 
-/** The blocks of a message, worked out once for one that never changes. */
 function messageBlocks(message: JsonValue): readonly Block[] {
   const known = blocksOfMessage.get(message)
   if (known !== undefined) return known

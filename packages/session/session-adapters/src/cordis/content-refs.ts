@@ -55,8 +55,7 @@ const count = (counts: Counts, refs: Iterable<string>): void => {
   for (const digest of refs) counts.set(digest, (counts.get(digest) ?? 0) + 1)
 }
 
-// The blocks the entries of a loop record name, in the order they came: its items stay open as long as the execution,
-// and only new ones come.
+// In the order they came: the items of a loop record stay open as long as the execution, and only new ones come.
 export const namesOfLoop = overGrowing<
   ExecutionView['loop'][number],
   { readonly named: Set<string>; readonly order: string[] }
@@ -71,7 +70,6 @@ export const namesOfLoop = overGrowing<
   },
 )
 
-/** The blocks the open items of an execution name, those of its loop record aside. */
 export function openRefs(view: ExecutionView, into = new Set<string>()): Set<string> {
   const released = releasedMaterials(view)
   const kept = [...view.materials].filter(([key]) => !released.has(key)).map(([, item]) => item)
@@ -151,7 +149,6 @@ export class ContentRefs {
     return before.some(named => !this.#byLoops.includes(named))
   }
 
-  // Applies one publication; answers the blocks no open item names anymore.
   apply(changes: readonly ItemChange[]): string[] {
     const released: string[] = []
     for (const change of changes) {
