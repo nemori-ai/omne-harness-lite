@@ -1,19 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { judgeMessage, type Message } from '@omne-harness/message'
-import { estimateLiveTokens } from '@omne-harness/model-contract'
-import {
-  openingTokens,
-  openingTurns,
-  project,
-  type OpeningView,
-} from '@omne-harness/request-context-contract'
+import { fitOpening } from '@omne-harness/request-context-contract'
 import { createScriptedRepresentationPolicy } from '@omne-harness/request-context-contract/testing'
 import { epoch, fixture, operationsFor, policiesFixture, rowWith, upper } from './fixtures.js'
-import { request } from './opening-request.js'
+import { costOf, counting, request, told, words } from './opening-request.js'
 
-const CASES = 64
+const CASES = 96
 const visibility = { toHuman: true, toModel: true }
-const WORDS = ['rain', 'Oslo', 'ja', '雨が降る', 'ok', 'the person', 'naïve', '']
+const WORDS = [
+  'rain',
+  '雨が降る',
+  '{"id":"7f3a9c","n":[1,2,3]}',
+  'sha256:9f86d081884c7d659a2feaa0c55ad015',
+  '😀👩‍👩‍👧‍👦',
+  '',
+  '   \n\n',
+  'x'.repeat(900),
+  'the person asked for a table of the results, sorted by date',
+]
 
 function generator(seed: number) {
   let a = seed >>> 0
@@ -59,14 +63,19 @@ function historyOf(seed: number): readonly Message[] {
   })
 }
 
-function limitsOf(seed: number) {
-  const g = generator(seed * 7 + 1)
-  return { historyMessages: String(1 + g.below(8)), historyTokens: String(5 + g.below(60)) }
-}
+/** Counts as unlike each other as tokenizers are: by words, by bytes, and one that charges symbols thrice. */
+const COUNTS = [
+  words,
+  (text: string) => Buffer.byteLength(text),
+  (text: string) => [...text].reduce((sum, each) => sum + (/[a-z\s]/iu.test(each) ? 0.25 : 3), 0),
+].map(count => (text: string) => Math.ceil(count(text)))
 
-async function derived(history: readonly Message[], seed: number) {
+async function viewOf(history: readonly Message[], seed: number) {
   const f = fixture()
-  const rows = history.map((each, index) => rowWith(index, each))
+  const rows = history.map((each, index) => ({
+    ...rowWith(index, each),
+    ...((seed + index) % 2 === 0 ? { delivered: true as const } : {}),
+  }))
   const ports = {
     ...f.ports,
     history: {
@@ -74,72 +83,58 @@ async function derived(history: readonly Message[], seed: number) {
       read: async () => ({ kind: 'page' as const, page: { rows, next: null } }),
     },
   }
-  const input = {
-    ...f.input,
-    history: {
-      ...f.input.history,
-      upper: rows.length === 0 ? { kind: 'empty' as const } : upper(rows.length - 1),
-    },
-  }
+  const last = rows.length === 0 ? { kind: 'empty' as const } : upper(rows.length - 1)
+  const input = { ...f.input, history: { ...f.input.history, epoch, upper: last } }
   const policies = { ...policiesFixture(), representation: createScriptedRepresentationPolicy() }
-  const result = await operationsFor(input, ports, policies).open(
-    input.identity,
-    request(limitsOf(seed)),
-  )
-  return { result: result as OpeningView, rows }
+  const view = await operationsFor(input, ports, policies).open(input.identity)
+  if ('kind' in view) throw new Error(JSON.stringify(view))
+  return view
 }
 
-const READABLE = new Set(['user', 'assistant', 'system_reminder', 'compaction'])
-const ROLE = { user: 'user', assistant: 'assistant', system_reminder: 'developer' } as const
-
 describe('the opening of any history (CX-50)', () => {
-  it('is words only, a suffix of the turns within the limits that one more turn would break, each from a model-readable message, the same twice', async () => {
-    const seen = new Set<string>()
-    const kinds = { whole: 0, cut: 0, empty: 0, placeholders: 0 }
+  it('is within every limit by the count of the recipient, whatever the history holds, and the same twice', async () => {
+    const kinds = { whole: 0, told: 0, cut: 0 }
     for (let seed = 1; seed <= CASES; seed++) {
-      const history = historyOf(seed)
-      const limits = limitsOf(seed)
-      seen.add(JSON.stringify([history, limits]))
-      const { result, rows } = await derived(history, seed)
-      const again = await derived(history, seed)
-      expect(again.result).toEqual(result)
-      if (!('history' in result)) throw new Error(JSON.stringify(result))
-      const view = project(rows, epoch)
-      const all = openingTurns(view.messages, createScriptedRepresentationPolicy()).turns
-      const kept = result.history
-      expect(kept).toEqual(all.slice(all.length - kept.length))
-      expect(result.coverage.history).toMatchObject({
-        read: all.length,
-        dropped: all.length - kept.length,
-        delivered: kept.length,
-      })
-      const most = Number(limits.historyMessages)
-      const budget = Number(limits.historyTokens)
-      expect(kept.length).toBeLessThanOrEqual(most)
-      expect(openingTokens(kept)).toBeLessThanOrEqual(budget)
-      const next = all[all.length - kept.length - 1]
-      if (next !== undefined)
-        expect(
-          kept.length + 1 > most || openingTokens(kept) + estimateLiveTokens(next.text) > budget,
-        ).toBe(true)
-      kinds[kept.length === all.length ? 'whole' : kept.length === 0 ? 'empty' : 'cut'] += 1
-      kinds.placeholders += result.coverage.placeholders
-      const readable = new Map(
-        view.messages
-          .filter(each => READABLE.has(each.message.role))
-          .map(each => [each.entry, each.message.role]),
-      )
-      for (const turn of all) {
-        expect(typeof turn.text === 'string' && turn.text !== '').toBe(true)
-        const role = readable.get(turn.from) as keyof typeof ROLE | undefined
-        expect(role === undefined ? null : ROLE[role]).toBe(turn.role)
+      const g = generator(seed * 7 + 1)
+      const view = {
+        ...(await viewOf(historyOf(seed), seed)),
+        instructions: g.pick(WORDS).repeat(4),
       }
+      const count = COUNTS[seed % COUNTS.length]!
+      const limits = {
+        historyMessages: String(3 + g.below(8)),
+        historyTokens: String(300 + g.below(4000)),
+        instructionsTokens: String(60 + g.below(600)),
+      }
+      const handover = told({
+        doing: g.below(2) === 0 ? null : 'It reads {"path":"/srv/a.json"}.',
+        earlier: tokens =>
+          WORDS.join(' ')
+            .repeat(1 + g.below(3))
+            .slice(0, tokens * 8),
+      })
+      const given = request(limits)
+      const run = async () => fitOpening(view, given, counting(count), handover)
+      const made = await run()
+      if (!('ok' in made)) throw new Error('the count of this test never fails')
+      const { history, shorter, coverage } = made.ok
+      expect(history.length).toBeLessThanOrEqual(Number(limits.historyMessages))
+      expect(costOf(history, count)).toBeLessThanOrEqual(Number(limits.historyTokens))
+      expect(coverage.history.tokens).toBe(costOf(history, count))
+      expect(coverage.instructions.tokens).toBeLessThanOrEqual(Number(limits.instructionsTokens))
+      expect(coverage.history.read - coverage.history.dropped).toBe(coverage.history.delivered)
+      for (const [at, kept] of shorter.entries())
+        expect(kept).toBeLessThan(at === 0 ? history.length : shorter[at - 1]!)
+      expect(shorter.at(-1) ?? 0).toBe(0)
+      const said = view.turns.map(({ role, text }) => ({ role, text }))
+      const all =
+        handover.doing === null ? said : [...said, { role: 'developer', text: handover.doing }]
+      const fits =
+        all.length <= Number(limits.historyMessages) &&
+        costOf(all, count) <= Number(limits.historyTokens)
+      if (fits) expect(history).toEqual(all)
+      kinds[fits ? 'whole' : coverage.history.delivered === 0 ? 'cut' : 'told'] += 1
     }
-    console.log(
-      `opening property: ${String(seen.size)} distinct histories of ${String(CASES)}`,
-      kinds,
-    )
-    expect(seen.size).toBeGreaterThan(CASES / 2)
-    expect(kinds.whole > 0 && kinds.cut > 0 && kinds.empty > 0 && kinds.placeholders > 0).toBe(true)
+    expect(kinds.whole > 5 && kinds.told > 5).toBe(true)
   })
 })

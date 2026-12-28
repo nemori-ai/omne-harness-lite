@@ -4,7 +4,7 @@ const CLIPPED = '…'
 const URL = /[a-z][a-z0-9+.-]*:\/\/\S*/gi
 const HOST = /\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g
 const BEARER = /\bbearer\s+\S+/gi
-const KEY = /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{6,}/g
+const KEY = /\b(?:sk|pk|rk)-(?=[A-Za-z0-9_*-]{6})[A-Za-z0-9_*-]+/g
 const TOKEN = /[A-Za-z0-9_+/=-]{32,}/g
 const SPACES = /\s+/g
 

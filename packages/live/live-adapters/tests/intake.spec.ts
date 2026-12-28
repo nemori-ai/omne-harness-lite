@@ -21,7 +21,7 @@ import {
   putIntakeSource,
 } from '@omne-harness/live-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
-import { ACCEPTED, asked, manualTimers, textOf, T1 } from './world.ts'
+import { OPENED, asked, manualTimers, textOf, T1 } from './world.ts'
 
 const CONTENT = {
   storage: 'media',
@@ -112,7 +112,7 @@ async function world(caller = ERIN_CALLER) {
     caller,
     clock: time,
   })
-  const legs = new LegRegistry({ sessionInput: ACCEPTED, timers: manualTimers(), watch: runner })
+  const legs = new LegRegistry({ front: OPENED, timers: manualTimers(), watch: runner })
   let requests = 0
   async function put(...sources: IntakeSource[]): Promise<Fiber> {
     const fiber = root.plugin({

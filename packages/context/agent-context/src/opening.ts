@@ -3,10 +3,13 @@ import {
   type Failure,
   type Opening,
   type RequestPreparation,
+  type VisibleHistoryEntry,
 } from '@omne-harness/agent-contract'
+import type { ModelLivePreparation } from '@omne-harness/model-contract/provider'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   decodeCandidateRef,
+  fitOpening,
   decodePositionRef,
   type Access,
   type AssemblyCall,
@@ -14,7 +17,10 @@ import {
   type ContextTarget,
   type DurableEvidence,
   type HistoryEvidence,
-  type OpeningView,
+  type OpeningFit,
+  type OpeningHandover,
+  type OpeningMeasure,
+  type ProjectedMessage,
   type ToolAdoption,
 } from '@omne-harness/request-context-contract'
 import type { ContextHolderParts } from '@omne-harness/request-context-cordis-contract'
@@ -23,6 +29,7 @@ import { digest, tenantText } from './records.ts'
 import type { StagedGroups } from './staging.ts'
 import {
   failureOfAssembly,
+  failureOfModel,
   failureOfRead,
   unavailable,
   type Answer,
@@ -60,6 +67,33 @@ export function describeBoundTools(tools: readonly ToolAdoption[]): string {
   return `Backend worker tools bound on this session:\n${lines.join('\n')}`
 }
 
+export const NOTHING_TOLD: OpeningHandover = Object.freeze({
+  folds: new Set<never>(),
+  doing: null,
+  earlier: () => '',
+})
+
+const visibleOf = (messages: readonly ProjectedMessage[]): readonly VisibleHistoryEntry[] =>
+  messages.map(({ entry, seq, message, delivered }) => ({
+    ref: entry,
+    sequence: String(seq),
+    message,
+    represented: [],
+    ...(delivered === undefined ? {} : { delivered }),
+  }))
+
+/** The count of a live model by Model itself; while Model cannot count, no opening is prepared. */
+export function openingMeasureOf<P>(
+  lives: () => Pick<ModelLivePreparation<P>, 'measure'> | undefined,
+): OpeningPreparationParts<P>['measure'] {
+  return (access, route) => async texts => {
+    const live = lives()
+    if (live === undefined) return fail(unavailable('live-preparation-absent', 'model'))
+    const counted = await live.measure({ ...access, model: route, texts })
+    return 'ok' in counted ? succeed(counted.ok) : fail(failureOfModel(counted.failure))
+  }
+}
+
 /** An opening names no model of the session and declares no tool: those groups are not read. */
 export const OPENING_ENDS: Pick<StagedGroups<unknown>, 'model' | 'tools'> = Object.freeze({
   model: { kind: 'unavailable', diagnostic: 'an opening goes to the live model it names' },
@@ -71,6 +105,9 @@ export type OpeningPreparationParts<P> = Readonly<{
   parts: ContextHolderParts<P>
   materials: ContextMaterials
   tools?: ToolsSource<P>
+  /** The count of the live model named, in its own tokens. */
+  measure(access: Access<P>, route: string): OpeningMeasure<Failure>
+  handover(history: readonly VisibleHistoryEntry[]): OpeningHandover
   groups(input: Input<P>, history: HistoryEvidence): Promise<Answer<StagedGroups<P>>>
   staged<T>(
     tenant: string,
@@ -94,7 +131,7 @@ function unread(failure: Failure) {
   return succeed<Opening>({ kind: 'unavailable', reason })
 }
 
-function ready(view: OpeningView, record: DurableEvidence, projected: string): Opening {
+function ready(view: OpeningFit, record: DurableEvidence, projected: string): Opening {
   const { history, measurement, instructions, placeholders } = view.coverage
   const combined =
     projected === ''
@@ -105,7 +142,8 @@ function ready(view: OpeningView, record: DurableEvidence, projected: string): O
   return {
     kind: 'ready',
     instructions: combined,
-    history: view.history.map(({ role, text }) => ({ role, text })),
+    history: view.history,
+    shorter: view.shorter,
     coverage: {
       history: {
         epoch: history.epoch,
@@ -172,11 +210,20 @@ export function createOpeningPreparation<P>(
       recipient: input.recipient,
       instructions: { own, joint: OPENING_INSTRUCTIONS_JOINT },
     }
-    const answer = await given.staged(tenant, access, target, call, groups.ok, async operations => {
-      const view = await operations.open(call, request)
-      if ('kind' in view) return { failure: failureOfAssembly(view) }
-      return { ok: ready(view, given.materials.mint('coverage', place, view.coverage), projected) }
+    const view = await given.staged(tenant, access, target, call, groups.ok, async operations => {
+      const read = await operations.open(call)
+      return 'kind' in read ? { failure: failureOfAssembly(read) } : { ok: read }
     })
-    return 'ok' in answer ? succeed(answer.ok) : unread(answer.failure)
+    if ('failure' in view) return unread(view.failure)
+    const measure = given.measure(access, input.recipient.route)
+    const fitted = await fitOpening(
+      view.ok,
+      request,
+      measure,
+      given.handover(visibleOf(view.ok.messages)),
+    )
+    if ('failure' in fitted) return unread(fitted.failure)
+    const record = given.materials.mint('coverage', place, fitted.ok.coverage)
+    return succeed(ready(fitted.ok, record, projected))
   }
 }

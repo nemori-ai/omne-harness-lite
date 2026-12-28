@@ -5,8 +5,6 @@ import type { LiveHandshakeTarget, ModelLiveHandshake } from '@omne-harness/mode
 /** The side of the legs a call of Model reaches. */
 export type LegCalls = Pick<LiveLegs, 'take' | 'answer' | 'notOpened' | 'closed'>
 
-const CAUSE = { rejected: 'refused', unreachable: 'unreachable', unknown: 'unknown' } as const
-
 /** The handshake reference of a leg: the session and the leg; the tenant comes with each call. */
 export function legHandshake(ref: LegRef): string {
   return JSON.stringify([ref.session, ref.leg])
@@ -53,7 +51,7 @@ export function createLegHandshake(legs: LegCalls): ModelLiveHandshake {
     },
     async notOpened({ reason, ...target }) {
       const call = callOf(target)
-      if (call !== undefined) await legs.notOpened({ ...call, cause: CAUSE[reason] })
+      if (call !== undefined) await legs.notOpened({ ...call, cause: reason })
     },
     async ended({ end, ...target }) {
       const call = callOf(target)

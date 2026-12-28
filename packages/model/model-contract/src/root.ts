@@ -130,6 +130,7 @@ export type LiveRequest = Readonly<{
   standby?: Readonly<{ idleSeconds: string }>
   media: Readonly<{ via: 'link'; audio: string }> | Readonly<{ via: 'direct'; handshake: string }>
   asks?: readonly LiveAsk[]
+  shorterHistories?: readonly number[]
 }>
 export type LiveAsk = Readonly<{
   name: string

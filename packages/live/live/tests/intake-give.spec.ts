@@ -79,6 +79,7 @@ function world(
     login: LOGIN,
     request: 'r1' as Leg['request'],
     offer: 'o1' as Leg['offer'],
+    front: 'a',
     phase: { state: 'connected', call: 'call-1', answer: 'answer-1' },
   }
   return {
@@ -294,6 +295,7 @@ describe('a call that is not open now', () => {
       login: LOGIN,
       request: 'r1' as Leg['request'],
       offer: 'o1' as Leg['offer'],
+      front: 'a',
       phase: { state: 'ended', reason: { kind: 'left' } },
     })
     expect(await give(runner)).toMatchObject({ kind: 'refused', why: 'no-call' })
@@ -322,6 +324,7 @@ describe('what it answers when the way in is gone', () => {
       login: LOGIN,
       request: 'r1' as Leg['request'],
       offer: 'o1' as Leg['offer'],
+      front: 'a',
       phase: { state: 'connected', call: 'call-1', answer: 'answer-1' },
     })
     await new Promise(done => setTimeout(done, 0))
@@ -351,6 +354,7 @@ describe('what it answers when the way in is gone', () => {
       login: LOGIN,
       request: 'r1' as Leg['request'],
       offer: 'o1' as Leg['offer'],
+      front: 'a',
       phase: { state: 'connected', call: 'call-1', answer: 'answer-1' },
     })
     await new Promise(done => setTimeout(done, 0))

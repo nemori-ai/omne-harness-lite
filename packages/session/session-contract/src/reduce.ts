@@ -86,16 +86,12 @@ function settleLeases(
   if (outcome === 'cancelled') draft.pending = pendingAfterTerminal(draft, initial, outcome)
   if (outcome !== 'failed') return null
   if (draft.attendance === 'unattended') {
-    draft.pending = without(draft.pending, carried)
+    draft.pending = without(draft.pending, without(carried, draft.ridingInputs ?? []))
     return null
   }
   if (returned.some(input => draft.pending.includes(input)))
     return 'a returned input is already pending'
-  draft.pending = pendingAfterTerminal(
-    { pending: draft.pending, unanswered: returned },
-    initial,
-    outcome,
-  )
+  draft.pending = pendingAfterTerminal({ ...draft, unanswered: returned }, initial, outcome)
   draft.awaitingPerson = true
   return null
 }
@@ -179,6 +175,7 @@ type RoutedInput = Exclude<Extract<SessionEntry, { kind: 'intake.routed' }>, { t
 function noteInput(draft: Draft, entry: RoutedInput): void {
   if (!entry.source.countsTowardCapacity)
     draft.uncountedInputs = [...(draft.uncountedInputs ?? []), entry.input]
+  if (entry.source.rides === true) draft.ridingInputs = [...(draft.ridingInputs ?? []), entry.input]
   if (entry.after === true)
     draft.deferredInputs = [...(draft.deferredInputs ?? []), { input: entry.input, run: entry.run }]
   if (entry.frame !== undefined && foldsInto(entry.frame))

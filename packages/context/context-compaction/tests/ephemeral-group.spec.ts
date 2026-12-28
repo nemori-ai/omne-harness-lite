@@ -180,7 +180,7 @@ describe('ephemeralGroup folding', () => {
     const text =
       'done Browser open tab=1\n' + 'x'.repeat(900) + '\nhttps://example.test/' + 'a'.repeat(200)
     expect(extractToolOutcomeMicro(text)).toBe(
-      `ok (${('https://example.test/' + 'a'.repeat(200)).slice(0, 54)})`,
+      `ok, last line printed: "${('https://example.test/' + 'a'.repeat(200)).slice(0, 54)}"`,
     )
     const withAnchors = extractToolOutcomeMicro(text, { urlAnchors: true })
     expect(withAnchors).toContain(

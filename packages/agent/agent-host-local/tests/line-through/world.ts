@@ -154,6 +154,7 @@ import {
   memoryAccess,
   memoryOtherAccess,
   sessionId,
+  TESTING_SYSTEM_COMPONENT,
   type SessionAccessScript,
   testingDerivedInputs,
   testingInputSources,
@@ -236,6 +237,8 @@ export function textOf(tenant: TenantId): string {
 
 const prefixOf = (tenant: TenantId) => (tenantEquals(tenant, TENANT) ? 'a' : 'b')
 export const COORDINATOR = 'a:coordinator'
+/** A part of the system that sends inputs of its own. */
+export const COMPONENT = 'a:component'
 
 function sessionPolicy(request: SessionAccessRequest<string>): SessionAccessScript {
   const principal = request.access.principal
@@ -243,6 +246,8 @@ function sessionPolicy(request: SessionAccessRequest<string>): SessionAccessScri
     kind: 'allowed',
     evidence: evidence(`access/${request.operation}`),
   }
+  if (principal === COMPONENT)
+    return { ...allowed, subject: { kind: 'system', component: TESTING_SYSTEM_COMPONENT } }
   if (principal.startsWith('system:')) return allowed
   const own = principal.startsWith('a:') ? TENANT : principal.startsWith('b:') ? OTHER : null
   if (!('tenant' in request.access) || own === null) return { kind: 'denied' }

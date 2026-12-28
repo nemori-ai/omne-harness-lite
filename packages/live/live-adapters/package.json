@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The adapters of Live to its neighbours: the handshake port of Model over the legs, and the input a leg gives Session with the reselection to live; ./cordis provides them",
+  "description": "The adapters of Live to its neighbours: the handshake port of Model over the legs, the front of a call as a child session, and what the two say to each other; ./cordis provides them",
   "engines": {
     "node": ">=24"
   },
@@ -31,12 +31,15 @@
   },
   "dependencies": {
     "@deepseek-ai/cordis": "catalog:",
+    "@omne-harness/agent-contract": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/live-contract": "workspace:*",
     "@omne-harness/live-cordis-contract": "workspace:*",
     "@omne-harness/message": "workspace:*",
     "@omne-harness/model-contract": "workspace:*",
     "@omne-harness/model-cordis-contract": "workspace:*",
+    "@omne-harness/operation-result": "workspace:*",
+    "@omne-harness/runtime-context-contract": "workspace:*",
     "@omne-harness/session-contract": "workspace:*",
     "@omne-harness/session-cordis-contract": "workspace:*"
   },

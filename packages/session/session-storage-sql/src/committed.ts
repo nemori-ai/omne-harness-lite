@@ -1,5 +1,6 @@
 import type { SessionNotifier } from '@omne-harness/session-contract'
 import type { CommitResultV2, DomainRef, ReceiptV2, SqlStorage } from '@omne-harness/sql-contract'
+import { noteCommittedExecution } from './execution-read.ts'
 import {
   EXECUTION_RECORD_PARTICIPANT,
   SESSION_PARTICIPANT,
@@ -63,6 +64,9 @@ function tell(storage: SqlStorage, batch: SessionCommittedBatch): void {
 }
 
 function project(storage: SqlStorage, facts: SessionDirectoryFacts): void {
+  for (const op of facts.ops)
+    if (op.kind === 'execution')
+      noteCommittedExecution(storage, { ...op.row, position: String(op.row.position) })
   for (const projector of projectors.get(storage.database) ?? [])
     try {
       projector(facts)

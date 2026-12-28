@@ -110,8 +110,116 @@ describe('what a session that takes over begins with', () => {
       entry('going', 903, assistantMessage('Going on.')),
     ])
     expect(text).toMatch(
-      new RegExp(`^> \\[user e\\d+\\]\\n> > ${REQUEST}\\n> \\[user e\\d+\\]\\n> > Go on\\.$`, 'mu'),
+      new RegExp(
+        `^> \\[user e\\d+\\]\\n> > ${REQUEST}\\n> \\[you said .*\\n> > Shall I\\?\\n> \\[user e\\d+\\]\\n> > Go on\\.$`,
+        'mu',
+      ),
     )
+  })
+
+  const OFFER = 'Two ways: patch the parser, or replace it. Shall I replace it?'
+  const answered = (between: readonly Entry[] = [], newest = 'Do it.') => [
+    ...session(edits(40)).slice(0, -1),
+    entry('offer', 900, assistantMessage(OFFER)),
+    ...between,
+    entry('yes', 905, userMessage(newest)),
+  ]
+  const offered =
+    /^> \[you said e\d+, and the user answers\]\n> > Two ways: .* Shall I replace it\?\n> \[user e\d+\]\n> > Do it\.$/mu
+
+  it('has what the newest statement answers, and nothing older the assistant said', async () => {
+    const text = await handedOver([
+      ...session(edits(40)).slice(0, -2),
+      entry('older', 890, assistantMessage('The cause is the cache.')),
+      entry('why', 891, userMessage('And then?')),
+      ...answered().slice(-2),
+      ...work(40, 906),
+    ])
+    expect(text).toMatch(offered)
+    expect(spokenIn(text)).toContain('> > And then?')
+    expect(spokenIn(text)).not.toContain('is the cache')
+  })
+
+  it.each<[string, Entry['message'], true?]>([
+    ['a call', assistantMessage('Trying.', [{ callId: 'c_x', name: 'read_file' }])],
+    ['the result of a call', toolMessage('call-39', 'fine')],
+    ['another statement', userMessage('Wait.')],
+    ['a report that came in', reminderMessage('The build has ended.'), true],
+  ])(
+    'takes no reply for one the statement answers with %s between them',
+    async (_what, message, delivered) => {
+      const text = await handedOver([
+        ...answered([{ ...entry('between', 901, message), ...(delivered && { delivered }) }]),
+        ...work(40, 906),
+      ])
+      expect(spokenIn(text)).toContain('> > Do it.')
+      expect(spokenIn(text)).not.toContain('[you said')
+    },
+  )
+
+  it('takes the reply before a reminder of how things stand', async () => {
+    const standing = entry('stand', 901, reminderMessage('Standing: the workspace is /repo.'))
+    expect(await handedOver([...answered([standing]), ...work(40, 906)])).toMatch(offered)
+  })
+
+  it('keeps what the newest statement answers through compactions, until the user says more', async () => {
+    const first = await handedOver([...answered(), ...work(40, 906)])
+    const foldAfter = async (said: readonly string[]) => {
+      const entries = [
+        entry('baton', 1, reminderMessage(first)),
+        ...said.map((text, at) => entry(`said_${at}`, 2 + at, userMessage(text))),
+        ...work(60, 10),
+      ]
+      return textOf(await runCompaction(makeInput({ entries, window: WINDOW }).request, {}))
+    }
+    expect(await foldAfter([])).toMatch(offered)
+    const later = spokenIn(await foldAfter(['Use blue.']))
+    expect(later).toContain('> > Do it.')
+    expect(later).not.toContain('Two ways')
+  })
+
+  it('tells the reply a compaction folds although it leaves the answer to it in the history', async () => {
+    const entries = [
+      entry('u', 1, userMessage('Look into the parser.')),
+      ...work(60, 2),
+      entry('offer', 80, assistantMessage(`${OFFER} ${'It holds more. '.repeat(3500)}`)),
+      entry('yes', 81, userMessage('Do it.')),
+      entry('on', 82, assistantMessage('Replacing it.')),
+    ]
+    const { outcome } = await runCompaction(makeInput({ entries, window: WINDOW }).request, {})
+    if (outcome?.kind !== 'completed') throw new Error(JSON.stringify(outcome))
+    expect(outcome.message.retained).toContain('yes')
+    expect(outcome.message.retained).not.toContain('offer')
+    const fold = textOf({ outcome })
+    expect(spokenIn(fold)).toContain('Two ways')
+    // An older reply that stayed in the history is not taken for the one the user answered.
+    const text = await handedOver([
+      ...entries.slice(0, 1),
+      entry('older', 79, assistantMessage('The cause is the cache.')),
+      ...entries.slice(-2),
+      entry('cmp_prev', 90, compactionEntryMessage(due(fold), { from: ORIGIN, to: ORIGIN })),
+      ...work(40, 91),
+    ])
+    expect(spokenIn(text)).toContain('Two ways')
+    expect(spokenIn(text)).not.toContain('is the cache')
+    expect(spokenIn(text).match(/> > Do it\./gu)).toHaveLength(1)
+  })
+
+  it('names the last line of an output for what it is, and tells why a call failed', async () => {
+    const steps = [
+      { name: 'Shell', args: { script: 'list' }, result: 'alpha\nbeta\nomega' },
+      { name: 'Shell', args: { script: 'break' }, result: '[error] no such list\nusage: list' },
+    ]
+    const text = await handedOver([...session(steps), ...work(40, 906)])
+    expect(text).toMatch(/^\[e\d+ ACT\]: Shell.*->ok, last line printed: "omega"$/mu)
+    expect(text).toMatch(/^\[e\d+ ACT\]: Shell.*->err \(\[error\] no such list\)$/mu)
+  })
+
+  it('says that findings are not retold, and to search before one is made again', async () => {
+    const text = await handedOver(session(edits(40)))
+    const opening = text.slice(0, text.indexOf('[OMNE_WZ_SPINE_V3]'))
+    expect(opening).toMatch(/is not retold here/u)
+    expect(opening).toMatch(/before you look into something, .* again, search the log/u)
   })
 
   it('has the last step also where its result is longer than all the room', async () => {

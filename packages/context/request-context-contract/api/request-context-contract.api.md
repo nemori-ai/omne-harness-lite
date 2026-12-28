@@ -88,7 +88,10 @@
 - `NewInputBatch` · `values.d.ts`
 - `OPENING_PLACEHOLDERS` · `opening.d.ts`
 - `OpeningCoverage` · `opening.d.ts`
+- `OpeningFit` · `opening.d.ts`
+- `OpeningHandover` · `opening.d.ts`
 - `OpeningMaterial` · `opening.d.ts`
+- `OpeningMeasure` · `opening.d.ts`
 - `OpeningRequest` · `opening.d.ts`
 - `OpeningRole` · `opening.d.ts`
 - `OpeningTurn` · `opening.d.ts`
@@ -168,6 +171,7 @@
 - `decodeRegistrationRef` · `refs.d.ts`
 - `decodeSourceGeneration` · `refs.d.ts`
 - `encodeFixedRequestRecord` · `fixed-request.d.ts`
+- `fitOpening` · `opening.d.ts`
 - `fixedLayersText` · `layers-basis.d.ts`
 - `guidanceDirectories` · `guidance-directories.d.ts`
 - `heardBlocks` · `heard.d.ts`
@@ -176,10 +180,7 @@
 - `measureCandidate` · `measurement.d.ts`
 - `modalityOfBlock` · `representation.d.ts`
 - `nativeRequirement` · `representation.d.ts`
-- `openingInstructions` · `opening.d.ts`
 - `openingOf` · `opening.d.ts`
-- `openingTail` · `opening.d.ts`
-- `openingTokens` · `opening.d.ts`
 - `openingTurns` · `opening.d.ts`
 - `project` · `projection.d.ts`
 - `projectForHuman` · `projection.d.ts`
@@ -552,8 +553,8 @@ export { encodeFixedRequestRecord, decodeFixedRequestRecord } from './fixed-requ
 export type { FixedLayers, LayersBasis, LayersQuestion, LayersRead, LayersWhy, } from './layers-basis.js';
 export { fixedLayersText, layersBasisOf, readFixedLayers } from './layers-basis.js';
 export { measureCandidate } from './measurement.js';
-export type { OpeningCoverage, OpeningMaterial, OpeningRequest, OpeningRole, OpeningTurn, OpeningView, } from './opening.js';
-export { OPENING_PLACEHOLDERS, openingInstructions, openingOf, openingTail, openingTokens, openingTurns, } from './opening.js';
+export type { OpeningCoverage, OpeningFit, OpeningHandover, OpeningMaterial, OpeningMeasure, OpeningRequest, OpeningRole, OpeningTurn, OpeningView, } from './opening.js';
+export { fitOpening, OPENING_PLACEHOLDERS, openingOf, openingTurns } from './opening.js';
 ```
 
 ## 声明文件 `input-read.d.ts`
@@ -781,18 +782,19 @@ export declare const takesNatively: (capability: TakenAsItIs, block: ContentBloc
 
 ```ts
 import type { OpeningInputs } from './input-read.js';
-import { type OpeningRequest, type OpeningView } from './opening.js';
+import { type OpeningView } from './opening.js';
 import type { RepresentationPolicyPort } from './ports.js';
 import type { AssemblyFailure } from './values.js';
-export declare function openingStable<P>(read: OpeningInputs<P>, request: OpeningRequest, policy: RepresentationPolicyPort): OpeningView | AssemblyFailure;
+export declare function openingStable<P>(read: OpeningInputs<P>, policy: RepresentationPolicyPort): OpeningView | AssemblyFailure;
 ```
 
 ## 声明文件 `opening.d.ts`
 
 ```ts
 import { type ContentBlock } from '@omne-harness/content-block';
-import { type LiveLimits } from '@omne-harness/model-contract';
+import type { LiveLimits } from '@omne-harness/model-contract';
 import type { RecordEntryRef } from '@omne-harness/message';
+import { type Outcome } from '@omne-harness/operation-result';
 import type { Adoption, EpochId } from './refs.js';
 import type { RepresentationPolicyPort } from './ports.js';
 import type { Coverage, HistoryUpper, ProjectedMessage } from './values.js';
@@ -807,6 +809,20 @@ export type OpeningTurn = Readonly<{
     text: string;
     from: RecordEntryRef;
 }>;
+export type OpeningView = Readonly<{
+    instructions: string;
+    turns: readonly OpeningTurn[];
+    placeholders: number;
+    messages: readonly ProjectedMessage[];
+    history: Readonly<{
+        epoch: EpochId;
+        upper: HistoryUpper;
+    }>;
+    prompt: Readonly<{
+        sections: Coverage['prompt']['sections'];
+        digest: string;
+    }>;
+}>;
 export type OpeningCoverage = Readonly<{
     recipient: Readonly<{
         route: string;
@@ -820,20 +836,19 @@ export type OpeningCoverage = Readonly<{
         delivered: number;
         tokens: number;
     }>;
-    measurement: 'estimate';
+    measurement: 'counted';
     instructions: Readonly<{
         tokens: number;
         cut: number;
     }>;
     placeholders: number;
-    prompt: Readonly<{
-        sections: Coverage['prompt']['sections'];
-        digest: string;
-    }>;
+    prompt: OpeningView['prompt'];
 }>;
-export type OpeningView = Readonly<{
+export type OpeningSaid = Pick<OpeningTurn, 'role' | 'text'>;
+export type OpeningFit = Readonly<{
     instructions: string;
-    history: readonly OpeningTurn[];
+    history: readonly OpeningSaid[];
+    shorter: readonly number[];
     coverage: OpeningCoverage;
 }>;
 export type OpeningRequest = Readonly<{
@@ -847,8 +862,16 @@ export type OpeningRequest = Readonly<{
         joint: string;
     }>;
 }>;
+export type OpeningMeasure<F> = (texts: readonly string[]) => Promise<Outcome<Readonly<{
+    tokens: readonly number[];
+    perMessage: number;
+}>, F>>;
+export type OpeningHandover = Readonly<{
+    folds: ReadonlySet<RecordEntryRef>;
+    doing: string | null;
+    earlier(tokens: number): string;
+}>;
 export type OpeningMaterial = Readonly<{
-    request: OpeningRequest;
     history: Readonly<{
         epoch: EpochId;
         upper: HistoryUpper;
@@ -865,17 +888,8 @@ export declare function openingTurns(messages: readonly ProjectedMessage[], poli
     turns: readonly OpeningTurn[];
     placeholders: number;
 }>;
-export declare function openingTokens(turns: readonly Pick<OpeningTurn, 'text'>[]): number;
-export declare function openingInstructions(system: string, request: OpeningRequest): Readonly<{
-    text: string;
-    tokens: number;
-    cut: number;
-}>;
-export declare function openingTail(turns: readonly OpeningTurn[], limits: Pick<LiveLimits, 'historyMessages' | 'historyTokens'>): Readonly<{
-    kept: readonly OpeningTurn[];
-    tokens: number;
-}>;
-export declare function openingOf(material: OpeningMaterial): OpeningView;
+export declare function openingOf({ history, prompt, policy }: OpeningMaterial): OpeningView;
+export declare function fitOpening<F>(view: OpeningView, request: OpeningRequest, measure: OpeningMeasure<F>, handover: OpeningHandover): Promise<Outcome<OpeningFit, F>>;
 ```
 
 ## 声明文件 `operation-context.d.ts`
@@ -919,7 +933,7 @@ import type { CompactionContext, RecordEntryRef } from '@omne-harness/message';
 import type { ContentBlock } from '@omne-harness/content-block';
 import type { Access, Adoption } from './refs.js';
 import type { RewriteLine } from './compaction-verdict.js';
-import type { OpeningRequest, OpeningView } from './opening.js';
+import type { OpeningView } from './opening.js';
 import type { AssemblyCall, AssemblyFailure, AssemblyResult, AssemblyUnknown, HistoryCursor, HistoryEvidence, InvalidReason, RepresentationOption } from './values.js';
 export type { HistoryRow } from './values.js';
 import type { HistoryRow } from './values.js';
@@ -1009,7 +1023,7 @@ export type AssemblyPolicies = Readonly<{
 export interface AssemblyOperations<P> {
     assemble(call: AssemblyCall<P>): Promise<AssemblyResult>;
     resume(call: AssemblyCall<P>): Promise<AssemblyResult>;
-    open(call: AssemblyCall<P>, request: OpeningRequest): Promise<OpeningView | AssemblyFailure | AssemblyUnknown>;
+    open(call: AssemblyCall<P>): Promise<OpeningView | AssemblyFailure | AssemblyUnknown>;
 }
 ```
 
@@ -2312,6 +2326,7 @@ export type ProjectedMessage = Readonly<{
     entry: RecordEntryRef;
     prefixDigest: string;
     dropped: readonly BlockId[];
+    delivered?: true;
 }> & SourcedMessage;
 export type ProjectedHistory = Readonly<{
     epoch: EpochId;
