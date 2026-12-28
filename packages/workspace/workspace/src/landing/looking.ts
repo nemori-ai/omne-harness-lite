@@ -111,10 +111,11 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     return { kind: 'sent-back', end: await commits.sendBack(landing, base, rework, taken) }
   }
 
-  async function letGoOf({ work, ...landing }: WithCopy, told: readonly string[]): Promise<void> {
+  async function withoutTold(landing: WithCopy, told: readonly string[]): Promise<WithCopy> {
+    const { work } = landing
     const aside = work?.aside.filter(each => !told.includes(each.kept)) ?? []
-    if (work === null || aside.length === work.aside.length) return
-    await commits.noteWork({ ...landing, work }, work, { aside })
+    if (work === null || aside.length === work.aside.length) return landing
+    return { ...landing, work: await commits.noteWork(landing, work, { aside }) }
   }
 
   async function take(landing: WithCopy, taking: Taking): Promise<Looked> {
@@ -125,8 +126,8 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     if (taking.rework !== null) {
       const rework = asTaken(taking.rework, came, new Set(left.map(({ path }) => path)))
       if (rework === null) throw new Stop(copyCannotTake(left))
-      await letGoOf(landing, taking.toldApart ?? [])
-      const sent = await sendBack(landing, base, rework, { ...taking, brought })
+      const rest = await withoutTold(landing, taking.toldApart ?? [])
+      const sent = await sendBack(rest, base, rework, { ...taking, brought })
       await landing.checkpoints.release(line)
       return sent
     }

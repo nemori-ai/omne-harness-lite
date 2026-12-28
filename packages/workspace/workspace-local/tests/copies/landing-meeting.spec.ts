@@ -1,7 +1,7 @@
 import { rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { InstanceAt } from '@omne-harness/workspace-contract'
+import type { InstanceAt, LandingEnd } from '@omne-harness/workspace-contract'
 import type { Instant } from './disk.ts'
 import { smallShop, withLine, type SmallShop } from './small-shop.ts'
 import { filesOf, put, type Files, type World } from './world.ts'
@@ -21,8 +21,12 @@ const settled = async () => {
   if (answer.kind !== 'ended') throw new Error(JSON.stringify(answer))
   return answer.end
 }
-async function untilLanded() {
-  for (let times = 0; times < 4; times += 1) if ((await settled()).kind === 'landed') return
+async function untilLanded(isSaidAgain: (end: LandingEnd) => boolean = () => false) {
+  for (let times = 0; times < 4; times += 1) {
+    const end = await settled()
+    expect(isSaidAgain(end), JSON.stringify(end)).toBe(false)
+    if (end.kind === 'landed') return
+  }
   throw new Error('it never lands')
 }
 
@@ -112,7 +116,7 @@ it.each([withLine(2, 'fee'), null])(
     })
     expect(await filesOf(root)).toMatchObject(directory)
     if (ofCopy !== null) await rename(join(fee.directory, FILE), join(fee.directory, 'src/mine.ts'))
-    await untilLanded()
+    await untilLanded(end => JSON.stringify(end).includes(met.putAside))
     expect(await filesOf(root)).toMatchObject({
       ...directory,
       ...(ofCopy !== null && { 'src/mine.ts': ofCopy }),
