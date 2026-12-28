@@ -5,7 +5,7 @@ import {
   createIntakeSessionPort,
   frontOf,
   LIVE_INTAKE,
-  LIVE_INTAKE_NOTE,
+  LIVE_NOTE,
   stoppedText,
 } from '../src/index.ts'
 import { sending, T1, textOf } from './world.ts'
@@ -107,7 +107,7 @@ describe('an entry of an input source as an input of the front of the call', () 
     ])
   })
 
-  it('tells a stopped source as a note the person sees and the model does not, from live.intake-note', async () => {
+  it('tells a stopped source as a note the person sees and the model does not, from live.note', async () => {
     const { made, accepted } = port()
     expect(await made.stopped({ leg: LEG, source: 'test.ticker', reason: 'no screen' })).toBe(
       'accepted',
@@ -119,7 +119,7 @@ describe('an entry of an input source as an input of the front of the call', () 
       message: { blocks: readonly { visibility: unknown; text: string }[] }
     }
     expect([value.source, value.said, value.message.blocks]).toEqual([
-      LIVE_INTAKE_NOTE,
+      LIVE_NOTE,
       { source: 'test.ticker', stopped: 'no screen' },
       [
         expect.objectContaining({

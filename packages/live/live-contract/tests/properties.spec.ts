@@ -126,6 +126,7 @@ it('following a superseded leg stops at the last one it can find, and at a loop'
   const ref = (leg: string): LegRef => ({ tenant: T, session: 's', leg })
   const gone = (leg: string, by: string): Leg => ({
     ref: ref(leg),
+    front: 'a',
     login: 'me',
     request: leg,
     offer: leg,

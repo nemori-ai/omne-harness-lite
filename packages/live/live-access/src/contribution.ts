@@ -7,6 +7,7 @@ import type {
 } from '@omne-harness/access-cordis-contract'
 import { tenantCodec, type TenantId as LegalTenantId } from '@omne-harness/legal-identity'
 import {
+  FRONT_OVER,
   NO_LIVE_MODEL,
   type EndReason,
   type UpstreamCause,
@@ -67,9 +68,11 @@ function endBody(reason: EndReason): LegEndBody {
   if (reason.kind !== 'not-opened') return reason
   if (reason.cause.by === 'upstream')
     return { kind: 'not-opened', cause: upstreamBody(reason.cause.cause) }
+  const { reason: refusal } = reason.cause
+  const why = refusal === FRONT_OVER ? ({ why: 'stopped-before-call' } as const) : {}
   return {
     kind: 'not-opened',
-    cause: { by: 'session', reason: sessionReason(reason.cause.reason) },
+    cause: { by: 'session', reason: sessionReason(refusal), ...why },
   }
 }
 

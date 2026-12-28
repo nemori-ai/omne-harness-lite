@@ -7,6 +7,7 @@ it('the public entry exports the values, the decisions and the book of legs', ()
   const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'EMPTY_BOOK',
+    'FRONT_OVER',
     'INTAKE_CARRY',
     'INTAKE_CONTENTS_MOST',
     'LIVE_INTAKE_SOURCES_POINT',

@@ -200,7 +200,8 @@ describe('the live calls a loop makes: what they ask and how they read against t
     const frame = { call: 'c-1', seq: 4 }
     const ref = { storage: 'local', key: 'k', mediaType: 'image/png', bytes: '1', digest: 'd' }
     const errand = { id: 'd1', text: 'a map', media: [ref], seq: 5 }
-    const relay = (fields: LoopFields) => requestOf('live_relay', { call: 'c-1', ...fields })
+    const relay = (fields: Readonly<Record<string, LoopData>>) =>
+      requestOf('live_relay', { call: 'c-1', ...fields })
     const RELAYING = {
       kind: 'live',
       live: {

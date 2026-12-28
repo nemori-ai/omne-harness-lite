@@ -27,6 +27,7 @@ const UPSTREAM: Readonly<
   unreachable: '没接通：连不上模型供应商。',
   unknown: '没接通：不知道模型供应商那一头开没开成。',
 }
+const STOPPED = '没接通：通话还没开始就停下了，缘由写在对话里。'
 const NOT_NOW = '这个会话现在接不了通话。'
 
 type Said = Readonly<{ text: string; tone: NoticeTone }>
@@ -77,9 +78,12 @@ function endText(reason: Extract<Notice, { kind: 'ended' }>['reason']) {
     case 'expired':
       return { tone: 'danger', text: '没接通：这个会话没有接起通话。' } as const
     case 'not-opened':
-      return reason.cause.by === 'upstream'
-        ? ({ tone: 'danger', text: UPSTREAM[reason.cause.why ?? reason.cause.cause] } as const)
-        : ({ tone: 'caution', text: SESSION_REFUSALS[reason.cause.reason] } as const)
+      if (reason.cause.by === 'upstream')
+        return { tone: 'danger', text: UPSTREAM[reason.cause.why ?? reason.cause.cause] } as const
+      return {
+        tone: 'caution',
+        text: reason.cause.why === undefined ? SESSION_REFUSALS[reason.cause.reason] : STOPPED,
+      } as const
     case 'runtime-lost':
       return { tone: 'danger', text: '通话断了：服务端的这一头没了。' } as const
     default:

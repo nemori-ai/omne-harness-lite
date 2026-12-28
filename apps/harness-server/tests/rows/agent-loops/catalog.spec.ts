@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { LIVE_LOOP, OFFICIAL_LOOP } from '@omne-harness/agent'
+import { OFFICIAL_LOOP } from '@omne-harness/agent'
 import { definitionLoopStanding, type LoopFacts } from '@omne-harness/agent-contract'
 import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { heldLoops, oneLoop } from '../../../src/rows/agent-loops/catalog.ts'
-import { loopStandingOf, loopTarget } from '../../../src/rows/session-access/loops.ts'
+import { loopStandingOf, loopTarget, notOfCalls } from '../../../src/rows/session-access/loops.ts'
 import { definition, layersOf } from './loop-layers.ts'
 
 describe('the loop definition of one name in force for a tenant', () => {
@@ -61,6 +61,7 @@ describe('every loop definition the tenant holds', () => {
 })
 
 const GIVEN = async (): Promise<LoopFacts> => ({
+  found: [],
   definitions: { kind: 'any' },
   modelKinds: { kind: 'any' },
   workflows: { kind: 'any' },
@@ -146,47 +147,28 @@ describe('whether a session of an Agent definition may select a name', () => {
   })
 })
 
-describe('whether a session may select the official live loop (C204)', () => {
-  const calling = (references: readonly string[], allowedLoops?: readonly string[]) =>
+describe('the loop of calls (AG-64)', () => {
+  const calling = (allowedLoops?: readonly string[]) =>
     definitionLoopStanding({
-      references: references.map(name => ({ capability: { category: 'tool', name } })),
+      references: [],
       ...(allowedLoops === undefined ? {} : { allowedLoops: [...allowedLoops] }),
     })
-  const facts = (kinds: readonly string[]) => async (): Promise<LoopFacts> => ({
-    definitions: { kind: 'any' },
-    modelKinds: { kind: 'listed', kinds: kinds as never },
-    workflows: { kind: 'any' },
+
+  it('is no name a session, a dispatch or an agent can select, whatever the definition allows', async () => {
+    for (const standing of [calling(), calling(['default', 'live'])])
+      expect(await loopTarget(undefined, 'live', standing, GIVEN)).toEqual({
+        kind: 'refused',
+        reason: 'unknown-name',
+        detail: null,
+      })
   })
 
-  it('is selectable, without the layers, when the definition allows it, gives Agents and Loops, and a live model can be chosen', async () => {
-    const standing = calling(['Agents', 'Loops'], ['default', 'live'])
-    expect(await loopTarget(undefined, 'live', standing, facts(['llm', 'live']))).toEqual({
-      kind: 'selectable',
-      basis: {
-        owner: 'agent-loops',
-        record: 'live',
-        revision: LIVE_LOOP.version,
-        digest: LIVE_LOOP.version,
-      },
-    })
-  })
-
-  it('is not allowed when the scope of the definition does not list it, saying so', async () => {
-    const standing = calling(['Agents', 'Loops'], ['default'])
-    expect(await loopTarget(undefined, 'live', standing, facts(['llm', 'live']))).toEqual({
-      kind: 'refused',
-      reason: 'not-allowed',
-      detail: 'the definition does not allow the loop live',
-    })
-  })
-
-  it('does not fit when no live model can be chosen now, saying so', async () => {
-    const standing = calling(['Agents', 'Loops'])
-    expect(await loopTarget(undefined, 'live', standing, facts(['llm']))).toEqual({
-      kind: 'refused',
-      reason: 'unfit',
-      detail: 'no live model can be chosen now',
-    })
+  it('kept as the choice of a session of before, is none; the front of a call runs it', () => {
+    const at = (purpose: string, name: string) =>
+      notOfCalls({ kind: 'named', name }, { creation: { purpose } } as never)
+    expect(at('conversation', 'live')).toEqual({ kind: 'none' })
+    expect(at('call', 'live')).toEqual({ kind: 'named', name: 'live' })
+    expect(at('conversation', 'careful')).toEqual({ kind: 'named', name: 'careful' })
   })
 })
 
@@ -226,6 +208,7 @@ describe('what only the moment can say of a loop (AG-53, as the session sees it)
     const none = async (asks: unknown): Promise<LoopFacts> => {
       asked.push(asks)
       return {
+        found: [],
         definitions: { kind: 'listed', names: [] },
         modelKinds: { kind: 'listed', kinds: [] },
         workflows: { kind: 'listed', names: [] },

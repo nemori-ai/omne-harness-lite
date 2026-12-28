@@ -22,6 +22,7 @@ const cause = {
     object({
       by: is('session'),
       reason: { rule: literal('agent-unsupported', 'no-model', 'session-unusable', 'denied') },
+      why: { rule: literal('stopped-before-call'), optional: true, since: 3 },
     }),
   ],
 } as const

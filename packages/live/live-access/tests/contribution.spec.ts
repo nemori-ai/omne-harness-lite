@@ -132,6 +132,14 @@ describe('an offer', () => {
     })
   })
 
+  it('says a call its front ended before it was made was stopped before the call', async () => {
+    const w = world()
+    w.state.session = async () => ({ kind: 'refused', reason: 'front-over' })
+    expect((await w.offer(ME)).body).toMatchObject({
+      reason: { cause: { reason: 'session-unusable', why: 'stopped-before-call' } },
+    })
+  })
+
   it.each([
     ['content', { cause: 'refused', why: 'content' }],
     ['quota', { cause: 'refused', why: 'quota' }],

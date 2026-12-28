@@ -49,6 +49,14 @@ const wordsOf = (blocks: readonly Fields[]): string =>
     .join('\n')
     .trim()
 
+/** The last thing an agent said to the person, of entries the newest first. */
+export function lastWords(entries: readonly LineEntry[]): string {
+  const said = entries.filter(({ kind }) => kind === 'message.assistant')
+  return (
+    said.map(({ payload }) => wordsOf(blocksOf(fields(payload)['message']))).find(Boolean) ?? ''
+  )
+}
+
 type Step = Readonly<{ state: LineState; said: LineSaid | null }>
 const quiet = (state: LineState): Step => ({ state, said: null })
 const aside = (text: string): LineSaid | null =>

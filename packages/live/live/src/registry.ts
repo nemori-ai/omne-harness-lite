@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import {
   EMPTY_BOOK,
+  FRONT_OVER,
   decide,
   findLeg,
   followIn,
@@ -277,6 +278,18 @@ export class LegRegistry implements LiveLegs {
   holds(tenant: TenantId, session: SessionId): boolean {
     const latest = latestLeg(this.#book, { tenant, session })
     return !this.#disposed && latest !== undefined && latest.phase.state !== 'ended'
+  }
+
+  /** The front of a call ended: with nothing left to take it, an offer no call took ends now. Answers whether it did. */
+  frontOver({
+    tenant,
+    session,
+    front,
+  }: Readonly<{ tenant: TenantId; session: SessionId; front: string }>): boolean {
+    const latest = latestLeg(this.#book, { tenant, session })
+    if (latest?.front !== front || latest.phase.state !== 'ready') return false
+    void this.#apply(decide(latest, { op: 'session-refused', reason: FRONT_OVER }))
+    return true
   }
 
   /** The session can go on with nothing: a call with it has nobody to hand work to. */

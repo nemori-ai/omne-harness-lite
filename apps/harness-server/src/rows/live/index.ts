@@ -11,6 +11,7 @@ import {
   LegRegistry,
 } from '@omne-harness/live'
 import {
+  createFrontOver,
   createFrontPort,
   createIntakeSessionPort,
   createLiveLine,
@@ -196,7 +197,7 @@ export const liveRow = defineRow({
       const text = kinds.includes('session.frozen') ? tenantCodec.encode(tenant) : null
       if (text?.ok) legs.sessionLost(text.value, session)
     })
-    archiveFronts(ctx)
+    archiveFronts(ctx, createFrontOver({ over: call => legs.frontOver(call), send }))
     const endsOf = callEndsOf(ctx)
     const openings = openingsOf(ctx, locality, endsOf)
     const everywhere = crossingLegs(locality, legs)

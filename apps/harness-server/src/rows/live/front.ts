@@ -3,11 +3,12 @@ import type { Principal } from '@omne-harness/access-cordis-contract'
 import { loopLackText } from '@omne-harness/agent-contract'
 import { tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import {
-  CALL_PURPOSE,
+  callOf,
   LINE_KINDS,
   NO_LIVE_MODEL,
   type CalledSession,
   type CallEnds,
+  type createFrontOver,
   type FrontPorts,
   type LinePorts,
 } from '@omne-harness/live-adapters'
@@ -30,7 +31,7 @@ import { contextInitialization } from '../../assembly/session-context-initializa
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { contentDigest, definitionMappingsKey } from '../agent-adoptions/definition-mappings.ts'
 import { accessIdentityOfCall } from '../server-entry/identity.ts'
-import { loopTargets } from '../session-access/loops.ts'
+import { callLoopCheck } from '../session-access/loops.ts'
 import { checkedPlace } from '../session-access/place.ts'
 import { principalFacts } from '../session-access/principal-facts.ts'
 import { sessionModesInstallationKey } from '../session-ad03/modes.ts'
@@ -130,18 +131,18 @@ export function frontPortsOf(
   input: Readonly<{ system: unknown; begins: FrontPorts<Principal>['begins'] }>,
 ): FrontPorts<Principal> {
   const intake = ctx.intercept(sessionKey, { caller: 'intake' })
-  const targets = loopTargets(ctx)
+  const check = callLoopCheck(ctx)
   const { read } = lineReaderOf(ctx)
   return {
     caller: legCallerOf(ctx),
     called: calledSessionOf(ctx),
     begins: input.begins,
     async loop(asked) {
-      const check = await targets.check(asked)
-      if (check.kind !== 'refused') return check
-      const lacks = (check.detail ?? '').split('; ')
-      const model = check.reason === 'unfit' && lacks.includes(NO_LIVE_MODEL_TEXT)
-      return { kind: 'refused', reason: model ? NO_LIVE_MODEL : check.reason }
+      const fit = await check(asked)
+      if (fit.kind !== 'refused') return fit
+      const lacks = (fit.detail ?? '').split('; ')
+      const model = fit.reason === 'unfit' && lacks.includes(NO_LIVE_MODEL_TEXT)
+      return { kind: 'refused', reason: model ? NO_LIVE_MODEL : fit.reason }
     },
     async head(at) {
       const page = await read(at, null, 'backward')
@@ -221,9 +222,9 @@ export function callEndsOf(ctx: Context) {
     const front = at.session as SessionId
     const read = await readAsMaintainer(ctx, tenant, front)
     if (read === undefined) return 'unavailable'
-    const { purpose, relation } = read.work.creation
-    if (purpose !== CALL_PURPOSE || relation?.kind !== 'child') return null
-    const ends = { tenant, front, line: relation.parent }
+    const call = callOf(read.work.creation)
+    if (call === null) return null
+    const ends = { tenant, front, line: call.line }
     known.set(at.principal, ends)
     return ends
   }
@@ -232,18 +233,24 @@ export function callEndsOf(ctx: Context) {
 const ARCHIVE_AGAIN_MS = 2_000
 const ARCHIVE_TRIES = 30
 
-/** A front whose round is over is archived by the process that wrote the end of it: its call is done. */
-export function archiveFronts(ctx: Context): void {
+/** A front whose round is over is told of and archived by the process that wrote the end of it: its call is done. */
+export function archiveFronts(ctx: Context, over: ReturnType<typeof createFrontOver>): void {
+  const { read: readEntries } = lineReaderOf(ctx)
+  const said = async (at: At) => {
+    const page = await readEntries(at, null, 'backward')
+    return page === 'unavailable' ? [] : page.entries
+  }
   const maintainer = ctx.intercept(sessionKey, { caller: 'maintainer' })
   const timers = new Set<NodeJS.Timeout>()
   async function archive(at: At, tries: number): Promise<void> {
     const read = await readAsMaintainer(ctx, at.tenant, at.session)
     if (read !== undefined) {
       const { creation, lifecycle, run } = read.work
-      if (creation.purpose !== CALL_PURPOSE || lifecycle === 'archived') return
+      if (callOf(creation) === null || lifecycle === 'archived') return
       if (run.kind === 'active') return
-      const over = run.kind === 'terminal' ? run.terminal.run : 'none'
-      const operation = `sop_${contentDigest(['live-front-over', at.session, over]).replace('sha256:', '')}`
+      await over(at.tenant, creation, () => said(at))
+      const last = run.kind === 'terminal' ? run.terminal.run : 'none'
+      const operation = `sop_${contentDigest(['live-front-over', at.session, last]).replace('sha256:', '')}`
       const service = maintainer.get(sessionKey, false) as SessionService | undefined
       const answer = await service?.work
         .control({

@@ -9,13 +9,14 @@ import {
   storageKey,
   tenantDomainLookupKey,
 } from '@omne-harness/sql-contract/cordis'
+import { notOfCalls } from '../session-access/loops.ts'
 import { runOfExecution, type RunOfExecution } from '../session-adapters/run-of-execution.ts'
 
 export const SELECTION_OWNER = 'agent-loops'
 
 /** The loop the Run of the execution took when it started; the selection now while that Run kept none. */
 export const selectionOfRun = ({ snapshot, run }: RunOfExecution): SessionLoopSelection =>
-  runLoopSelection(snapshot, run)
+  notOfCalls(runLoopSelection(snapshot, run), snapshot)
 
 /** Agent's choose-a-loop port: the loop the Run of the execution started on, as its coordinator recorded it. */
 export class LoopSelectionImpl extends LoopSelectionService<unknown> {

@@ -11,6 +11,7 @@ export {
   type LegCaller,
   type LegLoopCheck,
 } from './front.ts'
+export { callOf, createFrontOver, FRONT_OVER_TEXT, type FrontOverPorts } from './front-over.ts'
 export { NO_LIVE_MODEL } from '@omne-harness/live-contract'
 export { createIntakeSessionPort, stoppedText } from './intake-input.ts'
 export * from './sources.ts'

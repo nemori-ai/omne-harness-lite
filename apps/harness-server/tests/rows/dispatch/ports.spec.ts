@@ -108,6 +108,7 @@ describe('who may ask dispatch for what on the release', () => {
 
 const NO_STANDING = async () => null
 const GIVEN = async (): Promise<LoopFacts> => ({
+  found: [],
   definitions: { kind: 'any' },
   modelKinds: { kind: 'any' },
   workflows: { kind: 'any' },
@@ -183,6 +184,7 @@ describe('whether a loop fits an Agent definition, as the dispatching session se
     const none = async (...input: unknown[]): Promise<LoopFacts> => {
       asked.push(input)
       return {
+        found: [],
         definitions: { kind: 'listed', names: [] },
         modelKinds: { kind: 'listed', kinds: [] },
         workflows: { kind: 'listed', names: [] },

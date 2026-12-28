@@ -244,9 +244,7 @@ async function openingOf<P, B extends ContentBlock>(
   if ('failure' in found) return found
   const { pin, loop, standing } = found.ok
   const needs = loopGraphNeeds(loop.graph, LOOP_DEFINITION_CATALOG)
-  const { definitions, modelKinds, workflows } = needs
-  const asks = { definitions, modelKinds, workflows }
-  const given = await deps.loops.definitions.facts({ principal, tenant, asks })
+  const given = await deps.loops.definitions.facts({ principal, tenant, asks: needs })
   if ('failure' in given) return given
   const live = await liveLoopLacks(deps.loops.definitions, { principal, tenant }, loop.graph)
   if ('failure' in live) return live

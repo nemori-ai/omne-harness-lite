@@ -230,6 +230,20 @@ describe('when the session cannot take a call, it says where it is stuck', () =>
       '没有可用的通话型号。',
     ],
     [
+      {
+        outcome: 'succeeded',
+        body: {
+          leg: 'L1',
+          state: 'ended',
+          reason: {
+            kind: 'not-opened',
+            cause: { by: 'session', reason: 'session-unusable', why: 'stopped-before-call' },
+          },
+        },
+      },
+      '没接通：通话还没开始就停下了，缘由写在对话里。',
+    ],
+    [
       { outcome: 'conflict', body: { reason: 'already-in-call' } },
       '这个会话已有一通在别的设备上。',
     ],

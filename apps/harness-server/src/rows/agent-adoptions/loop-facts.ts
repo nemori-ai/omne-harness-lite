@@ -3,6 +3,9 @@ import type { Access, LoopAsks, LoopFacts } from '@omne-harness/agent-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { ModelKind } from '@omne-harness/model-contract'
 import { modelProfilesKey } from '@omne-harness/model-cordis-contract/cordis'
+import { sourcedEntriesOf, type SourcedEntries } from '../../entry/tool-entry-sources.ts'
+import { releaseOf, type ToolRelease } from '../../entry/tool-release.ts'
+import { currentHeldTool, type CurrentHeldTool } from '../tool-host/held-current.ts'
 import { WORKFLOW_CATEGORY, usableWorkflows } from '../dispatch/workflows.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { turnOfAccess } from '../tenant-assets/turn.ts'
@@ -51,6 +54,43 @@ async function choosableOf(ctx: Context, asker: LoopFactsAsker, asked: readonly 
   return kinds
 }
 
+type FinderPorts = Readonly<{
+  release(): ToolRelease
+  sourced: Pick<SourcedEntries, 'entry'>
+  held(name: string): Promise<CurrentHeldTool>
+}>
+
+/** Of the tools asked, those `Tools` finds for this asker now: of the release, listed by a source, or held by the tenant; undefined while that cannot be read. */
+export async function toolsFound(
+  { release: releaseNow, sourced, held }: FinderPorts,
+  access: Access<unknown>,
+  asked: readonly string[],
+): Promise<readonly string[] | undefined> {
+  const release = releaseNow()
+  if (release.kind !== 'trusted') return undefined
+  const official = new Set(release.manifest.entries.map(({ asset }) => asset.name))
+  const found: string[] = []
+  for (const name of asked) {
+    const known = official.has(name) || sourced.entry(access, name) !== undefined
+    const tenants = known ? null : await held(name)
+    if (tenants?.kind === 'unavailable') return undefined
+    if (known || tenants?.kind === 'held') found.push(name)
+  }
+  return found
+}
+
+async function foundOf(ctx: Context, asker: LoopFactsAsker, asked: readonly string[]) {
+  if (asked.length === 0) return []
+  const { principal, tenant, turn = null } = asker
+  const access = { principal, tenant }
+  const ports = {
+    release: () => releaseOf(ctx),
+    sourced: sourcedEntriesOf(ctx),
+    held: (name: string) => currentHeldTool(ctx, access, name, turn),
+  }
+  return toolsFound(ports, access, asked)
+}
+
 async function runnableOf(ctx: Context, tenant: TenantId, asked: readonly string[]) {
   if (asked.length === 0) return []
   const layers = await askerLayersOf(ctx, WORKFLOW_CATEGORY)({ tenant })
@@ -69,7 +109,10 @@ export async function loopFactsOf(
   if (kinds === undefined) return undefined
   const runnable = await runnableOf(ctx, asker.tenant, asks.workflows)
   if (runnable === undefined) return undefined
+  const found = await foundOf(ctx, asker, asks.tools)
+  if (found === undefined) return undefined
   return {
+    found,
     definitions: { kind: 'listed', names },
     modelKinds: { kind: 'listed', kinds },
     workflows: { kind: 'listed', names: runnable },

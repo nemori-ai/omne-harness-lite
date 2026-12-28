@@ -2,7 +2,7 @@
   "digests": {
     "1": "sha256:bdd6d873985df65c48ffdf3d80a1ba3accaedb4858afd96d689f793dd6683b7e",
     "2": "sha256:697de1c238cbdcb8484ac14063dcd7d65e9ed6767c34d46893f095bdc87ad320",
-    "3": "sha256:6a9effdd74827b1006f4c2f932ed5368948b26a89f2307719497ffee70606ede"
+    "3": "sha256:836ed6b22b29a562e996d4d778c2abf9503202a75e2df9792ba22ce62bb20ba3"
   },
   "major": 1,
   "name": "live",
@@ -10,7 +10,9 @@
   "rules": {
     "observations": {
       "leg": {
-        "ends": ["ended"],
+        "ends": [
+          "ended"
+        ],
         "frame": {
           "kind": "one-of",
           "rules": [
@@ -19,7 +21,9 @@
                 "kind": {
                   "rule": {
                     "kind": "literal",
-                    "values": ["changed"]
+                    "values": [
+                      "changed"
+                    ]
                   }
                 },
                 "view": {
@@ -36,7 +40,11 @@
                           "state": {
                             "rule": {
                               "kind": "literal",
-                              "values": ["ready", "taken", "connected"]
+                              "values": [
+                                "ready",
+                                "taken",
+                                "connected"
+                              ]
                             }
                           }
                         },
@@ -58,7 +66,11 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["left", "expired", "runtime-lost"]
+                                        "values": [
+                                          "left",
+                                          "expired",
+                                          "runtime-lost"
+                                        ]
                                       }
                                     }
                                   },
@@ -75,13 +87,19 @@
                                               "by": {
                                                 "rule": {
                                                   "kind": "literal",
-                                                  "values": ["upstream"]
+                                                  "values": [
+                                                    "upstream"
+                                                  ]
                                                 }
                                               },
                                               "cause": {
                                                 "rule": {
                                                   "kind": "literal",
-                                                  "values": ["refused", "unreachable", "unknown"]
+                                                  "values": [
+                                                    "refused",
+                                                    "unreachable",
+                                                    "unknown"
+                                                  ]
                                                 }
                                               },
                                               "why": {
@@ -107,7 +125,9 @@
                                               "by": {
                                                 "rule": {
                                                   "kind": "literal",
-                                                  "values": ["session"]
+                                                  "values": [
+                                                    "session"
+                                                  ]
                                                 }
                                               },
                                               "reason": {
@@ -120,6 +140,16 @@
                                                     "denied"
                                                   ]
                                                 }
+                                              },
+                                              "why": {
+                                                "optional": true,
+                                                "rule": {
+                                                  "kind": "literal",
+                                                  "values": [
+                                                    "stopped-before-call"
+                                                  ]
+                                                },
+                                                "since": 3
                                               }
                                             },
                                             "kind": "object"
@@ -130,7 +160,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["not-opened"]
+                                        "values": [
+                                          "not-opened"
+                                        ]
                                       }
                                     }
                                   },
@@ -141,7 +173,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["call-closed"]
+                                        "values": [
+                                          "call-closed"
+                                        ]
                                       }
                                     },
                                     "outcome": {
@@ -162,7 +196,9 @@
                                     "kind": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["superseded"]
+                                        "values": [
+                                          "superseded"
+                                        ]
                                       }
                                     }
                                   },
@@ -174,7 +210,9 @@
                           "state": {
                             "rule": {
                               "kind": "literal",
-                              "values": ["ended"]
+                              "values": [
+                                "ended"
+                              ]
                             }
                           }
                         },
@@ -196,7 +234,9 @@
                 "kind": {
                   "rule": {
                     "kind": "literal",
-                    "values": ["answer"]
+                    "values": [
+                      "answer"
+                    ]
                   }
                 }
               },
@@ -274,7 +314,11 @@
                   "state": {
                     "rule": {
                       "kind": "literal",
-                      "values": ["ready", "taken", "connected"]
+                      "values": [
+                        "ready",
+                        "taken",
+                        "connected"
+                      ]
                     }
                   }
                 },
@@ -296,7 +340,11 @@
                             "kind": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["left", "expired", "runtime-lost"]
+                                "values": [
+                                  "left",
+                                  "expired",
+                                  "runtime-lost"
+                                ]
                               }
                             }
                           },
@@ -313,13 +361,19 @@
                                       "by": {
                                         "rule": {
                                           "kind": "literal",
-                                          "values": ["upstream"]
+                                          "values": [
+                                            "upstream"
+                                          ]
                                         }
                                       },
                                       "cause": {
                                         "rule": {
                                           "kind": "literal",
-                                          "values": ["refused", "unreachable", "unknown"]
+                                          "values": [
+                                            "refused",
+                                            "unreachable",
+                                            "unknown"
+                                          ]
                                         }
                                       },
                                       "why": {
@@ -345,7 +399,9 @@
                                       "by": {
                                         "rule": {
                                           "kind": "literal",
-                                          "values": ["session"]
+                                          "values": [
+                                            "session"
+                                          ]
                                         }
                                       },
                                       "reason": {
@@ -358,6 +414,16 @@
                                             "denied"
                                           ]
                                         }
+                                      },
+                                      "why": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "stopped-before-call"
+                                          ]
+                                        },
+                                        "since": 3
                                       }
                                     },
                                     "kind": "object"
@@ -368,7 +434,9 @@
                             "kind": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["not-opened"]
+                                "values": [
+                                  "not-opened"
+                                ]
                               }
                             }
                           },
@@ -379,7 +447,9 @@
                             "kind": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["call-closed"]
+                                "values": [
+                                  "call-closed"
+                                ]
                               }
                             },
                             "outcome": {
@@ -400,7 +470,9 @@
                             "kind": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["superseded"]
+                                "values": [
+                                  "superseded"
+                                ]
                               }
                             }
                           },
@@ -412,7 +484,9 @@
                   "state": {
                     "rule": {
                       "kind": "literal",
-                      "values": ["ended"]
+                      "values": [
+                        "ended"
+                      ]
                     }
                   }
                 },
@@ -470,7 +544,11 @@
               "reason": {
                 "rule": {
                   "kind": "literal",
-                  "values": ["already-in-call", "connecting", "in-call"]
+                  "values": [
+                    "already-in-call",
+                    "connecting",
+                    "in-call"
+                  ]
                 }
               }
             },
@@ -491,7 +569,11 @@
                   "state": {
                     "rule": {
                       "kind": "literal",
-                      "values": ["ready", "taken", "connected"]
+                      "values": [
+                        "ready",
+                        "taken",
+                        "connected"
+                      ]
                     }
                   }
                 },
@@ -513,7 +595,11 @@
                             "kind": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["left", "expired", "runtime-lost"]
+                                "values": [
+                                  "left",
+                                  "expired",
+                                  "runtime-lost"
+                                ]
                               }
                             }
                           },
@@ -530,13 +616,19 @@
                                       "by": {
                                         "rule": {
                                           "kind": "literal",
-                                          "values": ["upstream"]
+                                          "values": [
+                                            "upstream"
+                                          ]
                                         }
                                       },
                                       "cause": {
                                         "rule": {
                                           "kind": "literal",
-                                          "values": ["refused", "unreachable", "unknown"]
+                                          "values": [
+                                            "refused",
+                                            "unreachable",
+                                            "unknown"
+                                          ]
                                         }
                                       },
                                       "why": {
@@ -562,7 +654,9 @@
                                       "by": {
                                         "rule": {
                                           "kind": "literal",
-                                          "values": ["session"]
+                                          "values": [
+                                            "session"
+                                          ]
                                         }
                                       },
                                       "reason": {
@@ -575,6 +669,16 @@
                                             "denied"
                                           ]
                                         }
+                                      },
+                                      "why": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "stopped-before-call"
+                                          ]
+                                        },
+                                        "since": 3
                                       }
                                     },
                                     "kind": "object"
@@ -585,7 +689,9 @@
                             "kind": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["not-opened"]
+                                "values": [
+                                  "not-opened"
+                                ]
                               }
                             }
                           },
@@ -596,7 +702,9 @@
                             "kind": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["call-closed"]
+                                "values": [
+                                  "call-closed"
+                                ]
                               }
                             },
                             "outcome": {
@@ -617,7 +725,9 @@
                             "kind": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["superseded"]
+                                "values": [
+                                  "superseded"
+                                ]
                               }
                             }
                           },
@@ -629,7 +739,9 @@
                   "state": {
                     "rule": {
                       "kind": "literal",
-                      "values": ["ended"]
+                      "values": [
+                        "ended"
+                      ]
                     }
                   }
                 },
@@ -686,7 +798,11 @@
                   "state": {
                     "rule": {
                       "kind": "literal",
-                      "values": ["ready", "taken", "connected"]
+                      "values": [
+                        "ready",
+                        "taken",
+                        "connected"
+                      ]
                     }
                   }
                 },
@@ -708,7 +824,11 @@
                             "kind": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["left", "expired", "runtime-lost"]
+                                "values": [
+                                  "left",
+                                  "expired",
+                                  "runtime-lost"
+                                ]
                               }
                             }
                           },
@@ -725,13 +845,19 @@
                                       "by": {
                                         "rule": {
                                           "kind": "literal",
-                                          "values": ["upstream"]
+                                          "values": [
+                                            "upstream"
+                                          ]
                                         }
                                       },
                                       "cause": {
                                         "rule": {
                                           "kind": "literal",
-                                          "values": ["refused", "unreachable", "unknown"]
+                                          "values": [
+                                            "refused",
+                                            "unreachable",
+                                            "unknown"
+                                          ]
                                         }
                                       },
                                       "why": {
@@ -757,7 +883,9 @@
                                       "by": {
                                         "rule": {
                                           "kind": "literal",
-                                          "values": ["session"]
+                                          "values": [
+                                            "session"
+                                          ]
                                         }
                                       },
                                       "reason": {
@@ -770,6 +898,16 @@
                                             "denied"
                                           ]
                                         }
+                                      },
+                                      "why": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "stopped-before-call"
+                                          ]
+                                        },
+                                        "since": 3
                                       }
                                     },
                                     "kind": "object"
@@ -780,7 +918,9 @@
                             "kind": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["not-opened"]
+                                "values": [
+                                  "not-opened"
+                                ]
                               }
                             }
                           },
@@ -791,7 +931,9 @@
                             "kind": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["call-closed"]
+                                "values": [
+                                  "call-closed"
+                                ]
                               }
                             },
                             "outcome": {
@@ -812,7 +954,9 @@
                             "kind": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["superseded"]
+                                "values": [
+                                  "superseded"
+                                ]
                               }
                             }
                           },
@@ -824,7 +968,9 @@
                   "state": {
                     "rule": {
                       "kind": "literal",
-                      "values": ["ended"]
+                      "values": [
+                        "ended"
+                      ]
                     }
                   }
                 },
@@ -895,7 +1041,9 @@
                           "conflict": {
                             "rule": {
                               "kind": "literal",
-                              "values": [true]
+                              "values": [
+                                true
+                              ]
                             }
                           },
                           "source": {
@@ -993,7 +1141,9 @@
                   "conflict": {
                     "rule": {
                       "kind": "literal",
-                      "values": [true]
+                      "values": [
+                        true
+                      ]
                     }
                   },
                   "source": {

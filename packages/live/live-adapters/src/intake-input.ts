@@ -2,7 +2,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import type { IntakeDelivery, IntakeSessionPort, LegRef } from '@omne-harness/live-contract'
 import type { InputSourceName, SessionId, WorkPort } from '@omne-harness/session-contract'
 import { frontOf } from './front.ts'
-import { LIVE_INTAKE, LIVE_INTAKE_NOTE } from './sources.ts'
+import { LIVE_INTAKE, LIVE_NOTE } from './sources.ts'
 import { BOTH, PEOPLE, systemInput, type SystemWords } from './system-input.ts'
 
 export const stoppedText = (source: string, reason: string): string =>
@@ -52,7 +52,7 @@ export function createIntakeSessionPort(send: WorkPort['send']): IntakeSessionPo
         seen: PEOPLE,
         said: { source, stopped: reason },
       }
-      return give(leg, () => leg.session as SessionId, LIVE_INTAKE_NOTE, request, words)
+      return give(leg, () => leg.session as SessionId, LIVE_NOTE, request, words)
     },
   }
 }

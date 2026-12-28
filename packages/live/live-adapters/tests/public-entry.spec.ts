@@ -7,6 +7,7 @@ it('the root entry exports the handshake, the front of a call, what the two side
   expect(Object.keys(rootEntry as Record<string, unknown>).sort()).toEqual([
     'CALL_NOTE',
     'CALL_PURPOSE',
+    'FRONT_OVER_TEXT',
     'LEG_INPUT_TEXT',
     'LINE_AGAIN_MS',
     'LINE_KINDS',
@@ -15,12 +16,14 @@ it('the root entry exports the handshake, the front of a call, what the two side
     'LIVE_ERRAND',
     'LIVE_HEARD',
     'LIVE_INTAKE',
-    'LIVE_INTAKE_NOTE',
     'LIVE_LEG',
     'LIVE_LINE',
     'LIVE_LOOP',
+    'LIVE_NOTE',
     'LineFollower',
     'NO_LIVE_MODEL',
+    'callOf',
+    'createFrontOver',
     'createFrontPort',
     'createIntakeSessionPort',
     'createLegHandshake',
@@ -44,7 +47,7 @@ it('every source of Live is sent by its component alone; what is said rides unle
     ['live.errand', 'always', false],
     ['live.line', 'always', false],
     ['live.intake', 'always', false],
-    ['live.intake-note', 'never', false],
+    ['live.note', 'never', false],
   ])
   expect(sources.map(({ name, accepts }) => [name, accepts])).toEqual(
     sources.map(({ name }) => [

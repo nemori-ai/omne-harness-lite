@@ -70,6 +70,11 @@ async function called(tree: ReleaseTree, session: string, made: () => readonly {
     () => lastView(seen),
     view => view?.state === 'connected',
   )
+  await within(
+    'the start of the call in the log of the session',
+    async () => routedIn(await historyOf(tree, session), 'live.heard'),
+    all => all.filter(({ frame }) => frame?.kind === 'started').length > already,
+  )
   return { seen, upstreamId: made()[already]!.id }
 }
 

@@ -15,6 +15,10 @@ const ENDS = [
   { kind: 'not-opened', cause: { by: 'upstream', cause: 'unknown' } },
   { kind: 'not-opened', cause: { by: 'session', reason: 'agent-unsupported' } },
   { kind: 'not-opened', cause: { by: 'session', reason: 'no-model' } },
+  {
+    kind: 'not-opened',
+    cause: { by: 'session', reason: 'session-unusable', why: 'stopped-before-call' },
+  },
   { kind: 'not-opened', cause: { by: 'session', reason: 'session-unusable' } },
   { kind: 'not-opened', cause: { by: 'session', reason: 'denied' } },
   { kind: 'call-closed', outcome: 'completed' },

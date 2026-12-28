@@ -11,6 +11,8 @@ export type LegRef = Readonly<{ tenant: TenantId; session: SessionId; leg: strin
 
 /** The reason a session refusal carries when the only thing missing is a live model that can be chosen now. */
 export const NO_LIVE_MODEL = 'no-live-model'
+/** The reason of a call whose front ended before any call took the offer: what the front said of it is in the session. */
+export const FRONT_OVER = 'front-over'
 
 export type LegState = 'ready' | 'taken' | 'connected' | 'ended'
 

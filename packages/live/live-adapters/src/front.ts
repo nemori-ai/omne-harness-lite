@@ -52,7 +52,7 @@ export type FrontPorts<P> = Readonly<{
   caller(tenant: string, login: string): Promise<LegCaller<P> | 'denied' | 'unavailable'>
   called(access: SessionAccess<P>): Promise<CalledSession>
   loop(
-    input: Readonly<{ principal: P; tenant: TenantId; name: string; definition: Adoption }>,
+    input: Readonly<{ principal: P; tenant: TenantId; definition: Adoption }>,
   ): Promise<LegLoopCheck>
   /** The last entry of the session that the call is to be told of; null for none. */
   head(
@@ -102,7 +102,7 @@ export function createFrontPort<P>(ports: FrontPorts<P>): FrontPort {
     if (called.kind === 'refused') return refused(called.reason)
     if (!called.attended) return refused('not-allowed')
     const { definition } = called
-    const loop = await ports.loop({ principal, tenant, name: LIVE_LOOP, definition })
+    const loop = await ports.loop({ principal, tenant, definition })
     if (loop.kind === 'unavailable') return AGAIN
     if (loop.kind === 'refused') return refused(loop.reason)
     const head = await ports.head({ tenant, session: parent })

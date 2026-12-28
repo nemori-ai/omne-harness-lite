@@ -6,7 +6,7 @@ export const LIVE_HEARD = inputSourceName('live.heard')
 export const LIVE_ERRAND = inputSourceName('live.errand')
 export const LIVE_LINE = inputSourceName('live.line')
 export const LIVE_INTAKE = inputSourceName('live.intake')
-export const LIVE_INTAKE_NOTE = inputSourceName('live.intake-note')
+export const LIVE_NOTE = inputSourceName('live.note')
 
 /** What may name originals goes through the processors before intake, which hold them for the session it goes to. */
 export function liveSources(component: string): readonly InputSourceDeclaration[] {
@@ -23,6 +23,6 @@ export function liveSources(component: string): readonly InputSourceDeclaration[
       accepts: screened,
       wake: 'always',
     },
-    { name: LIVE_INTAKE_NOTE, label: 'Call input source stopped', accepts, wake: 'never' },
+    { name: LIVE_NOTE, label: 'Call note', accepts, wake: 'never' },
   ]
 }

@@ -315,6 +315,37 @@ describe('the front of a call', () => {
   })
 })
 
+describe('a leg whose front is over', () => {
+  const at = { tenant: asked.tenant, session: asked.session }
+  const state = async (legs: LegRegistry) => {
+    const known = await legs.recognize(asked)
+    return known.kind === 'leg' ? known.view : known
+  }
+
+  it('ends at once while no call took its offer, and only for the front it has', async () => {
+    const { legs } = world()
+    const leg = await open(legs)
+    expect(legs.frontOver({ ...at, front: 'another' })).toBe(false)
+    expect(await state(legs)).toEqual({ leg, state: 'ready' })
+    expect(legs.frontOver({ ...at, front: leg.leg })).toBe(true)
+    const reason = { kind: 'not-opened', cause: { by: 'session', reason: 'front-over' } }
+    expect(await state(legs)).toEqual({ leg, state: 'ended', reason })
+    expect(legs.frontOver({ ...at, front: leg.leg })).toBe(false)
+  })
+
+  it('goes on with the call that took it: the end of that call ends it', async () => {
+    const { legs } = world()
+    const leg = await open(legs)
+    await legs.take({ tenant: asked.tenant, leg, call: 'c1' })
+    expect(legs.frontOver({ ...at, front: leg.leg })).toBe(false)
+    expect(await state(legs)).toEqual({ leg, state: 'taken' })
+  })
+
+  it('has nothing to end where no call was asked for', () => {
+    expect(world().legs.frontOver({ ...at, front: 'f' })).toBe(false)
+  })
+})
+
 describe('a leg whose front did not open yet', () => {
   const twiceAgain = () => {
     const calls: number[] = []
