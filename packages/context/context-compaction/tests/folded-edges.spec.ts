@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { judgeMessage, type Message } from '@omne-harness/message'
+import { DEFAULT_COMPACTION_CONFIGURATION } from '../src/default-configuration.ts'
 import { foldEntriesOf, supersededOf, type FoldEntry } from '../src/folded-entries.ts'
 import { extractToolOutcomeMicro } from '../src/folded-receipts.ts'
 import { collectSpine } from '../src/folded-spine.ts'
@@ -162,7 +163,9 @@ describe('collectSpine receipts', () => {
       ),
     ]
     const { input, summarized, ordinals } = spineOf(entries)
-    const items = atOnce(collectSpine(input, new Map(), summarized, ordinals, 1))
+    const items = atOnce(
+      collectSpine(input, new Map(), summarized, ordinals, 1, DEFAULT_COMPACTION_CONFIGURATION),
+    )
     expect(items.map(item => item.line)).toEqual(['[e1 ACT]: bash(ls)'])
   })
 
@@ -182,7 +185,9 @@ describe('collectSpine receipts', () => {
       ),
     ]
     const { input, summarized, ordinals } = spineOf(entries)
-    const items = atOnce(collectSpine(input, new Map(), summarized, ordinals, 1))
+    const items = atOnce(
+      collectSpine(input, new Map(), summarized, ordinals, 1, DEFAULT_COMPACTION_CONFIGURATION),
+    )
     expect(items.map(item => item.line).join('\n')).toContain(
       'Browser(read)->ok [https://shop.test/page]',
     )
@@ -199,7 +204,9 @@ describe('collectSpine receipts', () => {
       entry('ref_x_06', 3, toolMessage('c1', 'second result')),
     ]
     const { input, summarized, ordinals } = spineOf(entries)
-    const items = atOnce(collectSpine(input, new Map(), summarized, ordinals, 1))
+    const items = atOnce(
+      collectSpine(input, new Map(), summarized, ordinals, 1, DEFAULT_COMPACTION_CONFIGURATION),
+    )
     const line = items.map(item => item.line).join('\n')
     expect(line).toContain('bash(echo)->ok (first result)')
     expect(line).not.toContain('second result')
@@ -221,7 +228,9 @@ describe('collectSpine receipts', () => {
       entry('ref_x_10', 4, toolGroupMessage('c2', 'new result', 'g1')),
     ]
     const { input, summarized, ordinals } = spineOf(entries)
-    const items = atOnce(collectSpine(input, new Map(), summarized, ordinals, 1))
+    const items = atOnce(
+      collectSpine(input, new Map(), summarized, ordinals, 1, DEFAULT_COMPACTION_CONFIGURATION),
+    )
     const line = items.find(item => item.line.startsWith('[e3 ACT FirstTool superseded-by=e4'))
     expect(line?.kind).toBe('receipt')
     expect(line?.tokens).toBe(estimateTokens(line?.line ?? '') + 1)

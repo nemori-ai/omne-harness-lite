@@ -457,7 +457,8 @@ describe('state-folded-wz default executor', () => {
     expect(due.kind).toBe('handoff-advised')
     expect(await walked(2000, 60, spent)).toEqual({ kind: 'handoffs-spent' })
     expect((await walked(0, 60, spent)).kind).toBe('completed')
-    expect((await walked(2000, 60, { ...spent, barriers: true })).kind).toBe('completed')
+    // Whether anything is awaited is told by the history that says they are spent.
+    expect(await walked(2000, 60, { ...spent, barriers: true })).toEqual({ kind: 'handoffs-spent' })
   })
 
   it('writes the baton again, shorter, when the meter counts more than the writer thought', async () => {

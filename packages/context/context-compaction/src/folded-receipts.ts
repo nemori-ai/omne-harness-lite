@@ -1,3 +1,7 @@
+import {
+  DEFAULT_COMPACTION_CONFIGURATION,
+  type StateFoldedWzConfiguration,
+} from './default-configuration.ts'
 import type { FoldEntry } from './folded-entries.ts'
 
 export type FoldCall = FoldEntry['calls'][number]
@@ -34,7 +38,7 @@ export const READ_ONLY_TOOLS = new Set([
 ])
 /** What these bring back is what a person answered: no later call brings it back. */
 export const ANSWERED_TOOLS = new Set(['ask'])
-const MILESTONE_SIGNAL_WORDS = [
+export const MILESTONE_WORDS = [
   'root cause',
   'decided',
   'fixed',
@@ -68,20 +72,23 @@ export function matches(pattern: RegExp, text: string): string[] {
   return [...text.matchAll(fresh)].map(item => item[0])
 }
 
-const TARGET_CHARS = 72
-
-function compactTargetText(value: string): string {
+function compactTargetText(value: string, most: number): string {
   const text = value.trim().split(/\s+/u).join(' ')
   if (/^[\w@.~-]*(?:\/[\w@.~-]+)+$/u.test(text)) {
     const parts = text.split('/')
     return parts.length > 3 ? parts.slice(-3).join('/') : text
   }
   const points = Array.from(text)
-  return points.length > TARGET_CHARS ? `${points.slice(0, TARGET_CHARS - 3).join('')}...` : text
+  return points.length > most ? `${points.slice(0, most - 3).join('')}...` : text
 }
 
-export function callText({ said }: FoldCall): string {
-  return said.target === null ? said.tool : `${said.tool}(${compactTargetText(said.target)})`
+export function callText(
+  { said }: FoldCall,
+  { receiptTargetChars }: StateFoldedWzConfiguration,
+): string {
+  return said.target === null
+    ? said.tool
+    : `${said.tool}(${compactTargetText(said.target, receiptTargetChars)})`
 }
 
 function nonEmptyLines(text: string): string[] {
@@ -91,8 +98,8 @@ function nonEmptyLines(text: string): string[] {
     .filter(line => line.length > 0)
 }
 
-function exitOf(toolText: string): string | null {
-  const parts = [toolText.slice(0, 600), toolText.slice(-600)]
+function exitOf(toolText: string, looked: number): string | null {
+  const parts = [toolText.slice(0, looked), toolText.slice(-looked)]
   for (const part of parts) {
     const exit = RECEIPT_EXIT_RE.exec(part) ?? RECEIPT_SIGNAL_RE.exec(part)
     if (exit !== null) return `exit=${exit[1] ?? ''}`
@@ -100,66 +107,69 @@ function exitOf(toolText: string): string | null {
   return null
 }
 
-function outcomeStatus(toolText: string, outcome: FoldEntry['outcome']): string {
+function outcomeStatus(
+  toolText: string,
+  outcome: FoldEntry['outcome'],
+  { receiptExitChars }: StateFoldedWzConfiguration,
+): string {
   if (outcome !== undefined && outcome !== 'failed') return OUTCOMES[outcome]
   const failed = outcome === 'failed'
-  const exit = exitOf(toolText)
+  const exit = exitOf(toolText, receiptExitChars)
   if (exit !== null && !(failed && exit === 'exit=0')) return exit
   return failed || REFUSED_RE.test(toolText) ? 'err' : 'ok'
 }
 
 export function wentWell(
   result: Readonly<{ text: string; outcome?: FoldEntry['outcome'] }>,
+  by: StateFoldedWzConfiguration,
 ): boolean {
-  return /^(?:ok|exit=0)$/u.test(outcomeStatus(result.text, result.outcome))
+  return /^(?:ok|exit=0)$/u.test(outcomeStatus(result.text, result.outcome, by))
 }
 
 function quantSegmentsOf(lines: readonly string[]): string[] {
   return [lines[0] ?? '', lines.at(-1) ?? '', lines.length >= 2 ? (lines.at(-2) ?? '') : '']
 }
 
-function addSegmentQuants(quants: string[], segment: string): boolean {
+function addSegmentQuants(quants: string[], segment: string, most: number): boolean {
   for (const fact of matches(QUANT_FACT_RE, segment)) {
     if (quants.includes(fact)) continue
     quants.push(fact)
-    if (quants.length >= 3) return true
+    if (quants.length >= most) return true
   }
   return false
 }
 
-function collectQuants(lines: readonly string[]): string[] {
+function collectQuants(lines: readonly string[], most: number): string[] {
   const quants: string[] = []
   for (const segment of quantSegmentsOf(lines)) {
-    if (addSegmentQuants(quants, segment)) return quants
+    if (addSegmentQuants(quants, segment, most)) return quants
   }
   return quants
 }
 
-function collectErrors(toolText: string): string[] {
+const endsOf = (text: string, chars: number): string =>
+  `${text.slice(0, chars)} ${text.slice(-chars)}`
+
+function collectErrors(toolText: string, by: StateFoldedWzConfiguration): string[] {
   const errs: string[] = []
-  for (const candidate of matches(
-    RECEIPT_ERR_CODE_RE,
-    `${toolText.slice(0, 800)} ${toolText.slice(-800)}`,
-  )) {
+  for (const candidate of matches(RECEIPT_ERR_CODE_RE, endsOf(toolText, by.receiptScanChars))) {
     if (candidate !== 'ok' && candidate !== 'PASS' && !errs.includes(candidate))
       errs.push(candidate)
-    if (errs.length >= 2) return errs
+    if (errs.length >= by.receiptErrors) return errs
   }
   return errs
 }
 
 const URL_ANCHOR_RE = /https?:\/\/[^\s"'<>`)\]}]+/gu
-const URL_ANCHOR_CHARS = 120
 
-function collectUrls(toolText: string): string[] {
+function collectUrls(toolText: string, by: StateFoldedWzConfiguration): string[] {
   const urls: string[] = []
-  const span = `${toolText.slice(0, 800)} ${toolText.slice(-800)}`
-  for (const found of matches(URL_ANCHOR_RE, span)) {
+  for (const found of matches(URL_ANCHOR_RE, endsOf(toolText, by.receiptScanChars))) {
     const points = Array.from(found)
     const url =
-      points.length <= URL_ANCHOR_CHARS ? found : points.slice(0, URL_ANCHOR_CHARS).join('')
+      points.length <= by.receiptUrlChars ? found : points.slice(0, by.receiptUrlChars).join('')
     if (!urls.includes(url)) urls.push(url)
-    if (urls.length >= 2) return urls
+    if (urls.length >= by.receiptUrls) return urls
   }
   return urls
 }
@@ -167,31 +177,36 @@ function collectUrls(toolText: string): string[] {
 export function extractToolOutcomeMicro(
   toolText: string,
   options: Readonly<{ urlAnchors?: boolean; outcome?: FoldEntry['outcome'] }> = {},
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
 ): string {
-  const status = outcomeStatus(toolText, options.outcome)
+  const status = outcomeStatus(toolText, options.outcome, by)
   const lines = nonEmptyLines(toolText)
   if (lines.length === 0) return status === 'ok' ? 'empty' : status
-  const quants = collectQuants(lines)
-  const errs = collectErrors(toolText)
-  const urls = options.urlAnchors === true ? collectUrls(toolText) : []
-  const extras = [...urls, ...errs, ...quants].slice(0, 3)
+  const quants = collectQuants(lines, by.receiptFacts)
+  const errs = collectErrors(toolText, by)
+  const urls = options.urlAnchors === true ? collectUrls(toolText, by) : []
+  const extras = [...urls, ...errs, ...quants].slice(0, by.receiptDetails)
   if (extras.length > 0) return `${status} [${extras.join(', ')}]`
   // A tool says why it refused first and how it is used after; a command says how it went at its end.
-  const line = ((status === 'err' ? lines[0] : lines.at(-1)) ?? '').slice(0, 54)
+  const line = ((status === 'err' ? lines[0] : lines.at(-1)) ?? '').slice(0, by.receiptLineChars)
   // The last of several lines is named for what it is: bare, the end of a list reads as what was found or chosen.
   return status === 'err' || lines.length === 1
     ? `${status} (${line})`
     : `${status}, last line printed: "${line}"`
 }
 
-export function scoreAssistantSignal(text: string, hasMutatingCall: boolean): number {
+export function scoreAssistantSignal(
+  text: string,
+  hasMutatingCall: boolean,
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
+): number {
   let score = 1
-  if (hasMutatingCall) score += 0.55
-  const hits = matches(QUANT_FACT_RE, text.slice(0, 2400)).length
-  score += Math.min(1.8, hits * 0.35)
+  if (hasMutatingCall) score += by.signalCall
+  const hits = matches(QUANT_FACT_RE, text.slice(0, by.signalFactChars)).length
+  score += Math.min(by.signalFactsMost, hits * by.signalFact)
   const low = text.toLowerCase()
-  if (MILESTONE_SIGNAL_WORDS.some(word => low.includes(word))) score += 1.15
-  if (text.includes('=') || text.includes('`')) score += 0.35
+  if (MILESTONE_WORDS.some(word => low.includes(word))) score += by.signalMilestone
+  if (text.includes('=') || text.includes('`')) score += by.signalStructured
   return Math.round(score * 1000) / 1000
 }
 

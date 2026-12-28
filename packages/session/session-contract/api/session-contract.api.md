@@ -465,6 +465,7 @@
 - `compactionAfterTerminal` · `compaction-request.d.ts`
 - `compactionCallChangeOf` · `work-entry-state.d.ts`
 - `compactionContextForView` · `model-view.d.ts`
+- `compactionInputId` · `compaction-input.d.ts`
 - `consumptionIdOf` · `decide-results.d.ts`
 - `contextScopeOf` · `context-scopes.d.ts`
 - `contextScopesOf` · `context-scopes.d.ts`
@@ -501,6 +502,7 @@
 - `handsOff` · `segment.d.ts`
 - `heardPlaceOf` · `others-changes.d.ts`
 - `heldBack` · `intake.d.ts`
+- `holdsTheRequest` · `compaction-input.d.ts`
 - `inBackground` · `call-settlement.d.ts`
 - `inSegment` · `segment.d.ts`
 - `incompleteAuthorization` · `authorizations.d.ts`
@@ -1364,12 +1366,15 @@ export declare function projectCompactionCommit(state: CompactionCommitState, ex
 
 ```ts
 import type { InputId, SessionId, SessionOperationId } from './identity.ts';
+import type { WorkSnapshot } from './values.ts';
 export declare const compactionRequestOf: (session: SessionId, request: SessionOperationId) => {
     kind: string;
     session: SessionId;
     request: SessionOperationId;
 };
 export declare const compactionInputId: (session: SessionId, request: SessionOperationId) => InputId;
+export declare const holdsTheRequest: (snapshot: Pick<WorkSnapshot, 'session' | 'compactionRequest' | 'pending' | 'taken'>) => boolean;
+export declare const endsWithTheRequestHeld: (snapshot: Pick<WorkSnapshot, 'run' | 'session' | 'compactionRequest' | 'handed'>) => boolean;
 ```
 
 ## 声明文件 `compaction-request.d.ts`
@@ -3327,6 +3332,7 @@ export { requiredWorkEntries, compactionCallChangeOf } from './work-entry-state.
 export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, HandoffBaton, CompactionEnded, CarriedPermission, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, AttachedWorkspace, SelectedDrb, FreedMark, WorkspaceChanger, WorkspaceAttachment, } from './values.ts';
 export type { AdmittedMessage, DeliveredInputs, CommitReceipt, InputWithdrawal, CompactionContextRead, Completion, EntryClass, ExternalCompletion, HistoryEntry, HistoryPage, ModelViewBasis, ForkPointRead, ModelViewRead, ModelViewRow, OperationResolution, PendingReason, ProducerFact, ReleasedScope, Reply, ResidentReference, SessionDirectory, SessionFaces, SessionFailure, SessionHistory, ArchivedBy, SessionListFilter, SessionListItem, SessionListPage, SessionListRelation, UnarchivedLifecycle, SessionManagement, SessionReconciliation, SessionWork, StartAdoption, NotedStart, ReloadOutcome, PausedRunOutcome, CompactionRequestOutcome, StartedRun, } from './faces.ts';
 export { compactionAfterTerminal, judgeCompactionRequest, type CompactionRequestAnswer, type CompactionRequestQuestion, mayHandOff, } from './compaction-request.ts';
+export { compactionInputId, holdsTheRequest } from './compaction-input.ts';
 export { INGRESS_FAMILIES, deriveDriveOperation, deriveIngressOperation, deriveSessionOperation, commandControlOf, ingressOperations, withdrawalOf, type DriveOperationElements, type IngressFamily, type IngressOperations, type SessionOperationElements, } from './operations.ts';
 export type { ControlOperationResolution, SavedModelSelection, SessionCallLookup, SessionCallTerminal, SessionControlAnswer, SessionControlReceipt, SessionModelSelection, SessionRunLookup, } from './control-values.ts';
 export type { SessionEntriesBoundary, SessionEntriesChannel, SessionEntriesInterpretation, SessionEntriesItem, SessionEntriesObservation, SessionEntriesProgress, SessionEntriesReceipt, SessionEntriesStart, SessionLogCommitObservation, SessionLogReceipt, } from './interpretation-values.ts';
@@ -5413,8 +5419,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:96c117a2975268ea237aeb7f04c90bad5fa131f1a947a7f5e50e8db9c73f4d8d";
-export declare const SESSION_RELEASE_DIGEST = "sha256:96c117a2975268ea237aeb7f04c90bad5fa131f1a947a7f5e50e8db9c73f4d8d";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:7ddb246a7cfbe18a96915da869c7e2a5b6c952566ffd6450d517a380f01a60d8";
+export declare const SESSION_RELEASE_DIGEST = "sha256:7ddb246a7cfbe18a96915da869c7e2a5b6c952566ffd6450d517a380f01a60d8";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6896,7 +6902,7 @@ export type CompactionEnded = Readonly<{
     calledFor: 'budget' | 'requested' | 'before-rewrite';
     reason: string;
 }> & (Readonly<{
-    ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit';
+    ending: 'nothing-to-compact' | 'handoffs-spent' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit';
 }> | Readonly<{
     ending: 'handoff-advised';
     baton: HandoffBaton;

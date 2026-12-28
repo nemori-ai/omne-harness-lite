@@ -32,6 +32,7 @@ description: "本项目各领域的心智模型与跨领域协调的模型：每
 | 在会话这个领域里：输入、Run、生命周期、会话日志 | [references/session.md](references/session.md)，归属先看上一行 |
 | 在 Agent 这个领域里：环图与图引擎、官方环、拓展点、无人值守、对 Model 和 Tool 的调用 | [references/agent.md](references/agent.md) |
 | 一个 agent 把事交给另一个 agent：派发、报告、撤回；动态工作流、承载会话、中断怎样级联 | [references/dispatch.md](references/dispatch.md) |
+| 一件事该让 agent 自己走，还是做成一条动态工作流；一份 Plugin 要不要带工作流；一条工作流该不该留 | [references/dynamic-workflow.md](references/dynamic-workflow.md) |
 | 发布或读取运行数据 | [references/runtime-context.md](references/runtime-context.md) |
 | 领域怎样对客户端开放；入口、协议、接入插件、界面模块 | [references/access.md](references/access.md) |
 | 一个工具、Skill 或 MCP 动作从登记到被 agent 用上，经过哪几个拥有者；哪些互不决定 | [references/cross-domain.md](references/cross-domain.md)「能力怎样到 agent 手上」 |

@@ -87,6 +87,7 @@ export const LOCAL_CLIENT_HISTORY_KINDS = [
   'run.call-recorded',
   'intake.routed',
   'session.workspace-changed',
+  'session.compaction-ended',
   'message.compaction',
 ] as const
 
@@ -133,7 +134,7 @@ export const LOCAL_HISTORY_SEARCH = {
     compactPages: 16,
     restRatio: 1,
   },
-} as const
+}
 
 export const LOCAL_DIAGNOSTICS_KINDS = [
   'run.started',

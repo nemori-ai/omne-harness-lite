@@ -704,10 +704,28 @@ const openedItem: ItemFrom = (_walk, entry) => {
   }
 }
 
+const ON_FROM_HERE =
+  '新开一个会话接着做；想在这里一直做下去，打开「不限交接次数」：在设置的「实验功能」里对全部对话打开，或在这段对话的「更多」里只对它打开'
+
 const limitItem: ItemFrom = (walk, entry) => {
   const handoffs = isRecord(entry.payload) ? entry.payload['handoffs'] : undefined
   if (typeof handoffs !== 'number') return unknownItem(walk, entry)
-  const label = `已交接 ${String(handoffs)} 次，到上限了。这一段再写满，对话就停下，要新开一个会话接着做。想在这里一直做下去，打开「不限交接次数」：在设置的「实验功能」里对全部对话打开，或在这段对话的「更多」里只对它打开`
+  const label = `已交接 ${String(handoffs)} 次，到上限了。这一段再写满，对话就停下，要${ON_FROM_HERE}`
+  return { kind: 'marker', key: entry.entryId, label, failedRun: null }
+}
+
+const ENDED_WITHOUT: Readonly<Record<string, string>> = {
+  'nothing-to-compact': '没有压缩：眼下没有可以压缩的内容',
+  'handoffs-spent': `没有压缩：这段对话交接的次数用完了，再压只会丢得更多。${ON_FROM_HERE}`,
+  cancelled: '没有压缩：这次压缩被取消了',
+}
+
+const compactionEndedItem: ItemFrom = (walk, entry) => {
+  const ended = isRecord(entry.payload) ? entry.payload['ended'] : undefined
+  const ending = isRecord(ended) ? textOf(ended['ending']) : undefined
+  if (!isRecord(ended) || ending === undefined) return unknownItem(walk, entry)
+  if (ended['calledFor'] !== 'requested') return null
+  const label = ENDED_WITHOUT[ending] ?? '没有压缩成：前面的内容都还在，可以过一会儿再试'
   return { kind: 'marker', key: entry.entryId, label, failedRun: null }
 }
 
@@ -746,6 +764,7 @@ const ENTRY_ITEM: ReadonlyMap<string, ItemFrom> = new Map([
   ['session.handed-off', () => null],
   ['session.opened', openedItem],
   ['session.handoff-limit-reached', limitItem],
+  ['session.compaction-ended', compactionEndedItem],
   ['session.adoption-noted', adoptionNoteItem],
   ['session.workspace-changed', workspaceItem],
   ['intake.routed', (walk, entry) => callPiece(entry, walk.heads, walk.headed)],

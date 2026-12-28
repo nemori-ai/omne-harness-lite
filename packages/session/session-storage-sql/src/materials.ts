@@ -81,6 +81,7 @@ import {
   DIRECTORY_NAMED_MIGRATION,
   DIRECTORY_SEQ_MIGRATION,
   LISTED_WORKSPACE_ROWS,
+  REPLY_INDEX_MIGRATION,
   SESSION_LIST_HELD,
   SESSION_LIST_MIGRATION,
   SESSION_LIST_SCAN_ROWS,
@@ -90,7 +91,6 @@ import {
   SESSION_STANDING_MIGRATION,
   TITLED_ROWS,
 } from './worker/schema.ts'
-import { FORK_POINT_ROWS } from './worker/fork-point-rows.ts'
 import {
   COMPACTION_INDEX_MIGRATION,
   COMPACTION_INDEX_TABLES,
@@ -366,8 +366,7 @@ export const HANDLERS: readonly Handler[] = [
     handler: 'session.fork-point',
     file: 'read-fork-point',
     tables: ['sl_journal', 'sl_model_view', MODEL_PROVENANCE_TABLE, 'sl_entry', ...FORK_TABLES],
-    migrations: [migrationRef, FORK_MIGRATION, MODEL_VIEW_SHAPE_MIGRATION],
-    maxRowsRead: FORK_POINT_ROWS,
+    migrations: [migrationRef, FORK_MIGRATION, MODEL_VIEW_SHAPE_MIGRATION, REPLY_INDEX_MIGRATION],
   },
   {
     handler: 'session.fork-call',
@@ -748,6 +747,7 @@ function storageMigrations(): MigrationDescriptor[] {
       factBlobMigrationRef,
       pendingContentMigrationRef,
     ]),
+    migrationOf(REPLY_INDEX_MIGRATION, 'reply-index-migration', [MODEL_VIEW_SHAPE_MIGRATION]),
     migrationOf(sessionArchiveMigrationRef, 'session-archive-migration', [sessionListMigrationRef]),
     migrationOf(AUTHORIZATION_CONTEXT_MIGRATION, 'authorization-context-migration', [
       PERMISSION_CURRENT_MIGRATION,
