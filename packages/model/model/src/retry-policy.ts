@@ -1,9 +1,11 @@
 import { countsAsTry } from './commands/attempts.ts'
 import {
+  EMPTY_FINISH,
   faultIsTransient,
   type Adoption,
   type DurableEvidence,
   type ModelFailure,
+  type ModelFault,
   type RetryDecision,
   type RetryPosition,
 } from '@omne-harness/model-contract'
@@ -70,6 +72,9 @@ function sinceFirstFailure(dispatches: Decide<unknown>['dispatches'], now: strin
   return elapsed > 0 ? elapsed : 0
 }
 
+const mayPass = ({ cause, diagnostic }: ModelFault): boolean =>
+  faultIsTransient(cause) || (cause === 'upstream-protocol' && diagnostic === EMPTY_FINISH)
+
 function decisionOf<P>(
   input: Decide<P>,
   options: Pick<DefaultRetryPolicyOptions, 'policy' | 'replayResend' | 'sizeResend' | 'random'>,
@@ -82,7 +87,7 @@ function decisionOf<P>(
   if (failure.cause === 'input-over-limit') return smallerOrStop(input, options.sizeResend, stop)
   const sent = tries.length
   const supplier = request.fallback ? request.suppliers[sent] : request.suppliers[0]
-  if (!faultIsTransient(failure.cause) || supplier === undefined) return stop
+  if (!mayPass(failure) || supplier === undefined) return stop
   const elapsedMs = sinceFirstFailure(tries, now)
   const next = decideRetry(options.policy, { failures: sent, elapsedMs }, options.random)
   if (next.kind === 'exhausted') return stop

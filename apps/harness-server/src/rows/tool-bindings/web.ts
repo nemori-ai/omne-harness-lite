@@ -45,6 +45,7 @@ export const webBindingConfig = z.strictObject({
     maxRedirects: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
     timeoutMs: positive,
     maxBodyBytes: positive,
+    proxy: z.url({ protocol: /^https?$/u }).optional(),
   }),
 })
 export type WebBindingConfig = z.output<typeof webBindingConfig>

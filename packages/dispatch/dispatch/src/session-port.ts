@@ -30,6 +30,7 @@ export type SessionToCreate = Readonly<{
     | 'agent'
     | 'instruction'
     | 'expectation'
+    | 'shape'
     | 'context'
     | 'place'
     | 'loop'

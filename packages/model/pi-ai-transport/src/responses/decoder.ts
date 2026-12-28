@@ -4,6 +4,7 @@ import {
   type ContentReference,
 } from '@omne-harness/content-block'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { EMPTY_FINISH } from '@omne-harness/model-contract'
 import type {
   GrowingContent,
   MediaReaderBinding,
@@ -483,7 +484,7 @@ function terminationOf(
       `finish-reason-${STOP_WORD.test(event.reason) ? event.reason : 'other'}`,
     )
   }
-  if (phase.closed.length === 0) return failed('upstream-protocol', 'finish-without-content')
+  if (phase.closed.length === 0) return failed('upstream-protocol', EMPTY_FINISH)
   const calls = phase.closed.some(block => block.kind === 'tool')
   return { kind: 'completed', reason: calls ? 'tool-suggestions' : 'stop' }
 }

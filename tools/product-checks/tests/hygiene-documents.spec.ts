@@ -41,6 +41,8 @@ describe('hygiene-document-allowlist', () => {
     'packages/plugin/plugin-host-local/skills/skin-authoring/SKILL.md',
     'packages/skills/skill-host-local/skills/skill-authoring/references/format.md',
     'packages/official-agents/official-agents/agents/coding/AGENT.md',
+    'packages/deep-research/deep-research/workflows/deep-research/WORKFLOW.md',
+    'packages/deep-research/deep-research/prompts/deep-research/PROMPT.md',
     'packages/agent/agent-contract/examples/loops/live-front/LOOP.md',
     'packages/agent/agent-contract/examples/loops/live-front/worker/LOOP.md',
   ])('accepts %s', path => {
@@ -73,6 +75,8 @@ describe('hygiene-document-allowlist', () => {
     'packages/plugin/skills/skin-authoring/SKILL.md',
     'packages/official-agents/official-agents/agents/coding/notes.md',
     'packages/official-agents/official-agents/agents/AGENT.md',
+    'packages/deep-research/deep-research/workflows/WORKFLOW.md',
+    'packages/deep-research/deep-research/prompts/deep-research/notes.md',
     'packages/official-agents/agents/coding/AGENT.md',
     'packages/agent/agent-contract/examples/loops/live-front/notes.md',
     'packages/agent/agent-contract/examples/LOOP.md',

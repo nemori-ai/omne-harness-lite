@@ -39,7 +39,7 @@ async function agentOf(name: string) {
   }
 }
 
-const MASTERS = ['general-purpose', 'coding'] as const
+const MASTERS = ['general-purpose', 'coding', 'deep-research'] as const
 
 describe.each(MASTERS)('the official agent %s', name => {
   it('is one a person can start with, on a model of its own', async () => {
@@ -104,6 +104,17 @@ describe.each(MASTERS)('the official agent %s', name => {
       (side.definition.instructions ?? []).map(section => `definition/${section.id}`),
     )
   })
+})
+
+it('they guard secrets by the same words, and in every case', async () => {
+  const guarding = await Promise.all(
+    MASTERS.map(async name =>
+      (await agentOf(name)).text.split('\n').filter(line => /\bsecrets?\b/iu.test(line)),
+    ),
+  )
+  for (const lines of guarding) expect(lines).toEqual(guarding[0])
+  expect(guarding[0]).toHaveLength(4)
+  for (const line of guarding[0]!) expect(line).toMatch(/^- Guardrail: /u)
 })
 
 it('coding starts on a model an official profile gives', async () => {

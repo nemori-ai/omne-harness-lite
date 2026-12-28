@@ -66,6 +66,7 @@ describe('Plugin as a category on the release tree', () => {
           outcome: 'succeeded',
           body: {
             items: [
+              { name: 'deep-research', origin: 'official' },
               { name: 'goal', origin: 'official' },
               { name: 'official-agents', origin: 'official' },
               { name: 'tidy', holding: made.body.holding, enabled: true },
@@ -110,7 +111,14 @@ describe('Plugin as a category on the release tree', () => {
           limit: 10,
         })
         expect(after).toMatchObject({
-          body: { items: [{ name: 'goal' }, { name: 'official-agents' }, { name: 'tidy' }] },
+          body: {
+            items: [
+              { name: 'deep-research' },
+              { name: 'goal' },
+              { name: 'official-agents' },
+              { name: 'tidy' },
+            ],
+          },
         })
       })
       expect(exitCode).toBe(0)

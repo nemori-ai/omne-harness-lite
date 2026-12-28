@@ -4,5 +4,6 @@ import type { OfficialPlugin } from '@omne-harness/plugin-official/cordis'
 export const OFFICIAL_LOADS: Readonly<Record<string, () => Promise<OfficialPlugin>>> = {
   'official-agents': async () =>
     (await import('@omne-harness/official-agents/cordis')).officialAgents,
+  'deep-research': async () => (await import('@omne-harness/deep-research/cordis')).deepResearch,
   goal: async () => (await import('./goal.ts')).goal,
 }
