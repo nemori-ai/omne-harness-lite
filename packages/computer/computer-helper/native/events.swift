@@ -38,6 +38,9 @@ private let windowField = CGEventField(rawValue: 51)!
 private enum LongAgo {
   private static let lock = NSLock()
   nonisolated(unsafe) private static var began: [pid_t: Double] = [:]
+  /// Pages ask for it later, once they know that nothing is dragged, and then it goes by the number of the click alone: by its
+  /// time only where the window that was put before the others last is still there. Minus one is any click.
+  static let number = -2
   /// Between the press and what follows it lies as long as there really does.
   static func time(of type: NSEvent.EventType, _ pid: pid_t) -> Double {
     let now = ProcessInfo.processInfo.systemUptime
@@ -82,7 +85,8 @@ struct Aim {
     guard
       let event = NSEvent.mouseEvent(
         with: type, location: NSPoint(x: local.x, y: bounds.height - local.y), modifierFlags: flags,
-        timestamp: staysUnder ? LongAgo.time(of: type, pid) : ProcessInfo.processInfo.systemUptime, windowNumber: Int(window), context: nil, eventNumber: 0,
+        timestamp: staysUnder ? LongAgo.time(of: type, pid) : ProcessInfo.processInfo.systemUptime, windowNumber: Int(window), context: nil,
+        eventNumber: staysUnder ? LongAgo.number : 0,
         clickCount: count, pressure: type == .leftMouseUp ? 0 : 1)?.cgEvent
     else { return }
     // Made by its kind alone it says that it is of the first button, and an application opens no menu for that.

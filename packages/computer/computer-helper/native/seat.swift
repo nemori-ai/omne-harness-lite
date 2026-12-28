@@ -63,7 +63,9 @@ func covers(_ target: pid_t, from was: [Shown], to now: [Shown]) -> Bool {
     }
     return hidden
   }
-  let before = hides(was)
+  // One that lay over both and is gone was hiding it already, and who took it away is not this one.
+  let there = Set(now.lazy.map(\.id))
+  let before = hides(was.filter { $0.pid == target || there.contains($0.id) })
   return hides(now).contains { id, area in area > before[id, default: 0] + 1 }
 }
 /// Whether nothing of a window is left under those above it.

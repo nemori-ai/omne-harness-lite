@@ -22,7 +22,7 @@ it(
   { skip: !MAY_ADD_A_SCREEN, timeout: 150_000 },
   async () => {
     log.forget()
-    const { came, seen, person } = await trials(
+    const { came, seen, person, waysOff } = await trials(
       [BOXES.name],
       async ({ agent, desktop, noted }) => {
         execFileSync('/usr/bin/open', ['-g', join(TRIAL_APPS, `${BOXES.name}.app`)])
@@ -51,11 +51,48 @@ it(
     expect(person).toMatchObject({ lost: 0, copied: 0, why: 'told' })
     expect(person!.typed).toBeGreaterThan(50)
     const [ours, edges] = [BOXES.name, basename(EDGES)]
-    expect(seen.raised.filter(line => line.startsWith(`${ours} `) && line.includes(edges))).toEqual(
-      [],
-    )
+    expect(
+      seen.raised.filter(line => line.startsWith(`${ours} `) && line.includes(`over ${edges}`)),
+    ).toEqual([])
+    expect(waysOff).toEqual([])
     expect(seen.windowsMoved).toBe(0)
     expect(longestInFront(seen)).toBeLessThan(A_MOMENT_MS)
+  },
+)
+
+it(
+  'leaves a page of the person under what lies over it, whatever they had in front last',
+  { skip: !MAY_ADD_A_SCREEN, timeout: 150_000 },
+  async () => {
+    const page = trialLog('shell')
+    page.forget()
+    const { came, seen, waysOff } = await trials(
+      ['TrialShell'],
+      async ({ agent, desktop, noted }) => {
+        execFileSync('/usr/bin/open', ['-g', join(TRIAL_APPS, 'Trial Shell.app')])
+        await sleep(3_500)
+        // It comes to the front as it starts, and they go elsewhere.
+        execFileSync('/usr/bin/open', ['-a', 'Finder'])
+        await sleep(1_500)
+        const over = spawn(EDGES, ['over', 'Trial Shell'])
+        await sleep(1_500)
+        const own = await agent('page', 'Trial Shell')
+        const at = await pointing(desktop, own, 'page', page)
+        for (const round of [1, 2, 3])
+          await noted(`round ${String(round)}`, async () => {
+            // They clicked a window and closed it: what the window server takes to be in front is gone. On a machine where
+            // no mouse was used since it started, it goes by the number of the click alone.
+            execFileSync(EDGES, ['last'])
+            return [await at.click(at.part('row')), await at.click(at.part('line'))]
+          })
+        over.kill()
+        await desktop.done('mine', 'page', null)
+      },
+    )
+    const GOES = expect.stringMatching(/^(?:done|sent)$/u)
+    expect(Object.values(came)).toEqual([1, 2, 3].map(() => [GOES, GOES]))
+    const rose = seen.raised.filter(line => /^TrialShell .* over edges /u.test(line))
+    expect([rose, waysOff]).toEqual([[], []])
   },
 )
 

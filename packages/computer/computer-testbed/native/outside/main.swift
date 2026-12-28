@@ -137,10 +137,10 @@ private let copiedAtFirst = NSPasteboard.general.changeCount
 private var (moves, at) = ([String](), was)
 private var away: [UInt32: Double] = [:]
 private var (raised, over) = ([String](), [UInt32: Set<UInt32>]())
-/// Those that lie over each of the windows that were there, of other programs than its own.
+/// Those that lie over each window, of other programs than its own.
 private func lies(_ all: [Seen]) -> [UInt32: Set<UInt32>] {
   let flat = all.filter { $0.layer == 0 }
-  return Dictionary(uniqueKeysWithValues: flat.enumerated().filter { was[$1.id] != nil }.map { nth, one in
+  return Dictionary(uniqueKeysWithValues: flat.enumerated().map { nth, one in
     (one.id, Set(flat[..<nth].filter { $0.pid != one.pid && $0.frame.intersects(one.frame) }.map(\.id)))
   })
 }
