@@ -230,6 +230,7 @@ describe('folded encoder helpers', () => {
         '[OMNE_CONTINUITY_BATON_V1]',
         '[Kernel Session Handoff Baton | archive=`ses_cur` | reason=`custom-reason`]',
         'This is one conversation: what follows tells the part of it before this point, which you no longer have in your context. The log of this same session still holds that part verbatim; read it with `Sessions` by the map coordinates below (`session` and `after`).',
+        'What you found, chose, decided or reported in that part is not retold here, because some of it may since have been overtaken; the log holds it all, also what you only thought and did not say. So before you look into something, choose it, decide it or report on it again, search the log for it, and go by the latest that still holds. A search that misses does not mean it was not done: read that part then, from the `after` of its map line.',
       ].join('\n'),
     )
     expect(batonHeaderOf(request, null)).toContain(
