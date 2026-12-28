@@ -161,6 +161,8 @@ test('四种改法，普通标签、没存的字与库的画法都跟到新名�
       await shown.getByRole('button', { name: '全部笔记' }).click()
       await shown.getByRole('option', { name: from }).click()
       await expect(shown.getByText(`docs/${from}.md`, { exact: true })).toBeVisible()
+      // Nobody can tell where a file went that was gone before it was read.
+      await expect(shown.getByRole('article')).toBeVisible()
       const retitled = way === 'Files' ? undefined : `# ${to}\n\n${way} 改的\n`
       await moves(page, way, `docs/${from}.md`, `docs/${to}.md`, retitled)
       await isAt(`docs/${to}.md`)
