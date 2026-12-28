@@ -450,14 +450,14 @@ describe('the continuation anchor', () => {
     },
   )
 
-  it('misses as ambiguous-dispatch when X has two accounted dispatches', async () => {
+  it('is taken from the dispatch that answered when X was sent again after one that came back empty', async () => {
     const two = [
       recordOf(LAB, { messages: ids(LAB, previous) }),
       recordOf(LAB, { messages: ids(LAB, previous), dispatch: 'mdisp_y' }),
     ]
     const lease = await leaseOf(LAB, new Map([[X, { ok: two }]]), { continues: X })
     expect(budgetOf((await measureOn(lease, LAB, current)).measured).calibration).toEqual({
-      anchor: { kind: 'miss', reason: 'ambiguous-dispatch' },
+      anchor: { kind: 'hit' },
     })
     await lease.release()
   })
@@ -656,15 +656,6 @@ describe('carried encrypted reasoning as the output count of its source (M5)', (
           new Map([
             [Y, { failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'down' } }],
           ]),
-          { sources: sourcesOf(LAB) },
-        ),
-    ],
-    [
-      'ambiguous-dispatch',
-      () =>
-        leaseOf(
-          LAB,
-          new Map([[Y, { ok: [recordOf(LAB), recordOf(LAB, { dispatch: 'mdisp_y' })] }]]),
           { sources: sourcesOf(LAB) },
         ),
     ],

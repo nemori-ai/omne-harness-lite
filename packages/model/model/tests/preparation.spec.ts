@@ -677,12 +677,21 @@ describe('anchor misses, each with its own reason and a fallback to full meterin
     })
   })
 
-  it('ambiguous-dispatch: two accounted dispatches of X', async () => {
-    expect(
-      await missOf({
-        ok: [recordOf({ messages: prefix }), recordOf({ messages: prefix, dispatch: 'mdisp_y' })],
-      }),
-    ).toEqual({ anchor: { kind: 'miss', reason: 'ambiguous-dispatch' } })
+  it('reads the call at the last dispatch that was accounted: those before it gave no content', async () => {
+    const empty = recordOf({ messages: prefix, account: accountOf({ input: '7' }) })
+    const answered = recordOf({ messages: prefix, dispatch: 'mdisp_y' })
+    const family = stubFamily()
+    const lease = await acquire(
+      {
+        commands: stubStore(new Map([[X, { ok: [empty, empty, answered] }]])),
+        bindings: family.bindings,
+      },
+      f.admit,
+      { continues: X },
+    )
+    expect(reportOf(await measureWith(lease, current))).toEqual({ anchor: { kind: 'hit' } })
+    expect(family.calibrations[0]?.anchor).toEqual({ covered: prefix, inputTotal: '123' })
+    await lease.release()
   })
 
   it('reads the call through a keep-alive beside it: the keep-alive is no answer of that call', async () => {
@@ -816,6 +825,16 @@ describe('sources: the output count of each declared source, or why it is withhe
     ).toEqual([{ message: a1.id, kind: 'withheld', reason: 'source-missing' }])
   })
 
+  it('an output is counted at the dispatch that answered, not at those that came back empty before it', async () => {
+    const empty = recordOf({ dispatch: 'mdisp_x', account: accountOf({ output: '1' }) })
+    const answered = recordOf({ dispatch: 'mdisp_y', account: accountOf({ output: '40' }) })
+    expect(
+      await outputsOf(new Map([[Y, { ok: [empty, empty, answered] }]]), {
+        sources: [{ message: a1.id, call: Y }],
+      }),
+    ).toEqual([{ message: a1.id, kind: 'known', outputTokens: '40' }])
+  })
+
   it.each([
     [
       'source-unreadable',
@@ -827,7 +846,6 @@ describe('sources: the output count of each declared source, or why it is withhe
         [Y, { failure: { kind: 'unavailable', dependency: 'store', diagnostic: 'down' } } as const],
       ]),
     ],
-    ['ambiguous-dispatch', new Map([[Y, { ok: [recordOf(), recordOf({ dispatch: 'mdisp_y' })] }]])],
     [
       'output-unknown',
       new Map([[Y, { ok: [recordOf({ account: accountOf({ output: null }) })] }]]),

@@ -195,7 +195,6 @@ describe('full metering', () => {
   it.each([
     'source-missing',
     'source-unavailable',
-    'ambiguous-dispatch',
     'output-unknown',
     'reasoning-exceeds-output',
     'supplier-changed',
