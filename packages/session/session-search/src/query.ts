@@ -8,13 +8,16 @@ import {
   kindMarker,
   partMarker,
   type IndexDocument,
+  type SearchBlock,
   type SearchPart,
   type SearchableKind,
 } from './extract.ts'
+import { closenessOf, passageOf, type Closeness, type Weighed } from './closeness.ts'
 import { foldText } from './fold.ts'
 import { ANY, and, or, planLiteral, type GramPlan, type PlanLimits } from './plan.ts'
 import { compileRegex, type Span } from './regex.ts'
 import { snippetOf, type Snippet } from './snippet.ts'
+import { soughtIn, type Sought } from './sought.ts'
 import { placeOfWords } from './words.ts'
 
 export type SearchScope =
@@ -24,6 +27,8 @@ export type SearchScope =
 export type SearchContent =
   | Readonly<{ kind: 'literals'; all: readonly string[]; caseSensitive: boolean }>
   | Readonly<{ kind: 'regex'; pattern: string; caseSensitive: boolean }>
+  | Readonly<{ kind: 'closest'; text: string }>
+type Listing = Exclude<SearchContent, { kind: 'closest' }>
 
 export type SearchQuery = Readonly<{
   scope: SearchScope
@@ -63,7 +68,7 @@ export type QueryLimits = PlanLimits &
   }>
 
 export type JudgeSpec = Readonly<{
-  content: SearchContent
+  content: Listing | Readonly<{ kind: 'closest'; pieces: readonly Weighed[] }>
   kinds: readonly SearchableKind[]
   parts: readonly SearchPart[]
   modelReadable: 'only' | 'any'
@@ -78,10 +83,15 @@ export type CompiledQuery = Readonly<{
   archived: SearchQuery['archived']
   workspace: string | null
   window: Readonly<{ from: number | null; to: number | null }>
+  sought: readonly Sought[] | null
   /** The match in one block, or null: the first, and of several words where they stand together.
    * Linear in the block for every query. */
   matches(block: string): Span | null
 }>
+
+const MOST_TEXT = 2000
+export const piecesOf = (sought: readonly Sought[] | null): readonly string[] =>
+  (sought ?? []).flatMap(word => word.pieces)
 
 type Matcher = Readonly<{ plan: GramPlan; matches(block: string): Span | null }>
 
@@ -145,6 +155,38 @@ function filterPlan(
   ])
 }
 
+function closestMatcher(text: string): (Matcher & { sought: readonly Sought[] }) | QueryRefusal {
+  if (text.length > MOST_TEXT) return 'literal-too-long'
+  const sought = soughtIn(text)
+  if (sought.length === 0) return 'empty-literal'
+  const pieces = sought.flatMap(word => word.pieces)
+  return {
+    sought,
+    plan: ANY,
+    matches(block) {
+      const folded = foldText(block)
+      const piece = pieces.find(one => folded.includes(one))
+      if (piece === undefined) return null
+      const start = folded.indexOf(piece)
+      return { start, end: start + piece.length }
+    },
+  }
+}
+
+function matcherOf(
+  content: SearchContent,
+  limits: QueryLimits,
+): (Matcher & { sought?: readonly Sought[] }) | QueryRefusal {
+  switch (content.kind) {
+    case 'literals':
+      return literalMatcher(content, limits)
+    case 'regex':
+      return regexMatcher(content, limits)
+    case 'closest':
+      return closestMatcher(content.text)
+  }
+}
+
 const someOf = <T>(given: readonly T[], unless: readonly T[]): readonly T[] => [
   ...new Set(given.length === 0 ? unless : given),
 ]
@@ -160,12 +202,14 @@ export function compileQuery(
     return 'too-many-sessions'
   if (!validSegment(query)) return 'segment-invalid'
   if (query.workspace === '') return 'workspace-invalid'
-  const matcher =
-    query.content.kind === 'literals'
-      ? literalMatcher(query.content, limits)
-      : regexMatcher(query.content, limits)
+  const matcher = matcherOf(query.content, limits)
   if (typeof matcher === 'string') return matcher
-  const { content, modelReadable, scope } = query
+  const { modelReadable, scope } = query
+  const sought = matcher.sought ?? null
+  const content: JudgeSpec['content'] =
+    query.content.kind === 'closest'
+      ? { kind: 'closest', pieces: piecesOf(sought).map(piece => ({ piece, weight: 1 })) }
+      : query.content
   const segment = scope.kind === 'sessions' ? (scope.segment ?? null) : null
   const kinds = someOf(query.kinds, DEFAULT_SEARCH_KINDS)
   const parts = someOf(query.parts, SEARCH_PARTS)
@@ -177,21 +221,54 @@ export function compileQuery(
     archived: query.archived,
     workspace: query.workspace,
     window: { from: query.from, to: query.to },
+    sought,
     matches: matcher.matches,
   }
 }
 
 type Told = Readonly<{ kind: SearchableKind; part: SearchPart; segment: number }>
-export type Verdict = Told & Readonly<{ snippet: Snippet }>
+export type Verdict = Told &
+  Readonly<{
+    snippet: Snippet
+    closeness?: Closeness
+  }>
 export type Judge = (document: IndexDocument) => Verdict | null
 
-export function judgeWith(query: Pick<CompiledQuery, 'spec' | 'matches'>): Judge {
-  const { kinds, parts, modelReadable, segment } = query.spec
+type Asked = Pick<JudgeSpec, 'kinds' | 'parts' | 'modelReadable' | 'segment'>
+
+function blocksOf(document: IndexDocument, asked: Asked): IndexDocument['blocks'] {
+  const { kinds, parts, modelReadable, segment } = asked
+  if (!kinds.includes(document.kind)) return []
+  if (segment !== null && document.segment !== segment) return []
+  return document.blocks.filter(
+    ({ part, toModel }) => parts.includes(part) && (modelReadable === 'any' || toModel),
+  )
+}
+
+function closestJudge(asked: Asked, pieces: readonly Weighed[]): Judge {
   return document => {
-    if (!kinds.includes(document.kind)) return null
-    if (segment !== null && document.segment !== segment) return null
-    for (const { part, text, toModel } of document.blocks) {
-      if (!parts.includes(part) || (modelReadable === 'only' && !toModel)) continue
+    const found = new Set<number>()
+    let best: Readonly<{ block: SearchBlock; folded: string; score: number }> | null = null
+    for (const block of blocksOf(document, asked)) {
+      const folded = foldText(block.text)
+      const near = closenessOf(folded, pieces)
+      if (near === null) continue
+      for (const at of near.found) found.add(at)
+      if (best === null || near.score > best.score) best = { block, folded, score: near.score }
+    }
+    if (best === null) return null
+    const { block, folded, score } = best
+    const { kind, segment } = document
+    const snippet = passageOf(block.text, folded, pieces)
+    return { kind, part: block.part, segment, snippet, closeness: { score, found: [...found] } }
+  }
+}
+
+export function judgeWith(query: Pick<CompiledQuery, 'spec' | 'matches'>): Judge {
+  const { spec } = query
+  if (spec.content.kind === 'closest') return closestJudge(spec, spec.content.pieces)
+  return document => {
+    for (const { part, text } of blocksOf(document, spec)) {
       const span = query.matches(text)
       if (span === null) continue
       const snippet = snippetOf({ block: text, span })
@@ -205,6 +282,7 @@ export function judgeWith(query: Pick<CompiledQuery, 'spec' | 'matches'>): Judge
  * travel. Null: the spec is not one a query compiles to. */
 export function createJudge(spec: JudgeSpec): Judge | null {
   const { content, kinds, parts, modelReadable, limits } = spec
+  if (content.kind === 'closest') return closestJudge(spec, content.pieces)
   const asked = { kinds, parts, modelReadable, content }
   const all = { scope: { kind: 'tenant' }, archived: 'all', workspace: null } as const
   const query = compileQuery({ ...all, from: null, to: null, ...asked }, limits)

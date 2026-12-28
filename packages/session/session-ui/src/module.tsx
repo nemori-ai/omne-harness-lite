@@ -492,7 +492,6 @@ function searchPage(
   { search, titles, places }: ReturnType<typeof searching>,
   workspaces: SessionWorkspaces,
   focus: EntryFocus,
-  archived: ArchivedDirectory,
 ): void {
   const shown = shownOn(shell, HISTORY_SEARCH_PAGE)
   shell.contribute('pages', {
@@ -507,11 +506,10 @@ function searchPage(
         titles={titles}
         places={places}
         workspaces={workspaces}
-        archived={archived}
         shown={shown}
         scope={scope}
-        onShow={(session, entry) => {
-          if (entry !== null) focus.set({ session, entry })
+        onShow={(session, entry, words = []) => {
+          if (entry !== null) focus.set({ session, entry, words })
           shell.navigate(CONVERSATION_PAGE)
         }}
       />
@@ -980,7 +978,7 @@ const apply = (
         </EntryFocusContext.Provider>,
       ),
   })
-  searchPage(shell, searching(client, places), workspaces, focus, archived)
+  searchPage(shell, searching(client, places), workspaces, focus)
   return () => {
     for (const stop of taken) stop()
     spoken.close()

@@ -83,9 +83,9 @@ describe('folded encoder helpers', () => {
     expect(syntaxCard('ses_a')).toBe(
       [
         '[Session Log Access — archive: "ses_a". Every omitted entry remains verbatim in the session log; call `Sessions` with these wrapped JSON shapes:]',
-        '1. Search across sessions of this tenant (omit `sessions` to search all of them; all terms in `text` must appear in one message, or use `regex`):',
-        '   {"command":"search","params":{"text":["DistinctiveTerm"],"limit":15}}',
-        '2. Read a session verbatim from a coordinate (pass `session` and the `after` reference from a map line; `read` has no `limit`; omit `after` to start at the beginning of that session):',
+        '1. Search (omit `sessions` to search all of them): `text` is what you look for in your own words, closest messages first; `exact` lists every message with those very words:',
+        '   {"command":"search","params":{"text":"what was decided about it"}}',
+        '2. Read around a hit: pass its `session`, and its `position` as `at`. Read on from a map line: pass its `session` and its `after` (`read` has no `limit`; with neither it starts at the beginning):',
         '   {"command":"read","params":{"session":"ses_a","after":"<after-ref>"}}',
         '3. Continue from a read response `next` token:',
         '   {"command":"read","params":{"session":"ses_a","cursor":"<next-token>"}}',

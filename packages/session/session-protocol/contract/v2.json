@@ -33,11 +33,12 @@
     "31": "sha256:9e164431371e265c3354eba992f6e4ad4f7d5f3cc28cd369ce7671cc7208ad1e",
     "32": "sha256:0f53f31698fe3ecb3fc694f5b7197815eccfec53c127db2ad66159de3f374e9b",
     "33": "sha256:911f62580a04a5df6c355c5c1b3e60193fefcdde32b0e932138408125f88f982",
-    "34": "sha256:7185a3ee62f0790d299aa7be3ed4ca7934cd13b000c36a37d49a1e378cc96188"
+    "34": "sha256:7185a3ee62f0790d299aa7be3ed4ca7934cd13b000c36a37d49a1e378cc96188",
+    "35": "sha256:b277cade4625a898225cb07eabd2431506b90ffa19ddcebe41a1a0b51b508517"
   },
   "major": 2,
   "name": "session",
-  "revision": 34,
+  "revision": 35,
   "rules": {
     "observations": {
       "observe-session": {
@@ -5005,6 +5006,13 @@
                 ]
               }
             },
+            "closest": {
+              "optional": true,
+              "rule": {
+                "kind": "boolean"
+              },
+              "since": 35
+            },
             "content": {
               "rule": {
                 "kind": "one-of",
@@ -5245,6 +5253,13 @@
                 "rule": {
                   "item": {
                     "fields": {
+                      "archived": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "boolean"
+                        },
+                        "since": 35
+                      },
                       "at": {
                         "rule": {
                           "kind": "one-of",
@@ -5317,10 +5332,47 @@
                               "rule": {
                                 "kind": "string"
                               }
+                            },
+                            "rest": {
+                              "optional": true,
+                              "rule": {
+                                "item": {
+                                  "fields": {
+                                    "after": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    },
+                                    "match": {
+                                      "rule": {
+                                        "kind": "string"
+                                      }
+                                    }
+                                  },
+                                  "kind": "object"
+                                },
+                                "kind": "array"
+                              },
+                              "since": 35
                             }
                           },
                           "kind": "object"
                         }
+                      },
+                      "title": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "string"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        },
+                        "since": 35
                       }
                     },
                     "kind": "object"
@@ -5395,6 +5447,16 @@
                     }
                   ]
                 }
+              },
+              "nowhere": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                },
+                "since": 35
               },
               "unplaced": {
                 "optional": true,

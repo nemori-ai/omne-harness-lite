@@ -31,6 +31,7 @@ export function indexingOnDisk(
     ...(writer === undefined ? {} : { writer }),
     state: tenant => index.state(tenant),
     candidates: input => index.candidates(input),
+    closest: input => index.closest(input),
     covers: (tenant, generation) => index.covers(tenant, generation),
     beginRebuild: (tenant, total) => index.beginRebuild(tenant, total),
     adopt: (tenant, generation) => index.adopt(tenant, generation),

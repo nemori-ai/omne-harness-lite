@@ -1,6 +1,7 @@
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { EntryId, SessionId, SessionRevision } from '@omne-harness/session-contract'
+import type { Weighed } from './closeness.ts'
 import type { IndexDocument } from './extract.ts'
 import type { GramPlan } from './plan.ts'
 import type { JudgeSpec, Verdict } from './query.ts'
@@ -52,10 +53,25 @@ export type CandidateRequest = Readonly<{
   sessions: readonly SessionId[] | null
   window: Readonly<{ from: number | null; to: number | null }>
   before: DocId | null
-  /** How many rows to look at, not how many to give. */
   limit: number
   /** The stamp of the covers the asker holds; while it stands, they are not sent again. */
   known: CoverStamp | null
+}>
+
+export type ClosestRequest = Omit<CandidateRequest, 'plan' | 'before' | 'spec'> &
+  Readonly<{
+    narrowing: GramPlan
+    pieces: readonly Readonly<{ piece: string; plan: GramPlan }>[]
+    spec: Omit<JudgeSpec, 'content'>
+  }>
+
+export type Closest = Readonly<{
+  stamp: CoverStamp
+  covered: ReadonlyMap<SessionId, Cover> | null
+  pieces: readonly Weighed[]
+  /** How many rows in scope hold each piece; null: too many ways to say to be counted. */
+  holding: readonly (number | null)[]
+  rows: readonly CandidateRow[]
 }>
 
 export type AppendRequest = Readonly<{
@@ -85,6 +101,7 @@ export interface HistoryIndex {
   readonly writer?: IndexWriter
   state(tenant: TenantId): Promise<IndexState>
   candidates(input: CandidateRequest): Promise<Outcome<Candidates, IndexFailure>>
+  closest(input: ClosestRequest): Promise<Outcome<Closest, IndexFailure>>
   covers(
     tenant: TenantId,
     generation: number,

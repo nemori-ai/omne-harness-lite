@@ -34,6 +34,7 @@ export type HistorySearchPage = Readonly<{
   next: string | null
   complete: boolean
   incomplete: Incomplete | null
+  nowhere: readonly string[]
   unplaced: number
 }>
 
@@ -118,7 +119,11 @@ export function createHistorySearch<P>(deps: HistorySearchDeps<P>): HistorySearc
       limits: policy.search,
     })
     if ('failure' in found) {
-      if (found.failure === 'cursor-stale') return invalid('cursor', 'the index was rebuilt')
+      if (found.failure === 'cursor-stale')
+        return invalid(
+          'cursor',
+          query.sought === null ? 'the index was rebuilt' : 'a search for the closest has one page',
+        )
       return unavailable(
         found.failure === 'index-broken'
           ? 'the history index is broken'
@@ -133,9 +138,9 @@ export function createHistorySearch<P>(deps: HistorySearchDeps<P>): HistorySearc
     const next = found.ok.next === null ? null : await deps.seal.seal(input.tenant, found.ok.next)
     if (found.ok.next !== null && next === null)
       return unavailable('the cursor cannot be sealed now')
-    const { complete, incomplete, unplaced } = found.ok
+    const { complete, incomplete, nowhere, unplaced } = found.ok
     const hits = found.ok.hits.filter(hit => allowed.has(hit.session))
-    return succeed({ hits, next, complete, incomplete, unplaced })
+    return succeed({ hits, next, complete, incomplete, nowhere, unplaced })
   }
 
   async function gated(tenant: TenantId, run: () => HistorySearchReply): HistorySearchReply {

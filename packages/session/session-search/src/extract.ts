@@ -3,7 +3,7 @@ import { callText } from './call-text.ts'
 import { foldText } from './fold.ts'
 
 /** Bump when what an entry contributes changes: an index of another version is stale. */
-export const EXTRACTION_VERSION = 3
+export const EXTRACTION_VERSION = 4
 
 export const SEARCHABLE_KINDS = [
   'message.user',
@@ -71,11 +71,18 @@ function textOf(tree: Tree, part: SearchPart): string | null {
   return stated?.kind === 'string' ? stated.value : null
 }
 
+const ECHOED_ANSWER = 'done Sessions '
+
+function echoesSessions(call: string): boolean {
+  const [tool, ...given] = call.split('\n', 64)
+  return tool === 'Sessions' || (tool === 'Tools' && given.includes('params.name: Sessions'))
+}
+
 function blockOf(tree: Tree): SearchBlock | null {
   const kind = member(tree, 'kind')
   const part = (kind?.kind === 'string' ? PARTS[kind.value] : undefined) ?? 'words'
   const text = textOf(tree, part)
-  if (text === null || text === '') return null
+  if (text === null || text === '' || (part === 'call' && echoesSessions(text))) return null
   const toModel = member(member(tree, 'visibility'), 'toModel')
   return { part, text, toModel: toModel?.kind === 'boolean' && toModel.value }
 }
@@ -95,6 +102,7 @@ export function documentOf(entry: HistoryEntry, segmentOf: () => number): IndexD
   if (blocks?.kind !== 'array') return null
   const found = blocks.items.map(blockOf).filter(block => block !== null)
   if (found.length === 0) return null
+  if (entry.kind === 'message.tool' && found[0]!.text.startsWith(ECHOED_ANSWER)) return null
   const baton = found.some(block => block.text.trimStart().startsWith(BATON_HEADER))
   const kind = baton ? 'message.compaction' : entry.kind
   return { kind, segment: segmentOf(), blocks: found }

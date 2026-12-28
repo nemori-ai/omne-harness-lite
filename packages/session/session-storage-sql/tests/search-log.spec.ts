@@ -55,6 +55,7 @@ const QUERY_LIMITS = {
   maxScopeSessions: 64,
 }
 function specOf(content: JudgeSpec['content'], kinds: JudgeSpec['kinds'] = []): JudgeSpec {
+  if (content.kind === 'closest') throw new Error('these ask for a listing')
   const query = { scope: { kind: 'tenant' }, archived: 'all', workspace: null } as const
   const compiled = compileQuery(
     { ...query, from: null, to: null, kinds, parts: [], modelReadable: 'any', content },
@@ -168,9 +169,15 @@ describe('the sessions of a tenant, as the history search reads them', () => {
     const listed = await log.sessions(TENANT_A)
     if ('failure' in listed) throw new Error(listed.failure)
     expect(listed.ok).toEqual([
-      { session: 'session-1', tail: '3', archived: false, workspaces: [] },
-      { session: 'session-2', tail: '1', archived: false, workspaces: [] },
-      { session: 'zz-archived', tail: '7', archived: true, workspaces: null },
+      {
+        session: 'session-1',
+        title: 'input first words',
+        tail: '3',
+        archived: false,
+        workspaces: [],
+      },
+      { session: 'session-2', title: null, tail: '1', archived: false, workspaces: [] },
+      { session: 'zz-archived', title: null, tail: '7', archived: true, workspaces: null },
     ])
   })
 

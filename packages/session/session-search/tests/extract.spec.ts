@@ -128,6 +128,26 @@ describe('the searchable text of a log entry', () => {
       expect(from(source)?.blocks).toMatchObject([{ text: 'pnpm run build' }])
   })
 
+  it('leaves out looking back at sessions, asked and answered: it repeats what stands elsewhere (SH-10)', () => {
+    const call = (name: string, given: object) => ({ kind: 'tool_call', name, arguments: given })
+    const params = { text: 'the threshold' }
+    const asked = [
+      call('Sessions', { command: 'search', params }),
+      call('Tools', { command: 'execute', params: { name: 'Sessions', arguments: params } }),
+    ]
+    for (const one of asked) {
+      expect(documentIn(entryOf('message.assistant', [one]))).toBeNull()
+      const said = entryOf('message.assistant', [{ text: 'I look back.' }, one])
+      expect(textsOf(said, 'any')).toEqual(['I look back.'])
+    }
+    const other = call('Shell', { params: { script: 'cat <<X\nSessions\nparams.name: Sessions' } })
+    expect(textsOf(entryOf('message.assistant', [other]), 'any')).toHaveLength(1)
+    const answer = 'done Sessions search hits=1 complete=true next=none\n[{"text":"the threshold"}]'
+    expect(documentIn(entryOf('message.tool', [{ text: answer }]))).toBeNull()
+    expect(documentIn(entryOf('message.user', [{ text: answer }]))).not.toBeNull()
+    expect(documentIn(entryOf('message.tool', [{ text: `$ x\n${answer}` }]))).not.toBeNull()
+  })
+
   it('tells what was said from what was thought and from what went into a tool call (SH-7)', () => {
     const script = 'echo "hi"\nls -la C:\\tmp'
     const entry = entryOf('message.assistant', [
