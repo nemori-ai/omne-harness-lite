@@ -42,7 +42,7 @@ const UNTIL_A_BOUND: Readonly<Record<string, number>> = {
   'packages/context/request-context/cache createGenerationCache Map': 2,
   'packages/context/request-context/registry createContextSourceRegistry Map': 1,
   'packages/context/request-context/registry createContextSourceRegistry Set': 1,
-  'packages/model/model-contract/replay-values after Map': 12,
+  'packages/model/model-contract/replay-values nextHistory Map': 12,
   'packages/model/model-storage-sql/call-view createCallView Map': 2,
   'packages/model/model-storage-sql/coordinator new Map': 2,
   'packages/model/model-storage-sql/documents entries Map': 10,

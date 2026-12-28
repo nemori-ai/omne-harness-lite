@@ -173,4 +173,17 @@ describe('the slots beside the threads that session writers share', () => {
     expect(await committed(provider, first, 'again')).toBe('committed')
     await rests()
   })
+
+  it('takes no more than half of what the reserved slots leave, however many sessions are open, and all end at the close', async () => {
+    const provider = (await readyProvider(workspace, built, {
+      ...SLOTS,
+      ownerWriterThreads: 8,
+    })) as Limited
+    const others = provider.workers.state().used
+    for (const domain of sessions(9)) expect(await opened(provider, domain)).toBe('registered')
+    const half = (SLOTS.maxWorkers - SLOTS.reservedWriterSlots) / 2
+    expect(provider.workers.state().used).toBe(others + half)
+    await provider.control.close({ initiator: 'disposal' })
+    await until(() => provider.workers.state().used === 0)
+  })
 })
