@@ -72,11 +72,12 @@ async function actionOf(
 
 /** `asks`: a person is asked at each call. */
 export type ActionStands = 'allowed' | 'asks' | 'denied' | 'unavailable'
-/** `gate`: the one it comes to; null where none is declared for it. `isHereOnly`: a person allowed it for this session, which reaches no other. */
+/** `gate`: the one it comes to; null where none is declared for it. `isOnce`: a person allowed this one doing of it, and no other. `asksEach`: its owner has a person asked at each, whatever was allowed. */
 export type ActionStanding = Readonly<{
   stands: ActionStands
   gate: GateRef | null
-  isHereOnly?: true
+  isOnce?: true
+  asksEach?: true
 }>
 
 function gateOf(
@@ -145,11 +146,14 @@ export const actionStandingOf =
       }),
     )
     const gate = gateOf(ports, asked, judged, lands)
+    const { gate: before } = judged
+    const asksEach = before.kind !== 'ungated' && before.gate.ceiling === 'ask'
+    const each = asksEach ? { asksEach } : {}
     if (answer.kind === 'allow') {
-      const isHereOnly = by === 'session' || by === 'once'
-      return { stands: 'allowed', gate, ...(isHereOnly && { isHereOnly }) }
+      const isOnce = by === 'once'
+      return { stands: 'allowed', gate, ...each, ...(isOnce && { isOnce }) }
     }
-    if (answer.kind === 'ask') return { stands: 'asks', gate }
+    if (answer.kind === 'ask') return { stands: 'asks', gate, ...each }
     const isForNow =
       answer.kind === 'unavailable' || (answer.kind === 'undecidable' && answer.passing === true)
     return { stands: isForNow ? 'unavailable' : 'denied', gate }

@@ -2,6 +2,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import type {
+  WorkspaceCopyChanges,
+  WorkspaceCopyFaces,
   WorkspaceFaces,
   WorkspaceFileChanges,
   WorkspacePrincipals,
@@ -12,6 +14,7 @@ import {
   workspaceCatalogKey,
   workspaceContentsKey,
   workspaceConventionsKey,
+  workspaceCopiesKey,
   workspaceInstancesKey,
   workspaceGovernanceKey,
 } from '@omne-harness/workspace-cordis-contract/cordis'
@@ -21,6 +24,8 @@ import { workspaceStorageDomain } from '@omne-harness/workspace-local'
 import { tenantScope } from '../../entry/tenant-scope.ts'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
+import { sessionListChangesKey } from '../session-list-changes.ts'
+import { sessionCopiesKey } from '../workspace-copies/service.ts'
 import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
 
 function principalsOf(ctx: Context): WorkspacePrincipals {
@@ -30,6 +35,34 @@ function principalsOf(ctx: Context): WorkspacePrincipals {
       const issued = await actForMember(login, tenant)
       return issued.outcome === 'issued' ? { ok: issued.principal } : { refused: issued.outcome }
     },
+  }
+}
+
+function copiesOf(ctx: Context): WorkspaceCopyFaces | null {
+  const copies = ctx.get(workspaceCopiesKey, false)
+  const lines = ctx.get(sessionCopiesKey, false)?.lines
+  return copies == null || lines === undefined ? null : { copies, lines }
+}
+
+/** Another process names no workspace of its commits, so whoever listens reads again after each. A copy is told of with the session that works in it, so what is told of a session as it is listed tells of its copy as well. */
+export function workspaceCopyChangesOf(ctx: Context): WorkspaceCopyChanges {
+  const elsewhere = heardOnce(told => elsewhereOf(ctx, workspaceStorageDomain)(told))
+  const sessionsElsewhere = heardOnce(told => elsewhereOf(ctx)(told))
+  return (tenant, workspace, listener) => {
+    const news = ctx.get(workspaceCopiesKey, false)?.news
+    const text = tenantCodec.encode(tenant)
+    if (news === undefined || !text.ok) return undefined
+    const ofTenant = (of: string) => {
+      if (of === text.value) listener.changed()
+    }
+    const sessions = ctx.get(sessionListChangesKey, false)
+    const ends = [
+      news.subscribe(workspace, listener.changed),
+      elsewhere(ofTenant),
+      sessionsElsewhere(ofTenant),
+      ...(sessions === undefined ? [] : [sessions.subscribe(text.value, listener)]),
+    ]
+    return () => ends.forEach(end => end())
   }
 }
 
@@ -45,7 +78,15 @@ function facesOf(ctx: Context): WorkspaceFaces | undefined {
     files === undefined ||
     conventions === undefined
     ? undefined
-    : { governance, instances, catalog, files, record: files.changes, conventions }
+    : {
+        governance,
+        instances,
+        catalog,
+        files,
+        record: files.changes,
+        conventions,
+        copies: copiesOf(ctx),
+      }
 }
 
 /** What a convention is taken for is read with the files, so its change is told as theirs. */
@@ -99,6 +140,7 @@ const plugin = createWorkspaceAccessPlugin({
   principals: principalsOf,
   faces: facesOf,
   changes: workspaceFileChangesOf,
+  copyChanges: workspaceCopyChangesOf,
 })
 
 export const workspaceAccessRow = defineRow({

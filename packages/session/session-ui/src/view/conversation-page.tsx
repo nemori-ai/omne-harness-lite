@@ -12,7 +12,6 @@ import {
   RetryIcon,
   NoticeLine,
   InlineNotice,
-  useReducedMotion,
 } from '@omne-harness/ui-kit'
 import type { RunOutcome } from '@omne-harness/session-protocol'
 import type { AttachedEntry, Reader } from '@omne-harness/shell-contract'
@@ -79,10 +78,14 @@ import type { Cause, Waiting } from '../model/waiting.ts'
 import type { SessionRunFailureSubject } from '../points.ts'
 import {
   BlockSlotContext,
+  GatheredSlotContext,
   ReplySlotContext,
   ToolCallSlotContext,
+  type Gathering,
   type ToolCallPart,
 } from './block-slot.ts'
+import { useGatheredItems, useGatheredSlot } from './use-gathered.ts'
+import { WayToEnd } from './way-to-end.tsx'
 import type { AttachedNow } from './attached-line.tsx'
 import { Composer } from './composer.tsx'
 import { HeadingFoldContext, HeadingRevisionContext, useHeadingFold } from './heading-fold.tsx'
@@ -130,6 +133,7 @@ export type ConversationPageProps = Readonly<{
   block?: Parts['block']
   preview?: Parts['preview']
   toolCall?: Parts['toolCall']
+  gathering?: Gathering | undefined
   reply?: Parts['reply']
   heading?: (session: string) => ReactNode
   /** Verbs on the open session in its `⋯`, such as archiving it; each tells what came of it through `say`. */
@@ -160,6 +164,7 @@ export function ConversationPage({
   block = (_session, _kind, _source, fallback) => fallback,
   preview = {},
   toolCall = (_session, _part, generic) => generic(),
+  gathering,
   reply = () => null,
   heading = () => null,
   more = () => null,
@@ -205,6 +210,7 @@ export function ConversationPage({
           block={block}
           preview={preview}
           toolCall={toolCall}
+          gathering={gathering}
           reply={reply}
           heading={heading}
           more={more}
@@ -244,6 +250,7 @@ type Parts = Readonly<{
   ) => ReactNode
   preview: PreviewSupply
   toolCall: (session: string, part: ToolCallPart, generic: () => ReactNode) => ReactNode
+  gathering: Gathering | undefined
   reply: (session: string, run: string, point: ReadsPoint) => ReactNode
   work: (session: string, revision: string | null, reads: QueueReads) => ReactNode
   queue: (session: string, revision: string | null, inLine: InLine) => ReactNode
@@ -516,6 +523,7 @@ function OpenSession({
   assistant,
   block,
   toolCall,
+  gathering,
   reply,
   work,
   queue,
@@ -560,6 +568,7 @@ function OpenSession({
     () => (part: ToolCallPart, generic: () => ReactNode) => toolCall(session, part, generic),
     [toolCall, session],
   )
+  const together = useGatheredSlot(session, gathering)
   const replied = useMemo(
     () => (run: string) => reply(session, run, point),
     [reply, session, point],
@@ -567,73 +576,76 @@ function OpenSession({
   return (
     <BlockSlotContext.Provider value={drawn}>
       <ToolCallSlotContext.Provider value={called}>
-        <ReplySlotContext.Provider value={replied}>
-          <NativeCall
-            face={face}
-            place={scope === undefined || shut ? null : { tenant: scope, session }}
-            said={said}
-            handed={handed}
-            decisions={decisions(session)}
-          >
-            {({ bar, entry }) => (
-              <>
-                <OpenNotices state={state} />
-                <Conversation
-                  epoch={state.session}
-                  content={state.content}
-                  older={state.older}
-                  runActive={underWay(state.run)}
-                  inputs={state.inputs}
-                  waiting={state.waiting}
-                  driver={driver}
-                  dock={dock(state.session)}
-                  queue={queue(state.session, state.revision, reads.inLine)}
-                  failure={cause =>
-                    failure({
-                      session: state.session,
-                      cause: cause.kind,
-                      detail: cause.detail,
-                      fault: cause.fault,
-                    })
-                  }
-                />
-                {state.waiting.fact.kind === 'waiting'
-                  ? null
-                  : work(state.session, state.revision, reads)}
-                <div className="omne-call-deck">
-                  {bar}
-                  {shut && archived !== undefined && scope !== undefined ? (
-                    <>
-                      <ArchivedLine
-                        restore={async () => {
-                          setRestored(true)
-                          const said = await archived.restore(scope, state.session)
-                          driver.loadList()
-                          return said
-                        }}
+        <GatheredSlotContext.Provider value={together}>
+          <ReplySlotContext.Provider value={replied}>
+            <NativeCall
+              face={face}
+              place={scope === undefined || shut ? null : { tenant: scope, session }}
+              said={said}
+              handed={handed}
+              decisions={decisions(session)}
+            >
+              {({ bar, entry }) => (
+                <>
+                  <OpenNotices state={state} />
+                  <Conversation
+                    epoch={state.session}
+                    gathering={gathering}
+                    content={state.content}
+                    older={state.older}
+                    runActive={underWay(state.run)}
+                    inputs={state.inputs}
+                    waiting={state.waiting}
+                    driver={driver}
+                    dock={dock(state.session)}
+                    queue={queue(state.session, state.revision, reads.inLine)}
+                    failure={cause =>
+                      failure({
+                        session: state.session,
+                        cause: cause.kind,
+                        detail: cause.detail,
+                        fault: cause.fault,
+                      })
+                    }
+                  />
+                  {state.waiting.fact.kind === 'waiting'
+                    ? null
+                    : work(state.session, state.revision, reads)}
+                  <div className="omne-call-deck">
+                    {bar}
+                    {shut && archived !== undefined && scope !== undefined ? (
+                      <>
+                        <ArchivedLine
+                          restore={async () => {
+                            setRestored(true)
+                            const said = await archived.restore(scope, state.session)
+                            driver.loadList()
+                            return said
+                          }}
+                        />
+                        {workspaces}
+                      </>
+                    ) : (
+                      <Composer
+                        state={state}
+                        claim={claim || restored}
+                        driver={driver}
+                        scope={scope}
+                        status={status(state.session)}
+                        waiting={waiting}
+                        call={entry}
+                        drafts={drafts}
+                        attachments={attachments}
+                        workspaces={workspaces}
+                        {...(assistant === undefined ? {} : { assistant })}
                       />
-                      {workspaces}
-                    </>
-                  ) : (
-                    <Composer
-                      state={state}
-                      claim={claim || restored}
-                      driver={driver}
-                      scope={scope}
-                      status={status(state.session)}
-                      waiting={waiting}
-                      call={entry}
-                      drafts={drafts}
-                      attachments={attachments}
-                      workspaces={workspaces}
-                      {...(assistant === undefined ? {} : { assistant })}
-                    />
-                  )}
-                </div>
-              </>
-            )}
-          </NativeCall>
-        </ReplySlotContext.Provider>
+                    )}
+                  </div>
+                </>
+              )}
+            </NativeCall>
+          </ReplySlotContext.Provider>
+        </GatheredSlotContext.Provider>
       </ToolCallSlotContext.Provider>
     </BlockSlotContext.Provider>
   )
@@ -737,28 +749,6 @@ function drawnItems(
   return joinCalls(joinFailures(items.filter(item => weights.get(item.key) !== 'unspoken')))
 }
 
-function WayToEnd({
-  away,
-  toEnd,
-}: {
-  readonly away: boolean
-  readonly toEnd: (smooth: boolean) => void
-}) {
-  const still = useReducedMotion()
-  return (
-    <div className="omne-conversation-end" data-shown={away ? 'true' : undefined}>
-      <IconButton
-        label="回到末尾"
-        tabIndex={away ? 0 : -1}
-        aria-hidden={away ? undefined : true}
-        onClick={() => toEnd(!still)}
-      >
-        <BackIcon aria-hidden="true" className="-rotate-90" />
-      </IconButton>
-    </div>
-  )
-}
-
 function noticeOf(
   waiting: Waiting | null,
   entries: Open['content']['entries'],
@@ -783,6 +773,7 @@ function noticeOf(
 
 function Conversation({
   epoch,
+  gathering,
   content,
   older,
   runActive,
@@ -794,6 +785,7 @@ function Conversation({
   queue,
 }: {
   readonly epoch: string
+  readonly gathering?: Gathering | undefined
   readonly content: Open['content']
   readonly older?: Older
   readonly runActive: boolean
@@ -807,12 +799,11 @@ function Conversation({
   const weights = useMemo(() => markerWeights(content.entries), [content.entries])
   const [folds] = useState(() => new CallFolds())
   const { entries: written, segments, kept, replies } = content
-  const committed = useMemo(
+  const drawn = useMemo(
     () => drawnItems({ entries: written, segments, kept, replies }, runActive, weights),
     [written, segments, kept, replies, runActive, weights],
   )
-  const days = useDayStarts(committed, content.entries)
-  const live = useMemo(
+  const writing = useMemo(
     () =>
       content.live === null
         ? []
@@ -821,6 +812,8 @@ function Conversation({
           ),
     [content.live, runActive],
   )
+  const { committed, live } = useGatheredItems(epoch, { drawn, writing }, gathering)
+  const days = useDayStarts(committed, content.entries)
   const holding = useHeldForWaiting(
     content.readThrough !== null,
     mayWaitAfterLast(content) && waitsUnread(waiting),

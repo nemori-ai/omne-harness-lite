@@ -11,6 +11,8 @@ type BringIn = (
     signal: AbortSignal
     /** A step, unless it says so: the end of a round does not wait twice for a file no record tells of. */
     before?: AskedBefore
+    /** Ends with the time that all asked before the same step have together. */
+    within?: AbortSignal
   }>,
 ) => Promise<BroughtIn>
 

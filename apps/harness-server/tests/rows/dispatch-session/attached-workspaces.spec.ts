@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LaidRoot } from '@omne-harness/dispatch-contract'
-import type { SelectedMember } from '@omne-harness/drb-contract'
+import type { AttachAnother, SelectedMember } from '@omne-harness/drb-contract'
 import type { WorkingDirectory } from '@omne-harness/session-adapters'
 import { parsePlace, placeText, type SessionPlace } from '@omne-harness/session-contract'
 import { testingWorkspace } from '@omne-harness/session-contract/testing'
@@ -36,7 +36,7 @@ const member = (at: string, scope: object, kind = 'workspace'): SelectedMember =
 const laid = (at: string, root: string): LaidRoot => ({ at, source: '/src', root, copy: COPY })
 
 function world(members: readonly SelectedMember[] = [], over: Partial<AttachedSources> = {}) {
-  const asked: { places: readonly { scope?: unknown }[]; request: string }[] = []
+  const asked: AttachAnother[] = []
   const attached = createAttachedWorkspaces({
     asSession: async () => ({ principal: 'work' }),
     standing: async () => undefined,
@@ -66,7 +66,7 @@ function world(members: readonly SelectedMember[] = [], over: Partial<AttachedSo
       ({
         selection: { of: async () => ({ kind: 'done', value: { state: 'usable', members } }) },
         attached: {
-          async forNew(_asker: unknown, _by: unknown, _consumer: string, input: never) {
+          async another(_asker: unknown, _by: unknown, _consumer: string, input: never) {
             asked.push(input)
             return { kind: 'done', value: { kind: 'made', drb: NEW_DRB } }
           },
@@ -110,33 +110,38 @@ describe('the place of a dispatching session, for a new one with copies in it', 
     expect(await forNew(place, [gone])).toEqual({ kind: 'unavailable' })
   })
 
-  it('is a DRB of its own with each member where its copy has it, in their order; what lacks is left out, what is only read stays', async () => {
+  it('is another DRB like the one it has, with the members of the copies where those have them and without what lacks', async () => {
     const w = world([
       member('shop', { instance: instance('a') }),
+      member('mail', {}, 'connector'),
       member('api', { instance: instance('a'), directory: 'api', readonly: true }),
       member('away', { instance: instance('b') }),
-      member('docs', { instance: instance('e'), readonly: true }),
     ])
     const roots = [laid('shop', '/copies/1'), laid('api', '/copies/1/api')]
-    const answer = await w.forNew(IN_DRB, roots, ['away'])
+    const answer = await w.forNew(IN_DRB, roots, ['away', 'taken-away-since'])
     expect(answer.kind === 'placed' && parsePlace(answer.place)).toMatchObject({
       drb: { drb: NEW_DRB },
       carried: ['a mark'],
     })
-    expect(w.asked).toHaveLength(1)
-    expect(w.asked[0]?.request).toBe('dsp_1')
-    expect(w.asked[0]?.places.map(({ scope }) => scope)).toEqual([
-      { instance: COPY },
-      { instance: COPY, directory: 'api', readonly: true },
-      { instance: instance('e'), readonly: true },
+    const ref = { kind: 'workspace', identity: SHOP }
+    expect(w.asked).toEqual([
+      {
+        from: DRB,
+        put: [
+          { at: ['shop'], ref: { ...ref, scope: { instance: COPY } } },
+          { at: ['api'], ref: { ...ref, scope: { instance: COPY, directory: 'api' } } },
+        ],
+        leave: [['away']],
+        request: 'dsp_1',
+      },
     ])
   })
 
-  it('is not made of a DRB that has something else than workspaces', async () => {
-    const w = world([member('shop', { instance: instance('a') }), member('mail', {}, 'connector')])
+  it('is none when a workspace that has a copy was taken away since', async () => {
+    const w = world([member('docs', { instance: instance('e') })])
     expect(await w.forNew(IN_DRB, [laid('shop', '/copies/1')])).toMatchObject({
       kind: 'refused',
-      reason: expect.stringContaining('mail is no workspace'),
+      reason: expect.stringContaining('/src is not attached any more'),
     })
     expect(w.asked).toEqual([])
   })

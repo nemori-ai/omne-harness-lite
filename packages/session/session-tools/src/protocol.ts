@@ -71,6 +71,9 @@ const session = z.string().min(1).max(256)
 const nth = z.int().min(1).optional()
 const instant = z.iso.datetime({ offset: true }).optional()
 const isGiven = (value: unknown): boolean => value !== undefined
+const conversationsOf = (
+  given: Readonly<{ session?: string | undefined; sessions?: readonly string[] | undefined }>,
+) => (given.session === undefined ? given.sessions : [given.session])
 const PARSERS = {
   help: z.strictObject({ name: z.enum(sessionsCommandNames).optional() }),
   list: z.strictObject({
@@ -112,6 +115,7 @@ const PARSERS = {
       exact: z.union([z.string().min(1), z.array(z.string().min(1)).min(1).max(8)]).optional(),
       regex: z.string().min(1).optional(),
       case_sensitive: z.boolean().optional(),
+      session: session.optional(),
       sessions: z.array(session).min(1).max(64).optional(),
       session_number: nth,
       archived: z.enum(['unarchived', 'archived', 'all']).default('all'),
@@ -128,15 +132,21 @@ const PARSERS = {
     })
     .refine(
       ({ text, cursor: next, case_sensitive: exactly }) =>
-        text === undefined || !(isGiven(next) || isGiven(exactly)),
+        text === undefined || !(isGiven(next) || exactly === true),
       {
         message:
-          'text gives one page and ignores case: cursor and case_sensitive go with exact and regex',
+          'text gives one page and ignores case: cursor and a true case_sensitive go with exact and regex',
       },
     )
-    .refine(params => params.session_number === undefined || params.sessions?.length === 1, {
-      message: 'session_number is a session of one conversation: give that one in sessions',
-    }),
+    .refine(params => params.session === undefined || params.sessions === undefined, {
+      message: 'session is one conversation and sessions are several: give one of them',
+    })
+    .refine(
+      params => params.session_number === undefined || conversationsOf(params)?.length === 1,
+      {
+        message: 'session_number is a session of one conversation: give that one as session',
+      },
+    ),
 } as const
 
 type Params<N extends SessionsCommandName> = z.infer<(typeof PARSERS)[N]>
@@ -179,7 +189,7 @@ const BUILD: { readonly [N in SessionsCommandName]: (params: Params<N>) => Sessi
     kind: 'search',
     input: {
       content: contentOf(params),
-      sessions: params.sessions ?? null,
+      sessions: conversationsOf(params) ?? null,
       segment: params.session_number ?? null,
       archived: params.archived,
       from: params.from ?? null,
@@ -251,6 +261,7 @@ export const sessionsCommands: readonly Command[] = [
       exact: { oneOf: [text, { type: 'array', items: text, minItems: 1, maxItems: 8 }] },
       regex: text,
       case_sensitive: { type: 'boolean' },
+      session: text,
       sessions: { type: 'array', items: text, minItems: 1, maxItems: 64 },
       session_number: ordinal,
       archived: { type: 'string', enum: ['unarchived', 'archived', 'all'] },
@@ -269,8 +280,9 @@ export const sessionsCommands: readonly Command[] = [
         'A word or phrase, or a list of them that must all stand in one message as written: every such message, newest first. For a name, a path, or to be sure that nothing is left out.',
       regex: 'A regular expression one message must match: every such message, newest first.',
       case_sensitive: 'With exact and regex: match case exactly; false when omitted.',
-      sessions: 'Search only these sessions; all of them when omitted.',
-      session_number: `${NTH} Give the conversation as the only one in sessions.`,
+      session: 'Search only this session; all of them when omitted.',
+      sessions: 'Search only these sessions, in place of session.',
+      session_number: `${NTH} Give the conversation as session.`,
       archived: 'unarchived, archived or all; all when omitted.',
       from: 'Only messages at or after this instant, as 2026-11-19T08:00:00Z.',
       to: 'Only messages at or before this instant.',

@@ -62,7 +62,7 @@ it.each(['working-copy', 'plain'] as const)(
             const kept = join(place.base, 'known')
             const names = await readdir(kept).catch(() => [])
             const store = names.find(name => name !== 'home')
-            const at = store && join(kept, store, 'indexes')
+            const at = store && join(kept, store, 'index')
             return at ? (await readdir(at).catch(() => [])).map(name => join(at, name)) : []
           }
           let writes = 0

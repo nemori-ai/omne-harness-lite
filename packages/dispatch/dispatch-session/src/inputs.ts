@@ -24,7 +24,7 @@ function ownCopies(isolation: Dispatch['isolation']): readonly string[] {
   const absent = without.map(({ name, reason }) => `- ${name}: ${reason}`)
   return [
     [
-      'You change files in copies of your own. Where the work names a path of the source, change the same place in the copy:',
+      'You change files in copies. A path of the source in the work means the same place in its copy:',
       ...roots,
     ].join('\n'),
     ...(absent.length === 0
@@ -81,6 +81,8 @@ export function reportText(from: From, text: string): string {
   ].join('\n\n')
 }
 
+const NEVER_STARTED: ReadonlySet<string> = new Set(['session-not-created', 'copies-not-laid'])
+
 export function unreportedText(
   from: From,
   dispatch: string,
@@ -90,7 +92,9 @@ export function unreportedText(
     'Work you dispatched ended without a report, after your call stopped waiting for it. No report of that dispatch will come.',
     `From session: ${from.session}\nAgent definition: ${from.agent ?? 'unknown'}\nDispatch: ${dispatch}`,
     `Why: ${cause}: ${detail}`,
-    'What it did until then stands. Read in its session what was done before you dispatch the work again.',
+    NEVER_STARTED.has(cause)
+      ? 'It never started: nothing of the work was done.'
+      : 'What it did until then stands. Read in its session what was done before you dispatch the work again.',
   ].join('\n\n')
 }
 

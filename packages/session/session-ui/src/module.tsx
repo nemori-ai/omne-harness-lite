@@ -4,6 +4,7 @@ import {
   attachWhile,
   needPoint,
   type PointSink,
+  type Reader,
   needProtocol,
   serviceKey,
   type AttachedEntry,
@@ -64,6 +65,10 @@ import { SessionPlaces } from './model/session-place.ts'
 import type { SessionsWaiting } from './model/sessions-waiting.ts'
 import { SessionWorkStore } from './model/session-work.ts'
 import { SessionWorkspaces } from './model/session-workspaces.ts'
+import type { CopiesTold } from './model/copies-here.ts'
+import { GatheredCalls } from './model/gathered-calls.ts'
+import { DoingStore, type SessionDoing } from './model/doing-now.ts'
+import { sessionOpening, type SessionOpening } from './model/session-opening.ts'
 import { createSessionPicker, type SessionPicker } from './model/session-picker.ts'
 import {
   DefinitionChoiceStore,
@@ -112,12 +117,12 @@ import {
 } from './view/background-pane.tsx'
 import { MainArea } from './view/carrier-main.tsx'
 import { Companion, COMPANION } from './view/companion.tsx'
+import { callsOf, type PassedOnReader, type SayIn } from './view/call-drawing.tsx'
 import { ConversationPage, type ConversationPageProps } from './view/conversation-page.tsx'
 import { FigureReport } from './view/figure-report.tsx'
 import { ReadBlock, ReplyReceipt } from './view/read-block.tsx'
 import { HistorySearch } from './view/history-search.tsx'
 import { ModelAction } from './view/model-selection.tsx'
-import { toolCallDrawer, type PassedOnReader, type SayIn } from './view/tool-call-drawer.tsx'
 import { LookingChoice, type AccountPreferences } from './model/looking-choice.ts'
 import type { ChangedFiles } from './model/pointing-ports.ts'
 import { providedPointing } from './pointing-module.tsx'
@@ -179,6 +184,7 @@ export type SessionUiOptions = Readonly<{
   personalSettings?: PointSink<Readonly<Record<string, never>>>
   preferences?: ServiceKey<AccountPreferences>
   changedFiles?: ServiceKey<ChangedFiles>
+  copies?: ServiceKey<CopiesTold>
   drafts?: DeviceDrafts
   passages?: string
   leaving?: (allKept: () => Promise<boolean>) => () => void
@@ -200,10 +206,14 @@ export const sessionComposerIntakeKey = serviceKey<ComposerDrafts>('session.comp
 export const sessionComposerKey = serviceKey<SessionComposer>('session.composer')
 export const sessionModelChoiceKey =
   serviceKey<Pick<ModelChoiceAsk, 'open'>>('session.model-choice')
+export type { PassedOnCall, PassedOnReader } from './view/call-drawing.tsx'
+
 export const sessionPickerKey = serviceKey<SessionPicker>('session.picker')
 export const sessionPreviewKey = serviceKey<SessionPreview>('session.preview')
 export type SessionSideOpener = Readonly<{ open: (session: string, side: string) => void }>
 export const sessionSideOpenerKey = serviceKey<SessionSideOpener>('session.side-opener')
+export const sessionDoingKey = serviceKey<SessionDoing>('session.doing')
+export const sessionOpeningKey = serviceKey<SessionOpening>('session.opening')
 export const sessionSaveHearingKey = serviceKey<SaveHearing>('session.save-hearing')
 export const sessionRunsEndedKey = serviceKey<SessionRunsEnded>('session.runs-ended')
 export const sessionResourcesKey = serviceKey<SessionResources>('session.resources')
@@ -538,6 +548,7 @@ const needsOf = (options: SessionUiOptions) => ({
   toldFiles: needPoint(options.toldFiles, { optional: true }),
   preferences: needPoint(options.preferences, { optional: true }),
   changedFiles: needPoint(options.changedFiles, { optional: true }),
+  copies: needPoint(options.copies, { optional: true }),
 })
 
 type Apply = UiModuleDefinition<ReturnType<typeof needsOf>>['apply']
@@ -684,7 +695,11 @@ const titlesIn =
 
 function attachedLine(
   { picking, choice }: Omit<ReturnType<typeof providedPlaces>, 'place'>,
-  stores: Readonly<{ work: SessionWorkStore; background: BackgroundCallsStore }>,
+  stores: Readonly<{
+    work: SessionWorkStore
+    background: BackgroundCallsStore
+    copies: Reader<CopiesTold>
+  }>,
   onOpenDrb: ((drb: string) => void) | undefined,
   titleOf: (tenant: string, session: string) => string | null,
   scope: string | undefined,
@@ -734,13 +749,37 @@ const sideOpenerOf = (shell: Given[0], focus: EntryFocus): SessionSideOpener => 
   },
 })
 
-function hintBackground(shell: Given[0], background: BackgroundCallsStore): void {
+/** What other modules open a session with, and learn what one does from. */
+function provideWaysIn(
+  shell: Given[0],
+  client: Given[1]['session'],
+  provide: Given[2],
+  focus: EntryFocus,
+): void {
+  const beside = sideOpenerOf(shell, focus)
+  provide(sessionSideOpenerKey, beside)
+  provide(sessionDoingKey, new DoingStore(client))
+  const show = (session: string, side: string | null): void =>
+    side === null ? enterOf(shell)(session) : beside.open(session, side)
+  provide(sessionOpeningKey, sessionOpening(client, show))
+}
+
+function hintBackground(
+  shell: Given[0],
+  background: BackgroundCallsStore,
+  gathered: GatheredCalls,
+): void {
   sessionDock.contribute(shell, {
     id: BACKGROUND_HINT,
     order: 10,
     render: ({ scope, subject }) =>
       scope === undefined ? null : (
-        <BackgroundHint store={background} tenant={scope} session={subject.session} />
+        <BackgroundHint
+          store={background}
+          gathered={gathered}
+          tenant={scope}
+          session={subject.session}
+        />
       ),
   })
 }
@@ -829,7 +868,7 @@ const apply = (
   const held = new SessionWorkStore(client)
   const waitingCalls = waitingCallsOf(held)
   const focus = new EntryFocus()
-  provide(sessionSideOpenerKey, sideOpenerOf(shell, focus))
+  provideWaysIn(shell, client, provide, focus)
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
   const { archive, archived, standing } = archivesOf(client)
@@ -840,7 +879,8 @@ const apply = (
   const keys = sessionKeys(shell, workspaces, client, PAGES, placed, drafts)
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
-  hintBackground(shell, background)
+  const gathered = new GatheredCalls()
+  hintBackground(shell, background, gathered)
   const looking = lookingChoiceOf(shell, options, listReads, taken)
   const said = { ...keys, looking, focus, passages: options.passages }
   const around = providedPointing(shell, provide, placed.picking, listReads.changedFiles, said)
@@ -890,7 +930,7 @@ const apply = (
                   waitingCalls={waitingCalls}
                   attached={attachedLine(
                     placed,
-                    { work: held, background },
+                    { work: held, background, copies: listReads.copies },
                     drbOpenerOf(shell, options.drbPlace),
                     titlesIn(workspaces),
                     scope,
@@ -905,11 +945,7 @@ const apply = (
                   preview={{ sources, viewer, door }}
                   {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
                   reply={replyDrawer(reads, scope)}
-                  toolCall={toolCallDrawer(
-                    shell,
-                    sayingIn(workspaces, scope),
-                    options.passedOnCall,
-                  )}
+                  {...callsOf(shell, sayingIn(workspaces, scope), options.passedOnCall, gathered)}
                   side={sideDrawer(shell, background, loopTab, place, scope)}
                   main={mainDrawer(loopTab, scope)}
                 />

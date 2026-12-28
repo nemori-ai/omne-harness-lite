@@ -14,6 +14,7 @@ import {
   createSources,
   type ConventionsDependencies,
   createUpkeep,
+  withCopyNews,
   type CopiesDependencies,
   type FileChangesDependencies,
   type FileNewsFeed,
@@ -53,7 +54,7 @@ export type CopiesOptions = Readonly<{ store: CopyStore }> &
     CopiesDependencies<never>,
     'copiesDirectory' | 'directories' | 'landingAsked' | 'processes' | 'terms' | 'uses'
   > &
-  Pick<LandingDeps, 'checks' | 'permits'>
+  Pick<LandingDeps, 'permits'>
 
 export type WorkspaceLocalOptions<P> = Readonly<{
   sql: WorkspaceSqlOptions
@@ -148,11 +149,23 @@ export function createWorkspaceLocalApplication<P>(
     mostBytes: NAMES_MOST_BYTES,
   })
   const writesHere = atHolder(writes)
-  const copiesOf = ({ store: copies, checks, permits, ...rest }: CopiesOptions) => {
-    const own = { ...deps, ...rest, copies, contents, now: clock.now, diagnose: options.diagnose }
+  const copiesOf = ({ store: copies, permits, ...rest }: CopiesOptions) => {
+    const own = {
+      ...deps,
+      ...rest,
+      ...withCopyNews(store),
+      copies,
+      contents,
+      changes: fileChanges,
+      now: clock.now,
+      diagnose: options.diagnose,
+    }
     const service = createCopies<P>(own)
-    const landings = createLandings({ ...own, changes: fileChanges, checks, permits })
-    return { service, upkeep: createUpkeep(own, { landings, closing: service }) }
+    const landings = createLandings({ ...own, permits })
+    return {
+      service,
+      upkeep: createUpkeep(own, { landings, closing: service, landed: service.landed }),
+    }
   }
   return {
     ...forgetting(names, { governance: createGovernance(deps), instances }),

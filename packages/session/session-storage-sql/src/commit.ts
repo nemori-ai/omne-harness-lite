@@ -661,6 +661,24 @@ async function lookup<P>(
   return succeed(answer.kind === 'operation' ? answer : null)
 }
 
+export async function afterWrites(
+  { storage, combination }: Pick<Context<unknown>['options'], 'storage' | 'combination'>,
+  domain: TenantDomainRef,
+  session: string,
+): Promise<boolean> {
+  const answer = await storage.commit({
+    identity: {
+      ...identityOf(domain, 'session.lookup', `settled#${randomUUID()}`),
+      recall: 'never',
+    },
+    ...combination,
+    commands: sessionLookupCommands(domain.text, session, 'settled'),
+  })
+  const wasNeverWritten =
+    answer.kind === 'rejected_before_accept' && answer.reason === 'combination_unregistered'
+  return answer.kind === 'committed' || wasNeverWritten
+}
+
 type Looked = Readonly<{ found: Found | null; rest: Rest | null }>
 
 async function resolve<P>(

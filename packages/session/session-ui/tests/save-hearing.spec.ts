@@ -96,6 +96,16 @@ const heardOf = (at: number, id: string, version: string | null): readonly WireE
 ]
 
 describe('人刚存上的文件旁写它什么时候会知道', () => {
+  it('它听到的是这个文件跟着一次合入退回了，不算知道了人刚存的', async () => {
+    const { become, saves } = page()
+    const { said } = await saves()
+    const landing = { landing: 'lnd_1', name: '运费', toward: 'out', is: 'done', count: 1 }
+    become({
+      entries: [...told(10, 'in_1', [change('l1', [save(null)], { landing })]), taken(12, 'in_1')],
+    })
+    expect(said).toEqual([NEXT_STEP])
+  })
+
   it('在跑写下一步，歇着写下一轮，取走了撤掉，也不再听', async () => {
     const { become, saves, release, listening } = page()
     const { said } = await saves()

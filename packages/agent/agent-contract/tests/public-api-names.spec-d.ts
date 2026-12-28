@@ -1317,6 +1317,7 @@ describe('the reason a finished record is kept and the extension invocation resu
   it('the extension invocation result has the non-final invocationUnresolved branch', () => {
     expectTypeOf<KindOf<ExtensionInvocationResult>>().toEqualTypeOf<
       | 'output'
+      | 'act'
       | 'errored'
       | 'notStartedUnavailable'
       | 'replayInconsistent'

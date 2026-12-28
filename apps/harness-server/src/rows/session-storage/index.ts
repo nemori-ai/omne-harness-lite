@@ -704,6 +704,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   new TenantRegistrationsImpl(ctx, listeners)
   const bindings = createSessionPrincipalBindings({
     storage,
+    combination,
     domains: directory.access,
     ownerDomains: owners,
   })

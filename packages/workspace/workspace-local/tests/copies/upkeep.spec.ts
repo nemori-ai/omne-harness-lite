@@ -14,7 +14,11 @@ beforeEach(async () => {
 afterEach(() => here.clear())
 
 const upkeep = () =>
-  createUpkeep(here.deps, { landings: here.landings(), closing: { tidy: here.service.tidy } })
+  createUpkeep(here.deps, {
+    landings: here.landings(),
+    closing: here.service,
+    landed: here.service.landed,
+  })
 const standing = async (of: string, by = ALICE) => {
   const answer = await here.service.stands(by, line(of))
   if (answer.kind !== 'read') throw new Error(answer.kind)

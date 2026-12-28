@@ -1,6 +1,6 @@
 import { Hindered, kept } from '../copies/trouble.ts'
 import { SIDES } from '../copies/dependencies.ts'
-import { recordCopy, type LandingDeps, type WithCopy } from './dependencies.ts'
+import { recordCopy, type InCopy, type LandingDeps } from './dependencies.ts'
 import type { FileCame, FileGiven } from './file-writing.ts'
 import { theirsAside } from './put-aside.ts'
 import { composed, placed, statesIn } from './rounds.ts'
@@ -12,7 +12,7 @@ const NAMES = { left: SIDES.copy, right: `${SIDES.copy}, written while the sourc
 /** Whoever works in the copy may write in the instant the system does. What they wrote is theirs, so it goes back to where it was, and what came of the source is seen beside it. */
 export const givingBack = (
   { contents }: Pick<LandingDeps, 'contents'>,
-  landing: Omit<WithCopy, 'source'>,
+  landing: InCopy,
   write: (given: FileGiven) => Promise<FileCame>,
 ) =>
   async function giveBack({ path, from, to }: FileBetween, id: string): Promise<void> {

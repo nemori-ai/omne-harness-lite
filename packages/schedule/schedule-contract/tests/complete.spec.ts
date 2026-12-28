@@ -157,6 +157,26 @@ describe('completing agent work before it is read by the schema', () => {
       )
   })
 
+  it('a new session does not take a DRB that holds a copy: it is refused until it writes a place', () => {
+    const inCopy: ScheduleSessionDefaults = {
+      current: 'session-7',
+      forNew: {
+        agentDefinitionRef: 'coding',
+        modes: MODES,
+        workspace: null,
+        drbRef: 'drb_7',
+        holdsCopy: true,
+      },
+    }
+    expect(completeAgentWork(agent({ mode: 'new' }), inCopy)).toEqual({
+      kind: 'refused',
+      reason: expect.stringMatching(/isolated copy.*name the workspace or the DRB/u),
+    })
+    expect(completed(agent({ mode: 'new', workspace: WORKSPACE }), inCopy)).toEqual(
+      completed(agent({ mode: 'new', workspace: WORKSPACE }), HERE),
+    )
+  })
+
   it('a new session selects a workspace or a DRB, not both', () => {
     const session = {
       mode: 'new',

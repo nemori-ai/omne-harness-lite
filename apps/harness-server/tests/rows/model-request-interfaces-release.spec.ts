@@ -67,7 +67,7 @@ describe('one journey on the interface of each model', () => {
               agents('dispatch', { mode: 'delegate', agent: 'coding', model, instruction: HANDED }),
             ],
           )
-          expect(results).toMatch(/^done request=/u)
+          expect(results).toMatch(/^done\n/u)
           await pollUntil(
             'both outcomes and the report to be answered',
             () => historyOf(tree, session),

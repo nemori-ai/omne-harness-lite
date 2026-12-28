@@ -65,6 +65,8 @@ export async function startLiveStack(
   answerOf: (offer: string) => string | Promise<string>,
   /** The plugins the deployment carries, instead of those of the release. */
   stockDirectory?: string,
+  /** How many model calls of a tenant go on at once; the server of the tests has them one after the other. */
+  callsAtOnce?: number,
 ): Promise<Stack> {
   const scratch = newScratch('desktop-live-')
   const gateway = await startModelGateway(async request => scripted(request.asked))
@@ -80,6 +82,7 @@ export async function startLiveStack(
     storageRoot: scratch.storageRoot,
     port,
     modelRoute: gateway.url,
+    ...(callsAtOnce !== undefined && { unacknowledgedResults: callsAtOnce }),
   }) as {
     ops: { kind: string; id: string; config?: Record<string, unknown> }[]
   }

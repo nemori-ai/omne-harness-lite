@@ -1,4 +1,5 @@
 import {
+  foldedPath,
   roundsOf,
   type CheckpointId,
   type FileAhead,
@@ -68,6 +69,20 @@ export type RoundAhead = Readonly<{
   ahead: readonly FileAhead[]
   earlier: readonly LandingRound[]
 }>
+
+/** Where it only got another name so far, it has what it had under the first one. */
+export function asItIs(
+  files: RoundAhead['files'],
+  { files: written }: LandingWork,
+  path: RelativePath,
+): FileBetween {
+  const file = files.get(path)!
+  const now = written.find(each => each.path === path)?.now ?? null
+  if (file.from !== null || now === null) return file
+  const isFirst = (each: FileBetween) =>
+    foldedPath(each.path) === foldedPath(path) && stateOf(each.from) === now
+  return { ...file, from: [...files.values()].find(isFirst)?.from ?? null }
+}
 
 const landedIn = async ({ checkpoints }: Trees, { before, after }: RoundCheckpoints) =>
   (await between(checkpoints, before, after)).map(({ path, from, to }): LandedFile => ({

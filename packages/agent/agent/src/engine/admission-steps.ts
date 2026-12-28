@@ -243,14 +243,14 @@ export type Released =
   | Readonly<{ step: Step }>
   | Readonly<{
       allowed: AdmissionAsk
-      releaseTarget: string | undefined
+      decision: Extract<Decided, { kind: 'allow' }>
       unjudged(failure: Failure): Step | Promise<Step>
     }>
 
 export async function releaseLoopCall<P, B extends ContentBlock>(
   host: LoopDrive<P, B>,
   read: LoopRecordRead,
-  { call, action }: Readonly<{ call: number; action: ActionId }>,
+  { call, action, serves }: Readonly<{ call: number; action: ActionId; serves: ActionId | null }>,
   tool: LoopToolCall,
   blocked: (by: string, reason: string) => Promise<Step>,
 ): Promise<Released> {
@@ -274,7 +274,7 @@ export async function releaseLoopCall<P, B extends ContentBlock>(
   const before = await host.pass(
     read,
     call,
-    null,
+    serves,
     { ...place, dimension: null, purpose: null },
     {
       action,
@@ -287,7 +287,7 @@ export async function releaseLoopCall<P, B extends ContentBlock>(
   if (typeof before !== 'object' || !('effect' in before)) return { step: before }
   if (before.effect.route === 'vetoed')
     return { step: await blocked('extension', vetoReason(before.effect)) }
-  const judged = await admitAsking(host, read, host.folded(read), admissionPlace(call, null), {
+  const judged = await admitAsking(host, read, host.folded(read), admissionPlace(call, serves), {
     action,
     original: tool.original,
     effectiveArguments: rewrittenArguments(before.effect) ?? tool.effectiveArguments,
@@ -304,5 +304,5 @@ export async function releaseLoopCall<P, B extends ContentBlock>(
     return { step: await host.unless(admissionDown(decision.diagnostic)) }
   }
   const allowed = { action, original: tool.original, effectiveArguments, definition }
-  return { allowed, releaseTarget: decision.releaseTarget, unjudged }
+  return { allowed, decision, unjudged }
 }

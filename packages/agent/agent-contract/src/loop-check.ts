@@ -239,6 +239,11 @@ function unspawnedWithoutAgent(
   return request['agent'] === undefined && !(mode?.form === 'literal' && mode.value === 'spawn')
 }
 
+const unnamedCopy = (request: Readonly<Record<string, LoopField>>): boolean => {
+  const { isolated, name } = request
+  return isolated?.form === 'literal' && isolated.value === true && name === undefined
+}
+
 function collidingCheck(request: Readonly<Record<string, LoopField>>): string | null {
   const checks = request['checks']
   if (checks?.form !== 'literal') return null
@@ -255,6 +260,10 @@ function checkCallRequest(
 ): boolean {
   if (unspawnedWithoutAgent(entry, request)) {
     refuse(at, 'missing-field', `${kind}: agent is required unless mode is spawn`)
+    return false
+  }
+  if (unnamedCopy(request)) {
+    refuse(at, 'missing-field', `${kind}: name is required with isolated: true`)
     return false
   }
   const colliding = collidingCheck(request)

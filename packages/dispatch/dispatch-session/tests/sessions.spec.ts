@@ -15,7 +15,7 @@ import {
   loopGraphDigest,
 } from '@omne-harness/session-contract'
 import { testingWorkspace } from '@omne-harness/session-contract/testing'
-import { DISPATCH_SOURCES } from '../src/index.ts'
+import { DISPATCH_SOURCES, type Called } from '../src/index.ts'
 import {
   LEGAL_TENANT,
   MODES,
@@ -131,6 +131,150 @@ describe('the row of a session', () => {
     const second = world()
     second.script.modes = { kind: 'unavailable' }
     expect(await second.sessions.row(TENANT, PARENT)).toEqual({ kind: 'unavailable' })
+  })
+})
+
+describe('whether the session of a dispatch was ever made (DP-04)', () => {
+  const ask = (w: ReturnType<typeof world>, change: Partial<Dispatch> = {}) => {
+    const dispatch = dispatchOf(change)
+    const { session, input, create } = startOf(dispatch.id)
+    const asked = { session: session as unknown as SessionRef, dispatch }
+    const stands = (more: Partial<WorkSnapshot>) =>
+      w.script.works.set(session, { kind: 'read', value: work(session, more) })
+    return { input, create, stands, wasMade: () => w.sessions.wasMade(TENANT, asked) }
+  }
+  const BEGUN = { pending: ['msg_1'] } as unknown as Partial<WorkSnapshot>
+  const DENIED = failure('denied')
+  const CONFLICT = failure('conflict')
+
+  it('is made when its starting input is there, and nothing is written', async () => {
+    const w = world()
+    const { input, wasMade } = ask(w)
+    w.script.fates.set(input, { ok: { kind: 'pending', returnedFrom: null } })
+    expect(await wasMade()).toBe('made')
+    expect(w.made('create')).toEqual([])
+  })
+
+  it.each(['delegate', 'handoff'] as const)(
+    'where the input is not there, the operation that would make the %s is taken by a session with nothing to do',
+    async mode => {
+      const w = world()
+      const { create, wasMade } = ask(w, { mode })
+      expect(await wasMade()).toBe('never')
+      const kind = mode === 'handoff' ? 'handoff' : 'child'
+      expect(w.made('create')).toMatchObject([
+        {
+          operation: create,
+          creation: { modes: null, standing: { initial: null, relation: { kind } } },
+        },
+      ])
+    },
+  )
+
+  it.each<[string, Called<unknown> | Error, string]>([
+    ['is done', { ok: null }, 'never'],
+    ['was done before', { failure: { kind: 'invalid', field: 'intent', reason: 'r' } }, 'never'],
+    ['has no known result', 'unknown', 'unknown'],
+    ['is not carried out now', new Error('down'), 'unknown'],
+  ])(
+    'the session with nothing to do is put away, and it is not known before that %s',
+    async (_name, answer, said) => {
+      const w = world()
+      w.script.archive = answer
+      const { wasMade, stands } = ask(w)
+      expect(await wasMade()).toBe(said)
+      stands({})
+      for (const taken of [CONFLICT, DENIED]) {
+        w.script.create = taken
+        expect(await wasMade()).toBe(said)
+      }
+      const put = w.made('archive') as { session: string; operation: string }[]
+      expect(put[0]).toMatchObject({ session: startOf(dispatchOf().id).session })
+      expect(put).toEqual([put[0], put[0], put[0]])
+    },
+  )
+
+  it.each([
+    ['the operation is taken already', CONFLICT],
+    ['dispatch may not create any more', DENIED],
+  ])('is made where %s, and the session has work', async (_name, answer) => {
+    const w = world()
+    const { wasMade, stands } = ask(w)
+    stands(BEGUN)
+    w.script.create = answer
+    expect(await wasMade()).toBe('made')
+    expect(w.made('archive')).toEqual([])
+  })
+
+  it('is never made where dispatch may not create any more and no session is there; it is not known while that cannot be told', async () => {
+    const w = world()
+    w.script.create = DENIED
+    const { wasMade } = ask(w)
+    expect(await wasMade()).toBe('never')
+    for (const there of [{ kind: 'unavailable' } as const, new Error('down')]) {
+      w.script.there = there
+      expect(await wasMade()).toBe('unknown')
+    }
+  })
+
+  it.each<[string, Called<unknown> | Error, string]>([
+    ['is refused', { failure: { kind: 'archived' } }, 'never'],
+    [
+      'is not carried out now',
+      { failure: { kind: 'unavailable', owner: 'o', diagnostic: 'd' } },
+      'unknown',
+    ],
+    ['has no known result', 'unknown', 'unknown'],
+    ['fails', new Error('down'), 'unknown'],
+  ])('when that creation %s', async (_name, answer, said) => {
+    const w = world()
+    w.script.create = answer
+    expect(await ask(w).wasMade()).toBe(said)
+  })
+
+  it('is not known while the input cannot be read, and then nothing is written', async () => {
+    const w = world()
+    const { input, wasMade } = ask(w)
+    w.script.fates.set(input, new Error('down'))
+    expect(await wasMade()).toBe('unknown')
+    expect(w.made('create')).toEqual([])
+  })
+})
+
+describe('a dispatch whose component may not ask of sessions any more', () => {
+  const SELF = startOf(dispatchOf().id).session
+  const denied = (stands: Partial<WorkSnapshot> | null) => {
+    const w = world()
+    w.script.create = failure('denied')
+    if (stands !== null) w.script.works.set(SELF, { kind: 'read', value: work(SELF, stands) })
+    const dispatch = dispatchOf()
+    const started = { ...dispatch, session: SELF as unknown as SessionRef }
+    return {
+      w,
+      create: () =>
+        w.sessions.create(TENANT, { session: started.session, dispatch, permission: 'never' }),
+      fate: () => w.sessions.startFate(TENANT, started),
+      stop: () => w.sessions.cancelStart(TENANT, started),
+    }
+  }
+  const GOING = { run: { kind: 'active', run: RUN } } as unknown as Partial<WorkSnapshot>
+
+  it('goes on where its session is there, and fails where it is not; it is not known while that cannot be told', async () => {
+    expect(await denied(GOING).create()).toEqual({ kind: 'created' })
+    const { w, create } = denied(null)
+    expect(await create()).toEqual({ kind: 'failed', detail: 'denied' })
+    w.script.there = { kind: 'unavailable' }
+    expect(await create()).toEqual({ kind: 'unknown' })
+  })
+
+  it('is followed and stopped by what the session itself tells', async () => {
+    const { w, fate, stop } = denied(GOING)
+    expect(await fate()).toEqual({ kind: 'read', value: { kind: 'running' } })
+    expect(await stop()).toEqual({ kind: 'requested' })
+    expect(w.made('cancelRun')).toMatchObject([{ session: SELF, run: RUN }])
+    const none = denied(null)
+    expect(await none.fate()).toEqual({ kind: 'read', value: { kind: 'absent' } })
+    expect(await none.stop()).toMatchObject({ kind: 'stopped' })
   })
 })
 

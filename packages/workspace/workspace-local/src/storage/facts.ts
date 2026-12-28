@@ -142,6 +142,12 @@ export function sqlTxn(port: SqlPort): WorkspaceTxn {
           state === 'active' ? 1 : 0,
         ],
       ),
+    placeInstance: (instance, { occupancy, material }) =>
+      run('UPDATE ws_instances SET occupancy = ?, material = ? WHERE instance = ?', [
+        occupancy,
+        JSON.stringify(material),
+        instance,
+      ]),
     setInstanceState: (instance, state) =>
       run('UPDATE ws_instances SET active = ? WHERE instance = ?', [
         state === 'active' ? 1 : 0,

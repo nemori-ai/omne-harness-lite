@@ -1,19 +1,24 @@
 import {
+  because,
   aheadOf,
   inLandingOrder,
   landingId,
   operationId,
+  type CheckpointId,
   type CopyFinished,
   type CopyTerms,
   type FinishAsked,
   type LandingEnd,
+  type LandingSaying,
   type LineFinished,
   type LineOfWork,
   type OperationId,
   type RelativePath,
+  type WorkspaceCopies,
 } from '@omne-harness/workspace-contract'
 import type { CopyRecord, LandingTerms } from '../copy-txn.ts'
 import { digestOf } from '../gate.ts'
+import { named } from '../landing/rework.ts'
 import { lineOf, type CopyDeps } from './dependencies.ts'
 import { marksLeft } from './marks-left.ts'
 import type { Places } from './places.ts'
@@ -30,10 +35,14 @@ const ABOUT_LENGTH = 2_000
 const passFor = (pass: OperationId, { copy }: CopyRecord) =>
   operationId(`pass-${digestOf([pass, copy])}`)!
 
-type Looked = Readonly<{ hasChanges: boolean; marked: readonly RelativePath[] }>
+type Looked = Readonly<{
+  hasChanges: boolean
+  marked: readonly RelativePath[]
+  at: CheckpointId | null
+}>
 
 /** Whoever does the landings looks at it again, and is the one who gives up once that is no use: so this one ends as well. */
-const UNREAD: Looked = { hasChanges: true, marked: [] }
+const UNREAD: Looked = { hasChanges: true, marked: [], at: null }
 
 export function createFinishing(deps: CopyDeps, places: Places) {
   const { store, copies, now } = deps
@@ -45,24 +54,38 @@ export function createFinishing(deps: CopyDeps, places: Places) {
     if (answered !== null) return { kind: 'ended', end: answered.value as LandingEnd }
     const { standing } = readIn(await store.sourceAt(source))
     const ask = standing?.asks.find(each => each.copy === record.copy && each.pass === pass)
-    return standing == null || ask === undefined
-      ? null
-      : { kind: 'waiting', landing: ask.landing, ahead: aheadOf(standing.queue, record.copy) }
+    if (standing == null || ask === undefined) return null
+    const { landing, check, terms } = ask
+    const ahead = aheadOf(standing.queue, record.copy)
+    if (check == null || check.end !== null) return { kind: 'waiting', landing, ahead, check: null }
+    const { id, prepare, command } = check
+    const { directory } = record
+    const wanted = { id, directory, prepare, command, timeoutMs: terms.checkMs }
+    return { kind: 'waiting', landing, ahead, check: wanted }
   }
 
   async function look(record: CopyRecord): Promise<Looked> {
     const { copy, workspace, origin } = record
     const found = await places.find(origin.tenant, workspace, copy)
-    if (found.kind !== 'place') throw new Hindered('never', 'the copy is not there')
+    if (found.kind !== 'place') throw new Hindered('never', because('copy-gone'))
     const { root, as } = found.place
     const checkpoints = copies.checkpointsOf(workspace)
     const asked = { directory: root.root, as, line: lineOf.copy(copy), beside: origin.base }
     const { checkpoint } = kept(await checkpoints.record(asked))
-    if (checkpoint === origin.base) return { hasChanges: false, marked: [] }
+    if (checkpoint === origin.base) return { hasChanges: false, marked: [], at: checkpoint }
     const { changes } = kept(await checkpoints.compare(origin.base, checkpoint))
     const paths = changes.flatMap(change => (change.kind === 'removed' ? [] : [change.path]))
     const sides = { base: origin.base, now: checkpoint }
-    return { hasChanges: true, marked: await marksLeft(checkpoints, sides, record.why, paths) }
+    const marked = await marksLeft(checkpoints, sides, record.more, paths)
+    return { hasChanges: true, marked, at: checkpoint }
+  }
+
+  /** What was said in an earlier round is over with that. */
+  async function saidIn({ copy, origin, more }: CopyRecord, run: string) {
+    if (more.said === null || more.said.run === run) return more.said
+    const over = { tenant: origin.tenant, copy, said: null }
+    committed(await store.onCopies('say-of-landing', over))
+    return null
   }
 
   async function finishOne(
@@ -74,30 +97,35 @@ export function createFinishing(deps: CopyDeps, places: Places) {
     const answered = await known(record, pass)
     if (answered !== null) return answered
     const { copy, origin } = record
-    const { hasChanges, marked } = await look(record).catch((error: unknown) => {
+    const said = await saidIn(record, asked.run)
+    const { hasChanges, marked, at } = await look(record).catch((error: unknown) => {
       deps.diagnose(`${copy} asks to land unread: ${String(error)}`)
       return UNREAD
     })
+    if (hasChanges && said?.kind === 'put-off') return { kind: 'put-off', reason: said.reason }
     const answer = committed(
       await store.onCopies('ask-to-land', {
-        ...asked,
         about: asked.about.slice(0, ABOUT_LENGTH),
+        uncheckedFor: said?.kind === 'unchecked' ? said.reason : null,
         pass,
         tenant: origin.tenant,
         copy,
         landing: landingId(`landing-${digestOf([copy, pass]).slice(0, 32)}`)!,
         terms: termsOf(terms),
         hasChanges,
-        hasMarkers: marked.length > 0,
+        marked: named(marked),
+        at,
         atMs: now(),
       }),
     )
-    if (answer.kind === 'waiting') deps.landingAsked?.(origin.source)
-    return answer.kind === 'refused' ? { ...answer, files: marked } : answer
+    if (answer.kind !== 'waiting') return answer
+    deps.landingAsked?.(origin.source)
+    return { ...answer, check: null }
   }
 
   const isDone = (finished: CopyFinished): boolean =>
     finished.kind === 'nothing-to-land' ||
+    finished.kind === 'put-off' ||
     (finished.kind === 'ended' && finished.end.kind === 'landed')
 
   const copiesOf = async (tenant: string, line: LineOfWork) =>
@@ -123,6 +151,33 @@ export function createFinishing(deps: CopyDeps, places: Places) {
             return { kind: 'asked', copies: done, isOver: finished.kind !== 'waiting' }
         }
       return { kind: 'asked', copies: done, isOver: true }
+    },
+
+    async say(tenant: string, line: LineOfWork, saying: LandingSaying) {
+      const mine = await copiesOf(tenant, line)
+      const said = { ...saying, reason: saying.reason.slice(0, ABOUT_LENGTH), atMs: now() }
+      for (const { copy } of mine)
+        committed(await store.onCopies('say-of-landing', { tenant, copy, said }))
+      return mine.length === 0 ? ('no-copy' as const) : ('said' as const)
+    },
+
+    async checked(
+      tenant: string,
+      line: LineOfWork,
+      { copy, ...of }: Parameters<WorkspaceCopies<never>['checked']>[2],
+    ): Promise<void> {
+      const record = (await copiesOf(tenant, line)).find(each => each.copy === copy)
+      if (record === undefined) return
+      const checkpoints = copies.checkpointsOf(record.workspace)
+      const { standing } = readIn(await store.sourceAt(record.origin.source))
+      const ask = standing?.asks.find(each => each.copy === copy)
+      // Held before it is said to be how the copy was prepared: later ones are looked at beside it.
+      if (of.isPrepared && ask?.check != null)
+        kept(await checkpoints.hold(lineOf.copy(copy), [ask.check.checkpoint]))
+      const answer = committed(
+        await store.onCopies('check-ended', { tenant, copy, ...of, atMs: deps.now() }),
+      )
+      if (answer.kind === 'taken') deps.landingAsked?.(record.origin.source)
     },
 
     async callAway(tenant: string, line: LineOfWork, pass: OperationId | null): Promise<void> {

@@ -22,6 +22,7 @@ import {
   todoItemsOf,
   type BoundTodoItems,
   type TodoAuthorFailure,
+  type TodoAuthorItem,
   type TodoAuthorReply,
 } from './todo-items-port.ts'
 import {
@@ -34,7 +35,7 @@ import {
 
 const returns = textReturns(todoAdoption)
 const guide =
-  'Todo items belong to the current Session. Use stable item ids. Text is preserved and must be nonblank, at most 4096 UTF-8 bytes. list defaults to 50 items, with a maximum of 100. Pass the complete next cursor to continue. A changed revision requires restarting from the first page. recovered receipts describe the original operation, not the current item state. When it is not known whether a change was made, read the list before you send it again. Changing text requires add then remove, which are separate operations. No automatic Context projection is provided.'
+  'Todo items belong to the current Session. Use stable item ids. Text is preserved and must be nonblank, at most 4096 UTF-8 bytes. list defaults to 50 items, with a maximum of 100. Pass the complete next cursor to continue. When the list changed since the page before, start again from the first page. An answer with recovered true is that of a change made before: it tells the item as it was then, not as it is now. When it is not known whether a change was made, read the list before you send it again. Changing text requires add then remove, which are separate operations. No automatic Context projection is provided.'
 const menu: CommandTable = {
   name: 'TodoItems',
   encoding: 'wrapped',
@@ -108,6 +109,14 @@ function run(args: Asked, todos: BoundTodoItems): Promise<TodoAuthorReply> {
       return todos.list({ after: args.after, limit: args.limit })
   }
 }
+const itemOf = ({ id, text, status }: TodoAuthorItem) => ({ id, text, status })
+/** What a call can go on from; where the session keeps the change, and whose it is, is not for the model. */
+function toldOf(done: Extract<TodoAuthorReply, { ok: unknown }>['ok']): object {
+  if ('item' in done)
+    return { item: itemOf(done.item), ...(done.receipt.recovered && { recovered: true }) }
+  const { items, next, left } = done
+  return { items: items.map(itemOf), next, ...(left && { left }) }
+}
 const tooLarge = (args: Asked): CallFailure =>
   args.kind === 'list'
     ? {
@@ -134,7 +143,7 @@ async function execute(
   }
   const answer = await run(args, todos)
   if ('failure' in answer) throw new ToolCallError(todoFailure(answer.failure, args))
-  const text = JSON.stringify(answer)
+  const text = JSON.stringify({ ok: toldOf(answer.ok) })
   if (Buffer.byteLength(text) > maximum) throw new ToolCallError(tooLarge(args))
   return text
 }
@@ -231,9 +240,10 @@ export const todoItemsToolModule: ToolImplementationModule<null, ToolMessageCont
   executor: describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'TodoItems',
-    revision: '2',
+    revision: '3',
     returns: 'Published raw value, model body and system offloading policy.',
-    changes: 'Five bound Session Todo commands with complete JSON receipts and pages.',
+    changes:
+      'Five bound Session Todo commands; an answer gives each item by its id, text and status, and no number of the record behind it.',
   }),
   createAuthor: createTodoItemsAuthor,
 }

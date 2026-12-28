@@ -75,6 +75,7 @@ describe('a bound answer is kept', () => {
     const fresh = createSessionPrincipalBindings({
       storage: a.provider.storage,
       domains: a.storageOptions.domains,
+      combination: a.storageOptions.combination,
     })
     expect(boundOf(await fresh.read({ tenant: TENANT_A, session: SESSION })).source).toEqual(
       first.source,

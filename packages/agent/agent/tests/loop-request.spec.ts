@@ -214,6 +214,15 @@ describe('an agent node as one call of the tool Agents (C106)', () => {
     )
   })
 
+  it('asks for a copy of its own under the name that came out of the graph, and for none under what is no name', () => {
+    const copied = { agent: 'coder', instruction: 'fix it', isolated: true }
+    expect(requestOf('agent', { ...copied, name: 'fee' })).toEqual(
+      dispatching('delegate to coder', { mode: 'delegate', ...copied, name: 'fee' }),
+    )
+    for (const name of [7, '', null])
+      expect(requestOf('agent', { ...copied, name })).toBe('name is not text')
+  })
+
   it('spawns with the model and the effort it writes, and names no definition it does not write', () => {
     const spawning = { mode: 'spawn', instruction: 'fix it', model: 'fast', effort: 'high' }
     expect(requestOf('agent', { ...spawning, loop: 'plan-act', detach: true })).toEqual(

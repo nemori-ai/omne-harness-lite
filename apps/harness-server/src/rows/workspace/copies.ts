@@ -84,9 +84,5 @@ export async function hostCopies(ctx: Context, places: CopiesPlaces): Promise<Co
       mayWrite: async asked =>
         holder.permits?.mayWrite(asked) ?? { kind: 'unavailable', diagnostic: NOT_MOUNTED },
     },
-    // A project that names a check is given no copies yet, so this is asked only of one that came to name it since.
-    checks: {
-      check: async () => ({ kind: 'unchecked', reason: 'checks are not run before a landing yet' }),
-    },
   }
 }

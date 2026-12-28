@@ -31,8 +31,11 @@ export type Chosen = Readonly<{
 
 export type GoTo = Readonly<{ from: number; to: number; turn: object }>
 
+export type ComparedWith = Readonly<{ file: SeenFile; bytes: Uint8Array | null }>
+
 export type FileViewGiven = Readonly<{
   file: SeenFile
+  before: ComparedWith | null
   /** All of the file, checked to be the version `file` names; none for a view that reads by parts. */
   bytes: Uint8Array | null
   read: (range: FileRange) => Promise<SourceRead>
@@ -52,6 +55,7 @@ export type FileViewSays = Readonly<{
   reads?: 'whole' | 'parts'
   edits?: boolean
   mergesByLines?: boolean
+  compares?: boolean
   /** It is there to be picked, and is not what a file opens in. */
   spare?: boolean
 }>
@@ -86,7 +90,7 @@ export const fileViews = defineChoicePoint<FileViewGiven, FileViewSays>({
     says: 'an ending with its dot, name:<whole name>, type:<media type> or type:<family>/*, in lower case',
   },
   subject:
-    'file: identity, name, origin, mediaType, bytes, version, scriptsOpen; bytes: all of the file as a Uint8Array, null when reads is "parts"; read({ from, to }): answers { kind: "read", bytes }, "changed", "gone" or "unreadable" with a reason; draft: { content, isEditable, type(content) } when edits is true, else null; Tools: a component whose children stand on the row over the file; place: { was, keep(text) }; ownsSave(true) while the view saves by itself; follow(href); choose({ text, lines: { from, to } or place: words }) when the person chose something, choose(null) once they have not; host: what the application lends',
+    'file: identity, name, origin, mediaType, bytes, version, scriptsOpen; bytes: all of the file as a Uint8Array, null when reads is "parts"; read({ from, to }): answers { kind: "read", bytes }, "changed", "gone" or "unreadable" with a reason; draft: { content, isEditable, type(content) } when edits is true, else null; Tools: a component whose children stand on the row over the file; place: { was, keep(text) }; before: { file, bytes } of the version to compare with while two are compared and compares is true, else null; ownsSave(true) while the view saves by itself; follow(href); choose({ text, lines: { from, to } or place: words }) when the person chose something, choose(null) once they have not; host: what the application lends',
   example: EXAMPLE,
   carries: {
     reads: said(
@@ -97,6 +101,10 @@ export const fileViews = defineChoicePoint<FileViewGiven, FileViewSays>({
     mergesByLines: {
       shape: { kind: 'boolean' },
       says: 'false when what it edits cannot be merged line by line',
+    },
+    compares: {
+      shape: { kind: 'boolean' },
+      says: 'true when it can show what changed between two versions of a file by itself',
     },
     spare: {
       shape: { kind: 'boolean' },

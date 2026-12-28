@@ -113,6 +113,7 @@ export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): Workspace
     landing: landing => read('landing', landing),
     keptOver: (atMs, limit) => ofAll('kept-over', String(atMs), String(limit)),
     landingsDue: (atMs, limit) => ofAll('landings-due', String(atMs), String(limit)),
+    landingsSorted: (tenant, line) => read('landings-sorted', tenant, line),
     tellingsOwed: limit => ofAll('tellings-owed', String(limit)),
   }
 }

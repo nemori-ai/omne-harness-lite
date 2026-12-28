@@ -1,7 +1,10 @@
 import {
   alsoAside,
   fileCame,
+  namesKnownAfterStop,
   lookedAfterStop,
+  respelled,
+  respellingsIn,
   startRound,
   type CheckpointId,
   type FileState,
@@ -12,13 +15,15 @@ import {
 } from '@omne-harness/workspace-contract'
 import { Hindered, kept } from '../copies/trouble.ts'
 import type { AsideKept, WorkInHand } from '../copy-txn.ts'
-import { recordSide, type Landing, type LandingDeps } from './dependencies.ts'
+import type { Place } from '../copies/places.ts'
+import { recordSide, type LandingDeps, type Placing } from './dependencies.ts'
 import { fileWriterIn, type FileCame } from './file-writing.ts'
+import { respellDirectories, respellFiles } from './respelling.ts'
 import { asideSince, theirsAside } from './put-aside.ts'
-import { composed, placed, statesIn, type RoundAhead, type Trees } from './rounds.ts'
+import { asItIs, composed, placed, statesIn, type RoundAhead, type Trees } from './rounds.ts'
 import { between, eachContent, stateOf } from './trees.ts'
 
-export type Writing = Landing & Readonly<{ work: WorkInHand }>
+export type Writing = Placing & Readonly<{ source: Place; work: WorkInHand; isUndoing?: true }>
 type AsideNoted = Pick<WorkInHand, 'aside' | 'lookedAt'>
 export type RoundDone = AsideNoted & Readonly<{ work: LandingWork; stop: LandingStop | null }>
 
@@ -46,7 +51,7 @@ export function createRound(
     lookedAt: [...lookedAt],
   })
   const leftNow = () => doing.files.filter(({ came }) => came === 'left')
-  const fileAt = (path: RelativePath) => files.get(path)!
+  const fileAt = (path: RelativePath) => asItIs(files, doing, path)
 
   async function theirsAmong(path: RelativePath, ids: readonly string[]): Promise<Set<string>> {
     const found = new Set<string>()
@@ -119,24 +124,27 @@ export function createRound(
   return {
     /** After a stop: what each file holds tells how far it came. */
     async goOn(untold?: (error: unknown) => void): Promise<void> {
-      const known = work.aside.filter(
-        ({ path, written: by }) =>
-          files.has(path) &&
-          by.now === stateOf(fileAt(path).from) &&
-          by.into === stateOf(fileAt(path).to),
-      )
-      const earlierAside = work.aside.filter(each => !known.includes(each))
-      doing = startRound({ files: [], aside: earlierAside, rounds: earlier }, ahead)
-      for (const [index, { path, theirs }] of known.entries())
-        doing = known.slice(0, index).some(each => each.path === path)
-          ? alsoAside(doing, path, theirs)
-          : fileCame(doing, path, { kind: 'written', theirs })
-
       const { checkpoint } = kept(await recordSide(writing, source, line, work.seen))
       const changed = await between(checkpoints, work.seen, checkpoint)
       const present = new Map(changed.map(file => [file.path, file.to]))
       const holds = (path: RelativePath) =>
         stateOf(present.has(path) ? present.get(path)! : (files.get(path)?.from ?? null))
+      const gone = respellingsIn(doing).find(({ from }) => holds(from.path) === null)?.from
+      const there = gone && (await contents.stat({ ...source.root, path: gone.path }))
+      const isOne = there?.kind === 'read'
+      const begunWith = (aside: WorkInHand['aside']) => {
+        const begun = startRound({ files: [], aside, rounds: earlier }, ahead)
+        return isOne ? namesKnownAfterStop(begun, holds) : begun
+      }
+      const inThisRound = new Map(begunWith([]).files.map(file => [file.path, file]))
+      const isKnown = ({ path, written: by }: AsideKept) =>
+        by.now === inThisRound.get(path)?.now && by.into === inThisRound.get(path)?.into
+      const known = work.aside.filter(isKnown)
+      doing = begunWith(work.aside.filter(each => !known.includes(each)))
+      for (const [index, { path, theirs }] of known.entries())
+        doing = known.slice(0, index).some(each => each.path === path)
+          ? alsoAside(doing, path, theirs)
+          : fileCame(doing, path, { kind: 'written', theirs })
       const met = leftNow().filter(({ path, now }) => holds(path) !== now)
       const looking = asideUntold(met.map(({ path }) => path))
       await (untold === undefined ? looking : looking.catch(untold))
@@ -144,9 +152,22 @@ export function createRound(
     },
 
     async write(signal?: AbortSignal): Promise<void> {
+      await respellDirectories(
+        contents,
+        source.root,
+        leftNow().map(({ path }) => fileAt(path)),
+      )
+      for (const { pair, answer } of await respellFiles(
+        { contents, checkpoints },
+        source.root,
+        respellingsIn(doing),
+      ))
+        if (answer.kind === 'written') doing = respelled(doing, pair)
+        else if (answer.kind !== 'cannot') await came(pair.from.path, answer)
       const left = leftNow().map(({ path, now, into }) => ({ path, states: [now, into] }))
       await eachContent(checkpoints, left, async ({ path }, [from = null, to = null]) => {
         if (signal?.aborted === true) throw new Hindered('now', 'stopping')
+        if (!leftNow().some(file => file.path === path)) return true
         await came(path, await write({ file: fileAt(path), from, to }))
         return stop === null
       })
