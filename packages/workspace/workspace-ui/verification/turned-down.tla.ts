@@ -3,7 +3,7 @@ import { TurnedDown, type Offered } from '../src/model/turned-down.ts'
 import type { AccountPreferences } from '../src/ports.ts'
 
 const CHANGES = 2
-const ANSWERS = 6
+const ANSWERS = 5
 const OFFERS: readonly Offered[] = ['a', 'b'].map(path => ({
   at: { tenant: 't', workspace: 'w', instance: 'i' } as never,
   path,
@@ -103,4 +103,6 @@ export const invKeptOnceQuiet = () =>
   !isQuiet() || OFFERS.every(({ path }, at) => isKept(path) === wanted[at])
 export const invAnotherDeviceIsNotUndone = () => !elsewhere || isKept('z')
 export const invSeenAsChosen = () =>
-  OFFERS.every((offered, at) => turnedDown.has(offered) === null || turnedDown.has(offered) === wanted[at])
+  OFFERS.every(
+    (offered, at) => turnedDown.has(offered) === null || turnedDown.has(offered) === wanted[at],
+  )

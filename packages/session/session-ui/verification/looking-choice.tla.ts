@@ -1,8 +1,5 @@
 /** Whether what is on show goes along is as the account has it, and nothing says it is set that is not known to be. */
-import {
-  LookingChoice,
-  type AccountPreferences,
-} from '../src/model/looking-choice.ts'
+import { LookingChoice, type AccountPreferences } from '../src/model/looking-choice.ts'
 
 const SETS = 2
 const ANSWERS = 6
