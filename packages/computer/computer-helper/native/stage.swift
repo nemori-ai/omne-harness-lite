@@ -96,6 +96,7 @@ final class Stage: @unchecked Sendable {
     seat.onAct = { [weak self] in self?.stirs() }
     seat.unseen = { [screen] in screen.frame }
     seat.guarded = { [keys] in keys.stood }
+    seat.guardedBriefly = { [keys] in keys.stoodBriefly }
   }
 
   /// Something is done there just now, of which a window may come.
@@ -108,6 +109,15 @@ final class Stage: @unchecked Sendable {
     }
   }
 
+  /// Does what takes the keyboard for a moment in an application whose windows the person has before them. It has it no more
+  /// before the guard goes. False: no guard can stand there, and nothing was done.
+  func guarding(_ pid: pid_t, _ work: () throws -> Void) rethrows -> Bool {
+    let done: Void? = try keys.whileStanding(at: pid) { () throws -> Void in
+      defer { _ = waits(1) { !seat.hasKeyboard(pid) } }
+      try work()
+    }
+    return done != nil
+  }
   func children(of run: Run) -> [Run] { lock.withLock { guests.values.filter { $0.parent == run.name }.map(\.run) } }
   /// What one of them began is for this screen too, from before its first window comes.
   private func adopts(_ all: [Guest]) {

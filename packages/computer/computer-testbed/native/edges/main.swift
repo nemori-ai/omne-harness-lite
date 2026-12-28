@@ -1,4 +1,5 @@
-// Windows of a person that reach over every edge of their display, and one that does not. As long as this runs nobody moves them.
+// Windows of a person that reach over every edge of their display, and one that does not. As long as this runs nobody moves
+// them. `over <program>`: one alone, that lies over the lower corner of the window of that program.
 import AppKit
 
 let app = NSApplication.shared
@@ -13,9 +14,20 @@ private func paper(_ name: String, _ x: CGFloat, _ y: CGFloat) -> NSWindow {
   window.setFrameOrigin(NSPoint(x: x, y: y))
   return window
 }
-let all = [
-  paper("Inside", 420, 420), paper("Left", -160, 300), paper("Right", screen.maxX - 160, 300), paper("Below", 800, -140),
-]
+private func box(of program: String) -> CGRect? {
+  let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+  let one = all.first { $0[kCGWindowOwnerName as String] as? String == program && $0[kCGWindowLayer as String] as? Int == 0 }
+  return (one?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
+}
+private let words = CommandLine.arguments
+let all =
+  if words.count == 3, let under = box(of: words[2]) {
+    [paper("Over", under.maxX - 60, screen.maxY - under.maxY - 180)]
+  } else {
+    [
+      paper("Inside", 420, 420), paper("Left", -160, 300), paper("Right", screen.maxX - 160, 300), paper("Below", 800, -140),
+    ]
+  }
 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
   print("ready")
   fflush(stdout)

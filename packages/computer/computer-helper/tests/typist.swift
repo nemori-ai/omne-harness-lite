@@ -14,6 +14,8 @@ import Carbon
   static let isBusy = CommandLine.arguments.contains("busy")
   nonisolated(unsafe) static var second: pid_t = 0
   nonisolated(unsafe) static var (hasSettled, slowestTurn) = (false, 0.0)
+  /// They stop to think after each page.
+  static let isSlow = CommandLine.arguments.contains("slow")
   static let isSounding = CommandLine.arguments.contains("sounds")
   /// Those that took the front, also for less than it takes to press a key.
   nonisolated(unsafe) static var others: [String: Int] = [:]
@@ -108,7 +110,7 @@ import Carbon
           if isBusy { usleep(5_000_000) }
           continue
         }
-        while part.count < (isFull || isBusy ? 80 : 200), !isOver {
+        while part.count < (isFull || isBusy || isSlow ? 80 : 200), !isOver {
           if stranger(but: old) != nil {
             isVoid = true
             while !isOver, stranger(but: old) != nil {
@@ -136,7 +138,7 @@ import Carbon
           at += 1
           usleep(35_000)
         }
-        usleep(250_000)
+        usleep(isSlow ? 4_000_000 : 250_000)
         let written = DispatchQueue.main.sync { () -> String in
           defer { page.string = "" }
           return page.string

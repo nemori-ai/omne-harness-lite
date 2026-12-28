@@ -62,6 +62,8 @@ struct Hand {
   let pointers: Pointers
   /// On the screen of the agents nobody else is at the application, and it need not rest between two steps.
   let staysAwake: Bool
+  /// Keeps the keys of the person from an application while something is done there; false where that cannot be.
+  var guarding: (pid_t, () throws -> Void) throws -> Bool = { _, _ in false }
   let app: AXUIElement
   /// Whether this step already saw to it that the application takes itself for the one in use.
   var isInUse = false

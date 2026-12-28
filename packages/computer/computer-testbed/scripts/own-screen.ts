@@ -22,6 +22,7 @@ const TRIALS = [
   'real-own-menus',
   'real-own-panels',
   'real-own-beside',
+  'real-own-before',
   'real-own-sight',
   'real-own-strokes',
   'real-own-hover',
