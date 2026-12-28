@@ -375,7 +375,7 @@ it('gives a full page of 100 items in many bytes, and asks for fewer when a page
   expect(JSON.parse(large)).toEqual({ ok: { items, next: cursor } })
   expect(new TextEncoder().encode(large).byteLength).toBeLessThanOrEqual(1048576)
   expect(await fixture(256).run('list', { limit: 100 }, replying({ ok: page }))).toBe(FEWER)
-  expect(await fixture(256).run('add', { text: 'w' }, replying({ ok: receipt }))).toBe(
+  expect(await fixture(64).run('add', { text: 'w' }, replying({ ok: receipt }))).toBe(
     'add ran to its end and its effects stand, but its result cannot be given: its receipt is larger than one result may be. Do not send it again; read it with TodoItems list.',
   )
 })
