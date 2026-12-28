@@ -9,14 +9,14 @@ description: Tactics for getting work done in the applications of the person's o
 
 ## 1. Decide whether a window is the way
 
-- What you want is a file, and you can write or compute it: write the file, then `open` it with `file` and check it with one `read` or `shot`. Building the same thing by steps in a window costs many calls.
+- What you want is a file, and you can write or compute it: write the file, then `open` it with `file` and check it with one `read` or `shot`.
 - The state lives in the application (a document that is open, a setting, a list with no file behind it): use the window.
-- Work out numbers and long texts before you begin. A window is where a result goes, not where you think.
+- Work out numbers and long texts before you begin.
 
 ## 2. Look with the cheapest thing that answers
 
 1. The outline of `open`. It is often enough to act.
-2. `find` with one or two words that stand in the window, with `role` when many match.
+2. `find` with one or two words that stand in the window, with `role` when many match. `Check-in|Check-out|Guests` finds all three in one call.
 3. `read` with `scope` on the one part you need. Follow `cursor` while it matters.
 4. `shot`, when the structure says `reading=none`, when the application only draws what you need (cells, a canvas, a chart), or when it matters how something looks. Give `scope` to enlarge one element, or `region` to enlarge a part of the last picture: small letters, a small target. Places then count from the corner of that new picture.
 
@@ -44,8 +44,21 @@ Do not take a picture to learn what a reference already tells you. What is not i
 
 ## 4. Cut the work into batches
 
-- One `act` for the steps that belong together: all fields of a form, the choices beside them, the button at the end if it can be undone.
-- End the batch before a step whose result you need to read before you can choose the next one: a new window, a sheet, a list that is filtered again, anything that moves the elements you point at next. Where you know already what comes and what to do then, put a `wait` for it in between and go on; when it does not come, the rest is not done.
+A call costs more than the steps in it. Write down all you can foresee in one `act`, also over several pages:
+
+```json
+{"steps": [
+  {"do": "fill", "on": "w1:e10", "text": "2026-06-13"},
+  {"do": "pick", "on": "w1:e25", "option": "Top rated"},
+  {"do": "click", "on": "button \"Search\""},
+  {"do": "click", "on": "Sea View Hotel"}
+], "show": "Suite|Book|Total"}
+```
+
+- An element without a reference goes by the words on it, with its role before them if you like. It is looked for when its step comes and waited for, so a step can name what only the one before brings up. Where several are called so, the batch stops and lists them.
+- `show` tells afterwards only what has one of these words, with references: what the next batch needs, without a `find`.
+- One batch for a whole form and the button at its end if that can be undone. `fill` needs no click before it and no look after it.
+- End it where you have to read before you can choose. Where only time has to pass, put a `wait` in between.
 - End it before what cannot be undone: sending, paying, deleting, overwriting, publishing. Look at what is about to happen, and ask the person where they have not said it already.
 - In a grid that is only drawn, go by the keyboard: click one cell in a picture, then `press` the arrow keys, tab or return. A place in a picture is stale once the grid has scrolled.
 - Different applications can be worked in at the same time; two batches in one application wait for each other.
@@ -60,7 +73,7 @@ Do not take a picture to learn what a reference already tells you. What is not i
 | `refused` | Nothing happened, and the reason says why | Change what the reason names. The same step again gets the same answer |
 | `not-done` | The batch stopped before it | Send it again once the step before it is settled |
 
-A reference is good for one look. After a sheet, a new window or a long list that moved, take new ones with `find`.
+A reference is good for one look. After a sheet, a new window or a long list that moved, take new ones with `find`, or go by the words.
 
 ## 6. When a call does not run
 
@@ -73,7 +86,6 @@ What it says tells what to do next. Do that, not the same call again. On top of 
 - The person is at work in that application: do other work and come back.
 - The person has the window, or stopped you there: it is theirs now. Do not look for a way round, not in another window either. Finish what does not need it, and say what is left.
 - An application that is never looked at, or only looked at: a rule. Tell the person what there is to do.
-- Nothing works by reference and nothing by sight: say so with what you saw. Do not try the same again at random.
 
 ## 7. Hand a window over well
 
