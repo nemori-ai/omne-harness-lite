@@ -273,6 +273,7 @@ export class Domains {
     else {
       if (isOwnerDomain(domain)) this.seats.wake(this.heldNow())
       if (!this.seats.isLeaving(domain)) this.restUntilIdle(domain)
+      this.roomForFirstThread()
     }
   }
 
@@ -301,19 +302,21 @@ export class Domains {
     return this.otherWriters() + (this.shared === null ? this.ownerWriters() : this.sharedSlots())
   }
 
-  /** What the shared threads take of the slots readers may use: the first of them has a slot kept for writers. */
+  /** What the shared threads take of the slots readers may use: all, but at the least limit one is of those kept for writers. */
   sharedOfReaders(): number {
-    return this.shared === null ? 0 : this.sharedSlots() - 1
+    if (this.shared === null) return 0
+    const least = this.limit - this.config.reservedWriterSlots < 2
+    return Math.max(0, this.sharedSlots() - (least ? 1 : 0))
   }
 
   private otherWriters(): number {
     return this.workers.size + this.reserved.owner + this.reserved.other - this.ownerWriters()
   }
 
-  /** The threads there are, or those the open domains call for when that is more; one is always kept for the first. */
+  /** The threads there are, or those the open domains call for when that is more. */
   private sharedSlots(): number {
     const live = this.shared?.threads.count() ?? 0
-    return Math.max(1, live, Math.min(this.ownerWriters(), this.sharedMost()))
+    return Math.max(live, Math.min(this.ownerWriters(), this.sharedMost()))
   }
 
   /** Shared threads take at most half of what is not kept for writers, so that readers have the other half. */
@@ -363,6 +366,12 @@ export class Domains {
 
   readerFoundNoSlot(): void {
     this.readerStarved = true
+  }
+
+  /** A session that waits for the first shared thread gets the slot of the writer or reader that comes to rest. */
+  roomForFirstThread(): void {
+    if (this.shared === null || !this.seats.awaited() || this.seatFree()) return
+    void this.roomMade(null, true)?.then(() => this.roomForFirstThread())
   }
 
   readerLeft(): void {
@@ -487,8 +496,9 @@ export class Domains {
   }
 
   private seatFree(): boolean {
-    if (this.shared !== null) return this.ownerWriters() < this.shared.open
     const writers = this.writerSlots()
+    if (this.shared !== null && this.sharedSlots() > 0)
+      return this.ownerWriters() < this.shared.open
     if (writers + this.hooks.readers.count() >= this.limit) return false
     return writers < this.limit - (this.config.reservedReaderSlots ?? 0)
   }
@@ -524,7 +534,8 @@ export class Domains {
     this.pressed += 1
     this.pressedNow += 1
     try {
-      void this.hooks.readers.retireIdle()
+      if (this.shared === null) void this.hooks.readers.retireIdle()
+      this.roomForFirstThread()
       return await taken
     } finally {
       this.pressedNow -= 1
@@ -725,6 +736,7 @@ export class Domains {
       void started.exited.then(() => {
         this.workers.delete(leaseName)
         if (isOwnerDomain(domain)) this.seats.unseat(domain, this.heldNow())
+        else this.seats.wake(this.heldNow())
         releaseWriter(claim)
         this.hooks.latch.release(() => this.leases.release(lease))
         this.hooks.readers.slotFreed()

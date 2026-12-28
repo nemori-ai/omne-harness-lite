@@ -688,6 +688,7 @@ export class ReaderPool {
     this.freed(reader)
     this.pump(reader.domain)
     this.pumpAll()
+    this.domains.roomForFirstThread()
   }
 
   private idleFrom(reader: PoolReader): void {

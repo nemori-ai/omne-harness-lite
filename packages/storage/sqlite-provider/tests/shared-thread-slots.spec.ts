@@ -1,7 +1,7 @@
 // What the threads that session writers share leave of the Worker slots to readers and to the other writers.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { WorkerSlots } from '../src/index.ts'
-import { gate } from './gate.ts'
+import { gate, stillPending } from './gate.ts'
 import {
   buildReadMaterials,
   closeProviders,
@@ -14,6 +14,7 @@ import {
   commitRequest,
   identity,
   kindOf,
+  leases,
   makeWorkspace,
   registration,
   type Built,
@@ -27,6 +28,8 @@ let built: Built
 beforeEach(async () => {
   workspace = await makeWorkspace()
   built = await buildReadMaterials(workspace)
+  leases.admitted.length = 0
+  leases.released = 0
 })
 
 afterEach(async () => {
@@ -62,6 +65,12 @@ const committed = async (provider: Provider, domain: string, key: string): Promi
     ),
   )
 
+const heldCommit = (transactionDomain: string, at: string) =>
+  commitRequest(built, {
+    identity: identity({ transactionDomain, operationKey: 'held' }),
+    commands: [command('ledger', { mode: 'hold', gate: at, note: 'held' })],
+  })
+
 /** Two reads of each domain that do not end until their gates open. */
 async function readersAtWork(provider: Provider, domains: readonly string[]) {
   const held: { at: ReturnType<typeof gate>; result: ReturnType<Provider['storage']['read']> }[] =
@@ -90,6 +99,25 @@ describe('the slots beside the threads that session writers share', () => {
     await end()
   })
 
+  it('takes no slot while no session is open', async () => {
+    const provider = await sharing()
+    for (const domain of tenants(3)) expect(await opened(provider, domain)).toBe('registered')
+    expect(provider.workers.state().used).toBe(leases.admitted.length - leases.released)
+  })
+
+  it('a session that finds every slot at work gets the one of the first reader to come to rest', async () => {
+    const provider = await sharing()
+    const read = tenants(5)
+    for (const domain of read) expect(await opened(provider, domain)).toBe('registered')
+    const end = await readersAtWork(provider, read)
+    await provider.workers.limit(10)
+    expect(provider.workers.state()).toMatchObject({ limit: 10, used: 10 })
+    const session = opened(provider, sessions(1)[0]!)
+    await stillPending(session)
+    await end()
+    expect(await session).toBe('registered')
+  })
+
   it('at the least limit there is, sessions and the other domains both go on, and no more Workers are used', async () => {
     const provider = await sharing()
     await provider.workers.limit(1)
@@ -113,12 +141,7 @@ describe('the slots beside the threads that session writers share', () => {
     expect(await opened(provider, busy)).toBe('registered')
     expect(await opened(provider, free)).toBe('registered')
     const held = gate(workspace.root)
-    const slow = provider.storage.commit(
-      commitRequest(built, {
-        identity: identity({ transactionDomain: busy, operationKey: 'held' }),
-        commands: [command('ledger', { mode: 'hold', gate: held.path, note: 'held' })],
-      }),
-    )
+    const slow = provider.storage.commit(heldCommit(busy, held.path))
     await held.entered()
     expect(await committed(provider, free, 'free')).toBe('committed')
     held.open()
