@@ -18,8 +18,7 @@ const takesOnlyLeave = (view: SettingView): boolean =>
 
 type Permission = Extract<SettingView, { kind: 'permission' }>
 
-/** Whether nobody gave this leave: it stands at its default, or the tenant took it back. What the organization forbids no tenant can give. */
-const notGiven = ({ effective }: Permission): boolean =>
+const neverGivenOrTakenBack = ({ effective }: Permission): boolean =>
   effective.kind === 'prohibited' ? effective.by === 'tenant' : isAt(effective, 'deny')
 
 const isAt = (effective: Permission['effective'], value: string): boolean =>
@@ -27,7 +26,8 @@ const isAt = (effective: Permission['effective'], value: string): boolean =>
 
 function takesUnasked(view: SettingView): boolean {
   if (view.kind !== 'permission' || view.editable.kind !== 'yes') return false
-  if (!(takesOnlyLeave(view) ? notGiven(view) : isAt(view.effective, ASK))) return false
+  if (!(takesOnlyLeave(view) ? neverGivenOrTakenBack(view) : isAt(view.effective, ASK)))
+    return false
   const offered = view.choices.some(choice => choice.value === UNASKED)
   return offered && (view.bound === null || view.bound.includes(UNASKED))
 }

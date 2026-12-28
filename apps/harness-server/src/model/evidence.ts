@@ -103,7 +103,10 @@ export function createModelEvidence(
     if (given.consumer.owner === MODELS_ASKER_CONSUMER) {
       const proof = verifyAskerHandoff(given)
       return proof === null
-        ? fail<ModelFailure>({ kind: 'handoff-invalid', reason: 'not the proof of this asked call' })
+        ? fail<ModelFailure>({
+            kind: 'handoff-invalid',
+            reason: 'not the proof of this asked call',
+          })
         : succeed(proof)
     }
     if (given.consumer.owner === MODELS_CONSUMER) {

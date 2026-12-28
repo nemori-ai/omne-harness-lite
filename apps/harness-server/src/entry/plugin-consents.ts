@@ -23,8 +23,7 @@ export const SESSION_CONTENT_CONSENT: PortConsent = Object.freeze({
 export const MODELS_CONSENT: PortConsent = Object.freeze({
   id: 'use-models',
   title: '用你启用的模型',
-  description:
-    '允许后，{name} 可以把内容发给你启用的模型，费用算你的。',
+  description: '允许后，{name} 可以把内容发给你启用的模型，费用算你的。',
 })
 
 export type ConsentOfPort = (port: string) => PortConsent | undefined

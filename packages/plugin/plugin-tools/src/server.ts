@@ -169,12 +169,11 @@ function formOf(registry: Registry, name: string): Form | undefined {
 type RawMethod = Readonly<{ takes: unknown; answers: string; says?: string }>
 
 export function serverLentPorts(registry: Registry, scope: Scope): readonly ShownPort[] | string {
-  const read = list<{ methods?: Readonly<Record<string, RawMethod>>; example?: string; consent?: { title?: unknown } }>(
-    registry,
-    PORTS,
-    null,
-    scope,
-  )
+  const read = list<{
+    methods?: Readonly<Record<string, RawMethod>>
+    example?: string
+    consent?: { title?: unknown }
+  }>(registry, PORTS, null, scope)
   if (read.kind !== 'read') return `ports: cannot be read now: ${read.reason} ${read.detail}`
   return read.items.map(({ entry }) => ({
     side: 'server' as const,
