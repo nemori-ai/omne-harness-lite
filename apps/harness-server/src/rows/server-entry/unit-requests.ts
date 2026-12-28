@@ -11,6 +11,7 @@ import {
 } from '../../route-request.ts'
 import { unitKeyOf, type UnitActivity } from '../../unit-activity.ts'
 import { onUnit } from '../../unit-context.ts'
+import { unitHanding } from '../../unit-handing.ts'
 import type { EndPausedRun, OpenRunOf, TenantGate, UnitGate, UnitHold } from '../../unit-gate.ts'
 import type { Declarations } from './daemon-routes.ts'
 
@@ -84,7 +85,11 @@ export function holdForRequest(
 
 function leavesWhenAsked(gate: () => UnitGate | undefined, asking: unknown) {
   const unit = unitNamed(Reflect.get(Object(asking), 'leave'))
-  return unit === undefined ? undefined : async () => (await gate()?.leaveNow(unit)) === true
+  if (unit === undefined) return undefined
+  return async () => {
+    const asked = gate()
+    return asked !== undefined && unitHanding.leaves(unit, asked.leaveNow)
+  }
 }
 
 /** Claims the unit the daemon names, and tells it who holds the unit when another process does. A unit taken up
@@ -99,6 +104,8 @@ export function adoptWhenAsked(
   return async (asking, tell) => {
     const leaves = leavesWhenAsked(gate, asking)
     if (leaves !== undefined) return tell({ kind: 'unit', gone: await leaves() })
+    const staying = unitNamed(Reflect.get(Object(asking), 'stay'))
+    if (staying !== undefined) return unitHanding.stays(staying)
     const unit = unitNamed(Reflect.get(Object(asking), 'adopt'))
     if (unit === undefined) return
     const pause = pauseNamed(Reflect.get(Object(asking), 'pause'))

@@ -21,6 +21,7 @@ export type PlacingPorts = Readonly<{
   busyAt: number
   leave: (slot: number, unit: string) => Promise<boolean>
   adopt: (slot: number, unit: string, pause: UnitPause | undefined) => void
+  stay?: (slot: number, unit: string) => void
   write: (record: S0Record) => void
   interruptions: Pick<UnitInterruptions, 'handed' | 'isolated' | 'pauseOf'>
 }>
@@ -111,6 +112,26 @@ export class UnitPlacing {
     if (this.slotOf(unit) === slot) return
     this.#goesTo(unit, slot)
     this.#adopt(slot, unit)
+  }
+
+  /** A worker made a session and drives it only on a word from here: it goes to the worker that runs least, started
+   *  first when all are full, and leaves its maker only once that one can take it. */
+  async made(maker: number, unit: string): Promise<void> {
+    this.held(maker, unit)
+    const to = await this.#roomFor(unit, maker)
+    if (to !== maker && (await this.#move(unit, maker, to))) return this.#adopt(to, unit)
+    this.#load.sent(maker, unit)
+    this.#ports.stay?.(maker, unit)
+  }
+
+  async #roomFor(unit: string, maker: number): Promise<number> {
+    const room = this.#table.room(unit, this.#slots)
+    const coming = room === undefined ? this.#table.starting(this.#slots) : room
+    if (coming !== undefined && coming.kind !== 'roomy')
+      return (await this.#ports.start(coming.slot)) ? this.#roomFor(unit, maker) : maker
+    const to = coming?.slot ?? this.#table.least(this.#slots) ?? maker
+    this.#load.sent(to, unit)
+    return to
   }
 
   /** Gives every unit a worker reported pending and unheld to a live worker, which takes its work up again:

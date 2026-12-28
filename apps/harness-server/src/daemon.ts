@@ -312,6 +312,10 @@ function castOf(
         if (typeof line['owner'] === 'string') front.heldBy(unit, line['owner'])
       })
     },
+    stay: (slot, unit) => {
+      const child = children.of({ role: 'worker', slot })
+      if (child !== undefined) void askChild(child, UNIT_TOPIC)({ stay: unit }, () => undefined)
+    },
   })
   const rawLineWriter = (options.write as { writeRawLine?: (line: string) => void }).writeRawLine
   const children = new Children({

@@ -104,6 +104,18 @@ export class RouteTable {
     return coming === undefined ? { kind: 'start', slot } : { kind: 'coming', slot }
   }
 
+  starting({ status }: Slots): Extract<Room, { kind: 'coming' }> | undefined {
+    const slot = this.#slots.find(each => status(each) === 'starting')
+    return slot === undefined ? undefined : { kind: 'coming', slot }
+  }
+
+  least({ status, load }: Slots): number | undefined {
+    return this.#leastOf(
+      this.#slots.filter(slot => status(slot) === 'up'),
+      load,
+    )
+  }
+
   #leastOf(slots: readonly number[], load: (slot: number) => number): number | undefined {
     return slots.toSorted(
       (left, right) =>

@@ -1,75 +1,136 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { SlotStatus } from '../src/route-table.ts'
 import { UnitHanding } from '../src/unit-handing.ts'
+import { UnitPlacing } from '../src/unit-placing.ts'
 
-const unit = { tenant: 'Tenant-A', session: 's1' }
+const unit = { tenant: 'tenant-a', session: 's1' }
 const made = { ok: { version: 1 } }
 
-function daemon(leaves: boolean | 'throws' | 'third' = true) {
+function worker() {
   const handing = new UnitHanding()
-  const told: string[] = []
-  const seen: boolean[] = []
-  const stayed: string[] = []
-  let asked = 0
-  return {
-    handing,
-    told,
-    seen,
-    stayed,
-    ports: {
-      after: async () => undefined,
-      stays: () => void stayed.push(handing.going(unit) ? 'too soon' : 'here'),
-      leaveNow: async () => {
-        seen.push(handing.going(unit))
-        if (leaves === 'throws') throw new Error('storage is gone')
-        asked += 1
-        return leaves === 'third' ? asked === 3 : leaves
-      },
-      tell: (named: string) => {
-        seen.push(handing.going(unit))
-        told.push(named)
-      },
-    },
+  const did: string[] = []
+  const late: (() => void)[] = []
+  const ports = {
+    tell: (named: string) => void did.push(`told ${named}`),
+    stays: () => void did.push(handing.going(unit) ? 'started too soon' : 'started'),
+    after: (_ms: number, then: () => void) => void late.push(then),
   }
+  return { handing, did, late, ports }
 }
 
-describe('a session the system makes for another process to drive', () => {
-  it('starts nothing here from before it is made until it left, and the daemon hears of it once it is free', async () => {
-    const { handing, told, seen, ports } = daemon()
-    const answer = await handing.made(unit, ports, async () => {
-      seen.push(handing.going(unit))
+describe('a session the system makes, in the worker that made it', () => {
+  it('is driven by nobody from before it is made until the daemon says that it stays', async () => {
+    const { handing, did, ports } = worker()
+    await handing.made(unit, ports, async () => {
+      did.push(`going ${String(handing.going(unit))}`)
       return made
     })
-    expect(answer).toBe(made)
-    await vi.waitFor(() => expect(told).toHaveLength(1))
-    expect(seen).toEqual([true, true, false])
-    expect(told).toEqual(['tenant-a/s1'])
+    expect([did, handing.going(unit)]).toEqual([['going true', 'told tenant-a/s1'], true])
+    handing.stays(unit)
+    handing.stays(unit)
+    expect(did.slice(2)).toEqual(['started'])
   })
 
-  it.each([false, 'throws'] as const)(
-    'stays and starts here when it cannot leave (%s)',
-    async leaves => {
-      const { handing, told, stayed, ports } = daemon(leaves)
-      expect(await handing.made(unit, ports, async () => made)).toBe(made)
-      await vi.waitFor(() => expect(stayed).toEqual(['here']))
-      expect(told).toEqual([])
-      expect(handing.going(unit)).toBe(false)
+  it('starts where it is when no word comes, and not once more when one came', async () => {
+    const { handing, did, late, ports } = worker()
+    await handing.made(unit, ports, async () => made)
+    late[0]?.()
+    expect(did).toEqual(['told tenant-a/s1', 'started'])
+    late[0]?.()
+    expect(did).toHaveLength(2)
+  })
+
+  it('leaves once nothing reads it any more, and never starts here after that', async () => {
+    const { handing, did, late, ports } = worker()
+    await handing.made(unit, ports, async () => made)
+    let asked = 0
+    const gone = await handing.leaves(
+      unit,
+      async () => (asked += 1) === 3,
+      async () => undefined,
+    )
+    late[0]?.()
+    expect([gone, asked, handing.going(unit), did]).toEqual([true, 3, false, ['told tenant-a/s1']])
+  })
+
+  it('one that cannot leave waits for the word; a unit at rest is asked once', async () => {
+    const { handing, ports } = worker()
+    const refuses = vi.fn(async () => false)
+    expect(await handing.leaves(unit, refuses, async () => undefined)).toBe(false)
+    expect(refuses).toHaveBeenCalledTimes(1)
+    await handing.made(unit, ports, async () => made)
+    expect(await handing.leaves(unit, refuses, async () => undefined)).toBe(false)
+    expect(handing.going(unit)).toBe(true)
+  })
+
+  it('one that was not made, or whose fate is not known, is told of to nobody', async () => {
+    const { handing, did, ports } = worker()
+    await handing.made(unit, ports, async () => ({ failure: { kind: 'commit-unknown' } }))
+    const fell = handing.made(unit, ports, () => Promise.reject(new Error('fell')))
+    await expect(fell).rejects.toThrow('fell')
+    expect([did, handing.going(unit)]).toEqual([[], false])
+  })
+})
+
+function daemon(over: Readonly<{ starts?: boolean; leaves?: boolean }> = {}) {
+  const status = new Map<number, SlotStatus>(
+    [1, 2, 3].map(slot => [slot, slot === 1 ? 'up' : 'cold']),
+  )
+  const drives = new Map<string, number>()
+  const did: string[] = []
+  const placing = new UnitPlacing({
+    slots: [1, 2, 3],
+    status: slot => status.get(slot) ?? 'cold',
+    busyAt: 2,
+    write: () => undefined,
+    start: async slot => {
+      did.push(`start ${String(slot)}`)
+      if (status.get(slot) === 'cold') status.set(slot, 'starting')
+      await new Promise(resolve => setTimeout(resolve, 5))
+      status.set(slot, over.starts === false ? 'down' : 'up')
+      return over.starts !== false
+    },
+    leave: async (slot, named) => {
+      if ([...status.values()].every(each => each !== 'up') || status.get(2) !== 'up')
+        did.push(`${named} left with nowhere to go`)
+      return over.leaves !== false
+    },
+    adopt: (slot, named) => void drives.set(named, slot),
+    stay: (slot, named) => void drives.set(named, slot),
+    interruptions: { handed: () => undefined, isolated: () => false, pauseOf: () => undefined },
+  })
+  const make = (count: number) =>
+    Promise.all(Array.from({ length: count }, (_, at) => placing.made(1, `t/s${String(at)}`)))
+  const load = () => [1, 2, 3].map(slot => [...drives.values()].filter(at => at === slot).length)
+  return { did, make, load }
+}
+
+describe('where the daemon has a made session driven', () => {
+  it('spreads a swarm over the workers, starting them first, and drives each session once', async () => {
+    const { did, make, load } = daemon()
+    await make(6)
+    expect(load()).toEqual([2, 2, 2])
+    expect(new Set(did)).toEqual(new Set(['start 2', 'start 3']))
+  })
+
+  it('leaves one session where it was made while that worker has room, and starts nothing', async () => {
+    const { did, make, load } = daemon()
+    await make(1)
+    expect([load(), did]).toEqual([[1, 0, 0], []])
+  })
+
+  it.each([{ starts: false }, { leaves: false }])(
+    'has every session driven by its maker when it cannot go elsewhere (%j)',
+    async over => {
+      const { make, load } = daemon(over)
+      await make(4)
+      expect(load()).toEqual([4, 0, 0])
     },
   )
 
-  it('one that something still reads leaves a moment later', async () => {
-    const { handing, told, stayed, ports } = daemon('third')
-    await handing.made(unit, ports, async () => made)
-    await vi.waitFor(() => expect(told).toEqual(['tenant-a/s1']))
-    expect(stayed).toEqual([])
-  })
-
-  it('one that was not made, or whose fate is not known, is given to nobody', async () => {
-    const { handing, told, seen, ports } = daemon()
-    const failed = { failure: { kind: 'commit-unknown' } }
-    expect(await handing.made(unit, ports, async () => failed)).toBe(failed)
-    await expect(
-      handing.made(unit, ports, () => Promise.reject(new Error('fell'))),
-    ).rejects.toThrow('fell')
-    expect([told, seen, handing.going(unit)]).toEqual([[], [], false])
+  it('goes on spreading over full workers', async () => {
+    const { make, load } = daemon()
+    await make(12)
+    expect(load()).toEqual([4, 4, 4])
   })
 })
