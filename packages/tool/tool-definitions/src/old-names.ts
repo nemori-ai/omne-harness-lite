@@ -69,8 +69,6 @@ function mentionsIn(line: string, { stem, ending }: Named, isDirectory: boolean)
   const name = isDirectory ? String.raw`${whole}(?=[/\\])` : `(?:${whole}|${bare})`
   return [...line.matchAll(new RegExp(`(${TOKEN})(${name})`, 'gu'))].flatMap(
     ({ index, 1: led = '', 2: named = '' }): readonly Mention[] => {
-      if (startsAsWord(stem) && /[A-Za-z0-9_.-]$/u.test(led) && !/(?:^|[/\\])\.*$/u.test(led))
-        return []
       const isByName = !isDirectory && led === '' && line.slice(0, index).endsWith('[[')
       return [{ written: decoded(`${led}${named}`).normalize('NFC'), isByName }]
     },

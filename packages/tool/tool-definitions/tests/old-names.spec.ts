@@ -12,7 +12,13 @@ import { dirname, join, relative } from 'node:path'
 import { posix } from 'node:path'
 import fc from 'fast-check'
 import { afterEach, describe, expect, it } from 'vitest'
-import { oldNamesOf, oldNamesText } from '../src/old-names.ts'
+import {
+  oldNamesBrief,
+  oldNamesData,
+  oldNamesOf,
+  oldNamesText,
+  type OldNames,
+} from '../src/old-names.ts'
 
 const made: string[] = []
 afterEach(() => made.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
@@ -61,7 +67,7 @@ describe('where the name a file had is still written', () => {
     const { where } = world({
       'docs/定价规则.md': '# 定价规则\n见 [自己](定价规则.md)\n',
       'docs/首页.md':
-        '先看[[定价规则]]。\n[[定价规则|价]]\n[[定价规则#税]]\n![[定价规则]]\n没有链接的定价规则\n',
+        '先看[[定价规则]]。\n[[定价规则|价]]\n[[定价规则#税]]\n![[定价规则]]\n没有链接的定价规则\n[[定价规则.md]]\n',
       'docs/Shipping Notes.md':
         'See [pricing](%E5%AE%9A%E4%BB%B7%E8%A7%84%E5%88%99.md) or %e5%ae%9a%e4%bb%b7%e8%a7%84%e5%88%99.md\n',
       'README.md': '见 [定价](docs/定价规则.md)\n',
@@ -75,6 +81,7 @@ describe('where the name a file had is still written', () => {
       'docs/首页.md:2',
       'docs/首页.md:3',
       'docs/首页.md:4',
+      'docs/首页.md:6',
       'src/cart.ts:1',
     ])
   })
@@ -118,6 +125,7 @@ describe('where the name a file had is still written', () => {
       'docs/a.md': 'x\n',
       'docs/b.md': '[[a]] stays\n[a](a.md)\n',
       'README.md': '[a](docs/a.md)\n',
+      'other/c.md': 'see a.md\n',
     })
     expect(await where('docs/a.md', 'notes/a.md')).toEqual(['README.md:1', 'docs/b.md:2'])
   })
@@ -135,6 +143,55 @@ describe('where the name a file had is still written', () => {
       'docs/首页.md:1',
       'docs/首页.md:2',
     ])
+  })
+})
+
+it('one outside of the working directory is looked for where it was, and told by whole paths', async () => {
+  const { files, root } = world({ 'out/a.md': '', 'out/b.md': '[a](a.md)\n' })
+  const asked: { excludeDirectories?: unknown; ignoreFiles?: unknown }[] = []
+  const search = (request: Parameters<typeof files.search>[0]) => {
+    asked.push(request)
+    return files.search(request)
+  }
+  const directory = { path: join(root, 'here'), flavor: posix }
+  const places = { path: '../out/a.md', target: '../out/c.md', directory }
+  expect(await oldNamesOf({ ...files, search } as never, places)).toEqual({
+    kind: 'looked',
+    lines: [{ path: join(root, 'out/b.md'), line: 1, text: '[a](a.md)' }],
+    isWhole: true,
+  })
+  expect(asked).toMatchObject([
+    { excludeDirectories: ['.git', 'node_modules'], ignoreFiles: ['.gitignore'] },
+  ])
+})
+
+describe('of many lines', () => {
+  const lines = Array.from({ length: 22 }, (_, n) => ({ path: `${n}.md`, line: 1, text: 'x' }))
+  const names = { kind: 'looked', lines, isWhole: true } as const
+  const NONE: OldNames = { kind: 'looked', lines: [], isWhole: false }
+
+  it('a receipt shows twenty and counts the others', () => {
+    const text = oldNamesText(names)
+    expect(text.split('\n')).toHaveLength(23)
+    expect(text).toMatch(/still written in 22 lines:\n"0\.md":1: x\n/u)
+    expect(text).toMatch(/\n"19\.md":1: x\n\[2 more lines\]$/u)
+    expect(oldNamesText(null)).toBe('')
+  })
+
+  it('the person reads how many, and whether that is all', () => {
+    expect(oldNamesBrief(names)).toBe('还有 22 处写着旧名字')
+    expect(oldNamesBrief({ ...names, isWhole: false })).toBe('还有 22 处写着旧名字，没找完')
+    expect([NONE, null, { kind: 'not-looked' } as const].map(oldNamesBrief)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ])
+  })
+
+  it('a program gets every line, and over how much it was looked', () => {
+    expect(oldNamesData(names)).toEqual({ still_named: lines, looked: 'whole' })
+    expect(oldNamesData(NONE)).toEqual({ still_named: [], looked: 'part' })
+    expect(oldNamesData({ kind: 'not-looked' })).toEqual({ still_named: [], looked: 'none' })
   })
 })
 
