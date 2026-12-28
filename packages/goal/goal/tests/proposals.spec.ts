@@ -74,6 +74,65 @@ describe('a proposal whose card is still up', () => {
     expect([w.cards.closed, await standing(w)]).toEqual([['ref/one'], []])
   })
 
+  it('is forgotten when closed, and wakes nobody, while another that failed to close stays owed', async () => {
+    const w = world(undefined, { told: async () => ({ kind: 'taken' }) })
+    value(await w.goals.write(OWNER, w.direct()))
+    value(await propose(w, 'one'))
+    value(await propose(w, 'two'))
+    const closed: string[] = []
+    let broken = true
+    Object.assign(w.cards, {
+      close: async (_tenant: string, _session: string, reference: string) => {
+        if (broken && reference === 'ref/two') throw new Error('its owner is away')
+        closed.push(reference)
+        return 'closed'
+      },
+    })
+    value(await w.goals.command(OWNER, { session: SESSION, command: { kind: 'cancel' } }))
+    expect([closed, await standing(w)]).toEqual([['ref/one'], ['two']])
+    w.hinted.length = 0
+    await w.goals.reconcile(TENANT)
+    expect(w.hinted).toEqual([TENANT])
+    broken = false
+    w.hinted.length = 0
+    await w.goals.reconcile(TENANT)
+    expect([closed, await standing(w), w.hinted]).toEqual([['ref/one', 'ref/two'], [], []])
+  })
+
+  it('stays owed where forgetting it is not saved, and what was asked still stands', async () => {
+    let away = false
+    const w = world(store => ({
+      ...store,
+      commit: async (tenant, input) =>
+        away && input.next.proposals.length === 0
+          ? { kind: 'unavailable' }
+          : store.commit(tenant, input),
+    }))
+    value(await w.goals.write(OWNER, w.direct()))
+    value(await propose(w, 'one'))
+    away = true
+    const settled = value(
+      await w.goals.command(OWNER, { session: SESSION, command: { kind: 'cancel' } }),
+    )
+    expect([settled?.state.status, await standing(w)]).toEqual(['settled', ['one']])
+    away = false
+    await w.goals.reconcile(TENANT)
+    expect(await standing(w)).toEqual([])
+  })
+
+  it('is kept once, however often its call puts it up', async () => {
+    const w = await withGoal()
+    value(await propose(w, 'one'))
+    value(await propose(w, 'one'))
+    expect(await standing(w)).toEqual(['one'])
+  })
+
+  it('that would set the first goal is described, and no goal comes of it', async () => {
+    const w = world()
+    expect(value(await propose(w, 'one', SET)).digest).toEqual(expect.any(String))
+    expect(await standing(w)).toEqual([])
+  })
+
   it('is refused as before when it does not stand, and nothing is kept of it', async () => {
     const w = await withGoal()
     const bad: Proposal = { kind: 'revise', changes: [{ op: 'remove', id: 'A9' }] }

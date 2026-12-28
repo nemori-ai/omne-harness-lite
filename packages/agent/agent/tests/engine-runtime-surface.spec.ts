@@ -529,10 +529,14 @@ describe('a quiesce that comes when the Run is over in the log of the coordinato
   const cancel = { operation: operation('cancel'), command, stages }
   const STALE = fail({ kind: 'stale-advance' } as const)
   const DOWN = fail({ kind: 'unavailable', owner: 'journal', diagnostic: 'down' } as const)
-  type Meanwhile = Readonly<{ answer?: typeof STALE | typeof DOWN; written?: readonly unknown[] }>
-  const over = async (
+  type Meanwhile = Readonly<{
+    answer?: typeof STALE | typeof DOWN
+    written?: readonly unknown[]
+    unread?: boolean
+  }>
+  const parked = async (
     controls: readonly unknown[],
-    { answer = STALE, written = controls }: Meanwhile = {},
+    { answer = STALE, written = controls, unread = false }: Meanwhile = {},
   ) => {
     const asked: unknown[] = []
     let record: object = {}
@@ -543,6 +547,7 @@ describe('a quiesce that comes when the Run is over in the log of the coordinato
       detached: async (...given: readonly unknown[]) => {
         asked.push(given[0])
         record = { ...record, controls: written }
+        if (unread) read = async () => away
         return answer
       },
       delaysMs: [60_000],
@@ -559,7 +564,11 @@ describe('a quiesce that comes when the Run is over in the log of the coordinato
     const state = { kind: 'advancing' }
     record = { revision: '2', entries, controls, effects: [], state, ...attached }
     read = async () => succeed(loose(record))
-    return { ...made, asked, quiesced: ok(await quiesce(made.runtime)) }
+    return { ...made, asked }
+  }
+  const over = async (controls: readonly unknown[], meanwhile?: Meanwhile) => {
+    const made = await parked(controls, meanwhile)
+    return { ...made, quiesced: ok(await quiesce(made.runtime)) }
   }
 
   it('waits while a cancelled Run writes its end, and is then drained', async () => {
@@ -599,10 +608,27 @@ describe('a quiesce that comes when the Run is over in the log of the coordinato
     expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
   })
 
-  it('stays where the journal does not say whether it takes what the drive writes', async () => {
-    const { appended, quiesced } = await over([], { answer: DOWN })
+  it('stays, and still drives, where the journal does not say whether it takes what the drive writes', async () => {
+    const { runtime, quiesced } = await over([], { answer: DOWN })
     expect(quiesced).toMatchObject({ kind: 'unresolved', remaining: [execution()] })
-    expect(appended).toEqual([])
+    await turns(5)
+    expect(runtime.state()).toMatchObject({ kind: 'occupied', execution: execution() })
+  })
+
+  it('stays where it was refused and cannot read why', async () => {
+    const { runtime, quiesced } = await over([], { unread: true })
+    expect(quiesced).toMatchObject({ kind: 'unresolved', remaining: [execution()] })
+    await turns(5)
+    expect(runtime.state()).toMatchObject({ kind: 'occupied', execution: execution() })
+  })
+
+  it('stays where a reload is refused so: only a quiesce lets go of it', async () => {
+    const { runtime } = await parked([])
+    const reload = { ...access, execution: execution(), operation: operation('reload-1') }
+    const answered = await runtime.handOver({ ...reload, reason: evidence('reload') })
+    expect(answered).toEqual({ failure: { kind: 'stale-advance' } })
+    await turns(5)
+    expect(runtime.state()).toMatchObject({ kind: 'occupied', execution: execution() })
   })
 })
 
