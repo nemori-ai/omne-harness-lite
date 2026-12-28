@@ -64,6 +64,7 @@ it('the public entry exports the values, the resource protocol and the pure deci
     'memberAt',
     'memberIdSchema',
     'memberSchema',
+    'membersOfAnother',
     'membersReached',
     'namingOf',
     'outersOf',

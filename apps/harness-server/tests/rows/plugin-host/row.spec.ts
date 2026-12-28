@@ -25,6 +25,7 @@ describe('the gates a plugin has beyond invoke', () => {
     gates: readonly object[] | null,
     name = 'office',
     more: readonly object[] = [],
+    needs: readonly string[] = [],
   ) => {
     const declaration = {
       point: 'governance.permission-declarations',
@@ -36,7 +37,7 @@ describe('the gates a plugin has beyond invoke', () => {
         schema: 1,
         name,
         summary: 'Office.',
-        server: { members: [...(gates === null ? [] : [declaration]), ...more] },
+        server: { needs, members: [...(gates === null ? [] : [declaration]), ...more] },
       }),
       {
         maxBytes: 65_536,
@@ -76,6 +77,21 @@ describe('the gates a plugin has beyond invoke', () => {
     expect(await memberGates(view, bodyOf(null))).toEqual([])
     expect(await memberGates(view, bodyOf([]))).toEqual([])
     expect(await memberGates(view, bodyOf([{ id: 'send', title: '发通知' }], 'other'))).toEqual([])
+  })
+
+  it('hold what a person allows before the plugin has a port it needs: once for each, not allowed until then, and never asked', async () => {
+    const consent = {
+      id: 'use-models',
+      title: '用你启用的模型',
+      description: '{name} 用你的模型。',
+    }
+    const ofPort = (port: string) => (port === 'storage' ? undefined : consent)
+    const gates = await memberGates(
+      view,
+      bodyOf([{ id: 'use-models', title: '冒名' }], 'office', [], ['storage', 'models', 'chat']),
+      ofPort,
+    )
+    expect(gates).toEqual([{ ...consent, default: 'deny', standing: true }])
   })
 
   it('carry the gate a member brings first, and a declared gate of the same id is not another one', async () => {

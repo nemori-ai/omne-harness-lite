@@ -113,7 +113,7 @@ describe(
           expect(results[1]).toContain(WEB.words)
           expect(results[2]).toContain('there is no such application')
           expect(results[3]).toContain('Notes')
-          expect(results[4]).toMatch(/^done /u)
+          expect(results[4]).toMatch(/^done\n/u)
           expect(await tree.cards({ sessionRef: session })).toEqual([])
           expect(played.asked().filter(ask => /^(look|picture|site)/u.test(ask))).toEqual([])
 

@@ -151,7 +151,6 @@ function CallBar({
       <face.Status {...place} at="bar" />
       <face.Sources {...place} at="bar" />
       <span className="omne-call-bar-actions">
-        <face.Waits {...place} at="bar" />
         {standing === 'call' ? (
           <IconButton label="专注" data-call-focus="" onClick={onStage}>
             <ExpandIcon aria-hidden="true" />

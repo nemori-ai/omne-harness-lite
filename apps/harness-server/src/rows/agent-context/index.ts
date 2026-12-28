@@ -3,6 +3,7 @@ import {
   agentCompactionInputsKey,
   agentRequestsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
+import { callHandover } from '@omne-harness/context-compaction'
 import {
   createAgentContextPlugin,
   MODEL_PREPARATION_RESOURCES,
@@ -19,7 +20,10 @@ import { AGENT_CONTEXT_OWNER } from '../../assembly/agent-context-owner.ts'
 import { defineRow } from '../../row.ts'
 import { catalogToolLookup } from './tools.ts'
 
-export const agentContextPluginInput = Object.freeze({ toolLookup: catalogToolLookup })
+export const agentContextPluginInput = Object.freeze({
+  toolLookup: catalogToolLookup,
+  handover: callHandover,
+})
 
 const Assembled = createAgentContextPlugin(agentContextPluginInput)
 type MemberConfig = typeof Assembled.Config

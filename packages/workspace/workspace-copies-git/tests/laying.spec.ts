@@ -1,4 +1,14 @@
-import { chmod, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { CheckpointId } from '@omne-harness/workspace-contract'
@@ -62,6 +72,8 @@ describe('a copy of a plain directory', () => {
     for (const directory of [
       elsewhere,
       join(here.base, 'copies'),
+      join(here.base, 'copies', 'x'),
+      join(here.base, 'copies', 'x', 'y', 'z'),
       join(here.base, 'copies', '..', 'elsewhere', 'x'),
       join(here.base, 'copies', 'through', 'x'),
     ]) {
@@ -88,7 +100,7 @@ describe('a copy of a plain directory', () => {
     const directory = here.copyAt('both')
     const answer = await here.checkpoints.lay({ checkpoint: both.checkpoint, directory, of: null })
     if (process.platform === 'linux') expect(answer.kind).toBe('laid')
-    else expect(answer).toEqual({ kind: 'unsupported', reason: 'one name on this disk: A, a' })
+    else expect(answer).toEqual({ kind: 'unsupported', reason: 'same-name-on-disk: A, a' })
   })
 })
 
@@ -187,7 +199,7 @@ describe('a copy of a working copy', () => {
     const directory = here.copyAt('one')
     expect(await here.checkpoints.lay({ checkpoint, directory, of: here.source })).toEqual({
       kind: 'unsupported',
-      reason: 'the repository has no commit yet',
+      reason: 'no-commit-yet',
     })
     expect(await readdir(join(here.base, 'copies'))).toEqual([])
     expect(await worktrees()).toEqual([here.source])
@@ -279,9 +291,112 @@ esac
       await Promise.all(all.map(directory => slow.checkpoints.takeDown(directory)))
       const turns = (await readFile(said, 'utf8')).trim().split('\n')
       expect(turns).toEqual(turns.map((_, index) => (index % 2 === 0 ? 'in' : 'out')))
-      expect(turns.length).toBeGreaterThanOrEqual(18)
+      expect(turns.length).toBe(6)
     } finally {
       await slow.clear()
     }
   },
 )
+
+describe('two that lay one out for the same place at once', () => {
+  const laidBeside = async (checkpoint: CheckpointId, directory: string, token: string) => {
+    const beside = here.checkpoints.besideOf(directory, token)
+    done(await here.checkpoints.lay({ checkpoint, directory: beside, of: here.source }))
+    return beside
+  }
+
+  it('leave one working copy, that of whoever was there last, and none once it is taken down', async () => {
+    const checkpoint = await recordShop()
+    const directory = here.copyAt('fee')
+    const [first, second] = [
+      await laidBeside(checkpoint, directory, 'one'),
+      await laidBeside(checkpoint, directory, 'two'),
+    ]
+    done(await here.checkpoints.moveIn({ beside: first, directory }))
+    const seen = { ...done(await here.checkpoints.standingAt(directory)), beside: [] }
+    const comes = async () => {
+      while (done(await here.checkpoints.moveIn({ beside: second, directory })).kind !== 'moved');
+    }
+    await Promise.all([comes(), here.checkpoints.takeDown(directory, seen)])
+    expect(await worktrees()).toHaveLength(2)
+    expect((await git(directory, 'rev-parse', '--show-toplevel')).trim()).toContain('shop')
+    done(await here.checkpoints.takeDown(directory))
+    expect(await worktrees()).toHaveLength(1)
+  })
+
+  it('and whoever is slow to take the first one away touches nothing of the one that came', async () => {
+    const checkpoint = await recordShop()
+    const directory = here.copyAt('fee')
+    const isWhole = async () => {
+      await put(directory, { 'secret.env': 'KEY=1\n' })
+      const { checkpoint: now } = await here.record(directory, 'copy', 'working-copy')
+      const read = await here.checkpoints.read(now, 'secret.env' as never, 10)
+      const commit = await git(directory, 'rev-parse', '--verify', 'HEAD')
+      return { inCheckpoint: read.kind, commit, registered: (await worktrees()).length - 1 }
+    }
+    const laidOut = async (token: string) => {
+      const beside = await laidBeside(checkpoint, directory, token)
+      const paths = ['secret.env' as never]
+      done(await here.checkpoints.leaveOut({ directory: beside, as: 'working-copy', paths }))
+      return beside
+    }
+    const comes = async (beside: string) => {
+      while (done(await here.checkpoints.moveIn({ beside, directory })).kind !== 'moved');
+    }
+    await comes(await laidOut('0'))
+    const commit = await git(here.source, 'rev-parse', 'HEAD')
+    const whole = { inCheckpoint: 'absent', commit, registered: 1 }
+    for (let nth = 1; nth <= 8; nth += 1) {
+      const seen = { ...done(await here.checkpoints.standingAt(directory)), beside: [] }
+      const next = await laidOut(`${nth}`)
+      const slow = Array.from({ length: 1 + (nth % 3) }, () =>
+        here.checkpoints.takeDown(directory, seen),
+      )
+      await Promise.all([comes(next), ...slow])
+      expect([nth, await isWhole()]).toEqual([nth, whole])
+    }
+    done(await here.checkpoints.takeDown(directory))
+    expect(await readdir(join(here.base, 'copies'))).toEqual([])
+    expect(await worktrees()).toHaveLength(1)
+  })
+
+  it('are two, though the disk gave the later one the number of the one that went', async () => {
+    const directory = here.copyAt('fee')
+    await put(directory, { 'one.txt': 'one\n' })
+    const { ino } = await lstat(directory, { bigint: true })
+    const seen = done(await here.checkpoints.standingAt(directory))
+    await rm(directory, { recursive: true })
+    // Some disks give a number again at once, others never do.
+    for (let nth = 1; nth <= 20; nth += 1) {
+      const made = join(dirname(directory), `made-${nth}`)
+      await mkdir(made)
+      if ((await lstat(made, { bigint: true })).ino !== ino && nth < 20) continue
+      await rename(made, directory)
+      break
+    }
+    await put(directory, { 'two.txt': 'two\n' })
+    done(await here.checkpoints.takeDown(directory, seen))
+    expect(await treeOf(directory)).toEqual({ 'two.txt': expect.anything() })
+  })
+
+  it('are both forgotten though the first one went without a word', async () => {
+    const checkpoint = await recordShop()
+    const directory = here.copyAt('fee')
+    const [first, second] = [
+      await laidBeside(checkpoint, directory, 'one'),
+      await laidBeside(checkpoint, directory, 'two'),
+    ]
+    done(await here.checkpoints.moveIn({ beside: first, directory }))
+    await rm(directory, { recursive: true })
+    expect(await here.checkpoints.moveIn({ beside: second, directory })).toEqual({
+      kind: 'occupied',
+    })
+    const seen = { identity: null, beside: [] }
+    done(await here.checkpoints.takeDown(directory, seen))
+    expect(await worktrees()).toHaveLength(2)
+    done(await here.checkpoints.moveIn({ beside: second, directory }))
+    expect(await git(directory, 'log', '--format=%s')).toBe('start')
+    done(await here.checkpoints.takeDown(directory))
+    expect(await worktrees()).toHaveLength(1)
+  })
+})

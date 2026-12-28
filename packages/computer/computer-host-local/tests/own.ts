@@ -154,8 +154,20 @@ export async function trials(
     noted: (name: string, trial: () => Promise<unknown>) => Promise<void>
     isBack: () => boolean
   }) => Promise<void>,
-  { typist = false, clicks = false, isFull = false, isBusy = false, shiftMs = 110 } = {},
-): Promise<{ came: Record<string, unknown>; seen: Exposure; person: Typed | undefined }> {
+  {
+    typist = false,
+    clicks = false,
+    isFull = false,
+    isBusy = false,
+    isSlow = false,
+    shiftMs = 110,
+  } = {},
+): Promise<{
+  came: Record<string, unknown>
+  seen: Exposure
+  person: Typed | undefined
+  waysOff: readonly unknown[]
+}> {
   expect(apps.map(mayTry), 'none of them is open').toEqual(apps.map(() => true))
   const box = join(realpathSync(mkdtempSync(join(tmpdir(), 'own-'))), 'stopped.json')
   const { helper, desktop } = realDesktop(box)
@@ -166,6 +178,7 @@ export async function trials(
     `shift:${String(shiftMs)}`,
     ...(isFull ? ['full'] : []),
     ...(isBusy ? ['busy'] : []),
+    ...(isSlow ? ['slow'] : []),
   ])
   const outside = lookOn(() => helper.close(), { typist: typist || clicks })
   await outside.ready
@@ -210,7 +223,7 @@ export async function trials(
   }
   expect(seen.isBack, 'the person came back: to be run again').toBe(false)
   expect(seen.theirWindows, 'some window of the person is open').toBeGreaterThan(0)
-  return { came, seen, person }
+  return { came, seen, person, waysOff }
 }
 /** Nothing of it was before the person, and nothing of theirs was moved. */
 export const UNSEEN = { shown: [], windowsMoved: 0, displaysMoved: [] }

@@ -10,12 +10,9 @@ const CART = 'one\ntwo\nthree\nfour\nfive\nsix\nseven\n'
 
 const memory = (kept = new Map<string, unknown>()): DeviceDrafts => ({
   read: async identity => structuredClone(kept.get(identity)),
-  write: async (identity, draft, gone) => {
+  writeAll: async (entries, gone) => {
     for (const each of gone) kept.delete(each)
-    kept.set(identity, structuredClone(draft))
-  },
-  remove: async identities => {
-    for (const each of identities) kept.delete(each)
+    for (const [identity, draft] of entries) kept.set(identity, structuredClone(draft))
   },
   identities: async () => [...kept.keys()],
 })

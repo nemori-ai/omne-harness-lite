@@ -57,18 +57,23 @@ export function identitiesOf(
 }
 
 /** The one operation that asks the run of a dispatched session to stop, or one of its later runs by its name. The text is in the log. */
-export function cancelOperationOf(
+export const cancelOperationOf = (
   tenant: LegalTenant,
   session: SessionId,
   later: RunId | null = null,
+): SessionOperationId =>
+  operationOf('cancel-start', tenant, session, ...(later === null ? [] : [later]))
+
+export const archiveOperationOf = (tenant: LegalTenant, session: SessionId): SessionOperationId =>
+  operationOf('archive-unstarted', tenant, session)
+
+function operationOf(
+  what: string,
+  tenant: LegalTenant,
+  ...of: readonly string[]
 ): SessionOperationId {
   const text = tenantCodec.encode(tenant)
-  const parts = [
-    'dispatch-session/1:cancel-start',
-    text.ok ? text.value : '',
-    session,
-    ...(later === null ? [] : [later]),
-  ]
+  const parts = [`dispatch-session/1:${what}`, text.ok ? text.value : '', ...of]
   const digest = createHash('sha256').update(JSON.stringify(parts)).digest('hex')
   return `sop_${digest}` as SessionOperationId
 }

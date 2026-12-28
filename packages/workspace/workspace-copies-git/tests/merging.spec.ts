@@ -303,3 +303,56 @@ describe('reading', () => {
       expect((await read(path)).kind).toMatch(/^(?:absent|unavailable)$/u)
   })
 })
+
+describe('a name that one side only spells otherwise', () => {
+  const base = { 'Lib/a': five('a', 'e'), 'READ.md': 'r\n' }
+  const respelled = { 'lib/a': five('a', 'e'), 'Read.md': 'r\n' }
+  const changed = { 'Lib/a': five('a', 'M'), 'READ.md': 'r\n' }
+
+  it.each([
+    ['the left', respelled, changed],
+    ['the right', changed, respelled],
+  ])('is the same file, with what the other side wrote there: on %s', async (_, left, right) => {
+    expect(await merged(await merge(base, left, right))).toEqual({
+      'lib/a': 'a|b|c|d|M|',
+      'Read.md': 'r|',
+    })
+  })
+
+  it('is spelled as on the right where both do it', async () => {
+    const other = { 'LIB/a': five('A', 'e'), 'READ.md': 'r\n' }
+    expect(await merged(await merge(base, respelled, other))).toEqual({
+      'LIB/a': 'A|b|c|d|e|',
+      'Read.md': 'r|',
+    })
+  })
+
+  it('stays where the other side has none of it, for that may be half way to the new name', async () => {
+    const without = { 'Lib/a': five('a', 'e') }
+    for (const [left, right] of [
+      [respelled, without],
+      [without, respelled],
+    ] as const)
+      expect(await merged(await merge(base, left, right))).toMatchObject({ 'Read.md': 'r|' })
+  })
+
+  it('clashes as one file in the same lines', async () => {
+    const left = { 'lib/a': five('mine', 'e') }
+    const right = { 'Lib/a': five('theirs', 'e') }
+    const met = await merge({ 'Lib/a': base['Lib/a'] }, left, right)
+    expect(met).toMatchObject({
+      kind: 'clashing',
+      clashes: [{ path: 'lib/a', kind: 'same-lines' }],
+    })
+    expect(met.kind === 'clashing' && (await show(met.clean))).toEqual({
+      'lib/a': 'mine|b|c|d|e|',
+    })
+  })
+
+  it('stays two files where one side has both', async () => {
+    const both = { 'READ.md': 'r\n', 'Read.md': 'another\n' }
+    expect(
+      await merged(await merge({ 'READ.md': 'r\n' }, both, { 'Read.md': 'r\n' })),
+    ).toMatchObject({ kind: 'clashing' })
+  })
+})

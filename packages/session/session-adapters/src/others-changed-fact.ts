@@ -45,7 +45,11 @@ const byOf = (by: NewsAuthor): HeardChange['by'] => {
     case 'named': {
       if (by.reference === 'person') return { kind: 'person' }
       const [kind, session] = by.reference.split(':', 2)
-      return { kind: 'agent', session: kind === 'session' ? (session ?? null) : null }
+      return {
+        kind: 'agent',
+        session: kind === 'session' ? (session ?? null) : null,
+        ...(by.isLandedLine === true && { landedLine: by.name }),
+      }
     }
   }
 }
@@ -90,6 +94,7 @@ const marksOf =
         path,
         ...(from === null ? {} : { from }),
         atMs: known === undefined ? atMs : Math.max(atMs, known.knownMs + 1),
+        askedMs: known?.knownMs ?? atMs,
         version,
         stamp,
         isGone,

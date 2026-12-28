@@ -53,12 +53,11 @@ export function syntaxCard(archive: string | null): string {
     ].join('\n')
   return [
     `[Session Log Access — archive: "${archive}". Every omitted entry remains verbatim in the session log; call \`Sessions\` with these wrapped JSON shapes:]`,
-    '1. Search across sessions of this tenant (omit `sessions` to search all of them; all terms in `text` must appear in one message, or use `regex`):',
-    '   {"command":"search","params":{"text":["DistinctiveTerm"],"limit":15}}',
-    '2. Read a session verbatim from a coordinate (pass `session` and the `after` reference from a map line; `read` has no `limit`; omit `after` to start at the beginning of that session):',
+    '1. Search (omit `sessions` to search all of them): `text` is what you look for in your own words, closest messages first; `exact` lists every message with those very words:',
+    '   {"command":"search","params":{"text":"what was decided about it"}}',
+    '2. Read around a hit: pass its `session`, and its `position` as `at`. Read on from a map line: pass its `session` and its `after` (`read` has no `limit`; with neither it starts at the beginning):',
     `   {"command":"read","params":{"session":"${archive}","after":"<after-ref>"}}`,
-    '3. Continue from a read response `next` token:',
-    `   {"command":"read","params":{"session":"${archive}","cursor":"<next-token>"}}`,
+    '3. Read on from a page that is not the last: pass the `after` it gives in the same way.',
     '4. Chronological state: when a value or plan was revised, later positions supersede earlier ones.',
     'Map and ledger labels `e<number>` are chronological markers; to read verbatim, pass the `session` and `after` reference printed in the map line.',
   ].join('\n')
@@ -251,6 +250,7 @@ export function batonHeaderOf(request: FoldEncodeRequest, archive: string | null
     '[OMNE_CONTINUITY_BATON_V1]',
     `[Kernel Session Handoff Baton | archive=\`${archive ?? 'none'}\` | reason=\`${request.diagnostic ?? 'degradation-sensor'}\`]`,
     'This is one conversation: what follows tells the part of it before this point, which you no longer have in your context. The log of this same session still holds that part verbatim; read it with `Sessions` by the map coordinates below (`session` and `after`).',
+    'What you found, chose, decided or reported in that part is not retold here, because some of it may since have been overtaken; the log holds it all, also what you only thought and did not say. So before you look into something, choose it, decide it or report on it again, search the log for it, and go by the latest that still holds. A search that misses does not mean it was not done: read that part then, from the `after` of its map line.',
   ].join('\n')
 }
 
@@ -285,8 +285,11 @@ export function* gatherFold(
   const map = yield* collectMap(input, summarized, prior.map, archive, ordinals)
   // What a compaction leaves in the history as it was is not told beside it.
   const covered = new Set(summarized.map(entry => entry.ref))
+  const isTold = ({ ref }: Readonly<{ ref?: RecordEntryRef }>) =>
+    kind === 'baton' || ref === undefined || covered.has(ref)
   const statements = latestStatements(prior.statements, all, ordinals).filter(
-    ({ ref }) => kind === 'baton' || ref === undefined || covered.has(ref),
+    statement =>
+      isTold(statement) || (statement.answers !== undefined && isTold(statement.answers)),
   )
   const base = baseFor(kind, all, ordinals, prior.carriedMax)
   return { request, ledger, leftOut: prior.leftOut, statements, base, spine, map }

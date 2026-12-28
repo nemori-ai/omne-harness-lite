@@ -233,14 +233,9 @@ test('通话：按下接通，通话中显示麦克风、时长、静音与挂�
     await hangUp.click()
     await expect(mic).toBeHidden({ timeout: 15_000 })
     await expect(call).toBeVisible()
-    // The upstream double never closes its side, so the call's round stays until the person stops it.
-    await page.getByRole('button', { name: '停止这一轮与通话' }).click()
-    await expect(page.getByRole('button', { name: '停止这一轮与通话' })).toHaveCount(0, {
-      timeout: 30_000,
-    })
   }
 
-  // The first session: idle, a round running when the call is pressed, the call, and after it.
+  // The first session: idle, a round running when the call is pressed and stopped while it is on, and after it.
   await openSession('idle, busy, talk, done')
   await snap('idle')
   const heldBefore = held
@@ -251,23 +246,17 @@ test('通话：按下接通，通话中显示麦克风、时长、静音与挂�
   // The round is in its model's answer before the call is pressed: a stop in the first instants of a round is
   // another matter (#2115), not what this walk is about.
   await expect.poll(() => held, { timeout: 30_000 }).toBeGreaterThan(heldBefore)
+  // The round goes on while the call comes up and while it is on: the microphone is open at once.
   await call.click()
-  await expect(bar.getByText('这一轮结束后接通')).toBeVisible()
-  await expect(bar.getByRole('button', { name: '取消' })).toBeVisible()
-  await expect(hangUp).toHaveCount(0)
-  await expect(focusButton).toHaveCount(0)
+  await expect(mic).toBeVisible()
   await snap('busy')
-  await bar.getByRole('button', { name: '停下这一轮并通话' }).click()
-
-  // The microphone is open from this call's turn on; the call is on once its answer came.
-  await expect(mic).toBeVisible({ timeout: 60_000 })
   const time = page.getByRole('timer', { name: '通话时长' })
   await expect(bar.getByRole('button', { name: '静音' })).toBeVisible({ timeout: 60_000 })
   await expect(bar.getByRole('button', { name: '挂断' })).toBeVisible()
   await expect(focusButton).toBeVisible()
-  await expect(bar.getByText('这一轮结束后接通')).toHaveCount(0)
   await expect(call).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '停止这一轮与通话' })).toBeVisible()
+  const stop = page.getByRole('button', { name: '停止', exact: true }).first()
+  await expect(stop).toBeVisible()
   await expect(page.getByRole('region', { name: '通话转写' }).last()).toBeVisible({
     timeout: 30_000,
   })
@@ -286,16 +275,15 @@ test('通话：按下接通，通话中显示麦克风、时长、静音与挂�
   )
   expect(before).not.toBeNull()
   expect(scrolled).toEqual(before)
-  // The session the loop spawns for the call is the call's own: neither the bar nor the stage speaks of it.
-  await expect(bar.getByText(/spawn/u)).toHaveCount(0)
+  // Stopping the round leaves the call on.
+  await stop.click()
+  await expect(stop).toHaveCount(0, { timeout: 30_000 })
+  await expect(mic).toBeVisible()
   await focused('focus-talk', async () => {
     await expect(rail).toBeHidden()
     await expect(stage.getByText(/交出了/u)).toHaveCount(0)
-    await expect(stage.getByText(/spawn/u)).toHaveCount(0)
   })
   await hungUp()
-  // The upstream double never closes its side, so no end of the call reaches the log and the block is not folded:
-  // the block stays, and what its head says is written out for the record.
   const head = page.getByRole('button', { name: /^通话转写 · .+/u }).first()
   await expect(head).toBeVisible()
   process.stdout.write(
@@ -332,22 +320,19 @@ test('通话：按下接通，通话中显示麦克风、时长、静音与挂�
   })
   await hungUp()
 
-  // The third session: a question waits for the person when the call is pressed. The call waits for the round,
-  // the card stays where it was, above the bar, and 取消 takes the call back.
+  // The third session: a question waits for the person when the call is pressed. The call comes up all the same,
+  // the card stays where it was, above the bar, and outlives the call.
   await openSession('ask')
   await send(`${ASK_MARKER}: which port?`)
   const question = page.getByRole('region', { name: '这个会话待答的问题' })
   await expect(question.getByRole('heading', { name: ASK_TITLE })).toBeVisible({ timeout: 60_000 })
-  await call.click()
-  await expect(bar.getByText('这一轮结束后接通')).toBeVisible()
-  await expect(focusButton).toHaveCount(0)
+  await connected()
   const [card, under] = [await question.boundingBox(), await bar.boundingBox()]
   if (card === null || under === null) throw new Error('the card or the bar is not on the page')
   expect(card.y + card.height).toBeLessThanOrEqual(under.y)
   await snap('ask')
-  await bar.getByRole('button', { name: '取消' }).click()
+  await hungUp()
   await expect(bar).toHaveCount(0)
-  await expect(call).toBeVisible()
   await expect(question.getByRole('heading', { name: ASK_TITLE })).toBeVisible()
 
   // The fourth session: a call is on, and the server goes away.

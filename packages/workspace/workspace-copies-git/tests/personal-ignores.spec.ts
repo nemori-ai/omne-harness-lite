@@ -29,7 +29,7 @@ async function recorded(person: object | null = { home: home() }, names: readonl
   const { checkpoint } = done(
     await checkpoints.record({ directory: here.source, as, line: 'source' }),
   )
-  const directory = join(here.base, 'copies', `${Math.random()}`)
+  const directory = here.copyAt(`${Math.random()}`)
   done(await checkpoints.lay({ checkpoint, directory, of: null }))
   return Object.keys(await treeOf(directory)).toSorted()
 }

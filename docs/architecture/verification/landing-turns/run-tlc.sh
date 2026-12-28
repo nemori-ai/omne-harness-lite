@@ -2,6 +2,9 @@
 # Runs every configuration of this directory with TLC. Logs go to the directory given as the
 # first argument (default: the repository tmp/formal-landing-turns/). A configuration named
 # bad-* must end in a violated temporal property (TLC exit 13). The others must end clean (exit 0).
+# Each run unpacks the standard modules into a directory of its own, since runs side by side read them half written
+# (exit 150). The fingerprint set is named because the default one of TLC 2.19 may fail to print its closing estimate
+# once the search is over (exit 255, "Division by zero").
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 out="${1:-$here/../../../../tmp/formal-landing-turns}"
@@ -29,7 +32,9 @@ fi
 failed=0
 for cfg in "${cfgs[@]}"; do
   start=$(date +%s)
-  java -XX:+UseParallelGC -Xmx4g -cp "$jar" tlc2.TLC -workers "$workers" -deadlock \
+  mkdir -p "$out/meta-$cfg-tmp"
+  java -Djava.io.tmpdir="$out/meta-$cfg-tmp" -XX:+UseParallelGC -Xmx4g -XX:MaxDirectMemorySize=1g \
+    -Dtlc2.tool.fp.FPSet.impl=tlc2.tool.fp.OffHeapDiskFPSet -cp "$jar" tlc2.TLC -workers "$workers" -deadlock \
     -metadir "$out/meta-$cfg" -config "$cfg.cfg" LandingTurns.tla > "$out/$cfg.log" 2>&1
   rc=$?
   end=$(date +%s)

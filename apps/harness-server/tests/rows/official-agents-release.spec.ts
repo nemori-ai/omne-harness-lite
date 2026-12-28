@@ -211,11 +211,13 @@ describe('the official agents on the release tree', () => {
         expect(without.filter(each => !own.includes(each))).toEqual([])
         await made(tree, '--definition', 'coding')
         expect(await listed(tree, 'plugin')).toEqual([
+          ['deep-research', 'official'],
           ['goal', 'official'],
           ['official-agents', 'official'],
         ])
         expect(await listed(tree, 'AgentDefinition')).toEqual([
           ['coding', 'official'],
+          ['deep-research', 'official'],
           ['examiner', 'official'],
           ['general-purpose', 'official'],
         ])
@@ -238,8 +240,12 @@ describe('the official agents on the release tree', () => {
         async tree => {
           const [first] = await turn(tree, requests, await made(tree, '--definition', 'mine'))
           expect(first?.model).toBe(SONNET)
-          expect(await listed(tree, 'plugin')).toEqual([['goal', 'official']])
+          expect(await listed(tree, 'plugin')).toEqual([
+            ['deep-research', 'official'],
+            ['goal', 'official'],
+          ])
           expect(await listed(tree, 'AgentDefinition')).toEqual([
+            ['deep-research', 'official'],
             ['examiner', 'official'],
             ['mine', 'customized'],
           ])

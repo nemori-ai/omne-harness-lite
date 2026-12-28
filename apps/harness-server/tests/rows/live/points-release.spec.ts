@@ -1,7 +1,8 @@
 // @module-tag slow
 // Starts the release tree with the live model open to the tenant and a double of the live upstream, and hangs a
 // tenant's extensions on the two points the official loop live declares: live.before_open rewrites the loop's own
-// part of the instructions, or vetoes the call; live.after_hangup adds a reminder once the call has ended.
+// part of the instructions, or vetoes the call, which the person then reads in the session; live.after_hangup adds a
+// reminder to the front once the call has ended.
 import { LIVE_LOOP } from '@omne-harness/agent'
 import type { LoopExtensionDeclaration, LoopPointPosition } from '@omne-harness/agent-contract'
 import type { LegView } from '@omne-harness/live-contract'
@@ -13,11 +14,11 @@ import { tenantOf as publishingTenantOf } from '../loop-extension/support.ts'
 import {
   createSession,
   follow,
+  frontSession,
   lastView,
   legsOf,
   loginText,
   OFFER,
-  selectionOf,
   textOnly,
   TIMEOUT,
   withUpstream,
@@ -105,7 +106,6 @@ describe('extensions on the points of the official loop live, on the release tre
         {
           script: textOnly,
           permission: 'bypass-permissions',
-          rowConfig: { live: { expiryMs: 2000 } },
         },
         async (tree, upstream) => {
           const { mode, subjects } = await hang(tree)
@@ -128,17 +128,13 @@ describe('extensions on the points of the official loop live, on the release tre
             () => lastView(mine),
             view => view?.state === 'connected',
           )
-          expect(await reminders(tree, session)).toEqual([])
+          const front = frontSession(tree, leg)
+          expect(await reminders(tree, front)).toEqual([])
           await upstream.hangUp(made.id)
-          await within(
-            'the loop selected back',
-            () => selectionOf(tree, session),
-            loop => loop === null,
-          )
           expect(
             await within(
               'the note',
-              () => reminders(tree, session),
+              () => reminders(tree, front),
               seen => seen.length > 0,
             ),
           ).toEqual([NOTE])
@@ -154,22 +150,26 @@ describe('extensions on the points of the official loop live, on the release tre
           })
           const vetoedLeg = (again as { view: LegView }).view.leg
           const theirs = follow(legs, tenant, login, vetoedLeg)
-          const entries = await within(
-            'the vetoed round to end',
-            () => historyOf(tree, refused),
-            seen => seen.some(entry => entry.kind === 'run.terminal'),
-          )
-          const reply = entries.filter(entry => entry.kind === 'message.assistant').at(-1)
-          expect(textsOf(reply?.payload).join('')).toContain(
-            `The call was refused before it opened: ${REFUSAL}`,
-          )
-          expect(await selectionOf(tree, refused)).toBeNull()
           const ended = await within(
             'the vetoed leg ended',
             () => lastView(theirs),
             view => view?.state === 'ended',
           )
-          expect([ended?.state, upstream.made().length]).toEqual(['ended', 1])
+          expect(ended).toMatchObject({
+            reason: { kind: 'not-opened', cause: { by: 'session', reason: 'front-over' } },
+          })
+          expect(upstream.made()).toHaveLength(1)
+          const told = await within(
+            'why, in the session',
+            async () =>
+              (await historyOf(tree, refused)).filter(
+                entry => entry.kind === 'message.system_reminder',
+              ),
+            entries => entries.length > 0,
+          )
+          expect(told.map(entry => textsOf(entry.payload).join(''))).toEqual([
+            `The call was refused before it opened: ${REFUSAL}`,
+          ])
         },
       )
     },

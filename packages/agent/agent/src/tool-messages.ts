@@ -87,6 +87,7 @@ function toolMessage(
     group?: string
     readOnly?: true
     brief?: string
+    resultView?: 'auto'
   }> = {},
   ending: readonly MessageBlock[] = [],
 ): Message {
@@ -129,13 +130,20 @@ function endingOf(action: Action, terminal: ToolTerminal): readonly MessageBlock
 
 /** What the message of a result keeps of the result besides its text. */
 export function factsOf(
-  value: Pick<ToolRenderedResult<ContentBlock>, 'data' | 'ephemeralGroup' | 'brief'>,
+  value: Pick<ToolRenderedResult<ContentBlock>, 'data' | 'ephemeralGroup' | 'brief' | 'resultView'>,
   verdict: LoopVerdict | null = null,
-): Readonly<{ group?: string; refused?: true; readOnly?: true; brief?: string }> {
+): Readonly<{
+  group?: string
+  refused?: true
+  readOnly?: true
+  brief?: string
+  resultView?: 'auto'
+}> {
   const failure = value.data.kind === 'none' ? value.data.failure : undefined
   return {
     ...(value.ephemeralGroup === undefined ? {} : { group: value.ephemeralGroup }),
     ...(value.brief === undefined ? {} : { brief: value.brief }),
+    ...(value.resultView === undefined ? {} : { resultView: value.resultView }),
     // Past a limit the call was done, and only its value is too large for a program.
     ...(failure === undefined || failure.kind === 'limit' ? {} : { refused: true as const }),
     // A release marks the calls that only read, and those alone, as free to run beside others.
@@ -154,10 +162,11 @@ export function toolResultCandidate(
     refused?: boolean
     readOnly?: true
     brief?: string
+    resultView?: 'auto'
   }>,
 ): Message {
   const body = delivery.content.filter((block): block is MessageBlock => block.kind !== 'thinking')
-  const { terminal, group, refused, readOnly, brief } = delivery
+  const { terminal, group, refused, readOnly, brief, resultView } = delivery
   const outcome: ToolResultOutcome | undefined =
     terminal.kind === 'interrupted'
       ? 'stopped'
@@ -169,6 +178,7 @@ export function toolResultCandidate(
     ...(group === undefined ? {} : { group }),
     ...(readOnly === undefined ? {} : { readOnly }),
     ...(brief === undefined ? {} : { brief }),
+    ...(resultView === undefined || outcome !== undefined ? {} : { resultView }),
   } as const
   return toolMessage(execution, action, body, facts, endingOf(action, terminal))
 }

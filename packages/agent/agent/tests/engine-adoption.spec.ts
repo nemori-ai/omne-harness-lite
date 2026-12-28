@@ -67,11 +67,13 @@ const running = {
 } as unknown as LoopData
 const WORKFLOWS = { capability: { category: 'tool', name: 'DynamicWorkflow' } }
 const ANY: LoopFacts = {
+  found: [],
   definitions: { kind: 'any' },
   modelKinds: { kind: 'any' },
   workflows: { kind: 'any' },
 }
 const NONE: LoopFacts = {
+  found: [],
   definitions: { kind: 'listed', names: [] },
   modelKinds: { kind: 'listed', kinds: [] },
   workflows: { kind: 'listed', names: [] },
@@ -298,17 +300,34 @@ describe('what only the moment can say: the definitions a loop dispatches to, th
     const opening = adopting({ references: [AGENTS] })
     expect(await opening.invoke('delegating')).toEqual(BUSY)
     expect(opening.facts()).toEqual([
-      { principal, tenant, asks: { definitions: ['helper'], modelKinds: [], workflows: [] } },
+      {
+        principal,
+        tenant,
+        asks: { tools: ['Agents'], definitions: ['helper'], modelKinds: [], workflows: [] },
+      },
     ])
     const official = adopting({})
     await official.invoke(null)
     expect(official.facts()).toEqual([
-      { principal, tenant, asks: { definitions: [], modelKinds: ['llm'], workflows: [] } },
+      {
+        principal,
+        tenant,
+        asks: { tools: [], definitions: [], modelKinds: ['llm'], workflows: [] },
+      },
     ])
     const runs = adopting({ references: [WORKFLOWS] })
     expect(await runs.invoke('running')).toEqual(BUSY)
     expect(runs.facts()).toEqual([
-      { principal, tenant, asks: { definitions: [], modelKinds: [], workflows: ['triage'] } },
+      {
+        principal,
+        tenant,
+        asks: {
+          tools: ['DynamicWorkflow'],
+          definitions: [],
+          modelKinds: [],
+          workflows: ['triage'],
+        },
+      },
     ])
   })
 
@@ -339,6 +358,7 @@ describe('what only the moment can say: the definitions a loop dispatches to, th
 
   it('fits once the moment gives what it names', async () => {
     const given = {
+      found: [],
       definitions: { kind: 'listed', names: ['helper'] },
       modelKinds: { kind: 'listed', kinds: ['llm'] },
       workflows: { kind: 'listed', names: [] },

@@ -87,11 +87,10 @@ identity.account.rail | 窄条里的账号钮 | 侧栏收成窄条时的账号 |
 identity.login | 登录的卡 | 登录门里的那张卡 | shell.gate | tokens style | 没登录时 | identity-ui
 identity.login.form | 登录的表单 | 填登录名与密码 | identity.login | tokens style | 没登录时 | identity-ui
 identity.login.submit | 登录按钮 | 提交登录或注册 | identity.login.form | tokens style | 没登录时 | identity-ui
-live.call.busy | 等这一轮结束 | 别的一轮在跑时：停下这一轮并通话，或取消 | session.call-bar | tokens style | 按通话时别的一轮在跑 | live-ui
 live.call.entry | 通话 | 输入框那一行里的通话入口；有输入来源时旁边选这一通开哪几项 | session.composer | tokens style | 这个会话空闲、没有在通话时 | live-ui
 live.call.mic | 麦克风开着 | 通话中麦克风开着的记号：量得到声音时是三个墨点，量不到时是麦克风；静音时不出现 | live.call.status | tokens style | 通话中 | live-ui
 live.call.sources | 输入来源 | 这通通话的输入来源，各一个开关 | session.call-bar | tokens style | 通话中且有输入来源时 | live-ui
-live.call.status | 通话的状态 | 接通中、这一轮结束后接通、在听、在说、已静音或通话中，带音量记号与时长 | session.call-bar | tokens style | 通话从按下到挂断 | live-ui
+live.call.status | 通话的状态 | 接通中、在听、在说、已静音或通话中，带音量记号与时长 | session.call-bar | tokens style | 通话从按下到挂断 | live-ui
 live.call.time | 通话时长 | 这通通话已经多久 | live.call.status | tokens style | 通话中 | live-ui
 mcp.create | 新建接入点 | 一次填完名字、地址与认证的表 | assets.panel | tokens style | 在 MCP 页签点了「新建」时 | mcp-ui
 mcp.endpoint | 接入点 | 一个 MCP 接入点 | mcp.page | tokens style | 有接入点时 | mcp-ui
@@ -229,12 +228,17 @@ usage.page | 用量页 | 这个租户用了多少 | shell.workspace.page | token
 usage.panel | 用量面板 | 一块用量，页里与会话旁是同一种 | – | tokens style | 一直在 | usage-ui
 usage.panel.bar | 面板的顶栏 | 时间段与更多 | usage.panel | tokens style | 面板不在对话头上时 | usage-ui
 usage.panel.menu | 面板的更多 | 编辑面板、刷新 | usage.panel.bar | tokens style | 面板不在对话头上时 | usage-ui
+workspace.changes | 改动 | 分出去的几路各到哪了，和合进来的 | workspace.files | tokens style | 有几路在改这个工作区，并切到「改动」时 | workspace-ui
+workspace.copies | 副本 | 这个工作区分出去的每一份，在做什么，和接着做、丢弃、找回 | workspace.detail | tokens style | 这个工作区有副本，或这里做不了副本时 | workspace-ui
+workspace.crew | 分出去的几路 | 一条回复里派出去的几路，一路一行，各到哪了 | session.transcript | tokens style | 一条回复里派出几份各改各的工作时 | workspace-ui
 workspace.detail | 工作区的详情 | 一个工作区的实例与授权 | workspace.page | tokens style | 点开一个工作区之后 | workspace-ui
 workspace.elsewhere | 另存到 | 选一个工作区与路径，把没处存的改动放进去 | session.side | tokens style | 打开的文件不在了或存不回去，按「另存到…」之后 | workspace-ui
 workspace.file | 树上的一行 | 一个工作区、一个目录或一个文件 | workspace.files | tokens style | 会话挂着工作区时 | workspace-ui
 workspace.files | 文件 | 这段会话挂着的工作区里的文件：树与搜索 | session.side | tokens style | 打开一段会话时 | workspace-ui
 workspace.instance | 一个实例 | 工作区的一个实例与它能不能用 | workspace.detail | tokens style | 点开一个工作区之后 | workspace-ui
 workspace.item | 一个工作区 | 列表里的一行 | workspace.list | tokens style | 有工作区时 | workspace-ui
+workspace.landing | 合进来的一条 | 谁改的哪几个文件，验过没有，和退回 | workspace.changes | tokens style | 有一路合进来之后 | workspace-ui
+workspace.landing-changes | 一次合入的改动 | 这一次带来的加与减，一个文件一段 | session.side | tokens style | 点开「合进来的」里的一条之后 | workspace-ui
 workspace.list | 工作区列表 | 这个租户的工作区 | workspace.page | tokens style | 一直在 | workspace-ui
 workspace.page | 工作区页 | 登记与管理工作区 | shell.workspace.page | tokens style | 一直在 | workspace-ui
 workspace.register | 登记工作区 | 填一个目录，登记成工作区 | workspace.page | tokens style | 还没有工作区，或按「登记目录」之后 | workspace-ui

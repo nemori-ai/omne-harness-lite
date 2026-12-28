@@ -15,6 +15,7 @@ import {
 import { admitted, inspect, NOT_PERMITTED, tenantText, unavailable, workspaceText } from './gate.ts'
 import type { WorkspaceDependencies } from './dependencies.ts'
 import type { Membership } from './store.ts'
+import { maySteer } from './transactions/copies.ts'
 import type { InstanceRecord } from './txn.ts'
 
 function summaryOf(membership: Membership): WorkspaceSummary | null {
@@ -66,11 +67,19 @@ export function createCatalog<P>(
       const summary = summaryOf(state.value)
       if (summary === null) return unavailable('stored-value')
       const type = deps.types.named(summary.type, access.tenant)
+      const copies = await deps.store.copiesIn(workspace)
+      if (copies.kind === 'unavailable') return unavailable('store')
+      const { relation } = state.value
+      const sources = new Map(copies.value.map(({ copy, origin }) => [copy, origin.source]))
+      const hidden = new Set<string>(
+        copies.value.filter(copy => !maySteer(relation, copy, tenant)).map(({ copy }) => copy),
+      )
       const instances: InstanceView[] = []
-      for (const record of state.value.instances)
+      for (const record of state.value.instances.filter(({ instance }) => !hidden.has(instance)))
         instances.push({
           instance: record.instance,
           address: record.address,
+          copyOf: sources.get(record.instance) ?? null,
           availability: await availability(type, record),
         })
       return { kind: 'read', value: { ...summary, instances } }

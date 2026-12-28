@@ -13,14 +13,15 @@ import {
   UNNAMED_MEMBER,
   type Actor,
   type AdjustResult,
+  type AnotherMember,
   type Drb,
   type DrbId,
   type Instant,
   type LimitRefusal,
+  type Member,
   type MemberId,
   type Naming,
   type PlacedChange,
-  type PlacedMember,
   type Refusal,
   type SleepPolicy,
   type TenantId,
@@ -33,7 +34,7 @@ export type NewDrb = Readonly<{
   tenant: TenantId
   purpose: string
   scope: string
-  members: readonly PlacedMember[]
+  members: readonly AnotherMember[]
   sleep: SleepPolicy
   derivedFrom: Readonly<{ drb: DrbId; revision: number }> | null
 }> &
@@ -98,7 +99,8 @@ export function writeNew(
     id: `m${String(index + 1)}` as MemberId,
     ...member,
   }))
-  const reading = new Set(given.filter(marksReading).map(member => member.id))
+  const isUntold = (member: Member) => marksReading(member) && member.mark === undefined
+  const reading = new Set(given.filter(isUntold).map(member => member.id))
   const members = markedAt(given, member => reading.has(member.id), 1)
   const { tenant, purpose, scope, sleep } = command
   const drb: Drb = {

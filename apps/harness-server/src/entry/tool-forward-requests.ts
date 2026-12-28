@@ -144,12 +144,11 @@ export type TargetResidency = 'nonresident' | 'listed'
 async function heldTarget(
   ports: ForwardRequestPorts,
   access: TargetAccess,
-  availability: ToolAvailability,
+  availability: Available,
   held: ToolAuthority,
   required: TargetResidency,
 ): Reply<Target> {
   if (
-    availability.kind !== 'available' ||
     canonicalDigest(availability.layer) !== canonicalDigest(held.layer) ||
     canonicalDigest(availability.definition.adoption) !== canonicalDigest(held.asset.adoption)
   )
@@ -169,7 +168,7 @@ async function heldTarget(
 async function releaseTarget(
   ports: ForwardRequestPorts,
   access: TargetAccess,
-  availability: ToolAvailability,
+  availability: Available,
   entry: ReleaseEntry,
   required: TargetResidency,
 ): Reply<Target> {
@@ -188,12 +187,10 @@ async function releaseTarget(
 async function sourceTarget(
   ports: ForwardRequestPorts,
   access: TargetAccess,
-  availability: ToolAvailability,
+  availability: Available,
   entries: SourcedEntries,
   required: TargetResidency,
 ): Reply<Target> {
-  if (availability.kind !== 'available')
-    return fail({ kind: 'denied', action: 'target-unavailable' })
   const placed = await targetResidency(ports.view(), access, availability, required, entries)
   if ('failure' in placed) return placed
   const entry = sourcedEntryFor(entries, access, availability)
@@ -225,10 +222,13 @@ async function inspectTarget(
     consumer: releaseToolConsumer(release),
   })
   if ('failure' in inspected) return inspected
+  const availability = inspected.ok
+  if (availability.kind !== 'available')
+    return fail({ kind: 'denied', action: 'target-unavailable' })
   if (origin.kind === 'release')
-    return releaseTarget(ports, access, inspected.ok, origin.entry, required)
-  if (origin.kind === 'held') return heldTarget(ports, access, inspected.ok, origin.held, required)
-  return sourceTarget(ports, access, inspected.ok, origin.entries, required)
+    return releaseTarget(ports, access, availability, origin.entry, required)
+  if (origin.kind === 'held') return heldTarget(ports, access, availability, origin.held, required)
+  return sourceTarget(ports, access, availability, origin.entries, required)
 }
 
 function functionCall(intent: ToolForwardIntent) {

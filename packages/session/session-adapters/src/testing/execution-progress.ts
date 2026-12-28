@@ -48,6 +48,10 @@ export const definitionOf = (execution: Progress): Adoption => execution.loop.de
 
 /** The step a loop execution stands at: the take that brought its latest batch. */
 export const loopStep = (call: number): StepId => `loop-take-${call}` as StepId
+export function loopCallOf(step: StepId): number | null {
+  const call = /^loop-take-(\d+)$/u.exec(step)?.[1]
+  return call === undefined ? null : Number(call)
+}
 
 export type AskedEnd = Readonly<{
   conclusion: 'complete' | 'failed' | 'cancelled'

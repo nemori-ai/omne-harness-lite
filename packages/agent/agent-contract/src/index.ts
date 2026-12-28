@@ -114,6 +114,8 @@ export {
   loopDetachAction,
   loopLiveAction,
   loopReadAction,
+  memberActAction,
+  memberActPlace,
   stepOfToolAction,
   toolActionOf,
   admissionPassageOf,
@@ -178,6 +180,7 @@ export type * from './request.ts'
 export { OPENING_INSTRUCTIONS_JOINT, openingInstructions } from './request.ts'
 export type * from './loop-named.ts'
 export { loopNamedCallOf } from './loop-named.ts'
+export type * from './loop-line.ts'
 export type * from './loop-ports.ts'
 export type * from './loop-act.ts'
 export type * from './loop-record-rules.ts'

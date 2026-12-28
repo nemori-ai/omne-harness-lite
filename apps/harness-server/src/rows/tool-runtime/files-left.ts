@@ -37,23 +37,29 @@ export function filesLeft(pinned: FilesScope, asked: readonly AskedRoot[]): File
       path,
     )
 
+  // Those that stand inside one that is lost, and could be touched before.
+  const inside = (effect: FileEffect) =>
+    standing
+      .map(({ path }) => path)
+      .filter(path => out.some(({ root }) => isIn(root, path)))
+      .filter(path => withinScope(pinned, effect, path, hostPathStyle()))
+
   function left(effect: FileEffect): readonly string[] | undefined {
     const lets = standing.map(({ files }) => scopeRoots(files ?? pinned, effect))
     const given = scopeRoots(pinned, effect)
-    if (given !== undefined)
-      return given.filter(path => isLeft(path) && lets.some(each => each?.includes(path)))
-    if (lets.includes(undefined)) return undefined
-    return [...new Set(lets.flatMap(each => each ?? []))].filter(isLeft)
+    if (given === undefined && lets.includes(undefined)) return undefined
+    const named = lets.flatMap(each => each ?? [])
+    const isLet = (path: string) =>
+      lets.includes(undefined) || named.some(root => below(root, path) !== undefined)
+    const kept = (given ?? named).filter(path => isLeft(path) && named.includes(path))
+    return [...new Set([...kept, ...inside(effect).filter(isLet)])]
   }
 
   const [read, write] = [left('read'), left('write')]
   // A side with no limit lists no root, so what lies in one left out and stands is named.
   const excluding = (effect: FileEffect, side: readonly string[] | undefined) => [
     ...out.map(each => {
-      const but = standing
-        .map(({ path }) => path)
-        .filter(path => isIn(each.root, path))
-        .filter(path => withinScope(pinned, effect, path, hostPathStyle()))
+      const but = inside(effect).filter(path => isIn(each.root, path))
       return side === undefined && but.length > 0 ? { ...each, but } : each
     }),
     ...(pinned.except?.[effect] ?? []).map(each => {

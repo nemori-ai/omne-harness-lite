@@ -177,7 +177,6 @@ export interface SessionWork<P> {
         value: RoutedInput
         seen?: SenderView
         mentions?: readonly Mention[]
-        reselect?: Readonly<{ loop: string; authorization: DurableEvidence }>
       }>,
   ): Reply<CommitReceipt>
   withdrawInput(input: Mutation<P> & Readonly<{ acceptId: string }>): Reply<InputWithdrawal>

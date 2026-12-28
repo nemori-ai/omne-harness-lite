@@ -816,6 +816,7 @@ const OFFICIAL_TOOLS = [
   'DynamicWorkflow',
   'Files',
   'Goal',
+  'IsolatedCopies',
   'Jobs',
   'Loops',
   'Models',

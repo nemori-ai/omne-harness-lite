@@ -83,6 +83,7 @@ export const previewed = (
   return {
     file: { ...facts, mediaType, identity: source.identity },
     bytes,
+    before: null,
     read: source.read,
     draft: null,
     Tools: PreviewTools,

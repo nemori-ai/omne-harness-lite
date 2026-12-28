@@ -10,8 +10,8 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 
-/** Less than a create of the release and than the tools of its first request: as if an Agent held many more tools. */
-const LIMIT = 280_000
+/** Less than a create of the release and than the tools of its first request, and more than its settings: as if an Agent held many more tools. */
+const LIMIT = 300_000
 
 /** Refuses each command over `LIMIT` as the storage refuses one over its own limit. */
 function limited(tree: ReleaseTree): string[] {

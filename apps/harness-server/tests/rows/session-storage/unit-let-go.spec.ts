@@ -1,7 +1,9 @@
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it, vi } from 'vitest'
+import { liveLegsKey } from '@omne-harness/live-cordis-contract/cordis'
 import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
 import { bindUnitLetGo, sessionWorkEnded } from '../../../src/rows/session-storage/unit-let-go.ts'
+import { unitHanding } from '../../../src/unit-handing.ts'
 
 type Goer = Readonly<{ may(domain: DomainRef): Promise<boolean>; gone(domain: DomainRef): void }>
 
@@ -53,7 +55,7 @@ describe('whether the work of a session ended', () => {
 })
 
 describe('a worker lets a session unit go', () => {
-  function bound(ended: boolean) {
+  function bound(ended: boolean, ctx = new Context()) {
     let goer: Goer | undefined
     const storage = {
       [Symbol.for('@omne-harness/sqlite-provider/units')]: {
@@ -66,7 +68,7 @@ describe('a worker lets a session unit go', () => {
     const told: string[][] = []
     const asked: unknown[] = []
     bindUnitLetGo(
-      new Context(),
+      ctx,
       storage,
       name => (name === DOMAIN.transactionDomain ? NAMED : undefined),
       units => told.push([...units]),
@@ -89,6 +91,30 @@ describe('a worker lets a session unit go', () => {
 
   it('a unit whose work has not ended stays', async () => {
     expect(await bound(false).goer.may(DOMAIN)).toBe(false)
+  })
+
+  it('a session at rest stays while a call with it is open here: the call is in this process alone', async () => {
+    const ctx = new Context()
+    const open = new Set([JSON.stringify([TENANT, SESSION])])
+    ctx.provide(liveLegsKey, { holds: (...at: string[]) => open.has(JSON.stringify(at)) } as never)
+    const { goer } = bound(true, ctx)
+    expect(await goer.may(DOMAIN)).toBe(false)
+    open.clear()
+    expect(await goer.may(DOMAIN)).toBe(true)
+  })
+
+  it('a session on its way to another process leaves with its work open, but not while a call with it is open here', async () => {
+    const ctx = new Context()
+    let isCalled = true
+    ctx.provide(liveLegsKey, { holds: () => isCalled } as never)
+    const { goer } = bound(false, ctx)
+    const word = { tell: () => undefined, stays: () => undefined, after: () => undefined }
+    await unitHanding.made(NAMED, word, async () => ({ ok: true }))
+    expect(await goer.may(DOMAIN)).toBe(false)
+    isCalled = false
+    expect(await goer.may(DOMAIN)).toBe(true)
+    unitHanding.stays(NAMED)
+    expect(await goer.may(DOMAIN)).toBe(false)
   })
 
   it('a session this process never looked up stays, and is not asked about', async () => {

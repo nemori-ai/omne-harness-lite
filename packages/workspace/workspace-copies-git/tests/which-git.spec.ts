@@ -64,13 +64,13 @@ it('says that it cannot merge, and why, where there is no git or one too old', a
   const missing = createGitCopies({ scratchDirectory: base, git: join(base, 'none') })
   expect(await missing.mergeFile(simple)).toEqual({
     kind: 'unsupported',
-    reason: 'This needs git 2.40 or newer; none is installed.',
+    reason: 'git-missing: 2.40 or newer is needed',
   })
   if (process.platform === 'win32') return
   const old = await program(join(base, 'old'), 'echo "git version 2.39.5 (Apple Git-154)"')
   expect(await createGitCopies({ scratchDirectory: base, git: old }).mergeFile(simple)).toEqual({
     kind: 'unsupported',
-    reason: `This needs git 2.40 or newer; ${old} says: git version 2.39.5 (Apple Git-154).`,
+    reason: 'git-too-old: git version 2.39.5 (Apple Git-154); 2.40 or newer is needed',
   })
 })
 

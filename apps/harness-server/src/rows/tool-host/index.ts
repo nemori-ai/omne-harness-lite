@@ -62,6 +62,7 @@ export const toolHostConfig = z
         Models: z.strictObject({ resultMaxBytes: positive }).optional(),
         Usage: z.strictObject({ resultMaxBytes: positive }).optional(),
         SwitchWorkspace: z.strictObject({ resultMaxBytes: positive }).optional(),
+        IsolatedCopies: z.strictObject({ resultMaxBytes: positive }).optional(),
         Loops: z.strictObject({ resultMaxBytes: positive }).optional(),
         OmneExtensions: z.strictObject({ resultMaxBytes: positive }).optional(),
         OmneExtensionPoints: z.strictObject({ resultMaxBytes: positive }).optional(),

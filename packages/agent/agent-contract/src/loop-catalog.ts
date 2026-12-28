@@ -263,6 +263,18 @@ export const LOOP_DEFINITION_CATALOG = {
     uses: [],
     variants: [],
   },
+  live_relay: {
+    where: 'anywhere',
+    fields: {
+      call: expression(true),
+      heard: expression(false),
+      wake: expression(false),
+      errand: expression(false),
+    },
+    outcomes: ['given', 'refused'],
+    uses: [],
+    variants: [],
+  },
   agent: {
     where: 'anywhere',
     fields: {
@@ -274,6 +286,8 @@ export const LOOP_DEFINITION_CATALOG = {
       effort: expression(false),
       expectation: expression(false),
       shape: literal(OUTPUT),
+      isolated: literal(z.boolean()),
+      name: expression(false),
       detach: literal(z.literal(true)),
     },
     outcomes: ['report', 'failed', 'withdrawn', 'blocked'],

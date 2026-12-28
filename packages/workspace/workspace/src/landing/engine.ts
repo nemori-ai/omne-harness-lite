@@ -7,15 +7,15 @@ import type {
 import { lineOf } from '../copies/dependencies.ts'
 import { createPlaces } from '../copies/places.ts'
 import { committed, Hindered, kept, readIn } from '../copies/trouble.ts'
-import type { SourceStanding } from '../copy-txn.ts'
+import type { SourceStanding, WorkInHand } from '../copy-txn.ts'
 import { createCommits } from './commits.ts'
-import type { InPlace, LandingDeps } from './dependencies.ts'
+import type { InPlace, Landing, LandingDeps } from './dependencies.ts'
 import { createEnding, placeOf } from './ending.ts'
 import { stopForBranch } from './expecting.ts'
 import { createLooking } from './looking.ts'
 import { createRemembered } from './remembered.ts'
 import { createRoundWriting } from './rounds-written.ts'
-import type { Writing } from './writing.ts'
+import { createUndoing } from './undoing.ts'
 
 const MOST_ROUNDS = 20
 const MORE: LandingStep = { kind: 'more' }
@@ -25,8 +25,10 @@ export function createLandings(deps: LandingDeps): CopyLandings {
   const places = createPlaces(deps)
   const commits = createCommits(deps)
   const { look, keepAside } = createLooking(deps, places, commits)
-  const { write, see } = createRoundWriting(deps, commits)
+  const rounds = createRoundWriting(deps, commits)
+  const { write, see } = rounds
   const remembered = createRemembered()
+  const undo = createUndoing(deps, places, commits, remembered, rounds)
   const { end, instead } = createEnding(deps, places, commits, remembered, {
     keepAside,
     see,
@@ -39,7 +41,10 @@ export function createLandings(deps: LandingDeps): CopyLandings {
   })
 
   /** Which branch it is on is asked again right before the first file and right after the last. */
-  async function writeOn(landing: Writing, signal?: AbortSignal): Promise<LandingStep> {
+  async function writeOn(
+    landing: Landing & Readonly<{ work: WorkInHand }>,
+    signal?: AbortSignal,
+  ): Promise<LandingStep> {
     const onNow = async () => ({ ...landing, source: await placeOf(places, landing, 'source') })
     const before = await onNow()
     // Where it is another one, it is found out that nothing was written, and that is where it stops.
@@ -108,11 +113,21 @@ export function createLandings(deps: LandingDeps): CopyLandings {
         // Whoever has the place only now may not be waited for any more, and that is asked first.
         if (turn.isNew) return MORE
         if (turn.acting.kind === 'undoing')
-          return { kind: 'hindered', reason: 'nobody undoes a landing here yet' }
+          return await undo(source, turn.acting.ask, turn.work, signal)
         const { ask, copy } = turn.acting
-        const checkpoints = deps.copies.checkpointsOf(copy.workspace)
-        const line = lineOf.landing(ask.landing)
-        return await onward({ ask, copy, work: turn.work, checkpoints, line }, signal)
+        const { origin, branch, workspace } = copy
+        const landing: InPlace = {
+          ask,
+          copy,
+          landing: ask.landing,
+          at: origin.source,
+          by: { reference: origin.line, name: origin.name },
+          branch,
+          work: turn.work,
+          checkpoints: deps.copies.checkpointsOf(workspace),
+          line: lineOf.landing(ask.landing),
+        }
+        return await onward(landing, signal)
       } catch (error) {
         return { kind: 'hindered', reason: String(error) }
       }

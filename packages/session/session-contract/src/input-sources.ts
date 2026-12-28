@@ -28,6 +28,7 @@ export type InputSourceDeclaration = Readonly<{
     | Readonly<{ subject: 'member' }>
     | Readonly<{ subject: 'system'; component: string; screened: boolean }>
   wake: 'always' | 'never' | 'as-requested'
+  rides?: true
 }>
 
 export type IntakeSubject =
@@ -44,6 +45,7 @@ export type AdmittedSource = Readonly<{
   wakes: boolean
   entry: 'login' | 'trusted'
   countsTowardCapacity: boolean
+  rides?: true
 }>
 
 export type SourceRefusal = 'subject-not-accepted' | 'wake-flag-not-allowed'
@@ -70,18 +72,20 @@ export function admitSource(
     return { kind: 'refused', reason: 'wake-flag-not-allowed' }
   const member = subject.kind === 'member'
   const { name, label, accepts } = declaration
+  const wakes =
+    declaration.wake === 'as-requested'
+      ? request.wake !== false
+      : declaration.wake === 'always' && request.wake !== false
   return {
     kind: 'admitted',
     source: {
       name,
       label,
       role: member ? 'user' : 'system_reminder',
-      wakes:
-        declaration.wake === 'as-requested'
-          ? request.wake !== false
-          : declaration.wake === 'always' && request.wake !== false,
+      wakes,
       entry: member ? 'login' : 'trusted',
       countsTowardCapacity: member,
+      ...(declaration.rides === true && !wakes ? { rides: true } : {}),
     },
     parse: member,
     screened: accepts.subject === 'member' || accepts.screened,
@@ -115,12 +119,15 @@ function checkedAccepts(
 
 export function checkedDeclaration(declaration: InputSourceDeclaration): InputSourceDeclaration {
   const name = inputSourceName(declaration.name)
-  const { label, wake } = declaration
+  const { label, wake, rides } = declaration
   if (typeof label !== 'string' || label.trim() === '')
     throw new TypeError(`input source ${name} has no label`)
   if (wake !== 'always' && wake !== 'never' && wake !== 'as-requested')
     throw new TypeError(`input source ${name} has no wake rule`)
-  return Object.freeze({ name, label, accepts: checkedAccepts(name, declaration.accepts), wake })
+  if (rides !== undefined && (rides !== true || wake === 'always'))
+    throw new TypeError(`input source ${name} always wakes, or says of rides something but true`)
+  const accepts = checkedAccepts(name, declaration.accepts)
+  return Object.freeze({ name, label, accepts, wake, ...(rides ? { rides } : {}) })
 }
 
 export function createInputSourceRegistry(): InputSourceRegistry {
@@ -343,6 +350,7 @@ export function withIntakeTerms(
 }
 
 const ADMITTED_SHAPE: Readonly<Record<keyof AdmittedSource, (value: unknown) => boolean>> = {
+  rides: value => value === undefined || value === true,
   name: value => parseInputSourceName(value) !== null,
   label: value => typeof value === 'string',
   role: value => value === 'user' || value === 'system_reminder',

@@ -433,7 +433,7 @@ export function createWorld(
 
   const searchCalls: SearchCall[] = []
   let searched: SearchScript = {
-    ok: { hits: [], next: null, complete: true, incomplete: null, unplaced: 0 },
+    ok: { hits: [], next: null, complete: true, incomplete: null, nowhere: [], unplaced: 0 },
   }
   const searching: HistorySearch<Principal> = {
     async search(call) {

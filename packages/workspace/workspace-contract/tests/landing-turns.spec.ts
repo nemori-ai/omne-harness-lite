@@ -10,7 +10,7 @@ function everyOrder(plan: TurnsPlan) {
     TURNS,
     [
       ...(['long', 'short', 'other'] as const).flatMap(line =>
-        (['ask', 'decide', 'step away', 'die'] as const).map(act =>
+        (['ask', 'ask with marks', 'decide', 'step away', 'die'] as const).map(act =>
           step(`${act} ${line}`, turns => model.ofLine(turns, line, act)),
         ),
       ),
@@ -27,6 +27,7 @@ describe('everyone gets a turn, in the order they asked, and an end', () => {
     ['short lines come again and again', { ...plans.LONG_AMONG_SHORT, ends: 6 }],
     ['an agent is gone', { ...plans.SOME_GONE, ends: 3, undoings: 1 }],
     ['a line never passes', { ...plans.ONE_FAILS, ends: 3, undoings: 1 }],
+    ['a line gets nowhere', { ...plans.ONE_STUCK, ends: 3, undoings: 1 }],
     ['agents are slow or called away', { ...plans.ALL_SLOW, ends: 3 }],
   ] as const)('%s', (_name, plan) => {
     const { states, broken, way } = everyOrder(plan)
@@ -42,6 +43,7 @@ describe('each part of the design is needed', () => {
     ['noHold', 'one in time and in order gave up'],
     ['noOrder', 'one that asked before was passed over'],
     ['noEnd', 'an agent keeps the place without end'],
+    ['noHeadway', 'one that gets nowhere is sent back again'],
     ['noGivingUp', 'one is sent back without end'],
   ] as const)('%s: %s', (name, what) => {
     expect(everyOrder(plans.BROKEN_TURNS[name]).broken).toBe(what)

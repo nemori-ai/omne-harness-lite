@@ -36,8 +36,30 @@ export type SessionExecutionAnswer =
   | Readonly<{ kind: 'unreadable'; reason: string }>
   | Readonly<{ kind: 'malformed' }>
 
+export const SESSION_EXECUTION_SESSION_HANDLER = 'session.execution-session'
+
 const MAX_KNOWN = 4096
-const known = new WeakMap<object, Map<string, SessionExecution>>()
+type Rows = WeakMap<object, Map<string, SessionExecution>>
+const known: Rows = new WeakMap()
+const committed: Rows = new WeakMap()
+
+function keep(rows: Rows, database: object, key: string, row: SessionExecution): void {
+  const held = rows.get(database) ?? new Map<string, SessionExecution>()
+  rows.set(database, held)
+  if (held.size >= MAX_KNOWN) held.delete(held.keys().next().value as string)
+  held.set(key, row)
+}
+
+const committedKey = ({ tenant, execution }: SessionExecutionRead) =>
+  JSON.stringify([tenant, execution])
+
+/** An execution this process committed with its session: known here at once, though the tenant's view of it is written after. */
+export function noteCommittedExecution(
+  { database }: Pick<SqlStorage, 'database'>,
+  { session, run, position, ...at }: SessionExecution & SessionExecutionRead,
+): void {
+  keep(committed, database, committedKey(at), { session, run, position })
+}
 
 /** The row of an execution in the index a handler reads. A row never changes once it is written, so one that was read is answered from memory for the same database: a service handle may differ from call to call. */
 export async function readSessionExecution(
@@ -47,8 +69,11 @@ export async function readSessionExecution(
 ): Promise<SessionExecutionAnswer> {
   const { domain, handler, protocol, tenant, execution } = request
   const key = JSON.stringify([domain.transactionDomain, handler, tenant, execution])
-  let rows = known.get(storage.database)
-  const held = rows?.get(key)
+  const held =
+    known.get(storage.database)?.get(key) ??
+    (handler === SESSION_EXECUTION_SESSION_HANDLER
+      ? committed.get(storage.database)?.get(committedKey(request))
+      : undefined)
   if (held !== undefined) return { kind: 'row', row: held }
   const result = await storage.read({
     domain,
@@ -65,8 +90,6 @@ export async function readSessionExecution(
   const row = decodeSessionExecution(result.output)
   if (row === 'malformed') return { kind: 'malformed' }
   if (row === null) return { kind: 'row', row }
-  if (rows === undefined) known.set(storage.database, (rows = new Map()))
-  if (rows.size >= MAX_KNOWN) rows.delete(rows.keys().next().value as string)
-  rows.set(key, row)
+  keep(known, storage.database, key, row)
   return { kind: 'row', row }
 }

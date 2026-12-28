@@ -13,6 +13,7 @@ import type {
   ExtensionReplayBinding,
   Failure,
   LoopRecordEntry,
+  MemberActed,
   Subject,
 } from '@omne-harness/agent-contract'
 import { overGrowing } from '@omne-harness/canonical-json/record'
@@ -149,6 +150,7 @@ export async function concludeMember<P>(
   fresh: boolean,
   signal: AbortSignal,
   asked: MemberCards = NOT_ASKED,
+  acted: readonly MemberActed[] | null = null,
 ): Promise<Outcome<Concluded, Failure>> {
   const { principal, tenant, execution } = at
   const input = agentEvidence(`${chain.pass}/${action ?? ''}/input/${ordinal}`, subject)
@@ -178,7 +180,14 @@ export async function concludeMember<P>(
       : fresh
         ? ({ kind: 'fresh' } as const)
         : ({ kind: 'replay', binding: replayBinding(call) } as const)
-  const request = { position: call.position, subject, earlier, execution, passage: call.id }
+  const request = {
+    position: call.position,
+    subject,
+    earlier,
+    execution,
+    passage: call.id,
+    ...(system && acted !== null && acted.length > 0 && { acted }),
+  }
   const result =
     resolved === undefined || 'failure' in resolved
       ? ({ kind: 'notStartedUnavailable' } as const)
@@ -187,6 +196,8 @@ export async function concludeMember<P>(
           signal,
           mode,
         )
+  if (result.kind === 'act' && system && acted !== null)
+    return succeed({ kind: 'act', act: result.act, after: acted.length })
   return succeed(concludeCall(call, invocation, result))
 }
 

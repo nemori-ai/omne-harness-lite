@@ -1,7 +1,8 @@
 import { readTenantText } from '@omne-harness/public-contract'
+import type { WorkspaceAt } from './copies-book.ts'
 import type { AttachedPlace, AttachedReader, MentionOpener } from '../ports.ts'
 import { isIn } from './change-names.ts'
-import { fileOf, ROOT } from './file-identity.ts'
+import { fileOf, landingOf, ROOT } from './file-identity.ts'
 import { PART_BYTES, readParts } from './file-parts.ts'
 import type { FileAt, FileReads } from './file-reads.ts'
 import type { FileOpener } from './open-file.ts'
@@ -25,21 +26,28 @@ async function readTo(
 }
 
 /** Opens what was pointed at in a message as it is now: a file beside the session, a directory or a workspace where it
- * stands in the tree of what the session works in. */
+ * stands in the tree of what the session works in, and what a line of work brought in by its record. */
 export const mentionOpener = ({
   reads,
   attached,
   open,
+  openLanding,
   show,
 }: Readonly<{
   reads: Pick<FileReads, 'look' | 'read'>
   attached: () => AttachedReader | undefined
   open: FileOpener
+  openLanding: (of: Readonly<{ at: WorkspaceAt; landing: string }>) => Promise<'opened' | 'cannot'>
   /** Whether there is a tree to show it in. */
   show: (session: string, file: FileAt) => boolean
 }>): MentionOpener => ({
   async open({ tenant: scope, session, mention }) {
     const tenant = readTenantText(scope)
+    const landed = landingOf(mention.identity)
+    if (tenant !== undefined && landed !== null) {
+      const { workspace, landing } = landed
+      return openLanding({ at: { tenant, workspace }, landing })
+    }
     const named = fileOf(mention.identity)
     if (tenant === undefined || named === null || named.apart !== null) return 'cannot'
     const { workspace, instance, path } = named

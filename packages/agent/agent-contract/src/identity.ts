@@ -102,6 +102,7 @@ export function stepOfToolAction(position: string): StepId | null {
   return 'ok' in step ? step.ok : null
 }
 
+const MEMBER_ACT = /^loop-member-([1-9]\d*)-(0|[1-9]\d*)-(0|[1-9]\d*)$/u
 const LOOP_CALL = /^loop-call-(?:0|[1-9]\d*)(?:-a[1-9]\d*)?$/u
 const LOOP_DETACH = /^loop-detach-(?:0|[1-9]\d*)(?:-a[1-9]\d*)?$/u
 
@@ -130,11 +131,29 @@ export function loopReadAction(call: number): ReturnType<typeof decodeActionId> 
   return decodeActionId(`loop-read-${call}`)
 }
 
+export type MemberActPlace = Readonly<{ call: number; member: number; ordinal: number }>
+
+export function memberActAction({
+  call,
+  member,
+  ordinal,
+}: MemberActPlace): ReturnType<typeof decodeActionId> {
+  if (![call, member, ordinal].every(counts)) return fail({ field: 'ActionId', reason: 'type' })
+  return decodeActionId(`loop-member-${call}-${member}-${ordinal}`)
+}
+
+export function memberActPlace(action: string): MemberActPlace | null {
+  const [, call, member, ordinal] = MEMBER_ACT.exec(action) ?? []
+  return call === undefined
+    ? null
+    : { call: Number(call), member: Number(member), ordinal: Number(ordinal) }
+}
+
 export const isLoopDetachAction = (position: string): boolean => LOOP_DETACH.test(position)
 
-/** Whether a node of a loop waits at this consumer position for the outcome of its own call: moved to the background, the outcome is still that node's. */
+/** Whether a node of a loop, or a member of its end, waits at this consumer position for the outcome of its own call: moved to the background, the outcome is still theirs. */
 export function awaitsOutcome(position: string): boolean {
-  return LOOP_CALL.test(position)
+  return LOOP_CALL.test(position) || MEMBER_ACT.test(position)
 }
 
 const ADMISSION_SUFFIX = '/admission'

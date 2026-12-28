@@ -15,7 +15,6 @@ export type SessionCallFace = Readonly<{
   standing(place: CallPlace): CallStanding
   Entry: ComponentType<CallPlace>
   Status: ComponentType<CallCellProps>
-  Waits: ComponentType<CallCellProps>
   Sources: ComponentType<CallCellProps>
   Mute: ComponentType<CallCellProps>
   HangUp: ComponentType<CallCellProps>

@@ -4,7 +4,6 @@ import {
   useContext,
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -29,7 +28,6 @@ import { isForTheSystem, mentionOf } from '../model/looking-at.ts'
 import type { ComposerHandles, SendWay } from '../model/composer-handles.ts'
 import { ComposerActionSlot } from './composer-action-slot.tsx'
 import { Attached } from './given-back.tsx'
-import { callOpen } from '../model/live-call.ts'
 import { useThingDrops } from './thing-drops.ts'
 import { PartDrawContext } from './part-draw.ts'
 import { LookingChip, useLookingAt } from './looking-chip.tsx'
@@ -198,10 +196,6 @@ function focusFromCard(event: MouseEvent<HTMLFormElement>, field: WordsEditor | 
   if (!(event.target instanceof Element) || event.currentTarget.contains(control)) return
   event.preventDefault()
   field?.focus()
-}
-
-function useCallOpen(entries: Open['content']['entries']): boolean {
-  return useMemo(() => callOpen(entries), [entries])
 }
 
 function useHelped(assistant: Reader<ComposerAssistant>, scope: string | undefined, state: Open) {
@@ -407,7 +401,6 @@ export function Composer({
           face={stopFace(state.run)}
           canSend={canSend}
           onStop={() => driver.cancel()}
-          inCall={useCallOpen(entries)}
         />
       </div>
       {workspaces}

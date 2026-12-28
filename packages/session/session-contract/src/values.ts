@@ -1,3 +1,4 @@
+import type { HeardChange } from './others-changes.ts'
 import type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts'
 import type { SessionLoopSelection } from './loop-selection.ts'
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts'
@@ -220,6 +221,8 @@ export type RoutedInput =
       wake?: boolean
       afterRun?: true
       said?: unknown
+      frame?: LiveFrameFact
+      othersChanged?: readonly HeardChange[]
       sender?: SessionId
       mentions?: readonly HeldMention[]
     }>
@@ -581,6 +584,7 @@ export type WorkSnapshot = Readonly<{
   uncountedInputs?: readonly InputId[]
   /** Pending inputs that cannot start a Run on their own; they go in with the next batch. */
   quietInputs?: readonly InputId[]
+  ridingInputs?: readonly InputId[]
   deferredInputs?: readonly Readonly<{ input: InputId; run: RunId | null }>[]
   /** Inputs delivered to the model view since the last assistant message. */
   deliveredTail?: readonly InputId[]

@@ -6,6 +6,7 @@ export {
   COMPACTION_SQL_DOMAIN,
 } from './sql-materials.ts'
 export { compactionRequestDigest } from './evidence.ts'
+export { callHandover } from './folded-call.ts'
 export { createDefaultCompactionExecutor } from './default-executor.ts'
 export type {
   DefaultCompactionExecutor,

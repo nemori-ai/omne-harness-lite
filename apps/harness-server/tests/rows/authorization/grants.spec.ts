@@ -88,8 +88,8 @@ describe('the release grant table', () => {
     expect(MAINTENANCE_GRANTS['goal']?.purposes).toEqual(['session-create', 'session-input'])
   })
 
-  it('gives live the one purpose of sending a session the input of a call source, and nothing else', () => {
-    expect(MAINTENANCE_GRANTS.live.purposes).toEqual(['session-input'])
+  it('gives live what the front of a call takes: making its session and sending inputs, and nothing else', () => {
+    expect(MAINTENANCE_GRANTS.live.purposes).toEqual(['session-create', 'session-input'])
   })
 
   it('gives the browser telling a session what a person did to its tab, at once or by waking it, and nothing else', () => {

@@ -1,6 +1,6 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { FetchedPage, WebFailure } from '@omne-harness/tool-definitions'
-import { Agent, fetch as undiciFetch, type Response } from 'undici'
+import { Agent, ProxyAgent, fetch as undiciFetch, type Response } from 'undici'
 import { classifyThrown, decodeText, parseContentType, readCapped } from './body.ts'
 import { htmlToMarkdown } from './markdown.ts'
 
@@ -8,6 +8,8 @@ export type WebFetchOptions = Readonly<{
   maxRedirects: number
   timeoutMs: number
   maxBodyBytes: number
+  /** An http or https proxy every request goes out through, with its user and password in the address where it takes them. The proxy looks the hosts up. */
+  proxy?: string | undefined
 }>
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
@@ -65,7 +67,11 @@ async function landed<T>(
   const first = target(input.url)
   if ('failure' in first) return first
   const timer = Math.max(options.timeoutMs, MIN_TIMER_MS)
-  const agent = new Agent({ connectTimeout: timer, headersTimeout: timer, bodyTimeout: timer })
+  const timeouts = { connectTimeout: timer, headersTimeout: timer, bodyTimeout: timer }
+  const agent =
+    options.proxy === undefined
+      ? new Agent(timeouts)
+      : new ProxyAgent({ uri: options.proxy, proxyTunnel: true, ...timeouts })
   const total = AbortSignal.timeout(options.timeoutMs)
   const combined = AbortSignal.any([total, signal])
   try {

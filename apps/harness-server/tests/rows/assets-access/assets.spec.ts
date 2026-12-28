@@ -12,10 +12,13 @@ import { onReleaseTree, toolCallsThenText } from '../../support/release-tree.ts'
 
 const OFFICIAL_SKILLS = [
   'browser-use',
+  'computer-use',
   'connect-service',
   'connect-source',
+  'deep-research',
   'drb',
   'extending-the-app',
+  'research-visuals',
   'skill-authoring',
   'skin-authoring',
   'watch-and-report',
@@ -154,7 +157,7 @@ describe('assets/v1 asset operations on the release tree', () => {
             tenant,
             category: 'skill',
             after: null,
-            limit: 10,
+            limit: 100,
           })
           expect(listed).toMatchObject({
             outcome: 'succeeded',
@@ -202,7 +205,7 @@ describe('assets/v1 asset operations on the release tree', () => {
             body: {},
           })
           expect(
-            await assets['list-assets']({ tenant, category: 'skill', after: null, limit: 10 }),
+            await assets['list-assets']({ tenant, category: 'skill', after: null, limit: 100 }),
           ).toMatchObject({
             outcome: 'succeeded',
             body: {
@@ -232,7 +235,7 @@ describe('assets/v1 asset operations on the release tree', () => {
 
         const foreign = tenantOf(foreignTenant(tenantText))
         const denied = [
-          assets['list-assets']({ tenant: foreign, category: 'skill', after: null, limit: 10 }),
+          assets['list-assets']({ tenant: foreign, category: 'skill', after: null, limit: 100 }),
           assets['describe-asset']({ tenant: foreign, category: 'skill', name: 'review' }),
           assets['create-asset']({
             tenant: foreign,
@@ -362,7 +365,7 @@ describe('assets/v1 asset operations on the release tree', () => {
         const listed = await omne('asset', 'list', 'skill')
         expect(listed.status).toBe(0)
         expect(listed.stdout).toMatch(
-          /^NAME +ENABLED +ORIGIN +VERSION +TITLE\nbrowser-use +yes +official +\S+ +browser-use\nconnect-service +yes +official +\S+ +connect-service\nconnect-source +yes +official +\S+ +connect-source\ndrb +yes +official +\S+ +drb\nextending-the-app +yes +official +\S+ +extending-the-app\nskill-authoring +yes +official +\S+ +skill-authoring\nskin-authoring +yes +official +\S+ +skin-authoring\nwatch-and-report +yes +official +\S+ +watch-and-report\nwidget-authoring +yes +official +\S+ +widget-authoring\nreview +yes +customized /,
+          /^NAME +ENABLED +ORIGIN +VERSION +TITLE\nbrowser-use +yes +official +\S+ +browser-use\ncomputer-use +yes +official +\S+ +computer-use\nconnect-service +yes +official +\S+ +connect-service\nconnect-source +yes +official +\S+ +connect-source\ndeep-research +yes +official +\S+ +deep-research\ndrb +yes +official +\S+ +drb\nextending-the-app +yes +official +\S+ +extending-the-app\nresearch-visuals +yes +official +\S+ +research-visuals\nskill-authoring +yes +official +\S+ +skill-authoring\nskin-authoring +yes +official +\S+ +skin-authoring\nwatch-and-report +yes +official +\S+ +watch-and-report\nwidget-authoring +yes +official +\S+ +widget-authoring\nreview +yes +customized /,
         )
 
         const shown = await omne('asset', 'show', 'skill:review')

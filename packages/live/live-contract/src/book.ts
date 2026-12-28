@@ -41,6 +41,15 @@ export function offerTarget(
   return id === undefined ? undefined : book.legs.get(id)
 }
 
+/** The leg a session had last. */
+export function latestLeg(
+  book: LegBook,
+  { tenant, session }: Readonly<{ tenant: TenantId; session: SessionId }>,
+): Leg | undefined {
+  const id = book.latest.get(sessionKey(tenant, session))
+  return id === undefined ? undefined : book.legs.get(id)
+}
+
 export function recognizeLeg(
   book: LegBook,
   input: Readonly<{ tenant: TenantId; session: SessionId; login: LoginRef; request: RequestId }>,

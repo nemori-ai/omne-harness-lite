@@ -76,6 +76,7 @@ describe('safe words', () => {
     ['a host by its number', 'no route to 10.0.0.12:8443', 'no route to <host>'],
     ['a bearer token', 'header was Bearer abc.def.ghi', 'header was <secret>'],
     ['a provider key', 'key sk-ant-api03-abcdefgh is invalid', 'key <secret> is invalid'],
+    ['a provider key half masked', 'provided: sk-ab-cd*****-xyz.', 'provided: <secret>.'],
     ['a long token', `token ${'a1B2'.repeat(10)} rejected`, 'token <secret> rejected'],
     ['line breaks and tabs', 'first\nsecond\t\tthird\r\n', 'first second third'],
     ['a scheme separator without a scheme', 'odd ://thing', 'odd thing'],

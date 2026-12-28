@@ -132,6 +132,8 @@ import {
   sessionSaveHearingKey,
   sessionRunFailure,
   sessionSide,
+  sessionDoingKey,
+  sessionOpeningKey,
   sessionSideOpenerKey,
   sessionStatus,
 } from '@omne-harness/session-ui/cordis'
@@ -156,6 +158,7 @@ import {
   WORKSPACES_PAGE_ID,
   workspaceChangedFilesKey,
   workspaceChoicesKey,
+  workspaceCopiesHereKey,
   workspaceFileOpenerKey,
 } from '@omne-harness/workspace-ui/cordis'
 import '@omne-harness/workspace-ui/workspace-ui.css'
@@ -169,6 +172,7 @@ import { isolatedAt } from './isolated/frame.ts'
 import type { ViewReading } from './shell/view.ts'
 import { domainProtocols } from '../shared/protocols.ts'
 import {
+  COMPARED_VIEWS_KEY,
   FILE_VIEWS_KEY,
   LOOK_KEY,
   NEW_SESSION_AGENT_KEY,
@@ -201,6 +205,7 @@ function fileViewHost(
     pdfData: PDF_DATA,
     asleep: asleepPluginsKey,
     picks: storedText(store, FILE_VIEWS_KEY),
+    comparePicks: storedText(store, COMPARED_VIEWS_KEY),
     addressOf: playedParts.addressOf,
     ...(isKeeping(viewing) ? { drafts: databaseDrafts(indexedDB, FILE_DRAFTS_DATABASE) } : {}),
     ...leaving,
@@ -409,6 +414,10 @@ const BESIDE_SESSION = {
   pointing: sessionPointingKey,
   mentionOpen: sessionMentionOpen,
   sideOpener: sessionSideOpenerKey,
+  doing: sessionDoingKey,
+  opening: sessionOpeningKey,
+  toolCall: sessionToolCall,
+  titles: sessionTitlesKey,
 }
 
 function pageModules(
@@ -427,6 +436,7 @@ function pageModules(
       workspaceChoices: workspaceChoicesKey,
       toldFiles: workspaceFileOpenerKey,
       changedFiles: workspaceChangedFilesKey,
+      copies: workspaceCopiesHereKey,
       placeTab: WORKSPACE_FILES_ID,
       definitionChoices: agentDefinitionChoicesKey,
       definitionPicks: storedTenantTexts(store, NEW_SESSION_AGENT_KEY),

@@ -15,7 +15,7 @@ export type ChangedFile =
   | Readonly<{ kind: 'moved'; from: RelativePath; path: RelativePath }>
   | Readonly<{ kind: 'removed'; path: RelativePath; before: ContentVersion | null }>
 
-export type ChangeAuthor = Readonly<{ reference: string; name: string }>
+export type ChangeAuthor = Readonly<{ reference: string; name: string; isLandedLine?: true }>
 
 /** The one person a tenant is; any other author is an agent. */
 export const PERSON: ChangeAuthor = Object.freeze({ reference: 'person', name: 'person' })

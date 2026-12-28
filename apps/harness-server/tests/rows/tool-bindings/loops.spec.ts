@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LIVE_LOOP, OFFICIAL_LOOP } from '@omne-harness/agent'
+import { OFFICIAL_LOOP } from '@omne-harness/agent'
 import {
   definitionLoopStanding,
   type LoopFacts,
@@ -17,6 +17,7 @@ const SESSION = 'ses_1'
 const ADOPTED = { owner: 'fixture', name: 'coding@1', revision: '1', digest: 'sha256:coding' }
 const OPEN = definitionLoopStanding({ references: [] })
 const ANY: LoopFacts = {
+  found: [],
   definitions: { kind: 'any' },
   modelKinds: { kind: 'any' },
   workflows: { kind: 'any' },
@@ -120,25 +121,18 @@ describe('the loop definitions the tenant holds', () => {
           summary: OFFICIAL_LOOP.definition.summary,
           version: OFFICIAL_LOOP.version,
         },
-        { name: 'live', summary: LIVE_LOOP.definition.summary, version: LIVE_LOOP.version },
         { name: 'careful', summary: 'The careful loop.', version: 'sha256:v2' },
       ],
     })
   })
 
-  it('shows an official loop without the layers', async () => {
-    expect(await harness({ noLayers: true } as Options).bound.show('live')).toEqual({
-      ok: {
-        name: 'live',
-        summary: LIVE_LOOP.definition.summary,
-        version: LIVE_LOOP.version,
-        description: LIVE_LOOP.definition.description,
-        points: [
-          { name: 'before_open', side: 'before', allows: ['rewrite', 'veto'] },
-          { name: 'after_hangup', side: 'after', allows: ['inject', 'ask'] },
-        ],
-      },
+  it('shows an official loop without the layers, and knows no loop of the name live: it is nobody’s to select', async () => {
+    const { bound } = harness({ noLayers: true } as Options)
+    expect(await bound.show('default')).toMatchObject({
+      ok: { name: 'default', version: OFFICIAL_LOOP.version },
     })
+    const unknown = { failure: { kind: 'refused', reason: 'unknown-name' } }
+    expect([await bound.show('live'), await bound.use('live')]).toEqual([unknown, unknown])
   })
 
   it('shows one with its description and the points it declares, as the model reads them', async () => {
@@ -350,6 +344,7 @@ describe('a loop the Agent definition of the session cannot run (SE-45, the agen
 
   it('is not selected when the moment does not give what it names, asked for the call’s own login', async () => {
     const none: LoopFacts = {
+      found: [],
       definitions: { kind: 'listed', names: [] },
       modelKinds: { kind: 'listed', kinds: [] },
       workflows: { kind: 'listed', names: [] },

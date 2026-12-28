@@ -149,6 +149,7 @@ describe('adoptedContextDefinitions: the definitions the release adopted', () =>
     const released = await releasedDefinitions()
     expect(released.map(each => each.capability.name)).toEqual([
       'coding',
+      'deep-research',
       'examiner',
       'general-purpose',
     ])

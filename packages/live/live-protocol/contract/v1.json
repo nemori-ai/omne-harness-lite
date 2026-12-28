@@ -1,11 +1,12 @@
 {
   "digests": {
     "1": "sha256:bdd6d873985df65c48ffdf3d80a1ba3accaedb4858afd96d689f793dd6683b7e",
-    "2": "sha256:697de1c238cbdcb8484ac14063dcd7d65e9ed6767c34d46893f095bdc87ad320"
+    "2": "sha256:697de1c238cbdcb8484ac14063dcd7d65e9ed6767c34d46893f095bdc87ad320",
+    "3": "sha256:836ed6b22b29a562e996d4d778c2abf9503202a75e2df9792ba22ce62bb20ba3"
   },
   "major": 1,
   "name": "live",
-  "revision": 2,
+  "revision": 3,
   "rules": {
     "observations": {
       "leg": {
@@ -100,6 +101,21 @@
                                                     "unknown"
                                                   ]
                                                 }
+                                              },
+                                              "why": {
+                                                "optional": true,
+                                                "rule": {
+                                                  "kind": "literal",
+                                                  "values": [
+                                                    "content",
+                                                    "credential",
+                                                    "quota",
+                                                    "throttled",
+                                                    "model",
+                                                    "upstream"
+                                                  ]
+                                                },
+                                                "since": 3
                                               }
                                             },
                                             "kind": "object"
@@ -124,6 +140,16 @@
                                                     "denied"
                                                   ]
                                                 }
+                                              },
+                                              "why": {
+                                                "optional": true,
+                                                "rule": {
+                                                  "kind": "literal",
+                                                  "values": [
+                                                    "stopped-before-call"
+                                                  ]
+                                                },
+                                                "since": 3
                                               }
                                             },
                                             "kind": "object"
@@ -349,6 +375,21 @@
                                             "unknown"
                                           ]
                                         }
+                                      },
+                                      "why": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "content",
+                                            "credential",
+                                            "quota",
+                                            "throttled",
+                                            "model",
+                                            "upstream"
+                                          ]
+                                        },
+                                        "since": 3
                                       }
                                     },
                                     "kind": "object"
@@ -373,6 +414,16 @@
                                             "denied"
                                           ]
                                         }
+                                      },
+                                      "why": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "stopped-before-call"
+                                          ]
+                                        },
+                                        "since": 3
                                       }
                                     },
                                     "kind": "object"
@@ -579,6 +630,21 @@
                                             "unknown"
                                           ]
                                         }
+                                      },
+                                      "why": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "content",
+                                            "credential",
+                                            "quota",
+                                            "throttled",
+                                            "model",
+                                            "upstream"
+                                          ]
+                                        },
+                                        "since": 3
                                       }
                                     },
                                     "kind": "object"
@@ -603,6 +669,16 @@
                                             "denied"
                                           ]
                                         }
+                                      },
+                                      "why": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "stopped-before-call"
+                                          ]
+                                        },
+                                        "since": 3
                                       }
                                     },
                                     "kind": "object"
@@ -783,6 +859,21 @@
                                             "unknown"
                                           ]
                                         }
+                                      },
+                                      "why": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "content",
+                                            "credential",
+                                            "quota",
+                                            "throttled",
+                                            "model",
+                                            "upstream"
+                                          ]
+                                        },
+                                        "since": 3
                                       }
                                     },
                                     "kind": "object"
@@ -807,6 +898,16 @@
                                             "denied"
                                           ]
                                         }
+                                      },
+                                      "why": {
+                                        "optional": true,
+                                        "rule": {
+                                          "kind": "literal",
+                                          "values": [
+                                            "stopped-before-call"
+                                          ]
+                                        },
+                                        "since": 3
                                       }
                                     },
                                     "kind": "object"

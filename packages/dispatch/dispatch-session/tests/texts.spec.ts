@@ -47,10 +47,22 @@ describe('the starting input of a dispatched session', () => {
     expect(instructionText({ ...work, isolation })).toBe(
       [
         plain,
-        'You change files in copies of your own. Where the work names a path of the source, change the same place in the copy:\n- /src/shop is /copies/1',
+        'You change files in copies. A path of the source in the work means the same place in its copy:\n- /src/shop is /copies/1',
         'The dispatching session has these too, but this one goes without them:\n- docs: the disk is away',
         'Running the check of the project (pnpm test) is not allowed.',
       ].join('\n\n'),
+    )
+  })
+
+  it('gives the declared shape with its descriptions before the work starts, not only when a report is refused', () => {
+    const shape = {
+      type: 'object',
+      properties: { count: { type: 'integer', description: 'How many files there are.' } },
+      required: ['count'],
+      additionalProperties: false,
+    }
+    expect(instructionText({ ...work, expectation: null, shape })).toContain(
+      `Work:\nCount the files.\n\nThe report has to be JSON text that fits this schema, and one that does not is refused:\n${JSON.stringify(shape)}`,
     )
   })
 
@@ -93,6 +105,14 @@ describe('the report and the message put into a session', () => {
         'What it did until then stands. Read in its session what was done before you dispatch the work again.',
       ].join('\n\n'),
     )
+  })
+
+  it('says of work that never started that nothing of it was done', () => {
+    for (const cause of ['session-not-created', 'copies-not-laid'] as const) {
+      const said = unreportedText({ session: PEER, agent: null }, 'dsp_1', { cause, detail: 'no' })
+      expect(said).toContain('It never started: nothing of the work was done.')
+      expect(said).not.toContain('Read in its session')
+    }
   })
 
   it('words a message with what the sending session is to the receiving one', () => {

@@ -120,7 +120,7 @@ describe('what a dispatch carries', () => {
   })
 
   it('takes the three stops', () => {
-    for (const stop of ['not-needed', 'requested', 'confirmed'])
+    for (const stop of ['start-not-known', 'not-needed', 'requested', 'confirmed'])
       expect(takes(stopSchema, stop)).toBe(true)
     expect(takes(stopSchema, 'stopped')).toBe(false)
   })

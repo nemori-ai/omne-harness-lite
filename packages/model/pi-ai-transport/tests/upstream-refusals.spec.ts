@@ -49,6 +49,7 @@ describe('what an upstream refusal means', () => {
     [429, null, 'upstream-unavailable'],
     [503, null, 'upstream-unavailable'],
     [401, null, 'credential'],
+    [401, { error: { type: 'invalid_request_error', code: 'invalid_api_key' } }, 'credential'],
     [403, null, 'credential'],
     [403, named('content_policy_violation'), 'input-rejected'],
     [403, named('refusal'), 'input-rejected'],

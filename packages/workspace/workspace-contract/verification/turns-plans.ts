@@ -10,6 +10,9 @@ export const ONE_FAILS: TurnsPlan = { ends: 2, failing: 'short' }
 /** Agents are called away or too slow: nobody keeps the place, and nobody is sent back without end. */
 export const ALL_SLOW: TurnsPlan = { ends: 2, isSlow: true }
 
+/** One says that it is done with marks in its files, and gets nowhere: it comes to an end soon, and moves nobody's place. */
+export const ONE_STUCK: TurnsPlan = { ends: 2, marked: 'short', stuck: 'short' }
+
 const turned = (queue: LandingQueue): LandingQueue => ({
   ...queue,
   turns: queue.turns.map(turn => ({ ...turn, ticket: -turn.ticket })),
@@ -32,6 +35,8 @@ export const BROKEN_TURNS = {
     ends: 3,
     afterSendBack: queue => ({ ...queue, place: { ...queue.place!, untilMs: null } }),
   },
+  /** That it is sent back for the same as before is not seen. */
+  noHeadway: { ends: 2, stuck: 'short', marked: 'short', causeOf: (_line, times) => `${times}` },
   /** A line is sent back however often. */
   noGivingUp: { ends: 2, failing: 'short', limits: { giveUpAfter: 99 } },
 } as const satisfies Record<string, TurnsPlan>
