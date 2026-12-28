@@ -159,9 +159,9 @@ function toolOf(name: string, given: unknown): GuestTool {
   if (effect !== 'read' && effect !== 'write')
     throw new TypeError(`${name}: effect is read or write`)
   if (resultView !== undefined && resultView !== 'auto')
-    throw new TypeError(`${name}: resultView is auto, or left out for plain words`)
+    throw new TypeError(`${name}: resultView is auto, or it is left out and the result stays words`)
   if (resultView === 'auto' && effect !== 'read')
-    throw new TypeError(`${name}: resultView is for a tool that reads`)
+    throw new TypeError(`${name}: resultView is for a tool whose effect is read`)
   if (typeof run !== 'function') throw new TypeError(`${name}: run is a function`)
   return {
     summary,
@@ -261,20 +261,6 @@ const shown = (
   original: { kind: 'none' },
   attachments: [],
 })
-
-/** Goes with a result whose tool wants a view of it: read by whoever makes views, shown to neither the person nor the model. */
-export const RESULT_VIEW_WANTED = 'omne.result-view.wanted'
-
-function wantsView(tool: string, summary: string): ToolMessageContentBlock {
-  const judged = judgeContentBlock({
-    kind: 'text',
-    id: RESULT_VIEW_WANTED,
-    visibility: { toHuman: false, toModel: false },
-    text: JSON.stringify({ tool, summary }),
-  })
-  if (!('ok' in judged)) throw new Error('the mark of a result view is no block')
-  return judged.ok as ToolMessageContentBlock
-}
 
 function rendered(text: string): ToolRenderedResult<ToolMessageContentBlock> {
   const judged = judgeContentBlock({
@@ -408,8 +394,7 @@ export function guestEntrySource<P>(
       const text = JSON.stringify(settled.value ?? null)
       if (text === undefined) throw new Error('it returned a value that is not JSON')
       const plain = rendered(`done ${name}\n${text}`)
-      if (tool.resultView === undefined) return plain
-      return { ...plain, content: [...plain.content, wantsView(name, tool.summary)] }
+      return tool.resultView === undefined ? plain : { ...plain, resultView: tool.resultView }
     }
     if (asking === undefined) throw new Error('it asked a person, and nobody can be asked here')
     const request = asking.person.request(personQuestions(context.plugin, settled.questions))

@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
-import { SESSION_TOOL_CALL, sessionToolCall, type PassedOnReader } from '../src/cordis.ts'
+import {
+  RESULT_VIEW_BLOCK,
+  SESSION_TOOL_CALL,
+  sessionBlockRender,
+  sessionToolCall,
+  type PassedOnReader,
+} from '../src/cordis.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import {
   listed,
@@ -53,8 +59,25 @@ const ENTRIES = [
   ]),
 ]
 
+/** The same entries, the result of Web with a view of it. */
+const VIEWED = ENTRIES.map(entry =>
+  entry === ENTRIES[2]
+    ? messageEntry('3', '3', 'tool', [
+        { kind: 'tool_result', id: 'act_web/result', visibility, callId: 'c_web' },
+        { kind: 'text', id: 'rt_web', visibility, text: '三条结果' },
+        {
+          kind: 'text',
+          id: RESULT_VIEW_BLOCK,
+          visibility: { toHuman: true, toModel: false },
+          text: '{"layout":"list"}',
+        },
+      ])
+    : entry,
+)
+
 async function opened(
   contribute: (shell: Awaited<ReturnType<typeof mountModule>>['shell']) => void,
+  entries = ENTRIES,
 ) {
   const fake = createFakeClient()
   const mounted = await mountModule(fake.client, TENANT)
@@ -63,7 +86,7 @@ async function opened(
   contribute(mounted.shell)
   fireEvent.click(screen.getByRole('button', { name: '甲' }))
   await settle()
-  ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page(ENTRIES, '3') })
+  ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page(entries, '3') })
   await settle()
   return { ...mounted, fake }
 }
@@ -254,4 +277,41 @@ it('一次调用转给了别的工具：按目标的名字画，交出给它的�
       say: expect.any(Function),
     },
   ])
+})
+
+it('结果带着界面：画在这次调用那一行下面，画法收到那段界面与结果的文字，结果里不混进界面的那段', async () => {
+  const seen: unknown[] = []
+  await opened(shell => {
+    sessionBlockRender.put(shell, RESULT_VIEW_BLOCK, ({ subject }) => {
+      seen.push(subject.content)
+      return <section data-testid="view">清单</section>
+    })
+  }, VIEWED)
+  expect(lines()).toEqual(['Web', 'Files'])
+  expect(screen.getByTestId('view').textContent).toBe('清单')
+  expect(seen.at(-1)).toEqual({ view: '{"layout":"list"}', result: '三条结果', call: 'c_web' })
+})
+
+it('没有人会画这种界面、或画法抛出时，只有这次调用那一行，不露出那段界面的文字', async () => {
+  await opened(() => {}, VIEWED)
+  expect(lines()).toEqual(['Web', 'Files'])
+  expect(document.body.textContent).not.toContain('layout')
+  cleanup()
+  await opened(shell => {
+    sessionBlockRender.put(shell, RESULT_VIEW_BLOCK, () => {
+      throw new Error('坏了')
+    })
+  }, VIEWED)
+  expect(lines()).toEqual(['Web', 'Files'])
+})
+
+it('工具自带画法的，用它自己的，不画结果带着的界面', async () => {
+  await opened(shell => {
+    sessionToolCall.put(shell, 'Web', () => <section data-testid="web-card">自带</section>)
+    sessionBlockRender.put(shell, RESULT_VIEW_BLOCK, () => (
+      <section data-testid="view">清单</section>
+    ))
+  }, VIEWED)
+  expect(screen.getByTestId('web-card').textContent).toBe('自带')
+  expect(screen.queryByTestId('view')).toBeNull()
 })

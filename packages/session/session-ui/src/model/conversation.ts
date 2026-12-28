@@ -20,7 +20,10 @@ export type ToolResultView = Readonly<{
   parts: readonly Part[]
   outcome: CallOutcome
   brief?: string
+  view?: string
 }>
+
+export const RESULT_VIEW_BLOCK = 'omne.result-view'
 
 export type Part =
   | Readonly<{ kind: 'text'; key: string; text: string; block?: string }>
@@ -169,7 +172,7 @@ const hiddenMessage = ({ blocks }: MessageRead): boolean =>
 
 function messageParts({ blocks, id }: MessageRead, prefix: string): Part[] {
   const parts: Part[] = []
-  let result: { parts: Part[]; outcome: CallOutcome } | null = null
+  let result: { parts: Part[]; outcome: CallOutcome; view?: string } | null = null
   blocks.forEach((block, at) => {
     const key = `${prefix}:${at}`
     if (isRecord(block) && block['kind'] === 'reasoning_state') return
@@ -186,7 +189,9 @@ function messageParts({ blocks, id }: MessageRead, prefix: string): Part[] {
       return
     }
     const part = contentPart(block, key, id)
-    if (result !== null && part.kind !== 'tool-call') result.parts.push(part)
+    if (result !== null && part.kind === 'text' && part.block === RESULT_VIEW_BLOCK)
+      result.view = part.text
+    else if (result !== null && part.kind !== 'tool-call') result.parts.push(part)
     else parts.push(part)
   })
   return parts

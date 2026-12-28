@@ -71,10 +71,27 @@ const opened = new WeakSet<object>()
 export const isBoundPorts = (value: unknown): value is Bound['ports'] =>
   typeof value === 'object' && value !== null && opened.has(value)
 
+export type PortStanding = 'allowed' | 'not-allowed' | 'unreadable'
+
 export type PortCallGuard = Readonly<{
   guard(port: string, method: string): PortGuard | undefined
   onMisfit(port: string, method: string, says: string): void
+  standing?(port: string): Promise<PortStanding> | undefined
 }>
+
+async function unallowed(
+  callGuard: PortCallGuard | undefined,
+  port: string,
+): Promise<PortAnswer | null> {
+  const standing = await callGuard?.standing?.(port)
+  if (standing === undefined || standing === 'allowed') return null
+  return standing === 'unreadable'
+    ? { outcome: 'unavailable', reason: `whether ${port} is allowed cannot be read now` }
+    : {
+        outcome: 'refused',
+        reason: `not-allowed: the person has not let this plugin use ${port}; they can on its page in Assets`,
+      }
+}
 
 function guardedRefusal(
   callGuard: PortCallGuard | undefined,
@@ -110,6 +127,9 @@ export function bindPorts<Caller>(
               if (data === undefined) return { outcome: 'refused', reason: 'the input is not data' }
               const refused = guardedRefusal(callGuard, name, method, data)
               if (refused !== null) return refused
+              const kept = await unallowed(callGuard, name)
+              if (kept !== null) return kept
+              if (!open) return { outcome: 'closed' }
               const made = factory()
               if (made === undefined)
                 return { outcome: 'unavailable', reason: `${name} is not there now` }

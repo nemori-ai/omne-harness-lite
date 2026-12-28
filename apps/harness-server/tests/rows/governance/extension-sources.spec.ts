@@ -97,7 +97,37 @@ describe('the tenant sources of the loop extensions over the governance of a ten
     expect(await sources.run({ capability, asset: 'a' })).toEqual({ kind: 'unavailable' })
   })
 
-  it('treat a plugin-placed extension as running without opening tenant settings, and forward registry changes', async () => {
+  it.each([
+    [{ kind: 'value', value: true }],
+    [{ kind: 'value', value: false }],
+    [{ kind: 'unavailable' }],
+  ] as const)(
+    'ask for a plugin-placed extension whether the plugin may run it, %j, watching the settings before',
+    async answer => {
+      const settings = settingsDouble()
+      const from: string[] = []
+      const sources = tenantExtensionSources({
+        assets: assetsDouble('absent'),
+        settings: async () => settings.access,
+        tenantRef: TENANT,
+        deploymentRef: 'deployment',
+        layers: [],
+        assetsChanged: () => () => {},
+        async carried(plugin) {
+          from.push(...settings.log, plugin)
+          return answer
+        },
+      })
+      let heard = 0
+      sources.changes.subscribe(() => (heard += 1))
+      expect(await sources.run({ capability, asset: 'a', from: 'plugin:views' })).toEqual(answer)
+      expect(from).toEqual(['subscribe', 'plugin:views'])
+      settings.fire()
+      expect(heard).toBe(1)
+    },
+  )
+
+  it('do not run a plugin-placed extension nobody can tell of, and forward registry changes', async () => {
     const settings = settingsDouble()
     const regListeners = new Set<() => void>()
     let asked = 0
@@ -119,10 +149,9 @@ describe('the tenant sources of the loop extensions over the governance of a ten
     let heard = 0
     const stop = sources.changes.subscribe(() => (heard += 1))
     expect(await sources.run({ capability, asset: 'a', from: 'plugin:screen-share' })).toEqual({
-      kind: 'value',
-      value: true,
+      kind: 'absent',
     })
-    expect(asked).toBe(0)
+    expect(asked).toBe(1)
     regListeners.forEach(fn => fn())
     expect(heard).toBe(1)
     stop()

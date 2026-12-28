@@ -58,6 +58,8 @@ export type ToolResultPart = Readonly<{
   readOnly?: true
   /** What the call came to, in one line for a person; no model is given it. */
   brief?: string
+  /** The tool wants its result shown as a view where one is made; no model is given it. */
+  resultView?: 'auto'
 }>
 
 export type MessageContentBlock = Exclude<ContentBlock, ThinkingContentBlock>
@@ -82,6 +84,7 @@ type ToolField =
   | 'outcome'
   | 'readOnly'
   | 'brief'
+  | 'resultView'
 
 export type PartRejection =
   | 'extra'
@@ -118,7 +121,7 @@ function reject(rejected: PartRejection): PartJudgment {
 }
 
 const TOOL_OPTIONAL_FIELDS: Readonly<Partial<Record<ToolKind, readonly ToolField[]>>> = {
-  tool_result: ['group', 'outcome', 'readOnly', 'brief'],
+  tool_result: ['group', 'outcome', 'readOnly', 'brief', 'resultView'],
 }
 const GROUP_CHARS = 128
 const BRIEF_CHARS = 40
@@ -200,10 +203,11 @@ function judgeToolPart(kind: ToolKind, value: Record<string, unknown>): PartJudg
     case 'tool_result': {
       const group = judgeGroup(value.group)
       if (group === 'group') return reject('group')
-      const { outcome, readOnly, brief } = value
+      const { outcome, readOnly, brief, resultView } = value
       if (outcome !== undefined && !isOutcome(outcome)) return reject('outcome')
       if (readOnly !== undefined && readOnly !== true) return reject('readOnly')
       if (brief !== undefined && !isBrief(brief)) return reject('brief')
+      if (resultView !== undefined && resultView !== 'auto') return reject('resultView')
       return {
         ok: {
           kind,
@@ -212,6 +216,7 @@ function judgeToolPart(kind: ToolKind, value: Record<string, unknown>): PartJudg
           ...(outcome === undefined ? {} : { outcome }),
           ...(readOnly === undefined ? {} : { readOnly }),
           ...(brief === undefined ? {} : { brief }),
+          ...(resultView === undefined ? {} : { resultView }),
         },
       }
     }

@@ -6,8 +6,10 @@ import {
   alwaysAskingGates,
   askingGates,
   GateAllowance,
+  leaveGates,
   type AskingGate,
   type AssetStanding,
+  type LeaveGate,
 } from './asking-gates.ts'
 import { AssetsDriver, type LocalFile } from './assets-driver.ts'
 import {
@@ -29,6 +31,7 @@ export type AssetEntry = Readonly<{
   settings: readonly Row[]
   asking: readonly AskingGate[]
   alwaysAsking: readonly AskingGate[]
+  wanting: readonly LeaveGate[]
   detail: Detail | null
   portrait: Portrait | null
   action: Action
@@ -124,6 +127,7 @@ function listedAssets(assets: AssetsState, holdings: readonly Holding[]): Catego
     settings: settingsOf.get(row.name) ?? [],
     asking: askingGates(settingsOf.get(row.name) ?? []),
     alwaysAsking: alwaysAskingGates(settingsOf.get(row.name) ?? []),
+    wanting: leaveGates(settingsOf.get(row.name) ?? []),
     detail: assets.details.get(row.name) ?? null,
     portrait: assets.portraits.get(row.name) ?? null,
     action: assets.actions.get(row.name) ?? NO_ACTION,

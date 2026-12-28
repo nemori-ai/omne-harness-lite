@@ -28,7 +28,6 @@ import {
   type BeforeOutbound,
 } from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
-import { callResultsPortEntry, modelsPortEntry } from './models-port.ts'
 import { webPortEntry } from './web-port.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { createReleaseAvailability } from './availability.ts'
@@ -303,12 +302,6 @@ const bindingsPlugin: Plugin.Object = {
           }),
     })
     new Bindings(ctx)
-    ctx.inject([dynamisKey], child => {
-      ;(child.get(dynamisKey) as DynamisService).put([
-        modelsPortEntry(ctx),
-        callResultsPortEntry(ctx),
-      ])
-    })
     const { web } = config
     if (web !== undefined)
       ctx.inject([dynamisKey], child => {

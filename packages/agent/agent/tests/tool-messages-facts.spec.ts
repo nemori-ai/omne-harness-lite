@@ -14,7 +14,12 @@ const actionWith = (judgment: object) =>
   ({ id: 'act_1', original: { callId: 'call_1' }, judgment }) as unknown as Action
 const action = actionWith({ kind: 'allowed' })
 const marker = (message: { blocks: readonly unknown[] }) =>
-  message.blocks[0] as Readonly<{ outcome?: string; readOnly?: true; brief?: string }>
+  message.blocks[0] as Readonly<{
+    outcome?: string
+    readOnly?: true
+    brief?: string
+    resultView?: 'auto'
+  }>
 const ended = (terminal: ToolTerminal, refused?: boolean) =>
   marker(
     toolResultCandidate(execution, action, {
@@ -70,6 +75,27 @@ describe('what the message of a call keeps of how it ended', () => {
     expect(message.blocks.slice(1)).toEqual(
       toolResultCandidate(execution, action, given).blocks.slice(1),
     )
+  })
+
+  it('keeps that the tool wants its result shown as a view, for a call that completed alone', () => {
+    const value = { data: { kind: 'none' }, resultView: 'auto' } as unknown as Parameters<
+      typeof factsOf
+    >[0]
+    const view = (terminal: string, refused = false) =>
+      marker(
+        toolResultCandidate(execution, action, {
+          content: [],
+          terminal: { kind: terminal } as unknown as ToolTerminal,
+          ...factsOf(value),
+          ...(refused && { refused }),
+        }),
+      ).resultView
+    expect(view('completed')).toBe('auto')
+    expect([view('completed', true), view('failed'), view('interrupted')]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ])
   })
 
   it('takes from a result its group and that the tool could not do what it was asked', () => {

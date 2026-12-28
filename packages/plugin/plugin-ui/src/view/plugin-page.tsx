@@ -1,7 +1,6 @@
 import {
   BackIcon,
   Button,
-  Checkbox,
   Disclosure,
   DropdownMenu,
   DropdownMenuContent,
@@ -10,9 +9,7 @@ import {
   EmptyState,
   GlideMenu,
   IconButton,
-  ImpactPanel,
   InlineNotice,
-  Label,
   ListReadingRow,
   LoadingState,
   MoreIcon,
@@ -25,7 +22,7 @@ import {
   ResourceIcon,
   PartialNotice,
 } from '@omne-harness/ui-kit'
-import { BACK_IN_EFFECT, ITEM_WAITS, memberName, rivalIn } from '@omne-harness/plugin-protocol'
+import { memberName, rivalIn } from '@omne-harness/plugin-protocol'
 import {
   useCallback,
   useEffect,
@@ -48,13 +45,13 @@ import type {
   PluginNotice,
   PluginView,
   PublisherView,
-  TakenBack,
 } from './plugin-port.ts'
+import { AskingPanel, type Asked, type Asking } from './asking-panel.tsx'
 import type { KeptDataFace } from './kept-data.ts'
 import { ClearPanel, KeptSection, useKept } from './kept-section.tsx'
 import type { OperatorRowsFace } from './operator-rows.ts'
 import { OperatorSection } from './operator-section.tsx'
-import { CodeList, Reaches } from './reach-lists.tsx'
+import { Reaches } from './reach-lists.tsx'
 import { causeOf, standingWords } from './standing-words.ts'
 import { StockSection } from './stock-section.tsx'
 import type { StockFace } from './stock.ts'
@@ -352,20 +349,6 @@ const toldOf = ({ detail }: PluginEntry): Told => {
   return { kind: 'told', effect: detail.kind === 'read' ? detail.asset.effect : undefined }
 }
 
-type Asking = 'enable' | 'disable' | 'remove' | null
-
-type Asked = Readonly<{
-  kind: Exclude<Asking, null>
-  reading: boolean
-  brings: readonly PlacedMember[]
-  reaches: readonly string[] | undefined
-  gates: PluginEntry['asking']
-  alwaysAsking: PluginEntry['alwaysAsking']
-  takenBack: readonly TakenBack[] | null
-  lead: string | null
-  kept: string | undefined
-}>
-
 type DisableSays = Readonly<{ quiet: boolean; lead: string | null; kept: string }>
 
 function disableSays(
@@ -397,7 +380,7 @@ function useAsked(
   told: Told,
   worn: boolean | undefined,
   ownsSettings: boolean,
-  { asking: gates, alwaysAsking }: PluginEntry,
+  { asking: gates, alwaysAsking, wanting }: PluginEntry,
 ) {
   const effect = told.kind === 'told' ? told.effect : undefined
   const reading = told.kind === 'reading'
@@ -416,6 +399,7 @@ function useAsked(
           reaches: effect?.reaches,
           gates: asking === 'enable' ? gates : [],
           alwaysAsking: asking === 'enable' ? alwaysAsking : [],
+          wanting: asking === 'enable' ? wanting : [],
           takenBack,
           lead: asking === 'disable' ? disable.lead : null,
           kept: asking === 'disable' ? disable.kept : KEPT[asking],
@@ -826,160 +810,7 @@ function Trouble({ member, go }: Readonly<{ member: PlacedMember; go: Go }>): JS
   )
 }
 
-/** What enabling, disabling or removing would bring or take back, asked before it is done; while it closes, what it last asked. */
-function AskingPanel({
-  open,
-  asked,
-  title,
-  returnFocus,
-  close,
-  confirm,
-}: Readonly<{
-  open: boolean
-  asked: Asked | null
-  title: string
-  returnFocus: () => HTMLElement | null
-  close: () => void
-  confirm: (allowed: readonly string[]) => void
-}>): JSX.Element | null {
-  const [unasked, setUnasked] = useState(true)
-  useEffect(() => {
-    if (open) setUnasked(true)
-  }, [open])
-  if (asked === null) return null
-  const {
-    kind: asking,
-    reading,
-    brings,
-    reaches,
-    gates,
-    alwaysAsking,
-    takenBack,
-    lead,
-    kept,
-  } = asked
-  return (
-    <ImpactPanel
-      open={open}
-      onOpenChange={next => {
-        if (!next) close()
-      }}
-      title={
-        asking === 'enable'
-          ? `启用「${title}」会装上会运行的代码`
-          : asking === 'remove'
-            ? `移除「${title}」`
-            : `禁用「${title}」会一起收回这些`
-      }
-      affected={
-        reading ? (
-          <LoadingState
-            label={asking === 'enable' ? '正在读取它会装上什么……' : '正在读取会收回什么……'}
-          />
-        ) : asking === 'enable' ? (
-          <>
-            <CodeList places={brings} />
-            <Reaches hosts={reaches} />
-          </>
-        ) : (
-          <>
-            {lead !== null && <p>{lead}</p>}
-            <TakenBackList lines={takenBack} />
-          </>
-        )
-      }
-      kept={kept}
-      confirmLabel={
-        asking === 'enable' ? '启用整份' : asking === 'remove' ? '移除整份' : '禁用整份'
-      }
-      cancelLabel={asking === 'enable' ? '不启用' : asking === 'remove' ? '不移除' : '不禁用'}
-      tone={asking === 'remove' ? 'danger' : 'default'}
-      confirmDisabled={reading}
-      returnFocus={returnFocus}
-      onConfirm={() => {
-        confirm(unasked ? gates.map(gate => gate.key) : [])
-        close()
-      }}
-    >
-      {gates.length > 0 && <Unasked gates={gates} checked={unasked} change={setUnasked} />}
-      {alwaysAsking.length > 0 && <AlwaysAsked gates={alwaysAsking} />}
-    </ImpactPanel>
-  )
-}
-
-/** The one place a person says yes to every gate at once; left unchecked, each asks before each call. */
-function Unasked({
-  gates,
-  checked,
-  change,
-}: Readonly<{
-  gates: PluginEntry['asking']
-  checked: boolean
-  change: (checked: boolean) => void
-}>): JSX.Element {
-  return (
-    <section className="omne-impact-section">
-      <Label>
-        <Checkbox checked={checked} onCheckedChange={next => change(next === true)} />
-        让它直接用这些，不逐次问我
-      </Label>
-      <ul className="plugin-view-taken-back" aria-label="直接用">
-        {gates.map(gate => (
-          <li key={gate.key}>{gate.title}</li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-function AlwaysAsked({ gates }: Readonly<{ gates: PluginEntry['alwaysAsking'] }>): JSX.Element {
-  return (
-    <section className="omne-impact-section">
-      <p>这几项每次都会先问你</p>
-      <ul className="plugin-view-taken-back" aria-label="每次都问">
-        {gates.map(gate => (
-          <li key={gate.key}>{gate.title}</li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
 const KEPT = {
   enable: undefined,
   remove: '不会保留：它的设置与权限随之退出；移除不能撤销。',
 } as const
-
-function TakenBackList({ lines }: Readonly<{ lines: readonly TakenBack[] | null }>): JSX.Element {
-  if (lines === null) return <p>这一次说不出会收回什么。</p>
-  if (lines.length === 0) return <p>没有要收回的。</p>
-  const own = lines.filter(line => line.of === null)
-  const others = lines.filter(line => line.of !== null)
-  const lineKey = (line: TakenBack): string =>
-    `${line.of ?? ''}\n${line.point}\n${line.key}\n${line.id ?? ''}`
-  return (
-    <>
-      {own.length > 0 && (
-        <ul className="plugin-view-taken-back" aria-label="收回">
-          {own.map(line => (
-            <li key={lineKey(line)}>{memberName(line)}</li>
-          ))}
-        </ul>
-      )}
-      {others.length > 0 && (
-        <ul className="plugin-view-taken-back" aria-label="别的插件">
-          {others.map(line => (
-            <li key={lineKey(line)}>
-              插件「{line.of}」的{memberName(line)}
-              {line.says === BACK_IN_EFFECT
-                ? '重新生效'
-                : line.says === ITEM_WAITS
-                  ? `等着：它的点随这一份一起走，只有这一项等着，插件「${line.of}」别的部分照常生效；点回来后再放上`
-                  : `等着：它的点随这一份一起走，插件「${line.of}」整份都等着；点回来后再放上`}
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
-  )
-}

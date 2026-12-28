@@ -518,6 +518,21 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
     ])
   })
 
+  it('a tool that wants a view says so beside its value, and the model reads the same', async () => {
+    const orders = { ...forecast, params: { type: 'object', properties: {} } }
+    const given = async (tool: object) =>
+      resultOf(await sourceOf(() => [{ no: 'A1' }], [], tool).execute(call('weather__chart', {})))
+    const plain = await given(orders)
+    expect(plain).not.toHaveProperty('resultView')
+    expect(await given({ ...orders, resultView: 'auto' })).toEqual({ ...plain, resultView: 'auto' })
+    expect(() => sourceOf(() => 1, [], { ...orders, resultView: 'table' })).toThrow(
+      'chart: resultView is auto, or it is left out and the result stays words',
+    )
+    expect(() => sourceOf(() => 1, [], { ...orders, effect: 'write', resultView: 'auto' })).toThrow(
+      'chart: resultView is for a tool whose effect is read',
+    )
+  })
+
   it('refuses bytes given inline, by the rule every tool result is judged by, naming the block', async () => {
     const inline = { kind: 'image', mediaType: 'image/png', inline: 'aGk=' }
     expect(await failed(() => ({ content: [{ kind: 'text', text: 'a' }, inline] }))).toMatchObject([

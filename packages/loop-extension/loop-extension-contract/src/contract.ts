@@ -46,7 +46,7 @@ export const loopExtensionCategoryDisplay: CategoryDisplay = Object.freeze({
     "name is the name it is published under. position is where it runs: one of Agent's points (execution_started, before_model_call, after_model_call, before_action, after_action, before_terminal, after_terminal), or a point a loop definition declares, written <loop>.<point>; the official loop default declares before_compaction, after_compaction and batch_ready.",
     'power is the most it may do there: observe, rewrite or veto. onError (optional) says what an error of the script means: ignore, record, or treat_as_veto for a veto.',
     'The script reads one JSON request from standard input: mode (fresh or replay) and input (position, subject, earlier). It writes one JSON output to standard output and exits 0: { "kind": "observed" }, or { "kind": "veto", "reason": "..." } where the power is veto. Anything else, a nonzero exit or a timeout is recorded as an error. It gets no way to call back into the system.',
-    'Holding one does not run it: after it is published, turn its setting run on. It then runs from the next time the loop passes its position, in every session of the tenant; turning run off stops it the same way.',
+    'Holding one does not run it: after it is published, turn its setting run on. It then runs from the next time the loop passes its position, in every session of the tenant; turning run off stops it the same way. One a plugin carries runs while the plugin is enabled, and has no setting run: at one of the points of Agent it also needs the plugin to name session-content under server.needs and the person to allow that on the page of the plugin; until then it does not run, and the rest of the plugin works.',
   ].join('\n'),
 })
 

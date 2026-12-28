@@ -120,6 +120,7 @@ export {
   type PortCallGuard,
   type PortData,
   type PortFactory,
+  type PortStanding,
 } from './ports.ts'
 export {
   FAILURES_KEPT,

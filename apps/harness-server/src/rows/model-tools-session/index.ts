@@ -15,7 +15,7 @@ import { MODEL_TOOLS_PRINCIPAL_KEY } from '../../entry/model-tools-principal.ts'
 import { defineRow } from '../../row.ts'
 import { MODEL_TOOLS_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
-import { modelToolsHolder } from '../model-tools/index.ts'
+import { modelToolsHolder } from '../model-tools/holder.ts'
 import { workPortOf } from '../session-provider/work-port.ts'
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>

@@ -1,42 +1,31 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { ReasoningEffort } from '@omne-harness/model-contract'
 import { modelRuntimeKey } from '@omne-harness/model-cordis-contract/cordis'
 import {
   MODELS_CONSUMER,
+  MODELS_ASKER_CONSUMER,
   callWait,
   createCallBridge,
+  createModelsAsking,
   createModelsReceiver,
   type CallWaits,
-  type ModelResultSessions,
 } from '@omne-harness/model-tools'
 import { fail } from '@omne-harness/operation-result'
 import type { SessionId } from '@omne-harness/session-contract'
 import type { ToolCallId } from '@omne-harness/tool-contract'
 import { toolCommandsKey, toolInstanceHostKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { defineRow } from '../../row.ts'
+import { monotonicClock } from '../../shutdown.ts'
 import { mountDecisionRoute } from '../tool-runtime/decision-routes.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { modelToolsHolder, type ModelToolsHolder } from './holder.ts'
+import { modelsPortEntry } from './models-port.ts'
 
 const OWNER = 'harness-server/model-tools'
+/** A generation takes minutes; one the plugin never comes back for is let go after this. */
+const GENERATION_KEPT_MS = 30 * 60_000
 const UNAVAILABLE: CallWaits = { kind: 'unavailable' }
-
-/** Where the rows that send a result into a session put their port; absent until one does. */
-export type ModelToolsHolder = {
-  sessions: ModelResultSessions | null
-  /** The effort a chat of Models asks its model for; null leaves it to the model's own default. */
-  chatEffort: ReasoningEffort | null
-}
-const holders = new WeakMap<object, ModelToolsHolder>()
-export function modelToolsHolder(ctx: Context): ModelToolsHolder {
-  const root = ctx.root as object
-  const found = holders.get(root)
-  if (found !== undefined) return found
-  const made: ModelToolsHolder = { sessions: null, chatEffort: null }
-  holders.set(root, made)
-  return made
-}
 
 /** The call that made a Model call, as Tool keeps it: read as the work principal of its session. */
 function callOf(ctx: Context) {
@@ -95,11 +84,18 @@ export const modelToolsRowWith = ({ chatEffort }: Pick<ModelToolsHolder, 'chatEf
         },
         sessions: () => holder.sessions ?? undefined,
       })
+      const asking = createModelsAsking({
+        after: ms => monotonicClock.after(ms),
+        keptMs: GENERATION_KEPT_MS,
+      })
       ctx.inject([modelRuntimeKey], child => {
         child[modelRuntimeKey].registerResultReceiver(MODELS_CONSUMER, receiver)
+        child[modelRuntimeKey].registerResultReceiver(MODELS_ASKER_CONSUMER, asking.receiver)
       })
+      ;(ctx.get(dynamisKey) as DynamisService).put([modelsPortEntry(ctx, asking)])
       return {
         async stop() {
+          asking.close()
           return { kind: 'settled' as const }
         },
       }

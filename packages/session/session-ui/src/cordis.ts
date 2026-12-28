@@ -13,8 +13,6 @@ export {
   sessionSaveHearingKey,
   sessionSideOpenerKey,
   sessionUiModule,
-  type PassedOnCall,
-  type PassedOnReader,
   type SessionSideOpener,
   type SessionUiOptions,
 } from './module.tsx'
@@ -141,3 +139,5 @@ export type {
 } from './model/preview-files.ts'
 export type { WebPreviewProps } from './view/preview.tsx'
 export { sessionPointingKey } from './pointing-module.tsx'
+export { RESULT_VIEW_BLOCK } from './model/conversation.ts'
+export type { PassedOnCall, PassedOnReader } from './view/tool-call-drawer.tsx'

@@ -10,6 +10,7 @@ import { tenantScope } from '../../entry/tenant-scope.ts'
 import { defineRow } from '../../row.ts'
 import { INPUT_SOURCES_EXAMPLE, INPUT_SOURCES_GIVES, inputSourceGuestForm } from './guest-source.ts'
 import { workPortOf } from '../session-provider/work-port.ts'
+import { sessionContentPortEntry } from './content-port.ts'
 import { answerSessionIntake, sessionsPortEntry } from './port.ts'
 
 /** The point of input sources, how a plugin's data becomes one, and the port a plugin sends inputs through. */
@@ -45,6 +46,7 @@ export const sessionInputSourcesRow = defineRow({
           },
         },
         sessionsPortEntry(principal => workPortOf(ctx, principal)),
+        sessionContentPortEntry(ctx),
       ])
       answerSessionIntake(ctx)
     },

@@ -595,6 +595,11 @@ function secretSettings(
   return { ...content, version }
 }
 
+export function pluginManifestOf(body: unknown): PluginManifest | undefined {
+  const manifest = manifestOf(body)
+  return typeof manifest === 'string' ? undefined : manifest
+}
+
 export function placedData(
   body: unknown,
   point: string,

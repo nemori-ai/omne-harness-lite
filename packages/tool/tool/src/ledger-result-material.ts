@@ -152,6 +152,7 @@ export function releasedResultValue(value: ResultValue): ResultValue {
     ...(value.fileTouches === undefined ? {} : { fileTouches: value.fileTouches }),
     ...(value.ephemeralGroup === undefined ? {} : { ephemeralGroup: value.ephemeralGroup }),
     ...(value.brief === undefined ? {} : { brief: value.brief }),
+    ...(value.resultView === undefined ? {} : { resultView: value.resultView }),
     data: value.data,
     original: value.original,
     attachments: [],

@@ -2004,4 +2004,16 @@
 - **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 8）
 - **注意**：去处只收紧秘密能去的地方。一次动作许不许，仍由放行判断在发起点判
 
+### UL-result-view · 结果界面 · Result View
+
+> **中**：对话里跟在一次工具调用那一行下面、用一种现成样子显示它那份结果的界面，例如一张表、一份清单、一幅图。它记下用哪种样子、哪个字段放在哪里，不抄结果里的值；画的时候值仍从同一份结果里取。它只给人看，给模型的内容里没有它。没有它时，结果照旧是文字。
+>
+> **EN**: A view in the conversation, below the line of one tool call, that shows the result of that call in a ready-made form such as a table, a list or a chart. It records which form is used and which field goes where, and does not copy the values: they are still read from the same result when it is drawn. It is for the person only; nothing given to the model holds it. Without one, the result stays text.
+
+- **形态**：属性
+- **出处**：[结果界面](../../../../packages/session/docs/specs/result-view.md)
+- **别混 ①**：不是[决策卡片](#ul-decision-card--决策卡片--decision-card)。卡片等人拿主意，结果界面只是看的
+- **别混 ②**：不是工具自带的画法。自带的由工具的作者画，结果界面由装了的 Plugin 从现成的样子里配；工具有自带画法时不用它
+- **弃用说法**：~~结果卡片~~、~~智能渲染~~
+
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

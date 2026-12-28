@@ -196,7 +196,7 @@ describe('the facts of the extensions a tenant holds', () => {
     ])
   })
 
-  it('passes a plugin-placed extension directory and origin to body and run for builtins, and refuses auto-run for commands', async () => {
+  it('passes a plugin-placed extension directory and origin to body and run for builtins, asks for one at a point of Agent alone, and refuses auto-run for commands', async () => {
     const bodyCalls: unknown[] = []
     const runCalls: unknown[] = []
     const commandDecl: LoopExtensionDeclaration = {
@@ -205,9 +205,22 @@ describe('the facts of the extensions a tenant holds', () => {
       power: 'observe',
       implementation: { kind: 'command', interpreter: 'node', entry: 'run.mjs', timeout: 'PT5S' },
     }
+    const loopDecl = {
+      ...declaration('at-loop-point'),
+      position: 'live.before_open',
+    } as unknown as LoopExtensionDeclaration
     const entries: AssetEntry[] = [
       {
         capability: capability('plug-builtin'),
+        layer: 'tenant',
+        asset: 'asset/plugin-1',
+        version: 'v1',
+        selection: 'pinned',
+        enabled: true,
+        from: 'plugin:screen-share',
+      },
+      {
+        capability: capability('at-loop-point'),
         layer: 'tenant',
         asset: 'asset/plugin-1',
         version: 'v1',
@@ -257,7 +270,12 @@ describe('the facts of the extensions a tenant holds', () => {
         bodyCalls.push(version)
         return version.within === 'extensions/shell-ext'
           ? { declaration: commandDecl }
-          : { declaration: declaration('plug-builtin') }
+          : {
+              declaration:
+                version.within === 'extensions/at-loop-point'
+                  ? loopDecl
+                  : declaration('plug-builtin'),
+            }
       },
       async run(asked) {
         runCalls.push(asked)
@@ -267,6 +285,7 @@ describe('the facts of the extensions a tenant holds', () => {
     const facts = await gatherFacts(given, plain)
     expect(bodyCalls).toEqual([
       { asset: 'asset/plugin-1', version: 'v1', within: 'extensions/plug-builtin' },
+      { asset: 'asset/plugin-1', version: 'v1', within: 'extensions/at-loop-point' },
       { asset: 'asset/plugin-1', version: 'v1', within: 'extensions/shell-ext' },
     ])
     expect(runCalls).toEqual([
@@ -282,6 +301,13 @@ describe('the facts of the extensions a tenant holds', () => {
         assetRef: 'asset/plugin-1',
         holding: 'enabled',
         winner: { kind: 'version', version: 'v1', declaration: declaration('plug-builtin') },
+        run: { kind: 'value', value: true },
+      },
+      {
+        capability: 'at-loop-point',
+        assetRef: 'asset/plugin-1',
+        holding: 'enabled',
+        winner: { kind: 'version', version: 'v1', declaration: loopDecl },
         run: { kind: 'value', value: true },
       },
       {

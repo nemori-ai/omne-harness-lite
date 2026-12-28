@@ -52,6 +52,50 @@ describe('the ports of one call', () => {
     expect((await bound.ports['notifications']?.['send']?.({}))?.outcome).toBe('done')
   })
 
+  it.each([
+    ['allowed', 'done'],
+    ['not-allowed', 'refused'],
+    ['unreadable', 'unavailable'],
+  ] as const)(
+    'a port a person has to allow answers by how that stands now: %s, %s',
+    async (standing, outcome) => {
+      const seen: unknown[] = []
+      const ports = { notes: () => echoes(seen), models: () => echoes(seen) }
+      const guard = {
+        guard: () => undefined,
+        onMisfit: () => {},
+        standing: (port: string) => (port === 'models' ? Promise.resolve(standing) : undefined),
+      }
+      const bound = bindPorts(ports, CALLER, guard)
+      expect((await bound.ports['models']?.['send']?.({}))?.outcome).toBe(outcome)
+      expect(seen).toHaveLength(standing === 'allowed' ? 1 : 0)
+      expect((await bound.ports['notes']?.['send']?.({}))?.outcome).toBe('done')
+    },
+  )
+
+  it('reads at each call whether a person allows a port, and a call closed meanwhile does nothing', async () => {
+    const seen: unknown[] = []
+    let standing: 'allowed' | 'not-allowed' = 'allowed'
+    let read = () => {}
+    const guard = {
+      guard: () => undefined,
+      onMisfit: () => {},
+      standing: async () => (read(), standing),
+    }
+    const bound = bindPorts({ models: () => echoes(seen) }, CALLER, guard)
+    const send = bound.ports['models']?.['send']
+    expect((await send?.({}))?.outcome).toBe('done')
+    standing = 'not-allowed'
+    expect(await send?.({})).toMatchObject({
+      outcome: 'refused',
+      reason: expect.stringMatching(/^not-allowed: /u),
+    })
+    standing = 'allowed'
+    read = () => bound.close()
+    expect(await send?.({})).toEqual({ outcome: 'closed' })
+    expect(seen).toHaveLength(1)
+  })
+
   it('only data crosses: a function or an object that is not plain is refused before the domain', async () => {
     const seen: unknown[] = []
     const send = bindPorts({ notifications: () => echoes(seen) }, CALLER).ports['notifications']?.[

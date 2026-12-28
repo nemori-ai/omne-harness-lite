@@ -277,6 +277,46 @@ describe('the declaration of one held capability of a gated category', () => {
   })
 })
 
+describe('a gate nobody is asked at', () => {
+  const standing = {
+    id: 'use-models',
+    title: '用你启用的模型',
+    description: '{name} 用你的模型。',
+    default: 'deny' as const,
+    standing: true as const,
+  }
+  const NAMED = { ...TEMPLATE, declared: { default: 'ask' as const } }
+  const template = { ...TEMPLATE, gates: [...TEMPLATE.gates, standing] }
+
+  it('is allowed or not, never asked, and is found again as such from what was stored', () => {
+    const settings = gatedSettings(template, 'alpha', null)
+    const item = settings.items.find(({ id }) => id === 'use-models')
+    expect(item?.default).toEqual({ kind: 'value', value: { pick: 'deny', allowedSet: null } })
+    expect(item?.presentation.enumLabels?.map(({ value, title }) => [value, title])).toEqual([
+      ['deny', '不允许'],
+      ['auto', '允许'],
+    ])
+    const found = storedCategoryGateRelease(publication('alpha'), settings)
+    expect(found?.template.gates[1]).toEqual({ ...standing, description: 'alpha 用你的模型。' })
+    expect(found?.release.declaration.permissions[1]?.values.map(({ id }) => id)).toEqual([
+      'deny',
+      'auto',
+    ])
+  })
+
+  it('is one the category names when it starts as not allowed, and no gate that starts wider is', () => {
+    const named = new Map([[NAMED.category, NAMED]])
+    expect(templateNamed(named, template)).toBe(true)
+    const wide = {
+      ...template,
+      gates: [...TEMPLATE.gates, { ...standing, default: 'auto' as const }],
+    }
+    expect(templateNamed(named, wide)).toBe(false)
+    const { standing: _standing, ...asked } = standing
+    expect(templateNamed(named, { ...template, gates: [...TEMPLATE.gates, asked] })).toBe(false)
+  })
+})
+
 describe('the templates an assembly names', () => {
   it('are one for each category and owner', () => {
     expect(categoryGateTemplatesSchema.safeParse([TEMPLATE]).success).toBe(true)

@@ -29,12 +29,7 @@ import type { AttachedSource } from './model/attached-here.ts'
 import { ArchiveStore, archivedStanding } from './model/archive.ts'
 import { BlockReads, type BlockReadsSource, type ReadsPoint } from './model/block-reads.ts'
 import { writeConversationSubject } from './model/conversation-subject.ts'
-import {
-  toolCallState,
-  toolCallWhy,
-  toolResultText,
-  type BlockSource,
-} from './model/conversation.ts'
+import type { BlockSource } from './model/conversation.ts'
 import { GONE } from './model/say.ts'
 import { readTenantText } from '@omne-harness/public-contract'
 import { EntryFocus } from './model/entry-focus.ts'
@@ -52,7 +47,6 @@ import {
   type ModelChoiceAsk,
 } from './model/model-choice-ask.ts'
 import { ModelSelectionStore, type ModelChoiceSource } from './model/model-selection.ts'
-import { partialJson } from './model/partial-json.ts'
 import type { PictureIntake } from './model/pictures.ts'
 import {
   ArchivedDirectory,
@@ -101,8 +95,6 @@ import {
   sessionToolCall,
   type SessionRunFailureSubject,
   type SessionBlockSubject,
-  type SaidFromDrawing,
-  type SessionToolCallSubject,
 } from './points.ts'
 import { ArchivedSessions } from './view/archive.tsx'
 import { HeadingVerbs, type SessionVerbStores } from './view/session-verbs.tsx'
@@ -125,7 +117,7 @@ import { FigureReport } from './view/figure-report.tsx'
 import { ReadBlock, ReplyReceipt } from './view/read-block.tsx'
 import { HistorySearch } from './view/history-search.tsx'
 import { ModelAction } from './view/model-selection.tsx'
-import type { ToolCallPart } from './view/block-slot.ts'
+import { toolCallDrawer, type PassedOnReader, type SayIn } from './view/tool-call-drawer.tsx'
 import { LookingChoice, type AccountPreferences } from './model/looking-choice.ts'
 import type { ChangedFiles } from './model/pointing-ports.ts'
 import { providedPointing } from './pointing-module.tsx'
@@ -268,19 +260,6 @@ function replyDrawer(reads: BlockReads, scope: string | undefined) {
   )
 }
 
-/** The call another one passes on: the tool it is for, what it hands that tool, and the blocks of the result that tool did not write. */
-export type PassedOnCall = Readonly<{
-  name: string
-  arguments: unknown
-  notItsBlock: (block: string | undefined) => boolean
-}>
-
-export type PassedOnReader = (name: string, args: unknown) => PassedOnCall | null
-
-const passesNothingOn: PassedOnReader = () => null
-
-type SayIn = (session: string, words: string) => Promise<SaidFromDrawing>
-
 const UNASKED =
   'say(words) speaks as the person: call it in answer to what they just did in the drawing'
 const personJustActed = (): boolean => navigator.userActivation?.isActive === true
@@ -297,82 +276,6 @@ function sayingIn(workspaces: SessionWorkspaces, scope: string | undefined): Say
     } finally {
       lease.release()
     }
-  }
-}
-
-/** The block of a result that says how it is shown to the person; the model does not read it. */
-const RESULT_VIEW = 'omne.result-view'
-const ofTheView = (block: string | undefined): boolean => block === RESULT_VIEW
-
-function resultViewOf(part: ToolCallPart): string | null {
-  const found = part.result?.parts.find(each => each.kind === 'text' && ofTheView(each.block))
-  return found?.kind === 'text' ? found.text : null
-}
-
-/** A call still being written is drawn only by a drawing that says it draws that too. */
-function toolCallDrawer(
-  shell: ShellService,
-  sayIn: SayIn,
-  passedOn: PassedOnReader = passesNothingOn,
-) {
-  return (session: string, part: ToolCallPart, generic: () => ReactNode): ReactNode => {
-    const name = part.name ?? part.writing
-    if (name === undefined) return generic()
-    const generating = part.state === 'generating'
-    const args = generating ? partialJson(part.raw ?? '') : part.arguments
-    const base = {
-      session,
-      call: part.reference ?? null,
-      state: generating && !part.ended ? ('writing' as const) : toolCallState(part),
-      why: toolCallWhy(part),
-      brief: part.result?.brief ?? null,
-      say: (words: string) => sayIn(session, words),
-    }
-    const drawn = (call: Omit<SessionToolCallSubject, keyof typeof base>, or: () => ReactNode) =>
-      generating && sessionToolCall.item(shell, call.name)?.['writing'] !== true
-        ? or()
-        : sessionToolCall.draw(shell, call.name, { ...base, ...call }, or)
-    const shown = resultViewOf(part)
-    // The drawing of the tool itself comes first, then the view its result carries, then the plain line.
-    const viewed = () =>
-      shown === null
-        ? generic()
-        : sessionBlockRender.draw(
-            shell,
-            RESULT_VIEW,
-            {
-              session,
-              message: part.reference ?? '',
-              block: RESULT_VIEW,
-              content: { view: shown, result: toolResultText(part, ofTheView), call: part.callId },
-            },
-            generic,
-          )
-    const withLine = () =>
-      shown === null ? (
-        generic()
-      ) : (
-        <>
-          {generic()}
-          {viewed()}
-        </>
-      )
-    const own = () =>
-      drawn({ name, arguments: args, result: toolResultText(part, ofTheView) }, withLine)
-    const target = passedOn(name, args)
-    return target === null
-      ? own()
-      : drawn(
-          {
-            name: target.name,
-            arguments: target.arguments,
-            result: toolResultText(
-              part,
-              block => target.notItsBlock(block) || ofTheView(block),
-            ),
-          },
-          own,
-        )
   }
 }
 

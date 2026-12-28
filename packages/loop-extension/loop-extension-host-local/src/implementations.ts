@@ -96,7 +96,7 @@ export function createExtensionImplementations<P>(
     const builtin = input.builtins.lookup(declaration.implementation.builtinName, access.tenant)
     return builtin.kind === 'registered'
       ? succeed((given, signal, mode) =>
-          // Whose call it is goes beside the input: code of a plugin gets the ports of that caller in its place.
+          // Whose call it is goes beside the input: the code of a plugin gets the ports of that caller in its place.
           builtin.invoke(Object.assign({}, given, { principal: access.principal }), signal, mode),
         )
       : fail(unavailable(BUILTIN_MISSING[builtin.kind]))

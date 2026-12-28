@@ -111,6 +111,15 @@ describe('what a result says of its call', () => {
     expect(rejection({ ...call, brief: '12 条都过' })).toBe('extra')
   })
 
+  it('keeps that the tool wants its result shown as a view, and nothing else said in its place', () => {
+    expect(judgePart({ ...result, resultView: 'auto' })).toEqual({
+      ok: { ...result, resultView: 'auto' },
+    })
+    for (const resultView of ['table', '', true, null])
+      expect(rejection({ ...result, resultView })).toBe('resultView')
+    expect(rejection({ ...call, resultView: 'auto' })).toBe('extra')
+  })
+
   it('refuses other outcomes, and a call told not to have only read', () => {
     for (const outcome of ['completed', '', null, 1])
       expect(rejection({ ...result, outcome })).toBe('outcome')

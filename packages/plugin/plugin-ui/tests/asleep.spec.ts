@@ -76,6 +76,7 @@ const entry = (name: string, enabled: boolean, key: string | null): PluginEntry 
     settings: [],
     asking: [],
     alwaysAsking: [],
+    wanting: [],
     detail:
       key === null
         ? null

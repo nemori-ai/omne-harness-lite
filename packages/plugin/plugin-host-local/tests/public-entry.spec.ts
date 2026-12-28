@@ -41,6 +41,7 @@ it('the root entry exports the two categories, each with its contract and its po
     'pluginCategoryDisplay',
     'pluginEffect',
     'pluginImpact',
+    'pluginManifestOf',
     'pluginPlacement',
     'pluginPluginsPoint',
     'portsContract',

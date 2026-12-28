@@ -58,13 +58,15 @@ function served(options: {
   enabled: boolean
   gates?: Readonly<Record<string, Overrides>>
   fixed?: string
+  /** A gate nobody is asked at: allowed beforehand or not at all. */
+  leave?: string
 }) {
   let { enabled } = options
   let revision = 1
   let adopted = options.enabled
   let refusesEnable = false
   let settling = 0
-  const picks = new Map(GATES.map(item => [item, 'ask']))
+  const picks = new Map(GATES.map(item => [item, item === options.leave ? 'deny' : 'ask']))
   const writes: string[] = []
   const interfere: (() => void)[] = []
   const viewOf = (item: string): SettingView =>
@@ -78,12 +80,19 @@ function served(options: {
           ...(item === options.fixed && {
             choices: permissionView().choices.filter(choice => choice.value !== 'auto'),
           }),
+          ...(item === options.leave && {
+            choices: permissionView().choices.filter(choice => choice.value !== 'ask'),
+          }),
           ...options.gates?.[item],
         })
       : unadopted(
           item,
           picks.get(item)!,
-          item === options.fixed ? ['deny', 'ask'] : ['deny', 'ask', 'auto'],
+          item === options.fixed
+            ? ['deny', 'ask']
+            : item === options.leave
+              ? ['deny', 'auto']
+              : ['deny', 'ask', 'auto'],
         )
   const answers: Readonly<Record<string, (body: never) => unknown>> = {
     'list-settings': () => ({
@@ -180,6 +189,7 @@ function served(options: {
   const gates = () => entry().asking
   const always = (): readonly string[] => entry().alwaysAsking.map(gate => gate.title)
   const asking = (): readonly string[] => gates().map(gate => gate.title)
+  const wanting = () => entry().wanting
   const keys = (): readonly string[] => gates().map(gate => gate.key)
   return {
     view,
@@ -197,6 +207,7 @@ function served(options: {
     settled,
     asking,
     always,
+    wanting,
     keys,
   }
 }
@@ -223,6 +234,24 @@ describe('the gates of one asset allowed together', () => {
     })
     await av.settled()
     expect(av.asking()).toEqual([])
+  })
+
+  it('what is had by leave alone is told apart, before the enable and after it, and is given once settled', async () => {
+    const av = served({ enabled: false, leave: 'read' })
+    await av.settled()
+    expect(av.asking()).toEqual(['关口 invoke', '关口 rights'])
+    expect(av.always()).toEqual([])
+    const [wanted, ...others] = av.wanting()
+    expect(others).toEqual([])
+    expect(wanted).toMatchObject({ title: '关口 read', purpose: expect.any(String) })
+    av.view.setEnabled('av', true)
+    av.view.allowGates('av', [wanted!.key])
+    await av.settled()
+    await av.adopt()
+    await av.settled()
+    expect(av.writes.filter(write => write.endsWith(' auto'))).toEqual(['read auto'])
+    expect(av.wanting()).toEqual([])
+    expect(av.asking()).toEqual(['关口 invoke', '关口 rights'])
   })
 
   it('a gate that no one may set not to ask is told apart, before the enable and after it, and is never written', async () => {
