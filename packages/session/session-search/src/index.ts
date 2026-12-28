@@ -22,6 +22,7 @@ export {
   type SearchCursor,
   type TailPoint,
 } from './cursor.ts'
+export { weightOf, type Closeness, type Weighed } from './closeness.ts'
 export { foldText } from './fold.ts'
 export { followSession, type FollowInput, type FollowStep } from './follow.ts'
 export {
@@ -37,6 +38,8 @@ export type {
   CandidateRequest,
   CandidateRow,
   Candidates,
+  Closest,
+  ClosestRequest,
   Cover,
   CoverStamp,
   DocId,
@@ -57,7 +60,7 @@ export type {
   LoggedSession,
 } from './log-port.ts'
 export type { SearchHit } from './hit.ts'
-export { SNIPPET_CONTEXT, SNIPPET_MATCH, snippetOf, type Snippet } from './snippet.ts'
+export { SNIPPET_CONTEXT, SNIPPET_MATCH, SNIPPET_WIDE, snippetOf, type Snippet } from './snippet.ts'
 export { ANY, planAdmits, type GramPlan, type PlanLimits } from './plan.ts'
 export {
   compileQuery,

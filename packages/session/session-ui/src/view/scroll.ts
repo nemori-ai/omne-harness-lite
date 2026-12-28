@@ -52,13 +52,16 @@ function observeRows(element: HTMLElement, onResize: () => void): () => void {
 
 const UNFOLDS = '[aria-expanded]:not([aria-haspopup])'
 
+const READERS_OWN = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+
 /** Keeps the end in view until the reader scrolls up or unfolds a row (it stays put); sending brings it back, and so
- * does asking for the end. */
+ * does asking for the end. Where a jump put the reader is kept, however near the end, until they move themselves. */
 export function useFollowBottom(sent: string | null, ...changes: readonly unknown[]) {
   const scroller = useRef<HTMLDivElement | null>(null)
   const pinned = useRef(true)
   const followed = useRef<ScrollExtent | null>(null)
   const heading = useRef(false)
+  const placed = useRef(false)
   const [away, setAway] = useState(false)
   const follow = useCallback(() => {
     const element = scroller.current
@@ -73,12 +76,13 @@ export function useFollowBottom(sent: string | null, ...changes: readonly unknow
     setAway(!isNearBottom(element))
     if (heading.current && !isNearBottom(element)) return
     heading.current = false
-    pinned.current = staysAtEnd(followed.current, element)
+    if (!placed.current) pinned.current = staysAtEnd(followed.current, element)
   }, [])
   const toEnd = useCallback((smooth: boolean) => {
     const element = scroller.current
     if (element === null) return
     pinned.current = true
+    placed.current = false
     heading.current = smooth
     const near = element.scrollHeight - element.clientHeight - RUN_UP_PX
     if (smooth && element.scrollTop < near) element.scrollTop = near
@@ -91,6 +95,7 @@ export function useFollowBottom(sent: string | null, ...changes: readonly unknow
   useLayoutEffect(() => {
     if (sent === null) return
     pinned.current = true
+    placed.current = false
     follow()
   }, [sent, follow])
   useLayoutEffect(follow, changes)
@@ -109,7 +114,10 @@ export function useFollowBottom(sent: string | null, ...changes: readonly unknow
     element.addEventListener('wheel', taken, { passive: true })
     element.addEventListener('touchstart', taken, { passive: true })
     element.addEventListener('scrollend', taken)
+    const moved = (): void => void (placed.current = false)
+    for (const own of READERS_OWN) element.addEventListener(own, moved, { passive: true })
     return () => {
+      for (const own of READERS_OWN) element.removeEventListener(own, moved)
       element.removeEventListener('wheel', taken)
       element.removeEventListener('touchstart', taken)
       element.removeEventListener('scrollend', taken)
@@ -118,6 +126,7 @@ export function useFollowBottom(sent: string | null, ...changes: readonly unknow
   const leaveEnd = useCallback(() => {
     pinned.current = false
     heading.current = false
+    placed.current = true
   }, [])
   return { scroller, onScroll, onClickCapture, away, toEnd, leaveEnd }
 }

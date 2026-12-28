@@ -1,7 +1,7 @@
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { SessionId } from '@omne-harness/session-contract'
 import type { SearchCursor } from './cursor.ts'
-import type { SearchHit } from './hit.ts'
+import type { FoundHit } from './hit.ts'
 import type { CandidateRequest, CoverStamp, DocId, HistoryIndex } from './index-port.ts'
 import type { HistoryLogReader } from './log-port.ts'
 import type { CompiledQuery } from './query.ts'
@@ -39,7 +39,7 @@ export type SearchInput = Readonly<{
 export type Run = Readonly<{
   deps: SearchDeps
   input: SearchInput
-  hits: SearchHit[]
+  hits: FoundHit[]
   spent: { bytes: number }
   started: number
   inScope(session: SessionId): boolean

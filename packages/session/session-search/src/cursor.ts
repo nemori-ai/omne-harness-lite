@@ -24,10 +24,15 @@ export type SearchCursor = Readonly<{
   before: DocId | null
 }>
 
+function contentKey(content: SearchQuery['content']): readonly unknown[] {
+  if (content.kind === 'closest') return [content.kind, content.text]
+  const what = content.kind === 'literals' ? content.all : content.pattern
+  return [content.kind, what, content.caseSensitive]
+}
+
 /** One digest for one query: a cursor of another query does not continue this one. */
 export function queryDigest(query: SearchQuery): string {
   const scope = query.scope.kind === 'tenant' ? null : [...query.scope.sessions].sort()
-  const { content } = query
   const canonical = [
     scope,
     query.scope.kind === 'tenant' ? null : (query.scope.segment ?? null),
@@ -38,11 +43,7 @@ export function queryDigest(query: SearchQuery): string {
     [...query.kinds].sort(),
     [...query.parts].sort(),
     query.modelReadable,
-    [
-      content.kind,
-      content.kind === 'literals' ? content.all : content.pattern,
-      content.caseSensitive,
-    ],
+    contentKey(query.content),
   ]
   return createHash('sha256').update(JSON.stringify(canonical)).digest('hex')
 }

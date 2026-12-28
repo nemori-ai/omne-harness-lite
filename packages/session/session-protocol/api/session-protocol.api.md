@@ -1253,6 +1253,13 @@ export declare const searchHistory: {
                 ];
             };
         };
+        readonly closest: {
+            readonly rule: {
+                readonly kind: 'boolean';
+            };
+            readonly optional: true;
+            readonly since: 35;
+        };
         readonly cursor: {
             rule: {
                 readonly kind: 'one-of';
@@ -1357,8 +1364,52 @@ export declare const searchPage: {
                                             readonly kind: 'string';
                                         };
                                     };
+                                    readonly rest: {
+                                        readonly rule: {
+                                            readonly kind: "array";
+                                            readonly item: {
+                                                readonly kind: 'object';
+                                                readonly fields: {
+                                                    readonly match: {
+                                                        rule: {
+                                                            readonly kind: 'string';
+                                                        };
+                                                    };
+                                                    readonly after: {
+                                                        rule: {
+                                                            readonly kind: 'string';
+                                                        };
+                                                    };
+                                                };
+                                            };
+                                        };
+                                        readonly optional: true;
+                                        readonly since: 35;
+                                    };
                                 };
                             };
+                        };
+                        readonly title: {
+                            readonly rule: {
+                                readonly kind: 'one-of';
+                                readonly rules: readonly [
+                                    {
+                                        readonly kind: 'string';
+                                    },
+                                    {
+                                        readonly kind: 'null';
+                                    }
+                                ];
+                            };
+                            readonly optional: true;
+                            readonly since: 35;
+                        };
+                        readonly archived: {
+                            readonly rule: {
+                                readonly kind: 'boolean';
+                            };
+                            readonly optional: true;
+                            readonly since: 35;
                         };
                     };
                 };
@@ -1381,6 +1432,16 @@ export declare const searchPage: {
             rule: {
                 readonly kind: 'boolean';
             };
+        };
+        readonly nowhere: {
+            readonly rule: {
+                readonly kind: "array";
+                readonly item: {
+                    readonly kind: 'string';
+                };
+            };
+            readonly optional: true;
+            readonly since: 35;
         };
         readonly unplaced: {
             readonly rule: {
@@ -2481,6 +2542,7 @@ export declare const sessionProtocol: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly complete: boolean;
                     readonly hits: readonly {
+                        readonly archived?: boolean;
                         readonly at: import("@omne-harness/utc-instant").Instant | null;
                         readonly kind: "message.assistant" | "message.compaction" | "message.system_reminder" | "message.tool" | "message.tool_internal" | "message.user";
                         readonly part?: "call" | "thinking" | "words";
@@ -2491,7 +2553,12 @@ export declare const sessionProtocol: {
                             readonly after: string;
                             readonly before: string;
                             readonly match: string;
+                            readonly rest?: readonly {
+                                readonly after: string;
+                                readonly match: string;
+                            }[];
                         };
+                        readonly title?: string | null;
                     }[];
                     readonly incomplete: {
                         readonly behind: number;
@@ -2502,6 +2569,7 @@ export declare const sessionProtocol: {
                         readonly reason: "budget" | "rebuilding" | "tail-budget";
                     } | null;
                     readonly next: string | null;
+                    readonly nowhere?: readonly string[];
                     readonly unplaced?: number;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
@@ -2518,6 +2586,7 @@ export declare const sessionProtocol: {
             readonly limit: "small";
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly archived?: "all" | "archived" | "unarchived";
+                readonly closest?: boolean;
                 readonly content: {
                     readonly all: readonly string[];
                     readonly caseSensitive: boolean;

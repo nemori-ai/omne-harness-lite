@@ -89,14 +89,11 @@ export class TextWindow {
       this.head += bytes <= this.remainingHead ? text : prefix(text, this.remainingHead)
       this.remainingHead = Math.max(0, this.remainingHead - bytes)
     }
-    if (this.tailBytes + bytes <= this.maximum) {
-      this.tail += text
-      this.tailBytes += bytes
-    } else {
-      this.tail =
-        bytes >= this.maximum
-          ? suffix(text, this.maximum)
-          : suffix(this.tail, this.maximum - bytes) + text
+    this.tail += text
+    this.tailBytes += bytes
+    // Cut only once it is twice as long as needed: small pieces do not each read the whole of it.
+    if (this.tailBytes > 2 * this.maximum) {
+      this.tail = suffix(this.tail, this.maximum)
       this.tailBytes = utf8Length(this.tail)
     }
   }
@@ -112,9 +109,9 @@ export class TextWindow {
     return truncateText(this.head, this.tail, this.total, maximum)
   }
 }
-export function identityText(value: FileIdentity): string {
-  return `version=${JSON.stringify(value.version)} object=${JSON.stringify(value.object)} handle=${JSON.stringify(value.handle)}`
-}
+/** Of what tells a file apart, the version is all a call can be given back: a receipt says no other. */
+export const versionText = ({ version }: Pick<FileIdentity, 'version'>): string =>
+  `version=${JSON.stringify(version)}`
 export const setAsideNote = (id: string, file: string) =>
   `\nset_aside=${JSON.stringify(id)} another program wrote to ${file} during the change; what it wrote is not in the file but was set aside. Tell the person, and read the file again before the next change.`
 export const caughtAsideNote = (id: string) =>
@@ -137,7 +134,7 @@ export type Undone =
   | FileUnsettled
 
 export function confirmation<T>(result: Done<T>, render: (value: T) => string): string {
-  return `done request=${JSON.stringify(result.requestId)}\n${render(result.value)}`
+  return `done\n${render(result.value)}`
 }
 function lines(text: string, marker: string): string {
   if (text.length === 0) return ''
