@@ -46,6 +46,8 @@ if (!('ok' in parsedOutcome)) {
 }
 const parsedGraph = parsedOutcome.ok
 const asks = evaluateLoopExpression(rawGraph.nodes.open.asks, {}).ok
+/** How long giving a batch to the session takes: each batch is given before it is weighed. */
+const RELAY_MS = Number(process.env.RELAY_MS ?? 0)
 const BUDGET = { transitions: 100_000 }
 const ACCOUNTING = { place: 'live.replay.invalid', costUnit: 'USD' }
 
@@ -118,7 +120,7 @@ function product(run, hasCompanion) {
         source: fact.event.t === 'transcript' ? 'session.live-trace' : 'session.live-call',
         text: '',
         media: [],
-        live: { call: 'c-1', event: fact.event },
+        live: { call: 'c-1', seq: index, event: fact.event },
       },
     }))
 
@@ -143,14 +145,13 @@ function product(run, hasCompanion) {
     if (call.ask.kind !== 'node') throw new Error('unexpected withdrawal in LIVE_LOOP')
     const kind = call.ask.entry
     let reply
-    if (kind === 'runtime_context') {
-      reply = ['read', { values: { 'session.loop-selection': { previous: 'default' } } }]
-    } else if (kind === 'extend') {
+    if (kind === 'extend') {
       reply = ['passed', { object: call.ask.request.object ?? null }]
     } else if (kind === 'live_open') {
       reply = ['opened', { call: 'c-1' }]
-    } else if (kind === 'agent') {
-      reply = ['backgrounded', { backgrounded: { session: 's-1' } }]
+    } else if (kind === 'live_relay') {
+      clock += RELAY_MS
+      reply = ['given', {}]
     } else if (kind === 'take') {
       const waitSources = call.ask.request.wait
       if (!openedLeg) {
@@ -235,8 +236,6 @@ function product(run, hasCompanion) {
       reply = ['result', {}]
     } else if (kind === 'live_say') {
       reply = ['taken', {}]
-    } else if (kind === 'select_loop') {
-      reply = ['selected', {}]
     } else if (kind === 'finish' || kind === 'fail') {
       return null
     } else {
@@ -263,6 +262,8 @@ const utteranceAt = (says, t) => {
   return found
 }
 let same = 0
+let sameOutcome = 0
+const later = []
 let exact1ms = 0
 const differ = []
 let calls = 0
@@ -296,6 +297,8 @@ for (const name of names)
         real.serializedSplit &&
         real.t >= sim.t &&
         real.t - sim.t < 2 * WARM_DECIDE_RTT_MS)
+    if (simOn === realOn) sameOutcome += 1
+    if (sim !== null && real !== null && simOn === realOn) later.push(real.t - sim.t)
     if (within1ms) exact1ms += 1
     if (withinSingleFlight) same += 1
     else
@@ -313,5 +316,11 @@ console.log(
 console.log(
   `product and simulator agree on ${same}/${calls} calls (${exact1ms}/${calls} within 1 ms; ${same - exact1ms} single-flight decide batch splits < ${2 * WARM_DECIDE_RTT_MS} ms)`,
 )
+later.sort((a, b) => a - b)
+const at = share => Math.round(later[Math.floor(later.length * share)] ?? 0)
+if (RELAY_MS > 0)
+  console.log(
+    `with ${RELAY_MS} ms to give each batch: the same outcome on ${sameOutcome}/${calls} calls, hung up later by p50 ${at(0.5)} ms, p90 ${at(0.9)} ms`,
+  )
 for (const d of differ.slice(0, 12)) console.log('  differs', JSON.stringify(d))
-if (same !== calls) process.exitCode = 1
+if ((RELAY_MS > 0 ? sameOutcome : same) !== calls) process.exitCode = 1

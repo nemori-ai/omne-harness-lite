@@ -270,6 +270,7 @@
 - `LoopJournalOpen` · `loop-journal.d.ts`
 - `LoopKinds` · `loop-fit.d.ts`
 - `LoopLack` · `loop-fit.d.ts`
+- `LoopLiveLine` · `loop-line.d.ts`
 - `LoopLiveModel` · `loop-ports.d.ts`
 - `LoopLiveTarget` · `loop-record-shape.d.ts`
 - `LoopMapNode` · `loop-graph.d.ts`
@@ -287,6 +288,7 @@
 - `LoopNodeUse` · `loop-catalog.d.ts`
 - `LoopNodeVariant` · `loop-catalog.d.ts`
 - `LoopObligation` · `loop-record-shape.d.ts`
+- `LoopOpenings` · `loop-line.d.ts`
 - `LoopOutcome` · `loop-outcome.d.ts`
 - `LoopPersonVariant` · `loop-catalog.d.ts`
 - `LoopPointAllow` · `loop-definition.d.ts`
@@ -308,6 +310,7 @@
 - `LoopRecordView` · `loop-record-shape.d.ts`
 - `LoopRegion` · `loop-graph.d.ts`
 - `LoopRegionStanding` · `loop-standing.d.ts`
+- `LoopRelayed` · `loop-line.d.ts`
 - `LoopReturnNode` · `loop-graph.d.ts`
 - `LoopRoute` · `loop-graph.d.ts`
 - `LoopSelection` · `loop-ports.d.ts`
@@ -2328,6 +2331,7 @@ export type * from './request.ts';
 export { OPENING_INSTRUCTIONS_JOINT, openingInstructions } from './request.ts';
 export type * from './loop-named.ts';
 export { loopNamedCallOf } from './loop-named.ts';
+export type * from './loop-line.ts';
 export type * from './loop-ports.ts';
 export type * from './loop-act.ts';
 export type * from './loop-record-rules.ts';
@@ -2525,6 +2529,7 @@ export type InputProvenance = Readonly<{
     live?: LoopData;
     said?: LoopData;
     asks?: 'compaction';
+    rides?: true;
 }>;
 export type SourceReachAnswer = 'unreachable' | 'waiting';
 export interface AgentJournalReading<P> {
@@ -2739,6 +2744,7 @@ export declare const LOOP_NODE_SUMMARIES: {
     readonly live_open: 'Opens a live call with the live model in model and gives it instructions. Without model, it takes the live model the person can choose now, the first by name when there are several. With conversation true, the call opens on the conversation of the session so far: the instructions of the Agent definition come before instructions, and the words said so far are the history of the call. Give history or conversation, not both. media is a handshake reference: with it, the voice goes straight between a device and the model. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call. asks lists questions about what one side just said, each with name, about (caller or model), instructions and from, the line between 0 and 1: when the answer to the last part of a sentence of that side is at least from, an event of kind answer comes with the name and the probability.';
     readonly live_say: 'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).';
     readonly live_end: 'Asks the open live call in call to end. Its end comes back as the last input of that call. When a loop reaches its end with a call still open, the run asks the call to end and waits.';
+    readonly live_relay: 'Gives what came out of the open live call in call to the session that the call was opened for. heard is a list of the live values of inputs from session.live-call and session.live-trace, given one by one in order; with wake true, the words of the person among them wake that session. errand is work that the call hands over: {id, text, media, seq}, where id names it in this call, and text, media and seq may be null. heard goes before errand. What was given before is not taken twice. answer.refused says why that session takes nothing any more.';
     readonly agent: 'Gives instruction to an agent. mode delegate (the default) hands it to the Agent definition in agent; mode spawn starts a new agent, from agent when given. loop, model, effort, expectation and shape are passed on when given; model is the name of a chat model and effort is low, medium, high or xhigh. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool. A live loop cannot dispatch to a live loop: the node leaves by blocked.';
     readonly select_loop: 'Selects the loop in loop for the next runs of this session, or clears the selection when loop is null: a call of Loops use or clear. The run under way keeps its loop. answer.data has outcome, loop and detail. unavailable: nothing changed. unknown: the change may have been sent; the node can run again, as the same selection changes nothing twice.';
     readonly workflow: 'Runs the published workflow definition in name on input. answer has ok, text and data of its outcome, and withdrawn when it was interrupted. With detach true, it runs in the background like a detached tool.';
@@ -3118,6 +3124,23 @@ export declare const LOOP_DEFINITION_CATALOG: {
         readonly variants: readonly [
         ];
     };
+    readonly live_relay: {
+        readonly where: 'anywhere';
+        readonly fields: {
+            readonly call: LoopFieldRule;
+            readonly heard: LoopFieldRule;
+            readonly wake: LoopFieldRule;
+            readonly errand: LoopFieldRule;
+        };
+        readonly outcomes: readonly [
+            "given",
+            "refused"
+        ];
+        readonly uses: readonly [
+        ];
+        readonly variants: readonly [
+        ];
+    };
     readonly agent: {
         readonly where: 'anywhere';
         readonly fields: {
@@ -3255,12 +3278,6 @@ export declare const LOOP_GRAPH_LIMITS: JsonLimits;
 export declare function parseLoopGraph(raw: unknown, catalog: LoopNodeCatalog): Outcome<LoopGraph, readonly LoopGraphProblem[]>;
 ```
 
-## 声明文件 `loop-chunks.d.ts`
-
-```ts
-export declare function chunks(text: string, limit: number): string[];
-```
-
 ## 声明文件 `loop-definition.d.ts`
 
 ```ts
@@ -3387,9 +3404,11 @@ export declare function loopNeeds(graph: LoopGraph, catalog: LoopNodeCatalog): L
 export declare function loopFit(loop: string, needs: LoopNeeds, standing: LoopStanding): LoopFit;
 export declare function loopGraphDispatches(graph: LoopRegion): boolean;
 export declare function loopGraphNeeds(graph: LoopData, catalog: LoopNodeCatalog): LoopNeeds;
-export type LoopAsks = Pick<LoopNeeds, 'definitions' | 'modelKinds' | 'workflows'>;
-export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds' | 'workflows'>;
-export declare const withLoopFacts: (standing: LoopStanding, facts: LoopFacts) => LoopStanding;
+export type LoopAsks = LoopNeeds;
+export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds' | 'workflows'> & Readonly<{
+    found: readonly string[];
+}>;
+export declare const withLoopFacts: (standing: LoopStanding, { found, ...facts }: LoopFacts) => LoopStanding;
 export declare function definitionLoopStanding(definition: Pick<AgentDefinition, 'references' | 'defaultLoop' | 'allowedLoops'>): LoopStanding;
 export declare function loopLackText(lack: LoopLack): string;
 ```
@@ -3555,6 +3574,46 @@ export interface AgentLoopJournal<P> {
 }
 ```
 
+## 声明文件 `loop-line.d.ts`
+
+```ts
+import type { ContentReference } from '@omne-harness/content-block';
+import type { InputBatch, Reply } from './evaluation.ts';
+import type { Access, ActionId, AgentExecutionId, Authority, ConsumerRef } from './identity.ts';
+import type { LoopData } from './loop-record.ts';
+import type { Opening, OpeningRecipient } from './request.ts';
+export type LoopRelayed = Readonly<{
+    kind: 'heard';
+    said: LoopData;
+    wake: boolean;
+}> | Readonly<{
+    kind: 'errand';
+    id: string;
+    text: string | null;
+    media: readonly ContentReference[];
+    seq: number | null;
+}>;
+export interface LoopLiveLine<P> {
+    give(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+        call: string;
+        item: LoopRelayed;
+    }>): Reply<'taken' | Readonly<{
+        refused: string;
+    }>>;
+}
+export interface LoopOpenings<P> {
+    prepare(input: Access<P> & Readonly<{
+        advance: Authority;
+        action: ActionId;
+        position: ConsumerRef;
+        inputs: InputBatch;
+        recipient: OpeningRecipient;
+        instructions: string;
+    }>): Reply<Opening>;
+}
+```
+
 ## 声明文件 `loop-live.d.ts`
 
 ```ts
@@ -3660,12 +3719,11 @@ export declare function loopBodyContract(): SyncBodyContract;
 
 ```ts
 import type { Reply } from './evaluation.ts';
-import type { Access, AgentExecutionId, AgentOperationId, DurableEvidence } from './identity.ts';
+import type { Access, ActionId, AgentExecutionId, AgentOperationId, DurableEvidence } from './identity.ts';
 import type { LoopDefinition } from './loop-definition.ts';
 import type { LoopAsks, LoopFacts } from './loop-fit.ts';
 import type { LoopNamedCall } from './loop-named.ts';
 import type { LoopData } from './loop-record.ts';
-import type { ActionId } from './identity.ts';
 import type { OpeningRecipient } from './request.ts';
 import type { FixedModelRequest, ModelModality, ResultPart, Termination } from '@omne-harness/model-contract';
 import type { ToolCallId } from '@omne-harness/tool-contract';
@@ -3893,7 +3951,7 @@ export type LoopReadTarget = Readonly<{
 }>;
 export type LoopLiveTarget = Readonly<{
     kind: 'live';
-    act: 'say' | 'end';
+    act: 'say' | 'end' | 'relay';
     action: ActionId;
 }>;
 export type LoopAtOnceTarget = LoopReadTarget | LoopLiveTarget;
@@ -5279,7 +5337,7 @@ export type OpeningCoverage = Readonly<{
         delivered: number;
         tokens: number;
     }>;
-    measurement: 'estimate';
+    measurement: 'counted';
     instructions: Readonly<{
         tokens: number;
         cut: number;
@@ -5291,6 +5349,7 @@ export type Opening = Readonly<{
     kind: 'ready';
     instructions: string;
     history: readonly OpeningTurn[];
+    shorter: readonly number[];
     coverage: OpeningCoverage;
 }> | Readonly<{
     kind: 'unavailable';

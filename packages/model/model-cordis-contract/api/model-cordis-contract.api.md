@@ -270,6 +270,7 @@ export declare abstract class ModelLivePreparationService<P> extends Service imp
     static readonly provide = "modelLivePreparation";
     constructor(ctx: CordisContext);
     abstract readonly prepare: ModelLivePreparation<P>['prepare'];
+    abstract readonly measure: ModelLivePreparation<P>['measure'];
 }
 export declare const modelLivePreparationKey = "modelLivePreparation";
 export declare abstract class ModelGenerationPreparationService<P> extends Service implements ModelGenerationPreparation<P> {
