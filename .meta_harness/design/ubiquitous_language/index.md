@@ -572,11 +572,11 @@
 | [UL-mention-source](terms/interaction-and-dispatch.md#ul-mention-source--点名来源--mention-source) | 点名来源 | Mention Source | 登记一种点得到的对象的角色：按片段搜、受理时核、写成给模型的一小段 |
 | [UL-shell-action](terms/interaction-and-dispatch.md#ul-shell-action--外壳动作--shell-action) | 外壳动作 | Shell Action | 客户端动作表里按名字登记的一件事；键、面板、按钮只引用名字；裸写「动作」不作术语 |
 | [UL-key-binding](terms/interaction-and-dispatch.md#ul-key-binding--键位绑定--key-binding) | 键位绑定 | Key Binding | 「哪一层、哪个键、哪个外壳动作」；缺省随应用，改动跟账号 |
-| [UL-live-call](terms/interaction-and-dispatch.md#ul-live-call--通话--live-call) | 通话 | Live Call | 人和一个会话的 agent 用声音实时说话的一段，由一次 `live` 类型的模型调用承载，发生在会话把环换成通话的环的那一轮里；**不是另一个会话** |
+| [UL-live-call](terms/interaction-and-dispatch.md#ul-live-call--通话--live-call) | 通话 | Live Call | 人和一个会话的 agent 用声音实时说话的一段，由一次 `live` 类型的模型调用承载，由这个会话的通话前台发起；**不是另一个会话** |
 | [UL-call-leg](terms/interaction-and-dispatch.md#ul-call-leg--接听--call-leg) | 接听 | Call Leg | 一台设备对一通通话的一次接入；只在运行期存在；它没了设备就收线，**通话的结局不由它定** |
-| [UL-live-delegation](terms/interaction-and-dispatch.md#ul-live-delegation--通话委托--live-delegation) | 通话委托 | Live Delegation | 通话中 `live` 类型的模型把一件它凭手里的上下文答不了或办不了的事交出来的一次交出，带编号，由前台交给通话后台会话；**不是派发的 `delegate` 模式** |
-| [UL-live-back-session](terms/interaction-and-dispatch.md#ul-live-back-session--通话后台会话--live-back-session) | 通话后台会话 | Live Back Session | 一通通话里办事的那个子会话：换成通话时分叉派出，沿用之前的定义、环、模型与推理强度，整通只有一个，挂断后留着 |
-| [UL-live-intake-source](terms/interaction-and-dispatch.md#ul-live-intake-source--通话输入来源--live-intake-source) | 通话输入来源 | Live Intake Source | 往一通开着的通话里添内容的一项登记，每条有给前台的文字与零到几份给后台的原件，原件跟着人的下一次交出走；例：共享屏幕 |
+| [UL-live-delegation](terms/interaction-and-dispatch.md#ul-live-delegation--通话委托--live-delegation) | 通话委托 | Live Delegation | 通话中 `live` 类型的模型把一件它凭手里的上下文答不了或办不了的事交出来的一次交出，带编号，由通话前台转给所接的会话；**不是派发的 `delegate` 模式** |
+| [UL-live-front](terms/interaction-and-dispatch.md#ul-live-front--通话前台--live-front) | 通话前台 | Live Front | 一通通话里替人和一个会话传话的子会话：只听、说、转交，没有工具，一通一个，收场就归档；**办事的是所接的那个会话** |
+| [UL-live-intake-source](terms/interaction-and-dispatch.md#ul-live-intake-source--通话输入来源--live-intake-source) | 通话输入来源 | Live Intake Source | 往一通开着的通话里添内容的一项登记，每条有给通话用的模型的文字与零到几份给会话的 agent 的原件，原件跟着下一件委托走；例：共享屏幕 |
 | [UL-speech-span](terms/interaction-and-dispatch.md#ul-speech-span--说话段--speech-span) | 说话段 | Speech Span | 一通通话里设备听到一方在说的一段，起止取设备自己的钟；没有字 |
 | [UL-page-handoff](terms/interaction-and-dispatch.md#ul-page-handoff--页面交接--page-handoff) | 页面交接 | Page Handoff | 把一个浏览器标签交给人操作再收回，是标签归属的两次翻转；**裸写「交接」不指它** |
 | [UL-take-over](terms/interaction-and-dispatch.md#ul-take-over--接管--take-over) | 接管 | Take Over | 人按专门的按钮把一个浏览器标签或一个应用窗口拿到自己手里，在画面里操作；**在画面上点或滚不算** |
@@ -664,7 +664,7 @@
 
 | [UL-model-adaptation-binding](terms/capabilities-and-composition.md#ul-model-adaptation-binding--模型适配绑定--model-adaptation-binding) | 模型适配绑定 | Model Adaptation Binding | 调用所持有的精确适配版本与配置属性，更新不改变旧绑定 |
 | [UL-model-prefix-cache-policy](terms/capabilities-and-composition.md#ul-model-prefix-cache-policy--模型前缀缓存策略--model-prefix-cache-policy) | 模型前缀缓存策略 | Model Prefix Cache Policy | 绑定内的缓存配置属性，不代表真实缓存命中 |
-| [UL-live-call-opening-view](terms/record-and-context.md#ul-live-call-opening-view--通话开场视图--live-call-opening-view) | 通话开场视图 | Live Call Opening View | 接通一通通话时为 `live` 类型的模型准备的那一份上下文：定义的指令加模型可读的历史，只含文字、不超型号上限，装不下时是摘要加最近一段，接通时固定；**不是那个模型自己的上下文** |
+| [UL-live-call-opening-view](terms/record-and-context.md#ul-live-call-opening-view--通话开场视图--live-call-opening-view) | 通话开场视图 | Live Call Opening View | 接通一通通话时为 `live` 类型的模型准备的那一份上下文：定义的指令加模型可读的历史，只含文字、不超型号上限，装不下时是一段系统算出的短交接加最近的原话，接通时固定；**不是那个模型自己的上下文** |
 
 返回[统一语言入口](README.md)
 
