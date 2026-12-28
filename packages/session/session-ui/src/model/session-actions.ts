@@ -42,6 +42,10 @@ const SIDE_PANEL = 'button.omne-session-figure[aria-controls]'
 const partAt = (part: Readonly<{ name: string }>): string => `[${PART_ATTRIBUTE}="${part.name}"]`
 const at = (layer: ActionKey['layer'], chord: string): readonly ActionKey[] => [{ chord, layer }]
 
+const leaveFocusToTheNext = (): void => {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+}
+
 const nothingToStop = (run: Run | undefined): string =>
   run?.kind === 'unseen' ? '还不知道有没有在做的一轮' : '没有在做的一轮'
 
@@ -247,8 +251,7 @@ function moves(deps: SessionActionDeps): readonly ActionItem[] {
       keys: at('global', 'Mod+N'),
       run: () => {
         deps.show(deps.pages.conversation)
-        // The new composer takes the focus only where nobody has moved it since: where it stood until now is no such place.
-        if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+        leaveFocusToTheNext()
         const button = partAt(sessionListNew)
         if (controlAt(button) !== undefined) return pressed(button)()
         const driver = deps.driver()
