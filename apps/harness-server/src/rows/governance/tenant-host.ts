@@ -37,6 +37,9 @@ type Entry = {
   opening?: Promise<Opened | undefined>
   spent?: { retryAt: number }
 }
+/** Every close writes to the one store: the time a runtime may take to close is its own, not spent waiting behind the other tenants. */
+const CLOSED_AT_ONCE = 8
+
 const unavailable = () => ({ kind: 'unavailable' as const, diagnostic: 'tenant-governance-route' })
 
 export class TenantGovernanceHost {
@@ -243,19 +246,21 @@ export class TenantGovernanceHost {
   }
 
   private async drain(): Promise<StopResult> {
-    const entries = await Promise.all(this.entries.values())
-    const results = await Promise.all(
-      entries.map(async entry => {
-        const runtime = await entry?.opening
-        return runtime && 'close' in runtime ? runtime.close() : { kind: 'closed' as const }
-      }),
-    )
-    const pending = results.filter(result => result.kind !== 'closed').length
-    return pending === 0
+    const line = [...this.entries.values()].values()
+    const stands: string[] = []
+    const work = async (): Promise<void> => {
+      for (const pending of line) {
+        const runtime = await (await pending)?.opening
+        const result = runtime && 'close' in runtime ? await runtime.close() : undefined
+        if (result?.kind === 'pending') stands.push(result.phase)
+      }
+    }
+    await Promise.all(Array.from({ length: CLOSED_AT_ONCE }, work))
+    return stands.length === 0
       ? { kind: 'settled' }
       : {
           kind: 'incomplete',
-          detail: `${pending} governance runtime(s) retain closing responsibility`,
+          detail: `${stands.length} governance runtime(s) retain closing responsibility: ${[...new Set(stands)].join(', ')}`,
         }
   }
 
