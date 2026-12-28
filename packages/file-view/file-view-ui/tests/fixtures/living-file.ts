@@ -105,6 +105,20 @@ export class LivingFile {
   /** Someone else writes the file, and nobody is told: the next save finds out. */
   readonly writeUnheard = (content: FileContent): Promise<void> => this.#put(content)
 
+  /** Someone else changes what stands there at that moment; `by` null: nobody is told. */
+  async edit(change: (text: FileContent) => string, by: string | null): Promise<void> {
+    for (;;) {
+      const before = this.#content
+      const content = change(before)
+      const bytes = bytesOf(content)
+      const stands = { bytes: bytes.byteLength, version: await digestOf(bytes) }
+      if (this.#content !== before) continue
+      this.#stand(content, stands)
+      this.#facts = { ...this.#facts, ...stands }
+      return by === null ? undefined : this.tell(by)
+    }
+  }
+
   /** Someone else writes the file, and the source itself has not noticed yet. */
   readonly writeUnnoticed = (content: FileContent): Promise<void> => this.#place(content)
 
@@ -153,10 +167,13 @@ export class LivingFile {
 
   async #place(content: FileContent): Promise<void> {
     const bytes = bytesOf(content)
-    const version = await digestOf(bytes)
+    this.#stand(content, { bytes: bytes.byteLength, version: await digestOf(bytes) })
+  }
+
+  #stand(content: FileContent, stands: Pick<SourceFacts, 'bytes' | 'version'>): void {
     this.#content = content
     this.#isGone = false
-    this.#stands = { bytes: bytes.byteLength, version }
+    this.#stands = stands
   }
 
   async #put(content: FileContent): Promise<void> {
@@ -199,6 +216,8 @@ export class LivingFile {
   }
 
   async #take(request: SaveRequest, how: LivingFile['next']): Promise<SettledSave> {
+    const bytes = bytesOf(request.content)
+    const stands = { bytes: bytes.byteLength, version: await digestOf(bytes) }
     if (this.#given.has(request.id)) throw new Error('a save came after it was given up')
     this.saves.push(request)
     if (how === 'refused') return { kind: 'refused', reason: '磁盘满了' }
@@ -215,12 +234,12 @@ export class LivingFile {
     const { left } = this
     this.left = null
     if (left !== null) this.#aside.set(leftover, left)
-    await this.#put(request.content)
-    const { version } = this.#facts
+    this.#stand(request.content, stands)
+    this.#facts = { ...this.#facts, ...stands }
     this.tell('你')
     return {
       kind: 'saved',
-      version,
+      version: stands.version,
       ...(how === 'raced' && { aside: { id: aside } }),
       ...(left !== null && { leftover: { id: leftover } }),
     }

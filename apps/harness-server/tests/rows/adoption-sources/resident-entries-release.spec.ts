@@ -42,6 +42,7 @@ const MANIFEST = JSON.stringify({
   name: PLUGIN,
   summary: 'Looks topics up in the notes of a session.',
   server: {
+    needs: ['storage'],
     members: [
       {
         point: 'governance.permission-declarations',
@@ -168,7 +169,7 @@ it(
         const call = command(TOOL, 'run', { topic: 'lighting' }, 'test call')
         const sent = await tree.cli(['send-input', '--session', session, '--text', plan([call])])
         expect(sent.status, sent.stderr).toBe(0)
-        // The plugin's invoke gate asks by default: the card names the direct call of the entry.
+        // The invoke gate of a plugin that asks for a port that writes asks by default: the card names the direct call of the entry.
         const card = await pendingCard(tree, session, 'the direct call of the resident entry')
         expect(JSON.stringify(card.question)).toContain(TOOL)
         await answerCard(tree, card, ['--option', 'allow-once'], 'reply-one')
