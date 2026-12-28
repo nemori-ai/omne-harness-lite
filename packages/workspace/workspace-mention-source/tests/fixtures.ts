@@ -181,6 +181,7 @@ export function world(
     canAttach: async () => true,
     addressOf: async () => null,
     mayRead: async () => true,
+    now: () => 7,
     withinMs: async () => 1_000,
   }
 }

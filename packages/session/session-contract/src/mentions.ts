@@ -2,6 +2,7 @@ import { MENTIONS_LAYER, ON_SCREEN_LAYER, type Message } from '@omne-harness/mes
 import { ABORTED, unlessAborted } from '@omne-harness/time-source'
 import type { SessionAccess } from './identity.ts'
 import { digestOf } from './operations.ts'
+import type { InInstance } from './touched-files.ts'
 
 export const MENTION_LIMITS = Object.freeze({
   most: 64,
@@ -28,10 +29,13 @@ export type Mention = Readonly<{
   quote?: Readonly<{ text: string; isDrafted: boolean }>
 }>
 
-export type HeldMention = Omit<Mention, 'quote' | 'isDrafted'>
+/** `showed`: what of a file stood in the words is as if the agent had read it then, at the version the mention has. */
+export type HeldMention = Omit<Mention, 'quote' | 'isDrafted'> &
+  Readonly<{ showed?: MentionedFile }>
+export type MentionedFile = InInstance & Readonly<{ path: string; atMs: number }>
 
 export type MentionCheck =
-  | Readonly<{ kind: 'here'; version: string | null; says: string }>
+  | Readonly<{ kind: 'here'; version: string | null; says: string; file?: MentionedFile }>
   /** Gone, never there and out of reach are one answer: which of them is not told. */
   | Readonly<{ kind: 'gone'; movedTo?: string }>
   | Readonly<{ kind: 'no-source' }>
@@ -200,9 +204,13 @@ export async function settleMentions(
   const seen: string[] = []
   for (const [at, { index, mention }] of asked.entries()) {
     const found = checked[at]!
-    const { quote: _quote, isDrafted, ...rest } = mention
+    const { quote, isDrafted, ...rest } = mention
     if (found.kind === 'here') {
-      held.push({ ...rest, version: found.version })
+      const showed =
+        mention.by !== 'person' || quote === undefined || found.version === null || !found.file
+          ? {}
+          : { showed: found.file }
+      held.push({ ...rest, version: found.version, ...showed })
       if (mention.by === 'interface') seen.push(lineOf('在看', found.says, isDrafted))
       else lines.push(lineOf(quotedName(mention.shown), found.says, isDrafted))
       if (mention.by === 'person') quotes.push(...quotesOf(mention))

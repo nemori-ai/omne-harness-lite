@@ -1,6 +1,7 @@
 import fc from 'fast-check'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
+  shownFilesAfter,
   TOUCHED_FILES,
   touchedFilesAfter,
   type FileTouch,
@@ -159,4 +160,35 @@ it('forgets the ones touched first past the most it keeps, and does not take the
   const kept = after(many, [seen(0, 'old', 'v')])
   expect(kept).toHaveLength(TOUCHED_FILES)
   expect(kept[0]?.path).toBe('2')
+})
+
+describe('a file of which a person showed a part', () => {
+  const shown = (atMs: number, path: string, version: string | null) => ({
+    ...place,
+    path,
+    atMs,
+    version,
+  })
+
+  it('counts as read then, at the version it had, where it was not read before', () => {
+    const files = after([seen(1, 'a', 'v1')])
+    expect(shownFilesAfter(files, [shown(5, 'b', 'v3')])).toEqual([
+      known(1, 'a', 'v1'),
+      { ...known(5, 'b', 'v3'), stamp: null },
+    ])
+  })
+
+  it('stays what was read of it before: what others changed since then is still to be told', () => {
+    const files = after([seen(1, 'a', 'v1')])
+    expect(shownFilesAfter(files, [shown(5, 'a', 'v2')])).toEqual(files)
+  })
+
+  it('counts as nothing where its version is not known, or it was taken away since', () => {
+    expect(shownFilesAfter([], [shown(5, 'a', null)])).toEqual([])
+    const files = after([gone(6, 'a')])
+    expect(shownFilesAfter(files, [shown(5, 'a', 'v1')])).toEqual(files)
+    expect(shownFilesAfter(files, [shown(7, 'a', 'v1')])).toMatchObject([
+      { path: 'a', kind: 'seen', version: 'v1' },
+    ])
+  })
 })

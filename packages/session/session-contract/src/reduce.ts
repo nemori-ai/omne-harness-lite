@@ -1,6 +1,8 @@
 import { beginAdoption } from './segment.ts'
 import { compactionInputId } from './compaction-input.ts'
 import { spokenTitle } from './title.ts'
+import type { HeldMention } from './mentions.ts'
+import { shownFilesAfter } from './touched-files.ts'
 import { applyTodo } from './reduce-todos.ts'
 import { judgeMessage, type Message } from '@omne-harness/message'
 import { projectWorkEntries, requiredWorkEntries, unsettled } from './work-entry-state.ts'
@@ -147,10 +149,20 @@ function applyMessage(
     delete draft.compactionRequest
   }
   trackCalls(draft, entry.message)
-  if (entry.kind === 'message.user') trackSpokenTitle(draft, entry.message)
+  if (entry.kind === 'message.user') {
+    trackSpokenTitle(draft, entry.message)
+    trackShownFiles(draft, entry.mentions ?? [])
+  }
   if (entry.kind === 'message.assistant' && draft.run.kind === 'active') delete draft.unanswered
   trackDeliveredTail(draft, entry)
   return entry.participation === null ? null : applyParticipation(draft, entry.participation)
+}
+
+function trackShownFiles(draft: Draft, mentions: readonly HeldMention[]): void {
+  const shown = mentions.flatMap(({ version, showed }) =>
+    showed === undefined ? [] : [{ ...showed, version }],
+  )
+  if (shown.length > 0) draft.touchedFiles = shownFilesAfter(draft.touchedFiles ?? [], shown)
 }
 
 function trackSpokenTitle(draft: Draft, message: Message): void {

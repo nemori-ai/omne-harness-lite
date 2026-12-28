@@ -151,6 +151,7 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
     const access = { principal, tenant }
     const at = { workspace: parsed.value, instance: instance as InstanceId, path }
     const reach = await reachFor(given)
+    const atMs = ports.now()
     if (reach === null) return UNREAD
     if (reach.asksFirst && mention.by === 'interface') return GONE
     const looked = await reach.files.look(access, at)
@@ -172,7 +173,9 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
     if (file.kind === 'link') return here(null, { ...UNSURE, noted: LINK })
     if (file.kind === 'directory') return here(null, { noted: DIRECTORY })
     const now = await versionNow(reach, { ...access, signal }, at, file, lines !== undefined)
-    return now.kind === 'read' ? comparedTo(mention, now.value) : missed(now)
+    return now.kind === 'read'
+      ? { ...comparedTo(mention, now.value), file: { workspace, instance, path, atMs } }
+      : missed(now)
   }
   const opened = onceAnOpening<readonly Attachable[]>()
   return {

@@ -110,6 +110,20 @@ describe('what becomes of the words, by what each mention is found to be', () =>
     },
   )
 
+  it('a file of which a person sent words along is kept as one the agent was shown, at the version it has', async () => {
+    const file = { workspace: 'w', instance: 'i', path: 'src/cart.ts', atMs: 7 }
+    const quote = { text: 'a', isDrafted: false }
+    const showedBy = async (mention: Mention, found: Partial<typeof HERE> = {}) => {
+      const settled = await settle([mention], async () => ({ ...HERE, file, ...found }) as never)
+      return settled.kind === 'settled' ? settled.held.map(({ showed }) => showed) : settled.kind
+    }
+    expect(await showedBy(pointed({ quote }))).toEqual([file])
+    expect(await showedBy(pointed())).toEqual([undefined])
+    expect(await showedBy(seen({ quote }))).toEqual([undefined])
+    expect(await showedBy(pointed({ quote }), { version: null } as never)).toEqual([undefined])
+    expect(await showedBy(pointed({ quote }), { file: undefined } as never)).toEqual([undefined])
+  })
+
   it('a check that throws is one that could not be made', async () => {
     const check = async () => Promise.reject(new Error('down'))
     expect(await settle([seen()], check)).toEqual({ kind: 'settled', held: [], appended: [] })
