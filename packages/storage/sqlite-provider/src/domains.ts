@@ -8,7 +8,7 @@ import type {
   StorageWriterCount,
 } from '@omne-harness/sql-contract'
 import { claimWriter, releaseWriter } from './claims.ts'
-import { domainFileOf } from './domain-file.ts'
+import { domainFilesUnder } from './domain-file.ts'
 import type { ReportLatch } from './close.ts'
 import type { SqliteStorageConfig } from './config.ts'
 import type { Durability } from './durability.ts'
@@ -168,6 +168,7 @@ export class Domains {
   ) {
     this.hooks = hooks
     this.config = config
+    this.fileOf = domainFilesUnder(config.storageRoot)
     this.limit = config.maxWorkers
     this.catalog = catalog
     this.workerCode = catalog.workerCode
@@ -208,9 +209,7 @@ export class Domains {
     this.hooks.statements(domain, deltas)
   }
 
-  fileOf(domain: string): string {
-    return domainFileOf(this.config.storageRoot, domain)
-  }
+  readonly fileOf: (domain: string) => string
 
   async presenceOf(domain: string): Promise<Presence['kind']> {
     return (await presence(this.fileOf(domain))).kind
