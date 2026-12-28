@@ -22,7 +22,7 @@ This page points; it does not prescribe an order. You are at one decision at a t
 
 ## What the user brought
 
-Look before you start: search `Skills` for their field, their house style, and the kind of document; search `Tools` for services and data that they connected; look into the workspace for templates, earlier reports, and glossaries.
+Nothing announces it, so this comes first, before the plan: search `Skills` for the field and the kind of decision, such as a purchase, a diagnosis, or a due diligence; search `Tools` for the user's own records and services on the subject, which is not the same as a search for a web search tool; look into the workspace for templates, earlier reports, and glossaries. Search in the user's language and in English.
 
 - A method of their field says what counts as evidence and what must be in the result. It joins with every skill above: theirs says what a due diligence needs, `research-sources` says how to find it.
 - A source of theirs is often the only first-hand one. Use it where it bears on the question. Its content stays out of searches and outside services.

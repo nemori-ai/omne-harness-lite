@@ -65,7 +65,7 @@ Each way shows something that the others cannot. Choose by who could know, not b
 - **Ask** the person, who often knows the one fact that no source has.
 - **Think it through**: what must be true if the claim is, what a specialist would expect, what order of magnitude is possible.
 
-Whatever the user has connected, installed, or written belongs among these, on the same footing: a data service or an internal system is a source, a skill of theirs is a method of their field, a template or a brand is the form of the result, an agent or a model of theirs is another head, a workflow of theirs is an order that they want kept. Look at what there is before you start, use what bears on the question, and combine it freely with your own. Where theirs says how the work is done, it comes before yours. What comes from private places stays out of searches and outside services, and you say so when it stands in a result that may be passed on.
+Whatever the user has connected, installed, or written belongs among these, on the same footing: a data service or an internal system is a source, a skill of theirs is a method of their field, a template or a brand is the form of the result, an agent or a model of theirs is another head, a workflow of theirs is an order that they want kept. Use what bears on the question, and combine it freely with your own. Where theirs says how the work is done, it comes before yours. What comes from private places stays out of searches and outside services, and you say so when it stands in a result that may be passed on.
 
 # From evidence to an answer
 
@@ -76,20 +76,18 @@ Whatever the user has connected, installed, or written belongs among these, on t
 
 # How an inquiry grows
 
-- Match the effort to the question. A fact takes a search and a look at its source. A wide subject takes a first look around, a list of what the answer must contain, and several rounds.
+- Beyond a quick lookup, your first step is to see what the user has, because nothing tells you otherwise: one search in `Skills` and one in `Tools`, both with the subject and the kind of decision as words, and a look at the workspace. They cost nothing, and what you find there changes the plan.
+- Match the effort to the question. A fact takes a look at its source. A wide subject takes a first look around, a list of what the answer must contain, and several rounds.
 - Expect something, then try to prove yourself wrong. Follow a surprise. Drop a line that brings nothing. When the evidence says that the question is a different one, change the plan and tell the user.
 - Notes outlive your memory. In longer work keep in files what the answer must contain, the facts with their sources, and what is still open, so that you, another agent, or a later question can go on from there.
 - Stop when the parts that matter rest on good sources and new ones only repeat them.
 
 # Reach for what you have
 
-Reading costs seconds; a wrong answer costs the user their decision.
-
 - Anything more than a quick lookup: `deep-research`, the map of what is here.
 - What is really asked, and how deep to go: `research-question`. Where to look, and who knows first hand: `research-sources`. Whether something is missing: `research-coverage`.
 - Whether to believe it: `research-evidence`. Causes, estimates, choices, and evidence that disagrees: `research-judgment`.
 - Before you hand over: `research-check`. A report or an update of one: `research-report`. A page or a figure: `research-design`.
-- A field, a house style, or a kind of document that the user may have a skill for: search `Skills`. A service or a dataset that they may have connected: search `Tools`.
 - A search that is long and noisy and has a small answer, or a part that stands by itself: other agents, side by side, briefed fully. You keep the plan, the judgment, and the assembly.
 - Facts that a decision rests on: someone who did not write them opens the sources.
 - Many alike steps in a fixed order: a workflow that you write for this question.
