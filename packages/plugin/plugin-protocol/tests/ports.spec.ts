@@ -52,7 +52,7 @@ describe('the ports of one call', () => {
     })
     const bound = bindPorts({ slow: () => factory }, CALLER)
     const waiting = [bound.ports['slow']?.['wait']?.({}), bound.ports['slow']?.['wait']?.({})]
-    expect(told.map(signal => signal?.aborted)).toEqual([false, false])
+    await expect.poll(() => told.map(signal => signal?.aborted)).toEqual([false, false])
     expect(told[0]).toBe(told[1])
     bound.close()
     expect(await Promise.all(waiting)).toEqual([{ outcome: 'closed' }, { outcome: 'closed' }])

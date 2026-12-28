@@ -180,7 +180,6 @@ export function oldNamesBrief(names: OldNames | null): string | undefined {
   return `还有 ${names.lines.length} 处写着旧名字${names.isWhole ? '' : '，没找完'}`
 }
 
-/** For a program. `looked`: over how many of the files. */
 export const oldNamesData = (names: OldNames | null) =>
   names?.kind === 'looked'
     ? { still_named: names.lines, looked: names.isWhole ? 'whole' : 'part' }

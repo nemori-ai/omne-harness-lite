@@ -3,6 +3,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -25,7 +26,7 @@ afterEach(() => made.splice(0).forEach(root => rmSync(root, { recursive: true, f
 
 /** The files of a real directory; the search reads them as the one of the host does, a line at a time. */
 function world(texts: Readonly<Record<string, string>>, ends: object = { kind: 'complete' }) {
-  const root = mkdtempSync(join(tmpdir(), 'old-names-'))
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'old-names-')))
   made.push(root)
   for (const [path, text] of Object.entries(texts)) {
     mkdirSync(dirname(join(root, path)), { recursive: true })
