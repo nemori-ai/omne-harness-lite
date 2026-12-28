@@ -60,6 +60,8 @@ function served(options: {
   fixed?: string
   /** A gate nobody is asked at: allowed beforehand or not at all. */
   leave?: string
+  /** That gate as the server reads it once the person, or the organization, took it back. */
+  takenBackBy?: 'tenant' | 'organization'
 }) {
   let { enabled } = options
   let revision = 1
@@ -82,6 +84,10 @@ function served(options: {
           }),
           ...(item === options.leave && {
             choices: permissionView().choices.filter(choice => choice.value !== 'ask'),
+            ...(options.takenBackBy !== undefined &&
+              picks.get(item) === 'deny' && {
+                effective: { kind: 'prohibited', by: options.takenBackBy },
+              }),
           }),
           ...options.gates?.[item],
         })
@@ -253,6 +259,25 @@ describe('the gates of one asset allowed together', () => {
     expect(av.wanting()).toEqual([])
     expect(av.asking()).toEqual(['关口 invoke', '关口 rights'])
   })
+
+  it.each([
+    ['tenant', ['read auto'], []],
+    ['organization', [], []],
+  ] as const)(
+    'what is had by leave alone, once taken back by the %s, is given again by the one who may',
+    async (takenBackBy, written, left) => {
+      const av = served({ enabled: false, leave: 'read', takenBackBy })
+      await av.settled()
+      const [wanted] = av.wanting()
+      av.view.setEnabled('av', true)
+      av.view.allowGates('av', [wanted!.key])
+      await av.settled()
+      await av.adopt()
+      await av.settled()
+      expect(av.writes.filter(write => write.endsWith(' auto'))).toEqual(written)
+      expect(av.wanting()).toEqual(left)
+    },
+  )
 
   it('a gate that no one may set not to ask is told apart, before the enable and after it, and is never written', async () => {
     const av = served({ enabled: false, fixed: 'read' })

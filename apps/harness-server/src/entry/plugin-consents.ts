@@ -17,14 +17,14 @@ export const SESSION_CONTENT_CONSENT: PortConsent = Object.freeze({
   id: 'session-content',
   title: '看会话里的内容',
   description:
-    '允许后，{name} 看得到工具查回来的结果和你说的话，也能在 agent 每一步之后给结果配上别的样子。不允许时它看不到，别的功能照常。',
+    '允许后，{name} 看得到工具查回来的结果和你说的话，也能在 agent 每一步之后给结果配上别的样子。',
 })
 
 export const MODELS_CONSENT: PortConsent = Object.freeze({
   id: 'use-models',
   title: '用你启用的模型',
   description:
-    '允许后，{name} 可以把内容发给你启用的模型，费用算你的。不允许时它用不了模型，别的功能照常。',
+    '允许后，{name} 可以把内容发给你启用的模型，费用算你的。',
 })
 
 export type ConsentOfPort = (port: string) => PortConsent | undefined
