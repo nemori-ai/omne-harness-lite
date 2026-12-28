@@ -248,12 +248,13 @@ it('of links written from where they stand, exactly those that lead to the file 
 
 describe('where one search does not get through every file', () => {
   const hit = (path: string) => ({ path, line: { number: 1, excerpt: '[[定价规则]]' } })
-  const paged = async (pages: number) => {
+  const paged = async (pages: number, fails?: number) => {
     const { files, root } = world({ '定价规则.md': '' })
     const asked: unknown[] = []
     const search = async ({ after }: { after?: { path: string } }) => {
       asked.push(after?.path)
       const page = asked.length
+      if (page === fails) return { kind: 'unknown' }
       const end =
         page < pages
           ? { kind: 'more', after: { path: `${page}.md` }, stopped: 'entries' }
@@ -272,6 +273,11 @@ describe('where one search does not get through every file', () => {
       isWhole: true,
       lines: [{ path: '1.md' }, { path: '2.md' }, { path: '3.md' }],
     })
+  })
+
+  it('it tells what it found before a part that failed, and says that it is not all', async () => {
+    const { names } = await paged(3, 2)
+    expect(names).toMatchObject({ isWhole: false, lines: [{ path: '1.md' }] })
   })
 
   it('it stops after five parts, and says that it is not all', async () => {
