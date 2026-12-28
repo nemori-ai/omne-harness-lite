@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { OPENING_INSTRUCTIONS_JOINT, type RequestPreparation } from '@omne-harness/agent-contract'
-import { describeBoundTools } from '../src/opening.ts'
+import { describeBoundTools, NOTHING_TOLD, openingMeasureOf } from '../src/opening.ts'
 import { toolsSourceOf } from '../src/tools.ts'
-import { estimateLiveTokens, type LiveLimits } from '@omne-harness/model-contract'
+import type { LiveLimits } from '@omne-harness/model-contract'
 import {
+  COUNTED,
   createWorld,
   evidence,
   historyRow,
   owner,
+  PER_MESSAGE,
   tenantOf,
   type World,
   type WorldOptions,
@@ -61,11 +63,18 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
         { role: 'user', text: 'read it' },
         { role: 'user', text: 'thanks' },
       ],
+      shorter: [0],
       coverage: {
-        history: { epoch: expect.any(String), read: 2, dropped: 0, delivered: 2, tokens: 5 },
-        measurement: 'estimate',
+        history: {
+          epoch: expect.any(String),
+          read: 2,
+          dropped: 0,
+          delivered: 2,
+          tokens: 'read it'.length + 'thanks'.length + 2 * PER_MESSAGE,
+        },
+        measurement: 'counted',
         instructions: {
-          tokens: estimateLiveTokens(`# Role\n# Trust${OPENING_INSTRUCTIONS_JOINT}be brief`),
+          tokens: `# Role\n# Trust${OPENING_INSTRUCTIONS_JOINT}be brief`.length,
           cut: 0,
         },
         placeholders: 0,
@@ -104,7 +113,7 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
       read: 2,
       dropped: 1,
       delivered: 1,
-      tokens: 2,
+      tokens: 'thanks'.length + PER_MESSAGE,
     })
     expect(await seen()).toEqual(before)
     expect(compactions).toBe(0)
@@ -121,9 +130,9 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
     expect(system.startsWith(ready.instructions)).toBe(true)
     expect(ready.coverage.instructions.cut).toBe(system.length - ready.instructions.length)
     expect(ready.coverage.instructions.cut).toBeGreaterThan(0)
-    expect(
-      estimateLiveTokens(`${ready.instructions}${OPENING_INSTRUCTIONS_JOINT}${own}`),
-    ).toBeLessThanOrEqual(60)
+    expect(`${ready.instructions}${OPENING_INSTRUCTIONS_JOINT}${own}`.length).toBeLessThanOrEqual(
+      60,
+    )
   })
 
   it('answers unavailable when the history or the definition cannot be read, not an empty opening', async () => {
@@ -142,6 +151,52 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
     expect(undefined_).toEqual({
       ok: { kind: 'unavailable', reason: 'input-source: gone' },
     })
+  })
+
+  it('asks the live model it opens for how it counts, and makes no opening while that cannot be said', async () => {
+    const asked: unknown[] = []
+    const live = (answer: 'counts' | 'away') =>
+      world({
+        opening: {
+          measure: openingMeasureOf<string>(() => ({
+            async measure({ model, texts }) {
+              asked.push(model)
+              return answer === 'counts'
+                ? { ok: { tokens: texts.map(() => 1), perMessage: 0 } }
+                : {
+                    failure: { kind: 'unavailable', dependency: 'tokenizer', diagnostic: 'closed' },
+                  }
+            },
+          })),
+          handover: () => NOTHING_TOLD,
+        },
+      })
+    const w = await live('counts')
+    const ready = readyOf(await w.requests.prepareOpening(openingInput(w)))
+    expect(ready.coverage.history.tokens).toBe(2)
+    expect(new Set(asked)).toEqual(new Set(['lab/live']))
+    const away = await live('away')
+    expect(await away.requests.prepareOpening(openingInput(away))).toEqual({
+      ok: { kind: 'unavailable', reason: 'tokenizer: closed' },
+    })
+    const absent = await openingMeasureOf<string>(() => undefined)(w.access, 'lab/live')(['a'])
+    expect(absent).toMatchObject({ failure: { kind: 'unavailable', owner: 'model' } })
+  })
+
+  it('hands on what was said with what was sent to the session marked as such', async () => {
+    const heard: unknown[] = []
+    const w = await world({
+      opening: {
+        ...COUNTED,
+        handover(history) {
+          heard.push(history.map(({ ref, sequence, delivered }) => [ref, sequence, delivered]))
+          return { ...NOTHING_TOLD, doing: 'It reads.' }
+        },
+      },
+    })
+    const ready = readyOf(await w.requests.prepareOpening(openingInput(w)))
+    expect(ready.history.at(-1)).toEqual({ role: 'developer', text: 'It reads.' })
+    expect(heard).toEqual([ROWS.map(row => [row.entry, String(row.seq), row.delivered])])
   })
 
   it('refuses another tenant as the other preparations do', async () => {

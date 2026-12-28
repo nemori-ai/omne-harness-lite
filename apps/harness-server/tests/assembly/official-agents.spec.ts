@@ -7,6 +7,7 @@ import {
   definitionLoopStanding,
   loopFit,
   loopGraphNeeds,
+  withLoopFacts,
 } from '@omne-harness/agent-contract'
 import { officialAnthropicProfiles } from '@omne-harness/pi-ai-anthropic'
 import { assembleSystemPrompt } from '@omne-harness/request-context-contract'
@@ -38,7 +39,7 @@ async function agentOf(name: string) {
   }
 }
 
-const MASTERS = ['general-purpose', 'coding'] as const
+const MASTERS = ['general-purpose', 'coding', 'deep-research'] as const
 
 describe.each(MASTERS)('the official agent %s', name => {
   it('is one a person can start with, on a model of its own', async () => {
@@ -57,7 +58,10 @@ describe.each(MASTERS)('the official agent %s', name => {
 
   it('fits every loop the release brings, a call among them, and one that calls any official tool', async () => {
     const { side } = await agentOf(name)
-    const standing = definitionLoopStanding({ ...side.definition, references: side.references })
+    const written = definitionLoopStanding({ ...side.definition, references: side.references })
+    const any = { kind: 'any' } as const
+    const given = { found: releasedToolNames, definitions: any, modelKinds: any, workflows: any }
+    const standing = withLoopFacts(written, given)
     for (const { name: loop, definition } of OFFICIAL_LOOPS) {
       const needs = loopGraphNeeds(definition.graph, LOOP_DEFINITION_CATALOG)
       expect(loopFit(loop, needs, standing), loop).toEqual({ fits: true })
@@ -100,6 +104,17 @@ describe.each(MASTERS)('the official agent %s', name => {
       (side.definition.instructions ?? []).map(section => `definition/${section.id}`),
     )
   })
+})
+
+it('they guard secrets by the same words, and in every case', async () => {
+  const guarding = await Promise.all(
+    MASTERS.map(async name =>
+      (await agentOf(name)).text.split('\n').filter(line => /\bsecrets?\b/iu.test(line)),
+    ),
+  )
+  for (const lines of guarding) expect(lines).toEqual(guarding[0])
+  expect(guarding[0]).toHaveLength(4)
+  for (const line of guarding[0]!) expect(line).toMatch(/^- Guardrail: /u)
 })
 
 it('coding starts on a model an official profile gives', async () => {

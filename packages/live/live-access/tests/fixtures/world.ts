@@ -2,7 +2,7 @@ import type { AccessContribution } from '@omne-harness/access-cordis-contract'
 import { readJsonText, writeJsonText, type JsonLimits } from '@omne-harness/json-text'
 import { IntakeRunner, LegRegistry } from '@omne-harness/live'
 import { createLiveContribution, type LiveFaces } from '@omne-harness/live-access'
-import type { IntakeListing, IntakeSource, SessionInputPort } from '@omne-harness/live-contract'
+import type { IntakeListing, IntakeSource, FrontPort } from '@omne-harness/live-contract'
 import { liveProtocol, type LiveProtocol } from '@omne-harness/live-protocol'
 
 const limits: JsonLimits = {
@@ -64,7 +64,7 @@ export const STRANGER: Login = { login: 'login-3', tenant: OTHER }
 /** The real legs of Live behind the plugin, with the session port and the principals as doubles. */
 export function world() {
   const state = {
-    session: (async () => ({ kind: 'accepted' })) as SessionInputPort,
+    session: (async () => ({ kind: 'opened' })) as FrontPort,
     legs: true,
     identity: 'ok' as 'ok' | 'down' | 'throws',
     asked: [] as string[],
@@ -75,7 +75,7 @@ export function world() {
     session: { entry: async () => 'accepted', stopped: async () => 'accepted' },
     caller: async () => ({ account: 'acc_00000000000000000000000000', principal: {} }),
   })
-  const registry = new LegRegistry({ sessionInput: input => state.session(input), watch: runner })
+  const registry = new LegRegistry({ front: input => state.session(input), watch: runner })
   const faces: LiveFaces = {
     offer: input => registry.offer(input),
     recognize: input => registry.recognize(input),

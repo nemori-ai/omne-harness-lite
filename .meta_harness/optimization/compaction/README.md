@@ -135,6 +135,7 @@ anchor: 联调轨道 50ba16e359（2026-12-10）上的锚点提供者（已换下
 | [report/README.md](report/README.md) | 技术报告的这一章：系统现在用的版本（`state-folded-wz/1` + 自适应 `Session Handoff`）与吸收表 |
 | [rounds/](rounds/README.md) | 台账；`r00` 旧一程，[r01](rounds/r01/README.md) 首版基线，`hc-20261212` 缩窗 103 轮归档，[r02](rounds/r02/README.md) 百万窗口首程七轮爬山，[r03-multiepoch-upgrade](rounds/r03-multiepoch-upgrade/README.md) 多轮基建升级，[r03](rounds/r03/README.md) `10+` 次连续压缩无损与无限流六阶段爬山 |
 | [prereg/](prereg/r03-multiepoch.md) | [r01.md](prereg/r01.md)、[r02-scale.md](prereg/r02-scale.md) 与 [r03-multiepoch.md](prereg/r03-multiepoch.md) 预先登记 |
+| [rounds/readings-20261228-conclusions/](rounds/readings-20261228-conclusions/README.md) | 交接棒要不要带 agent 自己的结论：挑得准不准，接手之后重不重做 |
 | [rounds/readings-20261224-handoff/](rounds/readings-20261224-handoff/README.md) | 交接棒重做之后，窗口 26 万、触发线 40% 的成绩，对照改之前 |
 | [rounds/readings-20261224-production/](rounds/readings-20261224-production/README.md) | 现行版本 2026-12-24 的成绩：发行的压缩与 `Sessions`，窗口 100 万，对照改之前与不压缩 |
 | [rounds/readings-20261224/](rounds/readings-20261224/README.md) | 发行树上的真实模型旅程，与小窗口上四个版本的对照 |

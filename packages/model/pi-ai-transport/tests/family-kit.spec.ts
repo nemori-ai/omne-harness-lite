@@ -36,6 +36,7 @@ import {
   testHooks,
   testRecord,
 } from './support/chat-record.ts'
+import { COUNTING } from './support/live-counting.ts'
 
 const PROFILE: ProfileData = {
   input: ['text', 'image'],
@@ -173,6 +174,7 @@ describe('officialLiveProfilesOf', () => {
         historyTokens: { max: '8192', evidence: 'measured' },
         commandTokens: { max: '500', evidence: 'read' },
       },
+      counting: COUNTING,
     },
     profile: { input: ['voice', 'text'], output: ['voice', 'text'], evidence: 'tests' },
   })
@@ -199,6 +201,7 @@ describe('officialLiveProfilesOf', () => {
           historyTokens: '8192',
           commandTokens: '500',
         },
+        counting: { tokenizer: COUNTING.tokenizer, perMessage: '4' },
         retryPolicy: INPUT.retryPolicy,
       },
     ])

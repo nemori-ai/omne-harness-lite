@@ -250,6 +250,7 @@ export function batonHeaderOf(request: FoldEncodeRequest, archive: string | null
     '[OMNE_CONTINUITY_BATON_V1]',
     `[Kernel Session Handoff Baton | archive=\`${archive ?? 'none'}\` | reason=\`${request.diagnostic ?? 'degradation-sensor'}\`]`,
     'This is one conversation: what follows tells the part of it before this point, which you no longer have in your context. The log of this same session still holds that part verbatim; read it with `Sessions` by the map coordinates below (`session` and `after`).',
+    'What you found, chose, decided or reported in that part is not retold here, because some of it may since have been overtaken; the log holds it all, also what you only thought and did not say. So before you look into something, choose it, decide it or report on it again, search the log for it, and go by the latest that still holds. A search that misses does not mean it was not done: read that part then, from the `after` of its map line.',
   ].join('\n')
 }
 
@@ -284,8 +285,11 @@ export function* gatherFold(
   const map = yield* collectMap(input, summarized, prior.map, archive, ordinals)
   // What a compaction leaves in the history as it was is not told beside it.
   const covered = new Set(summarized.map(entry => entry.ref))
+  const isTold = ({ ref }: Readonly<{ ref?: RecordEntryRef }>) =>
+    kind === 'baton' || ref === undefined || covered.has(ref)
   const statements = latestStatements(prior.statements, all, ordinals).filter(
-    ({ ref }) => kind === 'baton' || ref === undefined || covered.has(ref),
+    statement =>
+      isTold(statement) || (statement.answers !== undefined && isTold(statement.answers)),
   )
   const base = baseFor(kind, all, ordinals, prior.carriedMax)
   return { request, ledger, leftOut: prior.leftOut, statements, base, spine, map }

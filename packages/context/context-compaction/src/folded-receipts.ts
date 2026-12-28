@@ -177,8 +177,11 @@ export function extractToolOutcomeMicro(
   const extras = [...urls, ...errs, ...quants].slice(0, 3)
   if (extras.length > 0) return `${status} [${extras.join(', ')}]`
   // A tool says why it refused first and how it is used after; a command says how it went at its end.
-  const told = status === 'err' ? lines[0] : lines.at(-1)
-  return `${status} (${(told ?? '').slice(0, 54)})`
+  const line = ((status === 'err' ? lines[0] : lines.at(-1)) ?? '').slice(0, 54)
+  // The last of several lines is named for what it is: bare, the end of a list reads as what was found or chosen.
+  return status === 'err' || lines.length === 1
+    ? `${status} (${line})`
+    : `${status}, last line printed: "${line}"`
 }
 
 export function scoreAssistantSignal(text: string, hasMutatingCall: boolean): number {

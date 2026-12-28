@@ -230,7 +230,6 @@ describe('the commands the session brings', () => {
           { value: 'careful', title: 'Reviews before it replies.', current: true },
           { value: 'broken', unavailable: '两份同名' },
           { value: 'default', title: '官方环' },
-          { value: 'live', title: '通话' },
         ],
       })
       expect(await offer({ selectedLoop: async () => succeed('default') })).toStrictEqual({
@@ -238,15 +237,6 @@ describe('the commands the session brings', () => {
           { value: 'careful', title: 'Reviews before it replies.' },
           { value: 'broken', unavailable: '两份同名' },
           { value: 'default', title: '官方环', current: true },
-          { value: 'live', title: '通话' },
-        ],
-      })
-      expect(await offer({ selectedLoop: async () => succeed('live') })).toStrictEqual({
-        ok: [
-          { value: 'careful', title: 'Reviews before it replies.' },
-          { value: 'broken', unavailable: '两份同名' },
-          { value: 'default', title: '官方环' },
-          { value: 'live', title: '通话', current: true },
         ],
       })
       const none = await offer({ selectedLoop: async () => succeed(null) })

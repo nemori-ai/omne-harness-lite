@@ -393,6 +393,7 @@ export abstract class ModelLivePreparationService<P>
   }
 
   abstract readonly prepare: ModelLivePreparation<P>['prepare']
+  abstract readonly measure: ModelLivePreparation<P>['measure']
 }
 export const modelLivePreparationKey = ModelLivePreparationService.provide
 

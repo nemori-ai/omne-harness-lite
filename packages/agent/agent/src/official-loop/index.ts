@@ -103,9 +103,9 @@ export const OFFICIAL_LOOP: ResolvedLoop = shipped(definition)
 export const LIVE_LOOP: ResolvedLoop = shipped({
   name: LIVE_LOOP_NAME,
   summary:
-    'The front of a call: opens it, passes the work on to a session it spawns, and passes the answers back.',
+    'The front of a call: listens and talks, and passes what is said and asked to the session the call is with.',
   description:
-    'The loop a session selects to talk on a call: it opens the call on the conversation, spawns one session that does the work, passes it what the person asks and says, says its answers into the call, and selects the loop before back when the call ends. Points before the call opens and after it ends.',
+    'The loop of the front of a call, which the system makes when a person calls a session; nobody selects it. It opens the call on the conversation of that session, gives the session each thing said and each thing asked, says its answers into the call, and ends with the call. It calls no tool. Points before the call opens and after it ends.',
   graph: LIVE_GRAPH,
   points: LIVE_POINTS,
 })

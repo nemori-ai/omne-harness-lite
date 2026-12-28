@@ -152,6 +152,15 @@ const live = (
   audioFormats: ['pcm16'],
   maxSessionSeconds,
   limits: { ...LIVE_LIMITS, ...limits },
+  counting: {
+    tokenizer: {
+      adoption,
+      implementation: adoption,
+      vocabulary: adoption,
+      configuration: adoption,
+    },
+    perMessage: '4',
+  },
 })
 
 describe('meetsNeed', () => {
@@ -220,6 +229,17 @@ describe('profileProblems of a decisions and a live profile', () => {
     ],
   ])('holds each limit of a live profile %o to a positive decimal', (limits, fields) => {
     expect(profileProblems(live(null, limits))).toEqual(fields)
+  })
+
+  it.each([
+    ['0', []],
+    ['4', []],
+    ['-1', ['counting.perMessage']],
+    ['', ['counting.perMessage']],
+  ])('holds what a message of a live history costs %s to a decimal', (perMessage, fields) => {
+    const definition = live(null)
+    const counting = { ...definition.counting, perMessage }
+    expect(profileProblems({ ...definition, counting })).toEqual(fields)
   })
 
   it.each([

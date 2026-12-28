@@ -81,6 +81,14 @@ describe('extractToolOutcomeMicro url anchors', () => {
     )
   })
 
+  it('names the last of several lines for what it is, and tells one line as the whole result', () => {
+    expect(extractToolOutcomeMicro('alpha\nbeta\n\nomega\n')).toBe('ok, last line printed: "omega"')
+    expect(extractToolOutcomeMicro('omega\n')).toBe('ok (omega)')
+    expect(extractToolOutcomeMicro('[error] no such list\nusage: list')).toBe(
+      'err ([error] no such list)',
+    )
+  })
+
   it('reads a url only in the head or tail span, not the middle', () => {
     const middle = `${'x'.repeat(900)}https://mid.test/a${'y'.repeat(900)}`
     expect(extractToolOutcomeMicro(middle, { urlAnchors: true })).toBe(`ok (${'x'.repeat(54)})`)

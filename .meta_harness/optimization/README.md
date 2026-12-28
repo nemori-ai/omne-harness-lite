@@ -31,6 +31,7 @@
 | [official-tools-use](official-tools-use/README.md) | 工具：名字与用途、菜单与签名、help、出错与未知/部分结果回执、同构 `params.anyOf` 类型契约、常驻与发现、组合与推理档位单调性 | 开着，已完成首轮八轮爬山与四次独立 `opus` 反过拟合盲审（`0 OVERFIT`）：七语种 2,546 条数据（`229ddf96a3`）、26 个官方工具确定性量具、5 幅全切面图表、两篇方法论文与技术报告齐备，锁定版本 `v8` 已通过封存留出集（View `2/5`）与全新七语种多轮 OOD 新鲜集（View `1/1`）全五档推理盲测终验；2026-12-27 加「工具之间怎样挑」一轮，`Web` 与 `Shell` 的说明各加一句 |
 | [browser-use](browser-use/README.md) | 工具（`Browser`）、观察与驱动策略（含执行环境原生零拷贝 Rust 算子 Port 与 Decisions API 窄端口）、配套官方 `browser-use` Skill（与 `official-tools-use` 及 `Code`/`Shell`/`Web` 联动） | 开着。`r01`–`r15` 已进产品；2026-12-24 审计（r16）换掉了外部榜的量具、撤掉了版本不对的公开对照，完整榜单还没有在产品上跑过 |
 | [computer-use](computer-use/README.md) | 工具（`Computer`）、执行环境的图形界面设施与它的策略、官方技能 `computer-use` | 立起来了，第一轮没有跑：问题定义、量具与七个子集 2,458 条数据齐备；产品还没建，没有读数 |
+| [deep-research](deep-research/README.md) | 官方调研 Plugin：两份 Skill、工作流、Agent 定义、命令 | 开着，第 2 轮进行中 |
 
 别的可调件开不开课题、什么时候开，由负责人定。
 

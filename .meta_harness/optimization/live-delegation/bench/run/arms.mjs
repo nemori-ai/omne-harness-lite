@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto'
 
 /** @typedef {'immediate' | 'none' | 'defer-until-commit' | 'transport-gate'} Writes */
-/** @typedef {{ name: string, disclosure: 'plugin' | 'none', boundTools?: boolean, openingSections?: boolean, compactSystem?: boolean, frontOverride?: string, writes: Writes }} Arm */
+/** @typedef {{ name: string, disclosure: 'plugin' | 'none', boundTools?: boolean, openingSections?: boolean, compactSystem?: boolean, frontOverride?: string, history?: readonly object[], writes: Writes }} Arm */
 
 /** Frozen shipped r03 FRONT_INSTRUCTIONS at 117f4d4714 so r03 vs jr03..jr05 comparisons remain byte-exact. */
 export const SHIPPED_R03_FRONT_INSTRUCTIONS = `## Voice call role
@@ -94,9 +94,18 @@ export const ARMS = Object.freeze({
     openingSections: true,
     writes: 'transport-gate',
   },
+  // The call runs in a front beside the session: what starts it is said to the front, so a fresh session opens on no history.
+  front: {
+    name: 'front',
+    disclosure: 'plugin',
+    boundTools: true,
+    openingSections: true,
+    history: [],
+    writes: 'transport-gate',
+  },
 })
 
-/** The history a fresh coding session's call opens on. Replace with a captured product opening when one is taken. */
+/** The history a fresh coding session's call opened on while the session itself took the call (up to jr05). */
 export const FRESH_HISTORY = Object.freeze([
   { role: 'user', blocks: [{ kind: 'text', text: 'Started a call' }] },
 ])
@@ -127,7 +136,7 @@ export async function startFor(product, arm, world) {
   const made = product.startMessage({
     model: 'gpt-live-1.1',
     instructions,
-    history: FRESH_HISTORY,
+    history: arm.history ?? FRESH_HISTORY,
     voice: 'marin',
     audio: 'pcm16',
   })

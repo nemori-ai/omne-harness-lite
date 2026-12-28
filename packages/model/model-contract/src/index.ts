@@ -41,7 +41,7 @@ export { REASONING_EFFORTS, isReasoningEffort } from './root.ts'
 export { KIND_TRAITS, MODEL_KINDS, isModelKind } from './model-kind.ts'
 export type { KindTraits, ModelKind } from './model-kind.ts'
 export type * from './result.ts'
-export { faultIsTransient } from './result.ts'
+export { EMPTY_FINISH, faultIsTransient } from './result.ts'
 export { faultProblem } from './fault-shape.ts'
 export { profileProblems } from './profile-problems.ts'
 export {
@@ -113,8 +113,7 @@ export {
 } from './output-schema.ts'
 export type * from './dispatch-facts.ts'
 export type * from './live-call.ts'
-export { LIVE_REPRESENTATION } from './live-call.ts'
-export { estimateLiveTokens } from './live-tokens.ts'
+export { LIVE_NOT_OPENED, LIVE_REPRESENTATION } from './live-call.ts'
 export type * from './generation-call.ts'
 export {
   GENERATION_REPRESENTATION,
@@ -153,6 +152,7 @@ export type {
   ModelProfileDefinition,
   LlmProfile,
   DecisionsProfile,
+  LiveCounting,
   LiveLimits,
   LiveMediaVia,
   LiveProfile,

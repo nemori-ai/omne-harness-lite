@@ -143,13 +143,14 @@ export interface AgentJournalRecording<P> {
       }>,
   ): Reply<CommandReceipt>
 }
-/** Where one input came from: its source; a background outcome also names the call and how it ended, a live one what the call said, another what its producer said. */
+/** Where one input came from: its source, and whether a Run ends without waiting for it (`rides`); a background outcome also names the call and how it ended, a live one what the call said, another what its producer said. */
 export type InputProvenance = Readonly<{
   source: string
   background?: Readonly<{ call: string; ended: string }>
   live?: LoopData
   said?: LoopData
   asks?: 'compaction'
+  rides?: true
 }>
 export type SourceReachAnswer = 'unreachable' | 'waiting'
 export interface AgentJournalReading<P> {

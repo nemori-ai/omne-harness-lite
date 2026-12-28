@@ -68,7 +68,7 @@
 
 | 编号 | 性质 | 违反的后果 | 由什么守 |
 | --- | --- | --- | --- |
-| OA-1 | 清单里恰好是 general-purpose 与 coding，两份都是 master | 人打开应用没有能用的 agent，或多出一份没说过的 | `official-agents` 的用例；发行树的用例 |
+| OA-1 | 清单里恰好是 general-purpose 与 coding，两份都是 master；调研的一份由 [deep-research](../deep-research/SPEC.md) 带 | 人打开应用没有能用的 agent，或多出一份没说过的 | `official-agents` 的用例；发行树的用例 |
 | OA-2 | 两份提示词里守住秘密的那一段逐字相同 | 换一个 agent，秘密的守法就变了 | `official-agents` 的用例 |
 | OA-3 | general-purpose 的常驻集合恰好是官方层此刻的全部工具与技能 | 官方多了一个工具而它没有 | 发行树的用例 |
 | OA-4 | 两份都配得上官方的每一个环，与点名任一件官方工具的环 | 人按下通话就被拒，或选不上一个本该能用的环 | 应用的用例，照两份定义逐环判；发行树上两份各走一遍通话 |

@@ -12,13 +12,14 @@ import {
   type LoopRecordRead,
   type Opening,
 } from '@omne-harness/agent-contract'
-import { estimateLiveTokens } from '@omne-harness/model-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { releaseLoopCall } from './admission-steps.ts'
 import { askLiveRoute, resolveImplicitRoute } from './live-route.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { modelPosition } from './model-call.ts'
 import { gatedToolCall, loopAction } from './requests.ts'
+
+const NO_CONVERSATION = 'nothing is assembled that reads the conversation the call is for'
 
 type AskedNamed = Extract<LoopRecordEntry, { kind: 'asked' }> &
   Readonly<{ target: Extract<LoopIssueTarget, { kind: 'model' }> }>
@@ -140,24 +141,16 @@ export class NamedSteps<P, B extends ContentBlock> {
     const { route, profile, limits } = live.ok
     const inputs = read.inputBatch
     if (inputs === null) return { text: 'the conversation is read only after a take' }
-    const advance = this.host.authority
-    const conditions = await this.host.deps.conditions.read({
+    const { openings } = this.host.deps
+    if (openings === undefined) return { text: NO_CONVERSATION }
+    const opening = await openings.prepare({
       ...this.host.access,
-      advance,
-      previous: null,
-    })
-    if ('failure' in conditions) return conditions
-    const opening = await this.host.deps.requests.prepareOpening({
-      ...this.host.access,
-      advance,
+      advance: this.host.authority,
       action: target.action,
       position: modelPosition(this.host.execution, call),
-      history: read.history,
       inputs,
-      conditions: conditions.ok,
       recipient: { route, profile, limits },
       instructions: String(named.fields['instructions']),
-      definition: this.host.definition,
     })
     if ('failure' in opening) return opening
     return opening.ok.kind === 'ready'
@@ -190,7 +183,12 @@ export class NamedSteps<P, B extends ContentBlock> {
     const own = String(named.fields['instructions'])
     return {
       ...named,
-      fields: { ...fields, instructions: openingInstructions(ready.instructions, own), history },
+      fields: {
+        ...fields,
+        instructions: openingInstructions(ready.instructions, own),
+        history,
+        shorter: [...ready.shorter],
+      },
     }
   }
 
@@ -211,8 +209,10 @@ export class NamedSteps<P, B extends ContentBlock> {
 
 const conversing = (named: LoopNamedCall): boolean => named.fields['conversation'] === true
 
-/** What the record keeps of an opening: the digest of its instructions and turns, how many turns, their tokens by the estimate. */
-export function openingDigest(ready: Pick<Ready, 'instructions' | 'history'>): LoopData {
+/** What the record keeps of an opening: the digest of its instructions and turns, how many turns, their tokens. */
+export function openingDigest(
+  ready: Pick<Ready, 'instructions' | 'history' | 'coverage'>,
+): LoopData {
   const said = JSON.stringify([
     ready.instructions,
     ready.history.map(turn => [turn.role, turn.text]),
@@ -220,6 +220,6 @@ export function openingDigest(ready: Pick<Ready, 'instructions' | 'history'>): L
   return {
     digest: `sha256:${createHash('sha256').update(said).digest('hex')}`,
     messages: ready.history.length,
-    tokens: ready.history.reduce((sum, turn) => sum + estimateLiveTokens(turn.text), 0),
+    tokens: ready.coverage.history.tokens,
   }
 }

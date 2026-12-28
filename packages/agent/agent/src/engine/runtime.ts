@@ -40,7 +40,7 @@ import { controlOperation } from '../control.ts'
 import { agentEvidence } from '../identities.ts'
 import { canonical } from '../canonical.ts'
 import type { AgentDependencies, AgentRuntimeOptions } from '../construction.ts'
-import { acceptanceOf, nextInitialHandoff, nonEmpty, rejectedInput } from '../initial-admission.ts'
+import { acceptanceOf, initialHandoffs, nonEmpty, rejectedInput } from '../initial-admission.ts'
 import { createAgentMeasurer, type AgentMeasure, type AgentMeasurer } from '../measure.ts'
 import { nestedInbox } from '../nested-inbox.ts'
 import { withdrawRegistration } from '../registration.ts'
@@ -244,9 +244,7 @@ async function openingOf<P, B extends ContentBlock>(
   if ('failure' in found) return found
   const { pin, loop, standing } = found.ok
   const needs = loopGraphNeeds(loop.graph, LOOP_DEFINITION_CATALOG)
-  const { definitions, modelKinds, workflows } = needs
-  const asks = { definitions, modelKinds, workflows }
-  const given = await deps.loops.definitions.facts({ principal, tenant, asks })
+  const given = await deps.loops.definitions.facts({ principal, tenant, asks: needs })
   if ('failure' in given) return given
   const live = await liveLoopLacks(deps.loops.definitions, { principal, tenant }, loop.graph)
   if ('failure' in live) return live
@@ -267,29 +265,30 @@ async function openingOf<P, B extends ContentBlock>(
   return succeed({ request, loop, asked: askedOf(input) })
 }
 
+const HANDOFFS_AT_ONCE = 8
+
 async function originalsOf<P, B extends ContentBlock>(
   deps: LoopRuntimeDependencies<P, B>,
   input: LoopInvoke<P>,
   runtime: InvocationRuntime,
 ): Promise<Outcome<readonly [OriginalInputAcceptance, ...OriginalInputAcceptance[]], Failure>> {
   const { execution, operation, initial, principal, tenant } = input
+  const requests = initialHandoffs(execution, operation, initial)
+  if ('failure' in requests) return requests
   const originals: OriginalInputAcceptance[] = []
-  for (let at = 0; ; at += 1) {
-    const next = nextInitialHandoff(execution, operation, initial, at)
-    if ('failure' in next) return next
-    if (next.ok === null) break
-    const request = next.ok
-    const prepared = await deps.handoff.prepare({
-      principal,
-      tenant,
-      kind: 'invoke',
-      request,
-      runtime,
-    })
-    if ('failure' in prepared) return prepared
-    const { decision } = prepared.ok
-    if (decision.kind === 'rejected') return fail(rejectedInput(request, decision))
-    originals.push(acceptanceOf(request, prepared.ok))
+  for (let at = 0; at < requests.ok.length; at += HANDOFFS_AT_ONCE) {
+    const together = requests.ok.slice(at, at + HANDOFFS_AT_ONCE)
+    const answers = await Promise.all(
+      together.map(request =>
+        deps.handoff.prepare({ principal, tenant, kind: 'invoke', request, runtime }),
+      ),
+    )
+    for (const [index, prepared] of answers.entries()) {
+      if ('failure' in prepared) return prepared
+      const { decision } = prepared.ok
+      if (decision.kind === 'rejected') return fail(rejectedInput(together[index]!, decision))
+      originals.push(acceptanceOf(together[index]!, prepared.ok))
+    }
   }
   const listed = nonEmpty(originals)
   return listed === null

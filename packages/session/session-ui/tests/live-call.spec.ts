@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_CONTENT, mergeHistory, type WireEntry } from '../src/model/content.ts'
 import { conversationItems, joinCalls, type Item } from '../src/model/conversation.ts'
-import { callOpen, handedBy, lastSaid, openCall } from '../src/model/live-call.ts'
+import { handedBy, lastSaid, openCall } from '../src/model/live-call.ts'
 import {
   assistantEntry,
   messageEntry,
@@ -10,7 +10,6 @@ import {
   toolResultEntry,
   userEntry,
 } from './fixtures/frames.ts'
-import { toPlain, type Plain } from '../src/model/plain.ts'
 import { foldedEntry, liveEntries, typedRouted } from './fixtures/live-call.ts'
 
 const call = 'call-1'
@@ -114,18 +113,6 @@ describe('a live call in the conversation: one block of its transcript (Session 
       typedRouted('5', 'in_b'),
       ...toolCall,
     ]
-    const [, otherSource] = liveEntries(6, {
-      call,
-      kind: 'transcript',
-      seq: 2,
-      who: 'caller',
-      text: '不是通话的',
-    })
-    const notLive = plainEntry('7', '7', 'intake.routed', {
-      ...(toPlain(otherSource!.payload) as Record<string, Plain>),
-      source: { name: 'session.background-outcome', role: 'system_reminder' },
-    })
-    ordinary.push(notLive)
     const before = ordinary.filter(entry => entry.kind !== 'intake.routed')
     expect(itemsOf(ordinary)).toEqual(itemsOf(before))
     expect(itemsOf(ordinary).map(item => item.kind)).not.toContain('unknown')
@@ -221,7 +208,7 @@ describe('a long call read a page at a time, newest first (Session SPEC: the con
 
 describe('whether a call of the session is open', () => {
   const read = (entries: readonly WireEntry[]) =>
-    callOpen(mergeHistory(EMPTY_CONTENT, entries).entries)
+    openCall(mergeHistory(EMPTY_CONTENT, entries).entries) !== null
   it('is open once a call began and until it ended', () => {
     const began = liveEntries(10, { call, kind: 'started', seq: 1, at: STARTED })
     expect(read([])).toBe(false)

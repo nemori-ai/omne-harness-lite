@@ -64,7 +64,6 @@ export const SESSION_FORK_CALL_HANDLER = 'session.fork-call'
 export const SESSION_WORK_HANDLER = 'session.work'
 export const SESSION_INPUT_HANDLER = 'session.input'
 export const SESSION_EXECUTION_HANDLER = 'session.execution'
-export const SESSION_EXECUTION_SESSION_HANDLER = 'session.execution-session'
 export const SESSION_EXECUTION_RUN_END_HANDLER = 'session.execution-run-end'
 export const SESSION_FROZEN_MESSAGES_HANDLER = 'session.frozen-messages'
 /** The most entries or digests one read of a page names. */
@@ -843,6 +842,7 @@ export {
   decodeSessionExecution,
   decodeSessionExecutionRunEnd,
   readSessionExecution,
+  SESSION_EXECUTION_SESSION_HANDLER,
   type SessionExecution,
   type SessionExecutionAnswer,
   type SessionExecutionRead,

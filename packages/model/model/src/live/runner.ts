@@ -137,6 +137,8 @@ export class LiveRunner {
     switch (fact.kind) {
       case 'opened':
         return this.feed({ kind: 'opened', at, expiresAt: fact.expiresAt })
+      case 'refused':
+        return this.feed({ kind: 'refused', fault: fact.fault })
       case 'event':
         return this.feed({ kind: 'event', at, event: fact.event })
       case 'command':

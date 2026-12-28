@@ -1,6 +1,7 @@
 import type { Context, Fiber } from '@deepseek-ai/cordis'
 import { identityOperationsKey } from '@omne-harness/identity/cordis'
-import { loginStateCodec } from '@omne-harness/legal-identity'
+import { loginStateCodec, tenantCodec } from '@omne-harness/legal-identity'
+import { frontOf } from '@omne-harness/live-adapters'
 import type {
   IntakeContent,
   IntakeSource,
@@ -90,6 +91,13 @@ export function follow(
   return seen
 }
 
+/** The front of the call a leg was offered for: the child of its session the call runs in. */
+export const frontSession = (tree: ReleaseTree, { leg }: LegRef): string => {
+  const tenant = tenantCodec.parse(savedTenant(tree.home))
+  if (!tenant.ok) throw new Error('no tenant')
+  return frontOf(tenant.value, leg).session
+}
+
 export const lastView = (seen: readonly LegChange[]): LegView | undefined =>
   seen.filter(change => change.kind === 'changed').at(-1)?.view
 
@@ -123,7 +131,12 @@ export async function withUpstream(
       {
         ...options,
         modelEndpoints: { openai: upstream.url },
-        extraHistoryKinds: ['session.loop-selected', 'intake.routed', 'message.system_reminder'],
+        extraHistoryKinds: [
+          'session.loop-selected',
+          'intake.routed',
+          'message.system_reminder',
+          ...(options.extraHistoryKinds ?? []),
+        ],
       },
       async tree => {
         await setModelSwitches(tree, { 'gpt-live-1.1': true }, 'live', 'openai')

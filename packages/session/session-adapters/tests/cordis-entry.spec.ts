@@ -83,6 +83,7 @@ it('cordis entry exports the production plugins that have landed', async () => {
     'sessionModesModelBinding',
     'sessionModesProducer',
     'sessionScopeEvidence',
+    'standingConversation',
     'unlimitedHandoffsItem',
     'workingDirectoryBindings',
     'workingDirectoryCallBinding',

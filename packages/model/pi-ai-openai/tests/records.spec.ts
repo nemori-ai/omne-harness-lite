@@ -493,7 +493,7 @@ const LIVE = OPENAI_LIVE_RECORDS.find(each => each.name === 'gpt-live-1.1')
 
 describe('the live record of gpt-live-1.1', () => {
   it('states the four limits of a session, each with where it was measured or read', () => {
-    expect(LIVE?.revision).toBe('4')
+    expect(LIVE?.revision).toBe('5')
     const limits = LIVE?.live.limits
     expect(limits === undefined ? null : Object.keys(limits)).toEqual([
       'instructionsTokens',
@@ -507,8 +507,16 @@ describe('the live record of gpt-live-1.1', () => {
     expect(limits?.commandTokens.max).toBe('500')
     expect(limits?.historyMessages.evidence).toMatch(/^measured 2026-12-07/)
     expect(limits?.historyTokens.evidence).toMatch(/^measured 2026-12-07/)
-    for (const read of [limits?.instructionsTokens, limits?.commandTokens])
-      expect(read?.evidence).toMatch(/Read, not measured on the real model\.$/)
+    for (const each of [limits?.instructionsTokens, limits?.commandTokens])
+      expect(each?.evidence).toMatch(/^measured 2026-12-28/)
+  })
+
+  it('states how the upstream counts, measured on both sides of the limit, and its profile says so', () => {
+    const counting = LIVE?.live.counting
+    expect(counting?.tokenizer.vocabulary.name).toBe('o200k_base')
+    expect(counting?.evidence).toMatch(/^measured 2026-12-28/)
+    const [profile] = officialOpenAiLiveProfiles({ retryPolicy: RETRY })
+    expect(profile?.counting).toEqual({ tokenizer: counting?.tokenizer, perMessage: '4' })
   })
 
   it('states both ways its voice goes, the direct one with the four things the probe measured (C305)', () => {

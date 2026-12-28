@@ -1,7 +1,9 @@
 import type { Adoption, ModelProfileDefinition } from '@omne-harness/model-contract'
+import type { TokenizerSource } from '@omne-harness/model-contract/provider'
 import type { PiFamily, PiLiveBinding } from '@omne-harness/pi-ai-transport'
 import {
   defineLiveFamily,
+  O200K_PROXY_TOKENIZER,
   officialLiveProfilesOf,
   type LiveRecord,
 } from '@omne-harness/pi-ai-transport/family-kit'
@@ -12,7 +14,7 @@ export const OPENAI_LIVE_OWNER = '@omne-harness/pi-ai-openai/live'
 export const OPENAI_LIVE_RECORDS: readonly LiveRecord[] = [
   {
     name: 'gpt-live-1.1',
-    revision: '4',
+    revision: '5',
     route: { provider: 'openai', model: 'gpt-live-1.1' },
     status: 'current',
     live: {
@@ -39,7 +41,7 @@ export const OPENAI_LIVE_RECORDS: readonly LiveRecord[] = [
         instructionsTokens: {
           max: '16384',
           evidence:
-            'The OpenAI guide Live conversations, read 2026-12-07: instructions "up to 16,384 tokens"; the API reference of session.start states no limit. Read, not measured on the real model.',
+            'measured 2026-12-28 (probe of the counting): instructions of 16300 tokens by o200k_base opened the session, of 16500 answered 400 invalid_value with param session.instructions.',
         },
         historyMessages: {
           max: '128',
@@ -49,13 +51,19 @@ export const OPENAI_LIVE_RECORDS: readonly LiveRecord[] = [
         historyTokens: {
           max: '8192',
           evidence:
-            'measured 2026-12-07 (probe 00, c11): session.start with three input messages, the developer one about 60000 characters, answered 400 invalid_value, "Initial items must not exceed 8192 tokens." Only the refusal is measured; the session counts tokens its own way, so the profile counts by an estimate.',
+            'measured 2026-12-07 (probe 00, c11): session.start with three input messages, the developer one about 60000 characters, answered 400 invalid_value, "Initial items must not exceed 8192 tokens."; how it counts is in counting.',
         },
         commandTokens: {
           max: '500',
           evidence:
-            'The OpenAI guide Live conversations, read 2026-12-07: each append takes "plain-string content of up to 500 tokens". Read, not measured on the real model.',
+            'measured 2026-12-28 (probe of the counting): an append of 480 tokens by o200k_base was taken, one of 520 answered an error, "Context append text must not exceed 500 tokens."',
         },
+      },
+      counting: {
+        tokenizer: O200K_PROXY_TOKENIZER,
+        perMessage: '4',
+        evidence:
+          'measured 2026-12-28 by asking for direct sessions on both sides of the limit: histories of plain English, Chinese, dense JSON, hashes, code and emoji of 7800 tokens by o200k_base all opened and of 8389 were all refused with param session.input; one message opened at 8188 and was refused at 8190; a hundred messages opened at 7700 and were refused at 7800, so a message costs 4 beside its text. Instructions and appends count by the same tokenizer.',
       },
     },
     profile: {
@@ -67,11 +75,14 @@ export const OPENAI_LIVE_RECORDS: readonly LiveRecord[] = [
   },
 ]
 
-export function createOpenAiLiveFamily(): PiFamily<PiLiveBinding> {
+export function createOpenAiLiveFamily(
+  input: Readonly<{ tokenizers: TokenizerSource }>,
+): PiFamily<PiLiveBinding> {
   return defineLiveFamily({
     owner: OPENAI_LIVE_OWNER,
     endpoint: 'live-sessions',
     records: OPENAI_LIVE_RECORDS,
+    tokenizers: input.tokenizers,
   })
 }
 

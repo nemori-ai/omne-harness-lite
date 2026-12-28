@@ -16,6 +16,7 @@ export async function releasedDefinitions(): Promise<readonly OfficialAsset[]> {
   const contract = agentBodyContract()
   const read = await officialPackages(contract, [
     directoryOf('official-agents/official-agents', 'coding'),
+    directoryOf('deep-research/deep-research', 'deep-research'),
     directoryOf('goal/goal-plugin', 'examiner'),
     directoryOf('official-agents/official-agents', 'general-purpose'),
   ])
