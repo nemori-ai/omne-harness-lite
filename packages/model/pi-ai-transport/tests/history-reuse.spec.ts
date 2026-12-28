@@ -2,8 +2,10 @@ import { writeJsonText } from '@omne-harness/json-text'
 import type { LlmModelRequest } from '@omne-harness/model-contract'
 import { judgeModelMessage } from '@omne-harness/model-contract/provider'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ContentBlock } from '@omne-harness/content-block'
 import { bindChatCompletions } from '../src/chat-completions/index.ts'
 import type { PiChatBinding } from '../src/index.ts'
+import { MEDIA_OMITTED_TEXT } from '../src/media-fit.ts'
 import { bindMessages } from '../src/messages/index.ts'
 import { sealThinking } from '../src/messages/reasoning.ts'
 import { bindResponses } from '../src/responses/index.ts'
@@ -16,6 +18,9 @@ import {
   fixedRequest,
   imageBlock,
   message,
+  PICTURE_BYTES,
+  pictureBlock,
+  pictureRead,
   resultBlock,
   stateBlock,
   supplierOf,
@@ -174,6 +179,65 @@ describe.each(['messages', 'chat-completions', 'responses'])(
       const again = encoded(engine, requestOf(engine, judged(changed)))
       expect(again).toEqual(encoded(engine, requestOf(engine, structuredClone(changed))))
       expect(JSON.stringify(again)).toContain('something else')
+    })
+
+    it('reads a message nobody judged anew each time, for it may have changed', () => {
+      const engine = engineOf(name)
+      const said = { ...(textBlock('b1', 'ask') as { text: string }) }
+      const request = {
+        ...requestOf(engine, [message('m0', 'user', [textBlock('b1', 'ask')])]),
+        messages: [message('m0', 'user', [said])],
+      } as unknown as LlmModelRequest
+      encoded(engine, request)
+      said.text = 'something else'
+      expect(JSON.stringify(encoded(engine, request))).toContain('something else')
+    })
+
+    it('puts in a picture as each request reads it: its bytes once, words in its place once it is left out', () => {
+      const engine = engineOf(name)
+      const picture = pictureBlock('p1') as ContentBlock
+      const request = requestOf(
+        engine,
+        judged([message('m0', 'user', [picture, textBlock('b1', 'see')])]),
+      )
+      const block = request.messages[0]!.blocks[0] as ContentBlock
+      const text = (
+        media: Parameters<PiChatBinding['encode']>[0]['media'],
+        omitted?: Set<ContentBlock>,
+      ) => {
+        const outcome = engine.binding.encode({
+          request,
+          media,
+          declaration: request.declarations[0],
+          unaccepted: [],
+          ...(omitted === undefined ? {} : { omitted }),
+        })
+        if (!('ok' in outcome)) throw new Error(JSON.stringify(outcome.failure))
+        return writeJsonText(outcome.ok.body)
+      }
+      const bytes = Buffer.from(PICTURE_BYTES).toString('base64')
+      expect(text([pictureRead()])).toContain(bytes)
+      const left = text([], new Set([block]))
+      expect(left).not.toContain(bytes)
+      expect(left).toContain(MEDIA_OMITTED_TEXT)
+    })
+
+    it('tells two answers to the same calls apart when only the later one differs', () => {
+      const engine = engineOf(name)
+      const [ask, first, one, two] = judged([
+        message('a', 'assistant', [
+          callBlock('c0', 'call-0', 'look'),
+          callBlock('c1', 'call-1', 'look'),
+        ]),
+        message('r0', 'tool', [resultBlock('r', 'call-0'), textBlock('o', 'same')]),
+        message('r1', 'tool', [resultBlock('r', 'call-1'), textBlock('o', 'first way')]),
+        message('r1', 'tool', [resultBlock('r', 'call-1'), textBlock('o', 'other way')]),
+      ])
+      const sent = (last: unknown) =>
+        JSON.stringify(encoded(engine, requestOf(engine, [ask, first, last])))
+      expect(sent(one)).toContain('first way')
+      expect(sent(two)).toContain('other way')
+      expect(sent(two)).not.toContain('first way')
     })
 
     it('costs the same to extend by one message, however long it is', () => {

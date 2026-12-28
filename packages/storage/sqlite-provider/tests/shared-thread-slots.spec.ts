@@ -1,7 +1,7 @@
 // What the threads that session writers share leave of the Worker slots to readers and to the other writers.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { WorkerSlots } from '../src/index.ts'
-import { gate, stillPending } from './gate.ts'
+import { advance, chance, gate, stillPending, until } from './gate.ts'
 import {
   buildReadMaterials,
   closeProviders,
@@ -47,6 +47,8 @@ const SLOTS = {
 }
 const sharing = async (): Promise<Limited> =>
   (await readyProvider(workspace, built, SLOTS)) as Limited
+
+const IDLE_MS = 200
 
 const sessions = (count: number): readonly string[] =>
   Array.from({ length: count }, (_, index) => `session/tenant-a/s${String(index)}`)
@@ -146,5 +148,29 @@ describe('the slots beside the threads that session writers share', () => {
     expect(await committed(provider, free, 'free')).toBe('committed')
     held.open()
     expect(kindOf(await slow)).toBe('committed')
+  })
+
+  it('a thread nobody lives on ends and gives its slot back; the next session starts another', async () => {
+    const provider = (await readyProvider(workspace, built, {
+      ...SLOTS,
+      writerIdleMs: IDLE_MS,
+    })) as Limited
+    const [first, second] = sessions(2) as [string, string]
+    const rests = async () => {
+      // The writers leave at their idle time, and the thread they left at its own.
+      for (let time = 0; time < 2; time += 1) {
+        advance(IDLE_MS)
+        await chance()
+      }
+      await until(() => provider.workers.state().used === 0)
+    }
+    for (const domain of [first, second]) {
+      expect(await opened(provider, domain)).toBe('registered')
+      expect(await committed(provider, domain, 'once')).toBe('committed')
+    }
+    expect(await committed(provider, 'domain-a', 'once')).toBe('committed')
+    await rests()
+    expect(await committed(provider, first, 'again')).toBe('committed')
+    await rests()
   })
 })
