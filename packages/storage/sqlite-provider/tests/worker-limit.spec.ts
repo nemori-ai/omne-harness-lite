@@ -127,7 +127,7 @@ describe('the Worker slots of a provider, changed while it runs', () => {
     for (let round = 0; round < 3; round += 1)
       for (const domain of [undefined, ...named])
         expect(summary(await provider.storage.read(readRequest('page', {}, domain)))).toBe('read')
-    const started = provider.control.readings().readers.map(({ opened }) => opened)
+    const started = provider.control.readings().readers?.map(({ opened }) => opened)
     expect(started).toEqual([1])
     expect(liveWorkers()).toBe(4)
     // It still tells that a reader found no slot, so that the limit may rise.
@@ -147,7 +147,7 @@ describe('the Worker slots of a provider, changed while it runs', () => {
     expect(liveWorkers()).toBe(2)
     first.gate.open()
     expect([summary(await first.result), summary(await second)]).toEqual(['read', 'read'])
-    const started = provider.control.readings().readers.map(({ opened }) => opened)
+    const started = provider.control.readings().readers?.map(({ opened }) => opened)
     expect(started).toEqual([1, 1])
   })
 
