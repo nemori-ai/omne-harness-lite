@@ -262,8 +262,7 @@ describe('goals as an official Plugin', () => {
           const closing = gate.close()
           held.resolve()
           await closing
-          const left = heldForAll(tree).filter(each => /goal/iu.test(each))
-          expect(left.filter(each => !each.startsWith('tool.bindings/'))).toEqual([])
+          expect(heldForAll(tree).filter(each => /goal/iu.test(each))).toEqual([])
 
           const ended = async () =>
             (await historyOf(tree, session)).filter(entry => entry.kind === 'run.terminal').length

@@ -1,3 +1,4 @@
+import type { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   environmentNeedSchemaRef,
@@ -16,6 +17,7 @@ import {
   closeEnvironmentSchemaProvider,
   createEnvironmentSchemaProvider,
 } from '../../../src/entry/schema-domain.ts'
+import { standOfficialTool } from '../../../src/entry/official-tools.ts'
 import {
   releaseDefinitionOf,
   rememberReleaseDefinition,
@@ -118,6 +120,26 @@ describe('tool-host: ensureLoaded of the release authors', () => {
     expect(names(app)).toEqual([])
     expect(releaseDefinitionOf(app.root, 'Files')).toBe(known)
     expect(Object.isFrozen(known)).toBe(true)
+  })
+
+  it('loads what an official Plugin brings on the scope of that Plugin, and for nobody while it is not there', async () => {
+    const app = await host({ construction: TEST_CONSTRUCTION })
+    const authority = authorityOf(app.manifest, 'Goal')
+    const load = () => app.generations.ensureLoaded({ authority, access: SYSTEM })
+    expect(await load()).toHaveProperty('failure.kind', 'denied')
+    const brought = {
+      name: 'brings-goal',
+      apply: (ctx: Context) => standOfficialTool(ctx, 'Goal', (_ctx, _call, scope) => scope),
+    }
+    for (let time = 0; time < 2; time += 1) {
+      const plugin = app.root.plugin(brought)
+      await plugin
+      expect(await load()).toMatchObject({ ok: { state: 'loaded' } })
+      expect(names(app)).toEqual(['Goal'])
+      await plugin.dispose()
+      expect(names(app)).toEqual([])
+      expect(await load()).toHaveProperty('failure.kind', 'denied')
+    }
   })
 
   it('loads nothing from a tampered tool-definitions copy', async () => {

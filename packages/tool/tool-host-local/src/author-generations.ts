@@ -34,6 +34,8 @@ export interface LocalToolAuthorSource<P, E, B extends ContentBlock> {
         module: ToolImplementationModule<E, B>
         config: ToolAuthorConfiguration<E, B>
         context: ToolAuthorContext<P>
+        /** What brought the tool: its binding goes with this scope. The host of tools, where none is named. */
+        scope?: Context
       }>,
       ToolLoadFailure
     >
@@ -49,6 +51,23 @@ export type LocalToolGenerationsInput<P, E, B extends ContentBlock> = Readonly<{
   recordRejection(authority: ToolAuthority, reason: string): Promise<DurableEvidence>
 }>
 
+type AuthorFiber = Awaited<ReturnType<Context['plugin']>>
+
+/** The author fibers loaded here. One that is disposed, by whoever, is held no more. */
+function authorHandles() {
+  const held = new Map<string, AuthorFiber>()
+  return {
+    of: (id: string) => held.get(id),
+    keep(id: string, fiber: AuthorFiber) {
+      held.set(id, fiber)
+      fiber.ctx.effect(() => () => {
+        if (held.get(id) === fiber) held.delete(id)
+      })
+    },
+    dispose: () => Promise.all([...held.values()].map(fiber => fiber.dispose())),
+  }
+}
+
 export function createLocalToolGenerations<P, E, B extends ContentBlock>(
   input: LocalToolGenerationsInput<P, E, B>,
 ): ToolGenerations<P, E, B> {
@@ -61,12 +80,14 @@ export function createLocalToolGenerations<P, E, B extends ContentBlock>(
       diagnostic: 'author host retired',
     })
   const retirement = new AbortController()
-  input.host.effect(() => () => {
+  const handles = authorHandles()
+  // A binding on another scope would wait there for the next host and stand beside what that one loads.
+  input.host.effect(() => async () => {
     retired = true
     retirement.abort()
+    await handles.dispose()
   })
   const unlessRetired = <T>(work: Promise<T>) => orElse(work, retirement.signal, unavailable())
-  const handles = new Map<string, Awaited<ReturnType<Context['plugin']>>>()
   const flights = new Map<string, ReturnType<ToolGenerations<P, E, B>['ensureLoaded']>>()
   const unloadFlights = new Map<string, ReturnType<ToolGenerations<P, E, B>['unload']>>()
   const keyOf = (key: ToolBindingKey) => canonicalDigest(key)
@@ -85,7 +106,7 @@ export function createLocalToolGenerations<P, E, B extends ContentBlock>(
     if ('failure' in before) return registryFailure()
     if (!before.ok.some(row => sameBindingKey(row.key, key))) return fail({ kind: 'unknown-key' })
     const handle =
-      handles.get(keyOf(key)) ??
+      handles.of(keyOf(key)) ??
       [...input.host.registry.values()]
         .flatMap(runtime => [...runtime.fibers])
         .find(
@@ -143,7 +164,6 @@ export function createLocalToolGenerations<P, E, B extends ContentBlock>(
     } catch {
       return fail({ kind: 'unavailable', diagnostic: 'author disposal is incomplete' })
     }
-    handles.delete(keyOf(key))
     return succeed({ state: 'released' })
   }
   const service: ToolGenerations<P, E, B> = {
@@ -188,7 +208,8 @@ export function createLocalToolGenerations<P, E, B extends ContentBlock>(
             return current.digest === resolved.ok.module.executor.digest
               ? succeed({ key, state: 'recognized' })
               : fail({ kind: 'conflict' })
-          const fiber = input.host.plugin(
+          const scope = resolved.ok.scope ?? input.host
+          const fiber = scope.plugin(
             createToolAuthorPlugin(resolved.ok.module, resolved.ok.context),
             resolved.ok.config,
           )
@@ -228,7 +249,7 @@ export function createLocalToolGenerations<P, E, B extends ContentBlock>(
               diagnostic: 'author fiber published no contribution',
             })
           }
-          handles.set(id, fiber)
+          handles.keep(id, fiber)
           return succeed({ key, state: 'loaded' })
         } catch {
           return fail({ kind: 'unavailable', diagnostic: 'author source or fiber failed' })

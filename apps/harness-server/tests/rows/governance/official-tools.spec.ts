@@ -1,6 +1,11 @@
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
-import { awayTools, officialBindOf, standOfficialTool } from '../../../src/entry/official-tools.ts'
+import {
+  awayTools,
+  officialBindOf,
+  officialScopeOf,
+  standOfficialTool,
+} from '../../../src/entry/official-tools.ts'
 import {
   loadProductionRelease,
   TOOL_RELEASE_REGISTRANT_KEY,
@@ -50,8 +55,11 @@ describe('a tool an official Plugin puts', () => {
     const fiber = await ctx.plugin(plugin)
     await until(() => seen.includes('load:loaded'))
     expect([awayTools(ctx), officialBindOf(ctx, NAME)]).toEqual([[], bind])
+    // Its binding stands on the scope of the plugin that brings it.
+    expect(officialScopeOf(ctx, NAME)?.fiber).toBe(fiber)
     await fiber.dispose()
     expect([awayTools(ctx), officialBindOf(ctx, NAME)]).toEqual([[NAME], undefined])
+    expect(officialScopeOf(ctx, NAME)).toBeUndefined()
     expect(seen).toEqual(['put', 'load:loaded'])
   })
 
