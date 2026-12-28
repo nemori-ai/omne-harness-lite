@@ -84,6 +84,7 @@ describe('calendar and calendar-access rows', () => {
           'workspace/copies',
           'workspace/mention-search',
           'workspace/outside-files',
+          'workspace/telling-conventions',
         ])
         const environment = ['--independent', 'calendar/environment', 'timezone']
         const set = await tree.cli(['setting', 'set', ...environment, '--value', '"Europe/Paris"'])
