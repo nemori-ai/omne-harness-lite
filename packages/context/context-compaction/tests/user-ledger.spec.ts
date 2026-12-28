@@ -1,6 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import type { FoldEntry } from '../src/folded-entries.ts'
+import { DEFAULT_COMPACTION_CONFIGURATION as BY } from '../src/default-configuration.ts'
 import { foldEntryOf, genreOf } from '../src/folded-entries.ts'
 import { judgeMessage, originHeader } from '@omne-harness/message'
 import { nextMessageId, refOf } from './folded-fixture.ts'
@@ -10,12 +11,19 @@ import { pointingAt } from '../src/pointing.ts'
 import {
   NOTHING_LEFT_OUT,
   SENT_MARK,
-  buildUserLedger,
-  collectLedger,
+  buildUserLedger as buildWith,
+  collectLedger as collectWith,
   type LeftOut,
   type LedgerItem,
 } from '../src/folded-ledger.ts'
 
+const buildUserLedger = (items: readonly LedgerItem[], before: LeftOut, room: number) =>
+  buildWith(items, before, room, BY)
+const collectLedger = (
+  ...[prior, entries, archive, genre, ordinals]: readonly [
+    ...(Parameters<typeof collectWith> extends [...infer Given, unknown] ? Given : never),
+  ]
+) => collectWith(prior, entries, archive, genre, ordinals, BY)
 const item = (ordinal: number, text: string): LedgerItem => ({ ordinal, archive: 'ses_1', text })
 const foldOf = (text: string) => ({ role: 'compaction', text, calls: [], tokens: 1 })
 const readBack = (text: string) => parsePriorArtifacts([foldOf(text) as unknown as FoldEntry])
@@ -172,7 +180,7 @@ describe('the ledger of what the user said', () => {
 it('reads what a session is made of from its messages, not from an earlier fold', () => {
   const of = (role: string, tokens: number) => ({ role, tokens, text: '', calls: [] })
   const entries = [of('compaction', 90_000), of('tool', 3000), of('user', 1000)]
-  expect(genreOf(entries as unknown as FoldEntry[])).toBe('trajectory')
+  expect(genreOf(entries as unknown as FoldEntry[], BY)).toBe('trajectory')
 })
 
 describe('what a statement points at', () => {

@@ -1,5 +1,9 @@
 import type { CompactionInput } from '@omne-harness/agent-contract'
 import type { RecordEntryRef } from '@omne-harness/message'
+import {
+  DEFAULT_COMPACTION_CONFIGURATION,
+  type StateFoldedWzConfiguration,
+} from './default-configuration.ts'
 import { isPriorFolded, supersededOf, type FoldEntry, type FoldRole } from './folded-entries.ts'
 import {
   CJK_SEG_RE,
@@ -24,24 +28,27 @@ type TermEntry = { value: number; surface: string }
 type EpisodeTerms = { tf: Map<string, TermEntry> }
 type EpisodeChunk = readonly { entry: FoldEntry; ordinal: number }[]
 
-function roleTermWeight(role: FoldRole): number {
-  if (role === 'user') return 3.4
-  if (role === 'assistant') return 1.5
-  return 0.85
+function roleTermWeight(role: FoldRole, by: StateFoldedWzConfiguration): number {
+  if (role === 'user') return by.mapUserFactor
+  return role === 'assistant' ? by.mapAssistantFactor : by.mapToolFactor
 }
 
-function callScanText(call: FoldCall): string {
+function callScanText(call: FoldCall, by: StateFoldedWzConfiguration): string {
+  const { mapCallHeadChars: head, mapCallMiddleChars: amid, mapCallTailChars: tail } = by
   const args = call.arguments
-  if (args.length <= 2400) return `${call.name} ${args}`
-  const middle = Math.floor(args.length / 2)
-  return `${call.name} ${args.slice(0, 1200)} ${args.slice(middle - 600, middle + 600)} ${args.slice(-1000)}`
+  if (args.length <= head + amid) return `${call.name} ${args}`
+  const from = Math.floor(args.length / 2) - Math.floor(amid / 2)
+  return `${call.name} ${args.slice(0, head)} ${args.slice(from, from + amid)} ${args.slice(-tail)}`
 }
 
-function textScanOf({ role, text }: FoldEntry): string {
-  if (role === 'user') return text.slice(0, 8000)
-  if (role === 'assistant')
-    return text.slice(0, 3500) + (text.length > 3500 ? ` ${text.slice(-1500)}` : '')
-  return text.slice(0, 1600) + (text.length > 1600 ? ` ${text.slice(-800)}` : '')
+const endsOf = (text: string, head: number, tail: number): string =>
+  text.slice(0, head) + (text.length > head ? ` ${text.slice(-tail)}` : '')
+
+function textScanOf({ role, text }: FoldEntry, by: StateFoldedWzConfiguration): string {
+  if (role === 'user') return text.slice(0, by.mapUserChars)
+  return role === 'assistant'
+    ? endsOf(text, by.mapAssistantHeadChars, by.mapAssistantTailChars)
+    : endsOf(text, by.mapToolHeadChars, by.mapToolTailChars)
 }
 
 /** A number a machine made up is a word only where it was spoken of: in an answer or a call it says nothing of the content. */
@@ -50,10 +57,11 @@ function addWordTerms(
   scan: string,
   weight: number,
   isSpoken: boolean,
+  by: StateFoldedWzConfiguration,
 ): void {
   for (const raw of matches(WORD_RE, scan)) {
-    const word = normalizeTerm(raw)
-    if (!isAnchorTerm(word) || (!isSpoken && isMachineNumber(word))) continue
+    const word = normalizeTerm(raw, by)
+    if (!isAnchorTerm(word, by) || (!isSpoken && isMachineNumber(word))) continue
     const lower = word.toLowerCase()
     const existing = tf.get(lower)
     if (existing === undefined) {
@@ -66,21 +74,21 @@ function addWordTerms(
 }
 
 function addUnicodeTerms(tf: Map<string, TermEntry>, scan: string, weight: number): void {
-  for (const unicode of matches(UNICODE_SCRIPT_RE, scan.slice(0, 4000))) {
+  for (const unicode of matches(UNICODE_SCRIPT_RE, scan)) {
     if (!hasNonAscii(unicode)) continue
     const lower = unicode.toLowerCase()
     const existing = tf.get(lower)
-    if (existing === undefined) tf.set(lower, { value: weight * 1.15, surface: unicode })
-    else existing.value += weight * 1.15
+    if (existing === undefined) tf.set(lower, { value: weight, surface: unicode })
+    else existing.value += weight
   }
 }
 
 function addCjkTerms(tf: Map<string, TermEntry>, scan: string, weight: number): void {
-  for (const cjk of matches(CJK_SEG_RE, scan.slice(0, 2500))) {
+  for (const cjk of matches(CJK_SEG_RE, scan)) {
     if (cjk.length < 2) continue
     const existing = tf.get(cjk)
-    if (existing === undefined) tf.set(cjk, { value: weight * 0.85, surface: cjk })
-    else existing.value += weight * 0.85
+    if (existing === undefined) tf.set(cjk, { value: weight, surface: cjk })
+    else existing.value += weight
   }
 }
 
@@ -88,29 +96,36 @@ function hasCjkRole(role: FoldRole): boolean {
   return role === 'user' || role === 'assistant'
 }
 
-const termsOfEntries = new WeakMap<FoldEntry, ReadonlyMap<string, TermEntry>>()
+type Terms = ReadonlyMap<string, TermEntry>
+const termsOfEntries = new WeakMap<StateFoldedWzConfiguration, WeakMap<FoldEntry, Terms>>()
 
 /** The terms of one entry with their weights: the costly part of the map, gathered once for each entry. */
-export function entryTerms(entry: FoldEntry): ReadonlyMap<string, TermEntry> {
-  const known = termsOfEntries.get(entry)
+export function entryTerms(
+  entry: FoldEntry,
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
+): Terms {
+  const gathered = termsOfEntries.get(by) ?? new WeakMap<FoldEntry, Terms>()
+  termsOfEntries.set(by, gathered)
+  const known = gathered.get(entry)
   if (known !== undefined) return known
   const tf = new Map<string, TermEntry>()
-  const weight = roleTermWeight(entry.role)
-  const text = textScanOf(entry)
-  const calls = entry.calls.map(callScanText).join(' ')
+  const weight = roleTermWeight(entry.role, by)
+  const text = textScanOf(entry, by)
+  const calls = entry.calls.map(call => callScanText(call, by)).join(' ')
   const scan = `${text} ${calls}`
-  addWordTerms(tf, text, weight, entry.role !== 'tool')
-  addWordTerms(tf, calls, weight, false)
-  addUnicodeTerms(tf, scan, weight)
-  if (hasCjkRole(entry.role)) addCjkTerms(tf, scan, weight)
-  termsOfEntries.set(entry, tf)
+  addWordTerms(tf, text, weight, entry.role !== 'tool', by)
+  addWordTerms(tf, calls, weight, false, by)
+  addUnicodeTerms(tf, scan.slice(0, by.mapScriptChars), weight * by.mapScriptFactor)
+  if (hasCjkRole(entry.role))
+    addCjkTerms(tf, scan.slice(0, by.mapHanChars), weight * by.mapHanFactor)
+  gathered.set(entry, tf)
   return tf
 }
 
-function episodeTerms(chunk: EpisodeChunk): EpisodeTerms {
+function episodeTerms(chunk: EpisodeChunk, by: StateFoldedWzConfiguration): EpisodeTerms {
   const tf = new Map<string, TermEntry>()
   for (const { entry } of chunk)
-    for (const [term, { value, surface }] of entryTerms(entry)) {
+    for (const [term, { value, surface }] of entryTerms(entry, by)) {
       const existing = tf.get(term)
       if (existing === undefined) {
         tf.set(term, { value, surface })
@@ -155,15 +170,21 @@ function documentFrequencies(terms: readonly EpisodeTerms[]): Map<string, number
   return df
 }
 
-function isCommonTerm(lower: string, df: ReadonlyMap<string, number>, nEps: number): boolean {
-  return nEps >= 10 && (df.get(lower) ?? 0) > Math.floor(nEps * 0.45)
+function isCommonTerm(
+  lower: string,
+  df: ReadonlyMap<string, number>,
+  nEps: number,
+  by: StateFoldedWzConfiguration,
+): boolean {
+  if (nEps < by.mapCommonStretches) return false
+  return (df.get(lower) ?? 0) > Math.floor(nEps * by.mapCommonShare)
 }
 
-function surfaceSpecificity(surface: string): number {
+function surfaceSpecificity(surface: string, by: StateFoldedWzConfiguration): number {
   let spec = 1
-  if (/[_/.:]/u.test(surface)) spec += 0.85
-  if (/\d/u.test(surface) && /[A-Za-z]/u.test(surface)) spec += 0.85
-  if (upperCount(surface) >= 2) spec += 0.75
+  if (/[_/.:]/u.test(surface)) spec += by.mapPathBonus
+  if (/\d/u.test(surface) && /[A-Za-z]/u.test(surface)) spec += by.mapMixedBonus
+  if (upperCount(surface) >= 2) spec += by.mapCapitalsBonus
   return spec
 }
 
@@ -171,16 +192,17 @@ function anchorTermsOf(
   tf: ReadonlyMap<string, TermEntry>,
   df: ReadonlyMap<string, number>,
   nEps: number,
+  by: StateFoldedWzConfiguration,
 ): string {
   const scored: { score: number; surface: string }[] = []
   for (const [lower, { value, surface }] of tf) {
-    if (isCommonTerm(lower, df, nEps)) continue
+    if (isCommonTerm(lower, df, nEps, by)) continue
     const idf = Math.log(1 + nEps / (1 + (df.get(lower) ?? 0)))
-    scored.push({ score: Math.log1p(value) * surfaceSpecificity(surface) * idf, surface })
+    scored.push({ score: Math.log1p(value) * surfaceSpecificity(surface, by) * idf, surface })
   }
   scored.sort((left, right) => right.score - left.score)
   return scored
-    .slice(0, 9)
+    .slice(0, by.mapWords)
     .map(item => item.surface)
     .join(', ')
 }
@@ -197,22 +219,23 @@ function maybeAssistantSnip(
   ordinal: number,
   clean: string,
   aSnips: string[],
+  most: number,
 ): void {
   if (entry.role !== 'assistant' || entry.calls.length > 0 || aSnips.length >= 1) return
-  aSnips.push(`e${ordinal} A:${clean.slice(0, 78)}`)
+  aSnips.push(`e${ordinal} A:${clean.slice(0, most)}`)
 }
 
-function episodeNotes(chunk: EpisodeChunk): string {
+function episodeNotes(chunk: EpisodeChunk, most: number): string {
   const uSnips: string[] = []
   const aSnips: string[] = []
   for (const { entry, ordinal } of chunk) {
     const clean = flattenText(entry.text)
     if (isSkippableNote(clean)) continue
     if (entry.role === 'user') {
-      uSnips.push(`e${ordinal} U:${clean.slice(0, 78)}`)
+      uSnips.push(`e${ordinal} U:${clean.slice(0, most)}`)
       continue
     }
-    maybeAssistantSnip(entry, ordinal, clean, aSnips)
+    maybeAssistantSnip(entry, ordinal, clean, aSnips, most)
   }
   const picked = uSnips.length <= 2 ? uSnips : [uSnips[0] ?? '', uSnips.at(-1) ?? '']
   return [...picked, ...aSnips.slice(0, 1)].filter(note => note.length > 0).join(' ; ')
@@ -242,12 +265,13 @@ function episodeItem(
   nEps: number,
   before: (entry: FoldEntry) => RecordEntryRef | undefined,
   archive: string | null,
+  by: StateFoldedWzConfiguration,
 ): MapItem | null {
   const first = chunk[0]
   const last = chunk[chunk.length - 1]
   if (first === undefined || last === undefined) return null
-  const anchors = anchorTermsOf(terms?.tf ?? new Map(), df, nEps)
-  const notes = episodeNotes(chunk)
+  const anchors = anchorTermsOf(terms?.tf ?? new Map(), df, nEps, by)
+  const notes = episodeNotes(chunk, by.mapSnippetChars)
   const loc = mapLocation(archive, before(first.entry))
   const line = formatMapLine(first, last, anchors, notes, loc)
   return {
@@ -272,16 +296,20 @@ function* addMapEpisodes(
   fresh: readonly { entry: FoldEntry; ordinal: number }[],
   before: (entry: FoldEntry) => RecordEntryRef | undefined,
   archive: string | null,
+  by: StateFoldedWzConfiguration,
 ): Generator<void, void> {
   if (fresh.length === 0) return
-  const targetEpisodes = Math.min(90, Math.max(16, Math.floor(fresh.length / 20)))
+  const targetEpisodes = Math.min(
+    by.mapMostStretches,
+    Math.max(by.mapLeastStretches, Math.floor(fresh.length / by.mapStretchEntries)),
+  )
   const step = Math.max(1, Math.ceil(fresh.length / Math.max(1, targetEpisodes)))
   const chunks = chunkEntries(fresh, step)
-  const terms = chunks.map(chunk => episodeTerms(chunk))
+  const terms = chunks.map(chunk => episodeTerms(chunk, by))
   const df = documentFrequencies(terms)
   const nEps = Math.max(1, chunks.length)
   for (const [index, chunk] of chunks.entries()) {
-    const item = episodeItem(chunk, terms[index], df, nEps, before, archive)
+    const item = episodeItem(chunk, terms[index], df, nEps, before, archive, by)
     if (item !== null) map.set(item.start, item)
     yield
   }
@@ -353,10 +381,11 @@ export function* collectMap(
   priorMap: ReadonlyMap<number, MapItem>,
   archive: string | null,
   ordinals: ReadonlyMap<RecordEntryRef, number>,
+  by: StateFoldedWzConfiguration,
 ): Generator<void, MapItem[]> {
   const fresh = freshMapEntries(summarized, ordinals, supersededOf(summarized, ordinals))
   const map = new Map<number, MapItem>(priorMap)
-  yield* addMapEpisodes(map, fresh, readsFrom(input, summarized), archive)
+  yield* addMapEpisodes(map, fresh, readsFrom(input, summarized), archive, by)
   return [...map.values()].sort((left, right) => left.start - right.start)
 }
 

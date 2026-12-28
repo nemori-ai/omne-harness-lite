@@ -19,7 +19,10 @@ async function frozenFor(
         : result
     }
   }
-  const prepared = await w.requests.prepare(w.prepareInput(overrides))
+  // An execution that asks nothing is one a held request for a compaction opened.
+  const conditions = { ...w.conditions, compactionRequested: true as const }
+  const held = overrides.asksNothing === true ? { conditions } : {}
+  const prepared = await w.requests.prepare(w.prepareInput({ ...held, ...overrides }))
   if (!('ok' in prepared) || prepared.ok.kind !== 'needs-compaction')
     throw new Error(`expected needs-compaction, got ${JSON.stringify(prepared)}`)
   const read = await w.compactionInputs.read({ ...w.access, reference: prepared.ok.input })

@@ -704,10 +704,10 @@ export declare function judgeNeededCompaction(value: unknown): Outcome<NeededCom
 
 ```ts
 export type CompactionSource = 'budget' | 'requested' | 'before-rewrite';
-export type CompactionEnding = 'adopted' | 'handoff-advised' | 'nothing-to-compact' | 'failed' | 'cancelled' | 'unavailable' | 'unknown' | 'adoption-refused';
+export type CompactionEnding = 'adopted' | 'handoff-advised' | 'nothing-to-compact' | 'handoffs-spent' | 'failed' | 'cancelled' | 'unavailable' | 'unknown' | 'adoption-refused';
 export type CompactionDisposition = Readonly<{
     next: 'prepare-again' | 'go-on' | 'end-cannot-fit' | 'end-compaction-failed' | 'as-controlled' | 'retry' | 'cancel-then-go-on' | 'recall' | 'record-refusal' | 'record-refusal-then-go-on' | 'end-handed-off';
-    note: 'compacted' | 'nothing-to-compact' | 'failed' | null;
+    note: 'compacted' | 'nothing-to-compact' | 'handoffs-spent' | 'failed' | null;
 }>;
 export declare function compactionDisposition(source: CompactionSource, ending: CompactionEnding): CompactionDisposition;
 ```
@@ -2477,7 +2477,7 @@ export type UnadoptedCompaction = Readonly<{
     calledFor: CompactionSource;
     reason: string;
 }> & (Readonly<{
-    ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit';
+    ending: 'nothing-to-compact' | 'handoffs-spent' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit';
 }> | Readonly<{
     ending: 'handoff-advised';
     baton: CompactionBaton;

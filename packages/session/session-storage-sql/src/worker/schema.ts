@@ -229,3 +229,10 @@ export const ATTEMPT_GRANT_MIGRATION = Object.freeze({
   owner: 'session',
   id: '005-attempt-grant',
 })
+
+export const REPLY_INDEX_MIGRATION = Object.freeze({ owner: 'session', id: '022-reply-index' })
+export const REPLY_INDEX_STATEMENTS: readonly string[] = [
+  `CREATE INDEX sl_model_view_reply_idx
+    ON sl_model_view (tenant, session, json_extract(shape, '$.id'))
+    WHERE json_extract(shape, '$.role') = 'assistant'`,
+]

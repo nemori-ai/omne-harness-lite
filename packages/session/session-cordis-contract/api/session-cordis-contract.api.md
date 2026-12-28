@@ -483,6 +483,7 @@
 - `compactionAfterTerminal` · 包 `@omne-harness/session-contract`
 - `compactionCallChangeOf` · 包 `@omne-harness/session-contract`
 - `compactionContextForView` · 包 `@omne-harness/session-contract`
+- `compactionInputId` · 包 `@omne-harness/session-contract`
 - `consumptionIdOf` · 包 `@omne-harness/session-contract`
 - `contextScopeOf` · 包 `@omne-harness/session-contract`
 - `contextScopesOf` · 包 `@omne-harness/session-contract`
@@ -519,6 +520,7 @@
 - `handsOff` · 包 `@omne-harness/session-contract`
 - `heardPlaceOf` · 包 `@omne-harness/session-contract`
 - `heldBack` · 包 `@omne-harness/session-contract`
+- `holdsTheRequest` · 包 `@omne-harness/session-contract`
 - `inBackground` · 包 `@omne-harness/session-contract`
 - `inSegment` · 包 `@omne-harness/session-contract`
 - `incompleteAuthorization` · 包 `@omne-harness/session-contract`

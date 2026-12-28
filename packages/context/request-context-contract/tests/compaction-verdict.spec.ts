@@ -181,6 +181,21 @@ describe('an assembly that is to compact says what for', () => {
     })
   })
 
+  it('the wish of a person and never the budget, where nothing is to be asked', async () => {
+    const f = over()
+    const asked = { ...f.input, compactionRequested: true as const, asksNothing: true as const }
+    const result = await assemble(asked, f.ports, f.policies)
+    expect(result).toMatchObject({ kind: 'needs-compaction', calledFor: 'requested' })
+    if (result.kind !== 'needs-compaction') throw new Error(result.kind)
+    expect(result.candidate.verdict.kind).toBe('needs-compaction')
+    // What did not come of it ends nothing: a request too large to send is not sent.
+    const previous = { candidate: f.input.identity.candidate, enteredCompaction: true }
+    const entered = { ...asked, previous }
+    expect((await assemble(entered, over().ports, f.policies)).kind).toBe(
+      'candidate-before-extension',
+    )
+  })
+
   it('that it cannot fit, where it went through a compaction and is still over the line', async () => {
     const f = over()
     const result = await assemble(f.input, f.ports, f.policies)

@@ -14,6 +14,8 @@ export type OnlineHandoffSensorInput = Readonly<{
   totalHighPriorityTokens: number
   duplicateSymbolVersionsMax: number
   epsilon: number
+  versionFreeBits: number
+  versionBitCost: number
   steps: number
   handoffSteps: number
 }>
@@ -60,7 +62,7 @@ export function evaluateOnlineHandoffSensor(
       : 0
   const spineLoss = input.evictedHighPriorityTokens / Math.max(1, input.totalHighPriorityTokens)
   const collisionBits = Math.log2(Math.max(1, input.duplicateSymbolVersionsMax))
-  const dCol = Math.max(0, (collisionBits - 3.6) * 0.03)
+  const dCol = Math.max(0, (collisionBits - input.versionFreeBits) * input.versionBitCost)
   // The wall that is passed the furthest decides: nothing says that the two fail independently.
   const dHot = Math.max(dSat, spineLoss)
   const dEst = Math.max(dHot, dCol)

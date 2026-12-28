@@ -1,9 +1,11 @@
 import {
+  compactionInputId,
   type EntryId,
   type Relation,
   type RunId,
   type SessionFrozen,
   type SessionId,
+  type SessionOperationId,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { creation } from '@omne-harness/session-contract/testing'
@@ -20,6 +22,7 @@ const active: Asked = {
   run: { kind: 'none' },
   relation: { kind: 'main' },
   creation: creation(),
+  pending: [],
 }
 const runOf = (initial: readonly string[]) =>
   ({ kind: 'active', run: 'run-1', initial }) as unknown as WorkSnapshot['run']
@@ -114,6 +117,21 @@ describe('the limit of the handoffs of a work thread', () => {
     expect(told(spent, 0)).toEqual({ canHandoff: false, handoffsSpent: true })
     expect(told(spent, 1)).toEqual({ canHandoff: false })
     expect(told({ kind: 'unread' }, 0)).toEqual({ canHandoff: false })
+  })
+
+  it('does not wait for the very compaction that asks', () => {
+    const spent = { kind: 'spent', most: 5 } as const
+    const compactionRequest = 'op-compact' as SessionOperationId
+    const own = compactionInputId(SESSION, compactionRequest)
+    const told = (more: Partial<Asked>, openWork: number) =>
+      handoffStanding(session(6, more), SESSION, openWork, spent).handoffsSpent ?? false
+    for (const held of [{ pending: [own] }, { taken: [own] }]) {
+      expect(told({ compactionRequest, ...held }, 1)).toBe(true)
+      expect(told({ compactionRequest, ...held }, 2)).toBe(false)
+      expect(told(held, 1)).toBe(false)
+    }
+    expect(told({ compactionRequest }, 0)).toBe(true)
+    expect(told({ compactionRequest }, 1)).toBe(false)
   })
 
   it('is no reason for a session that hands off never', async () => {

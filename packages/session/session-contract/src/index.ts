@@ -128,6 +128,7 @@ export {
   type CompactionRequestQuestion,
   mayHandOff,
 } from './compaction-request.ts'
+export { compactionInputId, holdsTheRequest } from './compaction-input.ts'
 export {
   INGRESS_FAMILIES,
   deriveDriveOperation,

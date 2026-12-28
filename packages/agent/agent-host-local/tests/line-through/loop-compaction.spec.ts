@@ -417,6 +417,14 @@ describe('a compaction the person asked for', () => {
     expect(await ended(w)).toMatchObject([{ ending: 'nothing-to-compact', calledFor: 'requested' }])
   })
 
+  it('that finds the handoffs spent says so, and the run ends without failing', async () => {
+    const spent = { kind: 'cannot-fit', reason: 'handoffs-spent', diagnostic: 'spent' } as const
+    const { w, run } = await compacted(() => spent, 'compact-only-spent')
+    await run()
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(await ended(w)).toMatchObject([{ ending: 'handoffs-spent', calledFor: 'requested' }])
+  })
+
   it('whose summary the message admission refuses ends the same way, with the refusal kept', async () => {
     const { w, model, run } = await compacted(() => 'summary', 'compact-only-refused', 'scripted')
     const fallback = createScriptedMessageHandoff<unknown>().port.prepare
@@ -494,6 +502,7 @@ describe('a compaction the person asked for', () => {
     expect(compaction.requests).toEqual([])
     expect(model.asked()).toBe(0)
     expect(await held(w)).toBeUndefined()
+    expect(await ended(w)).toMatchObject([{ ending: 'nothing-to-compact', calledFor: 'requested' }])
   })
 
   it('made while a run goes on is acted on before the next request of that run, which then goes on', async () => {
