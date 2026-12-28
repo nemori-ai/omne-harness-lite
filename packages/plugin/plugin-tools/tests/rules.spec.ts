@@ -207,7 +207,7 @@ describe('show a point: both trees in one form', () => {
     expect(text).toContain('only GET is sent by feed')
   })
 
-  it('ports too many for the first look keep their place before the shape, each answer cut short', async () => {
+  it('thirty ports are each listed in the first look, before the shape; what they answer is told by each on its own', async () => {
     const wide = Object.fromEntries(
       Array.from({ length: 40 }, (_, at) => [`field${String(at)}`, { shape: { kind: 'text' } }]),
     )
@@ -237,10 +237,10 @@ describe('show a point: both trees in one form', () => {
     })
     expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(4096)
     expect(text).toContain('under needs on its server side')
-    expect(text).toContain('fetch — the call of port00')
+    for (const key of keys) expect(text).toContain(`  ${key}.fetch({ url }) — the call of ${key}\n`)
     expect(text).toContain('more lines. Ask for one place on its own')
-    expect(text).not.toContain('field0: text')
-    expect(text).not.toContain('what the domain read for this call; '.repeat(3))
+    expect(text).not.toContain('field39: text')
+    expect(text).not.toContain('what the domain read for this call')
   })
 
   it('what the asker holds comes before what the deployment holds, so a cut drops the deployment first', async () => {

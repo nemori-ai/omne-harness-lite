@@ -1,4 +1,5 @@
 import { shownContent, type FileContent, type FileDraft } from '@omne-harness/file-view-contract'
+import fc from 'fast-check'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DeviceDrafts } from '../src/model/device-drafts.ts'
 import { FileDesk, type SignedIn } from '../src/model/file-desk.ts'
@@ -662,4 +663,65 @@ describe('one open file', () => {
     await at.until('clean')
     expect(living.disk).toBe('mine\n')
   })
+})
+
+it('neither side loses a line, in whatever order both write other lines and saves are answered, lost, met or refused', async () => {
+  const act = fc.oneof(
+    { weight: 3, arbitrary: fc.constant({ kind: 'types' as const }) },
+    {
+      weight: 3,
+      arbitrary: fc.record({ kind: fc.constant('others' as const), isHeard: fc.boolean() }),
+    },
+    {
+      weight: 3,
+      arbitrary: fc.record({
+        kind: fc.constant('saves' as const),
+        how: fc.constantFrom('answered', 'lost', 'lost-on-the-way', 'renamed', 'refused'),
+      }),
+    },
+    { weight: 1, arbitrary: fc.constant({ kind: 'holds' as const }) },
+    { weight: 1, arbitrary: fc.constant({ kind: 'releases' as const }) },
+    { weight: 2, arbitrary: fc.constant({ kind: 'waits' as const }) },
+  )
+  const put = (text: FileContent, line: number, words: string): string =>
+    String(text)
+      .split('\n')
+      .map((each, at) => (at === line ? words : each))
+      .join('\n')
+  const turn = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms))
+  await fc.assert(
+    fc.asyncProperty(fc.array(act, { maxLength: 14 }), async acts => {
+      const living = await LivingFile.of('src/cart.ts', CART)
+      const at = await opened(living)
+      let [mine, theirs] = ['six', 'two']
+      for (const [index, each] of acts.entries()) {
+        if (each.kind === 'types') {
+          mine = `mine ${String(index)}`
+          at.type(put(at.shown(), 5, mine))
+        } else if (each.kind === 'others') {
+          theirs = `theirs ${String(index)}`
+          await living.edit(text => put(text, 1, theirs), each.isHeard ? 'agent' : null)
+        } else if (each.kind === 'saves') {
+          living.next = each.how
+          at.file.save()
+        } else if (each.kind === 'holds') living.held ??= []
+        else if (each.kind === 'releases') living.release()
+        else await turn()
+      }
+      living.release()
+      living.next = 'answered'
+      living.tell()
+      const isDone = () => at.state().kind === 'clean' && String(living.disk) === String(at.shown())
+      for (let tries = 0; tries < 40 && !isDone(); tries += 1) {
+        await turn(tries < 20 ? 0 : 20)
+        at.file.save()
+      }
+      await turn()
+      const lines = String(living.disk).split('\n')
+      expect([lines[1], lines[5], at.state().kind]).toEqual([theirs, mine, 'clean'])
+      expect(at.shown()).toBe(living.disk)
+      at.stop()
+    }),
+    { numRuns: 200 },
+  )
 })
