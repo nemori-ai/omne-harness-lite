@@ -380,13 +380,17 @@ const WHOLE_BLOCKS = [EXEMPLARS, 'ports lent now']
 const bytesOf = (lines: readonly string[]): number =>
   lines.reduce((sum, line) => sum + sizeOf(line) + 1, 0)
 
-function cutRanks(told: readonly string[], isCrowded: boolean): number[] {
+function exemplarsIn(told: readonly string[]): ReadonlySet<number> {
+  const from = told.findIndex(line => line.startsWith(EXEMPLARS)) + 1
+  const count = told.slice(from).findIndex(line => !line.startsWith('  '))
+  const to = count < 0 ? told.length : from + count
+  return new Set(from === 0 ? [] : told.slice(from, to).map((_, index) => from + index))
+}
+
+function cutRanks(told: readonly string[]): number[] {
   const copy = told.indexOf('a member, to copy:')
   let block: number | undefined
-  let isExemplar = false
   return told.map((line, index) => {
-    if (!line.startsWith('  ')) isExemplar = line.startsWith(EXEMPLARS)
-    else if (isExemplar && isCrowded) return 1
     if (line === FIELDS) block = 2
     else if (WHOLE_BLOCKS.some(head => line.startsWith(head))) block = 0
     else if (!line.startsWith('  ')) block = undefined
@@ -403,8 +407,9 @@ export function firstLook(lines: readonly string[]): readonly string[] {
   const room = FIRST_LOOK_BYTES - 160 - bytesOf(placed)
   if (bytesOf(told) <= room) return [...told, ...placed]
   const whole = (rank: readonly number[]) => told.filter((_, index) => rank[index] === 0)
-  const roomiest = cutRanks(told, false)
-  const rank = bytesOf(whole(roomiest)) <= room ? roomiest : cutRanks(told, true)
+  const roomiest = cutRanks(told)
+  const giveWay = bytesOf(whole(roomiest)) <= room ? new Set<number>() : exemplarsIn(told)
+  const rank = roomiest.map((each, index) => (giveWay.has(index) ? 1 : each))
   let left = room - bytesOf(whole(rank))
   if (left < 0) {
     const kept = cutTo(whole(rank), room - 120, () => '')
