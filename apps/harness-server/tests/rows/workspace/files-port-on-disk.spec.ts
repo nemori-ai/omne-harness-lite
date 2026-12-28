@@ -201,9 +201,11 @@ describe('of what the call it is made in may read', () => {
     expect(await narrow.read('docs/open/a.md', 'docs/kept/s.md')).toEqual(['mine word', 'refused'])
     expect(await narrow.found('docs', 'word')).toBe('refused')
     const except = { read: [{ root: join(root, 'docs/kept'), why: 'kept', instead: null }] }
-    const wide = portOn(root, { read: [root], except } as unknown as FilesScope)
-    expect(await wide.read('docs/open/a.md', 'docs/kept/s.md')).toEqual(['mine word', 'refused'])
-    expect(await wide.found('docs', 'word')).toEqual(['docs/open/a.md'])
+    for (const scope of [{ read: [root], except }, { except }]) {
+      const wide = portOn(root, scope as unknown as FilesScope)
+      expect(await wide.read('docs/open/a.md', 'docs/kept/s.md')).toEqual(['mine word', 'refused'])
+      expect(await wide.found('docs', 'word')).toEqual(['docs/open/a.md'])
+    }
   })
 })
 
