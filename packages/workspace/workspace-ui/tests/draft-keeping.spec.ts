@@ -1,5 +1,5 @@
 import type { WorkspaceRecordedChangeBody } from '@omne-harness/workspace-protocol'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { DraftKeeping } from '../src/model/draft-keeping.ts'
 import { fileOf, identityOf } from '../src/model/file-identity.ts'
 import { FileMarks } from '../src/model/file-marks.ts'
@@ -16,6 +16,7 @@ async function world(...files: readonly string[]) {
   const disk = new Map(files.map(file => [file, `mark of ${file}`]))
   const drafts = new Map(files.map(file => [identityOf({ at: AT, path: file }), file]))
   const listeners = new Set<() => void>()
+  let who: typeof tenant | undefined = tenant
   const unheard: Recorded[] = []
   let position = 0
   const trails = new FileTrails(async () => {
@@ -55,7 +56,7 @@ async function world(...files: readonly string[]) {
     reads,
     marks: new FileMarks(),
     seeking: new FileSeeking(reads, trails),
-    tenant: () => tenant,
+    tenant: () => who,
   })
   keeping.start()
   const lists = async () => {
@@ -64,8 +65,18 @@ async function world(...files: readonly string[]) {
     await settle()
   }
   await lists()
+  const types = (path: string) => {
+    drafts.set(identityOf({ at: AT, path }), `typed at ${path}`)
+    for (const listener of listeners) listener()
+  }
   return {
     lists,
+    types,
+    opens: (path: string) => keeping.opened(identityOf({ at: AT, path })),
+    signs(isIn: boolean) {
+      who = isIn ? tenant : undefined
+      for (const listener of listeners) listener()
+    },
     hears: async () => {
       await trails.readOn(AT)
       await keeping.settle()
@@ -110,4 +121,43 @@ it('a draft is not taken for another file that is seen where its own was, before
   makes('a')
   await lists()
   expect(where()).toEqual(['a at c'])
+})
+
+describe('what is typed in a file that had been given its name while it was open', () => {
+  async function renamed() {
+    const here = await world()
+    here.makes('old')
+    here.moves('old', 'new')
+    await here.hears()
+    return here
+  }
+
+  it('stays with it, though it is put away only once its tab is closed', async () => {
+    const { opens, types, lists, where } = await renamed()
+    opens('new')()
+    types('new')
+    await lists()
+    expect(where()).toEqual(['typed at new at new'])
+  })
+
+  it('goes where that file went between', async () => {
+    const { opens, types, moves, hears, lists, where } = await renamed()
+    opens('new')()
+    moves('new', 'newer')
+    types('new')
+    await hears()
+    await lists()
+    expect(where()).toEqual(['typed at new at newer'])
+  })
+
+  it('stays with it, though nobody was signed in for a while as it was closed', async () => {
+    const { opens, types, signs, lists, where } = await renamed()
+    const close = opens('new')
+    types('new')
+    signs(false)
+    close()
+    signs(true)
+    await lists()
+    expect(where()).toEqual(['typed at new at new'])
+  })
 })

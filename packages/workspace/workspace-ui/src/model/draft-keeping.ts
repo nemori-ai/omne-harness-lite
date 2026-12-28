@@ -18,6 +18,8 @@ type Kept = Readonly<{
   isSought: boolean
 }>
 
+const CLOSES_KNOWN = 200
+
 /** Keeps each draft that nobody has open with the file it was made of. When another file may stand at that path, the
  * draft is set apart from it: both are left, and the person puts them together. */
 export class DraftKeeping {
@@ -29,6 +31,7 @@ export class DraftKeeping {
   readonly #seeking: Pick<FileSeeking, 'follow' | 'isMisled'>
   readonly #tenant: () => TenantId | undefined
   readonly #open = new Map<string, number>()
+  readonly #stepsAtClose = new Map<string, number>()
   readonly #arriving = new Map<string, Pick<Kept, 'seen' | 'isTyped'>>()
   readonly #kept = new Map<string, Kept>()
   #of: TenantId | undefined
@@ -65,13 +68,26 @@ export class DraftKeeping {
   /** A tab has the file now, and takes its draft along itself. */
   opened(identity: string): () => void {
     this.#open.set(identity, (this.#open.get(identity) ?? 0) + 1)
+    this.#stepsAtClose.delete(identity)
+    const tenant = this.#tenant()
     this.#become(identity, { isGone: false, isSought: false })
     return () => {
       const left = (this.#open.get(identity) ?? 1) - 1
       if (left > 0) this.#open.set(identity, left)
-      else this.#open.delete(identity)
+      else this.#close(identity, tenant)
       void this.settle()
     }
+  }
+
+  #close(identity: string, tenant: TenantId | undefined): void {
+    this.#open.delete(identity)
+    const named = fileOf(identity)
+    if (named === null || tenant === undefined) return
+    const { workspace, instance } = named
+    this.#stepsAtClose.set(identity, this.#trails.count({ tenant, workspace, instance }))
+    const [oldest] = this.#stepsAtClose.keys()
+    if (this.#stepsAtClose.size > CLOSES_KNOWN && oldest !== undefined)
+      this.#stepsAtClose.delete(oldest)
   }
 
   async catchUp(file: FileAt): Promise<FileAt> {
@@ -165,8 +181,9 @@ export class DraftKeeping {
       const file = { at: { tenant, workspace, instance }, path }
       const count = this.#trails.count(file.at)
       // One that nobody has open was left here before: all that happened since this began may be of its file.
-      const isTyped = this.#open.has(identity)
-      const from = this.#arriving.get(identity) ?? { seen: isTyped ? count : 0, isTyped }
+      const typedAt = this.#open.has(identity) ? count : this.#stepsAtClose.get(identity)
+      const isTyped = typedAt !== undefined
+      const from = this.#arriving.get(identity) ?? { seen: typedAt ?? 0, isTyped }
       const where = { path, apart: null }
       const was = this.#kept.get(identity) ?? {
         file,
