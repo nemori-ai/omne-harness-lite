@@ -117,7 +117,7 @@ private final class Boxes: NSObject, NSApplicationDelegate, NSTextViewDelegate, 
     ]
     for (title, action) in does { stack.addArrangedSubview(NSButton(title: title, target: self, action: action)) }
     let few = NSPopUpButton(title: "Few", target: self, action: #selector(picks))
-    few.addItems(withTitles: ["One", "Two", "Three"])
+    few.addItems(withTitles: ["One", "Two", "Three", "Tall", "Top rated", "Top priced"])
     few.setAccessibilityLabel("Few")
     let ends = NSComboBox(frame: NSRect(x: 0, y: 0, width: 160, height: 26))
     ends.addItems(withObjectValues: ["apple", "apricot", "avocado"])

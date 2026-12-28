@@ -78,20 +78,25 @@ it(
   'chooses from a list in a window and in a page, and nothing is off for it',
   { skip: !MAY_ADD_A_SCREEN, timeout: 150_000 },
   async () => {
+    const page = trialLog('shell')
+    page.forget()
     const all = []
-    for (const [app, program, two, three] of [
-      [BOXES.name, BOXES.name, 'Two', 'Three'],
-      ['Trial Shell', 'TrialShell', 'two', 'three'],
+    for (const [app, program, plain, spaced, like] of [
+      [BOXES.name, BOXES.name, 'Two', 'Top rated', 'Top priced'],
+      ['Trial Shell', 'TrialShell', 'two', 'top rated', 'top priced'],
     ] as const) {
       const { came } = await asked(app, program, own => {
         const picks = (option: string) => async () => {
           const on = await own.ref(/pop up button "Few" .*?ref=(\S+)/u)
           return own.act({ do: 'pick', on, option })
         }
-        return { two: picks(two), three: picks(three) }
+        return { plain: picks(plain), spaced: picks(spaced), like: picks(like), again: picks(spaced) }
       })
       all.push(came)
     }
-    expect(all).toEqual([1, 2].map(() => ({ two: [GOES, []], three: [GOES, []] })))
+    const each = { plain: ['done', []], spaced: ['done', []], like: ['done', []], again: ['done', []] }
+    expect(all).toEqual([each, each])
+    // At a space some engines open the list, and bring the window up with it.
+    expect(page.lines()).not.toContain('space')
   },
 )
