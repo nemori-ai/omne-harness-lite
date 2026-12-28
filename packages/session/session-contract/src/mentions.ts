@@ -189,6 +189,14 @@ async function checkedAll(
   }
 }
 
+function shownWith(
+  { by, quote }: Mention,
+  { version, file }: Extract<MentionCheck, { kind: 'here' }>,
+): Pick<HeldMention, 'shownFile'> {
+  const isShown = by === 'person' && quote !== undefined && version !== null
+  return isShown && file !== undefined ? { shownFile: file } : {}
+}
+
 /** Settles what words point at: one a person pointed at that is not there stops them all, one the interface added is left out. */
 export async function settleMentions(
   brought: readonly Mention[],
@@ -203,13 +211,9 @@ export async function settleMentions(
   const seen: string[] = []
   for (const [at, { index, mention }] of asked.entries()) {
     const found = checked[at]!
-    const { quote, isDrafted, ...rest } = mention
+    const { quote: _, isDrafted, ...rest } = mention
     if (found.kind === 'here') {
-      const shownFile =
-        mention.by !== 'person' || quote === undefined || found.version === null || !found.file
-          ? {}
-          : { shownFile: found.file }
-      held.push({ ...rest, version: found.version, ...shownFile })
+      held.push({ ...rest, version: found.version, ...shownWith(mention, found) })
       if (mention.by === 'interface') seen.push(lineOf('在看', found.says, isDrafted))
       else lines.push(lineOf(quotedName(mention.shown), found.says, isDrafted))
       if (mention.by === 'person') quotes.push(...quotesOf(mention))

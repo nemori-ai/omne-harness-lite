@@ -27,11 +27,9 @@ export function usePointAt(things: readonly PointedThing[]) {
   const [why, say] = useState<string | null>(null)
   const [first] = things
   if (pointing === null || first === undefined) return null
-  const many = things.length > 1 ? `把选中的 ${String(things.length)} 样指给 agent` : null
   return {
     things,
-    many,
-    label: many ?? `把「${first.name}」指给 agent`,
+    label: `把${things.length > 1 ? `选中的 ${String(things.length)} 样` : `「${first.name}」`}指给 agent`,
     pointing,
     why,
     point() {

@@ -59,6 +59,8 @@ export function useChosenRows(rows: readonly Row[], open: string | null, focused
       return thing === null ? [] : [thing]
     },
     end: () => keep(NONE),
+    /** What is chosen stays only where this row is one of it. */
+    keepIf: (row: Row): void => (things.has(row.getId()) ? undefined : keep(NONE)),
     /** Shift marks the words between as well, and takes the focus from the row the choice began at. */
     keepsFocus(event: MouseEvent): void {
       if (canPoint && event.shiftKey) event.preventDefault()

@@ -455,6 +455,7 @@ function Row({
   })
   const acted = actedOf(row, doing)
   const pointed = usePointAt(chosen.thingsAt(item))
+  const isMany = pointed !== null && pointed.things.length > 1
   const atHand = useRef(pointed)
   atHand.current = pointed
   const convention = useConvention(placeOf(row))
@@ -465,16 +466,16 @@ function Row({
   const field = asked !== null && isAsked(row, asked) ? asked : null
   const first: AskedAt['first'] = begin => (
     <>
-      {pointed?.many == null ? conventionItems(convention, begin) : null}
+      {isMany ? null : conventionItems(convention, begin)}
       {pointed === null ? null : (
         <DropdownMenuItem onSelect={begin(pointed.point)}>
-          {pointed.many ?? '指给 agent'}
+          {isMany ? pointed.label : '指给 agent'}
         </DropdownMenuItem>
       )}
     </>
   )
   const askedAt = menu === null ? null : { at: menu, first, shut: () => setMenu(null) }
-  const isOwnMenu = acted === null || pointed?.many != null
+  const isOwnMenu = acted === null || isMany
   const hasMenu = field === null && (acted !== null || pointed !== null)
   return (
     <div
@@ -503,7 +504,7 @@ function Row({
         if (!hasMenu || !isPressOnRow(event)) return
         event.preventDefault()
         item.setFocused()
-        if (pointed?.many == null) chosen.end()
+        chosen.keepIf(item)
         setMenu(menuPointOf(event))
       }}
       draggable={pointed !== null && field === null}
@@ -539,11 +540,7 @@ function Row({
         <PointAt {...pointed} tabIndex={item.isFocused() ? 0 : -1} />
       )}
       {askedAt === null || !isOwnMenu ? null : (
-        <MenuAt
-          at={askedAt.at}
-          name={pointed?.many == null ? text : '选中的'}
-          onShut={askedAt.shut}
-        >
+        <MenuAt at={askedAt.at} name={isMany ? '选中的' : text} onShut={askedAt.shut}>
           {next => askedAt.first?.(next)}
         </MenuAt>
       )}
