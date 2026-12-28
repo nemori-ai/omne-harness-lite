@@ -261,12 +261,12 @@ export class LoopDrive<P, B extends ContentBlock> {
           break
         }
       }
-      this.ending ||= ended === 'ended'
       const failure = typeof ended === 'object' ? ended.failure : null
       const gone = signal.aborted || ended === 'yielded'
       answer = failure ?? { kind: gone ? 'stale-advance' : 'terminal' }
       return failure
     } finally {
+      this.ending = true
       this.handover.close(fail(answer))
     }
   }

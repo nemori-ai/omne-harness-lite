@@ -250,14 +250,17 @@ describe('the read eligibility of an engine handle (Agent SPEC 139, 140, 329)', 
 })
 
 // A drive that sleeps on its wait: its first read is stale, every later one an open record under its own attachment.
-function sleeping(submitted?: Of['submitted']) {
-  const read = loose({
+const openUnder = (executionAttachment: unknown) =>
+  loose({
     revision: '1',
     entries: ENDED_FAILED.slice(0, 1),
     controls: [],
     effects: [],
-    executionAttachment: authorityOf(execution()),
+    executionAttachment,
   })
+
+function sleeping(submitted?: Of['submitted']) {
+  const read = openUnder(authorityOf(execution()))
   let reads = 0
   const loaded: Loaded = async () =>
     (reads += 1) === 1 ? fail({ kind: 'stale-advance' }) : succeed(read)
@@ -463,6 +466,48 @@ describe('a receiver of the factory that throws (Agent SPEC 183, 189)', () => {
     expect(ended).toEqual([FAILURE])
     expect(stopped).toEqual([[execution(), null]])
     expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
+    expect(appended).toEqual([])
+  })
+})
+
+describe('a quiesce that waits for a step in which the drive stops by itself', () => {
+  const stopsIn = async (last: Awaited<ReturnType<Loaded>>) => {
+    const step = Promise.withResolvers<typeof last>()
+    const open = openUnder(authorityOf(execution()))
+    let stepping = false
+    let reads = 0
+    let read: Loaded = async () =>
+      (reads += 1) === 1 ? fail({ kind: 'stale-advance' }) : succeed(open)
+    const made = runtimeOf({
+      loaded: input => read(input),
+      submitted: async () => {
+        read = () => {
+          stepping = true
+          return step.promise
+        }
+        return succeed({})
+      },
+      delaysMs: [60_000],
+    })
+    const handle = ok(await invoke(made.runtime))
+    await turns(5)
+    ok(await submitOf(handle))
+    while (!stepping) await settle()
+    const quiesced = quiesce(made.runtime)
+    await turns(5)
+    step.resolve(last)
+    return { ...made, quiesced: ok(await quiesced) }
+  }
+  const anothers = { ...authorityOf(execution()), executionAttachment: 'attachment-of-another' }
+
+  it.each([
+    ['it may not read the record', fail({ kind: 'denied', action: 'loadLoop' })],
+    ['the record is attached to another one', succeed(openUnder(anothers))],
+  ])('is drained once the drive has left, where %s', async (_, last) => {
+    const { runtime, appended, withdrawn, quiesced } = await stopsIn(loose(last))
+    expect(quiesced).toMatchObject({ kind: 'drained', remaining: [] })
+    expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
+    expect(withdrawn).toEqual(['registration.withdraw'])
     expect(appended).toEqual([])
   })
 })
