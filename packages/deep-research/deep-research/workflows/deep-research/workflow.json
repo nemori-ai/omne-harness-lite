@@ -64,7 +64,7 @@
               ],
               "additionalProperties": false
             },
-            "description": "The parts, in the order of the result."
+            "description": "Every part of the plan, in the order of the result."
           }
         },
         "required": [
@@ -78,10 +78,10 @@
       "exits": {
         "report": [
           {
-            "when": "size(answer.data.parts) > 0",
+            "when": "size(answer.data.value.parts) > 0",
             "to": "parts",
             "set": {
-              "plan": "answer.data"
+              "plan": "answer.data.value"
             }
           },
           {
@@ -192,7 +192,7 @@
               "report": {
                 "to": "back",
                 "set": {
-                  "check": "answer.data"
+                  "check": "answer.data.value"
                 }
               },
               "failed": {
@@ -283,7 +283,7 @@
         "report": {
           "to": "finish",
           "set": {
-            "end": "answer.data"
+            "end": "answer.data.value"
           }
         },
         "failed": {

@@ -54,6 +54,18 @@ describe('the starting input of a dispatched session', () => {
     )
   })
 
+  it('gives the declared shape with its descriptions before the work starts, not only when a report is refused', () => {
+    const shape = {
+      type: 'object',
+      properties: { count: { type: 'integer', description: 'How many files there are.' } },
+      required: ['count'],
+      additionalProperties: false,
+    }
+    expect(instructionText({ ...work, expectation: null, shape })).toContain(
+      `Work:\nCount the files.\n\nThe report has to be JSON text that fits this schema, and one that does not is refused:\n${JSON.stringify(shape)}`,
+    )
+  })
+
   it('leaves the hoped shape out when the dispatcher gave none', () => {
     const text = instructionText({ ...work, mode: 'spawn', expectation: null })
     expect(text.endsWith('Work:\nCount the files.')).toBe(true)
