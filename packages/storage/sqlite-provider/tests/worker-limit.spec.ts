@@ -134,6 +134,18 @@ describe('the Worker slots of a provider, changed while it runs', () => {
     expect(provider.workers.state()).toEqual({ limit: 4, used: 4, waiting: 1 })
   })
 
+  it('takes the idle reader of another domain for a domain that has neither a reader nor a writer', async () => {
+    const provider = await limited({ ...roomy, maxWorkers: 3, writerIdleMs: 1000 })
+    const named = await Promise.all([register(provider, 0), register(provider, 1)])
+    advance(1000)
+    await until(() => liveWorkers() === 0)
+    for (const domain of [undefined, ...named])
+      expect(summary(await provider.storage.read(readRequest('page', {}, domain)))).toBe('read')
+    const started = provider.control.readings().readers?.map(({ opened }) => opened)
+    expect(started).toEqual([1, 1, 1])
+    expect(liveWorkers()).toBe(2)
+  })
+
   it('lets a read wait for the reader its domain has rather than take the reader of another domain for a second', async () => {
     const two = { ...roomy, maxReadWorkersPerDomain: 2, writerIdleMs: 1000 }
     const provider = await limited({ ...two, maxWorkers: 3 })
