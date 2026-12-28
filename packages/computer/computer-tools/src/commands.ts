@@ -222,7 +222,7 @@ const USED: readonly Command[] = [
   {
     name: 'handoff',
     summary:
-      'Give window to the person for what only they can do, as a password. A refused step is none: do it by sight.',
+      'Give window to the person for what only they can do, as a password. A refused step is none: see its answer.',
     program: CLOSED,
     fields: [
       { ...WINDOW, description: 'A window of this session, to give.' },

@@ -16,6 +16,7 @@ import {
   type Outcome,
   type StepNeed,
 } from './batch.ts'
+import { openBeside } from './beside.ts'
 import { aimed, isCalled } from './calling.ts'
 import { difference, proofOf, type Difference, type Rested, type Sight } from './changes.ts'
 import type { SeenElement } from './eyes.ts'
@@ -279,6 +280,17 @@ export class Run {
     return step.do === 'wait' ? this.waits(step) : this.does(number, step)
   }
   private async does(number: number, step: Exclude<ActStep, WaitStep>): Promise<StepReport> {
+    const report = await this.tried(number, step)
+    if (report.end !== 'refused' || this.sight === undefined) return report
+    const { elements } = this.sight
+    const [on] = this.order.spots[number]!
+    const element = isCalled(on)
+      ? this.found.get(number)?.[0]
+      : elements.find(({ id }) => on !== undefined && 'element' in on && id === on.element)
+    const open = openBeside(step, report.why, element, elements, this.tools.off, this.order.app)
+    return open === undefined ? report : { ...report, open }
+  }
+  private async tried(number: number, step: Exclude<ActStep, WaitStep>): Promise<StepReport> {
     this.place = undefined
     const spots = await this.spotsNow(number)
     if ('end' in spots) return spots

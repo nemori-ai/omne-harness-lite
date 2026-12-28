@@ -86,12 +86,18 @@ export const STEP_REFUSALS = [
 ] as const
 export type StepRefusal = (typeof STEP_REFUSALS)[number]
 
+/** What else may come to the same in this window: a choice named, an action asked for, a click by
+ * the reference of what is there or by its place, keys, the menu bar. */
+export const OTHER_WAYS = ['pick', 'action', 'reference', 'place', 'keys', 'menu'] as const
+export type OtherWay = (typeof OTHER_WAYS)[number]
+
 /** What the application itself did after it took the input. That a value reads back as it was written is none. */
 export type Proof = 'typed' | 'itself' | 'window' | 'elsewhere' | 'already' | 'awaited'
 
 export type StepReport =
   | Readonly<{ end: 'done'; proof: Proof }>
-  /** `has`: some of what there is instead, `more`: how many besides; `among`: those called so; `seenAt`: its place in the picture. */
+  /** `has`: some of what there is instead, `more`: how many besides; `among`: those called so; `seenAt`: its place in the picture;
+   * `open`: where one way does not go, the others that do now. */
   | Readonly<{
       end: 'refused'
       why: StepRefusal
@@ -99,6 +105,7 @@ export type StepReport =
       more?: number
       seenAt?: readonly [x: number, y: number]
       among?: readonly ElementInfo[]
+      open?: readonly OtherWay[]
     }>
   | Readonly<{ end: 'sent' | 'unknown' | 'not-done' }>
 

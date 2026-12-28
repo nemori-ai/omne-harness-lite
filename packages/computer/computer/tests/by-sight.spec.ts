@@ -1,4 +1,4 @@
-import type { ActStep, StepRefusal, StepReport } from '@omne-harness/computer-contract'
+import type { ActStep, OtherWay, StepRefusal, StepReport } from '@omne-harness/computer-contract'
 import { describe, expect, it } from 'vitest'
 import { barredIn, cameOf, partOf, withPlace } from '../src/by-sight.ts'
 import type { Picture } from '../src/eyes.ts'
@@ -12,7 +12,11 @@ const click = (on: string | readonly [number, number]): ActStep => ({
 const press: ActStep = { do: 'press', key: 'a', held: [] }
 const SENT: StepReport = { end: 'sent' }
 const NOT_DONE: StepReport = { end: 'not-done' }
-const no = (why: StepRefusal): StepReport => ({ end: 'refused', why })
+const no = (why: StepRefusal, open: readonly OtherWay[] = ['place']): StepReport => ({
+  end: 'refused',
+  why,
+  open,
+})
 /** Twice as many pixels as points, of a part that begins at 10, 20. */
 const picture = {
   image: { width: 200, height: 100 },
@@ -26,12 +30,10 @@ describe('the step that one way was refused for', () => {
     expect(barredIn([click('a')], [no(why)])).toEqual({ at: 0, on: 'a' })
     expect(barredIn([press], [no(why)])).toEqual({ at: 0, on: null })
   })
-  it.each(['secret', 'touches-person', 'for-the-person', 'stale', 'closed'] as const)(
-    'is none where it says %s, for no other way is open either',
-    why => {
-      expect(barredIn([click('a')], [no(why)])).toBeUndefined()
-    },
-  )
+  it('is none where no place is open to it either', () => {
+    expect(barredIn([click('a')], [no('no-quiet-way', ['keys', 'menu'])])).toBeUndefined()
+    expect(barredIn([click('a')], [{ end: 'refused', why: 'secret' }])).toBeUndefined()
+  })
   it('is none where it went by a place, or nothing was refused', () => {
     expect(barredIn([click([1, 2])], [no('no-quiet-way')])).toBeUndefined()
     expect(barredIn([click('a')], [SENT])).toBeUndefined()
@@ -42,7 +44,7 @@ it('what came of the steps is told by the refusal first, and then by a place tha
   const both = [click('a'), click([1, 2])]
   expect(cameOf(both, [SENT, SENT])).toBe('by-place')
   expect(cameOf(both, [no('unfit'), NOT_DONE])).toBe('refused-one-way')
-  expect(cameOf(both, [no('secret'), NOT_DONE])).toBe('neither')
+  expect(cameOf(both, [no('secret', []), NOT_DONE])).toBe('neither')
   expect(cameOf([click([1, 2]), click('a')], [SENT, no('unfit')])).toBe('refused-one-way')
   expect(cameOf([click('a'), press], [SENT, SENT])).toBe('neither')
   expect(cameOf([{ do: 'drag', from: 'a', to: [1, 2] }], [SENT])).toBe('by-place')

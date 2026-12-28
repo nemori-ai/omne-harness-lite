@@ -1,10 +1,12 @@
 import { appFacts, seen } from '@omne-harness/computer/testing'
-import type {
-  ActReport,
-  ActStep,
-  AppDirectory,
-  ElementInfo,
-  Stopped,
+import {
+  OTHER_WAYS,
+  type ActReport,
+  type ActStep,
+  type AppDirectory,
+  type ElementInfo,
+  type OtherWay,
+  type Stopped,
 } from '@omne-harness/computer-contract'
 import { describe, expect, it, vi } from 'vitest'
 import { actText, REPORT_BYTES } from '../src/act-report.ts'
@@ -193,12 +195,28 @@ describe('the report', () => {
   })
 
   it('that is a drag or a hover is not told to be done by a click', () => {
-    const steps: ActReport['steps'] = [{ end: 'refused', why: 'no-quiet-way', seenAt: [1, 2] }]
-    const told = (step: ActStep) => actText(report({ steps, stopped: 'refused' }), false, [step])
+    const told = (step: ActStep, open: readonly OtherWay[] = ['action', 'keys']) => {
+      const steps = [{ end: 'refused', why: 'no-quiet-way', seenAt: [1, 2], open }] as const
+      return actText(report({ steps, stopped: 'refused' }), false, [step])
+    }
     expect(told({ do: 'drag', from: 'w:a', to: 'w:b' })).toMatch(/use set/u)
     expect(told({ do: 'hover', on: 'w:a' })).toMatch(/read the structure/u)
     expect(told({ do: 'hover', on: 'w:a' })).not.toContain('"do":"click"')
-    expect(told({ do: 'click', on: 'w:a', times: 1, held: [] })).toContain('"do":"click"')
+    const click = { do: 'click', on: 'w:a', times: 1, held: [] } as const
+    expect(told(click, ['place'])).toContain('{"do":"click","on":[1, 2]}')
+    expect(told(click)).toContain(
+      'Open here now: {"do":"action","on":"w:a","name":"Press"}; press:',
+    )
+  })
+
+  it('names every way that is open, and says so where none is', () => {
+    const told = (open: readonly OtherWay[]) => {
+      const steps = [{ end: 'refused', why: 'no-quiet-way', open }] as const
+      return actText(report({ steps, stopped: 'refused' }), false)
+    }
+    expect(new Set(OTHER_WAYS.map(way => told([way]))).size).toBe(OTHER_WAYS.length)
+    expect(told([])).toMatch(/No other way is open .* hand this step over/u)
+    expect(told([])).not.toMatch(/by its place|Press/u)
   })
 
   it('leaves the reason to the step that was refused', () => {
