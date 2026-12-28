@@ -1,5 +1,8 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { evidence, ordinaryInput } from '@omne-harness/session-contract/testing'
+import { reduce, type CommittedBatch } from '../src/index.ts'
+import { encodeEntry } from '../src/entries.ts'
 import {
   shownFilesAfter,
   TOUCHED_FILES,
@@ -7,6 +10,9 @@ import {
   type FileTouch,
   type TouchedFile,
 } from '../src/touched-files.ts'
+import { initializationScenario } from './initialization-scenario.ts'
+
+const ORIGIN = { owner: 'session', via: 'intake', source: evidence('o') }
 
 const place = { workspace: 'wsp_1', instance: 'wsi_1' }
 const stamp = (modifiedMs: number) => ({ sizeBytes: 1, modifiedMs })
@@ -190,5 +196,35 @@ describe('a file of which a person showed a part', () => {
     expect(shownFilesAfter(files, [shown(7, 'a', 'v1')])).toMatchObject([
       { path: 'a', kind: 'seen', version: 'v1' },
     ])
+  })
+
+  it('is kept with the message that showed it; words that showed none leave what is known as it was', () => {
+    const before = initializationScenario().preview()
+    const said = (mentions: readonly object[] | undefined) => {
+      const revision = String(BigInt(before.revision) + 1n) as CommittedBatch['revision']
+      const { message } = ordinaryInput('look')
+      const entry = encodeEntry(
+        {
+          kind: 'message.user',
+          message,
+          source: evidence('login'),
+          admission: null,
+          consumption: null,
+          participation: null,
+          ...(mentions !== undefined && { mentions }),
+        } as never,
+        ORIGIN,
+      )
+      const row = { ...entry, id: `${revision}/0`, revision, schema: before.interpreter }
+      const found = reduce(before, { revision, entries: [row] } as never)
+      if (found.kind !== 'reduced') throw new Error(found.diagnostic)
+      return found.snapshot.touchedFiles
+    }
+    const { version, ...shownFile } = shown(5, 'a', 'v1')
+    expect(said([{ version, shownFile }, { version: 'v2' }])).toMatchObject([
+      { path: 'a', kind: 'seen', version: 'v1' },
+    ])
+    expect(said([{ version: 'v2' }])).toBe(before.touchedFiles)
+    expect(said(undefined)).toBe(before.touchedFiles)
   })
 })

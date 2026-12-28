@@ -687,6 +687,26 @@ describe('where a call lands, read through the one opening every command has', (
       }
     })
 
+    it('is no stricter for a target that is prohibited when the one it lands on was read', async () => {
+      const w = await world({
+        rules: rules('Web'),
+        targeted: true,
+        target: async () => ({
+          kind: 'target',
+          key: 'exa',
+          rows: [{ label: '搜索配置', value: 'Exa' }],
+        }),
+        picks: picksOf(true),
+        decide: allowed,
+      })
+      try {
+        expect(await w.admit('Web', search)).toMatchObject({ kind: 'allow' })
+        expect(w.judged.every(({ gate: { ceiling } }) => ceiling === undefined)).toBe(true)
+      } finally {
+        await w.forward.close()
+      }
+    })
+
     it('goes on by the setting where no target of the gate is prohibited, and waits where that cannot be read', async () => {
       for (const [denies, kind] of [
         [false, 'allow'],

@@ -150,6 +150,27 @@ it('takes all from the last one to the one pressed with Shift, but what cannot b
   expect(opened).toEqual(['b.md'])
 })
 
+it('a link cannot be chosen, by a press or by a key; the row pressed has the focus', async () => {
+  await tree()
+  await press('a.md', { metaKey: true })
+  await press('to', { metaKey: true })
+  expect(chosen()).toEqual(['a.md'])
+  act(() => row('to').focus())
+  await key('Space')
+  expect(chosen()).toEqual(['a.md'])
+  act(() => row('a.md').focus())
+  fireEvent.click(row('c.md'), { metaKey: true })
+  expect(document.activeElement).toBe(row('c.md'))
+})
+
+it('begins anew at the row the focus went to since the last choice', async () => {
+  await tree()
+  await press('a.md', { metaKey: true })
+  act(() => row('c.md').focus())
+  await key('ArrowDown', ['Shift'])
+  expect(chosen()).toEqual(['c.md', 'd.md'])
+})
+
 it('is done by keys as well: Shift with the arrows, Space for one, Escape to end it', async () => {
   const { given } = await tree()
   act(() => row('a.md').focus())
