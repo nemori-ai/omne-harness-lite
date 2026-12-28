@@ -82,7 +82,6 @@ const itemLine = ({ role, name, value, ref, states }: ElementInfo) =>
 
 const MOST_AMONG = 12
 const LEADS_ON: ReadonlySet<StepRefusal> = new Set(['no-quiet-way', 'unfit', 'disabled'])
-/** What a click at the same place does nothing for. */
 const INSTEAD: Readonly<Partial<Record<ActStep['do'], string>>> = {
   hover:
     'Your pointer cannot rest in a window that the person had open before. What shows only under it is often there all the same: read the structure, try action or menu with on, or go there with press tab; else hand it over',

@@ -25,7 +25,6 @@ import {
   type ScreenPart,
   type ScreenPicture,
   type Spot,
-  type StepReport,
   type WayOff,
   type WindowBrief,
   type WindowFrame,
@@ -140,7 +139,6 @@ type ActInput = Readonly<{
   window: WindowRef
   steps: readonly ActStep[]
   look: boolean
-  /** Words, with bars between them: what is told afterwards, instead of all that changed. */
   show?: string | null
 }>
 type OpenInput = Readonly<{ allowed: Allowed; window: WindowRef | null; file?: string }>
@@ -464,7 +462,6 @@ export class Desktop {
     { steps: told, found }: Acted,
     isKept: boolean,
   ): Promise<Pick<ActReport, 'steps' | 'frame'>> {
-    // From here on an element that was called by its words is known by its reference.
     const those = (at: number) => named(held, found.get(at) ?? [])
     const steps = asked.map((step, at) => {
       const isOne = 'on' in step && isCalled(step.on ?? undefined) && those(at).length === 1

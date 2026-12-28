@@ -11,7 +11,6 @@ export const MODIFIERS = ['cmd', 'shift', 'option', 'control'] as const
 export type Modifier = (typeof MODIFIERS)[number]
 
 /** An element, or a place in the last picture of the window: pixels from its top left corner. */
-/** An element by its words, looked for when its step comes: also one that only the step before brings up. */
 export type Called = Readonly<{ called: string; role: string | null }>
 type Element = ElementRef | Called
 export type Spot = Element | readonly [x: number, y: number]
@@ -92,8 +91,7 @@ export type Proof = 'typed' | 'itself' | 'window' | 'elsewhere' | 'already' | 'a
 
 export type StepReport =
   | Readonly<{ end: 'done'; proof: Proof }>
-  /** `has`: some of what there is instead; `more`: how many besides; `seenAt`: where it is in the picture that comes with this;
-   * `among`: those that are called so. */
+  /** `has`: some of what there is instead, `more`: how many besides; `among`: those called so; `seenAt`: its place in the picture. */
   | Readonly<{
       end: 'refused'
       why: StepRefusal
@@ -131,7 +129,6 @@ export type ActReport = Readonly<{
   steps: readonly StepReport[]
   stopped: Stopped | null
   change: Change | null
-  /** The elements with the words that were asked for, instead of all that changed. */
   shown: Found | null
   frame: WindowFrame | null
 }>

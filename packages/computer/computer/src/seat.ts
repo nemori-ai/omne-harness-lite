@@ -11,7 +11,6 @@ const CONTROL_CHARS = 120
 type Surface = 'page' | 'swiftui' | 'picture' | 'native'
 /** A way of acting on one sort of surface: what is known of it in one window is taken to hold in the next. */
 export type Cell = `${Surface} ${HandStep['do']}` | 'native file'
-/** One control, menu command or key in it. */
 type Control = `${Cell} · ${string}`
 
 export function cellOf({ step, at }: Way, elements: readonly SeenElement[]): Cell {
@@ -28,7 +27,6 @@ export function cellOf({ step, at }: Way, elements: readonly SeenElement[]): Cel
           : 'native'
   return `${surface} ${step.do}`
 }
-/** By what a step did what it did. `control`: by the words that stand on it, and none for a place in a picture. */
 export type By = Readonly<{ cell: Cell; control?: Control }>
 export function byOf(way: Way, elements: readonly SeenElement[]): By {
   const { step, at } = way
@@ -43,7 +41,6 @@ export function byOf(way: Way, elements: readonly SeenElement[]): By {
   if (words.length === 0) return { cell }
   return { cell, control: `${cell} · ${words.join(' · ').slice(0, CONTROL_CHARS)}` }
 }
-/** What came of the control itself, however it is set off. */
 const OF_THE_CONTROL: ReadonlySet<string> = new Set(['clipboard', 'opened'])
 
 /** An application as it was when a way touched the person there; another version of it or of the system is tried anew. */
@@ -60,7 +57,6 @@ export function isOff(rows: Iterable<string>, app: Tried, cell: Cell | Control):
     if (key !== app.key) others.add(key!)
     else if (version === app.version) return true
   }
-  // What a control of the same name does in another application says nothing of this one.
   return !cell.includes(' · ') && others.size >= APPS_TO_BE_OFF_EVERYWHERE
 }
 

@@ -66,7 +66,6 @@ export type Acted = Readonly<{
   stopped: Ending
   seen: Difference | null
   dialog: boolean
-  /** By the step: the one element that its words meant, or those among which nobody can choose. */
   found: ReadonlyMap<number, readonly SeenElement[]>
 }>
 const HARMLESS = { onUnseen: true, unseenIsFine: true }
@@ -86,8 +85,7 @@ const NEEDS: Readonly<Record<ActStep['do'], StepNeed>> = {
   drag: COUNTS,
   wait: { ...HARMLESS, unseenIsFine: true, looks: true },
 }
-/** They move the keyboard or put something away; where nothing shows of it, nothing is lost by going on. */
-const MOVES: ReadonlySet<string> = new Set([
+const NOTHING_IS_LOST: ReadonlySet<string> = new Set([
   'tab',
   'escape',
   'left',
@@ -98,7 +96,7 @@ const MOVES: ReadonlySet<string> = new Set([
   'end',
 ])
 const onlyMoves = (step: ActStep): boolean =>
-  step.do === 'press' && MOVES.has(step.key) && step.held.every(held => held === 'shift')
+  step.do === 'press' && NOTHING_IS_LOST.has(step.key) && step.held.every(held => held === 'shift')
 const needOf = (step: ActStep): StepNeed => ({
   ...(onlyMoves(step) ? { ...HARMLESS, moves: true } : NEEDS[step.do]),
   ...(spotsOf(step).length > 0 && { aims: true }),
@@ -282,7 +280,7 @@ export class Run {
   }
   private async does(number: number, step: Exclude<ActStep, WaitStep>): Promise<StepReport> {
     this.place = undefined
-    const spots = await this.spots(number)
+    const spots = await this.spotsNow(number)
     if ('end' in spots) return spots
     const before = this.sight
     if (before === undefined) return { end: 'refused', why: this.unseen }
@@ -310,8 +308,7 @@ export class Run {
       : refusedBy(answer)
   }
 
-  /** One called by its words is looked for now, and waited for: what the step before brings up takes its time. */
-  private async spots(number: number): Promise<readonly (HandSpot | undefined)[] | StepReport> {
+  private async spotsNow(number: number): Promise<readonly (HandSpot | undefined)[] | StepReport> {
     const spots = this.order.spots[number]!
     if (!spots.some(isCalled)) return spots as readonly HandSpot[]
     const end = this.tools.timers.now() + COMES_WITHIN_MS
