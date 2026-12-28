@@ -513,7 +513,7 @@
 > manifest and cannot make one itself. The application does not know which plugin holds it.
 
 - **形态**：对象
-- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 23）
+- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 24）
 - **别混**：不是服务端借给 Plugin 的口，那些口进的是一个领域的入口，以调用的那个人的名义行事；设备口进的是这台设备，由人当面指定对象。不是协议：协议是 Plugin 的界面向服务端发的调用
 
 ### UL-observation-lend · 观测出借 · Observation Lend
@@ -528,7 +528,7 @@
 > interface that holds it is gone.
 
 - **形态**：对象
-- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 23）
+- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 24）
 - **别混**：不是[观测框](interaction-and-dispatch.md#ul-observation-frame--观测框--observation-frame)，那是人拿着形按住 ⌘ 时围住一个窗口的框，读的是一次。不是屏幕截图的工具调用，那是 agent 自己发起的一次
 - **注意**：它的寿命不跟着通话。通话结束时由拿着它的 Plugin 自己放掉
 
@@ -543,7 +543,7 @@
 > hand to the plugin is a value, marked with whether a person has just acted in it.
 
 - **形态**：对象
-- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 23）
+- **出处**：[桌面应用：agent 给应用加东西](../../product/desktop-application/design.md#agent-给应用加东西)（rev 24）
 - **别混**：不是[设备口](#ul-device-port--设备口--device-port)，那给的是这台设备的一样能力。不是会话右栏的网页预览，那是窗口里单独的一个视图，同一时刻只有一个；隔离页是页面里的一个框，可以有许多。不是沙箱，那是 agent 的动作在哪里跑
 - **注意**：里面交出来的值是不可信的数据。「是不是人刚刚动过」由应用写，里面的脚本改不了
 

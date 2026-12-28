@@ -561,7 +561,7 @@ Kimi、DeepSeek、GLM、MiniMax、Xiaomi、Gemini、Grok 的固定上游请求�
 | MD-53 | 三类型号走同一套目录、模型启用、凭据与同名求值；每个准备入口都从档案求值的结果出发 | 某一类绕开启用开关，租户关不掉它 | 三个准备入口的用例：关掉的型号答被排除 |
 | MD-54 | 供给判定是纯函数；卡住的答复带卡在哪一级；来源读不到答不知道 | 界面把读失败显示成「没有可用的模型」；客户端与服务端判得不一样 | 供给判定的性质测试；服务端与客户端共用同一份 |
 | MD-55 | 进入一次调用的内容，模态都在档案的输入模态之内：受理时、live 的每条命令送出前、每帧媒体送出前 | 型号收不下的内容被发出去 | 封闭输入判断；live 命令与媒体的用例 |
-| MD-56 | 一次 live 调用至多建一次上游会话 | 一通电话变成两通，各自计费 | 模型 `model/verification/models/live-call/LiveCall.tla` 的 `OneSession`；发送点前后各杀一次活体的用例 |
+| MD-56 | 一次 live 调用至多建成一次上游会话：只有上游明确拒绝、确知没有建成时才带更短的历史再问 | 一通电话变成两通，各自计费 | 模型 `model/verification/models/live-call/LiveCall.tla` 的 `OneSession`；发送点前后各杀一次活体的用例；再问的用例对每一种拒绝与不知道的答复各走一遍 |
 | MD-57 | live 的同一个命令身份至多送出一次；消费者得到的结局与上游的裁决一致；认成不知道的命令不再送出 | 同一句话被说两遍 | 模型 `model/verification/models/live-call/LiveCall.tla` 的 `CmdOnce`、`ViewTruth`、`UnknownNotResent`；用例 |
 | MD-58 | live 的事件按序号交付：接收方答已保存之后才放掉；同一个键交出去的内容每次相同；放掉了的写明缺口；消费者凭结果里的编号知道自己的记录全不全 | 消费者漏掉一次委托而不自知 | 模型 `model/verification/models/live-call/LiveCall.tla` 的 `NoGap`、`SameKeySameContent`、`GotOrdered`、`TailHonest`、`DrainedBeforeUnknown`；用例 |
 | MD-59 | live 调用说完成必须见过上游的关闭事件；用量只在见过它时知道 | 断线被记成正常完成；未知的用量被记成一个数 | 模型 `model/verification/models/live-call/LiveCall.tla` 的 `CompletedOnlyIfClosed`、`UsageHonest`；用例 |
