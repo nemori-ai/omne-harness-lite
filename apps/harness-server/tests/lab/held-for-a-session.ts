@@ -25,6 +25,7 @@ const OF_A_SESSION: Readonly<Record<string, number>> = {
   'packages/session/session-storage-sql/published-count PublishedCounts.confirm Map': 1,
   'packages/session/session-storage-sql/work-cache createWorkCache Map': 1,
   'packages/session/session-storage-sql/work-cache writerOf Map': 1,
+  'packages/storage/sqlite-provider/domains new Map': 3,
   'packages/storage/sqlite-provider/durability #ledgerOf Map': 1,
   'packages/storage/sqlite-provider/durability new Map': 1,
   'packages/storage/sqlite-provider/notices new Map': 1,
