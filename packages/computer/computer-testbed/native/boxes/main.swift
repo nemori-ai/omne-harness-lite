@@ -2,7 +2,10 @@
 // middle of the main screen, and coming to the front. What it was told is in `boxes.log` beside it.
 import AppKit
 
-private let log = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("boxes.log")
+/// Begun by another, it is told where that one writes.
+private let isChild = CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "child"
+private let log = isChild
+  ? URL(fileURLWithPath: CommandLine.arguments[2]) : Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("boxes.log")
 private func says(_ text: String) {
   if !FileManager.default.fileExists(atPath: log.path) { FileManager.default.createFile(atPath: log.path, contents: nil) }
   guard let file = try? FileHandle(forWritingTo: log) else { return }
@@ -110,6 +113,7 @@ private final class Boxes: NSObject, NSApplicationDelegate, NSTextViewDelegate, 
     let does: [(String, Selector)] = [
       ("Ask", #selector(ask)), ("Panel", #selector(panel)), ("New", #selector(new)), ("Front", #selector(front)), ("Sheet", #selector(sheet)),
       ("Rename", #selector(rename)), ("Store", #selector(save)),
+      ("Tools", #selector(tools)), ("Child", #selector(child)),
     ]
     for (title, action) in does { stack.addArrangedSubview(NSButton(title: title, target: self, action: action)) }
     let few = NSPopUpButton(title: "Few", target: self, action: #selector(picks))
@@ -148,7 +152,7 @@ private final class Boxes: NSObject, NSApplicationDelegate, NSTextViewDelegate, 
     grid.widthAnchor.constraint(equalToConstant: 180).isActive = true
     grid.heightAnchor.constraint(equalToConstant: 44).isActive = true
     for one in [few, ends, here, line, text, slide, across, grid] as [NSView] { stack.addArrangedSubview(one) }
-    window.setContentSize(NSSize(width: 420, height: 650))
+    window.setContentSize(NSSize(width: 420, height: 710))
     window.contentView = stack
     window.makeKeyAndOrderFront(nil)
     // Where the middle of each is, from the upper left corner of the window.
@@ -194,6 +198,26 @@ private final class Boxes: NSObject, NSApplicationDelegate, NSTextViewDelegate, 
     NSApp.activate(ignoringOtherApps: true)
     says("front")
   }
+  /// As most do, it is out of sight while its application does not take itself for the one in use.
+  private lazy var floats: NSPanel = {
+    let panel = NSPanel(
+      contentRect: NSRect(x: 0, y: 0, width: 200, height: 90), styleMask: [.titled, .closable, .utilityWindow], backing: .buffered,
+      defer: false)
+    (panel.title, panel.isFloatingPanel, panel.contentView) = ("Tools", true, NSButton(title: "Inside", target: self, action: #selector(inside)))
+    return panel
+  }()
+  @objc private func tools() { floats.orderFront(nil) }
+  @objc private func inside() { says("inside") }
+  /// A program in no application, as those are that others begin for some of their work.
+  @objc private func child() {
+    let place = FileManager.default.temporaryDirectory.appendingPathComponent("trial-export")
+    try? FileManager.default.removeItem(at: place)
+    try? FileManager.default.copyItem(at: Bundle.main.executableURL!, to: place)
+    let one = Process()
+    one.executableURL = place
+    one.arguments = ["child", log.path]
+    try? one.run()
+  }
   /// Hangs on its window, and what is written in it is no window's but its own.
   @objc private func rename() {
     let (box, name) = (NSAlert(), NSTextField(frame: NSRect(x: 0, y: 0, width: 200, height: 24)))
@@ -222,7 +246,26 @@ private final class Boxes: NSObject, NSApplicationDelegate, NSTextViewDelegate, 
     box.beginSheetModal(for: all[0]) { _ in says("sheet") }
   }
 }
-private let boxes = Boxes()
+/// What a program begins to have something done by it, such as keeping a picture: a box of its own, before all others.
+private final class Child: NSObject, NSApplicationDelegate {
+  private lazy var window: NSWindow = {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 240, height: 100), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+    (window.title, window.contentView) = ("Export", NSButton(title: "Finish", target: self, action: #selector(finish)))
+    return window
+  }()
+  func applicationDidFinishLaunching(_: Notification) {
+    window.center()
+    window.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+    says("child up")
+  }
+  @objc private func finish() {
+    says("finished")
+    NSApp.terminate(nil)
+  }
+}
+private let boxes: NSObject & NSApplicationDelegate = isChild ? Child() : Boxes()
 NSApplication.shared.delegate = boxes
 NSApp.setActivationPolicy(.regular)
 NSApp.run()

@@ -31,6 +31,8 @@ enum Staged: String { case staged, inPlace = "in-place", gone }
 private struct Moved { let window: AXUIElement; var was: CGRect? }
 private struct Guest {
   let run: Run
+  /// What began it: it stays here as long as that does, and its windows are told as those of that one.
+  var parent: String?
   var moved: [CGWindowID: Moved] = [:]
   /// Those that are not told when others cover them, and whether they were before.
   var drawing: [CGWindowID: Bool] = [:]
@@ -68,6 +70,8 @@ final class Stage: @unchecked Sendable {
   private var (persons, changed) = ([CGRect](), -Double.infinity)
   /// Who was in front last that is none of those here.
   private var home: pid_t?
+  /// Those that a guest began and that were not known to show anything yet, and since when.
+  private var unborn: [pid_t: Double] = [:]
   private let seat: SeatWatch
   private let keys: KeyGuard
   private let place: URL?
@@ -104,11 +108,29 @@ final class Stage: @unchecked Sendable {
     }
   }
 
-  func expects(_ run: Run) {
+  func children(of run: Run) -> [Run] { lock.withLock { guests.values.filter { $0.parent == run.name }.map(\.run) } }
+  /// What one of them began is for this screen too, from before its first window comes.
+  private func adopts(_ all: [Guest]) {
+    let now = uptime()
+    for guest in all where guest.parent == nil {
+      for pid in begun(by: guest.run.pid) where !all.contains(where: { $0.run.pid == pid }) {
+        let since = unborn[pid] ?? now
+        unborn[pid] = since
+        // Every one is told as showing nothing until it says for itself what it is.
+        guard now - since < 10, let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy != .prohibited, let run = Run(app)
+        else { continue }
+        unborn[pid] = -.infinity
+        seat.shows(pid, for: 5)
+        expects(run, begunBy: guest.run.name)
+      }
+    }
+    if unborn.count > 512 { unborn = unborn.filter { isRunning($0.key) } }
+  }
+  func expects(_ run: Run, begunBy parent: String? = nil) {
     guard screen.frame != nil else { return }
     keys.stands(at: run.pid)
     lock.withLock {
-      if guests[run.name] == nil { guests[run.name] = Guest(run: run, isComing: true) }
+      if guests[run.name] == nil { guests[run.name] = Guest(run: run, parent: parent, isComing: true) }
       (stirred, closing) = (uptime(), nil)
       lock.broadcast()
     }
@@ -188,7 +210,7 @@ final class Stage: @unchecked Sendable {
     DispatchQueue.global(qos: .userInitiated).async(execute: unwanted)
   }
   private func unwanted() {
-    let over = lock.withLock { guests.values.filter { !had.contains($0.run.name) && $0.wanted < Date() } }
+    let over = lock.withLock { guests.values.filter { $0.parent == nil && !had.contains($0.run.name) && $0.wanted < Date() } }
     for one in over { returns(one.run.name, isPersons: false) }
   }
   func endsAll() { for run in lock.withLock({ Array(guests.keys) }) { returns(run, isPersons: false, isLast: true) } }
@@ -220,6 +242,7 @@ final class Stage: @unchecked Sendable {
         lock.broadcast()
       }
     }
+    for one in children(of: guest.run) { returns(one.name, isPersons: false, isLast: isLast) }
     let app = asked(guest.run)
     if !isPersons, !hides(app), !isLast {
       // Back on the desktop of the person it would stand before them.
@@ -259,6 +282,7 @@ final class Stage: @unchecked Sendable {
       for one in all { returns(one.run.name, isPersons: false) }
       return
     }
+    adopts(all)
     if !all.contains(where: { $0.run.pid == front }) { home = front }
     for var guest in all {
       guard Run(name: guest.run.name) != nil else {
@@ -270,12 +294,17 @@ final class Stage: @unchecked Sendable {
       let before = guest.moved.count
       if guest.isComing, let desktop = screen.desktop { Desktops.give(guest.run.pid, to: desktop) }
       if !visible(guest.run.pid).isEmpty || hasNew(&guest) { moves(&guest, onto: frame) }
+      if guest.isComing, guest.parent != nil, !guest.moved.isEmpty {
+        guest.isComing = false
+        _ = wakes(guest.run, asked(guest.run))
+      }
       draws(&guest, over: frame)
       guest.frontSince = isTheirs(guest.run.pid, front) ? guest.frontSince ?? uptime() : nil
       if let since = guest.frontSince, uptime() - since > 0.4 { returns(guest.run.name, isPersons: true); continue }
       lock.withLock {
         // It may have been brought here meanwhile: what is known of its windows since then stands.
         guests[guest.run.name]?.moved.merge(guest.moved) { known, _ in known }
+        if guest.parent != nil { guests[guest.run.name]?.isComing = guest.isComing }
         guests[guest.run.name]?.frontSince = guest.frontSince
         guests[guest.run.name]?.drawing = guest.drawing
         guests[guest.run.name]?.bare = guest.bare

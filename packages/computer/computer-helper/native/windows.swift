@@ -112,10 +112,13 @@ final class WindowBook: @unchecked Sendable {
   /// The runs that show web content, and when each was first asked to tell of it.
   private var webRuns: [String: Double] = [:]
   private let opensWebAddresses: (Run) -> Bool
+  /// Those that an application began and that show windows of their own.
+  private let children: (Run) -> [Run]
   private let lanes: Lanes
+  private let putAway = PutAway()
 
-  init(_ lanes: Lanes, opensWebAddresses: @escaping (Run) -> Bool) {
-    (self.lanes, self.opensWebAddresses) = (lanes, opensWebAddresses)
+  init(_ lanes: Lanes, opensWebAddresses: @escaping (Run) -> Bool, children: @escaping (Run) -> [Run]) {
+    (self.lanes, self.opensWebAddresses, self.children) = (lanes, opensWebAddresses, children)
   }
 
   /// Asks one window in the lane of its run.
@@ -132,8 +135,12 @@ final class WindowBook: @unchecked Sendable {
   }
 
   private func listed(_ run: Run) throws -> [[String: Any]] {
+    try own(run) + children(run).flatMap { (try? own($0)) ?? [] }
+  }
+  private func own(_ run: Run) throws -> [[String: Any]] {
     guard AXIsProcessTrusted() else { throw Refused.withheld }
     let app = AXUIElementCreateApplication(run.pid)
+    putAway.listens(to: run.pid)
     if try wake(app) || opensWebAddresses(run) { asks(run) }
     let shown = Set(onScreen())
     // An application may tell of one window twice.
@@ -141,7 +148,9 @@ final class WindowBook: @unchecked Sendable {
     let listed = try told(app).compactMap { element in
       try numbered(element).flatMap { once.insert($0).inserted ? hold($0, run, element) : nil }
     }
-    return try (listed + (try others(run, than: listed))).map { window in
+    let all = listed + (try others(run, than: listed))
+    let panels = putAway.panels(of: run.pid, except: Set(all.map(\.number))).map { hold($0, run, $1) }
+    return try (all + panels).map { window in
       let element = window.element
       let size = try Box(element)?.frame.size ?? .zero
       return [
@@ -181,10 +190,11 @@ final class WindowBook: @unchecked Sendable {
   }
   /// Whether one that is not listed may be there all the same: it was never known here, and the system has it.
   func mayBeThere(_ number: String, of run: Run) -> Bool {
-    guard number.hasPrefix("\(run.pid)."), let id = CGWindowID(number.dropFirst("\(run.pid).".count)) else { return false }
+    let parts = number.split(separator: ".")
+    guard parts.count == 2, let pid = pid_t(parts[0]), let id = CGWindowID(parts[1]), pid == run.pid || begun(by: run.pid).contains(pid) else { return false }
     guard lock.withLock({ !closed.contains(number) }) else { return false }
     let all = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]] ?? []
-    return all.contains { $0[kCGWindowOwnerPID as String] as? pid_t == run.pid }
+    return all.contains { $0[kCGWindowOwnerPID as String] as? pid_t == pid }
   }
   /// The window that one in front belongs to: what hangs on a window, such as a sheet, has a number of its own.
   func under(_ front: CGWindowID, of run: Run) async throws -> CGWindowID {

@@ -58,7 +58,7 @@ private struct Running {
   init(_ channel: Channel, _ pictures: Channel, _ stops: Stops, _ box: LockBox, _ seat: SeatWatch, _ downs: DownBox, _ stage: Stage) {
     (self.channel, self.pictures, self.stops, self.seat, self.downs, self.stage) = (channel, pictures, stops, seat, downs, stage)
     menu = StopMenu(stops, box) { channel.send($0) }
-    windows = WindowBook(lanes) { [apps] in apps.facts(of: $0)?.opensWebAddresses ?? false }
+    windows = WindowBook(lanes, opensWebAddresses: { [apps] in apps.facts(of: $0)?.opensWebAddresses ?? false }, children: stage.children)
     // Read once ahead of being asked: the first reading waits for the disk, the later ones do not.
     Task.detached { [apps] in _ = apps.all() }
   }

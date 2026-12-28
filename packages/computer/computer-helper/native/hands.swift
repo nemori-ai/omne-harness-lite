@@ -63,6 +63,8 @@ struct Hand {
   /// On the screen of the agents nobody else is at the application, and it need not rest between two steps.
   let staysAwake: Bool
   let app: AXUIElement
+  /// Whether this step already saw to it that the application takes itself for the one in use.
+  var isInUse = false
   var sent = false { didSet { if sent { seat.acts(on: window.run.pid) } } }
 
   init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch, downs: DownBox, over: OverWindows, pointers: Pointers, staysAwake: Bool) {

@@ -46,6 +46,11 @@ extension Hand {
   /// One that opens a question answers only once that is over, so no answer in time is none here.
   mutating func ask(_ one: AXUIElement, _ action: String) throws {
     try go()
+    // One that does not take itself for the one in use keeps its floating panels out of sight, also one that is asked for now.
+    if staysAwake, !isInUse {
+      isInUse = true
+      try? gets(aim(), hears: window.hasKeyboard)
+    }
     acts()
     let answer = AXUIElementPerformAction(one, action as CFString)
     if [.actionUnsupported, .invalidUIElement].contains(answer) { throw Unable.stale }
