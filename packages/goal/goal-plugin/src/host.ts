@@ -124,7 +124,6 @@ export type GoalHost = Readonly<{
   referenceOf(
     call: CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>,
   ): string | undefined
-  /** `closed`: the call waits for no person any more, stopped here or ended before. */
   stopCall(
     ctx: Context,
     call: Readonly<{ tenant: TenantId; session: string; reference: string }>,

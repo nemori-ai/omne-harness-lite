@@ -311,12 +311,15 @@ export class LoopDrive<P, B extends ContentBlock> {
       return fail({ kind: 'terminal' })
     const target = { ...this.at(), operation, authority: this.authority, reason }
     const answer = await this.deps.journal.detach(target)
-    if (Handover.tookBack(answer)) {
-      const now = await this.deps.loops.journal.loadLoop(this.at())
-      if ('ok' in now && asksToCancel(now.ok)) this.refusedWhileCancelled = answer
-      else if ('ok' in now && by === 'quiesce') this.ending = this.outpaced = true
-    }
+    if (Handover.tookBack(answer)) await this.tookBack(answer, by)
     return answer
+  }
+
+  private async tookBack(answer: HandoverAnswer, by: HandoverBy): Promise<void> {
+    const now = await this.deps.loops.journal.loadLoop(this.at())
+    if ('failure' in now) return
+    if (asksToCancel(now.ok)) this.refusedWhileCancelled = answer
+    else if (by === 'quiesce') this.ending = this.outpaced = true
   }
 
   at = () => ({ ...this.access, execution: this.execution })
