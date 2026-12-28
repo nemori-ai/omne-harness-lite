@@ -21,24 +21,28 @@ export function thingOf(row: TreeRow): PointedThing | null {
     : pointedAt({ at, path }, { kind: entry.kind, name: nameOf(path), within })
 }
 
-/** Points the agent at what a row stands for; `why`: it could not be, the last time. Null where nobody points. */
-export function usePointAt(thing: PointedThing | null) {
+/** Points the agent at what is given; `why`: it could not be, the last time. Null where nobody points. */
+export function usePointAt(things: readonly PointedThing[]) {
   const pointing = useContext(PointingContext)
   const [why, say] = useState<string | null>(null)
-  if (pointing === null || thing === null) return null
+  const [first] = things
+  if (pointing === null || first === undefined) return null
+  const many = things.length > 1 ? `把选中的 ${String(things.length)} 样指给 agent` : null
   return {
-    thing,
+    things,
+    many,
+    label: many ?? `把「${first.name}」指给 agent`,
     pointing,
     why,
     point() {
-      const done = pointing.point([thing])
+      const done = pointing.point(things)
       say(done === true ? null : done)
     },
   }
 }
 
 export function PointAt({
-  thing,
+  label,
   why,
   point,
   tabIndex,
@@ -46,12 +50,7 @@ export function PointAt({
   return (
     <span className="workspace-file-acts">
       {why === null ? null : <span role="status">{why}</span>}
-      <IconButton
-        label={`把「${thing.name}」指给 agent`}
-        size="icon-compact"
-        tabIndex={tabIndex}
-        onClick={point}
-      >
+      <IconButton label={label} size="icon-compact" tabIndex={tabIndex} onClick={point}>
         <MentionIcon aria-hidden="true" />
       </IconButton>
     </span>

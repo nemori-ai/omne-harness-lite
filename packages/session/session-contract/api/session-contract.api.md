@@ -189,6 +189,7 @@
 - `MentionSpan` · `mentions.d.ts`
 - `MentionText` · `mentions.d.ts`
 - `MentionThing` · `mention-search.d.ts`
+- `MentionedFile` · `mentions.d.ts`
 - `MentionsAsked` · `mention-search.d.ts`
 - `ModelViewBasis` · `faces.d.ts`
 - `ModelViewRead` · `faces.d.ts`
@@ -3407,7 +3408,7 @@ export { checkedProcessor, createBeforeIntakeRegistry, judgeIntakeBlocks, brings
 export { projectModelMessage } from './model-projection.ts';
 export { DELIVERED_PROVENANCE, wasDelivered, placedProvenance, summarizeModelProvenance, projectModelProvenance, UNKNOWN_MODEL_PROVENANCE, } from './model-provenance.ts';
 export { originalModelRows } from './model-originals.ts';
-export { MENTION_LIMITS, type CheckMention, type HeldMention, type Mention, type MentionCheck, type MentionChecks, mentionProblem, type MentionRefusal, type MentionSpan, type MentionText, quotedName, settleMentions, type SettledMentions, } from './mentions.ts';
+export { MENTION_LIMITS, type CheckMention, type HeldMention, type MentionedFile, type Mention, type MentionCheck, type MentionChecks, mentionProblem, type MentionRefusal, type MentionSpan, type MentionText, quotedName, settleMentions, type SettledMentions, } from './mentions.ts';
 export type { AtHand, MentionName, MentionPlace, MentionsAsked, MentionSearch, MentionThing, SourceAnswer, ThingsFound, UnattachedThing, WorkspaceNamed, } from './mention-search.ts';
 export { checkedResolver, createUtteranceResolverRegistry, type OperationAsked, type OperationRequest, type PointedAt, type Resolution, type SenderView, type Utterance, type UtteranceResolver, type UtteranceResolverRegistry, } from './utterance-resolver.ts';
 export { heardPlaceOf, OTHERS_CHANGED_EVIDENCE_OWNER, type ChangedBy, type HeardChange, type HeardFile, type HeardLanding, type HeardPlace, type OthersChanges, } from './others-changes.ts';
@@ -4385,6 +4386,7 @@ export type MentionSearch<P> = Readonly<{
 ```ts
 import { type Message } from '@omne-harness/message';
 import type { SessionAccess } from './identity.ts';
+import type { InInstance } from './touched-files.ts';
 export declare const MENTION_LIMITS: Readonly<{
     most: 64;
     quoteLines: 200;
@@ -4410,11 +4412,18 @@ export type Mention = Readonly<{
         isDrafted: boolean;
     }>;
 }>;
-export type HeldMention = Omit<Mention, 'quote' | 'isDrafted'>;
+export type HeldMention = Omit<Mention, 'quote' | 'isDrafted'> & Readonly<{
+    shownFile?: MentionedFile;
+}>;
+export type MentionedFile = InInstance & Readonly<{
+    path: string;
+    atMs: number;
+}>;
 export type MentionCheck = Readonly<{
     kind: 'here';
     version: string | null;
     says: string;
+    file?: MentionedFile;
 }> | Readonly<{
     kind: 'gone';
     movedTo?: string;
@@ -5402,8 +5411,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:613c4cecd70cf96b1c22737964f848a4e20ea0c1ffc58472f0680726f6e0c05d";
-export declare const SESSION_RELEASE_DIGEST = "sha256:613c4cecd70cf96b1c22737964f848a4e20ea0c1ffc58472f0680726f6e0c05d";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:f7f00063b5150b6600bc99e721607e46c80aa1c7cdf134d6356baca28aefba7a";
+export declare const SESSION_RELEASE_DIGEST = "sha256:f7f00063b5150b6600bc99e721607e46c80aa1c7cdf134d6356baca28aefba7a";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6741,6 +6750,11 @@ export type TouchedFile = InInstance & Readonly<{
 export declare const TOUCHED_FILES = 1000;
 export declare const isDirectoryGone: (file: TouchedFile) => boolean;
 export declare const touchedSince: ({ sinceMs, atMs }: TouchedFile) => number;
+export declare function shownFilesAfter(before: readonly TouchedFile[], shown: readonly (InInstance & Readonly<{
+    path: string;
+    atMs: number;
+    version: string | null;
+}>)[]): readonly TouchedFile[];
 export declare function touchedFilesAfter(before: readonly TouchedFile[], { files, ...place }: SessionFileTouches): readonly TouchedFile[];
 ```
 

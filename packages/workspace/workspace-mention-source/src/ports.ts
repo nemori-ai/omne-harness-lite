@@ -33,6 +33,7 @@ export type MentionPorts<P> = Readonly<{
   ): Promise<string | null>
   /** Whether the file tools of the session would read for it now, or would ask a person first. */
   mayRead(access: Access<P>): Promise<boolean | 'asks-first' | 'unavailable'>
+  now(): number
   /** How long one search may take. */
   withinMs(access: Access<P>): Promise<number>
 }>

@@ -189,6 +189,7 @@
 - `MentionSpan` · 包 `@omne-harness/session-contract`
 - `MentionText` · 包 `@omne-harness/session-contract`
 - `MentionThing` · 包 `@omne-harness/session-contract`
+- `MentionedFile` · 包 `@omne-harness/session-contract`
 - `MentionsAsked` · 包 `@omne-harness/session-contract`
 - `ModelViewBasis` · 包 `@omne-harness/session-contract`
 - `ModelViewRead` · 包 `@omne-harness/session-contract`
@@ -1362,7 +1363,7 @@ export {};
 ```ts
 import type { Context } from '@deepseek-ai/cordis';
 import type { TenantId } from '@omne-harness/legal-identity';
-import type { CheckMention, Mention, MentionChecks, MentionPlace, MentionsAsked, MentionSearch, SessionAccess, SessionId } from '@omne-harness/session-contract';
+import type { CheckMention, Mention, MentionedFile, MentionChecks, MentionPlace, MentionsAsked, MentionSearch, SessionAccess, SessionId } from '@omne-harness/session-contract';
 import { type FoundGiven, type MentionFinding, type ThingGiven } from './mention-finding.ts';
 import { PointService, type ScopeOf } from './point-service.ts';
 export declare const SESSION_MENTION_SOURCES_POINT = "session.mention-sources";
@@ -1399,6 +1400,7 @@ export type FoundMention = Readonly<{
     isUnsure?: boolean;
     lines?: number;
     noted?: string;
+    file?: MentionedFile;
 }> | Readonly<{
     kind: 'gone';
     movedTo?: string;

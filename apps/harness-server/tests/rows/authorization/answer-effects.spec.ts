@@ -57,6 +57,7 @@ function world(
   const steps: unknown[] = []
   const picks: TenantPicks = {
     writable: async () => ({ allow: true, deny: true }),
+    deniesTarget: async () => false,
     write: async input => {
       steps.push({ set: input.effect, option: input.option, card: input.card, said: input.source })
       return written
