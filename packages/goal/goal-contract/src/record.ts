@@ -43,7 +43,7 @@ export const CardBaseSchema = z.strictObject({
 })
 export type CardBase = z.infer<typeof CardBaseSchema>
 
-/** A proposal whose card was put up: the call that waits for the answer, by its name and by the reference it is stopped with, and what the proposal was made on. */
+/** A proposal whose card was put up: the call that waits, by its name and the reference it is stopped with, and what it was made on. */
 export const ProposedCardSchema = z.strictObject({
   card: z.string().min(1),
   reference: z.string().min(1),
@@ -65,7 +65,6 @@ export const GoalRecordSchema = z.strictObject({
   observed: ObservedSchema.nullable(),
   examination: ExaminationSchema.default(NO_EXAMINATION),
   closure: ClosureSchema.nullable().default(null),
-  /** The proposals this session may still have on cards. One made on what no longer stands is owed: its card is to be closed. */
   proposals: z.array(ProposedCardSchema).default([]),
 })
 /** Everything kept about one goal of a session: the facts live here and nowhere in the session. */

@@ -212,7 +212,6 @@ export function decideWrite(current: GoalRecord | null, input: WriteInput): Deci
       observed: null,
       examination: before === null ? NO_EXAMINATION : revisedOf(before, body, state),
       closure: null,
-      // Its own card is answered; every other one still up was made on what stood before.
       proposals: (current?.proposals ?? []).filter(({ card }) => card !== input.operation),
     },
   }
@@ -232,7 +231,7 @@ const carried = (before: GoalRecord, body: GoalBody): Kept => ({
   since: before.since,
 })
 
-type Described = Readonly<{ proposed: Proposed }> | Readonly<{ refusal: GoalRefusal }>
+export type Described = Readonly<{ proposed: Proposed }> | Readonly<{ refusal: GoalRefusal }>
 
 export function describeProposal(
   current: GoalRecord | null,

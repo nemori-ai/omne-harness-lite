@@ -19,9 +19,7 @@ export function changesWhoUses(command: SessionCommand): boolean {
   }
 }
 
-/** The caller of such a command is told once the tenant lists it, so what comes after the answer is decided on a list
- *  that holds it, in whichever process. One whose place in the list was lost is asked for again under its own identity,
- *  and its place is written then. */
+/** Such a command is answered once the tenant lists it, so what follows is decided on a list that holds it, in whichever process. One the list lost is asked for again as the same operation. */
 export async function toldOnceListed<T>(
   command: SessionCommand,
   answer: Outcome<T, SessionFailure>,

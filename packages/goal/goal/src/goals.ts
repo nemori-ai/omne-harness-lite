@@ -8,7 +8,6 @@ import {
   type GoalReconciling,
   type GoalStanding,
   type Goals,
-  type Proposed,
 } from '@omne-harness/goal-contract'
 import { uncited } from './citing.ts'
 import type { GoalClosures } from './closures.ts'
@@ -30,6 +29,7 @@ import type {
   PortRead,
   ReconcileHints,
 } from './ports.ts'
+import { keepProposal } from './proposals.ts'
 import type { GoalSessions } from './sessions-port.ts'
 import type { GoalStore } from './store.ts'
 import { done, refused, UNAVAILABLE } from './answers.ts'
@@ -129,19 +129,12 @@ export function createGoals(
       if (stop !== null) return stop
       const facts = await factsOf(caller.tenant, session)
       if ('kind' in facts) return facts
-      let proposed: Proposed | undefined
-      const kept = await settle(caller.tenant, goalKey(session), async current => {
-        const described = describeProposal(current, proposal, facts.attendance, facts.rules)
-        if ('refusal' in described) return refused(described.refusal)
-        proposed = described.proposed
-        // Without a goal yet there is no record to keep the card in.
-        if (current === null || asks === undefined) return null
-        const others = current.proposals.filter(({ card }) => card !== asks.card)
-        const proposals = [...others, { ...asks, base: proposed.base }]
-        return { kind: 'next', record: { ...current, proposals } }
+      return keepProposal(settle, {
+        tenant: caller.tenant,
+        session,
+        asks,
+        describe: current => describeProposal(current, proposal, facts.attendance, facts.rules),
       })
-      if (kept.kind !== 'done') return kept
-      return proposed === undefined ? UNAVAILABLE : done(proposed)
     },
 
     async confirm(caller, input) {

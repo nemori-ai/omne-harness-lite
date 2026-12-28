@@ -1,7 +1,6 @@
 import {
   isImpliedKey,
   openGap,
-  outdatedProposals,
   progressSummary,
   renderBody,
   sessionOfKey,
@@ -17,12 +16,14 @@ import { barredFrom } from './entrance.ts'
 import type { GoalsDependencies } from './goals.ts'
 import { createHanding } from './handing.ts'
 import type { GoalAction } from './ports.ts'
+import { createCardClosing } from './proposals.ts'
 
 /** A decision made on a version somebody else wrote over is made again, this many times at most. */
 const ATTEMPTS = 3
 
 /** What every operation of the registry is made of: asking the authority, reading the session, and the write that stands on a version. */
 export function createWriting(deps: GoalsDependencies) {
+  const closeCards = createCardClosing(deps)
   const { store, sessions } = deps
   const barred = (caller: GoalCaller, session: string, action: GoalAction) =>
     barredFrom(deps.authority, caller, session, action)
@@ -63,31 +64,6 @@ export function createWriting(deps: GoalsDependencies) {
       expected: record.version,
       next,
     })
-    return saved.kind === 'committed' && saved.value.kind === 'written'
-      ? saved.value.record
-      : record
-  }
-
-  /** Closes the cards of proposals that can no longer be confirmed, then forgets them. One that cannot be closed now stays owed. */
-  async function closeCards(tenant: string, record: GoalRecord): Promise<GoalRecord> {
-    const outdated = outdatedProposals(record)
-    if (outdated.length === 0) return record
-    const session = sessionOfKey(record.session)
-    const closed = new Set<string>()
-    for (const { card, reference } of outdated) {
-      const answer = await Promise.resolve()
-        .then(() => deps.cards.close(tenant, session, reference))
-        .catch(() => 'unknown' as const)
-      if (answer === 'closed') closed.add(card)
-    }
-    if (closed.size < outdated.length) deps.hints.wake(tenant)
-    if (closed.size === 0) return record
-    const next = {
-      ...record,
-      proposals: record.proposals.filter(({ card }) => !closed.has(card)),
-    }
-    const { session: key, version: expected } = record
-    const saved = await store.commit(tenant, { session: key, expected, next })
     return saved.kind === 'committed' && saved.value.kind === 'written'
       ? saved.value.record
       : record

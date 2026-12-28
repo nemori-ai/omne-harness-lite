@@ -69,7 +69,6 @@ export interface Goals {
     input: Readonly<{
       session: string
       proposal: Proposal
-      /** The call that puts the card up. Given, the card is closed once what the proposal was made on does not stand any more. */
       asks?: Readonly<{ card: string; reference: string }>
     }>,
   ): Promise<Outcome<Proposed, GoalRefusal>>

@@ -87,10 +87,9 @@ import {
 import { SessionListChangesService, sessionListChangesKey } from '../session-list-changes.ts'
 import { TenantRegistrationsService, tenantRegistrationsKey } from '../tenant-registrations.ts'
 import { boundAccessCheck } from './bound.ts'
-import { createDirectoryProjector } from './directory-projector.ts'
+import { createDirectoryProjector, type DirectoryProjector } from './directory-projector.ts'
 import { settleOnSlots } from './settle-slots.ts'
 import {
-  afterRecovery,
   createDirectoryReconciler,
   viewCatchUp,
   type DirectoryReconciler,
@@ -111,6 +110,7 @@ import {
   type RegisterOutcome,
   type TenantDirectory,
 } from './tenant-directory.ts'
+import { afterRecovery } from './directory-recovery.ts'
 import { toldOnceListed, type Listed } from './told-once-listed.ts'
 import { createTenantEnumeration } from './enumeration.ts'
 import { createOwnerDomains } from './owner-domains.ts'
@@ -594,6 +594,16 @@ async function registerExisting(
   }
 }
 
+const listedNow =
+  (
+    projector: Pick<DirectoryProjector, 'settled'>,
+    reconciler: Promise<DirectoryReconciler>,
+  ): Listed =>
+  async (tenant, session) => {
+    await projector.settled(tenant, session)
+    return (await reconciler).session(tenant, session)
+  }
+
 async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   const config: SessionStorageRowConfig = sessionStorageRowConfigSchema.parse(raw)
   const storage: SqlStorage = ctx.storage
@@ -675,10 +685,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   })
   const reconciling = Promise.withResolvers<DirectoryReconciler>()
   const swept = Promise.withResolvers<void>()
-  const listed: Listed = async (tenant, session) => {
-    await projector.settled(tenant, session)
-    return (await reconciling.promise).session(tenant, session)
-  }
+  const listed = listedNow(projector, reconciling.promise)
   const port = tenantLists(
     registeringOnCreate(
       createSessionStorage(base),

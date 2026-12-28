@@ -28,9 +28,8 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { testAgents } from '../../support/test-agents.ts'
-import { treeOf } from '../media-intake/support.ts'
 import { everyMinute, PUBLICATION } from '../schedule-session/agent-work.ts'
-import { DRAFT, goalIn } from './journey.ts'
+import { goalIn } from './journey.ts'
 
 const GATE = 'testGate'
 const silent = () => toolCallsByRequest(() => [])

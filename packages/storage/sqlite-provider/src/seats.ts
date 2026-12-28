@@ -1,3 +1,5 @@
+import { Credit } from './seat-credit.ts'
+
 /** Seats of one storage provider: the rules of docs/architecture/verification/slot-seats/SlotSeats.tla. */
 export type SeatRules = Readonly<{
   minStayMs: number
@@ -22,30 +24,6 @@ type Waiter = Readonly<{
   grant: (taken: boolean) => void
   timer: NodeJS.Timeout | undefined
 }>
-
-/** How many seats that came back may be taken before their least stay: at most a round of the slots, all there at the start, and a round comes back in each least stay. That is the pace at which seats that stay it are taken anyway; spent ahead, it spares a waiter the wait while seats stand idle. */
-class Credit {
-  private readonly minStayMs: number
-  private readonly most: () => number
-  private spent = 0
-  private at = 0
-
-  constructor(minStayMs: number, most: () => number) {
-    this.minStayMs = minStayMs
-    this.most = most
-  }
-
-  /** Spends one, or tells when there is one to spend. */
-  spend(now: number): true | number {
-    const each = this.minStayMs / this.most()
-    this.spent = Math.max(0, this.spent - (now - this.at) / each)
-    this.at = now
-    const over = this.spent + 1 - this.most()
-    if (over > 0) return now + over * each
-    this.spent += 1
-    return true
-  }
-}
 
 export class SeatTable {
   private readonly rules: SeatRules

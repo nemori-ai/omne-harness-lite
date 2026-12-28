@@ -117,11 +117,10 @@ export type GoalHost = Readonly<{
     access: Readonly<{ principal: unknown; tenant: TenantId; call: string }>,
   ): Promise<readonly DecidedCard[] | undefined>
   deciderOf(tenant: TenantId): string
-  /** The reference a tool call is controlled with; none when it cannot be told. */
   referenceOf(
     call: CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>,
   ): string | undefined
-  /** Stops a call that waits for a person: its card closes with it. `closed` also when it had ended. */
+  /** `closed`: the call waits for no person any more, stopped here or ended before. */
   stopCall(
     ctx: Context,
     call: Readonly<{ tenant: TenantId; session: string; reference: string }>,

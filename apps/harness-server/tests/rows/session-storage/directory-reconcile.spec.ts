@@ -15,8 +15,8 @@ import type {
   SessionExecutionRow,
 } from '@omne-harness/session-storage-sql'
 import { DRB_UNKNOWN } from '@omne-harness/session-storage-sql'
+import { afterRecovery } from '../../../src/rows/session-storage/directory-recovery.ts'
 import {
-  afterRecovery,
   createDirectoryReconciler,
   reconcileOps,
   viewCatchUp,
