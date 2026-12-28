@@ -114,7 +114,6 @@ export class UnitPlacing {
     this.#adopt(slot, unit)
   }
 
-  /** A session a worker made leaves it only once the worker it goes to can take it. */
   async made(maker: number, unit: string): Promise<void> {
     this.held(maker, unit)
     const to = await this.#roomFor(unit, maker)
