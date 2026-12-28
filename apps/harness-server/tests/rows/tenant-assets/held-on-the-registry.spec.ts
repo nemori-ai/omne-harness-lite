@@ -130,7 +130,7 @@ describe('what the release brings is on the points of the categories', () => {
           ]),
         )
         const tools = official('tool')
-        expect(tools).toHaveLength(29)
+        expect(tools).toHaveLength(30)
         expect(tools.map(([name]) => name)).toEqual(
           expect.arrayContaining(['Skills', 'DRB', 'Models']),
         )

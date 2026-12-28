@@ -39,14 +39,17 @@ const RESULT = { result: 'heat.md', open: ['the 2026 figure'], missing: [] }
 
 /** What the agent of each step was told, by the step. */
 type Steps = Record<'plan' | 'research' | 'check' | 'whole', string[]>
-const stepOf = (told: string): keyof Steps =>
-  told.includes('Your step is the plan')
-    ? 'plan'
-    : told.includes('Your step is to research and write one part')
-      ? 'research'
-      : told.includes('Your step is to check it')
-        ? 'check'
-        : 'whole'
+const TOLD: Readonly<Record<keyof Steps, string>> = {
+  plan: 'Your step is the plan',
+  research: 'Your step is to research and write one part',
+  check: 'Your step is to make it complete and right',
+  whole: 'Your step is to make the result in',
+}
+const stepOf = (told: string): keyof Steps => {
+  const step = (Object.keys(TOLD) as (keyof Steps)[]).find(each => told.includes(TOLD[each]))
+  if (step === undefined) throw new Error(`no step of the workflow is told so: ${told}`)
+  return step
+}
 
 const reportOf = (step: keyof Steps, told: string): Record<string, unknown> | string | null => {
   if (step === 'plan') return PLAN
