@@ -147,3 +147,23 @@ it('goes there though the end is being kept in view: that is left before it is s
   expect(steps).toEqual(['left', 'shown'])
   vi.restoreAllMocks()
 })
+
+it('gives the ask up when what lies further back cannot be read, though a jump after that tries again', () => {
+  const focus = new EntryFocus()
+  const load = vi.fn()
+  const page = (back: Partial<FurtherBack>) => (
+    <EntryFocusContext.Provider value={focus}>
+      <Page rows={['100']} back={{ further: true, load, ...back }} />
+    </EntryFocusContext.Provider>
+  )
+  focus.set({ session: S, entry: '50' })
+  const view = render(page({}))
+  view.rerender(page({ load: null }))
+  expect(focus.read()).not.toBeNull()
+  view.rerender(page({ load: load.bind(null), unread: true }))
+  expect(focus.read()).toBeNull()
+  expect(load).toHaveBeenCalledTimes(1)
+  act(() => focus.set({ session: S, entry: '40' }))
+  expect(focus.read()).not.toBeNull()
+  expect(load).toHaveBeenLastCalledWith({ entry: '40' })
+})

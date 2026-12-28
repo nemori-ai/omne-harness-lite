@@ -375,7 +375,12 @@ it('stays where a jump put the reader though that is next to the end, until they
   transcript.scrollTop = 590
   fireEvent.scroll(transcript)
   expect(grown(1400)).toBe(590)
-  for (const own of [fireEvent.wheel, fireEvent.touchStart, fireEvent.pointerDown, fireEvent.keyDown]) {
+  for (const own of [
+    fireEvent.wheel,
+    fireEvent.touchStart,
+    fireEvent.pointerDown,
+    fireEvent.keyDown,
+  ]) {
     fireEvent.click(getByTestId('jump'))
     own(transcript)
     transcript.scrollTop = 1000

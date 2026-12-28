@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type RefObject,
@@ -92,6 +93,7 @@ export function useShownSide(
 export type FurtherBack = Readonly<{
   further: boolean
   load: ((toward: Toward) => void) | null
+  unread?: boolean
   leaveEnd?: () => void
 }>
 const NOWHERE = () => null
@@ -108,11 +110,11 @@ export function useFurtherBack(
     [ready, driver, session],
   )
   const loadPage = useMemo(() => (loadOlder === null ? null : () => loadOlder(null)), [loadOlder])
-  return { further, loadOlder, loadPage }
+  return { further, loadOlder, loadPage, unread: ready && older.failure !== null }
 }
 
 // Shows what was asked for once its row is on the page (reading further back toward it while there is
-// more), scrolls it into view and gives its key to mark. The ask is taken once shown or the start is reached.
+// more), scrolls it into view and gives its key to mark. The ask is taken once shown, or once no more can be read.
 export function useShownEntry(
   session: string,
   scroller: RefObject<HTMLElement | null>,
@@ -125,12 +127,14 @@ export function useShownEntry(
   const focus = useContext(EntryFocusContext)
   const target = useSyncExternalStore(focus?.subscribe ?? NEVER, focus?.read ?? NOTHING)
   const [found, setFound] = useState<string | null>(null)
-  const { further, load, leaveEnd } = back
+  const { further, load, leaveEnd, unread = false } = back
+  const tried = useRef<typeof target>(null)
   useEffect(() => {
     if (focus === null || target === null || target.session !== session || !loaded) return
     if ('side' in target) return
     const row = rowOf(target, rows, startOf, rowSaying)
-    if (row === null && further) {
+    if (row === null && further && !(unread && tried.current === target)) {
+      if (load !== null) tried.current = target
       load?.('entry' in target ? { entry: target.entry } : 'somewhere')
       return
     }
@@ -141,7 +145,20 @@ export function useShownEntry(
     const page = scroller.current
     const node = page?.querySelector(`[data-entry="${row}"]`)
     if (page !== null && node != null) show(node, page, target)
-  }, [focus, target, session, loaded, rows, scroller, startOf, rowSaying, further, load, leaveEnd])
+  }, [
+    focus,
+    target,
+    session,
+    loaded,
+    rows,
+    scroller,
+    startOf,
+    rowSaying,
+    further,
+    load,
+    leaveEnd,
+    unread,
+  ])
   useEffect(() => () => markWords([]), [session])
   return found
 }

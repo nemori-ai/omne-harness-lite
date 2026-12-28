@@ -830,7 +830,11 @@ function Conversation({
   const shownInputs = runActive ? inputs.filter(input => !waitsInLine(input)) : inputs
   const follow = useFollowBottom(sentLast(inputs), committed, live, shownInputs, waiting, holding)
   const { scroller, onScroll: followScroll, onClickCapture } = follow
-  const { further, loadOlder, loadPage } = useFurtherBack(older, loaded ? epoch : null, driver)
+  const { further, unread, loadOlder, loadPage } = useFurtherBack(
+    older,
+    loaded ? epoch : null,
+    driver,
+  )
   const checkAbove = useOlderAbove(scroller, committed[0]?.key ?? null, loadPage)
   const seeking = useSeeking(epoch) && loaded
   const onScroll = useCallback(() => {
@@ -855,7 +859,7 @@ function Conversation({
     },
     [content.entries, committed],
   )
-  const back = { further, load: loadOlder, leaveEnd: follow.leaveEnd }
+  const back = { further, unread, load: loadOlder, leaveEnd: follow.leaveEnd }
   const rowSaying = useCallback((message: string) => rowOfMessage(committed, message), [committed])
   const found = useShownEntry(epoch, scroller, entries, loaded, startOf, back, rowSaying)
   const shown = useShownOnce(loaded)
