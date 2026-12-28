@@ -1,5 +1,6 @@
-// Makes one HTML page from a Markdown report: node report.mjs <report.md> <report.html>
-// The page needs no network: pictures are put into it. It prints what it could not place, one line each.
+// Makes one HTML page from a Markdown report: node report.mjs <report.md> <report.html> [<design folder>]
+// The page needs no network and cannot use one: pictures are put into it. It prints what it could not place, one line each.
+// The design folder may hold style.css, opening.html, script.js and sources.json. The text always comes from the report.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, extname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -49,7 +50,7 @@ function cellsOf(line) {
 }
 
 /** The page of a report, and what in the report could not be placed. `load` reads a file beside the report. */
-export function pageOf(markdown, load) {
+export function pageOf(markdown, load, design) {
   const problems = []
   const headings = []
   const anchors = []
@@ -69,7 +70,11 @@ export function pageOf(markdown, load) {
 
   function picture(alt, target) {
     if (/^data:image\//i.test(target)) return `<img alt="${escaped(alt)}" src="${escaped(target)}">`
-    const type = PICTURES[extname(target.split(/[?#]/)[0]).toLowerCase()]
+    const kind = extname(target.split(/[?#]/)[0]).toLowerCase()
+    const drawn = kind === '.html' ? load(decodeURI(target)) : undefined
+    if (drawn !== undefined)
+      return `<div class="drawn" role="group" aria-label="${escaped(alt)}">${drawn.toString('utf8')}</div>`
+    const type = PICTURES[kind]
     if (/^[a-z][a-z0-9+.-]*:/i.test(target)) {
       problems.push(`picture not in the page, it is on the network: ${target}`)
       return `<a href="${escaped(target)}">${escaped(alt || target)}</a>`
@@ -268,7 +273,7 @@ export function pageOf(markdown, load) {
       const html = body
         .map(text => inline(text.trim()) + (/ {2,}$/.test(text) ? '<br>' : ''))
         .join('\n')
-      const alone = /^<img [^>]*>$/.test(html)
+      const alone = /^<img [^>]*>$|^<div class="drawn"/.test(html)
       out.push(alone ? `<figure>${html}</figure>` : tight ? html : `<p>${html}</p>`)
     }
     return out.join('\n')
@@ -292,7 +297,75 @@ export function pageOf(markdown, load) {
       ? ''
       : `<nav aria-label="${/\p{Script=Han}/u.test(title) ? '目录' : 'Contents'}"><ul>${listed.map(({ level, id, html }) => `<li class="l${level}"><a href="#${escaped(id)}">${html}</a></li>`).join('')}</ul></nav>`
   const lang = /\p{Script=Han}/u.test(title) ? 'zh' : 'en'
-  return { html: page({ lang, title: escaped(title), contents, body }), problems }
+  if (design === undefined)
+    return { html: page({ lang, title: escaped(title), contents, body }), problems }
+  return { html: designed({ lang, title: escaped(title), contents, body, design }), problems }
+}
+
+/** The page with a design of its own: the text in sections that the style can name, and nothing about its look but resets. */
+function designed({ lang, title, contents, body, design }) {
+  const [lead, ...rest] = body.split(/(?=<h2 id=)/)
+  const heading = /<h1[\s\S]*?<\/h1>/.exec(lead)?.[0] ?? ''
+  const opening = design.opening ?? `<header class="opening">${heading}</header>`
+  const start = lead.replace(heading, '').trim()
+  const sections = [
+    ...(start === '' ? [] : [`<section class="section lead">${start}</section>`]),
+    ...rest.map((html, at) => `<section class="section" data-n="${at + 1}">${html}</section>`),
+  ].join('\n')
+  const sources = JSON.stringify(design.sources ?? {}).replace(/</g, '\\u003c')
+  return `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>${title}</title>
+<style>
+*, ::before, ::after { box-sizing: border-box } body { margin: 0; overflow-wrap: break-word } img, svg { max-width: 100% } img { height: auto } .table { overflow-x: auto } table { border-collapse: collapse; font-variant-numeric: tabular-nums } h1, h2, h3 { text-wrap: balance; scroll-margin-top: 1rem }
+.right { text-align: right } .center { text-align: center } nav ul { list-style: none; margin: 0; padding: 0 } figure { margin: 0 }
+.source-card { position: absolute; z-index: 9; max-width: 22rem; padding: .8rem 1rem; font-size: .875rem; line-height: 1.5; background: var(--card, #fff); color: var(--card-ink, #16181b); border: 1px solid var(--card-line, #d5d8dc); box-shadow: 0 6px 24px rgb(0 0 0 / .14) } .source-card q { display: block; margin-top: .4rem }
+@media print { nav, .source-card { display: none } figure, tr { break-inside: avoid } h2, h3 { break-after: avoid } }
+</style>
+<style>
+${(design.style ?? '').replace(/<\/style/gi, '<\\/style')}
+</style>
+</head>
+<body>
+${opening}
+${contents}
+<main>
+${sections}
+</main>
+<script type="application/json" id="sources">${sources}</script>
+<script>
+{
+  const known = JSON.parse(document.getElementById('sources').textContent)
+  let card
+  const close = () => { card?.remove(); card = undefined }
+  const show = link => {
+    const source = known[link.href] ?? known[link.getAttribute('href')]
+    close()
+    if (source === undefined) return
+    card = document.createElement('div'); card.className = 'source-card'; card.role = 'tooltip'
+    const name = document.createElement('strong'); name.textContent = source.title ?? link.hostname
+    const from = document.createElement('div'); from.textContent = [source.publisher, source.date].filter(Boolean).join(' · ')
+    card.append(name, from)
+    if (source.quote) { const quote = document.createElement('q'); quote.textContent = source.quote; card.append(quote) }
+    document.body.append(card)
+    const at = link.getBoundingClientRect()
+    card.style.left = Math.max(12, Math.min(at.left, innerWidth - card.offsetWidth - 12)) + scrollX + 'px'
+    card.style.top = (at.bottom + card.offsetHeight + 12 < innerHeight ? at.bottom + 6 : at.top - card.offsetHeight - 6) + scrollY + 'px'
+  }
+  for (const link of document.querySelectorAll('main a[href^="http"]')) {
+    link.addEventListener('mouseenter', () => show(link)); link.addEventListener('mouseleave', close)
+    link.addEventListener('focus', () => show(link)); link.addEventListener('blur', close)
+  }
+}
+</script>
+${design.script === undefined ? '' : `<script>\n${design.script.replace(/<\/script/gi, '<\\/script')}\n</script>`}
+</body>
+</html>
+`
 }
 
 const page = ({ lang, title, contents, body }) => `<!doctype html>
@@ -341,19 +414,38 @@ if (
   process.argv[1] !== undefined &&
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
-  const [source, target] = process.argv.slice(2)
+  const [source, target, folder] = process.argv.slice(2)
   if (source === undefined || target === undefined) {
-    console.error('usage: node report.mjs <report.md> <report.html>')
+    console.error('usage: node report.mjs <report.md> <report.html> [<design folder>]')
     process.exit(2)
   }
   const beside = dirname(resolve(source))
-  const { html, problems } = pageOf(readFileSync(source, 'utf8'), path => {
+  const read = path => {
     try {
-      return readFileSync(resolve(beside, path))
+      return readFileSync(path)
     } catch {
       return undefined
     }
-  })
+  }
+  const part = name => read(resolve(folder, name))?.toString('utf8')
+  const design =
+    folder === undefined
+      ? undefined
+      : {
+          style: part('style.css'),
+          opening: part('opening.html'),
+          script: part('script.js'),
+          sources: JSON.parse(part('sources.json') ?? '{}'),
+        }
+  if (design !== undefined && design.style === undefined) {
+    console.error(`no style.css in ${folder}`)
+    process.exit(2)
+  }
+  const { html, problems } = pageOf(
+    readFileSync(source, 'utf8'),
+    path => read(resolve(beside, path)),
+    design,
+  )
   writeFileSync(target, html)
   console.log(
     `wrote ${target}, ${Math.ceil(html.length / 1024)} KiB, ${problems.length === 0 ? 'nothing left out' : `${problems.length} to look at:`}`,

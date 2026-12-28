@@ -14,22 +14,16 @@ Give each agent the request of the user in its own words with every limit, the o
 
 ## Which way
 
-- **A few parts, or you want to steer in between**: hand them out one by one, look at what comes back, and decide the next ones.
-- **Many alike steps, or a fixed order with checks**: write a workflow for this question. It keeps the order, runs steps at the same time, and goes on when one fails, while the conversation stays free.
-- **A broad report or a very long table with nothing special about it**: the ready workflow `deep-research` plans, researches the parts, has each checked by another agent, and joins them. Run it with `{"name": "deep-research", "input": "<the JSON below, as text>"}`:
+- **A few parts, or you want to steer in between**: hand them out one by one, look at what comes back, and decide the next ones. This is the usual way.
+- **Many alike steps in an order that is known beforehand**: write a workflow for this question. It keeps the order, runs steps at the same time, goes on when one fails, and lets you give the simple steps to a cheaper model. You give up the freedom to change course, so do not use it where one finding decides the next step.
 
-  `{"request": "<the user's words in full>", "context": "<what you settled with them, or an empty string>", "folder": "<a new folder for the work, such as research/heat-pumps>", "result": "<the path of the result file>"}`
+An agent or a workflow of the user that fits the part comes first. Say in the brief which skills of theirs hold for it, because the other agent does not know what you know.
 
-What runs in the background needs no watching: say what is under way and end your turn. When it comes back, the work is yours again: read the result whole, fix what falls short, and research what is still thin. If the user changes direction while it runs, stop it, keep what still holds, and go on with the new words.
+What runs in the background needs no watching: say what is under way and end your turn. When it comes back, the work is yours again: read the result, fix what falls short, and research what is still thin.
 
 ## A workflow of your own
 
-Shape it after the question. Patterns that serve research:
-
-- **Rounds**: look, follow all leads at the same time, look again at what is still open, until a round brings nothing new. For questions where one finding opens the next.
-- **Rivals**: one agent for each explanation or option, each looking for what speaks against its own, then one that weighs them.
-- **Batches**: one agent for each batch of rows, one check for each batch, then joining by program.
-- **Trail**: one agent for each claim, each going back to the origin, then the verdicts side by side.
+Batches of alike items, one agent for each, then a check for each, joined by a program: that is the shape it serves best. Rounds serve when each round is the same step on what the last one left open.
 
 This one works in rounds. Change the instructions and the shape to fit:
 

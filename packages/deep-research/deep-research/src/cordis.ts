@@ -14,6 +14,19 @@ const skill = (name: string) => ({
   contract: skillBodyContract(),
 })
 
+/** The map, then one for each decision an inquiry comes to. */
+const SKILLS = [
+  'deep-research',
+  'research-question',
+  'research-sources',
+  'research-coverage',
+  'research-evidence',
+  'research-judgment',
+  'research-check',
+  'research-report',
+  'research-design',
+]
+
 export const deepResearch: OfficialPlugin = officialPlugin({
   name: 'deep-research',
   summary:
@@ -26,8 +39,7 @@ export const deepResearch: OfficialPlugin = officialPlugin({
       directory: 'agents/deep-research',
       contract: agentBodyContract(),
     },
-    skill('deep-research'),
-    skill('research-visuals'),
+    ...SKILLS.map(skill),
     {
       point: dispatchWorkflowsPoint.name,
       key: 'deep-research',

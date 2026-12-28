@@ -5,7 +5,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, it } from 'vitest'
 
-const SCRIPT = fileURLToPath(new URL('../skills/deep-research/scripts/report.mjs', import.meta.url))
+const SCRIPT = fileURLToPath(
+  new URL('../skills/research-report/scripts/report.mjs', import.meta.url),
+)
 
 /** Runs the script as an agent does, on a report in a folder of its own with one figure beside it. */
 function built(markdown: string): Readonly<{ body: string; page: string; said: string }> {
