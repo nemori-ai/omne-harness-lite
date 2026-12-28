@@ -142,6 +142,10 @@ export async function agentContextReady(tenant: TenantId): Promise<AgentContextR
     preparation: f.preparation,
     model,
     tools: toolsSourceOf(absentToolLookup),
+    opening: {
+      measure: () => async texts => ({ ok: { tokens: texts.map(() => 1), perMessage: 0 } }),
+      handover: () => ({ folds: new Set<never>(), doing: null, earlier: () => '' }),
+    },
     compactionInputs: {
       freeze: async () => ({
         failure: {

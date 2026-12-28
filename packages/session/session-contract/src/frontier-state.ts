@@ -62,7 +62,13 @@ export function validateFrontierBatch(
     if (entry.kind === 'message.assistant') unanswered = []
     if (entry.kind === 'intake.dropped') pending = pending.filter(input => input !== entry.input)
     if (entry.kind === 'run.terminal') {
-      pending = [...pendingAfterTerminal({ pending, unanswered }, initial, entry.terminal.outcome)]
+      pending = [
+        ...pendingAfterTerminal(
+          { ...snapshot, pending, unanswered },
+          initial,
+          entry.terminal.outcome,
+        ),
+      ]
       unanswered = []
     }
     if (entry.kind === 'intake.released') {

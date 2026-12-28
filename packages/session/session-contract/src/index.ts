@@ -454,6 +454,7 @@ export {
   sessionIntakeLimits,
   sessionInputBytes,
   judgeSessionIntake,
+  MAX_RIDING_INPUTS,
   pendingIntakeCount,
   inputsToDeliver,
   runStartInputs,

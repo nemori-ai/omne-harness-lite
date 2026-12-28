@@ -173,7 +173,8 @@ export const blobFacts = (blobs: readonly BlobFact[]): JsonValue[] =>
     ...(size === undefined ? {} : { size }),
   }))
 
-export const EXECUTION_BATCH_MAX_FACTS = 256
+/** An execution opens with every input that waits, two facts each, in one commit. */
+export const EXECUTION_BATCH_MAX_FACTS = 4096
 
 export const EXECUTION_FACT_MAX_BYTES = 4096
 

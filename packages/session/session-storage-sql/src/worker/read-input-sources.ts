@@ -3,7 +3,7 @@ import { plainOf } from '../codec.ts'
 import { readEntryText } from '../entry-codec.ts'
 import { big, handler, oneRow, packed, PAGE_ROWS, rowsOf, scopeOf, text } from './support.ts'
 
-const MAX_INPUTS = 1_000
+const MAX_INPUTS = 2_048
 const MAX_PAGES = 50
 const PAST_EVERY_POSITION = 9_007_199_254_740_991n
 

@@ -7,7 +7,6 @@ import {
   type LoopCompaction,
   type LoopData,
   type LoopIssueTarget,
-  type LoopNamedCall,
   type LoopRecordRead,
   type LoopRecordView,
   type Preparation,
@@ -16,7 +15,7 @@ import {
 } from '@omne-harness/agent-contract'
 import type { FixedModelRequest, ModelCallId, ModelFault } from '@omne-harness/model-contract'
 import { overGrowing } from '@omne-harness/canonical-json/record'
-import { succeed, type Outcome } from '@omne-harness/operation-result'
+import type { Outcome } from '@omne-harness/operation-result'
 import { contactMainCall } from '../contact.ts'
 import { agentEvidence, invocationParts, stepOf } from '../identities.ts'
 import { noReplyReason } from '../model-result.ts'

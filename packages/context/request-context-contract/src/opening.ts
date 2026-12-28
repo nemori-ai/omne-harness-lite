@@ -13,7 +13,6 @@ export const OPENING_PLACEHOLDERS = Object.freeze({
   file: '[file]',
 } as const)
 
-/** A live model hears the history as words: the opening takes the text of each block, never its medium. */
 const WORDS_ONLY: NativeCapability = Object.freeze({ input: Object.freeze(['text'] as const) })
 
 export type OpeningRole = 'developer' | 'user' | 'assistant'
@@ -46,7 +45,6 @@ export type OpeningSaid = Pick<OpeningTurn, 'role' | 'text'>
 export type OpeningFit = Readonly<{
   instructions: string
   history: readonly OpeningSaid[]
-  /** How many of the first turns a shorter opening keeps, the longest first, for an upstream that refuses this one. */
   shorter: readonly number[]
   coverage: OpeningCoverage
 }>
@@ -54,17 +52,13 @@ export type OpeningRequest = Readonly<{
   recipient: Readonly<{ route: string; profile: Adoption; limits: LiveLimits }>
   instructions: Readonly<{ own: string; joint: string }>
 }>
-/** The tokens of each text as the recipient counts them, and what each turn costs beside its text. */
 export type OpeningMeasure<F> = (
   texts: readonly string[],
 ) => Promise<Outcome<Readonly<{ tokens: readonly number[]; perMessage: number }>, F>>
-/** What is told of the messages an opening does not give as they were. */
+/** What is told of the messages an opening does not give as they were: `folds` are told again in the opening's own form, `doing` is what the agent has begun and not answered. */
 export type OpeningHandover = Readonly<{
-  /** The entries that are themselves told short: an opening tells them again in its own form. */
   folds: ReadonlySet<RecordEntryRef>
-  /** What the agent has begun and not answered yet; null when it is at rest. */
   doing: string | null
-  /** What was said and done, within about so many tokens; empty when there is nothing to tell. */
   earlier(tokens: number): string
 }>
 
@@ -87,7 +81,6 @@ const ROLES: Readonly<Partial<Record<Message['role'], OpeningRole>>> = {
 
 type Said = Readonly<{ text: string; placeholders: number }>
 
-/** The words of one block: its own or its chosen text; a placeholder when it has none. Null: no words of a person or a model. */
 function wordsOf(
   message: Message,
   part: MessagePart,
@@ -109,7 +102,6 @@ function wordsOf(
 const standing = ({ message, delivered }: ProjectedMessage): boolean =>
   message.role === 'system_reminder' && delivered !== true
 
-/** The turns of a history: calls, results and standing reminders are left out, and so is a message left with no words. */
 export function openingTurns(
   messages: readonly ProjectedMessage[],
   policy: RepresentationPolicyPort,
@@ -161,7 +153,6 @@ function endsOf(text: string, characters: number): string {
   return `${text.slice(0, head)}${left}${text.slice(tail)}`.toWellFormed()
 }
 
-/** Shortens a text by its own rule until it counts at most so many tokens; every round takes away a tenth or more. */
 async function within<F>(
   text: string,
   most: number,
@@ -202,7 +193,6 @@ async function fitInstructions<F>(
 
 type Kept = Readonly<{ said: readonly OpeningSaid[]; tokens: number; words: number }>
 
-/** The turns from the last one back, as many as fit; one that is much too long shows its two ends. */
 async function latest<F>(
   turns: readonly OpeningTurn[],
   room: Readonly<{ tokens: number; messages: number }>,
@@ -292,7 +282,6 @@ async function fitHistory<F>(
   return succeed({ kept, earlier: told.ok.said.length > 0 })
 }
 
-/** The opening of a live call within the limits of its recipient, by the recipient's own count. */
 export async function fitOpening<F>(
   view: OpeningView,
   request: OpeningRequest,

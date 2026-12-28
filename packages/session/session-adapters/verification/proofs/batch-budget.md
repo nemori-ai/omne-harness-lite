@@ -19,7 +19,7 @@ Journal `append` 在基础事实之后补写责任账。基础事实数 b 已经
 - `src/testing/journal.ts` 的 `append` 在剩余预算内补写责任事实。生产 Journal 复用此核心。
 - `src/cordis/agent-journal.ts` 保留最终物理记录数量守卫，不信任局部预算代替入口检查。
 
-执行 `pnpm --filter @omne-harness/session-adapters exec vitest run tests/journal-laws.spec.ts`。边界用例穷举当前上限内的全部业务事实数，包括空批、最大合法批次与首个非法批次。负控将业务预算改回物理上限，最大边界用例应变红。仓库运行时使用 `scripts/with-test-slot.sh` 获取名额。
+执行 `pnpm --filter @omne-harness/session-adapters exec vitest run tests/journal-laws.spec.ts`。边界用例取空批、最小的几批、最大合法批次与首个非法批次；另核一轮能带着开始的全部输入（顺带的上限加成员的上限，每条两条事实）装得进一批。负控将业务预算改回物理上限，最大边界用例应变红。仓库运行时使用 `scripts/with-test-slot.sh` 获取名额。
 
 ## 前提与限制
 

@@ -20,6 +20,7 @@ it('exports exactly the declared root runtime surface', () => {
     'INTAKE_GUARD_OWNER',
     'LOOP_SELECTION_BLOCK',
     'MAX_INPUT_SAID_BYTES',
+    'MAX_RIDING_INPUTS',
     'MAX_SESSION_DEPTH',
     'MENTION_LIMITS',
     'NO_SUCH_SEGMENT',

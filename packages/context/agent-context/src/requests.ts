@@ -227,6 +227,8 @@ async function register<P>(
   }
 }
 
+const OF_AN_OPENING = { previous: null, alterations: [], beforeModelCall: null } as const
+
 export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentRequests<P> {
   const { materials, parts, requestContext, model } = options
   const definitions: DefinitionSource<P> = options.definitions ?? absentDefinitions
@@ -572,8 +574,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
     materials,
     tools: options.tools,
     ...options.opening,
-    groups: (input, history) =>
-      groupsOf({ ...input, previous: null, alterations: [], beforeModelCall: null }, history, null),
+    groups: (input, history) => groupsOf({ ...input, ...OF_AN_OPENING }, history, null),
     staged,
   })
 

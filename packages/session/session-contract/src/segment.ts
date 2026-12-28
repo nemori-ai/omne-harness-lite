@@ -108,6 +108,7 @@ type ThreadField =
   | 'backgroundOrdinal'
   | 'uncountedInputs'
   | 'quietInputs'
+  | 'ridingInputs'
   | 'deferredInputs'
   | 'liveFrames'
   | 'releasedScopes'

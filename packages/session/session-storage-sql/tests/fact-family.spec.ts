@@ -681,28 +681,31 @@ describe('the reads of the fact family', () => {
     })
   })
 
-  it('a page holds whole batches: the batch the row bound cuts goes to the next page', () => {
+  it('a page holds whole batches: one the row bound cuts goes to the next page, one larger than a page is read whole', () => {
     const { port } = migratedPort()
     seedSession(port, TENANT_A)
+    const sizes = [200, 200, 200, EXECUTION_BATCH_MAX_FACTS, 5, EXECUTION_BATCH_MAX_FACTS]
     const wide = (n: number) =>
-      Array.from({ length: EXECUTION_BATCH_MAX_FACTS }, (_, index) => ({
+      Array.from({ length: sizes[n - 1]! }, (_, index) => ({
         kind: index === 0 ? 'batch' : 'fact',
         body: { n, index },
       }))
-    for (let n = 1; n <= 3; n += 1) publishOn(port, nth(n, { facts: wide(n) }))
-    const first = decodeExecutionRecordFacts(
-      handlerRead(port, readExecutionBatches, factsInput(TENANT_A, '0')),
-    )
-    expect(first?.kind === 'facts' ? first.batches.map(batch => batch.facts.length) : null).toEqual(
-      [EXECUTION_BATCH_MAX_FACTS, EXECUTION_BATCH_MAX_FACTS],
-    )
-    expect(first).toMatchObject({ next: '2' })
-    const second = decodeExecutionRecordFacts(
-      handlerRead(port, readExecutionBatches, factsInput(TENANT_A, '2')),
-    )
-    expect(second).toMatchObject({ kind: 'facts', next: null })
-    expect(second?.kind === 'facts' ? second.batches.map(batch => batch.published) : null).toEqual([
-      '3',
+    for (let n = 1; n <= sizes.length; n += 1) publishOn(port, nth(n, { facts: wide(n) }))
+    const pages: number[][] = []
+    for (let after: string | null = '0'; after !== null;) {
+      const page = decodeExecutionRecordFacts(
+        handlerRead(port, readExecutionBatches, factsInput(TENANT_A, after)),
+      )
+      if (page?.kind !== 'facts') throw new Error('the facts do not read')
+      pages.push(page.batches.map(batch => batch.facts.length))
+      after = page.next
+    }
+    expect(pages).toEqual([
+      [200, 200],
+      [200],
+      [EXECUTION_BATCH_MAX_FACTS],
+      [5],
+      [EXECUTION_BATCH_MAX_FACTS],
     ])
   })
 

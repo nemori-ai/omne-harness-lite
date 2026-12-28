@@ -9,9 +9,14 @@ import {
   type IntakeAccessVerdict,
   type SourceTerms,
 } from './input-sources.ts'
-import { judgeSessionIntake, type SessionIntakeLimits } from './intake.ts'
+import {
+  judgeRiding,
+  judgeSessionIntake,
+  pendingIntakeCount,
+  type SessionIntakeLimits,
+} from './intake.ts'
 import type { DecideReads, Decision } from './judgments.ts'
-import type { RoutedInput } from './values.ts'
+import type { RoutedInput, WorkSnapshot } from './values.ts'
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 
@@ -73,7 +78,7 @@ type Intake = Readonly<{ reads: DecideReads; limits: SessionIntakeLimits }>
 
 export function admitInput(
   input: Ordinary,
-  pending: number,
+  previous: Pick<WorkSnapshot, 'pending' | 'handed' | 'uncountedInputs' | 'ridingInputs'> | null,
   intake: Intake,
   field: string,
 ): Admitted | Decision {
@@ -81,7 +86,10 @@ export function admitInput(
   if ('kind' in source) return source
   const said = saidRefusal(input.said)
   if (said !== null) return invalid(`${field}.said`, said)
+  const crowded = source.rides === true && previous !== null ? judgeRiding(previous) : null
+  if (crowded !== null) return rejected(crowded)
   if (!source.countsTowardCapacity) return { source }
+  const pending = previous === null ? 0 : pendingIntakeCount(previous)
   const limits = budgetLimits(intake.reads.intake?.budget, pending, intake.limits)
   if (typeof limits === 'string')
     return rejected({ kind: 'unavailable', owner: INTAKE_GUARD_OWNER, diagnostic: limits })

@@ -301,8 +301,9 @@ export function judgeRetryRun(
 }
 
 export function openWork(snapshot: WorkSnapshot): OpenWork {
+  const riding = new Set(snapshot.ridingInputs)
   const counts = (input: InputId): boolean =>
-    snapshot.run.kind === 'active' || !isOthersChangedInput(input)
+    !riding.has(input) && (snapshot.run.kind === 'active' || !isOthersChangedInput(input))
   const unassociated = (snapshot.callWaits ?? []).filter(wait =>
     snapshot.callRegistrations?.some(
       record =>
@@ -366,8 +367,12 @@ export function judgeCompletion(
   if (snapshot.run.kind !== 'active' || snapshot.run.execution.execution !== execution)
     return { kind: 'allowed' }
   if (endsRegardlessOfInput(snapshot, conclusion)) return { kind: 'allowed' }
-  const handed = new Set([...snapshot.handed, ...heldBack(snapshot)])
-  const pendingInputs = snapshot.pending.filter(input => !handed.has(input))
+  const waitsForNone = new Set([
+    ...snapshot.handed,
+    ...heldBack(snapshot),
+    ...(snapshot.ridingInputs ?? []),
+  ])
+  const pendingInputs = snapshot.pending.filter(input => !waitsForNone.has(input))
   return pendingInputs.length === 0 ? { kind: 'allowed' } : { kind: 'blocked', pendingInputs }
 }
 

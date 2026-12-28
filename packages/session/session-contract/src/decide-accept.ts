@@ -4,7 +4,7 @@ import { admitInput, intakeAccessVerdictOf } from './decide-intake.ts'
 import { entries, invalid, rejected, sessionOrigin } from './decision-support.ts'
 import { completeEvidence } from './identity.ts'
 import { encodeEntry } from './entries.ts'
-import { pendingIntakeCount, type SessionIntakeLimits } from './intake.ts'
+import type { SessionIntakeLimits } from './intake.ts'
 import { routeInput, type DecideReads, type Decision, type EncodedEntry } from './judgments.ts'
 import { loopChoiceProblem, loopSelection } from './loop-selection.ts'
 import type { SessionCommand } from './ports.ts'
@@ -78,7 +78,7 @@ function acceptQueued(
   if (value.kind !== 'ordinary') return invalid('value', 'not an ordinary input')
   if (snapshot.pending.includes(value.input))
     return invalid('value.input', 'an input of that identity was already accepted')
-  const admitted = admitInput(value, pendingIntakeCount(snapshot), { reads, limits }, 'value')
+  const admitted = admitInput(value, snapshot, { reads, limits }, 'value')
   if ('kind' in admitted) return admitted
   const verdict = intakeAccessVerdictOf(reads)
   if ('kind' in verdict) return verdict

@@ -245,7 +245,7 @@ export class EndSteps<P, B extends ContentBlock> {
     const watermark = read.inputWatermark
     const held = await this.host.deps.journal.inputs({ ...this.host.at(), watermark })
     if ('failure' in held) return this.host.unless(held.failure)
-    return held.ok.batch.ordered.length > 0
+    return held.ok.provenance.some(input => input.rides !== true)
   }
 
   async observe(read: LoopRecordRead, view: LoopRecordView): Promise<Step> {

@@ -126,7 +126,6 @@ export type Opening =
       /** The system prompt for the live model; the call's instructions are these, then the node's own. */
       instructions: string
       history: readonly OpeningTurn[]
-      /** How many of the first turns each shorter history keeps, for an upstream that refuses this one. */
       shorter: readonly number[]
       coverage: OpeningCoverage
     }>

@@ -203,7 +203,7 @@ describe('where an input is that a Run took and handed off', () => {
 
   it('is also where one is that was waiting before, and is not accepted once more', () => {
     const log = [
-      { kind: 'intake.routed', input: 'asked' },
+      { kind: 'intake.routed', input: 'asked', source: {} },
       { kind: 'run.batch-taken', run: 'run-1', batch: { ordered: ['asked'] } },
       { kind: 'run.terminal', terminal: { run: 'run-1', outcome: 'handed-off' } },
       { kind: 'session.opened', after: 'run-1', goesOn: { input: ON } },

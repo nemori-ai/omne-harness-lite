@@ -12,6 +12,7 @@ import {
   type SessionCommand,
   type SessionIntakeBudget,
   type SessionIntakeLimits,
+  type InputId,
 } from '@omne-harness/session-contract'
 import {
   TESTING_DECLARATIONS,
@@ -191,7 +192,9 @@ describe('what the decider answers on the budget terms it is given', () => {
   const judged = (budget: BudgetTerms | undefined, pending: number) => {
     const source = { kind: 'admitted', source: admitted.source } as const
     const intake = budget === undefined ? { source } : { source, budget }
-    return admitInput(input, pending, { reads: { intake } as never, limits: OWN }, 'value')
+    const waiting = Array.from({ length: pending }, (_, at) => `waits-${at}` as InputId)
+    const previous = { pending: waiting, handed: [] }
+    return admitInput(input, previous, { reads: { intake } as never, limits: OWN }, 'value')
   }
   const refusal = (answer: unknown) => (answer as { failure?: unknown }).failure
 

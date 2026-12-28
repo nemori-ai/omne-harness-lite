@@ -12,6 +12,9 @@ export const DEFAULT_SESSION_INTAKE_LIMITS: SessionIntakeLimits = Object.freeze(
   maxInputBytes: 1048576,
 })
 
+/** How many inputs that ride may wait: a Run starts from all of them at once. The sender keeps what comes after. */
+export const MAX_RIDING_INPUTS = 1000
+
 export function sessionIntakeLimits(
   value: SessionIntakeLimits = DEFAULT_SESSION_INTAKE_LIMITS,
 ): SessionIntakeLimits {
@@ -45,6 +48,20 @@ export function pendingIntakeCount(
 ): number {
   const uncounted = new Set([...snapshot.handed, ...(snapshot.uncountedInputs ?? [])])
   return snapshot.pending.reduce((count, input) => count + Number(!uncounted.has(input)), 0)
+}
+
+/** An input that rides counts toward no budget of the tenant; how many wait is bounded all the same. */
+export function judgeRiding({
+  pending,
+  ridingInputs,
+}: Pick<WorkSnapshot, 'pending' | 'ridingInputs'>): Extract<
+  SessionFailure,
+  { kind: 'limited' }
+> | null {
+  const waiting = new Set(pending)
+  return (ridingInputs ?? []).filter(input => waiting.has(input)).length < MAX_RIDING_INPUTS
+    ? null
+    : { kind: 'limited', resource: 'pending-inputs', limit: MAX_RIDING_INPUTS }
 }
 
 /** The inputs of a taken batch the model has not been shown since its last reply. */

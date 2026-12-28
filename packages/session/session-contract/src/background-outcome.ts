@@ -424,6 +424,8 @@ export function pruneInputLists(draft: Draft): void {
     draft.uncountedInputs = draft.uncountedInputs.filter(input => alive.has(input))
   if (draft.quietInputs !== undefined)
     draft.quietInputs = draft.quietInputs.filter(input => alive.has(input))
+  if (draft.ridingInputs !== undefined)
+    draft.ridingInputs = draft.ridingInputs.filter(input => alive.has(input))
   if (draft.liveFrames !== undefined)
     draft.liveFrames = draft.liveFrames.filter(item => alive.has(item.input))
 }

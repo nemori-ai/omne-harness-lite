@@ -36,7 +36,6 @@ export type DirectSessionInput = Readonly<{
   bodies: readonly [Body, ...Body[]]
   device: LiveDevice
   accounting: Pick<RouteAccounting, 'place' | 'costUnit' | 'generation'>
-  /** The questions of the request, weighed on the decisions of the upstream. */
   asks?: readonly LiveAsk[]
   append: AppendLimit
   create: LiveCreate

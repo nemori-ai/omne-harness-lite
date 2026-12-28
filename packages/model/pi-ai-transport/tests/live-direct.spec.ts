@@ -270,7 +270,7 @@ describe('a direct live session through the transport (C301)', () => {
   const counting = (most: number, count = (text: string) => text.length) => {
     const asked: number[] = []
     const create = (w: () => Step[]) => async () => {
-      const body = JSON.parse((w().at(-1)?.detail as { body: string }).body) as {
+      const body = JSON.parse((w().at(-1)!.detail as { body: string }).body) as {
         session: { input?: { content: { text: string }[] }[] }
       }
       const items = body.session.input ?? []

@@ -42,11 +42,11 @@ export type Admitted = Readonly<{ source: string; said?: unknown }>
 export function provenanceOf(
   inputs: readonly AcceptedInput[],
   admitted: ReadonlyMap<string, Admitted>,
-  work: Pick<WorkSnapshot, 'backgroundCalls' | 'takenBack'>,
+  work: Pick<WorkSnapshot, 'backgroundCalls' | 'takenBack' | 'ridingInputs'>,
   live: readonly string[],
   compaction?: string,
 ): Outcome<readonly (InputProvenance | null)[], Failure> {
-  const { backgroundCalls: calls, takenBack = [] } = work
+  const { backgroundCalls: calls, takenBack = [], ridingInputs: riding = [] } = work
   const provenance: (InputProvenance | null)[] = []
   for (const { id } of inputs) {
     if (takenBack.some(input => input === String(id))) {
@@ -57,13 +57,16 @@ export function provenanceOf(
     if (found === undefined) return fail(unreadable(`no admission names the source of ${id}`))
     const { source, said } = found
     const call = calls?.find(item => item.input === String(id))
-    const background =
-      call?.ended === undefined
+    const told = {
+      source,
+      ...(call?.ended === undefined
         ? {}
-        : { background: { call: call.producer.call, ended: call.ended } }
+        : { background: { call: call.producer.call, ended: call.ended } }),
+      ...(riding.some(input => input === String(id)) ? { rides: true as const } : {}),
+    }
     if (said === undefined) {
       const asks = source === compaction ? { asks: 'compaction' as const } : {}
-      provenance.push({ source, ...background, ...asks })
+      provenance.push({ ...told, ...asks })
       continue
     }
     const of = live.includes(source) ? 'live' : 'said'
@@ -71,7 +74,7 @@ export function provenanceOf(
       const who = of === 'live' ? 'the call' : 'the producer'
       return fail(unreadable(`what ${who} said of ${id} is not data`))
     }
-    provenance.push({ source, ...background, [of]: said })
+    provenance.push({ ...told, [of]: said })
   }
   return succeed(provenance)
 }

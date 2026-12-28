@@ -6,8 +6,11 @@ import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { decodeModelOperationId, type LiveModelRequest } from '@omne-harness/model-contract'
-import { judgeModelRequest, type LiveFact } from '@omne-harness/model-contract/provider'
-import { createCharacterTokenizers } from '@omne-harness/model-contract/testing'
+import {
+  judgeModelRequest,
+  type LiveFact,
+  type TokenizerSource,
+} from '@omne-harness/model-contract/provider'
 import {
   OPENAI_LIVE_OWNER,
   OPENAI_LIVE_RECORDS,
@@ -25,6 +28,22 @@ import { exampleAdoption } from './support.ts'
 const clock = () =>
   /* wall-clock: operation-timing -- a probe measures how long the upstream takes */ Date.now()
 const KEY = process.env['GPT_LIVE_API_KEY'] ?? ''
+// Counts a character as a token: more than the upstream counts, so what is said always fits.
+const CHARACTERS: TokenizerSource = {
+  acquire: definition => ({
+    ok: {
+      tokenizer: {
+        definition,
+        count: async segments => ({
+          ok: {
+            tokens: String(segments.reduce((n, s) => n + ('text' in s ? s.text.length : 1), 0)),
+          },
+        }),
+      },
+      release: async () => {},
+    },
+  }),
+}
 const HERE = dirname(fileURLToPath(import.meta.url))
 const [out = '', wav = ''] = process.argv.slice(2)
 const T0 = clock()
@@ -125,7 +144,7 @@ const transport = createPiTransport({
   now: () =>
     /* wall-clock: clock-source -- an example run has no clock of Model: the system one ages its marks */ Date.now(),
   network,
-  families: composeFamilies([createOpenAiLiveFamily({ tokenizers: createCharacterTokenizers() })]),
+  families: composeFamilies([createOpenAiLiveFamily({ tokenizers: CHARACTERS })]),
   routes: {
     openai: {
       endpoints: {
