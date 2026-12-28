@@ -105,7 +105,6 @@ function meantBy({ written, isByName }: Mention, from: string, place: Place): 'y
 
 type SearchAsked = Omit<Parameters<Files['search']>[0], 'limit' | 'after'>
 
-/** One search ends at so many files or so long; each goes on where the one before it stopped. */
 async function searchedThrough(files: Files, asked: SearchAsked) {
   const hits: FileSearchHit[] = []
   let after: FileSearchPosition | undefined
