@@ -4,6 +4,7 @@ import type {
   Change,
   ElementInfo,
   Found,
+  OtherWay,
   Proof,
   StepRefusal,
   StepReport,
@@ -19,6 +20,7 @@ const SEEN: Readonly<Record<Proof, string>> = {
   itself: 'it changed',
   window: 'a window came or went',
   elsewhere: 'the window changed',
+  keyboard: 'the keyboard went on',
   already: 'it was so already, so nothing was done',
   awaited: 'it came to be so',
 }
@@ -43,7 +45,7 @@ const REFUSED: Readonly<Record<StepRefusal, string>> = {
   closed: 'the window is gone',
   'not-answering': 'the application does not answer now; wait a little, then look',
   'opens-menu':
-    'it opens a menu. Use pick for a choice, or menu with on and the path in it. Where that is refused too, a window of this application is before the person, and a menu would take their keyboard: use menu from the menu bar, or action',
+    'it opens a menu, which would take the keyboard of the person. menu with on and the path in it goes only while no window of this application is before them',
   'one-at-a-time':
     'somebody has a menu open or drags something now, the person or another agent, and there is one of each on this machine; or the person is writing with an input method, which a drag would break off, or enters a password. Wait a little, then do this step again',
   'no-such-choice': 'there is no such option, command, text or action, or not in this range',
@@ -81,33 +83,46 @@ const itemLine = ({ role, name, value, ref, states }: ElementInfo) =>
   `- ${role} ${quote(name)}${value === null ? '' : ` value=${quote(value)}`} ref=${ref}${states.length === 0 ? '' : ` ${states.join(' ')}`}`
 
 const MOST_AMONG = 12
-const LEADS_ON: ReadonlySet<StepRefusal> = new Set(['no-quiet-way', 'unfit', 'disabled'])
 const INSTEAD: Readonly<Partial<Record<ActStep['do'], string>>> = {
   hover:
-    'Your pointer cannot rest in a window that the person had open before. What shows only under it is often there all the same: read the structure, try action or menu with on, or go there with press tab; else hand it over',
+    'Your pointer cannot rest in a window that the person had open before. What shows only under it is often there all the same: read the structure',
   drag: 'Something lies over the way there, or the keyboard would be taken from the person. For a slider use set, for an order use the keys or the menu of the application; or do this step again in a while',
 }
-/** Models that are told only what does not go give the work back: so the way that is left is told as a step to send. */
-function bySight(
-  { why, seenAt }: Extract<StepReport, { end: 'refused' }>,
-  does: ActStep['do'] | undefined,
-): string {
-  if (!LEADS_ON.has(why)) return ''
-  const instead = does && INSTEAD[does]
-  if (instead !== undefined) return `. ${instead}`
-  if (seenAt === undefined)
-    return '. That is about this way, not about the task: do it by sight. Take a shot, click it by its place [x, y] in that picture, then press or fill there'
-  const at = `[${seenAt.join(', ')}]`
-  return `. That is about this way, not about the task: do it by sight. In the picture below it is at ${at}, so send {"do":"click","on":${at}}, then press, or fill with on ${at}, and look at the picture after it`
+type Refused = Extract<StepReport, { end: 'refused' }>
+const click = (on: string) => `{"do":"click","on":${on}}`
+const OPEN: Readonly<
+  Record<OtherWay, (step: ActStep | undefined, seenAt: Refused['seenAt']) => string>
+> = {
+  pick: () => 'pick, with the option in full',
+  action: step =>
+    step !== undefined && 'on' in step && typeof step.on === 'string'
+      ? `{"do":"action","on":${JSON.stringify(step.on)},"name":"Press"}`
+      : 'action Press, by the reference of what is there',
+  reference: () => 'click, by the reference of what is there',
+  place: (_, seenAt) =>
+    seenAt === undefined
+      ? 'a click by its place [x, y] in a shot, then press or fill there'
+      : `${click(`[${seenAt.join(', ')}]`)}, its place in the last picture, then press or fill there`,
+  keys: () => 'press: tab goes on to the next, space or return presses it',
+  menu: () => 'menu, for a command in the menu bar',
+}
+/** Models that are told only what does not go give the work back: so the ways that are open are told, and no other. */
+function waysOn({ open, seenAt }: Refused, step: ActStep | undefined): string {
+  if (open === undefined) return ''
+  const instead = step && INSTEAD[step.do]
+  const lead = `. ${instead ?? 'That is about this way, not about the task'}`
+  if (open.length === 0)
+    return `${lead}. No other way is open in this window now: do the rest, and hand this step over`
+  return `${lead}. Open here now: ${open.map(name => OPEN[name](step, seenAt)).join('; ')}`
 }
 
-function stepLine(step: StepReport, at: number, does?: ActStep['do']): string {
+function stepLine(step: StepReport, at: number, asked?: ActStep): string {
   const n = `step ${String(at + 1)}`
   switch (step.end) {
     case 'done':
       return `${n} done: ${SEEN[step.proof]}`
     case 'refused':
-      return `${n} refused reason=${step.why}: ${REFUSED[step.why]}${bySight(step, does)}`
+      return `${n} refused reason=${step.why}: ${REFUSED[step.why]}${waysOn(step, asked)}`
     case 'sent':
       return `${n} sent, no effect seen`
     case 'unknown':
@@ -132,7 +147,12 @@ function choicesOf(steps: readonly StepReport[]): readonly string[] {
       ? [`step ${String(at + 1)} may mean:`, ...step.among.slice(0, MOST_AMONG).map(itemLine)]
       : [],
   )
-  const all = [...lines, ...among]
+  const went = steps.flatMap((step, at) =>
+    step.end === 'done' && step.went !== undefined
+      ? [`step ${String(at + 1)} brought the keyboard to:`, itemLine(step.went)]
+      : [],
+  )
+  const all = [...lines, ...among, ...went]
   return all.length === 0 ? [] : [externalData(all.join('\n'))]
 }
 
@@ -193,11 +213,14 @@ export function actText(report: ActReport, look: boolean, asked: readonly ActSte
   const { steps, stopped, change, frame, shown } = report
   const fixed = [
     headOf(report),
-    ...steps.map((step, at) => stepLine(step, at, asked[at]?.do)),
+    ...steps.map((step, at) => stepLine(step, at, asked[at])),
     ...choicesOf(steps),
     ...(stopped === null || stopped === 'refused' ? [] : [`why: ${STOPPED[stopped]}`]),
     ...(change === null ? ['the window could not be read afterwards'] : []),
     ...(look && frame === null ? ['no picture could be taken'] : []),
+    ...(frame === 'same'
+      ? ['the picture is the same as the last one, so it is not given again']
+      : []),
   ]
   const spent = fixed.reduce((sum, line) => sum + bytesOf(line), 0) + 512
   const room = REPORT_BYTES - spent

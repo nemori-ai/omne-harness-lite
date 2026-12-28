@@ -12,9 +12,14 @@ final class WindowPlaces: @unchecked Sendable {
     var frame: CGRect
     var window: AXUIElement?
     var tries = 0
+    /// Not tried again before this: it may only just have heard, or be shown on its way from one size to the next.
+    var next = 0.0
   }
+  /// Between one try and the next. They reach over all the time that an application may take, and end: one that puts its window
+  /// elsewhere each time has it so.
+  private static let pauses = [0.02, 0.05, 0.1, 0.2, 0.4, 0.8, 1.0]
   /// The system goes on telling of it for a while, and some applications take their time.
-  private static let seconds = 3.0
+  private static let seconds = 3.5
   private let lock = NSLock()
   private var kept: [CGWindowID: Kept] = [:]
   private var (until, isWatched) = (0.0, false)
@@ -41,7 +46,7 @@ final class WindowPlaces: @unchecked Sendable {
     var since = uptime()
     while uptime() < end, uptime() - since < 0.7 {
       let now = inOrder()
-      if lock.withLock({ now.contains { one in kept[one.id].map { $0.frame != one.frame && $0.window != nil && $0.tries < 5 } ?? false } }) { since = uptime() }
+      if lock.withLock({ now.contains { one in kept[one.id].map { $0.frame != one.frame && $0.tries <= Self.pauses.count } ?? false } }) { since = uptime() }
       usleep(10_000)
     }
   }
@@ -82,25 +87,39 @@ final class WindowPlaces: @unchecked Sendable {
   private func looks() {
     let isTheirs = CGEventSource.buttonState(.hidSystemState, button: .left)
     var moved: [pid_t: [(CGWindowID, AXUIElement, CGRect)]] = [:]
+    // Those that were too busy to say which is which are asked again.
+    var silent: Set<pid_t> = []
     let now = inOrder()
     lock.withLock {
       for one in now {
         guard let was = kept[one.id], was.frame != one.frame else { continue }
         // They have hold of it themselves: where they let go of it is its place.
         if isTheirs { kept[one.id]?.frame = one.frame; continue }
-        guard was.tries < 5, let window = was.window else { continue }
+        guard was.tries <= Self.pauses.count, uptime() >= was.next else { continue }
+        kept[one.id]?.next = uptime() + (was.tries < Self.pauses.count ? Self.pauses[was.tries] : 0)
         kept[one.id]?.tries += 1
-        moved[one.pid, default: []].append((one.id, window, was.frame))
+        if let window = was.window { moved[one.pid, default: []].append((one.id, window, was.frame)) } else { silent.insert(one.pid) }
       }
+    }
+    if !silent.isEmpty {
+      let known = Self.asked(silent)
+      lock.withLock { for (id, window) in known where kept[id]?.window == nil { kept[id]?.window = window } }
     }
     let all = Array(moved.values)
     DispatchQueue.concurrentPerform(iterations: all.count) { at in for (_, window, frame) in all[at] { Self.puts(window, frame) } }
   }
   /// Its size first: one that is made larger at its place may be pulled in once more.
   private static func puts(_ window: AXUIElement, _ box: CGRect) {
-    var (at, size) = (box.origin, box.size)
     AXUIElementSetMessagingTimeout(window, 0.3)
-    if (try? Box(window))?.frame.size != size, let size = AXValueCreate(.cgSize, &size) {
+    let now = (try? Box(window))?.frame
+    // The application may take it to be there while the window server shows it elsewhere, and does nothing when it is asked for
+    // what it has: then it is asked for a little less first.
+    if let now, now.equalTo(box) { asks(window, CGRect(x: box.minX, y: box.minY + 1, width: box.width, height: box.height - 1), from: now) }
+    asks(window, box, from: now)
+  }
+  private static func asks(_ window: AXUIElement, _ box: CGRect, from now: CGRect?) {
+    var (at, size) = (box.origin, box.size)
+    if now?.size != size || now?.equalTo(box) == true, let size = AXValueCreate(.cgSize, &size) {
       AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, size)
     }
     if let at = AXValueCreate(.cgPoint, &at) { AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, at) }

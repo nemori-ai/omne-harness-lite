@@ -99,7 +99,7 @@ describe('what the hands say they did not do', () => {
     const { hands, open, press } = world()
     const window = await open()
     hands.next = () => ({ kind: 'refused', why })
-    expect((await press(window)).steps).toEqual([{ end: 'refused', why: end }])
+    expect((await press(window)).steps).toMatchObject([{ end: 'refused', why: end }])
   })
 })
 

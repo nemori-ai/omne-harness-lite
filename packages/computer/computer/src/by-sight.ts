@@ -2,22 +2,18 @@ import {
   spotsOf,
   type ActStep,
   type ElementRef,
-  type StepRefusal,
   type StepReport,
 } from '@omne-harness/computer-contract'
 import type { Picture } from './eyes.ts'
 import type { Came } from './sight-first.ts'
 
-/** They say that one way is not open, and nothing of the others. That an element is greyed out is what its application says
- * of it, and one that draws its own may say so of all of them. */
-const OF_ONE_WAY: ReadonlySet<StepRefusal> = new Set(['no-quiet-way', 'unfit', 'disabled'])
-
-/** The step that was refused by the reference of its element alone, or by a key with no place at all. */
+/** The step that was refused by the reference of its element alone, or by a key with no place at all, and may go by a place:
+ * that an element is greyed out is what its application says of it, and one that draws its own may say so of all of them. */
 export function barredIn(
   steps: readonly ActStep[],
   reports: readonly StepReport[],
 ): Readonly<{ at: number; on: ElementRef | null }> | undefined {
-  const at = reports.findIndex(one => one.end === 'refused' && OF_ONE_WAY.has(one.why))
+  const at = reports.findIndex(one => one.end === 'refused' && one.open?.includes('place'))
   if (at < 0) return undefined
   const [spot] = spotsOf(steps[at]!)
   if (Array.isArray(spot)) return undefined

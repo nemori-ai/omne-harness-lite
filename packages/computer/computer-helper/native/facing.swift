@@ -30,19 +30,23 @@ private func told(of number: CGWindowID) -> (pid_t, CGRect)? {
 
 extension Window {
   func front() throws -> Front? {
+    if isMute { return nil }
     let app = AXUIElementCreateApplication(run.pid)
     let focused = try attribute(app, kAXFocusedWindowAttribute).map { $0 as! AXUIElement }
     // One with a sheet on it never has the keyboard itself.
-    var top = element
+    var (top, isInPanel) = (element, try isPanel(element))
     if focused.flatMap(numberOf) != number {
-      while let sheet = try children(of: top).last(where: { try text($0, kAXRoleAttribute) == kAXSheetRole as String }) { top = sheet }
+      while let sheet = try children(of: top).last(where: { try text($0, kAXRoleAttribute) == kAXSheetRole as String }) {
+        (top, isInPanel) = (sheet, try isInPanel || isPanel(sheet))
+      }
     }
     guard let key = numberOf(top), let box = try Box(top)?.frame else { return nil }
-    if let panel = try panel(in: top, key) { return panel }
+    if isInPanel, let panel = try panel(in: top, key) { return panel }
     return key == number ? nil : Front(pid: run.pid, window: key, bounds: box, key: key)
   }
+  private func isPanel(_ one: AXUIElement) throws -> Bool { ["open-panel", "save-panel"].contains(try text(one, kAXIdentifierAttribute)) }
+  /// What hangs on such a panel, as where it asks for a folder to go to, is drawn by that program as well.
   private func panel(in top: AXUIElement, _ key: CGWindowID) throws -> Front? {
-    guard ["open-panel", "save-panel"].contains(try text(top, kAXIdentifierAttribute)) else { return nil }
     for part in Set(try children(of: top).compactMap(numberOf)) where part != key {
       guard let (pid, bounds) = told(of: part), pid != run.pid else { continue }
       guard drawsPanels(pid) else { throw Unable.notTheKeyWindow }
@@ -52,6 +56,7 @@ extension Window {
   }
   /// It has the keyboard of its application, or a sheet on it has.
   func hasKeyboard() throws -> Bool {
+    if isMute { return false }
     let app = AXUIElementCreateApplication(run.pid)
     var at = try attribute(app, kAXFocusedWindowAttribute).map { $0 as! AXUIElement }
     while let here = at {

@@ -69,7 +69,7 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
   ],
   'passwords-unsure': [
     { why: 'passwords-unsure' },
-    'did not run: where the password fields in this window are could not be told in time, so no picture of it is given. Computer read gives its text now; a picture can be had once it has finished loading. Nothing was done; send the same call again in a minute.',
+    'did not run: where the password fields in this window are could not be told in time, so no picture of it is given. Computer read gives its text now; a picture can be had once it has finished loading. One that still gives neither tells nothing of itself: hand it over, for the person sees it. Nothing was done; send the same call again in a minute.',
   ],
   closed: [
     { why: 'closed' },

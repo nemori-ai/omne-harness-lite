@@ -183,7 +183,7 @@ const FAILURES: {
   }),
   'passwords-unsure': () => ({
     kind: 'busy',
-    why: 'where the password fields in this window are could not be told in time, so no picture of it is given. Computer read gives its text now; a picture can be had once it has finished loading',
+    why: 'where the password fields in this window are could not be told in time, so no picture of it is given. Computer read gives its text now; a picture can be had once it has finished loading. One that still gives neither tells nothing of itself: hand it over, for the person sees it',
     again: 'later',
   }),
   closed: (_, asked) =>
