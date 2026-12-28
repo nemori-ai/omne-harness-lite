@@ -99,8 +99,8 @@ describe('what a handoff leaves as it is', () => {
   ] as const satisfies readonly (keyof WorkSnapshot)[]
 
   it.each(['completed', 'failed', 'stop'])('everything of the thread, ended as %s', end => {
-    const before = after('call-other', 'handoff').snapshot
-    const { snapshot } = after('call-other', 'handoff', end)
+    const before = after('other-loop', 'handoff').snapshot
+    const { snapshot } = after('other-loop', 'handoff', end)
     for (const field of THREAD)
       if (field !== 'executions') expect(snapshot[field], field).toEqual(before[field])
     expect(snapshot.executions).toHaveLength(before.executions!.length)
@@ -145,7 +145,7 @@ describe('what goes on with the work', () => {
   })
 
   it('goes on in the loop of the Run that handed off, not in one that was chosen meanwhile', () => {
-    const { snapshot } = after('call-other', 'handoff', 'completed')
+    const { snapshot } = after('other-loop', 'handoff', 'completed')
     expect(loopSelection(snapshot)).toMatchObject({ name: OTHER_LOOP })
     expect(snapshot.goingOn?.loop).toMatchObject({ name: RUN_LOOP })
   })

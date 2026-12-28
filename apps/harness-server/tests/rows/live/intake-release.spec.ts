@@ -1,9 +1,10 @@
 // @module-tag slow
 // Starts the release tree with the live model open to the tenant, a double of the live upstream, and the test source
 // test.ticker on live.intake-sources (C401, C402; AG-67). A member calls with the ticker on: each entry's text goes to
-// the call as context and wakes no one; the session the call spawned gets the latest entries the source keeps, with
-// their originals, in the one message of the next delegation; an entry that wakes goes at once. After the call ends
+// the call as context and wakes no one; the session gets the latest entries the source keeps, with their originals, in
+// the one errand of the next delegation; an entry that wakes goes at once. After the call ends
 // the ticker is stopped and nothing more comes in.
+import { errandText } from '@omne-harness/live-adapters'
 import type { IntakeContent } from '@omne-harness/live-contract'
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
@@ -11,9 +12,9 @@ import { historyOf } from '../../support/release-tree.ts'
 import { mediaClientOf, noisePng } from '../media-access/support.ts'
 import { uploaded } from '../media-intake/support.ts'
 import {
-  childrenOf,
   createSession,
   follow,
+  frontSession,
   lastView,
   legsOf,
   loginText,
@@ -36,9 +37,9 @@ const EVERY_MS = 2100
 const CARRY = 2
 const ENTRIES = 20
 
-const MESSAGE = 'A message from the agent of another session'
+const ERRAND = 'This is errand '
 
-/** The messages another session's agent sent to this one, each as the words it reads and the originals with them. */
+/** The errands of the call in the session, each as the words its agent reads and the originals with them. */
 const arrivedIn = (entries: readonly Entry[]) =>
   entries
     .filter(entry => entry.kind === 'message.system_reminder')
@@ -49,7 +50,7 @@ const arrivedIn = (entries: readonly Entry[]) =>
       text: blocks.flatMap(block => (block.text === undefined ? [] : [block.text])).join('\n'),
       refs: blocks.flatMap(block => (block.ref === undefined ? [] : [block.ref])),
     }))
-    .filter(message => message.text.includes(MESSAGE))
+    .filter(message => message.text.includes(ERRAND))
 const runsIn = (entries: readonly Entry[], kind = 'run.started') =>
   entries.filter(entry => entry.kind === kind).length
 const ticksIn = (text: string) =>
@@ -62,7 +63,7 @@ describe('the input sources of a call on the release tree (C401, C402, AG-67)', 
     async () => {
       await withUpstream(
         // The open call holds one model call of the tenant's share: with the shared default of one the session
-        // spawned could not finish a round while the call is open.
+        // could not finish a round while the call is open.
         { script: textOnly, permission: 'bypass-permissions', unacknowledgedResults: 8 },
         async (tree, upstream) => {
           const { client, tenant: wire } = mediaClientOf(tree.port, tree.home)
@@ -109,18 +110,9 @@ describe('the input sources of a call on the release tree (C401, C402, AG-67)', 
               .filter(entry => entry.kind === 'intake.routed')
               .map(entry => entry.payload as Routed)
               .filter(routed => routed.source.name === 'live.intake')
-          const [child] = await within(
-            'the spawned session',
-            () => childrenOf(tree, session),
-            seen => seen.length === 1,
-          )
-          const back = async () => (await historyOf(tree, String(child))) as readonly Entry[]
+          const front = frontSession(tree, leg)
+          const back = async () => (await historyOf(tree, session)) as readonly Entry[]
           await within('the call told the first entry', toldNow, told => told.length > 0)
-          await within(
-            'the spawned session answered its brief',
-            back,
-            seen => runsIn(seen, 'run.terminal') === 1,
-          )
           const told = await within(
             `the call told ${String(ENTRIES)} entries`,
             toldNow,
@@ -128,7 +120,7 @@ describe('the input sources of a call on the release tree (C401, C402, AG-67)', 
             ENTRIES * EVERY_MS + WAIT_MS,
           )
           expect(told.slice(0, 3)).toEqual(['tick 1', 'tick 2', 'tick 3'])
-          const [first] = await routedOf(session)
+          const [first] = await routedOf(front)
           expect(first?.said).toEqual({
             source: TICKER,
             text: 'tick 1',
@@ -136,7 +128,7 @@ describe('the input sources of a call on the release tree (C401, C402, AG-67)', 
             carry: CARRY,
           })
           const quiet = await back()
-          expect([runsIn(quiet), arrivedIn(quiet)]).toEqual([1, []])
+          expect([runsIn(quiet), arrivedIn(quiet)]).toEqual([0, []])
 
           upstream.say(made.id, {
             type: 'session.delegation.created',
@@ -144,20 +136,26 @@ describe('the input sources of a call on the release tree (C401, C402, AG-67)', 
             delegation: { id: 'd1' },
           })
           const [handed] = await within(
-            'the delegation in the spawned session',
+            'the errand in the session',
             async () => arrivedIn(await back()),
             seen => seen.length > 0,
           )
           const kept = ticksIn(handed?.text ?? '')
-          expect(handed?.text).toContain(['d1', ...kept.map(n => `tick ${String(n)}`)].join('\n'))
+          expect(handed?.text).toContain(
+            [errandText('d1', null), ...kept.map(n => `tick ${String(n)}`)].join('\n'),
+          )
           expect(kept).toEqual([kept[0], Number(kept[0]) + 1])
           expect(Number(kept[0])).toBeGreaterThanOrEqual(ENTRIES - 1)
           expect(handed?.refs).toEqual(kept.map(of))
-          await within('the round of the delegation', back, seen => runsIn(seen) === 2)
+          await within(
+            'the round of the delegation',
+            back,
+            seen => runsIn(seen, 'run.terminal') === 1,
+          )
 
           tick.wakeNext()
           const arrived = await within(
-            'the entry that wakes in the spawned session',
+            'the entry that wakes in the session',
             async () => arrivedIn(await back()),
             seen => seen.length > 1,
           )
@@ -168,7 +166,7 @@ describe('the input sources of a call on the release tree (C401, C402, AG-67)', 
           expect(arrived[1]?.refs).toEqual([...woke.slice(1), Number(woke[0])].map(of))
           await new Promise(resolve => setTimeout(resolve, 3 * EVERY_MS))
           const after = await back()
-          expect([arrivedIn(after).length, runsIn(after)]).toEqual([2, 3])
+          expect([arrivedIn(after).length, runsIn(after)]).toEqual([2, 2])
 
           await upstream.hangUp(made.id)
           await within(
@@ -181,9 +179,9 @@ describe('the input sources of a call on the release tree (C401, C402, AG-67)', 
             () => tick.counts.stopped,
             stopped => stopped === 1,
           )
-          const [emitted, routed] = [tick.counts.emitted, (await routedOf(session)).length]
+          const [emitted, routed] = [tick.counts.emitted, (await routedOf(front)).length]
           await new Promise(resolve => setTimeout(resolve, 3 * EVERY_MS))
-          expect([tick.counts.emitted, (await routedOf(session)).length]).toEqual([emitted, routed])
+          expect([tick.counts.emitted, (await routedOf(front)).length]).toEqual([emitted, routed])
         },
       )
     },

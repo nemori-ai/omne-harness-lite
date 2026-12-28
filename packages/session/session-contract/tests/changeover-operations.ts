@@ -34,7 +34,7 @@ export type Operation = Readonly<{
 }>
 
 export const RUN_LOOP = 'review'
-export const OTHER_LOOP = 'live'
+export const OTHER_LOOP = 'planner'
 
 export const accept = (value: Ordinary, more: object = {}): SessionCommand => ({
   kind: 'accept',
@@ -47,14 +47,6 @@ const says = (
 ): Operation => ({
   name,
   act: ({ session }) => commit(session, accept(value(wordsOf(sender, name))), sender),
-})
-const calls = (name: string, loop: string): Operation => ({
-  name,
-  act: ({ session }) =>
-    commit(
-      session,
-      accept(wordsOf('person', name), { reselect: { loop, authorization: evidence(name) } }),
-    ),
 })
 const control = (kind: 'archive' | 'unarchive'): Operation => ({
   name: kind,
@@ -107,8 +99,18 @@ export const OPERATIONS: readonly Operation[] = [
   says('later', 'person', words => ({ ...words, afterRun: true })),
   says('plugin', 'plugin'),
   says('system', 'system'),
-  calls('call-other', OTHER_LOOP),
-  calls('call-same', RUN_LOOP),
+  {
+    name: 'other-loop',
+    act: ({ session }, name) =>
+      commit(session, {
+        kind: 'change',
+        input: {
+          ...base,
+          operation: operationOf(name),
+          declaration: { kind: 'loop', name: OTHER_LOOP, authorization: evidence(name) },
+        },
+      }),
+  },
   {
     name: 'interrupt',
     act: ({ session, first }) =>

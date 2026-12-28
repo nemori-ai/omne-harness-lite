@@ -29,6 +29,8 @@ export const LOOP_NODE_SUMMARIES = {
     'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).',
   live_end:
     'Asks the open live call in call to end. Its end comes back as the last input of that call. When a loop reaches its end with a call still open, the run asks the call to end and waits.',
+  live_relay:
+    'Gives what came out of the open live call in call to the session that the call was opened for. heard is a list of the live values of inputs from session.live-call and session.live-trace, given one by one in order; with wake true, the words of the person among them wake that session. errand is work that the call hands over: {id, text, media, seq}, where id names it in this call, and text, media and seq may be null. heard goes before errand. What was given before is not taken twice. answer.refused says why that session takes nothing any more.',
   agent:
     'Gives instruction to an agent. mode delegate (the default) hands it to the Agent definition in agent; mode spawn starts a new agent, from agent when given. loop, model, effort, expectation and shape are passed on when given; model is the name of a chat model and effort is low, medium, high or xhigh. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool. A live loop cannot dispatch to a live loop: the node leaves by blocked.',
   select_loop:
@@ -97,6 +99,7 @@ const NODE_ROLES = {
   live_open: 'open live call',
   live_say: 'send to call',
   live_end: 'end live call',
+  live_relay: 'give from call',
   agent: 'call agent',
   select_loop: 'pick next loop',
   workflow: 'run workflow',

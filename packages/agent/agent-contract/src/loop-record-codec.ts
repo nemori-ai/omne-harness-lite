@@ -340,7 +340,7 @@ function actTarget(value: Plain): Read<LoopEffectTarget> {
 }
 
 const READ_FROM = ['runtime_context', 'media'] as const
-const LIVE_ACTS = ['say', 'end'] as const
+const LIVE_ACTS = ['say', 'end', 'relay'] as const
 
 type TargetOf = 'asked' | 'issued' | 'blocked'
 

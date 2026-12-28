@@ -36,19 +36,16 @@ export type EndReason =
   | Readonly<{ kind: 'superseded'; by: LegRef }>
   | Readonly<{ kind: 'runtime-lost' }>
 
-/** Where the input that handed a ready leg to its session is: still waiting to be taken, taken by a round, gone
- * (returned, withdrawn, the session can no longer take it), or not known now. */
-export type LegInputFate = 'waiting' | 'taken' | 'gone' | 'unknown'
-
-/** `extended` on a ready leg: its input was taken at an expiry before, and it was given one more period. */
 export type Phase =
-  | Readonly<{ state: 'ready'; extended?: true }>
+  | Readonly<{ state: 'ready' }>
   | Readonly<{ state: 'taken'; call: CallRef }>
   | Readonly<{ state: 'connected'; call: CallRef; answer: Answer }>
   | Readonly<{ state: 'ended'; reason: EndReason }>
 
+/** `front` names the front of the call: the first leg it was made for, also when another took the place of that one. */
 export type Leg = Readonly<{
   ref: LegRef
+  front: string
   login: LoginRef
   request: RequestId
   offer: Offer

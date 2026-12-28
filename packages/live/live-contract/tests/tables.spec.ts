@@ -21,7 +21,7 @@ const OPS = {
   answer: { op: 'answer', call: 'c1', answer: 'a1' },
   'not-opened': { op: 'not-opened', call: 'c1', cause: 'unreachable' },
   'call-closed': { op: 'call-closed', call: 'c1', outcome: 'completed' },
-  expire: { op: 'expire', fate: 'gone' },
+  expire: { op: 'expire' },
 } as const satisfies Record<string, LegOperation>
 type Column = keyof typeof OPS
 
@@ -45,19 +45,20 @@ const NO_TIMER: LegDecision = {
 }
 const fresh: Leg = {
   ref: FRESH,
+  front: REF.leg,
   login: 'me',
   request: 'r2',
   offer: 'o2',
   phase: { state: 'ready' },
 }
 const superseded = ended(READY, { kind: 'superseded', by: FRESH })
-// A fresh leg is opened with its expiry armed and its input given to the session, written out rather than taken from openLeg.
+// A fresh leg is opened with its expiry armed and its front asked for, written out rather than taken from openLeg.
 const opened = (login: string, request: string, offer: string): LegDecision => ({
   kind: 'execute',
-  legs: [{ ref: FRESH, login, request, offer, phase: { state: 'ready' } }],
+  legs: [{ ref: FRESH, front: FRESH.leg, login, request, offer, phase: { state: 'ready' } }],
   effects: [
     { effect: 'arm-expiry', leg: FRESH },
-    { effect: 'deliver-input', leg: FRESH, login },
+    { effect: 'open-front', leg: FRESH, login },
   ],
 })
 const endAs = (leg: Leg, reason: object, cancelled: boolean): LegDecision => {
@@ -198,16 +199,16 @@ describe('a call that did not take the offer', () => {
 
 describe('the two operations outside the seven', () => {
   const refused = { op: 'session-refused', reason: 'no calls here' } as const
-  it('a session refusing the input ends a ready leg as not opened, with its reason', () => {
+  it('a front that is refused ends a ready leg as not opened, with its reason', () => {
     expect(STATES_BY(refused)).toEqual([
       endAs(READY, { kind: 'not-opened', cause: { by: 'session', reason: 'no calls here' } }, true),
       {
         kind: 'unreachable',
-        invariant: 'a session that did not accept the input opens no turn to take the offer',
+        invariant: 'a call that has no front has nothing to take the offer',
       },
       {
         kind: 'unreachable',
-        invariant: 'a session that did not accept the input opens no turn to take the offer',
+        invariant: 'a call that has no front has nothing to take the offer',
       },
       { kind: 'idempotent', leg: ENDED },
     ])
@@ -225,22 +226,3 @@ describe('the two operations outside the seven', () => {
 function STATES_BY(operation: LegOperation): LegDecision[] {
   return [READY, TAKEN, CONNECTED, ENDED].map(leg => decide(leg, operation))
 }
-
-describe('a ready leg whose period ran out, by where its input is', () => {
-  const rearm: LegEffect = { effect: 'arm-expiry', leg: REF }
-  const extended: Leg = { ...READY, phase: { state: 'ready', extended: true } }
-  it.each([
-    ['waiting', READY, { kind: 'execute', legs: [READY], effects: [rearm] }],
-    ['waiting', extended, { kind: 'execute', legs: [extended], effects: [rearm] }],
-    ['taken', READY, { kind: 'execute', legs: [extended], effects: [rearm] }],
-    ['taken', extended, endAs(extended, { kind: 'expired' }, false)],
-    ['gone', READY, endAs(READY, { kind: 'expired' }, false)],
-    ['unknown', READY, endAs(READY, { kind: 'expired' }, false)],
-  ] as const)('%s, from %o', (fate, leg, answer) => {
-    expect(decide(leg, { op: 'expire', fate })).toEqual(answer)
-  })
-  it('an extended leg still looks ready to the device', () => {
-    const view = decide(extended, { op: 'leave' })
-    expect(view.kind).toEqual('execute')
-  })
-})

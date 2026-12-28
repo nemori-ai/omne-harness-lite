@@ -19,6 +19,7 @@ it('the public entry exports the values, the decisions and the book of legs', ()
     'intakeEntryProblem',
     'intakeSourceProblem',
     'isIntakeSourceName',
+    'latestLeg',
     'offerTarget',
     'openLeg',
     'recognizeLeg',

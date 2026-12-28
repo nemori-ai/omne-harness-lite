@@ -15,6 +15,7 @@ import { historyOf, pollUntil } from '../../support/release-tree.ts'
 import {
   createSession,
   follow,
+  frontSession,
   lastView,
   legsOf,
   loginText,
@@ -101,7 +102,12 @@ describe("a tenant Plugin's input source of a call", () => {
             view => view?.state === 'connected',
           )
           const routed = async () =>
-            ((await historyOf(tree, session)) as readonly Entry[])
+            (
+              [
+                ...(await historyOf(tree, frontSession(tree, leg))),
+                ...(await historyOf(tree, session)),
+              ] as readonly Entry[]
+            )
               .filter(entry => entry.kind === 'intake.routed')
               .map(entry => entry.payload as Routed)
           const seen = await within(

@@ -57,6 +57,8 @@ export type AgentHostRowInput = Readonly<{
   mediaOf?: (ctx: Context) => NonNullable<AgentHostLocalPluginInput['media']>
   representationsOf?: (ctx: Context) => NonNullable<AgentHostLocalPluginInput['representations']>
   liveCallsOf?: (ctx: Context) => NonNullable<AgentHostLocalPluginInput['liveCalls']>
+  liveLineOf?: (ctx: Context) => NonNullable<AgentHostLocalPluginInput['liveLine']>
+  openingsOf?: (ctx: Context) => NonNullable<AgentHostLocalPluginInput['openings']>
   enabledExtensionsOf?: (
     ctx: Context,
   ) => NonNullable<AgentHostLocalPluginInput['enabledExtensions']>
@@ -195,6 +197,8 @@ export function createAgentHostRow(input: AgentHostRowInput = {}) {
         ? {}
         : { representations: input.representationsOf(ctx) }),
       ...(input.liveCallsOf === undefined ? {} : { liveCalls: input.liveCallsOf(ctx) }),
+      ...(input.liveLineOf === undefined ? {} : { liveLine: input.liveLineOf(ctx) }),
+      ...(input.openingsOf === undefined ? {} : { openings: input.openingsOf(ctx) }),
       ...(input.enabledExtensionsOf === undefined
         ? {}
         : { enabledExtensions: input.enabledExtensionsOf(ctx) }),

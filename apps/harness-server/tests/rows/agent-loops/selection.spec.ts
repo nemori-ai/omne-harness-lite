@@ -77,21 +77,22 @@ function commit(previous: WorkSnapshot | null, command: SessionCommand): WorkSna
   }
 }
 
-const accepted = (name: string, reselect?: string): SessionCommand =>
+const accepted = (name: string): SessionCommand =>
   ({
     kind: 'accept',
-    input: {
-      ...base,
-      operation: operationId(`accept-${name}`),
-      value: ordinaryInput(name),
-      ...(reselect === undefined
-        ? {}
-        : { reselect: { loop: reselect, authorization: evidence('loop') } }),
-    },
+    input: { ...base, operation: operationId(`accept-${name}`), value: ordinaryInput(name) },
   }) as SessionCommand
+const chosen = (name: string): SessionCommand => ({
+  kind: 'change',
+  input: {
+    ...base,
+    operation: operationId(`choose-${name}`),
+    declaration: { kind: 'loop', name, authorization: evidence('loop') },
+  },
+})
 
 describe('the loop Agent adopts for a Run, as the choose-a-loop port reads it (#2086)', () => {
-  it('is the loop the Run started on though a leg reselected live between its start and the adoption; the leg waits for the Run', () => {
+  it('is the loop the Run started on though another was chosen between its start and the adoption', () => {
     const created = commit(null, {
       kind: 'create',
       input: { ...base, operation: operationId('create'), creation: creation() },
@@ -109,11 +110,10 @@ describe('the loop Agent adopts for a Run, as the choose-a-loop port reads it (#
     })
     if (started.run.kind !== 'active') throw new Error('no active run')
     const run: RunId = started.run.run
-    const pressed = commit(started, accepted('leg', 'live'))
+    const pressed = commit(started, chosen('planner'))
     const located = { session: access.session as SessionId, run, snapshot: pressed }
-    expect(loopSelection(pressed)).toEqual({ kind: 'named', name: 'live' })
+    expect(loopSelection(pressed)).toEqual({ kind: 'named', name: 'planner' })
     expect(selectionOfRun(located)).toEqual({ kind: 'none' })
-    expect(pressed.deferredInputs).toEqual([{ input: ordinaryInput('leg').input, run }])
   })
 
   it('is the selection now for a Run whose state kept none, as a snapshot written before it was kept', () => {
@@ -134,13 +134,13 @@ describe('the loop Agent adopts for a Run, as the choose-a-loop port reads it (#
     })
     if (started.run.kind !== 'active') throw new Error('no active run')
     const { loop: _kept, ...older } = started.run
-    const pressed = commit(started, accepted('leg', 'live'))
+    const pressed = commit(started, chosen('planner'))
     const snapshot = { ...pressed, run: older }
     expect(
       selectionOfRun({ session: access.session as SessionId, run: older.run, snapshot }),
     ).toEqual({
       kind: 'named',
-      name: 'live',
+      name: 'planner',
     })
   })
 })

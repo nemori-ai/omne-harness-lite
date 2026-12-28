@@ -44,7 +44,7 @@ async function check(steps: readonly Step[]): Promise<void> {
   const legs = createMemoryLegs(async () => {
     const refused = refuseNext
     refuseNext = false
-    return refused ? { kind: 'refused', reason: 'no calls' } : { kind: 'accepted' }
+    return refused ? { kind: 'refused', reason: 'no calls' } : { kind: 'opened' }
   })
   const refs: LegRef[] = []
   const takers = new Map<string, string>()

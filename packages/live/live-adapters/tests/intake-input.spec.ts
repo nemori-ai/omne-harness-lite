@@ -1,21 +1,14 @@
 import { createHash } from 'node:crypto'
-import {
-  sourceRequestIdentities,
-  type SessionFailure,
-  type SessionId,
-  type SessionWork,
-} from '@omne-harness/session-contract'
+import { sourceRequestIdentities, type SessionFailure } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
 import {
   createIntakeSessionPort,
+  frontOf,
   LIVE_INTAKE,
   LIVE_INTAKE_NOTE,
   stoppedText,
 } from '../src/index.ts'
-import { T1, textOf } from './world.ts'
-
-type Accept = SessionWork<unknown>['accept']
-type Asked = Parameters<Accept>[0]
+import { sending, T1, textOf } from './world.ts'
 
 const LEG = { tenant: textOf(T1), session: 'ses_1', leg: 'leg-1' }
 const CONTENT = {
@@ -26,39 +19,33 @@ const CONTENT = {
   digest: 'sha256:aa',
 }
 const SECOND = { ...CONTENT, key: 'k2', mediaType: 'application/pdf', digest: 'sha256:bb' }
-const RECEIPT = { revision: '1', recovered: false } as never
-const SYSTEM = { kind: 'system', component: 'live' }
+const FRONT = frontOf(T1, 'leg-0').session
 
 function port(failure?: SessionFailure) {
-  const accepted: Asked[] = []
-  const accept: Accept = async input => {
-    accepted.push(input)
-    return failure === undefined ? { ok: RECEIPT } : { failure }
-  }
-  return { made: createIntakeSessionPort({ system: SYSTEM, accept: () => accept }), accepted }
+  const { send, accepted } = sending(() => failure)
+  return { made: createIntakeSessionPort(send), accepted }
 }
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex')
 
-describe('an entry of an input source as an input of the session', () => {
-  it('is a system reminder of the system principal of Live, from live.intake, with the text and a block per original; said names the source, its originals, wake and carry', async () => {
+describe('an entry of an input source as an input of the front of the call', () => {
+  it('is a system reminder from live.intake, with the text and a block per original; said names the source, its originals, wake and carry', async () => {
     const { made, accepted } = port()
     const entry = { text: 'tick 1', contents: [CONTENT, SECOND], wake: true }
-    const given = { leg: LEG, source: 'test.ticker', sequence: 1, carry: 3, entry }
+    const given = { leg: LEG, front: 'leg-0', source: 'test.ticker', sequence: 1, carry: 3, entry }
     expect(await made.entry(given)).toBe('accepted')
     expect(await made.entry(given)).toBe('accepted')
     const ids = sourceRequestIdentities({
       tenant: T1,
       source: LIVE_INTAKE,
       request: 'leg-1/test.ticker/1',
-      session: 'ses_1' as SessionId,
+      session: FRONT,
     })
     const id = hash(`live-intake/1:message/${ids.input}`)
     const both = { toHuman: true, toModel: true }
     const one = {
-      principal: SYSTEM,
       tenant: T1,
-      session: 'ses_1',
+      session: FRONT,
       operation: ids.accept,
       value: {
         kind: 'ordinary',
@@ -107,6 +94,7 @@ describe('an entry of an input source as an input of the session', () => {
     const { made, accepted } = port()
     await made.entry({
       leg: LEG,
+      front: 'leg-0',
       source: 'test.ticker',
       sequence: 2,
       carry: 1,
@@ -124,7 +112,8 @@ describe('an entry of an input source as an input of the session', () => {
     expect(await made.stopped({ leg: LEG, source: 'test.ticker', reason: 'no screen' })).toBe(
       'accepted',
     )
-    const value = accepted[0]?.value as {
+    expect(accepted[0]?.session).toBe('ses_1')
+    const value = accepted[0]?.value as unknown as {
       source: string
       said: unknown
       message: { blocks: readonly { visibility: unknown; text: string }[] }
@@ -141,15 +130,20 @@ describe('an entry of an input source as an input of the session', () => {
     ])
   })
 
-  it('answers refused or unknown as Session answered; without Session, unknown', async () => {
+  it('answers refused or unknown as Session answered', async () => {
     const refusal = { kind: 'archived' } as SessionFailure
     const unknown = { kind: 'commit-unknown' } as SessionFailure
-    const given = { leg: LEG, source: 'test.ticker', sequence: 1, carry: 1, entry: { text: 't' } }
+    const given = {
+      leg: LEG,
+      front: 'leg-0',
+      source: 'test.ticker',
+      sequence: 1,
+      carry: 1,
+      entry: { text: 't' },
+    }
     expect(await port(refusal).made.entry(given)).toBe('refused')
     expect(await port(unknown).made.entry(given)).toBe('unknown')
     const unavailable = { kind: 'unavailable' } as SessionFailure
     expect(await port(unavailable).made.entry(given)).toBe('unknown')
-    const none = createIntakeSessionPort({ system: SYSTEM, accept: () => undefined })
-    expect(await none.entry(given)).toBe('unknown')
   })
 })

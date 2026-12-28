@@ -22,3 +22,11 @@ export function historySessionOf(
     ? { tenant, session: session as SessionId }
     : null
 }
+
+/** The evidence by which the history of a conversation is named, for one who read no Journal of it. */
+export const historyNamed = (record: string): DurableEvidence => ({
+  owner: JOURNAL_OWNER,
+  record,
+  revision: '1',
+  digest: `named:${record}`,
+})

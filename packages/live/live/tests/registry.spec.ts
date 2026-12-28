@@ -1,17 +1,10 @@
-import type {
-  LegChange,
-  LegInputFate,
-  LegInputFatePort,
-  LegRef,
-  OfferInput,
-  SessionInputPort,
-} from '@omne-harness/live-contract'
+import type { LegChange, LegRef, OfferInput, FrontPort } from '@omne-harness/live-contract'
 import { legsConformance } from '@omne-harness/live-contract/testing'
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_LEG_POLICY,
   LEG_EXPIRY_MS,
-  LEG_REGIVE_MS,
+  FRONT_AGAIN_MS,
   LegRegistry,
   type LegTimers,
 } from '../src/index.ts'
@@ -36,12 +29,12 @@ function manualTimers(): LegTimers & Readonly<{ advance(ms: number): void; pendi
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 0))
 
-const accept: SessionInputPort = async () => ({ kind: 'accepted' })
+const opens: FrontPort = async () => ({ kind: 'opened' })
 const asked: OfferInput = { tenant: 't', session: 's', login: 'me', request: 'r1', offer: 'o1' }
 
-function world(sessionInput: SessionInputPort = accept, inputFate?: LegInputFatePort) {
+function world(front: FrontPort = opens) {
   const timers = manualTimers()
-  const legs = new LegRegistry({ sessionInput, timers, ...(inputFate ? { inputFate } : {}) })
+  const legs = new LegRegistry({ front, timers })
   return { legs, timers }
 }
 
@@ -61,7 +54,7 @@ const call = (leg: LegRef, name = 'c1') => ({ leg, tenant: leg.tenant, call: nam
 
 describe('the registry conforms to the contract of legs', () => {
   it.each(legsConformance.map(each => [each.name, each] as const))('%s', async (_name, each) => {
-    await each.run(async sessionInput => world(sessionInput).legs)
+    await each.run(async front => world(front).legs)
   })
 })
 
@@ -178,62 +171,6 @@ describe('a watch', () => {
 })
 
 describe('the expiry', () => {
-  it('waits while the input of the leg waits for a round: three periods of another round, then the leg is taken', async () => {
-    const fates: LegInputFate[] = ['waiting', 'waiting', 'waiting']
-    const asks: unknown[] = []
-    const { legs, timers } = world(
-      accept,
-      async input => (asks.push(input), fates.shift() ?? 'taken'),
-    )
-    const leg = await open(legs)
-    for (let period = 0; period < 3; period++) {
-      timers.advance(LEG_EXPIRY_MS)
-      await settle()
-    }
-    expect(await legs.recognize(asked)).toEqual({ kind: 'leg', view: { leg, state: 'ready' } })
-    expect(asks).toEqual([1, 2, 3].map(() => ({ tenant: 't', session: 's', login: 'me', leg })))
-    expect(await legs.take(call(leg))).toEqual({ kind: 'offer', offer: 'o1' })
-    expect(timers.pending()).toBe(0)
-  })
-
-  it('gives a taken input one more period for its call; then, with no call, the leg expires', async () => {
-    const { legs, timers } = world(accept, async () => 'taken')
-    const leg = await open(legs)
-    timers.advance(LEG_EXPIRY_MS)
-    await settle()
-    expect(await legs.recognize(asked)).toEqual({ kind: 'leg', view: { leg, state: 'ready' } })
-    timers.advance(LEG_EXPIRY_MS)
-    await settle()
-    expect(await legs.recognize(asked)).toEqual({
-      kind: 'leg',
-      view: { leg, state: 'ended', reason: { kind: 'expired' } },
-    })
-  })
-
-  it.each(['gone', 'unknown'] as const)(
-    'expires a leg whose input is %s (returned, withdrawn, or not known)',
-    async fate => {
-      const { legs, timers } = world(accept, async () => fate)
-      const leg = await open(legs)
-      timers.advance(LEG_EXPIRY_MS)
-      await settle()
-      expect(await legs.recognize(asked)).toEqual({
-        kind: 'leg',
-        view: { leg, state: 'ended', reason: { kind: 'expired' } },
-      })
-    },
-  )
-
-  it('expires when asking where the input is throws', async () => {
-    const { legs, timers } = world(accept, async () => {
-      throw new Error('session is down')
-    })
-    const leg = await open(legs)
-    timers.advance(LEG_EXPIRY_MS)
-    await settle()
-    expect(await legs.recognize(asked)).toMatchObject({ view: { leg, state: 'ended' } })
-  })
-
   it('ends a ready leg as expired once the period has passed', async () => {
     const { legs, timers } = world()
     const leg = await open(legs)
@@ -264,7 +201,7 @@ describe('the expiry', () => {
   it('takes its period from the policy the registry was built with', async () => {
     const timers = manualTimers()
     const legs = new LegRegistry({
-      sessionInput: accept,
+      front: opens,
       timers,
       policy: { expiryMs: 5, endedRetentionMs: 100 },
     })
@@ -278,6 +215,24 @@ describe('the expiry', () => {
     timers.advance(100)
     await settle()
     expect(await legs.leave({ tenant: 't', leg })).toEqual({ kind: 'unavailable' })
+  })
+})
+
+describe('what the process holds a session for (LV-20)', () => {
+  it('a call on its way or open here, not one that ended, nor one of another session', async () => {
+    const { legs } = world()
+    const at = { tenant: 't', session: 's' }
+    const held = () => legs.holds('t', 's')
+    const seen = [held()]
+    const leg = await open(legs)
+    seen.push(held(), legs.holds('t', 'other'), legs.holds('other', 's'))
+    await legs.take(call(leg))
+    seen.push(held())
+    await legs.answer({ ...call(leg), answer: 'a' })
+    seen.push(held())
+    await legs.leave({ tenant: at.tenant, leg })
+    seen.push(held())
+    expect(seen).toEqual([false, true, false, false, true, true, false])
   })
 })
 
@@ -298,10 +253,30 @@ describe('superseding', () => {
       view: { leg: fresh, state: 'connected' },
     })
   })
+
+  it('keeps the one front: the offer that took the place opens no other, and one that is still to open is opened as the first', async () => {
+    const asks: string[] = []
+    const watched: string[] = []
+    const timers = manualTimers()
+    const legs = new LegRegistry({
+      front: async ({ leg }) => (
+        asks.push(leg.leg),
+        { kind: asks.length < 2 ? 'again' : 'opened' }
+      ),
+      timers,
+      watch: { offered: () => undefined, changed: leg => void watched.push(leg.front) },
+    })
+    const old = await open(legs)
+    await open(legs, { ...asked, request: 'r2', offer: 'o2' })
+    timers.advance(FRONT_AGAIN_MS)
+    await settle()
+    expect(asks).toEqual([old.leg, old.leg])
+    expect(new Set(watched)).toEqual(new Set([old.leg]))
+  })
 })
 
-describe('the session input port', () => {
-  it('leaves the leg ready when the session accepted it', async () => {
+describe('the front of a call', () => {
+  it('leaves the leg ready when it opened', async () => {
     const { legs } = world()
     expect(await legs.offer(asked)).toEqual({
       kind: 'leg',
@@ -331,45 +306,41 @@ describe('the session input port', () => {
     ])
   })
 
-  it('leaves the leg as it is when the session cannot tell, or the port throws', async () => {
-    for (const port of [
-      (async () => ({ kind: 'unknown' })) satisfies SessionInputPort,
-      (async () => Promise.reject(new Error('port down'))) satisfies SessionInputPort,
-    ]) {
-      const { legs, timers } = world(port)
-      const leg = await open(legs)
-      expect(await legs.recognize(asked)).toEqual({ kind: 'leg', view: { leg, state: 'ready' } })
-      expect(timers.pending()).toBe(1)
-    }
+  it('leaves the leg as it is when the port throws, and asks again', async () => {
+    const { legs, timers } = world(async () => Promise.reject(new Error('port down')))
+    const leg = await open(legs)
+    await settle()
+    expect(await legs.recognize(asked)).toEqual({ kind: 'leg', view: { leg, state: 'ready' } })
+    expect(timers.pending()).toBe(2)
   })
 })
 
-describe('a leg whose input was not given', () => {
-  const twiceNotGiven = () => {
+describe('a leg whose front did not open yet', () => {
+  const twiceAgain = () => {
     const calls: number[] = []
-    const port: SessionInputPort = async () => {
+    const port: FrontPort = async () => {
       calls.push(calls.length + 1)
-      return calls.length < 3 ? { kind: 'not-given' } : { kind: 'accepted' }
+      return calls.length < 3 ? { kind: 'again' } : { kind: 'opened' }
     }
     return { calls, port }
   }
 
-  it('is given again each period while it is ready, until the session takes the input; then no more', async () => {
-    const { calls, port } = twiceNotGiven()
+  it('is opened again each period while the leg is ready, until it opened; then no more', async () => {
+    const { calls, port } = twiceAgain()
     const { legs, timers } = world(port)
     const leg = await open(legs)
     await settle()
     const atOnce = calls.length
-    timers.advance(LEG_REGIVE_MS - 1)
+    timers.advance(FRONT_AGAIN_MS - 1)
     await settle()
     const before = calls.length
     timers.advance(1)
     await settle()
-    timers.advance(LEG_REGIVE_MS)
+    timers.advance(FRONT_AGAIN_MS)
     await settle()
-    timers.advance(LEG_REGIVE_MS * 3)
+    timers.advance(FRONT_AGAIN_MS * 3)
     await settle()
-    expect([atOnce, before, calls, LEG_REGIVE_MS, await legs.recognize(asked)]).toEqual([
+    expect([atOnce, before, calls, FRONT_AGAIN_MS, await legs.recognize(asked)]).toEqual([
       1,
       1,
       [1, 2, 3],
@@ -378,33 +349,33 @@ describe('a leg whose input was not given', () => {
     ])
   })
 
-  it('is not given again once it is no longer ready, or the registry is disposed', async () => {
+  it('is not opened again once the leg is no longer ready, or the registry is disposed', async () => {
     const never: number[] = []
-    const port: SessionInputPort = async () => {
+    const port: FrontPort = async () => {
       never.push(1)
-      return { kind: 'not-given' }
+      return { kind: 'again' }
     }
     const left = world(port)
     const leg = await open(left.legs)
     await settle()
     await left.legs.leave({ tenant: 't', leg })
-    left.timers.advance(LEG_REGIVE_MS * 3)
+    left.timers.advance(FRONT_AGAIN_MS * 3)
     await settle()
     const afterLeft = never.length
     const gone = world(port)
     await open(gone.legs)
     await settle()
     gone.legs.dispose()
-    gone.timers.advance(LEG_REGIVE_MS * 3)
+    gone.timers.advance(FRONT_AGAIN_MS * 3)
     await settle()
     expect([afterLeft, never.length]).toEqual([1, 2])
   })
 
-  it('expires at the end of its period when the input is never given', async () => {
-    const { legs, timers } = world(async () => ({ kind: 'not-given' }))
+  it('the leg expires at the end of its period when it never opens', async () => {
+    const { legs, timers } = world(async () => ({ kind: 'again' }))
     const leg = await open(legs)
-    for (let at = 0; at < LEG_EXPIRY_MS; at += LEG_REGIVE_MS) {
-      timers.advance(LEG_REGIVE_MS)
+    for (let at = 0; at < LEG_EXPIRY_MS; at += FRONT_AGAIN_MS) {
+      timers.advance(FRONT_AGAIN_MS)
       await settle()
     }
     await settle()

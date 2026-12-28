@@ -220,6 +220,7 @@ export type RoutedInput =
       wake?: boolean
       afterRun?: true
       said?: unknown
+      frame?: LiveFrameFact
       sender?: SessionId
       mentions?: readonly HeldMention[]
     }>

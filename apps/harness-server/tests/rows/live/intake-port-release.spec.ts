@@ -15,6 +15,7 @@ import { historyOf, pollUntil } from '../../support/release-tree.ts'
 import {
   createSession,
   follow,
+  frontSession,
   lastView,
   legsOf,
   loginText,
@@ -114,7 +115,11 @@ describe('the port intake on the release tree (C10)', () => {
             () => lastView(mine),
             view => view?.state === 'connected',
           )
-          const read = async () => (await historyOf(tree, session)) as readonly Entry[]
+          const read = async () =>
+            [
+              ...(await historyOf(tree, frontSession(tree, leg))),
+              ...(await historyOf(tree, session)),
+            ] as readonly Entry[]
           const routedOf = (entries: readonly Entry[], name: string) =>
             entries
               .filter(entry => entry.kind === 'intake.routed')

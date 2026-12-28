@@ -47,7 +47,7 @@ export type SessionLoopSelections = Readonly<{
   previous: SessionLoopSelection
 }>
 
-/** The loop a session runs, and the one it ran before its last reselection: none before any. */
+/** The loop a session runs, and the one it ran before the last choice: none before any. */
 export function loopSelections(snapshot: LoopHistory): SessionLoopSelections {
   const changes = snapshot.changes ?? []
   const last = changes.findLastIndex(change => change.kind === 'loop')

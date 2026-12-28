@@ -37,6 +37,7 @@ import { canonical } from '../testing/canonical.ts'
 import { readExecutionRecords } from './execution-records.ts'
 import { attemptOfAuthority } from './attempt-grant.ts'
 import { sessionOfExecution } from './execution-session.ts'
+import { historyNamed } from '../history-session.ts'
 import { createSessionRunCancelsPlugin } from './run-cancels.ts'
 
 const OWNER = 'session-adapters/conditions'
@@ -130,6 +131,19 @@ function bindingOf(resident: WorkSnapshot['residents'][number]): Adoption {
   }
 }
 
+const evidence = (record: string, digest: string): DurableEvidence => ({
+  owner: OWNER,
+  record,
+  revision: '1',
+  digest,
+})
+
+const readFrom = (tenant: string, work: WorkSnapshot, scope: ContextScopeBinding) => ({
+  context: scopeEvidence(tenant, work, scope),
+  bindings: work.residents.map(bindingOf),
+  segments: (work.segments ?? []).map(({ key, text }) => ({ key, text })),
+})
+
 function createConditions<P>(given: SessionConditionsInput, ports: Ports<P>): CurrentConditions<P> {
   async function current(
     tenant: TenantId,
@@ -214,21 +228,43 @@ function createConditions<P>(given: SessionConditionsInput, ports: Ports<P>): Cu
       configuration: run.ok.adoption,
       progression: progression.ok,
       model: modelOf(saved.ok),
-      context: scopeEvidence(tenantText, work.ok, scope),
-      bindings: work.ok.residents.map(bindingOf),
-      segments: (work.ok.segments ?? []).map(({ key, text }) => ({ key, text })),
+      ...readFrom(tenantText, work.ok, scope),
       ...(work.ok.compactionRequest === undefined ? {} : { compactionRequested: true as const }),
     }
-    const source: DurableEvidence = {
-      owner: OWNER,
-      record: `${tenantText}/${session.ok}/${run.ok.run}`,
-      revision: '1',
-      digest: sha256(canonical(facts)),
-    }
+    const source = evidence(`${tenantText}/${session.ok}/${run.ok.run}`, sha256(canonical(facts)))
     return succeed({ source, ...facts })
   }
 
   return { read }
+}
+
+/** What a conversation is read by from outside of its Runs: its history as it is now, and the conditions a request of it would be prepared under. */
+export type StandingConversation = Readonly<{
+  history: DurableEvidence
+  definition: Adoption
+  conditions: RuntimeConditions
+}>
+
+/** Null: the session has no open Runtime Context scope yet, so there is nothing to read it by. No model is asked for: the one it names is not read. */
+export function standingConversation(
+  tenant: string,
+  work: WorkSnapshot,
+): StandingConversation | null {
+  const scope = openScope(work)
+  if (scope === null) return null
+  const definition = work.definition.adopted
+  const facts = {
+    configuration: definition,
+    progression: directiveOf(work.declarations),
+    model: { ...definition, name: 'no-model' },
+    ...readFrom(tenant, work, scope),
+  }
+  const conditions = {
+    source: evidence(`${tenant}/${work.session}/standing`, sha256(canonical(facts))),
+    ...facts,
+  }
+  const named = `${JSON.stringify([tenant, work.session])}/standing/history`
+  return { history: historyNamed(named), definition, conditions }
 }
 
 class SessionConditions extends CurrentConditionsService<unknown> {

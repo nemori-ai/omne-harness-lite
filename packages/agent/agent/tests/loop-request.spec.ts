@@ -191,9 +191,43 @@ describe('the live calls a loop makes: what they ask and how they read against t
       'the record has asked live, not an end of a live call',
     )
     expect(differs(SAYING, held('asked', live('say'), { ...SAY, call: 'c-2' }))).toBe(
-      'the record said into a live call with other fields',
+      'the record has a say into a live call with other fields',
     )
     expect(differs(ENDING, taken)).toBe('the record has a take, not an end of a live call')
+  })
+
+  it('gives what was heard before the errand, each a thing of its own, and says what is not well formed', () => {
+    const frame = { call: 'c-1', seq: 4 }
+    const ref = { storage: 'local', key: 'k', mediaType: 'image/png', bytes: '1', digest: 'd' }
+    const errand = { id: 'd1', text: 'a map', media: [ref], seq: 5 }
+    const relay = (fields: LoopFields) => requestOf('live_relay', { call: 'c-1', ...fields })
+    const RELAYING = {
+      kind: 'live',
+      live: {
+        act: 'relay',
+        call: 'c-1',
+        items: [
+          { kind: 'heard', said: frame, wake: true },
+          { kind: 'errand', ...errand },
+        ],
+      },
+    }
+    expect(relay({ heard: [frame], wake: true, errand })).toEqual(RELAYING)
+    expect(relay({ errand: { id: 'd1' } })).toMatchObject({
+      live: { items: [{ kind: 'errand', id: 'd1', text: null, media: [], seq: null }] },
+    })
+    expect(relay({ call: null, heard: [frame] })).toBe('call is not the reference of a live call')
+    expect(relay({ heard: ['words'] })).toBe('heard is not a list of live values')
+    expect(relay({ heard: [frame], wake: 'yes' })).toBe('wake is not true or false')
+    expect(relay({})).toBe('neither heard nor errand gives anything')
+    for (const wrong of ['d1', { id: '' }, { id: 'd1', text: 3 }, { id: 'd1', media: ['x'] }])
+      expect(relay({ errand: wrong })).toBe('errand is not {id, text, media, seq}')
+    const asked = RELAYING as unknown as LoopRequest
+    const items = RELAYING.live.items as unknown as LoopData
+    expect(differs(asked, held('asked', live('relay'), { call: 'c-1', items }))).toBeNull()
+    expect(differs(asked, held('asked', live('relay'), { call: 'c-1', items: [] }))).toBe(
+      'the record has a relay from a live call with other fields',
+    )
   })
 })
 

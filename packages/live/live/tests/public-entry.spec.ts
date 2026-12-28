@@ -8,11 +8,11 @@ it('the public entry exports the registry, its policy and the system timers', ()
     'DEFAULT_INTAKE_POLICY',
     'DEFAULT_LEG_POLICY',
     'ENDED_LEG_RETENTION_MS',
+    'FRONT_AGAIN_MS',
     'INTAKE_INTERVAL_MS',
     'INTAKE_START_MS',
     'IntakeRunner',
     'LEG_EXPIRY_MS',
-    'LEG_REGIVE_MS',
     'LegRegistry',
     'SYSTEM_TIMERS',
   ])

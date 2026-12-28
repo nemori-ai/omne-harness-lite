@@ -86,6 +86,8 @@ export function admitInput(
   if ('kind' in source) return source
   const said = saidRefusal(input.said)
   if (said !== null) return invalid(`${field}.said`, said)
+  if (input.frame !== undefined && source.entry !== 'trusted')
+    return invalid(`${field}.frame`, 'a frame of a call comes from a part of the system')
   const crowded = source.rides === true && previous !== null ? judgeRiding(previous) : null
   if (crowded !== null) return rejected(crowded)
   if (!source.countsTowardCapacity) return { source }

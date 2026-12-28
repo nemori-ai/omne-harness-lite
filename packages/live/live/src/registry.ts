@@ -4,6 +4,7 @@ import {
   decide,
   findLeg,
   followIn,
+  latestLeg,
   forget,
   offerTarget,
   openLeg,
@@ -11,14 +12,13 @@ import {
   record,
   viewOf,
   type CallInput,
+  type FrontPort,
   type HandshakeReply,
   type Leg,
   type LegBook,
   type LegChange,
   type LegDecision,
   type LegEffect,
-  type LegInputFate,
-  type LegInputFatePort,
   type LegOperation,
   type LegRef,
   type LegReply,
@@ -27,7 +27,7 @@ import {
   type OfferInput,
   type OfferReply,
   type RecognizeInput,
-  type SessionInputPort,
+  type SessionId,
   type SubscribeReply,
   type TakeReply,
   type TenantId,
@@ -36,14 +36,12 @@ import {
 } from '@omne-harness/live-contract'
 
 export const LEG_EXPIRY_MS = 30_000
-export const LEG_REGIVE_MS = 1000
+export const FRONT_AGAIN_MS = 1000
 export const ENDED_LEG_RETENTION_MS = 30_000
 export const DEFAULT_LEG_POLICY: LegPolicy = {
   expiryMs: LEG_EXPIRY_MS,
   endedRetentionMs: ENDED_LEG_RETENTION_MS,
 }
-
-const GONE: LegInputFatePort = async () => 'gone'
 
 export type LegPolicy = Readonly<{ expiryMs: number; endedRetentionMs: number }>
 export type LegTimers = Readonly<{ after(ms: number, run: () => void): () => void }>
@@ -57,9 +55,7 @@ export const SYSTEM_TIMERS: LegTimers = {
 }
 
 export type LegRegistryOptions = Readonly<{
-  sessionInput: SessionInputPort
-  /** Asked when a ready leg's period runs out; without it every such leg expires. */
-  inputFate?: LegInputFatePort
+  front: FrontPort
   timers?: LegTimers
   policy?: LegPolicy
   /** Told of each new leg with the sources its offer chose, and of each leg as it changes. */
@@ -77,8 +73,7 @@ type Settled = Readonly<{ kind: 'leg'; leg: Leg }> | Exclude<HandshakeReply, { k
 const UNAVAILABLE: Unavailable = { kind: 'unavailable' }
 
 export class LegRegistry implements LiveLegs {
-  readonly #sessionInput: SessionInputPort
-  readonly #inputFate: LegInputFatePort
+  readonly #front: FrontPort
   readonly #timers: LegTimers
   readonly #policy: LegPolicy
   readonly #watch: LegWatch | undefined
@@ -86,12 +81,11 @@ export class LegRegistry implements LiveLegs {
   #disposed = false
   readonly #expiries = new Map<string, () => void>()
   readonly #drops = new Map<string, () => void>()
-  readonly #regives = new Map<string, () => void>()
+  readonly #again = new Map<string, () => void>()
   readonly #listeners = new Map<string, Set<Listener>>()
 
   constructor(options: LegRegistryOptions) {
-    this.#sessionInput = options.sessionInput
-    this.#inputFate = options.inputFate ?? GONE
+    this.#front = options.front
     this.#timers = options.timers ?? SYSTEM_TIMERS
     this.#policy = options.policy ?? DEFAULT_LEG_POLICY
     this.#watch = options.watch
@@ -180,7 +174,7 @@ export class LegRegistry implements LiveLegs {
     for (const leg of this.#book.legs.values())
       void this.#apply(decide(leg, { op: 'runtime-lost' }))
     this.#disposed = true
-    const timers = [this.#expiries, this.#drops, this.#regives]
+    const timers = [this.#expiries, this.#drops, this.#again]
     for (const kept of timers) for (const cancel of kept.values()) cancel()
     for (const kept of timers) kept.clear()
     this.#listeners.clear()
@@ -230,7 +224,8 @@ export class LegRegistry implements LiveLegs {
         const { leg } = effect
         const cancel = this.#timers.after(this.#policy.expiryMs, () => {
           this.#expiries.delete(leg.leg)
-          void this.#expire(leg)
+          const now = this.#book.legs.get(leg.leg)
+          if (now !== undefined) void this.#apply(decide(now, { op: 'expire' }))
         })
         this.#expiries.set(leg.leg, cancel)
         return undefined
@@ -248,49 +243,40 @@ export class LegRegistry implements LiveLegs {
         for (const each of this.#listeners.get(effect.view.leg.leg) ?? [])
           each.listener({ kind: 'changed', view: effect.view })
         return undefined
-      case 'deliver-input':
-        return this.#deliver(effect.leg, effect.login)
+      case 'open-front':
+        return this.#open(effect.leg, effect.login)
     }
   }
 
-  async #expire(ref: LegRef): Promise<void> {
-    const asked = this.#book.legs.get(ref.leg)
-    if (asked === undefined || asked.phase.state !== 'ready') return
-    const { tenant, session } = ref
-    const fate: LegInputFate = await this.#inputFate({
-      tenant,
-      session,
-      login: asked.login,
-      leg: ref,
-    }).catch(() => 'unknown' as const)
-    const now = this.#book.legs.get(ref.leg)
-    if (now === undefined || this.#disposed || this.#expiries.has(ref.leg)) return
-    await this.#apply(decide(now, { op: 'expire', fate }))
-  }
-
-  async #deliver(leg: LegRef, login: LoginRef): Promise<void> {
+  async #open(leg: LegRef, login: LoginRef): Promise<void> {
     const { tenant, session } = leg
-    const reply = await this.#sessionInput({ tenant, session, login, leg }).catch(
-      () => ({ kind: 'unknown' }) as const,
+    const reply = await this.#front({ tenant, session, login, leg }).catch(
+      () => ({ kind: 'again' }) as const,
     )
-    if (this.#disposed) return
-    const original = this.#book.legs.get(leg.leg)
-    const now = original === undefined ? undefined : followIn(this.#book, original)
-    if (reply.kind === 'not-given' && now?.phase.state === 'ready') this.#regive(now.ref, login)
+    const now = this.#standing(leg)
+    if (reply.kind === 'again' && now?.phase.state === 'ready') this.#openAgain(leg, login)
     if (reply.kind === 'refused' && now !== undefined)
       await this.#apply(decide(now, { op: 'session-refused', reason: reply.reason }))
   }
 
-  /** Nothing was given: the same leg is given again after a pause, while it is still ready. */
-  #regive(leg: LegRef, login: LoginRef): void {
-    this.#regives.get(leg.leg)?.()
-    const cancel = this.#timers.after(LEG_REGIVE_MS, () => {
-      this.#regives.delete(leg.leg)
-      const original = this.#book.legs.get(leg.leg)
-      const now = original === undefined ? undefined : followIn(this.#book, original)
-      if (now?.phase.state === 'ready') void this.#deliver(now.ref, login)
+  /** The leg as it is now, or the one that took its place. */
+  #standing(leg: LegRef): Leg | undefined {
+    const original = this.#disposed ? undefined : this.#book.legs.get(leg.leg)
+    return original === undefined ? undefined : followIn(this.#book, original)
+  }
+
+  #openAgain(leg: LegRef, login: LoginRef): void {
+    this.#again.get(leg.leg)?.()
+    const cancel = this.#timers.after(FRONT_AGAIN_MS, () => {
+      this.#again.delete(leg.leg)
+      if (this.#standing(leg)?.phase.state === 'ready') void this.#open(leg, login)
     })
-    this.#regives.set(leg.leg, cancel)
+    this.#again.set(leg.leg, cancel)
+  }
+
+  holds(tenant: TenantId, session: SessionId): boolean {
+    const latest = latestLeg(this.#book, { tenant, session })
+    return !this.#disposed && latest !== undefined && latest.phase.state !== 'ended'
   }
 
   #retain(ref: LegRef): void {

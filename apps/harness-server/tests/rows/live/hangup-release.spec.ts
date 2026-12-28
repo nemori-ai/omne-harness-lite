@@ -7,11 +7,11 @@ import { historyOf, type ReleaseTree } from '../../support/release-tree.ts'
 import {
   createSession,
   follow,
+  frontSession,
   lastView,
   legsOf,
   loginText,
   OFFER,
-  selectionOf,
   textOnly,
   TIMEOUT,
   withUpstream,
@@ -134,16 +134,11 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
             state: 'ended',
             reason: { kind: 'call-closed', outcome: 'completed' },
           })
-          await within(
-            'the fallback loop selected back',
-            () => selectionOf(tree, fallbackSession),
-            loop => loop === null,
-          )
           const [firstAfter] = upstream.made()
           expect(
             firstAfter?.heard.filter(message => message['type'] === 'session.close'),
           ).toHaveLength(1)
-          const frames = (await historyOf(tree, fallbackSession)).flatMap(entry => {
+          const frames = (await historyOf(tree, frontSession(tree, firstLeg))).flatMap(entry => {
             if (entry.kind !== 'intake.routed') return []
             const { source, frame } = entry.payload as {
               source: { name: string }
@@ -160,25 +155,7 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
               : undefined
             return (first?.content?.[0]?.data ?? {}) as Record<string, unknown>
           }
-          const asksWork = (ask: { questions: readonly unknown[] }) =>
-            ask.questions.some(question => (question as { name?: string }).name === 'work')
-          // The judge of each sentence is asked too; these sentences are goodbyes, which talking handles.
-          const exchanges = () => upstream.decided().filter(ask => !asksWork(ask))
           upstream.onDecide(ask => {
-            if (asksWork(ask))
-              return {
-                answers: [
-                  {
-                    type: 'choice',
-                    name: 'work',
-                    choice: 'talk_handles',
-                    probabilities: [
-                      { value: 'needs_worker', probability: 0.02 },
-                      { value: 'talk_handles', probability: 0.98 },
-                    ],
-                  },
-                ],
-              }
             const state = extractData(ask.input)
             const isPreclose = String(state['caller_latest'] ?? '').includes('古镇')
             return isPreclose
@@ -250,7 +227,7 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
           ])
           const firstDecisions = await within(
             'the preclose decision call',
-            exchanges,
+            upstream.decided,
             seen => seen.length >= 1,
           )
           expect(firstDecisions[0]?.model).toBe('gpt-6-luna')
@@ -281,7 +258,7 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
           ])
           await within(
             'the closing ratification decision call',
-            exchanges,
+            upstream.decided,
             seen => seen.length >= 2,
           )
           const secondEnded = await within(
@@ -294,11 +271,6 @@ describe('a call on the release tree that the person ends by saying goodbye (C50
             state: 'ended',
             reason: { kind: 'call-closed', outcome: 'completed' },
           })
-          await within(
-            'the judged loop selected back',
-            () => selectionOf(tree, judgedSession),
-            loop => loop === null,
-          )
         },
       )
     },

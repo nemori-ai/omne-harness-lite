@@ -27,7 +27,6 @@ describe('what the answer to an input means to whoever sent it', () => {
   })
 
   it.each([
-    [{ kind: 'limited', resource: 'pending-inputs', limit: 1 }, 'pending-inputs is full'],
     [{ kind: 'unavailable', owner: 'session', diagnostic: 'not now' }, 'session: not now'],
     [{ kind: 'quarantined', diagnostic: 'set aside' }, 'set aside'],
     [{ kind: 'stale-advance', current: null }, 'stale-advance'],
@@ -35,6 +34,12 @@ describe('what the answer to an input means to whoever sent it', () => {
     [{ kind: 'run-active' }, 'run-active'],
   ] as const)('%j: another try may', (failure, diagnostic) => {
     expect(read(failure)).toEqual({ kind: 'later', diagnostic })
+  })
+
+  it('a full session says so: what makes it take in what waits may bring it there', () => {
+    const failure = { kind: 'limited', resource: 'pending-inputs', limit: 1 } as const
+    const diagnostic = 'pending-inputs is full'
+    expect(read(failure)).toEqual({ kind: 'later', diagnostic, full: true })
   })
 
   it('is not known when the commit is not', () => {

@@ -111,6 +111,7 @@ const ENDS = new Map<string, (heard: LoopData) => string>([
   ['runtime_context', contextRead],
   ['live_say', saidOf(['taken', 'seen', 'refused', 'unavailable'])],
   ['live_end', saidOf(['requested', 'settled', 'unavailable'])],
+  ['live_relay', heard => (said(heard, 'refused') === undefined ? 'given' : 'refused')],
 ])
 
 /** The outcome of a node that the answer the record fed its call amounts to. */

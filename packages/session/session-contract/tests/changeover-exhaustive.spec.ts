@@ -19,7 +19,7 @@ const SEARCHES: readonly Omit<Bounds, 'core'>[] = [
   },
   {
     depth: 7,
-    operations: ['call-other', 'handoff', 'completed', 'failed', 'start', 'stop', 'interrupt'],
+    operations: ['other-loop', 'handoff', 'completed', 'failed', 'start', 'stop', 'interrupt'],
   },
   {
     depth: 7,
@@ -60,7 +60,7 @@ describe('a work thread through its handoffs, over the real decide and reduce', 
   })
 
   it('reaches what a person may do while a session closes, between two, and in the one that goes on', () => {
-    const stops = ['stop-first', 'archive', 'person', 'later', 'call-other', 'interrupt', 'compact']
+    const stops = ['stop-first', 'archive', 'person', 'later', 'other-loop', 'interrupt', 'compact']
     const expected = stops.flatMap(name =>
       ['closing', 'between', 'goes-on'].map(phase => `${name}@${phase}`),
     )
@@ -181,7 +181,7 @@ it.each(CALL_CONTROLS)('the search sees it when $what', ({ core, breaks }) => {
 })
 
 it.each(CONTROLS)('the search sees it when $what', ({ core, breaks }) => {
-  const operations = ['call-other', 'handoff', 'completed', 'paused', 'start', 'stop-first']
+  const operations = ['other-loop', 'handoff', 'completed', 'paused', 'start', 'stop-first']
   const given = ['take']
   expect([
     ...search({ core, depth: 5, operations: [...operations, ...given] }).broken.keys(),

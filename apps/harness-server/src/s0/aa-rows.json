@@ -684,7 +684,11 @@
       "row": "live",
       "names": [
         "principalIssuer",
-        "livePrincipal"
+        "principalVerifier",
+        "livePrincipal",
+        "definitionMappings",
+        "sessionModesInstallation",
+        "sessionWorkingDirectory"
       ]
     },
     {
@@ -3704,8 +3708,32 @@
       "row": "live",
       "states": [
         {
+          "name": "NOT_READ",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "OPS",
+          "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "WHY",
           "kind": "固定的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "timers",
+          "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
         }

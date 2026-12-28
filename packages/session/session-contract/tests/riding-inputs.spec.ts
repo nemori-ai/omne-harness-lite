@@ -158,6 +158,37 @@ describe('an input that rides holds nothing up and is not lost (SE-49)', () => {
   })
 })
 
+describe('a frame of a call that a part of the system sends (LV-15)', () => {
+  const frame = {
+    call: 'c-1',
+    kind: 'transcript',
+    seq: 1,
+    who: 'caller',
+    text: 'nice weather',
+  } as const
+  const framed = (sender: 'person' | 'system') => ({
+    ...wordsOf(sender, CHAT),
+    ...(sender === 'system' ? { source: TESTING_SOURCES.riding } : {}),
+    frame,
+  })
+
+  it('is kept with the input, and folds at a take as a frame of a call of the session does', () => {
+    const heard: Step = session => committed(commit(session, accept(framed('system')), 'system'))
+    const session = run([heard, says(WORK), does('start'), hands(CHAT), hands(WORK)])
+    expect(session.log).toContainEqual(
+      expect.objectContaining({ kind: 'intake.routed', input: CHAT, frame }),
+    )
+    expect(session.snapshot.liveFrames).toEqual([{ input: CHAT, frame }])
+  })
+
+  it('is refused from a person', () => {
+    expect(commit(run([]), accept(framed('person')))).toMatchObject({
+      kind: 'refused',
+      failure: { kind: 'invalid', field: 'value.frame' },
+    })
+  })
+})
+
 describe('a source says that what it sends quietly rides', () => {
   const declared = (
     wake: InputSourceDeclaration['wake'],

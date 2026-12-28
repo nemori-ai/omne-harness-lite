@@ -3,6 +3,7 @@ import {
   type LoopCall,
   type LoopData,
   type LoopNamedCall,
+  type LoopRelayed,
 } from '@omne-harness/agent-contract'
 import type { ContentReference } from '@omne-harness/content-block'
 import { canonical } from '../canonical.ts'
@@ -38,12 +39,16 @@ const USES: readonly LoopData[] = ['directive', 'context', 'speak']
 export type LoopLive =
   | Readonly<{ act: 'say'; call: string; use: LiveUse; about: string | null; content: string }>
   | Readonly<{ act: 'end'; call: string }>
+  | Readonly<{ act: 'relay'; call: string; items: readonly LoopRelayed[] }>
 
-export const liveRequest = (live: LoopLive): LoopData =>
-  live.act === 'end'
-    ? { call: live.call }
+export const liveRequest = (live: LoopLive): LoopData => {
+  if (live.act === 'end') return { call: live.call }
+  return live.act === 'relay'
+    ? { call: live.call, items: live.items as unknown as LoopData }
     : { call: live.call, use: live.use, about: live.about, content: live.content }
+}
 
+const LIVE_ASKED = { say: 'a say into', end: 'an end of', relay: 'a relay from' } as const
 const NOT_A_CALL = 'call is not the reference of a live call'
 const isCall = (call: LoopData | undefined): call is string =>
   typeof call === 'string' && call !== ''
@@ -154,6 +159,7 @@ const ASKING = new Map<string, Asking>(
               : { kind: 'live', live: { act: 'say', call, use: use as LiveUse, about, content } },
     live_end: ({ call }) =>
       isCall(call) ? { kind: 'live', live: { act: 'end', call } } : NOT_A_CALL,
+    live_relay: relayRequest,
     chat: fields =>
       typeof fields['prompt'] === 'string' ? named('chat', fields) : 'prompt is not text',
     decide: decideRequest,
@@ -173,6 +179,36 @@ const ASKING = new Map<string, Asking>(
         : 'reason is not text, or cause is not cannot-fit',
   }),
 )
+
+function errandOf(value: LoopData): LoopRelayed | null {
+  if (!isRecord(value)) return null
+  const { id, text = null, media, seq = null } = value
+  const refs = media ?? []
+  return isName(id) &&
+    (text === null || typeof text === 'string') &&
+    (seq === null || typeof seq === 'number') &&
+    Array.isArray(refs) &&
+    refs.every(isReference)
+    ? { kind: 'errand', id, text, media: refs, seq }
+    : null
+}
+
+function relayRequest({
+  call,
+  heard = [],
+  wake = false,
+  errand = null,
+}: LoopFields): LoopRequest | string {
+  if (!isCall(call)) return NOT_A_CALL
+  if (!Array.isArray(heard) || !heard.every(isRecord)) return 'heard is not a list of live values'
+  if (typeof wake !== 'boolean') return 'wake is not true or false'
+  const work = errand === null ? [] : [errandOf(errand)]
+  const items = [...heard.map(said => ({ kind: 'heard' as const, said, wake })), ...work]
+  if (items.length === 0) return 'neither heard nor errand gives anything'
+  return items.every(item => item !== null)
+    ? { kind: 'live', live: { act: 'relay', call, items } }
+    : 'errand is not {id, text, media, seq}'
+}
 
 const QUESTION_NAME = /^[a-z][a-z0-9_]{0,63}$/u
 
@@ -323,10 +359,10 @@ const AGAINST: { readonly [K in LoopRequest['kind']]: Against<K> } = {
     const call = held(recorded)
     const { act } = request.live
     if (call?.target.kind !== 'live' || call.target.act !== act)
-      return `the record has ${describe(recorded)}, not ${act === 'say' ? 'a say into' : 'an end of'} a live call`
+      return `the record has ${describe(recorded)}, not ${LIVE_ASKED[act]} a live call`
     return canonical(call.request ?? null) === canonical(liveRequest(request.live))
       ? null
-      : `the record ${act === 'say' ? 'said into' : 'ended'} a live call with other fields`
+      : `the record has ${LIVE_ASKED[act]} a live call with other fields`
   },
   read: (request, recorded) => {
     const call = held(recorded)

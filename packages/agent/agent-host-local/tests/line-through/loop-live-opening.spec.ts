@@ -5,8 +5,8 @@ import type {
   LoopData,
   LoopNamedCall,
   LoopNamedCalls,
+  LoopOpenings,
   Opening,
-  RequestPreparation,
 } from '@omne-harness/agent-contract'
 import { judgeMessage, type Message } from '@omne-harness/message'
 import type { LiveModelRequest, ModelRuntime } from '@omne-harness/model-contract'
@@ -14,7 +14,7 @@ import { succeed } from '@omne-harness/operation-result'
 import { LIVE_LIMITS, LIVE_NAMED, liveDouble } from './live-double.ts'
 import { loopJournal, openLoop } from './loop-world.ts'
 import { ok } from './world.ts'
-import { hostService, type W2World } from './w2-world.ts'
+import type { W2World } from './w2-world.ts'
 
 const worlds: W2World[] = []
 afterEach(async () => {
@@ -113,9 +113,10 @@ function forming(over: Partial<LoopNamedCalls<unknown>> = {}) {
   return { named, formed }
 }
 
-async function ran(graph: LoopData, named: LoopNamedCalls<unknown>, answer: Opening) {
+async function ran(graph: LoopData, named: LoopNamedCalls<unknown>, answer: Opening | null) {
   const double = liveDouble()
   const sent: LiveModelRequest[] = []
+  const asked: Parameters<LoopOpenings<unknown>['prepare']>[0][] = []
   const w = await openLoop(worlds, graph, {
     model: admission => ({ parts: [], reason: 'stop' as const, hold: double.hold(admission.call) }),
     namedCalls: named,
@@ -134,15 +135,17 @@ async function ran(graph: LoopData, named: LoopNamedCalls<unknown>, answer: Open
     },
     wrapModelReceiver: double.wrapModelReceiver,
     liveCalls: double.liveCalls,
+    ...(answer === null
+      ? {}
+      : {
+          openings: {
+            prepare: async (input: Parameters<LoopOpenings<unknown>['prepare']>[0]) => {
+              asked.push(input)
+              return succeed(answer)
+            },
+          },
+        }),
   })
-  const asked: Parameters<RequestPreparation<unknown>['prepareOpening']>[0][] = []
-  const requests = hostService(w, 'requests') as {
-    prepareOpening: RequestPreparation<unknown>['prepareOpening']
-  }
-  requests.prepareOpening = async input => {
-    asked.push(input)
-    return succeed(answer)
-  }
   await w.createSession(`loop-live-opening-${String(worlds.length)}`)
   await w.accept('in-1', 'go')
   return { w, double, sent, asked }
@@ -207,6 +210,14 @@ describe('a live call that opens on the conversation (AG-65)', () => {
     )
     expect(formed).toEqual([])
     expect(sent).toEqual([])
+  })
+
+  it('fails the node and sends nothing where nothing reads the conversation it is for', async () => {
+    const { named, formed } = forming()
+    const { w, sent } = await ran(opening({ conversation: true }), named, null)
+    await w.until(() => w.endedRuns().length === 1, 30_000)
+    expect(await reply(w)).toContain('failed: nothing is assembled that reads the conversation')
+    expect([formed, sent]).toEqual([[], []])
   })
 
   it('fails the node and sends nothing when no live model can be chosen for a call that names none', async () => {

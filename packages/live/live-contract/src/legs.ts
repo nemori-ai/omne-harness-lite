@@ -2,7 +2,6 @@ import type {
   Answer,
   CallRef,
   LegRef,
-  LegInputFate,
   LegRefusal,
   LegView,
   LoginRef,
@@ -43,23 +42,19 @@ export type RecognizeInput = Readonly<{
 }>
 export type CallInput = Readonly<{ leg: LegRef; tenant: TenantId; call: CallRef }>
 
-/** Gives the session one input that carries the leg. `not-given`: what it reads before giving was not there now, and
- * nothing was given; the registry asks again while the leg is ready. After any other answer it does not ask again. */
-export type SessionInputPort = (
+/** Makes the front of a call: the thread that takes the offer of this leg and talks with the person. The same leg is
+ * the same front, so `again` (it is not there, or not known to be) is asked again while the leg is ready. */
+export type FrontPort = (
   input: Readonly<{ tenant: TenantId; session: SessionId; login: LoginRef; leg: LegRef }>,
 ) => Promise<
-  | Readonly<{ kind: 'accepted' }>
+  | Readonly<{ kind: 'opened' }>
   | Readonly<{ kind: 'refused'; reason: string }>
-  | Readonly<{ kind: 'not-given' }>
-  | Readonly<{ kind: 'unknown' }>
+  | Readonly<{ kind: 'again' }>
 >
 
-/** Where the input that handed this leg to its session is now; asked when a ready leg's period runs out. */
-export type LegInputFatePort = (
-  input: Readonly<{ tenant: TenantId; session: SessionId; login: LoginRef; leg: LegRef }>,
-) => Promise<LegInputFate>
-
 export interface LiveLegs {
+  /** Whether a call with this session is on its way or open here: only this process can go on with it. */
+  holds(tenant: TenantId, session: SessionId): boolean
   offer(input: OfferInput): Promise<OfferReply>
   recognize(input: RecognizeInput): Promise<LegReply | Unavailable>
   leave(input: Readonly<{ tenant: TenantId; leg: LegRef }>): Promise<LegReply | Unavailable>

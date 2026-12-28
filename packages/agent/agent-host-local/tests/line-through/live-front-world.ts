@@ -2,6 +2,7 @@ import { LIVE_LOOP } from '@omne-harness/agent'
 import type {
   LoopData,
   LoopExtensionDeclaration,
+  LoopLiveLine,
   LoopNamedCalls,
   LoopPointPosition,
   LoopRecordEntry,
@@ -9,23 +10,15 @@ import type {
 } from '@omne-harness/agent-contract'
 import { testAdoption, testEvidence, testModelRequest } from '@omne-harness/agent/testing'
 import type { LiveFrame } from '@omne-harness/model-contract'
-import { succeed } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
 import type { InputSourceDeclaration, InputSourceName } from '@omne-harness/session-contract'
 import { operationId, ordinaryInput } from '@omne-harness/session-contract/testing'
 import { LIVE_LIMITS, LIVE_NAMED, liveDouble } from './live-double.ts'
 import { appendedTo } from './loop-world.ts'
 import { loopsOf } from './test-loops.ts'
 import { intakeAccess, ok } from './world.ts'
-import {
-  hostService,
-  openW2World,
-  replyText,
-  type ToolStep,
-  type W2Options,
-  type W2World,
-} from './w2-world.ts'
+import { openW2World, replyText, type W2Options, type W2World } from './w2-world.ts'
 
-export const PREV = 'planner'
 const AT = '2026-12-07T00:00:00.000Z'
 
 // The official graph as it is shipped; the sources Session derives are named as this world's derived ones.
@@ -33,113 +26,59 @@ const RENAMED: Readonly<Record<string, string>> = {
   'session.live-call': 'test.live-call',
   'session.live-trace': 'test.live-trace',
 }
-const SPAWN = (
-  LIVE_LOOP.definition.graph as { nodes: Readonly<Record<string, { instruction?: string }>> }
-).nodes['spawn_loop']?.instruction
-/** What the front tells the session it spawns, as the shipped graph writes it. */
-export const BACK_INSTRUCTIONS = JSON.parse(SPAWN ?? '""') as string
-
 export function frontGraph(): LoopData {
   let text = JSON.stringify(LIVE_LOOP.definition.graph)
   for (const [from, to] of Object.entries(RENAMED)) text = text.replaceAll(from, to)
   return JSON.parse(text) as LoopData
 }
 
-// Live, Dispatch, Session and the domains of later slices declare these; this world declares stand-ins of the same
-// names. The member's words wake a run that asks for them and start none, so a test can queue them before a leg.
-const standIn = (name: string, wake: InputSourceDeclaration['wake']): InputSourceDeclaration => ({
-  name: name as InputSourceName,
-  label: `Stand-in of ${name}`,
-  accepts: { subject: 'member' },
-  wake,
-})
-const SOURCES: readonly InputSourceDeclaration[] = [
-  ...['live.leg', 'live.intake', 'dispatch.message', 'dispatch.report'].map(name =>
-    standIn(name, 'always'),
-  ),
-  standIn('session.member', 'as-requested'),
-]
-export const MEMBER = 'session.member'
+// Live declares these; this world declares stand-ins of the same names.
+const SOURCES: readonly InputSourceDeclaration[] = ['live.leg', 'live.intake', 'live.line'].map(
+  name => ({
+    name: name as InputSourceName,
+    label: `Stand-in of ${name}`,
+    accepts: { subject: 'member' },
+    wake: 'always',
+  }),
+)
 
-type Tree = Readonly<Record<string, unknown>>
-const string = (value: string | null) =>
-  value === null ? { kind: 'null' } : { kind: 'string', value }
-const loopsSaid = (data: Readonly<Record<string, string | null>>) => ({
-  kind: 'json',
-  contract: testAdoption('loops-change'),
-  schema: { id: 'loops.change', revision: '1', digest: 'sha256:change' },
-  value: {
-    kind: 'object',
-    entries: Object.entries(data).map(([key, value]) => ({ key, value: string(value) })),
-  },
-})
+type Give = Parameters<LoopLiveLine<unknown>['give']>[0]
+export type Given = Give['item']
 
-export type Staff = ReturnType<typeof staffDouble>
-// The outcome of a spawn whose first run answered as BACK_INSTRUCTIONS asks, as Agents dispatch reads it back.
-const READY = JSON.stringify({ state: 'reported', report: 'ready' })
-
-/** The tools Agents and Loops as the test holds them: what each call asked, in order, and what each answers. */
-export function staffDouble(
-  given: Readonly<{ spawns?: boolean; selects?: string; spawned?: Promise<unknown> }> = {},
-) {
-  const log: Tree[] = []
-  const gates = {
-    select: Promise.resolve() as Promise<unknown>,
-    message: Promise.resolve() as Promise<unknown>,
-  }
-  const sessions: string[] = []
-  const said = { atDispatch: -1 }
-  const tool = (index: number, request: { arguments: { effective: string } }): ToolStep => {
-    const args = JSON.parse(request.arguments.effective) as Tree
-    log.push(args)
-    const answer = (text: string) => [replyText(`staff-${index}`, text)]
-    switch (args['command']) {
-      case 'dispatch':
-        if (given.spawns === false)
-          return {
-            content: [],
-            refused: { kind: 'invalid', field: 'request.mode', reason: 'no-spawn-now' } as never,
-          }
-        return {
-          content: answer(given.spawned === undefined ? 'dispatched' : READY),
-          background: true,
-          hold: given.spawned ?? new Promise(() => {}),
-        }
-      case 'use':
-      case 'clear': {
-        const params = args['params'] as Tree
-        const loop = typeof params['name'] === 'string' ? params['name'] : null
-        const outcome = given.selects ?? (loop === null ? 'cleared' : 'selected')
-        return {
-          content: answer(outcome),
-          data: loopsSaid({ outcome, loop }) as never,
-          hold: gates.select,
-        }
-      }
-      case 'message':
-        return { content: answer('sent'), hold: gates.message }
-      default:
-        return { content: answer('done') }
-    }
-  }
+/** The side the call was opened for: takes each thing once by its name, and may be away or refuse. */
+export function lineDouble() {
+  const taken = new Map<string, Given>()
+  const asked: Given[] = []
+  const answers = { away: 0, refuses: false }
+  const nameOf = ({ item }: Give): string =>
+    item.kind === 'errand' ? `errand ${item.id}` : JSON.stringify(item.said)
   return {
-    spawns: given.spawns,
-    log,
-    gates,
-    said,
-    tool,
-    sessions,
-    of: (command: string) => log.filter(args => args['command'] === command),
-    params: (command: string) =>
-      log.filter(args => args['command'] === command).map(args => args['params']),
-    destinations: {
-      of: async ({ call }: { call: string }) => {
-        sessions.push(`s-${call}`)
-        return succeed({ dispatch: `dsp-${call}`, session: `s-${call}` })
-      },
+    asked,
+    answers,
+    calls: new Set<string>(),
+    all: () => [...taken.values()],
+    /** The words given on, as the frames say them. */
+    words: () =>
+      [...taken.values()].flatMap(item => {
+        const event = item.kind === 'heard' ? (item.said as Frame).event : undefined
+        return event?.text === undefined ? [] : [event.text]
+      }),
+    errands: () => [...taken.values()].flatMap(item => (item.kind === 'errand' ? [item] : [])),
+    async give(input: Give) {
+      asked.push(input.item)
+      this.calls.add(input.call)
+      if (answers.away > 0) {
+        answers.away -= 1
+        return fail({ kind: 'unavailable' as const, owner: 'line', diagnostic: 'away' })
+      }
+      if (answers.refuses) return succeed({ refused: 'archived' })
+      const name = nameOf(input)
+      if (!taken.has(name)) taken.set(name, input.item)
+      return succeed('taken' as const)
     },
   }
 }
+type Frame = Readonly<{ event?: Readonly<{ text?: string }> }>
 
 const OPENING: Opening = {
   kind: 'ready',
@@ -175,8 +114,6 @@ export type ExchangeJudgment = Readonly<{
 }>
 
 export type FrontOptions = Readonly<{
-  /** The loop the block says was selected before; `unreadable` when the block cannot be read. */
-  prev?: string | null | 'unreadable'
   /** The limit of one command, in tokens by the estimate. */
   command?: string
   /** The call does not open: the named call is refused before it is formed. */
@@ -185,7 +122,6 @@ export type FrontOptions = Readonly<{
   vetoed?: boolean
   /** Optional companion exchange judge for `judge_exchange`. */
   judge?: (fields: Readonly<Record<string, LoopData>>) => ExchangeJudgment
-  staff?: Staff
   double?: ReturnType<typeof liveDouble>
   root?: string
   /** Takes up the execution of the process before, on the same root. */
@@ -194,12 +130,10 @@ export type FrontOptions = Readonly<{
 
 export type Front = Awaited<ReturnType<typeof openFront>>
 
-/** A world whose session runs the official live loop; the selection block waits for `ready` before it answers. */
+/** A world whose session runs the official live loop. */
 export async function openFront(worlds: W2World[], name: string, given: FrontOptions = {}) {
   const double = given.double ?? liveDouble()
-  const staff = given.staff ?? staffDouble()
-  const ready = Promise.withResolvers<void>()
-  const prev = given.prev === undefined ? PREV : given.prev
+  const line = lineDouble()
   const decideRequest = testModelRequest()
   const liveCallIds = new Set<string>()
   const judgedCalls: Readonly<Record<string, LoopData>>[] = []
@@ -267,24 +201,10 @@ export async function openFront(worlds: W2World[], name: string, given: FrontOpt
     },
     wrapModelReceiver: double.wrapModelReceiver,
     liveCalls: double.liveCalls,
-    tool: staff.tool as never,
-    destinations: staff.destinations as never,
+    liveLine: line,
+    openings: { prepare: async () => succeed(OPENING) },
     sources: SOURCES,
     loops,
-    contextReads: {
-      read: async () => {
-        await ready.promise
-        return succeed(
-          prev === 'unreadable'
-            ? { kind: 'unavailable', reason: 'the selection is away' }
-            : {
-                kind: 'read',
-                values: { 'session.loop-selection': { current: 'tested', previous: prev } },
-                missing: [],
-              },
-        )
-      },
-    },
     ...(given.root === undefined ? {} : { root: given.root }),
     ...(given.next === true ? { deployedTenants: [intakeAccess.tenant] } : {}),
     ...(given.vetoed === true
@@ -317,11 +237,9 @@ export async function openFront(worlds: W2World[], name: string, given: FrontOpt
         }),
       }),
     )
-  const requests = hostService(w, 'requests') as { prepareOpening: unknown }
-  requests.prepareOpening = async () => succeed(OPENING)
   const landed = appendedTo(w)
   if (given.next !== true) await w.createSession(`live-front-${name}`)
-  return { w, double, staff, landed, judgedCalls, ready: () => ready.resolve() }
+  return { w, double, line, landed, judgedCalls }
 }
 
 /** An input of a source this world declares, with what its producer said of it. */
@@ -394,18 +312,9 @@ export const saysAsked = (landed: readonly LoopRecordEntry[]) =>
 // Session hands what it accepted to the execution a moment after the commit; a take before that does not see it.
 export const settle = () => new Promise(resolve => setTimeout(resolve, 1_000))
 
-/** Opens a call on a leg the member gave after typing `typed`: the call is open and the session spawned once. */
-export async function pickedUp(front: Front, typed?: string, said: LoopData = {}) {
-  const { w, double, staff } = front
-  if (typed !== undefined) await give(w, 'typed-1', MEMBER, typed)
+/** Opens a call on a leg. */
+export async function pickedUp(front: Front, said: LoopData = {}) {
+  const { w, double } = front
   await give(w, 'leg-1', 'live.leg', 'Call', said)
-  await settle()
-  front.ready()
-  await w.until(
-    () =>
-      double.calls().length === 1 &&
-      staff.of('dispatch').length === 1 &&
-      (staff.sessions.length === 1 || staff.spawns === false),
-    30_000,
-  )
+  await w.until(() => double.calls().length === 1, 30_000)
 }

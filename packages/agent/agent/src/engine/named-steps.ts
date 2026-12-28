@@ -19,6 +19,8 @@ import type { LoopDrive, Step } from './drive.ts'
 import { modelPosition } from './model-call.ts'
 import { gatedToolCall, loopAction } from './requests.ts'
 
+const NO_CONVERSATION = 'nothing is assembled that reads the conversation the call is for'
+
 type AskedNamed = Extract<LoopRecordEntry, { kind: 'asked' }> &
   Readonly<{ target: Extract<LoopIssueTarget, { kind: 'model' }> }>
 type Ready = Extract<Opening, { kind: 'ready' }>
@@ -139,24 +141,16 @@ export class NamedSteps<P, B extends ContentBlock> {
     const { route, profile, limits } = live.ok
     const inputs = read.inputBatch
     if (inputs === null) return { text: 'the conversation is read only after a take' }
-    const advance = this.host.authority
-    const conditions = await this.host.deps.conditions.read({
+    const { openings } = this.host.deps
+    if (openings === undefined) return { text: NO_CONVERSATION }
+    const opening = await openings.prepare({
       ...this.host.access,
-      advance,
-      previous: null,
-    })
-    if ('failure' in conditions) return conditions
-    const opening = await this.host.deps.requests.prepareOpening({
-      ...this.host.access,
-      advance,
+      advance: this.host.authority,
       action: target.action,
       position: modelPosition(this.host.execution, call),
-      history: read.history,
       inputs,
-      conditions: conditions.ok,
       recipient: { route, profile, limits },
       instructions: String(named.fields['instructions']),
-      definition: this.host.definition,
     })
     if ('failure' in opening) return opening
     return opening.ok.kind === 'ready'

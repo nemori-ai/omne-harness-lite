@@ -10,33 +10,26 @@ import {
 import { decide, openLeg, type LegDecision, type LegEffect, type LegOperation } from '../decide.ts'
 import type {
   CallInput,
+  FrontPort,
   HandshakeReply,
   LegChange,
   LiveLegs,
-  SessionInputPort,
   TakeReply,
   Unavailable,
 } from '../legs.ts'
-import {
-  viewOf,
-  type Leg,
-  type LegInputFate,
-  type LegRef,
-  type LoginRef,
-  type TenantId,
-} from '../values.ts'
+import { viewOf, type Leg, type LegRef, type LoginRef, type TenantId } from '../values.ts'
 
 /** A registry that answers by the contract, with no timers: the test says when a leg expires and when the whole of it is lost. */
 export type MemoryLegs = LiveLegs &
   Readonly<{
-    expire(leg: LegRef, fate?: LegInputFate): void
+    expire(leg: LegRef): void
     dispose(): void
     legs(): readonly Leg[]
   }>
 
 const UNAVAILABLE: Unavailable = { kind: 'unavailable' }
 
-export function createMemoryLegs(sessionInput: SessionInputPort): MemoryLegs {
+export function createMemoryLegs(front: FrontPort): MemoryLegs {
   let book: LegBook = EMPTY_BOOK
   let lost = false
   let minted = 0
@@ -56,8 +49,8 @@ export function createMemoryLegs(sessionInput: SessionInputPort): MemoryLegs {
         if (each.login === effect.login)
           each.tell({ kind: 'answer', leg: effect.leg, answer: effect.answer })
   }
-  const deliver = async ({ leg, login }: Extract<LegEffect, { effect: 'deliver-input' }>) => {
-    const reply = await sessionInput({ tenant: leg.tenant, session: leg.session, login, leg })
+  const open = async ({ leg, login }: Extract<LegEffect, { effect: 'open-front' }>) => {
+    const reply = await front({ tenant: leg.tenant, session: leg.session, login, leg })
     const now = book.legs.get(leg.leg)
     if (reply.kind === 'refused' && now !== undefined && !lost)
       await apply(decide(now, { op: 'session-refused', reason: reply.reason }))
@@ -67,7 +60,7 @@ export function createMemoryLegs(sessionInput: SessionInputPort): MemoryLegs {
     book = record(book, decision.legs)
     const deliveries: Promise<void>[] = []
     for (const effect of decision.effects)
-      if (effect.effect === 'deliver-input') deliveries.push(deliver(effect))
+      if (effect.effect === 'open-front') deliveries.push(open(effect))
       else tell(effect)
     await Promise.all(deliveries)
   }
@@ -143,9 +136,14 @@ export function createMemoryLegs(sessionInput: SessionInputPort): MemoryLegs {
     async closed(input) {
       return done(handshake(input, { op: 'call-closed', call: input.call, outcome: input.outcome }))
     },
-    expire(ref, fate = 'gone') {
+    holds: (tenant, session) =>
+      [...book.legs.values()].some(
+        ({ ref, phase }) =>
+          ref.tenant === tenant && ref.session === session && phase.state !== 'ended',
+      ),
+    expire(ref) {
       const leg = book.legs.get(ref.leg)
-      if (leg !== undefined) void apply(decide(leg, { op: 'expire', fate }))
+      if (leg !== undefined) void apply(decide(leg, { op: 'expire' }))
     },
     dispose() {
       for (const leg of book.legs.values()) void apply(decide(leg, { op: 'runtime-lost' }))

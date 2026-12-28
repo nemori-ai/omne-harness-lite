@@ -3,22 +3,19 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { LiveFrame } from '@omne-harness/model-contract'
 import {
   answer,
-  BACK_INSTRUCTIONS,
   delegation,
   endsAsked,
-  modelSaid,
   give,
-  MEMBER,
-  settle,
-  staffDouble,
+  modelSaid,
   openFront,
   pickedUp,
-  PREV,
   saysAsked,
+  settle,
   spoken,
   transcript,
   type Front,
 } from './live-front-world.ts'
+import { cancelRun } from './loop-world.ts'
 import type { W2World } from './w2-world.ts'
 
 const worlds: W2World[] = []
@@ -26,8 +23,7 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-const back = (front: Front) => front.staff.sessions[0] ?? 'no session'
-const said = (text: string, more: Readonly<Record<string, boolean>> = {}) => ({
+const entry = (text: string, more: Readonly<Record<string, boolean>> = {}) => ({
   source: 'screen',
   text,
   carry: 1,
@@ -35,22 +31,14 @@ const said = (text: string, more: Readonly<Record<string, boolean>> = {}) => ({
 })
 const ended = (front: Front) => front.w.until(() => front.w.endedRuns().length === 1, 30_000)
 const outcomes = (front: Front) => front.w.endedRuns().map(run => run.outcome)
-const outcomesTaken = (front: Front) =>
-  front.landed.flatMap(entry =>
-    entry.kind === 'fed' && entry.answer.kind === 'inline'
-      ? (
-          (entry.answer.value as { inputs?: { background?: { ended: string } }[] }).inputs ?? []
-        ).flatMap(input =>
-          input.background === undefined ? [] : [{ ended: input.background.ended }],
-        )
-      : [],
-  )
-const fromBack = (front: Front, text: string) => ({
-  from: back(front),
-  agent: 'coding',
-  relation: 'child',
-  text,
-})
+const phase = (front: Front) => front.double.calls()[0]?.phase
+const errand = async (front: Front, seq: number, id: string, count: number) => {
+  await front.double.frames(0, [delegation(seq, id)])
+  await front.w.until(() => front.line.errands().length === count, 30_000)
+}
+/** What the session of the call says, as Live gives it to the front. */
+const says = (front: Front, name: string, text: string, speak: boolean, settles: string[] = []) =>
+  give(front.w, name, 'live.line', text, { speak, settles })
 
 describe('the official loop live, the front of a call (C205)', () => {
   it('CallOnlyUnderLive: the call it opened has ended when its round ends', async () => {
@@ -69,235 +57,93 @@ describe('the official loop live, the front of a call (C205)', () => {
     expect(opened).toHaveLength(1)
   })
 
-  it('answers the open call with the limit of one command its profile gives', async () => {
-    const front = await openFront(worlds, 'limits', { command: '64' })
+  it('HeardOnce, HeardInOrder, WordsBeforeErrand (LV-15, LV-16): gives on each word as it comes, then the work, then how the call ended', async () => {
+    const front = await openFront(worlds, 'heard')
     await pickedUp(front)
-    const opened = front.landed.flatMap(entry =>
-      entry.kind === 'asked' && entry.target.kind === 'model' && entry.target.named === 'live'
-        ? [entry.call]
-        : [],
-    )[0]
-    const fed = front.landed.find(
-      entry => entry.kind === 'fed' && entry.call === opened && entry.answer.kind === 'inline',
-    )
-    expect(fed).toEqual({
-      kind: 'fed',
-      call: opened,
-      answer: {
-        kind: 'inline',
-        value: { ok: true, call: front.double.calls()[0]?.reference, limits: { command: 64 } },
-      },
+    await front.double.frames(0, [
+      transcript(1, 'nice weather'),
+      modelSaid(2, 'It is.'),
+      answer(3, 'closes', 'caller', 0.01),
+      transcript(4, 'now read note.txt', 700, 900),
+      delegation(5, 'd1'),
+    ])
+    await front.w.until(() => front.line.errands().length === 1, 30_000)
+    await front.double.frames(0, [transcript(6, 'the second one', 1000, 1200)])
+    await front.w.until(() => front.line.words().length === 4, 30_000)
+    front.double.close(0)
+    await ended(front)
+    const call = front.double.calls()[0]!
+    const heard = front.line.all()
+    expect(front.line.words()).toEqual([
+      'nice weather',
+      'It is.',
+      'now read note.txt',
+      'the second one',
+    ])
+    expect(heard.findIndex(item => item.kind === 'errand')).toBe(3)
+    expect(heard.at(-1)).toMatchObject({
+      kind: 'heard',
+      said: { call: call.reference, ended: {} },
     })
-  })
-
-  it('TypedNeverDropped: what the member typed before the leg goes to the session spawned once the call opened', async () => {
-    const front = await openFront(worlds, 'typed-first')
-    await pickedUp(front, 'book a table for two')
-    await front.w.until(() => spoken(front).length === 1, 30_000)
-    expect(front.staff.log.map(args => args['command'])).toEqual(['dispatch', 'message'])
-    expect(front.staff.params('message')).toEqual([
-      { to: back(front), text: 'book a table for two' },
+    expect(front.line.errands()).toEqual([
+      { kind: 'errand', id: 'd1', text: null, media: [], seq: 5 },
     ])
-    expect(spoken(front)).toEqual([{ use: 'context', about: null, text: 'book a table for two' }])
+    expect([...front.line.calls]).toEqual([call.reference])
+    const wakes = heard.map(item => (item.kind === 'heard' ? item.wake : null))
+    expect(wakes).toEqual([false, false, false, null, true, true])
   })
 
-  it('TypedNeverDropped: when no call opens, the round fails with why and selects its loop back', async () => {
-    const front = await openFront(worlds, 'typed-unopened', { refuses: true })
-    await give(front.w, 'typed-1', MEMBER, 'book a table')
-    await give(front.w, 'leg-1', 'live.leg', 'Call', {})
-    await settle()
-    front.ready()
-    await ended(front)
-    expect(outcomes(front)).toEqual(['failed'])
-    expect(front.staff.log).toEqual([{ command: 'use', params: { name: PREV } }])
-    expect(JSON.stringify(await front.w.runEnd(front.w.endedRuns()[0]!.run))).toContain(
-      'The call did not open: no upstream answered',
-    )
-  })
-
-  it('BackForked and BackConfig: it spawns once the call opened, before anything else, on the loop selected before, naming no definition, model or effort', async () => {
-    const front = await openFront(worlds, 'spawned')
-    await pickedUp(front, 'what is on today')
-    expect(front.staff.log[0]).toEqual({
-      command: 'dispatch',
-      intent: 'spawn an agent',
-      params: { mode: 'spawn', instruction: BACK_INSTRUCTIONS, loop: PREV },
-    })
-    expect(front.double.calls()).toHaveLength(1)
-  })
-
-  it('BackConfig: with nothing selected before, it spawns without a loop', async () => {
-    const front = await openFront(worlds, 'spawned-plain', { prev: null })
+  it('NothingSkipped (LV-15): while the side of the call is away it stays at the one thing, and goes on from there', async () => {
+    const front = await openFront(worlds, 'line-away')
     await pickedUp(front)
-    expect(front.staff.params('dispatch')).toEqual([
-      { mode: 'spawn', instruction: BACK_INSTRUCTIONS },
-    ])
+    front.line.answers.away = 3
+    await front.double.frames(0, [transcript(1, 'one'), delegation(2, 'd1')])
+    await front.w.until(() => front.line.errands().length === 1, 30_000)
+    expect(front.line.words()).toEqual(['one'])
+    const asked = front.line.asked.map(item => item.kind)
+    expect(asked).toEqual(['heard', 'heard', 'heard', 'heard', 'errand'])
   })
 
-  it('OneBack: three errands in one call go to the one session it spawned', async () => {
-    const front = await openFront(worlds, 'one-back')
-    const { double, staff } = front
+  it('a side that takes nothing any more does not hold the call: it still ends', async () => {
+    const front = await openFront(worlds, 'line-refuses')
     await pickedUp(front)
-    for (const [seq, id] of [
-      [1, 'd1'],
-      [2, 'd2'],
-      [3, 'd3'],
-    ] as const) {
-      await double.frames(0, [delegation(seq, id)])
-      await front.w.until(() => staff.of('message').length === seq, 30_000)
-    }
-    expect(staff.of('dispatch')).toHaveLength(1)
-    expect(staff.params('message')).toEqual(
-      ['d1', 'd2', 'd3'].map(id => ({ to: back(front), text: id, id: `live-${id}` })),
-    )
-  })
-
-  it('the spawn ending with its first run answered ready is taken by the front, said into no call and spawns no other', async () => {
-    const spawned = Promise.withResolvers<void>()
-    const front = await openFront(worlds, 'back-ready', {
-      staff: staffDouble({ spawned: spawned.promise }),
-    })
-    await pickedUp(front)
-    spawned.resolve()
-    await settle()
-    await front.double.frames(0, [delegation(1, 'd1')])
-    await front.w.until(() => outcomesTaken(front).length === 1, 30_000)
-    await front.w.until(() => front.staff.of('message').length === 1, 30_000)
+    front.line.answers.refuses = true
+    await front.double.frames(0, [transcript(1, 'one'), delegation(2, 'd1')])
     front.double.close(0)
     await ended(front)
-    expect(outcomesTaken(front)).toEqual([{ ended: 'completed' }])
-    expect(saysAsked(front.landed)).toEqual([])
-    expect(front.staff.of('dispatch')).toHaveLength(1)
-    expect(front.staff.params('message')).toEqual([{ to: back(front), text: 'd1', id: 'live-d1' }])
     expect(outcomes(front)).toEqual(['completed'])
+    expect(front.line.all()).toEqual([])
   })
 
-  it('BackKept and SelectionSettles: hanging up withdraws nothing; it selects the loop before back once and ends', async () => {
-    const front = await openFront(worlds, 'kept')
+  it('cancelled while the side of the call is away, it ends once the call has', async () => {
+    const front = await openFront(worlds, 'line-away-cancel')
     await pickedUp(front)
-    await front.double.frames(0, [delegation(1, 'd1')])
-    await front.w.until(() => front.staff.of('message').length === 1, 30_000)
+    front.line.answers.away = Number.POSITIVE_INFINITY
+    await front.double.frames(0, [transcript(1, 'one')])
+    await front.w.until(() => front.line.asked.length > 0, 30_000)
+    await cancelRun(front.w, 'cancel-away')
+    await front.w.until(() => front.double.calls()[0]?.cancelled === true, 30_000)
     front.double.close(0)
     await ended(front)
-    expect(front.staff.of('withdraw')).toEqual([])
-    expect(front.staff.of('use')).toEqual([{ command: 'use', params: { name: PREV } }])
-    expect(outcomes(front)).toEqual(['completed'])
+    expect(outcomes(front)).toEqual(['cancelled'])
   })
 
-  it('HandedOnce: an errand goes with an identity its number gives, with the words said since; later words go without it', async () => {
-    const front = await openFront(worlds, 'handed-once')
-    const { double, staff } = front
+  it('says an answer as the answer to the work the call handed over, and lets the call know the rest', async () => {
+    const front = await openFront(worlds, 'answers')
     await pickedUp(front)
-    await double.frames(0, [transcript(1, 'find a train to Bergen'), delegation(2, 'd1')])
-    await front.w.until(() => staff.of('message').length === 1, 30_000)
-    await double.frames(0, [transcript(3, 'in the morning')])
-    await settle()
-    await give(front.w, 'nudge-1', 'live.intake', '', said(''))
-    await front.w.until(() => staff.of('message').length === 2, 30_000)
-    expect(staff.params('message')).toEqual([
-      { to: back(front), text: 'd1\nfind a train to Bergen', id: 'live-d1' },
-      { to: back(front), text: 'd1\nin the morning' },
-    ])
-  })
-
-  it('SaidOnlyWhileOpen: what the session says after the call ended is not said into any call', async () => {
-    const front = await openFront(worlds, 'said-after')
-    await pickedUp(front)
-    const restored = Promise.withResolvers<void>()
-    front.staff.gates.select = restored.promise
-    front.double.close(0)
-    await front.w.until(() => front.staff.of('use').length === 1, 30_000)
-    await give(
-      front.w,
-      'back-1',
-      'dispatch.message',
-      'late',
-      fromBack(front, 'speak d1\nthe train leaves at nine'),
-    )
-    restored.resolve()
-    await ended(front)
-    expect(saysAsked(front.landed)).toEqual([])
-    expect(outcomes(front)).toEqual(['completed'])
-  })
-
-  it('IntakeOnlyInCall: an entry of an input source after the call ended is not said into any call', async () => {
-    const front = await openFront(worlds, 'intake-after')
-    await pickedUp(front)
-    const restored = Promise.withResolvers<void>()
-    front.staff.gates.select = restored.promise
-    front.double.close(0)
-    await front.w.until(() => front.staff.of('use').length === 1, 30_000)
-    await give(front.w, 'intake-1', 'live.intake', 'The screen shows a map.')
-    restored.resolve()
-    await ended(front)
-    expect(saysAsked(front.landed)).toEqual([])
-    expect(outcomes(front)).toEqual(['completed'])
-  })
-
-  it('AG-67: the words of an entry go to the call and no message to the session; the next delegation carries them', async () => {
-    const front = await openFront(worlds, 'intake-kept')
-    await pickedUp(front)
-    const text = 'The screen shows a map.'
-    await give(front.w, 'intake-1', 'live.intake', text, said(text))
-    await front.w.until(() => spoken(front).length === 1, 30_000)
-    await front.double.frames(0, [delegation(1, 'd1')])
-    await front.w.until(() => front.staff.of('message').length === 1, 30_000)
-    expect(spoken(front)).toEqual([{ use: 'context', about: null, text }])
-    expect(front.staff.params('message')).toEqual([
-      { to: back(front), text: `d1\n${text}`, id: 'live-d1' },
-    ])
-  })
-
-  it('AG-67: an entry that wakes goes to the session at once, with the entry kept before it', async () => {
-    const front = await openFront(worlds, 'intake-wake')
-    await pickedUp(front)
-    await give(front.w, 'intake-1', 'live.intake', 'A map.', said('A map.'))
-    await front.w.until(() => spoken(front).length === 1, 30_000)
-    await give(
-      front.w,
-      'intake-2',
-      'live.intake',
-      'It is done.',
-      said('It is done.', { wake: true }),
-    )
-    await front.w.until(() => front.staff.of('message').length === 1, 30_000)
-    expect(spoken(front).map(one => one.text)).toEqual(['A map.', 'It is done.'])
-    expect(front.staff.params('message')).toEqual([
-      { to: back(front), text: 'It is done.\nA map.' },
-    ])
-  })
-})
-
-describe('the official loop live: what the session spawned says, and the rounds with no call to open (C205)', () => {
-  it('says each use as the session marked it, and cuts a long speak into pieces within the limit', async () => {
-    const front = await openFront(worlds, 'uses', { command: '5' })
-    await pickedUp(front)
-    await front.double.frames(0, [delegation(1, 'd1')])
-    await front.w.until(() => front.staff.of('message').length === 1, 30_000)
-    await give(
-      front.w,
-      'back-1',
-      'dispatch.message',
-      'progress',
-      fromBack(front, 'context d1\nlooking'),
-    )
-    await give(front.w, 'back-2', 'dispatch.message', 'fix', fromBack(front, 'directive d1\nstop'))
-    await give(front.w, 'back-3', 'dispatch.message', 'plain', fromBack(front, 'no mark here'))
-    await give(
-      front.w,
-      'back-4',
-      'dispatch.message',
-      'result',
-      fromBack(front, 'speak d1\nIt is booked. Seat four.'),
-    )
-    await front.w.until(() => spoken(front).length === 5, 30_000)
+    await errand(front, 1, 'd1', 1)
+    await says(front, 'doing', 'Looking at the file.', false)
+    await says(front, 'answer', 'It has three lines.', true, ['d1'])
+    await says(front, 'more', 'And one is empty.', true)
+    await front.w.until(() => spoken(front).length === 3, 30_000)
     expect(spoken(front)).toEqual([
-      { use: 'context', about: 'd1', text: 'looking' },
-      { use: 'directive', about: 'd1', text: 'stop' },
-      { use: 'context', about: null, text: 'no mark here' },
-      { use: 'speak', about: 'd1', text: 'It is booked.' },
-      { use: 'speak', about: 'd1', text: 'Seat four.' },
+      { use: 'context', about: null, text: 'Looking at the file.' },
+      { use: 'speak', about: 'd1', text: 'It has three lines.' },
+      { use: 'speak', about: null, text: 'And one is empty.' },
     ])
+    await front.double.frames(0, [transcript(2, 'thanks', 1000, 1100)])
+    await front.w.until(() => front.line.words().length === 1, 30_000)
+    expect(front.line.all().at(-1)).toMatchObject({ kind: 'heard', wake: false })
   })
 
   it('does not say again what the call refused', async () => {
@@ -305,114 +151,95 @@ describe('the official loop live: what the session spawned says, and the rounds 
     await pickedUp(front)
     const held = front.double.calls()[0]!
     held.phase = 'closing'
-    await give(front.w, 'back-1', 'dispatch.message', 'result', fromBack(front, 'speak d1\nbooked'))
-    await front.w.until(() => saysAsked(front.landed).length === 1, 30_000)
-    await give(front.w, 'typed-2', MEMBER, 'and one more')
+    await says(front, 'one', 'booked', true)
+    await says(front, 'two', 'and one more', false)
     await front.w.until(() => saysAsked(front.landed).length === 2, 30_000)
     expect(saysAsked(front.landed)).toEqual([
-      { call: held.reference, use: 'speak', about: 'd1', content: 'booked' },
+      { call: held.reference, use: 'speak', about: null, content: 'booked' },
       { call: held.reference, use: 'context', about: null, content: 'and one more' },
     ])
     expect(spoken(front)).toEqual([])
   })
 
-  it('hands what the member typed after the call ended and before the round ends to the session of that call', async () => {
-    const front = await openFront(worlds, 'typed-after')
+  it('SaidOnlyWhileOpen and IntakeOnlyInCall (LV-9, LV-17): what comes after the call ended is said into no call', async () => {
+    const front = await openFront(worlds, 'said-after')
     await pickedUp(front)
-    const restored = Promise.withResolvers<void>()
-    front.staff.gates.select = restored.promise
+    front.line.answers.away = 2
     front.double.close(0)
-    await front.w.until(() => front.staff.of('use').length === 1, 30_000)
-    await give(front.w, 'typed-2', MEMBER, 'and the hotel too')
-    await settle()
-    restored.resolve()
+    await front.w.until(() => front.line.asked.length > 0, 30_000)
+    await says(front, 'late', 'the train leaves at nine', true)
+    await give(front.w, 'intake-1', 'live.intake', 'A map.', entry('A map.'))
     await ended(front)
-    expect(front.staff.params('message')).toEqual([{ to: back(front), text: 'and the hotel too' }])
     expect(saysAsked(front.landed)).toEqual([])
     expect(outcomes(front)).toEqual(['completed'])
   })
 
-  it('tells the call nothing can be done when no session could be spawned, and again at each errand; it spawns no other', async () => {
-    const front = await openFront(worlds, 'no-spawn', { staff: staffDouble({ spawns: false }) })
+  it('AG-67: the words of an entry go to the call and no work goes out; the next delegation carries them', async () => {
+    const front = await openFront(worlds, 'intake-kept')
     await pickedUp(front)
+    const text = 'The screen shows a map.'
+    await give(front.w, 'intake-1', 'live.intake', text, entry(text))
     await front.w.until(() => spoken(front).length === 1, 30_000)
-    await front.double.frames(0, [delegation(1, 'd1')])
-    await front.w.until(() => spoken(front).length === 2, 30_000)
-    const line = 'Nothing can be done for the person during this call; say so when asked.'
-    expect(spoken(front)).toEqual([
-      { use: 'directive', about: null, text: line },
-      { use: 'directive', about: 'd1', text: line },
-    ])
-    expect(front.staff.of('dispatch')).toHaveLength(1)
-    expect(front.staff.of('message')).toEqual([])
+    expect(front.line.errands()).toEqual([])
+    await errand(front, 1, 'd1', 1)
+    expect(spoken(front)).toEqual([{ use: 'context', about: null, text }])
+    expect(front.line.errands()).toEqual([{ kind: 'errand', id: 'd1', text, media: [], seq: 1 }])
   })
 
-  it('SelectionSettles: with no leg to open it selects the loop before back and ends with a line saying why', async () => {
+  it('AG-67: an entry that wakes goes out at once, with the entry kept before it', async () => {
+    const front = await openFront(worlds, 'intake-wake')
+    await pickedUp(front)
+    await give(front.w, 'intake-1', 'live.intake', 'A map.', entry('A map.'))
+    await front.w.until(() => spoken(front).length === 1, 30_000)
+    const urges = entry('It is done.', { wake: true })
+    await give(front.w, 'intake-2', 'live.intake', 'It is done.', urges)
+    await front.w.until(() => front.line.errands().length === 1, 30_000)
+    expect(spoken(front).map(one => one.text)).toEqual(['A map.', 'It is done.'])
+    expect(front.line.errands()).toEqual([
+      { kind: 'errand', id: 'shown0', text: 'It is done.\nA map.', media: [], seq: null },
+    ])
+  })
+})
+
+describe('the official loop live: the rounds with no call to open (C205)', () => {
+  it('with no leg to open it ends with a line saying why', async () => {
     const front = await openFront(worlds, 'no-leg')
-    await give(front.w, 'back-1', 'dispatch.message', 'late', {
-      from: 's-x',
-      text: 'speak d1\nlate',
-    })
-    front.ready()
+    await says(front, 'one', 'hello', true)
     await ended(front)
     expect(outcomes(front)).toEqual(['completed'])
-    expect(front.staff.log).toEqual([{ command: 'use', params: { name: PREV } }])
+    expect(front.double.calls()).toEqual([])
     expect(JSON.stringify(await front.w.modelView())).toContain('No call came to open.')
   })
 
-  it("SelectionSettles: with no leg and the member's words, it selects back and fails so the words go back", async () => {
-    const front = await openFront(worlds, 'no-leg-typed')
-    await give(front.w, 'typed-1', MEMBER, 'hello')
-    await give(front.w, 'back-1', 'dispatch.message', 'late', { from: 's-x', text: 'late' })
-    await settle()
-    front.ready()
-    await ended(front)
-    expect(outcomes(front)).toEqual(['failed'])
-    expect(front.staff.log).toEqual([{ command: 'use', params: { name: PREV } }])
-  })
-
-  it('SelectionSettles: a call refused at the point before it opens selects back too, saying why', async () => {
-    const front = await openFront(worlds, 'vetoed', { vetoed: true })
+  it.each([
+    ['does not open', { refuses: true }, 'The call did not open: no upstream answered'],
+    [
+      'is refused at the point before it opens',
+      { vetoed: true },
+      'refused before it opened: not now',
+    ],
+  ] as const)('a call that %s ends the round, saying why', async (_case, options, why) => {
+    const front = await openFront(worlds, `not-opened-${why.length}`, options)
     await give(front.w, 'leg-1', 'live.leg', 'Call', {})
-    await settle()
-    front.ready()
     await ended(front)
+    expect(outcomes(front)).toEqual(['completed'])
     expect(front.double.calls()).toEqual([])
-    expect(front.staff.log).toEqual([{ command: 'use', params: { name: PREV } }])
-    expect(JSON.stringify(await front.w.modelView())).toContain(
-      'The call was refused before it opened: not now',
-    )
-  })
-
-  it('SelectionSettles: when the selection before cannot be read it clears the selection, opens nothing and says so', async () => {
-    const front = await openFront(worlds, 'unreadable', { prev: 'unreadable' })
-    await give(front.w, 'leg-1', 'live.leg', 'Call', {})
-    await settle()
-    front.ready()
-    await ended(front)
-    expect(front.double.calls()).toEqual([])
-    expect(front.staff.log).toEqual([{ command: 'clear', params: {} }])
-    expect(JSON.stringify(await front.w.modelView())).toContain('cannot be read')
+    expect(front.line.all()).toEqual([])
+    expect(JSON.stringify(await front.w.modelView())).toContain(why)
   })
 })
 
 const BYE = [transcript(1, 'okay, bye.'), answer(2, 'closes', 'caller')]
 const LET_GO = [modelSaid(3, 'Bye, take care.'), answer(4, 'lets_go', 'model')]
-const errand = async (front: Front, seq: number, id: string, count: number) => {
-  await front.double.frames(0, [delegation(seq, id)])
-  await front.w.until(() => front.staff.of('message').length === count, 30_000)
-}
-const phase = (front: Front) => front.double.calls()[0]?.phase
 const renumbered = (frames: readonly LiveFrame[]) =>
   frames.map((frame, at) => ({ ...frame, seq: at + 1 }) as LiveFrame)
 
 describe('the official loop live: the person says goodbye (C503)', () => {
-  it('asks the call to end once the model lets the person go after the person closed, not on a sentence that goes on, and selects back when it has ended; the session spawned is told nothing', async () => {
+  it('asks the call to end once the model lets the person go after the person closed, not on a sentence that goes on, and ends when it has ended; every word went to the side of the call, and no work', async () => {
     const front = await openFront(worlds, 'goodbye')
     await pickedUp(front)
     await front.double.frames(0, [transcript(1, 'read note.txt'), delegation(2, 'd1')])
-    await front.w.until(() => front.staff.of('message').length === 1, 30_000)
-    const told = [...front.staff.log]
+    await front.w.until(() => front.line.errands().length === 1, 30_000)
     await front.double.frames(0, [
       transcript(3, 'okay, bye.', 1000, 1300),
       answer(4, 'closes', 'caller', 0.97, [1000, 1300]),
@@ -435,8 +262,14 @@ describe('the official loop live: the person says goodbye (C503)', () => {
     front.double.close(0)
     await ended(front)
     expect(endsAsked(front.landed)).toBe(1)
-    expect(front.staff.of('use')).toEqual([{ command: 'use', params: { name: PREV } }])
-    expect(front.staff.log).toEqual([...told, { command: 'use', params: { name: PREV } }])
+    expect(front.line.errands().map(one => one.id)).toEqual(['d1'])
+    expect(front.line.words()).toEqual([
+      'read note.txt',
+      'okay, bye.',
+      'Sure.',
+      'Bye, take care.',
+      'Bye!',
+    ])
     expect(outcomes(front)).toEqual(['completed'])
   })
 
@@ -494,7 +327,7 @@ describe('the official loop live: the person says goodbye (C503)', () => {
     await front.double.frames(0, frames)
     await front.w.until(() => endsAsked(front.landed) === 1, 30_000)
     expect(phase(front)).toBe('closing')
-    expect(front.staff.of('message')).toEqual([])
+    expect(front.line.errands()).toEqual([])
   })
 
   it.each([
@@ -565,13 +398,11 @@ describe('the official loop live: the person says goodbye (C503)', () => {
       delegation(3, 'd1'),
       ...LET_GO.map((f, at) => ({ ...f, seq: at + 4 })),
     ])
-    await front.w.until(() => front.staff.of('message').length === 1, 30_000)
+    await front.w.until(() => front.line.errands().length === 1, 30_000)
     await settle()
     expect(endsAsked(front.landed)).toBe(0)
     expect(phase(front)).toBe('open')
-    expect(front.staff.params('message')).toEqual([
-      { to: back(front), text: 'd1\nokay, bye.', id: 'live-d1' },
-    ])
+    expect(front.line.words()).toEqual(['okay, bye.', 'Bye, take care.'])
   })
 
   it('does not end the call when a delegation came after the let-go of the model and before the answer of the person', async () => {
@@ -584,7 +415,7 @@ describe('the official loop live: the person says goodbye (C503)', () => {
       delegation(4, 'd1'),
       answer(5, 'closes', 'caller', 1, [0, 300]),
     ])
-    await front.w.until(() => front.staff.of('message').length === 1, 30_000)
+    await front.w.until(() => front.line.errands().length === 1, 30_000)
     await settle()
     expect(endsAsked(front.landed)).toBe(0)
     expect(phase(front)).toBe('open')
@@ -631,9 +462,6 @@ describe('the official loop live: the person says goodbye (C503)', () => {
     expect(endsAsked(vetoFront.landed)).toBe(0)
     expect(phase(vetoFront)).toBe('open')
     await errand(vetoFront, 6, 'd1', 1)
-    expect(vetoFront.staff.params('message')).toEqual([
-      { to: back(vetoFront), text: 'd1\n那就古镇吧就这样', id: 'live-d1' },
-    ])
 
     const ratifyFront = await openFront(worlds, 'judge-ratify', {
       judge: () => ({

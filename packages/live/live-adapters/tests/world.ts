@@ -6,7 +6,15 @@ import {
   type TenantId,
 } from '@omne-harness/legal-identity'
 import { LegRegistry, type LegTimers } from '@omne-harness/live'
-import type { LegChange, LegRef, OfferInput, SessionInputPort } from '@omne-harness/live-contract'
+import type { LegChange, LegRef, OfferInput, FrontPort } from '@omne-harness/live-contract'
+import {
+  createWorkPort,
+  type RoutedInput,
+  type SessionFailure,
+  type SessionId,
+  type SessionOperationId,
+  type WorkPort,
+} from '@omne-harness/session-contract'
 
 function id<T>(
   codec: { parse(text: string): { ok: true; value: T } | { ok: false } },
@@ -47,7 +55,7 @@ export function manualTimers(): LegTimers & Readonly<{ advance(ms: number): void
   }
 }
 
-export const ACCEPTED: SessionInputPort = async () => ({ kind: 'accepted' })
+export const OPENED: FrontPort = async () => ({ kind: 'opened' })
 
 export const asked = (input: Partial<OfferInput> = {}): OfferInput => ({
   tenant: textOf(T1),
@@ -58,8 +66,8 @@ export const asked = (input: Partial<OfferInput> = {}): OfferInput => ({
   ...input,
 })
 
-export function registry(sessionInput: SessionInputPort = ACCEPTED): LegRegistry {
-  return new LegRegistry({ sessionInput, timers: manualTimers() })
+export function registry(front: FrontPort = OPENED): LegRegistry {
+  return new LegRegistry({ front, timers: manualTimers() })
 }
 
 export async function open(legs: LegRegistry, input: OfferInput = asked()): Promise<LegRef> {
@@ -77,4 +85,31 @@ export function watch(legs: LegRegistry, leg: LegRef, login: string): LegChange[
 export async function stateOf(legs: LegRegistry, input: OfferInput = asked()) {
   const reply = await legs.recognize(input)
   return reply.kind === 'leg' ? reply.view : reply
+}
+
+type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
+export type Accepted = Readonly<{
+  tenant: TenantId
+  session: SessionId
+  operation: SessionOperationId
+  value: Ordinary
+}>
+
+/** The sending half of Session's work port over an intake that answers as told, and what that intake was asked. */
+export function sending(answer: (input: Accepted) => SessionFailure | undefined = () => undefined) {
+  const accepted: Accepted[] = []
+  const away = async () => ({ failure: { kind: 'denied', action: 'none' } }) as const
+  const port = createWorkPort({
+    callOf: () => null,
+    read: async () => 'none',
+    fate: away,
+    cancelRun: away,
+    async accept(input) {
+      accepted.push(input)
+      const failure = answer(input)
+      return failure === undefined ? { ok: null } : { failure }
+    },
+  })
+  const send: WorkPort['send'] = input => port.send(input)
+  return { send, accepted }
 }

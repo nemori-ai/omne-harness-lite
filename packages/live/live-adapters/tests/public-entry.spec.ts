@@ -1,51 +1,59 @@
 import { expect, it } from 'vitest'
-import { LIVE_LEG_SOURCE, liveIntakeSources } from '../src/index.ts'
+import { liveSources } from '../src/index.ts'
 
 const rootEntry = await import('@omne-harness/live-adapters')
 
-it('the root entry exports the handshake, the input of a leg, the entries of the input sources and their sources', () => {
-  const root = rootEntry as Record<string, unknown>
-  expect(Object.keys(root).sort()).toEqual([
+it('the root entry exports the handshake, the front of a call, what the two sides say to each other and the sources of it', () => {
+  expect(Object.keys(rootEntry as Record<string, unknown>).sort()).toEqual([
+    'CALL_NOTE',
+    'CALL_PURPOSE',
     'LEG_INPUT_TEXT',
+    'LINE_AGAIN_MS',
+    'LINE_KINDS',
+    'LINE_START',
+    'LIVE_CALL_BLOCK',
+    'LIVE_ERRAND',
+    'LIVE_HEARD',
     'LIVE_INTAKE',
     'LIVE_INTAKE_NOTE',
-    'LIVE_LEG_SOURCE',
+    'LIVE_LEG',
+    'LIVE_LINE',
     'LIVE_LOOP',
+    'LineFollower',
     'NO_LIVE_MODEL',
+    'createFrontPort',
     'createIntakeSessionPort',
     'createLegHandshake',
-    'createLegInputFate',
-    'createLegSessionInput',
+    'createLiveLine',
+    'errandText',
+    'frontOf',
     'legHandshake',
     'legOfHandshake',
-    'liveIntakeSources',
-    'loginEntryEvidence',
+    'lineAfter',
+    'liveCallBlock',
+    'liveSources',
     'stoppedText',
   ])
 })
 
-it('declares live.leg as the member in person, always waking', () => {
-  expect(LIVE_LEG_SOURCE).toEqual({
-    name: 'live.leg',
-    label: 'Call',
-    accepts: { subject: 'member' },
-    wake: 'always',
-  })
-})
-
-it('declares live.intake as the system component of Live, screened and waking, and its notes as never waking', () => {
-  expect(liveIntakeSources('live')).toEqual([
-    {
-      name: 'live.intake',
-      label: 'Call input source',
-      accepts: { subject: 'system', component: 'live', screened: true },
-      wake: 'always',
-    },
-    {
-      name: 'live.intake-note',
-      label: 'Call input source stopped',
-      accepts: { subject: 'system', component: 'live', screened: false },
-      wake: 'never',
-    },
+it('every source of Live is sent by its component alone; what is said rides unless it is to wake, and only what may name originals is screened', () => {
+  const sources = liveSources('live')
+  expect(sources.map(({ name, wake, rides }) => [name, wake, rides ?? false])).toEqual([
+    ['live.leg', 'always', false],
+    ['live.heard', 'as-requested', true],
+    ['live.errand', 'always', false],
+    ['live.line', 'always', false],
+    ['live.intake', 'always', false],
+    ['live.intake-note', 'never', false],
   ])
+  expect(sources.map(({ name, accepts }) => [name, accepts])).toEqual(
+    sources.map(({ name }) => [
+      name,
+      {
+        subject: 'system',
+        component: 'live',
+        screened: ['live.errand', 'live.intake'].includes(name),
+      },
+    ]),
+  )
 })

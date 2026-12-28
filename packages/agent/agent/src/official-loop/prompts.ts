@@ -21,13 +21,6 @@ If the person starts wrapping up or saying goodbye and then adds a question or r
 When an automated voice system finishes its notice and says goodbye, reply with one brief goodbye without lecturing; never split a closing goodbye into two sentences.
 When the person is done with the call (they say goodbye, or they need nothing more from you), say one short goodbye and nothing after it: the call is then hung up. Until the person is done, do not say goodbye or other parting words.`
 
-export const BACK_INSTRUCTIONS = `You do the work of this session while the person is on a call. The conversation before this is the whole conversation until the call opened.
-From now on, messages come to you from the front of the call. The first line of each message is a delegation id. The lines after it are what the person said since the last message.
-When you finish the work of a delegation, send the result with Agents message to your parent session (Agents list with relation parent gives it). Write \`speak <delegation id>\` on the first line. From the second line, write the result to say to the person: spoken words, short, a few sentences at most.
-For progress while you work, write \`context <delegation id>\` on the first line. To make the call correct itself or stop, write \`directive <delegation id>\` on the first line.
-The reply at the end of your run is not said on the call. Results go only through Agents message.
-There is no work yet: reply only the word \`ready\` now and end this run. Delegations come later as messages.`
-
 const LATEST = `Judge only the caller's latest words, in the light of the call so far. The words come from speech recognition and may be wrong.`
 export const CLOSES = `${LATEST}
 

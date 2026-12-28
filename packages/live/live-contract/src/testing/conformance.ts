@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
-import type { LegChange, LiveLegs, OfferInput, SessionInputPort } from '../legs.ts'
+import type { LegChange, LiveLegs, OfferInput, FrontPort } from '../legs.ts'
 import type { LegRef } from '../values.ts'
 
 export type LegsCase = Readonly<{
   name: string
-  run(make: (sessionInput: SessionInputPort) => Promise<LiveLegs>): Promise<void>
+  run(make: (front: FrontPort) => Promise<LiveLegs>): Promise<void>
 }>
 
 const T = 'tenant-a'
@@ -16,7 +16,7 @@ const asked: OfferInput = {
   request: 'r1',
   offer: 'sdp-offer',
 }
-const accept: SessionInputPort = async () => ({ kind: 'accepted' })
+const accept: FrontPort = async () => ({ kind: 'opened' })
 
 async function opened(legs: LiveLegs, input: OfferInput = asked): Promise<LegRef> {
   const reply = await legs.offer(input)
@@ -40,7 +40,7 @@ export const legsConformance: readonly LegsCase[] = [
     name: 'opens a ready leg, gives the session one input with it, and the same request again finds that leg',
     async run(make) {
       const inputs: unknown[] = []
-      const legs = await make(async input => (inputs.push(input), { kind: 'accepted' }))
+      const legs = await make(async input => (inputs.push(input), { kind: 'opened' }))
       const leg = await opened(legs)
       assert.deepEqual([leg.tenant, leg.session], [T, S])
       assert.deepEqual(inputs, [{ tenant: T, session: S, login: 'login-1', leg }])
