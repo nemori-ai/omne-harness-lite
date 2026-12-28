@@ -54,7 +54,6 @@ function showWords(row: Element, scroller: Element, words: readonly string[]): b
   const sought = soughtPassage(row, words)
   if (sought === null) return false
   const show = () => bringToMiddle(sought, scroller)
-  // Not before it stands: a page short of its height is at its end, and is kept there as it grows.
   if (unfold(sought, row)) void unfolded(row).then(show)
   else show()
   markWords(sought.words)
