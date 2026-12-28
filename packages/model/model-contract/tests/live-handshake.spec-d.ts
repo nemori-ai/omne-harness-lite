@@ -34,7 +34,6 @@ describe('the handshake port of a direct live call (MD-71)', () => {
     expectTypeOf<Awaited<ReturnType<ModelLiveHandshake['offer']>>>().toEqualTypeOf<LiveOffer>()
     expectTypeOf<LiveOffer['kind']>().toEqualTypeOf<'offer' | 'unknown-handshake' | 'unavailable'>()
     expectTypeOf<LiveAnswerGiven>().toEqualTypeOf<'given' | 'unknown-handshake' | 'unavailable'>()
-    expectTypeOf<LiveNotOpened>().toEqualTypeOf<'rejected' | 'unreachable' | 'unknown'>()
   })
 
   it('lets a request go over the link or straight from a device, as the profile states', () => {

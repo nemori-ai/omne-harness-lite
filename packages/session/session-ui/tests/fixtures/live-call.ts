@@ -23,7 +23,6 @@ export type Frame =
       reason?: string
     }>
 
-const TRACE = new Set(['started', 'transcript', 'command', 'asleep', 'awake'])
 const PEOPLE = { toHuman: true, toModel: false }
 
 const atOf = (frame: Frame): string =>
@@ -34,12 +33,12 @@ const atOf = (frame: Frame): string =>
       : `seq-${frame.seq}`
 
 function sourceOf(frame: Frame): Plain {
-  const trace = TRACE.has(frame.kind)
+  const errand = frame.kind === 'delegation'
   return {
-    name: trace ? 'session.live-trace' : 'session.live-call',
-    label: trace ? 'live trace' : 'live call',
+    name: errand ? 'live.errand' : 'live.heard',
+    label: errand ? 'Asked on a call' : 'Said on a call',
     role: 'system_reminder',
-    wakes: !trace,
+    wakes: errand,
     entry: 'trusted',
     countsTowardCapacity: false,
   }
@@ -107,7 +106,7 @@ export function foldedEntry(entryId: string, call: string, first: number, last: 
   })
 }
 
-/** How an input a person typed was routed: no frame, a source that is not a live call's. */
+/** How an input a person typed was routed: no frame, as a person's words are. */
 export function typedRouted(entryId: string, input: string): WireEntry {
   return plainEntry(entryId, entryId, 'intake.routed', {
     input,

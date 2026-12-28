@@ -113,8 +113,7 @@ export {
 } from './output-schema.ts'
 export type * from './dispatch-facts.ts'
 export type * from './live-call.ts'
-export { LIVE_REPRESENTATION } from './live-call.ts'
-export { estimateLiveTokens } from './live-tokens.ts'
+export { LIVE_NOT_OPENED, LIVE_REPRESENTATION } from './live-call.ts'
 export type * from './generation-call.ts'
 export {
   GENERATION_REPRESENTATION,
@@ -153,6 +152,7 @@ export type {
   ModelProfileDefinition,
   LlmProfile,
   DecisionsProfile,
+  LiveCounting,
   LiveLimits,
   LiveMediaVia,
   LiveProfile,

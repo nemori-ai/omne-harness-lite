@@ -12,7 +12,7 @@ import {
   type Scope,
 } from './support.ts'
 
-export const FACT_PAGE_ROWS = 2 * EXECUTION_BATCH_MAX_FACTS
+const FACT_PAGE_ROWS = 512
 export const FACT_PAGE_TEXT = 256 * 1024
 
 export const FACT_COLUMNS = 'pub, ord, execution, kind, eseq, op, kinds, event, body'
@@ -35,6 +35,15 @@ export type FactOutput = {
   body: JsonValue
 }
 export type BatchOutput = { published: string; operation: string | null; facts: FactOutput[] }
+
+/** The rows of one page, whole batches from the first: a batch larger than a page is read whole. */
+export function factPage(read: (limit: number) => Row[]): Readonly<{ rows: Row[]; full: boolean }> {
+  const page = read(FACT_PAGE_ROWS + 1)
+  if (page.length <= FACT_PAGE_ROWS) return { rows: page, full: false }
+  if (big(page[0]!['pub']) !== big(page.at(-1)!['pub'])) return { rows: page, full: true }
+  const rows = read(EXECUTION_BATCH_MAX_FACTS + 1)
+  return { rows, full: rows.length > EXECUTION_BATCH_MAX_FACTS }
+}
 
 const parse = (cell: Row[string] | undefined): JsonValue =>
   cell === null || cell === undefined ? null : (JSON.parse(text(cell)) as JsonValue)

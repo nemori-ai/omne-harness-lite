@@ -199,6 +199,7 @@ export interface MaterializedTransport {
 }
 export type LiveFact =
   | Readonly<{ kind: 'opened'; expiresAt: string | null }>
+  | Readonly<{ kind: 'refused'; fault: ModelFault }>
   | Readonly<{
       kind: 'event'
       event: Extract<LiveEvent, { t: 'transcript' | 'answer' | 'delegation' | 'asleep' }>

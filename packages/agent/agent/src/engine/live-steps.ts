@@ -1,5 +1,5 @@
 import { judgeContentBlock, type ContentBlock } from '@omne-harness/content-block'
-import type { LoopData, LoopRecordRead } from '@omne-harness/agent-contract'
+import type { Failure, LoopData, LoopRecordRead } from '@omne-harness/agent-contract'
 import {
   resolveModelInvocationRef,
   type ControlState,
@@ -7,16 +7,19 @@ import {
   type ModelFailure,
   type ModelInvocationRef,
 } from '@omne-harness/model-contract'
-import type { Outcome } from '@omne-harness/operation-result'
+import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { liveOperation, stepOf } from '../identities.ts'
 import type { LoopDrive, Step } from './drive.ts'
 import { liveRequest, type LoopLive } from './loop-request.ts'
 import { loopLive } from './requests.ts'
 
-// live_say and live_end: Model answers at once and knows the command again by its identity, so it is asked and fed in one commit.
+// live_say, live_end and live_relay: the other end answers at once and knows the thing again by its identity, so it is asked and fed in one commit.
 
 const NO_LIVE = 'no live calls are assembled'
+const NO_LINE = 'nobody is assembled to take what a call gives'
 const NOT_FOUND = 'not-found'
+
+type Relay = Extract<LoopLive, { act: 'relay' }>
 
 const down = (failure: ModelFailure): LoopData => ({
   unavailable: failure.kind === 'unavailable' ? failure.diagnostic : failure.kind,
@@ -63,7 +66,10 @@ export class LiveSteps<P, B extends ContentBlock> {
   }
 
   async perform(read: LoopRecordRead, call: number, live: LoopLive): Promise<Step> {
-    const value = await this.answer(call, live)
+    const told =
+      live.act === 'relay' ? await this.relay(live) : succeed(await this.answer(call, live))
+    if ('failure' in told) return this.host.unless(told.failure)
+    const value = told.ok
     const target = { kind: 'live' as const, act: live.act, action: loopLive(call) }
     return this.host.commit(read, call, `live-${live.act}`, {
       append: [
@@ -73,7 +79,19 @@ export class LiveSteps<P, B extends ContentBlock> {
     })
   }
 
-  private async answer(call: number, live: LoopLive): Promise<LoopData> {
+  /** One by one in their order. One that cannot be taken now holds the node there; asked again, those before it are known. */
+  private async relay({ call, items }: Relay): Promise<Outcome<LoopData, Failure>> {
+    const line = this.host.deps.liveLine
+    if (line === undefined) return succeed({ refused: NO_LINE })
+    for (const item of items) {
+      const given = await line.give({ ...this.host.at(), call, item })
+      if ('failure' in given) return given
+      if (given.ok !== 'taken') return succeed({ refused: given.ok.refused })
+    }
+    return succeed({ given: items.length })
+  }
+
+  private async answer(call: number, live: Exclude<LoopLive, Relay>): Promise<LoopData> {
     const port = this.host.deps.liveCalls
     if (port === undefined) return { unavailable: NO_LIVE }
     const { access, execution } = this.host

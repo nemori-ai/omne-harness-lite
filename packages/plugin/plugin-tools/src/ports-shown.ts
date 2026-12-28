@@ -12,6 +12,8 @@ export type ShownPort = Readonly<{
   key: string
   methods: readonly ShownPortMethod[]
   example?: string
+  /** What a person is asked to allow first, as the page of the plugin titles it. */
+  consent?: string
 }>
 
 export function readShape(given: unknown): Shape | undefined {
@@ -76,6 +78,11 @@ function wholePortLines(port: ShownPort): string[] {
     `plugin.ports/${port.key}   port, ${port.side}`,
     `needs: "${port.side}": { "needs": ["${port.key}"], "members": [...] }`,
     ...port.methods.flatMap(method => methodFullLines(port.key, method, [])),
+    ...(port.consent === undefined
+      ? []
+      : [
+          `a person allows it first, on the page of the plugin: ${port.consent}. Until then each call answers refused with not-allowed, and the rest of the plugin works: write what it does without.`,
+        ]),
     ...(port.example === undefined ? [] : ['a call, to copy:', `  ${port.example}`]),
     'all lent ports: show plugin.ports',
   ]

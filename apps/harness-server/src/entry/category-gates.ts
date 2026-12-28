@@ -30,6 +30,7 @@ export const categoryGateTemplateSchema = z.strictObject({
         description: z.string().min(1),
         default: z.enum(['deny', 'ask', 'auto']),
         ceiling: z.literal('ask').exactOptional(),
+        standing: z.literal(true).exactOptional(),
       }),
     )
     .min(1),
@@ -92,6 +93,7 @@ function gatePermission(
     ...categoryGatePresentation(name, gate),
     default: gate.default,
     ...(gate.ceiling === undefined ? {} : { ceiling: gate.ceiling }),
+    ...(gate.standing === undefined ? {} : { standing: gate.standing }),
   })
   const group = `${categoryCapabilityId(template.category, name)}.permissions`
   return {
@@ -221,7 +223,9 @@ export function templateNamed(
   const named = templates.get(found.category)
   if (named === undefined) return false
   const own = { ...found, gates: found.gates.slice(0, named.gates.length) }
-  const declared = (gate: CategoryGate) => named.declared?.default === gate.default
+  const declared = (gate: CategoryGate) =>
+    named.declared !== undefined &&
+    gate.default === (gate.standing === true ? 'deny' : named.declared.default)
   return (
     canonicalText(categoryGateIdentity(named)) === canonicalText(categoryGateIdentity(own)) &&
     found.gates
@@ -232,10 +236,10 @@ export function templateNamed(
 
 export function gateOfItem(id: string, title: string, item: StoredItem): CategoryGate | undefined {
   const pick = item.default.kind === 'value' ? pickOf(item.default.value) : undefined
-  const ceiling = ceilingOf(item)
-  return item.category !== 'governance' || pick === undefined || ceiling === undefined
+  const reach = reachOf(item)
+  return item.category !== 'governance' || pick === undefined || reach === undefined
     ? undefined
-    : { id, title, description: item.presentation.description, default: pick, ...ceiling }
+    : { id, title, description: item.presentation.description, default: pick, ...reach }
 }
 
 const picksSchema = z.object({
@@ -244,10 +248,10 @@ const picksSchema = z.object({
   }),
 })
 
-function ceilingOf(item: StoredItem): Pick<CategoryGate, 'ceiling'> | undefined {
+function reachOf(item: StoredItem): Pick<CategoryGate, 'ceiling' | 'standing'> | undefined {
   const read = picksSchema.safeParse(item.valueSchema)
   const takes = read.success ? read.data.properties.pick.anyOf[1].enum : []
-  if (takes.includes('auto')) return {}
+  if (takes.includes('auto')) return takes.includes('ask') ? {} : { standing: true }
   return takes.includes('ask') ? { ceiling: 'ask' } : undefined
 }
 

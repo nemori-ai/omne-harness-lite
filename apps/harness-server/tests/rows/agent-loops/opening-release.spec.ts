@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Opening, RequestPreparation } from '@omne-harness/agent-contract'
 import { agentRequestsKey } from '@omne-harness/agent-cordis-contract/cordis'
+import { setModelSwitches } from '../../support/model-switches.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -20,12 +21,12 @@ const LIMITS = {
 const TOOL = JSON.stringify({
   command: 'execute',
   intent: 'print a marker',
-  params: { script: 'printf opening-tool-done' },
+  params: { script: 'printf "opening-%s" tool-done' },
 })
 
 describe('the opening of a live call, on the release tree (AG-65, CX-50)', () => {
   it(
-    'is prepared by the assembled Context from the conversation of the session: words only, no tool call or result',
+    'is prepared by the assembled Context from the conversation of the session: its words, and what it is doing now in words; no tool call or result',
     { tags: ['slow'], timeout: 420_000 },
     async () => {
       const openings: Awaited<ReturnType<RequestPreparation<unknown>['prepareOpening']>>[] = []
@@ -33,8 +34,13 @@ describe('the opening of a live call, on the release tree (AG-65, CX-50)', () =>
         { id: 'call_shell_1', tool: 'Shell', arguments: TOOL },
       ])
       const exitCode = await onReleaseTree(
-        { permission: 'bypass-permissions', script },
+        {
+          permission: 'bypass-permissions',
+          script,
+          modelEndpoints: { openai: 'https://127.0.0.1:9/v1/live/sessions' },
+        },
         async world => {
+          await setModelSwitches(world, { 'gpt-live-1.1': true }, 'live', 'openai')
           const requests = world.scope.get(agentRequestsKey) as RequestPreparation<unknown>
           const prepare = requests.prepare.bind(requests)
           let calls = 0
@@ -53,7 +59,7 @@ describe('the opening of a live call, on the release tree (AG-65, CX-50)', () =>
                   inputs: input.inputs,
                   conditions: input.conditions,
                   recipient: {
-                    route: 'lab/live',
+                    route: 'gpt-live-1.1',
                     profile: { owner: 'release-test', name: 'live', revision: '1', digest: 'd' },
                     limits: LIMITS,
                   },
@@ -82,8 +88,8 @@ describe('the opening of a live call, on the release tree (AG-65, CX-50)', () =>
       expect(ready.history.filter(turn => turn.role === 'user').map(turn => turn.text)).toContain(
         'Print the marker, then say done.',
       )
-      // The reminder of the calls made lately names the command; the call and its result are not there.
       const said = ready.history.filter(turn => !turn.text.startsWith('Runtime context:'))
+      expect(said.at(-1)?.text).toContain('The agent is in the middle of work now.')
       expect(JSON.stringify(said)).not.toContain('opening-tool-done')
       expect(ready.coverage.history.dropped).toBe(0)
     },

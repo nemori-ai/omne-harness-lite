@@ -159,6 +159,7 @@ export type Entry = Readonly<{
   ref: RecordEntryRef
   sequence: string
   message: Message
+  delivered?: true
 }>
 
 export function entry(ref: string, sequence: number, message: Message): Entry {
@@ -212,6 +213,7 @@ export function makeInput(options: InputOptions): {
     sequence: item.sequence,
     message: item.message,
     represented: [item.message],
+    ...(item.delivered && { delivered: item.delivered }),
   }))
   const logOrder = entries.map(item => item.ref)
   const origin = options.origin ?? logOrder[0]

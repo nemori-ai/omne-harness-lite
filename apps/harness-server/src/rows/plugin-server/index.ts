@@ -58,6 +58,7 @@ import { LAST_FALL_KEY, type Fall } from '../../process-fall.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
 import { memberSettings } from './member-settings.ts'
+import { consentOfPort, consentStanding } from '../../entry/plugin-consents.ts'
 import { heldPluginPorts } from '../plugin-host/held-ports.ts'
 import { openRegisteredTenants } from '../registered-tenants.ts'
 import { tenantAssetsKey, type TenantAssetsService } from '../tenant-assets/service.ts'
@@ -164,13 +165,15 @@ function needsOf(
       binding === null ? [] : [[name, pinnedGuards(ctx, scope, binding)]],
     ),
   )
-  const callGuard =
-    onMisfit === undefined
-      ? undefined
-      : {
-          guard: (port: string, method: string) => guards[port]?.()?.[method],
-          onMisfit,
-        }
+  const ofPort = consentOfPort(ctx)
+  const callGuard = {
+    guard: (port: string, method: string) => guards[port]?.()?.[method],
+    onMisfit: onMisfit ?? (() => {}),
+    standing(port: string) {
+      const consent = ofPort(port)
+      return consent && consentStanding(ctx, tenant, plugin, consent.id)
+    },
+  }
   return {
     kind: 'adopted',
     bind: principal => bindPorts(factories, { principal, tenant, plugin }, callGuard),

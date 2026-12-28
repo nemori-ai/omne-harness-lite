@@ -4,6 +4,7 @@ it('the testing entry exports the scripted provider and transport, the misuse er
   const testing = await import('@omne-harness/model-contract/testing')
   expect(Object.keys(testing).sort()).toEqual([
     'ScriptedModelError',
+    'createCharacterTokenizers',
     'createHandshakeDouble',
     'createLiveDouble',
     'createScriptedConformanceSubject',

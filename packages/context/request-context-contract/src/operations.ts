@@ -142,7 +142,7 @@ export function createAssemblyOperations<P>(
           { historyRead: read.historyRead, reuse: input.reuse },
         ),
       ),
-    open: async (call, request) => {
+    open: async call => {
       const begun = await begin(call, input)
       if (begun.kind !== 'begun') return begun
       const read = await readOpeningInputs(call, input.target, input.sources, {
@@ -150,7 +150,7 @@ export function createAssemblyOperations<P>(
         generation: input.generation ?? null,
       })
       if (read.kind !== 'opening') return read
-      return publish(call, input, openingStable(read, request, input.policies.representation))
+      return publish(call, input, openingStable(read, input.policies.representation))
     },
   }
 }

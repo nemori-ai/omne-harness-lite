@@ -7867,8 +7867,8 @@
         "adoption": {
           "owner": "@omne-harness/pi-ai-openai/live",
           "name": "gpt-live-1.1",
-          "revision": "4",
-          "digest": "01ee700d7c4e00470e99e27f21530b33034b6f5e5c3fba1e886208cc41b97a2a"
+          "revision": "5",
+          "digest": "82f2c5cfb1c0b2a99d741cbcc0023f6bf8f3fd3e3a0ae2fdf2d51e663eb4f115"
         },
         "provider": "openai",
         "model": "gpt-live-1.1"
@@ -7899,6 +7899,35 @@
       "historyMessages": "128",
       "historyTokens": "8192",
       "commandTokens": "500"
+    },
+    "counting": {
+      "tokenizer": {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-openai",
+          "name": "o200k-proxy",
+          "revision": "1",
+          "digest": "6cf16f9e2292763021bb70ffed8e113a55f8d26f34110514c2518f47db1ea806"
+        },
+        "implementation": {
+          "owner": "js-tiktoken",
+          "name": "js-tiktoken",
+          "revision": "1.0.21",
+          "digest": "sha512-biOj/6M5qdgx5TKjDnFT1ymSpM5tbd3ylwDtrQvFQSu0Z7bBYko2dF+W/aUkXUPuk6IVpRxk/3Q2sHOzGlS36g=="
+        },
+        "vocabulary": {
+          "owner": "js-tiktoken",
+          "name": "o200k_base",
+          "revision": "1.0.21",
+          "digest": "6cf16f9e2292763021bb70ffed8e113a55f8d26f34110514c2518f47db1ea806"
+        },
+        "configuration": {
+          "owner": "@omne-harness/pi-ai-openai",
+          "name": "no-special-tokens",
+          "revision": "1",
+          "digest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+        }
+      },
+      "perMessage": "4"
     },
     "asks": true,
     "retryPolicy": {

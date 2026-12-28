@@ -1208,6 +1208,11 @@
               "pending": false
             },
             {
+              "name": "LiveCounting",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "LiveLimits",
               "kind": "type",
               "pending": false
@@ -1448,6 +1453,11 @@
               "pending": false
             },
             {
+              "name": "LIVE_NOT_OPENED",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "LIVE_REPRESENTATION",
               "kind": "value",
               "pending": false
@@ -1614,11 +1624,6 @@
             },
             {
               "name": "formNamedLive",
-              "kind": "value",
-              "pending": false
-            },
-            {
-              "name": "estimateLiveTokens",
               "kind": "value",
               "pending": false
             },
@@ -2529,6 +2534,21 @@
               "pending": false
             },
             {
+              "name": "LiveMeasure",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "TokenizerSource",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "countTexts",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "ModelLivePreparation",
               "kind": "type",
               "pending": false
@@ -2913,6 +2933,11 @@
             },
             {
               "name": "createLiveDouble",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "createCharacterTokenizers",
               "kind": "value",
               "pending": false
             },

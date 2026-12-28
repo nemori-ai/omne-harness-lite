@@ -1774,6 +1774,9 @@ importers:
       fast-check:
         specifier: 'catalog:'
         version: 4.10.2
+      js-tiktoken:
+        specifier: 'catalog:'
+        version: 1.0.21
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -6922,6 +6925,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
         version: 4.1.0
+      '@omne-harness/agent-contract':
+        specifier: workspace:*
+        version: link:../../agent/agent-contract
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../common/legal-identity
@@ -6940,6 +6946,12 @@ importers:
       '@omne-harness/model-cordis-contract':
         specifier: workspace:*
         version: link:../../model/model-cordis-contract
+      '@omne-harness/operation-result':
+        specifier: workspace:*
+        version: link:../../common/operation-result
+      '@omne-harness/runtime-context-contract':
+        specifier: workspace:*
+        version: link:../../context/runtime-context-contract
       '@omne-harness/session-contract':
         specifier: workspace:*
         version: link:../../session/session-contract

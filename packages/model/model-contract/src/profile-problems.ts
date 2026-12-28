@@ -13,6 +13,7 @@ import {
 } from './profile.ts'
 
 const POSITIVE = /^[1-9][0-9]*$/
+const COUNT = /^(0|[1-9][0-9]*)$/
 const PERCENT = /^(100|[1-9][0-9]?)$/
 
 function exceedsUpstream(limit: Pick<TokenLimit, 'provided' | 'upstream'>): boolean {
@@ -51,12 +52,13 @@ function decisionsProblems(definition: ModelProfileDefinition<'decisions'>): rea
 const VIAS: ReadonlySet<unknown> = new Set(['link', 'direct'])
 
 function liveProblems(definition: ModelProfileDefinition<'live'>): readonly string[] {
-  const { maxSessionSeconds, limits, media } = definition
+  const { maxSessionSeconds, limits, media, counting } = definition
   const problems =
     maxSessionSeconds === null || POSITIVE.test(maxSessionSeconds) ? [] : ['maxSessionSeconds']
   const ways: readonly unknown[] = Array.isArray(media) ? media : []
   if (ways.length === 0 || new Set(ways).size !== ways.length || !ways.every(way => VIAS.has(way)))
     problems.push('media')
+  if (!COUNT.test(counting.perMessage)) problems.push('counting.perMessage')
   for (const [name, limit] of Object.entries(limits))
     if (!POSITIVE.test(limit)) problems.push(`limits.${name}`)
   return problems

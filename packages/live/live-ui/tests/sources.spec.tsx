@@ -49,7 +49,6 @@ function cellsWith(listed: readonly Source[]) {
   const cells = callCells({
     device: () => call.device,
     board: () => board,
-    run: { running: () => false, stop: () => undefined },
     graceMs: GRACE,
     now: call.clock.now,
   })
@@ -232,7 +231,6 @@ describe('without a board of sources', () => {
     const cells = callCells({
       device: () => call.device,
       board: () => null,
-      run: { running: () => false, stop: () => undefined },
       graceMs: GRACE,
       now: call.clock.now,
     })
@@ -241,7 +239,6 @@ describe('without a board of sources', () => {
         <cells.Entry {...PLACE} />
         <cells.Status {...PLACE} at="bar" />
         <cells.Sources {...PLACE} at="bar" />
-        <cells.Waits {...PLACE} at="bar" />
         <cells.Mute {...PLACE} at="bar" />
         <cells.HangUp {...PLACE} at="bar" />
       </>,

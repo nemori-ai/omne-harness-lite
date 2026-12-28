@@ -1,3 +1,4 @@
+import { callHandover } from '@omne-harness/context-compaction'
 import { describe, expect, it } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Adoption, RuntimeConditions } from '@omne-harness/agent-contract'
@@ -150,7 +151,10 @@ describe('agent-context row: the sixth group over the release Catalog', () => {
       'agentCompactionInputs',
     ])
     expect(declared.manifest.injects).not.toContain(toolCatalogKey)
-    expect(agentContextPluginInput).toEqual({ toolLookup: catalogToolLookup })
+    expect(agentContextPluginInput).toEqual({
+      toolLookup: catalogToolLookup,
+      handover: callHandover,
+    })
   })
 
   it('gives Files and Shell exactly, each with the release definition, and the model sees their commands, summaries and schemas', async () => {

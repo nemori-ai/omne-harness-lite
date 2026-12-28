@@ -12,13 +12,9 @@ import {
   type LoopStood,
 } from '@omne-harness/agent-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
-import {
-  loopSelection,
-  standingOf,
-  type SessionId,
-  type WorkSnapshot,
-} from '@omne-harness/session-contract'
+import { standingOf, type SessionId, type WorkSnapshot } from '@omne-harness/session-contract'
 import type { ToolRequestPorts } from '../../entry/tool-requests.ts'
+import { chosenLoop } from '../session-access/loops.ts'
 import { finalStandingBody, jsonOf, pinBody, standingFrame, type LoopBody } from './loop-shapes.ts'
 
 export type LoopsPorts = Readonly<{
@@ -129,7 +125,7 @@ function readsOf(ports: LoopsPorts) {
   }
 
   async function idleLoop(at: SessionLoopAt, work: Work): Promise<SessionLoopRead> {
-    const chosen = loopSelection(work)
+    const chosen = chosenLoop(work as WorkSnapshot)
     const loop =
       chosen.kind === 'none'
         ? null

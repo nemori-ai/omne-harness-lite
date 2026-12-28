@@ -70,7 +70,10 @@ const plugin: Plugin.Object = {
         (await ctx.get(modelProfilesKey, false)?.resolve(input)) ?? PROFILES_AWAY,
     }
     serveModelDecisionPreparation(ctx, createDecisionPreparation({ profiles, supplierOf }))
-    serveModelLivePreparation(ctx, createLivePreparation({ profiles, supplierOf }))
+    serveModelLivePreparation(
+      ctx,
+      createLivePreparation({ profiles, supplierOf, tokenizers: executor }),
+    )
     // The clock is read at each preparation: while it is away a generation is not prepared.
     serveModelGenerationPreparation(
       ctx,

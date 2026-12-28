@@ -70,6 +70,43 @@ describe('the latest statements of the user', () => {
     expect(built.whole).toBe(false)
   })
 
+  const answering = (text: string, reply: string): Statement[] => [
+    { ordinal: 1, text: 'Look into it.' },
+    { ordinal: 9, text, answers: { ordinal: 8, text: reply } },
+  ]
+
+  it('has before the newest one what it answers, and reads it back', () => {
+    fc.assert(
+      fc.property(text, text, (newest, reply) => {
+        const built = buildStatements(answering(newest, reply), 100_000)
+        expect(built.whole).toBe(true)
+        expect(statementsIn(`${built.text}\n\n## Next part`)).toEqual(answering(newest, reply))
+      }),
+    )
+  })
+
+  it('gives what the newest one answers only the room the statements leave, more of it to its end', () => {
+    const reply = `BEGIN ${'word '.repeat(3000)}END`
+    const sizes = [150, 400, 5000].map(room => {
+      const built = buildStatements(answering('Do it.', reply), room)
+      expect(estimateTokens(built.text)).toBeLessThanOrEqual(room + 2)
+      const read = statementsIn(built.text)
+      expect(read.map(({ text: kept }) => kept)).toEqual(['Look into it.', 'Do it.'])
+      const [head = '', , tail = ''] =
+        read[1]?.answers?.text.split(/\n\[(\d+) characters left out\]\n/u) ?? []
+      expect(reply.startsWith(head) && reply.endsWith(tail)).toBe(true)
+      expect(tail.length).toBeGreaterThan(head.length)
+      return estimateTokens(built.text)
+    })
+    expect(sizes[2]).toBeLessThan(1000)
+    const full = buildStatements(answering('Do it.', reply), 80)
+    expect(statementsIn(full.text)).toEqual([
+      { ordinal: 1, text: 'Look into it.' },
+      { ordinal: 9, text: 'Do it.' },
+    ])
+    expect(full.whole).toBe(false)
+  })
+
   it('writes nothing where nothing was said or there is no room for it', () => {
     expect(buildStatements([], 500)).toEqual({ text: '', whole: true })
     const none = { text: '', whole: false }

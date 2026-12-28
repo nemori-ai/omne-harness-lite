@@ -9,23 +9,22 @@ import type {
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 
-/** The handoff of the initial input that follows the `admitted` ones; null when none is left. */
-export function nextInitialHandoff(
+/** The handoffs of the initial inputs, in their order. */
+export function initialHandoffs(
   execution: AgentExecutionId,
   operation: AgentOperationId,
   initial: InitialInputs,
-  admitted: number,
-): Outcome<InputHandoff | null, Failure> {
-  const next = initial[admitted]
-  if (next === undefined) return succeed(null)
-  if (initial.findIndex(input => input.id === next.id) !== admitted)
+): Outcome<readonly InputHandoff[], Failure> {
+  if (new Set(initial.map(input => input.id)).size !== initial.length)
     return fail({ kind: 'invalid', field: 'initial', reason: 'an input appears twice' })
-  return succeed({
-    kind: 'input',
-    reference: { kind: 'input', execution, entry: operation, input: next.id },
-    entry: { kind: 'invoke', operation, execution, initial: next },
-    source: { kind: 'external-input', input: next.id },
-  })
+  return succeed(
+    initial.map(input => ({
+      kind: 'input',
+      reference: { kind: 'input', execution, entry: operation, input: input.id },
+      entry: { kind: 'invoke', operation, execution, initial: input },
+      source: { kind: 'external-input', input: input.id },
+    })),
+  )
 }
 
 export const acceptanceOf = (

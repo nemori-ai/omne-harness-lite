@@ -57,6 +57,7 @@ export function acceptedOrdinary(
         source,
         ...(verdict === undefined ? {} : { verdict }),
         ...(input.said === undefined ? {} : { said: input.said }),
+        ...(input.frame === undefined ? {} : { frame: input.frame }),
         ...(input.othersChanged === undefined ? {} : { othersChanged: input.othersChanged }),
         ...(after ? { after: true as const } : {}),
       },

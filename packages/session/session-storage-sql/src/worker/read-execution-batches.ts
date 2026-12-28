@@ -2,7 +2,7 @@ import { isCount } from '../codec.ts'
 import {
   batchesOf,
   FACT_COLUMNS,
-  FACT_PAGE_ROWS,
+  factPage,
   factRows,
   reclaimedBatches,
   sessionHead,
@@ -47,14 +47,16 @@ export default handler('execution-record.facts', (input, port) => {
   const published = String(head.published)
   if (from >= head.published) return { kind: 'facts', published, batches: [], next: null }
   const filter = execution === null ? '' : ' AND execution = ?'
-  const rows = factRows(
-    port,
-    `SELECT ${FACT_COLUMNS} FROM er_fact
-      WHERE tenant = ? AND session = ? AND pub > ?${filter}
-      ORDER BY pub, ord LIMIT ${String(FACT_PAGE_ROWS + 1)}`,
-    [scope.tenant, scope.session, from, ...(execution === null ? [] : [execution])],
+  const { rows, full } = factPage(limit =>
+    factRows(
+      port,
+      `SELECT ${FACT_COLUMNS} FROM er_fact
+        WHERE tenant = ? AND session = ? AND pub > ?${filter}
+        ORDER BY pub, ord LIMIT ${String(limit)}`,
+      [scope.tenant, scope.session, from, ...(execution === null ? [] : [execution])],
+    ),
   )
-  const { batches, more } = batchesOf(rows, rows.length > FACT_PAGE_ROWS)
+  const { batches, more } = batchesOf(rows, full)
   let reclaimed: ReclaimedBatch[] = []
   if (execution === null && !covered(batches, reclaimed, from, published, more)) {
     const through = more ? BigInt(batches.at(-1)!.published) : head.published

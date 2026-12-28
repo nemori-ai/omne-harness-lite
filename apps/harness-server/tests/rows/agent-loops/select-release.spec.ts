@@ -99,7 +99,6 @@ describe('selecting a loop on the release tree', () => {
             candidates: [
               { value: 'careful', title: 'Asks the model and replies.', current: true },
               { value: 'default', title: '官方环' },
-              { value: 'live', title: '通话' },
             ],
           },
         })

@@ -79,6 +79,16 @@ export const GATE_VALUES = [
   { id: 'ask', title: '询问', description: '每次先问你。', permitsOperation: true },
   { id: 'auto', title: '自动', description: '直接用，不问你。', permitsOperation: true },
 ] as const
+/** The values of a gate nobody is asked at: what it guards runs while no one waits for an answer, so a person allows it beforehand or not at all. */
+export const STANDING_VALUES = [
+  {
+    id: 'deny',
+    title: '不允许',
+    description: '用不了这一样，别的功能照常。',
+    permitsOperation: false,
+  },
+  { id: 'auto', title: '允许', description: '一直可以用，随时能收回。', permitsOperation: true },
+] as const
 const GATE_EFFECTS = { deny: 'deny', ask: 'need-decision', auto: 'allow' } as const
 
 /** A gate under a ceiling has only the values no wider than it; without one, all three. */
@@ -91,9 +101,12 @@ function valuesUnder(ceiling: ReleasedGate['ceiling']) {
 }
 
 export function gateRules(
-  gate: Pick<ReleasedGate, 'title' | 'default' | 'ceiling' | 'targeted'> & { description: string },
+  gate: Pick<ReleasedGate, 'title' | 'default' | 'ceiling' | 'targeted'> & {
+    description: string
+    standing?: true
+  },
 ) {
-  const values = valuesUnder(gate.ceiling)
+  const values = gate.standing === true ? STANDING_VALUES : valuesUnder(gate.ceiling)
   const ids = values.map(value => value.id)
   return {
     title: gate.title,
