@@ -99,12 +99,15 @@ function fixedArguments(parent: Parent): unknown {
   }
 }
 
-function cursorOf(cursor: TodoAuthorCursor | null): TodoPageCursor | null {
+function cursorOf(
+  cursor: TodoAuthorCursor | null,
+  { tenant, session }: Pick<TodoPageCursor, 'tenant' | 'session'>,
+): TodoPageCursor | null {
   return cursor === null
     ? null
     : {
-        tenant: cursor.tenant,
-        session: cursor.session as SessionId,
+        tenant,
+        session,
         revision: cursor.revision as SessionRevision,
         after: cursor.after as TodoItemId,
       }
@@ -185,14 +188,19 @@ export function createBoundTodoItems(
     markComplete: business => mutate('mark_complete', business),
     list: business =>
       run('list', business, async (work, access) => {
+        const tenant = tenantCodec.encode(access.tenant)
+        if (!tenant.ok) return denied()
+        const whose = { tenant: tenant.value, session: access.session }
         const answer = await work.listTodos({
           principal: access.principal,
           tenant: access.tenant,
           session: access.session,
-          after: cursorOf(business.after),
+          after: cursorOf(business.after, whose),
           limit: business.limit,
         })
-        return 'failure' in answer ? { failure: failure(answer.failure) } : answer
+        if ('failure' in answer) return { failure: failure(answer.failure) }
+        const { next, ...page } = answer.ok
+        return { ok: { ...page, next: next && { revision: next.revision, after: next.after } } }
       }),
   }
 }
