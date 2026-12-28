@@ -1,7 +1,11 @@
+import { hash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import {
   BROKEN,
+  CLASHES,
+  COMES_BACK,
   ENDS_EARLY,
+  GIVES_UP,
   ONE_LINE,
   OUT_AND_IN,
   TAKES_OUT,
@@ -41,6 +45,7 @@ const OTHERS: Readonly<Record<OfOthers, 'anybody' | 'runs'>> = {
   tell: 'runs',
   'undo the first': 'anybody',
   'discard a': 'anybody',
+  'bring a back': 'anybody',
   'a goes back': 'anybody',
 }
 type Step = Readonly<{ name: string; runs: boolean; take(world: World): World }>
@@ -55,8 +60,10 @@ const stepsOf = <A extends string>(
     take: world => take(world, act),
   }))
 
-/** Every state some order of the commits leads to, with the shortest way to the first one a promise is broken in, and to the first one from which nobody who runs can bring all of it to rest. */
-function everyOrder(plan: Plan) {
+const keyOf = (world: World): string => hash('md5', JSON.stringify(world), 'binary')
+
+/** Every state some order of the commits leads to, with the shortest way to the first one a promise is broken in, and to the first one from which nobody who runs can bring all of it to rest. Of a state that was gone on from only its digest is kept: there are a million of them. */
+function everyOrder(plan: Plan, endings: Readonly<Record<string, (world: World) => boolean>> = {}) {
   const model = commitsModel(plan)
   const steps = [
     ...plan.lines.flatMap(who =>
@@ -65,39 +72,57 @@ function everyOrder(plan: Plan) {
     ...stepsOf(LANDING, model.ofLanding),
     ...stepsOf(OTHERS, model.ofOthers),
   ]
-  const at = new Map([[JSON.stringify(START), 0]])
-  const states = [START]
-  const from: (readonly [number, string])[] = [[-1, '']]
-  const before: number[][] = [[]]
+  const at = new Map([[keyOf(START), 0]])
+  const waiting: (World | null)[] = [START]
+  const [parent, by] = [[-1], [-1]]
+  /** Each step of whoever runs: from which state it goes, to which, and the one before it that goes there. */
+  const [goesFrom, earlier, last] = [[-1], [-1], [-1]]
+  const comesToRest: number[] = model.isAtRest(START) ? [0] : []
+  const missing = new Map(Object.entries(endings))
   const wayTo = (state: number) => {
     const way: string[] = []
-    for (let each = state; each > 0; each = from[each]![0]) way.unshift(from[each]![1])
+    for (let each = state; each > 0; each = parent[each]!) way.unshift(steps[by[each]!]!.name)
     return way
   }
-  for (let state = 0; state < states.length; state += 1)
-    for (const { name, runs, take } of steps) {
-      const next = take(states[state]!)
-      if (next === states[state]) continue
-      const key = JSON.stringify(next)
+  for (let state = 0; state < waiting.length; state += 1) {
+    const world = waiting[state]!
+    waiting[state] = null
+    for (const [index, { runs, take }] of steps.entries()) {
+      const next = take(world)
+      if (next === world) continue
+      const key = keyOf(next)
       let reached = at.get(key)
       if (reached === undefined) {
-        reached = states.push(next) - 1
+        reached = waiting.push(next) - 1
         at.set(key, reached)
-        from.push([state, name])
-        before.push([])
+        parent.push(state)
+        by.push(index)
+        last.push(-1)
         const broken = model.broken(next)
-        if (broken !== '') return { states, broken, way: wayTo(reached) }
+        const ways = { states: at.size, missing: [...missing.keys()] }
+        if (broken !== '') return { ...ways, broken, way: wayTo(reached) }
+        if (model.isAtRest(next)) comesToRest.push(reached)
+        for (const [ending, isReached] of missing) if (isReached(next)) missing.delete(ending)
       }
-      if (runs) before[reached]!.push(state)
+      if (!runs) continue
+      earlier.push(last[reached]!)
+      last[reached] = goesFrom.push(state) - 1
     }
-  const comesToRest = new Set(
-    states.flatMap((state, index) => (model.isAtRest(state) ? index : [])),
-  )
-  for (const index of comesToRest) for (const earlier of before[index]!) comesToRest.add(earlier)
-  const stuck = states.findIndex((_, index) => !comesToRest.has(index))
+  }
+  const rests = new Uint8Array(waiting.length)
+  for (const state of comesToRest) rests[state] = 1
+  for (let next = comesToRest.pop(); next !== undefined; next = comesToRest.pop())
+    for (let step = last[next]!; step >= 0; step = earlier[step]!) {
+      const state = goesFrom[step]!
+      if (rests[state] === 1) continue
+      rests[state] = 1
+      comesToRest.push(state)
+    }
+  const ways = { states: at.size, missing: [...missing.keys()] }
+  const stuck = rests.indexOf(0)
   return stuck < 0
-    ? { states, broken: null, way: [] }
-    : { states, broken: 'nobody goes on with it', way: wayTo(stuck) }
+    ? { ...ways, broken: null, way: [] }
+    : { ...ways, broken: 'nobody goes on with it', way: wayTo(stuck) }
 }
 
 const isLanded = ({ held }: World) =>
@@ -107,11 +132,18 @@ const REACHED: Readonly<Record<string, (world: World) => boolean>> = {
   landed: isLanded,
   'landed after it was sent back': world => isLanded(world) && endsIn(world).includes('sent-back'),
   'ended half done': ({ held }) => Object.values(held.landings).some(({ isPartly }) => isPartly),
+  'given up after something came in': world =>
+    Object.values(world.held.ends).some(
+      ({ kind, value }) => kind === 'land' && JSON.stringify(value).includes('given-up'),
+    ),
   'called away': world => endsIn(world).includes('called-away'),
   'out and in again': ({ held }) =>
     Object.values(held.landings).some(({ now }) => now !== null && !now.isOut),
   'met what hangs together with it': ({ held }) =>
     Object.values(held.landings).some(({ tangle }) => tangle !== null),
+  'came in with a clash untold': ({ untold }) => untold.a,
+  'brought back with half of what came in': ({ backs, halves, held }) =>
+    backs > 0 && halves.a !== null && held.copies['a']?.state.kind === 'open',
   'closed while something came in': ({ held }) =>
     Object.values(held.copies).some(
       ({ state, more }) => state.kind === 'closed' && more.taking !== null,
@@ -123,15 +155,18 @@ describe('in whatever order the commits come, whoever stops', () => {
     ['ONE_LINE', ONE_LINE, ['landed after it was sent back', 'ended half done', 'called away']],
     ['TWO_LINES', TWO_LINES, ['landed', 'ended half done']],
     ['OUT_AND_IN', OUT_AND_IN, ['out and in again', 'met what hangs together with it']],
+    ['GIVES_UP', GIVES_UP, ['given up after something came in']],
+    ['CLASHES', CLASHES, ['landed after it was sent back', 'came in with a clash untold']],
+    ['COMES_BACK', COMES_BACK, ['landed', 'brought back with half of what came in']],
     ['ENDS_EARLY', ENDS_EARLY, ['landed', 'closed while something came in']],
   ] as const)(
     'each attempt has one end, whoever is to hear of it hears once, and nothing is left under way: %s',
     (_name, plan, endings) => {
-      const { states, broken, way } = everyOrder(plan)
-      expect({ broken, way }).toEqual({ broken: null, way: [] })
-      expect(endings.filter(ending => !states.some(REACHED[ending]!))).toEqual([])
+      const wanted = Object.fromEntries(endings.map(ending => [ending, REACHED[ending]!]))
+      const { missing, broken, way } = everyOrder(plan, wanted)
+      expect({ missing, broken, way }).toEqual({ missing: [], broken: null, way: [] })
     },
-    60_000,
+    120_000,
   )
 
   it('with another line, and one that is taken out', { tags: ['slow'], timeout: 300_000 }, () => {
@@ -144,6 +179,12 @@ it.each([
   ['calledAwayUnsaid', 'a line waits for what nobody will answer'],
   ['closedInPlace', 'a copy and its turn tell different things'],
   ['takingLeft', 'nobody goes on with it'],
+  ['halfForgotten', 'half of what came in is on no record'],
+  ['halfForgottenClosed', 'half of what came in is on no record'],
+  ['wentBackFromHalf', 'half of what came in is taken for work of the copy'],
+  ['anothersHalf', 'half of what came in is on no record'],
+  ['clashUntold', 'what clashed is written over and nobody was told'],
+  ['givenUpHalf', 'what is in whole is on record as half'],
   ['halfUntold', 'a landing ended half done and nobody hears of it'],
   ['toldTwice', 'one is told twice'],
   ['notDue', 'one waits and nothing is due'],

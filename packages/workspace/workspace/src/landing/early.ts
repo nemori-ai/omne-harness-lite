@@ -18,7 +18,8 @@ import { createCommits } from './commits.ts'
 import { recordCopy, recordSide, type LandingDeps } from './dependencies.ts'
 import { stopForBranch } from './expecting.ts'
 import { countedWithout, namesIn } from './merging-sides.ts'
-import { broughtByNow, clashesMet, whatCame } from './rework.ts'
+import { countingOf } from './removals.ts'
+import { broughtByNow, clashesMet, untoldOf, whatCame } from './rework.ts'
 import { placed, statesIn } from './rounds.ts'
 import { takeIn } from './taking-in.ts'
 import { tellOfTaking } from './telling.ts'
@@ -50,28 +51,32 @@ async function theirsAt(
 type EarlyDeps = Pick<LandingDeps, 'store' | 'copies' | 'contents' | 'changes' | 'now' | 'diagnose'>
 
 async function sidesNow(
-  { copies }: Pick<EarlyDeps, 'copies'>,
+  { store, copies }: Pick<EarlyDeps, 'store' | 'copies'>,
   record: CopyRecord,
   source: Place,
   inCopy: Place,
 ) {
   const { copy, workspace, origin } = record
-  const { base } = origin
   const line = lineOf.early(copy)
   const checkpoints = copies.checkpointsOf(workspace)
   const trees = { checkpoints, line }
   const at = { checkpoints, copy: record }
-  const { checkpoint: people } = kept(await recordSide(at, source, line, base))
-  if (people === base) return null
-  const { checkpoint: left, ignoredSince } = await recordCopy(at, inCopy, line, base)
+  const { checkpoint: people } = kept(await recordSide(at, source, line, origin.base))
+  if (people === origin.base) return null
+  const { checkpoint: left, ignoredSince } = await recordCopy(at, inCopy, line, origin.base)
+  const { removals, ...ours } = await countingOf(store, trees, record, { left, people })
   const names = namesIn(record)
-  const merge = kept(await checkpoints.merge({ base, left, right: people, line, names }))
+  const merge = kept(await checkpoints.merge({ ...ours, right: people, line, names }))
   const clean = merge.kind === 'merged' ? merge.checkpoint : merge.clean
   const clashes = merge.kind === 'merged' ? [] : merge.clashes
   const ignored = await statesIn(trees, left, ignoredSince)
   const { checkpoint: into } = await placed(trees, clean, ignored)
-  const counted = await countedWithout(trees, { base, people }, clashes)
-  return { trees, people, left, into, counted, clashes }
+  const counted = await countedWithout(
+    trees,
+    { base: ours.base, people },
+    clashes.map(({ path }) => path),
+  )
+  return { people, left, into, counted, clashes, removals }
 }
 
 async function notTaken(
@@ -118,11 +123,10 @@ async function openOne(
   return record.state.kind === 'building' || record.state.kind === 'closed' ? null : record
 }
 
-/** What is done for a copy before each step of whoever works in it. A landing does all of it again, so none of it is a promise. */
-export function createEarly(deps: EarlyDeps, places: Places) {
+/** What came in halfway is brought in whole, whoever began it. */
+function createWhole(deps: EarlyDeps, places: Places) {
   const { store, copies } = deps
   const { countedFrom } = createCommits(deps)
-  const read = createReadTo()
 
   async function placeOf({ origin, workspace }: CopyRecord, instance: InstanceId): Promise<Place> {
     const found = await places.find(origin.tenant, workspace, instance)
@@ -130,10 +134,58 @@ export function createEarly(deps: EarlyDeps, places: Places) {
     throw new Hindered('now', found.kind === 'gone' ? found.reason : found.kind)
   }
 
+  async function goOn(record: CopyRecord, taking: Taking): Promise<InByNow> {
+    const { copy, workspace } = record
+    const checkpoints = copies.checkpointsOf(workspace)
+    const line = lineOf.early(copy)
+    const inCopy = await placeOf(record, copy)
+    const landing = { checkpoints, copy: record, line, inCopy }
+    const { base, came, left: notIn } = await takeIn(deps, landing, taking)
+    const clash = untoldOf(taking, notIn)
+    const brought = broughtByNow(taking, came)
+    if (brought !== null) await tellOfTaking(deps, landing, taking, came)
+    const { left, into } = taking
+    const took = await countedFrom(
+      { copy: record, checkpoints },
+      base,
+      async () => {
+        const command = { copy, taking: { left, into }, base, clash, brought, atMs: deps.now() }
+        return committed(await store.onCopies('took-in', command)).kind === 'stale' ? null : 'took'
+      },
+      clash ?? record.more.clash,
+    )
+    const now = readIn(await store.copy(copy)) ?? record
+    if (now.more.taking === null) await checkpoints.release(line)
+    return { record: now, brought: took === null ? null : brought }
+  }
+
+  /** Half of what came in is no state of its own to stand at. Null: its landing is at it. */
+  async function whole(record: CopyRecord): Promise<CopyRecord | null> {
+    const { taking } = record.more
+    if (taking === null) return record
+    return record.state.kind === 'landing' ? null : (await goOn(record, taking)).record
+  }
+
+  return { placeOf, goOn, whole }
+}
+
+/** What is done for a copy before each step of whoever works in it. A landing does all of it again, so none of it is a promise. */
+export function createEarly(deps: EarlyDeps, places: Places) {
+  const { store, copies } = deps
+  const { placeOf, goOn, whole } = createWhole(deps, places)
+  const read = createReadTo()
+
+  const latestIn = async (source: InstanceId): Promise<number> => {
+    const asked = { instance: source, after: Number.MAX_SAFE_INTEGER, limit: 1, atMs: deps.now() }
+    return readIn(await store.changes(asked)).latest
+  }
+
   async function stand(tenant: string, copy: InstanceId): Promise<StepStood> {
     try {
-      const record = await openOne(deps, tenant, copy)
-      if (record === null) return { copy, missing: 'closed' }
+      const found = await openOne(deps, tenant, copy)
+      if (found === null) return { copy, missing: 'closed' }
+      const record = await whole(found)
+      if (record === null) return { copy, missing: 'landing' }
       const { root, as } = await placeOf(record, copy)
       const { checkpoint } = kept(
         await copies.checkpointsOf(record.workspace).record({
@@ -150,29 +202,6 @@ export function createEarly(deps: EarlyDeps, places: Places) {
     } catch (error) {
       return { copy, missing: error instanceof Error ? error.message : String(error) }
     }
-  }
-
-  const latestIn = async (source: InstanceId): Promise<number> => {
-    const asked = { instance: source, after: Number.MAX_SAFE_INTEGER, limit: 1, atMs: deps.now() }
-    return readIn(await store.changes(asked)).latest
-  }
-
-  /** After a stop it goes on from what is on record, whoever began it. */
-  async function goOn(record: CopyRecord, taking: Taking): Promise<InByNow> {
-    const { copy, workspace } = record
-    const checkpoints = copies.checkpointsOf(workspace)
-    const line = lineOf.early(copy)
-    const inCopy = await placeOf(record, copy)
-    const landing = { checkpoints, copy: record, line, inCopy }
-    const { base, came } = await takeIn(deps, landing, taking)
-    const brought = broughtByNow(taking, came)
-    if (brought !== null) await tellOfTaking(deps, landing, taking, came)
-    await countedFrom({ copy: record, checkpoints }, base, async () => {
-      const took = { copy, from: record.origin.base, base, brought, atMs: deps.now() }
-      committed(await store.onCopies('took-in', took))
-    })
-    await checkpoints.release(line)
-    return { record: readIn(await store.copy(copy)) ?? record, brought }
   }
 
   async function take(
@@ -201,7 +230,7 @@ export function createEarly(deps: EarlyDeps, places: Places) {
         read.note(copy, `${position} ${record.origin.base}`)
         return NOTHING
       }
-      const { people, left, into, counted, clashes } = sides
+      const { people, left, into, counted, clashes, removals } = sides
       const files = await between(checkpoints, left, into)
       const coming = await whatCame(store, checkpoints, record.origin, people, files)
       const met = await notTaken(deps, record, people, clashes, early)
@@ -214,6 +243,7 @@ export function createEarly(deps: EarlyDeps, places: Places) {
         brought: coming,
         notTaken: met,
         sinceMs: deps.now(),
+        ...removals,
       }
       const begun = committed(
         await store.onCopies('take-in', {
@@ -238,6 +268,7 @@ export function createEarly(deps: EarlyDeps, places: Places) {
 
   return {
     stand,
+    whole,
     goOn,
 
     async among(tenant: string, instances: readonly InstanceId[]): Promise<readonly InstanceId[]> {

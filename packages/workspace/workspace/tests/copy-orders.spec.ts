@@ -157,6 +157,7 @@ it('no order of commits leaves a copy, its turn and its work telling different t
             rework: { kind: 'markers-left', files },
             base: null,
             clash: null,
+            taking: null,
             brought: null,
           })
         else if (act === 'end' && acting?.kind === 'undoing')

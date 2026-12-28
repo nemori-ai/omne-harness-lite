@@ -60,7 +60,7 @@
 > **EN**: One stretch of a work thread: a context the model reads, together with every run and every call made within that context. It has an identity and a log of its own, and its work thread and its place in that thread are fixed when it is created. It outlives any single run and does not require that anyone has spoken. Once a continuity handoff has closed it, it is read-only and does not reopen.
 
 - **形态**：对象
-- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 23）
+- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 24）
 - **别混 ①**：**不是[终端会话](grounding-and-isolation.md#ul-terminal-session--终端会话--terminal-session)**。
   `Shell()` 开的那个是**执行环境里的东西**，两者毫无关系
 - **别混 ②**：不是[工作线](#ul-work-line--工作线--work-thread)。设置、授权、收件、归档与占着的资源归工作线；没有交接过的工作线只有一个会话，两者一一对应，这时说「这个会话」就是说这段对话。涉及交接时必须分清
@@ -136,7 +136,7 @@
 > sessions and scheduled job sessions are unattended. A continuity handoff does not change it.
 
 - **形态**：属性
-- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 23）
+- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 24）
 - **别混**：**不是协作模式。**协作模式是人选的做法（要不要 agent 来问），能改；值守是事实（有没有人可问），不能改。
   有人值守的会话选了 `auto-drive`，只关掉提问，仍然可以通知人；无人值守的会话什么模式都问不到人
 - **注意 ①**：**无人值守不放松权限**——需要人决定的动作被拒绝并说明没有人可以批准，不因此放行
@@ -170,7 +170,7 @@
 > **EN**: The process by which session governance closes the current session of a work thread and opens the next one to go on with the work, when repeated context compactions approach the fidelity limit or the session has taken the configured number of model steps. The current run ends as handed off, or as cancelled if the person stops it while it is winding up; in the same commit the old session becomes read-only and the new one opens with the handoff baton. After a cancelled ending the new session does not start on its own. It does not take place while the run still awaits unsettled work; work moved to the background does not count.
 
 - **形态**：过程
-- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 23） ·
+- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 24） ·
   [运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-可替换的上下文压缩服务)（rev 17）
 - **别混 ①**：不是 [agent 派发](interaction-and-dispatch.md#ul-agent-dispatch--agent-派发--agent-dispatch)的 `handoff` 模式。派发建出另一条工作线；接续交接不建工作线，也不改变任何关系
 - **别混 ②**：不是[会话分叉](#ul-session-fork--会话分叉--session-fork)。分叉共享前缀，两边各做各的；接续交接之后只有新会话在做，前面的原文留在旧会话里供只读检索
@@ -184,7 +184,7 @@
 > **EN**: The durable identity and governance boundary of one piece of work, which is what a person sees as one conversation. The inputs it receives, the settings and authorizations made for it, the external resources it holds and whether it is archived all belong to it. It consists of one session or several in turn, and at any moment only the last of them goes on with the work; a continuity handoff changes the session, not the thread. Its identity is assigned when it is created and is distinct from that of any session.
 
 - **形态**：对象
-- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 23）
+- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 24）
 - **别混 ①**：不是来源关系。agent 用 `handoff` 派出去的主会话也有来源，但那是另一件工作，自成一条工作线
 - **别混 ②**：不是[会话分叉](#ul-session-fork--会话分叉--session-fork)的几支。分叉之后两边各做各的，各成一条工作线
 - **别混 ③**：不是操作系统的线程，也不是模型 API 里的 thread。「工作线程」四个字指前者
@@ -215,7 +215,7 @@
 - **自动触发**：默认关闭，租户显式开启；自身及归档会级联影响的子会话均无未结束 Run、活跃模型／工具执行及待处理任务，连续空闲达到租户配置的时限（产品不规定固定天数）；标记常驻的主会话豁免；开展新工作终止旧计时，撤销归档后重新计时，进程重启不重置。
 - **输入处置**：归档取消待处理任务并保留历史；归档期间拒绝新任务，迟到执行事实只留痕、不入队，撤销归档不自动恢复已取消任务。
 - **形态**：过程
-- **出处**：[会话与工作：插队、取消工作和归档有不同影响范围](../../product/sessions-and-work/design.md#插队取消工作和归档有不同影响范围) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 23）；冻结会话的归档与撤销见 [#618 的决定](https://github.com/nemori-ai/omne-harness-lite/issues/618#issuecomment-6315367596)
+- **出处**：[会话与工作：插队、取消工作和归档有不同影响范围](../../product/sessions-and-work/design.md#插队取消工作和归档有不同影响范围) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 24）；冻结会话的归档与撤销见 [#618 的决定](https://github.com/nemori-ai/omne-harness-lite/issues/618#issuecomment-6315367596)
 - **别混 ①**：**不是删除。**会话的身份与历史一直在，**归档只让它从眼前收起来**
 - **别混 ②**：**不是[会话级沙箱的销毁](grounding-and-isolation.md#ul-session-sandbox--会话级沙箱--session-scoped-sandbox)。**
   那挂的是**沙箱自己的最大连续存活时间**，[同一节明写「会话可以无限期存在」](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)——
@@ -248,7 +248,7 @@
 > undoing that archival returns it to frozen, not to dormant.
 
 - **形态**：状态
-- **出处**：[会话产品页 常驻工具无法保持形状时，会话冻结](../../product/sessions-and-work/design.md#frozen)（rev 23）；[#618 的决定](https://github.com/nemori-ai/omne-harness-lite/issues/618#issuecomment-6315367596)（PanQiWei 2026-10-21 裁定：冻结是独立的会话状态，不是归档）；判定条件见已采用的 [RFC-0012 会话常驻集合的规则](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#会话常驻集合的规则r1r5)（R5b）
+- **出处**：[会话产品页 常驻工具无法保持形状时，会话冻结](../../product/sessions-and-work/design.md#frozen)（rev 24）；[#618 的决定](https://github.com/nemori-ai/omne-harness-lite/issues/618#issuecomment-6315367596)（PanQiWei 2026-10-21 裁定：冻结是独立的会话状态，不是归档）；判定条件见已采用的 [RFC-0012 会话常驻集合的规则](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#会话常驻集合的规则r1r5)（R5b）
 - **别混 ①**：不是[会话归档](#ul-session-archival--会话归档--session-archival)。冻结不中断在途的运行；归档会中断未完成的工具执行与模型响应
 - **别混 ②**：不是休眠。休眠的会话可以开始新的运行，冻结的会话不能
 - **注意 ①**：只在采用点判定。「耐久地不可装载」要有耐久证据：实现包的摘要缺失，或装载被确定性拒绝。实现暂时缺席、状态未知或被撤权时，会话用[替换件](reach-and-availability.md#ul-stand-in--替换件--stand-in)，不冻结
@@ -499,7 +499,7 @@
 > holds while still alive.
 
 - **形态**：状态
-- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 23）；「不可逆且只有一个出口」的历史来源 [PF-012 §6.6](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#66-终态不可逆且只有一个出口)（rev 25）
+- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 24）；「不可逆且只有一个出口」的历史来源 [PF-012 §6.6](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#66-终态不可逆且只有一个出口)（rev 25）
 - **别混**：**不是[终局](execution-and-outcome.md#ul-terminal-disposition--终局--terminal-disposition)**——
   终局说的是**一件[非常态](execution-and-outcome.md#ul-off-nominal--非常态--off-nominal)**走完了整条阶梯，
   这一条说的是**这一次运行**的结局。**两条线各走各的**：Run 已经落了终态，那件非常态可能还在往外交
@@ -610,7 +610,7 @@
 > one, recording which ones before stopping them).
 
 - **形态**：属性
-- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 23）
+- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 24）
 - **别混**：**不是[会话值守](#ul-session-attendance--会话值守--session-attendance)**——值守说有没有人可等；收口处置说取消时在途的调用怎么办。两项各自随创建固定
 - **注意**：取「撤回」的只有[承载会话](interaction-and-dispatch.md#ul-carrier-session--承载会话--carrier-session)；别的会话都取「交保管」
 

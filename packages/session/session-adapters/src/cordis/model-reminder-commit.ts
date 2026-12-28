@@ -8,6 +8,7 @@ import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import {
   contextScopeOf,
   deriveSessionOperation,
+  RUNTIME_CONTEXT_EVIDENCE_OWNER,
   type SessionCommand,
   type SessionFailure,
   type SessionId,
@@ -40,7 +41,7 @@ export function reminderCommand(
     JSON.stringify([tenant.value, input.scope.ref]),
   )
   const source = {
-    owner: 'runtime-context',
+    owner: RUNTIME_CONTEXT_EVIDENCE_OWNER,
     record: `${input.scope.ref}/view/${input.viewRevision}/at/${String(input.at)}`,
     revision: input.viewRevision,
     digest: `sha256:${createHash('sha256').update(JSON.stringify(input.message)).digest('hex')}`,

@@ -34,8 +34,8 @@ Commands
   omne change-permission-mode --session <id> --mode <mode> --expected-revision <n>                                          Change the permission mode of a session (never, auto_permission or bypass-permissions) at the revision read.
   omne list-session-settings --session <id>                                                                                 List the settings a session can have of its own, with what holds without that.
   omne set-session-setting --session <id> --setting <provider>/<definition>/<item> (--value <JSON> | --clear)               Set one of them for this session alone, or clear it: the value of the tenant holds again.
-  omne list-sessions [--relation <kind>] [--parent <id>] [--attendance <who>] [--definition <name>]                         List the sessions that are not archived, each with its relation (main, child or handoff) and who attends it (attended or unattended).
-  omne list-archived-sessions [--since <instant>] [--before <instant>] [--by person|auto|parent] [--title <text>]           List the archived sessions, the latest archived first. It takes the filters of list-sessions too.
+  omne list-sessions [--relation <kind>] [--parent <id>] [--attendance <who>] [--definition <name>] [--title <text>]        List the sessions that are not archived, each with its relation (main, child or handoff) and who attends it (attended or unattended).
+  omne list-archived-sessions [--since <instant>] [--before <instant>] [--by person|auto|parent]                            List the archived sessions, the latest archived first. It takes the filters of list-sessions too.
   omne calls list|show|output|children|stop|background                                                                      List the background tool calls of a session, read one or the calls under it, or stop or background it.
   omne list-cards                                                                                                           List the cards that wait for a person.
   omne read-card --request <id> --card <id>                                                                                 Read one card.

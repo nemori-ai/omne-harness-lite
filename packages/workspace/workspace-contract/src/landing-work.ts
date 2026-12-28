@@ -77,16 +77,18 @@ function hasNoPlaceBeside(those: readonly Ahead[]): (file: Ahead) => boolean {
   }
 }
 
-export type Respelling = Readonly<{ from: FileToWrite; to: FileToWrite }>
+export type Respelling<T = FileToWrite> = Readonly<{ from: T; to: T }>
 
-export function respellingsIn({ files }: LandingWork): readonly Respelling[] {
-  const left = files.filter(({ came }) => came === 'left')
-  const coming = new Map(left.filter(comes).map(file => [foldedPath(file.path), file]))
-  return left.filter(goes).flatMap(from => {
+export function respellingsAmong<T extends Ahead>(files: readonly T[]): readonly Respelling<T>[] {
+  const coming = new Map(files.filter(comes).map(file => [foldedPath(file.path), file]))
+  return files.filter(goes).flatMap(from => {
     const to = coming.get(foldedPath(from.path))
     return to === undefined || from.now === null ? [] : [{ from, to }]
   })
 }
+
+export const respellingsIn = ({ files }: LandingWork): readonly Respelling[] =>
+  respellingsAmong(files.filter(({ came }) => came === 'left'))
 
 export function respelled(work: LandingWork, { from, to }: Respelling): LandingWork {
   const files = work.files.map(file =>
@@ -171,15 +173,21 @@ export function alsoAside(work: LandingWork, path: RelativePath, theirs: string)
   return { ...work, aside: [...work.aside, { path, theirs, written }] }
 }
 
+export function namesKnownAfterStop(
+  work: LandingWork,
+  holds: (path: RelativePath) => FileState,
+): LandingWork {
+  const given = respellingsIn(work).find(
+    ({ from, to }) => holds(from.path) === null && holds(to.path) !== null,
+  )
+  return given === undefined ? work : namesKnownAfterStop(respelled(work, given), holds)
+}
+
 /** After a stop nobody knows how far the writing came: what each file holds now tells it. A third content is never guessed at. */
 export const lookedAfterStop = (
   work: LandingWork,
   holds: (path: RelativePath) => FileState,
 ): LandingWork => {
-  const [one] = respellingsIn(work).filter(
-    ({ from, to }) => holds(from.path) === null && holds(to.path) === from.now,
-  )
-  if (one !== undefined) return lookedAfterStop(respelled(work, one), holds)
   const isThere = ({ path, into }: FileToWrite) => holds(path) === into
   const isOther = (file: FileToWrite) => !isThere(file) && holds(file.path) !== file.now
   const written = work.files
@@ -193,10 +201,15 @@ export const lookedAfterStop = (
 export const hasWritten = ({ rounds, files }: LandingWork): boolean =>
   files.some(isWritten) || rounds.some(round => round.length > 0)
 
+const hasOtherSpelling = ({ peopleHadBefore }: FileToWrite) => peopleHadBefore !== undefined
+
 export function roundsOf({ rounds, files }: LandingWork): readonly LandingRound[] {
   const written = files
-    .filter(isWritten)
-    .map(({ path, people, into }): LandedFile => ({ path, before: people, after: into }))
+    .filter(file => isWritten(file) || hasOtherSpelling(file))
+    .map((file): LandedFile => {
+      const { path, people, now, into } = file
+      return { path, before: people, after: isWritten(file) ? into : now }
+    })
   return [...rounds, written].filter(round => round.length > 0)
 }
 

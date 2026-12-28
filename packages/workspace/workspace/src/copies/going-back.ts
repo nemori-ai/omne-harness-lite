@@ -10,7 +10,9 @@ type Place = Readonly<{ checkpoint: CheckpointId; base: CheckpointId }>
 /** How it is now is on record first, so going back can be gone back on as well. */
 export const createGoingBack =
   ({ store, copies, now, diagnose }: CopyDeps, places: Places, early: Early) =>
-  async (record: CopyRecord, asked: Place | 'before-it-went-back'): Promise<CopyGoneBack> => {
+  async (seen: CopyRecord, asked: Place | 'before-it-went-back'): Promise<CopyGoneBack> => {
+    const record = await early.whole(seen)
+    if (record === null) return { kind: 'refused', reason: 'landing' }
     const { copy, workspace, origin, more } = record
     const to = asked === 'before-it-went-back' ? more.wentBack : asked
     if (to === null) return { kind: 'refused', reason: 'never-went-back' }

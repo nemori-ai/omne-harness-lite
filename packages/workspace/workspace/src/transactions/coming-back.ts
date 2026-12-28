@@ -91,7 +91,7 @@ export function cameBack(
   if (decision.kind !== 'do') return { kind: 'superseded' }
   txn.placeInstance(copy, { occupancy, material })
   txn.setInstanceState(copy, 'active')
-  const placed = lodged({ ...record, more: { ...record.more, taking: null } }, decision.next)
+  const placed = lodged(record, decision.next)
   txn.updateCopy({ ...placed, state: { kind: 'open' }, why: null, changedAtMs: atMs })
   noteOperation(txn, { tenant, operation, kind: 'bring-back', digest: copy })
   return { kind: 'open' }
@@ -136,7 +136,7 @@ export function goBack(
     more: {
       ...record.more,
       taking,
-      clash: null,
+      ...(record.more.isClashUntold !== true && { clash: null }),
       wentBack: { checkpoint: taking.left, base: record.origin.base },
     },
   })

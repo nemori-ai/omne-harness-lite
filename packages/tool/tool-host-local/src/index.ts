@@ -131,6 +131,7 @@ export { createLocalToolResultDelivery, type LocalDeliveryInput } from './result
 export { createLocalToolForwarding } from './tool-forwarding.ts'
 export type { LocalToolForwarding, LocalToolForwardingInput } from './tool-forwarding.ts'
 
+export type { LateOutcome, TellLateOutcome } from './late-outcomes.ts'
 export { TOOL_FORWARDING_OWNER, forwardIntentOfCall } from './invocation-forwarding.ts'
 export {
   createLocalArgumentsCheck,

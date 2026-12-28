@@ -1,23 +1,16 @@
-import {
-  landingModel,
-  START,
-  type InCopy,
-  type InSource,
-  type Path,
-  type World,
-} from './landing-world.ts'
-import { RACED_TWICE } from './landing-plans.ts'
+import { landingModel, type Path, type World } from './landing-world.ts'
+import { RACED_TWICE, madeFirst } from './landing-plans.ts'
 
 const model = landingModel(RACED_TWICE)
-let world: World = START
+let world: World = madeFirst(RACED_TWICE)
 
-export const doEdit = (index: 0 | 1 | 2) => {
+export const doEdit = (index: 1 | 2) => {
   world = model.edit(world, index)
 }
-export const doInCopy = (act: InCopy) => {
+export const doInCopy = (act: 'finish' | 'begin') => {
   world = model.inCopy(world, 'a', act)
 }
-export const doInSource = (act: InSource) => {
+export const doInSource = (act: 'settle' | 'close' | 'stop') => {
   world = model.inSource(world, act)
 }
 export const doWrite = (at: Path, how: 'alone' | 'and stop') => {
@@ -26,7 +19,7 @@ export const doWrite = (at: Path, how: 'alone' | 'and stop') => {
 export const doWriteWhileThePersonDoes = (index: 1 | 2) => {
   world = model.writeWhilePersonDoes(world, index)
 }
-export const doUndo = (of: 0 | 1) => {
+export const doUndo = (of: 0) => {
   world = model.undo(world, of)
 }
 

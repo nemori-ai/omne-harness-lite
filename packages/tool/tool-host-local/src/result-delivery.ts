@@ -23,6 +23,7 @@ import {
   type ToolCallId,
   type ToolDelivery,
   type ToolResultReceiver,
+  type ToolTerminal,
 } from '@omne-harness/tool-contract'
 import {
   judgeHandoff,
@@ -63,7 +64,13 @@ export type LocalDeliveryInput<P, B extends ContentBlock> = Readonly<{
   warn?: (message: string) => void
   now?: () => number
   forwardedCopies?: (
-    call: Readonly<{ tenant: TenantId; call: ToolCallId; request: FixedToolRequest }>,
+    call: Readonly<{
+      tenant: TenantId
+      call: ToolCallId
+      request: FixedToolRequest
+      /** How the call ended; absent for a later version of its result. */
+      terminal?: ToolTerminal
+    }>,
   ) => Promise<'released' | 'unavailable'>
 }>
 
@@ -512,12 +519,12 @@ export function createLocalToolResultDelivery<P, B extends ContentBlock>(
     record: DeliveryRecord,
   ): Promise<boolean> {
     if (record.phase.kind !== 'released') return record.phase.kind === 'done'
-    if (
-      input.forwardedCopies !== undefined &&
-      (await input.forwardedCopies({ tenant: access.tenant, call: access.call, request })) !==
-        'released'
-    )
-      return false
+    const { payload } = record
+    const { tenant, call } = access
+    const ended = payload.relation === 'original'
+    const given = { tenant, call, request, ...(ended ? { terminal: payload.terminal } : {}) }
+    const released = await input.forwardedCopies?.(given)
+    if (released !== undefined && released !== 'released') return false
     const finished = await state.save(
       access,
       { ...record, phase: { kind: 'done', evidence: record.phase.evidence } },

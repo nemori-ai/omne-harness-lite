@@ -4,6 +4,7 @@ import {
   FileIcon,
   InlineNotice,
   LoadingState,
+  Prose,
   RetryIcon,
 } from '@omne-harness/ui-kit'
 import type { WorkspaceLandingReadBody } from '@omne-harness/workspace-protocol'
@@ -115,7 +116,11 @@ function Brought({
           </>
         )}
       </p>
-      {landing.kind === 'own' && landing.about !== '' ? <p>{landing.about}</p> : null}
+      {landing.kind === 'own' && landing.about !== '' ? (
+        <div className="workspace-landing-about">
+          <Prose text={landing.about} unlinked />
+        </div>
+      ) : null}
       {files.length === 0 ? (
         <EmptyState icon={FileIcon} title="这一次带来的文件已经列不出来了。" />
       ) : (

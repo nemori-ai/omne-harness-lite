@@ -100,6 +100,10 @@ describe('omne search', () => {
       'only',
       '--kinds',
       'user,reminder',
+      '--parts',
+      'thinking,call',
+      '--workspace',
+      'wsp_shop',
       '--any-visibility',
       '--since',
       '2026-11-01T00:00:00Z',
@@ -123,6 +127,8 @@ describe('omne search', () => {
       sessions: [sessionId, OTHER_SESSION],
       archived: 'archived',
       kinds: ['message.user', 'message.system_reminder'],
+      parts: ['thinking', 'call'],
+      workspace: 'wsp_shop',
       modelReadable: 'any',
       from: '2026-11-01T00:00:00Z',
       to: '2026-11-02T00:00:00Z',
@@ -147,6 +153,33 @@ describe('omne search', () => {
     expect((await cli(['search', '--text', '受理'])).stderr).toBe(
       'omne search: not through: the newest part of the logs was not read through\n',
     )
+  })
+
+  it('tells a thought and a tool call from what was said, and how many sessions it left out', async () => {
+    const said = { kind: 'message.assistant' }
+    const hits = [
+      hit('17', { ...said, part: 'call' }),
+      hit('9', { ...said, part: 'thinking' }),
+      hit('3', { ...said, part: 'words' }),
+    ]
+    await searching(() => found(page(hits, { unplaced: 2 })))
+    const result = await cli(['search', '--text', '受理', '--workspace', 'wsp_shop'])
+    expect(result.stdout.split('\n').map(line => line.split('  ')[2])).toEqual([
+      'assistant call',
+      'assistant thinking',
+      'assistant',
+      undefined,
+    ])
+    expect(result.stderr).toBe(
+      'omne search: 2 sessions not searched: their workspace is not known\n',
+    )
+    const json = await cli(['search', '--text', '受理', '--workspace', 'wsp_shop', '--json'])
+    expect(JSON.parse(json.stdout)).toMatchObject({ body: { unplaced: 2 } })
+    for (const bad of [
+      ['--parts', 'title'],
+      ['--workspace', ''],
+    ])
+      expect((await cli(['search', '--text', 'x', ...bad])).code).toBe(2)
   })
 
   it('with --all follows the cursor to the end, and --json prints one object and nothing else', async () => {

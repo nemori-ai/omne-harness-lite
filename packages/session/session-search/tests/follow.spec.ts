@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { followSession } from '../src/index.ts'
+import { compileQuery, followSession } from '../src/index.ts'
 import { createMemoryIndex, createMemoryLog } from '../src/testing.ts'
 import { S1, TENANT, said } from './search-support.ts'
+import { LIMITS, queryOf, regex } from './support.ts'
+
+const everything = compileQuery(queryOf({ content: regex('(?s).') }), LIMITS)
+if (typeof everything === 'string') throw new Error(everything)
+const EVERYTHING = everything.spec
 
 function followed() {
   const log = createMemoryLog()
@@ -21,6 +26,7 @@ function followed() {
       tenant: TENANT,
       generation,
       plan: { kind: 'any' },
+      spec: EVERYTHING,
       sessions: null,
       window: { from: null, to: null },
       before: null,

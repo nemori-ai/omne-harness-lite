@@ -24,7 +24,6 @@ export const S3 = 'session-3' as SessionId
 /** Small batches and pages so that every loop turns more than once; budgets out of the way. */
 export const ROOMY: SearchLimits = {
   candidateBatch: 4,
-  verifyBatch: 3,
   timeBudgetMs: 1_000_000,
   maxCandidates: 1_000_000,
   scanBytes: 1_000_000_000,

@@ -143,6 +143,11 @@
     font-size: var(--omne-text-caption);
     overflow-wrap: anywhere;
   }
+  .workspace-landing-about {
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    overflow-wrap: anywhere;
+  }
   .workspace-landing-changes code {
     font-family: var(--omne-font-mono);
   }

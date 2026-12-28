@@ -31,5 +31,9 @@ export const createLastOf =
     return { checkpoint, leftOut: paths.length === 0 ? null : leftOut }
   }
 
+/** Nobody asked for that one to go, and a repository in it would be nowhere else. */
+export const isKeptFor = (why: CopyWhy | null, last: Last | null): boolean =>
+  why?.kind === 'all-landed' && last !== null && last.leftOut !== null
+
 export const withLeftOut = <Y extends CopyWhy | null>(why: Y, last: Last | null): Y | CopyWhy =>
   why?.kind === 'discarded' && last?.leftOut ? { ...why, repositoriesNotKept: last.leftOut } : why

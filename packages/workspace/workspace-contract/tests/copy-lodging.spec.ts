@@ -68,8 +68,21 @@ describe('the directory of a copy, whoever takes it away or lays it out, and whe
     }).toEqual({ landsAfterAStop: true, isGone: true, isOvertaken: true })
   })
 
-  it.each(Object.entries(BROKEN))('finds what was wrong before: %s', (_name, plan) => {
-    expect(everyWay(plan).broken).not.toBeNull()
+  it.each([
+    ['recordsAfterAStop', 'what it had last lacks a file nobody took out of it'],
+    ['standsWhereverThereIsOne', 'it comes back without what it had'],
+    ['laysInPlace', 'two lay it out at one place'],
+    ['takesWhateverIsThere', 'a copy is open and nothing is at its place'],
+    ['slowOneEnds', 'git knows of one that is gone'],
+    ['keepsByPlace', 'git does not know an open copy'],
+    ['beginsUnseen', 'it is closed under the round that goes on in it'],
+    ['neverMindsMeanwhile', 'work is lost'],
+  ] as const)('finds what was wrong before: %s: %s', (name, what) => {
+    expect(everyWay(BROKEN[name]).broken).toBe(what)
+  })
+
+  it('finds each of them', () => {
+    expect(Object.keys(BROKEN)).toHaveLength(8)
   })
 })
 

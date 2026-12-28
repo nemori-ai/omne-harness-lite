@@ -21,7 +21,10 @@ import {
   sourceDomain,
   TOOL_FORWARDING_OWNER,
 } from './invocation-forwarding.ts'
+import { toldOfOutcome } from './late-outcomes.ts'
 import { NOT_TOLD, toldOfFiles } from './told-touches.ts'
+
+const OUTCOME_NOT_TOLD = fail({ kind: 'unavailable' as const, dependency: 'late-outcomes' })
 
 export type ReceivedCopy = Readonly<{
   kind: 'forwarding-copy'
@@ -114,6 +117,7 @@ export function createForwardingReceiver<P, B extends ContentBlock>(
           return fail({ kind: 'unavailable', dependency: 'forwarding-receipt' })
         return succeed({ key: payload.key, evidence: handoff.ok.custody })
       }
+      if (!(await toldOfOutcome(input, access, payload, stored))) return OUTCOME_NOT_TOLD
       const revision = nextSourceRevision(read.revision)
       const evidence = { owner: TOOL_FORWARDING_OWNER, record, revision, digest }
       const copy: ReceivedCopy = {

@@ -30,12 +30,9 @@ import type {
   TenantDomainLookup,
 } from '@omne-harness/sql-contract'
 import { canonicalDigest } from '@omne-harness/tool'
-import {
-  readToolCallGoing,
-  readToolWaitOpen,
-  toolWaitOpenGuardFacts,
-} from '@omne-harness/tool-storage-sql'
+import { toolWaitOpenGuardFacts } from '@omne-harness/tool-storage-sql'
 import type { TrustedCustody } from '../secret-custody/trusted.ts'
+import type { CallStandings, StandingQuestion } from './call-standing.ts'
 import { formSecretKeeper } from './form-keeper.ts'
 
 export const HITL_DESTINATION = 'harness.hitl'
@@ -59,7 +56,7 @@ export function toolOriginGuards(tenant: string): (origin: Origin) => readonly F
 }
 
 // Where the owners keep their records apart from the cards, the same two questions are asked of
-// them by a read before the commit: the Run in the session's domain, the wait in the slot's.
+// them by a read before the commit: the Run in the session's domain, the wait in the domain of the slot that ran the call.
 export function toolOriginStanding(
   input: Pick<ToolHitlHostInput, 'storage' | 'owners'>,
   tenant: string,
@@ -71,12 +68,17 @@ export function toolOriginStanding(
     if (origin.runRef !== undefined)
       return runStanding(input.storage, owners, tenant, origin.sessionRef, origin.runRef)
     if (origin.kind !== 'tool') return 'unknown'
-    const found = await owners.slots()?.lookup({ tenant })
-    if (found?.kind !== 'ready') return 'unknown'
-    const wait = { tenant, call: origin.toolCallRef, wait: origin.positionRef }
-    const standing = await readToolWaitOpen(input.storage, found.domain, wait)
-    return standing === 'unknown' ? 'unknown' : standing === 'open' ? 'in-progress' : 'ended'
+    return callStanding(owners, {
+      tenant,
+      call: origin.toolCallRef,
+      wait: origin.positionRef,
+    })
   }
+}
+
+async function callStanding(owners: Owners, question: StandingQuestion): Promise<Standing> {
+  const standing = await owners.calls(question)
+  return standing === 'absent' ? 'ended' : standing
 }
 
 async function runStanding(
@@ -108,11 +110,7 @@ export function toolOriginWork(
     if (origin.runRef !== undefined)
       return runStanding(input.storage, owners, tenant, origin.sessionRef, origin.runRef)
     if (origin.kind !== 'tool') return 'unknown'
-    const found = await owners.slots()?.lookup({ tenant })
-    if (found?.kind !== 'ready') return 'unknown'
-    const call = { tenant, call: origin.toolCallRef }
-    const going = await readToolCallGoing(input.storage, found.domain, call)
-    return going === 'going' ? 'in-progress' : going
+    return callStanding(owners, { tenant, call: origin.toolCallRef })
   }
 }
 
@@ -122,7 +120,7 @@ export type ToolHitlHostInput = Readonly<{
   /** Given by an assembly that keeps each session and each slot in its own domain. */
   owners?: Readonly<{
     sessions: () => SessionDomainLookup | undefined
-    slots: () => TenantDomainLookup | undefined
+    calls: CallStandings
   }>
   combination: Readonly<{ combinationVersion: string; manifestDigest: string }>
   verifier: () => PrincipalVerifier | undefined

@@ -11,6 +11,7 @@ import type {
   CopyState,
   CopyWhy,
   DirectoryKind,
+  FileState,
   FilesNamed,
   Handing,
   InstanceId,
@@ -42,6 +43,14 @@ export type CopyRecord = Readonly<{
   changedAtMs: number
   isCleared: boolean
   more: CopyMore
+}>
+
+export type RemovalLeft = Readonly<{
+  path: RelativePath
+  was: FileState
+  as?: RelativePath
+  landings: readonly LandingId[]
+  moved?: Readonly<{ by: LandingId; isOut: boolean }>
 }>
 
 export type ClashHeld = Readonly<{
@@ -97,6 +106,7 @@ export type CopyMore = Readonly<{
   startedAtMs: number
   prepared: CheckpointId | null
   clash: ClashHeld | null
+  isClashUntold?: boolean
   taking: Taking | null
   said: SaidOfLanding | null
   wentBack: Readonly<{ checkpoint: CheckpointId; base: CheckpointId }> | null
@@ -105,6 +115,7 @@ export type CopyMore = Readonly<{
   /** What came with it beside its checkpoint, and its agent removed: it does not come again. */
   notBrought?: readonly RelativePath[]
   settling: readonly ClashMet[]
+  removalsLeft?: readonly RemovalLeft[]
   /** What came in while its line was at work. Where no check says whether it goes together, the line looks at it once, before it lands. */
   unlooked?: Brought | null
   marks: readonly CopyMark[]
@@ -136,7 +147,43 @@ export type Taking = Readonly<{
   brought: Brought | null
   notTaken?: readonly ClashMet[]
   toldApart?: readonly string[]
+  removalsLeft?: readonly RemovalLeft[]
+  by?: LandingId
 }>
+
+export const withoutTaking = ({ taking, ...more }: CopyMore): CopyMore => ({
+  ...more,
+  taking: null,
+  removalsLeft: taking?.removalsLeft ?? more.removalsLeft ?? [],
+})
+
+const CLASHES_KEPT = 30
+export const alsoClashing = (
+  known: readonly ClashMet[],
+  met: readonly ClashMet[],
+): readonly ClashMet[] =>
+  [...new Map([...known, ...met].map(clash => [clash.path, clash])).values()].slice(-CLASHES_KEPT)
+
+export const withUntold = (more: CopyMore, clash: ClashHeld | null): CopyMore =>
+  clash === null
+    ? more
+    : {
+        ...more,
+        clash,
+        isClashUntold: true,
+        settling: alsoClashing(more.settling, clash.clashes),
+      }
+
+export const clashingWith = ({ clashes, source }: ClashHeld): Rework => ({
+  kind: 'clashing',
+  clashes,
+  count: clashes.length,
+  source,
+})
+
+export type TakingNamed = Pick<Taking, 'left' | 'into'>
+export const isHalfIn = ({ more: { taking } }: CopyRecord, named: TakingNamed): boolean =>
+  taking?.left === named.left && taking.into === named.into
 
 export type LandingSpent = Readonly<{
   turnAtMs: number | null
@@ -152,7 +199,6 @@ export type LandingAsk = Readonly<{
   about: string
   uncheckedFor: string | null
   askedAtMs: number
-  taking: Taking | null
   check?: CheckAsked | null
   spent?: LandingSpent
 }>
@@ -227,6 +273,7 @@ export type WorkInHand = Readonly<{
   isGivingBack?: true
   baseIfStopped: CheckpointId | null
   files: FilesNamed
+  removals?: readonly RemovalLeft[]
   checked: CheckedBy
   recordedAtMs: number
 }>

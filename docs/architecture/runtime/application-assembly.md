@@ -137,6 +137,7 @@
 | `notification-session` | 行体：`@omne-harness/notification-session` 的 `sessionInputChannel`，通知认识会话的那一侧。向 `sessionInputSources` 登记来源 `notification.delivery`（收系统主体、受理即叫醒），往 `notification.channels` 放渠道「会话输入」（`session-input`，带锁）：一个投递单元成为它所属工作线的一条系统提醒输入，提交标识取单元的标识，所以一个单元在一条工作线上至多一条输入；输入的出处记着单元与它叫醒的一轮是第几层。送输入以通知的系统主体经 `session` 送给工作线。渠道另答「这个去处此刻忙不忙」：工作线有在跑的一轮、或「接着做」的那一轮还没开，就是忙，读不到答不知道；会话的提交事件里有一轮结束时，叫 `notificationChannels` 再看这个租户。两个强单元之间的最小间隔是这一行的配置。它不要求别的行：会话的输入来源点与通知的渠道点在时才登记，不在时闲着 | 无公开服务 | `notificationPrincipal`（受信）、`sessionWorkPrincipals`（受信） | `sessionInputSources`、`notificationChannels` 与 `dynamis` 在时登记，撤下时自己撤回；`session` 每次投递现取，取不到这次投递记未知。在途的投递各有结局后渠道才撤完，没送出的单元留在通知的存储里，回来后接着投 | `minIntervalMs` |
 | `model-tools` | 行体：`@omne-harness/model-tools`，Model 认识 Tool 的那一侧。把工具 `Models` 交给工具的发行清单；把等待契约 `call-wait` 与它的桥登记到 Tool 的决定桥表上；经 `modelRuntime` 的接收登记，把结果接收方登记到 `model-tools` 的 consumer owner 下，登记随这一行撤除；这个 owner 声明为工作免守，已保存的证据由调用与结果版本派生，交给 Model 的证据核对；桥收到等待失效时，以由工具调用派生的操作取消这次 Model 调用。一次调用所在的会话取核过的会话工作主体所属的会话，不取模型给的值。读一次调用的等待记录用该会话的工作主体 | 无公开服务 | `modelRuntime`、`modelProfiles`、`modelRequestPreparation`、`modelDecisionPreparation`、`toolCommands`、`toolInstanceHost` | `modelResultSessions`；会话工作主体的签发口；`composition`，行体承载，停止时先撤接收方，再撤桥 | 无 |
 | `model-tools-session` | 行体：`model-tools` 认识会话的那一侧，在应用装配里，不在 Model 组。向 `sessionInputSources` 登记来源 `model.results`（系统主体，按请求叫醒），实现 `ModelResultSessions`：以 `model-tools` 的系统主体把输入送给发起调用的工作线，身份由来源、请求号与工作线派生，同一个请求号再送认回；工作线已归档或当前会话已冻结答拒绝。行体装上 `model-tools` 的维护授予（只有送输入一项），停下时撤销 | 无公开服务 | `modelToolsPrincipal`（受信） | `session`、`sessionInputSources`（出现时登记）；`composition`，行体承载，停止时撤下来源与端口 | 无 |
+| `tool-outcomes-session` | 行体：`tool-runtime` 送出迟到结局时认识会话的那一侧。向 `sessionInputSources` 登记来源 `tool.outcomes`（系统主体，按请求叫醒），实现 `TellLateOutcome`：经 `Tools` 转发的调用在父调用答了「还没结束」之后才收场时，以 `tool-outcomes` 的系统主体把结局送给那条工作线，同一个请求号再送认回；工作线已归档或当前会话已冻结时没有人要告诉，结果照常存着。行体装上 `tool-outcomes` 的维护授予（只有送输入一项），停下时撤销；这一行不在时父调用不承诺结局会自己回来 | 无公开服务 | `toolOutcomesPrincipal`（受信） | `session`、`sessionInputSources`（出现时登记）；`composition`，行体承载，停止时撤下来源与端口 | 无 |
 | `system-extensions` | 应用成员的行：受信系统扩展的登记点，配置里写这个发行声明了哪几份贡献。Agent 宿主每次经过开始时来读成员：声明了却不在的贡献算依据不可用，不当作没有成员；同一个位置上的几份，先问配置里声明的，再问官方 Plugin 带来的，最后问配置里写明放最后的，「收尾之前」是先告诉它文件被别人改了，再由目标判做没做完，末了再看一眼有没有别人的改动；没有这一行的装配没有系统来源。成员的实现也从这里解析，按记录里的声明与精确采用找回它的贡献 | `harnessSystemExtensions` | 无 | 无 | 无 |
 | `session-others-changed` | 应用成员的行：会话知道别人改了它碰过的文件的那一侧。Agent 宿主在每一步取输入之前问它，它向工作区问别人改了什么，有就受理成会话的一条提醒；另把「收尾之前」的两次询问（最先一次、最后一次）登记到 `harnessSystemExtensions`。先核会话此刻挂着的实例与读的范围，再照它自己的文件工具那样问读的关口；最多等「每一步之前看一眼工作区」那项设置写的几秒 | `sessionOthersChanged` | `harnessSystemExtensions` | 会话、工作区的改动记录、`sessionWorkingDirectory`（受信）、`sessionFileReading` 与设置：每次询问现取，不在时答没问到，这一步照常往下 | 无；没有生命周期，随插件的作用域登记与撤下 |
 | `workspace-copies` | 应用成员的行：会话与派发认识副本的那一侧。把「收尾之前」的合入登记到 `harnessSystemExtensions`（`workspace-landing`，排在官方目标查验之前）；Agent 宿主每起一步之前问它，把还没等到结局的合入叫走；向 `sessionInputSources` 登记来源 `workspace.landing`，向 `session.context-blocks` 登记块 `session.workspace-copy`；把隔离副本与许可预核两个端口挂给 `dispatch` 行，把副本的在用与许可两问挂给 `workspace` 行；承载系统作业 `workspace-landing`，只有持有系统单元的进程做合入与清理。会话的工作快照与工作目录以装配签发的该会话的工作主体读 | `sessionCopies` | `workspaceCopies`、`harnessSystemExtensions`、`workspacePrincipal`（受信） | 会话、`sessionInputSources`、`session.context-blocks`、`sessionWorkingDirectory`（受信）、`sessionActionStanding`、`workspaceInstances`、`workspaceContents`、`telemetry` 与 locality：每次现取，不在时答没问到，合入照旧等着；`composition`，行体承载，停止时撤下各端口与作业 | 无 |
@@ -262,6 +263,7 @@ flowchart LR
   model-request-preparation --> model-tools
   tool-host --> model-tools
   model-tools-session -. modelResultSessions .-> model-tools
+  tool-outcomes-session -. tellLateOutcome .-> tool-runtime
   system-extensions --> session-others-changed
   workspace -.-> session-others-changed
   session-others-changed -.-> agent-host
@@ -647,6 +649,7 @@ flowchart LR
 | `schedule-session` | `definitionMappings`、`schedulePrincipal`、`sessionModesInstallation`、`sessionWorkingDirectory` |
 | `notification-session` | `notificationPrincipal`、`sessionWorkPrincipals` |
 | `model-tools-session` | `modelToolsPrincipal` |
+| `tool-outcomes-session` | `toolOutcomesPrincipal` |
 | `mcp-notification` | `mcpNotificationPrincipal`、`tenantDomainScannerPrincipal` |
 | `canvas` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration` |
 | `drb` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration`、`principalVerifier`、`principalIssuer` |
@@ -701,7 +704,7 @@ flowchart LR
 
 ### 内存状态登记
 
-发行配置 `apps/harness-server/config/serve.distribution.json` 列的 148 个行，每一块活过一次请求的模块级或闭包级可变集合（`Map`、`Set`）登记在下表，格式为 `` `<名字>`（<种类>／<范围>／<场景>） ``，没有的填 `无`。种类取自 `视图`、`活体`、`作业`、`信号`、`上限`、`进程自己的`、`固定的`；范围取自 `会话`、`槽`、`租户`、`系统`、`登录`、`整机`、`进程`。仓库规则 `row-state-registered` 对未登记的集合报错。
+发行配置 `apps/harness-server/config/serve.distribution.json` 列的 150 个行，每一块活过一次请求的模块级或闭包级可变集合（`Map`、`Set`）登记在下表，格式为 `` `<名字>`（<种类>／<范围>／<场景>） ``，没有的填 `无`。种类取自 `视图`、`活体`、`作业`、`信号`、`上限`、`进程自己的`、`固定的`；范围取自 `会话`、`槽`、`租户`、`系统`、`登录`、`整机`、`进程`。仓库规则 `row-state-registered` 对未登记的集合报错。
 
 | 行 id | 内存状态登记 |
 | --- | --- |
@@ -813,6 +816,7 @@ flowchart LR
 | `notification-session` | 无 |
 | `model-tools` | 无 |
 | `model-tools-session` | 无 |
+| `tool-outcomes-session` | 无 |
 | `system-extensions` | 无 |
 | `session-others-changed` | 无 |
 | `workspace-copies` | `known`（进程自己的／进程／—）；`hindered`（作业／系统／—）；`quiet`（活体／会话／—）；`ends`（活体／会话／—）；`running`（作业／会话／—）；`told`（活体／会话／—） |
@@ -899,6 +903,7 @@ flowchart LR
 | 日程的系统主体（`schedulePrincipal`） | `schedule-session` | 由装配入口签发的系统主体，入口对象模块 `schedulePrincipal` 在受信作用域 provide，只对这一行可见。它持有维护授予表里建会话一项用途，每次调用都带那个租户；授予由这一行装上，这一行没装着时被撤销。目标的权限口认它是作业会话的建立者：能读、设、取消、中止，别的都不能。它只对自己建的会话调用：会话的编号由租户与 Job 派生 |
 | 通知的系统主体（`notificationPrincipal`） | `notification-session`、`notification` | 由装配入口签发的系统主体，入口对象模块 `notificationPrincipal` 在受信作用域 provide，只对这两行可见。它持有维护授予表里送输入一项用途，每次调用都带那个租户；授予由 `notification-session` 装上，那一行没装着时被撤销。别的会话操作被拒。`notification` 行把它交给来源的每一次拉取，拉取经它开口 |
 | Models 的系统主体（`modelToolsPrincipal`） | `model-tools-session` | 由装配入口签发的系统主体，入口对象模块 `modelToolsPrincipal` 在受信作用域 provide，只对这一行可见。它持有维护授予表里送输入一项用途，每次调用都带那个租户；授予由 `model-tools-session` 装上，那一行没装着时被撤销。别的会话操作被拒 |
+| 送出迟到结局的系统主体（`toolOutcomesPrincipal`） | `tool-outcomes-session` | 由装配入口签发的系统主体，入口对象模块 `toolOutcomesPrincipal` 在受信作用域 provide，只对这一行可见。它持有维护授予表里送输入一项用途，每次调用都带那个租户；授予由 `tool-outcomes-session` 装上，那一行没装着时被撤销。别的会话操作被拒 |
 | Live 的系统主体（`livePrincipal`） | `live` | 由装配入口签发的系统主体，入口对象模块 `livePrincipal` 在受信作用域 provide，只对这一行可见。它持有维护授予表里送输入一项用途，用来把通话输入来源的条目与停下的说明交进会话，每次调用都带那个租户；授予由 `live` 装上，那一行没装着时被撤销。别的会话操作被拒 |
 | 浏览器的系统主体（`browserPrincipal`） | `browser-access` | 由装配入口签发的系统主体，入口对象模块 `browserPrincipal` 在受信作用域 provide，只对这一行可见。它持有维护授予表里两项用途，每次调用都带那个租户：人接管、锁住或关掉 agent 正在用的一页时，把一条系统消息插进拥有那一页的工作线正在跑的一轮（`session-interrupt`）；人交还或到时交回时送一条输入叫醒它（`session-input`）。消息里没有页面的任何内容。授予由这一行装上，这一行没装着时被撤销。别的会话操作被拒 |
 | 桌面的系统主体（`computerPrincipal`） | `computer-access` | 由装配入口签发的系统主体，入口对象模块 `computerPrincipal` 在受信作用域 provide，只对这一行可见。它持有维护授予表里一项用途，每次调用都带那个租户：人熔断、接管、锁住时，把一条系统消息插进被打断的工作线正在跑的一轮（`session-interrupt`），没有在跑的一轮就不送，解锁也不送；当时打断过一轮的，窗口还给它时送一条会叫醒它的（`session-input`）。消息里只有我们自己给窗口的引用，没有应用与窗口的任何内容。授予由这一行装上，这一行没装着时被撤销。别的会话操作被拒 |

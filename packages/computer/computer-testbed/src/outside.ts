@@ -36,7 +36,9 @@ export type Exposure = Readonly<{
   msInFront: Readonly<Record<string, number>>
   theirWindows: number
   windowsMoved: number
+  moves: readonly string[]
   displaysMoved: readonly string[]
+  copies: number
 }>
 
 /** Looks on from outside until `ends`, or until the person is back: then `whenBack` is told at once. */

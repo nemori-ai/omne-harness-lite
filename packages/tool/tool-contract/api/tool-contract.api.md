@@ -403,6 +403,7 @@
 - `ToolFinalEnvelope` · `materials.d.ts`
 - `ToolFinalPlanner` · `materials.d.ts`
 - `ToolForwardBinding` · `forwarding.d.ts`
+- `ToolForwardLeft` · `forwarding.d.ts`
 - `ToolForwardParent` · `forwarding.d.ts`
 - `ToolForwardRuntime` · `forwarding.d.ts`
 - `ToolForwardSource` · `forwarding.d.ts`
@@ -2974,6 +2975,7 @@ export type ToolForwardSourceOutcome = (Readonly<{
     kind: 'rejected';
     failure: ToolDefiniteFailure;
 }>;
+export type ToolForwardLeft = 'told' | 'received' | 'untold';
 export interface ToolForwardSource<P> {
     resolve(input: ToolForwardParent<P> & Readonly<{
         intent: ToolForwardIntent;
@@ -2987,6 +2989,7 @@ export interface ToolForwardSource<P> {
     }>>;
     presented?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): void;
     received(given: ToolForwardedResult<P>): Promise<boolean>;
+    leave?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): Promise<ToolForwardLeft>;
 }
 export interface ToolForwardRuntime<P> {
     invoke(input: ToolForwardParent<P> & Readonly<{
@@ -2996,6 +2999,7 @@ export interface ToolForwardRuntime<P> {
     resume(input: InvocationAccess<P>): Promise<ToolInvokeOutcome>;
     presented?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): void;
     received(given: ToolForwardedResult<P>): Promise<boolean>;
+    leave?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): Promise<ToolForwardLeft>;
 }
 ```
 
@@ -4049,7 +4053,7 @@ export { NOTE_MAX_CHARS, PREVIEW_MAX_CHARS, actionPreview, toolCallLabel } from 
 export { toolUsageOf, type ToolUsageRefusal } from './declaration.ts';
 export { attachToolsCapability } from './tools-capability.ts';
 export { isProgramCall, markProgramCall } from './program-call.ts';
-export type { ToolForwardedResult, ToolForwardParent, ToolForwardBinding, ToolForwardSourceOutcome, ToolForwardSource, ToolForwardRuntime, } from './forwarding.ts';
+export type { ToolForwardedResult, ToolForwardLeft, ToolForwardParent, ToolForwardBinding, ToolForwardSourceOutcome, ToolForwardSource, ToolForwardRuntime, } from './forwarding.ts';
 export { returnGuide, returnSummary } from './return-description.ts';
 export { PROGRAM_FAILURE, functionsSignature, isProgramName, programCallRefusal, programFunctions, PROGRAM_RUN_CAPABILITY, programSignature, schemaType, } from './program-signature.ts';
 export { TOOL_ENTRY_SOURCES_POINT, isToolSourcePrefix, toolSourcePrefixProblem, isToolSourceSuspension, judgeToolSourceListing, type ToolCapabilityIdentity, type ToolEntrySource, type ToolSourceAnswer, type ToolSourceBreach, type ToolSourceCall, type ToolSourceCheckpoint, type ToolSourceEntry, type ToolSourceListing, type ToolSourceResume, type ToolSourceSuspension, type ToolSourceWithheld, } from './entry-source.ts';
@@ -6318,6 +6322,7 @@ export type ToolsExecuteAnswer = Readonly<{
     reference: ToolInvocationRef;
     parent: ToolInvocationRef;
     reason: 'waiting' | 'suspended' | 'background' | 'commit-unknown';
+    told?: true;
 }> | Readonly<{
     kind: 'association-unknown';
     parent: ToolInvocationRef;

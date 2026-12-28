@@ -78,6 +78,14 @@ it('tells whoever dispatched the work, and where nobody did, whoever did it, onc
   expect(await own.tell(word())).toEqual({ kind: 'told', line: 'worker' })
 })
 
+it('says that what a part of it had not removed is there again, once that is taken out', async () => {
+  const by = side()
+  await by.tell(word({ landing: { ...word().landing, isPartly: true } }))
+  expect(by.said[0]?.text).toMatch(/a file you removed may be in your copy again/u)
+  await by.tell(word())
+  expect(by.said[1]?.text).not.toMatch(/you removed/u)
+})
+
 it('tells nobody where that session is archived, frozen or gone, and tries again while it cannot be told', async () => {
   for (const stands of ['archived', 'frozen', 'none'] as const) {
     const { tell, said } = side({ stands, dispatched: PARENT })

@@ -124,6 +124,34 @@ describe('an agent', () => {
     )
   })
 
+  it('hears of a copy that was sent back who puts it right', async () => {
+    const why = { kind: 'check-failed', command: 'npm test', brief: '1 of 2 failed', said: null }
+    const sentBack = async (_caller: unknown, of: string) => ({
+      kind: 'read',
+      copies: COPIES.filter(each => each.line === of).map(copy => ({
+        copy: { ...copy, state: { kind: 'rework', isPartly: false }, why },
+        left: { count: 1, first: ['a.ts'] },
+        landed: { files: { count: 0, first: [] }, checked: null, isUnseen: false },
+        putOff: null,
+      })),
+    })
+    const list = async () => ({ kind: 'read', landings: [] })
+    const { ask } = world({ copies: { stands: sentBack }, landed: { list } } as never)
+    expect(await ask({ command: 'status', params: {} } as never)).toMatchObject({
+      value: {
+        copies: [
+          { of: 'yours', stands: expect.stringMatching(/^sent back to you: the check/u) },
+          {
+            of: 'dispatched by you, in session ses-worker',
+            stands: expect.stringMatching(
+              /^sent back to its session, which is putting it right: the check/u,
+            ),
+          },
+        ],
+      },
+    })
+  })
+
   it('takes out what it or its workers landed, and is told once it is out', async () => {
     const { ask, calls } = world({ standings: [IN, GOING, GOING, OUT] })
     const answer = await ask({ command: 'undo', params: { landing: 'landing-ses-worker' } })

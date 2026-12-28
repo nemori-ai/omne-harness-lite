@@ -1,6 +1,7 @@
 import type { Access } from '@omne-harness/legal-identity'
 import {
   because,
+  type CheckpointId,
   type FilesNamed,
   type InstanceId,
   type Relation,
@@ -34,12 +35,24 @@ export async function seen<P>(
   return maySteer(relation, record, tenant) ? { record, tenant, relation } : NOT_PERMITTED
 }
 
-/** What the copy has over what it was counted from, as it is now. */
+/** What the copy is told to differ from. While its landing is half way, what others wrote and only the copy has still counts as not in the source. */
+export async function toldFrom(
+  store: Pick<CopiesDependencies<unknown>['store'], 'sourceAt'>,
+  { copy, origin, state }: CopyRecord,
+): Promise<CheckpointId> {
+  if (state.kind !== 'rework' && state.kind !== 'landing') return origin.base
+  const { standing, work } = readIn(await store.sourceAt(origin.source))
+  const isInPlace = standing?.queue.place?.copy === copy
+  return (isInPlace ? work?.baseIfStopped : null) ?? origin.base
+}
+
+/** What the copy has that the source has not, as it is now. */
 export async function changesIn(
-  { copies }: Pick<CopiesDependencies<unknown>, 'copies'>,
+  { copies, store }: Pick<CopiesDependencies<unknown>, 'copies' | 'store'>,
   places: Places,
-  { copy, origin, workspace, state, last, why }: CopyRecord,
+  record: CopyRecord,
 ) {
+  const { copy, origin, workspace, state, last, why } = record
   const checkpoints = copies.checkpointsOf(workspace)
   let now = last
   let repositories = NONE
@@ -55,6 +68,7 @@ export async function changesIn(
   }
   if (now === null && state.kind === 'closed' && why?.kind !== 'not-built')
     throw new Hindered('never', because('kept-nothing'))
-  const changes = now === null ? [] : kept(await checkpoints.compare(origin.base, now)).changes
+  const from = await toldFrom(store, record)
+  const changes = now === null ? [] : kept(await checkpoints.compare(from, now)).changes
   return { changes, repositories }
 }

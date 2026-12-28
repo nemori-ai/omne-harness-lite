@@ -20,6 +20,7 @@ import {
   entriesOf,
   pageLimit,
   readHistoryPage,
+  readWholeHistory,
   sessionRef,
   tenantOf,
 } from '../../support/protocol-clients.ts'
@@ -367,6 +368,50 @@ describe('group a placement gaps (session and agent)', () => {
         return { secondReplyStatus: secondReply.status, notifySendGate: own }
       })
       expect(seen.together).toEqual({ secondReplyStatus: 0, notifySendGate: 'auto' })
+      expect(seen.apart).toEqual(seen.together)
+    },
+  )
+
+  it(
+    'K2-8: a card raised through Tools is answered after its turn ended, whichever worker the answer lands in, and the session goes on with the outcome',
+    { tags: ['slow'], timeout: 240_000 },
+    async () => {
+      const seen = await underBoth(lab, 'k28', async (world: Placed) => {
+        // An agent whose own list has Goal does not go through Tools for it.
+        const created = await world.omne(
+          ['create-session', '--definition', 'coding'],
+          PLACES[world.placement].first,
+        )
+        const { session } = created.result!['body'] as { session: string }
+        await setSessionMode(world, session, 'bypass-permissions')
+        await fastRoundOf(world, session, 'k28-propose')
+        expect((await lastToolTexts(world, session)).join('\n')).toContain('pending')
+        const card = await waitPendingCard(world, session)
+        // The person answers and says no more: a turn after that is one the session took up on its own.
+        const turns = async () =>
+          entriesOf(await readWholeHistory(world.clients(), world.tenant, session)).filter(
+            entry => entry.kind === 'run.terminal',
+          ).length
+        const before = await turns()
+        const replied = await world.omne([
+          'submit-reply',
+          '--request',
+          card.requestId,
+          '--card',
+          card.cardId,
+          '--revision',
+          card.revision,
+          '--option',
+          card.options.at(-1)!,
+          '--reply-id',
+          'k28-r1',
+        ])
+        expect(replied.status, replied.stdout + replied.stderr).toBe(0)
+        await until(async () => (await turns()) > before, 'the session to go on by itself')
+        await until(async () => !(await isRunActive(world, session)), 'k28 to settle')
+        return { turns: (await turns()) - before }
+      })
+      expect(seen.together).toEqual({ turns: 1 })
       expect(seen.apart).toEqual(seen.together)
     },
   )

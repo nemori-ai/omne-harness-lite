@@ -29,8 +29,10 @@ export function txnOn(held: Held): { now: Held; txn: WorkspaceTxn } {
   const on = { now: held }
   const put = (change: Partial<Held>) => void (on.now = { ...on.now, ...change })
   const putCopy = (record: CopyRecord) => {
-    // The marks are only told of, and no script goes by how many there are.
-    const kept = { ...record, more: { ...record.more, marks: [] } }
+    // The marks are only told of, and no script goes by how many there are. Nothing left to remove is as none told of.
+    const { taking, removalsLeft = [], ...more } = record.more
+    const left = removalsLeft.length > 0 ? { removalsLeft } : {}
+    const kept = { ...record, more: { ...more, marks: [], ...left, taking } }
     put({ copies: { ...on.now.copies, [record.copy]: kept } })
   }
   const putLanding = (record: LandingRecord) =>

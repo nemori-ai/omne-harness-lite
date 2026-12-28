@@ -44,7 +44,7 @@ export const CHECK = {
   askedAtMs: 10,
   untilMs: 500,
 }
-export const NO_CLASH = { clash: null, brought: null }
+export const NO_CLASH = { clash: null, taking: null, brought: null }
 export const GONE: LandingStop = { kind: 'source-gone', reason: 'not-found' }
 
 export const taken = <T>(answer: { kind: string; value?: T }): T => {

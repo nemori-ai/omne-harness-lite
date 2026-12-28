@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -233,6 +234,36 @@ describe('packed data', () => {
     change(manifest.files)
     writeFileSync(file, JSON.stringify(manifest))
   }
+
+  it('checks the pictures that are kept beside the entries', () => {
+    const [width, height] = [200, 100]
+    const png = Buffer.alloc(40)
+    png.writeUInt32BE(width, 16)
+    png.writeUInt32BE(height, 20)
+    const image = {
+      path: 'a.png',
+      sha256: createHash('sha256').update(png).digest('hex'),
+      bytes: png.length,
+      width,
+      height,
+    }
+    const withPicture = (told: typeof image, name = 'a.png'): string => {
+      const root = author({ ...whole, ground: [{ ...ground, image: told }] })
+      const [from, to] = [join(root, 'from'), join(root, 'computer-use', 'pictures')]
+      for (const place of [from, to]) mkdirSync(place, { recursive: true })
+      writeFileSync(join(from, name), png)
+      execFileSync('tar', ['-czf', join(to, 'made.tar.gz'), '-C', from, name])
+      packInto(root)
+      return join(root, 'computer-use')
+    }
+    expect(loadPacked(withPicture(image)).ground).toHaveLength(1)
+    expect(() => loadPacked(withPicture({ ...image, width: 400 }))).toThrow('is not the picture')
+    expect(() => loadPacked(withPicture(image, 'b.png'))).toThrow('no picture a.png')
+
+    const data = withPicture(image)
+    writeFileSync(join(data, 'pictures', 'made.tar.gz'), 'version https://git-lfs')
+    expect(() => loadPacked(data)).toThrow('not the file in the manifest')
+  })
 
   it('refuses data without one of its sets', () => {
     const data = packed()

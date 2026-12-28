@@ -135,10 +135,13 @@ function candidatesOf(found: StoreCandidates): Candidates {
     stamp: found.stamp,
     covered: found.covered === null ? null : coveredOf(found.covered),
     rows: found.rows.map(row => ({
-      doc: row.doc,
+      ...row,
       session: row.session as SessionId,
       position: row.position as EntryId,
+      revision: row.revision as SessionRevision,
     })),
+    examined: found.examined,
+    end: found.end,
   }
 }
 

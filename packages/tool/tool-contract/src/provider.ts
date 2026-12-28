@@ -308,6 +308,7 @@ export { attachToolsCapability } from './tools-capability.ts'
 export { isProgramCall, markProgramCall } from './program-call.ts'
 export type {
   ToolForwardedResult,
+  ToolForwardLeft,
   ToolForwardParent,
   ToolForwardBinding,
   ToolForwardSourceOutcome,

@@ -31,7 +31,9 @@ import {
   prefixOf,
   recoveryOf,
   settled,
+  outcomeCame,
   toolsCall,
+  UNHURRIED_MS,
   type Found,
 } from '../../support/tools-flow.ts'
 import {
@@ -126,13 +128,6 @@ function scripted() {
       return [toolsCall(`read_${String(requests.length)}`, recovery.command, recovery.params)]
     if (last?.from !== 'person') return []
     const said = last.text
-    // A person who answered a card asks the agent to read the call it left pending.
-    if (said.includes('start: read again')) {
-      const next = asked.said.map(recoveryOf).findLast(named => named !== undefined)
-      return next === undefined
-        ? []
-        : [toolsCall(`again_${String(requests.length)}`, next.command, next.params)]
-    }
     const call = /start: call ([a-z]+) ([a-z]+) ([a-z0-9-]+)/.exec(said)
     const inspect = /start: inspect ([a-z]+) ([a-z]+)/.exec(said)
     const code = PROGRAMS[/start: code ([a-z]+)/.exec(said)?.[1] ?? '']
@@ -205,7 +200,14 @@ function scripted() {
 const options = (script: ReturnType<typeof scripted>['script']) => ({
   script,
   permission: 'auto_permission',
+  toolsAttemptMs: UNHURRIED_MS,
+  extraHistoryKinds: ['message.system_reminder'],
 })
+/** For calls that are meant to be answered as pending: Tools waits as long as the release does. */
+const parking = (script: ReturnType<typeof scripted>['script']) => {
+  const { toolsAttemptMs: _, ...asReleased } = options(script)
+  return asReleased
+}
 
 const world = (tree: ReleaseTree) => ({
   tree,
@@ -1016,7 +1018,7 @@ it(
     const { script } = scripted()
     const peer = await modernPeer([ECHO])
     peers.push(peer)
-    const exit = await onReleaseTree(options(script), tree =>
+    const exit = await onReleaseTree(parking(script), tree =>
       journey(tree, LIMIT_MS, async at => {
         await asking(tree, peer)
         at('the agent calls book: a card asks which day, and nothing more goes to the peer')
@@ -1040,8 +1042,7 @@ it(
           async () => peer.answers.length,
           n => n === 1,
         )
-        await sendInput(tree, session, 'start: read again')
-        expect(await lastResult(tree, session, 2)).toContain('booked room a on Tuesday')
+        await outcomeCame(tree, session, 'booked room a on Tuesday')
         expect(peer.answers).toHaveLength(1)
         expect(peer.asked.get('tools/call')).toBe(2)
       }),
@@ -1058,7 +1059,7 @@ it(
     const peer = await modernPeer([ECHO])
     peers.push(peer)
     let parked = ''
-    const exits = await onReleaseTreeRuns(options(script), [
+    const exits = await onReleaseTreeRuns(parking(script), [
       async tree => {
         await asking(tree, peer)
         parked = await tree.startSession('start: call desk book a')
@@ -1076,8 +1077,7 @@ it(
           async () => peer.answers.length,
           n => n === 1,
         )
-        await sendInput(tree, parked, 'start: read again')
-        expect(await lastResult(tree, parked, 2)).toContain('booked room a on Tuesday')
+        await outcomeCame(tree, parked, 'booked room a on Tuesday')
         expect(peer.asked.get('tools/call')).toBe(2)
       },
     ])
@@ -1092,7 +1092,7 @@ it(
     const { script } = scripted()
     const peer = await modernPeer([ECHO])
     peers.push(peer)
-    const exit = await onReleaseTree(options(script), tree =>
+    const exit = await onReleaseTree(parking(script), tree =>
       journey(tree, LIMIT_MS, async at => {
         await asking(tree, peer)
         at('two sessions call book a: each parks on the same question with the same arguments')
@@ -1116,10 +1116,8 @@ it(
           async () => peer.answers.length,
           n => n === 2,
         )
-        await sendInput(tree, first, 'start: read again')
-        expect(await lastResult(tree, first, 2)).toContain('booked room a on Tuesday')
-        await sendInput(tree, second, 'start: read again')
-        expect(await lastResult(tree, second, 2)).toContain('booked room a on Wednesday')
+        await outcomeCame(tree, first, 'booked room a on Tuesday')
+        await outcomeCame(tree, second, 'booked room a on Wednesday')
         expect(peer.asked.get('tools/call')).toBe(4)
       }),
     )
@@ -1147,7 +1145,7 @@ it(
     const { script } = scripted()
     const peer = await modernPeer([ECHO])
     peers.push(peer)
-    const exit = await onReleaseTree(options(script), tree =>
+    const exit = await onReleaseTree(parking(script), tree =>
       journey(tree, LIMIT_MS, async at => {
         await asking(tree, peer)
         at('the agent calls report: the peer makes a task, and the call waits for it')
@@ -1176,8 +1174,7 @@ it(
         at('the task finishes: the call ends with its result, and nothing was sent twice')
         peer.tasks.finish()
         await reportSettled(tree, 'the call of report to end')
-        await sendInput(tree, session, 'start: read again')
-        expect(await lastResult(tree, session, 2)).toContain('report on a as pdf')
+        await outcomeCame(tree, session, 'report on a as pdf')
         expect(peer.asked.get('tools/call')).toBe(1)
         expect(peer.asked.get('tasks/update')).toBe(1)
         expect(peer.asked.get('tasks/cancel')).toBeUndefined()
@@ -1195,7 +1192,7 @@ it(
     const peer = await modernPeer([ECHO])
     peers.push(peer)
     let waiting = ''
-    const exits = await onReleaseTreeRuns(options(script), [
+    const exits = await onReleaseTreeRuns(parking(script), [
       async tree => {
         await asking(tree, peer)
         waiting = await tree.startSession('start: call desk report a')
@@ -1218,8 +1215,7 @@ it(
         peer.tasks.finish()
         await reportSettled(tree, 'the call of report to end after the restart')
         expect(peer.asked.get('tasks/get') ?? 0).toBeGreaterThan(before)
-        await sendInput(tree, waiting, 'start: read again')
-        expect(await lastResult(tree, waiting, 2)).toContain('report on a')
+        await outcomeCame(tree, waiting, 'report on a')
         expect(peer.asked.get('tools/call')).toBe(1)
       },
     ])

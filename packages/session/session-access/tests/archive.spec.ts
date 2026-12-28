@@ -227,6 +227,18 @@ describe('list-archived-sessions', () => {
     ])
   })
 
+  it('narrows the list of sessions not archived by the words of a title (C6)', async () => {
+    const world = createWorld()
+    world.listing.answer({ ok: { items: [], next: null, completeness: 'complete' } })
+    for (const more of [{ titleContains: '登录' }, { titleContains: null }, {}])
+      await ops(world)['list-sessions'](as(loginIdentity(ALICE)), { ...body, ...more })
+    expect(world.listing.calls().map(call => Reflect.get(call, 'titleContains'))).toEqual([
+      '登录',
+      undefined,
+      undefined,
+    ])
+  })
+
   it('narrows either list by a workspace, and tells beside the page which ones are in use when that is asked', async () => {
     const world = createWorld()
     const shop = { workspace: 'wsp_shop', name: 'shop' }

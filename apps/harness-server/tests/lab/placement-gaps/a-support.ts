@@ -143,6 +143,36 @@ export const A_SCRIPT = {
       ],
     },
     { when: { has: ['k27-two-cards', 'call_k27_one', 'call_k27_two'] }, say: 'k27-done' },
+    {
+      when: { has: ['k28-propose'], lacks: ['call_k28_propose'] },
+      call: [
+        {
+          id: 'call_k28_propose',
+          tool: 'Tools',
+          arguments: {
+            command: 'execute',
+            intent: 'k28 propose',
+            params: {
+              name: 'Goal',
+              command: 'propose',
+              arguments: {
+                body: {
+                  purpose: 'k28',
+                  criteria: [
+                    {
+                      statement: 'k28 is noted',
+                      evidence: { kind: 'file', path: 'k28.md' },
+                      pass: { kind: 'shows', text: 'k28' },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      ],
+    },
+    { when: { has: ['k28-propose', 'call_k28_propose'] }, say: 'k28-done' },
     { when: { has: ['This is background call', 'k31-bg-shell'] }, say: 'k31-reminded' },
     {
       when: { has: ['k31-bg-shell'], lacks: ['call_k31_bg'] },
@@ -495,6 +525,7 @@ export async function waitPendingCard(world: Placed, session: string) {
         requestId: string
         cardId: string
         revision: string
+        options: readonly string[]
       }>
     | undefined
   await until(async () => {
@@ -513,13 +544,15 @@ export async function waitPendingCard(world: Placed, session: string) {
       | {
           ref?: { request?: { requestId?: string }; cardId?: string }
           revision?: string
+          question?: { options?: readonly { id: string }[] }
         }
       | undefined
     const requestId = card?.ref?.request?.requestId
     const cardId = card?.ref?.cardId
     const revision = card?.revision
     if (!requestId || !cardId || !revision) return false
-    found = { requestId, cardId, revision }
+    const options = (card?.question?.options ?? []).map(option => option.id)
+    found = { requestId, cardId, revision, options }
     return true
   }, `pending card on ${session}`)
   return found!

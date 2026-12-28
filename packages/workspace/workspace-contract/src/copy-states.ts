@@ -100,7 +100,8 @@ const TABLE: { readonly [K in CopyState['kind']]: Row<K> } = {
       hasMarkers
         ? refused('markers-left')()
         : go('queue', { kind: 'landing', isRecorded: isPartly }),
-    'take-in': looks('take-in'),
+    // What people have in the source is not all in it then: only the landing itself knows what of it is theirs.
+    'take-in': state => (state.isPartly ? unchanged() : looks('take-in')(state)),
     'go-back': ({ isPartly }) =>
       isPartly ? refused('partly-in-source')() : go('undo-taking-in', OPEN),
     discard: (state, facts) =>

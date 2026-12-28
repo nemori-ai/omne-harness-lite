@@ -646,3 +646,56 @@ it('a target waiting at a checkpoint that settles within the bound, such as a ta
   await attached.finish('returned')
   await provider.close()
 })
+
+it.each([
+  ['told', { kind: 'pending', reason: 'suspended', told: true }, 0],
+  ['untold', { kind: 'pending', reason: 'suspended' }, 0],
+  ['received', { kind: 'completed', value: 'presented' }, 1],
+] as const)(
+  'before it answers without the outcome a call says that it leaves; %s decides what it answers',
+  async (left, answer, broughtBack) => {
+    const f = await forwardingFixture()
+    let saved = false
+    let presented = 0
+    const provider = createLocalToolForwarding({
+      attemptMs: 20,
+      runtime: () => ({
+        queries: {
+          lookup: async () =>
+            succeed({
+              kind: 'found',
+              state: saved ? f.call.state : { ...f.call.state, phase: 'suspended' },
+            }),
+        },
+      }),
+      catalog: () => undefined,
+      reader: () => ({
+        present: async () => 'presented',
+        read: async () => fail({ kind: 'unused' }),
+      }),
+      consumer: async () => fail({ kind: 'denied', action: 'unused' }),
+      prepareTarget: async () => succeed(f.target),
+      forwarding: () => ({
+        received: async () => true,
+        resume: async () => ({ kind: 'association-unknown' }),
+        invoke: async () => ({ kind: 'accepted', reference: f.reference, state: f.call.state }),
+        presented: () => {
+          presented += 1
+        },
+        leave: async () => {
+          saved = left === 'received'
+          return left
+        },
+      }),
+    } as never)
+    const attached = provider.bind(f.parent, scope())
+    const capability = toolsCapabilityOf(attached.context)
+    if (capability === undefined) throw new Error('missing attachment')
+    const got = await capability.execute(f.intent)
+    expect(got).toMatchObject(answer)
+    expect('told' in got).toBe(left === 'told')
+    expect(presented).toBe(broughtBack)
+    await attached.finish('returned')
+    await provider.close()
+  },
+)

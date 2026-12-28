@@ -189,7 +189,8 @@ export class Keeper {
   }
 
   end(): void {
-    this.over = this.holds.over = this.locks.over = this.off.over = this.apps.over = true
+    this.over = this.holds.over = this.locks.over = this.off.over = true
+    this.apps.end()
     this.sides.end()
     this.acting.cut(() => true, 'helper')
     for (const stop of this.using.values()) stop()

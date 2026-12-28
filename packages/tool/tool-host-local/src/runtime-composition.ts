@@ -288,6 +288,7 @@ export function createRuntimeDependencies(
         return 'kind' in reserved && reserved.kind === 'rejected' ? fail(reserved.failure) : found
       },
       received: given => input.sources.forwarding.received(given),
+      leave: async parent => (await input.sources.forwarding.leave?.(parent)) ?? 'untold',
     },
     programSource: {
       async resolve(request) {

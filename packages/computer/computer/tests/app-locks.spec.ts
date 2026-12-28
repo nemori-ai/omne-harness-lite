@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { AppLocks, isAppLock } from '../src/app-locks.ts'
-import { NotOnDisk } from '../src/sides.ts'
+import { NotOnDisk } from '../src/in-step.ts'
 
 /** The disk, the clock and those who are told, each as the test has it. */
 function around(scopes: readonly string[] = []) {
@@ -127,7 +127,7 @@ it('gives up on the disk with whoever keeps it', async () => {
   const put = locks.lock('r')
   const failed = expect(put).rejects.toBeInstanceOf(NotOnDisk)
   await settled()
-  locks.over = true
+  locks.end()
   await later()
   await failed
 })

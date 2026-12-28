@@ -1,8 +1,9 @@
 import type { CheckpointId, LandingEnd, RelativePath } from '@omne-harness/workspace-contract'
 import { marksLeft } from '../copies/marks-left.ts'
 import type { Place, Places } from '../copies/places.ts'
+import { lineOf } from '../copies/dependencies.ts'
 import { kept } from '../copies/trouble.ts'
-import type { CheckedBy, Taking, WorkInHand } from '../copy-txn.ts'
+import { clashingWith, type CheckedBy, type Taking, type WorkInHand } from '../copy-txn.ts'
 import { createChecking } from './checking.ts'
 import type { Commits } from './commits.ts'
 import {
@@ -22,16 +23,19 @@ import {
   asTaken,
   broughtIn,
   broughtByNow,
+  clashingIn,
   lookAt,
   named,
+  untoldOf,
   whatCame,
   type Asked,
 } from './rework.ts'
 import { countedFrom, mergedNow, namesIn, type Sides } from './merging-sides.ts'
 import { createEarly } from './early.ts'
 import { takeIn } from './taking-in.ts'
+import { removalsOf } from './removals.ts'
 import { tellOfTaking } from './telling.ts'
-import { between } from './trees.ts'
+import { areAmong, between } from './trees.ts'
 import { copyCannotTake, stopComing } from './coming-again.ts'
 import type { Counted } from './remembered.ts'
 import { baseWithout } from './writing.ts'
@@ -54,16 +58,15 @@ async function noteBase(commits: Commits, landing: Landing, base: CheckpointId):
   await commits.noteWork(landing, work, { baseIfStopped })
 }
 
-/** What was put aside is nowhere but there when a landing ends before it was seen in the copy: it is taken into it then. */
-async function keepAside(
-  deps: LandingDeps,
+async function takingOfAside(
   commits: Commits,
   landing: InPlace,
+  work: WorkInHand,
   inCopy: Place,
-): Promise<void> {
-  const { copy, work, checkpoints, line } = landing
+): Promise<Taking | null> {
+  const { copy, checkpoints, line } = landing
   const { base } = copy.origin
-  if (work === null || work.aside.length === 0 || base !== work.people) return
+  if (base !== work.people) return null
   const { checkpoint: people } = await peopleIn(landing, work.into, work.aside)
   const { checkpoint: left } = await recordCopy(landing, inCopy, line, base)
   const names = namesIn(copy)
@@ -72,10 +75,25 @@ async function keepAside(
   const isFrom = await countedFrom(landing, { base, people }, merge)
   const taking = { left, into, base: isFrom, rework: null, brought: null }
   await commits.noteTaking(landing, taking)
+  return taking
+}
+
+/** What was put aside is nowhere but there when a landing ends before it was seen in the copy: it is taken into it then, after what came in halfway. */
+async function keepAside(
+  deps: LandingDeps,
+  commits: Commits,
+  landing: InPlace,
+  inCopy: Place,
+): Promise<void> {
+  const { copy, work, checkpoints } = landing
+  if (work === null || work.aside.length === 0) return
+  const taking = copy.more.taking ?? (await takingOfAside(commits, landing, work, inCopy))
+  if (taking === null) return
   const taken = await takeIn(deps, { ...landing, inCopy }, taking)
   const baseIfStopped = await baseWithout(landing, taken.base, work.into, work.aside)
   await commits.noteWork(landing, work, { baseIfStopped })
-  await commits.takenIn(landing, taken.base, null)
+  await commits.takenIn(landing, taking, taken.base, null, untoldOf(taking, taken.left))
+  await checkpoints.release(lineOf.early(copy.copy))
 }
 
 /** The source goes into the copy, and what comes of it is seen there: what clashes or fails never is in the source. */
@@ -103,14 +121,18 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     const { base, came, left } = await takeIn(deps, landing, taking)
     await tellOfTaking(deps, landing, taking, came)
     const brought = broughtByNow(taking, came)
+    const line = lineOf.early(landing.copy.copy)
     if (taking.rework !== null) {
       const rework = asTaken(taking.rework, came, new Set(left.map(({ path }) => path)))
       if (rework === null) throw new Stop(copyCannotTake(left))
       await letGoOf(landing, taking.toldApart ?? [])
-      return sendBack(landing, base, rework, { ...taking, brought })
+      const sent = await sendBack(landing, base, rework, { ...taking, brought })
+      await landing.checkpoints.release(line)
+      return sent
     }
     await noteBase(commits, landing, base)
-    await commits.takenIn(landing, base, brought)
+    await commits.takenIn(landing, taking, base, brought)
+    await landing.checkpoints.release(line)
     return MORE
   }
 
@@ -150,6 +172,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
       hasWritten: before?.hasWritten ?? false,
       baseIfStopped: null,
       files: named(paths),
+      removals: removalsOf(landing, files),
       checked,
       recordedAtMs,
     }
@@ -163,30 +186,25 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     if (ask.check?.end === null && deps.now() < ask.check.untilMs)
       return { kind: 'waiting', untilMs: ask.check.untilMs }
     const { taking } = landing.copy.more
+    if (taking?.by === ask.landing) return take(landing, taking)
     if (taking !== null) {
       await early.goOn(landing.copy, taking)
       return MORE
     }
-    if (ask.taking !== null) return take(landing, ask.taking)
+    const { clash, isClashUntold } = landing.copy.more
+    if (clash !== null && isClashUntold === true)
+      return sendBack(landing, landing.copy.origin.base, asked(clashingWith(clash), clash))
     await expectBranch(landing)
-    const {
-      sides,
-      left,
-      intoCopy,
-      rework,
-      apart,
-      counted: isFrom,
-    } = await mergedNow(deps.store, landing)
+    const merged = await mergedNow(deps.store, landing)
+    const { sides, left, intoCopy, rework, apart, counting } = merged
     const { people, into } = sides
     const brought = await between(checkpoints, left, intoCopy)
-    const clashed = new Set(
-      rework?.asked.kind === 'clashing' ? rework.asked.clashes.map(({ path }) => path) : [],
-    )
-    const came = brought.filter(({ path }) => !clashed.has(path))
+    const isClashing = areAmong(clashingIn(rework))
+    const came = brought.filter(file => !isClashing(file))
     const whole = await whatCame(deps.store, checkpoints, landing.copy.origin, people, came)
     const bring = async (why: Taking['rework']) => {
       const told = apart.length > 0 ? { toldApart: apart.map(({ kept: id }) => id) } : {}
-      const taking = { left, into: intoCopy, base: isFrom, rework: why, brought: whole, ...told }
+      const taking = { left, into: intoCopy, ...counting, rework: why, brought: whole, ...told }
       await commits.noteTaking(landing, taking)
       return take(landing, taking)
     }

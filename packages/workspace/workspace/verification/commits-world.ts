@@ -46,9 +46,13 @@ export type Plan = Readonly<{
   early: number
   undoings: number
   stops: number
+  /** What comes in at a landing clashes. */
+  clashes?: true
   /** A person or the agent may discard the copy, or have it go back. */
   closes?: true
   goesBack?: true
+  /** How often it is brought back after that. */
+  backs?: number
   scripts?: Partial<Scripts>
 }>
 
@@ -57,7 +61,8 @@ type Hand = Readonly<{
   landing: LandingId
   at: 'look' | 'early' | 'take' | 'write' | 'written'
   who: Who | null
-  from: CheckpointId | null
+  /** What it brings into the copy. */
+  taking: Taking | null
 }>
 
 export type World = Readonly<{
@@ -65,12 +70,17 @@ export type World = Readonly<{
   hand: Hand | null
   /** The pass each line waits for, and how many it asked for. */
   waits: Readonly<Record<Who, Readonly<{ pass: number | null; asked: number }>>>
-  /** What is under way before a step of a line: the base it was worked out from. */
-  steps: Readonly<Record<Who, CheckpointId | null>>
+  /** What is under way before a step of a line. */
+  steps: Readonly<Record<Who, Taking | null>>
+  /** What came into each copy was begun, and nobody was through with it yet. */
+  halves: Readonly<Record<Who, CheckpointId | null>>
+  /** What came in clashed, and the line was not sent back for it. */
+  untold: Readonly<Record<Who, boolean>>
   told: readonly string[]
   early: number
   undoings: number
   stops: number
+  backs: number
   broken: string
 }>
 
@@ -105,10 +115,13 @@ export const START: World = {
   hand: null,
   waits: { a: STILL, b: STILL },
   steps: { a: null, b: null },
+  halves: { a: null, b: null },
+  untold: { a: false, b: false },
   told: [],
   early: 0,
   undoings: 0,
   stops: 0,
+  backs: 0,
   broken: '',
 }
 
@@ -127,9 +140,11 @@ export type OfOthers =
   | 'tell'
   | 'undo the first'
   | 'discard a'
+  | 'bring a back'
   | 'a goes back'
 
 const REWORK: Rework = { kind: 'markers-left', files: FILES }
+const CLASHING: Rework = { kind: 'clashing', clashes: [], count: 1, source: point('source') }
 const STOPPED: LandingStop = { kind: 'source-gone', reason: 'gone' }
 
 export function commitsModel(plan: Plan) {
@@ -163,6 +178,25 @@ export function commitsModel(plan: Plan) {
     return [{ ...world, held: on.now, broken: world.broken || broken }, answer]
   }
 
+  const begins = (world: World, who: Who, { left }: Taking): World => ({
+    ...world,
+    halves: { ...world.halves, [who]: left },
+    broken:
+      world.broken ||
+      (world.halves[who] === null ? '' : 'half of what came in is taken for work of the copy'),
+  })
+  const isUntold = (world: World, who: Who, untold: boolean): World => ({
+    ...world,
+    untold: { ...world.untold, [who]: untold },
+  })
+  const through = (world: World, who: Who, named: Taking | null): World => {
+    if (world.halves[who] !== (named?.left ?? null)) return world
+    const now = { ...world, halves: { ...world.halves, [who]: null } }
+    return named !== null && named.rework !== null ? isUntold(now, who, true) : now
+  }
+  const clashOf = ({ rework, left, into }: Taking) =>
+    rework === null ? null : { clashes: [], own: left, source: into }
+
   const recordOf = ({ held }: World, who: Who) => held.copies[who]!
   const standingOf = ({ held }: World) => held.standing
   const askOf = (world: World, who: Who) =>
@@ -172,7 +206,7 @@ export function commitsModel(plan: Plan) {
   const nextBase = (world: World, who: Who) =>
     point(recordOf(world, who).origin.base === point('1') ? '2' : '1')
   const takingOf = (world: World, who: Who, base: CheckpointId): Taking => ({
-    left: point(`${who} was`),
+    left: point(`${who} at ${recordOf(world, who).origin.base}`),
     into: point(`${who} is to be`),
     base,
     rework: null,
@@ -225,23 +259,32 @@ export function commitsModel(plan: Plan) {
     if (world.steps[who] !== null || isClosed(world, who)) return world
     const { base } = record.origin
     // One that was stopped on the way is gone on with, whoever began it.
-    if (record.more.taking !== null) return { ...world, steps: { ...world.steps, [who]: base } }
+    const known = record.more.taking
+    if (known !== null) return { ...world, steps: { ...world.steps, [who]: known } }
     if (world.early >= plan.early) return world
-    const command = { copy: copyOf(who), from: base, notTaken: [], atMs: 0 }
+    const taking = takingOf(world, who, nextBase(world, who))
     const [now, { kind }] = run(world, 'take-in', {
-      ...command,
-      taking: takingOf(world, who, nextBase(world, who)),
+      copy: copyOf(who),
+      from: base,
+      taking,
+      atMs: 0,
     })
     if (kind !== 'begun') return world
-    return { ...now, early: now.early + 1, steps: { ...now.steps, [who]: base } }
+    return begins(
+      { ...now, early: now.early + 1, steps: { ...now.steps, [who]: taking } },
+      who,
+      taking,
+    )
   }
 
   function tookIn(world: World, who: Who): World {
-    const from = world.steps[who]
-    if (from === null) return world
-    const base = recordOf(world, who).more.taking?.base ?? from
-    const [now] = run(world, 'took-in', { copy: copyOf(who), from, base, brought: null, atMs: 0 })
-    return { ...now, steps: { ...now.steps, [who]: null } }
+    const taking = world.steps[who]
+    if (taking === null) return world
+    const clash = clashOf(taking)
+    const command = { copy: copyOf(who), taking, base: taking.base, clash, brought: null, atMs: 0 }
+    const [now, { kind }] = run(world, 'took-in', command)
+    const next = { ...now, steps: { ...now.steps, [who]: null } }
+    return kind === 'changed' ? through(next, who, taking) : next
   }
 
   function ofLine(world: World, who: Who, act: OfLine): World {
@@ -283,22 +326,22 @@ export function commitsModel(plan: Plan) {
     if (turn.acting.kind === 'undoing') {
       const { landing } = turn.acting.ask
       const at = turn.work?.at === 'writing' ? 'write' : 'look'
-      return { ...now, hand: { landing, at, who: null, from: null } }
+      return { ...now, hand: { landing, at, who: null, taking: null } }
     }
     const { ask: asked, copy } = turn.acting
     const who = copy.copy as unknown as Who
     const at =
       turn.work?.at === 'writing'
         ? 'write'
-        : copy.more.taking !== null
-          ? 'early'
-          : asked.taking !== null
+        : copy.more.taking === null
+          ? 'look'
+          : copy.more.taking.by === asked.landing
             ? 'take'
-            : 'look'
+            : 'early'
     const isWaiting = asked.check?.end === null && at === 'look'
     return isWaiting
       ? { ...now, hand: null }
-      : { ...now, hand: { landing: asked.landing, at, who, from: copy.origin.base } }
+      : { ...now, hand: { landing: asked.landing, at, who, taking: copy.more.taking } }
   }
 
   const workOf = (world: World, landing: LandingId): WorkInHand => ({
@@ -322,7 +365,7 @@ export function commitsModel(plan: Plan) {
   function goOn(world: World, act: Exclude<OfLanding, 'reads on'>): World {
     const { hand } = world
     if (hand === null) return world
-    const { landing, who, at, from } = hand
+    const { landing, who, at, taking } = hand
     const of = { source: SOURCE, landing, atMs: 0 }
     const then = (now: World, next: Hand | null): World => ({ ...now, hand: next })
     const written = (hasWritten: boolean) => {
@@ -331,12 +374,12 @@ export function commitsModel(plan: Plan) {
       return then(run(world, 'note-work', noted)[0], { ...hand, at: 'written' })
     }
     if (at === 'early') {
-      const base = who === null ? null : (recordOf(world, who).more.taking?.base ?? from)
-      if (act !== 'goes on' || who === null || from === null || base === null) return world
-      return then(
-        run(world, 'took-in', { copy: copyOf(who), from, base, brought: null, atMs: 0 })[0],
-        null,
-      )
+      if (act !== 'goes on' || who === null || taking === null) return world
+      const { base } = taking
+      const clash = clashOf(taking)
+      const command = { copy: copyOf(who), taking, base, clash, brought: null, atMs: 0 }
+      const [now, { kind }] = run(world, 'took-in', command)
+      return then(kind === 'changed' ? through(now, who, taking) : now, null)
     }
     if (at === 'write') {
       if (act === 'goes on') return written(true)
@@ -365,24 +408,37 @@ export function commitsModel(plan: Plan) {
     if (at === 'written' && act === 'met another') return then(world, null)
     if (act === 'cannot')
       return then(run(world, 'end-landing', { ...of, stop: STOPPED, commits: 0 })[0], null)
-    if (act === 'is sent back' && (at === 'look' || at === 'take')) {
+    const isToBeTold =
+      at === 'look'
+        ? recordOf(world, who).more.isClashUntold === true
+        : at === 'take' && taking !== null && taking.rework !== null
+    const isSentBack = act === 'is sent back' || (act === 'goes on' && isToBeTold)
+    if (isSentBack && (at === 'look' || at === 'take')) {
       const times = standingOf(world)?.queue.turns.find(({ copy }) => copy === copyOf(who))
       const base = nextBase(world, who)
       const cause = `cause ${times?.timesSentBack ?? 0}`
-      const more = { cause, rework: REWORK, base, clash: null, brought: null }
-      return then(run(world, 'send-back', { ...of, ...more })[0], null)
+      const came = at === 'take' ? taking : null
+      const more = { cause, rework: REWORK, base, clash: null, taking: came, brought: null }
+      const [now, { kind }] = run(world, 'send-back', { ...of, ...more })
+      if (kind !== 'sent-back') return then(now, null)
+      return then(isUntold(through(now, who, taking), who, false), null)
     }
-    if (at === 'take' && act === 'goes on') {
-      const base = askOf(world, who)?.taking?.base ?? from!
-      return then(run(world, 'taken-in', { ...of, base, brought: null })[0], null)
+    if (at === 'take' && act === 'goes on' && taking !== null) {
+      const { base } = taking
+      const command = { ...of, taking, base, clash: null, brought: null }
+      const [now, { kind }] = run(world, 'taken-in', command)
+      return then(kind === 'acted' ? through(now, who, taking) : now, null)
     }
-    if (at !== 'look') return world
+    if (at !== 'look' || isToBeTold) return world
     if (act === 'met another') {
       const isChecked = askOf(world, who)?.check?.end != null
       if (isChecked) {
-        const base = nextBase(world, who)
-        const taking = takingOf(world, who, base)
-        return then(run(world, 'note-taking', { ...of, taking })[0], { ...hand, at: 'take' })
+        const comes = takingOf(world, who, nextBase(world, who))
+        const rework = plan.clashes === true ? { cause: 'clash', asked: CLASHING } : null
+        const next = { ...comes, rework }
+        const [now, { kind }] = run(world, 'note-taking', { ...of, taking: next })
+        if (kind !== 'acted') return then(now, null)
+        return then(begins(now, who, next), { ...hand, at: 'take', taking: next })
       }
       const [id, command] = [`check of ${landing}`, 'test']
       const checkpoint = point('into')
@@ -392,7 +448,9 @@ export function commitsModel(plan: Plan) {
     if (act !== 'goes on') return world
     const base = nextBase(world, who)
     const work = { ...workOf(world, landing), people: base }
-    return then(run(world, 'record-work', { work, base, atMs: 0 })[0], { ...hand, at: 'write' })
+    const [now] = run(world, 'record-work', { work, base, atMs: 0 })
+    const broken = world.untold[who] ? 'what clashed is written over and nobody was told' : ''
+    return then({ ...now, broken: now.broken || broken }, { ...hand, at: 'write' })
   }
 
   const ofLanding = (world: World, act: OfLanding): World =>
@@ -417,16 +475,13 @@ export function commitsModel(plan: Plan) {
   }
 
   function goBack(world: World): World {
-    const { origin, more } = recordOf(world, 'a')
-    if (world.steps.a !== null || more.taking !== null || world.waits.a.pass !== null) return world
-    const [now, { kind }] = run(world, 'go-back', {
-      copy: copyOf('a'),
-      tenant: TENANT,
-      from: origin.base,
-      taking: takingOf(world, 'a', point('0')),
-      atMs: 0,
-    })
-    return kind === 'begun' ? { ...now, steps: { ...now.steps, a: origin.base } } : world
+    const { origin } = recordOf(world, 'a')
+    if (world.steps.a !== null || world.waits.a.pass !== null) return world
+    const taking = takingOf(world, 'a', point('0'))
+    const command = { copy: copyOf('a'), tenant: TENANT, from: origin.base, taking, atMs: 0 }
+    const [now, { kind }] = run(world, 'go-back', command)
+    if (kind !== 'begun') return world
+    return begins({ ...now, steps: { ...now.steps, a: taking } }, 'a', taking)
   }
 
   function ofOthers(world: World, act: OfOthers): World {
@@ -459,6 +514,24 @@ export function commitsModel(plan: Plan) {
         const more = { last: null, why, operation: null, asOfMs: null }
         return run(world, 'close-copy', { ...of, ...more })[0]
       }
+      case 'bring a back': {
+        if (world.backs >= (plan.backs ?? 0)) return world
+        const { more, changedAtMs } = recordOf(world, 'a')
+        const [now, { kind }] = run(world, 'bring-back', {
+          copy: copyOf('a'),
+          tenant: TENANT,
+          most: 9,
+          token: null,
+          seen: more.lodging,
+          asOfMs: changedAtMs,
+          operation: null,
+          atMs: BEFORE,
+        })
+        if (kind !== 'open') return world
+        // Whoever waited in it asks anew: its round is another one.
+        const { asked } = now.waits.a
+        return { ...now, backs: now.backs + 1, waits: { ...now.waits, a: { pass: null, asked } } }
+      }
       case 'a goes back':
         return plan.goesBack === true ? goBack(world) : world
     }
@@ -479,6 +552,10 @@ export function commitsModel(plan: Plan) {
       if (state.kind === 'landing' && turn === undefined) return 'one lands and has no turn'
       if (turn !== undefined && (turn.at === 'with-agent') === (state.kind === 'landing'))
         return 'a copy and its turn tell different things'
+      if (world.halves[who] !== null && recordOf(world, who).more.taking === null)
+        return 'half of what came in is on no record'
+      if (world.halves[who] === null && recordOf(world, who).more.taking !== null)
+        return 'what is in whole is on record as half'
       const { pass } = waits[who]
       if (pass === null || state.kind === 'closed') continue
       const name = passOf(who, pass)

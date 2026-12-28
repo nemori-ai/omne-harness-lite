@@ -13,7 +13,6 @@ import {
   waitInPlace,
   type CheckEnd,
   type CheckpointId,
-  type ClashMet,
   type CopyRefusal,
   type FilesNamed,
   type InstanceId,
@@ -28,6 +27,11 @@ import {
   withMark,
   alsoBrought,
   withTaken,
+  alsoClashing,
+  clashingWith,
+  isHalfIn,
+  withoutTaking,
+  withUntold,
   type Brought,
   type CheckAsked,
   type ClashHeld,
@@ -37,8 +41,10 @@ import {
   type LandingSpent,
   type LandingTerms,
   type OwedTelling,
+  type RemovalLeft,
   type SourceStanding,
   type Taking,
+  type TakingNamed,
   type UndoAsk,
   type WorkInHand,
   type SaidOfLanding,
@@ -81,9 +87,12 @@ function concludePass(
 }
 
 const SPENT: LandingSpent = { turnAtMs: null, takingInMs: 0, checkingMs: 0 }
-const tookIn = ({ spent = SPENT, taking }: LandingAsk, atMs: number): LandingSpent => ({
+const tookIn = (
+  { ask: { spent = SPENT }, copy }: Pick<Landing, 'ask' | 'copy'>,
+  atMs: number,
+): LandingSpent => ({
   ...spent,
-  takingInMs: spent.takingInMs + Math.max(0, atMs - (taking?.sinceMs ?? atMs)),
+  takingInMs: spent.takingInMs + Math.max(0, atMs - (copy.more.taking?.sinceMs ?? atMs)),
 })
 
 const askedAgain = (check: CheckAsked, atMs: number): CheckAsked => ({
@@ -118,7 +127,6 @@ export function askForLanding(txn: WorkspaceTxn, command: AskToLandCommand): Ask
     about,
     uncheckedFor,
     askedAtMs: known?.askedAtMs ?? atMs,
-    taking: known?.taking ?? null,
     check: known?.check?.end === null ? askedAgain(known.check, atMs) : null,
     spent: known?.spent ?? SPENT,
   }
@@ -146,24 +154,19 @@ function turnedAway(
   { standing, ask, copy }: Landing,
   { marked, at, atMs, tenant }: AskToLandCommand,
 ): LandingEnd {
-  const rework: Rework = { kind: 'markers-left', files: marked }
+  const { clash, isClashUntold } = copy.more
+  const rework: Rework =
+    clash !== null && isClashUntold === true
+      ? clashingWith(clash)
+      : { kind: 'markers-left', files: marked }
   const cause = `markers-left:${at ?? ask.pass}`
   const { queue, outcome } = turnAway(standing.queue, copy.copy, cause, ask.terms)
   const asks = [...standing.asks.filter(each => each.copy !== copy.copy), ask]
   const turned = { standing: { ...standing, asks }, ask, copy }
   if (outcome === 'given-up') {
-    const { clash } = copy.more
     const stop: LandingStop = {
       kind: 'given-up',
-      rework:
-        clash === null
-          ? rework
-          : {
-              kind: 'clashing',
-              clashes: clash.clashes,
-              count: clash.clashes.length,
-              source: clash.source,
-            },
+      rework: clash === null ? rework : clashingWith(clash),
     }
     const end: LandingEnd = { kind: 'stopped', stop, landing: endLanding(txn, turned, stop, atMs) }
     concludePass(txn, tenant, ask, end)
@@ -174,7 +177,10 @@ function turnedAway(
     state: copy.state.kind === 'open' ? copyAfterLanding('sent-back', false) : copy.state,
     why: rework,
     changedAtMs: atMs,
-    more: withMark(copy.more, { kind: 'sent-back', atMs, why: rework.kind }),
+    more: withMark(
+      { ...copy.more, isClashUntold: false },
+      { kind: 'sent-back', atMs, why: rework.kind },
+    ),
   })
   const timesSentBack = queue.turns.find(each => each.copy === copy.copy)?.timesSentBack ?? 0
   const isInPlace = outcome === 'rework-in-place'
@@ -271,10 +277,21 @@ const unfinished = (
 function afterLanding(
   more: CopyMore,
   exit: LandingExit,
+  removals: readonly RemovalLeft[],
   landing: LandingId | null,
   atMs: number,
 ): CopyMore {
-  const left = exit === 'landed' ? { ...more, clash: null, settling: [], unlooked: null } : more
+  const left =
+    exit === 'landed'
+      ? {
+          ...more,
+          clash: null,
+          isClashUntold: false,
+          settling: [],
+          removalsLeft: removals.filter(({ moved }) => moved?.isOut === true),
+          unlooked: null,
+        }
+      : { ...more, removalsLeft: removals }
   return landing === null ? left : withMark(left, { kind: 'landed', atMs, landing })
 }
 
@@ -313,12 +330,14 @@ function endLanding(
   putStandingOf(txn, withoutCopy(standing, copy))
   const wasPartly = work === null && isPartlyThere(copy)
   const base = exit === 'landed' ? (work?.into ?? null) : (work?.baseIfStopped ?? null)
+  const { removals = copy.more.removalsLeft ?? [] } = isPartly && work !== null ? work : {}
+  const more = afterLanding(copy.more, exit, removals, landed, atMs)
   setCopy(txn, copy, {
     state: copyAfterLanding(exit, isPartly || wasPartly),
     why: stop,
     changedAtMs: atMs,
     ...(base !== null && { origin: { ...copy.origin, base } }),
-    more: afterLanding(copy.more, exit, landed, atMs),
+    more,
   })
   return landed
 }
@@ -461,11 +480,19 @@ export function noteTaking(
 ): Acted | NotInPlace {
   const found = landingInPlace(txn, source, landing)
   if (found === null) return NOT_IN_PLACE
-  putStandingOf(txn, withAsk(found, { taking }))
+  const more = { ...found.copy.more, taking: { ...taking, by: landing } }
+  setCopy(txn, found.copy, { more })
   return ACTED
 }
 
-export type TakenInCommand = OfLanding & Readonly<{ base: CheckpointId; brought: Brought | null }>
+export type TakenInCommand = OfLanding &
+  Readonly<{
+    taking: TakingNamed
+    base: CheckpointId
+    /** What the copy clashed with there, and its line is not told of yet. */
+    clash: ClashHeld | null
+    brought: Brought | null
+  }>
 
 function countRounds(txn: WorkspaceTxn, source: InstanceId): void {
   const work = txn.workInHand(source)
@@ -476,15 +503,15 @@ function countRounds(txn: WorkspaceTxn, source: InstanceId): void {
 
 export function takenIn(
   txn: WorkspaceTxn,
-  { source, landing, base, brought, atMs }: TakenInCommand,
+  { source, landing, taking, base, clash, brought, atMs }: TakenInCommand,
 ): Acted | NotInPlace {
   const found = landingInPlace(txn, source, landing)
-  if (found === null) return NOT_IN_PLACE
-  putStandingOf(txn, withAsk(found, { taking: null, check: null, spent: tookIn(found.ask, atMs) }))
+  if (found === null || !isHalfIn(found.copy, taking)) return NOT_IN_PLACE
+  putStandingOf(txn, withAsk(found, { check: null, spent: tookIn(found, atMs) }))
   setCopy(txn, found.copy, {
     origin: { ...found.copy.origin, base },
     changedAtMs: atMs,
-    more: withTaken(found.copy.more, brought, [], atMs),
+    more: withTaken(withUntold(withoutTaking(found.copy.more), clash), brought, [], atMs),
   })
   countRounds(txn, source)
   return ACTED
@@ -535,25 +562,24 @@ export function noteWork(
   return ACTED
 }
 
-const CLASHES_KEPT = 30
-const alsoClashing = (known: readonly ClashMet[], met: readonly ClashMet[]): readonly ClashMet[] =>
-  [...new Map([...known, ...met].map(clash => [clash.path, clash])).values()].slice(-CLASHES_KEPT)
-
 export type SendBackCommand = OfLanding &
   Readonly<{
     cause: string
     rework: Rework
     base: CheckpointId | null
     clash: ClashHeld | null
+    taking: TakingNamed | null
     brought: Brought | null
   }>
 export type SendBackResult = Readonly<{ kind: 'sent-back'; end: LandingEnd }> | NotInPlace
 
 export function sendBackToAgent(txn: WorkspaceTxn, command: SendBackCommand): SendBackResult {
-  const { source, landing, cause, base, clash, atMs } = command
+  const { source, landing, cause, base, clash, taking, atMs } = command
   const found = landingInPlace(txn, source, landing)
   if (found === null) return NOT_IN_PLACE
+  if (taking !== null && !isHalfIn(found.copy, taking)) return NOT_IN_PLACE
   const { standing, ask } = found
+  const spent = tookIn(found, atMs)
   const { tenant } = found.copy.origin
   const { origin, more: known } = found.copy
   const isToLook = command.rework.kind === 'brought-in'
@@ -563,7 +589,13 @@ export function sendBackToAgent(txn: WorkspaceTxn, command: SendBackCommand): Se
   const settling =
     rework.kind === 'clashing' ? alsoClashing(known.settling, rework.clashes) : known.settling
   const more = withTaken(
-    { ...known, clash, settling, ...(isToLook && { unlooked: null }) },
+    {
+      ...withoutTaking(known),
+      clash,
+      isClashUntold: false,
+      settling,
+      ...(isToLook && { unlooked: null }),
+    },
     brought,
     [],
     atMs,
@@ -587,8 +619,7 @@ export function sendBackToAgent(txn: WorkspaceTxn, command: SendBackCommand): Se
     return { kind: 'sent-back', end }
   }
   if (work !== null && !isPartly) txn.endWork(source)
-  const spent = tookIn(ask, atMs)
-  putStandingOf(txn, { ...withAsk(found, { pass: null, taking: null, check: null, spent }), queue })
+  putStandingOf(txn, { ...withAsk(found, { pass: null, check: null, spent }), queue })
   setCopy(txn, copy, {
     state: copyAfterLanding('sent-back', isPartly),
     why: rework,

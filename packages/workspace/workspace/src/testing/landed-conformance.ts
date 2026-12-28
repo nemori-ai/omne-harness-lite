@@ -296,4 +296,59 @@ export const LANDED_CASES: Readonly<Record<string, (shop: Shop) => Promise<void>
     assert.deepEqual(names(taken(await store.copiesFor('alice', (await copy(B)).origin.line))), [B])
     assert.deepEqual(names(taken(await store.copiesFor('bob', (await copy(B)).origin.line))), [])
   },
+
+  async 'who governs takes out what another brought and wakes nobody of theirs; one that takes part no more takes out nothing'(
+    all,
+  ) {
+    const { store, act, lay, ask, next } = all
+    const bobs = async (copy: InstanceId, name: string) => {
+      await lay(copy, 'bob')
+      await ask(copy, name, { tenant: 'bob' })
+      await next()
+      const id = `landing-${name}`
+      await act('record-work', { work: work(id), base: point('4'), atMs: 13 })
+      await act('note-work', noted(id))
+      await act('end-landing', { ...of(id), stop: null, commits: 0 })
+    }
+    await bobs(A, '1')
+    await bobs(B, '2')
+    const undo = undoIn(all)
+    const took = async (name: string) => {
+      await next(31)
+      await act('end-undoing', { ...of(`undoing-${name}`, 31), end: MOVED, files: MARKED })
+      return taken(await store.tellingsOwed(5)).map(each => each.telling)
+    }
+    assert.deepEqual(await undo('u1'), { kind: 'accepted' })
+    assert.deepEqual(await took('u1'), [])
+    const second = { root: landing('landing-2'), tenant: 'bob' }
+    assert.deepEqual(await undo('u2', second), { kind: 'accepted' })
+    assert.deepEqual(await took('u2'), ['undoing-u2:undone'])
+    await store.govern({
+      tenant: 'alice',
+      operation: 'g2',
+      digest: 'd',
+      workspace: 'wsp_1',
+      target: 'bob',
+      change: 'remove',
+    })
+    assert.deepEqual(await undo('u3', { ...second, toward: 'in' }), { kind: 'not-permitted' })
+  },
+
+  async 'once a later try has taken it out, nobody is told of the one before that did not'(all) {
+    const { store, act, lay, next } = all
+    await lay(A)
+    await land(all, A, '1')
+    const undo = undoIn(all)
+    const owed = async () => taken(await store.tellingsOwed(5)).map(each => each.telling)
+    const places = [{ path: file, lines: [9], putAside: null }]
+    const entangled = { kind: 'entangled', with: [], places, seen: point('5') } as const
+    await undo('u1')
+    await next(31)
+    await act('end-undoing', { ...of('undoing-u1', 31), end: entangled, files: NO_FILES })
+    assert.deepEqual(await owed(), ['undoing-u1:entangled'])
+    assert.deepEqual(await undo('u2'), { kind: 'accepted' })
+    await next(32)
+    await act('end-undoing', { ...of('undoing-u2', 32), end: MOVED, files: MARKED })
+    assert.deepEqual(await owed(), ['undoing-u2:undone'])
+  },
 }

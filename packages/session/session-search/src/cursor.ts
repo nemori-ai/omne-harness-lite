@@ -22,7 +22,6 @@ export type SearchCursor = Readonly<{
   frozen: readonly FrozenCover[]
   tail: TailPoint | null
   before: DocId | null
-  last: Readonly<{ session: SessionId; position: EntryId }> | null
 }>
 
 /** One digest for one query: a cursor of another query does not continue this one. */
@@ -33,9 +32,11 @@ export function queryDigest(query: SearchQuery): string {
     scope,
     query.scope.kind === 'tenant' ? null : (query.scope.segment ?? null),
     query.archived,
+    query.workspace,
     query.from,
     query.to,
     [...query.kinds].sort(),
+    [...query.parts].sort(),
     query.modelReadable,
     [
       content.kind,
@@ -50,14 +51,11 @@ const text = (value: unknown): value is string => typeof value === 'string' && v
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0
 const digits = (value: unknown): value is string => text(value) && /^\d+$/u.test(value)
 
-function point(value: unknown, key: 'through' | 'position'): boolean {
-  const given = value as Record<string, unknown>
-  return typeof given === 'object' && text(given['session']) && digits(given[key])
-}
-
 function tailPoint(value: unknown): boolean {
+  if (typeof value !== 'object') return false
   const given = value as Record<string, unknown>
-  return point(value, 'through') && count(given['at']) && digits(given['position'])
+  const { session, through, at, position } = given
+  return text(session) && digits(through) && count(at) && digits(position)
 }
 
 const cover = (item: unknown): boolean =>
@@ -73,7 +71,6 @@ const FIELDS: Readonly<Record<keyof SearchCursor, (value: unknown) => boolean>> 
   frozen: value => Array.isArray(value) && value.every(cover),
   tail: orNull(tailPoint),
   before: orNull(digits),
-  last: orNull(value => point(value, 'position')),
 }
 const KEYS = Object.keys(FIELDS) as (keyof SearchCursor)[]
 

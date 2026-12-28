@@ -59,7 +59,7 @@ it('a name that is only spelled otherwise lands, is taken out, and is brought in
 it('what a person spelled otherwise in the source comes into the copy, with what its agent wrote there', async () => {
   await respell(root)
   await put(fee.directory, { 'Lib/one.ts': 'one\nand fee\n' })
-  await here.service.takeIn(ALICE, line('fee'), fee.copy, new AbortController().signal)
+  await takesIn()
   expect(await ofThese(fee.directory)).toEqual(AFTER)
   await lines.land('fee', at)
   await landed()
@@ -67,28 +67,86 @@ it('what a person spelled otherwise in the source comes into the copy, with what
   expect(await filesOf(root)).toMatchObject({ 'lib/one.ts': 'one\nand fee\n' })
 })
 
-it('is not lost where what brings the new name into the copy stops between the old and the new one', async () => {
-  await rename(join(root, 'README.md'), join(root, 'Readme.md'))
-  const { contents } = here.deps
-  const dying = createCopies({
+const never = new AbortController().signal
+const takesIn = (service: Pick<World['service'], 'takeIn'> = here.service) =>
+  service.takeIn(ALICE, line('fee'), fee.copy, never)
+
+type When = 'before' | 'midway' | 'after'
+
+/** Whoever brings something into the copy dies at that write of it. */
+const dyingAt = (write: number, when: When, writes = { made: 0 }) => {
+  const contents = here.disk.contents
+  const isDead = () => writes.made > write
+  const die = () => {
+    writes.made = write + 1
+    throw new Error('dead')
+  }
+  return createCopies({
     ...here.deps,
     contents: {
       ...contents,
       write: async (at, asked) => {
-        if (asked.kind === 'put') throw new Error('dead')
-        return contents.write(at, asked)
+        writes.made += 1
+        if (isDead() || (writes.made === write && when === 'before')) die()
+        const isLast = writes.made === write
+        if (isLast && when === 'midway') here.disk.hooks.exchanged = async () => die()
+        try {
+          const answer = await contents.write(at, asked)
+          return isLast ? die() : answer
+        } finally {
+          delete here.disk.hooks.exchanged
+        }
       },
     },
   })
-  const never = new AbortController().signal
-  expect(await dying.takeIn(ALICE, line('fee'), fee.copy, never)).toMatchObject({
-    kind: 'unavailable',
-  })
-  expect(Object.keys(await filesOf(fee.directory))).not.toContain('Readme.md')
-  await here.service.discard(ALICE, fee.copy)
-  await here.service.bringBack(ALICE, fee.copy)
-  await put(fee.directory, { 'src/mine.ts': 'mine\n' })
-  await lines.land('fee', at)
-  await lines.land('fee', at)
-  expect(await filesOf(root)).toMatchObject({ 'Readme.md': 'read\nme\n', 'src/mine.ts': 'mine\n' })
+}
+const STOPS = [1, 2, 3].flatMap(write =>
+  (['before', 'midway', 'after'] as const).map(when => ({ write, when })),
+)
+
+it.each(STOPS.flatMap(stop => [stop, { ...stop, isBack: true }]))(
+  'is not lost where what brings the new name into the copy stops $when write $write',
+  async ({ write, when, isBack = false }: (typeof STOPS)[number] & { isBack?: boolean }) => {
+    await rename(join(root, 'README.md'), join(root, 'Readme.md'))
+    await put(root, { 'Readme.md': 'read\nus\n' })
+    await takesIn(dyingAt(write, when))
+    const readmesIn = async (directory: string) =>
+      Object.keys(await filesOf(directory)).filter(name => /^readme/iu.test(name))
+    // A disk that tells the two names apart has both between the two writes.
+    expect(await readmesIn(fee.directory)).not.toEqual([])
+    if (isBack) {
+      await here.service.discard(ALICE, fee.copy)
+      await here.service.bringBack(ALICE, fee.copy)
+    } else await takesIn()
+    await put(fee.directory, { 'src/mine.ts': 'mine\n' })
+    await lines.land('fee', at)
+    await lines.land('fee', at)
+    expect(await filesOf(root)).toMatchObject({
+      'Readme.md': 'read\nus\n',
+      'src/mine.ts': 'mine\n',
+    })
+    expect(await readmesIn(root)).toEqual(['Readme.md'])
+  },
+)
+
+it.each(['before a step', 'when it lands'])(
+  'what its agent wrote in the file since what brings the new name stopped is there still: %s',
+  async when => {
+    await rename(join(root, 'README.md'), join(root, 'Readme.md'))
+    await put(root, { 'Readme.md': 'read\nus\n' })
+    await takesIn(dyingAt(1, 'before'))
+    await put(fee.directory, { 'README.md': 'read\nmy own\n' })
+    if (when === 'before a step') await takesIn()
+    await lines.land('fee', at)
+    expect(Object.values(await filesOf(fee.directory)).join('')).toContain('my own')
+  },
+)
+
+it('what the file had before is not taken for what its agent wrote, when it stopped while the two were exchanged', async () => {
+  await rename(join(root, 'README.md'), join(root, 'Readme.md'))
+  await put(root, { 'Readme.md': 'read\nus\n' })
+  await takesIn(dyingAt(2, 'midway'))
+  await put(fee.directory, { 'Readme.md': 'read\nus, and me\n' })
+  await takesIn()
+  expect((await filesOf(fee.directory))['Readme.md']).toBe('read\nus, and me\n')
 })

@@ -95,7 +95,6 @@ const TENANT = {
 
 const SEARCH_LIMITS: SearchLimits = {
   candidateBatch: 256,
-  verifyBatch: 128,
   timeBudgetMs: 30_000,
   maxCandidates: 200_000,
   scanBytes: 500_000_000,
@@ -537,9 +536,13 @@ class SandboxInstance {
         maxBytes: number
         spec: any
       }) {
-        const { createJudge } =
+        const { createJudge, documentOf } =
           await import('../../../../../packages/session/session-search/dist/index.js')
         const judge = createJudge(input.spec)
+        const judged = (row: (typeof slice)[number]) => {
+          const document = documentOf(row.historyEntry, () => 1)
+          return judge && document && judge(document)
+        }
         const list = bySession.get(input.session) ?? []
         const start = Number(input.after)
         const slice = list.slice(start)
@@ -549,7 +552,7 @@ class SandboxInstance {
               position: r.position as unknown as EntryId,
               revision: String(start + idx + 1) as SessionRevision,
               at: Date.parse(r.atIso ?? '') || start + idx + 1,
-              match: judge ? judge(r.historyEntry) : null,
+              match: judged(r),
             })),
             through: String(list.length) as SessionRevision,
             exhausted: true,
@@ -558,7 +561,7 @@ class SandboxInstance {
         }
       },
       async extract(input: { session: SessionId; after: SessionRevision; maxBytes: number }) {
-        const { documentsOf } =
+        const { documentOf } =
           await import('../../../../../packages/session/session-search/dist/index.js')
         const list = bySession.get(input.session) ?? []
         const start = Number(input.after)
@@ -569,34 +572,12 @@ class SandboxInstance {
               position: r.position as unknown as EntryId,
               revision: String(start + idx + 1) as SessionRevision,
               at: Date.parse(r.atIso ?? '') || start + idx + 1,
-              documents: documentsOf(r.historyEntry),
+              document: documentOf(r.historyEntry, () => 1),
             })),
             through: String(list.length) as SessionRevision,
             exhausted: true,
             bytes: slice.reduce((a, b) => a + b.text.length, 0),
           },
-        }
-      },
-      async judgeAt(input: {
-        points: readonly { session: SessionId; position: EntryId }[]
-        spec: any
-      }) {
-        const { createJudge } =
-          await import('../../../../../packages/session/session-search/dist/index.js')
-        const judge = createJudge(input.spec)
-        return {
-          ok: input.points.map(pt => {
-            const r = (bySession.get(pt.session) ?? []).find(
-              item => (item.position as string) === (pt.position as string),
-            )
-            if (!r) return null
-            return {
-              position: r.position as unknown as EntryId,
-              revision: String(r.seq) as SessionRevision,
-              at: Date.parse(r.atIso ?? '') || r.seq,
-              match: judge ? judge(r.historyEntry) : null,
-            }
-          }),
         }
       },
     }
@@ -1224,9 +1205,11 @@ class SandboxInstance {
                 ? { kind: 'tenant' }
                 : { kind: 'sessions', sessions: input.sessions as readonly SessionId[] },
             archived: input.archived,
+            workspace: null,
             from: fromMs !== null && !Number.isNaN(fromMs) ? fromMs : null,
             to: toMs !== null && !Number.isNaN(toMs) ? toMs : null,
             kinds: input.kinds as never,
+            parts: [],
             modelReadable: 'only',
             content: input.content,
           },

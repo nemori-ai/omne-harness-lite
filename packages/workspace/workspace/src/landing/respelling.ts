@@ -2,6 +2,7 @@ import {
   foldedPath,
   pathSegments,
   type Checkpoints,
+  type FileState,
   type RelativePath,
   type Respelling,
 } from '@omne-harness/workspace-contract'
@@ -36,15 +37,15 @@ export async function respellDirectories(
 }
 
 /** Where the disk takes both names for one, a file gets its new one before anything is written, so what was in it is there all the while. */
-export async function respellFiles(
+export async function respellFiles<T extends Readonly<{ path: RelativePath; now: FileState }>>(
   {
     contents,
     checkpoints,
   }: Readonly<{ contents: FileWriting; checkpoints: Pick<Checkpoints, 'contents' | 'sizes'> }>,
   root: Root,
-  pairs: readonly Respelling[],
-): Promise<readonly Readonly<{ pair: Respelling; answer: FileCame }>[]> {
-  const done: { pair: Respelling; answer: FileCame }[] = []
+  pairs: readonly Respelling<T>[],
+): Promise<readonly Readonly<{ pair: Respelling<T>; answer: FileCame }>[]> {
+  const done: { pair: Respelling<T>; answer: FileCame }[] = []
   const asked = pairs.map(pair => ({ pair, states: [pair.from.now] }))
   await eachContent(checkpoints, asked, async ({ pair }, [bytes = null]) => {
     const { from, to } = pair

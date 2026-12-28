@@ -847,6 +847,11 @@
       "config": {}
     },
     {
+      "id": "tool-outcomes-session",
+      "plugin": "toolOutcomesSessionRow",
+      "config": {}
+    },
+    {
       "id": "system-extensions",
       "plugin": "systemExtensionsRow",
       "config": {

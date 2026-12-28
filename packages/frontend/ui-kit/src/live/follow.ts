@@ -1,9 +1,4 @@
-export type Schedule = (delayMs: number, run: () => void) => () => void
-
-export const timeout: Schedule = (delayMs, run) => {
-  const handle = setTimeout(run, delayMs)
-  return () => clearTimeout(handle)
-}
+import { Again, timeout, type Schedule } from './again.ts'
 
 export type Link = 'reading' | 'live' | 'away' | 'closed' | 'refused'
 type End = Readonly<{ kind: string; outcome?: string }>
@@ -25,13 +20,12 @@ export type FollowParts<R, F> = Readonly<{
 export class Follow<R, F> {
   #room: R | undefined
   #following: AbortController | undefined
-  #retry: (() => void) | undefined
   readonly #parts: FollowParts<R, F>
-  readonly #schedule: Schedule
+  readonly #again: Again
 
   constructor(parts: FollowParts<R, F>, schedule: Schedule = timeout) {
     this.#parts = parts
-    this.#schedule = schedule
+    this.#again = new Again(AGAIN_MS, schedule)
   }
 
   look(room: R): void {
@@ -40,10 +34,17 @@ export class Follow<R, F> {
   }
   leave(): void {
     this.#room = undefined
-    this.#stop()
+    this.again()
   }
   again(): void {
-    this.#stop()
+    this.#again.stop()
+    this.#open()
+  }
+
+  #open(): void {
+    this.#following?.abort()
+    this.#following = undefined
+    this.#parts.fresh?.()
     const room = this.#room
     if (room === undefined) return
     const following = new AbortController()
@@ -51,17 +52,10 @@ export class Follow<R, F> {
     void this.#follow(room, following.signal).then(link => {
       if (following !== this.#following) return
       this.#parts.link(link)
-      if (link === 'away') this.#retry = this.#schedule(AGAIN_MS, () => this.again())
+      if (link === 'away') this.#again.later(() => this.#open())
     })
   }
 
-  #stop(): void {
-    this.#retry?.()
-    this.#retry = undefined
-    this.#following?.abort()
-    this.#following = undefined
-    this.#parts.fresh?.()
-  }
   async #follow(room: R, signal: AbortSignal): Promise<Link> {
     try {
       const frames = this.#parts.open(room, signal)
@@ -69,6 +63,7 @@ export class Follow<R, F> {
         const next = await frames.next()
         if (signal.aborted) return 'away'
         if (next.done === true) return linkAfter(next.value)
+        this.#again.came()
         this.#parts.hear(next.value)
       }
     } catch {

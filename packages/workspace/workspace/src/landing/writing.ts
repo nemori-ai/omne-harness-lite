@@ -1,6 +1,7 @@
 import {
   alsoAside,
   fileCame,
+  namesKnownAfterStop,
   lookedAfterStop,
   respelled,
   respellingsIn,
@@ -123,29 +124,27 @@ export function createRound(
   return {
     /** After a stop: what each file holds tells how far it came. */
     async goOn(untold?: (error: unknown) => void): Promise<void> {
-      const pairs = respellingsIn(doing)
-      const isRespelled = ({ path, written: by }: AsideKept) =>
-        pairs.some(({ from, to }) => to.path === path && from.now === by.now)
-      const known = work.aside.filter(each => {
-        const { from = null, to = null } = files.get(each.path) ?? {}
-        const isSeen = each.written.now === stateOf(from) || isRespelled(each)
-        return files.has(each.path) && isSeen && each.written.into === stateOf(to)
-      })
-      const earlierAside = work.aside.filter(each => !known.includes(each))
-      doing = startRound({ files: [], aside: earlierAside, rounds: earlier }, ahead)
-      for (const pair of respellingsIn(doing))
-        if (known.some(each => each.path === pair.to.path && isRespelled(each)))
-          doing = respelled(doing, pair)
-      for (const [index, { path, theirs }] of known.entries())
-        doing = known.slice(0, index).some(each => each.path === path)
-          ? alsoAside(doing, path, theirs)
-          : fileCame(doing, path, { kind: 'written', theirs })
-
       const { checkpoint } = kept(await recordSide(writing, source, line, work.seen))
       const changed = await between(checkpoints, work.seen, checkpoint)
       const present = new Map(changed.map(file => [file.path, file.to]))
       const holds = (path: RelativePath) =>
         stateOf(present.has(path) ? present.get(path)! : (files.get(path)?.from ?? null))
+      const gone = respellingsIn(doing).find(({ from }) => holds(from.path) === null)?.from
+      const there = gone && (await contents.stat({ ...source.root, path: gone.path }))
+      const isOne = there?.kind === 'read'
+      const begunWith = (aside: WorkInHand['aside']) => {
+        const begun = startRound({ files: [], aside, rounds: earlier }, ahead)
+        return isOne ? namesKnownAfterStop(begun, holds) : begun
+      }
+      const inThisRound = new Map(begunWith([]).files.map(file => [file.path, file]))
+      const isKnown = ({ path, written: by }: AsideKept) =>
+        by.now === inThisRound.get(path)?.now && by.into === inThisRound.get(path)?.into
+      const known = work.aside.filter(isKnown)
+      doing = begunWith(work.aside.filter(each => !known.includes(each)))
+      for (const [index, { path, theirs }] of known.entries())
+        doing = known.slice(0, index).some(each => each.path === path)
+          ? alsoAside(doing, path, theirs)
+          : fileCame(doing, path, { kind: 'written', theirs })
       const met = leftNow().filter(({ path, now }) => holds(path) !== now)
       const looking = asideUntold(met.map(({ path }) => path))
       await (untold === undefined ? looking : looking.catch(untold))

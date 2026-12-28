@@ -241,3 +241,28 @@ describe('what is brought along beside the checkpoint, once the copy is brought 
     expect(await filesOf(root)).toMatchObject({ '.env': 'KEY=1\n', 'fix/deep/two.bin': 'two\n' })
   })
 })
+
+it.each([
+  [1, 'after it was found to be done with'],
+  [2, 'right before it is closed'],
+])(
+  'one that would close by itself keeps the repository that comes to be there, at look %i: %s',
+  async nth => {
+    here.clock.now += 16 * 60_000
+    let looks = 0
+    const service = another({
+      async record(real) {
+        const recorded = await real()
+        if ((looks += 1) !== nth) return recorded
+        await put(fee.directory, { 'inner/kept.ts': 'kept\n' })
+        await git(join(fee.directory, 'inner'), 'init', '--quiet')
+        return recorded
+      },
+    })
+    await service.tidy()
+    await here.service.tidy()
+    await here.service.beginRound(ALICE, line('fee'), 'next')
+    expect((await here.recordOf(fee.copy)).state.kind).toBe('open')
+    expect(existsSync(join(fee.directory, 'inner/kept.ts'))).toBe(true)
+  },
+)
