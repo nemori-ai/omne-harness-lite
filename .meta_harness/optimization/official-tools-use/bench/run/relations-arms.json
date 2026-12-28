@@ -151,5 +151,59 @@
         "append": "One step over many files at once, such as renaming them all, and running programs are for commands."
       }
     }
+  },
+  "no-web": {
+    "why": "第二轮的拆句：产品里已有的 Web 那句剪掉",
+    "tools": {
+      "Web": {
+        "cut": "When you have a tool that runs programs which can call this one, do not call fetch directly for a page you need only a part of, or for several pages: call it inside one program and return only the lines you need. Call it directly for a page you must read whole."
+      }
+    }
+  },
+  "no-shell": {
+    "why": "第二轮的拆句：产品里已有的 Shell 那句剪掉",
+    "tools": {
+      "Shell": {
+        "cut": "One step over many files at once, such as renaming them all, and running programs are for commands."
+      }
+    }
+  },
+  "neither": {
+    "why": "第二轮的拆句：两句都剪掉",
+    "tools": {
+      "Web": {
+        "cut": "When you have a tool that runs programs which can call this one, do not call fetch directly for a page you need only a part of, or for several pages: call it inside one program and return only the lines you need. Call it directly for a page you must read whole."
+      },
+      "Shell": {
+        "cut": "One step over many files at once, such as renaming them all, and running programs are for commands."
+      }
+    }
+  },
+  "many-only": {
+    "why": "只管许多页，不提一页的一部分",
+    "tools": {
+      "Web": {
+        "cut": "When you have a tool that runs programs which can call this one, do not call fetch directly for a page you need only a part of, or for several pages: call it inside one program and return only the lines you need. Call it directly for a page you must read whole.",
+        "append": "When you have a tool that runs programs which can call this one and you need something from each of several pages, do not call fetch directly for them: call it inside one program and return only the lines you need. Call it directly for any page you must read whole."
+      }
+    }
+  },
+  "long-or-many": {
+    "why": "一页的一部分只在知道页面很长时才算",
+    "tools": {
+      "Web": {
+        "cut": "When you have a tool that runs programs which can call this one, do not call fetch directly for a page you need only a part of, or for several pages: call it inside one program and return only the lines you need. Call it directly for a page you must read whole.",
+        "append": "When you have a tool that runs programs which can call this one, do not call fetch directly to get one small thing out of a page you know is long, or out of each of several pages: call it inside one program and return only the lines you need. Call it directly for pages to read, judge or retell whole."
+      }
+    }
+  },
+  "cost-first": {
+    "why": "先说为什么：直接取的整页一直留在对话里，每一步都再付一次",
+    "tools": {
+      "Web": {
+        "cut": "When you have a tool that runs programs which can call this one, do not call fetch directly for a page you need only a part of, or for several pages: call it inside one program and return only the lines you need. Call it directly for a page you must read whole.",
+        "append": "A page fetched directly stays whole in the conversation and is paid for again at every later step. So when you have a tool that runs programs which can call this one, take one small thing out of a long page, or out of each of several pages, inside one program that returns only that. Call it directly for pages to read, judge or retell whole."
+      }
+    }
   }
 }
