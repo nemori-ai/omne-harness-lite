@@ -217,6 +217,16 @@ it('a draft goes on to where others took its file after the record, before anybo
   expect(where()).toEqual(['a at d'])
 })
 
+it('two drafts whose files change names are both left, one of them set apart to make room', async () => {
+  const { moves, hears, lists, where } = await world('a', 'b')
+  moves('a', 'c')
+  moves('b', 'a')
+  moves('c', 'b')
+  await hears()
+  await lists()
+  expect(where()).toEqual(['a at b (apart)', 'b at a'])
+})
+
 it('a file written anew in its place is its own from then on, wherever that goes', async () => {
   const { vanishes, makes, comesTo, slips, lists, where } = await world('a')
   vanishes('a')
