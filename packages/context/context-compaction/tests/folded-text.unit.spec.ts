@@ -1,6 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { plainJson } from '../src/folded-entries.ts'
+import { plainJson, type FoldEntry } from '../src/folded-entries.ts'
+import { entryTerms } from '../src/folded-map.ts'
 import { estimateTokens, isAnchorTerm, isMachineNumber, upperCount } from '../src/folded-text.ts'
 
 describe('which words of a history the map keeps as anchors', () => {
@@ -30,6 +31,12 @@ describe('which words of a history the map keeps as anchors', () => {
     for (const made of [uuid, uuid.toUpperCase(), uuid.replaceAll('-', ''), '66305:1297791'])
       expect(isMachineNumber(made), made).toBe(true)
     expect(isMachineNumber('1798212928198:30318')).toBe(true)
+    // One with more around it is a word of its own, and so is one of three parts.
+    expect(isMachineNumber(`run-${uuid}`)).toBe(false)
+    expect(isMachineNumber(`${uuid}-b`)).toBe(false)
+    expect(isMachineNumber('v66305:1297791')).toBe(false)
+    expect(isMachineNumber('66305:1297791b')).toBe(false)
+    expect(isMachineNumber('1:66305:1297791')).toBe(true)
     for (const word of ['2026-12-28', '12:30:45', '8080:80', 'a.ts:12045', '68b50c46', '1297791'])
       expect(isMachineNumber(word), word).toBe(false)
   })
@@ -37,6 +44,51 @@ describe('which words of a history the map keeps as anchors', () => {
   it('counts the upper-case letters of any script and nothing else', () => {
     expect(upperCount('AbÇdΣ1-')).toBe(3)
     expect(upperCount('东京')).toBe(0)
+  })
+})
+
+describe('how much of a long entry the map reads', () => {
+  const entry = (role: FoldEntry['role'], text: string): FoldEntry => ({
+    ref: 'ent_1' as FoldEntry['ref'],
+    index: 0,
+    sequence: '1',
+    role,
+    text,
+    calls: [],
+    resultCallId: null,
+    group: null,
+    tokens: 1,
+  })
+  /** The words an entry of so many characters is known by, one word put at each place. */
+  const known = (role: FoldEntry['role'], length: number, places: readonly number[]) => {
+    let text = ' '.repeat(length)
+    for (const at of places) text = `${text.slice(0, at)} at${at} ${text.slice(at + 8)}`
+    return [...entryTerms(entry(role, text)).keys()]
+  }
+
+  it('reads what a person said from the start on, up to 8000 characters', () => {
+    expect(known('user', 12_000, [0, 7900, 8100, 11_900])).toEqual(['at0', 'at7900'])
+  })
+
+  it('reads the start and the end of what the agent said, and less of what a tool answered', () => {
+    expect(known('assistant', 9000, [100, 3400, 3600, 7400, 7600])).toEqual([
+      'at100',
+      'at3400',
+      'at7600',
+    ])
+    expect(known('tool', 9000, [100, 1500, 1700, 8100, 8300])).toEqual([
+      'at100',
+      'at1500',
+      'at8300',
+    ])
+  })
+
+  it('counts a word of a short entry once', () => {
+    for (const [role, weight] of [
+      ['assistant', 1.5],
+      ['tool', 0.85],
+    ] as const)
+      expect(entryTerms(entry(role, 'memo42')).get('memo42')?.value).toBe(weight)
   })
 })
 

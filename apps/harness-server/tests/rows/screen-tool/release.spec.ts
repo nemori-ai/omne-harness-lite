@@ -248,7 +248,7 @@ describe('where Screen cannot work it says why, and what can work goes on (C20, 
         expect(picturesOf(entries)).toEqual([])
         expect(received.flatMap(request => request.asked.media)).toEqual([])
         const read = await called(tree, session, 'Files list .', 2)
-        expect(read.results.at(-1)).toMatch(/^done /u)
+        expect(read.results.at(-1)).toMatch(/^done\n/u)
       })
       expect(exitCode).toBe(0)
     },

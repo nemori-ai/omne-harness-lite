@@ -98,7 +98,7 @@ export function entryTerms(entry: FoldEntry): ReadonlyMap<string, TermEntry> {
   const weight = roleTermWeight(entry.role)
   const text = textScanOf(entry)
   const calls = entry.calls.map(callScanText).join(' ')
-  const scan = entry.calls.length === 0 ? text : `${text} ${calls}`
+  const scan = `${text} ${calls}`
   addWordTerms(tf, text, weight, entry.role !== 'tool')
   addWordTerms(tf, calls, weight, false)
   addUnicodeTerms(tf, scan, weight)
