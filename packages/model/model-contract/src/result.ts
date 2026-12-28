@@ -46,7 +46,6 @@ export type ModelFaultCause =
   | 'upstream-protocol'
   | 'output-unavailable'
   | 'unclassified'
-/** The diagnostic of an `upstream-protocol` fault whose reply finished and held nothing: nothing began, so it may be asked again. */
 export const EMPTY_FINISH = 'finish-without-content'
 
 export function faultIsTransient(cause: ModelFaultCause): boolean {
