@@ -1,0 +1,187 @@
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative } from 'node:path'
+import { posix } from 'node:path'
+import fc from 'fast-check'
+import { afterEach, describe, expect, it } from 'vitest'
+import { oldNamesOf, oldNamesText } from '../src/old-names.ts'
+
+const made: string[] = []
+afterEach(() => made.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
+
+/** The files of a real directory; the search reads them as the one of the host does, a line at a time. */
+function world(texts: Readonly<Record<string, string>>, ends: object = { kind: 'complete' }) {
+  const root = mkdtempSync(join(tmpdir(), 'old-names-'))
+  made.push(root)
+  for (const [path, text] of Object.entries(texts)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true })
+    writeFileSync(join(root, path), text)
+  }
+  const files = {
+    stat: async ({ path }: { path: string }) => {
+      const found = statSync(path, { throwIfNoEntry: false })
+      if (found === undefined) return { kind: 'rejected', reason: 'notFound' }
+      return { kind: 'done', value: { type: found.isDirectory() ? 'directory' : 'file' } }
+    },
+    search: async ({ path: from, pattern }: { path: string; pattern: { regex: string } }) => {
+      const wanted = new RegExp(pattern.regex, 'u')
+      const hits = readdirSync(from, { recursive: true, withFileTypes: true })
+        .filter(entry => entry.isFile())
+        .map(entry => relative(from, join(entry.parentPath, entry.name)))
+        .toSorted()
+        .flatMap(path =>
+          readFileSync(join(from, path), 'utf8')
+            .split('\n')
+            .flatMap((excerpt, at) =>
+              wanted.test(excerpt) ? [{ path, line: { number: at + 1, excerpt } }] : [],
+            ),
+        )
+      return { kind: 'done', value: { hits, skipped: [], end: ends } }
+    },
+  }
+  const ask = (path: string, target: string) =>
+    oldNamesOf(files as never, { path, target, directory: { path: root, flavor: posix } })
+  const where = async (path: string, target: string) => {
+    const names = await ask(path, target)
+    return names?.kind === 'looked' ? names.lines.map(at => `${at.path}:${at.line}`) : names
+  }
+  return { ask, where, files, root }
+}
+
+describe('where the name a file had is still written', () => {
+  it('is told of the links of notes, however they are written, and of the file itself where it went', async () => {
+    const { where } = world({
+      'docs/定价规则.md': '# 定价规则\n见 [自己](定价规则.md)\n',
+      'docs/首页.md':
+        '先看[[定价规则]]。\n[[定价规则|价]]\n[[定价规则#税]]\n![[定价规则]]\n没有链接的定价规则\n',
+      'docs/Shipping Notes.md':
+        'See [pricing](%E5%AE%9A%E4%BB%B7%E8%A7%84%E5%88%99.md) or %e5%ae%9a%e4%bb%b7%e8%a7%84%e5%88%99.md\n',
+      'README.md': '见 [定价](docs/定价规则.md)\n',
+      'src/cart.ts': '// 规则在 docs/定价规则.md\n',
+    })
+    expect(await where('docs/定价规则.md', 'docs/价格怎么算.md')).toEqual([
+      'README.md:1',
+      'docs/Shipping Notes.md:1',
+      'docs/价格怎么算.md:2',
+      'docs/首页.md:1',
+      'docs/首页.md:2',
+      'docs/首页.md:3',
+      'docs/首页.md:4',
+      'src/cart.ts:1',
+    ])
+  })
+
+  it('is told of imports, also by what a file compiles to, and not of the word alone', async () => {
+    const { where } = world({
+      'src/price.ts': 'export const price = 1\n',
+      'src/cart.ts': "import { price } from './price'\nconst price2 = price\n// the price of it\n",
+      'src/tax.ts': "import { price } from './price.js'\nimport './price.css'\nimport './prices'\n",
+      'tests/a.spec.ts': "import { price } from '../src/price.ts'\nimport '../other/price.ts'\n",
+      'app/page.tsx': "import { price } from '@/src/price'\nconst s = 'price'\n",
+      'tsconfig.json': '{ "files": ["src/price.ts"] }\n',
+    })
+    expect(await where('src/price.ts', 'src/cost.ts')).toEqual([
+      'app/page.tsx:1',
+      'src/cart.ts:1',
+      'src/tax.ts:1',
+      'tests/a.spec.ts:1',
+      'tsconfig.json:1',
+    ])
+  })
+
+  it('is not told where a file of the same name is meant', async () => {
+    const { where } = world({
+      '商品/README.md': '# 商品\n',
+      'README.md': '见 [商品](商品/README.md)，本页是 README.md\n',
+      '售后/README.md': '这里是 README.md\n',
+      '售后/a.md': '[本组](README.md)\n[[商品/README]]\n[那边](../商品/README.md)\n',
+      '别处/商品/README.md': 'x\n',
+      '别处/b.md': '[它](商品/README.md)\n',
+    })
+    expect(await where('商品/README.md', '商品/商品说明.md')).toEqual([
+      'README.md:1',
+      '售后/a.md:2',
+      '售后/a.md:3',
+    ])
+  })
+
+  it('leaves out links by name where only the directory is another', async () => {
+    const { where } = world({
+      'docs/a.md': 'x\n',
+      'docs/b.md': '[[a]] stays\n[a](a.md)\n',
+      'README.md': '[a](docs/a.md)\n',
+    })
+    expect(await where('docs/a.md', 'notes/a.md')).toEqual(['README.md:1', 'docs/b.md:2'])
+  })
+
+  it('is told for a directory too, by the paths that go through it', async () => {
+    const { where } = world({
+      'docs/售后/退货.md': '[一样](../售后/换货.md)\n',
+      'docs/售后/换货.md': 'x\n',
+      'docs/首页.md': '[[售后/退货]]\n[退](售后/退货.md)\n售后很重要\n',
+      'README.md': '`docs/售后/`\n',
+    })
+    expect(await where('docs/售后', 'docs/退换')).toEqual([
+      'README.md:1',
+      'docs/退换/退货.md:1',
+      'docs/首页.md:1',
+      'docs/首页.md:2',
+    ])
+  })
+})
+
+it('a receipt says nothing where nothing is left, and says how far it was looked', async () => {
+  const [none, part] = [
+    world({ 'a.md': '' }),
+    world({ 'a.md': '', 'b.md': '[[a]]' }, { kind: 'more' }),
+  ]
+  expect(oldNamesText(await none.ask('a.md', 'c.md'))).toBe('')
+  expect(oldNamesText(await part.ask('a.md', 'c.md'))).toBe(
+    '\nThe old name is still written in 1 line:\n"b.md":1: [[a]]\n[not every file was looked through for the old name]',
+  )
+  const { files, root } = none
+  const search = async () => ({ kind: 'unknown' })
+  const asked = { path: 'a.md', target: 'c.md', directory: { path: root, flavor: posix } }
+  const failed = await oldNamesOf({ ...files, search } as never, asked)
+  expect(oldNamesText(failed)).toContain('could not be looked for')
+  expect(await none.ask('gone.md', 'c.md')).toBeNull()
+})
+
+it('of links written from where they stand, exactly those that lead to the file are told', async () => {
+  const names = ['a.md', '价 格.md', 'x.ts', '100%.md', 'b(1).md', 'README.md', 'a.b.md', '.env']
+  const place = fc.record({
+    at: fc.constantFrom('', 'd', 'd/e', '目录'),
+    name: fc.constantFrom(...names),
+  })
+  const pathOf = ({ at, name }: { at: string; name: string }) => join(at, name)
+  const link = fc.record({
+    from: place,
+    to: place,
+    form: fc.constantFrom('plain', 'dotted', 'encoded'),
+  })
+  await fc.assert(
+    fc.asyncProperty(place, fc.array(link, { maxLength: 12 }), async (moved, links) => {
+      const texts: Record<string, string> = { [pathOf(moved)]: '' }
+      const meant: string[] = []
+      for (const [n, { from, to, form }] of links.entries()) {
+        const page = join(from.at, `page-${n}.txt`)
+        const way = relative(from.at === '' ? '.' : from.at, pathOf(to))
+        const written = form === 'dotted' && !way.startsWith('.') ? `./${way}` : way
+        texts[page] = `see "${form === 'encoded' ? encodeURI(way) : written}" there`
+        texts[pathOf(to)] ??= ''
+        if (pathOf(to) === pathOf(moved)) meant.push(`${page}:1`)
+      }
+      const { where } = world(texts)
+      expect(await where(pathOf(moved), join('elsewhere', 'new.md'))).toEqual(meant.toSorted())
+    }),
+    { numRuns: 300 },
+  )
+})
