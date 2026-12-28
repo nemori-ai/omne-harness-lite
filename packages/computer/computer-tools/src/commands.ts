@@ -180,7 +180,7 @@ const USED: readonly Command[] = [
     name: 'act',
     summary:
       '1-20 steps, each {do, …}: click on,times?,held?,seconds? | fill on,text,where?,finish? | press key:"cmd+s",seconds? | pick on,option | set on,to | select on,text? | menu path:["File","Save"],on? | scroll on?,by?,pages?,held? | action on,name | window to | hover on | drag from,to,via? | wait until:appears|gone|still,text?,seconds?. on, from, to: a ref, or words: button "Book"; or [x,y] in the last picture (not pick, set, select, action). show: words to find after.',
-    program: data(['window', 'steps', 'stopped', 'image'], {
+    program: data(['window', 'steps', 'stopped', 'shown', 'image'], {
       window: text,
       steps: {
         type: 'array',
@@ -195,6 +195,7 @@ const USED: readonly Command[] = [
         },
       },
       stopped: { type: ['string', 'null'] },
+      shown: { type: ['array', 'null'], items: ITEM },
       image: IMAGE,
     }),
     fields: [

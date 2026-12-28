@@ -248,7 +248,7 @@ async function acted(args: Arguments, desktop: Desktop, context: Context): Promi
   )
   const settled = settledOf('act', askedOf(args), answer)
   if ('failure' in settled) return settled
-  const { window, stopped, frame, steps: ended } = settled.value
+  const { window, stopped, frame, shown, steps: ended } = settled.value
   const ends = ended.map(step => ({
     end: step.end,
     proof: step.end === 'done' ? step.proof : null,
@@ -257,7 +257,7 @@ async function acted(args: Arguments, desktop: Desktop, context: Context): Promi
   return {
     text: actText(settled.value, look, steps),
     frame,
-    data: { window, steps: ends, stopped },
+    data: { window, steps: ends, stopped, shown: shown?.items ?? null },
   }
 }
 

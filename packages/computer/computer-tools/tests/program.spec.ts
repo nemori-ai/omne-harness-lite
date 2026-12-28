@@ -35,6 +35,15 @@ describe('a program', () => {
     expect(of.stored).toHaveLength(2)
   })
 
+  it('has what it wants to see of the window from the steps themselves', async () => {
+    const of = world([sheet()])
+    const { data } = await of.call('open', { app: 'Notes' }, BY_PROGRAM)
+    const at = { app: 'Notes', window: (data as Opened).window }
+    const steps = [{ do: 'fill', on: 'City', text: 'Porto' }]
+    const { data: acted } = await of.call('act', { ...at, steps, show: 'City|Date' }, BY_PROGRAM)
+    expect(acted).toMatchObject({ shown: [{ name: 'City', value: 'Porto' }] })
+  })
+
   it('is told why there is no value', async () => {
     const of = world([sheet()])
     const { data } = await of.call('open', { app: 'Notes' }, BY_PROGRAM)
