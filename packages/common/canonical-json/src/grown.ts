@@ -4,7 +4,7 @@ type Reading<E, S> = { list: readonly E[]; through: number; so: S }
  *  another line are known to hold the same entries. It holds none of the lists, and names other lines by number. */
 type Line = { readonly name: number; tip: number; readonly kin: Map<number, number> }
 const lines = new WeakMap<object, Readonly<{ line: Line; length: number }>>()
-const MOST_KIN = 8
+const MOST_KIN = 64
 let named = 0
 
 function lineOf(list: readonly unknown[]): Line | undefined {

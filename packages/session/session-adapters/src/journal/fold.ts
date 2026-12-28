@@ -770,6 +770,22 @@ function loopItem(
   return item
 }
 
+type Grown = Readonly<{ items: readonly LoopEntryView[]; loop: readonly LoopEntryView[] }>
+const lastGrown = new WeakMap<readonly LoopEntryView[], Grown>()
+
+/** The list with the items after its own: the same one when the same batch is folded over it again. */
+function loopWith(
+  loop: readonly LoopEntryView[],
+  items: readonly LoopEntryView[],
+): readonly LoopEntryView[] {
+  const known = lastGrown.get(loop)
+  if (known?.items.length === items.length && items.every((item, at) => item === known.items[at]))
+    return known.loop
+  const grown = Object.freeze(grownBy(loop, items))
+  lastGrown.set(loop, { items, loop: grown })
+  return grown
+}
+
 function foldAllMembers(view: SessionJournalView, batch: PublishedBatch): SessionJournalView {
   if (batch.pub <= view.head) return view
   const draft = draftOf(view.executions.get(batch.execution) ?? emptyExecutionView(batch.execution))
@@ -805,7 +821,7 @@ function foldAllMembers(view: SessionJournalView, batch: PublishedBatch): Sessio
   const loop = batch.facts.flatMap((fact, index) =>
     fact.kind === 'loop.entry' ? [loopItem(fact, batch.pub, revision, index + 1)] : [],
   )
-  if (loop.length > 0) draft.loop = grownBy(draft.loop, loop)
+  if (loop.length > 0) draft.loop = loopWith(draft.loop, loop)
   for (const [index, fact] of batch.facts.entries()) apply(draft, fact, stamp, index + 1)
   const executions = forkOf(view.executions)
   executions.set(batch.execution, draft)

@@ -508,6 +508,7 @@
 - `judgeInputOrigin` · `judge-handoff.d.ts`
 - `judgeLoopExtensions` · `judge-extensions.d.ts`
 - `liveLoopDispatches` · `loop-live.d.ts`
+- `loopActs` · `loop-record.d.ts`
 - `loopBodyContract` · `loop-package.d.ts`
 - `loopCallAction` · `identity.d.ts`
 - `loopCalls` 仅类型 · `loop-graph.d.ts`
@@ -533,6 +534,7 @@
 - `loopNodeWays` · `loop-graph.d.ts`
 - `loopObligations` · `loop-record.d.ts`
 - `loopOpenTail` · `loop-record.d.ts`
+- `loopPass` · `loop-record.d.ts`
 - `loopPointPosition` · `loop-definition.d.ts`
 - `loopReadAction` · `identity.d.ts`
 - `loopRecordFold` · `loop-record.d.ts`
@@ -2388,7 +2390,7 @@ export type * from './loop-standing.ts';
 export { loopConclusion } from './loop-outcome.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
-export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, loopRecordFold, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopOpenTail, loopSendable, loopVoidable, NEEDS_COMPACTION, } from './loop-record.ts';
+export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, loopActs, loopPass, loopRecordFold, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopOpenTail, loopSendable, loopVoidable, NEEDS_COMPACTION, } from './loop-record.ts';
 export { decodeLoopRecordEntry, isLoopData } from './loop-record-codec.ts';
 export { refusalText } from './judgment.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
@@ -4407,14 +4409,21 @@ export {};
 ```ts
 import { type Outcome } from '@omne-harness/operation-result';
 import type { ActionId } from './identity.ts';
+import type { LoopAct } from './loop-act.ts';
 import type { LoopRecordBreak } from './loop-record-rules.ts';
 export * from './loop-record-shape.ts';
-import type { CallNo, LoopAtOnceTarget, LoopEffectTarget, LoopRecordEntry, LoopRecordView, LoopObligation, LoopHumanWait } from './loop-record-shape.ts';
+import type { CallNo, LoopAtOnceTarget, LoopEffectTarget, LoopRecordEntry, AgentPass, LoopRecordView, LoopObligation, LoopHumanWait } from './loop-record-shape.ts';
 type FoldLoopRecord = (entries: readonly LoopRecordEntry[]) => Outcome<LoopRecordView, LoopRecordBreak>;
 export declare function loopRecordFold(): FoldLoopRecord;
 export declare function foldLoopRecord(entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
 export declare function extendLoopRecord(view: LoopRecordView, entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
-export declare function loopOpenTail(view: Pick<LoopRecordView, 'calls' | 'acts' | 'openLive'>): Pick<LoopRecordView, 'calls' | 'acts'>;
+type Listed = Pick<LoopRecordView, 'calls' | 'acts' | 'passes' | 'openLive'>;
+type Passing = Pick<AgentPass, 'call' | 'action'> & Readonly<{
+    point: string;
+}>;
+export declare const loopPass: (view: LoopRecordView, passing: Passing) => AgentPass | undefined;
+export declare const loopActs: (view: LoopRecordView, call: CallNo) => readonly LoopAct[];
+export declare function loopOpenTail(view: Listed): Pick<LoopRecordView, 'calls' | 'acts'>;
 export declare function loopObligations(view: LoopRecordView): readonly LoopObligation[];
 export declare function loopHumanWaits(view: LoopRecordView): readonly LoopHumanWait[];
 export declare function loopSendable(view: LoopRecordView, call: CallNo): readonly ActionId[];

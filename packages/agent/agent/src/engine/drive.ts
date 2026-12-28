@@ -36,6 +36,7 @@ import {
   type Waiting,
   type CompactionProviderBinding,
   loopPointPosition,
+  loopPass,
 } from '@omne-harness/agent-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from '../construction.ts'
@@ -557,8 +558,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     pinned?: readonly string[],
   ): Promise<Readonly<{ effect: PassEffect }> | Step> {
     const point = place.position as AgentPoint
-    const passOf = (view: LoopRecordView) =>
-      view.passes.find(item => item.call === call && item.point === point && item.action === serves)
+    const passOf = (view: LoopRecordView) => loopPass(view, { call, point, action: serves })
     const recorded = passOf(this.folded(read))
     const key = passKey(call, serves, point)
     const phase = serves === null ? point : `${point}-${serves}`
