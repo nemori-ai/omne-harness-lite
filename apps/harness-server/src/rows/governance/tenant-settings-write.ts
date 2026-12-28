@@ -101,11 +101,12 @@ export type SetValues = Readonly<Record<string, unknown>> | 'unknown'
 
 type Prepared = ReturnType<typeof createIdentityQualifiedSettingsPreparation>
 
-/** Runs one change through a preparation: recall, the caller's last check, prepare, commit. */
-async function writeThrough(
+type Writing = Parameters<TenantSettingsWriter['write']>[0]
+
+async function writeOnce(
   service: Prepared['service'],
   writer: Principal,
-  { command, beforeWrite }: Parameters<TenantSettingsWriter['write']>[0],
+  { command, beforeWrite }: Writing,
 ) {
   const operation = { target: command.target, operationId: command.operationId }
   const known = await service.getOperation(writer, operation)
@@ -119,6 +120,21 @@ async function writeThrough(
     requestId: command.requestId,
     preparation: staged.preparation,
   })
+}
+
+const PREPARED_AT_MOST = 5
+
+/** Runs one change through a preparation: recall, the caller's last check, prepare, commit. The same command is prepared again where only its basis moved on, as it does with any governance change of the tenant. */
+export async function writeThrough(
+  service: Prepared['service'],
+  writer: Principal,
+  input: Writing,
+): ReturnType<typeof writeOnce> {
+  for (let time = 1; ; time += 1) {
+    const answer = await writeOnce(service, writer, input)
+    const moved = answer.kind === 'rejected' && answer.reason === 'basis_changed'
+    if (!moved || time === PREPARED_AT_MOST) return answer
+  }
 }
 
 type Shared = Readonly<{
