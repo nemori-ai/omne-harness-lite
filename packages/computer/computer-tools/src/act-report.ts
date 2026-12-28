@@ -106,8 +106,7 @@ const OPEN: Readonly<
   keys: () => 'press: tab goes on to the next, space or return presses it',
   menu: () => 'menu, for a command in the menu bar',
 }
-/** Models that are told only what does not go give the work back, and one that is told of a way that is off as well comes
- * back from there: so the ways that are open are told, and no other. */
+/** Models that are told only what does not go give the work back: so the ways that are open are told, and no other. */
 function waysOn({ open, seenAt }: Refused, step: ActStep | undefined): string {
   if (open === undefined) return ''
   const instead = step && INSTEAD[step.do]

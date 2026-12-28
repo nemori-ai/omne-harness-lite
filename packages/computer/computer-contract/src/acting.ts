@@ -86,8 +86,6 @@ export const STEP_REFUSALS = [
 ] as const
 export type StepRefusal = (typeof STEP_REFUSALS)[number]
 
-/** What else may come to the same in this window: a choice named, an action asked for, a click by
- * the reference of what is there or by its place, keys, the menu bar. */
 export const OTHER_WAYS = ['pick', 'action', 'reference', 'place', 'keys', 'menu'] as const
 export type OtherWay = (typeof OTHER_WAYS)[number]
 
@@ -95,10 +93,8 @@ export type OtherWay = (typeof OTHER_WAYS)[number]
 export type Proof = 'typed' | 'itself' | 'window' | 'elsewhere' | 'keyboard' | 'already' | 'awaited'
 
 export type StepReport =
-  /** `went`: where the keyboard is since, for one that moved it. */
   | Readonly<{ end: 'done'; proof: Proof; went?: ElementInfo }>
-  /** `has`: some of what there is instead, `more`: how many besides; `among`: those called so; `seenAt`: its place in the picture;
-   * `open`: where one way does not go, the others that do now. */
+  /** `has`: some of what there is instead, `more`: how many besides; `among`: those called so; `open`: the ways that do go now. */
   | Readonly<{
       end: 'refused'
       why: StepRefusal
@@ -138,6 +134,5 @@ export type ActReport = Readonly<{
   stopped: Stopped | null
   change: Change | null
   shown: Found | null
-  /** 'same': nothing in it is other than in the last one of this window that was given. */
   frame: WindowFrame | 'same' | null
 }>

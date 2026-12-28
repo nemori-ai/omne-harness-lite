@@ -5,14 +5,12 @@ import { byOf, type Tried, type WaysOff } from './seat.ts'
 import { opensMenu, wayOf } from './ways.ts'
 
 type Done = Exclude<ActStep, { do: 'wait' }>
-/** They say that one way does not go here, and nothing of the thing itself. */
 const LEADS_ON: ReadonlySet<StepRefusal> = new Set([
   'no-quiet-way',
   'unfit',
   'disabled',
   'opens-menu',
 ])
-/** What a press is the whole use of. */
 const PRESSED: ReadonlySet<string> = new Set([
   'button',
   'link',
@@ -23,7 +21,6 @@ const PRESSED: ReadonlySet<string> = new Set([
 ])
 type Other = readonly [name: OtherWay, step: Done, spots: readonly HandSpot[]]
 
-/** The steps that may come to the same, each as it would be sent. */
 function others(
   step: Done,
   element: SeenElement | undefined,
@@ -39,7 +36,6 @@ function others(
     if (PRESSED.has(some.role)) all.push(['action', { do: 'action', on, name: 'Press' }, at])
     if (element === undefined) all.push(['reference', { do: 'click', on, times: 1, held: [] }, at])
   }
-  // Pressed by its place a list opens all the same.
   if (!lists && step.do !== 'hover' && step.do !== 'drag')
     all.push([
       'place',

@@ -67,8 +67,7 @@ export function proofOf(seen: Difference, at: string | null, wrote: boolean): Pr
   return elsewhere || seen.gone.length > 0 ? 'elsewhere' : null
 }
 
-/** Where the keyboard went at a key or a press, when it was somewhere before: in a window that only just got it, something has
- * it that did nothing. */
+/** Null before: in a window that only just got the keyboard, something has it that did nothing. */
 export function wentTo(before: Sight, after: Sight): SeenElement | undefined {
   const at = ({ elements }: Sight) => elements.findLast(one => one.states.includes('focused'))
   const [was, now] = [at(before), at(after)]

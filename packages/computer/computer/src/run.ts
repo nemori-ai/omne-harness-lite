@@ -401,8 +401,6 @@ export class Run {
     return { end: 'done', proof: way.step.do === 'type' ? 'typed' : 'itself' }
   }
 
-  /** The keyboard goes on at a key by itself, and into what is written in at a press: that much came of it. A press that only
-   * brings it to a button has not pressed that. */
   private goesOn(number: number, before: Sight): boolean {
     const step = this.order.steps[number]!
     const now = this.sight && wentTo(before, this.sight)
@@ -411,6 +409,17 @@ export class Run {
     this.went.set(number, now)
     return true
   }
+  private brought(before: Sight, after: Sight): Difference {
+    const seen = difference(before, after)
+    const steady = (one: Readonly<{ id: string }>) => !this.restless.has(one.id)
+    const whole = before.complete && after.complete && !this.shifting
+    return {
+      ...seen,
+      changed: seen.changed.filter(steady),
+      appeared: whole ? seen.appeared.filter(steady) : [],
+      gone: whole ? this.order.rested.without(seen.gone) : [],
+    }
+  }
   private async proof(number: number, before: Sight, way: Way): Promise<Proof | null> {
     const isMove = onlyMoves(this.order.steps[number]!)
     const until = this.tools.timers.now() + this.tools.policy.settleMs
@@ -418,24 +427,15 @@ export class Run {
       await this.pause(LOOK_EVERY_MS)
       const after = await this.look()
       if (after === 'gone') return 'window'
-      if (after === 'unread') {
-        if (this.tools.timers.now() >= until) return null
-        continue
-      }
-      this.sight = after
-      const seen = difference(before, after)
-      const steady = (one: Readonly<{ id: string }>) => !this.restless.has(one.id)
-      const whole = before.complete && after.complete && !this.shifting
-      const own = {
-        ...seen,
-        changed: seen.changed.filter(steady),
-        appeared: whole ? seen.appeared.filter(steady) : [],
-        gone: whole ? this.order.rested.without(seen.gone) : [],
-      }
-      const proof = way.proves === 'kept' ? null : proofOf(own, way.at, way.proves === 'elsewhere')
-      if (proof !== null) return proof
       const isOver = this.tools.timers.now() >= until
-      if ((isMove || isOver) && this.goesOn(number, before)) return 'keyboard'
+      if (after !== 'unread') {
+        this.sight = after
+        const seen = this.brought(before, after)
+        const proof =
+          way.proves === 'kept' ? null : proofOf(seen, way.at, way.proves === 'elsewhere')
+        if (proof !== null) return proof
+        if ((isMove || isOver) && this.goesOn(number, before)) return 'keyboard'
+      }
       if (isOver) return null
     }
   }
