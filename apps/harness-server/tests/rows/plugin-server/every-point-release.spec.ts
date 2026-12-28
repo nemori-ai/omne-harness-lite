@@ -101,10 +101,11 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
           const example = after.slice(0, end < 0 ? after.length : end).map(line => line.slice(2))
           verdicts.set(point, { open: verdict?.[1] === 'open', said: verdict?.[2] ?? '', example })
         }
-        // A port says how a plugin asks for it and what each of its methods takes and answers.
+        // The page of the ports says how a plugin asks for one, and lists every method of every port.
         const ports = shown[points.indexOf('plugin.ports')] ?? ''
         expect(ports).toContain('under needs on its server side')
-        expect(ports).toMatch(/^  notifications\n    send   takes: .+\n\s+answers: .+$/mu)
+        expect(ports).toMatch(/^  notifications\.send\(\{ .+ \}\)/mu)
+        expect(ports).toMatch(/^  web\.fetch\(\{ url \}\) — only GET is sent$/mu)
         // A point that takes code says what the code gives back and where the ports of a call come from.
         const code = shown[points.indexOf('access.protocols')] ?? ''
         expect(code).toMatch(/^your code gives back: a protocol written as data and its handlers/mu)

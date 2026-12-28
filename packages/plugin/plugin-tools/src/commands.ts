@@ -381,10 +381,11 @@ const bytesOf = (lines: readonly string[]): number =>
   lines.reduce((sum, line) => sum + sizeOf(line) + 1, 0)
 
 function exemplarsIn(told: readonly string[]): ReadonlySet<number> {
-  const from = told.findIndex(line => line.startsWith(EXEMPLARS)) + 1
-  const count = told.slice(from).findIndex(line => !line.startsWith('  '))
-  const to = count < 0 ? told.length : from + count
-  return new Set(from === 0 ? [] : told.slice(from, to).map((_, index) => from + index))
+  const head = told.findIndex(line => line.startsWith(EXEMPLARS))
+  if (head < 0) return new Set()
+  const count = told.slice(head + 1).findIndex(line => !line.startsWith('  '))
+  const to = count < 0 ? told.length : head + 1 + count
+  return new Set(told.slice(head, to).map((_, index) => head + index))
 }
 
 function cutRanks(told: readonly string[]): number[] {
@@ -427,6 +428,8 @@ export function firstLook(lines: readonly string[]): readonly string[] {
       keep[index] = true
       left -= sizeOf(line) + 1
     }
+  const givenBack = [...giveWay].filter(index => keep[index])
+  if (givenBack.length === 1) keep[givenBack[0] as number] = false
   const first = keep.indexOf(false)
   const shown = told.filter((_, index) => keep[index])
   if (first >= 0)
