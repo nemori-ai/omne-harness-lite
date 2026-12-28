@@ -21,7 +21,7 @@ declare const Files: {
   /** Observe metadata and a bounded binary sample. */
   info(params: { path: string }): Promise<{ type: "file" | "directory" | "symlink"; size_bytes: number; modified_ms: number; version: string }>
   /** Move a path to an authorized destination. */
-  move(params: { path: string; target: string; replace?: boolean; expected_version?: string }): Promise<{ version: string }>
+  move(params: { path: string; target: string; replace?: boolean; expected_version?: string }): Promise<{ version: string; still_named: { path: string; line: number; text: string }[]; looked: "whole" | "part" | "none" }>
   /** Copy a path to an authorized destination. */
   copy(params: { path: string; target: string; replace?: boolean; expected_version?: string }): Promise<{ version: string }>
   /** Remove the selected path. */
