@@ -117,6 +117,7 @@ describe('the configuration of shared threads', () => {
     [{ ownerWriterThreads: 0, maxOwnerWriters: 2 }, 'ownerWriterThreads'],
     [{ ownerWriterThreads: 4, maxOwnerWriters: 3 }, 'maxOwnerWriters'],
     [{ ownerWriterThreads: 11, maxOwnerWriters: 64 }, 'ownerWriterThreads'],
+    [{ ownerWriterThreads: 2, maxOwnerWriters: 64, reservedWriterSlots: 1 }, 'ownerWriterThreads'],
   ])('%j is refused at %s', (given, field) => {
     expect(judged(given)).toMatchObject({ kind: 'invalid', problems: [{ field }] })
   })

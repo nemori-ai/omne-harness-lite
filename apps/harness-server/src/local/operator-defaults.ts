@@ -356,6 +356,12 @@ function modelRecords(combinationVersion: string, requests: ModelRequestSettings
 
 function storage(storageRoot: string, shutdownDeadlineMs: number, limits: StorageLimits = {}) {
   const workers = limits.maxWorkers ?? STORAGE_WORKERS
+  const reservedWriterSlots = limits.reservedWriterSlots ?? 4
+  const maxReadWorkersPerDomain = limits.maxReadWorkersPerDomain ?? 2
+  const kept = reservedWriterSlots + maxReadWorkersPerDomain
+  const shares =
+    reservedWriterSlots >= 2 &&
+    workers >= OWNER_WRITER_THREADS + Math.max(OWNER_WRITER_THREADS, kept)
   return {
     storageRoot,
     admissionQueueLimit: 64,
@@ -372,8 +378,8 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
     globalWriteResponseBytes: Math.max(33_554_432, 4 * workers * MAX_OPERATION_RESPONSE_BYTES),
     maxDiagnosticBytes: 4096,
     maxWorkers: workers,
-    reservedWriterSlots: limits.reservedWriterSlots ?? 4,
-    maxReadWorkersPerDomain: limits.maxReadWorkersPerDomain ?? 2,
+    reservedWriterSlots,
+    maxReadWorkersPerDomain,
     readQueuePerDomain: Math.max(32, 8 * workers),
     readQueuePerShare: limits.readQueuePerShare ?? 4,
     readQueueGlobal: Math.max(256, 32 * workers),
@@ -385,7 +391,7 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
     readerIdleMs: 30_000,
     writerIdleMs: THREAD_IDLE_MS,
     writerMinStayMs: STORAGE_WRITER_MIN_STAY_MS,
-    ...(workers >= 2 * OWNER_WRITER_THREADS
+    ...(shares
       ? { ownerWriterThreads: OWNER_WRITER_THREADS, maxOwnerWriters: MAX_OWNER_WRITERS }
       : {}),
     slotWaitMs: Math.max(STORAGE_LOCK_WAIT_MS, 2 * STORAGE_WRITER_MIN_STAY_MS),

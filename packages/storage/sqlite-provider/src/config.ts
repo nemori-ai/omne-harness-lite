@@ -263,6 +263,8 @@ function sharedThreadProblems(
     ['maxWorkers', 'reservedWriterSlots', 'maxReadWorkersPerDomain'].some(field => bad.has(field))
   )
     return []
+  if (Number(input['reservedWriterSlots']) < 2)
+    return [{ field: 'ownerWriterThreads', rule: 'reservedWriterSlots >= 2 when given' }]
   const others = Number(input['reservedWriterSlots']) + Number(input['maxReadWorkersPerDomain'])
   return Number(threads) + others <= Number(input['maxWorkers'])
     ? []

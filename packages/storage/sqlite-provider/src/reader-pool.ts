@@ -435,10 +435,8 @@ export class ReaderPool {
 
   private hasSlot(): boolean {
     const limit = this.domains.workerLimit()
-    return (
-      this.readerCount < limit - this.config.reservedWriterSlots &&
-      this.domains.writerSlots() + this.readerCount < limit
-    )
+    const kept = this.config.reservedWriterSlots + this.domains.sharedOfReaders()
+    return this.readerCount < limit - kept && this.domains.writerSlots() + this.readerCount < limit
   }
 
   private freeSlot(domain: string): void {

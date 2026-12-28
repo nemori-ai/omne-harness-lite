@@ -25,7 +25,7 @@ import type {
 import type { StatementDelta } from './worker/statements.ts'
 import { SeatTable, type SeatRules } from './seats.ts'
 import { WriterClient } from './writer-client.ts'
-import { ownThread, SharedThreads } from './writer-threads.ts'
+import { ownThread, SharedThreads, type WriterHome } from './writer-threads.ts'
 
 export type Lifecycle = { closing: boolean }
 
@@ -156,7 +156,7 @@ export class Domains {
   private readonly opened = new Map<string, number>()
   private readonly left = new Map<string, Record<Left, number>>()
   private readonly seats: SeatTable
-  private readonly shared: Readonly<{ threads: SharedThreads; open: number }> | null
+  private readonly shared: Readonly<{ threads: SharedThreads; most: number; open: number }> | null
 
   constructor(
     config: SqliteStorageConfig,
@@ -181,7 +181,11 @@ export class Domains {
       ownerWriterThreads === undefined || maxOwnerWriters === undefined
         ? null
         : {
-            threads: new SharedThreads(catalog, ownerWriterThreads, config.writerIdleMs ?? 0),
+            threads: new SharedThreads(catalog, config.writerIdleMs ?? 0, {
+              mayGrow: () => this.threadFits(),
+              ended: () => this.hooks.readers.slotFreed(),
+            }),
+            most: ownerWriterThreads,
             open: maxOwnerWriters,
           }
     const rules: SeatRules = {
@@ -294,9 +298,45 @@ export class Domains {
   }
 
   writerSlots(): number {
-    const owners = this.ownerWriters()
-    const others = this.workers.size + this.reserved.owner + this.reserved.other - owners
-    return others + (this.shared === null ? owners : (this.config.ownerWriterThreads ?? 0))
+    return this.otherWriters() + (this.shared === null ? this.ownerWriters() : this.sharedSlots())
+  }
+
+  /** What the shared threads take of the slots readers may use: the first of them has a slot kept for writers. */
+  sharedOfReaders(): number {
+    return this.shared === null ? 0 : this.sharedSlots() - 1
+  }
+
+  private otherWriters(): number {
+    return this.workers.size + this.reserved.owner + this.reserved.other - this.ownerWriters()
+  }
+
+  /** The threads there are, or those the open domains call for when that is more; one is always kept for the first. */
+  private sharedSlots(): number {
+    const live = this.shared?.threads.count() ?? 0
+    return Math.max(1, live, Math.min(this.ownerWriters(), this.sharedMost()))
+  }
+
+  /** Shared threads take at most half of what is not kept for writers, so that readers have the other half. */
+  private sharedMost(): number {
+    const half = Math.floor((this.limit - this.config.reservedWriterSlots) / 2)
+    return Math.max(1, Math.min(this.shared?.most ?? 0, half))
+  }
+
+  private threadFits(): boolean {
+    const live = this.shared?.threads.count() ?? 0
+    const used = this.otherWriters() + live + this.hooks.readers.count()
+    return live < this.sharedMost() && used < this.limit
+  }
+
+  private async roomForThread(domain: string): Promise<void> {
+    if (this.shared === null || !isOwnerDomain(domain) || this.threadFits()) return
+    const wanted = Math.min(this.ownerWriters(), this.sharedMost())
+    if (this.shared.threads.count() < wanted) await this.hooks.readers.retireIdle()
+  }
+
+  private homeOf(domain: string): WriterHome {
+    if (this.shared === null || !isOwnerDomain(domain)) return ownThread(this.catalog)
+    return this.shared.threads.home()
   }
 
   private ownerWriters(): number {
@@ -314,7 +354,7 @@ export class Domains {
   }
 
   limitWorkers(most: number): Promise<void> {
-    const least = this.config.reservedWriterSlots + 1 + (this.config.ownerWriterThreads ?? 0)
+    const least = this.config.reservedWriterSlots + 1
     this.limit = Math.min(Math.max(most, least), this.config.maxWorkers)
     this.hooks.readers.slotFreed()
     this.seats.wake(this.heldNow())
@@ -649,10 +689,9 @@ export class Domains {
     let reply: OpenReply
     try {
       if (create !== null) await mkdir(dirname(file), { recursive: true })
+      await this.roomForThread(domain)
       const started = new WriterClient(
-        this.shared !== null && isOwnerDomain(domain)
-          ? this.shared.threads.home()
-          : ownThread(this.catalog),
+        this.homeOf(domain),
         {
           file,
           domain,

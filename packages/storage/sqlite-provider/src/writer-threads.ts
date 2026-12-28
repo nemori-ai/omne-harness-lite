@@ -73,17 +73,19 @@ export function ownThread(catalog: SqlMaterialCatalog): WriterHome {
   return { thread, left: () => thread.end() }
 }
 
+type ThreadRoom = Readonly<{ mayGrow(): boolean; ended(): void }>
+
 /** The threads that writers of single-owner domains share: a new writer starts one while there may be more, else it joins
- *  the thread with the fewest. A thread nobody lives on ends once it has been empty for `idleMs`; 0 keeps it. */
+ *  the thread with the fewest; the first is always started. One nobody lives on ends once empty for `idleMs`; 0 keeps it. */
 export class SharedThreads {
   readonly #catalog: SqlMaterialCatalog
-  readonly #most: number
+  readonly #room: ThreadRoom
   readonly #idleMs: number
   readonly #threads = new Map<WriterThread, NodeJS.Timeout | undefined>()
 
-  constructor(catalog: SqlMaterialCatalog, most: number, idleMs: number) {
+  constructor(catalog: SqlMaterialCatalog, idleMs: number, room: ThreadRoom) {
     this.#catalog = catalog
-    this.#most = most
+    this.#room = room
     this.#idleMs = idleMs
   }
 
@@ -113,9 +115,7 @@ export class SharedThreads {
     const [best] = [...this.#threads.keys()]
       .filter(thread => !thread.gone)
       .sort((left, right) => left.writers - right.writers)
-    return best === undefined || (best.writers > 0 && this.#threads.size < this.#most)
-      ? undefined
-      : best
+    return best !== undefined && best.writers > 0 && this.#room.mayGrow() ? undefined : best
   }
 
   #started(): WriterThread {
@@ -124,6 +124,7 @@ export class SharedThreads {
     void thread.exited.then(() => {
       clearTimeout(this.#threads.get(thread))
       this.#threads.delete(thread)
+      this.#room.ended()
     })
     return thread
   }
