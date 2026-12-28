@@ -375,14 +375,18 @@ const WHOLE = [
   /^a plugin asks for a port/u,
 ]
 const FIELDS = 'what a member is, to every field:'
-const WHOLE_BLOCKS = ['exemplars using ', 'ports lent now']
+const EXEMPLARS = 'exemplars using '
+const WHOLE_BLOCKS = [EXEMPLARS, 'ports lent now']
 const bytesOf = (lines: readonly string[]): number =>
   lines.reduce((sum, line) => sum + sizeOf(line) + 1, 0)
 
-function cutRanks(told: readonly string[]): number[] {
+function cutRanks(told: readonly string[], isCrowded: boolean): number[] {
   const copy = told.indexOf('a member, to copy:')
   let block: number | undefined
+  let isExemplar = false
   return told.map((line, index) => {
+    if (isExemplar && isCrowded && copy > index && line.startsWith('  ')) return 1
+    isExemplar = line.startsWith(EXEMPLARS) || (isExemplar && line.startsWith('  '))
     if (line === FIELDS) block = 2
     else if (WHOLE_BLOCKS.some(head => line.startsWith(head))) block = 0
     else if (!line.startsWith('  ')) block = undefined
@@ -391,18 +395,19 @@ function cutRanks(told: readonly string[]): number[] {
   })
 }
 
-/** The first look at one entry, cut to one readable go: the head, whether plugins may put there, what code gives back, how to try one, the exemplars, the ports lent, the member to copy and a share of what is placed now stay whole; the rest stays while it fits, the fields last, since each can be read on its own. */
+/** The first look at one entry, cut to one readable go: the head, whether plugins may put there, what code gives back, how to try one, the exemplars, the ports lent, the member to copy and a share of what is placed now stay whole; the rest stays while it fits, the fields last, since each can be read on its own. An exemplar gives way before any line of the member to copy. */
 export function firstLook(lines: readonly string[]): readonly string[] {
   const at = lines.indexOf('now:')
   const told = at < 0 ? lines : lines.slice(0, at)
   const placed = at < 0 ? [] : cutTo(lines.slice(at), PLACED_BYTES, MORE_PLACED)
   const room = FIRST_LOOK_BYTES - 160 - bytesOf(placed)
   if (bytesOf(told) <= room) return [...told, ...placed]
-  const rank = cutRanks(told)
-  let left = room - bytesOf(told.filter((_, index) => rank[index] === 0))
+  const whole = (rank: readonly number[]) => told.filter((_, index) => rank[index] === 0)
+  const roomiest = cutRanks(told, false)
+  const rank = bytesOf(whole(roomiest)) <= room ? roomiest : cutRanks(told, true)
+  let left = room - bytesOf(whole(rank))
   if (left < 0) {
-    const whole = told.filter((_, index) => rank[index] === 0)
-    const kept = cutTo(whole, room - 120, () => '')
+    const kept = cutTo(whole(rank), room - 120, () => '')
     const shown = kept.filter(line => line !== '')
     return [...shown, MORE_FIELDS(told.length - shown.length), ...placed]
   }
