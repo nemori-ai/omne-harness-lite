@@ -48,7 +48,7 @@ describe('the release tree without the two notification rows', () => {
         const working = await ended(await tree.startSession('note it'))
         expect(completed(working)).toBe(true)
 
-        expect(toolResults(working).join('\n')).toContain('"ok":{"receipt"')
+        expect(toolResults(working).join('\n')).toContain('"ok":{"item"')
         const response = await fetch(
           `http://127.0.0.1:${String(tree.port)}/api/notification/v2/list-sources`,
           {

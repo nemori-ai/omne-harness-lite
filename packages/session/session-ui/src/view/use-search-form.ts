@@ -9,7 +9,7 @@ import type { TitleSearchStore } from '../model/title-search.ts'
 
 const NOTHING_ASKED: SearchAsk = {
   text: '',
-  mode: 'words',
+  mode: 'closest',
   caseSensitive: false,
   onlyMine: false,
   workspace: null,
@@ -55,7 +55,7 @@ export function useSearchForm({ store, titles, tenant, shown }: Given) {
   const searchAtRest = () => {
     clearTimeout(resting.current)
     const now = latest.current
-    if (now.mode !== 'words' || composing.current) return
+    if (now.mode === 'regex' || composing.current) return
     resting.current = setTimeout(() => {
       const last = store.read(tenant)
       if (last.kind === 'idle' ? contentOf(now) !== null : !sameAsk(now, last.ask)) search(now)

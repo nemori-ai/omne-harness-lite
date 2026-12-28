@@ -764,7 +764,7 @@
 > attempt, a rebuilt instance or a recovery does not change it.
 
 - **形态**：属性
-- **出处**：[会话与工作：会话治理工作，三个 runtime 分别承担实际运行](../../product/sessions-and-work/design.md#会话治理工作三个-runtime-分别承担实际运行) · [一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 24）；[工具执行：定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 19）；[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 16）
+- **出处**：[会话与工作：会话治理工作，三个 runtime 分别承担实际运行](../../product/sessions-and-work/design.md#会话治理工作三个-runtime-分别承担实际运行) · [一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 25）；[工具执行：定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 19）；[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 16）
 - **别混**：不是 [Loop 拓展点](agent-runtime-loop.md#ul-loop-extension-point--loop-拓展点--loop-extension-point)。拓展点是设计时穷举的固定位点；消费位置随每次调用产生，指那次调用的接收处
 - **注意**：[交付责任解除](#ul-delivery-release--交付责任解除--delivery-release)要求消费侧保存原身份与处理位置，那个处理位置就是消费位置
 
@@ -854,7 +854,7 @@
 > outcome is unknown still counts as open.
 
 - **形态**：视图
-- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 24）；[运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 18）
+- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 25）；[运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 18）
 - **别混**：不是[运行等待态](interaction-and-dispatch.md#ul-run-wait-state--运行等待态--run-wait-state)。运行等待态说一次运行此刻停在哪里；未结工作说整条工作线还欠着什么，运行终结后仍在执行的后台工具也算
 - **注意**：未结工作供三处判断：运行能否完成、会话是否连续空闲、压缩时哪些历史条目必须留在[保留名单](record-and-context.md#ul-retained-set--保留名单--retained-set)里或覆盖范围之后。最后一处不算没有节点在等的后台调用，判能不能[接续交接](agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff)时也不算
 
@@ -1022,7 +1022,7 @@
 > or the session accepts a retry.
 
 - **形态**：过程
-- **出处**：[会话与工作：故障后接续原工作，并保留真实结果与成本](../../product/sessions-and-work/design.md#故障后接续原工作并保留真实结果与成本)（rev 24）；[单机部署：多工作进程的协调](../../../../docs/architecture/deployment/single-machine.md#多工作进程的协调)（PanQiWei 2026-12-17 裁定）
+- **出处**：[会话与工作：故障后接续原工作，并保留真实结果与成本](../../product/sessions-and-work/design.md#故障后接续原工作并保留真实结果与成本)（rev 25）；[单机部署：多工作进程的协调](../../../../docs/architecture/deployment/single-machine.md#多工作进程的协调)（PanQiWei 2026-12-17 裁定）
 - **别混 ①**：**不是[会话冻结](agent-runtime-loop.md#ul-session-freeze--会话冻结--session-freeze)**——冻结不可逆，不再开始新的运行；暂停之后人重试一次就能接着推进
 - **别混 ②**：**不是[目标判定](agent-runtime-loop.md#ul-goal-judgment--目标判定--goal-judgment)得出的暂停**——那是 agent 按目标决定先停下；单元暂停由工作进程的倒下引起
 - **别混 ③**：**不是[单元隔离](#ul-unit-isolation--单元隔离--unit-isolation)**——暂停挡推进，不挡读；隔离连读也挡

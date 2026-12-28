@@ -1,6 +1,6 @@
 import type { SessionId, SessionRevision } from '@omne-harness/session-contract'
 import type { FrozenCover, TailPoint } from './cursor.ts'
-import type { SearchHit } from './hit.ts'
+import type { FoundHit } from './hit.ts'
 import type { Judged } from './log-port.ts'
 import { inWindow, spentOut, type Run } from './search-run.ts'
 
@@ -13,7 +13,7 @@ export type TailEnd =
   | Readonly<{ kind: 'stale' }>
   | Readonly<{ kind: 'unavailable' }>
 
-type Found = Readonly<{ hit: SearchHit; when: number }>
+type Found = Readonly<{ hit: FoundHit; when: number }>
 type Scan = { through: SessionRevision; at: number; carried: number; position: bigint }
 
 const scanFrom = ([, through, at]: FrozenCover): Scan => ({
@@ -69,8 +69,7 @@ function takeEntries(tails: Tails, session: SessionId, entries: readonly Judged[
     const match = inWindow(query.window, scan.carried) ? judged.match : null
     if (match === null) continue
     const when = scan.carried === 0 ? null : scan.carried
-    const { kind, part, segment, snippet } = match
-    const hit = { session, segment, position: judged.position, kind, part, at: when, snippet }
+    const hit = { ...match, session, position: judged.position, at: when }
     found.push({ hit, when: scan.carried })
     if (found.length >= pageSize) return true
   }

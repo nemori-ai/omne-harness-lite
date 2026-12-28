@@ -4,7 +4,7 @@ import { fileFailure, namedPath, type FileAsk } from './files-failures.ts'
 import { isAllSeen, readNow, standingOf } from './files-now.ts'
 import { metIn, notRead, putOf, receiptOf, writeFailure, writeOver } from './files-replace.ts'
 import type { Answer } from './program-side.ts'
-import { confirmation, identityText, leftoverNote, writeEffectOf } from './text.ts'
+import { confirmation, versionText, leftoverNote, writeEffectOf } from './text.ts'
 
 const changed = (ask: FileAsk): CallFailure => ({
   kind: 'stale',
@@ -40,7 +40,7 @@ async function made({ ask, header, parents }: AppendRequest, bytes: Uint8Array):
   const text = confirmation(
     written,
     value =>
-      `${header} ${identityText(value)} write_effect=${effect} bytes=${bytes.byteLength}${leftoverNote(value.leftover)}`,
+      `${header} ${versionText(value)} write_effect=${effect} bytes=${bytes.byteLength}${leftoverNote(value.leftover)}`,
   )
   return { text, data: { version: written.value.version, effect, bytes: bytes.byteLength } }
 }

@@ -1,5 +1,5 @@
 import type { FrozenCover } from './cursor.ts'
-import type { SearchHit } from './hit.ts'
+import type { FoundHit } from './hit.ts'
 import type { Candidates, CandidateRow, DocId } from './index-port.ts'
 import { candidatesAsk, pageFull, spentOut, type Run } from './search-run.ts'
 
@@ -24,10 +24,12 @@ function timeOf(doc: DocId): number | null {
   return at === 0 ? null : at
 }
 
-function hitOf({ doc, session, position, match }: CandidateRow): SearchHit {
-  const { kind, part, segment, snippet } = match
-  return { session, segment, position, kind, part, at: timeOf(doc), snippet }
-}
+export const hitOf = ({ doc, session, position, match }: CandidateRow): FoundHit => ({
+  ...match,
+  session,
+  position,
+  at: timeOf(doc),
+})
 
 export async function walkIndex(run: Run, start: WalkStart): Promise<WalkEnd> {
   const { maxCandidates } = run.input.limits

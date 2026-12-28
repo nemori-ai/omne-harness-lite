@@ -2,6 +2,8 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type RefObject,
@@ -13,6 +15,9 @@ import {
   type RowTarget,
   type SaidTarget,
 } from '../model/entry-focus.ts'
+import type { Older, Toward } from '../model/older-pages.ts'
+import type { SessionDriver } from '../model/session-driver.ts'
+import { bringToMiddle, markWords, soughtPassage, unfold, unfolded } from './sought-passage.ts'
 
 /** Where a jump to a message is asked for; absent: this tree has nobody who asks. */
 export const EntryFocusContext = createContext<EntryFocus | null>(null)
@@ -46,6 +51,29 @@ function saidIn(row: Element, { block, line }: SaidTarget): Element {
   return over !== undefined && line <= Number(over.dataset['line']) + lines ? over : row
 }
 
+function showWords(row: Element, scroller: Element, words: readonly string[]): boolean {
+  const sought = soughtPassage(row, words)
+  if (sought === null) return false
+  const show = () => bringToMiddle(sought, scroller)
+  if (unfold(sought, row)) void unfolded(row).then(show)
+  else show()
+  markWords(sought.words)
+  return true
+}
+
+function show(row: Element, scroller: Element, target: RowTarget): void {
+  markWords([])
+  if ('entry' in target && showWords(row, scroller, target.words ?? [])) return
+  const place = 'message' in target ? saidIn(row, target) : row
+  place.scrollIntoView({ block: blockOf(target) })
+}
+
+export function useSeeking(session: string): boolean {
+  const focus = useContext(EntryFocusContext)
+  const target = useSyncExternalStore(focus?.subscribe ?? NEVER, focus?.read ?? NOTHING)
+  return target !== null && target.session === session && !('side' in target)
+}
+
 /** Turns the side area to the tab that was asked for, once the session it is of is the open one. */
 export function useShownSide(
   session: string | null,
@@ -64,13 +92,30 @@ export function useShownSide(
 
 export type FurtherBack = Readonly<{
   further: boolean
-  load: (() => void) | null
+  load: ((toward: Toward) => void) | null
+  unread?: boolean
   leaveEnd?: () => void
 }>
 const NOWHERE = () => null
 
+export function useFurtherBack(
+  older: Older | undefined,
+  session: string | null,
+  driver: SessionDriver,
+  leaveEnd: () => void,
+) {
+  const further = older !== undefined && !older.exhausted
+  const ready = further && older.reading === null && session !== null
+  const load = useMemo(
+    () => (ready ? (toward: Toward) => driver.loadOlder(session, toward) : null),
+    [ready, driver, session],
+  )
+  const loadPage = useMemo(() => (load === null ? null : () => load(null)), [load])
+  return { back: { further, load, unread: ready && older.failure !== null, leaveEnd }, loadPage }
+}
+
 // Shows what was asked for once its row is on the page (reading further back toward it while there is
-// more), scrolls it into view and gives its key to mark. The ask is taken once shown or the start is reached.
+// more), scrolls it into view and gives its key to mark. The ask is taken once shown, or once no more can be read.
 export function useShownEntry(
   session: string,
   scroller: RefObject<HTMLElement | null>,
@@ -83,22 +128,38 @@ export function useShownEntry(
   const focus = useContext(EntryFocusContext)
   const target = useSyncExternalStore(focus?.subscribe ?? NEVER, focus?.read ?? NOTHING)
   const [found, setFound] = useState<string | null>(null)
-  const { further, load, leaveEnd } = back
+  const { further, load, leaveEnd, unread = false } = back
+  const tried = useRef<typeof target>(null)
   useEffect(() => {
     if (focus === null || target === null || target.session !== session || !loaded) return
     if ('side' in target) return
     const row = rowOf(target, rows, startOf, rowSaying)
-    if (row === null && further) {
-      load?.()
+    if (row === null && further && !(unread && tried.current === target)) {
+      if (load !== null) tried.current = target
+      load?.('entry' in target ? { entry: target.entry } : 'somewhere')
       return
     }
     focus.take(row !== null)
     setFound(row)
     if (row === null) return
     leaveEnd?.()
-    const node = scroller.current?.querySelector(`[data-entry="${row}"]`)
-    const place = node != null && 'message' in target ? saidIn(node, target) : node
-    place?.scrollIntoView({ block: blockOf(target) })
-  }, [focus, target, session, loaded, rows, scroller, startOf, rowSaying, further, load, leaveEnd])
+    const page = scroller.current
+    const node = page?.querySelector(`[data-entry="${row}"]`)
+    if (page !== null && node != null) show(node, page, target)
+  }, [
+    focus,
+    target,
+    session,
+    loaded,
+    rows,
+    scroller,
+    startOf,
+    rowSaying,
+    further,
+    load,
+    leaveEnd,
+    unread,
+  ])
+  useEffect(() => () => markWords([]), [session])
   return found
 }

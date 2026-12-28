@@ -28,7 +28,9 @@ const hit = {
   kind: 'message.user' as const,
   part: 'thinking' as const,
   at: Date.parse('2026-11-19T01:02:03.004Z'),
-  snippet: { before: 'a ', match: 'needle', after: ' here' },
+  snippet: { before: 'a ', match: 'needle', after: ' here', rest: [{ match: 'x', after: '' }] },
+  title: 'Kernel',
+  archived: true,
 }
 
 describe('search-history', () => {
@@ -91,8 +93,26 @@ describe('search-history', () => {
         content: pattern,
       },
     })
-    await search(world, { sessions: null })
-    expect(world.searching.calls()[1]?.query.scope).toEqual({ kind: 'tenant' })
+    const words = { ...literals, all: ['what was', 'the threshold'] }
+    await search(world, { sessions: null, content: words, closest: true })
+    expect(world.searching.calls()[1]?.query).toMatchObject({
+      scope: { kind: 'tenant' },
+      content: { kind: 'closest', text: 'what was the threshold' },
+    })
+    await search(world, { closest: false })
+    expect(world.searching.calls()[2]?.query.content).toEqual(literals)
+  })
+
+  it.each([
+    ['a pattern', { kind: 'regex', pattern: 'a', caseSensitive: false }],
+    ['words of one case', { ...literals, caseSensitive: true }],
+  ])('refuses to look for what comes closest to %s', async (_label, content) => {
+    const world = createWorld()
+    expect(await search(world, { content, closest: true })).toEqual({
+      outcome: 'invalid',
+      body: { field: 'query', reason: 'closest-not-by-words' },
+    })
+    expect(world.searching.calls()).toEqual([])
   })
 
   it('answers the hits with their times as instants, and a page that is not through as it is', async () => {
@@ -104,6 +124,7 @@ describe('search-history', () => {
         next: 'sealed',
         complete: false,
         incomplete,
+        nowhere: ['cu13'],
         unplaced: 3,
       },
     })
@@ -117,6 +138,7 @@ describe('search-history', () => {
         next: 'sealed',
         complete: false,
         incomplete,
+        nowhere: ['cu13'],
         unplaced: 3,
       },
     })
@@ -154,6 +176,7 @@ describe('search-history', () => {
         next: null,
         complete: true,
         incomplete: null,
+        nowhere: [],
         unplaced: 0,
       },
     })

@@ -221,6 +221,10 @@ describe('ring room gate', () => {
     ])
     expect(valueOf(folds[0]!.rule, 'overflow')).toBe('clip')
     expect(valueOf(folds[0]!.rule, 'overflow-clip-margin')).toBe(ROOM_VALUE)
+    expect(
+      valueOf(folds[0]!.rule, 'position'),
+      'what is placed absolutely in a fold is clipped with it, and adds no height to the scroller',
+    ).toBe('relative')
   })
 
   it('gives every scroll container the ring room as scroll padding, and nothing takes it away', () => {
