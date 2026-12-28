@@ -42,8 +42,9 @@ const wrote = (
   { overwritten = null, leftover = null }: Pick<End, 'overwritten' | 'leftover'> = {},
 ): End => ({ kind: 'written', version, overwritten, leftover })
 
-/** The writes of one instance as its service takes them, and what can go wrong with the next one. */
-export function fakeWrites(held: Map<string, unknown>) {
+/** The writes of one instance as its service takes them, and what can go wrong with the next one. `slip` moves a file or
+ * a directory, which stays the same one. */
+export function fakeWrites(held: Map<string, unknown>, slip: (from: string, to: string) => void) {
   const fates = new Map<string, End>()
   const parts = new Map<string, Uint8Array>()
   const aside = new Map<string, string>()
@@ -103,11 +104,7 @@ export function fakeWrites(held: Map<string, unknown>) {
         return { outcome: 'not-found', body: { what: 'path' } }
       if (there(goal) !== 'nothing') return met(goal)
       if (write.kind === 'make-directory') held.set(path, { kind: 'directory' })
-      else
-        for (const each of within(path)) {
-          held.set(goal + each.slice(path.length), held.get(each))
-          held.delete(each)
-        }
+      else slip(path, goal)
     } else for (const each of within(path)) held.delete(each)
     if (write.kind === 'move') state.changedInTree({ kind: 'moved', from: path, path: write.to })
     if (write.kind === 'remove') state.changedInTree({ kind: 'removed', path })

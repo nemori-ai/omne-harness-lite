@@ -17,7 +17,8 @@ const VAULT = conventionName('obsidian-vault')!
 const FILE = { file: 'shared', path: DOCS } as const
 const declare = (text: string | null) =>
   editedSettings(text, { ...FILE, kind: 'write', said: VAULT })
-const takeOut = (text: string | null) => editedSettings(text, { ...FILE, kind: 'take-out' })
+const takeOut = (text: string | null) =>
+  editedSettings(text, { file: 'shared', kind: 'take-out', paths: [DOCS] })
 const declaredIn = (shared: string): Readonly<Record<string, string>> => {
   const read = readDeclarations({ shared, local: null })
   if (read.kind !== 'read') throw new Error(read.reason)

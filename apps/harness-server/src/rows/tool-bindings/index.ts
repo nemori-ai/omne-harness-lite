@@ -56,6 +56,7 @@ import { bindReleaseModels } from './models.ts'
 import { bindReleaseUsage } from './usage.ts'
 import { bindReleaseIsolatedCopies } from './isolated-copies.ts'
 import { bindReleaseSwitchWorkspace } from './switch-workspace.ts'
+import { attachReleaseWorkspace, bindReleaseWorkspace } from './workspace.ts'
 import { bindReleaseLoops } from './loops.ts'
 import { bindReleaseExtensionPoints } from './extension-points.ts'
 import { attachReleaseExtensions, bindReleaseExtensions } from './extensions.ts'
@@ -83,6 +84,7 @@ const DOMAIN_TOOLS = [
   ['Models', bindReleaseModels],
   ['Usage', bindReleaseUsage],
   ['SwitchWorkspace', bindReleaseSwitchWorkspace],
+  ['Workspace', bindReleaseWorkspace],
   ['IsolatedCopies', bindReleaseIsolatedCopies],
   ['Loops', bindReleaseLoops],
   ['OmneExtensionPoints', bindReleaseExtensionPoints],
@@ -284,6 +286,7 @@ const bindingsPlugin: Plugin.Object = {
             attachReleaseScheduleReads(ctx, input),
             attachReleaseExtensions(ctx, input),
             attachReleaseDrb(ctx, input),
+            attachReleaseWorkspace(ctx, input),
             companionOf(input.name)?.lendToRelease?.(ctx, input) ?? (() => undefined),
             attachReleaseWeb(ctx, input),
           ]

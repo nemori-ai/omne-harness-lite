@@ -13,6 +13,7 @@ export type WorkspaceSources = Readonly<{
   now(): string
   instances(): Pick<WorkspaceInstances<unknown>, 'verify'> | undefined
   outsideFiles(): Pick<WorkspaceOutsideFilesService, 'read'> | undefined
+  brought: WorkspaceMemberPorts['brought']
 }>
 
 const legalTenant = (asker: Asker) => {
@@ -35,6 +36,7 @@ async function goesThroughLink(instance: string, root: string): Promise<boolean>
 export function workspaceMemberPorts(sources: WorkspaceSources): WorkspaceMemberPorts {
   return {
     now: () => sources.now(),
+    brought: sources.brought,
     async verify(asker, at) {
       const instances = sources.instances()
       if (instances === undefined)

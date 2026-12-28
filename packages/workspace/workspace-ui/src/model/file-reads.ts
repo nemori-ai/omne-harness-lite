@@ -11,7 +11,7 @@ import { readRefusal, reasonWords } from './words.ts'
 
 type Client = Pick<
   ClientOf<WorkspaceProtocol>,
-  'list-files' | 'look-at-file' | 'read-file' | 'read-overwritten' | 'find-files'
+  'list-files' | 'look-at-file' | 'seek-file' | 'read-file' | 'read-overwritten' | 'find-files'
 >
 type Answer = Awaited<ReturnType<Client[keyof Client]>>
 type FindAsked = Parameters<Client['find-files']>[0]
@@ -35,9 +35,11 @@ export type ReadPart = Readonly<{ version: string; bytes: number; part: Uint8Arr
 export type FoundPage = Readonly<{
   hits: readonly WorkspaceFileHitBody[]
   skipped: readonly Skipped[]
-  /** Where to go on; null when all was looked through. */
   next: FilePosition | null
 }>
+
+/** Where a file is now; null when it was found nowhere, which is sure when everywhere was looked. */
+export type Sought = Readonly<{ path: string | null; isWhole: boolean }>
 
 export type FindInFiles = Readonly<{
   pattern: FilePattern
@@ -50,6 +52,7 @@ export type FindInFiles = Readonly<{
 export interface FileReads {
   list(file: FileAt, after: string | null): Promise<Answered<ListedPage>>
   look(file: FileAt): Promise<Answered<WorkspaceFileLookBody>>
+  seek(file: FileAt, mark: string): Promise<Answered<Sought>>
   read(file: FileAt, from: number, limit: number): Promise<Answered<ReadPart>>
   /** What a write put aside, by its name. */
   overwritten(
@@ -87,6 +90,7 @@ const bodyOf = ({ at, path }: FileAt) => ({ ...at, path })
 export const fileReads = (client: Client): FileReads => ({
   list: (file, after) => settled(list(client, file, after)),
   look: file => settled(look(client, file)),
+  seek: (file, mark) => settled(seek(client, file, mark)),
   read: (file, from, limit) => settled(read(client, file, from, limit)),
   overwritten: (at, name, from, limit) => settled(overwritten(client, at, name, from, limit)),
   find: (file, asked, signal) => settled(find(client, file, asked, signal)),
@@ -103,6 +107,11 @@ async function list(
 
 async function look(client: Client, file: FileAt): Promise<Answered<WorkspaceFileLookBody>> {
   const answer = await client['look-at-file'](bodyOf(file))
+  return answer.outcome === 'succeeded' ? { kind: 'read', value: answer.body } : refused(answer)
+}
+
+async function seek(client: Client, file: FileAt, mark: string): Promise<Answered<Sought>> {
+  const answer = await client['seek-file']({ ...bodyOf(file), mark })
   return answer.outcome === 'succeeded' ? { kind: 'read', value: answer.body } : refused(answer)
 }
 

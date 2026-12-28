@@ -46,6 +46,7 @@ it('the root entry exports the two categories, each with its contract and its po
     'pluginPluginsPoint',
     'portsContract',
     'readHeldPart',
+    'serverAsks',
     'serverInstall',
     'skinBodyContract',
     'skinCategoryDisplay',

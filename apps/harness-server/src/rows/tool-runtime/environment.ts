@@ -39,7 +39,7 @@ import { instanceId, type InstanceId } from '@omne-harness/workspace-contract'
 import { readEnvironmentNeed } from '../tool-host/release-author.ts'
 import type { ReleaseToolIdentity } from './access.ts'
 import { admittedDirectory, type StandingSources } from './call-standing.ts'
-import { callKeyOf, lateStore, type ToolRuntimeHolder } from './holder.ts'
+import { callKeyOf, lateStore, type PinnedPlace, type ToolRuntimeHolder } from './holder.ts'
 
 type EnvironmentInput = LocalToolRuntimeInput['environment']
 type Preparation = Parameters<EnvironmentInput['plan']['ledger']>[0]
@@ -217,18 +217,16 @@ export type ReleaseEnvironment = Readonly<{
   origins: ReadonlyMap<OriginRef, string>
 }>
 
-const placesOf = ({ request }: Preparation): readonly InstanceId[] =>
-  pinnedRoots(request.directory)
-    .instances.map(({ instance }) => instanceId(instance))
-    .filter(place => place !== null)
+const NOTHING: FilesScope = Object.freeze({ read: [], write: [] })
 
-/** The live origins of calls: the call each belongs to, and the directory it was let into. */
+/** The live origins of calls: the call each belongs to, and the directory it was let into; and what each call was pinned to. */
 function createFences() {
   const origins = new Map<OriginRef, string>()
   const admitted = new Map<OriginRef, AdmittedDirectory>()
-  const places = new Map<string, readonly InstanceId[]>()
+  const places = new Map<string, Readonly<{ pinned: PinnedPlace; works: boolean }>>()
   return {
     origins,
+    pinned: (call: string): PinnedPlace | undefined => places.get(call)?.pinned,
     admitted: (origin: OriginRef): AdmittedDirectory | undefined => admitted.get(origin),
     scopeOf(origin: OriginRef): FilesScope | undefined {
       const within = admitted.get(origin)
@@ -238,22 +236,23 @@ function createFences() {
       origin: OriginRef,
       call: string,
       within: AdmittedDirectory | null,
-      instances: readonly InstanceId[],
+      pinned: PinnedPlace,
     ): void {
       origins.set(origin, call)
-      if (within === null) return
-      admitted.set(origin, within)
-      places.set(call, instances)
+      places.set(call, { pinned, works: within !== null })
+      if (within !== null) admitted.set(origin, within)
     },
+    /** The instances that call worked in. */
     settle(call: string): readonly InstanceId[] {
-      const within = places.get(call) ?? []
+      const place = places.get(call)
       places.delete(call)
       for (const [origin, owner] of origins)
         if (owner === call) {
           origins.delete(origin)
           admitted.delete(origin)
         }
-      return within
+      const instances = place?.works === true ? place.pinned.instances : []
+      return instances.flatMap(({ instance }) => instanceId(instance) ?? [])
     },
   }
 }
@@ -406,6 +405,7 @@ export function createReleaseEnvironment(
     for (const place of fences.settle(call)) options.settledIn?.(place)
     for (const [key, entry] of ledgerViews) if (entry.call === call) ledgerViews.delete(key)
   })
+  holder.pinned = (tenant, call) => fences.pinned(callKeyOf(tenant, call))
   holder.residents.set('origins', () => fences.origins.size)
   holder.residents.set('ledgerViews', () => ledgerViews.size)
 
@@ -454,7 +454,10 @@ export function createReleaseEnvironment(
       const origin = originOf(request)
       const within = await letInto(request, origin)
       if ('failure' in within) return within
-      fences.admit(origin, callKeyOf(request.tenant, request.call), within.ok, placesOf(request))
+      const { directory } = request.request
+      const files = directory === undefined ? NOTHING : pinnedFiles(directory)
+      const pinned = { instances: pinnedRoots(directory).instances, files }
+      fences.admit(origin, callKeyOf(request.tenant, request.call), within.ok, pinned)
       const view = await ledgers(request)
       const scope = request.request.requesterScope
       return succeed({

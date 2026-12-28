@@ -84,6 +84,10 @@ const EXPECTED: Readonly<
     ['submit', 'auto', ['submit']],
   ],
   SwitchWorkspace: [['invoke', 'ask', []]],
+  Workspace: [
+    ['read', 'auto', ['help']],
+    ['convention', 'ask', ['convention set', 'convention clear']],
+  ],
   IsolatedCopies: [
     ['read', 'auto', ['help', 'status', 'show']],
     ['landing', 'auto', ['put_off', 'land_unchecked']],

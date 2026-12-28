@@ -1,5 +1,6 @@
 import type { Access, TenantId } from '@omne-harness/legal-identity'
 import type { ConventionName, ConventionStanding, Interpretation, Present } from './conventions.ts'
+import type { ChangeAuthor } from './file-changes.ts'
 import type { FileAt, RelativePath } from './files.ts'
 import type {
   Ahead,
@@ -57,6 +58,7 @@ export interface Interpretations {
 
 export type ConventionHere = Readonly<{
   path: RelativePath
+  isThere: boolean
   writtenIn: SettingsFile
   standing: Exclude<ConventionStanding, { kind: 'code' | 'undeclared' }>
   stocked: StockedConvention | null
@@ -91,7 +93,6 @@ export type DeclareAsked = Readonly<{ convention: ConventionName }> &
     | Readonly<{ act: 'not-here'; into: 'local'; install: null }>
   )
 
-/** What another wrote at the same moment and was put away for it, by the names it is read by. */
 export type KeptAside = Readonly<{ what: keyof PutAside; id: string }>
 
 export type NotDeclaredReason =
@@ -129,17 +130,31 @@ export type DeclareFate =
   | Readonly<{ kind: 'unknown' }>
   | NotReached
 
+/** What each file says of exactly this directory: null that it does not count on this machine, undefined nothing. `here`: what stands for it when something but `code` does. */
+export type DirectorySaid = Readonly<{
+  kind: 'read'
+  path: RelativePath
+  shared: ConventionName | null | undefined
+  local: ConventionName | null | undefined
+  here: ConventionHere | null
+}>
+
 export interface WorkspaceConventions<P> {
   read(
     access: Access<P>,
     at: InstanceAt,
     lookedAt: readonly string[],
   ): Promise<ConventionsHere | NotReached>
+  of(
+    access: Access<P>,
+    at: InstanceAt & Readonly<{ path: RelativePath }>,
+  ): Promise<DirectorySaid | UnreadableSettings | RefusedSettings | NotReached>
   declare(
     access: Access<P>,
     at: FileAt,
     name: WriteName,
     asked: DeclareAsked,
+    by?: ChangeAuthor,
   ): Promise<DeclareAnswer>
   fate(access: Access<P>, at: FileAt, name: WriteName, asked: DeclareAsked): Promise<DeclareFate>
 }

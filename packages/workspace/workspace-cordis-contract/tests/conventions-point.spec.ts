@@ -41,6 +41,7 @@ function puts(name: string, item: Interpretation, { scope = ALICE, key = VAULT a
 const nothing = async () => ({ kind: 'not-permitted' }) as const
 class Conventions extends WorkspaceConventionsService {
   readonly read = nothing
+  readonly of = nothing
   readonly declare = nothing
   readonly fate = nothing
 }

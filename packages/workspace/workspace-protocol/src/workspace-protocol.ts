@@ -144,8 +144,15 @@ const saving = {
   since: 3,
 } as const
 
+const known6 = { optional: true, since: 6 } as const
 const looked = oneOf(
-  object({ ignored, saving, ...fileLook }),
+  object({
+    ignored,
+    saving,
+    ...fileLook,
+    mark: { rule: text, ...known6 },
+    spelled: { rule: string, ...known6 },
+  }),
   object({ ignored, saving, ...directoryLook }),
   object({ ignored, ...linkLook }),
 )
@@ -435,6 +442,13 @@ export const workspaceProtocol = defineProtocol({
       }),
     ),
     'look-at-file': ofFiles({}, looked),
+    'seek-file': {
+      ...ofFiles(
+        { mark: { rule: text } },
+        object({ path: { rule: nullable(string) }, isWhole: { rule: { kind: 'boolean' } } }),
+      ),
+      since: 6,
+    },
     'read-file': ofFiles(
       { from: { rule: count, optional: true }, limit: { rule: count, optional: true } },
       object({

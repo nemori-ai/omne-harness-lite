@@ -833,6 +833,7 @@ const OFFICIAL_TOOLS = [
   'Tools',
   'Usage',
   'Web',
+  'Workspace',
 ]
 
 it('installs the actual Tool release and adopts its original holdings before exposing the tenant backend', async () => {

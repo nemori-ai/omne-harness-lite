@@ -34,9 +34,27 @@ export const settle = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 /** The files of one instance, kept in memory and answered by `workspace/v1`: change them, then `tell`. */
 export function fakeFiles(files: Record<string, string | Special>, page = 500) {
   const held = new Map(Object.entries(files))
+  const marks = new Map<string, string>()
+  let marked = 0
+  const markAt = (path: string): string => {
+    const mark = marks.get(path) ?? `mark-${String((marked += 1))}`
+    marks.set(path, mark)
+    return mark
+  }
+  let isTooLarge = false
+  const meanwhile = new Map<string, () => void>()
   const asked: Asked[] = []
   const heard = new Set<(end?: unknown, change?: FakeChange) => void>()
-  const writing = fakeWrites(held)
+  function slip(from: string, to: string): void {
+    for (const path of [...held.keys()].filter(at => at === from || at.startsWith(inside(from)))) {
+      const there = to + path.slice(from.length)
+      held.set(there, held.get(path)!)
+      marks.set(there, markAt(path))
+      held.delete(path)
+      marks.delete(path)
+    }
+  }
+  const writing = fakeWrites(held, slip)
   const conventions = fakeConventions(held)
   let offline = false
   const refusals = new Map<string, (body: Record<string, unknown>) => boolean>()
@@ -71,6 +89,8 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
     const path = String(body['path'])
     asked.push({ operation, path, body })
     await Promise.resolve()
+    meanwhile.get(operation)?.()
+    meanwhile.delete(operation)
     if (offline) return { outcome: 'unavailable' }
     return refusals.get(operation)?.(body) === true ? { outcome: 'basis-unavailable' } : make(path)
   }
@@ -129,7 +149,15 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
         if (typeof content === 'object' && 'refused' in content)
           return { outcome: 'invalid', body: { reason: content.refused } }
         const look = { kind: 'file', bytes: 1, modifiedMs: 1, ignored: false, ...saving }
-        return { outcome: 'succeeded', body: look }
+        return { outcome: 'succeeded', body: { ...look, mark: markAt(path) } }
+      }),
+    'seek-file': (body: Record<string, unknown>) =>
+      answer('seek-file', body, () => {
+        const [path = null] = [...marks]
+          .filter(([at, mark]) => mark === body['mark'] && held.has(at))
+          .map(([at]) => at)
+        const sought = isTooLarge ? { path: null, isWhole: false } : { path, isWhole: true }
+        return { outcome: 'succeeded', body: sought }
       }),
     ...Object.fromEntries(
       Object.entries({ ...writing.operations, ...conventions.operations }).map(
@@ -245,7 +273,16 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
     client,
     asked,
     write: (path: string, content: string | Special) => void held.set(path, content),
-    remove: (path: string) => void held.delete(path),
+    remove(path: string) {
+      held.delete(path)
+      marks.delete(path)
+    },
+    /** A command moves it, or another program: it stays the same file, and nothing is recorded or told. */
+    slip,
+    /** Something happens while this is asked the next time. */
+    meanwhile: (operation: string, run: () => void) => void meanwhile.set(operation, run),
+    /** There is more to look through than there is time for. */
+    tooLargeToSeek: (now: boolean) => void (isTooLarge = now),
     held: (path: string) => held.get(path),
     below: (path: string) =>
       [...held.keys()].filter(at => at === path || at.startsWith(inside(path))),
