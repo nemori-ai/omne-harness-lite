@@ -80,6 +80,8 @@ export async function startLiveStack(
     storageRoot: scratch.storageRoot,
     port,
     modelRoute: gateway.url,
+    // The call is a model call of its own next to the round of its session.
+    unacknowledgedResults: 8,
   }) as {
     ops: { kind: string; id: string; config?: Record<string, unknown> }[]
   }

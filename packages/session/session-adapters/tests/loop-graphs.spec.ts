@@ -153,6 +153,7 @@ describe('the graphs of an assembly whose sessions keep domains of their own', (
   function assembled(index: unknown, perSession = true) {
     const reads: string[] = []
     const storage = {
+      database: {},
       read: async (request: { domain: { domain: string }; requestKey: string }) => {
         reads.push(request.domain.domain)
         const output = request.domain === tenantDomain && perSession ? index : blob

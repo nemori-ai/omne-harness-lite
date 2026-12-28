@@ -1,6 +1,6 @@
 import type { DomainRef, JsonValue, ReadRequest, SqlStorage } from '@omne-harness/sql-contract'
 import { expect, it } from 'vitest'
-import { readSessionExecution } from '../src/execution-read.ts'
+import { noteCommittedExecution, readSessionExecution } from '../src/execution-read.ts'
 
 const DOMAIN: DomainRef = {
   scope: { kind: 'tenant', tenant: 'tenant-1' },
@@ -51,6 +51,23 @@ it('keeps no answer that found no row: the row may be written later', async () =
   expect(await w.read()).toEqual({ kind: 'row', row: null })
   expect(await w.read()).toEqual({ kind: 'row', row: ROW })
   expect(w.asked).toHaveLength(2)
+})
+
+it('knows an execution this process committed before the view of the tenant has it, and asks for any other', async () => {
+  const w = world([null, null, null])
+  const at = { tenant: 'tenant-1', execution: 'run-1/execution' }
+  noteCommittedExecution(w.storage, { ...ROW, ...at })
+  expect(await w.read()).toEqual({ kind: 'row', row: ROW })
+  expect(w.asked).toEqual([])
+  expect(await w.read('run-2/execution')).toEqual({ kind: 'row', row: null })
+  expect(await w.read('run-1/execution', DOMAIN, 'session.execution')).toMatchObject({ row: null })
+  noteCommittedExecution(w.storage, {
+    ...ROW,
+    ...at,
+    tenant: 'tenant-2',
+    execution: 'run-3/execution',
+  })
+  expect(await w.read('run-3/execution')).toEqual({ kind: 'row', row: null })
 })
 
 it('keeps the rows of each execution, domain and handler apart', async () => {

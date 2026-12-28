@@ -187,10 +187,11 @@ describe('the ./participants entry', () => {
     expect(valuesOf('execution-record-codec.ts')).toEqual(['./session-reply.ts'])
   })
 
-  it('re-exports the one landing, which takes values only from the reply reader and the work cache', () => {
+  it('re-exports the one landing, which takes values only from the execution index, the reply reader and the work cache', () => {
     const text = readFileSync(join(root, 'src', 'participants.ts'), 'utf8')
     expect(text).toContain("} from './committed.ts'")
     expect(valuesOf('committed.ts')).toEqual([
+      './execution-read.ts',
       './session-reply.ts',
       './session-projection.ts',
       './work-cache.ts',
