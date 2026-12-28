@@ -208,6 +208,58 @@ it('what comes back where a missing file had been is not taken for it', async ()
   expect(where()).toEqual(['a at a (apart)'])
 })
 
+it('a draft goes on to where others took its file after the record, before anybody comes to it', async () => {
+  const { moves, slips, makes, hears, where } = await world('a')
+  moves('a', 'c')
+  slips('c', 'd')
+  makes('c')
+  await hears()
+  expect(where()).toEqual(['a at d'])
+})
+
+it('a file written anew in its place is its own from then on, wherever that goes', async () => {
+  const { vanishes, makes, comesTo, slips, lists, where } = await world('a')
+  vanishes('a')
+  makes('a')
+  await comesTo('a')
+  slips('a', 'd')
+  await lists()
+  expect(where()).toEqual(['a at d'])
+})
+
+it('where nothing is known of its file yet, the record is asked before what stands there is taken for it', async () => {
+  const { makes, types, moves, lists, where } = await world()
+  makes('a')
+  types('a')
+  moves('a', 'c')
+  makes('a')
+  await lists()
+  expect(where()).toEqual(['typed at a at c'])
+})
+
+it('whoever comes to a file without a draft has nothing looked at for that', async () => {
+  const { makes, comesTo, looked } = await world('a')
+  makes('b')
+  looked()
+  expect(await comesTo('b')).toMatchObject({ path: 'b' })
+  expect(looked()).toEqual([])
+})
+
+it.each([
+  [199, 'typed at new at new'],
+  [200, 'typed at new at new (apart)'],
+])('after %d others were closed, what is typed late in one is at: %s', async (others, at) => {
+  const { makes, moves, hears, opens, types, lists, where } = await world()
+  makes('old')
+  moves('old', 'new')
+  await hears()
+  opens('new')()
+  for (let other = 0; other < others; other += 1) opens(`other ${other}`)()
+  types('new')
+  await lists()
+  expect(where()).toEqual([at])
+})
+
 describe('files that move, are written, go and are replaced, by the service or by others, in any order', () => {
   const PATHS = ['a', 'b', 'c', 'd']
   const path = fc.constantFrom(...PATHS)

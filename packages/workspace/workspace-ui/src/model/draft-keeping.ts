@@ -224,8 +224,8 @@ export class DraftKeeping {
   }
 
   async #makeRoom(): Promise<boolean> {
-    for (const { from, kept } of this.#leaving()) {
-      if (kept.where.apart !== null) continue
+    for (const { from, to, kept } of this.#leaving()) {
+      if (kept.where.apart !== null || !this.#drafts.read().has(to)) continue
       const file = { at: kept.file.at, path: kept.where.path }
       if (await this.#relocate(from, identityOf(file, crypto.randomUUID()), kept)) return true
     }
