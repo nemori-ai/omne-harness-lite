@@ -1,9 +1,11 @@
-import type {
-  ActStep,
-  AgentStep,
-  Proof,
-  StepRefusal,
-  StepReport,
+import {
+  spotsOf,
+  type ActStep,
+  type AgentStep,
+  type Called,
+  type Proof,
+  type StepRefusal,
+  type StepReport,
 } from '@omne-harness/computer-contract'
 import {
   batchOf,
@@ -14,7 +16,9 @@ import {
   type Outcome,
   type StepNeed,
 } from './batch.ts'
+import { aimed, isCalled } from './calling.ts'
 import { difference, proofOf, type Difference, type Rested, type Sight } from './changes.ts'
+import type { SeenElement } from './eyes.ts'
 import {
   HandsLost,
   type DesktopHands,
@@ -23,7 +27,7 @@ import {
   type HandSpot,
   type StepPlace,
 } from './hands.ts'
-import { cellOf, type Cell, type Tried, type WaysOff } from './seat.ts'
+import { byOf, type By, type Tried, type WaysOff } from './seat.ts'
 import type { Timers } from './timers.ts'
 import { says, Stillness, type Glance, type WaitStep } from './waiting.ts'
 import { wayOf, type Way } from './ways.ts'
@@ -50,7 +54,7 @@ export type Order = Readonly<{
   id: string
   steps: readonly ActStep[]
   /** What each step touches, by the names the eyes gave; undefined for what is not of this window. */
-  spots: readonly (readonly (HandSpot | undefined)[])[]
+  spots: readonly (readonly (HandSpot | Called | undefined)[])[]
   look: () => Promise<Sight | 'gone' | 'unread'>
   rested: Rested
   glance: () => Promise<Glance>
@@ -62,6 +66,7 @@ export type Acted = Readonly<{
   stopped: Ending
   seen: Difference | null
   dialog: boolean
+  found: ReadonlyMap<number, readonly SeenElement[]>
 }>
 const HARMLESS = { onUnseen: true, unseenIsFine: true }
 const COUNTS = { onUnseen: false, unseenIsFine: false }
@@ -80,6 +85,22 @@ const NEEDS: Readonly<Record<ActStep['do'], StepNeed>> = {
   drag: COUNTS,
   wait: { ...HARMLESS, unseenIsFine: true, looks: true },
 }
+const NOTHING_IS_LOST: ReadonlySet<string> = new Set([
+  'tab',
+  'escape',
+  'left',
+  'right',
+  'up',
+  'down',
+  'home',
+  'end',
+])
+const onlyMoves = (step: ActStep): boolean =>
+  step.do === 'press' && NOTHING_IS_LOST.has(step.key) && step.held.every(held => held === 'shift')
+const needOf = (step: ActStep): StepNeed => ({
+  ...(onlyMoves(step) ? { ...HARMLESS, moves: true } : NEEDS[step.do]),
+  ...(spotsOf(step).length > 0 && { aims: true }),
+})
 const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted' | 'locked'>, StepRefusal>> = {
   gone: 'closed',
   stale: 'stale',
@@ -107,6 +128,7 @@ const refusedBy = ({ why, has, more }: Extract<HandAnswer, { kind: 'refused' }>)
 const LOOK_EVERY_MS = 100
 const AWAITED_EVERY_MS = 200
 const STILL_MS = 800
+const COMES_WITHIN_MS = 3_000
 
 export type StepMarks = Readonly<{
   wanted: (window: string) => boolean
@@ -125,13 +147,14 @@ type Tools = Readonly<{
 export class Run {
   readonly scope: string
   readonly name: string
+  private readonly found = new Map<number, readonly SeenElement[]>()
   lost = false
   isCut = false
   private readonly order: Order
   private readonly tools: Tools
   private state
   private readonly reports: StepReport[] = []
-  private readonly cells: Cell[] = []
+  private readonly by: By[] = []
   private halting: Promise<void> | undefined
   private onCut: () => void = () => {}
   private sight: Sight | undefined
@@ -146,7 +169,7 @@ export class Run {
     this.scope = order.scope
     this.name = name
     this.tools = tools
-    this.state = batchOf(order.steps.map(step => NEEDS[step.do]))
+    this.state = batchOf(order.steps.map(needOf))
   }
 
   get over(): boolean {
@@ -168,9 +191,8 @@ export class Run {
     return this.lost || kept ? 'unread' : this.order.look()
   }
   touched(number: number, what: string): void {
-    const cell = this.cells[number]
-    if (cell !== undefined && what !== 'clipboard')
-      this.tools.off.touched(this.order.app, cell, what)
+    const by = this.by[number]
+    if (by !== undefined) this.tools.off.touched(this.order.app, by, what)
     this.cut('seat')
   }
   private apply(event: BatchEvent) {
@@ -190,7 +212,7 @@ export class Run {
       const seen =
         this.first === undefined || typeof after === 'string' ? null : difference(this.first, after)
       const dialog = after !== 'gone' && this.sight !== undefined && this.asks(this.sight)
-      return { kind: 'acted', steps: this.told(), stopped, seen, dialog }
+      return { kind: 'acted', steps: this.told(), stopped, seen, dialog, found: this.found }
     } finally {
       cancel()
     }
@@ -258,14 +280,17 @@ export class Run {
   }
   private async does(number: number, step: Exclude<ActStep, WaitStep>): Promise<StepReport> {
     this.place = undefined
+    const spots = await this.spotsNow(number)
+    if ('end' in spots) return spots
     const before = this.sight
     if (before === undefined) return { end: 'refused', why: this.unseen }
-    const way = wayOf(step, this.order.spots[number]!, before.elements)
+    const way = wayOf(step, spots, before.elements)
     if (typeof way === 'string') return { end: 'refused', why: way }
-    const cell = cellOf(way, before.elements)
-    if (this.tools.off.off(this.order.app, cell)) return { end: 'refused', why: 'no-quiet-way' }
+    const by = byOf(way, before.elements)
+    const off = this.tools.off.refuses(this.order.app, by)
+    if (off !== undefined) return { end: 'refused', why: off }
     this.order.rested.begins(before, way.step.do === 'hover')
-    this.cells[number] = cell
+    this.by[number] = by
     const answer = await this.sent(number, way)
     this.place = 'at' in answer ? answer.at : undefined
     this.mark(number, 'going')
@@ -279,6 +304,26 @@ export class Run {
     return answer.why === 'halted' || answer.why === 'locked'
       ? { end: 'not-done' }
       : refusedBy(answer)
+  }
+
+  private async spotsNow(number: number): Promise<readonly (HandSpot | undefined)[] | StepReport> {
+    const spots = this.order.spots[number]!
+    if (!spots.some(isCalled)) return spots as readonly HandSpot[]
+    const end = this.tools.timers.now() + COMES_WITHIN_MS
+    for (;;) {
+      const now = await this.look()
+      if (this.state.cut !== null) return { end: 'not-done' }
+      if (now === 'gone') return { end: 'refused', why: 'closed' }
+      if (typeof now === 'object') {
+        this.sight = now
+        const aim = aimed(spots, now.elements, this.order.steps[number]!.do)
+        this.found.set(number, aim.those)
+        if (aim.kind === 'several') return { end: 'refused', why: 'several' }
+        if (aim.kind === 'at') return aim.spots
+      }
+      if (this.tools.timers.now() >= end) return { end: 'refused', why: 'not-there' }
+      await this.pause(AWAITED_EVERY_MS)
+    }
   }
 
   private async waits({ until, text, seconds }: WaitStep): Promise<StepReport> {

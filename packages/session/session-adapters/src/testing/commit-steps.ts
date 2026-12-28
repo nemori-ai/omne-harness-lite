@@ -99,8 +99,8 @@ export function eventFacts(
   const { step } = at
   for (const body of events) {
     if (body.kind === 'input-taken') {
-      const { batch } = body
-      facts.push(stepBegun(at.taken(batch), batch, passedOver(execution, batch)))
+      const { batch, before } = body
+      facts.push(stepBegun(at.taken(batch), batch, passedOver(execution, batch), before))
     }
     if (body.kind === 'waiting') {
       blobs.push(blobOf(body.waits))

@@ -24,6 +24,28 @@ function streamHeader(stream: Stream, state: StreamState, budget: number): strin
   return `${stream} facility_gaps=${state.gaps.render(Math.floor(budget / 3)) || 'none'} discarded_observed_bytes=${state.discarded}\n`
 }
 
+const SECTION = /^(?:stdout|stderr|terminal) facility_gaps=\S+ discarded_observed_bytes=\d+$/mu
+const ENDING = /^completed exit=(\{[^}\n]*\})/mu
+
+/** Of the text of a command that ended: its exit code, and what the program printed without the words around it. Null: the text does not tell. */
+export function readShellText(
+  text: string,
+): Readonly<{ exitCode: number | null; printed: string | null }> {
+  const [head = '', ...streams] = text.split(SECTION)
+  const [, exit] = ENDING.exec(head) ?? []
+  const { code } = (exit === undefined ? {} : JSON.parse(exit)) as Readonly<{ code?: unknown }>
+  return {
+    exitCode: typeof code === 'number' ? code : null,
+    printed:
+      streams.length === 0
+        ? null
+        : streams
+            .map(each => each.trim())
+            .filter(each => each !== '')
+            .join('\n'),
+  }
+}
+
 function allocateStreamBudgets(
   sections: readonly [Stream, StreamState][],
   initialBudget: number,
@@ -107,7 +129,8 @@ export async function collectProcess(
     const staged = stage === null ? '' : await stage.finish()
     const status =
       outcome?.kind === 'completed' && !readFailure && !signal.aborted ? 'done' : 'unknown'
-    const head = `${status} process=${JSON.stringify(handle.process)} output_mode=${handle.outputMode} stop=${stopped}\n${outcomeText(outcome)}${readFailure ? '\noutput_reader=unknown' : ''}\n${staged}`
+    const named = status === 'done' ? processLeft(handle, outcome) : processNamed(handle)
+    const head = `${status}${named} output_mode=${handle.outputMode} stop=${stopped}\n${outcomeText(outcome)}${readFailure ? '\noutput_reader=unknown' : ''}\n${staged}`
     const written = [...streams.values()].reduce((sum, { text }) => sum + text.bytes, 0)
     const metadata = utf8Length(head) + written > maximum ? `${head}${CUT}` : head
     const allowance = Math.max(0, maximum - utf8Length(metadata))
@@ -239,6 +262,12 @@ function outcomeText(outcome: CommandOutcome | undefined): string {
         ]),
   ]
   return `${ending}\n${lines.join('\n')}`
+}
+const processNamed = ({ process }: ProcessHandle): string => ` process=${JSON.stringify(process)}`
+/** Names the process of a command that ended while something of it may still run; what is retained is named where it is told. */
+function processLeft(handle: ProcessHandle, outcome: CommandOutcome | undefined): string {
+  const residue = outcome?.kind === 'completed' ? outcome.residue?.kind : undefined
+  return residue === 'stopping' || residue === 'unknown' ? processNamed(handle) : ''
 }
 function residueLine(residue: ResidueReport | undefined): string | undefined {
   switch (residue?.kind) {

@@ -117,7 +117,7 @@
 > **EN**: The one resource that a conversation uses at a time: a workspace or a DRB. It has at most one, and may have none. A user or an agent chooses it explicitly, its work thread records the choice, and a continuity handoff does not change it. The session's working directory, its selected resource layer and the matching settings cell all come from it. When the chosen DRB is released or deleted, the choice does not change by itself; the session just gets nothing through it.
 
 - **形态**：属性
-- **出处**：[会话与工作：产品需求描述](../../product/sessions-and-work/design.md#产品需求描述)（rev 24） · [DRB：用户拥有，会话选用](../../product/drb/design.md#用户拥有会话选用)（rev 4）
+- **出处**：[会话与工作：产品需求描述](../../product/sessions-and-work/design.md#产品需求描述)（rev 25） · [DRB：用户拥有，会话选用](../../product/drb/design.md#用户拥有会话选用)（rev 4）
 - **别混**：不是订阅。选用一份 DRB 不等于订了它的变化。
 - **注意 ①**：要同时用几样资源，把它们放进一份 DRB，选那一份。
 - **注意 ②**：对人说「这个会话挂着哪几个工作区」。它是本词的说法，不是另一样东西：挂一个就是选着它；挂两个以上，或只挂一个而标着只读，就是选着一份以它们为成员的 DRB。「主工作区」是排第一的那个成员，只有一个时就是它。
@@ -407,7 +407,7 @@ specific.
 > that evaluation have not changed.
 
 - **形态**：属性
-- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 24） ·
+- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 25） ·
   [资产与规则：变更后的生效范围](../../product/assets-and-rules/design.md#changes-and-failures)（rev 16） ·
   [工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 11）
 - **别混**：不是全局版本号。每类来源、每个作用域各有自己的计数，彼此不比较大小
@@ -435,7 +435,7 @@ specific.
 > invalidates it.
 
 - **形态**：视图
-- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 24）
+- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 25）
 - **别混**：与「保存的选择」不是一回事。保存的选择是用户的意图；已校验装配候选是系统按当时来源算好的结果。两者都不是采用依据
 - **注意**：丢了可以按同样的计数重新求值，所以它不是一份另存的事实
 

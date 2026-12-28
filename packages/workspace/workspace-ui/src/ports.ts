@@ -1,5 +1,6 @@
 import type { FileSource } from '@omne-harness/file-view-contract'
-import type { ItemPutter } from '@omne-harness/shell-contract'
+import type { ItemPutter, Reader } from '@omne-harness/shell-contract'
+import type { TenantId } from '@omne-harness/public-contract'
 import type { ReactNode } from 'react'
 
 /** One workspace a session works in. `subdirectory`: only that directory of the instance is. A reason is words for a person; `path`: where it was, null when that is not known. */
@@ -130,3 +131,43 @@ export type AccountPreferences = Readonly<{
     | Readonly<{ kind: 'failed'; why: string }>
   >
 }>
+
+export type Doing =
+  | Readonly<{ kind: 'unread' | 'unreadable' | 'nothing' }>
+  | Readonly<{ kind: 'doing'; words: string; result: string | null; atMs: number }>
+
+export interface DoingReader {
+  read(tenant: string, session: string): Doing
+  subscribe(tenant: string, session: string, listener: () => void): () => void
+}
+
+export interface SessionOpening {
+  make(
+    given: Readonly<{ scope: string; workspace: string; instance: string; operation: string }>,
+  ): Promise<
+    Readonly<{ kind: 'made'; session: string }> | Readonly<{ kind: 'not-made'; reason: string }>
+  >
+  show(session: string, side: string | null): void
+}
+
+export type CompareFiles = (
+  two: Readonly<{ name: string; before: FileSource | null; after: FileSource | null }>,
+) => ReactNode
+export type ComparesFiles = Reader<Readonly<{ compare?: CompareFiles }>>
+
+export type ToolCallTold = Readonly<{
+  session: string
+  call: string | null
+  callId: string | null
+  startedAtMs: number | null
+  arguments: unknown
+  state: 'writing' | 'working' | 'completed' | 'failed' | 'no-result'
+  why: 'denied' | 'cancelled' | 'ended' | null
+  result: string | null
+  brief: string | null
+  gathered: readonly ToolCallTold[] | null
+}>
+
+export interface SessionTitles {
+  read(tenant: TenantId, sessions: readonly string[]): Promise<ReadonlyMap<string, string | null>>
+}

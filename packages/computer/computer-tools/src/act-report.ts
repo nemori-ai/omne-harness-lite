@@ -1,7 +1,9 @@
 import type {
   ActReport,
+  ActStep,
   Change,
   ElementInfo,
+  Found,
   Proof,
   StepRefusal,
   StepReport,
@@ -36,7 +38,7 @@ const REFUSED: Readonly<Record<StepRefusal, string>> = {
   'no-quiet-way':
     'this one way was not open here without touching what the person has, so nothing was done',
   'touches-person':
-    'it would hide, end or cover what the person has, or write over what they copied; read gives you any text, and nothing here needs the clipboard',
+    'it would hide, end or cover what the person has, or write over what they copied; read gives you any text, and nothing here needs the clipboard. A control that did so before is not used again, by its place no more than by its reference',
   'person-using': 'the person is in this application now; do something else and come back',
   closed: 'the window is gone',
   'not-answering': 'the application does not answer now; wait a little, then look',
@@ -45,6 +47,10 @@ const REFUSED: Readonly<Record<StepRefusal, string>> = {
   'one-at-a-time':
     'somebody has a menu open or drags something now, the person or another agent, and there is one of each on this machine; or the person is writing with an input method, which a drag would break off, or enters a password. Wait a little, then do this step again',
   'no-such-choice': 'there is no such option, command, text or action, or not in this range',
+  'not-there':
+    'nothing in the window is called so now; look with find, or give words that stand on it',
+  several:
+    'more than one element is called so, and nobody can tell which is meant; give the reference of one of these',
   'not-in-time':
     'what was waited for did not come to be in that time; look, and go on from what is there',
   withheld: 'the system does not let omne act in applications now; tell the person',
@@ -60,7 +66,7 @@ const STOPPED: Readonly<Record<Exclude<Stopped, 'refused'>, string>> = {
   cancelled: 'it was cancelled',
   overdue: 'it took too long; look, then go on from there',
   closed: 'the window was let go of',
-  seat: 'this took something the person had: the front, the keyboard, the place of their window, or what they had copied. All but the last was given back, and a way that took one of those is not used in this application any more. Look, then take another step for it',
+  seat: 'this took something the person had: the front, the keyboard, the place of their window, or what they had copied. All but the last was given back. What took it is not used in this application any more: the way, or that one control where a new window of its own or a copy came of it. Look, then take another step for it',
   helper: 'the program that does the steps went and came back; look, then go on from there',
 }
 
@@ -74,23 +80,34 @@ export const quote = (text: string) => {
 const itemLine = ({ role, name, value, ref, states }: ElementInfo) =>
   `- ${role} ${quote(name)}${value === null ? '' : ` value=${quote(value)}`} ref=${ref}${states.length === 0 ? '' : ` ${states.join(' ')}`}`
 
+const MOST_AMONG = 12
 const LEADS_ON: ReadonlySet<StepRefusal> = new Set(['no-quiet-way', 'unfit', 'disabled'])
+const INSTEAD: Readonly<Partial<Record<ActStep['do'], string>>> = {
+  hover:
+    'Your pointer cannot rest in a window that the person had open before. What shows only under it is often there all the same: read the structure, try action or menu with on, or go there with press tab; else hand it over',
+  drag: 'Something lies over the way there, or the keyboard would be taken from the person. For a slider use set, for an order use the keys or the menu of the application; or do this step again in a while',
+}
 /** Models that are told only what does not go give the work back: so the way that is left is told as a step to send. */
-function bySight({ why, seenAt }: Extract<StepReport, { end: 'refused' }>): string {
+function bySight(
+  { why, seenAt }: Extract<StepReport, { end: 'refused' }>,
+  does: ActStep['do'] | undefined,
+): string {
   if (!LEADS_ON.has(why)) return ''
+  const instead = does && INSTEAD[does]
+  if (instead !== undefined) return `. ${instead}`
   if (seenAt === undefined)
     return '. That is about this way, not about the task: do it by sight. Take a shot, click it by its place [x, y] in that picture, then press or fill there'
   const at = `[${seenAt.join(', ')}]`
   return `. That is about this way, not about the task: do it by sight. In the picture below it is at ${at}, so send {"do":"click","on":${at}}, then press, or fill with on ${at}, and look at the picture after it`
 }
 
-function stepLine(step: StepReport, at: number): string {
+function stepLine(step: StepReport, at: number, does?: ActStep['do']): string {
   const n = `step ${String(at + 1)}`
   switch (step.end) {
     case 'done':
       return `${n} done: ${SEEN[step.proof]}`
     case 'refused':
-      return `${n} refused reason=${step.why}: ${REFUSED[step.why]}${bySight(step)}`
+      return `${n} refused reason=${step.why}: ${REFUSED[step.why]}${bySight(step, does)}`
     case 'sent':
       return `${n} sent, no effect seen`
     case 'unknown':
@@ -110,7 +127,13 @@ function choicesOf(steps: readonly StepReport[]): readonly string[] {
     const rest = more === 0 ? [] : [`${String(more)} more`]
     return [`step ${String(at + 1)} has: ${[...listed, ...rest].join(', ')}`]
   })
-  return lines.length === 0 ? [] : [externalData(lines.join('\n'))]
+  const among = steps.flatMap((step, at) =>
+    step.end === 'refused' && step.among !== undefined
+      ? [`step ${String(at + 1)} may mean:`, ...step.among.slice(0, MOST_AMONG).map(itemLine)]
+      : [],
+  )
+  const all = [...lines, ...among]
+  return all.length === 0 ? [] : [externalData(all.join('\n'))]
 }
 
 function headOf({ window, steps, stopped }: ActReport): string {
@@ -123,14 +146,14 @@ function headOf({ window, steps, stopped }: ActReport): string {
 const bytesOf = (text: string) => Buffer.byteLength(text) + 1
 
 /** What changed, as many lines of it as there is room for, and how many more there are. */
-function changeLines(change: Change, room: number): readonly string[] {
+function changeLines(change: Change, room: number, heading = 'appeared:'): readonly string[] {
   const parts = [
     [
       'new windows, open one with window:',
       change.windows.map(each => `- window=${each.window} ${quote(each.title)}`),
     ],
     ['changed:', change.changed.map(itemLine)],
-    ['appeared:', change.appeared.map(itemLine)],
+    [heading, change.appeared.map(itemLine)],
   ] as const
   const lines: string[] = []
   let [left, unlisted] = [room, change.more]
@@ -157,19 +180,27 @@ function changeLines(change: Change, room: number): readonly string[] {
   ]
 }
 
+/** Only what was asked for, and the windows that came up, for those nobody can have asked for. */
+function shownLines(shown: Found, change: Change | null, room: number): readonly string[] {
+  const windows = change === null ? [] : change.windows
+  const told = { appeared: shown.items, changed: [], windows, gone: 0, more: shown.more }
+  if (shown.items.length === 0) return [...changeLines(told, room), 'nothing has the words of show']
+  return changeLines(told, room, 'shown:')
+}
+
 /** What became of each step and of the window, in no more than `REPORT_BYTES`. `look`: a picture was wanted. */
-export function actText(report: ActReport, look: boolean): string {
-  const { steps, stopped, change, frame } = report
+export function actText(report: ActReport, look: boolean, asked: readonly ActStep[] = []): string {
+  const { steps, stopped, change, frame, shown } = report
   const fixed = [
     headOf(report),
-    ...steps.map(stepLine),
+    ...steps.map((step, at) => stepLine(step, at, asked[at]?.do)),
     ...choicesOf(steps),
     ...(stopped === null || stopped === 'refused' ? [] : [`why: ${STOPPED[stopped]}`]),
     ...(change === null ? ['the window could not be read afterwards'] : []),
     ...(look && frame === null ? ['no picture could be taken'] : []),
   ]
   const spent = fixed.reduce((sum, line) => sum + bytesOf(line), 0) + 512
-  return [...fixed, ...(change === null ? [] : changeLines(change, REPORT_BYTES - spent))].join(
-    '\n',
-  )
+  const room = REPORT_BYTES - spent
+  if (shown !== null) return [...fixed, ...shownLines(shown, change, room)].join('\n')
+  return [...fixed, ...(change === null ? [] : changeLines(change, room))].join('\n')
 }

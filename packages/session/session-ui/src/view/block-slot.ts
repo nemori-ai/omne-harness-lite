@@ -14,6 +14,21 @@ export type ToolCallSlot = (part: ToolCallPart, generic: () => ReactNode) => Rea
 
 export const ToolCallSlotContext = createContext<ToolCallSlot | null>(null)
 
+/** Draws the calls of one reply that belong together, at the place of the first. */
+export type GatheredSlot = (
+  parts: readonly ToolCallPart[],
+  each: (part: ToolCallPart) => ReactNode,
+) => ReactNode
+
+/** Which calls of a session are drawn together, and how; it is told which of them stand on the page. */
+export type Gathering = Readonly<{
+  takes: (session: string, part: ToolCallPart) => boolean
+  draw: (session: string, ...drawn: Parameters<GatheredSlot>) => ReactNode
+  shows: (session: string, references: readonly string[]) => void
+}>
+
+export const GatheredSlotContext = createContext<GatheredSlot | null>(null)
+
 /** Draws the line under the reply of a run: its model and reasoning effort, when they are known. */
 export type ReplySlot = (run: string) => ReactNode
 

@@ -68,7 +68,7 @@ function versionOf(text: string): string {
 }
 
 function readBody(text: string, expected: string): string {
-  assert.match(text, /^done request=/u)
+  assert.match(text, /^done\n/u)
   const bytes = Buffer.byteLength(expected, 'utf8')
   const metadata = new RegExp(`\noffset_bytes=0 next_offset_bytes=${bytes} eof=true\n`, 'u')
   const match = metadata.exec(text)
@@ -106,7 +106,7 @@ async function snapshot(root: string) {
 
 function verifyTruncation(text: string, input: string, maximum: number) {
   assert.ok(Buffer.byteLength(text, 'utf8') <= maximum, 'complete consumer text exceeds its budget')
-  assert.match(text, /^done request=/u)
+  assert.match(text, /^done\n/u)
   const page = /\noffset_bytes=0 next_offset_bytes=(\d+) eof=true\n/u.exec(text)
   assert.ok(page, 'bounded read must retain the real page metadata')
   assert.equal(Number(page[1]), Buffer.byteLength(input, 'utf8'))
@@ -169,7 +169,7 @@ export async function runFilesScenario(assembly: WindowsAssembly): Promise<Scena
       maximum: assembly.resultMaxBytes,
     })
     const write = await invoke('write', { path, text: ORIGINAL, mode: 'create' })
-    assert.match(write, /^done request=/u)
+    assert.match(write, /^done\n/u)
     await observeBytes('files.written-bytes', originalBytes)
     checks['write-complete-bytes'] = true
 
@@ -183,7 +183,7 @@ export async function runFilesScenario(assembly: WindowsAssembly): Promise<Scena
     checks['read-bom-crlf-no-final-newline'] = true
 
     const edit = await invoke('edit', { path, old_text: '旧', new_text: '新' })
-    assert.match(edit, /^done request=/u)
+    assert.match(edit, /^done\n/u)
     assert.ok(edit.includes(`--- ${path} version=${JSON.stringify(originalVersion)}\n`))
     assert.ok(edit.includes('applied diff\n'))
     assert.ok(edit.includes('-alpha=旧\r\n') && edit.includes('+alpha=新\r\n'))
@@ -252,7 +252,7 @@ export async function runFilesScenario(assembly: WindowsAssembly): Promise<Scena
     const budgetInput = `预算首段\n${'中文🙂'.repeat(assembly.resultMaxBytes)}\n预算尾段`
     assert.match(
       await invoke('write', { path: budgetPath, text: budgetInput, mode: 'create' }),
-      /^done request=/u,
+      /^done\n/u,
     )
     const budgetRead = await invoke('read', {
       path: budgetPath,

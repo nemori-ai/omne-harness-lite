@@ -12,6 +12,7 @@ import type { FrontFile } from './model/sights.ts'
 import { offerOf } from './model/view-offer.ts'
 import { fileViews } from './view-point.ts'
 import { OFFICIAL_VIEWS } from './view/official-views.tsx'
+import { FileCompare, type ComparedFiles } from './view/file-compare.tsx'
 import { FileView, type ShownFile } from './view/file-view.tsx'
 
 export type {
@@ -29,6 +30,7 @@ export type { FrontFile, SeenChosen, SeenNow } from './model/sights.ts'
 export {
   fileViews,
   type Chosen,
+  type ComparedWith,
   type FileDraftPort,
   type FileView as FileDrawing,
   type FileViewGiven,
@@ -36,11 +38,13 @@ export {
 } from './view-point.ts'
 export { databaseDrafts, type DeviceDrafts } from './model/device-drafts.ts'
 export type { DraftMarks, DraftPlace } from './model/draft-shelf.ts'
+export type { ComparedFiles } from './view/file-compare.tsx'
 export type { ShownFile } from './view/file-view.tsx'
 
 /** Draws a file for whoever has a place to show one, and tells which files have a draft. */
 export type FileViewer = Readonly<{
   draw: (file: ShownFile) => ReactNode
+  compare: (two: ComparedFiles) => ReactNode
   drafts: DraftMarks
   front: FrontFile
 }>
@@ -58,6 +62,8 @@ export type FileViewUiOptions = FileViewHost &
     /** Whoever keeps what a person set. Without it, or while it is not there, the defaults hold. */
     settings?: ServiceKey<SettingsKeeper>
     picks?: DeviceText
+    /** What two versions of a kind of file are compared in, apart from what one is opened in. */
+    comparePicks?: DeviceText
     asleep?: ServiceKey<AsleepPlugins>
   }>
 
@@ -80,6 +86,7 @@ export function createFileViewUiModule({
   leaving,
   settings,
   picks,
+  comparePicks,
   asleep,
   ...host
 }: FileViewUiOptions = {}) {
@@ -95,7 +102,7 @@ export function createFileViewUiModule({
       const offer = offerOf(shell)
       const limit = maxBytes === undefined ? {} : { maxBytes }
       const { mostWrites, stop } = followSettings(keeper, shell.scope)
-      const desk = new FileDesk({ drafts, mostWrites, person: shell.scope, picks })
+      const desk = new FileDesk({ drafts, mostWrites, person: shell.scope, picks, comparePicks })
       contributeSave(shell, desk)
       provide(fileViewerKey, {
         draw: file => (
@@ -108,6 +115,7 @@ export function createFileViewUiModule({
             {...limit}
           />
         ),
+        compare: two => <FileCompare {...two} host={host} desk={desk} offer={offer} {...limit} />,
         drafts: desk.marks,
         front: desk.sights.front,
       })

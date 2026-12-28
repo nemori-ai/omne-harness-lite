@@ -1,3 +1,4 @@
+import { because } from '@omne-harness/workspace-contract'
 import type {
   ChangedLines,
   CheckpointId,
@@ -154,10 +155,11 @@ export async function merge(
     names?: Readonly<{ left: string; right: string }>
   }>,
 ): Promise<CheckpointMerge> {
-  const { base, left, right, line } = asked
-  await expectKept(repository, [base, left, right])
+  const { line } = asked
+  await expectKept(repository, [asked.base, asked.left, asked.right])
   const given = await judged(repository, asked)
   const of = given.sides
+  const { base, left, right } = given.whole
   const args = ['merge-tree', '--write-tree', '-z', `--merge-base=${of.base}`, of.left, of.right]
   const run = await repository.ask(args)
   if (run.code !== MERGED && run.code !== CLASHED) throw new Error(run.stderr.trim())
@@ -229,7 +231,7 @@ export async function compose(
   }
   const put = await fewAtOnce(files, async file => {
     if (file.path.split('/').some(part => part === '..' || part.toLowerCase() === '.git'))
-      throw unsupported(`no name for a file of a checkpoint: ${file.path}`)
+      throw unsupported(because('not-a-place', file.path))
     if (file.kind === 'as-in')
       return { path: file.path, state: states.get(file.checkpoint)!.get(file.path) ?? null }
     if (file.kind === 'state') return { path: file.path, state: file.state }

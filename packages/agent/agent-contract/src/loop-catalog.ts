@@ -274,6 +274,8 @@ export const LOOP_DEFINITION_CATALOG = {
       effort: expression(false),
       expectation: expression(false),
       shape: literal(OUTPUT),
+      isolated: literal(z.boolean()),
+      name: expression(false),
       detach: literal(z.literal(true)),
     },
     outcomes: ['report', 'failed', 'withdrawn', 'blocked'],

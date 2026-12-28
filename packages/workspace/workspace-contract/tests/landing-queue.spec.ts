@@ -13,6 +13,7 @@ import {
   recordInPlace,
   sendBack,
   stepAway,
+  turnAway,
   turnOf,
   waitInPlace,
   type InstanceId,
@@ -136,4 +137,27 @@ it('undoes before it lands, without waiting for a landing that has nothing on re
 it('takes the places of several sources in one order, whoever asks', () => {
   expect(inLandingOrder([c, a, b, a])).toEqual([a, b, c])
   expect(inLandingOrder([b, c, a])).toEqual([a, b, c])
+})
+
+it('counts one that is turned away before its turn like one that is sent back, and keeps its ticket', () => {
+  const once = turnAway(EMPTY_QUEUE, a, 'one', LIMITS)
+  expect(once.outcome).toBe('rework')
+  expect(turnOf(once.queue, a)).toMatchObject({ at: 'with-agent', ticket: 1, timesSentBack: 1 })
+  const waiting = askToLand(once.queue, b)
+  expect(inPlace(giveTurn(waiting))).toBe(b)
+  expect(inPlace(giveTurn(askToLand(waiting, a)))).toBe(a)
+
+  const causes = ['two', 'three', 'four']
+  const often = causes.reduce((queue, cause) => turnAway(queue, a, cause, LIMITS).queue, waiting)
+  expect(turnAway(often, a, 'five', LIMITS).outcome).toBe('given-up')
+  const same = turnAway(waiting, a, 'one', LIMITS)
+  expect([same.outcome, turnOf(same.queue, a)]).toEqual(['given-up', undefined])
+})
+
+it('keeps the place of one that is turned away while the place is kept for it', () => {
+  const once = askToLand(back(giveTurn(asked(a, b)), a, 'one').queue, a)
+  const { queue } = back(giveTurn(once), a, 'two', 1_000)
+  const turned = turnAway(queue, a, 'three', LIMITS)
+  expect(turned.outcome).toBe('rework-in-place')
+  expect(turned.queue.place).toEqual(queue.place)
 })

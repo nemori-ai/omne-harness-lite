@@ -76,6 +76,7 @@
 - `AgentRuntimeControl` · `execution.d.ts`
 - `AgentState` · `execution.d.ts`
 - `AgentType` · `definition.d.ts`
+- `Arrived` · `input-arrivals.d.ts`
 - `AssetReference` · `definition.d.ts`
 - `AttributeDeclaration` · `definition.d.ts`
 - `AttributeItem` · `definition.d.ts`
@@ -324,6 +325,10 @@
 - `Material` · `passages.d.ts`
 - `MaterialDescription` · `passages.d.ts`
 - `MaterialReaders` · `passages.d.ts`
+- `MemberAct` · `extensions.d.ts`
+- `MemberActEnd` · `extensions.d.ts`
+- `MemberActPlace` · `identity.d.ts`
+- `MemberActed` · `extensions.d.ts`
 - `MessageHandoff` · `passages.d.ts`
 - `MessageSource` · `passages.d.ts`
 - `ModelPurpose` · `evaluation.d.ts`
@@ -531,6 +536,8 @@
 - `loopRegionReach` 仅类型 · `loop-graph.d.ts`
 - `loopSendable` · `loop-record.d.ts`
 - `loopVoidable` · `loop-record.d.ts`
+- `memberActAction` · `identity.d.ts`
+- `memberActPlace` · `identity.d.ts`
 - `narrowLoopCatalog` · `loop-catalog.d.ts`
 - `nestedActionOf` · `identity.d.ts`
 - `nestedPositionOf` · `identity.d.ts`
@@ -1586,6 +1593,7 @@ export type CommandReceipt = Readonly<{
 export type AgentEventBody = Readonly<{
     kind: 'input-taken';
     batch: InputBatch;
+    before?: LoopData;
 }> | Readonly<{
     kind: 'message';
     message: Message;
@@ -1882,7 +1890,7 @@ import type { JsonValue } from '@omne-harness/json-text';
 import type { Message } from '@omne-harness/message';
 import type * as M from '@omne-harness/model-contract';
 import type { ActionId, Adoption, AgentExecutionId, AgentInstant, CardRoundId, DurableEvidence, PassageId, UtcInstantText } from './identity.ts';
-import type { AgentPoint } from './loop-record.ts';
+import type { AgentPoint, LoopData } from './loop-record.ts';
 import type { CardAnswer, CardRemark, Subject } from './passages.ts';
 export type LoopPointPosition = `${string}.${string}`;
 export type ExtensionPosition = AgentPoint | LoopPointPosition;
@@ -1928,6 +1936,34 @@ export type LoopExtensionDeclaration<Where extends ExtensionPosition = AgentPoin
 }>;
 export declare const ACTION_ADMISSION_DECLARATION: LoopExtensionDeclaration;
 export declare const ACTION_ADMISSION_IMPLEMENTATION: Adoption;
+export type MemberAct = Readonly<{
+    key: string;
+    use: 'run' | 'judge';
+    tool: string;
+    arguments: LoopData;
+    withinMs?: number;
+}>;
+export type MemberActEnd = Readonly<{
+    kind: 'allowed';
+}> | Readonly<{
+    kind: 'denied';
+    reason: string;
+}> | Readonly<{
+    kind: 'ran';
+    ok: boolean;
+    text: string;
+    data: LoopData;
+    brief: string | null;
+    refused?: true;
+    withdrawn?: true;
+}> | Readonly<{
+    kind: 'no-result';
+    reason: string;
+}>;
+export type MemberActed = Readonly<{
+    act: MemberAct;
+    end: MemberActEnd;
+}>;
 export type ExtensionInput = Readonly<{
     position: AgentPoint;
     dimension?: Dimension;
@@ -1935,6 +1971,7 @@ export type ExtensionInput = Readonly<{
     earlier: readonly Conclusion[];
     execution: AgentExecutionId;
     passage: PassageId;
+    acted?: readonly MemberActed[];
 }>;
 export type LoopPointObject = Readonly<{
     [key: string]: unknown;
@@ -2122,6 +2159,9 @@ export type ExtensionInvocationResult = Readonly<{
     kind: 'replayInconsistent';
 }> | Readonly<{
     kind: 'controlUnavailable';
+}> | Readonly<{
+    kind: 'act';
+    act: MemberAct;
 }> | InvocationUnresolved;
 export interface LoopExtensionImplementation {
     readonly implementation: Adoption;
@@ -2247,6 +2287,13 @@ export declare function loopCallAction(call: number, attempt?: number): ReturnTy
 export declare function loopDetachAction(call: number, attempt?: number): ReturnType<typeof decodeActionId>;
 export declare function loopLiveAction(call: number): ReturnType<typeof decodeActionId>;
 export declare function loopReadAction(call: number): ReturnType<typeof decodeActionId>;
+export type MemberActPlace = Readonly<{
+    call: number;
+    member: number;
+    ordinal: number;
+}>;
+export declare function memberActAction({ call, member, ordinal, }: MemberActPlace): ReturnType<typeof decodeActionId>;
+export declare function memberActPlace(action: string): MemberActPlace | null;
 export declare const isLoopDetachAction: (position: string) => boolean;
 export declare function awaitsOutcome(position: string): boolean;
 export declare function admissionPassageOf(action: ActionId): ReturnType<typeof decodePassageId>;
@@ -2308,7 +2355,7 @@ export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts';
 export { DECISION_CARD_DRAFT_SCHEMA, POINT_OUTPUTS, cardDraftOf, cardRequestOf, judgeCardDraft, judgeExtensionOutput, judgeInjectedReminder, } from './judge-output.ts';
 export type { ExtensionOutputJudgeInput, PointOutputKey, PointOutputs } from './judge-output.ts';
 export type { AgentDefinition, AgentDefinitionListing, AgentType, AssetReference, AttributeDeclaration, AttributeItem, CapabilityRef, InstructionSection, } from './definition.ts';
-export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, awaitsOutcome, isLoopDetachAction, loopCallAction, loopDetachAction, loopLiveAction, loopReadAction, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
+export { AGENT_IDENTITY_MAX_LENGTH, admissionActionOf, awaitsOutcome, isLoopDetachAction, loopCallAction, loopDetachAction, loopLiveAction, loopReadAction, memberActAction, memberActPlace, stepOfToolAction, toolActionOf, admissionPassageOf, nestedActionOf, nestedPositionOf, decodeActionBatchId, decodeActionId, decodeAgentExecutionId, decodeAgentInstanceId, decodeAgentOperationId, decodeAgentRegistrationId, decodeCardRoundId, decodeCompactionOperationId, decodeCompactionTaskId, decodeConsumptionId, decodeExecutionAttachmentId, decodeExecutionRevision, decodeInputBatchId, decodeInputId, decodePassageId, decodeReplyAdmissionPageCursor, decodeReplyAdmissionSequence, decodeStepId, judgeAccess, judgeAdoption, judgeAuthority, judgeEvidence, } from './identity.ts';
 export type * from './evaluation.ts';
 export type * from './compaction.ts';
 export type * from './compaction-ending.ts';
@@ -2373,11 +2420,16 @@ export declare function adoptedReferences(definition: Pick<AgentDefinition, 'ref
 
 ```ts
 import type { Access, AgentExecutionId } from './identity.ts';
+import type { LoopData } from './loop-record-shape.ts';
+export type Arrived = Readonly<{
+    isMore: boolean;
+    before?: LoopData;
+}>;
 export interface InputArrivals<P> {
     bringIn(input: Access<P> & Readonly<{
         execution: AgentExecutionId;
         signal: AbortSignal;
-    }>): Promise<boolean>;
+    }>): Promise<Arrived>;
 }
 ```
 
@@ -2716,6 +2768,8 @@ export type LoopAct = Readonly<{
     slot: LoopSlot | null;
     held: boolean;
     said: boolean;
+    use?: 'run' | 'judge';
+    untilMs?: number;
 }>;
 ```
 
@@ -2739,7 +2793,7 @@ export declare const LOOP_NODE_SUMMARIES: {
     readonly live_open: 'Opens a live call with the live model in model and gives it instructions. Without model, it takes the live model the person can choose now, the first by name when there are several. With conversation true, the call opens on the conversation of the session so far: the instructions of the Agent definition come before instructions, and the words said so far are the history of the call. Give history or conversation, not both. media is a handshake reference: with it, the voice goes straight between a device and the model. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call. asks lists questions about what one side just said, each with name, about (caller or model), instructions and from, the line between 0 and 1: when the answer to the last part of a sentence of that side is at least from, an event of kind answer comes with the name and the probability.';
     readonly live_say: 'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).';
     readonly live_end: 'Asks the open live call in call to end. Its end comes back as the last input of that call. When a loop reaches its end with a call still open, the run asks the call to end and waits.';
-    readonly agent: 'Gives instruction to an agent. mode delegate (the default) hands it to the Agent definition in agent; mode spawn starts a new agent, from agent when given. loop, model, effort, expectation and shape are passed on when given; model is the name of a chat model and effort is low, medium, high or xhigh. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool. A live loop cannot dispatch to a live loop: the node leaves by blocked.';
+    readonly agent: 'Gives instruction to an agent. mode delegate (the default) hands it to the Agent definition in agent; mode spawn starts a new agent, from agent when given. loop, model, effort, expectation and shape are passed on when given; model is the name of a chat model and effort is low, medium, high or xhigh. isolated true gives it a copy of the workspace to work in, and what it changed is taken into yours before its report: write it for agents that change files side by side. name says in a few words what it does; isolated true needs one, different for each item of a map. answer has ok, text and data of its report, and withdrawn when the work was withdrawn. With detach true, it runs in the background like a detached tool. A live loop cannot dispatch to a live loop: the node leaves by blocked.';
     readonly select_loop: 'Selects the loop in loop for the next runs of this session, or clears the selection when loop is null: a call of Loops use or clear. The run under way keeps its loop. answer.data has outcome, loop and detail. unavailable: nothing changed. unknown: the change may have been sent; the node can run again, as the same selection changes nothing twice.';
     readonly workflow: 'Runs the published workflow definition in name on input. answer has ok, text and data of its outcome, and withdrawn when it was interrupted. With detach true, it runs in the background like a detached tool.';
     readonly finish: 'Ends the run, and says reply when given. The node leaves by vetoed when a veto stops the end.';
@@ -3129,6 +3183,8 @@ export declare const LOOP_DEFINITION_CATALOG: {
             readonly effort: LoopFieldRule;
             readonly expectation: LoopFieldRule;
             readonly shape: LoopFieldRule;
+            readonly isolated: LoopFieldRule;
+            readonly name: LoopFieldRule;
             readonly detach: LoopFieldRule;
         };
         readonly outcomes: readonly [
@@ -3836,7 +3892,7 @@ export declare function identity<T>(read: (value: unknown) => Outcome<T, unknown
 ## 声明文件 `loop-record-rules.d.ts`
 
 ```ts
-export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'withdrawn-unwaited' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-truncated' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting' | 'parent-settled' | 'nested-again' | 'said-again' | 'unslotted' | 'unsaid' | 'not-voidable' | 'not-live' | 'stopping-before-cancel' | 'stopping-again';
+export type LoopRecordRule = 'not-adopted' | 'adopted-again' | 'call-out-of-order' | 'after-cancel' | 'after-finish' | 'unknown-call' | 'withdrawn-unwaited' | 'not-asked' | 'unanswered' | 'answer-shape' | 'pass-again' | 'members-open' | 'not-passed' | 'not-a-pass' | 'member-out-of-order' | 'settled' | 'not-truncated' | 'not-external' | 'custody-reason' | 'already-cancelled' | 'finish-outcome' | 'obligations-open' | 'batch-shape' | 'acted-again' | 'not-in-batch' | 'judged-again' | 'card-open' | 'not-allowed' | 'not-denied' | 'sent-again' | 'not-sent' | 'barrier-closed' | 'out-of-order' | 'round-again' | 'unknown-card' | 'not-presented' | 'closing-reason' | 'not-compactable' | 'compacted-already' | 'not-compacting' | 'parent-settled' | 'nested-again' | 'member-waits' | 'said-again' | 'unslotted' | 'unsaid' | 'not-voidable' | 'not-live' | 'stopping-before-cancel' | 'stopping-again';
 export type LoopRecordBreak = Readonly<{
     at: number;
     rule: LoopRecordRule;
@@ -4055,9 +4111,16 @@ export type LoopRecordEntry = Readonly<{
     ordinal: number;
     verdict: LoopVerdict;
 }> | Readonly<{
+    kind: 'member-asked';
+    call: CallNo;
+    action: ActionId;
+    use: 'run' | 'judge';
+    request: LoopData;
+}> | Readonly<{
     kind: 'sent';
     call: CallNo;
     action: ActionId;
+    untilMs?: number;
 }> | Readonly<{
     kind: 'slot';
     call: CallNo;

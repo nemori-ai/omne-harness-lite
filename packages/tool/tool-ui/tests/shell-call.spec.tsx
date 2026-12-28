@@ -7,7 +7,7 @@ import { ShellCall } from '../src/view/shell-call.tsx'
 afterEach(cleanup)
 
 const ENVELOPE = [
-  'done process={"id":"p1","generation":"g1"} output_mode=separate stop=not-requested',
+  'done output_mode=separate stop=not-requested',
   'completed exit={"kind":"code","code":0} duration_ms=84',
   'residue=none',
   'stdout observed_bytes=29 facility_discarded_bytes=0',
@@ -43,9 +43,14 @@ describe('the envelope Shell writes around a command', () => {
     expect(shellResult(both)?.output).toBe('build 01/48  ok\nbuild 02/48  ok\nwarn')
   })
 
+  it('reads it the same where the process is named, as for one that may still be there', () => {
+    const named = ENVELOPE.replace('done ', 'done process={"id":"p1","generation":"g1"} ')
+    expect(shellResult(named)).toEqual(shellResult(ENVELOPE))
+  })
+
   it('is nothing for text that is not the envelope', () => {
     expect(shellResult('build 01/48  ok')).toBeNull()
-    expect(shellResult('done process={} output_mode=separate\nsomething else')).toBeNull()
+    expect(shellResult('done output_mode=separate\nsomething else')).toBeNull()
   })
 })
 

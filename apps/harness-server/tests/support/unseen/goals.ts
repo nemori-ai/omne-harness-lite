@@ -97,9 +97,11 @@ export function goalsOver(sessions: SessionWorld, drives = false) {
     sessions: createGoalSessions(calls, async () => undefined),
     cards: fakeCards(),
     calls: createGoalCalls(calls),
-    history: createGoalHistory(calls, ({ tool, arguments: given, result }) => {
-      const { path = null } = given as Readonly<{ path?: string }>
-      return { tool, command: null, path, exit: null, output: result, writes: path !== null }
+    history: createGoalHistory(calls, {
+      ofCall({ tool, arguments: given, result }) {
+        const { path = null } = given as Readonly<{ path?: string }>
+        return { tool, command: null, path, exit: null, output: result, writes: path !== null }
+      },
     }),
     decisions,
     judging: fakeJudging(),

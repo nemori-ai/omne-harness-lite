@@ -572,7 +572,7 @@
 > but it does not become an input.
 
 - **形态**：属性
-- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 24）
+- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 25）
 - **别混**：**它不是工具结果的交付。**交付是 Tool 把结果推给受理时冻结的消费位置，有没有这项资格都照推；
   这项资格只管结局能不能成为工作线的一条输入
 - **注意 ①**：裸写「投递资格」只在讲后台结局的一段里作数；跨 topic 引用写正式名
@@ -591,7 +591,7 @@
 > of a call that was stopped by itself.
 
 - **形态**：变体（父：[入站到达](#ul-inbound-arrival--入站到达--inbound-arrival)）
-- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 24）
+- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 25）
 - **别混**：**它不是被留存的结局。**被留存的结局不成为输入，模型读不到；不叫醒的输入是输入，模型在下一次承接时读到
 - **注意**：一条输入叫不叫醒由它的[输入来源](#ul-input-source--输入来源--input-source)决定，在受理时定下，之后不改
 
@@ -613,7 +613,7 @@
 > permission; whether a submission to one session is allowed is checked at every intake.
 
 - **形态**：对象
-- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 24）
+- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 25）
 - **别混 ①**：不是[来源标记](record-and-context.md#ul-source-tag--来源标记--source-tag)。来源标记是一条输入身上记着的那个值；输入来源是登记的那份声明，标记的值取自它的名字
 - **别混 ②**：不是[通知来源](#ul-notification-source--通知来源--notification-source)。通知来源向通知登记，说的是谁在发事件；输入来源向会话登记，说的是谁在送输入
 - **注意**：身份是它的名字，`<领域>.<名字>`。同名的第二份登记失败，不覆盖
@@ -632,37 +632,38 @@
 > session is not it.
 
 - **形态**：视图
-- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 24）
+- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 25）
 - **别混**：不是提交的结局。结局答「这一次送，会话接下了没有」；去向答「接下之后它怎样了」
 
 
 ### UL-history-search · 搜历史 · History Search
 
 > **中**：**在一个租户的全部会话历史里，按范围、类型与内容找出具体的消息。**
-> 内容条件是一个或几个词，或一条正则表达式。每个命中指到一条消息，可以从它往前往后读上下文。
+> 内容条件是一段自己的话（最像的在前，不保证列全）、一个或几个词，或一条正则表达式。每个命中指到一条消息，可以从它往前往后读上下文。
 > 它如实说明找全了没有：来不及找完时写明没有找全，不说成没有。
 >
 > **EN**: **Finding specific messages in all session histories of one tenant by scope, type and
-> content.** The content condition is one or more words, or one regular expression. Each hit points
-> at one message, and the history can be read forward and backward from it. It states whether the
-> search was complete: when it could not finish, the answer says so and does not say there is none.
+> content.** The content condition is a text of one's own words (the closest messages first, without a
+> promise to list all), one or more words, or one regular expression. Each hit points at one message,
+> and the history can be read forward and backward from it. It states whether the search was complete:
+> when it could not finish, the answer says so and does not say there is none.
 
 - **形态**：过程
-- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 24）
+- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 25）
 - **别混**：不是搜会话。搜会话按标题找会话；搜历史按消息里的字（话、思考与工具调用都算）找到具体的那条消息
 
 
 ### UL-history-index · 历史索引 · History Index
 
 > **中**：**为[搜历史](#ul-history-search--搜历史--history-search)加速的那份索引。**
-> 它从各条工作线与各个会话的日志算出，丢了能重算，可以落后于日志。它缩小要看的范围，并带着从日志抄来的原文：一条消息算不算命中，以这条消息写进日志时的原文为准。
+> 它从各条工作线与各个会话的日志算出，丢了能重算，可以落后于日志。它缩小要看的范围，答一个词有多少条消息含着，并带着从日志抄来的原文：一条消息算不算命中，以这条消息写进日志时的原文为准。
 >
 > **EN**: **The index that speeds up history search.** It is computed from the work thread logs and the session logs, can be
-> rebuilt when lost, and may lag behind the logs. It narrows what has to be looked at and carries the original text
-> copied from the log: whether a message is a hit is decided by the text it was written to the log with.
+> rebuilt when lost, and may lag behind the logs. It narrows what has to be looked at, says how many messages hold
+> a word, and carries the original text copied from the log: whether a message is a hit is decided by the text it was written to the log with.
 
 - **形态**：视图
-- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 24）
+- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 25）
 - **别混**：不是会话日志。它不保存任何别处没有的事实
 
 
@@ -1787,7 +1788,7 @@
 > **EN**: One mark in the composer with which a person points the agent at an object, such as `@cart.ts:9-12`. It records which mention source handed it over, the identity of the object (for a file in a workspace, the instance and the relative path) and the version at that moment. It can also carry a line range and the text that the person selected. The model receives a pointer, not the whole object. A mention widens no read permission and attaches no workspace.
 
 - **形态**：属性
-- **出处**：[会话与工作：在话里指给 agent 看](../../product/sessions-and-work/design.md#在话里指给-agent-看)（rev 24）
+- **出处**：[会话与工作：在话里指给 agent 看](../../product/sessions-and-work/design.md#在话里指给-agent-看)（rev 25）
 - **别混 ①**：不是[斜杠引用](#ul-slash-reference--斜杠引用--slash-reference)。`/` 点的是方法，受理时把正文装进来；`@` 点的是对象，只给指针。
 - **别混 ②**：不是[附件](execution-and-outcome.md#ul-attachment--附件--attachment)。附件是上传后不变的一份拷贝，点名指向会变的对象。
 - **注意**：动词「点名」的意思是写出名字指定某一样，别处照常用。说这一处标记时用名词「点名」或「一枚点名」，说敲 `/名字` 用斜杠引用，见 [C-101](../conflicts.md#c-101点名这个动词与点名这个词)。
@@ -1800,7 +1801,7 @@
 > **EN**: The role another domain plays toward mentions: it registers one kind of object that can be pointed at, searches for the typed fragment among what this session can reach at that moment, checks at intake whether the object of a mention still exists, is allowed and has changed, and writes the short passage that the model receives. The session knows none of these kinds. The specification of mentions lists the official sources.
 
 - **形态**：属性
-- **出处**：[会话与工作：在话里指给 agent 看](../../product/sessions-and-work/design.md#在话里指给-agent-看)（rev 24）
+- **出处**：[会话与工作：在话里指给 agent 看](../../product/sessions-and-work/design.md#在话里指给-agent-看)（rev 25）
 - **别混 ①**：不是[入口来源](reach-and-availability.md#ul-command-entry-source--入口来源--command-entry-source)，那是对 `/` 的同一种角色，一次把全部项交全；点名来源按片段搜，一页一页给。
 - **别混 ②**：不是[文件来源](#ul-file-source--文件来源--file-source)，那是交给文件画法的一份内容。
 - **注意**：一个来源此刻搜不了，写明是哪一个，不当成没有找到。

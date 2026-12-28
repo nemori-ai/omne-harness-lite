@@ -37,9 +37,14 @@ async function isCopied(from: string, to: string): Promise<boolean> {
   )
 }
 
-type Taken = Readonly<{ brought: RelativePath[]; left: RelativePath[] }>
+type Taken = Readonly<{
+  brought: RelativePath[]
+  left: RelativePath[]
+  but: ReadonlySet<RelativePath>
+}>
 
 async function take(from: string, to: string, path: RelativePath, taken: Taken): Promise<void> {
+  if (taken.but.has(path)) return
   const [source, target] = [join(from, path), join(to, path)]
   const found = await look(source)
   if (found?.isFile() === true) {
@@ -60,11 +65,11 @@ export const localCopyDirectories: CopyDirectories = {
 
   isThere: async path => (await look(path)) !== null,
 
-  async bring({ from, to, paths }) {
-    const taken: Taken = { brought: [], left: [] }
+  async bring({ from, to, paths, but = [] }) {
+    const taken: Taken = { brought: [], left: [], but: new Set(but) }
     for (const path of paths)
       if (await isReachedThroughLink(from, path)) taken.left.push(path)
       else await take(from, to, path, taken)
-    return taken
+    return { brought: taken.brought, left: taken.left }
   },
 }

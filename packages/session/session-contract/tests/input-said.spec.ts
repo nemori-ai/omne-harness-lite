@@ -62,4 +62,25 @@ describe('an ordinary input may carry what its producer said (Session SPEC: inpu
     })
     expect((await s.read()).pending).toEqual(['first'])
   })
+
+  it('keeps what others changed beside it, for whoever draws the line', async () => {
+    const s = await open()
+    const landing = { landing: 'l1', name: 'fee', toward: 'out', is: 'done', count: 2 } as const
+    const change = {
+      id: 'word-1',
+      workspace: 'wsp',
+      instance: 'wsi',
+      by: { kind: 'person' },
+      name: null,
+      files: [{ path: 'src/fee.ts', how: 'changed', lines: null }],
+      landing,
+    } as const
+    const value = { ...ordinaryInput('told'), othersChanged: [change] }
+    const operation = operationId('accept-told')
+    succeeded(
+      await s.commit({ kind: 'accept', input: { ...s.base, operation, value } }),
+      'accept with what others changed',
+    )
+    expect(routedOf(s, 'told').othersChanged).toEqual([change])
+  })
 })

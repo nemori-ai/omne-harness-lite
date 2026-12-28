@@ -231,7 +231,7 @@ it(
         expect(routed).toHaveLength(1 + sentProbes.length + handoffs)
         expect(taken.toSorted()).toEqual(routed.toSorted())
 
-        const anchorSearch = await search(tree.cli, '--text', 'zebraquill')
+        const anchorSearch = await search(tree.cli, '--exact', 'zebraquill')
         expect(anchorSearch, JSON.stringify(anchorSearch)).toMatchObject({
           status: 0,
           outcome: 'succeeded',
@@ -241,7 +241,7 @@ it(
         expect(anchorSearch.hits.every(hit => hit.kind === 'message.user')).toBe(true)
         expect(anchorSearch.hits.every(hit => hit.session === session)).toBe(true)
 
-        const batonSearch = await search(tree.cli, '--text', 'OMNE_CONTINUITY_BATON_V1')
+        const batonSearch = await search(tree.cli, '--exact', 'OMNE_CONTINUITY_BATON_V1')
         expect(batonSearch, JSON.stringify(batonSearch)).toMatchObject({
           status: 0,
           outcome: 'succeeded',

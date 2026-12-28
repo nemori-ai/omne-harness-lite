@@ -75,6 +75,7 @@ export {
   type SessionConditionsInput,
 } from './cordis/conditions.ts'
 export { createSessionRunCancelsPlugin } from './cordis/run-cancels.ts'
+export { readStepNotes, type StepNote, type StepNotesRead } from './cordis/step-notes.ts'
 export { createSessionContextHolder } from './cordis/context-holder.ts'
 export {
   createSessionJournalInterpretationPlugin,

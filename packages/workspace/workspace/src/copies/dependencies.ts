@@ -1,5 +1,6 @@
 import type {
   CopyDirectories,
+  CopyNews,
   CopyStore,
   CopyTermsReader,
   CopyUses,
@@ -7,13 +8,20 @@ import type {
   LandingId,
   ProcessesBelow,
   WorkspaceContents,
+  WorkspaceFileChanges,
 } from '@omne-harness/workspace-contract'
 import type { WorkspaceDependencies } from '../dependencies.ts'
 
 export type CopiesDependencies<P> = WorkspaceDependencies<P> &
   Readonly<{
     copies: CopyStore
-    contents: Pick<WorkspaceContents, 'list' | 'read' | 'stat'>
+    contents: Pick<
+      WorkspaceContents,
+      'read' | 'stat' | 'look' | 'list' | 'write' | 'overwrittenSince' | 'readOverwritten'
+    >
+    changes: Pick<WorkspaceFileChanges<never>, 'record' | 'missed'>
+    /** Of the store that is given here: what is committed through it is told. */
+    news: CopyNews
     directories: CopyDirectories
     processes: ProcessesBelow
     uses: CopyUses
@@ -33,6 +41,9 @@ export type CopyDeps = Omit<CopiesDependencies<never>, 'authority'> &
 export const lineOf = {
   source: (source: InstanceId) => `source ${source}`,
   copy: (copy: InstanceId) => `copy ${copy}`,
+  /** How it was before each step of whoever works in it. */
+  steps: (copy: InstanceId) => `steps ${copy}`,
+  early: (copy: InstanceId) => `early ${copy}`,
   landing: (landing: LandingId) => `landing ${landing}`,
   landed: (landing: LandingId) => `landed ${landing}`,
 }

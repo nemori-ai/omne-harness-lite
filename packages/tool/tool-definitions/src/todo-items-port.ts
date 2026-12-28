@@ -25,9 +25,8 @@ export type TodoAuthorMutationReceipt = Readonly<{
   }>
   item: TodoAuthorItem
 }>
+/** Where a page went on from. Whose list it is, the call knows. */
 export type TodoAuthorCursor = Readonly<{
-  tenant: string
-  session: string
   revision: string
   after: string
 }>

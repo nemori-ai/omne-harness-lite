@@ -185,7 +185,14 @@ export type LoopRecordEntry =
       ordinal: number
       verdict: LoopVerdict
     }>
-  | Readonly<{ kind: 'sent'; call: CallNo; action: ActionId }>
+  | Readonly<{
+      kind: 'member-asked'
+      call: CallNo
+      action: ActionId
+      use: 'run' | 'judge'
+      request: LoopData
+    }>
+  | Readonly<{ kind: 'sent'; call: CallNo; action: ActionId; untilMs?: number }>
   | Readonly<{ kind: 'slot'; call: CallNo; action: ActionId; slot: LoopSlot }>
   | Readonly<{ kind: 'said'; call: CallNo; action: ActionId }>
   | Readonly<{

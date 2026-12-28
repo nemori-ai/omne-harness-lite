@@ -1,7 +1,14 @@
 import { describe, expect, it, onTestFinished } from 'vitest'
-import { markReadonly, type ResourceKind, type ResourceRef } from '@omne-harness/drb-contract'
+import {
+  markReadonly,
+  type AttachAnother,
+  type DrbId,
+  type MemberId,
+  type ResourceKind,
+  type ResourceRef,
+} from '@omne-harness/drb-contract'
 import { directoryKind } from '../src/testing/index.ts'
-import { ASKER, codeOf, dir, inner, PERSON, TENANT, valueOf, world } from './world.ts'
+import { ASKER, codeOf, dir, inner, PERSON, role, TENANT, valueOf, world } from './world.ts'
 
 const NEW = 'session-new'
 const [SHOP, DOCS] = [dir('/work/shop'), dir('/work/docs')]
@@ -140,5 +147,87 @@ describe('the DRB of a session that is still to be created', () => {
     valueOf(await w.services.use.moved(ASKER, SYSTEM, NEW, drb))
     expect((await w.drbOf(drb)).life).toEqual({ state: 'open', sleep: 'awake' })
     expect(await w.listed()).toEqual([drb, 0])
+  })
+})
+
+describe('another DRB like one that is there, only for a session that is still to be created', () => {
+  const COPY = dir('/copies/1/shop')
+  const path = (...ids: string[]) => ids as MemberId[]
+  const MAIL = { kind: 'silent', identity: 'inbox' }
+  async function having() {
+    const w = starting()
+    const site = await w.make('Site', [
+      ['the mail', MAIL],
+      ['the docs', markReadonly(DOCS, true)],
+    ])
+    const from = await w.make('Work', [
+      ['the shop', SHOP],
+      ['the site', inner(site)],
+      ['away', dir('/offline/x')],
+    ])
+    const another = (input: Partial<AttachAnother> = {}) =>
+      w.services.attached.another(ASKER, PERSON, NEW, {
+        from,
+        put: [{ at: path('m1'), ref: COPY }],
+        leave: [path('m3')],
+        request: 'k1',
+        ...input,
+      })
+    const madeBy = async (input?: Partial<AttachAnother>) => {
+      const { drb } = valueOf(await another(input))
+      return w.drbOf(drb)
+    }
+    return { ...w, site, from, another, madeBy }
+  }
+
+  it('says what the other says, with each member and its role as they were but for the ones named; the other stays as it is', async () => {
+    const w = await having()
+    const before = await w.drbOf(w.from)
+    const made = await w.madeBy()
+    expect(made).toMatchObject({
+      definition: { title: '', onlyFor: NEW, purpose: 'for Work', revision: 1 },
+      derivedFrom: { drb: w.from, revision: 1 },
+      createdBy: PERSON,
+    })
+    expect(made.definition.members).toEqual([
+      { id: 'm1', ref: COPY, role: role('the shop'), directory: true },
+      { id: 'm2', ref: inner(w.site), role: role('the site') },
+    ])
+    expect(await w.drbOf(w.from)).toEqual(before)
+    expect(w.ports.selecting).toEqual([])
+    expect(await w.services.outbox.pending(TENANT)).toEqual({ kind: 'read', value: [] })
+  })
+
+  it('writes out a DRB in it that has one of them, and keeps for reading only what was', async () => {
+    const w = await having()
+    const docs = dir('/copies/1/docs')
+    const made = await w.madeBy({ put: [{ at: path('m2', 'm2'), ref: docs }], leave: [] })
+    expect(made.definition.members).toMatchObject([
+      { ref: SHOP },
+      { ref: MAIL, role: role('the mail') },
+      { ref: markReadonly(docs, true), role: role('the docs'), mark: { no: 1 } },
+      { ref: dir('/offline/x'), role: role('away') },
+    ])
+  })
+
+  it('is one for one key whatever becomes of the other, and the key for something else is refused', async () => {
+    const w = await having()
+    const { drb } = valueOf(await w.another())
+    const { basis } = valueOf(await w.services.close.impact(ASKER, w.from, 'release'))
+    valueOf(await w.services.close.release(ASKER, PERSON, w.from, basis))
+    expect(valueOf(await w.another())).toEqual({ kind: 'recalled', drb })
+    expect(codeOf(await w.another({ leave: [] }))).toBe('request-conflict')
+    expect(codeOf(await w.another({ request: 'k2' }))).toBe('released')
+    expect(codeOf(await w.another({ put: [], leave: [], request: 'k3' }))).toBe('released')
+  })
+
+  it('is not made when a path names no member, when what is put in is not there, or when the other is not', async () => {
+    const w = await having()
+    const absent = 'drb_99999999' as DrbId
+    expect(codeOf(await w.another({ leave: [path('m9')] }))).toBe('member-not-found')
+    const put = [{ at: path('m1'), ref: dir('/hidden') }]
+    expect(codeOf(await w.another({ put }))).toBe('member-not-found')
+    expect(codeOf(await w.another({ from: absent }))).toBe('not-found')
+    expect(await w.listed()).toEqual([w.from, w.site, 0])
   })
 })

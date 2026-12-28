@@ -24,6 +24,7 @@ final class OwnScreen: @unchecked Sendable {
   private var display, standIn: CGVirtualDisplay?
   /// Several applications may be started at once, and there is one screen: whoever comes second waits for the first.
   private let opening = NSLock()
+  private let places = WindowPlaces()
   var id: CGDirectDisplayID? { lock.withLock { display?.displayID } }
   /// Nil while there is none, or once the system took it away.
   var frame: CGRect? { id.flatMap { CGDisplayIsOnline($0) != 0 ? CGDisplayBounds($0) : nil } }
@@ -71,13 +72,23 @@ final class OwnScreen: @unchecked Sendable {
       usleep(500_000)
     }
     let before = Displays(without: nil)
-    guard let made = comes("omne", trial ? 0x6002 : 0x6003, Self.size) else { return nil }
-    lock.withLock { display = made }
-    usleep(300_000)
-    if Displays(without: made.displayID) != before || !Self.isApart(made.displayID, before) { settles(before, made.displayID) }
-    return frame
+    return places.hold(within: persons) {
+      guard let made = comes("omne", trial ? 0x6002 : 0x6003, Self.size) else { return nil }
+      lock.withLock { display = made }
+      usleep(300_000)
+      if Displays(without: made.displayID) != before || !Self.isApart(made.displayID, before) { settles(before, made.displayID) }
+      return frame
+    }
   }
-  func closes() { lock.withLock { (display, standIn) = (nil, nil) } }
+  /// Whether a window of the person would be moved by its going.
+  var isHeld: Bool { WindowPlaces.reachesOut(persons) }
+  /// Before this program goes: with it goes whatever it put up, and nobody else would put their windows back.
+  func leaves() {
+    guard id != nil else { return }
+    closes()
+    places.settles()
+  }
+  func closes() { places.hold(within: persons) { lock.withLock { (display, standIn) = (nil, nil) } } }
   /// Where it touches the displays of the person at one corner only: along an edge their pointer would go over to it.
   private static func corner(of all: Displays) -> CGPoint? {
     all.all.max { $0.bounds.maxX < $1.bounds.maxX }.map { CGPoint(x: $0.bounds.maxX, y: $0.bounds.maxY) }

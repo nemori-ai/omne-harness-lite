@@ -51,6 +51,16 @@ extension Hand {
     if [.actionUnsupported, .invalidUIElement].contains(answer) { throw Unable.stale }
     sent = true
   }
+  /// As the first thing of a step. An application that does not take itself for the one in use keeps its floating panels out
+  /// of sight, also one that is asked for now. Not where a menu is open: that goes as its window is told so again.
+  mutating func asks(_ one: AXUIElement, _ action: String) throws {
+    try go()
+    if staysAwake, !isInUse {
+      isInUse = true
+      try? gets(aim(), hears: window.hasKeyboard)
+    }
+    try ask(one, action)
+  }
   mutating func put(_ value: CFTypeRef, _ name: String, on one: AXUIElement) throws {
     try go()
     acts()
@@ -118,7 +128,7 @@ extension Hand {
     if listed.contains(kAXIncrementAction), role == kAXIncrementorRole as String || !written.boolValue {
       for _ in 0..<200 where try !there() {
         let before = try number(one) ?? to
-        try ask(one, before < to ? kAXIncrementAction : kAXDecrementAction)
+        try asks(one, before < to ? kAXIncrementAction : kAXDecrementAction)
         guard try until(300, { try number(one) != before }) else { return .sent }
         // One step over it: the value asked for is between two of its steps, and it stays at the nearer.
         guard let after = try number(one), (before < to) != (after < to), try !there() else { continue }
@@ -144,7 +154,7 @@ extension Hand {
     // From in between a press may lead to the other one first.
     for _ in 0..<(now == 1 - wanted ? 1 : 2) where now != wanted {
       let before = now
-      try ask(one, kAXPressAction)
+      try asks(one, kAXPressAction)
       guard try until(500, { try state() != before }) else { return .sent }
       now = try state() ?? before
     }
@@ -205,7 +215,7 @@ extension Hand {
       throw NoSuchChoice(has: listed.map(said))
     }
     if try opensMenu(one), action == kAXPressAction { throw Unable.opensMenu }
-    try ask(one, action)
+    try asks(one, action)
   }
 
   private func titles(_ all: [AXUIElement]) throws -> [String] {
@@ -448,6 +458,16 @@ extension Hand {
     let (aim, pid) = (try aim(), window.run.pid)
     try go()
     try reveal(step["from"] as? [String: Any] ?? [:], in: aim)
+    if staysAwake { return try carries(step, aim) }
+    // Before the person: what moves by itself takes nothing, and for the rest the system hands the keyboard over meanwhile.
+    var done: Result<Void, Error> = .success(())
+    var hand = self
+    guard try guarding(pid, { done = Result { try hand.carries(step, aim) } }) else { throw Unable.notTheKeyWindow }
+    self = hand
+    try done.get()
+  }
+  private mutating func carries(_ step: [String: Any], _ aim: Aim) throws {
+    let pid = window.run.pid
     try Turn.drag.take(pid, go) { _ in try Turn.menu.take(pid, go) { _ in
       // Until it is put down no window may come over the place.
       func isDown() {
@@ -538,11 +558,10 @@ extension Hand {
     return inOrder(onAnyLayer: true).prefix { $0.id != aim.window }.allSatisfy { !$0.frame.intersects(box) }
   }
   /// In front of all that lies over a part of it, on the screen of the agents alone: before the person nothing is moved.
-  /// There the system takes the keyboard from the person the moment that it carries something, and which part of a window
-  /// is lifted nobody can tell before: only what moves by itself is dragged.
+  /// There something is dragged only where nothing lies over the way: it would be put down on that.
   func comesUp(_ part: CGRect, of aim: Aim, orMoves at: CGPoint? = nil) throws {
     guard staysAwake else {
-      if let at, try moving.contains(text(under(at, in: aim), kAXRoleAttribute) ?? "") { return }
+      if let at, try isBare(part, of: aim) || moving.contains(text(under(at, in: aim), kAXRoleAttribute) ?? "") { return }
       throw Unable.notTheKeyWindow
     }
     if isBare(part, of: aim) { return }
