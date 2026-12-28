@@ -57,8 +57,7 @@ export function syntaxCard(archive: string | null): string {
     '   {"command":"search","params":{"text":"what was decided about it"}}',
     '2. Read around a hit: pass its `session`, and its `position` as `at`. Read on from a map line: pass its `session` and its `after` (`read` has no `limit`; with neither it starts at the beginning):',
     `   {"command":"read","params":{"session":"${archive}","after":"<after-ref>"}}`,
-    '3. Continue from a read response `next` token:',
-    `   {"command":"read","params":{"session":"${archive}","cursor":"<next-token>"}}`,
+    '3. Read on from a page that is not the last: pass the `after` it gives in the same way.',
     '4. Chronological state: when a value or plan was revised, later positions supersede earlier ones.',
     'Map and ledger labels `e<number>` are chronological markers; to read verbatim, pass the `session` and `after` reference printed in the map line.',
   ].join('\n')
