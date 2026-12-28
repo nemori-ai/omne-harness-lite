@@ -16,7 +16,7 @@ import {
   type Outcome,
   type StepNeed,
 } from './batch.ts'
-import { isCalled, meant } from './calling.ts'
+import { aimed, isCalled } from './calling.ts'
 import { difference, proofOf, type Difference, type Rested, type Sight } from './changes.ts'
 import type { SeenElement } from './eyes.ts'
 import {
@@ -286,11 +286,9 @@ export class Run {
     if (before === undefined) return { end: 'refused', why: this.unseen }
     const way = wayOf(step, spots, before.elements)
     if (typeof way === 'string') return { end: 'refused', why: way }
-    const { off } = this.tools
     const by = byOf(way, before.elements)
-    if (off.off(this.order.app, by.cell)) return { end: 'refused', why: 'no-quiet-way' }
-    if (by.control !== undefined && off.off(this.order.app, by.control))
-      return { end: 'refused', why: 'touches-person' }
+    const off = this.tools.off.refuses(this.order.app, by)
+    if (off !== undefined) return { end: 'refused', why: off }
     this.order.rested.begins(before, way.step.do === 'hover')
     this.by[number] = by
     const answer = await this.sent(number, way)
@@ -318,20 +316,10 @@ export class Run {
       if (now === 'gone') return { end: 'refused', why: 'closed' }
       if (typeof now === 'object') {
         this.sight = now
-        const does = this.order.steps[number]!.do
-        const found = spots.map(spot => (isCalled(spot) ? meant(now.elements, spot, does) : [spot]))
-        const several = found.find(those => those.length > 1) as readonly SeenElement[] | undefined
-        if (several !== undefined) {
-          this.found.set(number, several)
-          return { end: 'refused', why: 'several' }
-        }
-        if (found.every(those => those.length === 1)) {
-          return found.map(([one], at) => {
-            if (!isCalled(spots[at])) return one as HandSpot | undefined
-            this.found.set(number, [one as SeenElement])
-            return { element: (one as SeenElement).id }
-          })
-        }
+        const aim = aimed(spots, now.elements, this.order.steps[number]!.do)
+        this.found.set(number, aim.those)
+        if (aim.kind === 'several') return { end: 'refused', why: 'several' }
+        if (aim.kind === 'at') return aim.spots
       }
       if (this.tools.timers.now() >= end) return { end: 'refused', why: 'not-there' }
       await this.pause(AWAITED_EVERY_MS)

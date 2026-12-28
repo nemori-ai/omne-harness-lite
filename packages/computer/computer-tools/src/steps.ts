@@ -244,13 +244,13 @@ const READ: Readonly<Record<ActStep['do'], Read>> = {
   },
   scroll(fields) {
     const on = spotIn(fields, 'on') || null
-    const isPlace = Array.isArray(on)
-    const by = oneOf(fields, 'by', on !== null && !isPlace ? ['view', ...SCROLLS] : [...SCROLLS])
+    const isElement = on !== null && !Array.isArray(on)
+    const by = oneOf(fields, 'by', isElement ? ['view', ...SCROLLS] : [...SCROLLS])
     const held = heldIn(fields)
     if (held === undefined) return `scroll ${HELD}`
     if (fields.has('on') && on === null)
       return `scroll on is the reference of an element, or [x, y]`
-    if (by === undefined || (by === 'view' && (on === null || isPlace)))
+    if (by === undefined || (by === 'view' && !isElement))
       return `scroll by is one of ${SCROLLS.join(', ')}, or view with on`
     const pages = pagesIn(fields)
     if (pages === undefined) return `scroll pages is 1 to ${String(MOST_PAGES)}`

@@ -1,4 +1,4 @@
-import type { WayOff } from '@omne-harness/computer-contract'
+import type { StepRefusal, WayOff } from '@omne-harness/computer-contract'
 import type { DesktopAccount } from './account.ts'
 import type { AppFacts, SeenElement } from './eyes.ts'
 import type { HandStep } from './hands.ts'
@@ -93,6 +93,10 @@ export class WaysOff {
       this.rows.delete(row)
     }
     return true
+  }
+  refuses(app: Tried, { cell, control }: By): StepRefusal | undefined {
+    if (this.off(app, cell)) return 'no-quiet-way'
+    return control !== undefined && this.off(app, control) ? 'touches-person' : undefined
   }
   off(app: Tried, cell: Cell | Control): boolean {
     return isOff(this.rows, app, cell)

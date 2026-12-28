@@ -145,6 +145,18 @@ type OpenInput = Readonly<{ allowed: Allowed; window: WindowRef | null; file?: s
 type Asked = Readonly<{ run?: string; key?: string; ref?: WindowRef | undefined }>
 type Place = Readonly<{ known: Known; held: Held }>
 
+function byReference(held: Held, asked: readonly ActStep[], { steps: told, found }: Acted) {
+  const those = (at: number) => named(held, found.get(at) ?? [])
+  const steps = asked.map((step, at) => {
+    const isOne = 'on' in step && isCalled(step.on ?? undefined) && those(at).length === 1
+    return isOne ? ({ ...step, on: those(at)[0]!.ref } as ActStep) : step
+  })
+  const reports = told.map((one, at) =>
+    one.end === 'refused' && one.why === 'several' ? { ...one, among: those(at) } : one,
+  )
+  return { steps, reports }
+}
+
 /** Only where it is matters of a picture as small as this. */
 const SMALL = 64
 const given = <T>(value: T): Answer<T> => ({ kind: 'given', value })
@@ -441,16 +453,20 @@ export class Desktop {
     const by = this.keeper.keptBy({ run: held.run, window: held.key })
     const { steps, frame } = await this.seenAfter(held, input, acted, by !== undefined)
     const kept = by === undefined ? null : by === 'with-person' ? 'taken' : 'locked'
+    const change =
+      kept !== null || acted.seen === null ? null : this.change(scope, held, acted.seen)
+    const shown = kept === null ? await this.shownAfter(held, input.show) : null
     return given({
       window: held.ref,
       steps,
       stopped: kept ?? acted.stopped,
-      change: kept !== null || acted.seen === null ? null : this.change(scope, held, acted.seen),
+      change,
       frame,
-      shown: kept === null && input.show ? await this.shownAfter(held, input.show) : null,
+      shown,
     })
   }
-  private async shownAfter(held: Held, words: string): Promise<Found | null> {
+  private async shownAfter(held: Held, words: string | null = null): Promise<Found | null> {
+    if (words === null) return null
     const seen = await this.eyes.look(held.id, null)
     if (seen.kind !== 'seen') return null
     return this.matching(held.ref, { items: this.items(held, seen), seen }, words, null)
@@ -458,18 +474,12 @@ export class Desktop {
 
   private async seenAfter(
     held: Held,
-    { steps: asked, look }: ActInput,
-    { steps: told, found }: Acted,
+    input: ActInput,
+    acted: Acted,
     isKept: boolean,
   ): Promise<Pick<ActReport, 'steps' | 'frame'>> {
-    const those = (at: number) => named(held, found.get(at) ?? [])
-    const steps = asked.map((step, at) => {
-      const isOne = 'on' in step && isCalled(step.on ?? undefined) && those(at).length === 1
-      return isOne ? ({ ...step, on: those(at)[0]!.ref } as ActStep) : step
-    })
-    const reports = told.map((one, at) =>
-      one.end === 'refused' && one.why === 'several' ? { ...one, among: those(at) } : one,
-    )
+    const { look } = input
+    const { steps, reports } = byReference(held, input.steps, acted)
     const barred = barredIn(steps, reports)
     held.isBarred = isBarredAfter(held.isBarred, cameOf(steps, reports))
     const box = isKept ? undefined : await this.boxOf(held, barred?.on ?? null)

@@ -38,3 +38,21 @@ export function meant(
   const does = near.filter(one => !TELLS.has(one.role))
   return does.length > 0 ? does : near
 }
+
+type Aimed = Readonly<{ those: readonly SeenElement[] }> &
+  (Readonly<{ kind: 'none' | 'several' }> | Readonly<{ kind: 'at'; spots: readonly HandSpot[] }>)
+
+/** Where a step goes, once each that goes by its words is one element; `those`: what the words meant. */
+export function aimed(
+  spots: readonly (HandSpot | Called | undefined)[],
+  elements: readonly SeenElement[],
+  step: ActStep['do'],
+): Aimed {
+  const found = spots.map(spot => (isCalled(spot) ? meant(elements, spot, step) : null))
+  const several = found.find(those => those !== null && those.length > 1)
+  if (several != null) return { kind: 'several', those: several }
+  if (found.some(those => those?.length === 0)) return { kind: 'none', those: [] }
+  const byId = (spot: HandSpot | Called | undefined, at: number) =>
+    isCalled(spot) ? { element: found[at]![0]!.id } : spot!
+  return { kind: 'at', those: found.flatMap(those => those ?? []), spots: spots.map(byId) }
+}
