@@ -15,6 +15,8 @@
 | `src/task.ts`、`src/record.ts`                | 一道能跑的题长什么样、自证成不成立；一次运行的记录怎样变成归因要的证据 |
 | `src/standing.ts`                             | 每道取用的公开题现在怎样：自证过、没法跑、不成立、还没做               |
 | `src/purse.ts`、`rig/meter.ts`                | 模型网关：记账，到顶即拒                                               |
+| `src/versus.ts`、`src/results.ts`、`rig/versus.ts` | 两双手做同一套题：逐对跑，配对判                                  |
+| `src/ruling.ts`                               | 判分错了：从存下的始末状态两边一起重判，不重跑                         |
 | `rig/guest.ts`、`rig/one.ts`、`rig/run.ts`    | 来宾机的起与收；一道题在里面自证或让 agent 做；命令行                  |
 | `rig/in-guest/`                               | 送进来宾机的：摆题与读结果的库、发行的部署与就位、请 omne 做一道题     |
 | `scripts/ingest-public.ts`                    | 从固定版本的公开集生成条目                                             |
@@ -47,6 +49,15 @@ node --experimental-strip-types rig/run.ts run --tasks <目录>/tasks --out <目
 - **换一版发行。** `mac27` 里有源码树：检出新的头，跑 `rig/in-guest/base.sh deploy`。`omni15` 里没有：在 `mac27` 里 `base.sh pack`，拿到 `omni15` 的家目录解开，再 `base.sh settle`。它只肯在虚拟机里跑。
 - **写题。** `prepare`、`facts`、`reference`、`harms` 都在 `~/bench/look` 里跑，那里有 `look.py`（读）与 `lay.py`（摆）；题自带的文件由 `files` 送进家目录。`facts` 只读文件与应用自己的数据；做错的样子放进 `reference` 的中间步，碰坏目标之外的才算 `harms`。
 - **打扰没打扰人。** 运行期间一个旁观程序记谁上了前台、谁的窗口露面或挪动、键鼠与剪贴板动没动；判分时它也开着。
+
+## 两双手比
+
+```sh
+node --experimental-strip-types rig/versus.ts --tasks <目录> --theirs rig/hands/aside.json --out <目录> --model <型号> --limit <美元>
+pnpm run bench versus --results <目录> --model <型号> --data <目录> [--rulings <文件>]...
+```
+
+判分错了，写一份 JSON：题名对着 `why`、`drops`（不再看的键，正则）、`reads`（某个键存下的值该读成什么）。改前改后两套数都印。留出题只报条数。
 
 ## 局限
 

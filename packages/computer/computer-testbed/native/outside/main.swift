@@ -61,7 +61,7 @@ private struct Shown: Encodable {
   var places: Set<String> = []
 }
 private struct Said: Encodable {
-  let isBack: Bool, seconds: Double, shown: [Shown], home: String, went: [String], msInFront: [String: Double], theirWindows: Int, windowsMoved: Int, displaysMoved: [String]
+  let isBack: Bool, seconds: Double, shown: [Shown], home: String, went: [String], msInFront: [String: Double], theirWindows: Int, windowsMoved: Int, moves: [String], displaysMoved: [String]
   /// How often the clipboard of the person was written to.
   let copies: Int
 }
@@ -129,6 +129,8 @@ private func theirs() -> [UInt32: CGRect] {
 }
 private let was = theirs()
 private let copiedAtFirst = NSPasteboard.general.changeCount
+/// Which of their windows went where, and when.
+private var (moves, at) = ([String](), was)
 private var (shown, runs, front, displaysMoved, last) = ([pid_t: Shown](), [pid_t: Double](), [String: Double](), [String](), uptime())
 
 private func ends(isBack: Bool) -> Never {
@@ -136,7 +138,7 @@ private func ends(isBack: Bool) -> Never {
   let now = theirs()
   let said = Said(
     isBack: isBack, seconds: uptime() - began, shown: shown.values.sorted { $0.ms > $1.ms }, home: home.flatMap(NSRunningApplication.init).map(programName) ?? "?", went: frontLock.withLock { went }, msInFront: frontLock.withLock { front },
-    theirWindows: was.count, windowsMoved: was.filter { now[$0.key] != nil && now[$0.key] != $0.value }.count, displaysMoved: displaysMoved, copies: NSPasteboard.general.changeCount - copiedAtFirst)
+    theirWindows: was.count, windowsMoved: was.filter { now[$0.key] != nil && now[$0.key] != $0.value }.count, moves: moves, displaysMoved: displaysMoved, copies: NSPasteboard.general.changeCount - copiedAtFirst)
   print(String(decoding: try! JSONEncoder().encode(said), as: UTF8.self))
   exit(isBack ? 3 : 0)
 }
@@ -155,6 +157,12 @@ private func looks() {
   let all = windows()
   // The displays changed while the windows were told of: where these are says nothing then.
   if theirDisplays() != displays { return }
+  for one in all {
+    guard let before = at[one.id], before != one.frame else { continue }
+    at[one.id] = one.frame
+    let name = NSRunningApplication(processIdentifier: one.pid).map(programName) ?? "?"
+    if moves.count < 200 { moves.append("\(name) \(one.id): \(before) to \(one.frame), \(Int((now - began) * 1_000)) ms in") }
+  }
   for one in all where one.layer != dragging {
     defer { if one.isOpaque, one.layer == 0 { over.append(one.frame) } }
     guard !old.contains(one.pid), case let parts = parts(of: one, desktops, on: displays), !parts.isEmpty, let app = NSRunningApplication(processIdentifier: one.pid) else { continue }
