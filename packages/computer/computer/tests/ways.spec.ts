@@ -174,7 +174,11 @@ async function opened(account?: ReturnType<typeof scriptedActing>['account']) {
       {
         id: '7',
         title: 'Plan',
-        elements: [seen('a', 'pop up button', 'Size', 'A4'), seen('b', 'button', 'Go')],
+        elements: [
+          seen('a', 'pop up button', 'Size', 'A4'),
+          seen('b', 'button', 'Go'),
+          seen('c', 'button', 'Stay'),
+        ],
       },
     ],
   }
@@ -330,21 +334,28 @@ describe('a way that touched what the person has', () => {
     expect(await act(pick(window))).toMatchObject({ steps: [{ end: 'done' }], stopped: 'seat' })
   })
 
-  it('ends the batch and stays, where what the person copied was written over: that says nothing of how it was pressed', async () => {
-    const { hands, account, window, act } = await opened()
-    hands.next = () => {
-      hands.touch('clipboard')
-      return { kind: 'sent', kept: true }
-    }
-    expect(await act(pick(window), go(window))).toMatchObject({
-      steps: [{ end: 'done' }, { end: 'not-done' }],
-      stopped: 'seat',
-    })
-    hands.next = () => ({ kind: 'sent', kept: true })
-    expect((await act(pick(window))).steps).toMatchObject([{ end: 'done' }])
-    await settled()
-    expect(account.ways).toEqual({})
-  })
+  it.each(['clipboard', 'opened'])(
+    'turns off that one control and not the way, where it is the control that did it: %s',
+    async what => {
+      const { hands, account, window, act } = await opened()
+      hands.next = () => {
+        hands.touch(what)
+        return { kind: 'sent', kept: true }
+      }
+      expect(await act(go(window), pick(window))).toMatchObject({
+        steps: [{ end: 'done' }, { end: 'not-done' }],
+        stopped: 'seat',
+      })
+      hands.next = () => ({ kind: 'sent', kept: true })
+      expect((await act(go(window))).steps).toMatchObject([
+        { end: 'refused', why: 'touches-person' },
+      ])
+      expect((await act({ ...click(), on: `${window}:c` })).steps).toMatchObject([{ end: 'done' }])
+      await settled()
+      expect(Object.values(account.ways)).toEqual([what])
+      expect(Object.keys(account.ways)[0]).toMatch(/^\["native click · button · /u)
+    },
+  )
 
   it('stays off with the next holder, for this version of the application on this system', () => {
     const cell = 'native pick'

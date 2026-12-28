@@ -55,7 +55,7 @@ it('keeps a way open that was opened again while the disk did not take that it w
     },
   }
   const off = new WaysOff(account as DesktopAccount, timers)
-  off.touched({ key: 'app', version: '1', system: '27' }, 'native type', 'front')
+  off.touched({ key: 'app', version: '1', system: '27' }, { cell: 'native type' }, 'front')
   await settled()
   takes = true
   expect(await off.reopen('native type', null)).toBe(true)

@@ -78,3 +78,8 @@ it.each([
 ])('calls %s by words a person has', (way, words) => {
   expect(wordsOf({ way })).toBe(words)
 })
+
+it('says which control it is, where only that one is off', async () => {
+  shown([{ ...PICK, way: 'native click · button · New Note' }], async () => ({}))
+  await waitFor(() => expect(text()).toContain('在普通界面里点按：button › New Note'))
+})

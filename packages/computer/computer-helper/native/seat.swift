@@ -121,6 +121,8 @@ final class SeatWatch: @unchecked Sendable {
     var cause: Cause?
     var next: Cause?
     var told: Cause?
+    /// Its windows as that step sent something: one that came since is what the step was for, and not how it was done.
+    var had: Set<CGWindowID> = []
     var until: Double?
     var sentAt = -Double.infinity
     var stay = Stay()
@@ -219,6 +221,7 @@ final class SeatWatch: @unchecked Sendable {
     onAct()
     lock.withLock {
       all[target]?.sentAt = uptime()
+      all[target]?.had = Set(all[target]?.order.lazy.filter { $0.pid == target }.map(\.id) ?? [])
       guard let next = all[target]?.next else { return }
       all[target]?.cause = next
       all[target]?.next = nil
@@ -415,7 +418,9 @@ final class SeatWatch: @unchecked Sendable {
     }
     if front == target || hasKeyboard { taken.isAway = true } else { taken.isUnder = true }
     if front == target || hasKeyboard, all[target]?.stay.isTouch(now, before: looked, isGuarded: safe.contains(target)) == false { return }
-    taken.said += touched(target, front == target ? "front" : hasKeyboard ? "keyboard" : "order", now)
+    let old = order.filter { $0.pid != target || one.had.contains($0.id) }
+    let under = covers(target, from: one.order, to: old) ? "order" : "opened"
+    taken.said += touched(target, front == target ? "front" : hasKeyboard ? "keyboard" : under, now)
   }
   private func latest(_ now: Double) -> pid_t? {
     all.filter { now - $1.sentAt < 1.5 }.max { $0.value.sentAt < $1.value.sentAt }?.key

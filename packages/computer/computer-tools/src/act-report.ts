@@ -38,7 +38,7 @@ const REFUSED: Readonly<Record<StepRefusal, string>> = {
   'no-quiet-way':
     'this one way was not open here without touching what the person has, so nothing was done',
   'touches-person':
-    'it would hide, end or cover what the person has, or write over what they copied; read gives you any text, and nothing here needs the clipboard',
+    'it would hide, end or cover what the person has, or write over what they copied; read gives you any text, and nothing here needs the clipboard. A control that did so before is not used again, by its place no more than by its reference',
   'person-using': 'the person is in this application now; do something else and come back',
   closed: 'the window is gone',
   'not-answering': 'the application does not answer now; wait a little, then look',
@@ -66,7 +66,7 @@ const STOPPED: Readonly<Record<Exclude<Stopped, 'refused'>, string>> = {
   cancelled: 'it was cancelled',
   overdue: 'it took too long; look, then go on from there',
   closed: 'the window was let go of',
-  seat: 'this took something the person had: the front, the keyboard, the place of their window, or what they had copied. All but the last was given back, and a way that took one of those is not used in this application any more. Look, then take another step for it',
+  seat: 'this took something the person had: the front, the keyboard, the place of their window, or what they had copied. All but the last was given back. What took it is not used in this application any more: the way, or that one control where a new window of its own or a copy came of it. Look, then take another step for it',
   helper: 'the program that does the steps went and came back; look, then go on from there',
 }
 

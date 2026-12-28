@@ -88,7 +88,8 @@ export class Launching {
       const batch = acting.named(call)
       const handed = await eyes.openFile(app.key, file, batch, policy.startWaitMs)
       if (typeof handed === 'string') return refused(NOT_STARTED[handed])
-      if (ran.launch === null && handed.cameForward) off.touched(app, 'native file', 'front')
+      if (ran.launch === null && handed.cameForward)
+        off.touched(app, { cell: 'native file' }, 'front')
       const old = typeof before === 'string' ? [] : before.map(({ id }) => id)
       const window = await this.shown(handed.run, file.path, new Set(old), call)
       return { ...handed, window }

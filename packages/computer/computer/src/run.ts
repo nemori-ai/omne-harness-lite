@@ -27,7 +27,7 @@ import {
   type HandSpot,
   type StepPlace,
 } from './hands.ts'
-import { cellOf, type Cell, type Tried, type WaysOff } from './seat.ts'
+import { byOf, type By, type Tried, type WaysOff } from './seat.ts'
 import type { Timers } from './timers.ts'
 import { says, Stillness, type Glance, type WaitStep } from './waiting.ts'
 import { wayOf, type Way } from './ways.ts'
@@ -156,7 +156,7 @@ export class Run {
   private readonly tools: Tools
   private state
   private readonly reports: StepReport[] = []
-  private readonly cells: Cell[] = []
+  private readonly by: By[] = []
   private halting: Promise<void> | undefined
   private onCut: () => void = () => {}
   private sight: Sight | undefined
@@ -193,9 +193,8 @@ export class Run {
     return this.lost || kept ? 'unread' : this.order.look()
   }
   touched(number: number, what: string): void {
-    const cell = this.cells[number]
-    if (cell !== undefined && what !== 'clipboard')
-      this.tools.off.touched(this.order.app, cell, what)
+    const by = this.by[number]
+    if (by !== undefined) this.tools.off.touched(this.order.app, by, what)
     this.cut('seat')
   }
   private apply(event: BatchEvent) {
@@ -289,10 +288,13 @@ export class Run {
     if (before === undefined) return { end: 'refused', why: this.unseen }
     const way = wayOf(step, spots, before.elements)
     if (typeof way === 'string') return { end: 'refused', why: way }
-    const cell = cellOf(way, before.elements)
-    if (this.tools.off.off(this.order.app, cell)) return { end: 'refused', why: 'no-quiet-way' }
+    const { off } = this.tools
+    const by = byOf(way, before.elements)
+    if (off.off(this.order.app, by.cell)) return { end: 'refused', why: 'no-quiet-way' }
+    if (by.control !== undefined && off.off(this.order.app, by.control))
+      return { end: 'refused', why: 'touches-person' }
     this.order.rested.begins(before, way.step.do === 'hover')
-    this.cells[number] = cell
+    this.by[number] = by
     const answer = await this.sent(number, way)
     this.place = 'at' in answer ? answer.at : undefined
     this.mark(number, 'going')

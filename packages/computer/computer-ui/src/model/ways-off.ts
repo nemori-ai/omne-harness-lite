@@ -25,8 +25,11 @@ const DOES: Readonly<Record<string, string>> = {
 
 /** A way as the person would say it; one this page does not know by the name it has. */
 export function wordsOf({ way }: Pick<ComputerWayOff, 'way'>): string {
-  const [where = '', does = ''] = way.split(' ')
+  const [cell = '', ...control] = way.split(' · ')
+  const [where = '', does = ''] = cell.split(' ')
   const words = DOES[does]
   if (words === undefined) return way
-  return does === 'file' ? words : `${WHERE[where] ?? '在界面里'}${words}`
+  if (does === 'file') return words
+  const all = `${WHERE[where] ?? '在界面里'}${words}`
+  return control.length === 0 ? all : `${all}：${control.join(' › ')}`
 }
