@@ -68,6 +68,7 @@ func covers(_ target: pid_t, from was: [Shown], to now: [Shown]) -> Bool {
   let before = hides(was.filter { $0.pid == target || there.contains($0.id) })
   return hides(now).contains { id, area in area > before[id, default: 0] + 1 }
 }
+private func ids(of target: pid_t, in order: [Shown]) -> Set<CGWindowID> { Set(order.lazy.filter { $0.pid == target }.map(\.id)) }
 /// Whether nothing of a window is left under those above it.
 func isCovered(_ one: Shown, by above: ArraySlice<Shown>) -> Bool {
   above.reduce([one.frame]) { rest, over in rest.flatMap { without(over.frame, $0) } }.isEmpty
@@ -216,7 +217,7 @@ final class SeatWatch: @unchecked Sendable {
       all[target]?.until = nil
       return all[target] != nil
     }
-    if !known { sees { all[target] = Watched(hadKeyboard: $1 == target, order: $0, cause: cause) } }
+    if !known { sees { all[target] = Watched(hadKeyboard: $1 == target, order: $0, cause: cause, had: ids(of: target, in: $0)) } }
   }
   /// The step under way there is about to send something.
   func acts(on target: pid_t) {
@@ -224,8 +225,9 @@ final class SeatWatch: @unchecked Sendable {
     lock.withLock {
       guard let one = all[target] else { return }
       all[target]?.sentAt = uptime()
-      all[target]?.had = Set(one.order.lazy.filter { $0.pid == target }.map(\.id))
       guard let next = one.next else { return }
+      // At the first of it alone: what a press asked for may be there before the press is over.
+      all[target]?.had = ids(of: target, in: one.order)
       all[target]?.cause = next
       all[target]?.next = nil
     }
@@ -421,8 +423,8 @@ final class SeatWatch: @unchecked Sendable {
     }
     if front == target || hasKeyboard { taken.isAway = true } else { taken.isUnder = true }
     if front == target || hasKeyboard, all[target]?.stay.isTouch(now, before: looked, isGuarded: safe.contains(target)) == false { return }
-    let old = order.filter { $0.pid != target || one.had.contains($0.id) }
-    let under = covers(target, from: one.order, to: old) ? "order" : "opened"
+    // What hangs on a window brings that one up with it, and is the doing of the control that asked for it.
+    let under = order.contains { $0.pid == target && !one.had.contains($0.id) } ? "opened" : "order"
     taken.said += touched(target, front == target ? "front" : hasKeyboard ? "keyboard" : under, now)
   }
   private func latest(_ now: Double) -> pid_t? {
