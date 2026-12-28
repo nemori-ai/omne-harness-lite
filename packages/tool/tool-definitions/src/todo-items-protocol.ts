@@ -8,8 +8,9 @@ import type { TodoAuthorCursor } from './todo-items-port.ts'
 export const todoAdoption = describedAdoption({
   owner: '@omne-harness/tool-definitions',
   name: 'todo-items-protocol',
-  revision: '1',
-  changes: 'Bound Session Todo commands with exact parameters and complete JSON results.',
+  revision: '2',
+  changes:
+    'Bound Session Todo commands with exact parameters and JSON results; a page goes on from a revision and an item, and the call knows whose list it is.',
 })
 export const todoCommandNames = ['help', 'add', 'remove', 'mark_complete', 'list'] as const
 export type TodoCommandName = (typeof todoCommandNames)[number]
@@ -23,8 +24,8 @@ const text = { type: 'string', minLength: 1 }
 const cursor = {
   type: 'object',
   additionalProperties: false,
-  required: ['tenant', 'session', 'revision', 'after'],
-  properties: { tenant: text, session: text, revision: text, after: text },
+  required: ['revision', 'after'],
+  properties: { revision: text, after: text },
 }
 const definitions = {
   help: {

@@ -8,6 +8,7 @@ import {
   estimateTokens,
   flattenText,
   isAnchorTerm,
+  isMachineNumber,
   normalizeTerm,
   upperCount,
 } from './folded-text.ts'
@@ -36,23 +37,23 @@ function callScanText(call: FoldCall): string {
   return `${call.name} ${args.slice(0, 1200)} ${args.slice(middle - 600, middle + 600)} ${args.slice(-1000)}`
 }
 
-function scanTextOf(entry: FoldEntry): string {
-  let scan = ''
-  if (entry.role === 'user') scan = entry.text.slice(0, 8000)
-  else if (entry.role === 'assistant')
-    scan =
-      entry.text.slice(0, 3500) + (entry.text.length > 3500 ? ` ${entry.text.slice(-1500)}` : '')
-  else
-    scan =
-      entry.text.slice(0, 1600) + (entry.text.length > 1600 ? ` ${entry.text.slice(-800)}` : '')
-  if (entry.calls.length === 0) return scan
-  return `${scan} ${entry.calls.map(callScanText).join(' ')}`
+function textScanOf({ role, text }: FoldEntry): string {
+  if (role === 'user') return text.slice(0, 8000)
+  if (role === 'assistant')
+    return text.slice(0, 3500) + (text.length > 3500 ? ` ${text.slice(-1500)}` : '')
+  return text.slice(0, 1600) + (text.length > 1600 ? ` ${text.slice(-800)}` : '')
 }
 
-function addWordTerms(tf: Map<string, TermEntry>, scan: string, weight: number): void {
+/** A number a machine made up is a word only where it was spoken of: in an answer or a call it says nothing of the content. */
+function addWordTerms(
+  tf: Map<string, TermEntry>,
+  scan: string,
+  weight: number,
+  isSpoken: boolean,
+): void {
   for (const raw of matches(WORD_RE, scan)) {
     const word = normalizeTerm(raw)
-    if (!isAnchorTerm(word)) continue
+    if (!isAnchorTerm(word) || (!isSpoken && isMachineNumber(word))) continue
     const lower = word.toLowerCase()
     const existing = tf.get(lower)
     if (existing === undefined) {
@@ -95,8 +96,11 @@ export function entryTerms(entry: FoldEntry): ReadonlyMap<string, TermEntry> {
   if (known !== undefined) return known
   const tf = new Map<string, TermEntry>()
   const weight = roleTermWeight(entry.role)
-  const scan = scanTextOf(entry)
-  addWordTerms(tf, scan, weight)
+  const text = textScanOf(entry)
+  const calls = entry.calls.map(callScanText).join(' ')
+  const scan = entry.calls.length === 0 ? text : `${text} ${calls}`
+  addWordTerms(tf, text, weight, entry.role !== 'tool')
+  addWordTerms(tf, calls, weight, false)
   addUnicodeTerms(tf, scan, weight)
   if (hasCjkRole(entry.role)) addCjkTerms(tf, scan, weight)
   termsOfEntries.set(entry, tf)

@@ -34,7 +34,7 @@ import { publishFile } from './files-publish.ts'
 import { pathSaid, placedFiles, placePath, workingDirectoryOf } from './files-paths.ts'
 import { parseConstruction, type Arguments, type Field } from './protocol.ts'
 import type { Answer } from './program-side.ts'
-import { confirmation, identityText, leftoverNote, utf8Length, writeEffectOf } from './text.ts'
+import { confirmation, versionText, leftoverNote, utf8Length, writeEffectOf } from './text.ts'
 
 /** Derived from the product limits of media by the assembly, never an operator value of its own. */
 const publishMaximumField = limitField(
@@ -123,10 +123,10 @@ export const filesToolModule: ToolImplementationModule<
   executor: describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'Files',
-    revision: '13',
+    revision: '14',
     returns: 'Published raw value, model body and system offloading policy.',
     changes:
-      'List and find go on after a name or a place instead of an offset, tell what they skipped and why, and find takes a glob for names, a text or an RE2 expression for lines, and gives the line of each match. Edit and patch replace a file only while it holds what was read. They answer set_aside when another program wrote to it meanwhile and that was put aside, and leftover when a copy left by an earlier change that was stopped midway was, and unguarded where the disk cannot check that at the very moment of the write. A write in mode replace, and save, replace a file only when what is in it was seen before, or was empty; edit and patch are made on top of what changed since and say so, or answer what stands there now. A change another program gets in the way of is judged and tried anew.',
+      'List and find go on after a name or a place instead of an offset, tell what they skipped and why, and find takes a glob for names, a text or an RE2 expression for lines, and gives the line of each match. Edit and patch replace a file only while it holds what was read. They answer set_aside when another program wrote to it meanwhile and that was put aside, and leftover when a copy left by an earlier change that was stopped midway was, and unguarded where the disk cannot check that at the very moment of the write. A write in mode replace, and save, replace a file only when what is in it was seen before, or was empty; edit and patch are made on top of what changed since and say so, or answer what stands there now. A change another program gets in the way of is judged and tried anew. A receipt gives the version of a file and no other number of it, nor one of the request.',
     commands: filesCommands,
   }),
   createAuthor: createFilesAuthor,
@@ -243,7 +243,7 @@ async function readPage(
     result,
     ask,
     value =>
-      `${header} ${identityText(value)}\noffset_bytes=${offset} next_offset_bytes=${next} eof=${eof}\n${content}${eof ? '' : `\n[incomplete: eof=false; pass offset_bytes=${next} to continue]`}`,
+      `${header} ${versionText(value)}\noffset_bytes=${offset} next_offset_bytes=${next} eof=${eof}\n${content}${eof ? '' : `\n[incomplete: eof=false; pass offset_bytes=${next} to continue]`}`,
     () => ({ text: content, offset_bytes: offset, next_offset_bytes: next, eof, version }),
   )
 }
@@ -295,7 +295,7 @@ async function executeFiles(
       await files.write({ path, bytes, mode }),
       ask(mode),
       value =>
-        `${header} ${identityText(value)} write_effect=${writeEffectOf(value)}${leftoverNote(value.leftover)}`,
+        `${header} ${versionText(value)} write_effect=${writeEffectOf(value)}${leftoverNote(value.leftover)}`,
       value => ({ version: value.version, effect: writeEffectOf(value), ...more }),
     )
   }
@@ -345,7 +345,7 @@ async function executeFiles(
       answered(
         await files.mkdir({ path, parents: args.flag('parents') }),
         ask('make'),
-        value => `${header} ${identityText(value)}`,
+        value => `${header} ${versionText(value)}`,
         identified,
       ),
     delete: async () => {
@@ -367,8 +367,7 @@ async function executeFiles(
     return answered(
       await files[operation]({ path, target: { path: target }, replace, ...expected }),
       ask(operation, { target, allowed: replace }),
-      value =>
-        `${header} ${pathSaid('target', target, directory)} source=${JSON.stringify(value.source)} ${identityText(value.target)}`,
+      value => `${header} ${pathSaid('target', target, directory)} ${versionText(value.target)}`,
       value => identified(value.target),
     )
   }
@@ -397,12 +396,12 @@ async function fileInfo(
     modified_ms: value.modifiedMs,
     version: value.version,
   }
-  const header = `${pathHeader} ${identityText(value)}\ntype=${value.type} size_bytes=${value.sizeBytes} modified_ms=${value.modifiedMs}`
+  const header = `${pathHeader} ${versionText(value)}\ntype=${value.type} size_bytes=${value.sizeBytes} modified_ms=${value.modifiedMs}`
   if (value.type !== 'file') return { text: `done\n${header}\nbinary=not-sampled`, data }
   const sample = await look({ path, offsetBytes: 0, limitBytes: Math.min(4096, maximum) })
   const sampled =
     sample.kind === 'done'
-      ? confirmation(sample, observed => sampleText(observed, value))
+      ? sampleText(sample.value, value)
       : 'binary=not-sampled the content could not be read'
   return { text: `done stat\n${header}\n${sampled}`, data }
 }

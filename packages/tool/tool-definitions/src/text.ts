@@ -112,9 +112,9 @@ export class TextWindow {
     return truncateText(this.head, this.tail, this.total, maximum)
   }
 }
-export function identityText(value: FileIdentity): string {
-  return `version=${JSON.stringify(value.version)} object=${JSON.stringify(value.object)} handle=${JSON.stringify(value.handle)}`
-}
+/** Of what tells a file apart, the version is all a call can be given back: a receipt says no other. */
+export const versionText = ({ version }: Pick<FileIdentity, 'version'>): string =>
+  `version=${JSON.stringify(version)}`
 export const setAsideNote = (id: string, file: string) =>
   `\nset_aside=${JSON.stringify(id)} another program wrote to ${file} during the change; what it wrote is not in the file but was set aside. Tell the person, and read the file again before the next change.`
 export const caughtAsideNote = (id: string) =>
@@ -137,7 +137,7 @@ export type Undone =
   | FileUnsettled
 
 export function confirmation<T>(result: Done<T>, render: (value: T) => string): string {
-  return `done request=${JSON.stringify(result.requestId)}\n${render(result.value)}`
+  return `done\n${render(result.value)}`
 }
 function lines(text: string, marker: string): string {
   if (text.length === 0) return ''

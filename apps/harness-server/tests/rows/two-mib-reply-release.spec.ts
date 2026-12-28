@@ -315,7 +315,7 @@ describe('a reply above 2 MiB on the release tree', () => {
             const reply = Buffer.byteLength(writeCallsStream(writes))
             expect(reply).toBeGreaterThan(REPLY_BYTES)
             const next = requests.find(
-              asked => asked.mentions('call_report_2') && asked.mentions('done request='),
+              asked => asked.mentions('call_report_2') && asked.mentions('done\npath='),
             )?.transcript
             expect(Buffer.byteLength(next ?? '')).toBeGreaterThan(REPLY_BYTES)
             for (const { text } of writes) expect(next).toContain(text.split('\n').at(-2))
@@ -323,7 +323,7 @@ describe('a reply above 2 MiB on the release tree', () => {
             const answered = log
               .filter(entry => entry.kind === 'message.tool')
               .flatMap(entry =>
-                [...entry.text.matchAll(/"text":"(\w+) request=/gu)].map(found => found[1]),
+                [...entry.text.matchAll(/"text":"(\w+)\\npath=/gu)].map(found => found[1]),
               )
             expect(answered).toEqual(writes.map(() => 'done'))
             for (const { path, text } of writes)

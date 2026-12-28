@@ -180,7 +180,12 @@ const receipt = {
   },
   item: { id: 'todo-1', text: '  中文原文\n', status: 'completed', createdAt: '2', changedAt: '4' },
 } as const
-const cursor = { tenant: 'tenant-a', session: 'session-a', revision: '4', after: 'todo-1' }
+/** What an answer says of a change made before. */
+const answered = {
+  item: { id: 'todo-1', text: '  中文原文\n', status: 'completed' },
+  recovered: true,
+}
+const cursor = { revision: '4', after: 'todo-1' }
 function replying(reply: TodoAuthorReply): BoundTodoItems {
   return {
     add: vi.fn(async () => reply),
@@ -255,26 +260,32 @@ it('rejects extra identity parameters and malformed calls before business execut
     operation.parameters.parse({ original: '{"text":', effective: '{"text":', complete: false }),
   ).toMatchObject({ failure: { kind: 'incomplete' } })
 })
-it('routes exact business arguments and preserves complete recovered receipts and cursor pages', async () => {
+it('routes exact business arguments and tells each item by its id, text and status, with the cursor of the next page', async () => {
   const test = fixture()
   const todos = replying({ ok: receipt })
   for (const text of ['  中文原文\n', 'x'.repeat(4096), '中'.repeat(1365) + 'x']) {
-    expect(JSON.parse(await test.run('add', { text }, todos))).toEqual({ ok: receipt })
+    expect(JSON.parse(await test.run('add', { text }, todos))).toEqual({ ok: answered })
     expect(todos.add).toHaveBeenLastCalledWith({ text })
   }
   expect(JSON.parse(await test.run('mark_complete', { item: 'todo-1' }, todos))).toEqual({
-    ok: receipt,
+    ok: answered,
   })
   expect(todos.markComplete).toHaveBeenCalledWith({ item: 'todo-1' })
   const removed = { ...receipt, item: { ...receipt.item, status: 'removed' as const } }
   const deleting = replying({ ok: removed })
   expect(JSON.parse(await test.run('remove', { item: 'todo-1' }, deleting))).toEqual({
-    ok: removed,
+    ok: { ...answered, item: { ...answered.item, status: 'removed' } },
+  })
+  const fresh = replying({ ok: { ...receipt, receipt: { ...receipt.receipt, recovered: false } } })
+  expect(JSON.parse(await test.run('add', { text: 'x' }, fresh))).toEqual({
+    ok: { item: answered.item },
   })
   expect(deleting.remove).toHaveBeenCalledWith({ item: 'todo-1' })
   const page = { revision: '4', items: [receipt.item], next: cursor }
   const listing = replying({ ok: page })
-  expect(JSON.parse(await test.run('list', {}, listing))).toEqual({ ok: page })
+  expect(JSON.parse(await test.run('list', {}, listing))).toEqual({
+    ok: { items: [answered.item], next: cursor },
+  })
   expect(listing.list).toHaveBeenLastCalledWith({ after: null, limit: 50 })
   await test.run('list', { after: cursor, limit: 100 }, listing)
   expect(listing.list).toHaveBeenLastCalledWith({ after: cursor, limit: 100 })
@@ -282,7 +293,7 @@ it('routes exact business arguments and preserves complete recovered receipts an
   expect(listing.list).toHaveBeenLastCalledWith({ after: null, limit: 1 })
   const left = [{ session: 'ses_before', count: 3 }]
   expect(JSON.parse(await test.run('list', {}, replying({ ok: { ...page, left } })))).toEqual({
-    ok: { ...page, left },
+    ok: { items: [answered.item], next: cursor, left },
   })
 })
 const FROZEN =
@@ -360,7 +371,8 @@ it('gives a full page of 100 items in many bytes, and asks for fewer when a page
     next: cursor,
   }
   const large = await test.run('list', { limit: 100 }, replying({ ok: page }))
-  expect(JSON.parse(large)).toEqual({ ok: page })
+  const items = page.items.map(({ id, text, status }) => ({ id, text, status }))
+  expect(JSON.parse(large)).toEqual({ ok: { items, next: cursor } })
   expect(new TextEncoder().encode(large).byteLength).toBeLessThanOrEqual(1048576)
   expect(await fixture(256).run('list', { limit: 100 }, replying({ ok: page }))).toBe(FEWER)
   expect(await fixture(256).run('add', { text: 'w' }, replying({ ok: receipt }))).toBe(

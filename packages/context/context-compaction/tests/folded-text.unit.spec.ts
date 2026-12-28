@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { plainJson } from '../src/folded-entries.ts'
-import { estimateTokens, isAnchorTerm, upperCount } from '../src/folded-text.ts'
+import { estimateTokens, isAnchorTerm, isMachineNumber, upperCount } from '../src/folded-text.ts'
 
 describe('which words of a history the map keeps as anchors', () => {
   it('keeps a capitalised name, a path and a word with a digit', () => {
@@ -23,6 +23,15 @@ describe('which words of a history the map keeps as anchors', () => {
     expect(isAnchorTerm('aB3cD4eF5gH6iJ7kL8mN9oP')).toBe(false)
     expect(isAnchorTerm('aB3cD4eF5gH6iJ7kL8mN9o.ts')).toBe(true)
     expect(isAnchorTerm('ABCDEFGHIJKLMNOPQRSTUVWX1')).toBe(true)
+  })
+
+  it('knows a number a machine made up from a date, a time, a port, a line and a short code', () => {
+    const uuid = 'a82d7b58-4a17-4a81-9d30-43da93325562'
+    for (const made of [uuid, uuid.toUpperCase(), uuid.replaceAll('-', ''), '66305:1297791'])
+      expect(isMachineNumber(made), made).toBe(true)
+    expect(isMachineNumber('1798212928198:30318')).toBe(true)
+    for (const word of ['2026-12-28', '12:30:45', '8080:80', 'a.ts:12045', '68b50c46', '1297791'])
+      expect(isMachineNumber(word), word).toBe(false)
   })
 
   it('counts the upper-case letters of any script and nothing else', () => {

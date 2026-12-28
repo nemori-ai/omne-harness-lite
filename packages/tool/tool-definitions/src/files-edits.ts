@@ -411,6 +411,5 @@ export function editFiles(
   return batch ? editBatch(reach, placed, seen) : editOne(reach, placed, seen)
 }
 
-function batchConfirmation({ requestId, value }: Done<FileBatchOutcome>): string {
-  return `done request=${JSON.stringify(requestId)}\ndone batch=${JSON.stringify(value.batch)}\nconfirmed published=${JSON.stringify(value.published)}`
-}
+const batchConfirmation = (result: Done<FileBatchOutcome>): string =>
+  confirmation(result, ({ published }) => `confirmed published=${JSON.stringify(published)}`)

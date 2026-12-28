@@ -168,6 +168,27 @@ describe('TodoItems production Session binding', () => {
     }
   })
 
+  it('goes on after a page with no word of whose list it is: the call fills that in', async () => {
+    const after = `todo_${'a'.repeat(64)}`
+    const w = await setup('list', { after: { revision: '7', after }, limit: 1 })
+    try {
+      const tenant = tenantCodec.encode(w.tenant)
+      if (!tenant.ok) throw new Error('fixture tenant')
+      const whose = { tenant: tenant.value, session: sessionId('forward-test') }
+      const seen: unknown[] = []
+      w.work.listTodos = async input => {
+        seen.push(input.after)
+        return { ok: { revision: '7' as SessionRevision, items: [], next: input.after } }
+      }
+      expect(await w.binding.list({ after: { revision: '7', after }, limit: 1 })).toEqual({
+        ok: { revision: '7', items: [], next: { revision: '7', after } },
+      })
+      expect(seen).toEqual([{ ...whose, revision: '7', after }])
+    } finally {
+      await w.close()
+    }
+  })
+
   it.each(['remove', 'mark_complete'])(
     'routes %s to the original Session and preserves the domain refusal',
     async command => {

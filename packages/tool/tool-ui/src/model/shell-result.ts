@@ -6,7 +6,7 @@ export type ShellResult = Readonly<{
   output: string
 }>
 
-const HEAD = /^(done|unknown) process=/u
+const HEAD = /^(done|unknown) (?:process=\{[^\n]*\} )?output_mode=/u
 const ENDING = /^completed exit=(\{.*\}) duration_ms=(\d+)$/u
 const UNKNOWN_ENDING = /^unknown reason=\S+ observed_duration_ms=(\d+)$/u
 const SECTION = /^(stdout|stderr|terminal) facility_gaps=\S* discarded_observed_bytes=\d+$/u

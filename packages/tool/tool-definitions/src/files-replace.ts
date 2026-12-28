@@ -17,7 +17,7 @@ import { changedText, readNow, shownNow, standingOf, type Now, type Standing } f
 import type { Failed } from './program-side.ts'
 import {
   caughtAsideNote,
-  identityText,
+  versionText,
   leftoverNote,
   setAsideNote,
   UNGUARDED,
@@ -107,7 +107,7 @@ export function putOf(
 }
 
 export const receiptOf = ({ done }: Put, header: string): string =>
-  `${header} ${identityText(done.value)} write_effect=${writeEffectOf(done.value)}`
+  `${header} ${versionText(done.value)} write_effect=${writeEffectOf(done.value)}`
 
 export async function writeFailure(
   result: Exclude<Written, FacilityResult<unknown> & { kind: 'done' }>,

@@ -49,7 +49,7 @@ describe('the release tree without dispatch rows', () => {
           kind: 'denied',
           reason: 'grant-revoked',
         })
-        expect(toolResults(working).join('\n')).toContain('"ok":{"receipt"')
+        expect(toolResults(working).join('\n')).toContain('"ok":{"item"')
         expect(seen.requests).toBeGreaterThan(1)
         expect(toolResults(working).join('\n')).toContain('the dispatch services do not answer now')
         expect(seen.agents).toBe(true)

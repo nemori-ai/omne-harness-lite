@@ -10,7 +10,7 @@ import type { FilesAuthorEnvironment } from './environment.ts'
 import { fileFailure, namedPath, type FileAsk } from './files-failures.ts'
 import type { Answer } from './program-side.ts'
 import type { Arguments } from './protocol.ts'
-import { confirmation, identityText } from './text.ts'
+import { confirmation, versionText } from './text.ts'
 
 type Files = FilesAuthorEnvironment['files']
 type Found = Extract<Awaited<ReturnType<Files['search']>>, { kind: 'done' }>['value']
@@ -78,7 +78,7 @@ export async function listEntries(ask: FileAsk, args: Arguments, header: string)
       const what = `an entry of ${namedPath(ask.path, ask.directory)} came without a name that can be used`
       return { failure: { kind: 'fault', what, effect: 'none' } }
     }
-    lines.push(`${JSON.stringify(name)}\t${entry.type}\t${entry.sizeBytes}\t${identityText(entry)}`)
+    lines.push(`${JSON.stringify(name)}\t${entry.type}\t${entry.sizeBytes}\t${versionText(entry)}`)
     entries.push({ name, type: entry.type, size_bytes: entry.sizeBytes })
   }
   const next = value.next === undefined ? 'end' : JSON.stringify(value.next)
@@ -86,7 +86,7 @@ export async function listEntries(ask: FileAsk, args: Arguments, header: string)
     text: confirmation(
       listed,
       () =>
-        `${header} ${identityText(value.directory)}\nnext=${next}\n${lines.join('\n')}${skippedText(value.skipped)}`,
+        `${header} ${versionText(value.directory)}\nnext=${next}\n${lines.join('\n')}${skippedText(value.skipped)}`,
     ),
     data: { entries, next: value.next ?? null, skipped: value.skipped },
   }
@@ -124,7 +124,7 @@ function foundText(header: string, match: string, found: Found): string {
     end.kind === 'more'
       ? `\n[incomplete: stopped by ${end.stopped}; pass after=${next} with the same arguments to continue]`
       : ''
-  return `${header} match=${match} ${identityText(found.root)}\nnext=${next}\n${rows.join('\n')}${skippedText(found.skipped)}${tail}`
+  return `${header} match=${match} ${versionText(found.root)}\nnext=${next}\n${rows.join('\n')}${skippedText(found.skipped)}${tail}`
 }
 
 const nameOf = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
