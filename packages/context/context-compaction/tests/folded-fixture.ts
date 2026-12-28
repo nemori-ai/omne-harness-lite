@@ -192,6 +192,7 @@ export type InputOptions = Readonly<{
   origin?: RecordEntryRef
   archive?: string | null
   canHandoff?: boolean
+  handoffsSpent?: boolean
   protected?: readonly RecordEntryRef[]
   barriers?: readonly RecordEntryRef[]
   base?: CompactionInput['history']['base']
@@ -240,6 +241,7 @@ export function makeInput(options: InputOptions): {
         ? {}
         : { archive: options.archive }),
       ...(options.canHandoff === undefined ? {} : { canHandoff: options.canHandoff }),
+      ...(options.handoffsSpent === undefined ? {} : { handoffsSpent: options.handoffsSpent }),
     },
     frame: options.frame ?? { system: [], tools: [] },
     target: {

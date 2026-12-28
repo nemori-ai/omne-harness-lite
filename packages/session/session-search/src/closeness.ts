@@ -1,7 +1,19 @@
 import type { Span } from './regex.ts'
 import { SNIPPET_WIDE, type Snippet, snippetAt } from './snippet.ts'
 
-// Okapi BM25 with the constants the literature gives.
+// Okapi BM25.
+
+/** `k1`: how soon more of the same word stops to count. `b`: how much the length of a text counts, against the usual one. */
+export type ClosenessRanking = Readonly<{ k1: number; b: number; usualLength: number }>
+
+export type ClosestLimits = Readonly<{
+  ranking: ClosenessRanking
+  judged: number
+  rowsOfTheRarest: number
+  measuredRows: number
+  /** A text of so many bytes counts half: a long one holds many words by its length alone. */
+  longTextBytes: number
+}>
 
 export type Weighed = Readonly<{ piece: string; weight: number }>
 export type Closeness = Readonly<{
@@ -9,9 +21,6 @@ export type Closeness = Readonly<{
   found: readonly number[]
 }>
 
-const SATURATION = 1.2
-const LENGTH_SHARE = 0.75
-const USUAL_LENGTH = 1500
 const MOST_COUNTED = 20
 const MOST_PLACES = 64
 
@@ -29,15 +38,19 @@ function placesOf(text: string, piece: string, most: number): number[] {
 }
 
 /** Both the text and the pieces are folded. Null: none of them stands in it. */
-export function closenessOf(text: string, pieces: readonly Weighed[]): Closeness | null {
-  const length = SATURATION * (1 - LENGTH_SHARE + (LENGTH_SHARE * text.length) / USUAL_LENGTH)
+export function closenessOf(
+  text: string,
+  pieces: readonly Weighed[],
+  { k1, b, usualLength }: ClosenessRanking,
+): Closeness | null {
+  const length = k1 * (1 - b + (b * text.length) / usualLength)
   const found: number[] = []
   let score = 0
   for (const [at, { piece, weight }] of pieces.entries()) {
     const times = placesOf(text, piece, MOST_COUNTED).length
     if (times === 0) continue
     found.push(at)
-    score += (weight * times * (SATURATION + 1)) / (times + length)
+    score += (weight * times * (k1 + 1)) / (times + length)
   }
   return found.length === 0 ? null : { score, found }
 }

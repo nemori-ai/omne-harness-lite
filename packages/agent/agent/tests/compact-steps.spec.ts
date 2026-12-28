@@ -474,6 +474,19 @@ describe('a compaction call that settles', () => {
     ])
   })
 
+  it('fails the run for the spent handoffs where the budget needs the room, and goes on where it was only asked', async () => {
+    const SPENT = { kind: 'cannot-fit', reason: 'handoffs-spent', diagnostic: 'spent' } as const
+    const needed = fixture({ outcome: SPENT, calledFor: 'budget' })
+    await needed.steps.settle(needed.read, needed.view, 2)
+    expect(needed.commits[0]).toMatchObject({
+      phase: 'failed',
+      change: { append: [{ answer: { cause: { kind: 'cannot-fit', reason: 'handoffs-spent' } } }] },
+    })
+    const asked = fixture({ outcome: SPENT, calledFor: 'requested' })
+    await asked.steps.settle(asked.read, asked.view, 2)
+    expect(asked.commits[0]?.phase).toBe('not-compacted')
+  })
+
   it('notes a cancelled requested compaction and goes on', async () => {
     const f = fixture({ outcome: CANCELLED, calledFor: 'requested' })
     expect(await f.steps.settle(f.read, f.view, 2)).toBe('progress')

@@ -8,10 +8,14 @@ import {
 } from '@omne-harness/schedule-contract'
 import { describe, expect, it } from 'vitest'
 import {
-  createReturnCarrier,
-  returnEvent,
+  createReturnCarrier as carrierOf,
+  returnEvent as eventOf,
 } from '../../../src/rows/schedule-notification/returns.ts'
 import { SESSION_PUBLICATION_CARRIER } from '../../../src/rows/schedule-session/publication.ts'
+
+const returnEvent = (told: ScheduleDelivery) => eventOf(told, 400)
+const createReturnCarrier = (sending: () => NotificationSending | undefined) =>
+  carrierOf(sending, 400)
 
 const JOB = ScheduleJobIdSchema.parse('6f1c2a4e-1b2c-4d3e-8f90-0a1b2c3d4e5f')
 const SCHEDULE = ScheduleIdSchema.parse('7a1c2a4e-1b2c-4d3e-8f90-0a1b2c3d4e5f')

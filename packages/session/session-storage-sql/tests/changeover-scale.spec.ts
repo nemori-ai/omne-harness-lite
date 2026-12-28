@@ -38,7 +38,7 @@ async function sessionSteps(a: App, drive: Driver, tells = false) {
   const cost = meter(a)
   const costs: Record<string, Cost> = { start: await cost(() => drive.start()) }
   if (tells) {
-    const input = { ...base, operation: operationId(drive.next('limit')) }
+    const input = { ...base, operation: operationId(drive.next('limit')), limit: 1 }
     const command = { kind: 'noteHandoffLimit', input } as const
     costs['tell the limit'] = await cost(() => drive.commit(command, 'agent'))
   }

@@ -65,7 +65,7 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import { canonical } from '../testing/canonical.ts'
 import { under, type ParentScope } from './context-scope-readers.ts'
-import { handoffStanding, heldAtLimit, type HandoffsLifted } from './handoff-standing.ts'
+import { atLimit, handoffStanding, type HandoffLimitNow } from './handoff-standing.ts'
 import { adoptedFactOf, layersNamedBy, tenantText, type AdoptedFrom } from './adopted-fact.ts'
 import { createLayersHolder } from './layers-holder.ts'
 
@@ -88,7 +88,7 @@ export type SessionHistorySourceInput = Readonly<{
   scopeIndexEntries?: number
   pageBytes?: number
   parentScope?: ParentScope
-  handoffsLifted?: HandoffsLifted<unknown>
+  handoffLimit?: HandoffLimitNow<unknown>
 }>
 
 const ADOPTED_AUTHORITY: AdoptedRequestSource<unknown>['authority'] = {
@@ -912,9 +912,9 @@ class SessionHolderSources extends ContextHolderSourcesService<unknown> {
   private async standingOf(work: WorkReads, session: SessionAccess<unknown>, openWork: number) {
     const read = await this.call(() => work.readWork(session))
     const snapshot = 'ok' in read ? read.ok : null
-    const { handoffsLifted } = this.shared.input
-    const held = snapshot !== null && (await heldAtLimit(snapshot, session, handoffsLifted))
-    return handoffStanding(snapshot, session.session, openWork, held)
+    const limit = this.shared.input.handoffLimit?.() ?? null
+    const at = snapshot === null ? undefined : await atLimit(snapshot, session, limit)
+    return handoffStanding(snapshot, session.session, openWork, at)
   }
 }
 

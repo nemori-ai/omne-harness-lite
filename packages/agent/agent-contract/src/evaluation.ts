@@ -62,7 +62,7 @@ export type FailureCandidate = Readonly<{
       }>
     | Readonly<{
         kind: 'cannot-fit'
-        reason: 'fixed' | 'protected-floor' | 'after-compaction'
+        reason: 'fixed' | 'protected-floor' | 'after-compaction' | 'handoffs-spent'
         context: DurableEvidence
         veto?: DurableEvidence
         rejection?: DurableEvidence

@@ -64,6 +64,12 @@ export const sessionAd03Config = z.strictObject({
   pageBytes: positive,
   /** Where a session with no workspace attached works: the real path of the server's directory. */
   defaultDirectory: z.string().min(1),
+  /** How much of its earlier sessions and of the calls in the background a session is told. */
+  thread: z.strictObject({
+    recentSessions: positive,
+    backgroundCalls: positive,
+    charactersOfEach: positive,
+  }),
 })
 export type SessionAd03Config = z.output<typeof sessionAd03Config>
 
@@ -92,8 +98,9 @@ const plugin: Plugin.Object = {
       browserLiveSessionBlock(ctx),
     ])
       points.register(block.born.key, block)
-    points.register(LINEAGE_BLOCK, lineageBlock(ctx))
-    points.register(BACKGROUND_CALLS_BLOCK, backgroundCallsBlock(ctx))
+    const telling = { told: config.thread, pageBytes: config.pageBytes }
+    points.register(LINEAGE_BLOCK, lineageBlock(ctx, telling))
+    points.register(BACKGROUND_CALLS_BLOCK, backgroundCallsBlock(ctx, telling))
     const modes = new SessionModesInstallation(ctx, {
       coordinator,
       principals: ctx[sessionModesPrincipalsKey],
