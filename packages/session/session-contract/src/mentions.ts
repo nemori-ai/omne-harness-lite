@@ -121,7 +121,8 @@ const byName = (text: string): MentionText => named('session.mentions', MENTIONS
 const quoted = (text: string): MentionText => named('session.mentions', 'quotes', text)
 const onScreen = (text: string): MentionText => named('session.on-screen', ON_SCREEN_LAYER, text)
 
-const DRAFTED = '人有没存的改动，读到的是存着的那一版。'
+const DRAFTED =
+  '人有没存的改动，读到的是存着的那一版；没存的字留在人那边，你改它、给它改名或移走都不会丢，不用先存。'
 const DRAFTED_QUOTE = '，里面有没存的字，磁盘上还没有'
 const QUOTE_MARK = '> '
 const QUOTE_END = '选中的原文到此为止。'

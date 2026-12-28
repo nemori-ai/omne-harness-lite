@@ -163,9 +163,9 @@ describe('what becomes of the words, by what each mention is found to be', () =>
     )
     if (settled.kind !== 'settled') throw new Error(settled.kind)
     expect(settled.appended.map(({ text }) => text)).toEqual([
-      '"@cart.ts"  工作区 shop，src/cart.ts。人有没存的改动，读到的是存着的那一版。',
+      '"@cart.ts"  工作区 shop，src/cart.ts。人有没存的改动，读到的是存着的那一版；没存的字留在人那边，你改它、给它改名或移走都不会丢，不用先存。',
       '"@cart.ts"：人选中的原文，是选中那一刻的样子，里面有没存的字，磁盘上还没有。每一行前面加了“> ”：\n> const a = 1\n选中的原文到此为止。',
-      '在看  工作区 shop，src/cart.ts。人有没存的改动，读到的是存着的那一版。',
+      '在看  工作区 shop，src/cart.ts。人有没存的改动，读到的是存着的那一版；没存的字留在人那边，你改它、给它改名或移走都不会丢，不用先存。',
     ])
     expect(settled.held[0]).toEqual({
       source: 'workspace',
