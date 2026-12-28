@@ -164,10 +164,13 @@ describe('the loop of calls (AG-64)', () => {
   })
 
   it('kept as the choice of a session of before, is none; the front of a call runs it', () => {
-    const at = (purpose: string, name: string) =>
-      notOfCalls({ kind: 'named', name }, { creation: { purpose } } as never)
+    const relation = { kind: 'child', parent: 'ses_1', basis: { record: 'leg/l1' } }
+    const at = (purpose: string, name: string, more = {}) =>
+      notOfCalls({ kind: 'named', name }, { creation: { purpose, ...more } } as never)
     expect(at('conversation', 'live')).toEqual({ kind: 'none' })
-    expect(at('call', 'live')).toEqual({ kind: 'named', name: 'live' })
+    expect(at('call', 'live', { relation })).toEqual({ kind: 'named', name: 'live' })
+    // A member names the purpose of a session they make, never whose child it is.
+    expect(at('call', 'live')).toEqual({ kind: 'none' })
     expect(at('conversation', 'careful')).toEqual({ kind: 'named', name: 'careful' })
   })
 })

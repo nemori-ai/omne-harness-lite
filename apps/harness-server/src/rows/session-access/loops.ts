@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { LIVE_LOOP, officialLoop } from '@omne-harness/agent'
-import { CALL_PURPOSE } from '@omne-harness/live-adapters'
+import { callOf } from '@omne-harness/live-adapters'
 import {
   LIVE_LOOP_NAME,
   LOOP_DEFINITION_CATALOG,
@@ -114,7 +114,7 @@ type Chooser = Pick<WorkSnapshot, 'creation'>
 
 /** The loop a session has chosen. The loop of calls is no choice: only the front of a call runs it, so any other session that has it chose none. */
 export const notOfCalls = (chosen: SessionLoopSelection, { creation }: Chooser) =>
-  chosen.kind === 'named' && chosen.name === LIVE_LOOP_NAME && creation.purpose !== CALL_PURPOSE
+  chosen.kind === 'named' && chosen.name === LIVE_LOOP_NAME && callOf(creation) === null
     ? NO_LOOP
     : chosen
 
