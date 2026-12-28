@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { overGrowing } from '../src/record.ts'
+import { goesOn, grownBy, overGrowing } from '../src/record.ts'
 
 type Item = Readonly<{ n: number }>
 const items = (count: number): readonly Item[] => Array.from({ length: count }, (_, n) => ({ n }))
@@ -67,6 +67,54 @@ describe('what a list that only grows comes to', () => {
       else if (move < 6) list.push(pool[random(40)]!)
       else list = [...list, pool[random(40)]!]
       expect(sum(list)).toBe(list.reduce((all, item) => all + item.n, 0))
+    }
+  })
+})
+
+/** An array that counts how many of its entries are looked at. */
+function watched(list: readonly Item[]) {
+  const looked = { at: 0 }
+  const seen = new Proxy([...list], {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/u.test(key)) looked.at += 1
+      return Reflect.get(target, key, receiver) as unknown
+    },
+  })
+  return { looked, seen: seen as readonly Item[] }
+}
+
+describe('lists cut from one that only grows', () => {
+  it('are told apart by their line, however long they are, once one reader found the one to go on from the other', () => {
+    const list = items(1000)
+    const before = watched(list)
+    const after = watched([...list, { n: 1 }])
+    expect(goesOn(before.seen, 1000, after.seen)).toBe(true)
+    before.looked.at = after.looked.at = 0
+    for (let reader = 0; reader < 8; reader += 1)
+      expect(goesOn(before.seen, 1000 - reader, after.seen)).toBe(true)
+    expect(before.looked.at + after.looked.at).toBeLessThanOrEqual(8 * 4)
+  })
+
+  it('answers what looking at every entry answers, for any growth, fork and change in place', () => {
+    const plain = (before: readonly Item[], through: number, list: readonly Item[]) =>
+      through <= list.length && before.slice(0, through).every((item, at) => item === list[at])
+    const pool = items(5)
+    let seed = 11
+    const random = (below: number) => (seed = (seed * 48271) % 2147483647) % below
+    const lists: Item[][] = [[pool[0]!, pool[1]!]]
+    for (let step = 0; step < 4000; step += 1) {
+      const of = lists[random(lists.length)]!
+      const move = random(8)
+      const some = Array.from({ length: random(3) }, () => pool[random(5)]!)
+      if (move < 4) lists.push(grownBy(of, some))
+      else if (move === 4) lists.push([...of, ...some])
+      else if (move === 5) lists.push(of.slice(0, 1 + random(of.length)))
+      else if (move === 6) of.push(...some)
+      else if (of.length > 1) of.pop()
+      if (lists.length > 30) lists.splice(random(20), 5)
+      const [before, list] = [lists[random(lists.length)]!, lists[random(lists.length)]!]
+      const through = random(before.length + 1)
+      if (before !== list) expect(goesOn(before, through, list)).toBe(plain(before, through, list))
     }
   })
 })

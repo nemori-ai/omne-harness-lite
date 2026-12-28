@@ -1,10 +1,44 @@
 type Reading<E, S> = { list: readonly E[]; through: number; so: S }
 
-/** Whether the list goes on from the first `through` entries of the one read before: the same objects, in the same places. */
+/** Lists cut from one that only grows: `tip` is how far the longest of them reaches. It holds none of the lists. */
+type Line = { tip: number }
+const lines = new WeakMap<object, Readonly<{ line: Line; length: number }>>()
+
+/** The line of a list, unless the list changed its length since: then nothing is known of it. */
+function lineOf(list: readonly unknown[]): Line | undefined {
+  const known = lines.get(list)
+  return known?.length === list.length ? known.line : undefined
+}
+
+/** Two lists of one line with the entries after `before`: only the longest may grow, or two lines would share a tip. */
+function joins(before: readonly unknown[], list: readonly unknown[]): void {
+  let line = lineOf(before)
+  if (line === undefined || line.tip !== before.length) {
+    line = { tip: before.length }
+    lines.set(before, { line, length: before.length })
+  }
+  line.tip = list.length
+  lines.set(list, { line, length: list.length })
+}
+
+/** The list with more entries after its own: a reader of the shorter one knows the longer goes on from it. */
+export function grownBy<E>(list: readonly E[], added: readonly E[]): E[] {
+  const grown = [...list, ...added]
+  joins(list, grown)
+  return grown
+}
+
+/** Whether the list goes on from the first `through` entries of the one read before: the same objects, in the same
+ *  places. Lists known to be of one line are not compared; two found to go on from each other are of one line then. */
 export function goesOn<E>(before: readonly E[], through: number, list: readonly E[]): boolean {
   if (through > list.length) return false
   if (before === list) return true
+  const last = through - 1
+  if (through > 0 && (before[last] !== list[last] || before[0] !== list[0])) return false
+  const line = lineOf(before)
+  if (line !== undefined && line === lineOf(list) && through <= before.length) return true
   for (let at = 0; at < through; at += 1) if (before[at] !== list[at]) return false
+  if (through === before.length && lineOf(list) === undefined) joins(before, list)
   return true
 }
 

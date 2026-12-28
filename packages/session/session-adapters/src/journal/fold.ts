@@ -7,7 +7,7 @@ import type {
   HandoffReference,
   InputBatch,
 } from '@omne-harness/agent-contract'
-import { lastingCopy } from '@omne-harness/canonical-json/record'
+import { grownBy, lastingCopy } from '@omne-harness/canonical-json/record'
 import { canonical } from '../testing/canonical.ts'
 import { batchRangeOf } from '../testing/journal-values.ts'
 import {
@@ -678,8 +678,7 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
       foldTargetUnbound(draft, fact)
       break
     case 'loop.entry':
-      draft.loop = [
-        ...draft.loop,
+      draft.loop = grownBy(draft.loop, [
         Object.freeze({
           index: fact.index,
           entry: lastingCopy(fact.entry),
@@ -688,7 +687,7 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
           ord,
           revision,
         }),
-      ]
+      ])
       break
     case 'finish.candidate':
       foldFinishCandidate(draft, fact, pub, revision)

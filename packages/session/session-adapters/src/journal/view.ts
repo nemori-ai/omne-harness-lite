@@ -457,11 +457,18 @@ export function heldBatchOf(view: ExecutionView): string | null {
 
 const orders = new WeakMap<readonly LoopEntryView[], readonly LoopEntryView[]>()
 
+const orderIn = overGrowing<LoopEntryView, { kept: boolean; last: number }>(
+  () => ({ kept: true, last: Number.NEGATIVE_INFINITY }),
+  (so, { index }) => {
+    so.kept &&= index > so.last
+    so.last = index
+  },
+)
+
 export function orderedLoop({ loop }: Pick<ExecutionView, 'loop'>): readonly LoopEntryView[] {
   const known = orders.get(loop)
   if (known !== undefined) return known
-  const inOrder = loop.every((item, at) => at === 0 || loop[at - 1]!.index < item.index)
-  const ordered = inOrder ? loop : [...loop].sort((a, b) => a.index - b.index)
+  const ordered = orderIn(loop).kept ? loop : [...loop].sort((a, b) => a.index - b.index)
   orders.set(loop, ordered)
   return ordered
 }
