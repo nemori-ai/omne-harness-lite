@@ -250,14 +250,17 @@ describe('the read eligibility of an engine handle (Agent SPEC 139, 140, 329)', 
 })
 
 // A drive that sleeps on its wait: its first read is stale, every later one an open record under its own attachment.
-function sleeping(submitted?: Of['submitted']) {
-  const read = loose({
+const openUnder = (executionAttachment: unknown) =>
+  loose({
     revision: '1',
     entries: ENDED_FAILED.slice(0, 1),
     controls: [],
     effects: [],
-    executionAttachment: authorityOf(execution()),
+    executionAttachment,
   })
+
+function sleeping(submitted?: Of['submitted']) {
+  const read = openUnder(authorityOf(execution()))
   let reads = 0
   const loaded: Loaded = async () =>
     (reads += 1) === 1 ? fail({ kind: 'stale-advance' }) : succeed(read)
@@ -467,6 +470,48 @@ describe('a receiver of the factory that throws (Agent SPEC 183, 189)', () => {
   })
 })
 
+describe('a quiesce that waits for a step in which the drive stops by itself', () => {
+  const stopsIn = async (last: Awaited<ReturnType<Loaded>>) => {
+    const step = Promise.withResolvers<typeof last>()
+    const open = openUnder(authorityOf(execution()))
+    let stepping = false
+    let reads = 0
+    let read: Loaded = async () =>
+      (reads += 1) === 1 ? fail({ kind: 'stale-advance' }) : succeed(open)
+    const made = runtimeOf({
+      loaded: input => read(input),
+      submitted: async () => {
+        read = () => {
+          stepping = true
+          return step.promise
+        }
+        return succeed({})
+      },
+      delaysMs: [60_000],
+    })
+    const handle = ok(await invoke(made.runtime))
+    await turns(5)
+    ok(await submitOf(handle))
+    while (!stepping) await settle()
+    const quiesced = quiesce(made.runtime)
+    await turns(5)
+    step.resolve(last)
+    return { ...made, quiesced: ok(await quiesced) }
+  }
+  const anothers = { ...authorityOf(execution()), executionAttachment: 'attachment-of-another' }
+
+  it.each([
+    ['it may not read the record', fail({ kind: 'denied', action: 'loadLoop' })],
+    ['the record is attached to another one', succeed(openUnder(anothers))],
+  ])('is drained once the drive has left, where %s', async (_, last) => {
+    const { runtime, appended, withdrawn, quiesced } = await stopsIn(loose(last))
+    expect(quiesced).toMatchObject({ kind: 'drained', remaining: [] })
+    expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
+    expect(withdrawn).toEqual(['registration.withdraw'])
+    expect(appended).toEqual([])
+  })
+})
+
 describe('a quiesce that comes when the Run is over in the log of the coordinator and the record is not', () => {
   const pinned = {
     name: 'default',
@@ -484,10 +529,14 @@ describe('a quiesce that comes when the Run is over in the log of the coordinato
   const cancel = { operation: operation('cancel'), command, stages }
   const STALE = fail({ kind: 'stale-advance' } as const)
   const DOWN = fail({ kind: 'unavailable', owner: 'journal', diagnostic: 'down' } as const)
-  type Meanwhile = Readonly<{ answer?: typeof STALE | typeof DOWN; written?: readonly unknown[] }>
-  const over = async (
+  type Meanwhile = Readonly<{
+    answer?: typeof STALE | typeof DOWN
+    written?: readonly unknown[]
+    unread?: boolean
+  }>
+  const parked = async (
     controls: readonly unknown[],
-    { answer = STALE, written = controls }: Meanwhile = {},
+    { answer = STALE, written = controls, unread = false }: Meanwhile = {},
   ) => {
     const asked: unknown[] = []
     let record: object = {}
@@ -498,6 +547,7 @@ describe('a quiesce that comes when the Run is over in the log of the coordinato
       detached: async (...given: readonly unknown[]) => {
         asked.push(given[0])
         record = { ...record, controls: written }
+        if (unread) read = async () => away
         return answer
       },
       delaysMs: [60_000],
@@ -514,7 +564,11 @@ describe('a quiesce that comes when the Run is over in the log of the coordinato
     const state = { kind: 'advancing' }
     record = { revision: '2', entries, controls, effects: [], state, ...attached }
     read = async () => succeed(loose(record))
-    return { ...made, asked, quiesced: ok(await quiesce(made.runtime)) }
+    return { ...made, asked }
+  }
+  const over = async (controls: readonly unknown[], meanwhile?: Meanwhile) => {
+    const made = await parked(controls, meanwhile)
+    return { ...made, quiesced: ok(await quiesce(made.runtime)) }
   }
 
   it('waits while a cancelled Run writes its end, and is then drained', async () => {
@@ -547,10 +601,34 @@ describe('a quiesce that comes when the Run is over in the log of the coordinato
     })
   })
 
-  it('is unresolved at once when nothing ends the execution', async () => {
-    const { appended, quiesced } = await over([])
-    expect(quiesced).toMatchObject({ kind: 'unresolved', remaining: [execution()] })
+  it('is drained at once where the session ended the Run without a cancel: nothing is owed, the drive leaves and writes nothing', async () => {
+    const { runtime, appended, quiesced } = await over([])
+    expect(quiesced).toMatchObject({ kind: 'drained', remaining: [] })
     expect(appended).toEqual([])
+    expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
+  })
+
+  it('stays, and still drives, where the journal does not say whether it takes what the drive writes', async () => {
+    const { runtime, quiesced } = await over([], { answer: DOWN })
+    expect(quiesced).toMatchObject({ kind: 'unresolved', remaining: [execution()] })
+    await turns(5)
+    expect(runtime.state()).toMatchObject({ kind: 'occupied', execution: execution() })
+  })
+
+  it('stays where it was refused and cannot read why', async () => {
+    const { runtime, quiesced } = await over([], { unread: true })
+    expect(quiesced).toMatchObject({ kind: 'unresolved', remaining: [execution()] })
+    await turns(5)
+    expect(runtime.state()).toMatchObject({ kind: 'occupied', execution: execution() })
+  })
+
+  it('stays where a reload is refused so: only a quiesce lets go of it', async () => {
+    const { runtime } = await parked([])
+    const reload = { ...access, execution: execution(), operation: operation('reload-1') }
+    const answered = await runtime.handOver({ ...reload, reason: evidence('reload') })
+    expect(answered).toEqual({ failure: { kind: 'stale-advance' } })
+    await turns(5)
+    expect(runtime.state()).toMatchObject({ kind: 'occupied', execution: execution() })
   })
 })
 

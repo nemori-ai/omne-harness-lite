@@ -213,6 +213,19 @@ def to_anthropic_messages(messages):
     return out
 
 
+WHOLE_CALL_SECONDS = 300
+
+
+def within(resp, until):
+    """读完整个回应。urlopen 的时限只管单次收字，对方隔一会儿发个空白保活就永远不到；这里管整条请求。"""
+    got = []
+    while part := resp.read1(65536):
+        got.append(part)
+        if time.time() > until:
+            raise TimeoutError("整条请求到时限还没答完")
+    return b"".join(got)
+
+
 def call_model(model, sys_text, tools, messages, key, effort="high", raw_wire=False, prod_caps=False, tree_path=None):
     wire_eff = omne_wire_effort(model, effort, raw_wire=raw_wire, tree_path=tree_path)
     extra_headers = {}
@@ -279,7 +292,7 @@ def call_model(model, sys_text, tools, messages, key, effort="high", raw_wire=Fa
         try:
             t0 = time.time()
             with urllib.request.urlopen(req, timeout=180) as resp:
-                ans = json.load(resp)
+                ans = json.loads(within(resp, t0 + WHOLE_CALL_SECONDS))
             dt = round(time.time() - t0, 2)
             usage = ans.get("usage") or {}
             cost = float(usage.get("cost") or 0.0)

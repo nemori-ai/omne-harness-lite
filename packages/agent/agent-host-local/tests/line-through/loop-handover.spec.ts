@@ -485,6 +485,19 @@ describe('a loop execution driven by a runtime', () => {
 })
 
 describe('a loop execution whose handover the Journal does not take', () => {
+  it('leaves its runtime at the ordered stop where nothing it writes is taken any more and no cancel is owed: there is nothing to hand over (Agent SPEC 173)', async () => {
+    const w = await openLoop(worlds, reader, {
+      model: silent,
+      tool: () => ({ content: [replyText('read', 'read')], hold: never() }),
+    })
+    await w.createSession('loop-handover-outpaced')
+    await w.accept('in-1', 'read it')
+    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    const journal = w.ctx.get(agentJournalKey) as { detach: (input: never) => Promise<unknown> }
+    journal.detach = () => Promise.resolve({ failure: { kind: 'stale-advance' } })
+    expect(await w.stopHost()).toEqual({ kind: 'settled' })
+  })
+
   it('answers the reload the failure and keeps waiting: the attachment stays and the run goes on (Agent SPEC 173)', async () => {
     const gate = Promise.withResolvers<void>()
     const w = await openLoop(worlds, reader, {

@@ -180,14 +180,28 @@ export function fakeExamining(): FakeExamining {
 }
 
 export type FakeCards = GoalCards &
-  Readonly<{ answer(card: AnsweredCard): void; readable(on: boolean): void }>
+  Readonly<{
+    answer(card: AnsweredCard): void
+    readable(on: boolean): void
+    /** The references of the calls whose cards were closed. */
+    closed: string[]
+    closable(on: boolean): void
+  }>
 
 export function fakeCards(): FakeCards {
   const held = new Map<string, AnsweredCard>()
+  const closed: string[] = []
   let canRead = true
+  let canClose = true
   return {
     answer: card => void held.set(card.card, card),
     readable: on => void (canRead = on),
+    closed,
+    closable: on => void (canClose = on),
+    async close(_tenant, _session, reference) {
+      if (canClose) closed.push(reference)
+      return canClose ? 'closed' : 'unknown'
+    },
     async answered(_tenant, _session, card) {
       return canRead ? { kind: 'read', value: held.get(card) ?? null } : { kind: 'unavailable' }
     },

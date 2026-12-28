@@ -16,12 +16,14 @@ import { barredFrom } from './entrance.ts'
 import type { GoalsDependencies } from './goals.ts'
 import { createHanding } from './handing.ts'
 import type { GoalAction } from './ports.ts'
+import { createCardClosing } from './proposals.ts'
 
 /** A decision made on a version somebody else wrote over is made again, this many times at most. */
 const ATTEMPTS = 3
 
 /** What every operation of the registry is made of: asking the authority, reading the session, and the write that stands on a version. */
 export function createWriting(deps: GoalsDependencies) {
+  const closeCards = createCardClosing(deps)
   const { store, sessions } = deps
   const barred = (caller: GoalCaller, session: string, action: GoalAction) =>
     barredFrom(deps.authority, caller, session, action)
@@ -103,7 +105,7 @@ export function createWriting(deps: GoalsDependencies) {
     told(tenant, next.session)
     await handing.released(tenant, before, record)
     const deliveredRecord = await deliver(tenant, record)
-    const latest = await tellClosure(tenant, deliveredRecord)
+    const latest = await tellClosure(tenant, await closeCards(tenant, deliveredRecord))
     if ((await deps.hands?.(tenant)) !== false) await handing.hand(tenant, latest)
     if (latest.examination.arrived) deps.hints.wake(tenant)
     return { ...done(record), left: latest }
@@ -151,5 +153,5 @@ export function createWriting(deps: GoalsDependencies) {
 
   const { briefOf, standingOf, hand, watch, settleOwed } = handing
   const owed = { briefOf, standingOf, hand, watch, settleOwed }
-  return { barred, settle, factsOf, written, deliver, tellClosure, commit, ...owed }
+  return { barred, settle, factsOf, written, deliver, closeCards, tellClosure, commit, ...owed }
 }

@@ -26,7 +26,7 @@ DRB 包组回答一个问题：用户为一件事把几样资源放在一起之�
 本组不拥有：
 
 - 成员指向的东西。在不在、是什么、谁能看、能做什么、能不能观察，归那一种资源的拥有者；DRB 不读它们的内部状态。
-- 会话的[所选资源](../../.meta_harness/design/ubiquitous_language/terms/scope-and-resolution.md#ul-selected-resource--所选资源--selected-resource)。选择是[工作线](../session/docs/specs/work-thread.md#归属)的事实，记在工作线日志里；当前谁在用一份 DRB，以工作线的事实为准。
+- 会话的[所选资源](../../.meta_harness/design/ubiquitous_language/terms/scope-and-resolution.md#ul-selected-resource--所选资源--selected-resource)。选择是[工作线](../session/docs/specs/work-thread.md#归属)的事实，记在工作线日志里；当前谁在用一份 DRB，以工作线的事实为准。使用者从租户的会话目录读；会话选上、换掉或拿掉一份 DRB，以及撤销归档，都在目录写下之后才答复，所以答复之后不论在哪个进程读，都看得到。
 - 订阅、送达与「这个来源已关」。归[通知](../notification/SPEC.md#范围的准入与关闭)。
 - 一次操作的执行、结果与「不知道」。归[工具执行](../tool/SPEC.md)；经手记录只指向那次调用。
 - 许不许。agent 的动作由 Agent 的准入问放行判断；人的直接操作按行事的租户判。DRB 不存授权。
