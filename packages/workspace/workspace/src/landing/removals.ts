@@ -26,15 +26,17 @@ export function removalsOf(
   files: readonly FileBetween[],
 ): readonly RemovalLeft[] {
   const all = new Map((work?.removals ?? copy.more.removalsLeft ?? []).map(one => [one.path, one]))
-  const written = new Set(files.flatMap(({ path, to }) => (to === null ? [] : [foldedPath(path)])))
+  const spelled = new Map(
+    files.flatMap(({ path, to }) => (to === null ? [] : [[foldedPath(path), path]])),
+  )
   const names = new Map(
     files.flatMap(({ path, firstName }) => (firstName ? [[firstName, path]] : [])),
   )
   for (const { path, from, to } of files) {
-    // One that is only spelled otherwise is there under both names, or under none.
-    if (to !== null || written.has(foldedPath(path))) continue
+    if (to !== null) continue
     const known = all.get(path)
-    const { landings, as = names.get(path) } = known?.moved?.isOut === true ? {} : (known ?? {})
+    const name = names.get(path) ?? spelled.get(foldedPath(path))
+    const { landings, as = name } = known?.moved?.isOut === true ? {} : (known ?? {})
     all.set(path, {
       path,
       was: stateOf(from),
@@ -60,6 +62,10 @@ function standingOf(
   }
   return last
 }
+
+/** One that is only spelled otherwise was to be removed where the disk has the two beside each other: else it is one file, and goes on as it is. */
+const isBeside = ({ path, as }: RemovalLeft, counted: Has) =>
+  as === undefined || foldedPath(as) !== foldedPath(path) || counted(as) !== null
 
 const isNoMore = ({ as }: RemovalLeft, counted: Has, theirs: Has) =>
   as !== undefined && counted(as) !== null && theirs(as) === null
@@ -97,7 +103,7 @@ export async function countingOf(
       continue
     }
     next.push({ ...one, moved: standing! })
-    if (!wasOut && own === null && now !== null) stays.add(path)
+    if (!wasOut && own === null && now !== null && isBeside(one, counted!)) stays.add(path)
     if (wasOut && now === was && own === was && there === was) goes.add(path)
   }
   const without = (side: CheckpointId, those: ReadonlySet<RelativePath>) =>
