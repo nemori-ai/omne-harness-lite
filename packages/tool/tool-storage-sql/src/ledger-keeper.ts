@@ -15,13 +15,10 @@ import {
 } from '@omne-harness/tool'
 import {
   DUE_KEPT,
-  dueAfter,
-  dueAnswer,
-  dueIndexOf,
+  DueIndex,
   LAST_INSTANT,
   nameOf,
   touchesDue,
-  type DueIndex,
 } from './due-index.ts'
 import { READ_OUTPUT_BYTES } from './worker/schema.ts'
 import { DefinitionMemory } from './definition-memory.ts'
@@ -330,14 +327,14 @@ export function keeping(keeper: LedgerKeeper, raw: Raw): Raw {
     if (!Number.isSafeInteger(limit) || limit < 0 || !keeper.settled(key))
       return raw.due(tenant, now, limit)
     const held = keeper.dueOf(key)
-    if (held !== undefined) return dueAnswer(held, now, limit)
+    if (held !== undefined) return held.answer(now, limit)
     const mark = keeper.crossings.mark()
     const all = await raw.due(tenant, LAST_INSTANT, DUE_KEPT)
     if (all.kind !== 'complete') return all
-    const index = dueIndexOf(all)
+    const index = DueIndex.of(all)
     if (index === null) return raw.due(tenant, now, limit)
     if (!keeper.crossings.crossed(key, mark)) keeper.setDue(key, index)
-    return dueAnswer(index, now, limit)
+    return index.answer(now, limit)
   }
 
   const commit = async (input: LedgerCommitInput): Promise<LedgerCommit> => {
@@ -362,7 +359,7 @@ export function keeping(keeper: LedgerKeeper, raw: Raw): Raw {
       keeper.set(key, afterCommit(keeper.get(key), input, answer))
       const index = dueKey === null ? undefined : keeper.dueOf(dueKey)
       if (answer.kind === 'committed' && dueKey !== null && index !== undefined)
-        keeper.setDue(dueKey, dueAfter(index, input))
+        keeper.setDue(dueKey, index.follows(input) ? index : null)
       return answer
     }
     const answer = await keeper.crossings.during(key, () =>
