@@ -403,6 +403,7 @@ describe('read-history', () => {
           block({ kind: 'voice', ref: ref('audio/wav', '512'), transcript: 'hello there' }),
           block({ kind: 'image', mediaType: 'image/png', inline: 'AAAA' }),
           block({ kind: 'hologram' }),
+          block({ kind: 'text', id: 'omne.result-view', text: '{"layout":"table"}' }),
         ),
       )
       const service = await serve(historyService([page([pictured], null)]))
@@ -416,6 +417,7 @@ describe('read-history', () => {
           '    [voice audio/wav 512 B] hello there',
           '    [image image/png]',
           '    [hologram]',
+          '    [a view of the result]',
           '',
         ].join('\n'),
       )

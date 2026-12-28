@@ -15,7 +15,7 @@ import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract
 import { toolMediaStoreKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { toolProductHolder } from '@omne-harness/tool-host-local'
 import { LISTING_REQUIREMENT_SOURCE } from '../model-access/index.ts'
-import { modelToolsHolder } from '../model-tools/index.ts'
+import { modelToolsHolder } from '../model-tools/holder.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { domainCallerOf } from './domain-caller.ts'
 import { holdLiveCall } from './live-calls.ts'

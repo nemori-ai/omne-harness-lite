@@ -2,7 +2,7 @@ import { BROWSER_DECISIONS_CONSUMER } from '@omne-harness/browser-decisions'
 import { officialModelConsumers } from '../official-declared.ts'
 import { officialPluginRows } from '../official-rows.ts'
 import { TRANSCRIPTION_CONSUMER } from '@omne-harness/media-engine-transcribe'
-import { MODELS_CONSUMER } from '@omne-harness/model-tools'
+import { MODELS_ASKER_CONSUMER, MODELS_CONSUMER } from '@omne-harness/model-tools'
 import { z } from 'zod'
 import { pathsOf, type ServerLocations } from './locations.ts'
 import {
@@ -289,6 +289,11 @@ function modelRecords(combinationVersion: string, requests: ModelRequestSettings
       {
         consumerOwner: MODELS_CONSUMER,
         evidence: { ...ADOPTION, name: 'local-single-user/model-tools-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
+      {
+        consumerOwner: MODELS_ASKER_CONSUMER,
+        evidence: { ...ADOPTION, name: 'local-single-user/models-asker-consumer-evidence' },
         work: { kind: 'exempt' },
       },
       {

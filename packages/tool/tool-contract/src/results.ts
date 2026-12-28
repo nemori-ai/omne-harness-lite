@@ -42,6 +42,8 @@ export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
   ephemeralGroup?: string
   /** One line for a person. No text of the model holds it, and nothing is decided by it. */
   brief?: string
+  /** The tool wants this result shown as a view where one is made. No text of the model holds it, and nothing is decided by it. */
+  resultView?: 'auto'
   data: ToolResultData
   original:
     | Readonly<{ kind: 'none' }>

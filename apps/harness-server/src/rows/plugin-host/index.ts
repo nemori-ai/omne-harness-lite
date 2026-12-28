@@ -6,6 +6,7 @@ import {
   memberItemId,
   memberSettingItems,
   placedData,
+  pluginManifestOf,
   stockContract,
 } from '@omne-harness/plugin-host-local'
 import { pluginCategory } from '@omne-harness/plugin-host-local/cordis'
@@ -15,6 +16,12 @@ import {
   declaredToolGates,
   PERMISSION_DECLARATIONS_POINT,
 } from '../../entry/permission-declarations.ts'
+import {
+  consentGate,
+  consentOfPort,
+  consentsOf,
+  type ConsentOfPort,
+} from '../../entry/plugin-consents.ts'
 import { declare } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { isAbsolute } from 'node:path'
@@ -27,11 +34,12 @@ import { SHIPPED_STOCK, stockIn } from './stock-files.ts'
 
 const DECLARED_DEFAULT = GUEST_TOOL_GATES.declared.default
 
-/** The gates a plugin has beyond the one of its tools: one for each governance item the category of a data member declares for it, then the ones it declares for its tools. */
+/** The gates a plugin has beyond the one of its tools: one for each governance item the category of a data member declares for it, then what a person allows before it has it, then the ones it declares for its tools. */
 // Defaults are the categories'; a plugin cannot write one. A gate goes when its member or its declaration goes.
 export async function memberGates(
   categories: CategoryView,
   body: Parameters<typeof memberSettingItems>[1],
+  ofPort: ConsentOfPort = () => undefined,
 ): Promise<readonly CategoryGate[]> {
   const items = await memberSettingItems(categories, body)
   const carried = items.flatMap(({ category, key, item }) => {
@@ -39,12 +47,16 @@ export async function memberGates(
     const gate = gateOfItem(memberItemId(category, key, item.id), title, item)
     return gate === undefined ? [] : [gate]
   })
+  const consents = consentsOf(pluginManifestOf(body) ?? {}, ofPort)
+    .filter(consent => !carried.some(found => found.id === consent.id))
+    .map(consentGate)
+  const taken = [...carried, ...consents]
   const placed = placedData(body, PERMISSION_DECLARATIONS_POINT)
   const declared = placed === undefined ? [] : declaredToolGates(placed.name, placed.items)
   return [
-    ...carried,
+    ...taken,
     ...declared
-      .filter(gate => !carried.some(found => found.id === gate.id))
+      .filter(gate => !taken.some(found => found.id === gate.id))
       .map(({ id, title, description, ...ceiling }) => ({
         id,
         title,
@@ -55,18 +67,19 @@ export async function memberGates(
   ]
 }
 
-const basePlugin = pluginCategory(pluginEffectPorts, {
-  official: ctx => host => {
-    const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
-    return registry !== undefined && officialHosts(registry).has(host)
-  },
-  gated: (contract, categories) =>
-    gatedCategoryContract(
-      contract,
-      { ...GUEST_TOOL_GATES, gates: [...GUEST_TOOL_GATES.gates] },
-      body => memberGates(categories, body),
-    ),
-})
+const basePluginOf = (ofPort: ConsentOfPort) =>
+  pluginCategory(pluginEffectPorts, {
+    official: ctx => host => {
+      const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
+      return registry !== undefined && officialHosts(registry).has(host)
+    },
+    gated: (contract, categories) =>
+      gatedCategoryContract(
+        contract,
+        { ...GUEST_TOOL_GATES, gates: [...GUEST_TOOL_GATES.gates] },
+        body => memberGates(categories, body, ofPort),
+      ),
+  })
 
 export const pluginHostConfig = z.strictObject({
   /** Where the plugins this deployment carries for tenants to install are, one directory each. */
@@ -100,7 +113,7 @@ export const pluginHostRow = defineRow({
         ctx.inject([dynamisKey], child => {
           ;(child.get(dynamisKey) as DynamisService).put([declare(stockContract), ...stocked])
         })
-      ctx.plugin(basePlugin)
+      ctx.plugin(basePluginOf(consentOfPort(ctx)))
       await bringOfficialSkills(ctx, 'plugin-official-skills', PLUGIN_SKILLS)
     },
   },
