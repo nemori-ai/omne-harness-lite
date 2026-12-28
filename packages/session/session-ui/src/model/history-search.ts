@@ -13,7 +13,6 @@ export type SearchIncomplete = NonNullable<Page['incomplete']>
 
 export type SearchAsk = Readonly<{
   text: string
-  /** The closest to what is typed, best first; every message with all the words, newest first; a pattern. */
   mode: 'closest' | 'words' | 'regex'
   caseSensitive: boolean
   onlyMine: boolean
@@ -34,8 +33,7 @@ export type SearchView =
     }>
   | Readonly<{ kind: 'refused'; ask: SearchAsk; hits: readonly SearchHit[]; text: string }>
 
-/** What is looked for as it was typed, words separated by spaces that must all be there, or a pattern
- * as it is. Null: nothing to ask. */
+/** Null: nothing to ask. */
 export function contentOf(ask: SearchAsk): Body['content'] | null {
   const { caseSensitive, mode } = ask
   if (mode === 'regex')
@@ -67,7 +65,6 @@ export function sameAsk(left: SearchAsk, right: SearchAsk): boolean {
   return asked(left) === asked(right)
 }
 
-/** How many of the closest are shown: they are one page, best first. */
 export const CLOSEST = 50
 
 export const nowhereText = (words: readonly string[]): string =>

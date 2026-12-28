@@ -126,9 +126,14 @@ const PARSERS = {
     .refine(({ text, exact, regex }) => [text, exact, regex].filter(isGiven).length === 1, {
       message: 'give exactly one of text, exact and regex',
     })
-    .refine(({ text, cursor: next, case_sensitive: exactly }) => text === undefined || !(isGiven(next) || isGiven(exactly)), {
-      message: 'text gives one page and ignores case: cursor and case_sensitive go with exact and regex',
-    })
+    .refine(
+      ({ text, cursor: next, case_sensitive: exactly }) =>
+        text === undefined || !(isGiven(next) || isGiven(exactly)),
+      {
+        message:
+          'text gives one page and ignores case: cursor and case_sensitive go with exact and regex',
+      },
+    )
     .refine(params => params.session_number === undefined || params.sessions?.length === 1, {
       message: 'session_number is a session of one conversation: give that one in sessions',
     }),
@@ -239,7 +244,8 @@ export const sessionsCommands: readonly Command[] = [
   },
   {
     name: 'search',
-    summary: 'Find messages in the sessions of this user: by what they are about, exact words or a regular expression.',
+    summary:
+      'Find messages in the sessions of this user: by what they are about, exact words or a regular expression.',
     properties: {
       text,
       exact: { oneOf: [text, { type: 'array', items: text, minItems: 1, maxItems: 8 }] },

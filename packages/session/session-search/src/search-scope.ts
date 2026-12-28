@@ -65,4 +65,3 @@ export function lagOf(
   const same = known !== undefined && covered === known.covered && sessions === known.sessions
   return same ? known.behind : behindOf(sessions, covered)
 }
-

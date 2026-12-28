@@ -76,7 +76,10 @@ describe('which of them come first', () => {
   })
 
   it('is said the same way for what the index has not reached', async () => {
-    const many = Array.from({ length: 9 }, (_, at): [SessionId, string] => [S2, `the plan is ${at}`])
+    const many = Array.from({ length: 9 }, (_, at): [SessionId, string] => [
+      S2,
+      `the plan is ${at}`,
+    ])
     const { w } = await indexed([S1, 'the threshold was forty'], ...many)
     w.log.commit(S3, [said('the plan is new')], 5000)
     w.log.commit(S1, [said('the threshold is sixty now, no longer forty')], 6000)

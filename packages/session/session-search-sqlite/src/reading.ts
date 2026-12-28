@@ -135,7 +135,10 @@ function newestFirst(left: Cells, right: Cells): number {
 
 type Asked = readonly [sql: typeof WALK, narrowed: readonly string[]]
 
-const expanding = ({ handles, vocabularyLimit: limit }: ReadContext, handle: Handle): Vocabulary => ({
+const expanding = (
+  { handles, vocabularyLimit: limit }: ReadContext,
+  handle: Handle,
+): Vocabulary => ({
   limit,
   expand: prefix =>
     handles
@@ -271,7 +274,6 @@ function coverIn(
   return { stamp, covered: stands ? null : coversIn(handles, handle) }
 }
 
-/** The ordinals of sessions; one the index has not met has no rows. */
 function scopeIn({ handles }: ReadContext, handle: Handle, sessions: readonly string[] | null) {
   const ordinal = handles.statement(handle, 'SELECT ordinal FROM session WHERE id = ?')
   return (
@@ -295,8 +297,7 @@ function readCandidates(
   return { ...cover, ...judged(context, handle, request, rows) }
 }
 
-/** One read of a generation in one transaction. */
-function reading<T>(
+function inOneTransaction<T>(
   context: ReadContext,
   request: Readonly<{ tenant: string; generation: number }>,
   read: (handle: Handle) => T,
@@ -329,14 +330,14 @@ export const candidatesOf = (
   request: StoreCandidateRequest,
   faults: CandidateFaults = {},
 ): StoreCandidates | StoreFailure =>
-  reading(context, request, handle => readCandidates(context, handle, request, faults))
+  inOneTransaction(context, request, handle => readCandidates(context, handle, request, faults))
 
 export const closestOf = (
   context: ReadContext,
   request: StoreClosestRequest,
   faults: CandidateFaults = {},
 ): StoreClosest | StoreFailure =>
-  reading(context, request, handle => {
+  inOneTransaction(context, request, handle => {
     const cover = coverIn(context, handle, request.known)
     const scope = scopeIn(context, handle, request.sessions)
     faults.betweenReads?.()

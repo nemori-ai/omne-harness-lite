@@ -21,7 +21,9 @@ describe('how close a text comes', () => {
     const rng = random(5)
     for (let round = 0; round < 300; round += 1) {
       const pieces = ['aa', 'bb', 'cc', 'dd'].map(piece => ({ piece, weight: rng.next() * 9 }))
-      const text = Array.from({ length: 1 + rng.below(30) }, () => rng.pick(['aa', 'bb', 'xx'])).join(' ')
+      const text = Array.from({ length: 1 + rng.below(30) }, () =>
+        rng.pick(['aa', 'bb', 'xx']),
+      ).join(' ')
       const more = text.replace('xx', 'cc')
       if (more === text) continue
       expect(score(more, pieces), text).toBeGreaterThan(score(text, pieces))
@@ -30,7 +32,9 @@ describe('how close a text comes', () => {
 
   it('gains less from each time a word is said again, and is less in a long text', () => {
     const pieces = even('aa')
-    const [once, twice, thrice] = ['aa -- --', 'aa aa --', 'aa aa aa'].map(text => score(text, pieces))
+    const [once, twice, thrice] = ['aa -- --', 'aa aa --', 'aa aa aa'].map(text =>
+      score(text, pieces),
+    )
     expect(twice! - once!).toBeGreaterThan(thrice! - twice!)
     expect(score(`aa${'.'.repeat(9000)}`, pieces)).toBeLessThan(score('aa', pieces))
   })
@@ -65,9 +69,7 @@ describe('the passage shown of a text', () => {
       if (closenessOf(text, pieces) === null) continue
       const held = (part: string) =>
         pieces.reduce((sum, one) => sum + (part.includes(one.piece) ? one.weight : 0), 0)
-      const best = Math.max(
-        ...Array.from(text, (_, at) => held(text.slice(at, at + width))),
-      )
+      const best = Math.max(...Array.from(text, (_, at) => held(text.slice(at, at + width))))
       const shown = marked(passageOf(text, text, pieces)).join('\0')
       expect(held(shown), text).toBe(best)
     }

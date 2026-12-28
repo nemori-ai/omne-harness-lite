@@ -73,7 +73,7 @@ it(
           session,
           session_number: 1,
           kind: 'message.assistant',
-          snippet: { match: 'COPPER-KETTLE' },
+          text: expect.stringContaining('COPPER-KETTLE'),
         },
       ])
       expect(itemsOf(second).filter(({ session_number }) => session_number !== 2)).toEqual([])

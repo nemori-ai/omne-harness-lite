@@ -27,7 +27,6 @@ export type SearchScope =
 export type SearchContent =
   | Readonly<{ kind: 'literals'; all: readonly string[]; caseSensitive: boolean }>
   | Readonly<{ kind: 'regex'; pattern: string; caseSensitive: boolean }>
-  /** What is looked for, in the asker's own words: not every one of them needs to be there. */
   | Readonly<{ kind: 'closest'; text: string }>
 type Listing = Exclude<SearchContent, { kind: 'closest' }>
 
@@ -84,7 +83,6 @@ export type CompiledQuery = Readonly<{
   archived: SearchQuery['archived']
   workspace: string | null
   window: Readonly<{ from: number | null; to: number | null }>
-  /** The words looked for when the closest are; null: every match is. */
   sought: readonly Sought[] | null
   /** The match in one block, or null: the first, and of several words where they stand together.
    * Linear in the block for every query. */
@@ -208,7 +206,6 @@ export function compileQuery(
   if (typeof matcher === 'string') return matcher
   const { modelReadable, scope } = query
   const sought = matcher.sought ?? null
-  // Before the index says how rare each is, they all weigh the same.
   const content: JudgeSpec['content'] =
     query.content.kind === 'closest'
       ? { kind: 'closest', pieces: piecesOf(sought).map(piece => ({ piece, weight: 1 })) }
@@ -233,7 +230,6 @@ type Told = Readonly<{ kind: SearchableKind; part: SearchPart; segment: number }
 export type Verdict = Told &
   Readonly<{
     snippet: Snippet
-    /** Of a search for the closest: how close it comes, and which pieces the message holds. */
     closeness?: Closeness
   }>
 export type Judge = (document: IndexDocument) => Verdict | null
@@ -249,7 +245,6 @@ function blocksOf(document: IndexDocument, asked: Asked): IndexDocument['blocks'
   )
 }
 
-/** The block that comes closest speaks for its message; what the message holds counts all of them. */
 function closestJudge(asked: Asked, pieces: readonly Weighed[]): Judge {
   return document => {
     const found = new Set<number>()

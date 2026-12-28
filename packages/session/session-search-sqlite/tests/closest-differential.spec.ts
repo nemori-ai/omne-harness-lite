@@ -83,7 +83,11 @@ async function both(seed: number) {
     const deps = { index, log: log.reader, now: () => 0 }
     for (const [at, session] of log.sessions().entries())
       if (covers[at]! > 0)
-        await indexThrough(deps, { tenant: TENANT, generation, session }, String(covers[at]) as never)
+        await indexThrough(
+          deps,
+          { tenant: TENANT, generation, session },
+          String(covers[at]) as never,
+        )
     await index.adopt(TENANT, generation)
     return async (query: SearchQuery, pageSize: number): Promise<SearchPage> => {
       const compiled = compileQuery(query, QUERY_LIMITS)

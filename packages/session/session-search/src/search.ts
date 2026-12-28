@@ -22,7 +22,6 @@ export type Incomplete = Readonly<{
 
 export type SearchPage = Readonly<{
   hits: readonly SearchHit[]
-  /** Of a search for the closest, once all was looked at: the words no message holds. */
   nowhere: readonly string[]
   next: SearchCursor | null
   complete: boolean
@@ -201,7 +200,6 @@ async function searched(run: Run, opened: Opened): Promise<Outcome<Page, SearchF
   return walkPart(run, opened, frozen)
 }
 
-/** What the sessions of some hits are called: the list of sessions knows, not the history. */
 function named(
   hits: readonly FoundHit[],
   sessions: readonly LoggedSession[],
@@ -210,9 +208,9 @@ function named(
   const known = new Map(
     sessions.flatMap(item => (wanted.has(item.session) ? [[item.session, item] as const] : [])),
   )
-  return hits.map(({ closeness: _, ...hit }) => {
-    const { title = null, archived = false } = known.get(hit.session) ?? {}
-    return { ...hit, title, archived }
+  return hits.map(({ session, segment, position, kind, part, at, snippet }) => {
+    const { title = null, archived = false } = known.get(session) ?? {}
+    return { session, title, archived, segment, position, kind, part, at, snippet }
   })
 }
 

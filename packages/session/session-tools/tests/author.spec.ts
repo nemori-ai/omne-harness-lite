@@ -473,7 +473,12 @@ describe('the Sessions reads', () => {
     const { sessions, calls } = reads({
       read: vi.fn(async () => ({
         ok: {
-          entries: [entry('5', long), entry('6', long), entry('7', `${long}HERE`), entry('8', long)],
+          entries: [
+            entry('5', long),
+            entry('6', long),
+            entry('7', `${long}HERE`),
+            entry('8', long),
+          ],
           next: 'c-9',
           exhausted: false,
         },
@@ -482,8 +487,14 @@ describe('the Sessions reads', () => {
     const text = await fixture(8192).run('read', { session: 'ses_b', at: '7' }, sessions)
     expect(calls.read).toHaveBeenCalledWith(expect.objectContaining({ at: '7', cursor: null }))
     const [head, body] = text.split('\n')
-    expect(head).toBe('done Sessions read session=ses_b entries=3 exhausted=false next=none after=7')
-    const items = JSON.parse(body!) as { position: string; cut?: true; material: { text: string } }[]
+    expect(head).toBe(
+      'done Sessions read session=ses_b entries=3 exhausted=false next=none after=7',
+    )
+    const items = JSON.parse(body!) as {
+      position: string
+      cut?: true
+      material: { text: string }
+    }[]
     expect(items.map(({ position, cut }) => [position, cut])).toEqual([
       ['5', true],
       ['6', true],

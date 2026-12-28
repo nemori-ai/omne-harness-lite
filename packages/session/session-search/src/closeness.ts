@@ -1,20 +1,16 @@
 import type { Span } from './regex.ts'
 import { SNIPPET_WIDE, type Snippet, snippetAt } from './snippet.ts'
 
-// How close a text comes to what is looked for: Okapi BM25 with the constants the literature
-// gives. A word counts for more the fewer texts hold it, less with each repetition, and less in a
-// long text.
+// Okapi BM25 with the constants the literature gives.
 
 export type Weighed = Readonly<{ piece: string; weight: number }>
 export type Closeness = Readonly<{
   score: number
-  /** Which of the pieces stand in the text, by their place in the list. */
   found: readonly number[]
 }>
 
 const SATURATION = 1.2
 const LENGTH_SHARE = 0.75
-/** The length of a message of the usual size, in UTF-16 units: a text this long is not marked down. */
 const USUAL_LENGTH = 1500
 const MOST_COUNTED = 20
 const MOST_PLACES = 64
@@ -48,8 +44,7 @@ export function closenessOf(text: string, pieces: readonly Weighed[]): Closeness
 
 type Place = Span & Readonly<{ at: number; weight: number }>
 
-/** The places inside one window: those of the window whose different pieces weigh the most, the first of them. */
-function richest(places: readonly Place[], width: number): readonly Place[] {
+function heaviestWindow(places: readonly Place[], width: number): readonly Place[] {
   const held = new Map<number, number>()
   let weight = 0
   let start = 0
@@ -94,5 +89,5 @@ export function passageOf(text: string, folded: string, pieces: readonly Weighed
     )
     .sort((left, right) => left.start - right.start || right.end - left.end)
   const window = Math.floor(SNIPPET_WIDE * 0.7)
-  return snippetAt(text, joined(text, richest(places, window)), SNIPPET_WIDE)
+  return snippetAt(text, joined(text, heaviestWindow(places, window)), SNIPPET_WIDE)
 }

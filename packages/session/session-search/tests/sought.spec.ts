@@ -47,8 +47,8 @@ describe('the words of what is looked for', () => {
   it('are none in blanks and bare punctuation, and bounded in a long text', () => {
     expect(soughtIn(' ?! 。 ')).toEqual([])
     expect(pieces('ab\u0001cd\u0002')).toEqual(['ab', 'cd'])
-    expect(pieces(Array.from({ length: 90 }, (_, at) => `word${String(at)}`).join(' '))).toHaveLength(
-      48,
-    )
+    expect(
+      pieces(Array.from({ length: 90 }, (_, at) => `word${String(at)}`).join(' ')),
+    ).toHaveLength(48)
   })
 })

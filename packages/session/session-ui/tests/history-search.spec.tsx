@@ -610,14 +610,7 @@ describe('the search page', () => {
   it('says it is searching, and when nothing matches says so in the list’s words, with 清除搜索', async () => {
     const fake = createFakeClient()
     const store = new HistorySearchStore(fake.client)
-    render(
-      <HistorySearchPage
-        {...quiet()}
-        store={store}
-        tenant={TENANT}
-        onOpen={() => {}}
-      />,
-    )
+    render(<HistorySearchPage {...quiet()} store={store} tenant={TENANT} onOpen={() => {}} />)
     fireEvent.change(box(), { target: { value: ' 没有的词 ' } })
     fireEvent.submit(box().form!)
     const asked = await fake.next('search-history')
@@ -643,14 +636,7 @@ describe('the search page', () => {
   it('goes back to not searched when the field is cleared, and an answer still on its way is not shown', async () => {
     const fake = createFakeClient()
     const store = new HistorySearchStore(fake.client)
-    render(
-      <HistorySearchPage
-        {...quiet()}
-        store={store}
-        tenant={TENANT}
-        onOpen={() => {}}
-      />,
-    )
+    render(<HistorySearchPage {...quiet()} store={store} tenant={TENANT} onOpen={() => {}} />)
     fireEvent.change(box(), { target: { value: '受理' } })
     fireEvent.submit(box().form!)
     const first = await fake.next('search-history')

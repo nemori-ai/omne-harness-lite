@@ -60,19 +60,20 @@ async function settled(tree: ReleaseTree, session: string, runs = 1) {
 
 describe('the Sessions tool on the release tree', () => {
   it(
-    'finds what was said earlier by words of its own, and reads it with what stands before it (SH-13, SH-14)',
+    'finds what was said earlier by words of its own, again after it looked once, and reads it with what stands before it (SH-10, SH-13, SH-14)',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const target = { id: '' }
       const script = toolCallsByRequest(asked => {
         if (!asked.mentions('look back')) return []
         const results = asked.by('tool')
-        if (results.length === 0) {
+        if (results.length < 2) {
           const text = 'what was the threshold of the compaction, and of flux99?'
-          return [{ id: 'c_near', tool: 'Sessions', arguments: call('search', { text }) }]
+          const id = `c_near_${String(results.length)}`
+          return [{ id, tool: 'Sessions', arguments: call('search', { text }) }]
         }
-        if (results.length > 1) return []
-        const answer = results[0]!.text
+        if (results.length > 2) return []
+        const answer = results[1]!.text
         const hits = JSON.parse(answer.slice(answer.indexOf('\n[') + 1).split('\n')[0]!) as {
           session: string
           position: string
@@ -81,7 +82,11 @@ describe('the Sessions tool on the release tree', () => {
         return [{ id: 'c_around', tool: 'Sessions', arguments: call('read', { session, at }) }]
       })
       const exitCode = await onReleaseTree({ script }, async tree => {
-        for (const text of ['the plan is to rest', 'what is the weather', 'the garden of the house'])
+        for (const text of [
+          'the plan is to rest',
+          'what is the weather',
+          'the garden of the house',
+        ])
           await settled(tree, await tree.startSession(text))
         target.id = await tree.startSession('what do we set the compaction to')
         await settled(tree, target.id)
@@ -90,7 +95,9 @@ describe('the Sessions tool on the release tree', () => {
         expect(sent.status).toBe(0)
         await settled(tree, target.id, 2)
         const reader = await tree.startSession('look back')
-        const [near, around] = (await settled(tree, reader)).split('done Sessions read')
+        const [found, around] = (await settled(tree, reader)).split('done Sessions read')
+        const [, before, near] = found!.split('done Sessions search')
+        expect(near).toBe(before)
         expect(near).toContain('complete=true nowhere=["flux99"]')
         const [first] = JSON.parse(near!.slice(near!.indexOf('\n[') + 1).split('\n')[0]!) as {
           session: string

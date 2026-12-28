@@ -43,8 +43,7 @@ export type SessionsBindingPorts = Readonly<{
 /** `show` finds one session by walking the two lists; past this many pages it stops and says so. */
 const SHOW_PAGES = 20
 const SHOW_PAGE = 100
-/** How many messages before a position are read with it. */
-const BEFORE = 2
+const MESSAGES_BEFORE = 2
 const absent = (what: string) => ({
   failure: { kind: 'unavailable', diagnostic: `${what} is not available` } as const,
 })
@@ -123,7 +122,6 @@ const textOf = ({ before, match, after, rest = [] }: Snippet): string =>
 
 type Listing = (after: string | null) => ReturnType<SessionDirectory<unknown>['list']>
 
-/** One list walked for one session: found, not in it, or walked as far as allowed. */
 async function findIn(
   list: Listing,
   session: string,
@@ -153,9 +151,8 @@ async function readAround(begin: Begin, at: string, bytes: number): ReturnType<B
   const back = await begin(at, 'backward', Math.ceil(bytes / 4))
   if ('failure' in back) return back
   const { entries } = back.ok
-  const said = entries.filter(({ kind }) => kind.startsWith('message.')).slice(0, BEFORE)
+  const said = entries.filter(({ kind }) => kind.startsWith('message.')).slice(0, MESSAGES_BEFORE)
   const first = said.at(-1)
-  // A reading starts after the entry it is given, so the first of them is put back in front.
   if (first === undefined) return begin(null, 'forward', bytes)
   const page = await begin(first.id, 'forward', bytes)
   if ('failure' in page) return page

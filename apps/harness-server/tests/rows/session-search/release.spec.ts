@@ -164,11 +164,11 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
       const script = toolCallsThenText(() => [
         {
           id: 'c_look',
-          tool: 'Sessions',
+          tool: 'Shell',
           arguments: JSON.stringify({
-            command: 'search',
+            command: 'execute',
             intent: `find ${WORD}`,
-            params: { exact: typed },
+            params: { script: `: ${typed}` },
           }),
         },
       ])

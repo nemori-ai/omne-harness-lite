@@ -52,8 +52,7 @@ export const searchHistory = object({
       ],
     },
   },
-  // The literals are what is looked for in the asker's own words: the messages that come closest,
-  // closest first, on one page. Left out: every message that holds all of them, newest first.
+  // The literals are the asker's own words: the messages closest to them, on one page.
   closest: { rule: boolean, optional: true, since: 35 },
   cursor: { rule: nullable(text) },
   limit: { rule: { kind: 'positive-integer' }, optional: true },
@@ -70,7 +69,6 @@ const searchHit = object({
       before: { rule: anyText },
       match: { rule: anyText },
       after: { rule: anyText },
-      // Of several words that stand apart: the later ones, each with the text up to the next.
       rest: {
         rule: {
           kind: 'array',
@@ -81,7 +79,6 @@ const searchHit = object({
       },
     }),
   },
-  // What its session is called now; null: it has no title.
   title: { rule: nullable(anyText), optional: true, since: 35 },
   archived: { rule: boolean, optional: true, since: 35 },
 })

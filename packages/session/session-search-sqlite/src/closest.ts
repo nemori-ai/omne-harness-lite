@@ -15,14 +15,10 @@ export type StoreClosestRequest = Omit<ClosestRequest, 'tenant' | 'sessions' | '
 export type StoreClosest = Pick<StoreCandidates, 'stamp' | 'covered' | 'rows'> &
   Pick<Closest, 'pieces' | 'holding'>
 
-/** Rows gone through to find those with the most telling pieces: the rarest pieces bring theirs in
- * first, and what the common ones add is seen when the text is read. */
+/** The rarest pieces list their rows first; what common ones add is seen when a text is read. */
 const MOST_LISTED = 60_000
-/** Of those, how many are measured for their length before the closest are read. */
 const MOST_MEASURED = 4000
-/** From about this many bytes on a text is long: a shorter one gains little by being short. */
-const LONG_BYTES = 10_000
-/** Past this many sessions their marks are not asked of the index but of the rows found. */
+const LONG_TEXT_BYTES = 10_000
 const MOST_MARKED = 64
 
 type Asked = Readonly<{ match: string; weight: number; holding: number }>
@@ -39,7 +35,6 @@ function listed(asked: readonly Asked[]): readonly Asked[] {
   return rarest.filter(({ holding }, at) => (rows += holding) <= MOST_LISTED || at === 0)
 }
 
-// The days of the row numbers are not asked for: the time of a row is, where a window is given.
 function topOf(
   handles: Handles,
   handle: Handle,
@@ -59,7 +54,7 @@ function topOf(
   } GROUP BY f.id ORDER BY weight DESC, f.id DESC LIMIT ${String(MOST_MEASURED)}`
   // A long text holds many words by its length alone. How long one is, is read without the text.
   const sql = `SELECT c.id AS id FROM (${held}) c JOIN text t ON t.id = c.id
-    ORDER BY c.weight / (${String(LONG_BYTES)} + octet_length(t.document)) DESC, c.id DESC LIMIT ?`
+    ORDER BY c.weight / (${String(LONG_TEXT_BYTES)} + octet_length(t.document)) DESC, c.id DESC LIMIT ?`
   const terms = asked.flatMap(({ weight, match }) => [weight, match])
   const bounds = [BigInt(window.from ?? 0), BigInt(window.to ?? Number.MAX_SAFE_INTEGER)]
   const kept = checked === null ? [] : [JSON.stringify(checked)]
@@ -80,7 +75,10 @@ function newestOf(
   const [sql, args] =
     narrowing === ALL
       ? ['SELECT id FROM doc ORDER BY id DESC LIMIT ?', []]
-      : ['SELECT rowid AS id FROM grams WHERE grams MATCH ? ORDER BY rowid DESC LIMIT ?', [narrowing]]
+      : [
+          'SELECT rowid AS id FROM grams WHERE grams MATCH ? ORDER BY rowid DESC LIMIT ?',
+          [narrowing],
+        ]
   return handles
     .statement(handle, sql)
     .all(...args, limit)

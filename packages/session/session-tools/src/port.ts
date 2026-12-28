@@ -53,7 +53,6 @@ export type SessionsHit = Readonly<{
   part: string
   at: string | null
   title: string | null
-  /** The words around the match, as they were recorded. */
   text: string
 }>
 export type SessionsSearchPage = Readonly<{
@@ -61,7 +60,6 @@ export type SessionsSearchPage = Readonly<{
   next: string | null
   complete: boolean
   incomplete: string | null
-  /** Of what is looked for in one's own words: the words no message holds. */
   nowhere: readonly string[]
   unplaced: number
 }>
@@ -84,7 +82,6 @@ export type SessionsReadInput = Readonly<{
   /** First the conversation a forked session started from. */
   inherited?: true
   after?: string
-  /** From a little before this position on, with the entry itself. */
   at?: string
   segment?: number
 }>

@@ -132,10 +132,7 @@ function HitRows({ hits, now, onOpen }: RowsProps & { hits: readonly SearchHit[]
   )
 }
 
-function SessionHits({
-  group: { session, hits },
-  ...rows
-}: RowsProps & { group: HitGroup }) {
+function SessionHits({ group: { session, hits }, ...rows }: RowsProps & { group: HitGroup }) {
   const rest = hits.slice(FIRST)
   const { title, archived } = hits[0]!
   // A server that does not say what a session is called leaves its number.

@@ -53,7 +53,6 @@ export type CandidateRequest = Readonly<{
   sessions: readonly SessionId[] | null
   window: Readonly<{ from: number | null; to: number | null }>
   before: DocId | null
-  /** How many rows to look at, not how many to give. */
   limit: number
   /** The stamp of the covers the asker holds; while it stands, they are not sent again. */
   known: CoverStamp | null
@@ -61,10 +60,8 @@ export type CandidateRequest = Readonly<{
 
 export type ClosestRequest = Omit<CandidateRequest, 'plan' | 'before' | 'spec'> &
   Readonly<{
-    /** What a row must hold beside a piece: the kinds, the parts, what the model reads. */
     narrowing: GramPlan
     pieces: readonly Readonly<{ piece: string; plan: GramPlan }>[]
-    /** The spec to judge with, once each piece is weighed by how many rows in scope hold it. */
     spec: Omit<JudgeSpec, 'content'>
   }>
 
@@ -74,7 +71,6 @@ export type Closest = Readonly<{
   pieces: readonly Weighed[]
   /** How many rows in scope hold each piece; null: too many ways to say to be counted. */
   holding: readonly (number | null)[]
-  /** Those with the most telling pieces, at most `limit`, in no order. */
   rows: readonly CandidateRow[]
 }>
 
@@ -105,7 +101,6 @@ export interface HistoryIndex {
   readonly writer?: IndexWriter
   state(tenant: TenantId): Promise<IndexState>
   candidates(input: CandidateRequest): Promise<Outcome<Candidates, IndexFailure>>
-  /** The rows that hold the pieces that tell the most, judged with the weights it found. */
   closest(input: ClosestRequest): Promise<Outcome<Closest, IndexFailure>>
   covers(
     tenant: TenantId,

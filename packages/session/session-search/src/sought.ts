@@ -8,7 +8,8 @@ const MOST_PIECES = 48
 const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u
 const RUNS =
   /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]+|[^\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]+/gu
-const EDGES = /^[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}"'`,.;:?!、。]+|[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}"'`,.;:?!、。]+$/gu
+const EDGES =
+  /^[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}"'`,.;:?!、。]+|[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}"'`,.;:?!、。]+$/gu
 
 function piecesOf(run: string): readonly string[] {
   if (!UNSPACED.test(run)) return [run.replaceAll(EDGES, '')].filter(piece => piece !== '')

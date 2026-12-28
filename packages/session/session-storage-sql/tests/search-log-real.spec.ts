@@ -53,7 +53,15 @@ it('reads sessions, commits and single entries through the read handlers of the 
   const before = await log.stamp(TENANT_A)
   expect(before).toEqual({ ok: { sessions: 1, total: '3', archived: 0 } })
   expect(await log.sessions(TENANT_A)).toEqual({
-    ok: [{ session: 'session-1', title: 'input the first words', tail: '3', archived: false, workspaces: [] }],
+    ok: [
+      {
+        session: 'session-1',
+        title: 'input the first words',
+        tail: '3',
+        archived: false,
+        workspaces: [],
+      },
+    ],
   })
   expect(await log.sessions(TENANT_B)).toEqual({ ok: [] })
 
@@ -103,6 +111,14 @@ it('reads sessions, commits and single entries through the read handlers of the 
   // SE-34: every read a search makes leaves the sessions it read where they stood.
   expect(await log.stamp(TENANT_A)).toEqual(before)
   expect(await log.sessions(TENANT_A)).toEqual({
-    ok: [{ session: 'session-1', title: 'input the first words', tail: '3', archived: false, workspaces: [] }],
+    ok: [
+      {
+        session: 'session-1',
+        title: 'input the first words',
+        tail: '3',
+        archived: false,
+        workspaces: [],
+      },
+    ],
   })
 }, 60_000)

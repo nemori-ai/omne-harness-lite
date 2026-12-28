@@ -13,11 +13,8 @@ import { hitOf } from './search-walk.ts'
 import type { Incomplete, SearchFailure } from './search.ts'
 import type { Sought } from './sought.ts'
 
-// The messages that come closest to what is looked for. The index names those with the most
-// telling pieces and says what each piece weighs; what it has not reached is judged in the logs
-// with the same weights, and both are put in one order.
+// The index weighs the pieces; what it has not reached is judged in the logs with those weights.
 
-/** How many rows are judged by their text: past this many, more of them change nothing measured. */
 const LOOKED_AT = 100
 
 export type ClosestPage = Readonly<{
@@ -38,7 +35,6 @@ type Read = Readonly<{
 
 const pieceTexts = (sought: readonly Sought[]) => sought.flatMap(word => word.pieces)
 
-/** Without an index nothing says how rare a piece is: they all weigh the same. */
 const unweighed = (sought: readonly Sought[]): Weighed => {
   const pieces = pieceTexts(sought).map(piece => ({ piece, weight: weightOf(1, 1) }))
   return { pieces, holding: pieces.map(() => 0), rows: [] }
@@ -101,7 +97,6 @@ async function tailsOf(
   const query: CompiledQuery = { ...input.query, spec: { ...input.query.spec, content } }
   const run = {
     deps,
-    // Which of them come closest is known once all were read, so none of them fills the page.
     input: { ...input, query, pageSize: Infinity },
     hits: [],
     spent: { bytes: 0 },
@@ -114,7 +109,6 @@ async function tailsOf(
   return { hits: run.hits, left: end.kind === 'done' ? 0 : end.left }
 }
 
-/** Closer first, then newer; the rest only makes one order of it. */
 function closerFirst(left: FoundHit, right: FoundHit): number {
   const by = right.closeness!.score - left.closeness!.score
   if (by !== 0) return by
@@ -124,7 +118,6 @@ function closerFirst(left: FoundHit, right: FoundHit): number {
   return Number(right.position) - Number(left.position)
 }
 
-/** The words none of whose pieces stands anywhere that was looked at. */
 function nowhereIn(
   sought: readonly Sought[],
   { holding }: Weighed,

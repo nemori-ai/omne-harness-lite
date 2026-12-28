@@ -431,9 +431,7 @@ function closestRows(
   { sessions, narrowing, pieces, window, spec, limit }: ClosestRequest,
 ): Pick<Closest, 'pieces' | 'holding' | 'rows'> {
   const scoped = all.filter(
-    row =>
-      (sessions === null || sessions.includes(row.session)) &&
-      planAdmits(narrowing, row.text),
+    row => (sessions === null || sessions.includes(row.session)) && planAdmits(narrowing, row.text),
   )
   const holding = pieces.map(({ plan }) => scoped.filter(row => planAdmits(plan, row.text)).length)
   const weighed = pieces.map(({ piece }, at) => ({

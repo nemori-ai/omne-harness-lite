@@ -157,7 +157,13 @@ describe('the Sessions binding of the release', () => {
   })
 
   it('reads around a position: from two messages before it on, with the entry itself in it (SH-14)', async () => {
-    const kinds = ['session.opened', 'message.user', 'run.started', 'message.assistant', 'message.tool']
+    const kinds = [
+      'session.opened',
+      'message.user',
+      'run.started',
+      'message.assistant',
+      'message.tool',
+    ]
     const log = Array.from({ length: 12 }, (_, at) => ({
       id: String(at + 1),
       kind: at === 5 ? 'session.opened' : kinds[1 + (at % 4)]!,

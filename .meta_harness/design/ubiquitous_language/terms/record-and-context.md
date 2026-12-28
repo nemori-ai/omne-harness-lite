@@ -118,7 +118,7 @@
 > **EN**: An append-only record of how a work thread stands: which inputs were accepted and what became of each, what the person set and allowed, whether it is archived, and which session it is at. It is written in one sequence with the logs of its sessions; the kind of an entry tells which of them it belongs to, and entries of both can stand in one commit when needed.
 
 - **形态**：对象
-- **出处**：[会话与工作：在协作历史中看清发生过什么](../../product/sessions-and-work/design.md#在协作历史中看清发生过什么)（rev 24）
+- **出处**：[会话与工作：在协作历史中看清发生过什么](../../product/sessions-and-work/design.md#在协作历史中看清发生过什么)（rev 25）
 - **别混**：不是[会话日志](#ul-session-log--会话日志--session-log)。会话日志记那一段里发生过什么：每一轮、每次调用、模型的每条回复
 
 ### UL-session-log-projection · 会话日志投影 · Session Log Projection
@@ -1118,7 +1118,7 @@
 
 - **形态**：属性
 - **出处**：[运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-可替换的上下文压缩服务)（rev 17） ·
-  [会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 24）
+  [会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 25）
 - **别混**：**不是[压缩记录](#ul-compaction-record--压缩记录--compaction-record)**——压缩记录追加在原会话日志里，使原会话同一轮继续；接续交接棒是新会话的开篇，使它从干净窗口起步
 
 ### UL-compacted-range · 压缩覆盖范围 · Compacted Range

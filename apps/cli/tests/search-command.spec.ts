@@ -64,10 +64,15 @@ const found = (body: unknown): Answer => ({ outcome: 'succeeded', body })
 const OTHER_SESSION = 'fedcba9876543210'.repeat(4)
 
 describe('omne search', () => {
-  it('finds what comes closest to a text of one\'s own words, each word marked, under the title of its session', async () => {
+  it("finds what comes closest to a text of one's own words, each word marked, under the title of its session", async () => {
     const near = hit('17', {
       title: '定\n触发线',
-      snippet: { before: 'a ', match: '触发线', after: ' is ', rest: [{ match: '四成', after: '.' }] },
+      snippet: {
+        before: 'a ',
+        match: '触发线',
+        after: ' is ',
+        rest: [{ match: '四成', after: '.' }],
+      },
     })
     const service = await searching(() => found(page([near], { nowhere: ['cu13', '阈值'] })))
     const result = await cli(['search', '--text', '触发线 是几成 cu13'])
