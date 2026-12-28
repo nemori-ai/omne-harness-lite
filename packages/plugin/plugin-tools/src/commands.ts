@@ -400,6 +400,23 @@ function cutRanks(told: readonly string[]): number[] {
   })
 }
 
+/** Which lines stay: all of rank 0, then of rank 1 each that still fits, then of rank 2 the first ones that do. */
+function keptWithin(told: readonly string[], rank: readonly number[], room: number): boolean[] {
+  const keep = rank.map(each => each === 0)
+  let left = room
+  for (const tier of [1, 2])
+    for (const [index, line] of told.entries()) {
+      if (rank[index] !== tier) continue
+      if (sizeOf(line) + 1 > left) {
+        if (tier === 2) break
+        continue
+      }
+      keep[index] = true
+      left -= sizeOf(line) + 1
+    }
+  return keep
+}
+
 /** The first look at one entry, cut to one readable go: the head, whether plugins may put there, what code gives back, how to try one, the exemplars, the ports lent, the member to copy and a share of what is placed now stay whole; the rest stays while it fits, the fields last, since each can be read on its own. Exemplars give way first where these do not fit. */
 export function firstLook(lines: readonly string[]): readonly string[] {
   const at = lines.indexOf('now:')
@@ -411,23 +428,13 @@ export function firstLook(lines: readonly string[]): readonly string[] {
   const roomiest = cutRanks(told)
   const giveWay = bytesOf(whole(roomiest)) <= room ? new Set<number>() : exemplarsIn(told)
   const rank = roomiest.map((each, index) => (giveWay.has(index) ? 1 : each))
-  let left = room - bytesOf(whole(rank))
+  const left = room - bytesOf(whole(rank))
   if (left < 0) {
     const kept = cutTo(whole(rank), room - 120, () => '')
     const shown = kept.filter(line => line !== '')
     return [...shown, MORE_FIELDS(told.length - shown.length), ...placed]
   }
-  const keep = rank.map(each => each === 0)
-  for (const tier of [1, 2])
-    for (const [index, line] of told.entries()) {
-      if (rank[index] !== tier) continue
-      if (sizeOf(line) + 1 > left) {
-        if (tier === 2) break
-        continue
-      }
-      keep[index] = true
-      left -= sizeOf(line) + 1
-    }
+  const keep = keptWithin(told, rank, left)
   const givenBack = [...giveWay].filter(index => keep[index])
   if (givenBack.length === 1) keep[givenBack[0] as number] = false
   const first = keep.indexOf(false)
