@@ -61,7 +61,7 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
   ],
   'not-on-screen': [
     { why: 'not-on-screen' },
-    'did not run: the window cannot be seen now: it is minimized or on another desktop. First ask the person to bring it up. Then send the same call again.',
+    'did not run: there is no picture of the window now: it is minimized, on another desktop, or a panel that its application puts away while nobody works in it. First read its structure and go by the references, which works all the same; only where that has not what you need, ask the person to bring it up. Then send the same call again.',
   ],
   'not-answering': [
     { why: 'not-answering' },
