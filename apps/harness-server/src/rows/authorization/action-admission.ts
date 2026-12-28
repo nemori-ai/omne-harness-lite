@@ -231,7 +231,6 @@ export async function judgeStanding(
   }
 }
 
-/** Of a gate a target of which is prohibited, an action that may land on that one is for a person to release, each time. */
 async function strictWhereUnread(
   judging: Judging,
   gate: Judged,
