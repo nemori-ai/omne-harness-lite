@@ -207,6 +207,7 @@
 - 写不进源，模型里只有停在删除之前的那一种；其余的写不进，保留期，合进几个源，都由用例守。
 - `CopyLanding.tla` 里改动只有加，没有文件的删除、新建与改名；删除与改名在源码级那几份里。合并按行怎样做，由 `CopyStore` 的契约测试守。
 - 文件与目录互换那一瞬不在模型里：先让开才写得进，停在那一瞬，字只在记录里。产品撞见目录挡着就整次停下，不丢字。
+- 分大小写的盘上，只改大小写就是改名，由 `copy-landing-renamed*` 那几份守；`copy-landing-respelled*` 只说不分大小写的盘。
 - 只改大小写的文件带进**副本**的那几步不在模型里，模型里只有写源那一头。由 [`respelled.spec.ts`](../../../../packages/workspace/workspace-local/tests/copies/respelled.spec.ts) 逐个停机点守：每一次写的前、中、后各停一次。
 - `Write` 是一步，它自己怎样不丢由[写一个文件](../content-swap/formal-mapping.md)守。
 - 只检查安全性质。做不做得完归[谁先合进源](../landing-turns/formal-mapping.md)。

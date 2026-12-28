@@ -13,6 +13,7 @@ const [FIRST, NEW, GONE, CART] = [
   'src/gone.ts',
   'src/cart.ts',
 ] as const
+const OTHER = 'src/PRICE.ts'
 const CART_WAS = withLine(2, '2')
 const never = new AbortController().signal
 const isOneFileInAnyCase = existsSync(tmpdir().toUpperCase())
@@ -69,6 +70,8 @@ const WORK = {
     await does({ [NEW]: 'all\nof\nit\nanew\n' })(shop)
     await removes(FIRST)(shop)
   },
+  'gives it its other spelling': async ({ fee }: SmallShop) =>
+    rename(join(fee.directory, FIRST), join(fee.directory, OTHER)),
 } satisfies Record<string, Act>
 type Work = keyof typeof WORK
 
@@ -135,16 +138,21 @@ const everyWay = (work: Work, acts: readonly Act[]) =>
     ),
   )
 
+// Where the disk takes both spellings for one file, none is left to remove once the other is there.
+const isOfThisDisk = (work: Work) => !isOneFileInAnyCase || work !== 'gives it its other spelling'
 describe.each(Object.keys(WORK) as Work[])(
   'a landing that stops before it removes a file, of a copy that %s,',
   work => {
-    it.each(STAYS)('leaves it once it is taken out, and %s', async (_name, acts, files) => {
-      const [whole, ...halves] = await everyWay(work, acts)
-      expect(halves).toEqual([whole, whole])
-      expect(whole!.source).toMatchObject(files)
-    })
+    it.runIf(isOfThisDisk(work)).each(STAYS)(
+      'leaves it once it is taken out, and %s',
+      async (_name, acts, files) => {
+        const [whole, ...halves] = await everyWay(work, acts)
+        expect(halves).toEqual([whole, whole])
+        expect(whole!.source).toMatchObject(files)
+      },
+    )
 
-    it.each(GOES)('removes it where %s', async (_name, acts) => {
+    it.runIf(isOfThisDisk(work)).each(GOES)('removes it where %s', async (_name, acts) => {
       const [whole, ...halves] = await everyWay(work, acts)
       expect(halves).toEqual([whole, whole])
       expect(whole!.source).not.toHaveProperty([FIRST])
@@ -227,16 +235,25 @@ it('leaves every file it had not removed, and says to its line who brought them 
 it.runIf(isOneFileInAnyCase)(
   'is taken out as a whole where a file has its other spelling and not yet what is new in it',
   async () => {
-    const other = 'src/PRICE.ts'
     const work: Act = async ({ fee }) => {
-      await rename(join(fee.directory, FIRST), join(fee.directory, other))
-      await put(fee.directory, { [other]: 'price\nand fee\n', 'src/a.ts': 'a\n' })
+      await rename(join(fee.directory, FIRST), join(fee.directory, OTHER))
+      await put(fee.directory, { [OTHER]: 'price\nand fee\n', 'src/a.ts': 'a\n' })
     }
     const was = { [FIRST]: 'price\n', [GONE]: 'gone\n', [CART]: CART_WAS }
-    const { source: once } = await after(work, 'cannot be written', [out], [other])
+    const { source: once } = await after(work, 'cannot be written', [out], [OTHER])
     expect(once).toEqual(was)
-    const { source, copy } = await after(work, 'cannot be written', [out, lands], [other])
+    const { source, copy } = await after(work, 'cannot be written', [out, lands], [OTHER])
     expect(source).toEqual({ ...was, [FIRST]: 'price\nand fee\n', 'src/a.ts': 'a\n' })
     expect(copy).toEqual(source)
   },
 )
+
+it('still gets its other spelling, and is there once, where the landing taken out stopped before it', async () => {
+  const work: Act = async shop => {
+    await rename(join(shop.fee.directory, FIRST), join(shop.fee.directory, OTHER))
+    await does({ 'lib/a.ts': 'a\n' })(shop)
+  }
+  const { source, copy } = await after(work, 'cannot be written', [out, lands], [FIRST, OTHER])
+  expect(source).toEqual({ [OTHER]: 'price\n', [GONE]: 'gone\n', [CART]: CART_WAS })
+  expect(copy).toEqual(source)
+})
