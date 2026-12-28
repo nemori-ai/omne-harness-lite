@@ -5,16 +5,15 @@ import type { ProducerFact } from './faces.ts'
 import { admitDerivedOf, noTerms, type IntakeTerms } from './input-sources.ts'
 import type { Decision } from './judgments.ts'
 import { othersChangedInput } from './others-changed-input.ts'
-import { toldFilesAfter, type FileMarked } from './told-files.ts'
+import { isToldSince, toldFilesAfter, type FileMarked } from './told-files.ts'
 import type { InInstance, TouchedFile } from './touched-files.ts'
 import type { RoutedInput, WorkSnapshot } from './values.ts'
 
-/** How far a session has heard what others changed in one instance. */
 export type HeardPlace = InInstance & Readonly<{ position: number }>
 
 export type ChangedBy =
   | Readonly<{ kind: 'person' }>
-  | Readonly<{ kind: 'agent'; session: string | null }>
+  | Readonly<{ kind: 'agent'; session: string | null; landedLine?: string }>
   | Readonly<{ kind: 'participant' }>
   | Readonly<{ kind: 'unknown' }>
 
@@ -27,9 +26,24 @@ export type HeardFile = Readonly<{
   lines: readonly Readonly<{ start: number; count: number }>[] | null
 }>
 
+/** What a line of work brought into the source is taken out again, or brought in again. `asked`: what came later hangs together with it, and it is still to be done by hand. `count`: of its files, of which the first are named. */
+export type HeardLanding = Readonly<{
+  landing: string
+  name: string
+  toward: 'out' | 'in'
+  is: 'done' | 'asked'
+  count: number
+}>
+
 /** One change of others as the session was told of it. `name` is the workspace, where several are attached. */
 export type HeardChange = InInstance &
-  Readonly<{ id: string; by: ChangedBy; name: string | null; files: readonly HeardFile[] }>
+  Readonly<{
+    id: string
+    by: ChangedBy
+    name: string | null
+    files: readonly HeardFile[]
+    landing?: HeardLanding
+  }>
 
 export type OthersChanges = Readonly<{
   /** The places it was asked from: the session is at these still, or nothing is told. */
@@ -71,7 +85,8 @@ export function applyOthersChanged(
 
 export const OTHERS_CHANGED_EVIDENCE_OWNER = 'session-others-changed'
 
-const isMoved = (snapshot: WorkSnapshot, { from, heard }: OthersChanges): boolean =>
+const isMoved = (snapshot: WorkSnapshot, { from, heard, marks }: OthersChanges): boolean =>
+  isToldSince(snapshot.touchedFiles ?? [], marks) ||
   heard.some(place => {
     const at = heardPlaceOf(snapshot, place)
     return at !== (from.find(each => keyOf(each) === keyOf(place))?.position ?? null)

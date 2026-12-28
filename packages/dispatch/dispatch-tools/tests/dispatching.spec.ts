@@ -201,7 +201,10 @@ describe('the dispatch command: the segment after the wait', () => {
       answered(dispatchOf({ state: 'failed', failure, isolation, landing })),
     )
     expect(JSON.stringify(failed)).toContain('cart.ts overlaps')
-    expect(JSON.stringify(failed)).toContain('write to that session with Agents message')
+    expect(JSON.stringify(failed)).toContain('Have it go on with Agents message to that session')
+    const taken = await resume(answered(dispatchOf({ state: 'withdrawn', isolation, landing })))
+    expect(JSON.stringify(taken)).toContain('do not dispatch it again')
+    expect(JSON.stringify(taken)).not.toContain('Have it go on')
   })
 
   it('says when the report is the last reply of the run, and when it was cut', async () => {

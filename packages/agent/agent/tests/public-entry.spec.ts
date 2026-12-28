@@ -22,9 +22,11 @@ it('root entry exports the loop engine, the official loop definition and the two
     'LIVE_LOOP',
     'OFFICIAL_LOOP',
     'OFFICIAL_LOOPS',
+    'actionPositionExecution',
     'agentModelDeliverySchema',
     'agentPassSegments',
     'agentToolDeliverySchema',
+    'askingCallOf',
     'askingMessageOf',
     'createAgentActionQualification',
     'createAgentCompactionCustodyEvidence',
@@ -42,6 +44,7 @@ it('root entry exports the loop engine, the official loop definition and the two
     'pinnedLoop',
     'readModelDeliveryMaterial',
     'readToolDeliveryMaterial',
+    'replyMessageId',
     'toolRequestMaterial',
   ])
 })

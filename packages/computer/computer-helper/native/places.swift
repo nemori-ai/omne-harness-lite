@@ -1,0 +1,108 @@
+// The windows of the person stay where they are while a display of ours comes or goes. Every application hears that the
+// displays are others now and puts its windows where it thinks they belong: one that reaches over an edge is pulled in.
+// Nothing keeps it from that, so what moved is put back at once.
+import AppKit
+import ApplicationServices
+
+private func uptime() -> Double { ProcessInfo.processInfo.systemUptime }
+
+final class WindowPlaces: @unchecked Sendable {
+  private struct Kept {
+    let pid: pid_t
+    var frame: CGRect
+    var window: AXUIElement?
+    var tries = 0
+  }
+  /// The system goes on telling of it for a while, and some applications take their time.
+  private static let seconds = 3.0
+  private let lock = NSLock()
+  private var kept: [CGWindowID: Kept] = [:]
+  private var (until, isWatched) = (0.0, false)
+
+  /// `within`: the displays that are theirs.
+  func hold<T>(within displays: [CGRect], _ change: () -> T) -> T {
+    let shown = Self.shown(within: displays)
+    let known = Self.asked(Set(shown.map(\.pid)))
+    lock.withLock {
+      for one in shown where kept[one.id] == nil { kept[one.id] = Kept(pid: one.pid, frame: one.frame, window: known[one.id]) }
+      until = .infinity
+      guard !isWatched, !kept.isEmpty else { return }
+      isWatched = true
+      let watch = Thread(block: watches)
+      watch.qualityOfService = .userInteractive
+      watch.start()
+    }
+    defer { lock.withLock { until = uptime() + Self.seconds } }
+    return change()
+  }
+  /// Waits until those that were to move have moved and stand where they were again.
+  func settles() {
+    let end = uptime() + 1.5
+    var since = uptime()
+    while uptime() < end, uptime() - since < 0.7 {
+      let now = inOrder()
+      if lock.withLock({ now.contains { one in kept[one.id].map { $0.frame != one.frame && $0.window != nil && $0.tries < 5 } ?? false } }) { since = uptime() }
+      usleep(10_000)
+    }
+  }
+  /// One that reaches over an edge is moved whenever a display goes, so none goes for as long as there is one.
+  static func reachesOut(_ displays: [CGRect]) -> Bool {
+    shown(within: displays).contains { one in !displays.contains { $0.contains(one.frame) } }
+  }
+
+  private static func shown(within displays: [CGRect]) -> [Shown] {
+    inOrder().filter { one in displays.contains { $0.intersects(one.frame) } }
+  }
+  /// Before anything moves: an application that is busy with its windows is slow to say which is which.
+  private static func asked(_ pids: Set<pid_t>) -> [CGWindowID: AXUIElement] {
+    let (lock, all) = (NSLock(), Array(pids))
+    nonisolated(unsafe) var known: [CGWindowID: AXUIElement] = [:]
+    DispatchQueue.concurrentPerform(iterations: all.count) { at in
+      let app = AXUIElementCreateApplication(all[at])
+      AXUIElementSetMessagingTimeout(app, 0.2)
+      for window in (try? attribute(app, kAXWindowsAttribute)) as? [AXUIElement] ?? [] {
+        if let number = numberOf(window) { lock.withLock { known[number] = window } }
+      }
+    }
+    return known
+  }
+
+  private func watches() {
+    while true {
+      autoreleasepool(invoking: looks)
+      let isOver = lock.withLock { () -> Bool in
+        guard uptime() > until else { return false }
+        (kept, isWatched) = ([:], false)
+        return true
+      }
+      if isOver { return }
+      usleep(4_000)
+    }
+  }
+  private func looks() {
+    let isTheirs = CGEventSource.buttonState(.hidSystemState, button: .left)
+    var moved: [pid_t: [(CGWindowID, AXUIElement, CGRect)]] = [:]
+    let now = inOrder()
+    lock.withLock {
+      for one in now {
+        guard let was = kept[one.id], was.frame != one.frame else { continue }
+        // They have hold of it themselves: where they let go of it is its place.
+        if isTheirs { kept[one.id]?.frame = one.frame; continue }
+        guard was.tries < 5, let window = was.window else { continue }
+        kept[one.id]?.tries += 1
+        moved[one.pid, default: []].append((one.id, window, was.frame))
+      }
+    }
+    let all = Array(moved.values)
+    DispatchQueue.concurrentPerform(iterations: all.count) { at in for (_, window, frame) in all[at] { Self.puts(window, frame) } }
+  }
+  /// Its size first: one that is made larger at its place may be pulled in once more.
+  private static func puts(_ window: AXUIElement, _ box: CGRect) {
+    var (at, size) = (box.origin, box.size)
+    AXUIElementSetMessagingTimeout(window, 0.3)
+    if (try? Box(window))?.frame.size != size, let size = AXValueCreate(.cgSize, &size) {
+      AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, size)
+    }
+    if let at = AXValueCreate(.cgPoint, &at) { AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, at) }
+  }
+}

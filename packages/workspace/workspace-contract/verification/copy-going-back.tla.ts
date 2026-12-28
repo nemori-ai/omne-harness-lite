@@ -1,23 +1,16 @@
-import {
-  landingModel,
-  START,
-  type InCopy,
-  type InSource,
-  type Path,
-  type World,
-} from './landing-world.ts'
-import { GOES_BACK } from './landing-plans.ts'
+import { landingModel, type Path, type World } from './landing-world.ts'
+import { GOES_BACK, madeFirst } from './landing-plans.ts'
 
 const model = landingModel({ ...GOES_BACK, stops: 0 })
-let world: World = START
+let world: World = madeFirst(GOES_BACK)
 
-export const doEdit = (index: 0 | 1) => {
+export const doEdit = (index: 1) => {
   world = model.edit(world, index)
 }
-export const doInCopy = (act: InCopy) => {
+export const doInCopy = (act: 'take in early' | 'finish' | 'begin') => {
   world = model.inCopy(world, 'a', act)
 }
-export const doInSource = (act: InSource) => {
+export const doInSource = (act: 'settle' | 'close' | 'stop') => {
   world = model.inSource(world, act)
 }
 export const doWrite = (at: Path) => {
@@ -25,9 +18,6 @@ export const doWrite = (at: Path) => {
 }
 export const doUndo = (of: 0 | 1) => {
   world = model.undo(world, of)
-}
-export const doMark = () => {
-  world = model.markCopy(world)
 }
 export const doGoBack = () => {
   world = model.goBack(world)

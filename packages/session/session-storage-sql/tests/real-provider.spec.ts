@@ -1,3 +1,4 @@
+import { createSessionPrincipalBindings } from '../src/index.ts'
 import { sessionCommitCommands } from '../src/participants.ts'
 // @module-tag slow
 import { spawn } from 'node:child_process'
@@ -14,6 +15,7 @@ import {
   initializationFixtureFacts,
   initializationFixtureGuard,
   operationId,
+  sessionId,
   sessionEntriesConformance,
   type SessionTransactionsFixture,
 } from '@omne-harness/session-contract/testing'
@@ -51,6 +53,8 @@ const failureOf = (value: unknown): Record<string, unknown> => {
   return (value as { failure: Record<string, unknown> }).failure
 }
 
+const ALLOWED = { kind: 'allowed', evidence: evidence('access/create') } as const
+const DENIED = { kind: 'denied' } as const
 const CREATE_OPERATION = 'sop_create-session-1'
 
 describe('commit through the real write Worker', () => {
@@ -397,4 +401,59 @@ describe('session-contract commitEntries conformance on the real provider', () =
     it(`${test.clause}: ${test.name}`, async () => {
       await test.run(fixtureOf(await open()))
     })
+})
+
+describe('a creation that nobody heard of', () => {
+  it('has made its session for whoever reads whose it is after the writes, without asking for access', async () => {
+    const app = await open({
+      policy: request => (request.operation === 'create' ? ALLOWED : DENIED),
+    })
+    const { storage, domains, combination } = app
+    const commit = storage.commit
+    const bindings = createSessionPrincipalBindings({ storage, domains, combination })
+    const bound = { settled: 0, unsettled: 0 }
+    const never = { tenant: TENANT_A, session: sessionId('never') }
+    expect(await bindings.read({ ...never, afterAllWritesSent: true })).toEqual({
+      ok: { kind: 'not-bound' },
+    })
+    for (let index = 0; index < 40; index += 1) {
+      const session = `late-${String(index)}`
+      storage.commit = request => {
+        storage.commit = commit
+        void commit(request)
+        return Promise.resolve({ kind: 'unknown', identity: request.identity, diagnostic: null })
+      }
+      failureOf(await app.create(TENANT_A, session))
+      const named = { tenant: TENANT_A, session: sessionId(session) }
+      const isBound = async (more: object) =>
+        ok<{ kind: string }>(await bindings.read({ ...named, ...more })).kind === 'bound'
+      if (await isBound({})) bound.unsettled += 1
+      if (await isBound({ afterAllWritesSent: true })) bound.settled += 1
+    }
+    expect(bound.settled).toBe(40)
+    expect(bound.unsettled).toBeLessThan(40)
+  }, 60_000)
+
+  it('is known to have made its session by whoever asks while it is still being carried out', async () => {
+    const app = await open()
+    const { storage } = app
+    const commit = storage.commit
+    const carriedOut: Promise<unknown>[] = []
+    const heard: string[] = []
+    for (let index = 0; index < 50; index += 1) {
+      const session = `late-${String(index)}`
+      storage.commit = request => {
+        storage.commit = commit
+        carriedOut.push(commit(request))
+        return Promise.resolve({ kind: 'unknown', identity: request.identity, diagnostic: null })
+      }
+      const answer = failureOf(await app.create(TENANT_A, session))
+      expect(answer).toMatchObject({ kind: 'commit-unknown' })
+      const access = app.access(TENANT_A, session)
+      const operation = operationId(`create-${session}`)
+      heard.push(ok<{ kind: string }>(await app.port.queryOperation({ ...access, operation })).kind)
+    }
+    expect(await Promise.all(carriedOut)).toMatchObject(heard.map(() => ({ kind: 'committed' })))
+    expect(new Set(heard)).toEqual(new Set(['committed']))
+  }, 60_000)
 })

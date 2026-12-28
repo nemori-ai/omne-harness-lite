@@ -4,7 +4,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { DEFAULT_COMPACTION_CONSUMER } from '@omne-harness/context-compaction'
 import { BROWSER_DECISIONS_CONSUMER } from '@omne-harness/browser-decisions'
 import { TRANSCRIPTION_CONSUMER } from '@omne-harness/media-engine-transcribe'
-import { MODELS_CONSUMER } from '@omne-harness/model-tools'
+import { MODELS_ASKER_CONSUMER, MODELS_CONSUMER } from '@omne-harness/model-tools'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { createUsageAdaptersPlugin } from '@omne-harness/usage-adapters/cordis'
 import {
@@ -60,6 +60,7 @@ export const usageAdaptersRow = defineRow({
       compaction: DEFAULT_COMPACTION_CONSUMER,
       sessionWork: [
         MODELS_CONSUMER,
+        MODELS_ASKER_CONSUMER,
         BROWSER_DECISIONS_CONSUMER,
         TRANSCRIPTION_CONSUMER,
         ...officialModelConsumers()

@@ -211,6 +211,11 @@ function isGeneratedId(word: string): boolean {
   return upperCount(word) >= 3 && countWhere(word, isLower) >= 3 && countWhere(word, isDigit) >= 2
 }
 
+/** A number a machine makes up to tell its own things apart: a UUID with or without dashes, or long numbers put together. */
+export const isMachineNumber = (word: string): boolean =>
+  /^[0-9a-f]{8}(-?)(?:[0-9a-f]{4}\1){3}[0-9a-f]{12}$/iu.test(word) ||
+  /^(?=.*\d{5})\d+(?::\d+)+$/u.test(word)
+
 const isNoise = (word: string): boolean =>
   word.length < 3 ||
   word.length > 38 ||

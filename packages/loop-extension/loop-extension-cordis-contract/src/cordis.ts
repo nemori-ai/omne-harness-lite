@@ -56,8 +56,9 @@ const builtinsContract: Contract = Object.freeze({
   arity: 'keyed-one',
   keyFrom: null,
   key: 'the builtin name a loop extension declares',
-  gives: 'one call of an extension: its input, the signal and whether it is fresh or a replay',
-  caller: 'none',
+  gives:
+    'one call of an extension: its input with the ports of the caller on it, the signal and whether it is fresh or a replay',
+  caller: Object.freeze({ argument: 0, field: 'principal' }),
   item: Object.freeze({
     kind: 'effect',
     fields: Object.freeze({ name: 'string', invoke: 'function' }),
@@ -140,7 +141,11 @@ export class BuiltinExtensionsService extends Service implements BuiltinExtensio
     const [one] = read.items
     return one === undefined
       ? { kind: 'absent' }
-      : { kind: 'registered', invoke: one.entry.item.invoke }
+      : {
+          kind: 'registered',
+          invoke: one.entry.item.invoke,
+          placedBy: one.entry.instance.fiber,
+        }
   }
 }
 

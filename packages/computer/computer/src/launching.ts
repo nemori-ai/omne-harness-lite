@@ -54,7 +54,7 @@ export class Launching {
       return { run: run.run, launch: null }
     }
     if (judged.standing === 'look-only')
-      return refused({ why: 'not-running-and-not-started', by: 'product' })
+      return refused({ why: 'not-running-and-not-started', liftable: judged.liftable })
     const stopped = this.parts.stopped(call)
     if (stopped !== undefined) return stopped
     const batch = keeper.acting.named(call)
@@ -88,7 +88,8 @@ export class Launching {
       const batch = acting.named(call)
       const handed = await eyes.openFile(app.key, file, batch, policy.startWaitMs)
       if (typeof handed === 'string') return refused(NOT_STARTED[handed])
-      if (ran.launch === null && handed.cameForward) off.touched(app, 'native file', 'front')
+      if (ran.launch === null && handed.cameForward)
+        off.touched(app, { cell: 'native file' }, 'front')
       const old = typeof before === 'string' ? [] : before.map(({ id }) => id)
       const window = await this.shown(handed.run, file.path, new Set(old), call)
       return { ...handed, window }

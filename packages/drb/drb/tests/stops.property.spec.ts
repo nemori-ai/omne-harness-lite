@@ -275,13 +275,13 @@ describe('one change after another of what is attached, stopped after any commit
     ['gate', 'and [/a] is attached'],
     ['key', 'asked again it says it is not'],
   ] as const)('goes wrong without the %s: %s', async (flaw, said) => {
-    const found: string[] = []
-    await fc.check(
+    const { failed } = await fc.check(
       fc.asyncProperty(steps, async given => {
-        found.push(...(await played(given, flaw)))
+        const wrong = await played(given, flaw)
+        return !wrong.some(each => each.endsWith(said))
       }),
-      { numRuns: 500 },
+      { numRuns: 10_000, endOnFailure: true },
     )
-    expect(found.some(each => each.endsWith(said))).toBe(true)
+    expect(failed).toBe(true)
   })
 })

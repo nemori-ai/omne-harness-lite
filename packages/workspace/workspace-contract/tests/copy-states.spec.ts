@@ -73,7 +73,7 @@ const TABLE: Readonly<Record<string, readonly [CopyState, readonly string[]]>> =
     [
       'look-with-clashes > rework, partly',
       'queue > landing, on record',
-      'take-in > rework, partly',
+      '-',
       '(partly-in-source)',
       '(being-written)',
       '(not-discarded)',

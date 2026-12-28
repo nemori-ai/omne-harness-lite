@@ -117,6 +117,7 @@
 - `HandoffBaton` · `values.d.ts`
 - `HeardChange` · `others-changes.d.ts`
 - `HeardFile` · `others-changes.d.ts`
+- `HeardLanding` · `others-changes.d.ts`
 - `HeardPlace` · `others-changes.d.ts`
 - `HeldMention` · `mentions.d.ts`
 - `HeldOperation` · `decide-withdrawal.d.ts`
@@ -3411,7 +3412,7 @@ export { originalModelRows } from './model-originals.ts';
 export { MENTION_LIMITS, type CheckMention, type HeldMention, type Mention, type MentionCheck, type MentionChecks, mentionProblem, type MentionRefusal, type MentionSpan, type MentionText, quotedName, settleMentions, type SettledMentions, } from './mentions.ts';
 export type { AtHand, MentionName, MentionPlace, MentionsAsked, MentionSearch, MentionThing, SourceAnswer, ThingsFound, UnattachedThing, WorkspaceNamed, } from './mention-search.ts';
 export { checkedResolver, createUtteranceResolverRegistry, type OperationAsked, type OperationRequest, type PointedAt, type Resolution, type SenderView, type Utterance, type UtteranceResolver, type UtteranceResolverRegistry, } from './utterance-resolver.ts';
-export { heardPlaceOf, OTHERS_CHANGED_EVIDENCE_OWNER, type ChangedBy, type HeardChange, type HeardFile, type HeardPlace, type OthersChanges, } from './others-changes.ts';
+export { heardPlaceOf, OTHERS_CHANGED_EVIDENCE_OWNER, type ChangedBy, type HeardChange, type HeardFile, type HeardLanding, type HeardPlace, type OthersChanges, } from './others-changes.ts';
 export { othersChangedInput } from './others-changed-input.ts';
 export { lastKnownOf, type ToldMark } from './told-files.ts';
 export { touchedSince, type FileMark, type FileTouch, type SessionFileTouches, type TouchedFile, } from './touched-files.ts';
@@ -4738,6 +4739,7 @@ export type ChangedBy = Readonly<{
 }> | Readonly<{
     kind: 'agent';
     session: string | null;
+    landedLine?: string;
 }> | Readonly<{
     kind: 'participant';
 }> | Readonly<{
@@ -4753,11 +4755,19 @@ export type HeardFile = Readonly<{
         count: number;
     }>[] | null;
 }>;
+export type HeardLanding = Readonly<{
+    landing: string;
+    name: string;
+    toward: 'out' | 'in';
+    is: 'done' | 'asked';
+    count: number;
+}>;
 export type HeardChange = InInstance & Readonly<{
     id: string;
     by: ChangedBy;
     name: string | null;
     files: readonly HeardFile[];
+    landing?: HeardLanding;
 }>;
 export type OthersChanges = Readonly<{
     from: readonly HeardPlace[];
@@ -5180,11 +5190,14 @@ export type SessionInternalPrincipals<P> = Readonly<{
     coordinator: P;
     maintainer: P;
 }>;
+type InTurn = Readonly<{
+    afterAllWritesSent?: true;
+}>;
 export interface SessionPrincipalBindingSource {
     read(input: Readonly<{
         tenant: TenantId;
         session: SessionId;
-    }>): Promise<Outcome<Readonly<{
+    }> & InTurn): Promise<Outcome<Readonly<{
         kind: 'bound';
         tenant: TenantId;
         session: SessionId;
@@ -5214,7 +5227,7 @@ export interface SessionWorkPrincipals<P> {
         actor: 'coordinator' | 'maintainer';
         tenant: TenantId;
         session: SessionId;
-    }>): Promise<Outcome<P, Extract<SessionFailure, {
+    }> & InTurn): Promise<Outcome<P, Extract<SessionFailure, {
         kind: 'denied' | 'unavailable' | 'quarantined';
     }>>>;
 }
@@ -5227,6 +5240,7 @@ export interface SessionNotifier {
         kinds: readonly string[];
     }>): Promise<void>;
 }
+export {};
 ```
 
 ## 声明文件 `projection.d.ts`
@@ -5384,8 +5398,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:abc45e8351731720cfe22fd35dc29e230600aa24db3b8e6940ce90d764667d85";
-export declare const SESSION_RELEASE_DIGEST = "sha256:abc45e8351731720cfe22fd35dc29e230600aa24db3b8e6940ce90d764667d85";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:878880592c3295096000d2c50c2b2103527089815249c2e05f2f082b884cfeeb";
+export declare const SESSION_RELEASE_DIGEST = "sha256:878880592c3295096000d2c50c2b2103527089815249c2e05f2f082b884cfeeb";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6670,7 +6684,9 @@ export declare function lastKnownOf(file: TouchedFile): Omit<ToldMark, 'atMs'>;
 export type FileMarked = InInstance & Readonly<{
     path: string;
     from?: string;
+    askedMs: number;
 }> & ToldMark;
+export declare function isToldSince(files: readonly TouchedFile[], marks: readonly FileMarked[]): boolean;
 export declare function toldFilesAfter(before: readonly TouchedFile[], marks: readonly FileMarked[]): readonly TouchedFile[];
 ```
 
@@ -6805,6 +6821,7 @@ export declare function createUtteranceResolverRegistry<P>(): UtteranceResolverR
 ## 声明文件 `values.d.ts`
 
 ```ts
+import type { HeardChange } from './others-changes.ts';
 import type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts';
 import type { SessionLoopSelection } from './loop-selection.ts';
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts';
@@ -7038,6 +7055,7 @@ export type RoutedInput = Readonly<{
     wake?: boolean;
     afterRun?: true;
     said?: unknown;
+    othersChanged?: readonly HeardChange[];
     sender?: SessionId;
     mentions?: readonly HeldMention[];
 }> | Readonly<{

@@ -19,6 +19,15 @@ it('写命令与它拿到的头一段文字，一行，不重复意图；还没�
   expect([...said({ query: '字'.repeat(300) })]).toHaveLength(120)
 })
 
+it('一长串编号不当成话来写：有别的文字写别的，只有编号就截短', () => {
+  const session = '7a0926ca7443bd7c0fcc68cd21948c63b35128a88e0a4a44f7a061bd3834637d'
+  expect(said({ command: 'search', params: { session, text: '触发线改成几成' } })).toBe(
+    'search 触发线改成几成',
+  )
+  expect(said({ command: 'read', params: { session, at: '205' } })).toBe('read 205')
+  expect(said({ command: 'read', params: { session } })).toBe('read 7a0926ca…')
+})
+
 it('给了路径就写路径，不论它写在第几个；文件名单放一份，窄的时候先截前面的目录', () => {
   const written = { command: 'write', params: { text: '第一行\n第二行', path: 'src/deep/cart.ts' } }
   expect(callPreview(written)).toEqual({

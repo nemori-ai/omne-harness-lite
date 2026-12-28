@@ -41,14 +41,14 @@ describe('the files a call of Files is on', () => {
     [
       'both ends of a move, where they are',
       call('move', { path: 'a', target: 'b' }),
-      'done request="r"\npath="a" resolved_path="/w/a" target="b" resolved_target="/w/b" source={}',
+      'done\npath="a" resolved_path="/w/a" target="b" resolved_target="/w/b"',
       ['/w/a', '/w/b'],
     ],
     ['both ends of a move', call('move', { path: '/a', target: '/b' }), null, ['/a', '/b']],
     [
       'each file of a patch once, where it was published',
       call('patch', { edits: [{ path: 'a' }, { path: 'a' }, { path: 'b' }] }),
-      'done batch="b1"\nconfirmed published=["/w/a","/w/b"]',
+      'done\nconfirmed published=["/w/a","/w/b"]',
       ['/w/a', '/w/b'],
     ],
     [

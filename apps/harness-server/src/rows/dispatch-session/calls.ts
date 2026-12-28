@@ -121,6 +121,14 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
       if (service === undefined) return absent('the Session service')
       return service.work.readInputFate({ principal: system, tenant, session, input })
     },
+    async isThereAfterWritesSent({ tenant, session }) {
+      const issued = await ports
+        .workPrincipals()
+        ?.forSession({ actor: 'maintainer', tenant, session, afterAllWritesSent: true })
+      if (issued === undefined) return UNAVAILABLE
+      if ('ok' in issued) return { kind: 'read', value: true }
+      return issued.failure.kind === 'denied' ? { kind: 'read', value: false } : UNAVAILABLE
+    },
     async work({ tenant, session }) {
       const as = await asSession(tenant, session)
       if (as === 'none') return { kind: 'read', value: null }
@@ -154,6 +162,13 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
       const as = await asSession(tenant, session)
       if (typeof as === 'string') return UNAVAILABLE
       return checkedPlace(ctx, { principal: as.principal, tenant }, place, work)
+    },
+    async archive({ tenant, session, operation }) {
+      const as = await asSession(tenant, session)
+      const service = maintainer()
+      if (typeof as === 'string' || service === undefined) return absent('the session to archive')
+      const access = { principal: as.principal, tenant, session, operation }
+      return service.work.control({ ...access, intent: { kind: 'archive' } })
     },
     async cancelRun({ tenant, session, operation, run }) {
       const as = await asSession(tenant, session)

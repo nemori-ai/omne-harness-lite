@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { askingMessageOf } from '@omne-harness/agent'
+import { askingCallOf, askingMessageOf } from '@omne-harness/agent'
 import { sessionRefSchema, tenantIdSchema } from '@omne-harness/dispatch-contract'
 import { dispatchingKey } from '@omne-harness/dispatch-cordis-contract/cordis'
 import {
@@ -20,6 +20,7 @@ import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract
 import { agentDefinitionCatalogKey } from '../agent-adoptions/definition-catalog.ts'
 import { turnOfSession } from '../tenant-assets/turn.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { callIdIn } from './call-id-in.ts'
 import { domainCallerOf } from './domain-caller.ts'
 import { holdLiveCall } from './live-calls.ts'
 
@@ -45,6 +46,15 @@ export function bindReleaseAgents(
   const access = { principal: parent.principal, tenant: parent.tenant }
   const caller = () =>
     domainCallerOf(toolRuntimeHolder(ctx).verifier(), parent.principal, parent.tenant)
+
+  /** A dispatch goes on where the conversation cannot be read now: its call is then known by nothing in it. */
+  async function callId(session: string): Promise<string | null> {
+    const history = reader.get(sessionKey, false)?.history
+    const asked = askingCallOf(parent.request.consumer)
+    if (history === undefined || asked === null) return null
+    const at = { ...access, session: session as SessionId }
+    return callIdIn(page => history.begin({ ...at, ...page }), asked).catch(() => null)
+  }
 
   async function sessions(filter: SessionsFilter): Promise<SessionsAnswer> {
     const who = await caller()
@@ -95,6 +105,7 @@ export function bindReleaseAgents(
         subject: parent.principal,
         session: sessionRefSchema.parse(who.session),
         asking: askingMessageOf(parent.request.consumer),
+        callId: parent.request.command === 'dispatch' ? await callId(who.session) : null,
       }
     },
     async targets() {

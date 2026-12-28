@@ -27,6 +27,8 @@ export type TenantExtensionSources = Readonly<{
   ): Promise<RunSetting>
   locate(version: Pick<Candidate, 'asset' | 'version'>): Promise<PackageDirectory>
   basis(): Promise<EnabledExtensionsView['basis'] | undefined>
+  /** Whether code of this origin may have what is said and found in a session now; false where that cannot be told. Without it, all code may. */
+  mayTakeContent?(placedBy: string): Promise<boolean>
   changes: Readonly<{ subscribe(listener: () => void): () => void }>
 }>
 
@@ -47,7 +49,7 @@ export type BuiltinExtension = LoopExtensionImplementation['invoke']
 
 /** A builtin implementation as the tenant of a call finds it. Two different ones under one name are a conflict. */
 export type BuiltinLookup =
-  | Readonly<{ kind: 'registered'; invoke: BuiltinExtension }>
+  | Readonly<{ kind: 'registered'; invoke: BuiltinExtension; placedBy?: string }>
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'conflict' }>
   | Readonly<{ kind: 'unavailable' }>

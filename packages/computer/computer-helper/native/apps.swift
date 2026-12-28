@@ -210,6 +210,13 @@ func age(of pid: pid_t) -> Double? {
   beginning(of: pid).map { max(0, Date().timeIntervalSince1970 - Double($0) / 1_000_000) }
 }
 
+/// Those that a program began itself. Among them are ones that show windows, as what a drawing program saves a picture with.
+func begun(by pid: pid_t) -> [pid_t] {
+  var all = [pid_t](repeating: 0, count: 256)
+  let count = proc_listchildpids(pid, &all, Int32(MemoryLayout<pid_t>.size * all.count))
+  return count > 0 ? all.prefix(Int(count)).filter { $0 > 0 } : []
+}
+
 private let numberFor: (@convention(c) (CFAllocator?, pid_t) -> Unmanaged<CFTypeRef>?)? = skyLight("_LSASNCreateWithPid")
 private let itemOf: (@convention(c) (Int32, CFTypeRef, CFString) -> Unmanaged<CFTypeRef>?)? = skyLight("_LSCopyApplicationInformationItem")
 /// Who began it, the nearest first, and who began those; empty where the system does not say.

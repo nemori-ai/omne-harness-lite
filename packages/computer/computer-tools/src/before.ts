@@ -125,6 +125,8 @@ type Called = (spot: Spot) => string
 const calledBy =
   (refs: readonly string[], known: WindowNames | undefined): Called =>
   spot => {
+    if (typeof spot === 'object' && 'called' in spot)
+      return `写着 ${inShort(spot.called)} 的${spot.role ?? '元素'}`
     if (typeof spot !== 'string')
       return `图上 (${spot.map(at => Math.round(at)).join(', ')}) 那一处`
     const named: Named = known?.elements[refs.indexOf(spot)]

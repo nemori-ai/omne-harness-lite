@@ -63,6 +63,7 @@ const entryWith = (
   ordinary: ReadonlySet<string> = new Set(),
   asking: readonly string[] = [],
   alwaysAsking: readonly string[] = [],
+  wanting: readonly string[] = [],
 ): PluginEntry => ({
   row: { name: 'tool-kit', enabled, origin: 'customized', summary: null },
   settings: settings.map(key => ({
@@ -73,6 +74,7 @@ const entryWith = (
   })),
   asking: asking.map(key => ({ key, title: `关口 ${key}` })),
   alwaysAsking: alwaysAsking.map(key => ({ key, title: `关口 ${key}` })),
+  wanting: wanting.map(key => ({ key, title: `许可 ${key}`, purpose: `给了 ${key} 会怎样` })),
   detail,
   action: { kind: 'none' },
 })
@@ -103,6 +105,7 @@ function viewOf(
   ordinary: readonly string[] = [],
   asking: readonly string[] = [],
   alwaysAsking: readonly string[] = [],
+  wanting: readonly string[] = [],
 ) {
   const listeners = new Set<() => void>()
   let snapshot: PluginSnapshot
@@ -114,7 +117,7 @@ function viewOf(
       kind: 'read',
       assets: {
         kind: 'read',
-        entries: [entryWith(next, enabled, settings, unadopted, asking, alwaysAsking)],
+        entries: [entryWith(next, enabled, settings, unadopted, asking, alwaysAsking, wanting)],
         partial: false,
       },
     }
@@ -465,9 +468,15 @@ describe('the gates of one plugin allowed together', () => {
     places: EFFECT.places.map(place => ({ ...place, code: true })),
   }
   const GATES = ['invoke', 'read', 'rights']
-  const opened = (enabled: boolean, asking: readonly string[], always: readonly string[] = []) => {
+  const opened = (
+    enabled: boolean,
+    asking: readonly string[],
+    always: readonly string[] = [],
+    wanting: readonly string[] = [],
+  ) => {
     const read = { kind: 'read', asset: { effect: CODE } } as const
-    const fake = viewOf(read, enabled, [...asking, ...always], declaredOf({}), [], asking, always)
+    const all = [...asking, ...always, ...wanting]
+    const fake = viewOf(read, enabled, all, declaredOf({}), [], asking, always, wanting)
     render(
       <PluginPage
         governance={fake.governance}
@@ -528,6 +537,28 @@ describe('the gates of one plugin allowed together', () => {
     opened(true, [], ['order'])
     asked()
     expect(screen.queryByRole('list', { name: '每次都问' })).toBeNull()
+  })
+
+  it('what it wants beforehand is each its own yes, not given until it is; without it the plugin is enabled all the same', () => {
+    const { setEnabled, allowGates } = opened(false, ['invoke'], [], ['content', 'models'])
+    const panel = asked()
+    expect(within(panel).getByText('它还想要这些，不给也能启用')).toBeTruthy()
+    expect(within(panel).getByText('给了 content 会怎样')).toBeTruthy()
+    const box = (name: string) => screen.getByRole('checkbox', { name })
+    for (const name of ['许可 content', '许可 models'])
+      expect(box(name).getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(box('许可 models'))
+    fireEvent.click(screen.getByRole('button', { name: '不启用' }))
+    asked()
+    expect(box('许可 models').getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(box('许可 content'))
+    fireEvent.click(screen.getByRole('button', { name: '启用整份' }))
+    expect(setEnabled.mock.calls).toEqual([['tool-kit', true]])
+    expect(allowGates.mock.calls).toEqual([['tool-kit', ['invoke', 'content']]])
+    cleanup()
+    opened(true, [], [], ['content'])
+    asked()
+    expect(screen.queryByRole('list', { name: '它还想要' })).toBeNull()
   })
 
   it('enabled, the menu and the line above count only the gates that can go unasked', () => {

@@ -24,6 +24,7 @@ const mark = (version: string, atMs: number) => ({
   ...at,
   path: 'cart.ts',
   atMs,
+  askedMs: 1,
   version,
   stamp: { sizeBytes: 3, modifiedMs: atMs },
   isGone: false,
@@ -110,6 +111,24 @@ describe('what others changed, told to a session', () => {
       failure: { kind: 'changed' },
     })
     expect((await s.read()).pending.filter(each => each.startsWith('oc_'))).toEqual([input])
+  })
+
+  it('is refused, though the place is the same, where the file was told of after it was asked about', async () => {
+    const { s, receive } = await working()
+    const at4 = { from: [place(4)] }
+    const next = (version: string, atMs: number, askedMs: number) =>
+      told(version, {
+        ...at4,
+        marks: [{ ...mark(version, atMs), askedMs }],
+        changes: [change(`found ${version}`)],
+      })
+    succeeded(await receive(told('first')), 'told')
+    succeeded(await receive(next('v6', 60, 40)), 'told how it is by then')
+    expect(await receive(next('v5', 70, 40))).toMatchObject({ failure: { kind: 'changed' } })
+    succeeded(await receive(next('v7', 80, 60)), 'asked about since')
+    const work = await s.read()
+    expect(work.touchedFiles).toMatchObject([{ told: { version: 'v7' } }])
+    expect(work.pending.filter(each => each.startsWith('oc_'))).toHaveLength(3)
   })
 
   it('is no open work of a session whose Run ended before it was taken', async () => {

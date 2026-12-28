@@ -98,10 +98,14 @@ describe('how a line stands is told, though nothing says why its copy cannot be 
       copy: { state: { kind: 'open' }, why: null },
       left: { unread: expect.any(String) },
     })
-    expect(await here.service.look(ALICE, fee.copy)).toMatchObject({ kind: 'unavailable' })
+    expect(await here.service.look(ALICE, fee.copy)).toMatchObject({
+      changes: { unread: expect.any(String) },
+    })
     expect(await here.service.discard(ALICE, fee.copy)).toMatchObject({ kind: 'closed' })
     expect(await stands()).toMatchObject({ left: { unread: expect.any(String) } })
-    expect(await here.service.look(ALICE, fee.copy)).toMatchObject({ kind: 'unavailable' })
+    expect(await here.service.look(ALICE, fee.copy)).toMatchObject({
+      changes: { unread: expect.any(String) },
+    })
   })
 
   it('but not of one that has landed and gone between the two looks', async () => {
