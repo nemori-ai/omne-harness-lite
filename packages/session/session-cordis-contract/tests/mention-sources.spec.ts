@@ -130,6 +130,21 @@ it('asks the source that knows the thing, as the session and not as the person w
   )
 })
 
+it('is believed on which file of a workspace it is only where the deployment put it there', async () => {
+  const file = { workspace: 'w', instance: 'i', path: 'a.md', atMs: 1 }
+  const telling = source({
+    check: async () => ({ kind: 'here', version: 'v', isChanged: false, file }),
+  })
+  for (const [tenant, told] of [
+    [undefined, { file }],
+    ['t1', {}],
+  ] as const) {
+    const { put, check } = await world()
+    await put('theirs', telling, tenant)
+    expect(await check()).toEqual({ kind: 'here', version: 'v', says: '便签 1。', ...told })
+  }
+})
+
 it('one of a tenant is known to that tenant only, and to nobody once it is taken away', async () => {
   const { put, check } = await world()
   const held = await put('theirs', source(), 't1')

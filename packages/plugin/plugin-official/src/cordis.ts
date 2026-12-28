@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { Context, Fiber, Plugin } from '@deepseek-ai/cordis'
 import {
   judgePackageContent,
@@ -155,7 +157,9 @@ async function broughtBy(
       asset: officialAssetRef(contract.category, key),
       version: judged.ok.version,
     }
-    brought.push({ member, point, held: { name: key, item, body: judged.ok.body, files: content } })
+    const at = join(fileURLToPath(root), directory)
+    const held = { name: key, item, body: judged.ok.body, files: content, directory: at }
+    brought.push({ member, point, held })
   }
   return [...brought, await ownEntry(name, manifest, pkg)]
 }

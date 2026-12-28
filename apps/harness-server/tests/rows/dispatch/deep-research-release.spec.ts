@@ -1,7 +1,7 @@
 // @module-tag slow
 // Starts the release tree: an agent of another definition runs the workflow deep-research by its name. One part cannot be
 // researched, the check of another gives nothing, and the result comes back all the same.
-import { mkdtempSync, realpathSync } from 'node:fs'
+import { existsSync, mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -119,7 +119,10 @@ it(
           return String(made.body['session'])
         }
         const read = [skills('read', { skill: 'deep-research' })]
-        expect(await planner(tree)(await sessionOf('coding'), read)).toContain('# Deep research')
+        const method = await planner(tree)(await sessionOf('coding'), read)
+        expect(method).toContain('# Deep research')
+        const directory = /^directory=(.+)$/mu.exec(method)?.[1] ?? ''
+        expect(existsSync(join(directory, 'scripts/report.mjs')), directory).toBe(true)
 
         const session = await sessionOf('general-purpose')
         await ok(tree, ['send-input', '--session', session, '--text', plan([run])])
@@ -129,7 +132,10 @@ it(
         expect(outcomes).toContain('heat.md')
         const [made] = await (await registryAs(tree, session)).made()
         expect(made).toMatchObject({ mode: 'workflow', state: 'reported' })
-        expect(JSON.parse(String(made?.report?.text))).toEqual(RESULT)
+        expect(JSON.parse(String(made?.report?.text))).toEqual({
+          ...RESULT,
+          next: expect.stringContaining('build the page'),
+        })
       },
     )
     expect(exitCode).toBe(0)

@@ -2,6 +2,7 @@ import { MENTIONS_LAYER, ON_SCREEN_LAYER, type Message } from '@omne-harness/mes
 import { ABORTED, unlessAborted } from '@omne-harness/time-source'
 import type { SessionAccess } from './identity.ts'
 import { digestOf } from './operations.ts'
+import type { InInstance } from './touched-files.ts'
 
 export const MENTION_LIMITS = Object.freeze({
   most: 64,
@@ -28,10 +29,12 @@ export type Mention = Readonly<{
   quote?: Readonly<{ text: string; isDrafted: boolean }>
 }>
 
-export type HeldMention = Omit<Mention, 'quote' | 'isDrafted'>
+export type HeldMention = Omit<Mention, 'quote' | 'isDrafted'> &
+  Readonly<{ shownFile?: MentionedFile }>
+export type MentionedFile = InInstance & Readonly<{ path: string; atMs: number }>
 
 export type MentionCheck =
-  | Readonly<{ kind: 'here'; version: string | null; says: string }>
+  | Readonly<{ kind: 'here'; version: string | null; says: string; file?: MentionedFile }>
   /** Gone, never there and out of reach are one answer: which of them is not told. */
   | Readonly<{ kind: 'gone'; movedTo?: string }>
   | Readonly<{ kind: 'no-source' }>
@@ -186,6 +189,14 @@ async function checkedAll(
   }
 }
 
+function shownWith(
+  { by, quote }: Mention,
+  { version, file }: Extract<MentionCheck, { kind: 'here' }>,
+): Pick<HeldMention, 'shownFile'> {
+  const isShown = by === 'person' && quote !== undefined && version !== null
+  return isShown && file !== undefined ? { shownFile: file } : {}
+}
+
 /** Settles what words point at: one a person pointed at that is not there stops them all, one the interface added is left out. */
 export async function settleMentions(
   brought: readonly Mention[],
@@ -200,9 +211,9 @@ export async function settleMentions(
   const seen: string[] = []
   for (const [at, { index, mention }] of asked.entries()) {
     const found = checked[at]!
-    const { quote: _quote, isDrafted, ...rest } = mention
+    const { quote: _, isDrafted, ...rest } = mention
     if (found.kind === 'here') {
-      held.push({ ...rest, version: found.version })
+      held.push({ ...rest, version: found.version, ...shownWith(mention, found) })
       if (mention.by === 'interface') seen.push(lineOf('在看', found.says, isDrafted))
       else lines.push(lineOf(quotedName(mention.shown), found.says, isDrafted))
       if (mention.by === 'person') quotes.push(...quotesOf(mention))

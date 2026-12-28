@@ -616,6 +616,7 @@ export {
   MENTION_LIMITS,
   type CheckMention,
   type HeldMention,
+  type MentionedFile,
   type Mention,
   type MentionCheck,
   type MentionChecks,

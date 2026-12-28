@@ -237,6 +237,7 @@ type Brought = Readonly<{
   item: HeldItem
   body: JsonValue
   files?: PackageReader
+  directory?: string
 }>
 
 export type BroughtDefinition = Readonly<{
@@ -244,6 +245,7 @@ export type BroughtDefinition = Readonly<{
   item: Readonly<Pick<HeldItem, 'asset' | 'version'>>
   body: JsonValue
   files?: PackageReader
+  directory?: string
 }>
 
 const broughtAs = (brought: Brought, point: string, name: string, item: HeldItem): boolean =>
@@ -520,9 +522,15 @@ export class AssetCategoriesService extends Service {
           each => each.capability.name === key && each.capability.category === category,
         )
         if (known) continue
-        const { body, files } = hit
-        const at = { capability: capability.id, asset: item.asset, version: item.version, body }
-        found.push(files === undefined ? at : { ...at, files })
+        const { body, files, directory } = hit
+        found.push({
+          capability: capability.id,
+          asset: item.asset,
+          version: item.version,
+          body,
+          ...(files !== undefined && { files }),
+          ...(directory !== undefined && { directory }),
+        })
       }
     }
     const frozen = Object.freeze(found)
