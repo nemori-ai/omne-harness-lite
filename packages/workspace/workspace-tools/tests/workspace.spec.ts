@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
 import { createIndependentToolScope } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
@@ -6,10 +6,12 @@ import { ToolCallError, callFailureText } from '@omne-harness/tool-contract/prov
 import {
   attachConventions,
   createWorkspaceAuthor,
+  lendConventions,
   type BoundConventions,
   type ClearAnswer,
   type ConventionStands,
   type ConventionStop,
+  type DescribedConventions,
   type SetAnswer,
 } from '@omne-harness/workspace-tools'
 
@@ -59,12 +61,16 @@ function scope() {
   return made.ok
 }
 
-async function call(command: string, params: object, bound?: BoundConventions) {
+function operations() {
   const created = createWorkspaceAuthor(json({ resultMaxBytes: 65536 }))
   if ('failure' in created) throw new Error(JSON.stringify(created.failure))
   const registration = readToolRegistration(created.ok)
   if (registration?.kind !== 'commands') throw new Error('commands')
-  const author = registration.operations.find(([name]) => name === command)?.[1].author
+  return new Map(registration.operations)
+}
+
+async function call(command: string, params: object, bound?: BoundConventions) {
+  const author = operations().get(command)?.author
   if (author?.kind !== 'ordinary') throw new Error('ordinary')
   const text = JSON.stringify(params)
   const parsed = author.parameters.parse({ original: text, effective: text, complete: true })
@@ -178,4 +184,68 @@ it('answers help without a workspace, and nothing else', async () => {
   expect(await call('help', { name: 'convention set' })).toContain('done Workspace help')
   expect(await call('convention clear', { directory: 'docs' })).toContain('not set up')
   expect(await call('convention set', { directory: 'docs' })).toMatch(/^invalid/u)
+})
+
+describe('the card a person reads before anything is declared', () => {
+  type Target = DescribedConventions['target']
+  const shop = { workspace: '/work/shop', path: 'docs' }
+  const card = async (command: string, params: object, target?: Target) => {
+    const { signal } = new AbortController()
+    if (target !== undefined) lendConventions(signal, { target })
+    const told = await operations().get(command)!.describeRelease!({
+      arguments: { command, params },
+      signal,
+    } as never)
+    return Object.fromEntries((told?.rows ?? []).map(({ label, value }) => [label, value]))
+  }
+  const docs = { directory: './docs' }
+
+  it.each([
+    [
+      'shared',
+      '.omne/workspace.json',
+      '共享的一份，跟着工作区给每个拿到它的人（.omne/workspace.json）',
+    ],
+    [
+      'local',
+      '.omne.local/workspace.json',
+      '本地的一份，只在这台机器上算数（.omne.local/workspace.json）',
+    ],
+  ] as const)('says who the %s file it goes to is for', async (into, file, written) => {
+    const target = vi.fn<Target>(async () => ({ ...shop, file, into }))
+    const asked = { ...docs, convention: 'obsidian-vault', into }
+    expect(await card('convention set', asked, target)).toEqual({
+      工作区: '/work/shop',
+      目录: 'docs',
+      声明成: 'obsidian-vault',
+      写进: written,
+    })
+    expect(target).toHaveBeenCalledWith(asked, 'set')
+  })
+
+  it('says that nothing would be written where there is nothing to take away', async () => {
+    const target = vi.fn<Target>(async () => ({ ...shop, file: null }))
+    expect(await card('convention clear', docs, target)).toEqual({
+      工作区: '/work/shop',
+      目录: 'docs',
+      要做的: '去掉它的声明',
+      写进: '不会写：那里没有它的声明',
+    })
+    expect(target).toHaveBeenCalledWith(docs, 'clear')
+  })
+
+  it.each<[string, Target | undefined]>([
+    ['nobody lends it', undefined],
+    ['it cannot be told', async () => null],
+    ['it fails', () => Promise.reject(new Error('gone'))],
+  ])(
+    'gives the directory as it was asked for, and says the rest is not known, where %s',
+    async (_, target) => {
+      expect(await card('convention clear', docs, target)).toMatchObject({
+        工作区: '现在认不出是哪一个',
+        目录: './docs',
+        写进: '现在认不出',
+      })
+    },
+  )
 })
