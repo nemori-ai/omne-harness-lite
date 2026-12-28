@@ -18,7 +18,7 @@
    Properties: the seats in use never exceed the slots (Within); domains that came back Backs times in a row, each
    within Quantum ticks, are taken back again so no more often than one round of Slots and what came back since allow (RateBound), which is what keeps the
    provider from reopening a domain on every operation; a waiting domain gets a seat in the end (Served). Every bad-*.cfg drops one rule and must end in a violation. *)
-EXTENDS Naturals, Sequences, FiniteSets
+EXTENDS Naturals, Sequences, FiniteSets, TLC
 
 CONSTANTS Domains, Slots, MinStay, Quantum, Backs, Keeps, Yield, Order, Pay, Refill, MaxTicks
 
@@ -130,6 +130,9 @@ Fairness == /\ WF_vars(Tick) /\ WF_vars(Grant) /\ WF_vars(Mark)
             /\ \A d \in Domains : WF_vars(Done(d)) /\ WF_vars(TakeBack(d))
 
 Spec == Init /\ [][Next]_vars /\ Fairness
+
+\* The domains are alike. Only for a configuration that checks no liveness.
+Alike == Permutations(Domains)
 
 Within == Cardinality(In) <= Slots
 RateBound == ticks < MaxTicks => bounces <= Slots + Refill * ticks
