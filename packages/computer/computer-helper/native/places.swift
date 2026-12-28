@@ -104,9 +104,16 @@ final class WindowPlaces: @unchecked Sendable {
   }
   /// Its size first: one that is made larger at its place may be pulled in once more.
   private static func puts(_ window: AXUIElement, _ box: CGRect) {
-    var (at, size) = (box.origin, box.size)
     AXUIElementSetMessagingTimeout(window, 0.3)
-    if (try? Box(window))?.frame.size != size, let size = AXValueCreate(.cgSize, &size) {
+    let now = (try? Box(window))?.frame
+    // The application may take it to be there while the window server shows it elsewhere, and does nothing when it is asked for
+    // what it has: then it is asked for a little less first.
+    if let now, now.equalTo(box) { asks(window, CGRect(x: box.minX, y: box.minY + 1, width: box.width, height: box.height - 1), from: now) }
+    asks(window, box, from: now)
+  }
+  private static func asks(_ window: AXUIElement, _ box: CGRect, from now: CGRect?) {
+    var (at, size) = (box.origin, box.size)
+    if now?.size != size || now?.equalTo(box) == true, let size = AXValueCreate(.cgSize, &size) {
       AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, size)
     }
     if let at = AXValueCreate(.cgPoint, &at) { AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, at) }
