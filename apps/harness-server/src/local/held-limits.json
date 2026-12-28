@@ -295,7 +295,7 @@
       "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "storage.reservedWriterSlots",
       "holds": "Worker 名额里只给写者用的几个：读者占不到",
-      "taken": "读者起之前核 `packages/storage/sqlite-provider/src/reader-pool.ts#this.readerCount < limit - this.config.reservedWriterSlots &&`",
+      "taken": "读者起之前核 `packages/storage/sqlite-provider/src/reader-pool.ts#this.readerCount < limit - kept &&`",
       "returned": "与 maxWorkers 同：读者退出时 `packages/storage/sqlite-provider/src/reader-pool.ts#this.readerCount -= 1`",
       "whenFull": "读者在读队列里等，写者照常开域",
       "guard": "`packages/storage/sqlite-provider/tests/worker-limit.spec.ts#keeps the Workers whose work is under way when the limit falls below them, keeps readers out of the slots kept for writers, and starts a waiting reader once the limit rises`",

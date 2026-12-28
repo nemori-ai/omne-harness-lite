@@ -313,27 +313,25 @@ export class Domains {
     return this.workers.size + this.reserved.owner + this.reserved.other - this.ownerWriters()
   }
 
-  /** The threads there are, or those the open domains call for when that is more. */
   private sharedSlots(): number {
     const live = this.shared?.threads.count() ?? 0
-    return Math.max(live, Math.min(this.ownerWriters(), this.sharedMost()))
+    return Math.max(live, Math.min(this.ownerWriters(), this.sharedAtHalf()))
   }
 
-  /** Shared threads take at most half of what is not kept for writers, so that readers have the other half. */
-  private sharedMost(): number {
-    const half = Math.floor((this.limit - this.config.reservedWriterSlots) / 2)
-    return Math.max(1, Math.min(this.shared?.most ?? 0, half))
+  private sharedAtHalf(): number {
+    const halfForReaders = Math.floor((this.limit - this.config.reservedWriterSlots) / 2)
+    return Math.max(1, Math.min(this.shared?.most ?? 0, halfForReaders))
   }
 
   private threadFits(): boolean {
     const live = this.shared?.threads.count() ?? 0
     const used = this.otherWriters() + live + this.hooks.readers.count()
-    return live < this.sharedMost() && used < this.limit
+    return live < this.sharedAtHalf() && used < this.limit
   }
 
   private async roomForThread(domain: string): Promise<void> {
     if (this.shared === null || !isOwnerDomain(domain) || this.threadFits()) return
-    const wanted = Math.min(this.ownerWriters(), this.sharedMost())
+    const wanted = Math.min(this.ownerWriters(), this.sharedAtHalf())
     if (this.shared.threads.count() < wanted) await this.hooks.readers.retireIdle()
   }
 
@@ -368,7 +366,6 @@ export class Domains {
     this.readerStarved = true
   }
 
-  /** A session that waits for the first shared thread gets the slot of the writer or reader that comes to rest. */
   roomForFirstThread(): void {
     if (this.shared === null || !this.seats.awaited() || this.seatFree()) return
     void this.roomMade(null, true)?.then(() => this.roomForFirstThread())
