@@ -75,7 +75,17 @@ await journey('research', '在桌面应用里做一次调研：开始、看进�
     )
     check('交出一份报告网页', report().length > 0, report().join('，'))
     if (report().length === 0) return { result: '走不通', where: '到点没有报告' }
-    await sleep(60_000)
+    // The work is over when the list says of no session that it runs or waits; this run has one session.
+    const settled = async minutes => {
+      const until = Date.now() + minutes * 60_000
+      for (let calm = 0; Date.now() < until;) {
+        calm = /处理中|等后台/u.test(await page.innerText('body')) ? 0 : calm + 1
+        if (calm === 3) return true
+        await sleep(3000)
+      }
+      return false
+    }
+    check('交付时会话停了下来', await settled(15))
     const pageFile = join(workspace, report()[0])
     const html = readFileSync(pageFile, 'utf8')
     const text = html.slice(html.indexOf('<main>')).replace(/<[^>]+>/gu, '')
@@ -88,6 +98,11 @@ await journey('research', '在桌面应用里做一次调研：开始、看进�
       '有图，图都在页里',
       /<img [^>]*src="data:image/u.test(html) && !/<img [^>]*src="http/u.test(html),
     )
+    const headings = [...html.matchAll(/<h[1-4][^>]*>(.*?)<\/h[1-4]>/gu)].map(([, words]) => words)
+    const inside = headings.filter(words =>
+      /整合|合并|呈现建议|表格代码|Open questions|Sources|本章来源/u.test(words),
+    )
+    check('标题只对读者说话', inside.length === 0, inside.join('；'))
     check(
       '有同名的 Markdown',
       made.some(name => name.endsWith('.md') && statSync(join(workspace, name)).size > 4000),
@@ -95,13 +110,20 @@ await journey('research', '在桌面应用里做一次调研：开始、看进�
     await desk.shot('handed-over')
     d.step(`最后一段话：${(await answers.last().innerText()).slice(0, 900)}`)
 
-    const before = await answers.count()
+    const last = async () => (await answers.last().innerText()).trim()
+    const handed = await last()
     await box.fill('报告里德国 2023 年的销量是从哪里来的？为什么 2024 年掉得那么厉害？')
     await box.press('Enter')
-    await expect.poll(() => answers.count(), { timeout: 600_000 }).toBeGreaterThan(before)
-    await page.waitForTimeout(30_000)
+    await sleep(8000)
+    check('追问答完了', await settled(12))
+    const answer = await last()
     await desk.shot('follow-up')
-    d.step(`追问的回答：${(await answers.last().innerText()).slice(0, 900)}`)
+    d.step(`追问的回答：${answer.slice(-1200)}`)
+    const toThePoint = /35[.,]?6|356/u.test(answer) && /BWP|BDH/u.test(answer)
+    check(
+      '追问答到了点上：数字、出处、原因',
+      answer !== handed && toThePoint && answer.length > 150,
+    )
     check('页面没有报错', desk.errors.length === 0, desk.errors.join('；').slice(0, 300))
     return { result: checks.every(Boolean) ? '走通' : '走不通' }
   } finally {
