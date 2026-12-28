@@ -100,6 +100,12 @@ const oneOf = (lines: readonly string[]) => externalData(lines.join('\n'))
 export const missingWords = (missing: readonly Permission[]): string =>
   `the system has not given omne ${missing.map(each => PERMISSION_WORDS[each]).join(' and ')} yet`
 
+const ONLY_LOOKED_AT = (liftable: boolean) =>
+  liftable
+    ? 'this application is for money, so it can only be looked at'
+    : 'this application can be looked at and not used'
+const LIFTED =
+  'The person can allow more in the settings of omne, at the applications you keep out of: tell them what is to be done there'
 const LIMITED = {
   product: ['a rule of the product', 'Nothing changes that: take another way'],
   assembly: ['this installation', 'Whoever runs it can change that: take another way until then'],
@@ -148,10 +154,11 @@ const FAILURES: {
     words: words ?? 'this application is never looked at',
     next: LIMITED[by][1],
   }),
-  'not-running-and-not-started': () => ({
-    kind: 'needs',
-    why: 'it is not running, and applications of this sort are looked at only while the person has them open',
-    first: 'ask the person to open it',
+  // That the person opens it lets it be looked at, and is of no use to whoever has something to do there.
+  'not-running-and-not-started': ({ liftable }) => ({
+    kind: 'denied',
+    why: `${ONLY_LOOKED_AT(liftable)}, and that while the person has it open: it is not started for you`,
+    change: liftable ? LIFTED : 'Ask the person to open it, if it is enough to look at it',
   }),
   'person-here': () => ({
     kind: 'busy',
@@ -219,11 +226,9 @@ const FAILURES: {
   }),
   'look-only': ({ liftable }) => ({
     kind: 'denied',
-    why: liftable
-      ? 'this application is for money, so it can only be looked at'
-      : 'this application can be looked at and not used',
+    why: ONLY_LOOKED_AT(liftable),
     change: liftable
-      ? 'The person can allow more in the settings of omne, at the applications you keep out of: tell them what is to be done there'
+      ? LIFTED
       : 'Nothing changes that: tell the person what is to be done there',
   }),
   'no-such-file': (_, asked) =>

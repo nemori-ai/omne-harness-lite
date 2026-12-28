@@ -10,7 +10,7 @@ const EVERY: { readonly [W in Refusal['why']]: Extract<Refusal, { why: W }> } = 
   'other-class': { why: 'other-class', app },
   'other-site': { why: 'other-site', site: null },
   'off-limits': { why: 'off-limits', by: 'product', words: null },
-  'not-running-and-not-started': { why: 'not-running-and-not-started', by: 'product' },
+  'not-running-and-not-started': { why: 'not-running-and-not-started', liftable: true },
   'person-here': { why: 'person-here' },
   'no-window': { why: 'no-window' },
   'not-on-screen': { why: 'not-on-screen' },

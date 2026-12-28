@@ -54,7 +54,7 @@ export class Launching {
       return { run: run.run, launch: null }
     }
     if (judged.standing === 'look-only')
-      return refused({ why: 'not-running-and-not-started', by: 'product' })
+      return refused({ why: 'not-running-and-not-started', liftable: judged.liftable })
     const stopped = this.parts.stopped(call)
     if (stopped !== undefined) return stopped
     const batch = keeper.acting.named(call)

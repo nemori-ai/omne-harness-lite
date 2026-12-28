@@ -26,7 +26,7 @@ export type Refusal =
   | Readonly<{ why: 'other-class'; app: AppIdentity }>
   | Readonly<{ why: 'other-site'; site: string | null }>
   | Readonly<{ why: 'off-limits'; by: 'product' | 'assembly' | 'tenant'; words: string | null }>
-  | Readonly<{ why: 'not-running-and-not-started'; by: 'product' | 'tenant' }>
+  | Readonly<{ why: 'not-running-and-not-started'; liftable: boolean }>
   | Readonly<{ why: 'person-here' }>
   | Readonly<{ why: 'no-window' }>
   | Readonly<{ why: 'not-on-screen' }>
@@ -93,6 +93,7 @@ export function limitOf(refusal: Refusal): Limit {
     case 'not-tried-by-sight':
       return { by: 'nobody', changeable: false }
     case 'look-only':
+    case 'not-running-and-not-started':
       return { by: 'product', changeable: refusal.liftable }
     case 'runs-when-opened':
       return { by: 'product', changeable: false }
@@ -103,7 +104,6 @@ export function limitOf(refusal: Refusal): Limit {
     case 'person-here':
       return { by: 'person', changeable: true }
     case 'off-limits':
-    case 'not-running-and-not-started':
       return { by: refusal.by, changeable: refusal.by !== 'product' }
     case 'needs-permission':
     case 'app-withheld':
