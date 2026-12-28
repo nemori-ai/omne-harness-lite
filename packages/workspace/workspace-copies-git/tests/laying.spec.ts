@@ -1,4 +1,14 @@
-import { chmod, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  lstat,
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { CheckpointId } from '@omne-harness/workspace-contract'
@@ -348,6 +358,25 @@ describe('two that lay one out for the same place at once', () => {
     done(await here.checkpoints.takeDown(directory))
     expect(await readdir(join(here.base, 'copies'))).toEqual([])
     expect(await worktrees()).toHaveLength(1)
+  })
+
+  it('are two, though the disk gave the later one the number of the one that went', async () => {
+    const directory = here.copyAt('fee')
+    await put(directory, { 'one.txt': 'one\n' })
+    const { ino } = await lstat(directory, { bigint: true })
+    const seen = done(await here.checkpoints.standingAt(directory))
+    await rm(directory, { recursive: true })
+    // Some disks give a number again at once, others never do.
+    for (let nth = 1; nth <= 20; nth += 1) {
+      const made = join(dirname(directory), `made-${nth}`)
+      await mkdir(made)
+      if ((await lstat(made, { bigint: true })).ino !== ino && nth < 20) continue
+      await rename(made, directory)
+      break
+    }
+    await put(directory, { 'two.txt': 'two\n' })
+    done(await here.checkpoints.takeDown(directory, seen))
+    expect(await treeOf(directory)).toEqual({ 'two.txt': expect.anything() })
   })
 
   it('are both forgotten though the first one went without a word', async () => {
