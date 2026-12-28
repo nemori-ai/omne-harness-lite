@@ -52,13 +52,15 @@ export type SessionsHit = Readonly<{
   kind: string
   part: string
   at: string | null
-  snippet: Readonly<{ before: string; match: string; after: string }>
+  title: string | null
+  text: string
 }>
 export type SessionsSearchPage = Readonly<{
   hits: readonly SessionsHit[]
   next: string | null
   complete: boolean
   incomplete: string | null
+  nowhere: readonly string[]
   unplaced: number
 }>
 
@@ -80,12 +82,14 @@ export type SessionsReadInput = Readonly<{
   /** First the conversation a forked session started from. */
   inherited?: true
   after?: string
+  at?: string
   segment?: number
 }>
 export type SessionsSearchInput = Readonly<{
   content:
     | Readonly<{ kind: 'literals'; all: readonly string[]; caseSensitive: boolean }>
     | Readonly<{ kind: 'regex'; pattern: string; caseSensitive: boolean }>
+    | Readonly<{ kind: 'closest'; text: string }>
   sessions: readonly string[] | null
   segment: number | null
   archived: 'unarchived' | 'archived' | 'all'

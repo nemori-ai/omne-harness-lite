@@ -1,4 +1,5 @@
 import type { EntryId, SessionId } from '@omne-harness/session-contract'
+import type { Closeness } from './closeness.ts'
 import type { SearchPart, SearchableKind } from './extract.ts'
 import type { Snippet } from './snippet.ts'
 
@@ -14,4 +15,10 @@ export type SearchHit = Readonly<{
   /** The time it counts at: its commit's, or the last one recorded before it; null: none was. */
   at: number | null
   snippet: Snippet
+  /** The title of the session now, and whether it is archived. */
+  title: string | null
+  archived: boolean
 }>
+
+/** A hit before the list of sessions is asked what the session is called. */
+export type FoundHit = Omit<SearchHit, 'title' | 'archived'> & Readonly<{ closeness?: Closeness }>

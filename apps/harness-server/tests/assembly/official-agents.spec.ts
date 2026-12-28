@@ -1,15 +1,27 @@
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
+import { OFFICIAL_LOOPS } from '@omne-harness/agent'
 import { definitionContributions, definitionSourceOf } from '@omne-harness/agent-context'
+import {
+  LOOP_DEFINITION_CATALOG,
+  definitionLoopStanding,
+  loopFit,
+  loopGraphNeeds,
+} from '@omne-harness/agent-contract'
 import { officialAnthropicProfiles } from '@omne-harness/pi-ai-anthropic'
 import { assembleSystemPrompt } from '@omne-harness/request-context-contract'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import { AgentAdoptionsImpl } from '../../src/rows/agent-adoptions/services.ts'
-import { readingOf } from '../rows/adoptions/definitions.ts'
-import { releasedAdoptions, releasedDefinitions } from '../rows/adoptions/released.ts'
+import { officialLayer, readingOf } from '../rows/adoptions/definitions.ts'
+import {
+  releasedAdoptions,
+  releasedDefinitions,
+  releasedToolNames,
+} from '../rows/adoptions/released.ts'
 import { TENANT_A } from '../rows/storage/fixtures/tree.ts'
 
-const released = await releasedDefinitions()
+const tools = releasedToolNames.map(name => ({ category: 'tool', name }))
+const released = [...(await releasedDefinitions()), ...officialLayer([], tools)]
 const reading = readingOf([], {
   config: releasedAdoptions,
   official: () => released,
@@ -41,6 +53,17 @@ describe.each(MASTERS)('the official agent %s', name => {
       expect(text, forbidden).not.toContain(forbidden)
     expect(text).toMatch(/Guardrail/u)
     expect(text).not.toContain('{{')
+  })
+
+  it('fits every loop the release brings, a call among them, and one that calls any official tool', async () => {
+    const { side } = await agentOf(name)
+    const standing = definitionLoopStanding({ ...side.definition, references: side.references })
+    for (const { name: loop, definition } of OFFICIAL_LOOPS) {
+      const needs = loopGraphNeeds(definition.graph, LOOP_DEFINITION_CATALOG)
+      expect(loopFit(loop, needs, standing), loop).toEqual({ fits: true })
+    }
+    const needs = { tools: releasedToolNames, definitions: [], modelKinds: [], workflows: [] }
+    expect(loopFit('calls-them-all', needs, standing)).toEqual({ fits: true })
   })
 
   it('is resolved by its adoption, and by no adoption a digit off', async () => {

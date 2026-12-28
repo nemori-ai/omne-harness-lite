@@ -1932,6 +1932,9 @@
     color: var(--omne-ink-primary);
     font-weight: var(--omne-weight-strong);
   }
+  ::highlight(omne-sought) {
+    background-color: var(--omne-selected);
+  }
   .omne-search-end {
     display: flex;
     flex-direction: column;

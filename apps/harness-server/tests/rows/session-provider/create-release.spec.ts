@@ -70,6 +70,10 @@ import {
   type LoadedTree,
 } from '../session-fixtures/tree.ts'
 import { disabledTelemetryRow } from '../telemetry/support.ts'
+import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
+import { heldPoint } from '@omne-harness/assets'
+import { categoryContributionPlugin } from '@omne-harness/assets-cordis-contract/cordis'
+import { toolBodyContract } from '@omne-harness/tool-contract'
 import { tenantAssetsStandIn } from '../../support/tenant-assets-stand-in.ts'
 import { TENANT_A } from '../storage/fixtures/tree.ts'
 
@@ -95,6 +99,19 @@ const residentNames = await (async () => {
     .filter(reference => reference.category === 'tool')
     .map(reference => reference.name)
 })()
+
+/** The category of the tools, which a definition that inherits them reads; the tools themselves come with the Tool rows. */
+const toolCategoryRow = defineRow({
+  row: 'test-tool-category',
+  implementation: 'real',
+  manifest: { provides: [], injects: [assetCategoriesKey], sameProviderGroup: null },
+  lifecycle: { kind: 'none' },
+  plugin: categoryContributionPlugin(
+    'test-tool-category',
+    { contract: toolBodyContract(), display: { title: 'tool', summary: 'Tools.' } },
+    heldPoint({ name: 'test.tools', key: 'the name of the tool', summary: 'Tools.' }),
+  ),
+})
 
 function identityDouble(): RowSpec {
   return declared(
@@ -175,6 +192,7 @@ async function start(
       declared(dynamisRow),
       declared(assetCategoriesRow),
       declared(definitionsRow([...released, ...PLAIN])),
+      declared(toolCategoryRow),
       declared(agentAdoptionsRow, releasedAdoptions),
       declared(adoptionSourcesRow),
       declared(sessionAd10Row),

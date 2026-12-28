@@ -34,10 +34,10 @@ import {
   within,
 } from './support.ts'
 
-/** A leg the first login of the tree gives in a new session of coding, followed by that login and another. */
-async function givenLeg(tree: ReleaseTree) {
+/** A leg the first login of the tree gives in a new session of an agent, followed by that login and another. */
+async function givenLeg(tree: ReleaseTree, agent = 'general-purpose') {
   const tenant = savedTenant(tree.home)
-  const session = await createSession(tree, 'general-purpose')
+  const session = await createSession(tree, agent)
   const login = await loginText(tree)
   await tree.relogin()
   const other = await loginText(tree)
@@ -52,12 +52,12 @@ async function givenLeg(tree: ReleaseTree) {
 }
 
 describe('a leg on the release tree (C303)', () => {
-  it(
-    'is given to the session as one input of the member that selects the loop live in the same commit, and a round opens on it',
+  it.each(['general-purpose', 'coding'])(
+    'is given to the session of %s as one input of the member that selects the loop live in the same commit, and a round opens on it',
     { tags: ['slow'], timeout: TIMEOUT },
-    async () => {
+    async agent => {
       await withUpstream({ script: textOnly, permission: 'bypass-permissions' }, async tree => {
-        const { session, leg } = await givenLeg(tree)
+        const { session, leg } = await givenLeg(tree, agent)
         const entries = await within(
           'the round of the leg',
           () => historyOf(tree, session),

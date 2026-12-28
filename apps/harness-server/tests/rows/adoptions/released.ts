@@ -35,3 +35,8 @@ export const releasedAdoptions = agentAdoptionsConfig.parse(
     ) as { rows: readonly { id: string; config: unknown }[] }
   ).rows.find(row => row.id === 'agent-adoptions')?.config,
 )
+
+/** The names of the tools the release brings. */
+export const releasedToolNames: readonly string[] = JSON.parse(
+  readFileSync(new URL('../../../config/tool-release.json', import.meta.url), 'utf8'),
+).entries.map((entry: { asset: { name: string } }) => entry.asset.name)
