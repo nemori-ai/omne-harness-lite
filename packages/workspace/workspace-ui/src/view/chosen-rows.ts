@@ -90,7 +90,7 @@ const step = (
     if (row === undefined) return
     chosen()?.upTo(row)
     row.setFocused()
-    tree.updateDomFocus()
+    row.getElement()?.focus()
   },
 })
 
