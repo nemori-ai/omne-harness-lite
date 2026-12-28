@@ -16,12 +16,13 @@ import type {
 } from '@omne-harness/session-storage-sql'
 import { DRB_UNKNOWN } from '@omne-harness/session-storage-sql'
 import {
-  afterFirstSweep,
+  afterRecovery,
   createDirectoryReconciler,
   reconcileOps,
   viewCatchUp,
   type Behind,
 } from '../../../src/rows/session-storage/directory-reconcile.ts'
+import { TENANT_A, textOf } from '../storage/fixtures/tree.ts'
 
 const TENANT = 'tenant-a'
 const SESSION = 'session-1'
@@ -226,6 +227,10 @@ function apply(view: View, op: SessionDirectoryOperation): void {
 function world(
   expected: SessionDirectoryExpected,
   initial: View,
+  {
+    elsewhere = false,
+    leftHere = false,
+  }: Readonly<{ elsewhere?: boolean; leftHere?: boolean }> = {},
   indexed: readonly SessionExecutionRow[] = [],
 ) {
   const view = initial
@@ -278,6 +283,8 @@ function world(
     leave: async domain => {
       left.push(domain.transactionDomain)
     },
+    heldElsewhere: async () => elsewhere,
+    leftHere: async () => leftHere,
     combination: { combinationVersion: 'test/1', manifestDigest: 'digest' },
     warn: message => {
       throw new Error(message)
@@ -344,25 +351,79 @@ describe('the periodic sweep', () => {
   })
 })
 
-describe('the first sweep of a process', () => {
-  test('a read of what waits answers after it: an update the last process lost is in the answer', async () => {
-    const run = world(expectedOf({ pending: ['inputs'] }), {
-      directory: null,
-      archive: null,
-      pending: new Set(),
-      scopes: new Map(),
-      executions: new Map(),
-    })
+const NOTHING: View = {
+  directory: null,
+  archive: null,
+  pending: new Set(),
+  scopes: new Map(),
+  executions: new Map(),
+}
+const lost = (holding?: Parameters<typeof world>[2]) =>
+  world(expectedOf({ pending: ['inputs'] }), { ...NOTHING, pending: new Set() }, holding)
+
+describe('what the last life of a process left', () => {
+  const input = { tenant: TENANT_A }
+
+  test('a read of what waits answers after it: an update that life lost is in the answer, and the session is opened to be read', async () => {
+    const run = lost({ leftHere: true })
     const waiting = async (): Promise<string[]> => [...run.view.pending]
     expect(await waiting()).toEqual([])
-    const read = afterFirstSweep(run.reconciler.sweep(), waiting)
-    expect(await read(undefined)).toEqual(['inputs'])
+    const read = afterRecovery(run.reconciler.recovered, waiting)
+    expect(await read(input)).toEqual(['inputs'])
+    expect(run.opened).toEqual([true])
+    expect(run.left).toEqual([])
     run.reconciler.close()
   })
 
-  test('a sweep that fails does not hold the read back', async () => {
-    const read = afterFirstSweep(Promise.reject(new Error('no sweep')), async () => 'read')
-    expect(await read(undefined)).toBe('read')
+  test('is compared once, however many ask', async () => {
+    const run = lost({ leftHere: true })
+    await Promise.all([run.reconciler.recovered(TENANT), run.reconciler.recovered(TENANT)])
+    await run.reconciler.recovered(TENANT)
+    expect(run.opened).toEqual([true])
+    run.reconciler.close()
+  })
+
+  test('a read does not wait for the sessions it did not leave', async () => {
+    const run = lost()
+    await run.reconciler.recovered(TENANT)
+    expect([run.opened, run.commits]).toEqual([[], []])
+    run.reconciler.close()
+  })
+
+  test('only the tenant that is asked about is waited for', async () => {
+    const asked: string[] = []
+    const recovered = (tenant: string) => {
+      asked.push(tenant)
+      return Promise.resolve()
+    }
+    expect(await afterRecovery(recovered, async () => 'read')(input)).toBe('read')
+    expect(asked).toEqual([textOf(TENANT_A)])
+  })
+
+  test('a comparison that fails does not hold the read back', async () => {
+    const read = afterRecovery(
+      () => Promise.reject(new Error('not compared')),
+      async () => 'read',
+    )
+    expect(await read(input)).toBe('read')
+  })
+})
+
+describe('a session another process holds', () => {
+  test('is left to it: the sweep does not read it', async () => {
+    const run = lost({ elsewhere: true })
+    await run.reconciler.sweep()
+    expect([run.opened, run.commits]).toEqual([[], []])
+    run.reconciler.close()
+  })
+
+  test('is still asked for what a row of an earlier version does not say', async () => {
+    const expected = expectedOf({ directory: { ...expectedOf().directory, selected_drb: 'drb_a' } })
+    const directory = { ...expected.directory, selected_drb: DRB_UNKNOWN }
+    const run = world(expected, { ...NOTHING, directory }, { elsewhere: true })
+    await run.reconciler.sweep()
+    expect(run.view.directory?.selected_drb).toBe('drb_a')
+    run.reconciler.close()
   })
 })
 

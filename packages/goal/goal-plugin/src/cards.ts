@@ -39,5 +39,10 @@ export function createGoalCards(ctx: Context, host: GoalHost): GoalCards {
       }
       return { kind: 'read', value: answered }
     },
+    async close(tenantText, session, reference) {
+      const tenant = tenantCodec.parse(tenantText)
+      if (!tenant.ok) return 'closed'
+      return host.stopCall(ctx, { tenant: tenant.value, session, reference }).catch(() => 'unknown')
+    },
   }
 }

@@ -8,6 +8,7 @@ export type SeatRules = Readonly<{
 
 export type SeatHooks = Readonly<{
   free: () => boolean
+  slots: () => number
   took: (domain: string) => void
   busy: (domain: string) => boolean
   usedAt: (domain: string) => number | undefined
@@ -22,6 +23,30 @@ type Waiter = Readonly<{
   timer: NodeJS.Timeout | undefined
 }>
 
+/** How many seats that came back may be taken before their least stay: at most a round of the slots, all there at the start, and a round comes back in each least stay. That is the pace at which seats that stay it are taken anyway; spent ahead, it spares a waiter the wait while seats stand idle. */
+class Credit {
+  private readonly minStayMs: number
+  private readonly most: () => number
+  private spent = 0
+  private at = 0
+
+  constructor(minStayMs: number, most: () => number) {
+    this.minStayMs = minStayMs
+    this.most = most
+  }
+
+  /** Spends one, or tells when there is one to spend. */
+  spend(now: number): true | number {
+    const each = this.minStayMs / this.most()
+    this.spent = Math.max(0, this.spent - (now - this.at) / each)
+    this.at = now
+    const over = this.spent + 1 - this.most()
+    if (over > 0) return now + over * each
+    this.spent += 1
+    return true
+  }
+}
+
 export class SeatTable {
   private readonly rules: SeatRules
   private readonly hooks: SeatHooks
@@ -32,11 +57,13 @@ export class SeatTable {
   private readonly queue: Waiter[] = []
   private readonly marks = new Map<string, number>()
   private readonly freed = new Set<() => void>()
+  private readonly credit: Credit
   private recheck: { due: number; timer: NodeJS.Timeout } | null = null
 
   constructor(rules: SeatRules, hooks: SeatHooks) {
     this.rules = rules
     this.hooks = hooks
+    this.credit = new Credit(rules.minStayMs, hooks.slots)
   }
 
   isLeaving(domain: string): boolean {
@@ -152,9 +179,12 @@ export class SeatTable {
     const loose = this.coldest(now, 'loose')
     const seat = loose ?? this.coldest(now, this.rules.yieldRule === 'idle' ? 'idle' : 'any')
     if (seat === null) return
-    const due = seat.at + this.rules.minStayMs
-    if (loose === null && due > now) return this.later(due, due - now)
     if (this.takingBack.has(seat.domain)) return
+    const due = seat.at + this.rules.minStayMs
+    if (loose === null && due > now) {
+      const paid = this.hooks.busy(seat.domain) ? due : this.credit.spend(now)
+      if (paid !== true) return this.later(Math.min(due, paid), Math.min(due, paid) - now)
+    }
     if (this.rules.yieldRule !== 'idle') this.mark(seat.domain)
     this.takingBack.add(seat.domain)
     void this.hooks.takeBack(seat.domain).finally(() => this.takingBack.delete(seat.domain))

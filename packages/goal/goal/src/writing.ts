@@ -1,6 +1,7 @@
 import {
   isImpliedKey,
   openGap,
+  outdatedProposals,
   progressSummary,
   renderBody,
   sessionOfKey,
@@ -67,6 +68,31 @@ export function createWriting(deps: GoalsDependencies) {
       : record
   }
 
+  /** Closes the cards of proposals that can no longer be confirmed, then forgets them. One that cannot be closed now stays owed. */
+  async function closeCards(tenant: string, record: GoalRecord): Promise<GoalRecord> {
+    const outdated = outdatedProposals(record)
+    if (outdated.length === 0) return record
+    const session = sessionOfKey(record.session)
+    const closed = new Set<string>()
+    for (const { card, reference } of outdated) {
+      const answer = await Promise.resolve()
+        .then(() => deps.cards.close(tenant, session, reference))
+        .catch(() => 'unknown' as const)
+      if (answer === 'closed') closed.add(card)
+    }
+    if (closed.size < outdated.length) deps.hints.wake(tenant)
+    if (closed.size === 0) return record
+    const next = {
+      ...record,
+      proposals: record.proposals.filter(({ card }) => !closed.has(card)),
+    }
+    const { session: key, version: expected } = record
+    const saved = await store.commit(tenant, { session: key, expected, next })
+    return saved.kind === 'committed' && saved.value.kind === 'written'
+      ? saved.value.record
+      : record
+  }
+
   async function tellClosure(tenant: string, record: GoalRecord): Promise<GoalRecord> {
     const closure = closureOf(record)
     if (closure === null) return record
@@ -103,7 +129,7 @@ export function createWriting(deps: GoalsDependencies) {
     told(tenant, next.session)
     await handing.released(tenant, before, record)
     const deliveredRecord = await deliver(tenant, record)
-    const latest = await tellClosure(tenant, deliveredRecord)
+    const latest = await tellClosure(tenant, await closeCards(tenant, deliveredRecord))
     if ((await deps.hands?.(tenant)) !== false) await handing.hand(tenant, latest)
     if (latest.examination.arrived) deps.hints.wake(tenant)
     return { ...done(record), left: latest }
@@ -151,5 +177,5 @@ export function createWriting(deps: GoalsDependencies) {
 
   const { briefOf, standingOf, hand, watch, settleOwed } = handing
   const owed = { briefOf, standingOf, hand, watch, settleOwed }
-  return { barred, settle, factsOf, written, deliver, tellClosure, commit, ...owed }
+  return { barred, settle, factsOf, written, deliver, closeCards, tellClosure, commit, ...owed }
 }

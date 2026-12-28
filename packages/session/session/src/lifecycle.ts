@@ -30,6 +30,20 @@ export class Lifecycle {
     return work
   }
 
+  /** A read has nothing to finish: one under way when the instance closes is answered at once, and what it waits for is left to end alone. */
+  read<T>(work: Promise<T>, closed: () => T): Promise<T> {
+    const { signal } = this
+    return this.track(
+      new Promise<T>((resolve, reject) => {
+        const onClose = (): void => resolve(closed())
+        const forget = (): void => signal.removeEventListener('abort', onClose)
+        signal.addEventListener('abort', onClose, { once: true })
+        work.then(resolve, reject)
+        work.then(forget, forget)
+      }),
+    )
+  }
+
   spawn(work: () => Promise<void>): void {
     if (this.#closed) return
     this.track(

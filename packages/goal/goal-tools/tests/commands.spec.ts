@@ -107,7 +107,7 @@ describe('propose', () => {
     expect(card.options[0]!.id).toBe(DROP_OPTION)
     expect(first.wait).toMatchObject({ kind: 'ask', key: 'propose' })
     expect(first.closed).toBe(PROPOSE_CLOSED_RESULT)
-    expect(PROPOSE_CLOSED_RESULT).toContain('The card is still open and nothing was set')
+    expect(PROPOSE_CLOSED_RESULT).toContain('this call set nothing')
     expect(made.record()).toBeNull()
   })
 

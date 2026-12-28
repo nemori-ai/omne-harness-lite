@@ -2,8 +2,15 @@ import type { Context } from '@deepseek-ai/cordis'
 
 import { goalPlugin, type AgentNow, type GoalHost } from '@omne-harness/goal-plugin/cordis'
 import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity/cordis'
-import { selectedResource } from '@omne-harness/session-contract'
-import { sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/cordis'
+import {
+  selectedResource,
+  type SessionId,
+  type SessionOperationId,
+} from '@omne-harness/session-contract'
+import {
+  sessionCallControlKey,
+  sessionWorkPrincipalsKey,
+} from '@omne-harness/session-cordis-contract/cordis'
 import {
   combinationManifest,
   manifestDigest,
@@ -16,6 +23,9 @@ import {
   tenantDomainLookupKey,
   tenantDomainsKey,
 } from '@omne-harness/sql-contract/cordis'
+import { canonicalDigest } from '@omne-harness/tool'
+import { encodeToolInvocationRef } from '@omne-harness/tool-contract'
+import { invocationSourceIdentities } from '@omne-harness/tool-host-local'
 import { contextInitialization } from '../assembly/session-context-initialization.ts'
 import { hitlEntryRef } from '../entry/hitl-entry-principals.ts'
 import { officialPrincipalsKey } from '../entry/official-principals.ts'
@@ -153,6 +163,21 @@ export const goalHost: GoalHost = {
     return cards === undefined || 'failure' in cards ? undefined : cards.ok
   },
   deciderOf: tenant => hitlEntryRef(tenant),
+  referenceOf({ tenant, call, request }) {
+    const { admission } = invocationSourceIdentities(tenant, request.consumer)
+    const reference = encodeToolInvocationRef({ tenant, call, admission })
+    return 'failure' in reference ? undefined : reference.ok
+  },
+  async stopCall(ctx, { tenant, session, reference }) {
+    const answer = await ctx.get(sessionCallControlKey, false)?.control({
+      tenant,
+      session: session as SessionId,
+      control: `goal/close/${canonicalDigest(reference)}` as SessionOperationId,
+      producer: { kind: 'tool', call: reference },
+      intent: 'stop',
+    })
+    return answer === undefined || 'failure' in answer ? 'unknown' : 'closed'
+  },
   closedBy: (ctx, access, residents, needs) => closedByLists(ctx, access, residents, needs),
   async callerOf(ctx, { principal, tenant }) {
     const who = await domainCallerOf(ctx.get(principalVerifierKey, false), principal, tenant)

@@ -43,6 +43,10 @@ export function commitGoal(txn: GoalTxn, command: CommitCommand): CommitResult {
     version: command.expected + 1,
   }
   if (current !== null && current.state.generation === record.state.generation) txn.replace(record)
-  else txn.insert(record)
+  else {
+    // The cards still up go with the goal that stands now: only that one is written from here on.
+    if (current !== null && current.proposals.length > 0) txn.replace({ ...current, proposals: [] })
+    txn.insert(record)
+  }
   return { kind: 'written', record }
 }

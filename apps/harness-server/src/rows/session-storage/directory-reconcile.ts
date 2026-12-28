@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   DRB_UNKNOWN,
   SESSION_DIRECTORY,
@@ -20,13 +21,15 @@ import type {
 } from '@omne-harness/sql-contract'
 
 // The tenant view may lag its sessions: comparing both sides writes again what a lost projection
-// left behind. Every session is compared when the process starts; after that, one whose write dropped.
+// left behind. When the process starts, first the sessions its last life left are compared, tenant by tenant
+// as each is asked for, then every one no other process answers for; after that, one whose write dropped.
 
 const PROTOCOL = '1'
 const PAGE = 500
 const MAX_OPS = 64
 const ATTEMPTS = 2
 const RETRY_MS = 500
+const RECOVERED_AT_ONCE = 8
 
 type DirectoryRow = NonNullable<SessionDirectoryExpected['directory']>
 
@@ -168,28 +171,32 @@ export type DirectoryReconcilerOptions = Readonly<{
   sessions: SessionDomainLookup
   tenants: () => Promise<readonly string[]>
   leave: (domain: DomainRef) => Promise<unknown>
+  /** Whether another process that is up holds this session: it writes the session's place in the view itself. */
+  heldElsewhere: (domain: DomainRef) => Promise<boolean>
+  /** Whether the last life of this process ended with this session in its hands: what it had not projected is lost with it. */
+  leftHere: (domain: DomainRef) => Promise<boolean>
   combination: Readonly<{ combinationVersion: string; manifestDigest: string }>
   warn: (message: string) => void
 }>
 
 export type DirectoryReconciler = Readonly<{
+  /** Compares the view with every session no other process answers for, tenant by tenant. */
   sweep(): Promise<void>
+  /** Answers once the sessions of this tenant that the last life of this process left are in the view as they say. */
+  recovered(tenant: string): Promise<void>
   /** Brings the tenant view of one session to what the session says; false when a repair did not land. */
   session(tenant: string, session: string): Promise<boolean>
   close(): void
 }>
 
-/** A read of the tenant view that waits for this process's first sweep: what the last process committed and did not project is written again before the view is trusted. */
-export function afterFirstSweep<I, T>(
-  first: Promise<unknown>,
+/** A read of the tenant view that waits for what the last life of this process left of that tenant: what it committed and did not project is written again before the view is trusted. */
+export function afterRecovery<I extends Readonly<{ tenant: TenantId }>, T>(
+  recovered: (tenant: string) => Promise<unknown>,
   read: (input: I) => Promise<T>,
 ): (input: I) => Promise<T> {
-  const settled = first.then(
-    () => undefined,
-    () => undefined,
-  )
   return async input => {
-    await settled
+    const tenant = tenantCodec.encode(input.tenant)
+    if (tenant.ok) await recovered(tenant.value).catch(() => undefined)
     return read(input)
   }
 }
@@ -248,7 +255,12 @@ export function createDirectoryReconciler(
   }
 
   // A session that says nothing, or a view that cannot be read, is left for the next sweep. One whose row lacks what it selects was written by an earlier version: it is opened once for that, and let go again before the next.
-  async function one(tenant: string, view: DomainRef, session: string): Promise<boolean> {
+  async function one(
+    tenant: string,
+    view: DomainRef,
+    session: string,
+    recovers = false,
+  ): Promise<boolean> {
     const output = await read(view, 'session.directory-current', { tenant, session })
     const parsed = SessionDirectoryCurrentSchema.safeParse(output)
     if (!parsed.success) return true
@@ -256,8 +268,9 @@ export function createDirectoryReconciler(
     if (found.kind !== 'ready') return true
     const { domain } = found
     const isLacking = parsed.data.directory?.selected_drb === DRB_UNKNOWN
+    if (!isLacking && !recovers && (await options.heldElsewhere(domain))) return true
     try {
-      const expected = await expectedOf({ domain, tenant, session }, isLacking)
+      const expected = await expectedOf({ domain, tenant, session }, isLacking || recovers)
       if (expected === null) return true
       const executions = await indexedExecutions(read, domain, tenant, session)
       if (executions === null) return true
@@ -271,7 +284,11 @@ export function createDirectoryReconciler(
     }
   }
 
-  async function sweepTenant(tenant: string): Promise<void> {
+  /** The sessions of the tenant's view, page by page, until `each` says to stop. */
+  async function walk(
+    tenant: string,
+    each: (view: DomainRef, session: string) => Promise<boolean>,
+  ): Promise<void> {
     const tenantDomain = await options.domains.lookup({ tenant })
     if (tenantDomain.kind !== 'ready') {
       if (tenantDomain.kind === 'unavailable')
@@ -291,11 +308,37 @@ export function createDirectoryReconciler(
       for (const session of sessions) {
         if (closed) return
         if (typeof session !== 'string') continue
-        if (!(await one(tenant, tenantDomain.domain, session))) return
+        if (!(await each(tenantDomain.domain, session))) return
       }
       if (sessions.length < PAGE) return
       after = sessions.at(-1) as string
     }
+  }
+
+  const sweepTenant = (tenant: string): Promise<void> =>
+    walk(tenant, (view, session) => one(tenant, view, session))
+
+  /** Each session left is opened to be read, a few at once: a read of the tenant waits for all of them. */
+  async function recover(tenant: string): Promise<void> {
+    const due: Readonly<{ view: DomainRef; session: string }>[] = []
+    await walk(tenant, async (view, session) => {
+      const found = await options.sessions.lookup({ tenant, session })
+      if (found.kind === 'ready' && (await options.leftHere(found.domain)))
+        due.push({ view, session })
+      return true
+    })
+    const line = due.values()
+    const work = async (): Promise<void> => {
+      for (const { view, session } of line) if (!closed) await one(tenant, view, session, true)
+    }
+    await Promise.all(Array.from({ length: RECOVERED_AT_ONCE }, work))
+  }
+
+  const recovering = new Map<string, Promise<void>>()
+  const recovered = (tenant: string): Promise<void> => {
+    const running = recovering.get(tenant) ?? recover(tenant)
+    recovering.set(tenant, running)
+    return running
   }
 
   async function sweep(): Promise<void> {
@@ -305,6 +348,7 @@ export function createDirectoryReconciler(
       for (const tenant of await options.tenants()) {
         if (closed) return
         try {
+          await recovered(tenant)
           await sweepTenant(tenant)
         } catch (error) {
           options.warn(`session directory reconcile: ${String(error)}`)
@@ -317,6 +361,7 @@ export function createDirectoryReconciler(
 
   return {
     sweep,
+    recovered,
     async session(tenant, session) {
       const found = await options.domains.lookup({ tenant })
       return found.kind === 'ready' ? one(tenant, found.domain, session) : false

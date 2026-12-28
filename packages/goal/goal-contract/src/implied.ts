@@ -43,5 +43,6 @@ export function impliedRecord(before: GoalRecord | null, start: ImpliedStart): G
     observed: null,
     examination: NO_EXAMINATION,
     closure: null,
+    proposals: [],
   }
 }

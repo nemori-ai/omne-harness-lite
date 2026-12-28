@@ -1,8 +1,8 @@
 /**
  * @module-tag slow
  * Real Workers, fake clock. Random ask/hold/release/tick sequences against the real Domains, read back as
- * SlotSeats (docs/architecture/verification/slot-seats): Within, RateBound (no domain taken back twice within the
- * least stay), Served and first-come order; three bad rules turn it red.
+ * SlotSeats (docs/architecture/verification/slot-seats): Within, RateBound (domains taken back again within the least
+ * stay only for what may be spent), Served and first-come order; three bad rules turn it red.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ReportLatch } from '../src/close.ts'
@@ -303,11 +303,11 @@ async function fixed(
 const marks = (made: Domains): [string, number][] =>
   made.writerCounts().map(({ domain, marked }) => [domain, marked])
 
-/** RateBound for one domain: taken back n times in t, the takings are a least stay apart only if n·Q <= t + Q. */
+/** RateBound for one domain: taken back n times in t, all but the round spent ahead are a least stay apart only if (n - SLOTS)·Q <= t·(1 + SLOTS) + Q: those that stayed it, and those the pace gave back. */
 function bounces(made: Domains, label: string, elapsed: number): string[] {
   return made
     .writerCounts()
-    .filter(({ marked }) => marked * Q > elapsed + Q)
+    .filter(({ marked }) => (marked - SLOTS) * Q > elapsed * (1 + SLOTS) + Q)
     .map(
       ({ domain, marked }) =>
         `${label}: rate ${domain} taken ${String(marked)} in ${String(elapsed)}`,
@@ -387,38 +387,47 @@ describe('the seats of Domains under SlotSeats', () => {
     await made.closeAll()
   }, 60_000)
 
-  it('keeps a domain that came back within its least stay in its seat that long, then takes the seat used least lately, not one seated longer', async () => {
+  it('takes idle seats that came back at once for one round of the slots, the one used least lately first; then a waiter waits for the pace of one round in a least stay', async () => {
     await registered()
     const made = await table()
     const [a, b, c] = names as [string, string, string]
     const ready = async (domain: string) =>
       expect((await made.ensure(domain, null)).kind).toBe('ready')
-    await ready(a)
-    advance(1)
-    await ready(b)
-    advance(1)
-    await ready(c)
-    await ready(a)
-    advance(50)
-    await ready(b)
+    for (const domain of [a, b, c, a, b]) await ready(domain)
     expect(made.seatState().seated.toSorted()).toEqual([a, b].toSorted())
-    advance(98)
-    made.hold(a)()
-    const asked = made.ensure(c, null)
-    advance(Q - 99)
-    await chance()
-    expect(marks(made)).toEqual([
-      [a, 1],
-      [b, 1],
-      [c, 1],
-    ])
+    expect(marks(made).map(([, marked]) => marked)).toEqual([1, 1, 1])
+    // Both seats came back: each of these takes one of them, unasked to wait.
     advance(1)
-    await until(() => made.seatState().seated.includes(c))
-    expect(marks(made)).toEqual([
-      [a, 1],
-      [b, 2],
-      [c, 1],
-    ])
+    made.hold(a)()
+    await ready(c)
+    expect(marks(made)).toContainEqual([b, 2])
+    await ready(b)
+    expect(marks(made)).toContainEqual([a, 2])
+    const asked = made.ensure(a, null)
+    advance(Q / SLOTS - 1)
+    await chance()
+    expect(made.seatState().waiting).toEqual([a])
+    advance(1)
+    await until(() => made.seatState().seated.includes(a))
+    expect((await asked).kind).toBe('ready')
+    tables.splice(tables.indexOf(made), 1)
+    await made.closeAll()
+  }, 60_000)
+
+  it('does not take a busy seat that came back before its least stay, whatever may still be spent', async () => {
+    await registered()
+    const made = await table()
+    const [a, b, c] = names as [string, string, string]
+    for (const domain of [a, b, c, a, b])
+      expect((await made.ensure(domain, null)).kind).toBe('ready')
+    const done = [made.hold(a), made.hold(b)]
+    const asked = made.ensure(c, null)
+    advance(Q - 1)
+    await chance()
+    expect(made.seatState().leaving).toEqual([])
+    advance(1)
+    await until(() => made.seatState().leaving.length === 1)
+    for (const release of done) release()
     expect((await asked).kind).toBe('ready')
     tables.splice(tables.indexOf(made), 1)
     await made.closeAll()
@@ -444,7 +453,7 @@ describe('the seats of Domains under SlotSeats', () => {
     const result = await fixed(
       async (made, ask) => {
         await Promise.all([ask(0), ask(1)])
-        for (const at of [2, 0, 1, 2]) await ask(at)
+        for (let round = 0; round < 6; round += 1) for (const at of [2, 0, 1]) await ask(at)
       },
       { minStayMs: 0 },
     )

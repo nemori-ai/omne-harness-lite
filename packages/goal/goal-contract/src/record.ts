@@ -36,6 +36,21 @@ export const ObservedSchema = z.strictObject({
 })
 export type Observed = z.infer<typeof ObservedSchema>
 
+export const CardBaseSchema = z.strictObject({
+  generation: z.int().nonnegative(),
+  revision: z.int().nonnegative(),
+  live: z.boolean(),
+})
+export type CardBase = z.infer<typeof CardBaseSchema>
+
+/** A proposal whose card was put up: the call that waits for the answer, by its name and by the reference it is stopped with, and what the proposal was made on. */
+export const ProposedCardSchema = z.strictObject({
+  card: z.string().min(1),
+  reference: z.string().min(1),
+  base: CardBaseSchema,
+})
+export type ProposedCard = z.infer<typeof ProposedCardSchema>
+
 export const GoalRecordSchema = z.strictObject({
   session: GoalKeySchema,
   version: z.int().positive(),
@@ -50,16 +65,11 @@ export const GoalRecordSchema = z.strictObject({
   observed: ObservedSchema.nullable(),
   examination: ExaminationSchema.default(NO_EXAMINATION),
   closure: ClosureSchema.nullable().default(null),
+  /** The proposals this session may still have on cards. One made on what no longer stands is owed: its card is to be closed. */
+  proposals: z.array(ProposedCardSchema).default([]),
 })
 /** Everything kept about one goal of a session: the facts live here and nowhere in the session. */
 export type GoalRecord = z.infer<typeof GoalRecordSchema>
-
-export const CardBaseSchema = z.strictObject({
-  generation: z.int().nonnegative(),
-  revision: z.int().nonnegative(),
-  live: z.boolean(),
-})
-export type CardBase = z.infer<typeof CardBaseSchema>
 
 export function baseOf(state: GoalState): CardBase {
   if (state.status === 'none') return { generation: state.generation, revision: 0, live: false }
@@ -69,6 +79,18 @@ export function baseOf(state: GoalState): CardBase {
     live: state.status !== 'settled',
   }
 }
+
+const sameBase = (left: CardBase, right: CardBase): boolean =>
+  left.generation === right.generation &&
+  left.revision === right.revision &&
+  left.live === right.live
+
+/** The proposals that can no longer be confirmed: what they were made on does not stand any more. */
+export const outdatedProposals = ({
+  proposals,
+  state,
+}: Pick<GoalRecord, 'proposals' | 'state'>): readonly ProposedCard[] =>
+  proposals.filter(({ base }) => !sameBase(base, baseOf(state)))
 
 export type AnsweredCard = Readonly<{
   card: string
@@ -92,13 +114,7 @@ export function judgeCard(
   if (!card.byMember) return 'not-a-member'
   if (!card.confirmed) return 'not-confirmed'
   if (now.used) return 'already-used'
-  const { base } = card
-  if (
-    base.generation !== now.base.generation ||
-    base.revision !== now.base.revision ||
-    base.live !== now.base.live
-  )
-    return 'stale-base'
+  if (!sameBase(card.base, now.base)) return 'stale-base'
   return card.digest === now.digest ? null : 'content-differs'
 }
 

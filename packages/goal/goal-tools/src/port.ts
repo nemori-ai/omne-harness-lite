@@ -8,6 +8,8 @@ export type GoalCallSource = Readonly<{
   tenant: string
   /** The reference of this call as Tool names it: the identity of the card a proposal of it puts up. */
   call: string
+  /** The reference this call is controlled with, when one can be told. */
+  reference?: string | undefined
   goals(): Goals | undefined
   context(): Promise<GoalCallContext | undefined>
 }>
@@ -16,12 +18,17 @@ export type Reached = Readonly<{ goals: Goals; caller: GoalCaller; session: stri
 export type Unreachable = Readonly<{ unreachable: 'unavailable' | 'forbidden' }>
 
 /** The goal services bound to one call. */
-export type BoundGoal = Readonly<{ call: string; reach(): Promise<Reached | Unreachable> }>
+export type BoundGoal = Readonly<{
+  call: string
+  reference: string | undefined
+  reach(): Promise<Reached | Unreachable>
+}>
 
 /** Binds a call. A context of another tenant is refused before any service is asked. */
 export function bindGoal(source: GoalCallSource): BoundGoal {
   return {
     call: source.call,
+    reference: source.reference,
     async reach() {
       const goals = source.goals()
       if (goals === undefined) return { unreachable: 'unavailable' }

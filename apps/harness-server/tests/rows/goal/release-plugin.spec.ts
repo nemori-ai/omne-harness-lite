@@ -30,7 +30,7 @@ import {
 import { testAgents } from '../../support/test-agents.ts'
 import { treeOf } from '../media-intake/support.ts'
 import { everyMinute, PUBLICATION } from '../schedule-session/agent-work.ts'
-import { DRAFT } from './journey.ts'
+import { DRAFT, goalIn } from './journey.ts'
 
 const GATE = 'testGate'
 const silent = () => toolCallsByRequest(() => [])
@@ -68,22 +68,6 @@ async function turn(tree: ReleaseTree, session: string, text: string): Promise<r
   return (await of('message.tool')).slice(answered).map(entry => JSON.stringify(entry.payload))
 }
 
-const goalIn = (tree: ReleaseTree, session: string) => {
-  const where = { tenant: tenantOf(savedTenant(tree.home)), session: sessionRef(session) }
-  const { goal } = tree.clients
-  return {
-    read: () => goal['read-goal'](where as never),
-    set: () =>
-      goal['write-goal']({
-        ...where,
-        operation: 'op-set-1',
-        proposal: { kind: 'set', draft: treeOf(DRAFT) },
-        words: null,
-      } as never),
-    resume: () =>
-      goal['command-goal']({ ...where, generation: 1, command: { kind: 'resume' } } as never),
-  }
-}
 /** Goals, but only while a service of this test is here: `gate` takes it away and gives it back. */
 function gatedGoals() {
   const open = {

@@ -8,6 +8,7 @@ import {
   type GoalReconciling,
   type GoalStanding,
   type Goals,
+  type Proposed,
 } from '@omne-harness/goal-contract'
 import { uncited } from './citing.ts'
 import type { GoalClosures } from './closures.ts'
@@ -63,8 +64,18 @@ export function createGoals(
 ): Goals & GoalChecking & GoalReconciling & GoalStanding {
   const { store } = deps
   const writing = createWriting(deps)
-  const { barred, settle, factsOf, written, deliver, tellClosure, hand, watch, settleOwed } =
-    writing
+  const {
+    barred,
+    settle,
+    factsOf,
+    written,
+    deliver,
+    closeCards,
+    tellClosure,
+    hand,
+    watch,
+    settleOwed,
+  } = writing
 
   /** What bars the working agent from what it asks of its own goal. A session that examines for a goal is refused it: it has two commands, and they are of that goal. */
   async function ofTheWorker(
@@ -113,15 +124,24 @@ export function createGoals(
       )
     },
 
-    async propose(caller, { session, proposal }) {
+    async propose(caller, { session, proposal, asks }) {
       const stop = await ofTheWorker(caller, session, 'propose')
       if (stop !== null) return stop
       const facts = await factsOf(caller.tenant, session)
       if ('kind' in facts) return facts
-      const read = await store.latest(caller.tenant, goalKey(session))
-      if (read.kind === 'unavailable') return UNAVAILABLE
-      const described = describeProposal(read.value, proposal, facts.attendance, facts.rules)
-      return 'refusal' in described ? refused(described.refusal) : done(described.proposed)
+      let proposed: Proposed | undefined
+      const kept = await settle(caller.tenant, goalKey(session), async current => {
+        const described = describeProposal(current, proposal, facts.attendance, facts.rules)
+        if ('refusal' in described) return refused(described.refusal)
+        proposed = described.proposed
+        // Without a goal yet there is no record to keep the card in.
+        if (current === null || asks === undefined) return null
+        const others = current.proposals.filter(({ card }) => card !== asks.card)
+        const proposals = [...others, { ...asks, base: proposed.base }]
+        return { kind: 'next', record: { ...current, proposals } }
+      })
+      if (kept.kind !== 'done') return kept
+      return proposed === undefined ? UNAVAILABLE : done(proposed)
     },
 
     async confirm(caller, input) {
@@ -183,6 +203,7 @@ export function createGoals(
       if (owing.kind === 'unavailable') return
       for (const record of owing.value) {
         let current = await deliver(tenant, record)
+        current = await closeCards(tenant, current)
         current = await tellClosure(tenant, current)
         current = await hand(tenant, current)
         await watch(tenant, current)

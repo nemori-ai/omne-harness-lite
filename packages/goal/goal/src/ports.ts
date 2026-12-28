@@ -51,6 +51,8 @@ export type PortRead<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind
 
 export interface GoalCards {
   answered(tenant: string, session: string, card: string): Promise<PortRead<AnsweredCard | null>>
+  /** Stops the call that put this card up from waiting for its answer, which closes the card. `closed`: it does not wait any more, whoever ended that; `unknown` is asked again. */
+  close(tenant: string, session: string, reference: string): Promise<'closed' | 'unknown'>
 }
 
 export type CitedCall = Readonly<{ given: string; ref: string }>

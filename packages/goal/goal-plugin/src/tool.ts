@@ -7,12 +7,13 @@ import type { GoalHost } from './host.ts'
 
 /** The agent is the verified session of the call: the goal it reads, proposes for and tracks is that session's. */
 export const bindGoalCall =
-  (host: Pick<GoalHost, 'callerOf' | 'holdCall'>): BindOfficialTool =>
+  (host: Pick<GoalHost, 'callerOf' | 'holdCall' | 'referenceOf'>): BindOfficialTool =>
   (ctx: Context, call, scope) => {
     const tenant = tenantCodec.encode(call.tenant)
     const goal = bindGoal({
       tenant: tenant.ok ? tenant.value : '',
       call: call.call,
+      reference: host.referenceOf(call),
       goals: () => ctx.get(goalsKey, false),
       async context() {
         const who = await host.callerOf(ctx, call)

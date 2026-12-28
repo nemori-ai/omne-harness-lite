@@ -1,4 +1,4 @@
-import { unitsOf } from '@omne-harness/sqlite-provider/cordis'
+import { ALONE, unitsOf } from '@omne-harness/sqlite-provider/cordis'
 import { WORKER_SLOTS_TOPIC, ownSlots } from '../../slot-budget.ts'
 import { UNIT_GATE_KEY, gateOf } from '../../unit-gate.ts'
 import { SESSION_HOLDERS_KEY, sessionHoldersOf } from '../../session-holders.ts'
@@ -90,7 +90,7 @@ import { boundAccessCheck } from './bound.ts'
 import { createDirectoryProjector } from './directory-projector.ts'
 import { settleOnSlots } from './settle-slots.ts'
 import {
-  afterFirstSweep,
+  afterRecovery,
   createDirectoryReconciler,
   viewCatchUp,
   type DirectoryReconciler,
@@ -101,7 +101,7 @@ import {
   compositeManifestDigest,
 } from './composite.ts'
 import { sessionStorageRowConfigSchema, type SessionStorageRowConfig } from './config.ts'
-import { connectStorage } from '@omne-harness/sqlite-provider'
+import { connectStorage, leaseKeyOf } from '@omne-harness/sqlite-provider'
 import { keepCaughtUp } from './noticed-catch-up.ts'
 import { tenantLists, unregisteredTenantIsAbsent } from './standing-ports.ts'
 import { keepTenantDirectory, keptByService } from './directory.ts'
@@ -111,6 +111,7 @@ import {
   type RegisterOutcome,
   type TenantDirectory,
 } from './tenant-directory.ts'
+import { toldOnceListed, type Listed } from './told-once-listed.ts'
 import { createTenantEnumeration } from './enumeration.ts'
 import { createOwnerDomains } from './owner-domains.ts'
 
@@ -177,18 +178,8 @@ function registeringOnCreate<P>(
   owners: OwnerDomainAccess,
   slot: string,
   authorize: (input: CommitInput<P>) => Promise<boolean>,
-  listed: (tenant: string, session: string) => Promise<boolean>,
+  listed: Listed,
 ): SessionTransactionPort<P> {
-  // The creator is told once the tenant lists the session. A creation whose place in the list was
-  // lost is asked for again under its own identity, and its place is written then.
-  const created = async (input: CommitInput<P>): Promise<Outcome<unknown, SessionFailure>> => {
-    const answer = await port.commit(input)
-    const text = tenantCodec.encode(input.command.input.tenant)
-    if ('failure' in answer || !text.ok) return answer
-    return (await listed(text.value, input.command.input.session))
-      ? answer
-      : unavailable('the session is created; the tenant list does not hold it yet')
-  }
   const commit = async (input: CommitInput<P>): Promise<Outcome<unknown, SessionFailure>> => {
     const { command, access } = input
     if (
@@ -212,7 +203,7 @@ function registeringOnCreate<P>(
           )
       }
     }
-    return command.kind === 'create' ? created(input) : port.commit(input)
+    return toldOnceListed<unknown>(command, await port.commit(input), listed, unavailable)
   }
   return { ...port, commit: commit as SessionTransactionPort<P>['commit'] }
 }
@@ -258,6 +249,7 @@ function delegatedView(
   directory: TenantDirectory,
   checked: SessionCheckedAccess<unknown>,
   shown: (tenant: string) => Promise<void>,
+  listed: Listed,
 ): SessionTransactionPort<unknown> {
   const creating = boundCreateTenant(checked.request)
   const view = createSessionStorage({
@@ -269,16 +261,23 @@ function delegatedView(
     Promise.resolve(fail<SessionFailure>({ kind: 'denied', action }))
   const bound: SessionTransactionPort<unknown> = {
     ...view,
+    commit: (async (input: CommitInput<unknown>) =>
+      toldOnceListed<unknown>(
+        input.command,
+        await view.commit(input),
+        listed,
+        unavailable,
+      )) as SessionTransactionPort<unknown>['commit'],
     commitEntries: denied('commitEntries'),
     commitLog: denied('commitLog'),
     pending: denied('pending'),
     references: denied('references'),
     releasedScopes: denied('releasedScopes'),
   }
-  const listed = tenantLists(bound, directory, shown)
+  const lists = tenantLists(bound, directory, shown)
   return creating === null
-    ? unregisteredTenantIsAbsent(listed, directory, boundTenantText(checked.request))
-    : listed
+    ? unregisteredTenantIsAbsent(lists, directory, boundTenantText(checked.request))
+    : lists
 }
 
 const viewsOf =
@@ -286,9 +285,10 @@ const viewsOf =
     base: SessionStorageOptions<unknown>,
     directory: TenantDirectory,
     shown: (tenant: string) => Promise<void>,
+    listed: Listed,
   ) =>
   (checked: SessionCheckedAccess<unknown>) =>
-    delegatedView(base, directory, checked, shown)
+    delegatedView(base, directory, checked, shown, listed)
 
 class SessionTransactionsImpl extends SessionTransactionPortService<unknown> {
   readonly commit: SessionTransactionPort<unknown>['commit']
@@ -527,6 +527,11 @@ function directoryReconcilerOf(
     manifestDigest: string
   }>,
 ): DirectoryReconciler {
+  const { leaveNow, leftBy, peers } = unitsOf(input.storage)
+  const left = leftBy(peers.self).then(
+    domains => new Set(domains),
+    () => null,
+  )
   return createDirectoryReconciler({
     storage: input.storage,
     domains: input.directory.lookup,
@@ -539,7 +544,17 @@ function directoryReconcilerOf(
       combinationVersion: input.combinationVersion,
       manifestDigest: input.manifestDigest,
     },
-    leave: unitsOf(input.storage).leaveNow,
+    leave: leaveNow,
+    heldElsewhere: async domain => {
+      const holder = await peers.holderOf(domain)
+      return holder?.live === true && holder.owner !== peers.self
+    },
+    // One process alone holds every session, and answers for all of them; so does one that cannot tell which it left.
+    leftHere: async domain => {
+      const known = await left
+      const key = leaseKeyOf(domain.scope, domain.transactionDomain)
+      return peers.self === ALONE || known === null || known.has(key)
+    },
     warn: message => ctx.logger('session-storage').warn(message),
   })
 }
@@ -658,8 +673,12 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     owners,
     combination,
   })
-  const reconciling: { current?: DirectoryReconciler } = {}
+  const reconciling = Promise.withResolvers<DirectoryReconciler>()
   const swept = Promise.withResolvers<void>()
+  const listed: Listed = async (tenant, session) => {
+    await projector.settled(tenant, session)
+    return (await reconciling.promise).session(tenant, session)
+  }
   const port = tenantLists(
     registeringOnCreate(
       createSessionStorage(base),
@@ -669,10 +688,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
       async input =>
         (await accessCheck.check(mutationAccessRequest(input.access, input.command))).kind ===
         'allowed',
-      async (tenant, session) => {
-        await projector.settled(tenant, session)
-        return (await reconciling.current?.session(tenant, session)) ?? true
-      },
+      listed,
     ),
     directory,
     projector.shown,
@@ -680,9 +696,12 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   )
   new SessionTransactionsImpl(ctx, {
     ...port,
-    pending: afterFirstSweep(swept.promise, tellingUnheld(storage, port.pending)),
+    pending: afterRecovery(
+      async tenant => (await reconciling.promise).recovered(tenant),
+      tellingUnheld(storage, port.pending),
+    ),
   })
-  new DelegatedTransactionsImpl(ctx, viewsOf(base, directory, projector.shown))
+  new DelegatedTransactionsImpl(ctx, viewsOf(base, directory, projector.shown, listed))
   new TenantDomainsImpl(ctx, directory.access)
   new TenantDomainLookupImpl(ctx, directory.lookup)
   new SlotDomainLookupImpl(ctx, directory, owners, config.slot)
@@ -696,7 +715,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     combinationVersion: config.combinationVersion,
     manifestDigest: tenantDigest,
   })
-  reconciling.current = reconciler
+  reconciling.resolve(reconciler)
   ctx.effect(() => () => reconciler.close(), 'session-storage.reconcile')
   keepViewCaughtUp(ctx, storage, projector, reconciler, behind)
   void reconciler.sweep().finally(swept.resolve)

@@ -77,8 +77,13 @@ export async function judgingRecords(tree: ReleaseTree): Promise<readonly UsageR
 }
 
 /** A person types /goal in a settled session, the agent proposes, and the card of the proposal is up. */
-export async function proposed(tree: ReleaseTree, definition?: string) {
+export async function proposed(
+  tree: ReleaseTree,
+  definition?: string,
+  before: (session: string) => Promise<void> = async () => {},
+) {
   const session = await settledSession(tree, 'hello', definition)
+  await before(session)
   const sent = await tree.clients.session['send-input']({
     tenant: tenantOf(savedTenant(tree.home)),
     session: sessionRef(session),
@@ -100,6 +105,26 @@ export async function proposed(tree: ReleaseTree, definition?: string) {
   )
   const card = (item as unknown as { card: Card }).card
   return { session, card, ...(await goalsOf(tree, session)) }
+}
+
+/** The goal of a session as the person handles it on its panel. */
+export const goalIn = (tree: ReleaseTree, session: string) => {
+  const where = { tenant: tenantOf(savedTenant(tree.home)), session: sessionRef(session) }
+  const { goal } = tree.clients
+  const command = (kind: 'resume' | 'cancel') =>
+    goal['command-goal']({ ...where, generation: 1, command: { kind } } as never)
+  return {
+    read: () => goal['read-goal'](where as never),
+    set: (operation = 'op-set-1') =>
+      goal['write-goal']({
+        ...where,
+        operation,
+        proposal: { kind: 'set', draft: treeOf(DRAFT) },
+        words: null,
+      } as never),
+    resume: () => command('resume'),
+    cancel: () => command('cancel'),
+  }
 }
 
 /** The goals of this tree, and the agent of a session as their caller. */

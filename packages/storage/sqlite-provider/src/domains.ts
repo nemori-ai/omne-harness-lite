@@ -180,6 +180,7 @@ export class Domains {
     }
     this.seats = new SeatTable(rules, {
       free: () => this.seatFree(),
+      slots: () => this.limit - (this.config.reservedReaderSlots ?? 0),
       took: domain => {
         this.reserved += 1
         this.activateParked(domain)

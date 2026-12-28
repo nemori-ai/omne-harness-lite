@@ -62,6 +62,7 @@ export function conformanceGoal(change: Partial<GoalRecord> = {}, generation = 1
     observed: null,
     examination: NO_EXAMINATION,
     closure: null,
+    proposals: [],
     ...change,
   }
 }

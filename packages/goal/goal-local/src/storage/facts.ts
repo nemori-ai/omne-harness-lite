@@ -1,5 +1,10 @@
 import type { GoalTxn, LiveGoal } from '@omne-harness/goal'
-import { GoalRecordSchema, owesExamination, type GoalRecord } from '@omne-harness/goal-contract'
+import {
+  GoalRecordSchema,
+  outdatedProposals,
+  owesExamination,
+  type GoalRecord,
+} from '@omne-harness/goal-contract'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 import { ROW_LIMIT } from './schema.ts'
 
@@ -12,8 +17,11 @@ const parsed = (rows: QueryRows['rows']): GoalRecord[] =>
 
 const flag = (on: boolean) => (on ? 1 : 0)
 const generationOf = (record: GoalRecord) => record.state.generation
-const owes = ({ wake, examination, closure }: GoalRecord): boolean =>
-  wake !== null || closure !== null || owesExamination(examination)
+const owes = (record: GoalRecord): boolean =>
+  record.wake !== null ||
+  record.closure !== null ||
+  owesExamination(record.examination) ||
+  outdatedProposals(record).length > 0
 const columns = (record: GoalRecord) =>
   [
     record.version,
