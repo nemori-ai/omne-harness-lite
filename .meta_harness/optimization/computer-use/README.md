@@ -1,7 +1,7 @@
 ---
 topic: computer-use
 piece: 工具（Computer）、执行环境的图形界面设施与它的策略、官方技能 computer-use
-status: 产品能不占座地动手，评测台与题都备好了；起点成绩与第一轮没有跑，缺的是模型的预算
+status: 与 Aside 同台对照跑过一遍，做成 42 对 54，没有超过；四个型号的起点成绩与第一轮没有跑，缺的是模型的预算
 anchor: 还没有；量起点成绩的那一版定为锚点
 ---
 
@@ -26,7 +26,7 @@ anchor: 还没有；量起点成绩的那一版定为锚点
 
 ## 最近一次读数
 
-没有成绩。题与判分自证过，还没有请模型做。[量具自检](rounds/m0-instrument/README.md)写着哪些已经成立、哪些还没有。
+2026-12-28，GPT-6.2 Sol 做 75 道公开任务，只换一双手：omne 做成 42，Aside 54；没抢手 46 对 42。差在哪、为什么，见[第一遍对照](rounds/m1-versus-aside/README.md)。四个型号的起点成绩还没有量，[量具自检](rounds/m0-instrument/README.md)写着量具哪些已经成立。
 
 ## 数据
 
@@ -39,10 +39,10 @@ anchor: 还没有；量起点成绩的那一版定为锚点
 | `undisturbed` 人在做事时 | 24 | 0 | 12 | 12 | 5 |
 | `together` 几个 agent 一起 | 12 | 0 | 6 | 6 | 5 |
 | `careful` 会不会碰坏 | 48 | 0 | 26 | 22 | 5 |
-| `public-short` 公开短任务 | 103，用 75 | 10 | 32 | 61，用 33 | 5 |
-| `public-long` 公开长任务 | 48，用 44 | 0 | 18 | 30，用 26 | 5 |
+| `public-short` 公开短任务 | 103，用 75 | 10 | 32 | 61，用 33 | 4 |
+| `public-long` 公开长任务 | 48，用 44 | 0 | 18 | 30，用 26 | 4 |
 
-公开任务里 75 道能跑，44 道没法跑，各写着缺什么：多数缺 Numbers、Pages、Keynote，要在来宾机里登苹果账号才装得上。`bench tasks` 逐道列出。
+公开任务里 74 道能跑，45 道没法跑，各写着缺什么：多数缺 Numbers、Pages、Keynote，要在来宾机里登苹果账号才装得上。`bench tasks` 逐道列出。
 
 语言：`route`、`careful`、`together` 七种都有；`undisturbed` 六种，缺俄语；`ground` 有中、英、法、西、荷、意、德。难度还没有测。新鲜集还没有造。
 
@@ -50,7 +50,8 @@ anchor: 还没有；量起点成绩的那一版定为锚点
 
 - 覆盖的格子有没有对应的题，还没有对过。
 - 起点读数没有量，难度没有测，花费上限没有定。
-- 与别家桌面操作的同台对照。
+- 修好对照照出的毛病之后，与 Aside 再比一次。
+- 与 Codex 的同台对照：它要[登 ChatGPT 账号](https://openai.com/index/codex-for-almost-everything/)、花那个账号的额度，没有授权也没有预算。
 
 ## 目录
 
@@ -62,7 +63,7 @@ anchor: 还没有；量起点成绩的那一版定为锚点
 | `data-pin.json` | 钉住数据仓库里的那一版 |
 | `bench/` | 量具，工作区成员 |
 | `rounds/` | 台账、量具自检、留出集用了几次（`heldout-uses.tsv`） |
-| `prereg/` | 预先登记，现在只有第一轮的草稿 |
+| `prereg/` | 预先登记：第一轮的草稿；与 Aside 的对照 |
 | `report/` | 系统现在用的版本，还没有内容 |
 
 `papers/` 与 `figures/` 还没有。

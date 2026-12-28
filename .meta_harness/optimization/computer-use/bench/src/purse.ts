@@ -9,14 +9,26 @@ export type Spent = Readonly<{ run: string; cost: number | null; counted: number
  */
 export class Purse {
   readonly #limit: number
+  readonly #each: number
+  readonly #byRun = new Map<string, number>()
   readonly #open = new Map<number, Ticket>()
-  #counted: number
+  #counted = 0
   #next = 0
 
-  constructor(limit: number, before: readonly Pick<Spent, 'counted'>[] = []) {
-    if (!(limit >= 0)) throw new Error('a purse needs a limit')
+  /** `each` holds for every run by itself. */
+  constructor(limit: number, before: readonly Omit<Spent, 'cost'>[] = [], each = limit) {
+    if (!(limit >= 0) || !(each >= 0)) throw new Error('a purse needs a limit')
     this.#limit = limit
-    this.#counted = before.reduce((sum, { counted }) => sum + counted, 0)
+    this.#each = each
+    for (const { run, counted } of before) this.#counts(run, counted)
+  }
+
+  #counts(run: string, counted: number): void {
+    this.#counted += counted
+    this.#byRun.set(run, (this.#byRun.get(run) ?? 0) + counted)
+  }
+  #asideFor(run: string): number {
+    return [...this.#open.values()].reduce((sum, one) => sum + (one.run === run ? one.most : 0), 0)
   }
 
   get counted(): number {
@@ -30,6 +42,7 @@ export class Purse {
   take(run: string, most: number): Ticket | null {
     if (!(most > 0)) throw new Error('a request may cost something')
     if (this.#counted + this.aside + most > this.#limit) return null
+    if ((this.#byRun.get(run) ?? 0) + this.#asideFor(run) + most > this.#each) return null
     const ticket = { id: (this.#next += 1), run, most }
     this.#open.set(ticket.id, ticket)
     return ticket
@@ -38,7 +51,7 @@ export class Purse {
   settle(ticket: Ticket, cost: number | null): Spent {
     if (!this.#open.delete(ticket.id)) throw new Error('a request is settled once')
     const counted = cost ?? ticket.most
-    this.#counted += counted
+    this.#counts(ticket.run, counted)
     return { run: ticket.run, cost, counted }
   }
 }
