@@ -13,11 +13,20 @@ function readable(text: string, atLineStart: boolean): string {
 }
 
 /** A hit as a person read it: the Markdown marks the agent wrote are taken out, the words stay. */
-export function readableSnippet({ before, match, after }: Snippet): Snippet {
-  const matched = readable(match, before === '' || before.endsWith('\n'))
+export function readableSnippet({ before, match, after, rest = [] }: Snippet): Snippet {
+  const piece = (matched: string, follows: string, atLineStart: boolean) => {
+    const shown = readable(matched, atLineStart)
+    return {
+      match: shown.trim() === '' ? matched : shown,
+      after: readable(follows, matched.endsWith('\n')),
+    }
+  }
+  const texts = [after, ...rest.map(one => one.after)]
   return {
     before: readable(before, true),
-    match: matched.trim() === '' ? match : matched,
-    after: readable(after, match.endsWith('\n')),
+    ...piece(match, after, before === '' || before.endsWith('\n')),
+    ...(rest.length === 0
+      ? {}
+      : { rest: rest.map((one, at) => piece(one.match, one.after, texts[at]!.endsWith('\n'))) }),
   }
 }

@@ -14,10 +14,13 @@ import {
   isSearchableKind,
   type IndexDocument,
 } from './extract.ts'
+import { weightOf } from './closeness.ts'
 import { followSession } from './follow.ts'
 import type {
   CandidateRequest,
   Candidates,
+  Closest,
+  ClosestRequest,
   Cover,
   CoverStamp,
   HistoryIndex,
@@ -84,6 +87,7 @@ type Commit = Readonly<{ revision: bigint; at: number | null; entries: readonly 
 type Logged = {
   commits: Commit[]
   archived: boolean
+  title: string | null
   workspaces: readonly string[] | null
   entries: number
 }
@@ -92,6 +96,7 @@ export type MemoryLog = Readonly<{
   reader: HistoryLogReader
   commit(session: SessionId, messages: readonly TestMessage[], at: number | null): SessionRevision
   archive(session: SessionId, archived: boolean): void
+  title(session: SessionId, title: string | null): void
   attach(session: SessionId, workspaces: readonly string[] | null): void
   sessions(): readonly SessionId[]
   tail(session: SessionId): SessionRevision
@@ -100,6 +105,7 @@ export type MemoryLog = Readonly<{
   reads: { entries: number; sessions: number; stamps: number }
 }>
 
+const FRESH = { archived: false, title: null, workspaces: [], entries: 0 }
 const sizeOf = (entry: HistoryEntry): number => JSON.stringify(entry.payload).length
 const revisionOf = (value: bigint): SessionRevision => String(value) as SessionRevision
 
@@ -119,6 +125,7 @@ export function createMemoryLog(): MemoryLog {
       session,
       tail: revisionOf(BigInt(log.commits.length)),
       archived: log.archived,
+      title: log.title,
       workspaces: log.workspaces,
     }))
   const unavailable = () => fail('unavailable' as const)
@@ -198,7 +205,7 @@ export function createMemoryLog(): MemoryLog {
     faults,
     reads,
     commit(session, messages, at) {
-      const log = logs.get(session) ?? { commits: [], archived: false, workspaces: [], entries: 0 }
+      const log = logs.get(session) ?? { commits: [], ...FRESH }
       logs.set(session, log)
       const revision = BigInt(log.commits.length + 1)
       const entries = messages.map(message => {
@@ -211,6 +218,10 @@ export function createMemoryLog(): MemoryLog {
     archive(session, archived) {
       const log = logs.get(session)
       if (log !== undefined) log.archived = archived
+    },
+    title(session, title) {
+      const log = logs.get(session)
+      if (log !== undefined) log.title = title
     },
     attach(session, workspaces) {
       const log = logs.get(session)
@@ -284,7 +295,7 @@ export function createMemoryIndex(): MemoryIndex {
     for (const cover of covered.values()) total += BigInt(cover.through)
     return { sessions: covered.size, total: total.toString() }
   }
-  const coversFor = (generation: Generation, input: CandidateRequest) => {
+  const coversFor = (generation: Generation, input: Pick<CandidateRequest, 'known'>) => {
     const stamp = stampOf(generation.covered)
     if (input.known !== null && sameStamp(input.known, stamp)) return { stamp, covered: null }
     reads.covers += 1
@@ -343,6 +354,15 @@ export function createMemoryIndex(): MemoryIndex {
         found = { ...coversFor(generation, input), ...looked() }
         await faults.duringCandidates?.()
       }
+      return succeed(found)
+    },
+    async closest(input) {
+      reads.candidates += 1
+      const generation = generations.get(input.generation)
+      if (faults.failing !== null) return fail(faults.failing)
+      if (generation === undefined) return fail('generation-gone')
+      const found = { ...coversFor(generation, input), ...closestRows(generation.rows, input) }
+      await faults.duringCandidates?.()
       return succeed(found)
     },
     async covers(_tenant, number) {
@@ -404,6 +424,29 @@ function lookedAt(
     examined: rows.length,
     end: rows.length < limit ? null : String(rows.at(-1)!.doc),
   }
+}
+
+function closestRows(
+  all: readonly Row[],
+  { sessions, narrowing, pieces, window, spec, limit }: ClosestRequest,
+): Pick<Closest, 'pieces' | 'holding' | 'rows'> {
+  const scoped = all.filter(
+    row =>
+      (sessions === null || sessions.includes(row.session)) &&
+      planAdmits(narrowing, row.text),
+  )
+  const holding = pieces.map(({ plan }) => scoped.filter(row => planAdmits(plan, row.text)).length)
+  const weighed = pieces.map(({ piece }, at) => ({
+    piece,
+    weight: weightOf(scoped.length, holding[at]!),
+  }))
+  const judge = createJudge({ ...spec, content: { kind: 'closest', pieces: weighed } })!
+  const rows = scoped.flatMap(({ doc, session, position, revision, document }) => {
+    const match = inWindow(window, Number(doc / SERIALS)) ? judge(document) : null
+    return match === null ? [] : [{ doc: String(doc), session, position, revision, match }]
+  })
+  const near = rows.sort((a, b) => b.match.closeness!.score - a.match.closeness!.score)
+  return { pieces: weighed, holding, rows: near.slice(0, limit) }
 }
 
 export async function indexThrough(

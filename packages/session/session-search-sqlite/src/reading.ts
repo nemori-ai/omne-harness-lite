@@ -8,7 +8,8 @@ import {
 } from '@omne-harness/session-search'
 import { buildingOf, directoryOf, fileOf, pointerOf } from './files.ts'
 import type { Handle, Handles } from './handles.ts'
-import { ALL, matchOf } from './match.ts'
+import { closestRows, type StoreClosest, type StoreClosestRequest } from './closest.ts'
+import { ALL, matchOf, type Vocabulary } from './match.ts'
 import { LAYOUT, SERIALS, dayOf, docOf } from './numbers.ts'
 import { standingOf, type BegunUnder, type Found, type Standing } from './standing.ts'
 
@@ -134,19 +135,22 @@ function newestFirst(left: Cells, right: Cells): number {
 
 type Asked = readonly [sql: typeof WALK, narrowed: readonly string[]]
 
+const expanding = ({ handles, vocabularyLimit: limit }: ReadContext, handle: Handle): Vocabulary => ({
+  limit,
+  expand: prefix =>
+    handles
+      .statement(handle, 'SELECT term FROM vocab WHERE term >= ? AND term < ? LIMIT ?')
+      .all(prefix, `${prefix}\u{10ffff}`, limit + 1)
+      .map(row => String(row['term'])),
+})
+
 function askedOf(
   context: ReadContext,
   handle: Handle,
   request: StoreCandidateRequest,
   scope: Scope,
 ): Asked | null {
-  const { handles, vocabularyLimit: limit } = context
-  const expand = (prefix: string): readonly string[] =>
-    handles
-      .statement(handle, 'SELECT term FROM vocab WHERE term >= ? AND term < ? LIMIT ?')
-      .all(prefix, `${prefix}\u{10ffff}`, limit + 1)
-      .map(row => String(row['term']))
-  const match = matchOf(request.plan, scope, { expand, limit })
+  const match = matchOf(request.plan, scope, expanding(context, handle))
   if (match === null) return null
   return match === ALL ? [WALK, []] : [MATCH, [match]]
 }
@@ -254,36 +258,49 @@ export function coversOf(
 
 // The cover first, the rows after, in one read transaction: a row is never read without the cover
 // that vouches for it.
+function coverIn(
+  { handles }: ReadContext,
+  handle: Handle,
+  known: StoreStamp | null,
+): Pick<StoreCandidates, 'stamp' | 'covered'> {
+  const sum = handles
+    .statement(handle, 'SELECT count(*) AS n, coalesce(sum(covered), 0) AS total FROM session')
+    .get()!
+  const stamp = { sessions: Number(sum['n']), total: String(sum['total']) }
+  const stands = known?.sessions === stamp.sessions && known.total === stamp.total
+  return { stamp, covered: stands ? null : coversIn(handles, handle) }
+}
+
+/** The ordinals of sessions; one the index has not met has no rows. */
+function scopeIn({ handles }: ReadContext, handle: Handle, sessions: readonly string[] | null) {
+  const ordinal = handles.statement(handle, 'SELECT ordinal FROM session WHERE id = ?')
+  return (
+    sessions?.flatMap(session => {
+      const found = ordinal.get(session)
+      return found === undefined ? [] : [Number(found['ordinal'])]
+    }) ?? null
+  )
+}
+
 function readCandidates(
   context: ReadContext,
   handle: Handle,
   request: StoreCandidateRequest,
   faults: CandidateFaults,
 ): StoreCandidates {
-  const { handles } = context
-  const sum = handles
-    .statement(handle, 'SELECT count(*) AS n, coalesce(sum(covered), 0) AS total FROM session')
-    .get()!
-  const stamp = { sessions: Number(sum['n']), total: String(sum['total']) }
-  const { known } = request
-  const stands = known?.sessions === stamp.sessions && known.total === stamp.total
-  const covered = stands ? null : coversIn(handles, handle)
-  const ordinal = handles.statement(handle, 'SELECT ordinal FROM session WHERE id = ?')
-  const scope =
-    request.sessions?.flatMap(session => {
-      const found = ordinal.get(session)
-      return found === undefined ? [] : [Number(found['ordinal'])]
-    }) ?? null
+  const cover = coverIn(context, handle, request.known)
+  const scope = scopeIn(context, handle, request.sessions)
   faults.betweenReads?.()
   const rows = rowsOf(context, handle, request, scope)
-  return { stamp, covered, ...judged(context, handle, request, rows) }
+  return { ...cover, ...judged(context, handle, request, rows) }
 }
 
-export function candidatesOf(
+/** One read of a generation in one transaction. */
+function reading<T>(
   context: ReadContext,
-  request: StoreCandidateRequest,
-  faults: CandidateFaults = {},
-): StoreCandidates | StoreFailure {
+  request: Readonly<{ tenant: string; generation: number }>,
+  read: (handle: Handle) => T,
+): T | StoreFailure {
   const directory = directoryOf(context.root, request.tenant)
   const file = fileOf(directory, request.generation)
   if (pointerOf(directory)?.generation !== request.generation) {
@@ -299,10 +316,30 @@ export function candidatesOf(
     return 'unavailable'
   }
   try {
-    return readCandidates(context, handle, request, faults)
+    return read(handle)
   } catch {
     return 'unavailable'
   } finally {
     handle.db.exec('COMMIT')
   }
 }
+
+export const candidatesOf = (
+  context: ReadContext,
+  request: StoreCandidateRequest,
+  faults: CandidateFaults = {},
+): StoreCandidates | StoreFailure =>
+  reading(context, request, handle => readCandidates(context, handle, request, faults))
+
+export const closestOf = (
+  context: ReadContext,
+  request: StoreClosestRequest,
+  faults: CandidateFaults = {},
+): StoreClosest | StoreFailure =>
+  reading(context, request, handle => {
+    const cover = coverIn(context, handle, request.known)
+    const scope = scopeIn(context, handle, request.sessions)
+    faults.betweenReads?.()
+    const expand = expanding(context, handle)
+    return { ...cover, ...closestRows(context.handles, handle, request, scope, expand) }
+  })

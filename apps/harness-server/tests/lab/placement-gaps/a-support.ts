@@ -67,7 +67,7 @@ export const A_SCRIPT = {
         {
           id: 'call_k17_search',
           tool: 'Sessions',
-          arguments: { command: 'search', params: { text: 'needle-k17-hit', limit: 1 } },
+          arguments: { command: 'search', params: { exact: 'needle-k17-hit', limit: 1 } },
         },
       ],
     },

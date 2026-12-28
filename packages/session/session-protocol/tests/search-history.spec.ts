@@ -48,6 +48,7 @@ describe('search-history', () => {
       sessions: null,
       content: { ...literals, all: ['a', ' b '] },
     })
+    expectRoundTrip(search.body, { ...least, closest: true })
   })
 
   it.each([
@@ -58,6 +59,7 @@ describe('search-history', () => {
     ['with nine literals', { ...least, content: { ...literals, all: Array(9).fill('a') } }],
     ['with a literal that is no text', { ...least, content: { ...literals, all: [7] } }],
     ['with content of an unknown kind', { ...least, content: { kind: 'glob', pattern: '*' } }],
+    ['with a word for whether the closest are wanted', { ...least, closest: 'yes' }],
     ['with a pattern and no case flag', { ...least, content: { kind: 'regex', pattern: 'a' } }],
     ['with an entry kind that cannot be searched', { ...least, kinds: ['message.delivered'] }],
     ['with a part there is not', { ...least, parts: ['title'] }],
@@ -80,7 +82,17 @@ describe('search-history', () => {
       incomplete: null,
     })
     expectRoundTrip(search.outcomes.succeeded, {
-      hits: [hit, { ...hit, kind: 'message.tool', at: null }],
+      hits: [
+        hit,
+        { ...hit, kind: 'message.tool', at: null, title: null, archived: false },
+        {
+          ...hit,
+          title: '定触发线',
+          archived: true,
+          snippet: { ...hit.snippet, rest: [{ match: '四成', after: '。' }] },
+        },
+      ],
+      nowhere: ['cu13'],
       next: 'sealed',
       complete: false,
       incomplete: { reason: 'tail-budget', behind: 3, progress: null },

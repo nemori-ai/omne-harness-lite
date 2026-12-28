@@ -34,7 +34,7 @@ function agentScript() {
     }
     after.push(asked)
     const { conversation } = toldBy(after[0], 'session.lineage') as { conversation: string }
-    const search = { text: 'COPPER-KETTLE', kinds: ['message.assistant'] }
+    const search = { exact: 'COPPER-KETTLE', kinds: ['message.assistant'] }
     const [opened] = after.length === 4 ? itemsOf(asked.by('tool').at(-1)!.text) : []
     const read = { session: conversation, session_number: 2 }
     const looks = [

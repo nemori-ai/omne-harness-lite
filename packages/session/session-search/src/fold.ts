@@ -16,6 +16,9 @@ function narrowed(point: string): string {
   return code >= 0xff01 && code <= 0xff5e ? String.fromCharCode(code - 0xfee0) : point
 }
 
+// eslint-disable-next-line no-control-regex
+const BEYOND_ASCII = /[^\0-\x7f]/u
+
 function foldPoint(wide: string): string {
   const cached = cache.get(wide)
   if (cached !== undefined) return cached
@@ -29,6 +32,8 @@ function foldPoint(wide: string): string {
 
 /** Folds width, then case. Upper then lower: the members of one case orbit (s, S, ſ) land on one value. */
 export function foldText(text: string): string {
+  // Of ASCII alone, which most long texts are, the engine's own lower case is the fold.
+  if (!BEYOND_ASCII.test(text)) return text.toLowerCase()
   let out = ''
   let plain = 0
   for (let at = 0; at < text.length;) {

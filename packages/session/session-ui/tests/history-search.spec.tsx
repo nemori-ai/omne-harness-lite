@@ -44,6 +44,11 @@ const WORDS: SearchAsk = {
   onlyMine: false,
   workspace: null,
 }
+/** What the sessions of these cases are called; of another one the server says nothing. */
+const NAMES: Readonly<Record<string, object>> = {
+  ses_a: { title: '甲', archived: false },
+  ses_b: { title: '乙', archived: true },
+}
 const hit = (position: string, over: Partial<SearchHit> = {}): SearchHit =>
   ({
     session: 'ses_a',
@@ -52,6 +57,7 @@ const hit = (position: string, over: Partial<SearchHit> = {}): SearchHit =>
     kind: 'message.user',
     at: null,
     snippet: { before: '关于', match: '受理', after: '的设计' },
+    ...NAMES[over.session ?? 'ses_a'],
     ...over,
   }) as SearchHit
 const found = (hits: readonly SearchHit[], over: object = {}) => ({
@@ -104,7 +110,13 @@ describe('what a search asks for', () => {
       pattern: 'a b',
       caseSensitive: true,
     })
+    expect(contentOf({ ...WORDS, text: ' 触发线  是几成 ', mode: 'closest' })).toEqual({
+      kind: 'literals',
+      all: ['触发线  是几成'],
+      caseSensitive: false,
+    })
     expect(contentOf({ ...WORDS, text: '   ' })).toBeNull()
+    expect(contentOf({ ...WORDS, text: '   ', mode: 'closest' })).toBeNull()
     expect(contentOf({ ...WORDS, text: '', mode: 'regex' })).toBeNull()
   })
 
@@ -124,6 +136,7 @@ describe('what a search asks for', () => {
     for (const other of [
       { text: '受理 a' },
       { mode: 'regex' as const },
+      { mode: 'closest' as const },
       { caseSensitive: true },
       { onlyMine: true },
       { workspace: 'wsp_1' },
@@ -281,22 +294,15 @@ describe('the store of a search', () => {
   })
 })
 
-const NAMES: Readonly<Record<string, { name: string; archived: boolean }>> = {
-  ses_a: { name: '甲', archived: false },
-  ses_b: { name: '乙', archived: true },
-}
-
 describe('the search page', () => {
   function shown(answers: readonly unknown[], byTitle = titlesWith()) {
     const { store, search } = storeWith(answers)
     const [onOpen, onOpenSession] = [vi.fn(), vi.fn()]
-    const nameOf = (session: string) => NAMES[session] ?? null
     render(
       <HistorySearchPage
         store={store}
         titles={byTitle.titles}
         tenant={TENANT}
-        nameOf={nameOf}
         onOpen={onOpen}
         onOpenSession={onOpenSession}
         workspaceChoice={(chosen, choose) => (
@@ -333,19 +339,25 @@ describe('the search page', () => {
     expect(search).not.toBeNull()
     expect(search.parentElement?.className).toBe('omne-search-form')
     expect(search.querySelector(':scope > svg[data-icon="search"]')).not.toBeNull()
-    expect(box().getAttribute('placeholder')).toBe('一个或几个词，用空格分开')
-    expect(box().getAttribute('aria-label')).toBe('一个或几个词，用空格分开')
+    expect(box().getAttribute('placeholder')).toBe('想找什么，几个词或一句话')
+    expect(box().getAttribute('aria-label')).toBe('想找什么，几个词或一句话')
     expect(within(search).queryByRole('button', { name: '清除搜索' })).toBeNull()
     fireEvent.change(box(), { target: { value: '受理' } })
     iconButton(search, '清除搜索', 'close')
   })
 
-  it('puts 词 and 正则 and then the two switches on one quiet line under the field', () => {
+  it('puts the three ways to look and then the switches on one quiet line under the field, 区分大小写 only where it counts (C7)', () => {
     const { box } = shown([])
     const line = document.querySelector('.omne-search-ways') as HTMLElement
     expect(box().closest('.list-reading-search')?.nextElementSibling).toBe(line)
-    const modes = within(line).getByRole('group', { name: '按词还是按正则' })
+    const modes = within(line).getByRole('group', { name: '怎样找' })
+    const ways = within(modes).getAllByRole('button')
+    expect(ways.map(way => way.textContent)).toEqual(['最相关', '最新', '正则'])
+    expect(box().placeholder).toBe('想找什么，几个词或一句话')
     const mine = within(line).getByRole('checkbox', { name: '只看我说的' })
+    expect(within(line).queryByRole('checkbox', { name: '区分大小写' })).toBeNull()
+    fireEvent.click(ways[1]!)
+    expect(box().placeholder).toBe('一个或几个词，都要有，用空格分开')
     const cased = within(line).getByRole('checkbox', { name: '区分大小写' })
     expect(line.firstElementChild).toBe(modes)
     expect(modes.compareDocumentPosition(mine) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -396,6 +408,45 @@ describe('the search page', () => {
     expect(onOpen).toHaveBeenCalledWith(tool)
   })
 
+  it('asks for the fifty closest, marks every word they were found by, and says which stand nowhere (C7)', async () => {
+    const near = hit('9', {
+      snippet: {
+        before: '把**',
+        match: '触发线',
+        after: '**改成',
+        rest: [{ match: '四成', after: '，不是六成' }],
+      },
+    } as never)
+    const { search, ask } = shown([
+      found([near], { nowhere: ['cu13', '阈值'] }),
+      found(Array.from({ length: 50 }, (_, at) => hit(String(at + 1)))),
+      found([], { nowhere: ['没影的事'] }),
+      found([]),
+    ])
+    await ask(' 触发线 四成 cu13 ')
+    expect(search.mock.calls[0]![0]).toMatchObject({
+      content: { kind: 'literals', all: ['触发线 四成 cu13'], caseSensitive: false },
+      closest: true,
+      limit: 50,
+    })
+    const snippet = document.querySelector('.omne-search-snippet')!
+    expect(snippet.textContent).toBe('把触发线改成四成，不是六成')
+    expect([...snippet.querySelectorAll('mark')].map(mark => mark.textContent)).toEqual([
+      '触发线',
+      '四成',
+    ])
+    expect(screen.getByText('没有一条提到「cu13」「阈值」。')).toBeTruthy()
+    expect(screen.queryByText(/只列最相关的/u)).toBeNull()
+    await ask('受理')
+    expect(screen.getByText('只列最相关的 50 条。要逐条看全，换成「最新」。')).toBeTruthy()
+    await ask('没影的事')
+    expect(screen.getByText('没有匹配「没影的事」的记录。')).toBeTruthy()
+    expect(screen.queryByText(/没有一条提到/u)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '最新' }))
+    await settle()
+    expect(search.mock.calls[3]![0]).not.toHaveProperty('closest')
+  })
+
   it('looks for words once the typing rests, without Enter; not while an input method still holds them, and not a pattern (C7)', async () => {
     vi.useFakeTimers()
     try {
@@ -423,7 +474,7 @@ describe('the search page', () => {
       fireEvent.compositionEnd(box())
       await rest()
       expect(search).toHaveBeenCalledTimes(2)
-      expect(search.mock.calls[1]![0]).toMatchObject({ content: { all: ['受理', '预算'] } })
+      expect(search.mock.calls[1]![0]).toMatchObject({ content: { all: ['受理 预算'] } })
       fireEvent.click(screen.getByRole('button', { name: '正则' }))
       await rest()
       type('受理(')
@@ -509,6 +560,7 @@ describe('the search page', () => {
 
   it('asks again at once when a switch or the way of asking changes with words in the field', async () => {
     const { ask, search } = shown([found([hit('1')]), found([]), found([]), found([])])
+    fireEvent.click(screen.getByRole('button', { name: '最新' }))
     fireEvent.click(screen.getByRole('checkbox', { name: '区分大小写' }))
     expect(search).toHaveBeenCalledTimes(0)
     await ask('向.葵')
@@ -523,7 +575,7 @@ describe('the search page', () => {
     expect(search.mock.calls[2]![0]).toMatchObject({
       content: { kind: 'regex', pattern: '向.葵' },
     })
-    fireEvent.click(screen.getByRole('button', { name: '词' }))
+    fireEvent.click(screen.getByRole('button', { name: '最相关' }))
     await settle()
     expect(search).toHaveBeenCalledTimes(4)
     expect(screen.queryByRole('listitem')).toBeNull()
@@ -539,7 +591,6 @@ describe('the search page', () => {
         onOpenSession={() => {}}
         store={store}
         tenant={TENANT}
-        nameOf={() => null}
         onOpen={() => {}}
         shown={on}
       />
@@ -564,7 +615,6 @@ describe('the search page', () => {
         {...quiet()}
         store={store}
         tenant={TENANT}
-        nameOf={() => null}
         onOpen={() => {}}
       />,
     )
@@ -598,7 +648,6 @@ describe('the search page', () => {
         {...quiet()}
         store={store}
         tenant={TENANT}
-        nameOf={() => null}
         onOpen={() => {}}
       />,
     )
@@ -779,28 +828,22 @@ describe('the row a hit is shown at', () => {
     expect(marked[0]!.textContent).toContain('结果')
   })
 
-  it('names a hit of a session the open list does not know from the archived list', async () => {
+  it('names a hit of a session the open list does not know as the answer does, and reads no list for it', async () => {
     const fake = createFakeClient()
     await mountModule(fake.client, TENANT)
     ;(await fake.next('list-sessions')).answer(listPage([listed('ses_a', '甲')]))
     await settle()
     fireEvent.change(box(), { target: { value: '受理' } })
     fireEvent.submit(box().form!)
-    ;(await fake.next('search-history')).answer(found([hit('4', { session: 'ses_gone' })]))
+    const gone = hit('4', { session: 'ses_gone', title: '旧的', archived: true })
+    const untitled = hit('3', { session: 'ses_new', title: null, archived: false })
+    ;(await fake.next('search-history')).answer(found([gone, untitled]))
     await settle()
-    const byTitle = await fake.next('list-archived-sessions')
-    expect(byTitle.body).toMatchObject({ titleContains: '受理' })
-    byTitle.answer(listPage([]))
-    ;(await fake.next('list-archived-sessions')).answer({
-      outcome: 'succeeded',
-      body: {
-        sessions: [{ ...listed('ses_gone', '旧的'), archivedAt: null, archivedBy: 'person' }],
-        next: null,
-        completeness: 'complete',
-      },
+    expect((await fake.next('list-archived-sessions')).body).toMatchObject({
+      titleContains: '受理',
     })
-    await settle()
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('旧的 · 已归档')
+    const names = screen.getAllByRole('heading', { level: 2 }).map(name => name.textContent)
+    expect(names).toEqual(['旧的 · 已归档', '新会话'])
   })
 
   it('keeps one ask at a time and gives it up once it is taken', () => {

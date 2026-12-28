@@ -71,12 +71,15 @@ function world(
             position: 'e-9',
             kind: 'message.user',
             at: Date.parse('2026-11-18T10:00:00.000Z'),
-            snippet: { before: '', match: 'x', after: '' },
+            title: 'Kernel',
+            snippet: { before: 'a ', match: 'x', after: ' b ', rest: [{ match: 'y', after: '.' }] },
           },
         ],
         next: null,
         complete: false,
         incomplete: { reason: 'budget', behind: 1, progress: null },
+        nowhere: ['z'],
+        unplaced: 0,
       },
     })),
     ...over,
@@ -151,6 +154,40 @@ describe('the Sessions binding of the release', () => {
     const other = { kind: 'invalid', field: 'pageBytes', reason: 'too small' }
     const small = world({ begin: async () => ({ failure: other }) })
     expect(await small.bound.read({ ...ask, after: '94' })).toEqual({ failure: other })
+  })
+
+  it('reads around a position: from two messages before it on, with the entry itself in it (SH-14)', async () => {
+    const kinds = ['session.opened', 'message.user', 'run.started', 'message.assistant', 'message.tool']
+    const log = Array.from({ length: 12 }, (_, at) => ({
+      id: String(at + 1),
+      kind: at === 5 ? 'session.opened' : kinds[1 + (at % 4)]!,
+      payload: { kind: 'object', entries: [] },
+    }))
+    const begin = vi.fn(async (asked: { from: string | null; direction: string }) => {
+      const from = asked.from === null ? null : Number(asked.from)
+      const forward = asked.direction === 'forward'
+      const entries = forward
+        ? log.filter(entry => Number(entry.id) > (from ?? 0)).slice(0, 4)
+        : log.filter(entry => Number(entry.id) < (from ?? 99)).toReversed()
+      const earliest = forward ? entries[0] : entries.at(-1)
+      const segment = Number(earliest?.id ?? 1) >= 6 ? 2 : 1
+      return { ok: { entries, next: 'k-9', exhausted: false, segment } }
+    })
+    const { bound } = world({ begin })
+    const ask = { session: 's', cursor: null, direction: 'forward', pageBytes: 100 } as const
+    const around = async (at: string) => {
+      const read = await bound.read({ ...ask, at })
+      if ('failure' in read) throw new Error(JSON.stringify(read.failure))
+      return read.ok.entries.map(({ position, segment }) => `${position}/${String(segment)}`)
+    }
+    expect(await around('8')).toEqual(['5/1', '6/2', '7/2', '8/2', '9/2'])
+    expect(await around('11')).toEqual(['8/2', '9/2', '10/2', '11/2', '12/2'])
+    expect(await around('1')).toEqual(['1/1', '2/1', '3/1', '4/1'])
+    const refused = { kind: 'invalid', field: 'from', reason: 'not an entry of this session' }
+    const strict = world({ begin: async () => ({ failure: refused }) })
+    expect(await strict.bound.read({ ...ask, at: 'nope' })).toEqual({
+      failure: { ...refused, field: 'at' },
+    })
   })
 
   it('reads and searches one session of a conversation when the call asks for one, and says of each entry which it is of', async () => {
@@ -368,12 +405,15 @@ describe('the Sessions binding of the release', () => {
             position: 'e-9',
             kind: 'message.user',
             at: '2026-11-18T10:00:00.000Z',
-            snippet: { before: '', match: 'x', after: '' },
+            title: 'Kernel',
+            text: 'a x b y.',
           },
         ],
         next: null,
         complete: false,
         incomplete: 'budget',
+        nowhere: ['z'],
+        unplaced: 0,
       },
     })
   })

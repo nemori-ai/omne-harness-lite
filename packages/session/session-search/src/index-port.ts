@@ -1,6 +1,7 @@
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { EntryId, SessionId, SessionRevision } from '@omne-harness/session-contract'
+import type { Weighed } from './closeness.ts'
 import type { IndexDocument } from './extract.ts'
 import type { GramPlan } from './plan.ts'
 import type { JudgeSpec, Verdict } from './query.ts'
@@ -58,6 +59,25 @@ export type CandidateRequest = Readonly<{
   known: CoverStamp | null
 }>
 
+export type ClosestRequest = Omit<CandidateRequest, 'plan' | 'before' | 'spec'> &
+  Readonly<{
+    /** What a row must hold beside a piece: the kinds, the parts, what the model reads. */
+    narrowing: GramPlan
+    pieces: readonly Readonly<{ piece: string; plan: GramPlan }>[]
+    /** The spec to judge with, once each piece is weighed by how many rows in scope hold it. */
+    spec: Omit<JudgeSpec, 'content'>
+  }>
+
+export type Closest = Readonly<{
+  stamp: CoverStamp
+  covered: ReadonlyMap<SessionId, Cover> | null
+  pieces: readonly Weighed[]
+  /** How many rows in scope hold each piece; null: too many ways to say to be counted. */
+  holding: readonly (number | null)[]
+  /** Those with the most telling pieces, at most `limit`, in no order. */
+  rows: readonly CandidateRow[]
+}>
+
 export type AppendRequest = Readonly<{
   tenant: TenantId
   generation: number
@@ -85,6 +105,8 @@ export interface HistoryIndex {
   readonly writer?: IndexWriter
   state(tenant: TenantId): Promise<IndexState>
   candidates(input: CandidateRequest): Promise<Outcome<Candidates, IndexFailure>>
+  /** The rows that hold the pieces that tell the most, judged with the weights it found. */
+  closest(input: ClosestRequest): Promise<Outcome<Closest, IndexFailure>>
   covers(
     tenant: TenantId,
     generation: number,

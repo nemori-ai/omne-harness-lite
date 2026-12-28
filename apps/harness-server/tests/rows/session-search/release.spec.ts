@@ -84,7 +84,7 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
         expect(tree.scope.get('sessionSearch')).toBeDefined()
         const session = await tree.startSession(`tell me about the ${WORD}`)
         // At once: the follower may not have seen the commit yet, the tail scan has.
-        const first = await search(tree, '--text', WORD)
+        const first = await search(tree, '--exact', WORD)
         expect(first).toMatchObject({ status: 0, outcome: 'succeeded', complete: true })
         expect(first.hits.map(hit => [hit.session, hit.kind])).toEqual([[session, 'message.user']])
         await ended(tree, session)
@@ -132,7 +132,7 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
         expect(found).toMatchObject({ ok: { rows: [{ session }] } })
         // Searching changes no session: every log stands where it stood.
         const before = await tails(tree)
-        const again = await search(tree, '--text', WORD.toUpperCase())
+        const again = await search(tree, '--exact', WORD.toUpperCase())
         expect(again.hits).toEqual(first.hits)
         // The position of a hit is the entry of the message, as the history read names it.
         const entries = (await historyOf(tree, session)) as unknown as readonly Readonly<{
@@ -144,7 +144,7 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
         const replies = await search(tree, '--regex', '\\w+', '--kinds', 'assistant')
         expect(replies.hits.length).toBeGreaterThan(0)
         expect(replies.hits.every(hit => hit.kind === 'message.assistant')).toBe(true)
-        expect(await search(tree, '--text', 'no such word anywhere')).toMatchObject({
+        expect(await search(tree, '--exact', 'no such word anywhere')).toMatchObject({
           status: 0,
           hits: [],
           complete: true,
@@ -168,7 +168,7 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
           arguments: JSON.stringify({
             command: 'search',
             intent: `find ${WORD}`,
-            params: { text: typed },
+            params: { exact: typed },
           }),
         },
       ])
@@ -178,13 +178,13 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
         const entries = await ended(tree, session)
         const told = entries.filter(entry => entry.kind === 'message.system_reminder')
         expect(JSON.stringify(told)).toContain(WORD)
-        const reminded = await search(tree, '--text', WORD, '--kinds', 'reminder')
+        const reminded = await search(tree, '--exact', WORD, '--kinds', 'reminder')
         expect(reminded).toMatchObject({ status: 0, hits: [], complete: true })
-        const calls = await search(tree, '--text', typed, '--kinds', 'assistant')
+        const calls = await search(tree, '--exact', typed, '--kinds', 'assistant')
         expect(calls.hits).toMatchObject([{ session, kind: 'message.assistant', part: 'call' }])
         const words = await search(
           tree,
-          '--text',
+          '--exact',
           typed,
           '--kinds',
           'assistant',
@@ -192,7 +192,7 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
           'words',
         )
         expect(words).toMatchObject({ status: 0, hits: [], complete: true })
-        const elsewhere = await search(tree, '--text', typed, '--workspace', 'wsp_elsewhere')
+        const elsewhere = await search(tree, '--exact', typed, '--workspace', 'wsp_elsewhere')
         expect(elsewhere).toMatchObject({ status: 0, hits: [], complete: true })
         const target = { tenant: tenantOf(savedTenant(tree.home)), session: sessionRef(session) }
         const { session: client } = tree.clients
@@ -228,7 +228,7 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
         expect(JSON.stringify(entries.find(entry => entry.kind === 'run.terminal'))).toContain(
           '"outcome":"completed"',
         )
-        const found = await search(tree, '--text', WORD)
+        const found = await search(tree, '--exact', WORD)
         expect(found.hits.map(hit => hit.session)).toEqual([session])
         expect(found.complete).toBe(true)
       })
@@ -254,7 +254,7 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
         expect(JSON.stringify(entries.find(entry => entry.kind === 'run.terminal'))).toContain(
           '"outcome":"completed"',
         )
-        const found = await search(tree, '--text', WORD)
+        const found = await search(tree, '--exact', WORD)
         expect(found.hits.map(hit => hit.session)).toEqual([session])
         expect(found.complete).toBe(true)
       })
@@ -277,7 +277,7 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
           '"outcome":"completed"',
         )
         // No search service: the operation says its basis is unavailable, not "no hits".
-        expect(await search(tree, '--text', 'hello')).toMatchObject({
+        expect(await search(tree, '--exact', 'hello')).toMatchObject({
           status: 4,
           outcome: 'basis-unavailable',
         })

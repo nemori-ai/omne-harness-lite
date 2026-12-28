@@ -13,7 +13,8 @@ export type SearchIncomplete = NonNullable<Page['incomplete']>
 
 export type SearchAsk = Readonly<{
   text: string
-  mode: 'words' | 'regex'
+  /** The closest to what is typed, best first; every message with all the words, newest first; a pattern. */
+  mode: 'closest' | 'words' | 'regex'
   caseSensitive: boolean
   onlyMine: boolean
   workspace: string | null
@@ -28,15 +29,21 @@ export type SearchView =
       hits: readonly SearchHit[]
       next: string | null
       incomplete: SearchIncomplete | null
+      nowhere: readonly string[]
       unplaced: number
     }>
   | Readonly<{ kind: 'refused'; ask: SearchAsk; hits: readonly SearchHit[]; text: string }>
 
-/** Words separated by spaces must all be there; a pattern is taken as it is. Null: nothing to ask. */
+/** What is looked for as it was typed, words separated by spaces that must all be there, or a pattern
+ * as it is. Null: nothing to ask. */
 export function contentOf(ask: SearchAsk): Body['content'] | null {
-  const { caseSensitive } = ask
-  if (ask.mode === 'regex')
+  const { caseSensitive, mode } = ask
+  if (mode === 'regex')
     return ask.text === '' ? null : { kind: 'regex', pattern: ask.text, caseSensitive }
+  if (mode === 'closest') {
+    const text = ask.text.trim()
+    return text === '' ? null : { kind: 'literals', all: [text], caseSensitive: false }
+  }
   const all = ask.text.split(/\s+/u).filter(word => word !== '')
   return all.length === 0 ? null : { kind: 'literals', all, caseSensitive }
 }
@@ -55,9 +62,16 @@ export function incompleteText(incomplete: SearchIncomplete): string {
 }
 
 export function sameAsk(left: SearchAsk, right: SearchAsk): boolean {
-  const asked = (ask: SearchAsk) => JSON.stringify([contentOf(ask), ask.onlyMine, ask.workspace])
+  const asked = (ask: SearchAsk) =>
+    JSON.stringify([ask.mode, contentOf(ask), ask.onlyMine, ask.workspace])
   return asked(left) === asked(right)
 }
+
+/** How many of the closest are shown: they are one page, best first. */
+export const CLOSEST = 50
+
+export const nowhereText = (words: readonly string[]): string =>
+  `没有一条提到${words.map(word => `「${word}」`).join('')}。`
 
 export const unplacedText = (sessions: number): string =>
   `有 ${String(sessions)} 段会话认不出在哪个工作区，没有搜。`
@@ -156,6 +170,7 @@ export class HistorySearchStore {
       content,
       cursor,
       modelReadable: 'only',
+      ...(ask.mode === 'closest' ? { closest: true, limit: CLOSEST } : {}),
       ...(ask.onlyMine ? { kinds: ['message.user'] } : {}),
       ...(ask.workspace === null ? {} : { workspace: ask.workspace }),
     }
@@ -169,9 +184,9 @@ export class HistorySearchStore {
       if (turn !== entry.asked) return
       if (answer.outcome !== 'succeeded')
         return show({ kind: 'refused', ask, hits, text: refusalText(answer) })
-      const { next, incomplete, unplaced = 0 } = answer.body
+      const { next, incomplete, nowhere = [], unplaced = 0 } = answer.body
       const all = [...hits, ...answer.body.hits]
-      show({ kind: 'listed', ask, hits: all, next, incomplete, unplaced })
+      show({ kind: 'listed', ask, hits: all, next, incomplete, nowhere, unplaced })
     })
   }
 }
