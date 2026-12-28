@@ -31,6 +31,7 @@ import {
   ENVIRONMENT_DECLARATION_LIMITS,
 } from '../../entry/schema-domain.ts'
 import { officialTools } from '../../official-declared.ts'
+import { officialScopeOf } from '../../entry/official-tools.ts'
 import { registrantOf, releaseOf, rememberReleaseDefinition } from '../../entry/tool-release.ts'
 import { heldLoaderFor, resolveHeld } from './held-author.ts'
 import {
@@ -169,6 +170,7 @@ export function releaseAuthorInput(
         const module = release.modules[entry.module.export as keyof typeof release.modules]
         if (module === undefined || !sameAdoption(module.executor, entry.module.executor))
           return fail({ kind: 'invalid', reason: 'release module differs from the manifest' })
+        const scope = officialScopeOf(ctx, entry.asset.name)
         return succeed(
           Object.freeze({
             module,
@@ -182,6 +184,7 @@ export function releaseAuthorInput(
               asset: governanceOf(entry),
               services: Object.freeze({}),
             }),
+            ...(scope === undefined ? {} : { scope }),
           }),
         )
       } catch {

@@ -19,7 +19,7 @@ export const officialToolItem = (entry: ToolReleaseEntry) => ({
 
 const official = { kind: 'official' } as const
 
-/** Loads the tool, and again when the host of tools is replaced. The host keeps it until the host itself goes, as it keeps every tool of the release: letting go of one asks the sessions of every tenant whether they still hold it. */
+/** Loads the tool, and again when the host of tools is replaced. Its binding stands on the scope of the Plugin and goes with it: no session is asked. */
 function keepLoaded(ctx: Context, entry: ToolReleaseEntry): void {
   const { asset, holding, publication } = entry
   ctx.inject([toolGenerationsKey], function officialToolLoaded(child) {
