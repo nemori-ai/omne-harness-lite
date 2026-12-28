@@ -15,7 +15,7 @@
 
 ## 留出集用了几次
 
-每看一次，先在 [`heldout-uses.tsv`](heldout-uses.tsv) 写一行，再跑。每个子集最多 5 次。`public-short` 与 `public-long` 各用了 1 次，别的都是 0 次。
+每看一次，先在 [`heldout-uses.tsv`](heldout-uses.tsv) 写一行，再跑。每个子集最多 5 次。`public-short` 与 `public-long` 各用了 2 次，别的都是 0 次。
 
 ## 被解决性
 
