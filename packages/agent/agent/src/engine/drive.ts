@@ -206,6 +206,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   closingOut: boolean
   ending = false
   private refusedWhileCancelled: HandoverAnswer | null = null
+  private outpaced = false
   private readonly handover = new Handover()
 
   constructor(deps: LoopEngineDependencies<P, B>, of: DriveFor<P>) {
@@ -294,7 +295,7 @@ export class LoopDrive<P, B extends ContentBlock> {
           : fail({ kind: 'commit-unknown' as const, operation })
       if (this.refusedWhileCancelled !== null) return false
       this.handover.answer(asked, detached)
-      if ('ok' in detached) return true
+      if ('ok' in detached || this.outpaced) return true
     }
     return false
   }
@@ -313,6 +314,8 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (Handover.tookBack(answer)) {
       const now = await this.deps.loops.journal.loadLoop(this.at())
       if ('ok' in now && asksToCancel(now.ok)) this.refusedWhileCancelled = answer
+      // Nothing it writes is taken any more and no end is owed: there is nothing to hand over, and the drive leaves.
+      else if ('ok' in now && by === 'quiesce') this.ending = this.outpaced = true
     }
     return answer
   }
