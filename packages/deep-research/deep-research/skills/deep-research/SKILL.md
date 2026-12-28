@@ -71,7 +71,9 @@ A report is a Markdown file. It opens with the conclusion in a few sentences tha
 
 Unless the user asked for another form, also build one page that can be read and sent on without a network:
 
-`node <directory of this skill>/scripts/report.mjs <report.md> <report.html>`
+`node <directory>/scripts/report.mjs <report.md> <report.html>`
+
+`<directory>` is the one that `Skills read` gives for the skill `deep-research`. When you do not have it any more, read this skill again: do not search the disk for the script, and do not write one of your own.
 
 It puts the pictures into the page, adds a table of contents, and prints links it could not make sense of. Hand over the page and the Markdown file. Without Node, hand over the Markdown file.
 

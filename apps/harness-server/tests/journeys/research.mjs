@@ -98,6 +98,10 @@ await journey('research', '在桌面应用里做一次调研：开始、看进�
       '有图，图都在页里',
       /<img [^>]*src="data:image/u.test(html) && !/<img [^>]*src="http/u.test(html),
     )
+    check(
+      '报告网页是 Skill 带的脚本生成的',
+      !filesIn(workspace).some(file => /\.(?:mjs|js|py)$/u.test(file) && /html|report/iu.test(file)),
+    )
     const headings = [...html.matchAll(/<h[1-4][^>]*>(.*?)<\/h[1-4]>/gu)].map(([, words]) => words)
     const inside = headings.filter(words =>
       /整合|合并|呈现建议|表格代码|Open questions|Sources|本章来源/u.test(words),
