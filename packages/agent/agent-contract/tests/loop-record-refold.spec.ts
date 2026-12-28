@@ -52,6 +52,18 @@ describe('folding a record again', () => {
     expect(after.length).toBe(7)
   })
 
+  it('copies only the lists an entry changes: a longer record costs its other lists nothing', () => {
+    const record = recordOf(4)
+    const before = viewOf(record.slice(0, -1))
+    const after = viewOf(record)
+    const changed = Object.keys(before).filter(
+      name => after[name as keyof LoopRecordView] !== before[name as keyof LoopRecordView],
+    )
+    expect(changed.toSorted()).toEqual(['calls', 'fed', 'length'])
+    expect(Object.isFrozen(after.calls) && Object.isFrozen(after.fed)).toBe(true)
+    expect(Object.keys(after)).not.toContain('owned')
+  })
+
   it('keeps a record read in two forms that begin with the same entry, one fold for each form', () => {
     const record = recordOf(3)
     const bare = [record[0]!, ...record.slice(1).map(entry => lastingCopy(structuredClone(entry)))]

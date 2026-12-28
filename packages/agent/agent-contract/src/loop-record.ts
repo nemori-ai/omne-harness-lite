@@ -30,21 +30,39 @@ import type {
   LoopHumanWait,
 } from './loop-record-shape.ts'
 
-type Draft = {
+type Lists = Pick<
+  LoopRecordView,
+  | 'calls'
+  | 'passes'
+  | 'acts'
+  | 'cards'
+  | 'compactions'
+  | 'nested'
+  | 'cuts'
+  | 'fed'
+  | 'openLive'
+  | 'voided'
+  | 'stopping'
+>
+type Owned = { -readonly [K in keyof Lists]?: Lists[K][number][] }
+
+type Draft = Lists & {
   adoption: LoopAdoptionPin
-  calls: LoopCall[]
-  passes: AgentPass[]
-  acts: LoopAct[]
-  cards: LoopCard[]
-  compactions: LoopCompaction[]
-  nested: LoopNested[]
-  cuts: LoopCut[]
-  fed: CallNo[]
-  openLive: CallNo[]
-  voided: LoopRecordView['voided'][number][]
-  stopping: ActionId[]
   state: LoopRecordState
   length: number
+  /** The lists this draft has changed, each a copy of its own; every other list is the view's. */
+  readonly owned: Owned
+}
+
+/** The list to change: copied at its first change, so what an entry does not touch costs nothing, however long it is. */
+function own<K extends keyof Lists>(draft: Draft, name: K): Lists[K][number][] {
+  const { owned } = draft
+  const known = owned[name] as Lists[K][number][] | undefined
+  if (known !== undefined) return known
+  const made: Lists[K][number][] = [...draft[name]]
+  Object.assign(owned, { [name]: made })
+  Object.assign(draft, { [name]: made })
+  return made
 }
 
 type Step = LoopRecordRule | null
@@ -112,46 +130,22 @@ export function extendLoopRecord(
   view: LoopRecordView,
   entries: readonly LoopRecordEntry[],
 ): Outcome<LoopRecordView, LoopRecordBreak> {
-  const draft: Draft = {
-    ...view,
-    calls: [...view.calls],
-    passes: [...view.passes],
-    acts: [...view.acts],
-    cards: [...view.cards],
-    compactions: [...view.compactions],
-    nested: [...view.nested],
-    cuts: [...view.cuts],
-    fed: [...view.fed],
-    openLive: [...view.openLive],
-    voided: [...view.voided],
-    stopping: [...view.stopping],
-  }
+  const draft: Draft = { ...view, owned: {} }
   for (const entry of entries) {
     const broken = apply(draft, entry)
     if (broken !== null) return fail({ at: draft.length, rule: broken })
     draft.length += 1
   }
-  const extended = Object.freeze({
-    ...draft,
-    calls: shared(draft.calls, view.calls),
-    passes: shared(draft.passes, view.passes),
-    acts: shared(draft.acts, view.acts),
-    cards: shared(draft.cards, view.cards),
-    compactions: shared(draft.compactions, view.compactions),
-    nested: shared(draft.nested, view.nested),
-    cuts: shared(draft.cuts, view.cuts),
-    fed: shared(draft.fed, view.fed),
-    openLive: shared(draft.openLive, view.openLive),
-    voided: shared(draft.voided, view.voided),
-    stopping: shared(draft.stopping, view.stopping),
-  })
+  const { owned, ...rest } = draft
+  for (const [name, list] of Object.entries(owned)) shared(list, view[name as keyof Lists])
+  const extended: LoopRecordView = Object.freeze(rest)
   closedThrough.set(extended, closedAfter(extended, closedThrough.get(view)))
   return succeed(extended)
 }
 
-function shared<T>(list: T[], before: readonly T[]): readonly T[] {
+function shared(list: readonly unknown[], before: readonly unknown[]): void {
   for (let at = 0; at < list.length; at += 1) if (list[at] !== before[at]) Object.freeze(list[at])
-  return Object.freeze(list)
+  Object.freeze(list)
 }
 
 type Closed = Readonly<{ calls: number; acts: number }>
@@ -283,7 +277,7 @@ const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
     const cut = draft.cuts[at]
     if (cut === undefined) return 'not-truncated'
     if (cut.reminded) return 'settled'
-    draft.cuts[at] = { ...cut, reminded: true }
+    own(draft, 'cuts')[at] = { ...cut, reminded: true }
     return null
   },
   judged: (draft, entry) => judged(draft, entry),
@@ -324,7 +318,7 @@ function apply(draft: Draft, entry: LoopRecordEntry): Step {
 function open(draft: Draft, call: CallNo, opened: LoopCall): Step {
   if (draft.state.kind === 'cancelled') return 'after-cancel'
   if (call !== draft.calls.length + 1) return 'call-out-of-order'
-  draft.calls.push(opened)
+  own(draft, 'calls').push(opened)
   return null
 }
 
@@ -339,7 +333,7 @@ function batch(
   const opened = open(draft, entry.call, { ...entry, fed: false, held: false })
   if (opened !== null) return opened
   for (const action of actions)
-    draft.acts.push({
+    own(draft, 'acts').push({
       call: entry.call,
       action,
       verdict: null,
@@ -360,7 +354,7 @@ function settle(
   if (found === undefined) return 'unknown-call'
   const changed = change(found)
   if (typeof changed === 'string') return changed
-  draft.calls[call - 1] = changed
+  own(draft, 'calls')[call - 1] = changed
   return null
 }
 
@@ -406,7 +400,7 @@ function compactionRule(
   if (!needsCompaction(last) || needed === undefined || needed.call !== last?.call)
     return 'not-compactable'
   if (needed.compact !== null) return 'compacted-already'
-  draft.compactions[at] = { ...needed, compact: entry.call }
+  own(draft, 'compactions')[at] = { ...needed, compact: entry.call }
   return null
 }
 
@@ -423,7 +417,7 @@ function compactionNeeded(
   const found = draft.calls[entry.call - 1]
   if (!needsCompaction(found) || found?.fed) return 'not-compactable'
   if (draft.compactions.some(item => item.call === entry.call)) return 'compacted-already'
-  draft.compactions.push({
+  own(draft, 'compactions').push({
     call: entry.call,
     preparation: entry.preparation,
     compact: null,
@@ -438,7 +432,7 @@ function compacting(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'compa
   const found = draft.compactions[at]
   if (found === undefined) return 'not-compacting'
   if (found.task !== null) return 'compacted-already'
-  draft.compactions[at] = { ...found, task: entry.task }
+  own(draft, 'compactions')[at] = { ...found, task: entry.task }
   return null
 }
 
@@ -447,7 +441,7 @@ function compacted(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'compac
   const found = draft.compactions[at]
   if (found === undefined || found.task === null) return 'not-compacting'
   if (found.transition !== null || draft.calls[entry.call - 1]?.fed) return 'compacted-already'
-  draft.compactions[at] = { ...found, transition: entry.transition }
+  own(draft, 'compactions')[at] = { ...found, transition: entry.transition }
   return null
 }
 
@@ -497,7 +491,7 @@ function agentPass(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'agent-
     if (point === 'after_action' && !passed) return 'not-sent'
   }
   if (passAt(draft, call, point, action) >= 0) return 'pass-again'
-  draft.passes.push({
+  own(draft, 'passes').push({
     call,
     point,
     action,
@@ -521,12 +515,12 @@ function agentSettled(
   if (entry.kind === 'agent-member') {
     if (entry.index !== found.members || entry.index >= found.chain.length)
       return 'member-out-of-order'
-    draft.passes[at] = { ...found, members: found.members + 1 }
+    own(draft, 'passes')[at] = { ...found, members: found.members + 1 }
     return null
   }
   const done = entry.outcome === 'go' ? found.members === found.chain.length : found.members > 0
   if (!done) return 'members-open'
-  draft.passes[at] = { ...found, outcome: entry.outcome, effect: entry.effect }
+  own(draft, 'passes')[at] = { ...found, outcome: entry.outcome, effect: entry.effect }
   return null
 }
 
@@ -549,7 +543,7 @@ function reminded(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'reminde
   if (found === undefined) return 'not-a-pass'
   if (found.outcome === null || entry.index >= found.members) return 'member-out-of-order'
   if (found.reminded.includes(entry.index)) return 'settled'
-  draft.passes[at] = { ...found, reminded: [...found.reminded, entry.index] }
+  own(draft, 'passes')[at] = { ...found, reminded: [...found.reminded, entry.index] }
   return null
 }
 
@@ -579,7 +573,7 @@ function judged(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'judged' }
     draft.passes[passAt(draft, call, 'before_action', action)]?.outcome !== 'go'
   )
     return 'not-passed'
-  draft.acts[at] = { ...found, verdict }
+  own(draft, 'acts')[at] = { ...found, verdict }
   return null
 }
 
@@ -597,7 +591,7 @@ function nestedAsked(
   if (!act.sent || act.slot !== null || act.held) return 'parent-settled'
   const action = nestedActionOf(parent, ordinal)
   if (!('ok' in action) || nestedAt(draft, call, action.ok) !== undefined) return 'nested-again'
-  draft.nested.push({ call, parent, ordinal, action: action.ok, verdict: null })
+  own(draft, 'nested').push({ call, parent, ordinal, action: action.ok, verdict: null })
   return null
 }
 
@@ -620,7 +614,7 @@ function nestedJudged(
     if (draft.passes[passAt(draft, call, 'before_action', action)]?.outcome !== 'go')
       return 'not-passed'
   }
-  draft.nested[at] = { ...found, verdict: entry.verdict }
+  own(draft, 'nested')[at] = { ...found, verdict: entry.verdict }
   return null
 }
 
@@ -635,7 +629,7 @@ function sent(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'sent' }>): 
   if (!barrierOpen(draft, call)) return 'barrier-closed'
   const siblings = actsOf(draft, call)
   if (waitsOnEarlier(siblings.slice(0, siblings.indexOf(found)), found)) return 'out-of-order'
-  draft.acts[at] = { ...found, sent: true }
+  own(draft, 'acts')[at] = { ...found, sent: true }
   return null
 }
 
@@ -647,7 +641,7 @@ function slotted(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'slot' }>
   if (found.slot !== null || found.held) return 'settled'
   const waits = slotWaits(draft, found, slot)
   if (waits !== null) return waits
-  draft.acts[at] = { ...found, slot }
+  own(draft, 'acts')[at] = { ...found, slot }
   return null
 }
 
@@ -660,7 +654,7 @@ function said(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'said' }>): 
   if (found.said) return 'said-again'
   if (acts.some(act => act.slot === null)) return 'unslotted'
   if (acts.slice(0, at).some(act => !act.said)) return 'out-of-order'
-  draft.acts[actAt(draft, entry.call, entry.action)] = { ...found, said: true }
+  own(draft, 'acts')[actAt(draft, entry.call, entry.action)] = { ...found, said: true }
   return null
 }
 
@@ -685,7 +679,7 @@ function cardOpened(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'card-
   const same = (card: LoopCard) =>
     card.call === call && card.action === action && card.point === point
   if (draft.cards.some(card => same(card) && isOpen(card))) return 'card-open'
-  draft.cards.push({
+  own(draft, 'cards').push({
     call,
     action,
     point,
@@ -711,16 +705,16 @@ function cardSettled(
     case 'card-presented':
       if (cancelled) return 'after-cancel'
       if (found.state !== 'opened') return 'settled'
-      draft.cards[at] = { ...found, state: 'presented', cards: entry.cards }
+      own(draft, 'cards')[at] = { ...found, state: 'presented', cards: entry.cards }
       return null
     case 'card-answered':
       if (cancelled) return 'after-cancel'
       if (found.state !== 'presented') return 'not-presented'
-      draft.cards[at] = { ...found, state: 'answered' }
+      own(draft, 'cards')[at] = { ...found, state: 'answered' }
       return null
     case 'card-closed':
       if ((entry.why === 'cancelled') !== cancelled) return 'closing-reason'
-      draft.cards[at] = { ...found, state: 'closed', closing: entry.why }
+      own(draft, 'cards')[at] = { ...found, state: 'closed', closing: entry.why }
       return null
   }
 }
@@ -747,12 +741,19 @@ function voidedIntent(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'voi
   if (intent === null || (intent === 'tool' && cause !== 'not-accepted')) return 'not-voidable'
   if (again !== null && (intent !== 'model' || cause !== 'not-accepted' || again === action))
     return 'not-voidable'
-  draft.voided.push({ call, action, cause })
+  own(draft, 'voided').push({ call, action, cause })
   const found = draft.calls[call - 1]
   if (again === null || found?.kind !== 'issued' || found.target.kind !== 'model') return null
   const request = found.request ?? null
   const next = { ...found.target, action: again }
-  draft.calls[call - 1] = { kind: 'asked', call, target: next, request, fed: false, held: false }
+  own(draft, 'calls')[call - 1] = {
+    kind: 'asked',
+    call,
+    target: next,
+    request,
+    fed: false,
+    held: false,
+  }
   return null
 }
 
@@ -767,7 +768,7 @@ function liveEnded(draft: Draft, call: CallNo): Step {
   if (!found.fed) return 'unanswered'
   const at = draft.openLive.indexOf(call)
   if (at < 0) return 'settled'
-  draft.openLive.splice(at, 1)
+  own(draft, 'openLive').splice(at, 1)
   return null
 }
 
@@ -778,7 +779,7 @@ function stopping(draft: Draft, call: CallNo, action: ActionId): Step {
     o => o.call === call && 'action' in o && o.action === action,
   )
   if (!owed) return 'settled'
-  draft.stopping.push(action)
+  own(draft, 'stopping').push(action)
   return null
 }
 
@@ -819,7 +820,7 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
     if (found.fed) return 'settled'
     if (found.kind === 'withdrawal') {
       if (answer.kind !== 'inline') return 'answer-shape'
-      draft.fed.push(call)
+      own(draft, 'fed').push(call)
       return { ...found, fed: true }
     }
     const batched = found.kind === 'asked' && found.target.kind === 'act'
@@ -831,9 +832,9 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
     if (batched && actsOf(draft, call).some(act => act.slot === null)) return 'unanswered'
     if (answer.kind === 'slots' && actsOf(draft, call).some(act => !act.said)) return 'unsaid'
     if (found.kind === 'asked' && !batched && !answersAtOnce(found.target)) return 'unanswered'
-    if (isLive(found) && answer.kind === 'inline') draft.openLive.push(call)
-    if (answer.kind === 'truncated') draft.cuts.push(cutOf(call, answer))
-    draft.fed.push(call)
+    if (isLive(found) && answer.kind === 'inline') own(draft, 'openLive').push(call)
+    if (answer.kind === 'truncated') own(draft, 'cuts').push(cutOf(call, answer))
+    own(draft, 'fed').push(call)
     return { ...found, fed: true }
   })
 }
@@ -864,7 +865,7 @@ function actHeld(draft: Draft, call: CallNo, action: ActionId, why: 'background'
   if (!found.sent) return 'not-sent'
   if (found.slot !== null || found.held) return 'settled'
   if (why !== 'cancel' || draft.state.kind !== 'cancelled') return 'custody-reason'
-  draft.acts[at] = { ...found, held: true }
+  own(draft, 'acts')[at] = { ...found, held: true }
   return null
 }
 

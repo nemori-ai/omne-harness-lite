@@ -10,7 +10,7 @@ import {
   type LoopRecordEntry,
   type LoopRecordView,
 } from '@omne-harness/agent-contract'
-import { overGrowing } from '@omne-harness/canonical-json/record'
+import { grownBy, overGrowing } from '@omne-harness/canonical-json/record'
 import {
   cancellationDriveOf,
   judgeCompletion,
@@ -30,7 +30,7 @@ export function compactionTaskOf(
 
 export type LoopProgress = {
   entries: readonly LoopRecordEntry[]
-  revisions: number[]
+  revisions: readonly number[]
   view: LoopRecordView
   definition: Adoption
   step: StepId
@@ -88,13 +88,17 @@ export function endRefusal(
   return stands ? undefined : { kind: 'changed' }
 }
 
-type Loaded = Readonly<{ entries: LoopRecordEntry[]; revisions: number[] }>
+type Loaded = {
+  entries: readonly LoopRecordEntry[]
+  revisions: readonly number[]
+  readonly fresh: { entries: LoopRecordEntry[]; revisions: number[] }
+}
 
 const loadedIn = overGrowing<ExecutionView['loop'][number], Loaded, BlobStore>(
-  () => ({ entries: [], revisions: [] }),
-  (so, { entry, values, revision }, _at, blobs) => {
-    so.entries.push(loadedLoopEntry(entry, values, blobs))
-    so.revisions.push(revision)
+  () => ({ entries: [], revisions: [], fresh: { entries: [], revisions: [] } }),
+  ({ fresh }, { entry, values, revision }, _at, blobs) => {
+    fresh.entries.push(loadedLoopEntry(entry, values, blobs))
+    fresh.revisions.push(revision)
   },
 )
 
@@ -102,14 +106,19 @@ const loadedIn = overGrowing<ExecutionView['loop'][number], Loaded, BlobStore>(
 export function loopProgressOf(view: ExecutionView, blobs: BlobStore): LoopProgress | null {
   if (view.opened === null || !isLoopRecord(view.opened.schema)) return null
   const loaded = loadedIn(orderedLoop(view), blobs)
-  const entries = [...loaded.entries]
+  const { fresh } = loaded
+  if (fresh.entries.length > 0) {
+    loaded.entries = grownBy(loaded.entries, fresh.entries.splice(0))
+    loaded.revisions = [...loaded.revisions, ...fresh.revisions.splice(0)]
+  }
+  const { entries, revisions } = loaded
   const folded = foldLoopRecord(entries)
   if (!('ok' in folded))
     throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
   const last = view.steps.at(-1)
   return {
     entries,
-    revisions: [...loaded.revisions],
+    revisions,
     view: folded.ok,
     definition: view.opened.definition,
     step: last?.step ?? loopStep(0),
