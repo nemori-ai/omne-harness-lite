@@ -75,13 +75,14 @@ it(
         await sleep(1_000)
         return step!.end === 'refused' ? step!.why : step!.end
       }
-      await noted('new', async () => [await pressed('New'), await pressed('New')])
-      await noted('other', () => pressed('Panel'))
+      // What this one opens lies no further over the person than its window did, and the other's does.
+      await noted('within', async () => [await pressed('New'), await pressed('New')])
+      await noted('beyond', async () => [await pressed('Panel'), await pressed('Panel')])
+      await noted('after', () => pressed('New'))
       over.kill()
       await desktop.done('mine', 'before', null)
     })
     const GOES = expect.stringMatching(/^(?:done|sent)$/u)
-    expect(came).toEqual({ new: [GOES, 'touches-person'], other: GOES })
-    expect(log.lines().filter(line => line === 'new')).toHaveLength(1)
+    expect(came).toEqual({ within: [GOES, GOES], beyond: [GOES, 'touches-person'], after: GOES })
   },
 )

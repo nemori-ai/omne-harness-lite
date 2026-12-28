@@ -220,9 +220,10 @@ final class SeatWatch: @unchecked Sendable {
   func acts(on target: pid_t) {
     onAct()
     lock.withLock {
+      guard let one = all[target] else { return }
       all[target]?.sentAt = uptime()
-      all[target]?.had = Set(all[target]?.order.lazy.filter { $0.pid == target }.map(\.id) ?? [])
-      guard let next = all[target]?.next else { return }
+      all[target]?.had = Set(one.order.lazy.filter { $0.pid == target }.map(\.id))
+      guard let next = one.next else { return }
       all[target]?.cause = next
       all[target]?.next = nil
     }
