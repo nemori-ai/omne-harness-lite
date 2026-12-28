@@ -17,6 +17,12 @@ describe('how close a text comes', () => {
     expect(weightOf(3, 9)).toBeGreaterThan(0)
   })
 
+  it('is what BM25 gives with its usual constants', () => {
+    expect(weightOf(100, 1)).toBeCloseTo(Math.log(1 + 99.5 / 1.5), 12)
+    const text = 'aa aa'.padEnd(3000, '.')
+    expect(score(text, [{ piece: 'aa', weight: 3 }])).toBeCloseTo((3 * 2 * 2.2) / (2 + 2.1), 12)
+  })
+
   it('is more with one word more, whatever the words weigh (SH-12)', () => {
     const rng = random(5)
     for (let round = 0; round < 300; round += 1) {

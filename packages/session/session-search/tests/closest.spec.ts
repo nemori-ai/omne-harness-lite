@@ -106,6 +106,21 @@ describe('what a search for the closest says of itself', () => {
     expect((await w.page(asked('Kernel cu13'))).nowhere).toEqual([])
   })
 
+  it('does not name a word that a message holds a part of', async () => {
+    const { w } = await indexed([S1, '触发器'])
+    expect((await w.page(asked('触发线 阈值'))).nowhere).toEqual(['阈值'])
+  })
+
+  it('says how far a build beside a sound index is, while something was not looked at', async () => {
+    const { w } = await indexed([S1, 'kernel'])
+    await w.index.beginRebuild(TENANT, 1)
+    for (let at = 0; at < 3; at += 1) w.log.commit(S2, [said('kernel')], 2000 + at)
+    const { incomplete } = await w.page(asked('kernel'), {
+      limits: { scanBytes: 1, tailPageBytes: 1 },
+    })
+    expect(incomplete).toMatchObject({ reason: 'tail-budget', progress: { indexed: 0, total: 1 } })
+  })
+
   it('names none while something was not looked at, and says what', async () => {
     const { w } = await indexed([S1, 'kernel'])
     for (let at = 0; at < 6; at += 1) w.log.commit(S2, [said(`tail ${at}`)], 2000 + at)

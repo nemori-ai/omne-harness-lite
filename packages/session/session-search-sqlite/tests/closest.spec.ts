@@ -129,4 +129,15 @@ describe('the rows that come closest', () => {
     expect(places(near(['会'], { sessions: ['s1'], limit: 4 }))).toHaveLength(3)
     expect(places(near(['会'], { sessions: ['unknown'] }))).toEqual([])
   })
+
+  it('are the newest within the window and the sessions asked for, not of all of them', () => {
+    const many = Array.from({ length: 90 }, (_, at): Said => [`s${at}`, at + 1, `会${at}`])
+    const near = holding(many, 2)
+    const early = { from: null, to: 7 }
+    expect(places(near(['会'], { window: early, limit: 2 }))).toEqual(['s5:1', 's6:1'])
+    const sessions = many.slice(0, 70).map(([session]) => session)
+    expect(places(near(['会'], { sessions, limit: 2 }))).toEqual(['s68:1', 's69:1'])
+    const late = { from: 90, to: null }
+    expect(places(near(['会'], { window: late, sessions: ['s3', 's89'] }))).toEqual(['s89:1'])
+  })
 })

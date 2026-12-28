@@ -35,30 +35,37 @@ function listed(asked: readonly Asked[]): readonly Asked[] {
   return rarest.filter(({ holding }, at) => (rows += holding) <= MOST_LISTED || at === 0)
 }
 
+function boundsOf({ window }: StoreClosestRequest, checked: Scope['checked']) {
+  const inSessions = checked === null ? '' : ' AND d.session IN (SELECT value FROM json_each(?))'
+  return {
+    any: checked !== null || window.from !== null || window.to !== null,
+    where: `d.at >= ? AND d.at <= ?${inSessions}`,
+    args: [
+      BigInt(window.from ?? 0),
+      BigInt(window.to ?? Number.MAX_SAFE_INTEGER),
+      ...(checked === null ? [] : [JSON.stringify(checked)]),
+    ],
+  }
+}
+
 function topOf(
   handles: Handles,
   handle: Handle,
-  { window, limit }: StoreClosestRequest,
+  request: StoreClosestRequest,
   checked: Scope['checked'],
   asked: readonly Asked[],
 ): readonly bigint[] {
   if (asked.length === 0) return []
   const one = 'SELECT rowid AS id, ? AS weight FROM grams WHERE grams MATCH ?'
-  const narrowed = checked !== null || window.from !== null || window.to !== null
-  const where = [
-    'd.at >= ? AND d.at <= ?',
-    ...(checked === null ? [] : ['d.session IN (SELECT value FROM json_each(?))']),
-  ].join(' AND ')
+  const bounds = boundsOf(request, checked)
   const held = `SELECT f.id AS id, sum(f.weight) AS weight FROM (${asked.map(() => one).join(' UNION ALL ')}) f${
-    narrowed ? ` JOIN doc d ON d.id = f.id WHERE ${where}` : ''
+    bounds.any ? ` JOIN doc d ON d.id = f.id WHERE ${bounds.where}` : ''
   } GROUP BY f.id ORDER BY weight DESC, f.id DESC LIMIT ${String(MOST_MEASURED)}`
   // A long text holds many words by its length alone. How long one is, is read without the text.
   const sql = `SELECT c.id AS id FROM (${held}) c JOIN text t ON t.id = c.id
     ORDER BY c.weight / (${String(LONG_TEXT_BYTES)} + octet_length(t.document)) DESC, c.id DESC LIMIT ?`
   const terms = asked.flatMap(({ weight, match }) => [weight, match])
-  const bounds = [BigInt(window.from ?? 0), BigInt(window.to ?? Number.MAX_SAFE_INTEGER)]
-  const kept = checked === null ? [] : [JSON.stringify(checked)]
-  const args = [...terms, ...(narrowed ? [...bounds, ...kept] : []), limit]
+  const args = [...terms, ...(bounds.any ? bounds.args : []), request.limit]
   return handles
     .statement(handle, sql)
     .all(...args)
@@ -69,19 +76,19 @@ function topOf(
 function newestOf(
   handles: Handles,
   handle: Handle,
+  request: StoreClosestRequest,
+  checked: Scope['checked'],
   narrowing: string | typeof ALL,
-  limit: number,
 ): readonly bigint[] {
-  const [sql, args] =
+  const { where, args } = boundsOf(request, checked)
+  const [held, matched] =
     narrowing === ALL
-      ? ['SELECT id FROM doc ORDER BY id DESC LIMIT ?', []]
-      : [
-          'SELECT rowid AS id FROM grams WHERE grams MATCH ? ORDER BY rowid DESC LIMIT ?',
-          [narrowing],
-        ]
+      ? ['', []]
+      : [' AND d.id IN (SELECT rowid FROM grams WHERE grams MATCH ?)', [narrowing]]
+  const sql = `SELECT d.id AS id FROM doc d WHERE ${where}${held} ORDER BY d.id DESC LIMIT ?`
   return handles
     .statement(handle, sql)
-    .all(...args, limit)
+    .all(...args, ...matched, request.limit)
     .map(row => row['id'] as bigint)
 }
 
@@ -93,7 +100,7 @@ export function closestRows(
   vocabulary: Vocabulary,
 ): Omit<StoreClosest, 'stamp' | 'covered'> {
   const { marked, checked } = scoped(ordinals)
-  const { narrowing, pieces, spec, window, limit } = request
+  const { narrowing, pieces, spec } = request
   const count = (match: string): number =>
     Number(
       handles.statement(handle, 'SELECT count(*) AS n FROM grams WHERE grams MATCH ?').get(match)![
@@ -128,20 +135,16 @@ export function closestRows(
     telling.length > 0
       ? topOf(handles, handle, request, checked, telling)
       : holding.includes(null) && within !== null
-        ? newestOf(handles, handle, within, limit)
+        ? newestOf(handles, handle, request, checked, within)
         : []
   const judge = createJudge({ ...spec, content: { kind: 'closest', pieces: weighed } })!
   const row = handles.statement(
     handle,
     'SELECT d.at AS at, d.session AS ordinal, d.position AS position, d.revision AS revision, s.id AS session, t.document AS document FROM doc d JOIN session s ON s.ordinal = d.session JOIN text t ON t.id = d.id WHERE d.id = ?',
   )
-  const inWindow = (at: bigint) =>
-    (window.from === null || at >= BigInt(window.from)) &&
-    (window.to === null || at <= BigInt(window.to))
   const rows = ids.flatMap(id => {
     const held = row.get(id)!
     const at = held['at'] as bigint
-    if (!inWindow(at)) return []
     const match = judge(JSON.parse(String(held['document'])) as IndexDocument)
     if (match === null) return []
     const [session, position, revision] = [
