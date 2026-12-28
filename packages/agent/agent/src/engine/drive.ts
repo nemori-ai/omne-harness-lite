@@ -300,7 +300,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     return false
   }
 
-  // Only an ended record is not handed over; a run still closing is refused to a reload alone (Agent SPEC 170, 171).
+  // An ended record is not handed over, nor one no longer written here; a run still closing is refused to a reload alone (Agent SPEC 170, 171).
   private async detach({ operation, reason, by }: HandoverPending): Promise<HandoverAnswer> {
     const read = await this.deps.loops.journal.loadLoop(this.at())
     if ('failure' in read) return read
@@ -314,7 +314,6 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (Handover.tookBack(answer)) {
       const now = await this.deps.loops.journal.loadLoop(this.at())
       if ('ok' in now && asksToCancel(now.ok)) this.refusedWhileCancelled = answer
-      // Nothing it writes is taken any more and no end is owed: there is nothing to hand over, and the drive leaves.
       else if ('ok' in now && by === 'quiesce') this.ending = this.outpaced = true
     }
     return answer

@@ -547,8 +547,15 @@ describe('a quiesce that comes when the Run is over in the log of the coordinato
     })
   })
 
-  it('is unresolved at once when nothing ends the execution', async () => {
-    const { appended, quiesced } = await over([])
+  it('is drained at once where the session ended the Run without a cancel: nothing is owed, the drive leaves and writes nothing', async () => {
+    const { runtime, appended, quiesced } = await over([])
+    expect(quiesced).toMatchObject({ kind: 'drained', remaining: [] })
+    expect(appended).toEqual([])
+    expect(runtime.state()).toEqual({ kind: 'idle', instance: instance() })
+  })
+
+  it('stays where the journal does not say whether it takes what the drive writes', async () => {
+    const { appended, quiesced } = await over([], { answer: DOWN })
     expect(quiesced).toMatchObject({ kind: 'unresolved', remaining: [execution()] })
     expect(appended).toEqual([])
   })
