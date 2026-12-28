@@ -4417,13 +4417,12 @@ type FoldLoopRecord = (entries: readonly LoopRecordEntry[]) => Outcome<LoopRecor
 export declare function loopRecordFold(): FoldLoopRecord;
 export declare function foldLoopRecord(entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
 export declare function extendLoopRecord(view: LoopRecordView, entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
-type Listed = Pick<LoopRecordView, 'calls' | 'acts' | 'passes' | 'openLive'>;
 type Passing = Pick<AgentPass, 'call' | 'action'> & Readonly<{
     point: string;
 }>;
 export declare const loopPass: (view: LoopRecordView, passing: Passing) => AgentPass | undefined;
 export declare const loopActs: (view: LoopRecordView, call: CallNo) => readonly LoopAct[];
-export declare function loopOpenTail(view: Listed): Pick<LoopRecordView, 'calls' | 'acts'>;
+export declare function loopOpenTail(view: Pick<LoopRecordView, 'calls' | 'acts' | 'openLive'>): Pick<LoopRecordView, 'calls' | 'acts'>;
 export declare function loopObligations(view: LoopRecordView): readonly LoopObligation[];
 export declare function loopHumanWaits(view: LoopRecordView): readonly LoopHumanWait[];
 export declare function loopSendable(view: LoopRecordView, call: CallNo): readonly ActionId[];

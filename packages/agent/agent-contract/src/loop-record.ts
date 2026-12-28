@@ -207,8 +207,10 @@ export const loopPass = (view: LoopRecordView, passing: Passing): AgentPass | un
 export const loopActs = (view: LoopRecordView, call: CallNo): readonly LoopAct[] =>
   actsIn(view, closedThrough.get(view) ?? NONE_CLOSED, call)
 
-export function loopOpenTail(view: Listed): Pick<LoopRecordView, 'calls' | 'acts'> {
-  const { calls, acts } = closedThrough.get(view) ?? closedAfter(view)
+export function loopOpenTail(
+  view: Pick<LoopRecordView, 'calls' | 'acts' | 'openLive'>,
+): Pick<LoopRecordView, 'calls' | 'acts'> {
+  const { calls, acts } = closedThrough.get(view) ?? closedAfter({ ...view, passes: [] })
   return { calls: view.calls.slice(calls), acts: view.acts.slice(acts) }
 }
 
