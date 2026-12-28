@@ -18,7 +18,8 @@
     {"category": "tool", "name": "Web", "resident": true},
     {"category": "tool", "name": "Browser", "resident": true},
     {"category": "tool", "name": "Computer", "resident": true}
-  ]
+  ],
+  "inherit": {"from": "official", "categories": ["tool"]}
 }
 ---
 

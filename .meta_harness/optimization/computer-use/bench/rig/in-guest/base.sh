@@ -37,6 +37,22 @@ yes() { # <service> <client> <0: by its identifier, 1: by its path> <what is sig
   codesign -d -r- $4 2>/dev/null | sed -n 's/^.*designated => //p' | csreq -r- -b /tmp/signed.bin
   sudo sqlite3 $list "insert or replace into access (service,client,client_type,auth_value,auth_reason,auth_version,csreq,indirect_object_identifier_type,indirect_object_identifier,flags) values ('kTCCService$1','$2',$3,2,4,1,X'$(xxd -p /tmp/signed.bin | tr -d '\n')',0,'UNUSED',0);"
 }
+seen() { # <app>: macOS asks once a month whether it may look past the picker of windows; it was asked today
+  python3 -I - $1 <<'PY'
+import datetime, pathlib, plistlib, sys
+kept = pathlib.Path.home() / 'Library/Group Containers/group.com.apple.replayd/ScreenCaptureApprovals.plist'
+now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None, microsecond=0)
+rows = plistlib.loads(kept.read_bytes()) if kept.exists() else {}
+rows[pathlib.Path(sys.argv[1]).as_uri() + '/'] = {
+    'kScreenCaptureAlertableUsageCount': 1, 'kScreenCaptureApprovalLastAlerted': now,
+    'kScreenCaptureApprovalLastUsed': now, 'kScreenCapturePrivacyHintDate': now + datetime.timedelta(days=30),
+    'kScreenCapturePrivacyHintPolicy': 2592000,
+}
+kept.parent.mkdir(parents=True, exist_ok=True)
+kept.write_bytes(plistlib.dumps(rows, fmt=plistlib.FMT_BINARY))
+PY
+  pkill -x replayd || true
+}
 settle() {
   local to=~/bench/install/$(<~/bench/head) each
   mkdir -p $to/lab/server/dist; ln -sfn $to/cli $to/lab/cli; cp $to/server.head $to/cli.head $to/lab/
@@ -46,6 +62,7 @@ settle() {
   local helper=$(defaults read $app/Contents/Info CFBundleIdentifier)
   for each in Accessibility ScreenCapture PostEvent ListenEvent; do yes $each $helper 0 $app; done
   yes SystemPolicyAllFiles ${node:A} 1 ${node:A}
+  seen $app
   sudo pkill -x tccd || true
   print "ready: $(<~/bench/head)"
 }

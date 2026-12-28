@@ -26,7 +26,22 @@ describe('the money of a series of runs', () => {
   })
 
   it('goes on from what was spent before', () => {
-    expect(new Purse(1, [{ counted: 0.7 }, { counted: 0.2 }]).take('a', 0.2)).toBeNull()
+    expect(
+      new Purse(1, [
+        { run: 'a', counted: 0.7 },
+        { run: 'a', counted: 0.2 },
+      ]).take('a', 0.2),
+    ).toBeNull()
+  })
+
+  it('holds every run to a limit of its own, also over what it spent before and has under way', () => {
+    const purse = new Purse(10, [{ run: 'a', counted: 0.4 }], 1)
+    expect(purse.take('a', 0.5)).not.toBeNull()
+    expect(purse.take('a', 0.2)).toBeNull()
+    const other = purse.take('b', 0.5)!
+    purse.settle(other, 0.6)
+    expect(purse.take('b', 0.5)).toBeNull()
+    expect(purse.take('c', 1)).not.toBeNull()
   })
 
   it('takes no request twice, and none without a price', () => {

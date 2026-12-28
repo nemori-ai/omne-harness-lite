@@ -20,6 +20,8 @@ export type MeterOptions = Readonly<{
   /** Absent: whatever asks is refused, as where nothing may be spent. */
   key?: string
   limit: number
+  /** What one run may cost at the most; without it only the limit of all holds. */
+  each?: number
   /** The most one request may cost, set aside while it is under way. */
   most: number
   ledger: string
@@ -31,6 +33,8 @@ export type Meter = Readonly<{
   spent(): number
   opens(run: string): string
   closes(run: string): void
+  /** Whether the last answer a run had was the provider being out of reach or too busy. */
+  wasRefused(run: string): boolean
   ends(): Promise<void>
 }>
 
@@ -51,8 +55,9 @@ export function asking(path: string, body: string): string {
 
 export async function startMeter(options: MeterOptions): Promise<Meter> {
   const { key, ledger, most, origin = 'https://openrouter.ai' } = options
-  const purse = new Purse(options.limit, linesOf(ledger))
+  const purse = new Purse(options.limit, linesOf(ledger), options.each)
   const runs = new Map<string, string>()
+  const refused = new Map<string, boolean>()
 
   async function passes(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const says = (status: number, message: string): void => {
@@ -122,6 +127,7 @@ export async function startMeter(options: MeterOptions): Promise<Meter> {
         ms: Math.round(performance.now() - from),
         usage,
       }
+      refused.set(run, status === 0 || status === 429 || status >= 500)
       appendFileSync(ledger, `${JSON.stringify(line)}\n`)
     }
   }
@@ -145,6 +151,7 @@ export async function startMeter(options: MeterOptions): Promise<Meter> {
     closes(run) {
       for (const [token, whose] of runs) if (whose === run) runs.delete(token)
     },
+    wasRefused: run => refused.get(run) ?? false,
     ends: () =>
       new Promise(done => {
         server.close(() => done())
