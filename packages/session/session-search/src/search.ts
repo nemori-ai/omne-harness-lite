@@ -1,13 +1,15 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { FrozenCover, SearchCursor } from './cursor.ts'
-import type { SearchHit } from './hit.ts'
+import type { FoundHit, SearchHit } from './hit.ts'
 import type { Candidates, IndexState, Progress } from './index-port.ts'
 import type { LoggedSession } from './log-port.ts'
-import type { CompiledQuery } from './query.ts'
-import { behindOf, headsOf, sameStamp, type Remembered } from './search-memo.ts'
+import { closest } from './search-closest.ts'
+import type { Remembered } from './search-memo.ts'
 import { candidatesAsk, type Run, type SearchDeps, type SearchInput } from './search-run.ts'
+import { headsNow, lagOf, scopeOf, type Scope } from './search-scope.ts'
 import { scanTails, type TailEnd } from './search-tail.ts'
 import { walkIndex, type WalkEnd } from './search-walk.ts'
+import type { Sought } from './sought.ts'
 
 // One page of a search. The index judges the entries it holds, and what it has not reached is
 // scanned in the logs. What was not looked at is said.
@@ -20,6 +22,7 @@ export type Incomplete = Readonly<{
 
 export type SearchPage = Readonly<{
   hits: readonly SearchHit[]
+  nowhere: readonly string[]
   next: SearchCursor | null
   complete: boolean
   incomplete: Incomplete | null
@@ -29,54 +32,12 @@ export type SearchPage = Readonly<{
 
 export type SearchFailure = 'unavailable' | 'index-broken' | 'cursor-stale'
 
-type Scope = Pick<Run, 'inScope' | 'only'> & Pick<SearchPage, 'unplaced'>
-
-type Placed = Readonly<{ placed: readonly LoggedSession[]; unplaced: number }>
-
-function placedIn(workspace: string | null, asked: readonly LoggedSession[]): Placed {
-  if (workspace === null) return { placed: asked, unplaced: 0 }
-  return {
-    placed: asked.filter(item => item.workspaces?.includes(workspace) === true),
-    unplaced: asked.filter(item => item.workspaces === null).length,
-  }
-}
-
-function scopeOf(query: CompiledQuery, sessions: readonly LoggedSession[]): Scope {
-  const named = query.scope.kind === 'sessions' ? new Set(query.scope.sessions) : null
-  const { archived, workspace } = query
-  if (named === null && archived === 'all' && workspace === null)
-    return { inScope: () => true, only: null, unplaced: 0 }
-  const asked = sessions
-    .filter(item => named === null || named.has(item.session))
-    .filter(item => archived === 'all' || item.archived === (archived === 'archived'))
-  const { placed, unplaced } = placedIn(workspace, asked)
-  const within = new Set(placed.map(item => item.session))
-  return {
-    inScope: session => within.has(session),
-    only: within.size <= query.spec.limits.maxScopeSessions ? [...within] : null,
-    unplaced,
-  }
-}
-
 type Opened = Readonly<{
   state: IndexState
   index: Readonly<{ generation: number; first: Omit<Candidates, 'covered'> }> | null
   sessions: readonly LoggedSession[]
   behind: readonly FrozenCover[]
 }>
-
-async function headsNow(
-  deps: SearchDeps,
-  tenant: SearchInput['tenant'],
-  held: Remembered | undefined,
-): Promise<Pick<Remembered, 'heads' | 'sessions'> | null> {
-  await deps.log.settle?.()
-  const stamp = await deps.log.stamp(tenant)
-  if ('failure' in stamp) return null
-  if (held !== undefined && sameStamp(held.heads, stamp.ok)) return held
-  const listed = await deps.log.sessions(tenant)
-  return 'failure' in listed ? null : { heads: headsOf(listed.ok), sessions: listed.ok }
-}
 
 type Indexed = Readonly<{
   index: NonNullable<Opened['index']>
@@ -102,15 +63,6 @@ async function firstCandidates(
   const covered = found.ok.covered ?? known?.covered
   if (covered === undefined) return fail('unavailable')
   return succeed({ index: { generation, first: found.ok }, covered })
-}
-
-function lagOf(
-  known: Remembered | undefined,
-  covered: Remembered['covered'] | undefined,
-  sessions: readonly LoggedSession[],
-) {
-  const same = known !== undefined && covered === known.covered && sessions === known.sessions
-  return same ? known.behind : behindOf(sessions, covered)
 }
 
 type IndexSide = Readonly<{
@@ -167,7 +119,8 @@ type Ends =
 
 const THROUGH: Ends = { tail: { kind: 'done' }, walk: { kind: 'done' } }
 
-type Page = Omit<SearchPage, 'unplaced'>
+type Page = Omit<SearchPage, 'unplaced' | 'hits' | 'nowhere'> &
+  Readonly<{ hits: readonly FoundHit[] }>
 
 function pageOf(run: Run, opened: Opened, frozen: readonly FrozenCover[], ends: Ends): Page {
   const { digest, limits } = run.input
@@ -247,13 +200,51 @@ async function searched(run: Run, opened: Opened): Promise<Outcome<Page, SearchF
   return walkPart(run, opened, frozen)
 }
 
+function named(
+  hits: readonly FoundHit[],
+  sessions: readonly LoggedSession[],
+): readonly SearchHit[] {
+  const wanted = new Set(hits.map(hit => hit.session))
+  const known = new Map(
+    sessions.flatMap(item => (wanted.has(item.session) ? [[item.session, item] as const] : [])),
+  )
+  return hits.map(({ session, segment, position, kind, part, at, snippet }) => {
+    const { title = null, archived = false } = known.get(session) ?? {}
+    return { session, title, archived, segment, position, kind, part, at, snippet }
+  })
+}
+
+async function searchClosest(
+  deps: SearchDeps,
+  input: SearchInput,
+  sought: readonly Sought[],
+): Promise<Outcome<SearchPage, SearchFailure>> {
+  const found = await closest(deps, input, sought)
+  if ('failure' in found) return found
+  const { hits, sessions, incomplete, nowhere, unplaced } = found.ok
+  const complete = incomplete === null
+  return succeed({
+    hits: named(hits, sessions),
+    next: null,
+    complete,
+    incomplete,
+    nowhere,
+    unplaced,
+  })
+}
+
 export async function searchHistory(
   deps: SearchDeps,
   input: SearchInput,
 ): Promise<Outcome<SearchPage, SearchFailure>> {
+  const { sought } = input.query
+  if (sought !== null) return searchClosest(deps, input, sought)
   const opened = await open(deps, input)
   if ('failure' in opened) return opened
-  const scope = scopeOf(input.query, opened.ok.sessions)
+  const { sessions } = opened.ok
+  const scope = scopeOf(input.query, sessions)
   const page = await searched(runOf(deps, input, scope), opened.ok)
-  return 'failure' in page ? page : succeed({ ...page.ok, unplaced: scope.unplaced })
+  if ('failure' in page) return page
+  const hits = named(page.ok.hits, sessions)
+  return succeed({ ...page.ok, hits, nowhere: [], unplaced: scope.unplaced })
 }

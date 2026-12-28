@@ -13,7 +13,12 @@ import type {
   HistoryPage,
 } from '@omne-harness/session-contract'
 import { sessionKey, sessionSearchKey } from '@omne-harness/session-cordis-contract/cordis'
-import type { HistorySearch, HistorySearchFailure, SearchQuery } from '@omne-harness/session-search'
+import type {
+  HistorySearch,
+  HistorySearchFailure,
+  SearchQuery,
+  Snippet,
+} from '@omne-harness/session-search'
 import {
   attachSessions,
   type BoundSessions,
@@ -38,6 +43,7 @@ export type SessionsBindingPorts = Readonly<{
 /** `show` finds one session by walking the two lists; past this many pages it stops and says so. */
 const SHOW_PAGES = 20
 const SHOW_PAGE = 100
+const MESSAGES_BEFORE = 2
 const absent = (what: string) => ({
   failure: { kind: 'unavailable', diagnostic: `${what} is not available` } as const,
 })
@@ -89,9 +95,9 @@ const pageOf = (page: SessionListPage) => ({
   next: page.next,
   complete: page.completeness === 'complete',
 })
-function namedAs(failure: SessionsFailure, after: string | undefined): SessionsFailure {
-  const renamed = after !== undefined && failure.kind === 'invalid' && failure.field === 'from'
-  return renamed ? { ...failure, field: 'after' } : failure
+function namedAs(failure: SessionsFailure, start: 'after' | 'at' | null): SessionsFailure {
+  const renamed = start !== null && failure.kind === 'invalid' && failure.field === 'from'
+  return renamed ? { ...failure, field: start } : failure
 }
 
 const millisOf = (instant: string | null) => (instant === null ? null : Date.parse(instant))
@@ -111,9 +117,11 @@ function segmentsOf({ entries, segment = 1 }: HistoryPage): readonly number[] {
   return backward ? told.reverse() : told
 }
 
+const textOf = ({ before, match, after, rest = [] }: Snippet): string =>
+  before + match + after + rest.map(piece => piece.match + piece.after).join('')
+
 type Listing = (after: string | null) => ReturnType<SessionDirectory<unknown>['list']>
 
-/** One list walked for one session: found, not in it, or walked as far as allowed. */
 async function findIn(
   list: Listing,
   session: string,
@@ -130,6 +138,26 @@ async function findIn(
     after = page.ok.next
   }
   return { failure: { kind: 'limited' } }
+}
+
+type Begin = (
+  from: string | null,
+  way: 'forward' | 'backward',
+  bytes: number,
+) => ReturnType<SessionHistory<unknown>['begin']>
+
+/** A page that goes forward from the last few messages before a position, the entry there in it. */
+async function readAround(begin: Begin, at: string, bytes: number): ReturnType<Begin> {
+  const back = await begin(at, 'backward', Math.ceil(bytes / 4))
+  if ('failure' in back) return back
+  const { entries } = back.ok
+  const said = entries.filter(({ kind }) => kind.startsWith('message.')).slice(0, MESSAGES_BEFORE)
+  const first = said.at(-1)
+  if (first === undefined) return begin(null, 'forward', bytes)
+  const page = await begin(first.id, 'forward', bytes)
+  if ('failure' in page) return page
+  const segment = segmentsOf(back.ok)[entries.indexOf(first)]!
+  return { ok: { ...page.ok, segment, entries: [first, ...page.ok.entries] } }
 }
 
 export function createBoundSessions(parent: Parent, ports: SessionsBindingPorts): BoundSessions {
@@ -180,24 +208,29 @@ export function createBoundSessions(parent: Parent, ports: SessionsBindingPorts)
       }
       return { failure: { kind: 'not-found' } }
     },
-    async read({ session, cursor, direction, pageBytes, inherited, after, segment }) {
+    async read({ session, cursor, direction, pageBytes, inherited, after, at, segment }) {
       const history = ports.history()
       if (history === undefined) return absent('the session history')
       if (!(await admitted())) return { failure: { kind: 'denied' } }
       const target = { ...access, session: session as SessionId }
+      const begin = (from: string | null, way: 'forward' | 'backward', bytes: number) =>
+        history.begin({
+          ...target,
+          kinds: LOCAL_HISTORY_KINDS,
+          from: from as EntryId | null,
+          direction: way,
+          pageBytes: bytes,
+          ...(inherited === true ? { inherited: true as const } : {}),
+          ...(segment === undefined ? {} : { segment }),
+        })
       const page =
         cursor !== null
           ? await history.next({ ...target, cursor })
-          : await history.begin({
-              ...target,
-              kinds: LOCAL_HISTORY_KINDS,
-              from: after === undefined ? null : (after as EntryId),
-              direction,
-              pageBytes,
-              ...(inherited === true ? { inherited: true as const } : {}),
-              ...(segment === undefined ? {} : { segment }),
-            })
-      if ('failure' in page) return { failure: namedAs(failureOf(page.failure), after) }
+          : at !== undefined
+            ? await readAround(begin, at, pageBytes)
+            : await begin(after ?? null, direction, pageBytes)
+      const start = at === undefined ? (after === undefined ? null : 'after') : 'at'
+      if ('failure' in page) return { failure: namedAs(failureOf(page.failure), start) }
       const { next, exhausted, from } = page.ok
       const segments = segmentsOf(page.ok)
       const entries = page.ok.entries.map((entry, at) => ({
@@ -237,13 +270,18 @@ export function createBoundSessions(parent: Parent, ports: SessionsBindingPorts)
         pageSize: input.limit,
       })
       if ('failure' in found) return { failure: failureOf(found.failure) }
-      const { hits, next, complete, incomplete, unplaced } = found.ok
+      const { hits, next, complete, incomplete, nowhere, unplaced } = found.ok
       return {
         ok: {
-          hits: hits.map(hit => ({ ...hit, at: isoOf(hit.at) })),
+          hits: hits.map(({ snippet, ...hit }) => ({
+            ...hit,
+            at: isoOf(hit.at),
+            text: textOf(snippet),
+          })),
           next,
           complete,
           incomplete: incomplete?.reason ?? null,
+          nowhere,
           unplaced,
         },
       }

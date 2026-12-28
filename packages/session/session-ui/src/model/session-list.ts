@@ -66,7 +66,7 @@ export type ListEffect = Readonly<{
 export type ListStep = Readonly<{ list: SessionList; effects: readonly ListEffect[] }>
 
 /** What a session is called to a person; one with no title yet is a new session, its id is not on the surface. */
-export function sessionName(item: ListedSession): string {
+export function sessionName(item: Pick<ListedSession, 'title'>): string {
   return item.title ?? '新会话'
 }
 

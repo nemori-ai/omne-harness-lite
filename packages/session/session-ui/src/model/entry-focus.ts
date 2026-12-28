@@ -6,13 +6,13 @@ export type SaidTarget = Readonly<{
   told: (isFound: boolean) => void
 }>
 export type RowTarget =
-  | Readonly<{ session: string; entry: string }>
+  | Readonly<{ session: string; entry: string; words?: readonly string[] }>
   | Readonly<{ session: string; run: string }>
   | SaidTarget
 /** What a person asked to be shown of a session: a row of its history, or a tab of its side area. */
 export type FocusTarget = RowTarget | Readonly<{ session: string; side: string }>
 
-const decimal = (text: string): boolean => /^\d+$/u.test(text)
+export const decimal = (text: string): boolean => /^\d+$/u.test(text)
 
 // The row to show for an entry: its own row, or the nearest row before it. A tool result is drawn
 // inside the reply that called it, and some entries are not drawn at all.

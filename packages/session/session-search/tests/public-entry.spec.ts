@@ -15,6 +15,7 @@ it('exports the query compiler, the text rules, the plan reference and the hit',
     'SEARCH_PARTS',
     'SNIPPET_CONTEXT',
     'SNIPPET_MATCH',
+    'SNIPPET_WIDE',
     'compileQuery',
     'createHistoryFollower',
     'createHistorySearch',
@@ -35,6 +36,7 @@ it('exports the query compiler, the text rules, the plan reference and the hit',
     'queryDigest',
     'searchHistory',
     'snippetOf',
+    'weightOf',
   ])
 })
 

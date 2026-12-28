@@ -59,6 +59,7 @@ export type SessionsArguments =
       backward: boolean
       inherited: boolean
       after: string | null
+      at: string | null
       segment: number | null
     }>
   | Readonly<{ kind: 'search'; input: SessionsSearchInput }>
@@ -69,6 +70,7 @@ const limit = z.int().min(1).max(50).optional()
 const session = z.string().min(1).max(256)
 const nth = z.int().min(1).optional()
 const instant = z.iso.datetime({ offset: true }).optional()
+const isGiven = (value: unknown): boolean => value !== undefined
 const PARSERS = {
   help: z.strictObject({ name: z.enum(sessionsCommandNames).optional() }),
   list: z.strictObject({
@@ -89,14 +91,16 @@ const PARSERS = {
       backward: z.boolean().optional(),
       inherited: z.boolean().optional(),
       after: z.string().min(1).max(256).optional(),
+      at: z.string().min(1).max(256).optional(),
       session_number: nth,
     })
     .refine(
-      ({ after, cursor: next, backward, inherited }) =>
-        after === undefined || (next === undefined && backward !== true && inherited !== true),
+      ({ after, at, cursor: next, backward, inherited }) =>
+        [after, at, next].filter(start => start !== undefined).length <= 1 &&
+        ((after ?? at) === undefined || (backward !== true && inherited !== true)),
       {
         message:
-          'after starts a reading at a position: give it without cursor, backward and inherited',
+          'at, after and cursor each say where a reading starts: give one of them, and at or after without backward and inherited',
       },
     )
     .refine(params => params.session_number === undefined || params.inherited !== true, {
@@ -104,9 +108,10 @@ const PARSERS = {
     }),
   search: z
     .strictObject({
-      text: z.union([z.string().min(1), z.array(z.string().min(1)).min(1).max(8)]).optional(),
+      text: z.string().min(1).max(2000).optional(),
+      exact: z.union([z.string().min(1), z.array(z.string().min(1)).min(1).max(8)]).optional(),
       regex: z.string().min(1).optional(),
-      case_sensitive: z.boolean().default(false),
+      case_sensitive: z.boolean().optional(),
       sessions: z.array(session).min(1).max(64).optional(),
       session_number: nth,
       archived: z.enum(['unarchived', 'archived', 'all']).default('all'),
@@ -118,9 +123,17 @@ const PARSERS = {
       cursor,
       limit: z.int().min(1).max(50).default(PAGE),
     })
-    .refine(params => (params.text === undefined) !== (params.regex === undefined), {
-      message: 'give exactly one of text and regex',
+    .refine(({ text, exact, regex }) => [text, exact, regex].filter(isGiven).length === 1, {
+      message: 'give exactly one of text, exact and regex',
     })
+    .refine(
+      ({ text, cursor: next, case_sensitive: exactly }) =>
+        text === undefined || !(isGiven(next) || isGiven(exactly)),
+      {
+        message:
+          'text gives one page and ignores case: cursor and case_sensitive go with exact and regex',
+      },
+    )
     .refine(params => params.session_number === undefined || params.sessions?.length === 1, {
       message: 'session_number is a session of one conversation: give that one in sessions',
     }),
@@ -129,10 +142,10 @@ const PARSERS = {
 type Params<N extends SessionsCommandName> = z.infer<(typeof PARSERS)[N]>
 
 function contentOf(params: Params<'search'>): SessionsSearchInput['content'] {
-  const caseSensitive = params.case_sensitive
-  if (params.text === undefined)
-    return { kind: 'regex', pattern: params.regex ?? '', caseSensitive }
-  const all = typeof params.text === 'string' ? [params.text] : params.text
+  const { text, exact, regex, case_sensitive: caseSensitive = false } = params
+  if (text !== undefined) return { kind: 'closest', text }
+  if (exact === undefined) return { kind: 'regex', pattern: regex ?? '', caseSensitive }
+  const all = typeof exact === 'string' ? [exact] : exact
   return { kind: 'literals', all, caseSensitive }
 }
 const BUILD: { readonly [N in SessionsCommandName]: (params: Params<N>) => SessionsArguments } = {
@@ -159,6 +172,7 @@ const BUILD: { readonly [N in SessionsCommandName]: (params: Params<N>) => Sessi
     backward: params.backward ?? false,
     inherited: params.inherited ?? false,
     after: params.after ?? null,
+    at: params.at ?? null,
     segment: params.session_number ?? null,
   }),
   search: params => ({
@@ -230,9 +244,11 @@ export const sessionsCommands: readonly Command[] = [
   },
   {
     name: 'search',
-    summary: 'Find messages in the sessions of this user by words or a regular expression.',
+    summary:
+      'Find messages in the sessions of this user: by what they are about, exact words or a regular expression.',
     properties: {
-      text: { oneOf: [text, { type: 'array', items: text, minItems: 1, maxItems: 8 }] },
+      text,
+      exact: { oneOf: [text, { type: 'array', items: text, minItems: 1, maxItems: 8 }] },
       regex: text,
       case_sensitive: { type: 'boolean' },
       sessions: { type: 'array', items: text, minItems: 1, maxItems: 64 },
@@ -248,9 +264,11 @@ export const sessionsCommands: readonly Command[] = [
     },
     required: [],
     descriptions: {
-      text: 'A word or phrase, or a list of them that must all appear in one message. Give text or regex, not both.',
-      regex: 'A regular expression one message must match.',
-      case_sensitive: 'Match case exactly; false when omitted.',
+      text: 'What you look for, in your own words: a question or the words you expect. The messages that come closest, closest first; not every word has to be there, and rare ones count for more.',
+      exact:
+        'A word or phrase, or a list of them that must all stand in one message as written: every such message, newest first. For a name, a path, or to be sure that nothing is left out.',
+      regex: 'A regular expression one message must match: every such message, newest first.',
+      case_sensitive: 'With exact and regex: match case exactly; false when omitted.',
       sessions: 'Search only these sessions; all of them when omitted.',
       session_number: `${NTH} Give the conversation as the only one in sessions.`,
       archived: 'unarchived, archived or all; all when omitted.',
@@ -260,7 +278,7 @@ export const sessionsCommands: readonly Command[] = [
       parts:
         'words said, thinking, or the call of a tool with its arguments; all of them when omitted.',
       workspace: 'Only sessions that have this workspace attached now: its id.',
-      cursor: CURSOR,
+      cursor: `${CURSOR} With exact and regex.`,
       limit: LIMIT,
     },
   },
@@ -280,6 +298,7 @@ export const sessionsCommands: readonly Command[] = [
       backward: { type: 'boolean' },
       inherited: { type: 'boolean' },
       after: text,
+      at: text,
       session_number: ordinal,
     },
     required: ['session'],
@@ -288,6 +307,7 @@ export const sessionsCommands: readonly Command[] = [
       cursor: CURSOR,
       after:
         'A position of this session, as an item of a page or the since of a Job names it: reading starts with what was recorded after it. Not with cursor, backward or inherited.',
+      at: 'The position of a search hit: reading starts a little before it and goes on past it, so you see what it answered and what came of it. In place of after.',
       backward:
         'true starts at the newest message and goes back; false or omitted starts at the first.',
       inherited:

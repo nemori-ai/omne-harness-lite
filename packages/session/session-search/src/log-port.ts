@@ -6,6 +6,7 @@ import type { JudgeSpec, Verdict } from './query.ts'
 
 export type LoggedSession = Readonly<{
   session: SessionId
+  title: string | null
   tail: SessionRevision
   archived: boolean
   /** The workspaces attached now; null: it was not written down which. */

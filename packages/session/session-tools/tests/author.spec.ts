@@ -135,12 +135,14 @@ function reads(overrides: Partial<Record<keyof BoundSessions, unknown>> = {}) {
             kind: 'message.assistant',
             part: 'call',
             at: '2026-11-18T10:00:00.000Z',
-            snippet: { before: 'the code is ', match: 'Q7-PELICAN', after: '.' },
+            title: 'Trip planning',
+            text: 'the code is Q7-PELICAN.',
           },
         ],
         next: null,
         complete: true,
         incomplete: null,
+        nowhere: [],
         unplaced: 0,
       },
     })),
@@ -183,10 +185,10 @@ describe('the Sessions declaration', () => {
     ['show', {}],
     ['read', { session: '' }],
     ['search', {}],
-    ['search', { text: ['a'], regex: 'a' }],
-    ['search', { text: [] }],
-    ['search', { text: ['a'], from: 'yesterday' }],
-    ['search', { text: ['a'], kinds: ['run.started'] }],
+    ['search', { text: 'a', regex: 'a' }],
+    ['search', { text: '' }],
+    ['search', { text: 'a', from: 'yesterday' }],
+    ['search', { text: 'a', kinds: ['run.started'] }],
     ['help', { name: 'write' }],
   ])('refuses %s %j before any session is read', (command, params) => {
     expect(fixture().decode(command, params).parsed).toMatchObject({
@@ -252,9 +254,43 @@ describe('the Sessions reads', () => {
     })
   })
 
-  it('searches by words or a pattern and names the session and position of each hit', async () => {
+  it('searches for what comes closest to its own words, and names the words that are nowhere (C6)', async () => {
+    const { sessions, calls } = reads({
+      search: vi.fn(async () => ({
+        ok: {
+          hits: [],
+          next: null,
+          complete: true,
+          incomplete: null,
+          nowhere: ['cu13', '阈值'],
+          unplaced: 2,
+        },
+      })),
+    })
+    const asked = { text: 'what was the cu13 阈值' }
+    expect(await fixture().run('search', asked, sessions)).toBe(
+      'done Sessions search hits=0 complete=true not_searched=2 nowhere=["cu13","阈值"] next=none\n[]',
+    )
+    expect(calls.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ content: { kind: 'closest', ...asked } }),
+    )
+  })
+
+  it.each([
+    ['nothing to look for', {}],
+    ['two ways at once', { text: 'x', exact: 'x' }],
+    ['exact words and a pattern', { exact: 'x', regex: 'x' }],
+    ['a cursor for the closest', { text: 'x', cursor: 'c-1' }],
+    ['a case for the closest', { text: 'x', case_sensitive: true }],
+  ])('refuses %s', (_label, params) => {
+    expect(fixture().decode('search', params).parsed).toMatchObject({
+      failure: { kind: 'invalid' },
+    })
+  })
+
+  it('searches by exact words or a pattern and names the session and position of each hit', async () => {
     const { sessions, calls } = reads()
-    const text = await fixture().run('search', { text: ['pelican', 'code'] }, sessions)
+    const text = await fixture().run('search', { exact: ['pelican', 'code'] }, sessions)
     expect(calls.search).toHaveBeenCalledWith({
       content: { kind: 'literals', all: ['pelican', 'code'], caseSensitive: false },
       sessions: null,
@@ -274,9 +310,11 @@ describe('the Sessions reads', () => {
       session_number: 2,
       position: 'e-7',
       part: 'call',
-      snippet: { match: 'Q7-PELICAN' },
+      title: 'Trip planning',
+      time: '2026-11-18T10:00:00.000Z',
+      text: 'the code is Q7-PELICAN.',
     })
-    await fixture().run('search', { text: 'Q7-PELICAN' }, sessions)
+    await fixture().run('search', { exact: 'Q7-PELICAN' }, sessions)
     expect(calls.search).toHaveBeenLastCalledWith(
       expect.objectContaining({
         content: { kind: 'literals', all: ['Q7-PELICAN'], caseSensitive: false },
@@ -345,10 +383,17 @@ describe('the Sessions reads', () => {
   it('says why a search is not complete', async () => {
     const { sessions } = reads({
       search: async () => ({
-        ok: { hits: [], next: 'n-1', complete: false, incomplete: 'budget', unplaced: 0 },
+        ok: {
+          hits: [],
+          next: 'n-1',
+          complete: false,
+          incomplete: 'budget',
+          nowhere: [],
+          unplaced: 0,
+        },
       }),
     })
-    expect(await fixture().run('search', { text: ['x'] }, sessions)).toMatch(
+    expect(await fixture().run('search', { exact: ['x'] }, sessions)).toMatch(
       /^done Sessions search hits=0 complete=false incomplete=budget next=n-1\n\[\]$/,
     )
   })
@@ -356,7 +401,7 @@ describe('the Sessions reads', () => {
   it('searches the tool calls made in one workspace, and says how many sessions it could not place (C8)', async () => {
     const { sessions, calls } = reads({
       search: vi.fn(async () => ({
-        ok: { hits: [], next: null, complete: true, incomplete: null, unplaced: 3 },
+        ok: { hits: [], next: null, complete: true, incomplete: null, nowhere: [], unplaced: 3 },
       })),
     })
     const asked = { text: 'pnpm run', parts: ['call'], workspace: 'wsp_shop' }
@@ -416,6 +461,58 @@ describe('the Sessions reads', () => {
     expect(text.split('\n')[0]).toBe(
       'done Sessions read session=ses_b entries=1 exhausted=true next=none',
     )
+  })
+
+  it('reads around a position: a little of what stands before it, and always the entry itself (SH-14)', async () => {
+    const long = 'long '.repeat(4000)
+    const entry = (position: string, text: string) => ({
+      position,
+      kind: 'message.user',
+      payload: { text },
+    })
+    const { sessions, calls } = reads({
+      read: vi.fn(async () => ({
+        ok: {
+          entries: [
+            entry('5', long),
+            entry('6', long),
+            entry('7', `${long}HERE`),
+            entry('8', long),
+          ],
+          next: 'c-9',
+          exhausted: false,
+        },
+      })),
+    })
+    const text = await fixture(8192).run('read', { session: 'ses_b', at: '7' }, sessions)
+    expect(calls.read).toHaveBeenCalledWith(expect.objectContaining({ at: '7', cursor: null }))
+    const [head, body] = text.split('\n')
+    expect(head).toBe(
+      'done Sessions read session=ses_b entries=3 exhausted=false next=none after=7',
+    )
+    const items = JSON.parse(body!) as {
+      position: string
+      cut?: true
+      material: { text: string }
+    }[]
+    expect(items.map(({ position, cut }) => [position, cut])).toEqual([
+      ['5', true],
+      ['6', true],
+      ['7', true],
+    ])
+    expect(items[2]!.material.text).toMatch(/HERE$/u)
+    expect(items[2]!.material.text.length).toBeGreaterThan(2 * items[0]!.material.text.length)
+  })
+
+  it.each([
+    ['after', { after: '6' }],
+    ['a cursor', { cursor: 'c-2' }],
+    ['backward', { backward: true }],
+    ['inherited', { inherited: true }],
+  ])('refuses at together with %s', (_, more) => {
+    expect(fixture().decode('read', { session: 'ses_b', at: '7', ...more }).parsed).toMatchObject({
+      failure: { kind: 'invalid', problems: [{ takes: expect.stringContaining('at') }] },
+    })
   })
 
   it.each([
@@ -498,7 +595,7 @@ describe('the Sessions reads', () => {
     for (const [failure, line] of answers) {
       const { sessions } = reads({ list: failing(failure), search: failing(failure) })
       expect(await fixture().run('list', {}, sessions)).toBe(line)
-      expect(await fixture().run('search', { text: ['a'] }, sessions)).toBe(line)
+      expect(await fixture().run('search', { text: 'a' }, sessions)).toBe(line)
     }
     expect(await fixture().run('list', {})).toBe(
       'it did not run: reading sessions is not set up for this session. Sending it again will not help. Instead: go on without it, and tell the person.',

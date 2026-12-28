@@ -9,12 +9,13 @@ const cache = new Map<string, string>([
   ['\ufb05', '\ufb06'],
 ])
 
-// The full-width forms of ASCII, and the full-width space.
 function narrowed(point: string): string {
   const code = point.charCodeAt(0)
   if (code === 0x3000) return ' '
   return code >= 0xff01 && code <= 0xff5e ? String.fromCharCode(code - 0xfee0) : point
 }
+
+const BEYOND_ASCII = /[^\0-\x7f]/u
 
 function foldPoint(wide: string): string {
   const cached = cache.get(wide)
@@ -29,6 +30,8 @@ function foldPoint(wide: string): string {
 
 /** Folds width, then case. Upper then lower: the members of one case orbit (s, S, ſ) land on one value. */
 export function foldText(text: string): string {
+  // Of ASCII alone, which most long texts are, the engine's own lower case is the fold.
+  if (!BEYOND_ASCII.test(text)) return text.toLowerCase()
   let out = ''
   let plain = 0
   for (let at = 0; at < text.length;) {

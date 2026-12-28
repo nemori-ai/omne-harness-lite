@@ -38,17 +38,24 @@ const ARCHIVED = { all: 'all', only: 'archived', none: 'unarchived' } as const
 const listOf = (given: string | undefined): readonly string[] | undefined =>
   given === undefined ? undefined : given.split(',').map(item => item.trim())
 
-// Exactly one of the three says what to look for: one literal as given, several words that must
-// all be there, or one pattern.
-function contentOf(values: Option): Body['content'] | undefined {
+// Exactly one of the four says what to look for: what comes closest to a text of one's own words,
+// one literal as given, several words that must all be there, or one pattern.
+function contentOf(values: Option): Pick<Body, 'content' | 'closest'> | undefined {
   const caseSensitive = values.has('--case-sensitive')
-  const text = values.get('--text')
-  const words = values.get('--words')
-  const pattern = values.get('--regex')
-  if ([text, words, pattern].filter(given => given !== undefined).length !== 1) return undefined
-  if (pattern !== undefined) return { kind: 'regex', pattern, caseSensitive }
-  const all = text !== undefined ? [text] : (words ?? '').split(/\s+/u).filter(word => word !== '')
-  return all.length === 0 ? undefined : { kind: 'literals', all, caseSensitive }
+  const [text, exact, words, pattern] = ['--text', '--exact', '--words', '--regex'].map(option =>
+    values.get(option),
+  )
+  if ([text, exact, words, pattern].filter(given => given !== undefined).length !== 1)
+    return undefined
+  if (pattern !== undefined) return { content: { kind: 'regex', pattern, caseSensitive } }
+  if (text !== undefined) {
+    // The closest are one page, in whatever case.
+    if (caseSensitive || values.has('--cursor') || text.trim() === '') return undefined
+    return { content: { kind: 'literals', all: [text], caseSensitive }, closest: true }
+  }
+  const all =
+    exact !== undefined ? [exact] : (words ?? '').split(/\s+/u).filter(word => word !== '')
+  return all.length === 0 ? undefined : { content: { kind: 'literals', all, caseSensitive } }
 }
 
 type Lists = Readonly<{
@@ -88,7 +95,7 @@ function queryOf(values: Option): Query | undefined {
   if (content === undefined || from === undefined || to === undefined) return undefined
   if (refused({ kinds, parts, sessions }, archived, limit) || workspace === '') return undefined
   return {
-    content,
+    ...content,
     from,
     to,
     archived: ARCHIVED[archived as keyof typeof ARCHIVED],
@@ -109,7 +116,13 @@ type Hit = Readonly<{
   kind: string
   part?: string
   at: string | null
-  snippet: Readonly<{ before: string; match: string; after: string }>
+  snippet: Readonly<{
+    before: string
+    match: string
+    after: string
+    rest?: readonly Readonly<{ match: string; after: string }>[]
+  }>
+  title?: string | null
 }>
 type Incomplete = Readonly<{
   reason: string
@@ -121,18 +134,23 @@ type Page = Readonly<{
   next: string | null
   complete: boolean
   incomplete: Incomplete | null
+  nowhere?: readonly string[]
   unplaced?: number
 }>
 
 const oneLine = (text: string): string => text.replace(/\s+/gu, ' ')
 
-/** One hit on one line: when, where, who, and the words around the match. */
+/** One hit on one line: when, where, in what, who, and the words around the matches. */
 export function renderHit(hit: Hit): string {
-  const { before, match, after } = hit.snippet
+  const { before, match, after, rest = [] } = hit.snippet
   const said = hit.kind.replace(/^message\./u, '')
   const kind = hit.part === undefined || hit.part === 'words' ? said : `${said} ${hit.part}`
   const where = `${hit.session}#${hit.position}`
-  return `${hit.at ?? '-'}  ${where}  ${kind}  ${oneLine(before)}[${oneLine(match)}]${oneLine(after)}\n`
+  const title = hit.title == null ? '' : `“${oneLine(hit.title)}”  `
+  const text = [{ match, after }, ...rest]
+    .map(piece => `[${oneLine(piece.match)}]${oneLine(piece.after)}`)
+    .join('')
+  return `${hit.at ?? '-'}  ${where}  ${title}${kind}  ${oneLine(before)}${text}\n`
 }
 
 const REASONS: Readonly<Record<string, string>> = {
@@ -183,9 +201,10 @@ async function read(
   return { hits, last, stopped: null, pages: maxPages }
 }
 
-function notesOf({ incomplete, unplaced, next }: Page): readonly string[] {
+function notesOf({ incomplete, nowhere, unplaced, next }: Page): readonly string[] {
   const notes: string[] = []
   if (incomplete !== null) notes.push(`not through: ${renderIncomplete(incomplete)}`)
+  if (nowhere !== undefined) notes.push(`in no message: ${nowhere.join(' ')}`)
   if (unplaced !== undefined)
     notes.push(`${String(unplaced)} sessions not searched: their workspace is not known`)
   if (next !== null) notes.push(`more with --cursor ${next}`)
@@ -210,6 +229,7 @@ function statusOf(reading: Reading, output: CliOutput): ExitCode {
 const OPTIONS = {
   accepted: [
     '--text',
+    '--exact',
     '--words',
     '--regex',
     '--sessions',
@@ -243,6 +263,7 @@ function shownOf(reading: Reading, json: boolean, request: unknown): string {
     next: last?.next ?? null,
     complete: through,
     incomplete: last?.incomplete ?? null,
+    nowhere: last?.nowhere,
     unplaced: last?.unplaced,
   }
   const answered = answeredOf(stopped)

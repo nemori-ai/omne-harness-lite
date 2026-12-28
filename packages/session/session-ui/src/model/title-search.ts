@@ -22,7 +22,7 @@ const LONGEST = 200
 /** The words looked for in titles. Null: a pattern, or a search among the messages of the person alone. */
 export function titleWordsOf({ text, mode, onlyMine }: SearchAsk): string | null {
   const words = text.trim().replace(/\s+/gu, ' ')
-  const asks = mode === 'words' && !onlyMine && words !== '' && [...words].length <= LONGEST
+  const asks = mode !== 'regex' && !onlyMine && words !== '' && [...words].length <= LONGEST
   return asks ? words : null
 }
 

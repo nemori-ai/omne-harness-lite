@@ -234,6 +234,8 @@ describe('one message, one hit (SH-6)', () => {
         part: 'words',
         at: 1234,
         snippet: { before: 'a ', match: 'needle', after: ' with no time' },
+        title: null,
+        archived: false,
       },
       {
         session: S1,
@@ -243,6 +245,8 @@ describe('one message, one hit (SH-6)', () => {
         part: 'words',
         at: 1234,
         snippet: { before: 'before the ', match: 'needle', after: ' after' },
+        title: null,
+        archived: false,
       },
     ])
   })
