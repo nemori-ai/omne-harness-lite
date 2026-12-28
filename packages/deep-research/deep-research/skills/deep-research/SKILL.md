@@ -16,7 +16,10 @@ The reader wants three things: everything that belongs in the answer is there, e
 
 ## 2. List what belongs, before going deep
 
-For each part of the question, write down the full set of things a specialist would expect under it: all the members of a family, all the parties, the stages, the figures, the well-known cases, the causes, the effects, the disputes. Take the set from sources that enumerate it, such as a review article, an official list, or a table of contents, and from what you know. This list matters more than any single source: a reader cannot see that something is missing.
+A reader sees a wrong sentence, but not a missing one. So write the list first, on two levels.
+
+1. **The members.** For each part of the question, everything a specialist would expect under it: all the methods, studies, products, parties, stages, well-known cases, causes, effects, and disputes. Take them from sources that enumerate: open two or three surveys, reviews, official lists, or systematic comparisons, and go through their tables and reference lists. Add what you know. Look further until new sources name nobody new.
+2. **What to say about each member.** The same questions for each: how it works, with materials, amounts, and conditions; a named example, such as a study, a product, or a place; what was measured, with the number and what it was compared with; side effects and limits.
 
 An item on the list goes into the result even when its best source is out of reach. Write what is known about it, from the next best source, and mark it if it is not confirmed. Leave an item out only when it turns out not to belong.
 
@@ -32,7 +35,8 @@ An item on the list goes into the result even when its best source is out of rea
 ## 4. Write
 
 - Use the words of the request for headings and concepts, and the names that the field uses.
-- Say each thing concretely: the figure, the date, the name, the case. Then say what it means: how it works, why it happened, who gains and who loses, what follows. A list of facts without this is half a result.
+- Say each thing concretely: the figure, the date, the name, the case. An item with one general sentence is an outline, not a finding. The length follows from the list: write as much as the members need, also in the cells of a comparison table.
+- Then say what it means: how it works, why it happened, who gains and who loses, what follows. A list of facts without this is half a result.
 - Put a link to the source right after the fact it supports.
 - State doubt once, where it applies, in a few words. Do not hedge every sentence.
 - When sources disagree, give both, say why they differ, and say which one you follow.

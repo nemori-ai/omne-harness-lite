@@ -75,7 +75,7 @@ async function ok(tree: ReleaseTree, args: readonly string[]) {
 
 it(
   'any agent reads the method, and an agent of another definition runs the workflow by its name: every step has the words of the user whole, a part that fails and a check that fails stop nothing, and what is missing is told to the last step (DR-4)',
-  { tags: ['slow'], timeout: 300_000 },
+  { tags: ['slow'], timeout: 600_000 },
   async () => {
     const steps: Steps = { plan: [], research: [], check: [], whole: [] }
     const seen = new Set<string>()

@@ -23,7 +23,11 @@ const escaped = text =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const indentOf = line => /^\s*/.exec(line.replace(/\t/g, '    '))[0].length
 const isTable = (lines, at) =>
-  lines[at].includes('|') && at + 1 < lines.length && lines[at + 1].includes('-') && DIVIDER.test(lines[at + 1]) && lines[at + 1].includes('|')
+  lines[at].includes('|') &&
+  at + 1 < lines.length &&
+  lines[at + 1].includes('-') &&
+  DIVIDER.test(lines[at + 1]) &&
+  lines[at + 1].includes('|')
 
 function cellsOf(line) {
   const cells = ['']
@@ -52,7 +56,12 @@ export function pageOf(markdown, load) {
   const taken = new Map()
 
   const slugOf = text => {
-    const base = text.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').trim().replace(/\s+/g, '-') || 'section'
+    const base =
+      text
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s-]/gu, '')
+        .trim()
+        .replace(/\s+/g, '-') || 'section'
     const seen = taken.get(base) ?? 0
     taken.set(base, seen + 1)
     return seen === 0 ? base : `${base}-${seen}`
@@ -88,23 +97,35 @@ export function pageOf(markdown, load) {
 
   function inline(source) {
     const kept = []
-    const keep = html => `\u0000${kept.push(html) - 1}\u0000`
+    const keep = html => `\uE000${kept.push(html) - 1}\uE000`
     const TARGET = String.raw`\(\s*<?((?:[^\s()<>]|\([^\s()]*\))+)>?(?:\s+["'][^"']*["'])?\s*\)`
     let text = source
-      .replace(/(`+)(.+?)\1(?!`)/g, (_, _ticks, code) => keep(`<code>${escaped(code.trim())}</code>`))
+      .replace(/(`+)(.+?)\1(?!`)/g, (_, _ticks, code) =>
+        keep(`<code>${escaped(code.trim())}</code>`),
+      )
       .replace(/\\([\\`*_{}[\]()#+\-.!|<>~$])/g, (_, char) => keep(escaped(char)))
-      .replace(new RegExp(String.raw`!\[([^\]]*)\]${TARGET}`, 'g'), (_, alt, target) => keep(picture(alt, target)))
-    text = text.replace(new RegExp(String.raw`\[((?:[^[\]]|\[[^[\]]*\])+)\]${TARGET}`, 'g'), (_, label, target) =>
-      keep(link(marked(escaped(label)), target)),
+      .replace(new RegExp(String.raw`!\[([^\]]*)\]${TARGET}`, 'g'), (_, alt, target) =>
+        keep(picture(alt, target)),
+      )
+    text = text.replace(
+      new RegExp(String.raw`\[((?:[^[\]]|\[[^[\]]*\])+)\]${TARGET}`, 'g'),
+      (_, label, target) => keep(link(marked(escaped(label)), target)),
     )
-    text = text.replace(/<((?:https?:\/\/|mailto:)[^\s<>]+)>/g, (_, target) => keep(link(escaped(target), target)))
-    text = text.replace(/https?:\/\/[^\s<>"'`\u0000（），。；、」』】]+/g, found => {
-      const target = found.replace(/[.,;:!?*_]+$|\)+$/g, tail => (tail.startsWith(')') && found.includes('(') ? tail : ''))
+    text = text.replace(/<((?:https?:\/\/|mailto:)[^\s<>]+)>/g, (_, target) =>
+      keep(link(escaped(target), target)),
+    )
+    text = text.replace(/https?:\/\/[^\s<>"'`\uE000（），。；、」』】]+/g, found => {
+      const target = found.replace(/[.,;:!?*_]+$|\)+$/g, tail =>
+        tail.startsWith(')') && found.includes('(') ? tail : '',
+      )
       return keep(link(escaped(target), target)) + found.slice(target.length)
     })
-    text = text.replace(/<br\s*\/?>/gi, () => keep('<br>')).replace(/<(\/?)(sub|sup)>/gi, (_, end, tag) => keep(`<${end}${tag.toLowerCase()}>`))
+    text = text
+      .replace(/<br\s*\/?>/gi, () => keep('<br>'))
+      .replace(/<(\/?)(sub|sup)>/gi, (_, end, tag) => keep(`<${end}${tag.toLowerCase()}>`))
     let html = marked(escaped(text))
-    while (/\u0000\d+\u0000/.test(html)) html = html.replace(/\u0000(\d+)\u0000/g, (_, at) => kept[Number(at)])
+    while (/\uE000\d+\uE000/.test(html))
+      html = html.replace(/\uE000(\d+)\uE000/g, (_, at) => kept[Number(at)])
     return html
   }
 
@@ -123,11 +144,13 @@ export function pageOf(markdown, load) {
     )
     let at = start + 2
     const rows = []
-    while (at < lines.length && lines[at].trim() !== '' && lines[at].includes('|')) rows.push(cellsOf(lines[at++]))
+    while (at < lines.length && lines[at].trim() !== '' && lines[at].includes('|'))
+      rows.push(cellsOf(lines[at++]))
     const row = (cells, tag) =>
       `<tr>${header.map((_, column) => `<${tag}${sides[column] ? ` class="${sides[column]}"` : ''}>${inline(cells[column] ?? '')}</${tag}>`).join('')}</tr>`
     const long = rows.filter(cells => cells.length > header.length).length
-    if (long > 0) problems.push(`table "${header.join(' | ')}": ${long} rows have more cells than the header`)
+    if (long > 0)
+      problems.push(`table "${header.join(' | ')}": ${long} rows have more cells than the header`)
     const html = `<div class="table"><table><thead>${row(header, 'th')}</thead><tbody>${rows.map(cells => row(cells, 'td')).join('\n')}</tbody></table></div>`
     return { html, at }
   }
@@ -152,12 +175,20 @@ export function pageOf(markdown, load) {
           if (next === undefined || indentOf(next) <= base) break
           if (!ITEM.test(next)) loose = true
           body.push('')
-        } else if (indentOf(line) > base) body.push(line.replace(/\t/g, '    ').slice(Math.min(inner, indentOf(line))))
-        else if (ITEM.test(line) || HEADING.test(line) || FENCE.test(line) || body.at(-1) === '') break
+        } else if (indentOf(line) > base)
+          body.push(line.replace(/\t/g, '    ').slice(Math.min(inner, indentOf(line))))
+        else if (ITEM.test(line) || HEADING.test(line) || FENCE.test(line) || body.at(-1) === '')
+          break
         else body.push(line)
         at += 1
       }
-      while (at < lines.length && lines[at].trim() === '' && ITEM.test(lines[at + 1] ?? '') && indentOf(lines[at + 1]) === base) at += 1
+      while (
+        at < lines.length &&
+        lines[at].trim() === '' &&
+        ITEM.test(lines[at + 1] ?? '') &&
+        indentOf(lines[at + 1]) === base
+      )
+        at += 1
       items.push(body)
     }
     const tag = ordered ? 'ol' : 'ul'
@@ -181,14 +212,21 @@ export function pageOf(markdown, load) {
         at += 1
         while (at < lines.length && !lines[at].trim().startsWith(fence[2])) body.push(lines[at++])
         at += 1
-        out.push(`<pre><code>${escaped(body.map(text => text.slice(Math.min(fence[1].length, indentOf(text)))).join('\n'))}</code></pre>`)
+        out.push(
+          `<pre><code>${escaped(body.map(text => text.slice(Math.min(fence[1].length, indentOf(text)))).join('\n'))}</code></pre>`,
+        )
         continue
       }
       const heading = HEADING.exec(line)
       if (heading !== null) {
         const level = heading[1].length
         const html = inline(heading[2])
-        const plain = html.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot);/g, (_, name) => ({ amp: '&', lt: '<', gt: '>', quot: '"' })[name])
+        const plain = html
+          .replace(/<[^>]+>/g, '')
+          .replace(
+            /&(amp|lt|gt|quot);/g,
+            (_, name) => ({ amp: '&', lt: '<', gt: '>', quot: '"' })[name],
+          )
         const id = slugOf(plain)
         headings.push({ level, id, html: html.replace(/<\/?a\b[^>]*>/g, ''), plain })
         out.push(`<h${level} id="${escaped(id)}">${html}</h${level}>`)
@@ -202,7 +240,8 @@ export function pageOf(markdown, load) {
       }
       if (/^\s*>/.test(line)) {
         const body = []
-        while (at < lines.length && lines[at].trim() !== '') body.push(lines[at++].replace(/^\s*>\s?/, ''))
+        while (at < lines.length && lines[at].trim() !== '')
+          body.push(lines[at++].replace(/^\s*>\s?/, ''))
         out.push(`<blockquote>${blocks(body)}</blockquote>`)
         continue
       }
@@ -217,23 +256,41 @@ export function pageOf(markdown, load) {
         at < lines.length &&
         lines[at].trim() !== '' &&
         (body.length === 0 ||
-          !(HEADING.test(lines[at]) || FENCE.test(lines[at]) || ITEM.test(lines[at]) || /^\s*>/.test(lines[at]) || isTable(lines, at)))
+          !(
+            HEADING.test(lines[at]) ||
+            FENCE.test(lines[at]) ||
+            ITEM.test(lines[at]) ||
+            /^\s*>/.test(lines[at]) ||
+            isTable(lines, at)
+          ))
       )
         body.push(lines[at++])
-      const html = body.map(text => inline(text.trim()) + (/ {2,}$/.test(text) ? '<br>' : '')).join('\n')
+      const html = body
+        .map(text => inline(text.trim()) + (/ {2,}$/.test(text) ? '<br>' : ''))
+        .join('\n')
       const alone = /^<img [^>]*>$/.test(html)
       out.push(alone ? `<figure>${html}</figure>` : tight ? html : `<p>${html}</p>`)
     }
     return out.join('\n')
   }
 
-  const body = blocks(markdown.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/\u0000/g, '').split('\n'))
+  const body = blocks(
+    markdown
+      .replace(/^\uFEFF/, '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/\uE000/g, '')
+      .split('\n'),
+  )
   const ids = new Set(headings.map(({ id }) => id))
   for (const anchor of anchors)
-    if (!ids.has(decodeURIComponent(anchor.slice(1)))) problems.push(`link to a heading that is not there: ${anchor}`)
+    if (!ids.has(decodeURIComponent(anchor.slice(1))))
+      problems.push(`link to a heading that is not there: ${anchor}`)
   const title = headings.find(({ level }) => level === 1)?.plain ?? headings[0]?.plain ?? 'Report'
   const listed = headings.filter(({ level }) => level === 2 || level === 3)
-  const contents = listed.length < 3 ? '' : `<nav aria-label="${/\p{Script=Han}/u.test(title) ? '目录' : 'Contents'}"><ul>${listed.map(({ level, id, html }) => `<li class="l${level}"><a href="#${escaped(id)}">${html}</a></li>`).join('')}</ul></nav>`
+  const contents =
+    listed.length < 3
+      ? ''
+      : `<nav aria-label="${/\p{Script=Han}/u.test(title) ? '目录' : 'Contents'}"><ul>${listed.map(({ level, id, html }) => `<li class="l${level}"><a href="#${escaped(id)}">${html}</a></li>`).join('')}</ul></nav>`
   const lang = /\p{Script=Han}/u.test(title) ? 'zh' : 'en'
   return { html: page({ lang, title: escaped(title), contents, body }), problems }
 }
@@ -280,7 +337,10 @@ ${body}
 </html>
 `
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+) {
   const [source, target] = process.argv.slice(2)
   if (source === undefined || target === undefined) {
     console.error('usage: node report.mjs <report.md> <report.html>')
@@ -295,6 +355,8 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(p
     }
   })
   writeFileSync(target, html)
-  console.log(`wrote ${target}, ${Math.ceil(html.length / 1024)} KiB, ${problems.length === 0 ? 'nothing left out' : `${problems.length} to look at:`}`)
+  console.log(
+    `wrote ${target}, ${Math.ceil(html.length / 1024)} KiB, ${problems.length === 0 ? 'nothing left out' : `${problems.length} to look at:`}`,
+  )
   for (const problem of problems) console.log(`- ${problem}`)
 }
