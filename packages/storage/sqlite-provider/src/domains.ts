@@ -25,6 +25,7 @@ import type {
 import type { StatementDelta } from './worker/statements.ts'
 import { SeatTable, type SeatRules } from './seats.ts'
 import { WriterClient } from './writer-client.ts'
+import { ownThread, SharedThreads } from './writer-threads.ts'
 
 export type Lifecycle = { closing: boolean }
 
@@ -138,7 +139,8 @@ export class Domains {
   private readonly providerGeneration: number
   private readonly workers = new Map<string, LiveWorker>()
   private workerGeneration = 0
-  private reserved = 0
+  /** Taken and not yet started: writers of single-owner domains, and of the rest. */
+  private readonly reserved = { owner: 0, other: 0 }
   private limit: number
   private pressed = 0
   private pressedNow = 0
@@ -155,6 +157,8 @@ export class Domains {
   private readonly opened = new Map<string, number>()
   private readonly left = new Map<string, Record<Left, number>>()
   private readonly seats: SeatTable
+  /** Where the writers of single-owner domains live together; null: each has a thread and a slot of its own. */
+  private readonly shared: Readonly<{ threads: SharedThreads; open: number }> | null
 
   constructor(
     config: SqliteStorageConfig,
@@ -173,6 +177,14 @@ export class Domains {
     this.lifecycle = lifecycle
     providerCounter += 1
     this.providerGeneration = providerCounter
+    const { ownerWriterThreads, maxOwnerWriters } = config
+    this.shared =
+      ownerWriterThreads === undefined || maxOwnerWriters === undefined
+        ? null
+        : {
+            threads: new SharedThreads(catalog, ownerWriterThreads, config.writerIdleMs ?? 0),
+            open: maxOwnerWriters,
+          }
     const rules: SeatRules = {
       minStayMs: config.writerMinStayMs ?? 0,
       waitMs: config.slotWaitMs ?? 0,
@@ -181,7 +193,7 @@ export class Domains {
     this.seats = new SeatTable(rules, {
       free: () => this.seatFree(),
       took: domain => {
-        this.reserved += 1
+        this.reserved.owner += 1
         this.activateParked(domain)
       },
       busy: domain => this.holds.has(domain),
@@ -284,8 +296,17 @@ export class Domains {
     this.resting.set(domain, timer)
   }
 
+  /** The slots writers take. Shared threads take theirs whether or not they run, so nobody has to leave for one. */
   writerSlots(): number {
-    return this.workers.size + this.reserved
+    const owners = this.ownerWriters()
+    const others = this.workers.size + this.reserved.owner + this.reserved.other - owners
+    return others + (this.shared === null ? owners : (this.config.ownerWriterThreads ?? 0))
+  }
+
+  private ownerWriters(): number {
+    let live = this.reserved.owner
+    for (const { domain } of this.workers.values()) if (isOwnerDomain(domain)) live += 1
+    return live
   }
 
   private heldNow(): number {
@@ -297,7 +318,7 @@ export class Domains {
   }
 
   limitWorkers(most: number): Promise<void> {
-    const least = this.config.reservedWriterSlots + 1
+    const least = this.config.reservedWriterSlots + 1 + (this.config.ownerWriterThreads ?? 0)
     this.limit = Math.min(Math.max(most, least), this.config.maxWorkers)
     this.hooks.readers.slotFreed()
     this.seats.wake(this.heldNow())
@@ -349,7 +370,7 @@ export class Domains {
       leaving.done !== true
         ? leaving.value
         : (this.hooks.readers.retireIdle() ??
-          this.seats.shrink(this.heldNow()) ??
+          (this.shared === null ? this.seats.shrink(this.heldNow()) : null) ??
           this.roomMade(null, true))
     return done?.then(() => this.trim()) ?? Promise.resolve()
   }
@@ -403,7 +424,7 @@ export class Domains {
     if (atRest !== undefined) return this.leave(atRest, 'yielded')
     const [oldest] = idle
     if (oldest !== undefined) return this.settleWriteSet(oldest.domain).then(() => undefined)
-    return this.seats.claim(this.heldNow())
+    return this.shared === null ? this.seats.claim(this.heldNow()) : null
   }
 
   async release(domain: string, why?: Left): Promise<boolean> {
@@ -430,6 +451,7 @@ export class Domains {
   }
 
   private seatFree(): boolean {
+    if (this.shared !== null) return this.ownerWriters() < this.shared.open
     const writers = this.writerSlots()
     if (writers + this.hooks.readers.count() >= this.limit) return false
     return writers < this.limit - (this.config.reservedReaderSlots ?? 0)
@@ -443,7 +465,7 @@ export class Domains {
         if (this.lifecycle.closing) return false
         const room = this.roomFor(domain)
         if (room === 'free') {
-          this.reserved += 1
+          this.reserved.other += 1
           return true
         }
         if (!pressed) {
@@ -598,7 +620,7 @@ export class Domains {
     const settleSlot = (): void => {
       if (!slotReserved) return
       slotReserved = false
-      this.reserved -= 1
+      this.reserved[isOwnerDomain(domain) ? 'owner' : 'other'] -= 1
     }
     const dropSlot = (): void => {
       if (!slotReserved) return
@@ -632,10 +654,12 @@ export class Domains {
     try {
       if (create !== null) await mkdir(dirname(file), { recursive: true })
       const started = new WriterClient(
+        this.shared !== null && isOwnerDomain(domain)
+          ? this.shared.threads.home()
+          : ownThread(this.catalog),
         {
           file,
           domain,
-          catalog: this.catalog,
           ...this.writerLimits(),
           generation: this.workerGeneration,
           exclusive: this.exclusive(domain),
@@ -823,6 +847,7 @@ export class Domains {
     }
     await Promise.all(closing)
     await Promise.all([...this.workers.values()].map(worker => worker.client.exited))
+    await this.shared?.threads.close()
   }
 
   residualWorkers(): readonly (LiveWorker & { scope: StorageScope })[] {

@@ -217,6 +217,11 @@ export const LIVE_OPEN_MS = 15_000
 const STORAGE_LOCK_WAIT_MS = 5000
 export const STORAGE_WRITER_MIN_STAY_MS = 60_000
 const STORAGE_WORKERS = 32
+/** The main thread of a worker process is what its sessions wait for: all the storage work beside it stays under one
+ *  core, so eight threads are each idle most of the time, and a session more costs an open file, not a thread. */
+const OWNER_WRITER_THREADS = 8
+/** As many as the sessions a worker process keeps warm. */
+const MAX_OWNER_WRITERS = 256
 const TOOL_CONCURRENCY = 8
 const MAX_OPERATION_RESPONSE_BYTES = 1_048_576
 export const LOCAL_READ_WAIT_MS = 2 * STORAGE_LOCK_WAIT_MS
@@ -383,6 +388,9 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
     readerIdleMs: 30_000,
     writerIdleMs: THREAD_IDLE_MS,
     writerMinStayMs: STORAGE_WRITER_MIN_STAY_MS,
+    ...(workers >= 2 * OWNER_WRITER_THREADS
+      ? { ownerWriterThreads: OWNER_WRITER_THREADS, maxOwnerWriters: MAX_OWNER_WRITERS }
+      : {}),
     slotWaitMs: Math.max(STORAGE_LOCK_WAIT_MS, 2 * STORAGE_WRITER_MIN_STAY_MS),
     queryQueuePerDomain: 16,
     queryQueueGlobal: 64,

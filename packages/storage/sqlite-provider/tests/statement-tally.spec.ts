@@ -1,7 +1,7 @@
 import { performance } from 'node:perf_hooks'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { boundBytes, StatementTally, workerTally } from '../src/worker/statements.ts'
+import { boundBytes, StatementTally, tallyOf } from '../src/worker/statements.ts'
 
 function seeded(rows: number): DatabaseSync {
   const db = new DatabaseSync(':memory:')
@@ -131,8 +131,10 @@ describe('the statement tally of a worker', () => {
     expect(boundBytes(['héllo', new Uint8Array(3), 7, 9n, null])).toBe(6 + 3 + 8 + 8)
   })
 
-  it('a worker has one tally', () => {
-    expect(workerTally()).toBeInstanceOf(StatementTally)
-    expect(workerTally()).toBe(workerTally())
+  it('a connection has one tally, and connections on one thread are counted apart', () => {
+    const [one, other] = [{}, {}]
+    expect(tallyOf(one)).toBeInstanceOf(StatementTally)
+    expect(tallyOf(one)).toBe(tallyOf(one))
+    expect(tallyOf(other)).not.toBe(tallyOf(one))
   })
 })

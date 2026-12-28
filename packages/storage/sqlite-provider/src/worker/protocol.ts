@@ -144,3 +144,14 @@ export type WorkerEvent =
   | Readonly<{ event: 'wal'; generation: number; state: WalState }>
   | Readonly<{ event: 'write-set'; generation: number; writeSet: WriteSetNote }>
   | Readonly<{ event: 'read-began'; generation: number; id: number }>
+  | Readonly<{ event: 'ended'; generation: number }>
+
+export type WriterMessage = WorkerEnvelope | WorkerEvent
+
+/** What a thread of writers is started with: the one thing all its writers share. */
+export type WriterThreadData = Readonly<{ catalog: SqlMaterialCatalog }>
+
+/** A writer comes to live on a thread, then is sent its requests; `generation` names it to both sides. */
+export type ToWriterThread =
+  | Readonly<{ attach: Omit<WorkerEnv, 'catalog'> }>
+  | Readonly<{ generation: number; id: number; request: WorkerRequest }>

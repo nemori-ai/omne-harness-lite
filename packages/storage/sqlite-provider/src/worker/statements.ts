@@ -112,8 +112,13 @@ export class StatementTally {
   }
 }
 
-let shared: StatementTally | null = null
+const tallies = new WeakMap<object, StatementTally>()
 
-export function workerTally(): StatementTally {
-  return (shared ??= new StatementTally())
+/** The tally of one connection, by the environment it runs in: connections on one thread are counted apart. */
+export function tallyOf(env: object): StatementTally {
+  const known = tallies.get(env)
+  if (known !== undefined) return known
+  const made = new StatementTally()
+  tallies.set(env, made)
+  return made
 }

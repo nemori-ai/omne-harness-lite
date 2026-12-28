@@ -58,6 +58,10 @@ export type SqliteStorageConfig = Readonly<{
   writerMinStayMs?: number
   /** How long a domain waits for a seat before it is told there is no slot. Absent or 0: until a seat is granted. */
   slotWaitMs?: number
+  /** Threads the writers of single-owner domains share. Absent: each writer has a thread, and a slot, of its own. */
+  ownerWriterThreads?: number
+  /** Domains of one owner that may be open at once on those threads. Given with `ownerWriterThreads`, never alone. */
+  maxOwnerWriters?: number
 }>
 
 export type ConfigProblem = Readonly<{ field: string; rule: string }>
@@ -76,6 +80,8 @@ type NumericField = Exclude<
   | 'reservedReaderSlots'
   | 'writerMinStayMs'
   | 'slotWaitMs'
+  | 'ownerWriterThreads'
+  | 'maxOwnerWriters'
 >
 
 const NUMERIC_FIELDS: readonly NumericField[] = [
@@ -237,6 +243,34 @@ function readerSlotsProblems(
   return fits ? [] : [{ field: 'reservedReaderSlots', rule }]
 }
 
+/** The shared threads come out of the slots, and leave the writers of shared domains and the readers theirs. */
+function sharedThreadProblems(
+  input: Record<string, unknown>,
+  bad: ReadonlySet<string>,
+): ConfigProblem[] {
+  const { ownerWriterThreads: threads, maxOwnerWriters: open } = input
+  if (threads === undefined && open === undefined) return []
+  const positive = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0
+  const wrong = Object.entries({ ownerWriterThreads: threads, maxOwnerWriters: open }).filter(
+    ([, value]) => !positive(value),
+  )
+  if (wrong.length > 0)
+    return wrong.map(([field]) => ({ field, rule: 'must be a finite positive integer, given with the other' }))
+  if (Number(open) < Number(threads))
+    return [{ field: 'maxOwnerWriters', rule: 'ownerWriterThreads <= maxOwnerWriters' }]
+  if (['maxWorkers', 'reservedWriterSlots', 'maxReadWorkersPerDomain'].some(field => bad.has(field)))
+    return []
+  const others = Number(input['reservedWriterSlots']) + Number(input['maxReadWorkersPerDomain'])
+  return Number(threads) + others <= Number(input['maxWorkers'])
+    ? []
+    : [
+        {
+          field: 'ownerWriterThreads',
+          rule: 'ownerWriterThreads + reservedWriterSlots + maxReadWorkersPerDomain <= maxWorkers',
+        },
+      ]
+}
+
 export function validateConfig(input: unknown): ConfigJudgement {
   if (!isRecord(input))
     return { kind: 'invalid', problems: [{ field: 'config', rule: 'must be an object' }] }
@@ -278,6 +312,7 @@ export function validateConfig(input: unknown): ConfigJudgement {
   }
   problems.push(...readerSlotsProblems(input, bad))
   problems.push(...slotWaitProblems(input, bad))
+  problems.push(...sharedThreadProblems(input, bad))
   if (problems.length > 0) return { kind: 'invalid', problems }
   return { kind: 'valid', config: input as unknown as SqliteStorageConfig }
 }

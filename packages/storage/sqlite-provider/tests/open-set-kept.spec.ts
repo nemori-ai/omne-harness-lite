@@ -233,11 +233,11 @@ describe('the writer that gives its slot to another domain', () => {
   it('takes back a domain marked while its WAL was paused once the WAL is normal again', async () => {
     const made = await table(100)
     const client = made.peekReady(TWO)?.client as unknown as {
-      worker: { emit: (name: string, message: object) => void }
+      home: { thread: { hears: (message: object) => void } }
       generation: number
     }
     const wal = (state: string) =>
-      client.worker.emit('message', { event: 'wal', generation: client.generation, state })
+      client.home.thread.hears({ event: 'wal', generation: client.generation, state })
     wal('read-paused')
     void made.yieldIdle(null)
     await tick(5)
