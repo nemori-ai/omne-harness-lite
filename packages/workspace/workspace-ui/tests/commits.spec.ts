@@ -125,6 +125,26 @@ describe('a commit on a workspace and what a person is told', () => {
     expect(still.calls).toHaveLength(2)
   })
 
+  it('what was sent and got no answer may have been done: it is asked for, not called a failure', async () => {
+    const lost = clientOf([{ outcome: 'uncertain' }], [{ outcome: 'succeeded', body: {} }])
+    expect(await commit(lost.client, GRANT)).toMatchObject({ text: null, changed: true })
+    const unsent = clientOf([{ outcome: 'unavailable' }])
+    expect(await commit(unsent.client, GRANT)).toMatchObject({ text: '没有授予：连不上服务' })
+  })
+
+  it('no room for one more copy says what is full', async () => {
+    const back: Pending = {
+      name: 'bring-back-copy',
+      body: { ...GRANT.body, copy: 'wsc_1' } as never,
+    }
+    const told = async (body: unknown) =>
+      (await commit(clientOf([{ outcome: 'limited', body }]).client, back)).text
+    expect(await told({ what: 'copies', most: 12 })).toBe(
+      '没有找回：没关的副本已经有 12 份，先丢弃用不着的',
+    )
+    expect(await told({ what: 'disk', missingBytes: 5 })).toContain('没有找回：磁盘满了')
+  })
+
   it('asking again sends only the query, with the body kept', async () => {
     const { client, calls } = clientOf([], [{ outcome: 'basis-unavailable' }])
     expect(await recheck(client, REGISTER)).toMatchObject({ pending: REGISTER })

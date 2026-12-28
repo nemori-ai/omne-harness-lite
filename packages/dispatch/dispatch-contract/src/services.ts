@@ -15,8 +15,8 @@ import {
   loopNameSchema,
   effortSchema,
   shortNameSchema,
+  reportShapeSchema,
 } from './values.ts'
-import { reportShapeSchema } from './shape.ts'
 
 /** What an operation of this group answers. `unknown`: it is not known whether the facts were written. */
 export type Outcome<T, R> =
@@ -34,6 +34,7 @@ export type CallContext = Readonly<{
   session: SessionRef
   /** The message of the session that made this call: a spawn is forked before it. Null where no model step made it. */
   asking: string | null
+  callId?: string | null
 }>
 
 const text = z.string().min(1).max(TEXT_CEILING)

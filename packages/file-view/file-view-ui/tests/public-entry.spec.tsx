@@ -52,11 +52,10 @@ function slowDevice() {
   const ends: ((isTaken: boolean) => void)[] = []
   const drafts: DeviceDrafts = {
     read: async () => undefined,
-    write: () =>
+    writeAll: () =>
       new Promise((resolve, reject) =>
         ends.push(isTaken => (isTaken ? resolve() : reject(new Error('full')))),
       ),
-    remove: async () => undefined,
     identities: async () => [],
   }
   const end = (isTaken: boolean) => act(async () => ends.shift()?.(isTaken))

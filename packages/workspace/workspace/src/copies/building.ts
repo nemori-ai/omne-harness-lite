@@ -1,6 +1,7 @@
 import { basename, join } from 'node:path'
 import type { Access } from '@omne-harness/legal-identity'
 import {
+  because,
   operationId,
   reason,
   ROOT_PATH,
@@ -17,9 +18,8 @@ import {
 } from '@omne-harness/workspace-contract'
 import type { CopyRecord } from '../copy-txn.ts'
 import { digestOf, tenantText, unavailable, workspaceText } from '../gate.ts'
-import type { CopyClosing } from './closing.ts'
 import { lineOf, type CopyDeps } from './dependencies.ts'
-import { createLayingOut, NotBuilt, type BuildTold, type LayingOut } from './laying-out.ts'
+import { NotBuilt, type BuildTold, type LayingOut } from './laying-out.ts'
 import type { Place, Places } from './places.ts'
 import { cover, type Covered, type RootPlaced } from './roots.ts'
 import { settingsIn } from './settings-of-copy.ts'
@@ -74,8 +74,6 @@ function createOneBuilding(deps: CopyDeps, places: Places, laying: LayingOut) {
     })
     if (read.kind === 'unreadable')
       throw new NotBuilt({ why: 'settings-unreadable', file: read.file, reason: read.reason })
-    if (read.settings.check !== null)
-      throw new NotBuilt({ why: 'has-check', command: read.settings.check })
     return read.settings
   }
 
@@ -157,9 +155,8 @@ function createOneBuilding(deps: CopyDeps, places: Places, laying: LayingOut) {
   }
 }
 
-export function createBuilding(deps: CopyDeps, places: Places, closing: CopyClosing) {
+export function createBuilding(deps: CopyDeps, places: Places, laying: LayingOut) {
   const { store, copies } = deps
-  const laying = createLayingOut(deps, closing)
   const buildOne = createOneBuilding(deps, places, laying)
 
   /** Where the roots of one copy are in it. A root that is not in its checkpoint is not there at all. */
@@ -177,7 +174,7 @@ export function createBuilding(deps: CopyDeps, places: Places, closing: CopyClos
         if (isEmpty || there.kind !== 'read' || there.value.kind !== 'directory')
           throw new NotBuilt({
             why: 'unsupported',
-            reason: `${below} is another root of this work, and it is not part of the copy it lies in`,
+            reason: because('root-not-in-copy', below),
           })
         return {
           of,
@@ -209,7 +206,7 @@ export function createBuilding(deps: CopyDeps, places: Places, closing: CopyClos
       }
     } catch (error) {
       for (const { record, isNew } of built)
-        if (isNew) await laying.giveUp(record, 'another was not built')
+        if (isNew) await laying.giveUp(record, because('another-not-built'))
       throw error
     }
     return {

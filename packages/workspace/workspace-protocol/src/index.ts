@@ -13,3 +13,20 @@ export {
   type WorkspaceSummaryBody,
   type WorkspaceViewBody,
 } from './workspace-protocol.ts'
+export type {
+  WorkspaceCopyBody,
+  WorkspaceCopyClashBody,
+  WorkspaceCopyLookedBody,
+  WorkspaceCopyMarkBody,
+  WorkspaceCopyPlaceBody,
+  WorkspaceCopyReworkBody,
+  WorkspaceCopyStageBody,
+  WorkspaceCopyStopBody,
+  WorkspaceFilesNamedBody,
+  WorkspaceLandingBody,
+  WorkspaceLandingReadBody,
+  WorkspaceLandingStandingBody,
+  WorkspaceOwnCopyBody,
+  WorkspaceOwnLandingBody,
+  WorkspaceWhoseBody,
+} from './copy-shapes.ts'

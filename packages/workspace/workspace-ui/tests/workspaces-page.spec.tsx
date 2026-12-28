@@ -4,6 +4,8 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { REGISTER_HINT, WorkspacesPage } from '../src/index.ts'
+import { copiesKit } from '../src/copies-kit.ts'
+import { crewWorld } from './fixtures/crew-beside.tsx'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
 
@@ -355,4 +357,39 @@ describe('the workspaces page', () => {
     expect(alert.getAttribute('data-tone')).toBe('danger')
     expect(none.calls).toEqual([])
   })
+})
+
+it('its copies have a part of their own between the directories and who takes part, and are no directories of it', async () => {
+  const world = crewWorld({ workspace: BLOG.workspace, source: 'wsi_main' })
+  world.fake.copy({ name: '税', copy: 'wsi_old' })
+  const fake = createFakeClient<ClientOf<WorkspaceProtocol>>(OPERATIONS)
+  const client = { ...world.fake.calls, observe: world.fake.observe } as never
+  const absent = { get: () => undefined, subscribe: () => () => undefined }
+  const copies = copiesKit({
+    client,
+    isServed: () => true,
+    scope: () => TENANT,
+    opening: absent,
+    titles: absent,
+    side: 'workspace.files',
+  })
+  render(<WorkspacesPage client={fake.client} tenant={TENANT} copies={copies} />)
+  await listed(fake, [BLOG])
+  fireEvent.click(screen.getByRole('button', { name: /blog/u }))
+  await settle()
+  const view = describedBody(BLOG)
+  const instances = (view.instances as readonly { instance: string }[]).map(each =>
+    each.instance === 'wsi_old' ? { ...each, copyOf: 'wsi_main' } : each,
+  )
+  ;(await fake.next('describe')).answer({ outcome: 'succeeded', body: { ...view, instances } })
+  await settle()
+  await settle()
+  const parts = [...document.querySelectorAll('.workspace-detail > section')]
+  expect(parts.map(part => part.querySelector('h2, h3, h4')?.textContent)).toEqual([
+    '目录',
+    '副本',
+    '参与',
+  ])
+  expect(parts[0]?.textContent).not.toContain('/srv/old')
+  expect(parts[1]?.textContent).toContain('税')
 })

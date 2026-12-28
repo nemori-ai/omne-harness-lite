@@ -1,13 +1,16 @@
 const LONG_KEY_UNITS = 256
 const HASH_PRIME_A = 16777619
 const HASH_PRIME_B = 0x9e3779b1
-const SEEDS = new DataView(globalThis.crypto.getRandomValues(new Uint8Array(8)).buffer)
-const SEED_A = SEEDS.getUint32(0)
-const SEED_B = SEEDS.getUint32(4)
+let seeds: readonly [number, number] | undefined
+
+function drawSeeds(): readonly [number, number] {
+  const drawn = new DataView(globalThis.crypto.getRandomValues(new Uint8Array(8)).buffer)
+  return [drawn.getUint32(0), drawn.getUint32(4)]
+}
 
 function digest(key: string): string {
-  let a = SEED_A
-  let b = SEED_B
+  seeds ??= drawSeeds()
+  let [a, b] = seeds
   for (let index = 0; index < key.length; index += 1) {
     const unit = key.charCodeAt(index)
     a = Math.imul(a ^ unit, HASH_PRIME_A)

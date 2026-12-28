@@ -45,6 +45,7 @@ export const TAKEN = {
   definitionChoices: serviceKey<DefinitionChoiceSource>('test.definition-choices'),
   drbChoices: serviceKey<DrbChoiceSource>('test.drb-choices'),
   attachedPlaces: serviceKey<AttachedSource>('test.attached-places'),
+  copies: serviceKey<CopiesTold>('test.copies'),
   blockReads: serviceKey<BlockReadsSource>('test.block-reads'),
   composerAssistant: serviceKey<ComposerAssistant>('test.composer-assistant'),
   pictureIntake: serviceKey<PictureIntake>('test.picture-intake'),
@@ -158,6 +159,7 @@ function useSlot<K extends SlotName>(shell: TestShell, slot: K): readonly ItemOf
 
 /** What the shell tells a floating item besides the tenant; a case changes it to drag the item. */
 export type Floating = Readonly<Pick<FloatProps, 'corner' | 'dragging'>>
+import type { CopiesTold } from '../../src/model/copies-here.ts'
 const RESTING: Floating = { corner: { x: 'end', y: 'end' }, dragging: false }
 const GRIP = { [FLOAT_GRIP_ATTRIBUTE]: '' } as const
 

@@ -1,5 +1,6 @@
 import {
   isOpen,
+  stopDue,
   type Dispatch,
   type DispatchId,
   type DispatchQuery,
@@ -50,5 +51,5 @@ export const isUnfinished = (dispatch: Dispatch): boolean =>
   isOpen(dispatch) ||
   dispatch.delivery?.kind === 'pending' ||
   dispatch.notice === 'pending' ||
-  dispatch.stop === 'requested' ||
+  stopDue(dispatch) ||
   dispatch.isolation?.copies.kind === 'dropping'

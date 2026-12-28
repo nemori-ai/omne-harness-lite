@@ -4,9 +4,12 @@ import type {
   InstanceId,
   LandingAttempt,
   LandingEnd,
+  LandingWord,
+  WordTaken,
 } from '@omne-harness/workspace-contract'
 
 const SOURCES_AT_ONCE = 50
+const WORDS_AT_ONCE = 50
 const FIRST_LOOK_MS = 15 * 60_000
 const LOOK_CAP_MS = 4 * 60 * 60_000
 const FIRST_CLEARING_MS = 30_000
@@ -18,6 +21,8 @@ export type LandingJobPorts = Readonly<{
   isOver(attempt: LandingAttempt): Promise<boolean>
   leave(attempt: LandingAttempt): Promise<void>
   ended(copy: InstanceId, end: LandingEnd): Promise<void>
+  /** Null: nobody could be told yet. */
+  tell(word: LandingWord): Promise<WordTaken | null>
   warn(line: string): void
   retryMs: number
   retryCapMs: number
@@ -73,6 +78,7 @@ export function createLandingJob(time: TimeSource, ports: LandingJobPorts): Land
       try {
         const next = await work(source)
         hindered.delete(source)
+        telling.wake('all')
         return next
       } catch (error) {
         if (stopping.signal.aborted) return 'rest'
@@ -114,10 +120,31 @@ export function createLandingJob(time: TimeSource, ports: LandingJobPorts): Land
     options,
   )
 
+  const telling = rested<'all'>(
+    time,
+    async () => {
+      if (stopping.signal.aborted) return 'rest'
+      const words = await upkeep.words(WORDS_AT_ONCE)
+      let left = 0
+      for (const word of words) {
+        const taken = await ports.tell(word)
+        if (taken === null) left += 1
+        else await upkeep.wordTaken(word.telling, taken)
+      }
+      if (left > 0) throw new Error(`${String(left)} sessions cannot be told now`)
+      return words.length >= WORDS_AT_ONCE ? { after: 0 } : 'rest'
+    },
+    options,
+  )
+
   looking.wake('all')
   tidying.wake('all')
+  telling.wake('all')
   return {
-    look: () => looking.wake('all'),
+    look() {
+      looking.wake('all')
+      telling.wake('all')
+    },
     asked(source) {
       hindered.delete(source)
       timesOpen = 0
@@ -125,7 +152,7 @@ export function createLandingJob(time: TimeSource, ports: LandingJobPorts): Land
     },
     stop() {
       stopping.abort()
-      for (const loop of [landing, looking, tidying]) loop.stop()
+      for (const loop of [landing, looking, tidying, telling]) loop.stop()
     },
   }
 }

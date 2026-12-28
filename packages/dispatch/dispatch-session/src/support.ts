@@ -31,6 +31,10 @@ export const workOf = (
 ): Promise<PortRead<WorkSnapshot | null> | Unavailable> =>
   calls.work({ tenant, session: sessionId(session) }).catch(() => UNAVAILABLE)
 
+/** A session with nothing to do has had no run, and none waits to be opened. */
+export const hasBegun = ({ run, pending }: WorkSnapshot): boolean =>
+  run.kind !== 'none' || pending.length > 0
+
 export const modesOf = (
   calls: SessionCalls,
   tenant: LegalTenant,

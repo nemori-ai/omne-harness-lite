@@ -89,6 +89,7 @@ const REST = [
   'formatNumber',
   'formatPercent',
   'KeyCap',
+  'LaneMap',
   'LevelBar',
   'LineChart',
   'LineMap',

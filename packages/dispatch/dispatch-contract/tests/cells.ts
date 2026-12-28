@@ -47,6 +47,7 @@ export function dispatchIn(state: DispatchState, mode: Dispatch['mode'] = 'deleg
     loop: null,
     model: null,
     interrupted: null,
+    callId: null,
     acceptedAt: T0,
     changedAt: T0,
     ...carried,

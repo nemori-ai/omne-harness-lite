@@ -15,7 +15,12 @@ import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspa
 import { useMemo, useSyncExternalStore } from 'react'
 import { changedFiles, type ChangedFiles } from './model/changed-files.ts'
 import { createWorkspaceChoices, writablePlaces, type WorkspaceChoices } from './model/choices.ts'
+import { changesKit } from './changes-kit.ts'
+import { copiesKit, type CopiesKit } from './copies-kit.ts'
+import { crewKit, gatherCrew } from './crew-kit.tsx'
+import type { CrewKit } from './view/crew-block.tsx'
 import { conventionView } from './convention-point.ts'
+import { copiesHere, type CopiesHere } from './model/copies-here.ts'
 import { conventionPlaces } from './model/convention-places.ts'
 import { DirectoryConventions } from './model/directory-conventions.ts'
 import { createDirectoryOpener } from './model/open-directory.ts'
@@ -38,10 +43,14 @@ import { mentionOpener } from './model/mention-opener.ts'
 import type {
   AccountPreferences,
   AttachedReader,
+  CompareFiles,
+  DoingReader,
   FilePlace,
   MentionOpener,
   MentionOpenSink,
   Pointing,
+  SessionOpening,
+  SessionTitles,
   SideOpener,
   SurfacePlace,
 } from './ports.ts'
@@ -62,7 +71,10 @@ const WORKSPACE_FILES_ORDER = 0
 /** The instances a tenant can work in, on the client tree while `workspace/v1` is mounted. */
 export const workspaceFileOpenerKey = serviceKey<WorkspaceFileOpener>('workspace.file-opener')
 export const workspaceChangedFilesKey = serviceKey<ChangedFiles>('workspace.changed-files')
+export const workspaceCopiesHereKey = serviceKey<CopiesHere>('workspace.copies-here')
 export const workspaceChoicesKey = serviceKey<WorkspaceChoices>('workspace.choices')
+
+type Viewer = Readonly<{ drafts: DraftMarks; compare?: CompareFiles }>
 
 /** Where the files beside a session go, who tells what it works in and who shows a file: the assembly says. */
 export type SessionFiles = Readonly<{
@@ -70,11 +82,15 @@ export type SessionFiles = Readonly<{
   attached: ServiceKey<AttachedReader>
   place: ServiceKey<FilePlace>
   surfaces?: ServiceKey<SurfacePlace>
-  viewer?: ServiceKey<Readonly<{ drafts: DraftMarks }>>
+  viewer?: ServiceKey<Viewer>
   hearing?: ServiceKey<SaveHearing>
   pointing?: ServiceKey<Pointing>
   mentionOpen?: MentionOpenSink
   sideOpener?: ServiceKey<SideOpener>
+  doing?: ServiceKey<DoingReader>
+  opening?: ServiceKey<SessionOpening>
+  titles?: ServiceKey<SessionTitles>
+  toolCall?: Readonly<{ name: string }>
   preferences?: ServiceKey<AccountPreferences>
 }>
 
@@ -113,7 +129,7 @@ function FilesOf({
   )
 }
 
-type Later = 'write-file' | 'read-conventions'
+type Later = 'write-file' | 'read-conventions' | 'list-copies'
 const WORKSPACE_PROTOCOL = `${workspaceProtocol.name}/v${String(workspaceProtocol.major)}`
 
 /** Whether the server the connection is to now offers it; one that tells no revision has the first. */
@@ -125,6 +141,12 @@ function serves(shell: Pick<ShellService, 'registry'>, operation: Later): boolea
   return peerRevision >= workspaceProtocol.operations[operation].since
 }
 
+const servedBy = (shell: ShellService) => ({
+  isServed: () => serves(shell, 'list-copies'),
+  scope: () => shell.scope.get(),
+  side: WORKSPACE_FILES_ID,
+})
+
 function filesBesideSession(
   shell: ShellService,
   client: ClientOf<WorkspaceProtocol>,
@@ -134,10 +156,12 @@ function filesBesideSession(
     place: Reader<FilePlace>
     surfaces: Reader<SurfacePlace>
     choices: WorkspaceChoices
-    viewer: Reader<Readonly<{ drafts: DraftMarks }>>
+    viewer: Reader<Viewer>
     hearing: Reader<SaveHearing>
     pointing: Reader<Pointing>
     sideOpener: Reader<SideOpener>
+    doing: Reader<DoingReader>
+    copies: CopiesKit
     preferences: Reader<AccountPreferences>
     store: WorkspaceUiOptions['store']
   }>,
@@ -145,6 +169,7 @@ function filesBesideSession(
   open: FileOpener
   opener: MentionOpener
   changed: ChangedFiles
+  crew: CrewKit
   stop: () => void
 }> {
   const reads = fileReads(client)
@@ -211,6 +236,7 @@ function filesBesideSession(
       <ConventionTab key={identity} kit={seenInTab} place={place} sight={sight} />
     ),
   })
+  const changesNow = changesKit({ ...given, client, reads })
   const kit = {
     reads,
     changes,
@@ -222,6 +248,7 @@ function filesBesideSession(
     shown,
     conventions,
     openDirectory,
+    changed: changesNow,
   }
   side.contribute(shell, {
     id: WORKSPACE_FILES_ID,
@@ -244,6 +271,7 @@ function filesBesideSession(
     reads,
     attached: () => given.attached.get(),
     open,
+    openLanding: changesNow.openNamed,
     show(session, file) {
       const beside = given.sideOpener.get()
       if (beside === undefined) return false
@@ -256,6 +284,7 @@ function filesBesideSession(
     open,
     opener,
     changed: changedFiles(given.attached, fresh),
+    crew: crewKit({ ...given, changes: changesNow, side: WORKSPACE_FILES_ID }),
     stop() {
       stopFollowing()
       turnedDown.close()
@@ -293,12 +322,17 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
       hearing: needPoint(files?.hearing, { optional: true }),
       pointing: needPoint(files?.pointing, { optional: true }),
       sideOpener: needPoint(files?.sideOpener, { optional: true }),
+      doing: needPoint(files?.doing, { optional: true }),
+      opening: needPoint(files?.opening, { optional: true }),
+      titles: needPoint(files?.titles, { optional: true }),
       preferences: needPoint(files?.preferences, { optional: true }),
     },
     apply(shell, { workspace: client, ...given }, provide) {
       for (const part of workspaceParts) part.declare(shell)
       conventionView.declare(shell)
       const choices = createWorkspaceChoices(client)
+      const copies = copiesKit({ ...servedBy(shell), client, ...given })
+      provide(workspaceCopiesHereKey, copiesHere(copies.book, copies.isServed))
       provide(workspaceChoicesKey, choices)
       shell.contribute('pages', {
         id: WORKSPACES_PAGE_ID,
@@ -307,7 +341,12 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
         icon: 'folder',
         render: ({ scope }) =>
           scope === undefined ? null : (
-            <WorkspacesPage client={client} tenant={scope} onChange={choices.touch} />
+            <WorkspacesPage
+              client={client}
+              tenant={scope}
+              onChange={choices.touch}
+              copies={copies}
+            />
           ),
       })
       const beside =
@@ -316,6 +355,7 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
           : filesBesideSession(shell, client, files.side, {
               ...given,
               choices,
+              copies,
               store,
             })
       if (beside === null) return undefined
@@ -330,6 +370,7 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
         },
       })
       files?.mentionOpen?.put(shell, KIND, beside.opener)
+      if (files?.toolCall !== undefined) gatherCrew(shell, files.toolCall, beside.crew)
       return beside.stop
     },
   })

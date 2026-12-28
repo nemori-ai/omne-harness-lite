@@ -160,8 +160,6 @@ describe('the copies of a dispatch', () => {
       'failed',
     ],
     ['the session was refused', { kind: 'session-failed', detail: 'no model' }, 'failed'],
-    ['it was withdrawn', { kind: 'withdraw', by: 'dispatcher' }, 'withdrawn'],
-    ['the dispatching work was archived', { kind: 'dispatcher-archived' }, 'withdrawn'],
   ])('are to be discarded when no session works in them: %s', (_name, event, state) => {
     for (const copies of [{ kind: 'unlaid' }, LAID] as const) {
       const next = after(inCopies('accepted', { copies }), event)
@@ -174,6 +172,29 @@ describe('the copies of a dispatch', () => {
       expect(dropped?.isolation?.copies).toEqual({ kind: 'dropped' })
       expect(copiesDropped(dropped!, AT)).toBeNull()
     }
+  })
+
+  it.each<[string, DispatchEvent]>([
+    ['it was withdrawn', { kind: 'withdraw', by: 'dispatcher' }],
+    ['the dispatching work was archived', { kind: 'dispatcher-archived' }],
+  ])('are to be discarded once it is known that no session works in them: %s', (_name, event) => {
+    const dropping = {
+      state: 'withdrawn',
+      stop: 'not-needed',
+      isolation: { copies: { kind: 'dropping' } },
+      delivery: PENDING,
+    }
+    const unlaid = inCopies('accepted', { copies: { kind: 'unlaid' } })
+    expect(after(unlaid, event)).toMatchObject(dropping)
+    const asked = after(inCopies('accepted'), event)
+    expect([asked.stop, asked.isolation?.copies, asked.delivery]).toEqual([
+      'start-not-known',
+      LAID,
+      null,
+    ])
+    expect(after(asked, { kind: 'session-failed', detail: 'never made' })).toMatchObject(dropping)
+    const found = after(asked, { kind: 'session-created' })
+    expect([found.stop, found.isolation?.copies, found.delivery]).toEqual(['requested', LAID, null])
   })
 
   it('stay once a session worked in them, however its work ended', () => {

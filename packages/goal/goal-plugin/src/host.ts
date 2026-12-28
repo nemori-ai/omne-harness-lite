@@ -1,6 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { AccessIdentity } from '@omne-harness/access-cordis-contract'
-import type { ExaminerCalls } from '@omne-harness/goal-session'
+import type { DescribeReminder, ExaminerCalls, SinceTheLast } from '@omne-harness/goal-session'
 import type { GoalLocalOptions, Timers } from '@omne-harness/goal-local'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { NotificationSending, SourceName } from '@omne-harness/notification-contract'
@@ -110,6 +110,10 @@ export type GoalHost = Readonly<{
     asking: Readonly<{ principal: unknown; tenant: TenantId }>,
     work: WorkSnapshot,
   ): Promise<Readonly<{ kind: 'read'; value: string | null }> | Unavailable>
+
+  readonly describeReminder: DescribeReminder
+  /** What the end of the round brought into the directory of a session, and what the system ran there. */
+  sinceTheLast(ctx: Context): SinceTheLast
 
   decidedCards(
     ctx: Context,

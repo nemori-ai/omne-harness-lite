@@ -1,4 +1,5 @@
 import {
+  deliveryPlaced,
   copiesDropped,
   dispatchLoopKey,
   namingRefusal,
@@ -79,6 +80,7 @@ export function applyEvent(txn: DispatchTxn, command: EventCommand): EventResult
 
 export type DeliveryCommand = Readonly<{
   id: DispatchId
+  handed: Dispatch['state']
   delivery: Exclude<Delivery, { kind: 'pending' }>
   at: Instant
 }>
@@ -99,7 +101,9 @@ export function recordDelivery(txn: DispatchTxn, command: DeliveryCommand): Deli
     return placeOf(found.delivery) === placeOf(command.delivery)
       ? { kind: 'recalled', dispatch: found }
       : { kind: 'conflict', dispatch: found }
-  const next = Object.freeze({ ...found, delivery: command.delivery, changedAt: command.at })
+  const placed = deliveryPlaced(found, command.handed, command.delivery)
+  if (placed === null) return { kind: 'conflict', dispatch: found }
+  const next = Object.freeze({ ...placed, changedAt: command.at })
   txn.replace(next)
   return { kind: 'recorded', dispatch: next }
 }

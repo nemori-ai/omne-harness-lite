@@ -150,7 +150,7 @@ export type CommandReceipt = Readonly<{
   state: 'accepted' | 'applied' | 'unresolved'
 }>
 export type AgentEventBody =
-  | Readonly<{ kind: 'input-taken'; batch: InputBatch }>
+  | Readonly<{ kind: 'input-taken'; batch: InputBatch; before?: LoopData }>
   | Readonly<{ kind: 'message'; message: Message; source: DurableEvidence }>
   | Readonly<{ kind: 'producer'; result: ProducedResult; consumption: ConsumptionId }>
   | Readonly<{ kind: 'entry'; entry: AgentJournalEntry }>

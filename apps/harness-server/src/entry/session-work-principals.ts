@@ -51,10 +51,14 @@ function readSource(
 
 async function readBinding(
   source: SessionPrincipalBindingSource,
-  input: ForSessionInput,
+  { tenant, session, afterAllWritesSent }: ForSessionInput,
 ): Promise<BindingReading> {
   try {
-    return await source.read({ tenant: input.tenant, session: input.session })
+    return await source.read({
+      tenant,
+      session,
+      ...(afterAllWritesSent === true && { afterAllWritesSent }),
+    })
   } catch {
     return fail(
       unavailable(

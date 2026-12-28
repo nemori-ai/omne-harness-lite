@@ -24,6 +24,28 @@ function streamHeader(stream: Stream, state: StreamState, budget: number): strin
   return `${stream} facility_gaps=${state.gaps.render(Math.floor(budget / 3)) || 'none'} discarded_observed_bytes=${state.discarded}\n`
 }
 
+const SECTION = /^(?:stdout|stderr|terminal) facility_gaps=\S+ discarded_observed_bytes=\d+$/mu
+const ENDING = /^completed exit=(\{[^}\n]*\})/mu
+
+/** Of the text of a command that ended: its exit code, and what the program printed without the words around it. Null: the text does not tell. */
+export function readShellText(
+  text: string,
+): Readonly<{ exitCode: number | null; printed: string | null }> {
+  const [head = '', ...streams] = text.split(SECTION)
+  const [, exit] = ENDING.exec(head) ?? []
+  const { code } = (exit === undefined ? {} : JSON.parse(exit)) as Readonly<{ code?: unknown }>
+  return {
+    exitCode: typeof code === 'number' ? code : null,
+    printed:
+      streams.length === 0
+        ? null
+        : streams
+            .map(each => each.trim())
+            .filter(each => each !== '')
+            .join('\n'),
+  }
+}
+
 function allocateStreamBudgets(
   sections: readonly [Stream, StreamState][],
   initialBudget: number,

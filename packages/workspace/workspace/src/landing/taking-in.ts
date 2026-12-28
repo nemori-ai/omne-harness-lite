@@ -1,6 +1,9 @@
 import {
+  because,
   FILE_PAGES,
+  inWritingOrder,
   pathBelow,
+  respellingsAmong,
   type CannotWrite,
   type CheckpointId,
   type FileNotWritten,
@@ -9,16 +12,26 @@ import {
 } from '@omne-harness/workspace-contract'
 import { Hindered, kept } from '../copies/trouble.ts'
 import type { Taking } from '../copy-txn.ts'
-import { recordCopy, type LandingDeps, type WithCopy } from './dependencies.ts'
+import { recordCopy, type InCopy, type LandingDeps } from './dependencies.ts'
 import { fileWriterIn, type FileCame } from './file-writing.ts'
 import { givingBack } from './given-back.ts'
 import { asideSince } from './put-aside.ts'
-import { between, eachContent, stateOf, type FileBetween } from './trees.ts'
+import { countedWithout } from './merging-sides.ts'
+import { stayingIn } from './removals.ts'
+import { composed } from './rounds.ts'
+import { respellDirectories, respellFiles } from './respelling.ts'
+import { areAmong, between, eachContent, stateOf, type FileBetween } from './trees.ts'
 
 const TRIES = 4
+const aheadOf = (file: FileBetween) => ({
+  ...file,
+  now: stateOf(file.from),
+  into: stateOf(file.to),
+})
 
 export type Taken = Readonly<{
   base: CheckpointId
+  came: readonly FileBetween[]
   /** What did not get into it: that is counted from where it was, so it is still to come. */
   left: readonly FileNotWritten[]
 }>
@@ -26,7 +39,7 @@ export type Taken = Readonly<{
 /** Writes into the copy what the source brought, whoever writes there meanwhile, and answers what the copy is counted from then. After a stop it is asked again and goes on. */
 export async function takeIn(
   { contents }: Pick<LandingDeps, 'contents'>,
-  landing: Omit<WithCopy, 'source'>,
+  landing: InCopy,
   taking: Taking,
 ): Promise<Taken> {
   const { checkpoints, inCopy, copy, line } = landing
@@ -54,16 +67,19 @@ export async function takeIn(
       await giveBack(file, answer.overwritten)
     if (answer.kind === 'cannot') left.set(file.path, answer.why)
     else if (answer.kind === 'no-room') left.set(file.path, 'file-system')
-    else if (answer.kind === 'gone')
-      throw new Hindered('never', 'the copy is not there any more', 'copy')
+    else if (answer.kind === 'gone') throw new Hindered('never', because('copy-gone'), 'copy')
     else if (answer.kind === 'away' || answer.kind === 'unknown')
       throw new Hindered('now', `${file.path} could not be written`, 'copy')
     return answer.kind
   }
 
-  /** Whoever stopped may have put it aside, and it is not back yet. */
+  /** Whoever stopped may have put it aside, and it is not back yet. What a file had under its other name was put there by the system. */
   async function giveBackUntold(sinceMs: number): Promise<void> {
-    const files = await between(checkpoints, taking.left, taking.into)
+    const all = await between(checkpoints, taking.left, taking.into)
+    const first = new Map(
+      respellingsAmong(all.map(aheadOf)).map(({ from, to }) => [to.path, from.from]),
+    )
+    const files = all.map(file => ({ ...file, from: file.from ?? first.get(file.path) ?? null }))
     const paths = files.map(({ path }) => path)
     for (const { id, path } of await asideSince(contents, inCopy.root, paths, sinceMs))
       await giveBack(
@@ -97,14 +113,23 @@ export async function takeIn(
   for (let tries = 1; ; tries += 1) {
     const { checkpoint: now } = await recordCopy(landing, inCopy, line, taking.left)
     const target = await targetFrom(now)
-    const files = (await between(checkpoints, now, target)).filter(({ path }) => !left.has(path))
+    const isLeft = areAmong(left.keys())
+    const files = (await between(checkpoints, now, target)).filter(file => !isLeft(file))
     if (files.length === 0) break
     if (tries > TRIES) {
       files.forEach(({ path }) => left.set(path, 'changing'))
       break
     }
+    const ahead = files.map(aheadOf)
+    await respellDirectories(contents, inCopy.root, files)
+    const pairs = respellingsAmong(ahead).filter(
+      ({ from, to }) => from.from?.isLink !== true && to.to?.isLink !== true,
+    )
+    const respelled = await respellFiles({ contents, checkpoints }, inCopy.root, pairs)
+    for (const { pair, answer } of respelled) await came(pair.from, answer)
+    if (respelled.length > 0) continue
     // No write on a condition makes a link, so what is there goes on one first.
-    const written = files
+    const written = inWritingOrder(ahead)
       .filter(file => file.to?.isLink !== true || file.from?.isLink === false)
       .filter(file => file.from?.isLink !== true)
       .map(file => ({
@@ -120,9 +145,10 @@ export async function takeIn(
       if (kind === 'elsewhere') inTheWay.add(file.path)
     })
     const laid: FileBetween[] = []
+    const isLeftNow = areAmong(left.keys())
     for (const file of files) {
       const { path, from, to } = file
-      if (left.has(path)) continue
+      if (isLeftNow(file)) continue
       if (from?.isLink === true) laid.push(file)
       else if (to?.isLink === true || (from === null && inTheWay.has(path))) {
         if (await isFree(path)) laid.push(file)
@@ -132,14 +158,13 @@ export async function takeIn(
     await lay(target, laid)
   }
 
-  const files = [...left.keys()].map(path => ({
-    path,
-    kind: 'as-in' as const,
-    checkpoint: copy.origin.base,
-  }))
-  const base =
-    files.length === 0
-      ? taking.base
-      : kept(await checkpoints.compose({ into: taking.base, files, line })).checkpoint
-  return { base, left: [...left].map(([path, why]) => ({ path, why })) }
+  const stays = [...stayingIn(taking, copy.more)].filter(path => left.has(path))
+  const was = new Map(stays.map(path => [path, null]))
+  const before = await composed({ checkpoints, line }, copy.origin.base, was)
+  const counted = { base: before, people: taking.base }
+  const base = await countedWithout({ checkpoints, line }, counted, [...left.keys()])
+  const all = await between(checkpoints, taking.left, taking.into)
+  const isLeft = areAmong(left.keys())
+  const inCopyNow = all.filter(file => !isLeft(file))
+  return { base, came: inCopyNow, left: [...left].map(([path, why]) => ({ path, why })) }
 }
