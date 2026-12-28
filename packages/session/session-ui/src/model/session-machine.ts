@@ -44,6 +44,7 @@ import {
   olderRead,
   olderRestarted,
   olderUnread,
+  type Toward,
   type Older,
 } from './older-pages.ts'
 import { compareDecimal } from './plain.ts'
@@ -201,7 +202,7 @@ export type Event =
   | Readonly<{ kind: 'reconnect-due'; session: string; generation: number }>
   | Readonly<{ kind: 'back-in-touch' }>
   | Readonly<{ kind: 'history-read'; session: string; token: number; answer: HistoryAnswer }>
-  | Readonly<{ kind: 'older-wanted'; session: string }>
+  | Readonly<{ kind: 'older-wanted'; session: string; toward?: Toward }>
   | Readonly<{ kind: 'older-read'; session: string; token: number; answer: HistoryAnswer }>
   | Readonly<{ kind: 'open-session'; session: string }>
   | Readonly<{ kind: 'waiting-read'; session: string; token: number; answer: WaitingAnswer }>
@@ -236,7 +237,13 @@ export type Effect =
   | Readonly<{ kind: 'stop-observing'; generation: number }>
   | Readonly<{ kind: 'reconnect-later'; session: string; generation: number; delayMs: number }>
   | Readonly<{ kind: 'read-history'; session: string; token: number; request: HistoryRequest }>
-  | Readonly<{ kind: 'read-older'; session: string; token: number; request: HistoryRequest }>
+  | Readonly<{
+      kind: 'read-older'
+      session: string
+      token: number
+      request: HistoryRequest
+      toward?: Toward
+    }>
   | WaitingEffect
 
 export type Step = Readonly<{ state: State; effects: readonly Effect[] }>
@@ -310,7 +317,7 @@ const HANDLERS: Handlers = {
   'reconnect-due': (state, event) => onReconnectDue(state, event),
   'back-in-touch': state => onBackInTouch(state),
   'history-read': (state, event) => afterHistory(state, event, onHistoryRead(state, event)),
-  'older-wanted': (state, event) => onOlderWanted(state, event.session),
+  'older-wanted': (state, event) => onOlderWanted(state, event.session, event.toward),
   'older-read': (state, event) => onOlderRead(state, event),
   'open-session': (state, event) => onOpenSession(state, event.session),
   'waiting-read': (state, event) =>
@@ -776,7 +783,7 @@ function historyPage(state: Open, token: number, page: HistoryPage): Step {
   }
 }
 
-function onOlderWanted(state: State, session: string): Step {
+function onOlderWanted(state: State, session: string, toward: Toward = null): Step {
   if (state.kind !== 'open' || state.session !== session || state.openedThrough === null)
     return same(state)
   const asked = askOlder(state.older)
@@ -784,7 +791,15 @@ function onOlderWanted(state: State, session: string): Step {
   const token = asked.older.issued
   return {
     state: { ...state, older: asked.older },
-    effects: [{ kind: 'read-older', session, token, request: asked.request }],
+    effects: [
+      {
+        kind: 'read-older',
+        session,
+        token,
+        request: asked.request,
+        ...(toward === null ? {} : { toward }),
+      },
+    ],
   }
 }
 

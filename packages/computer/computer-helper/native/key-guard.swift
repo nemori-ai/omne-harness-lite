@@ -6,6 +6,8 @@ import AppKit
 final class KeyGuard: @unchecked Sendable {
   private let lock = NSLock()
   private var taps: [pid_t: CFMachPort] = [:]
+  /// Those whose windows the person has before them: it stands there only while something is dragged.
+  private var brief: Set<pid_t> = []
   private var loop: CFRunLoop?
   private let ready = DispatchSemaphore(value: 0)
   /// Kept until the person is in front again, where an input method is to hear them: it hears none that an application gets
@@ -43,7 +45,18 @@ final class KeyGuard: @unchecked Sendable {
     lock.withLock { taps[pid] = tap }
     CFRunLoopAddSource(loop, CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
   }
-  var stood: Set<pid_t> { lock.withLock { Set(taps.keys) } }
+  var stood: Set<pid_t> { lock.withLock { Set(taps.keys).subtracting(brief) } }
+  var stoodBriefly: Set<pid_t> { lock.withLock { brief } }
+  /// Nil where it cannot stand there.
+  func whileStanding<T>(at pid: pid_t, _ work: () throws -> T) rethrows -> T? {
+    if lock.withLock({ taps[pid] != nil }) { return try work() }
+    _ = lock.withLock { brief.insert(pid) }
+    defer { _ = lock.withLock { brief.remove(pid) } }
+    stands(at: pid)
+    guard lock.withLock({ taps[pid] != nil }) else { return nil }
+    defer { leaves(pid) }
+    return try work()
+  }
   func leaves(_ pid: pid_t) {
     if let tap = lock.withLock({ taps.removeValue(forKey: pid) }) { CFMachPortInvalidate(tap) }
   }

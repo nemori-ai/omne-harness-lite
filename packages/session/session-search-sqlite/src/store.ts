@@ -1,8 +1,10 @@
+import type { StoreClosestRequest } from './closest.ts'
 import { bootOf } from './files.ts'
 import { createHandles } from './handles.ts'
 import { LAYOUT } from './numbers.ts'
 import {
   candidatesOf,
+  closestOf,
   coversOf,
   stateOf,
   type CandidateFaults,
@@ -39,6 +41,8 @@ export function createStore(options: StoreOptions) {
     state: (tenant: string) => stateOf(context, tenant),
     candidates: (request: StoreCandidateRequest, faults?: CandidateFaults) =>
       candidatesOf(context, request, faults),
+    closest: (request: StoreClosestRequest, faults?: CandidateFaults) =>
+      closestOf(context, request, faults),
     covers: (tenant: string, generation: number) => coversOf(context, tenant, generation),
     append: (request: StoreAppendRequest, faults?: AppendFaults) =>
       appendTo(context, request, faults),
@@ -50,5 +54,6 @@ export function createStore(options: StoreOptions) {
 }
 
 export type Store = ReturnType<typeof createStore>
+export type { StoreClosest } from './closest.ts'
 export type { StoreCandidateRequest, StoreCandidates, StoreFailure, StoreState } from './reading.ts'
 export type { StoreAppendRequest } from './writing.ts'

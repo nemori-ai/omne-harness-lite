@@ -178,7 +178,7 @@ exports[`limitOf > says who keeps the agent from it: 'not-on-screen' 1`] = `
 exports[`limitOf > says who keeps the agent from it: 'not-running-and-not-started' 1`] = `
 {
   "by": "product",
-  "changeable": false,
+  "changeable": true,
 }
 `;
 

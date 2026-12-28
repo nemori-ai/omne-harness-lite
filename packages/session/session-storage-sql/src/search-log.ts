@@ -129,9 +129,10 @@ export function createSessionSearchLog(options: SessionSearchLogOptions): Histor
           SessionRevision,
           boolean,
           readonly string[] | null,
+          string | null,
         ][]
-        for (const [session, tail, archived, workspaces] of rows)
-          sessions.push({ session, tail, archived, workspaces })
+        for (const [session, tail, archived, workspaces, title] of rows)
+          sessions.push({ session, title, tail, archived, workspaces })
         if (out['more'] !== true) return succeed(sessions)
         after = rows.at(-1)?.[0] ?? null
       }

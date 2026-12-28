@@ -58,7 +58,7 @@ private struct Running {
   init(_ channel: Channel, _ pictures: Channel, _ stops: Stops, _ box: LockBox, _ seat: SeatWatch, _ downs: DownBox, _ stage: Stage) {
     (self.channel, self.pictures, self.stops, self.seat, self.downs, self.stage) = (channel, pictures, stops, seat, downs, stage)
     menu = StopMenu(stops, box) { channel.send($0) }
-    windows = WindowBook(lanes) { [apps] in apps.facts(of: $0)?.opensWebAddresses ?? false }
+    windows = WindowBook(lanes, opensWebAddresses: { [apps] in apps.facts(of: $0)?.opensWebAddresses ?? false }, children: stage.children)
     // Read once ahead of being asked: the first reading waits for the disk, the later ones do not.
     Task.detached { [apps] in _ = apps.all() }
   }
@@ -264,6 +264,7 @@ private struct Running {
         seat.begins(batch, number, on: window.run.pid)
         defer { seat.ends(on: window.run.pid) }
         var hand = Hand(window, batch: batch, stops: stops, seat: seat, downs: downs, over: over, pointers: pointers, staysAwake: stage.has(window.run))
+        hand.guarding = stage.guarding
         let before = marks ? hand.landed(told.told[0]) : nil
         func at() -> [String: Any] {
           guard marks, let place = hand.landed(told.told[0]) ?? before else { return [:] }
@@ -328,6 +329,7 @@ let helper = MainActor.assumeIsolated { Helper(channel, pictures, stops, box, se
     stops.endsAll(until: end)
     seat.rests(until: end)
     stage.endsAll()
+    stage.screen.leaves()
   }
 }
 channel.listen(

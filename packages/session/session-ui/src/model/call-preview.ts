@@ -23,6 +23,15 @@ function cut(text: string): string {
 
 const isSaid = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 
+/** The name of a session or the like: to a person it says nothing, so its beginning stands for it, and only for want of words. */
+const IDENTIFIER = /^[0-9a-f]{32,}$/u
+
+function firstWords(given: object): string {
+  const said = Object.values(given).filter(isSaid)
+  const words = said.find(text => !IDENTIFIER.test(text))
+  return words ?? (said[0] === undefined ? '' : `${said[0].slice(0, 8)}…`)
+}
+
 /** From the arguments of a call as they stand. */
 export function callPreview(args: Plain): CallPreview {
   const { command, intent: _, params, ...rest } = isRecord(args) ? args : {}
@@ -34,7 +43,7 @@ export function callPreview(args: Plain): CallPreview {
     const end = [...(/[^\\/]*[\\/]?$/u.exec(whole)?.[0] ?? '')].slice(-NAME_KEPT).join('')
     return { lead: act, place: whole.slice(0, whole.length - end.length), name: end, whole }
   }
-  const words = cut(firstLine(Object.values(given).find(isSaid) ?? ''))
+  const words = cut(firstLine(firstWords(given)))
   const lead = [act, words].filter(part => part !== '').join(' ')
   return { lead, place: '', name: '', whole: null }
 }

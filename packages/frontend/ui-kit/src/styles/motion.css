@@ -175,6 +175,7 @@
 }
 
 [data-expand-content] {
+  position: relative;
   overflow: clip;
   overflow-clip-margin: var(--omne-ring-room);
 }

@@ -9,7 +9,7 @@ import {
   seen,
   type ScriptedApp,
 } from '../src/testing.ts'
-import { cellOf, isOff } from '../src/seat.ts'
+import { byOf, cellOf, isOff } from '../src/seat.ts'
 import { wayOf, type Way } from '../src/ways.ts'
 
 type Done = Parameters<typeof wayOf>[0]
@@ -174,7 +174,11 @@ async function opened(account?: ReturnType<typeof scriptedActing>['account']) {
       {
         id: '7',
         title: 'Plan',
-        elements: [seen('a', 'pop up button', 'Size', 'A4'), seen('b', 'button', 'Go')],
+        elements: [
+          seen('a', 'pop up button', 'Size', 'A4'),
+          seen('b', 'button', 'Go'),
+          seen('c', 'button', 'Stay'),
+        ],
       },
     ],
   }
@@ -330,18 +334,58 @@ describe('a way that touched what the person has', () => {
     expect(await act(pick(window))).toMatchObject({ steps: [{ end: 'done' }], stopped: 'seat' })
   })
 
-  it('ends the batch and stays, where what the person copied was written over: that says nothing of how it was pressed', async () => {
-    const { hands, account, window, act } = await opened()
+  it.each(['clipboard', 'opened'])(
+    'turns off that one control and not the way, where it is the control that did it: %s',
+    async what => {
+      const { hands, account, window, act } = await opened()
+      hands.next = () => {
+        hands.touch(what)
+        return { kind: 'sent', kept: true }
+      }
+      expect(await act(go(window), pick(window))).toMatchObject({
+        steps: [{ end: 'done' }, { end: 'not-done' }],
+        stopped: 'seat',
+      })
+      hands.next = () => ({ kind: 'sent', kept: true })
+      expect((await act(go(window))).steps).toMatchObject([
+        { end: 'refused', why: 'touches-person' },
+      ])
+      expect((await act({ ...click(), on: `${window}:c` })).steps).toMatchObject([{ end: 'done' }])
+      await settled()
+      expect(Object.values(account.ways)).toEqual([what])
+      expect(Object.keys(account.ways)[0]).toMatch(/^\["native click · button · /u)
+    },
+  )
+
+  it('is known by the words of its control, its command or its keys, and by none where there are none', () => {
+    const by = (step: Done, ...spots: HandSpot[]) =>
+      byOf(wayOf(step, spots, ELEMENTS) as Way, ELEMENTS)
+    const menu = (path: string[], on: string | null = null): Done => ({ do: 'menu', path, on })
+    expect(by(click(), on('cell'))).toEqual({
+      cell: 'native click',
+      control: 'native click · static text · a.txt',
+    })
+    expect(by(menu(['File', 'Save'])).control).toMatch(/ menu · File · Save$/u)
+    expect(by(menu(['New'], 'x'), on('cell')).control).toBe(
+      'native menu-of · static text · a.txt · New',
+    )
+    expect(by({ do: 'press', key: 's', held: ['cmd'] }).control).toMatch(/ key · cmd · s$/u)
+    expect(by(click(), on('row'))).toEqual({ cell: 'native click' })
+    expect(by(click(), POINT)).toEqual({ cell: 'picture click' })
+    const long = [seen('long', 'button', 'x'.repeat(500))]
+    const { control } = byOf(wayOf(click(), [on('long')], long) as Way, long)
+    expect(control!.length).toBeLessThan(150)
+  })
+
+  it('goes on where nothing names the control that did it', async () => {
+    const { desktop, hands, account, window, act } = await opened()
+    await desktop.shot('mine', 's', { allowed: NOTES, window, scope: null, longSide: 1000 })
+    const there: ActStep = { ...click(), on: [10, 10] }
     hands.next = () => {
-      hands.touch('clipboard')
+      hands.touch('opened')
       return { kind: 'sent', kept: true }
     }
-    expect(await act(pick(window), go(window))).toMatchObject({
-      steps: [{ end: 'done' }, { end: 'not-done' }],
-      stopped: 'seat',
-    })
-    hands.next = () => ({ kind: 'sent', kept: true })
-    expect((await act(pick(window))).steps).toMatchObject([{ end: 'done' }])
+    expect(await act(there)).toMatchObject({ stopped: 'seat' })
     await settled()
     expect(account.ways).toEqual({})
   })
@@ -359,6 +403,10 @@ describe('a way that touched what the person has', () => {
     expect(isOff([row('b'), row('b', '2')], app, cell)).toBe(false)
     // Twice in others: it is the way and not the application.
     expect(isOff([row('b'), row('c')], app, cell)).toBe(true)
+    const control = 'native pick · button · Go'
+    const ofIt = (key: string) => JSON.stringify([control, 'paper', key, '1'])
+    expect(isOff([ofIt('a')], app, control)).toBe(true)
+    expect(isOff([ofIt('b'), ofIt('c')], app, control)).toBe(false)
   })
 
   it('is told apart by the surface it was on', () => {

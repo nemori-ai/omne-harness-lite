@@ -20,7 +20,7 @@ export default handler('session.search-sessions', (raw, port) => {
     throw new Error('invalid input')
   const rows = rowsOf(
     port,
-    `SELECT session, seq AS tail, lifecycle, attached FROM sl_session_list
+    `SELECT session, seq AS tail, lifecycle, title, attached FROM sl_session_list
       WHERE tenant = ? AND session > ? ORDER BY session LIMIT ?`,
     [input.tenant, input.after ?? '', BigInt(input.limit + 1)],
   )
@@ -32,6 +32,7 @@ export default handler('session.search-sessions', (raw, port) => {
         String(row['tail']),
         row['lifecycle'] === 'archived',
         listedOf(row)?.map(item => item.workspace) ?? null,
+        row['title'] === null ? null : text(row['title']),
       ]),
     more: rows.length > input.limit,
   }
