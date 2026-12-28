@@ -7,7 +7,6 @@ import {
   type LoopCompaction,
   type LoopData,
   type LoopIssueTarget,
-  type LoopNamedCall,
   type LoopRecordRead,
   type LoopRecordView,
   type Preparation,
@@ -16,7 +15,7 @@ import {
 } from '@omne-harness/agent-contract'
 import type { FixedModelRequest, ModelCallId, ModelFault } from '@omne-harness/model-contract'
 import { overGrowing } from '@omne-harness/canonical-json/record'
-import { succeed, type Outcome } from '@omne-harness/operation-result'
+import type { Outcome } from '@omne-harness/operation-result'
 import { contactMainCall } from '../contact.ts'
 import { agentEvidence, invocationParts, stepOf } from '../identities.ts'
 import { noReplyReason } from '../model-result.ts'
@@ -343,7 +342,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       throw new TypeError(`call ${owed.call} was issued without its model effect`)
     const named = namedCallAt(view, owed.call)
     if (named?.command === 'live')
-      return this.fedLive(read, named, owed.call, effect.pending.reference, entry)
+      return this.fedLive(read, owed.call, effect.pending.reference, entry)
     if (named !== null) return this.fedNamed(read, owed.call, entry)
     return this.feed(read, owed.call, effect.pending, entry, stance)
   }
@@ -352,9 +351,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     const effect = read.effects.find(item => item.action === owed.action)
     const named = namedCallAt(view, owed.call)
     if (named?.command !== 'live' || effect?.pending.kind !== 'model') return 'idle'
-    const limits = await this.liveLimits(named)
-    if ('failure' in limits) return this.host.unless(limits.failure)
-    return this.opened(read, owed.call, { ok: true, call: effect.pending.reference, ...limits.ok })
+    return this.opened(read, owed.call, { ok: true, call: effect.pending.reference })
   }
 
   private opened(
@@ -383,25 +380,8 @@ export class ModelSteps<P, B extends ContentBlock> {
     return null
   }
 
-  private async liveLimits(
-    named: LoopNamedCall,
-  ): Promise<Outcome<Readonly<Record<string, LoopData>>, Failure>> {
-    const ports = this.host.deps.namedCalls
-    const model = named.fields['model']
-    if (ports === undefined) return succeed({})
-    const live = await ports.live({
-      ...this.host.access,
-      model: typeof model === 'string' ? model : null,
-    })
-    if ('failure' in live) return live
-    return succeed(
-      live.ok.kind === 'live' ? { limits: { command: Number(live.ok.limits.commandTokens) } } : {},
-    )
-  }
-
   private async fedLive(
     read: LoopRecordRead,
-    named: LoopNamedCall,
     call: number,
     reference: string,
     entry: ReceivedEntry,
@@ -409,8 +389,6 @@ export class ModelSteps<P, B extends ContentBlock> {
     const result = await modelResultOf(this.host.deps, this.host.at(), call, entry)
     if ('failure' in result) return this.host.unless(result.failure)
     const { termination } = result.ok.settlement
-    const limits = termination.kind === 'failed' ? succeed({}) : await this.liveLimits(named)
-    if ('failure' in limits) return this.host.unless(limits.failure)
     return this.opened(
       read,
       call,
@@ -420,7 +398,7 @@ export class ModelSteps<P, B extends ContentBlock> {
             failed: true,
             text: `the live call failed: ${JSON.stringify(termination.fault)}`,
           }
-        : { ok: true, call: reference, ...limits.ok },
+        : { ok: true, call: reference },
       true,
     )
   }

@@ -87,11 +87,10 @@ identity.account.rail | 窄条里的账号钮 | 侧栏收成窄条时的账号 |
 identity.login | 登录的卡 | 登录门里的那张卡 | shell.gate | tokens style | 没登录时 | identity-ui
 identity.login.form | 登录的表单 | 填登录名与密码 | identity.login | tokens style | 没登录时 | identity-ui
 identity.login.submit | 登录按钮 | 提交登录或注册 | identity.login.form | tokens style | 没登录时 | identity-ui
-live.call.busy | 等这一轮结束 | 别的一轮在跑时：停下这一轮并通话，或取消 | session.call-bar | tokens style | 按通话时别的一轮在跑 | live-ui
 live.call.entry | 通话 | 输入框那一行里的通话入口；有输入来源时旁边选这一通开哪几项 | session.composer | tokens style | 这个会话空闲、没有在通话时 | live-ui
 live.call.mic | 麦克风开着 | 通话中麦克风开着的记号：量得到声音时是三个墨点，量不到时是麦克风；静音时不出现 | live.call.status | tokens style | 通话中 | live-ui
 live.call.sources | 输入来源 | 这通通话的输入来源，各一个开关 | session.call-bar | tokens style | 通话中且有输入来源时 | live-ui
-live.call.status | 通话的状态 | 接通中、这一轮结束后接通、在听、在说、已静音或通话中，带音量记号与时长 | session.call-bar | tokens style | 通话从按下到挂断 | live-ui
+live.call.status | 通话的状态 | 接通中、在听、在说、已静音或通话中，带音量记号与时长 | session.call-bar | tokens style | 通话从按下到挂断 | live-ui
 live.call.time | 通话时长 | 这通通话已经多久 | live.call.status | tokens style | 通话中 | live-ui
 mcp.create | 新建接入点 | 一次填完名字、地址与认证的表 | assets.panel | tokens style | 在 MCP 页签点了「新建」时 | mcp-ui
 mcp.endpoint | 接入点 | 一个 MCP 接入点 | mcp.page | tokens style | 有接入点时 | mcp-ui

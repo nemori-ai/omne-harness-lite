@@ -28,6 +28,12 @@
     "packages/calendar/calendar-ui/src/view/calendar-page.tsx | 查": {
       "commit": 1
     },
+    "packages/computer/computer-ui/src/view/window-card.tsx | 去看这扇窗": {
+      "choice": 1
+    },
+    "packages/computer/computer-ui/src/view/window-strip.tsx | {nameOf(view)} {agent}": {
+      "name": 1
+    },
     "packages/drb/drb-ui/src/view/hand-to-session.tsx | 交给它": {
       "commit": 1
     },
@@ -108,12 +114,6 @@
     },
     "packages/identity/identity-ui/src/view/login-card.tsx | {PENDING[form.mode]}/{TITLE[form.mode]}": {
       "commit": 1
-    },
-    "packages/live/live-ui/src/view/call-cells.tsx | 停下这一轮并通话": {
-      "choice": 1
-    },
-    "packages/live/live-ui/src/view/call-cells.tsx | 取消": {
-      "choice": 1
     },
     "packages/live/live-ui/src/view/call-cells.tsx | 输入来源/{chosen.map(source => source.label).join('、')}": {
       "value": 1
@@ -270,15 +270,6 @@
     },
     "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 登记目录": {
       "primary": 1
-    },
-    "packages/computer/computer-ui/src/view/window-card.tsx | 去看这扇窗": {
-      "choice": 1
-    },
-    "packages/computer/computer-ui/src/view/window-strip.tsx | {nameOf(view)} {agent}": {
-      "name": 1
-    },
-    "packages/plugin/plugin-ui/src/view/plugin-page.tsx | {name}": {
-      "name": 1
     }
   }
 }

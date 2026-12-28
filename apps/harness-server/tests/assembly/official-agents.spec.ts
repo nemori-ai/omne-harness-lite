@@ -7,6 +7,7 @@ import {
   definitionLoopStanding,
   loopFit,
   loopGraphNeeds,
+  withLoopFacts,
 } from '@omne-harness/agent-contract'
 import { officialAnthropicProfiles } from '@omne-harness/pi-ai-anthropic'
 import { assembleSystemPrompt } from '@omne-harness/request-context-contract'
@@ -57,7 +58,10 @@ describe.each(MASTERS)('the official agent %s', name => {
 
   it('fits every loop the release brings, a call among them, and one that calls any official tool', async () => {
     const { side } = await agentOf(name)
-    const standing = definitionLoopStanding({ ...side.definition, references: side.references })
+    const written = definitionLoopStanding({ ...side.definition, references: side.references })
+    const any = { kind: 'any' } as const
+    const given = { found: releasedToolNames, definitions: any, modelKinds: any, workflows: any }
+    const standing = withLoopFacts(written, given)
     for (const { name: loop, definition } of OFFICIAL_LOOPS) {
       const needs = loopGraphNeeds(definition.graph, LOOP_DEFINITION_CATALOG)
       expect(loopFit(loop, needs, standing), loop).toEqual({ fits: true })

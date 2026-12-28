@@ -6,7 +6,8 @@ export type SendRefusal = 'archived' | 'frozen' | 'denied' | 'invalid'
 
 export type Delivery =
   | Readonly<{ kind: 'arrived' }>
-  | Readonly<{ kind: 'later'; diagnostic: string }>
+  /** `full`: as much waits there already as may; what makes the session take it in helps, another try alone may not. */
+  | Readonly<{ kind: 'later'; diagnostic: string; full?: true }>
   /** Whether it is there is not known; the same request asked again tells. */
   | Readonly<{ kind: 'unknown' }>
   | Readonly<{ kind: 'refused'; reason: SendRefusal; detail: string }>
@@ -41,7 +42,7 @@ export function deliveryOf(answer: Outcome<unknown, SessionFailure>): Delivery {
     case 'limited':
       return failure.resource === 'input-bytes'
         ? refused('invalid', `more than ${failure.limit} bytes`)
-        : { kind: 'later', diagnostic: `${failure.resource} is full` }
+        : { kind: 'later', diagnostic: `${failure.resource} is full`, full: true }
     case 'unsupported':
     case 'no-input':
     case 'nothing-pending':

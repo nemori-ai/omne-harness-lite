@@ -27,6 +27,7 @@ export const TESTING_SOURCES = Object.freeze({
   person: named('test.person'),
   system: named('test.system'),
   quiet: named('test.quiet'),
+  riding: named('test.riding'),
   outcome: named('test.background-outcome'),
   stop: named('test.background-stop'),
   compaction: named('test.compaction-request'),
@@ -47,6 +48,13 @@ export const TESTING_DECLARATIONS: readonly InputSourceDeclaration[] = Object.fr
   },
   { name: TESTING_SOURCES.system, label: 'Test system', accepts: SYSTEM, wake: 'always' },
   { name: TESTING_SOURCES.quiet, label: 'Test quiet system', accepts: SYSTEM, wake: 'never' },
+  {
+    name: TESTING_SOURCES.riding,
+    label: 'Test chat',
+    accepts: SYSTEM,
+    wake: 'never',
+    rides: true,
+  },
   {
     name: TESTING_SOURCES.outcome,
     label: 'Background outcome',

@@ -176,6 +176,7 @@
 - `LiveFrameFact` · 包 `@omne-harness/session-contract`
 - `LoopSelectionBlock` · 包 `@omne-harness/session-contract`
 - `MAX_INPUT_SAID_BYTES` · 包 `@omne-harness/session-contract`
+- `MAX_RIDING_INPUTS` · 包 `@omne-harness/session-contract`
 - `MAX_SESSION_DEPTH` · 包 `@omne-harness/session-contract`
 - `MENTION_LIMITS` · 包 `@omne-harness/session-contract`
 - `Mention` · 包 `@omne-harness/session-contract`

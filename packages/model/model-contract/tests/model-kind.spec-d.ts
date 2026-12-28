@@ -10,6 +10,7 @@ import {
   type ProfileCommon,
   type ProfileIdentity,
   type DecisionsModelRequest,
+  type LiveCounting,
   type LiveLimits,
   type LiveModelRequest,
   type LiveProfile,
@@ -106,6 +107,7 @@ describe('the kinds of model', () => {
     >()
     expectTypeOf<ModelProfileDefinition<'live'>>().toEqualTypeOf<ProfileCommon & LiveProfile>()
     expectTypeOf<LiveProfile['limits']>().toEqualTypeOf<LiveLimits>()
+    expectTypeOf<LiveProfile['counting']>().toEqualTypeOf<LiveCounting>()
     expectTypeOf<keyof LiveLimits>().toEqualTypeOf<
       'instructionsTokens' | 'historyMessages' | 'historyTokens' | 'commandTokens'
     >()

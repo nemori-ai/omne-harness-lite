@@ -77,6 +77,7 @@ type Item = {
 
 type Call = {
   readonly ref: LegRef
+  front: string
   readonly login: LoginRef
   readonly chosen: ReadonlySet<string> | null
   readonly switched: Map<string, boolean>
@@ -143,6 +144,7 @@ export class IntakeRunner implements LiveIntake, LegWatch {
   offered(leg: LegRef, login: LoginRef, sources: readonly string[] | undefined): void {
     this.#calls.set(leg.leg, {
       ref: leg,
+      front: leg.leg,
       login,
       chosen: sources === undefined ? null : new Set(sources),
       switched: new Map(),
@@ -155,6 +157,7 @@ export class IntakeRunner implements LiveIntake, LegWatch {
   changed(leg: Leg): void {
     const call = this.#calls.get(leg.ref.leg)
     if (call === undefined || call.phase === 'ended') return
+    call.front = leg.front
     if (leg.phase.state === 'ended') this.#end(call)
     else if (leg.phase.state === 'connected' && call.phase === 'waiting') void this.#open(call)
   }
@@ -392,7 +395,9 @@ export class IntakeRunner implements LiveIntake, LegWatch {
         ...(quiet === undefined ? {} : { quiet }),
       },
     }
-    return this.#options.session.entry(given).catch(() => 'unknown' as const)
+    return this.#options.session
+      .entry({ ...given, front: call.front })
+      .catch(() => 'unknown' as const)
   }
 
   async give(input: IntakeGive): Promise<IntakeGiven> {

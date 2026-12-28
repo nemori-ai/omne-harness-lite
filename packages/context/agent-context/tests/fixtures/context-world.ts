@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { NOTHING_TOLD } from '../../src/opening.ts'
 import { digest } from '../../src/records.ts'
 import type {
   CompactionInput,
@@ -167,7 +168,17 @@ export type WorldOptions = Readonly<{
   models?: NonNullable<AgentRequestsOptions<string>['models']>
   /** From where on a request is compacted before it is written anew; without it none is for that. */
   rewrite?: RewriteLines
+  opening?: AgentRequestsOptions<string>['opening']
 }>
+
+export const PER_MESSAGE = 4
+/** The live model of these tests counts a character as a token, and is told nothing of what does not fit. */
+export const COUNTED: AgentRequestsOptions<string>['opening'] = {
+  measure: () => async texts => ({
+    ok: { tokens: texts.map(text => text.length), perMessage: PER_MESSAGE },
+  }),
+  handover: () => NOTHING_TOLD,
+}
 
 export type World = Awaited<ReturnType<typeof createWorld>>
 
@@ -318,7 +329,7 @@ export async function createWorld(options: WorldOptions = {}) {
       counts.resume++
       return real.resume(call)
     },
-    open: (call, request) => real.open(call, request),
+    open: call => real.open(call),
   })
   let registerAnswer: RegistrationResult | null = null
   const requestContext: Pick<ContextSourceRegistry<string>, 'register' | 'assembly'> = {
@@ -405,6 +416,7 @@ export async function createWorld(options: WorldOptions = {}) {
     ...(options.definitions === undefined ? {} : { definitions: options.definitions }),
     ...(options.measure === undefined ? {} : { measure: options.measure }),
     ...(options.models === undefined ? {} : { models: options.models }),
+    opening: options.opening ?? COUNTED,
   })
 
   const selection: SelectedModel = {

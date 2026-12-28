@@ -1,6 +1,8 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { officialLoop } from '@omne-harness/agent'
+import { LIVE_LOOP, officialLoop } from '@omne-harness/agent'
+import { callOf } from '@omne-harness/live-adapters'
 import {
+  LIVE_LOOP_NAME,
   LOOP_DEFINITION_CATALOG,
   definitionLoopStanding,
   loopFit,
@@ -16,19 +18,26 @@ import {
 } from '@omne-harness/agent-contract'
 import { agentAdoptionsKey } from '@omne-harness/agent-cordis-contract/cordis'
 import type { LoopSelections, LoopTargetCheck, LoopTargets } from '@omne-harness/session-access'
-import { loopSelection, loopSelectionText } from '@omne-harness/session-contract'
+import {
+  loopSelection,
+  loopSelectionText,
+  type SessionLoopSelection,
+  type WorkSnapshot,
+} from '@omne-harness/session-contract'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { LOOP_CATEGORY, type LoopLayers, oneLoop } from '../agent-loops/catalog.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { loopFactsFor } from '../agent-adoptions/loop-facts.ts'
 
 const UNAVAILABLE = Object.freeze({ kind: 'unavailable' as const })
+const NO_LOOP: SessionLoopSelection = Object.freeze({ kind: 'none' })
 
 type Held = Pick<ResolvedLoop, 'version' | 'definition'>
 type Found = Held | Exclude<LoopTargetCheck, { kind: 'selectable' }>
 
 /** An official loop, or the loop definition the tenant holds, enabled, in its own layers; a workspace's are not. */
 async function heldLoop(layers: LoopLayers | undefined, name: string): Promise<Found> {
+  if (name === LIVE_LOOP_NAME) return { kind: 'refused', reason: 'unknown-name', detail: null }
   const official = officialLoop(name)
   if (official !== undefined) return official
   if (layers === undefined) return UNAVAILABLE
@@ -48,7 +57,15 @@ export async function loopTarget(
 ): Promise<LoopTargetCheck> {
   if (standing === undefined) return UNAVAILABLE
   const held = await heldLoop(layers, name)
-  if ('kind' in held) return held
+  return 'kind' in held ? held : fittingLoop(name, held, standing, facts)
+}
+
+async function fittingLoop(
+  name: string,
+  held: Held,
+  standing: LoopStanding,
+  facts: (asks: LoopAsks) => Promise<LoopFacts | undefined>,
+): Promise<LoopTargetCheck> {
   const needs = loopGraphNeeds(held.definition.graph, LOOP_DEFINITION_CATALOG)
   const given = await facts(needs)
   if (given === undefined) return UNAVAILABLE
@@ -76,6 +93,34 @@ export function loopStandingOf(ctx: Context) {
   }
 }
 
+type Asked = Parameters<LoopTargets['check']>[0]
+
+export function callLoopCheck(ctx: Context) {
+  const standingOf = loopStandingOf(ctx)
+  const factsFor = loopFactsFor(ctx)
+  return async ({
+    principal,
+    tenant,
+    definition,
+  }: Omit<Asked, 'name'>): Promise<LoopTargetCheck> => {
+    const standing = await standingOf({ principal, tenant, adoption: definition })
+    return standing === undefined
+      ? UNAVAILABLE
+      : fittingLoop(LIVE_LOOP_NAME, LIVE_LOOP, standing, factsFor({ principal, tenant }))
+  }
+}
+
+type Chooser = Pick<WorkSnapshot, 'creation'>
+
+/** The loop a session has chosen. The loop of calls is no choice: only the front of a call runs it, so any other session that has it chose none. */
+export const notOfCalls = (chosen: SessionLoopSelection, { creation }: Chooser) =>
+  chosen.kind === 'named' && chosen.name === LIVE_LOOP_NAME && callOf(creation) === null
+    ? NO_LOOP
+    : chosen
+
+export const chosenLoop = (work: Parameters<typeof loopSelection>[0] & Chooser) =>
+  notOfCalls(loopSelection(work), work)
+
 export function loopTargets(ctx: Context): LoopTargets {
   const layersOf = askerLayersOf(ctx, LOOP_CATEGORY)
   const standingOf = loopStandingOf(ctx)
@@ -101,7 +146,7 @@ export function loopSelections(ctx: Context): LoopSelections {
       if (work === undefined) return UNAVAILABLE
       if ('failure' in work) return { kind: 'refused', failure: work.failure }
       const { definition, revision } = work.ok
-      const chosen = loopSelection(work.ok)
+      const chosen = chosenLoop(work.ok)
       return {
         kind: 'read',
         loop: loopSelectionText(chosen),

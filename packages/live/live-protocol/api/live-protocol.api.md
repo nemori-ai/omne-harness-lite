@@ -76,6 +76,21 @@ declare const reason: {
                                             ];
                                         };
                                     };
+                                    readonly why: {
+                                        readonly rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "content",
+                                                "credential",
+                                                "quota",
+                                                "throttled",
+                                                "model",
+                                                "upstream"
+                                            ];
+                                        };
+                                        readonly optional: true;
+                                        readonly since: 3;
+                                    };
                                 };
                             },
                             {
@@ -99,6 +114,16 @@ declare const reason: {
                                                 "denied"
                                             ];
                                         };
+                                    };
+                                    readonly why: {
+                                        readonly rule: {
+                                            readonly kind: 'literal';
+                                            readonly values: readonly [
+                                                "stopped-before-call"
+                                            ];
+                                        };
+                                        readonly optional: true;
+                                        readonly since: 3;
                                     };
                                 };
                             }
@@ -239,6 +264,21 @@ declare const view: {
                                                                 ];
                                                             };
                                                         };
+                                                        readonly why: {
+                                                            readonly rule: {
+                                                                readonly kind: 'literal';
+                                                                readonly values: readonly [
+                                                                    "content",
+                                                                    "credential",
+                                                                    "quota",
+                                                                    "throttled",
+                                                                    "model",
+                                                                    "upstream"
+                                                                ];
+                                                            };
+                                                            readonly optional: true;
+                                                            readonly since: 3;
+                                                        };
                                                     };
                                                 },
                                                 {
@@ -262,6 +302,16 @@ declare const view: {
                                                                     "denied"
                                                                 ];
                                                             };
+                                                        };
+                                                        readonly why: {
+                                                            readonly rule: {
+                                                                readonly kind: 'literal';
+                                                                readonly values: readonly [
+                                                                    "stopped-before-call"
+                                                                ];
+                                                            };
+                                                            readonly optional: true;
+                                                            readonly since: 3;
                                                         };
                                                     };
                                                 }
@@ -376,9 +426,11 @@ export declare const liveProtocol: {
                         readonly cause: {
                             readonly by: "upstream";
                             readonly cause: "refused" | "unknown" | "unreachable";
+                            readonly why?: "content" | "credential" | "model" | "quota" | "throttled" | "upstream";
                         } | {
                             readonly by: "session";
                             readonly reason: "agent-unsupported" | "denied" | "no-model" | "session-unusable";
+                            readonly why?: "stopped-before-call";
                         };
                         readonly kind: "not-opened";
                     } | {
@@ -423,9 +475,11 @@ export declare const liveProtocol: {
                         readonly cause: {
                             readonly by: "upstream";
                             readonly cause: "refused" | "unknown" | "unreachable";
+                            readonly why?: "content" | "credential" | "model" | "quota" | "throttled" | "upstream";
                         } | {
                             readonly by: "session";
                             readonly reason: "agent-unsupported" | "denied" | "no-model" | "session-unusable";
+                            readonly why?: "stopped-before-call";
                         };
                         readonly kind: "not-opened";
                     } | {
@@ -465,9 +519,11 @@ export declare const liveProtocol: {
                         readonly cause: {
                             readonly by: "upstream";
                             readonly cause: "refused" | "unknown" | "unreachable";
+                            readonly why?: "content" | "credential" | "model" | "quota" | "throttled" | "upstream";
                         } | {
                             readonly by: "session";
                             readonly reason: "agent-unsupported" | "denied" | "no-model" | "session-unusable";
+                            readonly why?: "stopped-before-call";
                         };
                         readonly kind: "not-opened";
                     } | {
@@ -576,9 +632,11 @@ export declare const liveProtocol: {
                         readonly cause: {
                             readonly by: "upstream";
                             readonly cause: "refused" | "unknown" | "unreachable";
+                            readonly why?: "content" | "credential" | "model" | "quota" | "throttled" | "upstream";
                         } | {
                             readonly by: "session";
                             readonly reason: "agent-unsupported" | "denied" | "no-model" | "session-unusable";
+                            readonly why?: "stopped-before-call";
                         };
                         readonly kind: "not-opened";
                     } | {

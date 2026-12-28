@@ -9,11 +9,7 @@ import { originalContent } from './before-intake.ts'
 import type { Mention } from './mentions.ts'
 import { decidePermissionAssignment } from './permission-state.ts'
 import { incompleteAuthorization } from './authorizations.ts'
-import {
-  DEFAULT_SESSION_INTAKE_LIMITS,
-  pendingIntakeCount,
-  type SessionIntakeLimits,
-} from './intake.ts'
+import { DEFAULT_SESSION_INTAKE_LIMITS, type SessionIntakeLimits } from './intake.ts'
 import { decideTodos } from './decide-todos.ts'
 import { decideAccept } from './decide-accept.ts'
 import { decideDelivery } from './decide-delivery.ts'
@@ -187,7 +183,7 @@ function decideCreate(
   if (creation.initial !== null) {
     if (creation.initial.input.length === 0 || creation.initial.message.blocks.length === 0)
       return invalid('creation.initial', 'the initial input has no identity or no content')
-    const admitted = admitInput(creation.initial, 0, { reads, limits }, 'creation.initial')
+    const admitted = admitInput(creation.initial, null, { reads, limits }, 'creation.initial')
     if ('kind' in admitted) return admitted
     const place = { destination: 'next-run', run: null } as const
     out.push(...acceptedOrdinary(creation.initial, place, admitted.source))
@@ -816,8 +812,7 @@ function decideInterrupt(
   )
     return invalid('urgent', 'empty or duplicate input')
   const { urgent, decision, operation } = command.input
-  const pending = pendingIntakeCount(previous)
-  const admitted = admitInput(command.input.urgent, pending, { reads, limits }, 'urgent')
+  const admitted = admitInput(command.input.urgent, previous, { reads, limits }, 'urgent')
   if ('kind' in admitted) return admitted
   const verdict = intakeAccessVerdictOf(reads)
   if ('kind' in verdict) return verdict

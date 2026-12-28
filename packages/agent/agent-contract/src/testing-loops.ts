@@ -17,6 +17,7 @@ import type {
 import type { LoopData } from './loop-record.ts'
 
 const GIVEN: LoopFacts = {
+  found: [],
   definitions: { kind: 'any' },
   modelKinds: { kind: 'any' },
   workflows: { kind: 'any' },

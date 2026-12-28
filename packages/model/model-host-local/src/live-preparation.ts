@@ -1,7 +1,7 @@
 import { NO_RESEND_RETRY_POLICY, type SupplierPort } from '@omne-harness/model'
 import {
-  estimateLiveTokens,
   LIVE_REPRESENTATION,
+  type LiveCounting,
   type LiveLimits,
   type LiveModelRequest,
   type ModelFailure,
@@ -9,14 +9,17 @@ import {
   type ModelProfile,
 } from '@omne-harness/model-contract'
 import {
+  countTexts,
   judgeModelRequest,
   type ModelLivePreparation,
   type ModelProfiles,
+  type TokenizerSource,
 } from '@omne-harness/model-contract/provider'
 
 export type LivePreparationOptions<P> = Readonly<{
   profiles: Pick<ModelProfiles<P>, 'resolve'>
   supplierOf: SupplierPort<P>
+  tokenizers: TokenizerSource
 }>
 
 const invalid = (field: string, reason: string): { failure: ModelFailure } => ({
@@ -43,18 +46,38 @@ type Message = LiveModelRequest['history'][number]
 const textOf = (message: Message) =>
   message.blocks.map(block => (block.kind === 'text' ? block.text : '')).join('')
 
-/** The first limit of the profile the request goes past, or null; nothing is cut to fit. */
+/** An unpaired surrogate makes the whole request no JSON to the upstream, so none is sent. */
+const wellFormed = (message: Message): Message =>
+  ({
+    ...message,
+    blocks: message.blocks.map(block =>
+      block.kind === 'text' ? { ...block, text: block.text.toWellFormed() } : block,
+    ),
+  }) as unknown as Message
+
+async function counted(
+  tokenizers: TokenizerSource,
+  counting: LiveCounting,
+  texts: readonly string[],
+): Promise<Readonly<{ ok: readonly number[] }> | Readonly<{ failure: ModelFailure }>> {
+  const counts = await countTexts(tokenizers, counting.tokenizer, texts)
+  if ('ok' in counts) return counts
+  const diagnostic =
+    counts.failure.kind === 'unavailable' ? counts.failure.diagnostic : counts.failure.kind
+  return { failure: { kind: 'unavailable', dependency: 'tokenizer', diagnostic } }
+}
+
+/** The first limit of the profile the request goes past by the upstream's own count, or null; nothing is cut to fit. */
 function pastLimits(
   limits: LiveLimits,
-  instructions: string,
-  history: readonly Message[],
+  counting: LiveCounting,
+  [told = 0, ...said]: readonly number[],
 ): ModelFailure | null {
-  const said = history.reduce((sum, message) => sum + estimateLiveTokens(textOf(message)), 0)
-  const told = estimateLiveTokens(instructions)
+  const history = said.reduce((sum, tokens) => sum + tokens + Number(counting.perMessage), 0)
   const checks = [
-    ['history', history.length, limits.historyMessages, 'messages'],
-    ['history', said, limits.historyTokens, 'tokens by the estimate'],
-    ['instructions', told, limits.instructionsTokens, 'tokens by the estimate'],
+    ['history', said.length, limits.historyMessages, 'messages'],
+    ['history', history, limits.historyTokens, 'tokens'],
+    ['instructions', told, limits.instructionsTokens, 'tokens'],
   ] as const
   for (const [field, given, most, unit] of checks)
     if (given > Number(most))
@@ -63,11 +86,12 @@ function pastLimits(
 }
 
 type Asked<P> = Parameters<ModelLivePreparation<P>['prepare']>[0]
+type Named<P> = Pick<Asked<P>, 'principal' | 'tenant' | 'model'>
 type LiveProfile = ModelProfile<'live'>
 
 async function liveProfile<P>(
   profiles: LivePreparationOptions<P>['profiles'],
-  { principal, tenant, model }: Asked<P>,
+  { principal, tenant, model }: Named<P>,
 ): Promise<Readonly<{ ok: LiveProfile }> | Readonly<{ failure: ModelFailure }>> {
   const resolved = await profiles.resolve({ principal, tenant, route: model, required: SPOKEN })
   if (!('ok' in resolved)) return resolved
@@ -98,7 +122,8 @@ export function createLivePreparation<P>(
 ): ModelLivePreparation<P> {
   return {
     async prepare(asked) {
-      const { principal, tenant, instructions, history = [], voice, handshake, asks = [] } = asked
+      const { principal, tenant, history = [], voice, handshake } = asked
+      const { asks = [], shorterHistories = [] } = asked
       const found = await liveProfile(options.profiles, asked)
       if ('failure' in found) return found
       const profile = found.ok
@@ -120,7 +145,7 @@ export function createLivePreparation<P>(
         retryPolicy: NO_RESEND_RETRY_POLICY,
         source: asked.source,
         input: definition.input,
-        instructions,
+        instructions: asked.instructions,
         history,
         voice: voice ?? null,
         media:
@@ -128,10 +153,28 @@ export function createLivePreparation<P>(
             ? { via: 'link', audio: definition.audioFormats[0] }
             : { via: 'direct', handshake },
         ...(asks.length === 0 ? {} : { asks }),
+        ...(shorterHistories.length === 0 ? {} : { shorterHistories }),
       })
       if (!('ok' in judged)) return invalid(judged.failure.field, judged.failure.reason)
-      const past = pastLimits(definition.limits, judged.ok.instructions, judged.ok.history)
-      return past === null ? judged : { failure: past }
+      const request = {
+        ...judged.ok,
+        instructions: judged.ok.instructions.toWellFormed(),
+        history: judged.ok.history.map(wellFormed),
+      }
+      const texts = [request.instructions, ...request.history.map(textOf)]
+      const counts = await counted(options.tokenizers, definition.counting, texts)
+      if ('failure' in counts) return counts
+      const past = pastLimits(definition.limits, definition.counting, counts.ok)
+      return past === null ? { ok: request } : { failure: past }
+    },
+    async measure(asked) {
+      const found = await liveProfile(options.profiles, asked)
+      if ('failure' in found) return found
+      const { counting } = found.ok.definition
+      const counts = await counted(options.tokenizers, counting, asked.texts)
+      return 'failure' in counts
+        ? counts
+        : { ok: { tokens: counts.ok, perMessage: Number(counting.perMessage) } }
     },
   }
 }

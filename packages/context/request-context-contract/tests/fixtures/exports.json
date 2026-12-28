@@ -869,7 +869,22 @@
               "pending": false
             },
             {
+              "name": "OpeningFit",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "OpeningHandover",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "OpeningMaterial",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "OpeningMeasure",
               "kind": "type",
               "pending": false
             },
@@ -894,12 +909,12 @@
               "pending": false
             },
             {
-              "name": "OPENING_PLACEHOLDERS",
+              "name": "fitOpening",
               "kind": "value",
               "pending": false
             },
             {
-              "name": "openingInstructions",
+              "name": "OPENING_PLACEHOLDERS",
               "kind": "value",
               "pending": false
             },
@@ -909,17 +924,7 @@
               "pending": false
             },
             {
-              "name": "openingTokens",
-              "kind": "value",
-              "pending": false
-            },
-            {
               "name": "openingTurns",
-              "kind": "value",
-              "pending": false
-            },
-            {
-              "name": "openingTail",
               "kind": "value",
               "pending": false
             },
@@ -1201,7 +1206,9 @@
     {
       "module": "@omne-harness/runtime-context-contract",
       "interface": "ContextBlocks",
-      "members": ["context.compaction-settings"],
+      "members": [
+        "context.compaction-settings"
+      ],
       "pending": false
     }
   ]

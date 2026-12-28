@@ -1,6 +1,7 @@
 import { unitsOf } from '@omne-harness/sqlite-provider/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { liveLegsKey } from '@omne-harness/live-cordis-contract/cordis'
 import { sessionAtRest } from '@omne-harness/session-storage-sql/participants'
 import { sessionDomainOf, type DomainRef, type SqlStorage } from '@omne-harness/sql-contract'
 import { THREAD_IDLE_MS } from '../../local/operator-defaults.ts'
@@ -27,6 +28,9 @@ export async function sessionWorkEnded(
   if ((await atRest(storage, domain, session)) !== true) return false
   return (await unsettled(storage, domain, tenant, session)) === false
 }
+
+const callIsOnlyHere = (ctx: Context, { tenant, session }: Named): boolean =>
+  ctx.get(liveLegsKey, false)?.holds(tenant, session) === true
 
 const tellsDaemon =
   process.send === undefined
@@ -66,6 +70,7 @@ export function bindUnitLetGo(
     may: async domain => {
       const named = sessionOfDomain(domain)
       if (named === undefined || !(await ended(storage, domain, named))) return false
+      if (callIsOnlyHere(ctx, named)) return false
       const locality = ctx.get(localityKey, false) as Locality | undefined
       locality?.dropUnit({ kind: 'session', tenant: named.tenant, session: named.session })
       return true

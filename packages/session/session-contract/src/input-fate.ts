@@ -97,7 +97,7 @@ const STEPS: { readonly [K in SessionEntryKind]?: Step<K> } = {
   'session.archived': archived,
 }
 
-const accepts = (input: InputId, entry: SessionEntry): boolean =>
+const accepts = (input: InputId, entry: SessionEntry): entry is Accepted =>
   entry.kind === 'intake.routed' && 'input' in entry && entry.input === input
 
 /** The Run that carries the input after this entry: the one that started with it or accepted it. */
@@ -110,6 +110,7 @@ function carrierAfter(input: InputId, entry: SessionEntry, active: RunId | null)
 
 const FRESH: InputFate = Object.freeze({ kind: 'pending', returnedFrom: null })
 
+type Accepted = Exclude<Entry<'intake.routed'>, { task: unknown }>
 type Followed = Readonly<{ input: InputId; fate: InputFate; wentWith: RunId | null }>
 function handedOn(at: Followed, { after, goesOn }: Entry<'session.opened'>): Followed {
   if (at.fate.kind !== 'taken') return at
@@ -131,8 +132,12 @@ export function foldInputFate(
   let carrier: RunId | null = null
   let begun: RunId | null = null
   let wentWith: RunId | null = null
+  let rides = false
   for (const entry of entries) {
-    if (accepts(input, entry)) fate = FRESH
+    if (accepts(input, entry)) {
+      fate = FRESH
+      rides = entry.source.rides === true
+    }
     if (entry.kind === 'session.frozen') frozen = true
     if (entry.kind === 'run.started') {
       active = entry.run
@@ -142,9 +147,11 @@ export function foldInputFate(
     if (fate === null) continue
     if (entry.kind === 'session.opened')
       ({ input, fate, wentWith } = handedOn({ input, fate, wentWith }, entry))
-    const lapses = attendance === 'unattended' ? carrier : null
+    const ridesFree = rides && fate.kind === 'pending'
+    const lapses = attendance === 'unattended' && !ridesFree ? carrier : null
     const step = STEPS[entry.kind] as Step<SessionEntryKind> | undefined
-    if (step !== undefined) fate = step(input, { fate, frozen, begun, lapses }, entry)
+    if (step !== undefined)
+      fate = step(input, { fate, frozen, begun: ridesFree ? null : begun, lapses }, entry)
   }
   return fate === FRESH && wentWith !== null ? { kind: 'taken', run: wentWith } : fate
 }

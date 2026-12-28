@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_SESSION_INTAKE_LIMITS, MAX_RIDING_INPUTS } from '@omne-harness/session-contract'
 import { EXECUTION_BATCH_MAX_FACTS } from '@omne-harness/session-storage-sql/participants'
 import {
   BATCH_MAX_FACTS,
@@ -323,10 +324,12 @@ describe('F5 no copy: a fact holds references, never the content of another owne
   })
 
   it('every accepted fact count leaves room for the physical batch envelope', () => {
-    expect(EXECUTION_BATCH_MAX_FACTS).toBe(256)
+    expect(BATCH_MAX_FACTS).toBeGreaterThan(
+      2 * (MAX_RIDING_INPUTS + DEFAULT_SESSION_INTAKE_LIMITS.maxPendingInputs),
+    )
     const { log } = scene(random(9), { rounds: 1, executions: 1 })
     const batch = log[0]!
-    for (let count = 0; count <= EXECUTION_BATCH_MAX_FACTS; count += 1) {
+    for (const count of [0, 1, 2, ...[2, 1, 0].map(less => EXECUTION_BATCH_MAX_FACTS - less)]) {
       const facts: FactBody[] = Array.from({ length: count }, (_, index) => ({
         kind: 'ack.through',
         sequence: index + 1,

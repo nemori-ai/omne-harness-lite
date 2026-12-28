@@ -10,6 +10,7 @@ import {
 import type { CallAccountReport, LiveFact } from '@omne-harness/model-contract/provider'
 import type { RouteAccounting } from '../config.ts'
 import { unreportedCost } from '../cost-lookup.ts'
+import { codeFault } from '../upstream-codes.ts'
 
 type Message = Readonly<Record<string, unknown>>
 type Accounting = Pick<RouteAccounting, 'place' | 'costUnit' | 'generation'>
@@ -25,6 +26,7 @@ const APPEND: Readonly<Record<LiveCommand['use'], string>> = {
 }
 const ACCEPTED = new Set(Object.values(APPEND).map(type => `${type}ed`))
 
+const START = 'start'
 export const LIVE_CLOSE = Object.freeze({ type: 'session.close', event_id: 'close' })
 
 export type LiveStart = Readonly<{
@@ -100,7 +102,7 @@ export function startMessage(
   return {
     ok: {
       type: 'session.start',
-      event_id: 'start',
+      event_id: START,
       session: {
         model: start.model,
         instructions: start.instructions,
@@ -208,9 +210,12 @@ function delegation(message: Message): readonly LiveFact[] {
 function refused(message: Message): readonly LiveFact[] {
   const { error } = message
   if (!isRecord(error)) return []
-  const id = operationOf(error.client_event_id)
-  if (id === null || typeof error.message !== 'string') return []
+  if (typeof error.message !== 'string') return []
   const code = typeof error.code === 'string' ? error.code : null
+  if (error.client_event_id === START)
+    return [{ kind: 'refused', fault: codeFault([code], error.message) }]
+  const id = operationOf(error.client_event_id)
+  if (id === null) return []
   const outcome: LiveCommandOutcome = { rejected: { code, message: error.message } }
   return [{ kind: 'command', id, outcome }]
 }

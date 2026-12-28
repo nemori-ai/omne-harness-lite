@@ -1,10 +1,15 @@
 import type { Reply } from './evaluation.ts'
-import type { Access, AgentExecutionId, AgentOperationId, DurableEvidence } from './identity.ts'
+import type {
+  Access,
+  ActionId,
+  AgentExecutionId,
+  AgentOperationId,
+  DurableEvidence,
+} from './identity.ts'
 import type { LoopDefinition } from './loop-definition.ts'
 import type { LoopAsks, LoopFacts } from './loop-fit.ts'
 import type { LoopNamedCall } from './loop-named.ts'
 import type { LoopData } from './loop-record.ts'
-import type { ActionId } from './identity.ts'
 import type { OpeningRecipient } from './request.ts'
 import type {
   FixedModelRequest,

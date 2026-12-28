@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { LoopData } from '@omne-harness/agent-contract'
+import type { LoopData, LoopLiveLine, LoopOpenings } from '@omne-harness/agent-contract'
 import { releaseLoopDestinationsOf } from './loop-destinations.ts'
 import {
   releaseLoopContextReadsOf,
@@ -9,6 +9,7 @@ import {
 import { releaseToolRequestsOf } from './tool-requests.ts'
 import { createLoopNamedCalls } from '@omne-harness/agent-host-local'
 import type { AgentHostLocalPluginInput } from '@omne-harness/agent-host-local/cordis'
+import { liveFrontKey } from '@omne-harness/live-adapters/cordis'
 import type { ModelLiveCalls } from '@omne-harness/model-contract'
 import {
   modelDecisionPreparationKey,
@@ -69,6 +70,18 @@ export function releaseLoopLiveCallsOf(ctx: Context): ModelLiveCalls<unknown> {
   }
 }
 
+const NO_FRONT = { kind: 'unavailable', owner: 'live', diagnostic: 'Live is not here now' } as const
+
+/** The other side of a live call, as the front of one gives it things and opens on its conversation: Live's, taken at each call. */
+export const releaseLiveLineOf = (ctx: Context): LoopLiveLine<unknown> => ({
+  give: async input =>
+    (await ctx.get(liveFrontKey, false)?.line.give(input)) ?? { failure: NO_FRONT },
+})
+export const releaseOpeningsOf = (ctx: Context): LoopOpenings<unknown> => ({
+  prepare: async input =>
+    (await ctx.get(liveFrontKey, false)?.openings.prepare(input)) ?? { failure: NO_FRONT },
+})
+
 /** What the Agent host row of the release is given for the calls a loop makes for itself. */
 export const releaseLoopCallSources = {
   toolRequestsOf: releaseToolRequestsOf,
@@ -78,4 +91,6 @@ export const releaseLoopCallSources = {
   mediaOf: releaseLoopMediaOf,
   representationsOf: releaseResultRepresentationsOf,
   liveCallsOf: releaseLoopLiveCallsOf,
+  liveLineOf: releaseLiveLineOf,
+  openingsOf: releaseOpeningsOf,
 } as const

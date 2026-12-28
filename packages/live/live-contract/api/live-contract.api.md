@@ -11,6 +11,8 @@
 - `CallRef` · `values.d.ts`
 - `EMPTY_BOOK` · `book.d.ts`
 - `EndReason` · `values.d.ts`
+- `FRONT_OVER` · `values.d.ts`
+- `FrontPort` · `legs.d.ts`
 - `HandshakeReply` · `legs.d.ts`
 - `INTAKE_CARRY` · `intake.d.ts`
 - `INTAKE_CONTENTS_MOST` · `intake.d.ts`
@@ -33,8 +35,6 @@
 - `LegChange` · `legs.d.ts`
 - `LegDecision` · `decide.d.ts`
 - `LegEffect` · `decide.d.ts`
-- `LegInputFate` · `values.d.ts`
-- `LegInputFatePort` · `legs.d.ts`
 - `LegOperation` · `decide.d.ts`
 - `LegRef` · `values.d.ts`
 - `LegRefusal` · `values.d.ts`
@@ -55,7 +55,6 @@
 - `Refused` · `legs.d.ts`
 - `RequestId` · `values.d.ts`
 - `SessionId` · `values.d.ts`
-- `SessionInputPort` · `legs.d.ts`
 - `SubscribeReply` · `legs.d.ts`
 - `TakeReply` · `legs.d.ts`
 - `TenantId` · `values.d.ts`
@@ -69,6 +68,7 @@
 - `intakeEntryProblem` · `intake.d.ts`
 - `intakeSourceProblem` · `intake.d.ts`
 - `isIntakeSourceName` · `intake.d.ts`
+- `latestLeg` · `book.d.ts`
 - `offerTarget` · `book.d.ts`
 - `openLeg` · `decide.d.ts`
 - `recognizeLeg` · `book.d.ts`
@@ -100,6 +100,10 @@ export declare function offerTarget(book: LegBook, input: Readonly<{
     login: LoginRef;
     request: RequestId;
 }>): Leg | undefined;
+export declare function latestLeg(book: LegBook, { tenant, session }: Readonly<{
+    tenant: TenantId;
+    session: SessionId;
+}>): Leg | undefined;
 export declare function recognizeLeg(book: LegBook, input: Readonly<{
     tenant: TenantId;
     session: SessionId;
@@ -114,7 +118,7 @@ export declare function forget(book: LegBook, ref: LegRef): LegBook;
 ## 声明文件 `decide.d.ts`
 
 ```ts
-import { type Answer, type CallRef, type Leg, type LegRef, type LegRefusal, type LegInputFate, type LegView, type LoginRef, type Offer, type RequestId, type UpstreamCause } from './values.ts';
+import { type Answer, type CallRef, type Leg, type LegRef, type LegRefusal, type LegView, type LoginRef, type Offer, type RequestId, type UpstreamCause } from './values.ts';
 export type OfferOperation = Readonly<{
     op: 'offer';
     login: LoginRef;
@@ -141,7 +145,6 @@ export type LegOperation = OfferOperation | Readonly<{
     outcome: string;
 }> | Readonly<{
     op: 'expire';
-    fate: LegInputFate;
 }> | Readonly<{
     op: 'session-refused';
     reason: string;
@@ -149,7 +152,7 @@ export type LegOperation = OfferOperation | Readonly<{
     op: 'runtime-lost';
 }>;
 export type LegEffect = Readonly<{
-    effect: 'deliver-input';
+    effect: 'open-front';
     leg: LegRef;
     login: LoginRef;
 }> | Readonly<{
@@ -293,6 +296,7 @@ export type IntakeGiven = Readonly<{
 export type IntakeSessionPort = Readonly<{
     entry(input: Readonly<{
         leg: LegRef;
+        front: string;
         source: string;
         sequence: number;
         carry: number;
@@ -312,7 +316,7 @@ export declare function intakeEntryProblem(entry: unknown): string | null;
 ## 声明文件 `legs.d.ts`
 
 ```ts
-import type { Answer, CallRef, LegRef, LegInputFate, LegRefusal, LegView, LoginRef, Offer, RequestId, SessionId, TenantId, UpstreamCause } from './values.ts';
+import type { Answer, CallRef, LegRef, LegRefusal, LegView, LoginRef, Offer, RequestId, SessionId, TenantId, UpstreamCause } from './values.ts';
 export type Unavailable = Readonly<{
     kind: 'unavailable';
 }>;
@@ -363,28 +367,21 @@ export type CallInput = Readonly<{
     tenant: TenantId;
     call: CallRef;
 }>;
-export type SessionInputPort = (input: Readonly<{
+export type FrontPort = (input: Readonly<{
     tenant: TenantId;
     session: SessionId;
     login: LoginRef;
     leg: LegRef;
 }>) => Promise<Readonly<{
-    kind: 'accepted';
+    kind: 'opened';
 }> | Readonly<{
     kind: 'refused';
     reason: string;
 }> | Readonly<{
-    kind: 'not-given';
-}> | Readonly<{
-    kind: 'unknown';
+    kind: 'again';
 }>>;
-export type LegInputFatePort = (input: Readonly<{
-    tenant: TenantId;
-    session: SessionId;
-    login: LoginRef;
-    leg: LegRef;
-}>) => Promise<LegInputFate>;
 export interface LiveLegs {
+    holds(tenant: TenantId, session: SessionId): boolean;
     offer(input: OfferInput): Promise<OfferReply>;
     recognize(input: RecognizeInput): Promise<LegReply | Unavailable>;
     leave(input: Readonly<{
@@ -416,10 +413,10 @@ export interface LiveLegs {
 ## 声明文件 `testing/conformance.d.ts`
 
 ```ts
-import type { LiveLegs, SessionInputPort } from '../legs.ts';
+import type { LiveLegs, FrontPort } from '../legs.ts';
 export type LegsCase = Readonly<{
     name: string;
-    run(make: (sessionInput: SessionInputPort) => Promise<LiveLegs>): Promise<void>;
+    run(make: (front: FrontPort) => Promise<LiveLegs>): Promise<void>;
 }>;
 export declare const legsConformance: readonly LegsCase[];
 ```
@@ -434,14 +431,14 @@ export { createMemoryLegs, type MemoryLegs } from './memory.ts';
 ## 声明文件 `testing/memory.d.ts`
 
 ```ts
-import type { LiveLegs, SessionInputPort } from '../legs.ts';
-import { type Leg, type LegInputFate, type LegRef } from '../values.ts';
+import type { FrontPort, LiveLegs } from '../legs.ts';
+import { type Leg, type LegRef } from '../values.ts';
 export type MemoryLegs = LiveLegs & Readonly<{
-    expire(leg: LegRef, fate?: LegInputFate): void;
+    expire(leg: LegRef): void;
     dispose(): void;
     legs(): readonly Leg[];
 }>;
-export declare function createMemoryLegs(sessionInput: SessionInputPort): MemoryLegs;
+export declare function createMemoryLegs(front: FrontPort): MemoryLegs;
 ```
 
 ## 声明文件 `values.d.ts`
@@ -460,8 +457,9 @@ export type LegRef = Readonly<{
     leg: string;
 }>;
 export declare const NO_LIVE_MODEL = "no-live-model";
+export declare const FRONT_OVER = "front-over";
 export type LegState = 'ready' | 'taken' | 'connected' | 'ended';
-export type UpstreamCause = 'refused' | 'unreachable' | 'unknown';
+export type UpstreamCause = 'content' | 'credential' | 'quota' | 'throttled' | 'model' | 'upstream' | 'unreachable' | 'unknown';
 export type NotOpenedCause = Readonly<{
     by: 'upstream';
     cause: UpstreamCause;
@@ -485,10 +483,8 @@ export type EndReason = Readonly<{
 }> | Readonly<{
     kind: 'runtime-lost';
 }>;
-export type LegInputFate = 'waiting' | 'taken' | 'gone' | 'unknown';
 export type Phase = Readonly<{
     state: 'ready';
-    extended?: true;
 }> | Readonly<{
     state: 'taken';
     call: CallRef;
@@ -502,6 +498,7 @@ export type Phase = Readonly<{
 }>;
 export type Leg = Readonly<{
     ref: LegRef;
+    front: string;
     login: LoginRef;
     request: RequestId;
     offer: Offer;

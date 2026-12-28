@@ -390,14 +390,42 @@ describe('how a definition stands to loops by what it writes', () => {
       scope: { kind: 'listed', names: ['careful', 'default'] },
     })
   })
+  it('AG-57: gives the tools it references and, only when it references Tools, those Tools finds now', () => {
+    const facts = {
+      definitions: { kind: 'any' },
+      modelKinds: { kind: 'any' },
+      workflows: { kind: 'any' },
+    } as const
+    const tool = (name: string) => ({ capability: { category: 'tool', name } })
+    const names = ['Files', 'Loops', 'Tools']
+    for (const referenced of [[], ['Files'], ['Tools'], ['Files', 'Tools']])
+      for (const found of [[], ['Loops'], ['Files', 'Loops']]) {
+        const standing = definitionLoopStanding({ references: referenced.map(tool) })
+        const given = withLoopFacts(standing, { ...facts, found })
+        for (const name of names) {
+          const needs = { tools: [name], definitions: [], modelKinds: [], workflows: [] }
+          const reaches =
+            referenced.includes(name) || (referenced.includes('Tools') && found.includes(name))
+          expect([referenced, found, name, loopFit('any', needs, given).fits]).toEqual([
+            referenced,
+            found,
+            name,
+            reaches,
+          ])
+        }
+      }
+  })
+
   it('takes what the moment gives in place of what it left open, and keeps all it writes itself (AG-53)', () => {
     const written = definitionLoopStanding({ references, defaultLoop: 'careful' })
     const given = {
+      found: [],
       definitions: { kind: 'listed', names: ['helper'] },
       modelKinds: { kind: 'listed', kinds: ['llm'] },
       workflows: { kind: 'listed', names: ['triage'] },
     } as const
-    expect(withLoopFacts(written, given)).toEqual({ ...written, ...given })
+    const { found: _found, ...open } = given
+    expect(withLoopFacts(written, given)).toEqual({ ...written, ...open })
     const asks = {
       tools: [],
       definitions: ['helper', 'ghost'],

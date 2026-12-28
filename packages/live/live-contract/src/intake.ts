@@ -90,11 +90,12 @@ export type IntakeGiven =
   | Readonly<{ kind: 'unknown' }>
   | Unavailable
 
-/** Session as the input sources need it: one entry as an input of the session, and a note that a source stopped. */
+/** Session as the input sources need it: one entry as an input of the front of the call, and a note to the session that a source stopped. */
 export type IntakeSessionPort = Readonly<{
   entry(
     input: Readonly<{
       leg: LegRef
+      front: string
       source: string
       sequence: number
       carry: number

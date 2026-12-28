@@ -4,12 +4,14 @@ import {
   type Supplier,
 } from '@omne-harness/model-contract'
 import type { MaterializedLiveTransport } from '@omne-harness/model-contract/provider'
+import { createCharacterTokenizers } from '@omne-harness/model-contract/testing'
 import { describe, expect, it } from 'vitest'
 import { defineLiveFamily } from '../src/family-kit/index.ts'
 import { composeFamilies, recordAdoption, recordProvider } from '../src/family-table.ts'
 import type { PiRoute } from '../src/index.ts'
 import type { LiveSocket } from '../src/live/session.ts'
 import { createPiTransport } from '../src/transport.ts'
+import { COUNTING } from './support/live-counting.ts'
 import { network } from './support/exchange.ts'
 import { judgedLive, OPENING, OPENING_INPUT } from './support/live-history.ts'
 import { LIMITS, REQUEST } from './support/test-family.ts'
@@ -32,6 +34,7 @@ const RECORD = {
       historyTokens: { max: '8192', evidence: 'a test record' },
       commandTokens: { max: '500', evidence: 'a test record' },
     },
+    counting: COUNTING,
   },
   profile: { input: ['voice', 'text'], output: ['voice', 'text'], evidence: 'a test record' },
 } as const
@@ -69,7 +72,12 @@ function world(route: Partial<PiRoute> = {}) {
     now: () => Date.now(),
     network: net.handle,
     families: composeFamilies([
-      defineLiveFamily({ owner: OWNER, endpoint: 'live-sessions', records: [RECORD] }),
+      defineLiveFamily({
+        owner: OWNER,
+        endpoint: 'live-sessions',
+        records: [RECORD],
+        tokenizers: createCharacterTokenizers(),
+      }),
     ]),
     routes: {
       openai: {

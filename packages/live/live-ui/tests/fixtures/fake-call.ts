@@ -148,7 +148,6 @@ export function fakeCall(
     /** The input sources the server lists; left out, the server is of a revision that has none. */
     sources?: readonly Source[]
     /** Another round runs in the session when the microphone opens. */
-    busy?: boolean
   } = {},
 ) {
   const levels: { local: number; remote: number } = { local: 0, remote: 0 }
@@ -157,7 +156,7 @@ export function fakeCall(
   const peers: FakePeer[] = []
   const calls: Pending[] = []
   const watches: FakeWatch[] = []
-  const state = { mic: options.mic ?? 'ok', busy: options.busy ?? false }
+  const state = { mic: options.mic ?? 'ok' }
   const breaks: (() => void)[] = []
   const sounds: (() => void)[] = []
   const held: ReturnType<typeof deferred<MicStream>>[] = []
@@ -248,7 +247,6 @@ export function fakeCall(
     session: SESSION,
     graceMs: GRACE,
     request: () => `press-${String((requests += 1))}`,
-    busy: () => state.busy,
   })
   const liveTracks = () => tracks.filter(track => track.readyState === 'live')
   const last = (name: string) => calls.filter(call => call.operation === name).at(-1)

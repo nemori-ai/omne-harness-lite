@@ -1,11 +1,14 @@
 import type {
   Adoption,
+  LiveCounting,
   LiveLimits,
   LiveMediaVia,
   ModelModality,
   ModelProfileDefinition,
 } from '@omne-harness/model-contract'
+import { countTexts, type TokenizerSource } from '@omne-harness/model-contract/provider'
 import type { LiveEndpoint } from '../config.ts'
+import type { AppendLimit } from '../live/outbox.ts'
 import type { PiLiveBinding } from '../family.ts'
 import {
   defineFamily,
@@ -30,6 +33,7 @@ export type LiveRecord = PiModelRecordHead &
       audioFormats: readonly [string, ...string[]]
       maxSessionSeconds: string | null
       limits: Readonly<Record<keyof LiveLimits, LiveRecordLimit>>
+      counting: LiveCounting & Readonly<{ evidence: string }>
       /** It answers the questions of a request, by this measurement; absent, it answers none. */
       asks?: Readonly<{ evidence: string }>
     }>
@@ -42,9 +46,21 @@ export type LiveRecord = PiModelRecordHead &
 
 /** A family of live records on one interface. A record is data: binding one holds no resource. */
 export function defineLiveFamily(
-  spec: Readonly<{ owner: string; endpoint: LiveEndpoint; records: readonly LiveRecord[] }>,
+  spec: Readonly<{
+    owner: string
+    endpoint: LiveEndpoint
+    records: readonly LiveRecord[]
+    tokenizers: TokenizerSource
+  }>,
 ): PiFamily<PiLiveBinding> {
-  const { owner, endpoint, records } = spec
+  const { owner, endpoint, records, tokenizers } = spec
+  const appendOf = ({ live: { limits, counting } }: LiveRecord): AppendLimit => ({
+    most: Number(limits.commandTokens.max),
+    async count(text) {
+      const counted = await countTexts(tokenizers, counting.tokenizer, [text])
+      return 'ok' in counted ? (counted.ok[0] ?? null) : null
+    },
+  })
   return defineFamily({
     owner,
     records,
@@ -53,6 +69,7 @@ export function defineLiveFamily(
         supplier,
         adoption: recordAdoption(owner, record),
         endpoint,
+        append: appendOf(record),
         release: async () => {},
       }),
     }),
@@ -99,6 +116,10 @@ export function officialLiveProfilesOf(
       audioFormats: record.live.audioFormats,
       maxSessionSeconds: record.live.maxSessionSeconds,
       limits: limitsOf(record.live.limits),
+      counting: {
+        tokenizer: record.live.counting.tokenizer,
+        perMessage: record.live.counting.perMessage,
+      },
       ...(record.live.asks === undefined ? {} : { asks: true as const }),
       retryPolicy: input.retryPolicy,
     }))

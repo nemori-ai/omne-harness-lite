@@ -110,7 +110,7 @@ export function releaseFamilies(
     createOpenAiDecisionsFamily(),
     createOpenAiDirectDecisionsFamily(),
     createJevFamily(),
-    createOpenAiLiveFamily(),
+    createOpenAiLiveFamily({ tokenizers: executor }),
     ...releaseGenerationFamilies(),
   ])
 }

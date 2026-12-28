@@ -61,7 +61,6 @@ export type CallDeviceOptions = Readonly<{
   session: string
   graceMs: number
   request(): string
-  busy(): boolean
 }>
 
 export type DeviceView = Readonly<{
@@ -266,7 +265,7 @@ export class CallDevice {
   async #prepare(attempt: Attempt): Promise<void> {
     const offering = offerWithin(this.#peerFor(attempt), this.#options.clock)
     if ((await this.#microphone(attempt)) === null) return
-    this.#dispatch({ kind: 'mic-open', busy: this.#options.busy() })
+    this.#dispatch({ kind: 'mic-open' })
     const offer = await offering
     if (!this.#current(attempt)) return
     this.#dispatch(
@@ -386,7 +385,6 @@ export class CallDevice {
       this.#dispatch({ kind: 'connected', answer: frame.answer, at: this.#options.clock.now() })
     else if (frame.view.state === 'ended')
       this.#dispatch({ kind: 'ended', reason: frame.view.reason })
-    else if (frame.view.state !== 'ready') this.#dispatch({ kind: 'taken' })
   }
 
   async #apply(attempt: Attempt, answer: string): Promise<void> {
