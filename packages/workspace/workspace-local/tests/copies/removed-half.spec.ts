@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs'
 import { mkdir, rename, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Toward } from '@omne-harness/workspace-contract'
@@ -13,6 +15,7 @@ const [FIRST, NEW, GONE, CART] = [
 ] as const
 const CART_WAS = withLine(2, '2')
 const never = new AbortController().signal
+const isOneFileInAnyCase = existsSync(tmpdir().toUpperCase())
 
 const REFUSED = async () => ({ kind: 'refused', reason: 'no-access' }) as const
 const ASLEEP = async () => ({ kind: 'unavailable', diagnostic: 'asleep' }) as const
@@ -82,7 +85,7 @@ async function after(
         file.startsWith(root) && barred.includes(path) ? WAYS[stopsAs]() : undefined
     await lines.finish('fee', 'one')
     const landings = here.landings()
-    while ((await shop.landings()).length === 0) {
+    for (let times = 0; times < 10 && (await shop.landings()).length === 0; times += 1) {
       await lines.work(at, landings)
       here.clock.now += TERMS.awayMs
     }
@@ -217,16 +220,20 @@ it('leaves every file it had not removed, and says to its line who brought them 
   ])
 })
 
-it('is taken out as a whole where a file has its other spelling and not yet what is new in it', async () => {
-  const other = 'src/PRICE.ts'
-  const work: Act = async ({ fee }) => {
-    await rename(join(fee.directory, FIRST), join(fee.directory, other))
-    await put(fee.directory, { [other]: 'price\nand fee\n', 'src/a.ts': 'a\n' })
-  }
-  const was = { [FIRST]: 'price\n', [GONE]: 'gone\n', [CART]: CART_WAS }
-  const { source: once } = await after(work, 'cannot be written', [out], [other])
-  expect(once).toEqual(was)
-  const { source, copy } = await after(work, 'cannot be written', [out, lands], [other])
-  expect(source).toEqual({ ...was, [FIRST]: 'price\nand fee\n', 'src/a.ts': 'a\n' })
-  expect(copy).toEqual(source)
-})
+// Where the two spellings are two files, a stop at the new one is a stop before anything has landed.
+it.runIf(isOneFileInAnyCase)(
+  'is taken out as a whole where a file has its other spelling and not yet what is new in it',
+  async () => {
+    const other = 'src/PRICE.ts'
+    const work: Act = async ({ fee }) => {
+      await rename(join(fee.directory, FIRST), join(fee.directory, other))
+      await put(fee.directory, { [other]: 'price\nand fee\n', 'src/a.ts': 'a\n' })
+    }
+    const was = { [FIRST]: 'price\n', [GONE]: 'gone\n', [CART]: CART_WAS }
+    const { source: once } = await after(work, 'cannot be written', [out], [other])
+    expect(once).toEqual(was)
+    const { source, copy } = await after(work, 'cannot be written', [out, lands], [other])
+    expect(source).toEqual({ ...was, [FIRST]: 'price\nand fee\n', 'src/a.ts': 'a\n' })
+    expect(copy).toEqual(source)
+  },
+)
