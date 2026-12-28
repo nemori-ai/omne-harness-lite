@@ -39,6 +39,8 @@ type Entry = {
 }
 /** Every close writes to the one store: the time a runtime may take to close is its own, not spent waiting behind the other tenants. */
 const CLOSED_AT_ONCE = 8
+/** A close that found its store away for a moment is asked again after this long. */
+const CLOSED_AGAIN_MS = 100
 
 const unavailable = () => ({ kind: 'unavailable' as const, diagnostic: 'tenant-governance-route' })
 
@@ -245,13 +247,22 @@ export class TenantGovernanceHost {
     return this.entry(tenantRef)
   }
 
-  private async drain(): Promise<StopResult> {
+  private async closed(runtime: Extract<Opened, { close: unknown }>, until: number) {
+    for (;;) {
+      const result = await runtime.close()
+      if (result.kind !== 'pending' || monotonicClock.now() + CLOSED_AGAIN_MS >= until)
+        return result
+      await monotonicClock.after(CLOSED_AGAIN_MS).promise
+    }
+  }
+
+  private async drain(until: number): Promise<StopResult> {
     const line = [...this.entries.values()].values()
     const stands: string[] = []
     const work = async (): Promise<void> => {
       for (const pending of line) {
         const runtime = await (await pending)?.opening
-        const result = runtime && 'close' in runtime ? await runtime.close() : undefined
+        const result = runtime && 'close' in runtime ? await this.closed(runtime, until) : undefined
         if (result?.kind === 'pending') stands.push(result.phase)
       }
     }
@@ -266,7 +277,7 @@ export class TenantGovernanceHost {
 
   async close(deadlineMonotonicMs: number): Promise<StopResult> {
     this.closing = true
-    this.stopping ??= this.drain()
+    this.stopping ??= this.drain(deadlineMonotonicMs)
       .catch((): StopResult => ({ kind: 'failed', detail: 'governance runtime shutdown failed' }))
       .finally(() => {
         this.stopping = undefined

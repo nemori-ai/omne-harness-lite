@@ -160,6 +160,18 @@ it('closes many tenants a few at a time: the time one close may take is not spen
   expect(close).toHaveBeenCalledTimes(tenants.length)
 })
 
+it('closes again, while there is time, a runtime whose store was away for a moment', async () => {
+  const close = vi.fn(async () =>
+    close.mock.calls.length < 3
+      ? { kind: 'pending' as const, phase: 'isolation', inFlight: 0 }
+      : { kind: 'closed' as const },
+  )
+  const { host } = hostOver([created(close as never)])
+  await host.runtime(TENANT)
+  expect(await host.close(monotonicClock.now() + 5000)).toEqual({ kind: 'settled' })
+  expect(close).toHaveBeenCalledTimes(3)
+})
+
 it('says at which step the runtimes that did not close stand', async () => {
   const stuck = vi.fn(async () => ({ kind: 'pending' as const, phase: 'calls', inFlight: 2 }))
   const { host } = hostOver([created(stuck as never)])

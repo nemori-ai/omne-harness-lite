@@ -105,7 +105,7 @@ describe('a proposal whose card is still up', () => {
       ...store,
       commit: async (tenant, input) =>
         away && input.next.proposals.length === 0
-          ? { kind: 'unavailable' }
+          ? { kind: 'unknown' }
           : store.commit(tenant, input),
     }))
     value(await w.goals.write(OWNER, w.direct()))
