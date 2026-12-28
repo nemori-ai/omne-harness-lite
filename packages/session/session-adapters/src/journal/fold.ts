@@ -34,6 +34,7 @@ import {
   type ExecutionView,
   type HandoffView,
   type IntentView,
+  type LoopEntryView,
   type MaterialView,
   type ObligationListView,
   type ObligationView,
@@ -655,6 +656,7 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
       break
     case 'message.published':
     case 'loop.call-recorded':
+    case 'loop.entry':
       break
     case 'handoff.prepared':
       foldHandoffPrepared(draft, fact, pub)
@@ -682,18 +684,6 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
       break
     case 'target.unbound':
       foldTargetUnbound(draft, fact)
-      break
-    case 'loop.entry':
-      draft.loop = grownBy(draft.loop, [
-        Object.freeze({
-          index: fact.index,
-          entry: lastingCopy(fact.entry),
-          values: lastingCopy(fact.values),
-          pub,
-          ord,
-          revision,
-        }),
-      ])
       break
     case 'finish.candidate':
       foldFinishCandidate(draft, fact, pub, revision)
@@ -762,6 +752,24 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
   }
 }
 
+const loopItems = new WeakMap<FactBody, LoopEntryView>()
+
+/** One item for one fact: a batch is folded where it is judged and again where it is published. */
+function loopItem(
+  fact: FactOf<'loop.entry'>,
+  pub: number,
+  revision: number,
+  ord: number,
+): LoopEntryView {
+  const known = loopItems.get(fact)
+  if (known?.pub === pub && known.revision === revision && known.ord === ord) return known
+  const { index } = fact
+  const [entry, values] = [lastingCopy(fact.entry), lastingCopy(fact.values)]
+  const item = Object.freeze({ index, entry, values, pub, ord, revision })
+  loopItems.set(fact, item)
+  return item
+}
+
 function foldAllMembers(view: SessionJournalView, batch: PublishedBatch): SessionJournalView {
   if (batch.pub <= view.head) return view
   const draft = draftOf(view.executions.get(batch.execution) ?? emptyExecutionView(batch.execution))
@@ -794,6 +802,10 @@ function foldAllMembers(view: SessionJournalView, batch: PublishedBatch): Sessio
   if (moves && !draft.reached.has(revision)) draft.reached.set(revision, stamp)
   draft.revision = revision
   draft.head = batch.pub
+  const loop = batch.facts.flatMap((fact, index) =>
+    fact.kind === 'loop.entry' ? [loopItem(fact, batch.pub, revision, index + 1)] : [],
+  )
+  if (loop.length > 0) draft.loop = grownBy(draft.loop, loop)
   for (const [index, fact] of batch.facts.entries()) apply(draft, fact, stamp, index + 1)
   const executions = forkOf(view.executions)
   executions.set(batch.execution, draft)

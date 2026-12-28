@@ -95,6 +95,20 @@ describe('lists cut from one that only grows', () => {
     expect(before.looked.at + after.looked.at).toBeLessThanOrEqual(8 * 4)
   })
 
+  it('of two lines found to hold the same entries, are looked at only past those the next time', () => {
+    const start = items(1000)
+    const [mine, its] = [watched(start), watched(start)]
+    for (const { seen } of [mine, its])
+      expect(goesOn(seen, 1000, watched([...start, { n: 1 }]).seen)).toBe(true)
+    const looked = () => {
+      mine.looked.at = its.looked.at = 0
+      expect(goesOn(mine.seen, 1000, its.seen)).toBe(true)
+      return mine.looked.at + its.looked.at
+    }
+    expect(looked()).toBeGreaterThanOrEqual(2000)
+    expect(looked()).toBeLessThanOrEqual(4)
+  })
+
   it('answers what looking at every entry answers, for any growth, fork and change in place', () => {
     const plain = (before: readonly Item[], through: number, list: readonly Item[]) =>
       through <= list.length && before.slice(0, through).every((item, at) => item === list[at])

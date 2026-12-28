@@ -9,6 +9,7 @@ import {
   type SessionJournalView,
 } from '../journal/index.ts'
 import { blobRef, blobRowDigest, factDigestOf, type CoreBlob } from './journal-batch.ts'
+import type { HeldBlocks } from './held-blocks.ts'
 import type { Prepared } from './journal-publication.ts'
 
 const HEX_DIGEST = /^[0-9a-f]{64}$/
@@ -54,14 +55,24 @@ const count = (counts: Counts, refs: Iterable<string>): void => {
   for (const digest of refs) counts.set(digest, (counts.get(digest) ?? 0) + 1)
 }
 
-// The blocks the entries of a loop record name: its items stay open as long as the execution, and only new ones come.
-const namedByLoop = overGrowing<ExecutionView['loop'][number], Counts>(
-  () => new Map(),
-  (so, item) => count(so, refsIn(item)),
+// The blocks the entries of a loop record name, in the order they came: its items stay open as long as the execution,
+// and only new ones come.
+export const namesOfLoop = overGrowing<
+  ExecutionView['loop'][number],
+  { readonly named: Set<string>; readonly order: string[] }
+>(
+  () => ({ named: new Set(), order: [] }),
+  ({ named, order }, item) => {
+    for (const digest of refsIn(item)) {
+      if (named.has(digest)) continue
+      named.add(digest)
+      order.push(digest)
+    }
+  },
 )
 
-export function recordRefs(view: ExecutionView, into = new Set<string>()): Set<string> {
-  for (const digest of namedByLoop(view.loop).keys()) into.add(digest)
+/** The blocks the open items of an execution name, those of its loop record aside. */
+export function openRefs(view: ExecutionView, into = new Set<string>()): Set<string> {
   const released = releasedMaterials(view)
   const kept = [...view.materials].filter(([key]) => !released.has(key)).map(([, item]) => item)
   return refsIn({ ...view, loop: [], materials: kept }, into)
@@ -70,12 +81,16 @@ export function recordRefs(view: ExecutionView, into = new Set<string>()): Set<s
 // How many open items name each content block: a block no open item names leaves the caches.
 export class ContentRefs {
   readonly #count: Counts = new Map()
-  #byLoops: readonly ReadonlyMap<string, number>[] = []
+  #byLoops: readonly ReadonlySet<string>[] = []
   readonly #owned = new Set<string>()
   readonly #stored = new Map<string, Set<string>>()
 
   has(digest: string): boolean {
-    return this.#count.has(digest) || this.#byLoops.some(named => named.has(digest))
+    return this.#count.has(digest) || this.inLoop(digest)
+  }
+
+  inLoop(digest: string): boolean {
+    return this.#byLoops.some(named => named.has(digest))
   }
 
   held(caches: BlockCaches, row: string, execution: string): 'shared' | 'owned' | null {
@@ -121,16 +136,19 @@ export class ContentRefs {
     return stored
   }
 
-  reset(view: SessionJournalView): void {
+  /** Counts the view anew; true when a loop record counted before is not in it. */
+  reset(view: SessionJournalView): boolean {
     this.#count.clear()
     const executions = [...view.executions.values()]
-    this.#byLoops = executions.map(({ loop }) => namedByLoop(loop))
+    const before = this.#byLoops
+    this.#byLoops = executions.map(({ loop }) => namesOfLoop(loop).named)
     for (const execution of executions) {
       const released = releasedMaterials(execution)
       for (const item of viewItems(execution, LOOP_FAMILY))
         if (item.open && !(item.family === 'material' && released.has(item.item)))
           count(this.#count, refsIn(item.body))
     }
+    return before.some(named => !this.#byLoops.includes(named))
   }
 
   // Applies one publication; answers the blocks no open item names anymore.
@@ -152,7 +170,7 @@ export class ContentRefs {
   }
 }
 
-export type BlockCaches = Readonly<{ blobs: Map<string, string>; parsed: Map<string, unknown> }>
+export type BlockCaches = Readonly<{ blobs: HeldBlocks; parsed: Map<string, unknown> }>
 
 // After a publication: caches its blocks and drops from the caches the blocks no open item names.
 export function settleBlocks(
@@ -177,7 +195,13 @@ export function settleBlocks(
 
 // Before a rebuild: counts the view and keeps in the caches only the blocks its open items name.
 export function keepNamed(refs: ContentRefs, view: SessionJournalView, caches: BlockCaches): void {
-  refs.reset(view)
-  for (const row of caches.blobs.keys()) if (!refs.has(factDigestOf(row))) refs.forget(caches, row)
-  for (const digest of caches.parsed.keys()) if (!refs.has(digest)) caches.parsed.delete(digest)
+  if (refs.reset(view)) caches.blobs.loosen()
+  for (const row of caches.blobs.loose()) {
+    const digest = factDigestOf(row)
+    if (refs.inLoop(digest)) caches.blobs.stays(row)
+    else if (!refs.has(digest)) {
+      refs.forget(caches, row)
+      caches.parsed.delete(digest)
+    }
+  }
 }
