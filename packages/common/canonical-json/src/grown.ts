@@ -4,7 +4,6 @@ type Reading<E, S> = { list: readonly E[]; through: number; so: S }
 type Line = { tip: number }
 const lines = new WeakMap<object, Readonly<{ line: Line; length: number }>>()
 
-/** The line of a list, unless the list changed its length since: then nothing is known of it. */
 function lineOf(list: readonly unknown[]): Line | undefined {
   const known = lines.get(list)
   return known?.length === list.length ? known.line : undefined

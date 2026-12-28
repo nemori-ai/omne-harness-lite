@@ -30,7 +30,6 @@ export class UnitHanding {
     return this.#going.has(keyOf(tenant, session))
   }
 
-  /** Without a word of the daemon in time the session stays. */
   async made<T extends object>(
     unit: Unit,
     { tell, stays, after }: Handing,

@@ -23,7 +23,6 @@ import type {
   LoopCard,
   LoopRecordState,
   AgentPass,
-  LoopCompaction,
   LoopCut,
   LoopRecordView,
   LoopObligation,
@@ -50,11 +49,9 @@ type Draft = Lists & {
   adoption: LoopAdoptionPin
   state: LoopRecordState
   length: number
-  /** The lists this draft has changed, each a copy of its own; every other list is the view's. */
   readonly owned: Owned
 }
 
-/** The list to change: copied at its first change, so what an entry does not touch costs nothing, however long it is. */
 function own<K extends keyof Lists>(draft: Draft, name: K): Lists[K][number][] {
   const { owned } = draft
   const known = owned[name] as Lists[K][number][] | undefined

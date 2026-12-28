@@ -114,8 +114,7 @@ export class UnitPlacing {
     this.#adopt(slot, unit)
   }
 
-  /** A worker made a session and drives it only on a word from here: it goes to the worker that runs least, started
-   *  first when all are full, and leaves its maker only once that one can take it. */
+  /** A session a worker made leaves it only once the worker it goes to can take it. */
   async made(maker: number, unit: string): Promise<void> {
     this.held(maker, unit)
     const to = await this.#roomFor(unit, maker)
