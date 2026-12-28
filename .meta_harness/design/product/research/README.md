@@ -2,7 +2,7 @@
 id: PD-research
 title: 调研
 status: draft
-revision: 1
+revision: 2
 relations:
   supersedes: []
   depends-on: []
@@ -11,7 +11,7 @@ relations:
 
 # 调研
 
-本 topic 保存调研的产品设计：用户提一个要翻很多来源才答得了的问题，得到一份能看、能核对、能接着追问的成果。它随发行带成一份官方 Plugin。
+本 topic 保存调研的产品设计。产品是一个专长在深度调研的 agent：用户提一个要翻很多来源才答得了的问题，得到一份能看、能核对、能接着追问的成果。它和让它查得更深的组件随发行带成一份官方 Plugin。
 
 ## 阅读入口
 

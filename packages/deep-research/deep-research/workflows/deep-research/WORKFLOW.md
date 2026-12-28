@@ -21,7 +21,7 @@ outcome:
   additionalProperties: false
 ---
 
-The method is in the skill `deep-research`. The steps:
+One way to research a broad subject, for an agent that decides to use it. The method is in the skill `deep-research`. The steps:
 
 1. **plan** writes the brief, with everything that belongs in the result, and divides the work into parts.
 2. **parts** runs once for each part, six at a time: one agent researches and writes the part, another one opens its sources and corrects it. A part that fails does not stop the others.
