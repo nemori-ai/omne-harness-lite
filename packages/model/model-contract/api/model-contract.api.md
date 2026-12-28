@@ -60,6 +60,7 @@
 - `DispatchProgress` · `result.d.ts`
 - `DispatchRecord` · `call-surface.d.ts`
 - `DurableEvidence` · 包 `@omne-harness/exchange-refs`
+- `EMPTY_FINISH` · `result.d.ts`
 - `FixedModelRequest` · `root.d.ts`
 - `FollowUp` · `cache-account.d.ts`
 - `ForeignThinking` · `profile.d.ts`
@@ -2023,7 +2024,7 @@ export { REASONING_EFFORTS, isReasoningEffort } from './root.ts';
 export { KIND_TRAITS, MODEL_KINDS, isModelKind } from './model-kind.ts';
 export type { KindTraits, ModelKind } from './model-kind.ts';
 export type * from './result.ts';
-export { faultIsTransient } from './result.ts';
+export { EMPTY_FINISH, faultIsTransient } from './result.ts';
 export { faultProblem } from './fault-shape.ts';
 export { profileProblems } from './profile-problems.ts';
 export { defaultFrames, videoFragmentOf, videoReadingArguments, videoReadingOf, type MediaReaderBinding, type VideoFragment, type VideoFragmentRequest, type VideoModality, type VideoReading, readVideoReadBlocks, videoReadHeader, type VideoFrameOptions, type VideoMetadataAnswer, type VideoReadResult, } from './video-read.ts';
@@ -4356,6 +4357,7 @@ export type Reply<T> = Promise<Outcome<T, ModelFailure>>;
 export type ToolSuggestion = ToolCallPart;
 export type ModelBlock = ContentBlock | ToolSuggestion | UnparsedToolCallPart | ReasoningStatePart;
 export type ModelFaultCause = 'profile-withdrawn' | 'excluded' | 'modality' | 'credential' | 'input-rejected' | 'input-over-limit' | 'replay-rejected' | 'upstream-unavailable' | 'stream-lost' | 'runtime-lost' | 'persistence' | 'policy-unavailable' | 'upstream-protocol' | 'output-unavailable' | 'unclassified';
+export declare const EMPTY_FINISH = "finish-without-content";
 export declare function faultIsTransient(cause: ModelFaultCause): boolean;
 export type OverLimitMetric = (typeof OVER_LIMIT_METRICS)[number];
 export type ModelFault = Readonly<{
