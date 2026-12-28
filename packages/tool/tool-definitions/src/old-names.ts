@@ -40,8 +40,7 @@ function namedIn(flavor: Flavor, path: string, type: FileInformation['type']): N
   return { stem: name.slice(0, name.length - ending.length), ending }
 }
 
-/** An expression for the search; no more than a first sieve. */
-function patternOf({ stem, ending }: Named, type: FileInformation['type']): string {
+function sieveFor({ stem, ending }: Named, type: FileInformation['type']): string {
   const before = startsAsWord(stem) ? String.raw`(?:^|[^A-Za-z0-9_.\-])` : ''
   if (type === 'directory') return `${before}${anyOf(spellings(stem))}[/\\\\]`
   const after = String.raw`(?:$|[^A-Za-z0-9_.]|\.(?:$|[^A-Za-z0-9]))`
@@ -120,7 +119,7 @@ export async function oldNamesOf(
   const isDirectory = type === 'directory'
   const searched = await files.search({
     path: root,
-    pattern: { by: 'regex', regex: patternOf(named, type) },
+    pattern: { by: 'regex', regex: sieveFor(named, type) },
     recursive: true,
     excludeDirectories: NOT_ENTERED,
     ignoreFiles: ['.gitignore'],
