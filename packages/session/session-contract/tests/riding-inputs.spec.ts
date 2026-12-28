@@ -148,6 +148,10 @@ describe('an input that rides holds nothing up and is not lost (SE-49)', () => {
       failure: { kind: 'limited', resource: 'pending-inputs', limit: MAX_RIDING_INPUTS },
     })
     expect(commit(waits(many), accept(wordsOf('person', WORK))).kind).toBe('committed')
+    // One that was taken waits no more.
+    const { snapshot, ...session } = waits(many)
+    const taken = { ...session, snapshot: { ...snapshot, pending: many.slice(1) } }
+    expect(commit(taken, accept(heard), 'system').kind).toBe('committed')
   })
 
   it('is cancelled with everything else when the session is archived', () => {

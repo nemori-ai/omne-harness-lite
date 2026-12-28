@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LINE_START, lineAfter, type LineEntry, type LineSaid } from '../src/index.ts'
+import { LINE_KINDS, LINE_START, lineAfter, type LineEntry, type LineSaid } from '../src/index.ts'
 
 const FRONT = 'ses_front'
 const e = (kind: string, payload: unknown): LineEntry => ({ id: 'e', kind, payload })
@@ -156,4 +156,19 @@ describe('what a session says while a call is open', () => {
     walk([], 6)
     expect(bad).toEqual([])
   })
+})
+
+it('reads of a session exactly the kinds of entries that change what the front is told', () => {
+  expect(LINE_KINDS).toEqual([
+    'message.user',
+    'message.assistant',
+    'intake.routed',
+    'intake.released',
+    'intake.dropped',
+    'intake.taken-back',
+    'run.started',
+    'run.batch-taken',
+    'run.terminal',
+    'session.opened',
+  ])
 })

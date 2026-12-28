@@ -138,6 +138,19 @@ describe('what a call says, given to the session it is with', () => {
     ])
   })
 
+  it('an errand wakes by itself: a session that takes no more is asked again, never told to wake', async () => {
+    const limited: SessionFailure = { kind: 'limited', resource: 'pending-inputs', limit: 1000 }
+    const { give, accepted } = world(() => limited)
+    expect(await give(errand())).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(accepted.map(({ value }) => value.wake)).toEqual([undefined])
+  })
+
+  it('an errand with no words of its own says only that it is one', () => {
+    expect(errandText('d1', null)).not.toContain('\n')
+    expect(errandText('d1', null)).toContain('errand d1')
+    expect(errandText('d1', 'a tick')).toBe(`${errandText('d1', null)}\na tick`)
+  })
+
   it('is refused for good by a session that is archived, and by an execution that is no front', async () => {
     const archived = world(() => ({ kind: 'archived' }) as SessionFailure)
     expect(await archived.give(words(1, 'caller'))).toEqual({

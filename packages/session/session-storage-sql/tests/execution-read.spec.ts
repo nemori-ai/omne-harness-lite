@@ -70,6 +70,25 @@ it('knows an execution this process committed before the view of the tenant has 
   expect(await w.read('run-3/execution')).toEqual({ kind: 'row', row: null })
 })
 
+it('keeps a bounded number of them: the oldest is asked for again', async () => {
+  const w = world([null, null])
+  const note = (n: number) =>
+    noteCommittedExecution(w.storage, {
+      ...ROW,
+      tenant: 'tenant-1',
+      execution: `run-${n}/execution`,
+    })
+  for (let n = 0; n < 4096; n += 1) note(n)
+  await w.read('run-0/execution')
+  expect(w.asked).toHaveLength(0)
+  note(4096)
+  await w.read('run-0/execution')
+  expect(w.asked).toHaveLength(1)
+  await w.read('run-1/execution')
+  await w.read('run-4096/execution')
+  expect(w.asked).toHaveLength(1)
+})
+
 it('keeps the rows of each execution, domain and handler apart', async () => {
   const other = { ...ROW, session: 'session-2' }
   const w = world([ROW, other, other, other])
