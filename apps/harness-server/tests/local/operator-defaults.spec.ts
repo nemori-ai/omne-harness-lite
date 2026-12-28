@@ -598,6 +598,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Tools',
       'Usage',
       'Web',
+      'Workspace',
     ])
     for (const tool of [
       'Shell',
@@ -627,6 +628,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'DRB',
       'Canvas',
       'SwitchWorkspace',
+      'Workspace',
       'IsolatedCopies',
       'Loops',
       'Screen',
@@ -677,6 +679,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       checkpointsDirectory: expect.stringMatching(/workspace-checkpoints$/) as string,
       copiesDirectory: expect.stringMatching(/workspace-copies$/) as string,
       sentParts: { heldBytes: 67_108_864, keepMs: 600_000 },
+      pluginReads: { maxConcurrent: 32, perTenant: 16, perCall: 8, waitMs: 15_000 },
     })
   })
 

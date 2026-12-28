@@ -50,6 +50,9 @@ import { createWorkspaceAuthority } from './authority.ts'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 import { conventionPorts } from './conventions.ts'
 import { recipeBoxExemplar } from './exemplar.ts'
+import { workspaceFilesPortEntry } from './files-port.ts'
+import { pluginReachPorts } from './plugin-reach-ports.ts'
+import { readingInTurn } from './reading-turns.ts'
 import { mentionPorts } from './mentions.ts'
 import { settingReader } from './setting-reader.ts'
 import { createHostContents } from './contents.ts'
@@ -71,6 +74,12 @@ export const workspaceConfig = z.strictObject({
   copiesDirectory: absolutePath,
   /** The parts of files still being sent: how many bytes at once, and how long after the last of a file. */
   sentParts: z.strictObject({ heldBytes: amount, keepMs: amount }),
+  pluginReads: z.strictObject({
+    maxConcurrent: amount,
+    perTenant: amount,
+    perCall: amount,
+    waitMs: amount,
+  }),
 })
 
 /** The storage combination of the workspace participant, from the catalogue of the running code. */
@@ -104,13 +113,18 @@ export const workspaceRow = defineRow({
   lifecycle: { kind: 'body', phase: 'composition' },
   Config: workspaceConfig,
   async body(ctx, raw) {
-    const { node, sentParts, ...places } = workspaceConfig.parse(raw)
+    const { node, sentParts, pluginReads, ...places } = workspaceConfig.parse(raw)
     const { mergeDirectory } = places
     await clearStoppedMerges(mergeDirectory)
     const time = runTimeOf(ctx)
     const logger = ctx.logger('workspace')
     ctx.plugin(workspaceTypesPlugin)
     const copies = await hostCopies(ctx, places)
+    const contents = createHostContents({
+      now: () => time.now(),
+      setAside: () => hostSetAside(ctx),
+      diagnose: found => logger.warn(found),
+    })
     const provider = ctx.plugin(createWorkspaceLocalPlugin(), {
       node,
       sql: {
@@ -125,11 +139,7 @@ export const workspaceRow = defineRow({
         standing: () => ctx.get(tenantStandingKey) as TenantStandingSource | undefined,
       }),
       sources: { files: localSourceFiles, digests: assetDigests },
-      contents: createHostContents({
-        now: () => time.now(),
-        setAside: () => hostSetAside(ctx),
-        diagnose: found => logger.warn(found),
-      }),
+      contents,
       merger: copies.store,
       copies,
       clock: {
@@ -150,7 +160,13 @@ export const workspaceRow = defineRow({
     })
     await provider.await()
     offerFileNews(ctx)
-    ;(ctx.get(dynamisKey) as DynamisService).put([recipeBoxExemplar])
+    ;(ctx.get(dynamisKey) as DynamisService).put([
+      recipeBoxExemplar,
+      workspaceFilesPortEntry({
+        ...pluginReachPorts(ctx),
+        reading: readingInTurn(contents, pluginReads, time),
+      }),
+    ])
     // Whoever has a setting declares it; the assembly hands it to the independent settings point.
     ctx.plugin(
       independentSettingsPlugin('workspace-outside-files-settings', workspaceOutsideFilesSettings),

@@ -1,5 +1,11 @@
 import { createScanner, type Node } from 'jsonc-parser'
-import { conventionsIn, type ConventionName, type WrittenConventions } from './conventions.ts'
+import {
+  asWritten,
+  conventionsIn,
+  type ConventionName,
+  type Spelled,
+  type WrittenConventions,
+} from './conventions.ts'
 import type { DeclareAsked, SettingsFile } from './convention-service.ts'
 import type { RelativePath } from './files.ts'
 import {
@@ -163,13 +169,13 @@ function takenOut(text: string, { at: begins, to: ends }: Range, comma: number |
   return { at: text[line - 2] === '\r' ? line - 2 : line - 1, to }
 }
 
-function withoutConvention(text: string, path: RelativePath): string {
+function withoutConventions(text: string, paths: readonly RelativePath[]): string {
   const { start, root } = settingsTree(text)
   const ranges: Range[] = []
   let stays: number | null = null
   for (const each of valueAt(root, SECTION)?.children ?? []) {
     const range = { at: start + each.offset, to: start + each.offset + each.length }
-    if (each.children?.[0]?.value !== path) {
+    if (!paths.includes(each.children?.[0]?.value as RelativePath)) {
       stays = range.to
       continue
     }
@@ -188,19 +194,21 @@ function withoutConvention(text: string, path: RelativePath): string {
   return kept + text.slice(from)
 }
 
-export type DeclarationEdit = Readonly<{ file: SettingsFile; path: RelativePath }> &
-  (Readonly<{ kind: 'write'; said: ConventionName | null }> | Readonly<{ kind: 'take-out' }>)
+export type DeclarationEdit = Readonly<{ file: SettingsFile }> &
+  (
+    | Readonly<{ kind: 'write'; path: RelativePath; said: ConventionName | null }>
+    | Readonly<{ kind: 'take-out'; paths: readonly RelativePath[] }>
+  )
 
 /** Null when it cannot be written so that it says just that, and all it said of other directories. */
 export function editedSettings(text: string | null, edit: DeclarationEdit): string | null {
-  const { path } = edit
   const said = new Map(text === null ? [] : conventionsIn(text))
-  if (edit.kind === 'write') said.set(path, edit.said)
-  else said.delete(path)
+  if (edit.kind === 'write') said.set(edit.path, edit.said)
+  else for (const path of edit.paths) said.delete(path)
   const next =
     edit.kind === 'write'
-      ? withConvention(text, path, edit.said)
-      : withoutConvention(text ?? '{}', path)
+      ? withConvention(text, edit.path, edit.said)
+      : withoutConventions(text ?? '{}', edit.paths)
   return isSaying(next, said) ? next : null
 }
 
@@ -217,38 +225,60 @@ function isSaying(text: string, said: WrittenConventions): boolean {
 
 export type DeclaringStep =
   | Readonly<{ kind: 'said' }>
-  /** This machine says something else of it, which goes first. */
   | Readonly<{ kind: 'overridden' }>
   | DeclarationEdit
   | UnreadableSettings
 
 const SAID = { kind: 'said' } as const
 
+type SaidThere = Readonly<{
+  paths: readonly RelativePath[]
+  said: ConventionName | null | undefined
+}>
+
+/** What each file says of one directory, and by which spellings; the last one counts. */
+export function saidOf(
+  files: SettingsTexts,
+  directory: RelativePath,
+  spelled: Spelled = asWritten,
+): UnreadableSettings | Readonly<{ kind: 'read' } & Record<SettingsFile, SaidThere>> {
+  const read = readBoth(files, conventionsIn)
+  if (read.kind === 'unreadable') return read
+  const there = (written: WrittenConventions | null): SaidThere => {
+    const paths = [...(written?.keys() ?? [])].filter(path => spelled(path) === directory)
+    const last = paths.at(-1)
+    return { paths, said: last === undefined ? undefined : written?.get(last) }
+  }
+  return { kind: 'read', shared: there(read.shared), local: there(read.local) }
+}
+
 /** The one entry to change so that the two files say together what is asked. */
 export function declaringStep(
   files: SettingsTexts,
-  path: RelativePath,
+  directory: RelativePath,
   asked: Pick<DeclareAsked, 'act' | 'convention' | 'into'>,
+  spelled: Spelled = asWritten,
 ): DeclaringStep {
-  const read = readBoth(files, conventionsIn)
+  const read = saidOf(files, directory, spelled)
   if (read.kind === 'unreadable') return read
   const { convention, into } = asked
-  const shared = read.shared?.get(path)
-  const local = read.local?.get(path)
+  const { shared, local } = { shared: read.shared.said, local: read.local.said }
+  const takenOut = (file: SettingsFile) =>
+    ({ kind: 'take-out', file, paths: read[file].paths }) as const
+  const written = (file: SettingsFile, said: ConventionName | null) =>
+    ({ kind: 'write', file, path: read[file].paths.at(-1) ?? directory, said }) as const
   const follows = (local === undefined ? shared : local) === convention
   switch (asked.act) {
     case 'follow':
       if (follows) return SAID
-      if (local === null && shared === convention) return { kind: 'take-out', file: 'local', path }
+      if (local === null && shared === convention) return takenOut('local')
       return into === 'shared' && local !== undefined
         ? { kind: 'overridden' }
-        : { kind: 'write', file: into, path, said: convention }
+        : written(into, convention)
     case 'withdraw':
-      return (into === 'shared' ? shared : local) === convention
-        ? { kind: 'take-out', file: into, path }
-        : SAID
+      return (into === 'shared' ? shared : local) === convention ? takenOut(into) : SAID
     case 'not-here':
-      return follows ? { kind: 'write', file: 'local', path, said: null } : SAID
+      return follows ? written('local', null) : SAID
   }
 }
 

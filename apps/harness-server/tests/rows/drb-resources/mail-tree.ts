@@ -13,7 +13,7 @@ export async function ran(tree: ReleaseTree, args: readonly string[]): Promise<s
 }
 
 /** A session of the general-purpose definition, and how to send it the calls of one round and read what the last of them gave back. */
-export async function plannedSession(tree: ReleaseTree) {
+export async function plannedSession(tree: ReleaseTree, at: readonly string[] = []) {
   const created = JSON.parse(
     await ran(tree, [
       'create-session',
@@ -21,6 +21,7 @@ export async function plannedSession(tree: ReleaseTree) {
       'general-purpose',
       '--model',
       'anthropic/claude-sonnet-5.6',
+      ...at,
     ]),
   ) as {
     body: { session: string }

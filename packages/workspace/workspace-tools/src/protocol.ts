@@ -18,13 +18,13 @@ export const switchAdoption = describedAdoption({
   revision: '2',
   changes: 'One target of two: a directory or a workspace.',
 })
-const vocabulary = describedAdoption({
+export const vocabulary = describedAdoption({
   owner: OWNER,
   name: 'json-schema',
   revision: '2020-12',
   dialect: 'https://json-schema.org/draft/2020-12/schema',
 })
-const limits = {
+export const limits = {
   maxBytes: 16_384,
   maxDepth: 8,
   maxItems: 64,
@@ -35,7 +35,7 @@ const limits = {
 
 export function tree(value: unknown): JsonValue {
   const read = readJsonText(JSON.stringify(value), limits)
-  if (read.kind !== 'ok') throw new TypeError('SwitchWorkspace protocol JSON is not bounded')
+  if (read.kind !== 'ok') throw new TypeError('the protocol JSON is not bounded')
   return read.value
 }
 

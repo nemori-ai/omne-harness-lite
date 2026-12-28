@@ -103,7 +103,7 @@ export const permissionDeclarationsContract: Contract = Object.freeze({
   keys: 'private',
   conformance: null,
   summary:
-    "The gates of the capabilities a tenant holds, beside the release's own tools. Read in the scope of the tenant. A plugin declares the gates of its own tools: invoke, and any more it names for the tools that write gate: <id>; each is a permission of the plugin titled as declared, asked by default; a default it writes is not read, and ceiling ask makes each call ask.",
+    "The gates of the capabilities a tenant holds, beside the release's own tools. Read in the scope of the tenant. A plugin declares the gates of its own tools: invoke, and any more it names for the tools that write gate: <id>; each is a permission of the plugin titled as declared, asked by default (invoke is not, for a plugin that needs only ports whose effect is read and names no host to reach); a default it writes is not read, and ceiling ask makes each call ask.",
   example: JSON.stringify({
     point: PERMISSION_DECLARATIONS_POINT,
     key: `${GUEST_TOOL_CATEGORY}/notes`,

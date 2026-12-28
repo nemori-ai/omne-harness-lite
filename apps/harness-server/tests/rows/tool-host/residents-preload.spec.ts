@@ -44,6 +44,7 @@ const CODING = [
   'TodoItems',
   'Tools',
   'Web',
+  'Workspace',
 ] as const
 const SYSTEM = { scope: 'system' } as const
 const roots: ReleaseFixture[] = []

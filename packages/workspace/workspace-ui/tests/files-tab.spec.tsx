@@ -483,8 +483,7 @@ describe('files with a draft', () => {
     await idle()
     fireEvent.click(row('cart.ts'))
     await idle()
-    fake.remove('src/cart.ts')
-    fake.write('lib/cart.ts', 'a')
+    fake.slip('src', 'lib')
     const moved = [{ from: 'src', to: 'lib' }]
     act(() =>
       fake.tell({

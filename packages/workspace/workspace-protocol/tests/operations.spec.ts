@@ -17,6 +17,7 @@ const COPIES = [
 const OF_COPIES: readonly string[] = [...COPIES, 'continue-copy']
 const COMMITS: readonly string[] = [...QUERIED, 'claim', ...OF_COPIES]
 const FILES = ['list-files', 'look-at-file', 'read-file', 'find-files']
+const LATER_READS = ['seek-file']
 const LONG = ['write-file', 'send-file-part', 'merge-files', 'read-conventions']
 const WRITES = ['write-file', 'send-file-part', 'declare-convention']
 const AROUND = ['query-write-file', 'merge-files', 'read-overwritten', 'read-changes']
@@ -25,6 +26,7 @@ const READS = [
   'list',
   'describe',
   ...FILES,
+  ...LATER_READS,
   ...AROUND,
   ...CONVENTIONS,
   ...[...QUERIED, ...OF_COPIES].map(name => `query-${name}`),
@@ -294,6 +296,19 @@ describe('the files of an instance', () => {
     for (const why of ['platform', 'file-system', 'nowhere-to-keep', 'no-access', 'too-large'])
       expectRoundTrip(succeeded, { ...file, saving: { kind: 'absent', why } })
     expect(readSample(succeeded, { ...file, saving: { kind: 'absent' } }).ok).toBe(false)
+  })
+
+  it('gives a file the mark it is found by once it was moved, and says where it is now or how far it looked', () => {
+    const { body, outcomes, since } = operations['seek-file']
+    expect(since).toBe(6)
+    expectRoundTrip(body, { ...at, mark: '7:9' })
+    expect(readSample(body, at).ok).toBe(false)
+    expectRoundTrip(outcomes.succeeded, { path: 'lib/a.ts', isWhole: true })
+    expectRoundTrip(outcomes.succeeded, { path: null, isWhole: false })
+    expectRoundTrip(outcomes['not-found'], { what: 'instance', reason: 'replaced' })
+    const file = { ignored: false, kind: 'file', bytes: 0, modifiedMs: 1 }
+    const { succeeded } = operations['look-at-file'].outcomes
+    expectRoundTrip(succeeded, { ...file, mark: '7:9', spelled: 'src/Cart.ts' })
   })
 
   it('reads a part, with the version and the size of the whole', () => {

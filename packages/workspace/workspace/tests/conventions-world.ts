@@ -13,6 +13,7 @@ import {
   type InstanceId,
   type Interpretation,
   type Present,
+  type RelativePath,
   type StockedConvention,
   type StockedConventions,
   type WorkspaceContents,
@@ -59,6 +60,7 @@ export function world(files: Readonly<Record<string, string>> = {}) {
   }
   for (const [path, content] of Object.entries(files)) put(path, content)
   const made: string[] = []
+  const authors: string[] = []
   let beforeWrite: (path: string) => void = () => undefined
   let looks = { now: 0, most: 0, all: 0 }
   type Contents = Pick<WorkspaceContents, 'read' | 'stat'>
@@ -90,7 +92,12 @@ export function world(files: Readonly<Record<string, string>> = {}) {
     return { kind: 'written', version: sha(asked.bytes), overwritten: null, leftover: null }
   }
 
-  const contents: Pick<WorkspaceContents, 'read' | 'stat' | 'write'> = {
+  const contents: Pick<WorkspaceContents, 'read' | 'stat' | 'write' | 'spelled'> = {
+    /** This disk takes any case for one name, and tells the one it was made by. */
+    async spelled({ path }) {
+      const same = (each: string) => each.toLowerCase() === path.toLowerCase()
+      return { kind: 'read', value: ([...things.keys()].find(same) ?? path) as RelativePath }
+    },
     async read({ path }, range) {
       const instead = readsAs?.(path)
       if (instead !== undefined) return instead
@@ -141,7 +148,10 @@ export function world(files: Readonly<Record<string, string>> = {}) {
     news: { tell: () => undefined },
     diagnose: () => undefined,
     changes: {
-      record: async () => ({ kind: 'recorded', position: 1 }),
+      async record(_tenant, _at, { by }) {
+        authors.push(by.reference)
+        return { kind: 'recorded', position: 1 }
+      },
       missed: async () => true,
       madeAs: async () => ({ kind: 'not-recorded' }),
     },
@@ -193,6 +203,7 @@ export function world(files: Readonly<Record<string, string>> = {}) {
     conventions,
     writes,
     made,
+    authors,
     looks: () => looks,
     installs,
     put,

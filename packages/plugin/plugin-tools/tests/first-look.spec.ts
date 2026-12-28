@@ -1,0 +1,44 @@
+import { expect, it } from 'vitest'
+import { firstLook } from '../src/commands.ts'
+
+const EXAMPLE = [
+  'a member, to copy:',
+  '  {"point":"x"}',
+  '  x.js:',
+  '  export function x() {',
+  '  }',
+]
+const EXEMPLARS = 'exemplars using this point:'
+const PORTS = 'ports lent now, with what each method takes and answers:'
+const exemplarsOf = (count: number) =>
+  Array.from({ length: count }, (_, n) => `  exemplar-${n} — ${'s'.repeat(180)}`)
+const portsOf = (count: number) =>
+  Array.from({ length: count }, (_, n) => [
+    `  port-${n}`,
+    `    read   takes: ${'t'.repeat(80)}`,
+    `           answers: ${'a'.repeat(80)}`,
+  ]).flat()
+const MORE = /\d+ more lines\. Ask for one place on its own/u
+
+it('a member to copy is whole however many exemplars use the point: they are left out first', () => {
+  const page = (count: number) => ['x', 'server', EXEMPLARS, ...exemplarsOf(count), ...EXAMPLE]
+  expect(firstLook(page(3))).toEqual(page(3))
+  const shown = firstLook(page(40))
+  expect(shown.slice(-EXAMPLE.length)).toEqual(EXAMPLE)
+  expect(shown.slice(2, 5)).toEqual([EXEMPLARS, ...exemplarsOf(2)])
+  expect(shown.join('\n')).toContain(
+    `… ${page(40).length - shown.length + 1} more lines. Ask for one place on its own`,
+  )
+  expect(new TextEncoder().encode(shown.join('\n')).length).toBeLessThanOrEqual(4096)
+})
+
+it('with no member to copy, what the first ports take is what the page is for, and stays', () => {
+  const shown = firstLook(['x', 'server', PORTS, ...portsOf(40), EXEMPLARS, ...exemplarsOf(3)])
+  expect(shown.slice(3, 6)).toEqual(portsOf(1))
+  expect(shown.join('\n')).toMatch(MORE)
+})
+
+it('the lines after the exemplars are no exemplars: they stay where those give way', () => {
+  const page = ['x', 'server', EXEMPLARS, ...exemplarsOf(40), PORTS, ...portsOf(2), ...EXAMPLE]
+  expect(firstLook(page).slice(-12)).toEqual([PORTS, ...portsOf(2), ...EXAMPLE])
+})

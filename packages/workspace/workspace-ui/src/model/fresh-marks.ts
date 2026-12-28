@@ -3,7 +3,7 @@ import type {
   WorkspaceProtocol,
   WorkspaceRecordedChangeBody,
 } from '@omne-harness/workspace-protocol'
-import { isIn } from './change-names.ts'
+import { isIn, type Move } from './change-names.ts'
 import type { FileAt } from './file-reads.ts'
 import type { WatchedInstance } from './file-watch.ts'
 import { FRESH_KEPT, freshAfter, freshWithout, type Fresh, type FreshFiles } from './fresh-files.ts'
@@ -156,6 +156,14 @@ export class FreshMarks {
   async saved({ at, path }: FileAt, version: string): Promise<void> {
     await this.readOn(at)
     this.#leaveOut(at, (each, was) => each === path && was.version === version)
+  }
+
+  moved(at: WatchedInstance, { from, to }: Move): void {
+    const before = this.#read(at)
+    const files = [{ kind: 'moved', from, path: to }] as const
+    const change = { position: before.position, by: { kind: 'person' }, files } as const
+    this.#put(at, { ...before, fresh: freshAfter(before.fresh, [change]) })
+    this.#sayUnless(at, before)
   }
 
   gone({ at, path }: FileAt): void {

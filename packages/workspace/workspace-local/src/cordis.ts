@@ -103,6 +103,7 @@ type Contents = Pick<
 class LocalContents extends WorkspaceContentsService {
   readonly list: WorkspaceFiles<unknown>['list']
   readonly look: WorkspaceFiles<unknown>['look']
+  readonly seek: WorkspaceFiles<unknown>['seek']
   readonly read: WorkspaceFiles<unknown>['read']
   readonly find: WorkspaceFiles<unknown>['find']
   readonly readOverwritten: WorkspaceFiles<unknown>['readOverwritten']
@@ -117,6 +118,7 @@ class LocalContents extends WorkspaceContentsService {
     super(ctx)
     this.list = files.list
     this.look = files.look
+    this.seek = files.seek
     this.read = files.read
     this.find = files.find
     this.readOverwritten = files.readOverwritten
@@ -132,11 +134,13 @@ class LocalContents extends WorkspaceContentsService {
 
 class LocalConventions extends WorkspaceConventionsService {
   readonly read: WorkspaceConventions<unknown>['read']
+  readonly of: WorkspaceConventions<unknown>['of']
   readonly declare: WorkspaceConventions<unknown>['declare']
   readonly fate: WorkspaceConventions<unknown>['fate']
   constructor(ctx: Context, face: WorkspaceConventions<unknown>) {
     super(ctx)
     this.read = face.read
+    this.of = face.of
     this.declare = face.declare
     this.fate = face.fate
   }

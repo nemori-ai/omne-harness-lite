@@ -384,6 +384,7 @@ export function toolRowsOperatorConfig(options: { storageRoot: string; exaEndpoi
       Models: { resultMaxBytes: 131_072 },
       Usage: { resultMaxBytes: 131_072 },
       SwitchWorkspace: { resultMaxBytes: 65_536 },
+      Workspace: { resultMaxBytes: 65_536 },
       IsolatedCopies: { resultMaxBytes: 65_536 },
       Loops: { resultMaxBytes: 65_536 },
       OmneExtensionPoints: { resultMaxBytes: 131_072 },
@@ -607,6 +608,7 @@ export function operatorLayer(options: {
           checkpointsDirectory: join(options.storageRoot, 'workspace-checkpoints'),
           copiesDirectory: join(options.storageRoot, 'workspace-copies'),
           sentParts: { heldBytes: 64 * 1024 * 1024, keepMs: 600_000 },
+          pluginReads: { maxConcurrent: 32, perTenant: 16, perCall: 8, waitMs: 15_000 },
         },
       },
       {

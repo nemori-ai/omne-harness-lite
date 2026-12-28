@@ -164,6 +164,7 @@ describe('Skills in a real coding session', () => {
         'Tools',
         'Usage',
         'Web',
+        'Workspace',
       ])
     },
   )

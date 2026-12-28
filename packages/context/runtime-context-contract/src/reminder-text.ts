@@ -8,9 +8,10 @@ function json(value: unknown): string {
   if (value !== null && typeof value === 'object')
     return `{${Object.keys(value)
       .sort()
-      .map(key => `${JSON.stringify(key)}:${json((value as Record<string, unknown>)[key])}`)
+      .map(key => `${json(key)}:${json((value as Record<string, unknown>)[key])}`)
       .join(',')}}`
-  return JSON.stringify(value)
+  // The same JSON, in which no text of a value reads as the end of the element it stands in.
+  return JSON.stringify(value).replaceAll('</', '<\\/')
 }
 
 function valueText(state: BlockState): string {
