@@ -101,10 +101,14 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
           const example = after.slice(0, end < 0 ? after.length : end).map(line => line.slice(2))
           verdicts.set(point, { open: verdict?.[1] === 'open', said: verdict?.[2] ?? '', example })
         }
-        // A port says how a plugin asks for it and what each of its methods takes and answers.
+        // The page of the ports says how a plugin asks for one, and has a line for the methods of each.
         const ports = shown[points.indexOf('plugin.ports')] ?? ''
         expect(ports).toContain('under needs on its server side')
-        expect(ports).toMatch(/^  notifications\n    send   takes: .+\n\s+answers: .+$/mu)
+        const lent = [...ports.matchAll(/^  借给 Plugin 的口「(.+?)」/gmu)].map(([, key]) => key)
+        expect(lent).toContain('workspace-files')
+        for (const key of lent) expect(ports).toContain(`\n  ${key ?? ''}.`)
+        expect(ports).toMatch(/^  notifications\.send\(\{ .+ \}\)/mu)
+        expect(ports).toMatch(/^  web\.fetch\(\{ url \}\) — only GET is sent$/mu)
         // A point that takes code says what the code gives back and where the ports of a call come from.
         const code = shown[points.indexOf('access.protocols')] ?? ''
         expect(code).toMatch(/^your code gives back: a protocol written as data and its handlers/mu)
@@ -115,7 +119,7 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
         )
         const builtins = shown[points.indexOf('loop-extension.builtins')] ?? ''
         expect(builtins).toContain(
-          'your code gets no ports here: a call of this point names no caller',
+          'each call of your code carries the ports of its caller: argument 1 has them as ports, opened for its principal',
         )
         console.log(
           `server points:\n${[...verdicts].map(([point, v]) => `  ${point}: ${v.open ? 'open' : 'closed'} ${v.said}`).join('\n')}`,

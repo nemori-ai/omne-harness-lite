@@ -11,6 +11,8 @@ import { identityOf, mentionedFile } from './file-identity.ts'
 import type { FileAt, FileReads } from './file-reads.ts'
 import { workspaceFileSource } from './file-source.ts'
 import { lookAt, type FirstSeen } from './file-standing.ts'
+import type { FileMarks } from './file-marks.ts'
+import type { FileSeeking } from './file-seeking.ts'
 import type { FileTrails } from './file-trails.ts'
 import { nameOf, type FileRoot } from './file-tree.ts'
 import type { WatchedInstance } from './file-watch.ts'
@@ -81,6 +83,8 @@ export function createFileOpener(
     writes: FileWrites
     watch: WatchInstance
     trails: FileTrails
+    marks: FileMarks
+    seeking: FileSeeking
     keeping: Pick<DraftKeeping, 'opened' | 'catchUp'>
     place: () => FilePlace | undefined
     after: (ms: number, run: () => void) => () => void
@@ -98,7 +102,8 @@ export function createFileOpener(
     hasDraft: (identity: string) => boolean
   }>,
 ): FileOpener {
-  const { reads, writes, watch, trails, keeping, place, choices, drawBeside, hasDraft } = given
+  const { reads, writes, watch, trails, marks, seeking, keeping } = given
+  const { place, choices, drawBeside, hasDraft } = given
   let latest = 0
 
   function sourceOf(within: Within, path: string, first: FirstSeen, tab: FileTab): FileSource {
@@ -106,6 +111,7 @@ export function createFileOpener(
     const identity = identityOf(file)
     const put = { isDone: false }
     Object.assign(tab, { file, within, apart: null, put })
+    if (first !== 'gone') marks.saw(file, first.mark)
     const openBeside = async (href: string): Promise<BesideAnswer> => {
       const beside = linkedPath(path, href)
       if (beside === null)
@@ -124,6 +130,8 @@ export function createFileOpener(
       hearing: tab.hearing,
       isDrafted: () => hasDraft(identity),
       isPutting: () => tab.ask.read() !== null || put.isDone,
+      marks,
+      seeking,
       looked: () => keeping.opened(identity),
       file,
       name: nameOf(path),
@@ -178,16 +186,21 @@ export function createFileOpener(
 
   async function show(
     within: Within,
-    path: string,
+    asked: string,
     apart: string | null = null,
   ): Promise<OpenedFile> {
     latest += 1
     const mine = latest
     const open = place()?.here() ?? null
     if (open === null) return notOpened('现在没有打开的会话')
-    const file = { at: within.at, path }
-    if (apart === null && hasDraft(identityOf(file))) await keeping.catchUp(file)
-    const answer = apart === null ? await lookAt(reads, file, PART_BYTES) : NOT_THERE
+    const named = { at: within.at, path: asked }
+    const isDrafted = apart === null && hasDraft(identityOf(named))
+    const moved = isDrafted ? await keeping.catchUp(named) : named
+    const there = apart === null ? await lookAt(reads, named, PART_BYTES) : NOT_THERE
+    const isElsewhere = there.kind === 'gone' && moved.path !== named.path
+    const file = isElsewhere ? moved : named
+    const answer = isElsewhere ? await lookAt(reads, file, PART_BYTES) : there
+    const path = (answer.kind === 'read' && answer.value.spelled) || file.path
     if (mine !== latest) return { kind: 'overtaken' }
     const isLeft = answer.kind === 'gone' && hasDraft(identityOf(file, apart))
     if (answer.kind !== 'read' && !isLeft)

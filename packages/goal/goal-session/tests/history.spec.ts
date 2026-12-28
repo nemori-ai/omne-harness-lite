@@ -183,6 +183,63 @@ describe('the tool calls a judging is shown', () => {
     })
   })
 
+  describe('beside what was written by none of them', () => {
+    const wrote = (path: string) => ({
+      tool: 'by the system',
+      command: null,
+      path,
+      exit: null,
+      writes: true,
+      output: `${path} was brought in`,
+    })
+    const reminding = (id: string, words: string) => ({
+      id,
+      kind: 'message.system_reminder',
+      payload: { message: { role: 'system_reminder', blocks: [{ kind: 'text', text: words }] } },
+    })
+    const reminder = (words: string) =>
+      words.startsWith('Changed: ') ? words.slice(9).split(' ').map(wrote) : []
+    const pages = () => [
+      page([
+        reminding('r0', 'Changed: a.ts b.ts'),
+        asking(['c1', 'Shell', run('test')]),
+        answering('c1', 'passed'),
+        reminding('r1', 'Changed: c.ts'),
+        reminding('r2', 'something else'),
+        asking(['c2', 'Shell', run('test')], ['c3', 'Shell', run('lint')]),
+        answering('c3', 'clean'),
+        answering('c2', 'passed again'),
+      ]),
+    ]
+
+    it('stand where a reminder tells of it, and what no entry tells yet stands last', async () => {
+      const sinceTheLast = async () => ({
+        kind: 'read' as const,
+        value: [{ ref: 'took/d.ts', ...wrote('d.ts') }],
+      })
+      const { history, state } = world({ reminder, sinceTheLast })
+      state.pages = pages()
+      const read = await history.calls(TENANT, SESSION, at('41'))
+      const calls = read.kind === 'read' ? read.value : []
+      expect(calls.map(({ order, path, command }) => [order, path ?? command])).toEqual([
+        [0, 'a.ts'],
+        [1, 'b.ts'],
+        [2, 'test'],
+        [3, 'c.ts'],
+        [4, 'lint'],
+        [5, 'test'],
+        [6, 'd.ts'],
+      ])
+      expect(new Set(calls.map(({ ref }) => ref)).size).toBe(calls.length)
+    })
+
+    it('cannot be told while that cannot be', async () => {
+      const { history, state } = world({ sinceTheLast: async () => ({ kind: 'unavailable' }) })
+      state.pages = pages()
+      expect(await history.calls(TENANT, SESSION, at('41'))).toEqual({ kind: 'unavailable' })
+    })
+  })
+
   it('are none for a text that names no tenant: nothing is read', async () => {
     const { history, asked } = world()
     expect(await history.calls('not-a-tenant', SESSION, at('41'))).toEqual({

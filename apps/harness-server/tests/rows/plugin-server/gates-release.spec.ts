@@ -37,7 +37,7 @@ const manifest = (members: readonly object[]) =>
     schema: 1,
     name: 'office',
     summary: 'Reads the agenda and sends notices.',
-    server: { members },
+    server: { needs: ['storage'], members },
   })
 const SOURCE = { point: 'tool.entry-sources', key: 'office__', module: 'tools.js', export: 'tools' }
 

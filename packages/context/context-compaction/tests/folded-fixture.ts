@@ -159,6 +159,7 @@ export type Entry = Readonly<{
   ref: RecordEntryRef
   sequence: string
   message: Message
+  delivered?: true
 }>
 
 export function entry(ref: string, sequence: number, message: Message): Entry {
@@ -191,6 +192,7 @@ export type InputOptions = Readonly<{
   origin?: RecordEntryRef
   archive?: string | null
   canHandoff?: boolean
+  handoffsSpent?: boolean
   protected?: readonly RecordEntryRef[]
   barriers?: readonly RecordEntryRef[]
   base?: CompactionInput['history']['base']
@@ -212,6 +214,7 @@ export function makeInput(options: InputOptions): {
     sequence: item.sequence,
     message: item.message,
     represented: [item.message],
+    ...(item.delivered && { delivered: item.delivered }),
   }))
   const logOrder = entries.map(item => item.ref)
   const origin = options.origin ?? logOrder[0]
@@ -238,6 +241,7 @@ export function makeInput(options: InputOptions): {
         ? {}
         : { archive: options.archive }),
       ...(options.canHandoff === undefined ? {} : { canHandoff: options.canHandoff }),
+      ...(options.handoffsSpent === undefined ? {} : { handoffsSpent: options.handoffsSpent }),
     },
     frame: options.frame ?? { system: [], tools: [] },
     target: {

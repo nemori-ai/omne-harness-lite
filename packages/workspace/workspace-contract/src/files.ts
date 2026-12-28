@@ -23,6 +23,8 @@ export function pathBelow(directory: RelativePath, name: string): RelativePath {
   return (directory === ROOT_PATH ? name : `${directory}/${name}`) as RelativePath
 }
 
+export const foldedPath = (path: string): string => path.normalize('NFC').toLowerCase()
+
 export const FILE_PAGES = Object.freeze({ entries: 500, hits: 200, partBytes: 512 * 1024 })
 
 export type FileThing =
@@ -32,14 +34,26 @@ export type FileThing =
 
 export type FileLook = FileThing & Readonly<{ ignored: boolean }>
 
-/** Whether what a file holds, or a new file in a directory, can be written here, and if not, why. */
 export type Saving =
   | Readonly<{ kind: 'offered' }>
   | Readonly<{
       kind: 'absent'
       why: 'platform' | 'file-system' | 'nowhere-to-keep' | 'no-access' | 'too-large' | 'shared'
     }>
-export type FileLooked = FileLook & Readonly<{ saving: Saving | null; version?: ContentVersion }>
+declare const fileMarkValue: unique symbol
+/** What a file keeps wherever it goes on its volume, and no other file has: one that only holds the same has another. */
+export type FileMark = string & { readonly [fileMarkValue]: true }
+
+export type FileLooked = FileLook &
+  Readonly<{
+    saving: Saving | null
+    version?: ContentVersion
+    mark?: FileMark
+    spelled?: RelativePath
+  }>
+
+export type FileSought = Readonly<{ path: RelativePath | null; isWhole: boolean }>
+
 export type FileEntry = FileLook & Readonly<{ name: string }>
 
 export type FilesSkipped = Readonly<{ why: string; count: number; first: readonly string[] }>

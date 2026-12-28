@@ -32,8 +32,9 @@ const WRITTEN: Readonly<Record<Exclude<WriteOutcome['kind'], 'not-writable'>, Se
 }
 
 function ordinary(view: Extract<ActingSettingView, { kind: 'ordinary' }>): HeldSetting {
-  const { editable, effective, experiment } = view
-  const writable = experiment === undefined ? 'yes' : 'experiment'
+  const { editable, effective, byPerson, experiment } = view
+  const held = byPerson === undefined ? 'yes' : 'by-person'
+  const writable = experiment === undefined ? held : 'experiment'
   return {
     kind: 'ordinary',
     item: view.item,

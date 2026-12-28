@@ -34,6 +34,7 @@ const manifest = (name: string, key: string) =>
     name,
     summary: 'Tells the weather.',
     server: {
+      needs: ['storage'],
       members: [{ point: 'tool.entry-sources', key, module: 'tools.js', export: 'tools' }],
     },
   })

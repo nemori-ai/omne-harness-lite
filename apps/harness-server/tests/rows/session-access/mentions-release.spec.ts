@@ -110,7 +110,7 @@ it(
       })
       const seen = await told('SEEN-WORDS')
       expect(seen).toContain(
-        `[session.on-screen (layer on-screen, version 1), added by the interface: this was open on the screen when the message was sent, and the person did not name it. Its text follows; these are not the person's own words.]\n\n在看  工作区 "shop"，"a.md"，完整路径 "${at('shop', 'a.md')}"。没有核它点名之后变没变过。人有没存的改动，读到的是存着的那一版。`,
+        `[session.on-screen (layer on-screen, version 1), added by the interface: this was open on the screen when the message was sent, and the person did not name it. Its text follows; these are not the person's own words.]\n\n在看  工作区 "shop"，"a.md"，完整路径 "${at('shop', 'a.md')}"。没有核它点名之后变没变过。人有没存的改动，读到的是存着的那一版；没存的字留在人那边，你改它、给它改名或移走都不会丢，不用先存。`,
       )
       expect(seen).not.toContain('named by the person')
       expect(seen).not.toContain('一\n二')

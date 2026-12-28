@@ -1,3 +1,4 @@
+import { because } from './reasons.ts'
 import { ROOT_PATH, relativePath, type RelativePath } from './files.ts'
 import {
   NotSettings,
@@ -57,7 +58,11 @@ function writtenIn(
 /** What is written locally goes before what is shared, name by name. */
 export function readCopySettings(files: SettingsTexts): CopySettingsRead {
   const read = readBoth(files, writtenIn)
-  if (read.kind === 'unreadable') return read
+  if (read.kind === 'unreadable') {
+    const line = / in line (\d+)$/u.exec(read.reason)?.[1]
+    const word = line === undefined ? 'wrong-value' : 'not-json'
+    return { ...read, reason: because(word, line ?? read.reason) }
+  }
   const { shared, local } = read
   const { bring, prepare = null, check = null } = { ...shared?.settings, ...local?.settings }
   return {

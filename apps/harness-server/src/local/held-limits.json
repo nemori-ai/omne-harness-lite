@@ -454,7 +454,7 @@
       "field": "DISPATCH_POLICY.maxOpen",
       "holds": "一个派发方会话开着的派发",
       "taken": "受理时写入 open 为 1 的行（`packages/dispatch/dispatch-local/src/storage/facts.ts#INSERT INTO dp_dispatches`）",
-      "returned": "每次更新按状态重算 open（`packages/dispatch/dispatch-local/src/storage/facts.ts#UPDATE dp_dispatches SET state = ?, open = ?`），只有 accepted 与 started 算开着（`packages/dispatch/dispatch-contract/src/values.ts#export const OPEN_STATES: readonly DispatchState[] = ['accepted', 'started']`）：报告、失败、交出或撤回成立就置 0，撤回已成立而停止没证实的也不再占，另列在待对账里；计数在存储里，进程退出也不清",
+      "returned": "每次更新按状态重算 open（`packages/dispatch/dispatch-local/src/storage/facts.ts#UPDATE dp_dispatches SET state = ?, open = ?`），只有 accepted 与 started 算开着（`packages/dispatch/dispatch-contract/src/open.ts#export const OPEN_STATES: readonly DispatchState[] = ['accepted', 'started']`）：报告、失败、交出或撤回成立就置 0，撤回已成立而停止没证实的也不再占，另列在待对账里；计数在存储里，进程退出也不清",
       "whenFull": "答 too-many-open（`packages/dispatch/dispatch-contract/src/accept.ts#[facts => facts.open >= facts.maxOpen, 'too-many-open'],`），这次派发不受理",
       "guard": "`packages/dispatch/dispatch/tests/dispatching.spec.ts#a withdrawn dispatch whose stop is not confirmed takes no place, and is reconciled until it is`"
     },
@@ -626,6 +626,33 @@
       "returned": "留满 LOCAL_OVERWRITTEN.keepMs 之后，下一次要存或要改时清掉 `packages/execution/execution-environment-host-local/src/content-swap/kept-files.ts#if (expired(Number(keptAtMs)))`；没写完就停下的那一份照同样的期限清，所以进程中途退出也归还",
       "whenFull": "不开始新的按内容改与删，答 capacity（`packages/execution/execution-environment-host-local/src/content-swap/kept-files.ts#{ full: 'setAside', freesAtMs: oldestMs + limits.overwrittenKeepMs }`），写明是这个租户的另存满了而不是磁盘满了、最早的那一份什么时候清掉；单个文件太大的在换上之前就答 `packages/execution/execution-environment-host-local/src/content-swap/kept-files.ts#{ full: 'tooLargeToSetAside', mostBytes }`，写明最大能另存多大。两种都让文件不变；不先清没到期的，别的租户照样能改。已经换上之后才发现的那一份照样存",
       "guard": "`packages/execution/execution-environment-host-local/tests/content-swap/changes.spec.ts#stops new changes at the bound of what is set aside, and goes on when it has been cleared`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_PLUGIN_READS.maxConcurrent",
+      "holds": "全部租户合起来，替 Plugin 的代码正在做的读：列一页、读一份、找一次或认一个名字，从轮到它到答复占一个",
+      "taken": "轮到它时，三处一起加一：全进程的 `apps/harness-server/src/rows/workspace/reading-turns.ts#this.#running += 1`、这个租户的与这次调用的",
+      "returned": "读答复、失败或抛出之后，都在 finally 里 `apps/harness-server/src/rows/workspace/reading-turns.ts#turns.leave(reader)`：三处一起减一，再让下一个进来；进程退出时随进程清空",
+      "whenFull": "排队（`apps/harness-server/src/rows/workspace/reading-turns.ts#call.queue.add(waiter)`）：租户轮着来，一个租户的几次调用也轮着来，到了自己上限的先跳过。一次口调用从开始算满 waitMs，它还在等的都不再等，答不可用并写明请再问一次；这次调用结束时，它排着的当场撤掉（`apps/harness-server/src/rows/workspace/reading-turns.ts#turns.giveUp(reader, waiter)`）",
+      "guard": "`apps/harness-server/tests/rows/workspace/reading-turns.spec.ts#are so many at once, one goes to the next when one ends however it ends, and are all free again`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_PLUGIN_READS.perTenant",
+      "holds": "一个租户的 Plugin 代码正在做的读，占法同上",
+      "taken": "轮到它时，三处一起加一：全进程的 `apps/harness-server/src/rows/workspace/reading-turns.ts#this.#running += 1`、这个租户的与这次调用的",
+      "returned": "读答复、失败或抛出之后，都在 finally 里 `apps/harness-server/src/rows/workspace/reading-turns.ts#turns.leave(reader)`：三处一起减一，再让下一个进来；进程退出时随进程清空",
+      "whenFull": "排队（`apps/harness-server/src/rows/workspace/reading-turns.ts#call.queue.add(waiter)`）：租户轮着来，一个租户的几次调用也轮着来，到了自己上限的先跳过。一次口调用从开始算满 waitMs，它还在等的都不再等，答不可用并写明请再问一次；这次调用结束时，它排着的当场撤掉（`apps/harness-server/src/rows/workspace/reading-turns.ts#turns.giveUp(reader, waiter)`）",
+      "guard": "`apps/harness-server/tests/rows/workspace/reading-turns.spec.ts#are only so many of one tenant and of one call: another tenant gets one at once, however much waits`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_PLUGIN_READS.perCall",
+      "holds": "一次调用（一次工具调用，或人在界面上发起的一次）里正在做的读，占法同上",
+      "taken": "轮到它时，三处一起加一：全进程的 `apps/harness-server/src/rows/workspace/reading-turns.ts#this.#running += 1`、这个租户的与这次调用的",
+      "returned": "读答复、失败或抛出之后，都在 finally 里 `apps/harness-server/src/rows/workspace/reading-turns.ts#turns.leave(reader)`：三处一起减一，再让下一个进来；进程退出时随进程清空",
+      "whenFull": "排队（`apps/harness-server/src/rows/workspace/reading-turns.ts#call.queue.add(waiter)`）：租户轮着来，一个租户的几次调用也轮着来，到了自己上限的先跳过。一次口调用从开始算满 waitMs，它还在等的都不再等，答不可用并写明请再问一次；这次调用结束时，它排着的当场撤掉（`apps/harness-server/src/rows/workspace/reading-turns.ts#turns.giveUp(reader, waiter)`）",
+      "guard": "`apps/harness-server/tests/rows/workspace/reading-turns.spec.ts#are only so many of one tenant and of one call: another tenant gets one at once, however much waits`"
     }
   ]
 }

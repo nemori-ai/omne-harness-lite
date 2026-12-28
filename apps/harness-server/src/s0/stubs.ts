@@ -169,8 +169,17 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   'drb-notification': { provides: [], injects: [], phase: 'composition' },
   live: {
-    provides: ['liveLegs', 'modelLiveHandshake'],
-    injects: ['principalIssuer', 'livePrincipal', 'dynamis'],
+    provides: ['liveLegs', 'modelLiveHandshake', 'liveFront'],
+    injects: [
+      'principalIssuer',
+      'principalVerifier',
+      'livePrincipal',
+      'dynamis',
+      'locality',
+      'definitionMappings',
+      'sessionModesInstallation',
+      'sessionWorkingDirectory',
+    ],
     phase: 'composition',
   },
   'drb-resources': { provides: [], injects: [], phase: 'composition' },
@@ -213,7 +222,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     phase: 'composition',
   },
   'session-handoffs': {
-    provides: ['sessionHandoffsLifted'],
+    provides: ['sessionHandoffLimit'],
     injects: ['tenantIndependentSettings'],
     phase: 'composition',
   },
@@ -725,7 +734,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     ],
   },
   'context-compaction': {
-    provides: ['agentCompaction', 'compactionModelEvidence'],
+    provides: ['agentCompaction', 'compactionModelEvidence', 'compactionParameters'],
     injects: [
       'storage',
       'agentAccessCheck',

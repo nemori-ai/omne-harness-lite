@@ -286,20 +286,21 @@ describe('tenant and advance', () => {
     expect(current.configuration).toEqual(before.run.adoption)
   })
 
-  it('without owner domains the read asks the session index; with them it asks the projection the tenant keeps', async () => {
+  it('without owner domains the read asks the session index; with them it never does: what this process committed it knows', async () => {
     const plain = await provided('conditions-index-plain')
-    const before = plain.s.controls?.reads.length ?? 0
     ok(await plain.read())
-    const asked = plain.s.controls?.reads.slice(before) ?? []
+    const asked = plain.s.controls?.reads ?? []
     expect(asked).toContain('session.execution')
     expect(asked).not.toContain('session.execution-session')
 
-    // The lookup answers unregistered and this scene keeps no projection: nothing is found, and the
-    // session index that still holds the row is not asked.
+    // The lookup answers unregistered and this scene keeps no projection: the session is known from
+    // its commit, and has no domain to read from.
     const owned = await provided('conditions-index-owned', { sessionDomains: 'unregistered' })
     const from = owned.s.controls?.reads.length ?? 0
-    expect(await owned.read()).toEqual({ failure: { kind: 'denied', action: 'read-conditions' } })
+    expect(await owned.read()).toMatchObject({
+      failure: { kind: 'unavailable', diagnostic: 'the session has no transaction domain' },
+    })
     const projected = owned.s.controls?.reads.slice(from) ?? []
-    expect(projected).toEqual(['session.execution-session'])
+    expect(projected).toEqual([])
   })
 })

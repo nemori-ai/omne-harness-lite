@@ -19,10 +19,10 @@ import {
   type TenantId,
 } from '@omne-harness/live-contract'
 
-/** The entries of the device side: an offer, the same offer again, leaving, losing the device's way in, the changes of one leg, and the input sources of its calls. */
+/** The entries of the device side: an offer, the same offer again, leaving, losing the device's way in, the changes of one leg, whether a session has a call here, and the input sources of its calls. */
 export type LiveDeviceLegs = Pick<
   LiveLegs,
-  'offer' | 'recognize' | 'leave' | 'lose' | 'subscribe'
+  'offer' | 'recognize' | 'leave' | 'lose' | 'subscribe' | 'holds'
 > &
   LiveIntake
 
@@ -39,6 +39,7 @@ export abstract class LiveLegsService extends Service implements LiveDeviceLegs 
   abstract readonly leave: LiveLegs['leave']
   abstract readonly lose: LiveLegs['lose']
   abstract readonly subscribe: LiveLegs['subscribe']
+  abstract readonly holds: LiveLegs['holds']
   abstract readonly sources: LiveIntake['sources']
   abstract readonly switch: LiveIntake['switch']
 }

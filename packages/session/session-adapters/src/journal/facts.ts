@@ -181,6 +181,7 @@ export type FactBody =
       step: StepId
       batch: Pick<InputBatch, 'id' | 'watermark'>
       passed?: readonly InputId[]
+      before?: LoopData
     }>
   | Readonly<{
       kind: 'request.adopted'

@@ -177,7 +177,6 @@ export interface SessionWork<P> {
         value: RoutedInput
         seen?: SenderView
         mentions?: readonly Mention[]
-        reselect?: Readonly<{ loop: string; authorization: DurableEvidence }>
       }>,
   ): Reply<CommitReceipt>
   withdrawInput(input: Mutation<P> & Readonly<{ acceptId: string }>): Reply<InputWithdrawal>
@@ -261,7 +260,7 @@ export interface SessionWork<P> {
         completion: DurableEvidence
       }>,
   ): Reply<CommitReceipt>
-  noteHandoffLimit(input: Mutation<P>): Reply<CommitReceipt>
+  noteHandoffLimit(input: Mutation<P> & Readonly<{ limit: number }>): Reply<CommitReceipt>
   completeExternalConsumption(
     input: Mutation<P> &
       Readonly<{

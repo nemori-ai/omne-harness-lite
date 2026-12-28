@@ -2,20 +2,13 @@
 export type DeviceDrafts = Readonly<{
   /** Nothing kept answers undefined. Rejects when this device cannot say. */
   read: (key: string) => Promise<unknown>
-  /** What is under `gone` is taken away in the same write: either all of it is done or none. */
-  write: (key: string, draft: unknown, gone: readonly string[]) => Promise<void>
-  remove: (keys: readonly string[]) => Promise<void>
+  /** All of it is done or none. */
+  writeAll: (
+    entries: readonly (readonly [key: string, value: unknown])[],
+    gone: readonly string[],
+  ) => Promise<void>
   identities: () => Promise<readonly string[]>
 }>
-
-/** Several at once as well: all of it is done or none. */
-export type KeyedStore = DeviceDrafts &
-  Readonly<{
-    writeAll: (
-      entries: readonly (readonly [key: string, value: unknown])[],
-      gone: readonly string[],
-    ) => Promise<void>
-  }>
 
 /** What one person has of them. Nobody finds, changes or counts the drafts of another. */
 export function draftsOf(device: DeviceDrafts, person: string): DeviceDrafts {
@@ -23,8 +16,11 @@ export function draftsOf(device: DeviceDrafts, person: string): DeviceDrafts {
   const ownOf = (identities: readonly string[]) => identities.map(identity => own + identity)
   return {
     read: identity => device.read(own + identity),
-    write: (identity, draft, gone) => device.write(own + identity, draft, ownOf(gone)),
-    remove: identities => device.remove(ownOf(identities)),
+    writeAll: (entries, gone) =>
+      device.writeAll(
+        entries.map(([identity, draft]) => [own + identity, draft]),
+        ownOf(gone),
+      ),
     identities: async () =>
       (await device.identities())
         .filter(key => key.startsWith(own))
@@ -47,7 +43,7 @@ const committed = (transaction: IDBTransaction): Promise<void> =>
   })
 
 /** Drafts in a database of the browser. It opens on first use, and again after it failed or was closed. */
-export function databaseDrafts(factory: IDBFactory, name: string): KeyedStore {
+export function databaseDrafts(factory: IDBFactory, name: string): DeviceDrafts {
   let opening: Promise<IDBDatabase> | null = null
   const open = (): Promise<IDBDatabase> => {
     if (opening !== null) return opening
@@ -74,16 +70,13 @@ export function databaseDrafts(factory: IDBFactory, name: string): KeyedStore {
     change(transaction.objectStore(STORE))
     return committed(transaction)
   }
-  const writeAll: KeyedStore['writeAll'] = (entries, gone) =>
-    writing(store => {
-      for (const each of gone) store.delete(each)
-      for (const [key, value] of entries) store.put(value, key)
-    })
   return {
     read: key => reading(store => store.get(key)),
-    write: (key, draft, gone) => writeAll([[key, draft]], gone),
-    remove: keys => writeAll([], keys),
-    writeAll,
+    writeAll: (entries, gone) =>
+      writing(store => {
+        for (const each of gone) store.delete(each)
+        for (const [key, value] of entries) store.put(value, key)
+      }),
     identities: async () => (await reading(store => store.getAllKeys())).map(String),
   }
 }

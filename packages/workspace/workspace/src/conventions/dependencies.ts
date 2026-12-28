@@ -8,7 +8,7 @@ import type {
 
 export type ConventionsDependencies<P> = Readonly<{
   instances: Pick<WorkspaceInstances<P>, 'verify'>
-  contents: Pick<WorkspaceContents, 'read' | 'stat'>
+  contents: Pick<WorkspaceContents, 'read' | 'stat' | 'spelled'>
   /** Where the calls on one write meet. */
   writes: Pick<WorkspaceFileWrites<P>, 'write' | 'fate'>
   interpretations: Interpretations

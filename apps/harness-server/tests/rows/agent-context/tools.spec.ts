@@ -1,3 +1,4 @@
+import { callHandover, DEFAULT_COMPACTION_CONFIGURATION } from '@omne-harness/context-compaction'
 import { describe, expect, it } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Adoption, RuntimeConditions } from '@omne-harness/agent-contract'
@@ -150,7 +151,27 @@ describe('agent-context row: the sixth group over the release Catalog', () => {
       'agentCompactionInputs',
     ])
     expect(declared.manifest.injects).not.toContain(toolCatalogKey)
-    expect(agentContextPluginInput).toEqual({ toolLookup: catalogToolLookup })
+    expect(agentContextPluginInput.toolLookup).toBe(catalogToolLookup)
+  })
+
+  it('folds what a live call is told by the parameters of the deployment, and by the shipped ones without them', () => {
+    const calls = Array.from({ length: 9 }, (_, at) => ({
+      kind: 'tool_call',
+      id: `c${at}`,
+      visibility: { toHuman: true, toModel: true },
+      callId: `call-${at}`,
+      name: `Tool${at}`,
+      arguments: { kind: 'object', entries: [] },
+    }))
+    const message = { id: 'msg_abcdefghijklmnopqrstuv', role: 'assistant', blocks: calls }
+    const history = [{ ref: 'r1', sequence: '1', message, represented: [message] }] as never
+    const told = (value?: object) => {
+      const ctx = { get: () => (value === undefined ? undefined : { value }) } as never
+      return agentContextPluginInput.handover(history, ctx).doing
+    }
+    expect(told()).toBe(callHandover(history).doing)
+    const two = { ...DEFAULT_COMPACTION_CONFIGURATION, callActionsShown: 2 }
+    expect(told(two)?.match(/Tool\d/gu)).toEqual(['Tool7', 'Tool8'])
   })
 
   it('gives Files and Shell exactly, each with the release definition, and the model sees their commands, summaries and schemas', async () => {

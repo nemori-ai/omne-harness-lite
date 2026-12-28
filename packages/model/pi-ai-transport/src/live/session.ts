@@ -2,8 +2,8 @@ import type { LiveAsk } from '@omne-harness/model-contract'
 import type { LiveFact, LiveSession } from '@omne-harness/model-contract/provider'
 import type { RouteAccounting } from '../config.ts'
 import { transcriptSegments, unrefTimer, type LiveTimer } from './segments.ts'
-import { createTurnWriteGate, TURN_WRITE_CAP_MS } from './turn-gate.ts'
-import { commandMessage, deltaIdOf, factsOf, LIVE_CLOSE, mediaMessage } from './wire.ts'
+import { commandOutbox, type AppendLimit } from './outbox.ts'
+import { deltaIdOf, factsOf, LIVE_CLOSE, mediaMessage } from './wire.ts'
 
 /** The part of a WebSocket a session uses; Node's own `WebSocket` is one. */
 export type LiveSocket = Readonly<{
@@ -23,6 +23,7 @@ export type LiveSessionInput = Readonly<{
   accounting: Pick<RouteAccounting, 'place' | 'costUnit' | 'generation'>
   /** The questions of the request, weighed on the decisions of the upstream. */
   asks?: readonly LiveAsk[]
+  append: AppendLimit
   socket: LiveSocketFactory
   signal: AbortSignal
   /** The socket is gone: its connection seat is free again. Called once. */
@@ -64,19 +65,6 @@ export function factQueue(gone: () => boolean, stop: () => void) {
   }
 }
 
-function syncTurnWriteGate(
-  fact: ReturnType<typeof factsOf>[number],
-  writeGate: ReturnType<typeof createTurnWriteGate>,
-): void {
-  if (fact.kind !== 'event') return
-  if (fact.event.t === 'transcript' && fact.event.who === 'caller') writeGate.onCallerDelta()
-  else if (
-    fact.event.t === 'delegation' ||
-    (fact.event.t === 'transcript' && fact.event.who === 'model')
-  )
-    writeGate.onModelCommitted()
-}
-
 /** One live session over one socket: its messages read as facts, commands and media said as messages. */
 export function openLiveSession(input: LiveSessionInput): LiveSession {
   let phase: Phase = 'connecting'
@@ -85,7 +73,7 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
     if (phase === 'gone') return
     phase = 'gone'
     input.signal.removeEventListener('abort', finish)
-    writeGate.end()
+    outbox.end()
     socket?.close()
     segments.end()
     end()
@@ -95,7 +83,14 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
   const timer = input.timer ?? unrefTimer
   const segments = transcriptSegments({ emit: push, timer, asks: input.asks ?? [] })
   const say = (message: Readonly<Record<string, unknown>>) => socket?.send(JSON.stringify(message))
-  const writeGate = createTurnWriteGate(say, timer, input.turnWriteCapMs ?? TURN_WRITE_CAP_MS)
+  const { append, turnWriteCapMs: capMs } = input
+  const outbox = commandOutbox({
+    say,
+    push,
+    append,
+    timer,
+    ...(capMs === undefined ? {} : { capMs }),
+  })
 
   try {
     socket = input.socket(input.url, input.headers)
@@ -114,8 +109,8 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
       }
       const id = deltaIdOf(message)
       for (const fact of factsOf(message, input.accounting)) {
-        syncTurnWriteGate(fact, writeGate)
-        segments.take(fact, id)
+        const heard = outbox.heard(fact)
+        if (heard !== null) segments.take(heard, id)
       }
     })
     socket.addEventListener('close', finish)
@@ -131,15 +126,7 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
     input: {
       send(command, id) {
         if (phase !== 'open') return 'closed'
-        const message = commandMessage(command, id)
-        if (message === null)
-          push({
-            kind: 'command',
-            id,
-            outcome: { rejected: { code: null, message: 'content-not-text' } },
-          })
-        else if (command.use === 'context') writeGate.sendContext(message)
-        else say(message)
+        outbox.send(command, id)
         return 'sent'
       },
       media(frame) {
@@ -149,10 +136,7 @@ export function openLiveSession(input: LiveSessionInput): LiveSession {
         return 'sent'
       },
       close() {
-        if (phase === 'open') {
-          writeGate.flush()
-          say(LIVE_CLOSE)
-        }
+        if (phase === 'open') outbox.last(LIVE_CLOSE)
       },
     },
   }

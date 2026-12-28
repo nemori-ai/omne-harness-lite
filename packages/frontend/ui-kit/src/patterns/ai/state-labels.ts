@@ -53,6 +53,16 @@ export const STATE_LABELS = {
   withAgent: 'agent 在用',
   withYou: '在你手里',
   locked: '已锁住',
+  inHand: '在做',
+  inLine: '排队',
+  checking: '在验',
+  rework: '返工',
+  landed: '合进来了',
+  halted: '停下了',
+  calledOff: '停下了',
+  takenBack: '退回了',
+  discarded: '丢弃了',
+  notBuilt: '没建成',
 } as const
 
 export type StateLabel = keyof typeof STATE_LABELS
@@ -110,4 +120,14 @@ export const STATE_FACT: Record<StateLabel, Fact> = {
   withAgent: 'in-progress',
   withYou: 'accepted',
   locked: 'accepted',
+  inHand: 'in-progress',
+  inLine: 'accepted',
+  checking: 'in-progress',
+  rework: 'waiting',
+  landed: 'done',
+  halted: 'failed',
+  calledOff: 'released',
+  takenBack: 'released',
+  discarded: 'released',
+  notBuilt: 'failed',
 }

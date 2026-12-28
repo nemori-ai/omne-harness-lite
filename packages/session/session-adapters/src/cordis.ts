@@ -70,11 +70,14 @@ export {
 } from './cordis/agent-journal-provider.ts'
 export {
   createSessionConditionsPlugin,
+  standingConversation,
   type DefaultModes,
   type DefaultModesFailure,
   type SessionConditionsInput,
+  type StandingConversation,
 } from './cordis/conditions.ts'
 export { createSessionRunCancelsPlugin } from './cordis/run-cancels.ts'
+export { readStepNotes, type StepNote, type StepNotesRead } from './cordis/step-notes.ts'
 export { createSessionContextHolder } from './cordis/context-holder.ts'
 export {
   createSessionJournalInterpretationPlugin,
@@ -182,10 +185,10 @@ export {
 } from './handoff-settings.ts'
 
 export {
-  SessionHandoffsLifted,
-  handoffsLiftedIn,
-  handoffsLiftedKey,
-  type HandoffsLifted,
+  SessionHandoffLimit,
+  handoffLimitIn,
+  handoffLimitKey,
+  type HandoffLimit,
 } from './cordis/handoff-standing.ts'
 export { sessionModelHistoryReadinessKey } from './cordis/model-history-readiness.ts'
 export { sessionExecutionStatusKey } from './cordis/execution-status.ts'

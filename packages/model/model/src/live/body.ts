@@ -5,6 +5,7 @@ import type {
   LiveEvent,
   LiveFrame,
   LivePhaseRefusal,
+  ModelFault,
   ModelFaultCause,
   ModelOperationId,
   Termination,
@@ -47,6 +48,7 @@ export type LiveInput =
   | Readonly<{ kind: 'event'; at: string; event: UpstreamEvent }>
   | Readonly<{ kind: 'outcome'; at: string; id: ModelOperationId; outcome: LiveCommandOutcome }>
   | Readonly<{ kind: 'account'; account: LiveAccount }>
+  | Readonly<{ kind: 'refused'; fault: ModelFault }>
   | Readonly<{ kind: 'closed' }>
   | Readonly<{ kind: 'lost' }>
   | Readonly<{ kind: 'deadline'; which: LiveDeadline }>
@@ -229,6 +231,11 @@ function upstream(body: LiveBody, input: LiveInput): LiveStep | null {
       return outcome(body, input.at, input.id, input.outcome)
     case 'account':
       return accounted(body, input.account)
+    case 'refused':
+      if (settledPhase(body)) return { body, effects: [] }
+      return body.phase === 'connecting'
+        ? settle(body, { kind: 'failed', fault: input.fault })
+        : settle(body, PROTOCOL)
     case 'closed':
       return gone(body, true)
     case 'lost':

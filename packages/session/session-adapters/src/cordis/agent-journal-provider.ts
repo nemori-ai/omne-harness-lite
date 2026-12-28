@@ -2,7 +2,6 @@ import {
   SessionModelHistoryReadiness,
   sessionModelHistoryReadinessKey,
 } from './model-history-readiness.ts'
-import { randomUUID } from 'node:crypto'
 import { SessionExecutionStatus, type ReadExecutionStatus } from './execution-status.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import type {
@@ -58,7 +57,7 @@ import {
   SESSION_EXECUTION_SESSION_HANDLER,
   SESSION_READ_PROTOCOL,
   decodeExecutionRecordEvents,
-  decodeSessionExecution,
+  readSessionExecution,
   decodeSessionExecutionRunEnd,
 } from '@omne-harness/session-storage-sql/participants'
 import type { DomainRef, SessionDomainLookup } from '@omne-harness/sql-contract'
@@ -85,7 +84,7 @@ import { announcePublished } from './published-queue.ts'
 import { createSqlCompactionInputs } from './compaction-inputs-sql.ts'
 import { createRequestContents, sessionPlacesOf } from './request-contents.ts'
 import { readGuidanceHistory } from './guidance-history.ts'
-import { handoffsLiftedIn } from './handoff-standing.ts'
+import { handoffLimitIn } from './handoff-standing.ts'
 import { createModelReminders } from './model-reminders.ts'
 import { forwardedWrites } from './journal-writes.ts'
 import type { StepDirectory } from './working-directory-step.ts'
@@ -146,23 +145,28 @@ async function indexedSession(
     options.sessionDomainLookup === undefined
       ? SESSION_EXECUTION_HANDLER
       : SESSION_EXECUTION_SESSION_HANDLER
-  let result
+  let indexed
   try {
-    result = await options.storage.read({
+    indexed = await readSessionExecution(options.storage, {
       domain: found.domain,
       handler,
       protocol: SESSION_READ_PROTOCOL,
-      requestKey: randomUUID(),
-      input: { tenant, execution },
+      tenant,
+      execution,
     })
   } catch (error) {
     return fail(unavailable(`the execution index read threw: ${String(error)}`))
   }
-  if (result.kind !== 'read') return fail(unavailable('the execution index is not readable'))
-  const indexed = decodeSessionExecution(result.output)
-  if (indexed === 'malformed') return fail(unavailable('the execution index row is malformed'))
-  if (indexed === null) return fail({ kind: 'denied', action })
-  return succeed(indexed.session as SessionId)
+  if (indexed.kind !== 'row')
+    return fail(
+      unavailable(
+        indexed.kind === 'malformed'
+          ? 'the execution index row is malformed'
+          : 'the execution index is not readable',
+      ),
+    )
+  if (indexed.row === null) return fail({ kind: 'denied', action })
+  return succeed(indexed.row.session as SessionId)
 }
 
 async function settledAt<P>(
@@ -795,7 +799,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
         announcePublished(ctx, line => logger.warn(line), { tenant, session, execution }),
       fault: diagnostic => logger.error(diagnostic),
       report: report ?? logged,
-      handoffsLifted: handoffsLiftedIn(ctx),
+      handoffLimit: handoffLimitIn(ctx),
       ...(descriptors === undefined
         ? {}
         : {

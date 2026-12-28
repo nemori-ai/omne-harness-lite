@@ -1,5 +1,6 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import type {
+  Arrived,
   AgentJournalReading,
   InputProvenance,
   LoopData,
@@ -45,6 +46,7 @@ export class TakeSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
   /** The take before which what came from elsewhere was put in: it is asked for once, though a take is tried again. */
   private broughtFor: number | null = null
+  private before: Arrived['before']
 
   constructor(host: LoopDrive<P, B>) {
     this.host = host
@@ -81,8 +83,11 @@ export class TakeSteps<P, B extends ContentBlock> {
     const { inputArrivals } = this.host.deps
     if (inputArrivals !== undefined && this.broughtFor !== call) {
       this.broughtFor = call
-      if (await inputArrivals.bringIn({ ...this.host.at(), signal }).catch(() => false))
-        return 'progress'
+      const { isMore, before } = await inputArrivals
+        .bringIn({ ...this.host.at(), signal })
+        .catch((): Arrived => ({ isMore: false }))
+      this.before = before
+      if (isMore) return 'progress'
     }
     const fed = (taken: Batch): LoopData => ({ inputs: inputsOf(taken), progression })
     return most === null
@@ -103,12 +108,13 @@ export class TakeSteps<P, B extends ContentBlock> {
   }
 
   private commit(read: LoopRecordRead, call: number, { batch }: Batch, value: LoopData) {
+    const before = this.broughtFor === call ? this.before : undefined
     return this.host.commit(read, call, 'take', {
       append: [
         { kind: 'taken', call, batch: batch.id },
         { kind: 'fed', call, answer: { kind: 'inline', value } },
       ],
-      events: [{ kind: 'input-taken', batch }],
+      events: [{ kind: 'input-taken', batch, ...(before !== undefined && { before }) }],
     })
   }
 }

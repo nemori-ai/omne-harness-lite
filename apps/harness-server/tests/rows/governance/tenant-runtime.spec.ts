@@ -816,6 +816,7 @@ const OFFICIAL_TOOLS = [
   'DynamicWorkflow',
   'Files',
   'Goal',
+  'IsolatedCopies',
   'Jobs',
   'Loops',
   'Models',
@@ -832,6 +833,7 @@ const OFFICIAL_TOOLS = [
   'Tools',
   'Usage',
   'Web',
+  'Workspace',
 ]
 
 it('installs the actual Tool release and adopts its original holdings before exposing the tenant backend', async () => {

@@ -21,6 +21,7 @@ const entryOf = (name: string, title: string, description: string): PluginEntry 
   settings: [],
   asking: [],
   alwaysAsking: [],
+  wanting: [],
   detail: { kind: 'read', asset: {} },
   action: { kind: 'none' },
 })

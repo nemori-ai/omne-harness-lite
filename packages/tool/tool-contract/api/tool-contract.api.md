@@ -1707,6 +1707,7 @@ export type CallFailure = Readonly<{
     by: string;
     words: string;
     next: string | null;
+    effect?: 'none';
 }> | Readonly<{
     kind: 'unknown';
     what: string;
@@ -1730,7 +1731,8 @@ export declare function callFailureText(subject: string, failure: CallFailure): 
 export declare function given(value: unknown): string;
 export declare class ToolCallError extends Error {
     readonly failure: CallFailure;
-    constructor(failure: CallFailure);
+    readonly failed: 'executor' | 'result';
+    constructor(failure: CallFailure, failed?: ToolCallError['failed']);
 }
 export {};
 ```
@@ -4980,6 +4982,7 @@ export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
     fileTouches?: ToolFileTouches;
     ephemeralGroup?: string;
     brief?: string;
+    resultView?: 'auto';
     data: ToolResultData;
     original: Readonly<{
         kind: 'none';

@@ -1,13 +1,13 @@
 import { accountCodec, organizationCodec, tenant as tenantOf } from '@omne-harness/legal-identity'
 import { createModelProfiles, NO_RESEND_RETRY_POLICY, type SupplierPort } from '@omne-harness/model'
 import {
-  estimateLiveTokens,
   formNamedLive,
   type LiveAsk,
   type ModelFailure,
   type NamedCallOrigin,
 } from '@omne-harness/model-contract'
-import { judgeFixedModelRequest } from '@omne-harness/model-contract/provider'
+import { judgeFixedModelRequest, type TokenizerSource } from '@omne-harness/model-contract/provider'
+import { createCharacterTokenizers } from '@omne-harness/model-contract/testing'
 import { describe, expect, it } from 'vitest'
 import { createLivePreparation } from '../src/live-preparation.ts'
 import { createOfficialProfileSource, officialProfileAdoption } from '../src/profile-source.ts'
@@ -87,6 +87,7 @@ type Scene = Readonly<{
   profilesFailure?: ModelFailure
   supplierFailure?: ModelFailure
   source?: typeof official
+  tokenizers?: TokenizerSource
 }>
 function scene({
   off = [],
@@ -94,6 +95,7 @@ function scene({
   profilesFailure,
   supplierFailure,
   source = official,
+  tokenizers = createCharacterTokenizers(),
 }: Scene = {}) {
   const asked: Asked[] = []
   const profiles = createModelProfiles<string>({
@@ -111,6 +113,7 @@ function scene({
   })
   const preparation = createLivePreparation<string>({
     profiles,
+    tokenizers,
     supplierOf(input) {
       asked.push(input)
       if (supplierFailure !== undefined) return { failure: supplierFailure }
@@ -125,6 +128,7 @@ function scene({
       history?: readonly never[]
       handshake?: string
       asks?: readonly LiveAsk[]
+      shorterHistories?: readonly number[]
     }> = {},
   ) =>
     preparation.prepare({
@@ -136,6 +140,7 @@ function scene({
       ...(more.history === undefined ? {} : { history: more.history }),
       ...(more.handshake === undefined ? {} : { handshake: more.handshake }),
       ...(more.asks === undefined ? {} : { asks: more.asks }),
+      ...(more.shorterHistories === undefined ? {} : { shorterHistories: more.shorterHistories }),
       source: SOURCE,
     })
   return { asked, prepare, preparation }
@@ -307,8 +312,8 @@ describe('the limits of the live profile on the fixed request', () => {
   const refusal = (text: string) => ({
     failure: expect.objectContaining({ kind: 'refused', code: 'prepare', text }) as unknown,
   })
-  // A text the estimate counts as exactly this many tokens.
-  const sized = (tokens: number) => 'abc'.repeat(tokens)
+  // The tokenizer of these tests counts a character as a token; a message costs 4 more.
+  const sized = (tokens: number) => 'a'.repeat(tokens)
 
   it('reads the four limits of the profile', () => {
     expect(limits).toEqual({
@@ -317,11 +322,10 @@ describe('the limits of the live profile on the fixed request', () => {
       historyTokens: '8192',
       commandTokens: '500',
     })
-    expect(estimateLiveTokens(sized(8192))).toBe(8192)
   })
 
   it('forms a request at each limit', async () => {
-    const most = await form(sized(16384), turns(128, sized(64)))
+    const most = await form(sized(16384), turns(128, sized(60)))
     if (!('ok' in most)) throw new Error(JSON.stringify(most))
     expect(most.ok.history).toHaveLength(128)
     expect(most.ok.instructions).toBe(sized(16384))
@@ -334,16 +338,88 @@ describe('the limits of the live profile on the fixed request', () => {
       'the request to lab/live is not valid at history: 129 messages, at most 128.',
     ],
     [
-      'a history of 8193 tokens by the estimate',
-      () => form('be brief', [...turns(127, sized(64)), { role: 'user', text: sized(65) }]),
-      'the request to lab/live is not valid at history: 8193 tokens by the estimate, at most 8192.',
+      'a history of 8193 tokens, what each message costs with them',
+      () => form('be brief', [...turns(127, sized(60)), { role: 'user', text: sized(61) }]),
+      'the request to lab/live is not valid at history: 8193 tokens, at most 8192.',
     ],
     [
-      'instructions of 16385 tokens by the estimate',
+      'instructions of 16385 tokens',
       () => form(sized(16385), []),
-      'the request to lab/live is not valid at instructions: 16385 tokens by the estimate, at most 16384.',
+      'the request to lab/live is not valid at instructions: 16385 tokens, at most 16384.',
     ],
   ] as const)('refuses %s, naming the limit, given and most', async (_case, run, text) => {
     expect(await run()).toEqual(refusal(text))
+  })
+
+  it.each([
+    [[], undefined],
+    [
+      [1, 0],
+      [1, 0],
+    ],
+  ])('fixes the shorter histories %o with the request', async (shorterHistories, kept) => {
+    const { preparation } = scene()
+    const base = await form('be brief', turns(3))
+    if (!('ok' in base)) throw new Error(JSON.stringify(base))
+    const { history } = base.ok
+    const made = await preparation.prepare({
+      ...access,
+      model: MODEL,
+      instructions: 'be brief',
+      history,
+      shorterHistories,
+      source: SOURCE,
+    })
+    if (!('ok' in made)) throw new Error(JSON.stringify(made))
+    expect(made.ok.shorterHistories).toEqual(kept)
+  })
+
+  it.each([[[0]], [[-1]], [[1.5]]])('refuses %o as the shorter histories of none', async given => {
+    const { prepare } = scene()
+    expect(await prepare({ shorterHistories: given })).toMatchObject({
+      failure: { kind: 'invalid' },
+    })
+  })
+
+  it('refuses shorter histories that do not get shorter', async () => {
+    const { preparation } = scene()
+    const base = await form('be brief', turns(3))
+    if (!('ok' in base)) throw new Error(JSON.stringify(base))
+    for (const shorterHistories of [[3], [2, 2], [1, 2]])
+      expect(
+        await preparation.prepare({
+          ...base.ok,
+          ...access,
+          model: MODEL,
+          shorterHistories,
+        } as never),
+      ).toMatchObject({ failure: { kind: 'invalid' } })
+  })
+
+  it('measures texts as the request is counted, and gives every tokenizer it was lent back', async () => {
+    const tokenizers = createCharacterTokenizers()
+    const { preparation } = scene({ tokenizers })
+    const texts = ['', 'abc', '你好']
+    expect(await preparation.measure({ ...access, model: MODEL, texts })).toEqual({
+      ok: { tokens: [0, 3, 2], perMessage: 4 },
+    })
+    expect(tokenizers.lent()).toBe(0)
+  })
+
+  it('answers unavailable while nothing can be counted, and never goes by an estimate', async () => {
+    const away = { kind: 'unavailable', diagnostic: 'closed' } as const
+    const { preparation, prepare } = scene({ tokenizers: { acquire: () => ({ failure: away }) } })
+    const failure = { kind: 'unavailable', dependency: 'tokenizer', diagnostic: 'closed' }
+    expect(await prepare()).toEqual({ failure })
+    expect(await preparation.measure({ ...access, model: MODEL, texts: ['a'] })).toEqual({
+      failure,
+    })
+  })
+
+  it('sends no unpaired surrogate: the upstream would read no JSON at all', async () => {
+    const made = await form('be \ud83d brief', [{ role: 'user', text: 'cut \ude00 here' }])
+    if (!('ok' in made)) throw new Error(JSON.stringify(made))
+    expect(made.ok.instructions).toBe('be \ufffd brief')
+    expect(JSON.stringify(made.ok.history)).toContain('cut \ufffd here')
   })
 })

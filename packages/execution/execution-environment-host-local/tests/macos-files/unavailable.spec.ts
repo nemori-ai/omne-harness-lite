@@ -121,3 +121,13 @@ it('tells which it lacks of a root that is not there and of a directory it canno
   expect(await files.read(request)).toEqual(unavailable)
   expect(told).toEqual(lacks('root', 'read'))
 })
+
+it('asks once what the system can do, for every engine made over the same state directory', async () => {
+  const read = async () => filesOf(b, { rooted: true }).read(await at(path))
+  helper.isMissing = true
+  expect(await read()).toMatchObject(unavailable)
+  helper.isMissing = false
+  expect(await read()).toMatchObject({ kind: 'done' })
+  helper.isMissing = true
+  expect(await read()).toMatchObject({ kind: 'done' })
+})

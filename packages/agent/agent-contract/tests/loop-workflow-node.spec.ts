@@ -91,6 +91,7 @@ describe('whether a loop fits when it names a workflow definition (AG-53)', () =
 
   it('lacks the workflow definition the facts of the moment do not list, and says which', () => {
     const facts = {
+      found: [],
       definitions: { kind: 'any' },
       modelKinds: { kind: 'any' },
       workflows: { kind: 'listed', names: ['other'] },
@@ -103,6 +104,7 @@ describe('whether a loop fits when it names a workflow definition (AG-53)', () =
 
   it('fits when the facts list it', () => {
     const facts = {
+      found: [],
       definitions: { kind: 'any' },
       modelKinds: { kind: 'any' },
       workflows: { kind: 'listed', names: ['triage'] },

@@ -6,6 +6,8 @@
 # is reachable. The others must end clean (exit 0). holds-random walks at random and proves nothing.
 # The fingerprint set is named because the default one of TLC 2.19 finishes the search and then may
 # fail to print its closing estimate (exit 255, "Division by zero").
+# Each run unpacks the standard modules into a directory of its own, since runs side by side read them half written
+# (exit 150).
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 out="${1:-$here/../../../../tmp/formal-readonly-marks}"
@@ -45,7 +47,8 @@ for cfg in "${cfgs[@]}"; do
   how=()
   [ "$cfg" = holds-random ] && how=(-simulate num=30000 -depth 40)
   start=$(date +%s)
-  java -XX:+UseParallelGC -Xmx4g -XX:MaxDirectMemorySize=1g \
+  mkdir -p "$out/meta-$cfg-tmp"
+  java -Djava.io.tmpdir="$out/meta-$cfg-tmp" -XX:+UseParallelGC -Xmx4g -XX:MaxDirectMemorySize=1g \
     -Dtlc2.tool.fp.FPSet.impl=tlc2.tool.fp.OffHeapDiskFPSet -cp "$jar" tlc2.TLC -workers "$workers" ${how[@]+"${how[@]}"} \
     -metadir "$out/meta-$cfg" -config "$cfg.cfg" "$(module "$cfg").tla" > "$out/$cfg.log" 2>&1
   rc=$?

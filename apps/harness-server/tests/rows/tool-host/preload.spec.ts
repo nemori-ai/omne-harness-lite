@@ -56,6 +56,7 @@ describe('tool-host: the release authors are loaded by the registrant at start',
         'DRB',
         'DynamicWorkflow',
         'Files',
+        'IsolatedCopies',
         'Jobs',
         'Loops',
         'Models',
@@ -72,6 +73,7 @@ describe('tool-host: the release authors are loaded by the registrant at start',
         'Tools',
         'Usage',
         'Web',
+        'Workspace',
       ])
     },
   )
@@ -117,9 +119,9 @@ describe('tool-host: the release authors are loaded by the registrant at start',
         return { failure: { kind: 'unavailable', diagnostic: 'test' } }
       },
     })
-    expect(seen).toHaveLength(28)
+    expect(seen).toHaveLength(30)
     for (const access of seen) expect(access).toBe(registrant)
-    expect(results.map(result => result.outcome)).toEqual(Array(28).fill('unavailable'))
+    expect(results.map(result => result.outcome)).toEqual(Array(30).fill('unavailable'))
   })
 
   it('a throw while reading the release is kept in the start load: a warning, no rejection', async () => {

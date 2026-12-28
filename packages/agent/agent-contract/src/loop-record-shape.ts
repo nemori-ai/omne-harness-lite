@@ -44,7 +44,11 @@ export type LoopActTarget = Readonly<{ kind: 'act'; actions: readonly ActionId[]
 
 export type LoopReadTarget = Readonly<{ kind: 'read'; from: LoopReadFrom; action: ActionId }>
 
-export type LoopLiveTarget = Readonly<{ kind: 'live'; act: 'say' | 'end'; action: ActionId }>
+export type LoopLiveTarget = Readonly<{
+  kind: 'live'
+  act: 'say' | 'end' | 'relay'
+  action: ActionId
+}>
 
 /** Asked and answered at once, never issued: a read has no effect; Model knows a say or an end again by its identity. */
 export type LoopAtOnceTarget = LoopReadTarget | LoopLiveTarget
@@ -185,7 +189,14 @@ export type LoopRecordEntry =
       ordinal: number
       verdict: LoopVerdict
     }>
-  | Readonly<{ kind: 'sent'; call: CallNo; action: ActionId }>
+  | Readonly<{
+      kind: 'member-asked'
+      call: CallNo
+      action: ActionId
+      use: 'run' | 'judge'
+      request: LoopData
+    }>
+  | Readonly<{ kind: 'sent'; call: CallNo; action: ActionId; untilMs?: number }>
   | Readonly<{ kind: 'slot'; call: CallNo; action: ActionId; slot: LoopSlot }>
   | Readonly<{ kind: 'said'; call: CallNo; action: ActionId }>
   | Readonly<{

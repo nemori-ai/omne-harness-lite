@@ -21,7 +21,7 @@ import { REASONING_EFFORTS } from './root.ts'
 import type { ModelKind } from './model-kind.ts'
 import type { DurableEvidence, Reply } from './result.ts'
 import type { CommitQuery, TransportFailure } from './provider-protocol.ts'
-import type { ModelCountingBasis } from './tokenizer.ts'
+import type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts'
 import type { DeclaredChange, FollowUp } from './cache-account.ts'
 import type { GenerationGuide } from './generation-guide.ts'
 
@@ -107,6 +107,7 @@ export type LiveLimits = Readonly<{
   historyTokens: string
   commandTokens: string
 }>
+export type LiveCounting = Readonly<{ tokenizer: TokenizerDefinition; perMessage: string }>
 export type LiveMediaVia = 'link' | 'direct'
 export type LiveProfile = Readonly<{
   kind: 'live'
@@ -115,6 +116,7 @@ export type LiveProfile = Readonly<{
   audioFormats: readonly [string, ...string[]]
   maxSessionSeconds: string | null
   limits: LiveLimits
+  counting: LiveCounting
   asks?: true
 }>
 export const GENERATION_PARAMETERS = [
@@ -368,7 +370,6 @@ export type AnchorMiss =
   | 'call-unreadable'
   | 'facts-unavailable'
   | 'messages-unrecorded'
-  | 'ambiguous-dispatch'
   | 'supplier-changed'
   | 'representation-changed'
   | 'not-a-prefix'
@@ -379,7 +380,6 @@ export type OutputWithheld =
   | 'source-missing'
   | 'source-unreadable'
   | 'source-unavailable'
-  | 'ambiguous-dispatch'
   | 'output-unknown'
   | 'reasoning-exceeds-output'
   | 'supplier-changed'

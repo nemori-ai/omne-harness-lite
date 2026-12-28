@@ -54,6 +54,7 @@
   "devDependencies": {
     "@omne-harness/execution-environment-program": "workspace:*",
     "@types/node": "catalog:",
+    "fast-check": "catalog:",
     "sharp": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

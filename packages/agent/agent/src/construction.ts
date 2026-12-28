@@ -13,6 +13,8 @@ import type {
   AgentAdoptions,
   LoopCallDestinations,
   LoopContextReads,
+  LoopLiveLine,
+  LoopOpenings,
   LoopMedia,
   LoopNamedCalls,
   ResultRepresentations,
@@ -91,6 +93,8 @@ export type AgentDependencies<P, B extends ContentBlock> = Readonly<{
   media?: LoopMedia<P>
   representations?: ResultRepresentations<P>
   liveCalls?: M.ModelLiveCalls<P>
+  liveLine?: LoopLiveLine<P>
+  openings?: LoopOpenings<P>
   adoptions: AgentAdoptions<P>
   conditions: CurrentConditions<P>
   requests: RequestPreparation<P>

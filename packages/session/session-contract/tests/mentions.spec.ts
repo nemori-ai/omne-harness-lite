@@ -110,6 +110,22 @@ describe('what becomes of the words, by what each mention is found to be', () =>
     },
   )
 
+  it('a file of which a person sent words along is kept as one the agent was shown, at the version it has', async () => {
+    const file = { workspace: 'w', instance: 'i', path: 'src/cart.ts', atMs: 7 }
+    const quote = { text: 'a', isDrafted: false }
+    const showedBy = async (mention: Mention, found: Partial<typeof HERE> = {}) => {
+      const settled = await settle([mention], async () => ({ ...HERE, file, ...found }) as never)
+      return settled.kind === 'settled'
+        ? settled.held.map(({ shownFile }) => shownFile)
+        : settled.kind
+    }
+    expect(await showedBy(pointed({ quote }))).toEqual([file])
+    expect(await showedBy(pointed())).toEqual([undefined])
+    expect(await showedBy(seen({ quote }))).toEqual([undefined])
+    expect(await showedBy(pointed({ quote }), { version: null } as never)).toEqual([undefined])
+    expect(await showedBy(pointed({ quote }), { file: undefined } as never)).toEqual([undefined])
+  })
+
   it('a check that throws is one that could not be made', async () => {
     const check = async () => Promise.reject(new Error('down'))
     expect(await settle([seen()], check)).toEqual({ kind: 'settled', held: [], appended: [] })
@@ -163,9 +179,9 @@ describe('what becomes of the words, by what each mention is found to be', () =>
     )
     if (settled.kind !== 'settled') throw new Error(settled.kind)
     expect(settled.appended.map(({ text }) => text)).toEqual([
-      '"@cart.ts"  工作区 shop，src/cart.ts。人有没存的改动，读到的是存着的那一版。',
+      '"@cart.ts"  工作区 shop，src/cart.ts。人有没存的改动，读到的是存着的那一版；没存的字留在人那边，你改它、给它改名或移走都不会丢，不用先存。',
       '"@cart.ts"：人选中的原文，是选中那一刻的样子，里面有没存的字，磁盘上还没有。每一行前面加了“> ”：\n> const a = 1\n选中的原文到此为止。',
-      '在看  工作区 shop，src/cart.ts。人有没存的改动，读到的是存着的那一版。',
+      '在看  工作区 shop，src/cart.ts。人有没存的改动，读到的是存着的那一版；没存的字留在人那边，你改它、给它改名或移走都不会丢，不用先存。',
     ])
     expect(settled.held[0]).toEqual({
       source: 'workspace',

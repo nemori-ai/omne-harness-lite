@@ -1,8 +1,11 @@
+import type { Context } from '@deepseek-ai/cordis'
+import type { VisibleHistoryEntry } from '@omne-harness/agent-contract'
 import {
   agentAdoptionsKey,
   agentCompactionInputsKey,
   agentRequestsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
+import { callHandover } from '@omne-harness/context-compaction'
 import {
   createAgentContextPlugin,
   MODEL_PREPARATION_RESOURCES,
@@ -16,10 +19,15 @@ import {
   requestContextKey,
 } from '@omne-harness/request-context-cordis-contract/cordis'
 import { AGENT_CONTEXT_OWNER } from '../../assembly/agent-context-owner.ts'
+import { compactionParametersOf } from '../../model/compaction-parameters.ts'
 import { defineRow } from '../../row.ts'
 import { catalogToolLookup } from './tools.ts'
 
-export const agentContextPluginInput = Object.freeze({ toolLookup: catalogToolLookup })
+export const agentContextPluginInput = Object.freeze({
+  toolLookup: catalogToolLookup,
+  handover: (messages: readonly VisibleHistoryEntry[], ctx: Context) =>
+    callHandover(messages, compactionParametersOf(ctx)),
+})
 
 const Assembled = createAgentContextPlugin(agentContextPluginInput)
 type MemberConfig = typeof Assembled.Config

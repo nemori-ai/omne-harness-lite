@@ -19,10 +19,10 @@ const AXES: readonly Readonly<{ axis: string; mark: string; owners: readonly str
   { axis: 'the end of an execution', mark: "why: 'cancel'", owners: ['end-steps.ts'] },
   {
     axis: 'the end of an execution',
-    mark: 'loopObligations(view).length',
+    mark: "loopObligations(view).some(owed => owed.kind !== 'card'",
     owners: ['end-steps.ts'],
   },
-  { axis: 'the end of an execution', mark: 'batch.ordered.length > 0', owners: ['end-steps.ts'] },
+  { axis: 'the end of an execution', mark: 'input.rides !== true', owners: ['end-steps.ts'] },
   {
     axis: 'the request of an allowed action',
     mark: 'request.arguments.effective ===',

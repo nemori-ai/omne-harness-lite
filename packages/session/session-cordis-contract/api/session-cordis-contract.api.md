@@ -113,10 +113,10 @@
 - `FreezeVerdict` · 包 `@omne-harness/session-contract`
 - `GoingOn` · 包 `@omne-harness/session-contract`
 - `GuardCommand` · 包 `@omne-harness/session-contract`
-- `HANDOFF_LIMIT` · 包 `@omne-harness/session-contract`
 - `HandoffBaton` · 包 `@omne-harness/session-contract`
 - `HeardChange` · 包 `@omne-harness/session-contract`
 - `HeardFile` · 包 `@omne-harness/session-contract`
+- `HeardLanding` · 包 `@omne-harness/session-contract`
 - `HeardPlace` · 包 `@omne-harness/session-contract`
 - `HeldMention` · 包 `@omne-harness/session-contract`
 - `HeldOperation` · 包 `@omne-harness/session-contract`
@@ -175,6 +175,7 @@
 - `LiveFrameFact` · 包 `@omne-harness/session-contract`
 - `LoopSelectionBlock` · 包 `@omne-harness/session-contract`
 - `MAX_INPUT_SAID_BYTES` · 包 `@omne-harness/session-contract`
+- `MAX_RIDING_INPUTS` · 包 `@omne-harness/session-contract`
 - `MAX_SESSION_DEPTH` · 包 `@omne-harness/session-contract`
 - `MENTION_LIMITS` · 包 `@omne-harness/session-contract`
 - `Mention` · 包 `@omne-harness/session-contract`
@@ -187,6 +188,7 @@
 - `MentionSpan` · 包 `@omne-harness/session-contract`
 - `MentionText` · 包 `@omne-harness/session-contract`
 - `MentionThing` · 包 `@omne-harness/session-contract`
+- `MentionedFile` · 包 `@omne-harness/session-contract`
 - `MentionsAsked` · 包 `@omne-harness/session-contract`
 - `ModelViewBasis` · 包 `@omne-harness/session-contract`
 - `ModelViewRead` · 包 `@omne-harness/session-contract`
@@ -481,6 +483,7 @@
 - `compactionAfterTerminal` · 包 `@omne-harness/session-contract`
 - `compactionCallChangeOf` · 包 `@omne-harness/session-contract`
 - `compactionContextForView` · 包 `@omne-harness/session-contract`
+- `compactionInputId` · 包 `@omne-harness/session-contract`
 - `consumptionIdOf` · 包 `@omne-harness/session-contract`
 - `contextScopeOf` · 包 `@omne-harness/session-contract`
 - `contextScopesOf` · 包 `@omne-harness/session-contract`
@@ -517,6 +520,7 @@
 - `handsOff` · 包 `@omne-harness/session-contract`
 - `heardPlaceOf` · 包 `@omne-harness/session-contract`
 - `heldBack` · 包 `@omne-harness/session-contract`
+- `holdsTheRequest` · 包 `@omne-harness/session-contract`
 - `inBackground` · 包 `@omne-harness/session-contract`
 - `inSegment` · 包 `@omne-harness/session-contract`
 - `incompleteAuthorization` · 包 `@omne-harness/session-contract`
@@ -1360,7 +1364,7 @@ export {};
 ```ts
 import type { Context } from '@deepseek-ai/cordis';
 import type { TenantId } from '@omne-harness/legal-identity';
-import type { CheckMention, Mention, MentionChecks, MentionPlace, MentionsAsked, MentionSearch, SessionAccess, SessionId } from '@omne-harness/session-contract';
+import type { CheckMention, Mention, MentionedFile, MentionChecks, MentionPlace, MentionsAsked, MentionSearch, SessionAccess, SessionId } from '@omne-harness/session-contract';
 import { type FoundGiven, type MentionFinding, type ThingGiven } from './mention-finding.ts';
 import { PointService, type ScopeOf } from './point-service.ts';
 export declare const SESSION_MENTION_SOURCES_POINT = "session.mention-sources";
@@ -1397,6 +1401,7 @@ export type FoundMention = Readonly<{
     isUnsure?: boolean;
     lines?: number;
     noted?: string;
+    file?: MentionedFile;
 }> | Readonly<{
     kind: 'gone';
     movedTo?: string;

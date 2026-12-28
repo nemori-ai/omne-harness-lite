@@ -77,12 +77,17 @@ export type Working = Readonly<{ path: string; files: FilesScope }>
 
 const named = (path: string): boolean => path !== '' && !path.includes('\0')
 
-async function allowed(scope: FilesScope, effect: FileEffect, real: string): Promise<boolean> {
+export async function allowed(
+  scope: FilesScope,
+  effect: FileEffect,
+  real: string,
+  taking: 'with all below it' | 'itself' = 'with all below it',
+): Promise<boolean> {
   if (
     (await excludedOnHost(scope, effect, real, {
       style: hostPathStyle(),
       follow: true,
-      whole: true,
+      whole: taking === 'with all below it',
     })) !== 'free'
   )
     return false
@@ -150,6 +155,11 @@ async function writeAll(target: string, exists: boolean, from: PackageReader, fi
   } finally {
     await rm(staged, { recursive: true, force: true })
   }
+}
+
+/** Whether the files scope of the call lets that be written, whether it is there yet or not. */
+export async function mayWriteIn(working: Working, path: string): Promise<boolean> {
+  return allowed(working.files, 'write', await landingOf(resolve(working.path, path)))
 }
 
 /** Writes a package into a directory that is missing or holds no file; else tells whether what is there is the same. Outside: the files scope of the call does not let it be written. */

@@ -367,7 +367,7 @@ describe('the point of a category, and what the deployment brings on it', () => 
     expect(service.official()).toEqual([])
   })
 
-  it('an asset of a directory category brought with the files of its version gives them with its body; one brought without gives none', async () => {
+  it('an asset of a directory category brought with the files of its version, and where they lie, gives them with its body; one brought without gives none', async () => {
     const { root, service } = await categories()
     await root.plugin(contributionPlugin('gadget-category', contribution('gadget', 'G')))
     const files = {
@@ -379,14 +379,22 @@ describe('the point of a category, and what the deployment brings on it', () => 
       inject: ['assetCategories'],
       apply(ctx: Context) {
         ctx.assetCategories.bring('gadget.items', [
-          { name: 'spanner', item: item('official/gadget/spanner'), body: BODY, files },
+          {
+            name: 'spanner',
+            item: item('official/gadget/spanner'),
+            body: BODY,
+            files,
+            directory: '/release/spanner',
+          },
           { name: 'wrench', item: item('official/gadget/wrench', 'v7'), body: BODY },
         ])
       },
     })
     const [spanner, wrench] = service.official() as readonly Record<string, unknown>[]
     expect(spanner?.['files']).toBe(files)
+    expect(spanner?.['directory']).toBe('/release/spanner')
     expect(wrench).not.toHaveProperty('files')
+    expect(wrench).not.toHaveProperty('directory')
   })
 
   it('what is brought before its category is contributed is official once the category is there', async () => {

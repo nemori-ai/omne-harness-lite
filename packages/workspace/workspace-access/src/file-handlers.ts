@@ -4,6 +4,7 @@ import {
   relativePath,
   type FileAt,
   type FileLook,
+  type FileMark,
   type FilesAnswer,
   type FilesPosition,
   type FilesSkipped,
@@ -23,7 +24,7 @@ import {
 
 type Handlers = Pick<
   AccessContribution<WorkspaceProtocol>['operations'],
-  'list-files' | 'look-at-file' | 'read-file' | 'find-files' | 'read-overwritten'
+  'list-files' | 'look-at-file' | 'seek-file' | 'read-file' | 'find-files' | 'read-overwritten'
 >
 type InstanceBody = Readonly<{ tenant: TenantId; workspace: string; instance: string }>
 type FileBody = InstanceBody & Readonly<{ path: string }>
@@ -114,6 +115,11 @@ export function createFileHandlers(input: WorkspaceContributionInput): Handlers 
       (files, caller, at) => files.look(caller, at),
       ({ saving, version: _version, ...look }) =>
         look.kind === 'link' ? look : { ...lookOf(look), ...(saving !== null && { saving }) },
+    ),
+    'seek-file': onFile(
+      (files, caller, at, { mark }: Parameters<Handlers['seek-file']>[1]) =>
+        files.seek(caller, at, mark as FileMark),
+      sought => sought,
     ),
     'read-file': onFile(
       (files, caller, at, body: Parameters<Handlers['read-file']>[1]) =>

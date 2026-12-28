@@ -40,6 +40,23 @@ describe('the brief of a result', () => {
     expect(outputCodec(most - 1).encode(base as never)).toHaveProperty('failure')
   })
 
+  it('goes the same way as the wish for a view of the result, which no text holds either', async () => {
+    const wished = { ...base, resultView: 'auto' as const }
+    const f = await sourceFixture(wished as never)
+    const plain = await sourceFixture(base as never)
+    const shown = await f.tools.present(f.access)
+    const other = await plain.tools.present(plain.access)
+    expect(shown.resultView).toBe('auto')
+    expect(shown.content).toEqual(other.content)
+    const most = shownBytes(wished)
+    expect(most).toBe(shownBytes(base))
+    const full = { ...wished, brief: '\\'.repeat(40) } as never
+    const codec = outputCodec(most)
+    expect(ok(codec.decode(ok(codec.encode(full))))).toEqual(full)
+    expect(releasedResultValue(wished as never)).toMatchObject({ resultView: 'auto' })
+    expect(checkMessage({ ...base, resultView: 'table' })).toEqual({ ok: base })
+  })
+
   it('is dropped from an answer when it is none', () => {
     expect(checkMessage({ ...base, brief: 'a\nb' })).toEqual({ ok: base })
   })

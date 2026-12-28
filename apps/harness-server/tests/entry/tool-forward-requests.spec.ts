@@ -254,23 +254,28 @@ describe('the reasons a target of a Tools execute call is refused', () => {
           adoption: { ...available.definition.adoption, digest: 'other' },
         },
       }
+      const answering = (inspected: object) =>
+        resolveForwardTarget(
+          {
+            ...ports,
+            catalog: () =>
+              ({ ...world.catalog, inspect: async () => ({ ok: inspected }) }) as never,
+          },
+          access,
+          echo('info'),
+        )
       for (const inspected of [
         other,
         { ...available, layer: { kind: 'workspace' } },
         { ...available, executor: { ...available.executor, digest: 'other' } },
-        { kind: 'unavailable' },
       ])
-        expect(
-          await resolveForwardTarget(
-            {
-              ...ports,
-              catalog: () =>
-                ({ ...world.catalog, inspect: async () => ({ ok: inspected }) }) as never,
-            },
-            access,
-            echo('info'),
-          ),
-        ).toEqual(waiting('The exact target release adoption is unavailable.'))
+        expect(await answering(inspected)).toEqual(
+          waiting('The exact target release adoption is unavailable.'),
+        )
+      const { definition } = available
+      expect(
+        await answering({ kind: 'known-unavailable', definition, reason: 'no-facility' }),
+      ).toEqual({ failure: { kind: 'denied', action: 'target-unavailable' } })
     } finally {
       await world.close()
     }

@@ -1,17 +1,12 @@
 import { Environment, type ParseResult } from '@marcbachmann/cel-js'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { chunks } from './loop-chunks.ts'
 import type { LoopData } from './loop-record.ts'
 
 const OPTIONS = { homogeneousAggregateLiterals: false } as const
-// json(value): any data as JSON text; chunks(text, limit): the text in pieces a live call can be told one by one.
+// json(value): any data as JSON text.
 // Both environments know them: the one that checks and the one that evaluates.
 const withFunctions = (environment: Environment) =>
-  environment
-    .registerFunction('json(dyn): string', value => JSON.stringify(leaving(value)))
-    .registerFunction('chunks(string, int): list', (text: string, limit: bigint) =>
-      chunks(text, Number(limit)),
-    )
+  environment.registerFunction('json(dyn): string', value => JSON.stringify(leaving(value)))
 const evaluating = withFunctions(new Environment({ ...OPTIONS, unlistedVariablesAreDyn: true }))
 const parsed = new Map<string, ParseResult>()
 

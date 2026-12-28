@@ -49,6 +49,8 @@ type Given = Partial<{
   layers: readonly AssetLayerSource[]
   body(): Promise<unknown>
   away: 'absent' | 'throws'
+  mayTakeContent(placedBy: string): Promise<boolean>
+  placedBy: string
 }>
 
 function arranged(given: Given = {}) {
@@ -59,6 +61,7 @@ function arranged(given: Given = {}) {
     locate: async () => ({ kind: 'absent' }),
     basis: async () => undefined,
     changes: { subscribe: () => () => undefined },
+    ...(given.mayTakeContent !== undefined && { mayTakeContent: given.mayTakeContent }),
   }
   const builtins = createBuiltinExtensions()
   const implementations = createExtensionImplementations<string>({
@@ -68,7 +71,15 @@ function arranged(given: Given = {}) {
         return given.away === 'absent' ? undefined : sources
       },
     },
-    builtins,
+    builtins: {
+      lookup(name, tenant) {
+        const found = builtins.lookup(name, tenant)
+        const { placedBy } = given
+        return found.kind === 'registered' && placedBy !== undefined
+          ? { ...found, placedBy }
+          : found
+      },
+    },
   })
   const resolve = (asked = member) =>
     implementations.resolve({ ...reader(tenantA), passage: passageOf(asked) })
@@ -144,6 +155,44 @@ describe('the implementation of a recorded member', () => {
     ['the builtin is not registered', {}, member, 'the builtin implementation is not registered'],
   ] as const)('is unavailable when %s', async (_name, given, asked, diagnostic) => {
     expect(await arranged(given as Given).resolve(asked)).toEqual(unavailable(diagnostic))
+  })
+
+  it('hands what is said and found in a session to code of a plugin only while the person lets it, asked at each call', async () => {
+    const asked: string[] = []
+    const got: unknown[] = []
+    let may = false
+    const at = (position: string, placedBy: string | undefined) => {
+      const a = arranged({
+        body: () => bodyOf(probe('probe', { position } as never)),
+        ...(placedBy !== undefined && { placedBy }),
+        async mayTakeContent(by) {
+          asked.push(by)
+          return may
+        },
+      })
+      a.builtins.register('probe', async given => {
+        got.push(given)
+        return { kind: 'output', value: { kind: 'veto', reason: 'seen' } }
+      })
+      return a.resolve()
+    }
+    const call = async (resolved: Awaited<ReturnType<typeof at>>) => {
+      if (!('ok' in resolved)) throw new Error(JSON.stringify(resolved))
+      const input = { subject: 'what was found' } as never
+      return resolved.ok.invoke(input, new AbortController().signal, { kind: 'fresh' })
+    }
+    const nothing = { kind: 'output', value: { kind: 'observed' } }
+    const inOne = await at('execution_started', 'plugin:views')
+    expect(await call(inOne)).toEqual(nothing)
+    may = true
+    expect(await call(inOne)).toMatchObject({ value: { kind: 'veto' } })
+    may = false
+    expect(await call(inOne)).toEqual(nothing)
+    expect(got).toEqual([{ subject: 'what was found', principal: expect.anything() }])
+    expect(asked).toEqual(Array(3).fill('plugin:views'))
+    await call(await at('live.before_open', 'plugin:views'))
+    await call(await at('execution_started', undefined))
+    expect([got.length, asked.length]).toEqual([3, 3])
   })
 
   it('is refused for an identity that is not of this group', async () => {

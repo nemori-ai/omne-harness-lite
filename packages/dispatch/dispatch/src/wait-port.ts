@@ -10,6 +10,7 @@ export type WaitOutcome = Pick<
   | 'failure'
   | 'expectation'
   | 'shape'
+  | 'stop'
   | 'interrupted'
   | 'isolation'
   | 'landing'

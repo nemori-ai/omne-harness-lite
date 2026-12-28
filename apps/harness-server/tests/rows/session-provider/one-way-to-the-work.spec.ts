@@ -15,8 +15,6 @@ const REACHES = {
 
 /** The ones that do it by themselves on purpose, each with why. */
 const ON_PURPOSE: Readonly<Record<string, string>> = {
-  'apps/harness-server/src/rows/live/index.ts':
-    'a call is accepted with the loop that answers it, which the port does not carry',
   'apps/harness-server/src/rows/dispatch-session/calls.ts':
     'stops the Run of a session a dispatch made, which never hands its work on',
   'packages/goal/goal-plugin/src/examiner-calls.ts':

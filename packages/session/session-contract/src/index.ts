@@ -128,6 +128,7 @@ export {
   type CompactionRequestQuestion,
   mayHandOff,
 } from './compaction-request.ts'
+export { compactionInputId, holdsTheRequest } from './compaction-input.ts'
 export {
   INGRESS_FAMILIES,
   deriveDriveOperation,
@@ -248,7 +249,7 @@ export {
 } from './directory-relation.ts'
 export { settingItem, threadSetting, type SettingName } from './session-settings.ts'
 export { atHandoffLimit } from './handoff-limit.ts'
-export { HANDOFF_LIMIT, handoffsSoFar } from './handoff-count.ts'
+export { handoffsSoFar } from './handoff-count.ts'
 export { segmentOf, inSegment, handsOff, NO_SUCH_SEGMENT, segmentRefusal } from './segment.ts'
 export type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts'
 export { isGoesOnInput } from './changeover.ts'
@@ -454,6 +455,7 @@ export {
   sessionIntakeLimits,
   sessionInputBytes,
   judgeSessionIntake,
+  MAX_RIDING_INPUTS,
   pendingIntakeCount,
   inputsToDeliver,
   runStartInputs,
@@ -615,6 +617,7 @@ export {
   MENTION_LIMITS,
   type CheckMention,
   type HeldMention,
+  type MentionedFile,
   type Mention,
   type MentionCheck,
   type MentionChecks,
@@ -657,6 +660,7 @@ export {
   type ChangedBy,
   type HeardChange,
   type HeardFile,
+  type HeardLanding,
   type HeardPlace,
   type OthersChanges,
 } from './others-changes.ts'

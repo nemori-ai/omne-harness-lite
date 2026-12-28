@@ -27,7 +27,7 @@ import { Service, type Context } from '@deepseek-ai/cordis';
 import { type Contract, type Scope } from '@omne-harness/dynamis';
 import { type DynamisService } from '@omne-harness/dynamis-cordis/cordis';
 import { type IntakeListing, type IntakeSource, type LiveIntake, type LiveLegs, type TenantId } from '@omne-harness/live-contract';
-export type LiveDeviceLegs = Pick<LiveLegs, 'offer' | 'recognize' | 'leave' | 'lose' | 'subscribe'> & LiveIntake;
+export type LiveDeviceLegs = Pick<LiveLegs, 'offer' | 'recognize' | 'leave' | 'lose' | 'subscribe' | 'holds'> & LiveIntake;
 export declare abstract class LiveLegsService extends Service implements LiveDeviceLegs {
     static readonly provide = "liveLegs";
     constructor(ctx: Context);
@@ -36,6 +36,7 @@ export declare abstract class LiveLegsService extends Service implements LiveDev
     abstract readonly leave: LiveLegs['leave'];
     abstract readonly lose: LiveLegs['lose'];
     abstract readonly subscribe: LiveLegs['subscribe'];
+    abstract readonly holds: LiveLegs['holds'];
     abstract readonly sources: LiveIntake['sources'];
     abstract readonly switch: LiveIntake['switch'];
 }

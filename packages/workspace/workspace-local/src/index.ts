@@ -27,6 +27,12 @@ export {
   DEFAULT_CHANGE_KEEP_MS,
   workspaceChangeKeepingSettings,
 } from './change-keeping.ts'
+export {
+  CONVENTIONS_TOLD,
+  conventionsTold,
+  type ConventionsOf,
+  type ConventionsTold,
+} from './conventions-told.ts'
 export { copyTermsIn, workspaceCopiesSettings } from './copy-terms.ts'
 export {
   DEFAULT_MENTION_SEARCH_MS,
@@ -39,3 +45,4 @@ export {
   workspaceOutsideFilesSettings,
   type OutsideFiles,
 } from './outside-files.ts'
+export { conventionsAreTold, workspaceTellingConventionsSettings } from './telling-conventions.ts'

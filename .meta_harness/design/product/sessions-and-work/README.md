@@ -2,7 +2,7 @@
 id: PD-sessions-and-work
 title: 会话与工作
 status: draft
-revision: 25
+revision: 27
 relations:
   supersedes: []
   depends-on: []

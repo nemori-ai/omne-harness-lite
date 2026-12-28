@@ -82,6 +82,7 @@ describe('the gates the plugin category gives', () => {
           title: '调用这份插件的工具',
           description: '{name} 带来的工具，没有点名别的关口的，都按这一项放行。',
           default: 'ask',
+          readingDefault: 'auto',
         },
       ],
       declared: { default: 'ask' },
@@ -90,11 +91,34 @@ describe('the gates the plugin category gives', () => {
 })
 
 describe('the form a plugin writes its tools in (TL-77)', () => {
-  it('makes each tool an entry named prefix and tool, of the plugin, under invoke when it names no gate, with no program calls and no background whatever it writes', async () => {
+  it('opens the ports of a call for that very call, and tells the code nothing of it', async () => {
+    const opened: unknown[] = []
+    let given: unknown
     const source = toldEntrySource<string>(
       {
         tools: {
-          forecast: { ...forecast, run: () => 'sunny', programmable: true },
+          forecast: { ...forecast, run: (_: unknown, call: unknown) => ((given = call), 1) },
+        },
+      },
+      {
+        ...host([]),
+        bind(principal, of) {
+          opened.push([principal, of])
+          return { ports: {}, close: () => undefined }
+        },
+      },
+      SHAPE,
+    )
+    await source.execute(call('weather__forecast', { city: 'Oslo' }))
+    expect(opened).toEqual([['alice-principal', 'call-1']])
+    expect(JSON.stringify(given)).not.toContain('call-1')
+  })
+
+  it('makes each tool an entry named prefix and tool, of the plugin, under invoke when it names no gate, with no program calls and no background', async () => {
+    const source = toldEntrySource<string>(
+      {
+        tools: {
+          forecast: { ...forecast, run: () => 'sunny' },
           remember: { ...forecast, effect: 'write', run: () => null },
         },
       },
@@ -516,6 +540,26 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
     expect((await given(data)).content).toMatchObject([
       { text: `done weather__chart\n${JSON.stringify(data)}` },
     ])
+  })
+
+  it('a tool that wants a view says so beside its value, and the model reads the same', async () => {
+    const orders = { ...forecast, params: { type: 'object', properties: {} } }
+    const given = async (tool: object) =>
+      resultOf(await sourceOf(() => [{ no: 'A1' }], [], tool).execute(call('weather__chart', {})))
+    const plain = await given(orders)
+    expect(plain).not.toHaveProperty('resultView')
+    expect(await given({ ...orders, resultView: 'auto' })).toEqual({ ...plain, resultView: 'auto' })
+    const blocks = () => ({ content: [{ kind: 'text', text: '[{"no":"A1"}]' }] })
+    const written = sourceOf(blocks, [], { ...orders, resultView: 'auto' })
+    expect(resultOf(await written.execute(call('weather__chart', {})))).toMatchObject({
+      resultView: 'auto',
+    })
+    expect(() => sourceOf(() => 1, [], { ...orders, resultView: 'table' })).toThrow(
+      'chart: resultView is auto, or it is left out and the result stays words',
+    )
+    expect(() => sourceOf(() => 1, [], { ...orders, effect: 'write', resultView: 'auto' })).toThrow(
+      'chart: resultView is for a tool whose effect is read',
+    )
   })
 
   it('refuses bytes given inline, by the rule every tool result is judged by, naming the block', async () => {

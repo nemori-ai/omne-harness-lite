@@ -2,6 +2,7 @@ import type { Access } from '@omne-harness/legal-identity'
 import {
   declaringStep,
   editedSettings,
+  type ChangeAuthor,
   type DeclareAnswer,
   type DeclareAsked,
   type DeclareFate,
@@ -16,7 +17,7 @@ import {
 } from '@omne-harness/workspace-contract'
 import type { Root } from '../instance-place.ts'
 import type { ConventionsDependencies } from './dependencies.ts'
-import { FILE_OF, readBothSettings, type SettingsRead } from './settings-files.ts'
+import { FILE_OF, readBothSaid, type SettingsRead } from './settings-files.ts'
 
 export type Declaring<P> = Readonly<{
   access: Access<P>
@@ -25,6 +26,7 @@ export type Declaring<P> = Readonly<{
   path: RelativePath
   name: WriteName
   asked: DeclareAsked
+  by?: ChangeAuthor | undefined
 }>
 export type NotDeclared = Readonly<{ kind: 'not-declared'; why: NotDeclaredReason }>
 type Passed = Extract<DeclareAnswer, { kind: 'unknown' | 'forgotten' | 'ahead' }> | NotReached
@@ -83,11 +85,11 @@ export function createDeclarationWriting<P>({
   writes,
 }: Pick<ConventionsDependencies<P>, 'contents' | 'writes'>): DeclarationWriting<P> {
   async function nextOf({ root, path, asked }: Declaring<P>): Promise<Next> {
-    const read = await readBothSettings(contents, root)
-    if (read.kind === 'unreadable' || read.kind === 'file-refused') return not(read)
-    if (read.kind !== 'both') return read
-    const { shared, local } = read
-    const step = declaringStep({ shared: shared.text, local: local.text }, path, asked)
+    const said = await readBothSaid(contents, root)
+    if (said.kind === 'unreadable' || said.kind === 'file-refused') return not(said)
+    if (said.kind !== 'said') return said
+    const { read, texts, spelled } = said
+    const step = declaringStep(texts, path, asked, spelled)
     if (step.kind === 'said') return step
     if (step.kind === 'overridden' || step.kind === 'unreadable') return not(step)
     const { text, version } = read[step.file]
@@ -157,17 +159,16 @@ export function createDeclarationWriting<P>({
     part: string,
     aside: PutAway,
   ): Promise<Tried> {
-    const { access, at, name } = declaring
+    const { access, at, name, by } = declaring
     if (over === 'absent') {
       const directory = { ...at, path: file.slice(0, file.indexOf('/')) }
-      const made = await writes.write(access, directory, partOf(name, 'directory'), {
-        kind: 'make-directory',
-      })
+      const make = { kind: 'make-directory' } as const
+      const made = await writes.write(access, directory, partOf(name, 'directory'), make, by)
       if (!GOES_ON.has(made.kind)) return triedOf(made, declaring, part, aside)
     }
     const content = { kind: 'whole', bytes: new TextEncoder().encode(text) } as const
     const write = { kind: 'put', content, over } as const
-    const answer = await writes.write(access, { ...at, path: file }, partOf(name, part), write)
+    const answer = await writes.write(access, { ...at, path: file }, partOf(name, part), write, by)
     return triedOf(answer, declaring, part, aside)
   }
 

@@ -21,7 +21,6 @@ export type LoopKinds =
   | Readonly<{ kind: 'any' }>
   | Readonly<{ kind: 'listed'; kinds: readonly ModelKind[] }>
 
-/** How one Agent definition stands to loops: its default, the loops it allows, what it gives. */
 export type LoopStanding = Readonly<{
   default: string | null
   scope: LoopNames
@@ -132,13 +131,23 @@ export function loopGraphNeeds(graph: LoopData, catalog: LoopNodeCatalog): LoopN
   return 'ok' in parsed ? loopNeeds(parsed.ok, catalog) : NOTHING
 }
 
-export type LoopAsks = Pick<LoopNeeds, 'definitions' | 'modelKinds' | 'workflows'>
+export type LoopAsks = LoopNeeds
 
-export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds' | 'workflows'>
+/** What the moment gives of what a loop asks. `found`: of the tools it asks, those `Tools` finds now: an agent that is given `Tools` reaches them. */
+export type LoopFacts = Pick<LoopStanding, 'definitions' | 'modelKinds' | 'workflows'> &
+  Readonly<{ found: readonly string[] }>
 
-export const withLoopFacts = (standing: LoopStanding, facts: LoopFacts): LoopStanding => ({
+const FINDS_THE_OTHERS = 'Tools'
+
+export const withLoopFacts = (
+  standing: LoopStanding,
+  { found, ...facts }: LoopFacts,
+): LoopStanding => ({
   ...standing,
   ...facts,
+  tools: standing.tools.includes(FINDS_THE_OTHERS)
+    ? [...new Set([...standing.tools, ...found])]
+    : standing.tools,
 })
 
 const OPEN: LoopNames = { kind: 'any' }

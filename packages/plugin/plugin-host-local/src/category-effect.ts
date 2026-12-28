@@ -71,6 +71,7 @@ export type PluginEffectPorts = Readonly<{
   /** What the server loader kept of one plugin, newest first; undefined when it cannot be asked. */
   failures?(tenant: string, name: string): readonly Failure[] | undefined
   lockedBy?(tenant: string, point: string, key: string, id: string): string | undefined
+  consents?(manifest: PluginManifest): readonly string[]
 }>
 
 function serverTold(
@@ -155,11 +156,16 @@ function labeledStep(label: string, items: readonly string[]): string | null {
   return items.length === 0 ? null : `${label} (${items.join(', ')})`
 }
 
-function personStepsAdvice(manifest: PluginManifest, change: string): string | null {
+function personStepsAdvice(
+  manifest: PluginManifest,
+  change: string,
+  consents: readonly string[] = [],
+): string | null {
   if (change !== 'publish' && change !== 'enable') return null
   const parts = [
     labeledStep('secrets to set on the settings page', declaredSecretIds(manifest)),
     labeledStep('permission gates to allow', declaredGateIds(manifest)),
+    labeledStep('to allow on its page before it has them, the rest works without', consents),
     labeledStep(
       'screen window to pick',
       (manifest.client?.needs ?? []).filter(need => need === 'observe'),
@@ -393,7 +399,7 @@ export function pluginEffect(ports: PluginEffectPorts): CategoryEffect {
           told.advice,
           wornAdvice(manifest),
           largeAdvice(large),
-          personStepsAdvice(manifest, change),
+          personStepsAdvice(manifest, change, ports.consents?.(manifest)),
         ])
         return { kind: 'changes', ...told, advice }
       },

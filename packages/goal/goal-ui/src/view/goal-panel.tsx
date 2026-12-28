@@ -21,6 +21,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  STATE_LABELS,
   StateWord,
   Table,
   TableBody,
@@ -60,7 +61,7 @@ const UNREAD: Readonly<Record<Exclude<PanelState['read'], 'read' | 'loading'>, s
 }
 const STATUS_WORDS: Readonly<Record<string, string>> = {
   'not-started': '还没开始',
-  doing: '在做',
+  doing: STATE_LABELS.inHand,
   'claimed-done': '自认做完',
   blocked: '卡住了',
 }

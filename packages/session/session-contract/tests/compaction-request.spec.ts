@@ -197,7 +197,14 @@ describe('the compaction request a session holds', () => {
   })
 
   it('takes each way a compaction can end unadopted, and none whose completion is not whole evidence', async () => {
-    const endings = ['nothing-to-compact', 'failed', 'cancelled', 'adoption-refused', 'cannot-fit']
+    const endings = [
+      'nothing-to-compact',
+      'handoffs-spent',
+      'failed',
+      'cancelled',
+      'adoption-refused',
+      'cannot-fit',
+    ]
     for (const [at, ending] of endings.entries()) {
       const s = await open()
       succeeded(await end(s, `end-${at}`, ended(ending as never, 'requested')), ending)

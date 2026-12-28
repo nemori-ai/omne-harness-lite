@@ -4,6 +4,7 @@ import type {
   CopyLandings,
   InstanceAt,
   InstanceId,
+  LandingSaying,
   LandingStep,
   LineFinished,
 } from '@omne-harness/workspace-contract'
@@ -15,15 +16,32 @@ export function linesOf(here: World) {
   let passes = 0
   const newPass = () => `pass-${(passes += 1)}`
 
-  const finish = async (
-    of: string,
-    pass: string,
-    uncheckedFor: string | null = null,
-  ): Promise<LineFinished> => {
-    const asked = { pass: op(pass), about: `what ${of} did`, uncheckedFor }
+  const finish = async (of: string, pass: string): Promise<LineFinished> => {
+    const asked = { pass: op(pass), about: `what ${of} did`, run: pass }
     const answer = await here.service.finish(ALICE, line(of), asked)
     if (answer.kind !== 'asked') throw new Error(JSON.stringify(answer))
     return answer
+  }
+
+  /** The session of the line runs what is wanted of it for that source; false: nothing is, or it still runs. */
+  async function answer({ instance }: Readonly<{ instance: InstanceId }>): Promise<boolean> {
+    const read = await here.store.sourceAt(instance)
+    if (read.kind !== 'read') throw new Error(read.kind)
+    const ask = read.value.standing?.asks.find(({ check }) => check != null && check.end === null)
+    if (ask?.check == null) return false
+    const { directory, origin } = await here.recordOf(ask.copy)
+    const { id, prepare, command } = ask.check
+    const ran = await here.session({
+      id,
+      directory,
+      prepare,
+      command,
+      timeoutMs: ask.terms.checkMs,
+    })
+    if (ran === null) return false
+    const { end, isPrepared = false } = ran
+    await here.service.checked(ALICE, origin.line, { copy: ask.copy, id, isPrepared, end })
+    return true
   }
 
   /** Everything that can be done for the source now, by what came of it. */
@@ -34,6 +52,7 @@ export function linesOf(here: World) {
     const steps: LandingStep[] = []
     for (let at = 0; at < 60; at += 1) {
       const step = await landings.step(instance)
+      if (step.kind === 'waiting' && (await answer({ instance }))) continue
       if (step.kind !== 'more') steps.push(step)
       if (step.kind === 'idle' || step.kind === 'hindered' || step.kind === 'waiting') return steps
     }
@@ -45,15 +64,16 @@ export function linesOf(here: World) {
     of: string,
     at: InstanceAt,
     landings?: CopyLandings,
-    uncheckedFor: string | null = null,
+    said: Omit<LandingSaying, 'run'> | null = null,
   ): Promise<CopyFinished> {
     const pass = newPass()
-    await finish(of, pass, uncheckedFor)
+    if (said !== null) await here.service.say(ALICE, line(of), { ...said, run: pass })
+    await finish(of, pass)
     await work(at, landings)
-    const { copies } = await finish(of, pass, uncheckedFor)
+    const { copies } = await finish(of, pass)
     return copies.at(-1)!.finished
   }
-  return { finish, work, land, newPass }
+  return { finish, work, answer, land, newPass }
 }
 
 export type Effect = Readonly<{ of: 'file' | 'commit'; when: 'before' | 'midway' | 'after' }>

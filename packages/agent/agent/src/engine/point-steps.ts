@@ -154,6 +154,8 @@ function concluded(
       )
     case 'replayInconsistent':
       return failed('replayInconsistent')
+    case 'act':
+      return failed('bad_output: nothing is done for this extension here')
     case 'notStartedUnavailable': {
       if (replay) return 'unresolved'
       const vetoes =

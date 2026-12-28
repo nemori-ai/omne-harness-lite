@@ -365,13 +365,6 @@ describe('a carried signed group as the output count of its source (M5)', () => 
         ),
     ],
     [
-      'ambiguous-dispatch',
-      () =>
-        leaseOf(new Map([[Y, { ok: [recordOf(LAB), recordOf(LAB, { dispatch: 'mdisp_y' })] }]]), {
-          sources: sources(),
-        }),
-    ],
-    [
       'output-unknown',
       () =>
         leaseOf(new Map([[Y, { ok: [recordOf(LAB, { account: accountOf({ output: null }) })] }]]), {

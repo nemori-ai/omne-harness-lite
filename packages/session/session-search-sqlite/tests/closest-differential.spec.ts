@@ -38,6 +38,13 @@ const QUERY_LIMITS = {
   maxPatternLength: 512,
   maxProgramSize: 4096,
   maxScopeSessions: 64,
+  closest: {
+    ranking: { k1: 1.2, b: 0.75, usualLength: 1500 },
+    judged: 100,
+    rowsOfTheRarest: 60_000,
+    measuredRows: 4000,
+    longTextBytes: 10_000,
+  },
 }
 const LIMITS = {
   candidateBatch: 4,

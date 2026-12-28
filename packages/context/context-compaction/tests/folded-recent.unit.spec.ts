@@ -6,8 +6,8 @@ import { writeFold, type FoldMaterial } from '../src/folded-encoder.ts'
 import { NOTHING_LEFT_OUT } from '../src/folded-ledger.ts'
 import {
   STATEMENTS_HEADER,
-  buildStatements,
-  quoteLatest,
+  buildStatements as buildWith,
+  quoteLatest as quoteWith,
   statementsIn,
   type Statement,
 } from '../src/folded-recent.ts'
@@ -15,10 +15,25 @@ import { changesOf } from '../src/folded-spine.ts'
 import { estimateTokens } from '../src/folded-text.ts'
 import { assistantMessage, entry, makeInput, toolMessage, userMessage } from './folded-fixture.ts'
 
+const buildStatements = (statements: readonly Statement[], budgetTokens: number) =>
+  buildWith(statements, budgetTokens, DEFAULT_COMPACTION_CONFIGURATION)
+const quoteLatest = (messages: readonly Message[], budgetTokens: number) =>
+  quoteWith(messages, budgetTokens, DEFAULT_COMPACTION_CONFIGURATION)
 const said = (...texts: string[]): Statement[] =>
   texts.map((text, at) => ({ ordinal: at + 1, text }))
 
 describe('the latest statements of the user', () => {
+  it('quotes as much of the answered reply as the configuration says', () => {
+    const [last] = said('Do it.')
+    const answers = { ordinal: 0, text: 'word '.repeat(2000) }
+    const sizeAt = (answeredMostTokens: number) => {
+      const configuration = { ...DEFAULT_COMPACTION_CONFIGURATION, answeredMostTokens }
+      const { text } = buildWith([{ ...last!, answers }], 100_000, configuration)
+      return estimateTokens(text)
+    }
+    expect(sizeAt(1500) - sizeAt(750)).toBeGreaterThan(600)
+  })
+
   const line = fc.oneof(
     fc.string({ maxLength: 40 }).map(text => text.replaceAll(/[\r\n]/gu, ' ')),
     fc.constantFrom('', '> [user e7]', '> > quoted', '## Latest Messages', 'e3: not a label'),
@@ -68,6 +83,43 @@ describe('the latest statements of the user', () => {
     const built = buildStatements(said('older '.repeat(300), 'newer', 'newest'), 120)
     expect(statementsIn(built.text).map(({ text: kept }) => kept)).toEqual(['newer', 'newest'])
     expect(built.whole).toBe(false)
+  })
+
+  const answering = (text: string, reply: string): Statement[] => [
+    { ordinal: 1, text: 'Look into it.' },
+    { ordinal: 9, text, answers: { ordinal: 8, text: reply } },
+  ]
+
+  it('has before the newest one what it answers, and reads it back', () => {
+    fc.assert(
+      fc.property(text, text, (newest, reply) => {
+        const built = buildStatements(answering(newest, reply), 100_000)
+        expect(built.whole).toBe(true)
+        expect(statementsIn(`${built.text}\n\n## Next part`)).toEqual(answering(newest, reply))
+      }),
+    )
+  })
+
+  it('gives what the newest one answers only the room the statements leave, more of it to its end', () => {
+    const reply = `BEGIN ${'word '.repeat(3000)}END`
+    const sizes = [150, 400, 5000].map(room => {
+      const built = buildStatements(answering('Do it.', reply), room)
+      expect(estimateTokens(built.text)).toBeLessThanOrEqual(room + 2)
+      const read = statementsIn(built.text)
+      expect(read.map(({ text: kept }) => kept)).toEqual(['Look into it.', 'Do it.'])
+      const [head = '', , tail = ''] =
+        read[1]?.answers?.text.split(/\n\[(\d+) characters left out\]\n/u) ?? []
+      expect(reply.startsWith(head) && reply.endsWith(tail)).toBe(true)
+      expect(tail.length).toBeGreaterThan(head.length)
+      return estimateTokens(built.text)
+    })
+    expect(sizes[2]).toBeLessThan(1000)
+    const full = buildStatements(answering('Do it.', reply), 80)
+    expect(statementsIn(full.text)).toEqual([
+      { ordinal: 1, text: 'Look into it.' },
+      { ordinal: 9, text: 'Do it.' },
+    ])
+    expect(full.whole).toBe(false)
   })
 
   it('writes nothing where nothing was said or there is no room for it', () => {

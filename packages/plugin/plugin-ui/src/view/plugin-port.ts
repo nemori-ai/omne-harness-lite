@@ -84,6 +84,7 @@ export type PluginEntry = Readonly<{
   settings: readonly Readonly<{ key: string; view: Readonly<{ kind: string }> }>[]
   asking: readonly Gate[]
   alwaysAsking: readonly Gate[]
+  wanting: readonly (Gate & Readonly<{ purpose: string }>)[]
   detail: PluginDetail | null
   action:
     | Readonly<{ kind: 'none' }>

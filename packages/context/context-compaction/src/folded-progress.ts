@@ -1,3 +1,4 @@
+import { MILESTONE_WORDS } from './folded-receipts.ts'
 import { flattenText } from './folded-text.ts'
 import { retainPercentOf, type StateFoldedWzConfiguration } from './default-configuration.ts'
 import { isPriorFolded, type FoldEntry, type FoldGenre } from './folded-entries.ts'
@@ -50,41 +51,24 @@ export function sensorReadingOf(args: {
     hotCapacityTokens: hotCapacity,
     evictedHighPriorityTokens: Math.max(0, invariantTokens - hotCapacity),
     totalHighPriorityTokens: Math.max(1, invariantTokens),
-    duplicateSymbolVersionsMax: Math.max(1, Math.round(progress.dup * 0.25)),
+    duplicateSymbolVersionsMax: Math.max(
+      1,
+      Math.round(progress.dup * configuration.loadVersionFactor),
+    ),
     epsilon: configuration.handoffDistortionThreshold,
+    versionFreeBits: configuration.loadVersionFreeBits,
+    versionBitCost: configuration.loadVersionBitCost,
     steps: progress.steps,
     handoffSteps: configuration.handoffSteps,
   })
 }
-
-const MILESTONE_KEYWORDS = [
-  'root cause',
-  'decided',
-  'fixed',
-  'merged',
-  'rejected',
-  'refused',
-  'failed',
-  'passed',
-  'concluded',
-  '根因',
-  '结论',
-  '决定',
-  '采纳',
-  '放弃',
-  '回滚',
-  '通过',
-  '失败',
-  '上限',
-  '红线',
-]
 
 const SYMBOL_RE = /[A-Za-z0-9_.-]+\/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+/g
 
 function isMilestone(entry: FoldEntry): boolean {
   if (entry.calls.length === 0) return true
   const low = entry.text.slice(0, 1600).toLowerCase()
-  return MILESTONE_KEYWORDS.some(keyword => low.includes(keyword))
+  return MILESTONE_WORDS.some(keyword => low.includes(keyword))
 }
 
 export function readPriorFoldState(entries: readonly FoldEntry[]): {
@@ -114,11 +98,17 @@ function isSpoken(raw: string): boolean {
 }
 
 /** The hot tokens one entry adds: what a person said, and an assistant's milestone. */
-function hotTokensOf(entry: FoldEntry): Readonly<{ user: number; mut: number }> {
+function hotTokensOf(
+  entry: FoldEntry,
+  by: StateFoldedWzConfiguration,
+): Readonly<{ user: number; mut: number }> {
   if (entry.role === 'user')
-    return { user: isSpoken(flattenText(entry.text)) ? Math.min(450, entry.tokens) : 0, mut: 0 }
+    return {
+      user: isSpoken(flattenText(entry.text)) ? Math.min(by.loadUserTokens, entry.tokens) : 0,
+      mut: 0,
+    }
   if (entry.role === 'assistant' && entry.text.trim().length > 0 && isMilestone(entry))
-    return { user: 0, mut: Math.min(180, entry.tokens) }
+    return { user: 0, mut: Math.min(by.loadMilestoneTokens, entry.tokens) }
   return { user: 0, mut: 0 }
 }
 
@@ -140,6 +130,7 @@ export function advanceFoldProgress(
   previous: FoldMeta,
   summarized: readonly FoldEntry[],
   windowTokens: number,
+  by: StateFoldedWzConfiguration,
 ): FoldMeta {
   let userTokens = 0
   let mutTokens = 0
@@ -152,18 +143,22 @@ export function advanceFoldProgress(
       continue
     }
     if (entry.role === 'assistant') steps += 1
-    const hot = hotTokensOf(entry)
+    const hot = hotTokensOf(entry, by)
     userTokens += hot.user
     mutTokens += hot.mut
     for (const symbol of entry.text.slice(0, 2000).matchAll(SYMBOL_RE)) symbols.add(symbol[0])
   }
-  const epochUserCapped = Math.min(2600, userTokens)
-  const epochMutCapped = Math.min(13500, Math.floor(mutTokens * 2.15))
-  const idxStep = windowTokens >= 800_000 ? 2400 : 1450
+  const epochUserCapped = Math.min(by.loadUserMostTokens, userTokens)
+  const epochMutCapped = Math.min(
+    by.loadMilestoneMostTokens,
+    Math.floor(mutTokens * by.loadMilestoneFactor),
+  )
+  const idxStep =
+    windowTokens >= by.loadWideWindowTokens ? by.loadWideIndexTokens : by.loadIndexTokens
   return {
     epoch: previous.epoch + 1,
     inv: previous.inv + epochUserCapped + idxStep,
-    mut: previous.mut * 0.16 + epochMutCapped,
+    mut: previous.mut * by.loadMilestoneCarried + epochMutCapped,
     dup: duplicatesOf(previous.dup, symbols, priorTexts),
     steps: previous.steps + steps,
   }

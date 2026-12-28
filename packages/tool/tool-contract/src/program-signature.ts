@@ -171,13 +171,20 @@ export function functionsSignature(functions: readonly ProgramFunction[]): strin
 
 export const PROGRAM_RUN_CAPABILITY = 'program.run'
 
+const couldBeOpen = (definition: ToolDefinition, command: string | null): boolean =>
+  (definition.kind === 'function'
+    ? definition.program
+    : definition.commands.find(each => each.name === command)?.program
+  )?.kind === 'open'
+
 /** TL-71: why a program may not make this call, or null when it may. `given` names the arguments it gives. */
 export function programCallRefusal(
   definition: ToolDefinition,
   command: string | null,
   given: readonly string[],
 ): string | null {
-  if (definition.programmable !== true) return `${definition.name} is not open to programs`
+  if (definition.programmable !== true)
+    return `${definition.name} is not open to programs${couldBeOpen(definition, command) ? ': program calls of it are switched off now' : ''}`
   const open = programFunctions(definition).find(one => one.command === command)
   if (open === undefined) return `${definition.name} ${command ?? ''} is not open to programs`
   const closed = open.unless.find(name => given.includes(name))

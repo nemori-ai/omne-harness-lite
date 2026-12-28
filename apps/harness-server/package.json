@@ -98,6 +98,7 @@
     "@omne-harness/content-block": "workspace:*",
     "@omne-harness/context-compaction": "workspace:*",
     "@omne-harness/credential-place": "workspace:*",
+    "@omne-harness/deep-research": "workspace:*",
     "@omne-harness/dispatch": "workspace:*",
     "@omne-harness/dispatch-contract": "workspace:*",
     "@omne-harness/dispatch-cordis-contract": "workspace:*",
@@ -340,6 +341,7 @@
     "@types/node": "catalog:",
     "esbuild": "catalog:",
     "fast-check": "catalog:",
+    "js-tiktoken": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

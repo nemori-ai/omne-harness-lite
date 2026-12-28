@@ -187,6 +187,7 @@ function withHistoryKinds(layer: unknown, extra: readonly string[] = []): unknow
                 'session.frozen',
                 'session.adoption-noted',
                 'session.handoff-limit-reached',
+                'session.compaction-ended',
                 ...extra,
               ],
             },

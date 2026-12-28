@@ -34,6 +34,7 @@ import { publishFile } from './files-publish.ts'
 import { pathSaid, placedFiles, placePath, workingDirectoryOf } from './files-paths.ts'
 import { parseConstruction, type Arguments, type Field } from './protocol.ts'
 import type { Answer } from './program-side.ts'
+import { oldNamesBrief, oldNamesData, oldNamesOf, oldNamesText } from './old-names.ts'
 import { confirmation, versionText, leftoverNote, utf8Length, writeEffectOf } from './text.ts'
 
 /** Derived from the product limits of media by the assembly, never an operator value of its own. */
@@ -123,10 +124,10 @@ export const filesToolModule: ToolImplementationModule<
   executor: describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'Files',
-    revision: '14',
+    revision: '15',
     returns: 'Published raw value, model body and system offloading policy.',
     changes:
-      'List and find go on after a name or a place instead of an offset, tell what they skipped and why, and find takes a glob for names, a text or an RE2 expression for lines, and gives the line of each match. Edit and patch replace a file only while it holds what was read. They answer set_aside when another program wrote to it meanwhile and that was put aside, and leftover when a copy left by an earlier change that was stopped midway was, and unguarded where the disk cannot check that at the very moment of the write. A write in mode replace, and save, replace a file only when what is in it was seen before, or was empty; edit and patch are made on top of what changed since and say so, or answer what stands there now. A change another program gets in the way of is judged and tried anew. A receipt gives the version of a file and no other number of it, nor one of the request.',
+      'List and find go on after a name or a place instead of an offset, tell what they skipped and why, and find takes a glob for names, a text or an RE2 expression for lines, and gives the line of each match. Edit and patch replace a file only while it holds what was read. They answer set_aside when another program wrote to it meanwhile and that was put aside, and leftover when a copy left by an earlier change that was stopped midway was, and unguarded where the disk cannot check that at the very moment of the write. A write in mode replace, and save, replace a file only when what is in it was seen before, or was empty; edit and patch are made on top of what changed since and say so, or answer what stands there now. A change another program gets in the way of is judged and tried anew. A receipt gives the version of a file and no other number of it, nor one of the request. The receipt of a move tells where the old name is still written.',
     commands: filesCommands,
   }),
   createAuthor: createFilesAuthor,
@@ -364,12 +365,17 @@ async function executeFiles(
   async function transfer(operation: 'move' | 'copy') {
     const target = args.text('target')
     const replace = args.flag('replace')
-    return answered(
+    const isMove = operation === 'move'
+    const names = isMove ? await oldNamesOf(files, { path, target, directory }) : null
+    const answer = await answered(
       await files[operation]({ path, target: { path: target }, replace, ...expected }),
       ask(operation, { target, allowed: replace }),
-      value => `${header} ${pathSaid('target', target, directory)} ${versionText(value.target)}`,
-      value => identified(value.target),
+      value =>
+        `${header} ${pathSaid('target', target, directory)} ${versionText(value.target)}${oldNamesText(names)}`,
+      value => ({ ...identified(value.target), ...(isMove && oldNamesData(names)) }),
     )
+    const brief = oldNamesBrief(names)
+    return 'failure' in answer || brief === undefined ? answer : { ...answer, brief }
   }
   const operation = operations[command]
   if (operation === undefined) throw new Error(`Files has no operation for command ${command}`)

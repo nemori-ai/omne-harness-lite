@@ -43,7 +43,6 @@ export async function bringOfficialPackages(
   listed: readonly ListedPackage[],
 ): Promise<readonly BroughtPackage[]> {
   const brought = await officialPackages(category.contract, listed)
-  const held = brought.map(({ directory: _directory, ...each }) => each)
-  ctx.plugin(broughtDefinitionsPlugin(plugin, category.point, held))
+  ctx.plugin(broughtDefinitionsPlugin(plugin, category.point, brought))
   return brought
 }

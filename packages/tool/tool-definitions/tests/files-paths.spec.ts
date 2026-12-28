@@ -177,7 +177,13 @@ it('resolves move targets and patch entries the same way', async () => {
     { edits: [{ path: 'a.txt', old_text: 'old', new_text: 'new' }] },
     host.environment,
   )
-  expect(host.seen).toEqual(['/work/b.txt', '/work/a.txt', '/work/a.txt', '/work/a.txt'])
+  expect(host.seen).toEqual([
+    '/work/a.txt',
+    '/work/b.txt',
+    '/work/a.txt',
+    '/work/a.txt',
+    '/work/a.txt',
+  ])
 })
 
 it('refuses a construction that names a directory: the directory belongs to the call', () => {

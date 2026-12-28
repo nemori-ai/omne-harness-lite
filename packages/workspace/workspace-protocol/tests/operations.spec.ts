@@ -7,8 +7,17 @@ const ON_TARGET = ['grant-participation', 'grant-admin', 'revoke-admin', 'remove
 const ON_SELF = ['leave', 'destroy'] as const
 const CHANGES = [...ON_TARGET, ...ON_SELF]
 const QUERIED: readonly string[] = ['register', 'associate', 'dissociate', ...CHANGES]
-const COMMITS: readonly string[] = [...QUERIED, 'claim']
+const COPIES = [
+  'undo-landing',
+  'redo-landing',
+  'sort-out-landing',
+  'discard-copy',
+  'bring-back-copy',
+]
+const OF_COPIES: readonly string[] = [...COPIES, 'continue-copy']
+const COMMITS: readonly string[] = [...QUERIED, 'claim', ...OF_COPIES]
 const FILES = ['list-files', 'look-at-file', 'read-file', 'find-files']
+const LATER_READS = ['seek-file']
 const LONG = ['write-file', 'send-file-part', 'merge-files', 'read-conventions']
 const WRITES = ['write-file', 'send-file-part', 'declare-convention']
 const AROUND = ['query-write-file', 'merge-files', 'read-overwritten', 'read-changes']
@@ -17,9 +26,15 @@ const READS = [
   'list',
   'describe',
   ...FILES,
+  ...LATER_READS,
   ...AROUND,
   ...CONVENTIONS,
-  ...QUERIED.map(name => `query-${name}`),
+  ...[...QUERIED, ...OF_COPIES].map(name => `query-${name}`),
+  'list-copies',
+  'look-at-copy',
+  'list-landings',
+  'read-landing',
+  'read-landed-file',
 ]
 const workspace = 'wsp_00000000000000000000000001'
 const instance = 'wsi_00000000000000000000000001'
@@ -27,10 +42,10 @@ const registered = { workspace, instance, type: 'directory' }
 const registration = { tenant, operation: 'op-1', address: '/Users/me/projects/blog' }
 
 describe('workspace/v1', () => {
-  it('is workspace major 1: reads, commits, a query for each commit but a part and the claim, and one observation', () => {
+  it('is workspace major 1: reads, commits, a query for each commit but a part and the claim, and two observations', () => {
     expect([workspaceProtocol.name, workspaceProtocol.major]).toEqual(['workspace', 1])
     expect(Object.keys(operations).sort()).toEqual([...READS, ...COMMITS, ...WRITES].sort())
-    expect(Object.keys(observations)).toEqual(['observe-files'])
+    expect(Object.keys(observations)).toEqual(['observe-files', 'observe-copies'])
     for (const [name, operation] of Object.entries(operations)) {
       expect([name, operation.effect]).toEqual([name, READS.includes(name) ? 'read' : 'commit'])
       expect([name, operation.identity, operation.limit, operation.countsAsAccess]).toEqual([
@@ -281,6 +296,19 @@ describe('the files of an instance', () => {
     for (const why of ['platform', 'file-system', 'nowhere-to-keep', 'no-access', 'too-large'])
       expectRoundTrip(succeeded, { ...file, saving: { kind: 'absent', why } })
     expect(readSample(succeeded, { ...file, saving: { kind: 'absent' } }).ok).toBe(false)
+  })
+
+  it('gives a file the mark it is found by once it was moved, and says where it is now or how far it looked', () => {
+    const { body, outcomes, since } = operations['seek-file']
+    expect(since).toBe(6)
+    expectRoundTrip(body, { ...at, mark: '7:9' })
+    expect(readSample(body, at).ok).toBe(false)
+    expectRoundTrip(outcomes.succeeded, { path: 'lib/a.ts', isWhole: true })
+    expectRoundTrip(outcomes.succeeded, { path: null, isWhole: false })
+    expectRoundTrip(outcomes['not-found'], { what: 'instance', reason: 'replaced' })
+    const file = { ignored: false, kind: 'file', bytes: 0, modifiedMs: 1 }
+    const { succeeded } = operations['look-at-file'].outcomes
+    expectRoundTrip(succeeded, { ...file, mark: '7:9', spelled: 'src/Cart.ts' })
   })
 
   it('reads a part, with the version and the size of the whole', () => {

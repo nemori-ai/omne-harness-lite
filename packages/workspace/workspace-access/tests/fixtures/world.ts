@@ -120,11 +120,13 @@ export function world() {
   const contents: WorkspaceContents = {
     list: reading('list'),
     look: reading('look'),
+    seek: reading('seek'),
     stat: nothing,
     read: reading('read'),
     find: reading('find'),
     readOverwritten: reading('readOverwritten'),
     overwrittenSince: nothing,
+    spelled: nothing,
     async write(...asked) {
       read.asked.push(['write', ...asked])
       return edits.written
@@ -172,7 +174,13 @@ export function world() {
     catalog: createCatalog(deps),
     files: createFiles({ instances, contents, writes }),
     record: recording,
-    conventions: { read: saying('read'), declare: saying('declared'), fate: saying('fate') },
+    conventions: {
+      read: saying('read'),
+      of: async () => ({ kind: 'not-permitted' }),
+      declare: saying('declared'),
+      fate: saying('fate'),
+    },
+    copies: null,
   }
   const state = {
     login: 'acting' as LoginAnswer,
@@ -194,6 +202,7 @@ export function world() {
       subscribe: ({ instance }, listener) =>
         state.listens ? news.subscribe(instance, listener) : undefined,
     },
+    copyChanges: () => undefined,
   })
   const context = {
     principal: {} as LoginIdentity,

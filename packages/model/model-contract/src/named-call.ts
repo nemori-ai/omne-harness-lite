@@ -104,6 +104,7 @@ export type NamedLive = Readonly<{
   voice?: string | undefined
   media?: unknown
   asks?: unknown
+  shorterHistories?: readonly number[] | undefined
 }>
 export type NamedGeneration = Readonly<{
   model: string
@@ -371,7 +372,7 @@ function turnsOf(history: readonly unknown[], message: string): readonly Message
 
 type LiveParts = Pick<
   Parameters<ModelLivePreparation<unknown>['prepare']>[0],
-  'history' | 'voice' | 'handshake' | 'asks'
+  'history' | 'voice' | 'handshake' | 'asks' | 'shorterHistories'
 >
 
 const handshakeOf = (media: unknown): string | undefined | null =>
@@ -379,7 +380,7 @@ const handshakeOf = (media: unknown): string | undefined | null =>
 
 function liveParts(
   message: string,
-  { history = [], voice, media, asks }: NamedLive,
+  { history = [], voice, media, asks, shorterHistories }: NamedLive,
 ): Outcome<LiveParts, NamedCallRefusal> {
   const handshake = handshakeOf(media)
   if (handshake === null)
@@ -405,6 +406,7 @@ function liveParts(
     ...(voice === undefined ? {} : { voice }),
     ...(handshake === undefined ? {} : { handshake }),
     ...(asked.ok === undefined ? {} : { asks: asked.ok }),
+    ...(shorterHistories === undefined ? {} : { shorterHistories }),
   })
 }
 

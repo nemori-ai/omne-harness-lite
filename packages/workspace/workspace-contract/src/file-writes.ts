@@ -1,5 +1,6 @@
 import type { Access } from '@omne-harness/legal-identity'
 import type { FileMerge } from './copies.ts'
+import type { ChangeAuthor } from './file-changes.ts'
 import type {
   ContentVersion,
   FileAt,
@@ -124,7 +125,13 @@ export type OverwrittenHere = Readonly<{
 export type OverwrittenPart = FilePart & Readonly<{ path: RelativePath; atMs: number }>
 
 export interface WorkspaceFileWrites<P> {
-  write(access: Access<P>, at: FileAt, name: WriteName, asked: FileWrite): Promise<WriteAnswer>
+  write(
+    access: Access<P>,
+    at: FileAt,
+    name: WriteName,
+    asked: FileWrite,
+    by?: ChangeAuthor,
+  ): Promise<WriteAnswer>
   fate(access: Access<P>, at: InstanceAt, name: WriteName): Promise<WriteFate>
   sendPart(
     access: Access<P>,

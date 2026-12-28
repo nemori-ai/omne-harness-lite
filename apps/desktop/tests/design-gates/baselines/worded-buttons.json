@@ -28,6 +28,12 @@
     "packages/calendar/calendar-ui/src/view/calendar-page.tsx | 查": {
       "commit": 1
     },
+    "packages/computer/computer-ui/src/view/window-card.tsx | 去看这扇窗": {
+      "choice": 1
+    },
+    "packages/computer/computer-ui/src/view/window-strip.tsx | {nameOf(view)} {agent}": {
+      "name": 1
+    },
     "packages/drb/drb-ui/src/view/hand-to-session.tsx | 交给它": {
       "commit": 1
     },
@@ -108,12 +114,6 @@
     },
     "packages/identity/identity-ui/src/view/login-card.tsx | {PENDING[form.mode]}/{TITLE[form.mode]}": {
       "commit": 1
-    },
-    "packages/live/live-ui/src/view/call-cells.tsx | 停下这一轮并通话": {
-      "choice": 1
-    },
-    "packages/live/live-ui/src/view/call-cells.tsx | 取消": {
-      "choice": 1
     },
     "packages/live/live-ui/src/view/call-cells.tsx | 输入来源/{chosen.map(source => source.label).join('、')}": {
       "value": 1
@@ -196,7 +196,7 @@
     "packages/session/session-ui/src/view/attached-line.tsx | 收起/列出全部": {
       "name": 1
     },
-    "packages/session/session-ui/src/view/background-pane.tsx | 后台有 {view.calls.length} 项在跑": {
+    "packages/session/session-ui/src/view/background-pane.tsx | 后台有 {count} 项在跑": {
       "name": 1
     },
     "packages/session/session-ui/src/view/composer-menu.tsx | 按原样发送": {
@@ -247,6 +247,9 @@
     "packages/workspace/workspace-ui/src/view/elsewhere-panel.tsx | 在存/存在这里": {
       "commit": 1
     },
+    "packages/workspace/workspace-ui/src/view/landings-view.tsx | 看 agent 改了什么": {
+      "name": 1
+    },
     "packages/workspace/workspace-ui/src/view/file-found-view.tsx | 也找被忽略的": {
       "choice": 1
     },
@@ -267,15 +270,6 @@
     },
     "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 登记目录": {
       "primary": 1
-    },
-    "packages/computer/computer-ui/src/view/window-card.tsx | 去看这扇窗": {
-      "choice": 1
-    },
-    "packages/computer/computer-ui/src/view/window-strip.tsx | {nameOf(view)} {agent}": {
-      "name": 1
-    },
-    "packages/plugin/plugin-ui/src/view/plugin-page.tsx | {name}": {
-      "name": 1
     }
   }
 }

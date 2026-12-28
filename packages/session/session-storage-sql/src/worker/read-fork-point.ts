@@ -4,52 +4,26 @@ import {
   forkPointBefore,
   type ForkPoint,
 } from '@omne-harness/session-contract'
-import { anchorOf, forkOf, viewOf } from './fork.ts'
+import { forkOf, viewOf } from './fork.ts'
 import { readViewShape } from './model-view-shape.ts'
-import { epochBefore, segmentAt } from './segments.ts'
-import {
-  big,
-  handler,
-  oneRow,
-  rowsOf,
-  scopeOf,
-  text,
-  type Executor,
-  type Scope,
-} from './support.ts'
-
-/** The newest rows looked at for the asking message: the call it made reads its point soon after the step. */
-export const FORK_POINT_WINDOW = 64
-/** How many sessions of the thread before the current one an asking message is looked for in. */
-const SESSIONS_BACK = 8
+import { big, handler, oneRow, scopeOf, text, type Executor, type Scope } from './support.ts'
 
 type Asked = Readonly<{ scope: Scope; epoch: string; forked: bigint; tail: string }>
 
-function askingRow({ scope, epoch, forked }: Asked, port: Executor, asking: string) {
+/** The newest view that holds the asking message: rows stay, so it is there however far the thread has gone on. */
+function before({ scope, forked, tail }: Asked, port: Executor, asking: string): ForkPoint | null {
   // Only a row the session wrote itself can be its asking message: its entry lies above the fork.
-  const newest = rowsOf(
+  const row = oneRow(
     port,
-    `SELECT seq, json_extract(shape, '$.role') AS role, json_extract(shape, '$.id') AS id
-      FROM sl_model_view
-      WHERE tenant = ? AND session = ? AND epoch = ? AND CAST(entry AS INTEGER) > ?
-      ORDER BY seq DESC LIMIT ?`,
-    [scope.tenant, scope.session, epoch, forked, BigInt(FORK_POINT_WINDOW)],
+    `SELECT epoch, seq FROM sl_model_view
+      WHERE tenant = ? AND session = ? AND json_extract(shape, '$.id') = ?
+        AND json_extract(shape, '$.role') = 'assistant' AND CAST(entry AS INTEGER) > ?
+      ORDER BY rowid DESC LIMIT 1`,
+    [scope.tenant, scope.session, asking, forked],
   )
-  const row = newest.find(each => each['id'] === asking)
-  return row === undefined ? undefined : { seq: String(row['seq']), role: text(row['role']) }
-}
-
-/** What a session left in the background may ask after the next one was opened: its message stands in the last view of its own session. */
-function before(asked: Asked, port: Executor, asking: string): ForkPoint | null {
-  let { epoch } = asked
-  for (let back = 0; back <= SESSIONS_BACK; back += 1) {
-    const found = askingRow({ ...asked, epoch }, port, asking)
-    if (found !== undefined) return forkPointBefore(epoch, found, asked.tail)
-    const opened = segmentAt(port, asked.scope, anchorOf(epoch))
-    if (opened === null) return null
-    epoch = epochBefore(port, asked.scope, opened.from)
-  }
-  return null
+  if (row === undefined) return null
+  const found = { seq: String(row['seq']), role: 'assistant' }
+  return forkPointBefore(text(row['epoch']), found, tail)
 }
 
 function atEnd({ scope, epoch, tail }: Asked, port: Executor): ForkPoint | null {

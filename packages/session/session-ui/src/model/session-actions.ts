@@ -42,6 +42,10 @@ const SIDE_PANEL = 'button.omne-session-figure[aria-controls]'
 const partAt = (part: Readonly<{ name: string }>): string => `[${PART_ATTRIBUTE}="${part.name}"]`
 const at = (layer: ActionKey['layer'], chord: string): readonly ActionKey[] => [{ chord, layer }]
 
+const leaveFocusToTheNext = (): void => {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+}
+
 const nothingToStop = (run: Run | undefined): string =>
   run?.kind === 'unseen' ? '还不知道有没有在做的一轮' : '没有在做的一轮'
 
@@ -51,8 +55,8 @@ export function workingCall(open: Open): string | undefined {
   const calls = items.flatMap(item =>
     item.kind === 'message' || item.kind === 'note'
       ? item.parts.flatMap(part =>
-          part.kind === 'tool-call' && part.callId !== null && callStanding(part) === 'working'
-            ? [part.callId]
+          part.kind === 'tool-call' && callStanding(part) === 'working'
+            ? (part.reference ?? [])
             : [],
         )
       : [],
@@ -247,6 +251,7 @@ function moves(deps: SessionActionDeps): readonly ActionItem[] {
       keys: at('global', 'Mod+N'),
       run: () => {
         deps.show(deps.pages.conversation)
+        leaveFocusToTheNext()
         const button = partAt(sessionListNew)
         if (controlAt(button) !== undefined) return pressed(button)()
         const driver = deps.driver()

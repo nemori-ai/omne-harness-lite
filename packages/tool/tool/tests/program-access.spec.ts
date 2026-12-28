@@ -91,8 +91,13 @@ describe('TL-71 what a program may call, read from the definition, the command a
     ],
     [
       'a tool that is not programmable',
-      call(shell(false), 'execute', { path: 'a' }),
+      call(shell(false), 'write', { path: 'a' }),
       'shell is not open to programs',
+    ],
+    [
+      'an open command of a tool that is not programmable now',
+      call(shell(false), 'execute', { path: 'a' }),
+      'shell is not open to programs: program calls of it are switched off now',
     ],
   ] as const)('%s', (_, value, expected) => {
     expect(closedToPrograms(scripted(value))).toBe(expected)

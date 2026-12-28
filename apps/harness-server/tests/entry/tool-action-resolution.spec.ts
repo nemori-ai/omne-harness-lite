@@ -681,6 +681,36 @@ describe('a Tools call whose carrier or target cannot be resolved now', () => {
     }
   })
 
+  it('answers an argument error, not a wait, for a released target this machine cannot offer', async () => {
+    const world = await forwardWorld()
+    try {
+      const resolution = createToolActionResolution({
+        release: () => world.release,
+        catalog: () => ({
+          ...world.catalog,
+          inspect: async input => {
+            const read = await world.catalog.inspect(input)
+            if (input.name !== 'ToyEcho' || 'failure' in read) return read
+            const { definition } = read.ok
+            return { ok: { kind: 'known-unavailable', definition, reason: 'no-facility' } }
+          },
+        }),
+        view: () => world.view,
+      })
+      expect(
+        await resolution.resolve({
+          principal: world.principal,
+          tenant: world.tenant,
+          name: 'Tools',
+          definition: adoptionOf(world, 'Tools'),
+          effectiveArguments: toolsCall(world, { name: 'ToyEcho', command: 'info', arguments: {} }),
+        }),
+      ).toMatchObject({ ok: { kind: 'argument-error', field: 'name', reason: 'target-refused' } })
+    } finally {
+      await world.close()
+    }
+  })
+
   it('answers an argument error, not a wait, for a target under a name the tenant may hold while what it holds cannot be read', async () => {
     const world = await forwardWorld()
     try {

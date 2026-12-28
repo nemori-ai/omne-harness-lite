@@ -176,10 +176,12 @@ export function world(
         })),
     }),
     changes: () => undefined,
+    landed: () => undefined,
     attachable: async () => attachable,
     canAttach: async () => true,
     addressOf: async () => null,
     mayRead: async () => true,
+    now: () => 7,
     withinMs: async () => 1_000,
   }
 }

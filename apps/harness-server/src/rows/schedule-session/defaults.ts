@@ -13,6 +13,7 @@ import { sessionKey, type SessionService } from '@omne-harness/session-cordis-co
 import { definitionMappingsKey } from '../agent-adoptions/definition-mappings.ts'
 import { sessionModesInstallationKey } from '../session-ad03/modes.ts'
 import { marksCarriedBy } from '../session-ad03/working-directory.ts'
+import { outOfCopies } from './out-of-copies.ts'
 import { standingByName, standingIn } from '../session-provider/work-port.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 
@@ -120,7 +121,9 @@ export async function sessionDefaultsOf(
   const { access, work } = read
   const modes = await installation.readModes(access)
   if (modes.kind !== 'read') return undefined
-  const resource = savedResourceOf(work)
+  const selected = savedResourceOf(work)
+  const resource =
+    selected === undefined ? undefined : await outOfCopies(ctx, access, work, selected)
   if (resource === undefined) return undefined
   return {
     agentDefinitionRef: work.definition.name,

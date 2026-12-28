@@ -32,7 +32,7 @@ it('mounts live/v1 with every operation and its observation; going away, it ends
     caller: async () => undefined,
   })
   const registry0 = new LegRegistry({
-    sessionInput: async () => ({ kind: 'accepted' }),
+    front: async () => ({ kind: 'opened' }),
     watch: intake,
   })
   const legs = Object.assign(registry0, {

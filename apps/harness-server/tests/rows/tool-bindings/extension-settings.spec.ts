@@ -114,6 +114,22 @@ describe('the settings of a held asset, for one call of OmneExtensions', () => {
     expect(asked).toEqual([['list', { principal: PRINCIPAL, tenant: TENANT, asset: DOCS }]])
   })
 
+  it('gives one that is declared to be for a person as such, unless the organization holds it anyway', async () => {
+    const byPerson = VIEWS.map(view =>
+      view.kind === 'ordinary' ? { ...view, byPerson: true as const } : view,
+    )
+    const { settings } = world({
+      acting: { list: async () => byPerson, write: async () => ({ kind: 'denied' }) },
+    })
+    const rows = (await settings.list(DOCS)) as readonly { writable?: string }[]
+    expect(rows.map(({ writable }) => writable)).toEqual([
+      'by-person',
+      'locked',
+      undefined,
+      undefined,
+    ])
+  })
+
   it('gives an experiment as one that a person sets, unless the organization holds it anyway', async () => {
     const experiment = { consequence: '更贵', owner: '会话', review: '0.2.0', impact: '下次' }
     const faced = VIEWS.map(view => (view.kind === 'ordinary' ? { ...view, experiment } : view))

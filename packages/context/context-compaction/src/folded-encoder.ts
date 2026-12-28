@@ -1,6 +1,9 @@
 import type { CompactionInput } from '@omne-harness/agent-contract'
 import type { RecordEntryRef } from '@omne-harness/message'
-import type { StateFoldedWzConfiguration } from './default-configuration.ts'
+import {
+  DEFAULT_COMPACTION_CONFIGURATION,
+  type StateFoldedWzConfiguration,
+} from './default-configuration.ts'
 import { foldEntriesOf, isPriorFolded, type FoldEntry } from './folded-entries.ts'
 import { estimateTokens } from './folded-text.ts'
 import { metaLineOf, readMetaLine, type FoldMeta } from './folded-progress.ts'
@@ -145,7 +148,11 @@ function applyLeftOutLine(state: PriorCarry, line: string): boolean {
   return true
 }
 
-function applySpineLine(state: PriorCarry, trimmed: string): boolean {
+function applySpineLine(
+  state: PriorCarry,
+  trimmed: string,
+  by: StateFoldedWzConfiguration,
+): boolean {
   if (!trimmed.startsWith('[e') || !SPINE_LINE_RE.test(trimmed)) return false
   const close = trimmed.indexOf(']')
   const prefix = trimmed.slice(0, close + 1)
@@ -155,7 +162,7 @@ function applySpineLine(state: PriorCarry, trimmed: string): boolean {
   state.spine.set(ordinal, {
     ordinal,
     kind,
-    signal: scoreAssistantSignal(trimmed, trimmed.slice(0, 56).includes('->')),
+    signal: scoreAssistantSignal(trimmed, trimmed.slice(0, 56).includes('->'), by),
     tokens: estimateTokens(trimmed) + 1,
     line: trimmed,
   })
@@ -173,17 +180,20 @@ function applyMapLine(state: PriorCarry, trimmed: string): boolean {
   return true
 }
 
-function applyPriorLine(state: PriorCarry, line: string): void {
+function applyPriorLine(state: PriorCarry, line: string, by: StateFoldedWzConfiguration): void {
   const trimmed = line.trim()
   if (applyMetaLine(state, trimmed) || applyLabelsLine(state, trimmed)) return
   if (applyGroupLine(state, trimmed)) return
   if (applyLeftOutLine(state, trimmed)) return
   if (applyLedgerLine(state, line) || applyPointsAtLine(state, line)) return
-  if (applySpineLine(state, trimmed)) return
+  if (applySpineLine(state, trimmed, by)) return
   applyMapLine(state, trimmed)
 }
 
-export function parsePriorArtifacts(summarized: readonly FoldEntry[]): PriorArtifacts {
+export function parsePriorArtifacts(
+  summarized: readonly FoldEntry[],
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
+): PriorArtifacts {
   const state: PriorCarry = {
     ledger: new Map(),
     leftOut: NOTHING_LEFT_OUT,
@@ -202,7 +212,7 @@ export function parsePriorArtifacts(summarized: readonly FoldEntry[]): PriorArti
     statements = statementsIn(entry.text)
     state.archive = null
     state.base = null
-    for (const line of entry.text.split(/\r?\n/u)) applyPriorLine(state, line)
+    for (const line of entry.text.split(/\r?\n/u)) applyPriorLine(state, line, by)
   }
   return {
     ledger: state.ledger,
@@ -250,6 +260,7 @@ export function batonHeaderOf(request: FoldEncodeRequest, archive: string | null
     '[OMNE_CONTINUITY_BATON_V1]',
     `[Kernel Session Handoff Baton | archive=\`${archive ?? 'none'}\` | reason=\`${request.diagnostic ?? 'degradation-sensor'}\`]`,
     'This is one conversation: what follows tells the part of it before this point, which you no longer have in your context. The log of this same session still holds that part verbatim; read it with `Sessions` by the map coordinates below (`session` and `after`).',
+    'What you found, chose, decided or reported in that part is not retold here, because some of it may since have been overtaken; the log holds it all, also what you only thought and did not say. So before you look into something, choose it, decide it or report on it again, search the log for it, and go by the latest that still holds. A search that misses does not mean it was not done: read that part then, from the `after` of its map line.',
   ].join('\n')
 }
 
@@ -272,20 +283,23 @@ export type FoldText = Readonly<{
 export function* gatherFold(
   request: Omit<FoldEncodeRequest, 'budgetTokens'>,
 ): Generator<void, FoldMaterial> {
-  const { input, summarized, kind, genre, meta } = request
+  const { input, summarized, kind, genre, meta, configuration: by } = request
   const archive = input.history.archive ?? null
-  const prior = parsePriorArtifacts(summarized)
+  const prior = parsePriorArtifacts(summarized, by)
   const { entries, logOrder } = input.history
   const all = foldEntriesOf(entries, logOrder).filter(entry => !isPriorFolded(entry))
   const ordinals = freshOrdinals(all, prior.carriedMax, prior.base)
-  const ledger = collectLedger(prior.ledger, summarized, archive, genre, ordinals)
+  const ledger = collectLedger(prior.ledger, summarized, archive, genre, ordinals, by)
   yield
-  const spine = yield* collectSpine(input, prior.spine, summarized, ordinals, meta.epoch)
-  const map = yield* collectMap(input, summarized, prior.map, archive, ordinals)
+  const spine = yield* collectSpine(input, prior.spine, summarized, ordinals, meta.epoch, by)
+  const map = yield* collectMap(input, summarized, prior.map, archive, ordinals, by)
   // What a compaction leaves in the history as it was is not told beside it.
   const covered = new Set(summarized.map(entry => entry.ref))
-  const statements = latestStatements(prior.statements, all, ordinals).filter(
-    ({ ref }) => kind === 'baton' || ref === undefined || covered.has(ref),
+  const isTold = ({ ref }: Readonly<{ ref?: RecordEntryRef }>) =>
+    kind === 'baton' || ref === undefined || covered.has(ref)
+  const statements = latestStatements(prior.statements, all, ordinals, by.statementsKept).filter(
+    statement =>
+      isTold(statement) || (statement.answers !== undefined && isTold(statement.answers)),
   )
   const base = baseFor(kind, all, ordinals, prior.carriedMax)
   return { request, ledger, leftOut: prior.leftOut, statements, base, spine, map }
@@ -308,8 +322,6 @@ const LEDGER_ITEM_RE = /^e\d+: /u
 const countOf = (text: string, line: RegExp): number =>
   text.split('\n').filter(each => line.test(each)).length
 
-const STATEMENTS_SHARE = 0.5
-
 type Parts = Readonly<{ ledger: string; spine: string; map: string; whole: boolean }>
 
 export function writeFold(material: FoldMaterial, budgetTokens: number): FoldText {
@@ -327,7 +339,12 @@ export function writeFold(material: FoldMaterial, budgetTokens: number): FoldTex
     .filter(part => part.length > 0)
     .reduce((sum, part) => sum + estimateTokens(part) + 2, 0)
   const room = Math.max(120, budgetTokens - fixedTokens)
-  const statements = buildStatements(material.statements, Math.floor(room * STATEMENTS_SHARE))
+  const { configuration } = material.request
+  const statements = buildStatements(
+    material.statements,
+    Math.floor(room * configuration.statementsShare),
+    configuration,
+  )
   const left = room - (statements.text === '' ? 0 : estimateTokens(statements.text))
   const parts = kind === 'baton' ? batonParts(material, left) : compactionParts(material, left)
   return {
@@ -346,39 +363,46 @@ const mapTokensOf = ({ request }: FoldMaterial): number => {
 
 function compactionParts(material: FoldMaterial, room: number): Parts {
   const { genre, configuration } = material.request
-  const mapBudget = Math.min(mapTokensOf(material), Math.floor(room * 0.33))
+  const mapBudget = Math.min(mapTokensOf(material), Math.floor(room * configuration.mapShare))
   const afterMap = Math.max(120, room - mapBudget)
-  const ledgerBudget = Math.floor(afterMap * (genre === 'dialogue' ? 0.62 : 0.36))
-  const ledger = buildUserLedger(material.ledger, material.leftOut, ledgerBudget)
+  const ledgerShare =
+    genre === 'dialogue' ? configuration.dialogueLedgerShare : configuration.trajectoryLedgerShare
+  const ledgerBudget = Math.floor(afterMap * ledgerShare)
+  const ledger = buildUserLedger(material.ledger, material.leftOut, ledgerBudget, configuration)
   const map = buildMap(material.map, mapBudget)
   const taken = estimateTokens(ledger) + estimateTokens(map)
   const spineBudget = Math.max(120, room - taken)
-  const spine = buildSpine(material.spine, spineBudget, configuration.receiptMaxShare)
+  const spine = buildSpine(
+    material.spine,
+    spineBudget,
+    configuration.receiptMaxShare,
+    configuration,
+  )
   const said =
     countOf(ledger, LEDGER_ITEM_RE) + countOf(spine, SPINE_LINE_RE) + countOf(map, MAP_LINE_RE)
   const whole = said >= material.ledger.length + material.spine.length + material.map.length
   return { ledger, spine, map, whole }
 }
 
-const BATON_LEDGER_SHARE = 0.8
-const BATON_CHANGES_SHARE = 0.4
-const BATON_MAP_SHARE = 0.25
-
 /** The log holds what a baton tells of as it was, so a baton says only what its reader could not know to look up. */
 function batonParts(material: FoldMaterial, room: number): Parts {
+  const { configuration } = material.request
+  const { batonLedgerShare, batonChangesShare, batonMapShare } = configuration
   const ledger = buildUserLedger(
     material.ledger,
     material.leftOut,
-    Math.floor(room * BATON_LEDGER_SHARE),
+    Math.floor(room * batonLedgerShare),
+    configuration,
   )
   const spine = buildSpine(
     changesOf(material.spine),
-    Math.min(Math.floor(room * BATON_CHANGES_SHARE), room - estimateTokens(ledger)),
+    Math.min(Math.floor(room * batonChangesShare), room - estimateTokens(ledger)),
     1,
+    configuration,
     CHANGES_HEADER,
   )
   const left = room - estimateTokens(ledger) - estimateTokens(spine)
-  const mapBudget = Math.min(Math.floor(mapTokensOf(material) * BATON_MAP_SHARE), left)
+  const mapBudget = Math.min(Math.floor(mapTokensOf(material) * batonMapShare), left)
   const map = mapBudget < 120 ? '' : buildMap(material.map, mapBudget)
   return { ledger, spine, map, whole: countOf(ledger, LEDGER_ITEM_RE) >= material.ledger.length }
 }

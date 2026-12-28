@@ -15,12 +15,13 @@ export type WayOffered = Readonly<{ key: string; title: string; pick: () => void
 export function OpenWith({
   ways,
   now,
-}: Readonly<{ ways: readonly WayOffered[]; now: string | null }>) {
+  label = '用别的打开',
+}: Readonly<{ ways: readonly WayOffered[]; now: string | null; label?: string }>) {
   if (ways.length < 2) return null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton label="用别的打开" size="icon-compact">
+        <IconButton label={label} size="icon-compact">
           <SwapIcon aria-hidden="true" />
         </IconButton>
       </DropdownMenuTrigger>

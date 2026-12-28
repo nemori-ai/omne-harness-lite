@@ -99,6 +99,7 @@ const NOTES = [
   'Runtime context:',
   'Tools this session adopted after its tool declarations were fixed:',
 ]
+const LATE_OUTCOME = /^The \S+(?: \S+)? call you made through Tools has ended\./u
 const REMINDERS = [
   ...NOTES,
   'Your previous reply stopped at the ',
@@ -114,6 +115,8 @@ const REMINDERS = [
   'Files you read or changed in this session were changed by others since.',
   'A compaction of this conversation was asked for.',
   'Your changes are not in the source yet: ',
+  'The source changed where you changed it too: ',
+  'What landed in the source was changed: ',
   'Your changes were not taken into the source: ',
 ]
 const TAGGED = /^<system-reminder>\n([\s\S]*)\n<\/system-reminder>$/u
@@ -122,7 +125,9 @@ const TAGGED = /^<system-reminder>\n([\s\S]*)\n<\/system-reminder>$/u
 function speakerOf(texts: readonly string[]): Speaker {
   const opening = texts[0] ?? ''
   if (WORK.some(words => opening.startsWith(words))) return 'work'
-  return REMINDERS.some(words => opening.startsWith(words)) ? 'reminder' : 'person'
+  const isReminder =
+    LATE_OUTCOME.test(opening) || REMINDERS.some(words => opening.startsWith(words))
+  return isReminder ? 'reminder' : 'person'
 }
 
 type ChatPart = Readonly<{

@@ -1518,11 +1518,20 @@
   .omne-told-why {
     margin-top: var(--omne-space-inline);
   }
-  .omne-told-more {
+  .omne-marker > .omne-told-more {
     flex: none;
     margin-left: 0;
     font-size: var(--omne-text-caption);
     white-space: nowrap;
+  }
+  .omne-marker > .omne-told-whole {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: normal;
+  }
+  .omne-marker > span:has(+ .omne-told-whole) {
+    flex: none;
+    margin-inline-end: calc(var(--omne-space-inline) - var(--omne-space-block));
   }
   .omne-told-link {
     display: inline;

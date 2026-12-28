@@ -347,3 +347,29 @@ it('goes back to the files when what interprets it is gone, and is drawn again o
   await again()
   expect(told()).toEqual(['.omne/workspace.json 读不懂，所有目录都照普通样子显示。'])
 })
+
+it('hears where the file in front of the person went when a command moved it, before it hears that something changed', async () => {
+  const { drawn, render: draw } = drawing()
+  const { fake, again } = await opened([draw])
+  const subject = drawn.subject!
+  const heard: unknown[] = []
+  const stop = subject.watch({
+    changed: paths => void heard.push(paths),
+    moved: (from, to) => void heard.push([from, to]),
+  })
+  const version = versionOf('# 定价规则')
+  act(() => subject.showing({ path: '定价规则.md', version }))
+  await idle()
+  heard.length = 0
+  fake.slip('docs/定价规则.md', 'docs/流程/价格怎么算.md')
+  fake.write('docs/流程/价格怎么算.md', '# 价格怎么算')
+  await again()
+  expect(heard).toEqual([['定价规则.md', '流程/价格怎么算.md'], null])
+  act(() => subject.showing({ path: '流程/价格怎么算.md', version }))
+  await idle()
+  fake.slip('docs/流程', 'notes')
+  heard.length = 0
+  await again()
+  expect(heard).toEqual([['流程/价格怎么算.md', null], null])
+  stop()
+})

@@ -120,15 +120,75 @@ describe('agent 感知到别人改了什么', () => {
   })
 })
 
-describe('点它里面的文件名', () => {
-  function page(open: ToldFileOpener['open']) {
-    const entries = [
-      ...told(10, 'oc_1', [
-        change('c1', [file('a.ts'), file('b.ts', null, { how: 'returned' })]),
-        change('c2', [file('c.ts', null, { how: 'removed' })]),
-      ]),
-      taken(12, 'oc_1'),
+describe('人退回一次合入，或再要回来', () => {
+  const landing = (more: object = {}) => ({
+    landing: 'lnd_1',
+    name: '运费',
+    toward: 'out',
+    is: 'done',
+    count: 2,
+    ...more,
+  })
+  const undone = (more: object = {}, change_: object = {}, paths = ['src/cart.ts', 'b.ts']) => [
+    ...told(10, 'oc_1', [
+      change(
+        'l1',
+        paths.map(path => file(path, null)),
+        { landing: landing(more), ...change_ },
+      ),
+    ]),
+    taken(12, 'oc_1'),
+  ]
+
+  it.each([
+    [{}, {}, '你退回了「运费」，2 个文件变了'],
+    [{ toward: 'in' }, {}, '你把「运费」要回来了，2 个文件变了'],
+    [{ is: 'asked' }, {}, '你要退回「运费」，它和后来的改动连着，正在理顺'],
+    [{ is: 'asked', toward: 'in' }, {}, '你要把「运费」要回来，它和后来的改动连着，正在理顺'],
+    [{}, { by: { kind: 'agent', session: 's' } }, '另一个会话退回了「运费」，2 个文件变了'],
+    [{ name: '' }, {}, '你退回了另一位参与者合进来的那一份，2 个文件变了'],
+    [{ toward: 'in' }, { by: { kind: 'later' } }, '有人把「运费」要回来了，2 个文件变了'],
+  ])('%j %j', (more, by, words) => expect(shown(undone(more, by))).toBe(`agent 感知到：${words}`))
+
+  it('按一下原地列出是哪几个文件，不逐处写；列不全的写还有几个', () => {
+    shown(undone({ count: 21 }))
+    const more = screen.getByRole('button', { name: '你退回了「运费」，21 个文件变了' })
+    expect(more.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+    fireEvent.click(more)
+    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual([
+      'src/cart.ts',
+      'b.ts',
+      '还有 19 个没有列出',
+    ])
+  })
+
+  it('同一次只画一次；还连着的和后来退成了的是两次', () => {
+    const again = [
+      ...undone({ is: 'asked' }),
+      taken(14, 'oc_1'),
+      ...told(20, 'oc_2', [change('l2', [file('b.ts', null)], { landing: landing({ count: 1 }) })]),
+      taken(22, 'oc_2'),
     ]
+    expect(shown(again)).toBe(
+      'agent 感知到：你要退回「运费」，它和后来的改动连着，正在理顺' +
+        'agent 感知到：你退回了「运费」，1 个文件变了',
+    )
+  })
+
+  it('往哪边走读不出的不画，也不写成改了文件', () => {
+    expect(shown(undone({ toward: 'up' }))).toBe('')
+    expect(shown(undone({}, { landing: 'lnd_1' }))).toBe('')
+  })
+})
+
+describe('点它里面的文件名', () => {
+  const three = [
+    change('c1', [file('a.ts'), file('b.ts', null, { how: 'returned' })]),
+    change('c2', [file('c.ts', null, { how: 'removed' })]),
+  ]
+  function page(open: ToldFileOpener['open'], changes = three, more = '等 3 处') {
+    const entries = [...told(10, 'oc_1', changes), taken(12, 'oc_1')]
     const driver = { getState: () => ({ session: { kind: 'open', session: 'ses_a' } }) }
     const opener = { open }
     render(
@@ -142,7 +202,7 @@ describe('点它里面的文件名', () => {
         ))}
       </ToldFilesOpened>,
     )
-    fireEvent.click(screen.getByRole('button', { name: '等 3 处' }))
+    fireEvent.click(screen.getByRole('button', { name: more }))
   }
   const notices = () =>
     [...document.querySelectorAll('[data-inline-notice]')].map(each => each.textContent)
@@ -177,5 +237,16 @@ describe('点它里面的文件名', () => {
     await answers('b.ts')
     await answers('a.ts')
     expect(notices()).toEqual(['打不开 b.ts：连不上服务。'])
+  })
+
+  it('退回那一行里列着的文件也点得开，打不开的在它下面写原因', async () => {
+    const landing = { landing: 'lnd_1', name: '运费', toward: 'out', is: 'done', count: 1 }
+    page(
+      async (_at, { path }) => `打不开 ${path}：它已经不在了。`,
+      [change('l1', [file('src/shipping.ts', null)], { landing })],
+      '你退回了「运费」，1 个文件变了',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'src/shipping.ts' }))
+    expect(await screen.findByText('打不开 src/shipping.ts：它已经不在了。')).toBeTruthy()
   })
 })

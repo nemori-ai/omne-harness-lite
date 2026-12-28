@@ -128,6 +128,11 @@ it('lists the definitions of the release to a tenant, each with its name, type a
       summary: expect.stringMatching(/^Builds, changes, fixes, reviews, and explains software/u),
     },
     {
+      name: 'deep-research',
+      type: 'master',
+      summary: expect.stringMatching(/^Researches a question in depth/u),
+    },
+    {
       name: 'examiner',
       type: 'non-master',
       summary: expect.stringMatching(/^Examines the work of another session for a goal/u),
@@ -197,10 +202,11 @@ it('a tenant that never had assets holds nothing, and that is known: it sees eve
   const { catalog } = await treeOf(released, { unregistered: [a] })
   expect((await catalog.visibleTo(fixtureTenant('a')))?.map(entry => entry.name)).toEqual([
     'coding',
+    'deep-research',
     'examiner',
     'general-purpose',
   ])
-  expect(await catalog.definitionReferences(fixtureTenant('a'))).toHaveLength(3)
+  expect(await catalog.definitionReferences(fixtureTenant('a'))).toHaveLength(4)
   expect(await catalog.unusableTo(fixtureTenant('a'))).toEqual([])
 })
 

@@ -92,6 +92,7 @@ const portsOf = (held: object | undefined): MentionPorts<unknown> => ({
         value: new Set(paths.filter(path => !path.includes('twice'))),
       }),
     }) as never,
+  landed: () => undefined,
   changes: () => ({
     since: async (_access, _at, after) => {
       looksAtMoves++
@@ -110,6 +111,7 @@ const portsOf = (held: object | undefined): MentionPorts<unknown> => ({
   canAttach: async () => true,
   addressOf: async () => null,
   mayRead: async () => true,
+  now: () => 7,
   withinMs: async () => 1_000,
 })
 const source = workspaceMentionSource(portsOf(files))
@@ -340,4 +342,11 @@ it('of one that may not be seen neither the answer nor what is done for it tells
     return [await source.check(BOTH, at(path)), looksAtMoves]
   }
   expect(await workFor('secret')).toEqual(await workFor('never.ts'))
+})
+
+it('says which file of an instance it is and when it was looked at, and nothing of that for what is no file', async () => {
+  const file = { workspace: SHOP, instance: 'i-shop', path: 'src/cart.ts', atMs: 7 }
+  expect(await source.check(BOTH, at('src/cart.ts'))).toMatchObject({ kind: 'here', file })
+  for (const path of ['docs', null])
+    expect(await source.check(BOTH, at(path))).not.toHaveProperty('file')
 })

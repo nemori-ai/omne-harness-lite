@@ -49,7 +49,7 @@ const page = (url: string) => ({
 
 describe("a plugin's tool and the web port, on the release tree", () => {
   it(
-    'show lists web with what fetch takes and answers; the tool gets the page through the port, and a refusal carries the reason of Web',
+    'show lists fetch of web with what it sends; the tool gets the page through the port, and a refusal carries the reason of Web',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
       const outside = createServer((_request, response) => {

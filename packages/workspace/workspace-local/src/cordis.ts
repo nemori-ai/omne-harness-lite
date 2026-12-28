@@ -103,6 +103,7 @@ type Contents = Pick<
 class LocalContents extends WorkspaceContentsService {
   readonly list: WorkspaceFiles<unknown>['list']
   readonly look: WorkspaceFiles<unknown>['look']
+  readonly seek: WorkspaceFiles<unknown>['seek']
   readonly read: WorkspaceFiles<unknown>['read']
   readonly find: WorkspaceFiles<unknown>['find']
   readonly readOverwritten: WorkspaceFiles<unknown>['readOverwritten']
@@ -117,6 +118,7 @@ class LocalContents extends WorkspaceContentsService {
     super(ctx)
     this.list = files.list
     this.look = files.look
+    this.seek = files.seek
     this.read = files.read
     this.find = files.find
     this.readOverwritten = files.readOverwritten
@@ -132,11 +134,13 @@ class LocalContents extends WorkspaceContentsService {
 
 class LocalConventions extends WorkspaceConventionsService {
   readonly read: WorkspaceConventions<unknown>['read']
+  readonly of: WorkspaceConventions<unknown>['of']
   readonly declare: WorkspaceConventions<unknown>['declare']
   readonly fate: WorkspaceConventions<unknown>['fate']
   constructor(ctx: Context, face: WorkspaceConventions<unknown>) {
     super(ctx)
     this.read = face.read
+    this.of = face.of
     this.declare = face.declare
     this.fate = face.fate
   }
@@ -148,7 +152,20 @@ class LocalCopies extends WorkspaceCopiesService {
   readonly build: WorkspaceCopies<unknown>['build']
   readonly list: WorkspaceCopies<unknown>['list']
   readonly look: WorkspaceCopies<unknown>['look']
+  readonly landed: WorkspaceCopies<unknown>['landed']
+  readonly among: WorkspaceCopies<unknown>['among']
+  readonly mayLook: WorkspaceCopies<unknown>['mayLook']
+  readonly news: WorkspaceCopies<unknown>['news']
+  readonly bringBack: WorkspaceCopies<unknown>['bringBack']
+  readonly beginRound: WorkspaceCopies<unknown>['beginRound']
+  readonly goBack: WorkspaceCopies<unknown>['goBack']
+  readonly continueWith: WorkspaceCopies<unknown>['continueWith']
+  readonly wasAsked: WorkspaceCopies<unknown>['wasAsked']
+  readonly stand: WorkspaceCopies<unknown>['stand']
+  readonly takeIn: WorkspaceCopies<unknown>['takeIn']
   readonly finish: WorkspaceCopies<unknown>['finish']
+  readonly checked: WorkspaceCopies<unknown>['checked']
+  readonly say: WorkspaceCopies<unknown>['say']
   readonly callAway: WorkspaceCopies<unknown>['callAway']
   readonly stands: WorkspaceCopies<unknown>['stands']
   readonly tell: WorkspaceCopies<unknown>['tell']
@@ -159,7 +176,20 @@ class LocalCopies extends WorkspaceCopiesService {
     this.build = service.build
     this.list = service.list
     this.look = service.look
+    this.landed = service.landed
+    this.among = service.among
+    this.mayLook = service.mayLook
+    this.news = service.news
+    this.bringBack = service.bringBack
+    this.beginRound = service.beginRound
+    this.goBack = service.goBack
+    this.continueWith = service.continueWith
+    this.wasAsked = service.wasAsked
+    this.stand = service.stand
+    this.takeIn = service.takeIn
     this.finish = service.finish
+    this.checked = service.checked
+    this.say = service.say
     this.callAway = service.callAway
     this.stands = service.stands
     this.tell = service.tell

@@ -15,7 +15,14 @@ export interface ModelLivePreparation<P> {
         handshake?: string
         /** Questions asked of what each side says; none is the same as absent. */
         asks?: readonly LiveAsk[]
+        /** The shorter histories it may open with, each the first so many messages, the longest first. */
+        shorterHistories?: readonly number[]
         source: Adoption
       }>,
   ): Reply<LiveModelRequest>
+  /** The tokens of each text as the upstream counts them; a message of the history costs `perMessage` beside its text. */
+  measure(
+    input: Access<P> & Readonly<{ model: string; texts: readonly string[] }>,
+  ): Reply<LiveMeasure>
 }
+export type LiveMeasure = Readonly<{ tokens: readonly number[]; perMessage: number }>

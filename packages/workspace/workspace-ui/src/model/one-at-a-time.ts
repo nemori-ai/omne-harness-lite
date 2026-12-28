@@ -10,8 +10,9 @@ export function oneAtATime(run: () => Promise<void>): () => Promise<void> {
     return running
   }
   return () => {
+    if (next !== null) return next
     if (running === null) return start()
-    next ??= running.then(() => {
+    next = running.then(() => {
       next = null
       return start()
     })

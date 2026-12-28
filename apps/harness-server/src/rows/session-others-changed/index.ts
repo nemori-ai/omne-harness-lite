@@ -13,12 +13,15 @@ const plugin: Plugin.Object = {
   inject: [SYSTEM_EXTENSIONS_KEY],
   apply(ctx: Context) {
     const { bringIn } = createOthersChanged(othersChangedPorts(ctx))
-    const service = new SessionOthersChanged(ctx, async ({ principal, tenant, signal, before }) => {
-      const session = sessionWorkOf(principal, tenant)?.session as SessionId | undefined
-      return session === undefined
-        ? 'not-asked'
-        : bringIn({ principal, tenant, session }, signal, before)
-    })
+    const service = new SessionOthersChanged(
+      ctx,
+      async ({ principal, tenant, signal, before, within }) => {
+        const session = sessionWorkOf(principal, tenant)?.session as SessionId | undefined
+        return session === undefined
+          ? 'not-asked'
+          : bringIn({ principal, tenant, session }, signal, before, within)
+      },
+    )
     const registry = ctx.get(SYSTEM_EXTENSIONS_KEY) as SystemExtensionsRegistry
     for (const name of BEFORE_END) registry.contribute(beforeEnd(name, () => service.bringIn))
   },

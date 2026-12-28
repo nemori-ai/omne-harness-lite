@@ -6,6 +6,7 @@ import type {
   SessionPrincipalBindingSource,
 } from '@omne-harness/session-contract'
 import type { DomainRef } from '@omne-harness/sql-contract'
+import { afterWrites } from './commit.ts'
 import { OWNER } from './cursor.ts'
 import {
   readHandler,
@@ -17,7 +18,7 @@ import { workKey } from './work-cache.ts'
 
 export type SessionPrincipalBindingsOptions = Pick<
   SessionStorageOptions<unknown>,
-  'storage' | 'domains' | 'ownerDomains'
+  'storage' | 'domains' | 'ownerDomains' | 'combination'
 >
 
 export const BINDING_MEMO_SESSIONS = 65_536
@@ -131,7 +132,7 @@ export function createSessionPrincipalBindings(
       stopped = true
     },
     read: async (
-      input: Readonly<{ tenant: TenantId; session: SessionId }>,
+      input: Parameters<SessionPrincipalBindingSource['read']>[0],
     ): Promise<BindingRead> => {
       if (stopped) return unreadable('session binding: the session storage is closing')
       const domain = await sessionDomainOf(reach, input.tenant, input.session)
@@ -140,6 +141,11 @@ export function createSessionPrincipalBindings(
       const key = workKey(tenantDomain.transactionDomain, text, input.session)
       const kept = memo.get(key)
       if (kept !== undefined) return succeed(kept)
+      if (
+        input.afterAllWritesSent === true &&
+        !(await afterWrites(options, domain.ok, input.session))
+      )
+        return unreadable('session binding: the writes sent before could not be waited for')
       const bound = await readBound(reach, tenantDomain, { tenant: text, session: input.session })
       if ('failure' in bound) return bound
       if (bound.ok.kind === 'bound') memo.set(key, bound.ok)

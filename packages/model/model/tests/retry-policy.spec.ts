@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { DispatchRecord, ModelFault } from '@omne-harness/model-contract'
+import { EMPTY_FINISH, type DispatchRecord, type ModelFault } from '@omne-harness/model-contract'
 import type { ModelRetryPolicy } from '@omne-harness/model-contract/provider'
 import {
   NO_RESEND_RETRY_POLICY,
@@ -80,6 +80,29 @@ describe('the default retry policy', () => {
     expect((await decisionOf(policy(), ask({}, 3))).decision).toEqual({
       kind: 'stop',
       fault: fault503,
+    })
+  })
+
+  it('asks again when a finished reply held nothing, as often as is configured, and no other break of the protocol', async () => {
+    const failing = (diagnostic: string): ModelFault => ({
+      cause: 'upstream-protocol',
+      diagnostic,
+      upstreamStatus: null,
+    })
+    const empty = failing(EMPTY_FINISH)
+    expect((await decisionOf(policy(), ask({ failure: empty }))).decision).toMatchObject({
+      kind: 'retry',
+      supplier: first,
+      notBefore: '2026-10-19T00:00:01.000Z',
+    })
+    expect((await decisionOf(policy(), ask({ failure: empty }, 3))).decision).toEqual({
+      kind: 'stop',
+      fault: empty,
+    })
+    const broken = failing('event-out-of-order')
+    expect((await decisionOf(policy(), ask({ failure: broken }))).decision).toEqual({
+      kind: 'stop',
+      fault: broken,
     })
   })
 

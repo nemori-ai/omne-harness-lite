@@ -13,14 +13,18 @@ async function loadReleaseToolCatalog(productDir) {
   const serverDir = resolve(productDir, 'apps/harness-server')
   const release = await load(productDir, 'apps/harness-server/dist/entry/tool-release-manifest.js')
   const { PROBES } = await load(productDir, 'apps/harness-server/scripts/tool-probes.mjs')
-  const probe = PROBES.at(-1)
+  const { officialTools } = await load(productDir, 'apps/harness-server/dist/official-declared.js')
+  // A tool of an official Plugin declares its own construction; the others are probed.
+  const declared = officialTools().map(({ name, construction }) => [name, construction])
+  const probe = { ...Object.fromEntries(declared), ...PROBES.at(-1) }
   const roots = await release.locateReleasePackages(serverDir)
   const mods = await release.importReleaseModules(roots)
   const catalog = new Map()
   for (const tool of release.RELEASE_TOOLS) {
     const created = mods[tool.export].createAuthor(release.constructionTree(probe[tool.name]))
     if ('failure' in created) throw new Error(`tool-release probe failed for ${tool.name}`)
-    catalog.set(tool.name, { name: tool.name, ...created.ok.facts })
+    const { implements: commands, ...facts } = created.ok.facts
+    catalog.set(tool.name, { name: tool.name, ...facts, ...commands })
   }
   return catalog
 }
