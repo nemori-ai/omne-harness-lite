@@ -46,6 +46,8 @@ export type ModelFaultCause =
   | 'upstream-protocol'
   | 'output-unavailable'
   | 'unclassified'
+export const EMPTY_FINISH = 'finish-without-content'
+
 export function faultIsTransient(cause: ModelFaultCause): boolean {
   switch (cause) {
     case 'upstream-unavailable':

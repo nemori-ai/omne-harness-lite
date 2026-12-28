@@ -11,11 +11,16 @@ import { DISPATCH_SOURCES, type DispatchSource } from './sources.ts'
 
 type Work = Pick<
   Dispatch,
-  'id' | 'mode' | 'dispatcher' | 'instruction' | 'expectation' | 'isolation'
+  'id' | 'mode' | 'dispatcher' | 'instruction' | 'expectation' | 'shape' | 'isolation'
 >
 
 const hope = (expectation: string | null): string =>
   expectation === null ? '' : `\n\nThe shape the dispatcher hopes the report has:\n${expectation}`
+
+const held = (shape: Dispatch['shape']): string =>
+  shape === null
+    ? ''
+    : `\n\nThe report has to be JSON text that fits this schema, and one that does not is refused:\n${JSON.stringify(shape)}`
 
 function ownCopies(isolation: Dispatch['isolation']): readonly string[] {
   if (isolation?.copies.kind !== 'laid') return []
@@ -56,7 +61,7 @@ export function instructionText(work: Work): string {
     'When the work is done, hand back one report with the command `report` of the tool `Agents`. There is one report for this work. If you stop without it, with no turn going, no input waiting and no call of yours in the background, your last reply is taken as the report.',
     `Dispatching session: ${work.dispatcher}\nDispatch: ${work.id}`,
     ...(work.mode === 'spawn' ? [FORKED] : []),
-    `Work:\n${work.instruction}${hope(work.expectation)}`,
+    `Work:\n${work.instruction}${hope(work.expectation)}${held(work.shape)}`,
     ...ownCopies(work.isolation),
   ].join('\n\n')
 }

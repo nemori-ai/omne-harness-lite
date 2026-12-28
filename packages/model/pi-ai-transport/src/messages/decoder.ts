@@ -1,6 +1,11 @@
 import { judgeBlockIdentity, type BlockId } from '@omne-harness/content-block'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
-import type { GrowingContent, ModelBlock, ModelFault } from '@omne-harness/model-contract'
+import {
+  EMPTY_FINISH,
+  type GrowingContent,
+  type ModelBlock,
+  type ModelFault,
+} from '@omne-harness/model-contract'
 import type {
   CallAccountReport,
   ProviderDiagnostic,
@@ -468,7 +473,7 @@ function terminationOf(phase: Streaming, ending: Ending, stopReason: string): Tr
     )
   const calls = phase.closed.some(block => block.kind === 'tool')
   if (ending.reason !== 'limit' && phase.closed.length === 0)
-    return failed('upstream-protocol', 'finish-without-content')
+    return failed('upstream-protocol', EMPTY_FINISH)
   if (ending.reason === 'tool-suggestions' && !calls)
     return failed('upstream-protocol', 'finish-without-tool-call')
   return ending.reason === 'limit'

@@ -3,7 +3,12 @@
 // (c) 2025 Mario Zechner. MIT: ../../LICENSE.pi. See provenance.json.
 import { judgeBlockIdentity, type BlockId } from '@omne-harness/content-block'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
-import type { GrowingContent, ModelBlock, ModelFault } from '@omne-harness/model-contract'
+import {
+  EMPTY_FINISH,
+  type GrowingContent,
+  type ModelBlock,
+  type ModelFault,
+} from '@omne-harness/model-contract'
 import type {
   CallAccountReport,
   ProviderDiagnostic,
@@ -545,8 +550,7 @@ function finishTermination(phase: Serves, ending: Ending, value: string): Transp
     )
   const calls = phase.tools.some(call => call.block !== null)
   const content = calls || phase.text !== null || phase.thinking !== null
-  if (ending.reason !== 'limit' && !content)
-    return failedFinish('upstream-protocol', 'finish-without-content')
+  if (ending.reason !== 'limit' && !content) return failedFinish('upstream-protocol', EMPTY_FINISH)
   if (ending.reason === 'tool-suggestions' && !calls)
     return failedFinish('upstream-protocol', 'finish-without-tool-call')
   return ending.reason === 'limit'
