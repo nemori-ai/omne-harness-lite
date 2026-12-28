@@ -97,6 +97,7 @@ it('the root entry exports exactly the runtime values of the consumer face', () 
       'dispatchSend',
       'encodeModelInvocationRef',
       'encodeModelOutputV1',
+      'EMPTY_FINISH',
       'faultIsTransient',
       'faultProblem',
       'profileProblems',
