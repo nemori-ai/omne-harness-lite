@@ -37,7 +37,8 @@ A member stays on the list when its best source is out of reach. Write what is k
 - Give the standard account first, the one a specialist gives from memory, then what your sources add: the figure, the date, the name, the case. One general sentence about a member is not enough.
 - Explain: why it happened, who gains and who loses, how it compares with what came before, what follows. Use the concepts and theories of the field by their names, and apply them to the case.
 - Use the words of the request for headings and concepts. Write one section at a time from its notes: a report that is written in one go shrinks.
-- Put a link to the source right after the fact it supports. What everybody in the field knows needs no link.
+- Put a link to the source right after the fact it supports, in the sentence, with a short name of the source as its text: `([BWP, 2024](https://…))`. Do not use codes such as `[C1]`: the reader wants to click where the fact stands. What everybody in the field knows needs no link.
+- When the exact figure does not exist, take the nearest one that does, say in a few words what it counts, and answer with it: shipments for sales, a region for the country, an estimate by a named expert. Leave out a row, a column, or a table that would only say that nothing was found, unless the request asks for exactly that row. A gap that matters is one line among the open questions.
 - Doubt gets a few words, once, at the fact it concerns. The reader did not ask what your research could not do.
 - When sources disagree, say which one you follow and why.
 - When the request fixes the form of a file, the file holds exactly that: for a table, only the table with the columns and value formats asked for, without links or notes in the cells. Give sources and remarks in your reply.

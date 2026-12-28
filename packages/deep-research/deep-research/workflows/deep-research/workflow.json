@@ -23,7 +23,7 @@
       "kind": "agent",
       "mode": "delegate",
       "agent": "\"deep-research\"",
-      "instruction": "\"You do one step of the workflow deep-research. Other agents do the other steps. Follow the skill deep-research, sections 2 to 5, for this step only. Do not start the workflow, and do not ask anyone: nobody answers here. All paths are in the workspace.\\n\\nThis is the input of the workflow. `request` holds the words of the user, `context` what was settled with them, `folder` the place for the work, and `result` the file for the result:\\n\" + ask + \"\\n\\nYour step is the plan.\\n\\n1. Look first: a few searches, sent together, and one or two sources that give an overview or enumerate what belongs.\\n2. Write the brief to `brief.md` in the work folder: the request in full, every limit in its own words, the outline of the result, and under each heading the full list of what belongs there, on both levels of section 2 of the skill. Add the good sources that you found.\\n3. Divide the work into parts that can be researched at the same time without waiting for each other. For a report, a part is one or two headings of the outline, three to seven parts in all. For a long table or list, first settle which items belong and write them all into the brief, then make each part a batch of five to fifteen items with all the columns, eight parts at most. For a small request, one part is right.\\n4. Say in the brief in which form each part file is: Markdown text that goes into the report as it stands, or rows of the final table with the final columns and value formats.\\n\\nDo not research the parts. Finish in about five minutes.\"",
+      "instruction": "\"You do one step of the workflow deep-research. Other agents do the other steps. Follow the skill deep-research, sections 2 to 5, for this step only. Do not start the workflow, and do not ask anyone: nobody answers here. All paths are in the workspace.\\n\\nThis is the input of the workflow. `request` holds the words of the user, `context` what was settled with them, `folder` the place for the work, and `result` the file for the result:\\n\" + ask + \"\\n\\nYour step is the plan.\\n\\n1. Look first: a few searches, sent together, and one or two sources that give an overview or enumerate what belongs.\\n2. Write the brief to `brief.md` in the work folder: the request in full, every limit in its own words, the outline of the result, and under each heading the full list of what belongs there, on both levels of section 2 of the skill. Add the good sources that you found. The only limits in the brief are the ones of the user: add none of your own about definitions, comparability, or missing data, and fix no table columns that the request does not fix.\\n3. Write into the brief, for each question of the user, the answer that you expect from what you know and saw, in one sentence. The parts test it and make it precise.\\n4. Divide the work into parts that can be researched at the same time without waiting for each other. For a report, a part is one or two headings of the outline, three to seven parts in all. For a long table or list, first settle which items belong and write them all into the brief, then make each part a batch of five to fifteen items with all the columns, eight parts at most. For a small request, one part is right.\\n5. Say in the brief in which form each part file is: Markdown text that goes into the report as it stands, or rows of the final table with the final columns and value formats.\\n\\nDo not research the parts. Finish in about five minutes.\"",
       "shape": {
         "type": "object",
         "properties": {
@@ -57,22 +57,13 @@
                   "description": "What the part must hold: its questions, items, and columns, and what belongs to other parts."
                 }
               },
-              "required": [
-                "title",
-                "file",
-                "covers"
-              ],
+              "required": ["title", "file", "covers"],
               "additionalProperties": false
             },
             "description": "Every part of the plan, in the order of the result."
           }
         },
-        "required": [
-          "brief",
-          "folder",
-          "result",
-          "parts"
-        ],
+        "required": ["brief", "folder", "result", "parts"],
         "additionalProperties": false
       },
       "exits": {
@@ -127,7 +118,7 @@
             "kind": "agent",
             "mode": "delegate",
             "agent": "\"deep-research\"",
-            "instruction": "\"You do one step of the workflow deep-research. Other agents do the other steps. Follow the skill deep-research, sections 2 to 5, for this step only. Do not start the workflow, and do not ask anyone: nobody answers here. All paths are in the workspace.\\n\\nThis is the input of the workflow. `request` holds the words of the user, `context` what was settled with them, `folder` the place for the work, and `result` the file for the result:\\n\" + ask + \"\\n\\nRead the brief at \" + plan.brief + \". Your step is to research and write one part:\\n\\n\" + item.title + \"\\n\" + item.covers + \"\\n\\nCollect the facts first, as a list in a notes file beside the part with the ending `.notes.md`, under each member of the brief. Then write the part to \" + item.file + \", section by section from the notes. It goes into the result as it stands, so it is finished text or finished rows: every member of the brief that falls to your part, each with the standard account, the details, what it means, and the links to the sources. For rows, the notes file holds the sources, and the cells hold only values. Research it yourself, without other agents, in about ten minutes. The part speaks to the reader of the report. What you want to tell the other agents, such as what you could not find, how to draw a figure, or what to mind when merging, goes into your report to this workflow, in a few lines, not into the part.\"",
+            "instruction": "\"You do one step of the workflow deep-research. Other agents do the other steps. Follow the skill deep-research, sections 2 to 5, for this step only. Do not start the workflow, and do not ask anyone: nobody answers here. All paths are in the workspace.\\n\\nThis is the input of the workflow. `request` holds the words of the user, `context` what was settled with them, `folder` the place for the work, and `result` the file for the result:\\n\" + ask + \"\\n\\nRead the brief at \" + plan.brief + \". Your step is to research and write one part:\\n\\n\" + item.title + \"\\n\" + item.covers + \"\\n\\nCollect the facts first, as a list in a notes file beside the part with the ending `.notes.md`, under each member of the brief. Then write the part to \" + item.file + \", section by section from the notes. It goes into the result as it stands, so it is finished text or finished rows: every member of the brief that falls to your part, each with the standard account, the details, what it means, and the sources as links in the sentences. For rows, the notes file holds the sources, and the cells hold only values. Research it yourself, without other agents, in about ten minutes. The part speaks to the reader of the report. What you want to tell the other agents, such as what you could not find, how to draw a figure, or what to mind when merging, goes into your report to this workflow, in a few lines, not into the part.\"",
             "exits": {
               "report": {
                 "to": "check"
@@ -181,11 +172,7 @@
                   "description": "What the other parts or the whole should take into account, or an empty string."
                 }
               },
-              "required": [
-                "corrected",
-                "unconfirmed",
-                "notes"
-              ],
+              "required": ["corrected", "unconfirmed", "notes"],
               "additionalProperties": false
             },
             "exits": {
@@ -247,7 +234,7 @@
       "kind": "agent",
       "mode": "delegate",
       "agent": "\"deep-research\"",
-      "instruction": "\"You do one step of the workflow deep-research. Other agents do the other steps. Follow the skill deep-research, sections 2 to 5, for this step only. Do not start the workflow, and do not ask anyone: nobody answers here. All paths are in the workspace.\\n\\nThis is the input of the workflow. `request` holds the words of the user, `context` what was settled with them, `folder` the place for the work, and `result` the file for the result:\\n\" + ask + \"\\n\\nThe brief is at \" + plan.brief + \". These parts were researched and checked. `value` holds what the check found; a part without `value` failed:\\n\" + json(found) + \"\\n\\nYour step is to make the result in \" + plan.result + \".\\n\\n1. Join the part files in the order of the brief with a program, so that nothing gets lost. Do not write them out again.\\n2. Research the parts that failed, yourself.\\n3. For a table: make one file in exactly the form that the request fixes, the same value formats in every row, no row twice, no item missing.\\n4. For a report: read it whole and edit it in place. Open with the conclusion. Take out what was written for the agents and not for the reader, and make one list of sources. Each part explains its own scope, definitions, and data gaps: keep that once, in a few sentences, and cut it everywhere else. Remove what is said twice, and tables that repeat each other. Settle contradictions at the source. Then add what only the whole can show: how the parts bear on each other, what drives what, why one thing won over another, what the comparison comes to, what follows for the reader, and how sure it is. This analysis is what a reader comes for, so give it real space where the request asks for it. Every question of the user has a plain answer in the text, and the conclusion at the top commits itself. End with the open questions, a few lines at most, and the sources, as section 7 of the skill says. Leave the figures and the page to the one who started the workflow.\\n5. Go through the request line by line against the result and fill what is missing or thin.\"",
+      "instruction": "\"You do one step of the workflow deep-research. Other agents do the other steps. Follow the skill deep-research, sections 2 to 5, for this step only. Do not start the workflow, and do not ask anyone: nobody answers here. All paths are in the workspace.\\n\\nThis is the input of the workflow. `request` holds the words of the user, `context` what was settled with them, `folder` the place for the work, and `result` the file for the result:\\n\" + ask + \"\\n\\nThe brief is at \" + plan.brief + \". These parts were researched and checked. `value` holds what the check found; a part without `value` failed:\\n\" + json(found) + \"\\n\\nYour step is to make the result in \" + plan.result + \".\\n\\n1. Join the part files in the order of the brief with a program, so that nothing gets lost. Do not write them out again.\\n2. Research the parts that failed, yourself.\\n3. For a table: make one file in exactly the form that the request fixes, the same value formats in every row, no row twice, no item missing.\\n4. For a report: read it whole and edit it in place. Open with the conclusion. Take out what was written for the agents and not for the reader, and make one list of sources. Each part explains its own scope, definitions, and data gaps: keep that once, in a few sentences, and cut it everywhere else. Remove what is said twice, tables that repeat each other, and rows, columns, and tables that only say that nothing was found. Settle contradictions at the source. Then add what only the whole can show: how the parts bear on each other, what drives what, why one thing won over another, what the comparison comes to, what follows for the reader, and how sure it is. This analysis is what a reader comes for, so give it real space where the request asks for it. Every question of the user has a plain answer in the text, and the conclusion at the top commits itself. End with the open questions, a few lines at most, and the sources, as section 7 of the skill says. Leave the figures and the page to the one who started the workflow.\\n5. Go through the request line by line against the result and fill what is missing or thin.\"",
       "shape": {
         "type": "object",
         "properties": {
@@ -272,11 +259,7 @@
             "description": "What the request asks for and the result does not have."
           }
         },
-        "required": [
-          "result",
-          "open",
-          "missing"
-        ],
+        "required": ["result", "open", "missing"],
         "additionalProperties": false
       },
       "exits": {
