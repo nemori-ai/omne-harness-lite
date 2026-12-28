@@ -86,6 +86,30 @@ describe('the actions and passes of a call', () => {
     }
   })
 
+  it('of a call closed long ago are still there for what is written about it again', () => {
+    const [closed, open] = [action('a1-0'), action('a5-0')]
+    const rule = (entry: LoopRecordEntry) => {
+      const outcome = extendLoopRecord(grown, [entry])
+      return 'ok' in outcome ? null : outcome.failure.rule
+    }
+    const slot = { kind: 'denied' } as const
+    expect(rule({ kind: 'slot', call: 1, action: closed, slot })).toBe('settled')
+    expect(rule({ kind: 'said', call: 1, action: closed })).toBe('said-again')
+    for (const [call, each] of [
+      [1, closed],
+      [5, open],
+    ] as const)
+      expect(
+        rule({ kind: 'agent-pass', call, point: 'before_action', action: each, chain: [] }),
+      ).toBe('pass-again')
+  })
+
+  it('never change once they are in the record, nor do its lists', () => {
+    const { calls, passes, acts, fed } = grown
+    expect([calls, passes, acts, fed].every(Object.isFrozen)).toBe(true)
+    expect([...calls, ...passes, ...acts].every(Object.isFrozen)).toBe(true)
+  })
+
   it('of the last call are found without looking at those of the calls closed before it', () => {
     let view = folded(foldLoopRecord([START]))
     for (let call = 1; call <= 200; call += 1)

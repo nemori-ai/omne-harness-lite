@@ -224,7 +224,7 @@ describe.each(['messages', 'chat-completions', 'responses'])(
 
     it('tells two answers to the same calls apart when only the later one differs', () => {
       const engine = engineOf(name)
-      const [ask, first, one, two] = judged([
+      const [ask, first, one, two, next] = judged([
         message('a', 'assistant', [
           callBlock('c0', 'call-0', 'look'),
           callBlock('c1', 'call-1', 'look'),
@@ -232,9 +232,11 @@ describe.each(['messages', 'chat-completions', 'responses'])(
         message('r0', 'tool', [resultBlock('r', 'call-0'), textBlock('o', 'same')]),
         message('r1', 'tool', [resultBlock('r', 'call-1'), textBlock('o', 'first way')]),
         message('r1', 'tool', [resultBlock('r', 'call-1'), textBlock('o', 'other way')]),
+        // The last turn carries the cache mark and is written anew, so one more follows the answers.
+        message('u', 'user', [textBlock('b', 'go on')]),
       ])
       const sent = (last: unknown) =>
-        JSON.stringify(encoded(engine, requestOf(engine, [ask, first, last])))
+        JSON.stringify(encoded(engine, requestOf(engine, [ask, first, last, next])))
       expect(sent(one)).toContain('first way')
       expect(sent(two)).toContain('other way')
       expect(sent(two)).not.toContain('first way')

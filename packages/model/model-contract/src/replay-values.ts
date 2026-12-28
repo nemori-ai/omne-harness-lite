@@ -151,17 +151,15 @@ function changedPart(recorded: string, current: string): ReplayOmission | null {
   return null
 }
 
-type After = WeakMap<Message, Map<string, string>>
-const historyAfter: After = new WeakMap()
-const projectionAfter: After = new WeakMap()
+const steps = new WeakMap<Message, Map<string, string>>()
 
 /** What `step` comes to after a message, worked out once for one that never changes. */
-function after(kept: After, message: Message, key: string, step: () => string): string {
+function after(message: Message, key: string, step: () => string): string {
   if (!isJudgedMessage(message)) return step()
-  let known = kept.get(message)
+  let known = steps.get(message)
   if (known === undefined) {
     known = new Map()
-    kept.set(message, known)
+    steps.set(message, known)
   }
   let next = known.get(key)
   if (next === undefined) {
@@ -177,14 +175,13 @@ function leftOut(message: Message, omitted: ReplayProjectionInput['omitted']): r
 }
 
 function nextHistory(history: string, message: Message, out: readonly number[]): string {
-  const key = out.length === 0 ? history : `${history}|${out.join(',')}`
-  return after(historyAfter, message, key, () =>
+  return after(message, `history|${history}|${out.join(',')}`, () =>
     digest(out.length === 0 ? [history, message] : [history, message, out]),
   )
 }
 
 const nextProjection = (projection: string, message: Message, carried: boolean): string =>
-  after(projectionAfter, message, `${projection}|${String(carried)}`, () =>
+  after(message, `projection|${projection}|${String(carried)}`, () =>
     digest([projection, message.id, carried]),
   )
 
