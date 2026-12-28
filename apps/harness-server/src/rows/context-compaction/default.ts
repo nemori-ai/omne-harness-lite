@@ -1,4 +1,5 @@
 import {
+  COMPACTION_PARAMETERS,
   createDefaultCompactionExecutor,
   DEFAULT_COMPACTION_CONFIGURATION,
 } from '@omne-harness/context-compaction'
@@ -12,6 +13,9 @@ import {
 import { createContextCompactionRow } from './index.ts'
 import { DEFAULT_COMPACTION_BINDING } from '../../assembly/compaction-provider.ts'
 
+const HANDOFF_PARAMETERS = ['handoffDistortionThreshold', 'handoffSteps'] as const
+const TUNED = COMPACTION_PARAMETERS.filter(name => !HANDOFF_PARAMETERS.some(own => own === name))
+
 /** When a session hands its work on: whichever of the two is reached first. */
 const rowConfig = z.strictObject({
   handoff: z
@@ -20,6 +24,8 @@ const rowConfig = z.strictObject({
       steps: z.int().positive(),
     })
     .optional(),
+  /** The other parameters of the compaction, each by its name; what is not named keeps its default. */
+  tuning: z.partialRecord(z.enum(TUNED), z.number()).optional(),
 })
 
 export const contextCompactionRow = createContextCompactionRow({
@@ -28,13 +34,14 @@ export const contextCompactionRow = createContextCompactionRow({
   provides: [compactionModelEvidenceKey],
   Config: rowConfig,
   executor(ctx, store, access, config) {
-    const { handoff } = config as z.output<typeof rowConfig>
+    const { handoff, tuning } = config as z.output<typeof rowConfig>
     const executor = createDefaultCompactionExecutor({
       store,
       resources: ctx.get(modelPreparationResourcesKey) as ModelPreparationResources<unknown>,
       access,
       configuration: {
         ...DEFAULT_COMPACTION_CONFIGURATION,
+        ...tuning,
         ...(handoff && {
           handoffDistortionThreshold: handoff.distortionThreshold,
           handoffSteps: handoff.steps,

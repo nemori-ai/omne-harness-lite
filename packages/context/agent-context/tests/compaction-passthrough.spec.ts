@@ -5,6 +5,7 @@ async function frozenFor(
   extras?: {
     archive?: string
     canHandoff?: boolean
+    handoffsSpent?: boolean
   },
   overrides: Parameters<Awaited<ReturnType<typeof createWorld>>['prepareInput']>[0] = {},
 ) {
@@ -39,6 +40,8 @@ describe('the compaction context handed to the frozen input', () => {
   it('keeps canHandoff false for a compaction-only request, even when the holder allows it', async () => {
     const frozen = await frozenFor({ canHandoff: true }, { asksNothing: true })
     expect(frozen.history.canHandoff).toBe(false)
+    const spent = await frozenFor({ handoffsSpent: true }, { asksNothing: true })
+    expect(spent.history.handoffsSpent).toBe(true)
   })
 
   it('leaves the fields absent when the holder supplies none', async () => {

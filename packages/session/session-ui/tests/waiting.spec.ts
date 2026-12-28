@@ -356,6 +356,9 @@ describe('成因的一句话', () => {
     expect(causeSentence({ kind: 'cannot-fit', detail: null, fault: null })).toBe(
       '当前请求装不进模型的上下文。',
     )
+    const spent = causeSentence({ kind: 'handoffs-spent', detail: null, fault: null })
+    for (const words of ['次数用完了', '新开一个会话', '不限交接次数', '接着说一句'])
+      expect(spent).toContain(words)
   })
 
   it('没有回复分两种说：调用完成而回复不能用；调用本身没有成功（成因带着模型一侧的失败）', () => {

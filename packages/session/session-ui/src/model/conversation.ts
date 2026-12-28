@@ -707,7 +707,7 @@ const openedItem: ItemFrom = (_walk, entry) => {
 const limitItem: ItemFrom = (walk, entry) => {
   const handoffs = isRecord(entry.payload) ? entry.payload['handoffs'] : undefined
   if (typeof handoffs !== 'number') return unknownItem(walk, entry)
-  const label = `已交接 ${String(handoffs)} 次，到上限了。工作照常，之后只在原处压缩，越早的细节丢得越多。要放开「不限交接次数」：在设置的「实验功能」里对全部对话打开，或在这段对话的「更多」里只对它打开`
+  const label = `已交接 ${String(handoffs)} 次，到上限了。这一段再写满，对话就停下，要新开一个会话接着做。想在这里一直做下去，打开「不限交接次数」：在设置的「实验功能」里对全部对话打开，或在这段对话的「更多」里只对它打开`
   return { kind: 'marker', key: entry.entryId, label, failedRun: null }
 }
 

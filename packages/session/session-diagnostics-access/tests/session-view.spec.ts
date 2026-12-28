@@ -1289,6 +1289,14 @@ describe('the values the owners give', () => {
       { kind: 'cannot-fit', reason: { kind: 'unknown', reason: 'unsupported' } },
     ],
     [
+      { kind: 'cannot-fit', reason: 'handoffs-spent' },
+      {
+        kind: 'cannot-fit',
+        reason: { kind: 'unknown', reason: 'unsupported' },
+        handoffs: 'spent',
+      },
+    ],
+    [
       { kind: 'cannot-fit', reason: 'protected-floor' },
       { kind: 'cannot-fit', reason: 'protected-floor' },
     ],

@@ -222,7 +222,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     phase: 'composition',
   },
   'session-handoffs': {
-    provides: ['sessionHandoffsLifted'],
+    provides: ['sessionHandoffLimit'],
     injects: ['tenantIndependentSettings'],
     phase: 'composition',
   },

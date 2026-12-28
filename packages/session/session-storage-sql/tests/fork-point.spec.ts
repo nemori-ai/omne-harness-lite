@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import readForkPoint, { FORK_POINT_WINDOW } from '../src/worker/read-fork-point.ts'
+import readForkPoint from '../src/worker/read-fork-point.ts'
+import { FORK_POINT_WINDOW } from '../src/worker/fork-point-rows.ts'
 import { originOfSource } from '../src/worker/fork.ts'
 import { epochBefore, segmentAt } from '../src/worker/segments.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'

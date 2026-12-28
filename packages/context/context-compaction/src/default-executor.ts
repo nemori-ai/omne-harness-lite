@@ -191,6 +191,7 @@ async function execute<P>(execution: Execution<P>): CompactionReply<CompactionEx
     const summarized = coveredEntries(context, plan.retained)
     const progress = foldProgressOf(summarized, windowTokens)
     const reading = handoffAdvice(history, plan.genre, progress, windowTokens, configuration)
+    if (reading !== null && history.handoffsSpent === true) return succeed(terminal(SPENT))
     const limit = available + standing.ok
     const folded =
       reading === null
@@ -220,6 +221,12 @@ async function execute<P>(execution: Execution<P>): CompactionReply<CompactionEx
     }),
   )
 }
+
+const SPENT = {
+  kind: 'cannot-fit',
+  reason: 'handoffs-spent',
+  diagnostic: 'the work was handed on as often as it may be',
+} as const
 
 async function readThrough({ history }: CompactionInput): Promise<void> {
   const pause = stretches()
@@ -282,7 +289,8 @@ export function handoffAdvice(
   windowTokens: number,
   configuration: StateFoldedWzConfiguration,
 ): OnlineHandoffSensorReading | null {
-  if (history.canHandoff !== true || history.base.kind !== 'previous') return null
+  const goesOn = history.canHandoff === true || history.handoffsSpent === true
+  if (!goesOn || history.base.kind !== 'previous') return null
   if (history.protected.length > 0 || history.barriers.length > 0) return null
   const reading = sensorReadingOf({ genre, progress, windowTokens, configuration })
   return reading.verdict === 'handoff-advised' ? reading : null
@@ -461,7 +469,7 @@ async function latestWithin<P>(
   const messages = messagesAtWork(context)
   let budget = most
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const latest = quoteLatest(messages, Math.floor(budget))
+    const latest = quoteLatest(messages, Math.floor(budget), context.configuration)
     const alone = batonMessage(context.input, latest)
     if ('rejected' in alone) break
     const counted = await measureHistory(context, [alone.ok])

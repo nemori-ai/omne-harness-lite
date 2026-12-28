@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { closenessOf, passageOf, weightOf, type Weighed } from '../src/closeness.ts'
+import { closenessOf as closeBy, passageOf, weightOf, type Weighed } from '../src/closeness.ts'
 import { SNIPPET_WIDE, type Snippet } from '../src/index.ts'
 import { random } from './support.ts'
 
 const even = (...pieces: string[]): Weighed[] => pieces.map(piece => ({ piece, weight: 1 }))
+const RANKING = { k1: 1.2, b: 0.75, usualLength: 1500 }
+const closenessOf = (text: string, pieces: readonly Weighed[], ranking = RANKING) =>
+  closeBy(text, pieces, ranking)
 const score = (text: string, pieces: readonly Weighed[]) => closenessOf(text, pieces)?.score ?? 0
 const whole = ({ before, match, after, rest = [] }: Snippet) =>
   before + match + after + rest.map(piece => piece.match + piece.after).join('')
@@ -34,6 +37,14 @@ describe('how close a text comes', () => {
       if (more === text) continue
       expect(score(more, pieces), text).toBeGreaterThan(score(text, pieces))
     }
+  })
+
+  it('goes by the ranking it is given', () => {
+    const pieces = even('aa')
+    const long = `aa ${'-- '.repeat(900)}`
+    const by = (more: object) => closenessOf(long, pieces, { ...RANKING, ...more })!.score
+    expect(by({ b: 0 })).toBeCloseTo(closenessOf('aa', pieces, { ...RANKING, b: 0 })!.score)
+    expect(by({ usualLength: 6000 })).toBeGreaterThan(by({}))
   })
 
   it('gains less from each time a word is said again, and is less in a long text', () => {

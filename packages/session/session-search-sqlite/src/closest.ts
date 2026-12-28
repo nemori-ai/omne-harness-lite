@@ -15,10 +15,6 @@ export type StoreClosestRequest = Omit<ClosestRequest, 'tenant' | 'sessions' | '
 export type StoreClosest = Pick<StoreCandidates, 'stamp' | 'covered' | 'rows'> &
   Pick<Closest, 'pieces' | 'holding'>
 
-/** The rarest pieces list their rows first; what common ones add is seen when a text is read. */
-const MOST_LISTED = 60_000
-const MOST_MEASURED = 4000
-const LONG_TEXT_BYTES = 10_000
 const MOST_MARKED = 64
 
 type Asked = Readonly<{ match: string; weight: number; holding: number }>
@@ -29,10 +25,10 @@ const scoped = (ordinals: readonly number[] | null): Scope =>
     ? { marked: ordinals, checked: null }
     : { marked: null, checked: ordinals }
 
-function listed(asked: readonly Asked[]): readonly Asked[] {
+function listed(asked: readonly Asked[], most: number): readonly Asked[] {
   const rarest = asked.filter(({ holding }) => holding > 0).sort((a, b) => a.holding - b.holding)
   let rows = 0
-  return rarest.filter(({ holding }, at) => (rows += holding) <= MOST_LISTED || at === 0)
+  return rarest.filter(({ holding }, at) => (rows += holding) <= most || at === 0)
 }
 
 function boundsOf({ window }: StoreClosestRequest, checked: Scope['checked']) {
@@ -58,12 +54,13 @@ function topOf(
   if (asked.length === 0) return []
   const one = 'SELECT rowid AS id, ? AS weight FROM grams WHERE grams MATCH ?'
   const bounds = boundsOf(request, checked)
+  const { measuredRows, longTextBytes } = request.spec.limits.closest
   const held = `SELECT f.id AS id, sum(f.weight) AS weight FROM (${asked.map(() => one).join(' UNION ALL ')}) f${
     bounds.any ? ` JOIN doc d ON d.id = f.id WHERE ${bounds.where}` : ''
-  } GROUP BY f.id ORDER BY weight DESC, f.id DESC LIMIT ${String(MOST_MEASURED)}`
-  // A long text holds many words by its length alone. How long one is, is read without the text.
+  } GROUP BY f.id ORDER BY weight DESC, f.id DESC LIMIT ${String(measuredRows)}`
+  // How long a text is, is read without the text.
   const sql = `SELECT c.id AS id FROM (${held}) c JOIN text t ON t.id = c.id
-    ORDER BY c.weight / (${String(LONG_TEXT_BYTES)} + octet_length(t.document)) DESC, c.id DESC LIMIT ?`
+    ORDER BY c.weight / (${String(longTextBytes)} + octet_length(t.document)) DESC, c.id DESC LIMIT ?`
   const terms = asked.flatMap(({ weight, match }) => [weight, match])
   const args = [...terms, ...(bounds.any ? bounds.args : []), request.limit]
   return handles
@@ -130,7 +127,7 @@ export function closestRows(
   const asked = found.flatMap(({ match, holding }, at) =>
     match === null ? [] : [{ match, holding, weight: weighed[at]!.weight }],
   )
-  const telling = listed(asked)
+  const telling = listed(asked, spec.limits.closest.rowsOfTheRarest)
   const ids =
     telling.length > 0
       ? topOf(handles, handle, request, checked, telling)
