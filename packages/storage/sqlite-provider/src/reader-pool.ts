@@ -415,7 +415,6 @@ export class ReaderPool {
     if (d.readers.length >= this.config.maxReadWorkersPerDomain) return null
     if (!this.hasSlot()) {
       this.domains.readerFoundNoSlot()
-      // Starting a reader costs far more than a read: domains that take the slot from each other would do little else.
       const writer = this.domains.readyWriter(entry.domain)
       if (writer !== null) return writer
       if (!d.readers.some(({ state }) => state === 'busy' || state === 'starting'))

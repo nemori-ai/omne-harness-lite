@@ -17,10 +17,9 @@ export type SeatHooks = Readonly<{
   takeBack: (domain: string) => Promise<void>
 }>
 
-/** How often a domain comes back, each time within the least stay, before its seat keeps the least stay: a sweep that goes over every domain twice, as a restart does, keeps none. */
+/** How often in a row a domain comes back within the least stay of being taken back (`back`) before its seat keeps the least stay: a sweep over every domain twice, as a restart does, keeps none. */
 const COMES_BACK = 2
 
-/** `back`: how often in a row the domain came back within the least stay of being taken back. */
 type Seat = Readonly<{ at: number; back: number }>
 
 type Waiter = Readonly<{
