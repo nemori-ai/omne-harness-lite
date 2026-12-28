@@ -296,9 +296,9 @@ export const sessionBlockRender: RenderPoint<SessionBlockSubject> = defineRender
   title: '对话里一块内容的画法',
   key: 'the kind of the block, such as image, file or voice',
   summary:
-    'How a block of a message that is not text is drawn in the conversation, by its kind: an image, a file, a voice note.',
+    'How a block of a message that is not text is drawn in the conversation, by its kind: an image, a file, a voice note; and the view of a tool result, by the kind omne.result-view, below the line of its call.',
   subject:
-    'one block of a message: session, message and block, its ids; content, the block as the history holds it; read, which form of it the model read last (original, fitted, derived or transcript), when known',
+    'one block of a message: session, message and block, its ids; content, the block as the history holds it, or for omne.result-view { view, result, call }: the text of that block, the words of the result, and the id of the call; read, which form of it the model read last (original, fitted, derived or transcript), when known',
   example: BLOCK_EXAMPLE,
 })
 

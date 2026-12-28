@@ -472,7 +472,7 @@ describe('routing by tenant and execution', () => {
     expect(openedB.receipt.execution).toBe(b.execution)
   })
 
-  it('reads the index once per execution, and a new instance rebuilds the route from storage', async () => {
+  it('reads the index once per execution, whichever instance asks; a new instance routes it as before', async () => {
     const s = await scene('route-cache')
     const first = await assembled(s)
     ok(await first.loop().openLoop(s.openInput))
@@ -483,7 +483,7 @@ describe('routing by tenant and execution', () => {
 
     const second = await assembled(s)
     const again = ok(await second.loop().loadLoop({ ...s.access, execution: s.execution }))
-    expect(second.wiring.indexReads).toEqual([s.domain.scope.tenant])
+    expect(second.wiring.indexReads).toEqual([])
     expect(again.revision).toBe(loaded.revision)
   })
 
@@ -497,7 +497,7 @@ describe('routing by tenant and execution', () => {
       expect(ok(await loop().loadLoop({ ...s.access, execution: s.execution })).revision).toBe('1')
       expect(ok(await loop().loadLoop({ ...b.access, execution: b.execution })).revision).toBe('1')
     }
-    expect(wiring.indexReads).toHaveLength(6)
+    expect(wiring.indexReads).toHaveLength(2)
   })
 })
 

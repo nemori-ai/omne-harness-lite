@@ -340,6 +340,7 @@
     "@types/node": "catalog:",
     "esbuild": "catalog:",
     "fast-check": "catalog:",
+    "js-tiktoken": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

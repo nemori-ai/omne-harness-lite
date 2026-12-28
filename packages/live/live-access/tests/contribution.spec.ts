@@ -131,6 +131,31 @@ describe('an offer', () => {
       },
     })
   })
+
+  it('says a call its front ended before it was made was stopped before the call', async () => {
+    const w = world()
+    w.state.session = async () => ({ kind: 'refused', reason: 'front-over' })
+    expect((await w.offer(ME)).body).toMatchObject({
+      reason: { cause: { reason: 'session-unusable', why: 'stopped-before-call' } },
+    })
+  })
+
+  it.each([
+    ['content', { cause: 'refused', why: 'content' }],
+    ['quota', { cause: 'refused', why: 'quota' }],
+    ['unreachable', { cause: 'unreachable' }],
+    ['unknown', { cause: 'unknown' }],
+  ] as const)('that the upstream does not open says which kind it is: %s', async (cause, said) => {
+    const w = world()
+    const { leg } = (await w.offer(ME)).body as { leg: string }
+    const ref = { tenant: TENANT, session: SESSION, leg }
+    await w.registry.take({ leg: ref, tenant: TENANT, call: 'c1' })
+    await w.registry.notOpened({ leg: ref, tenant: TENANT, call: 'c1', cause })
+    expect(await w.call('leave', ME, ref)).toMatchObject({
+      outcome: 'succeeded',
+      body: { state: 'ended', reason: { kind: 'not-opened', cause: { by: 'upstream', ...said } } },
+    })
+  })
 })
 
 describe('leaving', () => {

@@ -11,6 +11,7 @@ export {
   placesServerMember,
   pluginBodyContract,
   pluginCategoryDisplay,
+  pluginManifestOf,
   pluginPluginsPoint,
   skinBodyContract,
   type MemberSettingItem,
@@ -72,6 +73,7 @@ export {
   type ExemplarItem,
   type GuestFormItem,
   type PortCaller,
+  type PortConsent,
   type PortItem,
 } from './server-points.ts'
 export { OFFICIAL_SKILLS, type OfficialSkill } from './official-skills.ts'

@@ -44,7 +44,7 @@ async function check(steps: readonly Step[]): Promise<void> {
   const legs = createMemoryLegs(async () => {
     const refused = refuseNext
     refuseNext = false
-    return refused ? { kind: 'refused', reason: 'no calls' } : { kind: 'accepted' }
+    return refused ? { kind: 'refused', reason: 'no calls' } : { kind: 'opened' }
   })
   const refs: LegRef[] = []
   const takers = new Map<string, string>()
@@ -126,6 +126,7 @@ it('following a superseded leg stops at the last one it can find, and at a loop'
   const ref = (leg: string): LegRef => ({ tenant: T, session: 's', leg })
   const gone = (leg: string, by: string): Leg => ({
     ref: ref(leg),
+    front: 'a',
     login: 'me',
     request: leg,
     offer: leg,

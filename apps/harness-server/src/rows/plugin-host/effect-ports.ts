@@ -21,6 +21,7 @@ import {
   type PluginEffectPorts,
 } from '@omne-harness/plugin-host-local'
 import type { PointRules } from '@omne-harness/plugin-protocol'
+import { consentOfPort, consentsOf } from '../../entry/plugin-consents.ts'
 import { pluginReportsKey, type PluginReportsService } from '../plugin-access/reports-service.ts'
 import { pluginServerKey, type PluginServerService } from '../plugin-server/service.ts'
 import { tenantAssetsKey, type TenantAssetsService } from '../tenant-assets/service.ts'
@@ -100,6 +101,7 @@ export function pluginEffectPorts(ctx: Context): PluginEffectPorts {
     },
     failures: (tenant, name) =>
       (ctx.get(pluginServerKey) as PluginServerService | undefined)?.failures(tenant, name),
+    consents: manifest => consentsOf(manifest, consentOfPort(ctx)).map(({ title }) => title),
     lockedBy: (tenant, point, key, id) => {
       const registry = (ctx.get(dynamisKey) as DynamisService | undefined)?.registry()
       if (registry === undefined) return undefined

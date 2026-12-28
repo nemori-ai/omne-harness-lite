@@ -172,17 +172,13 @@ export { fixedLayersText, layersBasisOf, readFixedLayers } from './layers-basis.
 export { measureCandidate } from './measurement.js'
 export type {
   OpeningCoverage,
+  OpeningFit,
+  OpeningHandover,
   OpeningMaterial,
+  OpeningMeasure,
   OpeningRequest,
   OpeningRole,
   OpeningTurn,
   OpeningView,
 } from './opening.js'
-export {
-  OPENING_PLACEHOLDERS,
-  openingInstructions,
-  openingOf,
-  openingTail,
-  openingTokens,
-  openingTurns,
-} from './opening.js'
+export { fitOpening, OPENING_PLACEHOLDERS, openingOf, openingTurns } from './opening.js'

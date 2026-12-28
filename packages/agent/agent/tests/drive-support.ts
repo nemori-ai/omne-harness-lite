@@ -87,7 +87,11 @@ export function driveOver({
   const deps = {
     loops: { journal },
     journal: {
-      inputs: async () => succeed({ batch: { ordered: waiting } }),
+      inputs: async () =>
+        succeed({
+          batch: { ordered: waiting },
+          provenance: waiting.map(() => ({ source: 'test.person' })),
+        }),
       query: async () => succeed({ kind: 'committed' }),
       output: { events: async function* () {} },
     },

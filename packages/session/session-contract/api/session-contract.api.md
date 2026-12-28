@@ -176,6 +176,7 @@
 - `LiveFrameFact` · `live-fold.d.ts`
 - `LoopSelectionBlock` · `loop-selection.d.ts`
 - `MAX_INPUT_SAID_BYTES` · `decide-intake.d.ts`
+- `MAX_RIDING_INPUTS` · `intake.d.ts`
 - `MAX_SESSION_DEPTH` · `standing.d.ts`
 - `MENTION_LIMITS` · `mentions.d.ts`
 - `Mention` · `mentions.d.ts`
@@ -1612,7 +1613,7 @@ export {};
 ## 声明文件 `decide-accept.d.ts`
 
 ```ts
-import { type SessionIntakeLimits } from './intake.ts';
+import type { SessionIntakeLimits } from './intake.ts';
 import { type DecideReads, type Decision } from './judgments.ts';
 import type { SessionCommand } from './ports.ts';
 import type { WorkSnapshot } from './values.ts';
@@ -1680,7 +1681,7 @@ import type { GuardCommand } from './ports.ts';
 import { type AdmittedSource, type IntakeAccessVerdict, type SourceTerms } from './input-sources.ts';
 import { type SessionIntakeLimits } from './intake.ts';
 import type { DecideReads, Decision } from './judgments.ts';
-import type { RoutedInput } from './values.ts';
+import type { RoutedInput, WorkSnapshot } from './values.ts';
 type Ordinary = Extract<RoutedInput, {
     kind: 'ordinary';
 }>;
@@ -1698,7 +1699,7 @@ type Intake = Readonly<{
     reads: DecideReads;
     limits: SessionIntakeLimits;
 }>;
-export declare function admitInput(input: Ordinary, pending: number, intake: Intake, field: string): Admitted | Decision;
+export declare function admitInput(input: Ordinary, previous: Pick<WorkSnapshot, 'pending' | 'handed' | 'uncountedInputs' | 'ridingInputs'> | null, intake: Intake, field: string): Admitted | Decision;
 export declare const INTAKE_ACCESS_VERDICT_ABSENT = "the access verdict of this intake was not prepared";
 export declare function intakeAccessVerdictOf(reads: DecideReads): IntakeAccessVerdict | Decision;
 export declare function readsWithTerms(reads: DecideReads, guards: readonly GuardCommand[]): DecideReads;
@@ -1885,6 +1886,7 @@ export type Delivery = Readonly<{
 }> | Readonly<{
     kind: 'later';
     diagnostic: string;
+    full?: true;
 }> | Readonly<{
     kind: 'unknown';
 }> | Readonly<{
@@ -2529,10 +2531,6 @@ export interface SessionWork<P> {
         value: RoutedInput;
         seen?: SenderView;
         mentions?: readonly Mention[];
-        reselect?: Readonly<{
-            loop: string;
-            authorization: DurableEvidence;
-        }>;
     }>): Reply<CommitReceipt>;
     withdrawInput(input: Mutation<P> & Readonly<{
         acceptId: string;
@@ -3387,7 +3385,7 @@ export { readRunBoundary } from './run-boundary.ts';
 export type { RunBoundaryView } from './run-boundary.ts';
 export type { SessionWorkEntryIndex, SessionCallEntryReferences, SessionControlEntryReferences, } from './work-entry-values.ts';
 export { mutationAccessRequest, readAccessRequest, type SessionAccessCheck, type SessionAccessDecision, type SessionAccessOperation, type SessionAccessRequest, type SessionAccessTarget, type SessionCheckedAccess, type SessionDelegatedTransactions, type SessionReadAccessOperation, } from './access.ts';
-export { DEFAULT_SESSION_INTAKE_LIMITS, sessionIntakeLimits, sessionInputBytes, judgeSessionIntake, pendingIntakeCount, inputsToDeliver, runStartInputs, wakingInputs, heldBack, } from './intake.ts';
+export { DEFAULT_SESSION_INTAKE_LIMITS, sessionIntakeLimits, sessionInputBytes, judgeSessionIntake, MAX_RIDING_INPUTS, pendingIntakeCount, inputsToDeliver, runStartInputs, wakingInputs, heldBack, } from './intake.ts';
 export { deliveryReads } from './decide-delivery.ts';
 export { INTAKE_ACCESS_VERDICT_ABSENT, MAX_INPUT_SAID_BYTES } from './decide-intake.ts';
 export { archiveCollapse, backgroundCalls, controlAnswer, controlRoutes, type ArchiveCollapse, type ControlRoutes, type DirectCallControl, } from './call-control.ts';
@@ -3568,7 +3566,7 @@ export {};
 ```ts
 import type { InputId } from './identity.ts';
 import type { RunTerminal, WorkSnapshot } from './values.ts';
-export declare function pendingAfterTerminal({ pending, unanswered }: Pick<WorkSnapshot, 'pending' | 'unanswered'>, initial: readonly InputId[], outcome: RunTerminal['outcome']): readonly InputId[];
+export declare function pendingAfterTerminal({ pending, unanswered, ridingInputs: riding, }: Pick<WorkSnapshot, 'pending' | 'unanswered' | 'ridingInputs'>, initial: readonly InputId[], outcome: RunTerminal['outcome']): readonly InputId[];
 ```
 
 ## 声明文件 `input-sources.d.ts`
@@ -3596,6 +3594,7 @@ export type InputSourceDeclaration = Readonly<{
         screened: boolean;
     }>;
     wake: 'always' | 'never' | 'as-requested';
+    rides?: true;
 }>;
 export type IntakeSubject = Readonly<{
     kind: 'member';
@@ -3615,6 +3614,7 @@ export type AdmittedSource = Readonly<{
     wakes: boolean;
     entry: 'login' | 'trusted';
     countsTowardCapacity: boolean;
+    rides?: true;
 }>;
 export type SourceRefusal = 'subject-not-accepted' | 'wake-flag-not-allowed';
 export type SourceAdmission = Readonly<{
@@ -3781,6 +3781,7 @@ export type SessionIntakeLimits = Readonly<{
     maxInputBytes: number;
 }>;
 export declare const DEFAULT_SESSION_INTAKE_LIMITS: SessionIntakeLimits;
+export declare const MAX_RIDING_INPUTS = 1000;
 export declare function sessionIntakeLimits(value?: SessionIntakeLimits): SessionIntakeLimits;
 export declare function sessionInputBytes(value: Extract<RoutedInput, {
     kind: 'ordinary';
@@ -3791,6 +3792,9 @@ export declare function judgeSessionIntake(pending: number, value: Extract<Route
     kind: 'limited';
 }> | null;
 export declare function pendingIntakeCount(snapshot: Pick<WorkSnapshot, 'pending' | 'handed' | 'uncountedInputs'>): number;
+export declare function judgeRiding({ pending, ridingInputs, }: Pick<WorkSnapshot, 'pending' | 'ridingInputs'>): Extract<SessionFailure, {
+    kind: 'limited';
+}> | null;
 export declare function inputsToDeliver(snapshot: Pick<WorkSnapshot, 'deliveredTail'>, ordered: readonly InputId[]): readonly InputId[];
 export declare function runStartInputs(snapshot: Pick<WorkSnapshot, 'pending' | 'quietInputs' | 'deferredInputs'> | null | undefined): readonly InputId[];
 export declare function wakingInputs(snapshot: Pick<WorkSnapshot, 'pending' | 'quietInputs' | 'deferredInputs'>): readonly InputId[];
@@ -5398,8 +5402,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:878880592c3295096000d2c50c2b2103527089815249c2e05f2f082b884cfeeb";
-export declare const SESSION_RELEASE_DIGEST = "sha256:878880592c3295096000d2c50c2b2103527089815249c2e05f2f082b884cfeeb";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:b37d005c0bb1030284aca097aeaa4a259143e41dc9b02b0686df7ff159c1ae27";
+export declare const SESSION_RELEASE_DIGEST = "sha256:b37d005c0bb1030284aca097aeaa4a259143e41dc9b02b0686df7ff159c1ae27";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5515,7 +5519,7 @@ export declare function segmentRefusal(asked: Readonly<{
 export declare const handsOff: (snapshot: Pick<WorkSnapshot, 'run' | 'handedOff'>) => boolean;
 export declare function workOf(snapshot: Pick<WorkSnapshot, 'run' | 'goingOn'>, run: RunId): RunId | 'not-started';
 type SessionField = 'segment' | 'adoptsAnew' | 'handedOff' | 'limitTold' | 'frozen' | 'definition' | 'residents' | 'residentKeys' | 'segments' | 'run' | 'executions' | 'handed' | 'taken' | 'unanswered' | 'deliveredTail' | 'takenBack' | 'waiting' | 'callWaits' | 'unansweredCalls' | 'compactionRequest' | 'consumptions' | 'callRegistrations' | 'workEntryIndex' | 'controls' | 'unresolved' | 'backgroundPlaceholders' | 'entriesProgress' | 'historyIndex' | 'touchedFiles' | 'heardPlaces' | 'workspaceVisits' | 'workspaceVisit';
-type ThreadField = 'tenant' | 'session' | 'revision' | 'interpreter' | 'source' | 'lifecycle' | 'execution' | 'declarations' | 'permissions' | 'authorizations' | 'revisions' | 'pending' | 'creation' | 'tasks' | 'idle' | 'todos' | 'relation' | 'tree' | 'attendance' | 'resident' | 'children' | 'autoArchive' | 'awaitingPerson' | 'goingOn' | 'spokenTitle' | 'backgroundCalls' | 'backgroundOrdinal' | 'uncountedInputs' | 'quietInputs' | 'deferredInputs' | 'liveFrames' | 'releasedScopes' | 'contextScopes' | 'contextRecords' | 'workspaceBackgroundVisits' | 'changes' | 'initialization';
+type ThreadField = 'tenant' | 'session' | 'revision' | 'interpreter' | 'source' | 'lifecycle' | 'execution' | 'declarations' | 'permissions' | 'authorizations' | 'revisions' | 'pending' | 'creation' | 'tasks' | 'idle' | 'todos' | 'relation' | 'tree' | 'attendance' | 'resident' | 'children' | 'autoArchive' | 'awaitingPerson' | 'goingOn' | 'spokenTitle' | 'backgroundCalls' | 'backgroundOrdinal' | 'uncountedInputs' | 'quietInputs' | 'ridingInputs' | 'deferredInputs' | 'liveFrames' | 'releasedScopes' | 'contextScopes' | 'contextRecords' | 'workspaceBackgroundVisits' | 'changes' | 'initialization';
 type Same<A, B> = [
     A
 ] extends [
@@ -6235,6 +6239,7 @@ export declare const TESTING_SOURCES: Readonly<{
     person: InputSourceName;
     system: InputSourceName;
     quiet: InputSourceName;
+    riding: InputSourceName;
     outcome: InputSourceName;
     stop: InputSourceName;
     compaction: InputSourceName;
@@ -6520,6 +6525,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         backgroundOrdinal?: number;
         uncountedInputs?: readonly InputId[];
         quietInputs?: readonly InputId[];
+        ridingInputs?: readonly InputId[];
         deferredInputs?: readonly Readonly<{
             input: InputId;
             run: RunId | null;
@@ -7055,6 +7061,7 @@ export type RoutedInput = Readonly<{
     wake?: boolean;
     afterRun?: true;
     said?: unknown;
+    frame?: LiveFrameFact;
     othersChanged?: readonly HeardChange[];
     sender?: SessionId;
     mentions?: readonly HeldMention[];
@@ -7496,6 +7503,7 @@ export type WorkSnapshot = Readonly<{
     backgroundOrdinal?: number;
     uncountedInputs?: readonly InputId[];
     quietInputs?: readonly InputId[];
+    ridingInputs?: readonly InputId[];
     deferredInputs?: readonly Readonly<{
         input: InputId;
         run: RunId | null;

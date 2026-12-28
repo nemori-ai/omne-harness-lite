@@ -8,9 +8,7 @@ let micOpen = false
 let keeping = false
 let kept = false
 let sent = 0
-let turnCame = true
 let steps = 0
-let heardOutOfTurn = false
 let lostUntold = false
 
 function run(event: DeviceEvent, tellable: boolean) {
@@ -26,7 +24,6 @@ function run(event: DeviceEvent, tellable: boolean) {
       sent = 0
     } else if (effect.kind === 'keep-voice') {
       keeping = kept = true
-      if (!turnCame) heardOutOfTurn = true
     } else if (effect.kind === 'release-voice') sent += 1
     else if (effect.kind === 'close') keeping = false
     else if (effect.kind === 'stop-mic') micOpen = false
@@ -37,14 +34,11 @@ function run(event: DeviceEvent, tellable: boolean) {
 }
 
 export const press = () => run({ kind: 'press-call', request: 'r' }, false)
-const opens = (busy: boolean) => {
+export const micOpens = () => {
   if (state.phase !== 'preparing' || micOpen) return
   micOpen = true
-  turnCame = !busy
-  run({ kind: 'mic-open', busy }, false)
+  run({ kind: 'mic-open' }, false)
 }
-export const micOpens = () => opens(false)
-export const micOpensWhileBusy = () => opens(true)
 export const offerMade = () => {
   if (micOpen) run({ kind: 'prepared', offer: 'o' }, false)
 }
@@ -53,14 +47,8 @@ export const offerFails = () =>
 export const legComes = () => run({ kind: 'offer-reply', reply: { kind: 'leg', leg: 'l' } }, false)
 export const refused = () =>
   run({ kind: 'offer-reply', reply: { kind: 'refused', notice: { kind: 'denied' } } }, true)
-export const taken = () => {
-  if (state.phase !== 'awaiting' || state.leg === null) return
-  turnCame = true
-  run({ kind: 'taken' }, false)
-}
 export const answered = () => {
   if (state.phase !== 'awaiting' || state.leg === null) return
-  turnCame = true
   run({ kind: 'connected', answer: 'a', at: 1 }, false)
 }
 export const mediaUp = () => run({ kind: 'media-up' }, false)
@@ -72,6 +60,5 @@ export const hangUp = () => run({ kind: 'hang-up' }, false)
 export const invIdleHasNoMicrophone = () => state.phase !== 'idle' || (!micOpen && !keeping)
 export const invShownIsHeard = () =>
   (state.phase !== 'idle' && state.voice !== 'closed') === keeping
-export const invNobodyIsHeardOutOfTurn = () => !heardOutOfTurn
 export const invSentAtMostOnce = () => sent <= 1
 export const invLostIsTold = () => !lostUntold

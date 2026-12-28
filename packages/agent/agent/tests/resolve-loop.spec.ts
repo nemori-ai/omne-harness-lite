@@ -21,6 +21,7 @@ function holding(version: string) {
     },
     facts: async () =>
       succeed({
+        found: [],
         definitions: { kind: 'any' },
         modelKinds: { kind: 'any' },
         workflows: { kind: 'any' },

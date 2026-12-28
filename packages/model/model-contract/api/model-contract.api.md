@@ -99,6 +99,7 @@
 - `KIND_TRAITS` · `model-kind.d.ts`
 - `KindTraits` · `model-kind.d.ts`
 - `LIMIT_METRICS` · `profile.d.ts`
+- `LIVE_NOT_OPENED` · `live-call.d.ts`
 - `LIVE_REPRESENTATION` · `live-call.d.ts`
 - `LateProductsState` · `late-products.d.ts`
 - `LayerMark` · `cache-account.d.ts`
@@ -108,6 +109,7 @@
 - `LiveCommand` · `live-call.d.ts`
 - `LiveCommandOutcome` · `live-call.d.ts`
 - `LiveCommandReceipt` · `live-call.d.ts`
+- `LiveCounting` · `profile.d.ts`
 - `LiveEvent` · `live-call.d.ts`
 - `LiveFrame` · `live-call.d.ts`
 - `LiveHandshakeTarget` · `live-call.d.ts`
@@ -305,7 +307,6 @@
 - `dispatchSend` · `dispatch-facts.d.ts`
 - `encodeModelInvocationRef` · `reference.d.ts`
 - `encodeModelOutputV1` · `model-output-v1.d.ts`
-- `estimateLiveTokens` · `live-tokens.d.ts`
 - `faultIsTransient` · `result.d.ts`
 - `faultProblem` · `fault-shape.d.ts`
 - `formNamedChat` · `named-call.d.ts`
@@ -429,6 +430,7 @@
 - `LiveDevice` · `provider-protocol.d.ts`
 - `LiveFact` · `provider-protocol.d.ts`
 - `LiveInput` · `provider-protocol.d.ts`
+- `LiveMeasure` · `live-preparation.d.ts`
 - `LiveSession` · `provider-protocol.d.ts`
 - `MODEL_INPUT_LIMITS` · `input-tree.d.ts`
 - `MODEL_SEND` · `credential.d.ts`
@@ -495,12 +497,14 @@
 - `SentFact` · `provider-protocol.d.ts`
 - `TokenizationFailure` · `tokenizer.d.ts`
 - `TokenizationSegment` · `tokenizer.d.ts`
+- `TokenizerSource` · `text-count.d.ts`
 - `TransportDispatch` · `provider-protocol.d.ts`
 - `TransportFact` · `provider-protocol.d.ts`
 - `TransportTermination` · `provider-protocol.d.ts`
 - `WriteContext` · `provider-protocol.d.ts`
 - `compareRevisions` · `identity-values.d.ts`
 - `continuedMessages` · `replay-values.d.ts`
+- `countTexts` · `text-count.d.ts`
 - `decodeModelOperationRef` · `reference.d.ts`
 - `decodeReadId` · `identity-values.d.ts`
 - `encodeModelOperationRef` · `reference.d.ts`
@@ -584,6 +588,7 @@
 - `ScriptedTransportEnding` · `testing/transport.d.ts`
 - `ScriptedTransportScript` · `testing/transport.d.ts`
 - `ScriptedWriteAction` = `WriteAction` · `testing/writes.d.ts`
+- `createCharacterTokenizers` · `testing/tokenizers.d.ts`
 - `createHandshakeDouble` · `testing/live.d.ts`
 - `createLiveDouble` · `testing/live.d.ts`
 - `createScriptedConformanceSubject` · `testing/conformance-scripted.d.ts`
@@ -2048,12 +2053,11 @@ export { formNamedChat, formNamedDecision, formNamedGeneration, formNamedLive, n
 export { outputMisfit, outputSchemaDefect, outputValueOf, readOutputSchema, } from './output-schema.ts';
 export type * from './dispatch-facts.ts';
 export type * from './live-call.ts';
-export { LIVE_REPRESENTATION } from './live-call.ts';
-export { estimateLiveTokens } from './live-tokens.ts';
+export { LIVE_NOT_OPENED, LIVE_REPRESENTATION } from './live-call.ts';
 export type * from './generation-call.ts';
 export { GENERATION_REPRESENTATION, generationMediaOf, generationReference, judgeGenerationMedia, } from './generation-call.ts';
 export type { MaterializationReceipt, MaterializedMedium, RetryDecision, RetryPosition, RetryResolution, TransportFailure, } from './provider-protocol.ts';
-export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationMediaOutput, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationParameterNames, GenerationProfile, GenerationRule, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ProfileScope, ProfileSupplier, ReplayDeclaration, ContinuedEntryFacts, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
+export type { AnchorMiss, AssembledContent, AssembledModelInput, BudgetCheck, CalibrationReport, ContextLimits, ForeignThinking, LimitMetric, Measurement, MediaMeasurementFact, MeterRepresentation, ModalityRequirement, ModelNeed, ProfileListInput, ProfileResolveInput, ModelInputMeter, ModelLimit, ModelModality, ModelProfile, ModelProfileDefinition, LlmProfile, DecisionsProfile, LiveCounting, LiveLimits, LiveMediaVia, LiveProfile, GenerationMediaModality, GenerationMediaOutput, GenerationOutput, GenerationParameterDeclaration, GenerationParameterName, GenerationParameterNames, GenerationProfile, GenerationRule, GenerationValueRule, ProfileKind, ParameterAdoption, ProfileCommon, ProfileIdentity, ProfileReplay, ProfileResolution, ProfileScope, ProfileSupplier, ReplayDeclaration, ContinuedEntryFacts, RequestBudget, TokenLimit, UpstreamLimit, } from './profile.ts';
 export { GENERATION_TASKS, generationExample, generationGuideProblems, nearestGenerationExample, type GenerationExample, type GenerationGuide, type GenerationNote, type GenerationTask, type GenerationTaskName, type GenerationParameterNotes, } from './generation-guide.ts';
 export { generationPairs, generationRuleText, inlineTaken, generationTaken, judgeGeneration, type GenerationProblem, type GenerationProfileTerms, } from './generation-rules.ts';
 export { assembledContent, GENERATION_MEDIA, GENERATION_OUTPUTS, GENERATION_PARAMETERS, GENERATION_SOURCES, generationInputOf, isNativeFileType, LIMIT_METRICS, mediaLimitMetric, OVER_LIMIT_METRICS, chatNeedOf, isProfileOf, meetsNeed, reasoningEffortOf, supportedReasoningEfforts, } from './profile.ts';
@@ -2272,7 +2276,17 @@ export type LiveOffer = Readonly<{
     kind: 'unavailable';
 }>;
 export type LiveAnswerGiven = 'given' | 'unknown-handshake' | 'unavailable';
-export type LiveNotOpened = 'rejected' | 'unreachable' | 'unknown';
+export declare const LIVE_NOT_OPENED: readonly [
+    'content',
+    'credential',
+    'quota',
+    'throttled',
+    'model',
+    'upstream',
+    'unreachable',
+    'unknown'
+];
+export type LiveNotOpened = (typeof LIVE_NOT_OPENED)[number];
 export interface ModelLiveHandshake {
     offer(input: LiveHandshakeTarget): Promise<LiveOffer>;
     answer(input: LiveHandshakeTarget & Readonly<{
@@ -2301,15 +2315,18 @@ export interface ModelLivePreparation<P> {
         voice?: string;
         handshake?: string;
         asks?: readonly LiveAsk[];
+        shorterHistories?: readonly number[];
         source: Adoption;
     }>): Reply<LiveModelRequest>;
+    measure(input: Access<P> & Readonly<{
+        model: string;
+        texts: readonly string[];
+    }>): Reply<LiveMeasure>;
 }
-```
-
-## 声明文件 `live-tokens.d.ts`
-
-```ts
-export declare function estimateLiveTokens(text: string): number;
+export type LiveMeasure = Readonly<{
+    tokens: readonly number[];
+    perMessage: number;
+}>;
 ```
 
 ## 声明文件 `messages-witness.d.ts`
@@ -2595,6 +2612,7 @@ export type NamedLive = Readonly<{
     voice?: string | undefined;
     media?: unknown;
     asks?: unknown;
+    shorterHistories?: readonly number[] | undefined;
 }>;
 export type NamedGeneration = Readonly<{
     model: string;
@@ -2800,7 +2818,7 @@ import type { Access, Adoption, LlmModelRequest, LlmRequest, ModelCallId, ModelO
 import type { ModelKind } from './model-kind.ts';
 import type { DurableEvidence, Reply } from './result.ts';
 import type { CommitQuery, TransportFailure } from './provider-protocol.ts';
-import type { ModelCountingBasis } from './tokenizer.ts';
+import type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts';
 import type { DeclaredChange, FollowUp } from './cache-account.ts';
 import type { GenerationGuide } from './generation-guide.ts';
 export type ModelModality = Extract<Modality, 'text' | 'image' | 'voice'>;
@@ -2915,6 +2933,10 @@ export type LiveLimits = Readonly<{
     historyTokens: string;
     commandTokens: string;
 }>;
+export type LiveCounting = Readonly<{
+    tokenizer: TokenizerDefinition;
+    perMessage: string;
+}>;
 export type LiveMediaVia = 'link' | 'direct';
 export type LiveProfile = Readonly<{
     kind: 'live';
@@ -2929,6 +2951,7 @@ export type LiveProfile = Readonly<{
     ];
     maxSessionSeconds: string | null;
     limits: LiveLimits;
+    counting: LiveCounting;
     asks?: true;
 }>;
 export declare const GENERATION_PARAMETERS: readonly [
@@ -3660,6 +3683,9 @@ export type LiveFact = Readonly<{
     kind: 'opened';
     expiresAt: string | null;
 }> | Readonly<{
+    kind: 'refused';
+    fault: ModelFault;
+}> | Readonly<{
     kind: 'event';
     event: Extract<LiveEvent, {
         t: 'transcript' | 'answer' | 'delegation' | 'asleep';
@@ -4061,7 +4087,8 @@ export type { CallAccountReport, CommitQuery, CostLookupAnswer, DispatchPlan, Ex
 export type { CalibratedInputMeter, MeterCalibration, ModelChoices, ModelProfileMaintenance, ModelProfiles, ModelRequestPreparation, OutputWithheld, ProfileChange, ReplayBinding, ReplayDiagnostic, ReplayOmission, ReplayProjection, ReplayProjectionInput, ReplayTreatment, } from '../profile.ts';
 export type { ModelTextTokenizer, TokenizationFailure, TokenizationSegment } from '../tokenizer.ts';
 export type { ModelDecisionPreparation } from '../decision-preparation.ts';
-export type { ModelLivePreparation } from '../live-preparation.ts';
+export type { LiveMeasure, ModelLivePreparation } from '../live-preparation.ts';
+export { countTexts, type TokenizerSource } from '../text-count.ts';
 export type { GenerationRefusal, ModelGenerationPreparation } from '../generation-preparation.ts';
 export type { ModelBindingFailure, ModelDriveInput, ModelDriver, ModelDriverBinding, ModelDriverHost, ModelHostAuthority, } from '../driver.ts';
 export type { ModelContentAuthority, ModelProfileSnapshot, ModelProfileSource, } from '../profile-source.ts';
@@ -4711,6 +4738,7 @@ export type LiveRequest = Readonly<{
         handshake: string;
     }>;
     asks?: readonly LiveAsk[];
+    shorterHistories?: readonly number[];
 }>;
 export type LiveAsk = Readonly<{
     name: string;
@@ -5080,6 +5108,7 @@ export { ScriptedModelError } from './error.ts';
 export type { ScriptedModelErrorReason } from './error.ts';
 export { createScriptedConformanceSubject } from './conformance-scripted.ts';
 export { createHandshakeDouble, createLiveDouble } from './live.ts';
+export { createCharacterTokenizers } from './tokenizers.ts';
 export type { ScriptedPrincipal } from './conformance-scripted.ts';
 export { createScriptedResultPusher } from './pusher.ts';
 export type { AckRecord, PushFailure, PushRecord, ScriptedResultPusher, ScriptedResultPusherOptions, } from './pusher.ts';
@@ -5420,6 +5449,15 @@ export type ScriptedStreamReferences<P> = Readonly<{
 export declare function createScriptedStreamReferences<P>(): ScriptedStreamReferences<P>;
 ```
 
+## 声明文件 `testing/tokenizers.d.ts`
+
+```ts
+import type { TokenizerSource } from '../text-count.ts';
+export declare function createCharacterTokenizers(): TokenizerSource & Readonly<{
+    lent(): number;
+}>;
+```
+
 ## 声明文件 `testing/transport.d.ts`
 
 ```ts
@@ -5497,6 +5535,20 @@ export declare function performWrite<P, T>(core: Core<P>, { scope, action, call,
 export declare function conflictOf<P>(operation: ModelOperationId, record: CallRecord<P>): Outcome<never, ModelFailure>;
 export declare function sameParameters<P>(known: OperationEntry<P>, parameters: unknown): boolean;
 export declare function remember<P>(core: Core<P>, scope: string, operation: ModelOperationId, record: CallRecord<P>, parameters: unknown): void;
+```
+
+## 声明文件 `text-count.d.ts`
+
+```ts
+import { type Outcome } from '@omne-harness/operation-result';
+import type { ModelTextTokenizer, TokenizationFailure, TokenizerDefinition } from './tokenizer.ts';
+export interface TokenizerSource {
+    acquire(definition: TokenizerDefinition, signal: AbortSignal): Outcome<Readonly<{
+        tokenizer: ModelTextTokenizer;
+        release(): Promise<unknown>;
+    }>, TokenizationFailure>;
+}
+export declare function countTexts(source: TokenizerSource, definition: TokenizerDefinition, texts: readonly string[]): Promise<Outcome<readonly number[], TokenizationFailure>>;
 ```
 
 ## 声明文件 `tokenizer.d.ts`

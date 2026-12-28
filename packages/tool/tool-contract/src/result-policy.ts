@@ -192,6 +192,7 @@ const besideContent = {
   fileTouches,
   ephemeralGroup,
   brief,
+  resultView: literal('auto'),
 }
 
 function committedResultShape<B extends ContentBlock>(

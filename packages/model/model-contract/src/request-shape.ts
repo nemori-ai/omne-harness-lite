@@ -569,8 +569,26 @@ function liveAsks(
   return succeed(asks.ok.length === 0 ? {} : { asks: asks.ok })
 }
 
+// Each keeps fewer messages than the one before it, and the first fewer than the history itself.
+function liveShorterHistories(
+  input: Record<string, unknown>,
+  messages: number,
+  field: string,
+): Checked<Pick<LiveModelRequest, 'shorterHistories'>> {
+  if (!Object.hasOwn(input, 'shorterHistories')) return succeed({})
+  let longest = messages
+  const listed = sequence(input.shorterHistories, `${field}/shorterHistories`, (item, at) => {
+    if (typeof item !== 'number' || !Number.isSafeInteger(item)) return rejected(at, 'type')
+    if (item < 0 || item >= longest) return rejected(at, 'range')
+    longest = item
+    return succeed(item)
+  })
+  if ('failure' in listed) return listed
+  return succeed(listed.ok.length === 0 ? {} : { shorterHistories: listed.ok })
+}
+
 function liveRequest(value: unknown, field: string): Checked<LiveModelRequest> {
-  const record = closed(value, LIVE_KEYS, field, ['standby', 'asks'])
+  const record = closed(value, LIVE_KEYS, field, ['standby', 'asks', 'shorterHistories'])
   if ('failure' in record) return record
   const routing = requestRouting(record.ok, field)
   if ('failure' in routing) return routing
@@ -586,6 +604,8 @@ function liveRequest(value: unknown, field: string): Checked<LiveModelRequest> {
   if ('failure' in standby) return standby
   const asks = liveAsks(record.ok, field)
   if ('failure' in asks) return asks
+  const shorter = liveShorterHistories(record.ok, content.ok.history.length, field)
+  if ('failure' in shorter) return shorter
   return succeed({
     kind: 'live',
     ...routing.ok,
@@ -594,6 +614,7 @@ function liveRequest(value: unknown, field: string): Checked<LiveModelRequest> {
     ...standby.ok,
     media: media.ok,
     ...asks.ok,
+    ...shorter.ok,
     source: source.ok,
   })
 }

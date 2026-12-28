@@ -53,10 +53,9 @@ function fakeFace() {
         <p>没接通：连不上模型供应商。</p>
       ) : (
         <span data-cell="status" data-at={at}>
-          {standing === 'pending' ? '这一轮结束后接通' : '在听'}
+          {standing === 'pending' ? '接通中' : '在听'}
         </span>
       ),
-    Waits: () => (standing === 'pending' ? <button type="button">取消</button> : null),
     Sources: ({ at }: CallCellProps) =>
       standing === 'call' ? (
         <span data-cell="sources" data-at={at}>
@@ -65,7 +64,7 @@ function fakeFace() {
       ) : null,
     Mute: () => (standing === 'call' ? <button type="button">静音</button> : null),
     HangUp: () =>
-      standing === 'call' ? (
+      standing === 'call' || standing === 'pending' ? (
         <button type="button" onClick={() => set('none')}>
           挂断
         </button>
@@ -177,7 +176,7 @@ describe('the call bar', () => {
     ])
   })
 
-  it('pending: the bar stands with what the call waits on, without 专注, and a stage chosen before does not open', () => {
+  it('pending: the bar stands with hanging up, without 专注, and a stage chosen before does not open', () => {
     const { set } = placed({ standing: 'pending', store: STAGED() })
     const bar = screen.getByRole('region', { name: '通话' })
     const pending = [
@@ -187,7 +186,7 @@ describe('the call bar', () => {
     ]
     act(() => set('call'))
     expect([pending, stage()?.getAttribute('data-omne-part')]).toEqual([
-      [['取消'], null, false],
+      [['挂断'], null, false],
       'session.call-stage',
     ])
   })

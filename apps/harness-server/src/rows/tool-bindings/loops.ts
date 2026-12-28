@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
-import { OFFICIAL_LOOPS, officialLoop } from '@omne-harness/agent'
+import { OFFICIAL_LOOPS } from '@omne-harness/agent'
+import { LIVE_LOOP_NAME } from '@omne-harness/agent-contract'
 import {
   attachLoops,
   type BoundLoops,
@@ -10,7 +11,6 @@ import {
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   deriveSessionOperation,
-  loopSelection,
   loopSelectionText,
   type SessionId,
   type SessionManagement,
@@ -27,7 +27,7 @@ import {
   type LoopLayers,
 } from '../agent-loops/catalog.ts'
 import { loopFactsFor } from '../agent-adoptions/loop-facts.ts'
-import { loopStandingOf, loopTarget } from '../session-access/loops.ts'
+import { chosenLoop, loopStandingOf, loopTarget } from '../session-access/loops.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { verifySessionWork, type VerifiedSessionWork } from '../tool-runtime/session-work.ts'
@@ -47,6 +47,7 @@ const unavailable = (diagnostic: string): Failed => ({
   failure: { kind: 'unavailable', diagnostic },
 })
 const NOT_PERMITTED: Failed = { failure: { kind: 'not-permitted' } }
+const SELECTABLE = OFFICIAL_LOOPS.filter(({ name }) => name !== LIVE_LOOP_NAME)
 const UNREADABLE = 'the loop definitions are not readable now'
 
 const summaryOf = (held: Extract<HeldLoop, { kind: 'held' }>): LoopSummary => ({
@@ -71,7 +72,7 @@ export function createBoundLoops(parent: Parent, ports: LoopsPorts): BoundLoops 
         ? NOT_PERMITTED
         : unavailable(`the session answered ${work.failure.kind}`)
     const { adopted: adoption } = work.ok.definition
-    return { ok: { session, loop: loopSelectionText(loopSelection(work.ok)), adoption } }
+    return { ok: { session, loop: loopSelectionText(chosenLoop(work.ok)), adoption } }
   }
 
   async function committed(session: SessionId, name: string | null) {
@@ -114,14 +115,12 @@ export function createBoundLoops(parent: Parent, ports: LoopsPorts): BoundLoops 
       if (held === undefined || !('ok' in held)) return unavailable(UNREADABLE)
       const tenants = held.ok.flatMap(item => (item.kind === 'held' ? [summaryOf(item)] : []))
       return {
-        ok: [
-          ...OFFICIAL_LOOPS.map(official => summaryOf({ kind: 'held', ...official })),
-          ...tenants,
-        ],
+        ok: [...SELECTABLE.map(official => summaryOf({ kind: 'held', ...official })), ...tenants],
       }
     },
     async show(name) {
-      const official = officialLoop(name)
+      const official = SELECTABLE.find(loop => loop.name === name)
+      if (name === LIVE_LOOP_NAME) return { failure: { kind: 'refused', reason: 'unknown-name' } }
       const layers = official === undefined ? await ports.layers() : undefined
       const one =
         official !== undefined

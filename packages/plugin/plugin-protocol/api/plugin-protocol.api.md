@@ -67,6 +67,7 @@
 - `PortData` · `ports.d.ts`
 - `PortFactory` · `ports.d.ts`
 - `PortGuard` · `failure.d.ts`
+- `PortStanding` · `ports.d.ts`
 - `Reason` · `judge-member.d.ts`
 - `ReportedPoint` · `plugin-protocol.d.ts`
 - `ReportedPointContract` · `plugin-protocol.d.ts`
@@ -215,7 +216,7 @@ export { memberName, type Named } from './member-name.ts';
 export { BACK_IN_EFFECT, ITEM_WAITS, PLUGIN_WAITS, conflictSays, rivalIn } from './says.ts';
 export { wantedOf, type Offered, type Wanted } from './wanted.ts';
 export { callerBound, genericItem, itemFault, judgeMember, guestItem, reasonText, wayOf, type Arity, type Caller, type GuestItem, type Judgment, type PointRules, type Reason, type Target, type Way, } from './judge-member.ts';
-export { bindPorts, isBoundPorts, type Bound, type Port, type PortAnswer, type PortCallGuard, type PortData, type PortFactory, } from './ports.ts';
+export { bindPorts, isBoundPorts, type Bound, type Port, type PortAnswer, type PortCallGuard, type PortData, type PortFactory, type PortStanding, } from './ports.ts';
 export { FAILURES_KEPT, FAILURE_SAYS_LIMIT, failureOf, portMisfit, failureSays, recentFailures, reportingTo, wrapGuest, type Failure, type FailureMoment, type PortGuard, type Reporting, } from './failure.ts';
 ```
 
@@ -1703,9 +1704,11 @@ export type Bound = Readonly<{
     close(): void;
 }>;
 export declare const isBoundPorts: (value: unknown) => value is Bound['ports'];
+export type PortStanding = 'allowed' | 'not-allowed' | 'unreadable';
 export type PortCallGuard = Readonly<{
     guard(port: string, method: string): PortGuard | undefined;
     onMisfit(port: string, method: string, says: string): void;
+    standing?(port: string): Promise<PortStanding> | undefined;
 }>;
 export declare function bindPorts<Caller>(factories: Readonly<Record<string, () => PortFactory<Caller> | undefined>>, caller: Caller, callGuard?: PortCallGuard): Bound;
 ```

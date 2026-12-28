@@ -4,6 +4,7 @@ it('Cordis 入口给出界面模块与读法的小模块、跳到对话页的对
   const cordis = (await import('@omne-harness/session-ui/cordis')) as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
     'CONVERSATION_PAGE',
+    'RESULT_VIEW_BLOCK',
     'SESSION_AGENT_SIDE',
     'SESSION_BLOCK_RENDER',
     'SESSION_CALL_DETAIL',

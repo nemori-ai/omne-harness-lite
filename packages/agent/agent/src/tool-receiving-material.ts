@@ -178,6 +178,7 @@ function result(value: unknown): value is ToolResult<ContentBlock> {
   if (visit !== undefined && !directoryVisit(visit)) return false
   if (value.fileTouches !== undefined && !isToolFileTouches(value.fileTouches)) return false
   if (value.brief !== undefined && !isToolBrief(value.brief)) return false
+  if (value.resultView !== undefined && value.resultView !== 'auto') return false
   const group = value.ephemeralGroup
   if (group !== undefined && !validGroup(group)) return false
   const data = value.data,
