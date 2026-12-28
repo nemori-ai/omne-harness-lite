@@ -28,23 +28,15 @@ type OutputJudgment =
 
 type Accounted = DispatchRecord & Readonly<{ account: CallAccount }>
 
-type Settled =
-  | Readonly<{ kind: 'single'; record: Accounted }>
-  | Readonly<{ kind: 'none' }>
-  | Readonly<{ kind: 'ambiguous' }>
-
 const DECIMAL = /^(0|[1-9][0-9]*)$/u
 
 function hasAccount(record: DispatchRecord): record is Accounted {
   return record.account !== null
 }
 
-function settledOf(records: readonly DispatchRecord[]): Settled {
-  const accounted = askedDispatches(records).filter(hasAccount)
-  const [only, second] = accounted
-  if (only === undefined) return { kind: 'none' }
-  if (second !== undefined) return { kind: 'ambiguous' }
-  return { kind: 'single', record: only }
+/** A call is sent again only while nothing of a reply has come: what answered it is the last one. */
+function answeredBy(records: readonly DispatchRecord[]): Accounted | undefined {
+  return askedDispatches(records).filter(hasAccount).at(-1)
 }
 
 function usageOf(account: CallAccount, name: string): string | null {
@@ -80,10 +72,8 @@ function accountedOf(
 ): Readonly<{ kind: 'record'; record: Accounted }> | AnchorMissVerdict {
   if (lookup === undefined || lookup.kind === 'absent') return miss('call-unreadable')
   if (lookup.kind === 'unavailable') return miss('facts-unavailable')
-  const settled = settledOf(lookup.records)
-  if (settled.kind === 'ambiguous') return miss('ambiguous-dispatch')
-  if (settled.kind === 'none') return miss('usage-unknown')
-  return { kind: 'record', record: settled.record }
+  const record = answeredBy(lookup.records)
+  return record === undefined ? miss('usage-unknown') : { kind: 'record', record }
 }
 
 function inputTotalOf(account: CallAccount): string | null {
@@ -128,10 +118,8 @@ function withheld(reason: OutputWithheld): OutputJudgment {
 function judgeOutput(lookup: CallFactsLookup | undefined, supplier: Adoption): OutputJudgment {
   if (lookup === undefined || lookup.kind === 'absent') return withheld('source-unreadable')
   if (lookup.kind === 'unavailable') return withheld('source-unavailable')
-  const settled = settledOf(lookup.records)
-  if (settled.kind === 'ambiguous') return withheld('ambiguous-dispatch')
-  if (settled.kind === 'none') return withheld('output-unknown')
-  const { record } = settled
+  const record = answeredBy(lookup.records)
+  if (record === undefined) return withheld('output-unknown')
   if (!namesSupplier(record, supplier)) return withheld('supplier-changed')
   const output = usageOf(record.account, 'output')
   if (output === null) return withheld('output-unknown')

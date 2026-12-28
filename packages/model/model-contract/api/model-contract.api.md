@@ -3197,8 +3197,8 @@ export type BudgetCheck = Readonly<{
         upstream: UpstreamLimit;
     }>;
 }>;
-export type AnchorMiss = 'not-declared' | 'call-unreadable' | 'facts-unavailable' | 'messages-unrecorded' | 'ambiguous-dispatch' | 'supplier-changed' | 'representation-changed' | 'not-a-prefix' | 'usage-unknown' | 'units-missing' | 'continuation-shrank';
-export type OutputWithheld = 'source-missing' | 'source-unreadable' | 'source-unavailable' | 'ambiguous-dispatch' | 'output-unknown' | 'reasoning-exceeds-output' | 'supplier-changed';
+export type AnchorMiss = 'not-declared' | 'call-unreadable' | 'facts-unavailable' | 'messages-unrecorded' | 'supplier-changed' | 'representation-changed' | 'not-a-prefix' | 'usage-unknown' | 'units-missing' | 'continuation-shrank';
+export type OutputWithheld = 'source-missing' | 'source-unreadable' | 'source-unavailable' | 'output-unknown' | 'reasoning-exceeds-output' | 'supplier-changed';
 export type MeterCalibration = Readonly<{
     anchor: Readonly<{
         covered: readonly MessageId[];

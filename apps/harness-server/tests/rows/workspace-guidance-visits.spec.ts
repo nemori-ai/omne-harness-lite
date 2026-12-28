@@ -73,7 +73,7 @@ it.each(['read', 'write'] as const)(
       ])
       const reminder = after.said.findIndex(each => each.text.includes('REACH_INSIDE_723'))
       for (const reply of replies) {
-        expect(reply.text).toMatch(/^done /u)
+        expect(reply.text).toMatch(/^done\s/u)
         expect(after.said.indexOf(reply)).toBeLessThan(reminder)
       }
       expect(after.transcript).not.toContain('REACH_OUTSIDE_723')
