@@ -137,12 +137,12 @@ function LandingRow({
   useArrival(row, { still })
   const said = landingSaid(landing, now.name)
   const id = landing.landing
-  const pointed = usePointAt(
+  const pointed = usePointAt([
     pointedLanding(
       { workspace: now.at.workspace, landing: id },
       { name: said.name, within: now.name },
     ),
-  )
+  ])
   const isAt = rows.find(each => each.landing === said.isAt)
   return (
     <li

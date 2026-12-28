@@ -14,6 +14,7 @@ import {
 } from '@omne-harness/workspace-local'
 import type { Attachable, MentionPorts } from '@omne-harness/workspace-mention-source'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
+import { runTimeOf } from '../../entry/time.ts'
 import { sessionFileReadingKey, type ReadingNow } from '../authorization/file-reading.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { nameOfDirectory } from '../session-access/workspace-targets.ts'
@@ -69,6 +70,7 @@ async function mayRead(ctx: Context, { principal, tenant }: Access<unknown>): Pr
 
 export function mentionPorts(ctx: Context): MentionPorts<unknown> {
   const contents = () => ctx.get(workspaceContentsKey, false)
+  const time = runTimeOf(ctx)
   const withinMs = settingReader(
     () => ctx.get(tenantIndependentSettingsKey, false),
     workspaceMentionSearchSettings,
@@ -84,6 +86,7 @@ export function mentionPorts(ctx: Context): MentionPorts<unknown> {
     canAttach: (access, one) => canAttach(ctx, access, one),
     addressOf: (access, root) => addressOf(ctx, access, root),
     mayRead: access => mayRead(ctx, access),
+    now: () => time.now(),
     withinMs: ({ tenant }) => withinMs(tenant),
   }
 }

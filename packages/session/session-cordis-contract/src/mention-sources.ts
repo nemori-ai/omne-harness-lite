@@ -5,6 +5,7 @@ import type {
   CheckMention,
   Mention,
   MentionCheck,
+  MentionedFile,
   MentionChecks,
   MentionPlace,
   MentionsAsked,
@@ -67,6 +68,7 @@ export type FoundMention =
       isUnsure?: boolean
       lines?: number
       noted?: string
+      file?: MentionedFile
     }>
   | Readonly<{ kind: 'gone'; movedTo?: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
@@ -205,9 +207,11 @@ const isSource = (item: unknown): item is MentionSource => {
 
 const LINE_BREAKS = /[\s\p{Cc}\p{Zl}\p{Zp}]*[\p{Cc}\p{Zl}\p{Zp}][\s\p{Cc}\p{Zl}\p{Zp}]*/gu
 
+type Known = Readonly<{ source: MentionSource; isOfDeployment: boolean }>
+
 async function asked(
   given: MentionGiven,
-  source: MentionSource,
+  { source, isOfDeployment }: Known,
   mention: Mention,
 ): Promise<MentionCheck> {
   const found = await source.check(given, mention)
@@ -216,7 +220,12 @@ async function asked(
       const says = String(await source.write(given, mention, found)).replace(LINE_BREAKS, ' ')
       return says.length > MENTION_SAYS_MOST
         ? { kind: 'unavailable', diagnostic: `${mention.source} wrote more than a line may hold` }
-        : { kind: 'here', version: found.version, says }
+        : {
+            kind: 'here',
+            version: found.version,
+            says,
+            ...(isOfDeployment && found.file !== undefined && { file: found.file }),
+          }
     }
     case 'gone':
     case 'unavailable':
@@ -268,7 +277,7 @@ export class SessionMentionSourcesService
       const now = await given
       return 'unavailable' in now
         ? { kind: 'unavailable', diagnostic: now.unavailable }
-        : asked(now, read.source, mention).catch((error: unknown) => ({
+        : asked(now, read, mention).catch((error: unknown) => ({
             kind: 'unavailable',
             diagnostic: error instanceof Error ? error.message : 'threw',
           }))
@@ -354,10 +363,7 @@ export class SessionMentionSourcesService
     return [...held].map(([name, source]) => ({ name, source }))
   }
 
-  private source(
-    tenant: TenantId,
-    name: string,
-  ): Readonly<{ source: MentionSource }> | MentionCheck {
+  private source(tenant: TenantId, name: string): Known | MentionCheck {
     const listing = list<unknown>(
       this.tree.registry(),
       SESSION_MENTION_SOURCES_POINT,
@@ -367,8 +373,10 @@ export class SessionMentionSourcesService
     if (listing.kind !== 'read') return { kind: 'unavailable', diagnostic: listing.detail }
     if (listing.conflicts.length > 0)
       return { kind: 'unavailable', diagnostic: `two sources are named ${name}` }
-    const source = listing.items[0]?.entry.item
-    return isSource(source) ? { source } : { kind: 'no-source' }
+    const entry = listing.items[0]?.entry
+    return entry !== undefined && isSource(entry.item)
+      ? { source: entry.item, isOfDeployment: entry.scope.length === 0 }
+      : { kind: 'no-source' }
   }
 }
 export const sessionMentionSourcesKey = SessionMentionSourcesService.provide

@@ -1,11 +1,18 @@
 import fc from 'fast-check'
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { evidence, ordinaryInput } from '@omne-harness/session-contract/testing'
+import { reduce, type CommittedBatch } from '../src/index.ts'
+import { encodeEntry } from '../src/entries.ts'
 import {
+  shownFilesAfter,
   TOUCHED_FILES,
   touchedFilesAfter,
   type FileTouch,
   type TouchedFile,
 } from '../src/touched-files.ts'
+import { initializationScenario } from './initialization-scenario.ts'
+
+const ORIGIN = { owner: 'session', via: 'intake', source: evidence('o') }
 
 const place = { workspace: 'wsp_1', instance: 'wsi_1' }
 const stamp = (modifiedMs: number) => ({ sizeBytes: 1, modifiedMs })
@@ -159,4 +166,65 @@ it('forgets the ones touched first past the most it keeps, and does not take the
   const kept = after(many, [seen(0, 'old', 'v')])
   expect(kept).toHaveLength(TOUCHED_FILES)
   expect(kept[0]?.path).toBe('2')
+})
+
+describe('a file of which a person showed a part', () => {
+  const shown = (atMs: number, path: string, version: string | null) => ({
+    ...place,
+    path,
+    atMs,
+    version,
+  })
+
+  it('counts as read then, at the version it had, where it was not read before', () => {
+    const files = after([seen(1, 'a', 'v1')])
+    expect(shownFilesAfter(files, [shown(5, 'b', 'v3')])).toEqual([
+      known(1, 'a', 'v1'),
+      { ...known(5, 'b', 'v3'), stamp: null },
+    ])
+  })
+
+  it('stays what was read of it before: what others changed since then is still to be told', () => {
+    const files = after([seen(1, 'a', 'v1')])
+    expect(shownFilesAfter(files, [shown(5, 'a', 'v2')])).toEqual(files)
+  })
+
+  it('counts as nothing where its version is not known, or it was taken away since', () => {
+    expect(shownFilesAfter([], [shown(5, 'a', null)])).toEqual([])
+    const files = after([gone(6, 'a')])
+    expect(shownFilesAfter(files, [shown(5, 'a', 'v1')])).toEqual(files)
+    expect(shownFilesAfter(files, [shown(7, 'a', 'v1')])).toMatchObject([
+      { path: 'a', kind: 'seen', version: 'v1' },
+    ])
+  })
+
+  it('is kept with the message that showed it; words that showed none leave what is known as it was', () => {
+    const before = initializationScenario().preview()
+    const said = (mentions: readonly object[] | undefined) => {
+      const revision = String(BigInt(before.revision) + 1n) as CommittedBatch['revision']
+      const { message } = ordinaryInput('look')
+      const entry = encodeEntry(
+        {
+          kind: 'message.user',
+          message,
+          source: evidence('login'),
+          admission: null,
+          consumption: null,
+          participation: null,
+          ...(mentions !== undefined && { mentions }),
+        } as never,
+        ORIGIN,
+      )
+      const row = { ...entry, id: `${revision}/0`, revision, schema: before.interpreter }
+      const found = reduce(before, { revision, entries: [row] } as never)
+      if (found.kind !== 'reduced') throw new Error(found.diagnostic)
+      return found.snapshot.touchedFiles
+    }
+    const { version, ...shownFile } = shown(5, 'a', 'v1')
+    expect(said([{ version, shownFile }, { version: 'v2' }])).toMatchObject([
+      { path: 'a', kind: 'seen', version: 'v1' },
+    ])
+    expect(said([{ version: 'v2' }])).toBe(before.touchedFiles)
+    expect(said(undefined)).toBe(before.touchedFiles)
+  })
 })
