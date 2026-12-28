@@ -35,6 +35,8 @@ const OF_A_SESSION: Readonly<Record<string, number>> = {
 /** What grows until a bound of its own that this many sessions do not reach: a count of sessions, of calls or of bytes. */
 const UNTIL_A_BOUND: Readonly<Record<string, number>> = {
   'apps/harness-server/rows/authorization/pass-memory passMemory Map': 6,
+  'apps/harness-server/rows/workspace-copies/session-side createEnds Map': 1,
+  'apps/harness-server/rows/workspace-copies/session-side createSessionSide Map': 1,
   'packages/agent/agent-cordis-contract/entry-tables entryTables Set': 1,
   'packages/context/agent-context/registrations createRegistrations Map': 1,
   'packages/context/request-context-contract/model-input nextVisibility Map': 12,
@@ -55,6 +57,9 @@ const UNTIL_A_BOUND: Readonly<Record<string, number>> = {
   'packages/session/session-adapters/cordis/history-source new Map': 11,
   'packages/session/session-adapters/cordis/layers-holder createLayersHolder Map': 1,
   'packages/session/session-adapters/cordis/request-contents new Map': 1,
+  'packages/session/session-adapters/others-changed keptOfLast Map': 1,
+  'packages/session/session-adapters/others-changed remember Map': 1,
+  'packages/session/session-storage-sql/execution-read keep Map': 1,
   'packages/storage/sqlite-provider/readings new Map': 250,
   'packages/storage/sqlite-provider/readings noTallies Map': 54,
   'packages/tool/tool-host-local/instance-directory createLocalToolInstanceDirectory Map': 4,
