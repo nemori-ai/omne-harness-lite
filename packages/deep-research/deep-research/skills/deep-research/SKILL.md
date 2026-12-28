@@ -66,7 +66,7 @@ If the user changes direction while it runs, stop it, keep the parts in the fold
 
 ## 7. The report
 
-A report is a Markdown file. It opens with the conclusion in a few sentences, then the body, then "Open questions" when something is disputed, not found, or not confirmed, then "Sources", with for each source its title, who published it, its date, and its link.
+A report is a Markdown file. It opens with the conclusion in a few sentences that answer the question and name the main figures, then the body, then "Open questions" when something is disputed, not found, or not confirmed, then "Sources", with for each source its title, who published it, its date, and its link. Scope, definitions, and method take a few sentences where they are needed, not a section of their own, unless the user asked for them. A reader should get through it: tell what matters in prose, put long rows of values into one table, and say nothing twice.
 
 Unless the user asked for another form, also build one page that can be read and sent on without a network:
 
