@@ -547,6 +547,11 @@ export class Domains {
     return entry.writeSet.open || owned || this.exclusive(domain) ? entry.client : null
   }
 
+  /** The writer that is there and may be asked, for a read that finds no slot for a reader. */
+  readyWriter(domain: string): WriterClient | null {
+    return this.peekReady(domain)?.client ?? null
+  }
+
   exclusive(domain: string): boolean {
     return this.config.exclusiveOwnerDomains === true && isOwnerDomain(domain)
   }

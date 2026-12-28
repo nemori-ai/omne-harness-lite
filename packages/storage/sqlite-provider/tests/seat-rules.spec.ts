@@ -303,11 +303,11 @@ async function fixed(
 const marks = (made: Domains): [string, number][] =>
   made.writerCounts().map(({ domain, marked }) => [domain, marked])
 
-/** RateBound for one domain: taken back n times in t, all but the round spent ahead are a least stay apart only if (n - SLOTS)·Q <= t·(1 + SLOTS) + Q: those that stayed it, and those the pace gave back. */
+/** RateBound for one domain, taken back n times in t: a round spent ahead, what the pace gave back, one that stayed in each least stay, and the two before it keeps coming back, which start over only after it was gone for one. */
 function bounces(made: Domains, label: string, elapsed: number): string[] {
   return made
     .writerCounts()
-    .filter(({ marked }) => (marked - SLOTS) * Q > elapsed * (1 + SLOTS) + Q)
+    .filter(({ marked }) => (marked - SLOTS - 2) * Q > elapsed * (2 + SLOTS))
     .map(
       ({ domain, marked }) =>
         `${label}: rate ${domain} taken ${String(marked)} in ${String(elapsed)}`,
@@ -387,22 +387,23 @@ describe('the seats of Domains under SlotSeats', () => {
     await made.closeAll()
   }, 60_000)
 
-  it('takes idle seats that came back at once for one round of the slots, the one used least lately first; then a waiter waits for the pace of one round in a least stay', async () => {
+  it('takes idle seats that keep coming back at once for one round of the slots, the one used least lately first; then a waiter waits for the pace of one round in a least stay', async () => {
     await registered()
     const made = await table()
     const [a, b, c] = names as [string, string, string]
     const ready = async (domain: string) =>
       expect((await made.ensure(domain, null)).kind).toBe('ready')
-    for (const domain of [a, b, c, a, b]) await ready(domain)
+    // Going over them all twice, as a restart does, makes nobody wait and spends nothing.
+    for (const domain of [a, b, c, a, b, c, a, b]) await ready(domain)
     expect(made.seatState().seated.toSorted()).toEqual([a, b].toSorted())
-    expect(marks(made).map(([, marked]) => marked)).toEqual([1, 1, 1])
-    // Both seats came back: each of these takes one of them, unasked to wait.
+    expect(marks(made).map(([, marked]) => marked)).toEqual([2, 2, 2])
+    // Both seats came back twice: each of these takes one of them, unasked to wait.
     advance(1)
     made.hold(a)()
     await ready(c)
-    expect(marks(made)).toContainEqual([b, 2])
+    expect(marks(made)).toContainEqual([b, 3])
     await ready(b)
-    expect(marks(made)).toContainEqual([a, 2])
+    expect(marks(made)).toContainEqual([a, 3])
     const asked = made.ensure(a, null)
     advance(Q / SLOTS - 1)
     await chance()

@@ -1,4 +1,4 @@
-/** How many idle seats that came back may still be taken before their least stay: a round of the slots at most, there at the start, and a round comes back in each least stay. */
+/** How many idle seats that keep coming back may still be taken before their least stay: a round of the slots at most, there at the start, and a round comes back in each least stay. */
 export class Credit {
   private readonly minStayMs: number
   private readonly most: () => number

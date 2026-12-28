@@ -30,8 +30,9 @@ fi
 : > "$out/summary.txt"
 failed=0
 for cfg in "${cfgs[@]}"; do
+  # -fp 1: with the default polynomial TLC 1.7.4 divides by zero in the statistics after a clean `design`.
   start=$(date +%s)
-  java -XX:+UseParallelGC -Xmx4g -cp "$jar" tlc2.TLC -workers "$workers" -deadlock \
+  java -XX:+UseParallelGC -Xmx4g -cp "$jar" tlc2.TLC -workers "$workers" -fp 1 -deadlock \
     -metadir "$out/meta-$cfg" -config "$cfg.cfg" SlotSeats.tla > "$out/$cfg.log" 2>&1
   rc=$?
   end=$(date +%s)

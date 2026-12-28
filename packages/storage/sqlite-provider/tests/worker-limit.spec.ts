@@ -121,6 +121,36 @@ describe('the Worker slots of a provider, changed while it runs', () => {
     expect(liveWorkers()).toBeLessThanOrEqual(3)
   })
 
+  it('reads through the writer of a domain when no slot is left for a reader, and takes no reader from another domain', async () => {
+    const provider = await limited({ ...roomy, maxWorkers: 4 })
+    const named = await Promise.all([register(provider, 0), register(provider, 1)])
+    for (let round = 0; round < 3; round += 1)
+      for (const domain of [undefined, ...named])
+        expect(summary(await provider.storage.read(readRequest('page', {}, domain)))).toBe('read')
+    const started = provider.control.readings().readers.map(({ opened }) => opened)
+    expect(started).toEqual([1])
+    expect(liveWorkers()).toBe(4)
+    // It still tells that a reader found no slot, so that the limit may rise.
+    expect(provider.workers.state()).toEqual({ limit: 4, used: 4, waiting: 1 })
+  })
+
+  it('lets a read wait for the reader its domain has rather than take the reader of another domain for a second', async () => {
+    const two = { ...roomy, maxReadWorkersPerDomain: 2, writerIdleMs: 1000 }
+    const provider = await limited({ ...two, maxWorkers: 3 })
+    const other = await register(provider, 0)
+    advance(1000)
+    await until(() => liveWorkers() === 0)
+    expect(summary(await provider.storage.read(readRequest('page', {}, other)))).toBe('read')
+    const first = await held(provider)
+    const second = provider.storage.read(readRequest('page'))
+    await stillPending(second)
+    expect(liveWorkers()).toBe(2)
+    first.gate.open()
+    expect([summary(await first.result), summary(await second)]).toEqual(['read', 'read'])
+    const started = provider.control.readings().readers.map(({ opened }) => opened)
+    expect(started).toEqual([1, 1])
+  })
+
   it('keeps the Workers whose work is under way when the limit falls below them, keeps readers out of the slots kept for writers, and starts a waiting reader once the limit rises', async () => {
     const provider = await limited(roomy)
     const named = await Promise.all([register(provider, 0), register(provider, 1)])
@@ -246,14 +276,14 @@ describe('a domain waiting for the seat of another', () => {
     provider.storage.registerCombination(registration(built, { transactionDomain: owner(name) }))
   const marked = (provider: Provider): number =>
     provider.control.readings().writers?.reduce((sum, item) => sum + item.marked, 0) ?? 0
-  /** Two seats, both held by a domain that came back within the least stay of being taken back; three is out. */
+  /** Two seats, both held by a domain that came back twice in a row within the least stay of being taken back; three is out. */
   async function cameBack(provider: Provider): Promise<void> {
-    for (const name of ['one', 'two', 'three', 'one', 'two'])
+    for (const name of ['one', 'two', 'three', 'one', 'two', 'three', 'one', 'two'])
       expect((await registerOwner(provider, name)).kind).toBe('registered')
-    expect(marked(provider)).toBe(3)
+    expect(marked(provider)).toBe(6)
   }
 
-  /** Takes a round of seats that came back ahead of their least stay: the seats are full again, and three is out. */
+  /** Takes a round of seats that keep coming back ahead of their least stay: the seats are full again, and three is out. */
   async function spendRound(provider: Provider): Promise<void> {
     for (const name of ['three', 'one', 'two'])
       expect((await registerOwner(provider, name)).kind).toBe('registered')
@@ -268,7 +298,7 @@ describe('a domain waiting for the seat of another', () => {
     expect(liveWorkers()).toBeLessThanOrEqual(3)
   })
 
-  it('waits once a round of seats that came back was taken ahead of their least stay, and gets a seat when one has stayed it', async () => {
+  it('waits once a round of seats that keep coming back was taken ahead of their least stay, and gets a seat when one has stayed it', async () => {
     const provider = await limited({ ...roomy, maxWorkers: 3, writerMinStayMs: 600 })
     await cameBack(provider)
     await spendRound(provider)
@@ -302,10 +332,10 @@ describe('a domain waiting for the seat of another', () => {
     const staying = { ...roomy, maxWorkers: 3, writerMinStayMs: 600_000 }
     const provider = await limited(staying)
     const read = await held(provider)
-    // After the first two takings the seat always came back: the next three spend the round.
-    for (const name of ['one', 'two', 'one', 'two', 'one', 'two'])
+    // Once each came back twice, the seat is kept: the next three takings spend the round.
+    for (const name of ['one', 'two', 'one', 'two', 'one', 'two', 'one', 'two'])
       expect((await registerOwner(provider, name)).kind).toBe('registered')
-    expect([liveWorkers(), marked(provider)]).toEqual([3, 5])
+    expect([liveWorkers(), marked(provider)]).toEqual([3, 7])
     const waiting = registerOwner(provider, 'one')
     await stillPending(waiting)
     read.gate.open()
