@@ -14,6 +14,7 @@ import {
   mappedDefinitionFor,
   type DefinitionReading,
 } from '../agent-adoptions/definition-mappings.ts'
+import { madeForPlacing } from '../../unit-handing.ts'
 import type { DefaultModels } from '../dispatch/holder.ts'
 import { checkedPlace } from '../session-access/place.ts'
 import { sessionModesInstallationKey } from '../session-ad03/modes.ts'
@@ -110,11 +111,13 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
       const request = { principal: system, tenant, session, operation, creation }
       const { initialization } = contextInitialization(request)
       const { loopGraph } = input.creation
-      return service.management.create({
-        ...request,
-        creation: { ...creation, initialization },
-        ...(loopGraph === undefined ? {} : { loopGraph }),
-      })
+      return madeForPlacing(ctx, request, () =>
+        service.management.create({
+          ...request,
+          creation: { ...creation, initialization },
+          ...(loopGraph === undefined ? {} : { loopGraph }),
+        }),
+      )
     },
     async fate({ tenant, session, input }) {
       const service = intake()

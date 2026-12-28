@@ -171,9 +171,11 @@ export function createCreating(
       )
       if (answer === 'unknown') return { kind: 'unknown' }
       if ('ok' in answer || madeBefore(answer.failure)) return { kind: 'created' }
-      return UNSETTLED.has(answer.failure.kind)
-        ? { kind: 'unknown' }
-        : { kind: 'failed', detail: detailOf(answer.failure) }
+      if (!UNSETTLED.has(answer.failure.kind))
+        return { kind: 'failed', detail: detailOf(answer.failure) }
+      // Made before and driven by another process by now: only its holder can say that it is there.
+      const work = await workOf(calls, legal, creation.session)
+      return { kind: work.kind === 'read' && work.value !== null ? 'created' : 'unknown' }
     },
   }
 }

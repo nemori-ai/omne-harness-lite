@@ -27,6 +27,7 @@ import type { LifecycleHandle } from '../../types.ts'
 import { processInstance } from '../telemetry/instance.ts'
 import { UNIT_OPEN_RUN_KEY, UNIT_PAUSE_KEY } from '../../unit-gate.ts'
 import { answerCascadeControls, cascadeRelayOver } from './cascade-relay.ts'
+import { unitHanding } from '../../unit-handing.ts'
 import { openRunReaderOf, pausedRunEndOf } from './paused-run.ts'
 import { SessionWorkPortProvider } from './work-port-provider.ts'
 
@@ -102,6 +103,10 @@ export const sessionProviderRealRow = defineRow({
       measure: telemetry.measure,
       diagnose: telemetry.diagnose,
       relay: cascadeRelayOver(answerCascadeControls(scope)),
+      goesElsewhere: ({ tenant, session }) => {
+        const text = tenantCodec.encode(tenant)
+        return text.ok && unitHanding.going({ tenant: text.value, session })
+      },
     })
     await scope.plugin(collector(sink))
     await scope.plugin(tenantSource(deployedTenants(directory, scanner)))

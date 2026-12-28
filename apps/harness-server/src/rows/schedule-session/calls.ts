@@ -17,6 +17,7 @@ import {
   scheduleAimsKey,
   scheduleQueriesKey,
 } from '@omne-harness/schedule-cordis-contract/cordis'
+import { madeForPlacing } from '../../unit-handing.ts'
 import type {
   Created,
   CreationOfJob,
@@ -273,11 +274,14 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
           creation,
         }
         const { initialization } = contextInitialization(request)
-        const answer = await service.management.create({
-          ...request,
-          creation: { ...creation, initialization },
-        })
-        return 'ok' in answer ? { kind: 'created' } : refusedBy(answer.failure)
+        const answer = await madeForPlacing(ctx, request, () =>
+          service.management.create({ ...request, creation: { ...creation, initialization } }),
+        )
+        if ('ok' in answer) return { kind: 'created' }
+        const refused = refusedBy(answer.failure)
+        // Made before and driven by another process by now: only its holder can say that it is there.
+        const made = refused.kind === 'unknown' && (await standing(input.tenant, input.session))
+        return made !== false && made.kind === 'work' ? { kind: 'created' } : refused
       },
       async standing({ tenant, session }) {
         const at = await standing(tenant, session)

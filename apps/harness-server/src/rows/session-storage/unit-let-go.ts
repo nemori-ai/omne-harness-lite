@@ -8,6 +8,7 @@ import { localityKey, type Locality } from '../../locality/index.ts'
 import { announceToParent } from '../../parent-channel.ts'
 import { unitNamed } from '../../route-request.ts'
 import { unitActivity, unitKeyOf } from '../../unit-activity.ts'
+import { unitHanding } from '../../unit-handing.ts'
 import { UNIT_WATCHING_KEY, unitWatchingOf, type UnitWatching } from '../../unit-gate.ts'
 import { sessionUnsettled } from './directory-reconcile.ts'
 import type { OwnerDomains } from './owner-domains.ts'
@@ -65,7 +66,8 @@ export function bindUnitLetGo(
     },
     may: async domain => {
       const named = sessionOfDomain(domain)
-      if (named === undefined || !(await ended(storage, domain, named))) return false
+      if (named === undefined) return false
+      if (!unitHanding.going(named) && !(await ended(storage, domain, named))) return false
       const locality = ctx.get(localityKey, false) as Locality | undefined
       locality?.dropUnit({ kind: 'session', tenant: named.tenant, session: named.session })
       return true
