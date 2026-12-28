@@ -829,12 +829,9 @@ function Conversation({
   const openSession = useCallback((session: string) => driver.openSession(session), [driver])
   const shownInputs = runActive ? inputs.filter(input => !waitsInLine(input)) : inputs
   const follow = useFollowBottom(sentLast(inputs), committed, live, shownInputs, waiting, holding)
-  const { scroller, onScroll: followScroll, onClickCapture } = follow
-  const { further, unread, loadOlder, loadPage } = useFurtherBack(
-    older,
-    loaded ? epoch : null,
-    driver,
-  )
+  const { scroller, onScroll: followScroll, onClickCapture, leaveEnd } = follow
+  const session = loaded ? epoch : null
+  const { back, loadPage } = useFurtherBack(older, session, driver, leaveEnd)
   const checkAbove = useOlderAbove(scroller, committed[0]?.key ?? null, loadPage)
   const seeking = useSeeking(epoch) && loaded
   const onScroll = useCallback(() => {
@@ -859,14 +856,13 @@ function Conversation({
     },
     [content.entries, committed],
   )
-  const back = { further, unread, load: loadOlder, leaveEnd: follow.leaveEnd }
   const rowSaying = useCallback((message: string) => rowOfMessage(committed, message), [committed])
   const found = useShownEntry(epoch, scroller, entries, loaded, startOf, back, rowSaying)
   const shown = useShownOnce(loaded)
   const notice = noticeOf(waiting, content.entries, driver, shown, retried, queue, failure)
   const earlier = useContext(EarlierSessionContext)
   const rows: ReactNode[] = []
-  if (earlier !== null && loaded && !further)
+  if (earlier !== null && loaded && !back.further)
     rows.push(<HandedFrom key="handed-from" from={earlier} open={openSession} />)
   for (const item of committed) {
     const key = rowKey(item)

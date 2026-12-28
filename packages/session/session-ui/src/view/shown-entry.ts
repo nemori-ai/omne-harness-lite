@@ -102,15 +102,16 @@ export function useFurtherBack(
   older: Older | undefined,
   session: string | null,
   driver: SessionDriver,
+  leaveEnd: () => void,
 ) {
   const further = older !== undefined && !older.exhausted
   const ready = further && older.reading === null && session !== null
-  const loadOlder = useMemo(
+  const load = useMemo(
     () => (ready ? (toward: Toward) => driver.loadOlder(session, toward) : null),
     [ready, driver, session],
   )
-  const loadPage = useMemo(() => (loadOlder === null ? null : () => loadOlder(null)), [loadOlder])
-  return { further, loadOlder, loadPage, unread: ready && older.failure !== null }
+  const loadPage = useMemo(() => (load === null ? null : () => load(null)), [load])
+  return { back: { further, load, unread: ready && older.failure !== null, leaveEnd }, loadPage }
 }
 
 // Shows what was asked for once its row is on the page (reading further back toward it while there is

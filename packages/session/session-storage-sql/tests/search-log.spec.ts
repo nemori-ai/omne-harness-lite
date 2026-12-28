@@ -55,6 +55,7 @@ const QUERY_LIMITS = {
   maxScopeSessions: 64,
 }
 function specOf(content: JudgeSpec['content'], kinds: JudgeSpec['kinds'] = []): JudgeSpec {
+  if (content.kind === 'closest') throw new Error('these ask for a listing')
   const query = { scope: { kind: 'tenant' }, archived: 'all', workspace: null } as const
   const compiled = compileQuery(
     { ...query, from: null, to: null, kinds, parts: [], modelReadable: 'any', content },
