@@ -26,10 +26,16 @@ it('names what a method takes in one line: what may be left out is marked, and a
     }),
     method('providers', { kind: 'object', fields: {} }),
     method('chat', { kind: 'json' }),
+    method('take', 'whatever the domain says'),
   ]
   expect(lentPortLines('server', [port({ methods })]).slice(3)).toEqual([
     '  models.inspect({ model, kind? })',
     '  models.providers({})',
     '  models.chat(input)',
+    '  models.take(input)',
   ])
+})
+
+it('says nothing of ports where none is lent', () => {
+  expect(lentPortLines('client', [])).toEqual([])
 })

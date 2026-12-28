@@ -48,3 +48,18 @@ it('where no exemplar has room, their heading is not left behind on its own', ()
   expect(shown).toEqual(expect.arrayContaining(portsOf(19)))
   expect(shown).not.toContain(EXEMPLARS)
 })
+
+it('a line too long is passed over for the shorter ones after it, and the fields stop at the first with no room', () => {
+  const fields = 'what a member is, to every field:'
+  const [short, late] = ['  first: text', '  third: text']
+  const page = ['x', 'server', 'l'.repeat(4200), 'may change: never', fields, short]
+  const shown = firstLook([...page, `  second: ${'l'.repeat(4000)}`, late])
+  expect(shown.filter(line => !MORE.test(line))).toEqual([
+    'x',
+    'server',
+    'may change: never',
+    fields,
+    short,
+  ])
+  expect(shown[2]).toMatch(/^… 3 more lines/u)
+})
