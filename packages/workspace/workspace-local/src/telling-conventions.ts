@@ -31,7 +31,7 @@ export const workspaceTellingConventionsSettings: SettingDefinitions =
           adoption: 'next-read',
           experiment: {
             consequence:
-              '提示里多一小段，写着工作区文件和 Plugin 里的字。少见的规矩，agent 第一步就知道，做得更对；它本来就懂的，例如 Obsidian，没有更对，只更慢更贵。',
+              '提示里多一小段工作区文件和 Plugin 写的字。遇到少见的规矩、你又没提醒它时，差别很大：量过一种，开着 16 次做对 15 次，关着只对 4 次。它本来就懂的，例如 Obsidian，开了没有更对，只更慢更贵。',
             owner: '工作区领域',
             review: '0.2.0',
           },
