@@ -38,7 +38,9 @@ function world(texts: Readonly<Record<string, string>>, ends: object = { kind: '
       if (found === undefined) return { kind: 'rejected', reason: 'notFound' }
       return { kind: 'done', value: { type: found.isDirectory() ? 'directory' : 'file' } }
     },
-    search: async ({ path: from, pattern }: { path: string; pattern: { regex: string } }) => {
+    search: async (asked: { path: string; pattern: { regex: string }; after?: object }) => {
+      const { path: from, pattern, after } = asked
+      if (after !== undefined) return { kind: 'done', value: { hits: [], skipped: [], end: ends } }
       const wanted = new RegExp(pattern.regex, 'u')
       const hits = readdirSync(from, { recursive: true, withFileTypes: true })
         .filter(entry => entry.isFile())
@@ -199,7 +201,7 @@ describe('of many lines', () => {
 it('a receipt says nothing where nothing is left, and says how far it was looked', async () => {
   const [none, part] = [
     world({ 'a.md': '' }),
-    world({ 'a.md': '', 'b.md': '[[a]]' }, { kind: 'more' }),
+    world({ 'a.md': '', 'b.md': '[[a]]' }, { kind: 'more', after: { path: 'z' } }),
   ]
   expect(oldNamesText(await none.ask('a.md', 'c.md'))).toBe('')
   expect(oldNamesText(await part.ask('a.md', 'c.md'))).toBe(
@@ -242,4 +244,58 @@ it('of links written from where they stand, exactly those that lead to the file 
     }),
     { numRuns: 300 },
   )
+})
+
+describe('where one search does not get through every file', () => {
+  const hit = (path: string) => ({ path, line: { number: 1, excerpt: '[[定价规则]]' } })
+  const paged = async (pages: number) => {
+    const { files, root } = world({ '定价规则.md': '' })
+    const asked: unknown[] = []
+    const search = async ({ after }: { after?: { path: string } }) => {
+      asked.push(after?.path)
+      const page = asked.length
+      const end =
+        page < pages
+          ? { kind: 'more', after: { path: `${page}.md` }, stopped: 'entries' }
+          : { kind: 'complete' }
+      return { kind: 'done', value: { hits: [hit(`${page}.md`)], skipped: [], end } }
+    }
+    const directory = { path: root, flavor: posix }
+    const places = { path: '定价规则.md', target: '价格.md', directory }
+    return { asked, names: await oldNamesOf({ ...files, search } as never, places) }
+  }
+
+  it('it goes on from where it stopped, and what every part found is told', async () => {
+    const { asked, names } = await paged(3)
+    expect(asked).toEqual([undefined, '1.md', '2.md'])
+    expect(names).toMatchObject({
+      isWhole: true,
+      lines: [{ path: '1.md' }, { path: '2.md' }, { path: '3.md' }],
+    })
+  })
+
+  it('it stops after five parts, and says that it is not all', async () => {
+    const { asked, names } = await paged(6)
+    expect(asked).toHaveLength(5)
+    expect(names).toMatchObject({ isWhole: false, lines: { length: 5 } })
+  })
+})
+
+it('goes on for no more lines than it has room for', async () => {
+  const { files, root } = world({ '定价规则.md': '' })
+  const limits: number[] = []
+  const search = async ({ limit }: { limit: number }) => {
+    limits.push(limit)
+    const hits = Array.from({ length: 150 }, (_, at) => ({
+      path: 'a.md',
+      line: { number: at + 1, excerpt: '[[定价规则]]' },
+    })).slice(0, limit)
+    const end = { kind: 'more', after: { path: 'a.md' }, stopped: 'hits' }
+    return { kind: 'done', value: { hits, skipped: [], end } }
+  }
+  const directory = { path: root, flavor: posix }
+  const places = { path: '定价规则.md', target: '价格.md', directory }
+  const names = await oldNamesOf({ ...files, search } as never, places)
+  expect(limits).toEqual([200, 50])
+  expect(names).toMatchObject({ isWhole: false, lines: { length: 200 } })
 })

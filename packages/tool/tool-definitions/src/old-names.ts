@@ -1,4 +1,8 @@
-import type { FileInformation } from '@omne-harness/execution-environment-contract'
+import type {
+  FileInformation,
+  FileSearchHit,
+  FileSearchPosition,
+} from '@omne-harness/execution-environment-contract'
 import type { FilesAuthorEnvironment } from './environment.ts'
 import type { WorkingDirectory } from './files-paths.ts'
 
@@ -13,6 +17,7 @@ export type NamedAt = Readonly<{ path: string; line: number; text: string }>
 
 const NOT_ENTERED = ['.git', 'node_modules']
 const MOST_LINES = 200
+const MOST_PARTS = 5
 const LINKS_OPEN = String.raw`(?:[/\\]|\[\[)`
 const LINKS_CLOSE = String.raw`(?:["'\x60)>\]|#^?\\]|$)`
 const SCRIPTS = /^\.[cm]?[jt]sx?$/u
@@ -98,6 +103,24 @@ function meantBy({ written, isByName }: Mention, from: string, place: Place): 'y
   return endsAlike(flavor, path, below) || path.endsWith(`/${below}`) ? 'may' : 'no'
 }
 
+type SearchAsked = Omit<Parameters<Files['search']>[0], 'limit' | 'after'>
+
+/** One search ends at so many files or so long; each goes on where the one before it stopped. */
+async function searchedThrough(files: Files, asked: SearchAsked) {
+  const hits: FileSearchHit[] = []
+  let after: FileSearchPosition | undefined
+  for (let part = 0; part < MOST_PARTS && hits.length < MOST_LINES; part += 1) {
+    const from = after === undefined ? {} : { after }
+    const searched = await files.search({ ...asked, ...from, limit: MOST_LINES - hits.length })
+    if (searched.kind !== 'done') return part === 0 ? null : { hits, isWhole: false }
+    hits.push(...searched.value.hits)
+    const { end } = searched.value
+    if (end.kind === 'complete') return { hits, isWhole: true }
+    after = end.after
+  }
+  return { hits, isWhole: false }
+}
+
 /** Looks before the move, so that its receipt waits for nothing once it is made. */
 export async function oldNamesOf(
   files: Files,
@@ -117,15 +140,14 @@ export async function oldNamesOf(
   const root = isBelow ? directory!.path : flavor.dirname(old)
   const named = namedIn(flavor, old, type)
   const isDirectory = type === 'directory'
-  const searched = await files.search({
+  const searched = await searchedThrough(files, {
     path: root,
     pattern: { by: 'regex', regex: sieveFor(named, type) },
     recursive: true,
     excludeDirectories: NOT_ENTERED,
     ignoreFiles: ['.gitignore'],
-    limit: MOST_LINES,
   })
-  if (searched.kind !== 'done') return { kind: 'not-looked' }
+  if (searched === null) return { kind: 'not-looked' }
   const place = { root, old, isSameName: flavor.basename(old) === flavor.basename(next), flavor }
   const stood = new Map<string, Promise<boolean>>()
   const isAnother = (path: string): Promise<boolean> => {
@@ -140,7 +162,7 @@ export async function oldNamesOf(
     return !(await isAnother(flavor.resolve(flavor.dirname(from), mention.written)))
   }
   const lines: NamedAt[] = []
-  for (const { path, line } of searched.value.hits) {
+  for (const { path, line } of searched.hits) {
     if (line === undefined) continue
     const from = flavor.resolve(root, path).normalize('NFC')
     const mentions = mentionsIn(line.excerpt, named, isDirectory)
@@ -154,7 +176,7 @@ export async function oldNamesOf(
       text: line.excerpt,
     })
   }
-  return { kind: 'looked', lines, isWhole: searched.value.end.kind === 'complete' }
+  return { kind: 'looked', lines, isWhole: searched.isWhole }
 }
 
 const MOST_SHOWN = 20
