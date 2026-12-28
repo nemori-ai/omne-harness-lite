@@ -40,7 +40,6 @@ function Places({ face }: { readonly face: LiveCallFace }) {
         <div data-testid="bar" data-standing={standing}>
           <face.Status {...PLACE} at="bar" />
           <face.Sources {...PLACE} at="bar" />
-          <face.Waits {...PLACE} at="bar" />
           <face.Mute {...PLACE} at="bar" />
           <face.HangUp {...PLACE} at="bar" />
         </div>
@@ -49,23 +48,13 @@ function Places({ face }: { readonly face: LiveCallFace }) {
   )
 }
 
-/** The module on a shell with the session module's stop action standing in, and a fake browser and client. */
+/** The module on a bare shell, with a fake browser and client. */
 async function mounted(
   options: { mic?: 'ok' | 'denied'; metered?: boolean; sources?: readonly Source[] } = {},
 ) {
   const call = fakeCall(options)
   const { root, shell } = await startBare()
   shell.tenant = TENANT_TEXT
-  const round = { running: false, stopped: 0 }
-  shell.contribute('actions', {
-    id: 'session.stop',
-    title: '停止这一轮',
-    group: 'control',
-    kind: 'control',
-    order: 0,
-    available: () => (round.running ? true : '没有在跑的一轮'),
-    run: () => void (round.stopped += 1),
-  })
   const served = await serveProtocol(root, liveProtocol, call.client)
   await root.plugin(createLiveUiModule({ browser: call.browser, clock: call.clock }))
   const face = providedOn(shell, liveCallFaceKey)
@@ -76,7 +65,7 @@ async function mounted(
       await flush()
     })
   }
-  return { call, root, shell, round, view, settle, served, face }
+  return { call, root, shell, view, settle, served, face }
 }
 
 async function press(at: Awaited<ReturnType<typeof mounted>>) {
@@ -117,7 +106,6 @@ describe('the module', () => {
     expect(shell.items('attached')).toEqual([])
     const read = partsOn(shell.registry())
     expect(read.kind === 'read' && read.parts.map(part => [part.name, part.within])).toEqual([
-      ['live.call.busy', 'session.call-bar'],
       ['live.call.entry', 'session.composer'],
       ['live.call.mic', 'live.call.status'],
       ['live.call.sources', 'session.call-bar'],
@@ -264,86 +252,14 @@ describe('when the session cannot take a call, it says where it is stuck', () =>
   })
 })
 
-describe('while another round runs', () => {
-  it('says the call connects when the round ends, and offers to stop the round and call', async () => {
+describe('while the call comes up', () => {
+  it('shows the microphone open and that the person can speak, with hanging up alone beside it, whatever the session does', async () => {
     const at = await mounted()
-    at.round.running = true
     await press(at)
     await answer(at, READY)
     const bar = screen.getByTestId('bar')
-    expect([
-      bar.querySelector('[data-omne-part="live.call.status"]')?.textContent,
-      buttonNames(bar.querySelector('[data-omne-part="live.call.busy"]')!),
-      buttonNames(bar),
-    ]).toEqual(['这一轮结束后接通', ['停下这一轮并通话', '取消'], ['停下这一轮并通话', '取消']])
-    fireEvent.click(screen.getByRole('button', { name: '停下这一轮并通话' }))
-    expect(at.round.stopped).toEqual(1)
-    expect(at.call.calls.map(call => call.operation)).toEqual(['offer'])
-  })
-
-  it('取消 beside it gives the call up: the leg is left and the microphone stops', async () => {
-    const at = await mounted()
-    at.round.running = true
-    await press(at)
-    await answer(at, READY)
-    fireEvent.click(screen.getByRole('button', { name: '取消' }))
-    await at.settle()
-    const { tenant } = at.call.last('offer')!.body as { tenant: unknown }
-    expect([at.call.last('leave')?.body, at.call.liveTracks(), at.face.standing(PLACE)]).toEqual([
-      { tenant, session: SESSION, leg: 'L1' },
-      [],
-      'none',
-    ])
-  })
-
-  it('offers no stop once the session took the leg: the round that runs then is the call itself', async () => {
-    const at = await mounted()
-    at.round.running = true
-    await press(at)
-    await answer(at, READY)
-    expect(screen.getByText('这一轮结束后接通')).toBeTruthy()
-    await act(async () => {
-      at.call.watches[0]!.frame({ kind: 'changed', view: { leg: 'L1', state: 'taken' } })
-      await flush()
-    })
-    expect([
-      screen.queryByText('这一轮结束后接通'),
-      screen.queryByRole('button', { name: '停下这一轮并通话' }),
-      screen.getByRole('button', { name: '挂断' }).tagName,
-      screen.getByTestId('bar').textContent,
-      buttonNames(screen.getByTestId('bar')),
-    ]).toEqual([null, null, 'BUTTON', '请说，正在接通', ['挂断']])
-  })
-
-  it('offers no stop to a call the person already speaks into: the round that starts under it is its own', async () => {
-    const at = await mounted()
-    await press(at)
-    at.round.running = true
-    await answer(at, READY)
-    expect([screen.getByTestId('bar').textContent, buttonNames(screen.getByTestId('bar'))]).toEqual(
-      ['请说，正在接通', ['挂断']],
-    )
-  })
-
-  it('says nothing of a round when none runs', async () => {
-    const at = await mounted()
-    await press(at)
-    await answer(at, READY)
-    expect(screen.queryByText('这一轮结束后接通')).toBeNull()
-  })
-
-  it('shows the microphone open and that the person can speak before the call is up, and neither while it waits its turn', async () => {
-    const at = await mounted()
-    await press(at)
-    expect(screen.getByTestId('bar').textContent).toContain('请说，正在接通')
+    expect([bar.textContent, buttonNames(bar)]).toEqual(['请说，正在接通', ['挂断']])
     expect(screen.getAllByRole('img', { name: '麦克风开着' }).length).toBeGreaterThan(0)
-    cleanup()
-    const waits = await mounted()
-    waits.round.running = true
-    await press(waits)
-    await answer(waits, READY)
-    expect(screen.queryByText('请说，正在接通')).toBeNull()
-    expect(screen.queryByRole('img', { name: '麦克风开着' })).toBeNull()
   })
 })
 
@@ -389,7 +305,6 @@ describe('in a call', () => {
     await at.settle()
     expect(at.call.last('leave')!.body).toMatchObject({ leg: 'L1' })
     expect(screen.queryByRole('img', { name: '麦克风开着' })).toBeNull()
-    expect(at.round.stopped).toEqual(0)
   })
 })
 
@@ -507,7 +422,7 @@ describe('the port the module lends to plugins', () => {
 })
 
 describe('ends that are not normal say why, back at idle', () => {
-  it.each([
+  it.each<readonly [string, unknown, string]>([
     ...(
       [
         ['refused', '没接通：模型供应商拒绝了这通通话。'],

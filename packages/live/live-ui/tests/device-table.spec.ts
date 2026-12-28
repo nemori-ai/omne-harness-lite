@@ -8,15 +8,8 @@ import {
 } from '../src/model/device.ts'
 
 const PREPARING: DeviceState = { phase: 'preparing', request: 'r1', voice: 'closed' }
-const HEARD: DeviceState = { ...PREPARING, voice: 'kept' }
-const QUEUED: DeviceState = {
-  phase: 'awaiting',
-  request: 'r1',
-  leg: 'L1',
-  taken: false,
-  voice: 'closed',
-}
-const AWAITING: DeviceState = { ...QUEUED, voice: 'kept' }
+const HEARD: DeviceState = { phase: 'preparing', request: 'r1', voice: 'kept' }
+const AWAITING: DeviceState = { phase: 'awaiting', request: 'r1', leg: 'L1', voice: 'kept' }
 const IN_CALL: DeviceState = {
   phase: 'in-call',
   request: 'r1',
@@ -29,10 +22,8 @@ const THROUGH: DeviceState = { ...IN_CALL, voice: 'sent' }
 
 const EVENTS = {
   'press-call': { kind: 'press-call', request: 'r2' },
-  'mic-open': { kind: 'mic-open', busy: false },
-  'mic-open, busy': { kind: 'mic-open', busy: true },
+  'mic-open': { kind: 'mic-open' },
   'offer-reply': { kind: 'offer-reply', reply: { kind: 'leg', leg: 'L1' } },
-  taken: { kind: 'taken' },
   connected: { kind: 'connected', answer: 'A', at: 9 },
   'media-up': { kind: 'media-up' },
   ended: { kind: 'ended', reason: { kind: 'expired' } },
@@ -59,9 +50,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<Column, DeviceStep | typeof
   idle: {
     'press-call': go({ phase: 'preparing', request: 'r2', voice: 'closed' }, { kind: 'prepare' }),
     'mic-open': UNREACHABLE,
-    'mic-open, busy': UNREACHABLE,
     'offer-reply': UNREACHABLE,
-    taken: same(IDLE),
     connected: same(IDLE),
     'media-up': UNREACHABLE,
     ended: same(IDLE),
@@ -73,9 +62,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<Column, DeviceStep | typeof
   preparing: {
     'press-call': same(PREPARING),
     'mic-open': go(HEARD, KEEP),
-    'mic-open, busy': same(PREPARING),
     'offer-reply': UNREACHABLE,
-    taken: UNREACHABLE,
     connected: UNREACHABLE,
     'media-up': UNREACHABLE,
     ended: UNREACHABLE,
@@ -87,9 +74,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<Column, DeviceStep | typeof
   'preparing, heard': {
     'press-call': same(HEARD),
     'mic-open': same(HEARD),
-    'mic-open, busy': same(HEARD),
     'offer-reply': UNREACHABLE,
-    taken: UNREACHABLE,
     connected: UNREACHABLE,
     'media-up': UNREACHABLE,
     ended: UNREACHABLE,
@@ -98,26 +83,10 @@ const TABLE: Readonly<Record<string, Readonly<Record<Column, DeviceStep | typeof
     'media-lost': idle(...SHUT, say({ kind: 'media-lost' }, true)),
     'hang-up': idle(...SHUT),
   },
-  'awaiting its turn': {
-    'press-call': same(QUEUED),
-    'mic-open': UNREACHABLE,
-    'mic-open, busy': UNREACHABLE,
-    'offer-reply': same(QUEUED),
-    taken: go({ ...AWAITING, taken: true } as DeviceState, KEEP),
-    connected: go({ ...IN_CALL, since: 9 }, KEEP, { kind: 'apply-answer', answer: 'A' }),
-    'media-up': UNREACHABLE,
-    ended: idle(...SHUT, say(EXPIRED, false)),
-    left: idle(...SHUT),
-    unreachable: idle(...SHUT, say({ kind: 'unreachable' }, false)),
-    'media-lost': idle(LEAVE, ...SHUT, say({ kind: 'media-lost' }, false)),
-    'hang-up': idle(LEAVE, ...SHUT),
-  },
   awaiting: {
     'press-call': same(AWAITING),
     'mic-open': UNREACHABLE,
-    'mic-open, busy': UNREACHABLE,
     'offer-reply': same(AWAITING),
-    taken: go({ ...AWAITING, taken: true } as DeviceState),
     connected: go({ ...IN_CALL, since: 9 }, { kind: 'apply-answer', answer: 'A' }),
     'media-up': UNREACHABLE,
     ended: idle(...SHUT, say(EXPIRED, true)),
@@ -129,9 +98,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<Column, DeviceStep | typeof
   'in-call': {
     'press-call': same(IN_CALL),
     'mic-open': UNREACHABLE,
-    'mic-open, busy': UNREACHABLE,
     'offer-reply': UNREACHABLE,
-    taken: same(IN_CALL),
     connected: same(IN_CALL),
     'media-up': go(THROUGH, { kind: 'release-voice' }),
     ended: idle(...SHUT, say(EXPIRED, true)),
@@ -143,9 +110,7 @@ const TABLE: Readonly<Record<string, Readonly<Record<Column, DeviceStep | typeof
   'in-call, through': {
     'press-call': same(THROUGH),
     'mic-open': UNREACHABLE,
-    'mic-open, busy': UNREACHABLE,
     'offer-reply': UNREACHABLE,
-    taken: same(THROUGH),
     connected: same(THROUGH),
     'media-up': same(THROUGH),
     ended: idle(...SHUT, say(EXPIRED, false)),
@@ -159,7 +124,7 @@ const STATES: Readonly<Record<string, DeviceState>> = {
   idle: IDLE,
   preparing: PREPARING,
   'preparing, heard': HEARD,
-  'awaiting its turn': QUEUED,
+  'awaiting its turn': AWAITING,
   awaiting: AWAITING,
   'in-call': IN_CALL,
   'in-call, through': THROUGH,
@@ -178,11 +143,11 @@ describe('the device table: every state by every event', () => {
 })
 
 describe('the answers of an offer while awaiting', () => {
-  const waiting: DeviceState = { ...QUEUED, leg: null } as DeviceState
+  const waiting: DeviceState = { ...AWAITING, leg: null } as DeviceState
   it('a leg: keeps waiting and watches it', () => {
     expect(step(waiting, { kind: 'offer-reply', reply: { kind: 'leg', leg: 'L1' } })).toEqual({
       kind: 'execute',
-      state: QUEUED,
+      state: AWAITING,
       effects: [{ kind: 'observe', leg: 'L1' }],
     })
   })
@@ -192,11 +157,11 @@ describe('the answers of an offer while awaiting', () => {
       cause: { by: 'session', reason: 'agent-unsupported' },
     } as const
     expect(step(waiting, { kind: 'offer-reply', reply: { kind: 'ended', reason } })).toEqual(
-      idle(...SHUT, say({ kind: 'ended', reason }, false)),
+      idle(...SHUT, say({ kind: 'ended', reason }, true)),
     )
     const notice = { kind: 'conflict', reason: 'already-in-call' } as const
     expect(step(waiting, { kind: 'offer-reply', reply: { kind: 'refused', notice } })).toEqual(
-      idle(...SHUT, say(notice, false)),
+      idle(...SHUT, say(notice, true)),
     )
   })
   it('not known: keeps waiting and asks after the same request', () => {
@@ -215,7 +180,7 @@ describe('preparing: the column the table leaves to the device', () => {
   it('a made offer is given', () => {
     expect(step(PREPARING, { kind: 'prepared', offer: 'O' })).toEqual({
       kind: 'execute',
-      state: { ...QUEUED, leg: null },
+      state: { ...AWAITING, leg: null },
       effects: [{ kind: 'give-offer', request: 'r1', offer: 'O' }],
     })
   })

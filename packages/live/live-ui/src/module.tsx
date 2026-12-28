@@ -2,7 +2,7 @@ import { liveProtocol, type LiveProtocol } from '@omne-harness/live-protocol'
 import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { needProtocol, PORTS_POINT } from '@omne-harness/shell-contract'
-import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
+import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { liveCallFaceKey, type LiveCallFace, type LivePlace } from './face.ts'
 import {
   CALL_GRACE_MS,
@@ -14,10 +14,7 @@ import { CALL_METHODS, callPort, SPEECH_EVERY_MS } from './model/call-port.ts'
 import { SourceBoard } from './model/sources.ts'
 import { liveParts } from './parts.ts'
 import { browserCall, systemClock } from './view/browser.ts'
-import { callCells, type RunControl } from './view/call-cells.tsx'
-
-/** The session module's own action that stops the round: the call waits for it, or the person stops it to talk. */
-const STOP_ROUND = 'session.stop'
+import { callCells } from './view/call-cells.tsx'
 
 /** What the assembly hands in: how long the grace is, the browser and the clock. */
 export type LiveUiOptions = Readonly<{
@@ -28,15 +25,6 @@ export type LiveUiOptions = Readonly<{
   speechEveryMs?: number
   every?: (ms: number, tick: () => void) => () => void
 }>
-
-/** Whether a round runs in the open session, and stopping it, as the session module's action says: read through the shell. */
-function roundOf(shell: ShellService): RunControl {
-  const action = () => shell.items('actions').find(item => item.id === STOP_ROUND)
-  return {
-    running: () => action()?.available() === true,
-    stop: () => void action()?.run(),
-  }
-}
 
 /** One device and one board of sources per session and tenant, made the first time a cell asks. */
 function heldPer<T>(make: (place: LivePlace) => T | undefined) {
@@ -69,7 +57,6 @@ export function createLiveUiModule(options: LiveUiOptions = {}) {
     needs: { live: needProtocol<ClientOf<LiveProtocol>>(liveProtocol) },
     apply(shell, { live: client }, provide) {
       for (const part of liveParts) part.declare(shell)
-      const round = roundOf(shell)
       const devices = heldPer(({ tenant: text, session }) => {
         const tenant = readTenantText(text)
         if (tenant === undefined) return undefined
@@ -82,7 +69,6 @@ export function createLiveUiModule(options: LiveUiOptions = {}) {
           session,
           graceMs,
           request,
-          busy: round.running,
         })
       })
       const boards = heldPer(({ tenant: text, session }) => {
@@ -92,7 +78,6 @@ export function createLiveUiModule(options: LiveUiOptions = {}) {
       const cells = callCells({
         device: devices.of,
         board: place => boards.of(place) ?? null,
-        run: round,
         graceMs,
         now: clock.now,
       })

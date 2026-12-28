@@ -4,7 +4,6 @@ import { LIVE_ERRAND } from './sources.ts'
 export type LineSaid = Readonly<{ text: string; speak: boolean; settles: readonly string[] }>
 export type LineEntry = Readonly<{ id: string; kind: string; payload: unknown }>
 
-/** The entries of a session its line is folded from; a reader asks the log for these only. */
 export const LINE_KINDS: readonly string[] = Object.freeze([
   'message.user',
   'message.assistant',
@@ -55,7 +54,6 @@ const quiet = (state: LineState): Step => ({ state, said: null })
 const aside = (text: string): LineSaid | null =>
   text === '' ? null : { text, speak: false, settles: [] }
 
-/** Lets go of the errands whose inputs are named, and says which they were. */
 function settle(state: LineState, over: (input: string, taken: boolean) => boolean) {
   const gone = [...state.open].filter(([input, { taken }]) => over(input, taken))
   const open = new Map([...state.open].filter(([input, { taken }]) => !over(input, taken)))
@@ -142,7 +140,6 @@ function taken(state: LineState, { batch }: Fields): Step {
   return quiet({ ...state, open })
 }
 
-/** One entry of the session's log, as the front of a call is told of it. */
 export function lineAfter(state: LineState, front: string, { kind, payload }: LineEntry): Step {
   const entry = fields(payload)
   switch (kind) {

@@ -40,6 +40,11 @@ type Open = {
   again: boolean
 }
 
+const UNKNOWN = { kind: 'unknown' } as const
+/** The ends of a leg that leave its call open on the other side, for as long as the upstream does not notice. */
+const LEFT_OPEN: ReadonlySet<string> = new Set(['left', 'runtime-lost'])
+const HANG_UP_TRIES = 30
+
 const RELEVANT: ReadonlySet<string> = new Set(LINE_KINDS)
 
 /** The session each open call of this process is with, followed while the call is open: what it says goes to the front. */
@@ -47,6 +52,7 @@ export class LineFollower {
   readonly #ports: LinePorts
   readonly #after = new Map<string, string | null>()
   readonly #calls = new Map<string, Open>()
+  readonly #gone = new AbortController()
 
   constructor(ports: LinePorts) {
     this.#ports = ports
@@ -63,6 +69,7 @@ export class LineFollower {
     if (call?.leg === ref.leg) {
       call.over.abort()
       this.#calls.delete(front)
+      if (LEFT_OPEN.has(phase.reason.kind)) void this.#hangUp(call)
     }
     if (phase.reason.kind !== 'superseded') this.#after.delete(front)
   }
@@ -80,6 +87,7 @@ export class LineFollower {
   }
 
   dispose(): void {
+    this.#gone.abort()
     for (const { over } of this.#calls.values()) over.abort()
     this.#calls.clear()
     this.#after.clear()
@@ -145,6 +153,19 @@ export class LineFollower {
     }
   }
 
+  async #hangUp({ tenant, front, leg }: Open): Promise<void> {
+    const words = { text: 'The person hung up.', seen: MODEL, said: { over: true } }
+    const at = { tenant, session: front, source: LIVE_LINE, request: `${leg}/over` }
+    for (let tries = 0; tries < HANG_UP_TRIES; tries += 1) {
+      const sent = await this.#ports
+        .send({ ...at, input: id => systemInput(LIVE_LINE, id, words) })
+        .catch(() => UNKNOWN)
+      if (sent.kind === 'arrived' || sent.kind === 'refused') return
+      await this.#ports.pause(LINE_AGAIN_MS, this.#gone.signal)
+      if (this.#gone.signal.aborted) return
+    }
+  }
+
   async #tell(call: Open, entry: string, said: LineSaid): Promise<void> {
     const { text, settles } = said
     const speak = said.speak && !call.before
@@ -162,7 +183,7 @@ export class LineFollower {
               said: { speak, settles: [...settles] },
             }),
         })
-        .catch(() => ({ kind: 'unknown' }) as const)
+        .catch(() => UNKNOWN)
       if (sent.kind === 'arrived' || sent.kind === 'refused') return
       await this.#ports.pause(LINE_AGAIN_MS, call.over.signal)
     }

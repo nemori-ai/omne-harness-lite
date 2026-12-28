@@ -27,7 +27,6 @@ import {
 import { offeredSources, switchable, type SourceBoard, type SourcesView } from '../model/sources.ts'
 import { lengthText, noticeText } from '../model/words.ts'
 import {
-  liveCallBusy,
   liveCallEntry,
   liveCallMic,
   liveCallSources,
@@ -35,13 +34,10 @@ import {
   liveCallTime,
 } from '../parts.ts'
 
-export type RunControl = Readonly<{ running(): boolean; stop(): void }>
-
-/** What the cells read: the device and the sources of a session, the round, the grace, the clock. */
+/** What the cells read: the device and the sources of a session, the grace, the clock. */
 export type CellWorld = Readonly<{
   device(place: LivePlace): CallDevice | undefined
   board(place: LivePlace): SourceBoard | null
-  run: RunControl
   graceMs: number
   now(): number
 }>
@@ -62,7 +58,7 @@ function useSources(board: SourceBoard | null): SourcesView {
   return useSyncExternalStore(held.subscribe, held.read)
 }
 
-/** Re-reads once a second while there is a line: the length of the call, and whether a round still runs. */
+/** Re-reads once a second while there is a line: the length of the call. */
 function useTick(active: boolean): void {
   const [, setTick] = useState(0)
   useEffect(() => {
@@ -96,9 +92,6 @@ function useBoardRead(board: SourceBoard | null, phase: string | undefined): voi
     if (board !== null && moment !== null) void board.refresh()
   }, [board, moment])
 }
-
-const queuedOf = ({ state }: DeviceView, run: RunControl): boolean =>
-  state.phase !== 'idle' && state.voice === 'closed' && run.running()
 
 const STRETCH = [2.2, 4, 3] as const
 
@@ -153,12 +146,11 @@ export function callCells(world: CellWorld) {
     }
     if (state.phase !== 'in-call') {
       const heard = state.voice === 'kept'
-      const waiting = queuedOf(view, world.run) ? '这一轮结束后接通' : '接通中'
       return (
         <span className="omne-live-status" data-at={at} {...liveCallStatus.props}>
           {heard ? <Line metered={voices.metered} reach={voices.reach} /> : null}
           <span className="omne-live-word" role="status">
-            {heard ? '请说，正在接通' : waiting}
+            {heard ? '请说，正在接通' : '接通中'}
           </span>
         </span>
       )
@@ -175,23 +167,6 @@ export function callCells(world: CellWorld) {
         <span className="omne-live-time" role="timer" aria-label="通话时长" {...liveCallTime.props}>
           {lengthText(world.now() - state.since)}
         </span>
-      </span>
-    )
-  }
-
-  function Waits({ at, ...place }: LiveCellProps) {
-    const device = world.device(place)
-    const view = useView(device)
-    useTick(view !== null && view.state.phase !== 'idle')
-    if (device === undefined || view === null || !queuedOf(view, world.run)) return null
-    return (
-      <span className="omne-live-waits" data-at={at} {...liveCallBusy.props}>
-        <Button variant="outline" size="compact" onClick={() => world.run.stop()}>
-          停下这一轮并通话
-        </Button>
-        <Button variant="ghost" size="compact" onClick={() => device.hangUp()}>
-          取消
-        </Button>
       </span>
     )
   }
@@ -215,9 +190,7 @@ export function callCells(world: CellWorld) {
   function HangUp({ at, ...place }: LiveCellProps) {
     const device = world.device(place)
     const view = useView(device)
-    useTick(view !== null && view.state.phase !== 'idle')
     if (device === undefined || view === null || view.state.phase === 'idle') return null
-    if (queuedOf(view, world.run)) return null
     return (
       <IconButton
         label="挂断"
@@ -267,7 +240,7 @@ export function callCells(world: CellWorld) {
     )
   }
 
-  return { Entry, Status, Waits, Sources, Mute, HangUp }
+  return { Entry, Status, Sources, Mute, HangUp }
 }
 
 const CONFLICT = '有一项来源两份内容不同，没有启用'

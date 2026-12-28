@@ -15,7 +15,6 @@ export type LiveCallFace = Readonly<{
   standing(place: LivePlace): LiveStanding
   Entry: ComponentType<LivePlace>
   Status: ComponentType<LiveCellProps>
-  Waits: ComponentType<LiveCellProps>
   Sources: ComponentType<LiveCellProps>
   Mute: ComponentType<LiveCellProps>
   HangUp: ComponentType<LiveCellProps>

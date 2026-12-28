@@ -47,7 +47,6 @@ const NOT_READ = new Set<SessionFailure['kind']>(['unavailable', 'quarantined', 
 
 type At = Readonly<{ tenant: TenantId; session: SessionId }>
 
-/** The member who gave the offer, from the login the leg keeps. */
 export function legCallerOf(ctx: Context): FrontPorts<Principal>['caller'] {
   const identity = accessIdentityOfCall(ctx)
   return async (tenant, login) => {
@@ -166,7 +165,6 @@ export function frontPortsOf(
   }
 }
 
-/** The log of a session, read as the session itself. */
 function lineReaderOf(ctx: Context) {
   const reader = ctx.intercept(sessionKey, { caller: 'reader' })
   return {

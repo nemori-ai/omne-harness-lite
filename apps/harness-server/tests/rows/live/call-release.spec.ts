@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { savedTenant } from '../../r9/support.ts'
+import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
   textsOf,
@@ -182,6 +183,87 @@ describe('a call with a session on the release tree', () => {
         expect(endsIn(await rounds(tree, session, 3))).toEqual(Array(3).fill('completed'))
         expect(requests.at(-1)!.transcript).toContain('And the hotel?')
         expect(textsOf(after.at(-1)?.payload)).toBeDefined()
+      })
+    },
+  )
+
+  it(
+    'ends when the person leaves though the upstream notices nothing, and when its session is put away; what the person typed or stopped meanwhile is told to the call',
+    { tags: ['slow'], timeout: TIMEOUT },
+    async () => {
+      const held = Promise.withResolvers<void>()
+      const plain = toolCallsByRequest(() => [])
+      const script: GatewayScript = async request => {
+        if (request.asked.mentions('Take your time')) await held.promise
+        return plain(request)
+      }
+      const options = {
+        script,
+        permission: 'bypass-permissions',
+        unacknowledgedResults: 8,
+      } as const
+      await withUpstream(options, async (tree, upstream) => {
+        const session = await createSession(tree, 'general-purpose')
+        const { seen, upstreamId } = await called(tree, session, upstream.made)
+        const heard = (type: string) =>
+          upstream.made()[0]!.heard.filter(message => message['type'] === type)
+        upstream.say(upstreamId, {
+          type: 'session.delegation.created',
+          offset_ms: 10,
+          delegation: { id: 'd1' },
+        })
+        await rounds(tree, session, 1)
+        await send(tree, session, 'Take your time')
+        const typed = await within(
+          'what was typed told to the call',
+          () => heard('session.thinking.append').map(each => String(each['content'])),
+          told => told.some(text => text.includes('Take your time')),
+        )
+        expect(typed.join()).toContain('The person typed in the session: Take your time')
+        const started = await within(
+          'the round of the typed words',
+          () => historyOf(tree, session),
+          entries => entries.filter(entry => entry.kind === 'run.started').length === 2,
+        )
+        const { run } = started.filter(entry => entry.kind === 'run.started').at(-1)!.payload as {
+          run: string
+        }
+        const stopped = await tree.clients.session['cancel-run']({
+          tenant: tenantOf(savedTenant(tree.home)),
+          session: sessionRef(session),
+          controlId: 'stop',
+          run,
+          urgency: 'graceful',
+        } as never)
+        expect(stopped.outcome).toBe('succeeded')
+        await within(
+          'the stop told to the call',
+          () => heard('session.thinking.append').map(each => String(each['content'])),
+          told => told.some(text => text.includes('stopped before it answered')),
+        )
+        held.resolve()
+        expect(lastView(seen)?.state).toBe('connected')
+
+        const { leg } = lastView(seen)!
+        await legsOf(tree).leave({ tenant: leg.tenant, leg })
+        await within(
+          'the upstream told to close',
+          () => heard('session.close'),
+          all => all.length === 1,
+        )
+        const gone = () => childrenOf(tree, session)
+        await within('the front put away', gone, children => children.length === 0)
+        const log = await historyOf(tree, session)
+        expect(routedIn(log, 'live.heard').at(-1)?.frame?.kind).toBe('ended')
+
+        const again = await called(tree, session, upstream.made)
+        await tree.archive(session)
+        const ended = await within(
+          'the leg of the archived session ended',
+          () => lastView(again.seen),
+          view => view?.state === 'ended',
+        )
+        expect(ended).toMatchObject({ reason: { kind: 'call-closed' } })
       })
     },
   )

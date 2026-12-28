@@ -95,7 +95,10 @@ describe('a leg on the release tree (C303)', () => {
     { tags: ['slow'], timeout: TIMEOUT },
     async () => {
       const defaultModel = { name: 'anthropic/claude-sonnet-5.6' }
-      const agents = { toolless: { defaultModel }, quiet: { defaultModel, allowedLoops: ['default'] } }
+      const agents = {
+        toolless: { defaultModel },
+        quiet: { defaultModel, allowedLoops: ['default'] },
+      }
       await withUpstream(
         { script: textOnly, permission: 'bypass-permissions', addedRows: [testAgents(agents)] },
         async (tree, upstream) => {

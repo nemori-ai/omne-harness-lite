@@ -279,6 +279,12 @@ export class LegRegistry implements LiveLegs {
     return !this.#disposed && latest !== undefined && latest.phase.state !== 'ended'
   }
 
+  /** The session can go on with nothing: a call with it has nobody to hand work to. */
+  sessionLost(tenant: TenantId, session: SessionId): void {
+    const latest = latestLeg(this.#book, { tenant, session })
+    if (latest !== undefined) void this.#apply(decide(latest, { op: 'runtime-lost' }))
+  }
+
   #retain(ref: LegRef): void {
     if (this.#drops.has(ref.leg)) return
     const cancel = this.#timers.after(this.#policy.endedRetentionMs, () => {

@@ -416,6 +416,11 @@ export const LIVE_GRAPH = {
           },
           { when: at(`${is('intake')} && call != null`), to: 'told' },
           {
+            when: at(`${is('line')} && call != null && 'over' in x.said`),
+            set: { ending: 'true' },
+            to: 'hang_up',
+          },
+          {
             when: at(`${is('line')} && call != null`),
             set: {
               about: `size(${SETTLED}) == 0 ? null : dyn(${SETTLED}[size(${SETTLED}) - 1].id)`,
@@ -566,6 +571,11 @@ export const LIVE_GRAPH = {
       kind: 'live_end',
       call: 'call',
       exits: toAll(['requested', 'settled', 'unavailable'], { to: 'handover' }),
+    },
+    hang_up: {
+      kind: 'live_end',
+      call: 'call',
+      exits: toAll(['requested', 'settled', 'unavailable'], next),
     },
     after_hangup: {
       kind: 'extend',

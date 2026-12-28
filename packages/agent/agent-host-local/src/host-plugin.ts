@@ -391,8 +391,16 @@ export type AgentHostLocalPluginInput = Readonly<{
 export function createAgentHostLocalPlugin(input: AgentHostLocalPluginInput = {}): AgentHostPlugin {
   const { measure, toolRequests, namedCalls, enabledExtensions, systemExtensions, inputArrivals } =
     input
-  const { destinations, contextReads, media, representations, liveCalls, liveLine, openings, lostContact } =
-    input
+  const {
+    destinations,
+    contextReads,
+    media,
+    representations,
+    liveCalls,
+    liveLine,
+    openings,
+    lostContact,
+  } = input
   const supplied = {
     ...(representations === undefined ? {} : { representations }),
     ...(toolRequests === undefined ? {} : { toolRequests }),

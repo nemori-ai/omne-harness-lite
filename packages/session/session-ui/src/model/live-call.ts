@@ -29,16 +29,14 @@ export type CallBlock = Readonly<{
   lines: readonly CallLine[]
 }>
 
-const LIVE_SOURCES: ReadonlySet<string> = new Set(['session.live-call', 'session.live-trace'])
 const OUTCOMES: ReadonlySet<string> = new Set<LiveOutcome>(['completed', 'interrupted', 'failed'])
 
 type Frame = Readonly<{ call: string; kind: string; fields: { readonly [key: string]: Plain } }>
 
 function frameOf(entry: HistoryEntry): Frame | null {
   if (entry.kind !== 'intake.routed' || !isRecord(entry.payload)) return null
-  const { source, frame } = entry.payload
-  const name = isRecord(source) ? textOf(source['name']) : undefined
-  if (name === undefined || !LIVE_SOURCES.has(name) || !isRecord(frame)) return null
+  const { frame } = entry.payload
+  if (!isRecord(frame)) return null
   const call = textOf(frame['call'])
   const kind = textOf(frame['kind'])
   return call === undefined || kind === undefined ? null : { call, kind, fields: frame }
@@ -114,8 +112,6 @@ export function openCall(entries: readonly HistoryEntry[]): string | null {
   }
   return [...open].at(-1) ?? null
 }
-
-export const callOpen = (entries: readonly HistoryEntry[]): boolean => openCall(entries) !== null
 
 export type CallSaid = Extract<CallLine, { kind: 'said' }>
 

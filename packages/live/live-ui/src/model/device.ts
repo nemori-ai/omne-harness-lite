@@ -34,8 +34,7 @@ export type DeviceState =
       phase: 'awaiting'
       request: string
       leg: string | null
-      taken: boolean
-      voice: Exclude<Voice, 'sent'>
+      voice: 'kept'
     }>
   | Readonly<{
       phase: 'in-call'
@@ -49,8 +48,7 @@ export type DeviceState =
 /** The events of the table; `prepared` is the column the table leaves to the device's own work. */
 export type DeviceEvent =
   | Readonly<{ kind: 'press-call'; request: string }>
-  | Readonly<{ kind: 'mic-open'; busy: boolean }>
-  | Readonly<{ kind: 'taken' }>
+  | Readonly<{ kind: 'mic-open' }>
   | Readonly<{ kind: 'media-up' }>
   | Readonly<{ kind: 'offer-reply'; reply: OfferReply }>
   | Readonly<{ kind: 'connected'; answer: string; at: number }>
@@ -138,9 +136,7 @@ function preparing(state: Extract<DeviceState, { phase: 'preparing' }>, event: D
     case 'unreachable':
       return same(state)
     case 'mic-open':
-      return event.busy || state.voice === 'kept'
-        ? same(state)
-        : to({ ...state, voice: 'kept' }, [KEEP])
+      return state.voice === 'kept' ? same(state) : to({ ...state, voice: 'kept' }, [KEEP])
     case 'hang-up':
       return down(state, null)
     case 'media-lost':
@@ -151,8 +147,7 @@ function preparing(state: Extract<DeviceState, { phase: 'preparing' }>, event: D
           phase: 'awaiting',
           request: state.request,
           leg: null,
-          taken: false,
-          voice: state.voice,
+          voice: 'kept',
         },
         [{ kind: 'give-offer', request: state.request, offer: event.offer }],
       )
@@ -184,9 +179,6 @@ function awaiting(state: Extract<DeviceState, { phase: 'awaiting' }>, event: Dev
       return same(state)
     case 'offer-reply':
       return replied(state, event.reply)
-    case 'taken':
-      if (state.taken) return same(state)
-      return to({ ...state, taken: true, voice: 'kept' }, state.voice === 'kept' ? [] : [KEEP])
     case 'connected':
       if (state.leg === null) return unreachable('a leg is watched only after its number came')
       return to(
@@ -198,7 +190,7 @@ function awaiting(state: Extract<DeviceState, { phase: 'awaiting' }>, event: Dev
           since: event.at,
           voice: 'kept',
         },
-        [...(state.voice === 'kept' ? [] : [KEEP]), { kind: 'apply-answer', answer: event.answer }],
+        [{ kind: 'apply-answer', answer: event.answer }],
       )
     case 'media-up':
       return unreachable('the other end is heard only after the answer is applied')
@@ -219,7 +211,6 @@ function inCall(state: Extract<DeviceState, { phase: 'in-call' }>, event: Device
   switch (event.kind) {
     case 'press-call':
     case 'connected':
-    case 'taken':
       return same(state)
     case 'media-up':
       return state.voice === 'sent'

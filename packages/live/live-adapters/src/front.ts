@@ -41,7 +41,6 @@ export type CalledSession =
   | Readonly<{ kind: 'refused'; reason: string }>
   | Readonly<{ kind: 'unavailable' }>
 
-/** What a front fixes of its creation; the definition, the place and the modes are those the session has now. */
 export type FrontCreation = Required<
   Pick<
     SessionCreation,
@@ -50,10 +49,8 @@ export type FrontCreation = Required<
 >
 
 export type FrontPorts<P> = Readonly<{
-  /** The member of the login that gave the offer; tenant and login are the texts the leg holds. */
   caller(tenant: string, login: string): Promise<LegCaller<P> | 'denied' | 'unavailable'>
   called(access: SessionAccess<P>): Promise<CalledSession>
-  /** Whether the loop fits this definition now and is within what it allows. */
   loop(
     input: Readonly<{ principal: P; tenant: TenantId; name: string; definition: Adoption }>,
   ): Promise<LegLoopCheck>

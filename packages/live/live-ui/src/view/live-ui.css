@@ -3,7 +3,6 @@
 @layer omne-builtin {
   .omne-live-entry,
   .omne-live-status,
-  .omne-live-waits,
   .omne-live-sources {
     display: inline-flex;
     align-items: center;

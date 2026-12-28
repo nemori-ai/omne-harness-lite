@@ -104,16 +104,31 @@ describe('following the session of an open call', () => {
     expect(accepted[0]?.value.source).toBe('live.line')
   })
 
-  it('stops when the leg ends, and keeps nothing of it', async () => {
-    const { follower, write, said } = world()
+  it('stops when the leg ends and has the front end the call, and keeps nothing of it', async () => {
+    const { follower, accepted, write, said } = world()
     follower.changed(leg(CONNECTED))
     await flush()
     follower.changed(leg(LEFT))
     await write(reply('late'))
-    expect(said()).toEqual([['early', false]])
+    expect(said()).toEqual([
+      ['early', false],
+      ['The person hung up.', undefined],
+    ])
+    expect(accepted.at(-1)?.value.said).toEqual({ over: true })
     expect(follower.errandsOf(T1, SESSION)).toBeNull()
     follower.changed(leg(CONNECTED))
     expect(follower.errandsOf(T1, SESSION)).toBeNull()
+  })
+
+  it('has the front end nothing when the call itself ended, or never was there', async () => {
+    const { follower, accepted } = world()
+    follower.changed(leg(LEFT))
+    follower.begins('leg-1', 'early')
+    follower.changed(leg(CONNECTED))
+    const closed = { kind: 'call-closed', outcome: 'completed' } as const
+    follower.changed(leg({ state: 'ended', reason: closed }))
+    await flush()
+    expect(accepted).toEqual([])
   })
 
   it('a leg that took the place of another before the call was there is the same front', async () => {

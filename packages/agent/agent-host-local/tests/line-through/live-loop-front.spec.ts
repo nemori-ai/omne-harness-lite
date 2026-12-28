@@ -146,6 +146,17 @@ describe('the official loop live, the front of a call (C205)', () => {
     expect(front.line.all().at(-1)).toMatchObject({ kind: 'heard', wake: false })
   })
 
+  it('asks the call to end when it is told that the person hung up, and says nothing of that into it', async () => {
+    const front = await openFront(worlds, 'hung-up')
+    await pickedUp(front)
+    await give(front.w, 'over', 'live.line', 'The person hung up.', { over: true })
+    await front.w.until(() => endsAsked(front.landed) === 1, 30_000)
+    expect(spoken(front)).toEqual([])
+    front.double.close(0)
+    await front.w.until(() => front.w.endedRuns().length === 1, 30_000)
+    expect(front.line.all().at(-1)).toMatchObject({ kind: 'heard', said: { ended: {} } })
+  })
+
   it('does not say again what the call refused', async () => {
     const front = await openFront(worlds, 'refused-say')
     await pickedUp(front)

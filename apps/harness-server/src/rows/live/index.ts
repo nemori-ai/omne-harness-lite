@@ -177,9 +177,6 @@ export const liveRow = defineRow({
     })
     const follower = new LineFollower({ ...linePortsOf(ctx), send, pause })
     ctx.effect(() => () => follower.dispose(), 'live.line')
-    ctx.on('session-cordis-contract/committed', (tenant, session, _revision, _source, kinds) =>
-      follower.committed(tenant, session, kinds),
-    )
     const legs = new LegRegistry({
       front: createFrontPort(
         frontPortsOf(ctx, { system, begins: (front, after) => follower.begins(front, after) }),
@@ -194,6 +191,11 @@ export const liveRow = defineRow({
       },
     })
     ctx.effect(() => () => legs.dispose())
+    ctx.on('session-cordis-contract/committed', (tenant, session, _revision, _source, kinds) => {
+      follower.committed(tenant, session, kinds)
+      const text = kinds.includes('session.frozen') ? tenantCodec.encode(tenant) : null
+      if (text?.ok) legs.sessionLost(text.value, session)
+    })
     archiveFronts(ctx)
     const endsOf = callEndsOf(ctx)
     const openings = openingsOf(ctx, locality, endsOf)
