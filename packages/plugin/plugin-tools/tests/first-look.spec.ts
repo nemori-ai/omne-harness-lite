@@ -26,7 +26,9 @@ it('a member to copy is whole however many exemplars use the point: they are lef
   const shown = firstLook(page(40))
   expect(shown.slice(-EXAMPLE.length)).toEqual(EXAMPLE)
   expect(shown.slice(2, 5)).toEqual([EXEMPLARS, ...exemplarsOf(2)])
-  expect(shown.join('\n')).toMatch(MORE)
+  expect(shown.join('\n')).toContain(
+    `… ${page(40).length - shown.length + 1} more lines. Ask for one place on its own`,
+  )
   expect(new TextEncoder().encode(shown.join('\n')).length).toBeLessThanOrEqual(4096)
 })
 
@@ -34,4 +36,9 @@ it('with no member to copy, what the first ports take is what the page is for, a
   const shown = firstLook(['x', 'server', PORTS, ...portsOf(40), EXEMPLARS, ...exemplarsOf(3)])
   expect(shown.slice(3, 6)).toEqual(portsOf(1))
   expect(shown.join('\n')).toMatch(MORE)
+})
+
+it('the lines after the exemplars are no exemplars: they stay where those give way', () => {
+  const page = ['x', 'server', EXEMPLARS, ...exemplarsOf(40), PORTS, ...portsOf(2), ...EXAMPLE]
+  expect(firstLook(page).slice(-12)).toEqual([PORTS, ...portsOf(2), ...EXAMPLE])
 })

@@ -385,8 +385,8 @@ function cutRanks(told: readonly string[], isCrowded: boolean): number[] {
   let block: number | undefined
   let isExemplar = false
   return told.map((line, index) => {
-    if (isExemplar && isCrowded && copy > index && line.startsWith('  ')) return 1
-    isExemplar = line.startsWith(EXEMPLARS) || (isExemplar && line.startsWith('  '))
+    if (!line.startsWith('  ')) isExemplar = line.startsWith(EXEMPLARS)
+    else if (isExemplar && isCrowded) return 1
     if (line === FIELDS) block = 2
     else if (WHOLE_BLOCKS.some(head => line.startsWith(head))) block = 0
     else if (!line.startsWith('  ')) block = undefined
@@ -395,7 +395,7 @@ function cutRanks(told: readonly string[], isCrowded: boolean): number[] {
   })
 }
 
-/** The first look at one entry, cut to one readable go: the head, whether plugins may put there, what code gives back, how to try one, the exemplars, the ports lent, the member to copy and a share of what is placed now stay whole; the rest stays while it fits, the fields last, since each can be read on its own. An exemplar gives way before any line of the member to copy. */
+/** The first look at one entry, cut to one readable go: the head, whether plugins may put there, what code gives back, how to try one, the exemplars, the ports lent, the member to copy and a share of what is placed now stay whole; the rest stays while it fits, the fields last, since each can be read on its own. Exemplars give way first where these do not fit. */
 export function firstLook(lines: readonly string[]): readonly string[] {
   const at = lines.indexOf('now:')
   const told = at < 0 ? lines : lines.slice(0, at)
