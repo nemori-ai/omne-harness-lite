@@ -30,6 +30,7 @@ private func told(of number: CGWindowID) -> (pid_t, CGRect)? {
 
 extension Window {
   func front() throws -> Front? {
+    if isMute { return nil }
     let app = AXUIElementCreateApplication(run.pid)
     let focused = try attribute(app, kAXFocusedWindowAttribute).map { $0 as! AXUIElement }
     // One with a sheet on it never has the keyboard itself.
@@ -52,6 +53,7 @@ extension Window {
   }
   /// It has the keyboard of its application, or a sheet on it has.
   func hasKeyboard() throws -> Bool {
+    if isMute { return false }
     let app = AXUIElementCreateApplication(run.pid)
     var at = try attribute(app, kAXFocusedWindowAttribute).map { $0 as! AXUIElement }
     while let here = at {

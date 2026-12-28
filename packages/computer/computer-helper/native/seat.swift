@@ -164,7 +164,7 @@ final class SeatWatch: @unchecked Sendable {
   private let system = AXUIElementCreateSystemWide()
   private let clipboard: NSPasteboard
   /// Whoever else has to look closely while something is sent.
-  var onAct: () -> Void = {}
+  var onAct: (pid_t) -> Void = { _ in }
   /// Where nobody looks: what lies over what there takes nothing from the person.
   var unseen: () -> CGRect? = { nil }
   /// Those from which the keys of the person are kept.
@@ -221,7 +221,7 @@ final class SeatWatch: @unchecked Sendable {
   }
   /// The step under way there is about to send something.
   func acts(on target: pid_t) {
-    onAct()
+    onAct(target)
     lock.withLock {
       guard let one = all[target] else { return }
       all[target]?.sentAt = uptime()

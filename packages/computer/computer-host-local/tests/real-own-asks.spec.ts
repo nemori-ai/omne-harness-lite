@@ -7,7 +7,12 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { ActStep } from '@omne-harness/computer-contract'
 import { BOXES } from '@omne-harness/computer-testbed/apps'
-import { EDGES, MAY_ADD_A_SCREEN, TRIAL_APPS, trialLog } from '@omne-harness/computer-testbed/outside'
+import {
+  EDGES,
+  MAY_ADD_A_SCREEN,
+  TRIAL_APPS,
+  trialLog,
+} from '@omne-harness/computer-testbed/outside'
 import { expect, it } from 'vitest'
 import { given, trials } from './own.ts'
 
@@ -90,11 +95,21 @@ it(
           const on = await own.ref(/pop up button "Few" .*?ref=(\S+)/u)
           return own.act({ do: 'pick', on, option })
         }
-        return { plain: picks(plain), spaced: picks(spaced), like: picks(like), again: picks(spaced) }
+        return {
+          plain: picks(plain),
+          spaced: picks(spaced),
+          like: picks(like),
+          again: picks(spaced),
+        }
       })
       all.push(came)
     }
-    const each = { plain: ['done', []], spaced: ['done', []], like: ['done', []], again: ['done', []] }
+    const each = {
+      plain: ['done', []],
+      spaced: ['done', []],
+      like: ['done', []],
+      again: ['done', []],
+    }
     expect(all).toEqual([each, each])
     // At a space some engines open the list, and bring the window up with it.
     expect(page.lines()).not.toContain('space')

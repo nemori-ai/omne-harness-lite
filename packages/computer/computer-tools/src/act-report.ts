@@ -20,6 +20,7 @@ const SEEN: Readonly<Record<Proof, string>> = {
   itself: 'it changed',
   window: 'a window came or went',
   elsewhere: 'the window changed',
+  keyboard: 'the keyboard went on',
   already: 'it was so already, so nothing was done',
   awaited: 'it came to be so',
 }
@@ -147,7 +148,12 @@ function choicesOf(steps: readonly StepReport[]): readonly string[] {
       ? [`step ${String(at + 1)} may mean:`, ...step.among.slice(0, MOST_AMONG).map(itemLine)]
       : [],
   )
-  const all = [...lines, ...among]
+  const went = steps.flatMap((step, at) =>
+    step.end === 'done' && step.went !== undefined
+      ? [`step ${String(at + 1)} brought the keyboard to:`, itemLine(step.went)]
+      : [],
+  )
+  const all = [...lines, ...among, ...went]
   return all.length === 0 ? [] : [externalData(all.join('\n'))]
 }
 

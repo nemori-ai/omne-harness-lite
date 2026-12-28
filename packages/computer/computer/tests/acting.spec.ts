@@ -286,6 +286,55 @@ describe('what is no evidence', () => {
   })
 })
 
+describe('where the keyboard is after a step', () => {
+  const tab: ActStep = { do: 'press', key: 'tab', held: [] }
+  const from = async (
+    first: string | null,
+    next: string | null,
+    steps: (ref: string) => ActStep[],
+  ) => {
+    const { window, hands, open, act } = world()
+    const goes = (to: string | null) => {
+      window.elements = window.elements.map(({ states, ...one }) => {
+        const others = states.filter(state => state !== 'focused')
+        return { ...one, states: one.id === to ? [...others, 'focused'] : others }
+      })
+    }
+    goes(first)
+    const ref = await open()
+    hands.next = () => {
+      goes(next)
+      return { kind: 'sent', kept: false }
+    }
+    const report = valueOf(await act(ref, steps(ref)))
+    return { ...report, ref, did: hands.did.length }
+  }
+
+  it('is told of a key that took it on, and the next step may count on it', async () => {
+    const { steps, ref, stopped } = await from('a', 'b', () => [tab, save])
+    expect(steps[0]).toMatchObject({
+      end: 'done',
+      proof: 'keyboard',
+      went: { ref: `${ref}:b`, role: 'button', name: 'Save' },
+    })
+    expect([steps[1]!.end, stopped]).not.toContain('not-done')
+  })
+
+  it('is told of a press that brought it into what is written in, and not of one that only chose a button', async () => {
+    const pressed = (id: string) => (ref: string) => [click(`${ref}:${id}`)]
+    expect((await from('b', 'a', pressed('a'))).steps).toMatchObject([{ proof: 'keyboard' }])
+    expect((await from('a', 'b', pressed('b'))).steps).toEqual([{ end: 'sent' }])
+  })
+
+  it('says nothing where nothing had it before, where it stays, and where our own writing put it', async () => {
+    expect((await from(null, 'a', () => [tab])).steps).toEqual([{ end: 'sent' }])
+    expect((await from('a', 'a', () => [tab])).steps).toEqual([{ end: 'sent' }])
+    expect((await from('b', 'a', ref => [fill(`${ref}:a`, '1', 'stay')])).steps).toEqual([
+      { end: 'sent' },
+    ])
+  })
+})
+
 describe('a password', () => {
   it.each([
     ['a', []],

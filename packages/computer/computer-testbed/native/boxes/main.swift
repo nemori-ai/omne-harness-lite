@@ -3,7 +3,9 @@
 import AppKit
 
 /// Begun by another, it is told where that one writes.
-private let isChild = CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "child"
+private let isChild = CommandLine.arguments.count == 3 && ["child", "mute"].contains(CommandLine.arguments[1])
+/// It draws its window and takes what is done in it, and answers nobody who asks what is there.
+private let isMute = isChild && CommandLine.arguments[1] == "mute"
 private let log = isChild
   ? URL(fileURLWithPath: CommandLine.arguments[2]) : Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("boxes.log")
 private func says(_ text: String) {
@@ -215,7 +217,7 @@ private final class Boxes: NSObject, NSApplicationDelegate, NSTextViewDelegate, 
     try? FileManager.default.copyItem(at: Bundle.main.executableURL!, to: place)
     let one = Process()
     one.executableURL = place
-    one.arguments = ["child", log.path]
+    one.arguments = [FileManager.default.fileExists(atPath: log.path + ".mute") ? "mute" : "child", log.path]
     try? one.run()
   }
   /// Hangs on its window, and what is written in it is no window's but its own.
@@ -263,6 +265,16 @@ private final class Child: NSObject, NSApplicationDelegate {
   @objc private func finish() {
     says("finished")
     NSApp.terminate(nil)
+  }
+}
+if isMute {
+  let (app, child) = (NSApplication.shared, Child())
+  app.setActivationPolicy(.regular)
+  child.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
+  while true {
+    autoreleasepool {
+      if let event = app.nextEvent(matching: .any, until: .distantFuture, inMode: .default, dequeue: true) { app.sendEvent(event) }
+    }
   }
 }
 private let boxes: NSObject & NSApplicationDelegate = isChild ? Child() : Boxes()

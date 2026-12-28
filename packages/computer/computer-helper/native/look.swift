@@ -32,6 +32,10 @@ struct Look {
   ]
 
   init(at window: Window, under id: String?, limits: LookLimits = LookLimits()) throws {
+    if window.isMute {
+      complete = false
+      return
+    }
     let start = try id.map { try window.part($0) } ?? window.element
     guard let start else { throw Refused.gone }
     var role: CFTypeRef?
@@ -239,6 +243,7 @@ private struct NameBook {
 /// Where in a window its password fields are: a picture of it is given with these painted over. Of a table only the rows
 /// that show are gone through, for the picture has no others. Throws rather than tell only some of them.
 func secretPlaces(in window: Window, milliseconds: Double = 4000) throws -> [CGRect] {
+  if window.isMute { throw Refused.passwordsUnsure }
   guard try attribute(window.element, kAXRoleAttribute) != nil else { throw Refused.withheld }
   let wanted = [
     kAXSubroleAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXChildrenAttribute, kAXVisibleRowsAttribute,

@@ -219,6 +219,15 @@ describe('the report', () => {
     expect(told([])).not.toMatch(/by its place|Press/u)
   })
 
+  it('says where the keyboard went, in words of the application', () => {
+    const went = { ref: 'w:c', role: 'text field', name: 'City', value: '', states: ['focused'] }
+    const steps = [{ end: 'done', proof: 'keyboard', went }] as const
+    const text = actText(report({ steps }), false)
+    expect(text).toContain('step 1 done: the keyboard went on')
+    const [, inside] = /external data begins[^\n]*\n([\s\S]*)\n\[external data ends/u.exec(text)!
+    expect(inside).toContain('step 1 brought the keyboard to:\n- text field "City"')
+  })
+
   it('leaves the reason to the step that was refused', () => {
     const steps = [{ end: 'refused', why: 'unfit' }] as const
     const text = actText(report({ steps, stopped: 'refused' as Stopped }), false)

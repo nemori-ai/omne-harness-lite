@@ -12,9 +12,14 @@ final class WindowPlaces: @unchecked Sendable {
     var frame: CGRect
     var window: AXUIElement?
     var tries = 0
+    /// Not tried again before this: it may only just have heard, or be shown on its way from one size to the next.
+    var next = 0.0
   }
+  /// Between one try and the next. They reach over all the time that an application may take, and end: one that puts its window
+  /// elsewhere each time has it so.
+  private static let pauses = [0.02, 0.05, 0.1, 0.2, 0.4, 0.8, 1.0]
   /// The system goes on telling of it for a while, and some applications take their time.
-  private static let seconds = 3.0
+  private static let seconds = 3.5
   private let lock = NSLock()
   private var kept: [CGWindowID: Kept] = [:]
   private var (until, isWatched) = (0.0, false)
@@ -41,7 +46,7 @@ final class WindowPlaces: @unchecked Sendable {
     var since = uptime()
     while uptime() < end, uptime() - since < 0.7 {
       let now = inOrder()
-      if lock.withLock({ now.contains { one in kept[one.id].map { $0.frame != one.frame && $0.window != nil && $0.tries < 5 } ?? false } }) { since = uptime() }
+      if lock.withLock({ now.contains { one in kept[one.id].map { $0.frame != one.frame && $0.window != nil && $0.tries <= Self.pauses.count } ?? false } }) { since = uptime() }
       usleep(10_000)
     }
   }
@@ -88,7 +93,8 @@ final class WindowPlaces: @unchecked Sendable {
         guard let was = kept[one.id], was.frame != one.frame else { continue }
         // They have hold of it themselves: where they let go of it is its place.
         if isTheirs { kept[one.id]?.frame = one.frame; continue }
-        guard was.tries < 5, let window = was.window else { continue }
+        guard was.tries <= Self.pauses.count, uptime() >= was.next, let window = was.window else { continue }
+        kept[one.id]?.next = uptime() + (was.tries < Self.pauses.count ? Self.pauses[was.tries] : 0)
         kept[one.id]?.tries += 1
         moved[one.pid, default: []].append((one.id, window, was.frame))
       }

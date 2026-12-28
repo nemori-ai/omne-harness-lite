@@ -30,6 +30,7 @@ import {
   type WindowFrame,
   type WindowNames,
   type WindowRef,
+  type StepReport,
 } from '@omne-harness/computer-contract'
 import type { DesktopAccount } from './account.ts'
 import type { Call, Somewhere } from './acting.ts'
@@ -145,15 +146,18 @@ type OpenInput = Readonly<{ allowed: Allowed; window: WindowRef | null; file?: s
 type Asked = Readonly<{ run?: string; key?: string; ref?: WindowRef | undefined }>
 type Place = Readonly<{ known: Known; held: Held }>
 
-function byReference(held: Held, asked: readonly ActStep[], { steps: told, found }: Acted) {
+function byReference(held: Held, asked: readonly ActStep[], { steps: told, found, went }: Acted) {
   const those = (at: number) => named(held, found.get(at) ?? [])
   const steps = asked.map((step, at) => {
     const isOne = 'on' in step && isCalled(step.on ?? undefined) && those(at).length === 1
     return isOne ? ({ ...step, on: those(at)[0]!.ref } as ActStep) : step
   })
-  const reports = told.map((one, at) =>
-    one.end === 'refused' && one.why === 'several' ? { ...one, among: those(at) } : one,
-  )
+  const reports = told.map((one, at): StepReport => {
+    if (one.end === 'refused' && one.why === 'several') return { ...one, among: those(at) }
+    if (one.end !== 'done') return one
+    const now = went.get(at)
+    return now === undefined ? one : { ...one, went: named(held, [now])[0]! }
+  })
   return { steps, reports }
 }
 

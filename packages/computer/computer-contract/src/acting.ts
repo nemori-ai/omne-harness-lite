@@ -92,10 +92,11 @@ export const OTHER_WAYS = ['pick', 'action', 'reference', 'place', 'keys', 'menu
 export type OtherWay = (typeof OTHER_WAYS)[number]
 
 /** What the application itself did after it took the input. That a value reads back as it was written is none. */
-export type Proof = 'typed' | 'itself' | 'window' | 'elsewhere' | 'already' | 'awaited'
+export type Proof = 'typed' | 'itself' | 'window' | 'elsewhere' | 'keyboard' | 'already' | 'awaited'
 
 export type StepReport =
-  | Readonly<{ end: 'done'; proof: Proof }>
+  /** `went`: where the keyboard is since, for one that moved it. */
+  | Readonly<{ end: 'done'; proof: Proof; went?: ElementInfo }>
   /** `has`: some of what there is instead, `more`: how many besides; `among`: those called so; `seenAt`: its place in the picture;
    * `open`: where one way does not go, the others that do now. */
   | Readonly<{
