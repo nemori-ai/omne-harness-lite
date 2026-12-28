@@ -107,8 +107,7 @@ export async function collectProcess(
     const staged = stage === null ? '' : await stage.finish()
     const status =
       outcome?.kind === 'completed' && !readFailure && !signal.aborted ? 'done' : 'unknown'
-    const named =
-      status === 'done' && isAllGone(outcome) ? '' : ` process=${JSON.stringify(handle.process)}`
+    const named = status === 'done' ? processLeft(handle, outcome) : processNamed(handle)
     const head = `${status}${named} output_mode=${handle.outputMode} stop=${stopped}\n${outcomeText(outcome)}${readFailure ? '\noutput_reader=unknown' : ''}\n${staged}`
     const written = [...streams.values()].reduce((sum, { text }) => sum + text.bytes, 0)
     const metadata = utf8Length(head) + written > maximum ? `${head}${CUT}` : head
@@ -242,10 +241,11 @@ function outcomeText(outcome: CommandOutcome | undefined): string {
   ]
   return `${ending}\n${lines.join('\n')}`
 }
-/** Whether nothing of a command is left that its process has to be named for; what is retained is named where it is told. */
-function isAllGone(outcome: CommandOutcome | undefined): boolean {
-  const residue = outcome?.kind === 'completed' ? outcome.residue?.kind : 'unknown'
-  return residue !== 'stopping' && residue !== 'unknown'
+const processNamed = ({ process }: ProcessHandle): string => ` process=${JSON.stringify(process)}`
+/** Names the process of a command that ended while something of it may still run; what is retained is named where it is told. */
+function processLeft(handle: ProcessHandle, outcome: CommandOutcome | undefined): string {
+  const residue = outcome?.kind === 'completed' ? outcome.residue?.kind : undefined
+  return residue === 'stopping' || residue === 'unknown' ? processNamed(handle) : ''
 }
 function residueLine(residue: ResidueReport | undefined): string | undefined {
   switch (residue?.kind) {
