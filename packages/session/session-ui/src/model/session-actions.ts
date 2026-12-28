@@ -247,6 +247,8 @@ function moves(deps: SessionActionDeps): readonly ActionItem[] {
       keys: at('global', 'Mod+N'),
       run: () => {
         deps.show(deps.pages.conversation)
+        // The new composer takes the focus only where nobody has moved it since: where it stood until now is no such place.
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
         const button = partAt(sessionListNew)
         if (controlAt(button) !== undefined) return pressed(button)()
         const driver = deps.driver()

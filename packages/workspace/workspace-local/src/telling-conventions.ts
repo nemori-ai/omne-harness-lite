@@ -26,7 +26,7 @@ export const workspaceTellingConventionsSettings: SettingDefinitions =
           title: TITLE,
           description:
             '打开之后，agent 每一步开始之前就知道哪个目录是什么，和认得它的 Plugin 写的那一句说明。关着时不读，也不说；你自己照样能按约定看目录，agent 照样能用 Plugin 带来的工具和 Skill。',
-          impact: '下一步起生效。只对写明了的目录有用，没写的一句不多说。',
+          impact: '下一步起。只对写明了的目录有用，没写的一句不多说。',
           clear: '回到默认：关。',
           adoption: 'next-read',
           experiment: {
