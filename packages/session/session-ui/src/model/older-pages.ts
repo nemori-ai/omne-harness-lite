@@ -14,8 +14,7 @@ function isThere(toward: Toward, page: Read, pages: number): boolean {
   return page.entries.some(({ entryId }) => BigInt(entryId) <= BigInt(toward.entry))
 }
 
-/** Reads on and gives the pages as one: the conversation is drawn once for them all. */
-export async function readToward(
+export async function readTowardAsOnePage(
   request: HistoryRequest,
   toward: Toward,
   read: (request: HistoryRequest) => Promise<HistoryAnswer>,

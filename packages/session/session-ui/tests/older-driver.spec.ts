@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { writeJsonText } from '@omne-harness/json-text'
 import type { ObserveSessionFrame } from '@omne-harness/session-protocol'
-import { readToward, type Toward } from '../src/model/older-pages.ts'
+import { readTowardAsOnePage, type Toward } from '../src/model/older-pages.ts'
 import { SessionDriver } from '../src/model/session-driver.ts'
 import type { HistoryAnswer, HistoryRequest } from '../src/model/session-machine.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
@@ -192,7 +192,7 @@ describe('reading further back toward an entry', () => {
     })
   const from = { cursor: '0' }
   const read = async (toward: Toward, reading = history()) => {
-    const answer = await readToward(from, toward, reading)
+    const answer = await readTowardAsOnePage(from, toward, reading)
     if (answer.outcome !== 'succeeded') return answer.outcome
     const { entries, next } = answer.body
     return {

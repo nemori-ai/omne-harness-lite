@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useState,
   useSyncExternalStore,
   type RefObject,
@@ -13,7 +14,8 @@ import {
   type RowTarget,
   type SaidTarget,
 } from '../model/entry-focus.ts'
-import type { Toward } from '../model/older-pages.ts'
+import type { Older, Toward } from '../model/older-pages.ts'
+import type { SessionDriver } from '../model/session-driver.ts'
 
 /** Where a jump to a message is asked for; absent: this tree has nobody who asks. */
 export const EntryFocusContext = createContext<EntryFocus | null>(null)
@@ -93,6 +95,21 @@ export type FurtherBack = Readonly<{
   leaveEnd?: () => void
 }>
 const NOWHERE = () => null
+
+export function useFurtherBack(
+  older: Older | undefined,
+  session: string | null,
+  driver: SessionDriver,
+) {
+  const further = older !== undefined && !older.exhausted
+  const ready = further && older.reading === null && session !== null
+  const loadOlder = useMemo(
+    () => (ready ? (toward: Toward) => driver.loadOlder(session, toward) : null),
+    [ready, driver, session],
+  )
+  const loadPage = useMemo(() => (loadOlder === null ? null : () => loadOlder(null)), [loadOlder])
+  return { further, loadOlder, loadPage }
+}
 
 // Shows what was asked for once its row is on the page (reading further back toward it while there is
 // more), scrolls it into view and gives its key to mark. The ask is taken once shown or the start is reached.
