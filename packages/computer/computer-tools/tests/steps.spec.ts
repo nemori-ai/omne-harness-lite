@@ -4,7 +4,8 @@ import { stepsOf } from '../src/steps.ts'
 
 const DOES =
   'do is one of click, fill, press, pick, set, select, menu, scroll, action, window, hover, drag, wait'
-const SPOT = 'needs on: the reference of an element, or the words on it, or [x, y] in the last picture of the window'
+const SPOT =
+  'needs on: the reference of an element, or the words on it, or [x, y] in the last picture of the window'
 const read = (...steps: unknown[]) => stepsOf(tree(steps))
 
 describe('the steps of an act', () => {
@@ -194,7 +195,10 @@ describe('the steps of an act', () => {
     [{ do: 'scroll', by: 'view' }, 'scroll by is one of down, up, left, right, or view with on'],
     [{ do: 'scroll', pages: 21 }, 'scroll pages is 1 to 20'],
     [{ do: 'scroll', pages: 0.5 }, 'scroll pages is 1 to 20'],
-    [{ do: 'action', name: 'x' }, 'action needs on: the reference of an element, or the words on it'],
+    [
+      { do: 'action', name: 'x' },
+      'action needs on: the reference of an element, or the words on it',
+    ],
     [{ do: 'action', on: 'w:a' }, 'action needs name: what the element lists'],
     [{ do: 'window', to: 'large' }, expect.stringContaining('its size as [width, height]')],
     [

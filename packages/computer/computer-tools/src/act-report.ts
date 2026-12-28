@@ -1,5 +1,6 @@
 import type {
   ActReport,
+  ActStep,
   Change,
   ElementInfo,
   Found,
@@ -81,22 +82,33 @@ const itemLine = ({ role, name, value, ref, states }: ElementInfo) =>
 
 const MOST_AMONG = 12
 const LEADS_ON: ReadonlySet<StepRefusal> = new Set(['no-quiet-way', 'unfit', 'disabled'])
+/** What a click at the same place does nothing for. */
+const INSTEAD: Readonly<Partial<Record<ActStep['do'], string>>> = {
+  hover:
+    'Your pointer cannot rest in a window that the person had open before. What shows only under it is often there all the same: read the structure, try action or menu with on, or go there with press tab; else hand it over',
+  drag: 'Something lies over the way there, or the keyboard would be taken from the person. For a slider use set, for an order use the keys or the menu of the application; or do this step again in a while',
+}
 /** Models that are told only what does not go give the work back: so the way that is left is told as a step to send. */
-function bySight({ why, seenAt }: Extract<StepReport, { end: 'refused' }>): string {
+function bySight(
+  { why, seenAt }: Extract<StepReport, { end: 'refused' }>,
+  does: ActStep['do'] | undefined,
+): string {
   if (!LEADS_ON.has(why)) return ''
+  const instead = does && INSTEAD[does]
+  if (instead !== undefined) return `. ${instead}`
   if (seenAt === undefined)
     return '. That is about this way, not about the task: do it by sight. Take a shot, click it by its place [x, y] in that picture, then press or fill there'
   const at = `[${seenAt.join(', ')}]`
   return `. That is about this way, not about the task: do it by sight. In the picture below it is at ${at}, so send {"do":"click","on":${at}}, then press, or fill with on ${at}, and look at the picture after it`
 }
 
-function stepLine(step: StepReport, at: number): string {
+function stepLine(step: StepReport, at: number, does?: ActStep['do']): string {
   const n = `step ${String(at + 1)}`
   switch (step.end) {
     case 'done':
       return `${n} done: ${SEEN[step.proof]}`
     case 'refused':
-      return `${n} refused reason=${step.why}: ${REFUSED[step.why]}${bySight(step)}`
+      return `${n} refused reason=${step.why}: ${REFUSED[step.why]}${bySight(step, does)}`
     case 'sent':
       return `${n} sent, no effect seen`
     case 'unknown':
@@ -178,11 +190,11 @@ function shownLines(shown: Found, change: Change | null, room: number): readonly
 }
 
 /** What became of each step and of the window, in no more than `REPORT_BYTES`. `look`: a picture was wanted. */
-export function actText(report: ActReport, look: boolean): string {
+export function actText(report: ActReport, look: boolean, asked: readonly ActStep[] = []): string {
   const { steps, stopped, change, frame, shown } = report
   const fixed = [
     headOf(report),
-    ...steps.map(stepLine),
+    ...steps.map((step, at) => stepLine(step, at, asked[at]?.do)),
     ...choicesOf(steps),
     ...(stopped === null || stopped === 'refused' ? [] : [`why: ${STOPPED[stopped]}`]),
     ...(change === null ? ['the window could not be read afterwards'] : []),

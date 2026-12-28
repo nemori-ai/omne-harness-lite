@@ -125,7 +125,12 @@ const USED: readonly Command[] = [
       APP,
       KIND,
       WINDOW,
-      { name: 'query', kind: 'text', required: true, description: 'Words to look for, with | between those of which any will do.' },
+      {
+        name: 'query',
+        kind: 'text',
+        required: true,
+        description: 'Words to look for, with | between those of which any will do.',
+      },
       { name: 'role', kind: 'string', description: 'Only elements of this role.' },
     ],
   },

@@ -245,11 +245,7 @@ const READ: Readonly<Record<ActStep['do'], Read>> = {
   scroll(fields) {
     const on = spotIn(fields, 'on') || null
     const isPlace = Array.isArray(on)
-    const by = oneOf(
-      fields,
-      'by',
-      on !== null && !isPlace ? ['view', ...SCROLLS] : [...SCROLLS],
-    )
+    const by = oneOf(fields, 'by', on !== null && !isPlace ? ['view', ...SCROLLS] : [...SCROLLS])
     const held = heldIn(fields)
     if (held === undefined) return `scroll ${HELD}`
     if (fields.has('on') && on === null)

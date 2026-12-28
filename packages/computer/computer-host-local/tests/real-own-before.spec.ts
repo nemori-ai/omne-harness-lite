@@ -31,7 +31,10 @@ it(
         await sleep(1_500)
         const own = await agent('before', BOXES.name)
         const at = await pointing(desktop, own, 'before', log)
-        await noted('presses', async () => [await at.click(at.part('Rich')), await at.click(at.part('Rich'))])
+        await noted('presses', async () => [
+          await at.click(at.part('Rich')),
+          await at.click(at.part('Rich')),
+        ])
         await noted('slides', () => at.drag(at.part('Slide', -80), at.part('Slide', 40)))
         await noted('drags', async () => [
           await at.drag(at.part('Card'), at.part('Shelf')),
@@ -48,7 +51,9 @@ it(
     expect(person).toMatchObject({ lost: 0, copied: 0, why: 'told' })
     expect(person!.typed).toBeGreaterThan(50)
     const [ours, edges] = [BOXES.name, basename(EDGES)]
-    expect(seen.raised.filter(line => line.startsWith(`${ours} `) && line.includes(edges))).toEqual([])
+    expect(seen.raised.filter(line => line.startsWith(`${ours} `) && line.includes(edges))).toEqual(
+      [],
+    )
     expect(seen.windowsMoved).toBe(0)
     expect(longestInFront(seen)).toBeLessThan(A_MOMENT_MS)
   },

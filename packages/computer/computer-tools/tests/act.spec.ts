@@ -1,5 +1,11 @@
 import { appFacts, seen } from '@omne-harness/computer/testing'
-import type { ActReport, AppDirectory, ElementInfo, Stopped } from '@omne-harness/computer-contract'
+import type {
+  ActReport,
+  ActStep,
+  AppDirectory,
+  ElementInfo,
+  Stopped,
+} from '@omne-harness/computer-contract'
 import { describe, expect, it, vi } from 'vitest'
 import { actText, REPORT_BYTES } from '../src/act-report.ts'
 import { answerBefore, describeUse, lendAppDirectory } from '../src/index.ts'
@@ -184,6 +190,15 @@ describe('the report', () => {
   ] as const)('says why the rest was not done: %s', stopped => {
     const text = actText(report({ steps: [{ end: 'not-done' }], stopped }), false)
     expect(text).toMatch(/\nwhy: .{12,}/u)
+  })
+
+  it('that is a drag or a hover is not told to be done by a click', () => {
+    const steps: ActReport['steps'] = [{ end: 'refused', why: 'no-quiet-way', seenAt: [1, 2] }]
+    const told = (step: ActStep) => actText(report({ steps, stopped: 'refused' }), false, [step])
+    expect(told({ do: 'drag', from: 'w:a', to: 'w:b' })).toMatch(/use set/u)
+    expect(told({ do: 'hover', on: 'w:a' })).toMatch(/read the structure/u)
+    expect(told({ do: 'hover', on: 'w:a' })).not.toContain('"do":"click"')
+    expect(told({ do: 'click', on: 'w:a', times: 1, held: [] })).toContain('"do":"click"')
   })
 
   it('leaves the reason to the step that was refused', () => {

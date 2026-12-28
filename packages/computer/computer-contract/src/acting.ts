@@ -1,4 +1,11 @@
-import type { ElementInfo, ElementRef, Found, WindowFrame, WindowInfo, WindowRef } from './windows.ts'
+import type {
+  ElementInfo,
+  ElementRef,
+  Found,
+  WindowFrame,
+  WindowInfo,
+  WindowRef,
+} from './windows.ts'
 
 export const MODIFIERS = ['cmd', 'shift', 'option', 'control'] as const
 export type Modifier = (typeof MODIFIERS)[number]

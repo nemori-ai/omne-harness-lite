@@ -255,7 +255,7 @@ async function acted(args: Arguments, desktop: Desktop, context: Context): Promi
     why: step.end === 'refused' ? step.why : null,
   }))
   return {
-    text: actText(settled.value, look),
+    text: actText(settled.value, look, steps),
     frame,
     data: { window, steps: ends, stopped },
   }

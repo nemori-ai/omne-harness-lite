@@ -154,7 +154,14 @@ export async function trials(
     noted: (name: string, trial: () => Promise<unknown>) => Promise<void>
     isBack: () => boolean
   }) => Promise<void>,
-  { typist = false, clicks = false, isFull = false, isBusy = false, isSlow = false, shiftMs = 110 } = {},
+  {
+    typist = false,
+    clicks = false,
+    isFull = false,
+    isBusy = false,
+    isSlow = false,
+    shiftMs = 110,
+  } = {},
 ): Promise<{ came: Record<string, unknown>; seen: Exposure; person: Typed | undefined }> {
   expect(apps.map(mayTry), 'none of them is open').toEqual(apps.map(() => true))
   const box = join(realpathSync(mkdtempSync(join(tmpdir(), 'own-'))), 'stopped.json')

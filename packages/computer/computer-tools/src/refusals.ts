@@ -227,9 +227,7 @@ const FAILURES: {
   'look-only': ({ liftable }) => ({
     kind: 'denied',
     why: ONLY_LOOKED_AT(liftable),
-    change: liftable
-      ? LIFTED
-      : 'Nothing changes that: tell the person what is to be done there',
+    change: liftable ? LIFTED : 'Nothing changes that: tell the person what is to be done there',
   }),
   'no-such-file': (_, asked) =>
     wrong(

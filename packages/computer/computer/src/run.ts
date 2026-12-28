@@ -87,7 +87,16 @@ const NEEDS: Readonly<Record<ActStep['do'], StepNeed>> = {
   wait: { ...HARMLESS, unseenIsFine: true, looks: true },
 }
 /** They move the keyboard or put something away; where nothing shows of it, nothing is lost by going on. */
-const MOVES: ReadonlySet<string> = new Set(['tab', 'escape', 'left', 'right', 'up', 'down', 'home', 'end'])
+const MOVES: ReadonlySet<string> = new Set([
+  'tab',
+  'escape',
+  'left',
+  'right',
+  'up',
+  'down',
+  'home',
+  'end',
+])
 const onlyMoves = (step: ActStep): boolean =>
   step.do === 'press' && MOVES.has(step.key) && step.held.every(held => held === 'shift')
 const needOf = (step: ActStep): StepNeed => ({
@@ -300,9 +309,7 @@ export class Run {
   }
 
   /** One called by its words is looked for now, and waited for: what the step before brings up takes its time. */
-  private async spots(
-    number: number,
-  ): Promise<readonly (HandSpot | undefined)[] | StepReport> {
+  private async spots(number: number): Promise<readonly (HandSpot | undefined)[] | StepReport> {
     const spots = this.order.spots[number]!
     if (!spots.some(isCalled)) return spots as readonly HandSpot[]
     const end = this.tools.timers.now() + COMES_WITHIN_MS

@@ -97,7 +97,11 @@ describe('a step that names an element by its words', () => {
 describe('what an act tells of', () => {
   it('is only what has one of the words, where some were asked for', async () => {
     const { act, shown } = await opened()
-    shown.elements = [...shown.elements, seen('b', 'static text', 'Total'), seen('c', 'link', 'Help')]
+    shown.elements = [
+      ...shown.elements,
+      seen('b', 'static text', 'Total'),
+      seen('c', 'link', 'Help'),
+    ]
     const { shown: told } = await act([{ do: 'press', key: 'tab', held: [] }], 'total|sum')
     expect(told).toMatchObject({ items: [{ name: 'Total' }], more: 0 })
     expect((await act([{ do: 'press', key: 'tab', held: [] }])).shown).toBeNull()

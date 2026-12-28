@@ -27,7 +27,10 @@ it(
         if (beside === undefined) return `no ${title} among ${JSON.stringify(windows)}`
         return (await own.inWindow(beside.window).press(button)).steps[0]!.end
       }
-      await noted('panel', async () => [await inWindow('Tools', 'Tools', 'Inside'), await heard('inside')])
+      await noted('panel', async () => [
+        await inWindow('Tools', 'Tools', 'Inside'),
+        await heard('inside'),
+      ])
       await noted('child', async () => [
         await inWindow('Child', 'Export', 'Finish'),
         await heard('finished'),
