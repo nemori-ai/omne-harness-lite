@@ -126,6 +126,7 @@ async function judgedOf(
 
 type Judging = Readonly<{
   releaseTarget?: ReleaseTarget
+  targetUnread: boolean
   input: Request
   rules: ActionRules
   principal: ToolPermissionAction['principal']
@@ -230,7 +231,31 @@ export async function judgeStanding(
   }
 }
 
-async function judgeGate(judging: Judging, gate: Judged): Promise<AdmissionDecision> {
+/** Of a gate a target of which is prohibited, an action that may land on that one is for a person to release, each time. */
+async function strictWhereUnread(
+  judging: Judging,
+  gate: Judged,
+): Promise<Judged | AdmissionDecision> {
+  const { targetUnread, picks, principal, input } = judging
+  if (!targetUnread || picks === undefined || gate.gate.kind === 'ungated') return gate
+  const of = gate.gate.gate
+  if (of.targeted !== true) return gate
+  const { capability, definition } = gate
+  const denies = await picks.deniesTarget({
+    principal,
+    tenant: input.tenant,
+    capability,
+    definition,
+    gate: of,
+  })
+  if (denies === 'unavailable')
+    return unavailable('the targets prohibited by the tenant could not be read now')
+  return denies ? { ...gate, gate: { ...gate.gate, gate: { ...of, ceiling: 'ask' } } } : gate
+}
+
+async function judgeGate(judging: Judging, asked: Judged): Promise<AdmissionDecision> {
+  const gate = await strictWhereUnread(judging, asked)
+  if ('kind' in gate) return gate
   const current = await judgeStanding(judging, gate, of => permissionAction(judging, gate, of))
   if (current.kind !== 'ask') return current
   if (gate.gate.kind === 'ungated') return undecidable('an action without a gate was asked about')
@@ -259,7 +284,7 @@ async function landingOf(
   performed: Judged,
   principal: ToolPermissionAction['principal'],
   readers: Readers,
-): Promise<ReleaseTarget | undefined | AdmissionDecision> {
+): Promise<ReleaseTarget | 'unread' | undefined | AdmissionDecision> {
   if (performed.target !== true) return undefined
   const targets = readers.readTargets?.()
   if (targets === undefined) return unavailable('the release target dependency is unavailable')
@@ -270,10 +295,13 @@ async function landingOf(
     effectiveArguments: performed.effectiveArguments,
   })
   // Not read in time is for now, and asked again; an answer a person gave must not be lost to it.
-  if (reading.kind === 'unavailable')
-    return reading.reason === 'timeout'
-      ? unavailable('the release target was not read in time')
-      : undecidedNow(reading.reason)
+  if (reading.kind === 'unavailable') {
+    if (reading.reason === 'timeout') return unavailable('the release target was not read in time')
+    readers.warn?.(
+      `action ${input.action} (${calledOf(input)}) is judged without its target: ${reading.reason}`,
+    )
+    return 'unread'
+  }
   return reading.kind === 'target' ? { key: reading.key, rows: reading.rows } : undefined
 }
 
@@ -313,12 +341,14 @@ async function judgeAdmitted(
   const gates = await judgedOf(input, who.principal, readers.readResolution, readers.carried)
   if ('kind' in gates) return gates
   const performed = gates[gates.length - 1]!
-  const landing = await landingOf(input, performed, who.principal, readers)
-  if (landing !== undefined && 'kind' in landing) return landing
+  const read = await landingOf(input, performed, who.principal, readers)
+  if (typeof read === 'object' && 'kind' in read) return read
+  const landing = read === 'unread' ? undefined : read
   if (effect !== null && boundTargetOf(input) !== landing?.key)
     return undecidedNow('The release target changed after the release question was opened.')
   const judging = {
     ...(landing === undefined ? {} : { releaseTarget: landing }),
+    targetUnread: read === 'unread',
     input,
     rules,
     principal: who.principal,

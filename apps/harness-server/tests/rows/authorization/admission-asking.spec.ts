@@ -85,6 +85,7 @@ async function world(setup: Setup = {}) {
       previews.push(asked)
       return { allow: true, deny: false }
     },
+    deniesTarget: async () => false,
     write: async () => 'written',
   }
   const forwarding = {
@@ -218,7 +219,11 @@ describe('an action whose gate asks', () => {
 
   it('waits when the tenant setting of the gate cannot be read now', async () => {
     const w = await world({
-      picks: { writable: async () => 'unavailable', write: async () => 'written' },
+      picks: {
+        writable: async () => 'unavailable',
+        deniesTarget: async () => false,
+        write: async () => 'written',
+      },
     })
     expect(await w.admit('ToyEcho', echoCall(w.forward, {}))).toEqual({
       kind: 'unavailable',
@@ -440,6 +445,7 @@ describe('an action that comes with an answer', () => {
 
   const unsaved: TenantPicks = {
     writable: async () => ({ allow: true, deny: true }),
+    deniesTarget: async () => false,
     write: async () => 'not-writable',
   }
 
@@ -612,6 +618,9 @@ it.each(['Web', 'Tools'] as const)(
   },
 )
 
+const readCard = (detail: Parameters<typeof writeJsonText>[0]) =>
+  JSON.parse(writeJsonText(detail)) as { options: readonly { id: string; offered: boolean }[] }
+
 describe('where a call lands, read through the one opening every command has', () => {
   const search = JSON.stringify({ command: 'search', params: { query: 'omne' } })
 
@@ -626,25 +635,72 @@ describe('where a call lands, read through the one opening every command has', (
     }
   })
 
-  it('cannot judge a call whose target cannot be read now, and leaves the reason in the log', async () => {
-    const warned: string[] = []
-    const w = await world({
-      rules: rules('Web'),
-      target: async () => ({
-        kind: 'unavailable',
-        reason: 'The selected search configuration is unavailable.',
-      }),
-      warn: line => warned.push(line),
+  describe('of which the target cannot be read now', () => {
+    const REASON = 'The selected search configuration is unavailable.'
+    const unread = { kind: 'unavailable', reason: REASON } as const
+    const picksOf = (denies: boolean | 'unavailable'): TenantPicks => ({
+      writable: async () => ({ allow: true, deny: true }),
+      deniesTarget: async () => denies,
+      write: async () => 'written',
     })
-    try {
-      expect(await w.admit('Web', search)).toMatchObject({ kind: 'undecidable' })
-      expect(warned).toEqual([
-        expect.stringContaining('The selected search configuration is unavailable.'),
-      ])
-      expect(warned[0]).toContain('Web')
-    } finally {
-      await w.forward.close()
-    }
+    const asking = (denies: boolean | 'unavailable', decide: NonNullable<Setup['decide']>) =>
+      world({
+        rules: rules('Web'),
+        targeted: true,
+        target: async () => unread,
+        picks: picksOf(denies),
+        decide,
+      })
+    const allowed = () => ({ kind: 'allow', evidence, release: VERDICT_RELEASE }) as const
+    const webGate = { ...gate, capabilityId: 'tool.Web', enforcementKey: 'tool.fetch' }
+
+    it('is judged as any other, by nothing that names a target, and leaves the reason in the log', async () => {
+      const warned: string[] = []
+      const w = await world({
+        rules: rules('Web'),
+        target: async () => unread,
+        warn: line => warned.push(line),
+      })
+      try {
+        const written = await w.admit('Web', search)
+        expect(written).toMatchObject({ kind: 'allow' })
+        expect(written).not.toHaveProperty('releaseTarget')
+        expect(w.judged.at(-1)).not.toHaveProperty('target')
+        expect(warned).toEqual([expect.stringContaining(REASON)])
+        expect(warned[0]).toContain('Web')
+      } finally {
+        await w.forward.close()
+      }
+    })
+
+    it('is asked about each time once a target of the gate is prohibited: it may be that one', async () => {
+      const w = await asking(true, ({ gate: { ceiling } }) =>
+        ceiling === 'ask' ? { kind: 'ask', evidence, gate: webGate } : allowed(),
+      )
+      try {
+        const ask = await w.admit('Web', search)
+        if (ask.kind !== 'need-decision') throw new Error(JSON.stringify(ask))
+        const offered = readCard(ask.card.detail!).options.filter(each => each.offered)
+        expect(offered.map(({ id }) => id).toSorted()).toEqual(['allow-once', 'deny-once'])
+      } finally {
+        await w.forward.close()
+      }
+    })
+
+    it('goes on by the setting where no target of the gate is prohibited, and waits where that cannot be read', async () => {
+      for (const [denies, kind] of [
+        [false, 'allow'],
+        ['unavailable', 'unavailable'],
+      ] as const) {
+        const w = await asking(denies, allowed)
+        try {
+          expect(await w.admit('Web', search)).toMatchObject({ kind })
+          expect(w.judged.every(({ gate: { ceiling } }) => ceiling === undefined)).toBe(true)
+        } finally {
+          await w.forward.close()
+        }
+      }
+    })
   })
 
   it('keeps the answer of the person while its target is only slow to read, and gives it its effect once it is read', async () => {
@@ -700,10 +756,12 @@ describe('where a call lands, read through the one opening every command has', (
     }
   })
 
-  it('cannot judge a call that lands on a target when nothing reads targets', async () => {
+  it('judges a call that lands on a target as one whose target cannot be read when nothing reads targets', async () => {
     const w = await world({ rules: rules('Web') })
     try {
-      expect(await w.admit('Web', search)).toMatchObject({ kind: 'undecidable' })
+      const written = await w.admit('Web', search)
+      expect(written).toMatchObject({ kind: 'allow' })
+      expect(written).not.toHaveProperty('releaseTarget')
     } finally {
       await w.forward.close()
     }
@@ -811,6 +869,7 @@ describe('the lasting answers at a gate declared targeted land on the target the
       },
       picks: {
         writable: async () => ({ allow: true, deny: true }),
+        deniesTarget: async () => false,
         write: async input => {
           written.push(input as never)
           answered = true
