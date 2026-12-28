@@ -151,8 +151,12 @@ export async function oldNamesOf(
     const meant = await Promise.all(mentions.map(mention => isMeant(mention, from)))
     if (!meant.includes(true)) continue
     const isMoved = from === old || from.startsWith(`${old}${flavor.sep}`)
-    const now = isMoved ? flavor.relative(root, `${next}${from.slice(old.length)}`) : path
-    lines.push({ path: now, line: line.number, text: line.excerpt })
+    const now = isMoved ? `${next}${from.slice(old.length)}` : from
+    lines.push({
+      path: isBelow ? flavor.relative(root, now) : now,
+      line: line.number,
+      text: line.excerpt,
+    })
   }
   return { kind: 'looked', lines, isWhole: searched.value.end.kind === 'complete' }
 }

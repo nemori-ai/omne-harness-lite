@@ -35,10 +35,10 @@ function world(texts: Readonly<Record<string, string>>, ends: object = { kind: '
       const wanted = new RegExp(pattern.regex, 'u')
       const hits = readdirSync(from, { recursive: true, withFileTypes: true })
         .filter(entry => entry.isFile())
-        .map(entry => relative(from, join(entry.parentPath, entry.name)))
+        .map(entry => join(entry.parentPath, entry.name))
         .toSorted()
         .flatMap(path =>
-          readFileSync(join(from, path), 'utf8')
+          readFileSync(path, 'utf8')
             .split('\n')
             .flatMap((excerpt, at) =>
               wanted.test(excerpt) ? [{ path, line: { number: at + 1, excerpt } }] : [],
