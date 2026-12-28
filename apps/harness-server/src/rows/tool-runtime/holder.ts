@@ -48,7 +48,6 @@ export type ToolSqlPorts = Readonly<{
 
 type Witnessed = { execution: string; sources: Set<string> }
 
-/** What a call was pinned to when it was accepted. */
 export type PinnedPlace = Readonly<{
   instances: readonly (PinnedInstance & Readonly<{ root?: string }>)[]
   files: FilesScope
