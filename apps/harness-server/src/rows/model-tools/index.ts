@@ -19,6 +19,7 @@ import { defineRow } from '../../row.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import { mountDecisionRoute } from '../tool-runtime/decision-routes.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { decidedViewExemplar } from './exemplar.ts'
 import { modelToolsHolder, type ModelToolsHolder } from './holder.ts'
 import { modelsPortEntry } from './models-port.ts'
 
@@ -92,7 +93,10 @@ export const modelToolsRowWith = ({ chatEffort }: Pick<ModelToolsHolder, 'chatEf
         child[modelRuntimeKey].registerResultReceiver(MODELS_CONSUMER, receiver)
         child[modelRuntimeKey].registerResultReceiver(MODELS_ASKER_CONSUMER, asking.receiver)
       })
-      ;(ctx.get(dynamisKey) as DynamisService).put([modelsPortEntry(ctx, asking)])
+      ;(ctx.get(dynamisKey) as DynamisService).put([
+        modelsPortEntry(ctx, asking),
+        decidedViewExemplar,
+      ])
       return {
         async stop() {
           asking.close()
