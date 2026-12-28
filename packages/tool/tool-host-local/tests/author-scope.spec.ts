@@ -2,12 +2,15 @@
 import { Context } from '@deepseek-ai/cordis'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed } from '@omne-harness/operation-result'
+import { createIndependentToolScope } from '@omne-harness/tool'
+import { completedFinal, createMemoryToolStartAuthority } from '@omne-harness/tool-contract/testing'
 import type { ToolBindingRegistry } from '@omne-harness/tool-contract/provider'
 import type { ToolGenerations } from '@omne-harness/tool-cordis-contract/cordis'
 import {
   ToolBindingsService,
   ToolGenerationsService,
 } from '@omne-harness/tool-cordis-contract/cordis'
+import { createLocalToolBindings } from '@omne-harness/tool-host-local'
 import { createLocalToolGenerations } from '@omne-harness/tool-host-local/author'
 import { afterEach, describe, expect, it } from 'vitest'
 import { fiberedRegistry, scriptedVerifier } from './binding-values.ts'
@@ -20,7 +23,7 @@ import {
   settings,
   unbox,
 } from './author-values.ts'
-import { evidence } from './coordinator-values.ts'
+import { callId, evidence, instanceId, operationId, request } from './coordinator-values.ts'
 
 type Generations = ToolGenerations<string, unknown, ContentBlock>
 type Registry = ToolBindingRegistry<string, unknown, ContentBlock>
@@ -65,10 +68,11 @@ async function world() {
   }
   await root.plugin(Bindings)
   const asked = { residency: 0 }
-  const standing: { scope: Context | undefined; before: () => Promise<void> } = {
-    scope: undefined,
-    before: async () => undefined,
-  }
+  const standing: {
+    scope: Context | undefined
+    before: () => Promise<void>
+    work: () => Promise<string>
+  } = { scope: undefined, before: async () => undefined, work: async () => 'done' }
   /** A host of tools: its generations are the service while it is there. */
   async function host(name: string) {
     let generations: Generations | undefined
@@ -89,7 +93,7 @@ async function world() {
         resolve: async authority => {
           await standing.before()
           return succeed({
-            module: authorModule(async () => 'done'),
+            module: authorModule(() => standing.work()),
             config: { authority, settings, construction },
             context: {
               access: authorAccess,
@@ -114,6 +118,46 @@ async function world() {
   return { root, registry, asked, standing, host }
 }
 
+/** Starts a call of the tool that stands, and gives what its author ends with. */
+async function underWay(registry: Registry) {
+  const [listing] = unbox(registry.listings(authorAccess))
+  if (listing === undefined) throw new Error('the tool is not listed')
+  const { definition, executor } = listing
+  const { layer } = authorAuthority
+  const fixed = request({
+    availability: { kind: 'available', definition, executor, layer },
+    settings,
+  })
+  const authority = createMemoryToolStartAuthority<string>()
+  const ended = Promise.withResolvers<unknown>()
+  const limits = {
+    authorBufferBytes: 1000,
+    authorBufferItems: 10,
+    authorWaitHistoryBytes: 1000,
+    authorWaitHistoryItems: 10,
+  }
+  const bindings = createLocalToolBindings({
+    registry,
+    authority,
+    catalog: { inspect: async () => succeed(fixed.availability) },
+    scope: ({ execution: { signal } }) =>
+      unbox(createIndependentToolScope({ signal, limits, process: null, waits: null })),
+    settle: async ({ outcome }) => {
+      ended.resolve(outcome)
+      return succeed(completedFinal())
+    },
+  })
+  const call = callId('under-way')
+  const execution = { tenant: authorAccess.tenant, call, instance: instanceId, generation: '1' }
+  const operation = operationId('under-way')
+  const start = { kind: 'start' as const, operation, executor, execution }
+  const input = { ...authorAccess, call, start, request: fixed }
+  const binding = unbox(await bindings.resolve(input))
+  const permit = unbox(await authority.prepare(input))
+  unbox(await binding.start({ ...input, permit }, {}))
+  return { ended: ended.promise }
+}
+
 const rows = (registry: Registry) => unbox(registry.snapshot({ scope: 'system' }))
 const ensure = (generations: Generations) =>
   generations.ensureLoaded({ authority: authorAuthority, access: authorAccess })
@@ -131,20 +175,23 @@ describe('a binding on the scope of what brought it', () => {
     expect(asked.residency).toBe(0)
   })
 
-  it('stands again, once, when it is brought back, though a call under way still has the one that went', async () => {
+  it('is not waited for by a call under way: that one ends with its own answer, and the tool stands again, once, meanwhile', async () => {
     const { root, registry, standing, host } = await world()
     const { generations } = await host('tool-host')
     const first = await scopeOf(root, 'official-plugin')
     standing.scope = first.ctx
-    const { key } = unbox(await ensure(generations))
-    const pinned = unbox(registry.pins(key))
+    const working = Promise.withResolvers<string>()
+    standing.work = () => working.promise
+    unbox(await ensure(generations))
+    const { ended } = await underWay(registry)
     await first.leave()
     expect(rows(registry)).toEqual([])
     standing.scope = (await scopeOf(root, 'official-plugin')).ctx
     expect(await ensure(generations)).toHaveProperty('ok.state', 'loaded')
     expect(await ensure(generations)).toHaveProperty('ok.state', 'recognized')
+    working.resolve('done by the one that went')
+    expect(await ended).toEqual({ kind: 'returned', value: 'done by the one that went' })
     expect(rows(registry)).toHaveLength(1)
-    expect(pinned).toBeDefined()
   })
 
   it('is not loaded by anybody on a scope that has gone, nor on one that goes meanwhile', async () => {

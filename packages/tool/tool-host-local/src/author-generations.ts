@@ -64,6 +64,7 @@ function authorHandles() {
         if (held.get(id) === fiber) held.delete(id)
       })
     },
+    /** With their host, on whichever scope they stand: left there one would come up for the next host, beside what that one loads. */
     dispose: () => Promise.all([...held.values()].map(fiber => fiber.dispose())),
   }
 }
@@ -81,7 +82,6 @@ export function createLocalToolGenerations<P, E, B extends ContentBlock>(
     })
   const retirement = new AbortController()
   const handles = authorHandles()
-  // A binding on another scope would wait there for the next host and stand beside what that one loads.
   input.host.effect(() => async () => {
     retired = true
     retirement.abort()
@@ -208,8 +208,7 @@ export function createLocalToolGenerations<P, E, B extends ContentBlock>(
             return current.digest === resolved.ok.module.executor.digest
               ? succeed({ key, state: 'recognized' })
               : fail({ kind: 'conflict' })
-          const scope = resolved.ok.scope ?? input.host
-          const fiber = scope.plugin(
+          const fiber = (resolved.ok.scope ?? input.host).plugin(
             createToolAuthorPlugin(resolved.ok.module, resolved.ok.context),
             resolved.ok.config,
           )
