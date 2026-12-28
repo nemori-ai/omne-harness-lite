@@ -276,7 +276,7 @@ struct Hand {
     let (aim, spot) = (try aim(), step["at"] as? [String: Any] ?? [:])
     let (count, held) = (step["times"] as? Int ?? 1, flags(step["held"] as? [String] ?? []))
     if count == 1, held.isEmpty, step["seconds"] == nil, step["turn"] as? Bool == true, spot["element"] != nil, let one = try pressable(spot) {
-      return try ask(one, kAXPressAction)
+      return try asks(one, kAXPressAction)
     }
     try go()
     try reveal(spot, in: aim)

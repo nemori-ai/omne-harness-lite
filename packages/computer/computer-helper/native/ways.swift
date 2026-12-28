@@ -46,15 +46,20 @@ extension Hand {
   /// One that opens a question answers only once that is over, so no answer in time is none here.
   mutating func ask(_ one: AXUIElement, _ action: String) throws {
     try go()
-    // One that does not take itself for the one in use keeps its floating panels out of sight, also one that is asked for now.
-    if staysAwake, !isInUse {
-      isInUse = true
-      try? gets(aim(), hears: window.hasKeyboard)
-    }
     acts()
     let answer = AXUIElementPerformAction(one, action as CFString)
     if [.actionUnsupported, .invalidUIElement].contains(answer) { throw Unable.stale }
     sent = true
+  }
+  /// As the first thing of a step. An application that does not take itself for the one in use keeps its floating panels out
+  /// of sight, also one that is asked for now. Not where a menu is open: that goes as its window is told so again.
+  mutating func asks(_ one: AXUIElement, _ action: String) throws {
+    try go()
+    if staysAwake, !isInUse {
+      isInUse = true
+      try? gets(aim(), hears: window.hasKeyboard)
+    }
+    try ask(one, action)
   }
   mutating func put(_ value: CFTypeRef, _ name: String, on one: AXUIElement) throws {
     try go()
@@ -123,7 +128,7 @@ extension Hand {
     if listed.contains(kAXIncrementAction), role == kAXIncrementorRole as String || !written.boolValue {
       for _ in 0..<200 where try !there() {
         let before = try number(one) ?? to
-        try ask(one, before < to ? kAXIncrementAction : kAXDecrementAction)
+        try asks(one, before < to ? kAXIncrementAction : kAXDecrementAction)
         guard try until(300, { try number(one) != before }) else { return .sent }
         // One step over it: the value asked for is between two of its steps, and it stays at the nearer.
         guard let after = try number(one), (before < to) != (after < to), try !there() else { continue }
@@ -149,7 +154,7 @@ extension Hand {
     // From in between a press may lead to the other one first.
     for _ in 0..<(now == 1 - wanted ? 1 : 2) where now != wanted {
       let before = now
-      try ask(one, kAXPressAction)
+      try asks(one, kAXPressAction)
       guard try until(500, { try state() != before }) else { return .sent }
       now = try state() ?? before
     }
@@ -210,7 +215,7 @@ extension Hand {
       throw NoSuchChoice(has: listed.map(said))
     }
     if try opensMenu(one), action == kAXPressAction { throw Unable.opensMenu }
-    try ask(one, action)
+    try asks(one, action)
   }
 
   private func titles(_ all: [AXUIElement]) throws -> [String] {
