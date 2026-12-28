@@ -34,12 +34,14 @@ const PLAN = {
   result: 'heat.md',
   parts: ['japan', 'germany', 'costs'].map(part),
 }
+const LISTED = { members: [{ name: 'EcoCute', why: 'japan', source: '' }], sources: [] }
 const CHECKED = { corrected: ['12 is 13'], unconfirmed: [], notes: '' }
 const RESULT = { result: 'heat.md', open: ['the 2026 figure'], missing: [] }
 
 /** What the agent of each step was told, by the step. */
-type Steps = Record<'plan' | 'research' | 'check' | 'whole', string[]>
+type Steps = Record<'list' | 'plan' | 'research' | 'check' | 'whole', string[]>
 const TOLD: Readonly<Record<keyof Steps, string>> = {
+  list: 'Your step is a list of what belongs',
   plan: 'Your step is the plan',
   research: 'Your step is to research and write one part',
   check: 'Your step is to make it complete and right',
@@ -52,6 +54,7 @@ const stepOf = (told: string): keyof Steps => {
 }
 
 const reportOf = (step: keyof Steps, told: string): Record<string, unknown> | string | null => {
+  if (step === 'list') return told.includes('The specialists: who works') ? null : LISTED
   if (step === 'plan') return PLAN
   if (step === 'whole') return RESULT
   if (step === 'research')
@@ -80,7 +83,7 @@ it(
   'any agent reads the method, and an agent of another definition runs the workflow by its name: every step has the words of the user whole, a part that fails and a check that fails stop nothing, and what is missing is told to the last step (DR-4)',
   { tags: ['slow'], timeout: 600_000 },
   async () => {
-    const steps: Steps = { plan: [], research: [], check: [], whole: [] }
+    const steps: Steps = { list: [], plan: [], research: [], check: [], whole: [] }
     const seen = new Set<string>()
     /** What the agent of a step answers. The first request of a dispatch is where its step was told. */
     const working: GatewayScript = request => {
@@ -139,8 +142,9 @@ it(
       },
     )
     expect(exitCode).toBe(0)
-    expect(Object.values(steps).map(told => told.length)).toEqual([1, 3, 2, 1])
+    expect(Object.values(steps).map(told => told.length)).toEqual([3, 1, 3, 2, 1])
     for (const told of Object.values(steps).flat()) expect(told).toContain(JSON.stringify(REQUEST))
+    expect(steps.plan[0]).toContain('EcoCute')
     const [whole = ''] = steps.whole
     expect(whole).toContain('12 is 13')
     expect(whole).toContain('nobody checked this part')

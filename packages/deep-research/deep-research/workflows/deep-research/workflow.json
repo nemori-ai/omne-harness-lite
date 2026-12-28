@@ -2,6 +2,7 @@
   "start": "take",
   "vars": {
     "ask": "",
+    "lists": [],
     "plan": null,
     "found": [],
     "end": null,
@@ -12,9 +13,110 @@
       "kind": "take",
       "exits": {
         "taken": {
-          "to": "plan",
+          "to": "lists",
           "set": {
             "ask": "answer.inputs.map(m, m.text).join('')"
+          }
+        }
+      }
+    },
+    "lists": {
+      "kind": "map",
+      "over": "[\"The surveys, reviews, handbooks, and official lists of the subject: open two or three of them, go through their headings, tables, and reference lists, and take down what they cover.\", \"The specialists: who works on the subject, which studies, cases, products, laws, or events they are known for, what the newest work of the last two years adds, and what they argue about. Search by names and in the languages of the subject.\", \"The request itself, taken apart: for each question and each word in it, the kinds of things that an answer must name, with the less known ones, such as the neighbours, exceptions, side effects, earlier forms, and opposite cases that people forget.\"]",
+      "join": "settle",
+      "limit": 3,
+      "body": {
+        "start": "list",
+        "vars": {
+          "found": null,
+          "why": ""
+        },
+        "nodes": {
+          "list": {
+            "kind": "agent",
+            "mode": "delegate",
+            "agent": "\"deep-research\"",
+            "instruction": "\"You do one step of the workflow deep-research. Other agents do the other steps. Follow the skill deep-research, sections 2 to 5, for this step only. Do not start the workflow, and do not ask anyone: nobody answers here. All paths are in the workspace.\\n\\nThis is the input of the workflow. `request` holds the words of the user, `context` what was settled with them, `folder` the place for the work, and `result` the file for the result:\\n\" + ask + \"\\n\\nYour step is a list of what belongs in the result. Two other agents make the same list from other angles, and what no list has will be missing in the end, so go for completeness: thirty to eighty members when the subject has them, each a proper name or an exact term and not a heading. Do not research the members and do not write about them. For a table or list, the members are its rows. Your angle:\\n\\n\" + item + \"\\n\\nFinish in about four minutes.\"",
+            "shape": {
+              "type": "object",
+              "properties": {
+                "members": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "The member, by the name a specialist uses."
+                      },
+                      "why": {
+                        "type": "string",
+                        "description": "In a few words, which question or part of the request it belongs to."
+                      },
+                      "source": {
+                        "type": "string",
+                        "description": "The address where you met it, or an empty string when you know it."
+                      }
+                    },
+                    "required": ["name", "why", "source"],
+                    "additionalProperties": false
+                  },
+                  "description": " The members, the ones that nobody may miss first."
+                },
+                "sources": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "The address of a source and what it is good for."
+                  },
+                  "description": "Sources that a researcher of this subject should read."
+                }
+              },
+              "required": ["members", "sources"],
+              "additionalProperties": false
+            },
+            "exits": {
+              "report": {
+                "to": "back",
+                "set": {
+                  "found": "answer.data.value"
+                }
+              },
+              "failed": {
+                "to": "lost",
+                "set": {
+                  "why": "answer.text"
+                }
+              },
+              "withdrawn": {
+                "to": "lost",
+                "set": {
+                  "why": "\"withdrawn\""
+                }
+              },
+              "blocked": {
+                "to": "lost",
+                "set": {
+                  "why": "answer.text"
+                }
+              }
+            }
+          },
+          "back": {
+            "kind": "return",
+            "value": "found"
+          },
+          "lost": {
+            "kind": "raise",
+            "reason": "why"
+          }
+        }
+      },
+      "exits": {
+        "done": {
+          "to": "plan",
+          "set": {
+            "lists": "answer.results"
           }
         }
       }
@@ -23,7 +125,7 @@
       "kind": "agent",
       "mode": "delegate",
       "agent": "\"deep-research\"",
-      "instruction": "\"You do one step of the workflow deep-research. Other agents do the other steps. Follow the skill deep-research, sections 2 to 5, for this step only. Do not start the workflow, and do not ask anyone: nobody answers here. All paths are in the workspace.\\n\\nThis is the input of the workflow. `request` holds the words of the user, `context` what was settled with them, `folder` the place for the work, and `result` the file for the result:\\n\" + ask + \"\\n\\nYour step is the plan.\\n\\n1. Look first: a few searches, sent together, and one or two sources that give an overview or enumerate what belongs.\\n2. Write the brief to `brief.md` in the work folder: the request in full, every limit in its own words, the outline of the result, and under each heading the full list of what belongs there, on both levels of section 2 of the skill. Add the good sources that you found. The only limits in the brief are the ones of the user: add none of your own about definitions, comparability, or missing data, and fix no table columns that the request does not fix.\\n3. Write into the brief, for each question of the user, the answer that you expect from what you know and saw, in one sentence. The parts test it and make it precise.\\n4. Divide the work into parts that can be researched at the same time without waiting for each other. For a report, a part is one or two headings of the outline, three to seven parts in all. For a long table or list, first settle which items belong and write them all into the brief, then make each part a batch of five to fifteen items with all the columns, eight parts at most. For a small request, one part is right.\\n5. Say in the brief in which form each part file is: Markdown text that goes into the report as it stands, or rows of the final table with the final columns and value formats.\\n\\nDo not research the parts. Finish in about five minutes.\"",
+      "instruction": "\"You do one step of the workflow deep-research. Other agents do the other steps. Follow the skill deep-research, sections 2 to 5, for this step only. Do not start the workflow, and do not ask anyone: nobody answers here. All paths are in the workspace.\\n\\nThis is the input of the workflow. `request` holds the words of the user, `context` what was settled with them, `folder` the place for the work, and `result` the file for the result:\\n\" + ask + \"\\n\\nYour step is the plan. Three agents, each from another angle, listed what belongs in the result; `value` holds the list, and an entry without `value` failed:\\n\" + json(lists) + \"\\n\\n0. Put the lists together: one entry for each member, whatever name it goes by. A member that only one list has is as good as the others when it answers the request. Leave out only what the request does not ask for.\\n\\n1. Look at one or two of the listed sources only where the lists leave the outline unclear.\\n2. Write the brief to `brief.md` in the work folder: the request in full, every limit in its own words, the outline of the result, and under each heading every member of the lists that belongs there, each with what to say about it, on both levels of section 2 of the skill. Add the good sources that you found. The only limits in the brief are the ones of the user: add none of your own about definitions, comparability, or missing data, and fix no table columns that the request does not fix.\\n3. Write into the brief, for each question of the user, the answer that you expect from what you know and saw, in one sentence. The parts test it and make it precise.\\n4. Divide the work into parts that can be researched at the same time without waiting for each other. For a report, a part is one or two headings of the outline, three to seven parts in all. For a long table or list, first settle which items belong and write them all into the brief, then make each part a batch of five to fifteen items with all the columns, eight parts at most. For a small request, one part is right.\\n5. Say in the brief in which form each part file is: Markdown text that goes into the report as it stands, or rows of the final table with the final columns and value formats.\\n\\nDo not research the parts. Finish in about five minutes.\"",
       "shape": {
         "type": "object",
         "properties": {

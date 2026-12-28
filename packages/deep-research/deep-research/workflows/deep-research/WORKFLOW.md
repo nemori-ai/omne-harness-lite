@@ -23,8 +23,9 @@ outcome:
 
 The method is in the skill `deep-research`. The steps:
 
-1. **plan** writes the brief, with everything that belongs in the result, and divides the work into parts.
-2. **parts** runs once for each part, six at a time: one agent researches and writes the part, another one opens its sources and corrects it. A part that fails does not stop the others.
-3. **whole** joins the parts, does what a failed part left open, and adds what only the whole can show.
+1. **lists** has three agents, each from another angle and without seeing the others, list what belongs in the result. What one agent does not think of, nobody would look for later.
+2. **plan** puts the lists together, writes the brief, and divides the work into parts.
+3. **parts** runs once for each part, six at a time: one agent researches and writes the part, another one opens its sources and corrects it. A part that fails does not stop the others.
+4. **whole** joins the parts, does what a failed part left open, and adds what only the whole can show.
 
 The brief and the parts stay in the folder, so that later questions can start from them.
