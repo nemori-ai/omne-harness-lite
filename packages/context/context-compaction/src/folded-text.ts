@@ -1,3 +1,8 @@
+import {
+  DEFAULT_COMPACTION_CONFIGURATION,
+  type StateFoldedWzConfiguration,
+} from './default-configuration.ts'
+
 export const WORD_RE = /\b[A-Za-z0-9_./:-]{3,56}\b/g
 export const UNICODE_SCRIPT_RE = /[À-ɏЀ-ӿ؀-ۿ぀-ヿ가-힯]{3,32}/gu
 export const CJK_SEG_RE = /[一-鿿]{2,10}/gu
@@ -186,11 +191,14 @@ function isPairEnd(text: string, at: number, code: number): boolean {
   return lead >= 0xd800 && lead <= 0xdbff
 }
 
-export function normalizeTerm(raw: string): string {
+export function normalizeTerm(
+  raw: string,
+  { mapPathChars }: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
+): string {
   let word = raw.replace(/^[.,:;()[\]{}<>"'`_*#/-]+/u, '').replace(/[.,:;()[\]{}<>"'`_*#/-]+$/u, '')
-  if (word.includes('/') && word.length > 34) {
+  if (word.includes('/') && word.length > mapPathChars) {
     const parts = word.split('/').filter(Boolean)
-    word = parts.length >= 2 ? parts.slice(-2).join('/') : word.slice(-34)
+    word = parts.length >= 2 ? parts.slice(-2).join('/') : word.slice(-mapPathChars)
   }
   return word
 }
@@ -216,14 +224,17 @@ export const isMachineNumber = (word: string): boolean =>
   /^[0-9a-f]{8}(-?)(?:[0-9a-f]{4}\1){3}[0-9a-f]{12}$/iu.test(word) ||
   /^(?=.*\d{5})\d+(?::\d+)+$/u.test(word)
 
-const isNoise = (word: string): boolean =>
-  word.length < 3 ||
-  word.length > 38 ||
+const isNoise = (word: string, by: StateFoldedWzConfiguration): boolean =>
+  word.length < by.mapWordLeastChars ||
+  word.length > by.mapWordMostChars ||
   STOP_TERMS.has(word.toLowerCase()) ||
   /^[_./:-]+$/u.test(word)
 
-export function isAnchorTerm(word: string): boolean {
-  if (isNoise(word) || /^(?:toolu|call)_/u.test(word) || isGeneratedId(word)) return false
+export function isAnchorTerm(
+  word: string,
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
+): boolean {
+  if (isNoise(word, by) || /^(?:toolu|call)_/u.test(word) || isGeneratedId(word)) return false
   const first = word[0] ?? ''
   if (first !== first.toLowerCase() && first === first.toUpperCase()) return true
   if (/[_/.\-:]/u.test(word)) return true

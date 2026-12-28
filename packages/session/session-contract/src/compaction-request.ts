@@ -59,6 +59,7 @@ export function compactionAfterTerminal(
 
 const ENDINGS = [
   'nothing-to-compact',
+  'handoffs-spent',
   'failed',
   'cancelled',
   'adoption-refused',

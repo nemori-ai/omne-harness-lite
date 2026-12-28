@@ -10,6 +10,7 @@ import {
   CompactionModelEvidence,
   compactionModelEvidenceKey,
 } from '../../model/compaction-evidence.ts'
+import { CompactionParameters, compactionParametersKey } from '../../model/compaction-parameters.ts'
 import { createContextCompactionRow } from './index.ts'
 import { DEFAULT_COMPACTION_BINDING } from '../../assembly/compaction-provider.ts'
 
@@ -31,24 +32,26 @@ const rowConfig = z.strictObject({
 export const contextCompactionRow = createContextCompactionRow({
   binding: DEFAULT_COMPACTION_BINDING,
   inject: [modelPreparationResourcesKey],
-  provides: [compactionModelEvidenceKey],
+  provides: [compactionModelEvidenceKey, compactionParametersKey],
   Config: rowConfig,
   executor(ctx, store, access, config) {
     const { handoff, tuning } = config as z.output<typeof rowConfig>
+    const configuration = {
+      ...DEFAULT_COMPACTION_CONFIGURATION,
+      ...tuning,
+      ...(handoff && {
+        handoffDistortionThreshold: handoff.distortionThreshold,
+        handoffSteps: handoff.steps,
+      }),
+    }
     const executor = createDefaultCompactionExecutor({
       store,
       resources: ctx.get(modelPreparationResourcesKey) as ModelPreparationResources<unknown>,
       access,
-      configuration: {
-        ...DEFAULT_COMPACTION_CONFIGURATION,
-        ...tuning,
-        ...(handoff && {
-          handoffDistortionThreshold: handoff.distortionThreshold,
-          handoffSteps: handoff.steps,
-        }),
-      },
+      configuration,
     })
     new CompactionModelEvidence(ctx, executor)
+    new CompactionParameters(ctx, configuration)
     return executor
   },
 })

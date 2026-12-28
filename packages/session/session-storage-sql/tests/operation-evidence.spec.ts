@@ -107,6 +107,7 @@ describe('the migration of the evidence table', () => {
       'session.directory/004-selected-drb',
       'session/009-compaction-index',
       'session/019-model-view-shape',
+      'session/022-reply-index',
       'session/010-session-archive',
       'session/011-authorization-context',
       'session/012-call-left',

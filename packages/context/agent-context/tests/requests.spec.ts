@@ -732,7 +732,9 @@ describe('failures', () => {
 describe('compaction assessment and resume', () => {
   async function planned(options: WorldOptions = {}, asked: { asksNothing?: true } = {}) {
     const w = await createWorld({ meter: meterBy(500), ...options })
-    const original = okOf(await prepared(w, asked))
+    const conditions = { ...w.conditions, compactionRequested: true as const }
+    const held = asked.asksNothing === true ? { ...asked, conditions } : asked
+    const original = okOf(await prepared(w, held))
     if (original.kind !== 'needs-compaction') throw new Error('expected compaction')
     const frozen = okOf(await w.compactionInputs.read({ ...w.access, reference: original.input }))
     const task = {

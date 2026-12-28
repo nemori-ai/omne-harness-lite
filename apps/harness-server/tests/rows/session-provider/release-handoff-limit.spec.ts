@@ -85,6 +85,19 @@ it(
           throw new Error(JSON.stringify(waiting))
         expect(waiting.body.waiting.cause).toMatchObject({ kind: 'handoffs-spent' })
 
+        // A person who asks for a compaction now hears that there is none, and why; the model does not.
+        const compacting = { ...where, controlId: 'compact' }
+        expect(await client['compact-session'](compacting)).toMatchObject({ outcome: 'succeeded' })
+        const pressed = await settled(tree, session, LIMIT + 2)
+        expect(outcomesOf(pressed).at(-1)).toBe('completed')
+        expect(count(pressed, 'message.compaction')).toBe(count(entries, 'message.compaction'))
+        const heard = pressed.filter(({ kind }) => kind === 'session.compaction-ended')
+        // The first is the end of the Run that was full; the second is the answer to the person.
+        expect(heard.map(({ payload }) => payload)).toMatchObject([
+          { ended: { ending: 'handoffs-spent', calledFor: 'budget' } },
+          { ended: { ending: 'handoffs-spent', calledFor: 'requested' } },
+        ])
+
         const value = { kind: 'set', value: { kind: 'boolean', value: true } } as const
         const lifting = { ...where, controlId: 'lift', setting: UNLIMITED, value }
         expect(await client['set-session-setting'](lifting)).toMatchObject({ outcome: 'succeeded' })
@@ -99,7 +112,7 @@ it(
         ])
         const sent = await tree.cli(['send-input', '--session', session, '--text', GO_ON])
         expect(sent.status, sent.stderr).toBe(0)
-        const further = await settled(tree, session, LIMIT + 3)
+        const further = await settled(tree, session, LIMIT + 4)
         expect(outcomesOf(further).slice(-2)).toEqual(['handed-off', 'completed'])
         expect(count(further, 'session.opened')).toBe(LIMIT + 1)
         expect(count(further, LIMIT_REACHED)).toBe(1)

@@ -6,7 +6,11 @@ import {
 } from '@omne-harness/agent-contract'
 import type { Message, RecordEntryRef } from '@omne-harness/message'
 import { succeed } from '@omne-harness/operation-result'
-import { retainPercentOf, type StateFoldedWzConfiguration } from './default-configuration.ts'
+import {
+  DEFAULT_COMPACTION_CONFIGURATION,
+  retainPercentOf,
+  type StateFoldedWzConfiguration,
+} from './default-configuration.ts'
 import {
   foldEntryOf,
   genreOf,
@@ -143,8 +147,11 @@ export function isSingleAssistant(unit: Unit): boolean {
   return unit.indexes.length === 1 && unit.entry?.role === 'assistant'
 }
 
-export function dropRank(unit: Unit): number {
-  if (isSingleAssistant(unit) && unit.tokens <= 2400) return 0
+export function dropRank(
+  unit: Unit,
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
+): number {
+  if (isSingleAssistant(unit) && unit.tokens <= by.retainReplyMostTokens) return 0
   if (!isSingleUser(unit)) return 1
   return 2
 }
@@ -160,22 +167,31 @@ export function initialSelection(units: readonly Unit[], targetBudget: number): 
   return { kept, used, budget: targetBudget }
 }
 
-export function adjustedBudget(units: readonly Unit[], targetBudget: number): number {
+export function adjustedBudget(
+  units: readonly Unit[],
+  targetBudget: number,
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
+): number {
   const total = units.reduce((sum, unit) => sum + unit.tokens, 0)
   const firstTokens = units[0]?.tokens ?? 0
   if (total > targetBudget || units.length <= 1) return targetBudget
   return Math.max(
     Math.min(512, targetBudget),
-    Math.min(targetBudget, Math.floor((total - firstTokens) * 0.9)),
+    Math.min(targetBudget, Math.floor((total - firstTokens) * by.retainShortHistoryShare)),
   )
 }
 
-export function selectTail(units: readonly Unit[], selection: Selection, tailCap: number): void {
+export function selectTail(
+  units: readonly Unit[],
+  selection: Selection,
+  tailCap: number,
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
+): void {
   for (let at = units.length - 1; at >= 0; at -= 1) {
     const unit = units[at]
     if (unit === undefined || selection.kept.has(at) || unit.blocked) continue
     const fits = selection.used + unit.tokens <= tailCap
-    const seed = selection.kept.size === 0 && unit.tokens < 14_000
+    const seed = selection.kept.size === 0 && unit.tokens < by.retainLastTokens
     if (!fits && !seed) break
     selection.kept.add(at)
     selection.used += unit.tokens
@@ -199,57 +215,75 @@ export function userCandidateFits(
   unit: Unit,
   selection: Selection,
   userCap: number,
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
 ): boolean {
-  if (at === 0 && unit.tokens <= Math.floor(selection.budget * 0.25)) return true
-  return unit.tokens <= 6500 && selection.used + unit.tokens <= userCap
+  if (at === 0 && unit.tokens <= Math.floor(selection.budget * by.retainFirstUserShare)) return true
+  return unit.tokens <= by.retainUserTokens && selection.used + unit.tokens <= userCap
 }
 
-export function selectUsers(units: readonly Unit[], selection: Selection): void {
-  const userCap = Math.floor(selection.budget * 0.82)
+export function selectUsers(
+  units: readonly Unit[],
+  selection: Selection,
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
+): void {
+  const userCap = Math.floor(selection.budget * by.retainUserShare)
   for (const at of userCandidateOrder(units.length)) {
     if (selection.kept.has(at)) continue
     const unit = units[at]
     if (unit === undefined || unit.blocked || !isSingleUser(unit)) continue
     if (skipUserCandidate(unit)) continue
-    if (!userCandidateFits(at, unit, selection, userCap)) continue
+    if (!userCandidateFits(at, unit, selection, userCap, by)) continue
     selection.kept.add(at)
     selection.used += unit.tokens
   }
 }
 
-export function assistantDensity(unit: Unit, at: number, count: number): number {
+export function assistantDensity(
+  unit: Unit,
+  at: number,
+  count: number,
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
+): number {
   const text = unit.entry?.text ?? ''
-  const recency = 0.65 + 0.35 * (at / Math.max(1, count))
+  const recency = 1 - by.retainRecencyShare + by.retainRecencyShare * (at / Math.max(1, count))
   const structural = text.includes('=') || text.includes('`') || text.includes(':')
-  return (recency * (structural ? 1.25 : 1)) / Math.sqrt(Math.max(40, unit.tokens))
+  return (
+    (recency * (structural ? by.retainStructuredFactor : 1)) / Math.sqrt(Math.max(40, unit.tokens))
+  )
 }
 
 export function densityCandidate(
   units: readonly Unit[],
   at: number,
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
 ): { score: number; at: number; tokens: number } | null {
   const unit = units[at]
   if (unit === undefined || unit.blocked || !isSingleAssistant(unit)) return null
-  if (unit.tokens < 35 || unit.tokens > 2400) return null
-  return { score: assistantDensity(unit, at, units.length), at, tokens: unit.tokens }
+  if (unit.tokens < by.retainReplyLeastTokens || unit.tokens > by.retainReplyMostTokens) return null
+  return { score: assistantDensity(unit, at, units.length, by), at, tokens: unit.tokens }
 }
 
 export function densityCandidates(
   units: readonly Unit[],
   kept: ReadonlySet<number>,
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
 ): { score: number; at: number; tokens: number }[] {
   const candidates: { score: number; at: number; tokens: number }[] = []
   for (let at = units.length - 1; at >= 0; at -= 1) {
     if (kept.has(at)) continue
-    const candidate = densityCandidate(units, at)
+    const candidate = densityCandidate(units, at, by)
     if (candidate !== null) candidates.push(candidate)
   }
   return candidates
 }
 
-export function selectAssistantDensity(units: readonly Unit[], selection: Selection): void {
+export function selectAssistantDensity(
+  units: readonly Unit[],
+  selection: Selection,
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
+): void {
   if (selection.used >= selection.budget) return
-  const candidates = densityCandidates(units, selection.kept)
+  const candidates = densityCandidates(units, selection.kept, by)
   candidates.sort((left, right) => right.score - left.score)
   for (const candidate of candidates) {
     if (selection.used + candidate.tokens > selection.budget) continue
@@ -268,13 +302,15 @@ export function selectByDensity(
   units: readonly Unit[],
   targetBudget: number,
   genre: FoldGenre,
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
 ): Set<number> {
   const selection = initialSelection(units, targetBudget)
-  selection.budget = adjustedBudget(units, targetBudget)
-  const tailFraction = genre === 'trajectory' ? 0.56 : 0.9
-  selectTail(units, selection, Math.floor(selection.budget * tailFraction))
-  selectUsers(units, selection)
-  if (genre === 'trajectory') selectAssistantDensity(units, selection)
+  selection.budget = adjustedBudget(units, targetBudget, by)
+  const tailFraction =
+    genre === 'trajectory' ? by.retainTrajectoryTailShare : by.retainDialogueTailShare
+  selectTail(units, selection, Math.floor(selection.budget * tailFraction), by)
+  selectUsers(units, selection, by)
+  if (genre === 'trajectory') selectAssistantDensity(units, selection, by)
   dropIfAllKept(units, selection.kept)
   return selection.kept
 }
@@ -282,6 +318,7 @@ export function selectByDensity(
 export function prepareCovered(
   input: CompactionInput,
   refs: readonly RecordEntryRef[],
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
 ): { covered: (FoldEntry | null)[]; genre: FoldGenre } {
   const byRef = new Map(input.history.entries.map(entry => [entry.ref, entry] as const))
   const visible = input.history.logOrder.map((ref, index) => {
@@ -289,7 +326,10 @@ export function prepareCovered(
     return entry === undefined ? null : foldEntryOf(entry, index)
   })
   const covered = visible.slice(0, refs.length)
-  const genre = genreOf(visible.filter((entry): entry is FoldEntry => entry !== null))
+  const genre = genreOf(
+    visible.filter((entry): entry is FoldEntry => entry !== null),
+    by,
+  )
   return { covered, genre }
 }
 
@@ -304,14 +344,18 @@ export function retainedRefsOf(
     .map(({ ref }) => ref)
 }
 
-export function droppableOrder(units: readonly Unit[], kept: ReadonlySet<number>): number[] {
+export function droppableOrder(
+  units: readonly Unit[],
+  kept: ReadonlySet<number>,
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
+): number[] {
   return [...kept]
     .filter(at => !units[at]?.forced && !units[at]?.blocked)
     .sort((left, right) => {
       const l = units[left]
       const r = units[right]
       if (l === undefined || r === undefined) return left - right
-      return dropRank(l) - dropRank(r) || (l.indexes.at(-1) ?? 0) - (r.indexes.at(-1) ?? 0)
+      return dropRank(l, by) - dropRank(r, by) || (l.indexes.at(-1) ?? 0) - (r.indexes.at(-1) ?? 0)
     })
 }
 
@@ -383,9 +427,10 @@ export async function shrinkToBudget(
   measure: (messages: readonly Message[]) => CompactionReply<bigint>,
   kept: Set<number>,
   targetBudget: number,
+  by: StateFoldedWzConfiguration = DEFAULT_COMPACTION_CONFIGURATION,
 ): Promise<bigint | CompactionReply<CannotFit>> {
   const budget = BigInt(targetBudget)
-  const droppable = droppableOrder(units, kept)
+  const droppable = droppableOrder(units, kept, by)
   let retainedRefs = retainedRefsOf(units, kept)
   let measuredTokens = 0n
   for (let round = 0; round < 8; round += 1) {
@@ -414,8 +459,6 @@ export type PlanRoom = Readonly<{
   /** How much of its configured part the kept messages take, from 1 down. */
   kept: number
 }>
-/** Protected messages stay even where they take more than the part of the kept ones, up to this much of the room. */
-const PROTECTED_MOST = 0.85
 
 /** Plans what stays as it is within the room; protected messages come first. */
 export async function planFoldedCompaction(
@@ -432,7 +475,7 @@ export async function planFoldedCompaction(
     (history.base.kind === 'previous' && !refs.includes(history.base.record))
   )
     return succeed(floor('no complete prefix before the current work barrier'))
-  const { covered, genre } = prepareCovered(input, refs)
+  const { covered, genre } = prepareCovered(input, refs, configuration)
   const { units, error } = unitsOf(covered, input)
   if (error !== null) return succeed(error)
   const retainPercent = retainPercentOf(configuration, genre)
@@ -440,15 +483,22 @@ export async function planFoldedCompaction(
     units,
     input,
     measure,
-    Math.max(0, Math.floor(available * PROTECTED_MOST)),
+    Math.max(0, Math.floor(available * configuration.retainProtectedShare)),
   )
   if (typeof forcedTokens !== 'bigint') return forcedTokens
   const targetBudget = Math.max(
     Number(forcedTokens),
     Math.floor((available * share * retainPercent) / configuration.postCompactionMaxPercent),
   )
-  const kept = selectByDensity(units, targetBudget, genre)
-  const measuredTokens = await shrinkToBudget(units, input, measure, kept, targetBudget)
+  const kept = selectByDensity(units, targetBudget, genre, configuration)
+  const measuredTokens = await shrinkToBudget(
+    units,
+    input,
+    measure,
+    kept,
+    targetBudget,
+    configuration,
+  )
   if (typeof measuredTokens !== 'bigint') return measuredTokens
   const retainedSet = new Set(retainedRefsOf(units, kept))
   const summarizedCount = refs.filter(ref => !retainedSet.has(ref)).length

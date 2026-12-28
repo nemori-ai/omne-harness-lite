@@ -169,7 +169,7 @@ async function execute<P>(execution: Execution<P>): CompactionReply<CompactionEx
       .slice(coverablePrefix(history).length)
       .flatMap(ref => byRef.get(ref)?.represented ?? []),
   }
-  await readThrough(input)
+  await readThrough(input, configuration)
   const standing = await measureHistory(context, context.after)
   if ('failure' in standing) return settledOr(standing)
   let available = context.ceiling - standing.ok
@@ -189,7 +189,7 @@ async function execute<P>(execution: Execution<P>): CompactionReply<CompactionEx
     if (planned.ok.kind !== 'planned') return succeed(terminal(planned.ok))
     const plan = planned.ok
     const summarized = coveredEntries(context, plan.retained)
-    const progress = foldProgressOf(summarized, windowTokens)
+    const progress = foldProgressOf(summarized, windowTokens, configuration)
     const reading = handoffAdvice(history, plan.genre, progress, windowTokens, configuration)
     if (reading !== null && history.handoffsSpent === true) return succeed(terminal(SPENT))
     const limit = available + standing.ok
@@ -228,12 +228,15 @@ const SPENT = {
   diagnostic: 'the work was handed on as often as it may be',
 } as const
 
-async function readThrough({ history }: CompactionInput): Promise<void> {
+async function readThrough(
+  { history }: CompactionInput,
+  configuration: StateFoldedWzConfiguration,
+): Promise<void> {
   const pause = stretches()
   const position = new Map(history.logOrder.map((ref, index) => [ref, index] as const))
   for (const entry of history.entries) {
     const folded = foldEntryOf(entry, position.get(entry.ref) ?? 0)
-    if (!isPriorFolded(folded)) entryTerms(folded)
+    if (!isPriorFolded(folded)) entryTerms(folded, configuration)
     await pause()
   }
 }
@@ -276,10 +279,14 @@ type Reply = Awaited<CompactionReply<CompactionExecution>>
 type Done = Readonly<{ kind: 'done'; reply: Reply }>
 type Attempt = Done | Readonly<{ kind: 'no-room' }> | Readonly<{ kind: 'over-limit' }>
 
-function foldProgressOf(summarized: readonly FoldEntry[], windowTokens: number): FoldMeta {
+function foldProgressOf(
+  summarized: readonly FoldEntry[],
+  windowTokens: number,
+  configuration: StateFoldedWzConfiguration,
+): FoldMeta {
   const prior = readPriorFoldState(summarized)
   const previous: FoldMeta = prior.meta ?? { ...FRESH_META, epoch: prior.blocks }
-  return advanceFoldProgress(previous, summarized, windowTokens)
+  return advanceFoldProgress(previous, summarized, windowTokens, configuration)
 }
 
 export function handoffAdvice(
@@ -289,9 +296,9 @@ export function handoffAdvice(
   windowTokens: number,
   configuration: StateFoldedWzConfiguration,
 ): OnlineHandoffSensorReading | null {
-  const goesOn = history.canHandoff === true || history.handoffsSpent === true
-  if (!goesOn || history.base.kind !== 'previous') return null
-  if (history.protected.length > 0 || history.barriers.length > 0) return null
+  const settled = history.protected.length === 0 && history.barriers.length === 0
+  const due = history.handoffsSpent === true || (history.canHandoff === true && settled)
+  if (!due || history.base.kind !== 'previous') return null
   const reading = sensorReadingOf({ genre, progress, windowTokens, configuration })
   return reading.verdict === 'handoff-advised' ? reading : null
 }
@@ -328,8 +335,6 @@ function foldedMessageOf<P>(
   return 'rejected' in checked ? invalidOutput(`judgeCompaction: ${checked.rejected}`) : message
 }
 
-/** A text that left material out and takes less than this part of its room is written once more, with more of it. */
-const FILLED = 0.85
 const LEAST_ROOM = 120
 
 type FoldRoom = Readonly<{
@@ -390,7 +395,7 @@ async function writtenWithin<P, T>(
     if ('failure' in counted) return { kind: 'done', reply: settledOr(counted) }
     const taken = Math.max(1, counted.ok - (limit - room))
     if (counted.ok <= limit) {
-      const enough = whole || written !== null || taken >= room * FILLED
+      const enough = whole || written !== null || taken >= room * context.configuration.filledShare
       written = next
       if (enough) break
     }

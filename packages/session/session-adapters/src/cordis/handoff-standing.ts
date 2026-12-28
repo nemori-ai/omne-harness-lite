@@ -1,6 +1,7 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
 import {
   atHandoffLimit,
+  holdsTheRequest,
   mayHandOff,
   type SessionAccess,
   type SessionId,
@@ -8,7 +9,9 @@ import {
 } from '@omne-harness/session-contract'
 
 type Standing = Readonly<{ archive: string; canHandoff: boolean; handoffsSpent?: true }>
-type Asked = Parameters<typeof atHandoffLimit>[0] & Parameters<typeof mayHandOff>[0]
+type Asked = Parameters<typeof atHandoffLimit>[0] &
+  Parameters<typeof mayHandOff>[0] &
+  Parameters<typeof holdsTheRequest>[0]
 
 /** How often a work thread hands off, and whether somebody lifted that for one of them; null while that cannot be read. */
 export type HandoffLimit<P> = Readonly<{
@@ -61,8 +64,12 @@ export const handoffStanding = (
   session: SessionId,
   openWork: number,
   at: AtLimit = { kind: 'free' },
-): Standing => ({
-  archive: session,
-  canHandoff: snapshot !== null && mayHandOff(snapshot) && openWork === 0 && at.kind === 'free',
-  ...(at.kind === 'spent' && openWork === 0 ? { handoffsSpent: true } : {}),
-})
+): Standing => {
+  // The compaction somebody asked for is what is being answered, not something the answer waits for.
+  const awaited = openWork - (snapshot !== null && holdsTheRequest(snapshot) ? 1 : 0)
+  return {
+    archive: session,
+    canHandoff: snapshot !== null && mayHandOff(snapshot) && openWork === 0 && at.kind === 'free',
+    ...(at.kind === 'spent' && awaited === 0 ? { handoffsSpent: true } : {}),
+  }
+}

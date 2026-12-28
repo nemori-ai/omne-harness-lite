@@ -37,7 +37,8 @@ export function assemblyOutcome(
     }
   const judged = compactionVerdictOf({
     entered: entered(input),
-    overBudget: verdict.kind === 'needs-compaction',
+    // Where nothing is to be asked, no request is too large: only a person's own wish calls for a compaction.
+    overBudget: verdict.kind === 'needs-compaction' && input.asksNothing !== true,
     requested: input.compactionRequested === true && candidate.preparation.rows.length > 0,
     beforeRewrite,
   })

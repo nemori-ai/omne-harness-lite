@@ -1,12 +1,13 @@
 import { expect, it } from 'vitest'
 import {
+  COMPACTION_PARAMETERS,
   DEFAULT_COMPACTION_CONFIGURATION,
   isDefaultCompactionConfiguration,
 } from '../src/default-configuration.ts'
 import { encodeFoldCheckpoint, readFoldCheckpoint } from '../src/default-state.ts'
 
 it('ships the bounded state-folded-wz default configuration', () => {
-  expect(DEFAULT_COMPACTION_CONFIGURATION).toEqual({
+  expect(DEFAULT_COMPACTION_CONFIGURATION).toMatchObject({
     trajectoryRetainPercent: 8.5,
     dialogueRetainPercent: 3.0,
     postCompactionMaxPercent: 13.8,
@@ -14,21 +15,8 @@ it('ships the bounded state-folded-wz default configuration', () => {
     receiptMaxShare: 0.14,
     handoffDistortionThreshold: 0.05,
     handoffSteps: 2000,
-    statementsShare: 0.5,
-    mapShare: 0.33,
-    dialogueLedgerShare: 0.62,
-    trajectoryLedgerShare: 0.36,
-    batonLedgerShare: 0.8,
-    batonChangesShare: 0.4,
-    batonMapShare: 0.25,
-    statementsKept: 3,
-    answeredLeastTokens: 60,
-    answeredMostTokens: 750,
-    shownToolTokens: 1500,
-    shownCallTokens: 750,
-    shownUserTokens: 300,
-    shownSaidTokens: 4000,
   })
+  expect(Object.keys(DEFAULT_COMPACTION_CONFIGURATION)).toEqual(COMPACTION_PARAMETERS)
   expect(Object.isFrozen(DEFAULT_COMPACTION_CONFIGURATION)).toBe(true)
   expect(isDefaultCompactionConfiguration(DEFAULT_COMPACTION_CONFIGURATION)).toBe(true)
 })
@@ -55,6 +43,8 @@ it.each([
   ['no statement kept', { statementsKept: 0 }],
   ['share above one', { batonLedgerShare: 1.01 }],
   ['a reply quoted with less than its least', { answeredMostTokens: 59 }],
+  ['a word longer at least than at most', { mapWordLeastChars: 40 }],
+  ['more kept of a long statement than it has', { ledgerDialogueHeadChars: 361 }],
   ['extra field', { summaryAttempts: 3 }],
 ])('rejects invalid configuration %s', (_case, patch) => {
   const configuration = { ...DEFAULT_COMPACTION_CONFIGURATION, ...patch }
