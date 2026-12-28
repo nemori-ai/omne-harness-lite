@@ -131,7 +131,10 @@ export async function createSqliteStorage(
     },
     release: domain => core.domains.release(domain),
     idle: listener => core.domains.onIdle(listener),
-    rest: domain => core.domains.release(domain, 'idled'),
+    rest: async domain => {
+      await core.domains.settleWriteSet(domain)
+      return core.domains.release(domain, 'idled')
+    },
     presence: domain => core.domains.presenceOf(domain),
     opens: domain => core.domains.opens(domain),
     fileOf: domain =>

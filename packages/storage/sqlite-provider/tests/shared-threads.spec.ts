@@ -57,7 +57,9 @@ async function withDomains(provider: Provider, count: number): Promise<readonly 
   const domains = Array.from({ length: count }, (_, index) => domainOf(index))
   for (const transactionDomain of domains)
     expect(
-      kindOf(await provider.storage.registerCombination(registration(built, { transactionDomain }))),
+      kindOf(
+        await provider.storage.registerCombination(registration(built, { transactionDomain })),
+      ),
     ).toBe('registered')
   return domains
 }

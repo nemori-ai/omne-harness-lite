@@ -53,7 +53,6 @@ export class DueIndex {
   /** The earliest instant, as text; null: to be found again. An instant is ASCII, so its text sorts as its bytes do. */
   #earliest: string | null = LAST_INSTANT
 
-  /** The index from a read of every entry, or null when the read may have been cut. */
   static of(read: Extract<LedgerDueRead, { kind: 'complete' }>): DueIndex | null {
     if (read.entries.length >= DUE_KEPT) return null
     const index = new DueIndex()
@@ -70,14 +69,13 @@ export class DueIndex {
     return { kind: 'complete', entries }
   }
 
-  /** Follows a commit that answered committed. False: it holds too many to be read whole again, and is to be let go. */
   follows(input: LedgerCommitInput): boolean {
     const domain = domainOf(input.domain)
     for (const write of input.writes)
       if (write.kind === 'drop') this.#drop(domainIdOf(domain))
-      else if (write.kind === 'schedule')
-        this.#put({ domain, key: write.key, dueAt: write.dueAt })
-      else if (write.kind === 'unschedule') this.#remove(domainIdOf(domain), idOf(domain, write.key))
+      else if (write.kind === 'schedule') this.#put({ domain, key: write.key, dueAt: write.dueAt })
+      else if (write.kind === 'unschedule')
+        this.#remove(domainIdOf(domain), idOf(domain, write.key))
     return this.#entries.size < DUE_KEPT
   }
 
@@ -111,6 +109,6 @@ export class DueIndex {
   }
 
   #drop(of: string): void {
-    for (const id of [...(this.#idsOf.get(of) ?? [])]) this.#remove(of, id)
+    for (const id of this.#idsOf.get(of) ?? []) this.#remove(of, id)
   }
 }

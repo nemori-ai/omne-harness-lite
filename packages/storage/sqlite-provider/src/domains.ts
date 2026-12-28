@@ -139,7 +139,6 @@ export class Domains {
   private readonly providerGeneration: number
   private readonly workers = new Map<string, LiveWorker>()
   private workerGeneration = 0
-  /** Taken and not yet started: writers of single-owner domains, and of the rest. */
   private readonly reserved = { owner: 0, other: 0 }
   private limit: number
   private pressed = 0
@@ -157,7 +156,6 @@ export class Domains {
   private readonly opened = new Map<string, number>()
   private readonly left = new Map<string, Record<Left, number>>()
   private readonly seats: SeatTable
-  /** Where the writers of single-owner domains live together; null: each has a thread and a slot of its own. */
   private readonly shared: Readonly<{ threads: SharedThreads; open: number }> | null
 
   constructor(
@@ -296,7 +294,6 @@ export class Domains {
     this.resting.set(domain, timer)
   }
 
-  /** The slots writers take. Shared threads take theirs whether or not they run, so nobody has to leave for one. */
   writerSlots(): number {
     const owners = this.ownerWriters()
     const others = this.workers.size + this.reserved.owner + this.reserved.other - owners

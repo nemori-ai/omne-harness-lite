@@ -21,7 +21,8 @@ import { NOTHING, reportRoutes, type Declarations } from './daemon-routes.ts'
 import { noteCommits } from './unit-notes.ts'
 import { adoptWhenAsked, holdForRequest } from './unit-requests.ts'
 import { forwardedCalls } from './forwarded.ts'
-import { loginStateCodec } from '@omne-harness/legal-identity'
+import { loginStateCodec, tenantCodec } from '@omne-harness/legal-identity'
+import type { SessionId } from '@omne-harness/session-contract'
 import { accessIdentityOfCall, governanceOfCall } from './identity.ts'
 import { entryAccess } from './access.ts'
 import { unitActivity, unitKeyOf } from '../../unit-activity.ts'
@@ -119,6 +120,11 @@ async function build(ctx: Context, raw: unknown): Promise<RowHandle> {
         activity,
         () => endPausedRunOf(ctx),
         () => openRunOf(ctx),
+        ({ tenant, session }) => {
+          const named = tenantCodec.parse(tenant)
+          if (named.ok)
+            void ctx.parallel('session-cordis-contract/taken-up', named.value, session as SessionId)
+        },
       ),
     )
     noteCommits(ctx, unitActivity)

@@ -94,6 +94,7 @@ export function adoptWhenAsked(
   activity?: UnitActivity,
   end: () => EndPausedRun | undefined = () => undefined,
   open: () => OpenRunOf | undefined = () => undefined,
+  takenUp: (unit: Readonly<{ tenant: string; session: string }>) => void = () => undefined,
 ): ChannelHandler {
   return async (asking, tell) => {
     const leaves = leavesWhenAsked(gate, asking)
@@ -111,6 +112,7 @@ export function adoptWhenAsked(
     if (answer?.kind === 'held') activity?.touched(key)
     if (answer?.kind === 'held' && ending === undefined && (await open()?.(unit)) === true)
       activity?.opened(key)
+    if (answer?.kind === 'held' && ending === undefined) takenUp(unit)
     if (answer?.kind === 'elsewhere') tell({ kind: 'unit', owner: answer.owner })
   }
 }

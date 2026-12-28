@@ -13,13 +13,7 @@ import {
   type LedgerWrite,
   type ToolLedgerStore,
 } from '@omne-harness/tool'
-import {
-  DUE_KEPT,
-  DueIndex,
-  LAST_INSTANT,
-  nameOf,
-  touchesDue,
-} from './due-index.ts'
+import { DUE_KEPT, DueIndex, LAST_INSTANT, nameOf, touchesDue } from './due-index.ts'
 import { READ_OUTPUT_BYTES } from './worker/schema.ts'
 import { DefinitionMemory } from './definition-memory.ts'
 import { bytesOfRecord, stored, withTool } from './stored-record.ts'

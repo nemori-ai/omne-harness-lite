@@ -7,8 +7,7 @@ type Now = Parameters<DueIndex['answer']>[0]
 
 const call = (name: number): LedgerDomain =>
   ({ kind: 'call', tenant: 'tenant-a', call: `call-${String(name)}` }) as unknown as LedgerDomain
-const at = (minute: number): Now =>
-  new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString() as Now
+const at = (minute: number): Now => new Date(Date.UTC(2026, 0, 1, 0, minute)).toISOString() as Now
 const commit = (domain: LedgerDomain, ...writes: object[]): LedgerCommitInput =>
   ({ domain, writes: writes as Write[] }) as unknown as LedgerCommitInput
 const schedule = (key: string, minute: number) => ({ kind: 'schedule', key, dueAt: at(minute) })

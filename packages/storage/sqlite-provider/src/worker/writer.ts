@@ -17,10 +17,7 @@ port.on('message', (message: ToWriterThread) => {
       writers.delete(generation)
       tell({ event: 'ended', generation })
     }
-    writers.set(
-      generation,
-      new DomainWriter({ ...message.attach, catalog }, modules, tell, ended),
-    )
+    writers.set(generation, new DomainWriter({ ...message.attach, catalog }, modules, tell, ended))
     return
   }
   writers.get(message.generation)?.receive(message.id, message.request)

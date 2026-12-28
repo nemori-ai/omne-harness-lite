@@ -1,22 +1,28 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { UnitHanding } from '../src/unit-handing.ts'
 
 const unit = { tenant: 'Tenant-A', session: 's1' }
 const made = { ok: { version: 1 } }
 
-function daemon(leaves: boolean | 'throws' = true) {
+function daemon(leaves: boolean | 'throws' | 'third' = true) {
   const handing = new UnitHanding()
   const told: string[] = []
   const seen: boolean[] = []
+  const stayed: string[] = []
+  let asked = 0
   return {
     handing,
     told,
     seen,
+    stayed,
     ports: {
+      after: async () => undefined,
+      stays: () => void stayed.push(handing.going(unit) ? 'too soon' : 'here'),
       leaveNow: async () => {
         seen.push(handing.going(unit))
         if (leaves === 'throws') throw new Error('storage is gone')
-        return leaves
+        asked += 1
+        return leaves === 'third' ? asked === 3 : leaves
       },
       tell: (named: string) => {
         seen.push(handing.going(unit))
@@ -34,6 +40,7 @@ describe('a session the system makes for another process to drive', () => {
       return made
     })
     expect(answer).toBe(made)
+    await vi.waitFor(() => expect(told).toHaveLength(1))
     expect(seen).toEqual([true, true, false])
     expect(told).toEqual(['tenant-a/s1'])
   })
@@ -41,12 +48,20 @@ describe('a session the system makes for another process to drive', () => {
   it.each([false, 'throws'] as const)(
     'stays and starts here when it cannot leave (%s)',
     async leaves => {
-      const { handing, told, ports } = daemon(leaves)
+      const { handing, told, stayed, ports } = daemon(leaves)
       expect(await handing.made(unit, ports, async () => made)).toBe(made)
+      await vi.waitFor(() => expect(stayed).toEqual(['here']))
       expect(told).toEqual([])
       expect(handing.going(unit)).toBe(false)
     },
   )
+
+  it('one that something still reads leaves a moment later', async () => {
+    const { handing, told, stayed, ports } = daemon('third')
+    await handing.made(unit, ports, async () => made)
+    await vi.waitFor(() => expect(told).toEqual(['tenant-a/s1']))
+    expect(stayed).toEqual([])
+  })
 
   it('one that was not made, or whose fate is not known, is given to nobody', async () => {
     const { handing, told, seen, ports } = daemon()

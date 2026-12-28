@@ -6,7 +6,6 @@ import type { ToWriterThread, WriterMessage, WriterThreadData } from './worker/p
 
 export type ThreadTenant = Readonly<{
   hears(message: WriterMessage): void
-  /** The thread ended with this writer still on it. */
   fell(): void
 }>
 
@@ -50,7 +49,6 @@ export class WriterThread {
     this.#writers.delete(generation)
   }
 
-  /** What the thread says goes to the writer it names, and to nobody once that one left. */
   hears(message: WriterMessage): void {
     this.#writers.get(message.generation)?.hears(message)
   }
@@ -65,13 +63,11 @@ export class WriterThread {
   }
 }
 
-/** Where a writer goes to live, and who hears that it left. */
 export type WriterHome = Readonly<{
   thread: WriterThread
   left(): Promise<void>
 }>
 
-/** A thread for one writer alone, which ends with it. */
 export function ownThread(catalog: SqlMaterialCatalog): WriterHome {
   const thread = new WriterThread(catalog)
   return { thread, left: () => thread.end() }

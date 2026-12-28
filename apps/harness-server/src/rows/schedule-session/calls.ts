@@ -279,7 +279,6 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
         )
         if ('ok' in answer) return { kind: 'created' }
         const refused = refusedBy(answer.failure)
-        // Made before and driven by another process by now: only its holder can say that it is there.
         const made = refused.kind === 'unknown' && (await standing(input.tenant, input.session))
         return made !== false && made.kind === 'work' ? { kind: 'created' } : refused
       },

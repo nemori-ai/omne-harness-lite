@@ -264,12 +264,32 @@
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "storage.maxWorkers",
-      "holds": "Worker 线程名额：每个开着的域一个写者，加上读者",
+      "holds": "Worker 线程名额：系统域与租户域每个开着的写者一条，读者每个一条，会话域与执行槽域的写者合住的那几条整个算进来",
       "taken": "开域时 `packages/storage/sqlite-provider/src/domains.ts#if (await this.takeSlot(domain)) return null`，起读者时 `packages/storage/sqlite-provider/src/reader-pool.ts#this.readerCount += 1`",
       "returned": "闲置的写者退出时 `packages/storage/sqlite-provider/src/domains.ts#this.workers.delete(leaseName)`，读者退出时 `packages/storage/sqlite-provider/src/reader-pool.ts#this.readerCount -= 1`；钉住的都在 finally 里放；进程退出时线程随进程结束",
       "whenFull": "先腾出闲置的 Worker；全部被钉住时答 `packages/storage/sqlite-provider/src/domains.ts#diagnostic: 'no_worker_slot'`",
       "guard": "`packages/storage/sqlite-provider/tests/domain-yield.spec.ts#reads and writes every domain, and never has more Workers than slots`",
       "derivedFrom": "workers：设置里 storage 的 limits.maxWorkers，没给时 STORAGE_WORKERS（32）"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.ownerWriterThreads",
+      "holds": "会话域与执行槽域的写者合住的线程",
+      "taken": "没有空线程而还能起时 `packages/storage/sqlite-provider/src/writer-threads.ts#const thread = new WriterThread(this.#catalog)`",
+      "returned": "线程上没有写者满 writerIdleMs 后结束时 `packages/storage/sqlite-provider/src/writer-threads.ts#this.#threads.delete(thread)`；提供者关闭时全部结束",
+      "whenFull": "新的写者住进写者最少的那条线程，不等",
+      "guard": "`packages/storage/sqlite-provider/tests/shared-threads.spec.ts#twelve domains take turns on two threads, and none gives its place away`",
+      "derivedFrom": "OWNER_WRITER_THREADS（8）；maxWorkers 不到它的两倍时不合住，每个写者一条"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "storage.maxOwnerWriters",
+      "holds": "一个进程里同时开着的会话域与执行槽域",
+      "taken": "开域时 `packages/storage/sqlite-provider/src/domains.ts#this.reserved.owner += 1`",
+      "returned": "写者结束时 `packages/storage/sqlite-provider/src/domains.ts#this.workers.delete(leaseName)`",
+      "whenFull": "按座位表的规则排队，先让闲着的；等满 slotWaitMs 答 `packages/storage/sqlite-provider/src/domains.ts#diagnostic: 'no_worker_slot'`",
+      "guard": "`packages/storage/sqlite-provider/tests/shared-threads.spec.ts#twelve domains take turns on two threads, and none gives its place away`",
+      "derivedFrom": "MAX_OWNER_WRITERS（256），与一个进程留着的歇下的会话数相同"
     },
     {
       "file": "apps/harness-server/src/local/operator-defaults.ts",
