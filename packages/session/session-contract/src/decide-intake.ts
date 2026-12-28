@@ -90,6 +90,8 @@ export function admitInput(
     return invalid(`${field}.frame`, 'a frame of a call comes from a part of the system')
   const crowded = source.rides === true && previous !== null ? judgeRiding(previous) : null
   if (crowded !== null) return rejected(crowded)
+  const heard = saidRefusal(input.othersChanged)
+  if (heard !== null) return invalid(`${field}.othersChanged`, heard)
   if (!source.countsTowardCapacity) return { source }
   const pending = previous === null ? 0 : pendingIntakeCount(previous)
   const limits = budgetLimits(intake.reads.intake?.budget, pending, intake.limits)

@@ -565,7 +565,7 @@ function expectRan(ran: Ran): void {
     process.platform === 'darwin'
   ) {
     expect(value.shell.text).toContain('tool-b-shell')
-    expect(value.write.text).toMatch(/^done request=/u)
+    expect(value.write.text).toMatch(/^done\n/u)
     expect(value.read.text).toContain('tool-b-files')
     expect(readFileSync(join(ran.filesRoot, 'tool-b.txt'), 'utf8')).toBe('tool-b-files')
   } else {
@@ -985,7 +985,7 @@ describe('Tool segment B: the release rows in one process composition', () => {
       expect(value.refused.text).not.toMatch(/^alias-outside/mu)
       expect(value.throughLink.text).toContain('does not let the server start a command')
       expect(value.throughLink.text).not.toContain('OUTSIDE-BYTES')
-      expect(value.write.text).toMatch(/^done request=/u)
+      expect(value.write.text).toMatch(/^done\n/u)
       expect(readFileSync(join(child, 'alias.txt'), 'utf8')).toBe('alias-files')
     },
   )

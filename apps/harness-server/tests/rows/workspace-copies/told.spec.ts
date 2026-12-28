@@ -70,7 +70,17 @@ const INSTANCE: OwnedRef = { owner: 'harness-server', ref: 'workspace-copies' }
 const FIGURES: LandingFigures = {
   tenant: text.value,
   timesSentBack: 1,
-  written: { files: 3, rounds: 1, checked: 'no-check', untilRecordedMs: 20, writingMs: 5 },
+  sentBackFor: { 'check-failed': 1 },
+  written: {
+    files: 3,
+    rounds: 1,
+    checked: 'no-check',
+    queuedMs: 4,
+    takingInMs: 6,
+    checkingMs: 8,
+    untilRecordedMs: 20,
+    writingMs: 5,
+  },
 }
 
 function toldOf(end: LandingEnd, figures: LandingFigures) {
@@ -86,10 +96,15 @@ function toldOf(end: LandingEnd, figures: LandingFigures) {
 it('one event for a landing that ended, with numbers and kinds alone', () => {
   const landed: LandingEnd = { kind: 'landed', landing: landingId('l1')! }
   expect(toldOf(landed, FIGURES)).toEqual([
-    { end: 'landed', why: 'none', timesSentBack: 1, ...FIGURES.written },
+    { end: 'landed', why: 'none', timesSentBack: 1, sentBackCheckFailed: 1, ...FIGURES.written },
   ])
   const files = [{ path: relativePath('secret/name.ts')!, why: 'read-only' as const }]
   const stop = { kind: 'cannot-write' as const, files, count: 1 }
   const [event] = toldOf({ kind: 'stopped', stop, landing: null }, { ...FIGURES, written: null })
-  expect(event).toEqual({ end: 'stopped', why: 'cannot-write', timesSentBack: 1 })
+  expect(event).toEqual({
+    end: 'stopped',
+    why: 'cannot-write',
+    timesSentBack: 1,
+    sentBackCheckFailed: 1,
+  })
 })

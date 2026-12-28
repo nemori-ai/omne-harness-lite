@@ -4,6 +4,7 @@ import {
   storedDraft,
   type StoredDraft,
 } from '@omne-harness/file-view-contract'
+import fc from 'fast-check'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import type { DeviceDrafts } from '../src/model/device-drafts.ts'
 import { DraftShelf } from '../src/model/draft-shelf.ts'
@@ -26,16 +27,13 @@ function device(kept: Record<string, unknown> = {}) {
       if (state.isDeaf) throw new Error('no database')
       return has.get(identity)
     },
-    write: async (identity, draft, gone) => {
-      log.push(`write ${(draft as StoredDraft).draft as string}`)
+    writeAll: async (entries, gone) => {
+      const texts = entries.map(([, draft]) => (draft as StoredDraft).draft as string)
+      log.push(texts.length === 0 ? 'remove' : `write ${texts.join()}`)
       await state.wait
-      if (state.isFull) throw new Error('quota')
+      if (state.isFull && entries.length > 0) throw new Error('quota')
       for (const each of gone) has.delete(each)
-      has.set(identity, draft)
-    },
-    remove: async identities => {
-      log.push('remove')
-      for (const each of identities) has.delete(each)
+      for (const [identity, draft] of entries) has.set(identity, draft)
     },
     identities: async () => [...has.keys()],
   }
@@ -312,4 +310,91 @@ it('the window is held back for what is only in it, of everyone who was signed i
   expect([await desk.everyonesKept(), isHeld(), desk.marks.read().size]).toEqual([false, true, 0])
   letGo()
   expect(isHeld()).toBe(false)
+})
+
+/** A device that answers when it is told to, and in the order it was asked, as a database does. */
+function answering() {
+  const has = new Map<string, StoredDraft>()
+  const asked: ((isTaken: boolean) => void)[] = []
+  const port: DeviceDrafts = {
+    read: async identity => has.get(identity),
+    writeAll: (entries, gone) =>
+      new Promise((resolve, reject) =>
+        asked.push(isTaken => {
+          if (!isTaken) return reject(new Error('quota'))
+          for (const each of gone) has.delete(each)
+          for (const [identity, draft] of entries) has.set(identity, draft as StoredDraft)
+          resolve()
+        }),
+      ),
+    identities: async () => [...has.keys()],
+  }
+  return { has, asked, port }
+}
+
+type Act =
+  | Readonly<{ kind: 'type' | 'let go'; at: string }>
+  | Readonly<{ kind: 'move'; at: string; to: string }>
+  | Readonly<{ kind: 'taken' | 'refused' }>
+const name = fc.constantFrom('a', 'b', 'c')
+const acts = fc.array(
+  fc.oneof(
+    { weight: 3, arbitrary: fc.record({ kind: fc.constantFrom('type' as const), at: name }) },
+    fc.record({ kind: fc.constantFrom('let go' as const), at: name }),
+    { weight: 2, arbitrary: fc.record({ kind: fc.constant('move' as const), at: name, to: name }) },
+    { weight: 3, arbitrary: fc.record({ kind: fc.constantFrom('taken', 'taken', 'refused') }) },
+  ) as fc.Arbitrary<Act>,
+  { maxLength: 24, size: 'max' },
+)
+
+it('whatever is typed, goes along or is saved, and whatever the device refuses, what it had of a draft it has until it has more', async () => {
+  const counted = { refused: 0, swapped: 0 }
+  await fc.assert(
+    fc.asyncProperty(acts, async given => {
+      const { has, asked, port } = answering()
+      const shelf = new DraftShelf(port)
+      const there = new Map<string, StoredDraft>()
+      const had = new Map<StoredDraft, string>()
+      let typed = 0
+      for (const act of given) {
+        if (act.kind === 'type') {
+          const draft = draftOf(`${act.at}${(typed += 1)}`)
+          there.set(act.at, draft)
+          shelf.keep(act.at, draft)
+        } else if (act.kind === 'let go') {
+          there.delete(act.at)
+          shelf.keep(act.at, null)
+        } else if (act.kind === 'move') {
+          const draft = there.get(act.at)
+          if (draft === undefined || there.has(act.to)) continue
+          await shelf.relocate(act.at, act.to)
+          there.set(act.to, draft)
+          there.delete(act.at)
+          counted.swapped += 1
+        } else {
+          const answer = asked.shift()
+          if (answer === undefined) continue
+          answer(act.kind === 'taken')
+          if (act.kind === 'refused') counted.refused += 1
+        }
+        await settled()
+        const kept = [...has.values()]
+        for (const [identity, draft] of there) {
+          expect(await shelf.find(identity)).toEqual(draft)
+          if (kept.includes(draft)) had.set(draft, identity)
+          else expect(had.has(draft), `the device lost ${String(draft.draft)}`).toBe(false)
+        }
+        expect([...shelf.read().keys()].toSorted()).toEqual([...there.keys()].toSorted())
+      }
+      while (asked.length > 0) {
+        asked.shift()!(true)
+        await settled()
+      }
+      for (const [identity, place] of shelf.read())
+        if (place === 'drafted') expect(has.get(identity)).toEqual(there.get(identity))
+    }),
+    { numRuns: 400 },
+  )
+  expect(counted.refused).toBeGreaterThan(100)
+  expect(counted.swapped).toBeGreaterThan(100)
 })

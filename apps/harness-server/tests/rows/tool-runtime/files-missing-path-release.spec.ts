@@ -44,8 +44,8 @@ describe('the file tool on a path that is not there', () => {
               entries => toolResults(entries).length >= calls.length,
             ),
           )
-          const done = results.filter(result => result.startsWith('done request='))
-          const refused = results.filter(result => !result.startsWith('done request=')).sort()
+          const done = results.filter(result => result.startsWith('done\n'))
+          const refused = results.filter(result => !result.startsWith('done\n')).sort()
           const score = join(project, 'score')
           expect(refused).toEqual([
             `Files list did not run: there is nothing at "score" (${score}). Sending it again will not help. Instead: list its folder with Files list, or look for the name with Files find.\nThe tool reported that this call failed; the text above says why.`,

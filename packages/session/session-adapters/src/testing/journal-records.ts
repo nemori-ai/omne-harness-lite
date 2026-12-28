@@ -1,6 +1,7 @@
 import { loopProgressOf } from './execution-progress.ts'
 import { SharedMap, isTable } from '../journal/shared-map.ts'
 import type {
+  LoopData,
   AcceptedInput,
   Adoption,
   AgentEvent,
@@ -102,8 +103,10 @@ function producedOf(result: ProducerCall): ResultResponsibility['result'] {
   }
 }
 
-const takenBody = (taken: EventView['taken']): AgentEventBody | null =>
-  taken === undefined ? null : { kind: 'input-taken', batch: taken }
+const takenBody = (taken: EventView['taken'], before?: LoopData): AgentEventBody | null =>
+  taken === undefined
+    ? null
+    : { kind: 'input-taken', batch: taken, ...(before !== undefined && { before }) }
 
 function bodyOf(
   { fact, taken }: Pick<EventView, 'fact' | 'taken'>,
@@ -111,7 +114,7 @@ function bodyOf(
 ): AgentEventBody | null {
   switch (fact.kind) {
     case 'step.begun':
-      return takenBody(taken)
+      return takenBody(taken, fact.before)
     case 'result.received':
       return { kind: 'entry', entry: blob(blobs, fact.custody) }
     case 'fence.started':

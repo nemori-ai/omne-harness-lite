@@ -11,7 +11,7 @@ import type {
   PassageId,
   UtcInstantText,
 } from './identity.ts'
-import type { AgentPoint } from './loop-record.ts'
+import type { AgentPoint, LoopData } from './loop-record.ts'
 import type { CardAnswer, CardRemark, Subject } from './passages.ts'
 
 /** A point a loop definition declares, written <loop>.<point>. */
@@ -51,6 +51,29 @@ export const ACTION_ADMISSION_IMPLEMENTATION: Adoption = Object.freeze({
   digest: 'agent:action-admission/1',
 })
 
+/** One action a trusted member has Agent do for it, under the admission the model's own would have. `key`: how the member knows it again. `judge`: only whether it may be done is asked. `withinMs`: once it runs that long it is taken back. */
+export type MemberAct = Readonly<{
+  key: string
+  use: 'run' | 'judge'
+  tool: string
+  arguments: LoopData
+  withinMs?: number
+}>
+export type MemberActEnd =
+  | Readonly<{ kind: 'allowed' }>
+  | Readonly<{ kind: 'denied'; reason: string }>
+  | Readonly<{
+      kind: 'ran'
+      ok: boolean
+      text: string
+      data: LoopData
+      brief: string | null
+      refused?: true
+      withdrawn?: true
+    }>
+  | Readonly<{ kind: 'no-result'; reason: string }>
+export type MemberActed = Readonly<{ act: MemberAct; end: MemberActEnd }>
+
 export type ExtensionInput = Readonly<{
   position: AgentPoint
   dimension?: Dimension
@@ -58,6 +81,7 @@ export type ExtensionInput = Readonly<{
   earlier: readonly Conclusion[]
   execution: AgentExecutionId
   passage: PassageId
+  acted?: readonly MemberActed[]
 }>
 
 /** The object a loop hands a point it declares. */
@@ -196,6 +220,7 @@ export type ExtensionInvocationResult =
   | Readonly<{ kind: 'notStartedUnavailable' }>
   | Readonly<{ kind: 'replayInconsistent' }>
   | Readonly<{ kind: 'controlUnavailable' }>
+  | Readonly<{ kind: 'act'; act: MemberAct }>
   | InvocationUnresolved
 export interface LoopExtensionImplementation {
   readonly implementation: Adoption

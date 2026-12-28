@@ -6,6 +6,7 @@ export {
   WORKSPACES_PAGE_ORDER,
   workspaceChangedFilesKey,
   workspaceChoicesKey,
+  workspaceCopiesHereKey,
   workspaceFileOpenerKey,
   type SessionFiles,
   type WorkspaceUiOptions,
@@ -35,13 +36,18 @@ export type {
   Attached,
   AttachedPlace,
   AttachedReader,
+  Doing,
+  DoingReader,
   FilePlace,
   MentionOpener,
   MentionOpenSink,
+  SessionOpening,
+  SessionTitles,
   ShownSurface,
   SideOpener,
   SurfacePlace,
   PointedThing,
   Pointing,
 } from './ports.ts'
+export type { CopiesHere } from './model/copies-here.ts'
 export type { SaveHearing, WorkspaceFileOpener } from './told-ports.ts'

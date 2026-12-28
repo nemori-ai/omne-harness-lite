@@ -141,7 +141,9 @@ export function ChipRow({
   readonly end: ReactNode
 }) {
   const [unfolded, unfold] = useState(false)
-  const words = chips.map(({ words: each, icon = '' }) => `${icon}${each}`).join('\n')
+  const words = chips
+    .map(({ words: each, icon = '', aside = '' }) => `${icon}${each} ${aside}`)
+    .join('\n')
   const { row, shown } = useFitting(words, unfolded)
   const isMeasured = shown !== null
   const count = unfolded || !isMeasured ? chips.length : Math.min(shown, chips.length)

@@ -20,15 +20,15 @@ export function barredIn(
   const at = reports.findIndex(one => one.end === 'refused' && OF_ONE_WAY.has(one.why))
   if (at < 0) return undefined
   const [spot] = spotsOf(steps[at]!)
-  if (spot !== undefined && typeof spot !== 'string') return undefined
-  return { at, on: spot ?? null }
+  if (Array.isArray(spot)) return undefined
+  return { at, on: typeof spot === 'string' ? spot : null }
 }
 
 /** Whether something was done by its place in a picture, whatever came of it. */
 const triedByPlace = (steps: readonly ActStep[], reports: readonly StepReport[]): boolean =>
   steps.some(
     (step, at) =>
-      reports[at]!.end !== 'not-done' && spotsOf(step).some(spot => typeof spot !== 'string'),
+      reports[at]!.end !== 'not-done' && spotsOf(step).some(spot => Array.isArray(spot)),
   )
 
 export function cameOf(steps: readonly ActStep[], reports: readonly StepReport[]): Came {

@@ -101,7 +101,7 @@ export function onlyForNow(
   { mint }: Pick<DrbDependencies, 'mint'>,
   { tenant }: Asker,
   consumer: string,
-  places: readonly Entry[],
+  members: NewDrb['members'],
   { purpose, scope }: Words,
   from: Drb | undefined,
 ): NewDrb {
@@ -112,7 +112,7 @@ export function onlyForNow(
     onlyFor: consumer,
     purpose,
     scope,
-    members: places.map(each => each.member),
+    members,
     sleep: NEVER_SLEEPS,
     derivedFrom: from === undefined ? null : { drb: from.id, revision: from.definition.revision },
   }
@@ -138,7 +138,14 @@ export async function kept(
       return done({ put, done: { changed: true, stands: null, along }, after, named })
     }
     case 'make': {
-      const drb = onlyForNow(deps, asker, now.consumer, after, words, from)
+      const drb = onlyForNow(
+        deps,
+        asker,
+        now.consumer,
+        after.map(each => each.member),
+        words,
+        from,
+      )
       const stands = { kind: 'drb', drb: drb.id } as const
       const outcome = { changed: true, stands, along: [] }
       return done({ put: { kind: 'make', drb }, done: outcome, after, named })

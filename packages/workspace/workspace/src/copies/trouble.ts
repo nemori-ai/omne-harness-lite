@@ -1,4 +1,4 @@
-import type { CopyTrouble } from '@omne-harness/workspace-contract'
+import { because, type CopyTrouble } from '@omne-harness/workspace-contract'
 import type { StoreAnswer, StoreRead } from '../store.ts'
 
 /** What is needed cannot be had: `now` it cannot, or it `never` will by asking again. */
@@ -26,7 +26,7 @@ export function kept<T extends { kind: string }>(answer: T): Exclude<T, CopyTrou
     case 'unsupported':
       throw new Hindered('never', trouble.reason)
     case 'gone':
-      throw new Hindered('never', `the checkpoint ${trouble.checkpoint} is not kept any more`)
+      throw new Hindered('never', because('checkpoint-gone', trouble.checkpoint))
     case 'unavailable':
       throw new Hindered('now', trouble.reason)
     default:
@@ -35,12 +35,12 @@ export function kept<T extends { kind: string }>(answer: T): Exclude<T, CopyTrou
 }
 
 export function readIn<T>(read: StoreRead<T>): T {
-  if (read.kind !== 'read') throw new Hindered('now', 'store')
+  if (read.kind !== 'read') throw new Hindered('now', because('store-away'))
   return read.value
 }
 
 /** Whether it was written is not known when the answer was lost: every script says the same when it is asked again. */
 export function committed<T>(answer: StoreAnswer<T>): T {
-  if (answer.kind !== 'committed') throw new Hindered('now', 'store')
+  if (answer.kind !== 'committed') throw new Hindered('now', because('store-away'))
   return answer.value
 }

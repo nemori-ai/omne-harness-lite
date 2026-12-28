@@ -14,7 +14,10 @@ let fee: Awaited<ReturnType<World['copyOf']>>
 const loseIndexes = async () => {
   const kept = join(here.base, 'kept')
   for (const name of (await readdir(kept)).filter(each => each !== 'home'))
-    await rm(join(kept, name, 'indexes'), { recursive: true, force: true })
+    await rm(join(kept, name, 'index'), { recursive: true, force: true })
+  const copies = join(here.base, 'copies')
+  for (const room of await readdir(copies))
+    await rm(join(copies, room, '.omne-index'), { force: true })
 }
 
 describe.each(['shop', 'plain'] as const)('in a %s, a file that comes to be ignored', kind => {

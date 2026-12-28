@@ -48,8 +48,8 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
     'a setting refused it. Its words: Ask first. The person can change it: take another way until they do.',
   ],
   'not-running-and-not-started': [
-    { why: 'not-running-and-not-started', by: 'product' },
-    'did not run: it is not running, and applications of this sort are looked at only while the person has them open. First ask the person to open it. Then send the same call again.',
+    { why: 'not-running-and-not-started', liftable: true },
+    'did not run: this application is for money, so it can only be looked at, and that while the person has it open: it is not started for you. The person can allow more in the settings of omne, at the applications you keep out of: tell them what is to be done there.',
   ],
   'person-here': [
     { why: 'person-here' },
@@ -61,7 +61,7 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
   ],
   'not-on-screen': [
     { why: 'not-on-screen' },
-    'did not run: the window cannot be seen now: it is minimized or on another desktop. First ask the person to bring it up. Then send the same call again.',
+    'did not run: there is no picture of the window now: it is minimized, on another desktop, or a panel that its application puts away while nobody works in it. First read its structure and go by the references, which works all the same; only where that has not what you need, ask the person to bring it up. Then send the same call again.',
   ],
   'not-answering': [
     { why: 'not-answering' },

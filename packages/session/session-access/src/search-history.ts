@@ -27,7 +27,14 @@ function instantOf(millis: number | null): Instant | null | undefined {
   return parsed.ok ? parsed.value : undefined
 }
 
-function queryOf(body: Body<'search-history'>): SearchQuery {
+/** Null: the closest are looked for by words, in whatever case. */
+function contentOf({ content, closest }: Body<'search-history'>): SearchQuery['content'] | null {
+  if (closest !== true) return content
+  const plain = content.kind === 'literals' && !content.caseSensitive
+  return plain ? { kind: 'closest', text: content.all.join(' ') } : null
+}
+
+function queryOf(body: Body<'search-history'>, content: SearchQuery['content']): SearchQuery {
   const sessions = body.sessions ?? null
   return {
     scope:
@@ -46,7 +53,7 @@ function queryOf(body: Body<'search-history'>): SearchQuery {
     parts: body.parts ?? [],
     // What the model can read is what a search is for unless it says otherwise.
     modelReadable: body.modelReadable ?? 'only',
-    content: body.content,
+    content,
   }
 }
 
@@ -71,8 +78,12 @@ export async function searchHistory(
   if ('outcome' in issued) return issued
   const search = ports.searching()
   if (search === undefined) return UNAVAILABLE
+  const content = contentOf(body)
+  if (content === null)
+    return { outcome: 'invalid', body: { field: 'query', reason: 'closest-not-by-words' } }
   const { principal } = issued
-  const asked = { principal, tenant: body.tenant, query: queryOf(body), cursor: body.cursor }
+  const query = queryOf(body, content)
+  const asked = { principal, tenant: body.tenant, query, cursor: body.cursor }
   const result = await readCall(() =>
     search.search({ ...asked, pageSize: body.limit ?? DEFAULT_PAGE }),
   )
@@ -85,7 +96,10 @@ export async function searchHistory(
     if (at === undefined) return UNAVAILABLE
     hits.push({ ...hit, at })
   }
-  const { next, complete, incomplete, unplaced } = result.ok
-  const left = unplaced === 0 ? {} : { unplaced }
+  const { next, complete, incomplete, nowhere, unplaced } = result.ok
+  const left = {
+    ...(nowhere.length === 0 ? {} : { nowhere }),
+    ...(unplaced === 0 ? {} : { unplaced }),
+  }
   return { outcome: 'succeeded', body: { hits, next, complete, incomplete, ...left } }
 }

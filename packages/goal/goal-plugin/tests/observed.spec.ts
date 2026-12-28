@@ -2,21 +2,21 @@ import { describe, expect, it } from 'vitest'
 import { describeCall, exitOf } from '../src/observed.ts'
 
 const RAN = [
-  'done process={"id":"414e09a3-8652-4d6b-b1ad-e7123b1f185e","generation":"6C8C5448"} output_mode=separate stop=not-requested',
+  'done output_mode=separate stop=not-requested',
   'completed exit={"kind":"code","code":3} duration_ms=6',
   'residue=none',
   'stdout observed_bytes=16 facility_discarded_bytes=0',
   '{"p95_ms": 780}',
 ].join('\n')
 const WROTE =
-  'done request="2713766c-9ddd-46cd-afba-733e541fd6ec"\npath="CHANGELOG.md" resolved_path="/w/CHANGELOG.md" version="1795627449604:8" write_effect=unreported'
+  'done\npath="CHANGELOG.md" resolved_path="/w/CHANGELOG.md" version="1795627449604:8" write_effect=unreported'
 const wrapped = (command: string, params: object) => ({ command, intent: 'do it', params })
 
 describe('the exit code a Shell run reports', () => {
   it('is read from the line of its completion, and is none when the run reports no code', () => {
     expect(exitOf(RAN)).toBe(3)
     expect(exitOf(RAN.replace('"code":3', '"code":0'))).toBe(0)
-    expect(exitOf('done process={} output_mode=separate\nrunning')).toBeNull()
+    expect(exitOf('done output_mode=separate\nrunning')).toBeNull()
     expect(exitOf('completed exit={"kind":"signal","signal":"SIGKILL"} duration_ms=6')).toBeNull()
     expect(exitOf('completed exit={not json} duration_ms=6')).toBeNull()
     expect(exitOf('echo completed exit={"kind":"code","code":0} duration_ms=1')).toBeNull()

@@ -66,9 +66,9 @@ export interface AttachedWorkspaces {
   ): Promise<PlaceForNew>
 }
 
-/** A gate the work in copies comes to. `partly`: paths of the source have rules of their own. */
+/** A gate the work in copies comes to; null where none stands before it, so nothing is carried for it. `partly`: paths of the source have rules of their own. */
 export type ForeseenGate = Readonly<{
-  gate: GateRef
+  gate: GateRef | null
   use: 'change-copy' | 'write-source' | 'run-check' | 'run-prepare'
   about: string
   stands: 'allowed' | 'asks' | 'denied' | 'partly'

@@ -4,7 +4,6 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { EntryId, SessionId, SessionRevision } from '@omne-harness/session-contract'
 import {
   EXTRACTION_VERSION,
-  type Candidates,
   type Cover,
   type HistoryIndex,
   type IndexFailure,
@@ -130,20 +129,15 @@ const coveredOf = (rows: NonNullable<StoreCandidates['covered']>): Map<SessionId
     ]),
   )
 
-function candidatesOf(found: StoreCandidates): Candidates {
-  return {
-    stamp: found.stamp,
-    covered: found.covered === null ? null : coveredOf(found.covered),
-    rows: found.rows.map(row => ({
-      ...row,
-      session: row.session as SessionId,
-      position: row.position as EntryId,
-      revision: row.revision as SessionRevision,
-    })),
-    examined: found.examined,
-    end: found.end,
-  }
-}
+const namedIn = (found: Pick<StoreCandidates, 'covered' | 'rows'>) => ({
+  covered: found.covered === null ? null : coveredOf(found.covered),
+  rows: found.rows.map(row => ({
+    ...row,
+    session: row.session as SessionId,
+    position: row.position as EntryId,
+    revision: row.revision as SessionRevision,
+  })),
+})
 
 function stateOf(state: StoreState): IndexState {
   if (state.kind !== 'rebuilding') return state
@@ -197,7 +191,13 @@ export function createSqliteHistoryIndex(options: SqliteHistoryIndexOptions): Sq
       const tenant = textOf(input.tenant)
       if (tenant === null) return fail('unavailable')
       const found = await answered(() => reads.call('candidates', { ...input, tenant }))
-      return 'failure' in found ? found : succeed(candidatesOf(found.ok))
+      return 'failure' in found ? found : succeed({ ...found.ok, ...namedIn(found.ok) })
+    },
+    async closest(input) {
+      const tenant = textOf(input.tenant)
+      if (tenant === null) return fail('unavailable')
+      const found = await answered(() => reads.call('closest', { ...input, tenant }))
+      return 'failure' in found ? found : succeed({ ...found.ok, ...namedIn(found.ok) })
     },
     async covers(tenant, generation) {
       const text = textOf(tenant)

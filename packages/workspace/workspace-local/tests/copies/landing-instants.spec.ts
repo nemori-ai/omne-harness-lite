@@ -5,7 +5,7 @@ import type { InstanceAt, RelativePath } from '@omne-harness/workspace-contract'
 import type { Instant } from './disk.ts'
 import { dyingAt } from './lines.ts'
 import { DONE, smallShop, withLine, type SmallShop } from './small-shop.ts'
-import { filesOf, put, type World } from './world.ts'
+import { ALICE, filesOf, line, put, type World } from './world.ts'
 
 let here: World
 let lines: SmallShop['lines']
@@ -50,6 +50,42 @@ describe('what a person writes in the instant of the write to the source is neve
     await lines.work(at, landings)
     await untilLanded()
     expect((await filesOf(root))[CART]).toBe(BOTH)
+  })
+
+  it.each(Array.from({ length: 22 }, (_, nth) => nth + 1))(
+    'and what no merge brings together with what they wrote after it is told, though it stops at %i',
+    async nth => {
+      await put(fee.directory, { [CART]: withLine(2, 'fee') })
+      shop.inInstantOf(CART, withLine(8, 'a person'))
+      here.disk.hooks.after = async instant => {
+        if (instant.path !== CART || !instant.file.startsWith(root)) return
+        delete here.disk.hooks.after
+        await put(root, { [CART]: withLine(8, 'the same person, later', withLine(2, 'fee')) })
+      }
+      await lines.finish('fee', 'one')
+      await lines.work(at, dyingAt(here, nth).landings)
+      await lines.work(at)
+      const { copies } = await lines.finish('fee', 'one')
+      const both = await Promise.all([root, fee.directory].map(filesOf))
+      const isThere = both.some(files => /^a person$/mu.test(files[CART]!))
+      const isTold = JSON.stringify(copies[0]?.finished).includes('"putAside":"kept-1"')
+      expect([nth, isThere || isTold]).toEqual([nth, true])
+    },
+  )
+
+  it('nor what the line did, though it is to take in what is there before its next step', async () => {
+    await put(fee.directory, { [CART]: withLine(2, 'fee') })
+    shop.inInstantOf(CART, withLine(8, 'a person'))
+    expect(await lines.land('fee', at)).toMatchObject({ end: { kind: 'sent-back' } })
+    expect((await here.recordOf(fee.copy)).state).toEqual({ kind: 'rework', isPartly: true })
+    await put(root, { 'src/other.ts': 'other\n' })
+    const never = new AbortController().signal
+    expect(await here.service.takeIn(ALICE, line('fee'), fee.copy, never)).toEqual({
+      kind: 'nothing',
+    })
+    await untilLanded()
+    expect((await filesOf(root))[CART]).toBe(BOTH)
+    expect((await filesOf(fee.directory))['src/other.ts']).toBe('other\n')
   })
 
   it('when it went into what the system had put there and took back', async () => {

@@ -1,6 +1,6 @@
 import { goesOn, isLasting } from '@omne-harness/canonical-json/record'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import { nestedActionOf } from './identity.ts'
+import { memberActPlace, nestedActionOf } from './identity.ts'
 import type { ActionId } from './identity.ts'
 import type { LoopAct, LoopSlot } from './loop-act.ts'
 import type { LoopRecordBreak, LoopRecordRule } from './loop-record-rules.ts'
@@ -160,7 +160,8 @@ const closedThrough = new WeakMap<object, Closed>()
 
 const callClosed = (view: Pick<LoopRecordView, 'openLive'>, call: LoopCall): boolean =>
   call.held || (call.fed && !view.openLive.includes(call.call))
-const actClosed = (act: LoopAct): boolean => act.slot !== null || act.held
+const actClosed = (act: LoopAct): boolean =>
+  act.slot !== null || act.held || (act.use === 'judge' && act.verdict !== null)
 
 function closedAfter(
   view: Pick<LoopRecordView, 'calls' | 'acts' | 'openLive'>,
@@ -190,9 +191,7 @@ export function loopObligations(view: LoopRecordView): readonly LoopObligation[]
     return []
   })
   const acts = tail.acts.flatMap((act): LoopObligation[] =>
-    act.sent && act.slot === null && !act.held
-      ? [{ call: act.call, kind: 'act', action: act.action }]
-      : [],
+    isOut(act) ? [{ call: act.call, kind: 'act', action: act.action }] : [],
   )
   const cards = view.cards.flatMap((card): LoopObligation[] =>
     isOpen(card) ? [{ call: card.call, kind: 'card', round: card.round }] : [],
@@ -217,6 +216,7 @@ export function loopSendable(view: LoopRecordView, call: CallNo): readonly Actio
   )
 }
 
+const isOut = (act: LoopAct): boolean => act.sent && act.slot === null && !act.held
 const isOpen = (card: LoopCard): boolean => card.state === 'opened' || card.state === 'presented'
 
 function barrierOpen(view: Pick<LoopRecordView, 'acts' | 'cards'>, call: CallNo): boolean {
@@ -289,6 +289,7 @@ const RULES: { readonly [K in LoopRecordEntry['kind']]: Rule<K> } = {
   judged: (draft, entry) => judged(draft, entry),
   'nested-asked': (draft, entry) => nestedAsked(draft, entry),
   'nested-judged': (draft, entry) => nestedJudged(draft, entry),
+  'member-asked': (draft, entry) => memberAsked(draft, entry),
   sent: (draft, entry) => sent(draft, entry),
   slot: (draft, entry) => slotted(draft, entry),
   said: (draft, entry) => said(draft, entry),
@@ -487,7 +488,8 @@ function agentPass(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'agent-
   const { call, point, action, chain } = entry
   if (call > draft.calls.length) return 'unknown-call'
   const actionPoint = point === 'before_action' || point === 'after_action'
-  const named = isBatch(draft, call) && actionPoint
+  const own = action !== null && draft.acts[actAt(draft, call, action)]?.use !== undefined
+  const named = (isBatch(draft, call) || own) && actionPoint
   if (named !== (action !== null)) return 'not-in-batch'
   if (action !== null) {
     const act = draft.acts[actAt(draft, call, action)]
@@ -521,6 +523,7 @@ function agentSettled(
   if (entry.kind === 'agent-member') {
     if (entry.index !== found.members || entry.index >= found.chain.length)
       return 'member-out-of-order'
+    if (memberActsOpen(draft, entry.call)) return 'member-waits'
     draft.passes[at] = { ...found, members: found.members + 1 }
     return null
   }
@@ -624,18 +627,42 @@ function nestedJudged(
   return null
 }
 
+const memberActsOpen = (draft: Draft, call: CallNo): boolean =>
+  actsOf(draft, call).some(act => act.use !== undefined && !actClosed(act))
+
+/** One after another for the member the pass is at, and none once it concluded. */
+function memberAsked(
+  draft: Draft,
+  { call, action, use }: Extract<LoopRecordEntry, { kind: 'member-asked' }>,
+): Step {
+  if (draft.state.kind === 'cancelled') return 'after-cancel'
+  const pass = draft.passes[passAt(draft, call, 'before_terminal', null)]
+  const place = memberActPlace(action)
+  if (pass === undefined || place?.call !== call) return 'not-a-pass'
+  if (pass.outcome !== null) return 'settled'
+  if (place.member !== pass.members || place.member >= pass.chain.length)
+    return 'member-out-of-order'
+  const before = actsOf(draft, call).filter(
+    act => memberActPlace(act.action)?.member === place.member,
+  )
+  if (place.ordinal !== before.length) return 'out-of-order'
+  const asked = { call, action, verdict: null, sent: false, slot: null, held: false, said: false }
+  draft.acts.push({ ...asked, use })
+  return null
+}
+
 function sent(draft: Draft, entry: Extract<LoopRecordEntry, { kind: 'sent' }>): Step {
   if (draft.state.kind === 'cancelled') return 'after-cancel'
-  const { call, action } = entry
+  const { call, action, untilMs } = entry
   const at = actAt(draft, call, action)
   const found = draft.acts[at]
   if (found === undefined) return 'not-in-batch'
   if (found.sent) return 'sent-again'
-  if (found.verdict?.kind !== 'allowed') return 'not-allowed'
+  if (found.verdict?.kind !== 'allowed' || found.use === 'judge') return 'not-allowed'
   if (!barrierOpen(draft, call)) return 'barrier-closed'
   const siblings = actsOf(draft, call)
   if (waitsOnEarlier(siblings.slice(0, siblings.indexOf(found)), found)) return 'out-of-order'
-  draft.acts[at] = { ...found, sent: true }
+  draft.acts[at] = { ...found, sent: true, ...(untilMs !== undefined && { untilMs }) }
   return null
 }
 
@@ -772,7 +799,8 @@ function liveEnded(draft: Draft, call: CallNo): Step {
 }
 
 function stopping(draft: Draft, call: CallNo, action: ActionId): Step {
-  if (draft.state.kind !== 'cancelled') return 'stopping-before-cancel'
+  const isOfMember = draft.acts[actAt(draft, call, action)]?.use !== undefined
+  if (draft.state.kind !== 'cancelled' && !isOfMember) return 'stopping-before-cancel'
   if (draft.stopping.includes(action)) return 'stopping-again'
   const owed = loopObligations(draft).some(
     o => o.call === call && 'action' in o && o.action === action,
@@ -829,6 +857,7 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
     if ((answer.kind === 'rejected' || answer.kind === 'truncated') && !model) return 'answer-shape'
     if (endsOutside(answer, found, batched)) return 'answer-shape'
     if (batched && actsOf(draft, call).some(act => act.slot === null)) return 'unanswered'
+    if (!batched && actsOf(draft, call).some(isOut)) return 'unanswered'
     if (answer.kind === 'slots' && actsOf(draft, call).some(act => !act.said)) return 'unsaid'
     if (found.kind === 'asked' && !batched && !answersAtOnce(found.target)) return 'unanswered'
     if (isLive(found) && answer.kind === 'inline') draft.openLive.push(call)

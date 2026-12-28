@@ -840,7 +840,7 @@ export const productionCommands: readonly CommandSpec[] = [
   },
   {
     name: 'search',
-    usage: '(--text <literal> | --words <words> | --regex <pattern>)',
+    usage: '(--text <own words> | --exact <literal> | --words <words> | --regex <pattern>)',
     summary: 'Search the history of all sessions of the tenant.',
     run: runSearch,
   },

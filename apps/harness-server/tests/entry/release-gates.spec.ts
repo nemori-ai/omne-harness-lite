@@ -84,6 +84,12 @@ const EXPECTED: Readonly<
     ['submit', 'auto', ['submit']],
   ],
   SwitchWorkspace: [['invoke', 'ask', []]],
+  IsolatedCopies: [
+    ['read', 'auto', ['help', 'status', 'show']],
+    ['landing', 'auto', ['put_off', 'land_unchecked']],
+    ['undo', 'auto', ['undo', 'redo']],
+    ['copy', 'auto', ['go_back', 'discard', 'bring_back']],
+  ],
   Loops: [
     ['read', 'auto', ['help', 'list', 'show', 'current']],
     ['select', 'auto', ['use', 'clear']],

@@ -70,6 +70,37 @@ const receipts = (text: string) =>
 const SHELL = (code: number) =>
   `completed exit={"kind":"code","code":${code}} duration_ms=812\nstdout observed_bytes=40 facility_discarded_bytes=0`
 
+/** The words the map lists of where things are. */
+const mapped = (text: string): string[] =>
+  [...text.matchAll(/^- e\d+\.\.e\d+[^\n]*?: \[([^\n]*?)\]/gmu)].flatMap(found =>
+    (found[1] ?? '').split(', '),
+  )
+
+describe('the words the map lists', () => {
+  const REQUEST = 'a82d7b58-4a17-4a81-9d30-43da93325562'
+  const answer = `ticket ${REQUEST} at 66305:1297791\nthe code is 68b50c46`
+
+  it('has the content a tool brought, not the numbers a machine made up beside it', () => {
+    const words = mapped(fold(acted('lookup', { name: 'memo-16.txt' }, answer)))
+    expect(words).toEqual(expect.arrayContaining(['68b50c46', 'memo-16.txt']))
+    expect(words.join(' ')).not.toMatch(/a82d7b58|66305/u)
+  })
+
+  it('has none of them for being passed on in a call either', () => {
+    const words = mapped(fold(acted('close', { ticket: REQUEST, name: 'memo-16.txt' }, 'closed')))
+    expect(words).toContain('memo-16.txt')
+    expect(words).not.toContain(REQUEST)
+  })
+
+  it.each([
+    ['a person', userMessage(`look at ticket ${REQUEST}`)],
+    ['the agent', assistantMessage(`The one to close is ${REQUEST}`)],
+  ])('has one that %s spoke of', (_who, message) => {
+    const rows = [{ message }, ...acted('lookup', { name: 'memo-16.txt' }, answer)]
+    expect(mapped(fold(rows))).toContain(REQUEST)
+  })
+})
+
 describe('what the fold keeps of the calls of our own tools', () => {
   it.each([
     [

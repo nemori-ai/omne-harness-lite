@@ -58,6 +58,21 @@ const listed = {
 }
 
 describe('the instances a tenant can work in', () => {
+  it('a copy made for work sent out is none of them', async () => {
+    const at = { kind: 'available', directory: '/srv/x', basis: 'b' }
+    const { choices } = client(
+      { outcome: 'succeeded', body: { workspaces: [summary('wsp_blog')] } },
+      () => ({
+        ...summary('wsp_blog'),
+        instances: [instance('wsi_main', at), { ...instance('wsc_1', at), copyOf: 'wsi_main' }],
+      }),
+    )
+    const answer = await choices.list(TENANT)
+    expect(answer.kind === 'listed' && answer.choices.map(each => each.instance)).toEqual([
+      'wsi_main',
+    ])
+  })
+
   it('names each by the last part of its directory and says where it is, in the order of the names', async () => {
     const one = (id: string, address: string) => ({
       ...summary(id),

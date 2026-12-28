@@ -1,3 +1,4 @@
+import { because } from '@omne-harness/workspace-contract'
 import { execFile } from 'node:child_process'
 import { access, constants } from 'node:fs/promises'
 import { availableParallelism, devNull } from 'node:os'
@@ -103,19 +104,19 @@ async function placeOf(given: string | undefined): Promise<string | undefined> {
   return undefined
 }
 
-const needed = `This needs git ${OLDEST.join('.')} or newer`
+const needed = `${OLDEST.join('.')} or newer is needed`
 
 export async function findGit(
   given: string | undefined,
   within: Pick<GitRequest, 'directory' | 'timeoutMs'>,
 ): Promise<Git | NoGit> {
   const path = await placeOf(given)
-  if (path === undefined) return { kind: 'unsupported', reason: `${needed}; none is installed.` }
+  if (path === undefined) return { kind: 'unsupported', reason: because('git-missing', needed) }
   const git: Git = { kind: 'git', path }
   const { stdout } = await runGit(git, { args: ['version'], ...within })
   const said = stdout.toString('utf8').trim()
   const [, major, minor] = /^git version (\d+)\.(\d+)/u.exec(said) ?? []
   return isNewEnough([Number(major), Number(minor)])
     ? git
-    : { kind: 'unsupported', reason: `${needed}; ${join(path)} says: ${said || 'nothing'}.` }
+    : { kind: 'unsupported', reason: because('git-too-old', `${said || join(path)}; ${needed}`) }
 }

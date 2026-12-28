@@ -1,3 +1,4 @@
+import type { HeardChange } from './others-changes.ts'
 import type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts'
 import type { SessionLoopSelection } from './loop-selection.ts'
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts'
@@ -221,6 +222,7 @@ export type RoutedInput =
       afterRun?: true
       said?: unknown
       frame?: LiveFrameFact
+      othersChanged?: readonly HeardChange[]
       sender?: SessionId
       mentions?: readonly HeldMention[]
     }>

@@ -60,7 +60,7 @@ export async function filesBeside(
     subscribe: () => () => undefined,
     choose: () => true,
   }
-  const kit = { ...world, drafts, memory: treeMemory() }
+  const kit = { ...world, drafts, memory: treeMemory(), changed: null }
   const view = (session: string) => (
     <>
       <FilesTab

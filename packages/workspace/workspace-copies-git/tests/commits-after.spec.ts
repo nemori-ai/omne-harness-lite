@@ -29,3 +29,15 @@ it('nothing is after a commit that is not there any more, and what cannot be loo
   const later = `${'0'.repeat(39)}1`
   expect(await isAfter(first, later)).toMatchObject({ kind: 'unavailable' })
 })
+
+it('counts the commits a directory is on that no branch and no tag has', async () => {
+  await commit()
+  const commits = async () => here.checkpoints.commitsIn(here.source)
+  expect(await commits()).toEqual({ kind: 'told', commits: 0 })
+  await git(here.source, 'checkout', '--quiet', '--detach')
+  await commit()
+  await commit()
+  expect(await commits()).toEqual({ kind: 'told', commits: 2 })
+  await git(here.source, 'tag', 'kept')
+  expect(await commits()).toEqual({ kind: 'told', commits: 0 })
+})

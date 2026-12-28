@@ -133,6 +133,8 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'loopRecordFold',
     'loopSendable',
     'loopVoidable',
+    'memberActAction',
+    'memberActPlace',
     'narrowLoopCatalog',
     'nestedActionOf',
     'nestedPositionOf',
