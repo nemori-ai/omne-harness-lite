@@ -463,6 +463,40 @@ describe('the Sessions reads', () => {
     )
   })
 
+  it('goes on from the last item of a page read forward: a position a model copies right, not a signed cursor', async () => {
+    const page = (entries: readonly object[]) =>
+      reads({ read: async () => ({ ok: { entries, next: 'c-2', exhausted: false } }) }).sessions
+    const items = ['e-1', 'e-2'].map(position => ({ position, kind: 'message.user', payload: {} }))
+    const head = async (params: object, entries: readonly object[]) =>
+      (await fixture(8192).run('read', { session: 'ses_b', ...params }, page(entries))).split(
+        '\n',
+      )[0]
+    const read = 'done Sessions read session=ses_b'
+    expect(await head({}, items)).toBe(`${read} entries=2 exhausted=false next=none after=e-2`)
+    // A page of nothing that shows has no position to go on from; back and inherited go on by cursor.
+    expect(await head({}, [])).toBe(`${read} entries=0 exhausted=false next=c-2`)
+    for (const other of [{ backward: true }, { inherited: true }])
+      expect(await head(other, items)).toBe(`${read} entries=2 exhausted=false next=c-2`)
+  })
+
+  it('takes a search in own words that says it ignores case: it always does', async () => {
+    const { sessions, calls } = reads()
+    await fixture().run('search', { text: 'x', case_sensitive: false }, sessions)
+    expect(calls.search).toHaveBeenCalledWith(
+      expect.objectContaining({ content: { kind: 'closest', text: 'x' } }),
+    )
+  })
+
+  it('searches one conversation named as read names it', async () => {
+    const { sessions, calls } = reads()
+    await fixture().run('search', { text: 'x', session: 'ses_b', session_number: 2 }, sessions)
+    expect(calls.search).toHaveBeenCalledWith(
+      expect.objectContaining({ sessions: ['ses_b'], segment: 2 }),
+    )
+    const both = { text: 'x', session: 'ses_b', sessions: ['ses_c'] }
+    expect(fixture().decode('search', both).parsed).toMatchObject({ failure: { kind: 'invalid' } })
+  })
+
   it('reads around a position: a little of what stands before it, and always the entry itself (SH-14)', async () => {
     const long = 'long '.repeat(4000)
     const entry = (position: string, text: string) => ({
