@@ -21,7 +21,6 @@ import {
   type VideoReadResult,
 } from '@omne-harness/model-contract'
 import {
-  isJudgedModelMessage,
   projectReplay,
   type ReplayDiagnostic,
   type ReplayTreatment,
@@ -36,8 +35,8 @@ import type {
   ProjectedPart,
   ProjectedTurn,
 } from '../chat-completions/vocabulary.ts'
-import { freezeThrough } from '../frozen.ts'
 import { pairedTexts, type PairedText } from '../reasoning-residue.ts'
+import { howTreated, rememberedPerMessage } from '../remembered.ts'
 import { readItems } from './reasoning.ts'
 import {
   commandOf,
@@ -358,17 +357,7 @@ function apply(built: Built, message: ChatMessage, added: Contribution, path: st
   built.last = added.turn.role
 }
 
-type Remembered = Readonly<{ contribution: Contribution; treatment: string | null }>
-
-const remembered = new WeakMap<ResponsesRecord, WeakMap<ChatMessage, Remembered>>()
-
-function treatmentKey(treatment: ReplayTreatment | undefined): string | null {
-  return treatment === undefined ? null : `${String(treatment.continuable)}|${treatment.thinking}`
-}
-
-function refersToMedia(message: ChatMessage): boolean {
-  return message.blocks.some(block => 'ref' in block && block.visibility.toModel)
-}
+const remembered = rememberedPerMessage<Contribution>()
 
 // How a call of the reader goes depends on its answer, so neither is kept with the message alone.
 function touchesReader(message: ChatMessage, context: MessageContext): boolean {
@@ -391,25 +380,13 @@ function contributionOf(
   context: MessageContext,
 ): Outcome<Contribution, TransportFailure> {
   const { record } = context.input
-  let kept = remembered.get(record)
-  if (kept === undefined) {
-    kept = new WeakMap()
-    remembered.set(record, kept)
-  }
   const reader = context.reader === null ? '' : `${context.reader.tool} ${context.reader.command}`
-  const treatment = `${treatmentKey(context.treatment) ?? ''}|${reader}`
-  const known = kept.get(message)
-  if (known?.treatment === treatment) return { ok: known.contribution }
-  const made = contributionAnew(message, path, context)
-  if (
-    !('ok' in made) ||
-    !isJudgedModelMessage(message) ||
-    refersToMedia(message) ||
-    touchesReader(message, context)
+  const how = `${howTreated(context.treatment)}|${reader}`
+  return remembered(
+    { record, message, how },
+    () => contributionAnew(message, path, context),
+    () => !touchesReader(message, context),
   )
-    return made
-  kept.set(message, { contribution: freezeThrough(made.ok), treatment })
-  return made
 }
 
 function contributionAnew(

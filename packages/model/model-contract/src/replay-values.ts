@@ -151,7 +151,25 @@ function changedPart(recorded: string, current: string): ReplayOmission | null {
   return null
 }
 
-const historyAfter = new WeakMap<Message, Map<string, string>>()
+type After = WeakMap<Message, Map<string, string>>
+const historyAfter: After = new WeakMap()
+const projectionAfter: After = new WeakMap()
+
+/** What `step` comes to after a message, worked out once for one that never changes. */
+function after(kept: After, message: Message, key: string, step: () => string): string {
+  if (!isJudgedMessage(message)) return step()
+  let known = kept.get(message)
+  if (known === undefined) {
+    known = new Map()
+    kept.set(message, known)
+  }
+  let next = known.get(key)
+  if (next === undefined) {
+    next = step()
+    known.set(key, next)
+  }
+  return next
+}
 
 function leftOut(message: Message, omitted: ReplayProjectionInput['omitted']): readonly number[] {
   if (omitted === undefined) return []
@@ -159,20 +177,16 @@ function leftOut(message: Message, omitted: ReplayProjectionInput['omitted']): r
 }
 
 function nextHistory(history: string, message: Message, out: readonly number[]): string {
-  const step = out.length === 0 ? [history, message] : [history, message, out]
-  if (!isJudgedMessage(message)) return digest(step)
-  let after = historyAfter.get(message)
-  if (after === undefined) {
-    after = new Map()
-    historyAfter.set(message, after)
-  }
   const key = out.length === 0 ? history : `${history}|${out.join(',')}`
-  const known = after.get(key)
-  if (known !== undefined) return known
-  const next = digest(step)
-  after.set(key, next)
-  return next
+  return after(historyAfter, message, key, () =>
+    digest(out.length === 0 ? [history, message] : [history, message, out]),
+  )
 }
+
+const nextProjection = (projection: string, message: Message, carried: boolean): string =>
+  after(projectionAfter, message, `${projection}|${String(carried)}`, () =>
+    digest([projection, message.id, carried]),
+  )
 
 function createPrefix(input: ReplayProjectionInput) {
   let history = digest(['history'])
@@ -182,7 +196,7 @@ function createPrefix(input: ReplayProjectionInput) {
     current: () => `h:${history}.${fixed}.p:${projection}`,
     add(message: Message, carried: boolean | null) {
       history = nextHistory(history, message, leftOut(message, input.omitted))
-      if (carried !== null) projection = digest([projection, message.id, carried])
+      if (carried !== null) projection = nextProjection(projection, message, carried)
     },
   }
 }
