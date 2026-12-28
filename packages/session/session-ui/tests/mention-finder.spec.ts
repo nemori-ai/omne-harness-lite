@@ -101,6 +101,8 @@ function writing({
     done,
     type,
     text: () => text,
+    left: () => waiting.length,
+    isWaiting: () => waiting.length > 0,
     answer: async (given: MentionsAnswer) => {
       waiting.shift()?.(given)
       await settle()
@@ -493,4 +495,37 @@ describe('a workspace that is not attached', () => {
     expect(w.done).toEqual([['attach', 'ws_2', 'docs-site']])
     expect(w.finder.read()).toBeNull()
   })
+})
+
+it('lists what answers the words that stand there, in whatever order they are typed and answered', async () => {
+  const NAMES = ['cart.ts', 'card.ts', 'coupon.ts', 'docs']
+  const TYPED = ['看 @', '看 @c', '看 @ca', '看 @car', '看 @card', '看 @co', '看 @d']
+  const sought = (text: string) => text.slice(text.indexOf('@') + 1)
+  const answering = (words: string) => NAMES.filter(name => name.startsWith(words))
+  let seed = 1
+  const next = (below: number): number => {
+    seed = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9
+    return (seed >>> 0) % below
+  }
+  const answers = (words: string) => answered(found(answering(words).map(name => thing(name))))
+  const late = answered({ kind: 'unavailable', why: 'late' })
+  const failed: MentionsAnswer = { outcome: 'failed' } as never
+  for (let round = 0; round < 300; round += 1) {
+    const w = writing()
+    w.type(TYPED[next(TYPED.length)] ?? '')
+    for (let step = 0; step < 12; step += 1) {
+      const move = next(5)
+      if (move <= 1) w.type(TYPED[next(TYPED.length)] ?? '')
+      else if (move === 2) w.finder.key(next(2) === 0 ? 'down' : 'up')
+      else if (w.isWaiting()) {
+        const words = w.asked[w.asked.length - w.left()]?.words ?? ''
+        await w.answer(move === 3 ? answers(words) : next(2) === 0 ? late : failed)
+      }
+      const chosen = w.selected()
+      expect(chosen === undefined || `src/${chosen}`.includes(sought(w.text()))).toBe(true)
+    }
+    while (w.isWaiting()) await w.answer(answers(w.asked[w.asked.length - w.left()]?.words ?? ''))
+    if (w.note() !== '现在找不了能指的东西')
+      expect(w.names()?.toSorted()).toEqual(answering(sought(w.text())).toSorted())
+  }
 })
