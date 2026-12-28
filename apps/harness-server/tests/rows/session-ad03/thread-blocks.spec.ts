@@ -1,6 +1,6 @@
 import { Context } from '@deepseek-ai/cordis'
 import { readJsonText } from '@omne-harness/json-text'
-import { handoffsLiftedKey, type HandoffsLifted } from '@omne-harness/session-adapters/cordis'
+import { handoffLimitKey, type HandoffLimit } from '@omne-harness/session-adapters/cordis'
 import type { BackgroundCallRecord } from '@omne-harness/session-contract'
 import { memoryAccess } from '@omne-harness/session-contract/testing'
 import {
@@ -19,13 +19,21 @@ const LIMITS = {
   maxStringLength: 512,
   maxNumberLength: 32,
 }
+const TELLING = {
+  told: { recentSessions: 8, backgroundCalls: 10, charactersOfEach: 80 },
+  pageBytes: 65_536,
+}
 type Written = Readonly<{ kind: string; ordinal: number; at: string }>
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 27, 1, minute)).toISOString()
 
 /** The blocks over a log that gives two entries a page, and how often it was read. */
 function over(
   log: readonly Written[],
-  { broken = false, lifted }: { broken?: boolean; lifted?: HandoffsLifted<unknown> } = {},
+  {
+    broken = false,
+    lifted = async () => false,
+  }: { broken?: boolean; lifted?: HandoffLimit<unknown>['lifted'] } = {},
+  telling = TELLING,
 ) {
   let reads = 0
   const pages = new Map<string, readonly Written[]>()
@@ -49,13 +57,12 @@ function over(
     next: async ({ cursor }: { cursor: string }) => page(pages.get(cursor) ?? []),
   }
   const ctx = {
-    get: (key: string) =>
-      key === handoffsLiftedKey && lifted !== undefined ? { read: lifted } : undefined,
+    get: (key: string) => (key === handoffLimitKey ? { now: { most: 5, lifted } } : undefined),
     intercept: () => ({ get: (key: string) => (key === sessionKey ? { history } : undefined) }),
   } as unknown as Context
   return {
-    lineage: lineageBlock(ctx),
-    calls: backgroundCallsBlock(ctx),
+    lineage: lineageBlock(ctx, telling),
+    calls: backgroundCallsBlock(ctx, telling),
     reads: () => reads,
   }
 }
@@ -114,6 +121,13 @@ describe('what a session is told of the sessions before it (C6)', () => {
       )
       expect(String((told as { handoff_limit: unknown }).handoff_limit)).toBe(limit)
     }
+  })
+
+  it('lists as many of the latest sessions as the deployment says', async () => {
+    const told = { ...TELLING.told, recentSessions: 2 }
+    const w = over(openings(7), {}, { ...TELLING, told })
+    const { sessions } = (await w.lineage.read(access, inSession(7))) as { sessions: object[] }
+    expect(sessions).toMatchObject([{ session: 1 }, { session: 6 }, { session: 7 }])
   })
 
   it('is of the first and the last eight however many there were, in as few reads', async () => {

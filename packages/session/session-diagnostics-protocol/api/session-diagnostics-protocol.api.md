@@ -264,6 +264,7 @@ export declare const sessionDiagnosticsProtocol: {
                                 } | {
                                     readonly kind: "request-rejected";
                                 } | {
+                                    readonly handoffs?: "spent";
                                     readonly kind: "cannot-fit";
                                     readonly reason: "after-compaction" | "fixed" | "protected-floor" | {
                                         readonly kind: "unknown";

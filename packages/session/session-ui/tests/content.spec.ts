@@ -263,7 +263,7 @@ describe('对话的条目', () => {
     ])
     const [told, bare] = conversationItems(content, false)
     const label = told?.kind === 'marker' ? told.label : ''
-    for (const words of ['已交接 5 次', '工作照常', '细节丢得越多', '实验功能', '不限交接次数'])
+    for (const words of ['已交接 5 次', '这一段再写满', '新开一个会话', '实验功能', '不限交接次数'])
       expect(label).toContain(words)
     expect(bare?.kind).toBe('unknown')
   })

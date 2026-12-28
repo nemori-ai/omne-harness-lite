@@ -17,7 +17,7 @@ import type {
   JournalCommitResult,
 } from '../journal-commit.ts'
 import type { PublishedBatch } from '../journal/index.ts'
-import { heldAtLimit, type HandoffsLifted } from './handoff-standing.ts'
+import { atLimit, type HandoffLimitNow } from './handoff-standing.ts'
 import { projectionCommand } from './model-projection-commit.ts'
 import {
   openContextScope,
@@ -53,7 +53,7 @@ const stepTell = (prepared: Preparation): Told => (prepared.kind === 'ready' ? n
 export type StepOpening<P> = Readonly<{
   reminders?: ModelReminders<P> | undefined
   directory?: StepDirectory<P> | undefined
-  handoffsLifted?: HandoffsLifted<P> | undefined
+  handoffLimit?: HandoffLimitNow<P> | undefined
 }>
 
 export type ModelTellingPorts<P, B extends Book> = StepOpening<P> &
@@ -86,10 +86,12 @@ async function tellLimit<P, B extends Book>(
   const { book, domain, principal, snapshot } = at
   const { tenant, session } = book
   if (snapshot.limitTold === true) return
-  if (!(await heldAtLimit(snapshot, { tenant, session, principal }, ports.handoffsLifted))) return
+  const access = { tenant, session, principal }
+  const limit = await atLimit(snapshot, access, ports.handoffLimit?.() ?? null)
+  if (limit.kind !== 'spent') return
   const ordinal = segmentOf(snapshot)
   const operation = deriveSessionOperation({ kind: 'handoff-limit', session, ordinal })
-  const input = { tenant, session, operation }
+  const input = { tenant, session, operation, limit: limit.most }
   const outcome = await commit(book, domain, { kind: 'noteHandoffLimit', input })
   const told = reminderOutcome(outcome, 'the word on the handoff limit')
   if (typeof told !== 'string')

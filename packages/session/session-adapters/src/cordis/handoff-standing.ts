@@ -7,41 +7,52 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 
-type Standing = Readonly<{ archive: string; canHandoff: boolean }>
-type Asked = Parameters<typeof atHandoffLimit>[0]
+type Standing = Readonly<{ archive: string; canHandoff: boolean; handoffsSpent?: true }>
+type Asked = Parameters<typeof atHandoffLimit>[0] & Parameters<typeof mayHandOff>[0]
 
-/** Whether somebody lifted the limit of the handoffs of this work thread. */
-export type HandoffsLifted<P> = (
-  access: SessionAccess<P>,
-  work: Pick<WorkSnapshot, 'changes'>,
-) => Promise<boolean>
+/** How often a work thread hands off, and whether somebody lifted that for one of them; null while that cannot be read. */
+export type HandoffLimit<P> = Readonly<{
+  most: number
+  lifted(access: SessionAccess<P>, work: Pick<WorkSnapshot, 'changes'>): Promise<boolean | null>
+}>
+export type HandoffLimitNow<P> = () => HandoffLimit<P> | null
 
-export const handoffsLiftedKey = 'sessionHandoffsLifted'
+export const handoffLimitKey = 'sessionHandoffLimit'
 declare module '@deepseek-ai/cordis' {
   interface Context {
-    sessionHandoffsLifted: SessionHandoffsLifted
+    sessionHandoffLimit: SessionHandoffLimit
   }
 }
-export class SessionHandoffsLifted extends Service {
-  readonly read: HandoffsLifted<unknown>
-  constructor(ctx: Context, read: HandoffsLifted<unknown>) {
-    super(ctx, handoffsLiftedKey)
-    this.read = read
+export class SessionHandoffLimit extends Service {
+  readonly now: HandoffLimit<unknown>
+  constructor(ctx: Context, now: HandoffLimit<unknown>) {
+    super(ctx, handoffLimitKey)
+    this.now = now
   }
 }
-export const handoffsLiftedIn =
-  (ctx: Context): HandoffsLifted<unknown> =>
-  async (access, work) =>
-    (await ctx.get(handoffsLiftedKey, false)?.read(access, work)) ?? false
+export const handoffLimitIn =
+  (ctx: Context): HandoffLimitNow<unknown> =>
+  () =>
+    ctx.get(handoffLimitKey, false)?.now ?? null
 
-/** The limit holds this session back. It is read only where it matters, and holds while that cannot be read. */
-export async function heldAtLimit<P>(
+export type AtLimit =
+  | Readonly<{ kind: 'free' }>
+  /** Used up: the session is the last one of its work. */
+  | Readonly<{ kind: 'spent'; most: number }>
+  /** It cannot be read now: the work is not handed on, and is not ended for it either. */
+  | Readonly<{ kind: 'unread' }>
+
+export async function atLimit<P>(
   snapshot: Asked & Pick<WorkSnapshot, 'changes'>,
   access: SessionAccess<P>,
-  lifted: HandoffsLifted<P> | undefined,
-): Promise<boolean> {
-  if (!atHandoffLimit(snapshot)) return false
-  return !(await lifted?.(access, snapshot).catch(() => false))
+  limit: HandoffLimit<P> | null,
+): Promise<AtLimit> {
+  // The first session is within any limit.
+  if (!atHandoffLimit(snapshot, limit?.most ?? 1)) return { kind: 'free' }
+  if (limit === null) return { kind: 'unread' }
+  const lifted = await limit.lifted(access, snapshot).catch(() => null)
+  if (lifted === null) return { kind: 'unread' }
+  return lifted ? { kind: 'free' } : { kind: 'spent', most: limit.most }
 }
 
 /** What a compaction may know of its session: the log it reads the older part from, and whether the work can go on in the next one. */
@@ -49,8 +60,9 @@ export const handoffStanding = (
   snapshot: Asked | null,
   session: SessionId,
   openWork: number,
-  held = false,
+  at: AtLimit = { kind: 'free' },
 ): Standing => ({
   archive: session,
-  canHandoff: snapshot !== null && mayHandOff(snapshot) && openWork === 0 && !held,
+  canHandoff: snapshot !== null && mayHandOff(snapshot) && openWork === 0 && at.kind === 'free',
+  ...(at.kind === 'spent' && openWork === 0 ? { handoffsSpent: true } : {}),
 })

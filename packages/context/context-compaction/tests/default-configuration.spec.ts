@@ -14,6 +14,20 @@ it('ships the bounded state-folded-wz default configuration', () => {
     receiptMaxShare: 0.14,
     handoffDistortionThreshold: 0.05,
     handoffSteps: 2000,
+    statementsShare: 0.5,
+    mapShare: 0.33,
+    dialogueLedgerShare: 0.62,
+    trajectoryLedgerShare: 0.36,
+    batonLedgerShare: 0.8,
+    batonChangesShare: 0.4,
+    batonMapShare: 0.25,
+    statementsKept: 3,
+    answeredLeastTokens: 60,
+    answeredMostTokens: 750,
+    shownToolTokens: 1500,
+    shownCallTokens: 750,
+    shownUserTokens: 300,
+    shownSaidTokens: 4000,
   })
   expect(Object.isFrozen(DEFAULT_COMPACTION_CONFIGURATION)).toBe(true)
   expect(isDefaultCompactionConfiguration(DEFAULT_COMPACTION_CONFIGURATION)).toBe(true)
@@ -38,6 +52,9 @@ it.each([
   ['NaN threshold', { handoffDistortionThreshold: Number.NaN }],
   ['string receipt share', { receiptMaxShare: '0.14' }],
   ['missing field', { dialogueRetainPercent: undefined }],
+  ['no statement kept', { statementsKept: 0 }],
+  ['share above one', { batonLedgerShare: 1.01 }],
+  ['a reply quoted with less than its least', { answeredMostTokens: 59 }],
   ['extra field', { summaryAttempts: 3 }],
 ])('rejects invalid configuration %s', (_case, patch) => {
   const configuration = { ...DEFAULT_COMPACTION_CONFIGURATION, ...patch }

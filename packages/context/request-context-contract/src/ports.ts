@@ -31,6 +31,7 @@ export type CompactionContextValue = CompactionContext &
   Readonly<{
     archive?: string
     canHandoff?: boolean
+    handoffsSpent?: boolean
   }>
 
 export type CompactionContextResult =

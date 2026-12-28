@@ -163,6 +163,8 @@ export function canRetry(waiting: Waiting, entries: readonly HistoryEntry[]): bo
 const CAUSES: Readonly<Record<string, string>> = {
   'node-failed': '推进这一轮的一个步骤出了故障。',
   'cannot-fit': '当前请求装不进模型的上下文。',
+  'handoffs-spent':
+    '这段对话交接的次数用完了，写满之后不能再接着做。请在侧边栏新开一个会话；要在这里接着做，先打开「不限交接次数」（设置的「实验功能」里对全部对话，或这段对话的「更多」里只对它），再接着说一句就行。',
   'compaction-failed': '压缩前面的对话时，压缩服务执行失败。',
   'compaction-invalid': '压缩前面的对话时得到的结果不能用。',
   'request-rejected': '发给模型的请求不合规定，没有发出。',

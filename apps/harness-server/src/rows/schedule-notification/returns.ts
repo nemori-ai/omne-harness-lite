@@ -18,10 +18,9 @@ const ENDED: Readonly<Record<ScheduleDelivery['outcome'], string>> = {
   cancelled: '取消了',
 }
 
-const ASKED_CHARS = 400
-function clipped(words: string): string {
+function clipped(words: string, most: number): string {
   const points = Array.from(words)
-  return points.length <= ASKED_CHARS ? words : `${points.slice(0, ASKED_CHARS).join('')}…`
+  return points.length <= most ? words : `${points.slice(0, most).join('')}…`
 }
 
 const identityOf = (tenant: string, delivery: ScheduleDelivery): SendIdentityInput => ({
@@ -31,12 +30,12 @@ const identityOf = (tenant: string, delivery: ScheduleDelivery): SendIdentityInp
 })
 
 /** The return of a timed handoff as one report of `schedule.handoffs`, named to the agent of the master session; its body is what was asked for and where the original report is, not a copy of it. Null when there is no tenant or no master to name. */
-export function returnEvent(delivery: ScheduleDelivery): SourceEvent | null {
+export function returnEvent(delivery: ScheduleDelivery, askedChars: number): SourceEvent | null {
   if (delivery.owner.kind !== 'tenant' || delivery.target === null) return null
   const { tenant, eventId } = identityOf(delivery.owner.tenantId, delivery)
   const { asked } = delivery
   const where = [
-    ...(asked === null ? [] : [`当初交代的：${clipped(asked)}`]),
+    ...(asked === null ? [] : [`当初交代的：${clipped(asked, askedChars)}`]),
     `作业：${delivery.jobId}`,
     ...(delivery.executionRef === null ? [] : [`会话：${delivery.executionRef}`]),
     ...(delivery.reason === null || delivery.reason === '' ? [] : [`原因：${delivery.reason}`]),
@@ -58,10 +57,11 @@ export function returnEvent(delivery: ScheduleDelivery): SourceEvent | null {
 /** The carrier of returns: it sends through Notification as the system under `schedule.handoffs`, and asks after a send by the same identity before anything is sent again. */
 export function createReturnCarrier(
   sending: () => NotificationSending | undefined,
+  askedChars: number,
 ): ScheduleDeliveryCarrier {
   return {
     async hand(delivery) {
-      const event = returnEvent(delivery)
+      const event = returnEvent(delivery, askedChars)
       if (event === null) return { kind: 'refused', reason: 'no tenant or no master session' }
       return sendAsSource(sending(), event)
     },

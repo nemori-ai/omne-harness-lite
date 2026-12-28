@@ -185,10 +185,10 @@ export {
 } from './handoff-settings.ts'
 
 export {
-  SessionHandoffsLifted,
-  handoffsLiftedIn,
-  handoffsLiftedKey,
-  type HandoffsLifted,
+  SessionHandoffLimit,
+  handoffLimitIn,
+  handoffLimitKey,
+  type HandoffLimit,
 } from './cordis/handoff-standing.ts'
 export { sessionModelHistoryReadinessKey } from './cordis/model-history-readiness.ts'
 export { sessionExecutionStatusKey } from './cordis/execution-status.ts'

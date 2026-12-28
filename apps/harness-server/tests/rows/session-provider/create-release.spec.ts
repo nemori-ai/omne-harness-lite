@@ -204,6 +204,7 @@ async function start(
               scopeIndexEntries: 100,
               pageBytes: 1048576,
               defaultDirectory: base.stateRoot,
+              thread: { recentSessions: 8, backgroundCalls: 10, charactersOfEach: 80 },
             }),
           ]
         : []),

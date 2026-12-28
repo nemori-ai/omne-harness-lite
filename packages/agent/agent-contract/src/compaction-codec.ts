@@ -82,15 +82,18 @@ const base = z.discriminatedUnion('kind', [
 type HistoryMetadata = Readonly<{
   archive?: string | undefined
   canHandoff?: boolean | undefined
+  handoffsSpent?: boolean | undefined
 }>
 function withHistoryMetadata<T extends HistoryMetadata>(
   value: T,
-): Omit<T, keyof HistoryMetadata> & Readonly<{ archive?: string; canHandoff?: boolean }> {
-  const { archive, canHandoff, ...rest } = value
+): Omit<T, keyof HistoryMetadata> &
+  Readonly<{ archive?: string; canHandoff?: boolean; handoffsSpent?: boolean }> {
+  const { archive, canHandoff, handoffsSpent, ...rest } = value
   return {
     ...rest,
     ...(archive === undefined ? {} : { archive }),
     ...(canHandoff === undefined ? {} : { canHandoff }),
+    ...(handoffsSpent === undefined ? {} : { handoffsSpent }),
   }
 }
 const entryHead = z.strictObject({
@@ -125,6 +128,7 @@ const historyObject = z.strictObject({
   protected: z.array(entryRef),
   archive: text.optional(),
   canHandoff: z.boolean().optional(),
+  handoffsSpent: z.boolean().optional(),
 })
 const history = historyObject.transform(withHistoryMetadata)
 const frame = z.strictObject({
@@ -184,7 +188,7 @@ const outcome = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('completed'), message: summary }),
   z.strictObject({
     kind: z.literal('cannot-fit'),
-    reason: z.enum(['protected-floor', 'after-compaction']),
+    reason: z.enum(['protected-floor', 'after-compaction', 'handoffs-spent']),
     diagnostic: text,
   }),
   z.strictObject({

@@ -287,7 +287,12 @@ export function* gatherFold(
   const covered = new Set(summarized.map(entry => entry.ref))
   const isTold = ({ ref }: Readonly<{ ref?: RecordEntryRef }>) =>
     kind === 'baton' || ref === undefined || covered.has(ref)
-  const statements = latestStatements(prior.statements, all, ordinals).filter(
+  const statements = latestStatements(
+    prior.statements,
+    all,
+    ordinals,
+    request.configuration.statementsKept,
+  ).filter(
     statement =>
       isTold(statement) || (statement.answers !== undefined && isTold(statement.answers)),
   )
@@ -312,8 +317,6 @@ const LEDGER_ITEM_RE = /^e\d+: /u
 const countOf = (text: string, line: RegExp): number =>
   text.split('\n').filter(each => line.test(each)).length
 
-const STATEMENTS_SHARE = 0.5
-
 type Parts = Readonly<{ ledger: string; spine: string; map: string; whole: boolean }>
 
 export function writeFold(material: FoldMaterial, budgetTokens: number): FoldText {
@@ -331,7 +334,12 @@ export function writeFold(material: FoldMaterial, budgetTokens: number): FoldTex
     .filter(part => part.length > 0)
     .reduce((sum, part) => sum + estimateTokens(part) + 2, 0)
   const room = Math.max(120, budgetTokens - fixedTokens)
-  const statements = buildStatements(material.statements, Math.floor(room * STATEMENTS_SHARE))
+  const { configuration } = material.request
+  const statements = buildStatements(
+    material.statements,
+    Math.floor(room * configuration.statementsShare),
+    configuration,
+  )
   const left = room - (statements.text === '' ? 0 : estimateTokens(statements.text))
   const parts = kind === 'baton' ? batonParts(material, left) : compactionParts(material, left)
   return {
@@ -350,9 +358,11 @@ const mapTokensOf = ({ request }: FoldMaterial): number => {
 
 function compactionParts(material: FoldMaterial, room: number): Parts {
   const { genre, configuration } = material.request
-  const mapBudget = Math.min(mapTokensOf(material), Math.floor(room * 0.33))
+  const mapBudget = Math.min(mapTokensOf(material), Math.floor(room * configuration.mapShare))
   const afterMap = Math.max(120, room - mapBudget)
-  const ledgerBudget = Math.floor(afterMap * (genre === 'dialogue' ? 0.62 : 0.36))
+  const ledgerShare =
+    genre === 'dialogue' ? configuration.dialogueLedgerShare : configuration.trajectoryLedgerShare
+  const ledgerBudget = Math.floor(afterMap * ledgerShare)
   const ledger = buildUserLedger(material.ledger, material.leftOut, ledgerBudget)
   const map = buildMap(material.map, mapBudget)
   const taken = estimateTokens(ledger) + estimateTokens(map)
@@ -364,25 +374,22 @@ function compactionParts(material: FoldMaterial, room: number): Parts {
   return { ledger, spine, map, whole }
 }
 
-const BATON_LEDGER_SHARE = 0.8
-const BATON_CHANGES_SHARE = 0.4
-const BATON_MAP_SHARE = 0.25
-
 /** The log holds what a baton tells of as it was, so a baton says only what its reader could not know to look up. */
 function batonParts(material: FoldMaterial, room: number): Parts {
+  const { batonLedgerShare, batonChangesShare, batonMapShare } = material.request.configuration
   const ledger = buildUserLedger(
     material.ledger,
     material.leftOut,
-    Math.floor(room * BATON_LEDGER_SHARE),
+    Math.floor(room * batonLedgerShare),
   )
   const spine = buildSpine(
     changesOf(material.spine),
-    Math.min(Math.floor(room * BATON_CHANGES_SHARE), room - estimateTokens(ledger)),
+    Math.min(Math.floor(room * batonChangesShare), room - estimateTokens(ledger)),
     1,
     CHANGES_HEADER,
   )
   const left = room - estimateTokens(ledger) - estimateTokens(spine)
-  const mapBudget = Math.min(Math.floor(mapTokensOf(material) * BATON_MAP_SHARE), left)
+  const mapBudget = Math.min(Math.floor(mapTokensOf(material) * batonMapShare), left)
   const map = mapBudget < 120 ? '' : buildMap(material.map, mapBudget)
   return { ledger, spine, map, whole: countOf(ledger, LEDGER_ITEM_RE) >= material.ledger.length }
 }
