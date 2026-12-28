@@ -291,7 +291,7 @@
     },
     "finish": {
       "kind": "finish",
-      "reply": "json(end)",
+      "reply": "json({'result': end.result, 'open': end.open, 'missing': end.missing, 'next': \"Not handed over yet. For a report: call `Skills read` for the skill `deep-research` now, it gives the directory of the script. Read the result, add the figures with the skill `research-visuals`, build the page with the script as section 7 says, look at it, and hand over the page and the Markdown file. For a table: check the file against the request, then reply.\"})",
       "exits": {
         "vetoed": {
           "to": "finish",

@@ -129,7 +129,10 @@ it(
         expect(outcomes).toContain('heat.md')
         const [made] = await (await registryAs(tree, session)).made()
         expect(made).toMatchObject({ mode: 'workflow', state: 'reported' })
-        expect(JSON.parse(String(made?.report?.text))).toEqual(RESULT)
+        expect(JSON.parse(String(made?.report?.text))).toEqual({
+          ...RESULT,
+          next: expect.stringContaining('build the page'),
+        })
       },
     )
     expect(exitCode).toBe(0)

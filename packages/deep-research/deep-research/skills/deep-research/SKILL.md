@@ -57,7 +57,7 @@ Start it before you research anything yourself. Call `DynamicWorkflow` with the 
 
 `{"request": "<the user's words in full>", "context": "<what you settled with them, or an empty string>", "folder": "<a new folder for the work, such as research/heat-pumps>", "result": "<the path of the result file>"}`
 
-Every step gets the request word for word, so each limit in it, such as a source to leave out, holds for every agent. The workflow plans, researches the parts at the same time, has each part checked by another agent, and puts them together. It runs in the background: tell the user what is under way and end your turn. When it comes back:
+Every step gets the request word for word, so each limit in it, such as a source to leave out, holds for every agent. The workflow plans, researches the parts at the same time, has each part checked by another agent, and puts them together. It runs in the background: tell the user what is under way and end your turn. When it comes back, the work is not done. Do these, in this order:
 
 1. Read the result file whole. Check it against the request, and fix what falls short.
 2. For a report, add the figures it needs with the skill `research-visuals`, then build the page (section 7).
