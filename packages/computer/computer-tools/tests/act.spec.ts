@@ -1,5 +1,11 @@
 import { appFacts, seen } from '@omne-harness/computer/testing'
-import type { ActReport, AppDirectory, ElementInfo, Stopped } from '@omne-harness/computer-contract'
+import type {
+  ActReport,
+  ActStep,
+  AppDirectory,
+  ElementInfo,
+  Stopped,
+} from '@omne-harness/computer-contract'
 import { describe, expect, it, vi } from 'vitest'
 import { actText, REPORT_BYTES } from '../src/act-report.ts'
 import { answerBefore, describeUse, lendAppDirectory } from '../src/index.ts'
@@ -67,7 +73,7 @@ describe('what the agent reads of an act', () => {
   it('says of steps that are none what is wrong with them, and does nothing', async () => {
     const { of, act } = await opened()
     expect((await act([{ do: 'click' }])).text).toBe(
-      'Computer act did not run: one thing to correct. steps: step 1: click needs on: the reference of an element, or [x, y] in the last picture of the window.',
+      'Computer act did not run: one thing to correct. steps: step 1: click needs on: the reference of an element, or the words on it, or [x, y] in the last picture of the window.',
     )
     expect(of.hands.did).toEqual([])
   })
@@ -156,6 +162,7 @@ describe('the report', () => {
     stopped: null,
     change: nothing,
     frame: null,
+    shown: null,
     ...more,
   })
 
@@ -183,6 +190,15 @@ describe('the report', () => {
   ] as const)('says why the rest was not done: %s', stopped => {
     const text = actText(report({ steps: [{ end: 'not-done' }], stopped }), false)
     expect(text).toMatch(/\nwhy: .{12,}/u)
+  })
+
+  it('that is a drag or a hover is not told to be done by a click', () => {
+    const steps: ActReport['steps'] = [{ end: 'refused', why: 'no-quiet-way', seenAt: [1, 2] }]
+    const told = (step: ActStep) => actText(report({ steps, stopped: 'refused' }), false, [step])
+    expect(told({ do: 'drag', from: 'w:a', to: 'w:b' })).toMatch(/use set/u)
+    expect(told({ do: 'hover', on: 'w:a' })).toMatch(/read the structure/u)
+    expect(told({ do: 'hover', on: 'w:a' })).not.toContain('"do":"click"')
+    expect(told({ do: 'click', on: 'w:a', times: 1, held: [] })).toContain('"do":"click"')
   })
 
   it('leaves the reason to the step that was refused', () => {
