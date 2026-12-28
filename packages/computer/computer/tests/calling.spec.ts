@@ -171,11 +171,10 @@ describe('a step whose element is not there yet', () => {
     const one = await opened(card)
     expect((await one.act([drag(by('Card'))])).steps).toMatchObject([{ why: 'not-there' }])
     const two = await opened(both)
-    await two.act([drag(by('Card')), drag(`${two.window}:a`)])
-    const way = { from: { element: 'a' }, to: { element: 'b' } }
-    expect(two.hands.did[0]).toMatchObject(way)
+    await two.act([drag(by('Card'))])
     await two.act([drag(`${two.window}:a`)])
-    expect(two.hands.did.at(-1)).toMatchObject(way)
+    const way = { from: { element: 'a' }, to: { element: 'b' } }
+    expect(two.hands.did).toMatchObject([way, way])
   })
 
   it('is told by its reference where it does not take the step', async () => {
