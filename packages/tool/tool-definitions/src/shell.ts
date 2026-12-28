@@ -137,10 +137,10 @@ export const shellToolModule: ToolImplementationModule<
   executor: describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'Shell',
-    revision: '4',
+    revision: '5',
     returns: 'Published raw value, model body and system offloading policy.',
     changes:
-      'A command and a new terminal start in the working directory of the call, taken from its environment; the construction names no directory.',
+      'A command and a new terminal start in the working directory of the call, taken from its environment; the construction names no directory. A command that ended and left nothing running is answered without the name of its process.',
     commands: shellCommands,
   }),
   createAuthor: createShellAuthor,
@@ -304,15 +304,13 @@ function terminalOf(args: Arguments): TerminalRef {
 async function terminalLines(environment: ShellAuthorEnvironment): Promise<string> {
   const listed = await environment.terminal.list({})
   if (listed.kind !== 'done') return 'terminals=unavailable they cannot be listed now\n'
-  const terminals = confirmation(listed, value =>
-    value
-      .map(
-        item =>
-          `terminal=${JSON.stringify(item.terminal)} state=${item.state} observed_cwd=${JSON.stringify(item.observedCwd)}`,
-      )
-      .join('\n'),
-  )
-  return terminals.endsWith('\n') ? terminals : `${terminals}\n`
+  if (listed.value.length === 0) return 'terminals=none\n'
+  return listed.value
+    .map(
+      item =>
+        `terminal=${JSON.stringify(item.terminal)} state=${item.state} observed_cwd=${JSON.stringify(item.observedCwd)}\n`,
+    )
+    .join('')
 }
 
 async function retainedProcessLines(environment: ShellAuthorEnvironment): Promise<string> {

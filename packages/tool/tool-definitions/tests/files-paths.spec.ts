@@ -81,7 +81,7 @@ it('lists "." as the working directory itself', async () => {
   const author = value(createFilesAuthor(construction()))
   const text = await run(author, 'list', { path: '.' }, host.environment)
   expect(host.seen).toEqual(['/work'])
-  expect(text).toMatch(/^done /u)
+  expect(text).toMatch(/^done\n/u)
   expect(text).toContain('path="." resolved_path="/work"')
   expect(text).toContain('"qa-note.txt"	file')
 })
@@ -91,7 +91,7 @@ it('reads a sub path under the working directory', async () => {
   const author = value(createFilesAuthor(construction()))
   const text = await run(author, 'read', { path: 'sub/file.txt' }, host.environment)
   expect(host.seen).toEqual(['/work/sub/file.txt'])
-  expect(text).toMatch(/^done /u)
+  expect(text).toMatch(/^done\n/u)
   expect(text.endsWith('\ninside')).toBe(true)
 })
 
