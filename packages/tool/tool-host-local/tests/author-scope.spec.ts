@@ -4,13 +4,15 @@ import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { createIndependentToolScope } from '@omne-harness/tool'
 import { completedFinal, createMemoryToolStartAuthority } from '@omne-harness/tool-contract/testing'
-import type { ToolBindingRegistry } from '@omne-harness/tool-contract/provider'
 import type { ToolGenerations } from '@omne-harness/tool-cordis-contract/cordis'
 import {
   ToolBindingsService,
   ToolGenerationsService,
 } from '@omne-harness/tool-cordis-contract/cordis'
-import { createLocalToolBindings } from '@omne-harness/tool-host-local'
+import {
+  createLocalToolBindings,
+  type LocalToolBindingRegistry,
+} from '@omne-harness/tool-host-local'
 import { createLocalToolGenerations } from '@omne-harness/tool-host-local/author'
 import { afterEach, describe, expect, it } from 'vitest'
 import { fiberedRegistry, scriptedVerifier } from './binding-values.ts'
@@ -26,7 +28,7 @@ import {
 import { callId, evidence, instanceId, operationId, request } from './coordinator-values.ts'
 
 type Generations = ToolGenerations<string, unknown, ContentBlock>
-type Registry = ToolBindingRegistry<string, unknown, ContentBlock>
+type Registry = LocalToolBindingRegistry<string, unknown, ContentBlock>
 
 const roots: Context[] = []
 afterEach(async () => {
