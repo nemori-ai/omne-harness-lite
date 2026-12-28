@@ -27,7 +27,7 @@ Use only values that the report states with a source, or that you calculated fro
 
 ## Draw
 
-Write each figure as an SVG file, `figures/01-<name>.svg`, with a `viewBox`, about 960 wide, and nothing loaded from outside.
+Write each figure as an SVG file, `figures/01-<name>.svg`, with a `viewBox` and the same size in `width` and `height`, about 960 wide, and nothing loaded from outside.
 
 - The title is the point in one sentence: "Sales doubled after 2021", not "Sales by year".
 - White ground, dark text, gray for what supports, one accent color for what matters. Add colors only when the reader must tell several series apart, and then name each series at its line or bar instead of in a legend.
