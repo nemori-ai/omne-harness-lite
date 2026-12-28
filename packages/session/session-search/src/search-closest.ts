@@ -1,7 +1,7 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { weightOf } from './closeness.ts'
 import type { FoundHit } from './hit.ts'
-import type { Closest, IndexState } from './index-port.ts'
+import type { Closest, ClosestRequest, IndexState } from './index-port.ts'
 import type { LoggedSession } from './log-port.ts'
 import { planLiteral } from './plan.ts'
 import type { CompiledQuery } from './query.ts'
@@ -40,6 +40,35 @@ const unweighed = (sought: readonly Sought[]): Weighed => {
   return { pieces, holding: pieces.map(() => 0), rows: [] }
 }
 
+function readAs(
+  { query }: SearchInput,
+  told: Weighed,
+  sessions: readonly LoggedSession[],
+  behind: Remembered['behind'],
+): Outcome<Read, SearchFailure> {
+  if (behind === 'broken') return fail('index-broken')
+  return succeed({ told, sessions, scope: scopeOf(query, sessions), behind })
+}
+
+function requestOf(
+  { tenant, query, pageSize }: SearchInput,
+  sought: readonly Sought[],
+  { within }: Scope,
+  generation: number,
+): Omit<ClosestRequest, 'known'> {
+  const { content: _, ...spec } = query.spec
+  return {
+    tenant,
+    generation,
+    narrowing: query.plan,
+    pieces: pieceTexts(sought).map(piece => ({ piece, plan: planLiteral(piece, spec.limits) })),
+    spec,
+    sessions: within === null ? null : [...within],
+    window: query.window,
+    limit: Math.max(LOOKED_AT, pageSize),
+  }
+}
+
 // The list of sessions is read twice: first for the sessions to ask about, then, after the index,
 // for the heads a sound cover is behind.
 async function read(
@@ -52,36 +81,22 @@ async function read(
   const held = deps.memo?.get(tenant)
   const before = await headsNow(deps, tenant, held)
   if (before === null) return fail('unavailable')
+  const { sessions } = before
   const generation = state.kind === 'absent' ? null : state.generation
-  if (generation === null) {
-    const { sessions } = before
-    const behind = lagOf(undefined, undefined, sessions)
-    if (behind === 'broken') return fail('index-broken')
-    return succeed({ told: unweighed(sought), sessions, scope: scopeOf(query, sessions), behind })
-  }
+  if (generation === null)
+    return readAs(input, unweighed(sought), sessions, lagOf(undefined, undefined, sessions))
   const known = held?.generation === generation ? held : undefined
-  const { content: _, ...spec } = query.spec
-  const { within } = scopeOf(query, before.sessions)
-  const found = await deps.index.closest({
-    tenant,
-    generation,
-    narrowing: query.plan,
-    pieces: pieceTexts(sought).map(piece => ({ piece, plan: planLiteral(piece, spec.limits) })),
-    spec,
-    sessions: within === null ? null : [...within],
-    window: query.window,
-    limit: Math.max(LOOKED_AT, input.pageSize),
-    known: known?.stamp ?? null,
-  })
+  const request = requestOf(input, sought, scopeOf(query, sessions), generation)
+  const found = await deps.index.closest({ ...request, known: known?.stamp ?? null })
   if ('failure' in found) return fail('unavailable')
+  const { stamp } = found.ok
   const covered = found.ok.covered ?? known?.covered
   const after = await headsNow(deps, tenant, { ...held, ...before } as Remembered)
   if (covered === undefined || after === null) return fail('unavailable')
-  const { heads, sessions } = after
-  const behind = lagOf(known, covered, sessions)
-  deps.memo?.set(tenant, { generation, stamp: found.ok.stamp, covered, heads, sessions, behind })
-  if (behind === 'broken') return fail('index-broken')
-  return succeed({ told: found.ok, sessions, scope: scopeOf(query, sessions), behind })
+  const behind = lagOf(known, covered, after.sessions)
+  const { heads } = after
+  deps.memo?.set(tenant, { generation, stamp, covered, heads, sessions: after.sessions, behind })
+  return readAs(input, found.ok, after.sessions, behind)
 }
 
 type Tails = Readonly<{ hits: readonly FoundHit[]; left: number }>
