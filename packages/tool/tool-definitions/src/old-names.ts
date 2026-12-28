@@ -15,7 +15,6 @@ const NOT_ENTERED = ['.git', 'node_modules']
 const MOST_LINES = 200
 const LINKS_OPEN = String.raw`(?:[/\\]|\[\[)`
 const LINKS_CLOSE = String.raw`(?:["'\x60)>\]|#^?\\]|$)`
-/** What compiles to another ending is imported by that one. */
 const SCRIPTS = /^\.[cm]?[jt]sx?$/u
 
 const inPattern = (text: string): string => text.replace(/[\\^$.|?*+()[\]{}]/gu, String.raw`\$&`)
