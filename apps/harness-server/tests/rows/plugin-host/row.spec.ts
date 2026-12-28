@@ -87,6 +87,24 @@ describe('the gates a plugin has beyond invoke', () => {
     ).toEqual([])
   })
 
+  it('hold what a person allows before the plugin has a port it needs: once for each, not allowed until then, and never asked', async () => {
+    const consent = {
+      id: 'use-models',
+      title: '用你启用的模型',
+      description: '{name} 用你的模型。',
+    }
+    const ofPort = (port: string) => (port === 'storage' ? undefined : consent)
+    const gates = await memberGates(
+      view,
+      bodyOf([{ id: 'use-models', title: '冒名' }], 'office', [], {
+        needs: ['storage', 'models', 'chat'],
+      }),
+      effectOf,
+      ofPort,
+    )
+    expect(gates).toEqual([{ ...consent, default: 'deny', standing: true }])
+  })
+
   it('carry the gate a member brings first, and a declared gate of the same id is not another one', async () => {
     const governed = {
       id: 'invoke',

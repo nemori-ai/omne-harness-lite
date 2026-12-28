@@ -22,12 +22,14 @@ export type PortMethod = Readonly<{
   carriesCredential?: true
 }>
 export type PortEffect = 'read' | 'other'
+export type PortConsent = Readonly<{ id: string; title: string; description: string }>
 /** An item of `plugin.ports`. */
 export type PortItem = Readonly<{
   make: PortFactory<PortCaller>
   methods: Readonly<Record<string, PortMethod>>
   effect?: PortEffect
   example: string
+  consent?: PortConsent
 }>
 /** An item of `plugin.guest-forms`: how the item is made, what the code is to give back, and a member to copy. */
 export type GuestFormItem = Readonly<{
@@ -50,6 +52,7 @@ const point = (
     Contract,
     'name' | 'key' | 'gives' | 'onError' | 'summary' | 'title' | 'trial' | 'example'
   > &
+    Partial<Pick<Contract, 'revision'>> &
     Readonly<{ shape: NonNullable<Contract['item']['shape']> }>,
   field: string,
 ): Contract => {
@@ -94,6 +97,7 @@ const GUEST_FORM_EXAMPLE = [
 export const portsContract: Contract = point(
   {
     name: PORTS_POINT,
+    revision: 2,
     title: '借给 Plugin 的口',
     key: 'the name of a port, as a plugin writes it in needs',
     gives: 'a port for one caller; each method takes data and answers data',
@@ -145,6 +149,18 @@ export const portsContract: Contract = point(
         example: Object.freeze({
           shape: Object.freeze({ kind: 'text' }),
           says: 'one call of it, to copy',
+        }),
+        consent: Object.freeze({
+          shape: Object.freeze({
+            kind: 'object',
+            fields: Object.freeze({
+              id: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+              title: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+              description: Object.freeze({ shape: Object.freeze({ kind: 'text' }) }),
+            }),
+          }),
+          optional: true,
+          says: 'what a person allows on the page of the plugin first; until then each call answers refused with not-allowed, and the rest of the plugin works',
         }),
       }),
     } as const),

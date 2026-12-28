@@ -586,6 +586,7 @@
 | [UL-secret-field](terms/interaction-and-dispatch.md#ul-secret-field--加密字段--secret-field) | 加密字段 | Secret Field | 表单卡字段上的标记：值进秘密保管，答复里只留引用；**人只能加，不能去掉出卡方标的** |
 | [UL-secret-reference](terms/interaction-and-dispatch.md#ul-secret-reference--秘密引用--secret-reference) | 秘密引用 | Secret Reference | 代替秘密值出现在答复与工具参数里的不透明记号；持有者读不出值 |
 | [UL-secret-destination](terms/interaction-and-dispatch.md#ul-secret-destination--秘密去处--secret-destination) | 秘密去处 | Secret Destination | 一个秘密值可以被用在哪，登记时定下并写在卡上；**只收紧，不替代放行判断** |
+| [UL-result-view](terms/interaction-and-dispatch.md#ul-result-view--结果界面--result-view) | 结果界面 | Result View | 跟在一次工具调用下面、用现成样子显示它那份结果的界面，**不抄值、不进模型**；弃用 ~~结果卡片~~ |
 
 ## [记录与上下文](terms/record-and-context.md)
 

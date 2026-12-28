@@ -148,7 +148,7 @@ describe('where the name a file had is still written', () => {
 
 it('one outside of the working directory is looked for where it was, and told by whole paths', async () => {
   const { files, root } = world({ 'out/a.md': '', 'out/b.md': '[a](a.md)\n' })
-  const asked: { excludeDirectories?: unknown; ignoreFiles?: unknown }[] = []
+  const asked: unknown[] = []
   const search = (request: Parameters<typeof files.search>[0]) => {
     asked.push(request)
     return files.search(request)

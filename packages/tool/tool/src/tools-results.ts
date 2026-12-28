@@ -18,9 +18,11 @@ export type MessageResult = ToolResult<ToolMessageContentBlock>
 export function jsonBytes(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value))
 }
-/** Without the line for a person: whether an answer fits does not depend on it. */
-export function shownBytes<T extends Readonly<{ brief?: string }>>(value: T): number {
-  const { brief: _brief, ...shown } = value
+/** Without what is for a person alone: whether an answer fits does not depend on it. */
+export function shownBytes<T extends Readonly<{ brief?: string; resultView?: 'auto' }>>(
+  value: T,
+): number {
+  const { brief: _brief, resultView: _view, ...shown } = value
   return jsonBytes(shown)
 }
 export function message(
@@ -128,9 +130,9 @@ function attachment(value: unknown): Outcome<Attachment, Readonly<{ reason: stri
     : fail({ reason: 'invalid-attachment' })
 }
 const RESULT_KEYS: readonly string[] = ['content', 'data', 'original', 'attachments']
-const BESIDE_KEYS: readonly string[] = ['ephemeralGroup', 'brief']
-/** Of the bytes of an answer, `,"brief":"…"` at the most. */
-const BRIEF_BYTES = 6 * TOOL_BRIEF_MAX + 11
+const BESIDE_KEYS: readonly string[] = ['ephemeralGroup', 'brief', 'resultView']
+/** Of the bytes of an answer, `,"brief":"…","resultView":"auto"` at the most. */
+const BESIDE_BYTES = 6 * TOOL_BRIEF_MAX + 11 + 20
 function validGroup(value: unknown): value is string {
   if (typeof value !== 'string') return false
   const points = Array.from(value)
@@ -177,6 +179,7 @@ export function checkMessage(value: unknown): Outcome<MessageResult, Readonly<{ 
     original: { kind: 'none' },
     ...(group === undefined ? {} : { ephemeralGroup: group }),
     ...(isToolBrief(value.brief) ? { brief: value.brief } : {}),
+    ...(value.resultView === 'auto' ? { resultView: 'auto' as const } : {}),
   })
 }
 export function outputCodec(maxBytes: number): OutputCodec<MessageResult> {
@@ -195,10 +198,10 @@ export function outputCodec(maxBytes: number): OutputCodec<MessageResult> {
       return 'failure' in checked ? checked : succeed(Buffer.from(JSON.stringify(checked.ok)))
     },
     decode(bytes) {
-      if (bytes.byteLength > maxBytes + BRIEF_BYTES) return fail({ reason: 'tools-output-budget' })
+      if (bytes.byteLength > maxBytes + BESIDE_BYTES) return fail({ reason: 'tools-output-budget' })
       const text = Buffer.from(bytes).toString('utf8')
       const parsed = readJsonText(text, {
-        maxBytes: maxBytes + BRIEF_BYTES,
+        maxBytes: maxBytes + BESIDE_BYTES,
         maxDepth: 64,
         maxItems: maxBytes,
         maxMembers: maxBytes,

@@ -107,6 +107,7 @@ export type GuestTool = Readonly<{
   gate?: string
   modalities: readonly GuestModality[]
   programmable: boolean
+  resultView?: 'auto'
   run: (input: unknown, call: GuestCall) => unknown
   /** Written by a tool that may ask a person: called once with the answer and the state it kept. */
   resume?: (
@@ -170,7 +171,7 @@ function toolOf(name: string, given: unknown): GuestTool {
   if (!TOOL_NAME.test(name))
     throw new TypeError(`${name}: a tool name is lower case letters, digits and _`)
   if (!isRecord(given)) throw new TypeError(`${name}: a tool is { summary, params, effect, run }`)
-  const { summary, params, effect, run, resume, gate, modalities, programmable } = given
+  const { summary, params, effect, run, resume, gate, modalities, programmable, resultView } = given
   if (typeof summary !== 'string' || summary.trim() === '')
     throw new TypeError(`${name}: summary is one sentence`)
   if (!isRecord(params) || params['type'] !== 'object')
@@ -179,6 +180,10 @@ function toolOf(name: string, given: unknown): GuestTool {
   if (gap !== null) throw new TypeError(`${name}: ${gap}`)
   if (effect !== 'read' && effect !== 'write')
     throw new TypeError(`${name}: effect is read or write`)
+  if (resultView !== undefined && resultView !== 'auto')
+    throw new TypeError(`${name}: resultView is auto, or it is left out and the result stays words`)
+  if (resultView === 'auto' && effect !== 'read')
+    throw new TypeError(`${name}: resultView is for a tool whose effect is read`)
   if (typeof run !== 'function') throw new TypeError(`${name}: run is a function`)
   if (programmable !== undefined && typeof programmable !== 'boolean')
     throw new TypeError(`${name}: programmable is true or left out`)
@@ -188,6 +193,7 @@ function toolOf(name: string, given: unknown): GuestTool {
     effect,
     modalities: modalitiesOf(name, modalities),
     programmable: programmable === true,
+    ...(resultView === 'auto' && { resultView }),
     run: run as GuestTool['run'],
     ...namedGateOf(name, gate),
     ...resumeOf(name, resume),
@@ -257,6 +263,7 @@ function definitionOf(
       ...(tool.modalities.length > 0 && { modalities: tool.modalities.join(',') }),
       ...(tool.programmable && { answers: 'json' }),
       ...programmable,
+      ...(tool.resultView !== undefined && { resultView: tool.resultView }),
     }),
     name,
     description,
@@ -323,6 +330,8 @@ const noValue = ({ effect }: GuestTool) =>
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
+const viewWanted = ({ resultView }: GuestTool): Pick<GuestTool, 'resultView'> =>
+  resultView === undefined ? {} : { resultView }
 const effectOf = ({ effect }: GuestTool) => (effect === 'read' ? 'none' : 'unknown')
 const broken = (what: string, effect: 'none' | 'unknown' = 'none') =>
   new ToolCallError({ kind: 'fault', what, effect })
@@ -495,9 +504,9 @@ export function guestEntrySource<P>(
       const failure = guestFailure(settled.failure, tool.effect, context.plugin)
       throw typeof failure === 'string' ? new Error(failure) : new ToolCallError(failure)
     }
-    return settled.kind === 'done'
-      ? resultOf(name, tool, at, settled.value, shape)
-      : parkedOn(name, at, settled, context, asking)
+    if (settled.kind !== 'done') return parkedOn(name, at, settled, context, asking)
+    const result = await resultOf(name, tool, at, settled.value, shape)
+    return at.program ? result : { ...result, ...viewWanted(tool) }
   }
 
   async function called(

@@ -69,12 +69,16 @@ describe('the point loop-extension.builtins', () => {
     expect(standing.kind === 'declared' && standing.contract.scopes).toBeUndefined()
   })
 
-  it('an implementation is there while its plugin is loaded and gone when it unloads', async () => {
+  it('an implementation is there, with who placed it, while its plugin is loaded and gone when it unloads', async () => {
     const root = await tree()
     const invoke = builtin()
     expect(root.loopExtensionBuiltins.lookup('probe', T1)).toEqual({ kind: 'absent' })
     const fiber = await root.plugin(registering('probe', 'probe', invoke))
-    expect(root.loopExtensionBuiltins.lookup('probe', T1)).toEqual({ kind: 'registered', invoke })
+    expect(root.loopExtensionBuiltins.lookup('probe', T1)).toEqual({
+      kind: 'registered',
+      invoke,
+      placedBy: 'probe',
+    })
     await fiber.dispose()
     expect(root.loopExtensionBuiltins.lookup('probe', T1)).toEqual({ kind: 'absent' })
   })
@@ -86,6 +90,7 @@ describe('the point loop-extension.builtins', () => {
     expect(root.loopExtensionBuiltins.lookup('notes', T1)).toEqual({
       kind: 'registered',
       invoke: mine,
+      placedBy: 'plugin notes',
     })
     expect(root.loopExtensionBuiltins.lookup('notes', T2)).toEqual({ kind: 'absent' })
     const official = builtin()
@@ -94,6 +99,7 @@ describe('the point loop-extension.builtins', () => {
     expect(root.loopExtensionBuiltins.lookup('probe', T1)).toEqual({
       kind: 'registered',
       invoke: official,
+      placedBy: 'probe',
     })
   })
 
@@ -107,6 +113,7 @@ describe('the point loop-extension.builtins', () => {
     expect(root.loopExtensionBuiltins.lookup('probe', T1)).toEqual({
       kind: 'registered',
       invoke: second,
+      placedBy: 'second',
     })
   })
 
@@ -121,6 +128,7 @@ describe('the point loop-extension.builtins', () => {
     expect(root.loopExtensionBuiltins.lookup('notes', T1)).toEqual({
       kind: 'registered',
       invoke: two,
+      placedBy: 'two',
     })
   })
 

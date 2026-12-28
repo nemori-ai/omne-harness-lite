@@ -1,5 +1,6 @@
 // C10: a result of a Model call has one receiver per consumer owner. Only two places register one on
-// Model: the reception of agent-host (the agent's owner) and the row model-tools (the Models tool).
+// Model: the reception of agent-host (the agent's owner) and the row model-tools (the Models tool, and
+// the callers that are no tool call).
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -28,6 +29,7 @@ function registrations(): string[] {
 describe('who registers a receiver of Model results (C10)', () => {
   it('is the reception of agent-host and the row model-tools, each under its own owner', () => {
     expect(registrations().sort()).toEqual([
+      'apps/harness-server/src/rows/model-tools/index.ts MODELS_ASKER_CONSUMER',
       'apps/harness-server/src/rows/model-tools/index.ts MODELS_CONSUMER',
       'packages/agent/agent-host-local/src/reception.ts AGENT_CONSUMER_OWNER',
     ])

@@ -4982,6 +4982,7 @@ export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
     fileTouches?: ToolFileTouches;
     ephemeralGroup?: string;
     brief?: string;
+    resultView?: 'auto';
     data: ToolResultData;
     original: Readonly<{
         kind: 'none';

@@ -1,9 +1,19 @@
 import type { ShellService } from '@omne-harness/shell-contract/cordis'
 import type { ReactNode } from 'react'
-import { toolCallState, toolCallWhy, toolResultText } from '../model/conversation.ts'
+import {
+  RESULT_VIEW_BLOCK,
+  toolCallState,
+  toolCallWhy,
+  toolResultText,
+} from '../model/conversation.ts'
 import type { GatheredCalls } from '../model/gathered-calls.ts'
 import { partialJson } from '../model/partial-json.ts'
-import { sessionToolCall, type SaidFromDrawing, type SessionToolCallSubject } from '../points.ts'
+import {
+  sessionBlockRender,
+  sessionToolCall,
+  type SaidFromDrawing,
+  type SessionToolCallSubject,
+} from '../points.ts'
 import type { Gathering, ToolCallPart } from './block-slot.ts'
 
 /** The call another one passes on: the tool it is for, what it hands that tool, and the blocks of the result that tool did not write. */
@@ -53,6 +63,27 @@ function calledBy(sayIn: SayIn, passedOn: PassedOnReader) {
   }
 }
 
+/** The view of a result stands below the line of its call; a view nobody can draw leaves the line alone. */
+const withView =
+  (shell: ShellService, session: string, part: ToolCallPart, line: () => ReactNode) =>
+  (): ReactNode => {
+    const view = part.result?.view
+    if (view === undefined) return line()
+    const content = { view, result: toolResultText(part), call: part.callId }
+    const subject = {
+      session,
+      message: part.reference ?? '',
+      block: RESULT_VIEW_BLOCK,
+      content,
+    }
+    return (
+      <>
+        {line()}
+        {sessionBlockRender.draw(shell, RESULT_VIEW_BLOCK, subject, () => null)}
+      </>
+    )
+  }
+
 /** A call still being written is drawn only by a drawing that says it draws that too. */
 function toolCallDrawer(shell: ShellService, called: ReturnType<typeof calledBy>) {
   return (session: string, part: ToolCallPart, generic: () => ReactNode): ReactNode =>
@@ -62,7 +93,7 @@ function toolCallDrawer(shell: ShellService, called: ReturnType<typeof calledBy>
           part.state === 'generating' && sessionToolCall.item(shell, name)?.['writing'] !== true
             ? or()
             : sessionToolCall.draw(shell, name, subject(), or),
-      generic,
+      withView(shell, session, part, generic),
     )()
 }
 
