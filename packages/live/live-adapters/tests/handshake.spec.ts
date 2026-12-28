@@ -1,4 +1,5 @@
 import type { ModelCallId } from '@omne-harness/model-contract'
+import { LIVE_NOT_OPENED } from '@omne-harness/model-contract'
 import { describe, expect, it } from 'vitest'
 import { createLegHandshake, legHandshake, legOfHandshake } from '../src/index.ts'
 import { asked, open, registry, stateOf, T1, T2, textOf, watch } from './world.ts'
@@ -33,14 +34,14 @@ describe('the handshake port over the legs', () => {
     expect(other.filter(change => change.kind === 'answer')).toEqual([])
   })
 
-  it('ends the leg as not opened, with the cause the upstream gave', async () => {
+  it.each(LIVE_NOT_OPENED)('ends the leg as not opened, with the kind of cause: %s', async kind => {
     const { legs, leg, mine, port, target } = await taken()
     await port.offer(target)
-    await port.notOpened({ ...target, reason: 'rejected' })
+    await port.notOpened({ ...target, reason: kind })
     const ended = {
       leg,
       state: 'ended',
-      reason: { kind: 'not-opened', cause: { by: 'upstream', cause: 'refused' } },
+      reason: { kind: 'not-opened', cause: { by: 'upstream', cause: kind } },
     }
     expect(await stateOf(legs)).toEqual(ended)
     expect(mine.at(-1)).toEqual({ kind: 'changed', view: ended })

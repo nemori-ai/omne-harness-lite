@@ -7,6 +7,7 @@ import {
   type ProviderEndpoint,
   type RouteAccounting,
 } from './config.ts'
+import type { AppendLimit } from './live/outbox.ts'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { ContentBlock, ContentReference } from '@omne-harness/content-block'
@@ -113,6 +114,7 @@ export type PiLiveBinding = Readonly<{
   supplier: Supplier
   adoption: Adoption
   endpoint: LiveEndpoint
+  append: AppendLimit
   release(): Promise<void>
 }>
 export type GenerationMediaEntry =

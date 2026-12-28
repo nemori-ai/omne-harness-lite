@@ -180,7 +180,7 @@ describe('a call that did not take the offer', () => {
   const other = {
     take: { op: 'take', call: 'c2' },
     answer: { op: 'answer', call: 'c2', answer: 'x' },
-    'not-opened': { op: 'not-opened', call: 'c2', cause: 'refused' },
+    'not-opened': { op: 'not-opened', call: 'c2', cause: 'content' },
     'call-closed': { op: 'call-closed', call: 'c2', outcome: 'completed' },
   } as const satisfies Record<string, LegOperation>
   it.each([

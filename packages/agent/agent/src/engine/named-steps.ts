@@ -12,7 +12,6 @@ import {
   type LoopRecordRead,
   type Opening,
 } from '@omne-harness/agent-contract'
-import { estimateLiveTokens } from '@omne-harness/model-contract'
 import type { ContentBlock } from '@omne-harness/content-block'
 import { releaseLoopCall } from './admission-steps.ts'
 import { askLiveRoute, resolveImplicitRoute } from './live-route.ts'
@@ -190,7 +189,12 @@ export class NamedSteps<P, B extends ContentBlock> {
     const own = String(named.fields['instructions'])
     return {
       ...named,
-      fields: { ...fields, instructions: openingInstructions(ready.instructions, own), history },
+      fields: {
+        ...fields,
+        instructions: openingInstructions(ready.instructions, own),
+        history,
+        shorter: [...ready.shorter],
+      },
     }
   }
 
@@ -211,8 +215,10 @@ export class NamedSteps<P, B extends ContentBlock> {
 
 const conversing = (named: LoopNamedCall): boolean => named.fields['conversation'] === true
 
-/** What the record keeps of an opening: the digest of its instructions and turns, how many turns, their tokens by the estimate. */
-export function openingDigest(ready: Pick<Ready, 'instructions' | 'history'>): LoopData {
+/** What the record keeps of an opening: the digest of its instructions and turns, how many turns, their tokens. */
+export function openingDigest(
+  ready: Pick<Ready, 'instructions' | 'history' | 'coverage'>,
+): LoopData {
   const said = JSON.stringify([
     ready.instructions,
     ready.history.map(turn => [turn.role, turn.text]),
@@ -220,6 +226,6 @@ export function openingDigest(ready: Pick<Ready, 'instructions' | 'history'>): L
   return {
     digest: `sha256:${createHash('sha256').update(said).digest('hex')}`,
     messages: ready.history.length,
-    tokens: ready.history.reduce((sum, turn) => sum + estimateLiveTokens(turn.text), 0),
+    tokens: ready.coverage.history.tokens,
   }
 }

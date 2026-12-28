@@ -56,14 +56,13 @@ export async function materializeLive(
   const direct = send.via === 'direct'
   if (direct !== (device !== undefined))
     return { failure: { kind: 'invalid', field: 'request.media', reason: 'device' } }
-  const body =
-    device === undefined ? send.start : { session: send.start, transport: peer(device.offer) }
+  const bodies = bodiesOf(send, device)
   const reservation = await config.network.capacity.reserve(signal)
   if (reservation === undefined) return { failure: unavailable(signal.aborted) }
   const receipt: MaterializationReceipt = Object.freeze({
     supplier: supplier.adoption,
     representation: send.representation,
-    payloadDigest: canonicalDigest(body),
+    payloadDigest: canonicalDigest(bodies[0]),
   })
   return {
     ok: {
@@ -78,12 +77,20 @@ export async function materializeLive(
         }
         const socket = config.liveSocket ?? nodeSocket
         const asks = send.asks ?? []
-        const common = { url: route.url, headers, accounting: route.accounting, asks, socket }
+        const { append } = send
+        const common = {
+          url: route.url,
+          headers,
+          accounting: route.accounting,
+          asks,
+          append,
+          socket,
+        }
         const ended = () => seat.ok.release()
         if (device === undefined)
-          return openLiveSession({ ...common, start: body, signal: openSignal, ended })
+          return openLiveSession({ ...common, start: bodies[0], signal: openSignal, ended })
         const create = config.liveCreate ?? fetchCreate
-        return openDirectSession({ ...common, body, device, create, signal: openSignal, ended })
+        return openDirectSession({ ...common, bodies, device, create, signal: openSignal, ended })
       },
       async close() {
         reservation.release()
@@ -92,7 +99,20 @@ export async function materializeLive(
   }
 }
 
-const peer = (sdp: string) => ({ type: 'webrtc', sdp })
+type Body = Readonly<Record<string, unknown>>
+
+/** What the session is asked with, and then with each shorter history the request allows. */
+function bodiesOf(send: PiLiveSend, device: LiveDevice | undefined): readonly [Body, ...Body[]] {
+  if (device === undefined) return [send.start]
+  const transport = { type: 'webrtc', sdp: device.offer }
+  const { input, ...rest } = send.start
+  const items: readonly unknown[] = Array.isArray(input) ? input : []
+  const shorter = (send.shorterHistories ?? []).map(kept => ({
+    session: kept === 0 ? rest : { ...send.start, input: items.slice(0, kept) },
+    transport,
+  }))
+  return [{ session: send.start, transport }, ...shorter]
+}
 
 function unavailable(cancelled: boolean): TransportFailure {
   const diagnostic = cancelled ? 'cancelled' : 'network-closed'

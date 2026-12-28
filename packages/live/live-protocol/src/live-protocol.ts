@@ -10,10 +10,15 @@ const literal = <const V extends readonly string[]>(...values: V) =>
   ({ kind: 'literal', values }) as const
 const is = <const K extends string>(value: K) => ({ rule: literal(value) })
 
+const refusedFor = literal('content', 'credential', 'quota', 'throttled', 'model', 'upstream')
 const cause = {
   kind: 'one-of',
   rules: [
-    object({ by: is('upstream'), cause: { rule: literal('refused', 'unreachable', 'unknown') } }),
+    object({
+      by: is('upstream'),
+      cause: { rule: literal('refused', 'unreachable', 'unknown') },
+      why: { rule: refusedFor, optional: true, since: 3 },
+    }),
     object({
       by: is('session'),
       reason: { rule: literal('agent-unsupported', 'no-model', 'session-unusable', 'denied') },

@@ -508,11 +508,32 @@ describe('the port the module lends to plugins', () => {
 
 describe('ends that are not normal say why, back at idle', () => {
   it.each([
-    [
-      'not connected',
-      { kind: 'not-opened', cause: { by: 'upstream', cause: 'refused' } },
-      '没接通：模型供应商拒绝了这通通话。',
-    ],
+    ...(
+      [
+        ['refused', '没接通：模型供应商拒绝了这通通话。'],
+        ['content', '没接通：模型供应商不收这通通话带去的内容。'],
+        ['credential', '没接通：模型供应商不认现在用的密钥。'],
+        ['quota', '没接通：模型供应商那边的额度用完了。'],
+        ['throttled', '没接通：打得太频繁，过一会儿再按。'],
+        ['model', '没接通：这个通话型号现在用不了。'],
+        ['upstream', '没接通：模型供应商那边出了故障。'],
+        ['unreachable', '没接通：连不上模型供应商。'],
+        ['unknown', '没接通：不知道模型供应商那一头开没开成。'],
+      ] as const
+    ).map(
+      ([cause, words]) =>
+        [
+          `not connected: ${cause}`,
+          {
+            kind: 'not-opened',
+            cause:
+              cause === 'unreachable' || cause === 'unknown' || cause === 'refused'
+                ? { by: 'upstream', cause }
+                : { by: 'upstream', cause: 'refused', why: cause },
+          },
+          words,
+        ] as const,
+    ),
     ['the call failed', { kind: 'call-closed', outcome: 'failed' }, '通话断了：模型那一头出了错。'],
     ['the server lost it', { kind: 'runtime-lost' }, '通话断了：服务端的这一头没了。'],
   ])('%s', async (_name, reason, words) => {

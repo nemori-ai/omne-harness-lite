@@ -10,6 +10,7 @@ import {
   type LiveMessage,
 } from '../../src/lab/model-gateway/live-socket.ts'
 import { certificate } from '../fixtures/model-gateway.ts'
+import { appendRefusal, sessionRefusal } from './live-upstream-count.ts'
 
 const PATH = '/v1/live/sessions'
 const DECISIONS_PATH = '/v1/decisions'
@@ -36,6 +37,8 @@ export type LiveUpstreamDouble = Readonly<{
   /** The certificate the double serves under, for a process of its own to trust. */
   certPath: string
   made(): readonly MadeSession[]
+  /** What it was asked to make and answered 400 to, past a limit by its own count. */
+  refused(): readonly unknown[]
   decided(): readonly UpstreamDecisionAsk[]
   onDecide(handler: ((ask: UpstreamDecisionAsk) => UpstreamDecisionReply | null) | null): void
   /** Says one event on the side channel of the session, as the upstream would while the call goes. */
@@ -86,6 +89,7 @@ export async function startLiveUpstream(
   const { keyPath, certPath } = certificate(directory, 'live upstream double')
   const cert = readFileSync(certPath, 'utf8')
   const sessions = new Map<string, { body: unknown; link?: LiveLink }>()
+  const refused: unknown[] = []
   const decisionsAsked: UpstreamDecisionAsk[] = []
   let decideHandler: ((ask: UpstreamDecisionAsk) => UpstreamDecisionReply | null) | null = null
   let events = 0
@@ -131,6 +135,13 @@ export async function startLiveUpstream(
         )
         return
       }
+      const refusal = sessionRefusal(parsed['session'])
+      if (refusal !== null) {
+        refused.push(parsed)
+        response.writeHead(400, { 'content-type': 'application/json' })
+        response.end(JSON.stringify(refusal))
+        return
+      }
       const id = `live_double_${String(sessions.size + 1)}`
       const body = parsed as { transport?: { sdp?: string } }
       sessions.set(id, { body })
@@ -151,8 +162,16 @@ export async function startLiveUpstream(
       session.link = link
       link.listen(message => {
         const type = String(message['type'])
-        if (type.endsWith('.append'))
-          say(link, { type: `${type}ed`, client_event_id: message['event_id'] })
+        if (type.endsWith('.append')) {
+          const { event_id: about, content } = message
+          const refusal = appendRefusal(content)
+          say(
+            link,
+            refusal === null
+              ? { type: `${type}ed`, client_event_id: about }
+              : { type: 'error', error: { ...Object(refusal).error, client_event_id: about } },
+          )
+        }
         if (type === 'session.close') {
           say(link, { type: 'session.closed', reason: 'close_requested', usage: { seconds: 3 } })
           link.close()
@@ -174,6 +193,7 @@ export async function startLiveUpstream(
     certPath,
     made: () =>
       [...sessions].map(([id, { body, link }]) => ({ id, body, heard: [...(link?.heard ?? [])] })),
+    refused: () => [...refused],
     decided: () => [...decisionsAsked],
     onDecide(handler) {
       decideHandler = handler

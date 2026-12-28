@@ -4,19 +4,27 @@ import {
   agentAdoptionsKey,
   agentCompactionInputsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
+import type { VisibleHistoryEntry } from '@omne-harness/agent-contract'
 import type { ModelPreparationResources } from '@omne-harness/model-contract'
 import {
+  modelLivePreparationKey,
   modelProfilesKey,
   modelRequestPreparationKey,
 } from '@omne-harness/model-cordis-contract/cordis'
 import { fail } from '@omne-harness/operation-result'
-import { standardSchema, type Adoption, type Decoder } from '@omne-harness/request-context-contract'
+import {
+  standardSchema,
+  type Adoption,
+  type Decoder,
+  type OpeningHandover,
+} from '@omne-harness/request-context-contract'
 import {
   contextHolderSourcesKey,
   requestContextKey,
 } from '@omne-harness/request-context-cordis-contract/cordis'
 import { createContextMaterials } from './materials.ts'
 import type { ContextMeasure } from './measure.ts'
+import { NOTHING_TOLD, openingMeasureOf } from './opening.ts'
 import { profilesLookup } from './previous-model.ts'
 import { createAgentRequests, type AgentRequests } from './requests.ts'
 import { absentToolLookup, toolsSourceOf, type ToolLookup } from './tools.ts'
@@ -98,6 +106,10 @@ export class AgentContextProvider extends RequestPreparationService<unknown> {
         definitions: definitionSourceOf(ctx.agentAdoptions),
         models: profilesLookup(() => ctx.get(modelProfilesKey, false)),
         ...(measure === undefined ? {} : { measure }),
+        opening: {
+          measure: openingMeasureOf(() => ctx.get(modelLivePreparationKey, false)),
+          handover: messages => input.handover?.(messages) ?? NOTHING_TOLD,
+        },
       })
     }
     const live = requests
@@ -111,6 +123,8 @@ export class AgentContextProvider extends RequestPreparationService<unknown> {
 export type AgentContextPluginInput = Readonly<{
   measure?: ContextMeasure
   toolLookup?: (ctx: Context) => ToolLookup<unknown>
+  /** What a live call is told of a history it cannot take as it was; absent, it is told nothing. */
+  handover?: (messages: readonly VisibleHistoryEntry[]) => OpeningHandover
 }>
 
 export function createAgentContextPlugin(

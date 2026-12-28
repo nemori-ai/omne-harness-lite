@@ -13,8 +13,17 @@ const SESSION_REFUSALS: Readonly<Record<SessionReason, string>> = {
   'session-unusable': '这个会话现在不能用，接不了通话。',
   denied: '这个登录不能在这个会话里通话。',
 }
-const UPSTREAM: Readonly<Record<string, string>> = {
+type UpstreamCause = Extract<Extract<Ended, { kind: 'not-opened' }>['cause'], { by: 'upstream' }>
+const UPSTREAM: Readonly<
+  Record<UpstreamCause['cause'] | NonNullable<UpstreamCause['why']>, string>
+> = {
   refused: '没接通：模型供应商拒绝了这通通话。',
+  content: '没接通：模型供应商不收这通通话带去的内容。',
+  credential: '没接通：模型供应商不认现在用的密钥。',
+  quota: '没接通：模型供应商那边的额度用完了。',
+  throttled: '没接通：打得太频繁，过一会儿再按。',
+  model: '没接通：这个通话型号现在用不了。',
+  upstream: '没接通：模型供应商那边出了故障。',
   unreachable: '没接通：连不上模型供应商。',
   unknown: '没接通：不知道模型供应商那一头开没开成。',
 }
@@ -69,7 +78,7 @@ function endText(reason: Extract<Notice, { kind: 'ended' }>['reason']) {
       return { tone: 'danger', text: '没接通：这个会话没有接起通话。' } as const
     case 'not-opened':
       return reason.cause.by === 'upstream'
-        ? ({ tone: 'danger', text: UPSTREAM[reason.cause.cause] ?? UPSTREAM['unknown']! } as const)
+        ? ({ tone: 'danger', text: UPSTREAM[reason.cause.why ?? reason.cause.cause] } as const)
         : ({ tone: 'caution', text: SESSION_REFUSALS[reason.cause.reason] } as const)
     case 'runtime-lost':
       return { tone: 'danger', text: '通话断了：服务端的这一头没了。' } as const

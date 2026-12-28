@@ -14,6 +14,7 @@ export { ScriptedModelError } from './error.ts'
 export type { ScriptedModelErrorReason } from './error.ts'
 export { createScriptedConformanceSubject } from './conformance-scripted.ts'
 export { createHandshakeDouble, createLiveDouble } from './live.ts'
+export { createCharacterTokenizers } from './tokenizers.ts'
 export type { ScriptedPrincipal } from './conformance-scripted.ts'
 export { createScriptedResultPusher } from './pusher.ts'
 export type {

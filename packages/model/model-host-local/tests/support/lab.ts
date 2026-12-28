@@ -346,6 +346,7 @@ export const LAB_LIVE: LiveRecord = {
       historyTokens: { max: '8192', evidence: EVIDENCE },
       commandTokens: { max: '500', evidence: EVIDENCE },
     },
+    counting: { tokenizer: O200K_PROXY_TOKENIZER, perMessage: '4', evidence: EVIDENCE },
   },
   profile: { input: ['voice', 'text'], output: ['voice', 'text'], evidence: EVIDENCE },
 }

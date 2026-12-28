@@ -24,6 +24,7 @@ import type {
   ProviderEndpoint,
   RouteAccounting,
 } from './config.ts'
+import type { AppendLimit } from './live/outbox.ts'
 import { directSession, startMessage } from './live/wire.ts'
 import { frameLimitsOf, replyBudgetOf } from './reply-budget.ts'
 import { decisionsCodec } from './decisions/binding.ts'
@@ -113,6 +114,8 @@ export type PiLiveSend = Readonly<{
   via: 'link' | 'direct'
   start: Readonly<Record<string, unknown>>
   asks?: readonly LiveAsk[]
+  append: AppendLimit
+  shorterHistories?: readonly number[]
   release(): Promise<void>
 }>
 export type PiSend = PiRequestSend | PiLiveSend
@@ -228,14 +231,14 @@ function liveSend(
   unsupported: Unsupported,
 ): Outcome<PiSend, TransportFailure> {
   if (request.standby !== undefined) return unsupported('request.standby')
-  const { instructions, history, voice, media, asks = [] } = request
+  const { instructions, history, voice, media, asks = [], shorterHistories = [] } = request
   const model = binding.supplier.model
   const start =
     media.via === 'link'
       ? startMessage({ model, instructions, history, voice, audio: media.audio, asks })
       : directSession({ model, instructions, history, voice, asks })
   if ('failure' in start) return unsupported(start.failure)
-  const { adoption, release } = binding
+  const { adoption, append, release } = binding
   return {
     ok: {
       adoption,
@@ -243,6 +246,8 @@ function liveSend(
       representation: LIVE_REPRESENTATION,
       via: media.via,
       start: start.ok,
+      append,
+      ...(shorterHistories.length === 0 ? {} : { shorterHistories }),
       ...(asks.length === 0 ? {} : { asks }),
       release,
     },

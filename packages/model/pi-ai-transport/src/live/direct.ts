@@ -4,7 +4,9 @@ import type { RouteAccounting } from '../config.ts'
 import { transcriptSegments, unrefTimer } from './segments.ts'
 import { factQueue, type LiveSocket, type LiveSocketFactory } from './session.ts'
 import type { LiveAsk } from '@omne-harness/model-contract'
-import { commandMessage, deltaIdOf, factsOf, LIVE_CLOSE } from './wire.ts'
+import { commandOutbox, type AppendLimit } from './outbox.ts'
+import { liveRefusal, type LiveRefusal } from './refusal.ts'
+import { deltaIdOf, factsOf, LIVE_CLOSE } from './wire.ts'
 
 /** What the upstream answered to the making of a session; a throw is an answer not known. */
 export type LiveCreateAnswer = Readonly<{ status: number; body: string }>
@@ -27,14 +29,16 @@ export const fetchCreate: LiveCreate = async ({ url, headers, body, signal }) =>
   return { status: response.status, body: await response.text() }
 }
 
+type Body = Readonly<Record<string, unknown>>
 export type DirectSessionInput = Readonly<{
   url: URL
   headers: Readonly<Record<string, string>>
-  body: Readonly<Record<string, unknown>>
+  bodies: readonly [Body, ...Body[]]
   device: LiveDevice
   accounting: Pick<RouteAccounting, 'place' | 'costUnit' | 'generation'>
   /** The questions of the request, weighed on the decisions of the upstream. */
   asks?: readonly LiveAsk[]
+  append: AppendLimit
   create: LiveCreate
   socket: LiveSocketFactory
   signal: AbortSignal
@@ -71,7 +75,8 @@ export function attachUrl(made: URL, session: string): URL {
   return url
 }
 
-/** Made once with the offer; the number is told and the device answered before the side channel is attached. */
+/** Made at most once with the offer: only a clear no about the history asks again, with a shorter one. The number is
+ *  told and the device answered before the side channel is attached. */
 export function openDirectSession(input: DirectSessionInput): LiveSession {
   const making = new AbortController()
   const seen = new Set<string>()
@@ -91,12 +96,19 @@ export function openDirectSession(input: DirectSessionInput): LiveSession {
     making.abort()
     input.signal.removeEventListener('abort', finish)
     socket?.close()
+    outbox.end()
     segments.end()
     end()
     input.ended()
   }
   const { facts, push, end } = factQueue(() => phase === 'gone', finish)
   const segments = transcriptSegments({ emit: push, timer: unrefTimer, asks: input.asks ?? [] })
+  const outbox = commandOutbox({
+    say: message => socket?.send(JSON.stringify(message)),
+    push,
+    append: input.append,
+    timer: unrefTimer,
+  })
   const hear = (data: unknown) => {
     if (phase === 'gone' || typeof data !== 'string') return
     let message: unknown
@@ -110,8 +122,10 @@ export function openDirectSession(input: DirectSessionInput): LiveSession {
       if (seen.has(id)) return
       seen.add(id)
     }
-    for (const fact of factsOf(message, input.accounting))
-      if (fact.kind !== 'media') segments.take(fact, id)
+    for (const fact of factsOf(message, input.accounting)) {
+      const heard = fact.kind === 'media' ? null : outbox.heard(fact)
+      if (heard !== null) segments.take(heard, id)
+    }
   }
   const attach = (made: Made) => {
     phase = 'attaching'
@@ -136,23 +150,34 @@ export function openDirectSession(input: DirectSessionInput): LiveSession {
     if (given) attach(made)
     else finish()
   }
+  const ask = async (body: Body): Promise<'made' | LiveRefusal | null> => {
+    const answer = await input.create({
+      url: input.url,
+      headers: input.headers,
+      body: JSON.stringify(body),
+      signal: making.signal,
+    })
+    if (phase !== 'making') return null
+    const { status } = answer
+    if (status < 200 || status >= 300) return liveRefusal(status, answer.body)
+    const known = madeOf(answer.body)
+    if (known === null) return null
+    await made(known)
+    return 'made'
+  }
   const make = async () => {
-    let answer: LiveCreateAnswer
-    try {
-      answer = await input.create({
-        url: input.url,
-        headers: input.headers,
-        body: JSON.stringify(input.body),
-        signal: making.signal,
-      })
-    } catch {
-      return finish()
+    let refusal: LiveRefusal | null = null
+    for (const body of input.bodies) {
+      const answer = await ask(body)
+      if (answer === 'made') return
+      if (answer === null) return finish()
+      refusal = answer
+      if (!answer.shorter) break
     }
-    if (phase !== 'making') return
-    const known = answer.status >= 200 && answer.status < 300 ? madeOf(answer.body) : null
-    if (known !== null) return made(known)
+    if (phase !== 'making' || refusal === null) return
     phase = 'answering'
-    notOpened(answer.status >= 400 && answer.status < 500 ? 'rejected' : 'unknown')
+    notOpened(refusal.reason)
+    push({ kind: 'refused', fault: refusal.fault })
     finish()
   }
 
@@ -165,19 +190,12 @@ export function openDirectSession(input: DirectSessionInput): LiveSession {
     input: {
       send(command, id) {
         if (phase !== 'open') return 'closed'
-        const message = commandMessage(command, id)
-        if (message === null)
-          push({
-            kind: 'command',
-            id,
-            outcome: { rejected: { code: null, message: 'content-not-text' } },
-          })
-        else socket?.send(JSON.stringify(message))
+        outbox.send(command, id)
         return 'sent'
       },
       media: () => 'dropped',
       close() {
-        if (phase === 'open') socket?.send(JSON.stringify(LIVE_CLOSE))
+        if (phase === 'open') outbox.last(LIVE_CLOSE)
       },
     },
   }

@@ -1,6 +1,7 @@
 import { judgeContentBlock, type ContentBlock } from '@omne-harness/content-block'
-import { estimateLiveTokens, type LiveLimits } from '@omne-harness/model-contract'
+import type { LiveLimits } from '@omne-harness/model-contract'
 import type { Message, MessagePart, RecordEntryRef } from '@omne-harness/message'
+import { succeed, type Outcome } from '@omne-harness/operation-result'
 import type { Adoption, EpochId } from './refs.js'
 import type { RepresentationPolicyPort } from './ports.js'
 import { chooseRepresentations, type NativeCapability } from './representation.js'
@@ -17,6 +18,15 @@ const WORDS_ONLY: NativeCapability = Object.freeze({ input: Object.freeze(['text
 
 export type OpeningRole = 'developer' | 'user' | 'assistant'
 export type OpeningTurn = Readonly<{ role: OpeningRole; text: string; from: RecordEntryRef }>
+/** All an opening is made from, uncut: the instructions, what was said as words, and the messages themselves. */
+export type OpeningView = Readonly<{
+  instructions: string
+  turns: readonly OpeningTurn[]
+  placeholders: number
+  messages: readonly ProjectedMessage[]
+  history: Readonly<{ epoch: EpochId; upper: HistoryUpper }>
+  prompt: Readonly<{ sections: Coverage['prompt']['sections']; digest: string }>
+}>
 export type OpeningCoverage = Readonly<{
   recipient: Readonly<{ route: string; profile: Adoption }>
   history: Readonly<{
@@ -27,23 +37,38 @@ export type OpeningCoverage = Readonly<{
     delivered: number
     tokens: number
   }>
-  measurement: 'estimate'
+  measurement: 'counted'
   instructions: Readonly<{ tokens: number; cut: number }>
   placeholders: number
-  prompt: Readonly<{ sections: Coverage['prompt']['sections']; digest: string }>
+  prompt: OpeningView['prompt']
 }>
-export type OpeningView = Readonly<{
+export type OpeningSaid = Pick<OpeningTurn, 'role' | 'text'>
+export type OpeningFit = Readonly<{
   instructions: string
-  history: readonly OpeningTurn[]
+  history: readonly OpeningSaid[]
+  /** How many of the first turns a shorter opening keeps, the longest first, for an upstream that refuses this one. */
+  shorter: readonly number[]
   coverage: OpeningCoverage
 }>
 export type OpeningRequest = Readonly<{
   recipient: Readonly<{ route: string; profile: Adoption; limits: LiveLimits }>
   instructions: Readonly<{ own: string; joint: string }>
 }>
+/** The tokens of each text as the recipient counts them, and what each turn costs beside its text. */
+export type OpeningMeasure<F> = (
+  texts: readonly string[],
+) => Promise<Outcome<Readonly<{ tokens: readonly number[]; perMessage: number }>, F>>
+/** What is told of the messages an opening does not give as they were. */
+export type OpeningHandover = Readonly<{
+  /** The entries that are themselves told short: an opening tells them again in its own form. */
+  folds: ReadonlySet<RecordEntryRef>
+  /** What the agent has begun and not answered yet; null when it is at rest. */
+  doing: string | null
+  /** What was said and done, within about so many tokens; empty when there is nothing to tell. */
+  earlier(tokens: number): string
+}>
 
 export type OpeningMaterial = Readonly<{
-  request: OpeningRequest
   history: Readonly<{ epoch: EpochId; upper: HistoryUpper; messages: readonly ProjectedMessage[] }>
   prompt: Readonly<{
     blocks: readonly ContentBlock[]
@@ -80,16 +105,21 @@ function wordsOf(
     : { text: OPENING_PLACEHOLDERS[block.kind], placeholders: 1 }
 }
 
-/** The turns of a history: tool calls and results are left out, and so is a message left with no words. */
+// A reminder that only tells how things stand is about where the agent works, not something that was said.
+const standing = ({ message, delivered }: ProjectedMessage): boolean =>
+  message.role === 'system_reminder' && delivered !== true
+
+/** The turns of a history: calls, results and standing reminders are left out, and so is a message left with no words. */
 export function openingTurns(
   messages: readonly ProjectedMessage[],
   policy: RepresentationPolicyPort,
 ): Readonly<{ turns: readonly OpeningTurn[]; placeholders: number }> {
   const turns: OpeningTurn[] = []
   let placeholders = 0
-  for (const { message, entry } of messages) {
+  for (const each of messages) {
+    const { message, entry } = each
     const role = ROLES[message.role]
-    if (role === undefined) continue
+    if (role === undefined || standing(each)) continue
     const said = message.blocks.flatMap(part => {
       const words = wordsOf(message, part, policy)
       return words === null ? [] : [words]
@@ -101,77 +131,198 @@ export function openingTurns(
   return { turns, placeholders }
 }
 
-export function openingTokens(turns: readonly Pick<OpeningTurn, 'text'>[]): number {
-  return turns.reduce((sum, turn) => sum + estimateLiveTokens(turn.text), 0)
+const systemText = (blocks: readonly ContentBlock[]) =>
+  blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n\n')
+
+export function openingOf({ history, prompt, policy }: OpeningMaterial): OpeningView {
+  const { messages, epoch, upper } = history
+  return {
+    instructions: systemText(prompt.blocks),
+    ...openingTurns(messages, policy),
+    messages,
+    history: { epoch, upper },
+    prompt: { sections: prompt.sections, digest: prompt.digest },
+  }
 }
 
 const joined = (system: string, { own, joint }: OpeningRequest['instructions']) =>
   system === '' ? own : `${system}${joint}${own}`
 
-/** The system prompt as the opening gives it: cut from its end until it fits beside the node's own words. */
-export function openingInstructions(
+/** No text of so many characters has fewer tokens than these, by far: what is longer is cut before it is counted. */
+const CHARS_A_TOKEN = 16
+const OF_A_TURN = 1 / 4
+const OF_EARLIER = 0.4
+
+function endsOf(text: string, characters: number): string {
+  if (text.length <= characters) return text
+  const head = Math.floor((characters * 2) / 3)
+  const tail = text.length - (characters - head)
+  const left = `\n[${String(tail - head)} characters left out]\n`
+  return `${text.slice(0, head)}${left}${text.slice(tail)}`.toWellFormed()
+}
+
+/** Shortens a text by its own rule until it counts at most so many tokens; every round takes away a tenth or more. */
+async function within<F>(
+  text: string,
+  most: number,
+  measure: OpeningMeasure<F>,
+  shorten: (text: string, characters: number) => string,
+): Promise<Outcome<Readonly<{ text: string; tokens: number }>, F>> {
+  let characters = Math.min(text.length, Math.max(0, most) * CHARS_A_TOKEN)
+  for (;;) {
+    const shown = shorten(text, characters)
+    const counted = await measure([shown])
+    if ('failure' in counted) return counted
+    const [tokens = 0] = counted.ok.tokens
+    if (tokens <= most || characters === 0) return succeed({ text: shown, tokens })
+    characters = Math.floor(characters * Math.min(0.9, most / tokens))
+  }
+}
+
+const fromStart = (text: string, characters: number) => text.slice(0, characters).toWellFormed()
+
+/** The instructions cut from the end of the system prompt until they fit beside the node's own words. */
+async function fitInstructions<F>(
   system: string,
   request: OpeningRequest,
-): Readonly<{ text: string; tokens: number; cut: number }> {
-  const limit = Number(request.recipient.limits.instructionsTokens)
-  const fits = (text: string) => estimateLiveTokens(joined(text, request.instructions)) <= limit
-  const points = [...system]
-  let low = 0
-  let high = points.length
-  while (low < high) {
-    const middle = Math.ceil((low + high) / 2)
-    if (fits(points.slice(0, middle).join(''))) low = middle
-    else high = middle - 1
-  }
-  const text = points.slice(0, low).join('')
-  const tokens = estimateLiveTokens(joined(text, request.instructions))
-  return { text, tokens, cut: points.length - low }
+  measure: OpeningMeasure<F>,
+) {
+  const most = Number(request.recipient.limits.instructionsTokens)
+  const own = request.instructions
+  const fitted = await within(
+    system,
+    most,
+    async ([text = '']) => measure([joined(text, own)]),
+    fromStart,
+  )
+  if ('failure' in fitted) return fitted
+  const { text, tokens } = fitted.ok
+  return succeed({ text, tokens, cut: system.length - text.length })
 }
 
-const systemText = (blocks: readonly ContentBlock[]) =>
-  blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n\n')
+type Kept = Readonly<{ said: readonly OpeningSaid[]; tokens: number; words: number }>
 
-/** The most recent turns that fit, whole: the oldest go first, and a turn past the limit alone ends the tail. */
-export function openingTail(
+/** The turns from the last one back, as many as fit; one that is much too long shows its two ends. */
+async function latest<F>(
   turns: readonly OpeningTurn[],
-  limits: Pick<LiveLimits, 'historyMessages' | 'historyTokens'>,
-): Readonly<{ kept: readonly OpeningTurn[]; tokens: number }> {
-  const most = Number(limits.historyMessages)
-  const budget = Number(limits.historyTokens)
-  let start = turns.length
+  room: Readonly<{ tokens: number; messages: number }>,
+  measure: OpeningMeasure<F>,
+): Promise<Outcome<Kept, F>> {
+  const most = Math.floor(room.tokens * OF_A_TURN)
+  const near = turns.slice(-Math.max(1, room.messages)).map(turn => ({
+    role: turn.role,
+    text: endsOf(turn.text, most * CHARS_A_TOKEN),
+  }))
+  const counted = await measure(near.map(turn => turn.text))
+  if ('failure' in counted) return counted
+  const { tokens: counts, perMessage } = counted.ok
+  const said: OpeningSaid[] = []
   let tokens = 0
-  while (start > 0 && turns.length - start < most) {
-    const cost = estimateLiveTokens(turns[start - 1]?.text ?? '')
-    if (tokens + cost > budget) break
-    tokens += cost
-    start -= 1
+  for (let at = near.length - 1; at >= 0 && said.length < room.messages; at -= 1) {
+    const turn = near[at]!
+    let size = counts[at] ?? 0
+    let { text } = turn
+    if (size > most) {
+      const cut = await within(text, most, measure, endsOf)
+      if ('failure' in cut) return cut
+      size = cut.ok.tokens
+      text = cut.ok.text
+    }
+    if (tokens + size + perMessage > room.tokens) break
+    tokens += size + perMessage
+    said.unshift({ role: turn.role, text })
   }
-  return { kept: turns.slice(start), tokens }
+  return succeed({ said, tokens, words: said.length })
 }
 
-/** The opening of a live call: the layers of a request whose recipient is that live model, its history cut to fit. */
-export function openingOf(material: OpeningMaterial): OpeningView {
-  const { request, history, prompt } = material
-  const instructions = openingInstructions(systemText(prompt.blocks), request)
-  const { turns, placeholders } = openingTurns(history.messages, material.policy)
-  const { kept, tokens } = openingTail(turns, request.recipient.limits)
-  return {
-    instructions: instructions.text,
-    history: kept,
-    coverage: {
-      recipient: { route: request.recipient.route, profile: request.recipient.profile },
-      history: {
-        epoch: history.epoch,
-        upper: history.upper,
-        read: turns.length,
-        dropped: turns.length - kept.length,
-        delivered: kept.length,
-        tokens,
-      },
-      measurement: 'estimate',
-      instructions: { tokens: instructions.tokens, cut: instructions.cut },
-      placeholders,
-      prompt: { sections: prompt.sections, digest: prompt.digest },
-    },
+const developer = (text: string): OpeningSaid => ({ role: 'developer', text })
+
+/** The history as the live model opens on it: as it was when that fits, else told short and then the latest words. */
+async function fitHistory<F>(
+  { turns }: OpeningView,
+  { recipient }: OpeningRequest,
+  measure: OpeningMeasure<F>,
+  handover: OpeningHandover,
+): Promise<Outcome<Readonly<{ kept: Kept; earlier: boolean }>, F>> {
+  const messages = Number(recipient.limits.historyMessages)
+  const budget = Number(recipient.limits.historyTokens)
+  const words = turns.filter(turn => !handover.folds.has(turn.from))
+  const last = handover.doing === null ? [] : [developer(handover.doing)]
+  const all = [...words, ...last]
+  const mayFit =
+    words.length === turns.length &&
+    all.length <= messages &&
+    all.every(({ text }) => text.length <= budget * CHARS_A_TOKEN)
+  if (mayFit) {
+    const counted = await measure(all.map(turn => turn.text))
+    if ('failure' in counted) return counted
+    const { tokens: counts, perMessage } = counted.ok
+    const tokens = counts.reduce((sum, each) => sum + each + perMessage, 0)
+    if (tokens <= budget) {
+      const said = all.map(({ role, text }) => ({ role, text }))
+      return succeed({ kept: { said, tokens, words: words.length }, earlier: false })
+    }
   }
+  const measured = async (text: string, most: number, shorten: typeof endsOf) => {
+    if (text === '') return succeed({ said: [] as OpeningSaid[], tokens: 0 })
+    const fitted = await within(text, most, measure, shorten)
+    if ('failure' in fitted) return fitted
+    const cost = await measure([])
+    if ('failure' in cost) return cost
+    const tokens = fitted.ok.tokens + cost.ok.perMessage
+    return succeed({ said: [developer(fitted.ok.text)], tokens })
+  }
+  const share = Math.floor(budget * OF_EARLIER)
+  const told = await measured(handover.earlier(share), share, fromStart)
+  if ('failure' in told) return told
+  const doing = await measured(handover.doing ?? '', Math.floor(budget * OF_A_TURN), fromStart)
+  if ('failure' in doing) return doing
+  const beside = told.ok.said.length + doing.ok.said.length
+  const room = {
+    tokens: budget - told.ok.tokens - doing.ok.tokens,
+    messages: Math.max(0, messages - beside),
+  }
+  const near = await latest(words, room, measure)
+  if ('failure' in near) return near
+  const kept = {
+    said: [...told.ok.said, ...near.ok.said, ...doing.ok.said].slice(-messages),
+    tokens: told.ok.tokens + near.ok.tokens + doing.ok.tokens,
+    words: near.ok.words,
+  }
+  return succeed({ kept, earlier: told.ok.said.length > 0 })
+}
+
+/** The opening of a live call within the limits of its recipient, by the recipient's own count. */
+export async function fitOpening<F>(
+  view: OpeningView,
+  request: OpeningRequest,
+  measure: OpeningMeasure<F>,
+  handover: OpeningHandover,
+): Promise<Outcome<OpeningFit, F>> {
+  const instructions = await fitInstructions(view.instructions, request, measure)
+  if ('failure' in instructions) return instructions
+  const fitted = await fitHistory(view, request, measure, handover)
+  if ('failure' in fitted) return fitted
+  const { kept, earlier } = fitted.ok
+  const { route, profile } = request.recipient
+  const sizes = earlier ? [1, 0] : [0]
+  return succeed({
+    instructions: instructions.ok.text,
+    history: kept.said,
+    shorter: sizes.filter(size => size < kept.said.length),
+    coverage: {
+      recipient: { route, profile },
+      history: {
+        ...view.history,
+        read: view.turns.length,
+        dropped: view.turns.length - kept.words,
+        delivered: kept.words,
+        tokens: kept.tokens,
+      },
+      measurement: 'counted',
+      instructions: { tokens: instructions.ok.tokens, cut: instructions.ok.cut },
+      placeholders: view.placeholders,
+      prompt: view.prompt,
+    },
+  })
 }

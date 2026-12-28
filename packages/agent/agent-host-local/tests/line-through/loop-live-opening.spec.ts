@@ -21,7 +21,7 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-const READY: Opening = {
+const READY: Extract<Opening, { kind: 'ready' }> = {
   kind: 'ready',
   instructions: 'You are the voice of a helper.',
   history: [
@@ -29,16 +29,17 @@ const READY: Opening = {
     { role: 'assistant', text: 'Booked, seat 41.' },
     { role: 'developer', text: 'The person shares their screen.' },
   ],
+  shorter: [1, 0],
   coverage: {
     history: { epoch: 'e-1', read: 3, dropped: 0, delivered: 3, tokens: 25 },
-    measurement: 'estimate',
+    measurement: 'counted',
     instructions: { tokens: 14, cut: 0 },
     placeholders: 0,
     record: { owner: 'context', record: 'coverage-1', revision: '1', digest: 'd' },
   },
 }
 
-// sha256 of [the prepared instructions, the turns as [role, text]]; 25 tokens is ceil(bytes / 3) summed over the turns.
+// sha256 of [the prepared instructions, the turns as [role, text]].
 const DIGEST = `sha256:${createHash('sha256')
   .update(
     JSON.stringify([
@@ -169,6 +170,7 @@ describe('a live call that opens on the conversation (AG-65)', () => {
         model: 'v-1',
         instructions: 'You are the voice of a helper.\n\nbe brief',
         history: READY.history,
+        shorter: [1, 0],
       },
     ])
     expect(sent.map(request => request.instructions)).toEqual([

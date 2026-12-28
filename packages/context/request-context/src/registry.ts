@@ -14,7 +14,6 @@ import {
   type ContextSourceRegistry,
   type ContextSources,
   type ContextTarget,
-  type OpeningRequest,
   type RegistrationRef,
   type SourceGeneration,
   type SourceSettlement,
@@ -63,10 +62,8 @@ function hasAccess<P>(access: Access<P> | null | undefined): access is Access<P>
 }
 
 const ofCall = <P>(call: AssemblyCall<P>) => call?.access
-const opening =
-  <P>(request: OpeningRequest) =>
-  (operations: AssemblyOperations<P>, call: AssemblyCall<P>) =>
-    operations.open(call, request)
+const opening = <P>(operations: AssemblyOperations<P>, call: AssemblyCall<P>) =>
+  operations.open(call)
 
 function preparationOf<P>(item: Generation<P>): M.ModelPreparationResources<P> {
   const inner = item.sources.preparation
@@ -257,7 +254,7 @@ export function createContextSourceRegistry<P>(
       return {
         assemble: borrowed(target, ofCall<P>, (o, call: AssemblyCall<P>) => o.assemble(call)),
         resume: borrowed(target, ofCall<P>, (o, call: AssemblyCall<P>) => o.resume(call)),
-        open: (call, request) => borrowed(target, ofCall<P>, opening<P>(request))(call),
+        open: borrowed(target, ofCall<P>, opening<P>),
       }
     },
     async close() {

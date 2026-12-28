@@ -115,7 +115,7 @@ export type OpeningCoverage = Readonly<{
     delivered: number
     tokens: number
   }>
-  measurement: 'estimate'
+  measurement: 'counted'
   instructions: Readonly<{ tokens: number; cut: number }>
   placeholders: number
   record: DurableEvidence
@@ -126,6 +126,8 @@ export type Opening =
       /** The system prompt for the live model; the call's instructions are these, then the node's own. */
       instructions: string
       history: readonly OpeningTurn[]
+      /** How many of the first turns each shorter history keeps, for an upstream that refuses this one. */
+      shorter: readonly number[]
       coverage: OpeningCoverage
     }>
   | Readonly<{ kind: 'unavailable'; reason: string }>

@@ -40,7 +40,7 @@ import { canonical, digest, tenantText } from './records.ts'
 import { createRegistrations } from './registrations.ts'
 import { createStaging, type StagedGroups, type Staging } from './staging.ts'
 import { createCompactionAssessment, freezeNeeded } from './compaction.ts'
-import { createOpeningPreparation, OPENING_ENDS } from './opening.ts'
+import { createOpeningPreparation, OPENING_ENDS, type OpeningPreparationParts } from './opening.ts'
 import type { ModelLookup } from './previous-model.ts'
 import { readMemento, saveMemento, type RequestMemento } from './request-memento.ts'
 import {
@@ -70,6 +70,7 @@ export type AgentRequestsOptions<P> = Readonly<{
   measure?: ContextMeasure
   /** Resolves the route of the model a call before went to; without it no summary request goes back to that model. */
   models?: ModelLookup<P>
+  opening: Pick<OpeningPreparationParts<P>, 'measure' | 'handover'>
 }>
 
 export type AgentRequests<P> = RequestPreparation<P> &
@@ -570,6 +571,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
     parts,
     materials,
     tools: options.tools,
+    ...options.opening,
     groups: (input, history) =>
       groupsOf({ ...input, previous: null, alterations: [], beforeModelCall: null }, history, null),
     staged,

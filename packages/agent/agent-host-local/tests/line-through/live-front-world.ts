@@ -145,9 +145,10 @@ const OPENING: Opening = {
   kind: 'ready',
   instructions: 'You help the person.',
   history: [{ role: 'user', text: 'what is on today' }],
+  shorter: [0],
   coverage: {
     history: { epoch: 'e-1', read: 1, dropped: 0, delivered: 1, tokens: 6 },
-    measurement: 'estimate',
+    measurement: 'counted',
     instructions: { tokens: 7, cut: 0 },
     placeholders: 0,
     record: { owner: 'context', record: 'coverage-1', revision: '1', digest: 'd' },

@@ -44,6 +44,7 @@ function world(
     headers: { authorization: 'Bearer synthetic' },
     start: START,
     accounting: { place: 'live.test.invalid', costUnit: 'USD' },
+    append: { most: 500, count: async text => text.length },
     socket: (url, headers) => {
       if (options.throws === true) throw new Error('synthetic-connect-failure')
       seen.url = url.href

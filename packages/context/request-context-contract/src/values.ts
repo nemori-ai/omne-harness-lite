@@ -426,6 +426,7 @@ export type ProjectedMessage = Readonly<{
   entry: RecordEntryRef
   prefixDigest: string
   dropped: readonly BlockId[]
+  delivered?: true
 }> &
   SourcedMessage
 export type ProjectedHistory = Readonly<{

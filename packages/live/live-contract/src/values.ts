@@ -14,7 +14,16 @@ export const NO_LIVE_MODEL = 'no-live-model'
 
 export type LegState = 'ready' | 'taken' | 'connected' | 'ended'
 
-export type UpstreamCause = 'refused' | 'unreachable' | 'unknown'
+/** Which kind of thing kept a call from opening on the other side: all that a person can act on, never its words. */
+export type UpstreamCause =
+  | 'content'
+  | 'credential'
+  | 'quota'
+  | 'throttled'
+  | 'model'
+  | 'upstream'
+  | 'unreachable'
+  | 'unknown'
 export type NotOpenedCause =
   | Readonly<{ by: 'upstream'; cause: UpstreamCause }>
   | Readonly<{ by: 'session'; reason: string }>

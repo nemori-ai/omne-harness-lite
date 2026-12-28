@@ -131,6 +131,23 @@ describe('an offer', () => {
       },
     })
   })
+
+  it.each([
+    ['content', { cause: 'refused', why: 'content' }],
+    ['quota', { cause: 'refused', why: 'quota' }],
+    ['unreachable', { cause: 'unreachable' }],
+    ['unknown', { cause: 'unknown' }],
+  ] as const)('that the upstream does not open says which kind it is: %s', async (cause, said) => {
+    const w = world()
+    const { leg } = (await w.offer(ME)).body as { leg: string }
+    const ref = { tenant: TENANT, session: SESSION, leg }
+    await w.registry.take({ leg: ref, tenant: TENANT, call: 'c1' })
+    await w.registry.notOpened({ leg: ref, tenant: TENANT, call: 'c1', cause })
+    expect(await w.call('leave', ME, ref)).toMatchObject({
+      outcome: 'succeeded',
+      body: { state: 'ended', reason: { kind: 'not-opened', cause: { by: 'upstream', ...said } } },
+    })
+  })
 })
 
 describe('leaving', () => {

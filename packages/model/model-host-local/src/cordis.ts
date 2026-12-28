@@ -85,10 +85,12 @@ export function serveModelLivePreparation<P>(
 ): ModelLivePreparationService<P> {
   class PortLivePreparation extends ModelLivePreparationService<P> {
     readonly prepare: ModelLivePreparation<P>['prepare']
+    readonly measure: ModelLivePreparation<P>['measure']
 
     constructor() {
       super(ctx)
       this.prepare = input => port.prepare(input)
+      this.measure = input => port.measure(input)
     }
   }
   return new PortLivePreparation()

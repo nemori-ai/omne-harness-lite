@@ -5,6 +5,7 @@ import type {
   LiveSession,
   MaterializedLiveTransport,
 } from '@omne-harness/model-contract/provider'
+import { createCharacterTokenizers } from '@omne-harness/model-contract/testing'
 import { describe, expect, it } from 'vitest'
 import { defineLiveFamily, type LiveRecord } from '../src/family-kit/index.ts'
 import { composeFamilies, recordAdoption, recordProvider } from '../src/family-table.ts'
@@ -13,6 +14,7 @@ import type { LiveSocket } from '../src/live/session.ts'
 import { createPiTransport } from '../src/transport.ts'
 import { network } from './support/exchange.ts'
 import { judgedLive, OPENING, OPENING_INPUT } from './support/live-history.ts'
+import { COUNTING } from './support/live-counting.ts'
 import { LIMITS } from './support/test-family.ts'
 
 const MODEL = 'gpt-live-1.1'
@@ -38,6 +40,7 @@ const RECORD: LiveRecord = {
       historyTokens: { max: '8192', evidence: 'a test record' },
       commandTokens: { max: '500', evidence: 'a test record' },
     },
+    counting: COUNTING,
   },
   profile: { input: ['voice', 'text'], output: ['voice', 'text'], evidence: 'a test record' },
 }
@@ -75,7 +78,12 @@ function world(answer: () => Promise<LiveCreateAnswer>) {
     now: () => Date.now(),
     network: network(Buffer.from('')).handle,
     families: composeFamilies([
-      defineLiveFamily({ owner: OWNER, endpoint: 'live-sessions', records: [RECORD] }),
+      defineLiveFamily({
+        owner: OWNER,
+        endpoint: 'live-sessions',
+        records: [RECORD],
+        tokenizers: createCharacterTokenizers(),
+      }),
     ]),
     routes: {
       openai: {
@@ -213,9 +221,9 @@ describe('a direct live session through the transport (C301)', () => {
     ])
       w.emit('message', message)
     const id = operation('direct_ctx_1')
-    const command = { type: 'say', use: 'context', about: null, content: [] } as const
+    const command = { type: 'say', use: 'speak', about: null, content: [] } as const
     expect(session.input.send(command, id)).toBe('sent')
-    w.emit('message', { event_id: 'e3', type: 'session.thinking.appended', client_event_id: id })
+    w.emit('message', { event_id: 'e3', type: 'session.commentary.appended', client_event_id: id })
     expect(await read(session, 8)).toEqual([
       { kind: 'upstream', session: 'live_u2_test' },
       { kind: 'opened', expiresAt: null },
@@ -226,7 +234,7 @@ describe('a direct live session through the transport (C301)', () => {
       { kind: 'command', id, outcome: 'accepted' },
     ])
     expect(w.sockets[0]?.sent).toEqual([
-      { type: 'session.thinking.append', event_id: id, delegation_id: null, content: '' },
+      { type: 'session.commentary.append', event_id: id, delegation_id: null, content: '' },
     ])
     expect(session.input.media({ modality: 'voice', bytes: new Uint8Array([1]) })).toBe('dropped')
     await w.built.close()
@@ -258,18 +266,113 @@ describe('a direct live session through the transport (C301)', () => {
     await w.built.close()
   })
 
-  it('tells the device a refused making once, as rejected, and makes nothing again', async () => {
-    const w = world(async () => ({
-      status: 400,
-      body: '{"error":{"code":"array_above_max_length","message":"too long"}}',
-    }))
+  /** The upstream as it was measured: it counts what the session opens with, and says no past its limit. */
+  const counting = (most: number, count = (text: string) => text.length) => {
+    const asked: number[] = []
+    const create = (w: () => Step[]) => async () => {
+      const body = JSON.parse((w().at(-1)?.detail as { body: string }).body) as {
+        session: { input?: { content: { text: string }[] }[] }
+      }
+      const items = body.session.input ?? []
+      asked.push(items.length)
+      const tokens = items.reduce((sum, item) => sum + count(item.content[0]!.text) + 4, 0)
+      return tokens <= most ? MADE : refusal('session.input')
+    }
+    return { asked, create }
+  }
+  const refusal = (param: string, status = 400): LiveCreateAnswer => ({
+    status,
+    body: JSON.stringify({ error: { code: 'invalid_value', param, message: 'too much' } }),
+  })
+
+  it('asks again with each shorter history the request allows, on the same offer, until one is taken', async () => {
+    const upstream = counting(40)
+    const w: ReturnType<typeof world> = world(() => upstream.create(() => w.steps)())
+    const session = w.opened(await w.materialized(direct({ shorterHistories: [1, 0] })))
+    expect(await read(session, 1)).toEqual([{ kind: 'upstream', session: 'live_u2_test' }])
+    await settle()
+    expect(upstream.asked).toEqual([3, 1])
+    expect(w.steps.map(step => step.step)).toEqual(['create', 'create', 'answer', 'attach'])
+    const offers = w.steps.slice(0, 2).map(step => {
+      const { transport } = JSON.parse((step.detail as { body: string }).body) as {
+        transport: { sdp: string }
+      }
+      return transport.sdp
+    })
+    expect(new Set(offers)).toEqual(new Set(['v=0 offer of the device']))
+    await w.built.close()
+  })
+
+  it('opens with no history at all when nothing shorter is taken', async () => {
+    const upstream = counting(3)
+    const w: ReturnType<typeof world> = world(() => upstream.create(() => w.steps)())
+    w.opened(await w.materialized(direct({ shorterHistories: [2, 1, 0] })))
+    await settle()
+    expect(upstream.asked).toEqual([3, 2, 1, 0])
+    expect(w.steps.map(step => step.step).slice(-2)).toEqual(['answer', 'attach'])
+    await w.built.close()
+  })
+
+  it('tells the device once why no session opened, and the call the fault, with no words left out', async () => {
+    const w = world(async () => refusal('session.input'))
     const session = w.opened(await w.materialized())
-    expect(await read(session, 2)).toEqual([])
+    expect(await read(session, 2)).toEqual([
+      {
+        kind: 'refused',
+        fault: {
+          cause: 'input-rejected',
+          diagnostic: expect.stringContaining('session.input: too much'),
+          upstreamStatus: '400',
+        },
+      },
+    ])
     expect(w.steps.map(step => [step.step, step.step === 'create' ? null : step.detail])).toEqual([
       ['create', null],
-      ['not-opened', 'rejected'],
+      ['not-opened', 'content'],
     ])
     await w.built.close()
+  })
+
+  it.each([
+    ['a key that is wrong', 401, { code: 'invalid_api_key', param: null }, 'credential'],
+    ['an empty account', 429, { code: 'insufficient_quota', param: null }, 'quota'],
+    ['too many asked', 429, { code: 'rate_limit_exceeded', param: null }, 'throttled'],
+    ['no such model', 400, { code: 'invalid_model', param: 'session.model' }, 'model'],
+    [
+      'instructions too long',
+      400,
+      { code: 'invalid_value', param: 'session.instructions' },
+      'content',
+    ],
+    ['a fault of the upstream', 503, { code: 'server_error', param: null }, 'upstream'],
+    [
+      'an offer it does not read',
+      400,
+      { code: 'invalid_value', param: 'transport.sdp' },
+      'unknown',
+    ],
+  ])('asks only once for %s, and says which kind it is', async (_name, status, error, reason) => {
+    const body = JSON.stringify({ error: { ...error, message: 'no' } })
+    const w = world(async () => ({ status, body }))
+    w.opened(await w.materialized(direct({ shorterHistories: [1, 0] })))
+    await settle()
+    expect(w.steps.map(step => step.step)).toEqual(['create', 'not-opened'])
+    expect(w.steps[1]?.detail).toBe(reason)
+    await w.built.close()
+  })
+
+  it('never asks again after an answer that is not known: a session may have been made', async () => {
+    for (const answer of [
+      () => Promise.reject(new Error('reset')),
+      async () => ({ status: 201, body: 'cut' }),
+    ]) {
+      const w = world(answer)
+      w.opened(await w.materialized(direct({ shorterHistories: [1, 0] })))
+      await settle()
+      expect(w.steps.map(step => step.step)).toEqual(['create', 'not-opened'])
+      expect(w.steps[1]?.detail).toBe('unknown')
+      await w.built.close()
+    }
   })
 
   it('tells the device an answer not known once, as unknown, without making the session again', async () => {
@@ -356,7 +459,12 @@ describe('the start of a session over the link', () => {
       now: () => Date.now(),
       network: network(Buffer.from('')).handle,
       families: composeFamilies([
-        defineLiveFamily({ owner: OWNER, endpoint: 'live-sessions', records: [RECORD] }),
+        defineLiveFamily({
+          owner: OWNER,
+          endpoint: 'live-sessions',
+          records: [RECORD],
+          tokenizers: createCharacterTokenizers(),
+        }),
       ]),
       routes: {
         openai: {

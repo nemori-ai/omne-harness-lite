@@ -38,6 +38,7 @@ function projectRow(row: HistoryRow): ProjectedMessage | null {
         entry: row.entry,
         prefixDigest: row.prefixDigest,
         dropped: filtered.dropped,
+        ...(row.delivered === undefined ? {} : { delivered: row.delivered }),
         ...sourced(freezeMessage(filtered.message), row.sourceCall),
       }
 }

@@ -10,6 +10,7 @@ const ENDS = [
   { kind: 'expired' },
   { kind: 'runtime-lost' },
   { kind: 'not-opened', cause: { by: 'upstream', cause: 'refused' } },
+  { kind: 'not-opened', cause: { by: 'upstream', cause: 'refused', why: 'credential' } },
   { kind: 'not-opened', cause: { by: 'upstream', cause: 'unreachable' } },
   { kind: 'not-opened', cause: { by: 'upstream', cause: 'unknown' } },
   { kind: 'not-opened', cause: { by: 'session', reason: 'agent-unsupported' } },

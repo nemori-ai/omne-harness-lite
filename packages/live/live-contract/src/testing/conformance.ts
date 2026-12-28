@@ -165,7 +165,7 @@ export const legsConformance: readonly LegsCase[] = [
       })
       const failed = await opened(legs, { ...asked, request: 'r2' })
       await legs.take(call(failed, 'c2'))
-      assert.deepEqual(await legs.notOpened({ ...call(failed, 'c2'), cause: 'refused' }), {
+      assert.deepEqual(await legs.notOpened({ ...call(failed, 'c2'), cause: 'content' }), {
         kind: 'done',
       })
       assert.deepEqual(await legs.recognize({ ...asked, request: 'r2' }), {
@@ -173,7 +173,7 @@ export const legsConformance: readonly LegsCase[] = [
         view: {
           leg: failed,
           state: 'ended',
-          reason: { kind: 'not-opened', cause: { by: 'upstream', cause: 'refused' } },
+          reason: { kind: 'not-opened', cause: { by: 'upstream', cause: 'content' } },
         },
       })
       const closed = await opened(legs, { ...asked, request: 'r3' })

@@ -13,6 +13,9 @@ import {
   wentWell,
 } from './folded-receipts.ts'
 
+type SpineSource = Readonly<{
+  history: Pick<CompactionInput['history'], 'entries' | 'logOrder'>
+}>
 export type SpineItem = {
   ordinal: number
   kind: 'assistant' | 'receipt'
@@ -403,7 +406,7 @@ function appendAssistantSpine(
 }
 
 function collectResultTexts(
-  input: CompactionInput,
+  input: SpineSource,
   superseded: ReadonlyMap<RecordEntryRef, number>,
 ): Map<string, FoldResult> {
   const resultByCallId = new Map<string, FoldResult>()
@@ -454,7 +457,7 @@ function addSupersededSpine(
 }
 
 export function* collectSpine(
-  input: CompactionInput,
+  input: SpineSource,
   priorSpine: ReadonlyMap<number, SpineItem>,
   summarized: readonly FoldEntry[],
   ordinals: ReadonlyMap<RecordEntryRef, number>,

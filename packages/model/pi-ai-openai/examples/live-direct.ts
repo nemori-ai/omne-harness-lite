@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { decodeModelOperationId, type LiveModelRequest } from '@omne-harness/model-contract'
 import { judgeModelRequest, type LiveFact } from '@omne-harness/model-contract/provider'
+import { createCharacterTokenizers } from '@omne-harness/model-contract/testing'
 import {
   OPENAI_LIVE_OWNER,
   OPENAI_LIVE_RECORDS,
@@ -124,7 +125,7 @@ const transport = createPiTransport({
   now: () =>
     /* wall-clock: clock-source -- an example run has no clock of Model: the system one ages its marks */ Date.now(),
   network,
-  families: composeFamilies([createOpenAiLiveFamily()]),
+  families: composeFamilies([createOpenAiLiveFamily({ tokenizers: createCharacterTokenizers() })]),
   routes: {
     openai: {
       endpoints: {

@@ -84,7 +84,17 @@ export type LiveOffer =
   | Readonly<{ kind: 'unknown-handshake' }>
   | Readonly<{ kind: 'unavailable' }>
 export type LiveAnswerGiven = 'given' | 'unknown-handshake' | 'unavailable'
-export type LiveNotOpened = 'rejected' | 'unreachable' | 'unknown'
+export const LIVE_NOT_OPENED = [
+  'content',
+  'credential',
+  'quota',
+  'throttled',
+  'model',
+  'upstream',
+  'unreachable',
+  'unknown',
+] as const
+export type LiveNotOpened = (typeof LIVE_NOT_OPENED)[number]
 
 export interface ModelLiveHandshake {
   offer(input: LiveHandshakeTarget): Promise<LiveOffer>

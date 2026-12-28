@@ -9,6 +9,7 @@ import { tenantCodec, type TenantId as LegalTenantId } from '@omne-harness/legal
 import {
   NO_LIVE_MODEL,
   type EndReason,
+  type UpstreamCause,
   type IntakeSourceView,
   type LegChange,
   type LegRef,
@@ -63,12 +64,19 @@ export function sessionReason(reason: string): SessionReason {
 
 function endBody(reason: EndReason): LegEndBody {
   if (reason.kind === 'superseded') return { kind: 'superseded', by: reason.by.leg }
-  if (reason.kind !== 'not-opened' || reason.cause.by !== 'session') return reason as LegEndBody
+  if (reason.kind !== 'not-opened') return reason
+  if (reason.cause.by === 'upstream')
+    return { kind: 'not-opened', cause: upstreamBody(reason.cause.cause) }
   return {
     kind: 'not-opened',
     cause: { by: 'session', reason: sessionReason(reason.cause.reason) },
   }
 }
+
+const upstreamBody = (cause: UpstreamCause) =>
+  cause === 'unreachable' || cause === 'unknown'
+    ? ({ by: 'upstream', cause } as const)
+    : ({ by: 'upstream', cause: 'refused', why: cause } as const)
 
 function sourceBody(view: IntakeSourceView): IntakeSourceBody {
   return 'conflict' in view

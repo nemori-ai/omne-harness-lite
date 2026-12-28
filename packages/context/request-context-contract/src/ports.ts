@@ -4,7 +4,7 @@ import type { CompactionContext, RecordEntryRef } from '@omne-harness/message'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { Access, Adoption } from './refs.js'
 import type { RewriteLine } from './compaction-verdict.js'
-import type { OpeningRequest, OpeningView } from './opening.js'
+import type { OpeningView } from './opening.js'
 import type {
   AssemblyCall,
   AssemblyFailure,
@@ -98,9 +98,6 @@ export type AssemblyPolicies = Readonly<{
 export interface AssemblyOperations<P> {
   assemble(call: AssemblyCall<P>): Promise<AssemblyResult>
   resume(call: AssemblyCall<P>): Promise<AssemblyResult>
-  /** The opening of a live call: a preparation whose recipient is the live model the request names. */
-  open(
-    call: AssemblyCall<P>,
-    request: OpeningRequest,
-  ): Promise<OpeningView | AssemblyFailure | AssemblyUnknown>
+  /** What a live call opens on, uncut: the layers of a request that declares no tool. */
+  open(call: AssemblyCall<P>): Promise<OpeningView | AssemblyFailure | AssemblyUnknown>
 }
