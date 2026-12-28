@@ -51,6 +51,12 @@ await journey('research', '在桌面应用里做一次调研：开始、看进�
     await expect(answers.first()).toBeVisible({ timeout: 240_000 })
     await page.waitForTimeout(20_000)
     await desk.shot('under-way')
+    const work = page.getByRole('button', { name: /DynamicWorkflow/u }).first()
+    if (await work.isVisible()) {
+      await work.click()
+      await page.waitForTimeout(90_000)
+      await desk.shot('parts')
+    }
     const began = Date.now()
     const workspace = d.file('workspace')
     const report = () => filesIn(workspace).filter(name => name.endsWith('.html'))
