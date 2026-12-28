@@ -29,9 +29,8 @@ export type Mention = Readonly<{
   quote?: Readonly<{ text: string; isDrafted: boolean }>
 }>
 
-/** `showed`: what of a file stood in the words is as if the agent had read it then, at the version the mention has. */
 export type HeldMention = Omit<Mention, 'quote' | 'isDrafted'> &
-  Readonly<{ showed?: MentionedFile }>
+  Readonly<{ shownFile?: MentionedFile }>
 export type MentionedFile = InInstance & Readonly<{ path: string; atMs: number }>
 
 export type MentionCheck =
@@ -206,11 +205,11 @@ export async function settleMentions(
     const found = checked[at]!
     const { quote, isDrafted, ...rest } = mention
     if (found.kind === 'here') {
-      const showed =
+      const shownFile =
         mention.by !== 'person' || quote === undefined || found.version === null || !found.file
           ? {}
-          : { showed: found.file }
-      held.push({ ...rest, version: found.version, ...showed })
+          : { shownFile: found.file }
+      held.push({ ...rest, version: found.version, ...shownFile })
       if (mention.by === 'interface') seen.push(lineOf('在看', found.says, isDrafted))
       else lines.push(lineOf(quotedName(mention.shown), found.says, isDrafted))
       if (mention.by === 'person') quotes.push(...quotesOf(mention))

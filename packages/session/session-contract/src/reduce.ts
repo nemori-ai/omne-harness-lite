@@ -159,8 +159,8 @@ function applyMessage(
 }
 
 function trackShownFiles(draft: Draft, mentions: readonly HeldMention[]): void {
-  const shown = mentions.flatMap(({ version, showed }) =>
-    showed === undefined ? [] : [{ ...showed, version }],
+  const shown = mentions.flatMap(({ version, shownFile }) =>
+    shownFile === undefined ? [] : [{ ...shownFile, version }],
   )
   if (shown.length > 0) draft.touchedFiles = shownFilesAfter(draft.touchedFiles ?? [], shown)
 }

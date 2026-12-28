@@ -4413,7 +4413,7 @@ export type Mention = Readonly<{
     }>;
 }>;
 export type HeldMention = Omit<Mention, 'quote' | 'isDrafted'> & Readonly<{
-    showed?: MentionedFile;
+    shownFile?: MentionedFile;
 }>;
 export type MentionedFile = InInstance & Readonly<{
     path: string;
@@ -5411,8 +5411,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:16f8dfd366817a224cb2a6f165b7f88c69b14901e3b540a78a7bc2980de4168f";
-export declare const SESSION_RELEASE_DIGEST = "sha256:16f8dfd366817a224cb2a6f165b7f88c69b14901e3b540a78a7bc2980de4168f";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:f7f00063b5150b6600bc99e721607e46c80aa1c7cdf134d6356baca28aefba7a";
+export declare const SESSION_RELEASE_DIGEST = "sha256:f7f00063b5150b6600bc99e721607e46c80aa1c7cdf134d6356baca28aefba7a";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

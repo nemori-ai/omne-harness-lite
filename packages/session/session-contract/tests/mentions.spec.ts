@@ -115,7 +115,9 @@ describe('what becomes of the words, by what each mention is found to be', () =>
     const quote = { text: 'a', isDrafted: false }
     const showedBy = async (mention: Mention, found: Partial<typeof HERE> = {}) => {
       const settled = await settle([mention], async () => ({ ...HERE, file, ...found }) as never)
-      return settled.kind === 'settled' ? settled.held.map(({ showed }) => showed) : settled.kind
+      return settled.kind === 'settled'
+        ? settled.held.map(({ shownFile }) => shownFile)
+        : settled.kind
     }
     expect(await showedBy(pointed({ quote }))).toEqual([file])
     expect(await showedBy(pointed())).toEqual([undefined])
