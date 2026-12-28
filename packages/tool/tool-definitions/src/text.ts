@@ -89,14 +89,11 @@ export class TextWindow {
       this.head += bytes <= this.remainingHead ? text : prefix(text, this.remainingHead)
       this.remainingHead = Math.max(0, this.remainingHead - bytes)
     }
-    if (this.tailBytes + bytes <= this.maximum) {
-      this.tail += text
-      this.tailBytes += bytes
-    } else {
-      this.tail =
-        bytes >= this.maximum
-          ? suffix(text, this.maximum)
-          : suffix(this.tail, this.maximum - bytes) + text
+    this.tail += text
+    this.tailBytes += bytes
+    // Cut only once it is twice as long as needed: small pieces do not each read the whole of it.
+    if (this.tailBytes > 2 * this.maximum) {
+      this.tail = suffix(this.tail, this.maximum)
       this.tailBytes = utf8Length(this.tail)
     }
   }
