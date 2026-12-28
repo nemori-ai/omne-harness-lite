@@ -191,7 +191,14 @@ private final class Boxes: NSObject, NSApplicationDelegate, NSTextViewDelegate, 
       says("ask \(box.runModal() == .alertFirstButtonReturn ? "yes" : "no")")
     }
   }
-  @objc private func panel() { DispatchQueue.main.async { NSOpenPanel().begin { says("panel \($0 == .OK ? "ok" : "cancel")") } } }
+  @objc private func panel() {
+    DispatchQueue.main.async {
+      let panel = NSOpenPanel()
+      // Not where it was left by whoever tried it last.
+      panel.directoryURL = Bundle.main.bundleURL.deletingLastPathComponent()
+      panel.begin { says("panel \($0 == .OK ? "ok" : "cancel")") }
+    }
+  }
   @objc private func new() {
     make("Second").makeKeyAndOrderFront(nil)
     says("new")

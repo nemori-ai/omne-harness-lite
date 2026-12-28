@@ -46,7 +46,7 @@ final class WindowPlaces: @unchecked Sendable {
     var since = uptime()
     while uptime() < end, uptime() - since < 0.7 {
       let now = inOrder()
-      if lock.withLock({ now.contains { one in kept[one.id].map { $0.frame != one.frame && $0.window != nil && $0.tries <= Self.pauses.count } ?? false } }) { since = uptime() }
+      if lock.withLock({ now.contains { one in kept[one.id].map { $0.frame != one.frame && $0.tries <= Self.pauses.count } ?? false } }) { since = uptime() }
       usleep(10_000)
     }
   }
@@ -87,17 +87,23 @@ final class WindowPlaces: @unchecked Sendable {
   private func looks() {
     let isTheirs = CGEventSource.buttonState(.hidSystemState, button: .left)
     var moved: [pid_t: [(CGWindowID, AXUIElement, CGRect)]] = [:]
+    // Those that were too busy to say which is which are asked again.
+    var silent: Set<pid_t> = []
     let now = inOrder()
     lock.withLock {
       for one in now {
         guard let was = kept[one.id], was.frame != one.frame else { continue }
         // They have hold of it themselves: where they let go of it is its place.
         if isTheirs { kept[one.id]?.frame = one.frame; continue }
-        guard was.tries <= Self.pauses.count, uptime() >= was.next, let window = was.window else { continue }
+        guard was.tries <= Self.pauses.count, uptime() >= was.next else { continue }
         kept[one.id]?.next = uptime() + (was.tries < Self.pauses.count ? Self.pauses[was.tries] : 0)
         kept[one.id]?.tries += 1
-        moved[one.pid, default: []].append((one.id, window, was.frame))
+        if let window = was.window { moved[one.pid, default: []].append((one.id, window, was.frame)) } else { silent.insert(one.pid) }
       }
+    }
+    if !silent.isEmpty {
+      let known = Self.asked(silent)
+      lock.withLock { for (id, window) in known where kept[id]?.window == nil { kept[id]?.window = window } }
     }
     let all = Array(moved.values)
     DispatchQueue.concurrentPerform(iterations: all.count) { at in for (_, window, frame) in all[at] { Self.puts(window, frame) } }
