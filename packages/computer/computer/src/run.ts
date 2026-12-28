@@ -1,9 +1,11 @@
-import type {
-  ActStep,
-  AgentStep,
-  Proof,
-  StepRefusal,
-  StepReport,
+import {
+  spotsOf,
+  type ActStep,
+  type AgentStep,
+  type Called,
+  type Proof,
+  type StepRefusal,
+  type StepReport,
 } from '@omne-harness/computer-contract'
 import {
   batchOf,
@@ -14,7 +16,9 @@ import {
   type Outcome,
   type StepNeed,
 } from './batch.ts'
+import { isCalled, meant } from './calling.ts'
 import { difference, proofOf, type Difference, type Rested, type Sight } from './changes.ts'
+import type { SeenElement } from './eyes.ts'
 import {
   HandsLost,
   type DesktopHands,
@@ -50,7 +54,7 @@ export type Order = Readonly<{
   id: string
   steps: readonly ActStep[]
   /** What each step touches, by the names the eyes gave; undefined for what is not of this window. */
-  spots: readonly (readonly (HandSpot | undefined)[])[]
+  spots: readonly (readonly (HandSpot | Called | undefined)[])[]
   look: () => Promise<Sight | 'gone' | 'unread'>
   rested: Rested
   glance: () => Promise<Glance>
@@ -62,6 +66,8 @@ export type Acted = Readonly<{
   stopped: Ending
   seen: Difference | null
   dialog: boolean
+  /** By the step: the one element that its words meant, or those among which nobody can choose. */
+  found: ReadonlyMap<number, readonly SeenElement[]>
 }>
 const HARMLESS = { onUnseen: true, unseenIsFine: true }
 const COUNTS = { onUnseen: false, unseenIsFine: false }
@@ -80,6 +86,14 @@ const NEEDS: Readonly<Record<ActStep['do'], StepNeed>> = {
   drag: COUNTS,
   wait: { ...HARMLESS, unseenIsFine: true, looks: true },
 }
+/** They move the keyboard or put something away; where nothing shows of it, nothing is lost by going on. */
+const MOVES: ReadonlySet<string> = new Set(['tab', 'escape', 'left', 'right', 'up', 'down', 'home', 'end'])
+const onlyMoves = (step: ActStep): boolean =>
+  step.do === 'press' && MOVES.has(step.key) && step.held.every(held => held === 'shift')
+const needOf = (step: ActStep): StepNeed => ({
+  ...(onlyMoves(step) ? { ...HARMLESS, moves: true } : NEEDS[step.do]),
+  ...(spotsOf(step).length > 0 && { aims: true }),
+})
 const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted' | 'locked'>, StepRefusal>> = {
   gone: 'closed',
   stale: 'stale',
@@ -107,6 +121,7 @@ const refusedBy = ({ why, has, more }: Extract<HandAnswer, { kind: 'refused' }>)
 const LOOK_EVERY_MS = 100
 const AWAITED_EVERY_MS = 200
 const STILL_MS = 800
+const COMES_WITHIN_MS = 3_000
 
 export type StepMarks = Readonly<{
   wanted: (window: string) => boolean
@@ -125,6 +140,7 @@ type Tools = Readonly<{
 export class Run {
   readonly scope: string
   readonly name: string
+  private readonly found = new Map<number, readonly SeenElement[]>()
   lost = false
   isCut = false
   private readonly order: Order
@@ -146,7 +162,7 @@ export class Run {
     this.scope = order.scope
     this.name = name
     this.tools = tools
-    this.state = batchOf(order.steps.map(step => NEEDS[step.do]))
+    this.state = batchOf(order.steps.map(needOf))
   }
 
   get over(): boolean {
@@ -190,7 +206,7 @@ export class Run {
       const seen =
         this.first === undefined || typeof after === 'string' ? null : difference(this.first, after)
       const dialog = after !== 'gone' && this.sight !== undefined && this.asks(this.sight)
-      return { kind: 'acted', steps: this.told(), stopped, seen, dialog }
+      return { kind: 'acted', steps: this.told(), stopped, seen, dialog, found: this.found }
     } finally {
       cancel()
     }
@@ -258,9 +274,11 @@ export class Run {
   }
   private async does(number: number, step: Exclude<ActStep, WaitStep>): Promise<StepReport> {
     this.place = undefined
+    const spots = await this.spots(number)
+    if ('end' in spots) return spots
     const before = this.sight
     if (before === undefined) return { end: 'refused', why: this.unseen }
-    const way = wayOf(step, this.order.spots[number]!, before.elements)
+    const way = wayOf(step, spots, before.elements)
     if (typeof way === 'string') return { end: 'refused', why: way }
     const cell = cellOf(way, before.elements)
     if (this.tools.off.off(this.order.app, cell)) return { end: 'refused', why: 'no-quiet-way' }
@@ -279,6 +297,39 @@ export class Run {
     return answer.why === 'halted' || answer.why === 'locked'
       ? { end: 'not-done' }
       : refusedBy(answer)
+  }
+
+  /** One called by its words is looked for now, and waited for: what the step before brings up takes its time. */
+  private async spots(
+    number: number,
+  ): Promise<readonly (HandSpot | undefined)[] | StepReport> {
+    const spots = this.order.spots[number]!
+    if (!spots.some(isCalled)) return spots as readonly HandSpot[]
+    const end = this.tools.timers.now() + COMES_WITHIN_MS
+    for (;;) {
+      const now = await this.look()
+      if (this.state.cut !== null) return { end: 'not-done' }
+      if (now === 'gone') return { end: 'refused', why: 'closed' }
+      if (typeof now === 'object') {
+        this.sight = now
+        const does = this.order.steps[number]!.do
+        const found = spots.map(spot => (isCalled(spot) ? meant(now.elements, spot, does) : [spot]))
+        const several = found.find(those => those.length > 1) as readonly SeenElement[] | undefined
+        if (several !== undefined) {
+          this.found.set(number, several)
+          return { end: 'refused', why: 'several' }
+        }
+        if (found.every(those => those.length === 1)) {
+          return found.map(([one], at) => {
+            if (!isCalled(spots[at])) return one as HandSpot | undefined
+            this.found.set(number, [one as SeenElement])
+            return { element: (one as SeenElement).id }
+          })
+        }
+      }
+      if (this.tools.timers.now() >= end) return { end: 'refused', why: 'not-there' }
+      await this.pause(AWAITED_EVERY_MS)
+    }
   }
 
   private async waits({ until, text, seconds }: WaitStep): Promise<StepReport> {

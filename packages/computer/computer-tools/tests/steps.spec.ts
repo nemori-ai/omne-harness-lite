@@ -4,7 +4,7 @@ import { stepsOf } from '../src/steps.ts'
 
 const DOES =
   'do is one of click, fill, press, pick, set, select, menu, scroll, action, window, hover, drag, wait'
-const SPOT = 'needs on: the reference of an element, or [x, y] in the last picture of the window'
+const SPOT = 'needs on: the reference of an element, or the words on it, or [x, y] in the last picture of the window'
 const read = (...steps: unknown[]) => stepsOf(tree(steps))
 
 describe('the steps of an act', () => {
@@ -182,11 +182,11 @@ describe('the steps of an act', () => {
     [{ do: 'click', on: 'w:a', held: [1] }, 'click held is a list of cmd, shift, option, control'],
     [{ do: 'click', on: 'w:a', text: 'x' }, 'click takes on, times, held, seconds, not text'],
     [{ do: 'fill', text: 'x' }, `fill ${SPOT}`],
-    [{ do: 'pick', option: 'x' }, 'pick needs on: the reference of an element'],
+    [{ do: 'pick', option: 'x' }, 'pick needs on: the reference of an element, or the words on it'],
     [{ do: 'pick', on: 'w:a' }, 'pick needs option, as the list shows it'],
-    [{ do: 'set', to: 1 }, 'set needs on: the reference of an element'],
+    [{ do: 'set', to: 1 }, 'set needs on: the reference of an element, or the words on it'],
     [{ do: 'set', on: 'w:a', to: 'half' }, 'set needs to: a number, "on" or "off"'],
-    [{ do: 'select' }, 'select needs on: the reference of an element'],
+    [{ do: 'select' }, 'select needs on: the reference of an element, or the words on it'],
     [{ do: 'menu', path: ['File'] }, expect.stringContaining('such as ["File", "Save"]')],
     [{ do: 'menu', path: [], on: 'w:a' }, expect.stringContaining('such as ["Rename"]')],
     [{ do: 'menu', path: ['Rename'], on: 7 }, expect.stringContaining('menu on is the reference')],
@@ -194,12 +194,12 @@ describe('the steps of an act', () => {
     [{ do: 'scroll', by: 'view' }, 'scroll by is one of down, up, left, right, or view with on'],
     [{ do: 'scroll', pages: 21 }, 'scroll pages is 1 to 20'],
     [{ do: 'scroll', pages: 0.5 }, 'scroll pages is 1 to 20'],
-    [{ do: 'action', name: 'x' }, 'action needs on: the reference of an element'],
+    [{ do: 'action', name: 'x' }, 'action needs on: the reference of an element, or the words on it'],
     [{ do: 'action', on: 'w:a' }, 'action needs name: what the element lists'],
     [{ do: 'window', to: 'large' }, expect.stringContaining('its size as [width, height]')],
     [
       { do: 'hover' },
-      'hover needs on: the reference of an element, or [x, y] in the last picture of the window',
+      'hover needs on: the reference of an element, or the words on it, or [x, y] in the last picture of the window',
     ],
     [{ do: 'wait', until: 'appears' }, expect.stringContaining('needs text')],
     [{ do: 'wait', text: 'x', seconds: 31 }, 'wait seconds is at most 30'],

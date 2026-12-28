@@ -5,6 +5,9 @@ export type StepNeed = Readonly<{
   unseenIsFine: boolean
   /** It does nothing but look, so it may follow whatever nobody saw anything come of. */
   looks?: true
+  /** It only moves the keyboard or puts something away, and what says itself where it goes does not go by that. */
+  moves?: true
+  aims?: true
 }>
 export type Outcome = 'done' | 'sent' | 'refused' | 'unknown'
 /** `not-done`: it never came to it. Why, the end of the batch says. */
@@ -62,7 +65,8 @@ function onward(state: BatchState): Step {
   if (
     last === 'sent' &&
     next.looks !== true &&
-    !(state.steps[step - 1]!.unseenIsFine && next.onUnseen)
+    !(state.steps[step - 1]!.unseenIsFine && next.onUnseen) &&
+    !(state.steps[step - 1]!.moves === true && next.aims === true)
   )
     return end(state, 'unseen')
   return { state: { ...state, asked: true }, effects: [{ do: 'ask', step }] }

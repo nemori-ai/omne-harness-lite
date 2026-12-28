@@ -2,6 +2,7 @@ import type {
   ActReport,
   Change,
   ElementInfo,
+  Found,
   Proof,
   StepRefusal,
   StepReport,
@@ -45,6 +46,10 @@ const REFUSED: Readonly<Record<StepRefusal, string>> = {
   'one-at-a-time':
     'somebody has a menu open or drags something now, the person or another agent, and there is one of each on this machine; or the person is writing with an input method, which a drag would break off, or enters a password. Wait a little, then do this step again',
   'no-such-choice': 'there is no such option, command, text or action, or not in this range',
+  'not-there':
+    'nothing in the window is called so now; look with find, or give words that stand on it',
+  several:
+    'more than one element is called so, and nobody can tell which is meant; give the reference of one of these',
   'not-in-time':
     'what was waited for did not come to be in that time; look, and go on from what is there',
   withheld: 'the system does not let omne act in applications now; tell the person',
@@ -74,6 +79,7 @@ export const quote = (text: string) => {
 const itemLine = ({ role, name, value, ref, states }: ElementInfo) =>
   `- ${role} ${quote(name)}${value === null ? '' : ` value=${quote(value)}`} ref=${ref}${states.length === 0 ? '' : ` ${states.join(' ')}`}`
 
+const MOST_AMONG = 12
 const LEADS_ON: ReadonlySet<StepRefusal> = new Set(['no-quiet-way', 'unfit', 'disabled'])
 /** Models that are told only what does not go give the work back: so the way that is left is told as a step to send. */
 function bySight({ why, seenAt }: Extract<StepReport, { end: 'refused' }>): string {
@@ -110,7 +116,13 @@ function choicesOf(steps: readonly StepReport[]): readonly string[] {
     const rest = more === 0 ? [] : [`${String(more)} more`]
     return [`step ${String(at + 1)} has: ${[...listed, ...rest].join(', ')}`]
   })
-  return lines.length === 0 ? [] : [externalData(lines.join('\n'))]
+  const among = steps.flatMap((step, at) =>
+    step.end === 'refused' && step.among !== undefined
+      ? [`step ${String(at + 1)} may mean:`, ...step.among.slice(0, MOST_AMONG).map(itemLine)]
+      : [],
+  )
+  const all = [...lines, ...among]
+  return all.length === 0 ? [] : [externalData(all.join('\n'))]
 }
 
 function headOf({ window, steps, stopped }: ActReport): string {
@@ -123,14 +135,14 @@ function headOf({ window, steps, stopped }: ActReport): string {
 const bytesOf = (text: string) => Buffer.byteLength(text) + 1
 
 /** What changed, as many lines of it as there is room for, and how many more there are. */
-function changeLines(change: Change, room: number): readonly string[] {
+function changeLines(change: Change, room: number, heading = 'appeared:'): readonly string[] {
   const parts = [
     [
       'new windows, open one with window:',
       change.windows.map(each => `- window=${each.window} ${quote(each.title)}`),
     ],
     ['changed:', change.changed.map(itemLine)],
-    ['appeared:', change.appeared.map(itemLine)],
+    [heading, change.appeared.map(itemLine)],
   ] as const
   const lines: string[] = []
   let [left, unlisted] = [room, change.more]
@@ -157,9 +169,17 @@ function changeLines(change: Change, room: number): readonly string[] {
   ]
 }
 
+/** Only what was asked for, and the windows that came up, for those nobody can have asked for. */
+function shownLines(shown: Found, change: Change | null, room: number): readonly string[] {
+  const windows = change === null ? [] : change.windows
+  const told = { appeared: shown.items, changed: [], windows, gone: 0, more: shown.more }
+  if (shown.items.length === 0) return [...changeLines(told, room), 'nothing has the words of show']
+  return changeLines(told, room, 'shown:')
+}
+
 /** What became of each step and of the window, in no more than `REPORT_BYTES`. `look`: a picture was wanted. */
 export function actText(report: ActReport, look: boolean): string {
-  const { steps, stopped, change, frame } = report
+  const { steps, stopped, change, frame, shown } = report
   const fixed = [
     headOf(report),
     ...steps.map(stepLine),
@@ -169,7 +189,7 @@ export function actText(report: ActReport, look: boolean): string {
     ...(look && frame === null ? ['no picture could be taken'] : []),
   ]
   const spent = fixed.reduce((sum, line) => sum + bytesOf(line), 0) + 512
-  return [...fixed, ...(change === null ? [] : changeLines(change, REPORT_BYTES - spent))].join(
-    '\n',
-  )
+  const room = REPORT_BYTES - spent
+  if (shown !== null) return [...fixed, ...shownLines(shown, change, room)].join('\n')
+  return [...fixed, ...(change === null ? [] : changeLines(change, room))].join('\n')
 }

@@ -3,6 +3,8 @@ import {
   MODIFIERS,
   SCROLLS,
   type ActStep,
+  type Called,
+  type ElementRef,
   type Modifier,
   type Spot,
 } from '@omne-harness/computer-contract'
@@ -74,8 +76,18 @@ function pairOf(value: JsonValue | undefined): readonly [number, number] | undef
   const [x, y] = value.items.map(numberIn)
   return x === undefined || y === undefined || x < 0 || y < 0 ? undefined : [x, y]
 }
+const REFERENCE = /^[a-z][\w-]*:[\w-]+$/u
+/** As the lines about a window write it: a role, and then its name between quotes. */
+const WITH_ROLE = /^(?:- )?([a-z][a-z ]*) "(.+)"$/su
+/** The reference of an element, or else the words on it. */
+function elementIn(fields: Fields, name: string): ElementRef | Called | undefined {
+  const told = textIn(fields, name)?.trim()
+  if (!told || REFERENCE.test(told)) return told || undefined
+  const [, role = null, words = told] = WITH_ROLE.exec(told) ?? []
+  return { called: words, role }
+}
 const spotIn = (fields: Fields, name: string): Spot | undefined =>
-  textIn(fields, name) || pairOf(fields.get(name))
+  elementIn(fields, name) ?? pairOf(fields.get(name))
 /** One of a few words, the first where nothing is said; undefined for anything else. */
 function oneOf<W extends string>(fields: Fields, name: string, words: readonly W[]) {
   return fields.has(name) ? words.find(word => word === textIn(fields, name)) : words[0]
@@ -156,7 +168,7 @@ const TAKES: Readonly<Record<ActStep['do'], readonly string[]>> = {
   wait: ['until', 'text', 'seconds'],
 }
 const HELD = `held is a list of ${MODIFIERS.join(', ')}`
-const NEEDS_ON = 'needs on: the reference of an element'
+const NEEDS_ON = 'needs on: the reference of an element, or the words on it'
 const NEEDS_SPOT = `${NEEDS_ON}, or [x, y] in the last picture of the window`
 const MOST_PAGES = 20
 const MOST_VIA = 200
@@ -202,19 +214,19 @@ const READ: Readonly<Record<ActStep['do'], Read>> = {
     return key ? pressOf(key, held, lasts) : 'press needs key'
   },
   pick(fields) {
-    const [on, option] = [textIn(fields, 'on'), textIn(fields, 'option')]
+    const [on, option] = [elementIn(fields, 'on'), textIn(fields, 'option')]
     if (!on) return `pick ${NEEDS_ON}`
     return option ? { do: 'pick', on, option } : 'pick needs option, as the list shows it'
   },
   set(fields) {
-    const [on, value] = [textIn(fields, 'on'), fields.get('to')]
+    const [on, value] = [elementIn(fields, 'on'), fields.get('to')]
     if (!on) return `set ${NEEDS_ON}`
     const word = value?.kind === 'boolean' ? String(value.value) : (textIn(fields, 'to') ?? '')
     const to = numberIn(value) ?? SWITCHED[word]
     return to === undefined ? 'set needs to: a number, "on" or "off"' : { do: 'set', on, to }
   },
   select(fields) {
-    const on = textIn(fields, 'on')
+    const on = elementIn(fields, 'on')
     if (!on) return `select ${NEEDS_ON}`
     return { do: 'select', on, text: textIn(fields, 'text') || null }
   },
@@ -232,19 +244,24 @@ const READ: Readonly<Record<ActStep['do'], Read>> = {
   },
   scroll(fields) {
     const on = spotIn(fields, 'on') || null
-    const by = oneOf(fields, 'by', typeof on === 'string' ? ['view', ...SCROLLS] : [...SCROLLS])
+    const isPlace = Array.isArray(on)
+    const by = oneOf(
+      fields,
+      'by',
+      on !== null && !isPlace ? ['view', ...SCROLLS] : [...SCROLLS],
+    )
     const held = heldIn(fields)
     if (held === undefined) return `scroll ${HELD}`
     if (fields.has('on') && on === null)
       return `scroll on is the reference of an element, or [x, y]`
-    if (by === undefined || (by === 'view' && typeof on !== 'string'))
+    if (by === undefined || (by === 'view' && (on === null || isPlace)))
       return `scroll by is one of ${SCROLLS.join(', ')}, or view with on`
     const pages = pagesIn(fields)
     if (pages === undefined) return `scroll pages is 1 to ${String(MOST_PAGES)}`
     return { do: 'scroll', on, by, pages, ...(held.length > 0 && { held }) }
   },
   action(fields) {
-    const [on, name] = [textIn(fields, 'on'), textIn(fields, 'name')]
+    const [on, name] = [elementIn(fields, 'on'), textIn(fields, 'name')]
     if (!on) return `action ${NEEDS_ON}`
     return name ? { do: 'action', on, name } : 'action needs name: what the element lists'
   },

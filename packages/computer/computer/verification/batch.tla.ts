@@ -11,8 +11,10 @@ import {
 
 const typing = { onUnseen: true, unseenIsFine: true }
 const pressing = { onUnseen: false, unseenIsFine: false }
+const aiming = { ...pressing, aims: true } as const
+const moving = { ...typing, moves: true } as const
 const looking = { onUnseen: true, unseenIsFine: true, looks: true } as const
-let state: BatchState = batchOf([typing, typing, pressing, looking])
+let state: BatchState = batchOf([typing, aiming, moving, aiming, pressing, looking])
 /** What the helper was asked, step by step, and what it had said of it by then. */
 let asked: number[] = []
 let said: Outcome[] = []
@@ -31,12 +33,13 @@ function apply(event: BatchEvent) {
     if (effect.do === 'end') ended = [...ended, { ends: effect.ends, why: effect.why }]
     if (effect.do !== 'ask') continue
     if (cutAt !== null || ended.length > 0 || effect.step !== asked.length) bad = true
-    if (effect.step > 0 && said[effect.step - 1] === 'sent' && effect.step === 2) bad = true
+    // Nobody saw that it was typed, or that the last was pressed; that the keyboard moved is no matter to what is aimed.
+    if (said[effect.step - 1] === 'sent' && (effect.step === 1 || effect.step === 4)) bad = true
     asked = [...asked, effect.step]
   }
 }
 const take = () => {
-  if (steps >= 8) return false
+  if (steps >= 10) return false
   steps += 1
   return true
 }
@@ -44,7 +47,7 @@ const take = () => {
 export const doBegin = () => {
   if (take()) apply({ kind: 'begin' })
 }
-export const doAnswered = (step: 0 | 1 | 2 | 3, outcome: Outcome) => {
+export const doAnswered = (step: 0 | 1 | 2 | 3 | 4 | 5, outcome: Outcome) => {
   if (!asked.includes(step) || !take()) return
   if (step === said.length) said = [...said, outcome]
   apply({ kind: 'answered', step, outcome })

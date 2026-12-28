@@ -67,7 +67,7 @@ describe('what the agent reads of an act', () => {
   it('says of steps that are none what is wrong with them, and does nothing', async () => {
     const { of, act } = await opened()
     expect((await act([{ do: 'click' }])).text).toBe(
-      'Computer act did not run: one thing to correct. steps: step 1: click needs on: the reference of an element, or [x, y] in the last picture of the window.',
+      'Computer act did not run: one thing to correct. steps: step 1: click needs on: the reference of an element, or the words on it, or [x, y] in the last picture of the window.',
     )
     expect(of.hands.did).toEqual([])
   })
@@ -156,6 +156,7 @@ describe('the report', () => {
     stopped: null,
     change: nothing,
     frame: null,
+    shown: null,
     ...more,
   })
 

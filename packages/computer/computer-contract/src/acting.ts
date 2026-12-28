@@ -1,10 +1,13 @@
-import type { ElementInfo, ElementRef, WindowFrame, WindowInfo, WindowRef } from './windows.ts'
+import type { ElementInfo, ElementRef, Found, WindowFrame, WindowInfo, WindowRef } from './windows.ts'
 
 export const MODIFIERS = ['cmd', 'shift', 'option', 'control'] as const
 export type Modifier = (typeof MODIFIERS)[number]
 
 /** An element, or a place in the last picture of the window: pixels from its top left corner. */
-export type Spot = ElementRef | readonly [x: number, y: number]
+/** An element by its words, looked for when its step comes: also one that only the step before brings up. */
+export type Called = Readonly<{ called: string; role: string | null }>
+type Element = ElementRef | Called
+export type Spot = Element | readonly [x: number, y: number]
 export const SCROLLS = ['down', 'up', 'left', 'right'] as const
 
 export const AWAITED = ['appears', 'gone', 'still'] as const
@@ -26,9 +29,9 @@ export type ActStep =
       finish: 'leave' | 'enter' | 'stay'
     }>
   | Readonly<{ do: 'press'; key: string; held: readonly Modifier[]; seconds?: number }>
-  | Readonly<{ do: 'pick'; on: ElementRef; option: string }>
-  | Readonly<{ do: 'set'; on: ElementRef; to: number | 'on' | 'off' }>
-  | Readonly<{ do: 'select'; on: ElementRef; text: string | null }>
+  | Readonly<{ do: 'pick'; on: Element; option: string }>
+  | Readonly<{ do: 'set'; on: Element; to: number | 'on' | 'off' }>
+  | Readonly<{ do: 'select'; on: Element; text: string | null }>
   | Readonly<{ do: 'menu'; path: readonly string[]; on: Spot | null }>
   /** `view`: as far as it takes to show `on`; null is the largest part of the window that scrolls. */
   | Readonly<{
@@ -38,7 +41,7 @@ export type ActStep =
       pages: number
       held?: readonly Modifier[]
     }>
-  | Readonly<{ do: 'action'; on: ElementRef; name: string }>
+  | Readonly<{ do: 'action'; on: Element; name: string }>
   | Readonly<{ do: 'window'; to: 'minimized' | readonly [width: number, height: number] }>
   | Readonly<{ do: 'hover'; on: Spot }>
   | Readonly<{
@@ -71,6 +74,8 @@ export const STEP_REFUSALS = [
   'opens-menu',
   'one-at-a-time',
   'no-such-choice',
+  'not-there',
+  'several',
   'not-in-time',
 ] as const
 export type StepRefusal = (typeof STEP_REFUSALS)[number]
@@ -80,13 +85,15 @@ export type Proof = 'typed' | 'itself' | 'window' | 'elsewhere' | 'already' | 'a
 
 export type StepReport =
   | Readonly<{ end: 'done'; proof: Proof }>
-  /** `has`: some of what there is instead; `more`: how many besides; `seenAt`: where it is in the picture that comes with this. */
+  /** `has`: some of what there is instead; `more`: how many besides; `seenAt`: where it is in the picture that comes with this;
+   * `among`: those that are called so. */
   | Readonly<{
       end: 'refused'
       why: StepRefusal
       has?: readonly string[]
       more?: number
       seenAt?: readonly [x: number, y: number]
+      among?: readonly ElementInfo[]
     }>
   | Readonly<{ end: 'sent' | 'unknown' | 'not-done' }>
 
@@ -117,5 +124,7 @@ export type ActReport = Readonly<{
   steps: readonly StepReport[]
   stopped: Stopped | null
   change: Change | null
+  /** The elements with the words that were asked for, instead of all that changed. */
+  shown: Found | null
   frame: WindowFrame | null
 }>

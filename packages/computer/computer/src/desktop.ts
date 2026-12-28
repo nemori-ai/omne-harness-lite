@@ -2,6 +2,7 @@ import {
   spotsOf,
   type ActReport,
   type ActStep,
+  type Called,
   type Allowed,
   type Answer,
   type DesktopStanding,
@@ -35,6 +36,7 @@ import type { DesktopAccount } from './account.ts'
 import type { Call, Somewhere } from './acting.ts'
 import type { Heard } from './sides.ts'
 import { barredIn, cameOf, partOf, withPlace } from './by-sight.ts'
+import { isCalled } from './calling.ts'
 import { asksPerson, isBarredAfter } from './sight-first.ts'
 import { Rested, type Difference, type Sight } from './changes.ts'
 import type { DesktopEyes, Look, Picture, PictureKept, SeenWindow } from './eyes.ts'
@@ -46,7 +48,7 @@ import { PersonSide } from './person.ts'
 import { keepOutView, letInBy, listFor } from './list.ts'
 import { Launching, type Taken } from './launching.ts'
 import { judgeApp, type Exclusion } from './rules.ts'
-import { DEFAULT_ACTING_POLICY, type ActingPolicy } from './run.ts'
+import { DEFAULT_ACTING_POLICY, type Acted, type ActingPolicy } from './run.ts'
 import { systemTimers, type Timers } from './timers.ts'
 import {
   identityOf,
@@ -138,6 +140,8 @@ type ActInput = Readonly<{
   window: WindowRef
   steps: readonly ActStep[]
   look: boolean
+  /** Words, with bars between them: what is told afterwards, instead of all that changed. */
+  show?: string | null
 }>
 type OpenInput = Readonly<{ allowed: Allowed; window: WindowRef | null; file?: string }>
 type Asked = Readonly<{ run?: string; key?: string; ref?: WindowRef | undefined }>
@@ -334,15 +338,23 @@ export class Desktop {
   ): Promise<Answer<Found>> {
     const looked = await this.looked(tenant, scope, input, null)
     if ('kind' in looked) return looked
-    const wanted = plain(input.query)
-    const all = looked.items.filter(
-      ({ role, name, value }) =>
-        (input.role === null || role === input.role) &&
-        plain(`${name}\n${value ?? ''}`).includes(wanted),
+    return given(this.matching(input.window, looked, input.query, input.role))
+  }
+  private matching(
+    window: WindowRef,
+    { items, seen }: Readonly<{ items: readonly ElementInfo[]; seen: Seen }>,
+    query: string,
+    role: string | null,
+  ): Found {
+    const parts = query.split('|').filter(part => part.trim() !== '')
+    const wanted = (parts.length === 0 ? [query] : parts).map(plain)
+    const all = items.filter(
+      one =>
+        (role === null || one.role === role) &&
+        wanted.some(words => plain(`${one.name}\n${one.value ?? ''}`).includes(words)),
     )
-    const items = all.slice(0, this.policy.matches)
-    const reading = readingOf(looked.seen)
-    return given({ window: input.window, items, more: all.length - items.length, reading })
+    const told = all.slice(0, this.policy.matches)
+    return { window, items: told, more: all.length - told.length, reading: readingOf(seen) }
   }
 
   async read(
@@ -429,7 +441,7 @@ export class Desktop {
     if (acted.kind === 'not-acted')
       return this.stopped(undefined, held) ?? refused(NOT_ACTED[acted.why])
     const by = this.keeper.keptBy({ run: held.run, window: held.key })
-    const { steps, frame } = await this.seenAfter(held, input, acted.steps, by !== undefined)
+    const { steps, frame } = await this.seenAfter(held, input, acted, by !== undefined)
     const kept = by === undefined ? null : by === 'with-person' ? 'taken' : 'locked'
     return given({
       window: held.ref,
@@ -437,15 +449,30 @@ export class Desktop {
       stopped: kept ?? acted.stopped,
       change: kept !== null || acted.seen === null ? null : this.change(scope, held, acted.seen),
       frame,
+      shown: kept === null && input.show ? await this.shownAfter(held, input.show) : null,
     })
+  }
+  private async shownAfter(held: Held, words: string): Promise<Found | null> {
+    const seen = await this.eyes.look(held.id, null)
+    if (seen.kind !== 'seen') return null
+    return this.matching(held.ref, { items: this.items(held, seen), seen }, words, null)
   }
 
   private async seenAfter(
     held: Held,
-    { steps, look }: ActInput,
-    reports: readonly StepReport[],
+    { steps: asked, look }: ActInput,
+    { steps: told, found }: Acted,
     isKept: boolean,
   ): Promise<Pick<ActReport, 'steps' | 'frame'>> {
+    // From here on an element that was called by its words is known by its reference.
+    const those = (at: number) => named(held, found.get(at) ?? [])
+    const steps = asked.map((step, at) => {
+      const isOne = 'on' in step && isCalled(step.on ?? undefined) && those(at).length === 1
+      return isOne ? ({ ...step, on: those(at)[0]!.ref } as ActStep) : step
+    })
+    const reports = told.map((one, at) =>
+      one.end === 'refused' && one.why === 'several' ? { ...one, among: those(at) } : one,
+    )
     const barred = barredIn(steps, reports)
     held.isBarred = isBarredAfter(held.isBarred, cameOf(steps, reports))
     const box = isKept ? undefined : await this.boxOf(held, barred?.on ?? null)
@@ -829,7 +856,8 @@ export class Desktop {
     return ref.startsWith(prefix) ? ref.slice(prefix.length) : undefined
   }
 
-  private spotOf(held: Held, spot: Spot): HandSpot | undefined {
+  private spotOf(held: Held, spot: Spot): HandSpot | Called | undefined {
+    if (isCalled(spot)) return spot
     if (typeof spot === 'string') {
       const element = this.elementOf(held, spot)
       return typeof element === 'string' ? { element } : undefined

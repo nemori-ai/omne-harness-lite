@@ -234,7 +234,14 @@ async function acted(args: Arguments, desktop: Desktop, context: Context): Promi
   const steps = stepsOf(written)
   if (typeof steps === 'string') return nothing(notSteps(steps))
   const look = args.flag('look')
-  const input = { allowed: allowedOf(args, context), window: args.text('window'), steps, look }
+  const show = args.text('show') || null
+  const input = {
+    allowed: allowedOf(args, context),
+    window: args.text('window'),
+    steps,
+    look,
+    show,
+  }
   if (context.signal.aborted) return nothing(failureOf({ why: 'cut-off' }, askedOf(args)))
   const answer = await stoppable(desktop, context.signal, () =>
     unlessLeft(desktop, context, () => desktop.act(input)),
