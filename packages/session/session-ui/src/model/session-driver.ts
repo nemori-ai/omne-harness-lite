@@ -39,6 +39,7 @@ import {
   type Urgency,
   type Words,
 } from './session-machine.ts'
+import { readToward, type Toward } from './older-pages.ts'
 
 export type SessionDriverDeps = Readonly<{
   client: ClientOf<SessionProtocol>
@@ -291,13 +292,15 @@ const CALLS: Calls = {
       token,
       answer,
     })),
-  'read-older': ({ session, token, request }, peer) =>
-    notSent(() => readHistory(peer, session, request)).then(answer => ({
-      kind: 'older-read',
-      session,
-      token,
-      answer,
-    })),
+  'read-older': ({ session, token, request, toward = null }, peer) =>
+    notSent(() => readToward(request, toward, further => readHistory(peer, session, further))).then(
+      answer => ({
+        kind: 'older-read',
+        session,
+        token,
+        answer,
+      }),
+    ),
   'read-waiting': ({ session, token }, { client, tenant }) =>
     notSent(() => client['read-waiting']({ tenant, session })).then(answer => ({
       kind: 'waiting-read',
@@ -409,8 +412,8 @@ export class SessionDriver {
     this.dispatch({ kind: 'open-session', session })
   }
 
-  loadOlder(session: string): void {
-    this.dispatch({ kind: 'older-wanted', session })
+  loadOlder(session: string, toward: Toward = null): void {
+    this.dispatch({ kind: 'older-wanted', session, toward })
   }
 
   createSession({ place, ...choice }: NewSession = {}): void {

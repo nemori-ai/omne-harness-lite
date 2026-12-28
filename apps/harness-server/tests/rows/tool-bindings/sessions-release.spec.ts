@@ -68,7 +68,7 @@ describe('the Sessions tool on the release tree', () => {
         if (!asked.mentions('look back')) return []
         const results = asked.by('tool')
         if (results.length < 2) {
-          const text = 'what was the threshold of the compaction, and of flux99?'
+          const text = 'threshold of the compaction, flux99?'
           const id = `c_near_${String(results.length)}`
           return [{ id, tool: 'Sessions', arguments: call('search', { text }) }]
         }

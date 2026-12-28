@@ -72,7 +72,7 @@ import { EarlierSessionContext, usePlace } from './use-place.ts'
 import { isListedFrozen, wasFrozen } from '../model/frozen.ts'
 import { shownBy } from '../model/session-list.ts'
 import { useRenaming, useTitle } from './session-title.tsx'
-import type { Older } from '../model/older-pages.ts'
+import type { Older, Toward } from '../model/older-pages.ts'
 import { underWay, type Open, type PendingInput, type State } from '../model/session-machine.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import type { Cause, Waiting } from '../model/waiting.ts'
@@ -104,7 +104,7 @@ import { OpenHistoryContext, useOpenHistory } from './open-history.ts'
 import { useSession } from './use-session.ts'
 import { WaitingNotice, waitingAnchor } from './waiting-notice.tsx'
 import { PointAtSaid } from './said-passage.tsx'
-import { useShownEntry, useShownSide } from './shown-entry.ts'
+import { useSeeking, useShownEntry, useShownSide } from './shown-entry.ts'
 import { sessionBackdrop, sessionHeader, sessionHeaderTitle, sessionTranscript } from '../parts.ts'
 
 type WaitingCalls = Readonly<{
@@ -830,12 +830,9 @@ function Conversation({
   const shownInputs = runActive ? inputs.filter(input => !waitsInLine(input)) : inputs
   const follow = useFollowBottom(sentLast(inputs), committed, live, shownInputs, waiting, holding)
   const { scroller, onScroll: followScroll, onClickCapture } = follow
-  const further = older !== undefined && !older.exhausted
-  const loadOlder = useMemo(
-    () => (further && older.reading === null && loaded ? () => driver.loadOlder(epoch) : null),
-    [further, older, loaded, driver, epoch],
-  )
-  const checkAbove = useOlderAbove(scroller, committed[0]?.key ?? null, loadOlder)
+  const { further, loadOlder, loadPage } = useFurtherBack(older, loaded ? epoch : null, driver)
+  const checkAbove = useOlderAbove(scroller, committed[0]?.key ?? null, loadPage)
+  const seeking = useSeeking(epoch) && loaded
   const onScroll = useCallback(() => {
     followScroll()
     checkAbove()
@@ -924,9 +921,23 @@ function Conversation({
     <>
       {transcript}
       <PointAtSaid within={scroller} />
+      {seeking ? (
+        <LoadingState className="omne-session-connection" label="正在翻到那一条……" />
+      ) : null}
       <WayToEnd away={follow.away} toEnd={follow.toEnd} />
     </>
   )
+}
+
+function useFurtherBack(older: Older | undefined, session: string | null, driver: SessionDriver) {
+  const further = older !== undefined && !older.exhausted
+  const ready = further && older.reading === null && session !== null
+  const loadOlder = useMemo(
+    () => (ready ? (toward: Toward) => driver.loadOlder(session, toward) : null),
+    [ready, driver, session],
+  )
+  const loadPage = useMemo(() => (loadOlder === null ? null : () => loadOlder(null)), [loadOlder])
+  return { further, loadOlder, loadPage }
 }
 
 const rowOfMessage = (items: readonly Item[], message: string): string | null =>

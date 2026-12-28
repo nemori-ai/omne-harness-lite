@@ -13,6 +13,7 @@ import {
   type RowTarget,
   type SaidTarget,
 } from '../model/entry-focus.ts'
+import type { Toward } from '../model/older-pages.ts'
 
 /** Where a jump to a message is asked for; absent: this tree has nobody who asks. */
 export const EntryFocusContext = createContext<EntryFocus | null>(null)
@@ -46,6 +47,30 @@ function saidIn(row: Element, { block, line }: SaidTarget): Element {
   return over !== undefined && line <= Number(over.dataset['line']) + lines ? over : row
 }
 
+const PASSAGES = 'p, li, td, th, pre, blockquote, h1, h2, h3, h4, h5, h6'
+
+function passageWithMost(row: Element, words: readonly string[]): Element | null {
+  let [best, most] = [null as Element | null, 0]
+  for (const passage of row.querySelectorAll(PASSAGES)) {
+    const text = passage.textContent.toLowerCase()
+    const held = words.filter(word => text.includes(word.toLowerCase())).length
+    if (held > most) [best, most] = [passage, held]
+  }
+  return best
+}
+
+function placeIn(row: Element, target: RowTarget): Element {
+  if ('message' in target) return saidIn(row, target)
+  if (!('entry' in target) || target.words === undefined) return row
+  return passageWithMost(row, target.words) ?? row
+}
+
+export function useSeeking(session: string): boolean {
+  const focus = useContext(EntryFocusContext)
+  const target = useSyncExternalStore(focus?.subscribe ?? NEVER, focus?.read ?? NOTHING)
+  return target !== null && target.session === session && !('side' in target)
+}
+
 /** Turns the side area to the tab that was asked for, once the session it is of is the open one. */
 export function useShownSide(
   session: string | null,
@@ -64,7 +89,7 @@ export function useShownSide(
 
 export type FurtherBack = Readonly<{
   further: boolean
-  load: (() => void) | null
+  load: ((toward: Toward) => void) | null
   leaveEnd?: () => void
 }>
 const NOWHERE = () => null
@@ -89,7 +114,7 @@ export function useShownEntry(
     if ('side' in target) return
     const row = rowOf(target, rows, startOf, rowSaying)
     if (row === null && further) {
-      load?.()
+      load?.('entry' in target ? { entry: target.entry } : 'somewhere')
       return
     }
     focus.take(row !== null)
@@ -97,8 +122,7 @@ export function useShownEntry(
     if (row === null) return
     leaveEnd?.()
     const node = scroller.current?.querySelector(`[data-entry="${row}"]`)
-    const place = node != null && 'message' in target ? saidIn(node, target) : node
-    place?.scrollIntoView({ block: blockOf(target) })
+    if (node != null) placeIn(node, target).scrollIntoView({ block: blockOf(target) })
   }, [focus, target, session, loaded, rows, scroller, startOf, rowSaying, further, load, leaveEnd])
   return found
 }

@@ -508,8 +508,8 @@ function searchPage(
         workspaces={workspaces}
         shown={shown}
         scope={scope}
-        onShow={(session, entry) => {
-          if (entry !== null) focus.set({ session, entry })
+        onShow={(session, entry, words = []) => {
+          if (entry !== null) focus.set({ session, entry, words })
           shell.navigate(CONVERSATION_PAGE)
         }}
       />

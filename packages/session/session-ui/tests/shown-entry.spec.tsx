@@ -1,9 +1,14 @@
 // @vitest-environment happy-dom
-import { cleanup, render } from '@testing-library/react'
+import { act, cleanup, render } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { EntryFocus } from '../src/model/entry-focus.ts'
-import { EntryFocusContext, useShownEntry, type FurtherBack } from '../src/view/shown-entry.ts'
+import {
+  EntryFocusContext,
+  useSeeking,
+  useShownEntry,
+  type FurtherBack,
+} from '../src/view/shown-entry.ts'
 
 afterEach(() => cleanup())
 
@@ -29,7 +34,7 @@ it('reads further back toward a message not read yet, and keeps the ask until it
   focus.set({ session: S, entry: '50' })
   const load = vi.fn()
   const view = shown(focus, ['100', '120'], { further: true, load })
-  expect(load).toHaveBeenCalledTimes(1)
+  expect(load.mock.calls).toEqual([[{ entry: '50' }]])
   expect(focus.read()).toEqual({ session: S, entry: '50' })
   view.rerender(
     <EntryFocusContext.Provider value={focus}>
@@ -38,6 +43,32 @@ it('reads further back toward a message not read yet, and keeps the ask until it
   )
   expect(focus.read()).toBeNull()
   expect(view.container.querySelector('[data-found="40"]')).not.toBeNull()
+})
+
+it('reads toward a run whose place is not known without a place to stop at', () => {
+  const focus = new EntryFocus()
+  focus.set({ session: S, run: 'run_1' })
+  const load = vi.fn()
+  shown(focus, ['100'], { further: true, load })
+  expect(load.mock.calls).toEqual([['somewhere']])
+})
+
+it('says that it is still looking, for the session that is asked for only', () => {
+  const focus = new EntryFocus()
+  const Told = () => <p>{useSeeking(S) ? 'seeking' : 'still'}</p>
+  const view = render(
+    <EntryFocusContext.Provider value={focus}>
+      <Told />
+    </EntryFocusContext.Provider>,
+  )
+  const told = () => view.container.textContent
+  expect(told()).toBe('still')
+  act(() => focus.set({ session: S, entry: '1' }))
+  expect(told()).toBe('seeking')
+  act(() => focus.set({ session: 'ses_2', entry: '1' }))
+  expect(told()).toBe('still')
+  act(() => focus.set({ session: S, side: 'files' }))
+  expect(told()).toBe('still')
 })
 
 it('gives the ask up once the start of the history is reached without its row', () => {
@@ -54,6 +85,40 @@ it('waits without asking again while a read further back is under way', () => {
   focus.set({ session: S, entry: '50' })
   shown(focus, ['100', '120'], { further: true, load: null })
   expect(focus.read()).toEqual({ session: S, entry: '50' })
+})
+
+it('stops at the passage with the most of the words a message was found by, and at the message when none has them', () => {
+  const Long = () => {
+    const scroller = useRef<HTMLDivElement | null>(null)
+    useShownEntry(S, scroller, ['100'], true, noRun)
+    return (
+      <div ref={scroller}>
+        <article data-entry="100">
+          <p>the threshold</p>
+          <ul>
+            <li id="both">
+              The <b>Thres</b>hold is forty
+            </li>
+          </ul>
+          <p>the threshold is forty, once more</p>
+        </article>
+      </div>
+    )
+  }
+  const shown: (string | null)[] = []
+  vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+    shown.push(this.id === '' ? this.tagName : this.id)
+  })
+  const focus = new EntryFocus()
+  render(
+    <EntryFocusContext.Provider value={focus}>
+      <Long />
+    </EntryFocusContext.Provider>,
+  )
+  for (const words of [['threshold', 'forty'], ['nowhere'], [], undefined])
+    act(() => focus.set({ session: S, entry: '100', ...(words === undefined ? {} : { words }) }))
+  expect(shown).toEqual(['both', 'ARTICLE', 'ARTICLE', 'ARTICLE'])
+  vi.restoreAllMocks()
 })
 
 it('goes there though the end is being kept in view: that is left before it is shown', () => {

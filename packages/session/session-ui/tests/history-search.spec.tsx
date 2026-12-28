@@ -435,16 +435,19 @@ describe('the search page', () => {
       '触发线',
       '四成',
     ])
-    expect(screen.getByText('没有一条提到「cu13」「阈值」。')).toBeTruthy()
+    const absent = screen.getByText('没有一条提到「cu13」「阈值」。')
+    expect(absent.compareDocumentPosition(snippet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByText(/只列最相关的/u)).toBeNull()
     await ask('受理')
     expect(screen.getByText('只列最相关的 50 条。要逐条看全，换成「最新」。')).toBeTruthy()
     await ask('没影的事')
     expect(screen.getByText('没有匹配「没影的事」的记录。')).toBeTruthy()
     expect(screen.queryByText(/没有一条提到/u)).toBeNull()
+    expect(screen.queryByText(/换成「最相关」/u)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '最新' }))
     await settle()
     expect(search.mock.calls[3]![0]).not.toHaveProperty('closest')
+    expect(screen.getByText('换成「最相关」，不必每个词都对上。')).toBeTruthy()
   })
 
   it('looks for words once the typing rests, without Enter; not while an input method still holds them, and not a pattern (C7)', async () => {
@@ -778,7 +781,7 @@ describe('the row a hit is shown at', () => {
   it('opening a hit opens its session, turns to the conversation and marks the message', async () => {
     const scrolled: string[] = []
     Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
-      scrolled.push(this.getAttribute('data-entry') ?? '')
+      scrolled.push(this.closest('[data-entry]')?.getAttribute('data-entry') ?? '')
     }
     const fake = createFakeClient()
     const { shell } = await mountModule(fake.client, TENANT)

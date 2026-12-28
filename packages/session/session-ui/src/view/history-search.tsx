@@ -33,7 +33,7 @@ import {
   type SearchHit,
   type SearchView,
 } from '../model/history-search.ts'
-import { readableSnippet } from '../model/search-snippet.ts'
+import { shownSnippet } from '../model/search-snippet.ts'
 import { sessionName } from '../model/session-list.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import type { Titled, TitledView, TitleSearchStore } from '../model/title-search.ts'
@@ -77,6 +77,7 @@ const FIELD: Readonly<Record<SearchAsk['mode'], string>> = {
   regex: '一条正则',
 }
 const CLEAR = '清除搜索'
+const TRY_CLOSEST = '换成「最相关」，不必每个词都对上。'
 const CLOSEST_END = `只列最相关的 ${String(CLOSEST)} 条。要逐条看全，换成「最新」。`
 const FIRST = 3
 
@@ -86,7 +87,7 @@ const whoOf = ({ kind, part }: SearchHit): string => {
 }
 
 function HitRow({ hit, now, onOpen }: { hit: SearchHit; now: number; onOpen: () => void }) {
-  const { before, match, after, rest = [] } = readableSnippet(hit.snippet)
+  const { before, match, after, rest = [] } = shownSnippet(hit.snippet)
   return (
     <li>
       <ListReadingRow
@@ -208,12 +209,10 @@ function ListedEnd({
   more: () => void
   clear: () => void
 }) {
-  const { ask, hits, incomplete, next, nowhere } = listed
-  const absent = nowhere.length === 0 || hits.length === 0 ? null : nowhereText(nowhere)
+  const { ask, hits, incomplete, next } = listed
   if (incomplete === null)
     return (
       <>
-        {absent === null ? null : <p className="omne-search-note">{absent}</p>}
         {ask.mode !== 'closest' || hits.length < CLOSEST ? null : (
           <p className="omne-search-note">{CLOSEST_END}</p>
         )}
@@ -227,6 +226,9 @@ function ListedEnd({
               </IconButton>
             }
           />
+        )}
+        {ask.mode !== 'words' || hits.length > 0 ? null : (
+          <p className="omne-search-note">{TRY_CLOSEST}</p>
         )}
         <ReadOnEnd page={next === null ? null : listed} read={more} />
       </>
@@ -313,6 +315,9 @@ export function HistorySearchPage({
           {view.kind === 'refused' ? <InlineNotice tone="neutral">{view.text}</InlineNotice> : null}
         </form>
         {view.kind === 'searching' ? <LoadingState label="正在搜……" /> : null}
+        {listed === null || listed.nowhere.length === 0 || hits.length === 0 ? null : (
+          <p className="omne-search-note">{nowhereText(listed.nowhere)}</p>
+        )}
         <GlideMenu>
           <TitledSessions view={titled} now={now} onOpen={onOpenSession} />
           {groupsOf(hits).map(group => (
@@ -344,8 +349,8 @@ type HostProps = Readonly<{
   workspaces: SessionWorkspaces
   shown: Shown
   scope: string | undefined
-  /** Called after the session of a hit was opened, with the entry to show in it; null: where it stands. */
-  onShow: (session: string, entry: string | null) => void
+  /** Called after the session of a hit was opened, with the entry to show in it and the words it was found by; null: where it stands. */
+  onShow: (session: string, entry: string | null, words?: readonly string[]) => void
 }>
 
 function Hosted({
@@ -370,7 +375,8 @@ function Hosted({
       shown={onScreen}
       onOpen={hit => {
         driver.openSession(hit.session)
-        onShow(hit.session, hit.position)
+        const { match, rest = [] } = hit.snippet
+        onShow(hit.session, hit.position, [match, ...rest.map(piece => piece.match)])
       }}
       onOpenSession={session => {
         driver.openSession(session)

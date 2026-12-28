@@ -1,7 +1,9 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { writeJsonText } from '@omne-harness/json-text'
 import type { ObserveSessionFrame } from '@omne-harness/session-protocol'
+import { readToward, type Toward } from '../src/model/older-pages.ts'
 import { SessionDriver } from '../src/model/session-driver.ts'
+import type { HistoryAnswer, HistoryRequest } from '../src/model/session-machine.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { page, snapshotTree, stateFrame, userEntry } from './fixtures/frames.ts'
 
@@ -169,4 +171,80 @@ it('joins a snapshot sent in parts of its text and applies it once, as the same 
   ])
   expect(parted).toEqual(whole)
   expect(whole).not.toEqual(await fed([]))
+})
+
+describe('reading further back toward an entry', () => {
+  const pageAt = (ids: readonly string[], next: string | null): HistoryAnswer => ({
+    outcome: 'succeeded',
+    body: page(
+      ids.map(id => userEntry(id, id, `said ${id}`)),
+      '99',
+      next ?? undefined,
+    ),
+  })
+  /** Pages of two entries from 98 down; `failing` is the page that cannot be read. */
+  const history = (failing = -1) =>
+    vi.fn(async (request: HistoryRequest): Promise<HistoryAnswer> => {
+      const at = Number(request.cursor)
+      if (at === failing) return { outcome: 'basis-unavailable' }
+      const top = 98 - at * 2
+      return pageAt([String(top), String(top - 1)], top <= 2 ? null : String(at + 1))
+    })
+  const from = { cursor: '0' }
+  const read = async (toward: Toward, reading = history()) => {
+    const answer = await readToward(from, toward, reading)
+    if (answer.outcome !== 'succeeded') return answer.outcome
+    const { entries, next } = answer.body
+    return {
+      pages: reading.mock.calls.length,
+      last: entries.at(-1)?.entryId,
+      all: entries.length,
+      next,
+    }
+  }
+
+  it('gives every page up to the one that holds it as one, and where to go on', async () => {
+    expect(await read({ entry: '61' })).toEqual({ pages: 19, last: '61', all: 38, next: '19' })
+    expect(await read({ entry: '62' })).toMatchObject({ pages: 19 })
+    expect(await read({ entry: '98' })).toMatchObject({ pages: 1 })
+    expect(await read({ entry: '0' })).toEqual({ pages: 49, last: '1', all: 98, next: null })
+  })
+
+  it('reads one page for a reader who scrolls, and twenty at once for what may be anywhere', async () => {
+    expect(await read(null)).toMatchObject({ pages: 1, all: 2 })
+    expect(await read('somewhere')).toMatchObject({ pages: 20, all: 40, next: '20' })
+    expect(await read({ entry: 'not a position' })).toMatchObject({ pages: 1 })
+  })
+
+  it('keeps what it read before a page failed, and fails when it read nothing', async () => {
+    expect(await read({ entry: '1' }, history(3))).toMatchObject({ all: 6, next: '3' })
+    expect(await read({ entry: '1' }, history(0))).toBe('basis-unavailable')
+  })
+
+  it('is one change of the conversation, however many pages it took', async () => {
+    const fake = createFakeClient()
+    const driver = new SessionDriver({ client: fake.client, tenant: TENANT, newId: () => 'id' })
+    driver.openSession(S)
+    ;(await fake.next('read-history')).answer(pageAt(['98'], 'c-1'))
+    await settle()
+    ;(await fake.next('read-history')).answer(pageAt(['97'], 'c-2'))
+    await settle()
+    const lengths = new Set<number>()
+    driver.subscribe(() => {
+      const { session } = driver.getState()
+      if (session.kind === 'open') lengths.add(session.content.entries.length)
+    })
+    driver.loadOlder(S, { entry: '94' })
+    for (const [id, next] of [
+      ['96', 'c-3'],
+      ['95', 'c-4'],
+      ['94', 'c-5'],
+    ] as const) {
+      ;(await fake.next('read-history')).answer(pageAt([id], next))
+      await settle()
+    }
+    expect([...lengths]).toEqual([2, 5])
+    driver.loadOlder(S)
+    expect((await fake.next('read-history')).body).toMatchObject({ cursor: 'c-5' })
+  })
 })

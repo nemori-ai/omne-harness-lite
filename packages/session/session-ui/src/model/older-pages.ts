@@ -1,4 +1,37 @@
-import type { HistoryRequest, Notice } from './session-machine.ts'
+import { decimal } from './entry-focus.ts'
+import type { HistoryAnswer, HistoryRequest, Notice } from './session-machine.ts'
+
+export type Toward = Readonly<{ entry: string }> | 'somewhere' | null
+
+const PAGES_AT_ONCE = 20
+
+type Read = Extract<HistoryAnswer, { outcome: 'succeeded' }>['body']
+
+function isThere(toward: Toward, page: Read, pages: number): boolean {
+  if (toward === null || page.next === null) return true
+  if (toward === 'somewhere') return pages >= PAGES_AT_ONCE
+  if (!decimal(toward.entry)) return true
+  return page.entries.some(({ entryId }) => BigInt(entryId) <= BigInt(toward.entry))
+}
+
+/** Reads on and gives the pages as one: the conversation is drawn once for them all. */
+export async function readToward(
+  request: HistoryRequest,
+  toward: Toward,
+  read: (request: HistoryRequest) => Promise<HistoryAnswer>,
+): Promise<HistoryAnswer> {
+  const entries: Read['entries'][number][] = []
+  let all: Extract<HistoryAnswer, { outcome: 'succeeded' }> | null = null
+  let asked = request
+  for (let pages = 1; ; pages += 1) {
+    const answer = await read(asked)
+    if (answer.outcome !== 'succeeded') return all ?? answer
+    entries.push(...answer.body.entries)
+    all = { ...answer, body: { ...answer.body, entries } }
+    if (answer.body.next === null || isThere(toward, answer.body, pages)) return all
+    asked = { cursor: answer.body.next }
+  }
+}
 
 /** How far back the history on the page reaches, and the read that goes further back. */
 export type Older = Readonly<{
