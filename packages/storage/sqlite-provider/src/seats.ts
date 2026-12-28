@@ -17,10 +17,9 @@ export type SeatHooks = Readonly<{
   takeBack: (domain: string) => Promise<void>
 }>
 
-/** How often in a row a domain comes back within the least stay of being taken back (`back`) before its seat keeps the least stay: a sweep over every domain twice, as a restart does, keeps none. */
-const COMES_BACK = 2
+const RETURNS_BEFORE_KEPT = 2
 
-type Seat = Readonly<{ at: number; back: number }>
+type Seat = Readonly<{ at: number; returns: number }>
 
 type Waiter = Readonly<{
   domain: string
@@ -60,7 +59,7 @@ export class SeatTable {
     if (seat === undefined) return
     this.seats.delete(domain)
     this.taken.delete(domain)
-    this.taken.set(domain, { at: now, back: seat.back })
+    this.taken.set(domain, { at: now, returns: seat.returns })
     this.leaving.get(domain)?.resolve()
     this.leaving.delete(domain)
     this.wake(now)
@@ -138,7 +137,7 @@ export class SeatTable {
     const before = this.taken.get(domain)
     this.taken.delete(domain)
     this.hooks.took(domain)
-    this.seats.set(domain, { at: now, back: before === undefined ? 0 : before.back + 1 })
+    this.seats.set(domain, { at: now, returns: before === undefined ? 0 : before.returns + 1 })
   }
 
   private mark(domain: string): void {
@@ -180,9 +179,10 @@ export class SeatTable {
     among: 'any' | 'idle' | 'loose',
   ): { domain: string; at: number } | null {
     let best: { domain: string; at: number; used: number } | null = null
-    for (const [domain, { at, back }] of this.seats) {
+    for (const [domain, { at, returns }] of this.seats) {
       const busy = this.hooks.busy(domain)
-      if ((busy && among !== 'any') || (back >= COMES_BACK && among === 'loose')) continue
+      if ((busy && among !== 'any') || (returns >= RETURNS_BEFORE_KEPT && among === 'loose'))
+        continue
       const used = busy ? now : Math.max(at, this.hooks.usedAt(domain) ?? at)
       if (best === null || used < best.used || (used === best.used && at < best.at))
         best = { domain, at, used }
