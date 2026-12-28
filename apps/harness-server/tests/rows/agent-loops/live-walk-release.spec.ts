@@ -79,13 +79,13 @@ const runs = (tree: ReleaseTree, session: string, count: number) =>
     entries => entries.filter(entry => entry.kind === 'run.terminal').length >= count,
   )
 
-/** A session of general-purpose that has had one text run, on a tree whose tenant has the live model on and Live's leg source (the row live registers it). */
-async function talked(tree: ReleaseTree, anchor: { id: string }) {
+/** A session of an agent that has had one text run, on a tree whose tenant has the live model on and Live's leg source (the row live registers it). */
+async function talked(tree: ReleaseTree, anchor: { id: string }, agent = 'general-purpose') {
   await setModelSwitches(tree, { [LIVE_MODEL]: true }, 'live', 'openai')
   const created = await tree.cli([
     'create-session',
     '--definition',
-    'general-purpose',
+    agent,
     '--model',
     'anthropic/claude-sonnet-5.6',
   ])
@@ -169,10 +169,10 @@ const withoutIds = (messages: readonly LiveMessage[]) =>
   messages.map(({ event_id: _id, ...rest }) => rest)
 
 describe('a call on the release tree, through the official loop live (C206)', () => {
-  it(
-    'talks, calls, hands an errand to the session it spawned, says its answer, hangs up and talks on with the call in view',
+  it.each(['general-purpose', 'coding'])(
+    '%s talks, calls, hands an errand to the session it spawned, says its answer, hangs up and talks on with the call in view',
     { tags: ['slow'], timeout: 420_000 },
-    async () => {
+    async agent => {
       const anchor = { id: '' }
       const upstream = liveUpstream()
       const chat = chatUpstream(anchor)
@@ -186,7 +186,7 @@ describe('a call on the release tree, through the official loop live (C206)', ()
       }
       const exitCode = await onReleaseTree(options, async tree => {
         // 1. A text run.
-        const session = await talked(tree, anchor)
+        const session = await talked(tree, anchor, agent)
         const before = { loop: await loopOf(tree, session), model: await modelOf(tree, session) }
         const system = chat.anchorRequests[0]?.system
 
@@ -238,7 +238,7 @@ describe('a call on the release tree, through the official loop live (C206)', ()
           listed => listed.length === 1,
         )
         const child = String(children[0]?.[0])
-        expect(children).toEqual([[child, 'general-purpose']])
+        expect(children).toEqual([[child, agent]])
         expect({ loop: await loopOf(tree, child), model: await modelOf(tree, child) }).toEqual(
           before,
         )
@@ -287,7 +287,7 @@ describe('a call on the release tree, through the official loop live (C206)', ()
         link.close()
         await runs(tree, session, 2)
         expect(await loopOf(tree, session)).toEqual(before.loop)
-        expect(await childrenOf(tree, session)).toEqual([[child, 'general-purpose']])
+        expect(await childrenOf(tree, session)).toEqual([[child, agent]])
         const made = await (await registryAs(tree, session)).made()
         expect(made.map(each => [each.session, each.stop, each.state === 'withdrawn'])).toEqual([
           [child, null, false],
