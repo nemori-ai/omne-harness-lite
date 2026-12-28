@@ -1,4 +1,4 @@
-import type { ModelDelivery } from '@omne-harness/model-contract'
+import { decisionAnswersBlock, type ModelDelivery } from '@omne-harness/model-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { expect, it } from 'vitest'
 import {
@@ -34,11 +34,11 @@ function clock() {
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
 /** Model as an asker meets it: it takes calls, and gives what one ended with to the receiver. */
-function world(over: { admit?: () => Promise<unknown> } = {}) {
+function world(over: { admit?: () => Promise<unknown>; runtime?: () => undefined } = {}) {
   const time = clock()
   const asking = createModelsAsking({ after: time.after, keptMs: KEPT_MS })
   const taken: { call: string; consumer: Result['consumer'] }[] = []
-  const cancelled: string[] = []
+  const cancelled: object[] = []
   const profile = { definition: { kind: 'llm', input: ['text'], representation: 'rep' } }
   const resolve = async ({ required }: { required: { kind: string } }) =>
     succeed({
@@ -53,8 +53,8 @@ function world(over: { admit?: () => Promise<unknown> } = {}) {
       taken.push(input)
       return over.admit === undefined ? succeed({}) : over.admit()
     },
-    cancel: async ({ call }: { call: string }) => {
-      cancelled.push(call)
+    cancel: async (input: { call: string }) => {
+      cancelled.push(input)
       return succeed({})
     },
   }
@@ -63,7 +63,8 @@ function world(over: { admit?: () => Promise<unknown> } = {}) {
     profiles: () => ({ resolve }),
     requests: () => ({ prepare: async () => succeed({ kind: 'llm' }) }),
     generations: () => ({ prepare: async () => succeed({ kind: 'generation' }) }),
-    runtime: () => ({ calls }),
+    decisions: () => ({ prepare: async () => succeed({ kind: 'decisions' }) }),
+    runtime: over.runtime ?? (() => ({ calls })),
   } as unknown as ModelsCallSource
   const push = (given: ModelDelivery) =>
     asking.receiver.push({
@@ -71,14 +72,18 @@ function world(over: { admit?: () => Promise<unknown> } = {}) {
       delivery: given,
       signal: new AbortController().signal,
     })
-  const ends = (index = 0, termination?: Parameters<typeof delivery>[0]) => {
+  const ends = (
+    index = 0,
+    termination?: Parameters<typeof delivery>[0],
+    more: Partial<Result> = {},
+  ) => {
     const { consumer } = taken[index]!
     const { reference } = modelCallOf(TENANT, consumer.position)
-    const base = delivery(termination)
+    const base = { ...delivery(termination), ...more }
     return push({ ...base, consumer, key: { ...base.key, reference } })
   }
   const as = (asker: string) => asking.asker(source, { work: 'ses_one', asker })
-  return { asking, time, taken, cancelled, ends, as }
+  return { asking, time, taken, cancelled, push, ends, as }
 }
 
 it('gives the asker what its call ended with, and Model the receipt it verifies', async () => {
@@ -107,13 +112,68 @@ it('gives the asker what its call ended with, and Model the receipt it verifies'
 })
 
 it('lets a call go at its limit: it is stopped, and what still comes of it is refused', async () => {
-  const { as, ends, time, cancelled } = world()
+  const { as, ends, taken, time, cancelled } = world()
   const asked = as('plugin:notes').ask('chat', CHAT, 1_000)
   await settle()
   await time.pass(1_000)
   expect(await asked).toEqual({ kind: 'unavailable', why: 'it did not end within 1000 ms' })
-  expect(cancelled).toHaveLength(1)
+  const { call, operation } = modelCallOf(TENANT, taken[0]!.consumer.position)
+  expect(cancelled).toEqual([
+    expect.objectContaining({ tenant: TENANT, call, operation: operation('cancel') }),
+  ])
   expect(await ends()).toEqual(fail({ kind: 'denied' }))
+})
+
+it('gives a decision by its questions, with what it cost', async () => {
+  const { as, ends } = world()
+  const ask = { state: 'It rains.', questions: { wet: { type: 'noul', instructions: 'Wet?' } } }
+  const asked = as('plugin:notes').ask('decide', { model: 'm-1', ask }, 1_000)
+  await settle()
+  const answers = { wet: { type: 'noul', noul: 0.9 } }
+  const said = [{ kind: 'sealed', block: decisionAnswersBlock(answers as never), trims: [] }]
+  const cost = { currency: 'USD', total: '0.0001' }
+  const accounts = [{ account: { usage: { input: '7' }, cost } }, { account: null }]
+  await ends(0, undefined, { parts: said, accounts } as never)
+  expect(await asked).toEqual({
+    kind: 'done',
+    value: { answers, usage: { input: '7' }, cost },
+  })
+})
+
+it.each([
+  [{ kind: 'unavailable', dependency: 'd', diagnostic: 'later' }, 'unavailable'],
+  [{ kind: 'denied' }, 'refused'],
+] as const)('says why Model did not take a call: %j is %s', async (failure, kind) => {
+  const { as, time } = world({ admit: async () => fail(failure) })
+  const answer = await as('plugin:notes').ask('chat', CHAT, 1_000)
+  expect(answer).toMatchObject({ kind, why: expect.stringContaining(failure.kind) })
+  expect(time.running()).toBe(0)
+})
+
+it('is unavailable while Model is away, and lists models all the same', async () => {
+  const { as, taken } = world({ runtime: () => undefined })
+  const plugin = as('plugin:notes')
+  expect(await plugin.ask('chat', CHAT, 1_000)).toEqual({
+    kind: 'unavailable',
+    why: 'Model is not there now',
+  })
+  expect(taken).toEqual([])
+  const help = await plugin.ask('help' as never, {}, 1_000)
+  expect(help.kind).toBe('refused')
+})
+
+it('gives Model the receipt of an account whether or not somebody waits, and takes no live call', async () => {
+  const { push } = world()
+  const { reference } = modelCallOf(TENANT, 'plugin:notes/1')
+  const key = { kind: 'account', reference, dispatch: 'd1', revision: '2' }
+  expect(await push({ kind: 'account', key } as never)).toMatchObject({
+    ok: { key, evidence: { owner: MODELS_ASKER_CONSUMER, revision: '1' } },
+  })
+  const failed = async (given: object) => (await push(given as never)) as { failure?: object }
+  expect((await failed({ kind: 'live' })).failure).toMatchObject({ kind: 'invalid', field: 'kind' })
+  const nothing = { kind: 'result', key: { ...key, reference: 'no reference' } }
+  expect((await failed(nothing)).failure).toMatchObject({ kind: 'invalid', field: 'key' })
+  expect((await failed({ kind: 'products', key })).failure).toEqual({ kind: 'denied' })
 })
 
 it('says a call that failed is refused with why, not done', async () => {
