@@ -48,9 +48,10 @@ export async function claimed(room: string): Promise<string | null> {
   return rename(room, going).then(() => going, missing)
 }
 
+/** The number of an inode is given again at once to a directory made after it, so the time it was made counts too. */
 export const identityOf = async (path: string): Promise<string | null> => {
   const found = await lstat(path, { bigint: true }).catch(missing)
-  return found === null ? null : `${found.dev}:${found.ino}`
+  return found === null ? null : `${found.dev}:${found.ino}:${found.birthtimeNs}`
 }
 
 /** Also from one disk to another. */

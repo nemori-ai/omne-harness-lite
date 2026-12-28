@@ -45,7 +45,10 @@ const goesOn: Act = async shop => {
   await does({ [CART]: withLine(2, 'fee') })(shop)
   await lands(shop)
 }
-const takesIn: Act = ({ here, fee }) => here.service.takeIn(ALICE, line('fee'), fee.copy, never)
+const takesIn: Act = async ({ here, fee }) => {
+  const answer = await here.service.takeIn(ALICE, line('fee'), fee.copy, never)
+  expect(answer).not.toHaveProperty('diagnostic')
+}
 let moves = 0
 const moved =
   (toward: Toward): Act =>
