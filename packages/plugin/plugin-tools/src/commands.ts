@@ -373,6 +373,7 @@ const WHOLE = [
   /^how to try one: /u,
   /^your code gives back: /u,
   /^a plugin asks for a port/u,
+  /^its code then calls await ports/u,
 ]
 const FIELDS = 'what a member is, to every field:'
 const EXEMPLARS = 'exemplars using '
@@ -400,8 +401,11 @@ function cutRanks(told: readonly string[]): number[] {
   })
 }
 
-/** Which lines stay: all of rank 0, then of rank 1 each that still fits, then of rank 2 the first ones that do. */
-function keptWithin(told: readonly string[], rank: readonly number[], room: number): boolean[] {
+function keptByRankWithin(
+  told: readonly string[],
+  rank: readonly number[],
+  room: number,
+): boolean[] {
   const keep = rank.map(each => each === 0)
   let left = room
   for (const tier of [1, 2])
@@ -434,9 +438,10 @@ export function firstLook(lines: readonly string[]): readonly string[] {
     const shown = kept.filter(line => line !== '')
     return [...shown, MORE_FIELDS(told.length - shown.length), ...placed]
   }
-  const keep = keptWithin(told, rank, left)
-  const givenBack = [...giveWay].filter(index => keep[index])
-  if (givenBack.length === 1) keep[givenBack[0] as number] = false
+  const keep = keptByRankWithin(told, rank, left)
+  const [heading = -1, ...exemplars] = giveWay
+  if (keep[heading] !== true || !exemplars.some(index => keep[index]))
+    for (const index of giveWay) keep[index] = false
   const first = keep.indexOf(false)
   const shown = told.filter((_, index) => keep[index])
   if (first >= 0)

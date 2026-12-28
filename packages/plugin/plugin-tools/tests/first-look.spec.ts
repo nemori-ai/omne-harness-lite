@@ -49,6 +49,16 @@ it('where no exemplar has room, their heading is not left behind on its own', ()
   expect(shown).not.toContain(EXEMPLARS)
 })
 
+it('exemplars do not stay without their heading, short as they are: they would read as ports', () => {
+  const short = ['  notes — Stores.', '  card — Draws.']
+  for (let filler = 0; filler < 400; filler += 1) {
+    const page = ['x', 'server', PORTS, `  port-0.read({ ${'t'.repeat(3500 + filler)} })`]
+    const shown = firstLook([...page, `${EXEMPLARS} ${'h'.repeat(90)}`, ...short])
+    const headed = shown.some(line => line.startsWith(EXEMPLARS))
+    expect(shown.some(line => short.includes(line))).toBe(headed)
+  }
+})
+
 it('a line too long is passed over for the shorter ones after it, and the fields stop at the first with no room', () => {
   const fields = 'what a member is, to every field:'
   const [short, late] = ['  first: text', '  third: text']
