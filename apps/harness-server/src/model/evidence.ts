@@ -20,7 +20,12 @@ import { COST_LOOKUP_OWNER } from '@omne-harness/model-host-local'
 import type { ModelCommandsEvidence, ModelInitialExecution } from '@omne-harness/model/commands'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { DEFAULT_COMPACTION_CONSUMER } from '@omne-harness/context-compaction'
-import { MODELS_CONSUMER, verifyModelsHandoff } from '@omne-harness/model-tools'
+import {
+  MODELS_ASKER_CONSUMER,
+  MODELS_CONSUMER,
+  verifyAskerHandoff,
+  verifyModelsHandoff,
+} from '@omne-harness/model-tools'
 import { BROWSER_DECISIONS_CONSUMER, verifyRerankHandoff } from '@omne-harness/browser-decisions'
 import {
   TRANSCRIPTION_CONSUMER,
@@ -93,6 +98,12 @@ export function createModelEvidence(
             kind: 'handoff-invalid',
             reason: 'not the proof of this transcription call',
           })
+        : succeed(proof)
+    }
+    if (given.consumer.owner === MODELS_ASKER_CONSUMER) {
+      const proof = verifyAskerHandoff(given)
+      return proof === null
+        ? fail<ModelFailure>({ kind: 'handoff-invalid', reason: 'not the proof of this asked call' })
         : succeed(proof)
     }
     if (given.consumer.owner === MODELS_CONSUMER) {

@@ -218,6 +218,14 @@ export function modelsContract(name: ModelsCommandName): ParameterContract {
   return { schema: tree(schema), vocabulary: modelsVocabulary, descriptions: [] }
 }
 
+/** The params of one command as a value of this process, by the same shapes the tool takes. */
+export function readModelsParams(name: ModelsCommandName, given: unknown) {
+  const read = shapes[name].safeParse(given)
+  return read.success
+    ? { success: true as const, args: { command: name, params: read.data } as ModelsArguments }
+    : { success: false as const, error: read.error }
+}
+
 const strictJson = createDefaultParameterCodec(limits)
 
 /** Parses one command's params. A field the command does not have is invalid: it is never dropped silently. */

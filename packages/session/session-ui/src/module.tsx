@@ -300,6 +300,15 @@ function sayingIn(workspaces: SessionWorkspaces, scope: string | undefined): Say
   }
 }
 
+/** The block of a result that says how it is shown to the person; the model does not read it. */
+const RESULT_VIEW = 'omne.result-view'
+const ofTheView = (block: string | undefined): boolean => block === RESULT_VIEW
+
+function resultViewOf(part: ToolCallPart): string | null {
+  const found = part.result?.parts.find(each => each.kind === 'text' && ofTheView(each.block))
+  return found?.kind === 'text' ? found.text : null
+}
+
 /** A call still being written is drawn only by a drawing that says it draws that too. */
 function toolCallDrawer(
   shell: ShellService,
@@ -323,7 +332,33 @@ function toolCallDrawer(
       generating && sessionToolCall.item(shell, call.name)?.['writing'] !== true
         ? or()
         : sessionToolCall.draw(shell, call.name, { ...base, ...call }, or)
-    const own = () => drawn({ name, arguments: args, result: toolResultText(part) }, generic)
+    const shown = resultViewOf(part)
+    // The drawing of the tool itself comes first, then the view its result carries, then the plain line.
+    const viewed = () =>
+      shown === null
+        ? generic()
+        : sessionBlockRender.draw(
+            shell,
+            RESULT_VIEW,
+            {
+              session,
+              message: part.reference ?? '',
+              block: RESULT_VIEW,
+              content: { view: shown, result: toolResultText(part, ofTheView), call: part.callId },
+            },
+            generic,
+          )
+    const withLine = () =>
+      shown === null ? (
+        generic()
+      ) : (
+        <>
+          {generic()}
+          {viewed()}
+        </>
+      )
+    const own = () =>
+      drawn({ name, arguments: args, result: toolResultText(part, ofTheView) }, withLine)
     const target = passedOn(name, args)
     return target === null
       ? own()
@@ -331,7 +366,10 @@ function toolCallDrawer(
           {
             name: target.name,
             arguments: target.arguments,
-            result: toolResultText(part, target.notItsBlock),
+            result: toolResultText(
+              part,
+              block => target.notItsBlock(block) || ofTheView(block),
+            ),
           },
           own,
         )

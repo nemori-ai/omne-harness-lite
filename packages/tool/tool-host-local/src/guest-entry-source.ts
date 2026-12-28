@@ -92,6 +92,7 @@ export type GuestTool = Readonly<{
   effect: 'read' | 'write'
   gate?: string
   modalities: readonly GuestModality[]
+  resultView?: 'auto'
   run: (input: unknown, call: GuestCall) => unknown
   /** Written by a tool that may ask a person: called once with the answer and the state it kept. */
   resume?: (
@@ -148,7 +149,7 @@ function toolOf(name: string, given: unknown): GuestTool {
   if (!TOOL_NAME.test(name))
     throw new TypeError(`${name}: a tool name is lower case letters, digits and _`)
   if (!isRecord(given)) throw new TypeError(`${name}: a tool is { summary, params, effect, run }`)
-  const { summary, params, effect, run, resume, gate, modalities } = given
+  const { summary, params, effect, run, resume, gate, modalities, resultView } = given
   if (typeof summary !== 'string' || summary.trim() === '')
     throw new TypeError(`${name}: summary is one sentence`)
   if (!isRecord(params) || params['type'] !== 'object')
@@ -157,12 +158,17 @@ function toolOf(name: string, given: unknown): GuestTool {
   if (gap !== null) throw new TypeError(`${name}: ${gap}`)
   if (effect !== 'read' && effect !== 'write')
     throw new TypeError(`${name}: effect is read or write`)
+  if (resultView !== undefined && resultView !== 'auto')
+    throw new TypeError(`${name}: resultView is auto, or left out for plain words`)
+  if (resultView === 'auto' && effect !== 'read')
+    throw new TypeError(`${name}: resultView is for a tool that reads`)
   if (typeof run !== 'function') throw new TypeError(`${name}: run is a function`)
   return {
     summary,
     params,
     effect,
     modalities: modalitiesOf(name, modalities),
+    ...(resultView === 'auto' && { resultView }),
     run: run as GuestTool['run'],
     ...namedGateOf(name, gate),
     ...resumeOf(name, resume),
@@ -223,6 +229,7 @@ function definitionOf(
       ...(gate.id !== GUEST_TOOL_GATE.id && { gate: gate.id, gateTitle: gate.title }),
       ...(gate.ceiling !== undefined && { gateCeiling: gate.ceiling }),
       ...(tool.modalities.length > 0 && { modalities: tool.modalities.join(',') }),
+      ...(tool.resultView !== undefined && { resultView: tool.resultView }),
     }),
     name,
     description,
@@ -254,6 +261,20 @@ const shown = (
   original: { kind: 'none' },
   attachments: [],
 })
+
+/** Goes with a result whose tool wants a view of it: read by whoever makes views, shown to neither the person nor the model. */
+export const RESULT_VIEW_WANTED = 'omne.result-view.wanted'
+
+function wantsView(tool: string, summary: string): ToolMessageContentBlock {
+  const judged = judgeContentBlock({
+    kind: 'text',
+    id: RESULT_VIEW_WANTED,
+    visibility: { toHuman: false, toModel: false },
+    text: JSON.stringify({ tool, summary }),
+  })
+  if (!('ok' in judged)) throw new Error('the mark of a result view is no block')
+  return judged.ok as ToolMessageContentBlock
+}
 
 function rendered(text: string): ToolRenderedResult<ToolMessageContentBlock> {
   const judged = judgeContentBlock({
@@ -386,7 +407,9 @@ export function guestEntrySource<P>(
       }
       const text = JSON.stringify(settled.value ?? null)
       if (text === undefined) throw new Error('it returned a value that is not JSON')
-      return rendered(`done ${name}\n${text}`)
+      const plain = rendered(`done ${name}\n${text}`)
+      if (tool.resultView === undefined) return plain
+      return { ...plain, content: [...plain.content, wantsView(name, tool.summary)] }
     }
     if (asking === undefined) throw new Error('it asked a person, and nobody can be asked here')
     const request = asking.person.request(personQuestions(context.plugin, settled.questions))

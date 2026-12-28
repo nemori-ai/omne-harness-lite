@@ -1,4 +1,12 @@
 export { createModelsAuthor, modelsExecutor, modelsToolModule } from './author.ts'
+export {
+  MODELS_ASKER_CONSUMER,
+  askerCompletion,
+  createModelsAsker,
+  verifyAskerHandoff,
+  type Asked,
+  type ModelsAskerPorts,
+} from './asking.ts'
 export { createCallBridge, isCallWait, type CallBridgeInput } from './bridge.ts'
 export { CALL_CLOSED_RESULT } from './calling.ts'
 export {
