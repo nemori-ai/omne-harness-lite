@@ -359,7 +359,8 @@ export class LoopDrive<P, B extends ContentBlock> {
       return this.ends.observe(read.ok, view)
     }
     const reprocessed = await this.results.reprocess(read.ok)
-    if (reprocessed !== null) return reprocessed
+    // Once cancelled the Run takes no result in: that refusal leaves the cancel to be closed out (Agent SPEC 214).
+    if (reprocessed !== null && !(this.revoked && cancelling)) return reprocessed
     const forwarded = await this.controls.forward(read.ok)
     if (forwarded !== null) return forwarded
     const ended = await this.models.liveEnded(read.ok, view)
