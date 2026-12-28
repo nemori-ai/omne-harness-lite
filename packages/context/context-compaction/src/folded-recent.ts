@@ -1,7 +1,6 @@
 import type { Message, RecordEntryRef } from '@omne-harness/message'
 import {
   callsOfMessage,
-  isPriorFolded,
   resultCallIdOfMessage,
   textOfMessage,
   type FoldEntry,
@@ -14,11 +13,13 @@ export const STATEMENTS_HEADER =
 const LATEST_HEADER =
   '## Latest Messages (quoted, long ones cut where marked; the ones before them are in the log)'
 
-export type Statement = Readonly<{ ordinal: number; text: string }>
+type Said = Readonly<{ ordinal: number; text: string; ref?: RecordEntryRef }>
+/** `answers` is the reply right before the newest one: a bare "do it" says nothing without it, and what an older one answers may be overtaken. */
+export type Statement = Said & Readonly<{ answers?: Said }>
 
 /** So that a bare "go on" does not stand without what it goes on with. */
 const STATEMENTS = 3
-const STATEMENT_RE = /^> \[user e(\d+)\]$/u
+const SAID_RE = /^> \[(user|you said) e(\d+)(?:, and the user answers)?\]$/u
 
 /** Quoted, so that a later fold that reads the text back takes none of it for a line of its own. */
 const quoted = (text: string, mark = '> '): string =>
@@ -27,11 +28,15 @@ const quoted = (text: string, mark = '> '): string =>
     .map(line => `${mark}${line}`)
     .join('\n')
 
-const statementOf = ({ ordinal, text }: Statement): string =>
+const statementOf = ({ ordinal, text }: Said): string =>
   `> [user e${ordinal}]\n${quoted(text, '> > ')}`
+const answeredOf = ({ ordinal, text }: Said): string =>
+  `> [you said e${ordinal}, and the user answers]\n${quoted(text, '> > ')}`
 
-function endsOf(text: string, most: number): string {
-  let head = Math.floor((most * 2) / 3)
+const HEAD = { instruction: 2 / 3, reply: 1 / 3 } as const
+
+function endsOf(text: string, most: number, share: number): string {
+  let head = Math.floor(most * share)
   let tail = text.length - (most - head)
   if (isLowSurrogate(text.charCodeAt(head))) head -= 1
   if (isLowSurrogate(text.charCodeAt(tail))) tail += 1
@@ -39,12 +44,17 @@ function endsOf(text: string, most: number): string {
 }
 
 /** A text, or as much of its two ends as the tokens take in the form it is written in. */
-function cutTo(text: string, tokens: number, written = (shown: string) => shown): string {
+function cutTo(
+  text: string,
+  tokens: number,
+  written = (shown: string) => shown,
+  share: number = HEAD.instruction,
+): string {
   let shown = text
   let most = text.length
   for (let size = estimateTokens(written(text)); size > tokens && most > 0;) {
     most = Math.floor(most * Math.min(0.9, tokens / size))
-    shown = endsOf(text, most)
+    shown = endsOf(text, most, share)
     size = estimateTokens(written(shown))
   }
   return shown
@@ -56,18 +66,38 @@ function newest(texts: readonly string[], budgetTokens: number): string[] {
   return texts.slice(from + 1)
 }
 
+function replyBefore(
+  statement: Statement,
+  entries: readonly FoldEntry[],
+  ordinals: ReadonlyMap<RecordEntryRef, number>,
+): Said | undefined {
+  const at = entries.findIndex(({ ref }) => ref === statement.ref)
+  const before = entries.findLast(
+    ({ role, delivered }, index) =>
+      index < at && (role !== 'system_reminder' || delivered === true),
+  )
+  if (before?.role !== 'assistant' || before.calls.length > 0 || before.text.trim() === '') return
+  return { ordinal: ordinals.get(before.ref) ?? before.index, text: before.text, ref: before.ref }
+}
+
 export function latestStatements(
   carried: readonly Statement[],
   entries: readonly FoldEntry[],
   ordinals: ReadonlyMap<RecordEntryRef, number>,
-): (Statement & Readonly<{ ref?: RecordEntryRef }>)[] {
-  const fresh = entries
-    .filter(entry => entry.role === 'user' && !isPriorFolded(entry))
-    .filter(entry => !isSkipUserText(entry.text.trim()))
-    .map(({ ref, index, text }) => ({ ordinal: ordinals.get(ref) ?? index, text, ref }))
-  return [...carried, ...fresh]
+): Statement[] {
+  const said = new Map(carried.map(statement => [statement.ordinal, statement] as const))
+  for (const { ref, index, role, text } of entries) {
+    if (role !== 'user' || isSkipUserText(text.trim())) continue
+    const ordinal = ordinals.get(ref) ?? index
+    said.set(ordinal, { ...said.get(ordinal), ordinal, text, ref })
+  }
+  const latest = [...said.values()]
     .sort((left, right) => left.ordinal - right.ordinal)
     .slice(-STATEMENTS)
+  const last = latest.at(-1)
+  // The one handed on goes first: a compaction may since have folded it and left an older reply before the statement.
+  const answers = last && (last.answers ?? replyBefore(last, entries, ordinals))
+  return last && answers ? [...latest.slice(0, -1), { ...last, answers }] : latest
 }
 
 export function buildStatements(
@@ -79,23 +109,49 @@ export function buildStatements(
   if (last === undefined || room <= 0) return { text: '', whole: last === undefined }
   const written = statements.map(statementOf)
   const kept = newest(written, room)
-  const whole = kept.length === written.length
-  if (kept.length > 0) return { text: [STATEMENTS_HEADER, ...kept].join('\n'), whole }
-  const form = (text: string) => statementOf({ ...last, text })
-  return { text: `${STATEMENTS_HEADER}\n${form(cutTo(last.text, room, form))}`, whole }
+  if (kept.length === 0) {
+    const form = (text: string) => statementOf({ ...last, text })
+    return { text: `${STATEMENTS_HEADER}\n${form(cutTo(last.text, room, form))}`, whole: false }
+  }
+  const left = room - kept.reduce((sum, text) => sum + estimateTokens(text), 0)
+  const answered = answeredWithin(last.answers, left)
+  return {
+    text: [STATEMENTS_HEADER, ...kept.slice(0, -1), ...answered.lines, ...kept.slice(-1)].join(
+      '\n',
+    ),
+    whole: kept.length === written.length && answered.whole,
+  }
+}
+
+const ANSWERED_TOKENS = { least: 60, most: 750 } as const
+
+function answeredWithin(answers: Said | undefined, left: number) {
+  if (answers === undefined) return { lines: [], whole: true }
+  const form = (text: string) => answeredOf({ ...answers, text })
+  const most = form(cutTo(answers.text, ANSWERED_TOKENS.most, form, HEAD.reply))
+  if (estimateTokens(most) <= left) return { lines: [most], whole: true }
+  if (left < ANSWERED_TOKENS.least) return { lines: [], whole: false }
+  return { lines: [form(cutTo(answers.text, left, form, HEAD.reply))], whole: false }
 }
 
 export function statementsIn(text: string): Statement[] {
   const lines = text.split('\n')
   const from = lines.indexOf(STATEMENTS_HEADER)
-  const found: { ordinal: number; lines: string[] }[] = []
+  const found: { by: string; ordinal: number; lines: string[] }[] = []
   for (const line of from < 0 ? [] : lines.slice(from + 1)) {
-    const begins = STATEMENT_RE.exec(line)
-    if (begins !== null) found.push({ ordinal: Number(begins[1]), lines: [] })
+    const [, by, ordinal] = SAID_RE.exec(line) ?? []
+    if (by !== undefined) found.push({ by, ordinal: Number(ordinal), lines: [] })
     else if (line.startsWith('> > ')) found.at(-1)?.lines.push(line.slice(4))
     else break
   }
-  return found.map(({ ordinal, lines: said }) => ({ ordinal, text: said.join('\n') }))
+  return found.flatMap(({ by, ordinal, lines: said }, at) => {
+    if (by !== 'user') return []
+    const before = found[at - 1]
+    const answers = before?.by === 'you said' && {
+      answers: { ordinal: before.ordinal, text: before.lines.join('\n') },
+    }
+    return [{ ordinal, text: said.join('\n'), ...answers }]
+  })
 }
 
 const MEDIA: ReadonlySet<string> = new Set(['image', 'file'])
