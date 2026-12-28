@@ -90,6 +90,12 @@ export const LOCAL_CLIENT_HISTORY_KINDS = [
   'message.compaction',
 ] as const
 
+const SESSION_CONTEXT = {
+  scopeIndexEntries: 4096,
+  pageBytes: 65_536,
+  thread: { recentSessions: 8, backgroundCalls: 10, charactersOfEach: 80 },
+} as const
+
 export const LOCAL_HISTORY_SEARCH = {
   policy: {
     query: {
@@ -100,6 +106,13 @@ export const LOCAL_HISTORY_SEARCH = {
       maxPatternLength: 512,
       maxProgramSize: 8192,
       maxScopeSessions: 64,
+      closest: {
+        ranking: { ...SEARCH_RANKING, usualLength: 1500 },
+        judged: 100,
+        rowsOfTheRarest: 60_000,
+        measuredRows: 4000,
+        longTextBytes: 10_000,
+      },
     },
     search: {
       candidateBatch: 256,
@@ -933,10 +946,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ['agent-context', {}],
     ['context-compaction', { handoff: HANDOFF }],
     ['agent-host', AGENT_HOST],
-    [
-      'session-ad03',
-      { scopeIndexEntries: 4096, pageBytes: 65_536, defaultDirectory: settings.workspace },
-    ],
+    ['session-ad03', { ...SESSION_CONTEXT, defaultDirectory: settings.workspace }],
     ['session-ad04', { scopeIndexEntries: 4096, pageBytes: 65_536 }],
     [
       'session-access',

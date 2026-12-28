@@ -90,6 +90,7 @@ import {
   SESSION_STANDING_MIGRATION,
   TITLED_ROWS,
 } from './worker/schema.ts'
+import { FORK_POINT_ROWS } from './worker/fork-point-rows.ts'
 import {
   COMPACTION_INDEX_MIGRATION,
   COMPACTION_INDEX_TABLES,
@@ -366,8 +367,7 @@ export const HANDLERS: readonly Handler[] = [
     file: 'read-fork-point',
     tables: ['sl_journal', 'sl_model_view', MODEL_PROVENANCE_TABLE, 'sl_entry', ...FORK_TABLES],
     migrations: [migrationRef, FORK_MIGRATION, MODEL_VIEW_SHAPE_MIGRATION],
-    // The newest rows of the current session of the thread and of eight before it, and where each begins.
-    maxRowsRead: 640,
+    maxRowsRead: FORK_POINT_ROWS,
   },
   {
     handler: 'session.fork-call',

@@ -11,7 +11,6 @@ it('exports exactly the declared root runtime surface', () => {
     'DELIVERED_PROVENANCE',
     'EMPTY_AUTHORIZATIONS',
     'FORK_SETTLED_WINDOW',
-    'HANDOFF_LIMIT',
     'INGRESS_FAMILIES',
     'INITIALIZATION_PROTOCOL',
     'INPUT_FATE_KINDS',

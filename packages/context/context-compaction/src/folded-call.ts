@@ -3,6 +3,7 @@ import type { RecordEntryRef } from '@omne-harness/message'
 import { foldEntriesOf, genreOf, isPriorFolded, type FoldEntry } from './folded-entries.ts'
 import { freshOrdinals, parsePriorArtifacts } from './folded-encoder.ts'
 import { buildUserLedger, collectLedger, LEDGER_LINE_RE, SENT_MARK } from './folded-ledger.ts'
+import { DEFAULT_COMPACTION_CONFIGURATION } from './default-configuration.ts'
 import { latestStatements } from './folded-recent.ts'
 import { buildSpine, changesOf, collectSpine, type SpineItem } from './folded-spine.ts'
 import { estimateTokens } from './folded-text.ts'
@@ -69,7 +70,12 @@ export function callHandover(history: readonly VisibleHistoryEntry[]): Readonly<
     const ledger = collectLedger(prior.ledger, entries, null, genreOf(entries), ordinals).map(
       ({ pointing: _pointing, ...item }) => ({ ...item, archive: null }),
     )
-    const stated = latestStatements(prior.statements, fresh, ordinals)
+    const stated = latestStatements(
+      prior.statements,
+      fresh,
+      ordinals,
+      DEFAULT_COMPACTION_CONFIGURATION.statementsKept,
+    )
     const most = tokens * STATEMENTS_SHARE
     let left = most
     const last = stated.findLastIndex(({ text }) => (left -= estimateTokens(text)) < 0)

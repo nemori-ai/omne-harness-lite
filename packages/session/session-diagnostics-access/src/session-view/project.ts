@@ -348,11 +348,14 @@ function failureOf(failure: JsonValue): SessionRunCause {
         upstreamStatus: textOrNull(failure, 'upstreamStatus'),
         ...(throttledIn(failure) ? { throttled: 'yes' as const } : {}),
       }
-    case 'cannot-fit':
+    case 'cannot-fit': {
+      const reason = textAt(failure, 'reason')
       return {
         kind,
-        reason: oneOf(textAt(failure, 'reason'), FIT_REASONS) ?? unknown('unsupported'),
+        reason: oneOf(reason, FIT_REASONS) ?? unknown('unsupported'),
+        ...(reason === 'handoffs-spent' ? { handoffs: 'spent' as const } : {}),
       }
+    }
     default: {
       const plain = oneOf(kind, PLAIN_FAILURES)
       return plain === undefined ? unknown('unsupported') : { kind: plain }

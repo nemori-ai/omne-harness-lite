@@ -86,6 +86,7 @@ const runCause = {
     object({
       kind: { rule: literal('cannot-fit') },
       reason: { rule: withUnknown(literal('fixed', 'protected-floor', 'after-compaction')) },
+      handoffs: { rule: literal('spent'), optional: true, since: 5 },
     }),
     object({ kind: { rule: literal('compaction-invalid') } }),
     object({ kind: { rule: literal('compaction-failed') } }),

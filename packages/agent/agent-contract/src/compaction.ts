@@ -63,6 +63,7 @@ export type CompactionHistory = Readonly<{
   protected: readonly RecordEntryRef[]
   archive?: string
   canHandoff?: boolean
+  handoffsSpent?: boolean
 }>
 
 export type CompactionTarget = Readonly<{
@@ -184,7 +185,7 @@ export type CompactionOutcome =
   | Readonly<{ kind: 'handoff-advised'; baton: CompactionBaton; diagnostic: string }>
   | Readonly<{
       kind: 'cannot-fit'
-      reason: 'protected-floor' | 'after-compaction'
+      reason: 'protected-floor' | 'after-compaction' | 'handoffs-spent'
       diagnostic: string
     }>
   | Readonly<{

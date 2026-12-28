@@ -46,6 +46,12 @@ const input = {
 }
 
 describe('failureCauseOf', () => {
+  it('tells the spent handoffs from every other way a request does not fit', () => {
+    const kindOf = (reason: string) => failureCauseOf(tree({ kind: 'cannot-fit', reason }))?.kind
+    expect(kindOf('handoffs-spent')).toBe('handoffs-spent')
+    expect(kindOf('after-compaction')).toBe('cannot-fit')
+  })
+
   it('names the cause by the kind of the failure the terminal entry carries', () => {
     expect(failureCauseOf(tree({ kind: 'guard' }))).toEqual({
       kind: 'guard',

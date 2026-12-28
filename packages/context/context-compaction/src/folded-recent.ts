@@ -5,6 +5,7 @@ import {
   textOfMessage,
   type FoldEntry,
 } from './folded-entries.ts'
+import type { StateFoldedWzConfiguration } from './default-configuration.ts'
 import { isSkipUserText } from './folded-ledger.ts'
 import { estimateTokens, isLowSurrogate } from './folded-text.ts'
 
@@ -17,8 +18,6 @@ type Said = Readonly<{ ordinal: number; text: string; ref?: RecordEntryRef }>
 /** `answers` is the reply right before the newest one: a bare "do it" says nothing without it, and what an older one answers may be overtaken. */
 export type Statement = Said & Readonly<{ answers?: Said }>
 
-/** So that a bare "go on" does not stand without what it goes on with. */
-const STATEMENTS = 3
 const SAID_RE = /^> \[(user|you said) e(\d+)(?:, and the user answers)?\]$/u
 
 /** Quoted, so that a later fold that reads the text back takes none of it for a line of its own. */
@@ -84,6 +83,7 @@ export function latestStatements(
   carried: readonly Statement[],
   entries: readonly FoldEntry[],
   ordinals: ReadonlyMap<RecordEntryRef, number>,
+  most: number,
 ): Statement[] {
   const said = new Map(carried.map(statement => [statement.ordinal, statement] as const))
   for (const { ref, index, role, text } of entries) {
@@ -91,9 +91,7 @@ export function latestStatements(
     const ordinal = ordinals.get(ref) ?? index
     said.set(ordinal, { ...said.get(ordinal), ordinal, text, ref })
   }
-  const latest = [...said.values()]
-    .sort((left, right) => left.ordinal - right.ordinal)
-    .slice(-STATEMENTS)
+  const latest = [...said.values()].sort((left, right) => left.ordinal - right.ordinal).slice(-most)
   const last = latest.at(-1)
   // The one handed on goes first: a compaction may since have folded it and left an older reply before the statement.
   const answers = last && (last.answers ?? replyBefore(last, entries, ordinals))
@@ -103,6 +101,7 @@ export function latestStatements(
 export function buildStatements(
   statements: readonly Statement[],
   budgetTokens: number,
+  quoted: Answered,
 ): Readonly<{ text: string; whole: boolean }> {
   const last = statements.at(-1)
   const room = budgetTokens - estimateTokens(STATEMENTS_HEADER)
@@ -114,7 +113,7 @@ export function buildStatements(
     return { text: `${STATEMENTS_HEADER}\n${form(cutTo(last.text, room, form))}`, whole: false }
   }
   const left = room - kept.reduce((sum, text) => sum + estimateTokens(text), 0)
-  const answered = answeredWithin(last.answers, left)
+  const answered = answeredWithin(last.answers, left, quoted)
   return {
     text: [STATEMENTS_HEADER, ...kept.slice(0, -1), ...answered.lines, ...kept.slice(-1)].join(
       '\n',
@@ -123,14 +122,14 @@ export function buildStatements(
   }
 }
 
-const ANSWERED_TOKENS = { least: 60, most: 750 } as const
+type Answered = Pick<StateFoldedWzConfiguration, 'answeredLeastTokens' | 'answeredMostTokens'>
 
-function answeredWithin(answers: Said | undefined, left: number) {
+function answeredWithin(answers: Said | undefined, left: number, quoted: Answered) {
   if (answers === undefined) return { lines: [], whole: true }
   const form = (text: string) => answeredOf({ ...answers, text })
-  const most = form(cutTo(answers.text, ANSWERED_TOKENS.most, form, HEAD.reply))
+  const most = form(cutTo(answers.text, quoted.answeredMostTokens, form, HEAD.reply))
   if (estimateTokens(most) <= left) return { lines: [most], whole: true }
-  if (left < ANSWERED_TOKENS.least) return { lines: [], whole: false }
+  if (left < quoted.answeredLeastTokens) return { lines: [], whole: false }
   return { lines: [form(cutTo(answers.text, left, form, HEAD.reply))], whole: false }
 }
 
@@ -155,21 +154,30 @@ export function statementsIn(text: string): Statement[] {
 }
 
 const MEDIA: ReadonlySet<string> = new Set(['image', 'file'])
-/** The tokens shown of one text. A result can be read again; what was said is the thread to go on by. */
-const SHOWN = { tool: 1500, call: 750, user: 300, said: 4000 } as const
+type Shown = Pick<
+  StateFoldedWzConfiguration,
+  'shownToolTokens' | 'shownCallTokens' | 'shownUserTokens' | 'shownSaidTokens'
+>
 
-function tokensShownOf(message: Message): number {
-  if (message.role === 'tool' || message.role === 'user') return SHOWN[message.role]
-  return SHOWN.said
+function tokensShownOf({ role }: Message, shown: Shown): number {
+  if (role === 'tool') return shown.shownToolTokens
+  return role === 'user' ? shown.shownUserTokens : shown.shownSaidTokens
 }
 
-function told(message: Message, names: ReadonlyMap<string, string>, budgetTokens: number): string {
+type Telling = Readonly<{
+  names: ReadonlyMap<string, string>
+  budgetTokens: number
+  shown: Shown
+}>
+
+function told(message: Message, { names, budgetTokens, shown }: Telling): string {
   const callId = resultCallIdOfMessage(message)
   const from = callId === null ? message.role : `result of ${names.get(callId) ?? 'a call'}`
-  const text = cutTo(textOfMessage(message), tokensShownOf(message))
+  const text = cutTo(textOfMessage(message), tokensShownOf(message, shown))
   const media = message.blocks.filter(block => MEDIA.has(block.kind)).map(({ kind }) => `[${kind}]`)
   const calls = callsOfMessage(message)
-  const each = Math.min(SHOWN.call, Math.floor(budgetTokens / 4 / Math.max(1, calls.length)))
+  const fair = Math.floor(budgetTokens / 4 / Math.max(1, calls.length))
+  const each = Math.min(shown.shownCallTokens, fair)
   return [
     `[${from}]`,
     ...(text === '' ? [] : [text]),
@@ -178,17 +186,22 @@ function told(message: Message, names: ReadonlyMap<string, string>, budgetTokens
   ].join('\n')
 }
 
-export function quoteLatest(messages: readonly Message[], budgetTokens: number): string {
+export function quoteLatest(
+  messages: readonly Message[],
+  budgetTokens: number,
+  shown: Shown,
+): string {
   const last = messages.at(-1)
   const room = budgetTokens - estimateTokens(LATEST_HEADER)
   if (last === undefined || room <= 0) return ''
   const names = new Map(
     messages.flatMap(message => callsOfMessage(message).map(call => [call.callId, call.name])),
   )
+  const telling = { names, budgetTokens: room, shown }
   const kept = newest(
-    messages.map(message => quoted(told(message, names, room))),
+    messages.map(message => quoted(told(message, telling))),
     room,
   )
-  if (kept.length === 0) kept.push(quoted(cutTo(told(last, names, room), room, quoted)))
+  if (kept.length === 0) kept.push(quoted(cutTo(told(last, telling), room, quoted)))
   return [LATEST_HEADER, ...kept].join('\n')
 }

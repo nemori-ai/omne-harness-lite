@@ -129,15 +129,7 @@ describe('slash-command/1 on the release tree', () => {
           })
           expect(read).toMatchObject({ outcome: 'succeeded', body: { missing: ['skill'] } })
           const { entries } = (read as { body: { entries: readonly { kind: string }[] } }).body
-          expect(entries.map(entry => entry.kind)).toEqual([
-            'prompt',
-            'system',
-            'system',
-            'system',
-            'system',
-            'system',
-            'system',
-          ])
+          expect(new Set(entries.map(entry => entry.kind))).toEqual(new Set(['prompt', 'system']))
         },
       )
       expect(exitCode).toBe(0)

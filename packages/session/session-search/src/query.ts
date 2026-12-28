@@ -12,7 +12,13 @@ import {
   type SearchPart,
   type SearchableKind,
 } from './extract.ts'
-import { closenessOf, passageOf, type Closeness, type Weighed } from './closeness.ts'
+import {
+  closenessOf,
+  passageOf,
+  type Closeness,
+  type ClosestLimits,
+  type Weighed,
+} from './closeness.ts'
 import { foldText } from './fold.ts'
 import { ANY, and, or, planLiteral, type GramPlan, type PlanLimits } from './plan.ts'
 import { compileRegex, type Span } from './regex.ts'
@@ -65,6 +71,7 @@ export type QueryLimits = PlanLimits &
     maxPatternLength: number
     maxProgramSize: number
     maxScopeSessions: number
+    closest: ClosestLimits
   }>
 
 export type JudgeSpec = Readonly<{
@@ -235,6 +242,7 @@ export type Verdict = Told &
 export type Judge = (document: IndexDocument) => Verdict | null
 
 type Asked = Pick<JudgeSpec, 'kinds' | 'parts' | 'modelReadable' | 'segment'>
+type AskedClosest = Asked & Pick<JudgeSpec, 'limits'>
 
 function blocksOf(document: IndexDocument, asked: Asked): IndexDocument['blocks'] {
   const { kinds, parts, modelReadable, segment } = asked
@@ -245,13 +253,14 @@ function blocksOf(document: IndexDocument, asked: Asked): IndexDocument['blocks'
   )
 }
 
-function closestJudge(asked: Asked, pieces: readonly Weighed[]): Judge {
+function closestJudge(asked: AskedClosest, pieces: readonly Weighed[]): Judge {
+  const { ranking } = asked.limits.closest
   return document => {
     const found = new Set<number>()
     let best: Readonly<{ block: SearchBlock; folded: string; score: number }> | null = null
     for (const block of blocksOf(document, asked)) {
       const folded = foldText(block.text)
-      const near = closenessOf(folded, pieces)
+      const near = closenessOf(folded, pieces, ranking)
       if (near === null) continue
       for (const at of near.found) found.add(at)
       if (best === null || near.score > best.score) best = { block, folded, score: near.score }

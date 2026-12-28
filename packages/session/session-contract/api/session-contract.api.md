@@ -113,7 +113,6 @@
 - `FreezeVerdict` · `values.d.ts`
 - `GoingOn` · `segment.d.ts`
 - `GuardCommand` · `ports.d.ts`
-- `HANDOFF_LIMIT` · `handoff-count.d.ts`
 - `HandoffBaton` · `values.d.ts`
 - `HeardChange` · `others-changes.d.ts`
 - `HeardFile` · `others-changes.d.ts`
@@ -1408,7 +1407,9 @@ export declare function compactionAfterTerminal(held: Readonly<{
 export declare function decideCompactionEnd(snapshot: WorkSnapshot, command: Extract<SessionCommand, {
     kind: 'endCompaction';
 }>): Decision;
-export declare const mayHandOff: (snapshot: Pick<WorkSnapshot, 'relation' | 'handedOff' | 'creation' | 'lifecycle' | 'frozen' | 'run' | 'session' | 'compactionRequest'>) => boolean;
+type Work = Pick<WorkSnapshot, 'relation' | 'handedOff' | 'creation' | 'lifecycle' | 'frozen'>;
+export declare const goesOnInTheNext: (snapshot: Work) => boolean;
+export declare const mayHandOff: (snapshot: Work & Pick<WorkSnapshot, 'run' | 'session' | 'compactionRequest'>) => boolean;
 type Ordinary = Extract<RoutedInput, {
     kind: 'ordinary';
 }>;
@@ -2614,7 +2615,9 @@ export interface SessionWork<P> {
         ended: CompactionEnded;
         completion: DurableEvidence;
     }>): Reply<CommitReceipt>;
-    noteHandoffLimit(input: Mutation<P>): Reply<CommitReceipt>;
+    noteHandoffLimit(input: Mutation<P> & Readonly<{
+        limit: number;
+    }>): Reply<CommitReceipt>;
     completeExternalConsumption(input: Mutation<P> & Readonly<{
         expected: SessionRevision;
         qualification: DurableEvidence;
@@ -3096,21 +3099,20 @@ export declare function validateReplayHistory(snapshot: WorkSnapshot, entries: r
 
 ```ts
 import type { WorkSnapshot } from './values.ts';
-export declare const HANDOFF_LIMIT = 5;
 type Counted = Pick<WorkSnapshot, 'segment'>;
 export declare const handoffsSoFar: (snapshot: Counted) => number;
-export declare const handedOffEnough: (snapshot: Counted) => boolean;
+export declare const handedOffEnough: (snapshot: Counted, limit: number) => boolean;
 export {};
 ```
 
 ## 声明文件 `handoff-limit.d.ts`
 
 ```ts
-import { mayHandOff } from './compaction-request.ts';
+import { goesOnInTheNext } from './compaction-request.ts';
 import type { Decision } from './judgments.ts';
 import type { SessionCommand } from './ports.ts';
 import type { WorkSnapshot } from './values.ts';
-export declare const atHandoffLimit: (snapshot: Parameters<typeof mayHandOff>[0] & Pick<WorkSnapshot, 'segment'>) => boolean;
+export declare const atHandoffLimit: (snapshot: Parameters<typeof goesOnInTheNext>[0] & Pick<WorkSnapshot, 'segment'>, limit: number) => boolean;
 export declare function decideHandoffLimit(snapshot: WorkSnapshot, { input }: Extract<SessionCommand, {
     kind: 'noteHandoffLimit';
 }>): Decision;
@@ -3337,7 +3339,7 @@ export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from '
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
 export { settingItem, threadSetting, type SettingName } from './session-settings.ts';
 export { atHandoffLimit } from './handoff-limit.ts';
-export { HANDOFF_LIMIT, handoffsSoFar } from './handoff-count.ts';
+export { handoffsSoFar } from './handoff-count.ts';
 export { segmentOf, inSegment, handsOff, NO_SUCH_SEGMENT, segmentRefusal } from './segment.ts';
 export type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts';
 export { isGoesOnInput } from './changeover.ts';
@@ -5411,8 +5413,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:263767c91befdfdc6046a8dfab27babf0351dd36ca64770b0f5af1c76decffa3";
-export declare const SESSION_RELEASE_DIGEST = "sha256:263767c91befdfdc6046a8dfab27babf0351dd36ca64770b0f5af1c76decffa3";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:96c117a2975268ea237aeb7f04c90bad5fa131f1a947a7f5e50e8db9c73f4d8d";
+export declare const SESSION_RELEASE_DIGEST = "sha256:96c117a2975268ea237aeb7f04c90bad5fa131f1a947a7f5e50e8db9c73f4d8d";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

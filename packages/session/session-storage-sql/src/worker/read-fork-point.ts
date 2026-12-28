@@ -4,6 +4,7 @@ import {
   forkPointBefore,
   type ForkPoint,
 } from '@omne-harness/session-contract'
+import { EARLIER_SESSIONS_LOOKED_IN, FORK_POINT_WINDOW } from './fork-point-rows.ts'
 import { anchorOf, forkOf, viewOf } from './fork.ts'
 import { readViewShape } from './model-view-shape.ts'
 import { epochBefore, segmentAt } from './segments.ts'
@@ -17,11 +18,6 @@ import {
   type Executor,
   type Scope,
 } from './support.ts'
-
-/** The newest rows looked at for the asking message: the call it made reads its point soon after the step. */
-export const FORK_POINT_WINDOW = 64
-/** How many sessions of the thread before the current one an asking message is looked for in. */
-const SESSIONS_BACK = 8
 
 type Asked = Readonly<{ scope: Scope; epoch: string; forked: bigint; tail: string }>
 
@@ -42,7 +38,7 @@ function askingRow({ scope, epoch, forked }: Asked, port: Executor, asking: stri
 /** What a session left in the background may ask after the next one was opened: its message stands in the last view of its own session. */
 function before(asked: Asked, port: Executor, asking: string): ForkPoint | null {
   let { epoch } = asked
-  for (let back = 0; back <= SESSIONS_BACK; back += 1) {
+  for (let back = 0; back <= EARLIER_SESSIONS_LOOKED_IN; back += 1) {
     const found = askingRow({ ...asked, epoch }, port, asking)
     if (found !== undefined) return forkPointBefore(epoch, found, asked.tail)
     const opened = segmentAt(port, asked.scope, anchorOf(epoch))

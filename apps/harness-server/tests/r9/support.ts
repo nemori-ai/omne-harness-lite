@@ -640,6 +640,7 @@ export function operatorLayer(options: {
           scopeIndexEntries: 4096,
           pageBytes: 65536,
           defaultDirectory: tools.filesRoot,
+          thread: { recentSessions: 8, backgroundCalls: 10, charactersOfEach: 80 },
         },
       },
       {

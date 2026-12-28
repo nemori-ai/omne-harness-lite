@@ -1,6 +1,5 @@
 import { independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
 import {
-  HANDOFF_LIMIT,
   settingItem,
   threadSetting,
   type SettingName,
@@ -40,8 +39,10 @@ export const sessionHandoffSettings: SettingDefinitions = SettingDefinitionsSche
       category: 'preference',
       presentation: {
         title: '不限交接次数',
-        description: `一段对话缺省至多交接 ${String(HANDOFF_LIMIT)} 次，之后只在同一个会话里压缩。打开之后不再有这个上限。`,
-        impact: '到了上限的对话，下一次压缩时就可以再交接。关上之后，已经发生的交接不撤。',
+        description:
+          '一段对话交接的次数有上限，用完之后再写满就停下，要新开一个会话。打开之后不再有这个上限。',
+        impact:
+          '到了上限的对话，下一次写满时就可以再交接；已经停下的，再说一句就接着做。关上之后，已经发生的交接不撤。',
         clear: '回到上一层的取值；都没有设过时，按缺省的上限走。',
         adoption: 'next-boundary',
         experiment: {

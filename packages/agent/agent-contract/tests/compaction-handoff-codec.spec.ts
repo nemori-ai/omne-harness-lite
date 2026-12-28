@@ -26,6 +26,7 @@ describe('the optional history metadata of a compaction input', () => {
       ...base.history,
       archive: 'ses_0',
       canHandoff: true,
+      handoffsSpent: true,
     }
     const { entries: _kept, ...told } = history
     expect(roundTrip({ ...base, history })).toMatchObject({ ok: { history: told } })

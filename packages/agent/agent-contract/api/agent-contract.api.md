@@ -758,6 +758,7 @@ export type CompactionHistory = Readonly<{
     protected: readonly RecordEntryRef[];
     archive?: string;
     canHandoff?: boolean;
+    handoffsSpent?: boolean;
 }>;
 export type CompactionTarget = Readonly<{
     profile: Extract<M.ProfileResolution<'llm'>, {
@@ -832,7 +833,7 @@ export type CompactionOutcome = Readonly<{
     diagnostic: string;
 }> | Readonly<{
     kind: 'cannot-fit';
-    reason: 'protected-floor' | 'after-compaction';
+    reason: 'protected-floor' | 'after-compaction' | 'handoffs-spent';
     diagnostic: string;
 }> | Readonly<{
     kind: 'failed';
@@ -1118,7 +1119,7 @@ export type FailureCandidate = Readonly<{
     diagnostic?: string;
 }> | Readonly<{
     kind: 'cannot-fit';
-    reason: 'fixed' | 'protected-floor' | 'after-compaction';
+    reason: 'fixed' | 'protected-floor' | 'after-compaction' | 'handoffs-spent';
     context: DurableEvidence;
     veto?: DurableEvidence;
     rejection?: DurableEvidence;
@@ -3727,7 +3728,7 @@ export type LoopFailureCause = Readonly<{
     fault: ModelFault | null;
 }> | Readonly<{
     kind: 'cannot-fit';
-    reason: 'fixed' | 'protected-floor' | 'after-compaction';
+    reason: 'fixed' | 'protected-floor' | 'after-compaction' | 'handoffs-spent';
 }> | Readonly<{
     kind: 'compaction-failed';
     reason: (typeof COMPACTION_FAILURES)[number] | 'cancelled';

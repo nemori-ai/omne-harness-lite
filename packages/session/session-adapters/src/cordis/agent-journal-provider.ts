@@ -84,7 +84,7 @@ import { announcePublished } from './published-queue.ts'
 import { createSqlCompactionInputs } from './compaction-inputs-sql.ts'
 import { createRequestContents, sessionPlacesOf } from './request-contents.ts'
 import { readGuidanceHistory } from './guidance-history.ts'
-import { handoffsLiftedIn } from './handoff-standing.ts'
+import { handoffLimitIn } from './handoff-standing.ts'
 import { createModelReminders } from './model-reminders.ts'
 import { forwardedWrites } from './journal-writes.ts'
 import type { StepDirectory } from './working-directory-step.ts'
@@ -799,7 +799,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
         announcePublished(ctx, line => logger.warn(line), { tenant, session, execution }),
       fault: diagnostic => logger.error(diagnostic),
       report: report ?? logged,
-      handoffsLifted: handoffsLiftedIn(ctx),
+      handoffLimit: handoffLimitIn(ctx),
       ...(descriptors === undefined
         ? {}
         : {
