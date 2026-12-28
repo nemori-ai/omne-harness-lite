@@ -286,6 +286,40 @@ describe('what is no evidence', () => {
   })
 })
 
+describe('a step that one way does not go for', () => {
+  it('is told the ways of its own element, by its reference as by its words', async () => {
+    const { hands, open, act, window } = world()
+    window.elements = [...window.elements, seen('m', 'pop up button', 'Sort')]
+    const ref = await open()
+    hands.next = () => ({ kind: 'refused', why: 'not-the-key-window' })
+    const openTo = async (on: Extract<ActStep, { do: 'click' }>['on']) => {
+      const [step] = valueOf(await act(ref, [{ do: 'click', on, times: 1, held: [] }])).steps
+      return step!.end === 'refused' ? step!.open : step!.end
+    }
+    // A field is not pressed, and a list is chosen from: neither is told what goes for the button beside it.
+    expect(await openTo(`${ref}:b`)).toEqual(['action', 'place', 'keys', 'menu'])
+    expect(await openTo({ called: 'Save', role: 'button' })).toEqual([
+      'action',
+      'place',
+      'keys',
+      'menu',
+    ])
+    expect(await openTo(`${ref}:a`)).toEqual(['place', 'keys', 'menu'])
+    expect(await openTo(`${ref}:m`)).toEqual(['pick', 'keys', 'menu'])
+    expect(await openTo({ called: 'March', role: null })).toEqual(['place', 'keys', 'menu'])
+  })
+
+  it('says nothing of other ways where nothing was refused, or for another reason', async () => {
+    const { hands, open, act } = world()
+    const ref = await open()
+    expect(valueOf(await act(ref, [click(`${ref}:p`)])).steps[0]).not.toHaveProperty('open')
+    hands.next = () => ({ kind: 'refused', why: 'gone' })
+    expect(valueOf(await act(ref, [click(`${ref}:b`)])).steps).toEqual([
+      { end: 'refused', why: 'closed' },
+    ])
+  })
+})
+
 describe('where the keyboard is after a step', () => {
   const tab: ActStep = { do: 'press', key: 'tab', held: [] }
   const from = async (
@@ -324,6 +358,36 @@ describe('where the keyboard is after a step', () => {
     const pressed = (id: string) => (ref: string) => [click(`${ref}:${id}`)]
     expect((await from('b', 'a', pressed('a'))).steps).toMatchObject([{ proof: 'keyboard' }])
     expect((await from('a', 'b', pressed('b'))).steps).toEqual([{ end: 'sent' }])
+  })
+
+  it('is told at once of a key that only moves, and of another once nothing else came of it', async () => {
+    const looksOf = async (key: string) => {
+      const { window, hands, paper, make, open, act } = world()
+      window.elements = window.elements.map(one =>
+        one.id === 'a' ? { ...one, states: ['focused'] } : one,
+      )
+      const eyes = scriptedEyes(paper)
+      let looks = 0
+      const look: typeof eyes.look = async (id, under) => {
+        looks += 1
+        return eyes.look(id, under)
+      }
+      const desktop = make('m', { eyes: { ...eyes, look } })
+      const ref = await open('s', desktop)
+      hands.next = () => {
+        looks = 0
+        window.elements = window.elements.map(one => ({
+          ...one,
+          states: one.id === 'b' ? ['focused'] : one.states.filter(state => state !== 'focused'),
+        }))
+        return { kind: 'sent', kept: false }
+      }
+      const step: ActStep = { do: 'press', key, held: [] }
+      const report = valueOf(await act(ref, [step], 's', desktop))
+      expect(report.steps).toMatchObject([{ end: 'done', proof: 'keyboard' }])
+      return looks
+    }
+    expect(await looksOf('tab')).toBeLessThan(await looksOf('return'))
   })
 
   it('says nothing where nothing had it before, where it stays, and where our own writing put it', async () => {

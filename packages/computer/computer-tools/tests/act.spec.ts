@@ -214,7 +214,16 @@ describe('the report', () => {
       const steps = [{ end: 'refused', why: 'no-quiet-way', open }] as const
       return actText(report({ steps, stopped: 'refused' }), false)
     }
-    expect(new Set(OTHER_WAYS.map(way => told([way]))).size).toBe(OTHER_WAYS.length)
+    const [, ways] = /Open here now: (.*)/u.exec(told(OTHER_WAYS))!
+    expect(ways!.split('; ')).toEqual([
+      'pick, with the option in full',
+      'action Press, by the reference of what is there',
+      'click, by the reference of what is there',
+      'a click by its place [x, y] in a shot, then press or fill there',
+      'press: tab goes on to the next, space or return presses it',
+      'menu, for a command in the menu bar',
+    ])
+    expect(told([])).toContain('That is about this way, not about the task')
     expect(told([])).toMatch(/No other way is open .* hand this step over/u)
     expect(told([])).not.toMatch(/by its place|Press/u)
   })

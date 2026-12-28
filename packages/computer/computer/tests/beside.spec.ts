@@ -94,6 +94,40 @@ describe('the other ways of a step that was refused', () => {
       expect(asked(step, why, 'b', 'native', [])).toBeUndefined()
   })
 
+  it('leave out one that this very element is not used for any more, and it says nothing of others', () => {
+    const elements = window('native')
+    const refuses = (_: unknown, { control }: By) =>
+      control === 'native action · button · button' ? ('touches-person' as const) : undefined
+    const of = (on: string | null) => {
+      const step = on === null ? click([1, 2]) : click(on)
+      const it = elements.find(({ id }) => id === on)
+      return openBeside(step, 'no-quiet-way', it, elements, { refuses }, APP)
+    }
+    expect(of('b')).toEqual(['place', 'keys', 'menu'])
+    expect(of(null)).toEqual(['action', 'reference', 'keys', 'menu'])
+  })
+
+  it.each(['button', 'link', 'check box', 'radio button', 'tab', 'menu item'])(
+    'ask for the action of what is pressed: %s',
+    role => {
+      const elements = [element('x', role)]
+      const said = openBeside(
+        click('x'),
+        'unfit',
+        elements[0],
+        elements,
+        { refuses: () => undefined },
+        APP,
+      )
+      expect(said).toContain('action')
+    },
+  )
+
+  it('are no click by its place for a drag', () => {
+    const drag: ActStep = { do: 'drag', from: 'b', to: 'f' }
+    expect(asked(drag, 'no-quiet-way', 'b', 'native', [])).toEqual(['action', 'keys', 'menu'])
+  })
+
   it('leave out what the element itself does not take', () => {
     const greyed = window('native').map(one => ({ ...one, states: ['disabled'] }))
     const none = { refuses: () => undefined }
