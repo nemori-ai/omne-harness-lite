@@ -66,7 +66,11 @@ export interface Goals {
   ): Promise<Outcome<GoalRecord | null, GoalRefusal>>
   propose(
     caller: GoalCaller,
-    input: Readonly<{ session: string; proposal: Proposal }>,
+    input: Readonly<{
+      session: string
+      proposal: Proposal
+      asks?: Readonly<{ card: string; reference: string }>
+    }>,
   ): Promise<Outcome<Proposed, GoalRefusal>>
   /** Writes the proposal on the standing of an answered card. The card is read from its owner, not taken from the caller. */
   confirm(

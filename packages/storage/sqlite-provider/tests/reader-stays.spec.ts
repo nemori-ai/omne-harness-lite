@@ -227,7 +227,8 @@ describe('read Workers across random reads, migrations, idle time and deaths', (
       const made = await createProvider(
         workspace,
         built,
-        { maxReadWorkersPerDomain: most, readerIdleMs: idleMs },
+        // Room for the writers of all its domains: with none left a read goes through the writer.
+        { maxReadWorkersPerDomain: most, readerIdleMs: idleMs, maxWorkers: 64 },
         leases,
       )
       providers.push(made)

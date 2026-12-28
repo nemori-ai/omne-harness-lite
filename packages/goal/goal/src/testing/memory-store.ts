@@ -1,4 +1,9 @@
-import { owesExamination, type GoalRecord, type JudgeModel } from '@omne-harness/goal-contract'
+import {
+  outdatedProposals,
+  owesExamination,
+  type GoalRecord,
+  type JudgeModel,
+} from '@omne-harness/goal-contract'
 import type { GoalStore, LiveGoal, StoreAnswer, StoreRead } from '../store.ts'
 import { clearClosure, commitGoal, type GoalTxn } from '../txn.ts'
 
@@ -27,7 +32,10 @@ export function memoryTxn(rows: TenantGoals): GoalTxn {
 }
 
 const owes = (row: GoalRecord): boolean =>
-  row.wake !== null || row.closure !== null || owesExamination(row.examination)
+  row.wake !== null ||
+  row.closure !== null ||
+  owesExamination(row.examination) ||
+  outdatedProposals(row).length > 0
 const liveIn = (rows: TenantGoals): readonly LiveGoal[] =>
   rows
     .filter(row => row.state.status !== 'settled')

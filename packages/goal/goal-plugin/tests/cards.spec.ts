@@ -69,3 +69,31 @@ describe('the card a proposed goal put up, read back', () => {
     expect((await answered(said)).value).toMatchObject({ kind: 'read', value: declined })
   })
 })
+
+describe('the card of a proposal that can no longer be confirmed', () => {
+  const closing = (stopCall: GoalHost['stopCall'], tenant = TENANT) =>
+    createGoalCards({} as Context, { stopCall } as unknown as GoalHost).close(
+      tenant,
+      'session-1',
+      'ref-1',
+    )
+
+  it('is closed by stopping the call that waits for its answer', async () => {
+    const stopped: unknown[] = []
+    const answer = await closing(async (_ctx, call) => {
+      stopped.push(call)
+      return 'closed'
+    })
+    expect(answer).toBe('closed')
+    expect(stopped).toMatchObject([{ session: 'session-1', reference: 'ref-1' }])
+  })
+
+  it('is not known to be closed when the call cannot be stopped now', async () => {
+    expect(await closing(async () => 'unknown')).toBe('unknown')
+    expect(await closing(() => Promise.reject(new Error('away')))).toBe('unknown')
+  })
+
+  it('of no tenant is no card', async () => {
+    expect(await closing(() => Promise.reject(new Error('asked')), 'nobody')).toBe('closed')
+  })
+})

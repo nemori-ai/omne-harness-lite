@@ -125,6 +125,7 @@ export const RECORD: GoalRecord = {
   observed: null,
   examination: NO_EXAMINATION,
   closure: null,
+  proposals: [],
 }
 export const ACTIVE: GoalRecord = {
   ...RECORD,

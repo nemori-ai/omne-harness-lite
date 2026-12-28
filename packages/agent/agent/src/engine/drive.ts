@@ -206,6 +206,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   closingOut: boolean
   ending = false
   private refusedWhileCancelled: HandoverAnswer | null = null
+  private outpaced = false
   private readonly handover = new Handover()
 
   constructor(deps: LoopEngineDependencies<P, B>, of: DriveFor<P>) {
@@ -260,12 +261,12 @@ export class LoopDrive<P, B extends ContentBlock> {
           break
         }
       }
-      this.ending ||= ended === 'ended'
       const failure = typeof ended === 'object' ? ended.failure : null
       const gone = signal.aborted || ended === 'yielded'
       answer = failure ?? { kind: gone ? 'stale-advance' : 'terminal' }
       return failure
     } finally {
+      this.ending = true
       this.handover.close(fail(answer))
     }
   }
@@ -294,12 +295,12 @@ export class LoopDrive<P, B extends ContentBlock> {
           : fail({ kind: 'commit-unknown' as const, operation })
       if (this.refusedWhileCancelled !== null) return false
       this.handover.answer(asked, detached)
-      if ('ok' in detached) return true
+      if ('ok' in detached || this.outpaced) return true
     }
     return false
   }
 
-  // Only an ended record is not handed over; a run still closing is refused to a reload alone (Agent SPEC 170, 171).
+  // An ended record is not handed over, nor one no longer written here; a run still closing is refused to a reload alone (Agent SPEC 170, 171).
   private async detach({ operation, reason, by }: HandoverPending): Promise<HandoverAnswer> {
     const read = await this.deps.loops.journal.loadLoop(this.at())
     if ('failure' in read) return read
@@ -310,11 +311,15 @@ export class LoopDrive<P, B extends ContentBlock> {
       return fail({ kind: 'terminal' })
     const target = { ...this.at(), operation, authority: this.authority, reason }
     const answer = await this.deps.journal.detach(target)
-    if (Handover.tookBack(answer)) {
-      const now = await this.deps.loops.journal.loadLoop(this.at())
-      if ('ok' in now && asksToCancel(now.ok)) this.refusedWhileCancelled = answer
-    }
+    if (Handover.tookBack(answer)) await this.tookBack(answer, by)
     return answer
+  }
+
+  private async tookBack(answer: HandoverAnswer, by: HandoverBy): Promise<void> {
+    const now = await this.deps.loops.journal.loadLoop(this.at())
+    if ('failure' in now) return
+    if (asksToCancel(now.ok)) this.refusedWhileCancelled = answer
+    else if (by === 'quiesce') this.ending = this.outpaced = true
   }
 
   at = () => ({ ...this.access, execution: this.execution })
@@ -354,7 +359,8 @@ export class LoopDrive<P, B extends ContentBlock> {
       return this.ends.observe(read.ok, view)
     }
     const reprocessed = await this.results.reprocess(read.ok)
-    if (reprocessed !== null) return reprocessed
+    const takesNoResult = this.revoked && cancelling
+    if (reprocessed !== null && !takesNoResult) return reprocessed
     const forwarded = await this.controls.forward(read.ok)
     if (forwarded !== null) return forwarded
     const ended = await this.models.liveEnded(read.ok, view)

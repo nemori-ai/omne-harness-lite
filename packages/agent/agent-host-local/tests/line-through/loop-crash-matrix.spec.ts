@@ -509,31 +509,45 @@ describe('C4: a loop execution that compacts loses its live drive after any comm
 
 /** The process that drove the execution is gone; the next one opens on the same root and counts the attachments it makes. */
 describe('AG-55: a Run already has its terminal, its execution record is still open, and the live drive is lost', () => {
-  it('a cancel taken before the drive was lost is closed out by the next process: no attachment is made and the Run stays cancelled', async () => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-terminal-')))
-    roots.push(root)
-    const asked = { count: 0 }
-    const first = await openProcess({ root, asked })
-    const before = landedOn(first, 3)
-    await first.createSession('loop-terminal')
-    await first.accept('in-1', 'what does the readme say')
-    await first.until(() => before.length === 3, 15_000)
-    await cancelRun(first, 'cancel-lost')
-    expect(await first.lastOutcome()).toBe('cancelled')
-    const record = { ...first.agentAccess, execution: await first.execution() }
-    await first.until(async () => {
-      const read = await loopJournal(first).loadLoop(record)
-      return 'ok' in read && read.ok.controls.some(control => control.command.kind === 'cancel')
-    }, 15_000)
+  it('a cancel taken before the drive was lost, after any commit, is closed out by the next process: no attachment is made and the Run stays cancelled', async () => {
+    const { commits } = await straightRun()
+    const closed: unknown[] = []
+    for (let freezeAfter = 1; freezeAfter < commits; freezeAfter += 1) {
+      const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-terminal-')))
+      roots.push(root)
+      const asked = { count: 0 }
+      const first = await openProcess({ root, asked })
+      const before = landedOn(first, freezeAfter)
+      await first.createSession('loop-terminal')
+      await first.accept('in-1', 'what does the readme say')
+      await first.until(() => before.length === freezeAfter, 15_000)
+      await cancelRun(first, 'cancel-lost')
+      expect(await first.lastOutcome()).toBe('cancelled')
+      const record = { ...first.agentAccess, execution: await first.execution() }
+      await first.until(async () => {
+        const read = await loopJournal(first).loadLoop(record)
+        return 'ok' in read && read.ok.controls.some(control => control.command.kind === 'cancel')
+      }, 15_000)
 
-    const { next, execution, attached } = await nextAfter(worlds, first, gone =>
-      openProcess({ root, asked, lostContact: instance => instance === gone }),
-    )
-    const { settled } = await recordUntilSettled(next, execution, 15_000)
-    expect(settled).toBe(true)
-    expect(attached.count).toBe(0)
-    expect(await next.lastOutcome()).toBe('cancelled')
-  }, 90_000)
+      const { next, execution, attached } = await nextAfter(worlds, first, gone =>
+        openProcess({ root, asked, lostContact: instance => instance === gone }),
+      )
+      // Closed out is what the drive owes. A call the record names as sent and Tool never got stays with the coordinator.
+      const closing = async () => {
+        const read = await loopJournal(next).loadLoop({ ...next.agentAccess, execution })
+        if ('failure' in read) return read.failure.kind === 'terminal'
+        return read.ok.entries.some(entry => entry.kind === 'finished')
+      }
+      const finished = await next.until(closing, 15_000).then(
+        () => true,
+        () => false,
+      )
+      const outcome = await next.lastOutcome()
+      closed.push({ freezeAfter, finished, attached: attached.count, outcome })
+    }
+    const all = { finished: true, attached: 0, outcome: 'cancelled' }
+    expect(closed).toEqual(closed.map((_, at) => ({ freezeAfter: at + 1, ...all })))
+  }, 600_000)
 
   it('a Run bounded because its resume was refused leaves its record open, and the next process abandons the record: it settles, no attachment is made and the Run stays failed', async () => {
     const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-terminal-')))

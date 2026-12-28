@@ -30,8 +30,10 @@ fi
 : > "$out/summary.txt"
 failed=0
 for cfg in "${cfgs[@]}"; do
+  # The off-heap set: with the default one TLC 1.7.4 may fail in its statistics after a clean check.
   start=$(date +%s)
-  java -XX:+UseParallelGC -Xmx4g -cp "$jar" tlc2.TLC -workers "$workers" -deadlock \
+  java -XX:+UseParallelGC -Xmx4g -XX:MaxDirectMemorySize=2g \
+    -Dtlc2.tool.fp.FPSet.impl=tlc2.tool.fp.OffHeapDiskFPSet -cp "$jar" tlc2.TLC -workers "$workers" -deadlock \
     -metadir "$out/meta-$cfg" -config "$cfg.cfg" SlotSeats.tla > "$out/$cfg.log" 2>&1
   rc=$?
   end=$(date +%s)

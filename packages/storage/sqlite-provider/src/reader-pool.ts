@@ -13,7 +13,7 @@ import type { WriteBarrier } from './write-barrier.ts'
 import type { HandlerSpec, ReaderReply } from './worker/reader-protocol.ts'
 import { Places } from './places.ts'
 import { WaitingQueue, type Acquired, type Fit, type Flow } from './waiting.ts'
-import { WorkerExited, type WriterClient } from './writer-client.ts'
+import { WorkerExited, WriterClient } from './writer-client.ts'
 
 export type ReadOutcome =
   | Readonly<{ kind: 'read'; output: JsonValue; bytes: number }>
@@ -136,7 +136,7 @@ type PoolReader = {
   readonly waiters: (() => void)[]
 }
 
-type ReaderAcquisition = PoolReader | 'start-failed' | null
+type ReaderAcquisition = PoolReader | WriterClient | 'start-failed' | null
 
 type DomainReaders = {
   readonly queue: Task[]
@@ -400,7 +400,9 @@ export class ReaderPool {
       d.queue.shift()
       task.leaveQueue = null
       task.phase = 'assigned'
-      void this.run(d, task, reader)
+      void (reader instanceof WriterClient
+        ? this.runThrough(task, reader)
+        : this.run(d, task, reader))
     }
   }
 
@@ -413,7 +415,10 @@ export class ReaderPool {
     if (d.readers.length >= this.config.maxReadWorkersPerDomain) return null
     if (!this.hasSlot()) {
       this.domains.readerFoundNoSlot()
-      this.freeSlot(entry.domain)
+      const writer = this.domains.readyWriter(entry.domain)
+      if (writer !== null) return writer
+      if (!d.readers.some(({ state }) => state === 'busy' || state === 'starting'))
+        this.freeSlot(entry.domain)
       return null
     }
     return this.spawn(d, entry)
