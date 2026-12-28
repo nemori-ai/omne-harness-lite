@@ -16,6 +16,7 @@ const TRIALS = [
   'real-own-work',
   'real-own-screen',
   'real-own-return',
+  'real-own-places',
   'real-fronted',
   'real-own-over',
   'real-own-menus',

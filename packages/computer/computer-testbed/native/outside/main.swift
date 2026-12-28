@@ -62,6 +62,10 @@ private struct Shown: Encodable {
 }
 private struct Said: Encodable {
   let isBack: Bool, seconds: Double, shown: [Shown], home: String, went: [String], msInFront: [String: Double], theirWindows: Int, windowsMoved: Int, moves: [String], displaysMoved: [String]
+  /// The longest that one of their windows was not where it had been.
+  let awayMs: Double
+  /// Which window came over which, while neither of them was the one in front.
+  let raised: [String]
   /// How often the clipboard of the person was written to.
   let copies: Int
 }
@@ -131,6 +135,28 @@ private let was = theirs()
 private let copiedAtFirst = NSPasteboard.general.changeCount
 /// Which of their windows went where, and when.
 private var (moves, at) = ([String](), was)
+private var away: [UInt32: Double] = [:]
+private var (raised, over) = ([String](), [UInt32: Set<UInt32>]())
+/// Those that lie over each of the windows that were there, of other programs than its own.
+private func lies(_ all: [Seen]) -> [UInt32: Set<UInt32>] {
+  let flat = all.filter { $0.layer == 0 }
+  return Dictionary(uniqueKeysWithValues: flat.enumerated().filter { was[$1.id] != nil }.map { nth, one in
+    (one.id, Set(flat[..<nth].filter { $0.pid != one.pid && $0.frame.intersects(one.frame) }.map(\.id)))
+  })
+}
+private func rises(_ all: [Seen], _ now: Double) {
+  let (before, there) = (over, lies(all))
+  over = there
+  let front = frontPid()
+  for (id, above) in there {
+    guard let known = before[id] else { continue }
+    for new in above.subtracting(known) {
+      guard let one = all.first(where: { $0.id == new }), one.pid != front, raised.count < 200 else { continue }
+      let name = { (pid: pid_t) in NSRunningApplication(processIdentifier: pid).map(programName) ?? "?" }
+      raised.append("\(name(one.pid)) \(new) over \(name(all.first { $0.id == id }!.pid)) \(id), \(Int((now - began) * 1_000)) ms in")
+    }
+  }
+}
 private var (shown, runs, front, displaysMoved, last) = ([pid_t: Shown](), [pid_t: Double](), [String: Double](), [String](), uptime())
 
 private func ends(isBack: Bool) -> Never {
@@ -138,7 +164,7 @@ private func ends(isBack: Bool) -> Never {
   let now = theirs()
   let said = Said(
     isBack: isBack, seconds: uptime() - began, shown: shown.values.sorted { $0.ms > $1.ms }, home: home.flatMap(NSRunningApplication.init).map(programName) ?? "?", went: frontLock.withLock { went }, msInFront: frontLock.withLock { front },
-    theirWindows: was.count, windowsMoved: was.filter { now[$0.key] != nil && now[$0.key] != $0.value }.count, moves: moves, displaysMoved: displaysMoved, copies: NSPasteboard.general.changeCount - copiedAtFirst)
+    theirWindows: was.count, windowsMoved: was.filter { now[$0.key] != nil && now[$0.key] != $0.value }.count, moves: moves, displaysMoved: displaysMoved, awayMs: away.values.max() ?? 0, raised: raised, copies: NSPasteboard.general.changeCount - copiedAtFirst)
   print(String(decoding: try! JSONEncoder().encode(said), as: UTF8.self))
   exit(isBack ? 3 : 0)
 }
@@ -157,7 +183,9 @@ private func looks() {
   let all = windows()
   // The displays changed while the windows were told of: where these are says nothing then.
   if theirDisplays() != displays { return }
+  rises(all, now)
   for one in all {
+    if let first = was[one.id], first != one.frame { away[one.id, default: 0] += passed }
     guard let before = at[one.id], before != one.frame else { continue }
     at[one.id] = one.frame
     let name = NSRunningApplication(processIdentifier: one.pid).map(programName) ?? "?"

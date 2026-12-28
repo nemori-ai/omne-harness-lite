@@ -6,6 +6,7 @@ const OUT = join(import.meta.dirname, '..', 'out')
 export const OUTSIDE = join(OUT, 'outside')
 export const DISPLAYS = join(OUT, 'displays')
 export const LOAD = join(OUT, 'load')
+export const EDGES = join(OUT, 'edges')
 /** What programs take now: megabytes, and seconds of the processor since each began; null for one that is gone. */
 export const loadOf = (...pids: readonly number[]) =>
   JSON.parse(execFileSync(LOAD, pids.map(String), { encoding: 'utf8' })) as readonly (Readonly<{
@@ -37,6 +38,8 @@ export type Exposure = Readonly<{
   theirWindows: number
   windowsMoved: number
   moves: readonly string[]
+  awayMs: number
+  raised: readonly string[]
   displaysMoved: readonly string[]
   copies: number
 }>

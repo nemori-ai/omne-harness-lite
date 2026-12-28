@@ -114,7 +114,7 @@ struct Hand {
     // The system lists none of an application that is hidden; the window itself still says where it is.
     let listed = (all.first?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
     guard let bounds = try listed ?? Box(window.element)?.frame else { throw Refused.gone }
-    return Aim(pid: window.run.pid, window: window.number, bounds: bounds, front: try window.front())
+    return Aim(pid: window.run.pid, window: window.number, bounds: bounds, front: try window.front(), staysUnder: !staysAwake)
   }
   func element(_ step: [String: Any]) throws -> AXUIElement {
     guard let name = step["element"] as? String, let element = try window.part(name)
@@ -160,9 +160,17 @@ struct Hand {
     return CGPoint(x: shown.midX - aim.bounds.minX, y: shown.midY - aim.bounds.minY)
   }
 
+  /// Chromium takes a press in a page whoever has the keyboard; WebKit takes one in a window without it for nothing more than
+  /// being woken, and tells the page of none.
+  private func turns(_ step: [String: Any], _ aim: Aim) throws -> Bool {
+    if step["turn"] as? Bool == true || staysAwake { return step["turn"] as? Bool == true }
+    guard let spot = step["at"] as? [String: Any] else { return false }
+    let one = try spot["element"] == nil ? under(point(spot, in: aim), in: aim) : element(spot)
+    return try Engine(one) == .webkit
+  }
   /// The window has the keyboard of its application before the first key: else it would go to another window of it.
   func turned(_ step: [String: Any], _ aim: Aim, _ work: (Aim) throws -> Void) throws {
-    guard step["turn"] as? Bool == true else {
+    guard try turns(step, aim) else {
       // A page needs no keyboard for a press, but some take one that comes while they rest for nothing more than being woken,
       // and the system lets every application rest when the person goes from one to another.
       if staysAwake { try gets(aim, hears: window.hasKeyboard) }

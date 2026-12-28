@@ -32,12 +32,31 @@ func givesFront(to pid: pid_t, again: Bool) {
 }
 private let windowField = CGEventField(rawValue: 51)!
 
+/// An application that is clicked asks the window server to put its window before the others, unless one was put there after
+/// that click. So a click that says it is of the time when the machine started leaves every window where it is; and it is no
+/// older than any page, some of which pass over what is older than they are.
+private enum LongAgo {
+  private static let lock = NSLock()
+  nonisolated(unsafe) private static var began: [pid_t: Double] = [:]
+  /// Between the press and what follows it lies as long as there really does.
+  static func time(of type: NSEvent.EventType, _ pid: pid_t) -> Double {
+    let now = ProcessInfo.processInfo.systemUptime
+    return lock.withLock {
+      if type == .leftMouseDown { began[pid] = now }
+      defer { if type == .leftMouseUp { began[pid] = nil } }
+      return 0.001 + now - (began[pid] ?? now)
+    }
+  }
+}
+
 struct Aim {
   let pid: pid_t
   let window: CGWindowID
   let bounds: CGRect
   /// Whatever faces whoever works in it, where that is not the window itself: there the keys go, and what is done on it.
   var front: Front?
+  /// On the screen of the person: a press there leaves the window under whatever lies over it.
+  var staysUnder = false
   /// The keyboard and the pointer it is done with: nothing that the person or anybody else holds down is held in it.
   var hands = Aim.hands
 
@@ -56,14 +75,14 @@ struct Aim {
   private func faced(_ local: CGPoint) -> (Aim, CGPoint) {
     let at = CGPoint(x: bounds.minX + local.x, y: bounds.minY + local.y)
     guard let front, front.bounds.contains(at) else { return (self, local) }
-    let aim = Aim(pid: front.pid, window: front.window, bounds: front.bounds)
+    let aim = Aim(pid: front.pid, window: front.window, bounds: front.bounds, staysUnder: staysUnder)
     return (aim, CGPoint(x: at.x - front.bounds.minX, y: at.y - front.bounds.minY))
   }
   private func sends(_ type: NSEvent.EventType, at local: CGPoint, count: Int, flags: NSEvent.ModifierFlags) {
     guard
       let event = NSEvent.mouseEvent(
         with: type, location: NSPoint(x: local.x, y: bounds.height - local.y), modifierFlags: flags,
-        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: Int(window), context: nil, eventNumber: 0,
+        timestamp: staysUnder ? LongAgo.time(of: type, pid) : ProcessInfo.processInfo.systemUptime, windowNumber: Int(window), context: nil, eventNumber: 0,
         clickCount: count, pressure: type == .leftMouseUp ? 0 : 1)?.cgEvent
     else { return }
     // Made by its kind alone it says that it is of the first button, and an application opens no menu for that.

@@ -328,6 +328,7 @@ let helper = MainActor.assumeIsolated { Helper(channel, pictures, stops, box, se
     stops.endsAll(until: end)
     seat.rests(until: end)
     stage.endsAll()
+    stage.screen.leaves()
   }
 }
 channel.listen(

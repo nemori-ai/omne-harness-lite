@@ -19,7 +19,7 @@ import {
   SUBJECT,
   type App,
 } from '../src/apps.ts'
-import { DISPLAYS, LOAD, OUTSIDE } from '../src/outside.ts'
+import { DISPLAYS, EDGES, LOAD, OUTSIDE } from '../src/outside.ts'
 
 const root = resolve(import.meta.dirname, '..')
 
@@ -105,6 +105,7 @@ function buildTools(): void {
   mkdirSync(dirname(OUTSIDE), { recursive: true })
   compile(swiftIn('outside'), OUTSIDE)
   compile(swiftIn('load'), LOAD)
+  compile(swiftIn('edges'), EDGES)
   compile(swiftIn('displays'), DISPLAYS, join(root, '../computer-helper/native/display.h'))
 }
 

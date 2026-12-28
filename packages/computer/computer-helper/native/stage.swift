@@ -244,10 +244,10 @@ final class Stage: @unchecked Sendable {
 
   private func looks() {
     if let closing = lock.withLock({ guests.isEmpty ? closing : nil }) {
-      if Date() > closing {
-        screen.closes()
-        lock.withLock { self.closing = nil }
-      }
+      guard Date() > closing else { return }
+      let isHeld = screen.isHeld
+      if !isHeld { screen.closes() }
+      lock.withLock { if guests.isEmpty { self.closing = isHeld ? Date(timeIntervalSinceNow: 20) : nil } }
       return
     }
     unwanted()
