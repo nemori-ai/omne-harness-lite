@@ -20,7 +20,6 @@ const OF_A_SESSION: Readonly<Record<string, number>> = {
   'packages/session/session-adapters/cordis/model-log-consumption apply [as callback] Map': 1,
   'packages/session/session-adapters/cordis/settled-executions createTenantSweep Map': 1,
   'packages/session/session-storage-sql/bindings createBindingMemo Map': 1,
-  'packages/session/session-storage-sql/execution-read readSessionExecution Map': 1,
   'packages/session/session-storage-sql/published-count new Map': 1,
   'packages/session/session-storage-sql/published-count PublishedCounts.confirm Map': 1,
   'packages/session/session-storage-sql/work-cache createWorkCache Map': 1,

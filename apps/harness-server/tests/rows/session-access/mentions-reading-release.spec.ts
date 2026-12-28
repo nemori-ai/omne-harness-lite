@@ -26,22 +26,19 @@ async function sessionIn(tree: ReleaseTree, shop: RegisteredWorkspace): Promise<
 }
 
 let openings = 0
-async function found(tree: ReleaseTree, session: string, words: string) {
-  const asked = {
+const search = (tree: ReleaseTree, session: string, words: string) =>
+  savedClients(tree.port, tree.home).session['search-mentions']({
     tenant: tenantOf(savedTenant(tree.home)),
     session: sessionRef(session),
     opening: `o-${String(openings++)}`,
     words,
     recent: [],
     used: [],
-    from: [{ source: 'workspace' as const, after: null }],
-  }
-  const client = savedClients(tree.port, tree.home).session
-  const answer = await pollUntil(
-    'the mentions to have a basis, which a server just started may lack for a moment',
-    () => client['search-mentions'](asked),
-    ({ outcome }) => outcome !== 'basis-unavailable',
-  )
+    from: [{ source: 'workspace', after: null }],
+  })
+
+async function found(tree: ReleaseTree, session: string, words: string) {
+  const answer = await search(tree, session, words)
   if (answer.outcome !== 'succeeded') throw new Error(JSON.stringify(answer))
   const given = answer.body.sources.find(({ source }) => source === 'workspace')?.answer
   return given?.kind === 'found' ? given.things.map(({ shown }) => shown) : given
@@ -70,6 +67,11 @@ it(
         expect(await found(tree, used, 'cart')).toEqual(['@cart.ts'])
       },
       async tree => {
+        await pollUntil(
+          'the server just started to have a basis to answer on',
+          () => search(tree, fresh, 'cart'),
+          ({ outcome }) => outcome !== 'basis-unavailable',
+        )
         for (const session of [fresh, used])
           expect(await found(tree, session, 'cart')).toEqual(['@cart.ts'])
 

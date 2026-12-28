@@ -71,9 +71,10 @@ describe('files of a workspace changed in another worker process', () => {
       await setSessionMode(world, session, 'bypass-permissions')
       const client = world.clients().workspace
       // Read at each frame and never between: the start of a turn commits too, before anything is written.
+      let path = 'note.txt'
       const seen: string[] = []
       const watch = watchedFiles(client, at, async () => {
-        const looked = await client['look-at-file']({ ...at, path: 'note.txt' })
+        const looked = await client['look-at-file']({ ...at, path })
         seen.push(looked.outcome)
       })
       await watch.after(0, 'the opening')
@@ -92,8 +93,13 @@ describe('files of a workspace changed in another worker process', () => {
       const committed = await other.omne(['workspace', 'register', elsewhere])
       expect(committed.status, committed.stderr).toBe(0)
       expect(await watch.quiet()).toBe(heard)
+      path = 'more.txt'
       await roundOf(world, session, AGAIN)
-      await watch.after(heard, 'a later write of theirs')
+      await pollUntil(
+        'the later file to be read at a frame',
+        async () => seen.slice(heard),
+        reads => reads.at(-1) === 'succeeded',
+      )
     },
   )
 })

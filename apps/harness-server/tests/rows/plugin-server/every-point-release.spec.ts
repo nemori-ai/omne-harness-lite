@@ -101,9 +101,12 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
           const example = after.slice(0, end < 0 ? after.length : end).map(line => line.slice(2))
           verdicts.set(point, { open: verdict?.[1] === 'open', said: verdict?.[2] ?? '', example })
         }
-        // The page of the ports says how a plugin asks for one, and lists every method of every port.
+        // The page of the ports says how a plugin asks for one, and has a line for the methods of each.
         const ports = shown[points.indexOf('plugin.ports')] ?? ''
         expect(ports).toContain('under needs on its server side')
+        const lent = [...ports.matchAll(/^  借给 Plugin 的口「(.+?)」/gmu)].map(([, key]) => key)
+        expect(lent).toContain('workspace-files')
+        for (const key of lent) expect(ports).toContain(`\n  ${key ?? ''}.`)
         expect(ports).toMatch(/^  notifications\.send\(\{ .+ \}\)/mu)
         expect(ports).toMatch(/^  web\.fetch\(\{ url \}\) — only GET is sent$/mu)
         // A point that takes code says what the code gives back and where the ports of a call come from.
