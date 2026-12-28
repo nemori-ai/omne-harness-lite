@@ -1,8 +1,4 @@
-import {
-  isLoopPointPosition,
-  type ExtensionPosition,
-  type LoopExtensionDeclaration,
-} from '@omne-harness/agent-contract'
+import type { ExtensionPosition, LoopExtensionDeclaration } from '@omne-harness/agent-contract'
 import {
   MAX_ASSET_PAGE,
   collectCandidates,
@@ -38,15 +34,6 @@ async function held(sources: Sources): Promise<readonly AssetEntry[] | 'unavaila
   return entries
 }
 
-/** Whether an extension a plugin placed runs, where that is settled without asking; null where the source tells. */
-// It runs its own builtin code alone: it cannot auto-run a host shell command. The points of Agent hand it what is said and found in a session, and there the source tells whether the plugin may have that; a point a loop declares hands what the loop chose to.
-function placedRun(
-  declaration: LoopExtensionDeclaration<ExtensionPosition> | null,
-): ExtensionFacts['run'] | null {
-  if (declaration?.implementation.kind !== 'builtin') return { kind: 'absent' }
-  return isLoopPointPosition(declaration.position) ? { kind: 'value', value: true } : null
-}
-
 async function factsOf(
   sources: Sources,
   entries: readonly AssetEntry[],
@@ -80,12 +67,13 @@ async function factsOf(
     })
     .catch(() => undefined)
   const declaration = declarationOf(body)
-  const settled = placed === undefined ? null : placedRun(declaration)
+  // A plugin-placed extension runs its own builtin code; it cannot auto-run a host shell command.
   const run =
-    settled ??
-    (await sources
-      .run({ capability, asset, ...(placed === undefined ? {} : { from: placed }) })
-      .catch((): ExtensionFacts['run'] => ({ kind: 'unavailable' })))
+    placed !== undefined && declaration?.implementation.kind !== 'builtin'
+      ? ({ kind: 'absent' } as const)
+      : await sources
+          .run({ capability, asset, ...(placed === undefined ? {} : { from: placed }) })
+          .catch((): ExtensionFacts['run'] => ({ kind: 'unavailable' }))
   return {
     capability: capability.name,
     assetRef: asset,

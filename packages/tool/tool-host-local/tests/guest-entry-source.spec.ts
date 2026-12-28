@@ -525,6 +525,11 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
     const plain = await given(orders)
     expect(plain).not.toHaveProperty('resultView')
     expect(await given({ ...orders, resultView: 'auto' })).toEqual({ ...plain, resultView: 'auto' })
+    const blocks = () => ({ content: [{ kind: 'text', text: '[{"no":"A1"}]' }] })
+    const written = sourceOf(blocks, [], { ...orders, resultView: 'auto' })
+    expect(resultOf(await written.execute(call('weather__chart', {})))).toMatchObject({
+      resultView: 'auto',
+    })
     expect(() => sourceOf(() => 1, [], { ...orders, resultView: 'table' })).toThrow(
       'chart: resultView is auto, or it is left out and the result stays words',
     )

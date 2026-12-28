@@ -131,6 +131,13 @@ it('does not know what became of a call whose admission was lost, and refuses it
   expect(await ends()).toEqual(fail({ kind: 'denied' }))
 })
 
+it('does not know what became of a call Model broke off at, so that nobody pays for it twice', async () => {
+  const { as, ends, time } = world({ admit: () => Promise.reject(new Error('gone')) })
+  expect(await as('plugin:notes').ask('chat', CHAT, 1_000)).toEqual({ kind: 'unknown' })
+  expect(await ends()).toEqual(fail({ kind: 'denied' }))
+  expect(time.running()).toBe(0)
+})
+
 it('gives a generation once, to the asker that made it alone', async () => {
   const { as, ends, time } = world()
   const begun = await as('plugin:notes').ask('generate', PAINT, 0)
@@ -162,6 +169,24 @@ it('names what is wrong with the params, and sends nothing', async () => {
   expect(answer).toMatchObject({ kind: 'refused' })
   expect(answer.kind === 'refused' && answer.why).toMatch(/prompt/u)
   expect(taken).toHaveLength(0)
+})
+
+it('tells whoever still waits when it closes, and takes nothing new', async () => {
+  const { as, asking, taken, time } = world()
+  const begun = await as('plugin:notes').ask('generate', PAINT, 0)
+  if (begun.kind !== 'running') throw new Error(JSON.stringify(begun))
+  const waiting = [
+    as('plugin:notes').take(begun.call, 10),
+    as('plugin:notes').ask('chat', CHAT, 10),
+  ]
+  await settle()
+  asking.close()
+  expect((await Promise.all(waiting)).map(each => each.kind)).toEqual([
+    'unavailable',
+    'unavailable',
+  ])
+  expect((await as('plugin:notes').ask('chat', CHAT, 10)).kind).toBe('unavailable')
+  expect([taken.length, time.running()]).toEqual([2, 0])
 })
 
 it('refuses each result once it is closed', async () => {

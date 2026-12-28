@@ -22,7 +22,7 @@ type Block = Readonly<{
   name?: unknown
   arguments?: unknown
   text?: unknown
-  visibility?: Readonly<{ toModel?: unknown }>
+  visibility?: Readonly<{ toHuman?: unknown; toModel?: unknown }>
 }>
 type Read = Readonly<{
   said: string
@@ -48,9 +48,15 @@ function calledIn(name: string, given: unknown): Pick<Read, 'tool' | 'arguments'
   if (name !== 'Tools' || !isRecord(args) || args['command'] !== 'execute')
     return { tool: name, arguments: args }
   const { command: _execute, params, ...beside } = args
-  const { name: target, arguments: handed } = { ...beside, ...(isRecord(params) ? params : {}) }
+  const passed: Readonly<Record<string, unknown>> = {
+    ...beside,
+    ...(isRecord(params) ? params : {}),
+  }
+  const { name: target, command: inner, arguments: handed = null } = passed
+  const own =
+    typeof inner === 'string' && inner !== '' ? { command: inner, params: handed ?? {} } : handed
   return typeof target === 'string'
-    ? { tool: target, arguments: (handed ?? null) as PortData }
+    ? { tool: target, arguments: own as PortData }
     : { tool: name, arguments: args }
 }
 
@@ -58,6 +64,10 @@ const wordsOf = (blocks: readonly Block[]): readonly string[] =>
   blocks.flatMap(({ kind, text, visibility }) =>
     kind === 'text' && typeof text === 'string' && visibility?.toModel !== false ? [text] : [],
   )
+const saidByThePerson = (blocks: readonly Block[]): string =>
+  wordsOf(blocks.filter(({ visibility }) => visibility?.toHuman !== false))
+    .join('\n')
+    .slice(0, SAID_CHARS)
 
 /** Reads the entries of a session from the newest back until it knows one call: what it gave, what it asked for, and what the person had said last before it. */
 export function callReader(call: string) {
@@ -67,14 +77,14 @@ export function callReader(call: string) {
     /** The call once all of it is known; undefined while more is to be read. */
     take(kind: string, blocks: readonly Block[]): Read | undefined {
       if (kind === 'message.user')
-        return asked && { said: wordsOf(blocks).join('\n').slice(0, SAID_CHARS), ...asked, texts }
+        return asked && { said: saidByThePerson(blocks), ...asked, texts }
       if (kind === 'message.tool') {
         const own = blocks.some(block => block.kind === 'tool_result' && block.callId === call)
-        if (own) texts = wordsOf(blocks)
+        if (own) texts ??= wordsOf(blocks)
         return undefined
       }
       const found = blocks.find(block => block.kind === 'tool_call' && block.callId === call)
-      if (typeof found?.name === 'string') asked = calledIn(found.name, found.arguments)
+      if (typeof found?.name === 'string') asked ??= calledIn(found.name, found.arguments)
       return undefined
     },
     /** What is known when nothing more is read. */

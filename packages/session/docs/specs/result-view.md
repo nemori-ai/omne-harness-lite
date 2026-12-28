@@ -31,14 +31,14 @@
 
 会话借给 Plugin 一个口 `session-content`，一个方法 `read { call }`：读调用者所在的会话里的一次调用，答 `{ said, tool, arguments, texts }`。
 
-- `said` 是这次调用之前人最近说的那句话；往回读几页还没读到时是空的。`tool` 是真正到达的工具，经 `Tools` 转发的认回目标。`texts` 是这次调用给模型的文字，还没有结果时是 `null`。
+- `said` 是这次调用之前人最近说的那句话；往回读几页还没读到时是空的。`tool` 是真正到达的工具，经 `Tools` 转发的认回目标，`arguments` 与直接调用它时同形。`said` 不含应用附给模型、人看不到的话。`texts` 是这次调用给模型的文字，还没有结果时是 `null`。
 - 会话由调用者的主体认出，Plugin 给不了会话标识，所以读不到别的会话；不在会话里调用时答 `not-in-a-session`。
-- 这个口[要人许可](../../../plugin/docs/specs/consented-ports.md)，标识 `session-content`。同一项许可也管 Plugin 带的拓展件能不能在 Agent 的七个点上运行：那几处递过去的也是会话内容。规则归[拓展件的规格](../../../loop-extension/SPEC.md#租户启用的拓展件)。
+- 这个口[要人许可](../../../plugin/docs/specs/consented-ports.md)，标识 `session-content`。同一项许可也管 Plugin 的代码在 Agent 的七个点上能不能收到输入：那几处递过去的也是会话内容。规则归[拓展件的规格](../../../loop-extension/SPEC.md#实现的取得与调用)。环自己声明的点不在这项许可里，递什么由那个环定。
 
 ## 不变式
 
 | 编号 | 永远成立的性质 | 违反的后果 | 由什么守 |
 | --- | --- | --- | --- |
 | SE-77 | `resultView` 与 `omne.result-view` 都不进给模型的文字，准入、扩展的裁定与重试都不读它们 | 为了好看改变了 agent 的推进 | `agent` 的 `tool-messages-facts.spec.ts`；`tool` 的 `result-brief.spec.ts` |
-| SE-78 | 没有许可时，Plugin 的代码拿不到会话内容，既不经口，也不经拓展件的输入；这次调用的结果与没装它时相同，这份 Plugin 的其余成员照常 | 人没答应，对话里的私事已经给了出去；或不答应就整份用不了 | `apps/harness-server/tests/rows/plugin-server/consent-release.spec.ts` |
-| SE-79 | 界面画不出来时只少一张界面，不少一行调用，也不露出块里的文字 | 装了又卸掉 Plugin 之后，旧对话里露出一段看不懂的数据 | `session-ui` 的 `tool-call-point.spec.tsx` |
+| SE-78 | 没有许可时，Plugin 的代码拿不到会话内容，既不经口，也不经 Agent 七个点上拓展件的输入；这次调用的结果与没装它时相同，这份 Plugin 的其余成员照常 | 人没答应，对话里的私事已经给了出去；或不答应就整份用不了 | `apps/harness-server/tests/rows/plugin-server/consent-release.spec.ts` |
+| SE-79 | 界面画不出来时只少一张界面，不少一行调用，也不露出块里的文字 | 装了又卸掉 Plugin 之后，旧对话里露出一段看不懂的数据 | `session-ui` 的 `tool-call-point.spec.tsx`；命令行的 `read-history.spec.ts` |

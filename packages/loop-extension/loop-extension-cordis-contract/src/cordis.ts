@@ -141,7 +141,11 @@ export class BuiltinExtensionsService extends Service implements BuiltinExtensio
     const [one] = read.items
     return one === undefined
       ? { kind: 'absent' }
-      : { kind: 'registered', invoke: one.entry.item.invoke }
+      : {
+          kind: 'registered',
+          invoke: one.entry.item.invoke,
+          placedBy: one.entry.instance.fiber,
+        }
   }
 }
 

@@ -67,7 +67,6 @@ export type ModelsAskingPorts = Readonly<{
 export type AskerSource = Omit<ModelsCallSource, 'call' | 'byProgram' | 'course' | 'session'>
 export type AskerIdentity = Readonly<{
   work: string
-  /** Who asks: `take` gives a call only to the asker that made it. */
   asker: string
 }>
 
@@ -75,8 +74,8 @@ type Result = Extract<ModelDelivery, { kind: 'result' }>
 type Held = Readonly<{
   asker: string
   purpose: CallCommand
-  ended: Promise<Result>
-  bring(result: Result): void
+  ended: Promise<Result | undefined>
+  bring(result: Result | undefined): void
   kept: Pause | null
 }>
 type Command = 'providers' | 'search' | 'inspect' | CallCommand
@@ -85,6 +84,8 @@ const NOT_YOURS: Asked = {
   kind: 'refused',
   why: 'this is no call you made, or it was taken, or it is kept no longer',
 }
+
+const CLOSING: Asked = { kind: 'unavailable', why: 'the server is letting go of its calls' }
 
 const refusedBy = (command: Command, failure: CallFailure): Asked => {
   const why = callFailureText(`Models ${command}`, failure)
@@ -120,14 +121,12 @@ async function within(entry: Held, pause: Pause): Promise<Result | undefined> {
   }
 }
 
-/** The commands of Models for callers that are no tool call: the same requests, model choice, admission and accounts. */
-// A result is pushed to whoever waits for it here. One nobody waits for is refused, so that Model lets it go and its place in the share is free: after a restart, that is each one.
-export function createModelsAsking({ after, keptMs }: ModelsAskingPorts) {
+function heldCalls() {
   const held = new Map<ModelCallId, Held>()
 
   function hold(call: ModelCallId, of: Pick<Held, 'asker' | 'purpose' | 'kept'>): Held {
     let bring: Held['bring'] = () => {}
-    const ended = new Promise<Result>(resolve => {
+    const ended = new Promise<Result | undefined>(resolve => {
       bring = resolve
     })
     const entry = { ...of, ended, bring }
@@ -136,9 +135,20 @@ export function createModelsAsking({ after, keptMs }: ModelsAskingPorts) {
   }
 
   function forget(call: ModelCallId): void {
-    held.get(call)?.kept?.cancel()
+    const entry = held.get(call)
     held.delete(call)
+    entry?.kept?.cancel()
+    entry?.bring(undefined)
   }
+
+  return { held, hold, forget }
+}
+
+/** The commands of Models for callers that are no tool call: the same requests, model choice, admission and accounts. */
+// A result is pushed to whoever waits for it here. One nobody waits for is refused, so that Model lets it go and its place in the share is free: after a restart, that is each one.
+export function createModelsAsking({ after, keptMs }: ModelsAskingPorts) {
+  const { held, hold, forget } = heldCalls()
+  let closed = false
 
   const receiver: ModelResultReceiver<unknown> = {
     async push({ access, delivery }) {
@@ -180,6 +190,7 @@ export function createModelsAsking({ after, keptMs }: ModelsAskingPorts) {
     }
 
     async function call(args: ArgumentsOf<CallCommand>, waitMs: number): Promise<Asked> {
+      if (closed) return CLOSING
       const purpose = args.command
       const position = `${who}/${randomUUID()}`
       const runtime = given.runtime()
@@ -204,10 +215,12 @@ export function createModelsAsking({ after, keptMs }: ModelsAskingPorts) {
           request: request.ok,
           consumer,
         })
-        .catch((error: unknown) => {
-          forget(ids.call)
-          throw error
-        })
+        // It may have been taken: whoever asks again on `unavailable` would pay twice.
+        .catch(() => undefined)
+      if (admitted === undefined) {
+        forget(ids.call)
+        return { kind: 'unknown' }
+      }
       if ('failure' in admitted) {
         forget(ids.call)
         const { kind } = admitted.failure
@@ -221,6 +234,7 @@ export function createModelsAsking({ after, keptMs }: ModelsAskingPorts) {
       }
       const result = await within(entry, after(waitMs))
       if (result !== undefined) return answered(ids.call, entry, result)
+      if (closed) return CLOSING
       await letGo()
       return { kind: 'unavailable', why: `it did not end within ${String(waitMs)} ms` }
     }
@@ -257,8 +271,10 @@ export function createModelsAsking({ after, keptMs }: ModelsAskingPorts) {
         const entry = 'ok' in named ? held.get(named.ok.call) : undefined
         if ('failure' in named || entry?.asker !== who) return NOT_YOURS
         const result = await within(entry, after(waitMs))
-        if (result === undefined) return { kind: 'running', call: text as ModelInvocationRef }
-        return held.has(named.ok.call) ? answered(named.ok.call, entry, result) : NOT_YOURS
+        if (held.get(named.ok.call) !== entry) return closed ? CLOSING : NOT_YOURS
+        return result === undefined
+          ? { kind: 'running', call: text as ModelInvocationRef }
+          : answered(named.ok.call, entry, result)
       },
     }
   }
@@ -267,6 +283,7 @@ export function createModelsAsking({ after, keptMs }: ModelsAskingPorts) {
     receiver,
     asker,
     close() {
+      closed = true
       for (const call of held.keys()) forget(call)
     },
   }

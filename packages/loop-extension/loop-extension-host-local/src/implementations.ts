@@ -1,10 +1,11 @@
-import type {
-  ExtensionImplementations,
-  Failure,
-  ExtensionPosition,
-  LoopExtensionDeclaration,
-  LoopExtensionImplementation,
-  Reply,
+import {
+  isLoopPointPosition,
+  type ExtensionImplementations,
+  type Failure,
+  type ExtensionPosition,
+  type LoopExtensionDeclaration,
+  type LoopExtensionImplementation,
+  type Reply,
 } from '@omne-harness/agent-contract'
 import { capabilityId, collectCandidates, type Candidate } from '@omne-harness/assets'
 import type { Access } from '@omne-harness/legal-identity'
@@ -35,6 +36,9 @@ const unavailable = (diagnostic: string): Failure => ({
   owner: 'loop-extension',
   diagnostic,
 })
+
+/** What an extension that did nothing answers: lawful at each point, whatever its power. */
+const LEFT_AS_IT_IS = { kind: 'output', value: { kind: 'observed' } } as const
 
 const NOT_REGISTERED = 'the builtin implementation is not registered'
 const BUILTIN_MISSING = {
@@ -94,12 +98,20 @@ export function createExtensionImplementations<P>(
         ? fail(unavailable('this host runs no command implementation'))
         : input.commands({ access, member, declaration })
     const builtin = input.builtins.lookup(declaration.implementation.builtinName, access.tenant)
-    return builtin.kind === 'registered'
-      ? succeed((given, signal, mode) =>
-          // Whose call it is goes beside the input: the code of a plugin gets the ports of that caller in its place.
-          builtin.invoke(Object.assign({}, given, { principal: access.principal }), signal, mode),
-        )
-      : fail(unavailable(BUILTIN_MISSING[builtin.kind]))
+    if (builtin.kind !== 'registered') return fail(unavailable(BUILTIN_MISSING[builtin.kind]))
+    const { invoke, placedBy } = builtin
+    // The points of Agent hand over what is said and found in a session; a point a loop declares hands what the loop chose to.
+    const handsContent = !isLoopPointPosition(declaration.position)
+    return succeed(async (given, signal, mode) => {
+      const kept =
+        handsContent &&
+        placedBy !== undefined &&
+        (await sources.mayTakeContent?.(placedBy)) === false
+      // Whose call it is goes beside the input: the code of a plugin gets the ports of that caller in its place.
+      return kept
+        ? LEFT_AS_IT_IS
+        : invoke(Object.assign({}, given, { principal: access.principal }), signal, mode)
+    })
   }
   return {
     async resolve({ passage, principal, tenant }) {

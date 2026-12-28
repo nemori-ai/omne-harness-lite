@@ -277,6 +277,8 @@ function rendered(text: string): ToolRenderedResult<ToolMessageContentBlock> {
 const reasonOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
+const viewWanted = ({ resultView }: GuestTool): Pick<GuestTool, 'resultView'> =>
+  resultView === undefined ? {} : { resultView }
 const effectOf = ({ effect }: GuestTool) => (effect === 'read' ? 'none' : 'unknown')
 const broken = (what: string, effect: 'none' | 'unknown' = 'none') =>
   new ToolCallError({ kind: 'fault', what, effect })
@@ -389,12 +391,12 @@ export function guestEntrySource<P>(
       const given = contentOf(settled.value)
       if (given !== undefined) {
         const media = { declared: tool.modalities, access, products: shape.products?.() }
-        return { ...shown(await shownBlocks({ ...given, ...media })), ...given.beside }
+        const blocks = await shownBlocks({ ...given, ...media })
+        return { ...shown(blocks), ...given.beside, ...viewWanted(tool) }
       }
       const text = JSON.stringify(settled.value ?? null)
       if (text === undefined) throw new Error('it returned a value that is not JSON')
-      const plain = rendered(`done ${name}\n${text}`)
-      return tool.resultView === undefined ? plain : { ...plain, resultView: tool.resultView }
+      return { ...rendered(`done ${name}\n${text}`), ...viewWanted(tool) }
     }
     if (asking === undefined) throw new Error('it asked a person, and nobody can be asked here')
     const request = asking.person.request(personQuestions(context.plugin, settled.questions))

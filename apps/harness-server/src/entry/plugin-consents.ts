@@ -71,7 +71,9 @@ export async function consentStanding(
     .catch(() => 'unknown' as const)
   if (items === 'unknown') return 'unreadable'
   const found = items.find(({ item }) => item === consent)
+  // A gate a plugin declares under this id can be asked at, and is let through with its tools: only one that takes leave alone is a consent.
   return found?.kind === 'permission' &&
+    !found.choices.some(({ value }) => value === 'ask') &&
     found.effective.kind === 'value' &&
     found.effective.value === 'auto'
     ? 'allowed'

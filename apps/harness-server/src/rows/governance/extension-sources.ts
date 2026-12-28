@@ -10,7 +10,7 @@ import {
 } from '@omne-harness/loop-extension-contract'
 import { ExtensionSourcesService } from '@omne-harness/loop-extension-cordis-contract/cordis'
 import { evaluateSettings } from '@omne-harness/settings'
-import { PLUGIN_CATEGORY } from '@omne-harness/plugin-host-local'
+import { pluginOfFiber } from '@omne-harness/plugin-protocol'
 import { SESSION_CONTENT_CONSENT, consentStanding } from '../../entry/plugin-consents.ts'
 import { tenantLayers } from '../tenant-assets/layers.ts'
 import type { TenantSettingsAccess } from './tenant-runtime.ts'
@@ -24,7 +24,7 @@ type TenantInput = Readonly<{
   settings: SettingsOf
   tenantRef: string
   deploymentRef: string
-  carried?: (from: string) => Promise<RunSetting>
+  mayTakeContent?: (placedBy: string) => Promise<boolean>
   layers: readonly AssetLayerSource[]
   contract?: () => BodyContract | undefined
   official?: () => readonly OfficialAsset[] | 'unavailable'
@@ -95,6 +95,7 @@ export function tenantExtensionSources(input: TenantInput): TenantExtensionSourc
   )
   return {
     layers: input.layers,
+    ...(input.mayTakeContent === undefined ? {} : { mayTakeContent: input.mayTakeContent }),
     settingsWatched: settings.watched,
     body: version =>
       reader.body({ ...version, disabled: false, immutable: false, replaceLocked: false }),
@@ -103,11 +104,7 @@ export function tenantExtensionSources(input: TenantInput): TenantExtensionSourc
       return found.kind === 'local-directory' ? { kind: 'directory', path: found.path } : found
     },
     async run({ capability, from }) {
-      if (from !== undefined) {
-        // Watched from before the read, so that a change of what the person allows is seen.
-        if ((await settings.now()) === undefined) return UNAVAILABLE
-        return input.carried?.(from) ?? { kind: 'absent' }
-      }
+      if (from !== undefined) return { kind: 'value', value: true }
       const held = await assets.readHeldCapability({ capability })
       if (held.kind === 'rejected') return UNAVAILABLE
       if (held.kind === 'absent') return { kind: 'absent' }
@@ -140,7 +137,7 @@ export function tenantExtensionSources(input: TenantInput): TenantExtensionSourc
 type SourcesInput = Readonly<{
   assets(tenantRef: string): Promise<AssetsLocal | undefined>
   settings(tenantRef: string): Promise<TenantSettingsAccess | undefined>
-  carried?: (tenantRef: string, from: string) => Promise<RunSetting>
+  mayTakeContent?: (tenantRef: string, placedBy: string) => Promise<boolean>
   layers(tenantRef: string): readonly AssetLayerSource[]
   contract?: (tenantRef: string) => BodyContract | undefined
   official?: () => readonly OfficialAsset[] | 'unavailable'
@@ -170,14 +167,16 @@ export class GovernanceExtensionSources extends ExtensionSourcesService<unknown>
     if (!tenant.ok || assets === undefined) return undefined
     const kept = this.known.get(tenant.value)
     if (kept !== undefined && (await this.current(tenant.value, kept, assets))) return kept.sources
-    const { carried, contract, official, registryChanged } = this.input
+    const { contract, mayTakeContent, official, registryChanged } = this.input
     const sources = tenantExtensionSources({
       assets,
       settings: () => this.input.settings(tenant.value),
       tenantRef: tenant.value,
       deploymentRef: this.input.deploymentRef,
       layers: this.input.layers(tenant.value),
-      ...(carried === undefined ? {} : { carried: from => carried(tenant.value, from) }),
+      ...(mayTakeContent === undefined
+        ? {}
+        : { mayTakeContent: by => mayTakeContent(tenant.value, by) }),
       ...(contract === undefined ? {} : { contract: () => contract(tenant.value) }),
       ...(official === undefined ? {} : { official }),
       assetsChanged: listener => this.input.assetsChanged(tenant.value, listener),
@@ -188,13 +187,11 @@ export class GovernanceExtensionSources extends ExtensionSourcesService<unknown>
   }
 }
 
-const CARRIER = `${PLUGIN_CATEGORY}:`
-
-async function carriedRun(ctx: Context, tenantRef: string, from: string): Promise<RunSetting> {
-  if (!from.startsWith(CARRIER)) return { kind: 'absent' }
-  const plugin = from.slice(CARRIER.length)
-  const standing = await consentStanding(ctx, tenantRef, plugin, SESSION_CONTENT_CONSENT.id)
-  return standing === 'unreadable' ? UNAVAILABLE : { kind: 'value', value: standing === 'allowed' }
+/** The code of the assembly may have what it is given; the code of a plugin only with the leave of the person. */
+async function mayTakeContent(ctx: Context, tenantRef: string, placedBy: string) {
+  const plugin = pluginOfFiber(placedBy)
+  if (plugin === undefined) return true
+  return (await consentStanding(ctx, tenantRef, plugin, SESSION_CONTENT_CONSENT.id)) === 'allowed'
 }
 
 /** Provides the tenant sources over the assets row and the settings of the governance of each tenant. */
@@ -207,7 +204,7 @@ export function provideExtensionSources(
     assets: tenantRef => ctx.tenantAssets.open(tenantRef),
     settings: settingsOf,
     layers: tenantRef => ctx.tenantAssets.layerSources(tenantRef),
-    carried: (tenantRef, from) => carriedRun(ctx, tenantRef, from),
+    mayTakeContent: (tenantRef, placedBy) => mayTakeContent(ctx, tenantRef, placedBy),
     contract: tenantRef => ctx.assetCategories.view.lookup(LOOP_EXTENSION_CATEGORY, tenantRef),
     official: () => ctx.tenantAssets.official(),
     assetsChanged: (tenantRef, listener) =>

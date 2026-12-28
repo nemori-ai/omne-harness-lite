@@ -150,6 +150,7 @@ export const modelsPortEntry = (ctx: Context, asking: Asking) => ({
         answers: 'done with { models }; refused; unavailable',
       },
       decide: {
+        carriesCredential: true,
         takes: {
           kind: 'object',
           fields: {
@@ -161,6 +162,7 @@ export const modelsPortEntry = (ctx: Context, asking: Asking) => ({
         answers: `done with { answers, usage, cost }: each answer by the name of its question, with its probabilities; ${ENDS}`,
       },
       chat: {
+        carriesCredential: true,
         takes: {
           kind: 'object',
           fields: {
@@ -178,6 +180,7 @@ export const modelsPortEntry = (ctx: Context, asking: Asking) => ({
         answers: `done with { reply, limit, usage, cost }; ${ENDS}`,
       },
       generate: {
+        carriesCredential: true,
         takes: {
           kind: 'object',
           fields: { model: { shape: text }, parameters: { shape: json } },

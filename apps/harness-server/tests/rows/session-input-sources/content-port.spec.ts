@@ -60,6 +60,33 @@ describe('one call of a session, read for a plugin', () => {
     expect(read('c1', SESSION)).toMatchObject({ tool: 'shop__stock', arguments: { sku: 7 } })
   })
 
+  it('hands on the command of the tool it reached, as a direct call of that tool has it', () => {
+    const through = {
+      command: 'execute',
+      params: { name: 'Notes', command: 'read', arguments: { id: 1 } },
+    }
+    const entries = [['message.assistant', [asks('c3', 'Tools', through)]]] as const
+    expect(read('c3', entries)).toMatchObject({
+      tool: 'Notes',
+      arguments: { command: 'read', params: { id: 1 } },
+    })
+  })
+
+  it('takes for said what the person said, not what the app put beside it for the model', () => {
+    const forModel = text('[a note of the app]', { toHuman: false, toModel: true })
+    const entries = [SESSION[1], ['message.user', [forModel, text('and the orders?')]]] as const
+    expect(read('c2', entries)?.said).toBe('and the orders?')
+  })
+
+  it('is the newest call where two of one turn have the same id', () => {
+    const older = [
+      ['message.tool', [answers('c2'), text('[old]')]],
+      ['message.assistant', [asks('c2', 'shop__old', {})]],
+    ] as const
+    const entries = [...SESSION.slice(0, 2), ...older, ['message.user', [text('all')]]] as const
+    expect(read('c2', entries as never)).toMatchObject({ tool: 'shop__orders', texts: ['[2]'] })
+  })
+
   it('has no texts while the call is not answered, and no words when they are further back than it reads', () => {
     expect(read('c2', SESSION.slice(1, 2))).toEqual({
       said: '',
