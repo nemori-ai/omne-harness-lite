@@ -37,7 +37,8 @@ A member stays on the list when its best source is out of reach. Write what is k
 - Give the standard account first, the one a specialist gives from memory, then what your sources add: the figure, the date, the name, the case. One general sentence about a member is not enough.
 - Explain: why it happened, who gains and who loses, how it compares with what came before, what follows. Use the concepts and theories of the field by their names, and apply them to the case.
 - Use the words of the request for headings and concepts. Write one section at a time from its notes: a report that is written in one go shrinks.
-- Put a link to the source right after the fact it supports. What everybody in the field knows needs no link.
+- Put a link to the source right after the fact it supports, in the sentence, with a short name of the source as its text: `([BWP, 2024](https://…))`. Do not use codes such as `[C1]`: the reader wants to click where the fact stands. What everybody in the field knows needs no link.
+- When the exact figure does not exist, take the nearest one that does, say in a few words what it counts, and answer with it: shipments for sales, a region for the country, an estimate by a named expert. Leave out a row, a column, or a table that would only say that nothing was found, unless the request asks for exactly that row. A gap that matters is one line among the open questions.
 - Doubt gets a few words, once, at the fact it concerns. The reader did not ask what your research could not do.
 - When sources disagree, say which one you follow and why.
 - When the request fixes the form of a file, the file holds exactly that: for a table, only the table with the columns and value formats asked for, without links or notes in the cells. Give sources and remarks in your reply.
@@ -56,7 +57,7 @@ Start it before you research anything yourself. Call `DynamicWorkflow` with the 
 
 `{"request": "<the user's words in full>", "context": "<what you settled with them, or an empty string>", "folder": "<a new folder for the work, such as research/heat-pumps>", "result": "<the path of the result file>"}`
 
-Every step gets the request word for word, so each limit in it, such as a source to leave out, holds for every agent. The workflow plans, researches the parts at the same time, has each part checked by another agent, and puts them together. It runs in the background: tell the user what is under way and end your turn. When it comes back:
+Every step gets the request word for word, so each limit in it, such as a source to leave out, holds for every agent. The workflow plans, researches the parts at the same time, has each part checked by another agent, and puts them together. It runs in the background: tell the user what is under way and end your turn. When it comes back, the work is not done. Do these, in this order:
 
 1. Read the result file whole. Check it against the request, and fix what falls short.
 2. For a report, add the figures it needs with the skill `research-visuals`, then build the page (section 7).
@@ -70,7 +71,9 @@ A report is a Markdown file. It opens with the conclusion in a few sentences tha
 
 Unless the user asked for another form, also build one page that can be read and sent on without a network:
 
-`node <directory of this skill>/scripts/report.mjs <report.md> <report.html>`
+`node <directory>/scripts/report.mjs <report.md> <report.html>`
+
+`<directory>` is the one that `Skills read` gives for the skill `deep-research`. When you do not have it any more, read this skill again: do not search the disk for the script, and do not write one of your own.
 
 It puts the pictures into the page, adds a table of contents, and prints links it could not make sense of. Hand over the page and the Markdown file. Without Node, hand over the Markdown file.
 

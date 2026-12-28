@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { officialAssetRef, type OfficialAssets } from '@omne-harness/assets'
+import type { OfficialAssets } from '@omne-harness/assets'
 import { skillBodyContract } from '@omne-harness/skill-contract'
 import { skillSkillsPoint } from '@omne-harness/skill-cordis-contract/cordis'
 import {
@@ -29,16 +29,14 @@ export const bringOfficialSkills = (
   )
 
 /** What the Skill row reads of the skills the release brings. */
-export function officialSkillPorts(
-  brought: readonly BroughtPackage[],
-  assets: OfficialAssets,
-): OfficialSkillPorts {
-  const category = skillBodyContract().category
+export function officialSkillPorts(assets: OfficialAssets): OfficialSkillPorts {
   return {
     assets,
-    directoryOf: (ref, version) =>
-      brought.find(
-        each => officialAssetRef(category, each.name) === ref && each.item.version === version,
-      )?.directory,
+    directoryOf(ref, version) {
+      const official = assets()
+      return official === 'unavailable'
+        ? undefined
+        : official.find(each => each.asset === ref && each.version === version)?.directory
+    },
   }
 }

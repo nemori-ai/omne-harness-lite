@@ -16,7 +16,8 @@ outcome:
     result: { type: string, description: 'The path of the result file.' }
     open: { type: array, items: { type: string }, description: 'What is not confirmed, not found, or disputed.' }
     missing: { type: array, items: { type: string }, description: 'What the request asks for and the result does not have.' }
-  required: [result, open, missing]
+    next: { type: string, description: 'What the one who started the workflow still does before handing over.' }
+  required: [result, open, missing, next]
   additionalProperties: false
 ---
 
