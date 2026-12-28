@@ -16,6 +16,7 @@ import {
 } from '../model/entry-focus.ts'
 import type { Older, Toward } from '../model/older-pages.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
+import { bringToMiddle, markWords, soughtPassage, unfold, unfolded } from './sought-passage.ts'
 
 /** Where a jump to a message is asked for; absent: this tree has nobody who asks. */
 export const EntryFocusContext = createContext<EntryFocus | null>(null)
@@ -49,22 +50,22 @@ function saidIn(row: Element, { block, line }: SaidTarget): Element {
   return over !== undefined && line <= Number(over.dataset['line']) + lines ? over : row
 }
 
-const PASSAGES = 'p, li, td, th, pre, blockquote, h1, h2, h3, h4, h5, h6'
-
-function passageWithMost(row: Element, words: readonly string[]): Element | null {
-  let [best, most] = [null as Element | null, 0]
-  for (const passage of row.querySelectorAll(PASSAGES)) {
-    const text = passage.textContent.toLowerCase()
-    const held = words.filter(word => text.includes(word.toLowerCase())).length
-    if (held > most) [best, most] = [passage, held]
-  }
-  return best
+function showWords(row: Element, scroller: Element, words: readonly string[]): boolean {
+  const sought = soughtPassage(row, words)
+  if (sought === null) return false
+  const show = () => bringToMiddle(sought, scroller)
+  // Not before it stands: a page short of its height is at its end, and is kept there as it grows.
+  if (unfold(sought, row)) void unfolded(row).then(show)
+  else show()
+  markWords(sought.words)
+  return true
 }
 
-function placeIn(row: Element, target: RowTarget): Element {
-  if ('message' in target) return saidIn(row, target)
-  if (!('entry' in target) || target.words === undefined) return row
-  return passageWithMost(row, target.words) ?? row
+function show(row: Element, scroller: Element, target: RowTarget): void {
+  markWords([])
+  if ('entry' in target && showWords(row, scroller, target.words ?? [])) return
+  const place = 'message' in target ? saidIn(row, target) : row
+  place.scrollIntoView({ block: blockOf(target) })
 }
 
 export function useSeeking(session: string): boolean {
@@ -138,8 +139,10 @@ export function useShownEntry(
     setFound(row)
     if (row === null) return
     leaveEnd?.()
-    const node = scroller.current?.querySelector(`[data-entry="${row}"]`)
-    if (node != null) placeIn(node, target).scrollIntoView({ block: blockOf(target) })
+    const page = scroller.current
+    const node = page?.querySelector(`[data-entry="${row}"]`)
+    if (page !== null && node != null) show(node, page, target)
   }, [focus, target, session, loaded, rows, scroller, startOf, rowSaying, further, load, leaveEnd])
+  useEffect(() => () => markWords([]), [session])
   return found
 }

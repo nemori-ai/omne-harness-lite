@@ -352,3 +352,35 @@ it('follows again from where a way to the end stopped short, once the scrolling 
   observed[0]?.callback()
   expect(transcript.scrollTop).toBe(1400)
 })
+
+function Placed() {
+  const { scroller, onScroll, leaveEnd } = useFollowBottom(null)
+  return (
+    <div data-testid="transcript" ref={scroller} onScroll={onScroll}>
+      <button data-testid="jump" onClick={leaveEnd} />
+    </div>
+  )
+}
+
+it('stays where a jump put the reader though that is next to the end, until they move themselves', () => {
+  const { getByTestId } = render(<Placed />)
+  const transcript = getByTestId('transcript')
+  const grown = (scrollHeight: number) => {
+    sized(transcript, scrollHeight, 400)
+    observed[0]!.callback()
+    return transcript.scrollTop
+  }
+  grown(1000)
+  fireEvent.click(getByTestId('jump'))
+  transcript.scrollTop = 590
+  fireEvent.scroll(transcript)
+  expect(grown(1400)).toBe(590)
+  for (const own of [fireEvent.wheel, fireEvent.touchStart, fireEvent.pointerDown, fireEvent.keyDown]) {
+    fireEvent.click(getByTestId('jump'))
+    own(transcript)
+    transcript.scrollTop = 1000
+    fireEvent.scroll(transcript)
+    expect(grown(1500)).toBe(1500)
+    grown(1400)
+  }
+})
