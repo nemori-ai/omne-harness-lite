@@ -7,7 +7,7 @@ import { expect, it, onTestFinished } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
 import { cliOk, files, plannedModel, planner } from '../../support/planned-model.ts'
 import { savedClients, sessionRef, tenantOf } from '../../support/protocol-clients.ts'
-import { onReleaseTreeRuns, type ReleaseTree } from '../../support/release-tree.ts'
+import { onReleaseTreeRuns, pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
 import {
   drbOfWorkspaces,
   registeredProject,
@@ -27,15 +27,21 @@ async function sessionIn(tree: ReleaseTree, shop: RegisteredWorkspace): Promise<
 
 let openings = 0
 async function found(tree: ReleaseTree, session: string, words: string) {
-  const answer = await savedClients(tree.port, tree.home).session['search-mentions']({
+  const asked = {
     tenant: tenantOf(savedTenant(tree.home)),
     session: sessionRef(session),
     opening: `o-${String(openings++)}`,
     words,
     recent: [],
     used: [],
-    from: [{ source: 'workspace', after: null }],
-  })
+    from: [{ source: 'workspace' as const, after: null }],
+  }
+  const client = savedClients(tree.port, tree.home).session
+  const answer = await pollUntil(
+    'the mentions to have a basis, which a server just started may lack for a moment',
+    () => client['search-mentions'](asked),
+    ({ outcome }) => outcome !== 'basis-unavailable',
+  )
   if (answer.outcome !== 'succeeded') throw new Error(JSON.stringify(answer))
   const given = answer.body.sources.find(({ source }) => source === 'workspace')?.answer
   return given?.kind === 'found' ? given.things.map(({ shown }) => shown) : given

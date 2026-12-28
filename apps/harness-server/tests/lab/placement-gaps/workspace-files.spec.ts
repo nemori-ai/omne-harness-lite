@@ -17,22 +17,18 @@ import { watchedFiles } from '../../support/watched-files.ts'
 import { setSessionMode } from './a-support.ts'
 
 const WORDS = 'write the note'
+const AGAIN = 'write one more'
+const write = (id: string, path: string) => ({
+  id,
+  tool: 'Files',
+  arguments: { command: 'write', params: { path, text: 'from the agent', mode: 'create' } },
+})
 const SCRIPT = {
   steps: [
-    {
-      when: { has: [WORDS], lacks: ['call_note'] },
-      call: [
-        {
-          id: 'call_note',
-          tool: 'Files',
-          arguments: {
-            command: 'write',
-            params: { path: 'note.txt', text: 'from the agent', mode: 'create' },
-          },
-        },
-      ],
-    },
+    { when: { has: [AGAIN, 'call_more'] }, say: 'written again' },
+    { when: { has: [AGAIN] }, call: [write('call_more', 'more.txt')] },
     { when: { has: [WORDS, 'call_note'] }, say: 'written' },
+    { when: { has: [WORDS] }, call: [write('call_note', 'note.txt')] },
   ],
 }
 
@@ -46,7 +42,7 @@ describe('files of a workspace changed in another worker process', () => {
   }, 60_000)
 
   it.each(['together', 'apart'] as const)(
-    'are told to an observer when a call settles, and when another tenant commits to the workspaces: %s',
+    'are told to an observer when a call of theirs settles, and not when another tenant commits to the workspaces: %s',
     { tags: ['slow'], timeout: 240_000 },
     async (placement: Placement) => {
       const world = await place(lab!, placement, 'files')
@@ -95,7 +91,9 @@ describe('files of a workspace changed in another worker process', () => {
       mkdirSync(elsewhere)
       const committed = await other.omne(['workspace', 'register', elsewhere])
       expect(committed.status, committed.stderr).toBe(0)
-      await watch.after(heard, 'the commit of another tenant in another process')
+      expect(await watch.quiet()).toBe(heard)
+      await roundOf(world, session, AGAIN)
+      await watch.after(heard, 'a later write of theirs')
     },
   )
 })
