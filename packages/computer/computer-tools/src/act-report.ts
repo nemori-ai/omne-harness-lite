@@ -102,7 +102,7 @@ const OPEN: Readonly<
   place: (_, seenAt) =>
     seenAt === undefined
       ? 'a click by its place [x, y] in a shot, then press or fill there'
-      : `${click(`[${seenAt.join(', ')}]`)}, its place in the picture below, then press or fill there`,
+      : `${click(`[${seenAt.join(', ')}]`)}, its place in the last picture, then press or fill there`,
   keys: () => 'press: tab goes on to the next, space or return presses it',
   menu: () => 'menu, for a command in the menu bar',
 }
@@ -219,6 +219,9 @@ export function actText(report: ActReport, look: boolean, asked: readonly ActSte
     ...(stopped === null || stopped === 'refused' ? [] : [`why: ${STOPPED[stopped]}`]),
     ...(change === null ? ['the window could not be read afterwards'] : []),
     ...(look && frame === null ? ['no picture could be taken'] : []),
+    ...(frame === 'same'
+      ? ['the picture is the same as the last one, so it is not given again']
+      : []),
   ]
   const spent = fixed.reduce((sum, line) => sum + bytesOf(line), 0) + 512
   const room = REPORT_BYTES - spent

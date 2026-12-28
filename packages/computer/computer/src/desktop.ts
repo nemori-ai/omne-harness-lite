@@ -161,6 +161,12 @@ function byReference(held: Held, asked: readonly ActStep[], { steps: told, found
   return { steps, reports }
 }
 
+const isSame = (last: Picture | undefined, now: Picture | undefined): boolean =>
+  last !== undefined &&
+  now !== undefined &&
+  JSON.stringify(last.part) === JSON.stringify(now.part) &&
+  Buffer.compare(last.image.bytes, now.image.bytes) === 0
+
 /** Only where it is matters of a picture as small as this. */
 const SMALL = 64
 const given = <T>(value: T): Answer<T> => ({ kind: 'given', value })
@@ -488,8 +494,10 @@ export class Desktop {
     held.isBarred = isBarredAfter(held.isBarred, cameOf(steps, reports))
     const box = isKept ? undefined : await this.boxOf(held, barred?.on ?? null)
     if (!look && box === undefined) return { steps: reports, frame: null }
+    const last = held.picture
     const answer = await this.frame(held, null, this.policy.frameLongSide)
-    const frame = answer.kind === 'given' ? answer.value : null
+    const taken = answer.kind === 'given' ? answer.value : null
+    const frame = taken !== null && isSame(last, held.picture) ? 'same' : taken
     const isShown = box !== undefined && frame !== null
     return { steps: isShown ? withPlace(reports, barred!.at, held.picture, box) : reports, frame }
   }

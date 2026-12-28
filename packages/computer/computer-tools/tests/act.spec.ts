@@ -220,7 +220,14 @@ describe('the report', () => {
   })
 
   it('says where the keyboard went, in words of the application', () => {
-    const went = { ref: 'w:c', role: 'text field', name: 'City', value: '', states: ['focused'] }
+    const went = {
+      ref: 'w:c',
+      role: 'text field',
+      name: 'City',
+      value: '',
+      states: ['focused'],
+      depth: 1,
+    }
     const steps = [{ end: 'done', proof: 'keyboard', went }] as const
     const text = actText(report({ steps }), false)
     expect(text).toContain('step 1 done: the keyboard went on')

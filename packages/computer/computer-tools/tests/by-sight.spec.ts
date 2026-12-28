@@ -54,6 +54,18 @@ describe('a step that was refused by one way', () => {
     expect(text).toContain('a click by its place [x, y] in a shot')
   })
 
+  it('comes with the same picture no second time, and a shot always gives one', async () => {
+    const { of, act, on } = await opened(() => NOT_THE_KEY)
+    const step = { do: 'fill', on: on('b'), text: '8' }
+    expect((await act(step)).picture).toBe(true)
+    const again = await act(step)
+    expect(again.picture).toBe(false)
+    expect(again.text).toContain('the picture is the same as the last one')
+    expect(again.text).toContain('its place in the last picture')
+    const shot = await of.call('shot', { app: 'Notes', window: on('b').split(':')[0]! })
+    expect(shot.picture).toBe(true)
+  })
+
   it('is handed to nobody before it was tried by sight, and that is said once', async () => {
     const { act, handsOver, on } = await opened(() => NOT_THE_KEY)
     await act({ do: 'fill', on: on('b'), text: '8' })

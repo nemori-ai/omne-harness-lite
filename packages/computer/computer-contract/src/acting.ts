@@ -138,5 +138,6 @@ export type ActReport = Readonly<{
   stopped: Stopped | null
   change: Change | null
   shown: Found | null
-  frame: WindowFrame | null
+  /** 'same': nothing in it is other than in the last one of this window that was given. */
+  frame: WindowFrame | 'same' | null
 }>

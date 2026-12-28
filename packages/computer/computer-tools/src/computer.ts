@@ -256,7 +256,7 @@ async function acted(args: Arguments, desktop: Desktop, context: Context): Promi
   }))
   return {
     text: actText(settled.value, look, steps),
-    frame,
+    frame: frame === 'same' ? null : frame,
     data: { window, steps: ends, stopped, shown: shown?.items ?? null },
   }
 }
