@@ -78,9 +78,13 @@ export function codeFault(codes: readonly (string | null)[], words: string | nul
   return code === null ? fault : { ...fault, ...marksOf(code) }
 }
 
+const UNAUTHENTICATED = 401
+
 /** The fault of an answer whose status alone says too little: a 403 is a key without the right or a refused content,
- *  a 429 a passing limit or an empty account. Null when its body gives no name known here. */
+ *  a 429 a passing limit or an empty account. Null when its body gives no name known here, and for a 401, whose status
+ *  says all there is: OpenAI names a wrong key an `invalid_request_error`. */
 export function namedFault(status: number, body: string): ModelFault | null {
+  if (status === UNAUTHENTICATED) return null
   const code = namesIn(body).find(each => BY_CODE.has(each))
   const cause = code === undefined ? undefined : BY_CODE.get(code)
   if (code === undefined || cause === undefined) return null

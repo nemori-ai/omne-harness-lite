@@ -131,7 +131,12 @@ export async function withUpstream(
       {
         ...options,
         modelEndpoints: { openai: upstream.url },
-        extraHistoryKinds: ['session.loop-selected', 'intake.routed', 'message.system_reminder'],
+        extraHistoryKinds: [
+          'session.loop-selected',
+          'intake.routed',
+          'message.system_reminder',
+          ...(options.extraHistoryKinds ?? []),
+        ],
       },
       async tree => {
         await setModelSwitches(tree, { 'gpt-live-1.1': true }, 'live', 'openai')

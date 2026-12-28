@@ -334,7 +334,12 @@ describe('a direct live session through the transport (C301)', () => {
   })
 
   it.each([
-    ['a key that is wrong', 401, { code: 'invalid_api_key', param: null }, 'credential'],
+    [
+      'a key that is wrong',
+      401,
+      { type: 'invalid_request_error', code: 'invalid_api_key', param: null },
+      'credential',
+    ],
     ['an empty account', 429, { code: 'insufficient_quota', param: null }, 'quota'],
     ['too many asked', 429, { code: 'rate_limit_exceeded', param: null }, 'throttled'],
     ['no such model', 400, { code: 'invalid_model', param: 'session.model' }, 'model'],
