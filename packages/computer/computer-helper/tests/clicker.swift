@@ -4,6 +4,7 @@ import AppKit
 /// often they pressed and how often the window heard of it.
 @main struct Asked {
   static let app = NSApplication.shared
+  static let hardlyRests = CommandLine.arguments.contains("hardly-rests")
   nonisolated(unsafe) static var (pressed, heard, let_go) = (0, 0, 0)
   final class Pad: NSView {
     override func mouseDown(with _: NSEvent) { Asked.heard += 1 }
@@ -35,7 +36,9 @@ import AppKit
         }
         pressed += 1
         // Many at once, then a while: nobody presses on without end, and what is dragged begins only once they rest a moment.
-        usleep(pressed % 10 == 0 ? 600_000 : 30_000)
+        // Where they hardly rest it is just long enough for a menu to be opened, and only each fourth time for one to be used.
+        let rest: useconds_t = !hardlyRests ? 600_000 : pressed % 40 == 0 ? 2_000_000 : 420_000
+        usleep(pressed % 10 == 0 ? rest : 30_000)
       }
       usleep(400_000)
       print("{\"pressed\":\(pressed),\"heard\":\(heard),\"up\":\(let_go)}")

@@ -117,6 +117,40 @@ it(
   },
 )
 
+it(
+  'opens a menu again that a press of the person closed, wherever they pressed',
+  { skip: !MAY_ADD_A_SCREEN, timeout: 200_000 },
+  async () => {
+    const log = trialLog('boxes')
+    log.forget()
+    const presses = trialProgram('clicker.swift')
+    const names = Array.from({ length: 12 }, (_, nth) => (nth % 2 === 0 ? 'Two' : 'Three'))
+    const { came, seen } = await trials(
+      ['Trial Boxes'],
+      async ({ agent, noted }) => {
+        const ends = await presses.begins(['hardly-rests'])
+        await noted('boxes', async () => {
+          const { ref, act } = await agent('boxes', 'Trial Boxes')
+          const steps: StepReport[] = []
+          for (const name of names) {
+            const on = await ref(/pop up button "Few" .*?ref=(\S+)/u)
+            steps.push(...(await act({ do: 'menu', on, path: [name] })).steps)
+          }
+          return steps.filter(({ end }) => end === 'refused')
+        })
+        await ends()
+      },
+      { clicks: true },
+    )
+    presses.ends()
+    expect(came).toEqual({ boxes: [] })
+    expect(log.lines().filter(line => line.startsWith('pick '))).toEqual(
+      names.map(name => `pick ${name}`),
+    )
+    expect(seen).toMatchObject(UNSEEN)
+  },
+)
+
 /** How often a menu is opened, how long it stands open, and how long none does. The first is longer than anything is watched
  * after what was done last; in the others a key goes down with a menu open and comes up without, and the other way about. */
 const ROUNDS = [

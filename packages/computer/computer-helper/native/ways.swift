@@ -5,6 +5,9 @@ import ApplicationServices
 private let pressed = [
   kAXButtonRole, kAXCheckBoxRole, kAXRadioButtonRole, kAXDisclosureTriangleRole, "AXLink", "AXSwitch", "AXTab",
 ]
+
+private func now() -> Double { ProcessInfo.processInfo.systemUptime }
+
 /// Parts of a window that a drag moves, and nothing leaves it by.
 private let moving: Set = [kAXSliderRole, kAXValueIndicatorRole, kAXScrollBarRole, kAXSplitterRole, kAXHandleRole]
 /// Commands that put something over what the person sees, take it away from them, or write over what they copied, by the
@@ -285,25 +288,36 @@ extension Hand {
       let before = over.all(of: number, pid)
       try Turn.whileHeard(orElse: { for down in [true, false] { aim.key(53, down: down) } }) { isHeard in
         var menu: AXUIElement?
-        // An application that was only just shown may close the first one again. To open it changes nothing.
-        for _ in 0..<2 where menu == nil {
+        // An application that was only just shown may close the first one again. To open it changes nothing. A press of the person
+        // closes every menu there is, whosesoever: that was no try, and it is opened again at once.
+        var (tries, isPressedAway) = (0, false)
+        let end = now() + 6
+        while menu == nil, tries < 2, now() < end {
           try go()
           // The person may have come in between.
           guard try until(1_000, { try go(); return isFree() }) else { throw Unable.oneAtATime }
           acts()
+          let opened = now()
           aim.mouse(isButton ? .leftMouseDown : .rightMouseDown, at: place, count: 1, flags: [])
           usleep(12_000)
           aim.mouse(isButton ? .leftMouseUp : .rightMouseUp, at: place, count: 1, flags: [])
           // The window server may take half a second to tell of the windows, and more than once.
+          isPressedAway = false
           _ = try until(2_000) {
-            guard let up = over.all(of: number, pid).first(where: { isNew($0, before) }) else { return false }
+            guard let up = over.all(of: number, pid).first(where: { isNew($0, before) }) else {
+              // One that comes only after the press stays open.
+              let ago = Presses.now.since([.leftMouseDown, .rightMouseDown, .otherMouseDown])
+              isPressedAway = ago > 0.2 && ago < now() - opened
+              return isPressedAway
+            }
             menu = try OverWindows.menu(CGPoint(x: up.frame.midX, y: up.frame.midY), app)?.menu
             guard let found = menu, try !children(of: found).isEmpty else { menu = nil; return false }
             return true
           }
           if menu == nil { closes(nil, aim, before) }
+          if !isPressedAway { tries += 1 }
         }
-        guard let menu else { throw Unable.unfit }
+        guard let menu else { throw isPressedAway ? Unable.oneAtATime : Unable.unfit }
         do {
           let item = try item(step["path"] as? [String] ?? [], among: children(of: menu))
           if try touches(item) { throw Unable.touchesPerson }
@@ -530,7 +544,6 @@ extension Hand {
       downs.empty()
       if isLate { Turn.givesUp(pid, liftedWithin: 10) { aim.key(53, down: $0) } }
     }
-    let now = { ProcessInfo.processInfo.systemUptime }
     // When it was last asked and not lifted yet, and whether it is by now.
     var (notYet, isUp) = (now(), false)
     /// What the system carries is put down in whatever window is in front at that place, whosesoever it is.
