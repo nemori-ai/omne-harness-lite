@@ -65,7 +65,7 @@ import Carbon
       window.makeKeyAndOrderFront(nil)
       app.activate(ignoringOtherApps: true)
       window.makeFirstResponder(page)
-      chooses("com.apple.keylayout.ABC")
+      plainly()
       if isFull {
         window.collectionBehavior = .fullScreenPrimary
         page.autoresizingMask = [.width, .height]
@@ -198,7 +198,7 @@ import Carbon
     }
     usleep(400_000)
     let written = DispatchQueue.main.sync { () -> String in
-      defer { page.string = ""; chooses("com.apple.keylayout.ABC") }
+      defer { page.string = ""; plainly() }
       return page.string
     }
     usleep(300_000)
@@ -285,6 +285,15 @@ import Carbon
   }
   static func chooses(_ id: String) {
     let all = TISCreateInputSourceList([kTISPropertyInputSourceID: id] as CFDictionary, false)?.takeRetainedValue() as? [TISInputSource]
-    if let one = all?.first { TISSelectInputSource(one) }
+    takes(all?.first, id)
+  }
+  /// Back to letters as they are, in whichever layout this machine has for them.
+  static func plainly() { takes(TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(), "a layout for letters") }
+  /// Where it is not to be had, all that is typed after would count as lost.
+  static func takes(_ source: TISInputSource?, _ name: String) {
+    guard let source, TISSelectInputSource(source) == noErr else {
+      print("no such way of typing here: \(name)")
+      exit(1)
+    }
   }
 }
