@@ -390,6 +390,33 @@ describe('a way that touched what the person has', () => {
     expect(account.ways).toEqual({})
   })
 
+  it('goes on where only waking the application did, and leaves it to rest from then on', async () => {
+    const { hands, account, window, act } = await opened()
+    hands.next = () => {
+      hands.touch('woken')
+      return { kind: 'sent', kept: true }
+    }
+    expect(await act(go(window), pick(window))).toMatchObject({
+      steps: [{ end: 'done' }, { end: 'done' }],
+      stopped: null,
+    })
+    expect(hands.did.map(step => 'asleep' in step)).toEqual([false, true])
+    await settled()
+    const row = (app: string) => JSON.stringify(['native wake', 'paper', app, '1'])
+    expect(account.ways).toEqual({ [row('key.notes')]: 'woken' })
+    // Nearly all the others need it.
+    const other = { key: 'other', version: '1', system: 'paper' }
+    expect(isOff([row('a'), row('b'), row('c')], other, 'native wake')).toBe(false)
+    expect(isOff([row('other')], other, 'native wake')).toBe(true)
+  })
+
+  it('has the window hear a key first also in a page, and a press there as it is', () => {
+    const page = [at(seen('web', 'web area', ''), 0), at(seen('go', 'button', 'Go'), 1)]
+    const press: ActStep = { do: 'press', key: 'p', held: ['cmd'] }
+    expect(wayOf(press, [], page)).toMatchObject({ step: { do: 'key', turn: true } })
+    expect(wayOf(click(), [on('go')], page)).toMatchObject({ step: { do: 'click', turn: false } })
+  })
+
   it('stays off with the next holder, for this version of the application on this system', () => {
     const cell = 'native pick'
     const row = (key: string, version = '1', system = 'paper') =>

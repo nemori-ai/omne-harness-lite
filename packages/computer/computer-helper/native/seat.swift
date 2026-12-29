@@ -133,6 +133,8 @@ final class SeatWatch: @unchecked Sendable {
     var stay = Stay()
     /// While it is only being woken, and whether its windows came up for that.
     var isWoken = false
+    /// It is awake until then with no step under way there: a window it brings up meanwhile is no less in the way.
+    var awakeUntil = -Double.infinity
     var cameUp = false
   }
   /// One that is being opened: it is known by where it lies until the system has started it.
@@ -187,9 +189,12 @@ final class SeatWatch: @unchecked Sendable {
     for look in [watch, asks, lists] {
       let thread = Thread { [self] in
         while true {
-          lock.withLock { while isIdle { lock.wait() } }
+          let isEasy = lock.withLock {
+            while isIdle { lock.wait() }
+            return self.isEasy
+          }
           autoreleasepool(invoking: look)
-          usleep(6_000)
+          usleep(isEasy ? 30_000 : 6_000)
         }
       }
       thread.qualityOfService = .userInteractive
@@ -283,8 +288,20 @@ final class SeatWatch: @unchecked Sendable {
   func ends(on target: pid_t) {
     lock.withLock {
       let wasTold = all[target]?.told != nil
-      all[target]?.until = uptime() + (wasTold ? 1.5 : 1)
+      let awake = all[target]?.awakeUntil ?? 0
+      all[target]?.until = max(uptime() + (wasTold ? 1.5 : 1), awake)
     }
+  }
+  func staysAwake(_ target: pid_t, for seconds: Double) {
+    lock.withLock {
+      all[target]?.awakeUntil = uptime() + seconds
+      if seconds == 0, all[target]?.until != nil { all[target]?.until = uptime() + 1 }
+    }
+  }
+  /// While nothing is under way anywhere there is time to look.
+  private var isEasy: Bool {
+    let now = uptime()
+    return opening.isEmpty && all.values.allSatisfy { $0.until != nil && now - $0.sentAt > 1.5 }
   }
 
   /// Its windows are about to be shown: one that asked for the front while it was hidden is given it then.

@@ -60,6 +60,7 @@ struct Hand {
   let downs: DownBox
   let over: OverWindows
   let pointers: Pointers
+  let awake: Woken
   /// On the screen of the agents nobody else is at the application, and it need not rest between two steps.
   let staysAwake: Bool
   /// Keeps the keys of the person from an application while something is done there; false where that cannot be.
@@ -69,11 +70,13 @@ struct Hand {
   var isInUse = false
   /// Whether the application is left to rest, for it comes up over the person's when it is woken.
   private var isAsleep = false
+  /// Whether it is awake still from the step before.
+  private var isAwake = false
   var sent = false { didSet { if sent { seat.acts(on: window.run.pid) } } }
 
-  init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch, downs: DownBox, over: OverWindows, pointers: Pointers, staysAwake: Bool) {
-    (self.window, self.batch, self.stops, self.seat, self.downs, self.over, self.pointers, self.staysAwake) =
-      (window, batch, stops, seat, downs, over, pointers, staysAwake)
+  init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch, downs: DownBox, over: OverWindows, pointers: Pointers, awake: Woken, staysAwake: Bool) {
+    (self.window, self.batch, self.stops, self.seat, self.downs, self.over, self.pointers, self.awake, self.staysAwake) =
+      (window, batch, stops, seat, downs, over, pointers, awake, staysAwake)
     app = AXUIElementCreateApplication(window.run.pid)
   }
 
@@ -81,6 +84,9 @@ struct Hand {
     // What shows only under the pointer is there until it is pressed, however long that has to wait.
     if step["do"] as? String != "click" { pointers.moves(window.number) }
     isAsleep = step["asleep"] as? Bool ?? false
+    let before = awake.takes(window.run.pid)
+    isAwake = before != nil
+    defer { if let before, !awake.has(before.pid) { awake.keeps(before) } }
     do {
       switch step["do"] as? String {
       case "click": try click(step)
@@ -186,22 +192,21 @@ struct Hand {
       return try work(self.aim())
     }
     acts()
-    var isAwake = false
-    defer { if isAwake { rests(aim) } }
+    var staysSo = false
+    defer { if staysSo, !staysAwake { awake.keeps(aim) } }
     try go()
-    isAwake = true
+    staysSo = true
     // One that comes up over the person's as soon as it is woken is let rest again, and hears all the rest as it is: nothing
     // of the step was sent yet.
-    if !staysAwake, try seat.isBroughtUp(aim.pid, by: { try gets(aim, hears: window.hasKeyboard) }) {
-      isAwake = false
-      rests(aim)
-    } else if staysAwake {
+    if staysAwake {
       try gets(aim, hears: window.hasKeyboard)
+    } else if try !(isAwake && window.hasKeyboard()), try seat.isBroughtUp(aim.pid, by: { try gets(aim, hears: window.hasKeyboard) }) {
+      staysSo = false
+      aim.rests()
     }
     // The person may have moved it, or it has scrolled, since it was aimed at.
     try work(self.aim())
   }
-  func rests(_ aim: Aim) { if !staysAwake { aim.rests() } }
   /// The window gets the keyboard of its application, and is left with it.
   func gets(_ aim: Aim, hears: () throws -> Bool) throws {
     for _ in 0..<2 where try !hears() {

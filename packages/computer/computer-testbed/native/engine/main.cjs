@@ -64,6 +64,21 @@ onscroll = () => { if (scrollY > 50) says('scrolled'); clearTimeout(moved); move
 onresize = () => { if (innerHeight > 300) scrollTo(0, 0); onscroll() }
 by('line').onchange = () => says('line ' + by('line').value)
 by('area').oninput = () => says('area ' + by('area').value)
+// What is looked for by name comes up over the page, and goes as soon as the window has the keyboard no more.
+const shuts = why => { const box = by('finds'); if (box) { box.remove(); says('finds ' + why) } }
+onkeydown = event => {
+  if (event.key !== 'p' || !event.metaKey) return
+  event.preventDefault()
+  shuts('again')
+  const box = document.createElement('input')
+  Object.assign(box, { id: 'finds', ariaLabel: 'Finds', style: 'position:fixed;top:40px;left:200px' })
+  box.onkeydown = ({ key }) => { if (key === 'Enter') shuts('found ' + box.value) }
+  document.body.append(box)
+  box.focus()
+  if (!document.hasFocus()) return shuts('left')
+  says('finds up')
+}
+onblur = () => { shuts('left'); says('rests') }
 document.addEventListener('visibilitychange', () => says((document.hidden ? 'covered ' : 'seen ') + name))
 </script>`
 const open = () =>
