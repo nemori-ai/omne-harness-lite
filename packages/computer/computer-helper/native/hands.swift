@@ -310,8 +310,7 @@ struct Hand {
       let place = try place(spot, in: aim)
       // What shows only under the pointer goes again before the next picture is drawn: the button is up by then.
       let isPointed = pointers.isIn(window.number)
-      // What only draws goes by where the pointer was said to be, also for the keys that come after, and a press takes that away.
-      let isShown = spot["point"] != nil
+      let isOnlyDrawn = try !staysAwake && spot["point"] != nil && isDrawn(at: place, in: aim)
       if isPointed {
         try pointers.comes(aim, place)
         usleep(30_000)
@@ -321,7 +320,7 @@ struct Hand {
         for at in 1...count {
           try go()
           sent = true
-          if isPointed || isShown { aim.mouse(.mouseMoved, at: place, count: 0, flags: held) }
+          if isPointed || isOnlyDrawn { aim.mouse(.mouseMoved, at: place, count: 0, flags: held) }
           aim.mouse(.leftMouseDown, at: place, count: at, flags: held)
           if !isPointed { usleep(12_000) }
           defer {
@@ -334,7 +333,7 @@ struct Hand {
           try stays(seconds, go)
         }
       }
-      if isShown { aim.mouse(.mouseMoved, at: place, count: 0, flags: []) }
+      if isOnlyDrawn { pointers.puts(aim, place) }
     } }
   }
 
@@ -355,7 +354,7 @@ struct Hand {
     guard staysAwake else {
       guard spot["point"] != nil, case let place = try point(spot, in: aim), try isDrawn(at: place, in: aim) else { throw Unable.notTheKeyWindow }
       sent = true
-      return aim.mouse(.mouseMoved, at: place, count: 0, flags: [])
+      return pointers.puts(aim, place)
     }
     try reveal(spot, in: aim)
     acts()
@@ -371,6 +370,7 @@ struct Hand {
     try go()
     try turned(step, aim) { aim in
       try goes()
+      pointers.putsAgain(aim)
       guard let seconds = step["seconds"] as? Double else { return strike(key.code, held, key.text, aim) }
       try keeps(key, held, aim, seconds)
     }
@@ -517,6 +517,7 @@ struct Hand {
       aim.mouse(.leftMouseDown, at: place, count: 1, flags: [])
       usleep(12_000)
       aim.mouse(.leftMouseUp, at: place, count: 1, flags: [])
+      if try !staysAwake && isDrawn(at: place, in: aim) { pointers.puts(aim, place) }
       usleep(200_000)
       try hears()
       try say(step["text"] as? String ?? "", aim)
