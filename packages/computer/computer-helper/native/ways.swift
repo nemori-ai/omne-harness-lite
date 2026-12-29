@@ -393,7 +393,9 @@ extension Hand {
       for _ in 0..<max(1, min(Int(step["pages"] as? Double ?? 1), 20)) {
         try go()
         sent = true
-        aim.scroll(x: Int32((x * size.width * 0.9).rounded()), y: Int32((y * size.height * 0.9).rounded()), at: at, flags: held)
+        aim.holding(held) { held in
+          aim.scroll(x: Int32((x * size.width * 0.9).rounded()), y: Int32((y * size.height * 0.9).rounded()), at: at, flags: held)
+        }
         usleep(60_000)
       }
     }
@@ -409,7 +411,7 @@ extension Hand {
     func wheel(_ x: CGFloat, _ y: CGFloat) throws {
       try go()
       sent = true
-      aim.scroll(x: Int32(x.rounded()), y: Int32(y.rounded()), at: middle, flags: held)
+      aim.holding(held) { aim.scroll(x: Int32(x.rounded()), y: Int32(y.rounded()), at: middle, flags: $0) }
       usleep(60_000)
     }
     let by = step["by"] as? String ?? "down"

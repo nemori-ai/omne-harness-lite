@@ -67,6 +67,8 @@ struct Hand {
   let app: AXUIElement
   /// Whether this step already saw to it that the application takes itself for the one in use.
   var isInUse = false
+  /// Whether the application is left to rest, for it comes up over the person's when it is woken.
+  private var isAsleep = false
   var sent = false { didSet { if sent { seat.acts(on: window.run.pid) } } }
 
   init(_ window: Window, batch: String, stops: Stops, seat: SeatWatch, downs: DownBox, over: OverWindows, pointers: Pointers, staysAwake: Bool) {
@@ -78,6 +80,7 @@ struct Hand {
   mutating func take(_ step: [String: Any]) throws -> Came {
     // What shows only under the pointer is there until it is pressed, however long that has to wait.
     if step["do"] as? String != "click" { pointers.moves(window.number) }
+    isAsleep = step["asleep"] as? Bool ?? false
     do {
       switch step["do"] as? String {
       case "click": try click(step)
@@ -167,7 +170,9 @@ struct Hand {
   /// Chromium takes a press in a page whoever has the keyboard; WebKit takes one in a window without it for nothing more than
   /// being woken, and tells the page of none.
   private func turns(_ step: [String: Any], _ aim: Aim) throws -> Bool {
-    if step["turn"] as? Bool == true || staysAwake { return step["turn"] as? Bool == true }
+    if staysAwake { return step["turn"] as? Bool == true }
+    if isAsleep { return false }
+    if step["turn"] as? Bool == true { return true }
     guard let spot = step["at"] as? [String: Any] else { return false }
     let one = try spot["element"] == nil ? under(point(spot, in: aim), in: aim) : element(spot)
     return try Engine(one) == .webkit
@@ -185,7 +190,14 @@ struct Hand {
     defer { if isAwake { rests(aim) } }
     try go()
     isAwake = true
-    try gets(aim, hears: window.hasKeyboard)
+    // One that comes up over the person's as soon as it is woken is let rest again, and hears all the rest as it is: nothing
+    // of the step was sent yet.
+    if !staysAwake, try seat.isBroughtUp(aim.pid, by: { try gets(aim, hears: window.hasKeyboard) }) {
+      isAwake = false
+      rests(aim)
+    } else if staysAwake {
+      try gets(aim, hears: window.hasKeyboard)
+    }
     // The person may have moved it, or it has scrolled, since it was aimed at.
     try work(self.aim())
   }
@@ -212,7 +224,11 @@ struct Hand {
     try go()
     try hears()
   }
-  func hears() throws { guard try window.hasKeyboard() else { throw Unable.notTheKeyWindow } }
+  func hears() throws {
+    // One that rests tells of no window that has the keyboard: what it hears then is for the one it has before the others.
+    if isAsleep, inOrder().first(where: { $0.pid == window.run.pid })?.id == window.number { return }
+    guard try window.hasKeyboard() else { throw Unable.notTheKeyWindow }
+  }
 
   /// A place in the window: of an element its middle, or a place in a picture taken when the window was this large.
   /// `opening`: what opens a menu is what is looked for there.
@@ -284,25 +300,29 @@ struct Hand {
       let place = try place(spot, in: aim)
       // What shows only under the pointer goes again before the next picture is drawn: the button is up by then.
       let isPointed = pointers.isIn(window.number)
+      // What only draws goes by where the pointer was said to be, also for the keys that come after.
+      let isShown = spot["point"] != nil
       if isPointed {
         try pointers.comes(aim, place)
         usleep(30_000)
       }
       pointers.moves(window.number)
-      for at in 1...count {
-        try go()
-        sent = true
-        if isPointed { aim.mouse(.mouseMoved, at: place, count: 0, flags: held) }
-        aim.mouse(.leftMouseDown, at: place, count: at, flags: held)
-        if !isPointed { usleep(12_000) }
-        defer {
-          aim.mouse(.leftMouseUp, at: place, count: at, flags: held)
-          usleep(12_000)
+      try aim.holding(CGEventFlags(rawValue: UInt64(held.rawValue))) { _ in
+        for at in 1...count {
+          try go()
+          sent = true
+          if isPointed || isShown { aim.mouse(.mouseMoved, at: place, count: 0, flags: held) }
+          aim.mouse(.leftMouseDown, at: place, count: at, flags: held)
+          if !isPointed { usleep(12_000) }
+          defer {
+            aim.mouse(.leftMouseUp, at: place, count: at, flags: held)
+            usleep(12_000)
+          }
+          guard at == count, let seconds = step["seconds"] as? Double else { continue }
+          downs.put(Down(run: window.run.name, window: window.number, at: place, bounds: aim.bounds))
+          defer { downs.empty() }
+          try stays(seconds, go)
         }
-        guard at == count, let seconds = step["seconds"] as? Double else { continue }
-        downs.put(Down(run: window.run.name, window: window.number, at: place, bounds: aim.bounds))
-        defer { downs.empty() }
-        try stays(seconds, go)
       }
     } }
   }
@@ -345,18 +365,20 @@ struct Hand {
     sent = true
     let heard = Down.Key(pid: aim.front?.pid ?? aim.pid, code: key.code)
     downs.put(Down(run: window.run.name, window: window.number, at: .zero, bounds: aim.bounds, key: heard))
-    aim.key(key.code, flags: held, text: key.text, down: true)
-    defer {
-      aim.key(key.code, flags: held, text: key.text, down: false)
-      downs.empty()
+    defer { downs.empty() }
+    try aim.holding(held) { held in
+      aim.key(key.code, flags: held, text: key.text, down: true)
+      defer { aim.key(key.code, flags: held, text: key.text, down: false) }
+      try stays(seconds, goes)
     }
-    try stays(seconds, goes)
   }
   mutating func strike(_ code: CGKeyCode, _ held: CGEventFlags = [], _ text: String? = nil, _ aim: Aim) {
     sent = true
-    for down in [true, false] {
-      aim.key(code, flags: held, text: text, down: down)
-      usleep(12_000)
+    aim.holding(held) { held in
+      for down in [true, false] {
+        aim.key(code, flags: held, text: text, down: down)
+        usleep(12_000)
+      }
     }
   }
 

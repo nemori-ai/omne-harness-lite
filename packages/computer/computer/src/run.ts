@@ -28,7 +28,7 @@ import {
   type HandSpot,
   type StepPlace,
 } from './hands.ts'
-import { byOf, type By, type Tried, type WaysOff } from './seat.ts'
+import { byOf, WAKING, type By, type Tried, type WaysOff } from './seat.ts'
 import type { Timers } from './timers.ts'
 import { says, Stillness, type Glance, type WaitStep } from './waiting.ts'
 import { WRITABLE, wayOf, type Way } from './ways.ts'
@@ -194,8 +194,11 @@ export class Run {
     return this.lost || kept ? 'unread' : this.order.look()
   }
   touched(number: number, what: string): void {
+    const { off } = this.tools
+    // Nothing of the step was sent by then, and it goes on without.
+    if (what === 'woken') return off.touched(this.order.app, { cell: WAKING }, what)
     const by = this.by[number]
-    if (by !== undefined) this.tools.off.touched(this.order.app, by, what)
+    if (by !== undefined) off.touched(this.order.app, by, what)
     this.cut('seat')
   }
   private apply(event: BatchEvent) {
@@ -375,12 +378,13 @@ export class Run {
   private async sent(number: number, way: Way): Promise<HandAnswer> {
     const { id: window } = this.order
     const marks = this.tools.marks.wanted(this.order.window) && { marks: true as const }
+    const isAsleep = 'turn' in way.step && this.tools.off.off(this.order.app, WAKING)
     try {
       return await this.tools.hands.act({
         window,
         batch: this.name,
         number,
-        step: way.step,
+        step: isAsleep ? { ...way.step, asleep: true } : way.step,
         ...marks,
       })
     } catch (error) {
