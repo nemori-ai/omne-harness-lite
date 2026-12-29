@@ -73,6 +73,8 @@ onkeydown = event => {
   const box = document.createElement('input')
   Object.assign(box, { id: 'finds', ariaLabel: 'Finds', style: 'position:fixed;top:40px;left:200px' })
   box.onkeydown = ({ key }) => { if (key === 'Enter') shuts('found ' + box.value) }
+  // Busy as it is pressed: letters are taken in then before what it was asked meanwhile.
+  box.onmousedown = () => { for (const from = performance.now(); performance.now() - from < 150;); }
   document.body.append(box)
   box.focus()
   if (!document.hasFocus()) return shuts('left')

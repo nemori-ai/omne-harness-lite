@@ -128,3 +128,28 @@ it(
     expect(waysOff).toEqual([])
   },
 )
+
+it(
+  'writes every letter after the one before it, in a page that is slow to do what it is asked',
+  { skip: !MAY_ADD_A_SCREEN, timeout: 200_000 },
+  async () => {
+    const page = trialLog('shell')
+    page.forget()
+    const { came } = await trials(['TrialShell'], async ({ agent, noted }) => {
+      execFileSync('/usr/bin/open', ['-g', join(TRIAL_APPS, 'Trial Shell.app')])
+      await sleep(3_500)
+      execFileSync('/usr/bin/open', ['-a', 'Finder'])
+      await sleep(1_000)
+      const own = await agent('writes', 'Trial Shell')
+      await noted('rounds', async () => {
+        for (let round = 0; round < 6; round += 1) {
+          await own.act({ do: 'press', key: 'p', held: ['cmd'] })
+          const on = await own.ref(/text field "Finds" .*?ref=(\S+)/u)
+          await own.act({ do: 'fill', on, text: 'runbook', where: 'all', finish: 'enter' })
+        }
+        return page.lines().filter(line => line.startsWith('finds found'))
+      })
+    })
+    expect(came).toEqual({ rounds: Array.from({ length: 6 }, () => 'finds found runbook') })
+  },
+)
