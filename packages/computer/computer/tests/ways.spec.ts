@@ -400,7 +400,7 @@ describe('a way that touched what the person has', () => {
       steps: [{ end: 'done' }, { end: 'done' }],
       stopped: null,
     })
-    expect(hands.did.map(step => 'asleep' in step)).toEqual([false, true])
+    expect(hands.did.map(step => 'asleep' in step && step.asleep)).toEqual([false, true])
     await settled()
     const row = (app: string) => JSON.stringify(['native wake', 'paper', app, '1'])
     expect(account.ways).toEqual({ [row('key.notes')]: 'woken' })
@@ -422,7 +422,7 @@ describe('a way that touched what the person has', () => {
     })
     hands.next = () => ({ kind: 'sent', kept: true })
     expect((await act(go(window))).steps).toMatchObject([{ end: 'done' }])
-    expect(hands.did.map(step => 'asleep' in step)).toEqual([false, true])
+    expect(hands.did.map(step => 'asleep' in step && step.asleep)).toEqual([false, true])
     await settled()
     expect(Object.keys(account.ways)).toEqual([
       JSON.stringify(['native wake', 'paper', 'key.notes', '1']),

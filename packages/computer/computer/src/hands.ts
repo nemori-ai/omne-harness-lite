@@ -6,8 +6,7 @@ export type HandSpot =
   | Readonly<{ point: readonly [number, number]; size: readonly [number, number] }>
 type On<K extends string> = Readonly<{ do: K; element: string }>
 type Turning = Readonly<{ turn: boolean; asleep?: true }>
-/** One step as it is carried out: which way it goes was chosen before. `turn`: the window gets the keyboard first, but for one
- * that is left `asleep`, for its application comes up when it is woken. */
+/** One step as it is carried out: which way it goes was chosen before. `turn`: the window gets the keyboard first, if not `asleep`. */
 export type HandStep =
   | (Readonly<{
       do: 'click'

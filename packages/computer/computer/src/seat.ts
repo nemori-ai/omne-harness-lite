@@ -6,7 +6,6 @@ import type { Timers } from './timers.ts'
 import { within, type Way } from './ways.ts'
 
 const AGAIN_MS = 1000
-/** To have an application take itself for the one in use before it is sent anything: some bring their windows up for it. */
 export const WAKING = 'native wake'
 const CONTROL_CHARS = 120
 /** An element of a page or of SwiftUI takes input another way than the rest, and what only a picture shows a third. */
@@ -59,7 +58,6 @@ export function isOff(rows: Iterable<string>, app: Tried, cell: Cell | Control):
     if (key !== app.key) others.add(key!)
     else if (version === app.version) return true
   }
-  // The rest is sent all the same where one is not woken, and nearly all need it.
   if (cell === WAKING) return false
   return !cell.includes(' · ') && others.size >= APPS_TO_BE_OFF_EVERYWHERE
 }

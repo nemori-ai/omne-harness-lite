@@ -75,7 +75,6 @@ const WAYS: Ways = {
     )
     if (inPassword && writes(step)) return 'secret'
     const { key, held, seconds } = step
-    // Also in a page: what a key brings up there goes at once where the window has no keyboard.
     const way = { do: 'key', key, held, turn: true, ...lasting(seconds) } as const
     return { step: way, at: null, proves: 'itself' }
   },
