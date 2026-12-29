@@ -222,6 +222,22 @@ describe('a place in a picture', () => {
     expect(hands.did).toMatchObject([{ at: { point: [400, 200], size: [800, 600] } }])
   })
 
+  it('is where a key goes once the pointer was put there, and nothing is pressed on the strength of that', async () => {
+    const { desktop, hands, window, act } = await opened()
+    await desktop.shot('mine', 's', { allowed: NOTES, window, scope: null, longSide: 1000 })
+    const over = (on: string | readonly [number, number]): ActStep => ({ do: 'hover', on })
+    const key: ActStep = { do: 'press', key: 'f4', held: [] }
+    const ends = async (...steps: ActStep[]) => (await act(...steps)).steps.map(({ end }) => end)
+    expect(await ends(over([500, 250]), key)).toEqual(['sent', 'sent'])
+    expect(await ends(over([500, 250]), { ...click(), on: [500, 250] })).toEqual([
+      'sent',
+      'not-done',
+    ])
+    // What shows under it may well be told of there.
+    expect(await ends(over(`${window}:b`), key)).toEqual(['sent', 'not-done'])
+    expect(hands.did.map(step => step.do)).toEqual(['hover', 'key', 'hover', 'hover'])
+  })
+
   it('counts from the corner of the part that was looked at more closely, as deep as one likes', async () => {
     const { desktop, hands, window, act } = await opened()
     const shot = (region: ScreenPart | null) =>

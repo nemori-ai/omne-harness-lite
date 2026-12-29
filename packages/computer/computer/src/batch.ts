@@ -8,7 +8,6 @@ export type StepNeed = Readonly<{
   /** It only moves the keyboard or puts something away, and what says itself where it goes does not go by that. */
   moves?: true
   aims?: true
-  /** It only says where the pointer is. */
   points?: true
 }>
 export type Outcome = 'done' | 'sent' | 'refused' | 'unknown'
@@ -59,8 +58,7 @@ function end(state: BatchState, why: Ending): Step {
   return { state: { ...state, asked: false, over: true }, effects: [{ do: 'end', ends, why }] }
 }
 
-/** The step that the next one counts on: a key goes by none that only pointed and that nobody saw anything come of. */
-function basisOf({ steps, ends }: BatchState, next: StepNeed): number {
+function lastThatCounts({ steps, ends }: BatchState, next: StepNeed): number {
   let at = ends.length - 1
   while (next.aims !== true && steps[at]?.points === true && ends[at] === 'sent') at -= 1
   return at
@@ -71,7 +69,7 @@ function onward(state: BatchState): Step {
   const next = state.steps[step]
   if (next === undefined) return end(state, state.cut === 'seat' ? 'seat' : null)
   if (state.cut !== null) return end(state, state.cut)
-  const at = basisOf(state, next)
+  const at = lastThatCounts(state, next)
   if (
     state.ends[at] === 'sent' &&
     next.looks !== true &&

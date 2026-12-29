@@ -35,6 +35,14 @@ let touched = false
 let bad = false
 let steps = 0
 
+/** Pressed on the strength of what nobody saw. That the keyboard moved is no matter to what is aimed, and where the pointer was
+ * put says nothing of what came before. */
+function isBlind(step: number): boolean {
+  const unseen = (at: number) => said[at] === 'sent'
+  if (step === 7) return unseen(6) && unseen(5)
+  return (step === 1 || step === 4) && unseen(step - 1)
+}
+
 function apply(event: BatchEvent) {
   const next = stepBatch(state, event)
   state = next.state
@@ -42,11 +50,8 @@ function apply(event: BatchEvent) {
     if (effect.do === 'halt') halted += 1
     if (effect.do === 'end') ended = [...ended, { ends: effect.ends, why: effect.why }]
     if (effect.do !== 'ask') continue
-    if (cutAt !== null || ended.length > 0 || effect.step !== asked.length) bad = true
-    // Nobody saw that it was typed, or that the last was pressed; that the keyboard moved is no matter to what is aimed.
-    if (said[effect.step - 1] === 'sent' && (effect.step === 1 || effect.step === 4)) bad = true
-    // Where the pointer was put says nothing of what came before.
-    if (effect.step === 7 && said[6] === 'sent' && said[5] === 'sent') bad = true
+    bad ||=
+      cutAt !== null || ended.length > 0 || effect.step !== asked.length || isBlind(effect.step)
     asked = [...asked, effect.step]
   }
 }

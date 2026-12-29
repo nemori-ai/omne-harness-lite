@@ -64,6 +64,8 @@ describe('how far a batch of steps came', () => {
     expect(asks([typing, pointing, pressing], 'sent', 'sent')).toEqual([0, 1])
     expect(asks([pointing, { ...pressing, aims: true }], 'sent')).toEqual([0])
     expect(asks([pointing, pressing], 'refused')).toEqual([0])
+    // It was seen that something came of it, and that is what the key goes by.
+    expect(asks([typing, pointing, pressing], 'sent', 'done')).toEqual([0, 1, 2])
   })
   it.each(['refused', 'unknown'] as const)('stops at a step that is %s', outcome => {
     const { last } = run(three, [begin, said(0, outcome)])
