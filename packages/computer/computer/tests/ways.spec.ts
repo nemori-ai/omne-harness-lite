@@ -410,6 +410,25 @@ describe('a way that touched what the person has', () => {
     expect(isOff([row('other')], other, 'native wake')).toBe(true)
   })
 
+  it('ends the batch where that was seen only after something was sent, and turns off no way for it', async () => {
+    const { hands, account, window, act } = await opened()
+    hands.next = () => {
+      hands.touch('woken late')
+      return { kind: 'sent', kept: true }
+    }
+    expect(await act(go(window), pick(window))).toMatchObject({
+      steps: [{ end: 'done' }, { end: 'not-done' }],
+      stopped: 'seat',
+    })
+    hands.next = () => ({ kind: 'sent', kept: true })
+    expect((await act(go(window))).steps).toMatchObject([{ end: 'done' }])
+    expect(hands.did.map(step => 'asleep' in step)).toEqual([false, true])
+    await settled()
+    expect(Object.keys(account.ways)).toEqual([
+      JSON.stringify(['native wake', 'paper', 'key.notes', '1']),
+    ])
+  })
+
   it('has the window hear a key first also in a page, and a press there as it is', () => {
     const page = [at(seen('web', 'web area', ''), 0), at(seen('go', 'button', 'Go'), 1)]
     const press: ActStep = { do: 'press', key: 'p', held: ['cmd'] }

@@ -197,7 +197,7 @@ export class Run {
     const { off } = this.tools
     // Nothing of the step was sent by then, and it goes on without.
     if (what === 'woken') return off.touched(this.order.app, { cell: WAKING }, what)
-    const by = this.by[number]
+    const by: By | undefined = what === 'woken late' ? { cell: WAKING } : this.by[number]
     if (by !== undefined) off.touched(this.order.app, by, what)
     this.cut('seat')
   }

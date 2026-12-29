@@ -161,8 +161,9 @@ final class SeatWatch: @unchecked Sendable {
   /// When the person last went through the applications by the keyboard, or chose what they had searched for.
   private var (switched, sought) = (-Double.infinity, -Double.infinity)
   private var gaveBack = 0.0
-  /// Those whose windows stayed where they were when they were woken.
-  private var stayDown: Set<pid_t> = []
+  /// When each was woken first. One whose windows did not come up for a while after that is known not to bring them up for it.
+  private var woken: [pid_t: Double] = [:]
+  private static let tells = 2.0
   /// Whoever is in front that nobody acts in and that the person was not known to have gone to.
   private var stranger = (pid: pid_t(0), since: 0.0)
   private var keyboard: pid_t?
@@ -253,18 +254,19 @@ final class SeatWatch: @unchecked Sendable {
     }
     defer { lock.withLock { all[target]?.isWoken = false } }
     try waking()
-    // It answers before it brings a window up, so nothing it says tells that it will not. One that stayed where it was is
-    // not looked at for so long again.
-    let end = uptime() + (lock.withLock { stayDown.contains(target) } ? 0 : 0.15)
+    // It answers before it brings a window up, so nothing it says tells that it will not.
+    let isKnown = lock.withLock { () -> Bool in
+      if woken[target] == nil { woken = woken.filter { isRunning($0.key) }.merging([target: uptime()]) { was, _ in was } }
+      return staysDown(target, uptime())
+    }
+    let end = uptime() + (isKnown ? 0 : 0.3)
     while true {
       let isUp = cameUpNow(target)
-      if isUp || uptime() > end {
-        if !isUp { lock.withLock { stayDown = stayDown.filter(isRunning).union([target]) } }
-        return isUp
-      }
+      if isUp || uptime() > end { return isUp }
       usleep(10_000)
     }
   }
+  private func staysDown(_ target: pid_t, _ now: Double) -> Bool { woken[target].map { now - $0 > Self.tells } ?? true }
   /// Looked at here, for whoever looks on may be told of the windows only a while after.
   private func cameUpNow(_ target: pid_t) -> Bool {
     let (asked, now) = (uptime(), before())
@@ -497,7 +499,10 @@ final class SeatWatch: @unchecked Sendable {
     }
     if front == target || hasKeyboard, all[target]?.stay.isTouch(now, before: looked, isGuarded: safe.contains(target)) == false { return }
     // What hangs on a window brings that one up with it, and is the doing of the control that asked for it.
-    let under = order.contains { $0.pid == target && !one.had.contains($0.id) } ? "opened" : "order"
+    // On a busy machine it comes up only after something was sent: that it was woken is taken for the cause before the way is.
+    let isWaking = !staysDown(target, now)
+    if isWaking { woken[target] = nil }
+    let under = order.contains { $0.pid == target && !one.had.contains($0.id) } ? "opened" : isWaking ? "woken late" : "order"
     taken.said += touched(target, front == target ? "front" : hasKeyboard ? "keyboard" : under, now)
   }
   private func latest(_ now: Double) -> pid_t? {
