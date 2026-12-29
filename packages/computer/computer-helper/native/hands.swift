@@ -552,21 +552,24 @@ struct Hand {
   }
   /// What is chosen is what the first key replaces, so it is read back before that key.
   func choose(_ field: AXUIElement, _ part: NSRange) throws {
-    func isChosen() throws -> Bool {
+    func isChosen(_ part: NSRange) throws -> Bool {
       var now = CFRange(location: -1, length: -1)
       if let told = try attribute(field, kAXSelectedTextRangeAttribute) { AXValueGetValue(told as! AXValue, .cfRange, &now) }
       return now.location == part.location && now.length == part.length
     }
-    // Not asked for where it is so already: a page may do it only later, among the letters, and nobody could tell.
-    if try isChosen() { return }
-    var range = CFRange(location: part.location, length: part.length)
-    if let value = AXValueCreate(.cfRange, &range) {
-      AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, value)
+    func asks(_ part: NSRange) throws {
+      var range = CFRange(location: part.location, length: part.length)
+      if let value = AXValueCreate(.cfRange, &range) {
+        AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, value)
+      }
+      guard try until(200, { try isChosen(part) }) else { throw Unable.notTheKeyWindow }
     }
-    for _ in 0..<20 {
-      if try isChosen() { return }
-      usleep(10_000)
+    // Told to be so before it was asked for, nothing says when it is done, and a page may do it only later, among the letters.
+    // So where nothing is to be replaced it is not asked for, and else something other comes first.
+    if try isChosen(part) {
+      if part.length == 0 { return }
+      try asks(NSRange(location: part.location, length: 0))
     }
-    throw Unable.notTheKeyWindow
+    try asks(part)
   }
 }

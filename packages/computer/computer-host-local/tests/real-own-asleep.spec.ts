@@ -145,11 +145,12 @@ it(
         for (let round = 0; round < 6; round += 1) {
           await own.act({ do: 'press', key: 'p', held: ['cmd'] })
           const on = await own.ref(/text field "Finds" .*?ref=(\S+)/u)
-          await own.act({ do: 'fill', on, text: 'runbook', where: 'all', finish: 'enter' })
+          await own.act({ do: 'fill', on, text: 'runbook', where: 'all', finish: 'stay' })
+          await own.act({ do: 'fill', on, text: 'handbook', where: 'all', finish: 'enter' })
         }
         return page.lines().filter(line => line.startsWith('finds found'))
       })
     })
-    expect(came).toEqual({ rounds: Array.from({ length: 6 }, () => 'finds found runbook') })
+    expect(came).toEqual({ rounds: Array.from({ length: 6 }, () => 'finds found handbook') })
   },
 )
