@@ -23,6 +23,8 @@ private func says(_ what: [String: Any]) {
     case .mouseMoved, .leftMouseDragged: pointer = event.locationInWindow
     case .keyDown: return tells("key", ["code": event.keyCode])
     case .leftMouseDown: tells("press", [:])
+    // As those do that ask for the pointer itself at a press.
+    case .leftMouseUp: pointer = nil
     default: break
     }
     super.sendEvent(event)

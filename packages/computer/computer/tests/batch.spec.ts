@@ -51,6 +51,20 @@ describe('how far a batch of steps came', () => {
     expect(press.last).toMatchObject({ why: 'unseen' })
     expect(run(batchOf([pressing]), [begin, said(0, 'sent')]).last).toMatchObject({ why: null })
   })
+  it('presses a key where the pointer was put, by the step before that, and aims at nothing by it', () => {
+    const pointing = { ...typing, points: true, aims: true } as const
+    const asks = (needs: Parameters<typeof batchOf>[0], ...outcomes: readonly Outcome[]) =>
+      run(batchOf(needs), [begin, ...outcomes.map((one, at) => said(at, one))]).effects.flatMap(
+        effect => ('step' in effect ? [effect.step] : []),
+      )
+    expect(asks([pointing, pressing], 'sent')).toEqual([0, 1])
+    expect(asks([pressing, pointing, pointing, pressing], 'done', 'sent', 'sent')).toEqual([
+      0, 1, 2, 3,
+    ])
+    expect(asks([typing, pointing, pressing], 'sent', 'sent')).toEqual([0, 1])
+    expect(asks([pointing, { ...pressing, aims: true }], 'sent')).toEqual([0])
+    expect(asks([pointing, pressing], 'refused')).toEqual([0])
+  })
   it.each(['refused', 'unknown'] as const)('stops at a step that is %s', outcome => {
     const { last } = run(three, [begin, said(0, outcome)])
     expect(last).toEqual({ do: 'end', ends: [outcome, 'not-done', 'not-done'], why: outcome })

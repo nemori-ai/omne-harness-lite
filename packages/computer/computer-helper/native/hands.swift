@@ -310,7 +310,7 @@ struct Hand {
       let place = try place(spot, in: aim)
       // What shows only under the pointer goes again before the next picture is drawn: the button is up by then.
       let isPointed = pointers.isIn(window.number)
-      // What only draws goes by where the pointer was said to be, also for the keys that come after.
+      // What only draws goes by where the pointer was said to be, also for the keys that come after, and a press takes that away.
       let isShown = spot["point"] != nil
       if isPointed {
         try pointers.comes(aim, place)
@@ -334,6 +334,7 @@ struct Hand {
           try stays(seconds, go)
         }
       }
+      if isShown { aim.mouse(.mouseMoved, at: place, count: 0, flags: []) }
     } }
   }
 

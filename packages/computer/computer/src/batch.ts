@@ -8,6 +8,8 @@ export type StepNeed = Readonly<{
   /** It only moves the keyboard or puts something away, and what says itself where it goes does not go by that. */
   moves?: true
   aims?: true
+  /** It only says where the pointer is. */
+  points?: true
 }>
 export type Outcome = 'done' | 'sent' | 'refused' | 'unknown'
 /** `not-done`: it never came to it. Why, the end of the batch says. */
@@ -57,16 +59,24 @@ function end(state: BatchState, why: Ending): Step {
   return { state: { ...state, asked: false, over: true }, effects: [{ do: 'end', ends, why }] }
 }
 
+/** The step that the next one counts on: a key goes by none that only pointed and that nobody saw anything come of. */
+function basisOf({ steps, ends }: BatchState, next: StepNeed): number {
+  let at = ends.length - 1
+  while (next.aims !== true && steps[at]?.points === true && ends[at] === 'sent') at -= 1
+  return at
+}
+
 function onward(state: BatchState): Step {
   const step = state.ends.length
-  const [last, next] = [state.ends.at(-1), state.steps[step]]
+  const next = state.steps[step]
   if (next === undefined) return end(state, state.cut === 'seat' ? 'seat' : null)
   if (state.cut !== null) return end(state, state.cut)
+  const at = basisOf(state, next)
   if (
-    last === 'sent' &&
+    state.ends[at] === 'sent' &&
     next.looks !== true &&
-    !(state.steps[step - 1]!.unseenIsFine && next.onUnseen) &&
-    !(state.steps[step - 1]!.moves === true && next.aims === true)
+    !(state.steps[at]!.unseenIsFine && next.onUnseen) &&
+    !(state.steps[at]!.moves === true && next.aims === true)
   )
     return end(state, 'unseen')
   return { state: { ...state, asked: true }, effects: [{ do: 'ask', step }] }

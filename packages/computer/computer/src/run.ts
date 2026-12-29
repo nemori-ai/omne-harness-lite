@@ -102,6 +102,7 @@ const onlyMoves = (step: ActStep): boolean =>
 const needOf = (step: ActStep): StepNeed => ({
   ...(onlyMoves(step) ? { ...HARMLESS, moves: true } : NEEDS[step.do]),
   ...(spotsOf(step).length > 0 && { aims: true }),
+  ...(step.do === 'hover' && Array.isArray(step.on) && { points: true }),
 })
 const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted' | 'locked'>, StepRefusal>> = {
   gone: 'closed',

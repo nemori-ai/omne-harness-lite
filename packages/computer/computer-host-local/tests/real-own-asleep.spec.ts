@@ -52,8 +52,13 @@ it(
             return steps
           })
         await does('held', { do: 'press', key: 'f4', held: ['cmd', 'shift'] })
-        await does('hover', { do: 'hover', on: [300 * dense, 150 * dense] })
-        await does('there', { do: 'press', key: 'f4', held: [] })
+        await noted('there', async () => {
+          const hover: ActStep = { do: 'hover', on: [300 * dense, 150 * dense] }
+          const { steps } = await own.act(hover, { do: 'press', key: 'f4', held: [] })
+          await sleep(1_800)
+          given(await desktop.shot('mine', 'draws', asked))
+          return steps
+        })
         await does('click', { do: 'click', on: [120 * dense, 200 * dense], times: 1, held: [] })
         await does('key', { do: 'press', key: 'right', held: [] })
         lies.kill()
@@ -62,7 +67,7 @@ it(
     const told = log.lines().map(line => JSON.parse(line) as Told)
     process.stdout.write(`SAY ${JSON.stringify({ told, raised: seen.raised })}\n`)
     const goes = [{ end: expect.stringMatching(/^(?:done|sent)$/u) }]
-    expect(came).toMatchObject({ held: goes, hover: goes, there: goes, click: goes, key: goes })
+    expect(came).toMatchObject({ held: goes, there: [...goes, ...goes], click: goes, key: goes })
     // What wakes it comes to it as a press far off the window.
     const [first, there, press, last] = told
       .slice(told.findIndex(({ kind }) => kind === 'key'))
