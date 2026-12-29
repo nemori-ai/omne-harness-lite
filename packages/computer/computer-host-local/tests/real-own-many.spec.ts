@@ -277,7 +277,7 @@ describe('agents at once', { skip: !MAY_ADD_A_SCREEN }, () => {
     )
     const shown = got.seen.shown.filter(({ name }) => name !== desk!.name)
     process.stdout.write(
-      `CELL ${JSON.stringify({ which: 'person-comes', agents, came: got.came, astray: got.astray.length, ...paceOf(got.took), putOff: got.putOff, lost: 0, shown })}\n`,
+      `CELL ${JSON.stringify({ which: 'person-comes', agents, came: got.came, astray: got.astray.length, ...paceOf(got.took), putOff: got.putOff, lost: 0, shown, heard: kindsOf(got, 'part-a', 'key').length })}\n`,
     )
     expect(late, 'no key comes where the person is').toEqual([])
     expect(got.astray).toEqual([])
