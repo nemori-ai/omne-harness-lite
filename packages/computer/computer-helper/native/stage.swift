@@ -59,6 +59,9 @@ private func soon() -> Date { Date(timeIntervalSinceNow: 60) }
 private struct Kept: Codable { let run: String; let windows: [UInt32: CGRect] }
 
 final class Stage: @unchecked Sendable {
+  /// Every time a display comes or goes some applications put the windows of the person elsewhere for a moment, so ours stays
+  /// for whoever comes back to work soon.
+  private static let linger = trial ? 20.0 : 600.0
   let screen = OwnScreen()
   private let lock = NSCondition()
   private var guests: [String: Guest] = [:]
@@ -297,7 +300,7 @@ final class Stage: @unchecked Sendable {
       // Opened here, it goes to the same place of the main display.
       puts(one.window, slot(now.size, in: home, beside: []).offsetBy(dx: (now.minX - own.minX) / 4, dy: (now.minY - own.minY) / 4))
     }
-    lock.withLock { if guests.isEmpty { closing = Date(timeIntervalSinceNow: 20) } }
+    lock.withLock { if guests.isEmpty { closing = Date(timeIntervalSinceNow: Self.linger) } }
     keeps()
   }
 
@@ -306,7 +309,7 @@ final class Stage: @unchecked Sendable {
       guard Date() > closing else { return }
       let isHeld = screen.isHeld
       if !isHeld { screen.closes() }
-      lock.withLock { if guests.isEmpty { self.closing = isHeld ? Date(timeIntervalSinceNow: 20) : nil } }
+      lock.withLock { if guests.isEmpty { self.closing = isHeld ? Date(timeIntervalSinceNow: Self.linger) : nil } }
       return
     }
     unwanted()

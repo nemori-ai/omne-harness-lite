@@ -267,6 +267,11 @@ struct Hand {
     let isHere = over.flatMap { numberOf($0 as! AXUIElement) } == window.number
     return try isHere ? raw! : lowest(at: CGPoint(x: CGFloat(x), y: CGFloat(y)))
   }
+  /// Nothing is told of what is there: it is only drawn.
+  private func isDrawn(at point: CGPoint, in aim: Aim) throws -> Bool {
+    let one = try under(point, in: aim)
+    return try CFEqual(one, window.element) || [kAXUnknownRole, kAXImageRole].contains(text(one, kAXRoleAttribute))
+  }
   private func lowest(at point: CGPoint) throws -> AXUIElement {
     var here = window.element
     while let next = try Look.read(here, rows: LookLimits().rows)?.children.last(where: { one in
@@ -341,11 +346,16 @@ struct Hand {
     }
   }
 
-  /// Only where nobody sees it: on the screen of the person it is their own pointer that an application goes by.
+  /// Only where nobody sees it: on the screen of the person it is their own pointer that an application goes by, but for one
+  /// that draws all of its window itself and goes by what it was told.
   mutating func hover(_ step: [String: Any]) throws {
-    guard staysAwake else { throw Unable.notTheKeyWindow }
     let (aim, spot) = (try aim(), step["at"] as? [String: Any] ?? [:])
     try go()
+    guard staysAwake else {
+      guard spot["point"] != nil, case let place = try point(spot, in: aim), try isDrawn(at: place, in: aim) else { throw Unable.notTheKeyWindow }
+      sent = true
+      return aim.mouse(.mouseMoved, at: place, count: 0, flags: [])
+    }
     try reveal(spot, in: aim)
     acts()
     try pointers.comes(self.aim(), place(spot, in: aim, opening: true), go)
