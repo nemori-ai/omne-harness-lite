@@ -29,7 +29,6 @@ type Shown = Readonly<{
 }>
 export type Exposure = Readonly<{
   isBack: boolean
-  /** By the clock that every program of the trials tells by. */
   began: number
   seconds: number
   shown: readonly Shown[]
