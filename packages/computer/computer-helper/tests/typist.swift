@@ -139,6 +139,8 @@ import Carbon
           usleep(35_000)
         }
         usleep(isSlow ? 4_000_000 : 250_000)
+        // The window server may be late with a key as well. What comes later than that is lost here, and too much on the next page.
+        for _ in 0..<175 where DispatchQueue.main.sync(execute: { page.string.count }) < part.count { usleep(10_000) }
         let written = DispatchQueue.main.sync { () -> String in
           defer { page.string = "" }
           return page.string

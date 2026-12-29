@@ -42,7 +42,7 @@ import Carbon
       window.makeKeyAndOrderFront(nil)
       app.activate(ignoringOtherApps: true)
       window.makeFirstResponder(page)
-      chooses(isPinyin ? "com.apple.inputmethod.SCIM.ITABC" : "com.apple.keylayout.ABC")
+      takes(isPinyin ? "com.apple.inputmethod.SCIM.ITABC" : nil)
     }
     Thread {
       usleep(1_200_000)
@@ -162,8 +162,14 @@ import Carbon
     ownClick = ProcessInfo.processInfo.systemUptime
   }
   nonisolated(unsafe) static var ownClick = -Double.infinity
-  static func chooses(_ id: String) {
-    let all = TISCreateInputSourceList([kTISPropertyInputSourceID: id] as CFDictionary, false)?.takeRetainedValue() as? [TISInputSource]
-    if let one = all?.first { TISSelectInputSource(one) }
+  /// Without a name: letters as they are, in whichever layout this machine has for them.
+  static func takes(_ id: String?) {
+    let named = id.flatMap { TISCreateInputSourceList([kTISPropertyInputSourceID: $0] as CFDictionary, false)?.takeRetainedValue() as? [TISInputSource] }
+    guard let one = id == nil ? TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue() : named?.first,
+      TISSelectInputSource(one) == noErr
+    else {
+      print("no such way of typing here: \(id ?? "letters")")
+      exit(1)
+    }
   }
 }
