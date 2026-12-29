@@ -255,16 +255,16 @@ describe('agents at once', { skip: !MAY_ADD_A_SCREEN }, () => {
           { length: 60 },
           () => ({ do: 'press', key: letter, held: [] }) as const,
         )
-        const under = own.act(...keys).then(({ steps }) => steps.at(-1), String)
+        const under = own.act(...keys).then(({ steps }) => steps, String)
         await hears('key', 5).catch(async (why: unknown) => {
-          throw new Error(`${String(why)}: ${JSON.stringify(await under)}`)
+          throw new Error(`${String(why)}: ${JSON.stringify((await under).slice(0, 6))}`)
         })
         await personPresses()
         execFileSync('/usr/bin/open', ['-a', join(TRIAL_APPS, `${desk!.name}.app`)])
         const cameAt = uptime()
-        const last = await under
+        const told = await under
         await sleep(1_000)
-        return { cameAt, ends: typeof last === 'string' ? last : last?.end }
+        return { cameAt, ends: typeof told === 'string' ? told : told.at(-1)?.end }
       },
       { typist: false },
     )
