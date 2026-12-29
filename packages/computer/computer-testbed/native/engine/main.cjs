@@ -46,6 +46,7 @@ by('heavy').ondragstart = event => {
 }
 for (const id of ['card', 'heavy']) by(id).ondragend = event => says('drag ends ' + event.dataTransfer.dropEffect)
 by('shelf').ondragover = event => event.preventDefault()
+by('shelf').ondragenter = () => says('over shelf')
 by('shelf').ondrop = event => { event.preventDefault(); says('dropped ' + event.dataTransfer.getData('text/plain')) }
 by('few').onchange = () => says('few ' + by('few').value)
 by('few').onkeydown = event => { if (event.key === ' ') says('space') }

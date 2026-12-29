@@ -530,9 +530,14 @@ extension Hand {
       downs.empty()
       if isLate { Turn.givesUp(pid, liftedWithin: 10) { aim.key(53, down: $0) } }
     }
+    let now = { ProcessInfo.processInfo.systemUptime }
+    // When it was last asked and not lifted yet, and whether it is by now.
+    var (notYet, isUp) = (now(), false)
     /// What the system carries is put down in whatever window is in front at that place, whosesoever it is.
     func staysHere() throws {
+      let asked = now()
       let isCarrying = Turn.isCarrying(pid)
+      if isCarrying { isUp = true } else { notYet = asked }
       // Every window goes elsewhere then, and the pointer stays.
       let isMoved = DisplaysChange.isOn
       guard isMoved || isCarrying && !isBare(way, of: aim) else { return }
@@ -563,6 +568,22 @@ extension Hand {
     if isLifted, via.isEmpty, !Turn.isCarrying(pid), try until(1_000, { try go(); return Turn.isCarrying(pid) }) { try goesThere() }
     usleep(60_000)
     try staysHere()
+    // Some 280 ms after it came to where it is put down the system takes a thing out of there once, by the pointer of the
+    // person, and it comes back only by moves that are told after that: let go of in between it falls nowhere. Kept out for
+    // longer than a tenth of a second it is taken out once more. So it is put down well before that, or else once moves were told
+    // for long enough without a break.
+    if isUp, now() - notYet > 0.3 {
+      let end = now() + 3
+      var (since, told) = (now(), now())
+      while told - since < 0.7, told < end {
+        try go()
+        if now() - told > 0.08 { since = now() }
+        told = now()
+        aim.mouse(.leftMouseDragged, at: last, count: 1, flags: [])
+        usleep(12_000)
+        try staysHere()
+      }
+    }
     isThere = true
   }
   private func isBare(_ part: CGRect, of aim: Aim) -> Bool {

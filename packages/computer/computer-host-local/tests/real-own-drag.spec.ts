@@ -7,7 +7,8 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { MAY_ADD_A_SCREEN, trialLog } from '@omne-harness/computer-testbed/outside'
 import { expect, it } from 'vitest'
-import { A_MOMENT_MS, longestInFront, pointing, trials, UNSEEN } from './own.ts'
+import { A_MOMENT_MS, comesTo, longestInFront, pointing, trials, UNSEEN } from './own.ts'
+import { helpers } from './real-desktop.ts'
 import { trialProgram } from './trial-program.ts'
 
 const APPS = ['Trial Boxes', 'TrialShell', 'TextEdit']
@@ -18,6 +19,8 @@ const paperOf = () => {
   return paper
 }
 const ROUNDS = 4
+/** Longer than what is carried stays where it was brought to without being told of there. */
+const STANDS_STILL_MS = 600
 /** Where the first line of a paper is, from the top of its window. */
 const LINE = 109
 const forget = () => {
@@ -89,6 +92,46 @@ it(
     const told = JSON.parse(pressed) as Record<'pressed' | 'heard' | 'up', number>
     expect(told.pressed).toBeGreaterThan(100)
     expect(told).toEqual({ pressed: told.pressed, heard: told.pressed, up: told.pressed })
+    expect(seen).toMatchObject(UNSEEN)
+  },
+)
+
+it(
+  'puts down what it carries also where the machine stands still for a while just before',
+  { skip: !MAY_ADD_A_SCREEN, timeout: 200_000 },
+  async () => {
+    const log = forget().shell
+    const { came, seen } = await trials(['TrialShell'], async ({ desktop, agent, noted }) => {
+      await noted('shell', async () => {
+        const { drag, part } = await pointing(
+          desktop,
+          await agent('shell', 'Trial Shell'),
+          'shell',
+          log,
+        )
+        const [helper] = helpers()
+        const since = (before: number, line: string) => log.lines().slice(before).includes(line)
+        const ends: boolean[] = []
+        for (let round = 0; round < ROUNDS; round += 1) {
+          const before = log.lines().length
+          const carried = drag(
+            () => part('card'),
+            () => part('shelf'),
+          )
+          await expect
+            .poll(() => since(before, 'over shelf'), { interval: 5, timeout: 8_000 })
+            .toBe(true)
+          process.kill(helper!, 'SIGSTOP')
+          await sleep(STANDS_STILL_MS)
+          process.kill(helper!, 'SIGCONT')
+          await carried
+          ends.push(await comesTo(() => since(before, 'dropped card')))
+          await sleep(400)
+        }
+        return ends
+      })
+    })
+    expect(came).toEqual({ shell: Array.from({ length: ROUNDS }, () => true) })
     expect(seen).toMatchObject(UNSEEN)
   },
 )

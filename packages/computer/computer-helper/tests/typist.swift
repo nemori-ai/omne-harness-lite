@@ -139,8 +139,7 @@ import Carbon
           usleep(35_000)
         }
         usleep(isSlow ? 4_000_000 : 250_000)
-        // The window server may be late with a key as well. What comes later than that is lost here, and too much on the next page.
-        for _ in 0..<175 where DispatchQueue.main.sync(execute: { page.string.count }) < part.count { usleep(10_000) }
+        arrives { DispatchQueue.main.sync { page.string.count } >= part.count }
         let written = DispatchQueue.main.sync { () -> String in
           defer { page.string = "" }
           return page.string
@@ -151,13 +150,13 @@ import Carbon
         }
         if isVoid || DispatchQueue.main.sync(execute: { others }) != before { continue }
         typed += part.count
-        if written != part { (lost, wrong) = (lost + abs(part.count - written.count) + (part.count == written.count ? 1 : 0), written) }
+        if written != part { (lost, wrong) = (lost + abs(part.count - written.count) + (part.count == written.count ? 1 : 0), wrong + "/" + written) }
       }
       DispatchQueue.main.sync {
         TISSelectInputSource(was)
         let said: [String: Any] = [
           "typed": typed, "lost": lost, "wrong": wrong, "left": left, "copied": NSPasteboard.general.changeCount - copies, "stuck": stuck, "why": why, "others": others,
-          "desktops": desktops.count, "slowestTurnMs": Int(slowestTurn * 1_000), "chosen": chosen, "elsewhere": gone,
+          "desktops": desktops.count, "latestKeyMs": latest, "slowestTurnMs": Int(slowestTurn * 1_000), "chosen": chosen, "elsewhere": gone,
         ]
         print(String(decoding: try! JSONSerialization.data(withJSONObject: said, options: .sortedKeys), as: UTF8.self))
         exit(0)
@@ -198,14 +197,24 @@ import Carbon
       _ = types(49, but: old)
       usleep(150_000)
     }
+    let meant = String(repeating: "你好", count: words)
     usleep(400_000)
+    arrives { DispatchQueue.main.sync { page.string } == meant }
     let written = DispatchQueue.main.sync { () -> String in
       defer { page.string = ""; plainly() }
       return page.string
     }
     usleep(300_000)
-    return (words * 6, isOver || written == String(repeating: "你好", count: words) ? nil : written)
+    return (words * 6, isOver || written == meant ? nil : written)
   }
+  /// The window server may be late with a key as well. What comes later than that is lost here, and too much on the next page.
+  static func arrives(_ all: () -> Bool) {
+    let from = ProcessInfo.processInfo.systemUptime
+    while !all(), ProcessInfo.processInfo.systemUptime - from < 1.75 { usleep(10_000) }
+    latest = max(latest, Int((ProcessInfo.processInfo.systemUptime - from) * 1_000))
+  }
+  /// The longest that anything written was not there yet, once they had stopped.
+  nonisolated(unsafe) static var latest = 0
   /// A press in the window of their other application, some words there, and a press back in this one.
   static func elsewhere(_ window: NSWindow, _ old: Set<pid_t>) -> (Int, String?) {
     let there = AXUIElementCreateApplication(second)
@@ -217,6 +226,7 @@ import Carbon
     var meant = ""
     for letter in "thequickbrownfox" where !isOver { guard types(codes[letter]!, but: old) else { isOver = true; break }; meant.append(letter); usleep(40_000) }
     usleep(300_000)
+    arrives { (try? text(field, kAXValueAttribute)) == meant }
     let written = (try? text(field, kAXValueAttribute)) ?? ""
     AXUIElementSetAttributeValue(field, kAXValueAttribute as CFString, "" as CFString)
     let own = DispatchQueue.main.sync { window.frame }

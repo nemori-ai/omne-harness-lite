@@ -137,6 +137,8 @@ export type Typed = Readonly<{
   desktops: number
   /** The longest it took from asking for the other desktop until their window stood there and had the keyboard. */
   slowestTurnMs: number
+  /** The longest that a letter was not there yet, once they had stopped writing. */
+  latestKeyMs: number
   /** Of what was typed, by an input method and in another application of theirs. */
   chosen: number
   elsewhere: number
