@@ -47,6 +47,8 @@ export interface PictureProps {
   readonly alt: string
   readonly original?: PictureOriginal | undefined
   readonly size?: PictureSize | undefined
+  /** The picture has a proportion and no size of its own: it takes the width there is. */
+  readonly fillsWidth?: boolean | undefined
   readonly onOpen?: (() => void) | undefined
   readonly quiet?: boolean | undefined
   readonly loading?: 'eager' | 'lazy' | undefined
@@ -510,6 +512,7 @@ export function Picture({
   alt,
   original,
   size,
+  fillsWidth = false,
   onOpen,
   quiet = false,
   loading,
@@ -560,7 +563,11 @@ export function Picture({
     </>
   )
   return (
-    <span ref={frame} className={['omne-image', className].filter(Boolean).join(' ')}>
+    <span
+      ref={frame}
+      className={['omne-image', className].filter(Boolean).join(' ')}
+      data-fills-width={fillsWidth ? '' : undefined}
+    >
       <span className="aimd-image" data-status={status} {...QUIET}>
         {nested ? (
           drawn
