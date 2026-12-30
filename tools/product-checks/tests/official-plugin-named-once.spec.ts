@@ -74,7 +74,10 @@ describe('official-plugin-named-once (PL-I62)', () => {
   it('goes by the Plugins there are: a group no Plugin brings may be named', () => {
     const named = file(`${APP}/a.ts`, 'const scheduleHolder = 1')
     expect(officialPluginNamedOnce.check([...goals, named])).toEqual([])
-    const plugin = file('packages/schedule/x/src/cordis.ts', "officialPlugin({ name: 'schedule' })")
+    const plugin = file(
+      'packages/schedule/schedule-plugin/src/cordis.ts',
+      "officialPlugin({ name: 'schedule' })",
+    )
     expect(officialPluginNamedOnce.check([plugin, named])).toHaveLength(1)
   })
 })
@@ -84,11 +87,37 @@ describe('what brings an official Plugin, and what is its own', () => {
     officialPluginNamedOnce.check([plugin, file(path, text)]).map(({ message }) => message)
   const definition = (name: string) => `officialPlugin({ name: '${name}' })`
 
-  it('is a definition in the source of the group of its own name: one in a test, or of another group, brings none', () => {
-    for (const path of ['packages/goal/x/tests/a.spec.ts', 'packages/goal/x/src/a.test.ts'])
+  it('is a definition in the member that is called after it, in whatever group: one in a test brings none', () => {
+    for (const path of [
+      'packages/goal/goal-plugin/tests/a.spec.ts',
+      'packages/goal/goal-plugin/src/a.test.ts',
+    ])
       expect(messages(file(path, definition('goal')), `${APP}/a.ts`, 'const goal = 1')).toEqual([])
-    const elsewhere = file('packages/plugin/plugin-official/src/a.ts', definition('goal'))
-    expect(messages(elsewhere, `${APP}/a.ts`, 'const goal = 1')).toEqual([])
+    const grouped = file('packages/agents/drawing-plugin/src/cordis.ts', definition('drawing'))
+    expect(messages(grouped, `${APP}/a.ts`, 'const drawing = 1')).toEqual([
+      expect.stringContaining('「drawing」的名'),
+    ])
+    expect(
+      messages(grouped, `${APP}/a.ts`, "import '@omne-harness/drawing-plugin/cordis'"),
+    ).toEqual([expect.stringContaining('导入了官方 Plugin「drawing」的包')])
+  })
+
+  it('refuses a definition in a member that is not called after it, which nothing would know as its own', () => {
+    for (const path of [
+      'packages/goal/x/src/cordis.ts',
+      'packages/plugin/plugin-official/src/a.ts',
+    ])
+      expect(messages(file(path, definition('goal')), `${APP}/a.ts`, '')).toEqual([
+        expect.stringContaining('goal-plugin'),
+      ])
+  })
+
+  it('does not take the other Plugins of its group for its own', () => {
+    const grouped = file('packages/agents/drawing-plugin/src/cordis.ts', definition('drawing'))
+    const beside = 'packages/agents/writing-plugin/src/cordis.ts'
+    const imports = "import '@omne-harness/drawing-plugin/cordis'"
+    expect(messages(grouped, beside, imports)).toHaveLength(1)
+    expect(messages(grouped, 'packages/agents/drawing-plugin/src/a.ts', imports)).toEqual([])
   })
 
   it('is told once where a package is imported, and not for a package whose name only begins alike', () => {
@@ -103,10 +132,22 @@ describe('what brings an official Plugin, and what is its own', () => {
   it.each(['ownWork', 'own_work', 'own-work'])(
     'is named however its words are joined: %s',
     name => {
-      const plugin = file('packages/own-work/x/src/cordis.ts', definition('own-work'))
+      const plugin = file('packages/agents/own-work-plugin/src/cordis.ts', definition('own-work'))
       expect(messages(plugin, `${APP}/a.ts`, `const row = '${name}'`)).toHaveLength(1)
     },
   )
+
+  it.each([
+    ['const codingRow = 1', 1],
+    ['const theCoding = 1', 1],
+    ["const row = 'coding'", 1],
+    ['const encoding = 1', 0],
+    ['const textEncoding = 1', 0],
+    ['const DECODING = 1', 0],
+  ])('is named by whole words: %s', (line, found) => {
+    const plugin = file('packages/agents/coding-plugin/src/cordis.ts', definition('coding'))
+    expect(messages(plugin, `${APP}/a.ts`, line)).toHaveLength(found)
+  })
 })
 
 describe('the dependency rule one-place-lists-official-plugins', () => {

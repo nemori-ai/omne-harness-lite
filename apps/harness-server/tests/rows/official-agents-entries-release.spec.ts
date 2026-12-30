@@ -171,9 +171,9 @@ describe('the official agents where no person picks one, on the release tree', (
     async () => {
       await inWorkspace(async ask => {
         const said = await ask([extensions('list', { category: 'plugin' })])
-        expect(said).toMatch(/official-agents .* enabled +installed with the deployment/u)
+        expect(said).toMatch(/coding .* enabled +installed with the deployment/u)
         const kept = await ask([
-          extensions('disable', { id: 'op-1', category: 'plugin', name: 'official-agents' }),
+          extensions('disable', { id: 'op-1', category: 'plugin', name: 'coding' }),
         ])
         expect(kept).toContain('did not run')
       })

@@ -41,7 +41,7 @@ export async function agentWith(hands, { d, install, model }) {
   if (hands !== 'own') await bridged(d, hands)
   const usual = join(
     install,
-    'server/node_modules/@omne-harness/official-agents/agents/general-purpose/AGENT.md',
+    'server/node_modules/@omne-harness/general-purpose-plugin/agents/general-purpose/AGENT.md',
   )
   if (!existsSync(usual)) throw new Error(`no agent at ${usual}`)
   const [, words] = /^---\n[\s\S]*?\n---\n([\s\S]*)$/u.exec(readFileSync(usual, 'utf8')) ?? []

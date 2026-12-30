@@ -1,5 +1,5 @@
 {
-  "name": "@omne-harness/deep-research",
+  "name": "@omne-harness/deep-research-plugin",
   "version": "0.0.0",
   "private": true,
   "type": "module",

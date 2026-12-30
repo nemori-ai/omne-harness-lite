@@ -14,7 +14,7 @@ import {
 const REPO = resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..')
 const DEFAULT_AGENT_FILE = join(
   REPO,
-  'packages/official-agents/official-agents/agents/general-purpose/AGENT.md',
+  'packages/official-plugins/general-purpose-plugin/agents/general-purpose/AGENT.md',
 )
 
 const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex')
