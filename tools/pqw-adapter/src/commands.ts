@@ -1,6 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { ReadingConfig } from './config.ts'
+import { recheckGuarded } from './guarded-sites.ts'
+import { guardsOf, parseGuards, type Guard } from './guards.ts'
 import { groupByMember, needsCoverage, type ChangedMember } from './members.ts'
 import { buildArgs, measureMember, metricsSummary, type MemberReading } from './metrics.ts'
 import {
@@ -43,6 +45,26 @@ function requireBase(options: Options): string {
   return options.base
 }
 
+function guardsNamed({ repo }: Deps, path: string | undefined): Guard[] {
+  if (path === undefined) return []
+  if (!repo.hasFile(path))
+    throw new UsageError(`--guards 用不了，路径从仓库根写：${path}（不是仓库里的一份文件）`)
+  return parseGuards(path, repo.read(path) ?? '', {
+    hasFile: repo.hasFile,
+    members: repo.members(),
+  })
+}
+
+/** The packages whose tests guard these members: their builds are loaded beside the changed ones. */
+const guardNames = (
+  { repo }: Deps,
+  guards: readonly Guard[],
+  members: readonly ChangedMember[],
+): string[] => {
+  const paths = new Set(members.flatMap(member => guardsOf(guards, member)).map(g => g.member))
+  return repo.members().flatMap(member => (paths.has(member.path) ? [member.name] : []))
+}
+
 function outDirOf(
   deps: Deps,
   options: Options,
@@ -70,17 +92,29 @@ async function build(deps: Deps, args: string[]): Promise<boolean> {
 const OUTSIDE = '成员外'
 
 export async function closeoutMetrics(argv: readonly string[], deps: Deps): Promise<number> {
-  const options = parseOptions(argv, ['--base', '--scope', '--full', '--out', '--workers'])
+  const options = parseOptions(argv, [
+    '--base',
+    '--scope',
+    '--full',
+    '--out',
+    '--workers',
+    '--guards',
+  ])
   const { repo } = deps
   const base = repo.mergeBase(requireBase(options))
   const head = repo.head()
   const dirty = repo.dirty()
   const grouping = groupByMember(repo.changedFiles(base), repo.members(), options.scopes)
   const config = deps.config()
+  const guards = guardsNamed(deps, options.guards)
   const outDir = outDirOf(deps, options, head, dirty, 'metrics')
-  const covered = grouping.members.filter(needsCoverage)
-  if (covered.length > 0 && !(await build(deps, buildArgs(covered.map(member => member.name)))))
-    return 1
+  const names = [
+    ...new Set([
+      ...grouping.members.filter(needsCoverage).map(member => member.name),
+      ...guardNames(deps, guards, grouping.members),
+    ]),
+  ]
+  if (names.length > 0 && !(await build(deps, buildArgs(names)))) return 1
   const context = {
     root: repo.root,
     base,
@@ -89,6 +123,7 @@ export async function closeoutMetrics(argv: readonly string[], deps: Deps): Prom
     full: options.full,
     config,
     outDir,
+    guards,
     workers: options.workers ?? Math.max(1, Math.floor(deps.cpus / 2)),
     exec: deps.exec,
   }
@@ -122,6 +157,7 @@ interface MutationRange {
   readonly plan: ReturnType<typeof planLines>
   readonly lineCount: (path: string) => number
   readonly context: MutationContext
+  readonly guards: readonly Guard[]
 }
 
 async function listRange(deps: Deps, options: Options, base: string): Promise<MutationRange> {
@@ -135,6 +171,7 @@ async function listRange(deps: Deps, options: Options, base: string): Promise<Mu
     scopes,
   )
   const members = grouping.members.filter(member => member.testable)
+  const guards = guardsNamed(deps, options.guards)
   const unusable = unusableTests(options.tests, members, repo.hasFile)
   if (unusable.length > 0)
     throw new UsageError(`--tests 用不了，路径从仓库根写：${unusable.join('、')}`)
@@ -160,12 +197,14 @@ async function listRange(deps: Deps, options: Options, base: string): Promise<Mu
     deps.print(
       `点名用例 ${String(options.tests.length)} 份：被点到的成员只跑它们，只被别的用例守着的变异体会记成存活或无覆盖`,
     )
+  if (guards.length > 0)
+    deps.print('守护计划：点到的文件里，自己的快层没杀死的位点再由计划里的用例重判')
   for (const line of plan.lines) deps.print(line)
-  return { members, plans, plan, lineCount, context }
+  return { members, plans, plan, lineCount, context, guards }
 }
 
 async function runMutation(deps: Deps, range: MutationRange): Promise<number> {
-  const { members, plans, lineCount, context } = range
+  const { members, plans, lineCount, context, guards } = range
   const sized = members.map((member, index) => ({
     member,
     lines: rangeLines(plans[index]?.result?.mutate ?? [], lineCount),
@@ -179,7 +218,22 @@ async function runMutation(deps: Deps, range: MutationRange): Promise<number> {
   const planned = withCode.filter(entry => unmeasurable(entry.member) === undefined)
   const names = planned.map(entry => entry.member.name)
   if (names.length > 0 && !(await build(deps, upstreamBuildArgs(names)))) return 1
-  const results = [...refused, ...(await mutateAll(planned, context, deps.cpus))]
+  const own = await mutateAll(planned, context, deps.cpus)
+  const guarding = guardNames(
+    deps,
+    guards,
+    planned.map(entry => entry.member),
+  )
+  if (guarding.length > 0 && !(await build(deps, buildArgs(guarding)))) return 1
+  const results = [...refused]
+  for (const [at, { member }] of planned.entries())
+    results.push(
+      await recheckGuarded(own[at]!, member, context, {
+        guards,
+        members: deps.repo.members(),
+        cpus: deps.cpus,
+      }),
+    )
   for (const line of mutationLines(results)) deps.print(line)
   return mutationExitCode(results)
 }
@@ -190,6 +244,7 @@ export async function closeoutMutation(argv: readonly string[], deps: Deps): Pro
     '--scope',
     '--files',
     '--tests',
+    '--guards',
     '--plan-only',
     '--max-lines',
     '--out',

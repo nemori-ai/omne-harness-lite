@@ -13,6 +13,7 @@ import {
   type MemberReading,
   type PqwFunction,
 } from '../src/metrics.ts'
+import type { Guard } from '../src/guards.ts'
 import { CONFIG, changedMember, recorder, scratch, valueOf, writeJson } from './support.ts'
 
 it('runs the fast tier by default and both tiers for the full-run scale', () => {
@@ -88,6 +89,7 @@ const context = (outDir: string, exec: ReturnType<typeof recorder>['exec'], full
   config: CONFIG,
   outDir,
   workers: 2,
+  guards: [] as readonly Guard[],
   exec,
 })
 
@@ -195,7 +197,13 @@ it('skips coverage for a member without tests and reports a failed metrics.mjs c
 })
 
 it('runs no tier for a member whose sources did not change, and still asks metrics.mjs about its tests', async () => {
-  for (const file of ['tests/a.spec.ts', 'SPEC.md', 'src/a.json', 'src/a.d.ts', 'scripts/src/a.ts']) {
+  for (const file of [
+    'tests/a.spec.ts',
+    'SPEC.md',
+    'src/a.json',
+    'src/a.d.ts',
+    'scripts/src/a.ts',
+  ]) {
     const { calls, exec } = recorder(command => {
       writeJson(valueOf(command.args, '--json') ?? '', pqwResult)
       return {}
@@ -224,9 +232,77 @@ it('names the members it ran no coverage for because their sources did not chang
     },
     { base: 'b', head: 'h', dirty: false, full: false, config: CONFIG },
   )
-  expect(lines[1]).toBe(
-    '范围：改动成员 4 个（没改源码、没跑覆盖率：m/b、m/c）、改动函数 0 个',
-  )
+  expect(lines[1]).toBe('范围：改动成员 4 个（没改源码、没跑覆盖率：m/b、m/c）、改动函数 0 个')
+})
+
+it('runs the tests that guard a changed file where they live, and reads their coverage as that of the file', async () => {
+  const out = scratch()
+  const guard: Guard = {
+    files: ['m/core/src/a.ts', 'm/core/src/untouched.ts'],
+    member: 'm/host',
+    tier: 'slow',
+    tests: ['m/host/tests/a.spec.ts', 'm/host/tests/b.spec.ts'],
+  }
+  const { calls, exec } = recorder(command => {
+    if (command.command === 'pnpm') {
+      const dir =
+        command.args.find(a => a.startsWith('--coverage.reportsDirectory='))?.split('=')[1] ?? ''
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(
+        join(dir, 'lcov.info'),
+        command.cwd.endsWith('m/host')
+          ? record('../core/src/a.ts', [1, 1]) +
+              record('../core/src/b.ts', [1]) +
+              record('src/a.ts', [9])
+          : record('src/a.ts', [0, 0]) + record('src/b.ts', [0]),
+      )
+      return {}
+    }
+    writeJson(valueOf(command.args, '--json') ?? '', pqwResult)
+    return {}
+  })
+  const reading = await measureMember(changedMember('m/core'), {
+    ...context(out, exec),
+    guards: [guard],
+  })
+  expect(calls.map(call => call.cwd)).toEqual(['/repo/m/core', '/repo/m/host', '/repo'])
+  const args = calls[1]?.args ?? []
+  expect(valueOf(args, '--mode')).toBe('slow')
+  expect(args.slice(-2)).toEqual(['tests/a.spec.ts', 'tests/b.spec.ts'])
+  expect(args).toContain('--coverage.allowExternal')
+  expect(args).toContain('--coverage.include=**/m/core/dist/**/*.js')
+  const [own, guarded] = (valueOf(calls[2]?.args ?? [], '--lcov') ?? '').split(',')
+  expect(readFileSync(own ?? '', 'utf8')).toBe(record('src/b.ts', [0]))
+  expect(readFileSync(guarded ?? '', 'utf8')).toBe(record('src/a.ts', [1, 1]))
+  expect(reading.failedTiers).toEqual([])
+})
+
+it('leaves a guard alone when none of its files changed, and names one whose tests did not pass', async () => {
+  const guard: Guard = {
+    files: ['m/core/src/a.ts'],
+    member: 'm/host',
+    tier: 'fast',
+    tests: ['m/host/tests/a.spec.ts'],
+  }
+  const { calls, exec } = recorder(command => {
+    if (command.command === 'pnpm') return { code: 1 }
+    writeJson(valueOf(command.args, '--json') ?? '', pqwResult)
+    return {}
+  })
+  const guards = [guard]
+  await measureMember(changedMember('m/core', { files: ['m/core/src/b.ts'] }), {
+    ...context(scratch(), exec),
+    guards,
+  })
+  expect(calls.map(call => call.cwd)).toEqual(['/repo/m/core', '/repo'])
+  const reading = await measureMember(changedMember('m/core'), {
+    ...context(scratch(), exec),
+    guards,
+  })
+  expect(reading.failedTiers.slice(2)).toEqual([
+    '守护用例 m/host fast 退出 1',
+    '守护用例 m/host fast 没有写出 lcov',
+  ])
 })
 
 const fn = (name: string, worse: boolean): PqwFunction => ({
