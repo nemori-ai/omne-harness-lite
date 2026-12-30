@@ -45,9 +45,6 @@ export const EXAMINERS = Object.freeze([
 export type Examiner = Readonly<{ definition: string; model: string }>
 
 const COUNTS = ['1', '2', '3', '5'] as const
-/** What each option was measured as, in the words of the item itself: the page shows the description of an item, not of its options. */
-const told = (options: readonly (readonly [string, string])[]): string =>
-  options.map(([value, description]) => ` ${value}：${description}`).join('')
 const MINUTES = ['5', '10', '20', '30'] as const
 const DEFAULT_MINUTES = '10'
 const JOB_LABELS: Readonly<Record<JobAwaited, Readonly<{ title: string; description: string }>>> = {
@@ -95,7 +92,8 @@ export const goalJudgeSettings: SettingDefinitions = SettingDefinitionsSchema.pa
       category: 'preference',
       presentation: {
         title: '判定用的决策型号',
-        description: `判定只答选择题与是非题，不写文字。三个型号都在评测台上量过。一个会话可以在目标面板上另选，只管它自己。${told(JUDGE_MODELS.map(value => [value, LABELS[value]]))}`,
+        description:
+          '判定只答选择题与是非题，不写文字。三个型号都在评测台上量过。一个会话可以在目标面板上另选，只管它自己。',
         impact: '下一次判定起用新值；正在进行的那一次照它开始时的值。',
         clear: '回到默认的型号。',
         adoption: 'next-read',
@@ -116,7 +114,7 @@ export const goalJudgeSettings: SettingDefinitions = SettingDefinitionsSchema.pa
       category: 'preference',
       presentation: {
         title: '查验用的定义与型号',
-        description: `查验的 agent 用哪份 Agent 定义、哪个型号。只列量过的组合。${told(EXAMINERS.map(({ value, description }) => [value, description]))}`,
+        description: '查验的 agent 用哪份 Agent 定义、哪个型号。只列量过的组合。',
         impact: '下一批查验起用新值；已经交出去的那一批照它交出时的值。',
         clear: '回到默认的组合。',
         adoption: 'next-read',

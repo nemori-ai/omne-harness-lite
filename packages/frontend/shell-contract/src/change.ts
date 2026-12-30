@@ -169,7 +169,7 @@ export const renderContract: Contract = {
   keyFrom: PARTS_POINT,
   key: 'the name of a part that opens render',
   gives:
-    'the export of the file is called once, with an object that holds React, and gives back the drawing; the drawing is called with props, what the module gives its own drawing; part, the attribute that names the part, to spread on the outermost element, or the part cannot be found; and builtIn, a function that gives the drawing the part shipped with',
+    'the export of the file is called once, with an object that holds React, and gives back the drawing; the drawing is called with props, what the module gives its own drawing; part, the attributes that name the part, to spread on the outermost element, or the part cannot be found; and builtIn, a function that gives the drawing the part shipped with, without the name: one element carries it',
   item: {
     kind: 'pure',
     fields: { render: 'function' },
