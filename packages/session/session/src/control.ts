@@ -12,7 +12,8 @@ import type { SessionDependencies } from './dependencies.ts'
 import type { Lifecycle } from './lifecycle.ts'
 import type { SchedulingPolicy } from './policy.ts'
 import { sessionKey, type Scheduling, type SessionRef } from './scheduling.ts'
-import { createDirectControl } from './direct-control.ts'
+import { createDirectControl, sayPropagating } from './direct-control.ts'
+import { restAfter } from './repeats.ts'
 import { createRefusalHandOff } from './control-refusal.ts'
 import type { SessionFaces } from '@omne-harness/session-contract'
 
@@ -228,24 +229,19 @@ export function createControlPropagation<P>(
       replay = { phase: 'send', attempts: 0, running: false }
       replays.set(key, replay)
     }
-    if (
-      replay.running ||
-      replay.phase === 'stopped' ||
-      replay.attempts >= policy.controlReplay.maxReplays
-    )
-      return
+    if (replay.running || replay.phase === 'stopped') return
     replay.running = true
     const state = replay
+    const owed = sayPropagating(lifecycle, ref, progress)
     lifecycle.spawn(async () => {
       try {
-        while (!lifecycle.closed && state.attempts < policy.controlReplay.maxReplays) {
+        let hurried = false
+        while (!lifecycle.closed) {
           const next = await step(ref, progress.operation, state)
           if (next === 'stop') return
-          if (
-            next === 'wait' &&
-            (await scheduling.wait(policy.controlReplay.intervalMs)) !== 'elapsed'
-          )
-            return
+          hurried = next === 'again' && !hurried
+          if (hurried) continue
+          if (!(await restAfter(scheduling, policy.controlReplay, state.attempts, owed))) return
         }
       } finally {
         state.running = false

@@ -1,3 +1,5 @@
+import type { RepeatPolicy } from './repeats.ts'
+
 export type SchedulingPolicy = Readonly<{
   command: Readonly<{ retriesOnChanged: number }>
   advance: Readonly<{ retryDelaysMs: readonly [number, ...number[]] }>
@@ -9,7 +11,7 @@ export type SchedulingPolicy = Readonly<{
     sessionBackoff: Readonly<{ initialMs: number; multiplier: number; maxMs: number }>
   }>
   pendingResolution: Readonly<{ retryIntervalMs: number; maxAttempts: number }>
-  controlReplay: Readonly<{ intervalMs: number; maxReplays: number }>
+  controlReplay: RepeatPolicy
   cascade: Readonly<{ intervalMs: number; maxDrives: number }>
   preEvaluation: Readonly<{ concurrency: number; prewarm: false }>
   boundedRecovery: Readonly<{ maxInspectAttempts: number; retryIntervalMs: number }>
@@ -17,6 +19,13 @@ export type SchedulingPolicy = Readonly<{
 }>
 
 export type SessionConfiguration = Readonly<{ policy: SchedulingPolicy }>
+
+const REPEATS: RepeatPolicy = Object.freeze({
+  intervalMs: 10000,
+  steadyRepeats: 6,
+  multiplier: 2,
+  maxIntervalMs: 300000,
+})
 
 export const defaultSchedulingPolicy: SchedulingPolicy = Object.freeze({
   command: Object.freeze({ retriesOnChanged: 3 }),
@@ -29,7 +38,7 @@ export const defaultSchedulingPolicy: SchedulingPolicy = Object.freeze({
     sessionBackoff: Object.freeze({ initialMs: 5000, multiplier: 2, maxMs: 300000 }),
   }),
   pendingResolution: Object.freeze({ retryIntervalMs: 5000, maxAttempts: 60 }),
-  controlReplay: Object.freeze({ intervalMs: 10000, maxReplays: 30 }),
+  controlReplay: REPEATS,
   cascade: Object.freeze({ intervalMs: 10000, maxDrives: 30 }),
   preEvaluation: Object.freeze({ concurrency: 2, prewarm: false as const }),
   boundedRecovery: Object.freeze({ maxInspectAttempts: 10, retryIntervalMs: 30000 }),
@@ -59,7 +68,9 @@ const NUMERIC_FIELDS: readonly (readonly [string, Rule])[] = [
   ['pendingResolution.retryIntervalMs', 'interval'],
   ['pendingResolution.maxAttempts', 'count'],
   ['controlReplay.intervalMs', 'interval'],
-  ['controlReplay.maxReplays', 'count'],
+  ['controlReplay.steadyRepeats', 'count'],
+  ['controlReplay.multiplier', 'interval'],
+  ['controlReplay.maxIntervalMs', 'interval'],
   ['cascade.intervalMs', 'interval'],
   ['cascade.maxDrives', 'count'],
   ['preEvaluation.concurrency', 'count'],
