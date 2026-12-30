@@ -87,6 +87,8 @@ export type {
   BetweenSegments,
   CommandFacility,
   CommandOutcome,
+  ConfinementReport,
+  DeniedAct,
   CommandRetention,
   CommandRetentionOperation,
   Containment,

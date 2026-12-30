@@ -4,6 +4,7 @@ import {
   type FacilityRequest,
   type FacilityResult,
 } from '../facility.ts'
+import type { DestinationKey } from '../destination.ts'
 import type { OriginRef } from '../identity.ts'
 
 export type OutputChunk = {
@@ -49,6 +50,32 @@ export type ResidueReport =
   | { readonly kind: 'stopping'; readonly reason: ResidueStopReason }
   | { readonly kind: 'unknown' }
 
+/** What a confined execution met: where it went, what it was refused, and what it did not get. */
+export type ConfinementReport = Readonly<{
+  reached: readonly Readonly<{
+    to: DestinationKey
+    times: number
+    sentBytes: number
+    receivedBytes: number
+  }>[]
+  /** Let through, and never connected. */
+  unreached: readonly Readonly<{ to: DestinationKey; times: number; why: string }>[]
+  refused: readonly Readonly<{ to: DestinationKey; times: number; why: string; next?: string }>[]
+  /** Ports of this machine it was let at from the start; nobody counts the connections. */
+  local: readonly number[]
+  /** What the system itself was seen refusing. `not-observed`: here it does not tell. */
+  denied:
+    | Readonly<{ kind: 'seen'; what: readonly DeniedAct[] }>
+    | Readonly<{ kind: 'not-observed' }>
+  /** What it did not get, one line each. */
+  missing: readonly string[]
+  /** More happened than is listed. */
+  more?: true
+}>
+export type DeniedAct =
+  | Readonly<{ doing: 'read' | 'write' | 'socket'; path: string; next?: string }>
+  | Readonly<{ doing: 'connect'; to: DestinationKey }>
+
 export type CommandOutcome =
   | {
       readonly kind: 'completed'
@@ -61,12 +88,15 @@ export type CommandOutcome =
       readonly durationMs: number
       readonly output: OutputSummary
       readonly residue?: ResidueReport
+      /** Left out where nothing confined it. */
+      readonly confinement?: ConfinementReport
     }
   | {
       readonly kind: 'failed'
       readonly reason: 'unavailable' | 'effectUnknown'
       readonly observedDurationMs: number
       readonly output: OutputSummary
+      readonly confinement?: ConfinementReport
     }
 
 export interface ProcessHandle {

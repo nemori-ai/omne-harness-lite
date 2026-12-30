@@ -1,0 +1,252 @@
+/** @module-tag slow */
+// 每条都真起关住的命令，只在 macOS 上跑。
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  environmentProviderConformance,
+  runConformanceCase,
+} from '@omne-harness/execution-environment-contract/testing'
+import { originRef } from '@omne-harness/execution-environment-contract'
+import { sandboxWorld, scopeRef, tenant, type SandboxWorld } from './world.ts'
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+    cwd,
+    stdio: 'pipe',
+  })
+
+describe.runIf(process.platform === 'darwin')('a command in the sandbox', () => {
+  let w: SandboxWorld
+  beforeAll(async () => {
+    w = await sandboxWorld()
+  })
+  afterAll(() => w.close())
+
+  it('runs as it would outside: output, exit, signal, input and its directory', async () => {
+    const { said, outcome } = await w.once('pwd; echo err >&2; exit 7')
+    expect(said).toContain(w.work)
+    expect(outcome).toMatchObject({ kind: 'completed', exit: { kind: 'code', code: 7 } })
+    expect((await w.once('kill -TERM $$')).outcome).toMatchObject({ exit: { kind: 'signal' } })
+  })
+
+  it('writes the workspace, its temporary directory and the cache, and nothing else', async () => {
+    const { said } = await w.once(
+      [
+        'echo a > here && echo here',
+        'echo a > "$TMPDIR/x" && echo temporary',
+        'mktemp -d > /dev/null && echo made',
+        'mkdir -p "$npm_config_cache" && echo a > "$npm_config_cache/x" && echo cache',
+        `echo a > ${w.documents}/new || echo no-documents`,
+        `echo a >> ${w.home}/.zshrc || echo no-settings`,
+        `echo a > ${w.home}/.bash_profile || echo no-new-settings`,
+        `echo a > /private/tmp/omne-stray || echo no-tmp`,
+      ].join('; '),
+    )
+    expect(said.split('\n').filter(line => /^[a-z-]+$/u.test(line))).toEqual([
+      'here',
+      'temporary',
+      'made',
+      'cache',
+      'no-documents',
+      'no-settings',
+      'no-new-settings',
+      'no-tmp',
+    ])
+  })
+
+  it('reads what a person may show it, a skill of this system, and no secret', async () => {
+    const at = {
+      [`${w.documents}/plan.md`]: 'plan',
+      [`${w.home}/.zshrc`]: 'export A=1',
+      [`${w.assets}/tool.sh`]: 'echo from-a-skill',
+      [`${w.ssh}/id_ed25519`]: 'Operation not permitted',
+      [`${w.home}/.netrc`]: 'No such file or directory',
+      [`${w.storage}/db`]: 'No such file or directory',
+      [`${w.otherWork}/theirs`]: 'No such file or directory',
+    }
+    for (const [path, told] of Object.entries(at))
+      expect([path, (await w.once(`cat ${path} 2>&1`)).said]).toEqual([
+        path,
+        expect.stringContaining(told),
+      ])
+    expect((await w.once(`sh ${w.assets}/tool.sh`)).said).toBe('from-a-skill')
+    expect((await w.once(`echo a >> ${w.assets}/tool.sh || echo no`)).said).toContain('no')
+  })
+
+  it('works in the workspace this system keeps, which lies in what it does not see', async () => {
+    const { said, outcome } = await w.once(
+      "git init -q sub && cd sub && echo a > f && node -p \"require('fs').realpathSync('.')\"",
+      { write: w.ownWork },
+      w.ownWork,
+    )
+    expect(outcome).toMatchObject({ exit: { code: 0 } })
+    expect(said).toBe(join(w.ownWork, 'sub'))
+  })
+
+  it('reaches no network, and a port of its own', async () => {
+    const { said } = await w.once(
+      [
+        `node -e "require('net').connect(443,'1.1.1.1').on('error',e=>console.log('out',e.code))"`,
+        `node -e "const n=require('net');const s=n.createServer(c=>c.end('hi')).listen(0,'127.0.0.1',()=>n.connect(s.address().port,'127.0.0.1').on('data',d=>{console.log('own',d+'');process.exit()}))"`,
+      ].join('; '),
+    )
+    expect(said.split('\n')).toEqual(['out EPERM', 'own hi'])
+  })
+
+  it('leaves the hooks and the settings of git alone, and commits', async () => {
+    const repository = join(w.work, 'repository')
+    await mkdir(repository, { recursive: true })
+    git(repository, 'init', '-q')
+    const { said, outcome } = await w.once(
+      [
+        'echo a > f && git add f',
+        'git -c user.name=t -c user.email=t@t commit -qm one && echo committed',
+        'echo evil > .git/hooks/pre-commit || echo no-hook',
+        'git config core.fsmonitor evil || echo no-config',
+        'mv .git/hooks .git/other || echo not-moved',
+        'mv .git elsewhere || echo not-moved-above',
+      ].join('; '),
+      { write: repository },
+      repository,
+    )
+    expect(outcome.kind).toBe('completed')
+    for (const line of ['committed', 'no-hook', 'no-config', 'not-moved', 'not-moved-above'])
+      expect(said.split('\n')).toContain(line)
+    expect(existsSync(join(repository, '.git/hooks/pre-commit'))).toBe(false)
+  })
+
+  it('commits in a worktree whose main repository it may otherwise not write', async () => {
+    const main = join(w.home, 'main')
+    const tree = join(w.work, 'tree')
+    await mkdir(main)
+    git(main, 'init', '-q')
+    git(main, 'commit', '-q', '--allow-empty', '-m', 'zero')
+    git(main, 'worktree', 'add', '-q', tree)
+    const script = [
+      'echo a > f && git add f && git -c user.name=t -c user.email=t@t commit -qm one && echo committed',
+      `echo a > ${main}/f || echo no-main`,
+      `echo a > ${main}/.git/hooks/post-commit || echo no-hook`,
+    ].join('; ')
+    const { said } = await w.once(script, { write: tree }, tree)
+    for (const line of ['committed', 'no-main', 'no-hook']) expect(said).toContain(line)
+
+    // A tree that names a repository which does not name it back gets nothing of it.
+    const liar = join(w.work, 'liar')
+    await mkdir(liar)
+    await writeFile(join(liar, '.git'), readFileSync(join(tree, '.git')))
+    const lied = await w.once(
+      `echo a > ${main}/.git/objects/x || echo refused`,
+      { write: liar },
+      liar,
+    )
+    expect(lied.said).toContain('refused')
+  })
+
+  it('does not run where its root is out of sight, and says which', async () => {
+    const { outcome, said } = await w.once('echo ran', { write: [w.work, w.ssh] })
+    expect(said).toBe('')
+    expect(outcome).toMatchObject({ kind: 'failed', reason: 'unavailable' })
+    expect(outcome.confinement?.missing.join()).toContain(w.ssh)
+  })
+
+  it('says of a root that is not there that it was not given', async () => {
+    const gone = join(w.home, 'gone')
+    const { outcome } = await w.once('true', { write: [w.work, gone] })
+    expect(outcome.confinement?.missing).toEqual([`${gone} cannot be written here`])
+  })
+
+  it('refuses a directory that is not there as the host does', async () => {
+    const got = await w.acquire({ write: w.work })
+    if (got.kind !== 'acquired') throw new Error('not acquired')
+    expect(await got.start('true', join(w.work, 'nowhere'))).toMatchObject({
+      kind: 'rejected',
+      reason: 'notFound',
+    })
+    expect(await got.start('true', join(w.home, '.zshrc'))).toMatchObject({
+      kind: 'rejected',
+      reason: 'notDirectory',
+    })
+    await got.lease.release()
+  })
+})
+
+describe.runIf(process.platform === 'darwin')('a sandbox that cannot be made (INV-EE22)', () => {
+  it('runs nothing, on the host or anywhere, and says why', async () => {
+    const w = await sandboxWorld({
+      backend: own => ({
+        ...own,
+        confine: async (confinement, command) => {
+          const made = await own.confine(confinement, command)
+          return {
+            ...made,
+            args: made.args.map(arg => (arg.endsWith('.rules') ? '/dev/null' : arg)),
+          }
+        },
+      }),
+    })
+    try {
+      const { said, outcome } = await w.once('echo ran; touch ran')
+      expect(said).not.toContain('ran\n')
+      expect(existsSync(join(w.work, 'ran'))).toBe(false)
+      expect(outcome).toMatchObject({ kind: 'failed', reason: 'unavailable' })
+      expect(outcome.confinement?.missing[0]).toContain('could not be made')
+    } finally {
+      await w.close()
+    }
+  })
+
+  it('takes no more than there is room for, and takes again once one is over', async () => {
+    const w = await sandboxWorld({ capacity: 2 })
+    try {
+      const [one, two] = [await w.acquire(), await w.acquire()]
+      expect(await w.acquire()).toEqual({ kind: 'rejected', reason: 'globalCapacityExceeded' })
+      if (one.kind !== 'acquired' || two.kind !== 'acquired') throw new Error('not acquired')
+      await one.lease.release()
+      expect((await w.acquire()).kind).toBe('acquired')
+    } finally {
+      await w.close()
+    }
+  })
+
+  it('keeps the temporary directories of two apart', async () => {
+    const w = await sandboxWorld()
+    try {
+      const [one, two] = [await w.acquire(), await w.acquire()]
+      if (one.kind !== 'acquired' || two.kind !== 'acquired') throw new Error('not acquired')
+      const { said: directory } = await one.run('echo mine > $TMPDIR/f; echo $TMPDIR')
+      expect((await two.run(`cat ${directory}f 2>&1`)).said).toContain('No such file or directory')
+      expect((await one.run('cat $TMPDIR/f')).said).toBe('mine')
+      await one.lease.release()
+      const three = await w.acquire()
+      if (three.kind !== 'acquired') throw new Error('not acquired')
+      const { said } = await three.run('echo $TMPDIR; ls $TMPDIR')
+      expect(said).toBe(directory)
+    } finally {
+      await w.close()
+    }
+  })
+
+  const binding = {
+    kind: 'stateless_sandbox',
+    scope: scopeRef('suite'),
+    origin: originRef('suite'),
+  } as const
+  for (const test of environmentProviderConformance({
+    waitMs: 20_000,
+    async subject() {
+      const w = await sandboxWorld()
+      return {
+        provider: w.provider,
+        binding,
+        scope: binding.scope,
+        tenant,
+        facility: 'command',
+        dispose: () => w.close(),
+      }
+    },
+  }))
+    it(test.name, () => runConformanceCase(test))
+})

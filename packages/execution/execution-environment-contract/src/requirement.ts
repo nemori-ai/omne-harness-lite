@@ -6,6 +6,10 @@ export interface IsolationClaims {
   readonly 'filesystem-root': true
   readonly 'network-none': true
   readonly 'restricted-js': true
+  /** Files are reached as the scope of the placement and the rules of the sandbox say, by whatever runs there. */
+  readonly 'files-confined': true
+  /** Every connection leaves by one way, and the guard of the acquisition answers for each new destination. */
+  readonly 'egress-decided': true
 }
 
 export type IsolationClaim = keyof IsolationClaims & string
