@@ -1,0 +1,75 @@
+{
+ "request": {
+  "documents": [
+   "Chop the onions before the garlic.",
+   "The night train to Vienna was cancelled at ten.",
+   "Le train de nuit a été annulé."
+  ],
+  "model": "qwen/qwen3-reranker-8b",
+  "query": "夜班火车取消了",
+  "top_n": 2
+ },
+ "answer": {
+  "id": "gen-rerank-1798655563-On3WZjfwRNeIDz1PMwBf",
+  "model": "qwen/qwen3-reranker-8b",
+  "results": [
+   {
+    "index": 1,
+    "relevance_score": 0.9970211235159289,
+    "document": {
+     "text": "The night train to Vienna was cancelled at ten."
+    }
+   },
+   {
+    "index": 2,
+    "relevance_score": 0.9951114916163184,
+    "document": {
+     "text": "Le train de nuit a été annulé."
+    }
+   }
+  ],
+  "usage": {
+   "total_tokens": 261,
+   "cost": 0.0000522
+  },
+  "provider": "PrimeIntellect"
+ },
+ "facts": {
+  "block": {
+   "kind": "text",
+   "id": "ranking",
+   "visibility": {
+    "toHuman": false,
+    "toModel": false
+   },
+   "text": "[{\"document\":1,\"score\":0.9970211235159289},{\"document\":2,\"score\":0.9951114916163184}]"
+  },
+  "account": {
+   "usage": [
+    {
+     "name": "input",
+     "state": "known",
+     "lexeme": "261",
+     "unit": "token"
+    }
+   ],
+   "cost": [
+    {
+     "state": "known",
+     "lexeme": "0.0000522",
+     "unit": "openrouter-credit",
+     "source": "billable"
+    }
+   ],
+   "trimmed": {
+    "state": "unknown",
+    "unit": "token"
+   },
+   "place": "openrouter/PrimeIntellect",
+   "duration": {
+    "state": "unknown"
+   },
+   "revision": "1"
+  }
+ }
+}

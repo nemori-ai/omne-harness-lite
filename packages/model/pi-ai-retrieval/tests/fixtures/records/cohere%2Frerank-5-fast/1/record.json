@@ -1,0 +1,75 @@
+{
+ "request": {
+  "documents": [
+   "Chop the onions before the garlic.",
+   "The night train to Vienna was cancelled at ten.",
+   "Le train de nuit a été annulé."
+  ],
+  "model": "cohere/rerank-5-fast",
+  "query": "夜班火车取消了",
+  "top_n": 2
+ },
+ "answer": {
+  "id": "gen-rerank-1798655562-pRrmyULxpwhpZQQpdMcV",
+  "model": "rerank-v5.0-fast",
+  "results": [
+   {
+    "index": 2,
+    "relevance_score": 0.53788394,
+    "document": {
+     "text": "Le train de nuit a été annulé."
+    }
+   },
+   {
+    "index": 1,
+    "relevance_score": 0.46659473,
+    "document": {
+     "text": "The night train to Vienna was cancelled at ten."
+    }
+   }
+  ],
+  "usage": {
+   "total_tokens": 50,
+   "cost": 0.000001
+  },
+  "provider": "Cohere"
+ },
+ "facts": {
+  "block": {
+   "kind": "text",
+   "id": "ranking",
+   "visibility": {
+    "toHuman": false,
+    "toModel": false
+   },
+   "text": "[{\"document\":2,\"score\":0.53788394},{\"document\":1,\"score\":0.46659473}]"
+  },
+  "account": {
+   "usage": [
+    {
+     "name": "input",
+     "state": "known",
+     "lexeme": "50",
+     "unit": "token"
+    }
+   ],
+   "cost": [
+    {
+     "state": "known",
+     "lexeme": "0.000001",
+     "unit": "openrouter-credit",
+     "source": "billable"
+    }
+   ],
+   "trimmed": {
+    "state": "unknown",
+    "unit": "token"
+   },
+   "place": "openrouter/Cohere",
+   "duration": {
+    "state": "unknown"
+   },
+   "revision": "1"
+  }
+ }
+}

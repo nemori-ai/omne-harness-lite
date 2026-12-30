@@ -105,6 +105,10 @@ describe('what is asked of an embedding model', () => {
     expect(whereWrong(asked({ items: [[paper], text('b')] }), files)).toEqual(['items'])
     expect(whereWrong(asked({ items: [[paper]] }), files)).toEqual([])
     expect(whereWrong(asked({ items: [[paper]] }))).toEqual(['items/0/0'])
+    const apart = { textApart: true } as const
+    expect(whereWrong(asked({ items: [[picture], text('b')] }), apart)).toEqual(['items'])
+    expect(whereWrong(asked({ items: [[picture], [picture]] }), apart)).toEqual([])
+    expect(whereWrong(asked({ items: [text('a'), text('b')] }), apart)).toEqual([])
   })
 
   it('is refused where its vectors would not fit in one result', () => {

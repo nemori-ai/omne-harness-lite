@@ -99,6 +99,22 @@ export const EMBEDDING_RECORDS: readonly EmbeddingRecord[] = [
     evidence:
       'Jina POST /embeddings, 2026-12-31. Every listed length came back as asked, base64 taken. The seven listed tasks are taken. 128 short texts were taken, 256 failed upstream with no reason given; a text over 32,767 tokens is refused unless truncate is on.',
   },
+  {
+    ...headOf('jina-colbert-v2'),
+    embedding: {
+      input: ['text'],
+      dimensions: ['128', '96', '64'],
+      purposes: { query: 'query', document: 'document' },
+      purposeField: 'input_type',
+      forms: ['many'],
+      space: 'jina-colbert-v2',
+      maxItems: '1024',
+      maxItemTokens: '280',
+      overlong: 'cut',
+    },
+    evidence:
+      'Jina POST /embeddings, 2026-12-31. Gives a list of vectors an item, about one a token, whatever is asked; base64 taken. Every listed length came back as asked. input_type takes query and document and refuses any other name. 1,025 short texts were taken. A long text was cut to some 280 tokens with nothing said, truncate or not. Slow: 5 to 19 seconds a call.',
+  },
 ]
 
 const reranker = (

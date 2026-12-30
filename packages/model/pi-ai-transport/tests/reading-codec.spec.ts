@@ -93,7 +93,7 @@ describe('an embedding request on the wire', () => {
     expect(embedding('embeddings', { documents: ['2'] })).toEqual({ ...base, input: [['a', 'b']] })
   })
 
-  it('to a gateway holds the media of an item beside its words, as content parts', () => {
+  it('to a gateway holds the media of an item beside its words, as content parts, and then every item so', () => {
     expect(embedding('embeddings', mixed)).toMatchObject({
       input: [
         {
@@ -105,12 +105,12 @@ describe('an embedding request on the wire', () => {
             { type: 'input_file', input_file: { data: `data:application/pdf;base64,${DATA}` } },
           ],
         },
-        'b',
+        { content: [{ type: 'text', text: 'b' }] },
       ],
     })
   })
 
-  it('to Jina asks for floats in text, for many vectors, and for pieces read together, by its own switches', () => {
+  it('to Jina asks for floats in base64, for many vectors, and for pieces read together, by its own switches', () => {
     const own = {
       purposes: { query: 'retrieval.query' },
       purposeField: 'task',
@@ -125,6 +125,7 @@ describe('an embedding request on the wire', () => {
     })
     expect(embedding('embeddings-jina', { form: 'many' }, own)).toEqual({
       ...base,
+      embedding_type: 'base64',
       return_multivector: true,
     })
     expect(embedding('embeddings-jina', { documents: ['2'] }, own)).toEqual({

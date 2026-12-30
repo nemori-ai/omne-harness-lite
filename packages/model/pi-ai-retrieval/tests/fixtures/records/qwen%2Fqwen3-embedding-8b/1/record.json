@@ -1,0 +1,78 @@
+{
+ "request": {
+  "dimensions": 256,
+  "encoding_format": "base64",
+  "input": [
+   "The night train was cancelled.",
+   "Chop the onions before the garlic."
+  ],
+  "model": "qwen/qwen3-embedding-8b"
+ },
+ "answer": {
+  "object": "list",
+  "data": [
+   {
+    "object": "embedding",
+    "embedding": "E5d2PcLSOT0XN2M96LxmPCtXAjzkn4c81m/LvIILIj7sXNO99JwsvROXdr2dZf+9A5pRPp84A7zsXFO8uULqPI1oWj0b1889HSfGu/D8Pz6t5bE9fmu1PA96lz1sHhq+ichtu5uYlj2+Ms25YD7UvbWifb3Qf+g98kw2vQmKNLxU4Rs9rzWoPQFK2zsxxNc9PaSdvR93vLxofq08bB6au1BBrzzIwpy9McRXPFKRpb1WMZK81m9LPXKLbzzaDzi9AUpbPEFEir2z1RS78Py/vWwemr34PJm9A5pRvftZ+DyAuyu9u5JgPVKRpTzM33s7nWV/vfD8vzpwvga9as4jPVKRJT0jFyk9A5rRPaEFbL3kn4c74P+avDHEVz0NKiE9ditcPBmH2Tt8Gz8+fBu/veJPEb7AgsO98Pw/Oo+4UDx6y8g99JwsPKuVOzzSz969L3ThPYnI7bvGciY8UpElvfScLLrQf2i9Yo7KvKf1zjzqDF09m5iWPZf4Kb2lpdi93q+kvTMUTr2JyG29DSohva3lMb0nt5U9K1eCPZf4qbwJijS95J8HPR0nRr2z1RS9ExqEvbUlC714e1K9paVYPIILIj7urMk72L/BO2h+rbzQf+g6MxTOPD2knTwPepc8ZN5AvCtXAr3sXNO9eHtSPZ3ojD3g/xq9tSWLvCkHjD3er6Q9k1g9PLuSYD383IU7K9R0vE7xuDzKEpO8yMIcPblC6rvcXy491m9Lvu6sST7Iwhy9L3ThPRHKDT2+Mk09SlHMvDHEVz3Yv8E7zN/7PXYr3Lw/9BO9CYq0PexcUzz6jI+9covvvbWifb0Ryg28/NyFPB93vDzaDzg9L3ThPC90YbxqzqM6FzdjOzVkxLyCC6I9//nkOp84Azyn9U69xCKwPROX9rz83AU95J8HPPqMj7riTxE9FzfjvCkHjDz27CI9t3WBu7ziVr25Qmo8Yo7KPJ1l/zxqzqM9P/STPTtUJz2n9U49K9R0PMQiMD3ovOY7oQXsPP/5ZD0hx7K9+DwZvpf4KT34PBm5/NwFvXrLyDzGcqY9vOJWvQFKWzyX+Ck+4P+avRvXTz34PJk8uULqvV7u3bxe7t28J7cVPTHE17ypRcW9VjESPfJMNjtCEfM8UpGlPIRbGD3qDF09C9qqvGwemjwTl/Y81m/LvLGFHj0ntxU82g+4vB93PD0NKiG9PaSdvbPVFLvEIjC9t3UBPCkHjL2CC6I9L3RhvE7xuLu1JQu9s9UUvZuYFr2fOAO9N7S6PE7xOD3C0jk9NWREvZ3oDL1gPlQ9UpElvuJPkT21JYu9paXYvAFK2727kuC8zN97vblC6rx6y8i9+1n4vMZypjzUH1W9ZN5APQ==",
+    "index": 0
+   },
+   {
+    "object": "embedding",
+    "embedding": "J9Wjvd9TaD17EIg91qgAvkkOIb2CbZy9108qvPTSPL1xpLI8HhB4vBVlkL2UhFk9usyXPVASX72dSQU9VCEgPfMrE73R8pU9YoLyPT+iyz3/PpI9wtDVPC0yuD2NgBu8LtlhPAWcJj6gl9i97xzSvK+5mL1F/988a0cevJiTGr700jw9xt+WPQv5ur37L9G86BiUvY4nxT1rR549RFi2O4cjh73C0FU9zePUPZo6RD0heA+9P6LLvQyg5LsiH7m9I8biurrMFztmkTM9DKDkvf8+kj1yS9w831PovBVlkL26zJe9P6LLPQv5ur1UISC+KHzNvOm/vT3ww/s9WdeKvD+iyz2kppm9zeNUPeQJ07tignI9LtnhvHgBR70bwqQ9wSmsO5o6xL3MPKs8nUkFvVAS371cJd69a0eePS7ZYT3Dd389J9UjPbEHbL2Pzm486BiUPS0yuL3WqAC9n/AuvU7Ei7zjYim96b89PfmIJzyxB2w9q6pXPceGwDwbwqS8kjaGvSIfub2qA669tG8DvXJLXD23vVY98ysTvdwFFT26zJe9ckvcvIjKML1xpDI93qw+vc3j1L2gl9g86BgUPUOxDD0heA+9NTb2vN9T6L2JcVo9pvTsPEq1yrx5qHA91EBpPSF4jzsbwiS9BZymPegYFD60bwO8SQ6hvE9rtbwdac68cktcPC7ZYTz/PhK9Rf/fPDU2djwRVs88pKYZvQfq+b2Yk5o8M4/MvUkOoT2/ggI+mjrEPRCvJbxw/Qi9gm2cPGc4XTzLlYG91qgAPQpSET0VZRA9ClIRvQZD0D0Ys+O8SrVKvVXISb3/PhI9HhB4vJSE2b2/ggI+G8KkOCPG4jykppm9yC1qPGtHnjwy6CI93AUVvQfqeTvanX29n/AuPeQJUzxZ14o9T2u1uxVlkD23vda831PovN6svr0QryU8kjYGvem/PTz7L9E91EDpO4/Obj0WDLo9YoJyPS0yOL1OxIs99NK8vPZ5Zj3XT6o9Rf/fPC0yOD3WqAC+0pk/vWtHHr26zJe9iMowvauqV7y/goI9W360vB1pzrz/PhI+/z4SugDmOz3SmT+9YDQfvU9rtb3pv729NTb2PApSkbwofM27W340PSF4D71l6gk9KHzNPbRvgzzkCdM9LtlhOnmo8DsL+Tq99NI8u09rNT3erD490fIVPADmu7xyS9y96mbnvXZanT01NvY7DKDkPGA0n73vHNI8ZeqJvNwFFbzjYqm8mJOaPXD9iD1gNJ89jYAbvVnXirx9tzE9n/CuvYcjhzwsi4683AUVPugYlLzzKxO9BZwmvcLQ1b3oGBS60pm/vSF4Dz0++6G8tG+DPWtHnr3vHNI8Muiiuw==",
+    "index": 1
+   }
+  ],
+  "model": "Qwen/Qwen3-Embedding-8B",
+  "usage": {
+   "prompt_tokens": 16,
+   "total_tokens": 16,
+   "cost": 1.6e-7,
+   "is_byok": false,
+   "cost_details": {
+    "upstream_inference_cost": 1.6e-7,
+    "upstream_inference_prompt_cost": 1.6e-7,
+    "upstream_inference_completions_cost": 0
+   }
+  },
+  "provider": "DeepInfra",
+  "id": "gen-emb-1798655647-vsEcUf3Yj95srpzs8Pcu"
+ },
+ "facts": {
+  "block": {
+   "kind": "text",
+   "id": "embeddings",
+   "visibility": {
+    "toHuman": false,
+    "toModel": false
+   },
+   "text": "{\"space\":{\"name\":\"qwen/qwen3-embedding-8b\",\"dimensions\":\"256\"},\"form\":\"single\",\"vectors\":[\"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\"]}"
+  },
+  "account": {
+   "usage": [
+    {
+     "name": "input",
+     "state": "known",
+     "lexeme": "16",
+     "unit": "token"
+    }
+   ],
+   "cost": [
+    {
+     "state": "known",
+     "lexeme": "0.00000016",
+     "unit": "openrouter-credit",
+     "source": "billable"
+    }
+   ],
+   "trimmed": {
+    "state": "unknown",
+    "unit": "token"
+   },
+   "place": "openrouter/DeepInfra",
+   "duration": {
+    "state": "unknown"
+   },
+   "revision": "1"
+  }
+ }
+}

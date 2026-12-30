@@ -1,0 +1,112 @@
+{
+ "request": {
+  "dimensions": 256,
+  "encoding_format": "base64",
+  "input": [
+   {
+    "content": [
+     {
+      "text": "The night train was cancelled.",
+      "type": "text"
+     }
+    ]
+   },
+   {
+    "content": [
+     {
+      "text": "Chop the onions before the garlic.",
+      "type": "text"
+     }
+    ]
+   },
+   {
+    "content": [
+     {
+      "image_url": {
+       "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR42mO4IydHU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAJI2YD30P/0LAAAAAElFTkSuQmCC"
+      },
+      "type": "image_url"
+     }
+    ]
+   }
+  ],
+  "input_type": "search_document",
+  "model": "mongodb/voyage-multimodal-3.5"
+ },
+ "answer": {
+  "object": "list",
+  "data": [
+   {
+    "object": "embedding",
+    "embedding": "I1vsPUcHxj0hQ8a9Z5hKveOJuzmgWdU9h+GlvT5vTD3vHho9AzjLPZiYvb1rtIQ9ck+ZvODlwT2E/8s9n7yKvTzApL2WxkA972L5Oax5ojxftN08F6WDvemNzj1uFTk9O+GvPet/Bb3qa948HTIFveCfGDsoGHG9ciGWPXDBe7wYSJi99UpmvV6F9TsoWpu9xPqAPbwCt7ylRqe9V4D9O0IgvjwabNE7JdHivV2egTxhVNe9Y9AXPqpRhL2XyIo8zJAwO2+pVT2vZKq8fctrPbzhYbw3JZA9nPhWvVEIvj3yVDA9MZPfvbklQj1IYLG9rb/LPSSn3z0oSD68kJQqvLn3vjwSt8y8hNFIPf6dmzyWu5K8Ji+zvXEfzL0FXWm9cEKhPdGajb0Vl6Y653UoPfFmDT7vJ/68E3ybPQuFNr0hlQO90LmYPTy0Eb1K1ic+EvLHvcIT+D2JZhQ+4jKavT2car051Zw9ZwHJO/HZVDySZwy9vZe4vCe3hj2hK9I89VxDPW2RLzxtqHC91hgXPbXGDTxknMo9OFj3PaUXvzy3dpq9jRBXPaL9zjwZfGQ9VPNFvc00Krz1W949poEivk6/5T05seK7jynivWdqx735jtk8vh3CvQGKCLukxQK+/XAYveMhor0PqW88ynelvdUMBLyQ8LC89yZ2PVOuAb7A36s9gaCXPMUmBL2uY0U9O7MsPDjJCbzYO2s9yniKPeXSkzz5gsY96BoHvfmCxru/Hqc9Gw9mPSZQCD2hiL26m/dxPZ4Fz7yckD29G8uGPRewMbwihAs+qI6avTUJoLzeKSK+aBSLvCl4i7wopMQ8dQALvSW6ITxeEi498AbzPM9L67yqpVu8uVJgvMWLOL0Lz9+8JIs5PAsQJT3BzrO8ZBbBvRbThr1r62u9grg9PdUMhL0iFii7muEVvWryGrzGBBS9/fqGPUxtjj1T1HA9j04BPMCv3r0rMXy8VzyevCXGNL045S89nj/lvUlrXz2FSlo8MQjxPFuabTw1gDG9cPBjvVqiAb0vezm9m+xDvfQhSLstetQ8SMdlvdfprj0dtak9Qok8Pd2dTjwku4Y9N7wRPSUVDb2fbs09GLGWu6PQMLvFi7i6Z18ZPgnJlr1XPB483HmVvZwnPz2tM3g9bNbzPOd2DT029N08xIAKvVf+vbwEoxO61KxpPHZ/ZT1MOVw9OeDKPPg9gr274Pw7IJ9MPe57BT0BWyA9xmnIvcQg8Lwby4a8ZOuiPbdqh71ZVsS9VldfPCZfAL7QfJ08ilUcvU1MnjwDRcM90Hwdu3ozBr0DFfY8axyeurB8ULtIMGS8ncu4PFjgl7xxIDE9/Jw2PTs5Nj0GL2a8J/SBvQ==",
+    "index": 0
+   },
+   {
+    "object": "embedding",
+    "embedding": "D4XqPJ71xD1cvhO+mN2Wvar9nj2iYC+9jb/YvS9Bkr3Io4c779ySPZuOKDu8Y6k93vMIvQ77p7xvxMS9lAcdPF5kd73K46+9UA5Su6cVjz1sNzq9sgKxvXkBtr0nlwW9tGy6PPHzXz2c8fa6vGkDvj3oDD4e4sq7gUCzPc7gnb1bmCU+pv3DvdRKAr2IYKK9Ma4IPad6xLrdodK9f/s2PvSnXjwvDQE9GKSuPWtLtz0zyy88zyemPeOdurweWIi80NyqO4ykmD2EPie9Q67fPcR8uL1HRDE6DY4xPKaomL3bpUW9ryJqO3wCF7ynesS8ojyoPD2Kmj1PXDo81n98vXAxu7z1Ybc88kiDvDdS4L0Yy6I92CGCOynXLb74ZQU93NlWvcCFpDw9lVC928+mvZ+Jrzy+rBg98AKBPT+3Sz1NW1m9zNpoPXm8lD1fAak9ael2vbNmYLxG9049cV0DPfinubwqISM9oNKePT16kLrZ0xm87tRRPXxESz3bfOo8R2yGPZoYa7yc/ou8ZxPYPcpWADyFp888P+aAPWT9EDvpdRs9MYSnveESlz1PGga8SmiTvYsE+jsDnZw9ndUwPZKzmb2DswM90ohovAFy2jyVPps9pqdWvWpkiL3yPdW8ICs6vWAZST3qvoo9FDnEPHxESz26+Z89wqcfvf7tlr1Xep08l+EJPWpioTv8VFi9v0CDu0C03j0zxdU9TD2sPTmaST3JkXm9B49cvJMuEb04cvS8JSeiu7hxrT1QEb89pMdLvAzTUj1rz5c9amIhPvGKtzvax+U7qKOfvdD9RD28wRu9ws4TPFehkTtZwww9GvCKPQUrrbtUWw+9U8oRPQb7cb1hsjo9nk9EPXwFhLySSHA9RPvBPM1Jxrzkl+C9jMWyvdbSODx3CJa9LdeIvfNCqT1D4AG+wYeLveV4rb08Vgm9OyvHPZ0/OrwtaYy915CEO09ilL1JOV4838a6vTFkk72TUpi8UwbsPH5soD2Xs1o9psTevZAPA70JtMS9suGWvV/+Oz3/EJg89DvJvW4PwD1yqWc9T82jPe5A57wnP3U9qF+EvLhGp7sttIe8nRPyvIpYPLwPH689vvqAuhk7hr2sL6Q9ksGavHVv1zt/sLs8hlb6vbr5Hz3dp6w6/+wQvWpcRz1/hHO90B7fu73G9zxAJMI7jKErPdPdi7wMcIQ6pbuPPUiNILyWJiu9iBgUvSoAib1dAEg8s2rTvVPi5Lu2sry9kyg3vZ0fpr3ffEW98fNfPbX4Y71WEBQ7h4G8vSDY/TzM2mi9SkloPTfuizvx7gM+pvKNPdOMtj1tX489uhZsPTlYlbq4qfU9PiZOPdgQej3SZ868FXWWvQ==",
+    "index": 1
+   },
+   {
+    "object": "embedding",
+    "embedding": "Rc7APStvgb28RJY9rst/vVm2h71FDgO+p0y1vVmwTT0P7DG9QVgjPWgzozxgcBU9hRV7vaZJWL3jeQm88bY2vAM5kL3cLQu9rcMwvcvetb01xwS+DRb9PTcn3j39MfE9XVGrPKkWr7ytdJW9E+R4PeAQpLx8J5i8Qg+QPVh0Tz2tA6C9pXa5vCD6tjzFvS29NLsGPXDyKT24SKC93k5jvS9Pzr1RQcg9RmMEPSXJgz1M2Ko6pe8sPffIgL37f3C9oKEovXGznrsqNKI9bc8CPC2nCr5E+vY90xw9PfHvu7zZGV09oakEPWPCAz21pQY+KNi3PJFeQb1eKoS8YYd7vWB2fzzub069HKmZvdcFvLz5OP+8k2M1vvoXkjykkws9nAWCPYounTzAH6y9YfgJvbwM5L1OBiy8cVToPRnpLL2XRge9QQiWPIIuVj3JUd67UC+SPf2wHr19hQi9NWxlvQ1D3r1UEXY90Co0PZ5GXL04SdY9Q9XrPGZO7T00ZtO8/3z2PXfsoLzcIl29KRrYPZK1yD1hrtU8qtWdPc6ngL12I4+743cDvWiFCj132Q69zgobvo72Mr2yw4s9yqVpPcx9Bj3hVYa93ns0PPr+gzu9T808ZjeNPY/0m7xv7t88DaZnvfnWoD1OszA8wagkvd7DmD3UzQY9ZEMPPdpQBLxtCqk8lAGcPKmoBL2wVdS82j1gvWXEmr2AIPO8uZZJPTHX9DoPLGc9XMXxvW12ob3pU449JZt3vY5IRDtCS1u8y72PPIUjhb3AnIC92cptvJIsJbvdK8I8xESOvXP4gLye3VG8eh9HPSmfBr1gcvM8k9+FvYPlMb1KHjC8KoLmPPxzjb0tEO0995ufPFirWT0MIYk9Z0ygPXnpjb0kJqe9iSoAPbTLRbyDJ369XGyuPbDvFTw5Npi85hl5vN31CL1wQVu8HRUjPsPIjjt4i509fdN4vVfT172DC1E9HFAdvXaXMLzZMDm9IvTAPARnQjvhiYe9MjaKvC82QL1PKWk8gbQivgdJmzwHsw09zSqtvCf6Pj3u38E8jzsEvKKZ+Tw7Yim9kG+3PQ1HFD0VAII8BUydvR7fUj0eYmS9ZQs5PYy+qTxn8Fc9N+URPuvZdj1miaA9uwtCvf1+Ez4zwgo9lFTWPOe7wbw1GtI8nMO5vTvuM7zQ1C+9VMYOvYP+PzyhyTe8IDr3PKSGRz0SCRY+FKMUPIIYD73Pj7I9ccSUvRBjsD3bprQ9WKCwvSrnjL043ko9lcUxPjYUUbw7N2k9lMwavep/uj0xXgg9dEEKvaWOLr01T0s9c6GbvS2stDzblI+93fQFvW8dWLzXv5Q7A3jqumFaTTwCbaG9sQ0HvQ==",
+    "index": 2
+   }
+  ],
+  "model": "voyage-multimodal-3.5",
+  "usage": {
+   "prompt_tokens": 100,
+   "total_tokens": 100,
+   "prompt_tokens_details": {
+    "text_tokens": 11,
+    "image_tokens": 89
+   },
+   "cost": 0.00003132,
+   "is_byok": false,
+   "cost_details": {
+    "upstream_inference_cost": 0.00003132,
+    "upstream_inference_prompt_cost": 0.00003132,
+    "upstream_inference_completions_cost": 0
+   }
+  },
+  "provider": "VoyageAI by MongoDB",
+  "id": "gen-emb-1798655591-bPua0L98xHpmcdzBKTWd"
+ },
+ "facts": {
+  "block": {
+   "kind": "text",
+   "id": "embeddings",
+   "visibility": {
+    "toHuman": false,
+    "toModel": false
+   },
+   "text": "{\"space\":{\"name\":\"mongodb/voyage-multimodal-3.5\",\"dimensions\":\"256\"},\"form\":\"single\",\"vectors\":[\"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\"]}"
+  },
+  "account": {
+   "usage": [
+    {
+     "name": "input",
+     "state": "known",
+     "lexeme": "100",
+     "unit": "token"
+    }
+   ],
+   "cost": [
+    {
+     "state": "known",
+     "lexeme": "0.00003132",
+     "unit": "openrouter-credit",
+     "source": "billable"
+    }
+   ],
+   "trimmed": {
+    "state": "unknown",
+    "unit": "token"
+   },
+   "place": "openrouter/VoyageAI by MongoDB",
+   "duration": {
+    "state": "unknown"
+   },
+   "revision": "1"
+  }
+ }
+}

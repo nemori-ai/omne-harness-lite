@@ -248,6 +248,8 @@ export type EmbeddingProfile = ReadingLimits &
     documents?: 'one' | 'several'
     /** An item that is a file goes in a call by itself. */
     filesAlone?: true
+    /** Items of text and items of media go in calls apart. */
+    textApart?: true
   }>
 export type RerankProfile = ReadingLimits &
   Readonly<{

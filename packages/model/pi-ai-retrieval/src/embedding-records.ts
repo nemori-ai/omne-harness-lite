@@ -76,7 +76,7 @@ const qwen = (model: string, dimensions: Facts['dimensions']) =>
 const perplexity = (model: string, dimensions: Facts['dimensions']) =>
   record(
     model,
-    'Nothing is answered without a purpose. Its vectors are not of unit length. Pieces of documents, as lists in the list, come back one vector a piece; only as documents. A picture goes alone in its item, and only as a document. 513 items and a text of 37,000 tokens are refused.',
+    'Nothing is answered without a purpose. Its vectors are not of unit length. Pieces of documents, as lists in the list, come back one vector a piece; only as documents. A picture goes alone in its item, only as a document, and never in a call that holds a text. 513 items and a text of 37,000 tokens are refused.',
     {
       input: ['text', 'image'],
       dimensions,
@@ -87,6 +87,7 @@ const perplexity = (model: string, dimensions: Facts['dimensions']) =>
       maxItemTokens: '32768',
       overlong: 'refused',
       documents: 'several',
+      textApart: true,
       media: PICTURES,
     },
   )

@@ -1,0 +1,79 @@
+{
+ "request": {
+  "dimensions": 32,
+  "embedding_type": "base64",
+  "input": [
+   "The night train was cancelled.",
+   "Chop the onions before the garlic.",
+   {
+    "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR42mO4IydHU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAJI2YD30P/0LAAAAAElFTkSuQmCC"
+   }
+  ],
+  "model": "jina-embeddings-v5.1-omni-small",
+  "task": "retrieval.passage",
+  "truncate": false
+ },
+ "answer": {
+  "model": "jina-embeddings-v5.1-omni-small",
+  "object": "list",
+  "usage": {
+   "total_tokens": 283,
+   "prompt_tokens": 25,
+   "image_tokens": 258
+  },
+  "data": [
+   {
+    "object": "embedding",
+    "index": 0,
+    "embedding": "Xhd8vTtzTz1BLAS+ZNCwPbKXfz41V3q+2i6gvrkW9b47EC++hxE9vieTzj2qUkm+LhJEPTtzz700kbm+QY8kvkJVZb1X0sU9sG4ePrDRvj3STAo+m46dvY7z0jwD76G8A+8hPdouoD2yl388LhJEPUGPpD6yl/89jpAyPsWxvz0="
+   },
+   {
+    "object": "embedding",
+    "index": 1,
+    "embedding": "2I77vYobUT7yTa+9YbLzPfwcXD4ekgm+tl+rvDjNqT2VrEe+D2RMPodAVDzj4Tu+Xdf2PbZfq73b7Qu+e6/dPTAXML5gNge9giehPlLKEz1hsnO+CK5Svqe1gbv2ZmI+8ovlvNSzfj5Z/Hk8B3AcvpWsxz4Mic8+mIdEPQTTVT0="
+   },
+   {
+    "object": "embedding",
+    "index": 2,
+    "embedding": "+tenvA/v5j1310C+A7JrPXwT7j7z1lk9uqa/PYayUr7AWII8sqXxPfc5kb3PvX6++tenPUrkIb4dLGK+BxUjPemtCr4hjxk+lO9NPqxpxD6wB9u9OURvvZvwmz3pN3W9nY6yPeBdMT4NUdA9uqY/vu2arD7c+nk+D+9mvQAUVT0="
+   }
+  ]
+ },
+ "facts": {
+  "block": {
+   "kind": "text",
+   "id": "embeddings",
+   "visibility": {
+    "toHuman": false,
+    "toModel": false
+   },
+   "text": "{\"space\":{\"name\":\"jina-embeddings-v5.1-omni-small\",\"dimensions\":\"32\"},\"form\":\"single\",\"vectors\":[\"Xhd8vTtzTz1BLAS+ZNCwPbKXfz41V3q+2i6gvrkW9b47EC++hxE9vieTzj2qUkm+LhJEPTtzz700kbm+QY8kvkJVZb1X0sU9sG4ePrDRvj3STAo+m46dvY7z0jwD76G8A+8hPdouoD2yl388LhJEPUGPpD6yl/89jpAyPsWxvz0=\",\"2I77vYobUT7yTa+9YbLzPfwcXD4ekgm+tl+rvDjNqT2VrEe+D2RMPodAVDzj4Tu+Xdf2PbZfq73b7Qu+e6/dPTAXML5gNge9giehPlLKEz1hsnO+CK5Svqe1gbv2ZmI+8ovlvNSzfj5Z/Hk8B3AcvpWsxz4Mic8+mIdEPQTTVT0=\",\"+9envBDv5j1410C+BLJrPX0T7j701lk9u6a/PYeyUr7BWII8s6XxPfg5kb3QvX6++9enPUvkIb4eLGK+CBUjPeqtCr4ijxk+le9NPq1pxD6xB9u9OkRvvZzwmz3qN3W9no6yPeFdMT4OUdA9u6Y/vu6arD7d+nk+EO9mvQEUVT0=\"]}"
+  },
+  "account": {
+   "usage": [
+    {
+     "name": "input",
+     "state": "known",
+     "lexeme": "283",
+     "unit": "token"
+    }
+   ],
+   "cost": [
+    {
+     "state": "unknown",
+     "unit": "jina-credit",
+     "source": "billable"
+    }
+   ],
+   "trimmed": {
+    "state": "unknown",
+    "unit": "token"
+   },
+   "place": "jina",
+   "duration": {
+    "state": "unknown"
+   },
+   "revision": "1"
+  }
+ }
+}

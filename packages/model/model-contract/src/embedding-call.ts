@@ -138,6 +138,13 @@ export function embeddingProblems(
       given: `${items.length} items, one of them a file`,
       takes: 'it takes a file in a call by itself',
     })
+  const media = items.filter(item => item.some(part => part.kind === 'media')).length
+  if (profile.textApart === true && media > 0 && media < items.length)
+    problems.push({
+      at: 'items',
+      given: `${items.length} items, ${media} of them media`,
+      takes: 'it takes texts and media in calls apart',
+    })
   const room = Math.floor(resultBytes / (packedBytesOf(dimensions) + 3))
   const most = Math.min(Number(profile.maxItems), form === 'many' ? Infinity : room)
   if (items.length > most)

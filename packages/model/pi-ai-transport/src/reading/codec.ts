@@ -23,7 +23,7 @@ import type {
 import { referenceKey } from '../media-fit.ts'
 import type { PiRequestSend } from '../send.ts'
 import { answerLimits, readEmbeddings, readRanking, usageOf } from './answers.ts'
-import { GATEWAY_ITEMS, itemOnWire, JINA_ITEMS } from './items.ts'
+import { GATEWAY_ITEMS, itemsOnWire, JINA_ITEMS } from './items.ts'
 
 type Codec = Pick<PiRequestSend, 'encode'> &
   Readonly<{
@@ -112,11 +112,6 @@ const asIs = (fixed: Readonly<Record<string, string | boolean>>) =>
     ]),
   )
 
-const whole = (values: readonly (JsonValue | undefined)[]): readonly JsonValue[] | null => {
-  const held = values.filter(value => value !== undefined)
-  return held.length === values.length ? held : null
-}
-
 /** The items one after another, or shared out by the document they are pieces of. */
 function shared(items: readonly JsonValue[], documents: readonly string[] | undefined): JsonValue {
   if (documents === undefined) return list(items)
@@ -153,18 +148,15 @@ export function embeddingCodec(
     encode(media) {
       if (ask.purpose !== undefined && purpose === undefined) return NOT_ON_THE_WIRE('purpose')
       const read = readBy(media)
-      const items = whole(
-        ask.items.map(item => itemOnWire(item, read, ours ? JINA_ITEMS : GATEWAY_ITEMS)),
-      )
+      const items = itemsOnWire(ask.items, read, ours ? JINA_ITEMS : GATEWAY_ITEMS)
       if (items === null) return NOT_ON_THE_WIRE('media-not-read')
       const body = object({
         model: text(supplier.model),
         input: ours ? oneFile(ask, items) : shared(items, ask.documents),
         ...(ours
           ? {
-              ...(form === 'many'
-                ? { return_multivector: bool(true) }
-                : { embedding_type: text('base64') }),
+              embedding_type: text('base64'),
+              ...(form === 'many' ? { return_multivector: bool(true) } : {}),
               ...(ask.documents === undefined ? {} : { late_chunking: bool(true) }),
             }
           : { encoding_format: text('base64') }),
@@ -207,15 +199,13 @@ export function rerankCodec(
     encode(media) {
       const read = readBy(media)
       const wire = ours ? JINA_ITEMS : GATEWAY_RERANK_ITEMS
-      const [query, ...documents] = [ask.query, ...ask.documents].map(item =>
-        itemOnWire(item, read, wire),
-      )
-      const held = whole(documents)
-      if (query === undefined || held === null) return NOT_ON_THE_WIRE('media-not-read')
+      const query = itemsOnWire([ask.query], read, wire)?.[0]
+      const documents = itemsOnWire(ask.documents, read, wire)
+      if (query === undefined || documents === null) return NOT_ON_THE_WIRE('media-not-read')
       const body = object({
         model: text(supplier.model),
         query: ask.instructions === undefined ? query : instructed(ask.instructions, query),
-        documents: list(held),
+        documents: list(documents),
         ...(ask.top === undefined ? {} : { top_n: finite(top) }),
         ...(ours ? { return_documents: bool(false) } : {}),
         ...asIs(fixed),
@@ -236,6 +226,7 @@ const instructed = (instructions: string, query: JsonValue): JsonValue =>
 
 /** A document of a gateway's rerank is one object with a text, an image, or both. */
 const GATEWAY_RERANK_ITEMS: typeof GATEWAY_ITEMS = {
+  mixes: false,
   words: said => object({ text: text(said) }),
   part: (_medium, uri) => object({ image: text(uri) }),
   item: parts => ({

@@ -11,6 +11,8 @@ export type MediaInput = Readonly<{ reference: ContentReference; limits: ModelMe
 type Read = ReadonlyMap<string, PiMaterializedMedia>
 /** How one interface writes a part of an item, and an item of several. */
 export type ItemWire = Readonly<{
+  /** Whether a list may hold plain texts beside items of parts; where not, one item of parts makes all of them so. */
+  mixes: boolean
   part(medium: ReadingMedium, uri: string): JsonValue
   words(said: string): JsonValue
   item(parts: readonly JsonValue[]): JsonValue
@@ -45,10 +47,9 @@ export function mediaInputs(
 const dataUri = (mime: string, bytes: Uint8Array): string =>
   `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`
 
-/** An item on the wire: a plain text where it is one, else its parts; undefined where a medium was not read. */
-export function itemOnWire(item: ReadingItem, media: Read, wire: ItemWire): JsonValue | undefined {
-  const [only, ...more] = item
-  if (more.length === 0 && only.kind === 'text') return text(only.text)
+const isPlain = ([only, ...more]: ReadingItem): boolean => more.length === 0 && only.kind === 'text'
+
+function partsOnWire(item: ReadingItem, media: Read, wire: ItemWire): JsonValue | null {
   const parts: JsonValue[] = []
   for (const part of item) {
     if (part.kind === 'text') {
@@ -56,10 +57,30 @@ export function itemOnWire(item: ReadingItem, media: Read, wire: ItemWire): Json
       continue
     }
     const read = media.get(referenceKey(part.ref))
-    if (read === undefined) return undefined
+    if (read === undefined) return null
     parts.push(wire.part(mediumOf(read.mime), dataUri(read.mime, read.bytes)))
   }
   return wire.item(parts)
+}
+
+/** Items on the wire: a plain text where one is no more than that, else its parts; null where a medium was not read. */
+export function itemsOnWire(
+  items: readonly ReadingItem[],
+  media: Read,
+  wire: ItemWire,
+): readonly JsonValue[] | null {
+  const plain = wire.mixes || items.every(isPlain)
+  const written: JsonValue[] = []
+  for (const item of items) {
+    const [first] = item
+    const one =
+      plain && isPlain(item) && first.kind === 'text'
+        ? text(first.text)
+        : partsOnWire(item, media, wire)
+    if (one === null) return null
+    written.push(one)
+  }
+  return written
 }
 
 const GATEWAY_NAMES: Readonly<Record<ReadingMedium, string>> = {
@@ -71,6 +92,7 @@ const GATEWAY_NAMES: Readonly<Record<ReadingMedium, string>> = {
 
 /** The items of a gateway: parts named by what they hold, each with its bytes in an address. */
 export const GATEWAY_ITEMS: ItemWire = {
+  mixes: false,
   words: said => object({ type: text('text'), text: text(said) }),
   part(medium, uri) {
     const name = GATEWAY_NAMES[medium]
@@ -88,6 +110,7 @@ const JINA_NAMES: Readonly<Record<ReadingMedium, string>> = {
 }
 
 export const JINA_ITEMS: ItemWire = {
+  mixes: true,
   words: said => object({ text: text(said) }),
   part: (medium, uri) => object({ [JINA_NAMES[medium]]: text(uri) }),
   item: parts => (parts.length === 1 ? parts[0]! : object({ content: list(parts) })),
