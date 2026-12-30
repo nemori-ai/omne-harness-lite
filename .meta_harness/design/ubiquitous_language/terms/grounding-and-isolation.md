@@ -16,14 +16,14 @@
 > **中**：**动作实际落到哪里。**宿主机、沙箱，或别的什么。
 > **它永远存在——不存在「没有执行环境」这个状态**，动作总要落在某处。
 > **落在哪一个，是每扇门、每一次执行算出来的**：
-> **工具定义说的是「执行一条命令」，从不说「在哪执行」**，
+> **工具定义说的是「执行一条命令」，不写死「在哪执行」**：这次调用可以点名要宿主机，落在哪仍由设置与放行算出，
 > 因此换掉它**不需要重建 agent runtime，也不改变动作空间**。
 >
 > **EN**: **Where an action actually lands** — the host machine, a sandbox, or
 > something else. **It always exists; there is no state of "having no execution
 > environment"**, since an action must land somewhere. **Which one it is gets computed
-> per door and per execution**: **a tool definition says "run a command", never "run it
-> there"**, so replacing it **requires no rebuild of the agent runtime and does not
+> per door and per execution**: **a tool definition says "run a command" and fixes no
+> place**; a call may name the host machine, and where it lands is still computed, so replacing it **requires no rebuild of the agent runtime and does not
 > change the action space**.
 
 - **形态**：对象
@@ -115,6 +115,7 @@
 - **出处**：[PF-005 §5.1 四种执行环境](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#51-四种执行环境)（rev 9）
 - **别混**：它「不绑定」是因为**用完就扔**；宿主机「不绑定」是因为**大家共用**。
   **两个「不绑定」含义相反**，这正是分类必须拆成两维的原因
+- **注意**：在它里面开的终端、留下的后台程序，明确留给这份工作之后跟着这份工作活，原来怎样关着，之后还怎样关着；别的调用接上的是那个终端，不是这份沙箱（[执行环境：绑定层说寿命，连续性说此刻](../../product/execution-environments/design.md#绑定层说寿命连续性说此刻)（rev 12））
 
 ### UL-session-sandbox · 会话级沙箱 · Session-Scoped Sandbox
 
@@ -200,7 +201,7 @@
 > environment**, so when it goes, **all of them go with it**.
 
 - **形态**：对象
-- **出处**：[官方工具：`Shell()`](../../product/official-tools/design.md#tool-shell)（rev 37） · [PF-005 §6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)（rev 9）
+- **出处**：[官方工具：`Shell()`](../../product/official-tools/design.md#tool-shell)（rev 39） · [PF-005 §6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)（rev 9）
 - **⚠️ 别混**：**不是[会话](agent-runtime-loop.md#ul-session--会话--session)。**
   两者**毫无关系**——一个是协作的归属边界，一个是执行环境里的一条命令行。
   **`Shell()` 的命令名 `create_session` / `close_session` 不改**（那是接口），
@@ -224,7 +225,7 @@
 > coordinates.
 
 - **形态**：对象
-- **出处**：[执行环境：屏幕设施](../../product/execution-environments/design.md#屏幕设施)（rev 11）
+- **出处**：[执行环境：屏幕设施](../../product/execution-environments/design.md#屏幕设施)（rev 12）
 - **注意**：列出屏幕与截屏由一个独立的只读工具提供；那是一个工具，不另立词条
 - **别混**：**不是交付面上的一个页面**——屏幕在执行环境里，是 agent 观察的对象，操作的对象是应用窗口；它不是人看会话的那一面
 
@@ -232,15 +233,15 @@
 
 > **中**：**按工具逐个授予的一项权限，管的是「这个工具的作用能不能直接落在
 > [宿主机](#ul-host-machine--宿主机--host-machine)上」。****恰三态**：
-> `always-allow`——准它直接落宿主机；
-> `auto_place`——**由系统算出合适的执行环境**；
+> `always-allow`——准它直接落宿主机，不进沙箱；
+> `auto_place`——**由系统算出合适的执行环境**：有沙箱就落沙箱；这次调用点名要宿主机并获准，或这台机器没有沙箱时，才落宿主机；
 > `never-allow`——**绝不落宿主机**。
 > 授权在**组织级与租户级**授予，**每个工具各配各的、互不牵连**；会话可保存和切换现行授权范围内的当前策略值。
 > **它只决定作用落在哪，不决定动作准不准。**
 >
 > **EN**: **A per-tool permission governing whether that tool's effects may land directly
 > on the host machine.** Exactly three: `always-allow`; `auto_place` — **the system picks a
-> fitting execution environment**; `never-allow` — **never the host machine**. Granted at the
+> fitting execution environment**: a sandbox where there is one, the host machine only when the call asks for it by name and is let, or when the machine has no sandbox; `never-allow` — **never the host machine**. Granted at the
 > organization and tenant levels, **each tool configured on its own**. **It decides where an
 > effect lands, never whether the action is permitted.**
 
@@ -260,8 +261,8 @@
   授权与权限相关的配置，**加载时就把工作区来的滤掉了**
 - **注意 ⑤**：**没声明要用执行环境的工具，这一维对它不适用。**
   那是**实现时的契约**，**不是「默认取哪一档」**
-- **注意 ⑥**：**「这个工具能不能用[宿主机](#ul-host-machine--宿主机--host-machine)」没有第二项权限在管**——
-  不是 `never-allow` 只表示该项策略未禁止宿主机；`auto_place` 的实际选择、设施及隔离条件仍须满足
+- **注意 ⑥**：**它答「这个工具能不能用[宿主机](#ul-host-machine--宿主机--host-machine)」，不答「这一次在宿主机上执行许不许」**——
+  后一问由动作自己的权限项答，例如 `Shell` 的[在宿主机上执行](../../product/official-tools/design.md#tool-shell)。不是 `never-allow` 只表示该项策略未禁止宿主机；`auto_place` 的实际选择、设施及隔离条件仍须满足
 - **注意 ⑦**：**三个策略词在执行环境之外求值**：发起协调者求出这项权限的有效值，工具宿主把它与工具声明的[目标环境](#ul-target-environment--目标环境--target-environment)翻译成一份有序的[绑定层](#ul-environment-binding--绑定层--environment-binding)清单；执行环境只在清单内匹配，不认识这三个词
 - **弃用**：~~「执行安全策略」~~（指的是**把这一项配成 `never-allow`** 那件事，是同一项权限的配值） ·
   ~~「使用宿主机的资格」~~（＝**这一项不是 `never-allow`**）
@@ -294,7 +295,7 @@
 > **EN**: What the effects of an execution environment live with, one of four kinds: the host machine; a stateless sandbox, living with one original call inside a scope; a session-scoped sandbox, living with one scope; a tenant-scoped sandbox, living with one tenant. The kind plus the owner is its value. The owner is an opaque scope reference or a tenant identity, and the execution environment does not interpret what the scope is.
 
 - **形态**：属性
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **别混**：不是[执行环境权限](#ul-execution-environment-permission--执行环境权限--execution-environment-permission)的三个策略词。策略词在执行环境之外求值，翻译成一份有序的绑定层清单后才交给执行环境
 - **注意**：寿命类名沿产品词「会话级沙箱」，归属字段是作用域引用，不是会话身份
 
@@ -305,7 +306,7 @@
 > **EN**: Whether an execution environment **can still be continued at this moment**: not guaranteed, continuous (with a data identity and revision), or lost (with the previous identity). The provider states it on every description or lease. It is not a lifetime. The lifetime is stated by the binding.
 
 - **形态**：状态
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **别混**：不是[沙箱数据](#ul-sandbox-data--沙箱数据--sandbox-data)的保存承诺。连续说的是实例还接得上，不说数据会保存多久
 
 ### UL-environment-requirement · 环境要求 · Environment Requirement
@@ -315,7 +316,7 @@
 > **EN**: The three things an integrator translates for one acquisition: an **ordered** list of allowed bindings, the set of facility keys needed, and the set of isolation claims to confirm. The execution environment never selects a binding outside the list. The order inside the list is the integrator's preference.
 
 - **形态**：属性
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **别混**：不是[目标环境](#ul-target-environment--目标环境--target-environment)。目标环境是工具声明的一项设置，说工具要什么。被求值的是[执行环境权限](#ul-execution-environment-permission--执行环境权限--execution-environment-permission)：发起协调者求出它的有效值（三个策略词之一），工具宿主把这个值与工具声明的目标环境翻译成允许清单。环境要求是翻译之后交给执行环境的结果。目标环境词条的旧出处另有说法，见 [conflicts C-68](../conflicts.md#c-68目标环境的求值结果是不是这次执行的要求)
 
 ### UL-facility-descriptor · 设施声明 · Facility Descriptor
@@ -325,7 +326,7 @@
 > **EN**: The protocol statement of one kind of environment facility, published by that facility's owner: the key, the list of operations, and which of them require per-operation authorization. One key has exactly one descriptor in the whole system. A provider can only declare keys that have a descriptor. An unregistered key yields no facility. Its identity is the key. It lives from registration to withdrawal.
 
 - **形态**：对象
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **别混**：不是[环境设施](#ul-environment-facility--环境设施--environment-facility)。环境设施是「一个环境提供哪几种手段」那一维；设施声明是其中一种手段的协议
 - **注意**：声明只提供词汇，不安装设施，也不授权操作
 
@@ -336,7 +337,7 @@
 > **EN**: The identity carried by one operation on a facility: the request id, the access identity (principal plus tenant), the original call, the binding, plus the operation's own parameters. One request id has exactly one confirmation: done, unresolved, rejected (with a reason), or unknown. A later operation with the same parameters is another request.
 
 - **形态**：属性
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **注意**：完成只表示这次请求确认的那一项成功：读取完成不表示写入完成；启动被接纳不表示进程已启动
 
 ### UL-placement · 落点 · Placement
@@ -346,7 +347,7 @@
 > **EN**: The binding and provider selected inside the allowed list of an environment requirement. It grants neither facilities nor resources. Resolving a placement and acquiring are not one atomic action. Acquisition checks again.
 
 - **形态**：属性
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **别混**：不是[执行环境](#ul-execution-environment--执行环境--execution-environment)本身。落点是选择结果；执行环境是选中后实际在跑的那一个
 
 ### UL-environment-acquisition · 获取 · Environment Acquisition
@@ -356,7 +357,7 @@
 > **EN**: The transaction in which an integrator asks the execution environment for a lease at one placement. It is identified by the idempotency key the integrator supplies: a repeated request with the same key returns the same state and allocates nothing new. It runs from the placement, through the provider's provisional receipt, the execution environment's verification and the issue of an adoption record, to confirmed release. Its state is kept in the caller's durable ledger.
 
 - **形态**：对象
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **注意**：提供者回执是临时的，核验通过才交付；核验失败尝试释放，释放待处置则保留在原提供者登记上
 
 ### UL-environment-adoption · 采用记录 · Environment Adoption
@@ -366,7 +367,7 @@
 > **EN**: The record the execution environment issues after one acquisition passes verification: the placement, the provider's name and generation, the instance identity and generation, the continuity, and the provider's evidence. The integrator persists it with its own preparation record. The provider's evidence is not a permission the provider signed for itself.
 
 - **形态**：属性
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **别混**：不是[租约](#ul-environment-lease--租约--environment-lease)。租约是活的使用入口；采用记录是可以持久保存的事实
 
 ### UL-environment-lease · 租约 · Environment Lease
@@ -376,7 +377,7 @@
 > **EN**: The usage entry one acquisition hands to the integrator: it exposes only the facility keys in the environment requirement, every operation passes the facility guard first, it carries the instance identity and generation and the continuity, and invalidation is observable. Release applies to this acquisition only and ends as released, or as pending with the managed resources not yet stopped. Its identity is the acquisition plus the instance generation.
 
 - **形态**：对象
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **注意**：丢掉引用不是释放；共享环境不因一次释放而销毁
 
 ### UL-managed-resource · 受管资源 · Managed Resource
@@ -386,7 +387,7 @@
 > **EN**: Something inside an execution environment that **may outlive the process** and is therefore recorded in the caller's durable ledger: a process, a terminal, a file batch. Its value is a key, the provider, and a JSON reference. The reference is for recognition during recovery. It is not a live handle or a bare process id. It moves from planned, permitted, optionally adopted, running, to stopped. Stopped is either confirmed or unconfirmed, and unconfirmed is never written as stopped.
 
 - **形态**：对象
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **别混**：单项文件操作不是受管资源；批次是
 
 ### UL-resource-ledger · 资源账本 · Resource Ledger
@@ -396,18 +397,50 @@
 > **EN**: A durable commitment the execution environment requires from the integrator: every managed resource is planned, then permitted, and the first external effect is issued only after the permit is confirmed. Stops are confirmed separately. A closed ledger issues no new permit. Finality and permits are written in the same durable order. The integrator implements the ledger. The execution environment only calls it.
 
 - **形态**：规则
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **注意**：独立调用者可以提供非耐久替身，后果自负；账本关闭不撤销已经发生的效果
 
 ### UL-facility-guard · 设施守卫 · Facility Guard
 
-> **中**：执行环境向集成方要的逐操作授权：每次须授权的设施操作发出前，先问「这次操作现在还允许吗」，答案是允许、不允许或不可用。守卫由集成方按当前授权实现；执行环境不知道依据，只按答案放行或拒绝。
+> **中**：执行环境向集成方要的逐操作授权：每次须授权的设施操作发出前，先问「这次操作现在还允许吗」，答案是允许、不允许或不可用。沙箱里的程序要连一个[出网去处](#ul-egress-destination--出网去处--egress-destination)，也是一次这样的操作。守卫由集成方按当前授权实现；执行环境不知道依据，只按答案放行或拒绝。
 >
-> **EN**: The per-operation authorization the execution environment requires from the integrator: before every guarded facility operation is issued, it asks whether this operation is still allowed now, and gets authorized, not authorized, or unavailable. The integrator implements the guard from current authorization. The execution environment does not know the basis and only passes or rejects by the answer.
+> **EN**: The per-operation authorization the execution environment requires from the integrator: before every guarded facility operation is issued, it asks whether this operation is still allowed now, and gets authorized, not authorized, or unavailable. A program in a sandbox that wants to reach an egress destination is such an operation too. The integrator implements the guard from current authorization. The execution environment does not know the basis and only passes or rejects by the answer.
 
 - **形态**：规则
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **别混**：不是动作准入。准入在发起前判一次动作准不准；守卫在每次设施操作时再判一次
+
+### UL-egress-destination · 出网去处 · Egress Destination
+
+> **中**：[沙箱](#ul-sandbox--沙箱--sandbox)里的程序要连的一个地方：一个主机名或地址，加一个端口，写法归一之后逐字可比。同一主机的两个端口是两个去处；一个主机名的子域名是另一个去处。它不含网址的路径、参数与内容。
+>
+> **EN**: One place a program in a sandbox wants to connect to: one host name or address and one port, compared literally after its spelling is normalized. Two ports of one host are two destinations, and a subdomain is another destination. It holds no path, parameter or content of a request.
+
+- **形态**：属性
+- **出处**：[执行环境：命令能连到哪里](../../product/execution-environments/design.md#命令能连到哪里)（rev 12）
+- **别混**：不是[投递去处](interaction-and-dispatch.md#ul-delivery-destination--投递去处--delivery-destination)，那是通知送到哪；不是[秘密去处](interaction-and-dispatch.md#ul-secret-destination--秘密去处--secret-destination)，那是一个秘密值能用在哪
+- **注意**：去处放行，不等于传过去的内容放行
+
+### UL-egress-proxy · 出网代理 · Egress Proxy
+
+> **中**：[沙箱](#ul-sandbox--沙箱--sandbox)通往外面的唯一一个口。沙箱里的每个连接都从它走；没有答过通的[出网去处](#ul-egress-destination--出网去处--egress-destination)，它先把连接停住去问，答了通才放；通之前先记下。它只照答复开门关门，不知道为什么许、为什么不许。
+>
+> **EN**: The only way out of a sandbox. Every connection from the sandbox goes through it. For a destination nobody has opened yet, it holds the connection, asks, and lets it through only when the answer is open. It writes the connection down before it passes. It opens and shuts by the answer and does not know the reason.
+
+- **形态**：对象
+- **出处**：[执行环境：命令能连到哪里](../../product/execution-environments/design.md#命令能连到哪里)（rev 12）
+- **别混**：不是用户自己电脑上的代理软件；沙箱连不到那一个
+- **注意**：它不解开加密的连接，看得到去哪，看不到传了什么
+
+### UL-confinement-report · 隔离回执 · Confinement Report
+
+> **中**：一次在[沙箱](#ul-sandbox--沙箱--sandbox)里的执行，结果里附的一份说明：连到过哪些[去处](#ul-egress-destination--出网去处--egress-destination)，拦了哪些、为什么、可以怎样做，系统拒绝过哪些路径。看不全的那一项写明看不全。
+>
+> **EN**: What the result of one confined execution says about its confinement: which destinations it reached, which were refused and why and what can be done, and which paths the system refused. A part that could not be fully observed says so.
+
+- **形态**：属性
+- **出处**：[执行环境：命令能连到哪里](../../product/execution-environments/design.md#命令能连到哪里)（rev 12）
+- **别混**：不是命令自己的输出；命令报的错常常看不出是沙箱拦的
 
 ### UL-recovery-authority · 恢复授权 · Recovery Authority
 
@@ -416,7 +449,7 @@
 > **EN**: The authority the integrator's maintenance owner issues, independent of user access, to stop, recognise and settle the managed resources of a scope after the scope is released or after a failure. It cannot be used to acquire an environment or to start new execution. A user's revocation or departure does not block recovery under it. It is a non-serializable original object.
 
 - **形态**：属性
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **注意**：作用域级释放由应用装配层的协调者以维护者身份、凭恢复授权发起，不由执行环境从任何逻辑状态推断作用域已结束
 
 ### UL-isolation-claim · 隔离断言 · Isolation Claim
@@ -426,7 +459,7 @@
 > **EN**: A kind of isolation a provider declares it can confirm: process isolation, filesystem root, no network, restricted JS, and so on. The set is open and owners extend it. An environment requirement names which ones to confirm. If the provider cannot confirm one, the acquisition is rejected and is never written as isolated.
 
 - **形态**：属性
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **别混**：不是[沙箱实现](#ul-sandbox-implementation--沙箱实现--sandbox-implementation)。名称本身不证明隔离
 
 ### UL-environment-provider · 环境提供者 · Environment Provider
@@ -436,7 +469,7 @@
 > **EN**: The party that registers with the execution environment and actually creates and controls environment instances: the host-machine provider or one sandbox implementation. It declares the bindings, continuity, facility keys and isolation claims it supports. It describes, acquires, recovers and retires. Its identity is a name plus a generation. Retirement first refuses new leases and then drains, and it never reports completion while cleanup is unfinished or durable responsibility has no taker.
 
 - **形态**：对象
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **别混**：不是 Cordis 服务提供者。它是向本域登记表登记的一方；沙箱实现是它的一种
 
 ### UL-platform-backend · 平台后端 · Platform Backend
@@ -446,7 +479,7 @@
 > **EN**: The part inside an environment provider that carries out one facility on one operating system. It answers three questions: how each action is done on this system, whether this placement can do it, and which known error occurred. Its identity is the facility plus the operating system. All platform backends of one facility keep the same contract, and a provider uses only the one for the system it runs on. When there is none for that system, the facility is not offered.
 
 - **形态**：对象
-- **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施) · [图形界面设施](../../product/execution-environments/design.md#图形界面设施)（rev 11）
+- **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施) · [图形界面设施](../../product/execution-environments/design.md#图形界面设施)（rev 12）
 - **别混**：不是[环境提供者](#ul-environment-provider--环境提供者--environment-provider)。提供者向登记表登记，出现在落点里；平台后端不登记，也不出现在落点里，使用设施的一方不知道有几个。它也不定策略：什么算撞上、另存留多久、答哪个词，各平台共用一份
 - **注意**：在执行环境的正文里简称「后端」；别处的「后端」（存储后端、与界面相对的服务端）不是它
 
@@ -457,7 +490,7 @@
 > **EN**: One multi-path write in the file facility: every target is pre-checked for the whole batch, then staged and published path by path, each path with its own publication receipt. Staging is not commit. A lost receipt means unknown and stops further publication. It is a managed resource whose identity is the batch id plus a generation. Recovery only reads the original manifest, the targets and the receipts, and recognises the batch as complete, partial, interrupted, conflicting or pending. It neither resumes publication nor rolls back.
 
 - **形态**：对象
-- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 11）
+- **出处**：[执行环境：环境、落点与资源的概念](../../product/execution-environments/design.md#环境落点与资源的概念)（rev 12）
 - **注意**：不承诺多路径原子提交或外部读写隔离；当前字节与暂存一致不等于有收据
 
 ### UL-session-working-directory · 会话工作目录 · Session Working Directory
@@ -467,7 +500,7 @@
 > **EN**: The directory that file and command tools of one session use by default during the current step. Before each step, the system derives it from the session's selection at that time and from the verification of the selected instance. It does not change during the step. When the session has attached a workspace and the selected instance is available, it is the root directory of the instance. When the session has not attached a workspace, it is the default directory of the deployment. When the session has attached a workspace but the instance is unavailable or the tenant no longer has the participation right, there is no directory, and an action that depends on it fails explicitly. After the session changes its workspace, the directory changes from the next step, and actions already issued stay in the earlier directory.
 
 - **形态**：视图
-- **出处**：[工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 11）
+- **出处**：[工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 12）
 - **别混**：不是[落点](#ul-placement--落点--placement)。落点回答一次执行落在哪个环境，本词回答这个会话的工具默认在哪个目录。知道目录不构成许可。也不是留着的终端当前所在的目录：那个目录随终端里的命令变。
 
 ### UL-files-scope · 文件范围 · Files Scope
@@ -477,8 +510,8 @@
 > **EN**: Where the file requests of one tool call may read and where they may write: one root for reading and one root for writing. A side with no root is not limited. Before each step, the system derives it together with the session working directory, and it does not change during the step. When a call is accepted, the system pins the value of that step to the call. It does not change afterwards. In a session with an attached workspace, the system computes it from the range of the selected instance and from the level that the user set for files outside the workspace. In a session without a workspace, it limits neither reading nor writing.
 
 - **形态**：属性
-- **出处**：[工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 11）
-- **别混**：不是[会话工作目录](#ul-session-working-directory--会话工作目录--session-working-directory)。会话工作目录回答工具默认在哪个目录干活，本词回答文件请求能碰到哪里；一个会话可以在工作区里干活而被许可读别处。也不是隔离：文件工具的请求由围栏照它执行，命令只在启动之前照它核明着写出的路径，程序运行时自己去读写的地方它管不到。
+- **出处**：[工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 12）
+- **别混**：不是[会话工作目录](#ul-session-working-directory--会话工作目录--session-working-directory)。会话工作目录回答工具默认在哪个目录干活，本词回答文件请求能碰到哪里；一个会话可以在工作区里干活而被许可读别处。也不是隔离：文件工具的请求由围栏照它执行；命令在启动之前照它核明着写出的路径，关在[沙箱](#ul-sandbox--沙箱--sandbox)里时由操作系统照它关住，直接在宿主机上跑时程序自己去读写的地方它管不到。
 
 ### UL-session-base · 会话据点 · Session Base
 
@@ -672,7 +705,7 @@
 > decide which package from which layer to use, or who may read it.
 
 - **形态**：属性
-- **出处**：缺产品原文。[Skill 产品页 J-SK01](../../product/skills/design.md#j-sk01-将合法方法来源交给消费者)（rev 12）只要求来源不可读时报告具体失败，不当作空方法。按内容摘要交字节的这一方来自 Skill 与 MCP 领域的候选技术设计，那不是本词表的合法出处。出处缺口由产品负责人闭合：在 Skill 产品页写出它，或裁定它只是技术概念并在[现行词义](../index.md#现行词义)记下裁决
+- **出处**：缺产品原文。[Skill 产品页 J-SK01](../../product/skills/design.md#j-sk01-将合法方法来源交给消费者)（rev 13）只要求来源不可读时报告具体失败，不当作空方法。按内容摘要交字节的这一方来自 Skill 与 MCP 领域的候选技术设计，那不是本词表的合法出处。出处缺口由产品负责人闭合：在 Skill 产品页写出它，或裁定它只是技术概念并在[现行词义](../index.md#现行词义)记下裁决
 - **⚠️ 别混 ①**：**不是[资产来源](circulation-and-entitlement.md#ul-asset-origin--资产来源--asset-origin)**（official 还是 customized），
   **也不是[来源层](scope-and-resolution.md#ul-source-layer--来源层--source-layer)**。用哪一层的哪一份，由资产求值与装配决定；Skill 包来源只按给定的内容摘要交出字节
 - **别混 ②**：产品正文说方法「来源」时，指的是方法从哪个工作区、哪种格式、哪一层来，是给人看的出处，不是这一方。**正文裸写「来源」不指它**
@@ -685,7 +718,7 @@
 > **EN**: The collective name for what exists once on a machine and belongs to the person who sits at it: the mouse pointer, the keyboard focus and input method, the system clipboard, which application is frontmost and how the windows the person can see are stacked, the system's list of applications and its switcher, and the windows the person is using at this moment: the one with the keyboard focus in the frontmost application, and those the person touched a moment ago. An agent action that changes none of them does not take the seat. An action that changes any of them takes the seat, even when it is put back at once.
 
 - **形态**：总称
-- **出处**：[执行环境：人的座位与各自的键鼠](../../product/execution-environments/design.md#人的座位与各自的键鼠)（rev 11）
+- **出处**：[执行环境：人的座位与各自的键鼠](../../product/execution-environments/design.md#人的座位与各自的键鼠)（rev 12）
 - **别混**：不是[落点](#ul-placement--落点--placement)。落点说一个动作跑在哪个环境里；人的座位说那台机器上哪些东西归人。占不占座也不是 agent 等不等一次工具调用：那是工具执行的前台与后台。也不是[形座位](interaction-and-dispatch.md#ul-figure-seat--形座位--figure-seat)，那是界面里给 Agent 形留的位置
 - **注意 ①**：磁盘上的文件、网站服务端的记录不在其中。它们常常正是任务要改的对象，人与 agent 都会碰到
 - **注意 ②**：人自己请出来的窗口不算占座：标签或窗口归人时由人这一侧的动作显示的那个窗口，是人在用自己的座位
@@ -700,7 +733,7 @@
 > **EN**: Who holds one application window in the graphical-interface facility at this moment: a session or the person. At most one of them holds it at any time, and it may be held by nobody. While a session holds it, other sessions can look at it and cannot act on it. The person holds it only after taking it over or after the agent handed it over. While the person holds it, the agent can neither look at it nor act on it.
 
 - **形态**：属性
-- **出处**：[执行环境：图形界面设施](../../product/execution-environments/design.md#图形界面设施)（rev 11）
+- **出处**：[执行环境：图形界面设施](../../product/execution-environments/design.md#图形界面设施)（rev 12）
 - **注意 ①**：人正在用一个窗口，不等于它归人：那时 agent 不拿也不动它，可以看
 - **注意 ②**：归一个会话，说的是归它的[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)，接续交接不改变它
 - **别混**：不是[标签归属](#ul-tab-holder--标签归属--tab-holder)，那说的是 agent 自己浏览器里的标签；人归着标签时 agent 只是不能操作，窗口归人时连看也不行
@@ -712,7 +745,7 @@
 > **EN**: The environment facility that lets one call read and operate the windows of real applications on this machine. It works in the person's login session and with the accounts the person is signed in to. Its key is `desktop`.
 
 - **形态**：属性
-- **出处**：[执行环境：图形界面设施](../../product/execution-environments/design.md#图形界面设施)（rev 11）
+- **出处**：[执行环境：图形界面设施](../../product/execution-environments/design.md#图形界面设施)（rev 12）
 - **别混**：不是工具 `Computer`，工具是 agent 调用它的入口；也不是桌面客户端，那是人用本系统的界面
 - **弃用**：~~「桌面操作」~~
 
@@ -724,7 +757,7 @@
 > **EN**: An extra virtual monitor attached to the person's login session for the agents. It holds the applications that agents are using and that show no window on the person's displays, and several agents share the one. It exists while an agent needs it. It has no pointer, keyboard focus or clipboard of its own, so a window on it can still take the seat. It is identified by the machine.
 
 - **形态**：对象
-- **出处**：[执行环境：agent 屏](../../product/execution-environments/design.md#agent-屏)（rev 11）
+- **出处**：[执行环境：agent 屏](../../product/execution-environments/design.md#agent-屏)（rev 12）
 - **别混**：不是虚拟机，也不是另一个登录会话；不是 [Agent 形](interaction-and-dispatch.md#ul-agent-figure--agent-形--agent-figure)
 - **注意**：它也是一块[屏幕](#ul-screen--屏幕--screen)，但不会是主屏
 
@@ -735,7 +768,7 @@
 > **EN**: The list of applications that the graphical-interface facility may neither look at nor act on. Each entry names one application or one kind of application and says who gave it. Entries come from the party that assembles the system or from the tenant. An entry of the assembling party can also carry one sentence for the agent: why it may not be used and what to use instead. The tenant can lift such an entry.
 
 - **形态**：属性
-- **出处**：[执行环境：图形界面设施](../../product/execution-environments/design.md#图形界面设施)（rev 11）
+- **出处**：[执行环境：图形界面设施](../../product/execution-environments/design.md#图形界面设施)（rev 12）
 - **别混**：不是权限设置里的「始终禁止」，那是对一项权限的一个目标作出的决定，由授权判；名单由设施守，放行越不过它。也不是终端、密码管理器这类应用的固有限制，那几样谁也放不开
 
 ### UL-browser-identity · 浏览器身份 · Browser Identity
@@ -745,7 +778,7 @@
 > **EN**: One set of sign-in state and site storage in the browser facility. Its scope is one session or one tenant. The session one lives in memory only and belongs to the work thread of that session, and is destroyed when that thread is archived. The tenant one is shared by the sessions of that tenant; its cookies and a bounded per-origin local-storage snapshot are kept on disk, while session storage and IndexedDB are not. A tab is in one of them from the moment it opens. Two browser identities cannot read each other's sign-in state. It is identified by its scope and the session or tenant inside that scope.
 
 - **形态**：对象
-- **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施)（rev 11）
+- **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施)（rev 12）
 - **别混**：不是[当前租户身份](subjects-and-ownership.md#ul-current-tenant-identity--当前租户身份--current-tenant-identity)，也不是账号。它不代表谁，只是浏览器里的一份状态
 - **注意 ①**：用哪一种范围是 Browser 工具的一项设置，缺省是会话（[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 30））
 - **注意 ②**：落盘的 cookie 与本地存储快照只交秘密保管存；浏览器实例自己不往盘上留登录状态
@@ -757,7 +790,7 @@
 > **EN**: One page in the browser facility. It belongs to the scope of the call that opened it. Later calls in the same scope can use it, and no other scope can refer to it. It is opened under one browser identity. It exists from the moment it is opened until it is closed, its scope is released, or the process that holds the browser ends. It is not kept on disk.
 
 - **形态**：对象
-- **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施)（rev 11）
+- **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施)（rev 12）
 - **别混**：不是人自己浏览器里的标签页。agent 的浏览器与人的浏览器是两个实例
 
 ### UL-tab-holder · 标签归属 · Tab Holder
@@ -767,7 +800,7 @@
 > **EN**: Who holds one browser tab at this moment: the agent or the person. It is held by exactly one of them at any time. While the person holds it, every operation of the agent on that tab is refused, reading included.
 
 - **形态**：属性
-- **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施)（rev 11）
+- **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施)（rev 12）
 - **别混**：不是标签属于哪个作用域。那一条从创建起不变；归属会来回翻
 - **注意 ①**：因为卡片归人的标签，在卡片不再等人之后不会自己翻回去；没有锁时 agent 下一次用到它就收回，人也可以自己还回去
 - **注意 ②**：归人不等于人能动手：人还要按过[接管](interaction-and-dispatch.md#ul-take-over--接管--take-over)，并且没有[标签锁](#ul-tab-lock--标签锁--tab-lock)
@@ -779,7 +812,7 @@
 > **EN**: A lock the person puts on one browser tab. While it is on, neither the agent nor the person can operate the tab, and the tab is not taken back. Only the person puts it on and takes it off. Locking a tab the agent holds is the breaker. Locking a tab the person holds keeps it as it is while they are away.
 
 - **形态**：属性
-- **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施)（rev 11）
+- **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施)（rev 12）
 - **别混**：不是[标签归属](#ul-tab-holder--标签归属--tab-holder)：归属说归谁，锁说此刻谁都不能动。也不是并发控制里的锁
 
 ### UL-desktop-lock · 桌面锁 · Desktop Lock
@@ -789,7 +822,7 @@
 > **EN**: A lock the person puts on the applications of this machine, at one of three widths: one application window, all windows of one run of an application, or every application. Within the locked range the agent can neither look nor act, and the person uses their applications as usual. Only the person puts it on and takes it off. Locking while the agent holds the window is the breaker. Locking a window the person holds keeps it with them while they are away, so that it does not go back by itself.
 
 - **形态**：属性
-- **出处**：[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 37）
+- **出处**：[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 39）
 - **别混**：不是[窗口归属](#ul-window-holder--窗口归属--window-holder)：归属说归谁，锁说 agent 此刻不能碰；也不是[标签锁](#ul-tab-lock--标签锁--tab-lock)，标签锁上之后人也不能操作它；也不是操作系统的锁屏
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

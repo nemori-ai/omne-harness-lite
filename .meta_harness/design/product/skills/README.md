@@ -2,7 +2,7 @@
 id: PD-skills
 title: Skill
 status: draft
-revision: 12
+revision: 13
 relations:
   supersedes: []
   depends-on: []
