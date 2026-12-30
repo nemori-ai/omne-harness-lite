@@ -2,7 +2,7 @@
 id: PD-notifications
 title: 通知
 status: draft
-revision: 8
+revision: 10
 relations:
   supersedes: []
   depends-on: []

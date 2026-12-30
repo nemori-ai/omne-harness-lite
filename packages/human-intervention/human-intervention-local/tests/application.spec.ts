@@ -721,7 +721,6 @@ it(
       ),
     ).toMatchObject({ kind: 'found', wait: { state: 'replied' } })
   },
-  30000,
 )
 
 it('settles a terminal decision before the first receiver binding at the current generation', async () => {

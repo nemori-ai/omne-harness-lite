@@ -2,7 +2,7 @@
 id: PD-official-tools
 title: 官方工具
 status: accepted
-revision: 37
+revision: 39
 relations:
   supersedes: []
   depends-on: []

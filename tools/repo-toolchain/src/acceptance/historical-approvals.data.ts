@@ -14,6 +14,8 @@ const D010_DECISION =
   'https://github.com/nemori-ai/omne-harness-lite/issues/638#issuecomment-6367449357'
 const ISSUE_769_DECISION =
   'https://github.com/nemori-ai/omne-harness-lite/issues/769#issuecomment-6411908205'
+const MERGES_DECISION =
+  'https://github.com/nemori-ai/omne-harness-lite/issues/2850#issuecomment-8226758486'
 const MODEL_ACCEPTANCE = 'packages/model/model/acceptance'
 const TRANSPORT_ACCEPTANCE = 'packages/model/pi-ai-transport/acceptance'
 
@@ -270,6 +272,60 @@ export const HISTORICAL_APPROVALS: readonly HistoricalApproval[] = Object.freeze
       newBlob: '6e9d8a5c0b0758713b2c7e4d670d303fd1f6a5e1',
       diffSha256: '9f70ab6cf123d62b3520e418ff9afc43e46f238e277a74372084c63c20bcf9cd',
       decisionUrl: ISSUE_769_DECISION,
+    },
+    {
+      commit: 'd9370c5b5ede6fea5e5cf7148a4128c3d1d66db8',
+      parent: 'ff5ca4c7c65420358d7a73deab692593e3723707',
+      path: 'packages/tool/tool/acceptance/README.md',
+      oldBlob: 'a2bed65da6678a6559cc8d9c896cf25eb518327d',
+      newBlob: 'd6b6999b2ef108a8f707253c37d09f4e3b17e5bb',
+      diffSha256: '11e520d8f10dda3a7406bc18ffbd9c07b6c199ec55fc8b487539f6afbd868d9d',
+      decisionUrl: MERGES_DECISION,
+    },
+    {
+      commit: '51d20243bb2bbbd8b3958e9e679bf8b5b29f5c3b',
+      parent: '9b78530331919930afb72b01a5ff2473b128c2ad',
+      path: 'packages/tool/tool/acceptance/README.md',
+      oldBlob: 'a2bed65da6678a6559cc8d9c896cf25eb518327d',
+      newBlob: 'd6b6999b2ef108a8f707253c37d09f4e3b17e5bb',
+      diffSha256: '11e520d8f10dda3a7406bc18ffbd9c07b6c199ec55fc8b487539f6afbd868d9d',
+      decisionUrl: MERGES_DECISION,
+    },
+    {
+      commit: '81c1dc5f273d371b3a07f98a4760c485938cb515',
+      parent: 'b21c1678d22903b883d0ee0f540cb5db0bef5426',
+      path: 'apps/harness-server/acceptance/PD-tool-execution.cancel-keeps-background.acceptance.ts',
+      oldBlob: '24230519ece9d7f6f93d99add2a4973a3f0654a8',
+      newBlob: 'd2c5bd9461ad4f8d60bc9396e00adddfc07681c4',
+      diffSha256: '977dca3abab71a8a40d89d22b4114d51d29e9982299b534bb1c033f0d1fb01d9',
+      decisionUrl: MERGES_DECISION,
+    },
+    {
+      commit: '81c1dc5f273d371b3a07f98a4760c485938cb515',
+      parent: 'b21c1678d22903b883d0ee0f540cb5db0bef5426',
+      path: 'apps/harness-server/acceptance/PD-tool-execution.interrupt-stops-reply.acceptance.ts',
+      oldBlob: '95169f298dd81ab62bf12a5ed981c1106d4f3341',
+      newBlob: 'b4e6b40237a4e8f3120019538e75e93475528800',
+      diffSha256: 'e81323073789875b6af1b5044e1e9a0da0e32e58e9fd1c4e7e0f548499424e41',
+      decisionUrl: MERGES_DECISION,
+    },
+    {
+      commit: '02d9218c5a5651195dc0ded68970416360bc285a',
+      parent: '79db674f37014570c35ac5ada40551fae8c60c27',
+      path: 'packages/agent/agent-host-local/acceptance/PD-agent-progression.stage1.acceptance.ts',
+      oldBlob: 'c07c23058c0eb89d52b18e1b4107ba0149ce57b5',
+      newBlob: '9342402b8f63d36fcd9523bd5793b5a6b673d40a',
+      diffSha256: '2a19f33b0d2856f03212d19b6572486cca87497a70b9f252390baf93b819793c',
+      decisionUrl: MERGES_DECISION,
+    },
+    {
+      commit: '79db674f37014570c35ac5ada40551fae8c60c27',
+      parent: 'e9e678fc7e0bb5f4e708ce8a442051ee0fa01ce3',
+      path: `${MODEL_ACCEPTANCE}/fixtures/runtime.ts`,
+      oldBlob: '68d7e04e619fa37c9bf0c6284ccacd722b5e1f58',
+      newBlob: 'd749c4fa3c1b2ba88b87d084ba073dda5d6797cf',
+      diffSha256: '0a6719b6f29e388666ad8b48f6af2ee3150e3926a0d1b25ee9a366ba850cf462',
+      decisionUrl: MERGES_DECISION,
     },
   ].map(approval => Object.freeze(approval)),
 )

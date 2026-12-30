@@ -39,7 +39,7 @@
 > A selected resource is **not an identity**, so it is not in the table above.
 
 - **形态**：属性
-- **出处**：[PF-001 §6.1 层次](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#61-层次)（rev 26） · [PF-002 §5.8 三条层序](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#58-三条层序各答一个问题)（rev 32） · [资产与规则：配置资产的行为](../../product/assets-and-rules/design.md#配置资产的行为同时守住权限上界)（rev 17）
+- **出处**：[PF-001 §6.1 层次](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#61-层次)（rev 26） · [PF-002 §5.8 三条层序](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#58-三条层序各答一个问题)（rev 32） · [资产与规则：配置资产的行为](../../product/assets-and-rules/design.md#配置资产的行为同时守住权限上界)（rev 18）
 - **别混 ①**：**账号不在这四层里**——它的[求值是恒等的](#ul-scope-evaluation--作用域求值--scope-evaluation)，不占一格
 - **别混 ②**：[上级组织](subjects-and-ownership.md#ul-parent-organization--上级组织--parent-organization)**不进这四层**——否则层数会随隶属链变化，且把「隶属」悄悄变成「被管辖」
 - **别混 ③**：**裸写「层」不作数。**系统里到处是层
@@ -104,7 +104,7 @@
 > **EN**: An identity-bearing, persistent resource aggregate that spans sessions. An Omne Host workspace has one tenant with governance ownership and may authorize other tenants to participate. A tenant that explicitly registers a directory on its node as a workspace is the governance owner of that workspace: the tenant owns the governance that the registration creates, not the contents of the directory. A registered external repository has no Omne governance owner: both its first registrant and later tenants are participants, and registration grants neither external-resource ownership nor additional write permission. It may contain files, code, data, knowledge, and custom assets; it has no fixed goal and is neither a session, agent, local directory, nor execution boundary. A workspace may have multiple addresses and multiple materialized instances. Assets from its instance enter the PF-002 workspace asset layer, while permissions and placement/identity governance cannot be widened from the workspace.
 
 - **形态**：对象
-- **出处**：[PF-020](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-020-workspace/design.md)（rev 22） · [PF-002 工作区资产层](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#工作区)（rev 32） · [工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 11）
+- **出处**：[PF-020](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-020-workspace/design.md)（rev 22） · [PF-002 工作区资产层](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#工作区)（rev 32） · [工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 12）
 - **别混 ①**：地址和实例是它的访问与装载关系，不是另一个工作区；目录只是一个可能的地址/本地承载。
 - **别混 ②**：不是 [DRB](capabilities-and-composition.md#ul-drb--drb--drb)。为一件事把几样资源（其中可以有几个工作区）放在一起的是 DRB；工作区放进 DRB 当成员，不改变它的身份、参与关系与使用资格。
 - **资产层规则**：工作区提供的自定义资产仍遵循 PF-002 的设置覆盖、同标识替换、权限过滤和禁用规则。
@@ -117,7 +117,7 @@
 > **EN**: The one resource that a conversation uses at a time: a workspace or a DRB. It has at most one, and may have none. A user or an agent chooses it explicitly, its work thread records the choice, and a continuity handoff does not change it. The session's working directory, its selected resource layer and the matching settings cell all come from it. When the chosen DRB is released or deleted, the choice does not change by itself; the session just gets nothing through it.
 
 - **形态**：属性
-- **出处**：[会话与工作：产品需求描述](../../product/sessions-and-work/design.md#产品需求描述)（rev 28） · [DRB：用户拥有，会话选用](../../product/drb/design.md#用户拥有会话选用)（rev 4）
+- **出处**：[会话与工作：产品需求描述](../../product/sessions-and-work/design.md#产品需求描述)（rev 30） · [DRB：用户拥有，会话选用](../../product/drb/design.md#用户拥有会话选用)（rev 5）
 - **别混**：不是订阅。选用一份 DRB 不等于订了它的变化。
 - **注意 ①**：要同时用几样资源，把它们放进一份 DRB，选那一份。
 - **注意 ②**：对人说「这个会话挂着哪几个工作区」。它是本词的说法，不是另一样东西：挂一个就是选着它；挂两个以上，或只挂一个而标着只读，就是选着一份以它们为成员的 DRB。「主工作区」是排第一的那个成员，只有一个时就是它。
@@ -130,7 +130,7 @@
 > **EN**: The most specific position in asset and settings evaluation. The session's selected resource fills it. When the selected resource is a workspace, it holds that workspace's shared and local sources. When it is a DRB, it holds the candidates that the DRB's members give in member order, and the earlier candidate wins for one capability identity. With no selected resource the position does not apply. It never widens permissions, use qualification or constraints from outer layers.
 
 - **形态**：位置
-- **出处**：[资产与规则：会话选了一份 DRB](../../product/assets-and-rules/design.md#会话选了一份-drb)（rev 17）
+- **出处**：[资产与规则：会话选了一份 DRB](../../product/assets-and-rules/design.md#会话选了一份-drb)（rev 18）
 - **别混**：不是[来源层](#ul-source-layer--来源层--source-layer)。来源层说一份资产由哪一层持有；DRB 不持有资产，它带进这一格的资产保留原来的来源层。
 - **注意**：所选资源是工作区时，说「工作区层」仍对；泛指求值里最具体的那一格时，用所选资源层。
 
@@ -153,7 +153,7 @@
 > **EN**: A reference to one load of a workspace on a deployment node. It has two parts: the workspace instance identifier and the load basis (for example, a Git commit). It occurs together with a `WorkspaceId`: the `WorkspaceId` tells which workspace, and the workspace attachment tells on which instance and from which basis the workspace is loaded. The workspace domain owns the format of both parts.
 
 - **形态**：属性
-- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 11）。补充依据：[#679 裁定](https://github.com/nemori-ai/omne-harness-lite/issues/679#issuecomment-6443061282)（PanQiWei 2026-10-27 裁定：`workspace` 分为身份轴、实例轴与版本轴，实例轴与版本轴合为工作区域拥有的附着值）。当前由 Session 契约的[创建规则](../../../../packages/session/SPEC.md#受理与输入)以 `workspaceAttachment` 字段承载
+- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 12）。补充依据：[#679 裁定](https://github.com/nemori-ai/omne-harness-lite/issues/679#issuecomment-6443061282)（PanQiWei 2026-10-27 裁定：`workspace` 分为身份轴、实例轴与版本轴，实例轴与版本轴合为工作区域拥有的附着值）。当前由 Session 契约的[创建规则](../../../../packages/session/SPEC.md#受理与输入)以 `workspaceAttachment` 字段承载
 - **别混**：与[工作区实例](#ul-workspace-instance--工作区实例--workspace-instance)不是一回事：实例是被装载出来的工作入口，工作区附着只是指向某个实例的一次装载的引用。与[附件](execution-and-outcome.md#ul-attachment--附件--attachment)、[执行挂接](agent-runtime-loop.md#ul-execution-attachment--执行挂接--execution-attachment)无关，字段和类型不许简称 `attachment`（同 [C-64](../conflicts.md#c-64执行挂接的候选类型名)）。产品正文（如[J-WS01](../../product/workspaces/design.md#j-ws01-显式接入已有目录或装载已登记资源)「报告附着成功」）、[租户—工作区关系](subjects-and-ownership.md#ul-tenant-workspace-relation--租户工作区关系--tenantworkspace-relation)的参与边界与本卷[工作区实例](#ul-workspace-instance--工作区实例--workspace-instance)「不再附着」里的「附着」是动作：把工作区接到会话上，或这一动作的结果。它不是本词，本词是一个引用值。两种用法待收敛，见 [C-72](../conflicts.md#c-72附着动作与工作区附着值)
 
 ### UL-workspace-address · 工作区地址 · Workspace Address
@@ -184,7 +184,7 @@
 > **EN**: The workspace attribute that tells which kind of physical resource the workspace is. It answers four questions: what the resource is, where it is, which version it has, and whether two materializations are the same resource. Governance rules do not depend on it. The supported types are the filesystem type and the Git type. A registrant may name the type when it registers an existing directory; otherwise the type follows the actual form of the directory. The type does not change during the life of the workspace. It is distinct from workspace category and address provider.
 
 - **形态**：属性
-- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 11）。历史来源：[PF-020 工作区管理类型](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-020-workspace/design.md#工作区管理类型)（rev 22）
+- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 12）。历史来源：[PF-020 工作区管理类型](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-020-workspace/design.md#工作区管理类型)（rev 22）
 
 ### UL-filesystem-workspace · 文件系统型工作区 · Filesystem Workspace
 
@@ -193,7 +193,7 @@
 > **EN**: A workspace whose management type is filesystem. Physically it is a directory scope. Registration only adds a layer of logical governance to that directory: registration, association, dissociation, and destruction do not move, change, or delete its contents. It has no version to refer to, and apart from isolated copies the workspace has one instance at a time. A different directory is a different address of the same workspace identity.
 
 - **形态**：变体（父：[工作区](#ul-workspace--工作区--workspace)）
-- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 11）
+- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 12）
 - **别混**：不是普通目录。同一个目录没有登记时只是普通目录，没有工作区身份，也不加载工作区来源。也不是文件系统隔离：治理管的是工作区这一层，不阻止原本合法的文件访问。
 
 ### UL-git-workspace · Git 工作区 · Git Workspace
@@ -203,7 +203,7 @@
 > **EN**: A workspace whose management type is Git. It extends the filesystem workspace: the directory of an instance is also a Git working copy. Every rule that holds for a filesystem workspace holds for it. In addition, it has commits to refer to, and several working copies of one repository can be explicitly associated as instances of one workspace. It keeps the logical identity and lifecycle of a workspace; repository addresses, branches, and commits do not replace that identity. It is denoted `GitBasedWorkspace`.
 
 - **形态**：变体（父：[文件系统型工作区](#ul-filesystem-workspace--文件系统型工作区--filesystem-workspace)）
-- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 11）。历史来源：[PF-020 Omne Host 的首版范围](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-020-workspace/design.md#omne-host-的首版范围)（rev 22）
+- **出处**：[工作区：产品需求描述](../../product/workspaces/design.md#产品需求描述)（rev 12）。历史来源：[PF-020 Omne Host 的首版范围](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-020-workspace/design.md#omne-host-的首版范围)（rev 22）
 - **别混**：新建一个工作副本不等于多了一个实例。显式关联之后它才是实例。[隔离副本](#ul-isolated-copy--隔离副本--isolated-copy)由系统铺出，铺好时就登记成实例。
 
 ### UL-content-convention · 内容约定 · Content Convention
@@ -213,7 +213,7 @@
 > **EN**: The way in which the content of one subdirectory of a workspace is organised, given by a public name, such as code or an Obsidian vault. The configuration of the workspace declares which subdirectory follows which convention. A path belongs to the nearest declared ancestor, and to code when there is none. A convention grants nothing: it does not change permissions, the file scope or how changes are merged.
 
 - **形态**：属性
-- **出处**：[工作区：J-WS10](../../product/workspaces/design.md#j-ws10-说清一个目录按什么约定组织)（rev 11）
+- **出处**：[工作区：J-WS10](../../product/workspaces/design.md#j-ws10-说清一个目录按什么约定组织)（rev 12）
 - **别混 ①**：不是[工作区管理类型](#ul-workspace-management-type--工作区管理类型--workspace-management-type)。管理类型说这份资源在物理上是什么，一个工作区一种，一生不变；内容约定说里面的内容怎样组织，一个工作区可以有几种，随时能改。
 - **别混 ②**：不是 [DRB 成员](capabilities-and-composition.md#ul-drb-member--drb-成员--drb-member)的角色。角色说一样东西在一件事里当什么用，跟着那件事；内容约定说这个目录自己是什么，跟着内容。
 
@@ -224,7 +224,7 @@
 > **EN**: An instance laid out from the state of a workspace instance at one moment, for one work thread to change on its own. It is a kind of workspace instance that also records which instance and which copy checkpoint it came from, and for which tenant and work thread it was made. Its relations and verification are those of its source, and only the tenant it was made for can use it; the governance owner and workspace super administrators can see it, discard it and get it back. It separates files only, not processes, network access or external effects.
 
 - **形态**：变体（父：[工作区实例](#ul-workspace-instance--工作区实例--workspace-instance)）
-- **出处**：[工作区：J-WS11](../../product/workspaces/design.md#j-ws11-几条工作线各改各的系统合进来)（rev 11）
+- **出处**：[工作区：J-WS11](../../product/workspaces/design.md#j-ws11-几条工作线各改各的系统合进来)（rev 12）
 - **别混**：不是沙箱。沙箱限制进程能做什么；隔离副本里的命令仍能写到别的目录。
 - **注意**：简称「副本」时限于工作区的正文里。
 
@@ -235,7 +235,7 @@
 > **EN**: The immutable state of the whole directory of an isolated copy, or of its source, at one moment. It includes uncommitted files and files that version control does not track, and leaves out ignored files and the instance-local directory `.omne.local`. It is not kept in the user's repository.
 
 - **形态**：对象
-- **出处**：[工作区：J-WS11](../../product/workspaces/design.md#j-ws11-几条工作线各改各的系统合进来)（rev 11）
+- **出处**：[工作区：J-WS11](../../product/workspaces/design.md#j-ws11-几条工作线各改各的系统合进来)（rev 12）
 - **别混 ①**：不是 Git 提交。它不出现在用户的历史、分支与引用里。
 - **别混 ②**：和工具执行里检查点作者留下的检查点无关：那是一次工具调用暂停时的状态。
 
@@ -246,7 +246,7 @@
 > **EN**: The system writes the changes of an isolated copy back into the directory of its source. It first takes the source into the copy, has the result checked there, and then writes that very result to the source, file by file. On a clash or a failed check nothing is written to the source, and the work goes back to the agent that did it. Other changes in the source stay. The result is uncommitted changes in the source directory. An interrupted landing is carried on to its end.
 
 - **形态**：过程
-- **出处**：[工作区：J-WS11](../../product/workspaces/design.md#j-ws11-几条工作线各改各的系统合进来)（rev 11）
+- **出处**：[工作区：J-WS11](../../product/workspaces/design.md#j-ws11-几条工作线各改各的系统合进来)（rev 12）
 - **别混 ①**：不是 Git 合并。它不产生提交，不动分支。
 - **别混 ②**：不是把源的改动带进副本。那是它的第一步，也会在副本每一步开始之前单独做。
 - **弃用**：~~「收下」~~、~~「副本的收下」~~
@@ -407,9 +407,9 @@ specific.
 > that evaluation have not changed.
 
 - **形态**：属性
-- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 28） ·
-  [资产与规则：变更后的生效范围](../../product/assets-and-rules/design.md#changes-and-failures)（rev 17） ·
-  [工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 11）
+- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 30） ·
+  [资产与规则：变更后的生效范围](../../product/assets-and-rules/design.md#changes-and-failures)（rev 18） ·
+  [工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 12）
 - **别混**：不是全局版本号。每类来源、每个作用域各有自己的计数，彼此不比较大小
 - **注意**：计数变化只说明来源变了，不构成采用。采用仍只在新 Run 开始或显式 reload 时发生
 
@@ -420,7 +420,7 @@ specific.
 > **EN**: One reading of the sources that a workspace records under a key given by the caller: which packages in the two source roots of the selected instance this key adopts, and which version of each. The same key always refers to the same record, and the record does not change. When the reading fails, the record refers to the last reading that succeeded, or is empty when there is none, and it carries the reason. The workspace does not interpret the key. The caller uses it to mean one execution.
 
 - **形态**：对象
-- **出处**：[工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 11）
+- **出处**：[工作区：J-WS06](../../product/workspaces/design.md#j-ws06-更换选择或显式采用新的来源)（rev 12）
 - **别混**：不是[采用依据](agent-runtime-loop.md#ul-adoption-basis--采用依据--adoption-basis)。采用依据是一次执行采用了什么的整份记录，本词只是其中工作区来源那一部分的权威记录，由工作区保存。也不是[采用变更计数](#ul-adoption-change-counter--采用变更计数--adoption-change-counter)：计数只说来源变没变，本词说采用的是哪一份。
 
 ### UL-validated-assembly-candidate · 已校验装配候选 · Validated Assembly Candidate
@@ -435,7 +435,7 @@ specific.
 > invalidates it.
 
 - **形态**：视图
-- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 28）
+- **出处**：[会话与工作：定义版本可以更新](../../product/sessions-and-work/design.md#定义版本可以更新定义身份不随之改变)（rev 30）
 - **别混**：与「保存的选择」不是一回事。保存的选择是用户的意图；已校验装配候选是系统按当时来源算好的结果。两者都不是采用依据
 - **注意**：丢了可以按同样的计数重新求值，所以它不是一份另存的事实
 
@@ -696,7 +696,7 @@ specific.
 > **EN**: The list a scope holder fixes for one scope: which context blocks the scope has, which needs each block is bound to, and with what parameters. Required items are fixed when the scope is created. Optional items can be added or removed. Its identity is the scope plus the block key. A registration says that the block is present here. It does not hold the block's current value.
 
 - **形态**：对象
-- **出处**：[运行感知与一次模型请求 §2.4](../../product/runtime-context/design.md#24-注册读取资格与绑定读者)（rev 18）；旧说法见 [PF-015 §6.18](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#618-runtime-context-注册与内容分别变化)（rev 21）
+- **出处**：[运行感知与一次模型请求 §2.4](../../product/runtime-context/design.md#24-注册读取资格与绑定读者)（rev 19）；旧说法见 [PF-015 §6.18](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#618-runtime-context-注册与内容分别变化)（rev 21）
 - **别混**：不是共享数据源的创建或删除；也不是[块声明](#ul-context-block-descriptor--块声明--context-block-descriptor)——声明说「这种块长什么样、谁拥有」，注册说「这个作用域用了它」
 - **注意**：形态由属性改为对象的依据与影响见 [C-67](../conflicts.md#c-67运行时-context-注册是属性还是对象)
 
@@ -707,7 +707,7 @@ specific.
 > **EN**: The unit of runtime context that can be named on its own: one **current value** in one scope, identified by a block key. It has one block descriptor, at least one participant that supplies or writes its value, and consumer classes that read it under eligibility. It enters a scope with a registration and leaves when the registration is removed or the scope ends. Its value is updated in place. It is not a stream of facts. Its identity is the scope reference plus the block key.
 
 - **形态**：对象
-- **出处**：[运行感知与一次模型请求 §2.1](../../product/runtime-context/design.md#21-两类块供给块与状态块)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2.1](../../product/runtime-context/design.md#21-两类块供给块与状态块)（rev 19）
 - **别混**：不是[内容块](record-and-context.md#ul-content-block--内容块--content-block)——内容块是一条消息里装的东西，落日志；它是消息之外的当前值，不落日志
 - **注意**：两类见[供给块](#ul-supplied-block--供给块--supplied-block)与[状态块](#ul-stateful-block--状态块--stateful-block)。中文正文里在无歧义处可简称「块」；跨 topic、写规格时用全名
 
@@ -718,7 +718,7 @@ specific.
 > **EN**: A context block whose current value is supplied by **one** producer and only read by consumers. Its value is the producer's latest publication. It recovers by one of three ways stated in its descriptor: persisted, reread from its source, or recomputed.
 
 - **形态**：变体（父：[runtime context 块](#ul-context-block--runtime-context-块--context-block)）
-- **出处**：[运行感知与一次模型请求 §2.1](../../product/runtime-context/design.md#21-两类块供给块与状态块)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2.1](../../product/runtime-context/design.md#21-两类块供给块与状态块)（rev 19）
 - **别混**：与[状态块](#ul-stateful-block--状态块--stateful-block)的差别只有一条：谁能改它的值。供给块只有生产者能改
 
 ### UL-contributed-session-block · 会话贡献块 · Contributed Session Block
@@ -728,7 +728,7 @@ specific.
 > **EN**: A supplied block that another domain or a plugin puts into session scopes through the extension point `session.context-blocks`. No session is created with it. It enters a scope with a registration when it first has something to tell, and it leaves with a removal of that registration when the contribution is withdrawn. Its value is the contributed value, or "cannot be read" with a reason.
 
 - **形态**：变体（父：[供给块](#ul-supplied-block--供给块--supplied-block)）
-- **出处**：[运行感知与一次模型请求 §2.1](../../product/runtime-context/design.md#21-两类块供给块与状态块)（rev 18）；[Session 规格：会话贡献块](../../../../packages/session/docs/specs/contributed-blocks.md)
+- **出处**：[运行感知与一次模型请求 §2.1](../../product/runtime-context/design.md#21-两类块供给块与状态块)（rev 19）；[Session 规格：会话贡献块](../../../../packages/session/docs/specs/contributed-blocks.md)
 - **别混**：不是租户级作用域的块。那种块每次读取现问，模型不读；会话贡献块进快照与变化，由提醒告诉模型
 - **注意**：没有值与读不到是两件事。没有值时不告诉模型有这一块；读不到时告诉模型读不到
 
@@ -739,7 +739,7 @@ specific.
 > **EN**: A context block whose value is changed by context updates from several participants, merged by the reduce rule in its descriptor, and made fact by the scope holder's step commit at a step boundary. It may declare one writer per step. It may declare that it lives only within one execution and is not persisted.
 
 - **形态**：变体（父：[runtime context 块](#ul-context-block--runtime-context-块--context-block)）
-- **出处**：[运行感知与一次模型请求 §2.1](../../product/runtime-context/design.md#21-两类块供给块与状态块) · [§2.5](../../product/runtime-context/design.md#25-状态块的更新与步提交)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2.1](../../product/runtime-context/design.md#21-两类块供给块与状态块) · [§2.5](../../product/runtime-context/design.md#25-状态块的更新与步提交)（rev 19）
 - **注意**：更新是提案，提交之前不是这一块的值
 
 ### UL-context-block-descriptor · 块声明 · Context Block Descriptor
@@ -749,7 +749,7 @@ specific.
 > **EN**: The static statement of one kind of context block, published by the value's **semantic owner**: the block key, the value shape, the allowed consumer classes, whether it is required, how it is disclosed, whether it may carry a previous value, and how it recovers. A stateful block also states its writer classes, reduce rule and persistence. One block key has exactly one descriptor in one place: one for the whole deployment, and one a tenant brings counts within that tenant only. Its identity is the block key (with the tenant, for one a tenant brings). It lives with the package that publishes it.
 
 - **形态**：对象
-- **出处**：[运行感知与一次模型请求 §2.2](../../product/runtime-context/design.md#22-块声明归语义拥有者)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2.2](../../product/runtime-context/design.md#22-块声明归语义拥有者)（rev 19）
 - **别混**：不是[注册](#ul-runtime-context-registration--运行时-context-注册--runtime-context-registration)。声明没有作用域，注册有
 - **注意**：声明不安装块，也不授权读它。谁供值、谁能读，分别由[生产者句柄](#ul-producer-handle--生产者句柄--producer-handle)与[读取资格](#ul-read-eligibility--读取资格--read-eligibility)决定
 
@@ -760,7 +760,7 @@ specific.
 > **EN**: One line a consumer writes in its own definition: "I need a value of this shape", with the shape, the consumer class, the purpose, and whether it is required or optional. It names no block key. When a required need is missing, the action that depends on it is unavailable.
 
 - **形态**：属性
-- **出处**：[运行感知与一次模型请求 §2.3](../../product/runtime-context/design.md#23-需要绑定与集成原则)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2.3](../../product/runtime-context/design.md#23-需要绑定与集成原则)（rev 19）
 - **别混**：不是[块声明](#ul-context-block-descriptor--块声明--context-block-descriptor)。声明说「我供这个」，需要说「我要这个」，两边都不点名对方
 
 ### UL-need-binding · 需要绑定 · Need Binding
@@ -770,7 +770,7 @@ specific.
 > **EN**: One mapping the integrator writes at registration time: which block satisfies this context need, and, when the shapes differ, how to translate. The translation is a pure function and its result carries the block's provenance. The consumer reads the shape it declared.
 
 - **形态**：属性
-- **出处**：[运行感知与一次模型请求 §2.3](../../product/runtime-context/design.md#23-需要绑定与集成原则)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2.3](../../product/runtime-context/design.md#23-需要绑定与集成原则)（rev 19）
 - **注意**：翻译归集成方，不归生产者的契约，也不归消费者的契约
 
 ### UL-producer-handle · 生产者句柄 · Producer Handle
@@ -780,7 +780,7 @@ specific.
 > **EN**: What a producer holds after it registers to supply one block: it has a **generation** and is used to publish a new value, to invalidate the current value, and to withdraw the registration. The registration lives as long as the producer's plugin. A late publication from an old generation is not adopted.
 
 - **形态**：对象
-- **出处**：[运行感知与一次模型请求 §2.2](../../product/runtime-context/design.md#22-块声明归语义拥有者)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2.2](../../product/runtime-context/design.md#22-块声明归语义拥有者)（rev 19）
 - **注意**：使当前值失效只是唤醒读者；读者读到什么以读时为准
 
 ### UL-read-eligibility · 读取资格 · Read Eligibility
@@ -790,7 +790,7 @@ specific.
 > **EN**: The material a scope holder issues for one binding: the scope, the consumer class, the principal and tenant, the set of block keys that may be read, the set of need bindings that may be read, and the registration revision at issue time. It is checked on every read. The holder can revoke it, and reads under it are then refused. The holder can also issue a new eligibility that replaces it (reissue). After a reissue it is no longer valid, and readers bound under it continue under the new one. It is never inferred from the runtime environment.
 
 - **形态**：属性
-- **出处**：[运行感知与一次模型请求 §2.4](../../product/runtime-context/design.md#24-注册读取资格与绑定读者)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2.4](../../product/runtime-context/design.md#24-注册读取资格与绑定读者)（rev 19）
 - **别混**：不是动作授权。它只决定能读哪些块，不决定能做什么
 
 ### UL-bound-reader · 绑定读者 · Bound Reader
@@ -800,7 +800,7 @@ specific.
 > **EN**: A reading entry established from one read eligibility: its consumer class is fixed, it translates blocks into the consumer's shapes through the need bindings, and it returns the current snapshot and the changes since a cursor. Eligibility is rechecked on every read. The reader ends when its eligibility is revoked or expires.
 
 - **形态**：对象
-- **出处**：[运行感知与一次模型请求 §2.4](../../product/runtime-context/design.md#24-注册读取资格与绑定读者)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2.4](../../product/runtime-context/design.md#24-注册读取资格与绑定读者)（rev 19）
 - **注意**：游标属于一个绑定读者。授权范围变化、生产者换代、进程重建之后游标失效，读者要重新取完整快照
 
 ### UL-context-update · 上下文更新 · Context Update
@@ -810,7 +810,7 @@ specific.
 > **EN**: One partial update a participant proposes for a stateful block. It carries the identity of the action that proposed it. It is a **proposal, not a fact**: it becomes part of the block's value only after the scope holder's step commit merges it.
 
 - **形态**：属性
-- **出处**：[运行感知与一次模型请求 §2.5](../../product/runtime-context/design.md#25-状态块的更新与步提交)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2.5](../../product/runtime-context/design.md#25-状态块的更新与步提交)（rev 19）
 - **注意**：失败的步里成功动作提出的更新保留为待处理，由持有者处置，不进这一步的提交
 
 ### UL-step-commit · 步提交 · Step Commit
@@ -820,7 +820,7 @@ specific.
 > **EN**: The result a scope holder produces at one step boundary by merging every context update received in that step with each block's reduce rule, and then records as scope fact. One per step. Its identity is the scope plus the step reference. The merge is a pure function.
 
 - **形态**：对象
-- **出处**：[运行感知与一次模型请求 §2.5](../../product/runtime-context/design.md#25-状态块的更新与步提交)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2.5](../../product/runtime-context/design.md#25-状态块的更新与步提交)（rev 19）
 - **别混**：不是[注册](#ul-runtime-context-registration--运行时-context-注册--runtime-context-registration)的变更。注册变的是「有哪些块」，步提交变的是「状态块的值」
 
 ### UL-change-material · 变化材料 · Change Material
@@ -830,7 +830,7 @@ specific.
 > **EN**: What is computed after a block's value changes and handed to the scope holder's change-consumption path: the block key, the revisions before and after, and the previous value filtered by reader eligibility. It is the input for a reminder. It is **not the reminder message**. It is complete once delivered.
 
 - **形态**：视图
-- **出处**：[运行感知与一次模型请求 §5.1](../../product/runtime-context/design.md#51-快照与变化都写进历史)（rev 18）
+- **出处**：[运行感知与一次模型请求 §5.1](../../product/runtime-context/design.md#51-快照与变化都写进历史)（rev 19）
 - **别混**：不是[上下文快照提醒](record-and-context.md#ul-context-snapshot-reminder--上下文快照提醒--context-snapshot-reminder)。快照是完整当前值，变化材料只说变了的块；两者变成的提醒都追加进历史
 
 ### UL-scope-ref · 作用域引用 · Scope Reference
@@ -840,7 +840,7 @@ specific.
 > **EN**: An opaque reference to one scope, optionally with a parent reference. Whoever holds it does not interpret whether it points at a tenant, a session or a run. A child scope reading a block key looks in itself first and then in its parent, and the same key shadows upward. It is the key shared by registrations, read eligibility and execution-environment ownership.
 
 - **形态**：属性
-- **出处**：[运行感知与一次模型请求 §2.4](../../product/runtime-context/design.md#24-注册读取资格与绑定读者)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2.4](../../product/runtime-context/design.md#24-注册读取资格与绑定读者)（rev 19）
 - **别混**：不是[作用域层](#ul-scope-layer--作用域层--scope-layer)。作用域层是求值合成里的一级；作用域引用是一个具体作用域的名字
 - **注意**：会话级作用域的父引用指向它所属租户的[租户级作用域](#ul-tenant-level-scope--租户级作用域--tenant-level-scope)；租户级作用域没有父
 
@@ -851,7 +851,7 @@ specific.
 > **EN**: The runtime context scope that exists once per tenant. It holds only supplied blocks and no stateful blocks. Which blocks it registers is a fact of the deployment, the same for every tenant. The scope of a session has the tenant-level scope of its tenant as its parent: a block that a reader inside the session does not find is looked up there, and a consumer outside any session reads it directly under its read eligibility.
 
 - **形态**：对象
-- **出处**：[运行感知与一次模型请求 §2.4](../../product/runtime-context/design.md#24-注册读取资格与绑定读者)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2.4](../../product/runtime-context/design.md#24-注册读取资格与绑定读者)（rev 19）
 - **别混**：不是[作用域层](#ul-scope-layer--作用域层--scope-layer)里的租户层。作用域层是设置与资产求值合成的一级；租户级作用域是运行数据供给的一个作用域
 - **注意**：身份是租户。它不随会话生灭：租户在，它就在
 
@@ -863,7 +863,7 @@ specific.
 > **EN**: The party that maintains the registration of one scope, issues its read eligibility, and, when the scope has stateful blocks, writes its step commits at step boundaries. One scope has exactly one holder. The holder of a session-level scope is the session domain, one per work thread; a continuity handoff does not change it. The holder of a tenant-level scope registers facts of the deployment, the same for every tenant.
 
 - **形态**：属性
-- **出处**：[运行感知与一次模型请求 §2](../../product/runtime-context/design.md#2-来源会话选择和历史分别生效)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2](../../product/runtime-context/design.md#2-来源会话选择和历史分别生效)（rev 19）
 - **别混**：不是[集成方](#ul-integrator--集成方--integrator)。持有者在注册时也是集成方，但集成方还包括装配时接线的一方与为一次调用求设置的协调者
 
 ### UL-integrator · 集成方 · Integrator
@@ -873,7 +873,7 @@ specific.
 > **EN**: The party that knows the participants and connects them. It writes a need binding for every context need and owns the translation. The integrated parties only declare what they supply and what they need, and do not know who integrates them. The scope holder at registration time, the party that wires at assembly time, and the coordinator that evaluates the settings for one tool call are all integrators.
 
 - **形态**：属性
-- **出处**：[运行感知与一次模型请求 §2.3](../../product/runtime-context/design.md#23-需要绑定与集成原则)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2.3](../../product/runtime-context/design.md#23-需要绑定与集成原则)（rev 19）
 - **注意**：执行环境那边为一次获取翻译[环境要求](grounding-and-isolation.md#ul-environment-requirement--环境要求--environment-requirement)的也是集成方，同一个词、同一个含义
 
 ### UL-semantic-owner · 语义拥有者 · Semantic Owner
@@ -883,5 +883,5 @@ specific.
 > **EN**: The party that decides what a value means. The block descriptor belongs to it, not to the party that stores the value, and not necessarily to the producer that supplies it.
 
 - **形态**：属性
-- **出处**：[运行感知与一次模型请求 §2.2](../../product/runtime-context/design.md#22-块声明归语义拥有者)（rev 18）
+- **出处**：[运行感知与一次模型请求 §2.2](../../product/runtime-context/design.md#22-块声明归语义拥有者)（rev 19）
 - **别混**：不是生产者。生产者供值，语义拥有者定义值的含义；两者可以是同一方，也可以不是

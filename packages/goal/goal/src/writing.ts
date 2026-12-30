@@ -21,6 +21,12 @@ import { createCardClosing } from './proposals.ts'
 /** A decision made on a version somebody else wrote over is made again, this many times at most. */
 const ATTEMPTS = 3
 
+type Committed =
+  | 'stale'
+  | typeof UNAVAILABLE
+  | typeof UNKNOWN
+  | (ReturnType<typeof done<GoalRecord>> & Readonly<{ left: GoalRecord }>)
+
 /** What every operation of the registry is made of: asking the authority, reading the session, and the write that stands on a version. */
 export function createWriting(deps: GoalsDependencies) {
   const closeCards = createCardClosing(deps)
@@ -100,7 +106,11 @@ export function createWriting(deps: GoalsDependencies) {
   }
 
   /** Writes a decision on the record it was made on. `stale`: somebody wrote meanwhile, decide again. `left`: the record once what it owed was handed over. */
-  async function commit(tenant: string, before: GoalRecord | null, next: GoalRecord) {
+  async function commit(
+    tenant: string,
+    before: GoalRecord | null,
+    next: GoalRecord,
+  ): Promise<Committed> {
     const expected = before?.version ?? 0
     const owed = withClosure(before, next, deps.clock.now())
     const answer = await store.commit(tenant, { session: next.session, expected, next: owed })

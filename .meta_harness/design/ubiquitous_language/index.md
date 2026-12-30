@@ -184,7 +184,7 @@
 | [UL-official-tool](terms/capabilities-and-composition.md#ul-official-tool--官方工具--official-tool) | 官方工具 | Official Tool | 官方承诺提供、持续优化维护的工具；说的是谁提供，**不说必定常驻**；弃用说法 meta 能力、meta tool、元工具 |
 | [UL-prompt-slot](terms/capabilities-and-composition.md#ul-prompt-slot--提示词槽位--prompt-slot) | 提示词槽位 | Prompt Slot | 系统提示词里一个恒定占位的条目 |
 | [UL-model-profile](terms/capabilities-and-composition.md#ul-model-profile--模型档案--model-profile) | 模型档案 | Model Profile | 关于一个可被调用的模型的全部事实，是数据不是资产；身份是（范围, 模型类型, 路由名），同名的几条按层覆盖 |
-| [UL-model-kind](terms/capabilities-and-composition.md#ul-model-kind--模型类型--model-kind) | 模型类型 | Model Kind | 一条模型档案按调用的方式属于的那一类，取 llm、decisions、live 之一；说怎样调用，**不是模态** |
+| [UL-model-kind](terms/capabilities-and-composition.md#ul-model-kind--模型类型--model-kind) | 模型类型 | Model Kind | 一条模型档案按调用的方式属于的那一类，取 llm、decisions、live、generation、embedding、rerank 之一；说怎样调用，**不是模态** |
 | [UL-official-model-profile](terms/capabilities-and-composition.md#ul-official-model-profile--官方档案--official-model-profile) | 官方档案 | Official Model Profile | 随系统发布、在出厂默认层的档案；同名的自建档案按层盖过它；**不是官方件** |
 | [UL-custom-model-profile](terms/capabilities-and-composition.md#ul-custom-model-profile--自建档案--custom-model-profile) | 自建档案 | Custom Model Profile | 组织超管或租户在自己那层建的档案，可修订（路由名与来源除外）；同名时按层覆盖；**不是自定义件** |
 | [UL-profile-listing-status](terms/capabilities-and-composition.md#ul-profile-listing-status--档案在册状态--profile-listing-status) | 档案在册状态 | Profile Listing Status | 在册 ⇄ 已撤回，**来回都走得通、没有终态、行还在**；「已下架」说的是一个名字（链上同名的都撤回了）；「范围不允许」不是它的取值 |
@@ -305,6 +305,11 @@
 | [UL-goal-examination](terms/agent-runtime-loop.md#ul-goal-examination--目标查验--goal-examination) | 目标查验 | Goal Examination | 要等的判据交给独立的一方复跑或动手去验的一次，交回每条的读数 |
 | [UL-goal-progress-list](terms/agent-runtime-loop.md#ul-goal-progress-list--目标进展清单--goal-progress-list) | 目标进展清单 | Goal Progress List | agent 为目标维护的进展记录；是说法，不是证据 |
 | [UL-goal-outcome](terms/agent-runtime-loop.md#ul-goal-outcome--目标结局--goal-outcome) | 目标结局 | Goal Outcome | 目标收场时落下的唯一结论，落下之后不变 |
+| [UL-long-run](terms/agent-runtime-loop.md#ul-long-run--长程--long-run) | 长程 | Long Run | 一段对话被人打开的一种开法：每句话、每处变化都要有交代；**开了关不掉** |
+| [UL-long-run-book](terms/agent-runtime-loop.md#ul-long-run-book--长程账--long-run-book) | 长程账 | Long-Run Book | 一条开了长程的工作线的那一份记录：要什么、还差什么、凭什么；**不存原话，不是记忆** |
+| [UL-long-run-ask](terms/agent-runtime-loop.md#ul-long-run-ask--长程要求--long-run-ask) | 长程要求 | Long-Run Ask | 人此刻要的一件事，大到能单独说对不对；**只由人的话生出、改动、撤销** |
+| [UL-long-run-disposition](terms/agent-runtime-loop.md#ul-long-run-disposition--长程交代--long-run-disposition) | 长程交代 | Long-Run Disposition | 人的一句话或外面的一处变化在账上归结成什么；**不是输入的去向** |
+| [UL-long-run-evidence](terms/agent-runtime-loop.md#ul-long-run-evidence--长程凭据--long-run-evidence) | 长程凭据 | Long-Run Evidence | 说一条要求办到了的依据，会过期；**不是模型凭据那类秘密** |
 
 
 ## [落地与隔离](terms/grounding-and-isolation.md)
@@ -313,7 +318,7 @@
 
 | ID | 中文 | English | 一句话 |
 |---|---|---|---|
-| [UL-execution-environment](terms/grounding-and-isolation.md#ul-execution-environment--执行环境--execution-environment) | 执行环境 | Execution Environment | 动作落到哪里，**永远存在，且是注入的** |
+| [UL-execution-environment](terms/grounding-and-isolation.md#ul-execution-environment--执行环境--execution-environment) | 执行环境 | Execution Environment | 动作落到哪里，**永远存在**；落在哪每次执行现算 |
 | [UL-sandbox](terms/grounding-and-isolation.md#ul-sandbox--沙箱--sandbox) | 沙箱 | Sandbox | 执行环境中隔离的那些，**不是上位概念** |
 | [UL-sandbox-implementation](terms/grounding-and-isolation.md#ul-sandbox-implementation--沙箱实现--sandbox-implementation) | 沙箱实现 | Sandbox Implementation | 装配时可选装配的隔离环境提供者，**同一套契约，自报设施与可绑定层级** |
 | [UL-host-machine](terms/grounding-and-isolation.md#ul-host-machine--宿主机--host-machine) | 宿主机 | Host Machine | 唯一不隔离的那一个，**始终在场，但要被显式允许才落得上去** |
@@ -338,6 +343,9 @@
 | [UL-managed-resource](terms/grounding-and-isolation.md#ul-managed-resource--受管资源--managed-resource) | 受管资源 | Managed Resource | 可能跨进程存活、要进耐久账本的东西：进程 · 终端 · 文件批次；**未确认不写成已停** |
 | [UL-resource-ledger](terms/grounding-and-isolation.md#ul-resource-ledger--资源账本--resource-ledger) | 资源账本 | Resource Ledger | 集成方实现的耐久承诺：**许可先于首个外部效果**，终局与许可同一耐久顺序 |
 | [UL-facility-guard](terms/grounding-and-isolation.md#ul-facility-guard--设施守卫--facility-guard) | 设施守卫 | Facility Guard | 集成方实现的逐操作授权：「这次操作现在还允许吗」 |
+| [UL-egress-destination](terms/grounding-and-isolation.md#ul-egress-destination--出网去处--egress-destination) | 出网去处 | Egress Destination | 沙箱里的程序要连的主机名加端口；**去处放行不等于内容放行** |
+| [UL-egress-proxy](terms/grounding-and-isolation.md#ul-egress-proxy--出网代理--egress-proxy) | 出网代理 | Egress Proxy | 沙箱通往外面的唯一一个口；先问后通，先记后行；**不知道为什么许** |
+| [UL-confinement-report](terms/grounding-and-isolation.md#ul-confinement-report--隔离回执--confinement-report) | 隔离回执 | Confinement Report | 沙箱里一次执行的结果附的说明：连过哪里、拦了什么、怎样做；看不全就写看不全 |
 | [UL-recovery-authority](terms/grounding-and-isolation.md#ul-recovery-authority--恢复授权--recovery-authority) | 恢复授权 | Recovery Authority | 维护拥有者签发、独立于用户访问的授权，只能停止、认回、结算 |
 | [UL-isolation-claim](terms/grounding-and-isolation.md#ul-isolation-claim--隔离断言--isolation-claim) | 隔离断言 | Isolation Claim | 提供者能确认的隔离种类，集合开放；确认不了就拒绝，不写成已隔离 |
 | [UL-environment-provider](terms/grounding-and-isolation.md#ul-environment-provider--环境提供者--environment-provider) | 环境提供者 | Environment Provider | 向登记表登记、实际造出并掌管环境实例的一方；名加代；退役先拒新租约再排空 |
@@ -489,13 +497,17 @@
 | [UL-release-target](terms/interaction-and-dispatch.md#ul-release-target--放行目标--release-target) | 放行目标 | Release Target | 一次要放行的动作落在哪里；实现方读出的一个可逐字比较的值；判断、卡片与执行用同一个；读不出就是没有 |
 | [UL-card-batch](terms/interaction-and-dispatch.md#ul-card-batch--一批卡片--card-batch) | 一批卡片 | Card Batch | 一次停下来产生的那批卡片，全了才解除阻塞 |
 | [UL-decision-pool](terms/interaction-and-dispatch.md#ul-decision-pool--决策池--decision-pool) | 决策池 | Decision Pool | 租户内所有等着的卡片，**是陈列不是主体** |
-| [UL-admission-decision](terms/interaction-and-dispatch.md#ul-admission-decision--放行判断--admission-decision) | 放行判断 | Admission Decision | 一个函数，**既是判官也是撰稿人**；三样输入合起来 |
+| [UL-admission-decision](terms/interaction-and-dispatch.md#ul-admission-decision--放行判断--admission-decision) | 放行判断 | Admission Decision | 一个函数，**既是判官也是撰稿人**；权限设置、会话授权、运行模式合起来判 |
 | [UL-inquiry](terms/interaction-and-dispatch.md#ul-inquiry--问询--inquiry) | 问询 | Inquiry | agent 主动问人，**一次问全** |
 | [UL-approval-request](terms/interaction-and-dispatch.md#ul-approval-request--请示--approval-request) | 请示 | Approval Request | **已弃用**：agent 不向人要授权；许不许由放行判断对真正的动作决定，需要人点头时系统出放行卡片 |
 | [UL-session-authorization-context](terms/interaction-and-dispatch.md#ul-session-authorization-context--会话授权上下文--session-authorization-context) | 会话授权上下文 | Session Authorization Context | 工作线承载的一次或本会话授权表达，**按序保存**；**是数据不是结论**，归档不丢 |
 | [UL-authorization-expression](terms/interaction-and-dispatch.md#ul-authorization-expression--授权表达--authorization-expression) | 授权表达 | Authorization Expression | 可指认的授权表达：来源 × 方向 × 作用域；一次/本会话追加流水，全局按资格写设置；「决策记录」是弃用说法 |
 | [UL-carried-permission](terms/interaction-and-dispatch.md#ul-carried-permission--沿用许可--carried-permission) | 沿用许可 | Carried Permission | 派发时带给子会话的一条引用：派发者哪条工作线、哪项权限、哪个放行目标；**派发者那一侧放不行它就不算数**，可用多次 |
 | [UL-grant-reference](terms/interaction-and-dispatch.md#ul-grant-reference--授权引用--grant-reference) | 授权引用 | Grant Reference | 一次放行点名它凭的那一份授权：哪一层、归谁、哪一笔或哪一次裁定；**只记在放行判断的记录里**，寿命跟着那一层 |
+| [UL-action-review](terms/interaction-and-dispatch.md#ul-action-review--动作审查--action-review) | 动作审查 | Action Review | `auto_permission` 下对一件本该问人的事的一次独立判断；**不授权，不替人答卡** |
+| [UL-action-reviewer](terms/interaction-and-dispatch.md#ul-action-reviewer--动作审查者--action-reviewer) | 动作审查者 | Action Reviewer | 替放行判断看一件本该问人的事的那一方，至多一个；**不授权** |
+| [UL-review-conclusion](terms/interaction-and-dispatch.md#ul-review-conclusion--审查结论--review-conclusion) | 审查结论 | Review Conclusion | 放、不放、交给人、没审成，恰四种；**没审成不当成放** |
+| [UL-persons-own-words](terms/interaction-and-dispatch.md#ul-persons-own-words--人的原话--persons-own-words) | 人的原话 | Person's Own Words | 人亲手输入的话与人写的作业目的；agent 写的、程序替人送的不算 |
 | [UL-inbound-arrival](terms/interaction-and-dispatch.md#ul-inbound-arrival--入站到达--inbound-arrival) | 入站到达 | Inbound Arrival | 外面送进一条工作线、**被受理之后**的那条事实；**不是消息**，**裸写「到达」不作数** |
 | [UL-background-result-eligibility](terms/interaction-and-dispatch.md#ul-background-result-eligibility--后台结果投递资格--background-result-eligibility) | 后台结果投递资格 | Background Result Eligibility | 转了后台的执行，真实结局还能不能作为入站到达进入它的工作线；只有归档撤销，关上发起它的会话、单独停止与取消 Run 都不撤销 |
 | [UL-non-waking-input](terms/interaction-and-dispatch.md#ul-non-waking-input--不叫醒的输入--non-waking-input) | 不叫醒的输入 | Non-waking Input | 已受理、但**不能单独使会话开始一轮**的入站到达；停止提醒与被停调用的结局 |
@@ -583,6 +595,7 @@
 | [UL-breaker](terms/interaction-and-dispatch.md#ul-breaker--熔断--breaker) | 熔断 | Breaker | 人发现 agent 在一个标签、窗口或应用里失控时按下：那里当场上锁，agent 被打断并得到说明；**不取消这一轮** |
 | [UL-window-handoff](terms/interaction-and-dispatch.md#ul-window-handoff--窗口交接--window-handoff) | 窗口交接 | Window Handoff | 把一个窗口、一个应用的全部窗口，或系统弹的框交给人操作再收回，是窗口归属的两次翻转；收回后先前看到的全部作废；**裸写「交接」不指它** |
 | [UL-form-card](terms/interaction-and-dispatch.md#ul-form-card--表单卡--form-card) | 表单卡 | Form Card | 决策卡片的一种：工具一次列出几个字段让人填，字段可以加密；答复逐字段是值、秘密引用或没填 |
+| [UL-notice-place](terms/interaction-and-dispatch.md#ul-notice-place--通知归处--notice-place) | 通知归处 | Notice Place | 来源写明一条通知或一件持续事项归在哪一处，面板照它聚成块；**不影响送给谁、多急** |
 | [UL-secret-field](terms/interaction-and-dispatch.md#ul-secret-field--加密字段--secret-field) | 加密字段 | Secret Field | 表单卡字段上的标记：值进秘密保管，答复里只留引用；**人只能加，不能去掉出卡方标的** |
 | [UL-secret-reference](terms/interaction-and-dispatch.md#ul-secret-reference--秘密引用--secret-reference) | 秘密引用 | Secret Reference | 代替秘密值出现在答复与工具参数里的不透明记号；持有者读不出值 |
 | [UL-secret-destination](terms/interaction-and-dispatch.md#ul-secret-destination--秘密去处--secret-destination) | 秘密去处 | Secret Destination | 一个秘密值可以被用在哪，登记时定下并写在卡上；**只收紧，不替代放行判断** |
