@@ -68,23 +68,54 @@ export function pageOf(markdown, load, design) {
     return seen === 0 ? base : `${base}-${seen}`
   }
 
+  /** A file beside the report or in the design folder, as an address that the page carries itself. */
+  function carried(target) {
+    const type = PICTURES[extname(target.split(/[?#]/)[0]).toLowerCase()]
+    const bytes = type === undefined ? undefined : load(decodeURI(target))
+    return bytes === undefined ? undefined : `data:${type};base64,${bytes.toString('base64')}`
+  }
+
+  /** Markup or style that a designer wrote, with the files that it names put into it. */
+  function whole(written) {
+    const put = target => {
+      if (/^(data:|#)/i.test(target)) return target
+      const found = carried(target)
+      if (found === undefined) problems.push(`picture of the design not in the page: ${target}`)
+      return found ?? target
+    }
+    return written
+      .replace(
+        /(<(?:img|source|image)\b[^>]*?\s(?:src|href)=)(["'])(.*?)\2/gi,
+        (_, lead, quote, target) => `${lead}${quote}${put(target)}${quote}`,
+      )
+      .replace(/(\ssrcset=)(["'])(.*?)\2/gi, (_, lead, quote, set) => {
+        const each = /^data:/i.test(set.trim()) ? [set] : set.split(',')
+        const placed = each.map(one => one.trim().replace(/^\S+/, put))
+        return `${lead}${quote}${placed.join(', ')}${quote}`
+      })
+      .replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/gi, (_, _quote, target) => `url("${put(target)}")`)
+  }
+
   function picture(alt, target) {
     if (/^data:image\//i.test(target)) return `<img alt="${escaped(alt)}" src="${escaped(target)}">`
     const kind = extname(target.split(/[?#]/)[0]).toLowerCase()
     const drawn = kind === '.html' ? load(decodeURI(target)) : undefined
     if (drawn !== undefined)
       return `<div class="drawn" role="group" aria-label="${escaped(alt)}">${drawn.toString('utf8')}</div>`
-    const type = PICTURES[kind]
     if (/^[a-z][a-z0-9+.-]*:/i.test(target)) {
       problems.push(`picture not in the page, it is on the network: ${target}`)
       return `<a href="${escaped(target)}">${escaped(alt || target)}</a>`
     }
-    const bytes = type === undefined ? undefined : load(decodeURI(target))
-    if (bytes === undefined) {
+    const address = carried(target)
+    if (address === undefined) {
       problems.push(`picture not found or not a picture: ${target}`)
       return `<em>${escaped(alt || target)}</em>`
     }
-    return `<img alt="${escaped(alt)}" src="data:${type};base64,${bytes.toString('base64')}">`
+    const image = `<img alt="${escaped(alt)}" src="${address}">`
+    const narrow = carried(target.replace(/(\.\w+)$/, '-phone$1'))
+    return narrow === undefined
+      ? image
+      : `<picture><source media="(max-width: 700px)" srcset="${narrow}">${image}</picture>`
   }
 
   function link(label, target) {
@@ -273,7 +304,8 @@ export function pageOf(markdown, load, design) {
       const html = body
         .map(text => inline(text.trim()) + (/ {2,}$/.test(text) ? '<br>' : ''))
         .join('\n')
-      const alone = /^<img [^>]*>$|^<div class="drawn"/.test(html)
+      const alone =
+        /^(<picture><source [^>]*>)?<img [^>]*>(<\/picture>)?$|^<div class="drawn"/.test(html)
       out.push(alone ? `<figure>${html}</figure>` : tight ? html : `<p>${html}</p>`)
     }
     return out.join('\n')
@@ -299,7 +331,15 @@ export function pageOf(markdown, load, design) {
   const lang = /\p{Script=Han}/u.test(title) ? 'zh' : 'en'
   if (design === undefined)
     return { html: page({ lang, title: escaped(title), contents, body }), problems }
-  return { html: designed({ lang, title: escaped(title), contents, body, design }), problems }
+  const carrying = {
+    ...design,
+    ...(design.opening !== undefined && { opening: whole(design.opening) }),
+    ...(design.style !== undefined && { style: whole(design.style) }),
+  }
+  return {
+    html: designed({ lang, title: escaped(title), contents, body, design: carrying }),
+    problems,
+  }
 }
 
 /** The page with a design of its own: the text in sections that the style can name, and nothing about its look but resets. */
@@ -321,7 +361,7 @@ function designed({ lang, title, contents, body, design }) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
 <title>${title}</title>
 <style>
-*, ::before, ::after { box-sizing: border-box } body { margin: 0; overflow-wrap: break-word } img, svg { max-width: 100% } img { height: auto } .table { overflow-x: auto } table { border-collapse: collapse; font-variant-numeric: tabular-nums } h1, h2, h3 { text-wrap: balance; scroll-margin-top: 1rem }
+*, ::before, ::after { box-sizing: border-box } body { margin: 0; overflow-wrap: break-word } img, svg { max-width: 100% } img { height: auto } picture { display: contents } .table { overflow-x: auto } table { border-collapse: collapse; font-variant-numeric: tabular-nums } h1, h2, h3 { text-wrap: balance; scroll-margin-top: 1rem }
 .right { text-align: right } .center { text-align: center } nav ul { list-style: none; margin: 0; padding: 0 } figure { margin: 0 }
 .source-card { position: absolute; z-index: 9; max-width: 22rem; padding: .8rem 1rem; font-size: .875rem; line-height: 1.5; background: var(--card, #fff); color: var(--card-ink, #16181b); border: 1px solid var(--card-line, #d5d8dc); box-shadow: 0 6px 24px rgb(0 0 0 / .14) } .source-card q { display: block; margin-top: .4rem }
 @media print { nav, .source-card { display: none } figure, tr { break-inside: avoid } h2, h3 { break-after: avoid } }
@@ -443,7 +483,7 @@ if (
   }
   const { html, problems } = pageOf(
     readFileSync(source, 'utf8'),
-    path => read(resolve(beside, path)),
+    path => read(resolve(beside, path)) ?? (folder && read(resolve(folder, path))) ?? undefined,
     design,
   )
   writeFileSync(target, html)

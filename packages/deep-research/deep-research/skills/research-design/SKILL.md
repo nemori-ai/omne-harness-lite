@@ -34,7 +34,7 @@ What gives a page away as made without thought: a gradient behind a centered tit
 
 ## 3. Compose
 
-- **The opening** states the finding, not the topic, together with the lead figure. Someone who reads only this screen leaves with the answer.
+- **The opening** states the finding, not the topic, together with the lead figure. Someone who reads only this screen leaves with the answer. The lead figure is drawn for this place, and no section shows it again.
 - **Each section** gets the form that its content asks for: a comparison side by side, a sequence along a line, a mechanism as a drawing with its labels beside it, an argument as text with room around it. Two sections in a row that look the same are a missed chance, or a series that the reader should see as one.
 - **Text and figure explain each other.** A figure stands where the text needs it, at the size it deserves, and the text says what to see in it.
 - Leave out what does not serve the finding. Three figures that count beat eight.
@@ -52,7 +52,7 @@ The text stays in the report. You write only the design, in a folder `design` be
 | `script.js` | Interaction, if there is any. |
 | `sources.json` | `{"<address>": {"title", "publisher", "date", "quote"}}`, from your notes. The page shows it when a reader points at the source. |
 
-A figure is a file that the report names: `![what it shows](figures/02-cost.svg)`, or `.html` for one that moves. Then:
+A figure is a file that the report names: `![what it shows](figures/02-cost.svg)`, or `.html` for one that moves. When its labels get too small on a phone, draw a second one, `figures/02-cost-phone.svg`: the page takes it on narrow screens. Pictures that the opening and the style name by their path go into the page as well. Then:
 
 `node <directory of the skill research-report>/scripts/report.mjs report.md report.html design`
 

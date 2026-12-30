@@ -13,7 +13,7 @@ const QUESTION =
   process.env.L_QUESTION ??
   '家用热泵在中国、日本、德国各发展到哪一步了？我想知道 2020 年以来每年的销量、补贴怎样变、装一台要花多少钱，' +
     '以及哪一国的路子最值得别国学。写成一份报告，要有图。'
-const MINUTES = 45
+const MINUTES = 75
 const WITH_PAGE = process.env.L_PAGE !== 'off'
 const MODEL = process.env.L_MODEL
 
@@ -55,7 +55,7 @@ await journey(
         await desk.shot('turned-off-here')
       }
       if (MODEL !== undefined) {
-        const { sessions } = JSON.parse(d.omne(['list-sessions', '--json']).stdout).body
+        const { sessions } = JSON.parse(d.omne(['list-sessions', '--relation', 'main']).stdout).body
         d.omne(['select-model', '--session', sessions[0].session, '--model', MODEL])
       }
       await box.fill(QUESTION)
@@ -123,7 +123,7 @@ await journey(
       const asked = d.omne([
         'read-history',
         '--session',
-        JSON.parse(d.omne(['list-sessions', '--json']).stdout).body.sessions.at(-1).session,
+        JSON.parse(d.omne(['list-sessions', '--relation', 'main']).stdout).body.sessions[0].session,
       ]).stdout
       const designed = filesIn(workspace).some(name => name.endsWith('design/style.css'))
       if (WITH_PAGE) {

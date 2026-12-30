@@ -94,3 +94,35 @@ it('lists the headings of a longer report, each leading to its own place', () =>
     expect(page).toContain(`id="${id}"`)
   }
 })
+
+it('puts the pictures of the design into the page too, and a figure drawn for phones beside its wide one', () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'deep-research-design-')))
+  const svg = (name: string) => `<svg xmlns="http://www.w3.org/2000/svg" id="${name}"/>`
+  for (const folder of ['figures', 'design']) mkdirSync(join(dir, folder))
+  for (const name of ['figures/lead', 'figures/cost', 'figures/cost-phone', 'design/grain'])
+    writeFileSync(join(dir, `${name}.svg`), svg(name))
+  writeFileSync(join(dir, 'report.md'), '# T\n\n![Cost](figures/cost.svg)\n')
+  writeFileSync(
+    join(dir, 'design', 'opening.html'),
+    '<header><h1>T</h1><img src="figures/lead.svg" srcset="figures/lead.svg 1x, figures/gone.svg 2x" alt="Lead"><a href="https://a.example/">a</a></header>',
+  )
+  writeFileSync(join(dir, 'design', 'style.css'), 'body { background: url(grain.svg) }')
+  const said = execFileSync(
+    process.execPath,
+    [SCRIPT, join(dir, 'report.md'), join(dir, 'report.html'), join(dir, 'design')],
+    { encoding: 'utf8' },
+  )
+  const page = readFileSync(join(dir, 'report.html'), 'utf8')
+  const data = (name: string) =>
+    `data:image/svg+xml;base64,${Buffer.from(svg(name)).toString('base64')}`
+  expect(page).toContain(
+    `<img src="${data('figures/lead')}" srcset="${data('figures/lead')} 1x, figures/gone.svg 2x" alt="Lead">`,
+  )
+  expect(page).toContain(`url("${data('design/grain')}")`)
+  expect(page).toContain('<a href="https://a.example/">a</a>')
+  expect(page).toContain(
+    `<figure><picture><source media="(max-width: 700px)" srcset="${data('figures/cost-phone')}"><img alt="Cost" src="${data('figures/cost')}"></picture></figure>`,
+  )
+  expect(said).toContain('1 to look at')
+  expect(said).toContain('picture of the design not in the page: figures/gone.svg')
+})
