@@ -87,9 +87,15 @@ const assetSummary = object({
     },
   },
 })
-/** Who published the version held: a person, an agent in its session, or not known; from revision 5. */
+/**
+ * Who published the version held: a person, an agent in its session, or not known; from revision 5.
+ * What a person let another do with a login of theirs says by whom; from revision 19.
+ */
 const publisher = oneOf(
-  object({ kind: { rule: literal('person') } }),
+  object({
+    kind: { rule: literal('person') },
+    through: { rule: text, optional: true, since: 19 },
+  }),
   object({ kind: { rule: literal('agent') }, session: { rule: text } }),
   object({ kind: { rule: literal('unknown') } }),
 )
@@ -495,9 +501,7 @@ const packageRead = oneOf(
     kind: { rule: literal('files') },
     version: { rule: text },
     entries: {
-      rule: array(
-        object({ path: { rule: text }, bytes: { rule: count }, digest: { rule: text } }),
-      ),
+      rule: array(object({ path: { rule: text }, bytes: { rule: count }, digest: { rule: text } })),
     },
   }),
   object({
@@ -579,6 +583,7 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'list-categories': {
+      delegable: true,
       identity: 'login',
       effect: 'read',
       limit: 'small',
@@ -599,6 +604,7 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'describe-category': {
+      delegable: true,
       ...assetRead,
       body: ruleCodec(
         object({
@@ -620,6 +626,7 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'list-assets': {
+      delegable: true,
       ...assetRead,
       body: ruleCodec(
         object({
@@ -642,6 +649,7 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'describe-asset': {
+      delegable: true,
       ...assetRead,
       body: ruleCodec(object({ ...ofTenant, ...capability })),
       outcomes: {
@@ -659,6 +667,7 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'describe-asset-portrait': {
+      delegable: true,
       ...assetRead,
       since: 10,
       body: ruleCodec(object({ ...ofTenant, ...capability })),
@@ -668,12 +677,14 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'create-asset': {
+      delegable: true,
       ...assetWrite,
       limit: 'input',
       body: ruleCodec(object({ ...ofTenant, operation: { rule: text }, ...createRequest })),
       outcomes: publishOutcomes,
     },
     'begin-asset-upload': {
+      delegable: true,
       ...assetWrite,
       limit: 'input',
       body: ruleCodec(object({ ...ofTenant, operation: { rule: text }, ...beginRequest })),
@@ -686,6 +697,7 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'append-asset-upload': {
+      delegable: true,
       ...assetWrite,
       limit: 'input',
       body: ruleCodec(
@@ -704,12 +716,14 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'commit-asset-upload': {
+      delegable: true,
       ...assetWrite,
       body: ruleCodec(object({ ...ofTenant, upload: { rule: text } })),
       outcomes: publishOutcomes,
     },
     /** What a create or a commit of this content would answer, with nothing written and the upload kept (AS-38). */
     'check-asset': {
+      delegable: true,
       ...assetRead,
       limit: 'input',
       since: 12,
@@ -726,6 +740,7 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'read-asset-version': {
+      delegable: true,
       ...assetRead,
       since: 12,
       body: ruleCodec(
@@ -745,6 +760,7 @@ export const assetsProtocol = defineProtocol({
     },
     /** What an author asks of the extensions of a tenant: the words the tool of the agents answers to the same arguments. An impact of a directory names the upload that holds it. */
     'ask-extensions': {
+      delegable: true,
       ...assetRead,
       since: 18,
       body: ruleCodec(
@@ -759,6 +775,7 @@ export const assetsProtocol = defineProtocol({
     },
     /** The files of one held, official or exemplar: with no path the list of them, with one a part of that file. */
     'read-package': {
+      delegable: true,
       ...assetRead,
       since: 18,
       body: ruleCodec(
@@ -776,6 +793,7 @@ export const assetsProtocol = defineProtocol({
       },
     },
     'set-asset-enabled': {
+      delegable: true,
       ...assetWrite,
       body: ruleCodec(
         object({
@@ -793,6 +811,7 @@ export const assetsProtocol = defineProtocol({
       outcomes: holdingOutcomes,
     },
     'query-asset-operation': {
+      delegable: true,
       ...assetRead,
       limit: 'input',
       body: ruleCodec(

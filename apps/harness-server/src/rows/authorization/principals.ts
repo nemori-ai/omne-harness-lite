@@ -2,6 +2,7 @@ import type { ActingForTenantPrincipal, SystemPrincipal } from '@omne-harness/id
 
 export const LOGIN_WORK_OWNER = 'identity-login'
 export const SESSION_WORK_OWNER = 'session'
+const DELEGATE_WORK_OWNER = 'identity-delegate'
 
 type Classified =
   | Readonly<{ column: 'login' | 'work'; principal: ActingForTenantPrincipal }>
@@ -36,6 +37,17 @@ function isActingShape(value: unknown): value is ActingForTenantPrincipal {
     isSystemShape(Reflect.get(record, 'actor')) &&
     Reflect.get(record, 'tenant') !== undefined
   )
+}
+
+/**
+ * The principal of a login a person gave to another, with the name it was given under. `classify` answers nothing for
+ * it: a place that acts for whoever may call it takes no such login unless it asks here.
+ */
+export function delegateOf(
+  value: unknown,
+): Readonly<{ principal: ActingForTenantPrincipal; through: string }> | null {
+  if (!isActingShape(value) || value.work.owner !== DELEGATE_WORK_OWNER) return null
+  return { principal: value, through: value.work.work.slice(value.work.work.indexOf('/') + 1) }
 }
 
 export function classify(value: unknown): Classified | null {

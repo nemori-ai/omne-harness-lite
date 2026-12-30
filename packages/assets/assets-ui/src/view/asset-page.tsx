@@ -285,7 +285,13 @@ export function shortVersion(version: string): string {
 }
 
 const publishedBy = (publisher: NonNullable<Described['item']['publisher']>): string | null =>
-  'session' in publisher ? '会话里的 agent' : publisher.kind === 'person' ? '人' : null
+  'session' in publisher
+    ? '会话里的 agent'
+    : publisher.kind !== 'person'
+      ? null
+      : publisher.through === undefined
+        ? '人'
+        : `人，经${publisher.through}`
 
 function AssetFacts({ asset }: Readonly<{ asset: Described }>) {
   const { item, content, standing } = asset

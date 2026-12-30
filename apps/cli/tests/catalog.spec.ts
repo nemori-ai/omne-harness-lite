@@ -114,6 +114,7 @@ describe('command catalog', () => {
       'change-member-role',
       'switch-current-tenant',
       'query-current-tenant',
+      'delegate-login',
       'revoke-login',
       'query-own-valid-logins',
       'calendar',

@@ -8,7 +8,7 @@ import type {
   LoginResult,
   Principal,
 } from '@omne-harness/access-cordis-contract'
-import type { ObservationContract } from '@omne-harness/public-contract'
+import type { OperationContract } from '@omne-harness/public-contract'
 import { countHeader } from './headers.ts'
 import type { CallWatch, Interruption } from './watch.ts'
 
@@ -58,18 +58,26 @@ const identified = (
 const issued = (result: ActForResult): result is Extract<ActForResult, { outcome: 'issued' }> =>
   result.outcome === 'issued'
 
+/** What a call asks of whoever makes it. A part of a protocol that says nothing of delegated logins takes none. */
+export type AskedOf = Pick<OperationContract, 'identity' | 'delegable'>
+
+export const refusedToDelegate = (asked: AskedOf, delegated: true | undefined): boolean =>
+  delegated === true && asked.delegable !== true
+
 export async function establish(
-  identity: ObservationContract['identity'],
+  asked: AskedOf,
   req: IncomingMessage,
   port: AccessIdentity,
   watch: CallWatch,
 ): Promise<Established> {
+  const { identity } = asked
   if (identity === 'none') return { kind: 'caller', principal: undefined }
   const proof = proofOf(req)
   if (proof === undefined) return { kind: 'refused' }
   const recognised = await ask(watch, () => port.identifyLogin(proof), identified)
   if (recognised.kind !== 'given') return recognised
-  const { login } = recognised.value
+  const { login, delegated } = recognised.value
+  if (refusedToDelegate(asked, delegated)) return { kind: 'refused' }
   if (identity === 'login')
     return { kind: 'caller', principal: login, login: { identity: login, proof } }
   const tenant = tenantOf(req)

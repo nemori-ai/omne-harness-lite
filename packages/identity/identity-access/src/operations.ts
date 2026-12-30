@@ -147,6 +147,24 @@ export function createIdentityOperations(services: IdentityServices): IdentityOp
       }
     },
 
+    'delegate-login': (call, body) =>
+      governed(async governance => {
+        const outcome = await governance.delegateLogin({
+          login: callerOf(call.principal).login,
+          delegate: body.delegate,
+        })
+        if (outcome.kind !== 'succeeded') return refuse(outcome.kind)
+        return {
+          outcome: 'succeeded',
+          body: {
+            loginId: outcome.login,
+            tenantId: outcome.tenant,
+            issuedAt: outcome.issuedAt,
+            loginProof: outcome.loginProof,
+          },
+        }
+      }),
+
     'revoke-login': (call, body) =>
       governed(async governance => {
         const outcome = await governance.revokeLogin({

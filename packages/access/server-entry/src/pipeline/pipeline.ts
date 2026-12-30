@@ -700,7 +700,7 @@ export function createPipeline(access: PipelineAccess, settings: PipelineSetting
     let caller: Extract<Established, { kind: 'caller' }>
     let body: unknown
     try {
-      const established = await establish(member.contract.identity, req, access.identity, watch)
+      const established = await establish(member.contract, req, access.identity, watch)
       if (established.kind !== 'caller') return unestablished(established)
       caller = established
       const read = await readBodyOf(req, bodyRuleOf(member), settings, watch, revision)

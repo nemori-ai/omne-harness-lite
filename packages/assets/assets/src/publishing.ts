@@ -21,9 +21,12 @@ export type TenantPublishRequest<P> = Readonly<{
   expect?: PublishExpectation | undefined
 }>
 
-/** Who published a version: a person, or an agent in its session; not known when the caller could not be told. Kept once, never changed. */
+/**
+ * Who published a version: a person, or an agent in its session; not known when the caller could not be told. Kept once, never changed.
+ * `through` names the one a person let publish with a login of theirs; it is absent when the person did it.
+ */
 export type Publisher =
-  | Readonly<{ kind: 'person'; principal: string }>
+  | Readonly<{ kind: 'person'; principal: string; through?: string | undefined }>
   | Readonly<{ kind: 'agent'; principal: string; session: string }>
   | Readonly<{ kind: 'unknown' }>
 

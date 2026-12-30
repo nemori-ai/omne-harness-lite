@@ -85,10 +85,12 @@ const NAME_REFUSED = Object.freeze({
 
 type Acting = Readonly<{ tenant: string; principal: Principal; face: ManagementPort }>
 
-const publisherView = (publisher: Publisher) =>
-  publisher.kind === 'agent'
-    ? ({ kind: 'agent', session: publisher.session } as const)
-    : ({ kind: publisher.kind } as const)
+const publisherView = (publisher: Publisher) => {
+  if (publisher.kind === 'agent') return { kind: 'agent', session: publisher.session } as const
+  if (publisher.kind === 'unknown') return { kind: 'unknown' } as const
+  const { through } = publisher
+  return { kind: 'person', ...(through !== undefined && { through }) } as const
+}
 
 function rowView(
   row: AssetRow & { settingsHolding?: Readonly<{ providerId: string; definitionId: string }> },

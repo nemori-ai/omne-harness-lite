@@ -434,11 +434,11 @@ describe('the operations this deployment does not provide', () => {
     }
   })
 
-  it('cover the contract with the twenty-two provided ones', () => {
+  it('cover the contract with the twenty-three provided ones', () => {
     const provided = Object.keys(identityProtocol.operations).filter(
       name => !(NOT_PROVIDED as readonly string[]).includes(name),
     )
-    expect(Object.keys(identityProtocol.operations)).toHaveLength(35)
-    expect(provided).toHaveLength(22)
+    expect(Object.keys(identityProtocol.operations)).toHaveLength(36)
+    expect(provided).toHaveLength(23)
   })
 })

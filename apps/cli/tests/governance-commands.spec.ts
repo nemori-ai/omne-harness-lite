@@ -6,6 +6,7 @@ import {
   readdirSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -438,6 +439,44 @@ describe('switch-current-tenant', () => {
     expect(parsed(result.stdout)).toMatchObject({ outcome: 'succeeded' })
     expect(result.stderr).toContain('omne switch-current-tenant: cannot write login state')
     expect(readFileSync(join(loginFile(), 'sentinel'), 'utf8')).toBe('kept')
+  })
+})
+
+describe('delegate-login', () => {
+  const given = (into: string) => ['delegate-login', '--name', 'Codex', '--into', into] as const
+
+  it('saves the login for the other in its directory, readable by its owner alone, and prints no proof', async () => {
+    const service = await serve()
+    await login(service)
+    const own = readLogin()
+    const into = join(root, 'given')
+    const result = await cli(given(into))
+    expect(result.code).toBe(0)
+    expect(service.seen.at(-1)?.body).toEqual({ delegate: 'Codex' })
+    expect(result.stdout).not.toContain('delegate.given.proof')
+    expect(parsed(result.stdout)).toMatchObject({ body: { loginId: otherLoginId } })
+    const saved = join(into, 'login.json')
+    expect(JSON.parse(readFileSync(saved, 'utf8'))).toMatchObject({
+      server: own['server'],
+      loginId: otherLoginId,
+      loginProof: 'delegate.given.proof',
+    })
+    expect(statSync(saved).mode & 0o077).toBe(0)
+    expect(readLogin()).toEqual(own)
+  })
+
+  it('refuses the directory of the own login before it sends anything, and saves nothing when denied', async () => {
+    const service = await serve(answering('delegate-login', 'denied'))
+    await login(service)
+    const own = readLogin()
+    const same = await cli(given(state))
+    expect(same).toMatchObject({ code: 2, stdout: '' })
+    expect(same.stderr).toContain('--into is where your own login is saved')
+    expect(service.seen.filter(seen => seen.operation === 'delegate-login')).toHaveLength(0)
+    expect(readLogin()).toEqual(own)
+    const into = join(root, 'given')
+    expect((await cli(given(into))).code).not.toBe(0)
+    expect(existsSync(join(into, 'login.json'))).toBe(false)
   })
 })
 

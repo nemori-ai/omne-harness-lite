@@ -17,11 +17,12 @@
     "15": "sha256:d23a24092fef9f6ac891a06334bd176bcbef5fdd4e20611ff1a8223072fbb5bb",
     "16": "sha256:19391930e569e133cce63fa537fc2264873cb3a8cd9f219058ccf828631551fb",
     "17": "sha256:bbb529b6d9d03f57fac61704587654dc02af9952b010b94bb6c3bae61adaf3c0",
-    "18": "sha256:dd4521e4db0ed1070fbfc49c5642a52dd98de9f3d29d4a110bf7ea249092b28c"
+    "18": "sha256:dd4521e4db0ed1070fbfc49c5642a52dd98de9f3d29d4a110bf7ea249092b28c",
+    "19": "sha256:a53472bffcda3c0d55c30b928972d87876ec955250f1ad7c9271c14a1f4b1ff5"
   },
   "major": 1,
   "name": "assets",
-  "revision": 18,
+  "revision": 19,
   "rules": {
     "observations": {
       "observe-assets": {
@@ -1325,6 +1326,13 @@
                                     "person"
                                   ]
                                 }
+                              },
+                              "through": {
+                                "optional": true,
+                                "rule": {
+                                  "kind": "text"
+                                },
+                                "since": 19
                               }
                             },
                             "kind": "object"
@@ -4861,6 +4869,13 @@
                                       "person"
                                     ]
                                   }
+                                },
+                                "through": {
+                                  "optional": true,
+                                  "rule": {
+                                    "kind": "text"
+                                  },
+                                  "since": 19
                                 }
                               },
                               "kind": "object"

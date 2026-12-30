@@ -323,6 +323,7 @@ export const pluginProtocol = defineProtocol({
       },
     },
     'list-stock': {
+      delegable: true,
       ...read,
       since: 13,
       body: ruleCodec(
@@ -335,6 +336,7 @@ export const pluginProtocol = defineProtocol({
       outcomes: { succeeded: ruleCodec(object({ plugins: { rule: array(stocked) } })) },
     },
     'install-stock': {
+      delegable: true,
       ...read,
       effect: 'commit',
       since: 13,
@@ -368,6 +370,7 @@ export const pluginProtocol = defineProtocol({
     },
     /** What an author asks of the extension trees: the words the tool of the agents answers to the same arguments. */
     'ask-points': {
+      delegable: true,
       ...read,
       since: 14,
       body: ruleCodec(

@@ -12,9 +12,21 @@ export type Caller = Readonly<{
   login: LoginStateId
   loginText: string
   tenant: TenantId
+  /** Who the person gave this login to; absent for a login of their own. */
+  delegate?: string
 }>
 
 export const LOGIN_WORK_OWNER = 'identity-login'
+/**
+ * The work of a login given to another: the login, a slash and the name.
+ * It has its own owner, so a place that acts for a person's login does not take it for one.
+ */
+export const DELEGATE_WORK_OWNER = 'identity-delegate'
+
+export const workOf = ({ loginText, delegate }: Pick<Caller, 'loginText' | 'delegate'>) =>
+  delegate === undefined
+    ? { owner: LOGIN_WORK_OWNER, work: loginText }
+    : { owner: DELEGATE_WORK_OWNER, work: `${loginText}/${delegate}` }
 
 export function loginIdentityOf(caller: Caller): LoginIdentity {
   return Object.freeze({ ...caller }) as unknown as LoginIdentity

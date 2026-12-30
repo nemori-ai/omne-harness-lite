@@ -1,6 +1,8 @@
 import { defineProtocol, ruleCodec } from '@omne-harness/public-contract'
 import {
+  delegatedLogin,
   empty,
+  loginDelegation,
   needDecision,
   noChanges,
   preferenceHeld,
@@ -39,6 +41,15 @@ export const identityProtocol = defineProtocol({
         'stage-not-provided': true,
       },
       carriesCredential: true,
+    },
+    'delegate-login': {
+      identity: 'login',
+      effect: 'commit',
+      limit: 'small',
+      body: ruleCodec(loginDelegation),
+      outcomes: { succeeded: ruleCodec(delegatedLogin), 'stage-not-provided': true },
+      carriesCredential: true,
+      since: 3,
     },
     'revoke-login': {
       identity: 'login',

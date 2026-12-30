@@ -332,8 +332,11 @@ type Told =
   | Readonly<{ kind: 'reading' }>
   | Readonly<{ kind: 'told'; effect: PluginEffect | undefined }>
 
-const publishedBy = (publisher: PublisherView): string | null =>
-  publisher.kind === 'person' ? '由人发布' : publisher.kind === 'agent' ? '由 agent 发布' : null
+const publishedBy = (publisher: PublisherView): string | null => {
+  if (publisher.kind === 'unknown') return null
+  if (publisher.kind === 'agent') return '由 agent 发布'
+  return publisher.through === undefined ? '由人发布' : `由人经${publisher.through}发布`
+}
 
 function PublishedBy({
   publisher,

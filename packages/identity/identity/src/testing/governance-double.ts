@@ -12,23 +12,30 @@ import {
   type TenantId,
 } from '@omne-harness/legal-identity'
 import { compareInstants, type Duration, type Instant } from '@omne-harness/utc-instant'
-import type {
-  CreateOrganizationOutcome,
-  IdentityGovernance,
-  InvitationDispositionOutcome,
-  InvitationState,
-  InvitationTerms,
-  InvitationTermsSource,
-  MemberInvitation,
+import {
+  isDelegateName,
+  type CreateOrganizationOutcome,
+  type IdentityGovernance,
+  type InvitationDispositionOutcome,
+  type InvitationState,
+  type InvitationTerms,
+  type InvitationTermsSource,
+  type MemberInvitation,
 } from '../governance.ts'
 import { withPreferences } from './preference-double.ts'
-import type { IdentityOperations } from '../operations.ts'
+import type { IdentityOperations, LoginTermsSource } from '../operations.ts'
 import {
   DEFAULT_TEAM_MODEL,
   DEFAULT_TEAM_ROLE_MAPPING,
   DEFAULT_TEAM_ROLES,
 } from '../qualification.ts'
-import { NO_FAULTS, operationsOver, type InProcessIdentityOptions } from './double.ts'
+import {
+  deadlinesFrom,
+  NO_FAULTS,
+  operationsOver,
+  recordLogin,
+  type InProcessIdentityOptions,
+} from './double.ts'
 import {
   emit,
   field,
@@ -119,6 +126,7 @@ export function governanceOver(
   records: IdentityRecords,
   instance: Instance,
   invitationTerms: InvitationTermsSource,
+  loginTerms: LoginTermsSource,
 ): IdentityGovernance {
   const off = (check: DoubleCheck) => instance.off.has(check)
 
@@ -546,6 +554,30 @@ export function governanceOver(
     return Object.freeze({ kind: 'succeeded', tenant: who.record.selection })
   }
 
+  const delegateLogin: IdentityGovernance['delegateLogin'] = async input => {
+    const time = await begin()
+    if (time.kind !== 'read') return time
+    const who = caller(input, time.instant, false)
+    if (who.kind !== 'caller') return who
+    const delegate = field(input, 'delegate')
+    if (!isDelegateName(delegate)) return DENIED
+    const deadlines = await deadlinesFrom(time.instant, loginTerms)
+    if (deadlines.kind !== 'read') return deadlines
+    const { login, loginProof } = recordLogin(records, deadlines, {
+      account: who.account,
+      issuedAt: time.instant,
+      selection: who.record.selection,
+      delegate,
+    })
+    return Object.freeze({
+      kind: 'succeeded',
+      login,
+      tenant: who.record.selection,
+      issuedAt: time.instant,
+      loginProof,
+    })
+  }
+
   const revokeLogin: IdentityGovernance['revokeLogin'] = async input => {
     const time = await begin()
     if (time.kind !== 'read') return time
@@ -620,6 +652,7 @@ export function governanceOver(
     changeMemberRole: changeMember('role'),
     switchCurrentTenant,
     queryCurrentTenant,
+    delegateLogin,
     revokeLogin,
     queryOwnValidLogins,
     reportBusinessAccess,
@@ -635,7 +668,7 @@ function instanceOf(
   const instance: Instance = { clock, faults, off, latest: undefined }
   return Object.freeze({
     operations: operationsOver(records, instance, terms),
-    governance: governanceOver(records, instance, invitationTerms),
+    governance: governanceOver(records, instance, invitationTerms, terms),
     restart: () => instanceOf(records, options, off),
   })
 }

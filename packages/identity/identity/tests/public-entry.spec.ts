@@ -13,6 +13,7 @@ it('publishes the first identity shapes: the principal authority, the qualificat
       'QUALIFICATIONS',
       'governanceModelEquals',
       'inProcessPrincipalAuthority',
+      'isDelegateName',
       'isQualification',
       'qualificationsOf',
       'scopeOf',

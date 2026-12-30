@@ -2,6 +2,7 @@ import {
   DEFAULT_TEAM_MODEL,
   DEFAULT_TEAM_ROLE_MAPPING,
   DEFAULT_TEAM_ROLES,
+  isDelegateName,
   type CreateOrganizationOutcome,
   type IdentityGovernance,
   type InvitationDispositionOutcome,
@@ -36,6 +37,7 @@ import type {
   SqlIdentity,
 } from '@omne-harness/sql-contract'
 import {
+  encodeDuration,
   encodeInstant,
   parseDuration,
   parseInstant,
@@ -43,11 +45,12 @@ import {
   type Instant,
 } from '@omne-harness/utc-instant'
 import { addDuration, compareDurations, isPositive } from './deadline.ts'
-import { newInvitationId, type IdentifierSource } from './identifiers.ts'
+import { newDelegateProof, newInvitationId, type IdentifierSource } from './identifiers.ts'
 import {
   IdentitySqlResultUnknown,
   readReason,
   unavailable,
+  type TermsBasis,
   type TimeBasis,
   type Unavailable,
 } from './result.ts'
@@ -72,6 +75,7 @@ import { partyOfGovernanceRead } from './share.ts'
 export type GovernanceCore = Readonly<{
   stopped(): boolean
   readTime(): Promise<TimeBasis>
+  readTerms(): Promise<TermsBasis>
   commit(operation: string, facts: GovernanceFacts): Promise<CommitResultV2>
   writeMembership(facts: GovernanceFacts): Promise<GovernanceReply | Unavailable>
   query(identity: SqlIdentity): Promise<QueryResultV2>
@@ -798,6 +802,44 @@ export function governanceOver(core: GovernanceCore, input: GovernanceInput): Id
     return Object.freeze({ kind: 'succeeded', tenant: selected })
   }
 
+  const delegateLogin: IdentityGovernance['delegateLogin'] = async request => {
+    const begun = await begin(request)
+    if (begun.kind !== 'begun') return begun
+    const delegate = field(request, 'delegate')
+    if (!isDelegateName(delegate)) return DENIED
+    const lifetimes = await core.readTerms()
+    if (lifetimes.kind !== 'read') return lifetimes
+    const { maxLifetime, idlePeriod } = lifetimes.terms
+    const maxDeadline = addDuration(begun.now, maxLifetime)
+    const idleDeadline = addDuration(begun.now, idlePeriod)
+    if (maxDeadline === undefined || idleDeadline === undefined)
+      return unavailable('deadline-out-of-range')
+    const minted = input.identifiers.login()
+    const proof = newDelegateProof(delegate)
+    const written = await write(OPERATIONS.delegateLogin, {
+      kind: 'delegate-login',
+      ...caller(begun),
+      delegated: minted.text,
+      proofDigest: proof.digest,
+      issuedAt: encodeInstant(begun.now),
+      maxDeadline: encodeInstant(maxDeadline),
+      idleDeadline: encodeInstant(idleDeadline),
+      maxLifetime: encodeDuration(maxLifetime),
+      idlePeriod: encodeDuration(idlePeriod),
+    })
+    if (written.kind !== 'written') return written
+    if (written.reply.outcome === 'denied') return DENIED
+    const tenant = tenantCodec.parse(written.reply['tenantText'] ?? '')
+    if (written.reply.outcome !== 'succeeded' || !tenant.ok) return malformedReply()
+    return Object.freeze({
+      kind: 'succeeded',
+      login: minted,
+      tenant: tenant.value,
+      issuedAt: begun.now,
+      loginProof: proof.proof,
+    })
+  }
+
   const revokeLogin: IdentityGovernance['revokeLogin'] = async request => {
     const begun = await begin(request)
     if (begun.kind !== 'begun') return begun
@@ -882,6 +924,7 @@ export function governanceOver(core: GovernanceCore, input: GovernanceInput): Id
     changeMemberRole: changeMember('role'),
     switchCurrentTenant,
     queryCurrentTenant,
+    delegateLogin,
     revokeLogin,
     queryOwnValidLogins,
     reportBusinessAccess,
