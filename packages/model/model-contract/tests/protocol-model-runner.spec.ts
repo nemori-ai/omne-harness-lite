@@ -641,6 +641,10 @@ async function inCase(name: string, run: (directory: string) => Promise<unknown>
   }
 }
 
+// The supervisor timer starts only after it has spawned the fixture, so it fires later than
+// the wait for the pid files expires; that, not deadlineMarginMs, is the main safety margin.
+const fixtureSettledMs = limits.fixtureStartMs + limits.fixtureReadyMs + limits.deadlineMarginMs
+
 const failureCases = [
   { name: 'false-success', program: 'process.exitCode = 0', duration: 2000, reason: /ENOENT/ },
   {
@@ -671,9 +675,7 @@ const failureCases = [
   {
     name: 'deadline',
     program: hanging(),
-    // The supervisor timer starts only after it has spawned the fixture, so it fires later than
-    // the wait for the pid files expires; that, not deadlineMarginMs, is the main safety margin.
-    duration: limits.fixtureStartMs + limits.fixtureReadyMs + limits.deadlineMarginMs,
+    duration: fixtureSettledMs,
     reason: /^deadline$/,
   },
   {
@@ -684,8 +686,10 @@ const failureCases = [
   },
   {
     name: 'exit-leaves-grandchild',
-    program: hanging() + 'setTimeout(()=>process.exit(0),250)',
-    duration: 2000,
+    program:
+      hanging() +
+      `setInterval(()=>{if(fs.existsSync('grandchild.pid'))process.exit(0)},${String(limits.pollMs)})`,
+    duration: fixtureSettledMs,
     reason: /ENOENT/,
   },
   {
