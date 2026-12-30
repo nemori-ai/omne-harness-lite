@@ -43,11 +43,9 @@ export function tabRead(answer: Answer): BlockRead<BrowserTabView> {
   return { kind: 'read', value: answer.body as BrowserTabView }
 }
 
-/** What is remembered of one site: each field of its sign-in form is an entry of its own, and all of them are one account. */
 export type Account = Readonly<{
   site: string
   fields: readonly string[]
-  /** When the latest of them was remembered. */
   rememberedAt?: Instant
 }>
 
@@ -57,7 +55,6 @@ const latest = (entries: readonly BrowserRememberedView[]): Instant | undefined 
     .toSorted(compareInstants)
     .at(-1)
 
-/** The fields of a sign-in card, in the order it asks for them; any other is shown after these. */
 const FIELD_WORDS: ReadonlyMap<string, string> = new Map([
   ['username', '用户名'],
   ['password', '密码'],
@@ -67,7 +64,6 @@ const inOrder = (names: readonly string[]): readonly string[] => [
   ...names.filter(name => !FIELD_WORDS.has(name)),
 ]
 
-/** The word of a field; a name nobody gave a word to is written as it is. */
 export const fieldWord = (field: string): string => FIELD_WORDS.get(field) ?? field
 
 export function rememberedRead(answer: Answer): BlockRead<readonly Account[]> {
@@ -151,11 +147,9 @@ export function keptNotice(answer: Answer): NoticeFact | null {
   return KEPT[answer.outcome] ?? NOT_KNOWN
 }
 
-/** Whether a field asked away is away: deleted now, or gone before. */
 export const isAway = ({ outcome }: Answer): boolean =>
   outcome === 'succeeded' || outcome === 'not-found'
 
-/** What the person hears once an account was deleted field by field, up to the first that did not go. */
 export function deletedNotice(answers: readonly Answer[]): NoticeFact | null {
   const last = answers.at(-1)
   if (last === undefined) return null
