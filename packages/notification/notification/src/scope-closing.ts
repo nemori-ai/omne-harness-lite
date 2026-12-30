@@ -12,9 +12,9 @@ import {
   type SourceName,
 } from '@omne-harness/notification-contract'
 import { ask } from './ports.ts'
+import { notWritten, UNAVAILABLE } from './not-written.ts'
 import type { SendingDependencies } from './sending.ts'
 
-const UNAVAILABLE = { kind: 'basis-unavailable' } as const
 const refuse = <const R>(reason: R) => ({ kind: 'refused', reason }) as const
 /** A closing notice is owed: a type that defaults to `off` still gives a weak one. */
 const owed = (level: Level): BoxedLevel => (level === 'off' ? 'weak' : level)
@@ -77,7 +77,7 @@ export function scopeActs(
         now: deps.clock.now(),
       }
       const answer = await deps.store.closeScope(ctx.tenant, command)
-      if (answer.kind === 'rolled-back') return UNAVAILABLE
+      if (answer.kind === 'rolled-back') return notWritten(answer)
       if (answer.kind === 'unknown') return { kind: 'unknown' }
       const result = answer.value
       if (result.kind === 'conflict') return refuse('conflict')
@@ -92,7 +92,7 @@ export function scopeActs(
       const blocked = await permitted(deps, ctx, parsed.ok.source)
       if (blocked !== null) return blocked
       const answer = await deps.store.prune(ctx.tenant, parsed.ok)
-      if (answer.kind === 'rolled-back') return UNAVAILABLE
+      if (answer.kind === 'rolled-back') return notWritten(answer)
       if (answer.kind === 'unknown') return { kind: 'unknown' }
       return { kind: 'done', recalled: answer.value === 0, value: null }
     },

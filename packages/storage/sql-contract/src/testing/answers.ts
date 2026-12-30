@@ -1,3 +1,4 @@
+import { commitRejectionNature } from '../rejection.ts'
 import type {
   CommitRejectReason,
   CommitRejectedV2,
@@ -49,6 +50,56 @@ export const unavailableRead = (
   reason: ReadUnavailableReason,
   diagnostic = `${reason}: said by the storage`,
 ) => ({ kind: 'unavailable', requestKey, reason, diagnostic }) as ReadResult
+
+type CommitAnswerCase = Readonly<{
+  name: string
+  answer: (request: CommitRequestV2) => CommitResultV2
+  /** `known`: it is certain that nothing was written. */
+  known: boolean
+  lasting: boolean
+  said: string
+}>
+
+const rolledBackCommit = (request: CommitRequestV2): CommitResultV2 => ({
+  kind: 'rolled_back',
+  identity: request.identity,
+  inputDigest: 'a'.repeat(64),
+  combinationVersion: request.combinationVersion,
+  manifestDigest: request.manifestDigest,
+  responses: [
+    {
+      participant: request.commands[0]?.participant ?? 'participant',
+      protocol: '1',
+      reply: { kind: 'failed', category: 'sql_error', diagnostic: 'injected' },
+    },
+  ],
+  recalled: false,
+})
+
+/** Every answer to a commit that did not write, with what the caller of an adapter has to be told apart by. */
+export const UNWRITTEN_COMMITS: readonly CommitAnswerCase[] = [
+  ...COMMIT_REJECT_REASONS.map(reason => ({
+    name: `refused for ${reason}`,
+    answer: (request: CommitRequestV2) => refusedCommit(request, reason),
+    known: true,
+    lasting: commitRejectionNature(reason) === 'definite',
+    said: `${reason}: said by the storage`,
+  })),
+  {
+    name: 'rolled back by a failed participant',
+    answer: rolledBackCommit,
+    known: true,
+    lasting: false,
+    said: 'rolled back: sql_error',
+  },
+  {
+    name: 'lost on its way back',
+    answer: request => unknownCommit(request),
+    known: false,
+    lasting: false,
+    said: 'reply lost',
+  },
+]
 
 /** What stands between the callers and the storage while a fault lasts; `next` asks the storage itself. */
 export type SqlStorageFault = Readonly<{

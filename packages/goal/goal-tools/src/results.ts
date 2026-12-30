@@ -20,6 +20,15 @@ export const SILENT: CallFailure = {
   effect: 'none',
 }
 
+const unwritten = ({
+  said,
+  lasting,
+}: Readonly<{ said?: string; lasting?: boolean }>): CallFailure => ({
+  kind: 'fault',
+  what: `the goal was not written: ${said}${lasting === true ? '; asking again does not help' : ''}`,
+  effect: 'none',
+})
+
 const UNSETTLED: Readonly<Record<GoalCommandName, CallFailure>> = {
   help: SILENT,
   show: SILENT,
@@ -41,7 +50,7 @@ export function answered<T>(
     case 'refused':
       return fail(refusalOf(command, outcome.reason))
     case 'basis-unavailable':
-      return fail(SILENT)
+      return fail(outcome.said === undefined ? SILENT : unwritten(outcome))
     case 'unknown':
       return fail(UNSETTLED[command])
   }

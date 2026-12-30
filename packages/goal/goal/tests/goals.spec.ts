@@ -250,6 +250,17 @@ describe('a result nobody knows', () => {
     expect(await goals.write(OWNER, direct())).toEqual({ kind: 'unknown' })
     expect(await goals.write(OWNER, direct())).toMatchObject({ kind: 'done', recalled: false })
   })
+  it('says why the store did not write, and that it would refuse the same again', async () => {
+    const { goals, direct, store } = world()
+    Object.assign(store, {
+      commit: async () => ({ kind: 'rolled-back', said: 'command_limit: 9 > 8', lasting: true }),
+    })
+    expect(await goals.write(OWNER, direct())).toEqual({
+      kind: 'basis-unavailable',
+      said: 'command_limit: 9 > 8',
+      lasting: true,
+    })
+  })
   it('a commit that rolled back and a store that cannot be read are no basis, not a refusal', async () => {
     const { goals, direct, store } = world()
     store.failNext('rolled-back')

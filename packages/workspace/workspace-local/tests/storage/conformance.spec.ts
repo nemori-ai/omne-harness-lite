@@ -107,17 +107,17 @@ describe('what the storage did not do', () => {
         if (commit === 'throws') throw new Error('commit is down')
         return commit === 'unknown'
           ? { kind: 'unknown' }
-          : { kind: 'rejected_before_accept', reason: 'capacity' }
+          : { kind: 'rejected_before_accept', reason: 'queue_full', diagnostic: null }
       },
     }) as unknown as SqlStorage
 
   it.each([
-    ['unknown', 'unknown'],
-    ['throws', 'unknown'],
-    ['rejected', 'rolled-back'],
-  ] as const)('a commit that answers %s is %s', async (commit, kind) => {
+    ['unknown', { kind: 'unknown' }],
+    ['throws', { kind: 'unknown' }],
+    ['rejected', { kind: 'rolled-back', said: 'queue_full', lasting: false }],
+  ] as const)('a commit that answers %s is %o', async (commit, answer) => {
     const opened = await world({ wrap: failing(commit) })
-    expect(await opened.store.register(REGISTER)).toEqual({ kind })
+    expect(await opened.store.register(REGISTER)).toEqual(answer)
     expect(await opened.store.state('alice', 'wsp_1')).toEqual({ kind: 'unavailable' })
   })
 })

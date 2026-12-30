@@ -76,6 +76,7 @@
 - `SessionDomainLookup` · `types.d.ts`
 - `SettledV2` · `types.d.ts`
 - `SettlementProofsV2` · `types.d.ts`
+- `SoleReply` · `answers.d.ts`
 - `SqlIdentity` · `types.d.ts`
 - `SqlMaterialCatalog` · `types.d.ts`
 - `SqlStorage` · `types.d.ts`
@@ -127,6 +128,7 @@
 - `requestIsRefused` · `rejection.d.ts`
 - `sessionDomainOf` · `owner-domains.d.ts`
 - `slotDomainOf` · `owner-domains.d.ts`
+- `soleReply` · `answers.d.ts`
 - `textChunks` · `text-chunks.d.ts`
 
 ## 入口 `./cordis` · `cordis.d.ts`
@@ -163,6 +165,7 @@
 - `SqlStorageFault` · `testing/answers.d.ts`
 - `TenantDomainLookupFixture` · `testing/tenant-domain-lookup.d.ts`
 - `TenantDomainLookupVerdicts` · `testing/tenant-domain-lookup.d.ts`
+- `UNWRITTEN_COMMITS` · `testing/answers.d.ts`
 - `createMemorySqlStorage` · `testing/memory.d.ts`
 - `createMemoryTenantDomainLookup` · `testing/tenant-domain-lookup.d.ts`
 - `faultySqlStorage` · `testing/answers.d.ts`
@@ -193,7 +196,7 @@
 
 ```ts
 import { type RejectionNature } from './rejection.ts';
-import type { CommitReceiptV2, CommitRejectReason, CommitResultV2, ReadResult } from './types.ts';
+import type { CommitReceiptV2, CommitRejectReason, CommitResultV2, JsonValue, ReadResult } from './types.ts';
 export type NotDone = Readonly<{
     kind: 'not-done';
     nature: RejectionNature;
@@ -208,6 +211,18 @@ export type CommitAnswer = Readonly<{
     said: string;
 }>;
 export declare function commitAnswer(result: CommitResultV2): CommitAnswer;
+export type SoleReply = Readonly<{
+    kind: 'replied';
+    response: JsonValue;
+}> | Readonly<{
+    kind: 'not-done';
+    lasting: boolean;
+    said: string;
+}> | Readonly<{
+    kind: 'unknown';
+    said: string;
+}>;
+export declare function soleReply(result: CommitResultV2): SoleReply;
 export type NotRead = Readonly<{
     kind: 'not-read';
     nature: RejectionNature;
@@ -353,7 +368,7 @@ export type * from './types.ts';
 export { noticeIsNewer } from './types.ts';
 export { combinationManifest, manifestDigest } from './manifest.ts';
 export { inputDigestV2, inputDigestV2Written } from './digest.ts';
-export { commitAnswer, readAnswer, type CommitAnswer, type NotDone, type NotRead, } from './answers.ts';
+export { commitAnswer, readAnswer, soleReply, type CommitAnswer, type NotDone, type NotRead, type SoleReply, } from './answers.ts';
 export { commitRejectionNature, readUnavailableNature, registerRejectionNature, requestIsRefused, type RejectionNature, } from './rejection.ts';
 export { isOwnerDomain, sessionDomainOf, slotDomainOf } from './owner-domains.ts';
 export { commandTextBytes, textChunks } from './text-chunks.ts';
@@ -419,6 +434,14 @@ export declare const COMMIT_REJECT_REASONS: readonly CommitRejectReason[];
 export declare const refusedCommit: ({ identity }: Pick<CommitRequestV2, 'identity'>, reason: CommitRejectReason, diagnostic?: string) => CommitRejectedV2;
 export declare const unknownCommit: ({ identity }: Pick<CommitRequestV2, 'identity'>, diagnostic?: string) => CommitResultV2;
 export declare const unavailableRead: ({ requestKey }: Pick<ReadRequest, 'requestKey'>, reason: ReadUnavailableReason, diagnostic?: string) => ReadResult;
+type CommitAnswerCase = Readonly<{
+    name: string;
+    answer: (request: CommitRequestV2) => CommitResultV2;
+    known: boolean;
+    lasting: boolean;
+    said: string;
+}>;
+export declare const UNWRITTEN_COMMITS: readonly CommitAnswerCase[];
 export type SqlStorageFault = Readonly<{
     commit?: (request: CommitRequestV2, next: () => Promise<CommitResultV2>) => CommitResultV2 | Promise<CommitResultV2>;
     read?: (request: ReadRequest, next: () => Promise<ReadResult>) => ReadResult | Promise<ReadResult>;
@@ -428,6 +451,7 @@ export declare function faultySqlStorage(storage: SqlStorage, first?: SqlStorage
     fails: (next: SqlStorageFault) => undefined;
     recovers: () => undefined;
 };
+export {};
 ```
 
 ## 声明文件 `testing/builders.d.ts`
@@ -509,7 +533,7 @@ export { runSqlStorageConformance } from './conformance.ts';
 export type { SqlConformanceFailure, SqlConformanceSubject } from './conformance.ts';
 export { createMemoryTenantDomainLookup, runTenantDomainLookupConformance, } from './tenant-domain-lookup.ts';
 export type { MemoryTenantDomainLookup, TenantDomainLookupFixture, TenantDomainLookupVerdicts, } from './tenant-domain-lookup.ts';
-export { COMMIT_REJECT_REASONS, faultySqlStorage, refusedCommit, unavailableRead, unknownCommit, } from './answers.ts';
+export { COMMIT_REJECT_REASONS, UNWRITTEN_COMMITS, faultySqlStorage, refusedCommit, unavailableRead, unknownCommit, } from './answers.ts';
 export type { SqlStorageFault } from './answers.ts';
 ```
 

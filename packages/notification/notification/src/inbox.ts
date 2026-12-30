@@ -22,6 +22,7 @@ import {
 import { standingFor } from './standing-for.ts'
 import type { NotificationSources } from './registries.ts'
 import type { NotificationStore, StoreAnswer } from './store.ts'
+import { notWritten, UNAVAILABLE } from './not-written.ts'
 import type { SnoozeResult } from './transactions/mark.ts'
 
 export type InboxDependencies = Readonly<{
@@ -35,7 +36,6 @@ export type InboxDependencies = Readonly<{
   changed?: (tenant: TenantId) => void
 }>
 
-const UNAVAILABLE = { kind: 'basis-unavailable' } as const
 const refuse = <R extends InboxRefusal>(reason: R) => ({ kind: 'refused', reason }) as const
 type Blocked = typeof UNAVAILABLE | ReturnType<typeof refuse<'not-found'>>
 
@@ -76,7 +76,7 @@ export function createInbox(deps: InboxDependencies): NotificationInbox {
   }
 
   function disposed(answer: StoreAnswer<SnoozeResult>, applied: () => void) {
-    if (answer.kind === 'rolled-back') return UNAVAILABLE
+    if (answer.kind === 'rolled-back') return notWritten(answer)
     if (answer.kind === 'unknown') return { kind: 'unknown' } as const
     const result = answer.value
     if (result.kind === 'not-found') return refuse('not-found')

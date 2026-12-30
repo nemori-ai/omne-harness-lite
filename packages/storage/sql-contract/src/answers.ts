@@ -1,5 +1,11 @@
 import { commitRejectionNature, readUnavailableNature, type RejectionNature } from './rejection.ts'
-import type { CommitReceiptV2, CommitRejectReason, CommitResultV2, ReadResult } from './types.ts'
+import type {
+  CommitReceiptV2,
+  CommitRejectReason,
+  CommitResultV2,
+  JsonValue,
+  ReadResult,
+} from './types.ts'
 
 /** Nothing was written. `temporary`: the same identity may be sent again; `definite`: it would be refused again. */
 export type NotDone = Readonly<{
@@ -32,6 +38,30 @@ export function commitAnswer(result: CommitResultV2): CommitAnswer {
         reason: result.reason,
         said: result.diagnostic ?? result.reason,
       }
+  }
+}
+
+/** The reply of a commit whose one participant did its work, or why there is none; `lasting`: it would be refused again. */
+export type SoleReply =
+  | Readonly<{ kind: 'replied'; response: JsonValue }>
+  | Readonly<{ kind: 'not-done'; lasting: boolean; said: string }>
+  | Readonly<{ kind: 'unknown'; said: string }>
+
+export function soleReply(result: CommitResultV2): SoleReply {
+  const answer = commitAnswer(result)
+  switch (answer.kind) {
+    case 'unknown':
+      return answer
+    case 'not-done':
+      return { kind: 'not-done', lasting: answer.nature === 'definite', said: answer.said }
+    case 'settled': {
+      const { receipt } = answer
+      if (receipt.kind === 'committed')
+        return { kind: 'replied', response: receipt.responses[0].reply.response }
+      const stop = receipt.responses.at(-1)?.reply
+      const why = stop?.kind === 'failed' ? stop.category : (stop?.kind ?? 'no reply')
+      return { kind: 'not-done', lasting: false, said: `rolled back: ${why}` }
+    }
   }
 }
 

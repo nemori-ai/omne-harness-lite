@@ -28,10 +28,12 @@ import type { AdoptCommand, AdoptResult } from './transactions/select.ts'
 import type { SubscriptionCommand, SubscriptionResult } from './transactions/subscribe.ts'
 import type { AdoptedSelection, OperationEntry, RequestRecord } from './txn.ts'
 
-/** What a commit answered. `unknown`: it is not known whether the facts were written. */
+export type NotWritten = Readonly<{ kind: 'rolled-back'; said?: string; lasting?: boolean }>
+
+/** What a commit answered. `unknown`: it is not known whether the facts were written. `lasting`: the store would refuse the same write again. */
 export type StoreAnswer<T> =
   | Readonly<{ kind: 'committed'; value: T }>
-  | Readonly<{ kind: 'rolled-back' }>
+  | NotWritten
   | Readonly<{ kind: 'unknown' }>
 
 /** A read either returns the facts or says it could not read. It never answers empty instead. */

@@ -13,6 +13,7 @@ export type {
 } from './tenant-domain-lookup.ts'
 export {
   COMMIT_REJECT_REASONS,
+  UNWRITTEN_COMMITS,
   faultySqlStorage,
   refusedCommit,
   unavailableRead,

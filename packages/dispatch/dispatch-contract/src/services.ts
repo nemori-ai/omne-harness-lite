@@ -22,7 +22,7 @@ import {
 export type Outcome<T, R> =
   | Readonly<{ kind: 'done'; value: T; recalled: boolean }>
   | Readonly<{ kind: 'refused'; reason: R; detail?: string }>
-  | Readonly<{ kind: 'basis-unavailable' }>
+  | Readonly<{ kind: 'basis-unavailable'; said?: string; lasting?: boolean }>
   | Readonly<{ kind: 'unknown' }>
 
 export type ParseRefusal = 'invalid-request'

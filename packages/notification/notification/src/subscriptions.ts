@@ -33,6 +33,7 @@ import { admitScope, SCOPE_ADMIT_TIMEOUT_MS } from './scope-admission.ts'
 import type { NotificationSources, NotificationStrategies } from './registries.ts'
 import type { NotificationStore, StoreAnswer } from './store.ts'
 import type { SubscribeResult } from './transactions/subscribe.ts'
+import { notWritten, UNAVAILABLE } from './not-written.ts'
 import type { RecipientDefaults } from './transactions/destinations.ts'
 
 export type SubscriptionsDependencies = Readonly<{
@@ -50,13 +51,13 @@ export type SubscriptionsDependencies = Readonly<{
   admitTimeoutMs?: number
 }>
 
-const UNAVAILABLE = { kind: 'basis-unavailable' } as const
 const refuse = <const R>(reason: R) => ({ kind: 'refused', reason }) as const
 type Blocked = typeof UNAVAILABLE | ReturnType<typeof refuse<'not-permitted'>>
 
 function afterWrite(answer: StoreAnswer<SubscribeResult>): Blocked | { kind: 'unknown' } | null {
   if (answer.kind === 'unknown') return { kind: 'unknown' }
-  return answer.kind === 'rolled-back' || answer.value.kind === 'stale' ? UNAVAILABLE : null
+  if (answer.kind === 'rolled-back') return notWritten(answer)
+  return answer.value.kind === 'stale' ? UNAVAILABLE : null
 }
 
 function finishedWrite<T>(
@@ -219,7 +220,7 @@ export function createSubscriptions(deps: SubscriptionsDependencies): Notificati
       if (sameBeat(current.value, beat)) return { kind: 'done', recalled: true, value: beat }
       const answer = await deps.store.setBeat(ctx.tenant, { recipient: recipient.ok, beat })
       if (answer.kind === 'unknown') return { kind: 'unknown' }
-      if (answer.kind === 'rolled-back') return UNAVAILABLE
+      if (answer.kind === 'rolled-back') return notWritten(answer)
       deps.changed?.(ctx.tenant)
       return { kind: 'done', recalled: false, value: beat }
     },
@@ -358,7 +359,7 @@ function strategyMethods(
         const command = { recipient, chosen, at: deps.clock.now() }
         const answer = await deps.store.setStrategy(ctx.tenant, command)
         if (answer.kind === 'unknown') return { kind: 'unknown' }
-        if (answer.kind === 'rolled-back') return UNAVAILABLE
+        if (answer.kind === 'rolled-back') return notWritten(answer)
         deps.changed?.(ctx.tenant)
         return {
           kind: 'done',
@@ -378,7 +379,7 @@ function strategyMethods(
       if (current.focus === on) return { kind: 'done', recalled: true, value: readingOf(current) }
       const answer = await deps.store.setFocus(ctx.tenant, { recipient, on })
       if (answer.kind === 'unknown') return { kind: 'unknown' }
-      if (answer.kind === 'rolled-back') return UNAVAILABLE
+      if (answer.kind === 'rolled-back') return notWritten(answer)
       deps.changed?.(ctx.tenant)
       return { kind: 'done', recalled: false, value: readingOf({ ...current, focus: on }) }
     },
@@ -398,7 +399,7 @@ function strategyMethods(
           return { kind: 'done', recalled: true, value: readingOf(current) }
         const answer = await deps.store.setCeiling(ctx.tenant, { recipient, ceiling })
         if (answer.kind === 'unknown') return { kind: 'unknown' }
-        if (answer.kind === 'rolled-back') return UNAVAILABLE
+        if (answer.kind === 'rolled-back') return notWritten(answer)
         deps.changed?.(ctx.tenant)
         return { kind: 'done', recalled: false, value: readingOf({ ...current, ceiling }) }
       })

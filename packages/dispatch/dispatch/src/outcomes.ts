@@ -7,7 +7,15 @@ import {
   type TenantId,
   type TransitionRefusal,
 } from '@omne-harness/dispatch-contract'
-import { DENIED, INVALID, UNAVAILABLE, UNKNOWN, done, type Environment } from './answers.ts'
+import {
+  DENIED,
+  INVALID,
+  UNAVAILABLE,
+  UNKNOWN,
+  done,
+  notWritten,
+  type Environment,
+} from './answers.ts'
 import type { StoreAnswer } from './store.ts'
 import type { EventResult } from './transactions.ts'
 
@@ -19,7 +27,7 @@ async function applied<R extends string>(
   absent: R,
 ): Promise<Outcome<Dispatch, R | TransitionRefusal>> {
   if (answer.kind === 'unknown') return UNKNOWN
-  if (answer.kind === 'rolled-back') return UNAVAILABLE
+  if (answer.kind === 'rolled-back') return notWritten(answer)
   const result = answer.value
   if (result.kind === 'absent') return { kind: 'refused', reason: absent }
   if (result.kind === 'refused')

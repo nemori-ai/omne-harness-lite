@@ -77,6 +77,20 @@ describe('the changes of a canvas', () => {
     expect(w.heard).toHaveLength(heard)
   })
 
+  it('say why the store did not write, and that it would refuse the same again', async () => {
+    const store = createMemoryStore()
+    const refused = async () => ({
+      kind: 'rolled-back',
+      said: 'command_limit: 9 > 8',
+      lasting: true,
+    })
+    Object.assign(store, { place: refused, take: refused })
+    const w = watched(store)
+    const unavailable = { kind: 'basis-unavailable', said: 'command_limit: 9 > 8', lasting: true }
+    expect(await w.place('a')).toEqual(unavailable)
+    expect(await w.canvas.take(w.ctx, { canvas: 'main', items: ['ci_1'] })).toEqual(unavailable)
+  })
+
   it.each(['unknown-lost', 'unknown-applied'] as const)(
     'tell a commit whose result is not known (%s): the canvas may have changed',
     async fault => {

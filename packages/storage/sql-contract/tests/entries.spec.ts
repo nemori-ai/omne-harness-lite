@@ -54,6 +54,7 @@ describe('runtime exports of the entries', () => {
       'requestIsRefused',
       'sessionDomainOf',
       'slotDomainOf',
+      'soleReply',
       'textChunks',
     ])
   })
@@ -96,6 +97,7 @@ describe('runtime exports of the entries', () => {
     const testing = await import('@omne-harness/sql-contract/testing')
     expect(Object.keys(testing).sort()).toEqual([
       'COMMIT_REJECT_REASONS',
+      'UNWRITTEN_COMMITS',
       'createMemorySqlStorage',
       'createMemoryTenantDomainLookup',
       'faultySqlStorage',

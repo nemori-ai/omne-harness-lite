@@ -304,6 +304,18 @@ describe('what the store answers', () => {
     expect(w.wakes).toEqual([])
   })
 
+  it('says why the store did not write, and that it would refuse the same again', async () => {
+    const w = world()
+    Object.assign(w.store, {
+      accept: async () => ({ kind: 'rolled-back', said: 'command_limit: 9 > 8', lasting: true }),
+    })
+    expect(await w.sending.send(w.ctx, request('e1'))).toEqual({
+      kind: 'basis-unavailable',
+      said: 'command_limit: 9 > 8',
+      lasting: true,
+    })
+  })
+
   it('answers basis-unavailable when the earlier send cannot be read', async () => {
     const w = world()
     w.store.fail('read-unavailable')

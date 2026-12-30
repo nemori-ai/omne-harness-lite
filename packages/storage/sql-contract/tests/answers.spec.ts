@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { commitAnswer, readAnswer } from '../src/index.ts'
+import { commitAnswer, readAnswer, soleReply } from '../src/index.ts'
 import type { CommitResultV2, SqlIdentity } from '../src/index.ts'
-import { unavailableRead } from '../src/testing/index.ts'
+import { UNWRITTEN_COMMITS, unavailableRead } from '../src/testing/index.ts'
 
 const identity: SqlIdentity = {
   scope: { kind: 'system' },
@@ -98,4 +98,20 @@ describe('readAnswer', () => {
       expect(readAnswer(result)).toEqual({ kind: 'not-read', nature, said })
     },
   )
+})
+
+describe('soleReply', () => {
+  it('hands on the reply of the one participant of a commit that stood', () => {
+    expect(soleReply({ ...committed, recalled: false })).toEqual({
+      kind: 'replied',
+      response: 'done',
+    })
+  })
+
+  it.each(UNWRITTEN_COMMITS)('a commit $name', ({ answer, known, lasting, said }) => {
+    const request = { identity, combinationVersion: '1', manifestDigest: 'm', commands: [] }
+    expect(soleReply(answer(request as never))).toEqual(
+      known ? { kind: 'not-done', lasting, said } : { kind: 'unknown', said },
+    )
+  })
 })
