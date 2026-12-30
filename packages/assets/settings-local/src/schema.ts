@@ -63,6 +63,7 @@ export const failureSchema = z.strictObject({
     'operation_conflict',
     'closing',
   ]),
+  diagnostic: z.string().optional(),
 })
 export const operationSchema = z.strictObject({
   kind: z.literal('committed'),

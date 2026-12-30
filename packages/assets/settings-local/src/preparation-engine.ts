@@ -21,6 +21,7 @@ import {
   type IntentObservation,
 } from './preparation-observation.ts'
 import { accessGrantSchema, failureSchema } from './schema.ts'
+import { attempted, StoreNotTaken } from './storage-answers.ts'
 import { equal } from './encoding.ts'
 import type { SettingsPreparationOptions } from './preparation-types.ts'
 const unknown = (identity: IntentIdentity) => ({
@@ -100,7 +101,8 @@ export class PreparationEngine<Context> {
     // reaches neither the intent nor a receipt.
     if (intent.kind === 'change' && plan.secretItems.includes(intent.command.itemId))
       return { kind: 'rejected', reason: 'unsupported' }
-    await this.allocate(identity, intent, previous, plan)
+    const allocated = await attempted(() => this.allocate(identity, intent, previous, plan))
+    if ('failure' in allocated) return allocated.failure
     const root = await this.sql.root(identity)
     if (root.kind !== 'found') return unknown(identity)
     const original = known(root)
@@ -144,19 +146,23 @@ export class PreparationEngine<Context> {
     const attempt = root.attempt
     if (attempt === null) return unknown(root.identity)
     const binding = attemptBinding(root, attempt.attemptId)
-    const failure = await this.custody.reserve(context, binding, plan)
+    const reserved = await attempted(() => this.custody.reserve(context, binding, plan))
+    if ('failure' in reserved) return reserved.failure
+    const failure = reserved.done
     if (failure) {
-      if (failure.reason === 'unavailable')
-        throw new Error('Settings source reservation unavailable')
+      if (failure.reason === 'unavailable') return failure
       await this.seal(root, attempt.attemptId)
       return failure
     }
-    const response = await this.sql.write(
-      { kind: 'ready', binding },
-      this.options.currentCommands(context, { phase: 'ready', binding }),
+    const response = await attempted(() =>
+      this.sql.write(
+        { kind: 'ready', binding },
+        this.options.currentCommands(context, { phase: 'ready', binding }),
+      ),
     )
+    if ('failure' in response) return response.failure
     const rejected = failureSchema.safeParse(
-      z.object({ result: z.unknown() }).parse(response).result,
+      z.object({ result: z.unknown() }).parse(response.done).result,
     )
     if (rejected.success) {
       if (rejected.data.reason === 'basis_changed') await this.seal(root, attempt.attemptId)
@@ -222,6 +228,7 @@ export class PreparationEngine<Context> {
         this.options.currentCommands(context, { phase: 'commit', binding }),
       )
     } catch (error) {
+      if (error instanceof StoreNotTaken) return error.failure
       if (!(error instanceof PreparationRolledBack)) throw error
       await this.seal(root, attemptId)
       const sealed = await this.sql.root(root.identity)
@@ -247,15 +254,18 @@ export class PreparationEngine<Context> {
     const original = known(root)
     if (original) return original
     const id = root.attempt?.attemptId ?? null
-    await this.sql.write({
-      kind: 'cancel',
-      binding: {
-        identity,
-        attemptId: id,
-        commandKind: root.intent.kind,
-        commandDigest: intentCommandDigest(root.intent),
-      },
-    })
+    const cancelled = await attempted(() =>
+      this.sql.write({
+        kind: 'cancel',
+        binding: {
+          identity,
+          attemptId: id,
+          commandKind: root.intent.kind,
+          commandDigest: intentCommandDigest(root.intent),
+        },
+      }),
+    )
+    if ('failure' in cancelled) return cancelled.failure
     if (id !== null) await this.custody.settle(attemptBinding(root, id))
     const found = await this.sql.root(identity)
     return found.kind === 'found' ? (known(found) ?? unknown(identity)) : unknown(identity)
