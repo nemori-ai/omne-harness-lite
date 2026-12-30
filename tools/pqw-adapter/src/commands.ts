@@ -11,6 +11,7 @@ import {
   mutationLines,
   planLines,
   rangeLines,
+  unusableTests,
   upstreamBuildArgs,
   type MemberMutation,
   type MutationContext,
@@ -132,6 +133,10 @@ async function listRange(deps: Deps, options: Options, base: string): Promise<Mu
     repo.members(),
     scopes,
   )
+  const members = grouping.members.filter(member => member.testable)
+  const unusable = unusableTests(options.tests, members, repo.hasFile)
+  if (unusable.length > 0)
+    throw new UsageError(`--tests 用不了，路径从仓库根写：${unusable.join('、')}`)
   const outDir = outDirOf(deps, options, head, repo.dirty(), 'mutation')
   const context: MutationContext = {
     root: repo.root,
@@ -145,7 +150,6 @@ async function listRange(deps: Deps, options: Options, base: string): Promise<Mu
   const untestable = grouping.members.filter(member => !member.testable)
   if (untestable.length > 0)
     deps.print(`没有 test 脚本、不变异：${untestable.map(member => member.path).join('、')}`)
-  const members = grouping.members.filter(member => member.testable)
   const plans: MemberMutation[] = []
   for (const member of members) plans.push(await mutateMember(member, context, { planOnly: true }))
   const lineCount = (path: string) => (repo.read(path) ?? '').split('\n').length

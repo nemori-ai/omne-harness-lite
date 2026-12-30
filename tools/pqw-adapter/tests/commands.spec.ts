@@ -618,3 +618,24 @@ it('mutation with --tests says how many test files were named and what that does
   await closeoutMutation(['--base', 'B', '--plan-only', '--out', scratch()], whole)
   expect(whole.printed.some(line => line.startsWith('点名用例'))).toBe(false)
 })
+
+it('mutation refuses a named test it cannot use, says paths start at the repository root, and starts nothing', async () => {
+  const files = ['tools/t/tests/a.spec.ts', 'tools/c/tests/c.spec.ts', 'tests/other.spec.ts']
+  for (const [named, reason] of [
+    ['tests/a.spec.ts', '不是仓库里的一份文件'],
+    ['tools/t/tests/gone.spec.ts', '不是仓库里的一份文件'],
+    ['tools/c/tests/c.spec.ts', '不归任何会变异的改动成员'],
+    ['tests/other.spec.ts', '不归任何会变异的改动成员'],
+  ] as const) {
+    const { calls, exec } = planned(['tools/t/src/a.ts:1-10'])
+    const d = deps({
+      repo: fakeRepo({ ...repo, hasFile: path => files.includes(path) }),
+      exec,
+    })
+    const args = ['--base', 'B', '--tests', 'tools/t/tests/a.spec.ts', named, '--out', scratch()]
+    expect(await runCommand(closeoutMutation, args, d)).toBe(2)
+    expect(calls).toEqual([])
+    expect(d.printed.join('\n')).toContain(`${named}（${reason}）`)
+    expect(d.printed.join('\n')).toContain('路径从仓库根写')
+  }
+})

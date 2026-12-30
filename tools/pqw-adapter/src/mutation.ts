@@ -141,7 +141,7 @@ export async function mutateMember(
       member: member.path,
       base: context.base,
       scopes: member.scopes,
-      files: context.files.filter(file => file.startsWith(`${member.path}/`)),
+      files: context.files.filter(isUnder(member.path)),
       json,
       stryker: context.stryker,
       ...run,
@@ -164,13 +164,26 @@ export async function mutateMember(
 
 export const TESTS_ENV = 'OMNE_MUTATION_TESTS'
 
+const isUnder = (member: string) => (path: string) => path.startsWith(`${member}/`)
+
+/** Why a named test file cannot be used, or nothing when every one of them can. */
+export function unusableTests(
+  tests: readonly string[],
+  members: readonly ChangedMember[],
+  hasFile: (path: string) => boolean,
+): string[] {
+  return tests.flatMap(test => {
+    if (!hasFile(test)) return [`${test}（不是仓库里的一份文件）`]
+    if (members.some(member => isUnder(member.path)(test))) return []
+    return [`${test}（不归任何会变异的改动成员）`]
+  })
+}
+
 function namedTestsEnv(
   member: string,
   tests: readonly string[],
 ): { readonly env?: Readonly<Record<string, string>> } {
-  const own = tests
-    .filter(test => test.startsWith(`${member}/`))
-    .map(test => test.slice(member.length + 1))
+  const own = tests.filter(isUnder(member)).map(test => test.slice(member.length + 1))
   return own.length === 0 ? {} : { env: { [TESTS_ENV]: own.join(',') } }
 }
 
