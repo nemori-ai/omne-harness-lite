@@ -1,9 +1,10 @@
 // @module-tag slow
+import { isDeepStrictEqual } from 'node:util'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AgentLoopJournal, LoopData } from '@omne-harness/agent-contract'
 import type { ModelFailure, ModelLiveCalls, ModelOperationId } from '@omne-harness/model-contract'
 import { LIVE_NAMED, liveDouble } from './live-double.ts'
-import { cancelRun, loopJournal, openLoop } from './loop-world.ts'
+import { appendedTo, cancelRun, loopJournal, openLoop } from './loop-world.ts'
 import { ok } from './world.ts'
 import type { W2World } from './w2-world.ts'
 
@@ -207,8 +208,15 @@ describe('the nodes of a live call, on a held call (C216)', () => {
   it('refuses to say into a call not open yet, and cannot end it yet', async () => {
     const double = liveDouble({ opens: false })
     const w = await ran(chain(OPEN, SAY, BYE), double, 'connecting')
-    await w.until(() => double.calls().length === 1, 30_000)
-    await new Promise(resolve => setTimeout(resolve, 300))
+    const landed = appendedTo(w)
+    await w.until(() =>
+      landed.some(
+        entry =>
+          entry.kind === 'fed' &&
+          entry.answer.kind === 'inline' &&
+          isDeepStrictEqual(entry.answer.value, { unavailable: 'not-open' }),
+      ),
+    )
     expect(w.endedRuns()).toHaveLength(0)
     double.close(0)
     await w.until(() => w.endedRuns().length === 1, 30_000)

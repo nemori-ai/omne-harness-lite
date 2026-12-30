@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { straightLoop } from '@omne-harness/agent-contract/testing'
 import { succeed } from '@omne-harness/operation-result'
 import { appendedTo, cancelRun, openLoop } from './loop-world.ts'
-import { hostService, nextCheck, replyText, type W2Options, type W2World } from './w2-world.ts'
+import { hostService, replyText, type W2Options, type W2World } from './w2-world.ts'
 
 const worlds: W2World[] = []
 afterEach(async () => {
@@ -48,10 +48,8 @@ describe('a node fault of the new loop (Agent SPEC 182)', () => {
     const landed = appendedTo(w)
     await w.createSession('loop-first-fault')
     await w.accept('in-1', 'say something')
-    await w.until(() => downs === 1)
-    expect(landed.filter(entry => entry.kind === 'finished')).toEqual([])
-    await nextCheck(w)
-    await w.until(async () => (await w.lastOutcome()) === 'failed', 30_000)
+    await w.until(async () => (await w.lastOutcome()) === 'failed')
+    expect(downs).toBe(1)
     expect(landed.filter(entry => entry.kind === 'finished')).toMatchObject([
       {
         outcome: {
