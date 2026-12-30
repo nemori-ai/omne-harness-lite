@@ -104,7 +104,6 @@ function SheetHeader({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-/** What is long: it takes the height that is left and scrolls in it, while the title, the foot and the close control stay. */
 function SheetBody({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div

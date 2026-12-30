@@ -5,7 +5,6 @@ import { Input } from './input.tsx'
 
 const DIRECTORY = { webkitdirectory: '' }
 
-/** Picks files, or the files of a directory, with the control it is given; the file box of the browser is not seen. */
 export function FilePicker({
   children,
   label,
@@ -14,7 +13,6 @@ export function FilePicker({
   directory = false,
   onPick,
 }: {
-  /** The one control that opens the choice. */
   readonly children: React.ReactElement
   readonly label?: string
   readonly accept?: string
@@ -36,7 +34,6 @@ export function FilePicker({
         {...(directory ? DIRECTORY : {})}
         onChange={({ currentTarget }) => {
           const files = [...(currentTarget.files ?? [])]
-          // A box that still holds a file does not tell when the same one is picked again.
           currentTarget.value = ''
           if (files.length > 0) onPick(files)
         }}
