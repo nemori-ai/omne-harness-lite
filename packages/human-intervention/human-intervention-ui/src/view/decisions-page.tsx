@@ -145,41 +145,56 @@ function Body(props: BodyProps): JSX.Element {
       {read.kind === 'read' && read.partial ? <PartialNotice /> : null}
       {groups.length > 0 ? (
         <div className="hitl-places" ref={host}>
-          {groups.map(({ place, things: [told] }) => {
-            const known = place !== null && openPlace !== undefined && named.has(place)
-            const count = told?.count ?? 0
-            return (
-              <PlaceBlock
-                key={JSON.stringify(place)}
-                {...humanInterventionPageGroup.props}
-                data-place={groupAt(place)}
-                name={placeName(place, named)}
-                line={
-                  told === undefined || count < 2
-                    ? (told?.line ?? null)
-                    : `${told.line}　另有 ${count - 1} 件`
-                }
-                fresh={0}
-                waiting={count}
-                open={isOpen(place)}
-                onOpenChange={open => setOpen(place, open)}
-                go={known ? { name: '去这段对话', go: () => openPlace(place) } : undefined}
-              >
-                <Inside driver={driver} state={state} group={groupAt(place)} receipts={receipts} />
-              </PlaceBlock>
-            )
-          })}
+          {groups.map(({ place, things }) => (
+            <PlaceBlock
+              key={JSON.stringify(place)}
+              {...humanInterventionPageGroup.props}
+              data-place={groupAt(place)}
+              name={placeName(place, named)}
+              line={lineOf(things[0])}
+              fresh={0}
+              waiting={things[0]?.count ?? 0}
+              open={isOpen(place)}
+              onOpenChange={open => setOpen(place, open)}
+              go={wayTo(place, named, openPlace)}
+            >
+              <Inside driver={driver} state={state} group={groupAt(place)} receipts={receipts} />
+            </PlaceBlock>
+          ))}
         </div>
-      ) : read.kind === 'read' ? (
-        <EmptyState
-          icon={AwaitingIcon}
-          title="待答的问题会在这里等你。"
-          hint="到了，导航里会写一个数，不用守着这一页。"
-        />
-      ) : read.kind === 'failed' ? null : (
-        <LoadingState label="正在读取……" />
+      ) : (
+        <Nothing read={read.kind} />
       )}
     </>
+  )
+}
+
+function lineOf(told: PlaceCardsTold | undefined): string | null {
+  if (told === undefined) return null
+  return told.count < 2 ? told.line : `${told.line}　另有 ${told.count - 1} 件`
+}
+
+/** The button to a conversation, where the page knows how to go there and the conversation is one it can name. */
+function wayTo(
+  place: string | null,
+  named: ReadonlyMap<string, string | null>,
+  openPlace: DecisionsProps['openPlace'],
+) {
+  if (place === null || openPlace === undefined || !named.has(place)) return undefined
+  return { name: '去这段对话', go: () => openPlace(place) }
+}
+
+/** What the page says while no conversation has anything on it. A list that could not be read was told above. */
+function Nothing({ read }: { readonly read: State['read']['kind'] }): JSX.Element | null {
+  if (read === 'failed') return null
+  return read === 'read' ? (
+    <EmptyState
+      icon={AwaitingIcon}
+      title="待答的问题会在这里等你。"
+      hint="到了，导航里会写一个数，不用守着这一页。"
+    />
+  ) : (
+    <LoadingState label="正在读取……" />
   )
 }
 
