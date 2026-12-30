@@ -3,7 +3,12 @@ import { Context } from '@deepseek-ai/cordis'
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { humanInterventionProtocol } from '@omne-harness/human-intervention-protocol'
-import { defineChoicePoint, definePoint, partsOn, type ServiceKey } from '@omne-harness/shell-contract'
+import {
+  defineChoicePoint,
+  definePoint,
+  partsOn,
+  type ServiceKey,
+} from '@omne-harness/shell-contract'
 import { serveProtocol } from '@omne-harness/shell-contract/testing'
 import { createHumanInterventionUiModule } from '../src/cordis.ts'
 import type { PlaceWaitings } from '../src/model/place-waitings.ts'

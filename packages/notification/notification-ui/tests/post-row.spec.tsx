@@ -91,15 +91,15 @@ describe('a report an agent posted, as the inbox draws it', () => {
     expect(opened).toEqual(['ses_1'])
   })
 
-  it.each([['ses_1'], [undefined]])(
-    'written in the conversation of its own block (place %s): names no session and asks for no title',
-    async place => {
-      const { asked } = drawn(report({ place }), named('盯 issue 的会话'))
+  it.each([[{ place: 'ses_1' }], [{ place: null }]])(
+    'written in the conversation of its own block (%o): names no session and asks for no title',
+    async at => {
+      const { asked } = drawn(report(at), named('盯 issue 的会话'))
       await settle()
       expect(line()).toBe('新的一份会顶替这一份')
       expect(asked).toEqual([])
       cleanup()
-      drawn(report({ place, replaceKey: null }), named('盯 issue 的会话'))
+      drawn(report({ ...at, replaceKey: null }), named('盯 issue 的会话'))
       expect(line()).toBeUndefined()
     },
   )

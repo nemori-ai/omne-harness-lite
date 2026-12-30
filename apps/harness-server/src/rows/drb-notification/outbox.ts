@@ -200,7 +200,6 @@ export type OutboxReads = Readonly<{
   sending(): NotificationSending | undefined
 }>
 
-/** What an agent did or left goes with the conversation it did that in; what no session did belongs to none. */
 async function placeOf(
   reads: OutboxReads,
   tenant: DrbTenantId,

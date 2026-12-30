@@ -142,7 +142,6 @@ export type GoalHost = Readonly<{
   holdCall(ctx: Context, call: CallAccess<unknown>, scope: ToolExecutionScope): ToolExecutionScope
 
   extend(ctx: Context, name: string, check: GoalCheck<unknown>): void
-  /** The conversation a person opened that this session works for. */
   conversationOf(ctx: Context, tenant: string, session: string): Promise<string>
   tell(
     sending: NotificationSending | undefined,

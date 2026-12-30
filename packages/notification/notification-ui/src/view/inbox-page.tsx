@@ -41,7 +41,6 @@ const NOWHERE: Locate = () => undefined
 export type InboxPageProps = Readonly<{
   hub: InboxHub
   tenant: string
-  /** What other domains put into the blocks. */
   offer?: WaitingOffer
   /** The key of the notification the page was brought up on, such as from a toast. */
   focus?: string
@@ -53,7 +52,6 @@ export type InboxPageProps = Readonly<{
   titles?: Reader<SessionTitles> | undefined
   /** Where the locator of a thing still open leads; without it the locator is written as text. */
   locate?: Locate
-  /** Goes to the conversation of a block. */
   openPlace?: ((place: string) => void) | undefined
 }>
 
@@ -278,7 +276,6 @@ function Body(props: BodyProps): JSX.Element {
   )
 }
 
-/** One of the lists cannot be read: it is said, never drawn as none, and the others stay. */
 function Unread({ why, again }: Readonly<{ why: string; again: () => void }>): JSX.Element {
   return (
     <InlineNotice

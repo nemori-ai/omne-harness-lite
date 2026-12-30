@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { keptPlaces, openPlaces, placesOf, rememberedPlaces, type Placing } from '../src/patterns/places.ts'
+import {
+  keptPlaces,
+  openPlaces,
+  placesOf,
+  rememberedPlaces,
+  type Placing,
+} from '../src/patterns/places.ts'
 
 type Thing = Placing & Readonly<{ id: number }>
 

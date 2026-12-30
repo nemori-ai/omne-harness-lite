@@ -80,11 +80,7 @@ describe('一处一处说哪里有卡在等', () => {
     expect(waiting(TENANT)).toEqual({ kind: 'reading' })
     const nowhere = { ...rowedItem('card-3'), origin: { kind: 'agent-extension' } } as const
     const second = inSession(rowedItem('card-8'), OTHER_SESSION)
-    await answer(
-      fake,
-      'list-cards',
-      page([MINE, asked(OTHERS, AT), asked(second, LATER), nowhere]),
-    )
+    await answer(fake, 'list-cards', page([MINE, asked(OTHERS, AT), asked(second, LATER), nowhere]))
     const line = '用哪个分支发布？'
     expect(waiting(TENANT)).toEqual({
       kind: 'read',

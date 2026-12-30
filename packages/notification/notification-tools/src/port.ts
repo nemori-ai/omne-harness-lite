@@ -29,7 +29,6 @@ export type NotificationCallSource = Readonly<{
   context(): Promise<CallContext | undefined>
   /** How many turns woken by notifications lie between a person and this turn. A turn a person started: 0. Undefined: it cannot be told now. */
   causalDepth(): Promise<number | undefined>
-  /** The conversation a person opened that the session of this call works for; null when it cannot be told. */
   place(): Promise<string | null>
   now(): string
 }>

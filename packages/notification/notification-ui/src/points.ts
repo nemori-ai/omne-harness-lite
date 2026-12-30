@@ -21,7 +21,6 @@ export type PlaceWaitings =
       kind: 'unreadable'
       why: string
       again: () => void
-      /** What was read before, still there to answer. */
       places?: readonly PlaceWaiting[]
     }>
 
@@ -30,14 +29,11 @@ export type PlaceItemsSays = Readonly<{
   waiting: (tenant: string) => PlaceWaitings
 }>
 
-/** The place a drawing draws what waits in; null: what belongs to no conversation. */
 export type PlaceItemsSubject = Readonly<{ place: string | null }>
 
 export const PLACE_ITEMS = 'notification.place-items'
-/** The one key of the point: the inbox of the person the tenant is. */
 export const PLACE_ITEMS_OF_PERSON = 'person'
 
-/** Where another domain puts what waits for the person into the blocks of the notification page. */
 export const placeItems = defineChoicePoint<PlaceItemsSubject, PlaceItemsSays>({
   name: PLACE_ITEMS,
   title: '通知页里等着人的事',
