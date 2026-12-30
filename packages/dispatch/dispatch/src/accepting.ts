@@ -83,7 +83,6 @@ function askedIsolation(request: DispatchRequest): AskedIsolation {
   return request.isolated === true ? 'own' : 'unsaid'
 }
 
-/** Whether to share is asked only of a name that could have meant a copy: where none can be laid, it is shared. */
 async function meantIsolation(
   env: Environment,
   ctx: CallContext,
