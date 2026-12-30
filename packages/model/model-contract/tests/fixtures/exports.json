@@ -1683,6 +1683,11 @@
               "pending": false
             },
             {
+              "name": "EFFORT_CHANGED",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "WIRE_LAYERS",
               "kind": "value",
               "pending": false

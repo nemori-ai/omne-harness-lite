@@ -68,6 +68,7 @@ export type PiRequestSend = Readonly<{
   replayFormat: string | null
   opening?: true
   kept?: string | null
+  effort?: string | null
   requestBytes?: number
   imageCount?: number
   references: readonly ContentReference[]
@@ -157,6 +158,9 @@ export function supplierIndex(request: FixedModelRequest, supplier: Supplier): n
   return request.suppliers.findIndex(item => sameSupplier(item, supplier))
 }
 
+const effortOf = ({ parameters }: LlmModelRequest): string | null =>
+  parameters.find(parameter => parameter.kind === 'reasoning-effort')?.value ?? null
+
 function chatSend(
   binding: PiChatBinding,
   request: LlmModelRequest,
@@ -175,6 +179,7 @@ function chatSend(
       replayFormat: binding.replayFormat,
       ...(request.chain?.followUp === 'opening' ? { opening: true as const } : {}),
       ...(binding.kept === undefined ? {} : { kept: binding.kept }),
+      ...(binding.historyPerEffort === true ? { effort: effortOf(request) } : {}),
       ...(binding.requestBytes === undefined ? {} : { requestBytes: binding.requestBytes }),
       ...(binding.imageCount === undefined ? {} : { imageCount: binding.imageCount }),
       references: uniqueReferences(mediaPlaces(request)),

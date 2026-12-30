@@ -87,6 +87,7 @@ function wireOf(
       relation: relate(input.continued, blocks),
       ...(input.send.opening === true ? { opening: blocks.opening } : {}),
       ...(input.send.kept === undefined ? {} : { kept: input.send.kept }),
+      ...(input.send.effort === undefined ? {} : { effort: input.send.effort }),
       ...(own.length === 0 ? {} : { own }),
     }
   } catch {

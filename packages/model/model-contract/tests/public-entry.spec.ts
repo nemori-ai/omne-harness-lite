@@ -32,6 +32,7 @@ it('the root entry exports exactly the runtime values of the consumer face', () 
       'CACHE_LOSSES',
       'DECLARED_CHANGES',
       'OWN_CHANGES',
+      'EFFORT_CHANGED',
       'WIRE_LAYERS',
       'chainOf',
       'DECISION_REPRESENTATION',

@@ -315,20 +315,27 @@ describe('what a request carries of the call it continues', () => {
     })
   })
 
-  it('tells what the call changed of its own history, where it changed something', async () => {
+  it.each([
+    [
+      'what the call changed of its own history, where it changed something',
+      { own: ['replay-dropped'] },
+    ],
+    ['the reasoning effort of the call, where its request told one', { effort: 'low' }],
+    ['that the call named no effort, where its request told that', { effort: null }],
+  ])('tells %s', async (_what, told) => {
     const dropped = settled({
       materialization: {
         receipt: {
           supplier: supplier.adoption,
           representation: request.representation,
           payloadDigest: 'a'.repeat(64),
-          wire: { ...WIRE, own: ['replay-dropped'] },
+          wire: { ...WIRE, ...told },
         },
       },
     } as never)
     expect(await chainBasisOf(reading({ ok: [dropped] }), access, PREVIOUS)).toEqual({
       ...KNOWN,
-      continued: { ...KNOWN.continued, own: ['replay-dropped'] },
+      continued: { ...KNOWN.continued, ...told },
     })
   })
 

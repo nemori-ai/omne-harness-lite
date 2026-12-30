@@ -53,6 +53,7 @@ describe('defineAnthropicFamily', () => {
       const acquired = await composeFamilies([family]).acquire(supplier, live())
       if (!('ok' in acquired)) throw new Error(JSON.stringify(acquired.failure))
       expect(acquired.ok.adoption).toEqual(recordAdoption(OWNER, record))
+      expect(acquired.ok.historyPerEffort).toBe(true)
       expect(acquired.ok.counting.meter).toEqual(componentAdoption(OWNER, record, 'meter'))
       await acquired.ok.release()
     },

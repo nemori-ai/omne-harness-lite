@@ -70,6 +70,7 @@ export type PiChatBinding = Readonly<{
   requestBytes?: number
   imageCount?: number
   kept?: string | null
+  historyPerEffort?: true
   counting: ModelCountingBasis
   rules: ModelRequestRules
   meter: CalibratedInputMeter
