@@ -12,6 +12,7 @@ import {
   type LoopRecordView,
   type PendingCall,
   type ReceivedEntry,
+  loopActs,
 } from '@omne-harness/agent-contract'
 import type { ToolFailure, ToolInvokeRequest, ToolRuntime } from '@omne-harness/tool-contract'
 import { askTool } from '../contact.ts'
@@ -77,7 +78,7 @@ export const openActions = (view: LoopRecordView): ReadonlySet<ActionId> =>
   new Set(loopObligations(view).flatMap(owed => ('action' in owed ? [owed.action] : [])))
 
 export const slotIndex = (view: LoopRecordView, owed: OutsideCall): number =>
-  view.acts.filter(act => act.call === owed.call).findIndex(act => act.action === owed.action)
+  loopActs(view, owed.call).findIndex(act => act.action === owed.action)
 
 type Placing<P> = Pick<ToolRuntime<P, ContentBlock>, 'placing'>
 export const slotNamed = (slot: string | undefined): Readonly<{ slot?: string }> =>

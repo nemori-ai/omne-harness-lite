@@ -22,6 +22,7 @@ import { emptySessionView, type SessionJournalView } from '../journal/index.ts'
 import { EXEC_FAMILY } from '../journal/items.ts'
 import { SharedMap } from '../journal/shared-map.ts'
 import { fetchNamed } from './block-read.ts'
+import { HeldBlocks } from './held-blocks.ts'
 import { turn, type Turns } from './event-stream.ts'
 import { readOpenItems, recordsView, type FullViews } from './item-read.ts'
 import { unavailable } from './journal-publication.ts'
@@ -160,7 +161,7 @@ type RestingBook = {
   copy: unknown
   view: SessionJournalView
   published: number | null
-  blobs: Map<string, string>
+  blobs: HeldBlocks
   readonly parsed: Map<string, unknown>
   readonly loaded: Set<string>
   readonly settled: Set<string>
@@ -173,7 +174,7 @@ export function rested(book: RestingBook): void {
   book.view = emptySessionView()
   book.published = null
   // A new one: what was worked out from these blocks is remembered by the map that held them.
-  book.blobs = new Map()
+  book.blobs = new HeldBlocks()
   book.parsed.clear()
   book.loaded.clear()
   book.settled.clear()
@@ -192,7 +193,7 @@ export type BlockBook = SettledBook &
   Readonly<{
     tenantText: string
     session: string
-    blobs: Map<string, string>
+    blobs: HeldBlocks
     full: FullViews
     turns: Turns
   }>

@@ -54,12 +54,17 @@ export type Scheduling<P> = Readonly<{
   serial(key: string, work: () => Promise<void>): Promise<void>
   /** Marks the session while its paused Run is ended: recovery, advance and reload leave it alone meanwhile. */
   pausing<T>(ref: SessionRef, work: () => Promise<T>): Promise<T>
+  /** Whether nothing here may start work of the session: its paused Run is ending, or it goes to another process. */
   paused(ref: SessionRef): boolean
 }>
+
+/** Whether a session made here is on its way to the process that will drive it. */
+export type GoesElsewhere = (ref: SessionRef) => boolean
 
 export function createScheduling<P>(
   dependencies: SessionDependencies<P>,
   lifecycle: Lifecycle,
+  goesElsewhere: GoesElsewhere = () => false,
 ): Scheduling<P> {
   const lanes = new Map<string, Promise<void>>()
   const marks = new Map<string, number>()
@@ -105,6 +110,6 @@ export function createScheduling<P>(
         else marks.set(key, left)
       }
     },
-    paused: ref => marks.has(sessionKey(ref)),
+    paused: ref => marks.has(sessionKey(ref)) || goesElsewhere(ref),
   }
 }

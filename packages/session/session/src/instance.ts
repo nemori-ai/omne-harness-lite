@@ -32,7 +32,13 @@ import { createPausing, type Pausing } from './pause.ts'
 import { createResolution } from './resolution.ts'
 import { createRecovery } from './recover.ts'
 import { createScan, type MaintenanceHandle } from './scan.ts'
-import { createScheduling, type Scheduling, type SessionRef, type TenantId } from './scheduling.ts'
+import {
+  createScheduling,
+  type GoesElsewhere,
+  type Scheduling,
+  type SessionRef,
+  type TenantId,
+} from './scheduling.ts'
 import { scopeReleaseTasks } from './scope-release.ts'
 import { createTaskDrive, type TaskDrive } from './task-drive.ts'
 
@@ -42,6 +48,7 @@ export type SessionInstanceOptions = Readonly<{
   measure?: SessionMeasure
   diagnose?: SessionDiagnose
   relay?: CascadeRelay<unknown>
+  goesElsewhere?: GoesElsewhere
 }>
 
 export type SessionInstance<P> = Readonly<{
@@ -63,6 +70,7 @@ export type SessionInstance<P> = Readonly<{
     }>,
   ): void
   maintain(tenant: TenantId): Reply<MaintenanceHandle>
+  takeUp(ref: SessionRef): void
   close(): Promise<void>
 }>
 
@@ -203,7 +211,7 @@ export function createSessionInstance<P>(
     })
   const facesFor = cachedFaces(made)
   const faces = { coordinator: facesFor('coordinator'), maintainer: facesFor('maintainer') }
-  const scheduling = createScheduling(dependencies, lifecycle)
+  const scheduling = createScheduling(dependencies, lifecycle, options.goesElsewhere)
   const resolution = createResolution({
     lifecycle,
     policy,
@@ -288,6 +296,7 @@ export function createSessionInstance<P>(
     },
     changed: () => undefined,
     maintain: tenant => scan.maintain(tenant),
+    takeUp: ref => scan.takeUp(ref),
     close: async () => {
       scan.stopAll()
       await lifecycle.close()

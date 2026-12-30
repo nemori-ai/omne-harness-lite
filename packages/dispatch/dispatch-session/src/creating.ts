@@ -207,7 +207,10 @@ export function createCreating(
       )
       if (answer === 'unknown') return { kind: 'unknown' }
       if ('ok' in answer || madeBefore(answer.failure)) return { kind: 'created' }
-      if (UNSETTLED.has(answer.failure.kind)) return { kind: 'unknown' }
+      if (UNSETTLED.has(answer.failure.kind)) {
+        const work = await workOf(calls, legal, creation.session)
+        return { kind: work.kind === 'read' && work.value !== null ? 'created' : 'unknown' }
+      }
       if (isDenied(answer.failure)) {
         const there = await isThere(legal, creation.session)
         if (there.kind !== 'read') return { kind: 'unknown' }

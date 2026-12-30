@@ -408,7 +408,7 @@ export function heldOrigins<V>(
 export function restoreRecords<P>(
   book: Readonly<{
     view: SessionJournalView
-    parsed: ReadonlyMap<string, unknown>
+    parsed: SharedMap<string, unknown>
     origins: CommonRoot['agent']['callOrigins']
   }>,
   cell: JournalCell<P>,
@@ -422,7 +422,7 @@ export function restoreRecords<P>(
     root.agent.view = book.view
     root.agent.log = []
     root.agent.closedComplete = false
-    for (const [digest, value] of book.parsed) root.agent.blobs.set(digest, value)
+    root.agent.blobs = book.parsed.forkTracked()
     into(root.agent.executions, records.executions)
     into(root.agent.operations, records.operations)
     into(root.agent.eventReceipts, records.fragments.eventReceipts)

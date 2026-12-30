@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { liveLegsKey } from '@omne-harness/live-cordis-contract/cordis'
 import type { DomainRef, SqlStorage } from '@omne-harness/sql-contract'
 import { bindUnitLetGo, sessionWorkEnded } from '../../../src/rows/session-storage/unit-let-go.ts'
+import { unitHanding } from '../../../src/unit-handing.ts'
 
 type Goer = Readonly<{ may(domain: DomainRef): Promise<boolean>; gone(domain: DomainRef): void }>
 
@@ -100,6 +101,20 @@ describe('a worker lets a session unit go', () => {
     expect(await goer.may(DOMAIN)).toBe(false)
     open.clear()
     expect(await goer.may(DOMAIN)).toBe(true)
+  })
+
+  it('a session on its way to another process leaves with its work open, but not while a call with it is open here', async () => {
+    const ctx = new Context()
+    let isCalled = true
+    ctx.provide(liveLegsKey, { holds: () => isCalled } as never)
+    const { goer } = bound(false, ctx)
+    const word = { tell: () => undefined, stays: () => undefined, after: () => undefined }
+    await unitHanding.made(NAMED, word, async () => ({ ok: true }))
+    expect(await goer.may(DOMAIN)).toBe(false)
+    isCalled = false
+    expect(await goer.may(DOMAIN)).toBe(true)
+    unitHanding.stays(NAMED)
+    expect(await goer.may(DOMAIN)).toBe(false)
   })
 
   it('a session this process never looked up stays, and is not asked about', async () => {

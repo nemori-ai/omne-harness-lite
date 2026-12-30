@@ -39,7 +39,7 @@ import {
   wiredParams,
   type Materialized,
 } from '../engine-request.ts'
-import { cacheTarget, messagesJson, project, type Projection } from './projection.ts'
+import { cacheTarget, messagesJson, project, turnOf, type Projection } from './projection.ts'
 import type {
   ChatCompletionsRecord,
   FamilyMeter,
@@ -114,18 +114,7 @@ function bodyOf(
 function viewOf(projection: Projection, applied: readonly Parameter[]): ProjectedRequest {
   return {
     instruction: projection.instruction,
-    turns: projection.messages.flatMap(message =>
-      message.message === null
-        ? []
-        : [
-            {
-              message: message.message,
-              role: message.role,
-              blocks: message.blocks,
-              replay: message.replay,
-            },
-          ],
-    ),
+    turns: projection.messages.flatMap(message => turnOf(message) ?? []),
     tools: projection.declared,
     toolChoice: projection.choice,
     applied,

@@ -5,7 +5,7 @@ import { sentFile, sentImage, sentVoice, sentWords, wordsBlock, type MediaView }
 import { declaredReader, videoHandle, videoOfBlock } from '../video-handle.ts'
 import { createHash } from 'node:crypto'
 import type { ContentBlock } from '@omne-harness/content-block'
-import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { sealJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import {
   type Adoption,
   type LlmModelRequest,
@@ -21,7 +21,9 @@ import {
   type ReplayTreatment,
 } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
+import { freezeThrough, isFrozenThrough } from '../frozen.ts'
 import { pairedTexts } from '../reasoning-residue.ts'
+import { howTreated, rememberedPerMessage } from '../remembered.ts'
 import { list, object, sorted, text } from './json.ts'
 import { declarationName, toolNamesOf, type ToolNames } from './tool-names.ts'
 import type {
@@ -174,7 +176,31 @@ function contentPart(
   return { ok: { part: { type: 'image', url, detail: image.detail }, block } }
 }
 
-type PendingCalls = Map<string, string>
+type Contribution = Readonly<{
+  message: WireMessage | null
+  calls: readonly Readonly<{ id: string; block: number }>[]
+  /** The pictures a tool gave: they go in a message of their own after its results. */
+  images: readonly WirePart[]
+  imageBlocks: readonly ProjectedPart[]
+}>
+
+const NOTHING: Contribution = Object.freeze({
+  message: null,
+  calls: [],
+  images: [],
+  imageBlocks: [],
+})
+
+const byHooks = new WeakMap<VendorHooks, ReturnType<typeof rememberedPerMessage<Contribution>>>()
+
+function rememberedUnder(hooks: VendorHooks) {
+  let remembered = byHooks.get(hooks)
+  if (remembered === undefined) {
+    remembered = rememberedPerMessage<Contribution>()
+    byHooks.set(hooks, remembered)
+  }
+  return remembered
+}
 
 export function project(input: ProjectionInput): Outcome<Projection, TransportFailure> {
   const { record, hooks } = input
@@ -204,7 +230,7 @@ export function project(input: ProjectionInput): Outcome<Projection, TransportFa
   if (!('ok' in instruction)) return instruction
   if (instruction.ok !== null) messages.push(instruction.ok)
 
-  const pending: PendingCalls = new Map()
+  const pending = new Map<string, string>()
   let toolImages: { message: ChatMessageId; parts: WirePart[]; blocks: ProjectedPart[] } | null =
     null
   const flushToolImages = (): void => {
@@ -213,45 +239,25 @@ export function project(input: ProjectionInput): Outcome<Projection, TransportFa
     toolImages = null
   }
 
+  const remembered = rememberedUnder(hooks)
   for (const [index, message] of input.messages.entries()) {
     const path = `/messages/${index}`
     if (message.role !== 'tool') flushToolImages()
-    switch (message.role) {
-      case 'tool_internal':
-        continue
-      case 'user':
-      case 'compaction':
-      case 'system_reminder': {
-        const role = message.role === 'system_reminder' ? record.wire.roles.reminder : 'user'
-        const converted = contentMessage(message, path, role, input)
-        if (!('ok' in converted)) return converted
-        if (converted.ok !== null) messages.push(converted.ok)
-        continue
-      }
-      case 'assistant': {
-        const treatment = treatments.get(index)
-        if (treatment === undefined) throw new Error(`the replay projection lacks message ${index}`)
-        const converted = assistantMessage(message, path, treatment, pending, names, input)
-        if (!('ok' in converted)) return converted
-        if (converted.ok !== null) messages.push(converted.ok)
-        continue
-      }
-      case 'tool': {
-        const converted = toolMessage(message, path, pending, input)
-        if (!('ok' in converted)) return converted
-        messages.push(converted.ok.message)
-        if (converted.ok.images.length > 0) {
-          toolImages ??= { message: message.id, parts: [], blocks: [] }
-          toolImages.parts.push(...converted.ok.images)
-          toolImages.blocks.push(...converted.ok.imageBlocks)
-        }
-        continue
-      }
-      default: {
-        const _exhaustive: never = message
-        return _exhaustive
-      }
-    }
+    else if (!pending.delete(normalizeToolCallId(message.blocks[0].callId)))
+      return invalid(`${path}/blocks/0`, 'orphan-tool-result')
+    const treatment = treatments.get(index)
+    const how = howTreated(treatment)
+    const added = remembered({ record, message, how }, () =>
+      contributionOf(message, path, treatment, names, input),
+    )
+    if (!('ok' in added)) return added
+    const { message: made, calls, images, imageBlocks } = added.ok
+    for (const { id, block } of calls) pending.set(id, `${path}/blocks/${block}`)
+    if (made !== null) messages.push(made)
+    if (images.length === 0) continue
+    toolImages ??= { message: message.id, parts: [], blocks: [] }
+    toolImages.parts.push(...images)
+    toolImages.blocks.push(...imageBlocks)
   }
   flushToolImages()
   const orphan = pending.values().next()
@@ -287,6 +293,35 @@ export function project(input: ProjectionInput): Outcome<Projection, TransportFa
   }
 }
 
+function contributionOf(
+  message: ChatMessage,
+  path: string,
+  treatment: ReplayTreatment | undefined,
+  names: ToolNames,
+  input: ProjectionInput,
+): Outcome<Contribution, TransportFailure> {
+  switch (message.role) {
+    case 'tool_internal':
+      return { ok: NOTHING }
+    case 'user':
+    case 'compaction':
+    case 'system_reminder': {
+      const { reminder } = input.record.wire.roles
+      const role = message.role === 'system_reminder' ? reminder : 'user'
+      return contentMessage(message, path, role, input)
+    }
+    case 'assistant':
+      if (treatment === undefined) throw new Error(`the replay projection lacks message ${path}`)
+      return assistantMessage(message, path, treatment, names, input)
+    case 'tool':
+      return toolMessage(message, path, input)
+    default: {
+      const _exhaustive: never = message
+      return _exhaustive
+    }
+  }
+}
+
 function plainMessage(
   role: WireRole,
   message: ChatMessageId | null,
@@ -317,7 +352,7 @@ function contentMessage(
   path: string,
   role: WireRole,
   input: ProjectionInput,
-): Outcome<WireMessage | null, TransportFailure> {
+): Outcome<Contribution, TransportFailure> {
   const tag = message.role === 'system_reminder' ? input.record.wire.reminderTag : undefined
   const parts: WirePart[] = []
   const blocks: ProjectedPart[] = []
@@ -340,20 +375,21 @@ function contentMessage(
     parts.push(part.ok.part)
     blocks.push(part.ok.block)
   }
-  return { ok: parts.length === 0 ? null : plainMessage(role, message.id, parts, blocks) }
+  if (parts.length === 0) return { ok: NOTHING }
+  return { ok: { ...NOTHING, message: plainMessage(role, message.id, parts, blocks) } }
 }
 
 function assistantMessage(
   message: Extract<ChatMessage, { role: 'assistant' }>,
   path: string,
   treatment: ReplayTreatment,
-  pending: PendingCalls,
   names: ToolNames,
   input: ProjectionInput,
-): Outcome<WireMessage | null, TransportFailure> {
+): Outcome<Contribution, TransportFailure> {
   const parts: WirePart[] = []
   const blocks: ProjectedPart[] = []
   const toolCalls: JsonValue[] = []
+  const calls: { id: string; block: number }[] = []
   const carried: ReplayPart[] = []
   const thinking: string[] = []
   const carry = new Set(treatment.continuable ? treatment.carry : [])
@@ -405,7 +441,7 @@ function assistantMessage(
             function: object({ name: text(name), arguments: text(args) }),
           }),
         )
-        pending.set(id, at)
+        calls.push({ id, block: index })
         blocks.push({ ...block, callId: id, name })
         continue
       }
@@ -435,18 +471,18 @@ function assistantMessage(
     input,
   })
   if (!('ok' in replay)) return replay
-  if (parts.length === 0 && toolCalls.length === 0 && replay.ok.kind === 'none') return { ok: null }
-  return {
-    ok: {
-      role: 'assistant',
-      message: message.id,
-      parts,
-      blocks,
-      toolCalls,
-      replay: replay.ok,
-      toolCallId: null,
-    },
+  if (parts.length === 0 && toolCalls.length === 0 && replay.ok.kind === 'none')
+    return { ok: NOTHING }
+  const made: WireMessage = {
+    role: 'assistant',
+    message: message.id,
+    parts,
+    blocks,
+    toolCalls,
+    replay: replay.ok,
+    toolCallId: null,
   }
+  return { ok: { ...NOTHING, message: made, calls } }
 }
 
 function replayWire(
@@ -467,19 +503,10 @@ function replayWire(
 function toolMessage(
   message: Extract<ChatMessage, { role: 'tool' }>,
   path: string,
-  pending: PendingCalls,
   input: ProjectionInput,
-): Outcome<
-  Readonly<{
-    message: WireMessage
-    images: readonly WirePart[]
-    imageBlocks: readonly ProjectedPart[]
-  }>,
-  TransportFailure
-> {
+): Outcome<Contribution, TransportFailure> {
   const [result, ...body] = message.blocks
   const id = normalizeToolCallId(result.callId)
-  if (!pending.delete(id)) return invalid(`${path}/blocks/0`, 'orphan-tool-result')
   const parts: WirePart[] = []
   const blocks: ProjectedPart[] = [{ ...result, callId: id }]
   const images: WirePart[] = []
@@ -504,6 +531,7 @@ function toolMessage(
   }
   return {
     ok: {
+      ...NOTHING,
       message: { ...plainMessage('tool', message.id, parts, blocks), toolCallId: id },
       images,
       imageBlocks,
@@ -648,6 +676,42 @@ function replayMembers(replay: ReplayWire): Readonly<Record<string, JsonValue>> 
   }
 }
 
+const wireMessages = new WeakMap<
+  WireMessage,
+  Readonly<{ mode: WireProfile['content']; json: JsonValue }>
+>()
+
+/** A message no cache mark goes on, worked out once while it is the same one that never changes. */
+function unmarkedJson(message: WireMessage, mode: WireProfile['content']): JsonValue {
+  const known = wireMessages.get(message)
+  if (known?.mode === mode) return known.json
+  const json = messageJson(message, contentJson(message, mode, null, object({})))
+  if (isFrozenThrough(message)) wireMessages.set(message, { mode, json: sealJson(json) })
+  return json
+}
+
+function messageJson(message: WireMessage, content: JsonValue): JsonValue {
+  switch (message.role) {
+    case 'assistant':
+      return object({
+        role: text('assistant'),
+        content,
+        tool_calls: message.toolCalls.length > 0 ? list(message.toolCalls) : undefined,
+        ...replayMembers(message.replay),
+      })
+    case 'tool':
+      return object({ role: text('tool'), tool_call_id: text(message.toolCallId ?? ''), content })
+    case 'system':
+    case 'developer':
+    case 'user':
+      return object({ role: text(message.role), content })
+    default: {
+      const _exhaustive: never = message.role
+      return _exhaustive
+    }
+  }
+}
+
 export function messagesJson(
   messages: readonly WireMessage[],
   wire: WireProfile,
@@ -658,32 +722,23 @@ export function messagesJson(
       ? object({ type: text('ephemeral'), ttl: text(wire.cache.ttl) })
       : object({})
   return list(
-    messages.map((message, index) => {
-      const cachedPart = target !== null && target.message === index ? target.part : null
-      const content = contentJson(message, wire.content, cachedPart, cache)
-      switch (message.role) {
-        case 'assistant':
-          return object({
-            role: text('assistant'),
-            content,
-            tool_calls: message.toolCalls.length > 0 ? list(message.toolCalls) : undefined,
-            ...replayMembers(message.replay),
-          })
-        case 'tool':
-          return object({
-            role: text('tool'),
-            tool_call_id: text(message.toolCallId ?? ''),
-            content,
-          })
-        case 'system':
-        case 'developer':
-        case 'user':
-          return object({ role: text(message.role), content })
-        default: {
-          const _exhaustive: never = message.role
-          return _exhaustive
-        }
-      }
-    }),
+    messages.map((message, index) =>
+      target?.message === index
+        ? messageJson(message, contentJson(message, wire.content, target.part, cache))
+        : unmarkedJson(message, wire.content),
+    ),
   )
+}
+
+const turns = new WeakMap<WireMessage, ProjectedTurn>()
+
+/** The message as the meter reads it, one object while the message is the same one; null for the instruction. */
+export function turnOf(message: WireMessage): ProjectedTurn | null {
+  const known = turns.get(message)
+  if (known !== undefined) return known
+  const { message: id, role, blocks, replay } = message
+  if (id === null) return null
+  const turn = { message: id, role, blocks, replay }
+  if (isFrozenThrough(message)) turns.set(message, freezeThrough(turn))
+  return turn
 }

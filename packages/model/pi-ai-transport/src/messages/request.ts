@@ -5,7 +5,7 @@ import {
   type MediaView,
   type OmittedBlocks,
 } from '../media.ts'
-import type { JsonValue } from '@omne-harness/json-text'
+import { isSealedJson, sealJson, type JsonValue } from '@omne-harness/json-text'
 import type {
   Adoption,
   AssembledContent,
@@ -34,7 +34,7 @@ import {
   type Materialized,
 } from '../engine-request.ts'
 import type { GatewayParam, ProjectedRequest } from '../chat-completions/vocabulary.ts'
-import { projectMessages, type MessagesProjection } from './projection.ts'
+import { projectMessages, type MessagesProjection, type MessagesTurn } from './projection.ts'
 import type { MessagesRecord } from './vocabulary.ts'
 import { cacheMarks, type MarkBelief, type MarkLayout } from './marks.ts'
 import { wireBlocks, type ContinuedMarks } from '../wire-prefix.ts'
@@ -107,6 +107,24 @@ export function markLayout(projection: MessagesProjection): MarkLayout {
   }
 }
 
+const wireTurns = new WeakMap<JsonValue, Readonly<{ of: MessagesTurn; json: JsonValue }>>()
+
+/** The turn as the request writes it, kept with its first part while its parts are the same ones that never change. */
+function turnJson(turn: MessagesTurn): JsonValue {
+  const { role, content } = turn
+  const [first] = content
+  const known = first && wireTurns.get(first)
+  const isSame =
+    known?.of.role === role &&
+    known.of.content.length === content.length &&
+    known.of.content.every((part, at) => part === content[at])
+  if (isSame) return known.json
+  const json = object({ role: text(role), content: list(content) })
+  if (first !== undefined && content.every(isSealedJson))
+    wireTurns.set(first, { of: turn, json: sealJson(json) })
+  return json
+}
+
 /** The body parts in wire order, each marked when its position, counted from the first tool, is one to mark. */
 function markedParts(
   projection: MessagesProjection,
@@ -120,9 +138,11 @@ function markedParts(
   }
   const tools = projection.tools.map(mark)
   const system = projection.system.map(mark)
-  const turns = projection.turns.map(turn =>
-    object({ role: text(turn.role), content: list(turn.content.map(mark)) }),
-  )
+  const turns = projection.turns.map(turn => {
+    const content = turn.content.map(mark)
+    const isMarked = content.some((part, index) => part !== turn.content[index])
+    return isMarked ? object({ role: text(turn.role), content: list(content) }) : turnJson(turn)
+  })
   return { tools, system, turns }
 }
 
