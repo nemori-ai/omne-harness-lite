@@ -24,15 +24,20 @@ const LANGUAGES = {
   tha: 'Thai',
   heb: 'Hebrew',
   ell: 'Greek',
+  ron: 'Romanian',
+  hun: 'Hungarian',
+  ces: 'Czech',
 } as const
 type Code = keyof typeof LANGUAGES
-export type Language = (typeof LANGUAGES)[Code]
+type ByScriptAlone = 'Persian' | 'Urdu' | 'Bengali' | 'Tamil' | 'Telugu' | 'Gujarati'
+export type Language = (typeof LANGUAGES)[Code] | ByScriptAlone
 
 /** What a language needs to count as one the history is in: a guess goes wrong now and then. */
 export type LanguageLimits = Readonly<{ share: number; sessions: number }>
 
-// A script that one language of these is written in tells it at once, however short the title. The
-// first that fits: a Japanese title holds Han characters, and any may hold a Latin name.
+// A script or a letter that one language of these is written with tells it at once, however short the
+// title. The first that fits: a Japanese title holds Han characters, an Urdu one Persian letters, and
+// any may hold a Latin name. The guesser takes a language it is not given for the nearest it is.
 const BY_SCRIPT: readonly (readonly [RegExp, Language])[] = [
   [/[\p{sc=Hiragana}\p{sc=Katakana}]/u, 'Japanese'],
   [/\p{sc=Hangul}/u, 'Korean'],
@@ -40,6 +45,14 @@ const BY_SCRIPT: readonly (readonly [RegExp, Language])[] = [
   [/\p{sc=Thai}/u, 'Thai'],
   [/\p{sc=Hebrew}/u, 'Hebrew'],
   [/\p{sc=Greek}{3}/u, 'Greek'],
+  [/\p{sc=Bengali}/u, 'Bengali'],
+  [/\p{sc=Tamil}/u, 'Tamil'],
+  [/\p{sc=Telugu}/u, 'Telugu'],
+  [/\p{sc=Gujarati}/u, 'Gujarati'],
+  [/[ٹڈڑںےہھ]/u, 'Urdu'],
+  [/[پچژگکی]/u, 'Persian'],
+  [/\p{sc=Arabic}{2}/u, 'Arabic'],
+  [/\p{sc=Devanagari}{2}/u, 'Hindi'],
 ]
 const TELLS_NOTHING = /https?:\S+|[\p{Nd}`{}<>]+/gu
 const SHORTEST = 12

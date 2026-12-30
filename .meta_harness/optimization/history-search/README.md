@@ -1,7 +1,7 @@
 ---
 topic: history-search
 piece: 工具：`Sessions` 的 `search`，与人的搜索页共用的检索和补词
-status: 开着，r01、r02 已完成，定稿随 #2858 进产品
+status: 开着，r01 已完成，r02 终验在跑，定稿随 #2858 进产品
 anchor: 轨道 f9ad3280bf
 ---
 

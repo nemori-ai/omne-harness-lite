@@ -102,19 +102,36 @@ function gapOf(worse, better, most, some) {
     high90: at(0.95),
     questions: some.length,
     people: people.length,
-    notBelow: draws.filter(value => value >= 0).length / DRAWS,
   }
 }
 
-/** Pairs of languages a way is worse in beyond chance, the chances held to all the pairs looked at (Holm). */
-function worseCells(worse, better) {
-  const looked = cellsOf(items)
-    .map(some => ({ cell: some[0].cell, ...gapOf(worse, better, 10, some) }))
-    .toSorted((a, b) => a.notBelow - b.notBelow)
-  const kept = looked.findIndex(
-    ({ notBelow, gap }, place) => gap >= 0 || notBelow * (looked.length - place) >= 0.025,
+/** How likely this few people or fewer do better by chance alone, were better and worse equally likely. Drawing people again cannot tell it: two people who both do worse do so in every draw. */
+function chanceOf(worse, better, some) {
+  const nets = [...Map.groupBy(some, ({ who }) => who).values()].map(own =>
+    own.reduce(
+      (sum, { id }) =>
+        sum + Number(ranks.get(better).get(id) <= 10) - Number(ranks.get(worse).get(id) <= 10),
+      0,
+    ),
   )
-  return looked.slice(0, kept < 0 ? looked.length : kept).map(({ cell }) => cell)
+  const won = nets.filter(net => net > 0).length
+  const told = nets.filter(net => net !== 0).length
+  let ways = 1
+  let fewer = 0
+  for (let count = 0; count <= won; count += 1) {
+    fewer += ways
+    ways = (ways * (told - count)) / (count + 1)
+  }
+  return fewer / 2 ** told
+}
+
+/** Parts of the questions a way is worse in beyond chance, the chances held to all the parts looked at (Holm). */
+function worseIn(worse, better, part) {
+  const looked = [...Map.groupBy(items, part)]
+    .map(([name, some]) => ({ name, chance: chanceOf(worse, better, some) }))
+    .toSorted((a, b) => a.chance - b.chance)
+  const kept = looked.findIndex(({ chance }, place) => chance * (looked.length - place) >= 0.025)
+  return looked.slice(0, kept < 0 ? looked.length : kept).map(({ name }) => name)
 }
 
 const PARTS = {
@@ -147,11 +164,15 @@ for (const [worse, better] of gaps) {
       ...gapOf(worse, better, 10, items.filter(holds)),
     })
   out.gaps.push({ worse, better, part: 'all', most: 1, ...gapOf(worse, better, 1, items) })
-  const cells = worseCells(worse, better)
-  console.log(
-    `${better} over ${worse}: pairs of languages it is worse in beyond chance: ${cells.length === 0 ? 'none' : cells.join(' ')}`,
-  )
-  out.gaps.at(-1).worseCells = cells
+  const beyondChance = {
+    pairs: worseIn(worse, better, ({ cell }) => cell),
+    'languages of the messages': worseIn(worse, better, ({ target_lang: said }) => said),
+  }
+  for (const [kind, names] of Object.entries(beyondChance))
+    console.log(
+      `${better} over ${worse}: ${kind} it is worse in beyond chance: ${names.join(' ') || 'none'}`,
+    )
+  out.gaps.at(-1).worseIn = beyondChance
 }
 const verdictOf = ({ low, high, low90, high90 }) => {
   if (low > 0) return 'better'
