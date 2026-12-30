@@ -66,6 +66,10 @@ const WRITTEN = 'last'
 type Read = { value: string; key: { revision: number; written: string } }
 const theirRead = () => goal?.examination.attested['A2' as never] as Read | undefined
 
+/** The round is over. How it ended matters while the goal is in progress: one that is paused goes on by the person's word alone. */
+function ended(how: Round) {
+  round = goal?.state.status === 'active' ? how : 'none'
+}
 /** What nothing here reads is the same everywhere. */
 function put({ state, readings, examination, observed, wake }: Kept) {
   if (state.status === 'settled') {
@@ -75,14 +79,16 @@ function put({ state, readings, examination, observed, wake }: Kept) {
     return
   }
   // Coming no closer is the matter of the verdict table.
+  const active = state.status === 'active'
   const still = { ...state, stalled: 0, gap: null }
   goal = {
     state: still,
     readings,
     examination,
     wake: wake === null || wake.kind === 'again' ? wake && { ...wake, request: 'r' } : START,
-    observed: observed?.answer === 'tell' ? { call: 'c', answer: 'tell' } : null,
+    observed: active && observed?.answer === 'tell' ? { call: 'c', answer: 'tell' } : null,
   }
+  if (round !== 'going') ended(round)
 }
 /** A reminder that waits for its moment is dropped once another round came; here it is at once, so nothing leans on it. */
 function begins() {
@@ -125,10 +131,7 @@ export const doWrites = () => {
 
 export const doFinishes = (found: 'holds' | 'fails' | 'silent') => {
   if (goal === null || over() || round !== 'going') return
-  if (goal.state.status !== 'active') {
-    round = 'completed'
-    return
-  }
+  if (goal.state.status !== 'active') return ended('completed')
   const { generation, revision, rounds } = goal.state
   const at = { generation, revision, rounds, written: WRITTEN }
   const findings = {
@@ -144,7 +147,7 @@ export const doFinishes = (found: 'holds' | 'fails' | 'silent') => {
   if (step.kind !== 'next') return fault('a check of the goal as it stands was not taken')
   put(step.record)
   if (step.answer === 'continue') return told()
-  if (!over()) round = 'completed'
+  ended('completed')
 }
 
 export const doFails = () => {
@@ -175,7 +178,7 @@ export const doPersonSpeaks = () => {
   if (goal !== null && !over() && round !== 'going') begins()
 }
 export const doPersonStops = () => {
-  if (goal !== null && !over() && round === 'going') round = 'cancelled'
+  if (goal !== null && !over() && round === 'going') ended('cancelled')
 }
 export const doPersonSays = (kind: 'pause' | 'resume') => {
   if (goal === null || over()) return
