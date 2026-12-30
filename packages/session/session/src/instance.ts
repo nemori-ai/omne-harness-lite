@@ -108,8 +108,7 @@ const ENTRY_WAKES: readonly (readonly [
   [new Set(['control.requested', 'control.progress', 'session.archived']), 'tasks'],
 ]
 
-/** Written whenever events of an execution were read through: its end, which frees the seat of the Agent, among them. */
-const READ_THROUGH = 'history.annotated'
+const EVENTS_READ_THROUGH = 'history.annotated'
 
 const CALLERS: readonly SessionCallerClass[] = ['intake', 'coordinator', 'maintainer', 'reader']
 
@@ -294,7 +293,7 @@ export function createSessionInstance<P>(
         kind => kind === 'control.requested' || kind === 'control.progress',
       )
       const interrupted = (control || notice.kinds.includes('run.terminal')) && wired.interrupt(ref)
-      if (!interrupted && notice.kinds.includes(READ_THROUGH)) wired.seatMoved(ref)
+      if (!interrupted && notice.kinds.includes(EVENTS_READ_THROUGH)) wired.seatMoved(ref)
       for (const [kinds, wake] of ENTRY_WAKES)
         if (notice.kinds.some(kind => kinds.has(kind))) wakes[wake](ref)
       if (interrupted || notice.kinds.some(kind => ADVANCE_KINDS.has(kind))) wired.trigger(ref)

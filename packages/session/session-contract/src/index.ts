@@ -234,7 +234,6 @@ export {
 export { decide, commandDigest, runIdOf } from './decide.ts'
 export {
   ingressFacts,
-  ingressReads,
   ingressLookup,
   withdrawalAnswer,
   type HeldOperation,
@@ -243,10 +242,10 @@ export {
 export {
   CALL_ANSWER_KINDS,
   callAnswerReads,
-  keptCallAnswer,
   type AnswerLog,
   type CallAnswer,
 } from './answered-call.ts'
+export { keptReads, type KeptSession } from './kept-reads.ts'
 export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts'
 export {
   RELATIONS_TO_REFERENCE,

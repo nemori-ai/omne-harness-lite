@@ -68,6 +68,33 @@ export async function outbound<T>(
 const transient = (failure: DriveFailure): boolean =>
   failure.kind === 'unavailable' || failure.kind === 'busy' || failure.kind === 'commit-unknown'
 
+type Step = SessionDiagnostic['step']
+
+function reportsOf(lifecycle: Lifecycle) {
+  const report = (
+    { tenant, session }: SessionRef,
+    step: Step,
+    run: RunId | null,
+    failure: SessionFailure | DriveFailure,
+  ): void => {
+    if (lifecycle.closed) return
+    const [reason, detail] = [failure.kind, JSON.stringify(failure)]
+    lifecycle.diagnose({ owner: 'C2', step, tenant, session, run, reason, detail })
+  }
+  /** What a failed step leaves: a passing failure goes to the next check, a definite one is reported here. */
+  const left = (
+    ref: SessionRef,
+    step: Step,
+    run: RunId | null,
+    failure: DriveFailure,
+  ): NoAnswer | null => {
+    if (transient(failure)) return { step, run, failure }
+    report(ref, step, run, failure)
+    return null
+  }
+  return { report, left }
+}
+
 export function createRecovery<P>(
   input: Readonly<{
     dependencies: SessionDependencies<P>
@@ -83,35 +110,7 @@ export function createRecovery<P>(
   const held = new Map<string, number>()
   const unanswered = createUnanswered(lifecycle, input.policy.recoveryScan.unansweredChecks)
 
-  const report = (
-    ref: SessionRef,
-    step: SessionDiagnostic['step'],
-    run: RunId | null,
-    failure: SessionFailure | DriveFailure,
-  ): void => {
-    if (lifecycle.closed) return
-    lifecycle.diagnose({
-      owner: 'C2',
-      step,
-      tenant: ref.tenant,
-      session: ref.session,
-      run,
-      reason: failure.kind,
-      detail: JSON.stringify(failure),
-    })
-  }
-
-  /** What a failed step leaves: a passing failure goes to the next check, a definite one is reported here. */
-  const left = (
-    ref: SessionRef,
-    step: SessionDiagnostic['step'],
-    run: RunId | null,
-    failure: DriveFailure,
-  ): NoAnswer | null => {
-    if (transient(failure)) return { step, run, failure }
-    report(ref, step, run, failure)
-    return null
-  }
+  const { report, left } = reportsOf(lifecycle)
 
   const claimedGrant = async (
     ref: SessionRef,

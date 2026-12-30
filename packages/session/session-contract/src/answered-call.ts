@@ -2,8 +2,8 @@ import type { Message } from '@omne-harness/message'
 import { invalid, rejected } from './decision-support.ts'
 import { decodeEntry } from './entries.ts'
 import type { CommitReceipt, HistoryEntry } from './faces.ts'
-import type { SessionOperationId, SessionRevision } from './identity.ts'
-import type { DecideReads, Decision, OperationRecord } from './judgments.ts'
+import type { SessionRevision } from './identity.ts'
+import type { DecideReads, Decision } from './judgments.ts'
 import { digestOf } from './operations.ts'
 import type { SessionCommand } from './ports.ts'
 import { answersCall, writesCall } from './run-closure.ts'
@@ -12,7 +12,6 @@ import type { WorkSnapshot } from './values.ts'
 /** The tool message a call already has, and the receipt of the commit that wrote it when the store holds one. */
 export type CallAnswer = Readonly<{ message: Message; receipt: CommitReceipt | null }>
 
-/** The kinds the answer of a call is read from: its tool message, and the assistant message that writes the call. */
 export const CALL_ANSWER_KINDS = Object.freeze(['message.tool', 'message.assistant'] as const)
 
 export type AnswerLog = Readonly<{
@@ -64,30 +63,6 @@ export function callAnswerReads(
   if (found === 'unreadable') return {}
   if (found === null) return { callAnswer: null }
   return { callAnswer: { message: found.message, receipt: log.receiptAt(found.revision) } }
-}
-
-type KeptStore = Readonly<{
-  snapshot: WorkSnapshot
-  entries: readonly HistoryEntry[]
-  operations: ReadonlyMap<
-    SessionOperationId,
-    Readonly<{ record: Pick<OperationRecord, 'receipt'> }>
-  >
-}>
-
-/** The reads of a writer that keeps its log and its operations in memory. */
-export function keptCallAnswer(
-  command: SessionCommand,
-  store: KeptStore | undefined,
-): Pick<DecideReads, 'callAnswer'> {
-  if (store === undefined) return {}
-  const kinds: readonly string[] = CALL_ANSWER_KINDS
-  return callAnswerReads(command, store.snapshot, {
-    newestFirst: () => store.entries.filter(row => kinds.includes(row.kind)).reverse(),
-    receiptAt: revision =>
-      [...store.operations.values()].find(({ record }) => record.receipt.revision === revision)
-        ?.record.receipt ?? null,
-  })
 }
 
 /** A call has one tool message: the same one again is recognized, another one is refused. Null: the call has none yet. */

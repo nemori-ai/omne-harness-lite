@@ -67,7 +67,6 @@ type HandoverFact = Extract<ProducerFact, { kind: 'input-handover' }>
 
 type Holding = boolean | Readonly<{ failure: SessionFailure }>
 
-/** One submit: which input, into the execution of which Run, and how many delays it has waited. */
 type Submission = Readonly<{ run: ActiveRun; input: InputId; tier: number }>
 
 const FIRST_ATTEMPT = '1'
@@ -665,8 +664,7 @@ export function createAdvance<P>(
     reportFailure(ref, 'startRun', null, answer),
   )
 
-  // A Run that cannot start yet for a passing reason (its predecessor not read through, a moved
-  // revision) is tried again after each configured delay, judged again on a fresh read.
+  // A Run that cannot start yet for a passing reason is tried again after each delay, judged again on a fresh read.
   const openRun = async (
     ref: SessionRef,
     snapshot: WorkSnapshot,

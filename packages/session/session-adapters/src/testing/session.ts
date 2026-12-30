@@ -9,9 +9,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import {
   decide,
-  deliveryReads,
-  ingressReads,
-  keptCallAnswer,
+  keptReads,
   commandDigest,
   digestSessionEntries,
   judgeIdle,
@@ -197,12 +195,6 @@ function receiptOf(
   return { operation, revision, first: first.id, last: last.id, recovered: false, source }
 }
 
-const inputReads = (store: Store | undefined, command: SessionCommand) => ({
-  ...deliveryReads(command, id => store?.inputs.get(id)?.message),
-  ...ingressReads(command, store?.operations, store?.entries),
-  ...keptCallAnswer(command, store),
-})
-
 const mint = (record: string, content: unknown): DurableEvidence => ({
   owner: TESTING_OWNER,
   record,
@@ -342,7 +334,7 @@ export function createSessionTransactions<P>(
     const decision = decide(prepared, command, admittedGuards(command, input.guards), null, {
       ...(store === undefined ? {} : { compactionEpoch: `${key.ok}/${store.modelView.epoch}` }),
       ...(material === undefined ? {} : { history: material.reads }),
-      ...inputReads(store, command),
+      ...keptReads(command, store),
       compaction:
         command.kind === 'commitDerived' &&
         command.input.value.kind === 'compaction' &&

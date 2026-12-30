@@ -66,9 +66,7 @@ import type {
   SessionTransactionPort,
 } from './ports.ts'
 import { decide, commandDigest } from './decide.ts'
-import { deliveryReads } from './decide-delivery.ts'
-import { ingressReads } from './decide-withdrawal.ts'
-import { keptCallAnswer } from './answered-call.ts'
+import { keptReads } from './kept-reads.ts'
 import { judgeCompletion, type OperationRecord } from './judgments.ts'
 import { resultOf, type Recall } from './testing-results.ts'
 import {
@@ -569,9 +567,7 @@ export function createMemorySessionTransactionPair<P>(
         ...relatedReads(stores, keyOf, command),
         ...forks.reads(started),
         ...forks.contextReads(store, key.ok, command),
-        ...deliveryReads(command, input => store?.inputs.get(input)?.message),
-        ...ingressReads(command, store?.operations, store?.entries),
-        ...keptCallAnswer(command, store),
+        ...keptReads(command, store),
         intakeLimits,
         ...(material === undefined ? {} : { history: material.reads }),
         ...(frozen === undefined ? {} : { frozenReceipt: frozen.record.receipt }),
@@ -2185,8 +2181,7 @@ export function sessionTransactionsConformance<P>(): readonly ConformanceCase<
       },
     ),
 
-    ...selectionCases<P>(scene),
-    ...callAnswerCases<P>(scene),
+    ...[selectionCases<P>, callAnswerCases<P>].flatMap(casesOf => casesOf(scene)),
   ]
 }
 

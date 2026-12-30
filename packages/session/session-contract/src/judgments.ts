@@ -174,7 +174,6 @@ export type DecideReads = Readonly<{
   /** The intake terms Session prepared for this commit, read from its guards. */
   intake?: IntakeTerms
   delivered?: readonly Readonly<{ input: InputId; message: Message }>[]
-  /** The tool message the call of a recorded one already has; asked only when the work state does not hold the call open. */
   callAnswer?: import('./answered-call.ts').CallAnswer | null
 }>
 
@@ -483,8 +482,7 @@ function runScope(
   }
 }
 
-// A background control of a call already in the background has nothing to send: its scope is empty. One of a call
-// that is no longer out has nobody to answer it, so it is refused here.
+// A background control of a call already in the background has nothing to send; one of a call no longer out has nobody to answer it.
 function producerScope(
   snapshot: WorkSnapshot,
   producer: ProducerRef,

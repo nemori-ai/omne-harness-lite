@@ -18,11 +18,9 @@ export type Again = Readonly<{
 /** The tries of one session's advance. Each holds the lane; the wait before the next one does not, so what
  *  the refusing side needs meanwhile (a cancel on its way, a take-up) gets through. */
 export type Backoff = Readonly<{
-  /** Makes the tries one after another, until one is over. */
   run(ref: SessionRef, first: Try): Promise<void>
   /** Gives up the waits of the session; false when none was waiting. */
   interrupt(ref: SessionRef): boolean
-  /** An execution moved on: a wait for its seat ends now. */
   seatMoved(ref: SessionRef): void
 }>
 
