@@ -63,12 +63,17 @@ describe('a session the system makes, in the worker that made it', () => {
     expect(handing.going(unit)).toBe(true)
   })
 
-  it('one that was not made, or whose fate is not known, is told of to nobody', async () => {
+  it('one that was not made here, or whose fate is not known, is told of to nobody, and what came for it meanwhile starts', async () => {
     const { handing, did, ports } = worker()
-    await handing.made(unit, ports, async () => ({ failure: { kind: 'commit-unknown' } }))
+    // Another process makes the same session at the same moment, and it is handed over here before this one hears that it is there.
+    await handing.made(unit, ports, async () => {
+      did.push(`taken up while going ${String(handing.going(unit))}`)
+      return { failure: { kind: 'conflict' } }
+    })
+    expect([did, handing.going(unit)]).toEqual([['taken up while going true', 'started'], false])
     const fell = handing.made(unit, ports, () => Promise.reject(new Error('fell')))
     await expect(fell).rejects.toThrow('fell')
-    expect([did, handing.going(unit)]).toEqual([[], false])
+    expect([did.slice(2), handing.going(unit)]).toEqual([['started'], false])
   })
 })
 

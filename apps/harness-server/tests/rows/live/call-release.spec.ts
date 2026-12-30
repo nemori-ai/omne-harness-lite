@@ -12,6 +12,7 @@ import {
   historyOf,
   textsOf,
   toolCallsByRequest,
+  unsettledExecutions,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import {
@@ -269,6 +270,12 @@ describe('a call with a session on the release tree', () => {
           view => view?.state === 'ended',
         )
         expect(ended).toMatchObject({ reason: { kind: 'call-closed' } })
+        // A server that stops while the front still waits for the end of its call says, as it is, that it did not finish.
+        await within(
+          'the front done with its call',
+          () => unsettledExecutions(tree.storageRoot),
+          open => open === 0,
+        )
       })
     },
   )

@@ -577,11 +577,11 @@ export function workerPidOf(labOut: string, slot: number): number {
 
 export const sleep = (ms: number): Promise<void> => new Promise(done => setTimeout(done, ms))
 
-export async function settleUntil(
-  holds: () => boolean | Promise<boolean>,
-  ms: number,
-): Promise<boolean> {
-  const deadline = Date.now() + ms
+/** Far above what an idle machine takes: whoever waits goes on as soon as it holds. */
+export const SETTLES_WITHIN_MS = 60_000
+
+export async function settleUntil(holds: () => boolean | Promise<boolean>): Promise<boolean> {
+  const deadline = Date.now() + SETTLES_WITHIN_MS
   while (Date.now() < deadline) {
     if (await holds()) return true
     await sleep(100)

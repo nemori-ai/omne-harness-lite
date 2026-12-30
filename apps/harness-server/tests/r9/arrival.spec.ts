@@ -23,6 +23,7 @@ import {
   savedTenant,
   type CliRun,
 } from './support.ts'
+import { READINESS_TIMEOUT_MS } from '../support/readiness.ts'
 
 const CREDENTIAL_A = 'alice-pw-ARRIVAL-1b7e'
 const CREDENTIAL_B = 'bob-pw-ARRIVAL-5d02'
@@ -92,7 +93,7 @@ async function withTree<T>(
       : cordis,
     stateRoot: dir.stateRoot,
     stop: controller.signal,
-    readinessTimeoutMs: 15_000,
+    readinessTimeoutMs: READINESS_TIMEOUT_MS,
     shutdownDeadlineMs: 5000,
     write: record => records.push(record),
     stderr: line => stderr.push(line),

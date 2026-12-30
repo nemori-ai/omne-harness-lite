@@ -246,8 +246,11 @@ it.each(stops)(
   },
 )
 
+/** Gone when this returns: one that is still dying takes a call into its pipe, and nobody then says what became of it. */
 const killHelper = async () => {
-  spawnSync('/usr/bin/pkill', ['-KILL', '-P', String(process.pid), 'omne-files'])
+  const ours = ['-P', String(process.pid), 'omne-files']
+  spawnSync('/usr/bin/pkill', ['-KILL', ...ours])
+  await vi.waitFor(() => expect(spawnSync('/usr/bin/pgrep', ours).status).toBe(1), 10_000)
 }
 
 it.each(['staged', 'checked', 'named'] as const)(

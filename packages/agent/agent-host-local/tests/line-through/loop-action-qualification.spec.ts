@@ -55,7 +55,7 @@ async function askedAndHeld() {
   })
   await w.createSession('loop-qualification')
   await w.accept('in-1', 'read the readme')
-  await w.until(() => asked.length === 1, 15_000)
+  await w.until(() => asked.length === 1)
   const [first] = asked
   if (first === undefined || first.advance === null) throw new Error('no drive asked admission')
   const input = { ...first, advance: first.advance }

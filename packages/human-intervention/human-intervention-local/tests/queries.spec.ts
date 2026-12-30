@@ -325,46 +325,54 @@ it('drains complete query projections on close while leaving the shared storage 
   expect(await w.backend.inspect(w.principal, w.binding)).toMatchObject({ kind: 'committed' })
 })
 
-it('completes an impossible independent-scope filter without scanning historical requests', async () => {
-  const w = await open(),
-    service = queries(w)
-  for (let index = 1; index <= 64; index++) {
-    const registration = {
-      ...w.request,
-      operation: w.operation(`register-${index}`),
-      origin: { ...w.request.origin, wait: { ...w.request.origin.wait, waitId: `wait-${index}` } },
+// 128 commits of a real database before the read it is about.
+it(
+  'completes an impossible independent-scope filter without scanning historical requests',
+  { timeout: 60_000 },
+  async () => {
+    const w = await open(),
+      service = queries(w)
+    for (let index = 1; index <= 64; index++) {
+      const registration = {
+        ...w.request,
+        operation: w.operation(`register-${index}`),
+        origin: {
+          ...w.request.origin,
+          wait: { ...w.request.origin.wait, waitId: `wait-${index}` },
+        },
+      }
+      const prepared = IndependentCommandSchema.parse({
+        kind: 'prepare',
+        operation: w.operation(`prepare-${index}`),
+        preparation: {
+          registration,
+          readers: [w.request.operation.actorRef],
+          responders: [w.request.operation.actorRef],
+          compatibleImplementations: ['v1'],
+        },
+      })
+      const result = await w.world.storage.commit({
+        identity: {
+          ...w.world.combination,
+          operation: 'hitl.command',
+          protocolVersion: '2',
+          operationKey: operationKey(w.operation(`prepare-${index}`)),
+        },
+        combinationVersion: w.world.combination.combinationVersion,
+        manifestDigest: w.world.combination.manifestDigest,
+        commands: independentControlCommands(prepared),
+      })
+      expect(result.kind).toBe('committed')
+      const command = IndependentCommandSchema.parse({
+        kind: 'request',
+        input: { method: 'registerRequest', command: registration },
+        waitRef: registration.origin.wait,
+      })
+      if (command.kind !== 'request') throw new Error('Expected registration')
+      expect(await w.backend.execute(w.principal, command)).toMatchObject({ kind: 'registered' })
     }
-    const prepared = IndependentCommandSchema.parse({
-      kind: 'prepare',
-      operation: w.operation(`prepare-${index}`),
-      preparation: {
-        registration,
-        readers: [w.request.operation.actorRef],
-        responders: [w.request.operation.actorRef],
-        compatibleImplementations: ['v1'],
-      },
-    })
-    const result = await w.world.storage.commit({
-      identity: {
-        ...w.world.combination,
-        operation: 'hitl.command',
-        protocolVersion: '2',
-        operationKey: operationKey(w.operation(`prepare-${index}`)),
-      },
-      combinationVersion: w.world.combination.combinationVersion,
-      manifestDigest: w.world.combination.manifestDigest,
-      commands: independentControlCommands(prepared),
-    })
-    expect(result.kind).toBe('committed')
-    const command = IndependentCommandSchema.parse({
-      kind: 'request',
-      input: { method: 'registerRequest', command: registration },
-      waitRef: registration.origin.wait,
-    })
-    if (command.kind !== 'request') throw new Error('Expected registration')
-    expect(await w.backend.execute(w.principal, command)).toMatchObject({ kind: 'registered' })
-  }
-  const filter = { states: ['pending'], originKind: 'tool' }
-  const first = await service.listPool(w.principal, pool(w, { filter }))
-  expect(first).toMatchObject({ kind: 'page', items: [], next: null, completeness: 'complete' })
-})
+    const filter = { states: ['pending'], originKind: 'tool' }
+    const first = await service.listPool(w.principal, pool(w, { filter }))
+    expect(first).toMatchObject({ kind: 'page', items: [], next: null, completeness: 'complete' })
+  },
+)

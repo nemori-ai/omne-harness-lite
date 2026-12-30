@@ -495,7 +495,7 @@
       "id": "session-handoff",
       "plugin": "sessionHandoffRow",
       "config": {
-        "combinationVersion": "session-composite/57"
+        "combinationVersion": "session-composite/58"
       }
     },
     {
@@ -507,7 +507,7 @@
       "id": "agent-journal",
       "plugin": "agentJournalRow",
       "config": {
-        "combinationVersion": "session-composite/57"
+        "combinationVersion": "session-composite/58"
       }
     },
     {

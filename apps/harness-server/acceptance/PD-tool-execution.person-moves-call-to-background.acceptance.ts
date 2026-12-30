@@ -95,6 +95,7 @@ it(
               status: 'running',
               stop: null,
               lastLine: null,
+              openedIn: null,
             },
           ])
           release(tree, 'go-s6')

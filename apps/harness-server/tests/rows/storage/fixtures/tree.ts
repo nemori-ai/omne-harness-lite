@@ -94,7 +94,7 @@ export function providerConfig(
     admissionQueueLimit: 64,
     admissionPerShare: 64,
     globalAdmissionLimit: 256,
-    admissionWaitMs: 1000,
+    admissionWaitMs: 5000,
     lockWaitMs: 5000,
     maxCommandsPerCommit: 16,
     maxCommandBytes: 1048576,
@@ -308,6 +308,8 @@ export async function loadStorageTree(options: TreeOptions): Promise<LoadedTree>
     registersFor: module.registersFor ?? [],
     install: scope => module.install(scope, env),
   }))
+  // The entry object imports it while the tree starts: read here first, so the deadline measures the start alone.
+  await import('../../../../src/rows/storage/production-catalog.ts')
   const result = await startTree({
     root,
     trust,

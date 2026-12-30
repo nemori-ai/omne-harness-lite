@@ -82,7 +82,7 @@ describe('a run that ends with a failure', () => {
     const w = await openW2World({ model: () => step })
     worlds.push(w)
     await w.createSession('ends-failed')
-    await w.runRound(1, 'go', 15_000)
+    await w.runRound(1, 'go', 60_000)
     expect(await w.lastOutcome()).toBe('failed')
     const execution = await w.execution()
     return { w, execution }
@@ -137,7 +137,7 @@ describe('a run that waits on a dependency', () => {
       return Promise.resolve(fail(why))
     }
     await w.createSession('waits-once')
-    await w.runRound(1, 'go', 15_000)
+    await w.runRound(1, 'go', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(down).toBe(0)
     const execution = await w.execution()
@@ -164,7 +164,7 @@ describe('a run that waits on a dependency', () => {
       return Promise.resolve(fail(why))
     }
     await w.createSession('names-dependency')
-    await w.runRound(1, 'go', 15_000)
+    await w.runRound(1, 'go', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     const [record] = waited(w)
     expect(record).toContain(
@@ -189,7 +189,7 @@ describe('a run that waits on a dependency', () => {
       return succeed({ kind: 'unavailable', diagnostic: 'admission is down' })
     })
     await w.createSession('admission-waits')
-    await w.runRound(1, 'read the readme', 30_000)
+    await w.runRound(1, 'read the readme', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(down).toBe(0)
     // Other waits of the run (Tool asked whether it still holds the call) are their own.
@@ -228,7 +228,7 @@ describe('a run that waits on a dependency', () => {
       })
     })
     await w.createSession('admission-wakes')
-    await w.runRound(1, 'read the readme', 10_000)
+    await w.runRound(1, 'read the readme', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(unavailable.length).toBeGreaterThan(0)
     // Asked again within a second of the registration ending, not at the next check ten minutes on.

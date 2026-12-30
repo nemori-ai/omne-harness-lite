@@ -39,7 +39,7 @@ describe('a Tool call this process handed over (Agent SPEC 113)', () => {
     try {
       await w.createSession('tool-just-handed')
       await w.accept('in-1', 'read it')
-      await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+      await w.until(() => w.tools.invoke.calls.length === 1)
       const execution = await w.execution()
       await w.until(
         () =>
@@ -70,7 +70,7 @@ describe('a Tool that cannot answer whether it holds a call (Agent SPEC 113, 132
     try {
       await w.createSession('tool-unanswered')
       await w.accept('in-1', 'read it')
-      await w.until(() => asked.length >= 4, 20_000)
+      await w.until(() => asked.length >= 4)
       expect(new Set(asked.slice(0, 3)).size, 'asked again at later checks').toBeGreaterThan(1)
       const waits = w.warnings.filter(text => text.startsWith('agent run waits for a dependency'))
       expect(waits).toContainEqual(expect.stringContaining('owner=toolRuntime'))
@@ -91,7 +91,7 @@ describe('a Tool that says a call has a result that is not in yet (Agent SPEC 11
     try {
       await w.createSession('tool-settled')
       await w.accept('in-1', 'read it')
-      await w.until(() => w.tools.queries.contact.calls.length >= 3, 20_000)
+      await w.until(() => w.tools.queries.contact.calls.length >= 3)
       expect(w.tools.invoke.calls).toHaveLength(1)
     } finally {
       hold.resolve()

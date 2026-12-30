@@ -541,6 +541,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'agentExecutionControl',
       'agentNestedActions',
       'agentInstanceProvision',
+      'agentCacheWarmth',
       'toolProgramAdmission',
     ],
     injects: [

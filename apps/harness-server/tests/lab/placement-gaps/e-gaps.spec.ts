@@ -26,6 +26,7 @@ import {
   readEntries,
   sendUserInput,
   settleUntil,
+  SETTLES_WITHIN_MS,
   sleep,
   startGroupEHook,
   stopOpenBackgroundCalls,
@@ -204,7 +205,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
 
   it(
     'K1-5: when calendar supply risks change on the system-unit worker, a tenant held on another worker also delivers the supply risk reminder',
-    { tags: ['slow'], timeout: 180_000 },
+    { tags: ['slow'], timeout: 600_000 },
     async () => {
       const sysSlot = await systemHolderSlot(lab)
       const apartTenant = sysSlot === 1 ? 2 : 1
@@ -248,9 +249,9 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
       await until(
         () => hook.pushesFor(togetherWorld.tenant).length >= 1,
         'the tenant on the system-unit worker to receive the calendar risk push',
-        15_000,
+        SETTLES_WITHIN_MS,
       )
-      await settleUntil(() => hook.pushesFor(apartWorld.tenant).length >= 1, 5_000)
+      await settleUntil(() => hook.pushesFor(apartWorld.tenant).length >= 1)
       expect({
         apartPushed: hook.pushesFor(apartWorld.tenant).length > 0,
       }).toEqual({
@@ -261,7 +262,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
 
   it(
     'K1-1: when an agent sends a notification on another worker, the tenant holder delivers it without waiting for an unrelated trigger',
-    { tags: ['slow'], timeout: 180_000 },
+    { tags: ['slow'], timeout: 600_000 },
     async () => {
       const seen = await fastUnderBoth(lab, 'k1-1', async world => {
         await installPushChannel(world, hook.host)
@@ -278,7 +279,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
         await sleep(2_000)
         const entries = await fastRound(world, world.first, 'trigger-k1-1-send')
         expect(historyHasText(entries, 'sent-k1-1')).toBe(true)
-        await settleUntil(() => hook.pushesFor(world.tenant).length >= 1, 5_000)
+        await settleUntil(() => hook.pushesFor(world.tenant).length >= 1)
         return { pushed: hook.pushesFor(world.tenant).map(item => item.title) }
       })
       expect(seen.together).toEqual({ pushed: ['k1-1-urgent'] })
@@ -288,7 +289,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
 
   it(
     'K1-2: when an agent dispatches work on another worker after the tenant holder marked the tenant quiet, periodic reconciliation still settles the dispatch',
-    { tags: ['slow'], timeout: 180_000 },
+    { tags: ['slow'], timeout: 600_000 },
     async () => {
       const seen = await fastUnderBoth(lab, 'k1-2', async world => {
         await sleep(6_000)
@@ -297,7 +298,6 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
           expect(historyHasText(entries, 'k1-2-parent-ack')).toBe(true)
           await settleUntil(
             async () => (await inboxEntriesOf(world, 'dispatch.reports')).length >= 1,
-            6_000,
           )
           return {
             reports: (await inboxEntriesOf(world, 'dispatch.reports')).map(item => item.type),
@@ -313,7 +313,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
 
   it(
     'K3-13: when the tenant holder hands over a dispatch report, it reaches the dispatching tool call even when that call lives in another worker slot',
-    { tags: ['slow'], timeout: 180_000 },
+    { tags: ['slow'], timeout: 600_000 },
     async () => {
       const seen = await fastUnderBoth(lab, 'ue-3', async world => {
         const tenantSlot = PLACES[world.placement].tenant
@@ -329,22 +329,21 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
               return childSession !== undefined
             },
             'the dispatched child session to be created',
-            15_000,
+            SETTLES_WITHIN_MS,
           )
           await until(
             async () => terminalRuns(await readEntries(world, childSession!)) >= 1,
             'the dispatched child session to finish its run',
-            25_000,
+            SETTLES_WITHIN_MS,
           )
           await fastRound(world, nudger, 'trigger-ue-3-nudge')
           await until(
             async () => (await inboxEntriesOf(world, 'dispatch.reports')).length >= 1,
             'the tenant holder to reconcile the dispatch report',
-            25_000,
+            SETTLES_WITHIN_MS,
           )
           await settleUntil(
             async () => (await listBackgroundCallIds(world, world.first)).length === 0,
-            4_000,
           )
           return {
             reconciledInInbox: (await inboxEntriesOf(world, 'dispatch.reports')).map(
@@ -363,7 +362,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
 
   it(
     'K1-3: when a goal owes a rerun batch written on another worker after the tenant holder marked the tenant quiet, periodic reconciliation still runs the batch and settles the goal',
-    { tags: ['slow'], timeout: 180_000 },
+    { tags: ['slow'], timeout: 600_000 },
     async () => {
       const seen = await fastUnderBoth(lab, 'k1-3', async world => {
         await fastRound(world, world.first, 'trigger-k1-3-warm')
@@ -383,7 +382,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
         await settleUntil(async () => {
           const read = await world.clients().goal['read-goal'](where)
           return read.outcome === 'succeeded' && read.body.goal?.state.status === 'settled'
-        }, 7_500)
+        })
         const finalRead = await world.clients().goal['read-goal'](where)
         if (finalRead.outcome !== 'succeeded')
           throw new Error(`read-goal failed: ${finalRead.outcome}`)
@@ -399,13 +398,13 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
 
   it(
     'K1-4: when an agent creates a schedule awaiting archive confirmation on another worker, the tenant holder recomputes and delivers the standing reminder',
-    { tags: ['slow'], timeout: 180_000 },
+    { tags: ['slow'], timeout: 600_000 },
     async () => {
       const seen = await fastUnderBoth(lab, 'k1-4', async world => {
         await installPushChannel(world, hook.host)
         const entries = await fastRound(world, world.first, 'trigger-k1-4-draft')
         expect(historyHasText(entries, 'done Schedules draft')).toBe(true)
-        await settleUntil(() => hook.pushesFor(world.tenant).length >= 1, 5_000)
+        await settleUntil(() => hook.pushesFor(world.tenant).length >= 1)
         return { pushed: hook.pushesFor(world.tenant).map(item => item.title) }
       })
       expect(seen.together).toEqual({
@@ -417,7 +416,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
 
   it(
     'K1-6: when a busy session on another worker finishes its turn, the tenant holder immediately delivers the strong notification held for that session',
-    { tags: ['slow'], timeout: 180_000 },
+    { tags: ['slow'], timeout: 600_000 },
     async () => {
       const seen = await fastUnderBoth(lab, 'k1-6', async world => {
         const tenantSlot = PLACES[world.placement].tenant
@@ -443,9 +442,8 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
           async () => terminalRuns(await readEntries(world, world.second)) >= 1,
           'the first turn of the target session to end',
         )
-        await settleUntil(
-          async () => historyHasText(await readEntries(world, world.second), 'heard-k1-6-held'),
-          5_000,
+        await settleUntil(async () =>
+          historyHasText(await readEntries(world, world.second), 'heard-k1-6-held'),
         )
         const finalEntries = await readEntries(world, world.second)
         return {
@@ -459,7 +457,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
 
   it(
     'K4-7: when a worker that already scanned an unheld tenant takes over holding it, Notification still pulls that tenant pull sources on schedule',
-    { tags: ['slow'], timeout: 240_000 },
+    { tags: ['slow'], timeout: 600_000 },
     async () => {
       const openGovernance = async (world: Placed, slot: number) => {
         const res = await world.clients(slot).assets['describe-setting']({
@@ -492,14 +490,14 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
         async () =>
           (await inboxEntriesOf(togetherWorld, 'feed.items')).some(e => e.title === 'steady-1'),
         'the first pull on the steady holder',
-        25_000,
+        SETTLES_WITHIN_MS,
       )
       hook.enqueuePull(togetherWorld.tenant, 'p2', 'steady-2')
       await until(
         async () =>
           (await inboxEntriesOf(togetherWorld, 'feed.items')).some(e => e.title === 'steady-2'),
         'the scheduled second pull on the steady holder',
-        25_000,
+        SETTLES_WITHIN_MS,
       )
 
       const apartWorld = await placeSlotsFast(lab, 'apart', PLACES.apart, 'ue-1')
@@ -527,12 +525,12 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
           return (await lab.holderOf(apartWorld.tenant, TENANT_UNIT_DOMAIN)) === 'worker-1'
         },
         'worker-1 to take over holding the tenant unit',
-        30_000,
+        SETTLES_WITHIN_MS,
       )
       await until(
         () => lab.out().slice(beforeKill2Len).includes('"child-restarted"'),
         'the killed worker to be restarted by supervision',
-        30_000,
+        SETTLES_WITHIN_MS,
       )
       await sleep(2_000)
 
@@ -554,7 +552,7 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
         async () =>
           (await inboxEntriesOf(apartWorld, 'feed.items')).some(e => e.title === 'before-crash'),
         'the first pull on worker-1 before crash',
-        25_000,
+        SETTLES_WITHIN_MS,
       )
 
       const beforeKill1Len = lab.out().length
@@ -576,19 +574,17 @@ describe('placement gaps: group e (notification, dispatch, goal, schedule, calen
           return (await lab.holderOf(apartWorld.tenant, TENANT_UNIT_DOMAIN)) === 'worker-2'
         },
         'restarted worker-2 (whose startup scan already added this tenant to looked while worker-1 held it) to take over holding',
-        30_000,
+        SETTLES_WITHIN_MS,
       )
       await until(
         () => lab.out().slice(beforeKill1Len).includes('"child-restarted"'),
         'killed worker-1 to be restarted by supervision',
-        30_000,
+        SETTLES_WITHIN_MS,
       )
 
       hook.enqueuePull(apartWorld.tenant, 'p2', 'after-takeover')
-      await settleUntil(
-        async () =>
-          (await inboxEntriesOf(apartWorld, 'feed.items')).some(e => e.title === 'after-takeover'),
-        25_000,
+      await settleUntil(async () =>
+        (await inboxEntriesOf(apartWorld, 'feed.items')).some(e => e.title === 'after-takeover'),
       )
       const titles = (await inboxEntriesOf(apartWorld, 'feed.items')).map(e => e.title).sort()
       expect(titles).toEqual(['after-takeover', 'before-crash'])

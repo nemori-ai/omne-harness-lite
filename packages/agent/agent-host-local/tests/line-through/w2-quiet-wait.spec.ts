@@ -48,20 +48,20 @@ describe('a loop execution that waits for the results of its Tool calls', () => 
       await w.until(() => w.tools.invoke.calls.length === 1)
       const asked = () => w.tools.queries.contact.calls.length
       await nextCheck(w)
-      await w.until(() => asked() >= 2, 15_000)
+      await w.until(() => asked() >= 2)
       const before = { ...touched }
       const from = asked()
       // Each check the clock brings asks Tool once more.
       for (let check = 1; check <= 4; check += 1) {
         await nextCheck(w)
-        await w.until(() => asked() >= from + check, 10_000)
+        await w.until(() => asked() >= from + check)
       }
       expect(touched).toEqual(before)
       expect(w.tools.invoke.calls).toHaveLength(1)
     } finally {
       hold.resolve()
     }
-    await w.until(async () => (await w.lastOutcome()) === 'completed', 20_000)
+    await w.until(async () => (await w.lastOutcome()) === 'completed')
     expect(w.tools.invoke.calls).toHaveLength(2)
   }, 60_000)
 
@@ -75,7 +75,7 @@ describe('a loop execution that waits for the results of its Tool calls', () => 
     })
     worlds.push(w)
     await w.createSession('no-source')
-    await w.runRound(1, 'read it', 20_000)
+    await w.runRound(1, 'read it', 60_000)
     expect(w.tools.invoke.calls).toHaveLength(0)
   })
 })

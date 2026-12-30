@@ -10,8 +10,8 @@ const EXAMPLE = [
 ]
 const EXEMPLARS = 'exemplars using this point:'
 const PORTS = 'ports lent now, a line for each method:'
-const exemplarsOf = (count: number) =>
-  Array.from({ length: count }, (_, n) => `  exemplar-${n} — ${'s'.repeat(180)}`)
+const exemplarsOf = (count: number, says = 180) =>
+  Array.from({ length: count }, (_, n) => `  exemplar-${n} — ${'s'.repeat(says)}`)
 const portsOf = (count: number) =>
   Array.from({ length: count }, (_, n) => [
     `  port-${n}.read({ ${'t'.repeat(80)} })`,
@@ -42,11 +42,22 @@ it('the lines after the exemplars are no exemplars: they stay where those give w
   expect(firstLook(page).slice(-10)).toEqual([PORTS, ...portsOf(2), ...EXAMPLE])
 })
 
-it('where no exemplar has room, their heading is not left behind on its own', () => {
+it('where no exemplar has room, their names are still told, and their heading is not left behind on its own', () => {
+  const page = ['x', 'server', PORTS, ...portsOf(18), EXEMPLARS, ...exemplarsOf(3, 400)]
+  const shown = firstLook(page)
+  expect(shown).toEqual(expect.arrayContaining(portsOf(18)))
+  expect(shown).not.toContain(EXEMPLARS)
+  expect(shown).toContain(
+    'exemplars using this point, show one by its name: exemplar-0, exemplar-1, exemplar-2',
+  )
+  expect(new TextEncoder().encode(shown.join('\n')).length).toBeLessThanOrEqual(4096)
+})
+
+it('where not even the names have room, nothing else is cut for them', () => {
   const page = ['x', 'server', PORTS, ...portsOf(19), EXEMPLARS, ...exemplarsOf(3)]
   const shown = firstLook(page)
   expect(shown).toEqual(expect.arrayContaining(portsOf(19)))
-  expect(shown).not.toContain(EXEMPLARS)
+  expect(shown.some(line => line.startsWith('exemplars using'))).toBe(false)
 })
 
 it('exemplars do not stay without their heading, short as they are: they would read as ports', () => {

@@ -20,7 +20,7 @@
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | `Admit`                                          | `RuntimeSlot.row` 判出 `admit`，`RuntimeSlot.admit` 在第一个 await 之前把槽置为受理中                                           |
 | `AdmitLands`                                     | `runtime.ts` 的 `attemptOpen` 交回日志 `openLoop` 的答复：开启成功起驱动；确定没提交空出槽；结果未知置预约，留着开启记录        |
-| `Recognise`                                      | 同一操作同一请求再来：`row` 判出 `retry`，以留着的开启记录重交；停用中也先认回                                                  |
+| `Recognise`                                      | 同一操作同一请求再来：`row` 判出 `retry`，以留着的开启记录重交；停用中也先认回。这次执行在这里由别的接手（恢复、只做收口）驱动、还没认过这个操作时，`row` 判出 `recall`：问日志认回，位子不动，模型里是原地不动的一步 |
 | `Resume`                                         | `RuntimeSlot.resume`：停用中答不可用；槽里是同一执行的旧驱动就先停它；别的答忙                                                  |
 | `BeginCommit`、`CommitLands`、`CommitRecognised` | 驱动的一次提交与认回（`writes.ts`）；交接在等时驱动在两步之间停下，不开新的                                                     |
 | `BeginEnd`、`EndLands`                           | `EndSteps.close` 写下收尾；`run` 以 `ended` 结束，驱动离开槽                                                                    |

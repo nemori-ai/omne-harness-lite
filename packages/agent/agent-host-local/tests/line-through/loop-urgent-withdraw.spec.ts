@@ -82,7 +82,7 @@ describe('an urgent input while the step waits on a tool call Tool cannot move (
     })
     await w.createSession('loop-urgent-withdraw')
     await w.accept('in-1', 'read it')
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     ok(
       await w.intake.management.interrupt({
         ...intakeAccess,

@@ -60,7 +60,7 @@ describe('writing in a window', { skip: !MAY_USE_THE_SCREEN }, () => {
 
   it('of a page is heard by the page', { timeout: 90_000 }, async () => {
     const stage = new Stage()
-    const { window } = await stage.web(electron, QUIET, 'bench-shell')
+    const { window } = await stage.web(electron(), QUIET, 'bench-shell')
     await expectWritten(stage, window, PAGES, [...PAGE, ...RICH])
   })
 })

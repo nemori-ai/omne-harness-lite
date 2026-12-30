@@ -369,7 +369,7 @@ describe('keys and the history of a tab', () => {
           tab: null,
           destination: { url: 'http://127.0.0.1:9/' },
         }),
-      ).toMatchObject({ kind: 'done' })
+      ).toMatchObject({ kind: 'done', value: { outline: [], events: [{ kind: 'not-opened' }] } })
     } finally {
       await world.dispose()
     }

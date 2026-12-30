@@ -29,6 +29,7 @@ import {
 } from './backend.ts'
 
 export const FAKE_SITE_ORIGIN = 'http://fake.test'
+export const FAKE_SILENT_ORIGIN = 'http://silent.test'
 
 export const NO_SECRETS: SecretResolver = async () => ({ kind: 'refused', reason: 'no-secret' })
 
@@ -197,6 +198,7 @@ class FakeMachine {
 
 class FakePage extends FakePersonPage implements DriverPage {
   history = ['about:blank']
+  private neverShown = false
   away: string | undefined
   at = 0
   generation = 0
@@ -251,12 +253,18 @@ class FakePage extends FakePersonPage implements DriverPage {
   }
   async document() {
     this.enter()
+    if (this.neverShown) throw new Error('this tab never showed a page')
     return String(this.documents)
   }
   async go(destination: { readonly url: string } | { readonly go: 'back' | 'forward' | 'reload' }) {
     this.enter()
     if ('url' in destination) {
       const url = new URL(destination.url)
+      if (url.origin === FAKE_SILENT_ORIGIN) {
+        this.neverShown = this.history.length === 1
+        return 'failed' as const
+      }
+      this.neverShown = false
       this.away = url.origin === FAKE_SITE_ORIGIN ? undefined : url.origin
       this.history = [
         ...this.history.slice(0, this.at + 1),

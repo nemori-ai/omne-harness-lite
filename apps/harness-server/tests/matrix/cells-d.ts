@@ -147,7 +147,7 @@ export const dCells: readonly Cell[] = [
       const longCalls = await client.modelDispatches(long)
       tools.check(
         'a long outage: one call, and it stops at the dispatches the request allows',
-        longCalls.length === 1 && longCalls[0]?.length === 2,
+        longCalls.length === 1 && longCalls[0]?.length === tools.env.sendsOfACall,
         JSON.stringify(longCalls.map(dispatches => dispatches.length)),
       )
       await causeInHistory(tools, client, long)
