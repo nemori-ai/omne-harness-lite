@@ -469,7 +469,7 @@ OTel的forceFlush完成不自动表示每条记录导出成功。提供者核对
 
 [点名来源](../../.meta_harness/design/ubiquitous_language/terms/interaction-and-dispatch.md#ul-mention-source--点名来源--mention-source)也带两个点，键都是来源的名字：服务端的 `session.mention-sources` 管找、核与写给模型的话；客户端的 `session.mention-open` 只管打开。两个点都开着，十一问的答案与官方有哪几份都归[点名的规格](../../packages/session/docs/specs/pointing-at-things.md#点名来源)。
 
-客户端另有五处：通知面板的栏 `notification.inbox-sections` 是一个附着位置；会话交给随身入口两个部位的画法的口（会话列表、打开着的会话、说一句话、去对话页，见[会话的规格](../../packages/session/SPEC.md#协议接入与界面)）是宿主交给贡献方的口；外壳交给反面那一项的口 `turn`（翻到另一面，没有结果，见[外壳契约](../../packages/frontend/SPEC.md#插入位置)）与画布交给挑法与收法的口（挑法拿到 `pick`，把挑中的一个引用交给画布；收法拿到 `place`，把收好的一个引用交给画布摆上，收完调 `done`，见[画布的规格](../../packages/canvas/SPEC.md)）是宿主交给贡献方的口；外壳的瞬时提示与[形口](../../.meta_harness/design/ubiquitous_language/terms/interaction-and-dispatch.md#ul-figure-port--形口--figure-port)是宿主交给贡献方的口，不是拓展点，见[外壳契约](../../packages/frontend/SPEC.md#外壳契约)。
+客户端另有五处：通知面板的块里等着人的事 `notification.place-items` 是一个附着位置；会话交给随身入口两个部位的画法的口（会话列表、打开着的会话、说一句话、去对话页，见[会话的规格](../../packages/session/SPEC.md#协议接入与界面)）是宿主交给贡献方的口；外壳交给反面那一项的口 `turn`（翻到另一面，没有结果，见[外壳契约](../../packages/frontend/SPEC.md#插入位置)）与画布交给挑法与收法的口（挑法拿到 `pick`，把挑中的一个引用交给画布；收法拿到 `place`，把收好的一个引用交给画布摆上，收完调 `done`，见[画布的规格](../../packages/canvas/SPEC.md)）是宿主交给贡献方的口；外壳的瞬时提示与[形口](../../.meta_harness/design/ubiquitous_language/terms/interaction-and-dispatch.md#ul-figure-port--形口--figure-port)是宿主交给贡献方的口，不是拓展点，见[外壳契约](../../packages/frontend/SPEC.md#外壳契约)。
 
 桌面应用的小组件宿主页另有两个按键选画法的点：桌面小组件 `desk.widget`（按小组件的名字放，一项交数据与渲染函数）与菜单栏的标题 `desk.tray-title`（只放一个，一项交一个订阅一句话的函数）。两个点都开着，只在这棵树上；十一问的答案归[桌面应用的规格](../../apps/desktop/SPEC.md#桌面小组件)。
 

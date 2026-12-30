@@ -200,7 +200,7 @@
 > environment**, so when it goes, **all of them go with it**.
 
 - **形态**：对象
-- **出处**：[官方工具：`Shell()`](../../product/official-tools/design.md#tool-shell)（rev 37） · [PF-005 §6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)（rev 9）
+- **出处**：[官方工具：`Shell()`](../../product/official-tools/design.md#tool-shell)（rev 38） · [PF-005 §6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)（rev 9）
 - **⚠️ 别混**：**不是[会话](agent-runtime-loop.md#ul-session--会话--session)。**
   两者**毫无关系**——一个是协作的归属边界，一个是执行环境里的一条命令行。
   **`Shell()` 的命令名 `create_session` / `close_session` 不改**（那是接口），
@@ -789,7 +789,7 @@
 > **EN**: A lock the person puts on the applications of this machine, at one of three widths: one application window, all windows of one run of an application, or every application. Within the locked range the agent can neither look nor act, and the person uses their applications as usual. Only the person puts it on and takes it off. Locking while the agent holds the window is the breaker. Locking a window the person holds keeps it with them while they are away, so that it does not go back by itself.
 
 - **形态**：属性
-- **出处**：[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 37）
+- **出处**：[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 38）
 - **别混**：不是[窗口归属](#ul-window-holder--窗口归属--window-holder)：归属说归谁，锁说 agent 此刻不能碰；也不是[标签锁](#ul-tab-lock--标签锁--tab-lock)，标签锁上之后人也不能操作它；也不是操作系统的锁屏
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
