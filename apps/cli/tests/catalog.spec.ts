@@ -122,6 +122,7 @@ describe('command catalog', () => {
       'workspace',
       'setting',
       'asset',
+      'ext',
       'mcp',
       'media',
       'call',

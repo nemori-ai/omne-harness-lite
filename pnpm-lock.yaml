@@ -619,6 +619,9 @@ importers:
       '@omne-harness/notification-protocol':
         specifier: workspace:*
         version: link:../../packages/notification/notification-protocol
+      '@omne-harness/plugin-protocol':
+        specifier: workspace:*
+        version: link:../../packages/plugin/plugin-protocol
       '@omne-harness/public-contract':
         specifier: workspace:*
         version: link:../../packages/access/public-contract

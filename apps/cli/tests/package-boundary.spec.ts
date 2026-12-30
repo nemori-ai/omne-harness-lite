@@ -15,6 +15,7 @@ const allowed = [
   '@omne-harness/media-protocol',
   '@omne-harness/model-protocol',
   '@omne-harness/notification-protocol',
+  '@omne-harness/plugin-protocol',
   '@omne-harness/public-contract',
   '@omne-harness/schedule-protocol',
   '@omne-harness/sdk',

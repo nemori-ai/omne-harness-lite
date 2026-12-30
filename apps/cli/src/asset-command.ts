@@ -1,8 +1,8 @@
-import { lstat, readdir, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readFile } from 'node:fs/promises'
 import { assetsProtocol, type AssetsProtocol } from '@omne-harness/assets-protocol'
 import { encodeTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { BodyOf } from '@omne-harness/sdk/core'
+import { readableFilesOf, stageFiles, type Broken, type Upload } from './asset-upload.ts'
 import type { CliOutput, CommandEnvironment, CommandSpec, ExitCode } from './cli-types.ts'
 import {
   loadLogin,
@@ -63,9 +63,10 @@ type Context = Readonly<{
   environment: CommandEnvironment
   sent: { messageId: string }
 }>
-type Outcome = CallResult | Readonly<{ kind: 'broken'; reason: string }>
+type Outcome = CallResult | Broken
 
-function capabilityOf(text: string | undefined): Capability | undefined {
+/** `<category>:<name>`. */
+export function capabilityOf(text: string | undefined): Capability | undefined {
   if (text === undefined) return undefined
   const colon = text.indexOf(':')
   const category = text.slice(0, colon)
@@ -287,88 +288,9 @@ async function runCreateData(context: Context, capability: Capability, given: st
   return answer(context, result, operation)
 }
 
-type LocalFile = Readonly<{ path: string; file: string; bytes: number }>
-
-/** Every regular file under the directory with its path in the package; anything else stops it all. */
-async function filesOf(root: string, prefix = ''): Promise<LocalFile[] | string> {
-  const found: LocalFile[] = []
-  const entries = await readdir(join(root, prefix), { withFileTypes: true })
-  for (const entry of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
-    const path = prefix === '' ? entry.name : `${prefix}/${entry.name}`
-    const file = join(root, path)
-    if (entry.isSymbolicLink()) return `${path} is a symbolic link`
-    if (entry.isDirectory()) {
-      const inner = await filesOf(root, path)
-      if (typeof inner === 'string') return inner
-      found.push(...inner)
-    } else if (entry.isFile()) found.push({ path, file, bytes: (await lstat(file)).size })
-    else return `${path} is not a regular file`
-  }
-  return found
-}
-
-async function send(
-  context: Context,
-  upload: string,
-  file: LocalFile,
-  from: number,
-  partBytes: number,
-): Promise<Outcome | 'sent'> {
-  const bytes = new Uint8Array(await readFile(file.file))
-  let offset = from
-  while (offset < bytes.length) {
-    const part = bytes.subarray(offset, offset + partBytes)
-    const { tenant } = context
-    const result = await call(context, 'append-asset-upload', {
-      tenant,
-      upload,
-      path: file.path,
-      offset,
-      bytes: part,
-    })
-    if (result?.kind !== 'response' || result.outcome !== 'succeeded') return result
-    const received = (result.body as { received: number }).received
-    if (received <= offset) return { kind: 'broken', reason: `${file.path} did not advance` }
-    offset = received
-  }
-  return 'sent'
-}
-
-async function uploadAll(
-  context: Context,
-  operation: string,
-  capability: Capability,
-  files: readonly LocalFile[],
-) {
-  const { tenant } = context
-  const manifest = files.map(({ path, bytes }) => ({ path, bytes }))
-  const begun = await call(context, 'begin-asset-upload', {
-    tenant,
-    operation,
-    ...capability,
-    manifest,
-  })
-  if (begun?.kind !== 'response' || begun.outcome !== 'succeeded') return begun
-  const { partBytes, received } = begun.body as {
-    partBytes: number
-    received: readonly { path: string; bytes: number }[]
-  }
-  for (const file of files) {
-    const from = received.find(entry => entry.path === file.path)?.bytes ?? 0
-    const stopped = await send(context, operation, file, from, partBytes)
-    if (stopped !== 'sent') return stopped
-  }
-  return call(context, 'commit-asset-upload', { tenant, upload: operation })
-}
-
 async function runCreateDirectory(context: Context, capability: Capability, directory: string) {
   const { invocation, tenant, output } = context
-  let files: LocalFile[] | string
-  try {
-    files = await filesOf(directory)
-  } catch {
-    files = `cannot read ${directory}`
-  }
+  const files = await readableFilesOf(directory)
   if (typeof files === 'string')
     return localFailure(output, `omne ${invocation.name}: ${files}; nothing was sent\n`)
   const resumed = invocation.values.get(RESUME_OPTION)
@@ -378,7 +300,18 @@ async function runCreateDirectory(context: Context, capability: Capability, dire
     const recalled = await call(context, 'query-asset-operation', { tenant, operation, request })
     if (recalledOutcome(recalled)) return answer(context, recalled, operation)
   }
-  return answer(context, await uploadAll(context, operation, capability, files), operation)
+  const upload: Upload = {
+    call: (named, body) => call(context, named, body),
+    tenant,
+    operation,
+    capability,
+  }
+  const staged = await stageFiles(upload, files)
+  const done =
+    staged === 'staged'
+      ? await call(context, 'commit-asset-upload', { tenant, upload: operation })
+      : staged
+  return answer(context, done, operation)
 }
 
 async function runWatch(context: Context): Promise<ExitCode> {
@@ -439,7 +372,7 @@ async function runAction(context: Context): Promise<ExitCode> {
   }
 }
 
-async function runAsset(
+export async function runAsset(
   args: readonly string[],
   output: CliOutput,
   environment: CommandEnvironment,
