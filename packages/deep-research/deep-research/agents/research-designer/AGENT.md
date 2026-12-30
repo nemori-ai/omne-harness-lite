@@ -2,7 +2,7 @@
 {
   "name": "research-designer",
   "type": "non-master",
-  "summary": "Makes one finished report into a page that people want to read: a design of its own, figures, and interaction, checked in pictures. Give it the path of the Markdown report, who reads it, and the user's brand, template, or taste if there is one. It researches nothing and does not change what the report says.",
+  "summary": "Makes one finished report into a page that people want to read: a design of its own, figures, and interaction, checked in pictures. Send it a report that is checked and corrected, not one still being checked: each later change makes the page again. Give it the path of the Markdown report, who reads it, and the user's brand, template, or taste if there is one. It researches nothing and does not change what the report says.",
   "defaultLoop": "default",
   "defaultModel": {"name": "anthropic/claude-sonnet-5.6"},
   "inherit": {"from": "tenant", "categories": ["skill"], "resident": true},
