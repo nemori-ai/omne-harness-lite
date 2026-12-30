@@ -254,7 +254,11 @@ describe('Ask has no gate', () => {
           value => value.some(item => item.card.question.kind === 'release'),
         )
         expect(released.map(item => item.card.question)).toMatchObject([
-          { kind: 'release', target: { tool: 'Shell', command: 'execute' }, gateTitle: '执行' },
+          {
+            kind: 'release',
+            target: { tool: 'Shell', command: 'execute' },
+            gateTitle: '在宿主机上执行',
+          },
         ])
         expect(toolCalls(world.storageRoot).filter(row => row.tool === 'Shell')).toEqual([])
       })

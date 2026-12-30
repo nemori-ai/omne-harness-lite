@@ -41,7 +41,6 @@ export type LeaseViewHooks = Readonly<{
 
 export type LeaseView = Readonly<{
   lease: EnvironmentLease
-  /** No answer is `unavailable`, and so is one that comes when the lease no longer admits anything. */
   reach: (question: ReachQuestion) => Promise<ReachAnswer>
   invalidate: (invalidation: LeaseInvalidation) => void
 }>
@@ -129,6 +128,19 @@ function handedOperations(
   return [...required, ...optional.filter(operation => typeof extension[operation] === 'function')]
 }
 
+/** No answer, and one that comes when the lease admits nothing any more, let nothing through. */
+const reachBehind =
+  <P>(guard: FacilityGuard<P>, accepting: () => boolean, threw: (detail: string) => void) =>
+  async (question: ReachQuestion): Promise<ReachAnswer> => {
+    let answer: ReachAnswer | undefined
+    try {
+      if (accepting()) answer = await guard.reach?.(question)
+    } catch {
+      threw(`reach ${question.destination.key}`)
+    }
+    return accepting() && answer !== undefined ? answer : { kind: 'unavailable' }
+  }
+
 export function createLeaseView<P>(
   raw: EnvironmentLease,
   guard: FacilityGuard<P>,
@@ -136,10 +148,8 @@ export function createLeaseView<P>(
 ): LeaseView {
   let admitting = true
   let valid = true
-  let settleInvalidated: (value: LeaseInvalidation) => void = () => undefined
-  const invalidated = new Promise<LeaseInvalidation>(resolve => {
-    settleInvalidated = resolve
-  })
+  const { promise: invalidated, resolve: settleInvalidated } =
+    Promise.withResolvers<LeaseInvalidation>()
   const invalidate = (invalidation: LeaseInvalidation) => {
     admitting = false
     if (!valid) return
@@ -181,16 +191,6 @@ export function createLeaseView<P>(
     if (decision !== 'authorized') return refused(request.requestId, decision)
     if (!accepting()) return refused(request.requestId, 'closed')
     return 'pass'
-  }
-
-  const reach = async (question: ReachQuestion): Promise<ReachAnswer> => {
-    let answer: ReachAnswer | undefined
-    try {
-      if (accepting()) answer = await guard.reach?.(question)
-    } catch {
-      hooks.guardThrew(`reach ${question.destination.key}`)
-    }
-    return accepting() && answer !== undefined ? answer : { kind: 'unavailable' }
   }
 
   const retentionEnabledBy: Readonly<Record<RetainingKey, () => boolean>> = {
@@ -290,5 +290,6 @@ export function createLeaseView<P>(
       return releasing
     },
   }
+  const reach = reachBehind(guard, accepting, hooks.guardThrew)
   return Object.freeze({ lease: Object.freeze(lease), invalidate, reach })
 }

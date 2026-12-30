@@ -17,12 +17,10 @@ import { neverStarted, notRun, nothingMet } from './receipt.ts'
 import { confinementRulesOf, type HiddenPlace } from './rules.ts'
 import type { Slot } from './slots.ts'
 
-/** What of this machine a sandbox is made with. */
 export type SandboxMachine = Readonly<{
   home: string
   /** Out of sight in every sandbox: the secrets of the person, the state of this system. */
   hidden: readonly HiddenPlace[]
-  /** The system and the tools installed. */
   installed: readonly string[]
   /** Kept between the sandboxes of a tenant: what their package managers downloaded. Null: nothing is. */
   cacheOf(tenant: TenantId): Promise<string | null>

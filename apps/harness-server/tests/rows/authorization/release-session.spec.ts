@@ -77,11 +77,11 @@ it(
     const exit = await onReleaseTree(options, async tree => {
       await setGate(tree, SHELL, 'read', 'ask', 'shell-read-asks')
       const session = await tree.startSession('start: echo first')
-      const card = await pendingCard(tree, session, 'the run gate')
+      const card = await pendingCard(tree, session, 'the host gate')
       expect(card.question).toMatchObject({
         kind: 'release',
         target: { tool: 'Shell', command: 'execute' },
-        gateTitle: '执行',
+        gateTitle: '在宿主机上执行',
       })
       await answerCard(tree, card, ['--option', 'allow-session'], 'reply-run')
       await endedRuns(tree, session, 1)

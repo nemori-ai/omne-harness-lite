@@ -1,4 +1,3 @@
-import { fork, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import type {
   DestinationKey,
@@ -6,11 +5,12 @@ import type {
   ReachAnswer,
   ReachQuestion,
 } from '@omne-harness/execution-environment-contract'
+import { keepChild } from './child.ts'
 import type { DoorLimits } from './door.ts'
 import type { HolderId } from './reach-table.ts'
 import type { ConnectionRecord, DoorReport } from './record.ts'
 import type { UpstreamSetting } from './upstream.ts'
-import type { News, Order, PortRange } from './wire.ts'
+import type { News, PortRange } from './wire.ts'
 
 /** Answers what a connection of this holder may do. Whatever it throws lets nothing through. */
 export type Asker = (question: ReachQuestion) => Promise<ReachAnswer>
@@ -52,45 +52,15 @@ type Kept = {
   readonly asked: Map<string, AbortController>
   wentDown: boolean
 }
-type Asking = Extract<Order, { n: number }>
-
-const PROGRAM = new URL(
-  import.meta.url.endsWith('.ts') ? './program.ts' : './program.js',
-  import.meta.url,
-)
-const FIRST_WAIT_MS = 100
-const LONGEST_WAIT_MS = 30_000
 const NOTHING: DoorReport = { reached: [], unreached: [], refused: [] }
 
-/** Keeps the process of the proxy going, answers for the doors, and writes down what they tell. */
-export function createEgressProxy({
-  ports,
-  limits,
-  upstream,
-  diagnose = () => undefined,
-}: EgressProxyInput): EgressProxy {
-  const doors = new Map<string, Kept>()
-  const replies = new Map<number, (value: unknown) => void>()
-  let child: ChildProcess | undefined
-  let serial = 0
-  let wait = FIRST_WAIT_MS
-  let retry: NodeJS.Timeout | undefined
-  let isClosed = false
-  const range = Array.from({ length: ports.count }, (_, index) => ports.from + index)
+const setIn = ({ limits, upstream }: EgressProxyInput) => ({ limits, upstream: upstream ?? null })
 
-  const tell = (order: Order) => {
-    if (child?.connected === true) child.send(order, () => undefined)
-  }
-  /** Undefined: the proxy went down before it answered. */
-  const ask = (
-    order: Asking extends infer A ? (A extends unknown ? Omit<A, 'n'> : never) : never,
-  ) =>
-    new Promise<unknown>(settle => {
-      if (child?.connected !== true) return settle(undefined)
-      const n = (serial += 1)
-      replies.set(n, settle)
-      tell({ ...order, n } as Order)
-    })
+export function createEgressProxy(input: EgressProxyInput): EgressProxy {
+  const { ports, diagnose = () => undefined } = input
+  const doors = new Map<string, Kept>()
+  const range = Array.from({ length: ports.count }, (_, index) => ports.from + index)
+  const child = keepChild({ setting: setIn(input), diagnose, hear, down, back })
 
   async function answer({ door: id, holder, to }: Extract<News, { news: 'ask' }>) {
     const door = doors.get(id)
@@ -102,7 +72,7 @@ export function createEgressProxy({
       .then(() => asker({ destination: to, signal: waiting.signal }))
       .catch((): ReachAnswer => ({ kind: 'unavailable' }))
     if (door.asked.get(to.key) === waiting) door.asked.delete(to.key)
-    tell({ order: 'answer', door: id, holder, to: to.key, answer: said })
+    child.tell({ order: 'answer', door: id, holder, to: to.key, answer: said })
   }
   const letGo = (door: Kept | undefined, to: DestinationKey) => {
     door?.asked.get(to)?.abort()
@@ -116,61 +86,37 @@ export function createEgressProxy({
     } catch (error) {
       diagnose(`a line of the record was not written: ${String(error)}`)
     }
-    tell({ order: 'written', line, ok })
+    child.tell({ order: 'written', line, ok })
   }
-  const hear = (news: News) => {
+  function hear(news: Exclude<News, { news: 'done' }>) {
     if (news.news === 'ask') void answer(news)
     else if (news.news === 'let-go') letGo(doors.get(news.door), news.to)
-    else if (news.news === 'write') void write(news)
-    else {
-      replies.get(news.n)?.(news.value)
-      replies.delete(news.n)
-    }
+    else void write(news)
   }
 
-  function wentDown(code: number | null) {
-    child = undefined
-    for (const settle of replies.values()) settle(undefined)
-    replies.clear()
+  function down(): boolean {
     for (const door of doors.values()) {
       door.wentDown = true
       for (const waiting of door.asked.values()) waiting.abort()
       door.asked.clear()
-      const lost = { kind: 'lost', at: Date.now(), call: door.holder?.id ?? null } as const
+      const lost = { kind: 'lost', call: door.holder?.id ?? null } as const
       void door.input.write(lost).catch(() => undefined)
     }
-    if (isClosed) return
-    diagnose(`the proxy went down (${code ?? 'killed'}) with ${doors.size} doors`)
-    if (doors.size === 0) return
-    retry = setTimeout(() => void comeBack(), wait)
-    wait = Math.min(wait * 2, LONGEST_WAIT_MS)
+    return doors.size > 0
   }
   /** A door that comes back knows nothing, and what was brought for its first call is asked about again. */
-  async function comeBack() {
-    start()
+  async function back() {
     await Promise.all(
       [...doors.values()].map(({ id, port, holder }) =>
-        ask({ order: 'open', door: id, ports: [port], holder: holder?.id ?? null, opened: [] }),
+        child.ask({
+          order: 'open',
+          door: id,
+          ports: [port],
+          holder: holder?.id ?? null,
+          opened: [],
+        }),
       ),
     )
-  }
-  function start(): void {
-    if (child !== undefined || isClosed) return
-    const began = fork(PROGRAM, [], {
-      // It gives back the memory of large transfers; nothing of this process goes along.
-      env: { MallocLargeCache: '0' },
-      execArgv: [],
-      stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
-    })
-    child = began
-    began.stderr?.setEncoding('utf8').on('data', (text: string) => diagnose(text.trimEnd()))
-    began.on('message', message => {
-      wait = FIRST_WAIT_MS
-      hear(message as News)
-    })
-    began.on('error', error => diagnose(String(error)))
-    began.once('exit', code => wentDown(code))
-    tell({ order: 'setting', setting: { limits, upstream: upstream ?? null } })
   }
 
   function doorOf(door: Kept): EgressDoor {
@@ -178,16 +124,16 @@ export function createEgressProxy({
       port: door.port,
       async heldBy(holder: Holder | null) {
         door.holder = holder
-        await ask({ order: 'held-by', door: door.id, holder: holder?.id ?? null })
+        await child.ask({ order: 'held-by', door: door.id, holder: holder?.id ?? null })
       },
       async report() {
-        const told = (await ask({ order: 'report', door: door.id })) as DoorReport | undefined
+        const told = (await child.ask({ order: 'report', door: door.id })) as DoorReport | undefined
         const isPart = door.wentDown || told === undefined
         door.wentDown = false
         return { ...(told ?? NOTHING), ...(isPart ? { lost: true as const } : {}) }
       },
       async close() {
-        await ask({ order: 'close', door: door.id })
+        await child.ask({ order: 'close', door: door.id })
         for (const waiting of door.asked.values()) waiting.abort()
         doors.delete(door.id)
       },
@@ -196,26 +142,25 @@ export function createEgressProxy({
 
   return Object.freeze({
     ports,
-    async open(input: DoorInput) {
-      if (isClosed) return undefined
-      start()
+    async open(asked: DoorInput) {
+      child.start()
       const id = randomUUID()
       const taken = new Set([...doors.values()].map(({ port }) => port))
       const door: Kept = {
         id,
-        input,
+        input: asked,
         port: 0,
-        holder: input.holder,
+        holder: asked.holder,
         asked: new Map(),
         wentDown: false,
       }
       doors.set(id, door)
-      const port = await ask({
+      const port = await child.ask({
         order: 'open',
         door: id,
         ports: range.filter(each => !taken.has(each)),
-        holder: input.holder.id,
-        opened: (input.opened ?? []).map(({ destination, by }) => [destination.key, by] as const),
+        holder: asked.holder.id,
+        opened: (asked.opened ?? []).map(({ destination, by }) => [destination.key, by] as const),
       })
       if (typeof port !== 'number') {
         doors.delete(id)
@@ -225,13 +170,7 @@ export function createEgressProxy({
       return doorOf(door)
     },
     async close() {
-      isClosed = true
-      clearTimeout(retry)
-      const last = child
-      if (last === undefined) return
-      const gone = new Promise<void>(settle => last.once('exit', () => settle()))
-      last.kill('SIGKILL')
-      await gone
+      await child.close()
       doors.clear()
     },
   })

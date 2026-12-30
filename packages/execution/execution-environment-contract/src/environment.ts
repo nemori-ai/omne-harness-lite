@@ -56,7 +56,6 @@ export type ProviderAcquireInput = Readonly<{
   ledger: ResourceLedger
   retention?: ScopeTerminalRetention & { readonly released: AbortSignal }
   opened?: readonly OpenedDestination[]
-  /** The guard of this acquisition behind the gate of its lease. Left out: nothing opens but what was brought. */
   reach?(question: ReachQuestion): Promise<ReachAnswer>
 }>
 

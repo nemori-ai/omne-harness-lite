@@ -1,11 +1,10 @@
 import type { DestinationKey } from '@omne-harness/execution-environment-contract'
 
-type Of<K extends string, More = unknown> = Readonly<{ kind: K; at: number; call: string | null }> &
-  More
+type Of<K extends string, More = unknown> = Readonly<{ kind: K; call: string | null }> & More
 type To = Readonly<{ to: DestinationKey }>
 type One = To & Readonly<{ connection: string }>
 
-/** One line of what a sandbox did outside. `opening` is written before anything is sent, or nothing is sent. */
+/** One line of what a sandbox did outside, the moment left to whoever keeps it. `opening` comes before anything is sent. */
 export type ConnectionRecord =
   | Of<'opening', One & Readonly<{ because: string }>>
   | Of<'unreached', One & Readonly<{ why: string }>>

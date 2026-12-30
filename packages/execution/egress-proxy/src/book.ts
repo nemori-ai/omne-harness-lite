@@ -21,7 +21,6 @@ export function createBook(write: WriteRecord, callNow: () => string | null) {
   const refused = new Map<DestinationKey, { times: number } & Told>()
   const refusedEver = new Map<DestinationKey, number>()
   let serial = 0
-  const stamp = () => ({ at: Date.now(), call: callNow() })
 
   /** What one connection carried since it was last told. */
   const news = (one: { bytes: Bytes; told: [number, number] }): [number, number] => {
@@ -42,11 +41,11 @@ export function createBook(write: WriteRecord, callNow: () => string | null) {
     /** Undefined: it could not be written down, so it may not go. */
     async opening(to: DestinationKey, because: string): Promise<OpenLine | undefined> {
       const line = { call: callNow(), connection: String((serial += 1)), to }
-      if (!(await write({ kind: 'opening', at: Date.now(), ...line, because }))) return undefined
+      if (!(await write({ kind: 'opening', ...line, because }))) return undefined
       return {
         unreached(why) {
           unreached.set(to, { times: (unreached.get(to)?.times ?? 0) + 1, why })
-          void write({ kind: 'unreached', at: Date.now(), ...line, why })
+          void write({ kind: 'unreached', ...line, why })
         },
         connected(bytes) {
           const one = { to, bytes, told: [0, 0] as [number, number] }
@@ -55,7 +54,7 @@ export function createBook(write: WriteRecord, callNow: () => string | null) {
           return () => {
             if (!live.delete(one)) return
             add(to, 0, news(one))
-            void write({ kind: 'closed', at: Date.now(), ...line, ...bytes() })
+            void write({ kind: 'closed', ...line, ...bytes() })
           }
         },
       }
@@ -65,7 +64,7 @@ export function createBook(write: WriteRecord, callNow: () => string | null) {
       refused.set(to, { times, why, ...(next === undefined ? {} : { next }) })
       const ever = (refusedEver.get(to) ?? 0) + 1
       refusedEver.set(to, ever)
-      if (ever === 1) void write({ kind: 'refused', ...stamp(), to, why })
+      if (ever === 1) void write({ kind: 'refused', call: callNow(), to, why })
     },
     report(): DoorReport {
       for (const one of live) add(one.to, 0, news(one))
@@ -87,7 +86,9 @@ export function createBook(write: WriteRecord, callNow: () => string | null) {
       await Promise.all(
         [...refusedEver]
           .filter(([, times]) => times > 1)
-          .map(([to, times]) => write({ kind: 'refused-again', ...stamp(), to, times: times - 1 })),
+          .map(([to, times]) =>
+            write({ kind: 'refused-again', call: callNow(), to, times: times - 1 }),
+          ),
       )
     },
   })

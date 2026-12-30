@@ -57,6 +57,7 @@ import {
   rejected,
   replayAnswer,
   unknownAcquisition,
+  providerInputOf,
   type AcquisitionRecord,
   type ProviderEntry,
   type ProviderReceipt,
@@ -393,17 +394,7 @@ export function createEnvironmentRegistry<P>(
     const original = record.original
     let result: ProviderAcquisition
     try {
-      result = await entry.provider.acquire({
-        acquisition: original.acquisition,
-        origin: original.origin,
-        scope: original.scope,
-        placement: original.placement,
-        tenant: original.tenant,
-        ledger: work.ledger,
-        ...(work.retention === undefined ? {} : { retention: work.retention }),
-        ...(original.opened === undefined ? {} : { opened: original.opened }),
-        ...(work.guard.reach === undefined ? {} : { reach: question => work.reach(question) }),
-      })
+      result = await entry.provider.acquire(providerInputOf(original, work))
     } catch {
       diagnose({ event: 'providerThrew', acquisition: original.acquisition })
       result = { kind: 'unknown', acquisition: original.acquisition }
