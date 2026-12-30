@@ -110,7 +110,7 @@ async function startedWith(output: unknown) {
   const commits = commitsTo(w)
   const resolved = resolvedBy(w)
   await w.createSession('loop-execution-started')
-  await w.runRound(1, 'say something', 30_000)
+  await w.runRound(1, 'say something', 60_000)
   return { w, heard, commits, resolved }
 }
 

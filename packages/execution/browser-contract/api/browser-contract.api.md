@@ -290,6 +290,8 @@ export type PageEvent = {
     readonly kind: 'navigated';
     readonly url: string;
 } | {
+    readonly kind: 'not-opened';
+} | {
     readonly kind: 'window-refused';
     readonly url: string;
 } | {

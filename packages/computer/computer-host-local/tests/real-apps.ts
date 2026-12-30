@@ -47,12 +47,14 @@ export const endStarted = (): void => {
   for (const pid of names.flatMap(pidsOf)) process.kill(pid, 'SIGTERM')
 }
 
-/** The engine that shows the pages of the trials. By its place: others of its name may be at work here. */
-export const electron = createRequire(import.meta.resolve('@omne-harness/computer-testbed/stage'))(
-  'electron',
-) as string
+const requireOfStage = createRequire(import.meta.resolve('@omne-harness/computer-testbed/stage'))
+/** The engine that shows the pages of the trials. By its place: others of its name may be at work here.
+ * Asked for by a trial that runs: naming it downloads it where it is missing, and two files at once would break it. */
+export const electron = (): string => requireOfStage('electron') as string
 export const PAGES: Allowed = {
-  app: `com.github.Electron@${resolve(realpathSync(electron), '../../..')}`,
+  get app() {
+    return `com.github.Electron@${resolve(realpathSync(electron()), '../../..')}`
+  },
   class: 'sensitive',
   site: null,
 }

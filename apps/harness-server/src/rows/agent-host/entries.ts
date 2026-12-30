@@ -16,8 +16,6 @@ import {
   type AgentPublicationAuthority,
 } from '@omne-harness/agent-cordis-contract/cordis'
 import { defineEntry } from '@omne-harness/assembly-cordis/cordis'
-import type { ProgramActionAdmission } from '@omne-harness/tool-contract/provider'
-import { toolProgramAdmissionKey } from '@omne-harness/tool-cordis-contract/cordis'
 import type { RowEntry } from '../../row.ts'
 import { monotonicClock } from '../../shutdown.ts'
 
@@ -72,11 +70,6 @@ export function agentHostEntries(): readonly RowEntry[] {
     defineEntry<AgentInstanceProvision<unknown>>({
       key: agentInstanceProvisionKey,
       unavailable: { acquire: unavailable },
-      ...drain,
-    }),
-    defineEntry<ProgramActionAdmission<unknown>>({
-      key: toolProgramAdmissionKey,
-      unavailable: { admit: unanswerable },
       ...drain,
     }),
   ]

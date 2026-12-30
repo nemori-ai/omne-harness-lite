@@ -144,19 +144,29 @@ describe('a question to the process that holds units under a name', () => {
     ])
   })
 
-  it('has one answerer a topic: a second is refused, and the topic is free again once the first was taken away', async () => {
+  it('has one answerer a topic: a second stands by, and answers from when the first was taken away', async () => {
     const one = await holder('w1')
     const two = await holder('w2')
+    const asks = async () => {
+      const answers = await Promise.all([one, two].map(of => of.peers.ask('w2', 'greet', {})))
+      expect(answers[0]).toEqual(answers[1])
+      return answers[0]
+    }
     const first = two.peers.answer('greet', async () => 'first')
-    expect(() => two.peers.answer('greet', async () => 'second')).toThrow(
-      'the topic greet is answered already',
-    )
-    first()
-    first()
-    expect(await one.peers.ask('w2', 'greet', {})).toMatchObject({ kind: 'failed' })
     const second = two.peers.answer('greet', async () => 'second')
-    first()
-    expect(await one.peers.ask('w2', 'greet', {})).toEqual({ kind: 'answered', answer: 'second' })
+    const third = two.peers.answer('greet', async () => 'third')
+    expect(await asks()).toEqual({ kind: 'answered', answer: 'first' })
+    // One that leaves while it stands by takes no turn.
     second()
+    first()
+    first()
+    expect(await asks()).toEqual({ kind: 'answered', answer: 'third' })
+    third()
+    expect(await asks()).toMatchObject({ kind: 'failed' })
+    const again = two.peers.answer('greet', async () => 'again')
+    first()
+    third()
+    expect(await asks()).toEqual({ kind: 'answered', answer: 'again' })
+    again()
   })
 })

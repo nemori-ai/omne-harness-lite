@@ -6,7 +6,7 @@ import type {
   DomainRef,
   StorageNotices,
 } from '@omne-harness/sql-contract'
-import { heldTenants, markOf } from '../rows/work-unit/held-tenants.ts'
+import { heldTenants, inTurn, markOf } from '../rows/work-unit/held-tenants.ts'
 import { NOTICED_AFTER_MS, noticedTenants } from '../rows/work-unit/held-outbox.ts'
 import { textOf, type TenantJob } from '../rows/work-unit/tenant-jobs.ts'
 import { TenantViews } from '../rows/work-unit/tenant-views.ts'
@@ -236,6 +236,7 @@ function makeSignal(ports: LocalityPorts, source: DomainRef | undefined): Signal
 }
 
 export function createLocality(ports: LocalityPorts): LocalityRuntime {
+  const jobs = inTurn(ports.jobs)
   const views = new TenantViews()
   const drops = new Set<(unit: UnitRef) => void>()
   let unfollowViews: (() => void) | undefined
@@ -281,7 +282,7 @@ export function createLocality(ports: LocalityPorts): LocalityRuntime {
       }
     },
     caughtUp,
-    job: (key, run) => makeTenantJob(ports, key, run),
+    job: (key, run) => makeTenantJob({ ...ports, jobs }, key, run),
     systemJob: (_key, run, lost) => makeSystemJob(ports, run, lost),
     signal: (_name, source) => makeSignal(ports, source),
     body: (topic, of, here) => createBody(ports.peers, drops, topic, of, here),

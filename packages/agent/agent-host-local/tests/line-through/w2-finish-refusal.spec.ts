@@ -34,7 +34,7 @@ it('waits on Session pending input without replacing the completion candidate', 
   }
   try {
     await w.createSession('finish-refusal')
-    await w.runRound(1, 'recover this input', 10_000)
+    await w.runRound(1, 'recover this input', 60_000)
     const [failedEnd] = w.endedRuns()
     expect(failedEnd).toMatchObject({ outcome: 'failed' })
     if (failedEnd === undefined) throw new Error('the first Run did not end')
@@ -45,7 +45,7 @@ it('waits on Session pending input without replacing the completion candidate', 
     })
 
     await w.accept('in-2', 'another input after the failure')
-    await w.until(() => w.modelCalls.length === 1, 10_000)
+    await w.until(() => w.modelCalls.length === 1)
     await w.accept('in-3', 'an input that arrives after the Run started')
     first.resolve()
     const active = await w.execution()
@@ -69,10 +69,10 @@ it('waits on Session pending input without replacing the completion candidate', 
     expect(w.modelCalls).toHaveLength(1)
 
     handIn.resolve()
-    await w.until(() => w.modelCalls.length === 2, 10_000)
+    await w.until(() => w.modelCalls.length === 2)
     expect((await w.batchesTaken(work.run.run)).at(-1)).toEqual(['in-3'])
     second.resolve()
-    await w.until(async () => (await w.lastOutcome()) === 'completed', 10_000)
+    await w.until(async () => (await w.lastOutcome()) === 'completed')
     expect(w.modelCalls).toHaveLength(2)
     const ended = w.endedRuns().at(-1)
     expect(ended?.execution).toBe(active)

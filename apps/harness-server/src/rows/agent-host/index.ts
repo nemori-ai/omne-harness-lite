@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { CacheWarmthImpl } from './cache-warmth.ts'
+import { cacheWarmthPlugin } from './cache-warmth.ts'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 import { createAgentTelemetry, type AgentMeasure } from '@omne-harness/agent'
 import {
@@ -13,6 +13,7 @@ import {
 import {
   agentAccessCheckKey,
   agentAdoptionsKey,
+  agentCacheWarmthKey,
   agentClockKey,
   agentConditionsKey,
   agentCompactionKey,
@@ -43,7 +44,7 @@ import { defineRow, type RowBody, type RowHandle } from '../../row.ts'
 import { monotonicClock } from '../../shutdown.ts'
 import { processInstance } from '../telemetry/instance.ts'
 import { agentHostEntries } from './entries.ts'
-import { ReleaseProgramAdmission } from './program-admission.ts'
+import { programAdmissionPlugin } from './program-admission.ts'
 
 const AGENT_HOST_PRINCIPAL = 'agentHostPrincipal'
 
@@ -125,9 +126,7 @@ function handleOf(plugin: AgentHostPlugin): RowHandle {
 function bodyOver(pluginOf: (ctx: Context) => AgentHostPlugin): RowBody {
   return async (ctx, config) => {
     const plugin = pluginOf(ctx)
-    new CacheWarmthImpl(ctx)
     await plugin.apply(ctx, config as AgentHostConfig)
-    new ReleaseProgramAdmission(ctx)
     return handleOf(plugin)
   }
 }
@@ -138,6 +137,7 @@ const AGENT_HOST_PROVIDES = [
   agentExecutionControlKey,
   agentNestedActionsKey,
   agentInstanceProvisionKey,
+  agentCacheWarmthKey,
   toolProgramAdmissionKey,
 ]
 
@@ -178,8 +178,9 @@ export function createAgentHostRowOver(pluginOf: (ctx: Context) => AgentHostPlug
     swap: 'implementation',
     contracts: Object.fromEntries(AGENT_HOST_PROVIDES.map(key => [key, `${key}/1`])),
     entries: agentHostEntries(),
-    // The declaration of the agent's own warmth settings is not of a generation: a version that changes it is no swap.
-    fixed: [agentCacheWarmthSettingsPlugin],
+    // None of these is of a generation: they read a setting, or ask the entry that serves at each call. A topic between
+    // the processes is answered once, so a generation that stands by could not answer it too.
+    fixed: [agentCacheWarmthSettingsPlugin, cacheWarmthPlugin, programAdmissionPlugin],
     Config: agentHostRowConfig,
     body: bodyOver(pluginOf),
   })

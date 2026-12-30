@@ -86,7 +86,7 @@ async function ran(
   const landed = appendedTo(w)
   await w.createSession(`loop-select-${name}`)
   await w.accept('in-1', 'go')
-  await w.until(() => w.endedRuns().length === 1, 20_000)
+  await w.until(() => w.endedRuns().length === 1)
   return { w, landed, history: JSON.stringify(await w.modelView()) }
 }
 const KEPT = ['asked', 'issued', 'blocked', 'fed']

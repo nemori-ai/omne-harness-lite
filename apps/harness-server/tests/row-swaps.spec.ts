@@ -63,11 +63,14 @@ describe('every row of the release says how it is swapped (HS-62)', () => {
     )
   })
 
-  it('a row that swaps its implementation with keys to provide has an entry and a contract for each', () => {
+  it('a row that swaps its implementation with keys to provide has a contract for each, and an entry or a part no generation changes', () => {
     const short = rows.flatMap(row => {
       const declaration = row.declaration
       if (declaration === undefined || row.swap !== 'implementation') return []
-      const entered = new Set((declaration.entries ?? []).map(entry => String(entry.key)))
+      const entered = new Set([
+        ...(declaration.entries ?? []).map(entry => String(entry.key)),
+        ...(declaration.fixed ?? []).flatMap(plugin => plugin.provide ?? []),
+      ])
       return declaration.manifest.provides
         .filter(key => !entered.has(key) || declaration.contracts?.[key] === undefined)
         .map(key => `${row.id}:${key}`)

@@ -52,6 +52,7 @@ import {
   savedTenant,
 } from '../../r9/support.ts'
 import { stopAfterStartup } from '../../support/stop-after-startup.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 const CREDENTIAL = 'alice-pw-MEASURE-7c1d'
 const SESSION_OWNER = '@omne-harness/session'
@@ -133,7 +134,7 @@ async function withRelease<T>(
     plugins: { ...cordis },
     stateRoot: dir.stateRoot,
     stop: controller.signal,
-    readinessTimeoutMs: 15_000,
+    readinessTimeoutMs: READINESS_TIMEOUT_MS,
     shutdownDeadlineMs: 5000,
     write: record => records.push(record),
     stderr: () => {},

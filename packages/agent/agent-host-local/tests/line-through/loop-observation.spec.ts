@@ -25,7 +25,7 @@ describe('the observation of an instance whose execution the loop engine drives'
     })
     await w.createSession('loop-observed')
     await w.accept('in-1', 'read it')
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     const execution = await w.execution()
     const read = ok(await loopJournal(w).loadLoop({ ...w.agentAccess, execution }))
     const instance = read.executionAttachment?.instance
@@ -40,7 +40,7 @@ describe('the observation of an instance whose execution the loop engine drives'
     const watched = (async () => {
       for await (const observed of seen) states.push(observed)
     })()
-    await w.until(() => states.length > 0, 5_000)
+    await w.until(() => states.length > 0)
     expect(states[0]).toMatchObject({ kind: 'state', value: { kind: 'occupied', execution } })
     hold.resolve()
     await w.until(() => w.endedRuns().length === 1, 30_000)
@@ -48,7 +48,7 @@ describe('the observation of an instance whose execution the loop engine drives'
       const last = states.at(-1)
       return last?.kind === 'state' && last.value.kind === 'idle'
     }
-    await w.until(idle, 15_000)
+    await w.until(idle)
     watch.abort()
     await watched
     expect(states.at(-1)).toEqual({ kind: 'ended', reason: 'closed' })

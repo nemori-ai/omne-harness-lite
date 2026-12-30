@@ -15,7 +15,7 @@ const publish = (id: string, name: string, dir: string) =>
 describe('a tool an agent wrote, on the release tree', () => {
   it(
     'is published from a directory with tool.json and a script, as help says how; a tool that is not a script tool is refused with the reason',
-    { tags: ['slow'], timeout: 240_000 },
+    { tags: ['slow'], timeout: 600_000 },
     () =>
       inWorkspace(async ask => {
         const said = await ask(

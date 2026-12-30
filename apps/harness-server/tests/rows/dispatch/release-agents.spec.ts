@@ -757,7 +757,7 @@ describe('the Agents tool on the release tree', () => {
         expect(open).not.toContain(parent)
         expect(open).not.toContain(dispatch.session)
 
-        release(tree)
+        // Not released before the stop arrived: a command let go meanwhile would end on its own.
         const child = await pollUntil(
           'the run of the dispatched session to end',
           () => historyOf(tree, dispatch.session),
@@ -773,6 +773,7 @@ describe('the Agents tool on the release tree', () => {
           row => row?.phase === 'settled',
         )
         expect(stopped?.terminal).toBe('interrupted')
+        release(tree)
       })
     },
   )

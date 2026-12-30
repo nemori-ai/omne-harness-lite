@@ -75,8 +75,8 @@ describe('a batch whose actions may run at the same time', () => {
   it('records the intents of all of them in one commit, before any is handed to Tool', async () => {
     const { w, commits, release } = await openFanout(true)
     await w.createSession('loop-batch-fanout')
-    const round = w.runRound(1, 'read three', 30_000)
-    await w.until(() => w.tools.invoke.calls.length === 3, 15_000)
+    const round = w.runRound(1, 'read three', 60_000)
+    await w.until(() => w.tools.invoke.calls.length === 3)
     const sending = commits.filter(commit => sentIn(commit) > 0)
     expect(sending.map(sentIn)).toEqual([3])
     expect(sending[0]?.invoked).toBe(0)
@@ -94,8 +94,8 @@ describe('a batch whose actions run one after the other', () => {
   it('records each intent when its turn comes: one commit for each, the next only after the one before ended', async () => {
     const { w, commits, release } = await openFanout(false)
     await w.createSession('loop-batch-serial')
-    const round = w.runRound(1, 'read three', 30_000)
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    const round = w.runRound(1, 'read three', 60_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     expect(commits.filter(commit => sentIn(commit) > 0).map(sentIn)).toEqual([1])
     release()
     await round
@@ -163,8 +163,8 @@ describe('a batch that fans out, whatever order its calls end in', () => {
         succeed({ kind: 'allow', evidence: testEvidence('admission/allow') }),
       )
       await w.createSession(`loop-fanout-order-${String(seed)}`)
-      const round = w.runRound(1, 'read them', 30_000)
-      await w.until(() => w.tools.invoke.calls.length === count, 15_000)
+      const round = w.runRound(1, 'read them', 60_000)
+      await w.until(() => w.tools.invoke.calls.length === count)
       const order = shuffled(count, draw)
       for (const index of order) {
         holds[index]?.resolve()

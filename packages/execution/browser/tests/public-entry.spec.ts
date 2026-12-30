@@ -29,6 +29,7 @@ it('the root entry exports the instance, its policy and the page outline', () =>
 it('the testing entry exports a fake backend over a site of its own', () => {
   const testing = testingEntry as Record<string, unknown>
   expect(Object.keys(testing).sort()).toEqual([
+    'FAKE_SILENT_ORIGIN',
     'FAKE_SITE_ORIGIN',
     'NO_SECRETS',
     'NO_TENANT_IDENTITY',

@@ -1,4 +1,4 @@
-import type { Context } from '@deepseek-ai/cordis'
+import type { Context, Plugin } from '@deepseek-ai/cordis'
 import {
   decodeActionId,
   decodeAgentExecutionId,
@@ -9,7 +9,10 @@ import { agentNestedActionsKey } from '@omne-harness/agent-cordis-contract/cordi
 import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { ProgramActionAdmission } from '@omne-harness/tool-contract/provider'
-import { ToolProgramAdmissionService } from '@omne-harness/tool-cordis-contract/cordis'
+import {
+  ToolProgramAdmissionService,
+  toolProgramAdmissionKey,
+} from '@omne-harness/tool-cordis-contract/cordis'
 import {
   createSessionCalls,
   localityKey,
@@ -75,7 +78,7 @@ export function nestedOps(
 }
 
 /** HS-52: what a program does is judged as an action of the Agent run that the consumer of its Code call names, by the process that holds its session. */
-export class ReleaseProgramAdmission extends ToolProgramAdmissionService<unknown> {
+class ReleaseProgramAdmission extends ToolProgramAdmissionService<unknown> {
   readonly admit: ProgramActionAdmission<unknown>['admit']
   constructor(ctx: Context) {
     super(ctx)
@@ -121,6 +124,14 @@ export class ReleaseProgramAdmission extends ToolProgramAdmissionService<unknown
       return admitThrough(through, { ...asked, session }, signal)
     }
   }
+}
+
+export const programAdmissionPlugin: Plugin.Object = {
+  name: 'agent-program-admission',
+  provide: toolProgramAdmissionKey,
+  apply(ctx: Context) {
+    new ReleaseProgramAdmission(ctx)
+  },
 }
 
 function admitHere(ctx: Context, asked: Asked, signal: AbortSignal): Promise<NestedActionVerdict> {

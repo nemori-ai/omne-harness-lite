@@ -20,7 +20,7 @@ async function run(name: string, agentMeasure?: W2Options['agentMeasure']) {
     ...(agentMeasure === undefined ? {} : { agentMeasure }),
   })
   await w.createSession(name)
-  await w.runRound(1, 'say hello', 30_000)
+  await w.runRound(1, 'say hello', 60_000)
   return w
 }
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 原生依赖准备：`pnpm install --frozen-lockfile --ignore-scripts` 之后运行（根脚本 `pnpm run prepare:native`）。
-// 三件事，可重复运行：
+// 四件事，可重复运行：
 //   1. `pnpm -r rebuild node-pty`：只构建 pnpm-workspace.yaml 的 allowBuilds 里放行的这一个原生依赖。
 //      macOS 与 Windows 取预编译包，Linux 没有预编译、由 node-gyp 从源码编译。
 //   2. macOS 上给 node-pty 预编译包里的 spawn-helper 补执行位（0755）。
@@ -8,6 +8,7 @@
 //      上游 1.2.0 的预发行包已带执行位：1.2.0 正式版发行并升级后删除这一步。
 //   3. 准备或核对 `rust/prebuilds/` 下的纯计算原生算子（`darwin-arm64`、`linux-x64`）：已有预编译产物就复用；
 //      缺失且本机装了 `cargo`（由根 `rust-toolchain.toml` 钉住版本）时构建当前平台产物；无工具链且无产物时保留 TS 兜底并写一行说明，不判失败。
+//   4. 给视频成员测试用的 ffmpeg 与 ffprobe 补执行位：它们的安装脚本只做这一件，而安装禁用依赖脚本；ffprobe 发布时没有执行位。
 // 凡是重建 node-pty 目录的安装（删掉 node_modules、新工作树、启动段的重装）都会让执行位再次丢失，所以安装后都调用这里。
 // 只用 Node 标准库：scripts/check-bootstrap.mjs 在依赖还没装好时也要调用它。
 import { spawnSync } from 'node:child_process'
@@ -106,6 +107,19 @@ export function spawnHelperProblems(root, platform = process.platform) {
   return spawnHelpers(root, platform)
     .filter(helper => !helper.machO || !helper.executable)
     .map(helper => `${helper.path}：${helper.machO ? '没有执行位' : '不是 Mach-O 文件'}`)
+}
+
+/** 依赖目录里视频成员测试用的 ffmpeg 与 ffprobe：每个平台一个包，包里一个同名的可执行文件。 */
+export function videoTools(root) {
+  const store = join(root, 'node_modules', '.pnpm')
+  if (!existsSync(store)) return []
+  return readdirSync(store).flatMap(name => {
+    const found = /^@(ff(?:mpeg|probe))-installer\+((?:darwin|linux)-[^@]+)@/u.exec(name)
+    if (found === null) return []
+    const [, tool, target] = found
+    const path = join(store, name, 'node_modules', `@${tool}-installer`, target, tool)
+    return existsSync(path) ? [path] : []
+  })
 }
 
 function findCargo(env, platform) {
@@ -220,6 +234,8 @@ export function prepareNative(
       status: 1,
       output: `${output}spawn-helper 仍不可用：\n${problems.join('\n')}\n删掉 node_modules 后按 CONTRIBUTING.md「准备检出」重装`,
     }
+  for (const path of videoTools(root))
+    if ((statSync(path).mode & 0o111) !== 0o111) chmodSync(path, 0o755)
   const rust = prepareRustOperators(root, { env, platform, arch, forceBuild: forceBuildRust })
   if (rust.status !== 0) return { status: rust.status, output: `${output}${rust.output}` }
   return { status: 0, output: `${output}${rust.output}` }

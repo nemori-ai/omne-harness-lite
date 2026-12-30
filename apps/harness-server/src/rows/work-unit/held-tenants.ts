@@ -3,6 +3,29 @@ import { textOf, type TenantJob } from './tenant-jobs.ts'
 
 type Jobs = Readonly<{ contribute(job: TenantJob): () => void }>
 
+/** One job a key of those contributed here: one that comes while another stands waits behind it, and is contributed when
+ *  those before it left. The next generation of a row stands by beside the old one, and both name the same job. */
+export function inTurn(jobs: Jobs): Jobs {
+  const lines = new Map<string, { job: TenantJob; withdraw?: () => void }[]>()
+  return {
+    contribute(job) {
+      const line = lines.get(job.key) ?? []
+      const mine = { job, ...(line.length === 0 ? { withdraw: jobs.contribute(job) } : {}) }
+      line.push(mine)
+      lines.set(job.key, line)
+      return () => {
+        const at = line.indexOf(mine)
+        if (at < 0) return
+        line.splice(at, 1)
+        mine.withdraw?.()
+        const [next] = line
+        if (at === 0 && next !== undefined) next.withdraw = jobs.contribute(next.job)
+        if (next === undefined) lines.delete(job.key)
+      }
+    },
+  }
+}
+
 export const markOf = (tenant: TenantId | string): string | undefined => {
   if (typeof tenant !== 'string') return textOf(tenant)
   const parsed = tenantCodec.parse(tenant)

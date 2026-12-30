@@ -144,7 +144,7 @@ describe('a loop execution handed over while its tool call is out', () => {
       })
       await first.createSession('loop-handover')
       await first.accept('in-1', 'read it')
-      await first.until(() => first.tools.invoke.calls.length === 1, 15_000)
+      await first.until(() => first.tools.invoke.calls.length === 1)
       const execution = await first.execution()
       const held = await attachmentOf(first, execution)
       if (held === null) throw new Error('the execution has no attachment')
@@ -204,7 +204,7 @@ describe('a loop execution nobody attends, handed over while its tool call is ou
     })
     await first.createSession('loop-unattended-handover', { attendance: 'unattended' })
     await first.accept('in-1', 'read it')
-    await first.until(() => first.tools.invoke.calls.length === 1, 15_000)
+    await first.until(() => first.tools.invoke.calls.length === 1)
     expect(await first.stopHost()).toEqual({ kind: 'settled' })
     await first.close()
 
@@ -343,10 +343,10 @@ describe('a loop execution that is ending', () => {
     })
     await w.createSession('loop-handover-ending')
     await w.accept('in-1', 'say something')
-    await w.until(() => w.modelCalls.length === 1, 15_000)
+    await w.until(() => w.modelCalls.length === 1)
     const execution = await w.execution()
     await cancelRun(w, 'cancel-1')
-    await w.until(async () => (await w.lastOutcome()) === 'cancelled', 15_000)
+    await w.until(async () => (await w.lastOutcome()) === 'cancelled')
     await w.until(async () => {
       const read = await loopJournal(w).loadLoop({ ...w.agentAccess, execution })
       return 'ok' in read && read.ok.controls.some(control => control.command.kind === 'cancel')
@@ -394,7 +394,7 @@ describe('a loop execution that is ending', () => {
     )
     await w.createSession('loop-handover-finishing')
     await w.accept('in-1', 'say something')
-    await w.until(() => asked === 1, 15_000)
+    await w.until(() => asked === 1)
     const execution = await w.execution()
     const held = await attachmentOf(w, execution)
     const reloaded = reload(w, execution, held)
@@ -414,7 +414,7 @@ describe('a loop drive that throws', () => {
     })
     await w.createSession('loop-handover-throws')
     await w.accept('in-1', 'read it')
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     const execution = await w.execution()
     const held = await attachmentOf(w, execution)
     // Every read of the record from here on is the drive's, and throws.
@@ -424,7 +424,7 @@ describe('a loop drive that throws', () => {
     }
     let answer: unknown = 'unanswered'
     void reload(w, execution, held).then(answered => (answer = answered))
-    await w.until(() => answer !== 'unanswered', 15_000)
+    await w.until(() => answer !== 'unanswered')
     expect(answer).toMatchObject({ failure: { kind: 'unavailable', owner: 'loop-engine' } })
   })
 })
@@ -437,7 +437,7 @@ describe('a loop execution asked to hand over by a reload and by the ordered sto
     })
     await w.createSession('loop-handover-both')
     await w.accept('in-1', 'read it')
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     const execution = await w.execution()
     const held = await attachmentOf(w, execution)
     const journal = loopJournal(w) as { loadLoop: (input: never) => Promise<unknown> }
@@ -450,7 +450,7 @@ describe('a loop execution asked to hand over by a reload and by the ordered sto
       return load(input)
     }
     const reloaded = reload(w, execution, held)
-    await w.until(() => reads > 0, 15_000)
+    await w.until(() => reads > 0)
     const stopped = w.stopHost()
     await Promise.race([stopped, new Promise(resolve => setTimeout(resolve, 500))])
     gate.resolve()
@@ -492,7 +492,7 @@ describe('a loop execution whose handover the Journal does not take', () => {
     })
     await w.createSession('loop-handover-outpaced')
     await w.accept('in-1', 'read it')
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     const journal = w.ctx.get(agentJournalKey) as { detach: (input: never) => Promise<unknown> }
     journal.detach = () => Promise.resolve({ failure: { kind: 'stale-advance' } })
     expect(await w.stopHost()).toEqual({ kind: 'settled' })
@@ -506,7 +506,7 @@ describe('a loop execution whose handover the Journal does not take', () => {
     })
     await w.createSession('loop-handover-refused')
     await w.accept('in-1', 'read it')
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     const execution = await w.execution()
     const held = await attachmentOf(w, execution)
     if (held === null) throw new Error('the execution has no attachment')

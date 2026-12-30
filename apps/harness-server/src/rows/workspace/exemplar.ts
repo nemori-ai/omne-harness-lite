@@ -6,7 +6,7 @@ const MANIFEST = JSON.stringify(
     name: 'recipe-box',
     summary: 'Shows a directory of recipes, one Markdown file a dish, as a box to leaf through.',
     server: {
-      needs: ['workspace-files'],
+      needs: ['workspace-files', 'own-calls'],
       members: [
         {
           point: 'workspace.conventions',
@@ -91,7 +91,21 @@ const TOOLS_JS = [
   '    : { kind: "busy", why: `the files of the workspace cannot be read now: ${reason ?? outcome}`, again: "later" },',
   '})',
   '',
-  'export const tools = () => ({ tools: { using: {',
+  '// Nothing is kept: what was asked before stands in the calls of these tools in the conversation.',
+  'const asked = {',
+  '  summary: "Lists the ingredients asked for before in this conversation.",',
+  '  params: { type: "object", properties: {} },',
+  '  effect: "read",',
+  '  async run(_, { ports }) {',
+  '    const read = await ports["own-calls"].recent({ most: 20 })',
+  '    if (read.outcome !== "done")',
+  '      return { failure: { kind: "refused", by: "the port own-calls", words: read.reason ?? read.outcome } }',
+  '    const before = read.value.calls.filter(({ tool, outcome }) => tool === "recipes__using" && outcome === "completed")',
+  '    return { asked: before.map(({ arguments: given }) => (given.params ?? given).ingredient) }',
+  '  },',
+  '}',
+  '',
+  'export const tools = () => ({ tools: { asked, using: {',
   '  summary: "Finds the dishes of a box of recipes that use an ingredient.",',
   '  params: {',
   '    type: "object",',
@@ -185,6 +199,6 @@ const RECIPES_JS = [
 export const recipeBoxExemplar = exemplarEntry('recipe-box', 'workspace', {
   title: 'A directory seen by its convention',
   summary:
-    'Says how a directory of recipes is recognised and what an agent is told of it, draws one beside a session, and gives the agent a tool that reads the files in it through workspace-files and never asks.',
+    'Says how a directory of recipes is recognised and what an agent is told of it, draws one beside a session, and gives the agent tools that read its files and their own earlier calls and never ask.',
   files: { 'plugin.json': MANIFEST, 'recipes.js': RECIPES_JS, 'tools.js': TOOLS_JS },
 })

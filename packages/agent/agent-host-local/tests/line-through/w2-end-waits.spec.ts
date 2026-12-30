@@ -69,13 +69,13 @@ describe('a run whose end a member has no conclusion on', () => {
     worlds.push(w)
     await w.createSession('end-waits')
     await w.accept('in-1', 'do it')
-    await w.until(() => asked.length >= 1, 10_000)
+    await w.until(() => asked.length >= 1)
     expect(asked.every(({ name }) => name === 'waits')).toBe(true)
 
     await w.accept('in-2', 'one thing more')
-    await w.until(() => w.modelCalls.length === 2, 10_000)
+    await w.until(() => w.modelCalls.length === 2)
     settled = true
-    await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+    await w.until(async () => (await w.lastOutcome()) === 'completed')
 
     expect(w.modelCalls).toHaveLength(2)
     expect(w.endedRuns()).toHaveLength(1)

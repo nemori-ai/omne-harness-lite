@@ -56,7 +56,7 @@ describe('where an execution stands, as the instance that drives it shows it (AG
     })
     await w.createSession('loop-stood')
     await w.accept('in-1', 'read both')
-    await w.until(() => w.tools.invoke.calls.length === 2, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 2)
     const execution = await w.execution()
     const read = ok(await loopJournal(w).loadLoop({ ...w.agentAccess, execution }))
     const directory = w.ctx.get(agentInstancesKey) as AgentDirectory<unknown> | undefined
@@ -84,7 +84,7 @@ describe('where an execution stands, as the instance that drives it shows it (AG
       const shares = sharesNow()
       return shares.includes('returned') && shares.some(share => typeof share !== 'string')
     }
-    await w.until(oneEnded, 15_000)
+    await w.until(oneEnded)
     const last = shown.at(-1)
     if (last?.kind !== 'standing') throw new Error('no standing is shown')
     expect(last.value.root).toMatchObject({ node: 'both', call: null })
@@ -97,7 +97,7 @@ describe('where an execution stands, as the instance that drives it shows it (AG
 
     hold.resolve()
     await w.until(() => w.endedRuns().length === 1, 30_000)
-    await w.until(() => shown.at(-1)?.kind === 'absent', 15_000)
+    await w.until(() => shown.at(-1)?.kind === 'absent')
     watch.abort()
     await watched
     expect(shown.at(-1)).toEqual({ kind: 'ended', reason: 'closed' })

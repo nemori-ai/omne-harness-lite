@@ -97,6 +97,8 @@ function eventLine(event: PageEvent): string {
   switch (event.kind) {
     case 'navigated':
       return `- the page went to ${event.url}`
+    case 'not-opened':
+      return '- it did not open: nothing answered at the address, or there is nothing to go to; the tab stays as it was'
     case 'window-refused':
       return `- the page tried to open a window at ${event.url}; not opened`
     case 'download-refused':

@@ -211,6 +211,8 @@ describe('a reply above 2 MiB on the release tree', () => {
           {
             permission: 'bypass-permissions',
             model: MODEL,
+            // The reply takes more of the window than a compaction is due at: here it is to go back whole.
+            compactionTriggerPercent: '100',
             unacknowledgedResults: 4,
             script: ({ asked }) => {
               requests.push(asked)

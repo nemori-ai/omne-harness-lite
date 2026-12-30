@@ -3,6 +3,8 @@ import type { OfficialDeclares } from '@omne-harness/plugin-official/cordis'
 /** The system component goals act as. */
 export const GOAL_COMPONENT = 'goal'
 
+export const TOOLS_POINT = 'tool.tools'
+
 /** What goals need read before any of their code runs. */
 export const goalDeclares = {
   package: '@omne-harness/goal-plugin',
@@ -11,6 +13,7 @@ export const goalDeclares = {
   tools: [
     {
       name: 'Goal',
+      point: TOOLS_POINT,
       package: '@omne-harness/goal-tools',
       export: 'goalToolModule',
       capabilities: [],

@@ -104,8 +104,10 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
         // The page of the ports says how a plugin asks for one, and has a line for the methods of each.
         const ports = shown[points.indexOf('plugin.ports')] ?? ''
         expect(ports).toContain('under needs on its server side')
+        // What is placed now is shown as far as it fits; the lines of the methods are there to the last port.
         const lent = [...ports.matchAll(/^  借给 Plugin 的口「(.+?)」/gmu)].map(([, key]) => key)
-        expect(lent).toContain('workspace-files')
+        expect(lent).toContain('intake')
+        expect(ports).toContain('\n  workspace-files.')
         for (const key of lent) expect(ports).toContain(`\n  ${key ?? ''}.`)
         expect(ports).toMatch(/^  notifications\.send\(\{ .+ \}\)/mu)
         expect(ports).toMatch(/^  web\.fetch\(\{ url \}\) — only GET is sent$/mu)
