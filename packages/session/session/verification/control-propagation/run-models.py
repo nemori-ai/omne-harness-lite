@@ -28,7 +28,9 @@ CASES = {
     "bad-propagating-filter": ("invariant", "ReplayOnlyWhilePropagating"),
     "bad-association": ("invariant", "TargetSafe"),
     "bad-ignore-stopped": ("invariant", "NoSendAfterCommitted"),
+    "bad-backoff-in-lane": ("temporal", "ControlGetsOut"),
     "valid-cancel-run": ("positive", None),
+    "valid-held-seat": ("positive", None),
     "valid-stop-call": ("positive", None),
 }
 

@@ -6,12 +6,13 @@
    e2 the execution of the successor Run R2. *)
 EXTENDS Naturals, Sequences, FiniteSets
 
-CONSTANTS MaxReplays, Kind, Bugs
+CONSTANTS MaxReplays, Kind, HeldSeat, Bugs
 BugNames == {"outbound-in-serial", "close-waits-outbound", "no-replay-bound",
              "skip-query", "no-propagating-filter", "no-unique-association",
-             "ignore-stopped"}
+             "ignore-stopped", "backoff-in-lane"}
 ASSUME /\ MaxReplays \in Nat /\ MaxReplays >= 1
        /\ Kind \in {"cancel-run", "stop-call"}
+       /\ HeldSeat \in BOOLEAN
        /\ Bugs \subseteq BugNames
 
 VARIABLES
@@ -27,14 +28,15 @@ VARIABLES
   target,         \* the execution the outbound in flight carries
   pendingUnknown, \* a send ended commit-unknown and no query has settled it
   committed,      \* a query answered committed
-  adv,            \* the S1/C2 task of the successor Run: idle | queued
+  adv,            \* the S1/C2 task of the successor Run: idle | queued | backoff
+  seat,           \* the execution slot of the Agent: held by R1 | free
   closed,         \* lifecycle.close started
   closeDone,      \* lifecycle.close returned
   assocSafe,      \* observation: every outbound carried the unique original execution
   replaySafe      \* observation: every round started while the control was propagating
 
 vars == <<cstate, run1, run2, replaced, lane, ctl, phase, attempts, sends,
-          outbound, target, pendingUnknown, committed, adv, closed, closeDone,
+          outbound, target, pendingUnknown, committed, adv, seat, closed, closeDone,
           assocSafe, replaySafe>>
 
 Executions == {"e1", "e1b", "e2"}
@@ -70,6 +72,7 @@ Init ==
   /\ pendingUnknown = FALSE
   /\ committed = FALSE
   /\ adv = "idle"
+  /\ seat = IF HeldSeat THEN "held" ELSE "free"
   /\ closed = FALSE
   /\ closeDone = FALSE
   /\ assocSafe = TRUE
@@ -83,14 +86,14 @@ Launch ==
   /\ ctl' = "queued"
   /\ lane' = Append(lane, "control")
   /\ UNCHANGED <<cstate, run1, run2, replaced, phase, attempts, sends, outbound,
-       target, pendingUnknown, committed, adv, closed, closeDone, assocSafe, replaySafe>>
+       target, pendingUnknown, committed, adv, seat, closed, closeDone, assocSafe, replaySafe>>
 
 (* scheduling.serial hands the lane to the task. *)
 BeginRead ==
   /\ ctl = "queued" /\ HeadIs("control")
   /\ ctl' = "reading"
   /\ UNCHANGED <<cstate, run1, run2, replaced, lane, phase, attempts, sends, outbound,
-       target, pendingUnknown, committed, adv, closed, closeDone, assocSafe, replaySafe>>
+       target, pendingUnknown, committed, adv, seat, closed, closeDone, assocSafe, replaySafe>>
 
 (* step: read the snapshot, no propagating control or no unique association, stop. *)
 Stop ==
@@ -99,7 +102,7 @@ Stop ==
   /\ ctl' = "idle"
   /\ lane' = Tail(lane)
   /\ UNCHANGED <<cstate, run1, run2, replaced, phase, attempts, sends, outbound,
-       target, pendingUnknown, committed, adv, closed, closeDone, assocSafe, replaySafe>>
+       target, pendingUnknown, committed, adv, seat, closed, closeDone, assocSafe, replaySafe>>
 
 (* step: one round, one outbound. The correct design releases the lane here;
    the outbound-in-serial defect keeps it until the outbound answers. *)
@@ -116,7 +119,7 @@ Send ==
        ELSE outbound' = "control" /\ ctl' = "sending" /\ sends' = sends + 1
   /\ lane' = IF "outbound-in-serial" \in Bugs THEN lane ELSE Tail(lane)
   /\ UNCHANGED <<cstate, run1, run2, replaced, phase, pendingUnknown, committed,
-       adv, closed, closeDone>>
+       adv, seat, closed, closeDone>>
 
 (* 'again': the loop checks closed and the budget, then enters the lane again. *)
 Again ==
@@ -146,7 +149,7 @@ RespondControl(r) ==
                    ELSE /\ outbound' = "query" /\ phase' = "query" /\ ctl' = "querying"
                         /\ UNCHANGED <<lane, target>>
   /\ UNCHANGED <<cstate, run1, run2, replaced, attempts, sends, committed, adv,
-       closed, closeDone, assocSafe, replaySafe>>
+       seat, closed, closeDone, assocSafe, replaySafe>>
 
 (* The Agent answers port.query. commit-unknown of the same round is asked here too,
    so the in-flight query keeps the target and, under the defect, the lane. *)
@@ -166,7 +169,7 @@ RespondQuery(r) ==
            [] r = "excluded" ->
                 /\ pendingUnknown' = FALSE /\ phase' = "send" /\ Again
                 /\ UNCHANGED committed
-  /\ UNCHANGED <<cstate, run1, run2, replaced, attempts, sends, adv, closed,
+  /\ UNCHANGED <<cstate, run1, run2, replaced, attempts, sends, adv, seat, closed,
        closeDone, assocSafe, replaySafe>>
 
 (* scheduling.wait elapsed, or returned false because the instance closed. *)
@@ -176,14 +179,14 @@ EndWait ==
        THEN ctl' = "idle" /\ UNCHANGED lane
        ELSE ctl' = "queued" /\ lane' = Append(lane, "control")
   /\ UNCHANGED <<cstate, run1, run2, replaced, phase, attempts, sends, outbound,
-       target, pendingUnknown, committed, adv, closed, closeDone, assocSafe, replaySafe>>
+       target, pendingUnknown, committed, adv, seat, closed, closeDone, assocSafe, replaySafe>>
 
 (* At close the task stops waiting for the outbound. The outbound stays in flight. *)
 AbandonOutbound ==
   /\ closed /\ ctl \in {"sending", "querying"} /\ Abandonable
   /\ ctl' = "idle"
   /\ UNCHANGED <<cstate, run1, run2, replaced, lane, phase, attempts, sends, outbound,
-       target, pendingUnknown, committed, adv, closed, closeDone, assocSafe, replaySafe>>
+       target, pendingUnknown, committed, adv, seat, closed, closeDone, assocSafe, replaySafe>>
 
 -----------------------------------------------------------------------------
 (* S1 wakes for the successor Run once R1 is terminal and hands C2 to the lane. *)
@@ -192,30 +195,44 @@ TriggerAdvance ==
   /\ adv' = "queued"
   /\ lane' = Append(lane, "advance")
   /\ UNCHANGED <<cstate, run1, run2, replaced, ctl, phase, attempts, sends, outbound,
-       target, pendingUnknown, committed, closed, closeDone, assocSafe, replaySafe>>
+       target, pendingUnknown, committed, seat, closed, closeDone, assocSafe, replaySafe>>
 
-(* openRun inside the lane: startRun and invoke, abstracted to one answered step. *)
+(* openRun inside the lane: startRun and invoke, abstracted to one answered step.
+   A slot still held by R1 answers busy: the task waits and tries again. The correct
+   design leaves the lane for that wait; the backoff-in-lane defect keeps it. The
+   delays do not run out here: running out only ends the defect after their sum. *)
 OpenRun ==
   /\ adv = "queued" /\ HeadIs("advance")
-  /\ adv' = "idle"
-  /\ lane' = Tail(lane)
-  /\ run2' = IF closed THEN run2 ELSE "started"
+  /\ IF ~closed /\ seat = "held"
+       THEN /\ adv' = "backoff" /\ run2' = run2
+            /\ lane' = IF "backoff-in-lane" \in Bugs THEN lane ELSE Tail(lane)
+       ELSE /\ adv' = "idle" /\ run2' = (IF closed THEN run2 ELSE "started")
+            /\ lane' = Tail(lane)
   /\ UNCHANGED <<cstate, run1, replaced, ctl, phase, attempts, sends, outbound,
-       target, pendingUnknown, committed, closed, closeDone, assocSafe, replaySafe>>
+       target, pendingUnknown, committed, seat, closed, closeDone, assocSafe, replaySafe>>
+
+(* The delay elapsed, or close ended the wait. *)
+EndBackoff ==
+  /\ adv = "backoff"
+  /\ IF closed
+       THEN adv' = "idle" /\ lane' = (IF InLane("advance") THEN Tail(lane) ELSE lane)
+       ELSE adv' = "queued" /\ lane' = (IF InLane("advance") THEN lane ELSE Append(lane, "advance"))
+  /\ UNCHANGED <<cstate, run1, run2, replaced, ctl, phase, attempts, sends, outbound,
+       target, pendingUnknown, committed, seat, closed, closeDone, assocSafe, replaySafe>>
 
 -----------------------------------------------------------------------------
 RequestClose ==
   /\ ~closed
   /\ closed' = TRUE
   /\ UNCHANGED <<cstate, run1, run2, replaced, lane, ctl, phase, attempts, sends,
-       outbound, target, pendingUnknown, committed, adv, closeDone, assocSafe, replaySafe>>
+       outbound, target, pendingUnknown, committed, adv, seat, closeDone, assocSafe, replaySafe>>
 
 (* lifecycle.close returns when every spawned task has settled. *)
 CloseDone ==
   /\ closed /\ ~closeDone /\ ctl = "idle" /\ adv = "idle"
   /\ closeDone' = TRUE
   /\ UNCHANGED <<cstate, run1, run2, replaced, lane, ctl, phase, attempts, sends,
-       outbound, target, pendingUnknown, committed, adv, closed, assocSafe, replaySafe>>
+       outbound, target, pendingUnknown, committed, adv, seat, closed, assocSafe, replaySafe>>
 
 (* Environment: receive(control) reconciles the control; a replacement execution
    of R1 appears; R1 reaches a terminal state by a normal interpretation. *)
@@ -223,24 +240,31 @@ Reconcile ==
   /\ cstate = "propagating"
   /\ cstate' = "reconciled"
   /\ UNCHANGED <<run1, run2, replaced, lane, ctl, phase, attempts, sends, outbound,
-       target, pendingUnknown, committed, adv, closed, closeDone, assocSafe, replaySafe>>
+       target, pendingUnknown, committed, adv, seat, closed, closeDone, assocSafe, replaySafe>>
 
 Replace ==
   /\ ~replaced
   /\ replaced' = TRUE
   /\ UNCHANGED <<cstate, run1, run2, lane, ctl, phase, attempts, sends, outbound,
+       target, pendingUnknown, committed, adv, seat, closed, closeDone, assocSafe, replaySafe>>
+
+(* R1's driver leaves the slot once the Agent heard the control. *)
+Leave ==
+  /\ seat = "held" /\ sends > 0
+  /\ seat' = "free"
+  /\ UNCHANGED <<cstate, run1, run2, replaced, lane, ctl, phase, attempts, sends, outbound,
        target, pendingUnknown, committed, adv, closed, closeDone, assocSafe, replaySafe>>
 
 FinishRun1 ==
   /\ run1 = "active"
   /\ run1' = "terminal"
   /\ UNCHANGED <<cstate, run2, replaced, lane, ctl, phase, attempts, sends, outbound,
-       target, pendingUnknown, committed, adv, closed, closeDone, assocSafe, replaySafe>>
+       target, pendingUnknown, committed, adv, seat, closed, closeDone, assocSafe, replaySafe>>
 
 -----------------------------------------------------------------------------
 Internal == Launch \/ BeginRead \/ Stop \/ Send \/ EndWait \/ AbandonOutbound
-            \/ TriggerAdvance \/ OpenRun \/ CloseDone
-Environment == RequestClose \/ Reconcile \/ Replace \/ FinishRun1
+            \/ TriggerAdvance \/ OpenRun \/ EndBackoff \/ CloseDone
+Environment == RequestClose \/ Reconcile \/ Replace \/ FinishRun1 \/ Leave
                \/ (\E r \in {"ok", "busy", "rejected", "commit-unknown"} : RespondControl(r))
                \/ (\E r \in {"committed", "unknown", "excluded"} : RespondQuery(r))
 Next == Internal \/ Environment
@@ -250,7 +274,8 @@ Next == Internal \/ Environment
 InternalFairness ==
   /\ WF_vars(Launch) /\ WF_vars(BeginRead) /\ WF_vars(Stop) /\ WF_vars(Send)
   /\ WF_vars(EndWait) /\ WF_vars(AbandonOutbound)
-  /\ WF_vars(TriggerAdvance) /\ WF_vars(OpenRun) /\ WF_vars(CloseDone)
+  /\ WF_vars(TriggerAdvance) /\ WF_vars(OpenRun) /\ WF_vars(EndBackoff)
+  /\ WF_vars(CloseDone)
 Spec == Init /\ [][Next]_vars /\ InternalFairness
 
 -----------------------------------------------------------------------------
@@ -267,7 +292,7 @@ TypeOK ==
   /\ (outbound = "none") <=> (target = "none")
   /\ (ctl \in {"sending", "querying"}) => outbound # "none"
   /\ pendingUnknown \in BOOLEAN /\ committed \in BOOLEAN
-  /\ adv \in {"idle", "queued"}
+  /\ adv \in {"idle", "queued", "backoff"} /\ seat \in {"held", "free"}
   /\ closed \in BOOLEAN /\ closeDone \in BOOLEAN /\ (closeDone => closed)
   /\ assocSafe \in BOOLEAN /\ replaySafe \in BOOLEAN
 
@@ -275,8 +300,12 @@ LaneConsistent ==
   /\ (ctl \in {"queued", "reading"}) => InLane("control")
   /\ (ctl \in {"idle", "waiting"}) => ~InLane("control")
   /\ (ctl = "reading") => HeadIs("control")
-  /\ (adv = "queued") <=> InLane("advance")
+  /\ (adv = "queued") => InLane("advance")
+  /\ (adv = "idle") => ~InLane("advance")
   /\ ("outbound-in-serial" \notin Bugs) => ((ctl \in {"sending", "querying"}) => ~InLane("control"))
+
+(* The wait of a retry holds nothing the other side needs in order to give way. *)
+BackoffLeavesLane == (adv = "backoff") => ~InLane("advance")
 
 (* P1 safety *)
 TargetSafe == assocSafe
@@ -292,6 +321,10 @@ ReplayOnlyWhilePropagating == replaySafe
 NoInternalDeadlock == closed => (closeDone \/ ENABLED Internal)
 
 (* P2 liveness, checked without any fairness on the Agent's answers *)
-SuccessorProgress == (run1 = "terminal" /\ ~closed) ~> (run2 = "started" \/ closed)
+SuccessorProgress ==
+  (run1 = "terminal" /\ seat = "free" /\ ~closed) ~> (run2 = "started" \/ closed)
+(* The control R1's driver must hear before it leaves goes out although R2 is waiting for the slot. *)
+ControlGetsOut ==
+  (Propagating /\ ~closed) ~> (sends > 0 \/ cstate = "reconciled" \/ replaced \/ closed)
 CloseProgress == closed ~> closeDone
 =============================================================================

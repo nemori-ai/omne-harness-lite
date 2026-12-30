@@ -10,9 +10,10 @@
 | ----------------------------- | -------------------------------------------------------------- |
 | `Sample`、`Cancel`、`Elapsed` | 调度等待在采样前登记取消，处理答复前再核信号，完成后移除监听器 |
 | `Retry`、`Exhaust`            | 推进的有限退避、原 attempt 重读、次数耗尽诊断                  |
+| `Notice`                      | 执行的事件被解释过，占着的执行槽可能让出：答忙的等待当场再试   |
 | `OriginalOperation`           | 发起与有界收束复用原身份；未知重放固定请求                     |
 
-配置：`wait` 是正控，无反例；`bad-ignore-abort`、`bad-new-operation`、`bad-skip-wait` 各去掉一条规则，命中各自在 `expect.txt` 里登记的性质。
+配置：`wait` 是正控，无反例；`bad-ignore-abort`、`bad-new-operation`、`bad-skip-wait`、`bad-ignore-notice` 各去掉一条规则，命中各自在 `expect.txt` 里登记的性质。
 
 ## control-propagation
 
@@ -28,7 +29,8 @@
 | `phase`、`attempts`、`sends`  | 重放记录：发送、查询或停止，每轮计一次的尝试数，出站控制的次数 |
 | `outbound`、`target`          | 在途出站的种类与它携带的执行身份                               |
 | `pendingUnknown`、`committed` | 一次发送以提交未知结束而没有查询结清；查询已返回已提交         |
-| `adv`                         | 后继 Run 的推进任务：空闲或排队                                |
+| `adv`                         | 后继 Run 的推进任务：空闲、排队或退避                          |
+| `seat`                        | Agent 的执行槽：第一个 Run 占着，或空着                        |
 | `closed`、`closeDone`         | 关闭已开始、已返回                                             |
 
 | 动作                                 | 抽象边界                                                                                                         |
@@ -39,6 +41,7 @@
 | `RespondControl`、`RespondQuery`     | Agent 应答：成功与忙进入等待，拒绝停止，提交未知在同一轮内直接查询；查询已提交则停止，未知则等待，已排除则再入队 |
 | `EndWait`、`AbandonOutbound`         | 重放间隔到期或因关闭返回；关闭后任务不再等待未应答的出站，出站保持在途                                           |
 | `TriggerAdvance`、`OpenRun`          | 第一个 Run 终态后推进入队，取得队列后开启第二个 Run                                                              |
+| `OpenRun`、`EndBackoff`、`Leave` | 执行槽占着时发起答忙，推进让出队列去退避，到点再排队；第一个 Run 的驱动听到控制才让出执行槽 |
 | `RequestClose`、`CloseDone`          | 关闭开始；所有任务结束后关闭返回                                                                                 |
 | `Reconcile`、`Replace`、`FinishRun1` | 环境：控制对账；第一个 Run 出现替换的执行；第一个 Run 正常终结                                                   |
 
@@ -49,10 +52,11 @@
 | 查询返回已提交后不再发送                  | `NoSendAfterCommitted`       | `bad-ignore-stopped`：启动忽略停止阶段，已提交之后任务再次入队                    |
 | 重放次数不超过上限                        | `ReplayBounded`              | `bad-replay-bound`：去掉循环的上限，Agent 连续答忙时多发一次                      |
 | 离开传播中之后不再重放                    | `ReplayOnlyWhilePropagating` | `bad-propagating-filter`：去掉启动与步的过滤，对账之后仍开新一轮                  |
+| 推进退避时不占串行队列，后继 Run 等着执行槽，让旧驱动让位的控制照样发得出 | `BackoffLeavesLane`、`ControlGetsOut` | `bad-backoff-in-lane`：退避时占着队列，控制永远排在后面 |
 | 活性：控制出站不返回时后继 Run 仍被调度   | `SuccessorProgress`          | `bad-serial-outbound`：把控制出站留在串行段内，控制占住队列表头，推进永远排在后面 |
 | 活性：控制出站不返回时实例关闭仍能完成    | `CloseProgress`              | `bad-serial-close`、`bad-close-waits`：出站留在串行段内且关闭不能放弃出站         |
 
-配置：`valid-cancel-run`、`valid-stop-call` 是正控（取消 Run 与停止调用两种控制），预期无反例；`bad-*` 命中上表对应性质。活性性质以弱公平性与环境前提（出站可以永不应答、时钟最终到点）为前提。
+配置：`valid-cancel-run`、`valid-stop-call` 是正控（取消 Run 与停止调用两种控制），`valid-held-seat` 是第一个 Run 的驱动还占着执行槽的正控，预期无反例。模型不写退避档位用完：用完只是让占着队列的那种错在全部档位之后自己散开；`bad-*` 命中上表对应性质。活性性质以弱公平性与环境前提（出站可以永不应答、时钟最终到点）为前提。
 
 对实现的六条结构约束：串行段在出站发出之前结束，只含读快照、核对传播中、解析原关联、尝试数加一与生成目标；每轮都在串行段内重新读取与判定，出站用这一轮生成的目标；提交未知之后的查询在同一轮发出，不加尝试数，结清之前不发新控制；尝试数上限在入队前核对，加一在串行段内；关闭时对出站的等待能结束而出站仍未应答；被放弃出站的迟到应答被丢弃，不改变阶段与尝试数，不再入队。控制传播协调器对这六条逐条成立。
 
