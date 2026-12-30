@@ -68,7 +68,6 @@ export function nextText(
   return schedule.next === null ? '没有下一次' : localText(schedule.next.local)
 }
 
-/** What a preview without a time says: there is no next one only when it was worked out to the end. */
 export const noTimeText = (complete: boolean): string =>
   complete ? '没有下一次。' : '这次没算出下一次，稍后再试。'
 

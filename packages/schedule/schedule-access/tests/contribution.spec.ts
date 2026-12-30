@@ -434,17 +434,20 @@ describe('preview', () => {
     ['search_limit', { outcome: 'unsupported', body: { code: 'search_limit' } }],
     ['explanation_limit', { outcome: 'unsupported', body: { code: 'search_limit' } }],
     ['deadline_exceeded', { outcome: 'basis-unavailable' }],
-  ])('a preview cut short by %s before any time was found is not one with no next time', async (reason, outcome) => {
-    const cut = SchedulePreviewViewSchema.parse({ ...previewView, complete: false, reason })
-    const asked = async (value: object) =>
-      await world({ preview: { kind: 'ok', value } }).ops.preview(call, {
-        tenant: tenantId,
-        source: { kind: 'definition', definition: DEFINITION },
-        count: 3,
-      })
-    expect(await asked({ ...cut, candidates: [] })).toEqual(outcome)
-    expect(await asked(cut)).toMatchObject({ outcome: 'succeeded', body: { complete: false } })
-  })
+  ])(
+    'a preview cut short by %s before any time was found is not one with no next time',
+    async (reason, outcome) => {
+      const cut = SchedulePreviewViewSchema.parse({ ...previewView, complete: false, reason })
+      const asked = async (value: object) =>
+        await world({ preview: { kind: 'ok', value } }).ops.preview(call, {
+          tenant: tenantId,
+          source: { kind: 'definition', definition: DEFINITION },
+          count: 3,
+        })
+      expect(await asked({ ...cut, candidates: [] })).toEqual(outcome)
+      expect(await asked(cut)).toMatchObject({ outcome: 'succeeded', body: { complete: false } })
+    },
+  )
 
   it('gives each time the name of its calendar when the calendar has one', async () => {
     const titles: Readonly<Record<string, string>> = { 'cn-legal-holidays': '中国法定节假日' }
