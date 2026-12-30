@@ -16,7 +16,7 @@ import {
 const { tenant } = memoryAccess('session-settings')
 type Work = Parameters<typeof sessionSettingsIn>[2]
 const workOf = (name: string, relation?: object): Work =>
-  ({ definition: { name }, creation: { ...(relation && { relation }) } }) as unknown as Work
+  ({ definition: { name }, ...(relation && { relation }) }) as unknown as Work
 const PLAIN = workOf('coding')
 const own = (value: boolean): Work => ({
   ...PLAIN,

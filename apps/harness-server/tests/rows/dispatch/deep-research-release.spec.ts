@@ -27,10 +27,8 @@ const PAGE = 'deep-research/report/web-page'
 const HOUSE = 'What our purchasing asks of every supplier.'
 
 /** The last thing the model was told of the switch; null when it was told nothing of it. */
-function toldOfPage(asked: Asked | undefined): string | null {
-  const said = asked?.transcript.split('deep-research.web-page').slice(1).at(-1)
-  return said === undefined ? null : (/"wanted":(true|false)/u.exec(said)?.[1] ?? 'nothing')
-}
+const toldOfPage = (asked: Asked | undefined): string | null =>
+  [...(asked?.transcript ?? '').matchAll(/"wanted":(true|false)/gu)].at(-1)?.[1] ?? null
 
 async function publishSkill(tree: ReleaseTree, name: string, description: string): Promise<void> {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'deep-research-release-')))
@@ -43,7 +41,7 @@ async function publishSkill(tree: ReleaseTree, name: string, description: string
 
 it(
   'the researcher starts with what the tenant holds beside its own, is told whether the page of a report is wanted as a person switches it for one conversation or for all, and tells no other session (DR-4, DR-6)',
-  { tags: ['slow'], timeout: 420_000 },
+  { tags: ['slow'], timeout: 240_000 },
   async () => {
     const requests: Asked[] = []
     const script = toolCallsByRequest(asked => {
@@ -100,7 +98,7 @@ it(
         const handed = direct('Agents', {
           command: 'dispatch',
           intent: 'research one part',
-          params: { mode: 'spawn', agent: 'deep-research', instruction: 'One part.' },
+          params: { mode: 'delegate', agent: 'deep-research', instruction: 'One part.' },
         })
         await say(untouched, handed)
         const isChild = ({ transcript }: Asked) =>
@@ -113,15 +111,20 @@ it(
         expect(child?.system).toContain(RESEARCHER)
         expect(toldOfPage(child)).toBeNull()
 
-        expect(toldOfPage((await say(other))[0])).toBeNull()
+        // The one that handed the work out may go on meanwhile: the request is told apart by its agent.
+        const elsewhere = (await say(other)).find(({ system }) => !system.includes(RESEARCHER))
+        expect(elsewhere?.system).toContain("OMNE's general-purpose agent")
+        expect(toldOfPage(elsewhere)).toBeNull()
         expect(await settings(other)).not.toContain('web-page')
-        const refused = await tree.cli([
-          ...['set-session-setting', '--session', other, '--setting', PAGE, '--value', 'false'],
-        ])
+        const refused = await tree.cli(
+          ['set-session-setting', '--session', other, '--setting', PAGE].concat('--value', 'false'),
+        )
         expect(refused.status).not.toBe(0)
         expect(refused.stdout).toContain('not-found')
 
-        const report = await planner(tree)(other, [skills('read', { skill: 'research-report' })])
+        const report = await planner(tree)(await sessionOf('coding'), [
+          skills('read', { skill: 'research-report' }),
+        ])
         const directory = /^directory=(.+)$/mu.exec(report)?.[1] ?? ''
         expect(existsSync(join(directory, 'scripts/report.mjs')), directory).toBe(true)
       },

@@ -13,18 +13,18 @@ import {
 } from '@omne-harness/settings'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 
-type Work = Pick<WorkSnapshot, 'changes' | 'definition' | 'creation'>
+type Work = Pick<WorkSnapshot, 'changes' | 'definition' | 'relation'>
 type Presence = SessionSetting['own']
 
 const presenceOf = (value: unknown): Presence =>
   value === undefined ? { kind: 'unset' } : { kind: 'set', value }
 
 /** Whether a session can have the item of its own: one kept to some agents is for the sessions a person leads with them. */
-const openTo = (item: SettingItem, { definition, creation }: Work): boolean =>
+const openTo = (item: SettingItem, { definition, relation }: Work): boolean =>
   item.perSession === true &&
   item.presentation.retired === undefined &&
   (item.sessionsOf === undefined ||
-    (item.sessionsOf.includes(definition.name) && creation.relation?.kind !== 'child'))
+    (item.sessionsOf.includes(definition.name) && relation?.kind !== 'child'))
 
 const openIn = ({ items }: SettingDefinitions, work: Work): readonly SettingItem[] =>
   items.filter(item => openTo(item, work))

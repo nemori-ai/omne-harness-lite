@@ -5,10 +5,10 @@ import { sessionSettings } from '../rows/session-access/session-settings.ts'
 
 const host: ResearchHost = {
   async settingOf(ctx: Context, setting, { tenant }, work) {
-    const { changes, creation, definition } = work
+    const { changes, definition, relation } = work
     const held = await sessionSettings(ctx).read(tenant, {
       ...(changes === undefined ? {} : { changes }),
-      creation,
+      ...(relation === undefined ? {} : { relation }),
       definition,
     })
     if (held === undefined) return undefined

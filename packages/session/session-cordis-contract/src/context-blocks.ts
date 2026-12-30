@@ -22,6 +22,7 @@ export type SessionBlockWork = Pick<
   | 'segment'
   | 'creation'
   | 'definition'
+  | 'relation'
   | 'backgroundCalls'
   | 'changes'
 >

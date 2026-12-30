@@ -114,7 +114,6 @@ const NOTHING_KEPT: KeptResidents = Object.freeze({ residents: [], segments: [],
 const namesOf = (references: readonly ResidentReference[], category: string) =>
   references.filter(reference => reference.category === category).map(({ name }) => name)
 
-/** Of these tools those the definition only takes in; without them the session starts all the same. */
 const sparesOf = (references: readonly ResidentReference[]): ReadonlySet<string> =>
   new Set(
     namesOf(

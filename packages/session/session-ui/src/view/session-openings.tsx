@@ -37,10 +37,7 @@ const OFF = {
 
 const NOT_CHANGED = '没有改成：'
 
-/**
- * Above the composer of a session that has not begun: what a person should know before the first words of a switch the
- * session can have of its own, with the ways to turn it off there and then.
- */
+/** Above the composer of a session that has not begun: what to know of a switch before the first words, and the ways to turn it off there. */
 export function SessionOpenings({
   store,
   general,

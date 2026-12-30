@@ -39,7 +39,6 @@ export const residentReferencesOf = (
     resident === true && RESIDENT_CATEGORIES.includes(category) ? [{ category, name }] : [],
   )
 
-/** The same, those a definition only takes in from what the tenant holds marked as ones it can go without. */
 function residentsOf(
   { references: named, inherit }: AgentDefinition,
   references: readonly AssetReference[],

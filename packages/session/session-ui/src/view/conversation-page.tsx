@@ -127,7 +127,6 @@ export type ConversationPageProps = Readonly<{
   decisions?: (session: string) => ReactNode
   /** What the domain that knows how to set a failed run right puts under its reason. */
   failure?: (subject: SessionRunFailureSubject) => ReactNode
-  /** What a person should know before the first words of a session. */
   opening?: (session: string) => ReactNode
   drafts: ComposerDraftStore
   attachments?: (session: string, draft: string) => ReactNode
@@ -658,7 +657,6 @@ function OpenSession({
   )
 }
 
-/** Read to its end, with nothing said in it and nothing on its way. */
 const isUnbegun = ({ content, inputs, run }: Open): boolean =>
   content.readThrough !== null &&
   inputs.length === 0 &&

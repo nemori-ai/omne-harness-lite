@@ -88,7 +88,7 @@ export type StepDirectoryInput<P> = Readonly<{
     | 'workspaceVisit'
     | 'workspaceBackgroundVisits'
   > &
-    Partial<Pick<WorkSnapshot, 'residents' | 'definition' | 'contextScopes' | 'revision'>>
+    Partial<Pick<WorkSnapshot, 'residents' | 'definition' | 'relation' | 'contextScopes' | 'revision'>>
 }>
 
 /** Refreshed: the block already holds the value, or the scope holds no such block. Registration: blocks to enter or leave it. */
