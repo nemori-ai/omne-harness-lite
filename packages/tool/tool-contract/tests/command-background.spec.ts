@@ -74,6 +74,8 @@ describe('a command declares where the background is permitted', () => {
     expect(judged({ unless: [], afterMs: 3_000 })).toHaveProperty('ok')
     for (const afterMs of [0, -1, 1.5, '3000'])
       expect(judged({ unless: [], afterMs })).toHaveProperty('failure')
+    expect(implemented(true, { unless: [], afterMs: 3_000 })).toHaveProperty('ok')
+    expect(implemented(true, { unless: [], afterMs: 0 })).toHaveProperty('failure')
     expect(judged({ unless: [], start: 'launch', afterMs: 3_000 })).toEqual({
       failure: { field: 'commands[1].background', reason: 'launch-with-after' },
     })
