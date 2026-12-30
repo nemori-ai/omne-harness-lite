@@ -30,9 +30,9 @@ describe('where a Job is carried out, in one line', () => {
     ['stalled', '目标停滞了'],
     ['judge-unavailable', '没能判断目标达没达成'],
     ['aborted', '中途停了'],
-    ['aborted:kept-breaking', '接连中断，停下了'],
-    ['aborted:handoffs-spent', '交接次数用完，停下了'],
-    ['aborted:model-refused', '型号拒绝了请求，停下了'],
+    ['aborted:kept-breaking', '接连中断，没有做完'],
+    ['aborted:handoffs-spent', '交接次数用完，没有做完'],
+    ['aborted:model-refused', '型号拒绝了请求，没有做完'],
     ['cancelled', '被取消了'],
   ])(
     'reads the end %s of the goal in words only when it is not the one asked; no definition, nothing delivered',

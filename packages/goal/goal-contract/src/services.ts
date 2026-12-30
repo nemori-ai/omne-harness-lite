@@ -64,7 +64,6 @@ export type CheckAnswer =
   | Readonly<{ kind: 'tell'; note: string }>
 
 export interface Goals {
-  /** The goal of this session, or null when it never had one. */
   read(caller: GoalCaller, session: string): Promise<Outcome<GoalRecord | null, GoalRefusal>>
   write(caller: GoalCaller, input: DirectWrite): Promise<Outcome<GoalRecord, GoalRefusal>>
   command(

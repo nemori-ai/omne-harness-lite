@@ -167,15 +167,14 @@ const ENDED: Readonly<Record<string, string>> = {
   stalled: '目标停滞了',
   'judge-unavailable': '没能判断目标达没达成',
   aborted: '中途停了',
-  'aborted:kept-breaking': '接连中断，停下了',
-  'aborted:unit-paused': '接连让服务进程意外退出，停下了',
-  'aborted:cannot-fit': '上下文装不进这个型号，停下了',
-  'aborted:handoffs-spent': '交接次数用完，停下了',
-  'aborted:model-refused': '型号拒绝了请求，停下了',
+  'aborted:kept-breaking': '接连中断，没有做完',
+  'aborted:unit-paused': '接连让服务进程意外退出，没有做完',
+  'aborted:cannot-fit': '上下文装不进这个型号，没有做完',
+  'aborted:handoffs-spent': '交接次数用完，没有做完',
+  'aborted:model-refused': '型号拒绝了请求，没有做完',
   'aborted:extension-stop': '一个拓展件叫停了它',
   cancelled: '被取消了',
 }
-/** A program ends with a number, a goal by the exit it was written with. */
 function endedText(outcome: string): string | undefined {
   if (outcome === 'exit:0') return undefined
   const [, by] = /^exit:(.+)$/u.exec(outcome) ?? []

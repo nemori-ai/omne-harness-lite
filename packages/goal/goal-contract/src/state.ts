@@ -80,7 +80,6 @@ export const SetGoalStateSchema = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('paused'), ...standing, ...progress, pause: PauseSchema }),
   z.strictObject({ status: z.literal('settled'), ...standing, outcome: GoalOutcomeSchema }),
 ])
-/** The state of a goal that was set: in progress, paused or settled. A kept goal is always one of these. */
 export type SetGoalState = z.infer<typeof SetGoalStateSchema>
 export const GoalStateSchema = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('none'), generation: count }),

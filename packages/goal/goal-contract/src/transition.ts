@@ -90,7 +90,6 @@ const revised = <G extends Live>({ seen: _seen, ...goal }: G) => ({
 })
 const heldByBudget = ({ pause }: Paused, spent: boolean): boolean =>
   spent && pause.by === 'verdict' && pause.row === 3
-/** A person's events have nobody to send them where nobody attends. */
 const attended = (goal: Live, then: () => Transition): Transition =>
   goal.attendance === 'attended' ? then() : refused('nobody-attends')
 
@@ -114,7 +113,6 @@ const OUTCOME_OF: Readonly<Record<7 | 8 | 9, GoalOutcome>> = {
   9: { kind: 'judge-unavailable' },
 }
 
-/** A current observation of an active goal, by the row of the verdict table it came to. */
 type Changed = Extract<Transition, { kind: 'changed' }>
 const to = (next: SetGoalState, ...effects: Effect[]): Changed => ({
   kind: 'changed',

@@ -87,7 +87,6 @@ export type Changes =
 
 const AMOUNT = /^[1-9]\d*$/u
 
-/** The limits of an entry as the form has them: `bad` when one is not a positive whole number, `same` when none moved. */
 function editedLimits(entry: Entry, edits: Edits): readonly Limit[] | 'bad' | 'same' {
   const before = limitsOf(entry)
   const texts = before.map((_limit, index) => edits.amounts[amountKey(entry.id, index)]?.trim())
@@ -113,7 +112,6 @@ function replaced(entry: Entry, edits: Edits): Fields | 'unchanged' | 'bad-amoun
   }
 }
 
-/** What the form changed, as a revision by number: the purpose by name, and each entry that differs replaced whole. */
 export function changesOf(body: Body, edits: Edits): Changes {
   const changes: unknown[] = []
   if (edits.purpose.trim() !== body.purpose) changes.push({ op: 'purpose', text: edits.purpose })
@@ -181,7 +179,6 @@ export function standingOf(state: GoalStateView, again?: Again): Standing {
   return state.outcome === null ? { state: 'stopped', detail: null } : endedBy(state.outcome)
 }
 
-/** Why it stopped, in the sentence the server gave: the note in the conversation and the notification say the same. */
 export const stoppedBecause = ({ pause, outcome }: GoalStateView): string | null =>
   pause?.says ?? outcome?.says ?? null
 

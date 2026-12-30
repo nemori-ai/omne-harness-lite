@@ -227,7 +227,6 @@ export class GoalDriver {
     })
   }
 
-  /** Whether the server sent a frame before the frames ended or failed. */
   async #followed(signal: AbortSignal): Promise<boolean> {
     let framed = false
     try {

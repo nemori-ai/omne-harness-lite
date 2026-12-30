@@ -76,7 +76,6 @@ export function pendingOf(examination: Examination, written: string): readonly C
   return batch !== null && stillTells(batch.key, written) ? batch.criteria : []
 }
 
-/** The reading of one criterion that waits for a run again or an examination, as the table of the specification has it. */
 export function awaitedReading(
   id: CriterionId,
   examination: Examination,

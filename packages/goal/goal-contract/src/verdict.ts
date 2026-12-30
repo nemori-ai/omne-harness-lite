@@ -122,7 +122,6 @@ function waiting(body: GoalBody, findings: Findings): Waits | undefined {
 type Unit = Exit['limits'][number]['unit']
 const usedUp = (budget: Exit, unit: Unit, used: number): boolean =>
   budget.limits.some(limit => limit.unit === unit && used >= limit.amount)
-/** Whether the budget of this body still has none left of what stopped the goal. */
 export function stillSpent(
   body: GoalBody,
   spent: SpentUnit,
