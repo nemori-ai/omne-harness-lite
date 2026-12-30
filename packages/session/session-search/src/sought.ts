@@ -8,7 +8,6 @@ export type Sought = Readonly<{
   elsewhere?: true
 }>
 
-const MOST_PIECES = 48
 // Scripts written without spaces: two characters at a time stand for a word, with no dictionary.
 const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u
 const RUNS =
@@ -23,15 +22,22 @@ function piecesOf(run: string): readonly string[] {
   return points.slice(1).map((point, at) => points[at]! + point)
 }
 
+/** How many pieces are looked for at most: of the asker's own words, and of those that stand for them elsewhere. */
+export type SoughtLimits = Readonly<{ own: number; elsewhere: number }>
+
 /** The words of a text a person or an agent wrote in its own way: spaces part them. Pieces that `beside` holds are looked for already, and take none of the room here. */
-export function soughtIn(text: string, beside: readonly Sought[] = []): readonly Sought[] {
+export function soughtIn(
+  text: string,
+  most: number,
+  beside: readonly Sought[] = [],
+): readonly Sought[] {
   const held = new Set(beside.flatMap(({ pieces }) => pieces))
   const seen = new Set<string>()
   const words: Sought[] = []
   for (const given of text.split(/[\s\p{Cc}]+/u)) {
     const word = given.replaceAll(EDGES, '')
     const pieces = (foldText(word).match(RUNS) ?? []).flatMap(piecesOf).filter(piece => {
-      const fresh = !held.has(piece) && !seen.has(piece) && seen.size < MOST_PIECES
+      const fresh = !held.has(piece) && !seen.has(piece) && seen.size < most
       if (fresh) seen.add(piece)
       return fresh
     })
@@ -43,8 +49,13 @@ export function soughtIn(text: string, beside: readonly Sought[] = []): readonly
 }
 
 /** What is asked for and what stands for it in other languages, each with room of its own: neither crowds the other out. */
-export function soughtWith(text: string, elsewhere: string): readonly Sought[] {
-  const own = soughtIn(text)
+export function soughtWith(
+  text: string,
+  elsewhere: string,
+  limits: SoughtLimits,
+): readonly Sought[] {
+  const own = soughtIn(text, limits.own)
   if (own.length === 0) return own
-  return [...own, ...soughtIn(elsewhere, own).map(word => ({ ...word, elsewhere: true as const }))]
+  const more = soughtIn(elsewhere, limits.elsewhere, own)
+  return [...own, ...more.map(word => ({ ...word, elsewhere: true as const }))]
 }

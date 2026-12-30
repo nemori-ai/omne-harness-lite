@@ -3,8 +3,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { SessionId } from '@omne-harness/session-contract'
 import type { HistorySearch, SearchQuery } from '@omne-harness/session-search'
 import { encodeInstant, parseInstant, type Instant } from '@omne-harness/utc-instant'
-import type { ListingPorts } from './archive.ts'
-import type { ListFilters, SearchRewording } from './ports.ts'
+import type { SearchRewording } from './ports.ts'
 import { readCall, UNAVAILABLE, type Answer, type Body, type Refusal } from './answers.ts'
 
 export type SearchPorts = Readonly<{
@@ -17,14 +16,6 @@ export type SearchPorts = Readonly<{
 }>
 
 const DEFAULT_PAGE = 20
-const EVERY_CONVERSATION: ListFilters = {
-  conversations: true,
-  relation: null,
-  parent: null,
-  attendance: null,
-  definition: null,
-  workspace: null,
-}
 
 // The search counts commit times in milliseconds; the protocol carries instants.
 const millisOf = (instant: Instant | null | undefined): number | null =>
@@ -40,12 +31,16 @@ function instantOf(millis: number | null): Instant | null | undefined {
 
 /** Null: the closest are looked for by words, in whatever case. */
 function contentOf(body: Body<'search-history'>): SearchQuery['content'] | null {
-  const { content, closest, elsewhere = [] } = body
-  if (closest !== true) return elsewhere.length === 0 ? content : null
+  const { content, closest, elsewhere = [], said = [] } = body
+  if (closest !== true) return elsewhere.length + said.length === 0 ? content : null
   const plain = content.kind === 'literals' && !content.caseSensitive
   if (!plain) return null
-  const more = elsewhere.length === 0 ? {} : { elsewhere: elsewhere.join(' ') }
-  return { kind: 'closest', text: content.all.join(' '), ...more }
+  return {
+    kind: 'closest',
+    text: content.all.join(' '),
+    ...(elsewhere.length === 0 ? {} : { elsewhere: elsewhere.join(' ') }),
+    ...(said.length === 0 ? {} : { said }),
+  }
 }
 
 function queryOf(body: Body<'search-history'>, content: SearchQuery['content']): SearchQuery {
@@ -118,9 +113,9 @@ export async function searchHistory(
   return { outcome: 'succeeded', body: { hits, next, complete, incomplete, ...left } }
 }
 
-/** Other words for what is looked for. The titles told are those of the newest sessions; without them the words are in English. */
+/** What stands for what is looked for in the languages the sessions are titled in; where those cannot be told, in English. */
 export async function rewordSearch(
-  ports: SearchPorts & Pick<ListingPorts, 'listing' | 'settings'>,
+  ports: SearchPorts,
   login: LoginIdentity,
   body: Body<'reword-search'>,
 ): Promise<Answer<'reword-search'>> {
@@ -129,14 +124,10 @@ export async function rewordSearch(
   const rewording = ports.rewording()
   if (rewording === undefined) return { outcome: 'succeeded', body: { words: [] } }
   const asking = { principal: issued.principal, tenant: body.tenant }
-  const page = { after: null, limit: ports.settings.defaultListLimit, filter: EVERY_CONVERSATION }
-  const listed = await readCall(async () =>
-    ports.listing()?.list({ ...asking, ...page, withWorkspaces: false }),
-  )
-  const titles =
-    typeof listed === 'object' && 'ok' in listed ? listed.ok.items.map(({ title }) => title) : []
-  const words = await readCall(() => rewording.wordsFor({ ...asking, text: body.text, titles }))
-  return words === 'basis-unavailable' || words === null
+  const told = await readCall(async () => (await ports.searching()?.languages(asking)) ?? [])
+  const languages = told === 'basis-unavailable' ? [] : told
+  const reworded = await readCall(() => rewording.reword({ ...asking, text: body.text, languages }))
+  return reworded === 'basis-unavailable' || reworded === null
     ? UNAVAILABLE
-    : { outcome: 'succeeded', body: { words } }
+    : { outcome: 'succeeded', body: { words: reworded.words, said: reworded.said } }
 }

@@ -33,7 +33,13 @@ export type SearchScope =
 export type SearchContent =
   | Readonly<{ kind: 'literals'; all: readonly string[]; caseSensitive: boolean }>
   | Readonly<{ kind: 'regex'; pattern: string; caseSensitive: boolean }>
-  | Readonly<{ kind: 'closest'; text: string; elsewhere?: string }>
+  | Readonly<{
+      kind: 'closest'
+      text: string
+      elsewhere?: string
+      /** What they look for as it may have been said: for the search by meaning. */
+      said?: readonly string[]
+    }>
 type Listing = Exclude<SearchContent, { kind: 'closest' }>
 
 export type SearchQuery = Readonly<{
@@ -91,12 +97,16 @@ export type CompiledQuery = Readonly<{
   workspace: string | null
   window: Readonly<{ from: number | null; to: number | null }>
   sought: readonly Sought[] | null
+  /** The texts a search for the closest is asked by meaning with. */
+  about: readonly string[]
   /** The match in one block, or null: the first, and of several words where they stand together.
    * Linear in the block for every query. */
   matches(block: string): Span | null
 }>
 
 const MOST_TEXT = 2000
+/** Words for it in many languages, one after another. */
+const MOST_ELSEWHERE = 8000
 export const piecesOf = (sought: readonly Sought[] | null): readonly string[] =>
   (sought ?? []).flatMap(word => word.pieces)
 
@@ -162,14 +172,13 @@ function filterPlan(
   ])
 }
 
-function closestMatcher({
-  text,
-  elsewhere = '',
-}: Extract<SearchContent, { kind: 'closest' }>):
-  | (Matcher & { sought: readonly Sought[] })
-  | QueryRefusal {
-  if (Math.max(text.length, elsewhere.length) > MOST_TEXT) return 'literal-too-long'
-  const sought = soughtWith(text, elsewhere)
+function closestMatcher(
+  { text, elsewhere = '', said = [] }: Extract<SearchContent, { kind: 'closest' }>,
+  limits: QueryLimits,
+): (Matcher & { sought: readonly Sought[] }) | QueryRefusal {
+  if (elsewhere.length > MOST_ELSEWHERE) return 'literal-too-long'
+  if ([text, ...said].some(({ length }) => length > MOST_TEXT)) return 'literal-too-long'
+  const sought = soughtWith(text, elsewhere, limits.closest.pieces)
   if (sought.length === 0) return 'empty-literal'
   const pieces = sought.flatMap(word => word.pieces)
   return {
@@ -195,8 +204,15 @@ function matcherOf(
     case 'regex':
       return regexMatcher(content, limits)
     case 'closest':
-      return closestMatcher(content)
+      return closestMatcher(content, limits)
   }
+}
+
+/** Without words for how it was said, those that stand for the text in other languages serve. */
+function aboutOf(content: SearchContent): readonly string[] {
+  if (content.kind !== 'closest') return []
+  const { text, elsewhere = '', said = [] } = content
+  return [text, ...(said.length > 0 ? said : [elsewhere])].filter(one => one.trim() !== '')
 }
 
 const someOf = <T>(given: readonly T[], unless: readonly T[]): readonly T[] => [
@@ -234,6 +250,7 @@ export function compileQuery(
     workspace: query.workspace,
     window: { from: query.from, to: query.to },
     sought,
+    about: aboutOf(query.content),
     matches: matcher.matches,
   }
 }

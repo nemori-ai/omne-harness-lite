@@ -1,4 +1,5 @@
 import type { Span } from './regex.ts'
+import type { SoughtLimits } from './sought.ts'
 import { SNIPPET_WIDE, type Snippet, snippetAt } from './snippet.ts'
 
 // Okapi BM25.
@@ -13,6 +14,9 @@ export type ClosestLimits = Readonly<{
   measuredRows: number
   /** A text of so many bytes counts half: a long one holds many words by its length alone. */
   longTextBytes: number
+  pieces: SoughtLimits
+  /** How soon a place further down stops to count where two orders are joined. */
+  joining: number
 }>
 
 export type Weighed = Readonly<{ piece: string; weight: number }>

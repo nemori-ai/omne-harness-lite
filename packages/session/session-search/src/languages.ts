@@ -1,32 +1,84 @@
-/** What a text is written in, as far as its characters tell. */
-const WRITING = [
-  ['Japanese', /[\p{sc=Hiragana}\p{sc=Katakana}]/u],
-  ['Korean', /\p{sc=Hangul}/u],
-  ['Chinese', /\p{sc=Han}/u],
-  ['Cyrillic', /\p{sc=Cyrillic}/u],
-  ['Arabic', /\p{sc=Arabic}/u],
-  ['Hebrew', /\p{sc=Hebrew}/u],
-  ['Greek', /\p{sc=Greek}/u],
-  ['Thai', /\p{sc=Thai}/u],
-  ['Devanagari', /\p{sc=Devanagari}/u],
-  ['Latin', /\p{sc=Latin}/u],
-] as const
-export type Writing = (typeof WRITING)[number][0]
+import { franc } from 'franc-min'
 
-/** The first that fits a title is what it is in: a Japanese one holds Han characters, and any may hold a Latin name. */
-const writingOf = (title: string): Writing | null =>
-  WRITING.find(([, letter]) => letter.test(title))?.[0] ?? null
+/** The languages a title is told to be in, by the codes of the guesser. */
+const LANGUAGES = {
+  eng: 'English',
+  cmn: 'Chinese',
+  spa: 'Spanish',
+  fra: 'French',
+  deu: 'German',
+  por: 'Portuguese',
+  ita: 'Italian',
+  nld: 'Dutch',
+  swe: 'Swedish',
+  pol: 'Polish',
+  tur: 'Turkish',
+  vie: 'Vietnamese',
+  ind: 'Indonesian',
+  rus: 'Russian',
+  ukr: 'Ukrainian',
+  arb: 'Arabic',
+  hin: 'Hindi',
+  jpn: 'Japanese',
+  kor: 'Korean',
+  tha: 'Thai',
+  heb: 'Hebrew',
+  ell: 'Greek',
+} as const
+type Code = keyof typeof LANGUAGES
+export type Language = (typeof LANGUAGES)[Code]
 
-/** What titles are written in and a text asked for is not, the most used first. */
-export function writingsLeftOut(
+/** What a language needs to count as one the history is in: a guess goes wrong now and then. */
+export type LanguageLimits = Readonly<{ share: number; sessions: number }>
+
+// A script that one language of these is written in tells it at once, however short the title. The
+// first that fits: a Japanese title holds Han characters, and any may hold a Latin name.
+const BY_SCRIPT: readonly (readonly [RegExp, Language])[] = [
+  [/[\p{sc=Hiragana}\p{sc=Katakana}]/u, 'Japanese'],
+  [/\p{sc=Hangul}/u, 'Korean'],
+  [/\p{sc=Han}.*\p{sc=Han}/su, 'Chinese'],
+  [/\p{sc=Thai}/u, 'Thai'],
+  [/\p{sc=Hebrew}/u, 'Hebrew'],
+  [/\p{sc=Greek}{3}/u, 'Greek'],
+]
+const TELLS_NOTHING = /https?:\S+|[\p{Nd}`{}<>]+/gu
+const SHORTEST = 12
+const CODES = Object.keys(LANGUAGES)
+const MOST_KEPT = 20_000
+
+const isCode = (code: string): code is Code => Object.hasOwn(LANGUAGES, code)
+
+function guessed(title: string): Language | null {
+  const script = BY_SCRIPT.find(([letters]) => letters.test(title))
+  if (script !== undefined) return script[1]
+  const text = title.replaceAll(TELLS_NOTHING, ' ')
+  const code = franc(text, { minLength: SHORTEST, only: CODES })
+  return isCode(code) ? LANGUAGES[code] : null
+}
+
+const known = new Map<string, Language | null>()
+
+/** The language of a title; null: it does not tell. */
+export function languageOf(title: string): Language | null {
+  const held = known.get(title)
+  if (held !== undefined) return held
+  if (known.size >= MOST_KEPT) known.clear()
+  const language = guessed(title)
+  known.set(title, language)
+  return language
+}
+
+/** The languages sessions with these titles are in, the most used first. */
+export function languagesOf(
   titles: readonly (string | null)[],
-  asked: string,
-): readonly Writing[] {
-  const used = new Map<Writing, number>()
+  { share, sessions }: LanguageLimits,
+): readonly Language[] {
+  const used = new Map<Language, number>()
   for (const title of titles) {
-    const writing = title === null ? null : writingOf(title)
-    if (writing !== null) used.set(writing, (used.get(writing) ?? 0) + 1)
+    const language = title === null ? null : languageOf(title)
+    if (language !== null) used.set(language, (used.get(language) ?? 0) + 1)
   }
-  for (const [writing, letter] of WRITING) if (letter.test(asked)) used.delete(writing)
-  return [...used].sort(([, left], [, right]) => right - left).map(([writing]) => writing)
+  const all = [...used].sort(([, left], [, right]) => right - left)
+  const enough = all.filter(([, count]) => count >= sessions && count >= share * titles.length)
+  return (enough.length === 0 ? all : enough).map(([language]) => language)
 }

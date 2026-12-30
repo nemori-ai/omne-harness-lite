@@ -5,6 +5,7 @@ import {
   createSearchMemo,
   queryDigest,
   searchHistory,
+  type HistoryMeaning,
   type SearchCursor,
   type SearchLimits,
   type SearchPage,
@@ -50,11 +51,13 @@ export function world() {
     cursor?: SearchCursor | null
     pageSize?: number
     limits?: Partial<SearchLimits>
+    meaning?: HistoryMeaning
   }>
   const search = (query: SearchQuery, asked: Asked = {}) => {
     const compiled = compileQuery(query, LIMITS)
     if (typeof compiled === 'string') throw new Error(`refused: ${compiled}`)
-    return searchHistory(deps, {
+    const { meaning } = asked
+    return searchHistory(meaning === undefined ? deps : { ...deps, meaning }, {
       tenant: TENANT,
       query: compiled,
       digest: queryDigest(query),

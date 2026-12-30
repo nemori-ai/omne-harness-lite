@@ -38,6 +38,7 @@
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/operation-result": "workspace:*",
     "@omne-harness/session-contract": "workspace:*",
+    "franc-min": "catalog:",
     "re2js": "catalog:"
   },
   "devDependencies": {

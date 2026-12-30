@@ -3,3 +3,8 @@ export {
   type SqliteHistoryIndex,
   type SqliteHistoryIndexOptions,
 } from './client.ts'
+export {
+  createSqliteHistoryMeaning,
+  type SqliteHistoryMeaning,
+  type SqliteHistoryMeaningOptions,
+} from './meaning/client.ts'

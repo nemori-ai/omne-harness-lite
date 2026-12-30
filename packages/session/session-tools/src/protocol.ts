@@ -284,7 +284,7 @@ export const sessionsCommands: readonly Command[] = [
     descriptions: {
       text: 'What you look for, in your own words: a question or the words you expect. The messages that come closest, closest first; not every word has to be there, and rare ones count for more.',
       text_elsewhere:
-        'With text: the telling words of it in the other languages the messages may be in, such as English, or Chinese when the question is in English. Words are matched as written, so what was said in another language is found by these only.',
+        'With text: the same in every other language the sessions are in, as history_in of an answer names them: for each, the telling words a message would hold, and other words for them. Words are matched as written, so what was said in another language is found by these only.',
       exact:
         'A word or phrase, or a list of them that must all stand in one message as written: every such message, newest first. For a name, a path, or to be sure that nothing is left out.',
       regex: 'A regular expression one message must match: every such message, newest first.',

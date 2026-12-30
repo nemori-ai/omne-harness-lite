@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { SessionId } from '@omne-harness/session-contract'
+import { fail, succeed } from '@omne-harness/operation-result'
+import type { EntryId, SessionId, SessionRevision } from '@omne-harness/session-contract'
+import type { HistoryMeaning, NearestRequest, SearchPage, SearchQuery } from '../src/index.ts'
 import { randomCommit, randomQuery, randomText, type Rng } from '../src/testing.ts'
 import { S1, S2, S3, TENANT, keysOf, said, world } from './search-support.ts'
-import { closest, queryOf, random } from './support.ts'
+import { LIMITS, closest, queryOf, random } from './support.ts'
 
 const SESSIONS = ['s-a', 's-b', 's-c', 's-d', 's-e'] as readonly string[] as readonly SessionId[]
 const asked = (text: string, over = {}) => queryOf({ content: closest(text), ...over })
@@ -123,25 +125,6 @@ describe('words that stand for those of the asker in another language', () => {
 })
 
 describe('what a search for the closest says of itself', () => {
-  it('names what sessions in reach are titled in and it was asked for nothing in, the most used first', async () => {
-    const w = world()
-    for (const [session, title] of [
-      [S1, '样板要先留邮箱吗'],
-      [S2, 'Opt-in form'],
-      [S3, '第二份样板 v2'],
-    ] as const) {
-      w.log.commit(session, [said(title)], 1000)
-      w.log.title(session, title)
-    }
-    const unasked = async (text: string, elsewhere?: string, over = {}) =>
-      (await w.page(queryOf({ content: closest(text, elsewhere), ...over }))).unasked
-    expect(await unasked('почта')).toEqual(['Chinese', 'Latin'])
-    expect(await unasked('email')).toEqual(['Chinese'])
-    expect(await unasked('email', '邮箱')).toEqual([])
-    const scope = { kind: 'sessions', sessions: [S2] }
-    expect(await unasked('email', undefined, { scope })).toEqual([])
-  })
-
   it('names the words no message holds, once everything was looked at (SH-13)', async () => {
     const { w } = await indexed([S1, 'we rebuilt the kernel'], [S2, '触发线改成四十'])
     const page = await w.page(asked('Kernel cu13 触发线 阈值'))
@@ -221,5 +204,95 @@ describe('every hit', () => {
     const literal = queryOf({ content: { kind: 'literals', all: ['one'], caseSensitive: false } })
     expect((await w.page(literal)).hits).toMatchObject(named)
     for (const hit of (await w.page(asked('one'))).hits) expect(hit).not.toHaveProperty('closeness')
+  })
+})
+
+describe('beside what finds by meaning', () => {
+  const messages = [
+    [S1, 'the kernel was rebuilt'],
+    [S2, 'the core was compiled again'],
+    [S3, 'the kernel is old'],
+  ] as const satisfies readonly (readonly [SessionId, string])[]
+  const verdict = {
+    kind: 'message.user',
+    part: 'words',
+    segment: 1,
+    snippet: { before: '', match: '', after: 'by meaning' },
+  } as const
+  type Row = readonly [SessionId, string]
+  const answering = (...rows: readonly Row[]) => {
+    const asked: NearestRequest[] = []
+    const meaning: HistoryMeaning = {
+      async nearest(request) {
+        asked.push(request)
+        return succeed(
+          rows.map(([session, position], at) => ({
+            doc: String((BigInt(1000 + at) << 20n) + 1n),
+            session,
+            position: position as EntryId,
+            revision: '1' as SessionRevision,
+            match: verdict,
+          })),
+        )
+      },
+    }
+    return { asked, meaning }
+  }
+  const placed = (page: SearchPage) => page.hits.map(hit => hit.session)
+
+  it('puts first what stands high in both orders, and shows the words of what both hold', async () => {
+    const { w } = await indexed(...messages)
+    const byWords = await w.page(asked('kernel'))
+    expect(placed(byWords)).toHaveLength(2)
+    const last = byWords.hits[1]!
+    const { meaning } = answering([last.session, last.position], [S2, '1'])
+    const page = await w.page(asked('kernel'), { meaning })
+    expect(placed(page)).toEqual([last.session, byWords.hits[0]!.session, S2])
+    expect(page.hits[0]).toEqual(last)
+    expect(page.hits[2]!.snippet).toEqual(verdict.snippet)
+    expect(page.nowhere).toEqual([])
+  })
+
+  it('asks with the text and with how it may have been said, else with what stands for it elsewhere', async () => {
+    const { w, generation } = await indexed(...messages)
+    const { asked: requests, meaning } = answering()
+    const ask = (content: SearchQuery['content'], over = {}) =>
+      w.page(queryOf({ content, ...over }), { meaning })
+    const scope = { kind: 'sessions', sessions: [S2] }
+    await ask({ kind: 'closest', text: '内核', elsewhere: 'kernel', said: ['It was rebuilt.'] })
+    await ask({ kind: 'closest', text: '内核', elsewhere: 'kernel' }, { scope })
+    await ask({ kind: 'closest', text: '内核' })
+    expect(requests.map(({ texts }) => texts)).toEqual([
+      ['内核', 'It was rebuilt.'],
+      ['内核', 'kernel'],
+      ['内核'],
+    ])
+    expect(requests[1]).toMatchObject({ generation, sessions: [S2], limit: LIMITS.closest.judged })
+    expect(requests[0]!.spec).not.toHaveProperty('content')
+  })
+
+  it('leaves out what is not in scope', async () => {
+    const { w } = await indexed(...messages)
+    const { meaning } = answering([S2, '1'])
+    const scope = { kind: 'sessions', sessions: [S1] }
+    const page = await w.page(queryOf({ content: closest('kernel'), scope }), { meaning })
+    expect(placed(page)).toEqual([S1])
+  })
+
+  it('answers the same as without it where it holds nothing, does not answer, or no index stands (SH-17)', async () => {
+    const down: HistoryMeaning = { nearest: async () => fail('unavailable') }
+    for (let seed = 1; seed <= 60; seed += 1)
+      for (const shape of ['none', 'partial', 'rebuilding'] as const) {
+        const { w, rng, clock } = await prepared(seed * 7, shape)
+        const query = randomClosest(rng, clock.at)
+        const alone = await w.page(query)
+        for (const meaning of [answering().meaning, down])
+          expect(await w.page(query, { meaning })).toEqual(alone)
+      }
+    const w = world()
+    w.log.commit(S1, [said('kernel')], 1000)
+    const { asked: requests, meaning } = answering([S1, '1'])
+    expect(placed(await w.page(asked('kernel'), { meaning }))).toEqual([S1])
+    expect(requests).toEqual([])
   })
 })

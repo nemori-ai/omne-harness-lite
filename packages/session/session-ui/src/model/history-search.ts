@@ -111,12 +111,14 @@ export function refusalText(answer: Exclude<Answer, { outcome: 'succeeded' }> | 
 
 type Unsent = Readonly<{ outcome: 'unavailable' }>
 const IDLE: SearchView = { kind: 'idle' }
+/** What a model gave for a text: words to find it by, and how it may have been said. */
+type Told = Readonly<{ words: readonly string[]; said: readonly string[] }>
 type Entry = {
   view: SearchView
   listeners: Set<() => void>
   asked: number
   line: OneAtATime
-  words: Map<string, readonly string[]>
+  told: Map<string, Told>
 }
 type Asking = Readonly<{
   tenant: string
@@ -161,7 +163,7 @@ export class HistorySearchStore {
       listeners: new Set(),
       asked: 0,
       line: new OneAtATime(),
-      words: new Map(),
+      told: new Map(),
     }
     this.entries.set(tenant, entry)
     return entry
@@ -179,7 +181,7 @@ export class HistorySearchStore {
     if (contentOf(ask) === null) return this.show(entry, IDLE)
     const shown = cursor === null && entry.view.kind !== 'idle' ? entry.view.hits : hits
     this.show(entry, { kind: 'searching', ask, hits: shown })
-    const known = ask.mode === 'closest' ? entry.words.get(ask.text.trim()) : null
+    const known = ask.mode === 'closest' ? entry.told.get(ask.text.trim()) : null
     await this.page({ tenant, turn, ask, cursor, hits }, known ?? null)
     if (known === undefined) await this.reword(tenant, turn, ask)
   }
@@ -191,7 +193,7 @@ export class HistorySearchStore {
 
   private async page(
     { tenant, turn, ask, cursor, hits }: Asking,
-    words: readonly string[] | null,
+    told: Told | null,
   ): Promise<void> {
     const entry = this.entryOf(tenant)
     const owner = readTenantText(tenant)
@@ -201,7 +203,8 @@ export class HistorySearchStore {
       cursor,
       modelReadable: 'only',
       ...(ask.mode === 'closest' ? { closest: true, limit: CLOSEST } : {}),
-      ...(words === null || words.length === 0 ? {} : { elsewhere: words }),
+      ...(told === null || told.words.length === 0 ? {} : { elsewhere: told.words }),
+      ...(told === null || told.said.length === 0 ? {} : { said: told.said }),
       ...(ask.onlyMine ? { kinds: ['message.user'] } : {}),
       ...(ask.workspace === null ? {} : { workspace: ask.workspace }),
     }
@@ -218,7 +221,7 @@ export class HistorySearchStore {
       const { next, incomplete, nowhere = [], unplaced = 0 } = answer.body
       const all = [...hits, ...answer.body.hits]
       const listed = { ask, hits: all, next, incomplete, nowhere, unplaced }
-      this.show(entry, { kind: 'listed', ...listed, reworded: words })
+      this.show(entry, { kind: 'listed', ...listed, reworded: told?.words ?? null })
     })
   }
 
@@ -235,13 +238,14 @@ export class HistorySearchStore {
     if (turn !== entry.asked) return
     const text = ask.text.trim()
     const owner = readTenantText(tenant)!
-    const told = await notSent(() => this.client['reword-search']({ tenant: owner, text }))
-    if (told.outcome !== 'succeeded') return say('failed')
-    const { words } = told.body
-    if (entry.words.size >= MOST_KEPT) entry.words.clear()
-    entry.words.set(text, words)
-    if (words.length === 0) return say(null)
-    if (turn === entry.asked) await this.page({ tenant, turn, ask, cursor: null, hits: [] }, words)
+    const answer = await notSent(() => this.client['reword-search']({ tenant: owner, text }))
+    if (answer.outcome !== 'succeeded') return say('failed')
+    const { words, said = [] } = answer.body
+    if (entry.told.size >= MOST_KEPT) entry.told.clear()
+    entry.told.set(text, { words, said })
+    if (words.length + said.length === 0) return say(null)
+    if (turn === entry.asked)
+      await this.page({ tenant, turn, ask, cursor: null, hits: [] }, { words, said })
   }
 }
 

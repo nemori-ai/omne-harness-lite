@@ -1,24 +1,47 @@
-import { expect, it } from 'vitest'
-import { writingsLeftOut } from '../src/languages.ts'
+import { describe, expect, it } from 'vitest'
+import { languageOf, languagesOf } from '../src/languages.ts'
 
-it.each([
-  ['a Japanese title holds Han characters and is Japanese', ['触発線の変更'], 'x', ['Japanese']],
-  ['a title with a Latin name in it is in the other writing', ['重建 kernel'], 'x', ['Chinese']],
-  [
-    'Korean, Cyrillic and Arabic are told apart',
-    ['한국어', 'ядро', 'نواة'],
-    'x',
-    ['Korean', 'Cyrillic', 'Arabic'],
-  ],
-  ['one asked for in is not left out', ['重建', 'kernel'], 'kernel', ['Chinese']],
-  [
-    'Han characters asked for count for Chinese, not for Japanese',
-    ['カーネル', '重建'],
-    '触发',
-    ['Japanese'],
-  ],
-  ['the most used comes first', ['a', '重建', '触发'], 'ядро', ['Chinese', 'Latin']],
-  ['a session without a title, or one of digits, tells nothing', [null, '2026-12-30'], 'x', []],
-])('%s', (_label, titles, asked, left) => {
-  expect(writingsLeftOut(titles, asked)).toEqual(left)
+describe('the language of a title', () => {
+  it.each([
+    ['触発線の変更', 'Japanese'],
+    ['重建 kernel', 'Chinese'],
+    ['커널을 다시 만들기', 'Korean'],
+    ['Пересборка ядра после обновления', 'Russian'],
+    ['إعادة بناء النواة بعد التحديث', 'Arabic'],
+    ['Why does the build fail after the upgrade', 'English'],
+    ['Warum schlägt der Bau nach dem Update fehl', 'German'],
+    ['Pourquoi la compilation échoue après la mise à jour', 'French'],
+    ['Por qué falla la compilación después de actualizar', 'Spanish'],
+  ])('%s', (title, language) => {
+    expect(languageOf(title)).toBe(language)
+    expect(languageOf(title)).toBe(language)
+  })
+
+  it.each(['', '2026-12-30', 'ok', 'https://example.org/a/long/address/of/a/page', '`{}<>` 40'])(
+    'is not told by %j',
+    title => {
+      expect(languageOf(title)).toBeNull()
+    },
+  )
+})
+
+describe('the languages of a history', () => {
+  const limits = { share: 0.1, sessions: 2 }
+  const of = (count: number, title: string) => Array.from({ length: count }, () => title)
+
+  it('are those enough sessions are titled in, the most used first', () => {
+    const titles = [...of(3, '重建内核'), ...of(20, '커널 다시 만들기'), ...of(2, 'カーネル'), null]
+    expect(languagesOf(titles, limits)).toEqual(['Korean', 'Chinese'])
+    expect(languagesOf(titles, { share: 0.05, sessions: 3 })).toEqual(['Korean', 'Chinese'])
+    expect(languagesOf(titles, { share: 0.05, sessions: 2 })).toEqual([
+      'Korean',
+      'Chinese',
+      'Japanese',
+    ])
+  })
+
+  it('are all there are while none is used enough', () => {
+    expect(languagesOf(['重建内核', 'カーネル'], limits)).toEqual(['Chinese', 'Japanese'])
+    expect(languagesOf([null, '40'], limits)).toEqual([])
+  })
 })
