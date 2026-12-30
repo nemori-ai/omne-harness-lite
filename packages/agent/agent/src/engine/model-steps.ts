@@ -13,7 +13,12 @@ import {
   type ReceivedEntry,
   type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import type { FixedModelRequest, ModelCallId, ModelFault } from '@omne-harness/model-contract'
+import type {
+  ConversationRequest,
+  FixedModelRequest,
+  ModelCallId,
+  ModelFault,
+} from '@omne-harness/model-contract'
 import { overGrowing } from '@omne-harness/canonical-json/record'
 import type { Outcome } from '@omne-harness/operation-result'
 import { contactMainCall } from '../contact.ts'
@@ -90,12 +95,11 @@ export class ModelSteps<P, B extends ContentBlock> {
     const waits = await this.backoff(read, call)
     if (waits !== null) return waits
     if (this.host.signal.aborted) return 'idle'
-    const named = isRecord(asked.request) ? asked.request['model'] : undefined
     const main = await mainAsking(
       this.host,
       read,
       call,
-      typeof named === 'string' ? named : undefined,
+      isRecord(asked.request) ? (asked.request as ConversationRequest) : undefined,
     )
     if ('failure' in main) return this.host.unless(main.failure)
     const asking = main.ok

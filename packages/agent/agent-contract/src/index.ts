@@ -40,6 +40,7 @@ export { checkLoopExpression, evaluateLoopExpression } from './loop-expression.t
 export type * from './loop-graph.ts'
 export { loopExitRoutes, loopGraphData, loopNodeExits, loopNodeWays } from './loop-graph.ts'
 export type * from './loop-catalog.ts'
+export { withStepModels, type LoopStepModel } from './loop-step-models.ts'
 export { LOOP_DEFINITION_CATALOG, narrowLoopCatalog } from './loop-catalog.ts'
 export { loopGraphGuide } from './loop-authoring.ts'
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts'

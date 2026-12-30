@@ -134,7 +134,7 @@ const JUDGE_SUCCEEDED = {
   pHold: probOf('hold_quote_or_aside'),
   pClose: probOf('call_closing_complete'),
   hangNow:
-    "'checks' in answer && 'hang_now' in answer.checks ? double(answer.checks.hang_now) : 0.0",
+    "'answers' in answer && 'hang_now' in answer.answers ? double(answer.answers.hang_now.noul) : 0.0",
 }
 
 const LAUNCH_EXCHANGE = `!ending && shouldLaunch && ${CURRENT_TAG} != '' && !(${CURRENT_TAG} in launchedTags) && !(${CURRENT_TAG} in failedTags)`
@@ -500,7 +500,7 @@ export const LIVE_GRAPH = {
       state: EXCHANGE_STATE,
       instructions: quoted(EXCHANGE_INSTRUCTIONS),
       options: EXCHANGE_OPTIONS,
-      checks: { hang_now: HANG_NOW_INSTRUCTIONS },
+      questions: { hang_now: { type: 'noul', instructions: HANG_NOW_INSTRUCTIONS } },
       exits: {
         ...toAll(Object.keys(EXCHANGE_OPTIONS), {
           set: JUDGE_SUCCEEDED,
