@@ -1,11 +1,14 @@
 import {
   DECISION_REPRESENTATION,
+  EMBEDDING_REPRESENTATION,
   GENERATION_REPRESENTATION,
   LIVE_REPRESENTATION,
+  RERANK_REPRESENTATION,
   type Adoption,
   type FixedModelRequest,
   type LiveAsk,
   type LlmModelRequest,
+  type ReadingItem,
   type Supplier,
   type TransportFailure,
 } from '@omne-harness/model-contract'
@@ -29,15 +32,19 @@ import { directSession, startMessage } from './live/wire.ts'
 import { frameLimitsOf, replyBudgetOf } from './reply-budget.ts'
 import { decisionsCodec } from './decisions/binding.ts'
 import { generationCodec } from './images/binding.ts'
+import { embeddingCodec, rerankCodec } from './reading/codec.ts'
+import { mediaInputs } from './reading/items.ts'
 import {
   isBindingOf,
   type CarriedState,
   type PiChatBinding,
   type PiDecisionsBinding,
+  type PiEmbeddingBinding,
   type PiFamilyBinding,
   type PiGenerationBinding,
   type PiLiveBinding,
   type PiMaterializedMedia,
+  type PiRerankBinding,
   type PiResponseDecoder,
 } from './family.ts'
 import {
@@ -125,6 +132,7 @@ type Encoded = Extract<ReturnType<PiChatBinding['encode']>, { ok: unknown }>['ok
 export type SendLimits = Readonly<{
   maxDecisionBytes: number | undefined
   maxProductBytes?: number | undefined
+  maxVectorBytes?: number | undefined
   json: JsonLimits
 }>
 
@@ -283,6 +291,61 @@ function generationSend(
   }
 }
 
+type Reading<K extends 'embedding' | 'rerank'> = Extract<FixedModelRequest, { kind: K }>
+
+/** The parts of a send whose request reads a list of items and is answered whole. */
+function readingSend(
+  binding: PiEmbeddingBinding | PiRerankBinding,
+  representation: Adoption,
+  items: readonly ReadingItem[],
+  codec: ReturnType<typeof embeddingCodec>,
+  unsupported: Unsupported,
+): Outcome<PiSend, TransportFailure> {
+  const inputs = mediaInputs(items, binding.media)
+  if (inputs === null) return unsupported('request.media')
+  return {
+    ok: {
+      adoption: binding.adoption,
+      endpoint: binding.endpoint,
+      representation,
+      replayFormat: null,
+      references: inputs.map(({ reference }) => reference),
+      places: [],
+      media: (read, signal) => gatherGenerationMedia(inputs, read, signal),
+      readPlace: async () => ({ failure: NOT_IN_REQUEST }),
+      ...codec,
+      release: binding.release,
+    },
+  }
+}
+
+function embeddingSend(
+  binding: PiEmbeddingBinding,
+  { ask }: Reading<'embedding'>,
+  { maxVectorBytes, json }: SendLimits,
+  unsupported: Unsupported,
+): Outcome<PiSend, TransportFailure> {
+  if (maxVectorBytes === undefined) return unsupported('limits.embedding')
+  const codec = embeddingCodec(binding, ask, { maxResultBytes: maxVectorBytes, json })
+  return readingSend(binding, EMBEDDING_REPRESENTATION, ask.items, codec, unsupported)
+}
+
+function rerankSend(
+  binding: PiRerankBinding,
+  { ask }: Reading<'rerank'>,
+  { json }: SendLimits,
+  unsupported: Unsupported,
+): Outcome<PiSend, TransportFailure> {
+  const items = [ask.query, ...ask.documents]
+  return readingSend(
+    binding,
+    RERANK_REPRESENTATION,
+    items,
+    rerankCodec(binding, ask, { json }),
+    unsupported,
+  )
+}
+
 /** Pairs a binding with a request of its own kind of model (MD-51); another kind answers unsupported. */
 export function sendOf(
   binding: PiFamilyBinding,
@@ -309,6 +372,14 @@ export function sendOf(
     case 'generation':
       return isBindingOf(binding, 'generation')
         ? generationSend(binding, request, limits, unsupported)
+        : unsupported('request.kind')
+    case 'embedding':
+      return isBindingOf(binding, 'embedding')
+        ? embeddingSend(binding, request, limits, unsupported)
+        : unsupported('request.kind')
+    case 'rerank':
+      return isBindingOf(binding, 'rerank')
+        ? rerankSend(binding, request, limits, unsupported)
         : unsupported('request.kind')
     default: {
       const _exhaustive: never = request

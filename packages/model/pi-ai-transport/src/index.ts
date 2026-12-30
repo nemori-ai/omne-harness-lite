@@ -4,6 +4,8 @@ export type {
   Refusal,
   PiChatBinding,
   PiDecisionsBinding,
+  PiEmbeddingBinding,
+  PiRerankBinding,
   PiFamilyBinding,
   PiGenerationBinding,
   GenerationWireField,
