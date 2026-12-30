@@ -109,8 +109,8 @@ describe('a tool call Tool never took though the record holds its reference', ()
     const execution = await w.execution()
     await cancelRun(w, 'cancel-1')
     cancelled = true
-    await w.until(async () => (await w.lastOutcome()) === 'cancelled', 15_000)
-    const { settled } = await recordUntilSettled(w, execution, 5000)
+    await w.until(async () => (await w.lastOutcome()) === 'cancelled')
+    const { settled } = await recordUntilSettled(w, execution)
     expect(settled).toBe(true)
     expect(w.tools.invoke.calls).toHaveLength(1)
     const answered = commits.find(commit =>

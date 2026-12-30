@@ -193,7 +193,7 @@ describe('a model result whose saved material is broken', () => {
     'with a broken %s is refused as a fault of the execution: no reply is published',
     async broken => {
       const { w, resolved } = await brokenRun(broken)
-      await w.until(() => faulted(w), 20_000)
+      await w.until(() => faulted(w))
       expect(resolved.filter(item => item.source === 'model-reply')).toEqual([])
       expect(JSON.stringify(await w.modelView())).not.toContain('the reply')
     },

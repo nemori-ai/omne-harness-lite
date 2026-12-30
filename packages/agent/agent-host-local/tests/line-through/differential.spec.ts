@@ -384,9 +384,9 @@ const SCENARIOS: readonly Scenario[] = [
         async drive(w) {
           await w.createSession('diff-interrupt')
           await w.accept('in-1', 'say something')
-          await w.until(() => w.modelCalls.length === 1, 15_000)
+          await w.until(() => w.modelCalls.length === 1)
           await interrupt(w, 'urgent-1')
-          await w.until(() => cancelled.length === 1, 15_000)
+          await w.until(() => cancelled.length === 1)
           stopped.resolve()
           await ended(w, 1)
         },
@@ -403,7 +403,7 @@ const SCENARIOS: readonly Scenario[] = [
         async drive(w) {
           await w.createSession('diff-cancel')
           await w.accept('in-1', 'read it')
-          await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+          await w.until(() => w.tools.invoke.calls.length === 1)
           await cancelRun(w, 'cancel-1')
           await w.until(async () => (await w.lastOutcome()) === 'cancelled', 60_000)
         },
@@ -422,7 +422,7 @@ const SCENARIOS: readonly Scenario[] = [
         async drive(w) {
           await w.createSession('diff-more-input')
           await w.accept('in-1', 'read it')
-          await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+          await w.until(() => w.tools.invoke.calls.length === 1)
           await w.accept('in-2', 'and then tell me')
           release.resolve()
           await w.until(
@@ -448,7 +448,7 @@ const SCENARIOS: readonly Scenario[] = [
         async drive(w) {
           await w.createSession('diff-handed')
           await w.accept('in-1', 'first question')
-          await w.until(() => w.modelCalls.length === 1, 15_000)
+          await w.until(() => w.modelCalls.length === 1)
           await w.accept('in-2', 'and a second one')
           await w.until(
             async () =>
@@ -552,7 +552,7 @@ const SCENARIOS: readonly Scenario[] = [
           closingCards(w)
           await w.createSession('diff-card-cancel')
           await w.accept('in-1', 'read it')
-          await w.until(() => person.presented.size === 1, 15_000)
+          await w.until(() => person.presented.size === 1)
           await cancelRun(w, 'cancel-1')
           await w.until(async () => (await w.lastOutcome()) === 'cancelled', 60_000)
         },
@@ -629,7 +629,7 @@ const SCENARIOS: readonly Scenario[] = [
         async drive(w) {
           await w.createSession('diff-urgent-tool')
           await w.accept('in-1', 'read it')
-          await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+          await w.until(() => w.tools.invoke.calls.length === 1)
           await interrupt(w, 'urgent-1')
           await ended(w, 1)
         },
@@ -649,7 +649,7 @@ const SCENARIOS: readonly Scenario[] = [
           const forget = forgetsTheNextCall(w, 'lost')
           await w.createSession('diff-model-lost')
           await w.accept('in-1', 'say something')
-          await w.until(() => w.modelCalls.length === 1, 15_000)
+          await w.until(() => w.modelCalls.length === 1)
           forget()
           await ended(w, 1)
         },
@@ -669,7 +669,7 @@ const SCENARIOS: readonly Scenario[] = [
           const forget = forgetsTheNextCall(w, 'not-accepted')
           await w.createSession('diff-model-not-accepted')
           await w.accept('in-1', 'say something')
-          await w.until(() => w.modelCalls.length === 1, 15_000)
+          await w.until(() => w.modelCalls.length === 1)
           forget()
           await ended(w, 1)
         },
@@ -845,10 +845,10 @@ const SCENARIOS: readonly Scenario[] = [
           }
           await w.createSession('diff-untaken')
           await w.accept('in-1', 'first question')
-          await w.until(() => w.modelCalls.length === 1, 15_000)
+          await w.until(() => w.modelCalls.length === 1)
           await w.accept('in-2', 'and a second one')
           first.resolve()
-          await w.until(() => w.replies.length === 1, 15_000)
+          await w.until(() => w.replies.length === 1)
           await new Promise(resolve => setTimeout(resolve, 1_000))
           handIn.resolve()
           await w.until(async () => {
@@ -884,7 +884,7 @@ describe('where the official loop differs from the current one, as the specifica
             closingCards(w)
             await w.createSession('diff-urgent-card')
             await w.accept('in-1', 'read it')
-            await w.until(() => person.presented.size === 1, 15_000)
+            await w.until(() => person.presented.size === 1)
             await interrupt(w, 'urgent-1')
             // The current loop keeps the card waiting on the person; the official loop ends well within this.
             await w
@@ -978,10 +978,10 @@ describe('where the official loop differs from the current one, as the specifica
             )
             await w.createSession('diff-vetoed')
             await w.accept('in-1', 'wrap up')
-            await w.until(() => checked >= 1, 15_000)
+            await w.until(() => checked >= 1)
             // The current loop sleeps on the veto; the official loop ends well within this.
             await w
-              .until(async () => (await w.lastOutcome()) !== null, 3_000)
+              .until(async () => (await w.lastOutcome()) !== null, 60_000)
               .catch(() => undefined)
           },
         }

@@ -18,6 +18,7 @@ import { entryOfVersion } from '../src/local/install-root.ts'
 import { LAB_MARKER } from '../src/state-instance.ts'
 import { STATE_STAMP_FILE } from '../src/state-stamp.ts'
 import { freePort, operatorLayer, testDistribution, writeOperator } from './r9/support.ts'
+import { READINESS_TIMEOUT_MS } from './support/readiness.ts'
 
 const memberDir = fileURLToPath(new URL('..', import.meta.url))
 const bin = join(memberDir, 'dist', 'bin.js')
@@ -43,7 +44,7 @@ async function stateRootWithOperator(): Promise<{ stateRoot: string; serveArgs: 
     '--operator',
     operatorPath,
     '--readiness-timeout-ms',
-    '15000',
+    String(READINESS_TIMEOUT_MS),
     '--shutdown-deadline-ms',
     '2000',
     '--state-root',

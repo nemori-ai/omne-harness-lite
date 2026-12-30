@@ -113,7 +113,7 @@ async function heldReply(
   hold.install(w)
   await w.createSession(name)
   await w.accept(`${name}-in`, 'say something')
-  await w.until(() => hold.held(), 15_000)
+  await w.until(() => hold.held())
   const saved = pushed.find(item => 'ok' in (item.answer as object))
   const [committed] = commits
   if (saved === undefined || committed === undefined) throw new Error('the reply was not saved')

@@ -301,7 +301,7 @@ async function lostAfter(
   const before = landedOn(first, freezeAfter)
   await first.createSession('loop-crash')
   await first.accept('in-1', 'what does the readme say')
-  await first.until(() => before.length === freezeAfter, 15_000)
+  await first.until(() => before.length === freezeAfter)
   const execution = await first.execution()
   await quiet(first, execution, before)
   const gone = await instanceOf(first, execution)
@@ -318,7 +318,7 @@ async function lostAfter(
   })
   const after = landedOn(next)
   await next.until(() => next.endedRuns().length === 1, 30_000)
-  const { settled } = await recordUntilSettled(next, execution, 15_000)
+  const { settled } = await recordUntilSettled(next, execution)
   return {
     outcome: next.endedRuns()[0]?.outcome,
     entries: passless([...before, ...after].flatMap(commit => commit.entries)),
@@ -520,7 +520,7 @@ describe('AG-55: a Run already has its terminal, its execution record is still o
       const before = landedOn(first, freezeAfter)
       await first.createSession('loop-terminal')
       await first.accept('in-1', 'what does the readme say')
-      await first.until(() => before.length === freezeAfter, 15_000)
+      await first.until(() => before.length === freezeAfter)
       await cancelRun(first, 'cancel-lost')
       expect(await first.lastOutcome()).toBe('cancelled')
       const record = { ...first.agentAccess, execution: await first.execution() }
@@ -557,7 +557,7 @@ describe('AG-55: a Run already has its terminal, its execution record is still o
     const before = landedOn(first, 3)
     await first.createSession('loop-terminal')
     await first.accept('in-1', 'what does the readme say')
-    await first.until(() => before.length === 3, 15_000)
+    await first.until(() => before.length === 3)
     await boundRun(first, 'bound-lost')
     expect(await first.lastOutcome()).toBe('failed')
     const open = await loopJournal(first).loadLoop({
@@ -569,7 +569,7 @@ describe('AG-55: a Run already has its terminal, its execution record is still o
     const { next, execution, attached } = await nextAfter(worlds, first, gone =>
       openProcess({ root, asked, lostContact: instance => instance === gone }),
     )
-    const { settled } = await recordUntilSettled(next, execution, 15_000)
+    const { settled } = await recordUntilSettled(next, execution)
     expect(settled).toBe(true)
     expect(attached.count).toBe(0)
     expect(await next.lastOutcome()).toBe('failed')
@@ -643,7 +643,7 @@ describe('AG-55: a Run already has its terminal, its execution record is still o
       second.heard = opened.heard
       return opened.w
     })
-    const { settled } = await recordUntilSettled(next, execution, 15_000)
+    const { settled } = await recordUntilSettled(next, execution)
     expect(settled).toBe(true)
     expect(second.heard.count).toBe(1)
     expect(attached.count).toBe(0)

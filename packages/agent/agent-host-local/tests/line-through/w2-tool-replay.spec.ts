@@ -26,7 +26,7 @@ it('answers saved to a Tool result pushed again for its settled execution, and k
       throw new Error('the first Run did not save its Tool result')
 
     await w.accept('second', 'answer the second question')
-    await w.until(() => w.modelCalls.length === 3, 10_000)
+    await w.until(() => w.modelCalls.length === 3)
     const secondExecution = await w.execution()
     expect(secondExecution).not.toBe(first.execution)
     const secondAccess = { ...w.agentAccess, execution: secondExecution }

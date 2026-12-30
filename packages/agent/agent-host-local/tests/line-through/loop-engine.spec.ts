@@ -162,7 +162,7 @@ describe('a session that chose a loop', () => {
     const w = await openLooped({ reader }, 'reader')
     await w.createSession('loop-reader')
     const round = w.runRound(1, 'read the readme', 30_000)
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     const pending = await recordOf(w)
     expect(pending.entries.map(entry => entry.kind)).toEqual([
       'adopted',
@@ -592,7 +592,7 @@ describe('a session that chose a loop', () => {
     await w.createSession('loop-witness')
     await w.runRound(1, 'wrap up', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
-    await w.until(() => heard.length > 0, 15_000)
+    await w.until(() => heard.length > 0)
     expect(heard[0]?.subject).toMatchObject({ terminal: { kind: 'complete' } })
     const execution = await w.execution()
     const kept = await recordOf(w)
@@ -658,7 +658,7 @@ describe('a session that chose a loop', () => {
     await w.createSession('loop-witness-stop')
     await w.runRound(1, 'wrap up', 30_000)
     expect(await w.lastOutcome()).toBe('completed')
-    await w.until(() => observing, 15_000)
+    await w.until(() => observing)
     const stopped = w.stopHost()
     release.resolve()
     expect(await stopped).toEqual({ kind: 'settled' })
@@ -745,7 +745,7 @@ describe('a session that chose a loop', () => {
     await w.createSession('loop-drift-ends')
     await w.runRound(1, 'read the readme', 30_000)
     expect(await w.lastOutcome()).toBe('failed')
-    await w.until(() => heard.length >= 2, 15_000)
+    await w.until(() => heard.length >= 2)
     const atEnd = landed.filter(
       entry =>
         entry.kind === 'finished' ||
@@ -849,7 +849,7 @@ describe('a point the loop declares', () => {
     )
     await w.createSession('loop-point-veto')
     const round = w.runRound(1, 'write it', 30_000)
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     const { entries } = await recordOf(w)
     await round
     expect(await w.lastOutcome()).toBe('completed')
@@ -903,9 +903,9 @@ describe('a point the loop declares', () => {
     critic(w, () => ({ kind: 'veto', reason: 'now on' }))
     await w.createSession('loop-point-empty')
     const round = w.runRound(1, 'go', 30_000)
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     enabled = true
-    await w.until(() => w.tools.invoke.calls.length === 2, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 2)
     const { entries } = await recordOf(w)
     await round
     expect(await w.lastOutcome()).toBe('completed')
@@ -1217,10 +1217,10 @@ describe('what the new loop keeps across calls and runs', () => {
     loops.choose('first')
     await w.createSession('loop-pinned')
     await w.accept('in-1', 'read it')
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     loops.choose('second')
     release.resolve()
-    await w.until(() => w.endedRuns().length === 1, 15_000)
+    await w.until(() => w.endedRuns().length === 1)
     await w.runRound(2, 'read it again', 30_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed', 'completed'])
     expect(await textsOf(w)).toEqual(['first', 'second'])

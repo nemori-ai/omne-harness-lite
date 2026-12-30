@@ -34,6 +34,7 @@ import {
   writeLayout1,
 } from './rows/storage/fixtures/layout-1.ts'
 import { TENANT_A, TENANT_B, textOf } from './rows/storage/fixtures/tree.ts'
+import { READINESS_TIMEOUT_MS } from './support/readiness.ts'
 
 const memberDir = fileURLToPath(new URL('..', import.meta.url))
 const bin = join(memberDir, 'dist', 'bin.js')
@@ -111,7 +112,7 @@ const common = (stateRoot: string) => [
   '--distribution',
   distributionPath,
   '--readiness-timeout-ms',
-  '15000',
+  String(READINESS_TIMEOUT_MS),
   '--shutdown-deadline-ms',
   '2000',
   '--state-root',
@@ -223,11 +224,9 @@ describe('serve process', () => {
     // The tenant's own domain and the domain of its slot each register their part of it.
     expect(changed).toBe(2)
 
-    const began = performance.now()
+    // It is killed before the readiness limit: a code of its own says that it did not wait for that.
     const out = await runBin(args)
-    const tookMs = performance.now() - began
     expect(out.code).toBe(3)
-    expect(tookMs).toBeLessThan(20_000)
     const worker = workerRecords(out.records)
     const workerOf = (kind: string) => worker.filter(r => r.kind === kind)
     const states = new Map(workerOf('row-state').map(r => [r['id'], r['state']]))

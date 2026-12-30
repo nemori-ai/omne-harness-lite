@@ -139,7 +139,7 @@ describe('a batch admission cannot decide', () => {
     })
     await w.createSession('loop-batch-undecidable')
     const round = w.runRound(1, 'read twice', 30_000)
-    await w.until(async () => (await waitingOn(w)).length === 2, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 2)
     answeredB = true
     w.cards.changes.emit()
     await round
@@ -181,7 +181,7 @@ describe('a batch where one action is judged while another waits on a person', (
     )
     await w.createSession('loop-batch-reask')
     const round = w.runRound(1, 'read twice', 30_000)
-    await w.until(async () => (await waitingOn(w)).length === 2, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 2)
     answeredB = true
     w.cards.changes.emit()
     await round
@@ -226,7 +226,7 @@ describe('a batch where one action is judged while another waits on a person', (
     )
     await w.createSession('loop-batch-answer-wins')
     const round = w.runRound(1, 'read twice', 30_000)
-    await w.until(async () => (await waitingOn(w)).length === 2, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 2)
     answeredB = true
     w.cards.changes.emit()
     await round
@@ -254,9 +254,9 @@ describe('a cancel in a batch', () => {
     )
     await w.createSession('loop-batch-cancel')
     await w.accept('in-1', 'read twice')
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     await cancelRun(w, 'cancel-1')
-    await w.until(() => landed.some(entry => entry.kind === 'finished'), 15_000)
+    await w.until(() => landed.some(entry => entry.kind === 'finished'))
     expect(w.tools.invoke.calls).toHaveLength(1)
     expect(landed.filter(entry => entry.kind === 'sent')).toHaveLength(1)
     expect(landed.filter(entry => entry.kind === 'custody')).toMatchObject([
@@ -322,7 +322,7 @@ describe('what admission answered goes with the action', () => {
     )
     await w.createSession('loop-batch-guidance')
     const round = w.runRound(1, 'read twice', 30_000)
-    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 1)
     spoke = true
     w.cards.changes.emit()
     await round
@@ -359,7 +359,7 @@ describe('a batch admission cannot decide after a pass allowed an action', () =>
     reads(w, () => spoke)
     await w.createSession('loop-batch-late-undecidable')
     const round = w.runRound(1, 'read twice', 30_000)
-    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 1)
     spoke = true
     w.cards.changes.emit()
     await round
@@ -449,8 +449,8 @@ describe('the tool messages of a batch', () => {
     )
     await w.createSession('loop-batch-messages-at-once')
     const round = w.runRound(1, 'read twice', 30_000)
-    await w.until(() => w.tools.invoke.calls.length === 2, 15_000)
-    await w.until(async () => landed.some(entry => entry.kind === 'slot'), 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 2)
+    await w.until(async () => landed.some(entry => entry.kind === 'slot'))
     expect(await toolMessages(w)).toEqual([])
     later.resolve()
     await round
@@ -481,7 +481,7 @@ describe('the tool messages of a batch', () => {
     })
     await w.createSession('loop-batch-message-rejected')
     await w.accept('in-1', 'read twice')
-    await w.until(async () => (await w.lastOutcome()) === 'failed', 15_000)
+    await w.until(async () => (await w.lastOutcome()) === 'failed')
     const [ended] = w.endedRuns()
     if (ended === undefined) throw new Error('the Run did not end')
     expect(await w.runEnd(ended.run)).toMatchObject({
@@ -562,10 +562,10 @@ describe('a node fault while a card is open', () => {
     )
     await w.createSession('loop-batch-fault-card')
     await w.accept('in-1', 'read twice')
-    await w.until(async () => (await waitingOn(w)).length > 0, 15_000)
+    await w.until(async () => (await waitingOn(w)).length > 0)
     broken = true
     w.cards.changes.emit()
-    await w.until(async () => (await w.lastOutcome()) === 'failed', 15_000)
+    await w.until(async () => (await w.lastOutcome()) === 'failed')
     const closed = landed.flatMap(entry => (entry.kind === 'card-closed' ? [entry.why] : []))
     expect(closed).toEqual(['invalidated', 'invalidated'])
     expect(w.tools.invoke.calls).toHaveLength(0)

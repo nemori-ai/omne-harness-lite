@@ -226,7 +226,11 @@ const TREE = {
   permission: 'bypass-permissions',
   collaboration: 'auto-drive',
   addedRows: [PUBLICATION],
-  rowConfig: { schedule: { dispatch: { intervalMs: 5_000, gapMs: 600_000 } } },
+  rowConfig: {
+    schedule: { dispatch: { intervalMs: 5_000, gapMs: 600_000 } },
+    // Nobody answers the check of the goal here: it is asked once more, soon, and the Job ends then.
+    goal: { policy: { reconcileIntervalMs: 1_000, limits: { againAfterMs: [300] } } },
+  },
 } as const
 
 /** The value one planned call of a session answers: the JSON after the head line of its result. */

@@ -84,7 +84,7 @@ describe('11c: each kind of failure a port answers has one handling (G1, G2)', (
       }
     })
     const round = w.runRound(1, 'hello', 15_000)
-    await w.until(() => !throws, 10_000)
+    await w.until(() => !throws)
     await nextCheck(w)
     await round
     expect(await w.lastOutcome()).toBe('completed')
@@ -148,7 +148,7 @@ describe('11c: each kind of failure a port answers has one handling (G1, G2)', (
           : original.appendLoop(input)
     })
     await w.accept('denied-in', 'hello')
-    await w.until(() => stops(w).length > 0, 15_000)
+    await w.until(() => stops(w).length > 0)
     expect(stops(w)[0]).toContain('failure=denied')
     expect(w.endedRuns()).toEqual([])
     expect(warned(w, 'agent run ended with a failure')).toEqual([])
@@ -165,7 +165,7 @@ describe('11c: each kind of failure a port answers has one handling (G1, G2)', (
       }
     })
     await w.accept('revoked-in', 'hello')
-    await w.until(() => attempted, 10_000)
+    await w.until(() => attempted)
     const { run } = ok(await w.transactions.readWork(intakeAccess))
     if (run.kind !== 'active') throw new Error(`the Run is ${run.kind}`)
     const operation = operationId('revoked-cancel')
@@ -177,7 +177,7 @@ describe('11c: each kind of failure a port answers has one handling (G1, G2)', (
         urgency: 'graceful',
       }),
     )
-    await w.until(async () => (await w.lastTerminal()) === String(run.run), 15_000)
+    await w.until(async () => (await w.lastTerminal()) === String(run.run))
     expect(await w.lastOutcome()).toBe('cancelled')
     expect(stops(w)).toEqual([])
   })
@@ -202,9 +202,9 @@ describe('11c: a revoked advance whose attachment another drive took over (G1-3)
       }
     })
     await w.accept('superseded-in', 'hello')
-    await w.until(() => revoked, 10_000)
+    await w.until(() => revoked)
     await nextCheck(w)
-    await w.until(() => superseded > 0, 10_000)
+    await w.until(() => superseded > 0)
     await new Promise(resolve => setTimeout(resolve, 200))
     expect(stops(w)).toEqual([])
   })
@@ -235,7 +235,7 @@ describe('11c: a cancel established after a pass read is met where the pass writ
     }
     await w.createSession('fenced')
     await w.accept('fenced-in', 'hello')
-    await w.until(async () => cancelled !== null && (await w.lastTerminal()) === cancelled, 15_000)
+    await w.until(async () => cancelled !== null && (await w.lastTerminal()) === cancelled)
     expect(await w.lastOutcome()).toBe('cancelled')
     expect(landed.filter(operation => operation.endsWith('-issue'))).toEqual([])
     expect(w.modelCalls).toEqual([])
@@ -252,8 +252,8 @@ describe('11c: an idle drive checks on the assembled clock (G1-7)', () => {
     worlds.push(w)
     await w.createSession('untimed')
     await w.accept('untimed-in', 'hello')
-    await w.until(() => w.modelCalls.length === 1, 10_000)
-    await w.until(async () => (await w.modelReferences()).length === 1, 10_000)
+    await w.until(() => w.modelCalls.length === 1)
+    await w.until(async () => (await w.modelReferences()).length === 1)
     const clock = w.ctx.get(agentClockKey) as unknown as AgentClock | undefined
     if (clock === undefined) throw new Error('no agent clock is assembled')
     clock.now = () =>
@@ -261,7 +261,7 @@ describe('11c: an idle drive checks on the assembled clock (G1-7)', () => {
         failure: { kind: 'unavailable', owner: 'test-clock', diagnostic: 'no time' },
       })
     await nextCheck(w)
-    await w.until(() => stops(w).length > 0, 10_000)
+    await w.until(() => stops(w).length > 0)
     expect(stops(w)).toEqual([expect.stringContaining('failure=unavailable')])
     expect(stops(w)[0]).toContain('test-clock')
   })

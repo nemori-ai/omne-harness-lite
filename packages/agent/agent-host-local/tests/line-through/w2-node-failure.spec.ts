@@ -74,15 +74,15 @@ it('keeps a cancelled producer callback away from the next Run', async () => {
     expect(w.modelCalls).toHaveLength(1)
     expect(w.tools.invoke.calls).toHaveLength(0)
     firstRelease.resolve()
-    await w.until(() => w.replies.some(reply => reply.index === 0), 10_000)
+    await w.until(() => w.replies.some(reply => reply.index === 0))
     const [replay] = replays
     if (replay === undefined) throw new Error('the cancelled Run did not keep its original result')
-    await w.until(() => w.settled(firstExecution), 10_000)
+    await w.until(() => w.settled(firstExecution))
     expect(await w.lastOutcome()).toBe('cancelled')
     expect(await w.runEnd(String(run.run))).toEqual({ conclusion: 'cancelled', failure: null })
 
     await w.accept('second', 'second question')
-    await w.until(() => w.modelCalls.length === 2, 10_000)
+    await w.until(() => w.modelCalls.length === 2)
     const secondExecution = await w.execution()
     expect(secondExecution).not.toBe(firstExecution)
     const secondAccess = { ...w.agentAccess, execution: secondExecution }
@@ -97,7 +97,7 @@ it('keeps a cancelled producer callback away from the next Run', async () => {
     expect(secondEntries.caughtUp).toBe(true)
     expect(secondEntries.items.filter(item => item.entry.kind === 'received')).toHaveLength(0)
     secondRelease.resolve()
-    await w.until(async () => (await w.lastOutcome()) === 'completed', 10_000)
+    await w.until(async () => (await w.lastOutcome()) === 'completed')
     expect(w.modelCalls).toHaveLength(2)
     expect(w.tools.invoke.calls).toHaveLength(0)
   } finally {
@@ -240,7 +240,7 @@ it.each([false, true])(
         throw new Error('the first result was not saved')
 
       await w.accept('second', 'second question')
-      await w.until(() => w.modelCalls.length === 2, 10_000)
+      await w.until(() => w.modelCalls.length === 2)
       const secondExecution = await w.execution()
       expect(secondExecution).not.toBe(firstExecution)
       expect(await replay()).toEqual({
@@ -309,7 +309,7 @@ it('after a node fault only closes: a model call the Model never took is answere
   const landed = appendedTo(w)
   await w.createSession('fault-closes')
   await w.accept('in-1', 'say something')
-  await w.until(async () => (await w.lastOutcome()) === 'failed', 15_000)
+  await w.until(async () => (await w.lastOutcome()) === 'failed')
   expect(admits).toBe(1)
   expect(landed.filter(entry => entry.kind === 'fed' && entry.call === 2)).toEqual([
     {

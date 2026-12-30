@@ -137,7 +137,7 @@ describe('a batch whose answer asks the actions still waiting again (Agent SPEC 
     )
     await w.createSession('loop-batch-asked-again')
     const round = w.runRound(1, 'read three times', 30_000)
-    await w.until(async () => (await waitingOn(w)).length === 3, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 3)
     const before = w.admission.calls.length
     spoke = true
     w.cards.changes.emit()

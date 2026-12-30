@@ -84,14 +84,14 @@ describe('admission that needs a person, on a batch', () => {
     askingAdmission(w, RELEASE)
     await w.createSession('loop-card')
     const round = w.runRound(1, 'what does the readme say', 30_000)
-    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 1)
     expect(await waitingOn(w)).toMatchObject([
       { card: { record: 'card/' + w.cards.present.calls[0]?.requests[0]?.identity } },
     ])
     expect((await waitingOn(w))[0]?.position).toBe('before_action')
     const reads = w.cards.read.calls.length
     w.cards.changes.emit()
-    await w.until(() => w.cards.read.calls.length > reads, 15_000)
+    await w.until(() => w.cards.read.calls.length > reads)
     person.reply = answered('narrow')
     w.cards.changes.emit()
     await round
@@ -188,10 +188,10 @@ describe('a cancel while a card waits on a person', () => {
     )
     await w.createSession('loop-card-cancel')
     await w.accept('in-1', 'what does the readme say')
-    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 1)
     await cancelRun(w, 'cancel-1')
-    await w.until(async () => (await w.lastOutcome()) === 'cancelled', 15_000)
-    await w.until(() => landed.some(entry => entry.kind === 'finished'), 15_000)
+    await w.until(async () => (await w.lastOutcome()) === 'cancelled')
+    await w.until(() => landed.some(entry => entry.kind === 'finished'))
     expect(w.cards.invalidate.calls).toHaveLength(1)
     expect(w.cards.invalidate.calls[0]?.cards).toEqual([...person.presented.values()][0])
     expect(w.tools.invoke.calls).toHaveLength(0)
@@ -214,7 +214,7 @@ describe("admission that needs a person, on the program's own tool call", () => 
     askingAdmission(w, RELEASE)
     await w.createSession('loop-card-tool')
     const round = w.runRound(1, 'read it', 30_000)
-    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 1)
     const entries = await entriesOf(w, await w.execution())
     expect(entries.filter(entry => entry.kind === 'card-opened')).toMatchObject([
       { action: null, point: 'admission' },

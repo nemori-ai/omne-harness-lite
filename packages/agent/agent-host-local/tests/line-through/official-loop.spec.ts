@@ -123,7 +123,7 @@ describe('the official loop default', () => {
     const w = await openOfficial({ model, tool: () => ({ content: [] }) })
     await w.createSession('official-unavailable-handed')
     await w.accept('in-1', 'first question')
-    await w.until(() => w.modelCalls.length === 1, 15_000)
+    await w.until(() => w.modelCalls.length === 1)
     await w.accept('in-2', 'and a second one')
     await w.until(
       async () =>
@@ -269,7 +269,7 @@ describe('the official loop default', () => {
     const w = await openOfficial({ model, tool: () => ({ content: [] }) })
     await w.createSession('official-handed')
     await w.accept('in-1', 'first question')
-    await w.until(() => w.modelCalls.length === 1, 15_000)
+    await w.until(() => w.modelCalls.length === 1)
     await w.accept('in-2', 'and a second one')
     // Session counts an input it handed to the execution as the execution's to take: it lets an end through.
     await w.until(
@@ -532,7 +532,7 @@ describe('how the official loop ends', () => {
     member.install(w)
     await w.createSession('official-model-vetoed')
     await w.accept('in-1', 'say something')
-    await w.until(() => member.asked() >= 1, 15_000)
+    await w.until(() => member.asked() >= 1)
     // The vetoed step is neither taken for a completion nor tried again while no input comes.
     await new Promise(resolve => setTimeout(resolve, 1_000))
     expect(member.asked()).toBe(1)
@@ -747,9 +747,9 @@ describe('how the official loop ends', () => {
     const landed = appendedTo(w)
     await w.createSession('official-broken-cancelled')
     await w.accept('in-1', 'say something')
-    await w.until(() => landed.some(e => e.kind === 'fed' && e.answer.kind === 'truncated'), 15_000)
+    await w.until(() => landed.some(e => e.kind === 'fed' && e.answer.kind === 'truncated'))
     await cancelRun(w, 'while-waiting')
-    await w.until(() => w.endedRuns().length >= 1, 15_000)
+    await w.until(() => w.endedRuns().length >= 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['cancelled'])
     expect(model.asked()).toBe(1)
   })
@@ -863,7 +863,7 @@ describe('how the official loop ends', () => {
         { kind: 'finished', outcome: { kind: outcome }, standing: expect.any(Object) },
       ])
       // A stop is a request to cancel the Run, not a failure: Session cancels it, and the execution follows.
-      await w.until(async () => (await w.lastOutcome()) !== null, 15_000)
+      await w.until(async () => (await w.lastOutcome()) !== null)
       expect(await w.lastOutcome()).toBe(run)
       expect(model.asked()).toBe(asked)
     },
