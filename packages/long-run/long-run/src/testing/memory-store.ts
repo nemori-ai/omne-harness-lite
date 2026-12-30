@@ -87,11 +87,15 @@ export function createMemoryLongRunStore(): MemoryLongRunStore {
     version: (tenant, line) => read(tenant, rows => rows.get(line)?.head.version ?? 0),
     lines: tenant => read(tenant, rows => [...rows.keys()].sort()),
     owing: (tenant, now) =>
-      read(tenant, rows =>
-        [...rows]
-          .flatMap(([line, { due }]) => (due !== null && isOver(due, now) ? [line] : []))
-          .sort(),
-      ),
+      read(tenant, rows => {
+        const due = [...rows].flatMap(([line, row]) =>
+          row.due === null ? [] : [{ line, at: row.due }],
+        )
+        const later = due.filter(({ at }) => !isOver(at, now)).map(({ at }) => at)
+        const lines = due.filter(({ at }) => isOver(at, now)).map(({ line }) => line)
+        const next = later.sort((one, other) => Date.parse(one) - Date.parse(other))[0] ?? null
+        return { lines: lines.sort(), next }
+      }),
     async write(tenant, command): Promise<StoreAnswer<WriteResult>> {
       writes += 1
       const failing = fault

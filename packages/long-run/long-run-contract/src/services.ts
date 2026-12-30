@@ -80,6 +80,6 @@ export interface LongRunTelling {
   lines(tenant: string): Promise<LongRunRead<ReadonlySet<string>>>
 }
 export interface LongRunReconciling {
-  /** Hands over what the books of a tenant still owe: calls to stop, a notice, a time that came. */
-  reconcile(tenant: string): Promise<void>
+  /** Hands over what the books of a tenant still owe: calls to stop, a notice, a time that came. Answers when to look again: null, not until one is written. */
+  reconcile(tenant: string): Promise<string | null>
 }

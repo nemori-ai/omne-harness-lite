@@ -70,14 +70,17 @@ export function createOwed(deps: Deps, { save }: Readonly<{ save: Save }>) {
       if (left.head.stuck || left.head.stops.length > 0) deps.hints.wake(tenant)
       return left
     },
-    async reconcile(tenant: string): Promise<void> {
+    /** Answers when the tenant is to be looked at again: null, not until a book is written. */
+    async reconcile(tenant: string): Promise<string | null> {
       const owing = await deps.store.owing(tenant, deps.clock.now())
-      if (owing.kind !== 'read') return
-      for (const line of owing.value) {
+      if (owing.kind !== 'read') return deps.clock.now()
+      const { lines, next } = owing.value
+      for (const line of lines) {
         const read = await deps.store.load(tenant, line, null)
         if (read.kind !== 'read' || read.value.book === null) continue
         await told(tenant, await stopped(tenant, await woken(tenant, read.value.book)))
       }
+      return lines.length > 0 ? deps.clock.now() : next
     },
   }
 }

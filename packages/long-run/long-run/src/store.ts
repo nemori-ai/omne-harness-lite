@@ -25,6 +25,8 @@ export type WriteResult =
 /** `answer`: what the operation asked after answered before, or null. */
 export type Loaded = Readonly<{ book: Book | null; answer: Answered | null }>
 
+export type Owing = Readonly<{ lines: readonly string[]; next: string | null }>
+
 /** The books of the tenants, one a line. A write is one commit and stands only on the version it was decided on. */
 export interface LongRunStore {
   /** The head, the asks that were not dropped and the items without an outcome. */
@@ -33,8 +35,8 @@ export interface LongRunStore {
   version(tenant: string, line: string): Promise<StoreRead<number>>
   write(tenant: string, command: WriteCommand): Promise<StoreAnswer<WriteResult>>
   lines(tenant: string): Promise<StoreRead<readonly string[]>>
-  /** The lines whose books owe something now. */
-  owing(tenant: string, now: string): Promise<StoreRead<readonly string[]>>
+  /** The lines whose books owe something now, and when the next one will: null, not until a book is written. */
+  owing(tenant: string, now: string): Promise<StoreRead<Owing>>
 }
 
 /** One tenant's books inside one storage transaction. Synchronous: it runs to completion in the storage worker. */
