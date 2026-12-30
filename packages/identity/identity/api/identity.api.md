@@ -1039,6 +1039,13 @@ export declare function inProcessIdentity(options: InProcessIdentityGovernanceOp
 export declare function inProcessIdentityWithout(options: InProcessIdentityGovernanceOptions, off: readonly DoubleCheck[]): InProcessIdentity;
 ```
 
+## 声明文件 `testing/governance-own-account.d.ts`
+
+```ts
+import { type Tools } from './governance-preferences.ts';
+export declare function withOwnAccountCases<C>(tools: Tools, cases: readonly C[]): readonly C[];
+```
+
 ## 声明文件 `testing/governance-preferences.d.ts`
 
 ```ts
@@ -1061,7 +1068,7 @@ type Context = Readonly<{
         restart?: unknown;
     }>;
 }>;
-type Tools = Readonly<{
+export type Tools = Readonly<{
     check(condition: boolean, message: string): asserts condition;
     kindIs<O extends {
         kind: string;
@@ -1092,6 +1099,32 @@ export { checkIdentityGovernanceContract, IDENTITY_GOVERNANCE_CONTRACT_CASES, } 
 export type { IdentityGovernanceContractCaseResult, IdentityGovernanceContractFixture, IdentityGovernanceContractOptions, IdentityGovernanceContractProviderOptions, IdentityGovernanceContractReport, IdentityProviders, } from './governance-contract.ts';
 export { inProcessIdentity } from './governance-double.ts';
 export type { InProcessIdentity, InProcessIdentityGovernanceOptions } from './governance-double.ts';
+```
+
+## 声明文件 `testing/own-logins-double.d.ts`
+
+```ts
+import { type AccountId } from '@omne-harness/legal-identity';
+import type { Instant } from '@omne-harness/utc-instant';
+import { type IdentityGovernance } from '../governance.ts';
+import type { LoginTermsSource } from '../operations.ts';
+import { type DoubleCheck, type IdentityRecords, type LoginRecord, type TimeBasis, type Unavailable } from './records.ts';
+type Deps = Readonly<{
+    begin(): Promise<TimeBasis>;
+    caller(input: unknown, now: Instant, acting: boolean): Readonly<{
+        kind: 'caller';
+        record: LoginRecord;
+        account: AccountId;
+    }> | typeof DENIED | Unavailable;
+    records: IdentityRecords;
+    off(check: DoubleCheck): boolean;
+    loginTerms: LoginTermsSource;
+}>;
+declare const DENIED: Readonly<{
+    kind: 'denied';
+}>;
+export declare function ownLogins(deps: Deps): Pick<IdentityGovernance, 'delegateLogin' | 'revokeLogin'>;
+export {};
 ```
 
 ## 声明文件 `testing/preference-double.d.ts`

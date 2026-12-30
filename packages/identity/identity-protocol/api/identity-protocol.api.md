@@ -58,6 +58,7 @@ export declare const identityProtocol: {
                 readonly loginIdentifier: string;
             }>;
             readonly carriesCredential: true;
+            readonly issuesLogin: true;
         };
         readonly 'delegate-login': {
             readonly outcomes: {
@@ -80,6 +81,8 @@ export declare const identityProtocol: {
                 readonly delegate: string;
             }>;
             readonly carriesCredential: true;
+            readonly issuesLogin: true;
+            readonly byPerson: true;
             readonly since: 3;
         };
         readonly 'revoke-login': {
