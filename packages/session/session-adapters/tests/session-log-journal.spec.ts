@@ -358,14 +358,6 @@ describe('unknown, tenancy and registration', () => {
     expect(Number(receipt.revision)).toBe(Number(before.agent) + 1)
   })
 
-  it('a writer that is not current leaves the outcome unknown, not unavailable, and names the operation', async () => {
-    const { s, open } = await opened('writer-not-current')
-    const request = await messageRequest(s, open.authority)
-    expect(await refusedBy(s, 'writer_not_current').loopJournal.appendLoop(request)).toEqual({
-      failure: { kind: 'commit-unknown', operation: request.operation },
-    })
-  })
-
   it.each([
     ['command_limit', storageRefused('command_limit')],
     ['manifest_mismatch', storageRefused('manifest_mismatch')],
@@ -384,7 +376,7 @@ describe('unknown, tenancy and registration', () => {
     },
   )
 
-  it.each(['closing', 'domain_unavailable'] as const)(
+  it.each(['closing', 'domain_unavailable', 'writer_not_current'] as const)(
     'a storage that refuses for the temporary reason %s is unavailable and names the reason',
     async reason => {
       const { s, open } = await opened(`refused-temporary-${reason}`)
@@ -995,11 +987,8 @@ describe('the publication report (SPEC 发布观测)', () => {
         execution: s.execution,
       }),
     ])
-    const unknown = await reporting(
-      s,
-      reports,
-      sent,
-      refusing('writer_not_current'),
+    const unknown = await reporting(s, reports, sent, ({ identity }) =>
+      Promise.resolve({ kind: 'unknown', identity, diagnostic: 'reply_wait_expired' }),
     ).loopJournal.appendLoop(request)
     expect(unknown).toEqual({ failure: { kind: 'commit-unknown', operation: request.operation } })
     expect(reports.slice(1)).toEqual([

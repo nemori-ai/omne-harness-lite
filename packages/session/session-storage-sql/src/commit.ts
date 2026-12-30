@@ -290,8 +290,6 @@ function fromResult(
         ? 'next-attempt'
         : fromCommitted(result.existing, expected, true, mark)
     case 'rejected_before_accept':
-      if (result.reason === 'writer_not_current')
-        return failure({ kind: 'commit-unknown', operation: expected.operation })
       return refusesTheCommand(result.reason)
         ? failure({ kind: 'invalid', field: 'storage', reason: result.reason })
         : failure(unavailable(`storage rejected the commit: ${result.diagnostic ?? result.reason}`))
