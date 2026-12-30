@@ -9,6 +9,7 @@ description: When the result is a report, a brief, or a page to pass on, or when
 - Write one section at a time from its notes: a text that is written in one go shrinks. Use the words of the request for headings, and the language of the report throughout.
 - Give the standard account first, then what your sources add: the figure, the date, the name, the case. Explain why it is so and what follows.
 - Put the source right after the fact, as a link with a short name: `([BWP, 2024](https://…))`; for code the file and line, for documents the file and page. No codes such as `[C1]`. What everybody in the field knows needs no source.
+- A figure is a picture, `![what it shows](figures/01-sales.svg)`, also when there is no page: never bars or boxes made of characters. How to draw one: `research-design`.
 - Leave out a row, a column, or a table that would only say that nothing was found, unless the request asks for exactly that.
 - Doubt gets a few words, once, at the fact it concerns. Scope and method take a few sentences where they are needed.
 - The report speaks to its reader. How it was made belongs in your reply.
