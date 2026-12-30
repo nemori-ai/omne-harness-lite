@@ -16,6 +16,7 @@
 - `AdvanceRef` · 包 `@omne-harness/session-contract`
 - `AgentDrivePort` · 包 `@omne-harness/session-contract`
 - `AgentInstanceRef` · 包 `@omne-harness/session-contract`
+- `AnswerLog` · 包 `@omne-harness/session-contract`
 - `ArchiveCollapse` · 包 `@omne-harness/session-contract`
 - `ArchivedBy` · 包 `@omne-harness/session-contract`
 - `AtHand` · 包 `@omne-harness/session-contract`
@@ -41,8 +42,10 @@
 - `BeforeIntakeRegistry` · 包 `@omne-harness/session-contract`
 - `BoundedClose` · 包 `@omne-harness/session-contract`
 - `BudgetTerms` · 包 `@omne-harness/session-contract`
+- `CALL_ANSWER_KINDS` · 包 `@omne-harness/session-contract`
 - `COMPACTION_COMMIT_CLEARS` · 包 `@omne-harness/session-contract`
 - `CONTEXT_SCOPE_KINDS` · 包 `@omne-harness/session-contract`
+- `CallAnswer` · 包 `@omne-harness/session-contract`
 - `CallBinding` · 包 `@omne-harness/session-contract`
 - `CallRegistrationView` · 包 `@omne-harness/session-contract`
 - `CarriedPermission` · 包 `@omne-harness/session-contract`
@@ -169,6 +172,7 @@
 - `IntakeSubject` · 包 `@omne-harness/session-contract`
 - `IntakeTerms` · 包 `@omne-harness/session-contract`
 - `IntakeVerdict` · 包 `@omne-harness/session-contract`
+- `KeptSession` · 包 `@omne-harness/session-contract`
 - `LOOP_SELECTION_BLOCK` · 包 `@omne-harness/session-contract`
 - `ListedWorkspace` · 包 `@omne-harness/session-contract`
 - `LiveFold` · 包 `@omne-harness/session-contract`
@@ -465,6 +469,7 @@
 - `boundConsumptions` · 包 `@omne-harness/session-contract`
 - `bringsOrigin` · 包 `@omne-harness/session-contract`
 - `budgetTermsOf` · 包 `@omne-harness/session-contract`
+- `callAnswerReads` · 包 `@omne-harness/session-contract`
 - `callKeysIn` · 包 `@omne-harness/session-contract`
 - `callKeysOutside` · 包 `@omne-harness/session-contract`
 - `callWithLate` · 包 `@omne-harness/session-contract`
@@ -527,7 +532,6 @@
 - `ingressFacts` · 包 `@omne-harness/session-contract`
 - `ingressLookup` · 包 `@omne-harness/session-contract`
 - `ingressOperations` · 包 `@omne-harness/session-contract`
-- `ingressReads` · 包 `@omne-harness/session-contract`
 - `initializationCommandInput` · 包 `@omne-harness/session-contract`
 - `initializationRegistrationCommit` · 包 `@omne-harness/session-contract`
 - `inputFateOfRows` · 包 `@omne-harness/session-contract`
@@ -551,6 +555,7 @@
 - `judgeStanding` · 包 `@omne-harness/session-contract`
 - `judgeWaiting` · 包 `@omne-harness/session-contract`
 - `keepsTheWords` · 包 `@omne-harness/session-contract`
+- `keptReads` · 包 `@omne-harness/session-contract`
 - `lastKnownOf` · 包 `@omne-harness/session-contract`
 - `lendCalls` · 包 `@omne-harness/session-contract`
 - `listedWorkspaces` · 包 `@omne-harness/session-contract`

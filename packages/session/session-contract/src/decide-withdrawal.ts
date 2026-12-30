@@ -2,11 +2,10 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import { rejected, invalid, sourceOf, tenantTextOf } from './decision-support.ts'
 import { encodeEntry } from './entries.ts'
 import type { SessionId, SessionOperationId } from './identity.ts'
-import type { CommitReceipt, HistoryEntry, InputWithdrawal } from './faces.ts'
+import type { CommitReceipt, InputWithdrawal } from './faces.ts'
 import type { Decision, DecideReads, IngressFacts } from './judgments.ts'
 import { ingressOperations, withdrawalOf, type IngressOperations } from './operations.ts'
 import type { SessionCommand } from './ports.ts'
-import { takeBackReads } from './take-back.ts'
 
 /** The operations a store reads for a command that names an input; an accept knows no command. */
 export type IngressLookup = Readonly<{
@@ -49,23 +48,6 @@ export function ingressFacts(
     withdrawn: held(lookup.withdrawal) !== undefined,
     admitted: admittedBy(lookup.message) ?? admittedBy(lookup.command),
   }
-}
-
-type KeptOperation = Readonly<{ form?: 'control'; record: Readonly<{ receipt: CommitReceipt }> }>
-
-/** The reads of a writer that keeps its operations in a map, where a control admitted nothing, and its log beside. */
-export function ingressReads(
-  command: SessionCommand,
-  operations: ReadonlyMap<SessionOperationId, KeptOperation> | undefined,
-  log: readonly HistoryEntry[] | undefined,
-): Pick<DecideReads, 'ingress' | 'takeBack'> {
-  const lookup = ingressLookup(command)
-  if (lookup === undefined) return takeBackReads(command, log)
-  const held = (operation: SessionOperationId): HeldOperation => {
-    const kept = operations?.get(operation)
-    return kept && { admission: kept.form === 'control' ? null : kept.record.receipt }
-  }
-  return { ingress: ingressFacts(lookup, held) }
 }
 
 // A store that gives no facts for such a command is an assembly error: refuse, never admit.

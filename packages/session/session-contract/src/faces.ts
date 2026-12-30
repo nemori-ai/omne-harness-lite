@@ -376,6 +376,12 @@ export type ProducerFact =
       result:
         | Readonly<{ kind: 'accepted'; receipt: DurableEvidence }>
         | Readonly<{ kind: 'rejected'; reason: string; rejection: DurableEvidence }>
+        | Readonly<{
+            kind: 'refused'
+            failure: 'invalid' | 'unsupported'
+            field: string | null
+            reason: string | null
+          }>
     }>
   | Readonly<{ kind: 'agent-exit'; advance: AdvanceRef; source: DurableEvidence }>
   | Readonly<{

@@ -53,6 +53,10 @@ export function sharedBodyDigests(encoded: string): readonly string[] {
   return [...digests]
 }
 
+/** The entry with its message in it, wherever the message is kept. */
+export const withSharedBody = (port: Executor, tenant: string, entry: HistoryEntry): HistoryEntry =>
+  expandedShared(port, tenant, entry) ?? entry
+
 /** The entry with its shared body read in, or null when it names no shared body. */
 function expandedShared(port: Executor, tenant: string, entry: HistoryEntry): HistoryEntry | null {
   if (entry.payload.kind !== 'object') return null
@@ -79,8 +83,7 @@ function expandedShared(port: Executor, tenant: string, entry: HistoryEntry): Hi
 }
 
 export function readSharedEntry(port: Executor, tenant: string, encoded: string): HistoryEntry {
-  const entry = readEntryText(encoded)
-  return expandedShared(port, tenant, entry) ?? entry
+  return withSharedBody(port, tenant, readEntryText(encoded))
 }
 
 /** The entry's text with its shared body read in; an entry that names no shared body keeps its text as stored. */

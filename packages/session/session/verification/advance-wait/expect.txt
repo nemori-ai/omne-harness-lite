@@ -2,3 +2,4 @@ wait.cfg pass
 bad-ignore-abort.cfg NoFalseElapsed
 bad-skip-wait.cfg BackoffBeforeRetry
 bad-new-operation.cfg OriginalOperation
+bad-ignore-notice.cfg NoticeProgress

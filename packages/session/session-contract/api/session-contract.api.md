@@ -16,6 +16,7 @@
 - `AdvanceRef` · `identity.d.ts`
 - `AgentDrivePort` · `ports.d.ts`
 - `AgentInstanceRef` · `identity.d.ts`
+- `AnswerLog` · `answered-call.d.ts`
 - `ArchiveCollapse` · `call-control.d.ts`
 - `ArchivedBy` · `faces.d.ts`
 - `AtHand` · `mention-search.d.ts`
@@ -41,8 +42,10 @@
 - `BeforeIntakeRegistry` · `before-intake.d.ts`
 - `BoundedClose` · `values.d.ts`
 - `BudgetTerms` · `input-sources.d.ts`
+- `CALL_ANSWER_KINDS` · `answered-call.d.ts`
 - `COMPACTION_COMMIT_CLEARS` · `compaction-commit.d.ts`
 - `CONTEXT_SCOPE_KINDS` · `context-scopes.d.ts`
+- `CallAnswer` · `answered-call.d.ts`
 - `CallBinding` · `values.d.ts`
 - `CallRegistrationView` · `call-registration.d.ts`
 - `CarriedPermission` · `values.d.ts`
@@ -169,6 +172,7 @@
 - `IntakeSubject` · `input-sources.d.ts`
 - `IntakeTerms` · `input-sources.d.ts`
 - `IntakeVerdict` · `before-intake.d.ts`
+- `KeptSession` · `kept-reads.d.ts`
 - `LOOP_SELECTION_BLOCK` · `loop-selection.d.ts`
 - `ListedWorkspace` · `workspace-selection.d.ts`
 - `LiveFold` · `live-fold.d.ts`
@@ -447,6 +451,7 @@
 - `boundConsumptions` · `committed-bindings.d.ts`
 - `bringsOrigin` · `before-intake.d.ts`
 - `budgetTermsOf` · `input-sources.d.ts`
+- `callAnswerReads` · `answered-call.d.ts`
 - `callKeysIn` · `call-settlement.d.ts`
 - `callKeysOutside` · `call-settlement.d.ts`
 - `callWithLate` · `call-settlement.d.ts`
@@ -509,7 +514,6 @@
 - `ingressFacts` · `decide-withdrawal.d.ts`
 - `ingressLookup` · `decide-withdrawal.d.ts`
 - `ingressOperations` · `operations.d.ts`
-- `ingressReads` · `decide-withdrawal.d.ts`
 - `initializationCommandInput` · `initialization-schema.d.ts`
 - `initializationRegistrationCommit` · `initialization-plan.d.ts`
 - `inputFateOfRows` · `intake-reads.d.ts`
@@ -533,6 +537,7 @@
 - `judgeStanding` · `standing.d.ts`
 - `judgeWaiting` · `judgments.d.ts`
 - `keepsTheWords` · `before-intake.d.ts`
+- `keptReads` · `kept-reads.d.ts`
 - `lastKnownOf` · `told-files.d.ts`
 - `lendCalls` · `call-settlement.d.ts`
 - `listedWorkspaces` · `workspace-selection.d.ts`
@@ -828,6 +833,31 @@ export interface SessionDelegatedTransactions<P> {
 export declare function readAccessRequest<P>(access: SessionAccess<P>, operation: SessionReadAccessOperation): SessionAccessRequest<P>;
 export declare function mutationAccessRequest<P>(access: SessionAccess<P>, command: SessionCommand): SessionAccessRequest<P>;
 export {};
+```
+
+## 声明文件 `answered-call.d.ts`
+
+```ts
+import type { Message } from '@omne-harness/message';
+import type { CommitReceipt, HistoryEntry } from './faces.ts';
+import type { SessionRevision } from './identity.ts';
+import type { DecideReads, Decision } from './judgments.ts';
+import type { SessionCommand } from './ports.ts';
+import type { WorkSnapshot } from './values.ts';
+export type CallAnswer = Readonly<{
+    message: Message;
+    receipt: CommitReceipt | null;
+}>;
+export declare const CALL_ANSWER_KINDS: readonly [
+    "message.tool",
+    "message.assistant"
+];
+export type AnswerLog = Readonly<{
+    newestFirst: () => Iterable<HistoryEntry>;
+    receiptAt: (revision: SessionRevision) => CommitReceipt | null;
+}>;
+export declare function callAnswerReads(command: SessionCommand, snapshot: WorkSnapshot | null, log: AnswerLog): Pick<DecideReads, 'callAnswer'>;
+export declare function judgeCallAnswer(snapshot: WorkSnapshot, message: Message, { callAnswer }: Pick<DecideReads, 'callAnswer'>): Decision | null;
 ```
 
 ## 声明文件 `attached-change.d.ts`
@@ -1780,7 +1810,7 @@ export declare function decideTodos(snapshot: WorkSnapshot, command: Extract<Ses
 
 ```ts
 import type { SessionOperationId } from './identity.ts';
-import type { CommitReceipt, HistoryEntry, InputWithdrawal } from './faces.ts';
+import type { CommitReceipt, InputWithdrawal } from './faces.ts';
 import type { Decision, DecideReads, IngressFacts } from './judgments.ts';
 import type { SessionCommand } from './ports.ts';
 export type IngressLookup = Readonly<{
@@ -1796,13 +1826,6 @@ export type HeldOperation = Readonly<{
     admission: CommitReceipt | null;
 }> | undefined;
 export declare function ingressFacts(lookup: IngressLookup, held: (operation: SessionOperationId) => HeldOperation): IngressFacts;
-type KeptOperation = Readonly<{
-    form?: 'control';
-    record: Readonly<{
-        receipt: CommitReceipt;
-    }>;
-}>;
-export declare function ingressReads(command: SessionCommand, operations: ReadonlyMap<SessionOperationId, KeptOperation> | undefined, log: readonly HistoryEntry[] | undefined): Pick<DecideReads, 'ingress' | 'takeBack'>;
 export declare function ingressGate(command: SessionCommand, reads: DecideReads): Decision | null;
 export declare function withdrawalAnswer(found: Pick<IngressFacts, 'admitted'>, receipt: CommitReceipt): InputWithdrawal;
 export declare function decideWithdrawal(command: Withdrawal, reads: DecideReads): Decision;
@@ -2756,6 +2779,11 @@ export type ProducerFact = Readonly<{
         kind: 'rejected';
         reason: string;
         rejection: DurableEvidence;
+    }> | Readonly<{
+        kind: 'refused';
+        failure: 'invalid' | 'unsupported';
+        field: string | null;
+        reason: string | null;
     }>;
 }> | Readonly<{
     kind: 'agent-exit';
@@ -3340,7 +3368,9 @@ export type { AdoptionEvidenceCommand, AgentDrivePort, RunAdoption, RunAdoptionI
 export { sessionModesBlock } from './block.ts';
 export { cancelEstablished, expectedHolds, expectedRevision, judgeAdvance, judgeCompletion, judgeIdle, judgeRunStart, judgeWaiting, openWork, runStartBar, resolveCascade, resolveControlScope, resolveOperation, routeInput, type AdvanceClaim, type AdvanceJudgment, type CommittedBatch, type CompletionJudgment, type ControlScope, type DecideReads, type IngressFacts, type Decision, type EncodedEntry, type IdleJudgment, type OpenWork, type OperationJudgment, type OperationRecord, type ReduceResult, type RouteJudgment, type RunStartJudgment, } from './judgments.ts';
 export { decide, commandDigest, runIdOf } from './decide.ts';
-export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldOperation, type IngressLookup, } from './decide-withdrawal.ts';
+export { ingressFacts, ingressLookup, withdrawalAnswer, type HeldOperation, type IngressLookup, } from './decide-withdrawal.ts';
+export { CALL_ANSWER_KINDS, callAnswerReads, type AnswerLog, type CallAnswer, } from './answered-call.ts';
+export { keptReads, type KeptSession } from './kept-reads.ts';
 export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts';
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
 export { settingItem, threadSetting, type SettingName } from './session-settings.ts';
@@ -4121,6 +4151,7 @@ export type DecideReads = Readonly<{
         input: InputId;
         message: Message;
     }>[];
+    callAnswer?: import('./answered-call.ts').CallAnswer | null;
 }>;
 export declare const OFF_PATH_DIAGNOSTIC = "not on the M2 first tenant path; the judgment lands with #756 (S-1b)";
 export declare const OFF_PATH_FAILURE: Extract<SessionFailure, {
@@ -4157,6 +4188,33 @@ import type { DeclarationChange, WorkSnapshot } from './values.ts';
 type Recorded = NonNullable<WorkSnapshot['contextRecords']>[number];
 export declare const keptChanges: (changes: readonly DeclarationChange[]) => readonly DeclarationChange[];
 export declare const keptRecords: (records: readonly Recorded[]) => readonly Recorded[];
+export {};
+```
+
+## 声明文件 `kept-reads.d.ts`
+
+```ts
+import type { Message } from '@omne-harness/message';
+import type { CommitReceipt, HistoryEntry } from './faces.ts';
+import type { InputId, SessionOperationId } from './identity.ts';
+import type { DecideReads } from './judgments.ts';
+import type { SessionCommand } from './ports.ts';
+import type { WorkSnapshot } from './values.ts';
+type KeptOperation = Readonly<{
+    form?: 'control';
+    record: Readonly<{
+        receipt: CommitReceipt;
+    }>;
+}>;
+export type KeptSession = Readonly<{
+    snapshot: WorkSnapshot;
+    entries: readonly HistoryEntry[];
+    operations: ReadonlyMap<SessionOperationId, KeptOperation>;
+    inputs: ReadonlyMap<InputId, Readonly<{
+        message: Message;
+    }>>;
+}>;
+export declare function keptReads(command: SessionCommand, kept: KeptSession | undefined): Pick<DecideReads, 'delivered' | 'ingress' | 'takeBack' | 'callAnswer'>;
 export {};
 ```
 
@@ -5419,8 +5477,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:a28cc55a74b86ad59d0df89e29c9bfb253d441ba89ce8966dbb2cce4670b1123";
-export declare const SESSION_RELEASE_DIGEST = "sha256:a28cc55a74b86ad59d0df89e29c9bfb253d441ba89ce8966dbb2cce4670b1123";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:871f1cb8fa3d9714363f4acc1ad775998226ba7851a61456e53b4ad55277b33a";
+export declare const SESSION_RELEASE_DIGEST = "sha256:871f1cb8fa3d9714363f4acc1ad775998226ba7851a61456e53b4ad55277b33a";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5474,6 +5532,7 @@ type CallBlock = Extract<MessageBlock, {
     kind: 'tool_call' | 'tool_call_unparsed';
 }>;
 export declare function writesCall(block: MessageBlock): block is CallBlock;
+export declare function answersCall(message: Message): string | null;
 export declare function unansweredAfter(open: readonly string[], message: Message): readonly string[];
 export declare function trackCalls(draft: {
     unansweredCalls?: readonly string[];
@@ -5776,6 +5835,14 @@ export interface ScriptedSessionAccessCheck<P> extends SessionAccessCheck<P> {
 export declare function createScriptedSessionAccessCheck<P>(answers: readonly SessionAccessScript[]): ScriptedSessionAccessCheck<P>;
 export declare function createPolicySessionAccessCheck<P>(policy: (request: SessionAccessRequest<P>) => SessionAccessScript): ScriptedSessionAccessCheck<P>;
 export declare function withMemberSubject<P>(check: SessionAccessCheck<P>): SessionAccessCheck<P>;
+```
+
+## 声明文件 `testing-call-answers.d.ts`
+
+```ts
+import { type ConformanceCase } from './testing-case.ts';
+import type { scene, SessionTransactionsFixture } from './testing-transactions.ts';
+export declare function callAnswerCases<P>(sceneOf: typeof scene<P>): readonly ConformanceCase<SessionTransactionsFixture<P>>[];
 ```
 
 ## 声明文件 `testing-calls-left.d.ts`

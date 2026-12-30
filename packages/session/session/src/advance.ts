@@ -28,6 +28,7 @@ import {
   type StartedRun,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
+import { createBackoff, type Tried, type Try } from './backoff.ts'
 import type { SessionDependencies } from './dependencies.ts'
 import type { SessionDiagnostic } from './diagnostics.ts'
 import { messageOf, type DriveRefusal } from './failures.ts'
@@ -41,6 +42,7 @@ import { sessionSlotReference } from './slot-reference.ts'
 export type Advance = Readonly<{
   trigger(ref: SessionRef): void
   interrupt(ref: SessionRef): boolean
+  seatMoved(ref: SessionRef): void
   closeRefused(ref: SessionRef, advance: AdvanceRef, refusal: DriveRefusal): Promise<void>
 }>
 
@@ -65,6 +67,8 @@ type HandoverFact = Extract<ProducerFact, { kind: 'input-handover' }>
 
 type Holding = boolean | Readonly<{ failure: SessionFailure }>
 
+type Submission = Readonly<{ run: ActiveRun; input: InputId; tier: number }>
+
 const FIRST_ATTEMPT = '1'
 
 type GrantedRun = ActiveRun & Readonly<{ advance: AdvanceRef }>
@@ -87,6 +91,9 @@ function waitingInputs(
   )
   return inputs.length === 0 ? null : { run, inputs }
 }
+
+const activeExecution = ({ run }: WorkSnapshot): string | null =>
+  run.kind === 'active' ? run.execution.execution : null
 
 export type AdvanceStep =
   | Readonly<{ kind: 'replay'; run: ActiveRun }>
@@ -121,7 +128,7 @@ type Report = (
   run: RunId | null,
   reason: string,
   detail: unknown,
-) => void
+) => undefined
 
 const reporterOf =
   (lifecycle: Lifecycle): Report =>
@@ -247,7 +254,7 @@ function runStarts<P>(
   dependencies: SessionDependencies<P>,
   coordinator: SessionFaces<P>['work'],
   as: As<P>,
-  refused: (ref: SessionRef, failure: Outcome<unknown, SessionFailure>) => void,
+  refused: (ref: SessionRef, failure: Outcome<unknown, SessionFailure>) => undefined,
 ) {
   const start = async (
     ref: SessionRef,
@@ -376,16 +383,25 @@ export function createAdvance<P>(
 ): Advance {
   const { dependencies, lifecycle, policy, scheduling, resolution, faces, known, recover } = input
   const coordinator = faces.coordinator.work
-  const waiting = new Map<string, AbortController>()
-
   const report = reporterOf(lifecycle)
+  const delays = policy.advance.retryDelaysMs
+  const backoff = createBackoff(scheduling, (ref, { step, run }, result) =>
+    report(
+      ref,
+      'C2',
+      step,
+      run,
+      result === 'cancelled' ? 'wait-cancelled' : 'clock-refused',
+      'the backoff wait did not elapse',
+    ),
+  )
 
   const reportFailure = (
     ref: SessionRef,
     step: SessionDiagnostic['step'],
     run: RunId | null,
     answer: Outcome<unknown, SessionFailure>,
-  ): void => {
+  ): undefined => {
     if ('failure' in answer && answer.failure.kind !== 'commit-unknown')
       report(ref, 'C2', step, run, answer.failure.kind, answer.failure)
   }
@@ -403,12 +419,10 @@ export function createAdvance<P>(
   const unknownTo = (
     ref: SessionRef,
     answer: Outcome<unknown, SessionFailure>,
-    resume: () => Promise<void>,
+    resume: Try,
   ): void => {
     if ('failure' in answer && answer.failure.kind === 'commit-unknown')
-      resolution.watch(ref, answer.failure.operation, () =>
-        scheduling.serial(sessionKey(ref), resume),
-      )
+      resolution.watch(ref, answer.failure.operation, () => backoff.run(ref, resume))
   }
 
   const drive = (): AgentDrivePort | null => {
@@ -419,7 +433,7 @@ export function createAdvance<P>(
     }
   }
 
-  const handOver = async (ref: SessionRef, run: RunId, fact: HandoverFact): Promise<void> => {
+  const handOver = async (ref: SessionRef, run: RunId, fact: HandoverFact): Promise<undefined> => {
     const operation = deriveSessionOperation({ kind: 'fact', fact })
     const answer = await as('coordinator', ref, principal =>
       faces.coordinator.reconciliation.receive({ principal, ...ref, operation, fact }),
@@ -437,7 +451,7 @@ export function createAdvance<P>(
     started: Advancing,
     bounded: Extract<BoundedClose, { kind: 'admission-rejected' | 'drive-refused' }>,
     changes = 0,
-  ): Promise<void> => {
+  ): Promise<Tried> => {
     const run = started.advance.run
     const snapshot = await as('coordinator', ref, principal =>
       coordinator.readWork({ principal, ...ref }),
@@ -466,7 +480,7 @@ export function createAdvance<P>(
       expected: expectedRevision(snapshot.ok, 'finishRun'),
       bounded,
     }
-    const send = async (): Promise<void> => {
+    const send = async (): Promise<Tried> => {
       if (lifecycle.closed) return
       const answer = await as('coordinator', ref, principal =>
         coordinator.finishRun({ principal, ...request }),
@@ -474,11 +488,12 @@ export function createAdvance<P>(
       if ('failure' in answer && answer.failure.kind === 'changed') {
         if (changes >= policy.command.retriesOnChanged)
           return report(ref, 'C2', 'finishRun', run, 'retries-exhausted', answer.failure)
-        const delays = policy.advance.retryDelaysMs
-        const delay = delays[changes] ?? delays.reduce((_, last) => last)
-        if (await retryWait(ref, run, delay, 'finishRun', () => stillAdvancing(ref, started)))
-          return closeRefused(ref, started, bounded, changes + 1)
-        return
+        return {
+          step: 'finishRun',
+          run,
+          delay: delays[changes] ?? delays.reduce((_, last) => last),
+          next: () => closeRefused(ref, started, bounded, changes + 1),
+        }
       }
       if (!('failure' in answer && answer.failure.kind === 'terminal'))
         reportFailure(ref, 'finishRun', run, answer)
@@ -502,115 +517,58 @@ export function createAdvance<P>(
     )
   }
 
-  const stillRunning = async (ref: SessionRef, execution: string): Promise<Holding> => {
-    const snapshot = await as('coordinator', ref, principal =>
-      coordinator.readWork({ principal, ...ref }),
-    )
-    if (lifecycle.closed) return false
-    if ('failure' in snapshot) return snapshot
-    const { run } = snapshot.ok
-    return run.kind === 'active' && run.execution.execution === execution
-  }
-
   const retriable = (failure: DriveFailure): boolean =>
     failure.kind === 'busy' || failure.kind === 'unavailable' || failure.kind === 'commit-unknown'
 
-  const retryWait = async (
-    ref: SessionRef,
-    run: RunId | null,
-    delay: number,
-    step: 'invoke' | 'finishRun' | 'submit' | 'startRun',
-    holds: () => Promise<Holding>,
-  ): Promise<boolean> => {
-    const key = sessionKey(ref)
-    const stop = new AbortController()
-    waiting.set(key, stop)
-    try {
-      const holding = await holds()
-      if (typeof holding !== 'boolean') {
-        reportFailure(ref, step, run, holding)
-        return false
-      }
-      if (!holding) {
-        report(
-          ref,
-          'C2',
-          step,
-          run,
-          'advance-withdrawn',
-          step === 'submit'
-            ? 'the execution is no longer the one of the active Run'
-            : 'the original attempt no longer holds the advance',
-        )
-        return false
-      }
-      const result = await scheduling.wait(delay, stop.signal)
-      if (result === 'elapsed') return true
-      report(
-        ref,
-        'C2',
-        step,
-        run,
-        result === 'cancelled' ? 'wait-cancelled' : 'clock-refused',
-        'the backoff wait did not elapse',
-      )
-      return false
-    } finally {
-      if (waiting.get(key) === stop) waiting.delete(key)
-    }
-  }
-
   const submit = async (
     ref: SessionRef,
-    run: ActiveRun,
-    input: InputId,
     source: DurableEvidence,
-  ): Promise<boolean> => {
+    { run, input, tier }: Submission,
+  ): Promise<'handed' | Tried> => {
     const { execution } = run.execution
     const operation = deriveDriveOperation({ kind: 'submit', execution, input })
     const target = { ...ref, execution, operation }
-    const delays = policy.advance.retryDelaysMs
-    const recorded = async (result: HandoverFact['result']): Promise<true> => {
+    const recorded = async (result: HandoverFact['result']): Promise<'handed'> => {
       known.note(ref, run.run, [input])
       await handOver(ref, run.run, { kind: 'input-handover', execution, input, result })
-      return true
+      return 'handed'
     }
-    for (let attempt = 0; ; attempt += 1) {
-      if (lifecycle.closed) return false
-      const port = drive()
-      if (port === null) {
-        report(ref, 'C2', 'submit', run.run, 'agent-absent', 'the Agent drive port is absent')
-        return false
-      }
-      const answer = await submitOnce(port, { ...target, input, source })
-      if ('ok' in answer) return recorded({ kind: 'accepted', receipt: answer.ok.evidence })
-      const failure = answer.failure
-      if (failure.kind === 'invalid')
-        return recorded({ kind: 'rejected', reason: failure.reason, rejection: failure.rejection })
-      if (failure.kind === 'terminal') return false
-      const delay = retriable(failure) ? delays[attempt] : undefined
-      if (delay === undefined) {
-        report(
-          ref,
-          'C2',
-          'submit',
-          run.run,
-          retriable(failure) ? 'retries-exhausted' : failure.kind,
-          failure,
-        )
-        return false
-      }
-      if (failure.kind === 'commit-unknown' && (await settled(port, target))) continue
-      if (!(await retryWait(ref, run.run, delay, 'submit', () => stillRunning(ref, execution))))
-        return false
-    }
+    if (lifecycle.closed) return
+    const port = drive()
+    if (port === null)
+      return report(ref, 'C2', 'submit', run.run, 'agent-absent', 'the Agent drive port is absent')
+    const answer = await submitOnce(port, { ...target, input, source })
+    if ('ok' in answer) return recorded({ kind: 'accepted', receipt: answer.ok.evidence })
+    const failure = answer.failure
+    if (failure.kind === 'invalid')
+      return recorded({ kind: 'rejected', reason: failure.reason, rejection: failure.rejection })
+    if (failure.kind === 'refused') return recorded(failure)
+    if (failure.kind === 'terminal') return
+    if (!retriable(failure)) return report(ref, 'C2', 'submit', run.run, failure.kind, failure)
+    const delay = delays[tier]
+    if (delay === undefined)
+      return report(ref, 'C2', 'submit', run.run, 'retries-exhausted', failure)
+    const again = { run, input, tier: tier + 1 }
+    if (failure.kind === 'commit-unknown' && (await settled(port, target)))
+      return submit(ref, source, again)
+    return { step: 'submit', run: run.run, delay, next: () => handIn(ref, again) }
   }
 
-  const handIn = async (ref: SessionRef): Promise<void> => {
+  const handIn = async (ref: SessionRef, again: Submission | null = null): Promise<Tried> => {
     const snapshot = await as('coordinator', ref, principal =>
       coordinator.readWork({ principal, ...ref }),
     )
+    if (lifecycle.closed) return
     if ('failure' in snapshot) return reportFailure(ref, 'submit', null, snapshot)
+    if (again !== null && activeExecution(snapshot.ok) !== again.run.execution.execution)
+      return report(
+        ref,
+        'C2',
+        'submit',
+        again.run.run,
+        'advance-withdrawn',
+        'the execution is no longer the one of the active Run',
+      )
     const due = waitingInputs(snapshot.ok, known.of(ref, snapshot.ok))
     if (due === null) return
     for (const input of due.inputs) {
@@ -624,80 +582,72 @@ export function createAdvance<P>(
           'source-unavailable',
           `the snapshot names no routed entry of ${input}`,
         )
-      if (!(await submit(ref, due.run, input, source))) return
+      const tier = again?.input === input ? again.tier : 0
+      const handed = await submit(ref, source, { run: due.run, input, tier })
+      if (handed !== 'handed') return handed
     }
   }
 
-  const invoke = async (ref: SessionRef, started: StartedRun, replay = false): Promise<void> => {
+  const invoke = async (
+    ref: SessionRef,
+    started: StartedRun,
+    replayed: boolean,
+    tier = 0,
+  ): Promise<Tried> => {
+    if (lifecycle.closed) return
     const run = started.advance.run
     const { execution, initial } = started
     const source = started.receipt.source
     const operation = deriveDriveOperation({ kind: 'invoke', execution, initial, started: source })
     const target = { ...ref, execution, operation }
-    const delays = policy.advance.retryDelaysMs
-    for (let attempt = 0; ; attempt += 1) {
-      if (lifecycle.closed) return
-      const port = drive()
-      if (port === null)
-        return report(ref, 'C2', 'invoke', run, 'agent-absent', 'the Agent drive port is absent')
-      const holding = await stillAdvancing(ref, started)
-      if (typeof holding !== 'boolean') return reportFailure(ref, 'invoke', run, holding)
-      if (!holding)
-        return report(
-          ref,
-          'C2',
-          'invoke',
-          run,
-          'advance-withdrawn',
-          'the original attempt no longer holds the advance',
-        )
-      const answer = await invokeOnce(port, { ...target, initial, source, grant: source })
-      if ('ok' in answer) {
-        known.note(ref, run, initial)
-        await handOverAll(ref, run, acceptedHandovers(execution, initial, answer.ok.evidence))
-        if (replay) recover(ref)
-        return handIn(ref)
-      }
-      const failure = answer.failure
-      if (failure.kind === 'invalid')
-        return closeRefused(ref, started, {
-          kind: 'admission-rejected',
-          input: failure.input,
-          rejection: failure.rejection,
-        })
-      if (failure.kind === 'refused')
-        return closeRefused(ref, started, driveRefused(failure, initial))
-      if (failure.kind === 'denied') {
-        const again = await stillAdvancing(ref, started)
-        if (typeof again !== 'boolean') return reportFailure(ref, 'invoke', run, again)
-        if (again) report(ref, 'C2', 'invoke', run, 'denied', failure)
-        else
-          report(
-            ref,
-            'C2',
-            'invoke',
-            run,
-            'advance-withdrawn',
-            'the original attempt no longer holds the advance',
-          )
-        return
-      }
-      const delay = retriable(failure) ? delays[attempt] : undefined
-      if (delay === undefined)
-        return report(
-          ref,
-          'C2',
-          'invoke',
-          run,
-          retriable(failure) ? 'retries-exhausted' : failure.kind,
-          failure,
-        )
-      if (failure.kind === 'commit-unknown' && (await settled(port, target))) continue
-      if (!(await retryWait(ref, run, delay, 'invoke', () => stillAdvancing(ref, started)))) return
+    const withdrawn = (): undefined =>
+      report(
+        ref,
+        'C2',
+        'invoke',
+        run,
+        'advance-withdrawn',
+        'the original attempt no longer holds the advance',
+      )
+    const port = drive()
+    if (port === null)
+      return report(ref, 'C2', 'invoke', run, 'agent-absent', 'the Agent drive port is absent')
+    const holding = await stillAdvancing(ref, started)
+    if (typeof holding !== 'boolean') return reportFailure(ref, 'invoke', run, holding)
+    if (!holding) return withdrawn()
+    const answer = await invokeOnce(port, { ...target, initial, source, grant: source })
+    if ('ok' in answer) {
+      known.note(ref, run, initial)
+      await handOverAll(ref, run, acceptedHandovers(execution, initial, answer.ok.evidence))
+      if (replayed) recover(ref)
+      return handIn(ref)
     }
+    const failure = answer.failure
+    if (failure.kind === 'invalid')
+      return closeRefused(ref, started, {
+        kind: 'admission-rejected',
+        input: failure.input,
+        rejection: failure.rejection,
+      })
+    if (failure.kind === 'refused')
+      return closeRefused(ref, started, driveRefused(failure, initial))
+    if (failure.kind === 'denied') {
+      const again = await stillAdvancing(ref, started)
+      if (typeof again !== 'boolean') return reportFailure(ref, 'invoke', run, again)
+      return again ? report(ref, 'C2', 'invoke', run, 'denied', failure) : withdrawn()
+    }
+    if (!retriable(failure)) return report(ref, 'C2', 'invoke', run, failure.kind, failure)
+    const delay = delays[tier]
+    if (delay === undefined) return report(ref, 'C2', 'invoke', run, 'retries-exhausted', failure)
+    const next = () => invoke(ref, started, replayed, tier + 1)
+    if (failure.kind === 'commit-unknown' && (await settled(port, target))) return next()
+    const again = { step: 'invoke', run, delay, next } as const
+    return failure.kind === 'busy'
+      ? { ...again, seat: () => invoke(ref, started, replayed) }
+      : again
   }
 
-  const freeze = async (ref: SessionRef, verdict: FreezeVerdict): Promise<void> => {
+  const freeze = async (ref: SessionRef, verdict: FreezeVerdict): Promise<undefined> => {
     const operation = deriveSessionOperation({
       kind: 'freeze',
       session: ref.session,
@@ -714,42 +664,40 @@ export function createAdvance<P>(
     reportFailure(ref, 'startRun', null, answer),
   )
 
-  // A Run that cannot start yet for a passing reason (its predecessor not read through, a moved
-  // revision) is tried again after each configured delay, judged again on a fresh read.
-  const openRun = async (ref: SessionRef, opened: WorkSnapshot, opener: InputId): Promise<void> => {
-    const delays = policy.advance.retryDelaysMs
-    let snapshot = opened
-    let first = opener
-    for (let attempt = 0; ; attempt += 1) {
-      const predecessor = snapshot.run.kind === 'terminal' ? snapshot.run.terminal.run : null
-      const { started, unanswered } = await begin(ref, snapshot, first, predecessor)
-      if ('ok' in started) return 'noted' in started.ok ? undefined : invoke(ref, started.ok)
-      const failure = started.failure
-      if (failure.kind === 'frozen')
-        return failure.verdict === null ? undefined : freeze(ref, failure.verdict)
-      if (failure.kind === 'unavailable' || failure.kind === 'changed') {
-        const delay = delays[attempt]
-        if (delay === undefined) {
-          report(ref, 'C2', 'startRun', null, 'retries-exhausted', failure)
-          return unanswered ? noteWait(ref, snapshot, first, failure) : undefined
-        }
-        if (!(await retryWait(ref, null, delay, 'startRun', () => Promise.resolve(true)))) return
-        const fresh = await as('coordinator', ref, principal =>
-          coordinator.readWork({ principal, ...ref }),
-        )
-        if ('failure' in fresh) return reportFailure(ref, 'startRun', null, fresh)
-        const judgment = judgeRunStart(fresh.ok, 'interactive')
-        if (judgment.kind !== 'eligible') return
-        snapshot = fresh.ok
-        first = judgment.initial[0]
-        continue
-      }
-      if (failure.kind !== 'run-active') reportFailure(ref, 'startRun', null, started)
-      return unknownTo(ref, started, () => openRun(ref, snapshot, first))
+  // A Run that cannot start yet for a passing reason is tried again after each delay, judged again on a fresh read.
+  const openRun = async (
+    ref: SessionRef,
+    snapshot: WorkSnapshot,
+    first: InputId,
+    tier = 0,
+  ): Promise<Tried> => {
+    const predecessor = snapshot.run.kind === 'terminal' ? snapshot.run.terminal.run : null
+    const { started, unanswered } = await begin(ref, snapshot, first, predecessor)
+    if ('ok' in started) return 'noted' in started.ok ? undefined : invoke(ref, started.ok, false)
+    const failure = started.failure
+    if (failure.kind === 'frozen')
+      return failure.verdict === null ? undefined : freeze(ref, failure.verdict)
+    if (failure.kind === 'unavailable' || failure.kind === 'changed') {
+      const delay = delays[tier]
+      if (delay !== undefined)
+        return { step: 'startRun', run: null, delay, next: () => reopen(ref, tier + 1) }
+      report(ref, 'C2', 'startRun', null, 'retries-exhausted', failure)
+      return unanswered ? noteWait(ref, snapshot, first, failure) : undefined
     }
+    if (failure.kind !== 'run-active') reportFailure(ref, 'startRun', null, started)
+    unknownTo(ref, started, () => openRun(ref, snapshot, first))
   }
 
-  const replay = async (ref: SessionRef): Promise<void> => {
+  const reopen = async (ref: SessionRef, tier: number): Promise<Tried> => {
+    const fresh = await as('coordinator', ref, principal =>
+      coordinator.readWork({ principal, ...ref }),
+    )
+    if ('failure' in fresh) return reportFailure(ref, 'startRun', null, fresh)
+    const judgment = judgeRunStart(fresh.ok, 'interactive')
+    if (judgment.kind === 'eligible') return openRun(ref, fresh.ok, judgment.initial[0], tier)
+  }
+
+  const replay = async (ref: SessionRef): Promise<Tried> => {
     const snapshot = await as('coordinator', ref, principal =>
       coordinator.readWork({ principal, ...ref }),
     )
@@ -779,22 +727,20 @@ export function createAdvance<P>(
       return report(ref, 'S1', 'read', null, snapshot.failure.kind, snapshot.failure)
     const opened = snapshot.ok
     const step = advanceStep(opened, known.of(ref, opened))
-    if (step.kind === 'replay') return scheduling.serial(sessionKey(ref), () => replay(ref))
-    if (step.kind === 'hand-in') return scheduling.serial(sessionKey(ref), () => handIn(ref))
-    if (step.kind === 'open')
-      return scheduling.serial(sessionKey(ref), () => openRun(ref, opened, step.opener))
+    if (step.kind === 'replay') return backoff.run(ref, () => replay(ref))
+    if (step.kind === 'hand-in') return backoff.run(ref, () => handIn(ref))
+    if (step.kind === 'open') return backoff.run(ref, () => openRun(ref, opened, step.opener))
     if (step.kind === 'compact') return compactOnly(scheduling, faces, report, ref, step.request)
   }
 
   const triggers = new Map<string, { again: boolean }>()
   return {
-    interrupt: ref => {
-      const stop = waiting.get(sessionKey(ref))
-      stop?.abort()
-      return stop !== undefined
+    interrupt: backoff.interrupt,
+    seatMoved: backoff.seatMoved,
+    closeRefused: async (ref, advance, refusal) => {
+      const again = await closeRefused(ref, { advance }, driveRefused(refusal, []))
+      if (again !== undefined) lifecycle.spawn(() => backoff.run(ref, () => Promise.resolve(again)))
     },
-    closeRefused: (ref, advance, refusal) =>
-      closeRefused(ref, { advance }, driveRefused(refusal, [])),
     trigger: ref => {
       if (lifecycle.closed || scheduling.paused(ref)) return
       const key = sessionKey(ref)

@@ -23,12 +23,17 @@ CASES = {
     "bad-serial-outbound": ("temporal", "SuccessorProgress"),
     "bad-serial-close": ("temporal", "CloseProgress"),
     "bad-close-waits": ("temporal", "CloseProgress"),
-    "bad-replay-bound": ("invariant", "ReplayBounded"),
+    "bad-gives-up": ("temporal", "KeepsSending"),
+    "bad-hot-again": ("invariant", "Paced"),
+    "bad-say-each": ("invariant", "SaidOnce"),
+    "bad-count-tries": ("invariant", "SaidByTheCap"),
     "bad-skip-query": ("invariant", "QueryBeforeResend"),
     "bad-propagating-filter": ("invariant", "ReplayOnlyWhilePropagating"),
     "bad-association": ("invariant", "TargetSafe"),
     "bad-ignore-stopped": ("invariant", "NoSendAfterCommitted"),
+    "bad-backoff-in-lane": ("temporal", "ControlGetsOut"),
     "valid-cancel-run": ("positive", None),
+    "valid-held-seat": ("positive", None),
     "valid-stop-call": ("positive", None),
 }
 

@@ -218,12 +218,13 @@ describe('the cascade of an archive', () => {
     expect(asked[0]?.operation).toBe(asked[1]?.operation)
   })
 
-  it('counts a child that was archived before as done, and stops driving after the count of the policy', async () => {
+  it('counts a child that was archived before as done, and goes on driving the other until its owner is back', async () => {
     const h = await tree()
     succeeded(await archive(h, 'child-2'), 'archive the child first')
     await settle()
+    let down = true
     const seen = childControls(h, session =>
-      session === sessionId('child-1')
+      down && session === sessionId('child-1')
         ? { kind: 'unavailable', owner: 'storage', diagnostic: 'down' }
         : null,
     )
@@ -233,13 +234,17 @@ describe('the cascade of an archive', () => {
       { child: 'child-1', state: 'pending' },
     ])
     for (let drive = 0; drive < 40; drive += 1) {
-      h.clock.controls.advance(INTERVAL)
+      h.clock.controls.advance(300_000)
       await settle()
     }
-    expect(seen.filter(item => item.session === sessionId('child-1'))).toHaveLength(30)
+    expect(seen.filter(item => item.session === sessionId('child-1'))).toHaveLength(41)
     expect(cascades(await read(h, 'parent'))).toMatchObject([
       { child: 'child-1', state: 'pending' },
     ])
+    down = false
+    h.clock.controls.advance(300_000)
+    await settle()
+    expect(cascades(await read(h, 'parent'))).toEqual([])
   })
   it('drives each child once when a scan finds the tasks while the archive is already driving them', async () => {
     const h = await tree()
