@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   keptPlaces,
   openPlaces,
+  placeName,
   placesOf,
   rememberedPlaces,
   type Placing,
@@ -66,6 +67,10 @@ describe('the blocks of a page, one for each place', () => {
         place === null ? 3 : things.some(t => t.waits) ? 0 : things.some(t => t.pressing) ? 1 : 2,
       )
       expect(blocks.map(({ rank }) => rank)).toEqual(expected)
+      for (const { at, things } of blocks) {
+        expect(things.some(thing => thing.at === at)).toBe(true)
+        expect(things.every(thing => thing.at <= at)).toBe(true)
+      }
       expect(expected).toEqual([...expected].sort((a, b) => a - b))
       blocks.slice(1).forEach((block, at) => {
         const above = blocks[at]!
@@ -87,6 +92,8 @@ describe('the blocks of a page, one for each place', () => {
         if (before.includes(place)) continue
         const after = kept.slice(at + 1).filter(block => before.includes(block.place))
         expect(after.every(block => block.rank > rank)).toBe(true)
+        const above = kept[at - 1]
+        if (above !== undefined) expect(above.rank).toBeLessThanOrEqual(rank)
       }
     }
   })
@@ -113,6 +120,21 @@ describe('the blocks of a page, one for each place', () => {
   it('is in its own order when nothing is on screen yet', () => {
     const things = thingsOf(7)
     expect(keptPlaces(placesOf(things, own), [])).toEqual(placesOf(things, own))
+  })
+})
+
+describe('the name at the head of a block', () => {
+  const titles = new Map<string, string | null>([
+    ['mail', '回信'],
+    ['new', null],
+  ])
+  it.each([
+    ['mail', '回信'],
+    ['new', '新会话'],
+    ['gone', '一个会话'],
+    [null, '不属于哪段对话'],
+  ])('of %s is %s', (place, name) => {
+    expect(placeName(place, titles)).toBe(name)
   })
 })
 

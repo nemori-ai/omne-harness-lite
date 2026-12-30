@@ -115,6 +115,20 @@ describe('一处一处说哪里有卡在等', () => {
     expect(waiting(TENANT)).toEqual({ kind: 'read', places: [] })
   })
 
+  it('I7 没人看过之前是还在读；走了的不再告诉，别的照旧', async () => {
+    const { fake, hub } = setup()
+    const { subscribe, waiting } = placeWaitingsOf(hub)
+    expect(waiting(TENANT)).toEqual({ kind: 'reading' })
+    const told = { gone: 0, here: 0 }
+    const stop = subscribe(TENANT, () => (told.gone += 1))
+    subscribe(TENANT, () => (told.here += 1))
+    stop()
+    const before = { ...told }
+    await answer(fake, 'list-cards', page([MINE]))
+    expect(told.gone).toBe(before.gone)
+    expect(told.here).toBeGreaterThan(before.here)
+  })
+
   it('I3 租户读不懂：没有卡，也不发请求', () => {
     const { fake, hub } = setup()
     const { subscribe, waiting } = placeWaitingsOf(hub)
