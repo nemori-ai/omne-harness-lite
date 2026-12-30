@@ -238,6 +238,8 @@ describe('the official loop on the release tree, as a person walks a session tha
         {
           script: plannedModel,
           permission: 'bypass-permissions',
+          // Longer than this test may take: a call that moved to the background leaves no run to hand over.
+          toolSettings: { Shell: { backgroundAfterMs: 600_000 } },
           extraHistoryKinds: ['run.attempt-started'],
         },
         async tree => {
