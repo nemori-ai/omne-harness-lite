@@ -395,6 +395,9 @@ describe('D010 exact historical approval', () => {
   })
 })
 
+const MERGES_DECISION =
+  'https://github.com/nemori-ai/omne-harness-lite/issues/2850#issuecomment-8226758486'
+
 const historical = {
   commit: '48ad37d292796326d65055a75e8a1fde44fe4233',
   parent: 'e7aab8ec73002713d2ef6486401816850c984fb1',
@@ -435,12 +438,14 @@ describe('historical fingerprint rejection', () => {
   })
 })
 
-describe('#769 historical approvals against real Git objects', { timeout: 30_000 }, () => {
+describe('historical approvals against real Git objects', { timeout: 30_000 }, () => {
   const root = fileURLToPath(new URL('../../../', import.meta.url))
   const decision =
     'https://github.com/nemori-ai/omne-harness-lite/issues/769#issuecomment-6411908205'
   const issue769 = HISTORICAL_APPROVALS.filter(item => item.decisionUrl === decision)
   const commits = [...new Set(issue769.map(item => item.commit))]
+  const merges = HISTORICAL_APPROVALS.filter(item => item.decisionUrl === MERGES_DECISION)
+  const mergeCommits = [...new Set(merges.map(item => item.commit))]
   const pathsOf = (commit: string) =>
     HISTORICAL_APPROVALS.filter(item => item.commit === commit).map(item => item.path)
   const flip = (hex: string) => `${hex.slice(0, -1)}${hex.endsWith('0') ? '1' : '0'}`
@@ -457,44 +462,81 @@ describe('#769 historical approvals against real Git objects', { timeout: 30_000
     expect(issue769).toHaveLength(27)
   })
 
-  it.each(commits)('recognizes every registered path of %s from the repository', commit => {
-    const paths = pathsOf(commit)
-    expect(inspectHistoricalApproval(root, commit, paths)).toEqual(
-      HISTORICAL_APPROVALS.filter(item => item.commit === commit),
-    )
-  })
-
-  it.each(commits)('rejects %s when one byte of its fingerprint changes', commit => {
-    const paths = pathsOf(commit)
-    for (const approval of HISTORICAL_APPROVALS.filter(item => item.commit === commit)) {
-      expect(matchHistoricalApproval(approval, paths)).toBe(approval)
-      for (const field of ['oldBlob', 'newBlob', 'diffSha256'] as const)
-        expect(
-          matchHistoricalApproval({ ...approval, [field]: flip(approval[field]) }, paths),
-        ).toBeUndefined()
+  it('registers five merges whose acceptance files all equal those of another parent', () => {
+    expect(mergeCommits.map(commit => commit.slice(0, 9))).toEqual([
+      'd9370c5b5',
+      '51d20243b',
+      '81c1dc5f2',
+      '02d9218c5',
+      '79db674f3',
+    ])
+    expect(merges).toHaveLength(6)
+    for (const { commit, parent, path } of merges) {
+      const others = execFileSync('git', ['show', '-s', '--format=%P', commit], {
+        cwd: root,
+        encoding: 'utf8',
+      })
+        .trim()
+        .split(' ')
+        .filter(item => item !== parent)
+      expect(
+        others.some(other => {
+          const { oldBlob, newBlob } = observeHistoricalChange(root, commit, other, path)
+          return oldBlob === newBlob
+        }),
+      ).toBe(true)
     }
   })
 
-  it.each(commits)('rejects %s against a parent other than the registered one', commit => {
-    const approval = HISTORICAL_APPROVALS.find(item => item.commit === commit)!
-    const parents = execFileSync('git', ['show', '-s', '--format=%P', commit], {
-      cwd: root,
-      encoding: 'utf8',
-    })
-      .trim()
-      .split(' ')
-    const other =
-      parents.find(parent => parent !== approval.parent) ??
-      execFileSync('git', ['rev-parse', `${approval.parent}^`], {
+  it.each([...commits, ...mergeCommits])(
+    'recognizes every registered path of %s from the repository',
+    commit => {
+      const paths = pathsOf(commit)
+      expect(inspectHistoricalApproval(root, commit, paths)).toEqual(
+        HISTORICAL_APPROVALS.filter(item => item.commit === commit),
+      )
+    },
+  )
+
+  it.each([...commits, ...mergeCommits])(
+    'rejects %s when one byte of its fingerprint changes',
+    commit => {
+      const paths = pathsOf(commit)
+      for (const approval of HISTORICAL_APPROVALS.filter(item => item.commit === commit)) {
+        expect(matchHistoricalApproval(approval, paths)).toBe(approval)
+        for (const field of ['oldBlob', 'newBlob', 'diffSha256'] as const)
+          expect(
+            matchHistoricalApproval({ ...approval, [field]: flip(approval[field]) }, paths),
+          ).toBeUndefined()
+      }
+    },
+  )
+
+  it.each([...commits, ...mergeCommits])(
+    'rejects %s against a parent other than the registered one',
+    commit => {
+      const approval = HISTORICAL_APPROVALS.find(item => item.commit === commit)!
+      const parents = execFileSync('git', ['show', '-s', '--format=%P', commit], {
         cwd: root,
         encoding: 'utf8',
-      }).trim()
-    const observed = observeHistoricalChange(root, commit, other, approval.path)
-    expect(
-      matchHistoricalApproval({ ...approval, ...observed, parent: other }, pathsOf(commit)),
-    ).toBeUndefined()
-    expect(matchHistoricalApproval({ ...approval, parent: other }, pathsOf(commit))).toBeUndefined()
-  })
+      })
+        .trim()
+        .split(' ')
+      const other =
+        parents.find(parent => parent !== approval.parent) ??
+        execFileSync('git', ['rev-parse', `${approval.parent}^`], {
+          cwd: root,
+          encoding: 'utf8',
+        }).trim()
+      const observed = observeHistoricalChange(root, commit, other, approval.path)
+      expect(
+        matchHistoricalApproval({ ...approval, ...observed, parent: other }, pathsOf(commit)),
+      ).toBeUndefined()
+      expect(
+        matchHistoricalApproval({ ...approval, parent: other }, pathsOf(commit)),
+      ).toBeUndefined()
+    },
+  )
 
   it('recomputes an added path as the null object on the parent side, and nothing else matches', () => {
     const added = issue769.filter(item => item.oldBlob === NULL_OBJECT_ID)
@@ -690,7 +732,8 @@ describe('historical CLI audit with real Git objects', { tags: ['slow'] }, () =>
     expect(result.stdout).toContain('原始违规（锁被破 7 处）')
     expect(result.stdout).toContain('已批准历史例外 28 处')
     expect(result.stdout).toContain('未解决违规 0 处')
-    for (const commit of new Set(HISTORICAL_APPROVALS.map(item => item.commit)))
+    const decidedByThen = HISTORICAL_APPROVALS.filter(item => item.decisionUrl !== MERGES_DECISION)
+    for (const commit of new Set(decidedByThen.map(item => item.commit)))
       expect(result.stdout).toContain(commit)
   })
 
