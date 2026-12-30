@@ -56,8 +56,6 @@ export const UNREADABLE_TEXT: Readonly<Record<Unreadable, string>> = {
 /** Whether a write went out for the first time, or this asks after one not known to have landed. */
 export type Sent = 'first' | 'again'
 
-/** Why a write was surely not made though its answer could not be read; nothing when it may have been. A service that
- * could not take it says so of this one alone, so an earlier one stays not known. */
 export function notWrittenText(
   reason: Unreadable,
   sent: Sent,
