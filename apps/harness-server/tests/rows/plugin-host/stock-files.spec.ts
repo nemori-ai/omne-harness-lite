@@ -172,9 +172,12 @@ describe('making the stock of a release', () => {
       )
       process.env['PATH'] = `${join(base, 'bin')}:${told.path ?? ''}`
     }
-    async function released(): Promise<Readonly<{ archive: string; hex: string }>> {
+    async function released(
+      twins: readonly string[] = [],
+    ): Promise<Readonly<{ archive: string; hex: string }>> {
       const at = plugin('built', 'good-view')
       const { version: digest } = await stockItemIn(at)
+      for (const twin of twins) writeFileSync(join(at, twin), 'com.apple.provenance')
       const file = join(base, 'good-view-1.2.0.tar.gz')
       execFileSync('tar', ['-czf', file, '-C', at, '.'])
       const hex = createHash('sha256').update(readFileSync(file)).digest('hex')
@@ -196,6 +199,12 @@ describe('making the stock of a release', () => {
       expect(await fetching()).toEqual(['good-view 1.2.0'])
       expect(asked().filter(Boolean)).toEqual(['release download', 'release download'])
       expect(createHash('sha256').update(readFileSync(kept)).digest('hex')).toBe(hex)
+    })
+
+    it('is the one agreed on without the `._` twins that macOS packs beside the files', async () => {
+      await released(['._plugin.json', 'deep/._view.js'])
+      expect(await fetching()).toEqual(['good-view 1.2.0'])
+      expect(existsSync(join(base, 'app', 'stock', 'good-view', '._plugin.json'))).toBe(false)
     })
 
     it('that is not the one agreed on is neither used nor kept', async () => {

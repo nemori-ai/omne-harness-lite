@@ -101,7 +101,8 @@ async function fetched(plugin, into, cache) {
   if (odd !== undefined) throw new Error(`the archive of ${name} holds ${odd}`)
   const files = join(into, name)
   await mkdir(files)
-  await run('tar', ['-xzf', at, '-C', files])
+  // An archive made on macOS carries `._` twins, which only its own tar folds back into the files.
+  await run('tar', ['-xzf', at, '--exclude=._*', '-C', files])
   return files
 }
 
