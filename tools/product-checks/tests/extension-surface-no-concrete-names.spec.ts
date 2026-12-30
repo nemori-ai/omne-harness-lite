@@ -81,7 +81,7 @@ it('reports concrete point, port, UI part or category names in extension tool de
 })
 
 it('reports concrete names in the prompt of an official agent', () => {
-  const PROMPT = 'packages/official-agents/official-agents/agents/coding/AGENT.md'
+  const PROMPT = 'packages/official-plugins/coding-plugin/agents/coding/AGENT.md'
   const text = '# Role\n\nUse shell.pages, ports.observe, or PageColumn.'
   const said = (message: string) => ({
     rule: 'extension-surface-no-concrete-names',

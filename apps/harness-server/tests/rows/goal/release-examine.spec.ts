@@ -586,7 +586,10 @@ describe('a criterion examined by a session of its own, on the release tree', ()
         inherit: { from: 'official', categories: ['tool'], resident: true },
         defaultModel: { name: 'anthropic/claude-sonnet-5.6' },
       }
-      const without = { withoutRows: ['official-agents'], addedRows: [testAgents({ worker })] }
+      const without = {
+        withoutRows: ['general-purpose', 'coding', 'deep-research'],
+        addedRows: [testAgents({ worker })],
+      }
       await onReleaseTree({ ...OPTIONS, ...without, script }, async tree => {
         const session = await settledSession(tree, 'hello', 'worker')
         await setGoal(tree, session)

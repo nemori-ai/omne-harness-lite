@@ -1,4 +1,5 @@
 import { Context } from '@deepseek-ai/cordis'
+import { readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { OFFICIAL_LOOPS } from '@omne-harness/agent'
 import { definitionContributions, definitionSourceOf } from '@omne-harness/agent-context'
@@ -15,6 +16,7 @@ import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import { AgentAdoptionsImpl } from '../../src/rows/agent-adoptions/services.ts'
 import { holding, officialLayer, readingOf } from '../rows/adoptions/definitions.ts'
 import {
+  definitionsByPlugin,
   releasedAdoptions,
   releasedDefinitions,
   releasedToolNames,
@@ -40,7 +42,28 @@ async function agentOf(name: string) {
   }
 }
 
-const MASTERS = ['general-purpose', 'coding', 'deep-research'] as const
+async function mastersAmong(names: readonly string[]): Promise<readonly string[]> {
+  const read = await Promise.all(names.map(agentOf))
+  return names.filter((_, at) => read[at]?.side.definition.type === 'master')
+}
+
+const MASTERS = await mastersAmong(
+  definitionsByPlugin.flatMap(({ definitions }) => definitions.map(({ name }) => name)),
+)
+
+it('every agent a person can start with is brought by a Plugin of its own name, which brings no other', async () => {
+  const brought = await Promise.all(
+    definitionsByPlugin.map(async ({ plugin, definitions }) => ({
+      plugin,
+      masters: await mastersAmong(definitions.map(({ name }) => name)),
+    })),
+  )
+  for (const { plugin, masters } of brought)
+    expect(masters, plugin).toEqual(masters.length === 0 ? [] : [plugin])
+  const group = readdirSync(new URL('../../../../packages/official-plugins/', import.meta.url))
+  const members = group.filter(name => name.endsWith('-plugin'))
+  expect(MASTERS.map(name => `${name}-plugin`).toSorted()).toEqual(members.toSorted())
+})
 
 describe.each(MASTERS)('the official agent %s', name => {
   it('is one a person can start with, on a model of its own', async () => {
@@ -55,6 +78,18 @@ describe.each(MASTERS)('the official agent %s', name => {
       expect(text, forbidden).not.toContain(forbidden)
     expect(text).toMatch(/Guardrail/u)
     expect(text).not.toContain('{{')
+  })
+
+  it('leaves out of a call only parts that its prompt has, and no guardrail with them', async () => {
+    const { side, text } = await agentOf(name)
+    const parts = text.split(/^# /mu)
+    const notInCalls = (side.definition.instructions ?? []).flatMap(each => each.notInCalls ?? [])
+    expect(notInCalls.length).toBeGreaterThan(0)
+    for (const heading of notInCalls) {
+      const under = parts.filter(part => part.startsWith(`${heading}\n`))
+      expect(under, heading).toHaveLength(1)
+      expect(under[0], heading).not.toContain('Guardrail:')
+    }
   })
 
   it('fits every loop the release brings, a call among them, and one that calls any official tool', async () => {

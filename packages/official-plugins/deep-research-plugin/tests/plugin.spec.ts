@@ -4,7 +4,7 @@ import {
   assetCategoriesPlugin,
   IndependentSettingsService,
 } from '@omne-harness/assets-cordis-contract/cordis'
-import { deepResearch, reportSettings, WEB_PAGE } from '@omne-harness/deep-research/cordis'
+import { deepResearch, reportSettings, WEB_PAGE } from '@omne-harness/deep-research-plugin/cordis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { WORKFLOW_DEFINITION_RULES } from '@omne-harness/dispatch-tools'
 import {

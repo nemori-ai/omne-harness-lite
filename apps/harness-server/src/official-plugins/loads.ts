@@ -2,8 +2,9 @@ import type { OfficialPlugin } from '@omne-harness/plugin-official/cordis'
 
 /** The code of the official Plugins, by name: what a process that runs one loads. Listing one is official-plugins.ts. */
 export const OFFICIAL_LOADS: Readonly<Record<string, () => Promise<OfficialPlugin>>> = {
-  'official-agents': async () =>
-    (await import('@omne-harness/official-agents/cordis')).officialAgents,
+  'general-purpose': async () =>
+    (await import('@omne-harness/general-purpose-plugin/cordis')).generalPurpose,
+  coding: async () => (await import('@omne-harness/coding-plugin/cordis')).coding,
   'deep-research': async () => (await import('./deep-research.ts')).deepResearch,
   goal: async () => (await import('./goal.ts')).goal,
 }
