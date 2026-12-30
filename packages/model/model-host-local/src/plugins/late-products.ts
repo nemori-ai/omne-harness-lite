@@ -11,11 +11,12 @@ import {
   type ModelDelivery,
   type ModelOperationId,
 } from '@omne-harness/model-contract'
-import type {
-  LateDispatchFact,
-  ModelCommands,
-  ModelSendBoundary,
-  TransportFact,
+import {
+  isUnreadable,
+  type LateDispatchFact,
+  type ModelCommands,
+  type ModelSendBoundary,
+  type TransportFact,
 } from '@omne-harness/model-contract/provider'
 import { lookupSource } from './cost-lookups.ts'
 import type { ResultPushRecord, RuntimeEvent } from './runtime.ts'
@@ -134,7 +135,7 @@ export function createLateProducts(input: LateProductsInput) {
 
   async function step(round: Round): Promise<number | null> {
     const records = await input.commands.dispatches({ ...round.access, call: round.call })
-    if ('failure' in records) return 0
+    if ('failure' in records) return isUnreadable(records.failure) ? null : 0
     let wait: number | null = null
     for (const record of records.ok) {
       const state = lateProductsOf(record)

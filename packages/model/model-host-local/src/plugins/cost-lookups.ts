@@ -9,11 +9,12 @@ import {
   type ModelCallId,
   type ModelOperationId,
 } from '@omne-harness/model-contract'
-import type {
-  CostLookupAnswer,
-  LateDispatchFact,
-  ModelCommands,
-  ModelSendBoundary,
+import {
+  isUnreadable,
+  type CostLookupAnswer,
+  type LateDispatchFact,
+  type ModelCommands,
+  type ModelSendBoundary,
 } from '@omne-harness/model-contract/provider'
 import type { RuntimeEvent } from './runtime.ts'
 
@@ -138,7 +139,7 @@ export function createCostLookups(input: CostLookupsInput) {
     const { lookup } = input
     if (lookup === undefined) return null
     const records = await input.commands.dispatches({ ...access, call })
-    if ('failure' in records) return 0
+    if ('failure' in records) return isUnreadable(records.failure) ? null : 0
     const round: Round = { call, access, lookup, recordLateFact, stopping }
     let wait: number | null = null
     const owe = (ms: number | null) => {

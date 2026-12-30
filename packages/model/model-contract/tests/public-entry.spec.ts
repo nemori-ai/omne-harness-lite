@@ -156,6 +156,8 @@ it('the provider entry exports exactly the runtime values of the provider protoc
       'judgeModelMessage',
       'judgeStoredModelRequest',
       'countTexts',
+      'isUnreadable',
+      'unreadableRow',
       'judgeModelRequest',
       'supplyOf',
       'judgeReplayDeclaration',

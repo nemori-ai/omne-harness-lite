@@ -33,7 +33,7 @@ import { endLive } from './live/ending.ts'
 import { createStopAsk } from './stop-request.ts'
 import { createHeldSends } from './held-sends.ts'
 import { RUNTIME_LOST, sentLost } from './lost-sends.ts'
-import { letGoOf } from './let-go.ts'
+import { createLetGo } from './let-go.ts'
 import { keyOf, onKeyOf } from './call-key.ts'
 import type { DriverLive } from './live/hosting.ts'
 import type { LiveEnd, LiveRunner } from './live/runner.ts'
@@ -949,7 +949,7 @@ export function createModelDriver<P>(
       competition,
     )
   }
-  const released = onKeyOf(key => activities.delete(key))
+  const { letGo, released, afterDrive } = createLetGo({ held, activities, instances, ended })
   const driver: ModelDriver<P> = {
     async drive(original, signal) {
       const { principal, tenant, call, instance, operation, continuity } = original
@@ -970,12 +970,12 @@ export function createModelDriver<P>(
         if ('ok' in initial) ran = await driveOnce(input, key, initial.ok, signal)
       } catch {
       } finally {
-        await held.settle(input, activities.get(key)?.stage, ran)
+        await afterDrive(input, ran)
         running.delete(key)
       }
       return ran
     },
-    letGo: target => letGoOf({ held, activities, instances }, target),
+    letGo,
   }
   async function driveOnce(
     input: ModelDriveInput<P>,
