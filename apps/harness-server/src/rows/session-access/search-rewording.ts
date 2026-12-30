@@ -18,7 +18,7 @@ export const searchRewordingConfig = z
     maxOutputTokens: whole.default(4_000),
     /** Languages it is asked for at most, and words for each. */
     languages: whole.default(8),
-    words: whole.default(12),
+    words: whole.default(16),
   })
   .nullable()
   .prefault({})

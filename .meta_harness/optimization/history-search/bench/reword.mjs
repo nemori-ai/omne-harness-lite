@@ -13,7 +13,7 @@ const load = path => import(new URL(path, root).href)
 const { rewordedBy, rewordingOf } = await load('packages/session/session-search/dist/rewording.js')
 const { languagesOf } = await load('packages/session/session-search/dist/languages.js')
 const { LOCAL_HISTORY_SEARCH } = await load('apps/harness-server/dist/local/operator-defaults.js')
-const LIMITS = { languages: 8, words: 12 }
+const LIMITS = { languages: 8, words: Number(process.env.WORDS ?? 12) }
 const lines = text => text.split('\n').filter(Boolean).map(line => JSON.parse(line))
 const put = (path, rows) => writeFileSync(path, rows.map(row => `${JSON.stringify(row)}\n`).join(''))
 
