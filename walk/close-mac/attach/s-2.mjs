@@ -1,0 +1,4 @@
+import { bar, barText, marks, pickDir, quiet, shown } from './lib22.mjs'
+export default async ctx => { const { page, press, sleep } = ctx; const out = {}
+  const plus = bar(page).getByRole('button').last(); out.plus = await plus.getAttribute('aria-label'); await pickDir(ctx, () => press(plus), 'docs-site'); await ctx.shot('01-c-plus'); const t = Date.now(); await page.keyboard.press('Enter'); await quiet(ctx, 'docs-site'); out.ms = Date.now() - t - 700; out.two = await barText(page); out.focus = await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))
+  await page.mouse.click(1384, 70); await sleep(1800); out.side = (await shown(page)).rows; out.marks = await marks(page); out.list = await page.getByRole('button', { name: /新建会话/u }).first().innerText().catch(() => ''); await ctx.shot('02-a-two'); return out }

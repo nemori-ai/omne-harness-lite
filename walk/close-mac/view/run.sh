@@ -1,0 +1,1 @@
+cd $TREES/ws-aware/tmp/ws/walk-final/view; for s in "$@"; do echo "== $s"; RUN=${RUN:-run} bash step.sh $s.mjs | sed 's#$TREES/ws-aware/tmp/ws/walk-final/view/projects#P#g' | grep -vE "^ +'(\\\\n|Files|read |list |Agent|推理)" | cut -c1-1500 | head -90; done

@@ -1,0 +1,8 @@
+import { barText, box22, busy, composer, marked, marks, over, quiet, read, say, talk } from './lib22.mjs'
+export default async ctx => { const { page, expect, sleep, press } = ctx; const out = {}
+  await quiet(ctx, 'api-client'); out.before = await barText(page)
+  await say(ctx, '用一条 Shell 命令跑：sleep 25; pwd > ran-here.txt; pwd。跑完把它打印的路径告诉我，别的不用做。'); await expect(page.locator('.omne-process').filter({ hasText: 'Shell' }).last()).toBeVisible({ timeout: 90_000 }); await sleep(1500)
+  await composer(page).click(); await page.keyboard.type('在主工作区新建一个 note.txt，写一句「换过来了」，路径用相对的。', { delay: 20 }); await page.keyboard.press('Enter'); await sleep(1200)
+  await page.keyboard.press('Meta+o'); await expect(box22(page)).toBeFocused(); await page.keyboard.type('re', { delay: 120 }); await sleep(700); out.foot = await page.locator('.omne-place-foot').innerText(); out.marked = await marked(page).innerText(); await ctx.shot('06-c-re'); out.running = await busy(page).count(); out.ranYet = read('shop/ran-here.txt'); await page.keyboard.press('Enter'); const t = Date.now(); await quiet(ctx, 'returns-admin'); out.ms = Date.now() - t - 700; out.after = await barText(page); out.ranYet2 = read('shop/ran-here.txt'); await ctx.shot('06-d-moved')
+  await over(ctx, 5); await sleep(2500); if (await busy(page).count()) await over(ctx, 5)
+  Object.assign(out, { shopRan: read('shop/ran-here.txt'), adminRan: read('returns-admin/ran-here.txt'), adminNote: read('returns-admin/note.txt'), shopNote: read('shop/note.txt'), marks: (await marks(page)).slice(-3) }); await ctx.shot('07-a-done'); out.talk = (await talk(page)).slice(-900); return out }

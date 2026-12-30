@@ -1,0 +1,1 @@
+export default async ctx => { const r = await ctx.d.call('session/v2', 'list-sessions', { cursor: null, limit: 1 }, { revision: 35 }); const s = r.json.body.sessions[0].session; const h = ctx.d.omne(['read-history', '--session', s]).stdout; const { writeFileSync } = await import('node:fs'); writeFileSync(ctx.d.file('h-last.txt'), h); return h.length }

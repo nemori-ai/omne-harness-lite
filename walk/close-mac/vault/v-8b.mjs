@@ -1,0 +1,2 @@
+import { flat, side } from './v.mjs'
+export default async ctx => { const { page, sleep } = ctx; const out = {}; await ctx.press(page.getByRole('dialog').getByRole('button', { name: '装上', exact: true })); await sleep(6000); await ctx.shot('v8-g-again'); await page.getByText('新会话', { exact: true }).first().click(); await sleep(3500); await ctx.shot('v8-h-back'); out.back = (await flat(side(page))).slice(0, 420); out.stillHere = await page.evaluate('globalThis.stillHere'); return out }

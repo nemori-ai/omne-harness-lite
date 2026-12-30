@@ -1,0 +1,1 @@
+export default async ctx => { const { page, press, sleep } = ctx; const b = page.getByRole('button', { name: /移除|删掉|拿掉/u }).filter({ has: page.locator('svg') }).last(); await press(b); await page.getByRole('combobox', { name: '输入消息' }).fill(''); await sleep(400); await ctx.shot('c-cleared'); return page.getByText('此格式不能作为会话附件').count() }

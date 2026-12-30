@@ -1,0 +1,3 @@
+import { bar, barText, sessionOf } from './lib22.mjs'
+export default async ctx => { const { page, sleep, press, d } = ctx; const out = {}; const l = (await d.call('session/v2', 'list-sessions', { cursor: null, limit: 20 }, { revision: 1 })).json.body.sessions; const s = l.find(x => (x.workspaces ?? [])[0]?.name === 'shop' && x.relation === 'main'); out.s = s.title
+  const row = page.locator('nav, aside').first().getByText(s.title ?? '新会话').first(); await press(row, { button: 'right' }); await sleep(700); out.menu = await page.getByRole('menuitem').allInnerTexts(); await ctx.shot('11-b-menu'); return out }

@@ -1,0 +1,1 @@
+export default async ctx => { const { page, press, sleep } = ctx; await press(page.locator('nav, aside').first().getByText(/看一眼 README/u).first()); await sleep(2500); const b = page.locator('.omne-session-bar').getByRole('button', { name: '展开侧边区' }); if (await b.count()) await press(b); return 'in' }

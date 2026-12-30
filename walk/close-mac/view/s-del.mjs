@@ -1,0 +1,3 @@
+import { composer, say, over } from './lib22.mjs'
+import { sessionOf } from './lib3.mjs'
+export default async ctx => { const { page, sleep, expect, state } = ctx; const out = {}; await page.keyboard.press('Meta+n'); await sleep(3000); await expect(composer(page)).toBeFocused({ timeout: 60_000 }); let t = Date.now(); await say(ctx, '用 Files 工具在 tmp-x/deep/ 里写一个 a.txt（内容随意），再读一遍它，然后用 Files 把整个 tmp-x 目录删掉。都做完了只答「好了」。'); await over(ctx, 4); out.first = Date.now() - t; state.session = await sessionOf(ctx); t = Date.now(); await say(ctx, '再答一个「在」。'); await over(ctx, 2); out.second = Date.now() - t; out.last = await page.locator('.omne-message[data-role=assistant]').last().innerText(); await ctx.shot('del'); return out }

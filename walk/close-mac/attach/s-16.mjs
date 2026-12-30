@@ -1,0 +1,4 @@
+import { bar, barText, over, say, talk } from './lib22.mjs'
+export default async ctx => { const { page, sleep, press } = ctx; const out = {}
+  await press(page.getByRole('button', { name: '新会话的 Agent' })); await sleep(900); out.menu = await page.locator('[role=menu], [role=listbox]').last().innerText().catch(() => ''); await press(page.locator('[role=menuitem], [role=menuitemradio], [role=option]').filter({ hasText: /coding/u }).first()); await sleep(800); await page.keyboard.press('Meta+n'); await sleep(3500); out.bar = await barText(page); await ctx.shot('13-a-coding')
+  await say(ctx, '把 returns-admin 这个工作区也挂到这个会话上，再把它 src/refund.js 的内容念给我。'); await over(ctx, 6); out.after = await barText(page); out.talk = (await talk(page)).slice(-1200); await ctx.shot('13-b-coding-attached'); return out }

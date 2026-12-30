@@ -1,0 +1,16 @@
+// 「文件」里新建目录、改名（有没存的草稿）、删除；窄窗口里「会知道」看不看得见；外部程序改了，它知道而说不出是谁
+import { appendFileSync, existsSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { SHOP, end, line, notice, open, over, pane, row, say, side, status, tab, until } from './w.mjs'
+const told = p => p.evaluate(() => (document.querySelector('.omne-session-main')?.innerText.match(/[^\n]*感知到[^\n]*/gu) ?? []))
+const act = async (ctx, name, what) => { const { page, press, sleep } = ctx; await row(page, name).hover(); await sleep(250); await press(row(page, name).getByRole('button', { name: `${name} 能做的操作` })); await sleep(300); await press(page.getByRole('menuitem', { name: what })); await sleep(400) }
+export default async ctx => { const { page, press, sleep, app } = ctx; const out = {}
+  await open(ctx, 'src', 'price.ts'); await end(ctx, '没有就算零'); await page.keyboard.type('，不报错', { delay: 30 }); await press(tab(page, '文件')); await sleep(500)
+  await act(ctx, 'src', /新建目录/u); await ctx.shot('w9-a-making'); await page.keyboard.type('money', { delay: 40 }); await page.keyboard.press('Enter'); await sleep(1500); out.made = existsSync(join(SHOP, 'src/money'))
+  await act(ctx, 'price.ts', /改名/u); await page.keyboard.press('Meta+a'); await page.keyboard.type('prices.ts', { delay: 40 }); await page.keyboard.press('Enter'); await sleep(1800); out.src = readdirSync(join(SHOP, 'src')); out.tabs = await side(page).getByRole('tab').allInnerTexts(); await ctx.shot('w9-b-renamed')
+  await press(row(page, 'prices.ts')); await sleep(900); out.draft = { head: await pane(page).locator('.omne-preview-name').innerText(), mine: await line(page, '没有就算零').allInnerTexts(), notice: await notice(page) }
+  await press(tab(page, '文件')); await sleep(400); await act(ctx, 'money', /删除/u); await ctx.shot('w9-c-delete'); const sure = page.getByRole('button', { name: /删除/u }).last(); if (await sure.isVisible().catch(() => false)) await press(sure); await sleep(1500); out.gone = !existsSync(join(SHOP, 'src/money'))
+  const size = async w => { await app.evaluate(({ BrowserWindow }, w) => { const m = BrowserWindow.getAllWindows().find(x => !/\/(desk|shot|widget)\.html|^about:blank$/u.test(x.webContents.getURL())); m.setBounds({ x: 0, y: 0, width: w, height: 900 }) }, w); await sleep(1500) }
+  await size(1000); await open(ctx, 'src', 'cart.ts').catch(e => (out.openNarrow = String(e).slice(0, 200))); await end(ctx, '空车不收钱'); await page.keyboard.type('！', { delay: 30 }); await page.keyboard.press('Meta+s'); await until('存上', () => status(page), s => s.includes('存上'), 20_000); await sleep(600)
+  out.narrow = await pane(page).locator('.omne-file-remark').evaluateAll(e => e.map(x => [x.textContent, Math.round(x.getBoundingClientRect().width), x.scrollWidth])); out.bar = await pane(page).locator('.omne-preview-bar').evaluate(e => [Math.round(e.getBoundingClientRect().width), e.innerText.replace(/\s+/gu, ' ')]); await ctx.shot('w9-d-narrow'); await size(1440)
+  appendFileSync(join(SHOP, 'src/cart.ts'), '// 别的程序写的\n'); const n = (await told(page)).length; await say(ctx, '现在 src/cart.ts 一共几行？'); await over(ctx, 4); out.told = (await told(page)).slice(n); out.answer = await page.evaluate(() => [...document.querySelectorAll('.omne-message[data-role=assistant]')].at(-1)?.innerText.slice(0, 300)); await ctx.shot('w9-e-outside'); out.errors = ctx.errors; return out }

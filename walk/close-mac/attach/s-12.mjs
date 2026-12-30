@@ -1,0 +1,4 @@
+import { bar, barText, chip, marks, over, read, say, talk } from './lib22.mjs'
+export default async ctx => { const { page, sleep, press, expect } = ctx; const out = {}
+  await press(chip(page, 'api-client')); await sleep(500); out.menu = await page.getByRole('menuitem').allInnerTexts(); await press(page.getByRole('menuitem', { name: /改成能写|能写|允许改/u }).first()); await expect(bar(page)).not.toContainText('只读', { timeout: 20_000 }); await sleep(800); out.free = await barText(page)
+  const was = read('api-client/src/coupon.js'); await say(ctx, '现在可以改了：把 api-client 的 src/coupon.js 那行注释改清楚。改完再把 docs-site 也挂到这个会话上，读一下它 pages/checkout.md 的最后一行念给我。'); await over(ctx, 8); out.changed = read('api-client/src/coupon.js') !== was; out.code = read('api-client/src/coupon.js'); out.bar = await barText(page); out.marks = (await marks(page)).slice(-3); out.talk = (await talk(page)).slice(-1100); await ctx.shot('09-c-agent-attached'); return out }

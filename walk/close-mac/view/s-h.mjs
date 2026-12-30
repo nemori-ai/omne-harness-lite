@@ -1,0 +1,1 @@
+export default async ctx => { const s = ctx.state.session; const h = ctx.d.omne(['read-history', '--session', s, '--json']).stdout || ctx.d.omne(['read-history', '--session', s]).stdout; const { writeFileSync } = await import('node:fs'); writeFileSync(ctx.d.file('history.txt'), h); return h.length }

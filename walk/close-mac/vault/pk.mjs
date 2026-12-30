@@ -1,0 +1,1 @@
+export default async ctx => { const { page } = ctx; await ctx.shot('zz-peek'); return page.evaluate(() => ({ has: document.hasFocus(), active: document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName, vis: document.visibilityState })) }

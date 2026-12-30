@@ -1,0 +1,8 @@
+import { busy, talk } from './m.mjs'
+import { tab } from './lib3.mjs'
+import { landings, shopOf, told, side } from './crew.mjs'
+export default async ctx => { const { page, sleep, expect } = ctx; const { git, readme, test } = shopOf('shop'); const out = { a: [], b: [] }
+  await page.locator('nav, aside').getByText('shop', { exact: true }).last().click().catch(() => {}); await sleep(3000); const open = page.locator('.omne-session-bar').getByRole('button', { name: '展开侧边区' }); if (await open.count()) await open.click(); await tab(page, '文件').click(); await tab(page, '改动').click().catch(() => {}); await sleep(1500)
+  const row = side(page).locator('.workspace-landing').filter({ has: page.locator('strong', { hasText: /shipping/iu }) }).first(); await expect(row).toContainText('shipping-tests', { timeout: 20_000 })
+  const act = async (name, log) => { const t0 = Date.now(), s = () => Math.round((Date.now() - t0) / 1000); await row.getByRole('button', { name }).click(); let was = '', still = 0; while (Date.now() - t0 < 5 * 60_000) { const now = JSON.stringify([await landings(page), await told(page), await busy(page).count()]).replace(/刚刚|\d+ 分钟前/gu, ''); if (now !== was) { was = now; log.push([s(), JSON.parse(now)]); await ctx.shot(`w9b-${log === out.a ? 'a' : 'b'}-${String(s()).padStart(3, '0')}`) } still = (await busy(page).count()) === 0 ? still + 1 : 0; if (still > 40 && s() > 20) break; await sleep(400) } log.push({ took: s(), status: git('status', '--short'), readme: readme(), test: test(), says: (await talk(page)).slice(-600) }) }
+  await act(/^退回「/u, out.a); await act(/^再要回来「/u, out.b); return out }

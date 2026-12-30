@@ -1,0 +1,1 @@
+export default async ctx => { await ctx.shot("v6-now"); const m = ctx.page.locator(".omne-session-main"); return { b: await m.getByRole("button", { name: /算总价/u }).evaluateAll(e => e.map(x => x.getAttribute("aria-label") ?? x.textContent)), files: (await m.innerText()).slice(-500) } }

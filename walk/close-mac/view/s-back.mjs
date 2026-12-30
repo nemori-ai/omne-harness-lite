@@ -1,0 +1,1 @@
+export default async ctx => { const { page, press, sleep } = ctx; await press(page.locator('nav, aside').first().getByText(/看一眼 README/u).first()); await sleep(1500); await ctx.shot('back'); return page.evaluate(() => globalThis.stillHere) }

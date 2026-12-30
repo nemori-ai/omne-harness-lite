@@ -1,0 +1,4 @@
+export default async ctx => { const { page, sleep } = ctx; const who = () => page.evaluate(() => { const e = document.activeElement; return (e?.getAttribute('aria-label') ?? e?.textContent?.slice(0, 24) ?? e?.tagName) + '|' + e?.tagName }); const out = {}
+  const round = async (name, before) => { await before(); await sleep(1500); const from = await who(); await page.keyboard.press('Meta+n'); const seen = []; for (const ms of [300, 700, 1500, 2500]) { await sleep(ms); seen.push(await who()) } out[name] = [from, ...seen] }
+  const item = () => page.locator('.omne-session-item').first()
+  await round('在输入框', async () => {}); await round('在会话行', () => item().click()); await round('再来一次会话行', () => page.locator('.omne-session-item').nth(1).click()); await round('在正文', () => page.evaluate(() => document.activeElement?.blur())); return out }

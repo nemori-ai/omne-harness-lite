@@ -1,0 +1,6 @@
+// 断网时按发送、关掉、重开：没受理的回到输入框并写「这一句没有发出去」；再发恰好一份
+import { bubbles, field, history, notes, over, state } from './m.mjs'
+export default async ctx => { const out = {}; const { sleep } = ctx; const open = async () => { await ctx.press(ctx.page.locator('.omne-session-item').filter({ hasText: ctx.state.title }).first()); await sleep(5000) }
+  await field(ctx.page).focus(); await ctx.page.keyboard.press('Meta+ArrowDown'); await ctx.page.keyboard.type('断网发的，一句话答'); await ctx.wire.cut(); await sleep(2000); await ctx.page.keyboard.press('Enter'); await sleep(3500); out.cut = [await state(ctx.page), await bubbles(ctx.page).last().innerText()]; await ctx.shot('x1-c-cut')
+  for (let i = 0; i < 3; i++) { try { await ctx.relaunch(); break } catch (e) { out.retry = String(e).slice(0, 80) } } await ctx.wire.join(); await sleep(9000); await open(); out.after = [await state(ctx.page), await bubbles(ctx.page).last().innerText(), await ctx.page.getByRole('button', { name: /^再发一次/u }).count()]; await ctx.shot('x1-d-after')
+  out.inLog = history(ctx).split('断网发的').length - 1; if ((await field(ctx.page).innerText()).includes('断网发的')) { await field(ctx.page).focus(); await ctx.page.keyboard.press('Enter'); await sleep(2500); await over(ctx, 4) } out.inLog2 = (history(ctx).match(/message\.delivered: .*断网发的/gu) ?? []).length; out.end = await state(ctx.page); return out }

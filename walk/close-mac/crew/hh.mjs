@@ -1,0 +1,2 @@
+import { writeFileSync } from 'node:fs'
+export default async ctx => { const l = JSON.parse(ctx.d.omne(['list-sessions']).stdout).body.sessions; const s = l.find(x => x.relation === 'main' && x.workspaces[0]?.name === 'shop-ask3').session; const r = ctx.d.omne(['read-history', '--session', s, '--json']); writeFileSync(ctx.d.file('h-ask3.txt'), ctx.d.omne(['read-history', '--session', s]).stdout); return [s, r.status, r.stdout.length] }

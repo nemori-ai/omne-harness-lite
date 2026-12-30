@@ -1,0 +1,2 @@
+import { side } from './v.mjs'
+export default async ctx => { const { page } = ctx; const r = await ctx.d.call('session/v2', 'list-sessions', { cursor: null, limit: 1 }, { revision: 1 }); await ctx.shot('p-now'); return { sess: JSON.stringify(r).slice(0, 400), b: await side(page).getByRole('button').evaluateAll(l => l.filter(b => b.offsetParent).map(b => (b.getAttribute('aria-label') ?? b.textContent).slice(0, 60))) } }

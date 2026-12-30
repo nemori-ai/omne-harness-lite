@@ -1,0 +1,3 @@
+// 应用重开；再空着关开一次，量关要多久
+export default async ctx => { const out = {}; const t = () => Date.now(); let a = t(); await ctx.relaunch(); out.first = t() - a; await ctx.page.locator('.omne-session-main').waitFor({ timeout: 60_000 }); await ctx.sleep(5000); a = t(); await ctx.relaunch(); out.idle = t() - a; await ctx.page.locator('.omne-session-main').waitFor({ timeout: 60_000 }); await ctx.sleep(4000); await ctx.shot('w8-e-reopened')
+  out.told = await ctx.page.evaluate(() => (document.querySelector('.omne-session-main')?.innerText.match(/[^\n]*感知到[^\n]*/gu) ?? [])); out.tabs = await ctx.page.locator('.omne-session-side').getByRole('tab').allInnerTexts(); return out }

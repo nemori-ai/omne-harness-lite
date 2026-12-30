@@ -1,0 +1,1 @@
+export default async ctx => ctx.page.evaluate(() => [...document.querySelectorAll('.omne-session-bar button, .omne-session-bar [role=combobox]')].map(b => `${b.getAttribute('aria-label')}|${b.textContent}`))

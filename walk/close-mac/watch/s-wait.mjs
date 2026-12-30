@@ -1,0 +1,2 @@
+import { over, disk } from './w.mjs'
+export default async ctx => { await over(ctx, 8); return { rows: await ctx.page.evaluate(() => [...document.querySelectorAll('.omne-process [data-trace-header]')].slice(-14).map(h => h.innerText.replace(/\s+/gu, ' ').slice(0, 170))), told: await ctx.page.evaluate(() => (document.querySelector('.omne-session-main')?.innerText.match(/[^\n]*感知到[^\n]*/gu) ?? [])), test: disk('test/cart.test.ts') } }

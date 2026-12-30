@@ -1,0 +1,4 @@
+import { FLOW, open, drawn, paneText, as } from './v.mjs?2'
+export default async ctx => { const { page, sleep, wire } = ctx; const out = {}; const seen = new Set(); page.on('request', r => { const u = new URL(r.url()); if (/^(https?|wss?):$/u.test(u.protocol)) seen.add(u.host) })
+  await open(ctx, FLOW); await drawn(page).waitFor({ timeout: 20_000 }); await wire.cut(); await sleep(3000); out.offline = await drawn(page).count(); out.pane = (await paneText(page)).slice(0, 200); await ctx.shot('n-a-cut')
+  await open(ctx, '退货流程.excalidraw').catch(e => (out.openFail = String(e).slice(0, 100))); await sleep(2500); out.other = (await paneText(page)).slice(0, 300); await ctx.shot('n-b-other-while-cut'); await wire.join(); await sleep(5000); out.after = (await paneText(page)).slice(0, 200); out.drawnAfter = await drawn(page).count(); out.hosts = [...seen]; await ctx.shot('n-c-back'); return out }

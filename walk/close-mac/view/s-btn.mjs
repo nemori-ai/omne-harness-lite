@@ -1,0 +1,1 @@
+export default async ctx => ctx.page.evaluate(() => [...document.querySelectorAll('.omne-session-main button')].filter(b => b.offsetParent).map(b => (b.getAttribute('aria-label') ?? b.textContent).slice(0, 40)).slice(-24))

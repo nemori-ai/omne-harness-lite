@@ -1,0 +1,5 @@
+import { bar, barText, composer, marks, pickDir, quiet, shown } from './lib22.mjs'
+export default async ctx => { const { page, expect, sleep } = ctx; const out = {}; const t = Date.now()
+  await page.keyboard.press('Meta+n'); await expect(composer(page)).toBeFocused({ timeout: 60_000 }); await quiet(ctx, 'api-client').catch(e => (out.late = String(e).slice(0, 200))); out.ms = Date.now() - t; out.fresh = await barText(page); out.lock = await bar(page).locator('[data-icon=lock]').count(); out.marks = await marks(page); out.rows = (await shown(page)).rows; await ctx.shot('06-a-new-three')
+  await pickDir(ctx, () => page.keyboard.press('Meta+o'), 'returns-admin'); out.foot = await page.locator('.omne-place-foot').innerText(); const t1 = Date.now(); await page.keyboard.press('Enter'); await quiet(ctx, 'returns-admin'); out.changeMs = Date.now() - t1 - 700; out.replaced = await barText(page); out.marks2 = await marks(page); await ctx.shot('06-b-replaced')
+  out.list = await page.locator('nav, aside').first().innerText().then(t => t.replace(/\n+/gu, ' | ').slice(0, 600)); return out }

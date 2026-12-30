@@ -1,0 +1,1 @@
+export default async ctx => { const t = Date.now(); await ctx.relaunch().catch(async e => { ctx.say(`relaunch: ${e.message}`); await ctx.relaunch() }); await ctx.sleep(5000); await ctx.shot('r-up'); return { ms: Date.now() - t, typed: await ctx.page.getByRole('textbox', { name: '输入消息' }).innerText().catch(() => null), trays: await ctx.page.getByText('算总价.excalidraw').count() } }

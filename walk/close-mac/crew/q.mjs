@@ -1,0 +1,1 @@
+export default async ctx => { const pid = ctx.main.pid; const alive = () => { try { process.kill(pid, 0); return true } catch { return false } }; const t0 = Date.now(); void ctx.app.evaluate(({ app }) => { setImmediate(() => app.quit()) }).catch(() => {}); while (alive() && Date.now() - t0 < 60_000) await ctx.sleep(50); return { tookMs: Date.now() - t0, gone: !alive() } }

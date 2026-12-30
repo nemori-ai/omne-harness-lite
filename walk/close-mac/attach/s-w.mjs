@@ -1,0 +1,4 @@
+export default async ctx => { const s = ctx.state.session; const call = async (op, body) => { const t = Date.now(); const r = await ctx.d.call('drbs/v2', op, body, { revision: 6 }); return { ms: Date.now() - t, outcome: r.json?.outcome, body: JSON.stringify(r.json?.body).slice(0, 200) } }
+  const l = (await ctx.d.call('session/v2', 'list-sessions', { cursor: null, limit: 20 }, { revision: 1 })).json.body.sessions; const other = l.find(x => x.session !== s).session
+  const woke = await ctx.d.call('session/v2', 'read-resource-selection', { session: other }, { revision: 1 }); const at = (await ctx.d.call('drbs/v2', 'attached', { session: s }, { revision: 6 })).json.body.attached; const what = at.places.find(p => p.name === 'docs-site').ref
+  return { woke: woke.json?.outcome, detach: await call('detach', { session: s, controlId: `probe-${Date.now()}`, seen: { ...at.seen, revision: 1 }, what }), otherAttached: await call('attached', { session: other }) } }

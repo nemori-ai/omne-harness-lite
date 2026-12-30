@@ -1,0 +1,6 @@
+import { bar, barText, chip, marks, over, pickDir, quiet, read, say, shown, talk } from './lib22.mjs'
+export default async ctx => { const { page, sleep, press, expect } = ctx; const out = {}
+  await pickDir(ctx, () => press(bar(page).getByRole('button', { name: '再挂一个工作区' })), 'api-client'); await page.keyboard.press('Enter'); await quiet(ctx, 'api-client')
+  await press(chip(page, 'api-client')); await sleep(600); await ctx.shot('05-a-menu'); await press(page.getByRole('menuitem', { name: /只当参考/u })); const t = Date.now(); await expect(bar(page)).toContainText('只读', { timeout: 20_000 }); out.ms = Date.now() - t; await sleep(900); out.bar = await barText(page); out.rows = (await shown(page)).rows; out.marks = (await marks(page)).slice(-2); await ctx.shot('05-b-readonly')
+  const was = read('api-client/src/coupon.js'); await say(ctx, '把 api-client 的 src/coupon.js 里那行注释改写得更清楚些，直接改。'); await over(ctx, 6); out.same = read('api-client/src/coupon.js') === was; out.talk = (await talk(page)).slice(-900); out.bar2 = await barText(page); await ctx.shot('05-d-refused')
+  await page.keyboard.press('Meta+n'); await sleep(4000); out.fresh = await barText(page); await ctx.shot('06-a-new-three'); ctx.state.idle = Date.now(); await press(page.getByText('优惠券上线了，减 10 元').first()); await sleep(1500); return out }

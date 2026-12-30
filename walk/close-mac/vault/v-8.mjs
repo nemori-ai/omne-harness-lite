@@ -1,0 +1,11 @@
+// vault 没画：卸掉落回普通目录，再装回来不重启
+import { fresh, flat, rowOf, words, shown, side } from './v.mjs'
+const assets = async ({ page, sleep }) => { await page.getByText('资产', { exact: true }).first().click(); await sleep(2000); await page.getByRole('tab', { name: '插件', exact: true }).click(); await sleep(1200) }
+export default async ctx => { const { page, expect, sleep } = ctx; const out = {}; await page.evaluate("globalThis.stillHere = 'yes'")
+  await fresh(ctx, 'shop'); await ctx.press(rowOf(page, 'docs').getByRole('button', { name: 'Obsidian 库', exact: true })); await expect(words(page)).toBeVisible({ timeout: 30_000 }); await sleep(1000)
+  const session = page.locator('nav,aside').getByRole('button', { name: /^新会话/u }).first(), back = async () => { await page.goBack().catch(() => {}); await sleep(2000) }
+  await assets(ctx); if (await page.locator('main').getByRole('heading', { name: 'obsidian-vault' }).count() === 0) await ctx.press(page.locator('main').getByRole('button', { name: /^obsidian-vault/u })); await sleep(1500); await ctx.shot('v8-a-page')
+  const more = page.locator('main').getByRole('button', { name: /更多|⋯/u }).first(); await ctx.press(more); await sleep(500); await ctx.press(page.getByRole('menuitem', { name: /移除/u })); await sleep(1500); await ctx.shot('v8-b-ask'); out.ask = await flat(page.getByRole('dialog').first()).catch(() => 'no dialog'); await ctx.press(page.getByRole('button', { name: '移除整份', exact: true })); await sleep(3000); await ctx.shot('v8-c-gone')
+  await back(); if (await side(page).count() === 0) await page.getByText('新会话', { exact: true }).first().click(); await sleep(2500); await ctx.shot('v8-d-plain'); out.plain = (await flat(side(page))).slice(0, 500)
+  await assets(ctx); await ctx.press(page.locator('main').getByRole('button', { name: /^装上「.*(Obsidian|知识库|obsidian)/u })); await sleep(5000); await ctx.shot('v8-e-again'); out.list = (await flat(page.locator('main'))).slice(100, 500)
+  await back(); if (await side(page).count() === 0) await page.getByText('新会话', { exact: true }).first().click(); await sleep(3000); await ctx.shot('v8-f-back'); out.back = (await flat(side(page))).slice(0, 400); out.stillHere = await page.evaluate('globalThis.stillHere'); return out }
