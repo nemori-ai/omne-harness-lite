@@ -1,14 +1,18 @@
 // Research as a person has it, on a fresh deployment with the real model and the real web: a session of the agent
 // deep-research in the desktop app, told before the first words that the page costs more; the report opened, then a
 // question about the report. With L_PAGE=off the person turns the page off for that session first.
-// usage: OPENROUTER_API_KEY=… [L_PAGE=off] [L_MODEL=<model>] L_TREE=<tree> xvfb-run -a node research.mjs <run dir>
+// With JINA_API_KEY the person has set up the search of that engine before.
+// usage: OPENROUTER_API_KEY=… [JINA_API_KEY=…] [L_PAGE=off] [L_MODEL=<model>] L_TREE=<tree> xvfb-run -a node research.mjs <run dir>
+import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, openDesk, signIn } from './desk.mjs'
 import { journey, sleep } from './lib.mjs'
 
 const key = process.env.OPENROUTER_API_KEY ?? ''
+const searchKey = process.env.JINA_API_KEY ?? ''
 delete process.env.OPENROUTER_API_KEY
+delete process.env.JINA_API_KEY
 const QUESTION =
   process.env.L_QUESTION ??
   '家用热泵在中国、日本、德国各发展到哪一步了？我想知道 2020 年以来每年的销量、补贴怎样变、装一台要花多少钱，' +
@@ -16,6 +20,30 @@ const QUESTION =
 const MINUTES = 75
 const WITH_PAGE = process.env.L_PAGE !== 'off'
 const MODEL = process.env.L_MODEL
+
+/** Search as the person sets it up in the settings: the key of the engine, then the engine chosen for Web. */
+function searchSetUp(d) {
+  const kept = spawnSync(
+    process.execPath,
+    [d.cliBin(), 'setting', 'set', 'web-search:Jina', 'apiKey'],
+    { env: d.env(), cwd: d.dir, input: `${searchKey}\n`, encoding: 'utf8' },
+  )
+  const { request } = JSON.parse(kept.stdout.trim())
+  const chosen = d.omne([
+    'setting',
+    'set',
+    'tool:Web',
+    'searchConfiguration',
+    '--value',
+    JSON.stringify({
+      tenant: request.tenant,
+      asset: { category: 'web-search', name: 'Jina' },
+      holding: { providerId: 'official/web-search/Jina', definitionId: 'Jina' },
+      holdingRef: 'harness.preinstalled.web-search.Jina',
+    }),
+  ])
+  return kept.status === 0 && chosen.status === 0
+}
 
 /** Every file under a directory, by its path in it. */
 const filesIn = root =>
@@ -36,6 +64,7 @@ await journey(
       d.step(`${ok ? '成立' : '不成立'}：${name}${detail ? `（${detail}）` : ''}`)
     }
     await d.up({ key })
+    if (searchKey !== '') check('配好了搜索', searchSetUp(d))
     const desk = await openDesk(d)
     const { page } = desk
     try {
