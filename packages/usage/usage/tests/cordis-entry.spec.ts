@@ -10,6 +10,8 @@ import {
 } from '@omne-harness/usage-cordis-contract/cordis'
 import { createUsagePlugin } from '@omne-harness/usage/cordis'
 
+const cordisEntry = await import('@omne-harness/usage/cordis')
+
 const LIMITS = { page: 10, pages: 10, buckets: 48 }
 const tenant = { organization: { text: 'org' }, account: { text: 'acc' } } as never
 const query = (scope: UsageQuery['scope']) => ({
@@ -35,8 +37,8 @@ class FixedScope extends UsageSessionScopeService<unknown> {
 }
 
 describe('the usage entry for Cordis', () => {
-  it('exports the query plugin only', async () => {
-    const cordis = (await import('@omne-harness/usage/cordis')) as Record<string, unknown>
+  it('exports the query plugin only', () => {
+    const cordis = cordisEntry as Record<string, unknown>
     expect(Object.keys(cordis)).toEqual(['createUsagePlugin'])
   })
 

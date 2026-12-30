@@ -11,6 +11,8 @@ import { MediaService } from '@omne-harness/media-cordis-contract/cordis'
 import { sessionBeforeIntakePlugin } from '@omne-harness/session-cordis-contract/cordis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 
+const cordisEntry = await import('@omne-harness/media-adapters/cordis')
+
 const holds: unknown[] = []
 const opens: unknown[] = []
 const puts: unknown[] = []
@@ -42,8 +44,8 @@ const names = (root: Context) =>
   root.sessionBeforeIntake.current('t' as never)?.map(each => each.name) ?? []
 
 describe('the ./cordis entry', () => {
-  it('exports the plugins of the intake adapter, the media source of Model and the converter category', async () => {
-    const cordis = (await import('@omne-harness/media-adapters/cordis')) as Record<string, unknown>
+  it('exports the plugins of the intake adapter, the media source of Model and the converter category', () => {
+    const cordis = cordisEntry as Record<string, unknown>
     expect(Object.keys(cordis).sort()).toEqual([
       'MediaModelSourcePlugin',
       'MediaModelStorePlugin',

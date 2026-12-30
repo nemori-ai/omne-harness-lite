@@ -1,10 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('Cordis 入口给出界面模块的工厂、选项类型、页面的标识与次序，以及放行详情按种类的点', async () => {
-  const cordis = (await import('@omne-harness/human-intervention-ui/cordis')) as Record<
-    string,
-    unknown
-  >
+const cordisEntry = await import('@omne-harness/human-intervention-ui/cordis')
+
+it('Cordis 入口给出界面模块的工厂、选项类型、页面的标识与次序，以及放行详情按种类的点', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
     'PAGE_ID',
     'PAGE_ORDER',

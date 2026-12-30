@@ -6,6 +6,9 @@ import { drbProtocol, type DrbProtocol } from '@omne-harness/drb-protocol'
 import { expect, it } from 'vitest'
 import { TENANT, bodyOf, openOf, world } from './fixtures/world.ts'
 
+const cordisEntry = await import('@omne-harness/drb-access/cordis')
+const rootEntry = await import('@omne-harness/drb-access')
+
 class RecordingRegistry extends AccessRegistryService {
   readonly mounted: AccessContribution<DrbProtocol>[] = []
   mount(contribution: never): void {
@@ -39,10 +42,10 @@ async function mount(present: boolean) {
 
 const call = { principal: {}, messageId: 'm-1', signal: new AbortController().signal } as never
 
-it('the entries give the plugin factory and the contribution factory and nothing else at run time', async () => {
-  const cordis = (await import('@omne-harness/drb-access/cordis')) as Record<string, unknown>
+it('the entries give the plugin factory and the contribution factory and nothing else at run time', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis)).toEqual(['createDrbAccessPlugin'])
-  const root = (await import('@omne-harness/drb-access')) as Record<string, unknown>
+  const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root)).toEqual(['createDrbContribution'])
 })
 

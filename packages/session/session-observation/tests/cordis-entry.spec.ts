@@ -1,10 +1,9 @@
 import { expect, it } from 'vitest'
 
-it('exports the Service, its key and the plugin from ./cordis', async () => {
-  const cordis = (await import('@omne-harness/session-observation/cordis')) as Record<
-    string,
-    unknown
-  >
+const cordisEntry = await import('@omne-harness/session-observation/cordis')
+
+it('exports the Service, its key and the plugin from ./cordis', () => {
+  const cordis = cordisEntry as Record<string, unknown>
   expect(Object.keys(cordis).sort()).toEqual([
     'SessionObservationService',
     'createSessionObservationPlugin',
