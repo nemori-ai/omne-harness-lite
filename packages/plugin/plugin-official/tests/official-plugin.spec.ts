@@ -2,7 +2,6 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type { AssetCategoriesService } from '@omne-harness/assets-cordis-contract/cordis'
 import {
-  OFFICIAL_TOOLS_POINT,
   officialPlugin,
   type OfficialItem,
   type OfficialPluginDefinition,
@@ -218,6 +217,7 @@ describe('a member put through the service of its point', () => {
 describe('what is read before it runs', () => {
   const tool = {
     name: 'Thing',
+    point: 'tool.tools',
     package: '@x/tools',
     export: 'thing',
     capabilities: [],
@@ -228,17 +228,17 @@ describe('what is read before it runs', () => {
   it('refuses to declare a tool it puts none for', async () => {
     const bare = await base({ declares })
     expect(() => officialPlugin(bare)).toThrow(/declares the tool Thing and puts none/u)
-    const near = [made('Thing'), made('Other', { point: OFFICIAL_TOOLS_POINT })]
+    const near = [made('Thing'), made('Other', { point: 'tool.tools' })]
     const other = await base({ declares, members: near })
     expect(() => officialPlugin(other)).toThrow(/declares the tool Thing and puts none/u)
-    const members = [...near, made('Thing', { point: OFFICIAL_TOOLS_POINT })]
+    const members = [...near, made('Thing', { point: 'tool.tools' })]
     expect(officialPlugin(await base({ declares, members })).declares).toBe(declares)
     const without = { package: '@x/thing' }
     expect(officialPlugin(await base({ declares: without })).declares).toBe(without)
   })
 
   it('refuses an interface over a protocol it does not serve', async () => {
-    const ui = { module: '@x/thing-ui', protocol: 'thing/v1' }
+    const ui = { module: '@x/thing-ui', protocol: 'thing/v1', point: 'access.protocols' }
     const bare = await base({ ui })
     expect(() => officialPlugin(bare)).toThrow(/an interface over thing\/v1 and serves none/u)
     const near = [made('thing/v1'), made('other/v1', { point: 'access.protocols' })]

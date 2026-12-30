@@ -106,6 +106,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -309,6 +310,8 @@ const planned = (at: string, local: string) => ({
 })
 
 it('E6b a frame of observe-jobs reads the list again too: a row does not keep a next time that has started', async () => {
+  // The day it is looked at is said here: on the day before, the list would say 明天 for the date.
+  vi.useFakeTimers({ now: Date.parse('2026-11-20T03:00:00Z'), toFake: ['Date'] })
   const fake = createFakeClient<Client>(OPERATIONS)
   const frames = observed(fake)
   const due = planned('2026-11-30T09:00:00Z', '2026-11-30T17:00:00')

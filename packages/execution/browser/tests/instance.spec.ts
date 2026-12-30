@@ -13,6 +13,7 @@ import {
 } from '@omne-harness/browser'
 import {
   createFakeBrowserBackend,
+  FAKE_SILENT_ORIGIN,
   FAKE_SITE_ORIGIN,
   NO_SECRETS,
   NO_TENANT_IDENTITY,
@@ -46,6 +47,27 @@ function world(policy: Partial<BrowserPolicy> = {}, incarnation = 'first', parts
   }
   return { fake, instance, open }
 }
+
+it('says that an address did not open: a new tab then has nothing on it, one with a page keeps that page', async () => {
+  const { instance, open } = world()
+  const destination = { url: `${FAKE_SILENT_ORIGIN}/` }
+  const fresh = await instance.open('a', { tab: null, destination })
+  expect(fresh).toMatchObject({
+    kind: 'done',
+    value: { title: '', outline: [], events: [{ kind: 'not-opened' }] },
+  })
+  const page = await open('a')
+  const { events: _none, ...before } = page
+  expect(await instance.open('a', { tab: page.tab, destination })).toMatchObject({
+    kind: 'done',
+    value: { ...before, events: [{ kind: 'not-opened' }] },
+  })
+  // It is said once, and the tab that has nothing on it can still be sent elsewhere.
+  if (fresh.kind !== 'done') throw new Error('not opened')
+  const url = `${FAKE_SITE_ORIGIN}/form`
+  const later = await instance.open('a', { tab: fresh.value.tab, destination: { url } })
+  expect(later).toMatchObject({ kind: 'done', value: { url, events: [] } })
+})
 
 it('answers notFound for a tab of another scope, and touches nothing on it', async () => {
   const { fake, instance, open } = world()
