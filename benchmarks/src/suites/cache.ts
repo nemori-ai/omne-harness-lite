@@ -9,7 +9,7 @@ import {
   type Suite,
 } from '@omne-harness/perf-harness'
 import { coverageGate } from '../coverage.ts'
-import { clientOf, goalOf, type Client, type UsageRecord } from '../driver/client.ts'
+import { NotDone, clientOf, goalOf, type Client, type UsageRecord } from '../driver/client.ts'
 import { startLab, type Lab, type StepLine } from '../driver/lab.ts'
 import { onePagePdf } from '../driver/media.ts'
 import { noisePng } from '../driver/png.ts'
@@ -2079,6 +2079,9 @@ export function labsOf(scenarios: readonly Scenario[]): readonly LabOf[] {
   return [...labs.values()]
 }
 
+/** Enough for what failed and for what the server said by then. */
+const WHY_KEPT = 10_000
+
 /** A scenario that could not be walked, told as one whose two books do not agree, with why. */
 const unwalked =
   (scenario: Scenario) =>
@@ -2091,7 +2094,7 @@ const unwalked =
           requests: [],
           continues: null,
           events: {},
-          mismatch: `it was not walked: ${String(failure instanceof Error ? failure.message : failure).slice(0, 300)}`,
+          mismatch: `it was not walked: ${String(failure instanceof Error ? failure.message : failure).slice(0, WHY_KEPT)}`,
         },
       ],
       reaches: scenario.reaches,
@@ -2122,7 +2125,7 @@ async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
       ...(held.warmFirstMs === undefined ? {} : { warmFirstMs: held.warmFirstMs }),
     })
     try {
-      const client = clientOf({ root: place.root, directory, server: lab.server })
+      const client = clientOf({ root: place.root, directory, lab })
       for (const scenario of held.scenarios) {
         const at = scenarios.indexOf(scenario)
         const walked = runScenario({
@@ -2136,6 +2139,9 @@ async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
           files: WORKSPACE_FILES,
           accountsMs: ACCOUNTS_MS,
           settleMs: SETTLE_MS,
+        }).catch((failure: unknown) => {
+          if (failure instanceof NotDone) throw failure
+          throw new NotDone(failure instanceof Error ? failure.message : String(failure), lab)
         })
         const settled =
           tier.keepsGoing === true ? await walked.catch(unwalked(scenario)) : await walked

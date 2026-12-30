@@ -74,7 +74,7 @@ async function runNewSession(
   try {
     const directory = join(place.dataDirectory, 'client')
     mkdirSync(directory, { recursive: true })
-    const client = clientOf({ root: place.root, directory, server: lab.server })
+    const client = clientOf({ root: place.root, directory, lab })
     await client.enter()
     const samples: Sample[] = []
     const from = process.hrtime.bigint()

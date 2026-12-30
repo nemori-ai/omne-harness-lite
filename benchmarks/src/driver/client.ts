@@ -1,7 +1,15 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { Lab } from './lab.ts'
 import { ran, until, type Ran } from './process.ts'
+
+/** A command that did not end as it should, with what the server said of it by then: the command alone does not say who was not there. */
+export class NotDone extends Error {
+  constructor(what: string, lab: Pick<Lab, 'told'>) {
+    super(`${what}\nThe server by then: ${lab.told() || 'said of nothing that it went wrong'}`)
+  }
+}
 
 export type Lost = Readonly<{
   declared: number
@@ -178,7 +186,7 @@ export function runEnded(fate: Fate): boolean {
 }
 
 export function clientOf(
-  input: Readonly<{ root: string; directory: string; server: string }>,
+  input: Readonly<{ root: string; directory: string; lab: Pick<Lab, 'server' | 'told'> }>,
 ): Client {
   const bin = join(input.root, 'apps', 'cli', 'dist', 'bin.js')
   const env: NodeJS.ProcessEnv = {
@@ -186,7 +194,7 @@ export function clientOf(
     HOME: input.directory,
     USERPROFILE: input.directory,
     OMNE_HOME: join(input.directory, 'omne'),
-    OMNE_SERVER: input.server,
+    OMNE_SERVER: input.lab.server,
     NO_COLOR: '1',
   }
   const omne: Client['omne'] = (args, credential) =>
@@ -198,8 +206,9 @@ export function clientOf(
   const done = async (args: readonly string[], credential?: string): Promise<Ran> => {
     const result = await omne(args, credential)
     if (result.status !== 0)
-      throw new Error(
+      throw new NotDone(
         `omne ${args[0] ?? ''} ended with ${String(result.status)}: ${result.stderr.trim() || result.stdout.trim().slice(-600)}`,
+        input.lab,
       )
     return result
   }
@@ -235,7 +244,7 @@ export function clientOf(
     const login = JSON.parse(readFileSync(join(home, 'login.json'), 'utf8')) as {
       loginProof?: unknown
     }
-    const answered = await fetch(`${input.server}/api/${path}`, {
+    const answered = await fetch(`${input.lab.server}/api/${path}`, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${String(login.loginProof)}`,
@@ -250,8 +259,9 @@ export function clientOf(
       body?: unknown
     } | null
     if (answered.status !== 200 || read?.outcome !== 'succeeded')
-      throw new Error(
+      throw new NotDone(
         `${path} answered ${String(answered.status)} ${String(read?.outcome ?? 'nothing that reads')}`,
+        input.lab,
       )
     return read.body
   }

@@ -64,7 +64,7 @@ async function runFanOut(
   try {
     const directory = join(place.dataDirectory, 'client')
     mkdirSync(directory, { recursive: true })
-    const client = clientOf({ root: place.root, directory, server: lab.server })
+    const client = clientOf({ root: place.root, directory, lab })
     const session = await client.session()
     const rungs: Rung[] = []
     for (const [index, shape] of shapes.entries()) {
