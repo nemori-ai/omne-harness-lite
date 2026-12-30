@@ -38,7 +38,6 @@ function removeFile(directory: string, name: string): void {
   for (const suffix of ['', '-wal', '-shm']) rmSync(join(directory, name + suffix), { force: true })
 }
 
-/** Drops the vectors of generations whose index is gone. */
 export function dropLeftVectors(directory: string): void {
   if (!existsSync(directory)) return
   for (const name of readdirSync(directory)) {

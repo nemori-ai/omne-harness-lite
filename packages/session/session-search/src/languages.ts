@@ -1,6 +1,6 @@
 import { franc } from 'franc-min'
 
-/** The languages a title is told to be in, by the codes of the guesser. */
+/** By the codes of the guesser, which takes a language that is not here for the nearest one. */
 const LANGUAGES = {
   eng: 'English',
   cmn: 'Chinese',
@@ -35,9 +35,7 @@ export type Language = (typeof LANGUAGES)[Code] | ByScriptAlone
 /** What a language needs to count as one the history is in: a guess goes wrong now and then. */
 export type LanguageLimits = Readonly<{ share: number; sessions: number }>
 
-// A script or a letter that one language of these is written with tells it at once, however short the
-// title. The first that fits: a Japanese title holds Han characters, an Urdu one Persian letters, and
-// any may hold a Latin name. The guesser takes a language it is not given for the nearest it is.
+// The first that fits: a Japanese title holds Han characters, an Urdu one Persian letters, any a Latin name.
 const BY_SCRIPT: readonly (readonly [RegExp, Language])[] = [
   [/[\p{sc=Hiragana}\p{sc=Katakana}]/u, 'Japanese'],
   [/\p{sc=Hangul}/u, 'Korean'],

@@ -274,7 +274,7 @@ describe('beside what finds by meaning', () => {
   it('leaves out what is not in scope', async () => {
     const { w } = await indexed(...messages)
     const { meaning } = answering([S2, '1'])
-    const scope = { kind: 'sessions', sessions: [S1] }
+    const scope = { kind: 'sessions', sessions: [S1] } as const
     const page = await w.page(queryOf({ content: closest('kernel'), scope }), { meaning })
     expect(placed(page)).toEqual([S1])
   })

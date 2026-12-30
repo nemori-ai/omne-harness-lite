@@ -293,8 +293,7 @@ export class HistorySearchStore {
 
 export type HitGroup = Readonly<{ session: string; hits: readonly SearchHit[] }>
 
-/** The hits by the session they are of, in the order the first hit of each came: reading on adds to
- * a group and never moves one. */
+/** By session, in the order the first hit of each came: reading on adds to a group and never moves one. */
 export function groupsOf(hits: readonly SearchHit[]): readonly HitGroup[] {
   return Array.from(
     Map.groupBy(hits, hit => hit.session),

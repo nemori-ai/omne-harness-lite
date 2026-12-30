@@ -126,7 +126,6 @@ export function createMeaningStore({ root, model: from, pieces: limits }: Meanin
 
   return {
     catchUp,
-    /** Drops what is held of a tenant, in memory and on the disk. */
     drop(tenant: string): void {
       close(tenant)
       dropVectors(directoryOf(root, tenant))
