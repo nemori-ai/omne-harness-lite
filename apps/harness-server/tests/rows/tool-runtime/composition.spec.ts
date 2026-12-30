@@ -990,9 +990,9 @@ describe('Tool segment B: the release rows in one process composition', () => {
     },
   )
 
-  it.runIf(process.platform === 'linux')(
+  it(
     'a Shell command whose tool host was dropped without retirement is stopped by its unit, and its call is settled as lost by the tree that holds the state lock',
-    { tags: ['slow'], timeout: 180_000 },
+    { tags: ['slow'], timeout: 180_000, skip: process.platform !== 'linux' },
     async () => {
       const { base, storageRoot } = workspace()
       const { rows } = rowsOf(storageRoot)

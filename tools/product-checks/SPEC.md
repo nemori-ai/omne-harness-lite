@@ -113,6 +113,16 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - 放过：建目录的调用直接是 `realpathSync`、`realpath` 或 `realpathSync.native` 的第一个实参；实参里的 `tmpdir()` 已先取物理路径；基准目录不来自系统临时目录。
 - 不覆盖：`scripts/` 与 `examples/` 下的测试、`.tsx` 与 `.jsx`、跨文件传入的临时目录、重新赋值、`require` 解构时改名。
 
+### 一层选得中自己的用例文件
+
+`tier-keeps-its-file` 登记在 `REPOSITORY_RULES`，守 [test-runner 的规格](../test-runner/SPEC.md#分层与过滤)里静态预解析的一条。
+
+- 扫描全部执行模块里名字是 `*.spec.*` 或 `*.test.*` 的文件，按快慢两层分别看。
+- 报出：一层里至少有一条用例带 `skipIf` 或 `runIf`（写在用例上或它外面的组上），而这一层其余的用例也都是静态跳过。点名文件、层与那条用例的行，并给出改法。没有平台例外：在条件成立的平台上它同样选不中。
+- 放过：条件写进选项 `{ skip: 条件 }`；整份都写成无条件的 `skip` 或 `todo`；有一个组的用例由别处的函数造出，看不到条数。
+- 与 vitest 有一处不同：vitest 把名字以 `test` 开头或 `Test` 结尾的任何调用都当成用例，文件会因此碰巧选中；这里只认带函数体的，所以这样的文件照样报出。
+- 不覆盖：给 `describe.skipIf(…)` 起的别名。vitest 认不出别名，把里面的用例当成照常跑。
+
 ### 资产的入口不写类别名
 
 `asset-category-names` 登记在 `REPOSITORY_RULES`，守资产规格[不变式](../../packages/assets/SPEC.md#不变式)里的 AS-22。
