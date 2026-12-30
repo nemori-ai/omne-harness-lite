@@ -68,6 +68,7 @@ describe(
           )!
           const { id } = await ask<{ id: string }>('file', { path: two })
           await noted('handed', async () => {
+            const from = performance.now()
             const file = { path: two, id }
             const input = { app: app.key, file, batch: 'handed', waitMs: 6_000 }
             const answer = await ask<string | { run: string }>('start', input)
