@@ -73,6 +73,7 @@ it('installs only the pure tarball closure and consumes both ends through dist e
     for (const member of [
       'common/json-text',
       'common/legal-identity',
+      'common/shape',
       'common/utc-instant',
       'access/public-contract',
     ]) {
@@ -251,6 +252,7 @@ it('installs only the pure tarball closure and consumes both ends through dist e
     expect(Object.keys(manifest.dependencies).sort()).toEqual([
       '@omne-harness/json-text',
       '@omne-harness/legal-identity',
+      '@omne-harness/shape',
       '@omne-harness/utc-instant',
     ])
     writeFileSync(

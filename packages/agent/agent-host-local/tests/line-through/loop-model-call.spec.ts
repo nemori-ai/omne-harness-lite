@@ -59,7 +59,7 @@ describe('a main model call the Model does not take', () => {
     }
     await w.createSession('model-unavailable')
     await w.accept('in-1', 'say something')
-    await w.until(() => asked.length >= 4, 15_000)
+    await w.until(() => asked.length >= 4)
     // A dependency wait, not a spin: past the wake the issuing commit itself brings, each ask comes at a later check.
     expect(new Set(at.slice(0, 4)).size).toBeGreaterThanOrEqual(3)
     down = false
@@ -97,9 +97,9 @@ describe('a main model call the Model does not take', () => {
     try {
       await w.createSession('model-not-accepted')
       await w.accept('in-1', 'say something')
-      await w.until(() => w.modelCalls.length === 1, 15_000)
+      await w.until(() => w.modelCalls.length === 1)
       forget = 'next'
-      await w.until(() => w.modelCalls.length === 2, 15_000)
+      await w.until(() => w.modelCalls.length === 2)
       expect(w.modelCalls[1]).not.toBe(w.modelCalls[0])
       await w.until(async () => (await w.lastOutcome()) !== null, 30_000)
       expect(await w.lastOutcome()).toBe('completed')
@@ -132,13 +132,13 @@ describe('a main model call the Model does not take', () => {
     try {
       await w.createSession('model-lost')
       await w.accept('in-1', 'say something')
-      await w.until(() => w.modelCalls.length === 1, 15_000)
+      await w.until(() => w.modelCalls.length === 1)
       lost = 'next'
-      await w.until(() => w.modelCalls.length === 2, 15_000)
+      await w.until(() => w.modelCalls.length === 2)
       const at = landed.findIndex(entry => entry.kind === 'voided')
       expect(landed[at]).toMatchObject({ kind: 'voided', cause: 'lost', again: null })
       expect(landed[at + 1]).toMatchObject({ kind: 'fed', answer: { value: { lost: true } } })
-      await w.until(async () => (await w.logOf(['call.voided'])).length === 1, 15_000)
+      await w.until(async () => (await w.logOf(['call.voided'])).length === 1)
     } finally {
       hold.resolve()
     }

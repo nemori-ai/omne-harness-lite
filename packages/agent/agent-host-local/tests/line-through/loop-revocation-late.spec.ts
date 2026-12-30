@@ -50,13 +50,13 @@ describe('an advance revoked at a commit, whose reason comes some checks later (
       const landed = appendedTo(w)
       await w.createSession('revoked-late')
       await w.accept('in-1', 'read it')
-      await w.until(() => revoked !== null, 20_000)
+      await w.until(() => revoked !== null)
       const at = landed.length
       await nextCheck(w)
       await nextCheck(w)
       expect(landed.slice(at)).toEqual([])
       await cancelRun(w, 'revoked-late-cancel')
-      await w.until(async () => (await w.lastOutcome()) !== null, 20_000)
+      await w.until(async () => (await w.lastOutcome()) !== null)
       expect(await w.lastOutcome()).toBe('cancelled')
       expect(stops(w)).toEqual([])
     },

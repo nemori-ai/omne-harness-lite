@@ -23,10 +23,10 @@ import {
   type ModuleMember,
   type PluginManifest,
 } from '@omne-harness/plugin-protocol'
-import { OFFICIAL_TOOLS_POINT, type OfficialDeclares } from './declares.ts'
+import type { OfficialDeclares } from './declares.ts'
 import { filesIn, packageOf } from './package.ts'
 
-export { OFFICIAL_TOOLS_POINT, OfficialToolsService, officialToolsKey } from './declares.ts'
+export { OfficialToolsService, officialToolsKey } from './declares.ts'
 export type {
   BindOfficialTool,
   OfficialActor,
@@ -74,12 +74,10 @@ export type OfficialPlugin = Readonly<{
   plugin: Plugin.Object
 }>
 
-/** The module the client lists, and the protocol of this plugin it works over. */
-export type OfficialUi = Readonly<{ module: string; protocol: string }>
+/** The module the client lists, the protocol of this plugin it works over, and the point the plugin puts that protocol at. */
+export type OfficialUi = Readonly<{ module: string; protocol: string; point: string }>
 
 type Brought = Readonly<{ member: Member; point: string; held: BroughtDefinition }>
-
-const PROTOCOLS_POINT = 'access.protocols'
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
@@ -107,15 +105,13 @@ function writtenAs(member: OfficialMember): Member {
 
 function manifestOf(definition: OfficialPluginDefinition): PluginManifest {
   const { name, summary, members, declares, ui } = definition
-  const served = (key: string) =>
-    members.some(member => member.point === PROTOCOLS_POINT && member.key === key)
-  if (ui !== undefined && !served(ui.protocol))
+  const puts = (point: string, key: string) =>
+    members.some(member => member.point === point && member.key === key)
+  if (ui !== undefined && !puts(ui.point, ui.protocol))
     throw new Error(
       `the official plugin ${name} has an interface over ${ui.protocol} and serves none`,
     )
-  const bare = declares?.tools?.find(
-    tool => !members.some(({ point, key }) => point === OFFICIAL_TOOLS_POINT && key === tool.name),
-  )
+  const bare = declares?.tools?.find(tool => !puts(tool.point, tool.name))
   if (bare !== undefined)
     throw new Error(`the official plugin ${name} declares the tool ${bare.name} and puts none`)
   const written = {

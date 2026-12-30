@@ -70,10 +70,10 @@ describe('a main model call the Model cannot answer about while the execution ad
     try {
       await w.createSession('model-unanswered')
       await w.accept('in-1', 'say something')
-      await w.until(() => asked.length >= 3, 15_000)
+      await w.until(() => asked.length >= 3)
       expect(new Set(asked).size, 'asked again at later checks').toBeGreaterThanOrEqual(2)
       const before = prepares
-      await w.until(() => asked.length >= 5, 15_000)
+      await w.until(() => asked.length >= 5)
       expect(prepares).toBe(before)
       expect(admitted).toHaveLength(1)
       down = false
@@ -149,12 +149,12 @@ async function lostThenLate(name: string) {
   try {
     await w.createSession(name)
     await w.accept('in-1', 'say something')
-    await w.until(() => w.modelCalls.length === 1, 15_000)
+    await w.until(() => w.modelCalls.length === 1)
     lost = 'next'
-    await w.until(() => w.modelCalls.length === 2, 15_000)
+    await w.until(() => w.modelCalls.length === 2)
     const before = landed.length
     gates[0]?.resolve()
-    await w.until(() => w.replies.length === 1, 15_000)
+    await w.until(() => w.replies.length === 1)
     await new Promise(resolve => setTimeout(resolve, 500))
     expect(landed.slice(before)).toEqual([])
   } finally {
@@ -166,7 +166,7 @@ async function lostThenLate(name: string) {
 describe('a main model call the Model answers lost (Agent SPEC 118–121)', () => {
   it('a result of the lost call that arrives late moves nothing in the record: the next call ends the execution', async () => {
     const { w, landed } = await lostThenLate('model-lost-late')
-    await w.until(() => landed.some(entry => entry.kind === 'finished'), 20_000)
+    await w.until(() => landed.some(entry => entry.kind === 'finished'))
     expect(landed.filter(entry => entry.kind === 'finished')).toEqual([
       { kind: 'finished', outcome: { kind: 'complete' }, standing: expect.any(Object) },
     ])
@@ -207,9 +207,9 @@ describe('a main model call the Model answers lost (Agent SPEC 118–121)', () =
     try {
       await w.createSession('model-lost-again')
       await w.accept('in-1', 'say something')
-      await w.until(() => w.modelCalls.length === 1, 15_000)
+      await w.until(() => w.modelCalls.length === 1)
       lost = 'next'
-      await w.until(() => w.modelCalls.length === 2, 15_000)
+      await w.until(() => w.modelCalls.length === 2)
       expect(closes).toBe(2)
       expect(asks).toBeGreaterThanOrEqual(3)
       // The lost call's result stays out of this case: only the next call's reply comes.
@@ -236,8 +236,8 @@ describe('a main model call this process sent (Agent SPEC 111, 113)', () => {
     try {
       await w.createSession('model-just-sent')
       await w.accept('in-1', 'say something')
-      await w.until(() => w.modelCalls.length === 1, 15_000)
-      await w.until(async () => (await w.modelReferences()).length === 1, 15_000)
+      await w.until(() => w.modelCalls.length === 1)
+      await w.until(async () => (await w.modelReferences()).length === 1)
       await new Promise(resolve => setTimeout(resolve, 1_000))
       expect(asks).toBe(0)
     } finally {
@@ -263,7 +263,7 @@ describe('a main model call this process sent (Agent SPEC 111, 113)', () => {
     try {
       await w.createSession('model-settled')
       await w.accept('in-1', 'say something')
-      await w.until(() => asks >= 3, 15_000)
+      await w.until(() => asks >= 3)
       expect(voided(landed)).toEqual([])
       expect(admitted).toHaveLength(1)
     } finally {

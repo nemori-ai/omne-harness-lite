@@ -55,6 +55,7 @@ import {
   type HistoryEntry,
   type ProtocolClients,
 } from './protocol-clients.ts'
+import { READINESS_TIMEOUT_MS } from './readiness.ts'
 
 export function releaseDistribution(modes: ReleaseModes = {}): unknown {
   const distribution = JSON.parse(
@@ -1070,9 +1071,6 @@ export async function onReleaseTreeRuns(
   return exitCodes
 }
 
-// An idle machine starts the release tree in four to five seconds. The limit stays far above that, so a
-// busy machine does not turn a slow start into a failed one; the test's own timeout is the bound.
-const READINESS_TIMEOUT_MS = 100_000
 const STDERR_TAIL_LINES = 20
 
 const stderrTail = (lines: readonly string[]) =>

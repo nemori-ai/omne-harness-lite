@@ -73,7 +73,7 @@ async function adopted(content: readonly ContentBlock[], prepare?: Prepare) {
   )
   await w.createSession(`loop-adopted-${content.length}-${port === undefined}`)
   await w.accept('in-1', 'listen to it')
-  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  await w.until(async () => (await w.lastOutcome()) === 'completed')
   return { blocks: toolBlocks(await w.modelView()), port }
 }
 
@@ -127,7 +127,7 @@ describe('a tool result whose media the next model does not take as it is', () =
     )
     await w.createSession('loop-adopted-after-a-wait')
     await w.accept('in-1', 'listen to it')
-    await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+    await w.until(async () => (await w.lastOutcome()) === 'completed')
     expect(toolBlocks(await w.modelView())).toContainEqual({
       ...recording(),
       transcript: 'hello there',

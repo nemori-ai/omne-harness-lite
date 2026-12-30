@@ -77,10 +77,10 @@ describe('a node that does not wait for its call (C209, AG-60)', () => {
       () => ({ content: [replyText('built', 'built')], hold: done.promise }),
       'outcome',
     )
-    await w.until(() => fedInline(landed, 2).length === 1, 20_000)
+    await w.until(() => fedInline(landed, 2).length === 1)
     done.resolve()
     await ended(w)
-    await w.until(() => fedInline(landed, 3).length === 1, 20_000)
+    await w.until(() => fedInline(landed, 3).length === 1)
 
     expect(w.toolRequests.map(request => request.mode)).toEqual(['background'])
     expect(askedOf(landed, 2)).toMatchObject({ target: { kind: 'tool', action: 'loop-detach-2' } })
@@ -111,7 +111,7 @@ describe('a node that does not wait for its call (C209, AG-60)', () => {
       'destination',
       destinations,
     )
-    await w.until(() => asked.length >= 1, 20_000)
+    await w.until(() => asked.length >= 1)
     done.resolve()
     await ended(w)
 
@@ -151,11 +151,11 @@ describe('a take that waits for named sources (AG-61, AG-62, SE-46)', () => {
       () => ({ content: [replyText('built', 'built')], hold: done.promise }),
       'head',
     )
-    await w.until(() => fedInline(landed, 2).length === 1, 20_000)
+    await w.until(() => fedInline(landed, 2).length === 1)
     await w.accept('in-2', 'and this')
     done.resolve()
     await ended(w)
-    await w.until(() => fedInline(landed, 3).length === 1, 20_000)
+    await w.until(() => fedInline(landed, 3).length === 1)
 
     expect(fedInline(landed, 3)).toMatchObject([{ inputs: [{ text: 'and this' }] }])
     const [taken] = fedInline(landed, 3) as [{ inputs: readonly { source: string }[] }]
@@ -179,7 +179,7 @@ describe('a take that waits for named sources (AG-61, AG-62, SE-46)', () => {
     } as LoopData
     const { w, landed } = await ran(waiting, () => ({ content: [] }), 'unreachable')
     await ended(w)
-    await w.until(() => fedInline(landed, 2).length === 1, 20_000)
+    await w.until(() => fedInline(landed, 2).length === 1)
 
     expect(fedInline(landed, 2)).toEqual([{ unreachable: true }])
     expect(await reply(w)).toContain('unreachable')

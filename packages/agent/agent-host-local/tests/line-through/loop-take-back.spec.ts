@@ -44,7 +44,7 @@ async function reading(name: string) {
   const landed = appendedTo(w)
   await w.createSession(name)
   await w.accept('in-1', 'read it')
-  await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+  await w.until(() => w.tools.invoke.calls.length === 1)
   return { w, landed, finishReading: () => held.resolve() }
 }
 
@@ -72,7 +72,7 @@ describe('words taken back while an execution holds them', () => {
       ['in-4', 'third thought'],
     ] as const) {
       await w.accept(name, text)
-      await w.until(handedIn(w, name), 15_000)
+      await w.until(handedIn(w, name))
     }
     ok(await takeBack(w, 'in-3'))
     finishReading()
@@ -86,7 +86,7 @@ describe('words taken back while an execution holds them', () => {
   it('leave the Run as if they were never said, when nothing else waits', async () => {
     const { w, landed, finishReading } = await reading('take-back-only')
     await w.accept('in-2', 'never mind')
-    await w.until(handedIn(w, 'in-2'), 15_000)
+    await w.until(handedIn(w, 'in-2'))
     ok(await takeBack(w, 'in-2'))
     finishReading()
     await ended(w)
@@ -112,9 +112,9 @@ describe('words taken back while an execution holds them', () => {
     rightAfter(w, putOff, async () => void answers.push(await takeBack(w, 'in-2')))
     await w.createSession('take-back-at-end')
     await w.accept('in-1', 'say something')
-    await w.until(() => w.modelCalls.length === 1, 15_000)
+    await w.until(() => w.modelCalls.length === 1)
     await w.accept('in-2', 'and more')
-    await w.until(handedIn(w, 'in-2'), 15_000)
+    await w.until(handedIn(w, 'in-2'))
     held.resolve()
     await ended(w)
     expect(answers).toMatchObject([{ ok: { recovered: false } }])
@@ -137,9 +137,9 @@ describe('words taken back while an execution holds them', () => {
     rightAfter(w, spared, async () => void answers.push(await takeBack(w, 'in-2')))
     await w.createSession('take-back-after-failure')
     await w.accept('in-1', 'say something')
-    await w.until(() => w.modelCalls.length === 1, 15_000)
+    await w.until(() => w.modelCalls.length === 1)
     await w.accept('in-2', 'and more')
-    await w.until(handedIn(w, 'in-2'), 15_000)
+    await w.until(handedIn(w, 'in-2'))
     held.resolve()
     await ended(w)
     expect(answers).toMatchObject([{ ok: { recovered: false } }])
@@ -151,7 +151,7 @@ describe('words taken back while an execution holds them', () => {
   it('are out of reach from the commit that took them, also while Session still lists them as waiting', async () => {
     const { w, landed, finishReading } = await reading('take-back-just-read')
     await w.accept('in-2', 'just read')
-    await w.until(handedIn(w, 'in-2'), 15_000)
+    await w.until(handedIn(w, 'in-2'))
     const answers: unknown[] = []
     const waited: boolean[] = []
     rightAfter(
@@ -173,7 +173,7 @@ describe('words taken back while an execution holds them', () => {
     const { w, landed, finishReading } = await reading('take-back-in-the-middle')
     await w.accept('in-2', 'too late?')
     await w.accept('in-3', 'keep this')
-    await w.until(handedIn(w, 'in-3'), 15_000)
+    await w.until(handedIn(w, 'in-3'))
     const journal = loopJournal(w) as { appendLoop: AgentLoopJournal<unknown>['appendLoop'] }
     const append = journal.appendLoop.bind(journal)
     const answers: unknown[] = []

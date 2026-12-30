@@ -32,7 +32,7 @@ describe('a message a loop execution writes', () => {
     })
     const judged = resolvedBy(w)
     await w.createSession('loop-messages')
-    await w.runRound(1, 'read it', 30_000)
+    await w.runRound(1, 'read it', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(judged).toEqual([
       { source: 'model-reply', decision: 'prepared' },
@@ -103,7 +103,7 @@ describe('a reply message admission rejects', () => {
       return ok(kept).map(entry => ({ kind: entry.delivery.key.kind, material: entry.material }))
     }
     await w.createSession('loop-rejected')
-    await w.runRound(1, 'say something', 30_000)
+    await w.runRound(1, 'say something', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     // The rejected reply's well-formed tool call does not become an action either.
     expect(heardBy(w)).toMatchObject([

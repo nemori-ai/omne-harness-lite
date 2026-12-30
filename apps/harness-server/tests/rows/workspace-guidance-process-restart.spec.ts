@@ -1,6 +1,5 @@
 // @module-tag slow
 // Starts production server and CLI processes over persistent SQLite and a local TLS model endpoint.
-import { DEFAULT_READINESS_TIMEOUT_MS } from '../../src/local/operator-defaults.ts'
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -27,6 +26,7 @@ import {
   writeOperator,
   type ServerHandle,
 } from '../r9/support.ts'
+import { READINESS_TIMEOUT_MS } from '../support/readiness.ts'
 
 function evidence(name: string, value: unknown) {
   const directory = process.env['OMNE_GUIDANCE_OS_EVIDENCE']
@@ -220,8 +220,6 @@ async function processRestart(guidance: boolean, compacted = false) {
       operatorPath,
       port,
       extraCaPath: gateway.certPath,
-      startupTimeoutMs: 45000,
-      ...(compacted ? { readinessTimeoutMs: DEFAULT_READINESS_TIMEOUT_MS } : {}),
     })
     server = handle
     if (compacted)
@@ -366,7 +364,7 @@ async function processRestart(guidance: boolean, compacted = false) {
       {
         session,
         compacted,
-        readinessTimeoutMs: compacted ? DEFAULT_READINESS_TIMEOUT_MS : 15000,
+        readinessTimeoutMs: READINESS_TIMEOUT_MS,
         fillerReplies,
         requests,
         cliRecords,

@@ -71,6 +71,7 @@ it('每个点由一个宿主声明，点的名字以宿主开头', async () => {
     'assets.category-page',
     'assets.control',
     'assets.create-form',
+    'assets.general-values',
     'assets.governance',
     'assets.holding',
     'assets.personal-settings',

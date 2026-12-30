@@ -26,7 +26,7 @@ describe('the meta skill and a Skill an agent writes, in one coding session on t
       await inWorkspace(
         async (ask, tree) => {
           const guide = await ask(
-            [skills('search', { query: '' })],
+            [skills('search', { query: 'skill-authoring' })],
             [skills('read', { skill: 'skill-authoring' })],
           )
           expect(guide).toMatch(/^\d+\. skill-authoring - Write, try and publish a Skill/mu)

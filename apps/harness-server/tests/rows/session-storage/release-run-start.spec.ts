@@ -27,6 +27,7 @@ import {
 import { startModelGateway } from '../../fixtures/model-gateway.ts'
 import { readHistoryPage, savedClients } from '../../support/protocol-clients.ts'
 import { connectable, until } from '../../support/listening.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 const CREDENTIAL = 'carol-pw-RUNSTART-7c41'
 const INPUT_TEXT = 'run start check MARKER-run-start'
@@ -121,7 +122,7 @@ describe('the release tree with the release session ownership read', () => {
         ),
         stateRoot: dir.stateRoot,
         stop: controller.signal,
-        readinessTimeoutMs: 15_000,
+        readinessTimeoutMs: READINESS_TIMEOUT_MS,
         shutdownDeadlineMs: 5000,
         write: record => records.push(record),
         stderr: line => stderr.push(line),

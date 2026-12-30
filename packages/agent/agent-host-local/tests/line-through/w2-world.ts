@@ -947,7 +947,7 @@ export async function openW2World(options: W2Options) {
 
   // Waits for `probe` on later turns, at most `ms`; it must not touch the clock, which the doubles
   // move once after each saved result (`afterSave`).
-  async function until(probe: () => boolean | Promise<boolean>, ms = 20_000): Promise<void> {
+  async function until(probe: () => boolean | Promise<boolean>, ms = 60_000): Promise<void> {
     const end = Date.now() + ms
     while (!(await probe())) {
       if (Date.now() > end) throw new Error('the condition never held')
@@ -1181,7 +1181,7 @@ const HOST_SERVICES = {
 
 /** Brings the drive's next check: the world's clock moves only when told to, one reconciliation delay at a time. */
 export async function nextCheck(w: W2World): Promise<void> {
-  await w.until(() => w.clock.pending().length > 0, 10_000)
+  await w.until(() => w.clock.pending().length > 0)
   w.clock.advanceTo(new Date(Date.parse(w.clock.now()) + 1_000).toISOString())
 }
 

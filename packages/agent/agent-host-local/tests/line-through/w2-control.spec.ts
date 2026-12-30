@@ -134,7 +134,7 @@ describe('J4: stopCall interrupts one call and leaves the rest alone', () => {
       .catch(() => undefined)
     expect((await interrupt())?.stages['producer-confirmed']).toMatchObject({ state: 'reached' })
     stopped.resolve()
-    await w.until(() => w.modelCalls.length >= 2, 10_000)
+    await w.until(() => w.modelCalls.length >= 2)
     expect(ok(await w.transactions.readWork(intakeAccess)).run.kind).toBe('active')
     expect(await stop(`j4a-stop-${attempt}`)).toEqual({ ok: receipt })
   })

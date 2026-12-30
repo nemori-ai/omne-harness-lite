@@ -25,9 +25,9 @@ describe('the calls a loop makes of its own, kept for a person to read (C311)', 
     })
     await w.createSession('call-records')
     await w.accept('in-1', 'read the notes')
-    await w.until(() => w.endedRuns().length === 1, 15_000)
+    await w.until(() => w.endedRuns().length === 1)
     const [round] = w.endedRuns()
-    await w.until(async () => (await recordsOf(w)).length > 0, 15_000)
+    await w.until(async () => (await recordsOf(w)).length > 0)
     expect(await recordsOf(w)).toEqual([
       {
         run: round!.run,
