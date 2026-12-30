@@ -88,20 +88,24 @@ describe.each([['with the base64 of the platform'], ['without it']])('the bytes 
     expect(part.write({ bytes: value as never }, limits).ok).toBe(false)
   })
 
-  it('carries a megabyte there and back fast enough to carry files (the middle of five runs)', () => {
+  it('carries eight times the bytes there and back in about eight times the time, so it can carry files', () => {
     off()
     const big = { ...limits, maxBytes: 4_000_000, maxStringLength: 2_000_000 }
-    const value = Uint8Array.from({ length: 1_000_000 }, (_, index) => index % 251)
-    const runs = Array.from({ length: 5 }, () => {
+    const timeOf = (length: number) => {
+      const value = Uint8Array.from({ length }, (_, index) => index % 251)
       const started = performance.now()
       const written = part.write({ bytes: value }, big)
       if (!written.ok) throw new Error('write')
       const read = part.read(written.value, big)
       const took = performance.now() - started
       if (!read.ok) throw new Error('read')
-      expect((read.value as { bytes: Uint8Array }).bytes.byteLength).toBe(1_000_000)
+      expect((read.value as { bytes: Uint8Array }).bytes.byteLength).toBe(length)
       return took
-    }).sort((left, right) => left - right)
-    expect(runs[2]).toBeLessThan(mode === 'without it' ? 40 : 15)
+    }
+    // Both sizes in turn on this machine as it is now, the fastest of each: work that grows with the square of the
+    // size takes sixty-four times as long.
+    const rounds = Array.from({ length: 9 }, () => [timeOf(125_000), timeOf(1_000_000)] as const)
+    const fastest = (size: 0 | 1) => Math.min(...rounds.map(round => round[size]))
+    expect(fastest(1) / fastest(0)).toBeLessThan(16)
   })
 })
