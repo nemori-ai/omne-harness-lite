@@ -244,12 +244,12 @@ const unnamedCopy = (request: Readonly<Record<string, LoopField>>): boolean => {
   return isolated?.form === 'literal' && isolated.value === true && name === undefined
 }
 
-function collidingCheck(request: Readonly<Record<string, LoopField>>): string | null {
-  const checks = request['checks']
-  if (checks?.form !== 'literal') return null
+function collidingQuestion(request: Readonly<Record<string, LoopField>>): string | null {
+  const questions = request['questions']
+  if (questions?.form !== 'literal') return null
   const name = request['name']
   const question = name?.form === 'literal' ? String(name.value) : 'choice'
-  return Object.hasOwn(Object(checks.value), question) ? question : null
+  return Object.hasOwn(Object(questions.value), question) ? question : null
 }
 
 function checkCallRequest(
@@ -266,9 +266,13 @@ function checkCallRequest(
     refuse(at, 'missing-field', `${kind}: name is required with isolated: true`)
     return false
   }
-  const colliding = collidingCheck(request)
+  const colliding = collidingQuestion(request)
   if (colliding !== null) {
-    refuse(at, 'invalid-field', `${kind}: checks cannot also use the question name "${colliding}"`)
+    refuse(
+      at,
+      'invalid-field',
+      `${kind}: questions cannot also use the question name "${colliding}"`,
+    )
     return false
   }
   const both = (entry.exclusive ?? []).filter(name => request[name] !== undefined)

@@ -324,7 +324,7 @@ describe('the official live loop: the person says goodbye (C503)', () => {
       kind: 'decide',
       name: 'exchange',
       options: EXCHANGE_OPTIONS,
-      checks: { hang_now: HANG_NOW_INSTRUCTIONS },
+      questions: { hang_now: { type: 'noul', instructions: HANG_NOW_INSTRUCTIONS } },
     })
     expect(NODES['judge_exchange']?.['model']).toBeUndefined()
     expect(EXCHANGE_INSTRUCTIONS).toContain('Judge whether the entire phone call')
@@ -460,7 +460,7 @@ function walkEngine(
             ok: true,
             choice: judged.choice,
             probabilities: judged.probabilities,
-            checks: { hang_now: judged.hangNow },
+            answers: { hang_now: { type: 'noul', noul: judged.hangNow } },
           },
         ]
         if (during.length > 0) {
