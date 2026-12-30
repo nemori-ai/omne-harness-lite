@@ -1,6 +1,7 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
 import type { CommitRequestV2 } from '@omne-harness/sql-contract'
+import { refusedCommit, type SqlStorageFault } from '@omne-harness/sql-contract/testing'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { BUSY, busyStorage, LOST_COMMITS } from '../../support/busy-storage.ts'
 import {
@@ -85,6 +86,14 @@ const ASK = JSON.stringify({
   },
 })
 
+type Card = Awaited<ReturnType<ReleaseTree['cards']>>[number]
+const answered = (world: ReleaseTree, { card }: Card, replyId: string) =>
+  world.cli(
+    `submit-reply --request ${card.ref.request.requestId} --card ${card.ref.cardId} --revision ${card.revision} --text ok --reply-id ${replyId}`.split(
+      ' ',
+    ),
+  )
+
 const asksOnce = toolCallsThenText(() => [{ id: 'call_a', tool: 'Ask', arguments: ASK }])
 
 describe('the release while its storage is busy for a while, and after it without a restart', () => {
@@ -159,12 +168,7 @@ describe('the release while its storage is busy for a while, and after it withou
 
         const [first] = await world.cards({ sessionRef: sessions[0]! })
         if (first === undefined) throw new Error('the session has no card')
-        const { ref, revision } = first.card
-        const reply = () =>
-          world.cli([
-            ...['submit-reply', '--request', ref.request.requestId, '--card', ref.cardId],
-            ...['--revision', revision, '--text', 'Use 8081', '--reply-id', 'reply-busy'],
-          ])
+        const reply = () => answered(world, first, 'reply-busy')
         storage.starts(fault)
         const busy = await reply()
         expect(busy.status).not.toBe(0)
@@ -184,6 +188,49 @@ describe('the release while its storage is busy for a while, and after it withou
         for (const session of sessions)
           expect(outcomes(await ended(world, session))).toEqual(['completed'])
         await settled(world, sessions)
+      })
+    },
+  )
+
+  it(
+    'a registration and an answer that alone find the storage full are not closed for good: the same ones go through',
+    { timeout: 300_000 },
+    async () => {
+      const storage = busyStorage()
+      const cardsAreFull: SqlStorageFault = {
+        commit: (request, next) =>
+          request.commands.some(command => command.participant === 'hitl.requests')
+            ? refusedCommit(request, 'queue_full')
+            : next(),
+      }
+      const options = { script: asksOnce, permission: PERMISSION, plugins: storage.plugins }
+      await onReleaseTree(options, async world => {
+        storage.starts(cardsAreFull)
+        const session = await world.startSession('start: ask')
+        await pollUntil(
+          'the registration to be asked for again and again',
+          () => storage.asked.get('hitl.command') ?? 0,
+          count => count >= 5,
+        )
+        expect(outcomes(await historyOf(world, session))).toEqual([])
+        storage.ends()
+        const [item] = await pollUntil(
+          'the card',
+          () => world.cards({ sessionRef: session }),
+          cards => cards.length === 1,
+        )
+        if (item === undefined) throw new Error('the session has no card')
+        storage.starts(cardsAreFull)
+        expect(JSON.parse((await answered(world, item, 'reply-full')).stdout)).toMatchObject({
+          outcome: 'basis-unavailable',
+        })
+        storage.ends()
+        expect(JSON.parse((await answered(world, item, 'reply-full')).stdout)).toMatchObject({
+          outcome: 'succeeded',
+          body: { kind: 'decided' },
+        })
+        expect(outcomes(await ended(world, session))).toEqual(['completed'])
+        await settled(world, [session])
       })
     },
   )

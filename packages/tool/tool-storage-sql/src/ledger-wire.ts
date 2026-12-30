@@ -19,7 +19,6 @@ import { decodeToolRevision } from '@omne-harness/tool-contract/provider'
 import { toJson, type NotJsonError } from './json.ts'
 import { argumentsRefOf, refOf, type ArgumentsRef, type ArgumentsText } from './kept-text.ts'
 import { takeProgramData } from './program-data.ts'
-import type { SqlToolStorageOptions } from './options.ts'
 import type {
   DomainAddress,
   LedgerAssertionFact,
