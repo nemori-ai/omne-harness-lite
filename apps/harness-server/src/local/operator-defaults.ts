@@ -15,6 +15,7 @@ import {
 import { DEFAULT_COMPACTION_BINDING } from '../assembly/compaction-provider.ts'
 import { HANDOFF, MAX_LOOP_CALLS } from '../assembly/run-length.ts'
 import { SEARCH_RANKING } from '../entry/search-ranking.ts'
+import { longestPageTurnMs } from '../model/page-turn.ts'
 import { mediaConfig, publishMaxBytesOf } from '../rows/media/config.ts'
 
 export const DEFAULT_READINESS_TIMEOUT_MS = 60_000
@@ -241,6 +242,7 @@ export const LOCAL_CONCURRENT_MODEL_CALLS = 20
 export const LIVE_OPEN_MS = 15_000
 
 const STORAGE_LOCK_WAIT_MS = 5000
+const STORAGE_READ_RUN_MS = 2000
 export const STORAGE_WRITER_MIN_STAY_MS = 60_000
 const STORAGE_WORKERS = 32
 const OWNER_WRITER_THREADS = 8
@@ -270,7 +272,11 @@ const MODEL_HOST = {
     outputBatchDelayMs: 100,
     observerBufferBytes: 65_536,
     observerCheckIntervalMs: 25,
-    readIdleMs: 1000,
+    readIdleMs: longestPageTurnMs({
+      lockWaitMs: STORAGE_LOCK_WAIT_MS,
+      readQueueTimeoutMs: LOCAL_READ_WAIT_MS,
+      readObservationMs: STORAGE_READ_RUN_MS,
+    }),
     resultPageTargetBytes: 4096,
     keepAlive: { marginMs: 120_000, spareMs: 15_000, most: 19 },
   },
@@ -418,7 +424,7 @@ function storage(storageRoot: string, shutdownDeadlineMs: number, limits: Storag
     maxReadInputBytes: 262_144,
     maxReadResultBytes: 20_971_520,
     globalReadResultBytes: 268_435_456,
-    readObservationMs: 2000,
+    readObservationMs: STORAGE_READ_RUN_MS,
     readerIdleMs: 30_000,
     writerIdleMs: THREAD_IDLE_MS,
     writerMinStayMs: STORAGE_WRITER_MIN_STAY_MS,

@@ -1511,11 +1511,14 @@ it(
           enabled: true,
         })
         expect(on).toMatchObject({ outcome: 'succeeded' })
-        const ended = await read('incident.created')
-        expect(ended).toMatchObject({
-          outcome: 'succeeded',
-          body: { subscription: { state: 'terminated', reason: 'unavailable' } },
-        })
+        const ended = await settled(
+          tree,
+          'the subscription to be ended',
+          () => read('incident.created'),
+          answer =>
+            answer.outcome === 'succeeded' && answer.body.subscription.state === 'terminated',
+        )
+        expect(ended).toMatchObject({ body: { subscription: { reason: 'unavailable' } } })
         expect(ended.outcome === 'succeeded' && ended.body.items.map(item => item.kind)).toEqual([
           'event',
           'ended',

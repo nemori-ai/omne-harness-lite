@@ -53,6 +53,8 @@ type Relay = Readonly<{
   ownerGone?: true
   pause?: UnitPause
   stop: (status: number) => void
+  /** What to undo when the client leaves: the step the request is at says it, in place of the step before. */
+  onGone: (undo: () => void) => void
 }>
 
 function routeOf(entry: unknown): RouteDeclaration | undefined {
@@ -234,7 +236,10 @@ export class Front {
     const tenant = tenantCallOf(route, incoming.headers, body)
     const commits = this.#declarationOf(incoming)?.commits === true
     const call = unit === undefined ? undefined : { unit, commits }
-    this.#forward({ incoming, outgoing, body, call, tenant, stop }, 0)
+    let gone = (): void => undefined
+    outgoing.once('close', () => gone())
+    const onGone = (undo: () => void): void => void (gone = undo)
+    this.#forward({ incoming, outgoing, body, call, tenant, stop, onGone }, 0)
   }
 
   /** Forwards once; a worker that says the unit is another worker's costs one more try, a unit whose worker is gone waits for it. */
@@ -288,12 +293,8 @@ export class Front {
   }
 
   #awaitStart(relay: Relay, waited: Waited, tries: number, already: number): void {
-    let gone = false
-    relay.outgoing.once('close', () => {
-      gone = true
-    })
     void waited.until.then(up => {
-      if (gone) return
+      if (relay.outgoing.destroyed) return
       if (up) return this.#forward(relay, tries, already)
       if (waited.elseStays !== true || relay.call === undefined) return relay.stop(503)
       this.#forward({ ...relay, call: { ...relay.call, stays: true } }, tries, already)
@@ -323,7 +324,7 @@ export class Front {
     const { everyMs, withinMs } = this.#options.returning ?? UNIT_RETURN
     if (waited >= withinMs) return relay.stop(503)
     const again = setTimeout(() => this.#forward(relay, tries, waited + everyMs), everyMs)
-    relay.outgoing.once('close', () => clearTimeout(again))
+    relay.onGone(() => clearTimeout(again))
   }
 
   #unstarted(slot: number): boolean {
@@ -407,7 +408,7 @@ export class Front {
       },
       answer => this.#answered(relay, slot, at, answer),
     )
-    outgoing.once('close', () => {
+    relay.onGone(() => {
       if (!outgoing.writableFinished) forwarded.destroy()
     })
     forwarded.once('error', () => {

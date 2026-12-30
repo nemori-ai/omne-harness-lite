@@ -107,7 +107,7 @@ export function createStatus<P, S>(deps: StatusDependencies<P, S>): EndpointStat
     ref: EndpointRef,
   ): Promise<Outcome<EndpointStatusView, InspectRefusal>> {
     const decision = await admit(ports, access, ref)
-    if (withdraws(decision)) await table.close(access.tenant, ref.holding)
+    if (withdraws(decision)) await table.withdraw(access.tenant, ref.holding)
     const use = useOf(decision)
     if ('failure' in use)
       return fail(use.failure === 'not-eligible' ? { kind: 'not-available-to-you' } : use.failure)

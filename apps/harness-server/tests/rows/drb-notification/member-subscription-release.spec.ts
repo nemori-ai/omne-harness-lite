@@ -29,7 +29,12 @@ const readOnlyKind: ResourceKind = {
 const PERSON = { kind: 'person' } as const
 const agent = (session: string): RecipientRef => ({ kind: 'agent', ref: session })
 const CODER = { kind: 'subject', equals: 'coding' } as const
-const reports = ['delivered', 'failed'].map(type => ['dispatch.reports', type, CODER, 'weak'])
+const reports = ['delivered', 'failed', 'step-delivered', 'step-failed'].map(type => [
+  'dispatch.reports',
+  type,
+  CODER,
+  'weak',
+])
 const itself = (id: DrbId) =>
   ['drb.operation', 'drb.member', 'drb.note', 'drb.woke'].map(type => [
     'drb.drbs',
@@ -55,12 +60,12 @@ async function standing(tree: ReleaseTree, recipient: RecipientRef) {
 }
 
 /** A report about the coder, handed to Notification as the source itself. */
-const report = (tree: ReleaseTree, eventId: string) =>
+const report = (tree: ReleaseTree, eventId: string, type = 'delivered') =>
   sendAsSource(tree.scope.get(notificationSendingKey), {
     tenant: askerOf(tree).tenant,
     source: 'dispatch.reports' as never,
     eventId,
-    type: 'delivered',
+    type,
     subject: 'coding',
     at: new Date().toISOString(),
     title: `报告 ${eventId}`,
@@ -109,17 +114,17 @@ describe('following a DRB and its members, on the release tree', () => {
 
         const one = await a.step(drbCall('subscribe', { member: 'coder' }))
         expect(one).toContain('done DRB subscribe')
-        expect(one).toContain('"following":2')
+        expect(one).toContain('"following":4')
         const refused = await a.step(drbCall('subscribe', { member: 'brief' }))
         expect(refused).toContain('its changes can only be read: show reads it again')
         expect(await b.step(drbCall('use', { drb: id }))).toContain('done DRB use')
-        expect(await b.step(drbCall('subscribe', {}))).toContain('"following":3')
+        expect(await b.step(drbCall('subscribe', {}))).toContain('"following":5')
         const mine = await services.use.subscribe(asker, {
           recipient: PERSON,
           drb: id,
           member: null,
         })
-        expect(mine).toEqual({ kind: 'done', value: { following: 3, waiting: [] } })
+        expect(mine).toEqual({ kind: 'done', value: { following: 5, waiting: [] } })
 
         const all = async () => [
           await standing(tree, agent(a.session)),
@@ -129,9 +134,11 @@ describe('following a DRB and its members, on the release tree', () => {
         const awake = [reports, [...itself(id), ...reports], [...itself(id), ...reports]]
         expect(await all()).toEqual(awake)
         expect((await report(tree, 'r1')).kind).toBe('taken')
+        expect((await report(tree, 's1', 'step-delivered')).kind).toBe('taken')
+        const both = ['r1', 's1']
         expect([await heardReports(tree, a.session), await heardReports(tree, b.session)]).toEqual([
-          ['r1'],
-          ['r1'],
+          both,
+          both,
         ])
 
         expect((await services.close.sleep(asker, by, id)).kind).toBe('done')
@@ -184,7 +191,7 @@ describe('following a DRB and its members, on the release tree', () => {
           await heardReports(tree, a.session),
           await heardReports(tree, b.session),
           await heard(tree, a.session),
-        ]).toEqual([['r1'], ['r1'], []])
+        ]).toEqual([both, both, []])
       })
       expect(exitCode).toBe(0)
     },
@@ -216,7 +223,7 @@ describe('following a DRB and its members, on the release tree', () => {
 
         expect(await person('follow', { drb, member: 'coder' })).toEqual({
           outcome: 'succeeded',
-          body: { following: 2, waiting: [] },
+          body: { following: 4, waiting: [] },
         })
         expect(await standing(tree, PERSON)).toEqual(reports)
         expect([await follows(4), await follows(3)]).toEqual([

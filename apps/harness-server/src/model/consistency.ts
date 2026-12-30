@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { ConfigError } from '../config-schema.ts'
 import type { PluginRow } from '../types.ts'
+import { longestPageTurnMs } from './page-turn.ts'
 
 export const MODEL_ROW_EXPORTS = Object.freeze({
   records: 'modelRecordsRow',
@@ -38,9 +39,28 @@ function same(
     )
 }
 
+const numberAt = (config: unknown, path: readonly string[]): number =>
+  Number(member(config, path) ?? Number.NaN)
+
+/** A read the storage is still allowed to be busy with must not be called idle. */
+function outlastsPageTurn(records: unknown, storage: unknown): void {
+  const idle = numberAt(records, ['limits', 'readIdleMs'])
+  const longest = longestPageTurnMs({
+    lockWaitMs: numberAt(storage, ['lockWaitMs']),
+    readQueueTimeoutMs: numberAt(storage, ['readQueueTimeoutMs']),
+    readObservationMs: numberAt(storage, ['readObservationMs']),
+  })
+  if (idle < longest)
+    throw new ConfigError(
+      'invalid-config',
+      `model-records.limits.readIdleMs (${String(idle)}) must be at least ${String(longest)} ms: the storage row allows one commit (4 x lockWaitMs) and one read (readQueueTimeoutMs + readObservationMs) that long`,
+    )
+}
+
 export function checkModelRowConsistency(rows: readonly PluginRow[]): void {
   const records = configOf(rows, 'model-records', MODEL_ROW_EXPORTS.records)
   if (records === undefined) return
+  outlastsPageTurn(records, configOf(rows, 'storage', 'storageRow'))
   const host = configOf(rows, 'model-host', MODEL_ROW_EXPORTS.host)
   if (host !== undefined) {
     for (const field of ['resultPageTargetBytes', 'readIdleMs']) {
