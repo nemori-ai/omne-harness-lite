@@ -42,6 +42,7 @@ async function world(held: readonly SessionDenial[] = [denial()]) {
   const at = { tenant: ALICE.tenant, session: answer.body.session }
   return {
     made,
+    at,
     list: () => ops(made)['list-session-denials'](login, at),
     lift: (target?: string, controlId = 'control-1') =>
       ops(made)['lift-session-denial'](login, {
@@ -92,6 +93,36 @@ describe('what a person prohibited for one session', () => {
     const { made, lift } = await world()
     made.session.controls.failNext(failure as never)
     expect(await lift()).toMatchObject({ outcome })
+  })
+
+  it('is told apart by the thing it is of, the gate and the target, each alone', async () => {
+    const other = (gate: Partial<typeof GATE>): SessionDenial => ({ ...denial(), ...gate })
+    const { lift, declared } = await world([
+      other({ capabilityId: 'tool.Files' }),
+      other({ enforcementKey: 'tool.read' }),
+    ])
+    expect(await lift()).toEqual({ outcome: 'not-found', body: {} })
+    expect(declared()).toEqual([])
+  })
+
+  it('is told to nobody who may not reach the session', async () => {
+    const { made, at } = await world()
+    const bob = { principal: loginIdentity(fixtureLogin('b')), messageId: 'm-2', signal }
+    const listed = await ops(made)['list-session-denials'](bob, at)
+    const lifted = await ops(made)['lift-session-denial'](bob, { ...at, controlId: 'c', ...GATE })
+    expect([listed.outcome, lifted.outcome]).toEqual(['denied', 'denied'])
+    expect(made.session.controls.calls().filter(({ method }) => method === 'change')).toEqual([])
+  })
+
+  it.each([
+    [{ failure: { kind: 'denied', action: 'read' } }, 'denied'],
+    [{ failure: { kind: 'unavailable', diagnostic: 'away' } }, 'basis-unavailable'],
+  ])('says why when the work of the session answers %j', async (answer, outcome) => {
+    const { made, list, lift, declared } = await world()
+    made.holdWork(answer as never)
+    expect(await list()).toMatchObject({ outcome })
+    expect(await lift()).toMatchObject({ outcome })
+    expect(declared()).toEqual([])
   })
 
   it('is no empty list while the session or what is prohibited cannot be read', async () => {
