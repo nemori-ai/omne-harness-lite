@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { readConfirmOption } from '@omne-harness/goal-contract'
 import { answeringDecisions, type AskedDecision } from '../../support/decisions-script.ts'
-import { historyOf, onReleaseTree, toolCallsByRequest } from '../../support/release-tree.ts'
+import {
+  historyOf,
+  onReleaseTree,
+  pollUntil,
+  toolCallsByRequest,
+} from '../../support/release-tree.ts'
 import {
   ASKED,
   confirmedToTheEnd,
@@ -136,9 +141,9 @@ describe('/goal on the release tree', () => {
         expect(JSON.stringify(judged[0]?.state)).toContain('- 首页提速')
         const records = await judgingRecords(tree)
         expect(records.map(record => record.consumer.position)).toEqual([
-          '1.1.0/0/0/0',
-          '1.1.1/0/0/0',
-          '1.1.2/0/0/0',
+          '1.1/0/0/0',
+          '1.3/0/0/0',
+          '1.5/0/0/0',
         ])
         expect(records.map(record => record.labels.model)).toEqual(judged.map(ask => ask.model))
         for (const record of records)
@@ -157,16 +162,22 @@ describe('/goal on the release tree', () => {
   )
 
   it(
-    'a judge that fails is not sent the same call again: it is asked anew twice at most, then the goal pauses and the person is told in the conversation',
+    'a judge that fails is not sent the same call again: it is asked anew twice at most, the goal goes on after a while, and once that happened too often it pauses and the person is told in the conversation',
     { timeout: 300_000 },
     async () => {
       const requests: Asked[] = []
       const judged: AskedDecision[] = []
       const script = answeringDecisions(agentScript(requests), () => ({ refused: 500 }), judged)
-      await onReleaseTree({ ...OPTIONS, script }, async tree => {
+      const policy = { reconcileIntervalMs: 1_000, limits: { againAfterMs: [300] } }
+      await onReleaseTree({ ...OPTIONS, script, rowConfig: { goal: { policy } } }, async tree => {
         const { session, card, agent, goals } = await proposed(tree)
-        const entries = await confirmedToTheEnd(tree, session, card)
-        expect(await goals.read(agent, session)).toMatchObject({
+        await confirmedToTheEnd(tree, session, card)
+        const read = () => goals.read(agent, session)
+        const state = await pollUntil('the goal to pause', read, found =>
+          JSON.stringify(found).includes('"status":"paused"'),
+        )
+        const entries = await historyOf(tree, session)
+        expect(state).toMatchObject({
           kind: 'done',
           value: {
             state: { status: 'paused', rounds: 0, pause: { by: 'verdict', row: 8, exit: null } },
@@ -174,20 +185,20 @@ describe('/goal on the release tree', () => {
             wake: null,
           },
         })
-        expect(judged).toHaveLength(3)
         const records = await judgingRecords(tree)
-        expect(records.map(record => [record.consumer.position, record.outcome])).toEqual([
-          ['1.1.0/0/0/0', 'failed'],
-          ['1.1.0/0/0/1', 'failed'],
-          ['1.1.0/0/0/2', 'failed'],
-        ])
+        expect(records.map(record => record.outcome)).toEqual(Array(6).fill('failed'))
+        const positions = records.map(record => record.consumer.position)
+        expect(positions.slice(0, 3)).toEqual(['1.1/0/0/0', '1.1/0/0/1', '1.1/0/0/2'])
+        // The judging after the wait is another one: no call of the first is taken for it.
+        expect(new Set(positions).size).toBe(6)
+        expect(judged).toHaveLength(6)
         const told = reminders(entries).filter(text => text.includes('目标暂停了，交给你定。'))
         expect(told).toHaveLength(1)
-        expect(told[0]).toContain('这一次判定答不出，没法核对做没做到。')
+        expect(told[0]).toContain('隔着时间问了几次，判定都答不出，没法核对做没做到。')
         expect(told[0]).toContain('- [A1] 改动说明写进了 CHANGELOG：没读过')
         expect(told[0]).toContain('你可以恢复、修订或取消这个目标。')
         expect(reminders(entries).filter(text => text.includes(SENT_ON))).toEqual([])
-        expect(requests).toHaveLength(4)
+        expect(requests).toHaveLength(5)
         expect(requests.some(asked => asked.carries('目标暂停了'))).toBe(false)
         for (const kind of ['pause', 'resume', 'cancel'] as const)
           expect(await goals.command(agent, { session, command: { kind } })).toEqual({
