@@ -4,6 +4,7 @@ import type { SessionAccessCheck, SessionId } from '@omne-harness/session-contra
 import { parseCursor, queryDigest, type SearchCursor } from './cursor.ts'
 import type { SearchHit } from './hit.ts'
 import type { HistoryIndex } from './index-port.ts'
+import type { Writing } from './languages.ts'
 import type { HistoryLogReader } from './log-port.ts'
 import { compileQuery, type CompiledQuery, type QueryLimits, type SearchQuery } from './query.ts'
 import { createSearchMemo } from './search-memo.ts'
@@ -35,6 +36,7 @@ export type HistorySearchPage = Readonly<{
   complete: boolean
   incomplete: Incomplete | null
   nowhere: readonly string[]
+  unasked: readonly Writing[]
   unplaced: number
 }>
 
@@ -138,9 +140,9 @@ export function createHistorySearch<P>(deps: HistorySearchDeps<P>): HistorySearc
     const next = found.ok.next === null ? null : await deps.seal.seal(input.tenant, found.ok.next)
     if (found.ok.next !== null && next === null)
       return unavailable('the cursor cannot be sealed now')
-    const { complete, incomplete, nowhere, unplaced } = found.ok
+    const { complete, incomplete, nowhere, unasked, unplaced } = found.ok
     const hits = found.ok.hits.filter(hit => allowed.has(hit.session))
-    return succeed({ hits, next, complete, incomplete, nowhere, unplaced })
+    return succeed({ hits, next, complete, incomplete, nowhere, unasked, unplaced })
   }
 
   async function gated(tenant: TenantId, run: () => HistorySearchReply): HistorySearchReply {

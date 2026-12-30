@@ -174,7 +174,7 @@ type SessionOutcomes = {
     | 'unsupported'
 }
 
-test('the operations are exactly the thirty-seven of session/v2', () => {
+test('the operations are exactly the thirty-eight of session/v2', () => {
   expectTypeOf<Name>().toEqualTypeOf<
     | 'create-session'
     | 'query-create-session'
@@ -194,6 +194,7 @@ test('the operations are exactly the thirty-seven of session/v2', () => {
     | 'read-waiting-calls'
     | 'read-input-fate'
     | 'search-history'
+    | 'reword-search'
     | 'list-sessions'
     | 'list-archived-sessions'
     | 'archive-session'

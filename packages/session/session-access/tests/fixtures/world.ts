@@ -39,6 +39,7 @@ import type {
   RequestJournal,
   ResolvedDefinition,
   RunFailureCauses,
+  SearchRewording,
   RunFailureReading,
   SessionAccessSettings,
   SessionListing,
@@ -157,6 +158,7 @@ type Port =
   | 'definitions'
   | 'listing'
   | 'searching'
+  | 'rewording'
   | 'causes'
   | 'permissionModes'
   | 'listChanges'
@@ -170,6 +172,7 @@ type Port =
   | 'sessionSettings'
   | 'mentions'
 
+type RewordCall = Parameters<SearchRewording['wordsFor']>[0]
 type SearchCall = Parameters<HistorySearch<Principal>['search']>[0]
 type SearchScript = Awaited<ReturnType<HistorySearch<Principal>['search']>> | 'throw'
 
@@ -267,6 +270,10 @@ export type World = Readonly<{
   searching: Readonly<{
     calls(): readonly SearchCall[]
     answer(script: SearchScript): void
+  }>
+  rewording: Readonly<{
+    calls(): readonly RewordCall[]
+    answer(words: readonly string[] | null | 'throw'): void
   }>
   causes: Readonly<{
     calls(): readonly CauseCall[]
@@ -433,13 +440,31 @@ export function createWorld(
 
   const searchCalls: SearchCall[] = []
   let searched: SearchScript = {
-    ok: { hits: [], next: null, complete: true, incomplete: null, nowhere: [], unplaced: 0 },
+    ok: {
+      hits: [],
+      next: null,
+      complete: true,
+      incomplete: null,
+      nowhere: [],
+      unasked: [],
+      unplaced: 0,
+    },
   }
   const searching: HistorySearch<Principal> = {
     async search(call) {
       searchCalls.push(call)
       if (searched === 'throw') throw new Error('search fault')
       return searched
+    },
+  }
+
+  const rewordCalls: RewordCall[] = []
+  let reworded: readonly string[] | null | 'throw' = []
+  const rewording: SearchRewording = {
+    async wordsFor(call) {
+      rewordCalls.push(call)
+      if (reworded === 'throw') throw new Error('rewording fault')
+      return reworded
     },
   }
 
@@ -633,6 +658,7 @@ export function createWorld(
       definitions: () => (removed.has('definitions') ? undefined : resolver),
       listing: () => (removed.has('listing') ? undefined : listing),
       searching: () => (removed.has('searching') ? undefined : searching),
+      rewording: () => (removed.has('rewording') ? undefined : rewording),
       causes: () => (removed.has('causes') ? undefined : causes),
       modelTargets: () => (removed.has('modelTargets') ? undefined : modelTargets),
       workspaceTargets: () => (removed.has('workspaceTargets') ? undefined : workspaceTargets),
@@ -711,6 +737,12 @@ export function createWorld(
       places: () => [...placeCalls],
       place: next => {
         placed = next
+      },
+    },
+    rewording: {
+      calls: () => [...rewordCalls],
+      answer: next => {
+        reworded = next
       },
     },
     searching: {

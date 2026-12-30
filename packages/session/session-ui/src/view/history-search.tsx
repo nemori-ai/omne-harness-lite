@@ -26,9 +26,13 @@ import {
   incompleteText,
   indexText,
   nowhereText,
+  REWORDING,
+  REWORDING_FAILED,
+  rewordedText,
   unplacedText,
   type HistorySearchStore,
   type HitGroup,
+  type Reworded,
   type SearchAsk,
   type SearchHit,
   type SearchView,
@@ -197,6 +201,18 @@ function TitledSessions({
   )
 }
 
+/** Whether other words were looked for as well, and which. */
+function RewordedLine({ reworded }: { reworded: Reworded }) {
+  if (reworded === null || reworded.length === 0) return null
+  if (reworded === 'asked') return <LoadingState label={REWORDING} />
+  if (reworded === 'failed') return <p className="omne-search-note">{REWORDING_FAILED}</p>
+  return (
+    <Disclosure label={rewordedText(reworded)} className="omne-search-detail">
+      {reworded.join('、')}
+    </Disclosure>
+  )
+}
+
 /** The end of a page: none found says so as a list does, with 清除搜索; one not through says why, then 接着搜. */
 function ListedEnd({
   listed,
@@ -209,14 +225,14 @@ function ListedEnd({
   more: () => void
   clear: () => void
 }) {
-  const { ask, hits, incomplete, next } = listed
+  const { ask, hits, incomplete, next, reworded } = listed
   if (incomplete === null)
     return (
       <>
         {ask.mode !== 'closest' || hits.length < CLOSEST ? null : (
           <p className="omne-search-note">{CLOSEST_END}</p>
         )}
-        {hits.length > 0 || titled ? null : (
+        {hits.length > 0 || titled || reworded === 'asked' ? null : (
           <EmptyState
             icon={SearchIcon}
             title={`没有匹配「${ask.text.trim()}」的记录。`}
@@ -315,6 +331,7 @@ export function HistorySearchPage({
           {view.kind === 'refused' ? <InlineNotice tone="neutral">{view.text}</InlineNotice> : null}
         </form>
         {view.kind === 'searching' ? <LoadingState label="正在搜……" /> : null}
+        {listed === null ? null : <RewordedLine reworded={listed.reworded} />}
         {listed === null || listed.nowhere.length === 0 || hits.length === 0 ? null : (
           <p className="omne-search-note">{nowhereText(listed.nowhere)}</p>
         )}

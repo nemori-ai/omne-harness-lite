@@ -3,7 +3,7 @@ import { mentionReads } from './mention-search-rules.ts'
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
 import { historyEntryPart, historyPage, readHistory, readHistoryEntry } from './history-rules.ts'
 import { touchedAnswer, touchedFile } from './touched-rules.ts'
-import { searchHistory, searchInvalid, searchPage } from './search-rules.ts'
+import { searchReads } from './search-rules.ts'
 import { sessionSettingOperations } from './setting-rules.ts'
 import {
   listedWorkspaces,
@@ -570,18 +570,7 @@ export const sessionProtocol = defineProtocol({
       body: ruleCodec(object({ ...target, inputId: { rule: text } })),
       outcomes: { succeeded: ruleCodec(inputFate), invalid: empty },
     },
-    'search-history': {
-      identity: 'login',
-      effect: 'read',
-      limit: 'small',
-      body: ruleCodec(searchHistory),
-      outcomes: {
-        succeeded: ruleCodec(searchPage),
-        invalid: ruleCodec(searchInvalid),
-        limited: empty,
-      },
-      countsAsAccess: true,
-    },
+    ...searchReads,
     'list-sessions': {
       ...loginRead,
       body: ruleCodec(listSessions),

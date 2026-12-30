@@ -114,6 +114,17 @@ export interface SessionListChanges {
   subscribe(tenant: string, listener: ChangeListener): () => void
 }
 
+export interface SearchRewording {
+  wordsFor(
+    input: Readonly<{
+      principal: Principal
+      tenant: TenantId
+      text: string
+      titles: readonly (string | null)[]
+    }>,
+  ): Promise<readonly string[] | null>
+}
+
 export interface SessionListing {
   list(
     input: ListingInput &

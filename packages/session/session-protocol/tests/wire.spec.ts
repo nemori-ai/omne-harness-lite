@@ -29,6 +29,7 @@ type Name = Exclude<
   | 'read-waiting-calls'
   | 'read-input-fate'
   | 'search-history'
+  | 'reword-search'
   | 'background-call'
   | 'list-background-calls'
   | 'select-model'

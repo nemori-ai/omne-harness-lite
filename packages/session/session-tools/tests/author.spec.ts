@@ -143,6 +143,7 @@ function reads(overrides: Partial<Record<keyof BoundSessions, unknown>> = {}) {
         complete: true,
         incomplete: null,
         nowhere: [],
+        unasked: [],
         unplaced: 0,
       },
     })),
@@ -263,16 +264,21 @@ describe('the Sessions reads', () => {
           complete: true,
           incomplete: null,
           nowhere: ['cu13', '阈值'],
+          unasked: ['Chinese'],
           unplaced: 2,
         },
       })),
     })
     const asked = { text: 'what was the cu13 阈值' }
     expect(await fixture().run('search', asked, sessions)).toBe(
-      'done Sessions search hits=0 complete=true not_searched=2 nowhere=["cu13","阈值"] next=none\n[]',
+      'done Sessions search hits=0 complete=true not_searched=2 nowhere=["cu13","阈值"] not_asked_in=["Chinese"] next=none\n[]',
     )
     expect(calls.search).toHaveBeenLastCalledWith(
       expect.objectContaining({ content: { kind: 'closest', ...asked } }),
+    )
+    await fixture().run('search', { ...asked, text_elsewhere: '门槛 多少' }, sessions)
+    expect(calls.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ content: { kind: 'closest', ...asked, elsewhere: '门槛 多少' } }),
     )
   })
 
@@ -282,6 +288,8 @@ describe('the Sessions reads', () => {
     ['exact words and a pattern', { exact: 'x', regex: 'x' }],
     ['a cursor for the closest', { text: 'x', cursor: 'c-1' }],
     ['a case for the closest', { text: 'x', case_sensitive: true }],
+    ['words of other languages without its own', { text_elsewhere: 'x' }],
+    ['words of other languages beside exact ones', { exact: 'x', text_elsewhere: 'x' }],
   ])('refuses %s', (_label, params) => {
     expect(fixture().decode('search', params).parsed).toMatchObject({
       failure: { kind: 'invalid' },
@@ -389,6 +397,7 @@ describe('the Sessions reads', () => {
           complete: false,
           incomplete: 'budget',
           nowhere: [],
+          unasked: [],
           unplaced: 0,
         },
       }),
@@ -401,7 +410,15 @@ describe('the Sessions reads', () => {
   it('searches the tool calls made in one workspace, and says how many sessions it could not place (C8)', async () => {
     const { sessions, calls } = reads({
       search: vi.fn(async () => ({
-        ok: { hits: [], next: null, complete: true, incomplete: null, nowhere: [], unplaced: 3 },
+        ok: {
+          hits: [],
+          next: null,
+          complete: true,
+          incomplete: null,
+          nowhere: [],
+          unasked: [],
+          unplaced: 3,
+        },
       })),
     })
     const asked = { text: 'pnpm run', parts: ['call'], workspace: 'wsp_shop' }

@@ -51,7 +51,11 @@ export const literals = (
   all,
   caseSensitive,
 })
-export const closest = (text: string): SearchQuery['content'] => ({ kind: 'closest', text })
+export const closest = (text: string, elsewhere?: string): SearchQuery['content'] => ({
+  kind: 'closest',
+  text,
+  ...(elsewhere === undefined ? {} : { elsewhere }),
+})
 export const regex = (pattern: string, caseSensitive = false): SearchQuery['content'] => ({
   kind: 'regex',
   pattern,
