@@ -118,6 +118,7 @@ export function fakeClient() {
       played(script.query)
     ),
     'command-goal': (body: unknown) => (calls.push(['command-goal', body]), played(script.command)),
+    'attest-goal': (body: unknown) => (calls.push(['attest-goal', body]), played(script.command)),
     observe: {
       'observe-goal'(_open: unknown, options: { signal: AbortSignal }) {
         let pending = 0

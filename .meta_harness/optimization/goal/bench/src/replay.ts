@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import {
+  DEFAULT_GOAL_LIMITS,
   packJudge,
   readJudge,
   rule,
@@ -153,7 +154,7 @@ export async function replay(
       asked: packed.requests.flatMap(request => Object.keys(request.questions)),
       replies,
       findings,
-      verdict: rule(material.body, progress, findings),
+      verdict: rule(material.body, progress, findings, DEFAULT_GOAL_LIMITS),
     }
   })
   return { outcomes, sent, hits }

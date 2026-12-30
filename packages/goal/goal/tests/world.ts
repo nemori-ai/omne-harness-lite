@@ -11,11 +11,13 @@ import {
   fakeSessions,
 } from '@omne-harness/goal/testing'
 import {
+  DEFAULT_GOAL_LIMITS,
   goalKey,
   type AnsweredCard,
   type DirectWrite,
   type GoalCaller,
   type GoalDraft,
+  type GoalLimits,
   type GoalRecord,
   type GoalRefusal,
   type Outcome,
@@ -45,6 +47,7 @@ export function world(
   wrap: (store: GoalStore) => GoalStore = store => store,
   closures?: GoalClosures,
   hands?: (tenant: string) => Promise<boolean>,
+  limits: GoalLimits = DEFAULT_GOAL_LIMITS,
 ) {
   const store = createMemoryGoalStore()
   const authority = fakeAuthority()
@@ -59,6 +62,7 @@ export function world(
   const changed: string[] = []
   const listening = { fails: false }
   let tick = 0
+  let skipped = 0
   sessions.add(SESSION, 'attended')
   sessions.add(JOB, 'unattended')
   const goals = createGoals({
@@ -71,7 +75,10 @@ export function world(
     decisions,
     judging,
     examining,
-    clock: { now: () => `2026-11-25T00:00:${String((tick += 1)).padStart(2, '0')}.000Z` },
+    limits,
+    clock: {
+      now: () => new Date(Date.UTC(2026, 10, 25, 0, 0, (tick += 1)) + skipped).toISOString(),
+    },
     hints: { wake: tenant => void hinted.push(tenant) },
     changes: {
       changed(tenant, session) {
@@ -113,6 +120,8 @@ export function world(
   }
   return {
     goals,
+    /** Time goes by. */
+    pass: (ms: number) => void (skipped += ms),
     store,
     authority,
     sessions,

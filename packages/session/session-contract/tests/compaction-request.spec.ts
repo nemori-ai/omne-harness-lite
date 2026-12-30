@@ -224,6 +224,18 @@ describe('the compaction request a session holds', () => {
     })
   })
 
+  it('knows from then on that the work came to its end for having been handed on often enough, and from no other end', async () => {
+    for (const ending of ['handoffs-spent', 'failed', 'cannot-fit'] as const) {
+      const s = await open()
+      succeeded(await end(s, 'end-1', ended(ending as never, 'budget')), ending)
+      const { outOfHandoffs } = await s.read()
+      expect([ending, outOfHandoffs]).toEqual([
+        ending,
+        ending === 'handoffs-spent' ? true : undefined,
+      ])
+    }
+  })
+
   it('keeps how a compaction ended for the person, also when no request was held', async () => {
     const s = await open()
     succeeded(await end(s, 'end-1', ended('nothing-to-compact', 'budget')), 'end-1')

@@ -38,6 +38,12 @@
   color: var(--omne-ink-muted);
   font-size: var(--omne-text-caption);
 }
+.goal-attest {
+  display: flex;
+  align-items: center;
+  gap: var(--omne-space-inline);
+  margin-block-start: calc(var(--omne-space-inline) / 2);
+}
 .goal-heading-row,
 .goal-judge {
   display: flex;

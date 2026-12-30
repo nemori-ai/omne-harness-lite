@@ -19,15 +19,26 @@ export const ProvenanceSchema = z.strictObject({
 })
 export type Provenance = z.infer<typeof ProvenanceSchema>
 
+export const BrokeOffSchema = z.strictObject({
+  why: z.enum(['round-failed', 'judge-silent']),
+  execution: z.string().min(1),
+})
+export type BrokeOff = z.infer<typeof BrokeOffSchema>
+
 export const WakeSchema = z.strictObject({
-  kind: z.enum(['start', 'resume', 'continue']),
+  kind: z.enum(['start', 'resume', 'continue', 'again']),
   request: z.string().min(1),
   priorContext: z.string().min(1).optional(),
+  notBefore: z.string().min(1).optional(),
+  after: BrokeOffSchema.optional(),
 })
 /** A reminder owed to the work: written with the change that owes it, cleared when it was handed over. */
 export type Wake = z.infer<typeof WakeSchema>
 
-export const ClosureSchema = z.strictObject({ at: z.string().min(1) })
+export const ClosureSchema = z.strictObject({
+  at: z.string().min(1),
+  waits: z.literal(true).optional(),
+})
 export type Closure = z.infer<typeof ClosureSchema>
 
 export const ObservedSchema = z.strictObject({

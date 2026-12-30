@@ -23,16 +23,21 @@ function stateOf({ state }: GoalRecord): GoalView['state'] {
   return { ...standing, pause: state.status === 'paused' ? state.pause : null, outcome: null }
 }
 
-/** A row as goal/v1 carries it. `source` keeps the values of its first revision: a reading of the examining side is told in `reader` alone. */
+/** A row as goal/v1 carries it. `source` keeps the values of its first revision: a reading of the examining side or of the person is told in `reader` alone. */
 function rowOf(row: GapRow): GoalView['gap'][number] {
   const { verification, source, value, ...rest } = row
   return {
     ...rest,
-    source: source === 'examiner' ? null : source,
+    source: source === 'examiner' || source === 'person' ? null : source,
     ...(verification === null ? {} : { verification }),
     ...(source === null ? {} : { reader: source }),
     ...(value === null ? {} : { value }),
   }
+}
+
+function againOf({ wake, state }: GoalRecord): Pick<GoalView, 'again'> {
+  if (wake?.notBefore === undefined || state.status !== 'active') return {}
+  return { again: { times: state.interrupted ?? 1, at: wake.notBefore } }
 }
 
 /** A kept goal as the panel reads it, or nothing when its own data cannot be carried: never a goal with a part left out. */
@@ -43,6 +48,7 @@ export function viewOf(record: GoalRecord): GoalView | undefined {
   const { examiner } = record.examination
   return {
     ...(examiner === null ? {} : { examiner }),
+    ...againOf(record),
     state: stateOf(record),
     rendered: renderBody(record.body),
     body,

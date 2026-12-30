@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path'
 import {
   DEFAULT_BUDGET_EXAMINATIONS,
   DEFAULT_BUDGET_ROUNDS,
-  STALL_LIMIT,
+  DEFAULT_GOAL_LIMITS,
 } from '@omne-harness/goal-contract'
 import { describe, expect, it } from 'vitest'
 import { parentIssues } from '../src/check.ts'
@@ -69,7 +69,7 @@ describe('version v0 and statistical threshold calibration', () => {
     expect(buildCurrentReleaseVersion()).toEqual(versionOf('v5'))
     expect(versionOf('v0')).toEqual(buildAnchorVersion())
     expect(DEFAULT_BUDGET_ROUNDS).toBe(50)
-    expect(STALL_LIMIT).toBe(9)
+    expect(DEFAULT_GOAL_LIMITS.stall).toBe(9)
     expect(DEFAULT_BUDGET_EXAMINATIONS).toBe(3)
   })
 

@@ -11,6 +11,7 @@ import {
   fakeSessions,
 } from '@omne-harness/goal/testing'
 import {
+  DEFAULT_GOAL_LIMITS,
   GoalRecordSchema,
   type GoalCaller,
   type GoalDraft,
@@ -158,6 +159,7 @@ export function world() {
     judging: fakeJudging(),
     examining: fakeExamining(),
     clock: { now: () => `2026-11-26T00:00:${String((tick += 1)).padStart(2, '0')}.000Z` },
+    limits: DEFAULT_GOAL_LIMITS,
     hints: { wake: () => {} },
     changes: { changed: () => {} },
   })

@@ -10,7 +10,12 @@ import {
   fakeJudging,
   fakeSessions,
 } from '@omne-harness/goal/testing'
-import { readConfirmOption, type GoalDraft, type GoalRecord } from '@omne-harness/goal-contract'
+import {
+  DEFAULT_GOAL_LIMITS,
+  readConfirmOption,
+  type GoalDraft,
+  type GoalRecord,
+} from '@omne-harness/goal-contract'
 import { writeJsonText } from '@omne-harness/json-text'
 import type { ToolDecision } from '@omne-harness/tool-contract'
 import type { ToolSegmentContext } from '@omne-harness/tool-contract/provider'
@@ -59,6 +64,7 @@ export function world(session = SESSION, call = CALL) {
     judging: fakeJudging(),
     examining,
     clock: { now: () => '2026-11-25T00:00:00.000Z' },
+    limits: DEFAULT_GOAL_LIMITS,
     hints: { wake: () => {} },
   })
   const caller = { tenant: TENANT, subject: 'work' }

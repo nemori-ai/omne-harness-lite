@@ -581,6 +581,7 @@ export type WorkSnapshot = Readonly<{
   adoptsAnew?: true
   handedOff?: SavedHandoff
   limitTold?: true
+  outOfHandoffs?: true
   goingOn?: GoingOn
   spokenTitle?: string
   backgroundPlaceholders?: readonly ConsumptionId[]

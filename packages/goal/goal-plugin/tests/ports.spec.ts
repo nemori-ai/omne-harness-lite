@@ -33,6 +33,7 @@ const OF_THE_PERSON = [
   'resume',
   'cancel',
   'settle-by-exit',
+  'attest',
   'choose-judge',
 ] as const
 const NOT_OF_THE_PERSON = ['abort', 'observe', 'propose', 'confirm', 'track'] as const
@@ -311,9 +312,12 @@ describe('the ports the contributing rows mount', () => {
       wake: async () => 'sent',
       running: async () => ({ kind: 'read', value: true }),
       begins: async () => ({ kind: 'read', value: true }),
+      after: async () => ({ kind: 'read', value: { kind: 'ending' } }),
     } satisfies GoalSessions
     expect(await sessions.running('t', S)).toEqual({ kind: 'read', value: true })
     expect(await sessions.begins('t', S)).toEqual({ kind: 'read', value: true })
+    const ending = { kind: 'read', value: { kind: 'ending' } }
+    expect(await sessions.after('t', S, 'exec-1')).toEqual(ending)
     const examining = lateExamining(mounted)
     mounted.examining = {
       hand: async () => ({ kind: 'handed', examiner: 'x' }),
