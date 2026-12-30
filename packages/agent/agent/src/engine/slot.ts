@@ -41,6 +41,8 @@ export type Row<O> =
   | Readonly<{ kind: 'recognised' }>
   | Readonly<{ kind: 'join'; outcome: Promise<Outcome<null, Failure>> }>
   | Readonly<{ kind: 'retry'; opening: O }>
+  /** This execution is driven here under another take-up: the Journal says whether this operation opened it. */
+  | Readonly<{ kind: 'recall' }>
   | Readonly<{ kind: 'admit' }>
   | Readonly<{ kind: 'refused'; failure: Failure }>
 
@@ -152,9 +154,16 @@ export class RuntimeSlot<D extends SlotDrive, O> {
         ? { kind: 'join', outcome: held.outcome }
         : { kind: 'retry', opening: held.opening }
     }
+    if (ours && held.kind === 'occupied' && this.accepted?.execution !== execution)
+      return { kind: 'recall' }
     if (this.drains()) return { kind: 'refused', failure: drainingRefusal('invoke') }
     if (held.kind !== 'free') return { kind: 'refused', failure: { kind: 'busy' } }
     return { kind: 'admit' }
+  }
+
+  /** The Journal recognised the operation of an execution driven here: it is known from now on, and the slot stays as it is. */
+  recalled(admitted: Admitted): void {
+    this.accepted = admitted
   }
 
   async admit(

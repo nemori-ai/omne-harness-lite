@@ -37,10 +37,10 @@ const plain = (value: unknown): unknown =>
  * answers from when those before it left, as the next generation of a row does beside the old one. */
 function answering() {
   const answers: Record<string, PeerAnswerer> = {}
-  const lines = new Map<string, Readonly<{ by: PeerAnswerer }>[]>()
+  const waiting = new Map<string, Readonly<{ by: PeerAnswerer }>[]>()
   const answer: UnitPeers['answer'] = (topic, by) => {
-    const line = lines.get(topic) ?? []
-    lines.set(topic, line)
+    const line = waiting.get(topic) ?? []
+    waiting.set(topic, line)
     const mine = { by }
     line.push(mine)
     answers[topic] = line[0]!.by
@@ -52,7 +52,7 @@ function answering() {
       if (next !== undefined) answers[topic] = next.by
       else {
         delete answers[topic]
-        lines.delete(topic)
+        waiting.delete(topic)
       }
     }
   }

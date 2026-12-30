@@ -443,6 +443,12 @@ export function createLoopRuntime<P, B extends ContentBlock>(
           return succeed(handle(execution))
         case 'join':
           return answered(execution)(await row.outcome)
+        case 'recall': {
+          const found = await attemptOpen(deps, driveOf, input, runtimeOf(input), null)
+          if (found.kind !== 'driven') return fail(found.failure)
+          slot.recalled(admitted)
+          return succeed(handle(execution))
+        }
         case 'retry':
         case 'admit': {
           const known = row.kind === 'retry' ? row.opening : null

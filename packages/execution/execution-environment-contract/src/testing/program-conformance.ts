@@ -32,6 +32,7 @@ const LIMITS: ProgramLimits = {
   outputBytes: 64 * 1024,
   calls: 16,
 }
+const MEMORY_ENDS_FIRST_MS = LIMITS.computeMs * 25
 const BUDGET = { maxBytes: 1 << 24, maxDepth: 64, maxItems: 1 << 16, maxMembers: 1 << 16 }
 const READ = { ...BUDGET, maxStringLength: 1 << 24, maxNumberLength: 64 }
 
@@ -214,8 +215,7 @@ async function checkRunaways(s: ProgramConformanceSubject, stallMs: number): Pro
   await within(
     'const all = []\nwhile (true) all.push(new Array(100000).fill("x".repeat(100)))',
     'memory',
-    // Far beyond what filling the memory takes: how fast this machine allocates does not decide which limit comes first.
-    LIMITS.computeMs * 25,
+    MEMORY_ENDS_FIRST_MS,
   )
   const deep = await execute(s, 'const f = n => f(n + 1) + 1\nreturn f(0)')
   assert.equal(deep.outcome.kind, 'threw')
@@ -248,7 +248,6 @@ async function checkWaitingIsNotCompute(s: ProgramConformanceSubject): Promise<v
   const slices =
     'let x = 0\nwhile (true) { for (let i = 0; i < 2e5; i++) x += i\nawait Echo.say({}) }'
   const sliced = await execute(s, slices, {
-    // Hundreds of slices long: a slice that the machine holds up is still far from the limit.
     limits: { computeMs: 1000, calls: 1_000 },
     answer: late(5),
   })
