@@ -5,6 +5,7 @@ import {
   readdirSync,
   realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -40,15 +41,20 @@ const served = (over: Readonly<Record<string, Answer>> = {}) =>
     if (answer instanceof Error) throw answer
     return typeof answer === 'string' ? new Response(answer) : answer
   })
-const brought = (root: string, fetching: ReturnType<typeof served>, from = source.from) =>
-  modelAt(root, { ...source, from }, { fetching, quietMs: 50 }, signal)
+// Long enough that a busy machine is not taken for a silent one, but where silence is what is tested.
+const brought = (
+  root: string,
+  fetching: ReturnType<typeof served>,
+  from = source.from,
+  quietMs = 10_000,
+) => modelAt(root, { ...source, from }, { fetching, quietMs }, signal)
 /** What comes of a file before the other side falls silent, or breaks off. */
-const begun = (text: string, breaks: boolean) =>
+const begun = (text: string, breaksAfter?: () => Promise<unknown>) =>
   new Response(
     new ReadableStream({
       start(controller) {
         controller.enqueue(new TextEncoder().encode(text))
-        if (breaks) setTimeout(() => controller.error(new Error('reset')), 5)
+        void breaksAfter?.().then(() => controller.error(new Error('reset')))
       },
     }),
   )
@@ -88,12 +94,13 @@ it.each([
 it.each([
   ['more', 'first and more', 'longer than it is'],
   ['a refusal', new Response('', { status: 404 }), 'answered 404'],
-  ['nothing, for too long', begun('', false), 'nothing comes'],
+  ['nothing, for too long', begun(''), 'nothing comes'],
 ])(
   'does not take a file that comes as %s, and takes it right the next time',
   async (_label, answer, why) => {
     const root = temporary()
-    await expect(brought(root, served({ 'a.bin': answer }))).rejects.toThrow(why)
+    const once = brought(root, served({ 'a.bin': answer }), source.from, 1000)
+    await expect(once).rejects.toThrow(why)
     const again = async () => brought(root, served()).catch(() => brought(root, served()))
     expect(readFileSync(join(await again(), 'a.bin'), 'utf8')).toBe('first')
   },
@@ -103,7 +110,10 @@ it.each([true, false])(
   'goes on where it was cut short, or anew where the other side cannot',
   async can => {
     const root = temporary()
-    await expect(brought(root, served({ 'a.bin': begun('fir', true) }))).rejects.toThrow('reset')
+    // What was not on the disk yet when it broke is lost with it.
+    const written = () =>
+      vi.waitFor(() => expect(statSync(join(root, source.name, 'a.bin.part')).size).toBe(3), 10_000)
+    await expect(brought(root, served({ 'a.bin': begun('fir', written) }))).rejects.toThrow('reset')
     const rest = can ? new Response('st', { status: 206 }) : 'first'
     const fetching = served({ 'a.bin': rest })
     expect(readFileSync(join(await brought(root, fetching), 'a.bin'), 'utf8')).toBe('first')
