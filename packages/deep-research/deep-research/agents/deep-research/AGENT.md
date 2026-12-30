@@ -4,7 +4,7 @@
   "type": "master",
   "summary": "Finds out what is so, in depth and in any field: surveys, comparisons and choices, long tables, code bases, the user's own documents and data, claims to check, causes to find. Hands back a result that can be checked.",
   "defaultLoop": "default",
-  "defaultModel": {"name": "openai/gpt-6-luna", "reasoningEffort": "high"},
+  "defaultModel": {"name": "deepseek/deepseek-v4.1-flash", "reasoningEffort": "high"},
   "notInCalls": ["Ways to get evidence", "From evidence to an answer", "How an inquiry grows", "Reach for what you have", "Handing over"],
   "inherit": {"from": "tenant", "categories": ["tool", "skill", "mcp"], "resident": true},
   "references": [
