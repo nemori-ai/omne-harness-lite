@@ -16,11 +16,12 @@
     "14": "sha256:8671db95440aa3bea3b429b2f68fccb812920775f9d1da5f6d264f29abc2d755",
     "15": "sha256:d23a24092fef9f6ac891a06334bd176bcbef5fdd4e20611ff1a8223072fbb5bb",
     "16": "sha256:19391930e569e133cce63fa537fc2264873cb3a8cd9f219058ccf828631551fb",
-    "17": "sha256:bbb529b6d9d03f57fac61704587654dc02af9952b010b94bb6c3bae61adaf3c0"
+    "17": "sha256:bbb529b6d9d03f57fac61704587654dc02af9952b010b94bb6c3bae61adaf3c0",
+    "18": "sha256:dd4521e4db0ed1070fbfc49c5642a52dd98de9f3d29d4a110bf7ea249092b28c"
   },
   "major": 1,
   "name": "assets",
-  "revision": 17,
+  "revision": 18,
   "rules": {
     "observations": {
       "observe-assets": {
@@ -125,6 +126,71 @@
           },
           "unknown": true
         }
+      },
+      "ask-extensions": {
+        "body": {
+          "fields": {
+            "command": {
+              "rule": {
+                "kind": "literal",
+                "values": [
+                  "help",
+                  "categories",
+                  "list",
+                  "show",
+                  "impact",
+                  "result"
+                ]
+              }
+            },
+            "params": {
+              "rule": {
+                "kind": "json"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            },
+            "upload": {
+              "optional": true,
+              "rule": {
+                "kind": "text"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {
+              "text": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "text": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 18
       },
       "begin-asset-upload": {
         "body": {
@@ -6522,6 +6588,142 @@
           }
         },
         "since": 12
+      },
+      "read-package": {
+        "body": {
+          "fields": {
+            "category": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "name": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "offset": {
+              "optional": true,
+              "rule": {
+                "kind": "count"
+              }
+            },
+            "path": {
+              "optional": true,
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {
+              "text": {
+                "rule": {
+                  "kind": "string"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "kind": "one-of",
+            "rules": [
+              {
+                "fields": {
+                  "entries": {
+                    "rule": {
+                      "item": {
+                        "fields": {
+                          "bytes": {
+                            "rule": {
+                              "kind": "count"
+                            }
+                          },
+                          "digest": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "path": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      },
+                      "kind": "array"
+                    }
+                  },
+                  "kind": {
+                    "rule": {
+                      "kind": "literal",
+                      "values": [
+                        "files"
+                      ]
+                    }
+                  },
+                  "version": {
+                    "rule": {
+                      "kind": "text"
+                    }
+                  }
+                },
+                "kind": "object"
+              },
+              {
+                "fields": {
+                  "kind": {
+                    "rule": {
+                      "kind": "literal",
+                      "values": [
+                        "part"
+                      ]
+                    }
+                  },
+                  "next": {
+                    "rule": {
+                      "kind": "one-of",
+                      "rules": [
+                        {
+                          "kind": "count"
+                        },
+                        {
+                          "kind": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "part": {
+                    "rule": {
+                      "kind": "bytes"
+                    }
+                  }
+                },
+                "kind": "object"
+              }
+            ]
+          }
+        },
+        "since": 18
       },
       "remove-asset": {
         "body": {

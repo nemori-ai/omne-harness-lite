@@ -6,6 +6,7 @@ it('the root entry exports the tool module, its parts, the port and the revision
   const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'answerExtensionPoints',
+    'askExtensionPoints',
     'attachExtensionSight',
     'createExtensionPointsAuthor',
     'createRevisions',

@@ -28,9 +28,11 @@ import {
   type AssetPortrait,
 } from '@omne-harness/assets'
 import type { AssetsProtocol, CreationDetail } from '@omne-harness/assets-protocol'
+import { authorOperations } from './author-operations.ts'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   categoryAsker,
+  type AuthorQuestions,
   type CategoriesPort,
   type ManagementPort,
   type TargetTenantPrincipals,
@@ -54,12 +56,15 @@ type AssetHandlers = Pick<
   | 'set-asset-enabled'
   | 'remove-asset'
   | 'query-asset-operation'
+  | 'ask-extensions'
+  | 'read-package'
 >
 
 export type AssetOperationsInput = Readonly<{
   management: () => ManagementPort | undefined
   categories: () => CategoriesPort | undefined
   principals: TargetTenantPrincipals
+  questions?: AuthorQuestions | undefined
   settingsHolding?:
     | ((
         tenant: string,
@@ -698,7 +703,10 @@ function readOperations(
   }
 }
 
-function writeOperations({ acting, withCapability }: Seat): Omit<AssetHandlers, ReadName> {
+function writeOperations({
+  acting,
+  withCapability,
+}: Seat): Omit<AssetHandlers, ReadName | 'ask-extensions' | 'read-package'> {
   return {
     async 'create-asset'(call, body) {
       const a = await acting(call.principal, body.tenant)
@@ -768,5 +776,9 @@ function writeOperations({ acting, withCapability }: Seat): Omit<AssetHandlers, 
 
 export function createAssetOperations(input: AssetOperationsInput): AssetHandlers {
   const seat = seatOf(input)
-  return { ...readOperations(input, seat), ...writeOperations(seat) }
+  return {
+    ...readOperations(input, seat),
+    ...writeOperations(seat),
+    ...authorOperations(input.principals, input.questions),
+  }
 }

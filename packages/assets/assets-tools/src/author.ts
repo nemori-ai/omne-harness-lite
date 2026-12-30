@@ -36,7 +36,7 @@ import {
   type ExtensionsCommandName,
 } from './protocol.ts'
 import { describeWrite } from './release.ts'
-import { TOOL, closed, done, silent, type Answer } from './results.ts'
+import { TOOL, closed, done, silent, wrong, type Answer } from './results.ts'
 import { HOW, noCategory } from './text.ts'
 
 const GATES: readonly ToolGate[] = [
@@ -248,12 +248,10 @@ function help(
   return done(head, categoryOverview(faces, category, listing, name), revision)
 }
 
-/** One call is one read or one write of the assets as they are now. */
-export async function answerExtensions(
+async function answerFrom(
+  source: ExtensionsCallSource | undefined,
   args: ExtensionsArguments,
-  execution: Pick<ToolExecutionContext, 'signal'>,
 ): Promise<Answer> {
-  const source = extensionsSourceOf(execution)
   if (args.command === 'help') return help(source, args.params)
   if (source === undefined) return NOT_SET_UP
   const faces = facesOf(source)
@@ -267,6 +265,31 @@ export async function answerExtensions(
   return handler(ready, args.params)
 }
 
+/** One call is one read or one write of the assets as they are now. */
+export const answerExtensions = (
+  args: ExtensionsArguments,
+  execution: Pick<ToolExecutionContext, 'signal'>,
+): Promise<Answer> => answerFrom(extensionsSourceOf(execution), args)
+
+/** The answer the tool gives, to an asker that makes no tool call: the same arguments, the same words. */
+export async function askExtensions(
+  source: ExtensionsCallSource,
+  command: ExtensionsReading,
+  params: JsonValue,
+): Promise<Answer> {
+  const text = writeJsonText(params)
+  const read = extensionsParameterCodec(command).parse({
+    original: text,
+    effective: text,
+    complete: true,
+  })
+  if (!('failure' in read)) return answerFrom(source, read.ok)
+  const { problems } = read.failure
+  return problems === undefined
+    ? wrong('params', text, 'an object of the arguments of this command')
+    : fail({ kind: 'invalid', problems })
+}
+
 export const extensionsExecutor = {
   async execute(args: ExtensionsArguments, _environment: null, context: ToolExecutionContext) {
     const answer = await answerExtensions(args, context)
@@ -274,6 +297,12 @@ export const extensionsExecutor = {
     return answer.ok
   },
 }
+
+/** The commands that change nothing and write nowhere. */
+export type ExtensionsReading = Extract<
+  ExtensionsCommandName,
+  'help' | 'categories' | 'list' | 'show' | 'impact' | 'result'
+>
 
 const constructionSchema = z.strictObject({ resultMaxBytes: z.int().min(64) })
 

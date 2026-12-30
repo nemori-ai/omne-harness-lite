@@ -300,6 +300,24 @@ function extensionsPortsOf(
   }
 }
 
+/** What the questions of an author outside a session are answered from: no directory of a workspace is there. */
+export function extensionsSourceFor(
+  ctx: Context,
+  { principal, tenant }: Readonly<{ principal: unknown; tenant: TenantId }>,
+): ExtensionsCallSource | undefined {
+  const encoded = tenantCodec.encode(tenant)
+  if (!encoded.ok) return undefined
+  const call = { tenant: encoded.value, principal }
+  return createExtensionsSource(
+    extensionsPortsOf(
+      ctx,
+      { principal, tenant, tenantText: encoded.value },
+      async () => 'absent' as const,
+    ),
+    call,
+  )
+}
+
 /** OmneExtensions acts for the tenant of the call, with its principal; the model gives neither. */
 export function bindReleaseExtensions(
   ctx: Context,

@@ -489,6 +489,24 @@ export type AssetStandingView = RuleValue<typeof standing>
 export type AssetRequest = RuleValue<typeof assetRequest>
 export type AssetPortraitView = RuleValue<typeof assetPortrait>
 
+const wordsSaid = ruleCodec(object({ text: { rule: anyText } }))
+const packageRead = oneOf(
+  object({
+    kind: { rule: literal('files') },
+    version: { rule: text },
+    entries: {
+      rule: array(
+        object({ path: { rule: text }, bytes: { rule: count }, digest: { rule: text } }),
+      ),
+    },
+  }),
+  object({
+    kind: { rule: literal('part') },
+    part: { rule: { kind: 'bytes' } },
+    next: { rule: nullable(count) },
+  }),
+)
+
 export const assetsProtocol = defineProtocol({
   name: 'assets',
   major: 1,
@@ -722,6 +740,38 @@ export const assetsProtocol = defineProtocol({
       ),
       outcomes: {
         succeeded: ruleCodec(versionRead),
+        'not-found': empty,
+      },
+    },
+    /** What an author asks of the extensions of a tenant: the words the tool of the agents answers to the same arguments. An impact of a directory names the upload that holds it. */
+    'ask-extensions': {
+      ...assetRead,
+      since: 18,
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          command: { rule: literal('help', 'categories', 'list', 'show', 'impact', 'result') },
+          params: { rule: json },
+          upload: { rule: text, optional: true },
+        }),
+      ),
+      outcomes: { succeeded: wordsSaid, invalid: wordsSaid },
+    },
+    /** The files of one held, official or exemplar: with no path the list of them, with one a part of that file. */
+    'read-package': {
+      ...assetRead,
+      since: 18,
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          ...capability,
+          path: { rule: text, optional: true },
+          offset: { rule: count, optional: true },
+        }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(packageRead),
+        invalid: wordsSaid,
         'not-found': empty,
       },
     },

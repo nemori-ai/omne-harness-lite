@@ -48,6 +48,8 @@ const table = {
   'commit-asset-upload': { identity: 'login', effect: 'commit', limit: 'small' },
   'check-asset': { identity: 'login', effect: 'read', limit: 'input' },
   'read-asset-version': { identity: 'login', effect: 'read', limit: 'small' },
+  'ask-extensions': { identity: 'login', effect: 'read', limit: 'small' },
+  'read-package': { identity: 'login', effect: 'read', limit: 'small' },
   'set-asset-enabled': { identity: 'login', effect: 'commit', limit: 'small' },
   'remove-asset': { identity: 'login', effect: 'commit', limit: 'small' },
   'query-asset-operation': { identity: 'login', effect: 'read', limit: 'input' },
@@ -72,6 +74,8 @@ const outcomes = {
   'commit-asset-upload': published,
   'check-asset': ['invalid', 'not-found', 'conflict'],
   'read-asset-version': ['not-found'],
+  'ask-extensions': ['invalid'],
+  'read-package': ['invalid', 'not-found'],
   'set-asset-enabled': holding,
   'remove-asset': holding,
   'query-asset-operation': [

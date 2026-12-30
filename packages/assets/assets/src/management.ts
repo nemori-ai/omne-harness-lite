@@ -182,6 +182,11 @@ export type ManagedCheck =
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'incomplete'; missing: readonly string[] }>
 
+export type StagedPackage =
+  | Readonly<{ kind: 'ready'; capability: CapabilityId; from: PackageReader }>
+  | Readonly<{ kind: 'absent' | 'denied' | 'unavailable' }>
+  | Readonly<{ kind: 'incomplete'; missing: readonly string[] }>
+
 export type CheckedContent =
   | Readonly<{ kind: 'data'; body: JsonValue }>
   | Readonly<{ kind: 'upload'; upload: string }>
@@ -340,6 +345,8 @@ export type TenantManagement<P> = Readonly<{
         expect?: PublishExpectation | undefined
       }>,
   ): Promise<TenantPublishOutcome>
+  /** The files of an upload that has all arrived, as the package a commit of it would publish. */
+  staged(input: Scope<P> & Readonly<{ upload: string }>): Promise<StagedPackage>
   check(
     input: Scope<P> &
       Readonly<{
@@ -865,6 +872,19 @@ async function recallIn(
   }
 }
 
+async function staged<P>(
+  storeFor: StoreFor<P>,
+  input: Parameters<TenantManagement<P>['staged']>[0],
+): Promise<StagedPackage> {
+  const store = await storeFor(input)
+  if ('kind' in store) return store
+  try {
+    return await store.uploads.reader(input.upload)
+  } catch {
+    return UNAVAILABLE
+  }
+}
+
 async function check<P>(
   storeFor: StoreFor<P>,
   publishing: TenantPublishing<P>,
@@ -876,19 +896,12 @@ async function check<P>(
       .check({ tenant, principal, capability, content, expect: input.expect })
       .catch(() => UNAVAILABLE)
   if (input.content.kind === 'data') return asked({ kind: 'data', body: input.content.body })
-  const store = await storeFor(input)
-  if ('kind' in store) return store
-  let staged
-  try {
-    staged = await store.uploads.reader(input.content.upload)
-  } catch {
-    return UNAVAILABLE
-  }
-  if (staged.kind !== 'ready') return staged
-  const { category, name } = staged.capability
+  const arrived = await staged(storeFor, { tenant, principal, upload: input.content.upload })
+  if (arrived.kind !== 'ready') return arrived
+  const { category, name } = arrived.capability
   if (category !== capability.category || name !== capability.name)
     return { kind: 'invalid', reason: 'upload-of-another-asset' }
-  return asked({ kind: 'directory', from: staged.from })
+  return asked({ kind: 'directory', from: arrived.from })
 }
 
 async function recall<P>(
@@ -962,6 +975,7 @@ export function createTenantManagement<P>(ports: Ports<P>): TenantManagement<P> 
     beginUpload: input => beginUpload(writableStoreFor, ports.categories, input),
     appendUpload: input => appendUpload(storeFor, input),
     createFromUpload: input => createFromUpload(storeFor, publish, input),
+    staged: input => staged(storeFor, input),
     check: input => check(storeFor, ports.publishing, input),
     recall: input => recall(storeFor, input),
     recallById: input => recallById(storeFor, input),

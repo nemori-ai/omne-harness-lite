@@ -14,6 +14,7 @@ const text = { kind: 'text' } as const
 const anyText = { kind: 'string' } as const
 const count = { kind: 'count' } as const
 const bytes = { kind: 'bytes' } as const
+const json = { kind: 'json' } as const
 const nothing = { kind: 'null' } as const
 
 const object = <const F extends Fields>(fields: F) => ({ kind: 'object', fields }) as const
@@ -208,6 +209,7 @@ const stocked = object({
 })
 
 const empty = ruleCodec(object({}))
+const said = ruleCodec(object({ text: { rule: anyText } }))
 const read = { identity: 'login', effect: 'read', limit: 'small', countsAsAccess: true } as const
 
 /** plugin/v1. A client asks what its side is to load, reads the files, and says how each load went and what its tree has. */
@@ -363,6 +365,19 @@ export const pluginProtocol = defineProtocol({
         ),
         'not-committed': rowRefused,
       },
+    },
+    /** What an author asks of the extension trees: the words the tool of the agents answers to the same arguments. */
+    'ask-points': {
+      ...read,
+      since: 14,
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          command: { rule: literal('help', 'tree', 'find', 'show', 'changes') },
+          params: { rule: json },
+        }),
+      ),
+      outcomes: { succeeded: said, invalid: said },
     },
   },
   observations: {

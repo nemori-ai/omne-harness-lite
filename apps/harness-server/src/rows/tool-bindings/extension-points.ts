@@ -211,6 +211,9 @@ function sightsOf(ctx: Context): ExtensionSights {
 
 export const extensionRevisionOf = (ctx: Context): string => sightsOf(ctx).revision()
 
+export const extensionSightFor = (ctx: Context, tenant: string): ExtensionSight =>
+  sightsOf(ctx).of(tenant)
+
 /** OmneExtensionPoints sees the trees as the tenant the call acts for; the model gives no tenant. */
 export function bindReleaseExtensionPoints(
   ctx: Context,
@@ -219,5 +222,5 @@ export function bindReleaseExtensionPoints(
 ): ToolExecutionScope {
   const tenant = tenantCodec.encode(parent.tenant)
   if (!tenant.ok) return scope
-  return attachExtensionSight(scope, sightsOf(ctx).of(tenant.value))
+  return attachExtensionSight(scope, extensionSightFor(ctx, tenant.value))
 }

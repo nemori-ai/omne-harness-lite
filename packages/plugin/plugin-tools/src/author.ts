@@ -15,7 +15,7 @@ import {
   type ToolOperationParameters,
 } from '@omne-harness/tool-contract/provider'
 import { HANDLERS, type Handler, type Reading } from './commands.ts'
-import { extensionSightOf, type ClientsNow } from './port.ts'
+import { extensionSightOf, type ClientsNow, type ExtensionSight } from './port.ts'
 import {
   extensionPointsAdoption,
   extensionPointsCommandNames,
@@ -26,7 +26,7 @@ import {
   type ExtensionPointsArguments,
   type ExtensionPointsCommandName,
 } from './protocol.ts'
-import { TOOL, done, type Answer } from './results.ts'
+import { TOOL, done, wrong, type Answer } from './results.ts'
 
 const GATES: readonly ToolGate[] = [{ id: 'read', title: '查看', default: 'auto' }]
 const ENCODING = 'wrapped' as const
@@ -98,12 +98,10 @@ const NOT_SET_UP: Answer = fail({
   instead: 'go on without them, and tell the person',
 })
 
-/** One call is one read of the trees as they are now. */
-export async function answerExtensionPoints(
+async function answerFrom(
+  sight: ExtensionSight | undefined,
   args: ExtensionPointsArguments,
-  execution: Pick<ToolExecutionContext, 'signal'>,
 ): Promise<Answer> {
-  const sight = extensionSightOf(execution)
   if (args.command === 'help') {
     const topic = args.params.name
     return done(
@@ -118,6 +116,31 @@ export async function answerExtensionPoints(
     .then(() => sight.clients())
     .catch((): ClientsNow => 'unavailable')
   return handler({ ...sight, clients: () => clients }, args.params)
+}
+
+/** One call is one read of the trees as they are now. */
+export const answerExtensionPoints = (
+  args: ExtensionPointsArguments,
+  execution: Pick<ToolExecutionContext, 'signal'>,
+): Promise<Answer> => answerFrom(extensionSightOf(execution), args)
+
+/** The answer the tool gives, to an asker that makes no tool call: the same arguments, the same words. */
+export async function askExtensionPoints(
+  sight: ExtensionSight,
+  command: ExtensionPointsCommandName,
+  params: JsonValue,
+): Promise<Answer> {
+  const text = writeJsonText(params)
+  const read = extensionPointsParameterCodec(command).parse({
+    original: text,
+    effective: text,
+    complete: true,
+  })
+  if (!('failure' in read)) return answerFrom(sight, read.ok)
+  const { problems } = read.failure
+  return problems === undefined
+    ? wrong('params', text, 'an object of the arguments of this command')
+    : fail({ kind: 'invalid', problems })
 }
 
 export const extensionPointsExecutor = {

@@ -673,7 +673,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     ],
   },
   'tool-bindings': {
-    provides: ['toolBindings', 'toolCatalog', 'toolReleaseDetails'],
+    provides: ['toolBindings', 'toolCatalog', 'toolReleaseDetails', 'authorQuestions'],
     injects: ['toolContributionAuthority', 'dynamis', 'storageSync'],
   },
   skills: {

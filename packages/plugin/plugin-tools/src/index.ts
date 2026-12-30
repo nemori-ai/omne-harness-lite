@@ -1,5 +1,6 @@
 export {
   answerExtensionPoints,
+  askExtensionPoints,
   createExtensionPointsAuthor,
   extensionPointsExecutor,
   extensionPointsToolModule,

@@ -26,6 +26,7 @@ import { pluginReportsKey, providePluginReports, tellingReports } from './report
 import { pluginDataKey, type PluginDataService } from '../plugin-storage/service.ts'
 import { localOperatorRows } from './operator-rows.ts'
 import { stockForTenants } from '../plugin-host/stock-service.ts'
+import { authorQuestionsKey } from '../tool-bindings/author-questions.ts'
 
 export const pluginAccessConfig = z.strictObject({
   devDirectory: z
@@ -125,6 +126,12 @@ export const pluginAccessRow = defineRow({
           operatorRows: () =>
             operatorRows === undefined ? undefined : localOperatorRows(operatorRows),
           stock: () => stockForTenants(ctx),
+          questions: () => ({
+            ask: async (asker, asked) =>
+              (await ctx.get(authorQuestionsKey, false)?.points.ask(asker, asked)) ?? {
+                kind: 'unavailable',
+              },
+          }),
         }),
       )
     },
