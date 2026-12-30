@@ -70,6 +70,7 @@ describe('configuration', () => {
         pageSize: 100,
         startupRetryDelaysMs: [1000, 5000, 30000],
         sessionBackoff: { initialMs: 5000, multiplier: 2, maxMs: 300000 },
+        unansweredChecks: 10,
       },
       pendingResolution: { retryIntervalMs: 5000, maxAttempts: 60 },
       controlReplay: {
@@ -80,7 +81,6 @@ describe('configuration', () => {
       },
       cascade: { intervalMs: 10000, steadyRepeats: 6, multiplier: 2, maxIntervalMs: 300000 },
       preEvaluation: { concurrency: 2, prewarm: false },
-      boundedRecovery: { maxInspectAttempts: 10, retryIntervalMs: 30000 },
       cache: { entryBudgetBytes: 67108864, snapshotSessions: 1024 },
     })
   })
@@ -103,6 +103,7 @@ describe('configuration', () => {
     'recoveryScan.sessionBackoff.initialMs',
     'recoveryScan.sessionBackoff.multiplier',
     'recoveryScan.sessionBackoff.maxMs',
+    'recoveryScan.unansweredChecks',
     'pendingResolution.retryIntervalMs',
     'pendingResolution.maxAttempts',
     'controlReplay.intervalMs',
@@ -114,8 +115,6 @@ describe('configuration', () => {
     'cascade.multiplier',
     'cascade.maxIntervalMs',
     'preEvaluation.concurrency',
-    'boundedRecovery.maxInspectAttempts',
-    'boundedRecovery.retryIntervalMs',
     'cache.entryBudgetBytes',
     'cache.snapshotSessions',
   ]

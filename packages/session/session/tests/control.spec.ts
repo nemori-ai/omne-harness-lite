@@ -21,6 +21,7 @@ import {
   readControlWork,
   turn,
 } from './fixtures/control-fixture.ts'
+import { defaultSchedulingPolicy } from '../src/policy.ts'
 import { TENANT_A, TENANT_B, type Harness } from './fixtures/harness.ts'
 
 const open: Harness[] = []
@@ -613,12 +614,7 @@ it('启动找回已保存控制', async () => {
 it('周期找回遗漏通知的控制', async () => {
   const f = await controlFixture({
     policy: {
-      recoveryScan: {
-        periodMs: 100,
-        pageSize: 100,
-        startupRetryDelaysMs: [1000, 5000, 30000],
-        sessionBackoff: { initialMs: 1, multiplier: 2, maxMs: 10 },
-      },
+      recoveryScan: { ...defaultSchedulingPolicy.recoveryScan, periodMs: 100 },
     },
   })
   open.push(f.h)

@@ -862,6 +862,38 @@ describe('an unknown commit is resolved with the same identity', () => {
       .filter(call => call.method === 'commit' && call.bound === 'startRun')
     expect(starts).toHaveLength(2)
   })
+
+  it('an operation that stays unknown is said once when the asking stops, not again on a later round', async () => {
+    const h = await service({
+      policy: { pendingResolution: { retryIntervalMs: 100, maxAttempts: 3 } },
+    })
+    await h.create()
+    h.view.onCommit(async (input, next) =>
+      input.command.kind === 'startRun'
+        ? fail({ kind: 'commit-unknown' as const, operation: input.command.input.operation })
+        : next(),
+    )
+    const said = () => h.diagnostics().filter(item => item.step === 'resolve')
+    const asked = () => h.view.calls().filter(call => call.method === 'queryOperation').length
+    const askedThrice = async () => {
+      const before = asked()
+      for (let made = 1; made <= 3; made += 1) {
+        await turn()
+        h.clock.controls.advance(100)
+        await vi.waitFor(() => expect(asked()).toBe(before + made))
+      }
+      await turn()
+    }
+    await h.accept('input-1')
+    await turn()
+    expect(said()).toEqual([])
+    await askedThrice()
+    expect(said()).toMatchObject([{ owner: 'C2', run: null, reason: 'still-owed' }])
+
+    await succeeded(await h.instance.maintain(TENANT_A), 'maintain').release()
+    await askedThrice()
+    expect(said()).toHaveLength(1)
+  })
 })
 
 describe('the advance trigger from a notice of another process, and the recovery scan after a restart', () => {

@@ -9,12 +9,13 @@ export type SchedulingPolicy = Readonly<{
     pageSize: number
     startupRetryDelaysMs: readonly [number, ...number[]]
     sessionBackoff: Readonly<{ initialMs: number; multiplier: number; maxMs: number }>
+    /** After how many checks in a row without an answer a session is said to be stuck; the scan goes on asking. */
+    unansweredChecks: number
   }>
   pendingResolution: Readonly<{ retryIntervalMs: number; maxAttempts: number }>
   controlReplay: RepeatPolicy
   cascade: RepeatPolicy
   preEvaluation: Readonly<{ concurrency: number; prewarm: false }>
-  boundedRecovery: Readonly<{ maxInspectAttempts: number; retryIntervalMs: number }>
   cache: Readonly<{ entryBudgetBytes: number; snapshotSessions: number }>
 }>
 
@@ -36,12 +37,12 @@ export const defaultSchedulingPolicy: SchedulingPolicy = Object.freeze({
     pageSize: 100,
     startupRetryDelaysMs: Object.freeze([1000, 5000, 30000] as const),
     sessionBackoff: Object.freeze({ initialMs: 5000, multiplier: 2, maxMs: 300000 }),
+    unansweredChecks: 10,
   }),
   pendingResolution: Object.freeze({ retryIntervalMs: 5000, maxAttempts: 60 }),
   controlReplay: REPEATS,
   cascade: Object.freeze({ ...REPEATS }),
   preEvaluation: Object.freeze({ concurrency: 2, prewarm: false as const }),
-  boundedRecovery: Object.freeze({ maxInspectAttempts: 10, retryIntervalMs: 30000 }),
   cache: Object.freeze({ entryBudgetBytes: 67108864, snapshotSessions: 1024 }),
 })
 
@@ -65,6 +66,7 @@ const NUMERIC_FIELDS: readonly (readonly [string, Rule])[] = [
   ['recoveryScan.sessionBackoff.initialMs', 'interval'],
   ['recoveryScan.sessionBackoff.multiplier', 'interval'],
   ['recoveryScan.sessionBackoff.maxMs', 'interval'],
+  ['recoveryScan.unansweredChecks', 'count'],
   ['pendingResolution.retryIntervalMs', 'interval'],
   ['pendingResolution.maxAttempts', 'count'],
   ['controlReplay.intervalMs', 'interval'],
@@ -76,8 +78,6 @@ const NUMERIC_FIELDS: readonly (readonly [string, Rule])[] = [
   ['cascade.multiplier', 'interval'],
   ['cascade.maxIntervalMs', 'interval'],
   ['preEvaluation.concurrency', 'count'],
-  ['boundedRecovery.maxInspectAttempts', 'count'],
-  ['boundedRecovery.retryIntervalMs', 'interval'],
   ['cache.entryBudgetBytes', 'count'],
   ['cache.snapshotSessions', 'count'],
 ]

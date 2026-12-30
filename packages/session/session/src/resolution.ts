@@ -1,6 +1,7 @@
 import type { SessionFaces, SessionOperationId } from '@omne-harness/session-contract'
 import type { Lifecycle } from './lifecycle.ts'
 import type { SchedulingPolicy } from './policy.ts'
+import { sayOwed } from './repeats.ts'
 import { sessionKey, type Scheduling, type SessionRef } from './scheduling.ts'
 
 export type Resolution = Readonly<{
@@ -17,6 +18,8 @@ export function createResolution<P>(
 ): Resolution {
   const { lifecycle, policy, scheduling, maintainer } = input
   const watching = new Set<string>()
+  /** Operations said to stay unknown, until an answer comes: a later round that asks again does not say it again. */
+  const said = new Set<string>()
   return {
     watch: (ref, operation, resume) => {
       const key = `${sessionKey(ref)}\u0000${operation}`
@@ -36,9 +39,13 @@ export function createResolution<P>(
               operation,
             })
             if ('failure' in answer || answer.ok.kind === 'unknown') continue
+            said.delete(key)
             await resume()
             return
           }
+          if (said.has(key)) return
+          said.add(key)
+          sayOwed(lifecycle, ref, { step: 'resolve', run: null, detail: operation })
         } finally {
           watching.delete(key)
         }

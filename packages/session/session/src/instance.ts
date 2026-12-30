@@ -230,6 +230,7 @@ export function createSessionInstance<P>(
   const recovery = createRecovery({
     dependencies,
     lifecycle,
+    policy,
     scheduling,
     coordinator: faces.coordinator,
     known,
