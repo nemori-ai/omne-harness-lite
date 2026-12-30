@@ -1,6 +1,7 @@
 import type { ExitId } from './body.ts'
 import type {
   Attendance,
+  Broke,
   GoalOutcome,
   GoalState,
   GoalStatus,
@@ -16,8 +17,10 @@ type Live = Active | Paused
 /** What happens to a goal: one event is one column of the table in the specification. */
 export type GoalEvent =
   | Readonly<{ kind: 'set'; attendance: Attendance }>
-  | Readonly<{ kind: 'revise'; confirmed: boolean }>
-  | Readonly<{ kind: 'pause' | 'resume' | 'cancel' | 'abort' }>
+  /** `goesOn`: a paused goal goes on by it. `spent`: the budget still has none left of what stopped it. */
+  | Readonly<{ kind: 'revise'; goesOn: boolean; spent: boolean }>
+  | Readonly<{ kind: 'resume'; spent: boolean }>
+  | Readonly<{ kind: 'pause' | 'cancel' | 'abort' }>
   | Readonly<{ kind: 'settle-by-exit'; exit: ExitId; counts: 'success' | 'failure' }>
   | Readonly<{
       kind: 'observe'
@@ -32,7 +35,8 @@ export type GoalEvent =
       running: boolean
       verdict: Verdict
     }>
-  | Readonly<{ kind: 'interrupt'; again: boolean }>
+  | Readonly<{ kind: 'interrupt'; again: true }>
+  | Readonly<{ kind: 'interrupt'; again: false; broke: Broke }>
 export type GoalEventKind = GoalEvent['kind']
 
 /** What the caller does once the write stood: let the round end or not, and what to send. */
@@ -52,6 +56,7 @@ export type Refusal =
   | 'nobody-attends'
   | 'attended'
   | 'not-its-cause'
+  | 'budget-used-up'
 export type Transition =
   | Readonly<{ kind: 'changed'; next: SetGoalState; effects: readonly Effect[] }>
   | Readonly<{ kind: 'unchanged'; effects: readonly Effect[] }>
@@ -83,6 +88,8 @@ const revised = <G extends Live>({ seen: _seen, ...goal }: G) => ({
   stalled: 0,
   gap: null,
 })
+const heldByBudget = ({ pause }: Paused, spent: boolean): boolean =>
+  spent && pause.by === 'verdict' && pause.row === 3
 /** A person's events have nobody to send them where nobody attends. */
 const attended = (goal: Live, then: () => Transition): Transition =>
   goal.attendance === 'attended' ? then() : refused('nobody-attends')
@@ -100,7 +107,7 @@ function begin(state: GoalState, event: Extract<GoalEvent, { kind: 'set' }>): Tr
   return to(next, 'wake')
 }
 
-const PAUSE_CAUSE = { 6: 5, 7: 6, 8: 7, 9: 8 } as const
+const PAUSE_CAUSE = { 4: 3, 6: 5, 7: 6, 8: 7, 9: 8 } as const
 const OUTCOME_OF: Readonly<Record<7 | 8 | 9, GoalOutcome>> = {
   7: { kind: 'unattainable' },
   8: { kind: 'stalled' },
@@ -120,13 +127,13 @@ const brokenOff = (goal: Active): Active => ({
   interrupted: (goal.interrupted ?? 0) + 1,
 })
 const unbroken = ({ interrupted: _broke, ...goal }: Active): Active => goal
-const KEPT_BREAKING: Pause = { by: 'verdict', row: 9, exit: null }
 
 function interrupted(goal: Active, event: Extract<GoalEvent, { kind: 'interrupt' }>): Transition {
   if (event.again) return to(brokenOff(goal), 'again')
-  return goal.attendance === 'unattended'
-    ? to(settle(goal, { kind: 'aborted' }))
-    : to({ ...goal, status: 'paused', pause: KEPT_BREAKING }, ASK)
+  const { broke } = event
+  if (goal.attendance === 'unattended') return to(settle(goal, { kind: 'aborted', broke }))
+  const pause: Pause = { by: 'verdict', row: 9, exit: null, broke }
+  return to({ ...goal, status: 'paused', pause }, ASK)
 }
 
 function ruled(goal: Active, verdict: Verdict): Changed {
@@ -145,11 +152,14 @@ function ruled(goal: Active, verdict: Verdict): Changed {
     'exit' in verdict
       ? { kind: 'exit', exit: verdict.exit, counts: verdict.counts }
       : OUTCOME_OF[verdict.row]
-  if (verdict.row < 6 || goal.attendance === 'unattended') return to(settle(goal, outcome), 'pass')
+  if (verdict.row === 3 || verdict.row === 5 || goal.attendance === 'unattended')
+    return to(settle(goal, outcome), 'pass')
   const pause: Pause = {
     by: 'verdict',
-    row: PAUSE_CAUSE[verdict.row as 6 | 7 | 8 | 9],
+    row: PAUSE_CAUSE[verdict.row],
     exit: 'exit' in verdict ? verdict.exit : null,
+    ...(verdict.row === 4 ? { spent: verdict.spent } : {}),
+    ...(verdict.row === 8 && verdict.idle ? { idle: true } : {}),
   }
   const stalled = verdict.row === 8 ? verdict.stalled : goal.stalled
   return to({ ...goal, stalled, status: 'paused', pause }, 'pass', 'tell-person')
@@ -178,7 +188,14 @@ function evidenced(goal: Active, event: Arrived): Arrival {
   return to(step.next, 'record', ...step.effects.filter(effect => !OF_A_CANDIDATE.has(effect)))
 }
 
-const kept = (_goal: Paused, event: Arrived): Arrival => (event.current ? RECORD : DROP)
+/** What comes in while a goal is stopped is kept and not ruled on. One stopped by its budget is the exception when nothing is left to do: it needs no more of it. */
+function kept(goal: Paused, event: Arrived): Arrival {
+  if (!event.current) return DROP
+  const byBudget = goal.pause.by === 'verdict' && goal.pause.row === 3
+  return byBudget && event.verdict.row === 1
+    ? to(settle(goal, { kind: 'achieved' }), 'record')
+    : RECORD
+}
 
 const abort = (goal: Live): Transition =>
   goal.attendance === 'attended' ? refused('attended') : to(settle(goal, { kind: 'aborted' }))
@@ -203,7 +220,8 @@ const TABLE: { readonly [K in GoalEventKind]: Row<K> } = {
     paused: (goal, event) =>
       attended(goal, () => {
         const next = revised(goal)
-        return event.confirmed ? to(resumed(next), 'wake') : to(next)
+        const goesOn = event.goesOn && !heldByBudget(goal, event.spent)
+        return goesOn ? to(resumed(next), 'wake') : to(next)
       }),
     settled: () => NO_LIVE,
   },
@@ -217,7 +235,10 @@ const TABLE: { readonly [K in GoalEventKind]: Row<K> } = {
   resume: {
     none: () => NO_LIVE,
     active: goal => attended(goal, () => SAME),
-    paused: goal => attended(goal, () => to(resumed(goal), 'wake')),
+    paused: (goal, event) =>
+      attended(goal, () =>
+        heldByBudget(goal, event.spent) ? refused('budget-used-up') : to(resumed(goal), 'wake'),
+      ),
     settled: () => NO_LIVE,
   },
   cancel: {

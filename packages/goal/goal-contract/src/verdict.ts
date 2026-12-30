@@ -10,7 +10,7 @@ import type {
   RuleId,
 } from './body.ts'
 import type { GoalLimits } from './limits.ts'
-import type { Gap } from './state.ts'
+import type { Gap, SpentUnit } from './state.ts'
 import { awaited, examined, verificationOf } from './verification.ts'
 
 export const CriterionReadingSchema = z.enum([
@@ -39,10 +39,12 @@ export type Findings = Readonly<{
 export type Verdict =
   | Readonly<{ row: 1 }>
   | Readonly<{ row: 2; hand: readonly CriterionId[]; asks: readonly CriterionId[] }>
-  | Readonly<{ row: 3 | 4 | 5 | 6; exit: ExitId; counts: 'success' | 'failure' }>
+  | Readonly<{ row: 3 | 5 | 6; exit: ExitId; counts: 'success' | 'failure' }>
+  | Readonly<{ row: 4; exit: ExitId; counts: 'success' | 'failure'; spent: SpentUnit }>
   | Readonly<{ row: 7 }>
   | Readonly<{ row: 9; again: boolean }>
-  | Readonly<{ row: 8 | 10; stalled: number; gap: Gap; seen?: string }>
+  | Readonly<{ row: 8; stalled: number; gap: Gap; seen?: string; idle?: true }>
+  | Readonly<{ row: 10; stalled: number; gap: Gap; seen?: string }>
 export type Progressed = Readonly<{
   rounds: number
   stalled: number
@@ -120,6 +122,15 @@ function waiting(body: GoalBody, findings: Findings): Waits | undefined {
 type Unit = Exit['limits'][number]['unit']
 const usedUp = (budget: Exit, unit: Unit, used: number): boolean =>
   budget.limits.some(limit => limit.unit === unit && used >= limit.amount)
+/** Whether the budget of this body still has none left of what stopped the goal. */
+export function stillSpent(
+  body: GoalBody,
+  spent: SpentUnit,
+  { rounds, examinations }: Readonly<{ rounds: number; examinations: number }>,
+): boolean {
+  const budget = body.exits.find(exit => exit.kind === 'budget')
+  return budget !== undefined && usedUp(budget, spent, spent === 'rounds' ? rounds : examinations)
+}
 const allows = (budget: Exit, unit: Unit): boolean =>
   budget.limits.some(limit => limit.unit === unit)
 
@@ -138,7 +149,7 @@ function stands(body: GoalBody, findings: Findings, exit: Exit): boolean {
   })
 }
 
-const named = (row: 3 | 4 | 5 | 6, exit: Exit): Verdict => ({
+const named = (row: 3 | 5 | 6, exit: Exit): Verdict => ({
   row,
   exit: exit.id,
   counts: exit.counts,
@@ -150,11 +161,12 @@ const achieved = (body: GoalBody, findings: Findings): boolean =>
   !body.rules.some(entry => findings.rules[entry.id] === 'broken')
 
 /** Rows 3 and 4: the budget is reached; a good-enough exit whose standing all holds comes first. */
-function spent(budget: Exit, body: GoalBody, findings: Findings): Verdict {
+function spent(budget: Exit, unit: SpentUnit, body: GoalBody, findings: Findings): Verdict {
   const enough = body.exits.find(
     exit => exit.kind === 'good-enough' && stands(body, findings, exit),
   )
-  return enough === undefined ? named(4, budget) : named(3, enough)
+  if (enough !== undefined) return named(3, enough)
+  return { row: 4, exit: budget.id, counts: budget.counts, spent: unit }
 }
 
 /** Rows 5 to 7: what the judge saw come about, a condition before a person's call before a dead end. */
@@ -177,8 +189,10 @@ function waitsOrSpent(body: GoalBody, progress: Progressed, findings: Findings) 
   const left =
     allows(budget, 'examinations') && !usedUp(budget, 'examinations', progress.examinations)
   if (waits !== undefined && (toHand === 0 || left)) return { row: 2, ...waits } as const
-  const reached = waits !== undefined || usedUp(budget, 'rounds', progress.rounds)
-  return reached ? spent(budget, body, findings) : undefined
+  if (waits !== undefined) return spent(budget, 'examinations', body, findings)
+  return usedUp(budget, 'rounds', progress.rounds)
+    ? spent(budget, 'rounds', body, findings)
+    : undefined
 }
 
 /** The verdict table: what a current observation of an active goal comes to. Attendance is applied by the transition. */
@@ -201,7 +215,7 @@ export function rule(
     return { row: 10, stalled: 0, gap, ...read }
   const best = progress.gap
   if (sight !== undefined && sight === progress.seen)
-    return { row: 8, stalled: progress.stalled, gap: best, ...read }
+    return { row: 8, stalled: progress.stalled, gap: best, idle: true, ...read }
   const stalled = progress.stalled + 1
   return { row: stalled >= limits.stall ? 8 : 10, stalled, gap: best, ...read }
 }

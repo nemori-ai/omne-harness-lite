@@ -1,4 +1,10 @@
-import { gapTable, renderBody, renderGap, type GoalRecord } from '@omne-harness/goal-contract'
+import {
+  gapTable,
+  renderBody,
+  renderGap,
+  stopReason,
+  type GoalRecord,
+} from '@omne-harness/goal-contract'
 import type { Reached } from './port.ts'
 import type { ArgumentsOf } from './protocol.ts'
 import { answered, type Answer } from './results.ts'
@@ -10,9 +16,11 @@ const UNKNOWN = { kind: 'unknown' } as const
 function standing(record: GoalRecord): string {
   const { state } = record
   const used = `revision ${String(state.revision)}, ${String(state.rounds)} rounds used`
-  if (state.status === 'paused') return `paused by ${state.pause.by} (${used})`
+  const why = stopReason(record)
+  const told = why === null ? '' : `. The person was told: ${why}`
+  if (state.status === 'paused') return `paused by ${state.pause.by} (${used})${told}`
   return state.status === 'settled'
-    ? `settled: ${state.outcome.kind} (${used})`
+    ? `settled: ${state.outcome.kind} (${used})${told}`
     : `in progress (${used})`
 }
 

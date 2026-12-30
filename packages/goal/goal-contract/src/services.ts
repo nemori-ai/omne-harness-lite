@@ -14,7 +14,8 @@ export type GoalCaller = Readonly<{ tenant: string; subject: unknown }>
 
 export type Proposal =
   | Readonly<{ kind: 'set'; draft: unknown }>
-  | Readonly<{ kind: 'revise'; changes: unknown }>
+  /** `goesOn`: said directly, a paused goal goes on with the revision, in the same write. */
+  | Readonly<{ kind: 'revise'; changes: unknown; goesOn?: boolean }>
 
 export type GoalRefusal =
   | Readonly<{ kind: 'denied' }>

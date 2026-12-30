@@ -8,6 +8,7 @@ let position = 0
 type Seen = { generation: number; revision: number; rounds: number; written: string }
 let seen: Seen | null = null
 let faults: string[] = []
+let endedUnasked = false
 
 const REVISIONS = 3
 const ROUNDS = 2
@@ -23,6 +24,9 @@ function apply(event: GoalEvent, by: 'person' | 'creator' | 'work'): readonly Ef
   // How often it broke off is the matter of goal-goes-on.
   if (step.kind === 'changed') state = { ...step.next, interrupted: undefined } as GoalState
   const after = state
+  if (by === 'work' && after.status === 'settled' && before.status === 'active')
+    if (after.attendance === 'attended' && after.outcome.kind === 'exit')
+      if (after.outcome.exit === 'X2') endedUnasked = true
   if (before.status !== 'none' && after.status !== 'none') {
     const newGoal = after.generation !== before.generation
     if (newGoal && live(before)) fault('a second goal beside a live one')
@@ -48,11 +52,20 @@ function apply(event: GoalEvent, by: 'person' | 'creator' | 'work'): readonly Ef
 export const doSet = (attendance: Attendance) => {
   if (state.generation < 2) apply({ kind: 'set', attendance }, 'person')
 }
-export const doRevise = (confirmed: boolean) => {
+/** `spent`: whether the budget, as this event finds or leaves it, has none left of what ran out. */
+export const doRevise = (goesOn: boolean, spent: boolean) => {
   if ('revision' in state && state.revision < REVISIONS)
-    apply({ kind: 'revise', confirmed }, 'person')
+    apply({ kind: 'revise', goesOn, spent }, 'person')
 }
-export const doPersonSays = (kind: 'pause' | 'resume' | 'cancel') => void apply({ kind }, 'person')
+export const doPersonResumes = (spent: boolean) => {
+  const before = state
+  const by = before.status === 'paused' ? before.pause : null
+  const held = by?.by === 'verdict' && by.row === 3 && spent
+  apply({ kind: 'resume', spent }, 'person')
+  if (before.status === 'paused' && (state.status === 'active') === held)
+    fault('a goal went on without a budget, or was held with one')
+}
+export const doPersonSays = (kind: 'pause' | 'cancel') => void apply({ kind }, 'person')
 export const doAbort = () => void apply({ kind: 'abort' }, 'creator')
 export const doSettleByExit = (exit: 'X1' | 'X2') =>
   void apply({ kind: 'settle-by-exit', exit, counts: 'failure' }, 'person')
@@ -69,6 +82,7 @@ export const doLooks = () => {
 const VERDICTS: Readonly<Record<string, Verdict>> = {
   achieved: { row: 1 },
   waits: { row: 2, hand: ['A1'], asks: ['A2'] },
+  spent: { row: 4, exit: 'X2', counts: 'failure', spent: 'rounds' },
   exit: { row: 5, exit: 'X1', counts: 'failure' },
   hopeless: { row: 7 },
   stalled: { row: 8, stalled: 9, gap: { open: 1, remaining: {} } },
@@ -76,11 +90,23 @@ const VERDICTS: Readonly<Record<string, Verdict>> = {
   silent: { row: 9, again: true },
   goOn: { row: 10, stalled: 1, gap: { open: 1, remaining: {} } },
 }
-type Ruling = 'achieved' | 'waits' | 'exit' | 'hopeless' | 'stalled' | 'mute' | 'silent' | 'goOn'
+type Ruling =
+  | 'achieved'
+  | 'waits'
+  | 'spent'
+  | 'exit'
+  | 'hopeless'
+  | 'stalled'
+  | 'mute'
+  | 'silent'
+  | 'goOn'
 /** A round broke off: the goal goes on later, or stops. */
 export const doBreaksOff = (again: boolean) => {
   const before = state
-  const effects = apply({ kind: 'interrupt', again }, 'work')
+  const effects = apply(
+    again ? { kind: 'interrupt', again } : { kind: 'interrupt', again, broke: 'kept-breaking' },
+    'work',
+  )
   const goesOn = before.status === 'active' && again
   if (effects.includes('again') !== goesOn) fault('a goal that broke off was left alone')
   if (!live(before) && state !== before) fault('nothing broke off here')
@@ -111,13 +137,29 @@ export const doRules = (ruling: Ruling) => {
     fault('a run was neither let go nor held')
   seen = null
 }
-export const doEvidence = (current: boolean, running: boolean, ruling: Ruling) => {
+/** What came of a batch out of date, or while a round is going, is never ruled on: what it would come to does not matter. */
+export const doEvidenceAside = (current: boolean) => evidence(current, true, 'achieved')
+export const doOldEvidence = () => evidence(false, false, 'achieved')
+export const doEvidence = (ruling: Ruling) => evidence(true, false, ruling)
+function evidence(current: boolean, running: boolean, ruling: Ruling) {
   if (ruling === 'goOn' && 'rounds' in state && state.rounds >= ROUNDS) return
   const before = state
   const effects = apply({ kind: 'evidence', current, running, verdict: VERDICTS[ruling]! }, 'work')
   if ((!current || running) && state !== before) fault('evidence moved a goal it may not')
   if (effects.includes('pass') || effects.includes('veto')) fault('evidence answered a run')
 }
+
+/** A person who is there is asked before the budget ends their goal: only their own word settles it by that exit. */
+export const invTheBudgetAsksWhoIsThere = () => !endedUnasked
+/** Where a goal stopped, its person can always give it up, and settle it by the exit that stopped it. */
+export const invAStoppedGoalIsNeverStuck = () =>
+  state.status !== 'paused' ||
+  (transition(state, { kind: 'cancel' }).kind === 'changed' &&
+    transition(state, { kind: 'resume', spent: false }).kind === 'changed' &&
+    (state.pause.by === 'person' ||
+      state.pause.exit === null ||
+      transition(state, { kind: 'settle-by-exit', exit: state.pause.exit, counts: 'failure' })
+        .kind === 'changed'))
 
 export const invNothingWentWrong = () => faults.length === 0
 export const invAnOutcomeOnlyWhenSettled = () => (state.status === 'settled') === 'outcome' in state

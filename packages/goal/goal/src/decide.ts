@@ -13,6 +13,7 @@ import {
   NO_READINGS,
   renderBody,
   reviseBody,
+  spentUnder,
   transition,
   validateDraft,
   type AnsweredCard,
@@ -157,12 +158,8 @@ function attendanceOf(current: GoalRecord | null, input: WriteInput): Attendance
   return standsFor(current, byCreator ? 'unattended' : input.attendance)
 }
 
-const writeEventOf = (
-  proposal: WriteInput['proposal'],
-  attendance: Attendance,
-  confirmed: boolean,
-): GoalEvent =>
-  proposal.kind === 'set' ? { kind: 'set', attendance } : { kind: 'revise', confirmed }
+const holdsBack = (current: GoalRecord | null, body: GoalBody | undefined): boolean =>
+  current !== null && spentUnder(current, body) !== null
 
 /** The state and the body this write comes to, or why it does not stand: the card, then the state, then the body. */
 function stand(current: GoalRecord | null, input: WriteInput): Stood | Decided {
@@ -172,9 +169,17 @@ function stand(current: GoalRecord | null, input: WriteInput): Stood | Decided {
   const stop = cardRefusal(entrance, state, attendance)
   if (stop !== null) return stop
   const byCard = entrance.via === 'card'
-  const step = transition(state, writeEventOf(proposal, attendance, byCard))
-  if (step.kind === 'refused') return refused({ kind: 'state', reason: step.reason })
   const checked = proposedBody(current, proposal, contextOf(attendance, input.rules, entrance))
+  const event: GoalEvent =
+    proposal.kind === 'set'
+      ? { kind: 'set', attendance }
+      : {
+          kind: 'revise',
+          goesOn: byCard || proposal.goesOn === true,
+          spent: checked.kind === 'valid' && holdsBack(current, checked.body),
+        }
+  const step = transition(state, event)
+  if (step.kind === 'refused') return refused({ kind: 'state', reason: step.reason })
   if (checked.kind === 'invalid') return refused({ kind: 'invalid', issues: checked.issues })
   if (checked.kind !== 'valid' || step.kind !== 'changed')
     return refused({ kind: 'state', reason: 'no-live-goal' })
@@ -193,12 +198,13 @@ export function decideWrite(current: GoalRecord | null, input: WriteInput): Deci
   const { state, body } = stood
   const before = input.proposal.kind === 'revise' ? current : null
   const version = (current?.version ?? 0) + 1
-  const request = `start/${String(state.generation)}/${String(version)}`
+  const kind = input.proposal.kind === 'set' ? 'start' : 'resume'
+  const request = `${kind}/${String(state.generation)}/${String(version)}`
   const prior =
     typeof input.priorContext === 'string' && input.priorContext.trim() !== ''
       ? { priorContext: input.priorContext }
       : {}
-  const wake = stood.wakes ? ({ kind: 'start', request, ...prior } as const) : null
+  const wake = stood.wakes ? ({ kind, request, ...prior } as const) : null
   const kept = before === null ? fresh(input.moment) : carried(before, body)
   const history = [...kept.history, provenanceOf(input, state.revision, kept.history)]
   return {
@@ -256,9 +262,10 @@ export function describeProposal(
 type Attest = Extract<GoalCommand, { kind: 'attest' }>
 export type StateCommand = Exclude<GoalCommand, Attest>
 
-function eventOf(body: GoalBody | null, command: StateCommand): GoalEvent | null {
+function eventOf(current: GoalRecord | null, command: StateCommand): GoalEvent | null {
+  if (command.kind === 'resume') return { kind: 'resume', spent: holdsBack(current, current?.body) }
   if (command.kind !== 'settle-by-exit') return { kind: command.kind }
-  const exit = body?.exits.find(entry => entry.id === command.exit)
+  const exit = current?.body.exits.find(entry => entry.id === command.exit)
   return exit === undefined ? null : { kind: 'settle-by-exit', exit: exit.id, counts: exit.counts }
 }
 
@@ -271,7 +278,7 @@ export function decideCommand(
   if (generation !== undefined && current?.state.generation !== generation)
     return refused({ kind: 'another-goal' })
   if (current === null) return commandedNothing(command)
-  const event = eventOf(current.body, command)
+  const event = eventOf(current, command)
   if (event === null) return refused({ kind: 'state', reason: 'not-its-cause' })
   const step = transition(current.state, event)
   if (step.kind === 'refused') return refused({ kind: 'state', reason: step.reason })

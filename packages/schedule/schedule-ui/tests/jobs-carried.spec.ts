@@ -24,11 +24,15 @@ describe('where a Job is carried out, in one line', () => {
   it.each([
     ['achieved', undefined],
     ['exit:0', undefined],
-    ['exit:X2', '退出码 X2'],
+    ['exit:3', '退出码 3'],
+    ['exit:X2', '照退出 X2 收场'],
     ['unattainable', '目标无法达成'],
     ['stalled', '目标停滞了'],
     ['judge-unavailable', '没能判断目标达没达成'],
     ['aborted', '中途停了'],
+    ['aborted:kept-breaking', '接连中断，停下了'],
+    ['aborted:handoffs-spent', '交接次数用完，停下了'],
+    ['aborted:model-refused', '型号拒绝了请求，停下了'],
     ['cancelled', '被取消了'],
   ])(
     'reads the end %s of the goal in words only when it is not the one asked; no definition, nothing delivered',

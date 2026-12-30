@@ -67,9 +67,9 @@ const cell = (state: GoalState, event: GoalEvent): Cell => {
 describe('the transition table, cell by cell', () => {
   const EVENTS: Readonly<Record<string, GoalEvent>> = {
     set,
-    revise: { kind: 'revise', confirmed: false },
+    revise: { kind: 'revise', goesOn: false, spent: false },
     pause: { kind: 'pause' },
-    resume: { kind: 'resume' },
+    resume: { kind: 'resume', spent: false },
     cancel: { kind: 'cancel' },
     'settle-by-exit': { kind: 'settle-by-exit', exit: X3, counts: 'failure' },
     observe: observe(CONTINUE),
@@ -159,17 +159,17 @@ describe('what each cell does', () => {
   })
 
   it('a revision takes the next revision number and keeps the rounds used', () => {
-    expect(transition(active(), { kind: 'revise', confirmed: false })).toMatchObject({
+    expect(transition(active(), { kind: 'revise', goesOn: false, spent: false })).toMatchObject({
       kind: 'changed',
       next: { status: 'active', revision: 2, rounds: 3 },
     })
   })
 
   it('a paused goal revised from the panel stays paused; one revised by a confirmed card resumes', () => {
-    expect(transition(paused(), { kind: 'revise', confirmed: false })).toMatchObject({
+    expect(transition(paused(), { kind: 'revise', goesOn: false, spent: false })).toMatchObject({
       next: { status: 'paused', revision: 2, pause: { by: 'person' } },
     })
-    expect(transition(paused(), { kind: 'revise', confirmed: true })).toMatchObject({
+    expect(transition(paused(), { kind: 'revise', goesOn: true, spent: false })).toMatchObject({
       next: { status: 'active', revision: 2 },
       effects: ['wake'],
     })
@@ -179,7 +179,7 @@ describe('what each cell does', () => {
     expect(transition(active(), { kind: 'pause' })).toMatchObject({
       next: { status: 'paused', pause: { by: 'person' } },
     })
-    expect(transition(paused(), { kind: 'resume' })).toMatchObject({
+    expect(transition(paused(), { kind: 'resume', spent: false })).toMatchObject({
       next: { status: 'active' },
       effects: ['wake'],
     })
@@ -214,13 +214,70 @@ describe('what each cell does', () => {
   })
 })
 
+describe('a goal that used up its budget', () => {
+  const held = paused({ by: 'verdict', row: 3, exit: X3, spent: 'rounds' })
+
+  it('does not go on while the budget holds no more: neither a resume nor a revision sends it on', () => {
+    expect(cell(held, { kind: 'resume', spent: true })).toBe('budget-used-up')
+    expect(transition(held, { kind: 'revise', goesOn: true, spent: true })).toMatchObject({
+      next: { status: 'paused', revision: 2, pause: { row: 3 } },
+      effects: [],
+    })
+  })
+
+  it('goes on once it holds more, by a resume or by the revision that gave it more', () => {
+    for (const event of [
+      { kind: 'resume', spent: false },
+      { kind: 'revise', goesOn: true, spent: false },
+    ] as const)
+      expect(transition(held, event)).toMatchObject({
+        next: { status: 'active', rounds: 3 },
+        effects: ['wake'],
+      })
+  })
+
+  it('settles by that exit when its person says so, and only by that one', () => {
+    expect(transition(held, { kind: 'settle-by-exit', exit: X3, counts: 'failure' })).toMatchObject(
+      { next: { status: 'settled', outcome: { kind: 'exit', exit: X3, counts: 'failure' } } },
+    )
+    expect(cell(held, { kind: 'settle-by-exit', exit: 'X2', counts: 'failure' })).toBe(
+      'not-its-cause',
+    )
+  })
+
+  it('is achieved when what comes in leaves nothing to do, and is kept stopped by anything short of that', () => {
+    expect(transition(held, arrived({ row: 1 }))).toMatchObject({
+      next: { status: 'settled', outcome: { kind: 'achieved' } },
+      effects: ['record'],
+    })
+    expect(transition(held, arrived({ row: 7 }))).toEqual({
+      kind: 'unchanged',
+      effects: ['record'],
+    })
+    expect(transition(held, arrived({ row: 1 }, { current: false }))).toEqual({
+      kind: 'unchanged',
+      effects: [],
+    })
+  })
+
+  it('what else stopped a goal is not held by a budget that is used up', () => {
+    for (const pause of [
+      { by: 'person' },
+      { by: 'verdict', row: 7, exit: null },
+      { by: 'verdict', row: 9, exit: null, broke: 'cannot-fit' },
+    ] as const)
+      expect(cell(paused(pause), { kind: 'resume', spent: true })).toBe('active')
+  })
+})
+
 describe('who may send what', () => {
   const unattended = active({ attendance: 'unattended' })
   it.each(['pause', 'resume'] as const)('nobody %ss a goal where nobody is', kind => {
-    expect(cell(unattended, { kind })).toBe('nobody-attends')
+    const event: GoalEvent = kind === 'resume' ? { kind, spent: false } : { kind }
+    expect(cell(unattended, event)).toBe('nobody-attends')
   })
   it('the body is frozen in an unattended session: no revision, no settling by hand', () => {
-    expect(cell(unattended, { kind: 'revise', confirmed: false })).toBe('nobody-attends')
+    expect(cell(unattended, { kind: 'revise', goesOn: false, spent: false })).toBe('nobody-attends')
     expect(cell(unattended, EXIT_HERE)).toBe('not-its-cause')
   })
   const EXIT_HERE: GoalEvent = { kind: 'settle-by-exit', exit: X3, counts: 'failure' }
@@ -240,7 +297,10 @@ describe('who may send what', () => {
 
 describe('work that broke off', () => {
   const broke = (state: GoalState, again: boolean) =>
-    transition(state, { kind: 'interrupt', again })
+    transition(
+      state,
+      again ? { kind: 'interrupt', again } : { kind: 'interrupt', again, broke: 'cannot-fit' },
+    )
 
   it('goes on after a while, counted beside the rounds and not among them', () => {
     const once = broke(active({ stalled: 2, gap: GAP }), true)
@@ -254,11 +314,11 @@ describe('work that broke off', () => {
 
   it('stops where it is not to go on: the person decides where one attends, and it is aborted where nobody does', () => {
     expect(broke(active(), false)).toMatchObject({
-      next: { status: 'paused', pause: { by: 'verdict', row: 9, exit: null } },
+      next: { status: 'paused', pause: { by: 'verdict', row: 9, exit: null, broke: 'cannot-fit' } },
       effects: ['tell-person'],
     })
     expect(broke(active({ attendance: 'unattended' }), false)).toMatchObject({
-      next: { status: 'settled', outcome: { kind: 'aborted' } },
+      next: { status: 'settled', outcome: { kind: 'aborted', broke: 'cannot-fit' } },
       effects: [],
     })
   })
@@ -271,7 +331,7 @@ describe('work that broke off', () => {
       expect(step.next).not.toHaveProperty('interrupted')
     }
     const held = { ...often, status: 'paused', pause: { by: 'person' } } as GoalState
-    const resumed = transition(held, { kind: 'resume' })
+    const resumed = transition(held, { kind: 'resume', spent: false })
     expect(resumed.kind === 'changed' && resumed.next).not.toHaveProperty('interrupted')
   })
 
@@ -324,7 +384,7 @@ describe('an observation of an active goal', () => {
     })
   })
 
-  it.each([3, 4, 5] as const)('row %i settles by that exit, counted as the exit says', row => {
+  it.each([3, 5] as const)('row %i settles by that exit, counted as the exit says', row => {
     for (const counts of ['success', 'failure'] as const) {
       const result = transition(active(), observe({ row, exit: X3, counts }))
       expect(result).toMatchObject({
@@ -337,12 +397,22 @@ describe('an observation of an active goal', () => {
 
   const HANDED: readonly (readonly [Verdict, object, object])[] = [
     [
+      { row: 4, exit: X3, counts: 'failure', spent: 'rounds' },
+      { by: 'verdict', row: 3, exit: X3, spent: 'rounds' },
+      { kind: 'exit', exit: X3, counts: 'failure' },
+    ],
+    [
       { row: 6, exit: X3, counts: 'failure' },
       { by: 'verdict', row: 5, exit: X3 },
       { kind: 'exit', exit: X3, counts: 'failure' },
     ],
     [{ row: 7 }, { by: 'verdict', row: 6, exit: null }, { kind: 'unattainable' }],
     [{ row: 8, stalled: 3, gap: GAP }, { by: 'verdict', row: 7, exit: null }, { kind: 'stalled' }],
+    [
+      { row: 8, stalled: 3, gap: GAP, idle: true },
+      { by: 'verdict', row: 7, exit: null, idle: true },
+      { kind: 'stalled' },
+    ],
     [
       { row: 9, again: false },
       { by: 'verdict', row: 8, exit: null },
@@ -371,7 +441,7 @@ describe('an observation of an active goal', () => {
       if (
         result.kind === 'changed' &&
         result.next.status === 'settled' &&
-        outcome !== HANDED[0]![2]
+        outcome !== HANDED[1]![2]
       )
         expect(countsAs(result.next.outcome)).toBe('failure')
     },
@@ -397,14 +467,14 @@ describe('an observation of an active goal', () => {
     )
     expect(handed).toMatchObject({ next: { status: 'paused', stalled: 9 } })
     if (handed.kind !== 'changed') throw new Error(handed.kind)
-    expect(transition(handed.next, { kind: 'resume' })).toMatchObject({
+    expect(transition(handed.next, { kind: 'resume', spent: false })).toMatchObject({
       next: { status: 'active', stalled: 0, gap: GAP },
     })
   })
 
   it('a revision starts the measure of progress again: no best gap, no count, nothing read', () => {
     const working = active({ stalled: 4, gap: GAP, seen: 'sight-2' })
-    const revised = transition(working, { kind: 'revise', confirmed: false })
+    const revised = transition(working, { kind: 'revise', goesOn: false, spent: false })
     if (revised.kind !== 'changed') throw new Error(revised.kind)
     expect(revised.next).toEqual(active({ revision: 2, stalled: 0, gap: null }))
   })
@@ -454,7 +524,7 @@ describe('the readings of a batch arriving', () => {
   })
 
   it('with no round going, the other rows do what they do to an observation, without the letting go', () => {
-    expect(run(active(), arrived({ row: 4, exit: X3, counts: 'failure' }))).toMatchObject({
+    expect(run(active(), arrived({ row: 5, exit: X3, counts: 'failure' }))).toMatchObject({
       next: { status: 'settled', outcome: { kind: 'exit', exit: X3 } },
       effects: ['record'],
     })

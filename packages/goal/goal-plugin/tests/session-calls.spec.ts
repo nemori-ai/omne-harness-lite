@@ -115,6 +115,22 @@ describe('what goals ask of the history of a session', () => {
     expect(await calls([]).of.head(AT)).toEqual(read(null))
   })
 
+  it('says how a round failed; what no longer fits is told as handoffs spent once the session was told so', async () => {
+    const ended = (run: string, kind: string): Entry => ({
+      id: `end-${run}`,
+      kind: 'run.terminal',
+      payload: { terminal: { run }, end: { failure: { kind } } },
+    })
+    const limit = { id: 'limit', kind: 'session.handoff-limit-reached', payload: { handoffs: 5 } }
+    const of = (log: readonly Entry[], how = {}) => calls(log, how).of.failure({ ...AT, run: 'r1' })
+    expect(await of([ended('r1', 'cannot-fit')])).toEqual(read('cannot-fit'))
+    expect(await of([limit, ended('r1', 'cannot-fit')])).toEqual(read('handoffs-spent'))
+    expect(await of([ended('r1', 'cannot-fit'), limit])).toEqual(read('handoffs-spent'))
+    expect(await of([limit, ended('r1', 'model-refused')])).toEqual(read('model-refused'))
+    expect(await of([limit])).toEqual(read(null))
+    expect(await of([limit, ended('r1', 'cannot-fit')], { broken: 1 })).toEqual(UNAVAILABLE)
+  })
+
   it('goes back page after page to what it looks for, and stops there', async () => {
     const log = [entry('e1', USER, 'do it'), started('r1'), ...FAR.slice(0, 5)]
     const w = calls(log)

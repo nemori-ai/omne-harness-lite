@@ -7,6 +7,7 @@ import {
   gapTable,
   GoalRecordSchema,
   handed,
+  handedNote,
   keptExamination,
   keptFindings,
   NO_EXAMINATION,
@@ -188,7 +189,10 @@ describe('an observation of a goal with criteria that wait', () => {
   })
 
   it('takes back the batch that is out when the goal settles', () => {
-    const spent = recordOf({ state: active({ rounds: 50 }), examination: out() })
+    const spent = recordOf({
+      state: active({ rounds: 50, attendance: 'unattended' }),
+      examination: out(),
+    })
     const step = observe(spent, {
       ...HOW,
       call: 'call/0',
@@ -203,15 +207,16 @@ describe('an observation of a goal with criteria that wait', () => {
     expect(step.record.examination.batch).toBeNull()
   })
 
-  it('settles by the budget when a batch is to be handed over and the examinations are used up', () => {
+  it('stops for the person when a batch is to be handed over and the examinations are used up', () => {
     const used = received({ ...out(EARLIER), used: 3 }, EARLIER, BOTH).examination
     const step = seen(recordOf({ examination: used }))
     if (step.kind !== 'next') throw new Error(step.kind)
     expect(step.record.state).toMatchObject({
-      status: 'settled',
-      outcome: { kind: 'exit', exit: 'X1', counts: 'failure' },
+      status: 'paused',
+      pause: { by: 'verdict', row: 3, exit: 'X1', spent: 'examinations' },
     })
     expect(step.handed).toBeNull()
+    expect(handedNote(step.record)).toContain('定的是查验 3 次，都用了')
   })
 
   it('does not ask the judge about a criterion that waits', () => {

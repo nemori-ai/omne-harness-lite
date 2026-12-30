@@ -36,6 +36,11 @@ const STATE: Readonly<Record<Exclude<Refusal, 'no-live-goal'>, CallFailure>> = {
     why: 'the goal is not paused by that exit',
     instead: 'see where it stands with Goal show',
   },
+  'budget-used-up': {
+    kind: 'closed',
+    why: 'the budget of the goal is used up, so it does not go on as it stands',
+    instead: 'propose changes that raise the budget by as much as the person said',
+  },
 }
 
 const CARD: Readonly<Record<CardRefusal, CallFailure>> = {

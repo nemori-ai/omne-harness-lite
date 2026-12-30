@@ -71,6 +71,16 @@ describe('show', () => {
       'Goal: settled: cancelled (revision 1, 0 rounds used)',
     )
   })
+  it('says why a goal stopped, in the words the person was told', async () => {
+    const made = world()
+    await standing(made)
+    const record = made.record()!
+    const pause = { by: 'verdict', row: 9, exit: null, broke: 'cannot-fit' }
+    const paused = { ...record, state: { ...record.state, status: 'paused', pause } } as never
+    expect(shown(paused)).toContain(
+      'Goal: paused by verdict (revision 1, 0 rounds used). The person was told: 压缩过之后，上下文仍然装不进',
+    )
+  })
   it('a read that throws has no basis; an update of the list that throws has an unknown result', async () => {
     const made = world()
     await standing(made)
@@ -207,6 +217,28 @@ describe('propose', () => {
     })
     expect(made.record()?.body.rules.map(rule => rule.id)).toEqual(['N1', 'N2'])
     expect(made.record()?.history.map(entry => entry.operation)).toEqual([CALL, 'call-ref-2'])
+  })
+
+  it('confirmed changes that do not mend what stopped the goal leave it stopped, and the call says so', async () => {
+    const made = world()
+    await standing(made)
+    const record = made.record()!
+    const budget = record.body.exits.find(({ kind }) => kind === 'budget')!
+    const rounds = budget.limits.find(({ unit }) => unit === 'rounds')!.amount
+    const pause = { by: 'verdict', row: 3, exit: budget.id, spent: 'rounds' }
+    const state = { ...record.state, status: 'paused', rounds, pause }
+    await made.store.commit('tenant-1', {
+      session: record.session,
+      expected: record.version,
+      next: { ...record, state } as never,
+    })
+    const later = made.callOf('call-ref-2')
+    const first = await later.proposed({ changes: ADD_RULE })
+    if ('failure' in first) throw new Error(JSON.stringify(first.failure))
+    const card = cardOfRequest(first.request)
+    const done = await later.answer(first.state, card as never, selection(card.options[1]!.id))
+    expect(done.text).toContain('revision 2 and is still paused')
+    expect(made.record()?.state.status).toBe('paused')
   })
 
   it('a card drafted before the goal changed writes nothing: the call fails and says to propose again', async () => {
