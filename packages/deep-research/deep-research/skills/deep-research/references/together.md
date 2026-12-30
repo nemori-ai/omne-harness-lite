@@ -17,6 +17,8 @@ Leave `model` out for `research-reader`: its default is cheap and reads well, wh
 
 Keep for yourself what depends on everything: the plan, contradictions between parts, the conclusion.
 
+One call looks like this: `Agents dispatch {"mode": "delegate", "agent": "research-reader", "name": "heat pumps in Japan", "instruction": "…"}`.
+
 Give each agent the request of the user in its own words with every limit, the one question it has to answer, what belongs to others, where good sources are, and the form in which to hand back. Let it write finished text or rows into a file while its sources are at hand, and answer with the path and what is open. Join such files with a program and then edit: writing them out again loses facts.
 
 ## Which way
