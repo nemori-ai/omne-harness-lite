@@ -26,17 +26,20 @@ export { DEFINITION_CATEGORY, writtenDefinitionOf } from './entry.ts'
 /** The owner of the candidate of a definition that a tenant holds or a workspace carries. */
 export const HELD_DEFINITION_OWNER = '@omne-harness/assets'
 
+export type CategoryStanding = 'there' | 'absent' | 'unread'
+
 export type DefinitionReadingInput = Readonly<{
   config: Pick<AgentAdoptionsConfig, 'runtime' | 'initialModelSelection'>
   official(): Promise<OfficialDefinitions | undefined>
-  /** False for a category that is not there or that two contribute: it brings nothing, which is not holding nothing. */
-  readable(category: string): boolean
+  /** `absent`: the deployment has no such category. `unread`: whether it has one cannot be told now. */
+  standing(category: string): CategoryStanding
   /** The layers of the asker for the definition category; undefined while they cannot be read. */
   layers(asker: DefinitionAsker): Promise<AssetLayers | undefined>
   served: ServedDefinitions
 }>
 
-type Official = OfficialDefinitions & Readonly<{ unread: readonly InheritedCategory[] }>
+type Official = OfficialDefinitions &
+  Readonly<{ standing: Readonly<Record<InheritedCategory, CategoryStanding>> }>
 
 const absent = (reason: string): DefinitionLookup => ({ kind: 'absent', reason })
 /** The name is held in force, and the version held under it cannot be used. */
@@ -58,11 +61,13 @@ const heldOf = (candidate: Adoption): Candidate =>
 export function createDefinitionReading(input: DefinitionReadingInput): DefinitionReading {
   const { config } = input
   const officialNow = async (): Promise<Official | string> => {
-    const unread = INHERITED_CATEGORIES.filter(category => !input.readable(category))
+    const standing = Object.fromEntries(
+      INHERITED_CATEGORIES.map(category => [category, input.standing(category)]),
+    ) as Official['standing']
     try {
       const official = await input.official()
       if (official === undefined) return 'the definitions the deployment brings cannot be read'
-      return { ...official, unread }
+      return { ...official, standing }
     } catch (error) {
       return error instanceof Error ? error.message : String(error)
     }
@@ -75,12 +80,14 @@ export function createDefinitionReading(input: DefinitionReadingInput): Definiti
   ): Promise<readonly CapabilityRef[] | string> {
     if (inherit === undefined) return []
     const { from, categories } = inherit
-    const unread = categories.find(each => official.unread.includes(each))
+    const { standing } = official
+    const unread = categories.find(each => standing[each] === 'unread')
     if (unread !== undefined) return unread
-    if (from === 'official') return official.capabilities
+    const absent = categories.find(each => standing[each] === 'absent')
+    if (from === 'official') return absent ?? official.capabilities
     const layers = await input.layers({ tenant })
     const held: CapabilityRef[] = []
-    for (const category of categories) {
+    for (const category of categories.filter(each => standing[each] === 'there')) {
       const entries = layers && (await entriesOf(layers, category))
       if (entries === undefined) return category
       const names = new Set(

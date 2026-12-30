@@ -501,6 +501,16 @@ describe('the mapping table', () => {
     expect((await at(async () => holding([])))?.kind).toBe('found')
   })
 
+  it('takes in the rest where the deployment has no such category, and waits while that cannot be told', async () => {
+    const layers = async () => holding(['tenant/skill/tidy'], 'mcp')
+    expect(await residentsOf(readingOf([TAKES_IN], { layers, absent: ['mcp'] }))).toEqual([
+      { category: 'tool', name: 'Shell' },
+      { category: 'skill', name: 'tidy', spare: true },
+    ])
+    const contested = readingOf([TAKES_IN], { layers, unread: ['mcp'] })
+    expect(await contested.brought(access.tenant, 'alpha')).toMatchObject({ kind: 'unavailable' })
+  })
+
   it('starts the session without a tool of the tenant that cannot be used, and not without one it names', async () => {
     const without = await sourceOn([TAKES_IN], { held: ['tenant/tool/Fax'] })
     const initial = initialOf(await prepare(without.source, createCommand('alpha')))
