@@ -2,7 +2,7 @@
 id: PD-goals
 title: 目标
 status: draft
-revision: 4
+revision: 5
 relations:
   supersedes: []
   depends-on: []
