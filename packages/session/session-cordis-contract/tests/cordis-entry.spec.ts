@@ -47,6 +47,7 @@ const documentedPairs = {
   sessionHistoryLogKey: 'SessionHistoryLogService',
   sessionSearchCursorsKey: 'SessionSearchCursorsService',
   sessionSearchKey: 'SessionSearchService',
+  sessionHistoryMeaningKey: 'SessionHistoryMeaningService',
   sessionUtteranceResolverKey: 'SessionUtteranceResolverService',
 } as const
 
@@ -88,6 +89,7 @@ const documentedKeys = {
   sessionHistoryLogKey: 'sessionHistoryLog',
   sessionSearchCursorsKey: 'sessionSearchCursors',
   sessionSearchKey: 'sessionSearch',
+  sessionHistoryMeaningKey: 'sessionHistoryMeaning',
 } as const
 
 describe('the ./cordis entry', () => {

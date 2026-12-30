@@ -25,7 +25,7 @@ import { SHELL } from '../../governance/tenant-settings-support.ts'
 const options = {
   script: perMessageShell,
   permission: 'auto_permission',
-  extraHistoryKinds: [ONCE],
+  extraHistoryKinds: [ONCE, 'session.permission-assigned'],
 }
 
 it(
@@ -99,6 +99,46 @@ it(
       })
     })
     expect(exit).toBe(0)
+  },
+)
+
+const DENIED = 'the person prohibited this capability'
+
+it(
+  'a gate prohibited for the session is refused there without a card, across a restart; its other gate and other sessions still ask',
+  { timeout: 300_000 },
+  async () => {
+    let session = ''
+    const exits = await onReleaseTreeRuns(options, [
+      async tree => {
+        await setGate(tree, SHELL, 'read', 'ask', 'shell-read-asks')
+        session = await tree.startSession('start: echo first')
+        const card = await pendingCard(tree, session, 'first')
+        await answerCard(tree, card, ['--option', 'deny-session'], 'reply-first')
+        const first = await endedRuns(tree, session, 1)
+        expect(toolResults(first).join('\n')).toContain(DENIED)
+        expect(first.filter(entry => entry.kind === ONCE)).toEqual([])
+
+        await sendInput(tree, session, 'start: echo second')
+        const second = toolResults(await endedRuns(tree, session, 2)).join('\n')
+        expect(second).not.toContain('second-done')
+        expect(second).toContain('a prohibition does not allow it')
+        expect(await tree.cards({ sessionRef: session, states: ['pending'] })).toEqual([])
+      },
+      async tree => {
+        await sendInput(tree, session, 'start: echo third')
+        const third = toolResults(await endedRuns(tree, session, 3)).join('\n')
+        expect(third).not.toContain('third-done')
+        expect(await tree.cards({ sessionRef: session, states: ['pending'] })).toEqual([])
+
+        await sendInput(tree, session, 'start: info fourth')
+        const other = await pendingCard(tree, session, 'the read gate')
+        expect(other.question).toMatchObject({ gateTitle: '查看' })
+        const beside = await tree.startSession('start: echo beside')
+        await pendingCard(tree, beside, 'the other session')
+      },
+    ])
+    expect(exits).toEqual([0, 0])
   },
 )
 

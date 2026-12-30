@@ -79,13 +79,14 @@ it('each skill it brings with the release is a package of its own: a SKILL.md th
   expect(manifest.files).toContain('skills')
 })
 
-it('the handbook says a page is drawn before its protocol may be there, to ask again on unavailable, and to see it work before saying done', async () => {
+it('the handbook says a page is drawn before its protocol may be there, to ask again on unavailable and then why, and to see it work before saying done', async () => {
   const { OFFICIAL_SKILLS } = rootEntry
   const handbook = OFFICIAL_SKILLS.find(skill => skill.name === 'extending-the-app')
   const text = await readFile(join(handbook?.directory ?? '', 'SKILL.md'), 'utf8')
   expect(text).toContain(
-    "Until then a call answers `{ outcome: 'unavailable' }`. Read that as not yet: ask again",
+    "Until then a call answers `{ outcome: 'unavailable' }`: ask again after a short wait.",
   )
+  expect(text).toContain('ask `shell.standing("<protocol>/v<major>")` why')
   expect(text).toContain('See it work before you say it is done.')
   expect(text).toContain('make that thing happen first')
 })

@@ -37,9 +37,15 @@ export const issuesText = (issues: readonly BodyIssue[]): string =>
 const refusalText = (refusal: GoalRefusal): string =>
   `goal: ${refusal.kind === 'invalid' ? issuesText(refusal.issues) : refusal.kind}`
 
+function reasonOf(outcome: GoalOutcome): string {
+  if (outcome.kind === 'exit') return `exit:${outcome.exit}`
+  const broke = outcome.kind === 'aborted' ? outcome.broke : undefined
+  return broke === undefined ? outcome.kind : `${outcome.kind}:${broke}`
+}
+
 /** Achieving, or an exit written as success, succeeds; a cancel stops; the rest fails, saying which. */
 export function endOf(outcome: GoalOutcome): AimEnd {
-  const reason = outcome.kind === 'exit' ? `exit:${outcome.exit}` : outcome.kind
+  const reason = reasonOf(outcome)
   const counts = countsAs(outcome)
   if (counts === 'neither') return { report: 'stopped', reason }
   return { report: counts === 'success' ? 'succeeded' : 'failed', reason }

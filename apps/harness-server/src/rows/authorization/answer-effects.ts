@@ -5,6 +5,7 @@ import type { AuthorizationConsumer, AuthorizationExpression } from '@omne-harne
 import { onceTarget } from './authorization-facts.ts'
 import type { ToolPermissionAction } from './current-tool-permission.ts'
 import { refusal, type AnswerEffect } from './release-asking.ts'
+import type { SessionDenials } from './session-denials.ts'
 import type { TenantPicks } from './tenant-picks.ts'
 
 /** Appends a person's authorization to the session log; one decision names one operation. */
@@ -33,6 +34,7 @@ export type Answered = Readonly<{
 export type EffectPorts = Readonly<{
   authorizations: AuthorizationWriter | undefined
   picks: TenantPicks | undefined
+  denials: SessionDenials | undefined
 }>
 type Writing = Exclude<AnswerEffect, { kind: 'decided' }>
 type Scope = AuthorizationExpression['scope']
@@ -76,6 +78,9 @@ const ALWAYS_ALLOW_NOT_SAVED =
 const ALWAYS_DENY_NOT_SAVED =
   'The person chose to always prohibit this capability, but that choice could not be saved. This call was not allowed; later calls will ask again.'
 
+const SESSION_DENY_NOT_SAVED =
+  'The person chose to prohibit this capability in this session, but that choice could not be saved. This call was not allowed; later calls will ask again.'
+
 export type JudgeAgain = Readonly<{ kind: 'judge-again'; notice: string }>
 export type Applied = AdmissionDecision | JudgeAgain | null
 
@@ -116,6 +121,31 @@ async function lasting(
   return revoked ?? refusal(effect, 'prohibited', 'deny-always')
 }
 
+async function denyForSession(
+  answered: Answered,
+  effect: Extract<Writing, { kind: 'session-deny' }>,
+  denials: SessionDenials | undefined,
+): Promise<AdmissionDecision> {
+  if (denials === undefined) return unavailable('the permissions of the session are unavailable')
+  const written = await denials.deny({
+    principal: answered.principal,
+    tenant: answered.tenant,
+    session: answered.session,
+    capability: answered.gate.capability,
+    definition: answered.gate.definition,
+    gate: answered.gate.gate,
+    asked: effect.gate,
+    card: effect.card,
+    source: effect.source,
+    ...aimedAt(answered),
+  })
+  if (written === 'unavailable')
+    return unavailable('the permission of the session could not be written now')
+  return written === 'written'
+    ? refusal(effect, 'prohibited', 'deny-session')
+    : refusal(effect, 'not-released', 'deny-session-not-written', SESSION_DENY_NOT_SAVED)
+}
+
 /** Gives the answer its effect before judging again; null and judge-again say judging goes on from what was written. */
 export function applyAnswer(
   answered: Answered,
@@ -123,6 +153,7 @@ export function applyAnswer(
   ports: EffectPorts,
 ): Promise<Applied> {
   if (effect.kind === 'lasting') return lasting(answered, effect, ports)
+  if (effect.kind === 'session-deny') return denyForSession(answered, effect, ports.denials)
   const scope: Scope =
     effect.scope === 'session'
       ? { kind: 'session', ...effect.gate, ...aimedAt(answered) }

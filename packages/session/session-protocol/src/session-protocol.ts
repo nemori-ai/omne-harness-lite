@@ -4,6 +4,7 @@ import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harn
 import { historyEntryPart, historyPage, readHistory, readHistoryEntry } from './history-rules.ts'
 import { touchedAnswer, touchedFile } from './touched-rules.ts'
 import { searchReads } from './search-rules.ts'
+import { sessionDenialOperations } from './denial-rules.ts'
 import { sessionSettingOperations } from './setting-rules.ts'
 import {
   listedWorkspaces,
@@ -560,6 +561,7 @@ export const sessionProtocol = defineProtocol({
     },
     ...mentionReads,
     ...sessionSettingOperations,
+    ...sessionDenialOperations,
     'read-waiting-calls': {
       ...loginRead,
       body: ruleCodec(object(target)),

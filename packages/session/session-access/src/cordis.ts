@@ -42,11 +42,13 @@ import type {
   SessionSettings,
   LoopTargets,
   RunFailureCauses,
+  SearchRereading,
   SearchRewording,
   SessionAccessFaces,
   SessionAccessSettings,
   SessionListChanges,
   SessionListing,
+  SessionDenials,
   SessionPermissionModes,
   TargetTenantPrincipals,
 } from './ports.ts'
@@ -63,6 +65,7 @@ export type SessionAccessPluginInput<S = SessionAccessSettings> = Readonly<{
   defaultDefinition?: (ctx: Context) => string | undefined
   listing: (directory: SessionDirectory<Principal>) => SessionListing
   rewording?: (ctx: Context, settings: S) => SearchRewording | undefined
+  rereading?: (ctx: Context, settings: S) => SearchRereading | undefined
   causes?: (ctx: Context) => RunFailureCauses | undefined
   /** How a model route resolves for a selection; the release adapts Model's profiles to it. */
   modelTargets?: (ctx: Context) => ModelTargets | undefined
@@ -77,6 +80,7 @@ export type SessionAccessPluginInput<S = SessionAccessSettings> = Readonly<{
   loopSelections?: (ctx: Context) => LoopSelections | undefined
   openedWork?: (ctx: Context) => OpenedWork | undefined
   sessionSettings?: (ctx: Context) => SessionSettings | undefined
+  denials?: (ctx: Context) => SessionDenials | undefined
   keptValues?: (ctx: Context) => KeptValues | undefined
   permissionModes?: (ctx: Context) => SessionPermissionModes | undefined
   listChanges?: (ctx: Context) => SessionListChanges | undefined
@@ -163,6 +167,7 @@ export function createSessionAccessPlugin<S extends SessionAccessSettings>(
               },
               searching: () => provide(sessionSearchKey) as HistorySearch<Principal> | undefined,
               rewording: () => input.rewording?.(ctx, settings),
+              rereading: () => input.rereading?.(ctx, settings),
               causes: () => input.causes?.(ctx),
               modelTargets: () => input.modelTargets?.(ctx),
               workspaceTargets: () => input.workspaceTargets?.(ctx),
@@ -172,6 +177,7 @@ export function createSessionAccessPlugin<S extends SessionAccessSettings>(
               loopSelections: () => input.loopSelections?.(ctx),
               openedWork: () => input.openedWork?.(ctx),
               sessionSettings: () => input.sessionSettings?.(ctx),
+              denials: () => input.denials?.(ctx),
               mentions: () =>
                 provide(sessionMentionSourcesKey) as MentionSearch<Principal> | undefined,
               keptValues: () => input.keptValues?.(ctx),

@@ -1,11 +1,12 @@
-import type { TenantId } from '@omne-harness/legal-identity'
+import type { Access, TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { SessionAccessCheck, SessionId } from '@omne-harness/session-contract'
 import { parseCursor, queryDigest, type SearchCursor } from './cursor.ts'
 import type { SearchHit } from './hit.ts'
 import type { HistoryIndex } from './index-port.ts'
-import type { Writing } from './languages.ts'
+import { languagesOf, type Language, type LanguageLimits } from './languages.ts'
 import type { HistoryLogReader } from './log-port.ts'
+import type { MeaningStanding } from './meaning-port.ts'
 import { compileQuery, type CompiledQuery, type QueryLimits, type SearchQuery } from './query.ts'
 import { createSearchMemo } from './search-memo.ts'
 import type { SearchLimits } from './search-run.ts'
@@ -17,6 +18,7 @@ import { searchHistory, type Incomplete } from './search.ts'
 export type SearchPolicy = Readonly<{
   query: QueryLimits
   search: SearchLimits
+  languages: LanguageLimits
   maxPageSize: number
   maxConcurrent: number
   maxQueued: number
@@ -36,8 +38,8 @@ export type HistorySearchPage = Readonly<{
   complete: boolean
   incomplete: Incomplete | null
   nowhere: readonly string[]
-  unasked: readonly Writing[]
   unplaced: number
+  meaning?: 'preparing' | 'failed'
 }>
 
 export type HistorySearchFailure =
@@ -50,6 +52,7 @@ export type HistorySearchReply = Promise<Outcome<HistorySearchPage, HistorySearc
 
 export interface HistorySearch<P> {
   search(input: HistorySearchRequest<P>): HistorySearchReply
+  languages(input: Access<P>): Promise<readonly Language[] | null>
 }
 
 /** Seals a cursor for one tenant and opens it again; what it cannot vouch for is `invalid`. */
@@ -62,6 +65,7 @@ export type HistorySearchDeps<P> = Readonly<{
   access: SessionAccessCheck<P>
   index: HistoryIndex
   log: HistoryLogReader
+  meaning?(tenant: TenantId): Promise<MeaningStanding>
   seal: SearchCursorSeal
   policy: SearchPolicy
   now(): number
@@ -74,12 +78,15 @@ const unavailable = (diagnostic: string): Failed => fail({ kind: 'unavailable', 
 const invalid = (field: 'query' | 'cursor' | 'pageSize', reason: string): Failed =>
   fail({ kind: 'invalid', field, reason })
 
+const FAILED: MeaningStanding = { kind: 'failed' }
+
 type Gate = { running: number; waiting: (() => void)[] }
 
 export function createHistorySearch<P>(deps: HistorySearchDeps<P>): HistorySearch<P> {
   const { policy } = deps
   const gates = new Map<string, Gate>()
-  const remembering = { ...deps, memo: createSearchMemo() }
+  const { index, log, now } = deps
+  const remembering = { index, log, now, memo: createSearchMemo() }
 
   // The sessions of the list this principal may read the history of; null: the answer is not known.
   async function readable(
@@ -112,7 +119,11 @@ export function createHistorySearch<P>(deps: HistorySearchDeps<P>): HistorySearc
     query: CompiledQuery,
     cursor: SearchCursor | null,
   ): HistorySearchReply {
-    const found = await searchHistory(remembering, {
+    const standing =
+      query.sought === null ? undefined : await deps.meaning?.(input.tenant).catch(() => FAILED)
+    const meaning = standing !== undefined && 'finds' in standing ? standing.finds : undefined
+    const run = { ...remembering, ...(meaning === undefined ? {} : { meaning }) }
+    const found = await searchHistory(run, {
       tenant: input.tenant,
       query,
       digest: queryDigest(input.query),
@@ -140,9 +151,11 @@ export function createHistorySearch<P>(deps: HistorySearchDeps<P>): HistorySearc
     const next = found.ok.next === null ? null : await deps.seal.seal(input.tenant, found.ok.next)
     if (found.ok.next !== null && next === null)
       return unavailable('the cursor cannot be sealed now')
-    const { complete, incomplete, nowhere, unasked, unplaced } = found.ok
+    const { complete, incomplete, nowhere, unplaced, unanswered } = found.ok
     const hits = found.ok.hits.filter(hit => allowed.has(hit.session))
-    return succeed({ hits, next, complete, incomplete, nowhere, unasked, unplaced })
+    const kind = unanswered ? 'failed' : standing?.kind
+    const told = kind === 'preparing' || kind === 'failed' ? { meaning: kind } : {}
+    return succeed({ hits, next, complete, incomplete, nowhere, unplaced, ...told })
   }
 
   async function gated(tenant: TenantId, run: () => HistorySearchReply): HistorySearchReply {
@@ -162,21 +175,32 @@ export function createHistorySearch<P>(deps: HistorySearchDeps<P>): HistorySearc
     }
   }
 
+  const mayList = ({ principal, tenant }: Access<P>) =>
+    deps.access.check({
+      access: { principal, tenant },
+      operation: 'directory.list',
+      target: { kind: 'tenant', tenant },
+    })
+
   return {
+    async languages(input) {
+      if ((await mayList(input)).kind !== 'allowed') return null
+      const listed = await log.sessions(input.tenant)
+      if ('failure' in listed) return null
+      return languagesOf(
+        listed.ok.map(({ title }) => title),
+        policy.languages,
+      )
+    },
     async search(input) {
-      const { tenant, principal } = input
+      const { tenant } = input
       if (
         !Number.isInteger(input.pageSize) ||
         input.pageSize < 1 ||
         input.pageSize > policy.maxPageSize
       )
         return invalid('pageSize', `from 1 to ${String(policy.maxPageSize)}`)
-      const listing = { kind: 'tenant', tenant } as const
-      const gate = await deps.access.check({
-        access: { principal, tenant },
-        operation: 'directory.list',
-        target: listing,
-      })
+      const gate = await mayList(input)
       if (gate.kind === 'unavailable') return unavailable('the access basis is unavailable')
       if (gate.kind === 'denied') return fail({ kind: 'denied' })
       const compiled = compileQuery(input.query, policy.query)

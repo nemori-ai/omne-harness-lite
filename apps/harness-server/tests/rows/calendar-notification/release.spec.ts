@@ -4,6 +4,7 @@ import { request } from 'node:http'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { runtimeContextTenantScopeKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
+import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it } from 'vitest'
 import { tenantScopeIssuerOf } from '../../../src/entry/principals.ts'
 import { savedLoginProof, savedTenant } from '../../r9/support.ts'
@@ -62,6 +63,22 @@ async function calendarItems(tree: ReleaseTree): Promise<readonly any[]> {
     .filter((entry: any) => entry.kind === 'value')
     .flatMap((entry: any) => entry.value)
     .filter((item: any) => item.source === 'calendar.supply')
+}
+
+/** Rows of the store of the tenant; none while it is not there. */
+function tenantRows(tree: ReleaseTree, query: string): readonly any[] {
+  const domains = join(tree.storageRoot, 'domains')
+  const prefix = Buffer.from('tenant/').toString('hex')
+  const file = readdirSync(domains).find(
+    name => name.startsWith(prefix) && name.endsWith('.sqlite'),
+  )
+  if (file === undefined) return []
+  const db = new DatabaseSync(join(domains, file), { readOnly: true, timeout: 5000 })
+  try {
+    return db.prepare(query).all()
+  } finally {
+    db.close()
+  }
 }
 
 async function until<T>(read: () => Promise<T>, done: (value: T) => boolean): Promise<T> {
@@ -133,24 +150,11 @@ describe('the calendar-notification row', () => {
         })
         expect(set.json).toMatchObject({ outcome: 'succeeded', body: { level: 'strong' } })
         // A standing item never enters the inbox; the reminder is a delivery Notification records once.
-        const reminders = () => {
-          const domains = join(tree.storageRoot, 'domains')
-          const prefix = Buffer.from('tenant/').toString('hex')
-          const file = readdirSync(domains).find(
-            name => name.startsWith(prefix) && name.endsWith('.sqlite'),
+        const reminders = () =>
+          tenantRows(
+            tree,
+            "select r.item as item, u.pending as pending from nt_reminders r join nt_units u on u.id = json_array(r.recipient, 'default', 'standing', r.item) where r.recipient = 'person' order by r.item",
           )
-          if (file === undefined) return []
-          const db = new DatabaseSync(join(domains, file), { readOnly: true, timeout: 5000 })
-          try {
-            return db
-              .prepare(
-                "select r.item as item, u.pending as pending from nt_reminders r join nt_units u on u.id = json_array(r.recipient, 'default', 'standing', r.item) where r.recipient = 'person' order by r.item",
-              )
-              .all() as { item: string; pending: number }[]
-          } finally {
-            db.close()
-          }
-        }
         const end = Date.now() + 150_000
         let reminded = reminders()
         while (reminded.length < 3 && Date.now() < end) {
@@ -172,6 +176,34 @@ describe('the calendar-notification row', () => {
         expect(
           inbox.json.body.entries.filter((entry: any) => entry.source === 'calendar.supply'),
         ).toEqual([])
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+
+  it(
+    'counts a supply failure that began before the beat in the digest of that beat, at the default level',
+    { tags: ['slow'], timeout: 240_000 },
+    async () => {
+      const time = simulatedTime({ wall: Date.parse('2026-11-20T01:05:00.000Z') })
+      time.run({ speed: 1 })
+      const clock = { source: time.source, protocol: 'simulated-clock' as const }
+      const options = { script: toolCallsThenText(() => []), time: clock }
+      const exitCode = await onReleaseTree(options, async tree => {
+        await tree.startSession('hello')
+        const failures = async () =>
+          (await calendarItems(tree)).filter(item => item.type === 'supply-failing')
+        const open = await until(failures, found => found.length === 3)
+        expect(open).toHaveLength(3)
+        // The beat of a person is an hour, on the hour.
+        time.setWall(Date.parse('2026-11-20T02:00:00.500Z'))
+        expect(await failures()).toEqual(open)
+        const digests = async () =>
+          tenantRows(tree, 'select record from nt_units')
+            .map(row => JSON.parse(row.record).body)
+            .filter(body => body.kind === 'digest')
+        const [digest] = await until(digests, found => found.length > 0)
+        expect(digest).toMatchObject({ standingOpen: (await calendarItems(tree)).length })
       })
       expect(exitCode).toBe(0)
     },

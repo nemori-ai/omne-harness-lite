@@ -438,6 +438,10 @@ describe('localOperatorLayer over the bundled distribution', () => {
       root: input('linux').locations.historyIndexRoot,
       idleMs: THREAD_IDLE_MS,
     })
+    expect(configOf(layer, 'session-history-meaning')).toEqual({
+      root: input('linux').locations.historyIndexRoot,
+      models: input('linux').locations.historyMeaningModels,
+    })
     expect(configOf(layer, 'media-storage-local')).toEqual({
       root: input('linux').locations.mediaRoot,
     })
@@ -468,6 +472,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
               'drb',
               'workspace',
               'session-history-index',
+              'session-history-meaning',
               'media-storage-local',
               'plugin-server',
               'plugin-access',

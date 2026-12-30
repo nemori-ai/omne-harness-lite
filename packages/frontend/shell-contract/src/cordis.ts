@@ -83,14 +83,15 @@ import {
   type Trouble,
 } from './host.ts'
 import {
-  DRAWN_BY_ATTRIBUTE,
-  PART_ATTRIBUTE,
+  givenToRender,
+  namedRoot,
   partEntry,
   partFault,
   partHostOf,
   partsContract,
   partsOn,
   type PartDeclaration,
+  type BuiltInDrawing,
   type PartRender,
 } from './part.ts'
 import {
@@ -569,21 +570,14 @@ export abstract class ShellService extends Service implements ShellSlots {
     this.rescope()
   }
 
-  drawn(part: string, builtIn: () => ReactNode, props: unknown): ReactNode {
+  drawn(part: string, builtIn: BuiltInDrawing, props: unknown, root = namedRoot(part)): ReactNode {
     const plugin = this.partRenderPlugin(part)
-    const given = {
-      props: props as never,
-      part: {
-        [PART_ATTRIBUTE]: part,
-        ...(plugin !== undefined && { [DRAWN_BY_ATTRIBUTE]: plugin }),
-      },
-      builtIn,
-    }
+    const given = givenToRender(builtIn, props, root, plugin)
     return this.fallingBack(
       () => this.changes().renders.get(part),
       render =>
         this.wrapTenantDrawing(plugin, render(given), { point: RENDER_POINT, key: part, id: '' }),
-      builtIn,
+      () => builtIn(root.name),
       { point: RENDER_POINT, key: part },
     )
   }

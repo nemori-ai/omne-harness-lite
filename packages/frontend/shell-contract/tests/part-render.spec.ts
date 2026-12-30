@@ -89,6 +89,67 @@ describe('the drawing of a part', () => {
     ])
   })
 
+  it('one element carries the name: what shipped does while it is drawn alone, the drawing around it does when it is wrapped', async () => {
+    const w = await world()
+    const names: unknown[] = []
+    const draw = () =>
+      message.draw(
+        w.shell,
+        name => {
+          names.push(name)
+          return 'built-in'
+        },
+        { words: '' },
+      )
+    draw()
+    expect(names.splice(0)).toEqual([message.props])
+    await place(
+      w.root,
+      'brand',
+      ctx => void ctx.shell.putRender('notes.message', given => given.builtIn(), alice),
+    )
+    draw()
+    expect(names.splice(0)).toEqual([undefined])
+  })
+
+  it('a drawing that throws leaves what shipped with its name, and the name is the same object each time', async () => {
+    const w = await world()
+    const names: unknown[] = []
+    const broken: PartRender = () => {
+      throw new Error('broken')
+    }
+    await place(w.root, 'brand', ctx => void ctx.shell.putRender('notes.message', broken, alice))
+    const draw = () => message.draw(w.shell, name => void names.push(name), { words: '' })
+    draw()
+    draw()
+    expect(names).toEqual([message.props, message.props])
+    expect(names[0]).toBe(names[1])
+  })
+
+  it('the root of a drawing is given the state of the part, and no name where the module keeps the name on a frame of its own', async () => {
+    const framed = definePart<Message>({
+      name: 'stamps.corner',
+      label: '印章',
+      summary: '页角的一枚',
+      depths: ['render'],
+      framed: true,
+    })
+    const w = await world()
+    await place(w.root, 'stamps-ui', ctx => framed.declare(ctx.shell))
+    const seen: unknown[] = []
+    const told: PartRender = given => {
+      seen.push(given.part)
+      return given.builtIn()
+    }
+    await place(w.root, 'brand', ctx => {
+      ctx.shell.putRender('notes.message', told, alice)
+      ctx.shell.putRender('stamps.corner', told, alice)
+    })
+    message.draw(w.shell, () => null, { words: '' }, { 'data-selected': true })
+    framed.draw(w.shell, () => null, { words: '' })
+    expect(seen).toEqual([{ 'data-omne-part': 'notes.message', 'data-selected': true }, {}])
+  })
+
   it('a drawing put on a part is not an item of an attached place', async () => {
     const w = await world()
     await place(w.root, 'brand', ctx => void ctx.shell.putRender('notes.message', shout))

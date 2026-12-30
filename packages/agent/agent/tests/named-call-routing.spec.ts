@@ -42,7 +42,7 @@ const DECIDE_NO_MODEL: LoopNamedCall = {
     state: { turn: 1 },
     instructions: 'Closed?',
     options: { open: 'still going', closed: 'done' },
-    checks: { hang_now: 'True when closed.' },
+    questions: { hang_now: { type: 'noul', instructions: 'True when closed.' } },
   },
 }
 

@@ -47,7 +47,8 @@ type AllowJudged =
 type Defined =
   | Readonly<{ kind: 'none' | 'absent' }>
   | Readonly<{ kind: 'found'; name: string; held: WorkflowHeld }>
-const NOT_DEFINED: Defined = { kind: 'none' }
+  | Readonly<{ kind: 'misset'; problems: readonly string[] }>
+const NOT_DEFINED = { kind: 'none' } as const
 
 type Judged = Readonly<{
   facts: AcceptFacts
@@ -105,9 +106,12 @@ async function definedOf(
 ): Promise<Defined | null> {
   const name = definitionOf(request)
   if (name === null) return NOT_DEFINED
-  const read = await env.definitions.workflowOf(ctx.tenant, name)
+  const models = 'models' in request ? (request.models ?? {}) : {}
+  const read = await env.definitions.workflowOf(ctx.tenant, name, models)
   if (read.kind !== 'read') return null
-  return read.value === null ? { kind: 'absent' } : { kind: 'found', name, held: read.value }
+  const { value } = read
+  if (value === null) return { kind: 'absent' }
+  return 'problems' in value ? { kind: 'misset', ...value } : { kind: 'found', name, held: value }
 }
 
 function graphOf(request: DispatchRequest, defined: Defined) {
@@ -116,6 +120,7 @@ function graphOf(request: DispatchRequest, defined: Defined) {
 }
 
 function definitionFact(request: DispatchRequest, defined: Defined): AcceptFacts['definition'] {
+  if (defined.kind === 'misset') return NOT_DEFINED
   if (defined.kind !== 'found') return defined
   const { input } = defined.held
   return { kind: 'found', misfit: input === null ? null : inputMisfit(input, request.instruction) }
@@ -266,7 +271,9 @@ async function factsOf(
   if (defined === null) return null
   const [loop, graph, model, place, allow] = await Promise.all([
     loopJudged(env, ctx, request, agent, seen),
-    graphJudged(env, ctx, graphOf(request, defined), agent, seen),
+    defined.kind === 'misset'
+      ? { kind: 'problems' as const, problems: defined.problems }
+      : graphJudged(env, ctx, graphOf(request, defined), agent, seen),
     modelJudged(env, ctx, request, agent, seen),
     env.sessions.placeOf(tenant, session),
     allowJudged(env, ctx, request),

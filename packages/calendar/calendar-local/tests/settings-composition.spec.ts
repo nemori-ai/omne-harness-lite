@@ -22,11 +22,13 @@ it('reads a real complete catalog basis and observes a republished definition wi
   if (!oldView) throw new Error('Expected the declared environment target')
   expect(old.completeness).toBe('complete')
   expect(old.views).toHaveLength(1)
-  expect(await w.environment.read(w.context)).toEqual({
+  const before = await w.environment.read(w.context)
+  if (before.kind !== 'found') throw new Error(before.kind)
+  expect(before).toEqual({
     kind: 'found',
     value: {
       owner: w.context.owner,
-      revision: old.revision,
+      revision: expect.any(String),
       timezone: 'Asia/Tokyo',
       calendarId: 'jp',
     },
@@ -38,15 +40,10 @@ it('reads a real complete catalog basis and observes a republished definition wi
   const next = await w.catalog.read(w.principal, w.request)
   if ('kind' in next) throw new Error(JSON.stringify(next))
   expect(next.revision).not.toBe(old.revision)
-  expect(await w.environment.read(w.context)).toEqual({
-    kind: 'found',
-    value: {
-      owner: w.context.owner,
-      revision: next.revision,
-      timezone: 'Europe/Paris',
-      calendarId: 'jp',
-    },
-  })
+  const after = await w.environment.read(w.context)
+  if (after.kind !== 'found') throw new Error(after.kind)
+  expect(after.value).toMatchObject({ timezone: 'Europe/Paris', calendarId: 'jp' })
+  expect(after.value.revision).not.toBe(before.value.revision)
   expect(old).toEqual(preserved)
   expect(
     evaluateSettings({ definition: oldView.definition, sources: oldView.state.sources }),

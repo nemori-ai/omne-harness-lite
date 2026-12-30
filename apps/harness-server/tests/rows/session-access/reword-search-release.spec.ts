@@ -2,6 +2,7 @@
 // Starts the release tree: what was said in English is asked for in Chinese, and a small model gives the words it is found by.
 import { expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
+import { turn } from '../../support/independent-setting.ts'
 import { savedClients, tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
@@ -13,9 +14,10 @@ import {
 
 const ASKED = '压缩的触发线是几成'
 const WORDS = ['threshold', 'compaction']
+const TOLD = { language: 'English', words: [...WORDS, '触发线'], message: 'It is forty percent.' }
 
 it(
-  'finds in Chinese what was said in English, by the words a small model gives, asked as the person with the titles of their sessions',
+  'finds in Chinese what was said in English, by the words a small model gives, asked as the person in the languages of their sessions',
   { tags: ['slow'], timeout: 300_000 },
   async () => {
     const plain = toolCallsByRequest(() => [])
@@ -32,7 +34,7 @@ it(
           {
             model,
             provider: 'Anthropic',
-            choices: [{ delta: { content: JSON.stringify({ words: [...WORDS, '触发线'] }) } }],
+            choices: [{ delta: { content: JSON.stringify({ by_language: [TOLD] }) } }],
           },
           { choices: [{ delta: {}, finish_reason: 'stop' }] },
           { choices: [], usage: { prompt_tokens: 9, completion_tokens: 4, total_tokens: 13 } },
@@ -54,16 +56,75 @@ it(
         client['search-history']({ tenant, content, closest: true, elsewhere, cursor: null })
       expect(await closest([])).toMatchObject({ outcome: 'succeeded', body: { hits: [] } })
       const reworded = await client['reword-search']({ tenant, text: ASKED })
-      expect(reworded).toEqual({ outcome: 'succeeded', body: { words: [...WORDS, '触发线'] } })
+      expect(reworded).toEqual({
+        outcome: 'succeeded',
+        body: { words: [...WORDS, '触发线'], said: ['It is forty percent.'] },
+      })
       expect(sent).toHaveLength(1)
       expect(sent[0]).toMatchObject({ model: 'anthropic/claude-haiku-5.5', tools: 0 })
       expect(sent[0]!.body).toContain(ASKED)
-      expect(sent[0]!.body).toContain('the threshold of the compaction')
+      // The languages of the titles go out, the titles do not.
+      expect(sent[0]!.body).toContain('English')
+      expect(sent[0]!.body).not.toContain('the threshold of the compaction')
       expect(await closest([...WORDS, '触发线'])).toMatchObject({
         outcome: 'succeeded',
         body: { hits: [{ session, kind: 'message.user' }], nowhere: [ASKED] },
       })
     })
     expect(exitCode).toBe(0)
+  },
+)
+
+it(
+  'puts the first hits in the order a small model gives, only for a person who turned that on',
+  { timeout: 300_000 },
+  async () => {
+    const plain = toolCallsByRequest(() => [])
+    const asked: string[] = []
+    const script: typeof plain = request => {
+      const { model, transcript } = request.asked
+      if (!transcript.includes('"passages"')) return plain(request)
+      asked.push(transcript)
+      const frames = [
+        { model, provider: 'Anthropic', choices: [{ delta: { content: '{"best":[2]}' } }] },
+        { choices: [{ delta: {}, finish_reason: 'stop' }] },
+      ]
+      return { status: 200, contentType: 'text/event-stream', body: sse(frames) }
+    }
+    await onReleaseTree({ script }, async tree => {
+      const said = ['the kernel kernel of the matter', 'the kernel is loaded first, then its rows']
+      for (const text of said) {
+        const session = await tree.startSession(text)
+        await pollUntil(
+          'the Run to end',
+          () => historyOf(tree, session),
+          entries => entries.some(entry => entry.kind === 'run.terminal'),
+        )
+      }
+      const client = savedClients(tree.port, tree.home).session
+      const tenant = tenantOf(savedTenant(tree.home))
+      const content = { kind: 'literals', all: ['kernel'], caseSensitive: false } as const
+      const search = async (reread: boolean) => {
+        const found = await client['search-history']({
+          tenant,
+          content,
+          closest: true,
+          kinds: ['message.user'],
+          cursor: null,
+          ...(reread ? { reread } : {}),
+        })
+        if (found.outcome !== 'succeeded') throw new Error(JSON.stringify(found))
+        return { reread: found.body.reread, order: found.body.hits.map(hit => hit.session) }
+      }
+      const before = await search(true)
+      expect(before).toMatchObject({ reread: undefined })
+      expect(before.order).toHaveLength(2)
+      expect(asked).toEqual([])
+      await turn(tree, { definition: 'search-page', item: 'reread' }, true)
+      expect(await search(false)).toEqual({ ...before, reread: 'offered' })
+      expect(await search(true)).toEqual({ reread: 'done', order: before.order.toReversed() })
+      expect(asked).toHaveLength(1)
+      for (const text of said) expect(asked[0]).toContain(text)
+    })
   },
 )

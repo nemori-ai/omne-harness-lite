@@ -43,6 +43,8 @@ const QUERY_LIMITS = {
     rowsOfTheRarest: 60_000,
     measuredRows: 4000,
     longTextBytes: 10_000,
+    pieces: { own: 48, elsewhere: 96 },
+    joining: 10,
   },
 }
 const ROOMY: SearchLimits = {

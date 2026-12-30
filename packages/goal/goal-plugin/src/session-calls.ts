@@ -23,6 +23,9 @@ const RESULT_KINDS = ['message.tool', OPENED]
 const PERSON_KINDS = ['message.user']
 const REMINDER_KINDS = ['message.system_reminder']
 const CALL_KINDS = ['message.assistant', 'message.tool', ...REMINDER_KINDS, OPENED]
+/** What does not fit is handed on, until the session was handed on as often as it may be. */
+const CANNOT_FIT = 'cannot-fit'
+const HANDOFFS_SPENT = 'session.handoff-limit-reached'
 const HEAD_PAGE_BYTES = 65_536
 const RESULT_PAGE_BYTES = 262_144
 /** How many pages back the beginning of the round in progress is looked for. */
@@ -126,7 +129,13 @@ export function sessionCallsOf(
       const first = await backward(at, BEGINNINGS, beginsIn)
       return first.kind === 'read' ? { kind: 'read', value: first.value === true } : first
     },
-    failure: ({ run, ...at }) => backward(at, ENDS, failureIn(run)),
+    async failure({ run, ...at }) {
+      const failed = await backward(at, ENDS, failureIn(run))
+      if (failed.kind !== 'read' || failed.value !== CANNOT_FIT) return failed
+      const told = await backward(at, [HANDOFFS_SPENT], ([first]) => first !== undefined || 'more')
+      if (told.kind !== 'read') return told
+      return told.value === true ? { kind: 'read', value: 'handoffs-spent' } : failed
+    },
     reminderWith: ({ line, ...at }) => backward(at, REMINDER_KINDS, reminderIn(line)),
     asked: at => backward(at, PERSON_KINDS, askedIn),
     resultsAfter: input => pageAfter(RESULT_KINDS, input),

@@ -3,11 +3,12 @@
     "1": "sha256:3e4e07988ba9e83aca5f94a54746f35ef5993acb76780ff99b11c9c33842f63f",
     "2": "sha256:0d0ba6c0056352283db52cb4538f22190efc433ab821c5e08820cc8f25071462",
     "3": "sha256:3bdb5f0555fe5f6f59a3a544d509fb5ee4122ff64eeaa0e1bef60ffcc61c2e50",
-    "4": "sha256:1bc647d90d6fa5afda59acbce62deb59fc40f46496272f000be903ff9103fce2"
+    "4": "sha256:1bc647d90d6fa5afda59acbce62deb59fc40f46496272f000be903ff9103fce2",
+    "5": "sha256:2f53e118a249009c7e327113970768a4af39f53ee718f0ea9b7339482a38f707"
   },
   "major": 1,
   "name": "goal",
-  "revision": 4,
+  "revision": 5,
   "rules": {
     "observations": {
       "observe-goal": {
@@ -17,7 +18,9 @@
             "kind": {
               "rule": {
                 "kind": "literal",
-                "values": ["changed"]
+                "values": [
+                  "changed"
+                ]
               }
             }
           },
@@ -93,6 +96,16 @@
           "basis-unavailable": true,
           "conflict": {
             "fields": {
+              "because": {
+                "optional": true,
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "budget-used-up"
+                  ]
+                },
+                "since": 5
+              },
               "reason": {
                 "rule": {
                   "kind": "literal",
@@ -214,7 +227,11 @@
                                 "rules": [
                                   {
                                     "kind": "literal",
-                                    "values": ["system", "judge", "agent"]
+                                    "values": [
+                                      "system",
+                                      "judge",
+                                      "agent"
+                                    ]
                                   },
                                   {
                                     "kind": "null"
@@ -259,7 +276,11 @@
                             "draftedBy": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["agent", "person", "creator"]
+                                "values": [
+                                  "agent",
+                                  "person",
+                                  "creator"
+                                ]
                               }
                             },
                             "operation": {
@@ -275,7 +296,10 @@
                             "via": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["card", "direct"]
+                                "values": [
+                                  "card",
+                                  "direct"
+                                ]
                               }
                             },
                             "words": {
@@ -313,7 +337,10 @@
                           "attendance": {
                             "rule": {
                               "kind": "literal",
-                              "values": ["attended", "unattended"]
+                              "values": [
+                                "attended",
+                                "unattended"
+                              ]
                             }
                           },
                           "generation": {
@@ -331,7 +358,10 @@
                                       "optional": true,
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["success", "failure"]
+                                        "values": [
+                                          "success",
+                                          "failure"
+                                        ]
                                       }
                                     },
                                     "exit": {
@@ -353,6 +383,13 @@
                                           "cancelled"
                                         ]
                                       }
+                                    },
+                                    "says": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      },
+                                      "since": 5
                                     }
                                   },
                                   "kind": "object"
@@ -372,7 +409,10 @@
                                     "by": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["person", "verdict"]
+                                        "values": [
+                                          "person",
+                                          "verdict"
+                                        ]
                                       }
                                     },
                                     "exit": {
@@ -394,6 +434,24 @@
                                       "rule": {
                                         "kind": "positive-integer"
                                       }
+                                    },
+                                    "says": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      },
+                                      "since": 5
+                                    },
+                                    "spent": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "literal",
+                                        "values": [
+                                          "rounds",
+                                          "examinations"
+                                        ]
+                                      },
+                                      "since": 5
                                     }
                                   },
                                   "kind": "object"
@@ -417,7 +475,11 @@
                           "status": {
                             "rule": {
                               "kind": "literal",
-                              "values": ["active", "paused", "settled"]
+                              "values": [
+                                "active",
+                                "paused",
+                                "settled"
+                              ]
                             }
                           }
                         },
@@ -547,7 +609,11 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["pause", "resume", "cancel"]
+                          "values": [
+                            "pause",
+                            "resume",
+                            "cancel"
+                          ]
                         }
                       }
                     },
@@ -563,7 +629,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["settle-by-exit"]
+                          "values": [
+                            "settle-by-exit"
+                          ]
                         }
                       }
                     },
@@ -597,6 +665,16 @@
           "basis-unavailable": true,
           "conflict": {
             "fields": {
+              "because": {
+                "optional": true,
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "budget-used-up"
+                  ]
+                },
+                "since": 5
+              },
               "reason": {
                 "rule": {
                   "kind": "literal",
@@ -721,7 +799,11 @@
                                     "rules": [
                                       {
                                         "kind": "literal",
-                                        "values": ["system", "judge", "agent"]
+                                        "values": [
+                                          "system",
+                                          "judge",
+                                          "agent"
+                                        ]
                                       },
                                       {
                                         "kind": "null"
@@ -766,7 +848,11 @@
                                 "draftedBy": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": ["agent", "person", "creator"]
+                                    "values": [
+                                      "agent",
+                                      "person",
+                                      "creator"
+                                    ]
                                   }
                                 },
                                 "operation": {
@@ -782,7 +868,10 @@
                                 "via": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": ["card", "direct"]
+                                    "values": [
+                                      "card",
+                                      "direct"
+                                    ]
                                   }
                                 },
                                 "words": {
@@ -820,7 +909,10 @@
                               "attendance": {
                                 "rule": {
                                   "kind": "literal",
-                                  "values": ["attended", "unattended"]
+                                  "values": [
+                                    "attended",
+                                    "unattended"
+                                  ]
                                 }
                               },
                               "generation": {
@@ -838,7 +930,10 @@
                                           "optional": true,
                                           "rule": {
                                             "kind": "literal",
-                                            "values": ["success", "failure"]
+                                            "values": [
+                                              "success",
+                                              "failure"
+                                            ]
                                           }
                                         },
                                         "exit": {
@@ -860,6 +955,13 @@
                                               "cancelled"
                                             ]
                                           }
+                                        },
+                                        "says": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "string"
+                                          },
+                                          "since": 5
                                         }
                                       },
                                       "kind": "object"
@@ -879,7 +981,10 @@
                                         "by": {
                                           "rule": {
                                             "kind": "literal",
-                                            "values": ["person", "verdict"]
+                                            "values": [
+                                              "person",
+                                              "verdict"
+                                            ]
                                           }
                                         },
                                         "exit": {
@@ -901,6 +1006,24 @@
                                           "rule": {
                                             "kind": "positive-integer"
                                           }
+                                        },
+                                        "says": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "string"
+                                          },
+                                          "since": 5
+                                        },
+                                        "spent": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              "rounds",
+                                              "examinations"
+                                            ]
+                                          },
+                                          "since": 5
                                         }
                                       },
                                       "kind": "object"
@@ -924,7 +1047,11 @@
                               "status": {
                                 "rule": {
                                   "kind": "literal",
-                                  "values": ["active", "paused", "settled"]
+                                  "values": [
+                                    "active",
+                                    "paused",
+                                    "settled"
+                                  ]
                                 }
                               }
                             },
@@ -968,7 +1095,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["set"]
+                          "values": [
+                            "set"
+                          ]
                         }
                       }
                     },
@@ -981,10 +1110,19 @@
                           "kind": "json"
                         }
                       },
+                      "goesOn": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "boolean"
+                        },
+                        "since": 5
+                      },
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["revise"]
+                          "values": [
+                            "revise"
+                          ]
                         }
                       }
                     },
@@ -1133,7 +1271,11 @@
                                 "rules": [
                                   {
                                     "kind": "literal",
-                                    "values": ["system", "judge", "agent"]
+                                    "values": [
+                                      "system",
+                                      "judge",
+                                      "agent"
+                                    ]
                                   },
                                   {
                                     "kind": "null"
@@ -1178,7 +1320,11 @@
                             "draftedBy": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["agent", "person", "creator"]
+                                "values": [
+                                  "agent",
+                                  "person",
+                                  "creator"
+                                ]
                               }
                             },
                             "operation": {
@@ -1194,7 +1340,10 @@
                             "via": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["card", "direct"]
+                                "values": [
+                                  "card",
+                                  "direct"
+                                ]
                               }
                             },
                             "words": {
@@ -1232,7 +1381,10 @@
                           "attendance": {
                             "rule": {
                               "kind": "literal",
-                              "values": ["attended", "unattended"]
+                              "values": [
+                                "attended",
+                                "unattended"
+                              ]
                             }
                           },
                           "generation": {
@@ -1250,7 +1402,10 @@
                                       "optional": true,
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["success", "failure"]
+                                        "values": [
+                                          "success",
+                                          "failure"
+                                        ]
                                       }
                                     },
                                     "exit": {
@@ -1272,6 +1427,13 @@
                                           "cancelled"
                                         ]
                                       }
+                                    },
+                                    "says": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      },
+                                      "since": 5
                                     }
                                   },
                                   "kind": "object"
@@ -1291,7 +1453,10 @@
                                     "by": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["person", "verdict"]
+                                        "values": [
+                                          "person",
+                                          "verdict"
+                                        ]
                                       }
                                     },
                                     "exit": {
@@ -1313,6 +1478,24 @@
                                       "rule": {
                                         "kind": "positive-integer"
                                       }
+                                    },
+                                    "says": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      },
+                                      "since": 5
+                                    },
+                                    "spent": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "literal",
+                                        "values": [
+                                          "rounds",
+                                          "examinations"
+                                        ]
+                                      },
+                                      "since": 5
                                     }
                                   },
                                   "kind": "object"
@@ -1336,7 +1519,11 @@
                           "status": {
                             "rule": {
                               "kind": "literal",
-                              "values": ["active", "paused", "settled"]
+                              "values": [
+                                "active",
+                                "paused",
+                                "settled"
+                              ]
                             }
                           }
                         },
@@ -1481,7 +1668,11 @@
                                     "rules": [
                                       {
                                         "kind": "literal",
-                                        "values": ["system", "judge", "agent"]
+                                        "values": [
+                                          "system",
+                                          "judge",
+                                          "agent"
+                                        ]
                                       },
                                       {
                                         "kind": "null"
@@ -1526,7 +1717,11 @@
                                 "draftedBy": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": ["agent", "person", "creator"]
+                                    "values": [
+                                      "agent",
+                                      "person",
+                                      "creator"
+                                    ]
                                   }
                                 },
                                 "operation": {
@@ -1542,7 +1737,10 @@
                                 "via": {
                                   "rule": {
                                     "kind": "literal",
-                                    "values": ["card", "direct"]
+                                    "values": [
+                                      "card",
+                                      "direct"
+                                    ]
                                   }
                                 },
                                 "words": {
@@ -1580,7 +1778,10 @@
                               "attendance": {
                                 "rule": {
                                   "kind": "literal",
-                                  "values": ["attended", "unattended"]
+                                  "values": [
+                                    "attended",
+                                    "unattended"
+                                  ]
                                 }
                               },
                               "generation": {
@@ -1598,7 +1799,10 @@
                                           "optional": true,
                                           "rule": {
                                             "kind": "literal",
-                                            "values": ["success", "failure"]
+                                            "values": [
+                                              "success",
+                                              "failure"
+                                            ]
                                           }
                                         },
                                         "exit": {
@@ -1620,6 +1824,13 @@
                                               "cancelled"
                                             ]
                                           }
+                                        },
+                                        "says": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "string"
+                                          },
+                                          "since": 5
                                         }
                                       },
                                       "kind": "object"
@@ -1639,7 +1850,10 @@
                                         "by": {
                                           "rule": {
                                             "kind": "literal",
-                                            "values": ["person", "verdict"]
+                                            "values": [
+                                              "person",
+                                              "verdict"
+                                            ]
                                           }
                                         },
                                         "exit": {
@@ -1661,6 +1875,24 @@
                                           "rule": {
                                             "kind": "positive-integer"
                                           }
+                                        },
+                                        "says": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "string"
+                                          },
+                                          "since": 5
+                                        },
+                                        "spent": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "literal",
+                                            "values": [
+                                              "rounds",
+                                              "examinations"
+                                            ]
+                                          },
+                                          "since": 5
                                         }
                                       },
                                       "kind": "object"
@@ -1684,7 +1916,11 @@
                               "status": {
                                 "rule": {
                                   "kind": "literal",
-                                  "values": ["active", "paused", "settled"]
+                                  "values": [
+                                    "active",
+                                    "paused",
+                                    "settled"
+                                  ]
                                 }
                               }
                             },
@@ -1783,7 +2019,9 @@
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["set"]
+                          "values": [
+                            "set"
+                          ]
                         }
                       }
                     },
@@ -1796,10 +2034,19 @@
                           "kind": "json"
                         }
                       },
+                      "goesOn": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "boolean"
+                        },
+                        "since": 5
+                      },
                       "kind": {
                         "rule": {
                           "kind": "literal",
-                          "values": ["revise"]
+                          "values": [
+                            "revise"
+                          ]
                         }
                       }
                     },
@@ -1841,6 +2088,16 @@
           "basis-unavailable": true,
           "conflict": {
             "fields": {
+              "because": {
+                "optional": true,
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "budget-used-up"
+                  ]
+                },
+                "since": 5
+              },
               "reason": {
                 "rule": {
                   "kind": "literal",
@@ -2000,7 +2257,11 @@
                                 "rules": [
                                   {
                                     "kind": "literal",
-                                    "values": ["system", "judge", "agent"]
+                                    "values": [
+                                      "system",
+                                      "judge",
+                                      "agent"
+                                    ]
                                   },
                                   {
                                     "kind": "null"
@@ -2045,7 +2306,11 @@
                             "draftedBy": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["agent", "person", "creator"]
+                                "values": [
+                                  "agent",
+                                  "person",
+                                  "creator"
+                                ]
                               }
                             },
                             "operation": {
@@ -2061,7 +2326,10 @@
                             "via": {
                               "rule": {
                                 "kind": "literal",
-                                "values": ["card", "direct"]
+                                "values": [
+                                  "card",
+                                  "direct"
+                                ]
                               }
                             },
                             "words": {
@@ -2099,7 +2367,10 @@
                           "attendance": {
                             "rule": {
                               "kind": "literal",
-                              "values": ["attended", "unattended"]
+                              "values": [
+                                "attended",
+                                "unattended"
+                              ]
                             }
                           },
                           "generation": {
@@ -2117,7 +2388,10 @@
                                       "optional": true,
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["success", "failure"]
+                                        "values": [
+                                          "success",
+                                          "failure"
+                                        ]
                                       }
                                     },
                                     "exit": {
@@ -2139,6 +2413,13 @@
                                           "cancelled"
                                         ]
                                       }
+                                    },
+                                    "says": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      },
+                                      "since": 5
                                     }
                                   },
                                   "kind": "object"
@@ -2158,7 +2439,10 @@
                                     "by": {
                                       "rule": {
                                         "kind": "literal",
-                                        "values": ["person", "verdict"]
+                                        "values": [
+                                          "person",
+                                          "verdict"
+                                        ]
                                       }
                                     },
                                     "exit": {
@@ -2180,6 +2464,24 @@
                                       "rule": {
                                         "kind": "positive-integer"
                                       }
+                                    },
+                                    "says": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "string"
+                                      },
+                                      "since": 5
+                                    },
+                                    "spent": {
+                                      "optional": true,
+                                      "rule": {
+                                        "kind": "literal",
+                                        "values": [
+                                          "rounds",
+                                          "examinations"
+                                        ]
+                                      },
+                                      "since": 5
                                     }
                                   },
                                   "kind": "object"
@@ -2203,7 +2505,11 @@
                           "status": {
                             "rule": {
                               "kind": "literal",
-                              "values": ["active", "paused", "settled"]
+                              "values": [
+                                "active",
+                                "paused",
+                                "settled"
+                              ]
                             }
                           }
                         },

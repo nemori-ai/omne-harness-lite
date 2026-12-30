@@ -6,7 +6,7 @@ import {
   DeleteIcon,
   DeviceIcon,
   IconButton,
-  Input,
+  FilePicker,
   LoadingIndicator,
   MentionIcon,
   Picture,
@@ -503,7 +503,6 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
   const tray = useTray(props)
   const items = useSyncExternalStore(tray?.subscribe ?? idle, tray?.read ?? (() => NONE))
   const root = useRef<HTMLDivElement>(null)
-  const input = useRef<HTMLInputElement>(null)
   const picker = useRef<HTMLButtonElement>(null)
   const { drop, outside, said, attachDirectory } = useDrops(tray, props)
   useFormDrops(root, tray, drop)
@@ -539,27 +538,21 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
           </ul>
         </PictureGroup>
       )}
-      <Input
-        ref={input}
-        type="file"
-        hidden
+      <FilePicker
+        label="选择附件"
         multiple
-        aria-label="选择附件"
-        onChange={event => {
-          attach(tray, event.target.files, props.pathOf)
-          event.target.value = ''
-        }}
-      />
-      <IconButton
-        type="button"
-        size="icon-compact"
-        label="选择会话附件"
-        ref={picker}
-        {...mediaTrayAttach.props}
-        onClick={() => input.current?.click()}
+        onPick={files => void attach(tray, files, props.pathOf)}
       >
-        <AttachIcon />
-      </IconButton>
+        <IconButton
+          type="button"
+          size="icon-compact"
+          label="选择会话附件"
+          ref={picker}
+          {...mediaTrayAttach.props}
+        >
+          <AttachIcon />
+        </IconButton>
+      </FilePicker>
       <RecordButton tray={tray} microphone={props.microphone} />
       <ScreenshotButton
         tray={tray}

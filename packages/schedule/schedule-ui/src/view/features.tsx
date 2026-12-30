@@ -208,8 +208,9 @@ function FeatureRow({ client, tenant, feature, card, onChanged }: RowProps): JSX
   useSettleCue(name, subscribed)
   const pending = state.kind === 'pending'
   const run = async (act: Act, send: () => Promise<Answer>, again = send) => {
+    const sent = state.kind === 'unknown' ? 'again' : 'first'
     setState({ kind: 'pending' })
-    const settled = settledOf(act, await readOnce<ScheduleCard>(send))
+    const settled = settledOf(act, await readOnce<ScheduleCard>(send), sent)
     if (settled.kind === 'done') {
       setState({ kind: 'idle' })
       setOpen(false)

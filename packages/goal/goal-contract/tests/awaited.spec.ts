@@ -59,8 +59,8 @@ function bodyOf(): GoalBody {
 
 describe('the reading of a criterion that waits for a run again or an examination', () => {
   it.each([
-    ['was not examined under this revision: nothing was read', NO_EXAMINATION, 'no-evidence'],
-    ['was read under an earlier revision only', read(BEFORE_REVISION, 'holds'), 'no-evidence'],
+    ['was not examined: nothing was read', NO_EXAMINATION, 'no-evidence'],
+    ['was read before a revision that did not touch it', read(BEFORE_REVISION, 'holds'), 'holds'],
     ['is in the batch that is out and not back', out(NOW), 'gathering'],
     ['came back, and a file was written since', read(EARLIER, 'holds'), 'stale'],
     ['came back as holding, and nothing was written since', read(NOW, 'holds'), 'holds'],
@@ -68,12 +68,13 @@ describe('the reading of a criterion that waits for a run again or an examinatio
     ['came back from a batch that was not finished', read(NOW, 'cannot-tell'), 'cannot-tell'],
     ['is in a batch whose handing over is not known', out(NOW, 'unknown'), 'cannot-tell'],
   ] as const)('%s', (_name, examination, expected) => {
-    expect(awaitedReading(A1, examination, NOW)).toBe(expected)
+    expect(awaitedReading(A1, examination, NOW.written)).toBe(expected)
   })
 
-  it('a batch of another identity that is still out does not make it gathering', () => {
-    expect(awaitedReading(A1, out(EARLIER), NOW)).toBe('no-evidence')
-    expect(awaitedReading(A3, out(NOW), NOW)).toBe('no-evidence')
+  it('a batch from before the last write that is still out does not make it gathering, one from before a revision does', () => {
+    expect(awaitedReading(A1, out(EARLIER), NOW.written)).toBe('no-evidence')
+    expect(awaitedReading(A1, out(BEFORE_REVISION), NOW.written)).toBe('gathering')
+    expect(awaitedReading(A3, out(NOW), NOW.written)).toBe('no-evidence')
   })
 })
 
@@ -87,10 +88,10 @@ describe('the identity of a batch', () => {
   })
 
   it('what is pending is the batch of the current identity, whether its handing over is known or not', () => {
-    expect(pendingOf(out(NOW), NOW)).toEqual([A1, A2])
-    expect(pendingOf(out(NOW, 'unknown'), NOW)).toEqual([A1, A2])
-    expect(pendingOf(out(EARLIER), NOW)).toEqual([])
-    expect(pendingOf(NO_EXAMINATION, NOW)).toEqual([])
+    expect(pendingOf(out(NOW), NOW.written)).toEqual([A1, A2])
+    expect(pendingOf(out(NOW, 'unknown'), NOW.written)).toEqual([A1, A2])
+    expect(pendingOf(out(EARLIER), NOW.written)).toEqual([])
+    expect(pendingOf(NO_EXAMINATION, NOW.written)).toEqual([])
   })
 })
 
@@ -222,6 +223,17 @@ describe('a batch that is out when something else happens to the goal', () => {
     })
     const untouched = keptExamination(both, new Set([A1, A2, A3]))
     expect(untouched).toEqual({ examination: both, cancelled: null })
+  })
+
+  it('a batch from before a revision that did not touch it is waited for: no other is handed over beside it', () => {
+    const waiting = out(BEFORE_REVISION)
+    expect(handed(waiting, NOW, [A3])).toEqual({ examination: waiting, replaced: null })
+    const back = received(waiting, BEFORE_REVISION, {
+      [A1]: { value: 'holds', note: null, refs: [] },
+      [A2]: { value: 'fails', note: null, refs: [] },
+    }).examination
+    expect(awaitedReading(A1, back, NOW.written)).toBe('holds')
+    expect(handed(back, NOW, [A3]).examination.batch).toMatchObject({ key: NOW, criteria: [A3] })
   })
 
   it('a revised goal that goes on owes a verdict; one that does not go on keeps its examination as it was', () => {

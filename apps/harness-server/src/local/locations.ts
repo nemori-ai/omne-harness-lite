@@ -21,6 +21,7 @@ export type ServerLocations = Readonly<{
   defaultWorkspace: string
   assetsRoot: string
   historyIndexRoot: string
+  historyMeaningModels: string
   mediaRoot: string
   pluginFloorDir: string
 }>
@@ -91,6 +92,7 @@ export function resolveLocations(input: LocationInput): Located {
       defaultWorkspace: path.join(stateDir, 'workspace'),
       assetsRoot: path.join(stateDir, 'assets'),
       historyIndexRoot: path.join(stateDir, 'history-index'),
+      historyMeaningModels: path.join(stateDir, 'history-meaning-models'),
       mediaRoot: path.join(stateDir, 'media'),
       pluginFloorDir: path.join(stateDir, 'plugin-floor'),
     },

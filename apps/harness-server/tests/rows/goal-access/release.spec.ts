@@ -232,7 +232,12 @@ describe('goals over their protocol', () => {
             second.read,
             found => found?.state.status === 'paused',
           )
-          expect(handed?.state.pause).toEqual({ by: 'verdict', row: 5, exit: 'X2' })
+          expect(handed?.state.pause).toMatchObject({
+            by: 'verdict',
+            row: 5,
+            exit: 'X2',
+            says: expect.stringContaining('[X2]'),
+          })
           expect(await second.command({ kind: 'settle-by-exit', exit: 'X1' })).toEqual({
             outcome: 'conflict',
             body: { reason: 'not-its-cause' },

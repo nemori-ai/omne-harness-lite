@@ -8,6 +8,7 @@ import type {
 } from '@omne-harness/agent-contract'
 import {
   decisionAnswersOf,
+  NAMED_CALL_PARAMETERS,
   formNamedChat,
   formNamedDecision,
   formNamedGeneration,
@@ -67,38 +68,24 @@ const questionNameOf = (fields: Fields): string =>
 /** The parameters of the call as Model's named call takes them: the fields of the node under its names. */
 function paramsOf({ command, fields }: LoopNamedCall): Params {
   const { model = null, state = null, instructions = null, options = null } = fields
-  if (command === 'generate') return given(fields, { model: 'model', parameters: 'parameters' })
+  if (command === 'generate') return fields
   if (command === 'live') {
     const names = { model: 'model', instructions: 'instructions', history: 'history' }
     const more = { voice: 'voice', media: 'media', asks: 'asks', shorter: 'shorter' }
     return given(fields, { ...names, ...more })
   }
-  if (command === 'chat') {
-    const names = { model: 'model', prompt: 'prompt', system: 'system', media: 'media' }
-    return given(fields, { ...names, max_output_tokens: 'maxOutputTokens', output: 'output' })
-  }
+  if (command === 'chat') return fields
   const question = questionNameOf(fields)
   const asking = { type: 'choice', instructions, criteria: options }
-  const checks = isDict(fields['checks'])
-    ? Object.fromEntries(
-        Object.entries(fields['checks']).map(([key, text]) => [
-          key,
-          { type: 'noul', instructions: text },
-        ]),
-      )
-    : {}
-  return { model, ask: { state, questions: { [question]: asking, ...checks } } }
+  const others = isDict(fields['questions']) ? fields['questions'] : {}
+  return { model, ask: { state, questions: { [question]: asking, ...others } } }
 }
 
 /** Why the fields of a chat are no parameters of one; undefined when they are. */
-function unfit({ system, media, maxOutputTokens: limit }: Params): string | undefined {
-  if (system !== undefined && typeof system !== 'string') return 'system is not text.'
-  if (media !== undefined && !Array.isArray(media))
-    return 'media is not a list of content references.'
-  const whole = typeof limit === 'number' && limit % 1 === 0 && limit > 0
-  return limit === undefined || whole
-    ? undefined
-    : 'max_output_tokens is not a positive whole number.'
+function unfit(params: Params): string | undefined {
+  const read = NAMED_CALL_PARAMETERS.chat.safeParse(params)
+  const issue = read.success ? undefined : read.error.issues[0]
+  return issue === undefined ? undefined : `${issue.path.join('.')}: ${issue.message}.`
 }
 
 const failed = (text: string): LoopData => ({ ok: false, failed: true, text })
@@ -111,40 +98,41 @@ const modelLabelOf = (call: LoopNamedCall): string => {
 
 type DecisionAnswers = NonNullable<ReturnType<typeof decisionAnswersOf>>
 
-function readCompanionChecks(
+function readOthers(
   model: string,
   fields: Fields,
   answers: DecisionAnswers,
 ):
-  | Readonly<{ ok: true; checks?: Readonly<Record<string, number>> }>
+  | Readonly<{ ok: true; others?: Readonly<Record<string, LoopData>> }>
   | Readonly<{ ok: false; reply: LoopData }> {
-  if (!isDict(fields['checks'])) return { ok: true }
-  const checked: Record<string, number> = {}
-  for (const key of Object.keys(fields['checks'])) {
+  const asked = fields['questions']
+  if (!isDict(asked)) return { ok: true }
+  const others: Record<string, LoopData> = {}
+  for (const [key, question] of Object.entries(asked)) {
     const each = answers[key]
     if (each?.type === 'refusal')
       return {
         ok: false,
         reply: { ok: false, refused: true, text: `${model} refused to answer ${key}.` },
       }
-    if (each?.type !== 'noul')
-      return { ok: false, reply: failed(`what ${model} gave for ${key} is no probability.`) }
-    checked[key] = each.noul
+    if (each === undefined || !isDict(question) || each.type !== question['type'])
+      return { ok: false, reply: failed(`what ${model} gave for ${key} is no answer to it.`) }
+    others[key] = JSON.parse(JSON.stringify(each)) as LoopData
   }
-  return { ok: true, checks: checked }
+  return { ok: true, others }
 }
 
 type ChoiceAnswer = Extract<DecisionAnswers[string], { type: 'choice' }>
 
 const decidedAnswer = (
   { choice, confidence, probabilities }: ChoiceAnswer,
-  checks: Readonly<Record<string, number>> | undefined,
+  answers: Readonly<Record<string, LoopData>> | undefined,
 ): LoopData => ({
   ok: true,
   choice,
   ...(confidence === undefined ? {} : { confidence }),
   ...(probabilities === undefined ? {} : { probabilities }),
-  ...(checks === undefined ? {} : { checks }),
+  ...(answers === undefined ? {} : { answers }),
 })
 
 function decided(model: string, fields: Fields, parts: readonly ResultPart[]): LoopData {
@@ -157,8 +145,8 @@ function decided(model: string, fields: Fields, parts: readonly ResultPart[]): L
   if (answer.type !== 'choice') return failed(`what ${model} gave is no choice of an option.`)
   if (!Object.hasOwn(Object(fields['options'] ?? {}), answer.choice))
     return failed(`${model} chose ${answer.choice}, which is none of the options.`)
-  const companion = readCompanionChecks(model, fields, answers)
-  return companion.ok ? decidedAnswer(answer, companion.checks) : companion.reply
+  const read = readOthers(model, fields, answers)
+  return read.ok ? decidedAnswer(answer, read.others) : read.reply
 }
 
 type Said = Readonly<{ ok: true; text: string; limit: boolean }>

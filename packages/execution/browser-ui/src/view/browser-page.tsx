@@ -1,4 +1,4 @@
-import type { BrowserRememberedView, BrowserSiteView } from '@omne-harness/browser-protocol'
+import type { BrowserSiteView } from '@omne-harness/browser-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
 import {
   Ago,
@@ -22,7 +22,18 @@ import {
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
 import { useId, useRef, useState } from 'react'
-import { clearNotice, keptNotice, rememberedRead, sent, sitesRead } from '../model/answers.ts'
+import {
+  clearNotice,
+  deletedNotice,
+  fieldWord,
+  isAway,
+  keptNotice,
+  rememberedRead,
+  sent,
+  sitesRead,
+  type Account,
+  type Answer,
+} from '../model/answers.ts'
 import type { BrowserClient } from '../model/client.ts'
 import {
   browserLoginSite,
@@ -33,7 +44,6 @@ import {
 } from '../parts.ts'
 
 type Reach = Readonly<{ client: BrowserClient; tenant: TenantId; watch: Heard }>
-type Answer = Readonly<{ outcome: string; body?: unknown }>
 
 /** What the browser keeps for the tenant: the accounts it remembers and the login state its sessions share. */
 export function BrowserPage(reach: Reach) {
@@ -57,8 +67,8 @@ function Remembered({ client, tenant, watch }: Reach) {
     rememberedRead(await sent(() => client['list-remembered']({ tenant }))),
   )
   const [notice, setNotice] = useState<NoticeFact | null>(null)
-  const done = (answer: Answer) => {
-    setNotice(keptNotice(answer))
+  const done = (told: NoticeFact | null) => {
+    setNotice(told)
     again()
   }
   return (
@@ -67,17 +77,17 @@ function Remembered({ client, tenant, watch }: Reach) {
         记住的账号
       </h3>
       <ReadBlock read={read} onRetry={again}>
-        {entries =>
-          entries.length === 0 ? (
+        {accounts =>
+          accounts.length === 0 ? (
             <EmptyState icon={ContactIcon} title="agent 登录网站时，你让它记住的账号会出现在这里" />
           ) : (
             <ul className="browser-tab-list">
-              {entries.map(entry => (
-                <Account
-                  key={`${entry.site}\n${entry.name}`}
+              {accounts.map(account => (
+                <AccountRow
+                  key={account.site}
                   client={client}
                   tenant={tenant}
-                  entry={entry}
+                  account={account}
                   onDone={done}
                 />
               ))}
@@ -90,39 +100,41 @@ function Remembered({ client, tenant, watch }: Reach) {
   )
 }
 
-function Account({
+type Done = Readonly<{ onDone: (told: NoticeFact | null) => void }>
+
+/** The password goes first: when it stops half way, what is left is not the password. */
+const passwordFirst = (fields: readonly string[]): readonly string[] =>
+  fields.toSorted((a, b) => Number(b === 'password') - Number(a === 'password'))
+
+function AccountRow({
   client,
   tenant,
-  entry,
+  account: { site, fields, rememberedAt },
   onDone,
-}: Readonly<{
-  client: BrowserClient
-  tenant: TenantId
-  entry: BrowserRememberedView
-  onDone: (answer: Answer) => void
-}>) {
-  const [open, setOpen] = useState(false)
-  const [typed, setTyped] = useState('')
-  const [waiting, setWaiting] = useState<'replace' | 'delete' | null>(null)
+}: Omit<Reach, 'watch'> & Readonly<{ account: Account }> & Done) {
+  const [deleting, setDeleting] = useState(false)
   const more = useRef<HTMLButtonElement>(null)
-  const place = { tenant, site: entry.site, name: entry.name }
-  const settle = async (kind: 'replace' | 'delete', call: () => Promise<Answer>) => {
-    setWaiting(kind)
-    const answer = await sent(call)
-    setWaiting(null)
-    if (kind === 'replace' && answer.outcome === 'succeeded') setOpen(false)
-    onDone(answer)
+  const deleteAll = async () => {
+    setDeleting(true)
+    const answers: Answer[] = []
+    for (const name of passwordFirst(fields)) {
+      const answer = await sent(() => client['delete-remembered']({ tenant, site, name }))
+      answers.push(answer)
+      if (!isAway(answer)) break
+    }
+    setDeleting(false)
+    onDone(deletedNotice(answers))
   }
   return (
     <li className="browser-tab-row" {...browserRememberedRow.props}>
       <div className="browser-tab-head">
-        <span className="browser-tab-title">{entry.site}</span>
+        <span className="browser-tab-title">{site}</span>
         <InlineConfirm
           tone="danger"
           confirmLabel="删除"
           consequence="删除之后，agent 再登录这个网站会重新问你。"
-          pending={waiting === 'delete'}
-          onConfirm={() => void settle('delete', () => client['delete-remembered'](place))}
+          pending={deleting}
+          onConfirm={() => void deleteAll()}
           restFocus={more}
           rest={arm => (
             <IconButton ref={more} label="删除这个账号" onClick={arm}>
@@ -132,36 +144,74 @@ function Account({
         />
       </div>
       <div className="browser-tab-meta">
-        <span className="browser-tab-site">{entry.name}</span>
-        {entry.rememberedAt === undefined ? null : (
-          <Ago at={encodeInstant(entry.rememberedAt)} className="browser-tab-site" />
+        <span className="browser-tab-site">{fields.map(fieldWord).join('、')}</span>
+        {rememberedAt === undefined ? null : (
+          <Ago at={encodeInstant(rememberedAt)} className="browser-tab-site" />
         )}
       </div>
-      <Disclosure label="换一个密码" open={open} onOpenChange={setOpen}>
-        <form
-          className="browser-page-replace"
-          onSubmit={event => {
-            event.preventDefault()
-            if (waiting !== null || typed === '') return
-            const value = typed
-            setTyped('')
-            void settle('replace', () => client['replace-remembered']({ ...place, value }))
-          }}
-        >
-          <Input
-            type="password"
-            autoComplete="off"
-            aria-label={`${entry.site} 上 ${entry.name} 的新密码`}
-            value={typed}
-            readOnly={waiting === 'replace'}
-            onChange={event => setTyped(event.target.value)}
-          />
-          <Button type="submit" disabled={typed === ''} aria-busy={waiting === 'replace'}>
-            替换
-          </Button>
-        </form>
-      </Disclosure>
+      {fields.map(name => (
+        <Replace
+          key={name}
+          site={site}
+          name={name}
+          isBlocked={deleting}
+          replace={value => client['replace-remembered']({ tenant, site, name, value })}
+          onDone={onDone}
+        />
+      ))}
     </li>
+  )
+}
+
+function Replace({
+  site,
+  name,
+  isBlocked,
+  replace,
+  onDone,
+}: Readonly<{
+  site: string
+  name: string
+  isBlocked: boolean
+  replace: (value: string) => Promise<Answer>
+}> &
+  Done) {
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [waiting, setWaiting] = useState(false)
+  const word = fieldWord(name)
+  // A word stands against the Chinese before it, a bare name apart from it.
+  const spaced = word === name ? ` ${name}` : word
+  const submit = async () => {
+    setTyped('')
+    setWaiting(true)
+    const answer = await sent(() => replace(typed))
+    setWaiting(false)
+    if (answer.outcome === 'succeeded') setOpen(false)
+    onDone(keptNotice(answer))
+  }
+  return (
+    <Disclosure label={`换一个${spaced}`} open={open} onOpenChange={setOpen}>
+      <form
+        className="browser-page-replace"
+        onSubmit={event => {
+          event.preventDefault()
+          if (!waiting && !isBlocked && typed !== '') void submit()
+        }}
+      >
+        <Input
+          type="password"
+          autoComplete="off"
+          aria-label={`${site} 的新${spaced}`}
+          value={typed}
+          readOnly={waiting}
+          onChange={event => setTyped(event.target.value)}
+        />
+        <Button type="submit" disabled={typed === ''} aria-busy={waiting}>
+          替换
+        </Button>
+      </form>
+    </Disclosure>
   )
 }
 

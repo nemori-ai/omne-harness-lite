@@ -1,9 +1,11 @@
 import { DropdownMenuItem } from '@omne-harness/ui-kit'
 import type { ArchiveStore } from '../model/archive.ts'
+import type { SessionDenials } from '../model/session-denials.ts'
 import type { SessionOwnSettings } from '../model/session-own-settings.ts'
 import type { SessionPins } from '../model/session-pins.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import { useReloadList } from './archive.tsx'
+import { Denials } from './session-denials.tsx'
 import { OwnSettings } from './session-own-settings.tsx'
 
 export type SessionVerbStores = Readonly<{ pins: SessionPins; archive: ArchiveStore }>
@@ -54,14 +56,17 @@ export function SessionVerbs({
 export function HeadingVerbs({
   workspaces,
   settings,
+  denials,
   ...given
 }: Omit<Parameters<typeof SessionVerbs>[0], 'reload'> & {
   readonly workspaces: SessionWorkspaces
   readonly settings: SessionOwnSettings
+  readonly denials: SessionDenials
 }) {
   return (
     <>
       <OwnSettings store={settings} tenant={given.tenant} session={given.session} say={given.say} />
+      <Denials store={denials} tenant={given.tenant} session={given.session} say={given.say} />
       <SessionVerbs {...given} reload={useReloadList(workspaces, given.tenant)} />
     </>
   )

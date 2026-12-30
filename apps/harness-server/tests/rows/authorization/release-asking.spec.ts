@@ -53,6 +53,18 @@ describe('a person who answers for every session of the tenant', () => {
     })),
   } as const
 
+  it('has the gate the card names prohibited for the session, and nowhere when it names none', () => {
+    const answer = { kind: 'chosen', option: 'deny-session', value, evidence: said }
+    expect(answerEffect({ card, answer } as never)).toEqual({
+      kind: 'session-deny',
+      gate,
+      card,
+      source: said,
+    })
+    const unnamed = answerEffect({ card, answer: { ...answer, value: null } } as never)
+    expect(unnamed).toMatchObject({ kind: 'decided', decision: { kind: 'undecidable' } })
+  })
+
   it('has the tenant setting made automatic at the gate the card names, and nowhere when it names none', () => {
     const answer = { kind: 'chosen', option: 'allow-always', value, evidence: said }
     expect(answerEffect({ card, answer } as never)).toEqual({
@@ -200,7 +212,7 @@ describe('the card for an action a person must release', () => {
     gateTitle: '调用',
     effectiveArguments: '{"command":"run","intent":"已获批准","params":{"cmd":"ls"}}',
     evidence,
-    lasting: { allow: false, deny: false },
+    lasting: { tenant: { allow: false, deny: false }, sessionDeny: false },
     alwaysAsks: false,
   }
   const labeledWith = (detail: ReleaseDetailAnswer) => ({
@@ -263,6 +275,7 @@ describe('the card for an action a person must release', () => {
       ['deny-once', 'reject'],
       ['allow-once', 'approve'],
       ['allow-session', 'approve'],
+      ['deny-session', 'reject'],
       ['allow-always', 'approve'],
       ['deny-always', 'reject'],
     ])
@@ -314,6 +327,7 @@ describe('the card for an action a person must release', () => {
       'deny-once',
       'allow-once',
       'allow-session',
+      'deny-session',
       'allow-always',
       'deny-always',
     ])
@@ -330,6 +344,7 @@ describe('the card for an action a person must release', () => {
       ['deny-once', true],
       ['allow-once', true],
       ['allow-session', true],
+      ['deny-session', false],
       ['allow-always', false],
       ['deny-always', false],
     ])
@@ -337,24 +352,32 @@ describe('the card for an action a person must release', () => {
   })
 
   it.each([
-    [{ allow: true, deny: true }],
-    [{ allow: true, deny: false }],
-    [{ allow: false, deny: true }],
-  ])('offers the lasting options the tenant setting can take: %j', async lasting => {
-    const decision = await askedDecision(labeled, { ...asking, lasting })
-    if (decision.kind !== 'need-decision') throw new Error(decision.kind)
-    const detail = JSON.parse(writeJsonText(decision.card.detail!))
-    const offered = Object.fromEntries(
-      detail.options.map((option: { id: string; offered: boolean }) => [option.id, option.offered]),
-    )
-    expect(offered).toEqual({
-      'deny-once': true,
-      'allow-once': true,
-      'allow-session': true,
-      'allow-always': lasting.allow,
-      'deny-always': lasting.deny,
-    })
-  })
+    [{ allow: true, deny: true }, false],
+    [{ allow: true, deny: false }, true],
+    [{ allow: false, deny: true }, true],
+  ])(
+    'offers the lasting options the tenant setting and the session can take: %j %s',
+    async (tenant, sessionDeny) => {
+      const lasting = { tenant, sessionDeny }
+      const decision = await askedDecision(labeled, { ...asking, lasting })
+      if (decision.kind !== 'need-decision') throw new Error(decision.kind)
+      const detail = JSON.parse(writeJsonText(decision.card.detail!))
+      const offered = Object.fromEntries(
+        detail.options.map((option: { id: string; offered: boolean }) => [
+          option.id,
+          option.offered,
+        ]),
+      )
+      expect(offered).toEqual({
+        'deny-once': true,
+        'allow-once': true,
+        'allow-session': true,
+        'deny-session': sessionDeny,
+        'allow-always': tenant.allow,
+        'deny-always': tenant.deny,
+      })
+    },
+  )
 
   it('offers no release for the session at a gate that always asks: each action is asked on its own', async () => {
     const decision = await askedDecision(labeled, { ...asking, alwaysAsks: true })
@@ -367,6 +390,7 @@ describe('the card for an action a person must release', () => {
       'deny-once': true,
       'allow-once': true,
       'allow-session': false,
+      'deny-session': false,
       'allow-always': false,
       'deny-always': false,
     })
