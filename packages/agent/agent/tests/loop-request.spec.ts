@@ -314,20 +314,20 @@ describe('a select_loop node as one call of the tool Loops (C107)', () => {
   })
 })
 
-describe('a decide node with optional model, question name and companion checks', () => {
+describe('a decide node with optional model, question name and further questions', () => {
   const base = {
     state: { caller: 'bye' },
     instructions: 'Closed?',
     options: { open: null, closed: 'finished' },
   }
 
-  it('asks a decision without naming a model, or with null, and carries name and checks when given', () => {
+  it('asks a decision without naming a model, or with null, and carries name and questions when given', () => {
     expect(requestOf('decide', base)).toEqual({ kind: 'named', command: 'decide', fields: base })
     const full = {
       ...base,
       model: null,
       name: 'exchange',
-      checks: { hang_now: 'True when done.' },
+      questions: { hang_now: { type: 'noul', instructions: 'True when done.' } },
     }
     expect(requestOf('decide', full)).toEqual({ kind: 'named', command: 'decide', fields: full })
     const target = { kind: 'model', named: 'decide', action: 'a' }
@@ -336,36 +336,39 @@ describe('a decide node with optional model, question name and companion checks'
     ).toBeNull()
   })
 
-  it('refuses invalid model, instructions, name or checks, including a check colliding with the choice question', () => {
+  it('refuses invalid model, instructions, name or questions, including one colliding with the choice question', () => {
     expect(requestOf('decide', { ...base, model: '' })).toBe('model is not the name of a model')
     expect(requestOf('decide', { ...base, model: 7 })).toBe('model is not the name of a model')
     expect(requestOf('decide', { ...base, instructions: 7 })).toBe('instructions is not text')
     expect(requestOf('decide', { ...base, name: 7 })).toBe('name is not a question name')
     expect(requestOf('decide', { ...base, name: 'Bad' })).toBe('name is not a question name')
     expect(requestOf('decide', { ...base, name: 'good-bad' })).toBe('name is not a question name')
-    expect(requestOf('decide', { ...base, checks: 'bad' })).toBe(
-      'checks is not a mapping of question names to instructions',
+    expect(requestOf('decide', { ...base, questions: 'bad' })).toBe(
+      'questions is not a mapping of question names to typed questions',
     )
-    expect(requestOf('decide', { ...base, checks: {} })).toBe(
-      'checks is not a mapping of question names to instructions',
+    expect(requestOf('decide', { ...base, questions: {} })).toBe(
+      'questions is not a mapping of question names to typed questions',
     )
-    expect(requestOf('decide', { ...base, checks: { hang_now: '' } })).toBe(
-      'checks is not a mapping of question names to instructions',
+    expect(requestOf('decide', { ...base, questions: { hang_now: 'noul' } })).toBe(
+      'questions is not a mapping of question names to typed questions',
     )
-    expect(requestOf('decide', { ...base, checks: { hang_now: 7 } })).toBe(
-      'checks is not a mapping of question names to instructions',
+    expect(requestOf('decide', { ...base, questions: { hang_now: { type: 7 } } })).toBe(
+      'questions is not a mapping of question names to typed questions',
     )
-    expect(requestOf('decide', { ...base, checks: { Bad: 'ok' } })).toBe(
-      'checks is not a mapping of question names to instructions',
+    expect(requestOf('decide', { ...base, questions: { Bad: { type: 'noul' } } })).toBe(
+      'questions is not a mapping of question names to typed questions',
     )
-    expect(requestOf('decide', { ...base, checks: { hang_now: 'ok', 'bad-key': 'ok' } })).toBe(
-      'checks is not a mapping of question names to instructions',
+    expect(
+      requestOf('decide', {
+        ...base,
+        questions: { hang_now: { type: 'noul' }, 'bad-key': { type: 'noul' } },
+      }),
+    ).toBe('questions is not a mapping of question names to typed questions')
+    expect(requestOf('decide', { ...base, questions: { choice: { type: 'noul' } } })).toBe(
+      'questions cannot also use the question name "choice"',
     )
-    expect(requestOf('decide', { ...base, checks: { choice: 'dup' } })).toBe(
-      'checks cannot also use the question name "choice"',
-    )
-    expect(requestOf('decide', { ...base, name: 'exchange', checks: { exchange: 'dup' } })).toBe(
-      'checks cannot also use the question name "exchange"',
-    )
+    expect(
+      requestOf('decide', { ...base, name: 'exchange', questions: { exchange: { type: 'noul' } } }),
+    ).toBe('questions cannot also use the question name "exchange"')
   })
 })

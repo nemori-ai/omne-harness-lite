@@ -212,27 +212,27 @@ function relayRequest({
 
 const QUESTION_NAME = /^[a-z][a-z0-9_]{0,63}$/u
 
-const isCheckEntry = ([key, text]: readonly [string, LoopData]): boolean =>
-  QUESTION_NAME.test(key) && typeof text === 'string' && text !== ''
+const NOT_QUESTIONS = 'questions is not a mapping of question names to typed questions'
+const isQuestionEntry = ([key, asked]: readonly [string, LoopData]): boolean =>
+  QUESTION_NAME.test(key) && isRecord(asked) && typeof asked['type'] === 'string'
 
-function checksProblem(checks: LoopData | undefined, question: string): string | null {
-  if (checks === undefined) return null
-  if (!isRecord(checks)) return 'checks is not a mapping of question names to instructions'
-  const entries = Object.entries(checks)
-  if (entries.length === 0 || !entries.every(isCheckEntry))
-    return 'checks is not a mapping of question names to instructions'
-  return Object.hasOwn(checks, question)
-    ? `checks cannot also use the question name "${question}"`
+function questionsProblem(questions: LoopData | undefined, choice: string): string | null {
+  if (questions === undefined) return null
+  if (!isRecord(questions)) return NOT_QUESTIONS
+  const entries = Object.entries(questions)
+  if (entries.length === 0 || !entries.every(isQuestionEntry)) return NOT_QUESTIONS
+  return Object.hasOwn(questions, choice)
+    ? `questions cannot also use the question name "${choice}"`
     : null
 }
 
 function decideRequest(fields: LoopFields): LoopRequest | string {
-  const { model, name, instructions, checks } = fields
+  const { model, name, instructions, questions } = fields
   if (instructions !== undefined && typeof instructions !== 'string')
     return 'instructions is not text'
   if (name !== undefined && (typeof name !== 'string' || !QUESTION_NAME.test(name)))
     return 'name is not a question name'
-  const problem = checksProblem(checks, typeof name === 'string' ? name : 'choice')
+  const problem = questionsProblem(questions, typeof name === 'string' ? name : 'choice')
   if (problem !== null) return problem
   return model === undefined || model === null
     ? { kind: 'named', command: 'decide', fields }

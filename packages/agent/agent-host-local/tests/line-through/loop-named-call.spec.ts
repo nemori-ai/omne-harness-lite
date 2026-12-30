@@ -363,17 +363,17 @@ describe('a node that calls a model by its name (C207)', () => {
     expect(history).toContain('dropped')
   })
 
-  it('a decision that omits model resolves the selectable decisions model, qualifies under that route, and exposes companion check probabilities', async () => {
+  it('a decision that omits model resolves the selectable decisions model, qualifies under that route, and exposes the answers to its further questions', async () => {
     const autoDeciding = graphOf({
       kind: 'decide',
       name: 'exchange',
       state: "{'n': 3}",
       instructions: "'Closed?'",
       options: { ongoing: 'open', complete: 'closed' },
-      checks: { hang_now: 'True when safe to hang up.' },
+      questions: { hang_now: { type: 'noul', instructions: 'True when safe to hang up.' } },
       exits: {
         ongoing: leave('"ongoing"'),
-        complete: leave('"complete:" + string(answer.checks.hang_now)'),
+        complete: leave('"complete:" + string(answer.answers.hang_now.noul)'),
         refused: leave('"refused"'),
         failed: leave('"failed"'),
         blocked: leave('"blocked"'),
@@ -385,7 +385,7 @@ describe('a node that calls a model by its name (C207)', () => {
         ok: true,
         choice: 'complete',
         probabilities: { ongoing: 0.03, complete: 0.97 },
-        checks: { hang_now: 0.95 },
+        answers: { hang_now: { type: 'noul', noul: 0.95 } },
       }),
     })
     const qualified: unknown[] = []
@@ -413,7 +413,7 @@ describe('a node that calls a model by its name (C207)', () => {
         state: { n: 3 },
         instructions: 'Closed?',
         options: { ongoing: 'open', complete: 'closed' },
-        checks: { hang_now: 'True when safe to hang up.' },
+        questions: { hang_now: { type: 'noul', instructions: 'True when safe to hang up.' } },
       },
     })
     expect(seen.gate.at(-1)?.fields['model']).toBe('d-auto')

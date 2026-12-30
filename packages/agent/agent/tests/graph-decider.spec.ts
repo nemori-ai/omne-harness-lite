@@ -365,7 +365,7 @@ describe('the request a call of the engine is to the driver', () => {
         state: { line: 1 },
         instructions: 'Closed?',
         options: { keep: 'worth it', drop: null },
-        checks: { hang_now: 'True when closed.' },
+        questions: { hang_now: { type: 'noul', instructions: 'True when closed.' } },
       }),
       {
         kind: 'named',
@@ -375,7 +375,7 @@ describe('the request a call of the engine is to the driver', () => {
           state: { line: 1 },
           instructions: 'Closed?',
           options: { keep: 'worth it', drop: null },
-          checks: { hang_now: 'True when closed.' },
+          questions: { hang_now: { type: 'noul', instructions: 'True when closed.' } },
         },
       },
     ],
@@ -477,13 +477,13 @@ describe('the request a call of the engine is to the driver', () => {
       ],
       [
         'decide',
-        { checks: {}, state: 's', options: { a: null, b: null } },
-        'checks is not a mapping of question names to instructions',
+        { questions: {}, state: 's', options: { a: null, b: null } },
+        'questions is not a mapping of question names to typed questions',
       ],
       [
         'decide',
-        { checks: { choice: 'dup' }, state: 's', options: { a: null, b: null } },
-        'checks cannot also use the question name "choice"',
+        { questions: { choice: { type: 'noul' } }, state: 's', options: { a: null, b: null } },
+        'questions cannot also use the question name "choice"',
       ],
       [
         'generate',

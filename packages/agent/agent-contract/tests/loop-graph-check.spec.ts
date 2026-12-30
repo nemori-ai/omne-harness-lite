@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LOOP_DEFINITION_CATALOG, parseLoopGraph } from '@omne-harness/agent-contract'
+import { NAMED_CALL_PARAMETERS } from '@omne-harness/model-contract'
 import { at, conversing, fanning, problemsOf } from './loop-graph-samples.ts'
 
 describe('what the check refuses in the shape of a graph', () => {
@@ -312,10 +313,23 @@ describe('what the check refuses in the shape of a graph', () => {
       )
     const wrong = (code: string, exit: string | null = null) => at(code, 'read', exit, ['each'])
 
+    it('chat and generate take what Model lets a caller set by name, every parameter and under its own name', () => {
+      for (const call of ['chat', 'generate'] as const) {
+        const { shape } = NAMED_CALL_PARAMETERS[call]
+        expect(Object.keys(LOOP_DEFINITION_CATALOG[call].fields)).toEqual(Object.keys(shape))
+      }
+    })
+
     it('chat takes a model and a prompt from the data, wherever it stands, and leaves by reply, failed or blocked', () => {
       const chat = { kind: 'chat', model: "'m-1'", prompt: "'line ' + string(item)" }
       expect(placed({ ...chat, exits: exits('reply', 'failed', 'blocked') })).toEqual([])
-      const more = { system: "'be brief'", media: '[]', max_output_tokens: '64' }
+      const more = {
+        system: "'be brief'",
+        media: '[]',
+        maxOutputTokens: '64',
+        reasoningEffort: "'low'",
+        opening: "{'text': 'shared'}",
+      }
       expect(placed({ ...chat, ...more, exits: exits('reply', 'failed', 'blocked') })).toEqual([])
       expect(
         placed({ kind: 'chat', model: "'m-1'", exits: exits('reply', 'failed', 'blocked') }),
@@ -401,7 +415,7 @@ describe('what the check refuses in the shape of a graph', () => {
         expect(placed({ ...decide, options, exits: all })).toContainEqual(wrong('invalid-field'))
     })
 
-    it('lets decide omit model, name its choice question and attach companion predicate checks unless a check collides with the choice question', () => {
+    it('lets decide omit model, name its choice question and attach further questions unless a check collides with the choice question', () => {
       const all = exits('keep', 'drop', 'refused', 'failed', 'blocked')
       const { model: _model, ...opportunistic } = decide
       expect(placed({ ...opportunistic, exits: all })).toEqual([])
@@ -409,21 +423,21 @@ describe('what the check refuses in the shape of a graph', () => {
         placed({
           ...opportunistic,
           name: 'exchange',
-          checks: { hang_now: 'True when both sides closed.' },
+          questions: { hang_now: { type: 'noul', instructions: 'True when both sides closed.' } },
           exits: all,
         }),
       ).toEqual([])
       for (const bad of [
         { ...opportunistic, model: 7 },
         { ...opportunistic, name: 'Not-Valid' },
-        { ...opportunistic, checks: {} },
-        { ...opportunistic, checks: { hang_now: '' } },
-        { ...opportunistic, checks: { 'Bad-Name': 'True when done.' } },
-        { ...opportunistic, checks: { choice: 'Collides with default name.' } },
+        { ...opportunistic, questions: {} },
+        { ...opportunistic, questions: { hang_now: { type: 'maybe' } } },
+        { ...opportunistic, questions: { '': { type: 'noul' } } },
+        { ...opportunistic, questions: { choice: { type: 'noul' } } },
         {
           ...opportunistic,
           name: 'exchange',
-          checks: { exchange: 'Collides with explicit name.' },
+          questions: { exchange: { type: 'noul' } },
         },
       ])
         expect(placed({ ...bad, exits: all })).toContainEqual(wrong('invalid-field'))

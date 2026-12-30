@@ -1453,6 +1453,16 @@
               "pending": false
             },
             {
+              "name": "DECISION_GUIDANCE",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "NAMED_CALL_PARAMETERS",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "LIVE_NOT_OPENED",
               "kind": "value",
               "pending": false

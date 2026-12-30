@@ -100,12 +100,12 @@ describe('the authoring of the loop definition category (C211)', () => {
     const written = loopDefinitionCategoryDisplay.authoring ?? ''
     const places = loopDefinitionCategoryDisplay.places ?? {}
     expect(written).toContain(
-      '- decide (model?, name literal?, state, instructions, options literal, checks literal?)',
+      '- decide (model?, name literal?, state, instructions, options literal, questions literal?)',
     )
     expect(written).toContain('help with category LoopDefinition/<kind>')
     expect(places.map).toContain('a body has vars of its own')
     expect(places.chat).toContain('sets additionalProperties to false')
-    expect(places.decide).toContain('answer.checks')
+    expect(places.decide).toContain('answer.answers')
     expect(places.point).toContain('before|after')
   })
 })
