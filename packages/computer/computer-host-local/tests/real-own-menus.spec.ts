@@ -128,7 +128,7 @@ it(
     const { came, seen } = await trials(
       ['Trial Boxes'],
       async ({ agent, noted }) => {
-        const ends = await presses.begins(['hardly-rests'])
+        const ends = await presses.begins(['at-menus'])
         await noted('boxes', async () => {
           const { ref, act } = await agent('boxes', 'Trial Boxes')
           const steps: StepReport[] = []
