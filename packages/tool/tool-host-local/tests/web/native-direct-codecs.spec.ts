@@ -48,7 +48,7 @@ describe('native direct search codecs', () => {
     expect('ok' in result && JSON.parse(result.ok.body ?? '')).toEqual({
       q: input.query,
       num: 2,
-      provider: 'bing',
+      provider: 'google',
       respondWith: 'content',
       maxTokens: 1000,
       site: ['example.com'],
@@ -66,14 +66,23 @@ describe('native direct search codecs', () => {
       ),
     ).toHaveProperty('ok.0.excerpt', 'SERP')
   })
-  it('asks Jina for a provider that returns source URLs and never the Google redirects', () => {
+  it('asks Jina for the provider the configuration names, Google when it names none', () => {
     const sent = (configuration: unknown) => {
       const result = jinaSearchCodec.encode(input, configuration)
       return 'ok' in result ? JSON.parse(result.ok.body ?? '').provider : result
     }
-    expect(sent({})).toBe('bing')
+    expect(sent({})).toBe('google')
     expect(sent({ provider: 'reader' })).toBe('reader')
-    expect(jinaSearchCodec.acceptsConfiguration({ provider: 'google' })).toBe(false)
+    expect(sent({ provider: 'bing' })).toBe('bing')
+    expect(jinaSearchCodec.acceptsConfiguration({ provider: 'yahoo' })).toBe(false)
+  })
+  it('refuses an answer of Jina that carries the redirects of Google in place of the sources', () => {
+    const answered = (url: string) =>
+      jinaSearchCodec.decode({ code: 200, data: [{ url }] }, input, { provider: 'google' })
+    expect(answered('https://www.google.com/goto?url=CAES')).toHaveProperty('failure')
+    expect(answered('https://google.co.jp/url?q=https://a.test')).toHaveProperty('failure')
+    expect(answered('https://scholar.google.com/citations?user=a')).toHaveProperty('ok')
+    expect(answered('https://example.com/goto')).toHaveProperty('ok')
   })
   it('answers the Jina no-results reply as confirmed zero hits and leaves every other reply alone', () => {
     const noResults = {

@@ -8,12 +8,15 @@ import type {
   SettingsHoldingRef,
 } from '@omne-harness/settings'
 const targetSchema = z.tuple([z.string(), z.string(), z.string()])
-/** The address is part of the secret's custody identity; an old address never unlocks a new one. */
+/** Every address a secret is sent to. */
+export type SecretAddresses = Readonly<{ target: string; readingTarget?: string | undefined }>
+/** The addresses are part of the secret's custody identity; an old address never unlocks a new one. */
 export function searchCredentialKey(
   key: SecretBindingKey,
-  target: string,
+  { target, readingTarget }: SecretAddresses,
   holdingRef: string,
 ): SecretBindingKey {
+  const addresses = [target, ...(readingTarget === undefined ? [] : [readingTarget])]
   return {
     ...key,
     target: {
@@ -22,7 +25,9 @@ export function searchCredentialKey(
         key.target.key,
         'web-search-target',
         holdingRef,
-        createHash('sha256').update(new URL(target).href).digest('hex'),
+        createHash('sha256')
+          .update(addresses.map(address => new URL(address).href).join('\n'))
+          .digest('hex'),
       ]),
     },
   }
@@ -32,18 +37,21 @@ export function targetBoundSearchCustody(
   items: readonly SettingView[],
   holdings: readonly Readonly<{ ref: SettingsHoldingRef; holdingRef: string }>[],
 ): SecretCustodyManagement {
-  const targets = new Map(
-    items.flatMap(item =>
-      item.owner.kind === 'asset' &&
-      item.owner.category === 'web-search' &&
-      item.item === 'target' &&
-      item.kind === 'ordinary' &&
-      item.effective.value.kind === 'set' &&
-      typeof item.effective.value.value === 'string'
-        ? [[item.owner.name, item.effective.value.value] as const]
-        : [],
-    ),
-  )
+  const addressed = (id: keyof SecretAddresses) =>
+    new Map(
+      items.flatMap(item =>
+        item.owner.kind === 'asset' &&
+        item.owner.category === 'web-search' &&
+        item.item === id &&
+        item.kind === 'ordinary' &&
+        item.effective.value.kind === 'set' &&
+        typeof item.effective.value.value === 'string'
+          ? [[item.owner.name, item.effective.value.value] as const]
+          : [],
+      ),
+    )
+  const targets = addressed('target')
+  const readingTargets = addressed('readingTarget')
   const mapped = (key: SecretBindingKey): SecretBindingKey | undefined => {
     let value: unknown
     try {
@@ -64,7 +72,8 @@ export function targetBoundSearchCustody(
     const target = targets.get(held.ref.asset.name)
     if (target === undefined) return undefined
     try {
-      return searchCredentialKey(key, target, held.holdingRef)
+      const readingTarget = readingTargets.get(held.ref.asset.name)
+      return searchCredentialKey(key, { target, readingTarget }, held.holdingRef)
     } catch {
       return undefined
     }
