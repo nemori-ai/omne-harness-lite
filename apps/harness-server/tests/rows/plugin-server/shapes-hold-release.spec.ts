@@ -34,7 +34,11 @@ function madeOf(registry: Registry, point: string, example: string, given: unkno
   if (answer.kind !== 'one') return given
   const { key } = JSON.parse(example) as Readonly<{ key: string }>
   const plugin = key.split('.')[0] ?? key
-  return answer.entry.item.form(given, { key, plugin, bind: () => ({}) })
+  return answer.entry.item.form(given, {
+    key,
+    plugin,
+    bind: () => ({ ports: {}, close: () => undefined }),
+  })
 }
 
 const requiredFields = (shape: Shape): readonly string[] =>
