@@ -61,7 +61,7 @@ node kit/kit.mjs check my-plugin
 `kit/omne.d.ts` has the types. In a module of the interface:
 
 ```js
-/** @type {import('../kit/omne').ClientModule<'shell.page'>} */
+/** @type {import('../kit/omne').ClientModule<'shell.pages'>} */
 export const page = ({ React }) => ({ /* your editor now knows the fields */ })
 ```
 
