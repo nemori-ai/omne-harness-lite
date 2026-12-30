@@ -370,6 +370,7 @@
 - `ToolBodyRef` · `body-store.d.ts`
 - `ToolBodySealAnswer` · `body-store.d.ts`
 - `ToolBodyStore` · `body-store.d.ts`
+- `ToolBodyStoreRejected` · `body-store.d.ts`
 - `ToolBodyStoreUnavailable` · `body-store.d.ts`
 - `ToolBodyWriteFailure` · `body-writer.d.ts`
 - `ToolBodyWriteInput` · `body-writer.d.ts`
@@ -1473,6 +1474,10 @@ export type ToolBodyStoreUnavailable = Readonly<{
     kind: 'unavailable';
     diagnostic: string;
 }>;
+export type ToolBodyStoreRejected = Readonly<{
+    kind: 'rejected';
+    reason: string;
+}>;
 export type ToolBodyPutAnswer = Readonly<{
     kind: 'kept';
 }> | Readonly<{
@@ -1481,7 +1486,7 @@ export type ToolBodyPutAnswer = Readonly<{
     kind: 'permit-expired';
 }> | Readonly<{
     kind: 'permit-invalid';
-}> | ToolBodyStoreUnavailable;
+}> | ToolBodyStoreRejected | ToolBodyStoreUnavailable;
 export type ToolBodySealAnswer = Readonly<{
     kind: 'sealed';
 }> | Readonly<{
@@ -1493,7 +1498,7 @@ export type ToolBodySealAnswer = Readonly<{
     kind: 'permit-expired';
 }> | Readonly<{
     kind: 'permit-invalid';
-}> | ToolBodyStoreUnavailable;
+}> | ToolBodyStoreRejected | ToolBodyStoreUnavailable;
 export type ToolBodyReadAnswer = Readonly<{
     kind: 'found';
     manifest: ToolBodyManifest;
@@ -1509,7 +1514,7 @@ export type ToolBodyOpenReadAnswer = Readonly<{
 }> | ToolBodyStoreUnavailable;
 export type ToolBodyDeleteAnswer = Readonly<{
     kind: 'deleted';
-}> | ToolBodyStoreUnavailable;
+}> | ToolBodyStoreRejected | ToolBodyStoreUnavailable;
 export interface ToolBodyStore {
     readonly durability: 'none' | 'durable';
     put(permit: ToolBodyPermit, seq: number, bytes: Uint8Array): Promise<ToolBodyPutAnswer>;
@@ -4005,7 +4010,7 @@ export {};
 export type { ToolBodyWrites, ToolBodyWriteInput, ToolBodyWriteFailure, ToolBodyWriteReply, SealedToolBody, } from './body-writer.ts';
 export type { ToolBodyReader } from './body-reads.ts';
 export { OUTPUT_BODY_KEY } from './body-reads.ts';
-export { decodeToolInstant, manifestOf, sha256Hex, signBodyPermit, verifyBodyPermit, type ToolBodyChunk, type ToolBodyDeleteAnswer, type ToolBodyManifest, type ToolBodyPermit, type ToolBodyPermitClaims, type ToolBodyPermitKey, type ToolBodyPermitVerdict, type ToolBodyPutAnswer, type ToolBodyRange, type ToolBodyOpenReadAnswer, type ToolBodyReadAnswer, type ToolBodyRef, type ToolBodySealAnswer, type ToolBodyStore, type ToolBodyStoreUnavailable, type ToolInstant, type ToolInstantClock, } from './body-store.ts';
+export { decodeToolInstant, manifestOf, sha256Hex, signBodyPermit, verifyBodyPermit, type ToolBodyChunk, type ToolBodyDeleteAnswer, type ToolBodyManifest, type ToolBodyPermit, type ToolBodyPermitClaims, type ToolBodyPermitKey, type ToolBodyPermitVerdict, type ToolBodyPutAnswer, type ToolBodyRange, type ToolBodyOpenReadAnswer, type ToolBodyReadAnswer, type ToolBodyRef, type ToolBodySealAnswer, type ToolBodyStore, type ToolBodyStoreRejected, type ToolBodyStoreUnavailable, type ToolInstant, type ToolInstantClock, } from './body-store.ts';
 export type { ToolCanonicalFingerprint, ToolFinalEnvelope, ToolPlannedFinal, ToolFinalPlanner, } from './materials.ts';
 export { describedAdoption } from './adoption.ts';
 export type { AdoptionRules } from './adoption.ts';

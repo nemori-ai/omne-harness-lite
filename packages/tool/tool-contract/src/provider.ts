@@ -27,6 +27,7 @@ export {
   type ToolBodyRef,
   type ToolBodySealAnswer,
   type ToolBodyStore,
+  type ToolBodyStoreRejected,
   type ToolBodyStoreUnavailable,
   type ToolInstant,
   type ToolInstantClock,
