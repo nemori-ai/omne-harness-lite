@@ -222,7 +222,7 @@ export function generationInputOf(
   )
   return ['text', ...(['image', 'voice', 'video'] as const).filter(each => media.has(each))]
 }
-type ReadingLimits = Readonly<{
+export type ReadingLimits = Readonly<{
   input: readonly [Modality, ...Modality[]]
   fileTypes?: readonly string[]
   overlong: 'refused' | 'cut'

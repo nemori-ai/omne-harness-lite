@@ -1,4 +1,4 @@
-import { writeJsonText } from '@omne-harness/json-text'
+import { readJsonText, writeJsonText } from '@omne-harness/json-text'
 import {
   judgeEmbeddingAsk,
   judgeRerankAsk,
@@ -152,7 +152,20 @@ describe('an embedding request on the wire', () => {
     })
   })
 
+  it('shares the items out by the document they are pieces of, in their order', () => {
+    const items = ['a', 'b', 'c'].map(said => [text(said)])
+    expect(embedding('embeddings', { items, documents: ['1', '2'] })).toMatchObject({
+      input: [['a'], ['b', 'c']],
+    })
+  })
+
   it('to Jina a file by itself is the whole input', () => {
+    for (const items of [
+      [[media('image/png')]],
+      [[media('application/pdf'), text('a')]],
+      [[media('application/pdf')], [text('a')]],
+    ])
+      expect(embedding('embeddings-jina', { items })).toMatchObject({ input: expect.any(Array) })
     expect(embedding('embeddings-jina', { items: [[media('application/pdf')]] })).toMatchObject({
       input: { pdf: `data:application/pdf;base64,${DATA}` },
     })
@@ -228,4 +241,42 @@ it('the media of a request are read once each, by what the record says of their 
     { ...MEDIA.file, image: null },
   ])
   expect(mediaInputs(items, { image: MEDIA.image })).toBeNull()
+})
+
+describe('the account of an answer', () => {
+  const accounting = { place: 'openrouter', costUnit: 'credit' } as const
+  const accountOf = (usage: object, over: object = {}): unknown => {
+    const asked = judgeRerankAsk({ query: [text('q')], documents: [[text('a')]] })!
+    const binding = bindRerank('t', { ...HEAD, ...RERANK }, SUPPLIER, 'rerank')
+    const decoder = rerankCodec(binding, asked, { json: LIMITS.json }).createDecoder(accounting)
+    const body = { results: [{ index: 0, relevance_score: 1 }], usage, ...over }
+    const read = readJsonText(JSON.stringify(body), LIMITS.json)
+    if (read.kind !== 'ok') throw new Error(read.kind)
+    const accepted = decoder.accept({ kind: 'data', value: read.value } as never)
+    if (!('ok' in accepted)) throw new Error(JSON.stringify(accepted))
+    const account = accepted.ok.find(fact => fact.kind === 'account')
+    return account?.kind === 'account' ? account.value : undefined
+  }
+
+  it('says what the upstream counted in the unit it counted in, and makes up no tokens (A7)', () => {
+    expect(accountOf({ total_tokens: 41, cost: 0.000002 }, { provider: 'Voyage' })).toEqual({
+      usage: [{ name: 'input', state: 'known', lexeme: '41', unit: 'token' }],
+      cost: [{ state: 'known', lexeme: '0.000002', unit: 'credit', source: 'billable' }],
+      trimmed: { state: 'unknown', unit: 'token' },
+      place: 'openrouter/Voyage',
+      duration: { state: 'unknown' },
+      revision: '1',
+    })
+    expect(accountOf({ search_units: 1 })).toMatchObject({
+      usage: [{ name: 'search', state: 'known', lexeme: '1', unit: 'search' }],
+      place: 'openrouter',
+    })
+    expect(accountOf({ search_units: 1, total_tokens: 41 })).toMatchObject({
+      usage: [{ name: 'input', state: 'known', lexeme: '41', unit: 'token' }],
+    })
+    expect(accountOf({})).toMatchObject({
+      usage: [{ name: 'input', state: 'unknown', unit: 'token' }],
+      cost: [{ state: 'unknown', unit: 'credit', source: 'billable' }],
+    })
+  })
 })

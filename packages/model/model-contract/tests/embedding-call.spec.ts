@@ -51,6 +51,21 @@ describe('what is asked of an embedding model', () => {
       { items: [text('a'), text('b')], documents: ['1'] },
     ],
     ['a form it does not know', { form: 'sparse' }],
+    ['a purpose of its own with more behind it', { purpose: 'x-qa query' }],
+    ['a purpose with something before it', { purpose: 'my-x-qa' }],
+    ['a purpose that is no text', { purpose: ['x-qa'] }],
+    ['a length with more behind it', { dimensions: '256px' }],
+    ['a length with a sign', { dimensions: '-256' }],
+    ['a length that is a number', { dimensions: 256 }],
+    ['a count that is none among counts', { documents: ['1', '0'] }],
+    ['counts that are no list', { documents: '1' }],
+    ['items that are no list', { items: 'a' }],
+    ['a part that is no object', { items: [['a']] }],
+    ['a part of no kind', { items: [[{ kind: 'sound', text: 'a' }]] }],
+    ['a text that is a number', { items: [[{ kind: 'text', text: 1 }]] }],
+    ['a text with more beside it', { items: [[{ kind: 'text', text: 'a', at: 1 }]] }],
+    ['a medium with more beside it', { items: [[{ ...picture, text: 'a' }]] }],
+    ['a medium of no reference', { items: [[{ kind: 'media', ref: { key: 'k' } }]] }],
   ])('is none with %s', (_label, ask) => {
     expect(judgeEmbeddingAsk({ items: [text('a')], ...ask })).toBeNull()
   })
@@ -111,6 +126,51 @@ describe('what is asked of an embedding model', () => {
     expect(whereWrong(asked({ items: [text('a'), text('b')] }), apart)).toEqual([])
   })
 
+  it('is told in words what stands there and what the model takes instead', () => {
+    const said = (ask: object, over: Partial<EmbeddingProfile> = {}, bytes = 1_000_000) =>
+      embeddingProblems({ ...PROFILE, ...over }, asked(ask), bytes).map(
+        ({ at, given, takes }) => `${at}: ${given}; ${takes}`,
+      )
+    const paper = { kind: 'media', ref: { ...picture.ref, mediaType: 'application/pdf' } }
+    const two = [text('a'), text('b')]
+    expect(said({}, { needsPurpose: true })).toEqual(['purpose: none; it takes query, document'])
+    expect(said({ purpose: 'query' }, { purposes: [] })).toEqual(['purpose: query; it takes none'])
+    expect(said({ dimensions: '512' })).toEqual(['dimensions: 512; it takes 1024, 256'])
+    expect(said({ form: 'many' })).toEqual(['form: many; it takes single'])
+    expect(said({ documents: ['1'] })).toEqual(['documents: pieces of 1; it takes none'])
+    expect(said({ items: two, documents: ['1', '1'] }, { documents: 'one' })).toEqual([
+      'documents: pieces of 2; it takes pieces of one a call',
+    ])
+    expect(
+      said(
+        { items: [[paper, ...text('a')], text('b')] },
+        { filesAlone: true, fuses: true, fileTypes: ['application/pdf'] },
+      ),
+    ).toEqual(['items: 2 items, one of them a file; it takes a file in a call by itself'])
+    expect(said({ items: two }, { filesAlone: true })).toEqual([])
+    expect(
+      said({ items: [[...text('a'), picture], text('b')] }, { textApart: true, fuses: true }),
+    ).toEqual(['items: 2 items, 1 of them media; it takes texts and media in calls apart'])
+    expect(said({ items: [...two, ...two] })).toEqual([
+      'items: 4 items; it takes at most 3 a call at 1024 dimensions',
+    ])
+    expect(said({ items: [[...text('a'), paper]] }, { fileTypes: ['text/csv'] })).toEqual([
+      'items/0: 2 parts; it takes one part an item',
+      'items/0/1: application/pdf; it takes text, image, text/csv',
+    ])
+    expect(said({ items: [[picture]] }, { input: ['text'] })).toEqual([
+      'items/0/0: image; it takes text',
+    ])
+  })
+
+  it('has as many vectors as fit to the byte, and no such bound where each token has one', () => {
+    const packed = packVector(Array.from({ length: 256 }, () => 1))!.length + '"",'.length
+    const ask = { ...asked({ items: [text('a'), text('b')] }), dimensions: '256' }
+    expect(whereWrong(ask, {}, 2 * packed)).toEqual([])
+    expect(whereWrong(ask, {}, 2 * packed - 1)).toEqual(['items'])
+    expect(whereWrong({ ...ask, form: 'many' }, { forms: ['single', 'many'] }, 1)).toEqual([])
+  })
+
   it('is refused where its vectors would not fit in one result', () => {
     const ask = asked({ items: [text('a'), text('b')] })
     expect(whereWrong(ask, {}, 10_000)).toEqual(['items'])
@@ -165,5 +225,18 @@ describe('a vector', () => {
     expect(embeddingsOf([part])).toEqual(held)
     expect(embeddingsOf([part, part])).toBeNull()
     expect(embeddingsOf([])).toBeNull()
+  })
+
+  it.each([
+    ['another block', { id: 'other' }],
+    ['what is no object', { text: '1' }],
+    ['no space', { text: JSON.stringify({ form: 'single', vectors: [] }) }],
+    ['no name', { text: JSON.stringify({ ...embeddings([]), space: { dimensions: '2' } }) }],
+    ['no length', { text: JSON.stringify({ ...embeddings([]), space: { name: 'one' } }) }],
+    ['no form', { text: JSON.stringify({ ...embeddings([]), form: 'sparse' }) }],
+    ['no vectors', { text: JSON.stringify({ ...embeddings([]), vectors: {} }) }],
+  ])('is not read out of a result of %s', (_label, over) => {
+    const block = { ...embeddingsBlock(embeddings([])), ...over }
+    expect(embeddingsOf([{ kind: 'sealed', block } as never])).toBeNull()
   })
 })

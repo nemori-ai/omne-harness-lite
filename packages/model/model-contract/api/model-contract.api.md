@@ -33,6 +33,7 @@
 - `CallContact` · `result.d.ts`
 - `CallState` · `result.d.ts`
 - `ChainBasis` · `cache-account.d.ts`
+- `Chatting` · `named-call.d.ts`
 - `CleanupStage` · `result.d.ts`
 - `CompletedTermination` · `result.d.ts`
 - `ConnectRetryReason` · `call-surface.d.ts`
@@ -3005,7 +3006,7 @@ export type NamedRerank = Readonly<{
     top?: number | undefined;
     instructions?: string | undefined;
 }>;
-type Chatting = Readonly<{
+export type Chatting = Readonly<{
     profile: ModelProfile<'llm'>;
     preferred: ReasoningEffort | undefined;
 }>;
@@ -3037,7 +3038,6 @@ export type NamedCallProduct = Readonly<{
     facts: ReferenceContentBlock['facts'];
 }>;
 export declare function namedCallProducts(parts: readonly ResultPart[]): NamedCallProduct[];
-export {};
 ```
 
 ## 声明文件 `output-schema.d.ts`
@@ -3477,7 +3477,7 @@ export declare function generationInputOf(parameters: readonly GenerationParamet
     Modality,
     ...Modality[]
 ];
-type ReadingLimits = Readonly<{
+export type ReadingLimits = Readonly<{
     input: readonly [
         Modality,
         ...Modality[]
@@ -3800,7 +3800,6 @@ export type ReplayProjection = Readonly<{
     diagnostics: readonly ReplayDiagnostic[];
     prefix: string;
 }>;
-export {};
 ```
 
 ## 声明文件 `provider-asset.d.ts`

@@ -235,7 +235,7 @@ const PROMPT = 'it takes text a message can hold'
 const chats = (profile: ModelProfile): profile is ModelProfile<'llm'> =>
   profile.definition.kind === 'llm'
 
-type Chatting = Readonly<{
+export type Chatting = Readonly<{
   profile: ModelProfile<'llm'>
   preferred: ReasoningEffort | undefined
 }>

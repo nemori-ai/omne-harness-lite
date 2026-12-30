@@ -37,6 +37,10 @@ describe('what is asked of a rerank model', () => {
     ['the first none', { top: '0' }],
     ['blank instructions', { instructions: ' ' }],
     ['a line a score must pass', { threshold: '0.5' }],
+    ['a first few with more behind it', { top: '2nd' }],
+    ['a first few with something before it', { top: 'a2' }],
+    ['a first few that is a number', { top: 2 }],
+    ['instructions that are no text', { instructions: ['French first'] }],
   ])('is none with %s', (_label, ask) => {
     expect(judgeRerankAsk({ ...ASK, ...ask })).toBeNull()
   })
@@ -69,6 +73,33 @@ describe('what is asked of a rerank model', () => {
       }),
     ).toEqual(['top'])
   })
+})
+
+it('what a rerank model does not take is told in words', () => {
+  const ask = judgeRerankAsk({
+    query: text('q'),
+    documents: [text('a'), text('b'), text('c')],
+    top: '12',
+    instructions: 'the French ones first',
+  })!
+  expect(ask).toMatchObject({ top: '12', instructions: 'the French ones first' })
+  expect(rerankProblems(PROFILE, ask)).toEqual([
+    { at: 'documents', given: '3 documents', takes: 'it takes at most 2 a call' },
+    { at: 'top', given: '12', takes: 'it takes 1 to 3' },
+    { at: 'instructions', given: 'instructions', takes: 'it takes none' },
+  ])
+})
+
+it.each([
+  ['another block', { id: 'other' }],
+  ['what is no list', { text: '{}' }],
+  ['a place that is no object', { text: '[null]' }],
+  ['a place of no document', { text: '[{"document":0,"score":1},{"score":1}]' }],
+  ['a place of no score', { text: '[{"document":0,"score":1},{"document":1}]' }],
+])('no ranking is read out of a result of %s', (_label, over) => {
+  const block = { ...rankingBlock([]), ...over }
+  expect(rankingOf([{ kind: 'sealed', block } as never])).toBeNull()
+  expect(rankingOf([])).toBeNull()
 })
 
 it('a ranking is carried by one block neither the person nor the model sees', () => {
