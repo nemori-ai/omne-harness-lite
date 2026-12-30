@@ -55,6 +55,8 @@ import type {
   LoopSelections,
   OpenedWork,
   SessionSetting,
+  SessionDenial,
+  SessionDenials,
   SessionSettings,
   LoopTargetCheck,
   LoopTargets,
@@ -170,6 +172,7 @@ type Port =
   | 'loopSelections'
   | 'openedWork'
   | 'sessionSettings'
+  | 'denials'
   | 'mentions'
 
 type RewordCall = Parameters<SearchRewording['wordsFor']>[0]
@@ -310,6 +313,7 @@ export type World = Readonly<{
   opens(): readonly SessionAccess<Principal>[]
   openedWorks: readonly SessionAccess<Principal>[]
   holdSettings(next: readonly SessionSetting[] | undefined | 'throw'): void
+  holdDenials(next: readonly SessionDenial[]): void
   /** What was looked for, and by which session. */
   mentionCalls: readonly Readonly<{
     access: SessionAccess<Principal>
@@ -566,6 +570,8 @@ export function createWorld(
       return openToSession
     },
   }
+  let deniedHere: readonly SessionDenial[] = []
+  const denials: SessionDenials = { read: () => deniedHere }
   const loopSelections: LoopSelections = {
     async read(access) {
       loopReadCalls.push(access)
@@ -669,6 +675,7 @@ export function createWorld(
       loopSelections: () => (removed.has('loopSelections') ? undefined : loopSelections),
       openedWork: () => (removed.has('openedWork') ? undefined : openedWork),
       sessionSettings: () => (removed.has('sessionSettings') ? undefined : sessionSettings),
+      denials: () => (removed.has('denials') ? undefined : denials),
       mentions: () => (removed.has('mentions') ? undefined : mentions),
       keptValues: () => undefined,
       permissionModes: () => (removed.has('permissionModes') ? undefined : permissionModes),
@@ -686,6 +693,7 @@ export function createWorld(
   return {
     openedWorks,
     holdSettings: next => void (openToSession = next),
+    holdDenials: next => void (deniedHere = next),
     mentionCalls,
     holdMentions: next => {
       mentionAnswers = { ...mentionAnswers, ...next }

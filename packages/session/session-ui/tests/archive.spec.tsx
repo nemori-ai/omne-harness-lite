@@ -267,6 +267,7 @@ describe('the archived list (C29)', () => {
             rename={undefined}
             workspaces={workspaces}
             settings={{ read: async () => [] } as never}
+            denials={{ read: async () => [] } as never}
             tenant={TENANT}
             session="s-1"
             say={say}

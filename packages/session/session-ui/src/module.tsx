@@ -103,6 +103,7 @@ import {
 } from './points.ts'
 import { ArchivedSessions } from './view/archive.tsx'
 import { HeadingVerbs, type SessionVerbStores } from './view/session-verbs.tsx'
+import { SessionDenials } from './model/session-denials.ts'
 import { SessionOwnSettings, type GeneralSettings } from './model/session-own-settings.ts'
 import { SessionPins } from './model/session-pins.ts'
 import { ChildSessionsStore } from './model/child-sessions.ts'
@@ -630,11 +631,12 @@ const verbStoresOf = (client: Given[1]['session'], names: SessionNames) => ({
   names,
   pins: new SessionPins(client),
   settings: new SessionOwnSettings(client),
+  denials: new SessionDenials(client),
 })
 
 const verbsDrawer =
   (
-    stores: SessionVerbStores & Readonly<{ settings: SessionOwnSettings }>,
+    stores: SessionVerbStores & Readonly<{ settings: SessionOwnSettings; denials: SessionDenials }>,
     workspaces: SessionWorkspaces,
     scope: string | undefined,
   ): NonNullable<ConversationPageProps['more']> =>
@@ -644,6 +646,7 @@ const verbsDrawer =
         stores={stores}
         workspaces={workspaces}
         settings={stores.settings}
+        denials={stores.denials}
         tenant={scope}
         session={session}
         {...at}

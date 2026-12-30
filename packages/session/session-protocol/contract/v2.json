@@ -36,11 +36,12 @@
     "34": "sha256:7185a3ee62f0790d299aa7be3ed4ca7934cd13b000c36a37d49a1e378cc96188",
     "35": "sha256:b277cade4625a898225cb07eabd2431506b90ffa19ddcebe41a1a0b51b508517",
     "36": "sha256:05588a2ee12dbda164a7513e8400cf35ed9684719cb28a9773fed4a39be2d2c7",
-    "37": "sha256:7137ea89bff54efd9c27f4a7882b1df419268d88d1c655dd25aefafaab924e6a"
+    "37": "sha256:7137ea89bff54efd9c27f4a7882b1df419268d88d1c655dd25aefafaab924e6a",
+    "38": "sha256:a09ebbdc63e43c6eb12dacfdc7c199d23298446dcf325a0f625f67846bc087f3"
   },
   "major": 2,
   "name": "session",
-  "revision": 37,
+  "revision": 38,
   "rules": {
     "observations": {
       "observe-session": {
@@ -1483,6 +1484,77 @@
           "unknown": true
         }
       },
+      "lift-session-denial": {
+        "body": {
+          "fields": {
+            "capabilityId": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "controlId": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "enforcementKey": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "target": {
+              "optional": true,
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "commit",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "conflict": {
+            "fields": {},
+            "kind": "object"
+          },
+          "denied": true,
+          "invalid": {
+            "fields": {},
+            "kind": "object"
+          },
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "controlId": {
+                "rule": {
+                  "kind": "text"
+                }
+              }
+            },
+            "kind": "object"
+          },
+          "unknown": true
+        },
+        "since": 38
+      },
       "list-archived-sessions": {
         "body": {
           "fields": {
@@ -2204,6 +2276,73 @@
           }
         },
         "since": 12
+      },
+      "list-session-denials": {
+        "body": {
+          "fields": {
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "not-found": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "denials": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "capabilityId": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "enforcementKey": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "target": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "title": {
+                        "rule": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 38
       },
       "list-session-settings": {
         "body": {

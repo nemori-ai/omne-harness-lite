@@ -10,6 +10,7 @@ import type { JsonValue } from '@omne-harness/json-text'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
   Adoption,
+  DeclarationChange,
   DurableEvidence,
   Modes,
   RunId,
@@ -143,6 +144,20 @@ export type PermissionModeReading =
 /** The permission mode in force for a session, with the permission revision it stands at. */
 export interface SessionPermissionModes {
   read(access: SessionAccess<Principal>): Promise<PermissionModeReading>
+}
+
+type PermissionAssignment = Extract<DeclarationChange, { kind: 'permission-assignment' }>
+/** A gate, or one target at it, a person prohibited for a session: how it reads, and the declaration that takes it back. */
+export type SessionDenial = Readonly<{
+  capabilityId: string
+  enforcementKey: string
+  title: string
+  target?: string
+  lifted: PermissionAssignment
+}>
+/** The gates prohibited for a session alone, named as the settings name them. */
+export interface SessionDenials {
+  read(tenant: TenantId, work: WorkSnapshot): readonly SessionDenial[]
 }
 
 export type SessionAccessFaces = Readonly<{

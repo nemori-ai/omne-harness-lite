@@ -102,6 +102,7 @@ describe('which options a release card offers, and for what (table two, the opti
     expect(card.options.filter(option => option.offered).map(option => option.id)).toEqual([
       'deny-once',
       'allow-once',
+      'deny-session',
       'deny-always',
     ])
   })

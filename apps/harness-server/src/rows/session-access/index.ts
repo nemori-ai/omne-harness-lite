@@ -58,6 +58,7 @@ import { keptValues } from './kept-values.ts'
 import { loopSelections, loopTargets } from './loops.ts'
 import { openedWork } from './opened-work.ts'
 import { searchRewording, searchRewordingConfig } from './search-rewording.ts'
+import { sessionDenials } from './session-denials.ts'
 import { sessionSettings } from './session-settings.ts'
 import { sessionPermissionModes } from './permission-modes.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
@@ -269,6 +270,7 @@ export function sessionAccessRowWith(
     loopSelections,
     openedWork,
     sessionSettings,
+    denials: sessionDenials,
     keptValues,
     permissionModes: sessionPermissionModes,
     listChanges: ctx => ctx.get(sessionListChangesKey),

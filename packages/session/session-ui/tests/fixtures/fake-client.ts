@@ -121,11 +121,13 @@ export function createFakeClient(): FakeClient {
     'pin-session',
     'list-session-settings',
     'set-session-setting',
+    'lift-session-denial',
   ]
   const client = Object.fromEntries(names.map(name => [name, operation(name)])) as Record<
     string,
     unknown
   >
+  client['list-session-denials'] = async () => ({ outcome: 'succeeded', body: { denials: [] } })
   client['list-background-calls'] = async () => ({ outcome: 'succeeded', body: { calls: [] } })
   const listFrames: (() => void)[] = []
   async function* observeSessions(_open: unknown, { signal }: { signal: AbortSignal }) {
