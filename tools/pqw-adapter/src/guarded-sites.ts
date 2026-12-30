@@ -129,6 +129,56 @@ function merged(result: PqwMutation, judged: ReadonlyMap<Site, Judged>): PqwMuta
 const measured = ({ summary, sites = [] }: PqwMutation) =>
   summary.valid === true || sites.every(site => site.verdict === 'uncovered')
 
+/** Lays out one sandbox per lane, runs in them, and leaves none behind. */
+async function inLanes<T>(
+  sandboxes: readonly string[],
+  open: (sandbox: string) => Lane,
+  run: (first: Lane, all: readonly Lane[]) => Promise<T>,
+): Promise<T> {
+  try {
+    const [first, ...rest] = sandboxes.map(open)
+    if (first === undefined) throw new Error('a recheck runs in at least one sandbox')
+    return await run(first, [first, ...rest])
+  } finally {
+    for (const sandbox of sandboxes) rmSync(sandbox, { recursive: true, force: true })
+  }
+}
+
+/** The verdict of the guards on each site, or why there is none. */
+async function judgeAll(
+  open: readonly Site[],
+  guards: readonly Guard[],
+  member: ChangedMember,
+  context: MutationContext,
+  run: GuardedRun,
+): Promise<ReadonlyMap<Site, Judged> | string> {
+  const copies = [
+    ...new Set(guards.flatMap(guard => copiedMembers(member.path, guard.member, run.members))),
+  ]
+  const laneCount = Math.max(1, Math.min(open.length, MOST_LANES, Math.floor(run.cpus / WORKERS)))
+  const directory = join(realpathSync(context.outDir), 'guards')
+  const sandboxes = Array.from({ length: laneCount }, (_, at) =>
+    join(directory, `${slugOf(member.path)}-${String(at)}`),
+  )
+  const laidOut = (sandbox: string) => {
+    layOut(context.root, sandbox, copies)
+    return laneAt(sandbox, member.path, context.exec)
+  }
+  return inLanes(sandboxes, laidOut, async (first, lanes) => {
+    const factor = Number(context.stryker.timeoutFactor ?? DEFAULT_FACTOR)
+    const limits = await baseline(first, guards, factor)
+    if (typeof limits === 'string') return limits
+    const judged = new Map<Site, Judged>()
+    const waiting = open.values()
+    await Promise.all(
+      lanes.map(async lane => {
+        for (const site of waiting) judged.set(site, await judge(lane, limits, site))
+      }),
+    )
+    return judged
+  })
+}
+
 /**
  * Judges again, by the guards of its file, each site the member's own fast tier left alive or never
  * reached: one at a time in a sandbox, break the source, build the member, run the named tests.
@@ -147,34 +197,8 @@ export async function recheckGuarded(
   )
   if (open.length === 0) return mutation
   const guards = own.filter(guard => open.some(site => guard.files.includes(site.file)))
-  const copies = [
-    ...new Set(guards.flatMap(guard => copiedMembers(member.path, guard.member, run.members))),
-  ]
-  const laneCount = Math.max(1, Math.min(open.length, MOST_LANES, Math.floor(run.cpus / WORKERS)))
-  const sandboxes = Array.from({ length: laneCount }, (_, at) =>
-    join(realpathSync(context.outDir), 'guards', `${slugOf(member.path)}-${String(at)}`),
-  )
-  const judged = new Map<Site, Judged>()
-  try {
-    const lanes = sandboxes.map(sandbox => {
-      layOut(context.root, sandbox, copies)
-      return laneAt(sandbox, member.path, context.exec)
-    })
-    const limits = await baseline(
-      lanes[0]!,
-      guards,
-      Number(context.stryker.timeoutFactor ?? DEFAULT_FACTOR),
-    )
-    if (typeof limits === 'string') return { ...mutation, error: limits }
-    const waiting = open.values()
-    await Promise.all(
-      lanes.map(async lane => {
-        for (const site of waiting) judged.set(site, await judge(lane, limits, site))
-      }),
-    )
-  } finally {
-    for (const sandbox of sandboxes) rmSync(sandbox, { recursive: true, force: true })
-  }
+  const judged = await judgeAll(open, guards, member, context, run)
+  if (typeof judged === 'string') return { ...mutation, error: judged }
   const whole = merged(result, judged)
   writeFileSync(mutation.json, `${JSON.stringify(whole, null, 2)}\n`)
   return { ...mutation, result: whole, rechecked: { sites: open.length, guards } }
