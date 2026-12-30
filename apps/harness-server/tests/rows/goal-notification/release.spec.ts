@@ -68,6 +68,7 @@ async function inbox(tree: ReleaseTree) {
       level: entry.level,
       cause: entry.cause,
       subject: view?.subject ?? null,
+      place: view?.place ?? null,
       body: view?.body ?? null,
       locator: view?.locator ?? null,
     })
@@ -108,6 +109,7 @@ describe('goals as a source of notification, on the release tree', () => {
               level: 'weak',
               cause: { kind: 'type-default' },
               subject: session,
+              place: session,
               body: DRAFT.purpose,
               locator: { kind: 'session', ref: session },
             },

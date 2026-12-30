@@ -53,6 +53,7 @@ export type ClosureEvent = Readonly<{
   eventId: string
   type: string
   subject: string
+  place: string | null
   at: string
   title: string
   body: string
@@ -141,6 +142,7 @@ export type GoalHost = Readonly<{
   holdCall(ctx: Context, call: CallAccess<unknown>, scope: ToolExecutionScope): ToolExecutionScope
 
   extend(ctx: Context, name: string, check: GoalCheck<unknown>): void
+  conversationOf(ctx: Context, tenant: string, session: string): Promise<string>
   tell(
     sending: NotificationSending | undefined,
     event: ClosureEvent,

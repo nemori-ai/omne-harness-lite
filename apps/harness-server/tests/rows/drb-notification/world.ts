@@ -120,6 +120,7 @@ export function world() {
   const reads: OutboxReads = {
     services: () => services,
     sending: sendingNow,
+    conversation: async (_tenant, session) => `${session}/top`,
   }
   /** The asker of a session's tool call: its principal names the call that is open. */
   const askerOf = (session: string): Asker => {

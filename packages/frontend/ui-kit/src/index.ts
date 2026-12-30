@@ -131,6 +131,15 @@ export {
   ReadingToolbar,
 } from './patterns/list-reading.tsx'
 export { PageColumn } from './patterns/page-column.tsx'
+export { PlaceBlock } from './patterns/place-block.tsx'
+export {
+  placeName,
+  placesOf,
+  useSteadyPlaces,
+  type PlaceGroup,
+  type Placing,
+  type SteadyPlaces,
+} from './patterns/places.ts'
 export { PageHeader } from './patterns/page-header.tsx'
 export {
   Picture,

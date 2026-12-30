@@ -22,15 +22,6 @@
   font-size: var(--omne-text-ui);
 }
 
-.notification-others:empty {
-  display: none;
-}
-
-/* Nothing here is said only when nothing waits above either (SPEC 界面模块). */
-.notification-column:has(> .notification-others > *, > .notification-section) > .notification-none {
-  display: none;
-}
-
 .notification-scope {
   display: flex;
 }
@@ -50,13 +41,6 @@
   color: var(--omne-ink-primary);
   font-size: var(--omne-text-ui);
   font-weight: var(--omne-weight-strong);
-}
-
-.notification-section-count {
-  margin-inline-start: var(--omne-space-inline);
-  color: var(--omne-ink-faint);
-  font-size: var(--omne-text-caption);
-  font-weight: normal;
 }
 
 .notification-list {
@@ -272,13 +256,32 @@
   overflow-wrap: anywhere;
 }
 
-.notification-extra {
-  display: grid;
-  gap: var(--omne-space-block);
-  min-width: 0;
+/* The blocks stand against each other, a hairline between them. */
+.notification-blocks {
+min-width: 0;
 }
 
-.notification-strategy {
+/* What waits is drawn by its own domain, on the column the rows' copy starts at. */
+  .notification-waiting {
+    min-width: 0;
+    padding-inline-start: calc(var(--omne-space-inline) * 1.5);
+  }
+
+  .notification-fold {
+    justify-self: start;
+    margin-inline-start: calc(var(--spacing) * 5.5 + var(--omne-icon-label));
+    padding-inline: 0;
+  }
+
+  .notification-settled {
+    margin: 0;
+    padding-inline-start: calc(var(--spacing) * 5.5 + var(--omne-icon-label));
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    font-weight: var(--omne-weight-strong);
+  }
+
+  .notification-strategy {
   display: grid;
   gap: var(--omne-space-block);
   min-width: 0;

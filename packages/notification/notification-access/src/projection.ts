@@ -93,7 +93,7 @@ function causeOf(cause: Cause): NotificationSummaryBody['cause'] {
 export function summaryOf(summary: NotificationSummary): NotificationSummaryBody {
   const { identity, recipient, sequence, type, title, level, cause, acceptedAt, marks, external } =
     summary
-  const { subject, replaceKey } = summary
+  const { subject, replaceKey, place } = summary
   return {
     source: identity.source,
     event: identity.eventId,
@@ -108,12 +108,13 @@ export function summaryOf(summary: NotificationSummary): NotificationSummaryBody
     external,
     subject,
     replaceKey,
+    place,
   }
 }
 
 export function standingOf(entry: StandingEntry): NotificationStandingBody {
-  const { id, source, type, subject, title, locator, since, level } = entry
-  return { id, source, type, subject, title, locator, since: instantOf(since), level }
+  const { id, source, type, subject, title, locator, since, level, place = null } = entry
+  return { id, source, type, subject, title, locator, since: instantOf(since), level, place }
 }
 
 export function viewOf(view: NotificationView): NotificationViewBody {

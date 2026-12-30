@@ -9,6 +9,7 @@ import type {
   ScheduleDeliveryCarrier,
   ScheduleNoticeStanding,
 } from '@omne-harness/schedule-contract'
+import type { ConversationOf } from '../notification/conversation.ts'
 import { sendAsSource, type SourceEvent } from '../notification/source-send.ts'
 import { SCHEDULE_HANDOFFS } from './sources.ts'
 
@@ -30,7 +31,11 @@ const identityOf = (tenant: string, delivery: ScheduleDelivery): SendIdentityInp
 })
 
 /** The return of a timed handoff as one report of `schedule.handoffs`, named to the agent of the master session; its body is what was asked for and where the original report is, not a copy of it. Null when there is no tenant or no master to name. */
-export function returnEvent(delivery: ScheduleDelivery, askedChars: number): SourceEvent | null {
+export function returnEvent(
+  delivery: ScheduleDelivery,
+  askedChars: number,
+  place: string | null = null,
+): SourceEvent | null {
   if (delivery.owner.kind !== 'tenant' || delivery.target === null) return null
   const { tenant, eventId } = identityOf(delivery.owner.tenantId, delivery)
   const { asked } = delivery
@@ -46,6 +51,7 @@ export function returnEvent(delivery: ScheduleDelivery, askedChars: number): Sou
     eventId,
     type: 'report',
     subject: delivery.scheduleId ?? delivery.jobId,
+    place,
     at: delivery.at,
     title: `${delivery.label ?? '定时交接'} ${ENDED[delivery.outcome]}`,
     body: where.join('\n'),
@@ -58,10 +64,16 @@ export function returnEvent(delivery: ScheduleDelivery, askedChars: number): Sou
 export function createReturnCarrier(
   sending: () => NotificationSending | undefined,
   askedChars: number,
+  conversation: ConversationOf,
 ): ScheduleDeliveryCarrier {
   return {
     async hand(delivery) {
-      const event = returnEvent(delivery, askedChars)
+      const { owner, target } = delivery
+      const place =
+        owner.kind === 'tenant' && target !== null
+          ? await conversation(owner.tenantId, target)
+          : null
+      const event = returnEvent(delivery, askedChars, place)
       if (event === null) return { kind: 'refused', reason: 'no tenant or no master session' }
       return sendAsSource(sending(), event)
     },

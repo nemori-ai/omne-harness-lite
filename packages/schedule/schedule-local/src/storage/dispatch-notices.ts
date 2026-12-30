@@ -4,6 +4,7 @@ import {
   ScheduleInstantSchema,
   ScheduleNoticeEventSchema,
   ScheduleNoticeStateSchema,
+  sessionBehind,
   type ScheduleJobNotice,
   type ScheduleNoticeEvent,
   type ScheduleOwner,
@@ -83,6 +84,7 @@ export function pendingNotices(
           reason: notice.reason,
           content:
             notice.event === 'due' && job.purpose.kind === 'reminder' ? job.purpose.content : null,
+          session: sessionBehind(job.purpose, schedule?.view.author ?? null),
         },
         facts: { state: notice.state, ref: notice.ref, refusal: notice.refusal },
       },

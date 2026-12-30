@@ -34,6 +34,7 @@ async function asOwner(tree: ReleaseTree, operation: string, body: Record<string
         'content-type': 'application/json',
         authorization: `Bearer ${savedLoginProof(tree.home)}`,
         'omne-message-id': 'm-owner',
+        'omne-contract-revision': '8',
       },
       body: JSON.stringify({ tenant: savedTenant(tree.home), ...body }),
     },
@@ -109,7 +110,11 @@ describe('the Notifications tool on the release tree', () => {
           source: 'agent.posts',
           event: entry?.['event'],
         })
-        expect(read.body).toMatchObject({ subject: session, body: '本周合入三项。' })
+        expect(read.body).toMatchObject({
+          subject: session,
+          place: session,
+          body: '本周合入三项。',
+        })
 
         const again = await tree.cli([
           'send-input',

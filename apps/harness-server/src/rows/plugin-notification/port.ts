@@ -123,6 +123,11 @@ export const notificationsPortEntry = (ctx: Context) => ({
                     shape: { kind: 'array', item: { kind: 'text' } },
                     optional: true,
                   },
+                  place: {
+                    shape: { kind: 'one-of', shapes: [{ kind: 'text' }, { kind: 'null' }] },
+                    optional: true,
+                    says: 'what the notification panel puts it under: a session, or any name of your own; the ones with the same place are shown together',
+                  },
                   attributes: { shape: { kind: 'json' }, optional: true },
                   at: { shape: { kind: 'text' }, says: 'ISO 8601 UTC instant ending in Z' },
                   content: {
