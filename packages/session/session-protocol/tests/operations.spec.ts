@@ -249,6 +249,8 @@ describe('the settings of one session', () => {
     })
     const elsewhere = { ...shown, effective: { value: on, source: 'organization' } }
     expect(readSample(operation.outcomes.succeeded, { settings: [elsewhere] }).ok).toBe(false)
+    const told = { settings: [{ ...shown, opening: 'It costs more.' }] }
+    expectRoundTrip(operation.outcomes.succeeded, told)
   })
 
   it('are set or cleared one by one under a control identity, since minor 33', () => {

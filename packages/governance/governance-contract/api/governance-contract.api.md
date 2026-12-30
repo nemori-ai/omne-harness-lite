@@ -302,6 +302,7 @@ export declare const GovernanceDefinitionBundleSchema: z.ZodObject<{
                 localizationKey: z.ZodOptional<z.ZodString>;
                 unit: z.ZodOptional<z.ZodString>;
                 byPerson: z.ZodOptional<z.ZodLiteral<true>>;
+                opening: z.ZodOptional<z.ZodString>;
                 experiment: z.ZodOptional<z.ZodObject<{
                     consequence: z.ZodString;
                     owner: z.ZodString;
@@ -336,6 +337,7 @@ export declare const GovernanceDefinitionBundleSchema: z.ZodObject<{
                 secret: "secret";
             }>;
             perSession: z.ZodOptional<z.ZodLiteral<true>>;
+            sessionsOf: z.ZodOptional<z.ZodArray<z.ZodString>>;
         }, z.core.$strict>>;
     }, z.core.$strict>>;
     permissions: z.ZodArray<z.ZodObject<{
@@ -510,6 +512,7 @@ export declare const GovernanceContributionCommandSchema: z.ZodObject<{
                     localizationKey: z.ZodOptional<z.ZodString>;
                     unit: z.ZodOptional<z.ZodString>;
                     byPerson: z.ZodOptional<z.ZodLiteral<true>>;
+                    opening: z.ZodOptional<z.ZodString>;
                     experiment: z.ZodOptional<z.ZodObject<{
                         consequence: z.ZodString;
                         owner: z.ZodString;
@@ -544,6 +547,7 @@ export declare const GovernanceContributionCommandSchema: z.ZodObject<{
                     secret: "secret";
                 }>;
                 perSession: z.ZodOptional<z.ZodLiteral<true>>;
+                sessionsOf: z.ZodOptional<z.ZodArray<z.ZodString>>;
             }, z.core.$strict>>;
         }, z.core.$strict>>;
         permissions: z.ZodArray<z.ZodObject<{
@@ -1002,6 +1006,7 @@ export declare const GovernanceDefinitionReadSchema: z.ZodDiscriminatedUnion<[
                         localizationKey: z.ZodOptional<z.ZodString>;
                         unit: z.ZodOptional<z.ZodString>;
                         byPerson: z.ZodOptional<z.ZodLiteral<true>>;
+                        opening: z.ZodOptional<z.ZodString>;
                         experiment: z.ZodOptional<z.ZodObject<{
                             consequence: z.ZodString;
                             owner: z.ZodString;
@@ -1036,6 +1041,7 @@ export declare const GovernanceDefinitionReadSchema: z.ZodDiscriminatedUnion<[
                         secret: "secret";
                     }>;
                     perSession: z.ZodOptional<z.ZodLiteral<true>>;
+                    sessionsOf: z.ZodOptional<z.ZodArray<z.ZodString>>;
                 }, z.core.$strict>>;
             }, z.core.$strict>>;
             permissions: z.ZodArray<z.ZodObject<{

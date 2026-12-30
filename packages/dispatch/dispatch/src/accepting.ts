@@ -19,7 +19,7 @@ import {
 import { INVALID, UNAVAILABLE, UNKNOWN, done, type Environment } from './answers.ts'
 import { dispatchIdOf } from './identity.ts'
 import type { ContextMoment, PortRead, WorkflowHeld } from './ports.ts'
-import { isolationJudged, type IsolationJudged } from './isolating.ts'
+import { copiesPossible, isolationJudged, type IsolationJudged } from './isolating.ts'
 import type { PlaceAnswer } from './session-port.ts'
 
 const NO_COPY: PortRead<ContextMoment> = { kind: 'read', value: { kind: 'none' } }
@@ -81,6 +81,18 @@ function askedOf(request: DispatchRequest) {
 function askedIsolation(request: DispatchRequest): AskedIsolation {
   if (request.mode === 'workflow' || request.isolated === false) return 'shared'
   return request.isolated === true ? 'own' : 'unsaid'
+}
+
+async function meantIsolation(
+  env: Environment,
+  ctx: CallContext,
+  request: DispatchRequest,
+  { name, place }: Dispatch,
+): Promise<AskedIsolation> {
+  const asked = askedIsolation(request)
+  if (asked !== 'unsaid' || name === null || place === null) return asked
+  const possible = await copiesPossible(env.isolation?.() ?? null, ctx, place)
+  return possible === false ? 'shared' : asked
 }
 
 const definitionOf = (request: DispatchRequest): string | null =>
@@ -426,7 +438,7 @@ export function createAccepting(env: Environment): Pick<Dispatching, 'dispatch'>
           : keptOffer(env, ctx, request, known.value)
       if (!('offer' in offered)) return offered
       const { maxOpen } = env.limits
-      const asked = askedIsolation(request)
+      const asked = await meantIsolation(env, ctx, request, offered.offer)
       const answer = await env.store.accept(ctx.tenant, { dispatch: offered.offer, asked, maxOpen })
       if (answer.kind === 'unknown') return UNKNOWN
       if (answer.kind === 'rolled-back') return UNAVAILABLE

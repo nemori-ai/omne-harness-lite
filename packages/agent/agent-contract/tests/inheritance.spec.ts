@@ -36,6 +36,7 @@ describe('the references a definition stands for at one moment', () => {
       })),
     ),
     { from: 'official', categories: ['tool', 'skill'], resident: true },
+    { from: 'tenant', categories: ['tool', 'skill', 'mcp'], resident: true },
   ]
 
   it('are what it names and all there is now of what it inherits, each once: every case of small lists', () => {
@@ -99,13 +100,13 @@ describe('what a definition may write of its default model and of what it inheri
 
   it.each([
     [
-      { inherit: { from: 'tenant', categories: ['tool'] } },
-      'inherit.from is "tenant"; only official can be inherited',
+      { inherit: { from: 'workspace', categories: ['tool'] } },
+      'inherit.from is "workspace"; it is one of official, tenant',
     ],
     [{ inherit: { from: 'official', categories: [] } }, 'inherit.categories names nothing'],
     [
-      { inherit: { from: 'official', categories: ['mcp'] } },
-      'inherit.categories has "mcp"; tool and skill can be inherited',
+      { inherit: { from: 'official', categories: ['Plugin'] } },
+      'inherit.categories has "Plugin"; it is one of tool, skill, mcp',
     ],
     [
       { inherit: { from: 'official', categories: ['tool', 'tool'] } },

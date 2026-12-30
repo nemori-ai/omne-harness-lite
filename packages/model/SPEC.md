@@ -461,7 +461,7 @@ live 调用的固定请求与判定题、直连的握手与旁路、事件与命
 | --- | --- | --- | --- | --- | --- |
 | OpenAI 全部对话型号（OpenRouter 与直连，含带 `-pro` 的） | 可选 | 可选 | 可选 | 可选 | 可选 |
 | Claude 全部型号 | 可选 | 可选 | 可选 | 可选 | 可选 |
-| MiniMax M4 | 可选 | 可选 | 可选 | 可选 | 可选 |
+| Kimi K3.2 Flash、MiniMax M4 | 可选 | 可选 | 可选 | 可选 | 可选 |
 | Gemini Helium，Gemini 4 Neon、Hydrogen | 可选 | 可选 | 可选 | 可选 | 禁用 |
 | Gemini 4 Argon、Carbon | 可选 | 可选 | 可选 | 禁用 | 禁用 |
 | Grok 4.6、4.7 | 可选 | 可选 | 可选 | 可选 | 禁用 |

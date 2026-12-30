@@ -182,10 +182,12 @@
 - `HandoffRequest` · `passages.d.ts`
 - `HandoffResolution` · `passages.d.ts`
 - `INHERITED_CATEGORIES` · `inheritance.d.ts`
+- `INHERITED_LAYERS` · `inheritance.d.ts`
 - `INSTRUCTION_LIMITS` · `definition.d.ts`
 - `IdentityFailure` · `identity.d.ts`
 - `Inheritance` · `inheritance.d.ts`
 - `InheritedCategory` · `inheritance.d.ts`
+- `InheritedLayer` · `inheritance.d.ts`
 - `InitialInputs` · `execution.d.ts`
 - `InputArrivals` · `input-arrivals.d.ts`
 - `InputBatch` · `evaluation.d.ts`
@@ -2355,7 +2357,7 @@ export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, defin
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
 export { instructionsInCalls } from './call-parts.ts';
-export { INHERITED_CATEGORIES, adoptedReferences, type DefaultModel, type Inheritance, type InheritedCategory, } from './inheritance.ts';
+export { INHERITED_CATEGORIES, INHERITED_LAYERS, adoptedReferences, type DefaultModel, type Inheritance, type InheritedCategory, type InheritedLayer, } from './inheritance.ts';
 export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensions.ts';
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts';
 export { DECISION_CARD_DRAFT_SCHEMA, POINT_OUTPUTS, cardDraftOf, cardRequestOf, judgeCardDraft, judgeExtensionOutput, judgeInjectedReminder, } from './judge-output.ts';
@@ -2406,11 +2408,17 @@ import { type ReasoningEffort } from '@omne-harness/model-contract';
 import type { AgentDefinition, AssetReference, CapabilityRef } from './definition.ts';
 export declare const INHERITED_CATEGORIES: readonly [
     'tool',
-    'skill'
+    'skill',
+    'mcp'
 ];
 export type InheritedCategory = (typeof INHERITED_CATEGORIES)[number];
+export declare const INHERITED_LAYERS: readonly [
+    'official',
+    'tenant'
+];
+export type InheritedLayer = (typeof INHERITED_LAYERS)[number];
 export type Inheritance = Readonly<{
-    from: 'official';
+    from: InheritedLayer;
     categories: readonly InheritedCategory[];
     resident?: boolean;
 }>;
@@ -2420,7 +2428,7 @@ export type DefaultModel = Readonly<{
 }>;
 export declare function inheritProblem(value: unknown): string | undefined;
 export declare function defaultModelProblem(value: unknown): string | undefined;
-export declare function adoptedReferences(definition: Pick<AgentDefinition, 'references' | 'inherit'>, official: readonly CapabilityRef[]): readonly AssetReference[];
+export declare function adoptedReferences(definition: Pick<AgentDefinition, 'references' | 'inherit'>, held: readonly CapabilityRef[]): readonly AssetReference[];
 ```
 
 ## 声明文件 `input-arrivals.d.ts`

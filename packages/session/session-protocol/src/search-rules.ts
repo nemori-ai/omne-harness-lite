@@ -55,7 +55,7 @@ const searchHistory = object({
   },
   // The literals are the asker's own words: the messages closest to them, on one page.
   closest: { rule: boolean, optional: true, since: 35 },
-  elsewhere: { rule: { kind: 'array', item: anyText, max: 64 }, optional: true, since: 36 },
+  elsewhere: { rule: { kind: 'array', item: anyText, max: 64 }, optional: true, since: 37 },
   cursor: { rule: nullable(text) },
   limit: { rule: { kind: 'positive-integer' }, optional: true },
 })
@@ -136,6 +136,6 @@ export const searchReads = {
     ...searchRead,
     body: ruleCodec(rewordSearch),
     outcomes: { succeeded: ruleCodec(searchWords) },
-    since: 36,
+    since: 37,
   },
 } as const

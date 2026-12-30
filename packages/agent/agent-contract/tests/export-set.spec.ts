@@ -13,6 +13,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'DECISION_CARD_DRAFT_SCHEMA',
     'GRAPH_BODY_LIMITS',
     'INHERITED_CATEGORIES',
+    'INHERITED_LAYERS',
     'INSTRUCTION_LIMITS',
     'LIVE_FROM_LIVE',
     'LIVE_LOOP_NAME',

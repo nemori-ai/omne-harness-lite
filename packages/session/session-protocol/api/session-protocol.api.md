@@ -1150,7 +1150,7 @@ export declare const searchReads: {
                 readonly words: readonly string[];
             }>;
         };
-        readonly since: 36;
+        readonly since: 37;
     };
 };
 ```
@@ -1675,7 +1675,7 @@ export declare const sessionProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
                 readonly text: string;
             }>;
-            readonly since: 36;
+            readonly since: 37;
         };
         readonly 'list-session-settings': {
             readonly outcomes: {
@@ -1693,6 +1693,7 @@ export declare const sessionProtocol: {
                             };
                         };
                         readonly locked: boolean;
+                        readonly opening?: string;
                         readonly outer: {
                             readonly kind: "unset";
                         } | {
@@ -3201,6 +3202,7 @@ export declare const sessionSettingOperations: {
                         };
                     };
                     readonly locked: boolean;
+                    readonly opening?: string;
                     readonly outer: {
                         readonly kind: "unset";
                     } | {

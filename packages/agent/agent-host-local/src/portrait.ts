@@ -91,11 +91,12 @@ function instructionRows(definition: AgentDefinition): Block {
   }
 }
 
-const INHERITED = { tool: '工具', skill: '技能' } as const
+const INHERITED = { tool: '工具', skill: '技能', mcp: 'MCP 接入点' } as const
+const WHOSE = { official: '官方', tenant: '你和组织持有' } as const
 
-const inherited = ({ categories, resident }: Inheritance) => ({
+const inherited = ({ from, categories, resident }: Inheritance) => ({
   name: resident === true ? '另外常驻' : '另外带着',
-  value: [text(`官方的全部${categories.map(each => INHERITED[each]).join('与')}`)],
+  value: [text(`${WHOSE[from]}的全部${categories.map(each => INHERITED[each]).join('与')}`)],
 })
 
 function recipe(facts: AgentPortraitFacts): Section {

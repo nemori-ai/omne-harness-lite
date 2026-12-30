@@ -13,7 +13,7 @@ import { officialAnthropicProfiles } from '@omne-harness/pi-ai-anthropic'
 import { assembleSystemPrompt } from '@omne-harness/request-context-contract'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import { AgentAdoptionsImpl } from '../../src/rows/agent-adoptions/services.ts'
-import { officialLayer, readingOf } from '../rows/adoptions/definitions.ts'
+import { holding, officialLayer, readingOf } from '../rows/adoptions/definitions.ts'
 import {
   releasedAdoptions,
   releasedDefinitions,
@@ -27,6 +27,7 @@ const reading = readingOf([], {
   config: releasedAdoptions,
   official: () => released,
   others: [],
+  layers: async () => holding([]),
 })
 const access = { principal: 'tester', tenant: TENANT_A }
 
