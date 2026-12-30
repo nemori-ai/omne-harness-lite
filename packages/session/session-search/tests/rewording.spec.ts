@@ -23,10 +23,14 @@ describe('the words of its reply', () => {
       words: [' Email ', 'email', 'kernel', 7, '', 'opt  in', 'form', 'x'],
     })
     expect(wordsOf(reply, 'Kernel 邮箱', LIMITS)).toEqual(['Email', 'opt in', 'form'])
-    expect(wordsOf(JSON.stringify({ words: ['a'.repeat(65)] }), 'x', LIMITS)).toEqual([])
+    for (const words of [[], ['a'.repeat(65)]])
+      expect(wordsOf(JSON.stringify({ words }), 'x', LIMITS)).toEqual([])
   })
 
-  it.each(['', 'no json', '{}', '{"words": "email"}', 'null'])('are none in %j', reply => {
-    expect(wordsOf(reply, 'x', LIMITS)).toEqual([])
-  })
+  it.each(['', 'no json', '{"words":["ema', '{}', '{"words": "email"}', 'null'])(
+    'cannot be told from %j',
+    reply => {
+      expect(wordsOf(reply, 'x', LIMITS)).toBeNull()
+    },
+  )
 })
