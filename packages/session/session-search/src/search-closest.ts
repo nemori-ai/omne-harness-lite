@@ -21,6 +21,8 @@ export type ClosestPage = Readonly<{
   incomplete: Incomplete | null
   nowhere: readonly string[]
   unplaced: number
+  /** Whether what finds by meaning was asked and did not answer. */
+  unanswered: boolean
 }>
 
 type Weighed = Pick<Closest, 'pieces' | 'holding' | 'rows'>
@@ -145,13 +147,13 @@ function nowhereIn(
   })
 }
 
-/** What comes near by meaning, nearest first; none where nothing finds by it, or it does not answer. */
+/** What comes near by meaning, nearest first; none where nothing finds by it, null where it does not answer. */
 async function nearestOf(
   deps: SearchDeps,
   { tenant, query }: SearchInput,
   state: Exclude<IndexState, { kind: 'broken' }>,
   { within, inScope }: Scope,
-): Promise<readonly FoundHit[]> {
+): Promise<readonly FoundHit[] | null> {
   const generation = state.kind === 'absent' ? null : state.generation
   if (deps.meaning === undefined || generation === null) return []
   const { content: _, ...spec } = query.spec
@@ -164,7 +166,7 @@ async function nearestOf(
     window: query.window,
     limit: spec.limits.closest.judged,
   })
-  return 'failure' in found ? [] : found.ok.filter(row => inScope(row.session)).map(hitOf)
+  return 'failure' in found ? null : found.ok.filter(row => inScope(row.session)).map(hitOf)
 }
 
 const placeOf = ({ session, position }: FoundHit) => `${session} ${position}`
@@ -215,7 +217,7 @@ export async function closest(
   if (tails === null) return fail('unavailable')
   const indexed = told.rows.filter(row => scope.inScope(row.session)).map(hitOf)
   const byWords = [...tails.hits, ...indexed].sort(closerFirst)
-  const hits = joined(byWords, near, input.query.spec.limits.closest.joining)
+  const hits = joined(byWords, near ?? [], input.query.spec.limits.closest.joining)
   const incomplete = shortfall(state, got.ok, tails.left)
   return succeed({
     hits: hits.slice(0, input.pageSize),
@@ -223,5 +225,6 @@ export async function closest(
     incomplete,
     nowhere: incomplete === null ? nowhereIn(sought, told, tails.hits) : [],
     unplaced: scope.unplaced,
+    unanswered: near === null,
   })
 }

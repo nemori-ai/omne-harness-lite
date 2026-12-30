@@ -154,10 +154,10 @@ export function createHistorySearch<P>(deps: HistorySearchDeps<P>): HistorySearc
     const next = found.ok.next === null ? null : await deps.seal.seal(input.tenant, found.ok.next)
     if (found.ok.next !== null && next === null)
       return unavailable('the cursor cannot be sealed now')
-    const { complete, incomplete, nowhere, unplaced } = found.ok
+    const { complete, incomplete, nowhere, unplaced, unanswered } = found.ok
     const hits = found.ok.hits.filter(hit => allowed.has(hit.session))
-    const short = standing?.kind === 'preparing' || standing?.kind === 'failed'
-    const told = short ? { meaning: standing.kind } : {}
+    const kind = unanswered ? 'failed' : standing?.kind
+    const told = kind === 'preparing' || kind === 'failed' ? { meaning: kind } : {}
     return succeed({ hits, next, complete, incomplete, nowhere, unplaced, ...told })
   }
 

@@ -28,7 +28,7 @@ export const historyMeaningSettings: SettingDefinitions = SettingDefinitionsSche
         impact:
           '打开之后，下一次搜历史或说话时开始：先下载一个约 76 MB 的小模型，再在后台慢慢读一遍以前的对话；没读完也照常能搜。关掉就只按写下的字找，算好的东西随后删掉，模型留着，再打开不用重下。',
         clear: '回到上一层的取值；都没有设过时是关着的。',
-        adoption: 'immediate',
+        adoption: 'next-read',
         experiment: {
           consequence:
             '搜的时候和刚打开的那一阵，多占一百多 MB 内存；对话多时，硬盘上多占十几 MB。电脑旧、内存紧时不建议打开。',

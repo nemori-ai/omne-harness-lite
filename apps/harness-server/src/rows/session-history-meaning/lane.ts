@@ -27,8 +27,9 @@ type Opened =
 export function createMeaningLane(options: MeaningLaneOptions) {
   const { isOn, isHere, open, giveUp, settleMs, retryMs, now, report } = options
   const stopping = new AbortController()
-  /** Tenants whose messages were all taken in once since the model is open, and those nothing is held of. */
-  const through = new Set<string>()
+  /** How it went, for a tenant whose messages were gone through since the model is open. */
+  const gone = new Map<string, 'through' | 'stuck'>()
+  /** Tenants nothing is held of. */
   const empty = new Set<string>()
   const waiting = new Map<string, NodeJS.Timeout>()
   let opened: Opened | null = null
@@ -57,8 +58,11 @@ export function createMeaningLane(options: MeaningLaneOptions) {
   function follow(tenant: TenantId): void {
     if (opened?.kind !== 'open') return
     void opened.finds.follow(tenant).then(
-      () => through.add(keyOf(tenant)),
-      (cause: unknown) => report('messages are not taken in', cause),
+      () => gone.set(keyOf(tenant), 'through'),
+      (cause: unknown) => {
+        gone.set(keyOf(tenant), 'stuck')
+        if (!stopping.signal.aborted) report('messages are not taken in', cause)
+      },
     )
   }
 
@@ -72,7 +76,7 @@ export function createMeaningLane(options: MeaningLaneOptions) {
     }
     if (empty.has(key)) return
     empty.add(key)
-    through.delete(key)
+    gone.delete(key)
     if (opened?.kind === 'open') await opened.finds.drop(tenant)
     else giveUp(tenant)
   }
@@ -96,10 +100,11 @@ export function createMeaningLane(options: MeaningLaneOptions) {
       const on = await isOn(tenant)
       looked(tenant)
       if (!on) return { kind: 'off' }
-      if (opened?.kind === 'failed') return { kind: 'failed' }
+      const went = gone.get(keyOf(tenant))
+      if (opened?.kind === 'failed' || went === 'stuck') return { kind: 'failed' }
       if (opened?.kind !== 'open') return { kind: 'preparing' }
       const { finds } = opened
-      return { kind: through.has(keyOf(tenant)) ? 'ready' : 'preparing', finds }
+      return { kind: went === 'through' ? 'ready' : 'preparing', finds }
     },
     async close(): Promise<void> {
       stopping.abort()

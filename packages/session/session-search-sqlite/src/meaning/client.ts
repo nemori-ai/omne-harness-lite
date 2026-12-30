@@ -18,7 +18,7 @@ export type SqliteHistoryMeaningOptions = MeaningOptions &
 
 export type SqliteHistoryMeaning = HistoryMeaning &
   Readonly<{
-    /** Takes in what the index of a tenant holds and it does not, a little at a time. Settles when nothing is left. */
+    /** Takes in what the index of a tenant holds and it does not, a little at a time. Settles when nothing is left, and fails where it cannot. */
     follow(tenant: TenantId): Promise<void>
     /** Gives up what it holds of a tenant. */
     drop(tenant: TenantId): Promise<void>
@@ -68,7 +68,10 @@ export function createSqliteHistoryMeaning(
     for (let left = 1; !closed && (left > 0 || run.again);) {
       run.again = false
       const began = performance.now()
-      left = await thread.call('catchUp', tenant, pace.stretchMs).catch(() => 0)
+      left = await thread.call('catchUp', tenant, pace.stretchMs).catch((cause: unknown) => {
+        if (closed) return 0
+        throw cause
+      })
       if (left > 0 && !closed) await rest((performance.now() - began) * pace.restTimes)
     }
   }

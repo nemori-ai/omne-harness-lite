@@ -28,6 +28,8 @@ export type SearchPage = Readonly<{
   incomplete: Incomplete | null
   /** Sessions not searched: which workspaces they have attached was not written down. */
   unplaced: number
+  /** What finds by meaning was asked and did not answer. */
+  unanswered?: true
 }>
 
 export type SearchFailure = 'unavailable' | 'index-broken' | 'cursor-stale'
@@ -221,7 +223,7 @@ async function searchClosest(
 ): Promise<Outcome<SearchPage, SearchFailure>> {
   const found = await closest(deps, input, sought)
   if ('failure' in found) return found
-  const { hits, sessions, incomplete, nowhere, unplaced } = found.ok
+  const { hits, sessions, incomplete, nowhere, unplaced, unanswered } = found.ok
   const complete = incomplete === null
   return succeed({
     hits: named(hits, sessions),
@@ -230,6 +232,7 @@ async function searchClosest(
     incomplete,
     nowhere,
     unplaced,
+    ...(unanswered ? { unanswered } : {}),
   })
 }
 

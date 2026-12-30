@@ -444,6 +444,7 @@ describe('what finds by meaning', () => {
       [{ kind: 'preparing' }, 'preparing'],
       [{ kind: 'failed' }, 'failed'],
       ['throw', 'failed'],
+      [{ kind: 'ready', finds: { nearest: async () => ({ failure: 'unavailable' }) } }, 'failed'],
       [{ kind: 'off' }, undefined],
     ] as const) {
       standing = now

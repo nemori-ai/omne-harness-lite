@@ -116,7 +116,7 @@ it('does not keep a search waiting past its time, nor fail one where the model i
   expect(await late.nearest(['kernel'])).toBe('unavailable')
   const none = await standing({ model: { directory: '/nowhere', name: 'one' } })
   await none.say(1, 'the kernel')
-  await none.meaning.follow(TENANT)
+  await expect(none.meaning.follow(TENANT)).rejects.toThrow()
   expect(await none.nearest(['kernel'])).toBe('unavailable')
 })
 

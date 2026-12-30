@@ -286,8 +286,9 @@ describe('beside what finds by meaning', () => {
         const { w, rng, clock } = await prepared(seed * 7, shape)
         const query = randomClosest(rng, clock.at)
         const alone = await w.page(query)
-        for (const meaning of [answering().meaning, down])
-          expect(await w.page(query, { meaning })).toEqual(alone)
+        expect(await w.page(query, { meaning: answering().meaning })).toEqual(alone)
+        const unanswered = shape === 'none' ? {} : { unanswered: true }
+        expect(await w.page(query, { meaning: down })).toEqual({ ...alone, ...unanswered })
       }
     const w = world()
     w.log.commit(S1, [said('kernel')], 1000)
