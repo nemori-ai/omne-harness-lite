@@ -731,6 +731,29 @@ describe('session commands', () => {
     expect(service.seen).toHaveLength(before)
   })
 
+  it('list-session-denials reads them; lift-session-denial takes back the one named', async () => {
+    const service = await serve()
+    await loginOwningSession(service)
+    const where = { tenant: tenantText, session: sessionId }
+    await cli(['list-session-denials', '--session', sessionId])
+    expect(service.seen.at(-1)?.path).toBe('/api/session/v2/list-session-denials')
+    expect(service.seen.at(-1)?.body).toEqual(where)
+    const lift = ['lift-session-denial', '--session', sessionId, '--control-id', 'c']
+    const gate = [...lift, '--capability', 'tool.Shell', '--gate', 'tool.run']
+    const body = {
+      ...where,
+      controlId: 'c',
+      capabilityId: 'tool.Shell',
+      enforcementKey: 'tool.run',
+    }
+    await cli(gate)
+    expect(service.seen.at(-1)?.path).toBe('/api/session/v2/lift-session-denial')
+    expect(service.seen.at(-1)?.body).toEqual(body)
+    await cli([...gate, '--target', 'https://a.test'])
+    expect(service.seen.at(-1)?.body).toEqual({ ...body, target: 'https://a.test' })
+    expect((await cli([...lift, '--capability', 'tool.Shell'])).code).toBe(2)
+  })
+
   it('list-session-settings reads them; set-session-setting sets one as JSON, or clears it', async () => {
     const service = await serve()
     await loginOwningSession(service)

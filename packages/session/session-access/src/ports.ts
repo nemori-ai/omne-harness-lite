@@ -10,6 +10,7 @@ import type { JsonValue } from '@omne-harness/json-text'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
   Adoption,
+  DeclarationChange,
   DurableEvidence,
   Modes,
   RunId,
@@ -156,6 +157,18 @@ export type PermissionModeReading =
 /** The permission mode in force for a session, with the permission revision it stands at. */
 export interface SessionPermissionModes {
   read(access: SessionAccess<Principal>): Promise<PermissionModeReading>
+}
+
+type PermissionAssignment = Extract<DeclarationChange, { kind: 'permission-assignment' }>
+export type SessionDenial = Readonly<{
+  capabilityId: string
+  enforcementKey: string
+  title: string
+  target?: string
+  liftedBy: PermissionAssignment
+}>
+export interface SessionDenials {
+  read(tenant: TenantId, work: WorkSnapshot): readonly SessionDenial[]
 }
 
 export type SessionAccessFaces = Readonly<{

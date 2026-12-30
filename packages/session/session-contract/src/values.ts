@@ -427,6 +427,7 @@ export type DeclarationChange =
       rule: PermissionRule | null
       expectedRevision: string
       authorization: DurableEvidence
+      answer?: DurableEvidence
     }>
   | Readonly<{
       kind: 'authorization-expression'

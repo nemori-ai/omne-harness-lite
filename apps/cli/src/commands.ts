@@ -53,6 +53,7 @@ import type {
   Stop,
   TenantCommand,
 } from './session-command.ts'
+import { liftSessionDenial, listSessionDenials } from './session-denials-command.ts'
 import { listSessionSettings, setSessionSetting } from './session-settings-command.ts'
 import { modeTarget, targeted, type ModeTarget, type Targeted } from './session-target.ts'
 import { tenantCommands } from './tenant-commands.ts'
@@ -952,6 +953,18 @@ export const productionCommands: readonly CommandSpec[] = [
     summary:
       'Set one of them for this session alone, or clear it: the value of the tenant holds again.',
     run: (args, output, environment) => runSession(setSessionSetting, args, output, environment),
+  },
+  {
+    name: 'list-session-denials',
+    usage: '--session <id>',
+    summary: 'List what a person prohibited for this session alone.',
+    run: (args, output, environment) => runSession(listSessionDenials, args, output, environment),
+  },
+  {
+    name: 'lift-session-denial',
+    usage: '--session <id> --capability <id> --gate <key> [--target <key>]',
+    summary: 'Take one of them back: it is judged for this session as for any other again.',
+    run: (args, output, environment) => runSession(liftSessionDenial, args, output, environment),
   },
   {
     name: 'list-sessions',

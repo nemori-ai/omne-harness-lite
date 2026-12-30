@@ -377,6 +377,7 @@ export declare const RELEASE_OPTIONS: readonly [
     'deny-once',
     'allow-once',
     'allow-session',
+    'deny-session',
     'allow-always',
     'deny-always'
 ];

@@ -38,6 +38,8 @@ export type {
   SessionPlace,
   SessionListing,
   SessionListPage,
+  SessionDenial,
+  SessionDenials,
   SessionPermissionModes,
   TargetTenantPrincipals,
   DrbTargetCheck,

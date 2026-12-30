@@ -48,6 +48,8 @@ const table = {
   'pin-session': { identity: 'login', effect: 'commit', limit: 'small' },
   'list-session-settings': { identity: 'login', effect: 'read', limit: 'small' },
   'set-session-setting': { identity: 'login', effect: 'commit', limit: 'small' },
+  'list-session-denials': { identity: 'login', effect: 'read', limit: 'small' },
+  'lift-session-denial': { identity: 'login', effect: 'commit', limit: 'small' },
 } as const
 
 const outcomes = {
@@ -96,6 +98,8 @@ const outcomes = {
   'pin-session': ['not-found', 'conflict', 'unknown'],
   'list-session-settings': ['not-found'],
   'set-session-setting': ['invalid', 'not-found', 'not-writable', 'conflict', 'unknown'],
+  'list-session-denials': ['not-found'],
+  'lift-session-denial': ['invalid', 'not-found', 'conflict', 'unknown'],
 } as const
 const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 
@@ -281,5 +285,28 @@ describe('the query operations', () => {
       ([, operation]) => operation.identity === 'acting-tenant',
     )
     expect(acting.map(([name]) => name)).toEqual(['create-session'])
+  })
+})
+
+describe('what is prohibited for one session', () => {
+  const gate = { capabilityId: 'tool.Shell', enforcementKey: 'tool.run' }
+  const site = { ...gate, target: 'https://a.test' }
+
+  it('is read by gate and by target, in the title of the gate, since minor 39', () => {
+    const operation = operations['list-session-denials']
+    expect(operation.since).toBe(39)
+    expectRoundTrip(operation.body, { tenant, session })
+    const denials = [gate, site].map(each => ({ ...each, title: 'Shell：执行' }))
+    expectRoundTrip(operation.outcomes.succeeded, { denials })
+    expectRoundTrip(operation.outcomes.succeeded, { denials: [] })
+  })
+
+  it('is taken back one by one under a control identity, since minor 39', () => {
+    const operation = operations['lift-session-denial']
+    expect(operation.since).toBe(39)
+    for (const each of [gate, site])
+      expectRoundTrip(operation.body, { tenant, session, controlId: 'c-1', ...each })
+    expect(readSample(operation.body, { tenant, session, controlId: 'c-1' }).ok).toBe(false)
+    expectRoundTrip(operation.outcomes.succeeded, { controlId: 'c-1' })
   })
 })
