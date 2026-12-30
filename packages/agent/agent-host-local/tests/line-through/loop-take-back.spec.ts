@@ -21,7 +21,7 @@ const takeBack = (w: W2World, name: string) => {
 const work = async (w: W2World) => ok(await w.probe.readWork(intakeAccess))
 const handedIn = (w: W2World, name: string) => async () =>
   (await work(w)).handed.some(input => String(input) === name)
-const ended = (w: W2World) => w.until(() => w.endedRuns().length === 1, 30_000)
+const ended = (w: W2World) => w.until(() => w.endedRuns().length === 1)
 const wordsOf = (landed: readonly LoopRecordEntry[]) =>
   landed.flatMap(entry => {
     if (entry.kind !== 'fed' || entry.answer.kind !== 'inline') return []

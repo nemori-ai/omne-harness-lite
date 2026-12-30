@@ -161,7 +161,7 @@ describe('a live call that opens on the conversation (AG-65)', () => {
   it('sends the prepared instructions before its own and the prepared history; the record keeps neither in full', async () => {
     const { named, formed } = forming()
     const { w, double, sent, asked } = await ran(opening({ conversation: true }), named, READY)
-    await w.until(() => double.calls().length === 1, 30_000)
+    await w.until(() => double.calls().length === 1)
     expect(asked).toEqual([
       expect.objectContaining({
         recipient: { route: 'v-1', profile: expect.any(Object), limits: LIVE_LIMITS },
@@ -196,7 +196,7 @@ describe('a live call that opens on the conversation (AG-65)', () => {
     for (const said of [READY.instructions, ...READY.history.map(turn => turn.text)])
       expect(written).not.toContain(said)
     double.close(0)
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(await reply(w)).toContain('opened')
   })
 
@@ -204,7 +204,7 @@ describe('a live call that opens on the conversation (AG-65)', () => {
     const { named, formed } = forming()
     const gone: Opening = { kind: 'unavailable', reason: 'history-holder: gone' }
     const { w, sent } = await ran(opening({ conversation: true }), named, gone)
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(await reply(w)).toContain(
       'failed: the conversation cannot be read for the opening: history-holder: gone',
     )
@@ -215,7 +215,7 @@ describe('a live call that opens on the conversation (AG-65)', () => {
   it('fails the node and sends nothing where nothing reads the conversation it is for', async () => {
     const { named, formed } = forming()
     const { w, sent } = await ran(opening({ conversation: true }), named, null)
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(await reply(w)).toContain('failed: nothing is assembled that reads the conversation')
     expect([formed, sent]).toEqual([[], []])
   })
@@ -224,7 +224,7 @@ describe('a live call that opens on the conversation (AG-65)', () => {
     const text = 'no live model can be chosen now: the call names none.'
     const { named, formed } = forming({ live: async () => ({ ok: { kind: 'refused', text } }) })
     const { w, sent, asked } = await ran(opening({}), named, READY)
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(await reply(w)).toContain(`failed: ${text}`)
     expect([formed, sent, asked]).toEqual([[], [], []])
   })

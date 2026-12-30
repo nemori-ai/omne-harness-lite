@@ -55,7 +55,7 @@ it('keeps a cancelled producer callback away from the next Run', async () => {
         await w.scripted.provider.runtime.calls.dispatches({ ...w.agentAccess, call: first.call }),
       )
       return dispatches.some(dispatch => dispatch.send === 'started')
-    }, 10_000)
+    })
     const { run } = ok(await w.probe.readWork(intakeAccess))
     if (run.kind !== 'active') throw new Error('the first Run is not active')
     const firstExecution = await w.execution()
@@ -260,7 +260,7 @@ it.each([false, true])(
       await w.until(async () => {
         const ended = await w.lastTerminal()
         return ended !== null && ended !== firstRun
-      }, 10_000)
+      })
       expect(await w.lastOutcome()).toBe('completed')
       const second = w.endedRuns().at(-1)!
       expect(second.execution).toBe(secondExecution)

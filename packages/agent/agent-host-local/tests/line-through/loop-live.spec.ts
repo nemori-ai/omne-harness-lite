@@ -187,10 +187,10 @@ describe('the nodes of a live call, on a held call (C216)', () => {
   it('opens a call, says into it and asks it to end; the execution waits for the call to end before it does', async () => {
     const double = liveDouble()
     const w = await ran(chain(OPEN, SAY, BYE), double, 'open')
-    await w.until(() => double.calls()[0]?.phase === 'closing', 30_000)
+    await w.until(() => double.calls()[0]?.phase === 'closing')
     expect(w.endedRuns()).toHaveLength(0)
     double.close(0)
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     // The end of the call is an input like any other: taken here when it is in before this end, else by the next Run.
     expect(await reply(w)).toContain('opened taken requested')
   })
@@ -198,10 +198,10 @@ describe('the nodes of a live call, on a held call (C216)', () => {
   it('asks the call still open to end when the loop reaches its end, and ends the execution once the call has', async () => {
     const double = liveDouble()
     const w = await ran(chain(OPEN), double, 'finish-open')
-    await w.until(() => double.calls()[0]?.phase === 'closing', 30_000)
+    await w.until(() => double.calls()[0]?.phase === 'closing')
     expect(w.endedRuns()).toHaveLength(0)
     double.close(0)
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(await reply(w)).toContain(' opened')
   })
 
@@ -219,38 +219,38 @@ describe('the nodes of a live call, on a held call (C216)', () => {
     )
     expect(w.endedRuns()).toHaveLength(0)
     double.close(0)
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(await reply(w)).toContain('opened refused unavailable')
   })
 
   it('hands the end of the call back as an input once it settles; ended then, the call answers settled', async () => {
     const double = liveDouble()
     const w = await ran(waiting, double, 'settled')
-    await w.until(() => double.calls().length === 1, 30_000)
+    await w.until(() => double.calls().length === 1)
     double.close(0)
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(await reply(w)).toContain('opened heard settled')
   })
 
   it('stops the open call when the Run is cancelled, and ends the execution only once the call has', async () => {
     const double = liveDouble()
     const w = await ran(waiting, double, 'cancel')
-    await w.until(() => double.calls()[0]?.phase === 'open', 30_000)
+    await w.until(() => double.calls()[0]?.phase === 'open')
     await new Promise(resolve => setTimeout(resolve, 300))
     await cancelRun(w, 'cancel-live')
-    await w.until(() => double.calls()[0]?.cancelled === true, 30_000)
+    await w.until(() => double.calls()[0]?.cancelled === true)
     await new Promise(resolve => setTimeout(resolve, 300))
     expect(w.endedRuns()).toHaveLength(0)
     double.close(0)
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
   })
 
   it('takes the events of the call and a gap among them in order, each input with what the call said', async () => {
     const double = liveDouble()
     const w = await ran(listening, double, 'frames')
-    await w.until(() => double.calls().length === 1, 30_000)
+    await w.until(() => double.calls().length === 1)
     expect(await double.frames(0, FRAMES)).toMatchObject({ ok: expect.anything() })
-    await w.until(async () => (await heard(w)).length === 6, 30_000)
+    await w.until(async () => (await heard(w)).length === 6)
     const call = expect.any(String)
     expect(await heard(w)).toMatchObject([
       { call, seq: 1, at: AT, event: { t: 'started' } },
@@ -261,15 +261,15 @@ describe('the nodes of a live call, on a held call (C216)', () => {
       { call, seq: 7, event: { t: 'command', id: 'mop_said-1', outcome: 'accepted' } },
     ])
     double.close(0)
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
   })
 
   it('answers unavailable to say and to end when no live calls are assembled', async () => {
     const double = liveDouble()
     const w = await ran(answering(1, 1), double, 'bare', false)
-    await w.until(() => double.calls().length === 1, 30_000)
+    await w.until(() => double.calls().length === 1)
     double.close(0)
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     const none = JSON.stringify({ unavailable: 'no live calls are assembled' })
     expect(await reply(w)).toContain(JSON.stringify(`${none} ${none}`).slice(1, -1))
   })
@@ -318,7 +318,7 @@ describe('the nodes of a live call, on a held call (C216)', () => {
       }
       await w.createSession(`loop-live-early-${name}`)
       await w.accept('in-1', 'go')
-      await w.until(() => w.endedRuns().length === 1, 30_000)
+      await w.until(() => w.endedRuns().length === 1)
       expect(await reply(w)).toContain(fault === undefined ? ' opened' : ' failed')
     }
   })
@@ -334,7 +334,7 @@ describe('the nodes of a live call, on a held call (C216)', () => {
     })
     await w.createSession('loop-live-formless')
     await w.accept('in-1', 'go')
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(await reply(w)).toContain(' failed')
     expect(formless.calls()).toEqual([])
 
@@ -348,7 +348,7 @@ describe('the nodes of a live call, on a held call (C216)', () => {
     })
     await v.createSession('loop-live-judged')
     await v.accept('in-1', 'go')
-    await v.until(() => v.endedRuns().length === 1, 30_000)
+    await v.until(() => v.endedRuns().length === 1)
     expect(await reply(v)).toContain(' blocked')
     expect(judged.calls()).toEqual([])
   })
@@ -368,11 +368,11 @@ describe('the nodes of a live call, on a held call (C216)', () => {
       turnedAway = true
       return { failure: { kind: 'changed' } } as never
     }
-    await w.until(() => turnedAway && double.calls()[0]?.said.length === 1, 30_000)
+    await w.until(() => turnedAway && double.calls()[0]?.said.length === 1)
     await double.frames(0, [{ seq: 1, at: AT, event: { t: 'started', expiresAt: null } }])
-    await w.until(() => double.calls()[0]?.phase === 'closing', 30_000)
+    await w.until(() => double.calls()[0]?.phase === 'closing')
     double.close(0)
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(await reply(w)).toContain('opened seen requested')
     expect(double.calls()[0]?.said).toHaveLength(1)
   })
@@ -418,9 +418,9 @@ describe('the nodes of a live call, on a held call (C216)', () => {
     })
     await w.createSession('loop-live-refusals')
     await w.accept('in-1', 'go')
-    await w.until(() => double.calls()[0]?.phase === 'closing', 30_000)
+    await w.until(() => double.calls()[0]?.phase === 'closing')
     double.close(0)
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     const written = [
       { refused: 'closing' },
       { refused: 'modality' },
@@ -458,9 +458,9 @@ describe('the nodes of a live call, on a held call (C216)', () => {
     })
     await w.createSession('loop-live-lost')
     await w.accept('in-1', 'go')
-    await w.until(() => double.calls().length === 1, 30_000)
+    await w.until(() => double.calls().length === 1)
     double.close(0)
-    await w.until(() => w.endedRuns().length === 1, 30_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(await reply(w)).toContain('opened heard settled')
     expect(await reply(w)).toContain('it failed')
     expect(await reply(w)).toContain('runtime-lost')

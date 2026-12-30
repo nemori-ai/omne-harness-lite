@@ -36,7 +36,7 @@ const endOf = (landed: readonly LoopRecordEntry[]) =>
   })
 
 const ended = async (w: W2World) => {
-  await w.until(async () => (await w.lastOutcome()) !== null, 30_000)
+  await w.until(async () => (await w.lastOutcome()) !== null)
   return w.lastOutcome()
 }
 

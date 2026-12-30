@@ -13,7 +13,7 @@ afterEach(async () => {
 
 const work = async (w: W2World) => ok(await w.probe.readWork(intakeAccess))
 const pending = async (w: W2World) => (await work(w)).pending.map(input => String(input))
-const ended = (w: W2World, runs = 1) => w.until(() => w.endedRuns().length === runs, 30_000)
+const ended = (w: W2World, runs = 1) => w.until(() => w.endedRuns().length === runs)
 const replies: ModelScript = a => ({ parts: [replyText(`r-${a.index}`, 'done')], reason: 'stop' })
 
 /** Something a part of the system heard: it wakes nobody. */

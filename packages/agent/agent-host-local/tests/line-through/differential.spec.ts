@@ -450,12 +450,10 @@ const SCENARIOS: readonly Scenario[] = [
           await w.accept('in-1', 'first question')
           await w.until(() => w.modelCalls.length === 1)
           await w.accept('in-2', 'and a second one')
-          await w.until(
-            async () =>
-              ok(await w.transactions.readWork(intakeAccess)).handed.some(
-                id => String(id) === 'in-2',
-              ),
-            15_000,
+          await w.until(async () =>
+            ok(await w.transactions.readWork(intakeAccess)).handed.some(
+              id => String(id) === 'in-2',
+            ),
           )
           release.resolve()
           await ended(w, 1)

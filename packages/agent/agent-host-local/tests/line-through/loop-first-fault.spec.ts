@@ -87,7 +87,7 @@ describe('the reason a node fault leaves (Agent SPEC 215, #2399)', () => {
     const landed = appendedTo(w)
     await w.createSession('loop-fault-reason')
     await w.accept('in-1', 'say something')
-    await w.until(async () => (await w.lastOutcome()) === 'failed', 30_000)
+    await w.until(async () => (await w.lastOutcome()) === 'failed')
     const said = 'field meter.image 0: unsupported-format'
     expect(landed.filter(entry => entry.kind === 'finished')).toMatchObject([
       { outcome: { kind: 'fail', failure: { kind: 'node-failed', diagnostic: said } } },
@@ -142,7 +142,7 @@ describe('a cancel that takes effect after a node fault (Agent SPEC 169, 178)', 
       if (w.clock.pending().length > 0)
         w.clock.advanceTo(new Date(Date.parse(w.clock.now()) + 1_000).toISOString())
       return landed.some(entry => entry.kind === 'finished')
-    }, 30_000)
+    })
     // The input was never taken, so Session opens the next Run for it once this one ends: only this execution is judged.
     const own = landed.slice(0, landed.findIndex(entry => entry.kind === 'finished') + 1)
     expect(own.filter(entry => entry.kind === 'finished')).toEqual([
@@ -153,7 +153,7 @@ describe('a cancel that takes effect after a node fault (Agent SPEC 169, 178)', 
       if (w.clock.pending().length > 0)
         w.clock.advanceTo(new Date(Date.parse(w.clock.now()) + 1_000).toISOString())
       return w.endedRuns().length > 0
-    }, 15_000)
+    })
     expect(w.endedRuns()[0]).toMatchObject({ outcome: 'cancelled' })
   })
 })
