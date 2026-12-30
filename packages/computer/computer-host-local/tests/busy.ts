@@ -1,5 +1,5 @@
 // Agents that go on working while something happens to the person, each at something that can be read back.
-import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -10,6 +10,22 @@ import { CARRIES_FOR_AGENTS, comesTo, comesToHold, ONLY_BY_HAND, pointing, trial
 const APPS = ['TextEdit', 'Calculator', 'Trial Boxes', 'TrialShell']
 /** Once for the number, and once for what came before it. */
 const CLEAR = 'All Clear|Clear|全部清除|清除'
+
+/** What became of a paper that was not kept in time: when it was after all, what is in it, and what its window says. */
+async function laterOn(
+  file: string,
+  text: string,
+  from: number,
+  read: (what: 'structure') => Promise<string>,
+) {
+  const says = async () =>
+    (await read('structure')).split('\n').slice(0, 3).join(' | ').slice(0, 300)
+  const window = await says().catch(String)
+  let isKept = false
+  for (let tries = 0; tries < 6 && !isKept; tries += 1) isKept = await comesToHold(file, text)
+  const keptAfterMs = isKept ? Math.round(performance.now() - from) : null
+  return { keptAfterMs, holds: readFileSync(file, 'utf8').slice(0, 40), window }
+}
 
 /** Four agents write, count, choose from menus and point and drag in a page until `during` is over. `wrong`: what did not come
  * to what was meant. */
@@ -32,14 +48,16 @@ export async function works(
       const writes = async () => {
         const file = join(place, 'paper.txt')
         writeFileSync(file, 'old\n')
-        const { ref, act } = await agent('text', 'TextEdit', file)
+        const { ref, act, read } = await agent('text', 'TextEdit', file)
         for (let nth = 0; !over(); nth += 1) {
           const [text, on] = [`第 ${String(nth)} 遍\n`, await ref(/text area .*?ref=(\S+)/u)]
           const { steps } = await act(
             { do: 'fill', on, text, where: 'all', finish: 'stay' },
             { do: 'press', key: 's', held: ['cmd'] },
           )
-          right(await comesToHold(file, text), { nth, steps })
+          const from = performance.now()
+          if (await comesToHold(file, text)) done += 1
+          else wrong.push({ nth, steps, ...(await laterOn(file, text, from, read)) })
         }
       }
       const counts = async () => {

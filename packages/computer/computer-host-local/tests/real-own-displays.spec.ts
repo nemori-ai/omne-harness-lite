@@ -30,8 +30,10 @@ const noneIsOn = async (displays: Displays) => {
 }
 
 /** Whether the last step of a round that came to nothing was told to have done something all the same. */
-const endsWellBySaying = (one: unknown) =>
-  (one as { ends?: readonly string[] }).ends?.at(-1) === 'done'
+const endsWellBySaying = (one: unknown) => {
+  const { ends, steps } = one as { ends?: readonly string[]; steps?: readonly { end: string }[] }
+  return (ends?.at(-1) ?? steps?.at(-1)?.end) === 'done'
+}
 
 /** What is carried while the last display goes may leave a page still for good: its window hears nothing more, and says so. */
 const WITHOUT_DRAGS = { drags: false }

@@ -26,6 +26,8 @@ it(
     try {
       expect(await said('open')).toBe('agent aXbYcZ person')
       expect(await said('guarded')).toBe('agent abc person XYZ')
+      // What they press next comes to them by itself, and waits for what is still kept.
+      expect(await said('behind')).toBe('agent  person abcdef')
     } finally {
       program.ends()
     }

@@ -1,15 +1,18 @@
 import AppKit
 
-/// Two windows that nobody sees: one of an agent, one of the person. Keys of both come to the first.
+/// Two windows that nobody sees: one of an agent, one of the person. Keys of both come to the first. `behind`: only the
+/// person writes, and what they press after the first few comes to their own window by itself, as it does once they are in front.
 @main struct Asked {
   static func main() {
     let (agent, person) = (pid_t(CommandLine.arguments[1])!, pid_t(CommandLine.arguments[2])!)
-    let ((aim, theirs), (_, own)) = (ready(agent), ready(person))
+    let ((aim, theirs), (home, own)) = (ready(agent), ready(person))
     let guards = KeyGuard { person }
-    if CommandLine.arguments[3] == "guarded" { guards.stands(at: agent) }
+    if CommandLine.arguments[3] != "open" { guards.stands(at: agent) }
     usleep(100_000)
     let real = Aim(pid: agent, window: aim.window, bounds: aim.bounds, hands: CGEventSource(stateID: .hidSystemState)!)
-    for (letter, by) in [("a", aim), ("X", real), ("b", aim), ("Y", real), ("c", aim), ("Z", real)] {
+    let direct = Aim(pid: person, window: home.window, bounds: home.bounds, hands: CGEventSource(stateID: .hidSystemState)!)
+    let isBehind = CommandLine.arguments[3] == "behind"
+    for (letter, by) in isBehind ? [("a", real), ("b", real), ("c", direct), ("d", direct), ("e", real), ("f", direct)] : [("a", aim), ("X", real), ("b", aim), ("Y", real), ("c", aim), ("Z", real)] {
       for down in [true, false] {
         by.key(0, text: letter, down: down)
         usleep(12_000)
