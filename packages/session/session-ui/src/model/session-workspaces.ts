@@ -21,6 +21,18 @@ type WorkspacesDeps = Omit<SessionDriverDeps, 'tenant' | 'outbox' | keyof Scoped
 
 type Held = { readonly driver: SessionDriver; readonly unfollow: () => void; users: number }
 
+export function onReturn(read: () => void): () => void {
+  const back = (): void => {
+    if (document.visibilityState === 'visible') read()
+  }
+  window.addEventListener('focus', back)
+  document.addEventListener('visibilitychange', back)
+  return () => {
+    window.removeEventListener('focus', back)
+    document.removeEventListener('visibilitychange', back)
+  }
+}
+
 export class SessionWorkspaces {
   readonly #deps: Omit<WorkspacesDeps, 'starts' | 'outbox' | 'changed'>
   readonly #starts: Scoped | undefined

@@ -64,7 +64,7 @@ import type { CreatePlace } from './model/session-start.ts'
 import { SessionPlaces } from './model/session-place.ts'
 import type { SessionsWaiting } from './model/sessions-waiting.ts'
 import { SessionWorkStore } from './model/session-work.ts'
-import { SessionWorkspaces } from './model/session-workspaces.ts'
+import { onReturn, SessionWorkspaces } from './model/session-workspaces.ts'
 import type { CopiesTold } from './model/copies-here.ts'
 import { GatheredCalls } from './model/gathered-calls.ts'
 import { DoingStore, type SessionDoing } from './model/doing-now.ts'
@@ -568,18 +568,6 @@ function archivesOf(client: Given[1]['session']) {
   const archive = new ArchiveStore(client)
   const archived = new ArchivedDirectory(client)
   return { archive, archived, standing: archivedStanding(archive, archived) }
-}
-
-function onReturn(read: () => void): () => void {
-  const back = (): void => {
-    if (document.visibilityState === 'visible') read()
-  }
-  window.addEventListener('focus', back)
-  document.addEventListener('visibilitychange', back)
-  return () => {
-    window.removeEventListener('focus', back)
-    document.removeEventListener('visibilitychange', back)
-  }
 }
 
 function providedDrafts({ drafts: device, leaving }: SessionUiOptions, provide: Given[2]) {

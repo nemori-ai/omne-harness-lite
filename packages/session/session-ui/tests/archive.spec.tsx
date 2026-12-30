@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import './fixtures/dom.ts'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { parseInstant } from '@omne-harness/utc-instant'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@omne-harness/ui-kit'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -136,10 +136,10 @@ describe('the archived list (C29)', () => {
     expect(screen.getByText('title a').closest('li')?.textContent).toBe('title a')
     await act(async () => fireEvent.click(screen.getByRole('button', { name: '撤销归档' })))
     expect(unarchive).toHaveBeenCalledWith(expect.objectContaining({ session: 'a' }))
-    expect(listed).toHaveBeenCalledTimes(2)
     expect(loadList).toHaveBeenCalled()
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByText('没有已归档的会话。')).toBeTruthy()
+    await waitFor(() => expect(listed).toHaveBeenCalledTimes(2))
   })
 
   it('offers finding by title only past a glance of rows, and brings what it opened into view', async () => {
@@ -512,6 +512,32 @@ describe('the archived list open while others archive (C29)', () => {
     expect(listed).toHaveBeenCalledTimes(2)
   })
 
+  it('an unarchive here takes its row at once, and the change Session tells of after it reads the pages shown once', async () => {
+    const { view, fake, server, listed, pass } = await onThePage(2, 'a', 'b', 'c', 'd')
+    await press()
+    await act(async () => view.enter())
+    listed.mockClear()
+    await act(async () => fireEvent.click(undoOf('a')))
+    expect(titles()).toEqual(['title b', 'title c', 'title d'])
+    expect(listed).not.toHaveBeenCalled()
+    server.sessions = ['b', 'c', 'd', 'e']
+    await act(async () => fake.listChanged())
+    await pass()
+    await pass()
+    expect(titles()).toEqual(['title b', 'title c', 'title d', 'title e'])
+    expect(listed).toHaveBeenCalledTimes(2)
+  })
+
+  it('says no list is empty while there are pages after the rows taken here', async () => {
+    const { pass } = await onThePage(1, 'a', 'b')
+    await press()
+    await act(async () => fireEvent.click(undoOf('a')))
+    expect(titles()).toEqual([])
+    expect(screen.queryByText('没有已归档的会话。')).toBeNull()
+    await pass()
+    expect(titles()).toEqual(['title b'])
+  })
+
   it('the focus of a row withdrawn elsewhere goes to the row now in its place, and to the heading after the last', async () => {
     const { moved } = await onThePage(5, 'a', 'b', 'c')
     await press()
@@ -545,4 +571,21 @@ describe('the archived list open while others archive (C29)', () => {
     await moved('b', 'a')
     expect(titles()).toEqual(['title b', 'title a'])
   })
+
+  it.each(['a change told', 'a next page asked for'])(
+    'as far down as it was before it could not be read, by %s',
+    async by => {
+      const { view, server, moved } = await onThePage(2, 'a', 'b', 'c', 'd', 'e', 'f')
+      await press()
+      await act(async () => view.enter())
+      server.down = true
+      if (by === 'a change told') await moved(...server.sessions)
+      else await act(async () => view.enter())
+      expect(screen.getByText('已归档的会话暂时读不到。')).toBeTruthy()
+      await moved(...server.sessions)
+      server.down = false
+      await moved(...server.sessions)
+      expect(titles()).toEqual(['title a', 'title b', 'title c', 'title d'])
+    },
+  )
 })

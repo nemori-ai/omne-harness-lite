@@ -122,7 +122,7 @@ function ArchivedList({
       {sessions.length > 0 || said !== null ? (
         <ArchivedRows rows={sessions} said={said} onUnarchive={onUnarchive} />
       ) : null}
-      {sessions.length === 0 ? (
+      {sessions.length === 0 && next === null ? (
         <EmptyState icon={ConversationIcon} title="没有已归档的会话。" />
       ) : null}
       {completeness === 'partial' ? (
@@ -138,7 +138,6 @@ function ArchivedList({
 const NO_ROWS: readonly ArchivedItem[] = []
 const ROW = '.omne-archived-row'
 
-/** When the row the focus is on leaves the list, whoever withdrew it, the focus goes to the row now in its place, or else to the heading. */
 function useFocusKept(section: React.RefObject<HTMLElement | null>, view: ArchivedView) {
   const rows = view.kind === 'listed' ? view.page.sessions : NO_ROWS
   const drawn = useRef(rows)
@@ -157,8 +156,7 @@ function useFocusKept(section: React.RefObject<HTMLElement | null>, view: Archiv
       const at = [...currentTarget.querySelectorAll(ROW)].findIndex(row => row.contains(target))
       held.current = drawn.current[at]?.session
     },
-    // Not told of an element that is taken away: what is held is then the row that left. A window that loses
-    // its own focus keeps the element it will give the focus back to.
+    // A window that loses its own focus keeps the element it will give the focus back to.
     onBlur: ({ target }: React.FocusEvent) => {
       if (document.activeElement !== target) held.current = undefined
     },
