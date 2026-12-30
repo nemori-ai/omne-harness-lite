@@ -9,7 +9,10 @@ import { agentNestedActionsKey } from '@omne-harness/agent-cordis-contract/cordi
 import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { ProgramActionAdmission } from '@omne-harness/tool-contract/provider'
-import { ToolProgramAdmissionService } from '@omne-harness/tool-cordis-contract/cordis'
+import {
+  ToolProgramAdmissionService,
+  toolProgramAdmissionKey,
+} from '@omne-harness/tool-cordis-contract/cordis'
 import {
   createSessionCalls,
   localityKey,
@@ -125,6 +128,7 @@ class ReleaseProgramAdmission extends ToolProgramAdmissionService<unknown> {
 
 export const programAdmissionPlugin: Plugin.Object = {
   name: 'agent-program-admission',
+  provide: toolProgramAdmissionKey,
   apply(ctx: Context) {
     new ReleaseProgramAdmission(ctx)
   },

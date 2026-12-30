@@ -1,5 +1,5 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
-import { CacheWarmthService } from '@omne-harness/agent-cordis-contract/cordis'
+import { agentCacheWarmthKey, CacheWarmthService } from '@omne-harness/agent-cordis-contract/cordis'
 import { cacheWarmthSettings, warmthWishOf } from '@omne-harness/agent-host-local'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { succeed } from '@omne-harness/operation-result'
@@ -23,6 +23,7 @@ class CacheWarmthImpl extends CacheWarmthService<unknown> {
 
 export const cacheWarmthPlugin: Plugin.Object = {
   name: 'agent-cache-warmth',
+  provide: agentCacheWarmthKey,
   apply(ctx: Context) {
     new CacheWarmthImpl(ctx)
   },
