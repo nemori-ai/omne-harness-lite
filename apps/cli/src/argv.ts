@@ -28,6 +28,7 @@ export function parseArgv(
   if (homeValueIsMissing(argv)) return { kind: 'usage-error', message: homeRequiresDirectory }
   const { homeFlag, rest } = takeHome(argv)
   const commandName = rest[0]
+  if (commandName === 'help' && rest.length === 1) return { kind: 'help' }
   if (commandName !== undefined && !commandName.startsWith('-')) {
     const command = catalog.commands.find(item => item.name === commandName)
     if (command) return { kind: 'command', command, args: rest.slice(1), homeFlag }

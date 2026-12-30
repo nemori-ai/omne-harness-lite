@@ -12,6 +12,12 @@ describe('parseArgv success', () => {
     expect(parseArgv(['--help'])).toEqual({ kind: 'help' })
   })
 
+  it('accepts help alone as --help, wherever the state directory is', () => {
+    expect(parseArgv(['help'])).toEqual({ kind: 'help' })
+    expect(parseArgv(['--home', '/state', 'help'])).toEqual({ kind: 'help' })
+    expect(parseArgv(['help', 'ext']).kind).toBe('usage-error')
+  })
+
   it('accepts exactly --version', () => {
     expect(parseArgv(['--version'])).toEqual({ kind: 'version' })
   })
