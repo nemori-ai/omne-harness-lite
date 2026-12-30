@@ -89,6 +89,18 @@ describe('omne search', () => {
     expect(JSON.parse(json.stdout)).toMatchObject({ body: { nowhere: ['cu13', '阈值'] } })
   })
 
+  it('looks for the words of other languages beside its own', async () => {
+    const service = await searching(() => found(page([])))
+    expect((await cli(['search', '--text', '邮箱', '--elsewhere', 'email opt-in'])).code).toBe(0)
+    expect(asked(service)[0]).toMatchObject({ closest: true, elsewhere: ['email opt-in'] })
+    for (const wrong of [
+      ['--exact', 'a', '--elsewhere', 'b'],
+      ['--text', 'a', '--elsewhere', ' '],
+    ])
+      expect((await cli(['search', ...wrong])).code).toBe(2)
+    expect(asked(service)).toHaveLength(1)
+  })
+
   it.each([
     ['the case', ['--case-sensitive']],
     ['a page after it', ['--cursor', 'sealed']],

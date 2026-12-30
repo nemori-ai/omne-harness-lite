@@ -95,7 +95,19 @@ describe('the one line for every limit the images are held to', () => {
       { takes: [1, 1], most: 30 },
       { takes: [20, 100], most: 1000 },
     ])
-    expect(line).toEqual({ weights: [1000, 3000], spacing: 15_000 })
+    expect(line).toEqual({ weights: [34, 100], spacing: 500 })
+  })
+
+  it('has cells that a number holds exactly, whatever the limits of a model and of the deployment are together', () => {
+    // 3600 images, the 19900000 bytes of a request that AI Studio takes, and the 32 MiB that a deployment carries.
+    const { weights, spacing } = sharedLine([
+      { takes: [1, 1], most: 3600 },
+      { takes: [200_000, 5_000_000], most: 19_900_000 },
+      { takes: [200_000, 5_000_000], most: 32 * MIB },
+    ])
+    expect(spacing).toBe(16 * MIB)
+    expect(weights).toEqual([337_231, 8_430_762])
+    expect(cutOf({ weights, spacing, needed: 1 })).toBe(1)
   })
 
   it('has no image and one cell when no limit is set', () => {
@@ -115,8 +127,8 @@ describe('the one line for every limit the images are held to', () => {
         { takes: bytes.map(() => 1), most: count },
         { takes: bytes, most: room },
       ])
-      expect(spacing).toBe(Math.floor((count * room) / 2))
-      expect(weights).toEqual(bytes.map(each => Math.max(room, each * count)))
+      expect(spacing).toBe(Math.floor(room / 2))
+      expect(weights).toEqual(bytes.map(each => Math.max(Math.ceil(room / count), each)))
       seen.add(`${count}:${room}:${bytes.join(',')}`)
     }
     expect(seen.size).toBeGreaterThan(295)

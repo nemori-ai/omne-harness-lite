@@ -153,6 +153,7 @@ describe('the definition a tenant holds, read as an entry of the table', () => {
       const byDeployment = readingOf([], {
         config,
         official: () => [...released, ...officialLayer([], others)],
+        layers: async asker => layersOf({}, asker),
       })
       const whose = async (reading: typeof byTenant) => {
         const { entry, side } = entryOf(await reading.named({ tenant: alpha }, name))

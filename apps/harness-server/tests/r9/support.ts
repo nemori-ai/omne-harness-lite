@@ -204,6 +204,11 @@ export function modelRowsOperatorConfig(options: {
         work: { kind: 'exempt' },
       },
       {
+        consumerOwner: '@omne-harness/model-tools/asker',
+        evidence: { ...MODEL_TEST_ADOPTION, name: 'models-asker-consumer-evidence' },
+        work: { kind: 'exempt' },
+      },
+      {
         consumerOwner: '@omne-harness/browser-decisions',
         evidence: { ...MODEL_TEST_ADOPTION, name: 'browser-decisions-consumer-evidence' },
         work: { kind: 'exempt' },

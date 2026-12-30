@@ -19,6 +19,7 @@ export async function releasedDefinitions(): Promise<readonly OfficialAsset[]> {
     directoryOf('deep-research/deep-research', 'deep-research'),
     directoryOf('goal/goal-plugin', 'examiner'),
     directoryOf('official-agents/official-agents', 'general-purpose'),
+    directoryOf('deep-research/deep-research', 'research-designer'),
   ])
   return read.map(({ name, item, body, files }) => ({
     capability: { category: contract.category, name } as OfficialAsset['capability'],

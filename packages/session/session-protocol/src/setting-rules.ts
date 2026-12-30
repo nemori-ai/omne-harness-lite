@@ -30,6 +30,8 @@ const sessionSetting = object({
     }),
   },
   locked: { rule: boolean },
+  /** What the person is told of it where the session begins. */
+  opening: { rule: anyText, optional: true, since: 36 },
 })
 const empty = ruleCodec(object({}))
 const since = 33

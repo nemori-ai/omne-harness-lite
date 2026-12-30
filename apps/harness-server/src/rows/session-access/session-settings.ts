@@ -13,14 +13,21 @@ import {
 } from '@omne-harness/settings'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 
-type Work = Pick<WorkSnapshot, 'changes'>
+type Work = Pick<WorkSnapshot, 'changes' | 'definition' | 'relation'>
 type Presence = SessionSetting['own']
 
 const presenceOf = (value: unknown): Presence =>
   value === undefined ? { kind: 'unset' } : { kind: 'set', value }
 
-const openIn = ({ items }: SettingDefinitions): readonly SettingItem[] =>
-  items.filter(item => item.perSession === true && item.presentation.retired === undefined)
+/** Whether a session can have the item of its own: one kept to some agents is for the sessions a person leads with them. */
+const openTo = (item: SettingItem, { definition, relation }: Work): boolean =>
+  item.perSession === true &&
+  item.presentation.retired === undefined &&
+  (item.sessionsOf === undefined ||
+    (item.sessionsOf.includes(definition.name) && relation?.kind !== 'child'))
+
+const openIn = ({ items }: SettingDefinitions, work: Work): readonly SettingItem[] =>
+  items.filter(item => openTo(item, work))
 
 /** Each setting of a declaration that a session can have of its own, with what holds with and without that. */
 export function sessionSettingsIn(
@@ -29,7 +36,7 @@ export function sessionSettingsIn(
   work: Work,
 ): readonly SessionSetting[] | undefined {
   const { providerId, definitionId } = definition
-  const items = openIn(definition)
+  const items = openIn(definition, work)
   const nameOf = ({ id }: SettingItem) => ({ providerId, definitionId, itemId: id })
   const own = Object.fromEntries(
     items.flatMap(item => {
@@ -45,7 +52,7 @@ export function sessionSettingsIn(
     entries.find(({ itemId }) => itemId === item.id)!
   return items.map(item => {
     const [without, now] = [resolved(outer, item), resolved(inner, item)]
-    const { title, description, impact, experiment } = item.presentation
+    const { title, description, impact, experiment, opening } = item.presentation
     const source = now.source === SESSION_LAYER || now.source === 'default' ? now.source : 'tenant'
     const stored = own[item.id]
     return {
@@ -62,6 +69,7 @@ export function sessionSettingsIn(
         source: now.source === null ? null : source,
       },
       locked: without.lockedBy !== null,
+      ...(opening === undefined ? {} : { opening }),
       takes: value => sessionTakes(item, value),
     } satisfies SessionSetting
   })
@@ -78,7 +86,7 @@ export function sessionSettings(ctx: Context): SessionSettings {
       const read = await Promise.all(
         declared.view
           .list(text.value)
-          .filter(definition => openIn(definition).length > 0)
+          .filter(definition => openIn(definition, work).length > 0)
           .map(async definition => {
             const layers = await service.layersOf(text.value, definition)
             if (layers === 'unknown') return undefined

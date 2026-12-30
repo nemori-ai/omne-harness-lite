@@ -10,6 +10,7 @@ import { FAMILY } from './support/kimi.ts'
 
 const captures = fileURLToPath(new URL('./fixtures/records/', import.meta.url))
 const cases = [
+  { route: 'moonshotai/kimi-k3.2-flash', required: true, named: false },
   { route: 'moonshotai/kimi-k3.1-pro', required: true, named: false },
   { route: 'moonshotai/kimi-k3', required: true, named: true },
   { route: 'moonshotai/kimi-k2.7-code', required: false, named: false },

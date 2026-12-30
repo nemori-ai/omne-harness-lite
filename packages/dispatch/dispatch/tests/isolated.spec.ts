@@ -266,6 +266,40 @@ describe('the name of work beside other open work', () => {
   })
 })
 
+describe('a name alone beside other open work, where no copy could be laid', () => {
+  const unsaid = { isolated: undefined }
+
+  it.each([
+    ['nothing is attached', []],
+    ['what is attached is only read', [attachedRoot('ref', { main: true, writable: false })]],
+  ])('is taken as shared when %s', async (_, roots) => {
+    const w = isolated()
+    w.isolation.attach(...roots)
+    valueOf(await w.ask(unsaid))
+    const beside = valueOf(await w.ask({ ...unsaid, call: 'c-2', name: '优惠券' }))
+    expect([beside.state, beside.isolation]).toEqual(['started', null])
+  })
+
+  it('still has to say which while what is attached cannot be read', async () => {
+    const w = isolated()
+    valueOf(await w.ask(unsaid))
+    w.isolation.readable(false)
+    expect(await w.ask({ ...unsaid, call: 'c-2', name: '优惠券' })).toEqual({
+      kind: 'refused',
+      reason: 'isolation-unsaid',
+    })
+  })
+
+  it('is taken as shared where no copies are laid at all', async () => {
+    const w = world()
+    w.sessions.work(TENANT, PARENT, { kind: 'usable', place: 'shop' })
+    for (const call of ['c-1', 'c-2'])
+      expect(
+        valueOf(await w.registry.dispatch(w.ctx(), { ...ASK, ...unsaid, call })).isolation,
+      ).toBeNull()
+  })
+})
+
 describe('a report of work in copies (DP-17)', () => {
   it('is kept while the run goes on, outlives a restart, and stands once the changes are in', async () => {
     const w = isolated()

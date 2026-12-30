@@ -445,7 +445,7 @@ async function namedEntry<P>(
   key: string | null,
 ): Promise<Named | Outcome<RunAdoption, SessionFailure>> {
   const { name, adopted: pinned } = work.definition
-  const brought = await mappings.brought(name)
+  const brought = await mappings.brought(access.tenant, name)
   if (brought?.kind === 'unavailable')
     return untold(mappings, askerOf(access.tenant, null), work, unread(brought.diagnostic))
   if (brought?.kind === 'found') return { entry: brought.entry, turn: null }

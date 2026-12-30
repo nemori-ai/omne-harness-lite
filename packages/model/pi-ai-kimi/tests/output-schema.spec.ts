@@ -7,6 +7,7 @@ const MEASURED: Readonly<Record<string, 'supported' | 'unsupported'>> = {
   'moonshotai/kimi-k2.7-code': 'supported',
   'moonshotai/kimi-k3': 'supported',
   'moonshotai/kimi-k3.1-pro': 'supported',
+  'moonshotai/kimi-k3.2-flash': 'supported',
 }
 // A route with no credential at hand that day: it states unsupported and its fact says it was not measured.
 const UNMEASURED: readonly string[] = []
@@ -31,7 +32,7 @@ it('keeps the requests and replies of that measurement for every record it was m
   for (const record of KIMI_RECORDS)
     if ('provenance' in record)
       expect(record.provenance['output-schema'], record.name).toMatchObject({
-        measuredAt: '2026-12-04',
+        measuredAt: record.name === 'moonshotai/kimi-k3.2-flash' ? '2026-12-30' : '2026-12-04',
         evidence: EVIDENCE,
       })
 })

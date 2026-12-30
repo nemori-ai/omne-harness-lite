@@ -64,6 +64,16 @@ const noteOf = (gate: ForeseenGate): readonly string[] => {
   return []
 }
 
+export async function copiesPossible(
+  ports: IsolationPorts | null,
+  ctx: CallContext,
+  place: string,
+): Promise<boolean | null> {
+  if (ports === null) return false
+  const attached = await ports.workspaces.at(ctx.tenant, ctx.session, place)
+  return attached.kind === 'read' ? rootsOf(attached.value).some(({ writable }) => writable) : null
+}
+
 /** Whether copies can be laid for the work, and of what. Null: it cannot be told now. */
 export async function isolationJudged(
   ports: IsolationPorts | null,

@@ -114,6 +114,17 @@ export interface SessionListChanges {
   subscribe(tenant: string, listener: ChangeListener): () => void
 }
 
+export interface SearchRewording {
+  wordsFor(
+    input: Readonly<{
+      principal: Principal
+      tenant: TenantId
+      text: string
+      titles: readonly (string | null)[]
+    }>,
+  ): Promise<readonly string[] | null>
+}
+
 export interface SessionListing {
   list(
     input: ListingInput &
@@ -225,13 +236,14 @@ export type SessionSetting = Readonly<{
   outer: SettingPresence
   effective: Readonly<{ value: SettingPresence; source: 'default' | 'tenant' | 'session' | null }>
   locked: boolean
+  opening?: string
   takes(value: unknown): boolean
 }>
 
 export type SessionSettings = Readonly<{
   read(
     tenant: TenantId,
-    work: Pick<WorkSnapshot, 'changes'>,
+    work: Pick<WorkSnapshot, 'changes' | 'definition' | 'relation'>,
   ): Promise<readonly SessionSetting[] | undefined>
 }>
 

@@ -39,7 +39,12 @@ import {
   PERSON_CALLS_COMPONENT,
   PERSON_CALLS_OWNER,
 } from '../rows/tool-runtime/person-call.ts'
-import { TRANSCRIPTION_COMPONENT, TRANSCRIPTION_WORK_OWNER } from '../model/principals.ts'
+import {
+  SEARCH_REWORDING_COMPONENT,
+  SEARCH_REWORDING_WORK_OWNER,
+  TRANSCRIPTION_COMPONENT,
+  TRANSCRIPTION_WORK_OWNER,
+} from '../model/principals.ts'
 import { SESSION_WORK_COMPONENT } from '../rows/tool-runtime/session-work.ts'
 import type { EntryEnv, EntryObjectModule } from '../types.ts'
 
@@ -55,6 +60,7 @@ export const ENTRY_COMPONENTS = Object.freeze({
   toolDecisions: 'toolDecisions',
   tenantScope: 'tenantScopePrincipals',
   transcription: TRANSCRIPTION_COMPONENT,
+  searchRewording: SEARCH_REWORDING_COMPONENT,
   dispatch: DISPATCH_COMPONENT,
   schedule: SCHEDULE_COMPONENT,
   notification: NOTIFICATION_COMPONENT,
@@ -81,6 +87,7 @@ type EntryPrincipals = Readonly<{
   toolDecisionsActor: SystemPrincipal
   tenantScopeActor: SystemPrincipal
   transcriptionActor: SystemPrincipal
+  searchRewordingActor: SystemPrincipal
   dispatchActor: SystemPrincipal
   scheduleActor: SystemPrincipal
   notificationActor: SystemPrincipal
@@ -118,6 +125,7 @@ function createEntryPrincipals(): EntryPrincipals {
     toolDecisionsActor: issueSystem(issuer, ENTRY_COMPONENTS.toolDecisions),
     tenantScopeActor: issueSystem(issuer, ENTRY_COMPONENTS.tenantScope),
     transcriptionActor: issueSystem(issuer, ENTRY_COMPONENTS.transcription),
+    searchRewordingActor: issueSystem(issuer, ENTRY_COMPONENTS.searchRewording),
     dispatchActor: issueSystem(issuer, ENTRY_COMPONENTS.dispatch),
     scheduleActor: issueSystem(issuer, ENTRY_COMPONENTS.schedule),
     notificationActor: issueSystem(issuer, ENTRY_COMPONENTS.notification),
@@ -206,6 +214,18 @@ export function transcriptionIssuerOf(env: EntryEnv) {
       actor: transcriptionActor,
       tenant,
       work: { owner: TRANSCRIPTION_WORK_OWNER, work: 'recording' },
+    })
+    return 'ok' in result ? result.ok : undefined
+  }
+}
+
+export function searchRewordingIssuerOf(env: EntryEnv) {
+  const { issuer, searchRewordingActor } = principalsOf(env)
+  return (tenant: TenantId): ActingForTenantPrincipal | undefined => {
+    const result = issuer.issueActingForTenant({
+      actor: searchRewordingActor,
+      tenant,
+      work: { owner: SEARCH_REWORDING_WORK_OWNER, work: 'words' },
     })
     return 'ok' in result ? result.ok : undefined
   }

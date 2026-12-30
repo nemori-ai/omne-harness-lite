@@ -99,8 +99,14 @@ describe('search-history', () => {
       scope: { kind: 'tenant' },
       content: { kind: 'closest', text: 'what was the threshold' },
     })
+    await search(world, { content: words, closest: true, elsewhere: ['email', 'opt-in'] })
+    expect(world.searching.calls().at(-1)?.query.content).toEqual({
+      kind: 'closest',
+      text: 'what was the threshold',
+      elsewhere: 'email opt-in',
+    })
     await search(world, { closest: false })
-    expect(world.searching.calls()[2]?.query.content).toEqual(literals)
+    expect(world.searching.calls()[3]?.query.content).toEqual(literals)
   })
 
   it.each([
@@ -115,6 +121,12 @@ describe('search-history', () => {
     expect(world.searching.calls()).toEqual([])
   })
 
+  it('refuses words of other languages for a search that lists every match', async () => {
+    const world = createWorld()
+    expect(await search(world, { elsewhere: ['email'] })).toMatchObject({ outcome: 'invalid' })
+    expect(world.searching.calls()).toEqual([])
+  })
+
   it('answers the hits with their times as instants, and a page that is not through as it is', async () => {
     const world = createWorld()
     const incomplete = { reason: 'tail-budget', behind: 2, progress: null } as const
@@ -125,6 +137,7 @@ describe('search-history', () => {
         complete: false,
         incomplete,
         nowhere: ['cu13'],
+        unasked: ['Latin'],
         unplaced: 3,
       },
     })
@@ -177,6 +190,7 @@ describe('search-history', () => {
         complete: true,
         incomplete: null,
         nowhere: [],
+        unasked: [],
         unplaced: 0,
       },
     })
@@ -194,5 +208,60 @@ describe('search-history', () => {
     world.refuseTargets('throw')
     expect(await search(world)).toEqual({ outcome: 'basis-unavailable' })
     expect(world.searching.calls()).toEqual([])
+  })
+})
+
+describe('reword-search', () => {
+  const reword = (world: World, who = ALICE, tenant = who.tenant) =>
+    world.contribution.operations['reword-search'](as(loginIdentity(who)), { tenant, text: '邮箱' })
+
+  it('asks for other words as the person, telling the titles of the newest conversations', async () => {
+    const world = createWorld({ defaultListLimit: 20, maxListLimit: 30 })
+    const items = [{ title: 'Opt-in form' }, { title: null }] as never
+    world.listing.answer({ ok: { items, next: 'more', completeness: 'partial' } })
+    world.rewording.answer(['email', 'opt-in'])
+    expect(await reword(world)).toEqual({
+      outcome: 'succeeded',
+      body: { words: ['email', 'opt-in'] },
+    })
+    expect(world.rewording.calls()).toEqual([
+      {
+        principal: world.issue(ALICE),
+        tenant: ALICE.tenant,
+        text: '邮箱',
+        titles: ['Opt-in form', null],
+      },
+    ])
+    expect(world.listing.calls()).toMatchObject([
+      { after: null, limit: 20, filter: { conversations: true, workspace: null } },
+    ])
+  })
+
+  it('goes without titles when they cannot be read', async () => {
+    const world = createWorld()
+    world.listing.answer({ refused: 'basis-unavailable' })
+    world.rewording.answer(['email'])
+    expect(await reword(world)).toMatchObject({ outcome: 'succeeded' })
+    world.listing.answer('throw')
+    expect(await reword(world)).toMatchObject({ outcome: 'succeeded' })
+    world.remove('listing')
+    expect(await reword(world)).toMatchObject({ outcome: 'succeeded' })
+    expect(world.rewording.calls().map(call => call.titles)).toEqual([[], [], []])
+  })
+
+  it('has no words where the deployment asks no model, and says when they cannot be told', async () => {
+    const world = createWorld()
+    world.rewording.answer(null)
+    expect(await reword(world)).toEqual({ outcome: 'basis-unavailable' })
+    world.rewording.answer('throw')
+    expect(await reword(world)).toEqual({ outcome: 'basis-unavailable' })
+    world.remove('rewording')
+    expect(await reword(world)).toEqual({ outcome: 'succeeded', body: { words: [] } })
+  })
+
+  it('asks no model for a login that may not act for the tenant', async () => {
+    const world = createWorld()
+    expect(await reword(world, ALICE, BOB.tenant)).toEqual({ outcome: 'denied' })
+    expect(world.rewording.calls()).toEqual([])
   })
 })

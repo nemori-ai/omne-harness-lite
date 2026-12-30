@@ -2,6 +2,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { weightOf } from './closeness.ts'
 import type { FoundHit } from './hit.ts'
 import type { Closest, ClosestRequest, IndexState } from './index-port.ts'
+import { writingsLeftOut, type Writing } from './languages.ts'
 import type { LoggedSession } from './log-port.ts'
 import { planLiteral } from './plan.ts'
 import type { CompiledQuery } from './query.ts'
@@ -20,6 +21,7 @@ export type ClosestPage = Readonly<{
   sessions: readonly LoggedSession[]
   incomplete: Incomplete | null
   nowhere: readonly string[]
+  unasked: readonly Writing[]
   unplaced: number
 }>
 
@@ -138,10 +140,20 @@ function nowhereIn(
 ): readonly string[] {
   const found = new Set(hits.flatMap(hit => hit.closeness!.found))
   let at = 0
-  return sought.flatMap(({ word, pieces }) => {
+  return sought.flatMap(({ word, pieces, elsewhere }) => {
     const places = pieces.map(() => at++)
-    return places.every(place => holding[place] === 0 && !found.has(place)) ? [word] : []
+    const absent = places.every(place => holding[place] === 0 && !found.has(place))
+    return absent && elsewhere === undefined ? [word] : []
   })
+}
+
+function unaskedIn(
+  sought: readonly Sought[],
+  { inScope }: Scope,
+  sessions: readonly LoggedSession[],
+): readonly Writing[] {
+  const titles = sessions.filter(({ session }) => inScope(session)).map(({ title }) => title)
+  return writingsLeftOut(titles, sought.map(({ word }) => word).join(' '))
 }
 
 function shortfall(state: IndexState, read: Read, left: number): Incomplete | null {
@@ -175,6 +187,7 @@ export async function closest(
     sessions,
     incomplete,
     nowhere: incomplete === null ? nowhereIn(sought, told, tails.hits) : [],
+    unasked: unaskedIn(sought, scope, sessions),
     unplaced: scope.unplaced,
   })
 }

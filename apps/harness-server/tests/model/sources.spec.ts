@@ -126,6 +126,7 @@ describe('the official send sources', () => {
       'moonshotai/kimi-k2.7-code',
       'moonshotai/kimi-k3',
       'moonshotai/kimi-k3.1-pro',
+      'moonshotai/kimi-k3.2-flash',
       'x-ai/grok-4.6',
       'x-ai/grok-4.7',
       'xiaomi/mimo-v2.6-flash',
