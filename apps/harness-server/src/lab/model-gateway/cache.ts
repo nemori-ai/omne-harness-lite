@@ -33,6 +33,13 @@ export type GatewayCache = Readonly<{
   ): Taken | null
 }>
 
+function effortOf(entries: readonly JsonEntry[]): string | null {
+  const config = entries.find(entry => entry.key === 'output_config')?.value
+  if (config?.kind !== 'object') return null
+  const effort = config.entries.find(entry => entry.key === 'effort')?.value
+  return effort?.kind === 'string' ? effort.value : null
+}
+
 function modelOf(entries: readonly JsonEntry[]): string {
   const model = entries.find(entry => entry.key === 'model')?.value
   return model?.kind === 'string' ? model.value : ''
@@ -63,7 +70,7 @@ export function createGatewayCache(make: () => UpstreamCache = createUpstreamCac
       const explicit = wireOf(interfacePath(request.path, request.rawBody)) === 'messages'
       const reading = upstream.send(
         explicit
-          ? { wire, now, answeredAt }
+          ? { wire, now, answeredAt, effort: effortOf(read.value.entries) }
           : { wire, now, answeredAt, automatic: AUTOMATIC_LIFETIME },
       )
       return { wire, reading, explicit }

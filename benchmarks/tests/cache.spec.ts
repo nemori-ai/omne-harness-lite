@@ -33,7 +33,7 @@ import {
 } from '../src/suites/cache.ts'
 
 const NO_LOSS = { declared: 0, expired: 0, upstream: 0, unexplained: 0 }
-// Every reason the product gives: the six a request states, the two Model makes itself, and the lifetime.
+// The reasons the product gives: those a request states, the two Model makes itself, another effort, and the lifetime.
 const REASONS = [
   'none',
   'system-prompt',
@@ -43,6 +43,7 @@ const REASONS = [
   'withdrawn',
   'media-omitted',
   'replay-dropped',
+  'effort-changed',
   'expired',
 ]
 
@@ -758,7 +759,7 @@ describe('the gate of the reasons a request reads less for', () => {
     expect(gateOf({ ...run(), reasons: known }, REASONS_GATE)?.state).toBe('pass')
     // Each reason is walked by a scenario of its own or by the first that reaches it.
     expect(gateOf({ ...run(), reasons: known }, REASONS_GATE)?.detail).toBe(
-      'none: extension; system-prompt: instructions rewritten; tool-set: fork under another definition; compaction: compaction; extension: extension rewrites; withdrawn: guidance withdrawn; media-omitted: image left out; replay-dropped: reasoning refused; expired: expiry',
+      'none: extension; system-prompt: instructions rewritten; tool-set: fork under another definition; compaction: compaction; extension: extension rewrites; withdrawn: guidance withdrawn; media-omitted: image left out; replay-dropped: reasoning refused; effort-changed: fork under another effort; expired: expiry',
     )
     const more = gateOf({ ...run(), reasons: [...known, 'brand-new'] }, REASONS_GATE)
     expect([more?.state, more?.detail]).toEqual(['blocked', 'no scenario walks to: brand-new'])
@@ -1155,6 +1156,17 @@ describe('the cache suite', () => {
         ],
         reaches: ['the tools changed'],
         reasons: ['tool-set'],
+      },
+      {
+        name: 'fork under another effort',
+        acts: [
+          {
+            ...round([[SPAWN.replace('"mode":"spawn",', '"mode":"spawn","effort":"low",')]]),
+            children: [{ chain: 'child', event: 'effort-changed' }],
+          },
+        ],
+        reaches: ['the reasoning effort changed'],
+        reasons: ['effort-changed'],
       },
       {
         name: 'model switch',
