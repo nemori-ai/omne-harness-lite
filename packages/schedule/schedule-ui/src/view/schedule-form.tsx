@@ -28,7 +28,7 @@ import {
   type Weekday,
 } from '../model/form.ts'
 import { readOnce, useReading, type Answer } from '../model/reading.ts'
-import { localText, type ScheduleDetail, type Succeeded } from '../model/words.ts'
+import { localText, noTimeText, type ScheduleDetail, type Succeeded } from '../model/words.ts'
 import { refusalText, settledOf, UNKNOWN_TEXT, type Act, type Place } from '../model/writes.ts'
 import { scheduleForm, schedulePreview } from '../parts.ts'
 import { shown } from './shown.ts'
@@ -230,7 +230,8 @@ function Told({
 }
 
 function Upcoming({ preview }: Readonly<{ preview: Preview }>): JSX.Element {
-  if (preview.upcoming.length === 0) return <p className="schedule-note">没有下一次。</p>
+  if (preview.upcoming.length === 0)
+    return <p className="schedule-note">{noTimeText(preview.complete)}</p>
   return (
     <>
       <ol className="schedule-upcoming" aria-label={`接下来 ${preview.upcoming.length} 次`}>

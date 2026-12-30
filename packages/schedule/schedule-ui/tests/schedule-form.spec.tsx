@@ -265,6 +265,23 @@ it('F2 a form that can be sent previews its next three times, and says why it ca
   expect(screen.getByText('读不出：服务暂时不可用，稍后再试。')).toBeTruthy()
 })
 
+it('F2c only a finished preview without a time says there is no next one; one cut short says it was not worked out', async () => {
+  await page()
+  press('新建日程')
+  type('名字', '喝水')
+  type('正文', '起来喝水')
+  await settle()
+  const none = async (complete: boolean) =>
+    answer(await fake.next('preview'), { outcome: 'succeeded', body: { upcoming: [], complete } })
+  await none(false)
+  expect(screen.getByText('这次没算出下一次，稍后再试。')).toBeTruthy()
+  expect(screen.queryByText('没有下一次。')).toBeNull()
+  type('时刻', '07:00')
+  await settle()
+  await none(true)
+  expect(screen.getByText('没有下一次。')).toBeTruthy()
+})
+
 it('F2b a form not filled in previews nothing and, when sent, says what is missing without sending', async () => {
   await page()
   press('新建日程')

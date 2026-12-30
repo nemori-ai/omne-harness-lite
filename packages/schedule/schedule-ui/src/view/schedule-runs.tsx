@@ -14,7 +14,13 @@ import {
   type HistoryRow,
 } from '../model/jobs.ts'
 import { READING, readOnce, useReading, type Answer, type Reading } from '../model/reading.ts'
-import { localText, unplannedText, type ScheduleCard, type Succeeded } from '../model/words.ts'
+import {
+  localText,
+  noTimeText,
+  unplannedText,
+  type ScheduleCard,
+  type Succeeded,
+} from '../model/words.ts'
 import { dueText } from '../model/features.ts'
 import { scheduleHappened, scheduleRun, scheduleUpcoming } from '../parts.ts'
 import { shown } from './shown.ts'
@@ -125,6 +131,7 @@ export function ScheduleRuns(props: RunsProps): JSX.Element | null {
   const noUpcoming =
     unplanned === undefined &&
     preview.kind === 'read' &&
+    preview.value.complete &&
     stillTaken(stillPlanned(preview.value, until)).upcoming.length === 0
   const noneHappened = first.kind === 'read' && first.value.items.length === 0
   if (!blocked && noUpcoming && noneHappened) return null
@@ -177,6 +184,8 @@ function workingDaysText(preview: Preview): string | undefined {
 }
 
 function UpcomingList({ preview }: Readonly<{ preview: Preview }>): JSX.Element {
+  if (preview.upcoming.length === 0)
+    return <p className="schedule-note">{noTimeText(preview.complete)}</p>
   const workingDays = workingDaysText(preview)
   return (
     <>
