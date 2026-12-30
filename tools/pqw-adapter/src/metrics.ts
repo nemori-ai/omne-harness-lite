@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { linesArgument, type ReadingConfig } from './config.ts'
 import { EXACT_BUILD, pqwScripts, slugOf } from './locations.ts'
-import type { ChangedMember, Grouping } from './members.ts'
+import { needsCoverage, type ChangedMember, type Grouping } from './members.ts'
 import type { Executor, Outcome } from './process.ts'
 
 export type Tier = 'fast' | 'slow'
@@ -166,7 +166,7 @@ export async function measureMember(
   mkdirSync(dir, { recursive: true })
   const lcovs: string[] = []
   const failedTiers: string[] = []
-  if (member.testable)
+  if (needsCoverage(member))
     for (const tier of tiersOf(context.full)) {
       const reports = join(dir, tier)
       const outcome = await context.exec({
@@ -218,9 +218,14 @@ function scopeLines(
   functions: readonly PqwFunction[],
 ): string[] {
   const { warn, alert } = context.config.cyclomatic
+  const sameSource = grouping.members.filter(member => member.testable && !needsCoverage(member))
+  const skipped =
+    sameSource.length === 0
+      ? ''
+      : `（没改源码、没跑覆盖率：${sameSource.map(member => member.path).join('、')}）`
   return [
     `结构读数 ${short(context.head)}${context.dirty ? '（工作树不干净）' : ''} · 基线 ${short(context.base)} · ${context.full ? '快慢两层' : '快层'} · 圈复杂度与 CRAP 线 warn ${warn}／alert ${alert}`,
-    `范围：改动成员 ${grouping.members.length} 个、改动函数 ${functions.length} 个${grouping.outside.length === 0 ? '' : `；成员外改动 ${grouping.outside.length} 个文件，只量复杂度`}`,
+    `范围：改动成员 ${grouping.members.length} 个${skipped}、改动函数 ${functions.length} 个${grouping.outside.length === 0 ? '' : `；成员外改动 ${grouping.outside.length} 个文件，只量复杂度`}`,
   ]
 }
 

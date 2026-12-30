@@ -194,6 +194,41 @@ it('skips coverage for a member without tests and reports a failed metrics.mjs c
   expect(reading.error).toBe('metrics.mjs 退出 2：typescript 找不到')
 })
 
+it('runs no tier for a member whose sources did not change, and still asks metrics.mjs about its tests', async () => {
+  for (const file of ['tests/a.spec.ts', 'SPEC.md', 'src/a.json', 'src/a.d.ts', 'scripts/src/a.ts']) {
+    const { calls, exec } = recorder(command => {
+      writeJson(valueOf(command.args, '--json') ?? '', pqwResult)
+      return {}
+    })
+    const reading = await measureMember(
+      changedMember('tools/t', { files: [`tools/t/${file}`] }),
+      context(scratch(), exec, true),
+    )
+    expect(calls.map(call => call.command)).toEqual([process.execPath])
+    expect(calls[0]?.args).not.toContain('--lcov')
+    expect(reading).toMatchObject({ failedTiers: [], untested: false, result: pqwResult })
+  }
+})
+
+it('names the members it ran no coverage for because their sources did not change', () => {
+  const lines = metricsSummary(
+    [clean([])],
+    {
+      members: [
+        changedMember('m/a'),
+        changedMember('m/b', { files: ['m/b/tests/b.spec.ts'] }),
+        changedMember('m/c', { files: ['m/c/SPEC.md'] }),
+        changedMember('m/d', { files: ['m/d/SPEC.md'], testable: false }),
+      ],
+      outside: [],
+    },
+    { base: 'b', head: 'h', dirty: false, full: false, config: CONFIG },
+  )
+  expect(lines[1]).toBe(
+    '范围：改动成员 4 个（没改源码、没跑覆盖率：m/b、m/c）、改动函数 0 个',
+  )
+})
+
 const fn = (name: string, worse: boolean): PqwFunction => ({
   name,
   path: `m/src/${name}.ts`,

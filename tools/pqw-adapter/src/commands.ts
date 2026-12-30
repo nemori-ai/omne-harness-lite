@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { ReadingConfig } from './config.ts'
-import { groupByMember, type ChangedMember } from './members.ts'
+import { groupByMember, needsCoverage, type ChangedMember } from './members.ts'
 import { buildArgs, measureMember, metricsSummary, type MemberReading } from './metrics.ts'
 import {
   DEFAULT_MAX_LINES,
@@ -76,8 +76,8 @@ export async function closeoutMetrics(argv: readonly string[], deps: Deps): Prom
   const grouping = groupByMember(repo.changedFiles(base), repo.members(), options.scopes)
   const config = deps.config()
   const outDir = outDirOf(deps, options, head, dirty, 'metrics')
-  const testable = grouping.members.filter(member => member.testable)
-  if (testable.length > 0 && !(await build(deps, buildArgs(testable.map(member => member.name)))))
+  const covered = grouping.members.filter(needsCoverage)
+  if (covered.length > 0 && !(await build(deps, buildArgs(covered.map(member => member.name)))))
     return 1
   const context = {
     root: repo.root,

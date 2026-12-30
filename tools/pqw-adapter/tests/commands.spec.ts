@@ -86,6 +86,27 @@ it('takes a relative --out from the repository root, for the run that writes the
   ])
 })
 
+it('metrics builds only the members it will measure: one with only a changed test is not built', async () => {
+  const { calls, exec } = recorder(measured)
+  const changed = (files: string[]) =>
+    deps({
+      repo: fakeRepo({
+        changedFiles: () => files,
+        members: () => [member('tools/t'), member('tools/u')],
+      }),
+      exec,
+    })
+  const args = ['--base', 'B', '--full', '--out', scratch()]
+  expect(
+    await closeoutMetrics(args, changed(['tools/t/src/a.ts', 'tools/u/tests/b.spec.ts'])),
+  ).toBe(0)
+  expect(calls[0]?.args).toContain('--filter=@omne-harness/t...')
+  expect(calls[0]?.args).not.toContain('--filter=@omne-harness/u...')
+  calls.length = 0
+  expect(await closeoutMetrics(args, changed(['tools/u/tests/b.spec.ts']))).toBe(0)
+  expect(calls.map(call => call.command)).toEqual([process.execPath])
+})
+
 it('metrics stops with exit 1 when the build fails', async () => {
   const { calls, exec } = recorder(() => ({ code: 1, stderr: 'tsc 报错' }))
   const d = deps({ repo, exec })
