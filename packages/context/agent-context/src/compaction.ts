@@ -46,13 +46,13 @@ function representationOf(candidate: RequestCandidate) {
   }
 }
 
-export function handoffStandingOf(
-  window: Readonly<{ archive?: string; canHandoff?: boolean }>,
-  asksNothing: boolean,
-): Readonly<{ archive?: string; canHandoff?: boolean }> {
+type HandoffStanding = Pick<CompactionInput['history'], 'archive' | 'canHandoff' | 'handoffsSpent'>
+
+export function handoffStandingOf(window: HandoffStanding, asksNothing: boolean): HandoffStanding {
   return {
     ...(window.archive === undefined ? {} : { archive: window.archive }),
     ...(window.canHandoff === undefined ? {} : { canHandoff: window.canHandoff && !asksNothing }),
+    ...(window.handoffsSpent === undefined ? {} : { handoffsSpent: window.handoffsSpent }),
   }
 }
 

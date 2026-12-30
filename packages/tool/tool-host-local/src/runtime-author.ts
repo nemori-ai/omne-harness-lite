@@ -322,7 +322,7 @@ export function createRuntimeAuthorExecution(
             terminal: ToolTerminal
           }
       try {
-        if (executionFailure !== null) projected = failed(executionFailure, 'executor')
+        if (executionFailure !== null) projected = failed(executionFailure, causeOf(call.outcome))
         else {
           const decoded = author.codec.decode(bytes)
           const argumentsValue = savedArguments(author, call.request)
@@ -420,6 +420,9 @@ export function createRuntimeAuthorExecution(
 
 const reasonBytes = (reason: string) =>
   succeed(new TextEncoder().encode(JSON.stringify({ reason })))
+
+const causeOf = (outcome: Readonly<{ at?: 'result' }> | Readonly<{ kind: 'returned' }>) =>
+  'at' in outcome ? (outcome.at ?? 'executor') : 'executor'
 
 const TOO_LARGE = /too-large|exceeds|bounded-/u
 

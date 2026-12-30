@@ -20,6 +20,10 @@ const TURNS: readonly Turn[] = [
   },
   { from: 'reminder', text: 'This is background call bkg-1 (Shell execute).' },
   {
+    from: 'reminder',
+    text: 'The vault__backlinks run call you made through Tools has ended. What came of it:',
+  },
+  {
     from: 'work',
     text: 'Another agent dispatched one piece of work to you. Nobody attends this session.',
   },

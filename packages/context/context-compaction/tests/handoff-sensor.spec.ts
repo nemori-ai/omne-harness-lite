@@ -4,10 +4,14 @@ import {
   type OnlineHandoffSensorInput,
 } from '../src/handoff-sensor.ts'
 
-type Line = 'epsilon' | 'steps' | 'handoffSteps'
+type Line = 'epsilon' | 'steps' | 'handoffSteps' | 'versionFreeBits' | 'versionBitCost'
 const read = (
   input: Omit<OnlineHandoffSensorInput, Line> & Partial<Pick<OnlineHandoffSensorInput, Line>>,
-) => evaluateOnlineHandoffSensor({ epsilon: 0.05, steps: 300, handoffSteps: 2000, ...input })
+) => {
+  const line = { epsilon: 0.05, steps: 300, handoffSteps: 2000 }
+  const versions = { versionFreeBits: 3.6, versionBitCost: 0.03 }
+  return evaluateOnlineHandoffSensor({ ...line, ...versions, ...input })
+}
 
 it('stays inside the lossless envelope below the distortion threshold', () => {
   expect(

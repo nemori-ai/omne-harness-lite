@@ -30,6 +30,7 @@ export const categoryGateTemplateSchema = z.strictObject({
         description: z.string().min(1),
         default: z.enum(['deny', 'ask', 'auto']),
         ceiling: z.literal('ask').exactOptional(),
+        readingDefault: z.literal('auto').exactOptional(),
         standing: z.literal(true).exactOptional(),
       }),
     )
@@ -222,7 +223,13 @@ export function templateNamed(
 ): boolean {
   const named = templates.get(found.category)
   if (named === undefined) return false
-  const own = { ...found, gates: found.gates.slice(0, named.gates.length) }
+  const own = {
+    ...found,
+    gates: found.gates.slice(0, named.gates.length).map((gate, at) => {
+      const { default: asNamed, readingDefault } = named.gates[at]!
+      return gate.default === readingDefault ? { ...gate, default: asNamed } : gate
+    }),
+  }
   const declared = (gate: CategoryGate) =>
     named.declared !== undefined &&
     gate.default === (gate.standing === true ? 'deny' : named.declared.default)

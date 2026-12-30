@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { capabilityId } from '@omne-harness/assets'
 import { OFFICIAL_SKILLS } from '@omne-harness/plugin-host-local'
 import { skillBodyContract } from '@omne-harness/skill-contract'
 import { OFFICIAL_SKILLS as SKILL_SKILLS } from '@omne-harness/skill-host-local'
@@ -81,14 +82,20 @@ describe('the skills the release brings', () => {
     )
   })
 
-  it('the Skill row finds the directory of a version it brought, and of no other version or asset', async () => {
-    const brought = await officialSkills(OFFICIAL_SKILLS)
-    const [skill] = brought
-    const ports = officialSkillPorts(brought, () => [])
+  it('the Skill row finds the directory of a version that was brought, by whatever row, and of no other version or asset; none while the points cannot be read', async () => {
+    const [skill] = await officialSkills(OFFICIAL_SKILLS)
+    const { name, item, body, directory } = skill!
+    const capability = capabilityId('skill', name)
+    if (!capability.ok) throw new Error(capability.rejected)
+    const ports = officialSkillPorts(() => [
+      { capability: capability.id, ...item, body, directory },
+    ])
     expect(ports.directoryOf('official/skill/skin-authoring', skill!.item.version)).toBe(
       skill!.directory,
     )
     expect(ports.directoryOf('official/skill/skin-authoring', 'sha256:0')).toBeUndefined()
     expect(ports.directoryOf('official/skill/other', skill!.item.version)).toBeUndefined()
+    const unread = officialSkillPorts(() => 'unavailable')
+    expect(unread.directoryOf(item.asset, item.version)).toBeUndefined()
   })
 })

@@ -20,6 +20,7 @@ type Gate = Pick<
 /** The tenant's own pick of a gate, as the settings face holds it: read what it can take, and set it. */
 export type TenantPicks = Readonly<{
   writable(gate: Gate): Promise<Readonly<Record<LastingEffect, boolean>> | 'unavailable'>
+  deniesTarget(gate: Gate): Promise<boolean | 'unavailable'>
   write(
     input: Gate &
       Readonly<{
@@ -92,6 +93,13 @@ export function createTenantPicks(ports: TenantPickPorts): TenantPicks {
       const takes = (pick: string | undefined) =>
         pick !== undefined && (bound === null || bound.includes(pick))
       return { allow: takes(found.located.picks.allow), deny: takes(found.located.picks.deny) }
+    },
+    async deniesTarget(gate) {
+      const found = await described(gate)
+      if (found === 'unavailable') return found
+      if (found === undefined) return false
+      const { view, located } = found
+      return view.targets.some(({ pick }) => pick === located.picks.deny)
     },
     async write(input) {
       const found = await described(input)

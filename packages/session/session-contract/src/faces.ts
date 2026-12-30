@@ -260,7 +260,7 @@ export interface SessionWork<P> {
         completion: DurableEvidence
       }>,
   ): Reply<CommitReceipt>
-  noteHandoffLimit(input: Mutation<P>): Reply<CommitReceipt>
+  noteHandoffLimit(input: Mutation<P> & Readonly<{ limit: number }>): Reply<CommitReceipt>
   completeExternalConsumption(
     input: Mutation<P> &
       Readonly<{

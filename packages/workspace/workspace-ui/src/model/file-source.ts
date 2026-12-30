@@ -95,9 +95,8 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
   function adopt(part: ReadPart, by?: string): void {
     standing.see(part)
     standing.lost = null
-    const again = hasUnread
+    tell({ kind: 'changed', ...(by !== undefined && { by }) }, hasUnread)
     hasUnread = false
-    tell({ kind: 'changed', ...(by !== undefined && { by }) }, again)
   }
 
   const lookAgain = oneAtATime(async () => {
@@ -112,6 +111,7 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
       names.take()
       return tell({ kind: 'changed' })
     }
+    if (await road.isNoMore(answer.value)) return
     const { part, shut } = answer.value
     const before = standing.seen
     if (part.version !== before.version && !names.isNamed) await naming.over()

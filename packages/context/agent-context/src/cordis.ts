@@ -108,7 +108,7 @@ export class AgentContextProvider extends RequestPreparationService<unknown> {
         ...(measure === undefined ? {} : { measure }),
         opening: {
           measure: openingMeasureOf(() => ctx.get(modelLivePreparationKey, false)),
-          handover: messages => input.handover?.(messages) ?? NOTHING_TOLD,
+          handover: messages => input.handover?.(messages, ctx) ?? NOTHING_TOLD,
         },
       })
     }
@@ -124,7 +124,7 @@ export type AgentContextPluginInput = Readonly<{
   measure?: ContextMeasure
   toolLookup?: (ctx: Context) => ToolLookup<unknown>
   /** What a live call is told of a history it cannot take as it was; absent, it is told nothing. */
-  handover?: (messages: readonly VisibleHistoryEntry[]) => OpeningHandover
+  handover?: (messages: readonly VisibleHistoryEntry[], ctx: Context) => OpeningHandover
 }>
 
 export function createAgentContextPlugin(

@@ -15,8 +15,6 @@ import type { Sought } from './sought.ts'
 
 // The index weighs the pieces; what it has not reached is judged in the logs with those weights.
 
-const LOOKED_AT = 100
-
 export type ClosestPage = Readonly<{
   hits: readonly FoundHit[]
   sessions: readonly LoggedSession[]
@@ -65,7 +63,7 @@ function requestOf(
     spec,
     sessions: within === null ? null : [...within],
     window: query.window,
-    limit: Math.max(LOOKED_AT, pageSize),
+    limit: Math.max(spec.limits.closest.judged, pageSize),
   }
 }
 

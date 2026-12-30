@@ -833,6 +833,7 @@ const OFFICIAL_TOOLS = [
   'Tools',
   'Usage',
   'Web',
+  'Workspace',
 ]
 
 it('installs the actual Tool release and adopts its original holdings before exposing the tenant backend', async () => {
@@ -1190,7 +1191,8 @@ it('retains and retries close responsibility for an unavailable installation', a
     },
   })
   expect(await host.runtime(w.options.scope.tenantRef)).toBeUndefined()
-  expect(await host.close(monotonicClock.now() + 1000)).toMatchObject({ kind: 'incomplete' })
+  // No time is left to ask again: what it owes is kept for the next close.
+  expect(await host.close(monotonicClock.now() + 50)).toMatchObject({ kind: 'incomplete' })
   expect(close).toHaveBeenCalledTimes(1)
   canClose = true
   expect(await host.close(monotonicClock.now() + 1000)).toEqual({ kind: 'settled' })

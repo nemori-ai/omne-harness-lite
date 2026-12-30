@@ -399,6 +399,19 @@ describe('the view actions press what a person would press', () => {
     expect(mounted.shell.navigated.at(-1)).toBe('conversation')
   })
 
+  it('a new session made by its key is written in at once, wherever the focus stood when the key was pressed', async () => {
+    const { fake, action } = await opened(null)
+    const row = screen.getByRole('button', { name: /乙/u })
+    act(() => row.focus())
+    await act(async () => void action('session.new').run())
+    ;(await fake.next('create-session')).answer({
+      outcome: 'succeeded',
+      body: { session: 'ses_new', recovered: false },
+    })
+    await settle()
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: '输入消息' }))
+  })
+
   it('the previous of the first session is the last one', async () => {
     const { fake, action } = await opened(null)
     expect(action('session.previous').available()).toBe(true)

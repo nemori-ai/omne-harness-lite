@@ -142,6 +142,7 @@ export {
 export { positionDigestOf, TOOL_PROGRAM_OWNER } from './program-source.ts'
 export {
   GUEST_TOOL_CATEGORY,
+  isGuestTool,
   GUEST_TOOL_GATE,
   GUEST_TOOL_GATES,
   guestEntrySource,
@@ -151,6 +152,7 @@ export {
   type GuestGate,
   type GuestTool,
 } from './guest-entry-source.ts'
+export { GUEST_TOOL_PROGRAM_CALLS } from './guest-program.ts'
 export { GUEST_FAILURE_FORMS } from './guest-failure.ts'
 export type { GuestCallAccess, GuestProducts } from './guest-content.ts'
 export type {

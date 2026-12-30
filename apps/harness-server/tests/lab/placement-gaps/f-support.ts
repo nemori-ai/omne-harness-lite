@@ -254,11 +254,7 @@ export async function startGroupFLabDaemon(script: unknown): Promise<GroupFLabDa
     ...bundled,
     workers,
     rows: bundled.rows.map(row =>
-      row.id === 'work-unit'
-        ? { ...row, config: { ...row.config, tickMs: 1000 } }
-        : row.id === 'context-compaction'
-          ? { ...row, config: { ...row.config, retainPercent: 1 } }
-          : row,
+      row.id === 'work-unit' ? { ...row, config: { ...row.config, tickMs: 1000 } } : row,
     ),
   }
   const distribution = join(root, 'placement.distribution.json')

@@ -7,14 +7,18 @@ import { join } from 'node:path'
 import { expect, it, onTestFinished } from 'vitest'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { savedTenant } from '../../r9/support.ts'
-import { savedClients, tenantOf } from '../../support/protocol-clients.ts'
+import { savedClients, sessionRef, tenantOf } from '../../support/protocol-clients.ts'
+import { userMessageId } from '@omne-harness/session-protocol'
 import {
   answerWith,
+  historyOf,
   onReleaseTree,
+  pollUntil,
   type ReleaseTree,
   type ScriptedToolCall,
 } from '../../support/release-tree.ts'
 import { registered, run, sessionIn } from '../../support/workspace-guidance.ts'
+import { treeOf } from '../media-intake/support.ts'
 
 const sha = (value: string) => `sha256:${createHash('sha256').update(value).digest('hex')}`
 
@@ -136,6 +140,74 @@ it(
       await run(tree, session, 3)
       expect(timesIn(requests[5]!, HEAD)).toBe(3)
       expect(people.filter(text => text.includes(HEAD))).toEqual([])
+    })
+  },
+)
+
+/** A person sends words with some lines of a file they selected. */
+async function pointsAt(
+  tree: ReleaseTree,
+  session: string,
+  [, workspace = '', , instance = '']: readonly string[],
+  path: string,
+  selected: string,
+) {
+  const visibility = { toHuman: true, toModel: true }
+  const sent = await tree.clients.session['send-input']({
+    tenant: tenantOf(savedTenant(tree.home)),
+    session: sessionRef(session),
+    acceptId: 'accept-shown',
+    inputId: 'shown',
+    message: treeOf({
+      id: await userMessageId('shown'),
+      role: 'user',
+      blocks: [{ kind: 'text', id: 'b1', visibility, text: 'What is this?' }],
+    }),
+    mentions: [
+      {
+        source: 'workspace',
+        identity: JSON.stringify(['workspace', workspace, instance, path]),
+        version: null,
+        shown: path,
+        by: 'person',
+        at: null,
+        drafted: false,
+        lines: { from: 2, to: 2 },
+        quote: { text: selected, drafted: false },
+      },
+    ],
+  } as unknown as Parameters<ReleaseTree['clients']['session']['send-input']>[0])
+  expect(sent).toMatchObject({ outcome: 'succeeded' })
+}
+
+it(
+  'words of a file a person sent along count as read: that others changed it since is told once, though the agent never opened it',
+  { tags: ['slow'], timeout: 360_000 },
+  async () => {
+    const root = shopOf({ 'cart.ts': 'a\nb\nc\n', 'other.ts': 'x\n' })
+    let save: ReturnType<typeof personIn> | undefined
+    const { requests, script } = modelOf([
+      {
+        calls: [files('info', { path: 'other.ts' })],
+        during: () => save!('cart.ts', 'a\nbefore\nc\n'),
+      },
+      { calls: [files('info', { path: 'other.ts' })] },
+      {},
+    ])
+    await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
+      const selected = await registered(tree, root)
+      save = personIn(tree, selected, root)
+      const session = await sessionIn(tree, selected)
+      await pointsAt(tree, session, selected, 'cart.ts', 'b')
+      await pollUntil(
+        'the run ends',
+        () => historyOf(tree, session),
+        entries => entries.some(({ kind }) => kind === 'run.terminal'),
+      )
+      expect(requests[0]).toContain('选中的原文')
+      expect(requests.map(request => timesIn(request, HEAD))).toEqual([0, 1, 1])
+      expect(requests[1]).toContain('cart.ts, changed by the person you work for: line 2:')
+      expect(requests[1]).toContain('+ before')
     })
   },
 )

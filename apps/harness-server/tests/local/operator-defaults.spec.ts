@@ -556,12 +556,14 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'run.call-recorded',
       'intake.routed',
       'session.workspace-changed',
+      'session.compaction-ended',
       'message.compaction',
     ])
     expect(LOCAL_HISTORY_KINDS).not.toContain('call.bound')
     expect(LOCAL_HISTORY_KINDS).not.toContain('run.call-recorded')
     expect(LOCAL_HISTORY_KINDS).not.toContain('intake.routed')
     expect(LOCAL_HISTORY_KINDS).not.toContain('session.workspace-changed')
+    expect(LOCAL_HISTORY_KINDS).not.toContain('session.compaction-ended')
     expect(LOCAL_HISTORY_KINDS).not.toContain('message.compaction')
   })
 
@@ -612,6 +614,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'Tools',
       'Usage',
       'Web',
+      'Workspace',
     ])
     for (const tool of [
       'Shell',
@@ -641,6 +644,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'DRB',
       'Canvas',
       'SwitchWorkspace',
+      'Workspace',
       'IsolatedCopies',
       'Loops',
       'Screen',
@@ -691,6 +695,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
       checkpointsDirectory: expect.stringMatching(/workspace-checkpoints$/) as string,
       copiesDirectory: expect.stringMatching(/workspace-copies$/) as string,
       sentParts: { heldBytes: 67_108_864, keepMs: 600_000 },
+      pluginReads: { maxConcurrent: 32, perTenant: 16, perCall: 8, waitMs: 15_000 },
     })
   })
 

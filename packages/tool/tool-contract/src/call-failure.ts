@@ -12,7 +12,7 @@ export type CallFailure =
   | Readonly<{ kind: 'denied'; why: string; change: string | null }>
   /** Known to pass by itself. A cause that is not known is no reason to say this. */
   | Readonly<{ kind: 'busy'; why: string; again: 'now' | 'later' }>
-  | Readonly<{ kind: 'refused'; by: string; words: string; next: string | null }>
+  | Readonly<{ kind: 'refused'; by: string; words: string; next: string | null; effect?: 'none' }>
   | Readonly<{ kind: 'unknown'; what: string; look: string | null }>
   | Readonly<{ kind: 'resend'; what: string }>
   | Readonly<{ kind: 'ungiven'; why: string; read: string | null }>
@@ -123,9 +123,11 @@ export function given(value: unknown): string {
 /** Thrown by an executor that knows why it failed; anything else it throws is a fault of the tool. */
 export class ToolCallError extends Error {
   readonly failure: CallFailure
-  constructor(failure: CallFailure) {
+  readonly failed: 'executor' | 'result'
+  constructor(failure: CallFailure, failed: ToolCallError['failed'] = 'executor') {
     super(failure.kind)
     this.name = 'ToolCallError'
     this.failure = failure
+    this.failed = failed
   }
 }

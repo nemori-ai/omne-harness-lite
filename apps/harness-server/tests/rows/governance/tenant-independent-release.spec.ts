@@ -169,6 +169,11 @@ it('a login principal lists the independent settings with their defaults apart f
           '工作区之外的文件',
           { value: { kind: 'set', value: 'none' }, source: 'default' },
         ],
+        [
+          'workspace/telling-conventions/told',
+          '目录的约定',
+          { value: { kind: 'set', value: false }, source: 'default' },
+        ],
       ])
       for (const value of listed.items)
         expect(value).toMatchObject({

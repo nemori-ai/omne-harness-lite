@@ -1,5 +1,5 @@
 import type { JsonValue } from '@omne-harness/json-text'
-import { fail, succeed } from '@omne-harness/operation-result'
+import { fail } from '@omne-harness/operation-result'
 import {
   ToolCallError,
   defineFunctionTool,
@@ -12,47 +12,11 @@ import {
   type ToolOperationParameters,
 } from '@omne-harness/tool-contract/provider'
 import { workspaceSwitchOf, type SwitchAnswer, type SwitchTarget } from './port.ts'
-import { switchAdoption, switchContract, switchParameterCodec, tree } from './protocol.ts'
+import { switchAdoption, switchContract, switchParameterCodec } from './protocol.ts'
+import { resultMaxBytesOf, textResult, textReturns } from './text-results.ts'
 
 const OWNER = '@omne-harness/workspace-tools'
 const NAME = 'SwitchWorkspace'
-const stringSchema = describedAdoption({
-  owner: OWNER,
-  name: 'string-output',
-  revision: '1',
-  schema: { type: 'string' },
-})
-const returns = {
-  kind: 'ordinary',
-  value: {
-    kind: 'encoded-value',
-    codec: switchAdoption,
-    value: {
-      identity: {
-        id: stringSchema.name,
-        revision: stringSchema.revision,
-        digest: stringSchema.digest,
-      },
-      definition: {
-        schema: tree({ type: 'string' }),
-        vocabulary: switchAdoption,
-        descriptions: [],
-      },
-    },
-  },
-  program: { kind: 'none' },
-  body: {
-    kind: 'text',
-    codec: describedAdoption({
-      owner: OWNER,
-      name: 'utf8-text-body',
-      revision: '1',
-      encoding: 'UTF-8',
-    }),
-  },
-  offloading: { inline: { kind: 'system' }, retention: { kind: 'system' } },
-} as const
-
 export const SWITCH_DESCRIPTION =
   'Change the workspace this session works in: relative paths and commands then start in it. It takes the place of the main workspace; the others attached stay. It does not attach one more at the same time. Pass a top-level JSON object (no command wrapper) with exactly one of directory, workspace. The change takes effect from your next step: make the calls that need the new directory then.'
 
@@ -175,16 +139,6 @@ const NOT_SET_UP: CallFailure = closed(
   'go on where you are, and tell the person',
 )
 
-const utf8 = (text: string) => new TextEncoder().encode(text)
-
-function resultMaxBytesOf(construction: JsonValue): number | undefined {
-  if (construction.kind !== 'object' || construction.entries.length !== 1) return undefined
-  const [entry] = construction.entries
-  if (entry?.key !== 'resultMaxBytes' || entry.value.kind !== 'number') return undefined
-  const value = Number(entry.value.lexeme)
-  return Number.isSafeInteger(value) && value >= 16 ? value : undefined
-}
-
 function operationOf(maximum: number) {
   return defineToolOperation<
     SwitchTarget,
@@ -194,7 +148,7 @@ function operationOf(maximum: number) {
     Extract<ToolOperationParameters, { kind: 'declared' }>
   >({
     parameters: { kind: 'declared', value: switchContract },
-    returns,
+    returns: textReturns(switchAdoption),
     author: {
       kind: 'ordinary',
       parameters: switchParameterCodec(),
@@ -206,26 +160,7 @@ function operationOf(maximum: number) {
           return answerText(target, await bound.switch(target))
         },
       },
-      codec: {
-        adoption: switchAdoption,
-        encode: (value: unknown) =>
-          typeof value === 'string' ? succeed(utf8(value)) : fail({ reason: 'text-required' }),
-        decode(bytes) {
-          try {
-            return succeed(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-          } catch {
-            return fail({ reason: 'invalid-utf8' })
-          }
-        },
-      },
-      output: {
-        adoption: switchAdoption,
-        check: ({ value }: { value: unknown }) =>
-          typeof value === 'string' && utf8(value).byteLength <= maximum
-            ? succeed(value)
-            : fail({ reason: 'bounded-text-required' }),
-      },
-      renderer: { render: (value: string) => succeed(value) },
+      ...textResult(switchAdoption, maximum),
       program: { kind: 'none' },
     },
   })

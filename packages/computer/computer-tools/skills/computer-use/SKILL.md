@@ -79,10 +79,7 @@ A reference is good for one look. After a sheet, a new window or a long list tha
 
 What it says tells what to do next. Do that, not the same call again. On top of it:
 
-- No quiet way, or an element that does not take a step: one way was not open, and the task is still yours. Go down this list yourself, and stop at the first that works:
-  1. Another step to the same end by reference: `menu`, `press`, `set` or `action`.
-  2. By sight. The answer brings a picture and says where the element is in it: `click` it by that `[x, y]`, then `press` the keys or `fill` there. Take a `shot` after it and compare.
-  3. Only when both came to nothing, say what you tried and what you saw, or hand the window over.
+- No quiet way, or an element that does not take a step: one way was not open, and the task is still yours. The answer names the ways that are open now. Take them in that order yourself, and stop at the first that works; a place `[x, y]` in it belongs to the picture that came with it. Once they all came to nothing, or it names none, say what you tried and what you saw, or hand the window over.
 - The person is at work in that application: do other work and come back.
 - The person has the window, or stopped you there: it is theirs now. Do not look for a way round, not in another window either. Finish what does not need it, and say what is left.
 - An application that is never looked at, or only looked at: a rule. Tell the person what there is to do.

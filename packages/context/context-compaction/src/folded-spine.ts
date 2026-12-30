@@ -1,5 +1,6 @@
 import type { CompactionInput } from '@omne-harness/agent-contract'
 import type { RecordEntryRef } from '@omne-harness/message'
+import type { StateFoldedWzConfiguration } from './default-configuration.ts'
 import { foldEntriesOf, isPriorFolded, supersededOf, type FoldEntry } from './folded-entries.ts'
 import { estimateTokens, flattenText } from './folded-text.ts'
 import {
@@ -125,9 +126,14 @@ function seedSpineDecileReceipts(
   budget: SpineBudget,
   receiptMaxShare: number,
   maxPosition: number,
+  by: StateFoldedWzConfiguration,
 ): void {
   if (receiptMaxShare >= 0.99) return
-  const reserve = Math.max(160, Math.floor(budget.avail * Math.min(0.08, receiptMaxShare * 0.65)))
+  const reserved = Math.min(
+    by.spineReceiptReserveMost,
+    receiptMaxShare * by.spineReceiptReserveShare,
+  )
+  const reserve = Math.max(160, Math.floor(budget.avail * reserved))
   const perDecileReceipt = Math.max(24, Math.floor(reserve / 10))
   for (let decile = 0; decile < 10; decile += 1)
     seedDecileReceipts(ordered, take, budget, decile, perDecileReceipt, maxPosition)
@@ -155,9 +161,10 @@ function selectSpineRecentNonReceipts(
   take: SpineTake,
   budget: SpineBudget,
   count: number,
+  by: StateFoldedWzConfiguration,
 ): void {
-  const recentFloor = Math.floor(count * 0.82)
-  const recentCap = Math.floor(budget.avail * 0.56)
+  const recentFloor = Math.floor(count * by.spineRecentFrom)
+  const recentCap = Math.floor(budget.avail * by.spineRecentShare)
   for (let index = count - 1; index >= recentFloor; index -= 1) {
     const item = ordered[index]
     if (item === undefined || take.kept.has(index) || item.kind === 'receipt') continue
@@ -229,14 +236,15 @@ function chooseSpineLines(
   avail: number,
   receiptMaxShare: number,
   receiptCap: number,
+  by: StateFoldedWzConfiguration,
 ): string[] {
   const count = ordered.length
   const last = ordered[count - 1]
   const maxPosition = Math.max(1, last?.ordinal ?? 1)
   const take: SpineTake = { kept: new Set<number>(), used: 0, usedReceipts: 0 }
   const budget: SpineBudget = { avail, receiptCap }
-  seedSpineDecileReceipts(ordered, take, budget, receiptMaxShare, maxPosition)
-  selectSpineRecentNonReceipts(ordered, take, budget, count)
+  seedSpineDecileReceipts(ordered, take, budget, receiptMaxShare, maxPosition, by)
+  selectSpineRecentNonReceipts(ordered, take, budget, count, by)
   fillSpineBuckets(ordered, take, budget, maxPosition)
   fillSpineLeftover(ordered, take, budget)
   const chosen = [...take.kept].sort((left, right) => left - right)
@@ -247,6 +255,7 @@ export function buildSpine(
   items: readonly SpineItem[],
   budgetTokens: number,
   receiptMaxShare: number,
+  by: StateFoldedWzConfiguration,
   header = SPINE_HEADER,
 ): string {
   if (items.length === 0) return ''
@@ -264,7 +273,7 @@ export function buildSpine(
   if (ordered.length === 0) return ''
   const total = ordered.reduce((sum, item) => sum + item.tokens, 0)
   if (total <= avail) return [header, ...ordered.map(item => item.line)].join('\n')
-  const lines = chooseSpineLines(ordered, avail, receiptMaxShare, receiptCap)
+  const lines = chooseSpineLines(ordered, avail, receiptMaxShare, receiptCap, by)
   return [header, ...lines].join('\n')
 }
 
@@ -284,25 +293,30 @@ function isReadOnly(call: FoldCall, results: ReadonlyMap<string, FoldResult>): b
 function flushReadOnlyRun(
   state: SpineCollect,
   ordinals: ReadonlyMap<RecordEntryRef, number>,
+  by: StateFoldedWzConfiguration,
 ): void {
   const { roStart, roNames } = state
   state.roNames = []
   state.roStart = null
   if (roStart === null) return
   const ordinal = ordinals.get(roStart.ref) ?? roStart.index
-  const uniq = [...new Set(roNames)].slice(0, 4)
+  const uniq = [...new Set(roNames)].slice(0, by.spineCallsNamed)
   const line = `[e${ordinal} ACT]: Read/Search x${roNames.length} (${uniq.join(', ')})`
   state.spine.set(ordinal, {
     ordinal,
     kind: 'receipt',
-    signal: 0.65,
+    signal: by.signalReads,
     tokens: estimateTokens(line) + 1,
     line,
   })
 }
 
-function pushReadOnlyNames(state: SpineCollect, calls: readonly FoldCall[]): void {
-  for (const call of calls) state.roNames.push(callText(call))
+function pushReadOnlyNames(
+  state: SpineCollect,
+  calls: readonly FoldCall[],
+  by: StateFoldedWzConfiguration,
+): void {
+  for (const call of calls) state.roNames.push(callText(call, by))
 }
 
 type FoldResult = Readonly<{
@@ -317,23 +331,24 @@ function receiptEntries(
   calls: readonly FoldCall[],
   rawTxt: string,
   resultByCallId: ReadonlyMap<string, FoldResult>,
+  by: StateFoldedWzConfiguration,
 ): string[] {
   const receipts: { line: string; well: boolean }[] = []
   for (const call of calls) {
     const result = resultByCallId.get(call.callId)
-    const well = result === undefined || wentWell(result)
+    const well = result === undefined || wentWell(result, by)
     // Beside words a read is left out unless it came to nothing.
     if (isReadOnly(call, resultByCallId) && rawTxt.length > 0 && well) continue
-    const target = callText(call)
+    const target = callText(call, by)
     if (result === undefined) receipts.push({ line: target, well })
     else if (result.supersededBy !== null)
       receipts.push({ line: `${target}->superseded-by=e${result.supersededBy}`, well })
     else {
       const told = { urlAnchors: result.grouped, outcome: result.outcome }
-      receipts.push({ line: `${target}->${extractToolOutcomeMicro(result.text, told)}`, well })
+      receipts.push({ line: `${target}->${extractToolOutcomeMicro(result.text, told, by)}`, well })
     }
   }
-  return told(receipts, rawTxt.length > 0 ? 2 : 4)
+  return told(receipts, rawTxt.length > 0 ? by.spineReceiptsBesideWords : by.spineReceiptsAlone)
 }
 
 /** As many as there is room for, in their order; what went wrong is told before what went well. */
@@ -345,19 +360,22 @@ function told(receipts: readonly { line: string; well: boolean }[], most: number
   return [...chosen.map(({ line }) => line), ...(left > 0 ? [`+${left} more`] : [])]
 }
 
-function mutatingCallTag(calls: readonly FoldCall[]): string {
+function mutatingCallTag(calls: readonly FoldCall[], most: number): string {
   if (calls.length === 0) return ''
   return ` [->${calls
-    .slice(0, 4)
+    .slice(0, most)
     .map(call => call.said.tool)
     .join(', ')}]`
 }
 
-function clipAssistant(flat: string, epoch: number): string {
-  const clipLimit = Math.max(920, 2200 - Math.max(0, epoch - 1) * 90)
+function clipAssistant(flat: string, epoch: number, by: StateFoldedWzConfiguration): string {
+  const clipLimit = Math.max(
+    by.spineReplyLeastChars,
+    by.spineReplyMostChars - Math.max(0, epoch - 1) * by.spineReplyCharsPerFold,
+  )
   if (flat.length <= clipLimit) return flat
-  const head = Math.floor(clipLimit * 0.68)
-  const tail = Math.max(180, clipLimit - head - 10)
+  const head = Math.floor(clipLimit * by.spineReplyHeadShare)
+  const tail = Math.max(by.spineReplyTailLeastChars, clipLimit - head - 10)
   return `${flat.slice(0, head)} ... ${flat.slice(-tail)}`
 }
 
@@ -367,9 +385,10 @@ function assistantSpineLine(
   calls: readonly FoldCall[],
   rcSuffix: string,
   epoch: number,
+  by: StateFoldedWzConfiguration,
 ): string {
-  const callTag = mutatingCallTag(calls)
-  const flat = clipAssistant(flattenText(rawTxt), epoch)
+  const callTag = mutatingCallTag(calls, by.spineCallsNamed)
+  const flat = clipAssistant(flattenText(rawTxt), epoch, by)
   return `[e${ordinal} ASST${callTag}]: ${flat}${rcSuffix}`
 }
 
@@ -380,26 +399,27 @@ function appendAssistantSpine(
   rawTxt: string,
   resultByCallId: ReadonlyMap<string, FoldResult>,
   epoch: number,
+  by: StateFoldedWzConfiguration,
 ): void {
-  const receipts = receiptEntries(entry.calls, rawTxt, resultByCallId)
+  const receipts = receiptEntries(entry.calls, rawTxt, resultByCallId, by)
   if (rawTxt.length === 0) {
     if (receipts.length === 0) return
     const line = `[e${ordinal} ACT]: ${receipts.join('; ')}`
     state.spine.set(ordinal, {
       ordinal,
       kind: 'receipt',
-      signal: quotaAmount(line) ? 2.15 : 0.95,
+      signal: quotaAmount(line) ? by.signalTellingReceipt : by.signalReceipt,
       tokens: estimateTokens(line) + 1,
       line,
     })
     return
   }
   const rcSuffix = receipts.length > 0 ? `${OUTCOME}${receipts.join('; ')}` : ''
-  const line = assistantSpineLine(ordinal, rawTxt, entry.calls, rcSuffix, epoch)
+  const line = assistantSpineLine(ordinal, rawTxt, entry.calls, rcSuffix, epoch, by)
   state.spine.set(ordinal, {
     ordinal,
     kind: 'assistant',
-    signal: scoreAssistantSignal(rawTxt + rcSuffix, receipts.length > 0) + 0.65,
+    signal: scoreAssistantSignal(rawTxt + rcSuffix, receipts.length > 0, by) + by.signalReply,
     tokens: estimateTokens(line) + 1,
     line,
   })
@@ -437,6 +457,7 @@ function addSupersededSpine(
   entries: readonly FoldEntry[],
   superseded: ReadonlyMap<RecordEntryRef, number>,
   ordinals: ReadonlyMap<RecordEntryRef, number>,
+  by: StateFoldedWzConfiguration,
 ): void {
   const names = callNamesOf(entries)
   for (const entry of entries) {
@@ -444,12 +465,13 @@ function addSupersededSpine(
     if (latest === undefined) continue
     const ordinal = ordinals.get(entry.ref) ?? entry.index
     const name = (entry.resultCallId === null ? undefined : names.get(entry.resultCallId)) ?? 'tool'
-    const micro = extractToolOutcomeMicro(entry.text, { urlAnchors: true, outcome: entry.outcome })
+    const options = { urlAnchors: true, outcome: entry.outcome }
+    const micro = extractToolOutcomeMicro(entry.text, options, by)
     const line = `[e${ordinal} ACT ${name} superseded-by=e${latest} ${micro}]`
     state.spine.set(ordinal, {
       ordinal,
       kind: 'receipt',
-      signal: 0.85,
+      signal: by.signalSuperseded,
       tokens: estimateTokens(line) + 1,
       line,
     })
@@ -462,11 +484,12 @@ export function* collectSpine(
   summarized: readonly FoldEntry[],
   ordinals: ReadonlyMap<RecordEntryRef, number>,
   epoch: number,
+  by: StateFoldedWzConfiguration,
 ): Generator<void, SpineItem[]> {
   const superseded = supersededOf(summarized, ordinals)
   const resultByCallId = collectResultTexts(input, superseded)
   const state: SpineCollect = { spine: new Map(priorSpine), roNames: [], roStart: null }
-  addSupersededSpine(state, summarized, superseded, ordinals)
+  addSupersededSpine(state, summarized, superseded, ordinals, by)
   const freshOrdered = summarized
     .filter(entry => !isPriorFolded(entry))
     .sort((left, right) => left.index - right.index)
@@ -478,17 +501,17 @@ export function* collectSpine(
       entry.calls.length > 0 && entry.calls.every(call => isReadOnly(call, resultByCallId))
     const missed = entry.calls.some(call => {
       const result = resultByCallId.get(call.callId)
-      return result !== undefined && !wentWell(result)
+      return result !== undefined && !wentWell(result, by)
     })
     if (rawTxt.length === 0 && reads && !missed) {
       if (state.roStart === null) state.roStart = entry
-      pushReadOnlyNames(state, entry.calls)
+      pushReadOnlyNames(state, entry.calls, by)
       continue
     }
-    flushReadOnlyRun(state, ordinals)
+    flushReadOnlyRun(state, ordinals, by)
     yield
-    appendAssistantSpine(state, entry, ordinal, rawTxt, resultByCallId, epoch)
+    appendAssistantSpine(state, entry, ordinal, rawTxt, resultByCallId, epoch, by)
   }
-  flushReadOnlyRun(state, ordinals)
+  flushReadOnlyRun(state, ordinals, by)
   return [...state.spine.values()].sort((left, right) => left.ordinal - right.ordinal)
 }

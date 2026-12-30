@@ -33,6 +33,10 @@ import {
   SessionWorkingDirectory,
   sessionWorkingDirectoryKey,
 } from './working-directory.ts'
+import { pinnedDirectory } from '../../entry/tool-requests.ts'
+import { sessionReadingOf } from './session-reading.ts'
+import { instancesOf } from '../session-others-changed/ports.ts'
+import { mountStepInstances } from '../workspace/step-instances.ts'
 import { workspaceOutsideFilesKey } from '../workspace-outside-files/service.ts'
 import { workspaceTargets } from '../session-access/workspace-targets.ts'
 import { mentionHost } from './mention-host.ts'
@@ -60,6 +64,12 @@ export const sessionAd03Config = z.strictObject({
   pageBytes: positive,
   /** Where a session with no workspace attached works: the real path of the server's directory. */
   defaultDirectory: z.string().min(1),
+  /** How much of its earlier sessions and of the calls in the background a session is told. */
+  thread: z.strictObject({
+    recentSessions: positive,
+    backgroundCalls: positive,
+    charactersOfEach: positive,
+  }),
 })
 export type SessionAd03Config = z.output<typeof sessionAd03Config>
 
@@ -88,8 +98,9 @@ const plugin: Plugin.Object = {
       browserLiveSessionBlock(ctx),
     ])
       points.register(block.born.key, block)
-    points.register(LINEAGE_BLOCK, lineageBlock(ctx))
-    points.register(BACKGROUND_CALLS_BLOCK, backgroundCallsBlock(ctx))
+    const telling = { told: config.thread, pageBytes: config.pageBytes }
+    points.register(LINEAGE_BLOCK, lineageBlock(ctx, telling))
+    points.register(BACKGROUND_CALLS_BLOCK, backgroundCallsBlock(ctx, telling))
     const modes = new SessionModesInstallation(ctx, {
       coordinator,
       principals: ctx[sessionModesPrincipalsKey],
@@ -134,6 +145,17 @@ const plugin: Plugin.Object = {
         const seats = contributedSeats(contextRecords ?? [], scope)
         return modes.settle(tenant, { session, scope, work: { ...snapshot, residents }, seats })
       },
+    })
+    const reading = sessionReadingOf(ctx)
+    mountStepInstances(ctx, async (tenant, session) => {
+      const work = await reading.workOf(tenant, session)
+      const at = work === null ? null : await reading.directoryOf(tenant, work)
+      if (at === null) return null
+      const placed = pinnedDirectory(at)
+      const directory =
+        'ok' in placed && placed.ok.kind === 'pinned' ? placed.ok.directory : undefined
+      const principal = await reading.asSession(tenant, session)
+      return { principal, instances: instancesOf(at), directory }
     })
     ctx.inject([sessionMentionSourcesKey], child => {
       child.sessionMentionSources.workFor(mentionHost(child))

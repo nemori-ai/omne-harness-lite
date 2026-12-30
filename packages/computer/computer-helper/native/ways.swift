@@ -99,8 +99,18 @@ extension Hand {
       AXUIElementSetAttributeValue(one, kAXFocusedAttribute as CFString, kCFBooleanTrue)
       guard try until(300, { try focused(one) }) else { throw Unable.notTheKeyWindow }
       try hears()
-      try say(wanted, aim)
-      right = shows(1800, stands)
+      // At a space some engines open the list of a page, and their window comes up with it: only the first word is said.
+      let isPage = step["turn"] as? Bool != true
+      let first = isPage ? String(wanted.drop(while: \.isWhitespace).prefix { !$0.isWhitespace }) : wanted
+      try say(first, aim)
+      right = shows(first == wanted ? 1800 : 1100, stands)
+      // Of several that begin so, their letter said again and again leads from each to the next.
+      var met: Set<String> = []
+      while !right, isPage, let letter = first.first, met.insert(try chosen(one)).inserted {
+        try goes()
+        writes(letter, aim)
+        right = shows(200, stands)
+      }
       guard let had, !CFEqual(had, one) else { return }
       AXUIElementSetAttributeValue(had, kAXFocusedAttribute as CFString, kCFBooleanTrue)
       // A field of one line that gets the keyboard chooses all of its text.

@@ -1,7 +1,8 @@
 import type { RecordEntryRef } from '@omne-harness/message'
+import type { StateFoldedWzConfiguration } from './default-configuration.ts'
 import { isPriorFolded, type FoldEntry } from './folded-entries.ts'
 import { estimateTokens, flattenText } from './folded-text.ts'
-import { POINTING_TOKENS, pointingLines, shrunk, withoutScreen, type Pointing } from './pointing.ts'
+import { pointingLines, shrunk, withoutScreen, type Pointing } from './pointing.ts'
 
 export type LedgerItem = {
   ordinal: number
@@ -32,10 +33,16 @@ const isSent = (item: LedgerItem | undefined): boolean => item?.text.startsWith(
 export const LEDGER_HEADER =
   '## Chronological User-Turn Ledger (grouped by session; user statements in order, long ones cut at " ... ")'
 
-function clipUserText(raw: string, genre: 'dialogue' | 'trajectory'): string {
-  if (genre === 'dialogue')
-    return raw.length <= 360 ? raw : `${raw.slice(0, 265)} ... ${raw.slice(-85)}`
-  return raw.length <= 1200 ? raw : `${raw.slice(0, 860)} ... ${raw.slice(-300)}`
+function clipUserText(
+  raw: string,
+  genre: 'dialogue' | 'trajectory',
+  by: StateFoldedWzConfiguration,
+): string {
+  const [most, head, tail] =
+    genre === 'dialogue'
+      ? [by.ledgerDialogueChars, by.ledgerDialogueHeadChars, by.ledgerDialogueTailChars]
+      : [by.ledgerTrajectoryChars, by.ledgerTrajectoryHeadChars, by.ledgerTrajectoryTailChars]
+  return raw.length <= most ? raw : `${raw.slice(0, head)} ... ${raw.slice(-tail)}`
 }
 
 /** What every fold until now left out of the ledger: how much of each kind, and the stretch the user's statements among it lie in. */
@@ -50,11 +57,11 @@ function leftOutLine({ said, first, last, sent }: LeftOut): string {
   return `[Left out until now: ${statements}${sent} inputs sent by the system. What is left out was still said: search the log for it before answering that it was not.]`
 }
 
-/** The opening in at most half of the room, the newest in the rest: one hole, and it only grows. */
+/** The opening in at most its share of the room, the newest in the rest: one hole, and it only grows. */
 function choose(
   items: readonly LedgerItem[],
   sizes: ReadonlyMap<LedgerItem, number>,
-  room: number,
+  { room, openingShare }: Readonly<{ room: number; openingShare: number }>,
   hole: Pick<LeftOut, 'first' | 'last'> = NOTHING_LEFT_OUT,
 ) {
   const sizeOf = (item: LedgerItem) => sizes.get(item) ?? 0
@@ -63,7 +70,7 @@ function choose(
   const opening = fitting(
     items.filter(item => hole.last === 0 || item.ordinal < hole.first),
     sizeOf,
-    room / 2,
+    room * openingShare,
   )
   const taken = opening.reduce((sum, item) => sum + sizeOf(item), 0)
   const after = items.slice(opening.length).filter(item => item.ordinal > hole.last)
@@ -89,23 +96,26 @@ export function buildUserLedger(
   items: readonly LedgerItem[],
   before: LeftOut,
   budgetTokens: number,
+  by: StateFoldedWzConfiguration,
 ): string {
   if (items.length === 0 && before.said + before.sent === 0) return ''
-  const least = new Map(items.map(item => [item, atLeast(item)] as const))
+  const least = new Map(items.map(item => [item, atLeast(item, by)] as const))
   const sizes = new Map([...least].map(([item, form]) => [item, sizeOf(form)] as const))
   const groups = new Set(items.map(item => item.archive ?? '')).size
   const room = Math.max(120, budgetTokens - estimateTokens(LEDGER_HEADER) - 90 - groups * 10)
+  const openingShare = by.ledgerOpeningShare
   // What a person said goes first; what was sent to the agent has what that leaves.
   const said = items.filter(item => !isSent(item))
   const sent = items.filter(isSent)
-  const kept = new Set(choose(said, sizes, room, before))
+  const kept = new Set(choose(said, sizes, { room, openingShare }, before))
   const taken = [...kept].reduce((sum, item) => sum + (sizes.get(item) ?? 0), 0)
   const { forms, left } = widened(
     [...kept].map(item => [item, least.get(item) ?? item]),
     room - taken,
+    by.pointingMostTokens,
   )
   const lineOf = (item: LedgerItem) => linesOf(forms.get(item) ?? item)
-  const keptSent = choose(sent, sizes, left)
+  const keptSent = choose(sent, sizes, { room: left, openingShare })
   const dropped = said.filter(item => !kept.has(item))
   const leftOut = leftOutAfter(before, dropped, sent.length - keptSent.length)
   for (const item of keptSent) kept.add(item)
@@ -121,13 +131,13 @@ const linesOf = ({ ordinal, text, pointing }: LedgerItem): string =>
   [`e${ordinal}: ${text}`, ...pointingLines(ordinal, pointing)].join('\n')
 const sizeOf = (item: LedgerItem): number => estimateTokens(linesOf(item)) + 1
 
-const atLeast = (item: LedgerItem): LedgerItem =>
+const atLeast = (item: LedgerItem, by: StateFoldedWzConfiguration): LedgerItem =>
   item.pointing === undefined
     ? item
-    : { ...item, pointing: shrunk(item.pointing, POINTING_TOKENS.least) }
+    : { ...item, pointing: shrunk(item.pointing, by.pointingLeastTokens) }
 
 /** What the statements leave of the room goes to what they point at, the newest first, and then to what was on the screen. */
-function widened(kept: readonly (readonly [LedgerItem, LedgerItem])[], room: number) {
+function widened(kept: readonly (readonly [LedgerItem, LedgerItem])[], room: number, most: number) {
   const forms = new Map(kept)
   let left = room
   const widen = (item: LedgerItem, form: LedgerItem): void => {
@@ -138,8 +148,7 @@ function widened(kept: readonly (readonly [LedgerItem, LedgerItem])[], room: num
   }
   const pointing = kept.flatMap(([item]) => (item.pointing === undefined ? [] : [item]))
   const newest = pointing.toSorted((one, other) => other.ordinal - one.ordinal)
-  for (const item of newest)
-    widen(item, { ...item, pointing: shrunk(item.pointing!, POINTING_TOKENS.most) })
+  for (const item of newest) widen(item, { ...item, pointing: shrunk(item.pointing!, most) })
   for (const item of newest) {
     const { onScreen } = item.pointing!
     const { pointing: now } = forms.get(item)!
@@ -175,6 +184,7 @@ export function collectLedger(
   archive: string | null,
   genre: 'dialogue' | 'trajectory',
   ordinals: ReadonlyMap<RecordEntryRef, number>,
+  by: StateFoldedWzConfiguration,
 ): LedgerItem[] {
   const ledger = new Map<number, LedgerItem>(priorLedger)
   // An input that comes again word for word, as a standing reminder does, is told where it came last.
@@ -187,7 +197,7 @@ export function collectLedger(
     const media = entry.media ?? []
     if (isSkipUserText(raw) && at === undefined && media.length === 0) continue
     const ordinal = ordinals.get(entry.ref) ?? entry.index
-    const said = [clipUserText(raw, genre), ...media].filter(part => part !== '').join(' ')
+    const said = [clipUserText(raw, genre, by), ...media].filter(part => part !== '').join(' ')
     if (entry.role === 'user') {
       ledger.set(ordinal, { ordinal, archive, text: said, ...(at && { pointing: at }) })
       continue

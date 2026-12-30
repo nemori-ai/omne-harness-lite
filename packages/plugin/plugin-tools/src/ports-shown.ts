@@ -29,29 +29,29 @@ export function readShape(given: unknown): Shape | undefined {
   return shapeProblem(parsed) === null ? (parsed as Shape) : undefined
 }
 
-function takesOneLine(takes: unknown): string {
+/** The input of a method by the names in it, a `?` after each that may be left out. */
+function takesByName(takes: unknown): string {
   const shape = readShape(takes)
-  if (shape !== undefined) return describe(shape, { depth: 1 })[0] ?? 'any JSON'
-  return typeof takes === 'string' ? takes : 'any JSON'
+  if (shape?.kind !== 'object') return 'input'
+  const names = Object.entries(shape.fields).map(
+    ([name, { optional }]) => `${name}${optional === true ? '?' : ''}`,
+  )
+  return names.length === 0 ? '{}' : `{ ${names.join(', ')} }`
 }
 
-const BRIEF = 96
-const briefly = (said: string): string =>
-  said.length <= BRIEF ? said : `${said.slice(0, BRIEF - 1).trimEnd()}…`
+const saysAfter = ({ says }: ShownPortMethod): string => (says === undefined ? '' : ` — ${says}`)
 
 export function lentPortLines(side: 'server' | 'client', ports: readonly ShownPort[]): string[] {
   if (ports.length === 0) return []
   return [
     `a plugin asks for a port by its key, under needs on its ${side} side: "${side}": { "needs": ["<key>"], "members": [...] }`,
     'its code then calls await ports["<key>"].<method>(input); a port it did not ask for is not there',
-    'ports lent now, with what each method takes and answers (show plugin.ports/<key> or plugin.ports/<key>/<method> for every field):',
-    ...ports.flatMap(port => [
-      `  ${port.key}`,
-      ...port.methods.flatMap(method => [
-        `    ${method.name}${method.says === undefined ? '' : ` — ${method.says}`}   takes: ${takesOneLine(method.takes)}`,
-        `    ${' '.repeat(method.name.length)}   answers: ${briefly(method.answers)}`,
-      ]),
-    ]),
+    'ports lent now, a line for each method. Before you write a call, show plugin.ports/<key>: it says what each method takes and answers, and gives a call to copy:',
+    ...ports.flatMap(port =>
+      port.methods.map(
+        method => `  ${port.key}.${method.name}(${takesByName(method.takes)})${saysAfter(method)}`,
+      ),
+    ),
   ]
 }
 
@@ -66,7 +66,7 @@ function methodFullLines(
       ? describe(shape, { depth: 4, ...(at.length > 0 && { at }) }).map(line => `    ${line}`)
       : [`    ${typeof method.takes === 'string' ? method.takes : 'any JSON'}`]
   return [
-    `  ${portKey}.${method.name}${method.says === undefined ? '' : ` — ${method.says}`}`,
+    `  ${portKey}.${method.name}${saysAfter(method)}`,
     '  takes:',
     ...takes,
     `  answers: ${method.answers}`,

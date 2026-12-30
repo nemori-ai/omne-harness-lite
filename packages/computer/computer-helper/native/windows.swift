@@ -81,6 +81,8 @@ final class Window: @unchecked Sendable {
   var minted = 0
   /// Of the settings of the system: the page chosen when it was last asked, and since when it is known to be.
   var page: (name: String, since: Double)?
+  /// Its application answers nobody: only the window server knows of it, and nothing of what is in it can be told.
+  var isMute = false
   /// Whether one of its pages is known for that of the permissions.
   var tellsPermissions = false
 
@@ -135,7 +137,22 @@ final class WindowBook: @unchecked Sendable {
   }
 
   private func listed(_ run: Run) throws -> [[String: Any]] {
-    try own(run) + children(run).flatMap { (try? own($0)) ?? [] }
+    try own(run) + children(run).flatMap { one in (try? own(one)) ?? mute(one) }
+  }
+  /// What an application began may never answer. It is told all the same, for a person can go on with it.
+  private func mute(_ run: Run) -> [[String: Any]] {
+    let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+    return all.compactMap { one in
+      guard one[kCGWindowOwnerPID as String] as? pid_t == run.pid, one[kCGWindowLayer as String] as? Int == 0,
+        let number = one[kCGWindowNumber as String] as? CGWindowID,
+        let size = (one[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) })?.size, size.width > 1, size.height > 1
+      else { return nil }
+      let window = hold(number, run, AXUIElementCreateApplication(run.pid), isMute: true)
+      return [
+        "id": window.id, "title": one[kCGWindowName as String] as? String ?? "", "width": Int(size.width), "height": Int(size.height),
+        "onScreen": true, "number": named(number, of: run.pid), "asks": false, "document": NSNull(),
+      ]
+    }
   }
   private func own(_ run: Run) throws -> [[String: Any]] {
     guard AXIsProcessTrusted() else { throw Refused.withheld }
@@ -217,12 +234,16 @@ final class WindowBook: @unchecked Sendable {
   }
 
   private func holds(_ window: Window) throws {
-    guard try numbered(window.element) == window.number else {
+    guard try window.isMute ? isThere(window) : numbered(window.element) == window.number else {
       forgets(window)
       throw Refused.gone
     }
   }
 
+  private func isThere(_ window: Window) -> Bool {
+    let all = CGWindowListCopyWindowInfo([.optionIncludingWindow], window.number) as? [[String: Any]] ?? []
+    return all.contains { $0[kCGWindowOwnerPID as String] as? pid_t == window.run.pid }
+  }
   private func numbered(_ element: AXUIElement) throws -> CGWindowID? {
     var number: CGWindowID = 0
     let answer = windowOf?(element, &number)
@@ -253,15 +274,16 @@ final class WindowBook: @unchecked Sendable {
     return false
   }
 
-  private func hold(_ number: CGWindowID, _ run: Run, _ element: AXUIElement) -> Window {
+  private func hold(_ number: CGWindowID, _ run: Run, _ element: AXUIElement, isMute: Bool = false) -> Window {
     lock.withLock {
       if let same = known.values.first(where: { $0.number == number && $0.run.name == run.name }) {
-        same.element = element
+        (same.element, same.isMute) = (element, isMute)
         return same
       }
       minted += 1
       closed.remove(named(number, of: run.pid))
       let window = Window(id: "\(era)-\(minted)", number: number, run: run, element: element)
+      window.isMute = isMute
       known[window.id] = window
       return window
     }

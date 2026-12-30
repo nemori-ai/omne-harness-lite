@@ -166,6 +166,14 @@
 
 `Computer` 在这里只考选不选它；动手做得好不好归 [computer-use](../computer-use/README.md)。还没覆盖的：`Models` 与 `Agents`、`BkgToolCalls` 的接力、一步里并行用几件。
 
+整件任务另有六格，由 [`relations_tasks.py`](bench/run/relations_tasks.py) 造站点、起隔离实例、判分：
+
+| 要什么 | 页数与大小 |
+| --- | --- |
+| 各取一个数 | 15 页各 4 KB；15 页各 45 KB；4 页各 45 KB |
+| 取一行 | 1 页 200 KB |
+| 整读 | 1 页 15 KB；2 页各 7 KB |
+
 ## 4. 处境
 
 | 处境 | 意思 | 判什么 |

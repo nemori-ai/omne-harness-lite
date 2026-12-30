@@ -5,7 +5,7 @@ import type { HandSpot, HandStep } from './hands.ts'
 /** Where text can be written. A password is the person's to type. */
 export const WRITABLE: ReadonlySet<string> = new Set(['text field', 'text area', 'combo box'])
 const OPENS_MENU: ReadonlySet<string> = new Set(['pop up button', 'menu button'])
-const opensMenu = (element: SeenElement | undefined) =>
+export const opensMenu = (element: SeenElement | undefined) =>
   element !== undefined && OPENS_MENU.has(element.role)
 
 export function within(

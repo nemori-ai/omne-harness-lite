@@ -17,6 +17,7 @@ import {
   leases,
   makeWorkspace,
   registration,
+  TENANT_B,
   type Built,
   type Provider,
   type Workspace,
@@ -109,15 +110,29 @@ describe('the slots beside the threads that session writers share', () => {
 
   it('a session that finds every slot at work gets the one of the first reader to come to rest', async () => {
     const provider = await sharing()
-    const read = tenants(5)
-    for (const domain of read) expect(await opened(provider, domain)).toBe('registered')
-    const end = await readersAtWork(provider, read)
-    await provider.workers.limit(10)
-    expect(provider.workers.state()).toMatchObject({ limit: 10, used: 10 })
-    const session = opened(provider, sessions(1)[0]!)
+    const busy = ['domain-a', ...tenants(3)]
+    for (const domain of tenants(3)) expect(await opened(provider, domain)).toBe('registered')
+    const end = await readersAtWork(provider, busy)
+    const at = busy.map(() => gate(workspace.root))
+    const writing = busy.map((domain, index) =>
+      provider.storage.commit(heldCommit(domain, at[index]!.path)),
+    )
+    for (const { entered } of at) await entered()
+    expect(provider.workers.state().used).toBe(SLOTS.maxWorkers)
+    // Of another tenant: a registration answers once the writes of its own tenant are on disk, and those are held here.
+    const session = provider.storage
+      .registerCombination(
+        registration(built, {
+          scope: TENANT_B,
+          transactionDomain: 'session/tenant-b/s0',
+        }),
+      )
+      .then(kindOf)
     await stillPending(session)
     await end()
     expect(await session).toBe('registered')
+    for (const { open } of at) open()
+    for (const written of writing) expect(kindOf(await written)).toBe('committed')
   })
 
   it('at the least limit there is, sessions and the other domains both go on, and no more Workers are used', async () => {
@@ -134,11 +149,12 @@ describe('the slots beside the threads that session writers share', () => {
 
   it('a session gets a thread of its own from a reader at rest, so that work held in another does not hold it', async () => {
     const provider = await sharing()
-    const read = tenants(5)
+    const read = tenants(4)
     for (const domain of read) expect(await opened(provider, domain)).toBe('registered')
     await (
       await readersAtWork(provider, read)
     )()
+    expect(provider.workers.state().used).toBe(SLOTS.maxWorkers)
     const [busy, free] = sessions(2) as [string, string]
     expect(await opened(provider, busy)).toBe('registered')
     expect(await opened(provider, free)).toBe('registered')
@@ -172,6 +188,26 @@ describe('the slots beside the threads that session writers share', () => {
     await rests()
     expect(await committed(provider, first, 'again')).toBe('committed')
     await rests()
+  })
+
+  it('lets seats that keep coming back go early for one round of the sessions that may be open, not of the Workers', async () => {
+    const minStay = 1_000
+    const provider = (await readyProvider(workspace, built, {
+      ...SLOTS,
+      ownerWriterThreads: 2,
+      maxOwnerWriters: 2,
+      writerMinStayMs: minStay,
+    })) as Limited
+    const taking = sessions(3)
+    const turn = (index: number): Promise<string> =>
+      committed(provider, taking[index % 3]!, `turn-${String(index)}`)
+    for (const domain of taking) expect(await opened(provider, domain)).toBe('registered')
+    // Each comes back twice unprotected; then two seats go early, one for each session that may be open.
+    for (let index = 0; index < 7; index += 1) expect(await turn(index)).toBe('committed')
+    const spent = turn(7)
+    await stillPending(spent)
+    advance(minStay / 2)
+    expect(await spent).toBe('committed')
   })
 
   it('takes no more than half of what the reserved slots leave, however many sessions are open, and all end at the close', async () => {

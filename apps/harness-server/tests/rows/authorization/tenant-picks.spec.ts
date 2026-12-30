@@ -310,3 +310,19 @@ describe('writing the lasting pick on a card answer', () => {
     },
   )
 })
+
+describe('whether a target of a gate is prohibited by itself', () => {
+  const site = 'https://a.test'
+  const picks = (...held: readonly string[]) =>
+    view({ own: 'auto', targets: held.map((pick, at) => ({ target: `${site}/${at}`, pick })) })
+
+  it.each([
+    ['none is held apart', picks(), false],
+    ['each held apart is released', picks('auto', 'auto'), false],
+    ['one of them is prohibited', picks('auto', 'deny'), true],
+    ['the gate is not described', { kind: 'absent' } as never, false],
+    ['the settings cannot be read', { kind: 'unavailable' } as never, 'unavailable'],
+  ] as const)('is answered where %s', async (_, described, expected) => {
+    expect(await world(described).picks.deniesTarget(gate)).toBe(expected)
+  })
+})

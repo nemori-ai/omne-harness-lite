@@ -12,6 +12,16 @@ const value = (required: readonly string[], properties: object): Data => ({
   external: false,
   schema: { type: 'object', required, properties },
 })
+/** Where the name a moved path had is still written, and over how many of the files that was looked for. */
+const still_named = {
+  type: 'array',
+  items: {
+    type: 'object',
+    required: ['path', 'line', 'text'],
+    properties: { path: text, line: integer, text },
+  },
+}
+const looked = { enum: ['whole', 'part', 'none'] }
 const skipped = {
   type: 'array',
   items: {
@@ -360,7 +370,10 @@ export const filesCommands: readonly Command[] = withHelp([
   ...['move', 'copy'].map(name => ({
     name,
     summary: `${name === 'move' ? 'Move' : 'Copy'} a path to an authorized destination.`,
-    program: value(['version'], { version: text }),
+    program:
+      name === 'move'
+        ? value(['version', 'still_named', 'looked'], { version: text, still_named, looked })
+        : value(['version'], { version: text }),
     fields: [
       path,
       {

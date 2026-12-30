@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { scopeOfLayer, type HeldItem } from '@omne-harness/assets'
 import { officialAssetRef } from '@omne-harness/assets'
@@ -22,6 +23,11 @@ description: Reviews a change before it is merged.
 
 Read the change, then say what is wrong with it.
 `
+
+const release = JSON.parse(
+  readFileSync(new URL('../../../config/tool-release.json', import.meta.url), 'utf8'),
+) as { entries: readonly { asset: { name: string } }[] }
+const RELEASED_TOOLS = release.entries.map(({ asset }) => asset.name).toSorted()
 
 const POINTS: Readonly<Record<string, string>> = {
   AgentDefinition: 'agent.definitions',
@@ -130,10 +136,7 @@ describe('what the release brings is on the points of the categories', () => {
           ]),
         )
         const tools = official('tool')
-        expect(tools).toHaveLength(30)
-        expect(tools.map(([name]) => name)).toEqual(
-          expect.arrayContaining(['Skills', 'DRB', 'Models']),
-        )
+        expect(tools.map(([name]) => name).toSorted()).toEqual(RELEASED_TOOLS)
         for (const [name, scope, asset] of tools)
           expect([scope, asset]).toEqual([[], `official/tool/${String(name)}`])
       })

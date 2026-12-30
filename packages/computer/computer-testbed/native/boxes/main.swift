@@ -3,7 +3,9 @@
 import AppKit
 
 /// Begun by another, it is told where that one writes.
-private let isChild = CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "child"
+private let isChild = CommandLine.arguments.count == 3 && ["child", "mute"].contains(CommandLine.arguments[1])
+/// It draws its window and takes what is done in it, and answers nobody who asks what is there.
+private let isMute = isChild && CommandLine.arguments[1] == "mute"
 private let log = isChild
   ? URL(fileURLWithPath: CommandLine.arguments[2]) : Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("boxes.log")
 private func says(_ text: String) {
@@ -117,7 +119,7 @@ private final class Boxes: NSObject, NSApplicationDelegate, NSTextViewDelegate, 
     ]
     for (title, action) in does { stack.addArrangedSubview(NSButton(title: title, target: self, action: action)) }
     let few = NSPopUpButton(title: "Few", target: self, action: #selector(picks))
-    few.addItems(withTitles: ["One", "Two", "Three"])
+    few.addItems(withTitles: ["One", "Two", "Three", "Tall", "Top rated", "Top priced"])
     few.setAccessibilityLabel("Few")
     let ends = NSComboBox(frame: NSRect(x: 0, y: 0, width: 160, height: 26))
     ends.addItems(withObjectValues: ["apple", "apricot", "avocado"])
@@ -189,7 +191,14 @@ private final class Boxes: NSObject, NSApplicationDelegate, NSTextViewDelegate, 
       says("ask \(box.runModal() == .alertFirstButtonReturn ? "yes" : "no")")
     }
   }
-  @objc private func panel() { DispatchQueue.main.async { NSOpenPanel().begin { says("panel \($0 == .OK ? "ok" : "cancel")") } } }
+  @objc private func panel() {
+    DispatchQueue.main.async {
+      let panel = NSOpenPanel()
+      // Not where it was left by whoever tried it last.
+      panel.directoryURL = Bundle.main.bundleURL.deletingLastPathComponent()
+      panel.begin { says("panel \($0 == .OK ? "ok" : "cancel")") }
+    }
+  }
   @objc private func new() {
     make("Second").makeKeyAndOrderFront(nil)
     says("new")
@@ -215,7 +224,7 @@ private final class Boxes: NSObject, NSApplicationDelegate, NSTextViewDelegate, 
     try? FileManager.default.copyItem(at: Bundle.main.executableURL!, to: place)
     let one = Process()
     one.executableURL = place
-    one.arguments = ["child", log.path]
+    one.arguments = [FileManager.default.fileExists(atPath: log.path + ".mute") ? "mute" : "child", log.path]
     try? one.run()
   }
   /// Hangs on its window, and what is written in it is no window's but its own.
@@ -263,6 +272,16 @@ private final class Child: NSObject, NSApplicationDelegate {
   @objc private func finish() {
     says("finished")
     NSApp.terminate(nil)
+  }
+}
+if isMute {
+  let (app, child) = (NSApplication.shared, Child())
+  app.setActivationPolicy(.regular)
+  child.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
+  while true {
+    autoreleasepool {
+      if let event = app.nextEvent(matching: .any, until: .distantFuture, inMode: .default, dequeue: true) { app.sendEvent(event) }
+    }
   }
 }
 private let boxes: NSObject & NSApplicationDelegate = isChild ? Child() : Boxes()

@@ -142,6 +142,19 @@ function moveIn(held: Held, touch: Extract<FileTouch, { kind: 'moved' }>): void 
     )
 }
 
+/** What a person showed of a file stands for having read it only where it was not read: else a change since that reading would go untold. */
+export function shownFilesAfter(
+  before: readonly TouchedFile[],
+  shown: readonly (InInstance & Readonly<{ path: string; atMs: number; version: string | null }>)[],
+): readonly TouchedFile[] {
+  return shown.reduce((files, { workspace, instance, path, atMs, version }) => {
+    const held = heldIn(files, { workspace, instance })
+    if (version === null || held.seen(path) !== undefined || held.hasLater(path, atMs)) return files
+    held.see(path, atMs, { version, stamp: null })
+    return held.all().slice(-TOUCHED_FILES)
+  }, before)
+}
+
 /** The file touched last comes last. Past so many the ones before count as never touched. */
 export function touchedFilesAfter(
   before: readonly TouchedFile[],

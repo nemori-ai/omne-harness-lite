@@ -6,6 +6,7 @@ export type CompactionEnding =
   | 'adopted'
   | 'handoff-advised'
   | 'nothing-to-compact'
+  | 'handoffs-spent'
   | 'failed'
   | 'cancelled'
   | 'unavailable'
@@ -27,12 +28,13 @@ export type CompactionDisposition = Readonly<{
     | 'record-refusal-then-go-on'
     | 'end-handed-off'
   /** A note for the person that does not enter the view of the model; null: none. */
-  note: 'compacted' | 'nothing-to-compact' | 'failed' | null
+  note: 'compacted' | 'nothing-to-compact' | 'handoffs-spent' | 'failed' | null
 }>
 
 const BUDGET: Readonly<Record<CompactionEnding, CompactionDisposition>> = {
   adopted: { next: 'prepare-again', note: null },
   'nothing-to-compact': { next: 'end-cannot-fit', note: null },
+  'handoffs-spent': { next: 'end-cannot-fit', note: null },
   failed: { next: 'end-compaction-failed', note: null },
   cancelled: { next: 'as-controlled', note: null },
   unavailable: { next: 'retry', note: null },
@@ -41,11 +43,12 @@ const BUDGET: Readonly<Record<CompactionEnding, CompactionDisposition>> = {
   'handoff-advised': { next: 'end-handed-off', note: null },
 }
 
-// A compaction not called for by the budget never ends the execution: what came to nothing is noted and the request goes on.
+// A compaction not called for by the budget never ends the execution: the request goes on, and a person who asked for it is told what came of it.
 const OTHER: Readonly<Record<CompactionEnding, CompactionDisposition>> = {
   adopted: { next: 'prepare-again', note: null },
   'nothing-to-compact': { next: 'go-on', note: null },
-  failed: { next: 'go-on', note: 'failed' },
+  'handoffs-spent': { next: 'go-on', note: null },
+  failed: { next: 'go-on', note: null },
   cancelled: { next: 'as-controlled', note: null },
   unavailable: { next: 'cancel-then-go-on', note: null },
   unknown: { next: 'recall', note: null },
@@ -57,6 +60,9 @@ const REQUESTED: Readonly<Record<CompactionEnding, CompactionDisposition>> = {
   ...OTHER,
   adopted: { next: 'prepare-again', note: 'compacted' },
   'nothing-to-compact': { next: 'go-on', note: 'nothing-to-compact' },
+  'handoffs-spent': { next: 'go-on', note: 'handoffs-spent' },
+  failed: { next: 'go-on', note: 'failed' },
+  'adoption-refused': { next: 'record-refusal-then-go-on', note: 'failed' },
 }
 
 /** The disposition of an ending, by the source the compaction was called for. */

@@ -62,6 +62,7 @@ export type BroughtDefinition = Readonly<{
     item: Readonly<Pick<HeldItem, 'asset' | 'version'>>;
     body: JsonValue;
     files?: PackageReader;
+    directory?: string;
 }>;
 export declare class AssetCategoriesService extends Service {
     static readonly provide = "assetCategories";
@@ -77,6 +78,7 @@ export declare class AssetCategoriesService extends Service {
         item: HeldItem;
         body: JsonValue;
         files?: PackageReader;
+        directory?: string;
     }>>;
     constructor(ctx: Context);
     contribute(category: Omit<CategoryContribution, 'point'>, point: HeldPoint): void;

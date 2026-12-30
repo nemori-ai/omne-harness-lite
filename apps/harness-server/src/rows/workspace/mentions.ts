@@ -14,38 +14,26 @@ import {
 } from '@omne-harness/workspace-local'
 import type { Attachable, MentionPorts } from '@omne-harness/workspace-mention-source'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
+import { runTimeOf } from '../../entry/time.ts'
 import { sessionFileReadingKey, type ReadingNow } from '../authorization/file-reading.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { nameOfDirectory } from '../session-access/workspace-targets.ts'
+import { heldInstances } from './held-instances.ts'
 import { settingReader } from './setting-reader.ts'
-
-const DESCRIBED_AT_ONCE = 8
 
 async function attachable(
   ctx: Context,
   access: Access<unknown>,
   signal: AbortSignal,
 ): Promise<readonly Attachable[] | null> {
-  const catalog = ctx.get(workspaceCatalogKey, false)
-  const listed = await catalog?.list(access)
-  if (catalog === undefined || listed?.kind !== 'read') return null
-  const found: (readonly Attachable[])[] = listed.value.map(() => [])
-  const left = listed.value.entries()
-  const work = async (): Promise<void> => {
-    for (const [at, { workspace }] of left) {
-      if (signal.aborted) return
-      const text = workspaceCodec.encode(workspace)
-      const view = await catalog.describe(access, workspace)
-      if (!text.ok || view.kind !== 'read') continue
-      found[at] = view.value.instances.flatMap(({ instance, availability }) => {
-        if (availability.kind !== 'available') return []
-        const { directory } = availability
-        return [{ workspace: text.value, instance, name: nameOfDirectory(directory), directory }]
-      })
-    }
-  }
-  await Promise.all(Array.from({ length: DESCRIBED_AT_ONCE }, work))
-  return signal.aborted ? null : found.flat()
+  const held = await heldInstances(ctx.get(workspaceCatalogKey, false), access, signal)
+  if (held === null) return null
+  return held.found.flatMap(({ workspace, instance, availability }) => {
+    const text = workspaceCodec.encode(workspace)
+    if (!text.ok || availability.kind !== 'available') return []
+    const { directory } = availability
+    return [{ workspace: text.value, instance, name: nameOfDirectory(directory), directory }]
+  })
 }
 
 async function canAttach(
@@ -82,6 +70,7 @@ async function mayRead(ctx: Context, { principal, tenant }: Access<unknown>): Pr
 
 export function mentionPorts(ctx: Context): MentionPorts<unknown> {
   const contents = () => ctx.get(workspaceContentsKey, false)
+  const time = runTimeOf(ctx)
   const withinMs = settingReader(
     () => ctx.get(tenantIndependentSettingsKey, false),
     workspaceMentionSearchSettings,
@@ -97,6 +86,7 @@ export function mentionPorts(ctx: Context): MentionPorts<unknown> {
     canAttach: (access, one) => canAttach(ctx, access, one),
     addressOf: (access, root) => addressOf(ctx, access, root),
     mayRead: access => mayRead(ctx, access),
+    now: () => time.now(),
     withinMs: ({ tenant }) => withinMs(tenant),
   }
 }

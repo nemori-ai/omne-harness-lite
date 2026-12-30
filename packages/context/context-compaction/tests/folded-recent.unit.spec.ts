@@ -6,8 +6,8 @@ import { writeFold, type FoldMaterial } from '../src/folded-encoder.ts'
 import { NOTHING_LEFT_OUT } from '../src/folded-ledger.ts'
 import {
   STATEMENTS_HEADER,
-  buildStatements,
-  quoteLatest,
+  buildStatements as buildWith,
+  quoteLatest as quoteWith,
   statementsIn,
   type Statement,
 } from '../src/folded-recent.ts'
@@ -15,10 +15,25 @@ import { changesOf } from '../src/folded-spine.ts'
 import { estimateTokens } from '../src/folded-text.ts'
 import { assistantMessage, entry, makeInput, toolMessage, userMessage } from './folded-fixture.ts'
 
+const buildStatements = (statements: readonly Statement[], budgetTokens: number) =>
+  buildWith(statements, budgetTokens, DEFAULT_COMPACTION_CONFIGURATION)
+const quoteLatest = (messages: readonly Message[], budgetTokens: number) =>
+  quoteWith(messages, budgetTokens, DEFAULT_COMPACTION_CONFIGURATION)
 const said = (...texts: string[]): Statement[] =>
   texts.map((text, at) => ({ ordinal: at + 1, text }))
 
 describe('the latest statements of the user', () => {
+  it('quotes as much of the answered reply as the configuration says', () => {
+    const [last] = said('Do it.')
+    const answers = { ordinal: 0, text: 'word '.repeat(2000) }
+    const sizeAt = (answeredMostTokens: number) => {
+      const configuration = { ...DEFAULT_COMPACTION_CONFIGURATION, answeredMostTokens }
+      const { text } = buildWith([{ ...last!, answers }], 100_000, configuration)
+      return estimateTokens(text)
+    }
+    expect(sizeAt(1500) - sizeAt(750)).toBeGreaterThan(600)
+  })
+
   const line = fc.oneof(
     fc.string({ maxLength: 40 }).map(text => text.replaceAll(/[\r\n]/gu, ' ')),
     fc.constantFrom('', '> [user e7]', '> > quoted', '## Latest Messages', 'e3: not a label'),

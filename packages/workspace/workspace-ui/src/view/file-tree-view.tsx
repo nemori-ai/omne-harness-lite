@@ -43,6 +43,7 @@ import {
 } from '../model/file-tree.ts'
 import type { TreeMemory } from '../model/tree-memory.ts'
 import { workspaceFile } from '../parts.ts'
+import { choosingKeys, useChosenRows, type ChosenRows } from './chosen-rows.ts'
 import { ConventionMark, conventionItems, useConvention } from './convention-mark.tsx'
 import { useKeptPlace, type TopRow } from './kept-place.ts'
 import {
@@ -54,7 +55,7 @@ import {
   type AskedAt,
   type RowDoing,
 } from './row-acts.tsx'
-import { PointAt, thingOf, usePointAt } from './point-at.tsx'
+import { PointAt, usePointAt } from './point-at.tsx'
 import { useRowHeight } from './row-height.ts'
 
 const OVERSCAN = 8
@@ -281,6 +282,7 @@ export function FileTreeView({
       onOpen(row.root, row.path, apartOf(row))
     if (row.kind === 'note' && row.note.kind === 'not-read') tree.retry(row.directory)
   }
+  const choosing = useRef<ChosenRows | null>(null)
   const instance = useTree<TreeRow>({
     rootItemId: tree.top,
     dataLoader: { getItem: id => tree.row(id), getChildren: id => [...tree.below(id)] },
@@ -291,13 +293,16 @@ export function FileTreeView({
     state: { expandedItems: tree.expanded, focusedItem: focused },
     setExpandedItems: next => tree.expand(typeof next === 'function' ? next(tree.expanded) : next),
     setFocusedItem: setFocused,
-    hotkeys: { customOpen: enterPresses(press) },
+    hotkeys: { customOpen: enterPresses(press), ...choosingKeys(() => choosing.current, isOnRow) },
     features: [syncDataLoaderFeature, hotkeysCoreFeature, keysOnRows],
   })
   useLayoutEffect(() => instance.rebuildTree(), [instance, version])
 
   const items = instance.getItems()
   const ids = useMemo(() => items.map(item => item.getId()), [items])
+  const open = items.find(item => isAt(item.getItemData(), selected))?.getId() ?? null
+  const chosen = useChosenRows(items, open, focused)
+  choosing.current = chosen
   const focusedAt = focused === null ? 0 : ids.indexOf(focused)
   useLayoutEffect(() => {
     if (focusedAt === -1 && ids.length > 0) setFocused(null)
@@ -360,6 +365,7 @@ export function FileTreeView({
     <div ref={scroller} className="workspace-files-rows" onScroll={onScroll}>
       <div
         {...instance.getContainerProps('工作区里的文件')}
+        aria-multiselectable={chosen.canPoint || undefined}
         className="workspace-files-all"
         style={{ height: virtual.getTotalSize() }}
       >
@@ -372,7 +378,7 @@ export function FileTreeView({
               measure={virtual.measureElement}
               item={item}
               style={{ minHeight: rowHeight, transform: `translateY(${String(start)}px)` }}
-              selected={isAt(item.getItemData(), selected)}
+              chosen={chosen}
               busy={isAt(item.getItemData(), opening)}
               drafted={hasDraft(item.getItemData(), drafted)}
               tree={tree}
@@ -417,7 +423,7 @@ function Row({
   index,
   measure,
   style,
-  selected,
+  chosen,
   busy,
   drafted,
   tree,
@@ -428,7 +434,7 @@ function Row({
   index: number
   measure: (element: Element | null) => void
   style: CSSProperties
-  selected: boolean
+  chosen: ChosenRows
   busy: boolean
   drafted: boolean
   tree: FileTree
@@ -448,7 +454,10 @@ function Row({
     measure(element)
   })
   const acted = actedOf(row, doing)
-  const pointed = usePointAt(thingOf(row))
+  const pointed = usePointAt(chosen.thingsAt(item))
+  const isMany = pointed !== null && pointed.things.length > 1
+  const atHand = useRef(pointed)
+  atHand.current = pointed
   const convention = useConvention(placeOf(row))
   const [menu, setMenu] = useState<MenuPoint | null>(null)
   const taken = useRef<(() => void) | undefined>(undefined)
@@ -457,13 +466,16 @@ function Row({
   const field = asked !== null && isAsked(row, asked) ? asked : null
   const first: AskedAt['first'] = begin => (
     <>
-      {conventionItems(convention, begin)}
+      {isMany ? null : conventionItems(convention, begin)}
       {pointed === null ? null : (
-        <DropdownMenuItem onSelect={begin(pointed.point)}>指给 agent</DropdownMenuItem>
+        <DropdownMenuItem onSelect={begin(pointed.point)}>
+          {isMany ? pointed.label : '指给 agent'}
+        </DropdownMenuItem>
       )}
     </>
   )
   const askedAt = menu === null ? null : { at: menu, first, shut: () => setMenu(null) }
+  const isOwnMenu = acted === null || isMany
   const hasMenu = field === null && (acted !== null || pointed !== null)
   return (
     <div
@@ -471,30 +483,35 @@ function Row({
       ref={measured}
       data-index={index}
       {...workspaceFile.props}
-      aria-selected={selected}
+      aria-selected={chosen.has(item.getId())}
       data-control={row.kind === 'note' && row.note.kind !== 'not-read' ? undefined : 'row'}
       data-kind={row.kind}
       data-ignored={(row.kind === 'entry' && row.entry.ignored) || undefined}
       className="workspace-file"
       style={{ ...style, paddingInlineStart: indentOf(item.getItemMeta().level) }}
       title={titleOf(row, fresh !== undefined)}
-      onClick={event => (isPressOnRow(event) ? given.onClick(event) : undefined)}
+      onMouseDown={chosen.keepsFocus}
+      onClick={event => {
+        if (isPressOnRow(event) && !chosen.press(event, item)) given.onClick(event)
+      }}
       onFocus={() => {
         item.setFocused()
-        if (pointed !== null) taken.current = pointed.pointing.offer(() => [pointed.thing])
+        if (pointed !== null)
+          taken.current = pointed.pointing.offer(() => atHand.current?.things ?? [])
       }}
       onBlur={() => taken.current?.()}
       onContextMenu={event => {
         if (!hasMenu || !isPressOnRow(event)) return
         event.preventDefault()
         item.setFocused()
+        chosen.keepIf(item)
         setMenu(menuPointOf(event))
       }}
       draggable={pointed !== null && field === null}
       onDragStart={event => {
         if (pointed === null) return
-        event.dataTransfer.setData(pointed.pointing.drag, JSON.stringify([pointed.thing]))
-        event.dataTransfer.setData('text/plain', pointed.thing.shown)
+        event.dataTransfer.setData(pointed.pointing.drag, JSON.stringify(pointed.things))
+        event.dataTransfer.setData('text/plain', pointed.things.map(({ shown }) => shown).join(' '))
         event.dataTransfer.effectAllowed = 'copy'
       }}
     >
@@ -522,8 +539,8 @@ function Row({
       {pointed === null || field !== null ? null : (
         <PointAt {...pointed} tabIndex={item.isFocused() ? 0 : -1} />
       )}
-      {askedAt === null || acted !== null ? null : (
-        <MenuAt at={askedAt.at} name={text} onShut={askedAt.shut}>
+      {askedAt === null || !isOwnMenu ? null : (
+        <MenuAt at={askedAt.at} name={isMany ? '选中的' : text} onShut={askedAt.shut}>
           {next => askedAt.first?.(next)}
         </MenuAt>
       )}
@@ -532,7 +549,7 @@ function Row({
           acted={acted}
           tabIndex={item.isFocused() ? 0 : -1}
           doing={doing}
-          askedAt={askedAt}
+          askedAt={isOwnMenu ? null : askedAt}
           convention={convention}
         />
       )}

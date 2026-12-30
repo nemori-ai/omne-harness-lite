@@ -77,7 +77,7 @@ export const skillsRow = defineRow({
     ctx.plugin(skillCategory(skillPortraitOf(ctx, () => late)))
     ctx.plugin(skillEntrySourcesPlugin)
     await bringOfficialSkills(ctx, 'skills-official', SKILL_SKILLS)
-    const official = officialSkillPorts([], () => ctx.tenantAssets.official())
+    const official = officialSkillPorts(() => ctx.tenantAssets.official())
     const workspace = {
       sources: () => ctx.get(workspaceSourcesKey),
       contractOf: (category: string, asker: CategoryAsker) =>

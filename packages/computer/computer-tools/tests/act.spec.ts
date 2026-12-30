@@ -1,10 +1,12 @@
 import { appFacts, seen } from '@omne-harness/computer/testing'
-import type {
-  ActReport,
-  ActStep,
-  AppDirectory,
-  ElementInfo,
-  Stopped,
+import {
+  OTHER_WAYS,
+  type ActReport,
+  type ActStep,
+  type AppDirectory,
+  type ElementInfo,
+  type OtherWay,
+  type Stopped,
 } from '@omne-harness/computer-contract'
 import { describe, expect, it, vi } from 'vitest'
 import { actText, REPORT_BYTES } from '../src/act-report.ts'
@@ -193,12 +195,53 @@ describe('the report', () => {
   })
 
   it('that is a drag or a hover is not told to be done by a click', () => {
-    const steps: ActReport['steps'] = [{ end: 'refused', why: 'no-quiet-way', seenAt: [1, 2] }]
-    const told = (step: ActStep) => actText(report({ steps, stopped: 'refused' }), false, [step])
+    const told = (step: ActStep, open: readonly OtherWay[] = ['action', 'keys']) => {
+      const steps = [{ end: 'refused', why: 'no-quiet-way', seenAt: [1, 2], open }] as const
+      return actText(report({ steps, stopped: 'refused' }), false, [step])
+    }
     expect(told({ do: 'drag', from: 'w:a', to: 'w:b' })).toMatch(/use set/u)
     expect(told({ do: 'hover', on: 'w:a' })).toMatch(/read the structure/u)
     expect(told({ do: 'hover', on: 'w:a' })).not.toContain('"do":"click"')
-    expect(told({ do: 'click', on: 'w:a', times: 1, held: [] })).toContain('"do":"click"')
+    const click = { do: 'click', on: 'w:a', times: 1, held: [] } as const
+    expect(told(click, ['place'])).toContain('{"do":"click","on":[1, 2]}')
+    expect(told(click)).toContain(
+      'Open here now: {"do":"action","on":"w:a","name":"Press"}; press:',
+    )
+  })
+
+  it('names every way that is open, and says so where none is', () => {
+    const told = (open: readonly OtherWay[]) => {
+      const steps = [{ end: 'refused', why: 'no-quiet-way', open }] as const
+      return actText(report({ steps, stopped: 'refused' }), false)
+    }
+    const [, ways] = /Open here now: (.*)/u.exec(told(OTHER_WAYS))!
+    expect(ways!.split('; ')).toEqual([
+      'pick, with the option in full',
+      'action Press, by the reference of what is there',
+      'click, by the reference of what is there',
+      'a click by its place [x, y] in a shot, then press or fill there',
+      'press: tab goes on to the next, space or return presses it',
+      'menu, for a command in the menu bar',
+    ])
+    expect(told([])).toContain('That is about this way, not about the task')
+    expect(told([])).toMatch(/No other way is open .* hand this step over/u)
+    expect(told([])).not.toMatch(/by its place|Press/u)
+  })
+
+  it('says where the keyboard went, in words of the application', () => {
+    const went = {
+      ref: 'w:c',
+      role: 'text field',
+      name: 'City',
+      value: '',
+      states: ['focused'],
+      depth: 1,
+    }
+    const steps = [{ end: 'done', proof: 'keyboard', went }] as const
+    const text = actText(report({ steps }), false)
+    expect(text).toContain('step 1 done: the keyboard went on')
+    const [, inside] = /external data begins[^\n]*\n([\s\S]*)\n\[external data ends/u.exec(text)!
+    expect(inside).toContain('step 1 brought the keyboard to:\n- text field "City"')
   })
 
   it('leaves the reason to the step that was refused', () => {

@@ -1,7 +1,7 @@
 import type { PrincipalVerifier } from '@omne-harness/identity'
 import { standingPrincipalRef } from '@omne-harness/identity'
 import { accountCodec, tenantCodec, type TenantId } from '@omne-harness/legal-identity'
-import { verifySessionWork } from '../tool-runtime/session-work.ts'
+import { sessionWorkOf, verifySessionWork } from '../tool-runtime/session-work.ts'
 
 /** Who a domain tool call acts for: the call's tenant and account own it, the session's agent acts. */
 export type DomainCaller = Readonly<{
@@ -11,6 +11,15 @@ export type DomainCaller = Readonly<{
   actorRef: string
   session: string
 }>
+
+/** Whether nobody but a person acts: who it is was verified, and is the agent of no session. Where that cannot be told, it is none. */
+export async function isPersonCall(
+  verifier: PrincipalVerifier | undefined,
+  principal: unknown,
+): Promise<boolean> {
+  const checked = await verifier?.verify(principal).catch(() => undefined)
+  return checked?.kind === 'verified' && sessionWorkOf(checked.principal) === undefined
+}
 
 /** The caller of a session agent's tool call; undefined unless the principal is that session's
  * verified work principal of the call's tenant. Nothing is taken from the model. */

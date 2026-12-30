@@ -21,7 +21,7 @@ import { SILENT, answered, completedText, reachFrom } from './results.ts'
 
 /** What the call ends with when its wait is closed before the person answered. */
 export const PROPOSE_CLOSED_RESULT =
-  'The card is still open and nothing was set: this call stopped waiting for the answer. Propose again when the person is there to answer.'
+  'The card was closed before the person answered it, and this call set nothing. Read what stands with show; propose again if it is still to change.'
 const CARD_ID = 'goal'
 const STATE_MAX_BYTES = 262_144
 const stateAdoption = describedAdoption({
@@ -153,9 +153,11 @@ export const proposeExecutor: CheckpointedToolExecutor<ArgumentsOf<'propose'>, s
     const ready = await reachFrom(goalOf(context))
     if (!('reached' in ready)) return ready
     const { goals, caller, session } = ready.reached
+    const { call: card, reference } = ready.bound
     const proposal = proposalOf(args)
+    const asks = reference === undefined ? {} : { asks: { card, reference } }
     const asked = await goals
-      .propose(caller, { session, proposal })
+      .propose(caller, { session, proposal, ...asks })
       .catch(() => ({ kind: 'basis-unavailable' }) as const)
     if (asked.kind === 'refused' && nobodyAttends(asked.reason))
       return setOnItsOwn(ready, proposal, asked.reason)

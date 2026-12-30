@@ -460,11 +460,11 @@ export function oauthClientItems(n: number): Readonly<{ id: string; secret: stri
   return { id: `oauth-${String(n)}-client-id`, secret: `oauth-${String(n)}-client-secret` }
 }
 
-export function placesServerMember(body: unknown, point: string, key: string): boolean {
+export function placesServerMember(body: unknown, point: string, key?: string): boolean {
   const manifest = manifestOf(body)
   if (typeof manifest === 'string') return false
   return (manifest.server?.members ?? []).some(
-    member => member.point === point && member.key === key,
+    member => member.point === point && (key === undefined || member.key === key),
   )
 }
 
@@ -607,6 +607,15 @@ export function placedData(
   const manifest = manifestOf(body)
   if (typeof manifest === 'string') return undefined
   return { name: manifest.name, items: placedAt(manifest.server?.members ?? [], point) }
+}
+
+export function serverAsks(
+  body: unknown,
+): Readonly<{ needs: readonly string[]; reachesOut: boolean }> | undefined {
+  const manifest = manifestOf(body)
+  if (typeof manifest === 'string') return undefined
+  const { needs = [], outbound } = manifest.server ?? {}
+  return { needs, reachesOut: outbound !== undefined }
 }
 
 function officialOptionalFault(

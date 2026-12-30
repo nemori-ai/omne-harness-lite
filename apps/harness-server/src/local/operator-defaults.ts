@@ -87,8 +87,15 @@ export const LOCAL_CLIENT_HISTORY_KINDS = [
   'run.call-recorded',
   'intake.routed',
   'session.workspace-changed',
+  'session.compaction-ended',
   'message.compaction',
 ] as const
+
+const SESSION_CONTEXT = {
+  scopeIndexEntries: 4096,
+  pageBytes: 65_536,
+  thread: { recentSessions: 8, backgroundCalls: 10, charactersOfEach: 80 },
+} as const
 
 export const LOCAL_HISTORY_SEARCH = {
   policy: {
@@ -100,6 +107,13 @@ export const LOCAL_HISTORY_SEARCH = {
       maxPatternLength: 512,
       maxProgramSize: 8192,
       maxScopeSessions: 64,
+      closest: {
+        ranking: { ...SEARCH_RANKING, usualLength: 1500 },
+        judged: 100,
+        rowsOfTheRarest: 60_000,
+        measuredRows: 4000,
+        longTextBytes: 10_000,
+      },
     },
     search: {
       candidateBatch: 256,
@@ -120,7 +134,7 @@ export const LOCAL_HISTORY_SEARCH = {
     compactPages: 16,
     restRatio: 1,
   },
-} as const
+}
 
 export const LOCAL_DIAGNOSTICS_KINDS = [
   'run.started',
@@ -728,6 +742,7 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   Models: { resultMaxBytes: 131_072 },
   Usage: { resultMaxBytes: 131_072 },
   SwitchWorkspace: { resultMaxBytes: 65_536 },
+  Workspace: { resultMaxBytes: 65_536 },
   IsolatedCopies: { resultMaxBytes: 65_536 },
   Loops: { resultMaxBytes: 65_536 },
   OmneExtensions: { resultMaxBytes: 131_072 },
@@ -749,6 +764,8 @@ const WEB_ELSEWHERE = {
 
 const LOCAL_SENT_PARTS = { heldBytes: 64 * 1024 * 1024, keepMs: 10 * 60 * 1000 }
 
+const LOCAL_PLUGIN_READS = { maxConcurrent: 32, perTenant: 16, perCall: 8, waitMs: 15_000 }
+
 const LOCAL_OVERWRITTEN = { retainedBytes: 256 * 1024 * 1024, keepMs: 14 * 24 * 60 * 60 * 1000 }
 
 const workspaceRow = (
@@ -760,6 +777,7 @@ const workspaceRow = (
   checkpointsDirectory: path.join(storageRoot, 'workspace-checkpoints'),
   copiesDirectory: path.join(storageRoot, 'workspace-copies'),
   sentParts: LOCAL_SENT_PARTS,
+  pluginReads: LOCAL_PLUGIN_READS,
 })
 
 const executionHost = (
@@ -940,10 +958,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ['agent-context', {}],
     ['context-compaction', { handoff: HANDOFF }],
     ['agent-host', AGENT_HOST],
-    [
-      'session-ad03',
-      { scopeIndexEntries: 4096, pageBytes: 65_536, defaultDirectory: settings.workspace },
-    ],
+    ['session-ad03', { ...SESSION_CONTEXT, defaultDirectory: settings.workspace }],
     ['session-ad04', { scopeIndexEntries: 4096, pageBytes: 65_536 }],
     [
       'session-access',

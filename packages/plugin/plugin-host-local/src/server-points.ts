@@ -1,12 +1,18 @@
 import type { Contract } from '@omne-harness/dynamis'
 import type { Shape } from '@omne-harness/shape'
 import type { PortFactory } from '@omne-harness/plugin-protocol'
-import type { GuestForm } from './server-install.ts'
+import type { AskedCall, GuestForm } from './server-install.ts'
 
 export const PORTS_POINT = 'plugin.ports'
 
-/** Whom a port acts for in one call: the caller's principal, the tenant that holds the plugin, and that plugin's name (the loader's, not the code's). */
-export type PortCaller = Readonly<{ principal: unknown; tenant: string; plugin: string }>
+/** Whom a port acts for in one call: the caller's principal, the tenant that holds the plugin, that plugin's name (the loader's, not the code's), and the tool call it is made in, when it is one: `asked` is that call as the host took it. */
+export type PortCaller = Readonly<{
+  principal: unknown
+  tenant: string
+  plugin: string
+  call?: string
+  asked?: AskedCall
+}>
 
 /** What one method of a port takes and answers, in a sentence each: data an agent reads before it writes a call. */
 export type PortMethod = Readonly<{
@@ -15,11 +21,13 @@ export type PortMethod = Readonly<{
   says?: string
   carriesCredential?: true
 }>
+export type PortEffect = 'read' | 'other'
 export type PortConsent = Readonly<{ id: string; title: string; description: string }>
 /** An item of `plugin.ports`. */
 export type PortItem = Readonly<{
   make: PortFactory<PortCaller>
   methods: Readonly<Record<string, PortMethod>>
+  effect?: PortEffect
   example: string
   consent?: PortConsent
 }>
@@ -132,6 +140,11 @@ export const portsContract: Contract = point(
             }),
           }),
           says: 'each method by name: what it takes and what its answers mean',
+        }),
+        effect: Object.freeze({
+          shape: Object.freeze({ kind: 'literal', values: ['read', 'other'] }),
+          optional: true,
+          says: 'read when nothing can be changed through it and nothing sent out; the tools of a plugin that needs only such ports, and reaches no host, do not ask by default',
         }),
         example: Object.freeze({
           shape: Object.freeze({ kind: 'text' }),

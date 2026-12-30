@@ -113,7 +113,6 @@
 - `FreezeVerdict` · `values.d.ts`
 - `GoingOn` · `segment.d.ts`
 - `GuardCommand` · `ports.d.ts`
-- `HANDOFF_LIMIT` · `handoff-count.d.ts`
 - `HandoffBaton` · `values.d.ts`
 - `HeardChange` · `others-changes.d.ts`
 - `HeardFile` · `others-changes.d.ts`
@@ -189,6 +188,7 @@
 - `MentionSpan` · `mentions.d.ts`
 - `MentionText` · `mentions.d.ts`
 - `MentionThing` · `mention-search.d.ts`
+- `MentionedFile` · `mentions.d.ts`
 - `MentionsAsked` · `mention-search.d.ts`
 - `ModelViewBasis` · `faces.d.ts`
 - `ModelViewRead` · `faces.d.ts`
@@ -465,6 +465,7 @@
 - `compactionAfterTerminal` · `compaction-request.d.ts`
 - `compactionCallChangeOf` · `work-entry-state.d.ts`
 - `compactionContextForView` · `model-view.d.ts`
+- `compactionInputId` · `compaction-input.d.ts`
 - `consumptionIdOf` · `decide-results.d.ts`
 - `contextScopeOf` · `context-scopes.d.ts`
 - `contextScopesOf` · `context-scopes.d.ts`
@@ -501,6 +502,7 @@
 - `handsOff` · `segment.d.ts`
 - `heardPlaceOf` · `others-changes.d.ts`
 - `heldBack` · `intake.d.ts`
+- `holdsTheRequest` · `compaction-input.d.ts`
 - `inBackground` · `call-settlement.d.ts`
 - `inSegment` · `segment.d.ts`
 - `incompleteAuthorization` · `authorizations.d.ts`
@@ -1364,12 +1366,15 @@ export declare function projectCompactionCommit(state: CompactionCommitState, ex
 
 ```ts
 import type { InputId, SessionId, SessionOperationId } from './identity.ts';
+import type { WorkSnapshot } from './values.ts';
 export declare const compactionRequestOf: (session: SessionId, request: SessionOperationId) => {
     kind: string;
     session: SessionId;
     request: SessionOperationId;
 };
 export declare const compactionInputId: (session: SessionId, request: SessionOperationId) => InputId;
+export declare const holdsTheRequest: (snapshot: Pick<WorkSnapshot, 'session' | 'compactionRequest' | 'pending' | 'taken'>) => boolean;
+export declare const endsWithTheRequestHeld: (snapshot: Pick<WorkSnapshot, 'run' | 'session' | 'compactionRequest' | 'handed'>) => boolean;
 ```
 
 ## 声明文件 `compaction-request.d.ts`
@@ -1407,7 +1412,9 @@ export declare function compactionAfterTerminal(held: Readonly<{
 export declare function decideCompactionEnd(snapshot: WorkSnapshot, command: Extract<SessionCommand, {
     kind: 'endCompaction';
 }>): Decision;
-export declare const mayHandOff: (snapshot: Pick<WorkSnapshot, 'relation' | 'handedOff' | 'creation' | 'lifecycle' | 'frozen' | 'run' | 'session' | 'compactionRequest'>) => boolean;
+type Work = Pick<WorkSnapshot, 'relation' | 'handedOff' | 'creation' | 'lifecycle' | 'frozen'>;
+export declare const goesOnInTheNext: (snapshot: Work) => boolean;
+export declare const mayHandOff: (snapshot: Work & Pick<WorkSnapshot, 'run' | 'session' | 'compactionRequest'>) => boolean;
 type Ordinary = Extract<RoutedInput, {
     kind: 'ordinary';
 }>;
@@ -2613,7 +2620,9 @@ export interface SessionWork<P> {
         ended: CompactionEnded;
         completion: DurableEvidence;
     }>): Reply<CommitReceipt>;
-    noteHandoffLimit(input: Mutation<P>): Reply<CommitReceipt>;
+    noteHandoffLimit(input: Mutation<P> & Readonly<{
+        limit: number;
+    }>): Reply<CommitReceipt>;
     completeExternalConsumption(input: Mutation<P> & Readonly<{
         expected: SessionRevision;
         qualification: DurableEvidence;
@@ -3095,21 +3104,20 @@ export declare function validateReplayHistory(snapshot: WorkSnapshot, entries: r
 
 ```ts
 import type { WorkSnapshot } from './values.ts';
-export declare const HANDOFF_LIMIT = 5;
 type Counted = Pick<WorkSnapshot, 'segment'>;
 export declare const handoffsSoFar: (snapshot: Counted) => number;
-export declare const handedOffEnough: (snapshot: Counted) => boolean;
+export declare const handedOffEnough: (snapshot: Counted, limit: number) => boolean;
 export {};
 ```
 
 ## 声明文件 `handoff-limit.d.ts`
 
 ```ts
-import { mayHandOff } from './compaction-request.ts';
+import { goesOnInTheNext } from './compaction-request.ts';
 import type { Decision } from './judgments.ts';
 import type { SessionCommand } from './ports.ts';
 import type { WorkSnapshot } from './values.ts';
-export declare const atHandoffLimit: (snapshot: Parameters<typeof mayHandOff>[0] & Pick<WorkSnapshot, 'segment'>) => boolean;
+export declare const atHandoffLimit: (snapshot: Parameters<typeof goesOnInTheNext>[0] & Pick<WorkSnapshot, 'segment'>, limit: number) => boolean;
 export declare function decideHandoffLimit(snapshot: WorkSnapshot, { input }: Extract<SessionCommand, {
     kind: 'noteHandoffLimit';
 }>): Decision;
@@ -3324,6 +3332,7 @@ export { requiredWorkEntries, compactionCallChangeOf } from './work-entry-state.
 export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, HandoffBaton, CompactionEnded, CarriedPermission, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, AttachedWorkspace, SelectedDrb, FreedMark, WorkspaceChanger, WorkspaceAttachment, } from './values.ts';
 export type { AdmittedMessage, DeliveredInputs, CommitReceipt, InputWithdrawal, CompactionContextRead, Completion, EntryClass, ExternalCompletion, HistoryEntry, HistoryPage, ModelViewBasis, ForkPointRead, ModelViewRead, ModelViewRow, OperationResolution, PendingReason, ProducerFact, ReleasedScope, Reply, ResidentReference, SessionDirectory, SessionFaces, SessionFailure, SessionHistory, ArchivedBy, SessionListFilter, SessionListItem, SessionListPage, SessionListRelation, UnarchivedLifecycle, SessionManagement, SessionReconciliation, SessionWork, StartAdoption, NotedStart, ReloadOutcome, PausedRunOutcome, CompactionRequestOutcome, StartedRun, } from './faces.ts';
 export { compactionAfterTerminal, judgeCompactionRequest, type CompactionRequestAnswer, type CompactionRequestQuestion, mayHandOff, } from './compaction-request.ts';
+export { compactionInputId, holdsTheRequest } from './compaction-input.ts';
 export { INGRESS_FAMILIES, deriveDriveOperation, deriveIngressOperation, deriveSessionOperation, commandControlOf, ingressOperations, withdrawalOf, type DriveOperationElements, type IngressFamily, type IngressOperations, type SessionOperationElements, } from './operations.ts';
 export type { ControlOperationResolution, SavedModelSelection, SessionCallLookup, SessionCallTerminal, SessionControlAnswer, SessionControlReceipt, SessionModelSelection, SessionRunLookup, } from './control-values.ts';
 export type { SessionEntriesBoundary, SessionEntriesChannel, SessionEntriesInterpretation, SessionEntriesItem, SessionEntriesObservation, SessionEntriesProgress, SessionEntriesReceipt, SessionEntriesStart, SessionLogCommitObservation, SessionLogReceipt, } from './interpretation-values.ts';
@@ -3336,7 +3345,7 @@ export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from '
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
 export { settingItem, threadSetting, type SettingName } from './session-settings.ts';
 export { atHandoffLimit } from './handoff-limit.ts';
-export { HANDOFF_LIMIT, handoffsSoFar } from './handoff-count.ts';
+export { handoffsSoFar } from './handoff-count.ts';
 export { segmentOf, inSegment, handsOff, NO_SUCH_SEGMENT, segmentRefusal } from './segment.ts';
 export type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts';
 export { isGoesOnInput } from './changeover.ts';
@@ -3407,7 +3416,7 @@ export { checkedProcessor, createBeforeIntakeRegistry, judgeIntakeBlocks, brings
 export { projectModelMessage } from './model-projection.ts';
 export { DELIVERED_PROVENANCE, wasDelivered, placedProvenance, summarizeModelProvenance, projectModelProvenance, UNKNOWN_MODEL_PROVENANCE, } from './model-provenance.ts';
 export { originalModelRows } from './model-originals.ts';
-export { MENTION_LIMITS, type CheckMention, type HeldMention, type Mention, type MentionCheck, type MentionChecks, mentionProblem, type MentionRefusal, type MentionSpan, type MentionText, quotedName, settleMentions, type SettledMentions, } from './mentions.ts';
+export { MENTION_LIMITS, type CheckMention, type HeldMention, type MentionedFile, type Mention, type MentionCheck, type MentionChecks, mentionProblem, type MentionRefusal, type MentionSpan, type MentionText, quotedName, settleMentions, type SettledMentions, } from './mentions.ts';
 export type { AtHand, MentionName, MentionPlace, MentionsAsked, MentionSearch, MentionThing, SourceAnswer, ThingsFound, UnattachedThing, WorkspaceNamed, } from './mention-search.ts';
 export { checkedResolver, createUtteranceResolverRegistry, type OperationAsked, type OperationRequest, type PointedAt, type Resolution, type SenderView, type Utterance, type UtteranceResolver, type UtteranceResolverRegistry, } from './utterance-resolver.ts';
 export { heardPlaceOf, OTHERS_CHANGED_EVIDENCE_OWNER, type ChangedBy, type HeardChange, type HeardFile, type HeardLanding, type HeardPlace, type OthersChanges, } from './others-changes.ts';
@@ -4385,6 +4394,7 @@ export type MentionSearch<P> = Readonly<{
 ```ts
 import { type Message } from '@omne-harness/message';
 import type { SessionAccess } from './identity.ts';
+import type { InInstance } from './touched-files.ts';
 export declare const MENTION_LIMITS: Readonly<{
     most: 64;
     quoteLines: 200;
@@ -4410,11 +4420,18 @@ export type Mention = Readonly<{
         isDrafted: boolean;
     }>;
 }>;
-export type HeldMention = Omit<Mention, 'quote' | 'isDrafted'>;
+export type HeldMention = Omit<Mention, 'quote' | 'isDrafted'> & Readonly<{
+    shownFile?: MentionedFile;
+}>;
+export type MentionedFile = InInstance & Readonly<{
+    path: string;
+    atMs: number;
+}>;
 export type MentionCheck = Readonly<{
     kind: 'here';
     version: string | null;
     says: string;
+    file?: MentionedFile;
 }> | Readonly<{
     kind: 'gone';
     movedTo?: string;
@@ -5402,8 +5419,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:b37d005c0bb1030284aca097aeaa4a259143e41dc9b02b0686df7ff159c1ae27";
-export declare const SESSION_RELEASE_DIGEST = "sha256:b37d005c0bb1030284aca097aeaa4a259143e41dc9b02b0686df7ff159c1ae27";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:7ddb246a7cfbe18a96915da869c7e2a5b6c952566ffd6450d517a380f01a60d8";
+export declare const SESSION_RELEASE_DIGEST = "sha256:7ddb246a7cfbe18a96915da869c7e2a5b6c952566ffd6450d517a380f01a60d8";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6741,6 +6758,11 @@ export type TouchedFile = InInstance & Readonly<{
 export declare const TOUCHED_FILES = 1000;
 export declare const isDirectoryGone: (file: TouchedFile) => boolean;
 export declare const touchedSince: ({ sinceMs, atMs }: TouchedFile) => number;
+export declare function shownFilesAfter(before: readonly TouchedFile[], shown: readonly (InInstance & Readonly<{
+    path: string;
+    atMs: number;
+    version: string | null;
+}>)[]): readonly TouchedFile[];
 export declare function touchedFilesAfter(before: readonly TouchedFile[], { files, ...place }: SessionFileTouches): readonly TouchedFile[];
 ```
 
@@ -6880,7 +6902,7 @@ export type CompactionEnded = Readonly<{
     calledFor: 'budget' | 'requested' | 'before-rewrite';
     reason: string;
 }> & (Readonly<{
-    ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit';
+    ending: 'nothing-to-compact' | 'handoffs-spent' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit';
 }> | Readonly<{
     ending: 'handoff-advised';
     baton: HandoffBaton;

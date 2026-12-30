@@ -127,6 +127,7 @@ extension Hand {
   }
   /// It, or what is open over it, has the keyboard of its application before a key or a press comes.
   fileprivate func wakes(_ awake: inout CGWindowID?) throws {
+    if window.isMute { return try aim().becomesKey() }
     let family = Set(family().map(\.number) + [window.number])
     let focused = try attribute(app, kAXFocusedWindowAttribute).flatMap { numberOf($0 as! AXUIElement) }
     let hears = focused.map(family.contains) ?? false

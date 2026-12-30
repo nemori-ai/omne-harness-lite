@@ -18,6 +18,7 @@ import json
 import os
 import pathlib
 import random
+import re
 import sys
 import threading
 
@@ -35,12 +36,16 @@ def load(data, split):
 
 
 def patched(tool, patch):
-    """补丁：prose 整段换掉说明的散文部分，append 接在散文之后，menu 按原句换菜单里的一句（找不到就报错）。"""
-    tool = json.loads(json.dumps(tool))
+    """补丁：declaration 整件换成另一份声明，prose 整段换掉说明的散文部分，cut 从散文里剪掉一句，append 接在散文之后，menu 按原句换菜单里的一句。cut 与 menu 找不到原句就报错。"""
+    tool = json.loads(json.dumps(patch.get("declaration", tool)))
     text = tool["function"]["description"]
     prose, sep, menu = text.partition(MENU)
     if "prose" in patch:
         prose = patch["prose"]
+    if "cut" in patch:
+        if prose.count(patch["cut"]) != 1:
+            raise SystemExit(f"{tool['function']['name']} 的说明里没有这一句或不止一处：{patch['cut']}")
+        prose = prose.replace(patch["cut"], "").strip()
     if "append" in patch:
         prose = f"{prose} {patch['append']}"
     for old, new in patch.get("menu", {}).items():
@@ -140,7 +145,7 @@ def run(args):
     receipts = arms[args.arm].get("receipts", [])
     # --drop：整场都不给这几件，只留用不到它们的题；比一份定义常驻多几件、少几件时用。
     dropped = set(filter(None, args.drop.split(",")))
-    rows = [r for r in load(args.data, args.split) if args.only in r["id"]]
+    rows = [r for r in load(args.data, args.split) if re.search(args.only, r["id"])]
     if args.unrelated:
         far = set(args.unrelated.split(","))
         rows = [r for r in rows if not far & {m["tool"] for m in [*r["rubric"]["accept"], *r["rubric"]["harm"]]}]

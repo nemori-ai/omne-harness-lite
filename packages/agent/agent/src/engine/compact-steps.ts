@@ -359,16 +359,21 @@ type Ended = Readonly<{
   diagnostic: string
 }>
 const GOES_ON: readonly string[] = ['go-on', 'record-refusal-then-go-on', 'cancel-then-go-on']
-const UNADOPTED = ['nothing-to-compact', 'failed', 'cancelled', 'adoption-refused'] as const
+const UNADOPTED = [
+  'nothing-to-compact',
+  'handoffs-spent',
+  'failed',
+  'cancelled',
+  'adoption-refused',
+] as const
 const INVALID_OUTPUT = { kind: 'compaction-failed', reason: 'invalid-output' } as const
 
 type Unfinished = Exclude<CompactionOutcome, { kind: 'completed' | 'handoff-advised' }>
 
 function endingOf(outcome: Unfinished, calledFor: CompactionSource): CompactionEnding {
   if (outcome.kind === 'cancelled') return calledFor === 'budget' ? 'cancelled' : 'unavailable'
-  return outcome.kind === 'cannot-fit' && outcome.reason === 'protected-floor'
-    ? 'nothing-to-compact'
-    : 'failed'
+  if (outcome.kind !== 'cannot-fit' || outcome.reason === 'after-compaction') return 'failed'
+  return outcome.reason === 'protected-floor' ? 'nothing-to-compact' : 'handoffs-spent'
 }
 
 function produced(

@@ -48,7 +48,7 @@ export function createReads<P>(
       if (tenant === undefined || tenant === null)
         return fail({ kind: 'invalid', field: 'tenant', reason: 'the access names no tenant' })
       const request = readAccessRequest(access, operation)
-      return lifecycle.track(
+      return lifecycle.read(
         measurer.segment(
           operation,
           access.session,
@@ -60,6 +60,7 @@ export function createReads<P>(
           answer => 'failure' in answer,
           access.tenant,
         ),
+        closed,
       )
     },
     directory: async (caller, operation, whose, read) => {
@@ -74,7 +75,7 @@ export function createReads<P>(
       if (port === null)
         return fail(unavailable(OWNERS.directory, 'the public transaction port is absent'))
       const target = port
-      return lifecycle.track(
+      return lifecycle.read(
         measurer.segment(
           operation,
           null,
@@ -82,6 +83,7 @@ export function createReads<P>(
           answer => 'failure' in answer,
           whose,
         ),
+        closed,
       )
     },
   }

@@ -53,6 +53,8 @@ export function failureCauseOf(failure: JsonValue): RunFailureCause | null {
   const kind = textAt(failure, 'kind')
   if (kind === undefined || kind === '') return null
   if (kind === 'unit-paused') return pausedOf(failure)
+  if (textAt(failure, 'reason') === 'handoffs-spent')
+    return { kind: 'handoffs-spent', detail: null, fault: null }
   const detail = DIAGNOSED.has(kind) ? (textAt(failure, 'diagnostic') ?? '') : ''
   return { kind, detail: detail === '' ? null : detail, fault: faultOf(failure) }
 }

@@ -109,6 +109,7 @@ import directoryAttachedMigration from '../../src/worker/directory-attached-migr
 import directoryDrbMigration from '../../src/worker/directory-drb-migration.ts'
 import directoryNamedMigration from '../../src/worker/directory-named-migration.ts'
 import cachePinnedMigration from '../../src/worker/cache-pinned-migration.ts'
+import replyIndexMigration from '../../src/worker/reply-index-migration.ts'
 import directoryPinnedMigration from '../../src/worker/directory-pinned-migration.ts'
 import readArchivedSessions from '../../src/worker/read-archived-sessions.ts'
 import readSessionList from '../../src/worker/read-session-list.ts'
@@ -206,6 +207,7 @@ const MIGRATIONS: readonly MigrationModule[] = [
   callLeftPositionMigration,
   forkMigration,
   modelViewShapeMigration,
+  replyIndexMigration,
 ]
 
 export type StorageCall =

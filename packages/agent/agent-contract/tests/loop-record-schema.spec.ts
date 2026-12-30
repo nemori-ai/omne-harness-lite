@@ -24,7 +24,7 @@ describe('the schema a loop record is adopted under', () => {
   it('keeps its revision only while the stored shape of a record is the one pinned here', () => {
     expect({ revision: LOOP_RECORD_SCHEMA.revision, shape: shapeDigest() }).toEqual({
       revision: '5',
-      shape: 'sha256:cf9cc94d263d91e8c8a81e999c4a85991b846d7c04c4999027b8b320b01d91c7',
+      shape: 'sha256:7c215decdb4fb1acd858662bb643528f487981a2eb7c72b1437bbf560997568a',
     })
   })
 })
