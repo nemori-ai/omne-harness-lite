@@ -4,6 +4,7 @@ import type { EmbeddingProfile } from './profile.ts'
 import {
   hasOnly,
   isDict,
+  isFile,
   itemProblems,
   readingItemsOf,
   type AskProblem,
@@ -118,14 +119,25 @@ export function embeddingProblems(
   const dimensions = chosenDimensions(profile, ask)
   const form = chosenForm(profile, ask)
   const problems: AskProblem[] = []
-  if (purpose !== undefined && !profile.purposes.includes(purpose))
-    problems.push({ at: 'purpose', given: purpose, takes: listed(profile.purposes) })
+  if (purpose === undefined ? profile.needsPurpose === true : !profile.purposes.includes(purpose))
+    problems.push({ at: 'purpose', given: purpose ?? 'none', takes: listed(profile.purposes) })
   if (!profile.dimensions.includes(dimensions))
     problems.push({ at: 'dimensions', given: dimensions, takes: listed(profile.dimensions) })
   if (!profile.forms.includes(form))
     problems.push({ at: 'form', given: form, takes: listed(profile.forms) })
-  if (documents !== undefined && profile.documents !== true)
-    problems.push({ at: 'documents', given: 'pieces of documents', takes: listed([]) })
+  const ofDocuments = { none: 0, one: 1, several: Infinity }[profile.documents ?? 'none']
+  if (documents !== undefined && documents.length > ofDocuments)
+    problems.push({
+      at: 'documents',
+      given: `pieces of ${documents.length}`,
+      takes: ofDocuments === 0 ? listed([]) : 'it takes pieces of one a call',
+    })
+  if (profile.filesAlone === true && items.length > 1 && items.some(item => item.some(isFile)))
+    problems.push({
+      at: 'items',
+      given: `${items.length} items, one of them a file`,
+      takes: 'it takes a file in a call by itself',
+    })
   const room = Math.floor(resultBytes / (packedBytesOf(dimensions) + 3))
   const most = Math.min(Number(profile.maxItems), form === 'many' ? Infinity : room)
   if (items.length > most)

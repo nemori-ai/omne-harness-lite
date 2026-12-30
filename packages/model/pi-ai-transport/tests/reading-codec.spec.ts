@@ -100,12 +100,9 @@ describe('an embedding request on the wire', () => {
           content: [
             { type: 'text', text: 'a' },
             { type: 'image_url', image_url: { url: `data:image/png;base64,${DATA}` } },
-            { type: 'input_audio', input_audio: { data: DATA, format: 'mp3' } },
-            { type: 'video_url', video_url: { url: `data:video/mp4;base64,${DATA}` } },
-            {
-              type: 'file',
-              file: { filename: 'document', file_data: `data:application/pdf;base64,${DATA}` },
-            },
+            { type: 'input_audio', input_audio: { data: `data:audio/mpeg;base64,${DATA}` } },
+            { type: 'input_video', input_video: { data: `data:video/mp4;base64,${DATA}` } },
+            { type: 'input_file', input_file: { data: `data:application/pdf;base64,${DATA}` } },
           ],
         },
         'b',
@@ -151,6 +148,12 @@ describe('an embedding request on the wire', () => {
         },
         'b',
       ],
+    })
+  })
+
+  it('to Jina a file by itself is the whole input', () => {
+    expect(embedding('embeddings-jina', { items: [[media('application/pdf')]] })).toMatchObject({
+      input: { pdf: `data:application/pdf;base64,${DATA}` },
     })
   })
 

@@ -170,7 +170,13 @@ async function run(
       return { materialized, facts: [], bodies: bodies(), sends: sends() }
     if (!('start' in materialized.ok)) throw new Error('a reading binding is not live')
     const facts = await collect(materialized.ok.start(new AbortController().signal))
-    return { facts, bodies: bodies(), sends: sends(), receipt: materialized.ok.receipt }
+    return {
+      facts,
+      paths: paths(),
+      bodies: bodies(),
+      sends: sends(),
+      receipt: materialized.ok.receipt,
+    }
   } finally {
     await built.close()
     await resources.close()

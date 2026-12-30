@@ -235,6 +235,8 @@ export type EmbeddingProfile = ReadingLimits &
     /** How long a vector may be, the length of its own accord first. */
     dimensions: readonly [string, ...string[]]
     purposes: readonly EmbeddingPurpose[]
+    /** It places nothing before it is told what for. */
+    needsPurpose?: true
     forms: readonly [EmbeddingForm, ...EmbeddingForm[]]
     /** Models whose vectors may be compared name the same space. */
     space: string
@@ -242,8 +244,10 @@ export type EmbeddingProfile = ReadingLimits &
     maxItemTokens: string
     /** Several parts of an item give one vector. */
     fuses?: true
-    /** Items may be pieces of one document, each read with the others in view. */
-    documents?: true
+    /** Items may be pieces of documents, each read with the rest of its own in view: of one a call, or of several. */
+    documents?: 'one' | 'several'
+    /** An item that is a file goes in a call by itself. */
+    filesAlone?: true
   }>
 export type RerankProfile = ReadingLimits &
   Readonly<{

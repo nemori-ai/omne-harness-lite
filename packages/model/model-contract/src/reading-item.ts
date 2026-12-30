@@ -72,6 +72,10 @@ function kindOf(part: ReadingPart): Readonly<{ modality: Modality | null; mediaT
   return 'ok' in judged ? judged.ok : { modality: null, mediaType: part.ref.mediaType }
 }
 
+/** A medium of no modality, as a PDF is. */
+export const isFile = (part: ReadingPart): boolean =>
+  part.kind === 'media' && kindOf(part).modality === null
+
 export type ReadingTaken = Readonly<{
   input: readonly Modality[]
   fileTypes?: readonly string[]

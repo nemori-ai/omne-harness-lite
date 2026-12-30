@@ -1,14 +1,15 @@
 import type { JsonLimits, JsonValue } from '@omne-harness/json-text'
 import {
   embeddingsBlock,
+  isFile,
   rankingBlock,
   type EmbeddingAsk,
+  type ModelBlock,
   type ModelFault,
   type RerankAsk,
   type TransportFailure,
 } from '@omne-harness/model-contract'
 import type { CallAccountReport, TransportFact } from '@omne-harness/model-contract/provider'
-import type { ModelBlock } from '@omne-harness/model-contract'
 import { plainDecimal } from '../chat-completions/decimal.ts'
 import { bool, finite, list, object, text } from '../chat-completions/json.ts'
 import type { FrameLimits, RouteAccounting } from '../config.ts'
@@ -129,6 +130,13 @@ function shared(items: readonly JsonValue[], documents: readonly string[] | unde
   )
 }
 
+/** Jina reads a file only as the whole input, not in a list. */
+const oneFile = (
+  { items: [first, ...more] }: EmbeddingAsk,
+  items: readonly JsonValue[],
+): JsonValue =>
+  more.length === 0 && first.length === 1 && isFile(first[0]) ? items[0]! : list(items)
+
 export function embeddingCodec(
   binding: PiEmbeddingBinding,
   ask: EmbeddingAsk,
@@ -151,7 +159,7 @@ export function embeddingCodec(
       if (items === null) return NOT_ON_THE_WIRE('media-not-read')
       const body = object({
         model: text(supplier.model),
-        input: ours ? list(items) : shared(items, ask.documents),
+        input: ours ? oneFile(ask, items) : shared(items, ask.documents),
         ...(ours
           ? {
               ...(form === 'many'
@@ -229,7 +237,7 @@ const instructed = (instructions: string, query: JsonValue): JsonValue =>
 /** A document of a gateway's rerank is one object with a text, an image, or both. */
 const GATEWAY_RERANK_ITEMS: typeof GATEWAY_ITEMS = {
   words: said => object({ text: text(said) }),
-  part: (_part, _medium, uri) => object({ image: text(uri) }),
+  part: (_medium, uri) => object({ image: text(uri) }),
   item: parts => ({
     kind: 'object',
     entries: parts.flatMap(part => (part.kind === 'object' ? part.entries : [])),

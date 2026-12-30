@@ -1,6 +1,6 @@
 import type { ContentReference } from '@omne-harness/content-block'
 import type { JsonValue } from '@omne-harness/json-text'
-import { mediaOf, type ReadingItem, type ReadingPart } from '@omne-harness/model-contract'
+import { mediaOf, type ReadingItem } from '@omne-harness/model-contract'
 import type { ModelMediaLimits } from '@omne-harness/model-contract/provider'
 import { list, object, text } from '../chat-completions/json.ts'
 import type { PiMaterializedMedia } from '../family.ts'
@@ -11,7 +11,7 @@ export type MediaInput = Readonly<{ reference: ContentReference; limits: ModelMe
 type Read = ReadonlyMap<string, PiMaterializedMedia>
 /** How one interface writes a part of an item, and an item of several. */
 export type ItemWire = Readonly<{
-  part(part: ReadingPart, medium: ReadingMedium, data: string, mime: string): JsonValue
+  part(medium: ReadingMedium, uri: string): JsonValue
   words(said: string): JsonValue
   item(parts: readonly JsonValue[]): JsonValue
 }>
@@ -57,7 +57,7 @@ export function itemOnWire(item: ReadingItem, media: Read, wire: ItemWire): Json
     }
     const read = media.get(referenceKey(part.ref))
     if (read === undefined) return undefined
-    parts.push(wire.part(part, mediumOf(read.mime), dataUri(read.mime, read.bytes), read.mime))
+    parts.push(wire.part(mediumOf(read.mime), dataUri(read.mime, read.bytes)))
   }
   return wire.item(parts)
 }
@@ -65,24 +65,17 @@ export function itemOnWire(item: ReadingItem, media: Read, wire: ItemWire): Json
 const GATEWAY_NAMES: Readonly<Record<ReadingMedium, string>> = {
   image: 'image_url',
   voice: 'input_audio',
-  video: 'video_url',
-  file: 'file',
+  video: 'input_video',
+  file: 'input_file',
 }
-const bare = (uri: string): string => uri.slice(uri.indexOf(',') + 1)
-const soundFormat = (mime: string): string => (mime === 'audio/mpeg' ? 'mp3' : mime.split('/')[1]!)
 
-/** The items of a gateway: content parts as a chat has them. */
+/** The items of a gateway: parts named by what they hold, each with its bytes in an address. */
 export const GATEWAY_ITEMS: ItemWire = {
   words: said => object({ type: text('text'), text: text(said) }),
-  part(_part, medium, uri, mime) {
+  part(medium, uri) {
     const name = GATEWAY_NAMES[medium]
-    const body =
-      medium === 'voice'
-        ? { data: text(bare(uri)), format: text(soundFormat(mime)) }
-        : medium === 'file'
-          ? { filename: text('document'), file_data: text(uri) }
-          : { url: text(uri) }
-    return object({ type: text(name), [name]: object(body) })
+    const field = medium === 'image' ? 'url' : 'data'
+    return object({ type: text(name), [name]: object({ [field]: text(uri) }) })
   },
   item: parts => object({ content: list(parts) }),
 }
@@ -96,6 +89,6 @@ const JINA_NAMES: Readonly<Record<ReadingMedium, string>> = {
 
 export const JINA_ITEMS: ItemWire = {
   words: said => object({ text: text(said) }),
-  part: (_part, medium, uri) => object({ [JINA_NAMES[medium]]: text(uri) }),
+  part: (medium, uri) => object({ [JINA_NAMES[medium]]: text(uri) }),
   item: parts => (parts.length === 1 ? parts[0]! : object({ content: list(parts) })),
 }

@@ -121,7 +121,7 @@ export type * from './dispatch-facts.ts'
 export type * from './live-call.ts'
 export { LIVE_NOT_OPENED, LIVE_REPRESENTATION } from './live-call.ts'
 export type * from './reading-item.ts'
-export { mediaOf } from './reading-item.ts'
+export { isFile, mediaOf } from './reading-item.ts'
 export type * from './embedding-call.ts'
 export {
   EMBEDDING_FORMS,

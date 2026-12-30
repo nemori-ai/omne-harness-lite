@@ -86,12 +86,25 @@ describe('what is asked of an embedding model', () => {
     expect(
       whereWrong(ask, {
         fuses: true,
-        documents: true,
+        documents: 'one',
         forms: ['single', 'many'],
         maxItems: '4',
         input: ['text'],
       }),
     ).toEqual(['purpose', 'dimensions', 'items/0/1'])
+  })
+
+  it('is told what for where the model places nothing before, and keeps files and documents apart where it must', () => {
+    expect(whereWrong(asked({}), { needsPurpose: true })).toEqual(['purpose'])
+    expect(whereWrong(asked({ purpose: 'query' }), { needsPurpose: true })).toEqual([])
+    const pieces = asked({ items: [text('a'), text('b')], documents: ['1', '1'] })
+    expect(whereWrong(pieces, { documents: 'one' })).toEqual(['documents'])
+    expect(whereWrong(pieces, { documents: 'several' })).toEqual([])
+    const paper = { kind: 'media', ref: { ...picture.ref, mediaType: 'application/pdf' } }
+    const files = { fileTypes: ['application/pdf'], filesAlone: true } as const
+    expect(whereWrong(asked({ items: [[paper], text('b')] }), files)).toEqual(['items'])
+    expect(whereWrong(asked({ items: [[paper]] }), files)).toEqual([])
+    expect(whereWrong(asked({ items: [[paper]] }))).toEqual(['items/0/0'])
   })
 
   it('is refused where its vectors would not fit in one result', () => {
