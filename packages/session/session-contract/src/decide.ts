@@ -77,6 +77,7 @@ import {
 import { completeEvidence } from './identity.ts'
 import { decideWithdrawal, ingressGate } from './decide-withdrawal.ts'
 import { decideTakeBack } from './take-back.ts'
+import { judgeCallAnswer } from './answered-call.ts'
 import { judgeSelected } from './judge-selected.ts'
 import { standsAlready } from './session-place.ts'
 import { attachedWorkspaces, selectionIs } from './workspace-selection.ts'
@@ -266,6 +267,8 @@ function decideRecordMessage(
   if (judgment.kind !== 'ok') return rejected(judgment)
   if (value.message.role === 'user' || value.message.role === 'compaction')
     return invalid('value.message', 'not a message that the message hand-over records')
+  const answered = judgeCallAnswer(snapshot, value.message, reads)
+  if (answered !== null) return answered
   return entries([
     encodeEntry(
       {

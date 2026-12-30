@@ -240,6 +240,13 @@ export {
   type HeldOperation,
   type IngressLookup,
 } from './decide-withdrawal.ts'
+export {
+  CALL_ANSWER_KINDS,
+  callAnswerReads,
+  keptCallAnswer,
+  type AnswerLog,
+  type CallAnswer,
+} from './answered-call.ts'
 export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts'
 export {
   RELATIONS_TO_REFERENCE,

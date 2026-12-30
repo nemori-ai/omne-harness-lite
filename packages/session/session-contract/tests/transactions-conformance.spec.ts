@@ -56,6 +56,8 @@ const NAMES = {
     'an operation sent again is the committed one however the attached workspaces are read this time, and the log keeps what was read first',
   modelSelection:
     'readModelSelection is not-ready before any selection and then returns the saved one with its original source',
+  callAnswer:
+    'a call has one tool message: the same one under another operation is the committed one, another one is refused',
 } as const
 
 type Fixture = SessionTransactionsFixture<string>
@@ -433,6 +435,20 @@ const variants: readonly Variant<Fixture>[] = [
         const answer = await real.readModelSelection(input)
         return 'ok' in answer ? succeed({ ...answer.ok, source: evidence('read-time') }) : answer
       },
+    })),
+  },
+  {
+    name: 'another tool message of an answered call is accepted',
+    fails: [NAMES.callAnswer],
+    fixture: variant(real => ({
+      commit: (async input => {
+        const answer = await real.commit(input)
+        return 'failure' in answer &&
+          answer.failure.kind === 'invalid' &&
+          answer.failure.reason.startsWith('the call already has')
+          ? succeed({ revision: '0' })
+          : answer
+      }) as Port['commit'],
     })),
   },
   {

@@ -11,6 +11,7 @@ import {
   decide,
   deliveryReads,
   ingressReads,
+  keptCallAnswer,
   commandDigest,
   digestSessionEntries,
   judgeIdle,
@@ -199,6 +200,7 @@ function receiptOf(
 const inputReads = (store: Store | undefined, command: SessionCommand) => ({
   ...deliveryReads(command, id => store?.inputs.get(id)?.message),
   ...ingressReads(command, store?.operations, store?.entries),
+  ...keptCallAnswer(command, store),
 })
 
 const mint = (record: string, content: unknown): DurableEvidence => ({
