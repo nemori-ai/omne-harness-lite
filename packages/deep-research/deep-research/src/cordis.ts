@@ -65,11 +65,12 @@ export const deepResearch = (host: ResearchHost): OfficialPlugin =>
   officialPlugin({
     name: 'deep-research',
     summary:
-      'Research in depth: an agent that leads an inquiry, the judgments of the trade as skills, an agent that makes a report into a page, and the command /deep-research.',
+      'Research in depth: an agent that leads an inquiry, the judgments of the trade as skills, an agent that does one part, an agent that makes a report into a page, and the command /deep-research.',
     root: new URL('../', import.meta.url),
     members: [
       agent(RESEARCHER),
       agent('research-designer'),
+      agent('research-reader'),
       ...SKILLS.map(skill),
       {
         point: promptCommandsPoint.name,

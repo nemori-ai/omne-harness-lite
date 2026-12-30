@@ -5,7 +5,7 @@ description: The map for finding out what is so when one source does not answer 
 
 # Deep research
 
-This page points; it does not prescribe an order. You are at one decision at a time: find it below. What you already know how to do, do.
+You are at one decision at a time: find it below, and read its page when you get there. What you already know how to do, do.
 
 ## The decision in front of you
 
