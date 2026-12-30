@@ -363,7 +363,7 @@ describe('a reply is submitted and found again', () => {
   it.each([
     [
       { kind: 'invalid-input', reason: 'unknown-option' },
-      { outcome: 'invalid', body: {} },
+      { outcome: 'invalid', body: { reason: 'unknown-option' } },
     ],
     [{ kind: 'denied', reason: 'card' }, { outcome: 'denied' }],
     [
@@ -392,6 +392,12 @@ describe('a reply is submitted and found again', () => {
       expect(await answer('query-submit-reply', ALICE)).toEqual({ outcome: 'basis-unavailable' })
     },
   )
+
+  it('query-submit-reply of a refused reply is invalid with no reason, as before', async () => {
+    const { world, answer } = await withCard()
+    world.hitl.failNext('getOperation', { kind: 'invalid-input', reason: 'unknown-option' })
+    expect(await answer('query-submit-reply', ALICE)).toEqual({ outcome: 'invalid', body: {} })
+  })
 
   it('getOperation answering unknown makes query-submit-reply unknown', async () => {
     const { world, answer } = await withCard()

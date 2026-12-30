@@ -941,6 +941,12 @@ describe('一组的作答', () => {
     expect(sentKeys(step(recognized.state, reply(KB, 'r-b', DECIDED)).effects)).toEqual([KC])
   })
 
+  it('一份答复被拒时带的原因不换那一句：不论带没带、认不认识', () => {
+    const sentence = (body: object) =>
+      submitOf(answered(submitted(), { outcome: 'invalid', body } as ReplyAnswer).state)
+    expect(sentence({ reason: 'unknown-option' })).toEqual(sentence({}))
+  })
+
   it('G18 每种拒绝与每种关掉的原因各有自己的一句', () => {
     const texts = (['invalid', 'limited', 'protocol-rejected', 'basis-unavailable'] as const).map(
       outcome =>

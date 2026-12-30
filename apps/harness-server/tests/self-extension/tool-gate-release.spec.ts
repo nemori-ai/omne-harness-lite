@@ -64,6 +64,44 @@ describe('the gate of a tool a tenant published, where gates ask, on the release
   )
 
   it(
+    'says which options cannot be chosen, and why an answer is refused: a tool a tenant published has no setting an always answer could write',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      await inWorkspace(
+        async (ask, tree, project, session) => {
+          mkdirSync(join(project, 'work/wordcount'), { recursive: true })
+          writeFileSync(join(project, 'work/wordcount/tool.json'), JSON.stringify(WORDCOUNT))
+          writeFileSync(join(project, 'work/wordcount/count.py'), COUNT_PY)
+          expect(await ask([publish])).toContain('done OmneExtensions publish')
+
+          const denied = ask([count('one two')])
+          const card = await pendingCard(tree, session, 'the denied call')
+          const at = ['--request', card.ref.request.requestId, '--card', card.ref.cardId]
+          const read = await tree.cli(['read-card', ...at])
+          expect(read.stderr).toMatch(/^ {2}deny-once 本次不放行：.*(?<!（现在不能选）)$/mu)
+          expect(read.stderr).toMatch(/^ {2}deny-always 始终禁止：.*（现在不能选）$/mu)
+          for (const option of ['始终禁止', 'deny-always']) {
+            const revision = ['--revision', card.revision]
+            const said = await tree.cli(['submit-reply', ...at, ...revision, '--option', option])
+            expect(said.status).toBe(3)
+            expect(JSON.parse(said.stdout)).toMatchObject({
+              outcome: 'invalid',
+              body: { reason: 'unknown-option' },
+            })
+            expect(said.stderr).toContain('no such option, or it cannot be chosen now')
+          }
+          const still = await pendingCard(tree, session, 'the card that was not answered')
+          expect(still).toEqual(card)
+          await answerCard(tree, still, ['--option', 'deny-once'], 'reply-by-id')
+          expect(await denied).not.toMatch(/^2$/mu)
+          expect(toolUsage(tree.storageRoot).filter(row => row.tool === 'wordcount')).toEqual([])
+        },
+        { permission: 'auto_permission' },
+      )
+    },
+  )
+
+  it(
     'keeps a release for the session to the version a person released: a new version of that name asks again',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
