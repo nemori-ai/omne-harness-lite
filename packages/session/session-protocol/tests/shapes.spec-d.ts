@@ -174,7 +174,7 @@ type SessionOutcomes = {
     | 'unsupported'
 }
 
-test('the operations are exactly the thirty-eight of session/v2', () => {
+test('the operations are exactly these of session/v2', () => {
   expectTypeOf<Name>().toEqualTypeOf<
     | 'create-session'
     | 'query-create-session'
@@ -221,6 +221,8 @@ test('the operations are exactly the thirty-eight of session/v2', () => {
     | 'pin-session'
     | 'list-session-settings'
     | 'set-session-setting'
+    | 'list-session-denials'
+    | 'lift-session-denial'
   >()
   expectTypeOf<keyof SessionProtocol['observations']>().toEqualTypeOf<
     'observe-session' | 'observe-sessions'

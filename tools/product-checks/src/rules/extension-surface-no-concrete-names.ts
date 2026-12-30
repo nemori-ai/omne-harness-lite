@@ -9,7 +9,7 @@ const TOOL_DECLARATION_FILES: ReadonlySet<string> = new Set([
   'packages/assets/assets-tools/src/protocol.ts',
 ])
 
-const OFFICIAL_PROMPT = /^packages\/(?:official-agents|deep-research)\/.*\/AGENT\.md$/u
+const OFFICIAL_PROMPT = /^packages\/official-plugins\/.*\/AGENT\.md$/u
 
 const DOMAIN_HOSTS = [
   'access',

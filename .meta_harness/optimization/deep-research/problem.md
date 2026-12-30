@@ -4,8 +4,8 @@
 
 ## 不变式
 
-1. 官方环 `default` 的拓扑不动。这个课题调的是[官方调研 Plugin](../../../packages/deep-research/SPEC.md) 的成员：三份 Agent 定义、九份 Skill、命令与网页开关。
-2. 定义的提示词守[官方 Agent 的规格](../../../packages/official-agents/SPEC.md)：每句是护栏或默认做法；守住秘密的那一段逐字相同；不写只对一个型号成立的话，不写逐个工具的用法。
+1. 官方环 `default` 的拓扑不动。这个课题调的是[官方调研 Plugin](../../../packages/official-plugins/docs/specs/deep-research.md) 的成员：三份 Agent 定义、九份 Skill、命令与网页开关。
+2. 定义的提示词守[官方 Agent 的规格](../../../packages/official-plugins/SPEC.md)：每句是护栏或默认做法；守住秘密的那一段逐字相同；不写只对一个型号成立的话，不写逐个工具的用法。
 3. 这些成员里不出现任何评测集的名字、题型、文件名与评分规则。
 4. 评测只看得到交付的文件。报告网页、图、追问与桌面上的旅程另外验收，不拿评测分代替。
 

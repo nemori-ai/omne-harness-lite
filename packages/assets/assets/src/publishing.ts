@@ -22,10 +22,7 @@ export type TenantPublishRequest<P> = Readonly<{
   takenFrom?: string | undefined
 }>
 
-/**
- * Who published a version: a person, or an agent in its session; not known when the caller could not be told. Kept once, never changed.
- * `takenFrom` is what they said, not checked.
- */
+/** Who published a version: a person, or an agent in its session; not known when the caller could not be told. Kept once, never changed. `takenFrom` is what they said, not checked. */
 export type Publisher =
   | Readonly<{
       kind: 'person'

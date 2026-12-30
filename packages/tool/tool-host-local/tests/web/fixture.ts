@@ -97,6 +97,7 @@ export async function startWebFixture(): Promise<WebFixture> {
       response.writeHead(200)
       return response.end('untyped')
     }
+    if (path === '/pdf') return text(response, 'application/pdf', Buffer.from('%PDF-1.7 body'))
     if (path === '/png') return text(response, 'image/png', Buffer.from([0x89, 0x50, 0x4e, 0x47]))
     if (path === '/binary') {
       response.writeHead(200, { 'content-type': 'application/octet-stream' })

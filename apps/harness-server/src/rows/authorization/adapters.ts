@@ -35,6 +35,7 @@ import {
 import { AGENT_POLICY } from './agent-policy.ts'
 import { SESSION_POLICY } from './session-policy.ts'
 import {
+  prepareCardPermissionWrite,
   preparePermissionWrite,
   qualifyPermissionWrite,
   type PreparedPermissionWrite,
@@ -77,7 +78,7 @@ type CardDecision = Readonly<{
   card: DurableEvidence
   source: DurableEvidence
   options: readonly string[]
-  gate: AskedGate | null
+  gate: Pick<AskedGate, 'capabilityId' | 'enforcementKey'> | null
 }>
 
 function tenantText(tenant: TenantId): string {
@@ -145,8 +146,10 @@ type MemberPlan = Extract<Plan, { kind: 'member' }>
 async function executeMember(plan: MemberPlan, ports: AccessPorts): Promise<Verdict> {
   const decision = fromDecision(await ports.admission.check(plan.input))
   if (decision.kind !== 'allowed') return decision
-  if (plan.cardDecision !== undefined)
-    return answeredOnCard(plan.cardDecision, plan.input, decision, ports.cards?.())
+  if (plan.cardDecision !== undefined) {
+    const answered = await answeredOnCard(plan.cardDecision, plan.input, decision, ports.cards?.())
+    if (answered.kind !== 'allowed' || plan.permissionWrite === undefined) return answered
+  }
   return plan.permissionWrite !== undefined
     ? qualifyPermissionWrite(plan.permissionWrite, decision.evidence, ports.login)
     : decision
@@ -278,6 +281,9 @@ function commandFacts(
   }
 }
 
+const namesGate = (asked: AskedGate | null, claimed: NonNullable<CardDecision['gate']>): boolean =>
+  asked !== null && canonicalText({ ...asked, ...claimed }) === canonicalText(asked)
+
 // The answer the person gave on the card is read back where it was recorded, not taken from the command.
 async function answeredOnCard(
   claimed: CardDecision,
@@ -293,11 +299,10 @@ async function answeredOnCard(
     reply.kind === 'chosen' &&
     claimed.options.includes(reply.option) &&
     canonicalText(reply.evidence) === canonicalText(claimed.source)
-  // A lasting authorization names the gate of its card, with the basis the card holds.
+  // A lasting answer names the gate of its card; an authorization, with the basis the card holds.
   const sameGate =
     claimed.gate === null ||
-    (reply.kind === 'chosen' &&
-      canonicalText(gateOfAnswer(reply.value)) === canonicalText(claimed.gate))
+    (reply.kind === 'chosen' && namesGate(gateOfAnswer(reply.value), claimed.gate))
   return answered && sameGate ? allowed : Object.freeze({ kind: 'denied' })
 }
 
@@ -354,11 +359,34 @@ function withCardDecision(planned: MemberPlan, target: SessionTarget): Plan {
   return cardDecision === null ? DENIED : { ...planned, cardDecision }
 }
 
+function withCardPermissionWrite(
+  planned: MemberPlan,
+  command: ChangeCommand,
+  principal: ActingForTenantPrincipal,
+): Plan {
+  const { declaration } = command.input
+  const permissionWrite = prepareCardPermissionWrite(command, principal)
+  if (
+    permissionWrite === null ||
+    declaration.kind !== 'permission-assignment' ||
+    declaration.answer === undefined
+  )
+    return DENIED
+  const { capabilityId, enforcementKey, authorization: card, answer: source } = declaration
+  const gate = { capabilityId, enforcementKey }
+  return {
+    ...planned,
+    permissionWrite,
+    cardDecision: { card, source, options: ['deny-session'], gate },
+  }
+}
+
 function withPermissionWrite(
   planned: MemberPlan,
   command: ChangeCommand,
   who: NonNullable<ReturnType<typeof classify>>,
 ): Plan {
+  if (who.column === 'work') return withCardPermissionWrite(planned, command, who.principal)
   if (who.column !== 'login') return DENIED
   const permissionWrite = preparePermissionWrite(command, who.principal)
   return permissionWrite === null ? DENIED : { ...planned, permissionWrite }

@@ -10,6 +10,7 @@ import type { JsonValue } from '@omne-harness/json-text'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
   Adoption,
+  DeclarationChange,
   DurableEvidence,
   Modes,
   RunId,
@@ -30,6 +31,7 @@ import type {
   WorkspaceAttachment,
 } from '@omne-harness/session-contract'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
+import type { Language, Reworded, Snippet } from '@omne-harness/session-search'
 import type { QueuedRequest } from './request-queue.ts'
 
 export interface TargetTenantPrincipals {
@@ -115,14 +117,26 @@ export interface SessionListChanges {
 }
 
 export interface SearchRewording {
-  wordsFor(
+  reword(
     input: Readonly<{
       principal: Principal
       tenant: TenantId
       text: string
-      titles: readonly (string | null)[]
+      languages: readonly Language[]
     }>,
-  ): Promise<readonly string[] | null>
+  ): Promise<Reworded | null>
+}
+
+export interface SearchRereading {
+  reads(tenant: TenantId): Promise<number>
+  reread(
+    input: Readonly<{
+      principal: Principal
+      tenant: TenantId
+      text: string
+      passages: readonly Snippet[]
+    }>,
+  ): Promise<readonly number[] | null>
 }
 
 export interface SessionListing {
@@ -143,6 +157,18 @@ export type PermissionModeReading =
 /** The permission mode in force for a session, with the permission revision it stands at. */
 export interface SessionPermissionModes {
   read(access: SessionAccess<Principal>): Promise<PermissionModeReading>
+}
+
+type PermissionAssignment = Extract<DeclarationChange, { kind: 'permission-assignment' }>
+export type SessionDenial = Readonly<{
+  capabilityId: string
+  enforcementKey: string
+  title: string
+  target?: string
+  liftedBy: PermissionAssignment
+}>
+export interface SessionDenials {
+  read(tenant: TenantId, work: WorkSnapshot): readonly SessionDenial[]
 }
 
 export type SessionAccessFaces = Readonly<{

@@ -95,6 +95,11 @@ const REFUSALS: Readonly<Record<ScheduleDomainError['code'], Told>> = {
   unsupported_rule: rule(REPLACE),
   invalid_timezone: rule(REPLACE),
   search_limit: rule('write a rule that comes more often'),
+  deadline_exceeded: () => ({
+    kind: 'busy',
+    why: 'the answer was not worked out in time',
+    again: 'now',
+  }),
   no_future_slot: rule(REPLACE),
   missing_environment: (_called, error) => closed(said(error), ASK_SETUP),
   environment_incoherent: (_called, error) => closed(said(error), ASK_SETUP),

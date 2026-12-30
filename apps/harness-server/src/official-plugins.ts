@@ -17,7 +17,8 @@ export type ListedPlugin = Readonly<{
 
 /** The official Plugins this release brings, by name. Nothing else in the application names one: to leave one out, take its entry away. */
 export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
-  'official-agents': { config: {} },
+  'general-purpose': { config: {} },
+  coding: { config: {} },
   'deep-research': { config: {} },
   goal: {
     config: {

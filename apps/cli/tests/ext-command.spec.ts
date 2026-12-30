@@ -347,8 +347,24 @@ describe('omne ext impact and publish of a directory', () => {
 
   it('publish is the create of omne asset: the same requests, committed', async () => {
     const { sent } = await loggedIn(seen => upload(seen))
-    await cli('ext', 'publish', 'plugin:notes', '--dir', directory())
+    const done = await cli('ext', 'publish', 'plugin:notes', '--dir', directory())
+    expect([done.code, done.stderr]).toEqual([0, ''])
     expect(sent('begin-asset-upload')).toHaveLength(1)
     expect(sent('commit-asset-upload')).toHaveLength(1)
+  })
+
+  it('a refused publish says where to read what is wrong', async () => {
+    const reason = { outcome: 'invalid', body: { reason: 'declaration-refused: over-limit' } }
+    await loggedIn(seen => (seen.operation === 'commit-asset-upload' ? reason : upload(seen)))
+    const done = await cli('ext', 'publish', 'plugin:notes', '--dir', directory())
+    expect(done.code).toBe(3)
+    expect(done.stderr).toContain('omne ext impact')
+  })
+
+  it('a body given for a kind made from a directory is told so', async () => {
+    const reason = { outcome: 'invalid', body: { reason: 'a-directory-category' } }
+    await loggedIn(seen => (seen.operation === 'check-asset' ? reason : undefined))
+    const done = await cli('ext', 'impact', 'AgentDefinition:reviewer', '--data', '{}')
+    expect([done.code, done.stderr]).toEqual([2, expect.stringContaining('--dir <directory>')])
   })
 })

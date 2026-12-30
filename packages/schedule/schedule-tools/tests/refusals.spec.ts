@@ -56,6 +56,12 @@ const TABLE: readonly (readonly [Code, Called, object, string])[] = [
     {},
     `did not run: why. ${NEVER} Instead: write a rule that comes more often.`,
   ],
+  [
+    'deadline_exceeded',
+    CREATE,
+    {},
+    'did not run: the answer was not worked out in time. Nothing was done; send the same call again.',
+  ],
   ['missing_environment', CREATE, {}, `did not run: why. ${NEVER} ${SETUP}`],
   ['environment_incoherent', CREATE, {}, `did not run: why. ${NEVER} ${SETUP}`],
   ['unknown_calendar_version', CREATE, {}, `did not run: why. ${NEVER} ${SETUP}`],

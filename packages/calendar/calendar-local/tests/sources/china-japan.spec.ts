@@ -1,32 +1,43 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import type { ServerResponse } from 'node:http'
 import { expect, it } from 'vitest'
 import {
   parseCabinetOfficeCsv,
   parseCgZhouCalendar,
   parseLanceliaoCalendar,
 } from '@omne-harness/calendar'
-import { acquiredAt, server, source, sendJson, yearDocument } from './fixtures.ts'
+import {
+  acquiredAt,
+  commit,
+  gitHub,
+  sendJson,
+  sendUndated,
+  server,
+  source,
+  yearDocument,
+} from './fixtures.ts'
+
+const CG = '/cg-zhou/holiday-calendar'
+const COMMITS_OF = {
+  lanceliao: '/repos/lanceliao/china-holiday-calender/commits?path=holidayAPI.json&sha=master',
+  cg: '/repos/cg-zhou/holiday-calendar/commits?path=data&sha=main',
+}
 
 it('discovers a new CN year and detects historical content revisions independently of endYear', async () => {
   let endYear = 2026
   let oldName = 'New Year'
-  const paths: string[] = []
-  const origin = await server((request, response) => {
-    const path = request.url ?? ''
-    paths.push(path)
+  const { requested, options } = await gitHub((path, response) => {
     if (path.endsWith('index.json'))
-      sendJson(response, { regions: [{ name: 'CN', startYear: 2025, endYear }] })
+      sendUndated(response, JSON.stringify({ regions: [{ name: 'CN', startYear: 2025, endYear }] }))
     else {
       const year = Number(path.match(/(\d{4})\.json/)?.[1])
-      sendJson(
+      sendUndated(
         response,
-        yearDocument(year, year === 2025 ? oldName : 'New Year'),
-        year === 2025 ? 'Tue, 01 Sep 2026 00:00:00 GMT' : undefined,
+        JSON.stringify(yearDocument(year, year === 2025 ? oldName : 'New Year')),
       )
     }
   })
-  const options = { testEndpoints: { origins: { 'https://raw.githubusercontent.com': origin } } }
   const oracle = source('cg-zhou-holiday-calendar', options)
   const horizon = source('cg-zhou-index-endyear', options)
   const first = await oracle.probe({ previous: null, observedAt: acquiredAt })
@@ -42,11 +53,20 @@ it('discovers a new CN year and detects historical content revisions independent
   expect(
     (await horizon.probe({ previous: oldHorizon, observedAt: acquiredAt })).authorityCoverageEnd,
   ).toBe('2027-12-31')
+  requested.length = 0
   const result = await oracle.acquire({ acquiredAt })
-  expect(result.kind).toBe('acquired')
-  if (result.kind !== 'acquired') return
-  expect(paths).toContain('/cg-zhou/holiday-calendar/main/data/CN/2027.json')
+  if (result.kind !== 'acquired') throw new Error(result.reason)
+  // One question for the commit, then every file as it stands at that commit.
+  expect(requested).toEqual([
+    `${COMMITS_OF.cg}&per_page=1`,
+    ...['index', 'CN/2025', 'CN/2026', 'CN/2027'].map(
+      name => `${CG}/${commit.sha}/data/${name}.json`,
+    ),
+  ])
   expect(result.material.knowledgeAsOf).toBe('2026-09-01T00:00:00.000Z')
+  expect(result.material.transportEvidence?.map(item => item.knowledgeBasis)).toEqual(
+    Array(4).fill(`https://github.com${CG}/commit/${commit.sha}`),
+  )
   const bundle = JSON.parse(Buffer.from(result.material.content).toString())
   expect(bundle.responses).toHaveLength(4)
   expect(Buffer.from(bundle.responses[1].contentBase64, 'base64').toString()).toBe(
@@ -57,20 +77,16 @@ it('discovers a new CN year and detects historical content revisions independent
   )
 })
 it('rejects excessive CN ranges and stops subsequent requests after cancellation', async () => {
-  let requests = 0
   const abort = new AbortController()
-  const origin = await server((_request, response) => {
-    requests++
-    sendJson(response, { regions: [{ name: 'CN', startYear: 1900, endYear: 2026 }] })
-  })
-  const adapter = source('cg-zhou-holiday-calendar', {
-    testEndpoints: { origins: { 'https://raw.githubusercontent.com': origin } },
-  })
+  const { requested, options } = await gitHub((_path, response) =>
+    sendJson(response, { regions: [{ name: 'CN', startYear: 1900, endYear: 2026 }] }),
+  )
+  const adapter = source('cg-zhou-holiday-calendar', options)
   expect((await adapter.acquire({ acquiredAt })).kind).toBe('unavailable')
-  expect(requests).toBe(1)
+  expect(requested).toHaveLength(2)
   abort.abort()
   expect((await adapter.acquire({ acquiredAt }, { signal: abort.signal })).kind).toBe('unavailable')
-  expect(requests).toBe(1)
+  expect(requested).toHaveLength(2)
 })
 it('retains original CP932 bytes and uses HEAD validators only for discovery', async () => {
   const csv = await readFile(new URL('./fixtures/cabinet-office-cp932.csv', import.meta.url))
@@ -101,33 +117,66 @@ it('retains original CP932 bytes and uses HEAD validators only for discovery', a
   )
   expect(methods).toEqual(['HEAD', 'HEAD', 'GET'])
 })
-it('never uses lanceliao Generated as a knowledge timestamp', async () => {
-  const origin = await server((_request, response) => {
-    response.writeHead(200, { 'content-type': 'application/json' })
-    response.end(JSON.stringify({ Generated: '2026-10-01T00:00:00Z', Years: {} }))
-  })
-  const adapter = source('lanceliao-china-holiday-calender', {
-    testEndpoints: { origins: { 'https://raw.githubusercontent.com': origin } },
-  })
-  expect((await adapter.acquire({ acquiredAt })).kind).toBe('unavailable')
+it('dates lanceliao by the last commit of its file, and probes by its content alone', async () => {
+  let sha = commit.sha
+  let content = JSON.stringify({ Generated: '2026-10-01T00:00:00Z', Years: {} })
+  const { requested, options } = await gitHub(
+    (_path, response) => sendUndated(response, content),
+    response => sendJson(response, [{ sha, commit: { committer: { date: commit.at } } }]),
+  )
+  const adapter = source('lanceliao-china-holiday-calender', options)
+  const result = await adapter.acquire({ acquiredAt })
+  if (result.kind !== 'acquired') throw new Error(result.reason)
+  expect(result.material.knowledgeAsOf).toBe('2026-09-01T00:00:00.000Z')
+  expect(result.material.authorityRef).toBe(
+    `https://github.com/lanceliao/china-holiday-calender/commit/${sha}`,
+  )
+  expect(requested).toEqual([
+    `${COMMITS_OF.lanceliao}&per_page=1`,
+    `/lanceliao/china-holiday-calender/${sha}/holidayAPI.json`,
+  ])
+  const first = await adapter.probe({ previous: null, observedAt: acquiredAt })
+  sha = 'b'.repeat(40)
+  expect((await adapter.probe({ previous: first, observedAt: acquiredAt })).kind).toBe('unchanged')
+  content = JSON.stringify({ Years: {} })
+  expect((await adapter.probe({ previous: first, observedAt: acquiredAt })).kind).toBe('changed')
 })
+it.each([
+  ['refused', response => response.writeHead(403).end('rate limit exceeded')],
+  ['silent', () => {}],
+  ['without a commit', response => sendJson(response, [])],
+  [
+    'with a commit later than the reading',
+    response =>
+      sendJson(response, [
+        { sha: commit.sha, commit: { committer: { date: '2026-11-04T00:00:00Z' } } },
+      ]),
+  ],
+] satisfies [string, (response: ServerResponse) => void][])(
+  'a commit question answered %s leaves the source unavailable; Generated never dates it',
+  async (_answer, commits) => {
+    const { options } = await gitHub(
+      (_path, response) =>
+        sendUndated(response, JSON.stringify({ Generated: '2026-10-01T00:00:00Z', Years: {} })),
+      commits,
+    )
+    const adapter = source('lanceliao-china-holiday-calender', {
+      ...options,
+      limits: { timeoutMs: 50 },
+    })
+    expect((await adapter.acquire({ acquiredAt })).kind).toBe('unavailable')
+  },
+)
 
 it('cancels a CN bundle before admitting subsequent year fetches', async () => {
-  let requests = 0
   const abort = new AbortController()
-  const origin = await server((_request, response) => {
-    requests++
+  const { requested, options } = await gitHub((_path, response) => {
     sendJson(response, { regions: [{ name: 'CN', startYear: 2025, endYear: 2026 }] })
+    abort.abort()
   })
-  const adapter = source('cg-zhou-holiday-calendar', {
-    testEndpoints: { origins: { 'https://raw.githubusercontent.com': origin } },
-    sourceKnowledgeResolver: async () => {
-      abort.abort()
-      return null
-    },
-  })
+  const adapter = source('cg-zhou-holiday-calendar', options)
   expect((await adapter.acquire({ acquiredAt }, { signal: abort.signal })).kind).toBe('unavailable')
-  expect(requests).toBe(1)
+  expect(requested).toHaveLength(2)
 })
 it('keeps primary and supplemental CN text intact and leaves validation to the pure parser', async () => {
   const primary = JSON.stringify(
@@ -162,14 +211,7 @@ it('keeps primary and supplemental CN text intact and leaves validation to the p
     sha256: createHash('sha256').update(content).digest('hex'),
     content,
   }
-  const origin = await server((_request, response) => {
-    response.writeHead(200, {
-      'content-type': 'application/json',
-      'last-modified': 'Thu, 01 Oct 2026 00:00:00 GMT',
-    })
-    response.end(primary)
-  })
-  const options = { testEndpoints: { origins: { 'https://raw.githubusercontent.com': origin } } }
+  const { options } = await gitHub((_path, response) => sendUndated(response, primary))
   const raw = await source('lanceliao-china-holiday-calender', options).acquire({ acquiredAt })
   if (raw.kind !== 'acquired') throw new Error(raw.reason)
   expect(Buffer.from(raw.material.content).toString()).toBe(primary)

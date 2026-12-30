@@ -91,6 +91,8 @@ describe('command catalog', () => {
       'change-permission-mode',
       'list-session-settings',
       'set-session-setting',
+      'list-session-denials',
+      'lift-session-denial',
       'list-sessions',
       'list-archived-sessions',
       'calls',

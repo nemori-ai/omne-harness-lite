@@ -256,6 +256,63 @@ describe('Session permission assignments through decide and reduce', () => {
     })
   })
 
+  describe('one that rests on a person’s answer on a card', () => {
+    type Rule = SessionCommand & { kind: 'change' }
+    const onCard = (
+      at: WorkSnapshot,
+      rule: Extract<Rule['input']['declaration'], { kind: 'permission-assignment' }>['rule'],
+    ) => {
+      const plain = assignment(at)
+      return {
+        ...plain,
+        input: {
+          ...plain.input,
+          operation: operationId('on-card'),
+          declaration: {
+            ...plain.input.declaration,
+            rule,
+            authorization: evidence('card'),
+            answer: evidence('answer'),
+          },
+        },
+      } satisfies SessionCommand
+    }
+    const decided = (at: WorkSnapshot, rule: Parameters<typeof onCard>[1]) => {
+      const command = onCard(at, rule)
+      return decide(at, command, [], null, qualified(at, command))
+    }
+
+    it('writes a prohibition, over nothing or over what allowed it, and keeps the answer it rests on', () => {
+      const before = initializationScenario().preview()
+      const allowed = committed(
+        before,
+        decide(before, assignment(before), [], null, qualified(before, assignment(before))),
+      ).snapshot
+      for (const at of [before, allowed]) {
+        const saved = committed(at, decided(at, { pick: 'deny', allowedSet: null }))
+        expect(saved.snapshot.permissions.assignments).toMatchObject([
+          { rule: { pick: 'deny', allowedSet: null } },
+        ])
+        expect(JSON.stringify(saved.batch.entries)).toContain('answer')
+      }
+    })
+
+    it('writes nothing else: no allowance, no other allowed set, no clearing', () => {
+      const before = initializationScenario().preview()
+      const denied = committed(before, decided(before, { pick: 'deny', allowedSet: null })).snapshot
+      for (const at of [before, denied])
+        for (const rule of [
+          { pick: 'allow', allowedSet: null },
+          { pick: 'deny', allowedSet: ['deny'] },
+          null,
+        ])
+          expect(decided(at, rule)).toMatchObject({
+            kind: 'rejected',
+            failure: { kind: 'invalid', field: 'declaration' },
+          })
+    })
+  })
+
   it.each(['operation', 'commandDigest', 'revision'] as const)(
     'refuses a write fact with another %s',
     field => {

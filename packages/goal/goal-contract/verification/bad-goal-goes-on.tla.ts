@@ -164,7 +164,7 @@ export const doDue = (mends: boolean) => {
   const ended = why === 'round-failed' ? 'failed' : 'completed'
   if (round !== ended) return put({ ...goal, wake: null })
   if (mends) {
-    const how = { call: 'c', execution: broke, now: LATER, limits: LIMITS, mends: 'person' }
+    const how = { call: 'c', execution: broke, now: LATER, limits: LIMITS, broke: 'cannot-fit' }
     const next = interrupted(whole(goal), how as never)
     if (next === null) return fault('a goal in progress could not be stopped')
     return put(next)
@@ -181,7 +181,7 @@ export const doPersonStops = () => {
 }
 export const doPersonSays = (kind: 'pause' | 'resume') => {
   if (goal === null || over()) return
-  const step = transition(goal.state, { kind })
+  const step = transition(goal.state, kind === 'resume' ? { kind, spent: false } : { kind })
   if (step.kind !== 'changed') return
   const wake = step.effects.includes('wake') ? START : null
   put({ ...goal, state: step.next, wake })

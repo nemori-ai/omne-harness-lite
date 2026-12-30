@@ -54,6 +54,7 @@ const PHRASES: readonly (readonly [RegExp, string])[] = [
     'Install one with omne ext install <name>',
   ],
   [/Omne(?:ExtensionPoints|Extensions)\b/gu, 'omne ext'],
+  [/`omne ext` and `omne ext`/gu, '`omne ext`'],
 ]
 
 /** The words of an answer for a reader at this command line: the same facts, with the commands it has. */

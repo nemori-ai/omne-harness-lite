@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
+import { cleanup, render, screen } from '@testing-library/react'
 import React from 'react'
 import { serverPointsContract } from '@omne-harness/client-assembly'
 import { list } from '@omne-harness/dynamis'
@@ -240,4 +241,15 @@ it('every exemplar client side installs on the desktop client tree and covers ev
   const uncoveredPoints = openClientCodePoints.filter(pt => !usedPoints.has(pt))
   expect(uncoveredPoints, 'every open client code point is used by an exemplar').toEqual([])
   expect(usedPorts.has('call') && usedPorts.has('observe'), 'both client ports covered').toBe(true)
+})
+
+it('the page of the picture exemplar shows a named button to pick a file with, and no file box of the browser', async () => {
+  const { page } = await import(
+    /* @vite-ignore */ `data:text/javascript,${encodeURIComponent(pictureDropboxExemplar.item.files['page.js'] ?? '')}`
+  )
+  render(page({ React, ui, ports: {} }).render({ scope: TENANT }))
+  expect(screen.getByRole('button', { name: 'Choose a picture' })).toBeTruthy()
+  const boxes = [...document.querySelectorAll<HTMLInputElement>('input[type="file"]')]
+  expect(boxes.map(box => [box.hidden, box.accept])).toEqual([[true, 'image/*']])
+  cleanup()
 })

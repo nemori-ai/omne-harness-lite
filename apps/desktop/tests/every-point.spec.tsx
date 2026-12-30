@@ -12,8 +12,8 @@ import { installOn } from '@omne-harness/plugin-ui'
 import { tenantScope, type ShellLogin } from '@omne-harness/shell-contract'
 import type { ShellService } from '@omne-harness/shell-contract/cordis'
 import { servePoint, serveProtocol } from '@omne-harness/shell-contract/testing'
-import { render } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { act, render } from '@testing-library/react'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import { assembly } from '../src/page/assembly.tsx'
 import { tokenOf, tokensOf } from '../src/page/shell/changes-sheet.ts'
 import { shellPlugin } from '../src/page/shell/service.ts'
@@ -253,12 +253,18 @@ const NOTES_PAGE = join(
 )
 
 it('the page with its own server data the developer handbook gives installs as written: it is in the sidebar under its id and shows what its server side answers through its port', async () => {
+  const { root, page } = await notesPage()
+  await serveNotes(root)
+  expect([page.title, page.order]).toEqual(['Notes', 60])
+  const drawn = render(<>{page.render({ scope: TENANT })}</>)
+  expect(await drawn.findByText('Buy milk')).toBeDefined()
+  expect(drawn.getByText('Call the plumber')).toBeDefined()
+  drawn.unmount()
+})
+
+/** The page of the example, installed as written on a tree where nobody serves its protocol yet. */
+async function notesPage() {
   const { root, shell } = await signedIn()
-  const server = (await import(join(NOTES_PAGE, 'protocol.js'))) as {
-    protocol: () => { handlers: { list: () => Promise<unknown> } }
-  }
-  const { handlers } = server.protocol()
-  await serveProtocol(root, { name: 'notes', major: 1 }, { list: () => handlers.list() })
   const read = readManifest(readFileSync(join(NOTES_PAGE, 'plugin.json'), 'utf8'))
   if (read.kind !== 'read') throw new Error(read.reason)
   const { name, client } = read.manifest
@@ -269,12 +275,69 @@ it('the page with its own server data the developer handbook gives installs as w
   const listed = { name, version: 'v1', members: client?.members ?? [], needs: client?.needs ?? [] }
   const installed = await installOn(shell, listed, tenantScope(TENANT), code)
   expect(installed.kind, JSON.stringify(installed)).toBe('installed')
-  const page = shell.items('pages').find(each => each.id === 'notes')
-  expect(page && [page.title, page.order]).toEqual(['Notes', 60])
-  const drawn = render(<>{page!.render({ scope: TENANT })}</>)
-  expect(await drawn.findByText('Buy milk')).toBeDefined()
-  expect(drawn.getByText('Call the plumber')).toBeDefined()
-  drawn.unmount()
+  return { root, page: shell.items('pages').find(each => each.id === 'notes')! }
+}
+
+async function serveNotes(root: Context, answer?: () => Promise<unknown>) {
+  const server = (await import(join(NOTES_PAGE, 'protocol.js'))) as {
+    protocol: () => { handlers: { list: () => Promise<unknown> } }
+  }
+  const { handlers } = server.protocol()
+  await serveProtocol(
+    root,
+    { name: 'notes', major: 1 },
+    { list: answer ?? (() => handlers.list()) },
+  )
+}
+
+/** The page drawn under a clock the test moves on. */
+async function openedNotes(before: (root: Context) => Promise<void> = async () => undefined) {
+  Object.assign(Element.prototype, {
+    animate: () => ({ cancel: () => undefined, finished: Promise.resolve() }),
+  })
+  const { root, page } = await notesPage()
+  await before(root)
+  vi.useFakeTimers()
+  onTestFinished(() => void vi.useRealTimers())
+  const drawn = render(<>{page.render({ scope: TENANT })}</>)
+  onTestFinished(() => drawn.unmount())
+  const pass = (seconds: number) =>
+    act(async () => void (await vi.advanceTimersByTimeAsync(seconds * 1000)))
+  await pass(0)
+  return { root, drawn, pass }
+}
+const READING = '正在读取笔记……'
+
+it('the page of the handbook waits a moment for its protocol, then says it is missing, and shows the notes once it is served', async () => {
+  const { root, drawn, pass } = await openedNotes()
+  expect(drawn.queryByText(READING)).not.toBeNull()
+  await pass(2)
+  expect(drawn.queryByRole('alert')).toBeNull()
+  await pass(8)
+  expect(drawn.getByRole('alert').textContent).toContain('没有 notes/v1')
+  expect(drawn.queryByText(READING)).toBeNull()
+  await act(() => serveNotes(root))
+  await pass(2)
+  expect(drawn.queryByText('Buy milk')).not.toBeNull()
+  expect(drawn.queryByRole('alert')).toBeNull()
+})
+
+it('the page of the handbook says nothing is missing when its protocol comes a moment after it', async () => {
+  const { root, drawn, pass } = await openedNotes()
+  await act(() => serveNotes(root))
+  expect(drawn.queryByText(READING)).not.toBeNull()
+  await pass(2)
+  expect(drawn.queryByText('Buy milk')).not.toBeNull()
+  expect(drawn.queryByRole('alert')).toBeNull()
+})
+
+it('the page of the handbook takes an answer other than unavailable for what it is: not read, and not asked again', async () => {
+  const list = vi.fn(async () => ({ outcome: 'denied' }))
+  const { drawn, pass } = await openedNotes(root => serveNotes(root, list))
+  expect(drawn.queryByText(READING)).toBeNull()
+  expect(drawn.getByRole('alert').textContent).toContain('没有读到笔记')
+  await pass(20)
+  expect(list).toHaveBeenCalledTimes(1)
 })
 
 const DUMP = process.env['OMNE_REGISTRY_DUMP']

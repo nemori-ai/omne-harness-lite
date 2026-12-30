@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import './fixtures/dom.ts'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { parseInstant } from '@omne-harness/utc-instant'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@omne-harness/ui-kit'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -12,11 +12,14 @@ import {
   unarchiveText,
   type ArchivedItem,
 } from '../src/model/archive.ts'
+import { BACK_SETTLE_MS } from '../src/model/session-driver.ts'
 import type { SessionWorkspaces } from '../src/model/session-workspaces.ts'
 import { ArchivedSessions } from '../src/view/archive.tsx'
 import { HeadingVerbs } from '../src/view/session-verbs.tsx'
+import { createFakeClient } from './fixtures/fake-client.ts'
 import { iconButton } from './fixtures/icon-button.ts'
 import { stubInView } from './fixtures/in-view.ts'
+import { mountModule } from './fixtures/shell.tsx'
 
 afterEach(() => {
   cleanup()
@@ -113,7 +116,7 @@ describe('the archived list (C29)', () => {
     const { store, listed } = clientWith([page([item('a')], 'n-1'), page([item('b')])])
     store.subscribe(TENANT, () => {})
     await store.load(TENANT, ' build ')
-    await store.load(TENANT, ' build ', true)
+    await store.more(TENANT)
     expect(listed.mock.calls.map(([body]) => [body.cursor, body.titleContains])).toEqual([
       [null, 'build'],
       ['n-1', 'build'],
@@ -133,10 +136,10 @@ describe('the archived list (C29)', () => {
     expect(screen.getByText('title a').closest('li')?.textContent).toBe('title a')
     await act(async () => fireEvent.click(screen.getByRole('button', { name: '撤销归档' })))
     expect(unarchive).toHaveBeenCalledWith(expect.objectContaining({ session: 'a' }))
-    expect(listed).toHaveBeenCalledTimes(2)
     expect(loadList).toHaveBeenCalled()
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByText('没有已归档的会话。')).toBeTruthy()
+    await waitFor(() => expect(listed).toHaveBeenCalledTimes(2))
   })
 
   it('offers finding by title only past a glance of rows, and brings what it opened into view', async () => {
@@ -267,6 +270,7 @@ describe('the archived list (C29)', () => {
             rename={undefined}
             workspaces={workspaces}
             settings={{ read: async () => [] } as never}
+            denials={{ read: async () => [] } as never}
             tenant={TENANT}
             session="s-1"
             say={say}
@@ -365,4 +369,224 @@ describe('whether the open session is archived, as the client knows it', () => {
     await standing.restore(TENANT, 'scanned')
     expect(read()).toEqual([false, false, true, false])
   })
+})
+
+describe('the archived list open while others archive (C29)', () => {
+  const titles = () =>
+    [...document.querySelectorAll('.omne-archived-title')].map(node => node.textContent)
+  const undoOf = (session: string) =>
+    within(screen.getByText(`title ${session}`).closest('li')!).getByRole('button', {
+      name: '撤销归档',
+    })
+  const press = () =>
+    act(async () => fireEvent.click(screen.getByRole('button', { name: '已归档' })))
+  const see = (visibilityState: 'visible' | 'hidden') =>
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(visibilityState)
+
+  /** The module on a page, with the archived list a server holds in pages of `size`; it counts the reads and may hold their answers back. */
+  async function onThePage(size: number, ...sessions: string[]) {
+    vi.useFakeTimers()
+    onTestFinished(() => {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    })
+    const view = stubInView()
+    const fake = createFakeClient()
+    const server = { sessions, held: [] as (() => void)[], holding: false, down: false }
+    const listed = vi.fn(async ({ cursor }: { cursor: string | null }) => {
+      const from = cursor === null ? 0 : server.sessions.indexOf(cursor) + 1
+      const rows = server.sessions.slice(from, from + size)
+      const last = from + size >= server.sessions.length
+      const answer = server.down
+        ? { outcome: 'basis-unavailable' }
+        : page(
+            rows.map(name => item(name)),
+            last ? null : (rows.at(-1) ?? null),
+          )
+      if (server.holding) await new Promise<void>(let_go => server.held.push(let_go))
+      return answer
+    })
+    const unarchive = vi.fn(async ({ session }: { session: string }) => {
+      server.sessions = server.sessions.filter(name => name !== session)
+      return { outcome: 'succeeded', body: { kind: 'unarchived', controlId: 'c' } }
+    })
+    Object.assign(fake.client, { 'list-archived-sessions': listed, 'unarchive-session': unarchive })
+    await mountModule(fake.client, TENANT)
+    const pass = () => act(async () => vi.advanceTimersByTimeAsync(BACK_SETTLE_MS))
+    /** The server says the list of the tenant changed, and the burst settles. */
+    const moved = async (...now: string[]) => {
+      server.sessions = now
+      await act(async () => fake.listChanged())
+      await pass()
+    }
+    return { view, fake, server, listed, moved, pass }
+  }
+
+  it('is read again when the list of the tenant changed: once for a burst, and not while it is closed', async () => {
+    const { fake, listed, moved } = await onThePage(5, 'a')
+    await moved('b', 'a')
+    expect(listed).not.toHaveBeenCalled()
+    await press()
+    expect(titles()).toEqual(['title b', 'title a'])
+    expect(listed).toHaveBeenCalledTimes(1)
+    for (let told = 0; told < 4; told += 1) await act(async () => fake.listChanged())
+    await moved('c', 'b', 'a')
+    expect(titles()).toEqual(['title c', 'title b', 'title a'])
+    expect(listed).toHaveBeenCalledTimes(2)
+    await press()
+    await moved('a')
+    expect(listed).toHaveBeenCalledTimes(2)
+  })
+
+  it('a change told just before it is closed reads nothing', async () => {
+    const { fake, listed, pass } = await onThePage(5, 'a')
+    await press()
+    await act(async () => fake.listChanged())
+    await press()
+    await pass()
+    expect(listed).toHaveBeenCalledTimes(1)
+  })
+
+  it('a window out of sight reads nothing, and reads once when the person is back', async () => {
+    const { listed, moved, pass } = await onThePage(5, 'a')
+    await press()
+    see('hidden')
+    await moved('b', 'a')
+    expect(listed).toHaveBeenCalledTimes(1)
+    see('visible')
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'))
+      window.dispatchEvent(new Event('focus'))
+    })
+    await pass()
+    expect(listed).toHaveBeenCalledTimes(2)
+    expect(titles()).toEqual(['title b', 'title a'])
+  })
+
+  it('stays as far down as the person read it, and a row withdrawn below the first page is gone', async () => {
+    const { view, listed, moved } = await onThePage(2, 'a', 'b', 'c', 'd', 'e')
+    await press()
+    await act(async () => view.enter())
+    listed.mockClear()
+    await moved('a', 'b', 'd', 'e')
+    expect(titles()).toEqual(['title a', 'title b', 'title d', 'title e'])
+    expect(listed).toHaveBeenCalledTimes(2)
+  })
+
+  it('an answer asked for before the latest one is let go: no row twice, none back', async () => {
+    const { view, server, listed } = await onThePage(2, 'a', 'b', 'c', 'd')
+    await press()
+    server.holding = true
+    await act(async () => view.enter())
+    server.holding = false
+    await act(async () => fireEvent.click(undoOf('a')))
+    expect(titles()).toEqual(['title b', 'title c'])
+    await act(async () => server.held.splice(0).forEach(answer => answer()))
+    expect(titles()).toEqual(['title b', 'title c'])
+    await act(async () => view.enter())
+    expect(titles()).toEqual(['title b', 'title c', 'title d'])
+    expect(listed).toHaveBeenCalledTimes(4)
+  })
+
+  it('that changes while it is read is read once more after, however often it changed', async () => {
+    const { server, listed, moved } = await onThePage(5, 'a')
+    server.holding = true
+    await press()
+    await moved('b', 'a')
+    await moved('c', 'b', 'a')
+    expect(listed).toHaveBeenCalledTimes(1)
+    server.holding = false
+    await act(async () => server.held.splice(0).forEach(answer => answer()))
+    expect(titles()).toEqual(['title c', 'title b', 'title a'])
+    expect(listed).toHaveBeenCalledTimes(2)
+  })
+
+  it('a change told before an unarchive here is answered by the read that follows it, not by one more', async () => {
+    const { fake, listed, pass } = await onThePage(5, 'a', 'b')
+    await press()
+    await act(async () => {
+      fake.listChanged()
+      fireEvent.click(undoOf('a'))
+    })
+    await pass()
+    expect(titles()).toEqual(['title b'])
+    expect(listed).toHaveBeenCalledTimes(2)
+  })
+
+  it('an unarchive here takes its row at once, and the change Session tells of after it reads the pages shown once', async () => {
+    const { view, fake, server, listed, pass } = await onThePage(2, 'a', 'b', 'c', 'd')
+    await press()
+    await act(async () => view.enter())
+    listed.mockClear()
+    await act(async () => fireEvent.click(undoOf('a')))
+    expect(titles()).toEqual(['title b', 'title c', 'title d'])
+    expect(listed).not.toHaveBeenCalled()
+    server.sessions = ['b', 'c', 'd', 'e']
+    await act(async () => fake.listChanged())
+    await pass()
+    await pass()
+    expect(titles()).toEqual(['title b', 'title c', 'title d', 'title e'])
+    expect(listed).toHaveBeenCalledTimes(2)
+  })
+
+  it('says no list is empty while there are pages after the rows taken here', async () => {
+    const { pass } = await onThePage(1, 'a', 'b')
+    await press()
+    await act(async () => fireEvent.click(undoOf('a')))
+    expect(titles()).toEqual([])
+    expect(screen.queryByText('没有已归档的会话。')).toBeNull()
+    await pass()
+    expect(titles()).toEqual(['title b'])
+  })
+
+  it('the focus of a row withdrawn elsewhere goes to the row now in its place, and to the heading after the last', async () => {
+    const { moved } = await onThePage(5, 'a', 'b', 'c')
+    await press()
+    undoOf('b').focus()
+    // The window itself loses the focus: the element is told, and stays the active one.
+    fireEvent.blur(undoOf('b'))
+    await moved('a', 'c')
+    expect(document.activeElement).toBe(undoOf('c'))
+    await moved()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '已归档' }))
+  })
+
+  it('leaves the focus where it is when it is not on a row that left', async () => {
+    const { moved } = await onThePage(5, 'a', 'b')
+    await press()
+    undoOf('a').focus()
+    await moved('a')
+    expect(document.activeElement).toBe(undoOf('a'))
+    undoOf('a').blur()
+    await moved()
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('a list it can no longer read is said, and comes back with the next change', async () => {
+    const { server, moved } = await onThePage(5, 'a')
+    await press()
+    server.down = true
+    await moved('a')
+    expect(screen.getByText('已归档的会话暂时读不到。')).toBeTruthy()
+    server.down = false
+    await moved('b', 'a')
+    expect(titles()).toEqual(['title b', 'title a'])
+  })
+
+  it.each(['a change told', 'a next page asked for'])(
+    'as far down as it was before it could not be read, by %s',
+    async by => {
+      const { view, server, moved } = await onThePage(2, 'a', 'b', 'c', 'd', 'e', 'f')
+      await press()
+      await act(async () => view.enter())
+      server.down = true
+      if (by === 'a change told') await moved(...server.sessions)
+      else await act(async () => view.enter())
+      expect(screen.getByText('已归档的会话暂时读不到。')).toBeTruthy()
+      await moved(...server.sessions)
+      server.down = false
+      await moved(...server.sessions)
+      expect(titles()).toEqual(['title a', 'title b', 'title c', 'title d'])
+    },
+  )
 })

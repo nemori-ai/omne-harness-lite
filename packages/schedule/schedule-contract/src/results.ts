@@ -22,6 +22,7 @@ export const ScheduleErrorCodeSchema = z.enum([
   'dependency_blocked',
   'authority_unavailable',
   'search_limit',
+  'deadline_exceeded',
   'capacity_exceeded',
   'provider_failure',
   'unknown_feature',

@@ -1,8 +1,5 @@
 import { z } from 'zod'
-import {
-  calendarProbeInputSchema,
-  calendarSourceStandingSchema,
-} from '@omne-harness/calendar-contract'
+import { calendarProbeInputSchema } from '@omne-harness/calendar-contract'
 import type { CalendarSupplyJournal, CalendarSourceMaterialStore } from '@omne-harness/calendar'
 import { ackSchema, operationQuerySchema } from '../storage/schema.ts'
 import { read, write, query, recover, type AccessOptions } from './access.ts'
@@ -18,6 +15,7 @@ import {
   settledRunSchema,
   journalRunSchema,
   healthSchema,
+  storedStandingSchema,
   outstandingSchema,
   acknowledgementQuerySchema,
 } from './schema.ts'
@@ -78,7 +76,7 @@ export function createCalendarSqlSupplyStorage(
         write(
           options,
           { action: 'probe.record', systemScopeRef: payload.systemScopeRef, payload },
-          calendarSourceStandingSchema,
+          storedStandingSchema,
         ),
       prepareAcknowledgement: payload =>
         write(options, { action: 'ack.prepare', systemScopeRef: scope, payload }, ackSchema),
@@ -139,7 +137,7 @@ export function createCalendarSqlSupplyStorage(
             systemScopeRef: scope,
             intentDigest: digest({ calendarId, operationKey, fingerprint }),
           },
-          calendarSourceStandingSchema,
+          storedStandingSchema,
         )
       },
     },

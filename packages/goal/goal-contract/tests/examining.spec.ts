@@ -7,6 +7,7 @@ import {
   gapTable,
   GoalRecordSchema,
   handed,
+  handedNote,
   keptExamination,
   keptFindings,
   NO_EXAMINATION,
@@ -188,7 +189,10 @@ describe('an observation of a goal with criteria that wait', () => {
   })
 
   it('takes back the batch that is out when the goal settles', () => {
-    const spent = recordOf({ state: active({ rounds: 50 }), examination: out() })
+    const spent = recordOf({
+      state: active({ rounds: 50, attendance: 'unattended' }),
+      examination: out(),
+    })
     const step = observe(spent, {
       ...HOW,
       call: 'call/0',
@@ -203,15 +207,16 @@ describe('an observation of a goal with criteria that wait', () => {
     expect(step.record.examination.batch).toBeNull()
   })
 
-  it('settles by the budget when a batch is to be handed over and the examinations are used up', () => {
+  it('stops for the person when a batch is to be handed over and the examinations are used up', () => {
     const used = received({ ...out(EARLIER), used: 3 }, EARLIER, BOTH).examination
     const step = seen(recordOf({ examination: used }))
     if (step.kind !== 'next') throw new Error(step.kind)
     expect(step.record.state).toMatchObject({
-      status: 'settled',
-      outcome: { kind: 'exit', exit: 'X1', counts: 'failure' },
+      status: 'paused',
+      pause: { by: 'verdict', row: 3, exit: 'X1', spent: 'examinations' },
     })
     expect(step.handed).toBeNull()
+    expect(handedNote(step.record)).toContain('定的是查验 3 次，都用了')
   })
 
   it('does not ask the judge about a criterion that waits', () => {
@@ -230,7 +235,7 @@ describe('an observation of a goal with criteria that wait', () => {
 
   it('leaves the findings of a goal without such criteria as they are', () => {
     const home = bodyOf(HOME)
-    expect(withAwaited(home, out(), NOW, FOUND)).toBe(FOUND)
+    expect(withAwaited(home, out(), NOW.written, FOUND)).toBe(FOUND)
   })
 })
 
@@ -477,8 +482,8 @@ describe('random sequences of what happens to a batch, against a plain reference
   type Plain = {
     under: Record<string, Under>
     out: { ids: string[]; live: boolean } | null
-    /** A batch was handed over under the identity that stands now: no other is, until a write or a revision. */
-    handed: boolean
+    /** The identities a batch was handed over under: none is used twice. */
+    handed: Set<string>
   }
   const IDS = [A1, A2, A3]
   const VALUES = ['holds', 'fails', 'cannot-tell'] as const
@@ -495,7 +500,7 @@ describe('random sequences of what happens to a batch, against a plain reference
       const plain: Plain = {
         under: { A1: 'none', A2: 'none', A3: 'none' },
         out: null,
-        handed: false,
+        handed: new Set(),
       }
       const keyNow = (): BatchKey => ({ revision, written: `w${String(writes)}` })
       const trace: string[] = []
@@ -505,14 +510,16 @@ describe('random sequences of what happens to a batch, against a plain reference
           writes += 1
           for (const id of IDS) if (plain.under[id] !== 'none') plain.under[id] = 'stale'
           if (plain.out !== null) plain.out.live = false
-          plain.handed = false
           trace.push('w')
         } else if (kind === 'hand') {
           const ids = IDS.filter(() => next() < 0.6)
           if (ids.length === 0) continue
           examination = handed(examination, keyNow(), ids).examination
-          if (!plain.handed) plain.out = { ids, live: true }
-          plain.handed = true
+          const identity = `${String(revision)}/${String(writes)}`
+          if (plain.out?.live !== true && !plain.handed.has(identity)) {
+            plain.out = { ids, live: true }
+            plain.handed.add(identity)
+          }
           trace.push(`h${ids.join('')}`)
         } else if (kind === 'back' || kind === 'back-late') {
           const key =
@@ -521,7 +528,7 @@ describe('random sequences of what happens to a batch, against a plain reference
           const answers = Object.fromEntries(IDS.map(id => [id, { value, note: null, refs: [] }]))
           const got = received(examination, key, answers)
           examination =
-            got.taken && key.revision === revision && key.written === `w${String(writes)}`
+            got.taken && key.written === `w${String(writes)}`
               ? got.examination
               : got.taken
                 ? { ...examination, batch: null }
@@ -538,12 +545,8 @@ describe('random sequences of what happens to a batch, against a plain reference
             examination,
             new Set(IDS.filter(id => !touched.includes(id))),
           ).examination
-          for (const id of IDS) plain.under[id] = 'none'
-          plain.handed = false
-          if (plain.out !== null) {
-            if (plain.out.ids.some(id => touched.includes(id as CriterionId))) plain.out = null
-            else plain.out.live = false
-          }
+          for (const id of touched) plain.under[id] = 'none'
+          if (plain.out?.ids.some(id => touched.includes(id as CriterionId))) plain.out = null
           trace.push(`r${touched.join('')}`)
         }
         inputs.add(trace.join(' '))
@@ -551,7 +554,7 @@ describe('random sequences of what happens to a batch, against a plain reference
           const waited = plain.out !== null && plain.out.live && plain.out.ids.includes(id)
           const under = plain.under[id]!
           const expected = waited ? 'gathering' : under === 'none' ? 'no-evidence' : under
-          expect(awaitedReading(id, examination, keyNow()), trace.join(' ')).toBe(expected)
+          expect(awaitedReading(id, examination, keyNow().written), trace.join(' ')).toBe(expected)
           checked += 1
         }
       }

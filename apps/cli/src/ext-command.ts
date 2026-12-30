@@ -256,6 +256,11 @@ async function checkData(context: Context, held: Held, given: string): Promise<E
   )
     return answer(context, result)
   const { reason } = result.body as { reason?: string }
+  if (reason === 'a-directory-category')
+    return usageError(
+      output,
+      `omne ext impact: a ${held.category} is made from a directory: write its files and give --dir <directory>. How: omne ext help ${held.category}\n`,
+    )
   const says = reason === undefined ? '+ it would be taken' : `! it would be refused: ${reason}`
   output.stdout(`${held.category} ${held.name}, publish:\n  ${says}\n`)
   return reason === undefined ? 0 : 3
@@ -420,8 +425,15 @@ async function runExt(
     output.stdout(EXT_GUIDE)
     return 0
   }
-  if (Object.hasOwn(AS_ASSET, action))
-    return runAsset([AS_ASSET[action as keyof typeof AS_ASSET], ...rest], output, environment)
+  if (Object.hasOwn(AS_ASSET, action)) {
+    const asset = AS_ASSET[action as keyof typeof AS_ASSET]
+    const code = await runAsset([asset, ...rest], output, environment)
+    if (action === 'publish' && code === 3)
+      output.stderr(
+        'omne ext publish: it was refused and nothing was published. Which part and why: omne ext impact. How one is written: omne ext help <category>\n',
+      )
+    return code
+  }
   if (!isAction(action)) return usageError(output, `${unrecognized('ext')}${EXT_GUIDE}`)
   const rule: Rule = RULES[action]
   const valued = [serverOption, ...(rule.accepted ?? [])]

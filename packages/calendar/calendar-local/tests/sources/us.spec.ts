@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import type { ServerResponse } from 'node:http'
 import { expect, it } from 'vitest'
 import { computeUsFederalCalendar, parseFederalRegisterClosures } from '@omne-harness/calendar'
-import { acquiredAt, knowledgeAsOf, server, source, sendJson, usWindow } from './fixtures.ts'
+import { instantSchema } from '@omne-harness/calendar-contract'
+import { acquiredAt, knowledgeAsOf, sendUndated, server, source, usWindow } from './fixtures.ts'
 
 const hit = {
   document_number: '2025-001',
@@ -10,6 +13,26 @@ const hit = {
   publication_date: '2025-12-20',
   signing_date: '2025-12-19',
   raw_text_url: 'https://www.federalregister.gov/body/2025-001',
+}
+const bodyOf = (document: string) => `[FR Doc No: ${document}] Executive departments are`
+type Totals = Readonly<{
+  count?: number | undefined
+  total_pages?: number | undefined
+  next?: string
+}>
+/** One page of the list as the API gives it: with its totals, and with no date of its own. */
+function sendPage(response: ServerResponse, results: readonly unknown[], totals: Totals = {}) {
+  const { next = null, ...stated } = totals
+  sendUndated(
+    response,
+    JSON.stringify({
+      count: results.length,
+      total_pages: 1,
+      ...stated,
+      results,
+      next_page_url: next,
+    }),
+  )
 }
 const other = {
   document_number: '2025-002',
@@ -25,20 +48,19 @@ it.each(['duplicate', 'body budget'] as const)(
       const url = new URL(request.url ?? '/', 'https://www.federalregister.gov')
       if (url.pathname.startsWith('/body/')) {
         bodyRequests++
-        response.writeHead(200, { 'last-modified': 'Mon, 01 Jun 2026 00:00:00 GMT' })
-        response.end('Executive departments are closed on December 24, 2025.')
+        response.writeHead(200)
+        response.end(`${bodyOf(hit.document_number)} closed on December 24, 2025.`)
         return
       }
       if (url.searchParams.has('page')) {
-        sendJson(response, {
-          results: [
-            { ...hit, document_number: failure === 'duplicate' ? hit.document_number : '2025-003' },
-          ],
-          next_page_url: null,
-        })
+        sendPage(
+          response,
+          [{ ...hit, document_number: failure === 'duplicate' ? hit.document_number : '2025-003' }],
+          { count: 2, total_pages: 2 },
+        )
       } else {
         url.searchParams.set('page', '2')
-        sendJson(response, { results: [hit], next_page_url: url.href })
+        sendPage(response, [hit], { count: 2, total_pages: 2, next: url.href })
       }
     })
     const result = await source('federal-register-eo-feed', {
@@ -59,24 +81,21 @@ it.each(['duplicate', 'body budget'] as const)(
 it('requests explicit FR fields and scan floor, fetches only hits, and preserves half-day text', async () => {
   const requested: string[] = []
   const queries: URLSearchParams[] = []
-  const body = 'Executive departments are closed for the last half of December 24, 2025.'
+  const body = `${bodyOf(hit.document_number)} closed for the last half of December 24, 2025.`
   const origin = await server((request, response) => {
     const url = new URL(request.url ?? '/', 'https://www.federalregister.gov')
     requested.push(url.pathname)
     if (url.pathname.startsWith('/body/')) {
-      response.writeHead(200, {
-        'content-type': 'text/plain',
-        'last-modified': 'Mon, 01 Jun 2026 00:00:00 GMT',
-      })
+      response.writeHead(200, { 'content-type': 'text/plain' })
       response.end(body)
       return
     }
     queries.push(url.searchParams)
     if (url.searchParams.get('page') === '2')
-      sendJson(response, { results: [other], next_page_url: null })
+      sendPage(response, [other], { count: 2, total_pages: 2 })
     else {
       url.searchParams.set('page', '2')
-      sendJson(response, { results: [hit], next_page_url: url.href })
+      sendPage(response, [hit], { count: 2, total_pages: 2, next: url.href })
     }
   })
   const adapter = source('federal-register-eo-feed', {
@@ -97,9 +116,14 @@ it('requests explicit FR fields and scan floor, fetches only hits, and preserves
       'executive_order_number',
     ])
     expect(query.get('conditions[publication_date][gte]')).toBe('2024-01-01')
+    // Read on the evening of November 2 in Washington: November 1 is the last day that has ended there.
+    expect(query.get('conditions[publication_date][lte]')).toBe('2026-11-01')
     expect(query.get('conditions[presidential_document_type][]')).toBe('executive_order')
   }
-  expect(result.material.knowledgeAsOf).toBe('2026-06-01T00:00:00.000Z')
+  expect(result.material.knowledgeAsOf).toBe('2026-11-02T04:59:59.999Z')
+  expect(result.material.transportEvidence?.map(item => item.knowledgeBasis)).toEqual(
+    Array(3).fill(expect.stringMatching(/#complete-through=2026-11-01$/)),
+  )
   const bundle = JSON.parse(Buffer.from(result.material.content).toString())
   expect(bundle.responses).toHaveLength(3)
   expect(bundle.bodies['2025-001']).toBe(body)
@@ -114,6 +138,7 @@ it.each([
   'foreign body',
   'foreign next',
   'missing body',
+  'page in the place of a body',
   'empty list',
 ])('rejects FR %s without claiming complete acquisition', async failure => {
   let bodies = 0
@@ -121,23 +146,21 @@ it.each([
     const url = new URL(request.url ?? '/', 'https://www.federalregister.gov')
     if (url.pathname.startsWith('/body/')) {
       bodies++
-      sendJson(response, { body: 'x'.repeat(500) })
+      if (failure === 'page in the place of a body') response.end('<html>blocked</html>')
+      else sendUndated(response, bodyOf('2025-001') + 'x'.repeat(500))
       return
     }
     if (failure === 'page limit') {
       url.searchParams.set('page', '2')
-      sendJson(response, { results: [other], next_page_url: url.href })
+      sendPage(response, [other], { next: url.href })
       return
     }
     if (failure === 'foreign next') {
-      sendJson(response, {
-        results: [other],
-        next_page_url: 'https://evil.example/api/v1/documents.json',
-      })
+      sendPage(response, [other], { next: 'https://evil.example/api/v1/documents.json' })
       return
     }
     if (failure === 'empty list') {
-      sendJson(response, { results: [], next_page_url: null })
+      sendPage(response, [])
       return
     }
     const documents =
@@ -154,7 +177,7 @@ it.each([
                     : hit.raw_text_url,
             },
           ]
-    sendJson(response, { results: documents, next_page_url: null })
+    sendPage(response, documents)
   })
   const adapter = source('federal-register-eo-feed', {
     usWindow,
@@ -168,6 +191,29 @@ it.each([
   const result = await adapter.acquire({ acquiredAt })
   expect(result.kind).toBe('unavailable')
   if (failure === 'foreign body') expect(bodies).toBe(0)
+})
+it('takes the list and the bodies as the Federal Register gave them', async () => {
+  const recorded = (file: string) =>
+    readFile(new URL(`../../data/seeds/evidence/${file}`, import.meta.url))
+  const origin = await server(async (request, response) => {
+    const document = request.url?.match(/(\d{4}-\d+)\.txt$/)?.[1]
+    response.writeHead(200, { 'content-type': document ? 'text/plain' : 'application/json' })
+    response.end(await recorded(document ? `fr-${document}.txt` : 'fr-bounded.json'))
+  })
+  const read = instantSchema.parse('2026-11-03T13:19:54.729Z')
+  const result = await source('federal-register-eo-feed', {
+    usWindow: { ...usWindow, federalRegisterScanFloor: '2025-01-01' },
+    testEndpoints: { origins: { 'https://www.federalregister.gov': origin } },
+  }).acquire({ acquiredAt: read })
+  if (result.kind !== 'acquired') throw new Error(result.reason)
+  expect(result.material.knowledgeAsOf).toBe('2026-11-03T04:59:59.999Z')
+  const parsed = parseFederalRegisterClosures({ ...result.material, reference: 'test:recorded' })
+  if (parsed.kind !== 'success') throw new Error(JSON.stringify(parsed))
+  expect(parsed.contribution.days.map(day => day.date)).toEqual([
+    '2025-01-09',
+    '2025-12-24',
+    '2025-12-26',
+  ])
 })
 it('computes only the explicitly configured federal window with real rules knowledge', async () => {
   expect((await source('usc-6103-computed-rules').acquire({ acquiredAt })).kind).toBe('unavailable')
@@ -228,35 +274,58 @@ it('refuses an absent Vacanza artifact', async () => {
   )
 })
 
-it.each([
-  'complete',
-  'missing count',
-  'wrong count',
-  'wrong pages',
-  'outside cutoff',
-  'cutoff before floor',
-])('validates a bounded FR publication corpus: %s', async shape => {
-  let query: URLSearchParams | undefined
-  const origin = await server((request, response) => {
-    query = new URL(request.url ?? '/', 'https://www.federalregister.gov').searchParams
-    sendJson(response, {
-      results: [
-        { ...other, publication_date: shape === 'outside cutoff' ? '2026-01-01' : '2025-12-21' },
-      ],
-      ...(shape === 'missing count' ? {} : { count: shape === 'wrong count' ? 2 : 1 }),
-      total_pages: shape === 'wrong pages' ? 2 : 1,
-      next_page_url: null,
+it.each<[string, Totals & { publication_date?: string }, string]>([
+  ['whole', {}, 'acquired'],
+  ['without its count', { count: undefined }, 'unavailable'],
+  ['without its pages', { total_pages: undefined }, 'unavailable'],
+  ['with another count', { count: 2 }, 'unavailable'],
+  ['with another number of pages', { total_pages: 2 }, 'unavailable'],
+  ['past the last day that ended', { publication_date: '2026-11-02' }, 'unavailable'],
+])(
+  'a Federal Register scan %s, %j, is %s',
+  async (_shape, { publication_date, ...totals }, kind) => {
+    const origin = await server((_request, response) =>
+      sendPage(response, [{ ...other, ...(publication_date && { publication_date }) }], totals),
+    )
+    const adapter = source('federal-register-eo-feed', {
+      usWindow,
+      testEndpoints: { origins: { 'https://www.federalregister.gov': origin } },
     })
+    expect((await adapter.acquire({ acquiredAt })).kind).toBe(kind)
+  },
+)
+it('refuses a scan whose floor no day has reached', async () => {
+  const adapter = source('federal-register-eo-feed', {
+    usWindow: { ...usWindow, start: '2026-11-02', federalRegisterScanFloor: '2026-11-02' },
+    testEndpoints: { origins: { 'https://www.federalregister.gov': 'http://127.0.0.1:1' } },
+  })
+  expect(await adapter.acquire({ acquiredAt })).toEqual({
+    kind: 'unavailable',
+    reason: 'Federal Register cutoff precedes its scan floor',
+  })
+})
+it('finds the Federal Register unchanged while no order was added, though the scan says how far it went', async () => {
+  let results = [other]
+  const origin = await server((request, response) => {
+    const url = new URL(request.url ?? '/', 'https://www.federalregister.gov')
+    const through = url.searchParams.get('conditions[publication_date][lte]')
+    sendUndated(
+      response,
+      JSON.stringify({
+        description: `Documents published to ${through}`,
+        count: results.length,
+        total_pages: 1,
+        results,
+      }),
+    )
   })
   const adapter = source('federal-register-eo-feed', {
-    usWindow: {
-      ...usWindow,
-      federalRegisterScanThrough: shape === 'cutoff before floor' ? '2023-12-31' : '2025-12-31',
-    },
+    usWindow,
     testEndpoints: { origins: { 'https://www.federalregister.gov': origin } },
   })
-  const result = await adapter.acquire({ acquiredAt })
-  expect(result.kind).toBe(shape === 'complete' ? 'acquired' : 'unavailable')
-  if (shape === 'complete')
-    expect(query?.get('conditions[publication_date][lte]')).toBe('2025-12-31')
+  const first = await adapter.probe({ previous: null, observedAt: acquiredAt })
+  const nextDay = instantSchema.parse('2026-11-04T00:00:00.000Z')
+  expect((await adapter.probe({ previous: first, observedAt: nextDay })).kind).toBe('unchanged')
+  results = [other, { ...other, document_number: '2025-004' }]
+  expect((await adapter.probe({ previous: first, observedAt: nextDay })).kind).toBe('changed')
 })

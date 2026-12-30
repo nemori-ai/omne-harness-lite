@@ -2,7 +2,7 @@ import type { TenantId } from '@omne-harness/public-contract'
 import type { ScheduleProtocol } from '@omne-harness/schedule-protocol'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { plainOf } from './jobs.ts'
-import { UNREADABLE_TEXT, type Answer, type Reading } from './reading.ts'
+import { notWrittenText, type Answer, type Reading, type Sent } from './reading.ts'
 import type { ScheduleCard, Succeeded } from './words.ts'
 
 type Client = ClientOf<ScheduleProtocol>
@@ -126,9 +126,9 @@ const VERBS: Readonly<Record<Act, string>> = {
   cancel: '取消订阅',
 }
 const FAILED: Readonly<Record<Act, string>> = {
-  subscribe: '没有订上。',
-  change: '参数没有改成。',
-  cancel: '没有取消成。',
+  subscribe: '没有订上',
+  change: '参数没有改成',
+  cancel: '没有取消成',
 }
 export const UNKNOWN_TEXT: Readonly<Record<Act, string>> = {
   subscribe: '不知道订没订上。',
@@ -152,14 +152,13 @@ export type Settled =
   | Readonly<{ kind: 'not-done' }>
   | Readonly<{ kind: 'unknown' }>
 
-export function settledOf(act: Act, reading: Reading<ScheduleCard>): Settled {
+export function settledOf(act: Act, reading: Reading<ScheduleCard>, sent: Sent): Settled {
   if (reading.kind === 'read') return { kind: 'done', card: reading.value }
   if (reading.kind === 'reading') return { kind: 'unknown' }
   if (reading.kind === 'unreadable') {
     if (reading.reason === 'denied') return { kind: 'told', text: `你没有权限${VERBS[act]}。` }
-    if (reading.reason === 'not-sent' || reading.reason === 'protocol-rejected')
-      return { kind: 'told', text: `${VERBS[act]}没有发出：${UNREADABLE_TEXT[reading.reason]}` }
-    return { kind: 'unknown' }
+    const text = notWrittenText(reading.reason, sent, VERBS[act], FAILED[act])
+    return text === undefined ? { kind: 'unknown' } : { kind: 'told', text }
   }
   const { outcome, body } = reading
   if (outcome === 'not-committed') return { kind: 'not-done' }
@@ -169,7 +168,7 @@ export function settledOf(act: Act, reading: Reading<ScheduleCard>): Settled {
     const code = (body as { code?: unknown } | undefined)?.code
     return {
       kind: 'told',
-      text: (typeof code === 'string' ? CODES[code] : undefined) ?? FAILED[act],
+      text: (typeof code === 'string' ? CODES[code] : undefined) ?? `${FAILED[act]}。`,
     }
   }
   return { kind: 'unknown' }

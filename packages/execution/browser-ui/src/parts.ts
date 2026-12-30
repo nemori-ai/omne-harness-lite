@@ -74,7 +74,7 @@ export const browserPage = definePart({
 export const browserRemembered = definePart({
   name: 'browser.page.remembered',
   label: '记住的账号',
-  summary: '每个网站记住的账号：网站、名字、记住的时刻，换密码与删除',
+  summary: '每个网站记住的账号：网站、记着哪几样、最近记住的时刻，逐样替换与整组删除',
   within: 'browser.page',
   depths: ['tokens', 'style'],
 })
@@ -82,7 +82,7 @@ export const browserRemembered = definePart({
 export const browserRememberedRow = definePart({
   name: 'browser.page.remembered.row',
   label: '一个记住的账号',
-  summary: '一个网站的账号：网站、名字与时刻，换一个密码、删除',
+  summary: '一个网站的账号：网站、记着哪几样与时刻，换用户名、换密码、删除整组',
   within: 'browser.page.remembered',
   depths: ['tokens', 'style'],
   when: '有记住的账号时',
