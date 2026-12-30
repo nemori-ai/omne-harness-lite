@@ -88,6 +88,7 @@ export const sessionDiagnosticEvent = defineEvent({
         'close',
         'release',
         'control',
+        'task',
       ],
     },
     reason: { kind: 'enum', values: DIAGNOSTIC_REASONS },
