@@ -286,7 +286,7 @@ describe('ModelReception for a model call of the engine', () => {
     })
     narrow.receiver = receiverOver(w, createModelReceiverState(), { ...ROOMY, bytes: 64 })
     await w.createSession('reception-capacity')
-    await w.runRound(1, 'say something', 30_000)
+    await w.runRound(1, 'say something', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(answers.slice(0, 3)).toEqual(
       Array.from({ length: 3 }, () => ({

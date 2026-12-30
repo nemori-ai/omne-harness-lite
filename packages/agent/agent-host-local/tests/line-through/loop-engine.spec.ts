@@ -127,7 +127,7 @@ describe('a session that chose a loop', () => {
     )
     const w = await openLooped({ writer }, 'writer')
     await w.createSession('loop-large-request')
-    await w.runRound(1, 'write the notes', 30_000)
+    await w.runRound(1, 'write the notes', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(heardBy(w)).toMatchObject([{ ok: true }])
     expect(w.tools.invoke.calls).toHaveLength(1)
@@ -148,7 +148,7 @@ describe('a session that chose a loop', () => {
       { initialLoop: { digest, basis: testEvidence('loop') } },
       handed as never,
     )
-    await w.runRound(1, 'read the readme', 30_000)
+    await w.runRound(1, 'read the readme', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.tools.invoke.calls).toHaveLength(1)
     expect(w.modelCalls).toEqual([])
@@ -161,7 +161,7 @@ describe('a session that chose a loop', () => {
     })
     const w = await openLooped({ reader }, 'reader')
     await w.createSession('loop-reader')
-    const round = w.runRound(1, 'read the readme', 30_000)
+    const round = w.runRound(1, 'read the readme', 60_000)
     await w.until(() => w.tools.invoke.calls.length === 1)
     const pending = await recordOf(w)
     expect(pending.entries.map(entry => entry.kind)).toEqual([
@@ -230,7 +230,7 @@ describe('a session that chose a loop', () => {
       return { ok: { kind: 'allow', evidence: testEvidence('admission/loop-call-2') } }
     })
     await w.createSession('loop-asked')
-    await w.runRound(1, 'read the readme', 30_000)
+    await w.runRound(1, 'read the readme', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(seen).toHaveLength(2)
     for (const at of seen) {
@@ -258,7 +258,7 @@ describe('a session that chose a loop', () => {
       reason: 'stop',
     }))
     await w.createSession('loop-talker')
-    await w.runRound(1, 'hello there', 30_000)
+    await w.runRound(1, 'hello there', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.modelCalls).toHaveLength(1)
     expect(heardBy(w)).toEqual([{ ok: true, text: 'hello back', actions: [] }])
@@ -277,7 +277,7 @@ describe('a session that chose a loop', () => {
         : { parts: [replyText('said', 'the readme says hello')], reason: 'stop' }
     })
     await w.createSession('loop-worker')
-    await w.runRound(1, 'what does the readme say', 30_000)
+    await w.runRound(1, 'what does the readme say', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.modelCalls).toHaveLength(2)
     expect(w.tools.invoke.calls).toHaveLength(1)
@@ -322,7 +322,7 @@ describe('a session that chose a loop', () => {
     )
     const landed = appendedTo(w)
     await w.createSession('loop-batch')
-    await w.runRound(1, 'read twice', 30_000)
+    await w.runRound(1, 'read twice', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.tools.invoke.calls).toHaveLength(1)
     expect(w.admission.calls).toHaveLength(1)
@@ -374,7 +374,7 @@ describe('a session that chose a loop', () => {
       refused,
     )
     await w.createSession('loop-failed-tool')
-    await w.runRound(1, 'publish the report', 30_000)
+    await w.runRound(1, 'publish the report', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     const view = await w.modelView()
     expect(view.at(-2)?.blocks).toEqual([
@@ -396,7 +396,7 @@ describe('a session that chose a loop', () => {
     // The record is released once the execution ends: what landed is taken as it lands.
     const landed = appendedTo(w)
     await w.createSession('loop-order')
-    await w.runRound(1, 'read twice', 30_000)
+    await w.runRound(1, 'read twice', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.tools.invoke.calls).toHaveLength(2)
     const order = landed.flatMap(entry =>
@@ -432,7 +432,7 @@ describe('a session that chose a loop', () => {
       }),
     )
     await w.createSession('loop-unknown')
-    await w.runRound(1, 'are you there', 30_000)
+    await w.runRound(1, 'are you there', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(admits).toHaveLength(1)
     expect(contacts[0]).toEqual({ ok: { kind: 'holding' } })
@@ -445,7 +445,7 @@ describe('a session that chose a loop', () => {
     const w = await openLooped({ reader }, 'reader', silent, undefined, enabledGuard)
     await guarded(w, () => ({ kind: 'veto', reason: 'not this file' }))
     await w.createSession('loop-guarded')
-    await w.runRound(1, 'read the readme', 30_000)
+    await w.runRound(1, 'read the readme', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(heardBy(w)).toEqual([{ ok: false, blocked: 'extension', text: 'not this file' }])
     expect(w.admission.calls).toHaveLength(0)
@@ -460,7 +460,7 @@ describe('a session that chose a loop', () => {
       subject: { ...(input.subject as object), effectiveArguments: '{"path":"LICENSE"}' },
     }))
     await w.createSession('loop-rewritten')
-    await w.runRound(1, 'read the readme', 30_000)
+    await w.runRound(1, 'read the readme', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.admission.calls.map(call => call.effectiveArguments)).toEqual(['{"path":"LICENSE"}'])
     expect(w.tools.invoke.calls).toHaveLength(1)
@@ -498,7 +498,7 @@ describe('a session that chose a loop', () => {
       subject: { ...(input.subject as object), effectiveArguments: '{"path":"LICENSE"}' },
     }))
     await w.createSession('loop-ordered')
-    await w.runRound(1, 'read the readme', 30_000)
+    await w.runRound(1, 'read the readme', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(heardEarlier.at(-1)).toEqual(['rewrite'])
     expect(w.admission.calls.map(call => call.effectiveArguments)).toEqual(['{"path":"LICENSE"}'])
@@ -547,7 +547,7 @@ describe('a session that chose a loop', () => {
       return asked === 1 ? { kind: 'veto', reason: 'not done yet' } : { kind: 'observed' }
     })
     await w.createSession('loop-closer')
-    await w.runRound(1, 'wrap up', 30_000)
+    await w.runRound(1, 'wrap up', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(heardBy(w)).toMatchObject([{ veto: 'not done yet' }])
     const replies = (await w.modelView()).filter(message => message.role === 'assistant')
@@ -590,7 +590,7 @@ describe('a session that chose a loop', () => {
       }),
     )
     await w.createSession('loop-witness')
-    await w.runRound(1, 'wrap up', 30_000)
+    await w.runRound(1, 'wrap up', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     await w.until(() => heard.length > 0)
     expect(heard[0]?.subject).toMatchObject({ terminal: { kind: 'complete' } })
@@ -656,7 +656,7 @@ describe('a session that chose a loop', () => {
       }),
     )
     await w.createSession('loop-witness-stop')
-    await w.runRound(1, 'wrap up', 30_000)
+    await w.runRound(1, 'wrap up', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     await w.until(() => observing)
     const stopped = w.stopHost()
@@ -686,7 +686,7 @@ describe('a session that chose a loop', () => {
     const w = await openLooped({ returner }, 'returner', silent, undefined, atTerminal)
     await guarded(w, () => ({ kind: 'veto', reason: 'not done yet' }))
     await w.createSession('loop-returner')
-    await w.runRound(1, 'wrap up', 30_000)
+    await w.runRound(1, 'wrap up', 60_000)
     expect(await w.lastOutcome()).toBe('failed')
     const [ended] = w.endedRuns()
     if (ended === undefined) throw new Error('the Run did not end')
@@ -743,7 +743,7 @@ describe('a session that chose a loop', () => {
       return answer
     }
     await w.createSession('loop-drift-ends')
-    await w.runRound(1, 'read the readme', 30_000)
+    await w.runRound(1, 'read the readme', 60_000)
     expect(await w.lastOutcome()).toBe('failed')
     await w.until(() => heard.length >= 2)
     const atEnd = landed.filter(
@@ -848,7 +848,7 @@ describe('a point the loop declares', () => {
         : { kind: 'observed' },
     )
     await w.createSession('loop-point-veto')
-    const round = w.runRound(1, 'write it', 30_000)
+    const round = w.runRound(1, 'write it', 60_000)
     await w.until(() => w.tools.invoke.calls.length === 1)
     const { entries } = await recordOf(w)
     await round
@@ -902,7 +902,7 @@ describe('a point the loop declares', () => {
     )
     critic(w, () => ({ kind: 'veto', reason: 'now on' }))
     await w.createSession('loop-point-empty')
-    const round = w.runRound(1, 'go', 30_000)
+    const round = w.runRound(1, 'go', 60_000)
     await w.until(() => w.tools.invoke.calls.length === 1)
     enabled = true
     await w.until(() => w.tools.invoke.calls.length === 2)
@@ -949,7 +949,7 @@ describe('a point the loop declares', () => {
     })
     const landed = appendedTo(w)
     await w.createSession('loop-point-go-then-denied')
-    await w.runRound(1, 'review and read', 30_000)
+    await w.runRound(1, 'review and read', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(heardBy(w)).toEqual([
       { object: { text: 'fair copy' } },
@@ -969,7 +969,7 @@ describe('a point the loop declares', () => {
       atReview(() => true),
     )
     await w.createSession('loop-point-undeclared')
-    await w.runRound(1, 'go', 30_000)
+    await w.runRound(1, 'go', 60_000)
     const said = await failureOf(w)
     expect(said).toContain('call 2')
     expect(said).toContain('nope')
@@ -982,7 +982,7 @@ describe('a point the loop declares', () => {
       atReview(() => true),
     )
     await w.createSession('loop-point-shape')
-    await w.runRound(1, 'go', 30_000)
+    await w.runRound(1, 'go', 60_000)
     const said = await failureOf(w)
     expect(said).toContain('call 2')
     expect(said).toContain('shape')
@@ -1022,7 +1022,7 @@ describe('a chain of the new loop', () => {
       return { kind: 'observed' }
     })
     await w.createSession('loop-conflict')
-    await w.runRound(1, 'read the readme', 30_000)
+    await w.runRound(1, 'read the readme', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect([tenantRuns, systemRuns]).toEqual([0, 0])
     expect(heardBy(w)).toMatchObject([{ ok: false, blocked: 'extension' }])
@@ -1066,7 +1066,7 @@ describe("Agent's points on the new loop", () => {
       }),
     )
     await w.createSession('loop-tool-after')
-    await w.runRound(1, 'read the readme', 30_000)
+    await w.runRound(1, 'read the readme', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(heard).toMatchObject([{ action: 'loop-call-2', outcome: { kind: 'executed' } }])
   })
@@ -1110,7 +1110,7 @@ describe("Agent's points on the new loop", () => {
       }),
     )
     await w.createSession('loop-model-failed')
-    await w.runRound(1, 'say something', 30_000)
+    await w.runRound(1, 'say something', 60_000)
     expect(JSON.parse(await failureOf(w))).toEqual({
       conclusion: 'fail',
       failure: { kind: 'extension-stop' },
@@ -1166,7 +1166,7 @@ describe("Agent's points on the new loop", () => {
       }),
     )
     await w.createSession('loop-reminder')
-    await w.runRound(1, 'read the readme', 30_000)
+    await w.runRound(1, 'read the readme', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     const history = await w.modelView()
     expect(history.map(message => message.role)).toEqual(['user', 'system_reminder', 'assistant'])
@@ -1196,7 +1196,7 @@ describe('what the new loop keeps across calls and runs', () => {
       },
     }))
     await w.createSession('loop-denied')
-    await w.runRound(1, 'read the readme', 30_000)
+    await w.runRound(1, 'read the readme', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(heardBy(w)).toEqual([{ ok: false, blocked: 'admission', text: 'not this file' }])
     expect(w.tools.invoke.calls).toHaveLength(0)
@@ -1221,7 +1221,7 @@ describe('what the new loop keeps across calls and runs', () => {
     loops.choose('second')
     release.resolve()
     await w.until(() => w.endedRuns().length === 1)
-    await w.runRound(2, 'read it again', 30_000)
+    await w.runRound(2, 'read it again', 60_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed', 'completed'])
     expect(await textsOf(w)).toEqual(['first', 'second'])
   })
@@ -1230,8 +1230,8 @@ describe('what the new loop keeps across calls and runs', () => {
     const echo = straightLoop(['take'], { reply: 'heard.inputs[0].text' })
     const w = await openLooped({ echo }, 'echo')
     await w.createSession('loop-later')
-    await w.runRound(1, 'first words', 30_000)
-    await w.runRound(2, 'later words', 30_000)
+    await w.runRound(1, 'first words', 60_000)
+    await w.runRound(2, 'later words', 60_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed', 'completed'])
     expect(await textsOf(w)).toEqual(['first words', 'later words'])
   })

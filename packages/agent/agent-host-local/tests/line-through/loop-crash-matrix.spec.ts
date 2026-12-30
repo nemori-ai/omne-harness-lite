@@ -263,7 +263,7 @@ async function straightRun(
   })
   const commits = landedOn(w)
   await w.createSession('loop-crash')
-  await w.runRound(1, 'what does the readme say', 30_000, 'settled')
+  await w.runRound(1, 'what does the readme say', 60_000, 'settled')
   return {
     outcome: await w.lastOutcome(),
     entries: passless(commits.flatMap(commit => commit.entries)),

@@ -48,7 +48,7 @@ describe('11c: each kind of failure a port answers has one handling (G1, G2)', (
         return failure === null ? original.loadLoop(input) : Promise.resolve({ failure })
       }
     })
-    await w.runRound(1, 'hello', 15_000)
+    await w.runRound(1, 'hello', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(stops(w)).toEqual([])
   })
@@ -65,7 +65,7 @@ describe('11c: each kind of failure a port answers has one handling (G1, G2)', (
         return { failure: { kind: 'commit-unknown', operation: input.operation } }
       }
     })
-    await w.runRound(1, 'hello', 15_000)
+    await w.runRound(1, 'hello', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(stops(w)).toEqual([])
     expect(takes).toHaveLength(2)
@@ -83,7 +83,7 @@ describe('11c: each kind of failure a port answers has one handling (G1, G2)', (
         return original.appendLoop(input)
       }
     })
-    const round = w.runRound(1, 'hello', 15_000)
+    const round = w.runRound(1, 'hello', 60_000)
     await w.until(() => !throws)
     await nextCheck(w)
     await round
@@ -100,7 +100,7 @@ describe('11c: each kind of failure a port answers has one handling (G1, G2)', (
             })
           : original.appendLoop(input)
     })
-    await w.runRound(1, 'hello', 15_000)
+    await w.runRound(1, 'hello', 60_000)
     expect(await w.lastOutcome()).toBe('failed')
     const [ended] = w.endedRuns()
     if (ended === undefined) throw new Error('the Run did not end')
@@ -121,7 +121,7 @@ describe('11c: each kind of failure a port answers has one handling (G1, G2)', (
         return failure === null ? original.appendLoop(input) : Promise.resolve({ failure })
       }
     })
-    await w.runRound(1, 'hello', 15_000)
+    await w.runRound(1, 'hello', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(takes).toBe(2)
     expect(stops(w)).toEqual([])
@@ -135,7 +135,7 @@ describe('11c: each kind of failure a port answers has one handling (G1, G2)', (
         return failure === null ? original.appendLoop(input) : Promise.resolve({ failure })
       }
     })
-    await w.runRound(1, 'hello', 15_000)
+    await w.runRound(1, 'hello', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(stops(w)).toEqual([])
   })

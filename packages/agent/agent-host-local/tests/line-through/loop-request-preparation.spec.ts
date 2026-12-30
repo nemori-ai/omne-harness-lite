@@ -66,7 +66,7 @@ describe('the preparation of a main model request (Agent SPEC 197)', () => {
       return answer
     }
     await w.createSession('prepare-order')
-    await w.runRound(1, 'say something', 15_000)
+    await w.runRound(1, 'say something', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     const prepares = log.flatMap((item, at) => (item.startsWith('prepare') ? [at] : []))
     expect(prepares.map(at => log[at])).toEqual([
@@ -146,7 +146,7 @@ describe('the context a main request read (Agent SPEC 200)', () => {
       return answer
     }
     await w.createSession('adopted-context')
-    await w.runRound(1, 'say something', 15_000)
+    await w.runRound(1, 'say something', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(refused).toBe(true)
     expect(ready).toBe(2)

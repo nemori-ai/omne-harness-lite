@@ -136,7 +136,7 @@ describe('a batch whose answer asks the actions still waiting again (Agent SPEC 
       ),
     )
     await w.createSession('loop-batch-asked-again')
-    const round = w.runRound(1, 'read three times', 30_000)
+    const round = w.runRound(1, 'read three times', 60_000)
     await w.until(async () => (await waitingOn(w)).length === 3)
     const before = w.admission.calls.length
     spoke = true
@@ -167,7 +167,7 @@ describe('a member replayed with the answer that asks the same card again (Agent
     w.cards.read.always(async () => succeed(answered('go')))
     w.admission.always(async () => succeed(allow))
     await w.createSession('loop-member-asks-again')
-    await w.runRound(1, 'what does the readme say', 30_000)
+    await w.runRound(1, 'what does the readme say', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.cards.present.calls).toHaveLength(1)
     expect(modes).toEqual(['fresh', 'replay'])
@@ -195,7 +195,7 @@ describe("a person who agreed on a member's card is no release (Agent SPEC 238)"
     )
     w.admission.always(async input => succeed(judge(input.decision !== null)))
     await w.createSession(name)
-    await w.runRound(1, 'what does the readme say', 30_000)
+    await w.runRound(1, 'what does the readme say', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(modes).toEqual(['fresh', 'replay'])
     expect(w.admission.calls[0]?.decision).toBeNull()

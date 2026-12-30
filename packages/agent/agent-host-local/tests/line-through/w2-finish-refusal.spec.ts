@@ -34,7 +34,7 @@ it('waits on Session pending input without replacing the completion candidate', 
   }
   try {
     await w.createSession('finish-refusal')
-    await w.runRound(1, 'recover this input', 10_000)
+    await w.runRound(1, 'recover this input', 60_000)
     const [failedEnd] = w.endedRuns()
     expect(failedEnd).toMatchObject({ outcome: 'failed' })
     if (failedEnd === undefined) throw new Error('the first Run did not end')

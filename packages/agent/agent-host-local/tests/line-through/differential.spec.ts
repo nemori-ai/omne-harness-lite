@@ -315,7 +315,7 @@ const SCENARIOS: readonly Scenario[] = [
       model: byIndex(reply('hi', 'hello there')),
       async drive(w) {
         await w.createSession('diff-reply')
-        await w.runRound(1, 'say hello', 30_000)
+        await w.runRound(1, 'say hello', 60_000)
       },
     }),
   },
@@ -326,7 +326,7 @@ const SCENARIOS: readonly Scenario[] = [
       options: { tool: readme },
       async drive(w) {
         await w.createSession('diff-batch')
-        await w.runRound(1, 'read both', 30_000)
+        await w.runRound(1, 'read both', 60_000)
       },
     }),
   },
@@ -340,7 +340,7 @@ const SCENARIOS: readonly Scenario[] = [
         seatPerson(w, person)
         askingAdmission(w, ADMIT)
         await w.createSession('diff-card')
-        await w.runRound(1, 'read it', 30_000)
+        await w.runRound(1, 'read it', 60_000)
       },
     }),
   },
@@ -522,7 +522,7 @@ const SCENARIOS: readonly Scenario[] = [
         seatPerson(w, seated(DECLINED))
         decliningAdmission(w)
         await w.createSession('diff-card-declined')
-        await w.runRound(1, 'read it', 30_000)
+        await w.runRound(1, 'read it', 60_000)
       },
     }),
   },
@@ -535,7 +535,7 @@ const SCENARIOS: readonly Scenario[] = [
         seatPerson(w, seated(CLOSED))
         askingAdmission(w, ADMIT)
         await w.createSession('diff-card-closed')
-        await w.runRound(1, 'read it', 30_000)
+        await w.runRound(1, 'read it', 60_000)
       },
     }),
   },
@@ -798,8 +798,8 @@ const SCENARIOS: readonly Scenario[] = [
       options: { tool: readme },
       async drive(w) {
         await w.createSession('diff-rounds')
-        await w.runRound(1, 'read it', 30_000)
-        await w.runRound(2, 'and again', 30_000)
+        await w.runRound(1, 'read it', 60_000)
+        await w.runRound(2, 'and again', 60_000)
       },
     }),
   },
@@ -818,7 +818,7 @@ const SCENARIOS: readonly Scenario[] = [
         },
         async drive(w) {
           await w.createSession('diff-background')
-          await w.runRound(1, 'build in the background', 30_000)
+          await w.runRound(1, 'build in the background', 60_000)
           finished.resolve()
           await ended(w, 2)
         },

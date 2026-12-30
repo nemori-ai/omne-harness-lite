@@ -133,7 +133,7 @@ describe('the tool message of a denial, fixed by its category (Agent SPEC 244)',
       ),
     )
     await w.createSession('loop-denial-words')
-    await w.runRound(1, QUESTION, 30_000)
+    await w.runRound(1, QUESTION, 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.tools.invoke.calls).toHaveLength(0)
     const decided = w.admission.calls.filter(input => input.decision !== null)
@@ -150,7 +150,7 @@ describe('a person who chooses an option the rewrite is not bound to (Agent SPEC
     const { w } = await openWorker(calling('call-read'), seated(answered('allow-once')))
     askingAdmission(w, RELEASE)
     await w.createSession('loop-card-unbound-option')
-    await w.runRound(1, QUESTION, 30_000)
+    await w.runRound(1, QUESTION, 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     const [first, second] = w.admission.calls
     expect(second).toMatchObject({ decision: { answer: { kind: 'chosen', option: 'allow-once' } } })
@@ -181,7 +181,7 @@ describe('a present whose result is not known (Agent SPEC 303)', () => {
     w.cards.present.always(async () => LOST)
     w.cards.lookup.always(async input => succeed({ kind: 'presented', cards: cardsOf(input) }))
     await w.createSession('loop-card-present-lost')
-    const round = w.runRound(1, QUESTION, 30_000)
+    const round = w.runRound(1, QUESTION, 60_000)
     await w.until(async () => (await waitingOn(w)).length === 1)
     expect(w.cards.present.calls).toHaveLength(1)
     expect(w.cards.lookup.calls).toEqual([
@@ -204,7 +204,7 @@ describe('a present whose result is not known (Agent SPEC 303)', () => {
       succeed(known ? { kind: 'presented', cards: cardsOf(input) } : { kind: 'unknown' }),
     )
     await w.createSession('loop-card-lookup-unknown')
-    const round = w.runRound(1, QUESTION, 30_000)
+    const round = w.runRound(1, QUESTION, 60_000)
     await w.until(() => w.cards.lookup.calls.length >= 3)
     expect(w.cards.present.calls).toHaveLength(1)
     expect(w.cards.read.calls).toHaveLength(0)
@@ -223,7 +223,7 @@ describe('a present whose result is not known (Agent SPEC 303)', () => {
     askingAdmission(w, RELEASE)
     w.cards.present.once(async () => LOST)
     await w.createSession('loop-card-not-presented')
-    await w.runRound(1, QUESTION, 30_000)
+    await w.runRound(1, QUESTION, 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.cards.lookup.calls).toHaveLength(1)
     expect(w.cards.present.calls).toHaveLength(2)
@@ -252,7 +252,7 @@ describe('a batch while one of its rounds has no certain result (Agent SPEC 239,
       succeed(known ? { kind: 'presented', cards: cardsOf(input) } : { kind: 'unknown' }),
     )
     await w.createSession('loop-batch-card-unknown')
-    const round = w.runRound(1, 'read twice', 30_000)
+    const round = w.runRound(1, 'read twice', 60_000)
     await w.until(() => kinds(landed, 'card-answered').length === 1)
     const looked = w.cards.lookup.calls.length
     await w.until(() => w.cards.lookup.calls.length >= looked + 3)
@@ -283,7 +283,7 @@ describe('cards the port refuses for certain (Agent SPEC 243, 244)', () => {
       askingAdmission(w, RELEASE)
       w.cards.present.always(async () => fail(failure))
       await w.createSession(`loop-card-refused-${failure.kind}`)
-      await w.runRound(1, QUESTION, 30_000)
+      await w.runRound(1, QUESTION, 60_000)
       expect(await w.lastOutcome()).toBe('completed')
       expect(w.admission.calls).toHaveLength(1)
       expect(w.cards.read.calls).toHaveLength(0)

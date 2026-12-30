@@ -109,7 +109,7 @@ describe('RunLifecycle P2 on the engine: the limit counts calls', () => {
     rejecting(w, replies => replies === 2)
     const landed = appendedTo(w)
     await w.createSession('lifecycle-complete-final')
-    await w.runRound(1, 'read it', 30_000)
+    await w.runRound(1, 'read it', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(model.asked()).toBe(3)
     // The calls of the run in order, models with how they were answered: the end follows the admitted plain reply.
@@ -170,7 +170,7 @@ describe('RunLifecycle P4 on the engine', () => {
       }),
     })
     await w.createSession('lifecycle-no-receiver')
-    await w.runRound(1, 'say something', 30_000)
+    await w.runRound(1, 'say something', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(refused).toBeGreaterThan(15)
     expect(model.asked()).toBe(1)

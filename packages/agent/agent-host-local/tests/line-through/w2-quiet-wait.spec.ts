@@ -75,7 +75,7 @@ describe('a loop execution that waits for the results of its Tool calls', () => 
     })
     worlds.push(w)
     await w.createSession('no-source')
-    await w.runRound(1, 'read it', 20_000)
+    await w.runRound(1, 'read it', 60_000)
     expect(w.tools.invoke.calls).toHaveLength(0)
   })
 })

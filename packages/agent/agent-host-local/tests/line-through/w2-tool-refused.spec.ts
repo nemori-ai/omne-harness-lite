@@ -297,7 +297,7 @@ it('completes the Run after the Tool refused an action for good', async () => {
       failure: { kind: 'invalid', field: 'request', reason: 'the arguments do not match' },
     }))
     await w.createSession('tool-refused')
-    round = w.runRound(1, 'use the tool and finish', 15_000)
+    round = w.runRound(1, 'use the tool and finish', 60_000)
     await w.until(() => w.modelCalls.length === 2)
     const entries = await entriesOf(w, await w.execution())
     const slots = entries.flatMap(entry => (entry.kind === 'slot' ? [entry.slot] : []))

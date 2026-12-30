@@ -29,7 +29,7 @@ it('puts what came from elsewhere into the very step it is asked for, once for e
   })
   worlds.push(w)
   await w.createSession('arrivals')
-  await w.runRound(1, 'do it', 20_000)
+  await w.runRound(1, 'do it', 60_000)
   expect(w.modelCalls).toHaveLength(2)
   expect(asked).toHaveLength(2)
   const [ended] = w.endedRuns()

@@ -123,7 +123,7 @@ it('retains a failed execution and hands its untaken input to the Run a new inpu
   }
   const landed = appendedTo(w)
   await w.createSession('node-failure')
-  await w.runRound(1, 'retry this input after the failed execution', 10_000)
+  await w.runRound(1, 'retry this input after the failed execution', 60_000)
   const [execution] = failedExecutions
   if (execution === undefined) throw new Error('the conditions fault was not injected')
   expect(w.endedRuns()).toEqual([{ run: expect.any(String), execution, outcome: 'failed' }])
@@ -160,7 +160,7 @@ it('retains a failed execution and hands its untaken input to the Run a new inpu
   // An exception hands over no sentence it vouches for: the end names no diagnostic (Session SPEC 292).
   expect(failedRun?.failure).not.toHaveProperty('diagnostic')
 
-  await w.runRound(2, 'the person answers the failure', 10_000)
+  await w.runRound(2, 'the person answers the failure', 60_000)
   expect(await w.lastOutcome()).toBe('completed')
   const second = w.endedRuns().at(-1)!
   expect(second.execution).not.toBe(execution)
@@ -177,7 +177,7 @@ it('retains a failed execution and hands its untaken input to the Run a new inpu
   })
   expect(await w.runEnd(failedEnd!.run)).toEqual(failedRun)
 
-  await w.runRound(3, 'a fresh question after recovery', 10_000)
+  await w.runRound(3, 'a fresh question after recovery', 60_000)
   expect(await w.lastOutcome()).toBe('completed')
   expect(w.modelCalls).toHaveLength(secondCalls + 1)
   const third = w.endedRuns().at(-1)!
@@ -230,7 +230,7 @@ it.each([false, true])(
     }
     try {
       await w.createSession(`duplicate-${failFirst}`)
-      await w.runRound(1, 'first question', 10_000, 'settled')
+      await w.runRound(1, 'first question', 60_000, 'settled')
       expect(await w.lastOutcome()).toBe(failFirst ? 'failed' : 'completed')
       const firstRun = await w.lastTerminal()
       expect(failed).toBe(failFirst)

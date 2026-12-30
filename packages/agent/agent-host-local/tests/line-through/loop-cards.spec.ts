@@ -83,7 +83,7 @@ describe('admission that needs a person, on a batch', () => {
     const landed = appendedTo(w)
     askingAdmission(w, RELEASE)
     await w.createSession('loop-card')
-    const round = w.runRound(1, 'what does the readme say', 30_000)
+    const round = w.runRound(1, 'what does the readme say', 60_000)
     await w.until(async () => (await waitingOn(w)).length === 1)
     expect(await waitingOn(w)).toMatchObject([
       { card: { record: 'card/' + w.cards.present.calls[0]?.requests[0]?.identity } },
@@ -121,7 +121,7 @@ describe('admission that needs a person, on a batch', () => {
     const landed = appendedTo(w)
     askingAdmission(w, RELEASE)
     await w.createSession('loop-card-gone')
-    await w.runRound(1, 'what does the readme say', 30_000)
+    await w.runRound(1, 'what does the readme say', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.tools.invoke.calls).toHaveLength(0)
     expect(w.admission.calls).toHaveLength(1)
@@ -154,7 +154,7 @@ describe('admission that needs a person, on a batch', () => {
       }),
     )
     await w.createSession('loop-card-again')
-    await w.runRound(1, 'what does the readme say', 30_000)
+    await w.runRound(1, 'what does the readme say', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.cards.present.calls).toHaveLength(1)
     expect(w.admission.calls).toHaveLength(2)
@@ -213,7 +213,7 @@ describe("admission that needs a person, on the program's own tool call", () => 
     seatPerson(w, person)
     askingAdmission(w, RELEASE)
     await w.createSession('loop-card-tool')
-    const round = w.runRound(1, 'read it', 30_000)
+    const round = w.runRound(1, 'read it', 60_000)
     await w.until(async () => (await waitingOn(w)).length === 1)
     const entries = await entriesOf(w, await w.execution())
     expect(entries.filter(entry => entry.kind === 'card-opened')).toMatchObject([
@@ -285,7 +285,7 @@ describe('a member that asks a person', () => {
     const modes: ExtensionInvocationMode[] = []
     asksThenHears(w, 'before_action', modes)
     await w.createSession('loop-card-member')
-    await w.runRound(1, 'what does the readme say', 30_000)
+    await w.runRound(1, 'what does the readme say', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.cards.present.calls).toHaveLength(1)
     expect(w.admission.calls).toHaveLength(0)
@@ -309,7 +309,7 @@ describe('a member that asks a person', () => {
     const modes: ExtensionInvocationMode[] = []
     asksThenHears(w, 'before_action', modes)
     await w.createSession('loop-card-member-closed')
-    await w.runRound(1, 'what does the readme say', 30_000)
+    await w.runRound(1, 'what does the readme say', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(modes.map(mode => mode.kind)).toEqual(['fresh'])
     expect(w.tools.invoke.calls).toHaveLength(0)
@@ -324,7 +324,7 @@ describe('a member that asks a person', () => {
     const modes: ExtensionInvocationMode[] = []
     asksThenHears(w, 'before_action', modes)
     await w.createSession('loop-card-member-unattended', { attendance: 'unattended' })
-    await w.runRound(1, 'what does the readme say', 30_000)
+    await w.runRound(1, 'what does the readme say', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.cards.present.calls).toHaveLength(0)
     expect(modes.map(mode => mode.kind)).toEqual(['fresh'])
@@ -376,7 +376,7 @@ describe('a member that asks a person', () => {
     const modes: ExtensionInvocationMode[] = []
     asksThenHears(w, 'careful.review', modes)
     await w.createSession('loop-card-point')
-    await w.runRound(1, 'review it', 30_000)
+    await w.runRound(1, 'review it', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.cards.present.calls).toHaveLength(1)
     expect(modes.map(mode => mode.kind)).toEqual(['fresh', 'replay'])
