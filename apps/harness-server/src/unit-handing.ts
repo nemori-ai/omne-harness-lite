@@ -46,7 +46,6 @@ export class UnitHanding {
       if (made) {
         tell(key)
         after(WORD_MS, () => this.stays(unit))
-        // Whoever took it up meanwhile was turned away: it may stand made by another process, and handed over here.
       } else this.stays(unit)
     }
   }
