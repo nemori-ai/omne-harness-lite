@@ -173,12 +173,11 @@ describe('the slots beside the threads that session writers share', () => {
     })) as Limited
     const [first, second] = sessions(2) as [string, string]
     const rests = async () => {
-      // The writers leave at their idle time, and the thread they left at its own.
-      for (let time = 0; time < 2; time += 1) {
+      // The writers leave at their idle time, and the thread they left at its own, which starts once they are gone.
+      while (provider.workers.state().used > 0) {
         advance(IDLE_MS)
         await chance()
       }
-      await until(() => provider.workers.state().used === 0)
     }
     for (const domain of [first, second]) {
       expect(await opened(provider, domain)).toBe('registered')
