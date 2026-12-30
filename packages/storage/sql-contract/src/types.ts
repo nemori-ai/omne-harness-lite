@@ -169,6 +169,7 @@ export type CommitRejectReason =
   | 'queue_full'
   | 'writer_not_current'
   | 'domain_unavailable'
+  | 'domain_quarantined'
   | 'combination_unregistered'
   | 'manifest_mismatch'
   | 'material_unavailable'
@@ -246,6 +247,7 @@ export type RegisterRejectReason =
   | 'queue_full'
   | 'writer_not_current'
   | 'domain_unavailable'
+  | 'domain_quarantined'
   | 'domain_occupied'
   | 'registration_conflict'
 
@@ -281,6 +283,7 @@ export type ReadUnavailableReason =
   | 'handler_unavailable'
   | 'queue_full'
   | 'domain_unavailable'
+  | 'domain_quarantined'
   | 'schema_unavailable'
   | 'queue_timeout'
   | 'read_timeout'

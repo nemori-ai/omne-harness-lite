@@ -11,7 +11,7 @@ import { type Core, sameScope } from './core.ts'
 import type { Acquired } from './admission.ts'
 import type { Granted } from './waiting.ts'
 import type { OpenOutcome, ReadyDomain } from './domains.ts'
-import { DOMAIN_BYTES, decodeScope, isDigest, isName } from './fields.ts'
+import { DOMAIN_BYTES, decodeScope, isDigest, isName, refusedText } from './fields.ts'
 import type { RegisterBatchReply, RegisterReply, RegistrationSpec } from './worker/protocol.ts'
 import { observeReply, WorkerExited } from './writer-client.ts'
 
@@ -105,6 +105,10 @@ function resolveEnsureFailure(item: BatchItem, outcome: OpenOutcome): boolean {
   }
   if (outcome.kind === 'unknown') {
     item.resolve({ kind: 'unknown', diagnostic: outcome.diagnostic })
+    return true
+  }
+  if (outcome.kind === 'quarantined') {
+    item.resolve({ kind: 'rejected', reason: 'domain_quarantined' })
     return true
   }
   if (outcome.kind !== 'ready') {
@@ -327,7 +331,7 @@ export function createRegister(core: Core): SqlStorage['registerCombination'] {
     const rejection = (reason: RegisterRejectReason): RegisterResultV2 => ({
       kind: 'rejected_before_accept',
       reason,
-      diagnostic: core.diagnostic(reason),
+      diagnostic: core.diagnostic(refusedText(reason)),
     })
     const judged = judge(core, input)
     if (judged.kind === 'rejected') return rejection(judged.reason)

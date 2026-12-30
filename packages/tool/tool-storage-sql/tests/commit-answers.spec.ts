@@ -68,6 +68,7 @@ const TRANSIENT: readonly CommitRejectReason[] = [
   'domain_unavailable',
 ]
 const DEFINITE: readonly CommitRejectReason[] = [
+  'domain_quarantined',
   'field_missing',
   'unsupported_protocol',
   'participant_repeated',

@@ -277,10 +277,14 @@ describe('a sync that fails', () => {
       diagnostic: 'sync_failed',
     })
     expect(synced).toEqual([fileOf(DOMAIN)])
-    expect(kindOf(await write(provider, 'b'))).toBe('rejected_before_accept/domain_unavailable')
+    expect(await write(provider, 'b')).toMatchObject({
+      kind: 'rejected_before_accept',
+      reason: 'domain_quarantined',
+      diagnostic: 'domain_quarantined: the storage domain is broken until a restart',
+    })
     expect(
       kindOf(await write(provider, 's', { scope: SYSTEM, transactionDomain: SYSTEM_DOMAIN })),
-    ).toBe('rejected_before_accept/domain_unavailable')
+    ).toBe('rejected_before_accept/domain_quarantined')
     expect(provider.control.readings().syncs).toContainEqual({
       domain: DOMAIN,
       synced: 1,

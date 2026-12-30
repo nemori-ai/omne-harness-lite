@@ -21,6 +21,7 @@ const commit: Readonly<Record<CommitRejectReason, RejectionNature>> = {
   unsupported_protocol: 'definite',
   release_outside_domain: 'definite',
   participant_repeated: 'definite',
+  domain_quarantined: 'definite',
   facts_not_json: 'definite',
   command_limit: 'definite',
   combination_unregistered: 'definite',
@@ -41,6 +42,7 @@ const register: Readonly<Record<RegisterRejectReason, RejectionNature>> = {
   material_unavailable: 'definite',
   combination_invalid: 'definite',
   manifest_mismatch: 'definite',
+  domain_quarantined: 'definite',
   domain_occupied: 'definite',
   registration_conflict: 'definite',
 }
@@ -54,6 +56,7 @@ const read: Readonly<Record<ReadUnavailableReason, RejectionNature>> = {
   read_timeout: 'temporary',
   worker_exited: 'temporary',
   read_failed: 'temporary',
+  domain_quarantined: 'definite',
   invalid: 'definite',
   read_limit: 'definite',
   handler_unavailable: 'definite',

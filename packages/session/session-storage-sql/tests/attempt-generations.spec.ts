@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type {
+  CommitRejectReason,
   CommitRequestV2,
   CommitResultV2,
   FailureCategory,
@@ -81,13 +82,14 @@ describe('the attempt generations of one operation have no bound', () => {
 
 describe('a storage refusal keeps its nature (sql-contract 提交拒绝原因的定性)', () => {
   const rejected =
-    (reason: 'queue_full' | 'command_limit') =>
-    (request: CommitRequestV2): CommitResultV2 => ({
-      kind: 'rejected_before_accept',
-      identity: request.identity,
-      reason,
-      diagnostic: null,
-    })
+    (reason: CommitRejectReason, diagnostic: string | null = null) =>
+    (request: CommitRequestV2): CommitResultV2 =>
+      ({
+        kind: 'rejected_before_accept',
+        identity: request.identity,
+        reason,
+        diagnostic,
+      }) as CommitResultV2
 
   it('a full queue is temporary: unavailable, with the reason in the diagnostic', async () => {
     const a = await started()
@@ -95,6 +97,15 @@ describe('a storage refusal keeps its nature (sql-contract 提交拒绝原因的
     const answer = await a.accept(TENANT_A, 'session-1', 'full')
     expect(answer).toHaveProperty('failure.kind', 'unavailable')
     expect(answer).toHaveProperty('failure.diagnostic', expect.stringContaining('queue_full'))
+  })
+
+  it('a quarantined domain is no fault of the command: unavailable, and it says a restart ends it', async () => {
+    const a = await started()
+    const said = 'domain_quarantined: the storage domain is broken until a restart'
+    answerNextCommit(a, rejected('domain_quarantined', said))
+    expect(await a.accept(TENANT_A, 'session-1', 'broken')).toMatchObject({
+      failure: { kind: 'unavailable', diagnostic: expect.stringContaining(said) },
+    })
   })
 
   it('a command over the limit is definite: invalid on the field storage, with the reason name', async () => {

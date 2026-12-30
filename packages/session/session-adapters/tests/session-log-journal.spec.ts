@@ -369,6 +369,7 @@ describe('unknown, tenancy and registration', () => {
   it.each([
     ['command_limit', storageRefused('command_limit')],
     ['manifest_mismatch', storageRefused('manifest_mismatch')],
+    ['domain_quarantined', storageRefused('domain_quarantined')],
     ['combination_unregistered', { kind: 'unsupported' }],
     ['participant_not_in_combination', { kind: 'unsupported' }],
   ] as const)(

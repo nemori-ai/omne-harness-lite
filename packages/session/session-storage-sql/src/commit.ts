@@ -28,6 +28,7 @@ import {
 } from '@omne-harness/session-contract'
 import {
   commitRejectionNature,
+  type CommitRejectReason,
   type CommitRequestV2,
   type CommitResultV2,
   type FactCommandV2,
@@ -268,6 +269,10 @@ function fromRolledBack(receipt: ReceiptV2): Outcome<never, SessionFailure> {
   }
 }
 
+// Others write down for good that a session refused a command; a broken domain says nothing of the command.
+const refusesTheCommand = (reason: CommitRejectReason): boolean =>
+  commitRejectionNature(reason) === 'definite' && reason !== 'domain_quarantined'
+
 function fromResult(
   result: CommitResultV2,
   expected: Expected,
@@ -287,9 +292,9 @@ function fromResult(
     case 'rejected_before_accept':
       if (result.reason === 'writer_not_current')
         return failure({ kind: 'commit-unknown', operation: expected.operation })
-      return commitRejectionNature(result.reason) === 'temporary'
-        ? failure(unavailable(`storage rejected the commit: ${result.reason}`))
-        : failure({ kind: 'invalid', field: 'storage', reason: result.reason })
+      return refusesTheCommand(result.reason)
+        ? failure({ kind: 'invalid', field: 'storage', reason: result.reason })
+        : failure(unavailable(`storage rejected the commit: ${result.diagnostic ?? result.reason}`))
   }
 }
 

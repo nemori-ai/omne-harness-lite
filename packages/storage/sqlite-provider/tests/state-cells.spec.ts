@@ -151,17 +151,17 @@ describe('open failure: the operations wait for an open that fails (SPEC 5.5)', 
     ])
     return { register, commit, query, read }
   }
-  it('[open failure x registerCombination] is domain_unavailable', async () => {
-    expect(kindOf((await together()).register)).toBe('rejected_before_accept/domain_unavailable')
+  it('[open failure x registerCombination] is domain_quarantined', async () => {
+    expect(kindOf((await together()).register)).toBe('rejected_before_accept/domain_quarantined')
   })
-  it('[open failure x commit] is domain_unavailable', async () => {
-    expect(kindOf((await together()).commit)).toBe('rejected_before_accept/domain_unavailable')
+  it('[open failure x commit] is domain_quarantined', async () => {
+    expect(kindOf((await together()).commit)).toBe('rejected_before_accept/domain_quarantined')
   })
   it('[open failure x query] is unknown', async () => {
     expect((await together()).query.kind).toBe('unknown')
   })
-  it('[open failure x read] is domain_unavailable', async () => {
-    expect(summary((await together()).read)).toBe('unavailable/domain_unavailable')
+  it('[open failure x read] is domain_quarantined', async () => {
+    expect(summary((await together()).read)).toBe('unavailable/domain_quarantined')
   })
 })
 
@@ -203,22 +203,22 @@ describe('quarantined: the binding row does not match the file path (SPEC 5.5)',
   })
   const identityB = (): ReturnType<typeof identity> => identity({ transactionDomain: quarantined })
 
-  it('[quarantined x registerCombination] is domain_unavailable', async () => {
+  it('[quarantined x registerCombination] is domain_quarantined', async () => {
     const result = await provider.storage.registerCombination(
       registration(built, { transactionDomain: quarantined }),
     )
-    expect(kindOf(result)).toBe('rejected_before_accept/domain_unavailable')
+    expect(kindOf(result)).toBe('rejected_before_accept/domain_quarantined')
   })
-  it('[quarantined x commit] is domain_unavailable', async () => {
+  it('[quarantined x commit] is domain_quarantined', async () => {
     const result = await provider.storage.commit(commitRequest(built, { identity: identityB() }))
-    expect(kindOf(result)).toBe('rejected_before_accept/domain_unavailable')
+    expect(kindOf(result)).toBe('rejected_before_accept/domain_quarantined')
   })
   it('[quarantined x query] is unknown', async () => {
     expect((await provider.storage.query(identityB())).kind).toBe('unknown')
   })
-  it('[quarantined x read] is domain_unavailable', async () => {
+  it('[quarantined x read] is domain_quarantined', async () => {
     const result = await provider.storage.read(readIn(TENANT_A, quarantined))
-    expect(summary(result)).toBe('unavailable/domain_unavailable')
+    expect(summary(result)).toBe('unavailable/domain_quarantined')
   })
 })
 
