@@ -59,7 +59,6 @@ export type ConfinementReport = Readonly<{
   }>[]
   unreached: readonly Readonly<{ to: DestinationKey; times: number; why: string }>[]
   refused: readonly Readonly<{ to: DestinationKey; times: number; why: string; next?: string }>[]
-  /** Ports of this machine open to it from the start; nobody counts these connections. */
   local: readonly number[]
   denied:
     | Readonly<{ kind: 'seen'; what: readonly DeniedAct[] }>
@@ -68,7 +67,7 @@ export type ConfinementReport = Readonly<{
   more?: true
 }>
 export type DeniedAct =
-  | Readonly<{ doing: 'read' | 'write' | 'socket'; path: string; next?: string }>
+  | Readonly<{ doing: 'read' | 'write' | 'socket'; path: string; secret?: true; next?: string }>
   /** Without the proxy; `*`: the system does not say which machine. */
   | Readonly<{ doing: 'connect'; to: string }>
   | Readonly<{ doing: 'service'; name: string }>

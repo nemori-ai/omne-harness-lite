@@ -19,8 +19,29 @@ function act(denied: Denied): string {
 }
 const nextOf = (next: string | undefined) => (next === undefined ? '' : `; ${next}`)
 
+const FILES_SHOWN = 5
+const BY_HABIT = /\/\.CFUserTextEncoding$|^(?:\/private)?\/var\/folders\/|\/node_modules\/\.bin\//u
+
+/** Of the files, those the program itself complained of; where it named none and nothing else is told, the first few. */
+function tellingOf(denied: readonly Denied[], printed: string, isTold: boolean): readonly Denied[] {
+  const isFile = (each: Denied) =>
+    (each.doing === 'read' || each.doing === 'write') && each.secret !== true
+  const words = new Set(printed.split(/[\s"'`:,()]+/u).map(word => word.replace(/^.*\//u, '')))
+  const isNamed = (each: Denied) =>
+    'path' in each && words.has(each.path.slice(each.path.lastIndexOf('/') + 1))
+  const files = denied.filter(each => 'path' in each && !BY_HABIT.test(each.path))
+  const sure = denied.filter(each => !isFile(each) || (files.includes(each) && isNamed(each)))
+  return sure.length > 0 || isTold ? sure : files.slice(0, FILES_SHOWN)
+}
+
 /** What the system itself refused: told where the command failed alone, for a program tries much that it does without. */
-function deniedLines(what: readonly Denied[], canAsk: boolean): readonly string[] {
+function deniedLines(
+  denied: readonly Denied[],
+  printed: string,
+  isTold: boolean,
+  canAsk: boolean,
+): readonly string[] {
+  const what = tellingOf(denied, printed, isTold)
   if (what.length === 0) return []
   const lines = what.map(each => {
     const isPort = each.doing === 'connect' && !each.to.startsWith(BY_ITSELF)
@@ -43,10 +64,11 @@ function deniedLines(what: readonly Denied[], canAsk: boolean): readonly string[
 const NOT_SEEN =
   'sandbox: this ran in the sandbox, and whether the system refused it anything was not observed. "Operation not permitted" above comes from the sandbox: outside the working directory nothing is written, and keys and sign-ins are not read.'
 
-/** What the sandbox let through, stopped and did not give, and what to do about it. Nothing where there is nothing to say.
+/** What the sandbox let through, stopped and did not give, and what to do about it. `printed`: what the command wrote.
  *  `canAsk`: the call has an argument that says what it needs of the outside. */
 export function confinementLines(
   outcome: CommandOutcome | undefined,
+  printed: string,
   canAsk = true,
 ): readonly string[] {
   const report = outcome?.confinement
@@ -71,7 +93,9 @@ export function confinementLines(
       ({ to, times: count, why, next }) =>
         `sandbox blocked: ${to}${times(count)}: ${why}${nextOf(next)}`,
     ),
-    ...(isDone || denied.kind !== 'seen' ? [] : deniedLines(denied.what, canAsk)),
+    ...(isDone || denied.kind !== 'seen'
+      ? []
+      : deniedLines(denied.what, printed, refused.length > 0, canAsk)),
     ...missing.map(each => `sandbox did not give: ${each}`),
     ...(more === true ? ['sandbox: there is more than is listed here'] : []),
     ...(isDone || denied.kind === 'seen' ? [] : [unseen]),

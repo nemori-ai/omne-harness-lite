@@ -29,16 +29,15 @@ const BROKEN: readonly (readonly [string, ...(readonly [string, string])[]])[] =
   [
     'what is hidden is read',
     [
-      '(deny file-read* file-write* (with errno ENOENT) (with message (why "secret")) (subpath p))',
+      '(deny file-test-existence file-read* file-write* (with errno ENOENT) (with message (why "secret")) (subpath p))',
       '#t',
     ],
-    ['(deny file-test-existence (with errno ENOENT) (with no-report) (subpath p))', '#t'],
   ],
   [
     'a rule of one operation hides what an exception shows',
     [
-      '(deny file-read* file-write* (with errno ENOENT) (with message (why "secret")) (subpath p))',
-      '(deny file-read-data file-write* (with errno ENOENT) (with message (why "secret")) (subpath p))',
+      '(deny file-test-existence file-read* file-write* (with errno ENOENT) (with message (why "secret")) (subpath p))',
+      '(deny file-test-existence file-read-data file-write* (with errno ENOENT) (with message (why "secret")) (subpath p))',
     ],
   ],
   [

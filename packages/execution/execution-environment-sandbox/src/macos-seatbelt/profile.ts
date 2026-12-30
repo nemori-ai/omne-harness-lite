@@ -20,6 +20,10 @@ const parentsOf = (path: string): readonly string[] =>
     .slice(1, -1)
     .map((_, index, names) => `/${names.slice(0, index + 1).join('/')}`)
 
+/** What is not looked up through, the system judges by the name a program gave: `/etc` for `/private/etc`. */
+const LINKED = /^\/private(?=\/(?:etc|tmp|var)(?:\/|$))/u
+const asGiven = (path: string) => (LINKED.test(path) ? [path, path.replace(LINKED, '')] : [path])
+
 /** From the outside in, with the way to each place seen inside one that is not: who cannot look above cannot stand below. */
 export function placeParameters(areas: readonly Area[]): readonly string[] {
   const isClosed = (path: string) => !['write', 'read'].includes(areaOf(areas, path)?.as ?? 'read')
@@ -34,7 +38,8 @@ export function placeParameters(areas: readonly Area[]): readonly string[] {
     })),
   ]
     .toSorted((a, b) => depthOf(a.path) - depthOf(b.path) || a.order - b.order)
-    .map(({ path, kind }, index) => `AREA_${index}=${kind}:${path}`)
+    .flatMap(({ path, kind }) => asGiven(path).map(given => `${kind}:${given}`))
+    .map((area, index) => `AREA_${index}=${area}`)
 }
 
 export const MARK_LENGTH = 20
@@ -46,7 +51,6 @@ export const slotName = (slot: number): string => `s${String(slot).padStart(7, '
 /** No slot has this name; as long as theirs, and in small letters, as the compiler keeps paths. */
 export const ANY_SLOT = 'sqxzqxzq'
 
-/** What one start writes over the rules compiled for its places. */
 export type Filling = Readonly<{
   mark: string
   slot: number

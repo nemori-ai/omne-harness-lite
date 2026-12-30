@@ -105,7 +105,11 @@ describe('what is told of one sandbox', () => {
       await writeFile(join(root, 'plan.md'), '')
       expect(await told(false)).toEqual({
         kind: 'seen',
-        what: ['keys', 'login', 'plan.md'].map(name => ({ doing: 'read', path: join(root, name) })),
+        what: [
+          { doing: 'read', path: join(root, 'keys'), secret: true },
+          { doing: 'read', path: join(root, 'login'), secret: true },
+          { doing: 'read', path: join(root, 'plan.md') },
+        ],
       })
     } finally {
       await rm(root, { recursive: true })

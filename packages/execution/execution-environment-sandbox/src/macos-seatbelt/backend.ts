@@ -36,7 +36,6 @@ export type SeatbeltOptions = Readonly<{
 }>
 
 const randomText = (length: number) => randomBytes(length / 2).toString('hex')
-/** What the marks of one backend begin with, so it hears of its own sandboxes alone. */
 const PREFIX_LENGTH = 8
 
 export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise<SandboxBackend> {

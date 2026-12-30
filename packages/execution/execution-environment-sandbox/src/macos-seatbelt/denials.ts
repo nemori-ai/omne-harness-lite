@@ -63,13 +63,12 @@ const isThere = (path: string) =>
 async function toldOf(act: DeniedAct, areas: readonly Area[]): Promise<DeniedAct | undefined> {
   if (act.doing !== 'read') return act
   const area = areaOf(areas, act.path)
-  if (area?.as === 'refused') return { doing: 'read', path: area.path }
+  if (area?.as === 'refused') return { doing: 'read', path: area.path, secret: true }
   if (area?.as === 'absent')
-    return (await isThere(area.path)) ? { doing: 'read', path: area.path } : undefined
+    return (await isThere(area.path)) ? { doing: 'read', path: area.path, secret: true } : undefined
   return area?.as !== 'outside' || (await isThere(act.path)) ? act : undefined
 }
 
-/** The last ones are on their way when the program is over already. */
 const LATE_MS = 30
 const KEPT = 500
 const FOLLOWED = 1024
@@ -78,7 +77,6 @@ const AGAIN_MS = 10_000
 export interface Denials {
   /** Until something was heard at all, this machine is one that does not tell. */
   isHeard(): boolean
-  /** What is told from now on of the sandbox with this mark. */
   follow(mark: string, areas: readonly Area[]): (failed: boolean) => Promise<Denied>
   close(): void
 }

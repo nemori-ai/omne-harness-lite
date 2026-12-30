@@ -8,7 +8,6 @@ export type Confinement = Readonly<{
   /** Ports of this machine closed to it, though it may open its own; `all`: every port but the door. */
   closed: readonly number[] | 'all'
   open: readonly number[]
-  /** It takes over a terminal, with these descriptors beside the first three. */
   terminal?: readonly number[]
 }>
 
@@ -16,7 +15,6 @@ export type Confined = Readonly<{
   prefix: readonly [string, ...string[]]
   /** Asked once the command is over: whether the rules were in force when it started. */
   held(): Promise<Readonly<{ kind: 'held' }> | Readonly<{ kind: 'not-held'; why: string }>>
-  /** What the system was seen refusing it since this was last asked. */
   denied(failed: boolean): Promise<ConfinementReport['denied']>
 }>
 

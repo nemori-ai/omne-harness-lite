@@ -2,7 +2,7 @@
 // 每条都真起关住的命令，只在 macOS 上跑。
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { mkdir, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { sandboxWorld, type SandboxWorld } from './world.ts'
@@ -83,6 +83,10 @@ describe('a command in the sandbox', { skip: process.platform !== 'darwin' }, ()
     }
     expect(await says('cd .. && cd work && realpath .')).toBe(w.work)
     expect(await says('cat ~/.zshrc')).toBe('export A=1')
+    // By the links the system has at its root as well.
+    expect(await says('test -s /etc/ssl/cert.pem && ls -d /var/db/timezone && date +%z')).toBe(
+      `/var/db/timezone\n${execFileSync('date', ['+%z']).toString().trim()}`,
+    )
     expect(await says(`cat ${w.documents}/plan.md`)).toContain('No such file')
     expect(await says(`ls ${w.home}`)).toContain('Operation not permitted')
     expect(await says(`cat ${w.ssh}/id_ed25519`)).toContain('Operation not permitted')
@@ -114,12 +118,31 @@ describe('a command in the sandbox', { skip: process.platform !== 'darwin' }, ()
     })
     expect(await told(`cat ${w.ssh}/id_ed25519`)).toEqual({
       kind: 'seen',
-      what: [{ doing: 'read', path: w.ssh }],
+      what: [{ doing: 'read', path: w.ssh, secret: true }],
     })
     expect(await told('/usr/bin/nc -z -w 1 1.1.1.1 443')).toEqual({
       kind: 'seen',
       what: [{ doing: 'connect', to: '*:443' }],
     })
+  })
+
+  it('finds the tools of the system at once in a workspace below the temporary directory of the user', async () => {
+    const shared = execFileSync('/usr/bin/getconf', ['DARWIN_USER_TEMP_DIR']).toString().trim()
+    const below = await realpath(await mkdtemp(join(shared, 'omne-below-')))
+    try {
+      const began = performance.now()
+      const { said } = await w.once(
+        'getconf DARWIN_USER_TEMP_DIR; echo $TMPDIR; git --version',
+        { read: below, write: below },
+        below,
+      )
+      const [asked, own, version] = said.split('\n')
+      expect(asked).toBe(own)
+      expect(version).toContain('git version')
+      expect(performance.now() - began).toBeLessThan(3_000)
+    } finally {
+      await rm(below, { recursive: true })
+    }
   })
 
   it('works in the workspace this system keeps, which lies in what it does not see', async () => {

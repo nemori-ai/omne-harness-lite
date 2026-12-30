@@ -159,7 +159,7 @@ function reported(head: string, { outcome, stdout, stderr }: Ended): Failed {
   const said = [head]
   if (stderr.seen > 0) said.push(`stderr (its end):\n${tail(stderr.text()).trimEnd()}`)
   if (stdout.seen > 0) said.push(`stdout:\n${stdout.text().trimEnd()}`)
-  said.push(...confinementLines(outcome, false))
+  said.push(...confinementLines(outcome, stdout.text() + stderr.text(), false))
   return { failure: { kind: 'reported', text: said.join('\n') } }
 }
 
