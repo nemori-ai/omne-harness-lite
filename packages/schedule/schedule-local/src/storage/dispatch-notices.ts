@@ -1,9 +1,10 @@
 import { z } from 'zod'
-import { advanceNotice, sessionBehind, type DispatchNotice, type NoticeFacts } from '@omne-harness/schedule'
+import { advanceNotice, type DispatchNotice, type NoticeFacts } from '@omne-harness/schedule'
 import {
   ScheduleInstantSchema,
   ScheduleNoticeEventSchema,
   ScheduleNoticeStateSchema,
+  sessionBehind,
   type ScheduleJobNotice,
   type ScheduleNoticeEvent,
   type ScheduleOwner,

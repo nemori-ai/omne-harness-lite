@@ -1,5 +1,4 @@
 import type {
-  ScheduleAuthor,
   ScheduleInstant,
   ScheduleNotice,
   ScheduleNoticeAnswer,
@@ -8,7 +7,6 @@ import type {
   ScheduleNoticeStanding,
   ScheduleNoticeState,
   ScheduleOwner,
-  SchedulePurpose,
 } from '@omne-harness/schedule-contract'
 import type { JobFacts } from './job.ts'
 import type { DispatchCommand } from './types.ts'
@@ -23,19 +21,6 @@ export type NoticeFacts = Readonly<{
 export type DispatchNotice = Readonly<{ notice: ScheduleNotice; facts: NoticeFacts }>
 
 export type NoticeStep = Readonly<{ kind: 'move'; next: NoticeFacts }> | Readonly<{ kind: 'same' }>
-
-/** A session made anew for each period is no place a person knows; where it returns to, or was arranged in, is. */
-export function sessionBehind(
-  purpose: SchedulePurpose,
-  author: ScheduleAuthor | null,
-): string | null {
-  const work = purpose.kind === 'execution' ? purpose.work : null
-  if (work?.kind === 'agent') {
-    if (work.session.mode === 'existing') return work.session.sessionRef
-    if (work.returnTo !== null) return work.returnTo.targetRef
-  }
-  return author?.kind === 'agent' ? author.originatingSessionRef : null
-}
 
 /** The events one step of a Job makes happen: entering running, being blocked, and the way it concluded (only a concluded Job has an outcome). */
 export function noticesOf(

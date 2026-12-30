@@ -31,6 +31,7 @@ import {
 } from '../tool-bindings/live-calls.ts'
 import { drainOutbox, serialDrains, withFirstPass, type OutboxReads } from './outbox.ts'
 import { drbAdmission, drbSource } from './source.ts'
+import { conversationOf } from '../notification/conversation.ts'
 import { publishStandingItems } from '../notification/standing.ts'
 import { unsettledContribution } from './standing.ts'
 import { drbSubscriptions } from './subscriptions.ts'
@@ -124,7 +125,7 @@ export const drbNotificationRow = defineRow({
           lend: lending(child),
         }),
       )
-      const reads: OutboxReads = { services, sending }
+      const reads: OutboxReads = { services, sending, conversation: conversationOf(child) }
       const drain = serialDrains(withFirstPass(reads, tenant => drainOutbox(reads, tenant)))
       const locality = child.get(localityKey) as Locality
       const job = locality.job('drb-outbox', tenant => {

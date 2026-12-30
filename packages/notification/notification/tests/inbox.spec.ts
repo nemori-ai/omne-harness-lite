@@ -80,6 +80,7 @@ describe('listing and reading an inbox', () => {
       external: true,
       subject: 'repo/a',
       replaceKey: null,
+      place: null,
     }
     expect(
       await w.inbox.list(w.ctx, { recipient: person, filter: 'all', after: null, limit: 10 }),
@@ -94,6 +95,13 @@ describe('listing and reading an inbox', () => {
         locator: null,
       },
     })
+  })
+
+  it('answers the place the source gave in the list and in full', async () => {
+    const w = world()
+    await w.sending.send(w.ctx, request('e1', { place: 'talk-1' }))
+    expect((await w.list())[0]?.place).toBe('talk-1')
+    expect(await w.inbox.read(w.ctx, w.ref('e1'))).toMatchObject({ value: { place: 'talk-1' } })
   })
 
   it.each([

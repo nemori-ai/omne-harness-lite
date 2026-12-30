@@ -314,7 +314,7 @@ describe('the inbox', () => {
     expect(older.ok && JSON.parse(writeJsonText(older.value))).toEqual({
       subscriptions: [subscription],
     })
-    expect(revisionOf(notificationProtocol)).toBe(7)
+    expect(revisionOf(notificationProtocol)).toBe(8)
   })
 
   it('answers what became of a send', () => {

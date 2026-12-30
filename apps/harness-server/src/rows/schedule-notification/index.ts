@@ -46,7 +46,7 @@ export const scheduleNotificationRow = defineRow({
     // 归档等确认 opens when a schedule is made and closes when its owner answers: both are management commands.
     const queries = () => ctx.get(scheduleQueriesKey, false) as ScheduleQueries | undefined
     let changed: ((tenant?: string) => void) | undefined
-    publishStandingItems(ctx, archiveAwaitingContribution(queries), told => {
+    publishStandingItems(ctx, archiveAwaitingContribution(queries, conversationOf(ctx)), told => {
       changed = told
       const off = ctx.on('schedule-cordis-contract/managed', tenant => told(tenant))
       return () => {
