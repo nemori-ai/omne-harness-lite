@@ -352,6 +352,24 @@ type BoundedBasis = Readonly<{
   rejects: Readonly<{ inputs: readonly InputId[]; reason: BoundedClose['kind']; origin: Origin }>
 }>
 
+/** The Agent refused for good and gave no evidence of it: the record Session makes of the answer. */
+function refusalEvidence(
+  operation: SessionOperationId,
+  {
+    failure,
+    field,
+    reason,
+  }: Pick<Extract<BoundedClose, { kind: 'drive-refused' }>, 'failure' | 'field' | 'reason'>,
+): DurableEvidence {
+  const named = [failure, field, reason].filter(part => part !== null).join(' ')
+  return {
+    owner: '@omne-harness/session-contract',
+    record: `drive refused: ${named}`,
+    revision: '1',
+    digest: `sha256:${digestOf({ operation, what: 'drive-refused', failure, field, reason })}`,
+  }
+}
+
 function boundedBasis(operation: SessionOperationId, bounded: BoundedClose): BoundedBasis {
   switch (bounded.kind) {
     case 'uninterpretable':
@@ -370,18 +388,11 @@ function boundedBasis(operation: SessionOperationId, bounded: BoundedClose): Bou
       }
     }
     case 'drive-refused': {
-      const { failure, field, reason, inputs } = bounded
-      const named = [failure, field, reason].filter(part => part !== null).join(' ')
-      const evidence: DurableEvidence = {
-        owner: '@omne-harness/session-contract',
-        record: `drive refused: ${named}`,
-        revision: '1',
-        digest: `sha256:${digestOf({ operation, what: 'drive-refused', failure, field, reason })}`,
-      }
+      const evidence = refusalEvidence(operation, bounded)
       return {
         evidence,
         field: 'bounded',
-        rejects: { inputs, reason: bounded.kind, origin: sessionOrigin(evidence) },
+        rejects: { inputs: bounded.inputs, reason: bounded.kind, origin: sessionOrigin(evidence) },
       }
     }
     case 'unit-paused': {
@@ -409,7 +420,7 @@ function decideReceive(
   const { fact } = command.input
   switch (fact.kind) {
     case 'input-handover':
-      return decideHandover(snapshot, fact)
+      return decideHandover(snapshot, fact, command.input.operation)
     case 'others-changed':
       return decideOthersChanged(snapshot, fact, intake)
     default:
@@ -419,7 +430,8 @@ function decideReceive(
 
 function decideHandover(
   snapshot: WorkSnapshot,
-  fact: Extract<ProducerFact, { kind: 'input-handover' }>,
+  fact: Handover,
+  operation: SessionOperationId,
 ): Decision {
   if (snapshot.lifecycle === 'archived') return rejected({ kind: 'archived' })
   if (snapshot.run.kind !== 'active' || snapshot.run.execution.execution !== fact.execution)
@@ -428,19 +440,28 @@ function decideHandover(
     return invalid('fact.input', 'the input is not pending')
   if (fact.result.kind === 'accepted' && snapshot.handed.includes(fact.input))
     return invalid('fact.input', 'the input was already handed over')
-  const evidence = fact.result.kind === 'accepted' ? fact.result.receipt : fact.result.rejection
-  if (!completeEvidence(evidence)) return invalid('fact.result', 'incomplete evidence')
+  const { result, origin } = handoverResult(fact.result, operation)
+  if (!completeEvidence(origin.source)) return invalid('fact.result', 'incomplete evidence')
   return entries([
     encodeEntry(
-      {
-        kind: 'intake.handed-over',
-        input: fact.input,
-        execution: fact.execution,
-        result: fact.result,
-      },
-      { owner: 'agent', via: 'session-adapter', source: evidence },
+      { kind: 'intake.handed-over', input: fact.input, execution: fact.execution, result },
+      origin,
     ),
   ])
+}
+
+type Handover = Extract<ProducerFact, { kind: 'input-handover' }>
+
+/** What the log keeps of a hand-over: a refusal for good is a rejection on the evidence Session made. */
+function handoverResult(result: Handover['result'], operation: SessionOperationId) {
+  if (result.kind === 'refused') {
+    const evidence = refusalEvidence(operation, result)
+    const kept = { kind: 'rejected', reason: 'drive-refused', rejection: evidence } as const
+    return { result: kept, origin: sessionOrigin(evidence) }
+  }
+  const source = result.kind === 'accepted' ? result.receipt : result.rejection
+  const origin: Origin = { owner: 'agent', via: 'session-adapter', source }
+  return { result, origin }
 }
 
 function decideDeclarationChange(

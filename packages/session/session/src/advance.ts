@@ -543,6 +543,7 @@ export function createAdvance<P>(
     const failure = answer.failure
     if (failure.kind === 'invalid')
       return recorded({ kind: 'rejected', reason: failure.reason, rejection: failure.rejection })
+    if (failure.kind === 'refused') return recorded(failure)
     if (failure.kind === 'terminal') return
     if (!retriable(failure)) return report(ref, 'C2', 'submit', run.run, failure.kind, failure)
     const delay = delays[tier]

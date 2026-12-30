@@ -2756,6 +2756,11 @@ export type ProducerFact = Readonly<{
         kind: 'rejected';
         reason: string;
         rejection: DurableEvidence;
+    }> | Readonly<{
+        kind: 'refused';
+        failure: 'invalid' | 'unsupported';
+        field: string | null;
+        reason: string | null;
     }>;
 }> | Readonly<{
     kind: 'agent-exit';
@@ -5419,8 +5424,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:30418ce621fb12a4d434dc0c26b504473bef58457ff6437dfb28317bca5b51a8";
-export declare const SESSION_RELEASE_DIGEST = "sha256:30418ce621fb12a4d434dc0c26b504473bef58457ff6437dfb28317bca5b51a8";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:5a679ca921075217a735f858f156957d49f3294160c39c8231afc5fe09163686";
+export declare const SESSION_RELEASE_DIGEST = "sha256:5a679ca921075217a735f858f156957d49f3294160c39c8231afc5fe09163686";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

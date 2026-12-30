@@ -376,6 +376,13 @@ export type ProducerFact =
       result:
         | Readonly<{ kind: 'accepted'; receipt: DurableEvidence }>
         | Readonly<{ kind: 'rejected'; reason: string; rejection: DurableEvidence }>
+        /** Refused for good with no evidence of the Agent: Session writes its own. */
+        | Readonly<{
+            kind: 'refused'
+            failure: 'invalid' | 'unsupported'
+            field: string | null
+            reason: string | null
+          }>
     }>
   | Readonly<{ kind: 'agent-exit'; advance: AdvanceRef; source: DurableEvidence }>
   | Readonly<{
