@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { sameKey, type Batch, type BatchKey } from './awaited.ts'
+import { sameKey, stillTells, type Batch, type BatchKey } from './awaited.ts'
 import { CriterionIdSchema, type CriterionId } from './body.ts'
 import type { GoalLimits } from './limits.ts'
 import { evidence, type EvidenceStep } from './observe.ts'
@@ -61,7 +61,7 @@ export function reran(
   })
   const ran = Object.fromEntries(read) as Batch['ran']
   const passed = read.every(([, reading]) => reading.value === 'holds')
-  const current = sameKey(key, { revision: record.state.revision, written })
+  const current = stillTells(key, written)
   if (rest.length > 0 && passed && current) {
     const examination = { ...record.examination, batch: { ...batch, ran } }
     const next = { ...record, version: record.version + 1, examination }

@@ -11,6 +11,9 @@ export type BatchKey = z.infer<typeof BatchKeySchema>
 export const sameKey = (a: BatchKey, b: BatchKey): boolean =>
   a.revision === b.revision && a.written === b.written
 
+/** Whether what was read under this identity still tells of the work: nothing was written since. A revision takes away what it touches as it is written, so what is left was not touched. */
+export const stillTells = (key: BatchKey, written: string): boolean => key.written === written
+
 export const ExaminedValueSchema = z.enum(['holds', 'fails', 'cannot-tell'])
 const HandedSchema = z.strictObject({
   value: ExaminedValueSchema,
@@ -68,23 +71,22 @@ export function batchRequest(generation: number, key: BatchKey, tries = 0): stri
   return `${name}/${String(generation)}/${String(key.revision)}/${key.written}`
 }
 
-export function pendingOf(examination: Examination, now: BatchKey): readonly CriterionId[] {
+export function pendingOf(examination: Examination, written: string): readonly CriterionId[] {
   const { batch } = examination
-  return batch !== null && sameKey(batch.key, now) ? batch.criteria : []
+  return batch !== null && stillTells(batch.key, written) ? batch.criteria : []
 }
 
 /** The reading of one criterion that waits for a run again or an examination, as the table of the specification has it. */
 export function awaitedReading(
   id: CriterionId,
   examination: Examination,
-  now: BatchKey,
+  written: string,
 ): CriterionReading {
-  const { batch } = examination
-  if (batch !== null && sameKey(batch.key, now) && batch.criteria.includes(id))
-    return batch.delivery === 'unknown' ? 'cannot-tell' : 'gathering'
+  if (pendingOf(examination, written).includes(id))
+    return examination.batch?.delivery === 'unknown' ? 'cannot-tell' : 'gathering'
   const read = examination.read[id] ?? examination.attested[id]
-  if (read === undefined || read.key.revision !== now.revision) return 'no-evidence'
-  return read.key.written === now.written ? read.value : 'stale'
+  if (read === undefined) return 'no-evidence'
+  return stillTells(read.key, written) ? read.value : 'stale'
 }
 
 export function handedBefore(examination: Examination, key: BatchKey): boolean {
@@ -93,14 +95,15 @@ export function handedBefore(examination: Examination, key: BatchKey): boolean {
   return keys.some(used => used !== undefined && sameKey(used, key))
 }
 
-/** Hands a batch over under an identity. The same identity is handed once; a batch of another identity still out is replaced. */
+/** Hands a batch over under an identity. The same identity is handed once; a batch still out is waited for while it tells of the work, and replaced once it does not. */
 export function handed(
   examination: Examination,
   key: BatchKey,
   criteria: readonly CriterionId[],
 ): Readonly<{ examination: Examination; replaced: Batch | null }> {
   const { batch } = examination
-  if (handedBefore(examination, key)) return { examination, replaced: null }
+  const waited = batch !== null && stillTells(batch.key, key.written)
+  if (waited || handedBefore(examination, key)) return { examination, replaced: null }
   const next: Batch = { key, criteria: [...criteria], delivery: 'owed', ran: {} }
   return {
     examination: { ...examination, batch: next, used: examination.used + 1 },
