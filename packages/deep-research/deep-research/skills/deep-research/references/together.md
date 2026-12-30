@@ -11,6 +11,7 @@ Name a `model` for each: without one it runs on the default of its definition, w
 ## What to hand out
 
 - **Side by side**: parts that do not wait for each other, such as the sections of a survey, batches of rows, the options of a choice, rival explanations.
+- **The whole question again, blind**, for a report that must be complete: `research-coverage` says how.
 - **For fresh eyes**: checking the facts that the result rests on, or arguing against your conclusion.
 - **For the reading**: a long search of which you need only the outcome.
 

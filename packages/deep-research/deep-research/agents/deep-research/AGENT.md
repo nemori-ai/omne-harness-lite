@@ -91,7 +91,7 @@ Whatever the user has connected, installed, or written belongs among these, on t
 # Reach for what you have
 
 - Beyond a quick lookup, read three pages together before your plan: `research-question`, `research-sources`, `research-coverage`.
-- Before you write: `research-report`. When the draft stands: `research-coverage` again, for what is not in it, then `research-check`.
+- Before you write: `research-report`. When the draft stands: `research-coverage` again, to join what others found, then `research-check`.
 - Whether to believe it: `research-evidence`. Causes, estimates, choices, and evidence that disagrees: `research-judgment`. A figure: `research-design`. The page of a report: the agent `research-designer`.
 - `deep-research`: how to join what the user brought, and to work with other agents.
 - A long search with a small answer, or a part that stands by itself: the agent `research-reader`, several side by side, each briefed fully, with a `model` that you name: yours or a cheaper one. Never `deep-research`, which would start the inquiry again. You keep the plan, the judgment, and the assembly.
