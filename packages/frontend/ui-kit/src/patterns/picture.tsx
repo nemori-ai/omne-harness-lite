@@ -47,7 +47,6 @@ export interface PictureProps {
   readonly alt: string
   readonly original?: PictureOriginal | undefined
   readonly size?: PictureSize | undefined
-  /** The picture has a proportion and no size of its own: it takes the width there is. */
   readonly fillsWidth?: boolean | undefined
   readonly onOpen?: (() => void) | undefined
   readonly quiet?: boolean | undefined
