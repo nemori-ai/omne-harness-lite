@@ -1,4 +1,4 @@
-type Variables = Readonly<Record<string, string>>
+export type Variables = Readonly<Record<string, string>>
 
 export type SandboxPlaces = Readonly<{
   temporary: string
@@ -67,20 +67,21 @@ const PATIENCE: Variables = {
   GIT_TERMINAL_PROMPT: '0',
 }
 
-/** What a program starts with: what was asked for, over the defaults, below what it needs to be in here at all. */
-export function sandboxVariables(
-  asked: Variables,
+/** What every program in here needs, whatever was asked for. */
+export const enforcedVariables = (
   { temporary, cache }: SandboxPlaces,
   door: number | null,
-): Variables {
-  return {
-    ...PATIENCE,
-    ...asked,
-    TMPDIR: `${temporary}/`,
-    TMP: temporary,
-    TEMP: temporary,
-    TMPPREFIX: `${temporary}/zsh`,
-    ...cachesIn(cache ?? `${temporary}/cache`),
-    ...(door === null ? {} : throughDoor(door)),
-  }
-}
+): Variables => ({
+  TMPDIR: `${temporary}/`,
+  TMP: temporary,
+  TEMP: temporary,
+  TMPPREFIX: `${temporary}/zsh`,
+  ...cachesIn(cache ?? `${temporary}/cache`),
+  ...(door === null ? {} : throughDoor(door)),
+})
+
+export const sandboxVariables = (
+  asked: Variables,
+  places: SandboxPlaces,
+  door: number | null,
+): Variables => ({ ...PATIENCE, ...asked, ...enforcedVariables(places, door) })

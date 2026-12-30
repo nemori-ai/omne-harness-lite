@@ -252,7 +252,7 @@
       },
       "packages/execution/execution-environment-host-local/src/host-terminal.ts": {
         "count": 1,
-        "longest": 401
+        "longest": 400
       },
       "packages/execution/execution-environment-host-local/src/macos-execution/commands.ts": {
         "count": 1,

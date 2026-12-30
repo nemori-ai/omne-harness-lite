@@ -133,6 +133,8 @@ export function createHttpReader(
         got.pipe(answer)
       },
     )
+    // It may come paused, with what a proxy above sent behind its head.
+    onward.on('socket', up => up.resume())
     onward.on('error', () => refuse(answerOf(to, { kind: 'failed', why: 'it broke off' })))
     answer.on('close', () => onward.destroy())
     asked.pipe(onward)

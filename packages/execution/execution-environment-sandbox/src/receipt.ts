@@ -1,10 +1,11 @@
+import type { EgressDoor } from '@omne-harness/egress-proxy'
 import type {
   CommandOutcome,
   ConfinementReport,
   ProcessHandle,
 } from '@omne-harness/execution-environment-contract'
 
-export const nothingMet: ConfinementReport = Object.freeze({
+const nothingMet: ConfinementReport = Object.freeze({
   reached: [],
   unreached: [],
   refused: [],
@@ -12,6 +13,30 @@ export const nothingMet: ConfinementReport = Object.freeze({
   denied: { kind: 'not-observed' },
   missing: [],
 } as const)
+
+const LISTED = 50
+const DOWN = 'the way out went down while this ran, so what is told of connections is not all'
+
+/** What one execution met since the last one was told. */
+export async function reportOf(
+  door: EgressDoor | undefined,
+  { local, missing }: Readonly<{ local: readonly number[]; missing: readonly string[] }>,
+): Promise<ConfinementReport> {
+  const { reached, unreached, refused, lost } = (await door?.report()) ?? {
+    ...nothingMet,
+    lost: undefined,
+  }
+  const isMore = [reached, unreached, refused].some(({ length }) => length > LISTED)
+  return {
+    ...nothingMet,
+    reached: reached.slice(0, LISTED),
+    unreached: unreached.slice(0, LISTED),
+    refused: refused.slice(0, LISTED),
+    local,
+    missing: lost === true ? [...missing, DOWN] : missing,
+    ...(isMore ? { more: true } : {}),
+  }
+}
 
 const NO_OUTPUT: CommandOutcome['output'] = {
   mode: 'separate',

@@ -1,5 +1,5 @@
-/** Puts itself in the sandbox and becomes the program given. The status file gets a letter a line: A the rules are in
- *  force, E they are not and nothing ran, X the program did not start. With -l it lists the ports instead. */
+/** Puts itself in the sandbox and becomes the program given; a letter a line tells how: A the rules are in force, E they
+ *  are not and nothing ran, X the program did not start. -l lists the ports, -p which processes are confined, and where. */
 export const LAUNCHER_SOURCE = String.raw`#include <errno.h>
 #include <fcntl.h>
 #include <spawn.h>
@@ -16,6 +16,8 @@ typedef struct params params_t;
 params_t *sandbox_create_params(void);
 int sandbox_set_param(params_t *, const char *, const char *);
 void sandbox_free_params(params_t *);
+char *sandbox_extension_issue_file(const char *, const char *, uint32_t);
+int64_t sandbox_extension_consume(const char *);
 profile_t *sandbox_compile_string(const char *, params_t *, char **);
 void sandbox_free_profile(profile_t *);
 int sandbox_apply(profile_t *);
@@ -55,18 +57,33 @@ static int list_ports(void) {
   if (child != 0) _exit(child < 0);
   struct timespec nap = {0, 100000};
   for (int i = 0; i < 20000 && getppid() != 1; i++) nanosleep(&nap, NULL);
-  char *args[] = {"netstat", "-anp", "tcp", NULL}, *none[] = {NULL};
+  char *args[] = {"netstat", "-anvp", "tcp", NULL}, *none[] = {NULL};
   if (getppid() == 1) execve("/usr/sbin/netstat", args, none);
   _exit(1);
 }
 
+static const int WITHOUT_REPORT = 0x40000000;
+static int list_places(int argc, char **argv) {
+  int count = 0;
+  while (2 + count < argc && argv[2 + count][0] == '/') count++;
+  for (int i = 2 + count; i < argc; i++) {
+    pid_t pid = atoi(argv[i]);
+    if (sandbox_check(pid, NULL, 0) != 1) continue;
+    int in = -1;
+    for (int j = 0; j < count && in < 0; j++)
+      if (sandbox_check(pid, "file-write-data", 1 | WITHOUT_REPORT, argv[2 + j]) == 0) in = j;
+    printf("%d %d\n", pid, in);
+  }
+  return 0;
+}
 int main(int argc, char **argv) {
   if (argc == 2 && !strcmp(argv[1], "-l")) return list_ports();
+  if (argc > 2 && !strcmp(argv[1], "-p")) return list_places(argc, argv);
   int kept[16], keeps = 0;
-  const char *text_path = NULL, *code_path = NULL, *out_path = NULL;
+  const char *text_path = NULL, *code_path = NULL, *out_path = NULL, *pass = NULL;
   params_t *params = NULL;
   int opt;
-  while ((opt = getopt(argc, argv, "+f:b:o:D:s:k:")) != -1) {
+  while ((opt = getopt(argc, argv, "+f:b:o:D:s:k:t")) != -1) {
     switch (opt) {
       case 'f': text_path = optarg; break;
       case 'b': code_path = optarg; break;
@@ -74,6 +91,9 @@ int main(int argc, char **argv) {
       case 's':
         status_fd = open(optarg, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
         if (status_fd < 0) die(optarg, NULL);
+        break;
+      case 't':
+        if (!ttyname(0) || !(pass = sandbox_extension_issue_file("com.apple.sandbox.pty", ttyname(0), 0))) die("the terminal", NULL);
         break;
       case 'k':
         if (keeps == 16) die("-k", "at most 16");
@@ -87,7 +107,7 @@ int main(int argc, char **argv) {
         if (!params || sandbox_set_param(params, optarg, eq + 1) != 0) die(optarg, "not taken");
         break;
       }
-      default: die("usage", "sbx [-f rules | -b compiled] [-D name=value]... [-s status file] -- program arguments...");
+      default: die("usage", "sbx [-f rules | -b compiled] [-D name=value]... [-s status file] [-t] -- program arguments...");
     }
   }
   if (!text_path == !code_path) die("usage", "give one of -f and -b");
@@ -110,6 +130,7 @@ int main(int argc, char **argv) {
 
   if (sandbox_apply(profile) != 0) die("the sandbox could not be made", NULL);
   if (sandbox_check(getpid(), NULL, 0) != 1) die("the sandbox is not in force", "the system says this process is in none");
+  if (pass && sandbox_extension_consume(pass) < 0) die("the terminal", NULL);
   int fd = open(CANARY, O_RDONLY | O_CLOEXEC);
   if (fd >= 0 || errno != EPERM) die("the sandbox is not in force", "the canary can still be read");
 

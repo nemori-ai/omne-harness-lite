@@ -42,13 +42,14 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
       realpath(stdout.trim()),
     ),
   ])
+  const closable = doors + LISTENING_ROOM
   const runs = join(base, 'run')
   await mkdir(runs, { mode: 0o700 })
   const temporaryOf = (slot: number) => join(base, slotName(slot))
   const profiles = new Map<string, Promise<Profile>>()
 
   async function profileFor(launcher: string, input: ProfileInput): Promise<Profile> {
-    const key = JSON.stringify([input.slots, input.areas])
+    const key = JSON.stringify([input.slots, input.open, input.areas])
     const known = profiles.get(key)
     profiles.delete(key)
     const made = known ?? compileProfile(launcher, input, runs)
@@ -59,33 +60,47 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
     return made
   }
 
-  async function confine(
-    { slot, areas, door, closed }: Confinement,
-    { executable, args }: Readonly<{ executable: string; args: readonly string[] }>,
-  ): Promise<Confined> {
+  async function confine({
+    slot,
+    areas,
+    door,
+    closed,
+    open,
+    terminal,
+  }: Confinement): Promise<Confined> {
     const launcher = await launcherProgram()
     if (launcher.kind !== 'ready') throw new Error(`the launcher is missing: ${launcher.missing}`)
-    const room = doors + LISTENING_ROOM
-    const known = closed === 'all' || closed.length > room ? undefined : closed
     const own = temporaryOf(slot)
     const profile = await profileFor(launcher.path, {
       areas: areas.map(area =>
         area.path === own ? { ...area, path: join(base, ANY_SLOT) } : area,
       ),
       sharedTemporary: shared,
-      slots: known === undefined ? 0 : room,
+      ...(closed === 'all' ? { slots: 0, open } : { slots: closable, open: [] }),
     })
     const mark = newMark()
     const rules = join(runs, `${mark}.rules`)
     const status = join(runs, `${mark}.status`)
-    await writeFile(rules, profile.fill({ mark, slot, door, closed: known ?? [] }), { mode: 0o600 })
+    await writeFile(
+      rules,
+      profile.fill({ mark, slot, door, closed: closed === 'all' ? [] : closed }),
+      { mode: 0o600 },
+    )
     return {
-      executable: launcher.path,
-      args: ['-b', rules, '-s', status, '--', executable, ...args],
+      prefix: [
+        launcher.path,
+        '-b',
+        rules,
+        '-s',
+        status,
+        ...(terminal === undefined ? [] : ['-t']),
+        ...(terminal ?? []).flatMap(descriptor => ['-k', String(descriptor)]),
+        '--',
+      ],
       async held() {
         const told = await readFile(status, 'utf8').catch(() => '')
         await Promise.all([rules, status].map(path => rm(path, { force: true })))
-        if (told.startsWith('A\nX')) return { kind: 'not-held', why: `${executable} did not start` }
+        if (told.startsWith('A\nX')) return { kind: 'not-held', why: 'the program did not start' }
         if (told.startsWith('A')) return { kind: 'held' }
         return {
           kind: 'not-held',
@@ -99,6 +114,7 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
   return Object.freeze({
     hidden,
     own: [pnpmLocks()],
+    closable,
     temporaryOf,
     async clear(slot: number) {
       const own = temporaryOf(slot)
@@ -106,9 +122,22 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
       await mkdir(own, { mode: 0o700 })
     },
     confine,
+    async placed(pids: readonly number[], slots: readonly number[]) {
+      const launcher = await launcherProgram()
+      if (launcher.kind !== 'ready' || pids.length === 0) return new Map()
+      const args = ['-p', ...slots.map(temporaryOf), ...pids.map(String)]
+      const { stdout } = await run(launcher.path, args, { env: {} })
+      return new Map(
+        [...stdout.matchAll(/^(\d+) (-?\d+)$/gmu)].map(([, pid, at]) => [
+          Number(pid),
+          slots[Number(at)] ?? null,
+        ]),
+      )
+    },
     prove: () => proveSeatbelt({ confine, temporaryOf, hidden }),
     async close() {
-      await rm(base, { recursive: true, force: true })
+      // One that just ended may still be emptying its own place in there.
+      await rm(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
     },
   })
 }

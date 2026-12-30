@@ -56,6 +56,7 @@ export type ProfileInput = Readonly<{
   sharedTemporary: string
   /** Ports of this machine it may open and reach, but those filled in as closed. Zero: none of them. */
   slots: number
+  open: readonly number[]
 }>
 
 const bytesOf = (port: number) => Buffer.from([port & 255, port >> 8])
@@ -90,7 +91,7 @@ const ATTEMPTS = 8
 
 export async function compileProfile(
   launcher: string,
-  { areas, sharedTemporary, slots }: ProfileInput,
+  { areas, sharedTemporary, slots, open }: ProfileInput,
   directory: string,
 ): Promise<Profile> {
   const places = placeParameters(areas)
@@ -107,6 +108,7 @@ export async function compileProfile(
         `USERTEMP=${sharedTemporary}`,
         ...places,
         ...(slots === 0 ? [] : ['LOCAL=1']),
+        ...open.map((port, index) => `PORT_${index}=${port}`),
         ...closed.map((port, index) => `NOPORT_${index}=${port}`),
       ]
       const args = ['-o', made, '-f', text, ...given.flatMap(each => ['-D', each])]

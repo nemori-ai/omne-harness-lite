@@ -10,10 +10,13 @@ import type {
   ProviderAcquisition,
   ProviderAcquisitionStatus,
 } from '@omne-harness/execution-environment-contract'
+import type { EgressProxy } from '@omne-harness/egress-proxy'
 import type { SandboxBackend } from './backend.ts'
-import { createConfinedCommands, type Held, type SandboxMachine } from './commands.ts'
+import { confinedCommands } from './commands.ts'
+import { createConfining, type SandboxMachine } from './confining.ts'
 import { namesOf } from './inward.ts'
-import { createSlots } from './slots.ts'
+import { createSandboxes, holding, type KeepRecord, type Sandbox } from './sandboxes.ts'
+import { confinedTerminals, type OpenTerminals } from './terminals.ts'
 
 export const SANDBOX_PROVIDER = 'local-sandbox'
 export const SANDBOX_CLAIMS: readonly IsolationClaim[] = Object.freeze([
@@ -21,44 +24,63 @@ export const SANDBOX_CLAIMS: readonly IsolationClaim[] = Object.freeze([
   'files-confined',
   'egress-decided',
 ])
-const FACILITIES: readonly FacilityKey[] = Object.freeze(['command'])
+const FACILITIES: readonly FacilityKey[] = Object.freeze(['command', 'terminal'])
 
 export type SandboxProviderInput = Readonly<{
   /** Kept to itself: it starts, watches, stops and recovers everything, and is registered nowhere else. */
   host: EnvironmentProvider
   backend: SandboxBackend
   machine: SandboxMachine
+  proxy: EgressProxy
+  record: KeepRecord
   /** How many sandboxes there may be at once. */
   capacity: number
 }>
 
 export function createSandboxProvider(input: SandboxProviderInput): EnvironmentProvider {
-  const { host, backend, machine, capacity } = input
-  const slots = createSlots(capacity)
+  const { host } = input
+  const sandboxes = createSandboxes(input)
+  const confine = createConfining({ ...input, doors: input.proxy.ports })
+  const open: OpenTerminals = new Map()
   const names = namesOf(SANDBOX_PROVIDER, host)
-  const commandOf = createConfinedCommands({ generation: host.generation, backend, machine })
   const originals = new Map<AcquisitionRef, OriginalAcquisition>()
-  const leases = new Map<AcquisitionRef, EnvironmentLease>()
+  const leases = new Map<
+    AcquisitionRef,
+    Pick<Extract<ProviderAcquisition, { kind: 'acquired' }>, 'lease' | 'evidence'>
+  >()
 
-  function leaseOf(held: Held, inner: EnvironmentLease): EnvironmentLease {
-    const command = inner.facility('command')
-    const facilities: Partial<EnvironmentFacilities> =
-      command === undefined ? {} : { command: commandOf(held, command) }
-    void inner.invalidated.then(held.letGo)
+  function leaseOf(
+    sandbox: Sandbox,
+    given: ProviderAcquireInput,
+    inner: EnvironmentLease,
+    letGo: () => Promise<void>,
+  ): EnvironmentLease {
+    const held = { sandbox, input: given }
+    const taken = new Set([sandbox])
+    const [command, terminal] = [inner.facility('command'), inner.facility('terminal')]
+    const facilities: Partial<EnvironmentFacilities> = {
+      ...(command && {
+        command: confinedCommands(held, command, { confine, generation: host.generation }),
+      }),
+      ...(terminal && { terminal: confinedTerminals(held, terminal, { confine, open, taken }) }),
+    }
+    const over = async () => {
+      await Promise.all([...taken].map(each => each.leftBy(given)))
+      await letGo()
+    }
+    void inner.invalidated.then(over)
     return Object.freeze({
-      placement: held.input.placement,
+      placement: given.placement,
       instance: { id: SANDBOX_PROVIDER, generation: inner.instance.generation },
       continuity: inner.continuity,
       invalidated: inner.invalidated,
       facility: <F extends FacilityKey>(key: F) => facilities[key],
       async release() {
         const released = await inner.release()
-        if (released.kind === 'released') {
-          held.letGo()
-          forget(held.input.acquisition)
-          return released
-        }
-        return names.outAnswer(released)
+        if (released.kind !== 'released') return names.outAnswer(released)
+        await over()
+        forget(given.acquisition)
+        return released
       },
     })
   }
@@ -67,38 +89,22 @@ export function createSandboxProvider(input: SandboxProviderInput): EnvironmentP
     if (given.placement.binding.kind !== 'stateless_sandbox')
       return { kind: 'rejected', reason: 'noMatchingEnvironment' }
     const known = leases.get(given.acquisition)
-    const slot = known === undefined ? slots.take() : undefined
-    if (known === undefined && slot === undefined)
-      return { kind: 'rejected', reason: 'globalCapacityExceeded' }
-    const letGo = slot?.hold() ?? (() => undefined)
-    const { retention } = given
-    const answer = await host
-      .acquire({
-        ...given,
-        placement: names.inPlacement(given.placement),
-        ledger: names.planning(given.ledger),
-        ...(retention === undefined
-          ? {}
-          : {
-              retention: {
-                ...retention,
-                ledger: names.planning(retention.ledger),
-                ...(retention.processes && { processes: names.planning(retention.processes) }),
-              },
-            }),
-      })
-      .catch((error: unknown) => {
-        letGo()
-        throw error
-      })
-    if (answer.kind !== 'acquired' || known !== undefined || slot === undefined) {
-      letGo()
-      return answer.kind === 'acquired' && known !== undefined
-        ? { ...answer, lease: known }
-        : answer
+    if (known !== undefined) return { kind: 'acquired', ...known }
+    const sandbox = await sandboxes.take(given)
+    if (sandbox === undefined) return { kind: 'rejected', reason: 'globalCapacityExceeded' }
+    const { letGo } = sandbox
+    let answer: ProviderAcquisition
+    try {
+      answer = await host.acquire(names.inAcquire(given, ledger => holding(ledger, sandbox)))
+    } catch (error) {
+      await letGo()
+      throw error
     }
-    await backend.clear(slot.index)
-    const { tenant, acquisition, origin, scope, placement } = given
+    if (answer.kind !== 'acquired') {
+      await letGo()
+      return answer
+    }
+    const { tenant, acquisition, origin, scope, placement, retention, opened } = given
     originals.set(acquisition, {
       tenant,
       acquisition,
@@ -106,10 +112,12 @@ export function createSandboxProvider(input: SandboxProviderInput): EnvironmentP
       scope,
       ...(retention === undefined ? {} : { retentionScope: retention.scope }),
       placement,
+      ...(opened === undefined ? {} : { opened }),
     })
-    const lease = leaseOf({ slot, input: given, letGo }, answer.lease)
-    leases.set(acquisition, lease)
-    return { ...answer, lease }
+    const { evidence } = answer
+    const lease = leaseOf(sandbox, given, answer.lease, letGo)
+    leases.set(acquisition, { lease, evidence })
+    return { kind: 'acquired', lease, evidence }
   }
 
   const forget = (acquisition: AcquisitionRef) => {
@@ -121,8 +129,8 @@ export function createSandboxProvider(input: SandboxProviderInput): EnvironmentP
     acquisition: AcquisitionRef,
   ): ProviderAcquisitionStatus => {
     if (status.kind !== 'acquired') return names.outAnswer(status)
-    const lease = leases.get(acquisition)
-    return lease === undefined ? { kind: 'unknown' } : { ...status, lease }
+    const known = leases.get(acquisition)
+    return known === undefined ? { kind: 'unknown' } : { ...status, lease: known.lease }
   }
 
   return Object.freeze({

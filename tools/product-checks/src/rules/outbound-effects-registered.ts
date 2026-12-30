@@ -41,6 +41,8 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
     'gated: used by a tool call after its start authority answered started (row tool-bindings), or by the web port of plugins, which passes the gate itself',
   'execution/execution-environment-host-local/src/':
     'gated: processes start on a lease, taken by a tool call after its start authority answered started or by a loop extension after its run location was given; what the host starts for itself tells nothing of storage',
+  'execution/execution-environment-sandbox/src/own-processes.ts':
+    'no effect: reads which processes of this machine started which',
   'execution/execution-environment-sandbox/src/macos-seatbelt/':
     'no effect: compiles the rules of a sandbox, tries them on a program of its own that changes nothing, and reads which ports of this machine are in use; the command itself starts on the lease of the host provider',
   'execution/egress-proxy/src/':

@@ -104,9 +104,9 @@ export async function proveSeatbelt({
       socket,
       String(process.pid),
     ]
-    const command = { executable: probe.path, args: asked }
-    const confined = await confine({ slot, areas: rules.areas, door, closed }, command)
-    const told = await probed(confined, temporary)
+    const confined = await confine({ slot, areas: rules.areas, door, closed, open: [] })
+    const [executable, ...before] = confined.prefix
+    const told = await probed({ executable, args: [...before, probe.path, ...asked] }, temporary)
     const held = await confined.held()
     if (held.kind === 'not-held') return { kind: 'does-not-hold', found: held.why }
     const found = foundIn(told)

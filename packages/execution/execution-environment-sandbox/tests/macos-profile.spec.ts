@@ -29,7 +29,7 @@ describe(
     })
     afterAll(() => rm(directory, { recursive: true, force: true }))
 
-    const input = { sharedTemporary: '/private/var/folders/x/T', slots: 12 }
+    const input = { sharedTemporary: '/private/var/folders/x/T', slots: 12, open: [] }
 
     it('filled for a slot it lets at that one and at no other, whatever the names of the two', async () => {
       const base = await realpath(await mkdtemp('/private/tmp/omne-slots-'))
@@ -94,9 +94,12 @@ it('gives the way to a place that is seen inside one that is not, after what hid
 
 it('finds the ports of what listens in the table the system prints', () => {
   const lines = [
-    'tcp4       0      0  127.0.0.1.8787         *.*                    LISTEN',
-    'tcp6       0      0  *.22                   *.*                    LISTEN',
-    'tcp4       0      0  10.0.0.2.51000         1.2.3.4.443            ESTABLISHED',
+    'tcp4  0  0  127.0.0.1.8787  *.*          LISTEN       0  0  131072  131072  AirPlay Receiver:812  00100 00000106 1b8d  1 0 0',
+    'tcp6  0  0  *.22            *.*          LISTEN       0  0  131072  131072  2.1.358:41  00180 00000006 1b8e  1 0 0',
+    'tcp4  0  0  10.0.0.2.51000  1.2.3.4.443  ESTABLISHED  0  0  131072  131072  node:9  00102 00000000 1b8f  1 0 0',
   ]
-  expect(listeningIn(lines.join('\n'))).toEqual([8787, 22])
+  expect([...listeningIn(lines.join('\n'))]).toEqual([
+    [8787, 812],
+    [22, 41],
+  ])
 })

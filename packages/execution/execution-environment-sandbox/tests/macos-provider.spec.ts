@@ -176,12 +176,11 @@ describe(
       const w = await sandboxWorld({
         backend: own => ({
           ...own,
-          confine: async (confinement, command) => {
-            const made = await own.confine(confinement, command)
-            return {
-              ...made,
-              args: made.args.map(arg => (arg.endsWith('.rules') ? '/dev/null' : arg)),
-            }
+          confine: async confinement => {
+            const made = await own.confine(confinement)
+            const [launcher, ...given] = made.prefix
+            const broken = given.map(arg => (arg.endsWith('.rules') ? '/dev/null' : arg))
+            return { ...made, prefix: [launcher, ...broken] as const }
           },
         }),
       })
