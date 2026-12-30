@@ -559,7 +559,8 @@ function agentSettled(
   if (entry.kind === 'agent-member') {
     if (entry.index !== found.members || entry.index >= found.chain.length)
       return 'member-out-of-order'
-    if (memberActsOpen(draft, entry.call)) return 'member-waits'
+    if (entry.point === 'before_terminal' && memberActsOpen(draft, entry.call))
+      return 'member-waits'
     put(draft, 'passes', at, { ...found, members: found.members + 1 })
     return null
   }
