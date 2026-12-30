@@ -26,7 +26,7 @@
 本包拥有：
 
 - 每项检查判什么算违例，每个传感器量什么、怎样落带。
-- 它写出的数据的形状：依赖图缓存、契约 API 快照与基线区块、`metrics.json` 等度量产物、`status.json`、`trend.jsonl`、`hook-readings.json`、体检页数据。
+- 它写出的数据的形状：依赖图缓存、契约 API 快照与基线区块、`metrics.json` 等度量产物、`status.json` 与它旁边的两份明细、`trend.jsonl`、`hook-readings.json`、体检页数据。
 - 所有入口共用的缺省基线规则。
 
 本包不拥有：
@@ -216,7 +216,9 @@
 
 - 硬线：依赖违规或环；给了 `--base` 时验收锁被破；严格模式下开着的传感器没数据。硬线被破退出 1，工具出错退出 2，其余报告项再多也是 0。无法解析的导入归 `lint:deps`，不算硬线。
 - 严格模式要求给 `--base` 与 `--out`，不写趋势快照，草稿写进 `--out` 下的 `proposals/`，回路目录一个字节都不动。范围 `engineering` 只与严格模式同用：当前与全部基线都没有产品源码与测试时，`duplication`、`assertions` 没数据列入 `hardLines.sensors.notApplicable`，原因码 `engineering-without-product-inputs`，证据存在 `scope.evidence`。工程范围不证明产品质量。
-- 回路目录是 `$OMNE_METRICS_HOME`，没设时是主检出的 `tmp/clean-loop/`。产物：`status/<提交短号>[-dirty]/status.md` 与 `status.json`；超预算成员的草稿 `proposals/<成员路径>.md`，六个固定章节取常量 `CLEANUP_SECTIONS`；`trend.jsonl`；收工钩子的 `hook-readings.json` 与 `hook.log`。
+- 回路目录是 `$OMNE_METRICS_HOME`，没设时是主检出的 `tmp/clean-loop/`。产物：`status/<提交短号>[-dirty]/` 下的 `status.md`、`status.json`、`conformance.json` 与 `architecture.json`；超预算成员的草稿 `proposals/<成员路径>.md`，六个固定章节取常量 `CLEANUP_SECTIONS`；`trend.jsonl`；收工钩子的 `hook-readings.json` 与 `hook.log`。
+- 一样事实在产物里只写一次。符合性明细只在 `conformance.json`，当前装配的事实只在 `architecture.json`，`status.json` 的 `sensors.conformance` 与 `sensors.architecture` 有数据时只写 `file` 指过去；基线与现状的装配差别在 `sensors.assemblyDelta`，`explain` 不重复它们。没数据时照写原因，旁边没有那份文件。
+- 产物分段写，先写临时名再换名，多大的明细都不必拼成一个字符串。哪一份没写出，终端上的摘要照出，写明是哪一份与原因，其余各份照写；这时硬线被破退出 1，否则按工具出错退出 2。
 - 三条带：每个指标与每项成员预算都有提醒线、处置线、解除线，数值越大越差，`release ≤ warn ≤ act`。值到处置线进入处置，回落到解除线及以下才解除。上一次的带位取趋势里最近一条是当前提交祖先的快照。配置为与基线比的指标另与基线快照比，比基线差至少是提醒，没有基线快照标未判。基线快照是 `BASE` 合并点的快照，没有就取合并点之前最近的一条。不给 `BASE` 时用与 `primaryBranch` 的合并点。
 - 趋势快照只在工作树干净时写：给了 `--snapshot`，或 HEAD 正是 `primaryBranch` 的头。同一提交已有一条就不再写。坏行跳过并报出行号。
 - 指标：红色成员数与超 alert 的函数数（取结构度量，不跑覆盖率）；稳定依赖不稳定的边数（`I(to) − I(from) > margin`）；一起改却分属两组的成员对数；新增跨成员依赖数（给了 `BASE` 才有）；静态装配事实的新增、移除与元数据变化数与全局架构预期改动数（中性计数，无线、不与趋势比）；未解析服务标识符数；没有断言的测试数（按语法树判，`assertionPattern`、`helperPattern`、`typeTestPattern` 可配）；全仓重复行占比；单个产品 topic 窗口内 `revision:` 翻动次数；并行工作树数与被多棵工作树同时改的成员数；验收总耗时与最慢一份验收的耗时。

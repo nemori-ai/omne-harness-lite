@@ -290,7 +290,12 @@ function explainLines(view: StatusView): string[] {
   const out = ['## 这次变更里要解释的红项']
   const { explain } = view
   if (explain === undefined) return [...out, '  未判：没给基线']
-  const section = <T>(title: string, reading: Reading<readonly T[]>, line: (item: T) => string) => {
+  const section = <T>(
+    title: string,
+    reading: Reading<readonly T[]>,
+    line: (item: T) => string,
+    file = 'status.json',
+  ) => {
     if (reading.status === 'no-data') {
       out.push(`  ${title}：没数据，${reading.reason}`)
       return
@@ -299,7 +304,7 @@ function explainLines(view: StatusView): string[] {
     out.push(`  ${title} ${reading.data.length} 条：`)
     for (const item of reading.data.slice(0, view.explainTop)) out.push(`    ${line(item)}`)
     if (reading.data.length > view.explainTop)
-      out.push(`    其余 ${reading.data.length - view.explainTop} 条见 status.json`)
+      out.push(`    其余 ${reading.data.length - view.explainTop} 条见 ${file}`)
   }
   section(
     '变更函数里超过 warn、且比基线涨了或新出现的',
@@ -344,11 +349,13 @@ function explainLines(view: StatusView): string[] {
       '新增全局架构偏离',
       { status: 'data', data: explain.conformance.data.rows.filter(row => row.age === 'new') },
       row => `${row.rule} ${row.member} ${row.key}${at(row.sites[0])}`,
+      'conformance.json',
     )
     section(
       '全局架构预期改动',
       { status: 'data', data: explain.conformance.data.changes },
       row => `${row.id}（${row.path}）`,
+      'conformance.json',
     )
   }
   if (out.length === 1) out.push('  无')
@@ -472,7 +479,7 @@ function architectureLines(reading: Reading<AssemblyObservations> | undefined): 
   const result = reading.data
   return [
     `实际装配：${result.facts.length} 个静态事实，${result.current.unknown.length} 个未知关系`,
-    `  服务标识符 ${result.current.serviceIdentifiers.attempted} 次解析，未知 ${result.current.serviceIdentifiers.unresolved}；完整事实、元数据及出处见 status.json`,
+    `  服务标识符 ${result.current.serviceIdentifiers.attempted} 次解析，未知 ${result.current.serviceIdentifiers.unresolved}；完整事实、元数据及出处见 architecture.json`,
     '  范围：静态 AST，不证明动态释放、隔离、同提交或整体符合；新增／移除均为中性变化。',
   ]
 }

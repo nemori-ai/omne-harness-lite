@@ -1,5 +1,4 @@
 import { baselines } from '../core/task-context.ts'
-import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
   auditHistory,
@@ -12,6 +11,7 @@ import { memberOf, revisionGraph, workingGraph, type DependencyGraph } from '../
 import { buildReport, isMeasuredSource, type Report } from '../metrics/report.ts'
 import { baseTextsOf, collectMemberSources } from '../metrics/sources.ts'
 import { isTestPath, type SourceFile } from '../core/rule.ts'
+import { writeArtifacts } from './artifacts.ts'
 import { judgeMember, type MemberBaseline, type MemberBudget } from './budget.ts'
 import { readCatalogue } from './catalogue.ts'
 import { readLoopConfig, type IndicatorId, type LoopConfig } from './config.ts'
@@ -75,9 +75,21 @@ export interface RunOptions {
 }
 
 export interface RunResult {
-  readonly code: 0 | 1
+  readonly code: 0 | 1 | 2
   readonly lines: readonly string[]
 }
+
+const STATUS = 'status.json'
+const CONFORMANCE = 'conformance.json'
+const ARCHITECTURE = 'architecture.json'
+const JSON_ARTIFACTS = [STATUS, CONFORMANCE, ARCHITECTURE]
+
+const bodyOf = <T>(reading: Reading<T>): T | undefined =>
+  reading.status === 'data' ? reading.data : undefined
+
+/** What `status.json` says of a reading too large for it: the file beside it that holds the data. */
+const kept = (reading: Reading<unknown>, file: string) =>
+  reading.status === 'data' ? { status: reading.status, file } : reading
 
 interface Sensors {
   readonly conformance: Reading<import('../arch/conformance-model.ts').Conformance>
@@ -622,43 +634,14 @@ export async function runLoopStatus(
       (trend.badLines.length === 0
         ? ''
         : `；趋势文件第 ${trend.badLines.join('、')} 行读不了，已跳过`),
-    `产物：${outDir}/status.md 与 status.json`,
   ]
-  const explain =
-    change === undefined
-      ? undefined
-      : {
-          ...explainOf(root, report, sensors, change),
-          assemblyDelta: sensors.assemblyDelta,
-          conformance: sensors.conformance,
-        }
-  const lines = renderStatus({
-    shortHead: at.shortHead,
-    branch: at.branch,
-    dirty: at.dirty,
-    ...(at.base === undefined ? {} : { base: at.base }),
-    baseline,
-    baselineFrom: from,
-    notes,
-    hardLines,
-    indicators,
-    explain,
-    architecture: sensors.architecture,
-    explainTop: config.explainTop,
-    overBudget,
-    budgets,
-    budgetBaseline: config.budgetBaseline,
-    proposalDir,
-    catalogue,
-    cataloguePath: config.sensors.catalogue.path,
-  })
-
-  mkdirSync(outDir, { recursive: true })
-  writeFileSync(join(outDir, 'status.md'), `${lines.join('\n')}\n`)
-  writeFileSync(
-    join(outDir, 'status.json'),
-    `${JSON.stringify(
-      {
+  const ownExplain = change === undefined ? undefined : explainOf(root, report, sensors, change)
+  const unwritten = writeArtifacts(outDir, [
+    { name: CONFORMANCE, json: bodyOf(sensors.conformance) },
+    { name: ARCHITECTURE, json: bodyOf(map(sensors.architecture, assembly => assembly.current)) },
+    {
+      name: STATUS,
+      json: {
         meta: {
           head: at.head,
           branch: at.branch,
@@ -674,15 +657,49 @@ export async function runLoopStatus(
         previous: previous?.commit ?? null,
         hardLines,
         indicators,
-        explain: explain ?? null,
+        explain: ownExplain ?? null,
         members: budgets,
         overBudget,
-        sensors,
+        sensors: {
+          ...sensors,
+          conformance: kept(sensors.conformance, CONFORMANCE),
+          architecture: kept(sensors.architecture, ARCHITECTURE),
+        },
         catalogue,
       },
-      null,
-      1,
-    )}\n`,
-  )
-  return { code: hardLinesBroken(hardLines) ? 1 : 0, lines }
+    },
+  ])
+  const lines = renderStatus({
+    shortHead: at.shortHead,
+    branch: at.branch,
+    dirty: at.dirty,
+    ...(at.base === undefined ? {} : { base: at.base }),
+    baseline,
+    baselineFrom: from,
+    notes: [...notes, `产物：${outDir}/status.md 与 ${JSON_ARTIFACTS.join('、')}`, ...unwritten],
+    hardLines,
+    indicators,
+    explain:
+      ownExplain === undefined
+        ? undefined
+        : {
+            ...ownExplain,
+            assemblyDelta: sensors.assemblyDelta,
+            conformance: sensors.conformance,
+          },
+    architecture: sensors.architecture,
+    explainTop: config.explainTop,
+    overBudget,
+    budgets,
+    budgetBaseline: config.budgetBaseline,
+    proposalDir,
+    catalogue,
+    cataloguePath: config.sensors.catalogue.path,
+  })
+
+  const failed = [...unwritten, ...writeArtifacts(outDir, [{ name: 'status.md', lines }])]
+  return {
+    code: hardLinesBroken(hardLines) ? 1 : failed.length > 0 ? 2 : 0,
+    lines: [...lines, ...failed.slice(unwritten.length)],
+  }
 }
