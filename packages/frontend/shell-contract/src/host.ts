@@ -86,7 +86,7 @@ export const LENT_ENTRIES: readonly LentEntry[] = Object.freeze([
   Object.freeze({
     name: 'shell',
     kind: 'object' as const,
-    says: 'the shell a guest may use: go to a page, say one line, and read the tenant being shown',
+    says: 'the shell a guest may use: go to a page, say one line, read the tenant being shown, and ask why a protocol does not answer',
   }),
   Object.freeze({
     name: 'shell.navigate',
@@ -102,6 +102,11 @@ export const LENT_ENTRIES: readonly LentEntry[] = Object.freeze([
     name: 'shell.scope',
     kind: 'object' as const,
     says: 'the tenant this interface is showing: get(), subscribe(listener)',
+  }),
+  Object.freeze({
+    name: 'shell.standing',
+    kind: 'function' as const,
+    says: '(need: "<protocol>/v<major>") => { kind: "open" | "absent" | "conflict" } | { kind: "other-major"; served: number[] } | undefined — why a protocol named in needs answers unavailable at this moment; just after connecting it is absent too, so wait a little before asking; undefined for one not named in needs',
   }),
   Object.freeze({
     name: 'ports',

@@ -16,7 +16,12 @@ import {
   PinIcon,
   WorkMark,
 } from '@omne-harness/ui-kit'
-import { attachWhile, type Reader } from '@omne-harness/shell-contract'
+import {
+  attachWhile,
+  type BuiltInDrawing,
+  type PartProps,
+  type Reader,
+} from '@omne-harness/shell-contract'
 import { encodeInstant } from '@omne-harness/utc-instant'
 import {
   Fragment,
@@ -323,6 +328,7 @@ type RowFaceProps = Readonly<{
   asked: boolean
   onAsk: AskRow | undefined
   nameOf: NameOf
+  name?: PartProps | undefined
 }>
 
 const RowFace = memo(function RowFace({
@@ -335,6 +341,7 @@ const RowFace = memo(function RowFace({
   asked,
   onAsk,
   nameOf,
+  name,
 }: RowFaceProps) {
   const main = item.workspaces?.[0]
   const at = item.lastActivityAt === null ? null : encodeInstant(item.lastActivityAt)
@@ -342,7 +349,7 @@ const RowFace = memo(function RowFace({
     <button
       type="button"
       className="omne-session-item"
-      {...sessionListItem.props}
+      {...name}
       data-glide-row=""
       data-control="row"
       data-selected={current}
@@ -385,11 +392,16 @@ function SessionRow({
   const reduced = useReducedMotion()
   useMotionCue(node, item.session, { kind: 'content', initial: arriving, disabled: !reduced })
   const drawer = useContext(PartDrawContext)
-  const row = () => <RowFace {...face} />
+  const row: BuiltInDrawing = name => <RowFace {...face} name={name} />
   const drawn = () =>
     drawer === null
-      ? row()
-      : sessionListItem.draw(drawer, row, { title: sessionName(item), selected: current })
+      ? row(sessionListItem.props)
+      : sessionListItem.draw(
+          drawer,
+          row,
+          { title: sessionName(item), selected: current },
+          { 'data-selected': current },
+        )
   return (
     <li
       ref={element => {

@@ -56,6 +56,7 @@ export const sessionCompanionFigure = definePart<CompanionFigureDrawing>({
   within: 'session.companion',
   depths: ['tokens', 'style', 'render'],
   when: '登录之后',
+  framed: true,
 })
 
 export const sessionList = definePart({

@@ -8,6 +8,9 @@
     gap: var(--omne-space-block);
     color: var(--omne-ink-primary);
   }
+  .browser-page-block + .browser-page-block {
+    margin-top: var(--omne-space-section);
+  }
   .browser-tab-list {
     display: flex;
     flex-direction: column;
