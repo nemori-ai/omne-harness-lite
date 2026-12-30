@@ -32,6 +32,8 @@ export type SearchView =
       incomplete: SearchIncomplete | null
       nowhere: readonly string[]
       unplaced: number
+      /** That finding by meaning, which was turned on, does not do all of it yet, or cannot. */
+      meaning: 'preparing' | 'failed' | null
       reworded: Reworded
     }>
   | Readonly<{ kind: 'refused'; ask: SearchAsk; hits: readonly SearchHit[]; text: string }>
@@ -79,6 +81,10 @@ export const REWORDING_FAILED = '这次没能换别的说法找，只按原话�
 export const rewordedText = (words: readonly string[]): string =>
   `也用别的说法找了（${String(words.length)} 个）`
 
+export const MEANING_TEXT = {
+  preparing: '「按意思找」还在准备，这次可能没找全。',
+  failed: '「按意思找」现在用不了，这次只按写下的字找。',
+} as const
 export const unplacedText = (sessions: number): string =>
   `有 ${String(sessions)} 段会话认不出在哪个工作区，没有搜。`
 
@@ -203,7 +209,7 @@ export class HistorySearchStore {
       cursor,
       modelReadable: 'only',
       ...(ask.mode === 'closest' ? { closest: true, limit: CLOSEST } : {}),
-      ...(told === null || told.words.length === 0 ? {} : { elsewhere: told.words }),
+      ...(told === null || told.words.length === 0 ? {} : { elsewhere: [told.words.join(' ')] }),
       ...(told === null || told.said.length === 0 ? {} : { said: told.said }),
       ...(ask.onlyMine ? { kinds: ['message.user'] } : {}),
       ...(ask.workspace === null ? {} : { workspace: ask.workspace }),
@@ -218,9 +224,9 @@ export class HistorySearchStore {
       if (turn !== entry.asked) return
       if (answer.outcome !== 'succeeded')
         return this.show(entry, { kind: 'refused', ask, hits, text: refusalText(answer) })
-      const { next, incomplete, nowhere = [], unplaced = 0 } = answer.body
+      const { next, incomplete, nowhere = [], unplaced = 0, meaning = null } = answer.body
       const all = [...hits, ...answer.body.hits]
-      const listed = { ask, hits: all, next, incomplete, nowhere, unplaced }
+      const listed = { ask, hits: all, next, incomplete, nowhere, unplaced, meaning }
       this.show(entry, { kind: 'listed', ...listed, reworded: told?.words ?? null })
     })
   }

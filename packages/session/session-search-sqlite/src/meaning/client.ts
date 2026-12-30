@@ -2,7 +2,9 @@ import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { EntryId, SessionId, SessionRevision } from '@omne-harness/session-contract'
 import type { HistoryMeaning } from '@omne-harness/session-search'
+import { directoryOf } from '../files.ts'
 import { createThread, threadFile } from '../thread.ts'
+import { dropVectors } from './file.ts'
 import type { MeaningOptions, MeaningStore } from './store.ts'
 
 export type SqliteHistoryMeaningOptions = MeaningOptions &
@@ -22,6 +24,12 @@ export type SqliteHistoryMeaning = HistoryMeaning &
     drop(tenant: TenantId): Promise<void>
     close(): Promise<void>
   }>
+
+/** Removes from the disk what was held of a tenant, where nothing is open that holds it. */
+export function removeHistoryMeaning(root: string, tenant: TenantId): void {
+  const text = tenantCodec.encode(tenant)
+  if (text.ok) dropVectors(directoryOf(root, text.value))
+}
 
 const STRETCH_DEADLINE_MS = 60_000
 

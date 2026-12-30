@@ -99,11 +99,17 @@ describe('search-history', () => {
       scope: { kind: 'tenant' },
       content: { kind: 'closest', text: 'what was the threshold' },
     })
-    await search(world, { content: words, closest: true, elsewhere: ['email', 'opt-in'] })
+    await search(world, {
+      content: words,
+      closest: true,
+      elsewhere: ['email', 'opt-in'],
+      said: ['An email.'],
+    })
     expect(world.searching.calls().at(-1)?.query.content).toEqual({
       kind: 'closest',
       text: 'what was the threshold',
       elsewhere: 'email opt-in',
+      said: ['An email.'],
     })
     await search(world, { closest: false })
     expect(world.searching.calls()[3]?.query.content).toEqual(literals)
@@ -123,7 +129,8 @@ describe('search-history', () => {
 
   it('refuses words of other languages for a search that lists every match', async () => {
     const world = createWorld()
-    expect(await search(world, { elsewhere: ['email'] })).toMatchObject({ outcome: 'invalid' })
+    for (const more of [{ elsewhere: ['email'] }, { said: ['An email.'] }])
+      expect(await search(world, more)).toMatchObject({ outcome: 'invalid' })
     expect(world.searching.calls()).toEqual([])
   })
 
@@ -139,6 +146,7 @@ describe('search-history', () => {
         nowhere: ['cu13'],
         unasked: ['Latin'],
         unplaced: 3,
+        meaning: 'preparing',
       },
     })
     expect(await search(world)).toEqual({
@@ -153,6 +161,7 @@ describe('search-history', () => {
         incomplete,
         nowhere: ['cu13'],
         unplaced: 3,
+        meaning: 'preparing',
       },
     })
   })
@@ -215,38 +224,34 @@ describe('reword-search', () => {
   const reword = (world: World, who = ALICE, tenant = who.tenant) =>
     world.contribution.operations['reword-search'](as(loginIdentity(who)), { tenant, text: '邮箱' })
 
-  it('asks for other words as the person, telling the titles of the newest conversations', async () => {
-    const world = createWorld({ defaultListLimit: 20, maxListLimit: 30 })
-    const items = [{ title: 'Opt-in form' }, { title: null }] as never
-    world.listing.answer({ ok: { items, next: 'more', completeness: 'partial' } })
-    world.rewording.answer(['email', 'opt-in'])
+  it('asks for what stands for it as the person, in the languages of the history', async () => {
+    const world = createWorld()
+    world.searching.speak(['Chinese', 'English'])
+    world.rewording.answer({ words: ['email', 'opt-in'], said: ['It asks for an email.'] })
     expect(await reword(world)).toEqual({
       outcome: 'succeeded',
-      body: { words: ['email', 'opt-in'] },
+      body: { words: ['email', 'opt-in'], said: ['It asks for an email.'] },
     })
     expect(world.rewording.calls()).toEqual([
       {
         principal: world.issue(ALICE),
         tenant: ALICE.tenant,
         text: '邮箱',
-        titles: ['Opt-in form', null],
+        languages: ['Chinese', 'English'],
       },
-    ])
-    expect(world.listing.calls()).toMatchObject([
-      { after: null, limit: 20, filter: { conversations: true, workspace: null } },
     ])
   })
 
-  it('goes without titles when they cannot be read', async () => {
+  it('names no language where they cannot be told', async () => {
     const world = createWorld()
-    world.listing.answer({ refused: 'basis-unavailable' })
-    world.rewording.answer(['email'])
+    world.rewording.answer({ words: ['email'], said: [] })
+    for (const languages of [null, 'throw'] as const) {
+      world.searching.speak(languages)
+      expect(await reword(world)).toMatchObject({ outcome: 'succeeded' })
+    }
+    world.remove('searching')
     expect(await reword(world)).toMatchObject({ outcome: 'succeeded' })
-    world.listing.answer('throw')
-    expect(await reword(world)).toMatchObject({ outcome: 'succeeded' })
-    world.remove('listing')
-    expect(await reword(world)).toMatchObject({ outcome: 'succeeded' })
-    expect(world.rewording.calls().map(call => call.titles)).toEqual([[], [], []])
+    expect(world.rewording.calls().map(call => call.languages)).toEqual([[], [], []])
   })
 
   it('has no words where the deployment asks no model, and says when they cannot be told', async () => {

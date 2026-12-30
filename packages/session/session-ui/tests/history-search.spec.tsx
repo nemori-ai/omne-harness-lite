@@ -143,12 +143,15 @@ describe('looking once more with other words', () => {
       tenant: readTenantText(TENANT),
       text: '要留邮箱吗',
     })
-    told[0]!.resolve(words('opt-in', 'email'))
+    const said = ['The form asks for an email.']
+    told[0]!.resolve({ outcome: 'succeeded', body: { words: ['opt-in', 'email'], said } })
     await searched
     expect(search.mock.calls[0]![0]).not.toHaveProperty('elsewhere')
+    expect(search.mock.calls[0]![0]).not.toHaveProperty('said')
     expect(search.mock.calls[1]![0]).toMatchObject({
       closest: true,
-      elsewhere: ['opt-in', 'email'],
+      elsewhere: ['opt-in email'],
+      said,
     })
     expect(store.read(TENANT)).toMatchObject({
       hits: [ENGLISH, hit('9')],

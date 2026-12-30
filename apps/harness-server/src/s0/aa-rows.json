@@ -9,6 +9,7 @@
     "session-input-sources",
     "session-before-intake",
     "session-history-index",
+    "session-history-meaning",
     "session-search",
     "dynamis",
     "asset-categories",
@@ -1323,6 +1324,10 @@
           "scenario": "—"
         }
       ]
+    },
+    {
+      "row": "session-history-meaning",
+      "states": []
     },
     {
       "row": "session-search",

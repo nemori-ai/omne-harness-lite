@@ -6,7 +6,7 @@ import type { SearchHit } from './hit.ts'
 import type { HistoryIndex } from './index-port.ts'
 import { languagesOf, type Language, type LanguageLimits } from './languages.ts'
 import type { HistoryLogReader } from './log-port.ts'
-import type { HistoryMeaning } from './meaning-port.ts'
+import type { MeaningStanding } from './meaning-port.ts'
 import { compileQuery, type CompiledQuery, type QueryLimits, type SearchQuery } from './query.ts'
 import { createSearchMemo } from './search-memo.ts'
 import type { SearchLimits } from './search-run.ts'
@@ -39,6 +39,8 @@ export type HistorySearchPage = Readonly<{
   incomplete: Incomplete | null
   nowhere: readonly string[]
   unplaced: number
+  /** Of a search for the closest, where it is to go by meaning too: that this does not do all of it yet, or cannot. */
+  meaning?: 'preparing' | 'failed'
 }>
 
 export type HistorySearchFailure =
@@ -65,8 +67,8 @@ export type HistorySearchDeps<P> = Readonly<{
   access: SessionAccessCheck<P>
   index: HistoryIndex
   log: HistoryLogReader
-  /** What finds messages by meaning for a tenant now; undefined: nothing does. */
-  meaning?(tenant: TenantId): HistoryMeaning | undefined
+  /** Whether messages are found by meaning too; left out, by their words only. */
+  meaning?(tenant: TenantId): Promise<MeaningStanding>
   seal: SearchCursorSeal
   policy: SearchPolicy
   now(): number
@@ -78,6 +80,8 @@ type Failed = Outcome<never, HistorySearchFailure>
 const unavailable = (diagnostic: string): Failed => fail({ kind: 'unavailable', diagnostic })
 const invalid = (field: 'query' | 'cursor' | 'pageSize', reason: string): Failed =>
   fail({ kind: 'invalid', field, reason })
+
+const FAILED: MeaningStanding = { kind: 'failed' }
 
 type Gate = { running: number; waiting: (() => void)[] }
 
@@ -118,7 +122,9 @@ export function createHistorySearch<P>(deps: HistorySearchDeps<P>): HistorySearc
     query: CompiledQuery,
     cursor: SearchCursor | null,
   ): HistorySearchReply {
-    const meaning = query.sought === null ? undefined : deps.meaning?.(input.tenant)
+    const standing =
+      query.sought === null ? undefined : await deps.meaning?.(input.tenant).catch(() => FAILED)
+    const meaning = standing !== undefined && 'finds' in standing ? standing.finds : undefined
     const run = { ...remembering, ...(meaning === undefined ? {} : { meaning }) }
     const found = await searchHistory(run, {
       tenant: input.tenant,
@@ -150,7 +156,9 @@ export function createHistorySearch<P>(deps: HistorySearchDeps<P>): HistorySearc
       return unavailable('the cursor cannot be sealed now')
     const { complete, incomplete, nowhere, unplaced } = found.ok
     const hits = found.ok.hits.filter(hit => allowed.has(hit.session))
-    return succeed({ hits, next, complete, incomplete, nowhere, unplaced })
+    const short = standing?.kind === 'preparing' || standing?.kind === 'failed'
+    const told = short ? { meaning: standing.kind } : {}
+    return succeed({ hits, next, complete, incomplete, nowhere, unplaced, ...told })
   }
 
   async function gated(tenant: TenantId, run: () => HistorySearchReply): HistorySearchReply {

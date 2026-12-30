@@ -10,6 +10,7 @@ import {
   createHistorySearch,
   type HistorySearchDeps,
   type HistorySearchPage,
+  type MeaningStanding,
   type SearchCursorSeal,
   type SearchPolicy,
   type SearchQuery,
@@ -422,12 +423,33 @@ describe('what finds by meaning', () => {
       seen.push(request.texts)
       return { ok: [] }
     }
-    const s = served({}, tenant => (seen.push(tenant), { nearest }))
+    let standing: MeaningStanding | 'throw' = { kind: 'ready', finds: { nearest } }
+    const s = served({}, async tenant => {
+      seen.push(tenant)
+      if (standing === 'throw') throw new Error('meaning')
+      return standing
+    })
     s.w.log.commit(S1, [said('needle')], 100)
     await s.w.followAll(s.w.index.ready())
     expect(keys(await s.page(NEEDLE))).toEqual(['session-1#1'])
     expect(seen).toEqual([])
-    await s.page(queryOf({ content: closest('needle') }))
+    const query = queryOf({ content: closest('needle') })
+    expect(await s.page(query)).not.toHaveProperty('meaning')
     expect(seen).toEqual([TENANT, ['needle']])
+    seen.length = 0
+    standing = { kind: 'preparing', finds: { nearest } }
+    expect((await s.page(query)).meaning).toBe('preparing')
+    expect(seen).toEqual([TENANT, ['needle']])
+    for (const [now, told] of [
+      [{ kind: 'preparing' }, 'preparing'],
+      [{ kind: 'failed' }, 'failed'],
+      ['throw', 'failed'],
+      [{ kind: 'off' }, undefined],
+    ] as const) {
+      standing = now
+      const page = await s.page(query)
+      expect(page.meaning).toBe(told)
+      expect(keys(page)).toEqual(['session-1#1'])
+    }
   })
 })

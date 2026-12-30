@@ -36,11 +36,12 @@
     "34": "sha256:7185a3ee62f0790d299aa7be3ed4ca7934cd13b000c36a37d49a1e378cc96188",
     "35": "sha256:b277cade4625a898225cb07eabd2431506b90ffa19ddcebe41a1a0b51b508517",
     "36": "sha256:05588a2ee12dbda164a7513e8400cf35ed9684719cb28a9773fed4a39be2d2c7",
-    "37": "sha256:7137ea89bff54efd9c27f4a7882b1df419268d88d1c655dd25aefafaab924e6a"
+    "37": "sha256:7137ea89bff54efd9c27f4a7882b1df419268d88d1c655dd25aefafaab924e6a",
+    "38": "sha256:105c8cf49c4bdcf7a54522e64d774be06b76f58da5baef2c4c1aa707e62a669e"
   },
   "major": 2,
   "name": "session",
-  "revision": 37,
+  "revision": 38,
   "rules": {
     "observations": {
       "observe-session": {
@@ -5027,6 +5028,16 @@
           "protocol-rejected": true,
           "succeeded": {
             "fields": {
+              "said": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                },
+                "since": 38
+              },
               "words": {
                 "rule": {
                   "item": {
@@ -5207,6 +5218,17 @@
                 "max": 3
               },
               "since": 34
+            },
+            "said": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "kind": "string"
+                },
+                "kind": "array",
+                "max": 32
+              },
+              "since": 38
             },
             "segment": {
               "optional": true,
@@ -5494,6 +5516,17 @@
                     }
                   ]
                 }
+              },
+              "meaning": {
+                "optional": true,
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "preparing",
+                    "failed"
+                  ]
+                },
+                "since": 38
               },
               "next": {
                 "rule": {

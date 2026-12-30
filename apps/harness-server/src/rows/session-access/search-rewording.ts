@@ -1,7 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { REASONING_EFFORTS } from '@omne-harness/model-contract'
 import type { SearchRewording } from '@omne-harness/session-access'
-import { rewordingOf, wordsOf } from '@omne-harness/session-search'
+import { rewordedBy, rewordingOf } from '@omne-harness/session-search'
 import { z } from 'zod'
 import { searchRewordingPrincipalsKey } from '../../entry/search-rewording-principals.ts'
 import { askerOf } from '../model-tools/asker.ts'
@@ -15,9 +15,10 @@ export const searchRewordingConfig = z
     model: z.string().min(1).default('anthropic/claude-haiku-5.5'),
     effort: z.enum(REASONING_EFFORTS).nullable().default('low'),
     waitMs: whole.default(15_000),
-    maxOutputTokens: whole.default(2_000),
-    titles: whole.default(18),
-    words: whole.default(24),
+    maxOutputTokens: whole.default(4_000),
+    /** Languages it is asked for at most, and words for each. */
+    languages: whole.default(8),
+    words: whole.default(12),
   })
   .nullable()
   .prefault({})
@@ -36,18 +37,18 @@ export function searchRewording(
   const { model, effort, waitMs, maxOutputTokens } = config
   const thinking = effort === null ? {} : { reasoningEffort: effort }
   return {
-    async wordsFor({ text, titles, tenant }) {
+    async reword({ text, languages, tenant }) {
       const principal = work.forTenant(tenant)
       if (principal === undefined) return null
       const asker = askerOf(ctx, asking, { principal, tenant }, { work: ASKER, asker: ASKER })
-      const { system, prompt, output } = rewordingOf(text, titles, config)
+      const { system, prompt, output } = rewordingOf(text, languages, config)
       const chat = { model, system, prompt, output, maxOutputTokens, ...thinking }
       const asked = await asker.ask('chat', chat, waitMs)
       if (asked.kind === 'done')
-        return wordsOf((asked.value as { reply: string }).reply, text, config)
+        return rewordedBy((asked.value as { reply: string }).reply, text, config)
       if (asked.kind !== 'refused') return null
       ctx.logger(ASKER).warn('no other words for a search from %s: %s', model, asked.why)
-      return []
+      return { words: [], said: [] }
     },
   }
 }

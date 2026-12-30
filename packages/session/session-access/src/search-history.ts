@@ -105,10 +105,11 @@ export async function searchHistory(
     if (at === undefined) return UNAVAILABLE
     hits.push({ ...hit, at })
   }
-  const { next, complete, incomplete, nowhere, unplaced } = result.ok
+  const { next, complete, incomplete, nowhere, unplaced, meaning } = result.ok
   const left = {
     ...(nowhere.length === 0 ? {} : { nowhere }),
     ...(unplaced === 0 ? {} : { unplaced }),
+    ...(meaning === undefined ? {} : { meaning }),
   }
   return { outcome: 'succeeded', body: { hits, next, complete, incomplete, ...left } }
 }

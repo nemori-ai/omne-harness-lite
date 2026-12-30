@@ -106,6 +106,7 @@ describe('serve: the release tree of doubles', () => {
         'session-input-sources:real',
         'session-before-intake:real',
         'session-history-index:real',
+        'session-history-meaning:real',
         'session-search:real',
         'dynamis:real',
         'asset-categories:real',

@@ -113,6 +113,8 @@ export const LOCAL_HISTORY_SEARCH = {
         rowsOfTheRarest: 60_000,
         measuredRows: 4000,
         longTextBytes: 10_000,
+        pieces: { own: 48, elsewhere: 96 },
+        joining: 10,
       },
     },
     search: {
@@ -123,6 +125,7 @@ export const LOCAL_HISTORY_SEARCH = {
       tailPageBytes: 1024 * 1024,
       maxFrozen: 64,
     },
+    languages: { share: 0.04, sessions: 2 },
     maxPageSize: 100,
     maxConcurrent: 2,
     maxQueued: 8,
@@ -134,6 +137,32 @@ export const LOCAL_HISTORY_SEARCH = {
     compactPages: 16,
     restRatio: 1,
   },
+}
+
+/** Finding by meaning, for whoever turns it on: the model, and how little of the machine it may take. */
+export const LOCAL_HISTORY_MEANING = {
+  model: {
+    name: 'blink-multilingual-64M-int8-6221f95907',
+    from: 'https://huggingface.co/minishlab/blink-multilingual-64M-int8/resolve/6221f95907a4522e78e9e7663ec65bf86edcffa7/',
+    files: [
+      {
+        name: 'model.safetensors',
+        bytes: 64_000_088,
+        sha256: '728507cfe6788644c6186c18d883c3804468cd14fa317d938a596c12b34df88d',
+      },
+      {
+        name: 'tokenizer.json',
+        bytes: 11_647_800,
+        sha256: 'ef35c27d219591f17dede1e0c14f4c5b9ccf5240faad4b1bb24bcbf51470b97d',
+      },
+    ],
+  },
+  pieces: { characters: 1000, most: 60 },
+  pace: { stretchMs: 40, restTimes: 3 },
+  answerWithinMs: 1500,
+  idleMs: 30_000,
+  settleMs: 5000,
+  retryMs: 600_000,
 }
 
 export const LOCAL_DIAGNOSTICS_KINDS = [
@@ -674,6 +703,7 @@ export type LocalOperatorInput = Readonly<{
     | 'hostFilesDir'
     | 'assetsRoot'
     | 'historyIndexRoot'
+    | 'historyMeaningModels'
     | 'mediaRoot'
     | 'pluginFloorDir'
   > &
@@ -865,6 +895,14 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ['session-provider', { policy: SESSION_POLICY }],
     ...(rows.has('session-history-index')
       ? ([['session-history-index', historyIndexOf(locations.historyIndexRoot)]] as const)
+      : []),
+    ...(rows.has('session-history-meaning')
+      ? ([
+          [
+            'session-history-meaning',
+            { root: locations.historyIndexRoot, models: locations.historyMeaningModels },
+          ],
+        ] as const)
       : []),
     ...(rows.has('secret-custody')
       ? ([['secret-custody', { path: locations.vaultFile, keys: 'platform' }]] as const)

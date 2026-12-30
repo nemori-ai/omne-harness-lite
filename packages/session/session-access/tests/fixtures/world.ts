@@ -1,4 +1,4 @@
-import type { HistorySearch } from '@omne-harness/session-search'
+import type { HistorySearch, Language, Reworded } from '@omne-harness/session-search'
 import type {
   InProcessAnswer,
   InProcessCall,
@@ -270,10 +270,11 @@ export type World = Readonly<{
   searching: Readonly<{
     calls(): readonly SearchCall[]
     answer(script: SearchScript): void
+    speak(languages: readonly Language[] | null | 'throw'): void
   }>
   rewording: Readonly<{
     calls(): readonly RewordCall[]
-    answer(words: readonly string[] | null | 'throw'): void
+    answer(reworded: Reworded | null | 'throw'): void
   }>
   causes: Readonly<{
     calls(): readonly CauseCall[]
@@ -446,22 +447,26 @@ export function createWorld(
       complete: true,
       incomplete: null,
       nowhere: [],
-      unasked: [],
       unplaced: 0,
     },
   }
+  let languages: readonly Language[] | null | 'throw' = ['English']
   const searching: HistorySearch<Principal> = {
     async search(call) {
       searchCalls.push(call)
       if (searched === 'throw') throw new Error('search fault')
       return searched
     },
+    async languages() {
+      if (languages === 'throw') throw new Error('languages fault')
+      return languages
+    },
   }
 
   const rewordCalls: RewordCall[] = []
-  let reworded: readonly string[] | null | 'throw' = []
+  let reworded: Reworded | null | 'throw' = { words: [], said: [] }
   const rewording: SearchRewording = {
-    async wordsFor(call) {
+    async reword(call) {
       rewordCalls.push(call)
       if (reworded === 'throw') throw new Error('rewording fault')
       return reworded
@@ -749,6 +754,9 @@ export function createWorld(
       calls: () => [...searchCalls],
       answer: next => {
         searched = next
+      },
+      speak: next => {
+        languages = next
       },
     },
     causes: {

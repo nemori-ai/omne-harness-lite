@@ -21,3 +21,12 @@ export type NearestRequest = Readonly<{
 export interface HistoryMeaning {
   nearest(request: NearestRequest): Promise<Outcome<readonly CandidateRow[], 'unavailable'>>
 }
+
+/** Whether messages of a tenant are found by meaning now. It is turned on by a person, and takes a while to be there. */
+export type MeaningStanding =
+  | Readonly<{ kind: 'off' }>
+  /** What it holds so far is found already. */
+  | Readonly<{ kind: 'preparing'; finds?: HistoryMeaning }>
+  | Readonly<{ kind: 'ready'; finds: HistoryMeaning }>
+  /** Turned on, and what it needs could not be had. */
+  | Readonly<{ kind: 'failed' }>

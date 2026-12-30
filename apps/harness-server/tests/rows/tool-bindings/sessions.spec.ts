@@ -419,6 +419,7 @@ describe('the Sessions binding of the release', () => {
         complete: false,
         incomplete: 'budget',
         nowhere: ['z'],
+        languages: [],
         unplaced: 0,
       },
     })

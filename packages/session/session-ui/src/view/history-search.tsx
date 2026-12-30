@@ -29,6 +29,7 @@ import {
   REWORDING,
   REWORDING_FAILED,
   rewordedText,
+  MEANING_TEXT,
   unplacedText,
   type HistorySearchStore,
   type HitGroup,
@@ -348,6 +349,9 @@ export function HistorySearchPage({
             more={() => void store.more(tenant)}
             clear={clear}
           />
+        )}
+        {listed === null || listed.meaning === null ? null : (
+          <p className="omne-search-note">{MEANING_TEXT[listed.meaning]}</p>
         )}
         {listed === null || listed.unplaced === 0 ? null : (
           <p className="omne-search-note">{unplacedText(listed.unplaced)}</p>

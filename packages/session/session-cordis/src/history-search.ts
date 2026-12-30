@@ -5,6 +5,7 @@ import {
   sessionAccessCheckKey,
   sessionHistoryIndexKey,
   sessionHistoryLogKey,
+  sessionHistoryMeaningKey,
   sessionSearchCursorsKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import {
@@ -25,9 +26,11 @@ export type SessionSearchConfig = Readonly<{
 
 class SessionSearchImpl extends SessionSearchService<unknown> {
   readonly search: HistorySearch<unknown>['search']
+  readonly languages: HistorySearch<unknown>['languages']
   constructor(ctx: Context, search: HistorySearch<unknown>) {
     super(ctx)
     this.search = input => search.search(input)
+    this.languages = input => search.languages(input)
   }
 }
 
@@ -79,6 +82,9 @@ export function createSessionSearchPlugin(
         seal: ctx[sessionSearchCursorsKey].seal,
         policy: config.policy,
         now: Date.now,
+        // Taken at each search: it comes and goes while the search stands.
+        meaning: async tenant =>
+          (await ctx.get(sessionHistoryMeaningKey, false)?.standing(tenant)) ?? { kind: 'off' },
         searched: tenant => follower.poke(tenant),
       })
       new SessionSearchImpl(ctx, placement.at?.(search, ctx) ?? search)

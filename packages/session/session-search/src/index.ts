@@ -61,7 +61,7 @@ export type {
 } from './log-port.ts'
 export type { SearchHit } from './hit.ts'
 export type { Language, LanguageLimits } from './languages.ts'
-export type { HistoryMeaning, NearestRequest } from './meaning-port.ts'
+export type { HistoryMeaning, MeaningStanding, NearestRequest } from './meaning-port.ts'
 export { SNIPPET_CONTEXT, SNIPPET_MATCH, SNIPPET_WIDE, snippetOf, type Snippet } from './snippet.ts'
 export { ANY, planAdmits, type GramPlan, type PlanLimits } from './plan.ts'
 export {
