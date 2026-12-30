@@ -176,7 +176,11 @@ describe('/goal on the release tree', () => {
         const state = await pollUntil('the goal to pause', read, found =>
           JSON.stringify(found).includes('"status":"paused"'),
         )
-        const entries = await historyOf(tree, session)
+        const entries = await pollUntil(
+          'the round that went on to end',
+          () => historyOf(tree, session),
+          written => count(written, 'run.terminal') === 3,
+        )
         expect(state).toMatchObject({
           kind: 'done',
           value: {
