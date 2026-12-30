@@ -463,9 +463,20 @@ export function keptGates(scenario: ScenarioRun): readonly Gate[] {
   return [counted, ...each]
 }
 
+const ACCOUNTS_GATE = /^the accounts of (.+) are those of the requests the gateway saw$/su
+export const accountsGate = (scenario: string): string =>
+  `the accounts of ${scenario} are those of the requests the gateway saw`
+
+/** The scenarios of a result whose two books do not agree, each with how: their readings are no measurement. */
+export const apartIn = (gates: readonly Gate[]): string[] =>
+  gates.flatMap(({ name, state, detail }) => {
+    const scenario = ACCOUNTS_GATE.exec(name)?.[1]
+    return scenario === undefined || state === 'pass' ? [] : [`${scenario} (${detail})`]
+  })
+
 function scenarioGates(scenario: ScenarioRun, marks: boolean): Judgment {
   const placed = placedIn(scenario)
-  const name = `the accounts of ${scenario.name} are those of the requests the gateway saw`
+  const name = accountsGate(scenario.name)
   if (typeof placed === 'string')
     return {
       gates: [{ name, from: BOOKS, state: 'blocked', detail: placed }],
@@ -1507,26 +1518,42 @@ export function measuredOf(run: CacheRun): Measured {
   }
 }
 
-/** The accounts of a session once there is one for every request the gateway saw, or what there is when the wait runs out. A request the upstream refused (null) has an account that is never measured. */
-async function accountsOf(
-  client: Pick<Client, 'usage'>,
+type Warm = ReturnType<Seen['kept']>
+/** The two books of a chain, read together: the requests and keep-alives of the gateway, the accounts of the product. */
+type Books = Readonly<{
+  sent: readonly (Sent | null)[]
+  warm: Warm
+  accounts: readonly UsageRecord[]
+  kept: readonly UsageRecord[]
+}>
+
+/** One account for every request and every keep-alive, each measured. A request the upstream refused (null) has an account that is never measured. */
+const agree = ({ sent, warm, accounts, kept }: Books): boolean =>
+  accounts.length === sent.length &&
+  kept.length === warm.length &&
+  kept.every(account => account.cache !== null) &&
+  accounts.every((account, at) => sent[at] === null || account.cache !== null)
+
+/**
+ * The two books once they agree and a second reading found them no longer, or what there is when the wait runs
+ * out. Both are read each time: a request may reach the one before the other, whichever is asked first.
+ */
+async function booksOf(
+  walk: Pick<Walk, 'client' | 'accountsMs'>,
   session: string,
-  sent: readonly (Sent | null)[],
-  waitMs: number,
-  kept = 0,
-): Promise<Readonly<{ accounts: readonly UsageRecord[]; kept: readonly UsageRecord[] }>> {
-  const deadline = performance.now() + waitMs
+  gateway: () => Pick<Books, 'sent' | 'warm'>,
+): Promise<Books> {
+  const deadline = performance.now() + walk.accountsMs
+  let agreedOn: number | undefined
   for (;;) {
-    const all = await client.usage(session)
-    const accounts = all.filter(account => account.keepAlive !== true)
-    const warm = all.filter(account => account.keepAlive === true)
-    // A keep-alive is waited for as a request is: until the product has given the account of what it read.
-    const settled =
-      accounts.length >= sent.length &&
-      warm.length >= kept &&
-      warm.every(account => account.cache !== null) &&
-      accounts.every((account, at) => sent[at] === null || account.cache !== null)
-    if (settled || performance.now() > deadline) return { accounts, kept: warm }
+    const all = await walk.client.usage(session)
+    const books: Books = {
+      ...gateway(),
+      accounts: all.filter(account => account.keepAlive !== true),
+      kept: all.filter(account => account.keepAlive === true),
+    }
+    if ((agree(books) && agreedOn === all.length) || performance.now() > deadline) return books
+    agreedOn = agree(books) ? all.length : undefined
     await new Promise(done => setTimeout(done, ACCOUNTS_POLL_MS))
   }
 }
@@ -1618,30 +1645,30 @@ async function chainOf(
   given: Readonly<{
     name: string
     session: string | undefined
-    /** What the gateway saw of each request, in order; null for one the upstream refused. */
-    sent: readonly (Sent | null)[]
+    /** What the gateway saw by now of each request, in order; null for one the upstream refused. */
+    sent: () => readonly (Sent | null)[]
     continues: number | null
     events: Readonly<Record<number, Event>>
     refusals?: readonly number[]
     waits?: readonly number[]
     compacted?: readonly number[]
     together?: true
-    kept?: ReturnType<Seen['kept']>
+    kept?: () => Warm
     /** Where the session of this chain is not there: what the walk was still waiting for when it gave up. */
     why?: string
   }>,
 ): Promise<ChainRun> {
-  const { name, sent, continues, events } = given
+  const { name, continues, events } = given
   const waits = given.waits === undefined || given.waits.length === 0 ? {} : { waits: given.waits }
-  const warm = given.kept ?? []
-  const read =
+  const gateway = () => ({ sent: given.sent(), warm: given.kept?.() ?? [] })
+  const books: Books =
     given.session === undefined
-      ? { accounts: [], kept: [] }
-      : await accountsOf(walk.client, given.session, sent, walk.accountsMs, warm.length)
-  const { accounts } = read
+      ? { ...gateway(), accounts: [], kept: [] }
+      : await booksOf(walk, given.session, gateway)
+  const { sent, warm, accounts } = books
   // A keep-alive the gateway saw and the product gave no account of stays, with none: its gate then says so.
   const kept = warm.flatMap((each, at): Kept[] => {
-    const account = read.kept[at]
+    const account = books.kept[at]
     return account === undefined ? [] : [{ ...each, account }]
   })
   const at = name === MAIN ? '' : `${name}: `
@@ -1675,11 +1702,11 @@ async function chainOf(
     ...(given.compacted === undefined || given.compacted.length === 0
       ? {}
       : { compacted: given.compacted }),
-    ...(warm.length === 0 && read.kept.length === 0 ? {} : { kept }),
-    ...(warm.length === read.kept.length
+    ...(warm.length === 0 && books.kept.length === 0 ? {} : { kept }),
+    ...(warm.length === books.kept.length
       ? {}
       : {
-          mismatch: `${at}${String(warm.length)} keep-alives at the gateway, ${String(read.kept.length)} in the accounts`,
+          mismatch: `${at}${String(warm.length)} keep-alives at the gateway, ${String(books.kept.length)} in the accounts`,
         }),
     ...(fault === undefined ? {} : { mismatch: fault }),
   }
@@ -1932,13 +1959,13 @@ async function chainsOf(
   const main = await chainOf(walk, {
     name: MAIN,
     session,
-    sent: seen.sent(MAIN),
+    sent: () => seen.sent(MAIN),
     continues: null,
     events: done.events,
     refusals: done.refusals,
     waits: done.waits,
     compacted: compactedIn(history),
-    kept: seen.kept(MAIN),
+    kept: () => seen.kept(MAIN),
   })
   const sessions = await sessionsOf(
     walk,
@@ -1954,7 +1981,7 @@ async function chainsOf(
       return chainOf(walk, {
         name: child.chain,
         session: sessions[index],
-        sent: seen.sent(child.chain),
+        sent: () => seen.sent(child.chain),
         continues: child.event === 'first' ? null : from,
         events: { 0: child.event },
         ...(child.together === true ? { together: true } : {}),
@@ -1966,7 +1993,7 @@ async function chainsOf(
       chainOf(walk, {
         name: child.chain,
         session: examiner,
-        sent: seen.sent(child.chain),
+        sent: () => seen.sent(child.chain),
         continues: null,
         events: { 0: child.event, ...child.later },
         ...(why === undefined ? {} : { why }),

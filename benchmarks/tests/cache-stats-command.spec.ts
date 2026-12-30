@@ -17,6 +17,7 @@ import {
   unlike,
   type JourneyRun,
 } from '../src/suites/cache-journeys.ts'
+import { accountsGate } from '../src/suites/cache.ts'
 import { comparedPage, fewPage, pageOf } from '../src/suites/cache-stats-report.ts'
 import { sessionsOf } from '../src/suites/cache-stats.ts'
 
@@ -154,6 +155,34 @@ describe('the statistics of a result against a base', () => {
       expect(refused.lines.at(-1)).toBe('! not kept: the result is of no clean commit')
       const kept = JSON.parse(readFileSync(sessionsFile(references, 'sample'), 'utf8'))
       expect((kept as SessionsReference).workload).toBe('wl-other')
+    })
+  })
+
+  it('keeps no sessions of a result whose books do not agree, and names the sessions', () => {
+    scratchOf(scratch => {
+      const references = keptIn(scratch)
+      const [good, apart] = [join(scratch, 'good'), join(scratch, 'apart')]
+      const gate = (scenario: string, state: string) => ({
+        name: accountsGate(scenario),
+        from: 'the accounts',
+        state,
+        detail: '35 requests, 36 accounts',
+      })
+      const gates = [
+        gate('sample 1: a', 'pass'),
+        gate('sample 2: b', 'blocked'),
+        { name: 'another gate', from: 'x', state: 'fail', detail: 'x' },
+      ]
+      writeResult(good, { ...BASE, gates: [gates[0], gates[2]] } as unknown as Result)
+      writeResult(apart, { ...BASE, gates } as unknown as Result)
+      expect(cacheStatsCommand([good, '--write-reference'], io(), references)).toBe(0)
+      const kept = readFileSync(sessionsFile(references, 'sample'), 'utf8')
+      const refused = io()
+      expect(cacheStatsCommand([apart, '--write-reference'], refused, references)).toBe(2)
+      expect(refused.lines.at(-1)).toBe(
+        '! not kept: the two books do not agree for sample 2: b (35 requests, 36 accounts)',
+      )
+      expect(readFileSync(sessionsFile(references, 'sample'), 'utf8')).toBe(kept)
     })
   })
 
