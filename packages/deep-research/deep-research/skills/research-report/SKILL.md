@@ -18,7 +18,7 @@ description: When the result is a report, a brief, or a page to pass on, or when
 
 A designed page costs more than a file, so the user switches it. `deep-research.web-page` in your runtime context says what holds in this conversation: `wanted: true`, the report also becomes a page; `wanted: false`, or nothing there, the Markdown file is the whole result. What the user says in a message goes before that. An answer of a few sentences, a table, and a file in a fixed format never need one.
 
-When the report is finished and checked, hand it to the agent `research-designer`: the path, who reads it, and any brand, template, or taste of the user. Then open the page it brings, and compare what its first screen says with your report. An update of the report goes back to it with the design folder that is there.
+First the check comes back and the report is corrected; only then the page. A report that still changes makes the page twice. Then hand it to the agent `research-designer`: the path, who reads it, and any brand, template, or taste of the user. Then open the page it brings, and compare what its first screen says with your report. An update of the report goes back to it with the design folder that is there.
 
 The page works without a network. The text stays in the Markdown file; the look comes from a design folder:
 
