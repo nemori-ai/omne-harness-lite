@@ -79,6 +79,7 @@ export const STEP_REFUSALS = [
   'withheld',
   'opens-menu',
   'one-at-a-time',
+  'only-by-hand',
   'no-such-choice',
   'not-there',
   'several',

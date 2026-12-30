@@ -12,7 +12,16 @@ import {
   trialLog,
 } from '@omne-harness/computer-testbed/outside'
 import { expect, it } from 'vitest'
-import { A_MOMENT_MS, comesTo, longestInFront, pointing, trials } from './own.ts'
+import {
+  A_MOMENT_MS,
+  CARRIES_FOR_AGENTS,
+  comesTo,
+  longestInFront,
+  ONLY_BY_HAND,
+  pointing,
+  RAISES_WHAT_OPENS,
+  trials,
+} from './own.ts'
 
 const log = trialLog('boxes')
 const heard = (what: RegExp) => comesTo(() => log.lines().some(line => what.test(line)))
@@ -47,7 +56,8 @@ it(
       { typist: true, isSlow: true },
     )
     const GOES = expect.stringMatching(/^(?:done|sent)$/u)
-    expect(came).toMatchObject({ presses: [GOES, GOES], slides: GOES, drags: [GOES, true] })
+    const drags = CARRIES_FOR_AGENTS ? [GOES, true] : [ONLY_BY_HAND, false]
+    expect(came).toMatchObject({ presses: [GOES, GOES], slides: GOES, drags })
     expect(person).toMatchObject({ lost: 0, copied: 0, why: 'told' })
     expect(person!.typed).toBeGreaterThan(50)
     const [ours, edges] = [BOXES.name, basename(EDGES)]
@@ -101,7 +111,7 @@ it(
   { skip: !MAY_ADD_A_SCREEN, timeout: 90_000 },
   async () => {
     log.forget()
-    const { came } = await trials([BOXES.name], async ({ agent, desktop, noted }) => {
+    const { came, seen } = await trials([BOXES.name], async ({ agent, desktop, noted }) => {
       execFileSync('/usr/bin/open', ['-g', join(TRIAL_APPS, `${BOXES.name}.app`)])
       await sleep(2_500)
       const over = spawn(EDGES, ['over', BOXES.name])
@@ -120,6 +130,9 @@ it(
       await desktop.done('mine', 'before', null)
     })
     const GOES = expect.stringMatching(/^(?:done|sent)$/u)
-    expect(came).toEqual({ within: [GOES, GOES], beyond: [GOES, 'touches-person'], after: GOES })
+    const again = RAISES_WHAT_OPENS ? 'touches-person' : GOES
+    expect(came).toEqual({ within: [GOES, GOES], beyond: [GOES, again], after: GOES })
+    if (!RAISES_WHAT_OPENS)
+      expect(seen.raised.filter(line => line.startsWith(`${BOXES.name} `))).toEqual([])
   },
 )

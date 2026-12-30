@@ -1,6 +1,7 @@
 // What the trials on the screen of the agents have in common: a desktop, somebody who looks on from outside, and agents.
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { release, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { ActStep } from '@omne-harness/computer-contract'
@@ -46,8 +47,14 @@ async function there<T extends { kind: string }>(ask: () => Promise<T>): Promise
 export async function agentIn(desktop: Real, scope: string, app: string, file?: string) {
   const known = given(await desktop.identify('mine', keyOf(app)))
   const allowed = { app: known.key, class: known.class, site: null }
-  const asked = { allowed, window: null, ...(file !== undefined && { file }) }
-  const opened = given(await desktop.open('mine', scope, asked))
+  const opens = (window: string | null) =>
+    desktop.open('mine', scope, { allowed, window, ...(file !== undefined && { file }) })
+  const first = await opens(null)
+  // Told of several, an agent names one: the largest here.
+  const several =
+    first.kind === 'refused' && first.refusal.why === 'many-windows' ? first.refusal.windows : []
+  const [largest] = [...several].sort((a, b) => b.width * b.height - a.width * a.height)
+  const opened = given(largest === undefined ? first : await opens(largest.window))
   const inWindow = (window: string) => {
     const at = { allowed, window }
     const read = async (what: 'text' | 'structure') =>
@@ -67,6 +74,14 @@ export async function agentIn(desktop: Real, scope: string, app: string, file?: 
   }
   return { ...inWindow(opened.window.window), opened, inWindow }
 }
+
+/** macOS 15 ends whatever it carries for anybody but the person, and brings no window up for what opens beside it; macOS 27
+ * does both. What lies between was not tried. */
+export const isNewer = Number.parseInt(release(), 10) >= 27
+export const CARRIES_FOR_AGENTS = isNewer
+export const RAISES_WHAT_OPENS = isNewer
+/** What comes of dragging a thing that the system carries. */
+export const ONLY_BY_HAND = 'refused: only-by-hand'
 
 type Spot = readonly [number, number]
 /** One that is asked for finds what moved meanwhile. */
@@ -145,6 +160,15 @@ export type Typed = Readonly<{
   /** Of what else on this machine took the front meanwhile, how often: what was being written then is not counted. */
   others: Readonly<Record<string, number>>
 }>
+/** A person is always at something. Where all was closed nobody is in front, and whatever is opened comes there. */
+async function isAtSomething() {
+  const asks = (...args: string[]) =>
+    execFileSync('/usr/bin/lsappinfo', args, { encoding: 'utf8' }).trim()
+  if (!asks('info', '-only', 'name', asks('front')).includes('loginwindow')) return
+  execFileSync('/usr/bin/open', ['-a', 'Finder'])
+  await sleep(1_000)
+}
+
 /** `clicks`: a program presses the mouse as a person would, and that is nobody come back.
  * Runs trials beside each other; each comes to a value, or to what went wrong in it. */
 export async function trials(
@@ -173,6 +197,7 @@ export async function trials(
   expect(apps.map(mayTry), 'none of them is open').toEqual(apps.map(() => true))
   const box = join(realpathSync(mkdtempSync(join(tmpdir(), 'own-'))), 'stopped.json')
   const { helper, desktop } = realDesktop(box)
+  if (!typist) await isAtSomething()
   // They were there before anything of the agents is.
   const program = typist ? trialProgram('typist.swift') : undefined
   const typed = await program?.begins([

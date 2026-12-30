@@ -120,6 +120,7 @@ const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted' | 'locked'>, StepRe
   'out-of-view': 'out-of-view',
   'opens-menu': 'opens-menu',
   'one-at-a-time': 'one-at-a-time',
+  'only-by-hand': 'only-by-hand',
   'no-such-choice': 'no-such-choice',
 }
 const refusedBy = ({ why, has, more }: Extract<HandAnswer, { kind: 'refused' }>): StepReport => ({

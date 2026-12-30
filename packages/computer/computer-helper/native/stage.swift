@@ -80,6 +80,9 @@ final class Stage: @unchecked Sendable {
   /// Since when, and when last, something was sent to each. What one that stays on the screen of the person begins then is for
   /// this one.
   private var acted: [pid_t: (since: Double, last: Double)] = [:]
+  /// What draws the panels of those that an agent is at, and which of them the keys of the person are kept from.
+  private var drawers = PanelDrawers()
+  private var kept = Set<pid_t>()
   private let seat: SeatWatch
   private let keys: KeyGuard
   private let place: URL?
@@ -90,7 +93,7 @@ final class Stage: @unchecked Sendable {
     let watch = Thread { [self] in
       while true {
         let pause = lock.withLock { () -> UInt32 in
-          while guests.isEmpty, closing == nil, uptime() - stirred > Self.begins { lock.wait() }
+          while guests.isEmpty, closing == nil, kept.isEmpty, uptime() - stirred > Self.begins { lock.wait() }
           // One that is only just starting is given its desktop before its first window comes.
           if guests.values.contains(where: \.isComing) { return 2_000 }
           return uptime() - stirred > 3 ? 100_000 : 8_000
@@ -162,6 +165,16 @@ final class Stage: @unchecked Sendable {
       }
     }
     if unborn.count > 512 { unborn = unborn.filter { isRunning($0.key) } }
+  }
+  /// On some systems what draws a panel takes the keyboard as soon as it shows, from whoever has it.
+  private func guardsPanels() {
+    let (guests, had) = lock.withLock { (self.guests.values.map(\.run.pid), self.had.compactMap { Run(name: $0)?.pid }) }
+    let front = frontPid()
+    // Nothing stands on the way of the keys of a person who is there.
+    let now = drawers.all(for: guests + had.filter { $0 != front && !guests.contains($0) })
+    for (pid, app) in now { keys.stands(at: pid, drawingFor: app) }
+    for gone in kept.subtracting(now.map(\.pid)) { keys.leaves(gone) }
+    lock.withLock { kept = Set(now.map(\.pid)) }
   }
   func expects(_ run: Run, begunBy parent: String? = nil) {
     guard screen.frame != nil else { return }
@@ -305,6 +318,7 @@ final class Stage: @unchecked Sendable {
   }
 
   private func looks() {
+    guardsPanels()
     if let closing = lock.withLock({ guests.isEmpty ? closing : nil }) {
       guard Date() > closing else { return }
       let isHeld = screen.isHeld

@@ -6,6 +6,8 @@ import AppKit
 final class KeyGuard: @unchecked Sendable {
   private let lock = NSLock()
   private var taps: [pid_t: CFMachPort] = [:]
+  /// Whose panels each of those draws that draw some: whoever is at that application writes there.
+  private var drawing: [pid_t: pid_t] = [:]
   /// Those whose windows the person has before them: it stands there only while something is dragged.
   private var brief: Set<pid_t> = []
   private var loop: CFRunLoop?
@@ -34,7 +36,7 @@ final class KeyGuard: @unchecked Sendable {
   }
   nonisolated(unsafe) private static var idle = CFRunLoopSourceContext()
 
-  func stands(at pid: pid_t) {
+  func stands(at pid: pid_t, drawingFor app: pid_t? = nil) {
     guard lock.withLock({ taps[pid] == nil }) else { return }
     let kinds: [CGEventType] = [.keyDown, .keyUp, .flagsChanged]
     let tap = CGEvent.tapCreateForPid(
@@ -42,7 +44,7 @@ final class KeyGuard: @unchecked Sendable {
       callback: { _, kind, event, own in Unmanaged<KeyGuard>.fromOpaque(own!).takeUnretainedValue().hears(kind, event) },
       userInfo: Unmanaged.passUnretained(self).toOpaque())
     guard let tap else { return }
-    lock.withLock { taps[pid] = tap }
+    lock.withLock { (taps[pid], drawing[pid]) = (tap, app) }
     CFRunLoopAddSource(loop, CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
   }
   var stood: Set<pid_t> { lock.withLock { Set(taps.keys).subtracting(brief) } }
@@ -58,7 +60,7 @@ final class KeyGuard: @unchecked Sendable {
     return try work()
   }
   func leaves(_ pid: pid_t) {
-    if let tap = lock.withLock({ taps.removeValue(forKey: pid) }) { CFMachPortInvalidate(tap) }
+    if let tap = lock.withLock({ drawing[pid] = nil; return taps.removeValue(forKey: pid) }) { CFMachPortInvalidate(tap) }
   }
 
   /// A menu may stand open long after the last step, when nothing is watched any more: then the person is where the front is,
@@ -80,7 +82,7 @@ final class KeyGuard: @unchecked Sendable {
     // What the helper sends comes from hands of its own; what comes from the keyboard itself is the person's.
     let isTheirs = event.getIntegerValueField(.eventSourceStateID) == Int64(CGEventSourceStateID.hidSystemState.rawValue)
     let (target, home) = (pid_t(event.getIntegerValueField(.eventTargetUnixProcessID)), whereabouts())
-    guard isTheirs, home != 0, home != target, lock.withLock({ taps[home] == nil }), let copy = event.copy() else {
+    guard isTheirs, home != 0, home != target, lock.withLock({ taps[home] == nil && drawing[target] != home }), let copy = event.copy() else {
       return Unmanaged.passUnretained(event)
     }
     guard Layout.now.goesByMethod || lock.withLock({ waiting > 0 }) else {

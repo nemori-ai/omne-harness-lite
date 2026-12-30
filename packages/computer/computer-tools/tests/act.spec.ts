@@ -209,6 +209,15 @@ describe('the report', () => {
     )
   })
 
+  it('that only the hand of the person does here is not to be tried again', () => {
+    const step = { do: 'drag', from: 'w:a', to: 'w:b' } as const
+    const steps = [{ end: 'refused', why: 'only-by-hand', open: ['keys'] }] as const
+    const text = actText(report({ steps, stopped: 'refused' }), false, [step])
+    expect(text).toContain('only the mouse of the person')
+    expect(text).toContain('Open here now: press:')
+    expect(text).not.toMatch(/again|in a while|lies over/u)
+  })
+
   it('names every way that is open, and says so where none is', () => {
     const told = (open: readonly OtherWay[]) => {
       const steps = [{ end: 'refused', why: 'no-quiet-way', open }] as const

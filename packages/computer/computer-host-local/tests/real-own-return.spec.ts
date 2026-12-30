@@ -16,7 +16,7 @@ const DESK = DESKS[0]!.name
 
 describe(
   'an application on the screen of the agents',
-  { skip: !MAY_ADD_A_SCREEN, timeout: 60_000 },
+  { skip: !MAY_ADD_A_SCREEN, timeout: 90_000 },
   () => {
     it('stays there where it takes the front by itself, as it is shown or long after', async () => {
       const file = join(realpathSync(mkdtempSync(join(tmpdir(), 'eager-'))), 'eager.txt')

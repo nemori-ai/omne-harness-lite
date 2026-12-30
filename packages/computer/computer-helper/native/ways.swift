@@ -550,9 +550,13 @@ extension Hand {
     func staysHere() throws {
       let asked = now()
       let isCarrying = Turn.isCarrying(pid)
-      if isCarrying { isUp = true } else { notYet = asked }
       // Every window goes elsewhere then, and the pointer stays.
       let isMoved = DisplaysChange.isOn
+      if isUp, !isCarrying, !isMoved, !Turn.carriesForUs {
+        sent = false
+        throw Unable.onlyByHand
+      }
+      if isCarrying { isUp = true } else { notYet = asked }
       guard isMoved || isCarrying && !isBare(way, of: aim) else { return }
       if isCarrying { sent = false }
       throw isMoved ? Unable.oneAtATime : Unable.notTheKeyWindow
@@ -584,8 +588,8 @@ extension Hand {
     // Some 280 ms after it came to where it is put down the system takes a thing out of there once, by the pointer of the
     // person, and it comes back only by moves that are told after that: let go of in between it falls nowhere. Kept out for
     // longer than a tenth of a second it is taken out once more. So it is put down well before that, or else once moves were told
-    // for long enough without a break.
-    if isUp, now() - notYet > 0.3 {
+    // for long enough without a break. The first is held for as long, to see whether the system goes on with it.
+    if isUp, !Turn.carriesForUs || now() - notYet > 0.3 {
       let end = now() + 3
       var (since, told) = (now(), now())
       while told - since < 0.7, told < end {
@@ -596,6 +600,7 @@ extension Hand {
         usleep(12_000)
         try staysHere()
       }
+      Turn.carriesForUs = true
     }
     isThere = true
   }

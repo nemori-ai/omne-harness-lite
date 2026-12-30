@@ -14,7 +14,7 @@ import {
   trialLog,
 } from '@omne-harness/computer-testbed/outside'
 import { expect, it } from 'vitest'
-import { given, trials } from './own.ts'
+import { given, RAISES_WHAT_OPENS, trials } from './own.ts'
 
 type Own = Awaited<ReturnType<Parameters<Parameters<typeof trials>[1]>[0]['agent']>>
 const log = trialLog('boxes')
@@ -58,7 +58,7 @@ it(
   { skip: !MAY_ADD_A_SCREEN, timeout: 150_000 },
   async () => {
     log.forget()
-    const { came } = await asked(BOXES.name, BOXES.name, own => ({
+    const { came, seen } = await asked(BOXES.name, BOXES.name, own => ({
       'both at once': () => own.act(called('Rename'), called('Leave')),
       leave: () => own.press('Leave'),
       sheet: () => own.press('Sheet'),
@@ -66,6 +66,19 @@ it(
       'sheet again': () => own.press('Sheet'),
       new: () => own.press('New'),
     }))
+    if (!RAISES_WHAT_OPENS) {
+      // Nothing came over the person, so nothing is done without: the sheet is answered at once, and opened again.
+      expect(came).toEqual({
+        'both at once': [GOES, GOES, []],
+        leave: ['stale', []],
+        sheet: [GOES, []],
+        keep: [GOES, []],
+        'sheet again': [GOES, []],
+        new: [GOES, []],
+      })
+      expect(seen.raised.filter(line => line.startsWith(`${BOXES.name} `))).toEqual([])
+      return
+    }
     const one = ['native click · button · Rename']
     const both = [...one, 'native click · button · Sheet']
     expect(came).toEqual({

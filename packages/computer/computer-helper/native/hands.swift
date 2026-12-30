@@ -18,6 +18,8 @@ enum Unable: String, Error {
   case opensMenu = "opens-menu"
   /// Somebody else has what there is one of on this machine: a menu that is open, or something they drag.
   case oneAtATime = "one-at-a-time"
+  /// The system carries what is dragged for as long as the person holds the button of their own mouse, and for nobody else.
+  case onlyByHand = "only-by-hand"
   /// Only the person themselves gives programs their permissions.
   case forThePerson = "for-the-person"
 }

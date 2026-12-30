@@ -62,6 +62,7 @@ export type HandRefusal =
   | 'out-of-view'
   | 'opens-menu'
   | 'one-at-a-time'
+  | 'only-by-hand'
   | 'no-such-choice'
 export type StepPlace = readonly [number, number]
 export type HandAnswer =
