@@ -663,6 +663,24 @@ describe('what a check withstands', () => {
     expect(w.decisions.asked).toHaveLength(3)
   })
 
+  it('writes again that a round failed when somebody wrote over it, and has no basis when that goes on', async () => {
+    const failsOn = async (w: ReturnType<typeof world>) => {
+      const proposal = { kind: 'set', draft: READ } as const
+      value(await w.goals.write(OWNER, w.direct({ proposal })))
+      return w.goals.observe(CHECK, check(CALL, 'failed'))
+    }
+    let once = 0
+    const w = world(staleWhen(next => next.wake?.kind === 'again' && (once += 1) === 1))
+    expect(value(await failsOn(w))).toEqual({ kind: 'pass' })
+    expect(once).toBe(2)
+    expect(w.store.rows(TENANT).at(-1)).toMatchObject({
+      state: { status: 'active', interrupted: 1 },
+      wake: { kind: 'again' },
+    })
+    const always = world(staleWhen(next => next.wake?.kind === 'again'))
+    expect(await failsOn(always)).toEqual({ kind: 'basis-unavailable' })
+  })
+
   it('reads the number of a metric from the run that measured it, keeps it as the reading of the system, and reads none before any run', async () => {
     const draft: GoalDraft = {
       purpose: '把首页的加载时间降下来',
