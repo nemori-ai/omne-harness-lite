@@ -81,6 +81,7 @@ type Stage<P> =
       job: JobHandle
       nextAt: string
       due?: string
+      unkept?: number
       cancelAsked?: boolean
       cancelPropagation?: 'sent' | 'unavailable'
     }
@@ -732,8 +733,7 @@ export function createModelDriver<P>(
     input: ModelDriveInput<P>,
     signal: AbortSignal,
   ): Reply<void> {
-    const waited = await clock.waitUntil(entry.nextAt, signal)
-    if (waited === 'cancelled') return { ok: undefined }
+    if ((await clock.waitUntil(entry.nextAt, signal)) === 'cancelled') return { ok: undefined }
     const current = await commands.loadRecovery(entry.demand)
     if ('failure' in current) return current
     const overdue = await jobOverdue({ commands, clock }, entry, current.ok.request)
@@ -747,11 +747,12 @@ export function createModelDriver<P>(
     if (answer.kind === 'finished')
       return receiveJobEnd(active, entry, input, endOf(answer.facts, current.ok.state.control))
     if (!overdue) {
-      entry.nextAt = nextLook(clock.now(), configuration, entry)
+      entry.nextAt = nextLook(clock.now(), configuration, entry, answer)
       return { ok: undefined }
     }
-    const stopped = await askStop(entry, current.ok.state, input, signal, true)
-    if ('failure' in stopped) return stopped
+    const running = answer.kind !== 'unkept'
+    const stopped = running && (await askStop(entry, current.ok.state, input, signal, true))
+    if (stopped && 'failure' in stopped) return stopped
     return receiveJobEnd(active, entry, input, pastDeadline())
   }
   async function receiveJobEnd(

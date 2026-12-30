@@ -53,7 +53,7 @@ type Round = Readonly<{
 type Ended = Readonly<{
   products: readonly ModelBlock[]
   account: Extract<TransportFact, { kind: 'account' }> | null
-  /** Media could not keep a product now: the job still has it, and is asked again. */
+  /** There is no store to keep a product: the job still has it, and is asked again. */
   unkept: boolean
 }>
 
@@ -65,7 +65,7 @@ async function endOf(facts: AsyncIterable<TransportFact>): Promise<Ended> {
     if (fact.kind === 'block-seal') products.push(fact.block)
     else if (fact.kind === 'account') account = fact
     else if (fact.kind === 'ended' && fact.termination.kind === 'failed')
-      unkept = /^(store-|product-store-absent$)/u.test(fact.termination.fault.diagnostic)
+      unkept = fact.termination.fault.diagnostic === 'product-store-absent'
   }
   return { products, account, unkept }
 }
