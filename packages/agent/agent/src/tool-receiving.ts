@@ -5,6 +5,7 @@ import {
   type AgentExecutionId,
   type AgentJournalEntry,
   type AgentOperationId,
+  type AgentReceivedCommits,
   type Failure,
   type ReceivedCommitValue,
   type ReceptionSettled,
@@ -24,7 +25,7 @@ import {
 import { canonical } from './canonical.ts'
 import { actionPositionExecution } from './identities.ts'
 import { tenantKey } from './receiving-state.ts'
-import { saveDelivery } from './reception-operations.ts'
+import { saveDelivery, type SavingPort } from './reception-operations.ts'
 import { settledSaved } from './settled-receipt.ts'
 import {
   toolDeliveryMaterial,
@@ -137,6 +138,23 @@ function retainIn<T>(tasks: Set<Promise<unknown>>, work: Promise<T>): Promise<T>
   return work
 }
 
+const savingPort = <P>(
+  received: AgentReceivedCommits<P, ContentBlock>,
+  { access, target, delivery }: ToolReception<P>,
+): SavingPort => {
+  const at = { ...access, execution: target.execution }
+  return {
+    query: operation => received.query({ ...at, operation }),
+    commit: operation =>
+      received.commit({
+        ...at,
+        operation,
+        entry: toolReceivedDraft(delivery, target.pending.consumption),
+        material: toolDeliveryMaterial(access, delivery),
+      }),
+  }
+}
+
 export function createAgentToolReceiver<P>(
   dependencies: ToolReceiverDependencies<P>,
   state: ToolReceiverState<P>,
@@ -244,24 +262,9 @@ export function createAgentToolReceiver<P>(
     query: boolean,
     onlyAsks = false,
   ): Promise<Saved> {
-    const at = { ...reception.access, execution: reception.target.execution }
     let saving
     try {
-      saving = await saveDelivery(
-        reception,
-        query,
-        {
-          query: operation => received.query({ ...at, operation }),
-          commit: operation =>
-            received.commit({
-              ...at,
-              operation,
-              entry: toolReceivedDraft(reception.delivery, reception.target.pending.consumption),
-              material: toolDeliveryMaterial(reception.access, reception.delivery),
-            }),
-        },
-        () => onlyAsks,
-      )
+      saving = await saveDelivery(reception, query, savingPort(received, reception), () => onlyAsks)
     } catch {
       reception.commit = { kind: 'unknown' }
       state.diagnostics.set(reception.operation, 'joint-commit-threw')

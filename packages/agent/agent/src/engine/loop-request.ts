@@ -263,8 +263,7 @@ function dispatchParams({ mode = 'delegate', ...fields }: LoopFields): LoopField
 
 const UTF8 = new TextEncoder()
 
-/** What a call the graph makes is told apart by for the people who see it run: the first line with words of the first of these texts that has one, cut to the length of an intent; else the command. */
-function intentOf(command: string, ...texts: readonly (LoopData | undefined)[]): string {
+function firstWordsOf(command: string, ...texts: readonly (LoopData | undefined)[]): string {
   const lines = texts.flatMap(text =>
     typeof text === 'string' ? text.split(/[\r\n\u2028\u2029]/u) : [],
   )
@@ -282,7 +281,7 @@ const dispatching = (params: LoopFields): LoopData => {
   const { mode, name, instruction, agent } = params
   return {
     command: 'dispatch',
-    intent: intentOf(String(mode), name, instruction, agent),
+    intent: firstWordsOf(String(mode), name, instruction, agent),
     params,
   }
 }
@@ -292,12 +291,12 @@ const selecting = (loop: string | null): LoopData =>
 
 const running = (name: string, input: string): LoopData => ({
   command: 'run',
-  intent: intentOf('run', name),
+  intent: firstWordsOf('run', name),
   params: { name, input },
 })
 
 const executing = (code: string, input: LoopData | undefined): LoopData => {
-  const call = { command: 'execute', intent: intentOf('execute', code), code }
+  const call = { command: 'execute', intent: firstWordsOf('execute', code), code }
   return input === undefined ? call : { ...call, input }
 }
 
@@ -328,8 +327,7 @@ const ended: Against<'finish' | 'fail'> = (request, recorded) => {
 
 const COMMANDED: ReadonlySet<LoopData | undefined> = new Set(['Agents', 'DynamicWorkflow', 'Code'])
 
-/** A tool request as two of them are compared: the intent of a command call is words for people, and other words do not make it another call. */
-function compared(request: LoopData): LoopData {
+function withoutIntent(request: LoopData): LoopData {
   if (!isRecord(request) || !COMMANDED.has(request['name'])) return request
   const given = request['arguments']
   if (given === undefined || !isRecord(given)) return request
@@ -365,7 +363,7 @@ const AGAINST: { readonly [K in LoopRequest['kind']]: Against<K> } = {
     if (isLoopDetachAction(call.target.action) !== request.detach)
       return `the record ${request.detach ? 'waited for' : 'did not wait for'} tool ${request.tool}`
     const argument = { name: request.tool, arguments: request.arguments }
-    return canonical(compared(call.request ?? null)) === canonical(compared(argument))
+    return canonical(withoutIntent(call.request ?? null)) === canonical(withoutIntent(argument))
       ? null
       : `the record asked tool ${request.tool} with other arguments`
   },

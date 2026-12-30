@@ -174,6 +174,8 @@ export type LoopPin = Readonly<{ name: string; version: string }> | Readonly<{ d
 type Found = Readonly<{ pin: LoopPin; loop: DrivenLoop }>
 type LoopSources<P> = Pick<LoopEnginePorts<P>, 'definitions' | 'graphs'>
 
+const ANSWERED_BY_THE_CALL = [] as const
+
 const notTaken = (reason: string): Failure => ({ kind: 'invalid', field: 'loop', reason })
 
 async function loopOf<P>(
@@ -247,8 +249,10 @@ async function openingOf<P, B extends ContentBlock>(
   const found = await chosenLoop(deps, at, runtime.definition, input.loop, execution)
   if ('failure' in found) return found
   const { pin, loop, standing } = found.ok
-  // A model kind that has none to choose is answered by the call that needs one, as one model turned off is.
-  const needs = { ...loopGraphNeeds(loop.graph, LOOP_DEFINITION_CATALOG), modelKinds: [] }
+  const needs = {
+    ...loopGraphNeeds(loop.graph, LOOP_DEFINITION_CATALOG),
+    modelKinds: ANSWERED_BY_THE_CALL,
+  }
   const given = await deps.loops.definitions.facts({ principal, tenant, asks: needs })
   if ('failure' in given) return given
   const live = await liveLoopLacks(deps.loops.definitions, { principal, tenant }, loop.graph)

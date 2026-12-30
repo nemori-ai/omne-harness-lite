@@ -3,10 +3,12 @@ import type {
   Access,
   AgentExecutionId,
   AgentOperationId,
+  AgentReceivedCommits,
   ReceptionSettled,
   Reply,
 } from '@omne-harness/agent-contract'
 import { decodeAgentOperationId } from '@omne-harness/agent-contract'
+import type { ContentBlock } from '@omne-harness/content-block'
 import {
   askedDispatches,
   judgeModelDelivery,
@@ -33,7 +35,7 @@ import type {
 } from './receiving-types.ts'
 
 import { createReceptionMaintenance } from './receiving-maintenance.ts'
-import { saveDelivery } from './reception-operations.ts'
+import { saveDelivery, type SavingPort } from './reception-operations.ts'
 import { settledSaved } from './settled-receipt.ts'
 import {
   bindingKey,
@@ -163,6 +165,23 @@ function accountable(made: readonly DispatchRecord[], delivery: ModelDelivery) {
     : null
 }
 
+const savingPort = <P>(
+  received: AgentReceivedCommits<P, ContentBlock>,
+  { access, target, delivery }: Reception<P>,
+): SavingPort => {
+  const at = { ...access, execution: target.execution }
+  return {
+    query: operation => received.query({ ...at, operation }),
+    commit: operation =>
+      received.commit({
+        ...at,
+        operation,
+        entry: modelReceivedDraft(delivery, target.pending.consumption),
+        material: modelDeliveryMaterial(access, delivery),
+      }),
+  }
+}
+
 export function createAgentModelReceiver<P>(
   dependencies: ModelReceiverDependencies<P>,
   state: ModelReceiverState<P>,
@@ -182,24 +201,10 @@ export function createAgentModelReceiver<P>(
     query: boolean,
     stopped?: AbortSignal,
   ): Promise<Outcome<ModelSavedReceipt, ModelDeliveryFailure>> {
-    const at = { ...reception.access, execution: reception.target.execution }
     let saving
     try {
-      saving = await saveDelivery(
-        reception,
-        query,
-        {
-          query: operation => received.query({ ...at, operation }),
-          commit: operation =>
-            received.commit({
-              ...at,
-              operation,
-              entry: modelReceivedDraft(reception.delivery, reception.target.pending.consumption),
-              material: modelDeliveryMaterial(reception.access, reception.delivery),
-            }),
-        },
-        () => stopped?.aborted === true,
-      )
+      const port = savingPort(received, reception)
+      saving = await saveDelivery(reception, query, port, () => stopped?.aborted === true)
     } catch (error) {
       reception.commit = { kind: 'unknown' }
       diagnose(reception.operation, String(error), reception)

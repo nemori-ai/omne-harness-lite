@@ -139,7 +139,6 @@ export type Closing = 'cancel' | 'fault' | null
 
 export type Step =
   | 'progress'
-  /** The commit was refused over a record that has moved: nothing was written. */
   | 'changed'
   | 'idle'
   | 'ended'
@@ -284,8 +283,6 @@ export class LoopDrive<P, B extends ContentBlock> {
     }
   }
 
-  // Refused over a record that has moved, a commit is weighed again at once: no event need come after the one that moved it.
-  // Over a record that stands as it was, as where Session holds an input on its way in, the same commit waits for news.
   private async overtaken(): Promise<Step> {
     const again = await this.deps.loops.journal.loadLoop(this.at())
     return 'failure' in again || again.ok.revision !== this.lastRead?.revision ? 'progress' : 'idle'

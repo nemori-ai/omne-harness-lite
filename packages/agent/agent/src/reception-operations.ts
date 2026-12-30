@@ -17,11 +17,11 @@ export const operationsOf = (first: AgentOperationId): readonly AgentOperationId
     return minted(decodeAgentOperationId(operation), operation)
   })
 
-type Port = Readonly<{
+export type SavingPort = Readonly<{
   query(operation: AgentOperationId): Promise<Outcome<ReceivedCommitQuery, Failure>>
   commit(operation: AgentOperationId): Promise<Outcome<ReceivedCommitResult, Failure>>
 }>
-export type Saving = Readonly<{
+type Saving = Readonly<{
   answer: Outcome<ReceivedCommitQuery, Failure>
   /** The answer is what a query read, and not what a commit was given. */
   asked: boolean
@@ -31,7 +31,7 @@ export type Saving = Readonly<{
 export async function saveDelivery(
   reception: { readonly operation: AgentOperationId; excluded: number },
   asks: boolean,
-  port: Port,
+  port: SavingPort,
   onlyAsks: () => boolean,
 ): Promise<Saving> {
   const operations = operationsOf(reception.operation)

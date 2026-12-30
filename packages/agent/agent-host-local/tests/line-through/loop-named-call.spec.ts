@@ -210,7 +210,7 @@ describe('a node that calls a model by its name (C207)', () => {
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(admitted).toHaveLength(1)
     const [bound] = await w.logOf(['call.bound'])
-    expect((bound?.payload as Bound).registration?.purpose).toBe('main')
+    expect(bound?.payload).toMatchObject({ registration: { purpose: 'main' } })
   })
 
   it('records its request, is judged as the action its gate names, and sends Model the request the port formed; what came back feeds the node alone', async () => {
