@@ -254,6 +254,8 @@ export function world(
     crossing?: ResultPushOptions['crossing']
     /** The bounds of an observation source the host publishes to; absent: the host has none. */
     observation?: ModelObservationLimits
+    /** How long a read with no progress lasts. Given, the clock of the store goes on with the time of the host. */
+    readIdleMs?: number
   }> = {},
 ) {
   const ledger = input.ledger ?? createMemoryResultPushLedger()
@@ -328,7 +330,7 @@ export function world(
       scanPageCalls: 10,
       resultPageParts: 4,
       resultPageTargetBytes: 4096,
-      readIdleMs: 1000,
+      readIdleMs: input.readIdleMs ?? CONFIGURATION.readIdleMs,
       unacknowledgedResults: input.share ?? 10,
     },
     sending: {
@@ -355,8 +357,24 @@ export function world(
       ],
     },
   })
-  const raw = memory.dependencies.commands
   let storeMs = Date.parse(STORE_START)
+  const ahead = Date.now() - storeMs
+  const keepTime = () => {
+    storeMs = Math.max(storeMs, Date.now() - ahead)
+    memory.controls.clock.advanceTo(new Date(storeMs).toISOString())
+  }
+  const raw =
+    input.readIdleMs === undefined
+      ? memory.dependencies.commands
+      : (Object.fromEntries(
+          Object.entries(memory.dependencies.commands).map(([name, command]) => [
+            name,
+            (...args: never[]) => {
+              keepTime()
+              return (command as (...given: never[]) => unknown)(...args)
+            },
+          ]),
+        ) as unknown as ModelCommands<unknown>)
   const commands: ModelCommands<unknown> = {
     ...raw,
     loadRecovery: async target => {
@@ -507,7 +525,7 @@ export function world(
           liveness: given.liveness,
           live: testLiveHosting({ events: given.liveEvents }),
         },
-        CONFIGURATION,
+        { ...CONFIGURATION, readIdleMs: input.readIdleMs ?? CONFIGURATION.readIdleMs },
       )
     },
     qualifyObservation: async () => ({ ok: undefined }),
@@ -633,7 +651,7 @@ export function world(
       if (lookup.kind !== 'found') throw new Error('the call is not found')
       return lookup.state.custody
     },
-    async acknowledgeDirectly(name: string) {
+    async versionOf(name: string) {
       const lookup = unbox(
         await raw.recall({
           principal: PRINCIPAL,
@@ -644,12 +662,26 @@ export function world(
       )
       if (lookup.kind !== 'found' || lookup.state.phase !== 'settled')
         throw new Error('the call has not settled')
+      return lookup.state.settlement.version
+    },
+    /** A read of the result that its reader never closes, as a process that dies half way leaves it. */
+    async leaveReadOpen(name: string) {
+      return raw.acquireRead({
+        principal: PRINCIPAL,
+        tenant: TENANT,
+        call: callOf(name),
+        operation: op(`left-open-${name}`),
+        result: await this.versionOf(name),
+      })
+    },
+    async acknowledgeDirectly(name: string) {
+      const result = await this.versionOf(name)
       return ctx.modelRuntime.consumption.acknowledge({
         principal: PRINCIPAL,
         tenant: TENANT,
         call: callOf(name),
         operation: op(`direct-ack-${name}`),
-        result: lookup.state.settlement.version,
+        result,
         evidence: {
           kind: 'processed',
           completion: {

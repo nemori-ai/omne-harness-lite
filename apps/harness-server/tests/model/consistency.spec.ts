@@ -101,6 +101,25 @@ describe('the cross-row equalities of the model rows', () => {
     violating(rows({ 'model-host': host }), 'sendStage.profiles.retryPolicy')
   })
 
+  it('6. records limits.readIdleMs shorter than one commit and one read of the storage row: refused, naming both rows and both numbers', () => {
+    const storage = { lockWaitMs: 100, readQueueTimeoutMs: 200, readObservationMs: 50 }
+    const idle = (readIdleMs: number, config: unknown = storage, plugin = 'storageRow') => {
+      const records = structuredClone(base.records)
+      records.limits.readIdleMs = readIdleMs
+      const host = structuredClone(base.host)
+      host.runtime.readIdleMs = readIdleMs
+      return [
+        row('storage', plugin, config),
+        ...rows({ 'model-records': records, 'model-host': host }),
+      ]
+    }
+    violating(idle(649), 'model-records.limits.readIdleMs (649)')
+    violating(idle(649), '650 ms')
+    violating(idle(649), 'storage')
+    expect(() => checkModelRowConsistency(idle(650))).not.toThrow()
+    expect(() => checkModelRowConsistency(idle(1, {}, 'stubPlugin'))).not.toThrow()
+  })
+
   it('a stub in either row of a pair is not checked (a stub has no such field)', () => {
     expect(() =>
       checkModelRowConsistency([

@@ -131,6 +131,23 @@ describe('localOperatorLayer over the bundled distribution', () => {
     expect(storage.readQueueTimeoutMs).toBeGreaterThanOrEqual(storage.readObservationMs)
   })
 
+  it('calls a read of a model result idle only past the longest the storage takes to turn one page: a commit and a read', () => {
+    const storage = z
+      .object({
+        lockWaitMs: z.number(),
+        readQueueTimeoutMs: z.number(),
+        readObservationMs: z.number(),
+      })
+      .parse(configOf(layer, 'storage'))
+    const commitMs = 4 * storage.lockWaitMs
+    const { limits } = z
+      .object({ limits: z.object({ readIdleMs: z.number() }) })
+      .parse(configOf(layer, 'model-records'))
+    expect(limits.readIdleMs).toBeGreaterThanOrEqual(
+      commitMs + storage.readQueueTimeoutMs + storage.readObservationMs,
+    )
+  })
+
   it('names only the vault path for the secret custody, and no secret anywhere', () => {
     expect(configOf(layer, 'model-credential')).toBeUndefined()
     expect(configOf(layer, 'secret-custody')).toEqual({
