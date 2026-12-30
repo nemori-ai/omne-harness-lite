@@ -851,10 +851,8 @@ const SCENARIOS: readonly Scenario[] = [
           await w.until(() => w.replies.length === 1)
           await new Promise(resolve => setTimeout(resolve, 1_000))
           handIn.resolve()
-          await w.until(async () => {
-            const work = ok(await w.probe.readWork(intakeAccess))
-            return work.run.kind === 'terminal' && work.pending.length === 0
-          }, 60_000)
+          await ended(w, 1)
+          await w.until(async () => ok(await w.probe.readWork(intakeAccess)).pending.length === 0)
         },
       }
     },
