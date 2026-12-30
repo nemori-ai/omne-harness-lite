@@ -12,16 +12,19 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Principal } from '@omne-harness/access-cordis-contract'
+import { simulatedTime, type SimulatedTime } from '@omne-harness/time-source/simulated'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   createDevDirectorySource,
+  nodeWatch,
   type DevDirectorySource,
 } from '../../../src/rows/plugin-access/dev-directory.ts'
 import { nodeFileIo } from '../../../src/rows/plugin-access/file-io.ts'
+import { pollUntil } from '../../support/poll.ts'
 
 const principal = { principal: {} as Principal, tenant: 'any tenant' }
 const REST_MS = 50
-const opened: { root: string; source?: DevDirectorySource }[] = []
+const opened: { root: string; source?: Pick<DevDirectorySource, 'close'> }[] = []
 
 afterEach(() => {
   for (const { root, source } of opened.splice(0)) {
@@ -52,9 +55,16 @@ function directory() {
   write(root, 'misnamed/plugin.json', manifest('other'))
   write(root, 'misnamed/main.js', 'export const page = 2\n')
   const warnings: string[] = []
-  const source = createDevDirectorySource({ root, warn: line => warnings.push(line) })
+  const time = simulatedTime()
+  let send: (() => void) | undefined
+  const source = createDevDirectorySource({
+    root,
+    time: time.source,
+    warn: line => warnings.push(line),
+    watch: (_root, onEvent) => ((send = onEvent), () => (send = undefined)),
+  })
   opened.push({ root, source })
-  return { root, source, warnings }
+  return { root, source, warnings, time, event: () => send?.(), watching: () => send !== undefined }
 }
 
 async function listed(source: DevDirectorySource) {
@@ -65,14 +75,36 @@ async function listed(source: DevDirectorySource) {
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex')
 
-function changed(source: DevDirectorySource): Promise<number> {
-  const started = Date.now()
-  return new Promise(resolve => {
-    const stop = source.subscribe('any tenant', () => {
-      stop()
-      resolve(Date.now() - started)
-    })
+/** Counts the times the source tells of a change. */
+function tellings(source: DevDirectorySource): { count: number } {
+  const told = { count: 0 }
+  source.subscribe('any tenant', () => (told.count += 1))
+  return told
+}
+
+/** A source over a platform whose watching says nothing: it takes the watch and never sends an event. */
+function deaf() {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'plugin-dev-')))
+  write(root, 'notes/plugin.json', manifest('notes'))
+  write(root, 'notes/main.js', 'export const page = 1\n')
+  const time = simulatedTime()
+  const source = createDevDirectorySource({
+    root,
+    time: time.source,
+    warn: () => undefined,
+    watch: () => () => undefined,
   })
+  opened.push({ root, source })
+  return { root, source, time }
+}
+
+/** Lets this much time pass for the source, and waits for the scans it brought to end. */
+async function advance(time: SimulatedTime, source: DevDirectorySource, ms: number): Promise<void> {
+  // The next round is asked for once the scan before it has ended.
+  await source.settled()
+  await new Promise(resolve => setImmediate(resolve))
+  time.advance(ms)
+  await source.settled()
 }
 
 describe('the dev directory as a source of plugins', () => {
@@ -160,8 +192,10 @@ describe('the dev directory as a source of plugins', () => {
     write(root, 'notes/plugin.json', manifest('notes'))
     write(root, 'notes/main.js', 'export const page = 1\n')
     const inSeconds = (ns: bigint) => (ns / 1_000_000_000n) * 1_000_000_000n
+    const time = simulatedTime()
     const source = createDevDirectorySource({
       root,
+      time: time.source,
       warn: () => undefined,
       watch: () => () => undefined,
       io: {
@@ -174,7 +208,6 @@ describe('the dev directory as a source of plugins', () => {
     })
     opened.push({ root, source })
     const [before] = await listed(source)
-    const told = changed(source)
     write(root, 'notes/main.js', 'export const page = 2\n')
     expect(
       await source.read(principal, {
@@ -185,67 +218,92 @@ describe('the dev directory as a source of plugins', () => {
         limit: 22,
       }),
     ).toEqual({ kind: 'absent', what: 'plugin' })
-    await told
+    await advance(time, source, 1_000)
     expect((await listed(source))[0]?.version).not.toBe(before!.version)
   })
 
   it('a file rewritten at the same length with its old time put back is another version all the same', async () => {
-    const { root, source } = directory()
+    const { root, source, time } = directory()
     const file = join(root, 'notes', 'main.js')
     const [before] = await listed(source)
     const { atime, mtime } = statSync(file)
     write(root, 'notes/main.js', 'export const page = 2\n')
     utimesSync(file, atime, mtime)
-    const told = changed(source)
-    await told
+    await advance(time, source, 1_000)
     expect((await listed(source))[0]?.version).not.toBe(before!.version)
   })
 
-  it('calls its listeners within two seconds of a change, and the version follows the content', async () => {
-    const { root, source } = directory()
+  it('an event brings the scan forward to when the writing rests, and the version follows the content', async () => {
+    const { root, source, time, event } = directory()
     const [before] = await listed(source)
     await source.settled()
-    const waited = changed(source)
+    const told = tellings(source)
     write(root, 'notes/main.js', 'export const page = 4\n')
-    expect(await waited).toBeLessThan(2_000)
+    event()
+    await advance(time, source, 149)
+    expect(told.count).toBe(0)
+    await advance(time, source, 1)
+    expect(told.count).toBe(1)
     const [after] = await listed(source)
     expect(after?.version).not.toBe(before?.version)
-
-    const added = changed(source)
-    write(root, 'notes/extra.css', 'a {}\n')
-    expect(await added).toBeLessThan(2_000)
-    const removed = changed(source)
-    rmSync(join(root, 'notes', 'extra.css'))
-    expect(await removed).toBeLessThan(2_000)
   })
 
+  // Slow: a busy platform delivers the first event of a watch seconds late.
+  it(
+    'the watching of the platform sends an event for a file written under the directory',
+    { tags: ['slow'] },
+    async () => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'plugin-dev-')))
+      let events = 0
+      const stop = nodeWatch(
+        root,
+        () => (events += 1),
+        () => undefined,
+      )
+      opened.push({ root, source: { close: stop } })
+      // It may lose an event, so the file is written until one arrives.
+      let writes = 0
+      await pollUntil(
+        'an event of the platform',
+        () => {
+          write(root, 'notes/main.js', String((writes += 1)))
+          return events
+        },
+        seen => seen > 0,
+      )
+    },
+  )
+
   it('does not call its listeners when the content is the same', async () => {
-    const { root, source } = directory()
-    await listed(source)
+    const { root, source, time } = deaf()
     await source.settled()
-    let calls = 0
-    source.subscribe('any tenant', () => (calls += 1))
+    const told = tellings(source)
     write(root, 'notes/main.js', 'export const page = 1\n')
-    await new Promise(resolve => setTimeout(resolve, 600))
-    await source.settled()
-    expect(calls).toBe(0)
+    await advance(time, source, 2_000)
+    expect(told.count).toBe(0)
   })
 
   it('stops watching when closed', async () => {
-    const { root, source } = directory()
+    const { root, source, time, watching } = directory()
     await source.settled()
-    let calls = 0
-    source.subscribe('any tenant', () => (calls += 1))
+    const told = tellings(source)
+    expect(watching()).toBe(true)
     source.close()
+    expect(watching()).toBe(false)
     write(root, 'notes/main.js', 'export const page = 5\n')
-    await new Promise(resolve => setTimeout(resolve, 600))
-    expect(calls).toBe(0)
+    await advance(time, source, 5_000)
+    expect(told.count).toBe(0)
+    expect(time.pending()).toBe(0)
   })
 
   it('a directory that cannot be read is unavailable, not empty: what is loaded stays', async () => {
     const root = join(tmpdir(), `plugin-dev-gone-${process.pid}-${Date.now()}`)
     const warnings: string[] = []
-    const source = createDevDirectorySource({ root, warn: line => warnings.push(line) })
+    const source = createDevDirectorySource({
+      root,
+      time: simulatedTime().source,
+      warn: line => warnings.push(line),
+    })
     opened.push({ root, source })
     expect(await source.list(principal)).toEqual({ kind: 'unavailable' })
     expect(warnings.join('\n')).toContain('cannot be read')
@@ -266,7 +324,11 @@ describe('the dev directory as a source of plugins', () => {
   })
 
   it('without a directory it offers nothing and says nothing', async () => {
-    const source = createDevDirectorySource({ root: undefined, warn: () => undefined })
+    const source = createDevDirectorySource({
+      root: undefined,
+      time: simulatedTime().source,
+      warn: () => undefined,
+    })
     expect(await source.list(principal)).toEqual({ kind: 'read', offered: [] })
     expect(
       await source.read(principal, { name: 'n', version: 'v', path: 'p', offset: 0, limit: 1 }),
@@ -287,9 +349,12 @@ describe('the dev directory as a source of plugins', () => {
     await new Promise(resolve => setTimeout(resolve, 2 * REST_MS))
     const reads: string[] = []
     const ranges: number[] = []
+    const time = simulatedTime()
     const source = createDevDirectorySource({
       root,
+      time: time.source,
       warn: () => undefined,
+      watch: () => () => undefined,
       restMs: REST_MS,
       io: {
         ...nodeFileIo,
@@ -304,7 +369,7 @@ describe('the dev directory as a source of plugins', () => {
       },
     })
     opened.push({ root, source })
-    return { root, source, reads, ranges }
+    return { root, source, time, reads, ranges }
   }
 
   it('lists again without digesting any file while nothing changed', async () => {
@@ -338,13 +403,12 @@ describe('the dev directory as a source of plugins', () => {
   })
 
   it('after one file changes, digests that file again and no other', async () => {
-    const { root, source, reads } = await counted()
+    const { root, source, time, reads } = await counted()
     await listed(source)
     await source.settled()
-    const told = changed(source)
     const before = reads.length
     write(root, 'board/main.js', 'export const page = 3\n')
-    await told
+    await advance(time, source, 1_000)
     const board = (await listed(source)).find(each => each.manifest.name === 'board')
     expect(board?.files.find(file => file.path === 'main.js')?.digest).toBe(
       sha('export const page = 3\n'),
@@ -353,14 +417,13 @@ describe('the dev directory as a source of plugins', () => {
   })
 
   it('answers that the plugin is absent for a version the directory has moved on from', async () => {
-    const { root, source } = await counted()
+    const { root, source, time } = await counted()
     const notes = (await listed(source)).find(each => each.manifest.name === 'notes')
     const at = { name: 'notes', version: notes!.version, path: 'main.js' }
     const first = await source.read(principal, { ...at, offset: 0, limit: 22 })
     expect(first.kind).toBe('read')
     writeFileSync(join(root, 'notes', 'main.js'), 'export const page = 9\n')
-    const told = changed(source)
-    await told
+    await advance(time, source, 1_000)
     expect(await source.read(principal, { ...at, offset: 22, limit: 22 })).toEqual({
       kind: 'absent',
       what: 'plugin',
@@ -394,46 +457,27 @@ describe('the dev directory as a source of plugins', () => {
     write(root, 'board/plugin.json', manifest('board'))
     write(root, 'board/main.js', 'export const page = 2\n')
     let event = (): void => undefined
+    const time = simulatedTime()
     const source = createDevDirectorySource({
       root,
+      time: time.source,
       warn: () => undefined,
       watch: (_root, onEvent) => ((event = onEvent), () => undefined),
     })
     opened.push({ root, source })
-    await listed(source)
     await source.settled()
-    let told: number | undefined
-    const started = Date.now()
-    const stop = source.subscribe('any tenant', () => (told ??= Date.now() - started))
-    const written = (path: string, text: string): void => {
-      write(root, path, text)
+    const told = tellings(source)
+    write(root, 'board/main.js', 'export const page = 4\n')
+    // An event every 40 ms, never the 150 ms of quiet: at 500 ms from the first the change is told all the same.
+    for (let at = 0; at < 480; at += 40) {
       event()
+      await advance(time, source, 40)
     }
-    written('board/main.js', 'export const page = 4\n')
-    const noise = setInterval(() => written('notes/.scratch', String(Date.now())), 40)
-    try {
-      await new Promise(resolve => setTimeout(resolve, 1_500))
-    } finally {
-      clearInterval(noise)
-      stop()
-    }
-    expect(told).toBeDefined()
-    expect(told!).toBeLessThan(1_000)
+    expect(told.count).toBe(0)
+    event()
+    await advance(time, source, 20)
+    expect(told.count).toBe(1)
   })
-
-  /** A source over a platform whose watching says nothing: it takes the watch and never sends an event. */
-  function deaf() {
-    const root = realpathSync(mkdtempSync(join(tmpdir(), 'plugin-dev-')))
-    write(root, 'notes/plugin.json', manifest('notes'))
-    write(root, 'notes/main.js', 'export const page = 1\n')
-    const source = createDevDirectorySource({
-      root,
-      warn: () => undefined,
-      watch: () => () => undefined,
-    })
-    opened.push({ root, source })
-    return { root, source }
-  }
 
   it.each([
     [
@@ -446,23 +490,23 @@ describe('the dev directory as a source of plugins', () => {
     ['a file changes', (root: string) => write(root, 'notes/main.js', 'export const page = 7\n')],
     ['a plugin is taken away', (root: string) => rmSync(join(root, 'notes'), { recursive: true })],
   ] as const)(
-    'tells of a change within two seconds when the watching sends no event at all: %s',
+    'tells of a change within one round of a second when the watching sends no event at all: %s',
     async (_name, change) => {
-      const { root, source } = deaf()
-      await listed(source)
+      const { root, source, time } = deaf()
       await source.settled()
-      const told = changed(source)
+      const told = tellings(source)
       change(root)
-      expect(await told).toBeLessThan(2_000)
+      await advance(time, source, 1_000)
+      expect(told.count).toBe(1)
     },
   )
 
   it('lists what is there now within the round of the scan, whether or not the watching said anything', async () => {
-    const { root, source } = deaf()
+    const { root, source, time } = deaf()
     expect((await listed(source)).map(each => each.manifest.name)).toEqual(['notes'])
     write(root, 'board/plugin.json', manifest('board'))
     write(root, 'board/main.js', 'export const page = 2\n')
-    await new Promise(resolve => setTimeout(resolve, 1_100))
+    time.advance(1_000)
     expect((await listed(source)).map(each => each.manifest.name)).toEqual(['board', 'notes'])
   })
 
@@ -471,19 +515,22 @@ describe('the dev directory as a source of plugins', () => {
     write(root, 'notes/plugin.json', manifest('notes'))
     write(root, 'notes/main.js', 'export const page = 1\n')
     let scans = 0
+    const time = simulatedTime()
     const source = createDevDirectorySource({
       root,
+      time: time.source,
       warn: () => undefined,
       watch: () => () => undefined,
-      scanned: () => {
+      scanned: async () => {
         scans += 1
-        return new Promise(resolve => setTimeout(resolve, 120))
+        time.advance(120)
       },
     })
     opened.push({ root, source })
     await source.settled()
-    const first = scans
-    await new Promise(resolve => setTimeout(resolve, 2_000))
-    expect(scans - first).toBeLessThanOrEqual(1)
+    await advance(time, source, 2_399)
+    expect(scans).toBe(1)
+    await advance(time, source, 1)
+    expect(scans).toBe(2)
   })
 })
