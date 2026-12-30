@@ -56,8 +56,10 @@ export function encodedBytes(value: unknown): number {
 /** What a batch given up had begun to say is no part of the result: the normal dispatch after it says it all. */
 const saysNothing = (dispatch: DispatchDocument, at: number, all: readonly DispatchDocument[]) =>
   dispatch.record.batch === true && at < all.length - 1
+export const answersOf = ({ dispatches }: CallDocument): readonly DispatchDocument[] =>
+  dispatches.filter(dispatch => dispatch.record.keepAlive !== true)
 export function resultParts(call: CallDocument): readonly ResultPart[] {
-  return call.dispatches.flatMap((dispatch, at, all) =>
+  return answersOf(call).flatMap((dispatch, at, all) =>
     (saysNothing(dispatch, at, all) ? [] : dispatch.blocks).flatMap((block): ResultPart[] => {
       const trims = dispatch.trims.get(block.index) ?? []
       if (block.kind === 'sealed') return [{ kind: 'sealed', block: block.block, trims }]
