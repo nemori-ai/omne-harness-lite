@@ -1,4 +1,6 @@
-import { expect, it } from 'vitest'
+import { DatabaseSync } from 'node:sqlite'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
 import { instantSchema } from '@omne-harness/calendar-contract'
 import { createCalendarSqlSupplyStorage } from '@omne-harness/calendar-local'
 import { openWorld, run, scope, instant } from './world.ts'
@@ -140,4 +142,63 @@ it('counts distinct probe intents at the same clock instant', async () => {
   } finally {
     await w.close()
   }
+})
+describe('since when a source is failing', () => {
+  const day = (n: number) => instantSchema.parse(`2026-01-0${n}T00:00:00.000Z`)
+  const probeOn = (n: number, kind: 'failed' | 'unchanged') => {
+    const input = probeInput(`probe-on-${n}`, kind)
+    return { ...input, observation: { ...input.observation, observedAt: day(n) } }
+  }
+  const health = (w: Awaited<ReturnType<typeof openWorld>>) =>
+    w.journal.health({ systemScopeRef: scope, calendarId: probeInput().calendarId })
+  it('is the first failure of the run of failures, until a success ends the run', async () => {
+    const w = await openWorld()
+    try {
+      for (const n of [2, 3, 4])
+        expect(await w.journal.recordProbe(probeOn(n, 'failed'))).toMatchObject({
+          kind: 'ok',
+          value: { consecutiveFailures: n - 1, failingSince: day(2) },
+        })
+      expect(await w.journal.recordProbe(probeOn(5, 'unchanged'))).toMatchObject({
+        kind: 'ok',
+        value: { consecutiveFailures: 0, failingSince: null },
+      })
+      expect(await w.journal.recordProbe(probeOn(6, 'failed'))).toMatchObject({
+        kind: 'ok',
+        value: { consecutiveFailures: 1, failingSince: day(6) },
+      })
+      expect(await health(w)).toMatchObject({
+        kind: 'ok',
+        value: { sources: [{ failingSince: day(6) }] },
+      })
+    } finally {
+      await w.close()
+    }
+  })
+  it('is the last observation of a failing record from before the first failure was kept', async () => {
+    const w = await openWorld()
+    try {
+      await w.journal.recordProbe(probeOn(2, 'failed'))
+    } finally {
+      await w.close()
+    }
+    const database = new DatabaseSync(
+      join(w.root, 'domains', `${Buffer.from('system.calendar').toString('hex')}.sqlite`),
+    )
+    database.exec("UPDATE ca_supply_sources SET standing = json_remove(standing, '$.failingSince')")
+    database.close()
+    const reopened = await openWorld(w.root)
+    try {
+      expect(await health(reopened)).toMatchObject({
+        kind: 'ok',
+        value: { sources: [{ consecutiveFailures: 1, failingSince: day(2) }] },
+      })
+      expect(await reopened.journal.recordProbe(probeOn(3, 'failed'))).toMatchObject({
+        kind: 'ok',
+        value: { consecutiveFailures: 2, failingSince: day(2) },
+      })
+    } finally {
+      await reopened.close()
+    }
+  })
 })

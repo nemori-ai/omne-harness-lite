@@ -48,6 +48,7 @@ import type {
   SessionAccessSettings,
   SessionListChanges,
   SessionListing,
+  SessionDenials,
   SessionPermissionModes,
   TargetTenantPrincipals,
 } from './ports.ts'
@@ -79,6 +80,7 @@ export type SessionAccessPluginInput<S = SessionAccessSettings> = Readonly<{
   loopSelections?: (ctx: Context) => LoopSelections | undefined
   openedWork?: (ctx: Context) => OpenedWork | undefined
   sessionSettings?: (ctx: Context) => SessionSettings | undefined
+  denials?: (ctx: Context) => SessionDenials | undefined
   keptValues?: (ctx: Context) => KeptValues | undefined
   permissionModes?: (ctx: Context) => SessionPermissionModes | undefined
   listChanges?: (ctx: Context) => SessionListChanges | undefined
@@ -175,6 +177,7 @@ export function createSessionAccessPlugin<S extends SessionAccessSettings>(
               loopSelections: () => input.loopSelections?.(ctx),
               openedWork: () => input.openedWork?.(ctx),
               sessionSettings: () => input.sessionSettings?.(ctx),
+              denials: () => input.denials?.(ctx),
               mentions: () =>
                 provide(sessionMentionSourcesKey) as MentionSearch<Principal> | undefined,
               keptValues: () => input.keptValues?.(ctx),

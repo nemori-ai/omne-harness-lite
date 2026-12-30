@@ -51,6 +51,7 @@ import type {
   SessionAccessSettings,
   SessionListChanges,
   SessionListing,
+  SessionDenials,
   SessionPermissionModes,
   TargetTenantPrincipals,
 } from './ports.ts'
@@ -85,6 +86,7 @@ export type SessionContributionInput = Readonly<{
   loopSelections: () => LoopSelections | undefined
   openedWork: () => OpenedWork | undefined
   sessionSettings: () => SessionSettings | undefined
+  denials: () => SessionDenials | undefined
   mentions: () => MentionSearch<Principal> | undefined
   keptValues: () => KeptValues | undefined
   permissionModes: () => SessionPermissionModes | undefined
@@ -231,6 +233,7 @@ export function createSessionContribution(
     loopSelections: input.loopSelections,
     openedWork: input.openedWork,
     sessionSettings: input.sessionSettings,
+    denials: input.denials,
     mentions: input.mentions,
   }
   const sending = { target, factOf, faces: input.faces, requests: input.requests }

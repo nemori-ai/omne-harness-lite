@@ -16,6 +16,18 @@ import type { CalendarSupplyPolicy } from '../supply/types.ts'
 import { authorize, authorityFailed, supplyError } from './access.ts'
 import { CALENDAR_SUPPLY_POLICY_VERSION, fixedPolicy } from './probes.ts'
 
+/** The start, in the zone of the calendar, of the day `days` after the one of an instant. */
+const dayStart = (policy: CalendarSupplyPolicy, at: Instant, days: number): Instant =>
+  instantSchema.parse(
+    Temporal.Instant.from(at)
+      .toZonedDateTimeISO(policy.timezone)
+      .toPlainDate()
+      .add({ days })
+      .toZonedDateTime(policy.timezone)
+      .toInstant()
+      .toString({ fractionalSecondDigits: 3 }),
+  )
+
 /** When the coverage horizon one health reports next changes class as days pass; null: it does not, or it cannot be told. */
 export function calendarHorizonChangeAt(
   health: Pick<CalendarHealth, 'calendarId' | 'observedAt' | 'remainingCoverageDays'>,
@@ -27,17 +39,31 @@ export function calendarHorizonChangeAt(
     classifyCalendarSupplyHorizon({ policy, remainingCoverageDays })
   const today = classOf(remaining)
   for (let days = 1; days <= remaining - policy.horizon.criticalFloorDays + 1; days++)
-    if (classOf(remaining - days) !== today)
-      return instantSchema.parse(
-        Temporal.Instant.from(health.observedAt)
-          .toZonedDateTimeISO(policy.timezone)
-          .toPlainDate()
-          .add({ days })
-          .toZonedDateTime(policy.timezone)
-          .toInstant()
-          .toString({ fractionalSecondDigits: 3 }),
-      )
+    if (classOf(remaining - days) !== today) return dayStart(policy, health.observedAt, days)
   return null
+}
+
+/** The class of the coverage one version has left, and since when a class that is a risk holds: the day the line was crossed, or the making of a version made after that. */
+function horizonOf(
+  policy: CalendarSupplyPolicy,
+  remaining: number,
+  at: Instant,
+  synthesizedAt: Instant,
+): Pick<CalendarHealth, 'horizon' | 'horizonSince'> {
+  const classOf = (remainingCoverageDays: number) =>
+    classifyCalendarSupplyHorizon({ policy, remainingCoverageDays })
+  const horizon = classOf(remaining)
+  if (horizon === 'ok' || horizon === 'unknown') return { horizon, horizonSince: null }
+  let days = 0
+  while (classOf(remaining + days + 1) === horizon) days++
+  const crossedAt = dayStart(policy, at, -days)
+  return { horizon, horizonSince: crossedAt > synthesizedAt ? crossedAt : synthesizedAt }
+}
+
+/** The first failure of what still fails now, the supply runs or a source; null: nothing fails. */
+function failingSinceOf(state: CalendarJournalHealth): Instant | null {
+  const starts = [state.failingSince, ...state.sources.map(source => source.failingSince)]
+  return starts.filter(start => start !== null).toSorted()[0] ?? null
 }
 
 function supplyStanding(
@@ -45,11 +71,7 @@ function supplyStanding(
   knownSources: boolean,
 ): CalendarHealth['supply'] {
   if (!state) return 'unknown'
-  if (
-    state.consecutiveFailures ||
-    state.sources.some(source => source.observation.kind === 'failed')
-  )
-    return 'failed'
+  if (failingSinceOf(state) !== null) return 'failed'
   if (state.pendingRuns.length) return 'pending'
   return knownSources && state.lastSuccess ? 'ok' : 'unknown'
 }
@@ -75,10 +97,9 @@ function coverageHealth(
     coverageEnd: snapshot?.coverageEnd ?? null,
     knowledgeAsOf: snapshot?.knowledgeAsOf ?? null,
     remainingCoverageDays,
-    horizon:
-      policy && remainingCoverageDays !== null
-        ? classifyCalendarSupplyHorizon({ policy, remainingCoverageDays })
-        : ('unknown' as const),
+    ...(policy && snapshot && remainingCoverageDays !== null
+      ? horizonOf(policy, remainingCoverageDays, at, snapshot.synthesizedAt)
+      : { horizon: 'unknown' as const, horizonSince: null }),
   }
 }
 
@@ -94,6 +115,7 @@ function journalHealth(
   return {
     supply: supplyStanding(state, knownSources),
     consecutiveFailures: state?.consecutiveFailures ?? 0,
+    failingSince: state && failingSinceOf(state),
     lastSuccess: state?.lastSuccess ?? null,
     pendingRuns: state?.pendingRuns.length ?? 0,
     sources: state?.sources ?? [],

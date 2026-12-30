@@ -10,6 +10,7 @@ import {
   digest,
   encode,
   failureReason,
+  lastModified,
   sourceLimits,
   transportEvidence,
   type SourceHttp,
@@ -19,6 +20,7 @@ import {
   acquireLanceliao,
   acquireFederalRegister,
   acquireSingle,
+  revisedEvents,
   type SourcePayload,
 } from './network.ts'
 import { computedMaterial, vacanzaMaterial, officialNoticeMaterial } from './offline.ts'
@@ -47,7 +49,7 @@ function httpConfiguration(policy: SupplySourcePolicy) {
     case 'cg_zhou_holiday_calendar_json':
     case 'cg_zhou_index_json':
       return {
-        allowedOrigins: ['https://raw.githubusercontent.com'],
+        allowedOrigins: ['https://api.github.com', 'https://raw.githubusercontent.com'],
         timeoutMs: policy.adapterKind === 'cg_zhou_index_json' ? 10_000 : 30_000,
       }
     case 'cao_syukujitsu_csv':
@@ -64,16 +66,22 @@ function acquireNetwork(
   policy: SupplySourcePolicy,
   options: CalendarSourceAdapterOptions,
   http: SourceHttp,
+  acquiredAt: Instant,
 ): Promise<SourcePayload> {
   switch (policy.adapterKind) {
     case 'lanceliao_holiday_api_json':
       return acquireLanceliao(http, options)
     case 'cao_syukujitsu_csv':
-      return acquireSingle(http, { url: transportString(policy, 'url'), kind: 'csv' })
+      return acquireSingle(http, {
+        url: transportString(policy, 'url'),
+        kind: 'csv',
+        basis: lastModified,
+      })
     case 'opm_holidays_ics':
       return acquireSingle(http, {
         url: transportString(policy, 'url'),
         kind: 'ics',
+        basis: revisedEvents,
         userAgent: transportString(policy, 'userAgent'),
       })
     case 'cg_zhou_holiday_calendar_json':
@@ -81,7 +89,7 @@ function acquireNetwork(
     case 'cg_zhou_index_json':
       return acquireCg(http, true)
     case 'federal_register_eo_api':
-      return acquireFederalRegister(http, options)
+      return acquireFederalRegister(http, options, acquiredAt)
     default:
       throw new Error(`Unsupported shipped source adapter ${policy.adapterKind}`)
   }
@@ -133,7 +141,7 @@ function createAdapter(
       signal,
       ...httpConfiguration(policy),
     })
-    const payload = await acquireNetwork(policy, options, http)
+    const payload = await acquireNetwork(policy, options, http, acquiredAt)
     signal.throwIfAborted()
     if (payload.content.byteLength > limits.maxBundleBytes)
       throw new Error('Encoded source bundle byte limit exceeded')
@@ -184,7 +192,7 @@ function createAdapter(
             signal,
             ...httpConfiguration(policy),
           })
-          const response = await http.read(transportString(policy, 'url'), 'HEAD')
+          const response = await http.read(transportString(policy, 'url'), lastModified, 'HEAD')
           if (response.headers['content-type']?.split(';')[0]?.trim().toLowerCase() !== 'text/csv')
             throw new Error('Cabinet Office HEAD response is not CSV')
           marker = digest(

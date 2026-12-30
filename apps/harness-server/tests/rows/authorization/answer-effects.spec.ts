@@ -6,6 +6,7 @@ import {
 } from '../../../src/rows/authorization/answer-effects.ts'
 import { onceTarget } from '../../../src/rows/authorization/authorization-facts.ts'
 import type { AnswerEffect } from '../../../src/rows/authorization/release-asking.ts'
+import type { SessionDenials } from '../../../src/rows/authorization/session-denials.ts'
 import type { TenantPicks } from '../../../src/rows/authorization/tenant-picks.ts'
 import { effectiveArgumentsOf } from '@omne-harness/authorization'
 import { IMPLICIT_TOOL_GATE } from '@omne-harness/tool-contract'
@@ -53,6 +54,7 @@ const denyAlways: Writing = {
 function world(
   written: Awaited<ReturnType<TenantPicks['write']>> = 'written',
   expressed: Awaited<ReturnType<AuthorizationWriter['express']>> = 'written',
+  denied: Awaited<ReturnType<SessionDenials['deny']>> = 'written',
 ) {
   const steps: unknown[] = []
   const picks: TenantPicks = {
@@ -69,8 +71,54 @@ function world(
       return expressed
     },
   }
-  return { steps, ports: { picks, authorizations } }
+  const denials: SessionDenials = {
+    writable: () => true,
+    deny: async ({ session, asked, target, card: on, source: said }) => {
+      steps.push({ deny: asked, session, target, card: on, said })
+      return denied
+    },
+  }
+  return { steps, ports: { picks, authorizations, denials } }
 }
+
+describe('the effect of a prohibition for the session', () => {
+  const effect = { kind: 'session-deny', gate, card, source } as const
+  const worldOf = (denied?: Awaited<ReturnType<SessionDenials['deny']>>) =>
+    world('written', 'written', denied)
+
+  it('writes it for the gate of the card, or its target, and refuses this call as prohibited', async () => {
+    const w = worldOf()
+    const refused = { kind: 'deny', category: 'prohibited', reason: 'deny-session' }
+    expect(await applyAnswer(answered, effect, w.ports)).toMatchObject(refused)
+    expect(await applyAnswer({ ...answered, target: 'A' }, effect, w.ports)).toMatchObject(refused)
+    const wrote = { deny: gate, session: 'ses-1', card, said: source }
+    expect(w.steps).toEqual([
+      { ...wrote, target: undefined },
+      { ...wrote, target: 'A' },
+    ])
+  })
+
+  it.each(['not-writable', 'another-gate'] as const)(
+    'refuses only this call, saying that nothing was saved, when it answers %s',
+    async denied => {
+      const said = await applyAnswer(answered, effect, worldOf(denied).ports)
+      expect(said).toMatchObject({
+        kind: 'deny',
+        category: 'not-released',
+        reason: 'deny-session-not-written',
+      })
+      expect(JSON.stringify(said)).toContain('later calls will ask again')
+    },
+  )
+
+  it('waits while it could not be written now, or nothing can write it', async () => {
+    const w = worldOf('unavailable')
+    expect(await applyAnswer(answered, effect, w.ports)).toMatchObject({ kind: 'unavailable' })
+    expect(await applyAnswer(answered, effect, { ...w.ports, denials: undefined })).toMatchObject({
+      kind: 'unavailable',
+    })
+  })
+})
 
 describe('the effect of an answer that grants for this once or for the session', () => {
   it('writes the grant for this very action, or for the gate with the basis of the card', async () => {

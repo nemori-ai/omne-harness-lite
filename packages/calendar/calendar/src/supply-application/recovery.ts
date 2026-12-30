@@ -4,7 +4,7 @@ import type {
   CalendarQueryResult,
 } from '@omne-harness/calendar-contract'
 import type { CalendarAcknowledgementResult, CalendarPendingReaction } from '../persistence.ts'
-import type { CalendarSupplyDependencies } from './ports.ts'
+import type { CalendarReactionSink, CalendarSupplyDependencies } from './ports.ts'
 import { authorize, authorityFailed, supplyError } from './access.ts'
 import { commitPrepared, type RuntimeControl } from './refresh.ts'
 import { supplyDigest } from './encoding.ts'
@@ -45,6 +45,8 @@ export async function deliverReactions(
   if (authorityFailed(allowed)) return { kind: 'error', error: allowed }
   if (context.owner.kind !== 'system')
     return supplyError(context, 'forbidden', 'Supply requires system owner')
+  const { reactionSink } = deps
+  if (!reactionSink) return { kind: 'ok', value: [] }
   const records = await deps.repository.listPendingReactions({
     systemScopeRef: context.owner.systemScopeRef,
     after: null,
@@ -56,6 +58,7 @@ export async function deliverReactions(
   for (const record of records.value.items) {
     const delivered = await deliverReaction(
       deps,
+      reactionSink,
       context,
       context.owner.systemScopeRef,
       record,
@@ -69,6 +72,7 @@ export async function deliverReactions(
 
 async function deliverReaction(
   deps: CalendarSupplyDependencies,
+  sink: CalendarReactionSink,
   context: CalendarCallContext,
   systemScopeRef: string,
   record: CalendarPendingReaction,
@@ -102,19 +106,18 @@ async function deliverReaction(
     kind: 'ok',
     value: {
       id: record.id,
-      outcome: await handoffReaction(deps, record, acknowledgementKey, guards),
+      outcome: await handoffReaction(deps, sink, record, acknowledgementKey, guards),
     },
   }
 }
 
 async function handoffReaction(
   deps: CalendarSupplyDependencies,
+  sink: CalendarReactionSink,
   record: CalendarPendingReaction,
   acknowledgementKey: string,
   guards: readonly string[],
 ): Promise<ReactionOutcome> {
-  const sink = deps.reactionSink
-  if (!sink) return { kind: 'pending', reason: 'Reaction sink unavailable' }
   let handoff
   try {
     handoff = await sink.handoff(record)

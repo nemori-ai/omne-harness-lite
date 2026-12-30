@@ -45,6 +45,37 @@ async function seededWorld() {
 }
 
 describe('supply health evidence', () => {
+  it('says since when the supply is failing: the earliest of what still fails', async () => {
+    const w = world()
+    const day = (n: number) => `2026-01-0${n}T00:00:00.000Z`
+    const read = async () => {
+      const result = await w.app().health(context, healthInput)
+      if (result.kind !== 'ok') throw new Error('the health must be readable')
+      return [result.value.supply, result.value.failingSince]
+    }
+    const probe = async (n: number, sourceId: string, fails: boolean) => {
+      w.setTime(day(n))
+      w.flags.adapterFails = fails
+      await w.app().probe(context, { ...intent, operationKey: `probe-${n}`, sourceId })
+    }
+    const refresh = async (n: number, fails: boolean) => {
+      w.setTime(day(n))
+      w.flags.adapterFails = fails
+      await w.app().refresh(context, { ...intent, operationKey: `refresh-on-${n}` })
+    }
+    expect((await read())[1]).toBeNull()
+    await refresh(2, true)
+    await probe(3, 'opm-federal-holidays-ics', true)
+    await probe(4, 'federal-register-eo-feed', true)
+    w.setTime(day(5))
+    expect(await read()).toEqual(['failed', day(2)])
+    await refresh(5, false)
+    expect(await read()).toEqual(['failed', day(3)])
+    await probe(6, 'opm-federal-holidays-ics', false)
+    expect(await read()).toEqual(['failed', day(4)])
+    await probe(7, 'federal-register-eo-feed', false)
+    expect((await read())[1]).toBeNull()
+  })
   it('keeps journal failure separate from readable published coverage', async () => {
     const w = world()
     await w.app().refresh(context, intent)

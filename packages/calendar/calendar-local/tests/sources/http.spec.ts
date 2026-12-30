@@ -30,14 +30,15 @@ function adapter(origin: string, limits = {}) {
   if (!value) throw new Error('missing source')
   return value
 }
-const ics =
-  'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20260101\r\nSUMMARY:New Year\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
-it('acquires exact bytes and never substitutes acquisition time for source knowledge', async () => {
+const REVISED = 'DTSTAMP:20261001T000000Z\r\n'
+const event = (revised: string) =>
+  `BEGIN:VEVENT\r\n${revised}DTSTART;VALUE=DATE:20260101\r\nSUMMARY:New Year\r\nEND:VEVENT\r\n`
+const calendar = (events: string, method = '') =>
+  `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${method}${events}END:VCALENDAR\r\n`
+const ics = calendar(event('DTSTAMP:20260801T000000Z\r\n') + event(REVISED))
+it('acquires exact bytes and dates them by the latest revision its events state', async () => {
   const origin = await serve(response => {
-    response.writeHead(200, {
-      'content-type': 'text/calendar',
-      'last-modified': 'Thu, 01 Oct 2026 00:00:00 GMT',
-    })
+    response.writeHead(200, { 'content-type': 'text/calendar' })
     response.end(ics)
   })
   const result = await adapter(origin).acquire({ acquiredAt })
@@ -52,9 +53,9 @@ it('acquires exact bytes and never substitutes acquisition time for source knowl
     expect.objectContaining({
       method: 'GET',
       status: 200,
-      lastModified: 'Thu, 01 Oct 2026 00:00:00 GMT',
+      lastModified: null,
       bodyHash: expect.stringMatching(/^[a-f0-9]{64}$/),
-      knowledgeBasis: expect.stringContaining('#last-modified='),
+      knowledgeBasis: expect.stringMatching(/holidays\.ics#dtstamp=2026-10-01T00:00:00\.000Z$/),
     }),
   ])
   const first = await adapter(origin).probe({ previous: null, observedAt: acquiredAt })
@@ -74,33 +75,27 @@ it.each([304, 429, 503])('HTTP %s is failed, never unchanged', async status => {
   )
 })
 it.each([
-  'empty',
-  'html',
-  'missing knowledge',
-  'invalid knowledge',
-  'future knowledge',
-  'truncated',
-])('rejects %s response', async kind => {
+  ['empty', ''],
+  ['truncated', ics.slice(0, -20)],
+  ['with an event that says no revision', calendar(event(REVISED) + event(''))],
+  ['with a revision that is no date', calendar(event('DTSTAMP:20261399T000000Z\r\n'))],
+  ['with a revision in no stated zone', calendar(event('DTSTAMP:20261001T000000\r\n'))],
+  ['revised after it was read', calendar(event('DTSTAMP:20271001T000000Z\r\n'))],
+  ['sent by a METHOD', calendar(event(REVISED), 'METHOD:PUBLISH\r\n')],
+])('rejects a calendar %s, whatever date its transport gives', async (_kind, body) => {
   const origin = await serve(response => {
-    const modified =
-      kind === 'invalid knowledge'
-        ? 'not a date'
-        : kind === 'future knowledge'
-          ? 'Thu, 01 Oct 2027 00:00:00 GMT'
-          : 'Thu, 01 Oct 2026 00:00:00 GMT'
     response.writeHead(200, {
-      'content-type': kind === 'html' ? 'text/html' : 'text/calendar',
-      ...(kind === 'missing knowledge' ? {} : { 'last-modified': modified }),
+      'content-type': 'text/calendar',
+      'last-modified': 'Thu, 01 Oct 2026 00:00:00 GMT',
     })
-    response.end(
-      kind === 'empty'
-        ? ''
-        : kind === 'html'
-          ? '<html>blocked</html>'
-          : kind === 'truncated'
-            ? ics.slice(0, -20)
-            : ics,
-    )
+    response.end(body)
+  })
+  expect((await adapter(origin).acquire({ acquiredAt })).kind).toBe('unavailable')
+})
+it('rejects a page in the place of the calendar', async () => {
+  const origin = await serve(response => {
+    response.writeHead(200, { 'content-type': 'text/html' })
+    response.end('<html>blocked</html>')
   })
   expect((await adapter(origin).acquire({ acquiredAt })).kind).toBe('unavailable')
 })
@@ -170,7 +165,6 @@ it('sends the fixed OPM browser User-Agent', async () => {
     userAgent = request.headers['user-agent']
     response.writeHead(200, {
       'content-type': 'text/calendar',
-      'last-modified': 'Thu, 01 Oct 2026 00:00:00 GMT',
     })
     response.end(ics)
   })
@@ -199,7 +193,6 @@ it('follows a permitted redirect without changing bytes, method, or request head
     }
     response.writeHead(200, {
       'content-type': 'text/calendar',
-      'last-modified': 'Thu, 01 Oct 2026 00:00:00 GMT',
     })
     response.end(ics)
   })
