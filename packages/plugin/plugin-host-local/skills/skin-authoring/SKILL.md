@@ -58,7 +58,7 @@ export const header =
     React.createElement('div', { ...part, style: { position: 'relative' } }, builtIn())
 ```
 
-- Spread `part` on the outermost element, or the part cannot be found.
+- Spread `part` on the outermost element, or the part cannot be found: inside your drawing `builtIn()` leaves the name to you.
 - A drawing on `shell.icon` or `shell.piece` gets `{ subject, generic }`; call `generic()` for the built-in.
 - Write no package names. Use only what is handed in.
 - Do not call hooks in the drawing itself. Put stateful pieces in a component of their own.

@@ -24,8 +24,8 @@ assets.tabs.tab | 栏里的一行 | 一类资产在栏里的一行 | assets.tabs
 browser.page | 浏览器页 | 浏览器为这个账户记住的账号，和各网站的登录状态 | shell.workspace.page | tokens style | 一直在 | browser-ui
 browser.page.login-state | 登录状态 | 这个账户的会话共用的登录状态留着哪些网站，清除它 | browser.page | tokens style | 一直在 | browser-ui
 browser.page.login-state.site | 一个留着登录状态的网站 | 一个网站：名字，与你在上面登录或操作过的时刻 | browser.page.login-state | tokens style | 有网站留着登录状态时 | browser-ui
-browser.page.remembered | 记住的账号 | 每个网站记住的账号：网站、名字、记住的时刻，换密码与删除 | browser.page | tokens style | 一直在 | browser-ui
-browser.page.remembered.row | 一个记住的账号 | 一个网站的账号：网站、名字与时刻，换一个密码、删除 | browser.page.remembered | tokens style | 有记住的账号时 | browser-ui
+browser.page.remembered | 记住的账号 | 每个网站记住的账号：网站、记着哪几样、最近记住的时刻，逐样替换与整组删除 | browser.page | tokens style | 一直在 | browser-ui
+browser.page.remembered.row | 一个记住的账号 | 一个网站的账号：网站、记着哪几样与时刻，换用户名、换密码、删除整组 | browser.page.remembered | tokens style | 有记住的账号时 | browser-ui
 browser.session | 会话的浏览器 | 这个会话开着的网页，和 agent 正在用的那一页的活画面 | session.side | tokens style | 打开一段会话时 | browser-ui
 browser.session.address | 地址条 | 后退、前进、重新加载与网址；接管之后才能用 | browser.session | tokens style | 会话开着网页时 | browser-ui
 browser.session.hold | 在谁手里 | 这一页现在归谁，接管、交还、做不了、熔断、锁住与解锁 | browser.session | tokens style | 会话开着网页时 | browser-ui

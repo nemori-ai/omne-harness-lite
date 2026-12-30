@@ -2,13 +2,14 @@ import type { BrowserAnswer, BrowserInput, BrowserQuestion } from '@omne-harness
 import { FOR_PERSON } from '@omne-harness/shell-contract'
 import {
   Button,
+  FilePicker,
   formatBytes,
   Input,
   Popover,
   PopoverAnchor,
   PopoverContent,
 } from '@omne-harness/ui-kit'
-import { useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { siteOf } from '../model/answers.ts'
 import type { Place } from '../model/tab-sight.ts'
 import { browserQuestion } from '../parts.ts'
@@ -94,30 +95,25 @@ function Files({
   answer,
   hand,
 }: Readonly<{ question: Of<'files'>; site: string }> & Pick<Replies, 'answer' | 'hand'>) {
-  const field = useRef<HTMLInputElement>(null)
   const [handing, setHanding] = useState(false)
   const what = question.directories ? '文件夹' : '文件'
   return (
     <Sheet site={site} says={`这一页要你选${what}`} onNo={() => answer()}>
-      <Input
-        ref={field}
-        type="file"
-        hidden
-        multiple={question.several}
-        {...(question.directories ? { webkitdirectory: '' } : {})}
-        onChange={event => {
-          const files = [...(event.target.files ?? [])]
-          if (files.length === 0) return
-          setHanding(true)
-          hand(files)
-        }}
-      />
       <Button variant="outline" disabled={handing} onClick={() => answer()}>
         不选
       </Button>
-      <Button autoFocus aria-busy={handing} onClick={() => field.current?.click()}>
-        {handing ? '正在交进去' : `选${what}`}
-      </Button>
+      <FilePicker
+        multiple={question.several}
+        directory={question.directories}
+        onPick={files => {
+          setHanding(true)
+          hand(files)
+        }}
+      >
+        <Button autoFocus aria-busy={handing}>
+          {handing ? '正在交进去' : `选${what}`}
+        </Button>
+      </FilePicker>
     </Sheet>
   )
 }

@@ -105,6 +105,7 @@ function fixedControls(layer: Element, left: number, width: number): Map<Element
 function useFixedControls(
   frame: React.RefObject<HTMLDivElement | null>,
   column: Readonly<{ left: number; width: number }> | null,
+  windowHeight: number | undefined,
 ): readonly Box[] {
   const [controls, setControls] = useState<readonly Box[]>([])
   const left = column?.left
@@ -153,7 +154,7 @@ function useFixedControls(
       changed.disconnect()
       resized?.disconnect()
     }
-  }, [frame, left, width])
+  }, [frame, left, width, windowHeight])
   return controls
 }
 
@@ -263,6 +264,7 @@ function Frame({ item, scope, places, note }: FrameProps) {
   const controls = useFixedControls(
     frame,
     clearing ? boxOf(DEFAULT_PLACE, room.window, room.item) : null,
+    room?.window.height,
   )
   useDrag(frame, {
     carry: setCarried,

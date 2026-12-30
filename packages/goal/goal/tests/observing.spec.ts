@@ -188,18 +188,21 @@ describe('a check of a round that is about to end', () => {
     expect(s.decisions.asked.map(ask => ask.identity)).toEqual(['1.2/0/0/0', '1.4/0/0/0'])
   })
 
-  it('settles by the budget once its rounds are used, the goal still open', async () => {
+  it('stops for the person once its rounds are used, the goal still open, and says so', async () => {
     const s = await standing()
     s.decisions.answer(ask => replyOf(ask, 'fails'))
     for (const [order, call] of ['c1', 'c2', 'c3'].entries()) {
       value(await s.observe(call))
       s.history.made(write(order + 2))
     }
-    expect(value(await s.observe('c4'))).toEqual({ kind: 'pass' })
+    expect(value(await s.observe('c4'))).toMatchObject({
+      kind: 'tell',
+      note: expect.stringContaining('预算用完了：定的是 3 轮，都用了。'),
+    })
     expect(s.record()?.state).toMatchObject({
-      status: 'settled',
+      status: 'paused',
       rounds: 3,
-      outcome: { kind: 'exit', exit: 'X1', counts: 'failure' },
+      pause: { by: 'verdict', row: 3, exit: 'X1', spent: 'rounds' },
     })
   })
 

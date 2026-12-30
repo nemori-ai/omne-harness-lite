@@ -26,15 +26,18 @@ import type { SessionCalls } from './ports.ts'
 import { encodePosition } from './positions.ts'
 import { GOAL_SOURCES } from './sources.ts'
 
+type Mended = NonNullable<Extract<AfterExecution, { kind: 'over' }>['broke']>
+
 const UNAVAILABLE = { kind: 'unavailable' } as const
 const read = <T>(value: T): PortRead<T> => ({ kind: 'read', value })
 /** The failures that come again however often the round is begun again: a person has to mend what they stand on. */
-const MENDED_BY_A_PERSON: ReadonlySet<string> = new Set([
+const MENDED_BY_A_PERSON: readonly Mended[] = [
   'unit-paused',
   'cannot-fit',
+  'handoffs-spent',
   'model-refused',
   'extension-stop',
-])
+]
 
 const textOf = (wake: Parameters<GoalSessions['wake']>[1]): string => {
   if (wake.kind === 'again') return againText(wake.rendered, wake.open)
@@ -151,8 +154,8 @@ export function createGoalSessions(
       if (outcome === 'completed') return read({ kind: 'over', outcome })
       const failure = await calls.failure({ ...at, run: last.run }).catch(() => UNAVAILABLE)
       if (failure.kind !== 'read') return UNAVAILABLE
-      const persons = MENDED_BY_A_PERSON.has(failure.value ?? '')
-      return read({ kind: 'over', outcome, ...(persons ? { mends: 'person' } : {}) })
+      const broke = MENDED_BY_A_PERSON.find(kind => kind === failure.value)
+      return read({ kind: 'over', outcome, ...(broke === undefined ? {} : { broke }) })
     },
 
     async begins(tenant, session) {
