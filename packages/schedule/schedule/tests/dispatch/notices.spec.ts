@@ -104,6 +104,7 @@ const notice: ScheduleNotice = {
   at,
   reason: null,
   content: null,
+  session: null,
 }
 const item = (state: ScheduleNoticeState): DispatchNotice => ({ notice, facts: facts(state) })
 

@@ -10,8 +10,8 @@ export const humanInterventionPage = definePart({
 
 export const humanInterventionPageGroup = definePart({
   name: 'human-intervention.page.group',
-  label: '一段会话的卡',
-  summary: '同一段会话的卡放在一组',
+  label: '一段对话的一块',
+  summary: '同一段对话的卡放在一块，或不属于哪段对话的',
   within: 'human-intervention.page',
   depths: ['tokens', 'style'],
   when: '有卡时',
@@ -28,11 +28,11 @@ export const humanInterventionSessionCards = definePart({
 
 export const humanInterventionInbox = definePart({
   name: 'human-intervention.inbox',
-  label: '通知页里等你决定的一栏',
-  summary: '通知页里这个租户还开着的卡，按会话分组',
-  within: 'notification.page',
+  label: '通知页里等你决定的卡',
+  summary: '通知页的一块里，这段对话还开着的卡',
+  within: 'notification.page.group',
   depths: ['tokens', 'style'],
-  when: '有卡或读不出时',
+  when: '这一块有卡时',
 })
 
 export const humanInterventionPaper = definePart({

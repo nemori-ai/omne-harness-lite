@@ -251,6 +251,7 @@ export function caller(
     faces: () => d.faces,
     context: async () => d.contextOf({ kind: 'agent', recipient: self }),
     causalDepth: async () => 0,
+    place: async () => 'talk-1',
     now: () => NOW,
     ...overrides,
   })

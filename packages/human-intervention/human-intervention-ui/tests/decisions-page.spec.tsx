@@ -107,7 +107,7 @@ it('P0 部位都在各自的元素上：页、组、纸、卡、标题、作答�
   const on = (name: string) => document.querySelectorAll(`[data-omne-part="${name}"]`)
   expect(on('human-intervention.page')).toHaveLength(1)
   expect(on('human-intervention.page')[0]?.classList.contains('hitl-decisions')).toBe(true)
-  expect(on('human-intervention.page.group')[0]?.classList.contains('hitl-group')).toBe(true)
+  expect(on('human-intervention.page.group')[0]?.classList.contains('place-block')).toBe(true)
   expect(on('human-intervention.paper')[0]?.classList.contains('hitl-paper')).toBe(true)
   expect(on('human-intervention.paper.card')[0]?.tagName).toBe('ARTICLE')
   expect(on('human-intervention.paper.card.title')[0]?.textContent).toBe('用哪个分支发布？')
@@ -378,23 +378,65 @@ it('V13 更新断了：说正在重连；被拒：说没有权限接收更新', 
   expect(screen.queryByText('更新暂时连不上，列表可能不是最新的，正在重连。')).toBeNull()
 })
 
-it('V14 按会话分组：每组一个标题、一张纸、一个纸底；不属于会话的卡单独一组', async () => {
-  const elsewhere: HumanInterventionCardItem = {
-    ...questionItem('card-9'),
-    origin: { kind: 'tool', sessionRef: OTHER_SESSION, toolCallRef: 'call-9' },
-  }
-  await listed([questionItem(), elsewhere, extensionItem()])
+it('V14 一段对话一块：每块一张纸、一个纸底；没有会话的收在最后；只摊开头一块，收着的写它问什么、另有几件', async () => {
+  const elsewhere = (cardId: string): HumanInterventionCardItem => ({
+    ...questionItem(cardId),
+    origin: { kind: 'tool', sessionRef: OTHER_SESSION, toolCallRef: cardId },
+  })
+  await listed([extensionItem(), questionItem(), elsewhere('card-8'), elsewhere('card-9')])
   const groups = screen.getAllByRole('region')
-  expect(groups.map(group => group.getAttribute('aria-label'))).toEqual([
-    '会话',
-    '会话',
-    '不属于会话的问题',
+  expect(groups.map(group => [group.getAttribute('aria-label'), group.dataset['state']])).toEqual([
+    ['一个会话', 'open'],
+    ['一个会话', 'closed'],
+    ['不属于哪段对话', 'closed'],
   ])
   expect(document.body.textContent).not.toMatch(/ses_/u)
   for (const group of groups) {
     expect(group.querySelectorAll('.hitl-paper')).toHaveLength(1)
     expect(group.querySelectorAll('.hitl-foot')).toHaveLength(1)
   }
+  expect(groups.map(group => group.querySelector('.place-block-line')?.textContent)).toEqual([
+    undefined,
+    '用哪个分支发布？　另有 1 件',
+    '发布窗口开着吗？',
+  ])
+  expect(within(groups[1]!).getByLabelText('2 件等你')).toBeTruthy()
+})
+
+it('V14b 最近问的那段对话在前；看着的时候来了新的，已在屏上的不换次序；名字认得的才有去那段对话的钮', async () => {
+  const from = (session: string, minute: number): HumanInterventionCardItem => ({
+    ...titled(`${session} 的问题`, `card-${session}`),
+    origin: { kind: 'tool', sessionRef: session, toolCallRef: 'call-1' },
+    askedAt: `2026-12-01T08:0${minute}:00.000Z`,
+  })
+  const names = new Map([
+    ['a', '甲'],
+    ['b', '乙'],
+    ['c', '丙'],
+  ])
+  const source = { read: async () => names }
+  const went: string[] = []
+  const fake = createFakeClient()
+  render(
+    <DecisionsPage
+      hub={hubOf(fake)}
+      tenant={TENANT}
+      titles={{ get: () => source, subscribe: () => () => undefined }}
+      openPlace={place => went.push(place)}
+    />,
+  )
+  await answer(fake, 'list-cards', page([from('a', 1), from('b', 2), from('unknown', 0)]))
+  const order = () => screen.getAllByRole('region').map(group => group.getAttribute('aria-label'))
+  expect(order()).toEqual(['乙', '甲', '一个会话'])
+  fake.observations[0]!.frame()
+  await settle()
+  const more = [from('a', 1), from('b', 2), from('unknown', 0), from('c', 9)]
+  await answer(fake, 'list-cards', page(more))
+  expect(order()).toEqual(['乙', '甲', '一个会话', '丙'])
+  const buttons = screen.getAllByRole('button', { name: '去这段对话' })
+  expect(buttons).toHaveLength(3)
+  fireEvent.click(buttons[0]!)
+  expect(went).toEqual(['b'])
 })
 
 const shownTitle = () =>
@@ -653,7 +695,7 @@ it('V20 钮式作答记下后，这一组原地落成一行回执，再离开；
   expect(document.activeElement).toBe(screen.getByRole('heading', { name: '待你决定' }))
 })
 
-it('V21 组头写会话的标题，不露标识；没有标题照会话列表写「新会话」；读不到时写「会话」', async () => {
+it('V21 组头写会话的标题，不露标识；没有标题照会话列表写「新会话」；读不到时写「一个会话」', async () => {
   const fake = createFakeClient()
   const asked: string[][] = []
   const source = {
@@ -678,11 +720,9 @@ it('V21 组头写会话的标题，不露标识；没有标题照会话列表写
     page([questionItem(), other, bare] as HumanInterventionCardItem[]),
   )
   await settle()
-  const heads = () => screen.getAllByRole('heading', { level: 3 }).map(head => head.textContent)
-  expect(heads()).toContain('来自会话 整理资产页')
-  expect(heads()).toContain('来自会话 会话')
-  expect(heads()).toContain('来自会话 新会话')
-  expect(heads().join('')).not.toMatch(/ses_/u)
+  const heads = () => screen.getAllByRole('region').map(group => group.getAttribute('aria-label'))
+  expect(heads().sort()).toEqual(['一个会话', '整理资产页', '新会话'])
+  expect(document.body.textContent).not.toMatch(/ses_/u)
   expect(screen.getByRole('region', { name: '整理资产页' })).toBeTruthy()
   expect(asked[0]?.sort()).toEqual(
     ['ses_0123456789abcdef', OTHER_SESSION, 'ses_untitled000000'].sort(),

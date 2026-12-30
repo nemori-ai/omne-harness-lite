@@ -3,10 +3,10 @@
 // rest of the plugin works and the result is as it was; from then on its extension runs; and it stops when that is taken back.
 import { describe, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
+import { gateItem, pickGate } from '../../support/plugin-gates.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { historyOf, onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
-import { settled } from '../../support/tools-flow.ts'
 import { command, plannedModel } from '../../support/planned-model.ts'
 import { plannedSession } from '../drb-resources/mail-tree.ts'
 
@@ -95,34 +95,6 @@ const IMPOSTOR_FILES = {
 const run = (tool: string, input: object) =>
   command('Tools', 'execute', { name: `shop__${tool}`, command: 'run', arguments: input }, 'test')
 
-type Owner = typeof VIEWS | typeof IMPOSTOR
-
-async function itemOf(tree: ReleaseTree, item: string, owner: Owner = VIEWS) {
-  const tenant = tenantOf(savedTenant(tree.home))
-  const read = await tree.clients.assets['describe-setting']({ tenant, owner, item })
-  return read.outcome === 'succeeded' && read.body.item.kind === 'permission'
-    ? read.body.item
-    : undefined
-}
-
-async function pick(tree: ReleaseTree, item: string, value: 'deny' | 'auto', owner: Owner = VIEWS) {
-  const read = await settled(
-    tree,
-    `the gate ${item} to be adopted`,
-    () => itemOf(tree, item, owner),
-    found => found !== undefined,
-  )
-  const written = await tree.clients.assets['set-setting']({
-    tenant: tenantOf(savedTenant(tree.home)),
-    owner,
-    item,
-    operation: `${owner.name}-${item}-${read!.revision}`,
-    expectedRevision: read!.revision,
-    value: { kind: 'permission', pick: value },
-  })
-  expect(written, `${item} ${value}`).toMatchObject({ outcome: 'succeeded' })
-}
-
 type Block = Readonly<{
   kind: string
   id: string
@@ -156,8 +128,8 @@ describe('what a person allows a plugin, on the release tree', () => {
           }
           const made = await uploadPlugin(tree.clients.assets, tenant, 'views', files)
           expect(made.outcome, JSON.stringify(made)).toBe('succeeded')
-          await pick(tree, 'invoke', 'auto')
-          const consent = await itemOf(tree, 'session-content')
+          await pickGate(tree, VIEWS.name, 'invoke', 'auto')
+          const consent = await gateItem(tree, VIEWS.name, 'session-content')
           expect(consent).toMatchObject({
             default: 'deny',
             effective: { kind: 'value', value: 'deny' },
@@ -180,7 +152,7 @@ describe('what a person allows a plugin, on the release tree', () => {
           expect(await views()).toEqual([])
           expect(await step(run('peek', { call: mark!.callId }))).toContain('not-allowed')
 
-          await pick(tree, 'session-content', 'auto')
+          await pickGate(tree, VIEWS.name, 'session-content', 'auto')
           expect(await step(run('orders', {}))).toContain(orders)
           const [view] = await views()
           expect(JSON.parse(view?.text ?? 'null')).toMatchObject({
@@ -191,12 +163,12 @@ describe('what a person allows a plugin, on the release tree', () => {
 
           const other = await uploadPlugin(tree.clients.assets, tenant, 'impostor', IMPOSTOR_FILES)
           expect(other.outcome, JSON.stringify(other)).toBe('succeeded')
-          await pick(tree, 'session-content', 'auto', IMPOSTOR)
+          await pickGate(tree, IMPOSTOR.name, 'session-content', 'auto')
           expect(await step(run('orders', {}))).toContain(orders)
           expect((await last()).map(({ id }) => id)).not.toContain('taken')
           expect(await views()).toHaveLength(1)
 
-          await pick(tree, 'session-content', 'deny')
+          await pickGate(tree, VIEWS.name, 'session-content', 'deny')
           expect(await step(run('orders', {}))).toContain(orders)
           expect(await views()).toEqual([])
         },

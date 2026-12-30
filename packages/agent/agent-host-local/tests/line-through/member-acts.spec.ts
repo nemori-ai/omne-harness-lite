@@ -49,31 +49,69 @@ const PASSED: ExtensionInvocationResult = { kind: 'output', value: { kind: 'obse
 const CHECK = { key: 'check', tool: 'read_file', arguments: { path: 'CHECK.md' } } as const
 type Told = Readonly<{ passage: string; acted: readonly MemberActed[] }>
 
-/** A member that has `use` done once on each passage, and then lets the end go on. */
-function checksBeforeTheEnd(use: 'run' | 'judge', withinMs?: number) {
+const looksAt = (position: AgentPoint) =>
+  ({
+    declaration: {
+      name: `looks-${position}`,
+      power: 'observe',
+      position,
+      ...(position === 'after_action' && { dimension: { scope: 'each' } }),
+    },
+    implementation: { owner: 'test', record: `looks-${position}`, revision: '1', digest },
+  }) as unknown as EnabledExtension
+
+/** A member that has `use` done once on each passage, and then lets the end go on. `looks`: the points of every action at
+ * which another extension looks on. */
+function checksBeforeTheEnd(
+  use: 'run' | 'judge',
+  withinMs?: number,
+  looks: readonly AgentPoint[] = [],
+) {
   const told: Told[] = []
+  const looked: AgentPoint[] = []
   const port = {
     read: async ({ position }: { position: AgentPoint }) =>
-      succeed(position === 'before_terminal' ? [MEMBER] : []),
-    resolve: async () =>
-      succeed({
+      succeed(
+        position === 'before_terminal'
+          ? [MEMBER]
+          : looks.includes(position)
+            ? [looksAt(position)]
+            : [],
+      ),
+    resolve: async ({ passage: { position } }: { passage: { position: AgentPoint } }) => {
+      if (position !== 'before_terminal')
+        return succeed({
+          implementation: looksAt(position).implementation,
+          invoke: async () => {
+            looked.push(position)
+            return PASSED
+          },
+        })
+      return succeed({
         implementation: MEMBER.implementation,
         invoke: async ({ passage, acted = [] }: ExtensionInput) => {
           told.push({ passage, acted })
           const act = { use, ...CHECK, ...(withinMs !== undefined && { withinMs }) }
           return acted.length === 0 ? { kind: 'act', act } : PASSED
         },
-      }),
+      })
+    },
   } as unknown as SystemExtensions<unknown>
-  return { port, told, ends: () => told.flatMap(({ acted }) => acted.map(({ end }) => end)) }
+  return {
+    port,
+    told,
+    looked,
+    ends: () => told.flatMap(({ acted }) => acted.map(({ end }) => end)),
+  }
 }
 
 async function world(
   use: 'run' | 'judge',
-  options: Partial<Pick<W2Options, 'tool' | 'root'>> & Readonly<{ withinMs?: number }> = {},
+  options: Partial<Pick<W2Options, 'tool' | 'root'>> &
+    Readonly<{ withinMs?: number; looks?: readonly AgentPoint[] }> = {},
 ) {
-  const { withinMs, ...more } = options
-  const member = checksBeforeTheEnd(use, withinMs)
+  const { withinMs, looks, ...more } = options
+  const member = checksBeforeTheEnd(use, withinMs, looks)
   const w = await openOfficial(worlds, {
     model: ({ index }) => ({ parts: [replyText(`reply-${index}`, 'done')], reason: 'stop' }),
     tool: () => ({ content: [replyText('checked', '31 of 31')] }),
@@ -103,6 +141,25 @@ describe('what a trusted member of the end has done for it', () => {
     expect(kinds.indexOf('member-asked')).toBeLessThan(kinds.indexOf('judged'))
     expect(kinds.filter(kind => kind === 'said')).toEqual([])
   }, 60_000)
+
+  it.each([
+    ['before it', ['before_action']],
+    ['after it', ['after_action']],
+    ['on both sides of it', ['before_action', 'after_action']],
+  ] as const)(
+    'passes the extensions that stand %s, as an action of the model does, and the run ends',
+    async (_where, looks) => {
+      const { w, ends, looked } = await world('run', { looks })
+      await w.createSession(`member-looked-at-${looks.join('-')}`)
+      await w.accept('in-1', 'do it')
+      await w.until(async () => (await w.lastOutcome()) !== null)
+      expect(await w.lastOutcome()).toBe('completed')
+      expect(ends()).toMatchObject([{ kind: 'ran', ok: true, text: '31 of 31' }])
+      expect(looked).toEqual([...looks])
+      expect(w.tools.invoke.calls).toHaveLength(1)
+    },
+    60_000,
+  )
 
   it('is not done where the action would be denied, and the member is told why', async () => {
     const { w, ends } = await world('run')

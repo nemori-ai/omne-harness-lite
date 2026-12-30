@@ -8,6 +8,8 @@ import {
   needPoint,
   needProtocol,
   serviceKey,
+  type ChoiceItem,
+  type ChoicePutter,
   type PointSink,
   type Reader,
   type ServiceKey,
@@ -15,11 +17,12 @@ import {
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { CardsHub } from './model/cards-hub.ts'
 import { awaitingCount } from './model/cards-machine.ts'
+import { placeWaitingsOf, type PlaceWaitings } from './model/place-waitings.ts'
 import type { RunsEnded } from './model/runs-ended.ts'
 import type { SessionTitles } from './model/session-titles.ts'
 import { sessionsWaitingOf, type SessionsWaiting } from './model/sessions-waiting.ts'
 import { DecisionsPage } from './view/decisions-page.tsx'
-import { InboxCards } from './view/inbox-cards.tsx'
+import { PlaceCards } from './view/place-cards.tsx'
 import { PendingBadge } from './view/pending-badge.tsx'
 import { DetailHost, declareReleaseDetail } from './view/release-detail.tsx'
 import { SessionCards } from './view/session-cards.tsx'
@@ -28,15 +31,28 @@ import { humanInterventionParts } from './parts.ts'
 export const PAGE_ID = 'decisions'
 export const PAGE_ORDER = 10
 const IN_SESSION_ID = 'decisions-in-session'
-const IN_INBOX_ID = 'decisions-in-inbox'
+const IN_PLACES_ID = 'decisions'
+/** Whose inbox it is, as the point of the notification page keys it. */
+const OF_PERSON = 'person'
 
 export const sessionsWaitingKey = serviceKey<SessionsWaiting>('human-intervention.sessions-waiting')
+
+/** Where a page that has one block for each place takes what waits in them, and how one place of it is drawn. */
+export type PlaceItemsSink = Readonly<{
+  put: (
+    shell: ChoicePutter,
+    key: string,
+    item: ChoiceItem<Readonly<{ place: string | null }>, PlaceWaitings>,
+  ) => () => unknown
+}>
 
 export type HumanInterventionUiOptions = Readonly<{
   sessionDock?: PointSink<{ readonly session: string }>
   sessionTitles?: ServiceKey<SessionTitles>
   runsEnded?: ServiceKey<RunsEnded>
-  inboxSections?: PointSink<{ readonly recipient: 'person' }>
+  placeItems?: PlaceItemsSink
+  /** The page a session is shown on, for the way there from its block. */
+  conversation?: (session: string) => Readonly<{ page: string; subject?: string }>
 }>
 
 type UiModule = ReturnType<typeof defineUiModule>
@@ -48,6 +64,13 @@ function contribute(
   titles: Reader<SessionTitles>,
   ended: Reader<RunsEnded>,
 ): void {
+  const { conversation } = options
+  const openPlace =
+    conversation &&
+    ((session: string) => {
+      const target = conversation(session)
+      shell.navigate(target.page, target.subject)
+    })
   shell.contribute('pages', {
     id: PAGE_ID,
     title: '待你决定',
@@ -57,7 +80,7 @@ function contribute(
     render: ({ scope }) =>
       scope === undefined ? null : (
         <DetailHost.Provider value={shell}>
-          <DecisionsPage hub={hub} tenant={scope} titles={titles} />
+          <DecisionsPage hub={hub} tenant={scope} titles={titles} openPlace={openPlace} />
         </DetailHost.Provider>
       ),
   })
@@ -81,13 +104,14 @@ function contribute(
         </DetailHost.Provider>
       ),
   })
-  options.inboxSections?.contribute(shell, {
-    id: IN_INBOX_ID,
-    order: 0,
-    render: ({ scope }) =>
+  options.placeItems?.put(shell, OF_PERSON, {
+    id: IN_PLACES_ID,
+    title: '等你决定',
+    ...placeWaitingsOf(hub),
+    render: ({ scope, subject }) =>
       scope === undefined ? null : (
         <DetailHost.Provider value={shell}>
-          <InboxCards hub={hub} tenant={scope} titles={titles} />
+          <PlaceCards hub={hub} tenant={scope} place={subject.place} />
         </DetailHost.Provider>
       ),
   })

@@ -7,22 +7,16 @@
   font-size: var(--omne-text-ui);
 }
 
-.hitl-groups {
-  display: grid;
-  gap: var(--omne-space-block);
-}
-
-.hitl-group {
-  display: grid;
-  gap: var(--omne-space-inline);
+/* One reading column, as wide as the notification page's: the measure counts at the body size. */
+.hitl-places {
+  width: 100%;
+  max-width: var(--omne-measure-reading);
   min-width: 0;
+  font-size: var(--omne-text-body);
 }
 
-.hitl-group-title {
-  margin: 0;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
-  font-weight: var(--omne-weight-strong);
+.hitl-places > * {
+  font-size: var(--omne-text-ui);
 }
 
 /* Where a group's paper stood on the page, a moment after all of it is recorded: one line per section. */
@@ -51,54 +45,7 @@
 }
 
 .hitl-inbox {
-  display: grid;
-  gap: var(--omne-space-inline);
   min-width: 0;
-}
-
-.hitl-inbox-title {
-  margin: 0;
-  color: var(--omne-ink-primary);
-  font-size: var(--omne-text-ui);
-  font-weight: var(--omne-weight-strong);
-}
-
-.hitl-inbox-count {
-  margin-inline-start: var(--omne-space-inline);
-  color: var(--omne-ink-faint);
-  font-size: var(--omne-text-caption);
-  font-weight: normal;
-}
-
-.hitl-folded {
-  display: flex;
-  align-items: center;
-  gap: var(--omne-space-inline);
-  min-width: 0;
-}
-
-.hitl-folded > svg {
-  flex: none;
-  width: var(--omne-icon-label);
-  height: var(--omne-icon-label);
-  color: var(--omne-caution-ink);
-}
-
-.hitl-folded > p {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.hitl-folded > p > span {
-  display: block;
-  color: var(--omne-ink-faint);
-  font-size: var(--omne-text-caption);
-}
-
-.hitl-group-from {
-  font-weight: var(--omne-weight-regular);
 }
 
 .hitl-session-cards {

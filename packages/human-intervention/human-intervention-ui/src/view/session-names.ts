@@ -8,14 +8,6 @@ export const NO_TITLES: Reader<SessionTitles> = {
   subscribe: () => () => undefined,
 }
 
-/** A group is named by its session's title; untitled, the way the session list names it; not read, as a session. */
-export function groupTitle(group: string, titles: ReadonlyMap<string, string | null>): string {
-  if (group === '') return '不属于会话的问题'
-  const title = titles.get(group)
-  if (title === null) return '新会话'
-  return title ?? '会话'
-}
-
 /** The titles of the groups' sessions, read again whenever the set of groups changes. */
 export function useSessionTitles(
   titles: Reader<SessionTitles>,
