@@ -57,8 +57,8 @@ describe('the LongRun declaration', () => {
     ])
   })
 
-  it('is not made without the numbers it runs on', () => {
-    expect(createLongRunAuthor(json({ resultMaxBytes: 65_536 }))).toHaveProperty('failure')
+  it('is not made without the number it runs on', () => {
+    expect(createLongRunAuthor(json({}))).toHaveProperty('failure')
   })
 
   it('tells how to use one command, without a book', async () => {

@@ -28,7 +28,7 @@ export const json = (value: unknown) => {
   return read.value
 }
 
-export function author(construction: object = { resultMaxBytes: 65_536, answerInFrontMs: 3_000 }) {
+export function author(construction: object = { resultMaxBytes: 65_536 }) {
   const created = createLongRunAuthor(json(construction))
   if ('failure' in created) throw new Error(JSON.stringify(created.failure))
   const registration = readToolRegistration(created.ok)

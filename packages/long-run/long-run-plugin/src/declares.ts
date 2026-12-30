@@ -16,7 +16,7 @@ export const longRunDeclares = {
       package: '@omne-harness/long-run-tools',
       export: 'longRunToolModule',
       capabilities: [],
-      construction: { resultMaxBytes: 262_144, answerInFrontMs: 3_000 },
+      construction: { resultMaxBytes: 262_144 },
     },
   ],
 } as const satisfies OfficialDeclares

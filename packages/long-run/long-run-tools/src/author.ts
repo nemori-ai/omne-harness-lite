@@ -52,6 +52,8 @@ const CONDITIONS_OF: Readonly<Partial<Record<LongRunCommandName, readonly string
   wait: OPEN_CONDITIONS,
 }
 const ASKS: ReadonlySet<LongRunCommandName> = new Set(['record', 'wait'])
+/** How long a card is waited for in front of the conversation before the call goes to the background. The definition says it, so a deployment cannot change it. */
+const ANSWER_IN_FRONT_MS = 3_000
 const ENCODING = 'wrapped' as const
 const encoder = new TextEncoder()
 const text = (name: string, extra: object) =>
@@ -106,8 +108,6 @@ const plainExecutor = {
 
 const constructionSchema = z.strictObject({
   resultMaxBytes: z.int().min(64),
-  /** How long a card is waited for in front of the conversation before the call goes to the background. */
-  answerInFrontMs: z.int().min(1),
 })
 
 function operationOf(name: LongRunCommandName, maximum: number) {
@@ -162,9 +162,9 @@ export function createLongRunAuthor(
   if (!read.success)
     return fail({
       field: 'construction',
-      reason: 'LongRun takes resultMaxBytes and answerInFrontMs',
+      reason: 'LongRun takes resultMaxBytes',
     })
-  const { resultMaxBytes, answerInFrontMs } = read.data
+  const { resultMaxBytes } = read.data
   const operations: Record<string, Commands[string]> = {}
   for (const name of longRunCommandNames) {
     const operation = operationOf(name, resultMaxBytes)
@@ -176,7 +176,7 @@ export function createLongRunAuthor(
       operation: operation.ok as ToolOperation<null, ToolMessageContentBlock>,
       release: { gate: GATE_OF[name] },
       readOnly: GATE_OF[name] === 'read',
-      ...(ASKS.has(name) ? { background: { unless: [], afterMs: answerInFrontMs } } : {}),
+      ...(ASKS.has(name) ? { background: { unless: [], afterMs: ANSWER_IN_FRONT_MS } } : {}),
       ...(conditions === undefined ? {} : { conditions }),
     }
   }
