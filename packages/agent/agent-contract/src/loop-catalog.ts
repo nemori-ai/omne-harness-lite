@@ -115,7 +115,6 @@ const literal = (accepts: z.ZodType, required = false): LoopFieldRule => ({
   accepts,
 })
 
-/** The fields of a node that calls a model by its name: every parameter Model lets a caller set, each an expression but those written out. */
 const namedFields = (
   parameters: z.ZodObject,
   written: Readonly<Record<string, LoopFieldRule>> = {},

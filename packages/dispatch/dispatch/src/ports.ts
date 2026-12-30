@@ -83,7 +83,6 @@ export interface AgentDefinitions {
     asked: Readonly<{ graph: LoopGraph; agent: string }>,
     dispatcher: SessionRef,
   ): Promise<PortRead<GraphFact>>
-  /** The published workflow of this name, with the models its caller set for its steps; or what is wrong with those. */
   workflowOf(
     tenant: TenantId,
     name: string,

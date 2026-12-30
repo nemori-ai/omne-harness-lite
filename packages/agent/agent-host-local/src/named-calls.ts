@@ -98,7 +98,6 @@ const modelLabelOf = (call: LoopNamedCall): string => {
 
 type DecisionAnswers = NonNullable<ReturnType<typeof decisionAnswersOf>>
 
-/** What the model answered to the further questions of a decision, by their names. */
 function readOthers(
   model: string,
   fields: Fields,

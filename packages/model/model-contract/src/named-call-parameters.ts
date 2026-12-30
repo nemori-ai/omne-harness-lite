@@ -5,7 +5,6 @@ const MEDIA_CEILING = 64
 
 const model = z.string().min(1).max(200)
 const text = z.string().min(1)
-/** A medium as a content reference: the JSON a Models answer or a canvas identifier writes. */
 const reference = z.strictObject({
   storage: z.string().min(1).max(200),
   key: z.string().min(1).max(512),
@@ -15,14 +14,12 @@ const reference = z.strictObject({
 })
 const media = z.array(reference).max(MEDIA_CEILING)
 
-// The ask of a decision call, as the decision contract has it: one material, and named questions of three types.
 const material = [
   z.string().min(1),
   z.array(z.unknown()).min(1),
   z.record(z.string(), z.unknown()),
 ] as const
 const state = z.union(material).describe('The material to judge: text, or a JSON object or list.')
-/** What a question or an option of a decision may be explained with. */
 export const DECISION_GUIDANCE = z.union([...material, z.null()])
 const guidance = DECISION_GUIDANCE
 const question = z.discriminatedUnion('type', [
@@ -110,8 +107,6 @@ export const NAMED_CALL_PARAMETERS = {
   }),
 } as const
 
-/** What one step of a conversation may set on the request it asks of the model of the session: what a chat may, less what
- * the conversation itself says. */
 export const CONVERSATION_REQUEST_PARAMETERS = chat
   .pick({ model: true, reasoningEffort: true, maxOutputTokens: true, output: true })
   .partial()

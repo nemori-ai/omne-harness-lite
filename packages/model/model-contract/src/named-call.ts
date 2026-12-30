@@ -237,7 +237,6 @@ async function chatProfile<P>(
   return refuse('refused', 'not-selectable', `${model} cannot be used now: ${why}.`)
 }
 
-/** The parameters of a request to a chat model from what its caller set; what the model does not take is refused. */
 export function askedParameters(
   chat: Pick<NamedChat, 'model' | 'reasoningEffort' | 'maxOutputTokens' | 'output'>,
   { profile, preferred }: Chatting,

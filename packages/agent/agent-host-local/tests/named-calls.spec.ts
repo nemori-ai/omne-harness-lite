@@ -149,7 +149,13 @@ describe('forming the request of a named call of a loop', () => {
     const thinking = { ...profile.definition, reasoningEfforts: ['low', 'high'] }
     const able = world({
       profiles: () => ({
-        resolve: async () => succeed({ ...resolved.ok, profile: { definition: thinking } }),
+        resolve: async () =>
+          succeed({
+            kind: 'resolved',
+            profile: { definition: thinking },
+            selectable: true,
+            reasons: [],
+          }),
       }),
     })
     const call = { command: 'chat', fields: { model: 'm-1', prompt: 'hi', reasoningEffort: 'low' } }

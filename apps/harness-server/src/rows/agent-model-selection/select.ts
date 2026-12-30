@@ -134,12 +134,11 @@ export async function selectModel(
       ? fail({ kind: 'invalid', field: 'reasoningEffort', reason: 'unsupported-effort' })
       : fail({ kind: 'invalid', field: 'output', reason: text })
   }
-  const kinds = new Set(chosen.ok.map(parameter => parameter.kind))
   return succeed({
     recipient: { route, profile: resolution.profile.adoption },
     resolution: { ...resolution, selectable: true },
     parameters: [
-      ...definition.parameters.filter(parameter => !kinds.has(parameter.kind)),
+      ...definition.parameters.filter(({ kind }) => !chosen.ok.some(set => set.kind === kind)),
       ...chosen.ok,
     ],
     tools: input.scope,

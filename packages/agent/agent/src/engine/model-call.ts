@@ -128,7 +128,6 @@ const callsOf = (
 ): readonly ProposedToolCall[] =>
   blocks.filter(block => block.kind === 'tool_call' || block.kind === 'tool_call_unparsed')
 
-/** The value of a reply whose request held it to a schema, or why the reply is none. */
 function heldTo(request: LoopData, text: string): Readonly<Record<string, LoopData>> {
   const output = isRecord(request) ? request['output'] : undefined
   if (output === undefined) return {}

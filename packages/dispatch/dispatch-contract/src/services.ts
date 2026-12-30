@@ -86,7 +86,6 @@ const ordinaryRequest = z
     path: ['agent'],
     message: 'only a spawn may leave the agent definition out',
   })
-/** The model and the effort of steps of a published workflow, each step by its name, in place of what its author wrote. */
 export const stepModelsSchema = z
   .record(
     z.string().min(1).max(200),
