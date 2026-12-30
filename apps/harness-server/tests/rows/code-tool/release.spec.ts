@@ -159,7 +159,7 @@ type Child = Readonly<{
 }>
 
 /** What `tool/v1` answers for the positions under one call. */
-async function childrenOf(tree: ReleaseTree, reference: string) {
+async function askChildrenOf(tree: ReleaseTree, reference: string) {
   const response = await fetch(
     `http://127.0.0.1:${String(tree.port)}/api/tool/v1/list-call-children`,
     {
@@ -176,6 +176,14 @@ async function childrenOf(tree: ReleaseTree, reference: string) {
   const json = (await response.json()) as { outcome: string; body?: { items?: Child[] } }
   return { outcome: json.outcome, items: json.body?.items ?? [] }
 }
+
+/** The same once its basis can be read: `basis-unavailable` says no more than that it cannot be told now. */
+const childrenOf = (tree: ReleaseTree, reference: string) =>
+  pollUntil(
+    'the positions under the call to be readable',
+    () => askChildrenOf(tree, reference),
+    ({ outcome }) => outcome !== 'basis-unavailable',
+  )
 
 const codeReference = (tree: ReleaseTree): string => {
   const [reference] = toolCallReferences(tree.storageRoot, 'Code')
