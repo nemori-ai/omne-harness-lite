@@ -469,6 +469,16 @@ describe('what a node hears of a named call', () => {
         exchange,
         done,
         block({
+          exchange: { type: 'choice', choice: 'complete' },
+          hang_now: { type: 'score', score: 3 },
+        }),
+      ),
+    ).toEqual(failed('what d-1 gave for hang_now is no answer to it.'))
+    expect(
+      read(
+        exchange,
+        done,
+        block({
           choice: { type: 'choice', choice: 'complete' },
         }),
       ),

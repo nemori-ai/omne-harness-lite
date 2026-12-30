@@ -36,6 +36,24 @@ function written(region: Dict, path: readonly string[], set: Dict): Dict {
   return { ...region, nodes: { ...nodes, [name]: next } }
 }
 
+type Setting = Readonly<{ set: Dict }> | Readonly<{ problem: string }>
+
+const literal = (name: string, value: string | undefined): Dict =>
+  value === undefined ? {} : { [name]: JSON.stringify(value) }
+
+function settingOf(steps: readonly Step[], path: string, asked: LoopStepModel): Setting {
+  const step = steps.find(each => each.path === path)
+  if (step === undefined) {
+    const told = steps.map(each => `${each.path} (${each.kind})`).join(', ')
+    const which = told === '' ? 'this workflow has none' : `those that do: ${told}`
+    return { problem: `models.${path}: no step of that name takes a model; ${which}` }
+  }
+  const effort = effortField(step)
+  if (asked.effort !== undefined && effort === undefined)
+    return { problem: `models.${path}: a ${step.kind} step takes no effort` }
+  return { set: { ...literal('model', asked.model), ...literal(effort ?? '', asked.effort) } }
+}
+
 /** A graph with the models its caller names for its steps, in place of those it was written with; or what is wrong. */
 export function withStepModels(
   catalog: LoopNodeCatalog,
@@ -43,26 +61,18 @@ export function withStepModels(
   models: Readonly<Record<string, LoopStepModel>>,
 ): Readonly<{ graph: LoopData }> | Readonly<{ problems: readonly string[] }> {
   const steps = stepsOf(catalog, graph)
-  const told = steps.map(({ path, kind }) => `${path} (${kind})`).join(', ')
-  const problems: string[] = []
-  let set = graph
-  for (const [path, { model, effort }] of Object.entries(models)) {
-    const step = steps.find(each => each.path === path)
-    if (step === undefined) {
-      problems.push(
-        `models.${path}: no step of that name takes a model; ${told === '' ? 'this workflow has none' : `those that do: ${told}`}`,
-      )
-      continue
-    }
-    const field = effortField(step)
-    if (effort !== undefined && field === undefined) {
-      problems.push(`models.${path}: a ${step.kind} step takes no effort`)
-      continue
-    }
-    set = written(set as Dict, path.split('.'), {
-      ...(model === undefined ? {} : { model: JSON.stringify(model) }),
-      ...(effort === undefined || field === undefined ? {} : { [field]: JSON.stringify(effort) }),
-    })
+  const settings = Object.entries(models).map(
+    ([path, asked]) => [path, settingOf(steps, path, asked)] as const,
+  )
+  const problems = settings.flatMap(([, setting]) =>
+    'problem' in setting ? [setting.problem] : [],
+  )
+  if (problems.length > 0) return { problems }
+  return {
+    graph: settings.reduce<LoopData>(
+      (made, [path, setting]) =>
+        'set' in setting ? written(made as Dict, path.split('.'), setting.set) : made,
+      graph,
+    ),
   }
-  return problems.length === 0 ? { graph: set } : { problems }
 }
