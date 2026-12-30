@@ -51,14 +51,15 @@ export const sessionSearchCursorsKey = SessionSearchCursorsService.provide
 /** The history search of a tenant: every page asks the access check anew. */
 export abstract class SessionSearchService<P = unknown>
   extends Service
-  implements HistorySearch<P>
+  implements Pick<HistorySearch<P>, 'search'>
 {
   static readonly provide = 'sessionSearch'
   constructor(ctx: Context) {
     super(ctx, SessionSearchService.provide)
   }
   abstract readonly search: HistorySearch<P>['search']
-  abstract readonly languages: HistorySearch<P>['languages']
+  /** One that cannot tell the languages of a history leaves this out. */
+  readonly languages?: HistorySearch<P>['languages']
 }
 export const sessionSearchKey = SessionSearchService.provide
 

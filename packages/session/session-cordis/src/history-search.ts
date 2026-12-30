@@ -26,7 +26,7 @@ export type SessionSearchConfig = Readonly<{
 
 class SessionSearchImpl extends SessionSearchService<unknown> {
   readonly search: HistorySearch<unknown>['search']
-  readonly languages: HistorySearch<unknown>['languages']
+  override readonly languages: HistorySearch<unknown>['languages']
   constructor(ctx: Context, search: HistorySearch<unknown>) {
     super(ctx)
     this.search = input => search.search(input)

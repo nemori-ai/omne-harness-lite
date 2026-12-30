@@ -1280,11 +1280,11 @@ export declare abstract class SessionSearchCursorsService extends Service {
     abstract readonly seal: SearchCursorSeal;
 }
 export declare const sessionSearchCursorsKey = "sessionSearchCursors";
-export declare abstract class SessionSearchService<P = unknown> extends Service implements HistorySearch<P> {
+export declare abstract class SessionSearchService<P = unknown> extends Service implements Pick<HistorySearch<P>, 'search'> {
     static readonly provide = "sessionSearch";
     constructor(ctx: Context);
     abstract readonly search: HistorySearch<P>['search'];
-    abstract readonly languages: HistorySearch<P>['languages'];
+    readonly languages?: HistorySearch<P>['languages'];
 }
 export declare const sessionSearchKey = "sessionSearch";
 declare module '@deepseek-ai/cordis' {
