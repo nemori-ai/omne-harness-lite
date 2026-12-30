@@ -6,8 +6,8 @@ import {
   type FilesScope,
 } from '@omne-harness/execution-environment-contract'
 
-/** What a program in the sandbox meets at a place: `refused` and `absent` are both out of its sight, and differ in what it is told. */
-export type Treatment = 'write' | 'read' | 'refused' | 'absent'
+/** What a program in the sandbox meets at a place. The last three are out of its sight and differ in what it is told; `outside`: beside what this call may read. */
+export type Treatment = 'write' | 'read' | 'refused' | 'absent' | 'outside'
 /** One place and everything below it. The deepest that holds a path decides; where none does, it is read and not written. */
 export type Area = Readonly<{ path: string; as: Treatment }>
 
@@ -78,7 +78,7 @@ function treatmentOf(input: RulesInput, scope: FilesScope, path: string): Treatm
     (!isReadable || depthIn(writes ?? [], path) > depthIn(input.readable, path))
   if (isWritten) return 'write'
   const isRead = scopeStanding(scope, 'read', path, 'posix').kind === 'inside'
-  return isRead || isReadable ? 'read' : 'absent'
+  return isRead || isReadable ? 'read' : 'outside'
 }
 
 function rootOutOfSight(hidden: readonly HiddenPlace[], scope: FilesScope): string | undefined {

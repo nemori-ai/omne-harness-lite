@@ -103,6 +103,25 @@ describe('a command in the sandbox', { skip: process.platform !== 'darwin' }, ()
     }
   })
 
+  it('tells of a failed command what the system refused it', async () => {
+    const told = async (script: string) => {
+      const { outcome } = await w.once(script)
+      return outcome.confinement?.denied
+    }
+    expect(await told(`echo a > ${w.documents}/new`)).toEqual({
+      kind: 'seen',
+      what: [{ doing: 'write', path: `${w.documents}/new` }],
+    })
+    expect(await told(`cat ${w.ssh}/id_ed25519`)).toEqual({
+      kind: 'seen',
+      what: [{ doing: 'read', path: w.ssh }],
+    })
+    expect(await told('/usr/bin/nc -z -w 1 1.1.1.1 443')).toEqual({
+      kind: 'seen',
+      what: [{ doing: 'connect', to: '*:443' }],
+    })
+  })
+
   it('works in the workspace this system keeps, which lies in what it does not see', async () => {
     const { said, outcome } = await w.once(
       "git init -q sub && cd sub && echo a > f && node -p \"require('fs').realpathSync('.')\"",

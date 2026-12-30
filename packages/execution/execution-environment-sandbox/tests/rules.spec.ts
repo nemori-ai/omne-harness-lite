@@ -58,9 +58,9 @@ describe('what a confined command meets', () => {
   it('writes nowhere but its own two places when a side is given without a root', () => {
     const { of } = at({ scope: { read: [], write: [] } })
     expect([WORK, `${HOME}/Documents`, '/private/etc'].map(of)).toEqual([
-      'absent',
-      'absent',
-      'absent',
+      'outside',
+      'outside',
+      'outside',
     ])
     expect(['/usr/lib', `${HOME}/.zshrc`, `${STATE}/cache`].map(of)).toEqual([
       'read',

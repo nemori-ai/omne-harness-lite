@@ -1,3 +1,4 @@
+import type { ConfinementReport } from '@omne-harness/execution-environment-contract'
 import type { Area, HiddenPlace } from './rules.ts'
 
 export type Confinement = Readonly<{
@@ -15,6 +16,8 @@ export type Confined = Readonly<{
   prefix: readonly [string, ...string[]]
   /** Asked once the command is over: whether the rules were in force when it started. */
   held(): Promise<Readonly<{ kind: 'held' }> | Readonly<{ kind: 'not-held'; why: string }>>
+  /** What the system was seen refusing it since this was last asked. */
+  denied(failed: boolean): Promise<ConfinementReport['denied']>
 }>
 
 export type Proof = Readonly<{ kind: 'holds' }> | Readonly<{ kind: 'does-not-hold'; found: string }>

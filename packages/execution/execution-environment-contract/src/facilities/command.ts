@@ -69,7 +69,9 @@ export type ConfinementReport = Readonly<{
 }>
 export type DeniedAct =
   | Readonly<{ doing: 'read' | 'write' | 'socket'; path: string; next?: string }>
-  | Readonly<{ doing: 'connect'; to: DestinationKey }>
+  /** Without the proxy; `*`: the system does not say which machine. */
+  | Readonly<{ doing: 'connect'; to: string }>
+  | Readonly<{ doing: 'service'; name: string }>
 
 export type CommandOutcome =
   | {

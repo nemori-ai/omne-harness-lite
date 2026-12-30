@@ -39,7 +39,7 @@ export function confinedCommands(
     const settled = async (outcome: CommandOutcome): Promise<CommandOutcome> => {
       const [inForce, confinement] = await Promise.all([
         confined.held(),
-        reportOf(held.sandbox.door, made),
+        reportOf(held.sandbox.door, made, outcome),
       ])
       if (inForce.kind === 'not-held') return notRun(inForce.why, outcome.output)
       return { ...outcome, confinement }

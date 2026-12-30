@@ -4,6 +4,7 @@ import type {
   ConfinementReport,
   ProcessHandle,
 } from '@omne-harness/execution-environment-contract'
+import type { Ready } from './confining.ts'
 
 const nothingMet: ConfinementReport = Object.freeze({
   reached: [],
@@ -17,22 +18,30 @@ const nothingMet: ConfinementReport = Object.freeze({
 const LISTED = 50
 const DOWN = 'the way out went down while this ran, so what is told of connections is not all'
 
+const isDone = (outcome: CommandOutcome) =>
+  outcome.kind === 'completed' && outcome.exit.kind === 'code' && outcome.exit.code === 0
+
 /** What one execution met since the last one was told. */
 export async function reportOf(
   door: EgressDoor | undefined,
-  { local, missing }: Readonly<{ local: readonly number[]; missing: readonly string[] }>,
+  {
+    confined,
+    local,
+    missing,
+  }: Pick<Extract<Ready, { kind: 'ready' }>, 'confined' | 'local' | 'missing'>,
+  outcome: CommandOutcome,
 ): Promise<ConfinementReport> {
-  const { reached, unreached, refused, lost } = (await door?.report()) ?? {
-    ...nothingMet,
-    lost: undefined,
-  }
-  const isMore = [reached, unreached, refused].some(({ length }) => length > LISTED)
+  const [told, denied] = await Promise.all([door?.report(), confined.denied(!isDone(outcome))])
+  const { reached, unreached, refused, lost } = told ?? { ...nothingMet, lost: undefined }
+  const what = denied.kind === 'seen' ? denied.what : []
+  const isMore = [reached, unreached, refused, what].some(({ length }) => length > LISTED)
   return {
     ...nothingMet,
     reached: reached.slice(0, LISTED),
     unreached: unreached.slice(0, LISTED),
     refused: refused.slice(0, LISTED),
     local,
+    denied: denied.kind === 'seen' ? { ...denied, what: what.slice(0, LISTED) } : denied,
     missing: lost === true ? [...missing, DOWN] : missing,
     ...(isMore ? { more: true } : {}),
   }

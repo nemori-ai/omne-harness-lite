@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import type { Confined, Confinement, SandboxBackend } from '../backend.ts'
 import type { HiddenPlace } from '../rules.ts'
+import { createDenials } from './denials.ts'
 import { findTools, givenFound } from './found-tools.ts'
 import {
   ANY_SLOT,
@@ -34,7 +35,9 @@ export type SeatbeltOptions = Readonly<{
   doors: number
 }>
 
-const newMark = () => randomBytes(MARK_LENGTH / 2).toString('hex')
+const randomText = (length: number) => randomBytes(length / 2).toString('hex')
+/** What the marks of one backend begin with, so it hears of its own sandboxes alone. */
+const PREFIX_LENGTH = 8
 
 export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise<SandboxBackend> {
   const [base, shared] = await Promise.all([
@@ -44,6 +47,8 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
     ),
   ])
   const closable = doors + LISTENING_ROOM
+  const prefix = randomText(PREFIX_LENGTH)
+  const denials = createDenials(prefix)
   const runs = join(base, 'run')
   await mkdir(runs, { mode: 0o700 })
   const temporaryOf = (slot: number) => join(base, slotName(slot))
@@ -79,7 +84,7 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
       sharedTemporary: shared,
       ...(closed === 'all' ? { slots: 0, open } : { slots: closable, open: [] }),
     })
-    const mark = newMark()
+    const mark = prefix + randomText(MARK_LENGTH - PREFIX_LENGTH)
     const rules = join(runs, `${mark}.rules`)
     const status = join(runs, `${mark}.status`)
     await writeFile(
@@ -99,6 +104,7 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
         ...(terminal ?? []).flatMap(descriptor => ['-k', String(descriptor)]),
         '--',
       ],
+      denied: denials.follow(mark, areas),
       async held() {
         const told = await readFile(status, 'utf8').catch(() => '')
         await Promise.all([rules, status].map(path => rm(path, { force: true })))
@@ -144,6 +150,7 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
       return proof
     },
     async close() {
+      denials.close()
       // One that just ended may still be emptying its own place in there.
       await rm(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
     },

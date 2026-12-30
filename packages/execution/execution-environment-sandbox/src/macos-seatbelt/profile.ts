@@ -12,6 +12,7 @@ const KINDS: Readonly<Record<Treatment, string>> = {
   read: 'read',
   refused: 'secret',
   absent: 'hidden',
+  outside: 'hidden',
 }
 const parentsOf = (path: string): readonly string[] =>
   path
@@ -21,8 +22,7 @@ const parentsOf = (path: string): readonly string[] =>
 
 /** From the outside in, with the way to each place seen inside one that is not: who cannot look above cannot stand below. */
 export function placeParameters(areas: readonly Area[]): readonly string[] {
-  const isClosed = (path: string) =>
-    ['refused', 'absent'].includes(areaOf(areas, path)?.as ?? 'read')
+  const isClosed = (path: string) => !['write', 'read'].includes(areaOf(areas, path)?.as ?? 'read')
   const seen = areas.filter(({ as }) => as === 'write' || as === 'read')
   const ways = new Set(seen.flatMap(({ path }) => [...parentsOf(path), '/']).filter(isClosed))
   return [

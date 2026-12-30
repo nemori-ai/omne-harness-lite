@@ -72,7 +72,7 @@ export function confinedTerminals(
     if (started.kind !== 'done') return started
     const settled = async (outcome: CommandOutcome): Promise<CommandOutcome> => ({
       ...outcome,
-      confinement: await reportOf(kept.sandbox.door, made),
+      confinement: await reportOf(kept.sandbox.door, made, outcome),
     })
     const { value } = started
     return { ...started, value: { ...value, result: value.result.then(settled) } }

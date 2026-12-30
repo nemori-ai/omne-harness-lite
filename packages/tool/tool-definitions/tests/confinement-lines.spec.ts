@@ -54,6 +54,26 @@ it('tells where it connected, what stopped it, and what to write next', () => {
   ])
 })
 
+it('tells a failed command what the system refused it, and how to ask, and a command that did its work nothing of it', () => {
+  const denied = {
+    kind: 'seen',
+    what: [
+      { doing: 'write', path: '/etc/hosts' },
+      { doing: 'connect', to: 'localhost:5432' },
+      { doing: 'connect', to: '*:22' },
+      { doing: 'service', name: 'the keychain' },
+    ],
+  } as const
+  expect(confinementLines(ended(0, { denied }))).toEqual([])
+  const lines = confinementLines(ended(1, { denied }))
+  expect(lines[0]).toBe('sandbox blocked: write "/etc/hosts"')
+  expect(lines[1]).toContain('call again with outside: "localhost:5432"')
+  expect(lines[2]).toContain('port 22 of another machine; programs here get out only by the proxy')
+  expect(lines[3]).toBe('sandbox blocked: use the keychain')
+  expect(lines[4]).toContain('outside: "host"')
+  expect(confinementLines(ended(1, { denied }), false).join('\n')).not.toContain('outside:')
+})
+
 it('tells a command that never began from one that ended', () => {
   const missing = ['the sandbox could not be made']
   const failed = { kind: 'failed', reason: 'unavailable', confinement: { ...NOTHING, missing } }

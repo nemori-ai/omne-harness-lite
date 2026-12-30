@@ -43,8 +43,7 @@ export const SEATBELT_RULES = String.raw`(version 1)
       (deny file-write* (with message (why "keep")) (subpath p)))
     ((string=? kind "secret") (deny file-read* file-test-existence file-write* (with message (why "secret")) (subpath p)))
     ((string=? kind "hidden")
-      (deny file-test-existence (with errno ENOENT) (with no-report) (subpath p))
-      (deny file-read* file-write* (with errno ENOENT) (with message (why "secret")) (subpath p)))
+      (deny file-test-existence file-read* file-write* (with errno ENOENT) (with message (why "secret")) (subpath p)))
     ((string=? kind "root")
       (allow file-read* file-test-existence (literal p)) ; no program of the system starts without reading it
       (allow file-read-metadata file-test-existence (literal "/etc") (literal "/tmp") (literal "/var"))) ; links to where they are

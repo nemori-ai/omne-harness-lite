@@ -4,21 +4,60 @@ import type {
 } from '@omne-harness/execution-environment-contract'
 
 const times = (count: number) => (count === 1 ? '' : ` (${count} times)`)
-const act = (denied: Extract<ConfinementReport['denied'], { kind: 'seen' }>['what'][number]) =>
-  denied.doing === 'connect'
-    ? `connect to ${denied.to}`
-    : `${denied.doing === 'socket' ? 'connect to the socket' : denied.doing} ${JSON.stringify(denied.path)}`
+type Denied = Extract<ConfinementReport['denied'], { kind: 'seen' }>['what'][number]
+
+const ON_THE_COMPUTER = 'outside: "host"'
+const BY_ITSELF = '*:'
+
+function act(denied: Denied): string {
+  if (denied.doing === 'service') return `use ${denied.name}`
+  if (denied.doing === 'socket') return `connect to the socket ${JSON.stringify(denied.path)}`
+  if (denied.doing !== 'connect') return `${denied.doing} ${JSON.stringify(denied.path)}`
+  return denied.to.startsWith(BY_ITSELF)
+    ? `connect by itself to port ${denied.to.slice(BY_ITSELF.length)} of another machine; programs here get out only by the proxy in HTTPS_PROXY and ALL_PROXY`
+    : `connect to ${denied.to}`
+}
 const nextOf = (next: string | undefined) => (next === undefined ? '' : `; ${next}`)
 
-const NOT_SEEN =
-  'sandbox: this ran in the sandbox, and whether the system refused it anything was not observed. "Operation not permitted" above comes from the sandbox: outside the working directory nothing is written, and keys and sign-ins are not read. What needs the computer itself is run with outside: "host".'
+/** What the system itself refused: told where the command failed alone, for a program tries much that it does without. */
+function deniedLines(what: readonly Denied[], canAsk: boolean): readonly string[] {
+  if (what.length === 0) return []
+  const lines = what.map(each => {
+    const isPort = each.doing === 'connect' && !each.to.startsWith(BY_ITSELF)
+    const next = isPort
+      ? `make the call again with outside: "${each.to}", and the user is asked`
+      : 'next' in each
+        ? each.next
+        : undefined
+    return `sandbox blocked: ${act(each)}${canAsk ? nextOf(next) : ''}`
+  })
+  const isMore = what.some(each => each.doing !== 'connect' || each.to.startsWith(BY_ITSELF))
+  return canAsk && isMore
+    ? [
+        ...lines,
+        `sandbox: a command writes in its working directory and $TMPDIR. If the work truly needs what was blocked, make the call again with ${ON_THE_COMPUTER}, and the user is asked.`,
+      ]
+    : lines
+}
 
-/** What the sandbox let through, stopped and did not give, and what to do about it. Nothing where there is nothing to say. */
-export function confinementLines(outcome: CommandOutcome | undefined): readonly string[] {
+const NOT_SEEN =
+  'sandbox: this ran in the sandbox, and whether the system refused it anything was not observed. "Operation not permitted" above comes from the sandbox: outside the working directory nothing is written, and keys and sign-ins are not read.'
+
+/** What the sandbox let through, stopped and did not give, and what to do about it. Nothing where there is nothing to say.
+ *  `canAsk`: the call has an argument that says what it needs of the outside. */
+export function confinementLines(
+  outcome: CommandOutcome | undefined,
+  canAsk = true,
+): readonly string[] {
   const report = outcome?.confinement
   if (outcome === undefined || report === undefined) return []
   const { reached, unreached, refused, local, denied, missing, more } = report
-  const lines = [
+  const isDone =
+    outcome.kind === 'completed' && outcome.exit.kind === 'code' && outcome.exit.code === 0
+  const unseen = canAsk
+    ? `${NOT_SEEN} What needs the computer itself is run with ${ON_THE_COMPUTER}.`
+    : NOT_SEEN
+  return [
     ...reached.map(
       ({ to, times: count, sentBytes, receivedBytes }) =>
         `sandbox connected: ${to}${times(count)} sent_bytes=${sentBytes} received_bytes=${receivedBytes}`,
@@ -32,17 +71,11 @@ export function confinementLines(outcome: CommandOutcome | undefined): readonly 
       ({ to, times: count, why, next }) =>
         `sandbox blocked: ${to}${times(count)}: ${why}${nextOf(next)}`,
     ),
-    ...(denied.kind === 'seen'
-      ? denied.what.map(
-          each => `sandbox blocked: ${act(each)}${nextOf('next' in each ? each.next : undefined)}`,
-        )
-      : []),
+    ...(isDone || denied.kind !== 'seen' ? [] : deniedLines(denied.what, canAsk)),
     ...missing.map(each => `sandbox did not give: ${each}`),
     ...(more === true ? ['sandbox: there is more than is listed here'] : []),
+    ...(isDone || denied.kind === 'seen' ? [] : [unseen]),
   ]
-  const isDone =
-    outcome.kind === 'completed' && outcome.exit.kind === 'code' && outcome.exit.code === 0
-  return isDone || denied.kind === 'seen' ? lines : [...lines, NOT_SEEN]
 }
 
 /** Why a command never began: the sandbox could not be made for it, and it does not run without one. */
