@@ -8,7 +8,7 @@ import {
 export const LOOP_NODE_SUMMARIES = {
   take: 'Takes the inputs that wait for the run. answer.inputs lists each input with id, text and source, and with background, live or media when it came from them, and with said when its producer said it as data. Without wait, it takes what is there at once, even nothing. With wait true, it waits for a person. With wait a list of sources, it waits for an input from one of them. most limits how many it takes.',
   model:
-    'Asks the model of the session with the conversation so far. On reply, answer has text and actions, each action with id, name and arguments. On the other outcomes, answer has text.',
+    'Asks the model of the session with the conversation so far. model asks another model this once; reasoningEffort, maxOutputTokens and output are those of chat. On reply, answer.value is the reply read by output when it fits, and answer.unfit says where when it does not. On reply, answer has text and actions, each action with id, name and arguments. On the other outcomes, answer has text.',
   act: 'Does the actions of one reply, given by their ids. answer.outcomes has one item for each action, with id, kind, ok, text and data.',
   compact: 'Compacts the conversation of the session.',
   extend:

@@ -53,41 +53,43 @@ const ask = z.strictObject({
   questions: z.record(z.string().min(1), question).describe('Each question by a name you choose.'),
 })
 
+const chat = z.strictObject({
+  model,
+  prompt: text,
+  system: text.optional(),
+  media: media.optional(),
+  opening: z
+    .strictObject({
+      text: text.optional(),
+      media: media.optional(),
+      again: z
+        .boolean()
+        .optional()
+        .describe(
+          'true when at least two more calls with this same opening, model and system come within the hour; with fewer it can cost more than it saves.',
+        ),
+    })
+    .optional()
+    .describe('What this call shares, word for word, with others; it goes before prompt.'),
+  maxOutputTokens: z.int().min(1).max(1_000_000).optional(),
+  reasoningEffort: z
+    .enum(REASONING_EFFORTS)
+    .optional()
+    .describe(
+      'How hard the model thinks before it answers: one of the reasoningEfforts search and inspect give for it. Left out, its defaultReasoningEffort is used, or what the provider does by itself.',
+    ),
+  output: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe(
+      'A JSON Schema the reply is held to by the provider. Every object lists all its properties in required and sets additionalProperties to false.',
+    ),
+})
+
 /** What a caller may set on a model it calls by name, by the call. Every surface that offers such a call takes its
  * parameters from here, under these names. */
 export const NAMED_CALL_PARAMETERS = {
-  chat: z.strictObject({
-    model,
-    prompt: text,
-    system: text.optional(),
-    media: media.optional(),
-    opening: z
-      .strictObject({
-        text: text.optional(),
-        media: media.optional(),
-        again: z
-          .boolean()
-          .optional()
-          .describe(
-            'true when at least two more calls with this same opening, model and system come within the hour; with fewer it can cost more than it saves.',
-          ),
-      })
-      .optional()
-      .describe('What this call shares, word for word, with others; it goes before prompt.'),
-    maxOutputTokens: z.int().min(1).max(1_000_000).optional(),
-    reasoningEffort: z
-      .enum(REASONING_EFFORTS)
-      .optional()
-      .describe(
-        'How hard the model thinks before it answers: one of the reasoningEfforts search and inspect give for it. Left out, its defaultReasoningEffort is used, or what the provider does by itself.',
-      ),
-    output: z
-      .record(z.string(), z.unknown())
-      .optional()
-      .describe(
-        'A JSON Schema the reply is held to by the provider. Every object lists all its properties in required and sets additionalProperties to false.',
-      ),
-  }),
+  chat,
   decide: z.strictObject({ model, ask }),
   generate: z.strictObject({
     model,
@@ -107,3 +109,10 @@ export const NAMED_CALL_PARAMETERS = {
       ),
   }),
 } as const
+
+/** What one step of a conversation may set on the request it asks of the model of the session: what a chat may, less what
+ * the conversation itself says. */
+export const CONVERSATION_REQUEST_PARAMETERS = chat
+  .pick({ model: true, reasoningEffort: true, maxOutputTokens: true, output: true })
+  .partial()
+export type ConversationRequest = Readonly<z.output<typeof CONVERSATION_REQUEST_PARAMETERS>>

@@ -1,4 +1,5 @@
 import {
+  CONVERSATION_REQUEST_PARAMETERS,
   DECISION_GUIDANCE,
   NAMED_CALL_PARAMETERS,
   readOutputSchema,
@@ -143,7 +144,7 @@ export const LOOP_DEFINITION_CATALOG = {
   },
   model: {
     where: 'top',
-    fields: { model: expression(false) },
+    fields: namedFields(CONVERSATION_REQUEST_PARAMETERS, { output: literal(OUTPUT) }),
     uses: [{ of: 'model', kind: 'llm' }],
     outcomes: [
       'reply',

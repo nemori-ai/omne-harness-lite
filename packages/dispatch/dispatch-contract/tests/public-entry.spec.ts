@@ -63,6 +63,7 @@ it('exports the values, the table of transitions, the pure decisions and the req
     'stateSchema',
     'stopConfirmed',
     'stopDue',
+    'stepModelsSchema',
     'stopSchema',
     'tenantIdSchema',
     'transition',

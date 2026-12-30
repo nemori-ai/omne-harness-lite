@@ -14,8 +14,8 @@ const act = { kind: 'act', actions: ['a', 'b'] }
 const finish = (kind: 'complete' | 'fail') => ({ kind: 'finish', outcome: { kind } })
 
 const TAKE: LoopRequest = { kind: 'take', wait: null, most: null }
-const MODEL: LoopRequest = { kind: 'model', route: null }
-const NAMED_MODEL: LoopRequest = { kind: 'model', route: 'm-2' }
+const MODEL: LoopRequest = { kind: 'model', asked: {} }
+const NAMED_MODEL: LoopRequest = { kind: 'model', asked: { model: 'm-2' } }
 const WITHDRAW: LoopRequest = { kind: 'withdraw', of: 2 }
 const withdrawal = (of: number) =>
   call({ kind: 'withdrawal', call: 4, of, fed: false, held: false })
@@ -62,19 +62,19 @@ describe('a request read against the call the record holds at its number', () =>
     [MODEL, taken, 'the record has a take, not a model call'],
     [MODEL, pass('heard', null), 'the record has a pass at heard, not a model call'],
     [MODEL, held('issued', compact), 'the record has issued compact, not a model call'],
-    [NAMED_MODEL, held('asked', model), 'the record asked a model call of another model'],
+    [NAMED_MODEL, held('asked', model), 'the record asked a model call with other settings'],
     [WITHDRAW, withdrawal(3), 'the record has a withdrawal of call 3, not a withdrawal of call 2'],
     [WITHDRAW, held('asked', model), 'the record has asked model, not a withdrawal of call 2'],
     [TAKE, withdrawal(2), 'the record has a withdrawal of call 2, not a take'],
     [
       MODEL,
       held('issued', model, { model: 'm-2' }),
-      'the record asked a model call of another model',
+      'the record asked a model call with other settings',
     ],
     [
       NAMED_MODEL,
       held('blocked', model, { model: 'm-3' }),
-      'the record asked a model call of another model',
+      'the record asked a model call with other settings',
     ],
     [COMPACT, taken, 'the record has a take, not a compaction'],
     [COMPACT, pass('heard', null), 'the record has a pass at heard, not a compaction'],

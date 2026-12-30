@@ -25,6 +25,7 @@ import type {
   ModelFitAnswer,
   OwnPermissions,
   OwnStanding,
+  StepModelProblems,
   WorkflowHeld,
 } from '../ports.ts'
 import type {
@@ -287,7 +288,7 @@ export function fakeDefinitions(
     fitAsked: readonly unknown[]
     graph(next: GraphFact | 'unreadable'): void
     graphAsked: readonly unknown[]
-    workflow(name: string, next: WorkflowHeld | 'unreadable'): void
+    workflow(name: string, next: WorkflowHeld | StepModelProblems | 'unreadable'): void
     workflowAsked: readonly unknown[]
   }> {
   let canRead = true
@@ -295,13 +296,13 @@ export function fakeDefinitions(
   let graphFit: GraphFact | 'unreadable' = { kind: 'fits', layers: 1 }
   const fitAsked: unknown[] = []
   const graphAsked: unknown[] = []
-  const workflows = new Map<string, WorkflowHeld | 'unreadable'>()
+  const workflows = new Map<string, WorkflowHeld | StepModelProblems | 'unreadable'>()
   const workflowAsked: unknown[] = []
   return {
     workflow: (name, next) => void workflows.set(name, next),
     workflowAsked,
-    workflowOf: async (tenant, name) => {
-      workflowAsked.push([tenant, name])
+    workflowOf: async (tenant, name, models) => {
+      workflowAsked.push([tenant, name, ...(Object.keys(models).length === 0 ? [] : [models])])
       const held = workflows.get(name) ?? null
       return held === 'unreadable' ? { kind: 'unavailable' } : { kind: 'read', value: held }
     },
