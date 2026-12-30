@@ -20,6 +20,7 @@ import {
   type SettingsDefinitionRef,
   type SettingsViewRequest,
 } from '@omne-harness/settings'
+import { digest } from './storage/encoding.ts'
 
 export type CalendarSettingsBinding<P> = Readonly<{
   principal: P
@@ -89,15 +90,10 @@ function project<P>(raw: unknown, binding: CalendarSettingsBinding<P>): Environm
   const zone = timezoneSchema.safeParse(timezone.value)
   const calendarId = calendarIdSchema.nullable().safeParse(calendar.value)
   if (!zone.success || !calendarId.success) return { kind: 'unavailable' }
-  return {
-    kind: 'found',
-    value: {
-      owner: binding.owner,
-      revision: basis.revision,
-      timezone: zone.data,
-      calendarId: calendarId.data,
-    },
-  }
+  const environment = { timezone: zone.data, calendarId: calendarId.data }
+  // The revision of the basis also ages the cursors of the settings catalog: it moves while nothing was written.
+  const revision = digest([view.target, view.definitionRef, view.state, environment])
+  return { kind: 'found', value: { owner: binding.owner, revision, ...environment } }
 }
 
 export function createCalendarSettingsEnvironment<P>(
