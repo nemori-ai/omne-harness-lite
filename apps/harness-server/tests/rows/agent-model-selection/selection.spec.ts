@@ -308,22 +308,44 @@ describe('no other model is chosen', () => {
     expect(value.asked).toEqual([ROUTE])
   })
 
+  const held = profileOf(ROUTE)
+  const notForText = { ...held, definition: { ...held.definition, input: ['image'] } } as const
   test.each([
-    [
-      'resolved but not selectable',
-      succeed(
-        resolvedOf(profileOf(ROUTE), { selectable: false, reasons: ['scope'] }),
-      ) as ProfilesAnswer,
-    ],
-    [
-      'unreadable profile source',
-      fail({
-        kind: 'unavailable',
-        dependency: 'profiles',
-        diagnostic: 'unreadable',
-      } as const) as ProfilesAnswer,
-    ],
-  ])('a route that is %s fails and the default route is never asked', async (_name, answer) => {
+    ['scope', held],
+    ['modality', notForText],
+    ['locked', held],
+    ['not-enabled', held],
+  ] as const)(
+    'a route that is resolved but not selectable for its %s fails as invalid, with that reason, and the default is never asked',
+    async (reason, profile) => {
+      const { value } = await withLiveRow(
+        {
+          session: () => succeed(savedSelection(ROUTE)),
+          profiles: withDefault(
+            succeed(resolvedOf(profile, { selectable: false, reasons: [reason] })),
+          ),
+        },
+        async ({ select, profiles }) => ({
+          outcome: await select(selectInput),
+          asked: profiles.resolves.map(input => (input as { route: string }).route),
+        }),
+      )
+      expect(failureOf(value.outcome)).toEqual({
+        kind: 'invalid',
+        field: 'model',
+        reason,
+        disclosed: `model ${reason}`,
+      })
+      expect(value.asked).toEqual([ROUTE])
+    },
+  )
+
+  test('a route whose profile source cannot be read is unavailable, and the default route is never asked', async () => {
+    const answer = fail({
+      kind: 'unavailable',
+      dependency: 'profiles',
+      diagnostic: 'unreadable',
+    } as const) as ProfilesAnswer
     const { value } = await withLiveRow(
       { session: () => succeed(savedSelection(ROUTE)), profiles: withDefault(answer) },
       async ({ select, profiles }) => ({

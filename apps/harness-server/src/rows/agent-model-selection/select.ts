@@ -68,11 +68,17 @@ function fromProfiles(failure: ProfilesFailure): Failure {
   }
 }
 
-// A model turned off, withdrawn or unknown does not come back on its own: the Run ends, not waits.
-function absentFailure(reason: Extract<ProfileResolution, { kind: 'absent' }>['reason']): Failure {
-  const said = reason === 'excluded' ? 'not-enabled' : reason
-  return { kind: 'invalid', field: 'model', reason: said, disclosed: `model ${said}` }
-}
+type Unusable =
+  | Exclude<Extract<ProfileResolution, { kind: 'absent' }>['reason'], 'excluded'>
+  | Extract<ProfileResolution, { kind: 'resolved' }>['reasons'][number]
+
+// A model that cannot be used as it stands does not come back on its own: the Run ends, not waits.
+const unusable = (reason: Unusable): Failure => ({
+  kind: 'invalid',
+  field: 'model',
+  reason,
+  disclosed: `model ${reason}`,
+})
 
 export async function selectModel(
   ports: SelectionPorts,
@@ -106,18 +112,14 @@ export async function selectModel(
   if ('failure' in resolved) return fail(fromProfiles(resolved.failure))
 
   const resolution = resolved.ok
-  if (resolution.kind === 'absent') return fail(absentFailure(resolution.reason))
+  if (resolution.kind === 'absent')
+    return fail(unusable(resolution.reason === 'excluded' ? 'not-enabled' : resolution.reason))
   if (resolution.profile.identity.route !== route)
     return fail(
       unavailable('modelProfiles', `the answer for route "${route}" is for another route`),
     )
-  if (!resolution.selectable)
-    return fail(
-      unavailable(
-        'modelProfiles',
-        `route "${route}" is not selectable (${resolution.reasons.join(', ')})`,
-      ),
-    )
+  const [reason] = resolution.reasons
+  if (reason !== undefined) return fail(unusable(reason))
 
   const { definition } = resolution.profile
   // The effort the session chose is for the model it chose; a model a node names takes the tenant's default.
