@@ -16,6 +16,7 @@ import { pinnedFiles, type ToolCallRoot } from '@omne-harness/tool-contract'
 import { directoryInDrb } from '../../../src/entry/tool-requests.ts'
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { admittedDirectory } from '../../../src/rows/tool-runtime/call-standing.ts'
+import { callOfFiles } from '../../support/files-request.ts'
 import { createReleaseEnvironment } from '../../../src/rows/tool-runtime/environment.ts'
 import { callKeyOf, toolRuntimeHolder } from '../../../src/rows/tool-runtime/holder.ts'
 import { fixtureTenant } from '../../entry/support.ts'
@@ -348,7 +349,11 @@ describe('the fence of a call is the directory pinned in its own request', () =>
       schemaProvider: () => null,
       settledIn: instance => settled.push(instance),
     })
-    const bind = (call: string, directory: ToolCallDirectory | undefined, environment = {}) =>
+    const bind = (
+      call: string,
+      directory: ToolCallDirectory | undefined,
+      environment?: object | null,
+    ) =>
       input.plan.binding({
         principal: 'work',
         tenant: TENANT,
@@ -356,7 +361,7 @@ describe('the fence of a call is the directory pinned in its own request', () =>
         preparation: { tenant: TENANT, call, operation: `prepare-${call}` },
         request: {
           requesterScope: scope,
-          availability: { definition: { declarations: { environment } } },
+          ...callOfFiles(environment),
           ...(directory === undefined ? {} : { directory }),
         },
       } as never)

@@ -454,6 +454,7 @@ describe('localOperatorLayer over the bundled distribution', () => {
               'media-storage-local',
               'plugin-server',
               'plugin-access',
+              'execution-sandbox',
             ].includes(id),
         ),
     )

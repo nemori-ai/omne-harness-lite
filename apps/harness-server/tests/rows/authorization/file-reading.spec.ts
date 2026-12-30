@@ -3,10 +3,8 @@ import { inProcessPrincipalAuthority } from '@omne-harness/identity'
 import { expect, it } from 'vitest'
 import { TOOL_RELEASE_TENANT, loadProductionRelease } from '../../../src/entry/tool-release.ts'
 import type { ToolPermissionDecision } from '../../../src/rows/authorization/current-tool-permission.ts'
-import {
-  actionStandingOf,
-  type ActionStandingPorts,
-} from '../../../src/rows/authorization/action-standing.ts'
+import { actionStandingOf } from '../../../src/rows/authorization/action-standing.ts'
+import type { ActionStandingPorts } from '../../../src/rows/authorization/standing-judgement.ts'
 import { fileReadingOf } from '../../../src/rows/authorization/file-reading.ts'
 import { releasedDeclaration } from '../../../src/entry/permission-declarations.ts'
 import { okOf } from '../../entry/support.ts'

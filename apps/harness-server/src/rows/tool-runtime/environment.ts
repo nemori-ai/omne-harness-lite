@@ -46,7 +46,7 @@ import {
 import { readEnvironmentNeed } from '../tool-host/release-author.ts'
 import type { ReleaseToolIdentity } from './access.ts'
 import { admittedDirectory, type StandingSources } from './call-standing.ts'
-import { openedBy, reachingOf, sandboxedFiles, type SandboxedRequest } from './sandboxed-call.ts'
+import { givenInSandbox, reachingOf, type SandboxedRequest } from './sandboxed-call.ts'
 import { callKeyOf, lateStore, type PinnedPlace, type ToolRuntimeHolder } from './holder.ts'
 
 type EnvironmentInput = LocalToolRuntimeInput['environment']
@@ -509,11 +509,6 @@ export function createReleaseEnvironment(
       fences.admit(origin, request, within.ok, pinned)
       const placed = await placedLayers(options.places, request)
       if ('failure' in placed) return placed
-      const isSandboxed = placed.ok?.includes('stateless_sandbox') === true
-      const files =
-        isSandboxed && within.ok !== null
-          ? sandboxedFiles(request.request, within.ok.directory)
-          : undefined
       const view = await ledgers(request)
       const scope = request.request.requesterScope
       return succeed({
@@ -521,8 +516,8 @@ export function createReleaseEnvironment(
         scope,
         retention: { scope, ledger: view.retained, processes: view.retained },
         ...(within.ok === null ? {} : { admitted: within.ok }),
-        ...(files && { files }),
-        ...(isSandboxed && { opened: openedBy(request.request) }),
+        ...(placed.ok?.includes('stateless_sandbox') &&
+          givenInSandbox(request.request, within.ok?.directory)),
       })
     },
     guard,

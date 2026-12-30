@@ -48,7 +48,7 @@ describe('the ceiling of a gate is in the digest of the definition (B)', () => {
     expect(canonicalDigest(bounded.ok)).not.toEqual(shell!.definition)
     const plainly = ['id', 'title', 'default', 'commands']
     expect(shell!.gates.map(gate => Object.keys(gate).toSorted())).toEqual(
-      [plainly, plainly, [...plainly, 'targeted'], plainly].map(keys => keys.toSorted()),
+      [plainly, plainly, [...plainly, 'targeted', 'known'], plainly].map(keys => keys.toSorted()),
     )
   })
 })

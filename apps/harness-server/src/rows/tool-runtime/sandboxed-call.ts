@@ -39,7 +39,7 @@ const startIn = ({ arguments: given }: FixedToolRequest): string | undefined => 
 }
 
 /** What a sandbox of this call may touch: where nothing bounds what the call writes, a command still writes only where it starts. */
-export function sandboxedFiles(
+function sandboxedFiles(
   request: FixedToolRequest,
   directory: FixedToolRequest['directory'],
   home = homedir(),
@@ -56,7 +56,7 @@ const knownTo = (request: FixedToolRequest, key: string): boolean =>
   reachGateOf(request.availability.definition, request.command)?.gate.known?.includes(key) === true
 
 /** The destination this call named and was let through to, open for what it starts from the beginning. */
-export function openedBy(request: FixedToolRequest): readonly OpenedDestination[] {
+function openedBy(request: FixedToolRequest): readonly OpenedDestination[] {
   const { releaseTarget } = request
   const destination = releaseTarget === undefined ? undefined : destinationOf(releaseTarget)
   if (destination === undefined || !reachGateOf(request.availability.definition, request.command))
@@ -64,6 +64,14 @@ export function openedBy(request: FixedToolRequest): readonly OpenedDestination[
   const because = 'the call named it and was let through'
   const isKnown = knownTo(request, destination.key)
   return [{ destination, by: { kind: 'open', because, ...(isKnown && { only: 'public' }) } }]
+}
+
+export function givenInSandbox(
+  request: FixedToolRequest,
+  directory: FixedToolRequest['directory'],
+): Readonly<{ files?: FilesScope; opened: readonly OpenedDestination[] }> {
+  const files = sandboxedFiles(request, directory)
+  return { ...(files && { files }), opened: openedBy(request) }
 }
 
 /** The argument a call names a destination by, if its command has one. */

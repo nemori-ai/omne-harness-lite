@@ -123,7 +123,6 @@ export function commandGatesOf(
   }))
 }
 
-/** What releases a connection of a program this command started, and what a prohibition of either stops. */
 export function reachGateOf(
   definition: ToolImplementationShape,
   command: string | null,

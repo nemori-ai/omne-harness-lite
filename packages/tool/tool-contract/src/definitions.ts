@@ -84,7 +84,6 @@ export type ToolGate = Readonly<{
   default: ToolGateDefault
   ceiling?: ToolGateCeiling
   targeted?: true
-  /** Targets it lets through as long as nobody decided otherwise. */
   known?: readonly string[]
   on?: Readonly<{ layers: readonly string[]; without?: string }>
 }>

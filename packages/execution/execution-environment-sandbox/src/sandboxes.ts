@@ -9,7 +9,6 @@ import type { SandboxBackend } from './backend.ts'
 import { createSlots } from './slots.ts'
 
 export type RecordedFor = Pick<ProviderAcquireInput, 'tenant' | 'acquisition' | 'origin' | 'scope'>
-/** Settled once the line is kept; the connection waits for it. */
 export type KeepRecord = (line: ConnectionRecord, of: RecordedFor) => Promise<void>
 
 /** One place to run in: a temporary directory and a way out, its own until nothing runs in it any more. */

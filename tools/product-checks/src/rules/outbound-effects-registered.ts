@@ -24,6 +24,8 @@ export const OUTBOUND_SITES: Readonly<Record<string, string>> = {
     'gated: the front door hands a request to the worker socket of this assembly, so no state leaves the assembly',
   'harness-server/src/daemon-front.ts':
     'gated: the front door hands a request to the worker socket of this assembly, so no state leaves the assembly',
+  'harness-server/src/rows/execution-sandbox/host-proxy.ts':
+    'no effect: reads which proxy the system is set to go out by',
   'harness-server/src/local/supervise-command.ts':
     'not the server: the supervisor process that starts it',
   'harness-server/src/local/service-command.ts':

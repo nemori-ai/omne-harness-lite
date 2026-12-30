@@ -673,6 +673,24 @@
       "returned": "读答复、失败或抛出之后，都在 finally 里 `apps/harness-server/src/rows/workspace/reading-turns.ts#turns.leave(reader)`：三处一起减一，再让下一个进来；进程退出时随进程清空",
       "whenFull": "排队（`apps/harness-server/src/rows/workspace/reading-turns.ts#call.queue.add(waiter)`）：租户轮着来，一个租户的几次调用也轮着来，到了自己上限的先跳过。一次口调用从开始算满 waitMs，它还在等的都不再等，答不可用并写明请再问一次；这次调用结束时，它排着的当场撤掉（`apps/harness-server/src/rows/workspace/reading-turns.ts#turns.giveUp(reader, waiter)`）",
       "guard": "`apps/harness-server/tests/rows/workspace/reading-turns.spec.ts#are only so many of one tenant and of one call: another tenant gets one at once, however much waits`"
+    },
+    {
+      "file": "apps/harness-server/src/rows/execution-sandbox/config.ts",
+      "field": "sandboxConfig.capacity",
+      "holds": "同时在的沙箱，连同它的临时目录与代理口：一次获取占一个，里面还有终端活着时继续占",
+      "taken": "获取时 `packages/execution/execution-environment-sandbox/src/sandboxes.ts#const slot = slots.take()`",
+      "returned": "获取收场、账本上最后一个进程停下之后 `packages/execution/execution-environment-sandbox/src/sandboxes.ts#if (holds === 0) await end()`；进程退出时随进程清空",
+      "whenFull": "新的获取答容量已满（`packages/execution/execution-environment-sandbox/src/provider.ts#reason: 'globalCapacityExceeded'`），不排队，不落宿主机",
+      "guard": "`packages/execution/execution-environment-sandbox/tests/macos-egress.spec.ts#keeps its place and its temporary directory while its terminal lives, and gives both back`"
+    },
+    {
+      "file": "apps/harness-server/src/rows/execution-sandbox/config.ts",
+      "field": "sandboxConfig.connections",
+      "holds": "一份沙箱同时开着的连接，挂着等答复的算在内",
+      "taken": "来连时 `packages/execution/egress-proxy/src/door.ts#underWay += 1`",
+      "returned": "没通的答完就还，通了的断开时还 `packages/execution/egress-proxy/src/door.ts#way.up.once('close', () => (underWay -= 1))`；沙箱收场或代理倒下时全部断开",
+      "whenFull": "当场拒绝，原因写太多（`packages/execution/egress-proxy/src/door.ts#why: 'too many connections are open at once'`）",
+      "guard": "`packages/execution/egress-proxy/tests/door.spec.ts#one too many at once, and says so`"
     }
   ]
 }

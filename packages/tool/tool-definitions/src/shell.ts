@@ -133,7 +133,6 @@ const destinationAsked: ToolReleaseTargeter<Arguments> = async ({ arguments: arg
       }
 }
 
-/** Where packages come from, and where nobody publishes one. */
 const PACKAGE_REGISTRIES = [
   'registry.npmjs.org',
   'registry.npmmirror.com',
