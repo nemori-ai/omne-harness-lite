@@ -1,5 +1,5 @@
 // Takes pictures of a page as its readers see it: node look.mjs <page.html> <folder> [<browser>]
-// Writes desktop.png (1280 wide), phone.png (390 wide) and names what is wider than the screen.
+// Writes desktop.png (1280 wide), phone.png (390 wide) and names what is wider than the screen, and labels of drawings that are too small or lie on each other.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -38,8 +38,19 @@ const run = args =>
 const PROBE = `const f=document.querySelector('iframe');f.onload=()=>{const d=f.contentDocument,w=f.clientWidth;f.style.height=d.documentElement.scrollHeight+'px';
 const inside=e=>{for(let p=e.parentElement;p;p=p.parentElement){const o=f.contentWindow.getComputedStyle(p).overflowX;if(o==='auto'||o==='scroll'||o==='hidden')return true}return false};
 const wide=[...d.body.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>w+1&&!inside(e)).slice(0,6).map(e=>e.tagName.toLowerCase()+(e.className&&typeof e.className==='string'?'.'+e.className.split(' ')[0]:''));
-const small=[...d.querySelectorAll('svg text')].filter(e=>{const b=e.getBoundingClientRect();return b.height>0&&b.height<11}).length;
-document.title='LOOK '+JSON.stringify({height:d.documentElement.scrollHeight,wide,small})}`
+const drawings=[...d.querySelectorAll('svg')].filter(e=>!e.parentElement.closest('svg')).map(e=>[e,e.getAttribute('aria-label')||'a drawing']);const put=[];
+for(const img of d.querySelectorAll('img')){const m=/^data:image\\/svg\\+xml;base64,(.*)$/.exec(img.currentSrc||img.src);if(!m||img.clientWidth===0)continue;
+const svg=new DOMParser().parseFromString(new TextDecoder().decode(Uint8Array.from(atob(m[1]),c=>c.charCodeAt(0))),'image/svg+xml').documentElement;if(svg.localName!=='svg')continue;
+const box=d.createElement('div');box.style.cssText='position:absolute;left:0;top:0;visibility:hidden;width:'+img.clientWidth+'px';svg.setAttribute('width',img.clientWidth);svg.setAttribute('height',img.clientHeight);box.append(d.importNode(svg,true));d.body.append(box);put.push(box);drawings.push([box.firstChild,img.alt||'a drawing'])}
+let small=0;const over=[];
+for(const [svg,name] of drawings){const labels=[...svg.querySelectorAll('text')].map(e=>[e.textContent.trim().replace(/\\s+/g,' '),e.getBoundingClientRect()]).filter(([t,b])=>t&&b.height>0&&b.width>0);
+small+=labels.filter(([,b])=>b.height<11).length;
+labels.forEach(([t,x],i)=>labels.slice(i+1).forEach(([u,y])=>{const w=Math.min(x.right,y.right)-Math.max(x.left,y.left),h=Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top);
+if(w>2&&h>0.35*Math.min(x.height,y.height))over.push(name.slice(0,24)+': "'+t.slice(0,16)+'" and "'+u.slice(0,16)+'"')}));
+for(const line of svg.querySelectorAll('line')){if(!(parseFloat(f.contentWindow.getComputedStyle(line).strokeWidth)>=2))continue;const l=line.getBoundingClientRect();
+for(const [t,b] of labels){const w=Math.min(l.right,b.right)-Math.max(l.left,b.left),y=(l.top+l.bottom)/2;if(l.height<3&&w>0.3*b.width&&y>b.top+0.25*b.height&&y<b.bottom-0.25*b.height)over.push(name.slice(0,24)+': "'+t.slice(0,16)+'" and a line')}}}
+put.forEach(e=>e.remove());
+document.title='LOOK '+JSON.stringify({height:d.documentElement.scrollHeight,wide,small,over:over.slice(0,8)})}`
 for (const [name, width] of [
   ['desktop', 1280],
   ['phone', 390],
@@ -55,6 +66,7 @@ for (const [name, width] of [
     height = 4000,
     wide = [],
     small = 0,
+    over = [],
   } = said === undefined ? {} : JSON.parse(said.replace(/&quot;/g, '"').replace(/&amp;/g, '&'))
   const tall = Math.min(height, 16_000)
   run([
@@ -75,4 +87,5 @@ for (const [name, width] of [
   )
   if (wide.length > 0) console.log(`- wider than the screen: ${wide.join(', ')}`)
   if (small > 0) console.log(`- ${small} labels in drawings are too small to read`)
+  for (const pair of over) console.log(`- labels lie on each other in ${pair}`)
 }

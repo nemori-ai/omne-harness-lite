@@ -34,7 +34,7 @@ What gives a page away as made without thought: a gradient behind a centered tit
 
 ## 3. Compose
 
-- **The opening** states the finding, not the topic, together with the lead figure. Someone who reads only this screen leaves with the answer. The lead figure is drawn for this place, and no section shows it again.
+- **The opening** states the finding, not the topic, together with the lead figure. Someone who reads only this screen leaves with the answer. The lead figure is drawn for this place, and no section shows it again. A browser breaks a Chinese title in the middle of a phrase: break it yourself where a speaker would pause.
 - **Each section** gets the form that its content asks for: a comparison side by side, a sequence along a line, a mechanism as a drawing with its labels beside it, an argument as text with room around it. Two sections in a row that look the same are a missed chance, or a series that the reader should see as one.
 - **Text and figure explain each other.** A figure stands where the text needs it, at the size it deserves, and the text says what to see in it.
 - Leave out what does not serve the finding. Three figures that count beat eight.
@@ -60,7 +60,7 @@ In the page: `.opening` or your own opening, then `nav` with the contents, then 
 
 ## 5. Look, and look again
 
-`node <directory of this skill>/scripts/look.mjs report.html look` takes pictures at desktop and phone width and names what does not fit. Open them. First the first screen alone: does it say the finding, and would you stay? Then the whole page small: is there a rhythm, or a grey column? Then each figure at full size.
+`node <directory of this skill>/scripts/look.mjs report.html look` takes pictures at desktop and phone width and names what does not fit, and labels that are too small or lie on each other. Repair all that it names. Open them. First the first screen alone: does it say the finding, and would you stay? Then the whole page small: is there a rhythm, or a grey column? Then each figure at full size.
 
 Write down the three weakest places and repair them, the weakest first. Look again. Two rounds are the least; a page that was right the first time was not looked at.
 
