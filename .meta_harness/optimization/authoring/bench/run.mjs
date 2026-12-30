@@ -116,7 +116,12 @@ async function all() {
     L_TREE: TREE,
     L_INSTALL: INSTALL,
     ...(codex === undefined ? {} : { OUTSIDE_CODEX: codex }),
-    ...(process.env.DISPLAY === undefined ? {} : { DISPLAY: process.env.DISPLAY }),
+    // On Linux the server starts commands through the session of the user, and the desktop needs a display.
+    ...Object.fromEntries(
+      ['XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'DISPLAY'].flatMap(name =>
+        process.env[name] === undefined ? [] : [[name, process.env[name]]],
+      ),
+    ),
     // The child reads the tasks itself: it needs the same checkout of the data repository as the parent.
     ...(process.env.OMNE_BENCHMARKS_DIR === undefined
       ? {}

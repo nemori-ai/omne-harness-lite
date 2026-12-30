@@ -22,13 +22,11 @@ type Told = Readonly<{ kind: 'said' | 'refused'; text: string }> | Readonly<{ ki
 
 const UNAVAILABLE = Object.freeze({ kind: 'unavailable' as const })
 
-/** A fault says that nothing could be read, which the entry has its own answer for; every other failure is told in its words. */
-function toldOf(subject: string, answer: Outcome<string, CallFailure>): Told {
-  if ('ok' in answer) return { kind: 'said', text: answer.ok }
-  return answer.failure.kind === 'fault'
-    ? UNAVAILABLE
+/** A failure is told in the words the agents read, a fault too: which thing cannot be read now is what the author goes by. */
+const toldOf = (subject: string, answer: Outcome<string, CallFailure>): Told =>
+  'ok' in answer
+    ? { kind: 'said', text: answer.ok }
     : { kind: 'refused', text: callFailureText(subject, answer.failure) }
-}
 
 /**
  * The questions about extending this system, asked for a tenant with no tool call: each is answered by the function the

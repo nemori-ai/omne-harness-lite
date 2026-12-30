@@ -27,7 +27,7 @@ Make
 Try
   omne call <protocol>/v<major> <operation> [--body <JSON>]
                                             A protocol your plugin serves.
-  omne create-session, then omne send-input An agent inside, to use what you made.
+  omne create-session, then omne send-input An agent inside, to use what you made. It takes the login of the person; with one that a person gave you, ask them to try it.
 
 Some steps are a person's: a secret, a consent, a card. Say which one and where; do not go around it.
 An agent inside omne can do more than you can from here: open the interface and try it itself, call a new tool in the same conversation, and keep improving it while it works.

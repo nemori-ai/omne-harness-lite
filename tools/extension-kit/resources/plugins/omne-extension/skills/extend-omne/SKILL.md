@@ -27,6 +27,7 @@ An omne tells what can be extended in it, at the moment it is asked. This text n
 ## What you cannot do from here
 
 - **See the interface.** Ask the person to open it and to tell you what they see. An agent inside omne can open it, click and look for itself.
+- **Talk to the agent inside omne.** To see it use what you made, ask the person to try it there, and give them the words to say.
 - **Do what is a person's.** A secret, a consent, a card, and most settings. Say which one, and where in omne it is. An answer of `denied` can mean this. Do not go around it.
 
 If the person can choose, say plainly that an agent inside omne can do the same work and also see and try the result itself.
