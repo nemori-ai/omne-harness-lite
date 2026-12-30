@@ -28,6 +28,7 @@ import {
   type Asked,
   sourceHalt,
   verdictOf,
+  type SourceHalt,
 } from './admission-steps.ts'
 import type { ToolCallDescription } from '../construction.ts'
 import { toolRequestMaterial } from '../tool-calls.ts'
@@ -62,8 +63,7 @@ type Chained =
   | Moved
   | Readonly<{ kind: 'verdict'; action: ActionId; verdict: LoopVerdict }>
   | Readonly<{ kind: 'ask'; ask: AdmissionAsk; concurrent: boolean }>
-  | Halt
-type Halt = Readonly<{ kind: 'wait' }> | Readonly<{ kind: 'undecidable'; reason: string }>
+  | SourceHalt
 type Decided = Exclude<AdmissionDecision, { kind: 'unavailable' | 'undecidable' }>
 
 const refusing = (undecidedOnes: Undecided) => (undecidedOnes.size === 0 ? null : undecidedOnes)
@@ -120,7 +120,7 @@ export class BatchJudging<P, B extends ContentBlock> {
     read: LoopRecordRead,
     view: LoopRecordView,
     batch: BatchCall,
-  ): Promise<Sorted | Halt | Moved> {
+  ): Promise<Sorted | SourceHalt | Moved> {
     const sorted = { kind: 'sorted', entries: [], asks: [], waiting: [] } as Omit<Sorted, 'refusal'>
     let chaining = false
     const undecidedOnes: Map<ActionId, { reason: string; category: LoopDenial }> = new Map()
@@ -204,12 +204,17 @@ export class BatchJudging<P, B extends ContentBlock> {
     read: LoopRecordRead,
     view: LoopRecordView,
     batch: BatchCall,
-    halt: Halt | Moved,
+    halt: SourceHalt | Moved,
     decided: readonly LoopRecordEntry[],
   ) {
-    if (halt.kind === 'step') return halt.step
-    const { reason } = halt.kind === 'wait' ? { reason: null } : halt
-    return reason === null ? 'idle' : this.refuse(read, view, batch, reason, decided)
+    switch (halt.kind) {
+      case 'step':
+        return halt.step
+      case 'wait':
+        return this.host.unless(halt.failure)
+      case 'undecidable':
+        return this.refuse(read, view, batch, halt.reason, decided)
+    }
   }
 
   private async chained(read: LoopRecordRead, batch: BatchCall, index: number): Promise<Chained> {
@@ -286,7 +291,7 @@ export class BatchJudging<P, B extends ContentBlock> {
     read: LoopRecordRead,
     batch: BatchCall,
     asks: readonly Asking[],
-  ): Promise<Halt | Moved | Answers> {
+  ): Promise<SourceHalt | Moved | Answers> {
     const mark = { id: this.batchId(batch), pass: randomUUID() }
     const decisions: (Decided | null)[] = []
     const settled: string[] = []
@@ -294,17 +299,14 @@ export class BatchJudging<P, B extends ContentBlock> {
     const undecidedOnes: Map<ActionId, { reason: string; category: LoopDenial }> = new Map()
     for (const { ask, last } of asks) {
       const asked = await askAdmission(this.host, read, last, ask, mark)
-      if ('failure' in asked) {
-        if (asked.failure.kind === 'unavailable') this.host.waits(asked.failure)
+      if ('failure' in asked)
         return (
           sourceHalt(asked.failure) ?? { kind: 'step', step: await this.host.unless(asked.failure) }
         )
-      }
       const { decision } = asked.ok
       if (decision.kind === 'unavailable') {
         this.host.wakesOn(decision.wake)
-        this.host.waits(admissionDown(decision.diagnostic))
-        return { kind: 'wait' }
+        return { kind: 'wait', failure: admissionDown(decision.diagnostic) }
       }
       if (decision.kind === 'undecidable')
         undecidedOnes.set(ask.action, {
@@ -326,7 +328,7 @@ export class BatchJudging<P, B extends ContentBlock> {
     waiting: readonly Waiting[],
     kept: Map<ActionId, AdmissionAsk>,
   ): Promise<
-    | Halt
+    | SourceHalt
     | Moved
     | Readonly<{ kind: 'asked'; entries: LoopRecordEntry[]; refusal: Undecided | null }>
   > {
@@ -415,7 +417,7 @@ export class BatchJudging<P, B extends ContentBlock> {
     read: LoopRecordRead,
     entries: readonly LoopRecordEntry[],
     kept: ReadonlyMap<ActionId, AdmissionAsk>,
-  ): Promise<LoopRecordEntry[] | Halt | Moved> {
+  ): Promise<LoopRecordEntry[] | SourceHalt | Moved> {
     const out: LoopRecordEntry[] = []
     for (const entry of entries) {
       if (entry.kind !== 'judged' || entry.verdict.kind !== 'allowed') {
@@ -435,7 +437,7 @@ export class BatchJudging<P, B extends ContentBlock> {
     read: LoopRecordRead,
     ask: AdmissionAsk,
     releaseTarget?: string,
-  ): Promise<Readonly<{ evidence: DurableEvidence }> | Halt | Moved> {
+  ): Promise<Readonly<{ evidence: DurableEvidence }> | SourceHalt | Moved> {
     const { host } = this
     const requests = host.deps.toolRequests
     if (requests === undefined)
