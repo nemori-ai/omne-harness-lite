@@ -245,6 +245,19 @@ describe('a goal that used up its budget', () => {
     )
   })
 
+  it('is the only pause that evidence settles: one of the person, or of another cause, keeps what comes in', () => {
+    for (const other of [paused(), paused({ by: 'verdict', row: 7, exit: null })])
+      expect(transition(other, arrived({ row: 1 }))).toEqual({
+        kind: 'unchanged',
+        effects: ['record'],
+      })
+    const beyond = transition(paused({ by: 'verdict', row: 7, exit: null }), {
+      kind: 'resume',
+      spent: true,
+    })
+    expect(beyond).toMatchObject({ next: { status: 'active' } })
+  })
+
   it('is achieved when what comes in leaves nothing to do, and is kept stopped by anything short of that', () => {
     expect(transition(held, arrived({ row: 1 }))).toMatchObject({
       next: { status: 'settled', outcome: { kind: 'achieved' } },

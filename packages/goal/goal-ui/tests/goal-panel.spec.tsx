@@ -244,6 +244,19 @@ describe('the goal panel', () => {
     expect(screen.queryByRole('form', { name: '加预算' })).toBeNull()
   })
 
+  it('sends nothing for an amount that is not one, and offers none where nobody attends', async () => {
+    const pause = { by: 'verdict', row: 3, exit: 'X1', spent: 'rounds' } as const
+    const held = goalOf({ status: 'paused', rounds: 20, pause })
+    const { calls } = await shown(reading(held))
+    fireEvent.change(screen.getByLabelText('再给多少轮'), { target: { value: '0' } })
+    fireEvent.submit(screen.getByRole('form', { name: '加预算' }))
+    await settle()
+    expect(calls).toEqual([])
+    cleanup()
+    await shown(reading(goalOf({ status: 'paused', rounds: 20, pause, attendance: 'unattended' })))
+    expect(screen.queryByRole('form', { name: '加预算' })).toBeNull()
+  })
+
   it('once it holds more it is resumed as any other; a refusal that names the budget is said as such', async () => {
     const pause = { by: 'verdict', row: 3, exit: 'X1', says: '预算加过了。' } as const
     const { script } = await shown(reading(goalOf({ status: 'paused', pause })))
@@ -262,6 +275,7 @@ describe('the goal panel', () => {
     fireEvent.click(button('改成这样'))
     await settle()
     expect(namesOf(calls)).toEqual(['write-goal'])
+    expect(JSON.stringify(calls)).not.toContain('goesOn')
     expect(screen.queryByRole('form', { name: '改目标' })).toBeNull()
     expect(driver.getState().goal?.state.revision).toBe(2)
     expect(document.body.textContent).not.toContain('修订')
