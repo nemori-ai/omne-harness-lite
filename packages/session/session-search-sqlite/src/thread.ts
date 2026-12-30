@@ -1,4 +1,4 @@
-import { Worker } from 'node:worker_threads'
+import { Worker, type ResourceLimits } from 'node:worker_threads'
 
 export type ThreadCall = Readonly<{ id: number; method: string; args: readonly unknown[] }>
 export type ThreadReply = Readonly<{ id: number; result?: unknown; error?: string }>
@@ -17,13 +17,15 @@ export type ThreadOptions<S> = Readonly<{
   deadlineOf(method: keyof S): number
   /** How long a thread with no call in flight stays; absent or 0, it stays. */
   idleMs?: number
+  /** How large its heap may grow; absent, as large as that of the process. */
+  heap?: ResourceLimits
 }>
 
 type Waiting = Readonly<{ resolve(value: unknown): void; reject(cause: Error): void }>
 
 // One thread and its calls in flight. A thread that dies, or does not answer in time, fails them;
 // the next call starts another.
-export function createThread<S>({ file, data, deadlineOf, idleMs = 0 }: ThreadOptions<S>) {
+export function createThread<S>({ file, data, deadlineOf, idleMs = 0, heap }: ThreadOptions<S>) {
   let worker: Worker | null = null
   let serial = 0
   let rest: NodeJS.Timeout | undefined
@@ -51,7 +53,7 @@ export function createThread<S>({ file, data, deadlineOf, idleMs = 0 }: ThreadOp
 
   function started(): Worker {
     if (worker !== null) return worker
-    const thread = new Worker(file, { workerData: data })
+    const thread = new Worker(file, { workerData: data, ...(heap && { resourceLimits: heap }) })
     thread.on('message', (reply: ThreadReply) => {
       const call = waiting.get(reply.id)
       waiting.delete(reply.id)

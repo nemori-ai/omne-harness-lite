@@ -12,8 +12,8 @@ export type Sought = Readonly<{
 const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u
 const RUNS =
   /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]+|[^\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]+/gu
-const EDGES =
-  /^[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}"'`,.;:?!、。]+|[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}"'`,.;:?!、。]+$/gu
+// Punctuation of any script. Not what a name, a path or a flag may begin or end with.
+const EDGES = /^[\s`\|~[\p{P}--[#%\&*@\/\\_\-]]]+|[\s`\|~[\p{P}--[#%\&*@\/\\_\-]]]+$/gv
 
 function piecesOf(run: string): readonly string[] {
   if (!UNSPACED.test(run)) return [run.replaceAll(EDGES, '')].filter(piece => piece !== '')

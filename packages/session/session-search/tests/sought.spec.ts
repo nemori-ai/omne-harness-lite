@@ -16,6 +16,17 @@ describe('the words of what is looked for', () => {
     ])
   })
 
+  it('are freed of the punctuation of any script', () => {
+    expect(pieces('صيغة Chicago، ماذا؟ ¿Qué… —dijo— ठीक।')).toEqual([
+      'صيغة',
+      'chicago',
+      'ماذا',
+      'qué',
+      'dijo',
+      'ठीक',
+    ])
+  })
+
   it('keep the marks that are part of a name', () => {
     expect(pieces('--filter @a/b c++ v1.2 /tmp/x.ts')).toEqual([
       '--filter',

@@ -1,6 +1,8 @@
-export type TokenizerFile = Readonly<{
+import { createVocabulary, piecesIn } from './vocabulary.ts'
+
+type TokenizerFile = Readonly<{
   added_tokens: readonly Readonly<{ id: number; content: string; special: boolean }>[]
-  model: Readonly<{ type: string; unk_token: string; vocab: Readonly<Record<string, number>> }>
+  model: Readonly<{ type: string; unk_token: string }>
 }>
 
 const CONTINUED = '##'
@@ -25,27 +27,26 @@ function createWhole(words: ReadonlyMap<string, number>) {
   }
 }
 
-/** The tokens of a text, by number, `most` of them: words by the longest pieces the vocabulary holds, as BERT parts them. */
-export function createTokenizer({ added_tokens: added, model }: TokenizerFile) {
+/** Reads a tokenizer file, given in parts. The tokens of a text, by number, `most` of them: words by the longest pieces the vocabulary holds, as BERT parts them. */
+export function createTokenizer(parts: Iterable<string>) {
+  let around = ''
+  const { longest, find } = createVocabulary(piecesIn(parts, rest => (around = rest)))
+  const { added_tokens: added, model } = JSON.parse(around) as TokenizerFile
   if (model.type !== 'WordPiece') throw new Error(`the tokenizer is a ${model.type}`)
-  const pieces = new Map(Object.entries(model.vocab))
-  const unknown = pieces.get(model.unk_token)!
+  const unknown = find('', model.unk_token, 0, model.unk_token.length)
   const whole = new Map(added.map(({ content, id }) => [content, id]))
   const wholeAt = createWhole(whole)
-  let longest = 0
-  for (const piece of pieces.keys()) longest = Math.max(longest, piece.length)
 
   function wordTokens(word: string): readonly number[] {
     const tokens: number[] = []
     for (let start = 0; start < word.length;) {
       let end = Math.min(word.length, start + longest)
-      let token: number | undefined
+      let token = -1
       for (; end > start; end -= 1) {
-        const piece = word.slice(start, end)
-        token = pieces.get(start === 0 ? piece : CONTINUED + piece)
-        if (token !== undefined) break
+        token = find(start === 0 ? '' : CONTINUED, word, start, end)
+        if (token >= 0) break
       }
-      if (token === undefined) return [unknown]
+      if (token < 0) return [unknown]
       tokens.push(token)
       start = end
     }

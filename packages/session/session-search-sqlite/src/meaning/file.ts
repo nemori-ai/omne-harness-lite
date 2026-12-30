@@ -6,6 +6,8 @@ import { fileOf } from '../files.ts'
 /** What the vectors were made with; made with something else, they are made anew. */
 export type MadeWith = Readonly<{ model: string; layout: number }>
 
+/** While a tenant goes from one process to another, both may have the file open for a moment. */
+const HANDED_OVER_MS = 2000
 const NAME = /^n(\d+)\.db/u
 const nameOf = (generation: number): string => `n${String(generation)}.db`
 
@@ -14,7 +16,7 @@ export function openVectors(directory: string, generation: number, made: MadeWit
   const file = join(directory, nameOf(generation))
   const stamp = JSON.stringify(made)
   const opened = () => {
-    const db = new DatabaseSync(file)
+    const db = new DatabaseSync(file, { timeout: HANDED_OVER_MS })
     db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
     db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT')
     // An empty `pieces`: the message was looked at and says nothing by itself.

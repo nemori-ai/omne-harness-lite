@@ -32,6 +32,8 @@ export function removeHistoryMeaning(root: string, tenant: TenantId): void {
 }
 
 const STRETCH_DEADLINE_MS = 60_000
+// Reading the vocabulary fills most of it for a moment; what is long is read a piece at a time after.
+const HEAP = { maxOldGenerationSizeMb: 160, maxYoungGenerationSizeMb: 8 }
 
 const nowMs = (): number =>
   /* wall-clock: operation-timing -- How long a stretch of work ran; compared with itself only. */ performance.now()
@@ -46,6 +48,7 @@ export function createSqliteHistoryMeaning(
     data: { root, model, pieces } satisfies MeaningOptions,
     deadlineOf: () => STRETCH_DEADLINE_MS,
     idleMs,
+    heap: HEAP,
   })
   const following = new Map<string, { again: boolean; done: Promise<void> }>()
   const resting = new Set<() => void>()

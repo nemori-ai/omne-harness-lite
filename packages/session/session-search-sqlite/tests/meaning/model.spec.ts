@@ -6,6 +6,7 @@ import { nearnessTo, packed, packedBytes } from '../../src/meaning/packing.ts'
 import { piecesOf } from '../../src/meaning/pieces.ts'
 import { openTableModel } from '../../src/meaning/table-model.ts'
 import { createTokenizer } from '../../src/meaning/tokenizer.ts'
+import { createVocabulary, piecesIn } from '../../src/meaning/vocabulary.ts'
 import { DIMENSIONS, temporary, tokenOf, tokenizerFile, writeModel } from './fixture.ts'
 
 const roots: string[] = []
@@ -18,8 +19,51 @@ const modelIn = (seed?: number) => {
   return writeModel(root, seed)
 }
 
+describe('the vocabulary', () => {
+  const PIECES: readonly (readonly [string, number])[] = [
+    ['a "quoted" \\ one', 7],
+    ['}', 0],
+    ['##ker', 12],
+    ['ker', 3],
+    ['核', 41],
+  ]
+  const file = JSON.stringify({
+    added_tokens: [1],
+    model: { type: 'WordPiece', vocab: Object.fromEntries(PIECES), unk_token: '}' },
+  })
+
+  it('is read the same wherever its file is cut, and what stands around it is left whole', () => {
+    for (let size = 1; size <= file.length; size += 1) {
+      const parts = Array.from({ length: Math.ceil(file.length / size) }, (_, at) =>
+        file.slice(at * size, (at + 1) * size),
+      )
+      let around = ''
+      expect([...piecesIn(parts, rest => (around = rest))]).toEqual(PIECES)
+      expect(JSON.parse(around)).toEqual({
+        added_tokens: [1],
+        model: { type: 'WordPiece', vocab: {}, unk_token: '}' },
+      })
+    }
+  })
+
+  it('finds what a map of the same pieces holds, and nothing else', () => {
+    const rng = random(5)
+    const words = Array.from({ length: 3000 }, () =>
+      randomText(rng, 1 + Math.floor(rng.next() * 6)),
+    )
+    const held = new Map(words.slice(0, 1500).map((word, at) => [word, at * 3]))
+    const { find, longest } = createVocabulary(held)
+    expect(longest).toBe(Math.max(...[...held.keys()].map(word => word.length)))
+    for (const word of words)
+      for (const cut of new Set([0, Math.min(1, word.length), word.length]))
+        expect(find(word.slice(0, cut), `x${word}y`, 1 + cut, 1 + word.length)).toBe(
+          held.get(word) ?? -1,
+        )
+  })
+})
+
 describe('the tokens of a text', () => {
-  const tokensOf = createTokenizer(tokenizerFile)
+  const tokensOf = createTokenizer([JSON.stringify(tokenizerFile)])
   it.each([
     ['words, in lower case, freed of marks', 'The Kernel!', ['the', 'kernel', '!']],
     ['the longest pieces of a word', 'cores kers', ['core', '##s', 'ker', '##s']],
@@ -37,7 +81,9 @@ describe('the tokens of a text', () => {
     expect(tokensOf('the core is old', 2)).toEqual([tokenOf('the'), tokenOf('core')])
     expect(tokensOf(`${'s'.repeat(100)}core`, 9)).toEqual([tokenOf('[UNK]'), tokenOf('core')])
     expect(() =>
-      createTokenizer({ ...tokenizerFile, model: { ...tokenizerFile.model, type: 'BPE' } }),
+      createTokenizer([
+        JSON.stringify({ ...tokenizerFile, model: { ...tokenizerFile.model, type: 'BPE' } }),
+      ]),
     ).toThrow('BPE')
   })
 })

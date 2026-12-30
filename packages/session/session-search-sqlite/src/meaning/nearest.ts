@@ -71,10 +71,9 @@ function nearestIds(
 ) {
   const allowed = allowedIn(held, request)
   const near = texts.map(nearnessTo)
-  const packs = held.vectors.packs()
   const bytes = packedBytes(model.dimensions)
   const found: { id: number; score: number }[] = []
-  held.vectors.each((id, first, count) => {
+  held.vectors.each((id, packs, first, count) => {
     if (allowed !== null && !allowed.has(id)) return
     let score = -Infinity
     for (let piece = 0; piece < count; piece += 1)
