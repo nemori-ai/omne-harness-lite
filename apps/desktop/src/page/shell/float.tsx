@@ -154,7 +154,6 @@ function useFixedControls(
       changed.disconnect()
       resized?.disconnect()
     }
-    // A control that keeps to the bottom edge moves with the height of the window and tells no size of its own.
   }, [frame, left, width, windowHeight])
   return controls
 }
