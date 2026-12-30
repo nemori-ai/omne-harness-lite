@@ -1,4 +1,4 @@
-import type { OfficialDeclares } from '@omne-harness/plugin-official/cordis'
+import type { OfficialDeclares, OfficialModelConsumer } from '@omne-harness/plugin-official/cordis'
 
 /** The system component goals act as. */
 export const GOAL_COMPONENT = 'goal'
@@ -24,7 +24,7 @@ export const goalDeclares = {
     {
       owner: '@omne-harness/goal-decisions',
       evidence: 'goal-decisions-consumer-evidence',
-      verify: async given =>
+      verify: async (given: Parameters<OfficialModelConsumer['verify']>[0]) =>
         (await import('@omne-harness/goal-decisions')).verifyDecisionHandoff(given),
       ofSession: true,
     },
