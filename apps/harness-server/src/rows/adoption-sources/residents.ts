@@ -152,7 +152,6 @@ function recordedTools(kept: KeptResidents): readonly RecordedTool[] {
   })
 }
 
-/** Whether the session can start without a tool that cannot be used now; one that is left out is reported. */
 type LeftOut = (capability: string, why: string) => boolean
 
 type Sorted = Readonly<{ definitions: Map<string, AdoptionDefinition>; claimed: string[] }>
