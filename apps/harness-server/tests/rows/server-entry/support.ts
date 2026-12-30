@@ -88,7 +88,9 @@ export function startTree(options: TreeOptions): LiveTree {
     entryObjects,
     stopAfterStartup: false,
     stop: controller.signal,
-    readinessTimeoutMs: options.readinessTimeoutMs ?? 5000,
+    ...(options.readinessTimeoutMs === undefined
+      ? {}
+      : { readinessTimeoutMs: options.readinessTimeoutMs }),
     shutdownDeadlineMs: options.shutdownDeadlineMs ?? 4000,
   })
   return {
