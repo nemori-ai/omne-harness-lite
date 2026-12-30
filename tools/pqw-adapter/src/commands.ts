@@ -225,15 +225,10 @@ async function runMutation(deps: Deps, range: MutationRange): Promise<number> {
     planned.map(entry => entry.member),
   )
   if (guarding.length > 0 && !(await build(deps, buildArgs(guarding)))) return 1
+  const run = { guards, members: deps.repo.members(), cpus: deps.cpus }
   const results = [...refused]
   for (const [at, { member }] of planned.entries())
-    results.push(
-      await recheckGuarded(own[at]!, member, context, {
-        guards,
-        members: deps.repo.members(),
-        cpus: deps.cpus,
-      }),
-    )
+    results.push(await recheckGuarded(own[at]!, member, context, run))
   for (const line of mutationLines(results)) deps.print(line)
   return mutationExitCode(results)
 }

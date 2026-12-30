@@ -492,6 +492,32 @@ function whyMember(member: PlannedMember): string {
   return parts.join('；')
 }
 
+/** What no step tests: members with only documents or models changed, and the models someone has to run. */
+function untestedLines(plan: CheckPlan, configPath: string): string[] {
+  const lines: string[] = []
+  const documents = plan.documentsOnly ?? []
+  if (documents.length > 0) {
+    lines.push(
+      `只改了文档或形式模型、不选的成员（这两样没有用例读，不算成员改动，也不带下游；依据：${configPath} 的 affected.memberDocuments 与 memberModels）：`,
+    )
+    for (const member of documents)
+      lines.push(`  ${member.path}：只改了 ${sample(member.files, 2)}`)
+  }
+  const models = plan.formalModels ?? []
+  if (models.length > 0) {
+    lines.push('改了形式模型的成员：检查不跑模型，要另跑；没有形式工具时写「未执行」：')
+    for (const { path, files, hasCommand } of models)
+      lines.push(
+        `  ${path}：${
+          hasCommand
+            ? `pnpm --dir ${path} run ${MODEL_COMMAND}`
+            : `没有 ${MODEL_COMMAND}，照它 verification/ 下的说明跑`
+        }（改了 ${sample(files, 2)}）`,
+      )
+  }
+  return lines
+}
+
 export function describeCheckPlan(
   plan: CheckPlan,
   rules: AffectedRules,
@@ -561,25 +587,6 @@ export function describeCheckPlan(
     lines.push('被选中的成员：')
     for (const member of plan.members) lines.push(`  ${member.path}：${whyMember(member)}`)
   }
-  const documents = plan.documentsOnly ?? []
-  if (documents.length > 0) {
-    lines.push(
-      `只改了文档或形式模型、不选的成员（这两样没有用例读，不算成员改动，也不带下游；依据：${configPath} 的 affected.memberDocuments 与 memberModels）：`,
-    )
-    for (const member of documents)
-      lines.push(`  ${member.path}：只改了 ${sample(member.files, 2)}`)
-  }
-  const models = plan.formalModels ?? []
-  if (models.length > 0) {
-    lines.push('改了形式模型的成员：检查不跑模型，要另跑；没有形式工具时写「未执行」：')
-    for (const { path, files, hasCommand } of models)
-      lines.push(
-        `  ${path}：${
-          hasCommand
-            ? `pnpm --dir ${path} run ${MODEL_COMMAND}`
-            : `没有 ${MODEL_COMMAND}，照它 verification/ 下的说明跑`
-        }（改了 ${sample(files, 2)}）`,
-      )
-  }
+  lines.push(...untestedLines(plan, configPath))
   return lines
 }

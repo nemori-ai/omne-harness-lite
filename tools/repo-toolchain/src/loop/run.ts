@@ -100,6 +100,11 @@ function splitSensors(sensors: Sensors): { files: Artifact[]; inline: object } {
   }
 }
 
+const exitCodeOf = (isBroken: boolean, failed: readonly string[]): RunResult['code'] => {
+  if (isBroken) return 1
+  return failed.length > 0 ? 2 : 0
+}
+
 const withArchitecture = (own: Explain, { assemblyDelta, conformance }: Sensors): Explain => ({
   ...own,
   assemblyDelta,
@@ -710,7 +715,7 @@ export async function runLoopStatus(
 
   const failed = [...unwritten, ...writeArtifacts(outDir, [{ name: 'status.md', lines }])]
   return {
-    code: hardLinesBroken(hardLines) ? 1 : failed.length > 0 ? 2 : 0,
+    code: exitCodeOf(hardLinesBroken(hardLines), failed),
     lines: [...lines, ...failed.slice(unwritten.length)],
   }
 }

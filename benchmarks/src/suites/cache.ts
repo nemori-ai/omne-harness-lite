@@ -2107,6 +2107,14 @@ export function labsOf(scenarios: readonly Scenario[]): readonly LabOf[] {
   return [...labs.values()]
 }
 
+/** Whatever stopped a walk is told with what the server had said by then. */
+const toldBy =
+  (lab: Lab) =>
+  (failure: unknown): never => {
+    if (failure instanceof NotDone) throw failure
+    throw new NotDone(failure instanceof Error ? failure.message : String(failure), lab)
+  }
+
 /** Enough for what failed and for what the server said by then. */
 const WHY_KEPT = 10_000
 
@@ -2167,10 +2175,7 @@ async function runCache(place: Parameters<Suite['measure']>[1], tier: Tier): Pro
           files: WORKSPACE_FILES,
           accountsMs: ACCOUNTS_MS,
           settleMs: SETTLE_MS,
-        }).catch((failure: unknown) => {
-          if (failure instanceof NotDone) throw failure
-          throw new NotDone(failure instanceof Error ? failure.message : String(failure), lab)
-        })
+        }).catch(toldBy(lab))
         const settled =
           tier.keepsGoing === true ? await walked.catch(unwalked(scenario)) : await walked
         const { run, history } = settled

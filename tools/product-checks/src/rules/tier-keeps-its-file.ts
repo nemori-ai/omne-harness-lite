@@ -5,6 +5,7 @@ import { syntaxOf } from '@omne-harness/repo-toolchain/core/syntax'
 
 const SPEC_FILE = /\.(?:spec|test)\.[cm]?[jt]sx?$/u
 const SLOW_FILE = /(?:\/\/|\*)\s*@module-tag\s+slow\b/u
+const SKIPPED = new Set(['skip', 'todo'])
 const CONDITIONS = new Set(['skipIf', 'runIf'])
 const INTERMEDIATE = new Set(['each', 'for', 'extend', 'scoped', 'override', ...CONDITIONS])
 
@@ -52,9 +53,13 @@ function optionsOf(call: ts.CallExpression): { slow: boolean; skipped: boolean }
     tags === undefined ? [] : ts.isArrayLiteralExpression(tags) ? tags.elements : [tags]
   return {
     slow: literals.some(tag => ts.isStringLiteralLike(tag) && tag.text === 'slow'),
-    skipped: ['skip', 'todo'].some(key => written.get(key)?.kind === ts.SyntaxKind.TrueKeyword),
+    skipped: [...SKIPPED].some(key => written.get(key)?.kind === ts.SyntaxKind.TrueKeyword),
   }
 }
+
+const isPartOfChain = (callee: ts.Expression) =>
+  ts.isPropertyAccessExpression(callee) &&
+  (INTERMEDIATE.has(callee.name.text) || ts.isCallExpression(callee.expression))
 
 // Unlike vitest, which takes any call named `test…` for a test and keeps the file by that luck.
 /** The call that names a test or a suite, read as `astParseFile` of vitest reads it. */
@@ -62,12 +67,7 @@ function readCall(call: ts.CallExpression, around: Test): (Test & { suite: boole
   const callee = call.expression
   const chain = chainOf(callee)
   if (chain === undefined || !(isSuite(chain.name) || isTest(chain.name, call))) return undefined
-  if (call.arguments.length === 0) return undefined
-  if (
-    ts.isPropertyAccessExpression(callee) &&
-    (INTERMEDIATE.has(callee.name.text) || ts.isCallExpression(callee.expression))
-  )
-    return undefined
+  if (call.arguments.length === 0 || isPartOfChain(callee)) return undefined
   const options = optionsOf(call)
   const conditional = chain.members.some(member => CONDITIONS.has(member))
   return {
@@ -77,7 +77,7 @@ function readCall(call: ts.CallExpression, around: Test): (Test & { suite: boole
       around.skipped ||
       options.skipped ||
       conditional ||
-      chain.members.some(member => member === 'skip' || member === 'todo'),
+      chain.members.some(member => SKIPPED.has(member)),
     condition: around.condition ?? (conditional ? call : undefined),
   }
 }
