@@ -4,12 +4,12 @@ import { expect, it } from 'vitest'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { onReleaseTree, toolResults } from '../../support/release-tree.ts'
 import {
+  BATON,
   count,
   options,
   PADDING,
   reply,
   settled,
-  toldBy,
 } from '../session-provider/changeover-support.ts'
 import { answerCard, endedRuns, pendingCard, sendInput } from './release-flow-support.ts'
 
@@ -30,9 +30,7 @@ function agentScript(): GatewayScript {
         intent: 'test call',
         params: { script: 'echo it-ran' },
       })
-    const lineage = toldBy(asked, 'session.lineage') as { this_session?: number } | undefined
-    const isFilling = asked.transcript.lastIndexOf(FILL) > asked.transcript.lastIndexOf(RUN)
-    if (!isFilling || (lineage?.this_session ?? 1) > 1) return reply(asked, 'Done.')
+    if (asked.mentions(BATON) || !asked.mentions(FILL)) return reply(asked, 'Done.')
     return reply(asked, `STEP ${id}: ${PADDING}`, {
       id,
       tool: 'Ask',
@@ -73,11 +71,12 @@ it(
         )
         await endedRuns(tree, session, 1)
         await sendInput(tree, session, FILL)
-        const filled = await settled(tree, session, 2)
-        expect(count(filled, 'session.handed-off')).toBeGreaterThan(0)
+        // The Run that hands off ends, and the session after it goes on by a Run of its own.
+        const filled = await settled(tree, session, 3)
+        expect(count(filled, 'session.handed-off')).toBe(1)
 
         await sendInput(tree, session, `${RUN} again`)
-        const third = toolResults(await settled(tree, session, 3)).join('\n')
+        const third = toolResults(await settled(tree, session, 4)).join('\n')
         expect(third).toContain(REFUSED)
         expect(third).not.toContain('it-ran')
         expect(await tree.cards({ sessionRef: session, states: ['pending'] })).toEqual([])
