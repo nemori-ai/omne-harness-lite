@@ -206,18 +206,22 @@ function reasoned(answer: Awaited<ReturnType<GatewayScript>>, model: string, id:
 }
 
 describe('an agent node that spawns, on the release tree', () => {
-  it(
-    'gives the first request of the child the call its fork took over as the one it continues',
+  // A reply that carries no reasoning state names no call: the call is then the one whose request ends right before it.
+  it.each([
+    ['names its call by the reasoning state it carries', true],
+    ['names no call', false],
+  ])(
+    'gives the first request of the child the call its fork took over as the one it continues, where the reply there %s',
     { tags: ['slow'], timeout: 420_000 },
-    async () => {
+    async (_reply, named) => {
       const reporting = toolCallsByRequest(asked =>
         childAnswered(asked) ? [] : [call('c_report', 'report', { text: 'spawned' })],
       )
       let replies = 0
       const script: GatewayScript = async request => {
         if (request.asked.mentions(DISPATCHED)) return reporting(request)
-        const { model } = request.asked
-        return reasoned(await plannedFollowing(request), model, (replies += 1))
+        const answer = await plannedFollowing(request)
+        return named ? reasoned(answer, request.asked.model, (replies += 1)) : answer
       }
       const options = { script, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {

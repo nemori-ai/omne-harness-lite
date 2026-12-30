@@ -13,7 +13,7 @@ export function contextEpochOf(text: string): EpochId | undefined {
   return 'ok' in decoded ? decoded.ok : undefined
 }
 
-/** The entry an epoch begins with; 0 for the one a log begins with. */
+/** The entry an epoch begins with, as its session stores it or as others are told it; 0 for the one a log begins with. */
 export function epochBegins(epoch: string): bigint {
   const [, entry = '0'] = /(?:^|\/)epoch:(\d+)$/u.exec(epoch) ?? []
   return BigInt(entry)
