@@ -1260,6 +1260,17 @@ export declare const searchHistory: {
             readonly optional: true;
             readonly since: 35;
         };
+        readonly elsewhere: {
+            readonly rule: {
+                readonly kind: "array";
+                readonly item: {
+                    readonly kind: 'string';
+                };
+                readonly max: 64;
+            };
+            readonly optional: true;
+            readonly since: 36;
+        };
         readonly cursor: {
             rule: {
                 readonly kind: 'one-of';
@@ -1503,6 +1514,34 @@ export declare const searchPage: {
                         readonly kind: 'null';
                     }
                 ];
+            };
+        };
+    };
+};
+export declare const rewordSearch: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly tenant: {
+            rule: {
+                readonly kind: 'tenant';
+            };
+        };
+        readonly text: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+    };
+};
+export declare const searchWords: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly words: {
+            readonly rule: {
+                readonly kind: "array";
+                readonly item: {
+                    readonly kind: 'string';
+                };
             };
         };
     };
@@ -2597,6 +2636,7 @@ export declare const sessionProtocol: {
                     readonly pattern: string;
                 };
                 readonly cursor: string | null;
+                readonly elsewhere?: readonly string[];
                 readonly from?: import("@omne-harness/utc-instant").Instant | null;
                 readonly kinds?: readonly ("message.assistant" | "message.compaction" | "message.system_reminder" | "message.tool" | "message.tool_internal" | "message.user")[];
                 readonly limit?: number;
@@ -2609,6 +2649,25 @@ export declare const sessionProtocol: {
                 readonly workspace?: string | null;
             }>;
             readonly countsAsAccess: true;
+        };
+        readonly 'reword-search': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly words: readonly string[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: "login";
+            readonly effect: "read";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly text: string;
+            }>;
+            readonly countsAsAccess: true;
+            readonly since: 36;
         };
         readonly 'list-sessions': {
             readonly outcomes: {

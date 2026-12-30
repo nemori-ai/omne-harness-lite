@@ -39,19 +39,26 @@ const listOf = (given: string | undefined): readonly string[] | undefined =>
   given === undefined ? undefined : given.split(',').map(item => item.trim())
 
 // Exactly one of the four says what to look for: what comes closest to a text of one's own words,
-// one literal as given, several words that must all be there, or one pattern.
-function contentOf(values: Option): Pick<Body, 'content' | 'closest'> | undefined {
+// (with the words for it in other languages), one literal as given, several words that must all be there, or one pattern.
+function contentOf(values: Option): Pick<Body, 'content' | 'closest' | 'elsewhere'> | undefined {
   const caseSensitive = values.has('--case-sensitive')
   const [text, exact, words, pattern] = ['--text', '--exact', '--words', '--regex'].map(option =>
     values.get(option),
   )
   if ([text, exact, words, pattern].filter(given => given !== undefined).length !== 1)
     return undefined
+  const elsewhere = values.get('--elsewhere')
+  if (elsewhere !== undefined && (text === undefined || elsewhere.trim() === '')) return undefined
   if (pattern !== undefined) return { content: { kind: 'regex', pattern, caseSensitive } }
   if (text !== undefined) {
     // The closest are one page, in whatever case.
     if (caseSensitive || values.has('--cursor') || text.trim() === '') return undefined
-    return { content: { kind: 'literals', all: [text], caseSensitive }, closest: true }
+    const content = { kind: 'literals', all: [text], caseSensitive } as const
+    return {
+      content,
+      closest: true,
+      ...(elsewhere === undefined ? {} : { elsewhere: [elsewhere] }),
+    }
   }
   const all =
     exact !== undefined ? [exact] : (words ?? '').split(/\s+/u).filter(word => word !== '')
@@ -229,6 +236,7 @@ function statusOf(reading: Reading, output: CliOutput): ExitCode {
 const OPTIONS = {
   accepted: [
     '--text',
+    '--elsewhere',
     '--exact',
     '--words',
     '--regex',

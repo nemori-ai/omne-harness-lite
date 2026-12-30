@@ -2,10 +2,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { readTenantText } from '@omne-harness/public-contract'
 import { parseInstant } from '@omne-harness/utc-instant'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EntryFocus, rowFor } from '../src/model/entry-focus.ts'
 import {
   HistorySearchStore,
+  REWORD_REST_MS,
   contentOf,
   groupsOf,
   incompleteText,
@@ -95,8 +96,144 @@ function storeWith(answers: readonly unknown[]) {
     if (answer === 'throw') throw new Error('not sent')
     return answer
   })
-  return { store: new HistorySearchStore({ 'search-history': search } as never), search }
+  const reword = async () => ({ outcome: 'succeeded' as const, body: { words: [] } })
+  const client = { 'search-history': search, 'reword-search': reword }
+  return { store: new HistorySearchStore(client as never), search }
 }
+
+const CLOSEST_ASK: SearchAsk = { ...WORDS, text: '要留邮箱吗', mode: 'closest' }
+const ENGLISH = hit('3', { snippet: { before: 'the ', match: 'opt-in', after: ' form' } })
+
+/** A store whose other words are told by hand. */
+function rewording(answers: readonly unknown[]) {
+  const search = vi.fn(
+    async (_body: Record<string, unknown>) => answers[search.mock.calls.length - 1],
+  )
+  const told: PromiseWithResolvers<unknown>[] = []
+  const reword = vi.fn((_body: Record<string, unknown>) => {
+    const one = Promise.withResolvers<unknown>()
+    told.push(one)
+    return one.promise
+  })
+  const client = { 'search-history': search, 'reword-search': reword }
+  return { store: new HistorySearchStore(client as never), search, reword, told }
+}
+const words = (...given: string[]) => ({ outcome: 'succeeded' as const, body: { words: given } })
+const rest = () => vi.advanceTimersByTimeAsync(REWORD_REST_MS)
+
+describe('looking once more with other words', () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  it('shows what the own words found first, then the same with the words a model gave, and says which', async () => {
+    const { store, search, reword, told } = rewording([
+      found([hit('9')]),
+      found([ENGLISH, hit('9')]),
+    ])
+    const searched = store.search(TENANT, CLOSEST_ASK)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(store.read(TENANT)).toMatchObject({
+      kind: 'listed',
+      hits: [hit('9')],
+      reworded: 'asked',
+    })
+    expect(reword).not.toHaveBeenCalled()
+    await rest()
+    expect(reword).toHaveBeenCalledExactlyOnceWith({
+      tenant: readTenantText(TENANT),
+      text: '要留邮箱吗',
+    })
+    told[0]!.resolve(words('opt-in', 'email'))
+    await searched
+    expect(search.mock.calls[0]![0]).not.toHaveProperty('elsewhere')
+    expect(search.mock.calls[1]![0]).toMatchObject({
+      closest: true,
+      elsewhere: ['opt-in', 'email'],
+    })
+    expect(store.read(TENANT)).toMatchObject({
+      hits: [ENGLISH, hit('9')],
+      reworded: ['opt-in', 'email'],
+    })
+  })
+
+  it('asks no model while the typing goes on, nor twice for the same words', async () => {
+    const all = found([hit('9')])
+    const { store, search, reword, told } = rewording([all, all, all, all])
+    void store.search(TENANT, { ...CLOSEST_ASK, text: '要留' })
+    await vi.advanceTimersByTimeAsync(REWORD_REST_MS - 1)
+    const searched = store.search(TENANT, CLOSEST_ASK)
+    await rest()
+    expect(reword).toHaveBeenCalledOnce()
+    told[0]!.resolve(words('email'))
+    await searched
+    await store.search(TENANT, { ...CLOSEST_ASK, onlyMine: true })
+    expect(reword).toHaveBeenCalledOnce()
+    expect(search).toHaveBeenCalledTimes(4)
+    expect(search.mock.calls[3]![0]).toMatchObject({
+      elsewhere: ['email'],
+      kinds: ['message.user'],
+    })
+  })
+
+  it('does not put words that come late to a newer ask', async () => {
+    const { store, search, told } = rewording([found([hit('9')]), found([hit('8')])])
+    const first = store.search(TENANT, CLOSEST_ASK)
+    await rest()
+    await store.search(TENANT, { ...WORDS, text: '受理' })
+    told[0]!.resolve(words('email'))
+    await first
+    expect(search).toHaveBeenCalledTimes(2)
+    expect(store.read(TENANT)).toMatchObject({ hits: [hit('8')], reworded: null })
+  })
+
+  it.each([
+    ['no words', words(), null],
+    ['no answer', { outcome: 'basis-unavailable' }, 'failed'],
+  ])('keeps what the own words found when there are %s', async (_label, answer, reworded) => {
+    const { store, search, told } = rewording([found([hit('9')])])
+    const searched = store.search(TENANT, CLOSEST_ASK)
+    await rest()
+    told[0]!.resolve(answer)
+    await searched
+    expect(search).toHaveBeenCalledOnce()
+    expect(store.read(TENANT)).toMatchObject({ kind: 'listed', hits: [hit('9')], reworded })
+  })
+
+  it('asks for none beside a list of every match, or a search that was refused', async () => {
+    const { store, reword } = rewording([found([]), { outcome: 'denied' }])
+    await store.search(TENANT, WORDS)
+    const refused = store.search(TENANT, CLOSEST_ASK)
+    await rest()
+    await refused
+    expect(reword).not.toHaveBeenCalled()
+  })
+
+  it('says on the page that it looks once more, then with which words, or that it could not', async () => {
+    const { store, told } = rewording([found([]), found([ENGLISH]), found([])])
+    render(<HistorySearchPage store={store} tenant={TENANT} onOpen={() => {}} {...quiet()} />)
+    await act(async () => {
+      void store.search(TENANT, CLOSEST_ASK)
+      await rest()
+    })
+    expect(screen.getByText('正在换几种说法再找……')).toBeTruthy()
+    expect(screen.queryByText(/没有匹配/u)).toBeNull()
+    await act(async () => {
+      told[0]!.resolve(words('opt-in', 'email'))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(screen.queryByText('正在换几种说法再找……')).toBeNull()
+    fireEvent.click(screen.getByText('也用别的说法找了（2 个）'))
+    expect(screen.getByText('opt-in、email')).toBeTruthy()
+    await act(async () => {
+      void store.search(TENANT, { ...CLOSEST_ASK, text: '另一句' })
+      await rest()
+      told[1]!.resolve({ outcome: 'basis-unavailable' })
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    expect(screen.getByText('这次没能换别的说法找，只按原话找了。')).toBeTruthy()
+    expect(screen.getByText('没有匹配「另一句」的记录。')).toBeTruthy()
+  })
+})
 
 describe('what a search asks for', () => {
   it('takes words apart at spaces and a pattern as it is; nothing to ask is nothing', () => {
@@ -441,7 +578,7 @@ describe('the search page', () => {
     await ask('受理')
     expect(screen.getByText('只列最相关的 50 条。要逐条看全，换成「最新」。')).toBeTruthy()
     await ask('没影的事')
-    expect(screen.getByText('没有匹配「没影的事」的记录。')).toBeTruthy()
+    expect(await screen.findByText('没有匹配「没影的事」的记录。')).toBeTruthy()
     expect(screen.queryByText(/没有一条提到/u)).toBeNull()
     expect(screen.queryByText(/换成「最相关」/u)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '最新' }))
@@ -582,7 +719,7 @@ describe('the search page', () => {
     await settle()
     expect(search).toHaveBeenCalledTimes(4)
     expect(screen.queryByRole('listitem')).toBeNull()
-    expect(screen.getByText('没有匹配「向.葵」的记录。')).toBeTruthy()
+    expect(await screen.findByText('没有匹配「向.葵」的记录。')).toBeTruthy()
   })
 
   it('gives the field the focus each time the page comes up, with the words it holds selected', async () => {
@@ -620,6 +757,8 @@ describe('the search page', () => {
     await settle()
     expect(screen.getByRole('status').textContent).toBe('正在搜……')
     asked.answer(found([]))
+    const reworded = await fake.next('reword-search')
+    reworded.answer({ outcome: 'succeeded', body: { words: [] } } as never)
     await settle()
     expect(screen.queryByText('正在搜……')).toBeNull()
     const empty = document.querySelector('.omne-search-column .empty-state') as HTMLElement

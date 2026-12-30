@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { soughtIn } from '../src/sought.ts'
+import { random, randomText } from '../src/testing.ts'
+import { soughtIn, soughtWith } from '../src/sought.ts'
 
 const pieces = (text: string) => soughtIn(text).flatMap(word => word.pieces)
 
@@ -50,5 +51,33 @@ describe('the words of what is looked for', () => {
     expect(
       pieces(Array.from({ length: 90 }, (_, at) => `word${String(at)}`).join(' ')),
     ).toHaveLength(48)
+  })
+})
+
+describe('words that stand for them in other languages', () => {
+  it('are looked for as well, marked as not said by the asker, each once', () => {
+    expect(soughtWith('邮箱 kernel', 'email Kernel')).toEqual([
+      { word: '邮箱', pieces: ['邮箱'] },
+      { word: 'kernel', pieces: ['kernel'] },
+      { word: 'email', pieces: ['email'], elsewhere: true },
+    ])
+    expect(soughtWith(' ? ', 'email')).toEqual([])
+  })
+
+  it('take no room from what the asker said, and have their own', () => {
+    const many = (name: string) => Array.from({ length: 80 }, (_, at) => `${name}${at}`).join(' ')
+    const sought = soughtWith(many('own'), many('other'))
+    expect(sought.filter(word => word.elsewhere === undefined)).toEqual(soughtIn(many('own')))
+    expect(sought.filter(word => word.elsewhere === true)).toHaveLength(48)
+    const rng = random(7)
+    for (let turn = 0; turn < 500; turn += 1) {
+      const text = Array.from({ length: 12 }, () => randomText(rng, 6)).join(' ')
+      const other = Array.from({ length: 12 }, () => randomText(rng, 6)).join(' ')
+      const own = soughtIn(text)
+      const both = soughtWith(text, other)
+      expect(both.slice(0, own.length)).toEqual(own)
+      const all = both.flatMap(word => word.pieces)
+      expect(new Set(all).size).toBe(all.length)
+    }
   })
 })

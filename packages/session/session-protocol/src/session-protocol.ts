@@ -3,7 +3,13 @@ import { mentionReads } from './mention-search-rules.ts'
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
 import { historyEntryPart, historyPage, readHistory, readHistoryEntry } from './history-rules.ts'
 import { touchedAnswer, touchedFile } from './touched-rules.ts'
-import { searchHistory, searchInvalid, searchPage } from './search-rules.ts'
+import {
+  rewordSearch,
+  searchHistory,
+  searchInvalid,
+  searchPage,
+  searchWords,
+} from './search-rules.ts'
 import { sessionSettingOperations } from './setting-rules.ts'
 import {
   listedWorkspaces,
@@ -581,6 +587,16 @@ export const sessionProtocol = defineProtocol({
         limited: empty,
       },
       countsAsAccess: true,
+    },
+    // Other words for what is looked for, in the languages the sessions are titled in: a model is asked.
+    'reword-search': {
+      identity: 'login',
+      effect: 'read',
+      limit: 'small',
+      body: ruleCodec(rewordSearch),
+      outcomes: { succeeded: ruleCodec(searchWords) },
+      countsAsAccess: true,
+      since: 36,
     },
     'list-sessions': {
       ...loginRead,

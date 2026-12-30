@@ -54,6 +54,8 @@ export const searchHistory = object({
   },
   // The literals are the asker's own words: the messages closest to them, on one page.
   closest: { rule: boolean, optional: true, since: 35 },
+  // With `closest`: words that stand for theirs in the other languages it may have been said in.
+  elsewhere: { rule: { kind: 'array', item: anyText, max: 64 }, optional: true, since: 36 },
   cursor: { rule: nullable(text) },
   limit: { rule: { kind: 'positive-integer' }, optional: true },
 })
@@ -104,6 +106,9 @@ export const searchPage = object({
     ),
   },
 })
+export const rewordSearch = object({ tenant: { rule: tenant }, text: { rule: text } })
+// None: this deployment asks no model for them, or it had nothing to add.
+export const searchWords = object({ words: { rule: { kind: 'array', item: anyText } } })
 export const searchInvalid = object({
   field: { rule: literal('query', 'cursor', 'limit') },
   reason: { rule: text },

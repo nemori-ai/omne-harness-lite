@@ -658,7 +658,7 @@ flowchart LR
 | `live` | `principalIssuer`、`principalVerifier`、`livePrincipal`、`definitionMappings`、`sessionModesInstallation`、`sessionWorkingDirectory` |
 | `server-entry` | `principalIssuer`、`principalVerifier`、`identityGovernance` |
 | `identity-access` | `identityGovernance` |
-| `session-access` | `principalIssuer`、`tenantStanding`、`definitionMappings`、`sessionModesInstallation`、`sessionWorkingDirectory`、`sessionWorkPrincipals` |
+| `session-access` | `principalIssuer`、`tenantStanding`、`definitionMappings`、`sessionModesInstallation`、`sessionWorkingDirectory`、`sessionWorkPrincipals`、`searchRewordingPrincipals` |
 | `skill-command-source` | `sessionWorkPrincipals` |
 | `prompt-command-source` | `sessionWorkPrincipals` |
 | `assets-access` | `principalIssuer`、`tenantStanding`、`settingsSecretItems` |
@@ -922,6 +922,7 @@ flowchart LR
 | 会话权限写入后端 | `session-storage` | 默认 governance 行按原已登记租户域管理实例并发布后端。每次调用现取后端；同租户共用开启，不同租户独立。composition 停止新受理、等待已开始的开启并调用原关闭；超时保留 incomplete。结算目的地不等待业务开启，避免恢复回入形成等待环。原操作没有已提交的回执时重新核对原登录，已提交的原操作由 Session 按回执认回。 |
 | 治理目录主体 | `governance` | 入口用本运行原主体权威签发，固定组件 governanceDirectoryPrincipals 和工作 harness.governance/directory。只接受租户参数，不暴露通用签发者。行只授予本 scope 的 catalog-management，不授予业务调用许可 |
 | 听写主体 | `media-engine-transcribe` | 入口用本运行原主体权威签发，固定组件 transcriptionPrincipals 和工作 media-transcription/recording。只接受租户参数，不暴露通用签发者。只用在没有会话发问的那一次听写：Model 认它是可以受理调用的工作主体，别的领域不给它许可 |
+| 换说法主体 | `session-access` | 与听写主体同一个做法：固定组件 searchRewordingPrincipals 和工作 history-search-rewording/words，只接受租户参数。人在搜索页找一句话时不在任何会话里，登录又不能受理模型调用，所以替这句话[换说法](../../../packages/session/docs/specs/history-search.md#用别的语言说的)的那一次由它发起。先核过登录能为这个租户行事 |
 | 治理安装主体 | `governance` | 入口用本运行原主体权威签发，固定组件 governanceInstallationPrincipals 和工作 harness.governance/installation。只接受租户参数。行按当前可信发行授予精确 contribute、adopt、catalog-management；不代替用户的权限编辑准入或业务许可 |
 | 时间源 | 入口提供的各个时钟对象；各行与它们的本地提供者 | 装配入口在本次运行里只建一个，是最先准备好的运行时对象。发行的服务端装配建的是系统时间源；测试装配与实验装配经启动函数交入模拟时间源与它的时钟协议名。入口把它挂在本次运行的根上，各行按自己的作用域读到的就是这一个，再交给本地提供者的定时与周期清扫。不进插件树，不进插件配置，不 provide 成服务。见[时间](time.md#装配) |
 | 时钟 | `session-provider`（`sessionClock`）、`agent-host`（`agentClock`）、`model-host`（`modelClock`）、`identity` 与 `authorization`（经入口对象 `identityClock`，不受信，在根上） | 四个时钟对象都从本次运行的时间源适配：读数取它的墙钟，等待用它的「到几点」。会话时钟的采样带时间源的协议名。缺席时按各成员规定返回 `unavailable`。`identity` 的时钟由 identity 自己的 `./cordis` 定义 `identityClock` 提供，装配入口在根上 provide 入口对象，不进受信子树。见 [SessionClock](../../../packages/session/SPEC.md#模式自动归档与冻结) |

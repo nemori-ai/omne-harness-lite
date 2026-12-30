@@ -4,7 +4,7 @@ import type { SessionProtocol } from '@omne-harness/session-protocol'
 import { OneAtATime } from './one-at-a-time.ts'
 import { notSent } from './session-driver.ts'
 
-type Client = Pick<ClientOf<SessionProtocol>, 'search-history'>
+type Client = Pick<ClientOf<SessionProtocol>, 'search-history' | 'reword-search'>
 type Body = Parameters<Client['search-history']>[0]
 type Answer = Awaited<ReturnType<Client['search-history']>>
 type Page = Extract<Answer, { outcome: 'succeeded' }>['body']
@@ -19,6 +19,9 @@ export type SearchAsk = Readonly<{
   workspace: string | null
 }>
 
+/** Null: it is not asked for other words. */
+export type Reworded = readonly string[] | 'asked' | 'failed' | null
+
 export type SearchView =
   | Readonly<{ kind: 'idle' }>
   | Readonly<{ kind: 'searching'; ask: SearchAsk; hits: readonly SearchHit[] }>
@@ -30,6 +33,8 @@ export type SearchView =
       incomplete: SearchIncomplete | null
       nowhere: readonly string[]
       unplaced: number
+      /** Words that stand for what was typed, the messages with them among the hits. */
+      reworded: Reworded
     }>
   | Readonly<{ kind: 'refused'; ask: SearchAsk; hits: readonly SearchHit[]; text: string }>
 
@@ -66,9 +71,17 @@ export function sameAsk(left: SearchAsk, right: SearchAsk): boolean {
 }
 
 export const CLOSEST = 50
+/** How long the words typed rest before a model is asked for others: each time costs the person. */
+export const REWORD_REST_MS = 700
+const MOST_KEPT = 50
 
 export const nowhereText = (words: readonly string[]): string =>
   `没有一条提到${words.map(word => `「${word}」`).join('')}。`
+
+export const REWORDING = '正在换几种说法再找……'
+export const REWORDING_FAILED = '这次没能换别的说法找，只按原话找了。'
+export const rewordedText = (words: readonly string[]): string =>
+  `也用别的说法找了（${String(words.length)} 个）`
 
 export const unplacedText = (sessions: number): string =>
   `有 ${String(sessions)} 段会话认不出在哪个工作区，没有搜。`
@@ -102,7 +115,21 @@ export function refusalText(answer: Exclude<Answer, { outcome: 'succeeded' }> | 
 
 type Unsent = Readonly<{ outcome: 'unavailable' }>
 const IDLE: SearchView = { kind: 'idle' }
-type Entry = { view: SearchView; listeners: Set<() => void>; asked: number; line: OneAtATime }
+type Entry = {
+  view: SearchView
+  listeners: Set<() => void>
+  asked: number
+  line: OneAtATime
+  /** The other words of what was asked before, so that asking again costs nothing. */
+  words: Map<string, readonly string[]>
+}
+type Asking = Readonly<{
+  tenant: string
+  turn: number
+  ask: SearchAsk
+  cursor: string | null
+  hits: readonly SearchHit[]
+}>
 
 // Session is the authority: the store holds what it answered last, for the ask it was given.
 export class HistorySearchStore {
@@ -139,6 +166,7 @@ export class HistorySearchStore {
       listeners: new Set(),
       asked: 0,
       line: new OneAtATime(),
+      words: new Map(),
     }
     this.entries.set(tenant, entry)
     return entry
@@ -151,23 +179,34 @@ export class HistorySearchStore {
     hits: readonly SearchHit[],
   ): Promise<void> {
     const entry = this.entryOf(tenant)
-    const show = (view: SearchView) => {
-      entry.view = view
-      for (const listener of entry.listeners) listener()
-    }
-    const owner = readTenantText(tenant)
-    const content = contentOf(ask)
     entry.asked += 1
     const turn = entry.asked
-    if (content === null) return show(IDLE)
+    if (contentOf(ask) === null) return this.show(entry, IDLE)
     const shown = cursor === null && entry.view.kind !== 'idle' ? entry.view.hits : hits
-    show({ kind: 'searching', ask, hits: shown })
+    this.show(entry, { kind: 'searching', ask, hits: shown })
+    const known = ask.mode === 'closest' ? entry.words.get(ask.text.trim()) : null
+    await this.page({ tenant, turn, ask, cursor, hits }, known ?? null)
+    if (known === undefined) await this.reword(tenant, turn, ask)
+  }
+
+  private show(entry: Entry, view: SearchView): void {
+    entry.view = view
+    for (const listener of entry.listeners) listener()
+  }
+
+  private async page(
+    { tenant, turn, ask, cursor, hits }: Asking,
+    words: readonly string[] | null,
+  ): Promise<void> {
+    const entry = this.entryOf(tenant)
+    const owner = readTenantText(tenant)
     const body = {
       tenant: owner,
-      content,
+      content: contentOf(ask),
       cursor,
       modelReadable: 'only',
       ...(ask.mode === 'closest' ? { closest: true, limit: CLOSEST } : {}),
+      ...(words === null || words.length === 0 ? {} : { elsewhere: words }),
       ...(ask.onlyMine ? { kinds: ['message.user'] } : {}),
       ...(ask.workspace === null ? {} : { workspace: ask.workspace }),
     }
@@ -180,11 +219,34 @@ export class HistorySearchStore {
       // A newer ask was made meanwhile, an empty box too: its answer is the one to show.
       if (turn !== entry.asked) return
       if (answer.outcome !== 'succeeded')
-        return show({ kind: 'refused', ask, hits, text: refusalText(answer) })
+        return this.show(entry, { kind: 'refused', ask, hits, text: refusalText(answer) })
       const { next, incomplete, nowhere = [], unplaced = 0 } = answer.body
       const all = [...hits, ...answer.body.hits]
-      show({ kind: 'listed', ask, hits: all, next, incomplete, nowhere, unplaced })
+      const listed = { ask, hits: all, next, incomplete, nowhere, unplaced }
+      this.show(entry, { kind: 'listed', ...listed, reworded: words })
     })
+  }
+
+  /** What was typed is found first; then the same once more with words a model gives for it. */
+  private async reword(tenant: string, turn: number, ask: SearchAsk): Promise<void> {
+    const entry = this.entryOf(tenant)
+    const say = (reworded: Reworded) => {
+      if (turn === entry.asked && entry.view.kind === 'listed')
+        this.show(entry, { ...entry.view, reworded })
+    }
+    if (entry.view.kind !== 'listed') return
+    say('asked')
+    await new Promise(rested => setTimeout(rested, REWORD_REST_MS))
+    if (turn !== entry.asked) return
+    const text = ask.text.trim()
+    const owner = readTenantText(tenant)!
+    const told = await notSent(() => this.client['reword-search']({ tenant: owner, text }))
+    if (told.outcome !== 'succeeded') return say('failed')
+    const { words } = told.body
+    if (entry.words.size >= MOST_KEPT) entry.words.clear()
+    entry.words.set(text, words)
+    if (words.length === 0) return say(null)
+    if (turn === entry.asked) await this.page({ tenant, turn, ask, cursor: null, hits: [] }, words)
   }
 }
 

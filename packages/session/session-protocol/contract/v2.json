@@ -34,11 +34,12 @@
     "32": "sha256:0f53f31698fe3ecb3fc694f5b7197815eccfec53c127db2ad66159de3f374e9b",
     "33": "sha256:911f62580a04a5df6c355c5c1b3e60193fefcdde32b0e932138408125f88f982",
     "34": "sha256:7185a3ee62f0790d299aa7be3ed4ca7934cd13b000c36a37d49a1e378cc96188",
-    "35": "sha256:b277cade4625a898225cb07eabd2431506b90ffa19ddcebe41a1a0b51b508517"
+    "35": "sha256:b277cade4625a898225cb07eabd2431506b90ffa19ddcebe41a1a0b51b508517",
+    "36": "sha256:9ec95255fbc91e79d247733ec5b86f443199100a1caf3357ee052d700d4f3c2a"
   },
   "major": 2,
   "name": "session",
-  "revision": 35,
+  "revision": 36,
   "rules": {
     "observations": {
       "observe-session": {
@@ -4992,6 +4993,46 @@
           "unknown": true
         }
       },
+      "reword-search": {
+        "body": {
+          "fields": {
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            },
+            "text": {
+              "rule": {
+                "kind": "text"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "words": {
+                "rule": {
+                  "item": {
+                    "kind": "string"
+                  },
+                  "kind": "array"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 36
+      },
       "search-history": {
         "body": {
           "fields": {
@@ -5083,6 +5124,17 @@
                   }
                 ]
               }
+            },
+            "elsewhere": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "kind": "string"
+                },
+                "kind": "array",
+                "max": 64
+              },
+              "since": 36
             },
             "from": {
               "optional": true,

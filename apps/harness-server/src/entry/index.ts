@@ -25,6 +25,7 @@ import { modelClock } from './model-clock.ts'
 import { principalIssuer, principalVerifier, sessionPrincipals } from './principals.ts'
 import { requestContextTrust } from './request-context-trust.ts'
 import { sessionClock } from './session-clock.ts'
+import { searchRewordingPrincipals } from './search-rewording-principals.ts'
 import { sessionModesPrincipals } from './session-modes-principals.ts'
 import { sessionWorkPrincipals } from './session-work-principals.ts'
 import { storageHost, storageSync } from './storage-host.ts'
@@ -65,6 +66,7 @@ export const entryObjects: readonly EntryObjectModule[] = [
   sessionModesPrincipals,
   tenantScopePrincipals,
   transcriptionPrincipals,
+  searchRewordingPrincipals,
   requestContextTrust,
   scopedRuntimeContextTrust,
   ...executionAuthorities,

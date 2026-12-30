@@ -59,6 +59,7 @@ describe('search-history', () => {
     ['with nine literals', { ...least, content: { ...literals, all: Array(9).fill('a') } }],
     ['with a literal that is no text', { ...least, content: { ...literals, all: [7] } }],
     ['with content of an unknown kind', { ...least, content: { kind: 'glob', pattern: '*' } }],
+    ['with sixty-five words of other languages', { ...least, elsewhere: Array(65).fill('x') }],
     ['with a word for whether the closest are wanted', { ...least, closest: 'yes' }],
     ['with a pattern and no case flag', { ...least, content: { kind: 'regex', pattern: 'a' } }],
     ['with an entry kind that cannot be searched', { ...least, kinds: ['message.delivered'] }],
@@ -122,5 +123,17 @@ describe('search-history', () => {
       ok: false,
     })
     expect(expectRoundTrip(search.outcomes.limited, {})).toEqual({})
+  })
+})
+
+describe('reword-search', () => {
+  const reword = sessionProtocol.operations['reword-search']
+
+  it('takes what is looked for and answers other words for it, or none; the search takes them beside its own', () => {
+    expectRoundTrip(reword.body, { tenant, text: '邮箱' })
+    expectRoundTrip(reword.outcomes.succeeded, { words: ['email', 'opt-in'] })
+    expectRoundTrip(reword.outcomes.succeeded, { words: [] })
+    expectRoundTrip(search.body, { ...least, closest: true, elsewhere: ['email', 'opt-in'] })
+    expect(readSample(reword.body, { tenant, text: '' }).ok).toBe(false)
   })
 })
