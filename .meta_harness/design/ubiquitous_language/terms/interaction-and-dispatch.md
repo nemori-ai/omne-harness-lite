@@ -30,7 +30,7 @@
 
 - **控制边界**：派发者可显式撤回 spawn／delegate 的工作；父 Run 停止不自动停止子会话执行，报告结束派发而不决定子 Run 终态。只有[承载会话](#ul-carrier-session--承载会话--carrier-session)例外：它那一轮被取消时，它派出去的、还在跑的节点一并停下。
 - **形态**：过程
-- **出处**：[官方工具：派发有三种模式](../../product/official-tools/design.md#三种派发模式)（rev 37）
+- **出处**：[官方工具：派发有三种模式](../../product/official-tools/design.md#三种派发模式)（rev 38）
 - **注意 ①**：**两处分水岭，各自只有一条。**`spawn` 与 `delegate` 只差
   「**它带着什么开始干活**」——**一个带副本加交代，一个只带交代**；
   `spawn`/`delegate` 与 `handoff` 只差
@@ -65,7 +65,7 @@
 
 - **形态**：属性
 - **出处**：[官方工具：三种派发模式](../../product/official-tools/design.md#三种派发模式) ·
-  [官方工具：一次报告与后续消息](../../product/official-tools/design.md#一次报告与后续消息)（rev 37）
+  [官方工具：一次报告与后续消息](../../product/official-tools/design.md#一次报告与后续消息)（rev 38）
 - **别混 ①**：与「**派发出去的 agent**」不是一回事——**后者含 `handoff`，它不含**。
   [agent 间通信](#ul-inter-agent-communication--agent-间通信--inter-agent-communication)对两者一视同仁
 - **别混 ②**：**与 [agent 类型](capabilities-and-composition.md#ul-agent-type--agent-类型--agent-type)不是一回事**——
@@ -96,7 +96,7 @@
 
 - **归档边界**：接收会话归档期间拒绝新的消息，告知发送方；既有执行的迟到结果和账不丢失，也不作为新任务入队。
 - **形态**：规则
-- **出处**：[官方工具：双向通信与消息失败](../../product/official-tools/design.md#双向通信与消息失败)（rev 37）
+- **出处**：[官方工具：双向通信与消息失败](../../product/official-tools/design.md#双向通信与消息失败)（rev 38）
 - **注意 ①**：**「没有归档」就是通路存在的条件**——一个会话已被归档的 agent，不是「暂时联系不上」，是这条通路不存在了。
   **没有删除对话的概念；接续交接关上一个会话，不断开这条通路**
 - **注意 ②**：**发不出去时要说清是哪一条不满足**：对方不存在或不在本租户（两者答同一句）、对方已归档、发给了自己、此刻不许。
@@ -124,7 +124,7 @@
 > **a report comes once**, messages any number of times.
 
 - **形态**：对象
-- **出处**：[官方工具：报告与消息是两样东西](../../product/official-tools/design.md#一次报告与后续消息)（rev 37）
+- **出处**：[官方工具：报告与消息是两样东西](../../product/official-tools/design.md#一次报告与后续消息)（rev 38）
 - **⚠️ 它终结的是这次派发，不是那个会话。**[子 agent](#ul-subagent--子-agent--subagent) 交回报告之后，
   它的会话不会因此归档，也不据此认定子 Run 终态；后续消息仍须满足[当前通信准入](#ul-inter-agent-communication--agent-间通信--inter-agent-communication)。
   **不点破这一条，就会被做成「报告一到就把那个会话收掉」——而且不报错**
@@ -149,7 +149,7 @@
 > dispatching tool call.**
 
 - **形态**：对象
-- **出处**：[官方工具：Agents 派发与通信](../../product/official-tools/design.md#agents-派发与通信)（rev 37）
+- **出处**：[官方工具：Agents 派发与通信](../../product/official-tools/design.md#agents-派发与通信)（rev 38）
 - **身份靠什么**：受理时定下的派发标识；建出的会话的身份由它派生，所以重做认回同一个会话
 - **怎么生怎么灭**：受理即生；`spawn`、`delegate` 以报告成立、失败或撤回了结，`handoff` 以会话建成或建不成了结。了结之后仍读得到
 - **别混 ①**：**不是[子会话](agent-runtime-loop.md#ul-child-session--子会话--child-session)**。派发了结了，那个会话照旧在
@@ -166,7 +166,7 @@
 > person; both a person and the launching agent can interrupt it.
 
 - **形态**：过程
-- **出处**：[官方工具：DynamicWorkflow 动态工作流](../../product/official-tools/design.md#dynamicworkflow-动态工作流)（rev 37）；负责人 2026-12-02
+- **出处**：[官方工具：DynamicWorkflow 动态工作流](../../product/official-tools/design.md#dynamicworkflow-动态工作流)（rev 38）；负责人 2026-12-02
 - **别混 ①**：**不是这个会话换上的环**——发起它的会话照旧用自己的环
 - **别混 ②**：**不是 Code 的程序**——程序只编排工具调用，在前台或后台跑，进程丢了不续跑；动态工作流还能派 agent，进程丢了接着走
 - **注意 ①**：每一次留下一个[承载会话](#ul-carrier-session--承载会话--carrier-session)与一条[派发记录](#ul-dispatch-record--派发记录--dispatch-record)，那两样才是有身份的东西
@@ -185,7 +185,7 @@
 > told and returned.
 
 - **形态**：变体（父：[子会话](agent-runtime-loop.md#ul-child-session--子会话--child-session)）
-- **出处**：[官方工具：谁在跑它，人怎样看](../../product/official-tools/design.md#谁在跑它人怎样看)（rev 37）；负责人 2026-12-02
+- **出处**：[官方工具：谁在跑它，人怎样看](../../product/official-tools/design.md#谁在跑它人怎样看)（rev 38）；负责人 2026-12-02
 - **别混**：**不是 agent 节点的子会话**——图里一个派 agent 的节点另有它自己的子会话，在承载会话的下一层
 - **注意 ①**：它在会话树里占一层
 - **注意 ②**：它的那一轮被取消时，它派出去的、还在跑的节点一并停下。别的会话被取消时不替子会话取消
@@ -232,23 +232,23 @@
   由当前这个 run 在下一步消费，**不会另起一个 run**。
   这与[会话内单活跃](agent-runtime-loop.md#ul-single-active-execution--会话内单活跃--single-active-execution)是同一条
 - **注意**：**同一个会话可以同时有别的东西在等**——那些转到后台的工具执行，
-  **各等各的，也不影响 run**。**本版要等应答的执行只在前台等**，这一格暂不出现；模型照样这么分，将来打开不必改
+  **各等各的，也不影响 run**。等人应答的执行缺省只在前台等；等待声明了能在后台等的，这一格才出现
 
 ### UL-decision-card · 决策卡片 · Decision Card
 
 > **中**：**一次需要人输入的请求，带齐让人当场就能判断的全部信息与选项。**
 > **「当场」是这个定义的重点**：人**不必回到原来那个会话去翻上下文**，读这张卡片就够了。
-> **来源有三种**：agent 发起（[问询](#ul-inquiry--问询--inquiry)）、系统发起（放行判断，选项五档固定，卡上系统说的话由系统按实际动作生成，另带[放行详情](#ul-release-detail--放行详情--release-detail)）、**[拓展件](capabilities-and-composition.md#ul-loop-extension--拓展件--loop-extension)发起**（选项集由出卡的拓展件写）；记录里分得出是哪一种、哪一件。工具发起的卡片除了问询还有[表单卡](#ul-form-card--表单卡--form-card)。
+> **来源有三种**：agent 发起（[问询](#ul-inquiry--问询--inquiry)）、系统发起（放行判断，选项六档固定，卡上系统说的话由系统按实际动作生成，另带[放行详情](#ul-release-detail--放行详情--release-detail)）、**[拓展件](capabilities-and-composition.md#ul-loop-extension--拓展件--loop-extension)发起**（选项集由出卡的拓展件写）；记录里分得出是哪一种、哪一件。工具发起的卡片除了问询还有[表单卡](#ul-form-card--表单卡--form-card)。
 >
 > **EN**: **One request for human input, carrying everything a person needs to judge it
 > on the spot** — options included. **"On the spot" is the point**: they should not
 > have to go back to the originating session and read up on the context. **It has three
-> sources**: raised by the agent (an inquiry), by the system (the release judgement, with its fixed five
+> sources**: raised by the agent (an inquiry), by the system (the release judgement, with its fixed six
 > options, wording the system generates from the actual action, and a release detail), or **by a loop extension** (whose option set the extension writes); the record
 > tells which source, and which extension. A tool can raise a form card as well as an inquiry.
 
 - **形态**：对象
-- **出处**：[PF-008 §4 决策卡片](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-008-human-in-the-loop/design.md#决策卡片) · [§6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-008-human-in-the-loop/design.md#63-卡片自包含但要留得住溯源的路)（rev 7） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 8）
+- **出处**：[PF-008 §4 决策卡片](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-008-human-in-the-loop/design.md#决策卡片) · [§6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-008-human-in-the-loop/design.md#63-卡片自包含但要留得住溯源的路)（rev 7） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 9）
 - **注意 ①**：**一张卡片只能被答一次**，在会话里答还是在[池子](#ul-decision-pool--决策池--decision-pool)里答**都算数**，
   **答完两处一起消失**——**同一张卡片有两套状态，人就再也不信任这个池子了**
 - **注意 ②**：**「在会话里答」指的是在会话里那张卡片上答，不是发一条消息**。
@@ -272,8 +272,8 @@
 > module that knows the kind renders it in its own way).
 
 - **形态**：属性
-- **出处**：[人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 8）
-- **别混**：不是卡片的选项，也不是卡上说明「谁在问、五档各管多大」的那部分——那些由系统生成，每张放行卡片都一样
+- **出处**：[人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 9）
+- **别混**：不是卡片的选项，也不是卡上说明「谁在问、六档各管多大」的那部分——那些由系统生成，每张放行卡片都一样
 - **注意 ①**：**实现方没提供、或这一次给不出时，卡片照常发出**；给不出时卡上写明；详情的毛病不挡问人
 - **注意 ②**：**它在问人的那一刻算一次，随卡片保存**；重看同一张卡片看到的是同一份
 - **注意 ③**：模型给的东西只出现在**值**的位置并原样显示；**标签不出自模型**
@@ -294,9 +294,9 @@
 > is guessed.
 
 - **形态**：属性
-- **出处**：[官方工具：动作放行与环境准入](../../product/official-tools/design.md#动作放行与环境准入)（rev 37） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 8）
+- **出处**：[官方工具：动作放行与环境准入](../../product/official-tools/design.md#动作放行与环境准入)（rev 38） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 9）
 - **别混**：不是[放行详情](#ul-release-detail--放行详情--release-detail)——详情讲这一次要做什么，只给人看；放行目标参加判断与核对。也不是[秘密去处](#ul-secret-destination--秘密去处--secret-destination)——去处管一个秘密值可以填进哪里，由消费它的设施另核
-- **注意 ①**：**有放行目标不等于持续授权按目标给**：一项权限声明了自己带目标，卡片上的持续三档才只管这个目标
+- **注意 ①**：**有放行目标不等于持续授权按目标给**：一项权限声明了自己带目标，卡片上有持续效果的四档才只管这个目标
 - **注意 ②**：**目标变了，动作不执行**：人作答之后变了，这次不执行；执行到一半变了，后面的步骤不做。这不是再判一次许不许
 
 ### UL-card-batch · 一批卡片 · Card Batch
@@ -328,7 +328,7 @@
 - **注意 ③**：**「作废」有三条来路**：那个运行被中断；**会话被归档**；
   **它等的那次执行已经终局**（据点停机后恢复时落了失败、原因「异常中断」），恢复对账时系统把那些卡片关成「已作废」——
   这不是超时、不是替人作答，卡片上不落任何答案（[PF-008 §6.1 第三条路](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-008-human-in-the-loop/design.md#61-永远等着系统不替人作答)，§9.1 已按它写成定论）
-- **注意 ④**：被阻塞的是后台工具执行那一种，**本版不出现**——要等应答的执行只在前台等
+- **注意 ④**：被阻塞的是后台工具执行那一种，只在等待声明了能在后台等时出现
 
 ### UL-decision-pool · 决策池 · Decision Pool
 
@@ -395,7 +395,7 @@
 > own**. **Several questions may be asked at once.**
 
 - **形态**：过程
-- **出处**：[官方工具：`Ask()`](../../product/official-tools/design.md#tool-ask)（rev 37）
+- **出处**：[官方工具：`Ask()`](../../product/official-tools/design.md#tool-ask)（rev 38）
 - **别混**：与系统发起的放行卡片**问的不是一类事**——
   **问询要的是信息或选择，答复交回 agent 接着想；放行卡片问的是许不许，答复交授权的拥有者，不经 agent**。
   agent 不拿问询向人要授权：人在问询里答的话不产生任何许可
@@ -418,7 +418,7 @@
 > is needed the system raises the release card.
 
 - **形态**：过程
-- **出处**：[官方工具：`Ask()`](../../product/official-tools/design.md#tool-ask)（rev 37）
+- **出处**：[官方工具：`Ask()`](../../product/official-tools/design.md#tool-ask)（rev 38）
 - **别混**：agent 主动问人的有[问询](#ul-inquiry--问询--inquiry)与[表单卡](#ul-form-card--表单卡--form-card)，都不产生许可
 
 ### UL-session-authorization-context · 会话授权上下文 · Session Authorization Context
@@ -437,7 +437,7 @@
 > the session's run mode.
 
 - **形态**：对象
-- **出处**：[官方工具：会话授权上下文](../../product/official-tools/design.md#会话授权上下文)（rev 37）
+- **出处**：[官方工具：会话授权上下文](../../product/official-tools/design.md#会话授权上下文)（rev 38）
 - **注意 ①**：**流水里的每一笔是一次[授权表达](#ul-authorization-expression--授权表达--authorization-expression)**，
   **三个维度**——**来源**（结构化：界面上对着条目操作 / **语义化：用嘴说**）、
   **方向**（给出 / 撤回）、**作用域**（这一次 / 本会话 / **全局，即本租户下未来所有会话**）。
@@ -478,7 +478,7 @@
 > that the setting is effective.
 
 - **形态**：对象
-- **出处**：[官方工具：一笔授权表达有三个维度](../../product/official-tools/design.md#会话授权上下文)（rev 37）
+- **出处**：[官方工具：一笔授权表达有三个维度](../../product/official-tools/design.md#会话授权上下文)（rev 38）
 - **别混**：**不是[会话授权上下文](#ul-session-authorization-context--会话授权上下文--session-authorization-context)**——
   那是流水**整份**，这是流水里的**一笔**
 - **注意 ①**：**撤回也是一笔**——**不是把先前那笔擦掉**，是往后再记一笔
@@ -495,7 +495,7 @@
 > **EN**: One reference that a dispatch gives to the child session, named by the dispatcher or added because the dispatch comes with an isolated copy. It names the work thread of the dispatcher, one permission and one release target of it. At each action of the child, it counts only if the dispatcher could be released on that permission and target at that moment; a continuity handoff on the dispatching side changes nothing. It can be used many times. It is fixed when the child session is created and none is added later.
 
 - **形态**：属性
-- **出处**：[官方工具：派发有三种模式](../../product/official-tools/design.md#三种派发模式)（rev 37）
+- **出处**：[官方工具：派发有三种模式](../../product/official-tools/design.md#三种派发模式)（rev 38）
 - **别混**：不是本次放行，那绑定一个动作、只用一次；也不是[授权引用](#ul-grant-reference--授权引用--grant-reference)，那是放行之后记下凭的是哪一份
 
 
@@ -517,7 +517,7 @@
 > and no other domain copies it.
 
 - **形态**：属性
-- **出处**：[官方工具：动作放行与环境准入](../../product/official-tools/design.md#动作放行与环境准入)（rev 37）
+- **出处**：[官方工具：动作放行与环境准入](../../product/official-tools/design.md#动作放行与环境准入)（rev 38）
 - **别混**：**不是[放行详情](#ul-release-detail--放行详情--release-detail)**——
   放行详情讲这次调用要做什么，写给人看；授权引用讲这次放行凭什么，记在放行判断的记录里
 - **别混**：**不是一次工具调用的引用**——调用引用点名一次调用，授权引用点名一份授权；
@@ -572,7 +572,7 @@
 > but it does not become an input.
 
 - **形态**：属性
-- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 28）
+- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 29）
 - **别混**：**它不是工具结果的交付。**交付是 Tool 把结果推给受理时冻结的消费位置，有没有这项资格都照推；
   这项资格只管结局能不能成为工作线的一条输入
 - **注意 ①**：裸写「投递资格」只在讲后台结局的一段里作数；跨 topic 引用写正式名
@@ -591,7 +591,7 @@
 > of a call that was stopped by itself.
 
 - **形态**：变体（父：[入站到达](#ul-inbound-arrival--入站到达--inbound-arrival)）
-- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 28）
+- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 29）
 - **别混**：**它不是被留存的结局。**被留存的结局不成为输入，模型读不到；不叫醒的输入是输入，模型在下一次承接时读到
 - **注意**：一条输入叫不叫醒由它的[输入来源](#ul-input-source--输入来源--input-source)决定，在受理时定下，之后不改
 
@@ -613,7 +613,7 @@
 > permission; whether a submission to one session is allowed is checked at every intake.
 
 - **形态**：对象
-- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 28）
+- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 29）
 - **别混 ①**：不是[来源标记](record-and-context.md#ul-source-tag--来源标记--source-tag)。来源标记是一条输入身上记着的那个值；输入来源是登记的那份声明，标记的值取自它的名字
 - **别混 ②**：不是[通知来源](#ul-notification-source--通知来源--notification-source)。通知来源向通知登记，说的是谁在发事件；输入来源向会话登记，说的是谁在送输入
 - **注意**：身份是它的名字，`<领域>.<名字>`。同名的第二份登记失败，不覆盖
@@ -632,7 +632,7 @@
 > session is not it.
 
 - **形态**：视图
-- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 28）
+- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 29）
 - **别混**：不是提交的结局。结局答「这一次送，会话接下了没有」；去向答「接下之后它怎样了」
 
 
@@ -649,7 +649,7 @@
 > when it could not finish, the answer says so and does not say there is none.
 
 - **形态**：过程
-- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 28）
+- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 29）
 - **别混**：不是搜会话。搜会话按标题找会话；搜历史按消息里的字（话、思考与工具调用都算）找到具体的那条消息
 
 
@@ -663,7 +663,7 @@
 > a word, and carries the original text copied from the log: whether a message is a hit is decided by the text it was written to the log with.
 
 - **形态**：视图
-- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 28）
+- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 29）
 - **别混**：不是会话日志。它不保存任何别处没有的事实
 
 
@@ -680,7 +680,7 @@
 > identity of the call and has no meaning outside this work thread.
 
 - **形态**：属性
-- **出处**：[工具执行「前台和后台是等待与交付方式」](../../product/tool-execution/design.md#前台和后台是等待与交付方式)（rev 19）
+- **出处**：[工具执行「前台和后台是等待与交付方式」](../../product/tool-execution/design.md#前台和后台是等待与交付方式)（rev 20）
 - **别混**：**它不是调用引用。**调用引用是 Tool 认得的身份，跨会话有效；短号只在一条工作线里指认一项
 
 ### UL-inbound-target · 投递目标 · Inbound Target
@@ -1519,7 +1519,7 @@
 > **EN**: One entry in one recipient's inbox. It is the record that an accepted notification event left for that recipient. It carries the level, cause and note that were fixed when the event was accepted, and the marks that the recipient put on it. One send leaves at most one notification for one recipient.
 
 - **形态**：对象
-- **出处**：[通知：几样东西分别成立](../../product/notifications/design.md#model)（rev 8）
+- **出处**：[通知：几样东西分别成立](../../product/notifications/design.md#model)（rev 9）
 - **别混**：不是会话规格里指「提交之后的唤醒」的那个通知；不是运行时 context 给模型的变化提醒；不是[复制通知](circulation-and-entitlement.md#ul-copy-notice--复制通知--copy-notice)。
 - **注意**：它在收件箱里就是已送达。往界面、会话或外面推的结果不改这一点。
 
@@ -1531,7 +1531,7 @@
 > **EN**: Something that produces notification events and is registered with the notification domain. It declares its name and a set of notification event types. The registration is a fact of the deployment. It is not per tenant, and it gives no principal the right to send.
 
 - **形态**：对象
-- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 8）
+- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 9）
 - **别混**：不是会话的输入来源。输入来源说一条输入是谁送进会话的；通知来源说一件事是哪里发生的。
 - **注意**：系统里的领域、agent、通知自己都可以是通知来源；MCP 接入点（经适配）与 Plugin 带来的也是。[连接件](capabilities-and-composition.md#ul-connector--连接件--connector)不恢复。
 
@@ -1543,7 +1543,7 @@
 > **EN**: One kind of occurrence that a notification source declares. There are two kinds. A one-off event is sent by the source. A standing item is published by the source as runtime data and is never sent. The declaration says which recipient kinds can subscribe, whether a recipient can be named, the default level for each recipient kind, and whether the content comes from outside the system.
 
 - **形态**：属性
-- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 8）
+- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 9）
 - **别混**：[连接件事件类型](capabilities-and-composition.md#ul-connector-event-type--连接件事件类型--connector-event-type)是连接件这一种来源的事件类型。
 
 
@@ -1554,7 +1554,7 @@
 > **EN**: One occurrence of a one-off event that a notification source hands over. Its identity is the tenant, the source and the event id that the source gives. A second send with the same identity returns the first result. It carries the event type, the subject or subjects in the source that it is about, the time and the content.
 
 - **形态**：对象
-- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 8）
+- **出处**：[通知：一件事发生了](../../product/notifications/design.md#j-no01)（rev 9）
 - **别混**：不是内核总线上的事件，也不是会话日志里发生的事。「事件」裸用不是术语，见[冲突 C-11](../conflicts.md)。
 
 
@@ -1565,7 +1565,7 @@
 > **EN**: Something on a notification source's side that is still open and needs the recipient, for example a card that waits for a decision or a blocked schedule. Only the source decides whether it is open or closed. The source publishes the items that are open now. The notification domain reads them to remind the recipient and does not store them.
 
 - **形态**：视图
-- **出处**：[通知：还开着的事](../../product/notifications/design.md#j-no08)（rev 8）
+- **出处**：[通知：还开着的事](../../product/notifications/design.md#j-no08)（rev 9）
 - **别混**：不是[通知](#ul-notification--通知--notification)。它不进收件箱，收件人不能划掉它；了结它要在来源那里把事办了。
 
 
@@ -1576,18 +1576,18 @@
 > **EN**: The party that notifications are given to. There are two kinds: a person, which is the tenant itself, or an entrusted agent. To the notification domain an entrusted agent is an opaque reference that only the delivery channel able to reach it understands. A recipient exists within one tenant.
 
 - **形态**：对象
-- **出处**：[通知：agent 订阅一类事件](../../product/notifications/design.md#j-no05)（rev 8）
+- **出处**：[通知：agent 订阅一类事件](../../product/notifications/design.md#j-no05)（rev 9）
 - **注意**：两种收件人用同一套通知订阅、收件箱、强度与注意力策略。
 
 
 ### UL-notification-inbox · 收件箱 · Notification Inbox
 
-> **中**：一个通知收件人的全部通知。人的收件箱在界面上是面板里「新消息」那一栏。
+> **中**：一个通知收件人的全部通知。人的收件箱在界面上按[通知归处](#ul-notice-place--通知归处--notice-place)分块画在通知面板里，和还开着的事同在一块。
 >
-> **EN**: All notifications of one notification recipient. For a person, the inbox is the "new" section of the panel in the interface.
+> **EN**: All notifications of one notification recipient. For a person, the panel in the interface shows it in blocks by notice place, together with the matters still open there.
 
 - **形态**：视图
-- **出处**：[通知：回来之后，在一个面板上看和处置](../../product/notifications/design.md#j-no02)（rev 8）
+- **出处**：[通知：回来之后，在一个面板上看和处置](../../product/notifications/design.md#j-no02)（rev 9）
 - **别混**：不是人工介入规格里「原等待的答复箱」，见冲突 C-88。
 
 
@@ -1598,7 +1598,7 @@
 > **EN**: The choice that one notification recipient makes for one notification event type within a scope: off, weak or strong. It also carries a note, a term and its creator: user, agent or system; for an agent, the session it runs in and the tool call that made it. The scope is everything, a subject equal to a reference, or a subject that starts with a prefix. It may also carry a filter on attributes that the source declares; a filter only narrows. The most specific one wins: scope first, then whether it has a filter. When an event is about several subjects, each recipient takes the most specific subscription across all of them. Whether an agent may subscribe is judged by the admission decision when the agent starts the action; the subscription records no consent of its own.
 
 - **形态**：对象
-- **出处**：[通知：我定哪些要收](../../product/notifications/design.md#j-no03)（rev 8）
+- **出处**：[通知：我定哪些要收](../../product/notifications/design.md#j-no03)（rev 9）
 - **别混**：[事件订阅](capabilities-and-composition.md#ul-event-subscription--事件订阅--event-subscription)是连接件持有上的设置，定哪几种外部事件进系统，agent 不在运行时改它。通知订阅定进来之后谁收，agent 可以为自己订。
 - **别混**：[日程订阅](execution-and-outcome.md#ul-schedule-subscription--日程订阅--schedule-subscription)订的是系统提供的定时功能，不是事件。
 
@@ -1610,7 +1610,7 @@
 > **EN**: The value of a notification subscription, and the value fixed on a notification. When strong and weak notifications are brought up is decided by the recipient's attention strategy. In the default strategy a strong notification is delivered immediately after it enters the inbox, and a weak one is not delivered by itself and waits for the beat. Off is a subscription value only: no notification is left for this recipient.
 
 - **形态**：属性
-- **出处**：[通知：我定哪些要收](../../product/notifications/design.md#j-no03)（rev 8）
+- **出处**：[通知：我定哪些要收](../../product/notifications/design.md#j-no03)（rev 9）
 - **注意**：来源只给缺省强度，之后归收件人。被点名的收件人选了不收时按弱。
 
 
@@ -1621,7 +1621,7 @@
 > **EN**: One place where a notification recipient receives deliveries: a delivery channel, an address that the channel understands, the lowest level it takes, and whether it is enabled. One notification is delivered to every enabled destination of the recipient, and each delivery has its own result.
 
 - **形态**：对象
-- **出处**：[通知：同一条通知同时到几个地方](../../product/notifications/design.md#j-no04)（rev 8）
+- **出处**：[通知：同一条通知同时到几个地方](../../product/notifications/design.md#j-no04)（rev 9）
 - **别混**：连接件的[投递目标](#ul-inbound-target--投递目标--inbound-target)说外部事件送进哪个会话，见冲突 C-87。
 
 
@@ -1632,7 +1632,7 @@
 > **EN**: A way to deliver notifications to a recipient, registered with the notification domain. It declares which addresses it understands and whether it leaves the system. It promises that a repeated delivery with the same identity has no second effect. The in-app and session-input channels come with the system; channels that leave the system are brought by a connection (a Plugin or an MCP endpoint).
 
 - **形态**：对象
-- **出处**：[通知：同一条通知同时到几个地方](../../product/notifications/design.md#j-no04)（rev 8）
+- **出处**：[通知：同一条通知同时到几个地方](../../product/notifications/design.md#j-no04)（rev 9）
 
 
 ### UL-delivery-unit · 投递单元 · Delivery Unit
@@ -1642,7 +1642,7 @@
 > **EN**: The unit of one delivery: a set of notifications fixed for one delivery destination. The recipient's attention strategy decides when a unit is formed and what it holds, while the host keeps the reminder bound and the wake ceiling. In the default strategy strong notifications are grouped into units under the minimum interval, and a beat groups everything that needs a reminder at that time. The members and content of a unit are fixed when it is formed, and every retry delivers the same unit.
 
 - **形态**：对象
-- **出处**：[通知：agent 把事攒着](../../product/notifications/design.md#j-no06)（rev 8）
+- **出处**：[通知：agent 把事攒着](../../product/notifications/design.md#j-no06)（rev 9）
 
 
 ### UL-notification-delivered · 通知送达 · Notification Delivered
@@ -1652,7 +1652,7 @@
 > **EN**: A notification is in the recipient's inbox and the recipient can retrieve it at any time. This holds from the moment the notification event is accepted. No delivery result to any destination changes it.
 
 - **形态**：状态
-- **出处**：[通知：几样东西分别成立](../../product/notifications/design.md#model)（rev 8）
+- **出处**：[通知：几样东西分别成立](../../product/notifications/design.md#model)（rev 9）
 - **别混**：不是已投递、看过或了结；也不是模型与工具的[交付责任解除](execution-and-outcome.md#ul-delivery-release--交付责任解除--delivery-release)。
 
 
@@ -1663,7 +1663,7 @@
 > **EN**: A key that a send can carry. When a new notification with the same recipient, source and key enters the inbox, the earlier ones are marked as superseded by it and cannot be restored. By default the superseding notification is not delivered again.
 
 - **形态**：属性
-- **出处**：[通知：agent 写一条给人看](../../product/notifications/design.md#j-no07)（rev 8）
+- **出处**：[通知：agent 写一条给人看](../../product/notifications/design.md#j-no07)（rev 9）
 
 
 ### UL-notification-beat · 通知节拍 · Notification Beat
@@ -1673,7 +1673,7 @@
 > **EN**: The one notification batch in the default attention strategy: a recurring point in time, at a fixed interval, of one notification recipient. When it comes and the inbox has something that needs a reminder, those notifications are composed into one digest and delivered once. Otherwise nothing happens.
 
 - **形态**：属性
-- **出处**：[通知：agent 把事攒着](../../product/notifications/design.md#j-no06)（rev 8）
+- **出处**：[通知：agent 把事攒着](../../product/notifications/design.md#j-no06)（rev 9）
 - **别混**：节拍只提醒已有的通知，不带任何工作。定期要 agent 做一件事归日程。
 
 ### UL-attention-strategy · 注意力策略 · Attention Strategy
@@ -1683,7 +1683,7 @@
 > **EN**: One setting of a notification recipient that decides when and how the notifications that match it are brought to its attention: an attention strategy kind plus that kind's parameters, with a revision number. A recipient that never set one uses the default strategy. It decides only on reminders, never on receipt: a notification that matches a subscription always enters the inbox. It is mechanical: it calls no model and does not judge content by meaning.
 
 - **形态**：属性
-- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 9）
 - **别混**：不是[通知订阅](#ul-notification-subscription--通知订阅--notification-subscription)。订阅定「收不收、强还是弱」，策略定「强的、弱的各在什么时候提醒」。
 - **注意**：不论策略怎样定，宿主守三条：每一条在它的[提醒上界](#ul-reminder-bound--提醒上界--reminder-bound)内被提醒（或已被顶替、了结）；agent 不被叫醒超过它的[叫醒上界](#ul-wake-ceiling--叫醒上界--wake-ceiling)；每次提醒捎带在下一次许可之前就会到期的。
 
@@ -1695,7 +1695,7 @@
 > **EN**: One way of doing attention strategies: one item on the extension point `notification.strategies`. Its identity is its key on that point, and it appears and disappears with the contribution that carries it. It provides the shape of its parameters, the rule that checks them, and a pure decision of which notifications to remind now and when to look again. The official one is "tiered and batched"; a Plugin can bring others.
 
 - **形态**：对象
-- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 9）
 - **注意**：一种出错、超时或被撤下时，用它的收件人按缺省策略提醒，不丢、不停。
 
 
@@ -1706,7 +1706,7 @@
 > **EN**: A group of notifications in the official "tiered and batched" strategy. It has a name, a timetable (which days, at what times) and a reminder bound. The weak notifications routed into it (and strong ones routed into it on purpose) wait, and at each point of the timetable they are composed into one digest and brought up once. When nothing needs a reminder, nothing is brought up.
 
 - **形态**：属性
-- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 9）
 - **别混**：不是[投递单元](#ul-delivery-unit--投递单元--delivery-unit)。批是一项设定；单元是到点那一次实际形成、去投递的那一份。
 
 
@@ -1717,7 +1717,7 @@
 > **EN**: The latest time by which a pending notification must be brought up: the duration set for its batch, counted from when it entered the inbox (or when the recipient switched strategy). When it is reached the notification is brought up, without waiting any longer for the timetable, quiet hours or busy state. It is never shorter than the window of the wake ceiling.
 
 - **形态**：属性
-- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 9）
 
 
 ### UL-wake-ceiling · 叫醒上界 · Wake Ceiling
@@ -1727,7 +1727,7 @@
 > **EN**: The limit that the owner sets for an entrusted agent recipient: at most so many reminders within one window. A strategy that the agent sets for itself cannot go beyond it.
 
 - **形态**：属性
-- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 9）
 
 
 ### UL-quiet-hours · 安静时段 · Quiet Hours
@@ -1737,7 +1737,7 @@
 > **EN**: A span of time in an attention strategy (which days, from when to when). Inside it only notifications addressed by name and event types marked as able to break through are brought up at once; the rest wait and are brought up together when the span ends.
 
 - **形态**：属性
-- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 8）
+- **出处**：[通知：定自己怎样被打扰](../../product/notifications/design.md#j-no11)（rev 9）
 
 
 ### UL-snooze · 稍后再提醒 · Snooze
@@ -1747,7 +1747,7 @@
 > **EN**: A recipient's request on one notification in its inbox: bring this up again at a given time. Until then the notification is in no delivery unit; at that time it is brought up as usual. It is a disposition by the recipient: the notification stays in the inbox and is not settled.
 
 - **形态**：过程
-- **出处**：[通知：回来之后，在一个面板上看和处置](../../product/notifications/design.md#j-no02)（rev 8）
+- **出处**：[通知：回来之后，在一个面板上看和处置](../../product/notifications/design.md#j-no02)（rev 9）
 
 
 ### UL-command-name · 全名与短名 · Command Name
@@ -1788,7 +1788,7 @@
 > **EN**: One mark in the composer with which a person points the agent at an object, such as `@cart.ts:9-12`. It records which mention source handed it over, the identity of the object (for a file in a workspace, the instance and the relative path) and the version at that moment. It can also carry a line range and the text that the person selected. The model receives a pointer, not the whole object. A mention widens no read permission and attaches no workspace.
 
 - **形态**：属性
-- **出处**：[会话与工作：在话里指给 agent 看](../../product/sessions-and-work/design.md#在话里指给-agent-看)（rev 28）
+- **出处**：[会话与工作：在话里指给 agent 看](../../product/sessions-and-work/design.md#在话里指给-agent-看)（rev 29）
 - **别混 ①**：不是[斜杠引用](#ul-slash-reference--斜杠引用--slash-reference)。`/` 点的是方法，受理时把正文装进来；`@` 点的是对象，只给指针。
 - **别混 ②**：不是[附件](execution-and-outcome.md#ul-attachment--附件--attachment)。附件是上传后不变的一份拷贝，点名指向会变的对象。
 - **注意**：动词「点名」的意思是写出名字指定某一样，别处照常用。说这一处标记时用名词「点名」或「一枚点名」，说敲 `/名字` 用斜杠引用，见 [C-101](../conflicts.md#c-101点名这个动词与点名这个词)。
@@ -1801,7 +1801,7 @@
 > **EN**: The role another domain plays toward mentions: it registers one kind of object that can be pointed at, searches for the typed fragment among what this session can reach at that moment, checks at intake whether the object of a mention still exists, is allowed and has changed, and writes the short passage that the model receives. The session knows none of these kinds. The specification of mentions lists the official sources.
 
 - **形态**：属性
-- **出处**：[会话与工作：在话里指给 agent 看](../../product/sessions-and-work/design.md#在话里指给-agent-看)（rev 28）
+- **出处**：[会话与工作：在话里指给 agent 看](../../product/sessions-and-work/design.md#在话里指给-agent-看)（rev 29）
 - **别混 ①**：不是[入口来源](reach-and-availability.md#ul-command-entry-source--入口来源--command-entry-source)，那是对 `/` 的同一种角色，一次把全部项交全；点名来源按片段搜，一页一页给。
 - **别混 ②**：不是[文件来源](#ul-file-source--文件来源--file-source)，那是交给文件画法的一份内容。
 - **注意**：一个来源此刻搜不了，写明是哪一个，不当成没有找到。
@@ -1926,7 +1926,7 @@
 > **EN**: Giving one browser tab to the person to operate, and getting it back when the person is done. It is two flips of the tab holder: to the person when it is given, back to the agent after the person answers the card. The agent starts it with the `handoff` command, which raises a decision card. When the tab comes back, the facility reads the page again and the original call continues with the page's new state.
 
 - **形态**：过程
-- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 37）
+- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 38）
 - **别混**：不是 [agent 派发](#ul-agent-dispatch--agent-派发--agent-dispatch)的 `handoff` 方式，那是把工作交给另一个主会话。也不是会话单元在工作进程之间的单元交接，或研发流程里的交接信息包。**正文裸写「交接」不指它**
 - **注意 ①**：人答「交回」只表示人认为做完了。页面实际是什么状态，以设施重读的为准
 - **注意 ②**：人自己[接管](#ul-take-over--接管--take-over)一个标签再还回来，不出卡片，不是页面交接，只是标签归属的翻转
@@ -1939,7 +1939,7 @@
 > **EN**: The person presses a dedicated button to take one browser tab or one application window into their own hands and operate it in its picture. If the agent is operating it, the agent stops after the input already on its way and is told. If the agent has already given it to the person, the person still presses take over before they can operate it. Clicking or scrolling on the picture is not a take over.
 
 - **形态**：过程
-- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 37）；[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 37）
+- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 38）；[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 38）
 - **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)或[窗口交接](#ul-window-handoff--窗口交接--window-handoff)，那由 agent 发起并出卡片；也不是工作进程之间接管一个会话单元
 
 ### UL-breaker · 熔断 · Breaker
@@ -1949,7 +1949,7 @@
 > **EN**: The button the person presses when the agent is out of control in one place: one browser tab, one application window, one application, or every application on this machine. That place is locked at once, by a tab lock or a desktop lock. The step the agent is waiting on is interrupted, and the system tells the agent what happened. The run is not cancelled, and other places are not affected.
 
 - **形态**：过程
-- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 37）；[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 37）
+- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 38）；[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 38）
 - **别混**：不是取消一轮工作，也不是调用外部服务时按失败率断开的那种熔断
 
 ### UL-window-handoff · 窗口交接 · Window Handoff
@@ -1959,7 +1959,7 @@
 > **EN**: Giving one thing to the person to operate: one application window, all windows of one application, or one dialog of the system, and getting it back when the person is done. The agent starts it with the `handoff` command, which raises a decision card. For application windows it is two flips of the window holder: to the person when they are given, back to the session after the person answers the card. A dialog of the system is held by no session, so nothing flips. After it comes back, everything the agent saw before and every reference from then is void, and the agent looks again first.
 
 - **形态**：过程
-- **出处**：[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 37）
+- **出处**：[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 38）
 - **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)，那交的是 agent 自己浏览器里的一个标签。**正文裸写「交接」不指它**
 - **注意 ①**：人不等卡片、自己[接管](#ul-take-over--接管--take-over)一个窗口再还回来，只是窗口归属的翻转，不是窗口交接
 - **注意 ②**：卡片因工作结束而作废时没有第二次翻转：窗口留在人手里，到 agent 下一次用到它时收回，人也可以自己还
@@ -1971,7 +1971,7 @@
 > **EN**: A kind of decision card. The tool that raises it lists several fields for a person to fill in at once, and the person fills them in on the card and submits. Each field has a name, a description and a kind, and a field can be a secret field. Its answer gives, for each field, a value, a secret reference, or nothing. As with any other card, the person can submit free text instead, or decline.
 
 - **形态**：变体（父：[决策卡片](#ul-decision-card--决策卡片--decision-card)）
-- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 8）
+- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 9）
 - **别混**：不是[问询](#ul-inquiry--问询--inquiry)。问询一个问题一张卡，给候选项；表单卡一张卡多个字段，可以带加密字段
 
 ### UL-secret-field · 加密字段 · Secret Field
@@ -1981,7 +1981,7 @@
 > **EN**: A mark on one field of a form card. The field's value goes to the secret custody. It does not enter the card's answer, the session history, or anything given to the model, and the answer keeps only a secret reference. The card's issuer can set the mark, and the person can set it on a field the issuer left unmarked. The person cannot remove a mark the issuer set.
 
 - **形态**：属性
-- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 8）
+- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 9）
 - **注意**：有加密字段的表单卡必须写明[秘密去处](#ul-secret-destination--秘密去处--secret-destination)
 
 ### UL-secret-reference · 秘密引用 · Secret Reference
@@ -1991,7 +1991,7 @@
 > **EN**: An opaque token that stands in for a secret value in answers and tool parameters. It points to one value in the secret custody: the value of one secret field in one submission of a form card, or a value kept under the tenant. Whoever holds the token cannot read the value. Only the facility that consumes it takes the value, and only at its secret destination.
 
 - **形态**：属性
-- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 8）
+- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 9）
 - **注意**：指到一次提交的那一种只在卡片所属的那项工作还在时有效，工作结束后值被删除，引用失效
 - **别混**：不是[模型凭据](capabilities-and-composition.md#ul-model-credential--模型凭据--model-credential)或 MCP 凭据。那两样是秘密设置项，由人在设置里配（[资产与规则：配置资产的行为](../../product/assets-and-rules/design.md#配置资产的行为同时守住权限上界)（rev 16））
 
@@ -2002,7 +2002,7 @@
 > **EN**: Where a secret value may be used. It is fixed when the form card is registered and written on the card, so the person sees it before filling the card in. A secret reference can be taken only at its destination, and a mismatch is refused. The kinds of destination are a closed set: one website origin in the browser.
 
 - **形态**：属性
-- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 8）
+- **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 9）
 - **注意**：去处只收紧秘密能去的地方。一次动作许不许，仍由放行判断在发起点判
 
 ### UL-result-view · 结果界面 · Result View
@@ -2016,5 +2016,15 @@
 - **别混 ①**：不是[决策卡片](#ul-decision-card--决策卡片--decision-card)。卡片等人拿主意，结果界面只是看的
 - **别混 ②**：不是工具自带的画法。自带的由工具的作者画，结果界面由装了的 Plugin 从现成的样子里配；工具有自带画法时不用它
 - **弃用说法**：~~结果卡片~~、~~智能渲染~~
+
+### UL-notice-place · 通知归处 · Notice Place
+
+> **中**：来源给一条通知或一件持续事项标上的、它归在哪一处的引用，可以没有。同一归处的在面板上收成一块。通知只存、只答，不解释它，也不核它在不在。
+>
+> **EN**: The reference a source puts on a notification or a standing matter to say where it belongs; it may be absent. Those with the same place are shown as one block on the panel. Notification stores and returns it, and neither interprets it nor checks that it exists.
+
+- **形态**：属性
+- **出处**：[回来之后，在一个面板上看和处置](../../product/notifications/design.md#j-no02)（rev 9）
+- **别混**：不是通知的对象。对象说这条关于什么，订阅的范围按它判；归处只管摆在哪一块，不影响送给谁、多急
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

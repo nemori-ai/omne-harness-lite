@@ -252,8 +252,8 @@ catalogs:
       specifier: 0.0.8
       version: 0.0.8
     '@omne-harness/repo-toolchain':
-      specifier: 0.0.21
-      version: 0.0.21
+      specifier: 0.0.22
+      version: 0.0.22
     '@playwright/test':
       specifier: 1.64.1
       version: 1.64.1
@@ -496,7 +496,7 @@ importers:
         version: 0.0.8
       '@omne-harness/repo-toolchain':
         specifier: 'catalog:'
-        version: 0.0.21(vitest@4.1.11)
+        version: 0.0.22(vitest@4.1.11)
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 4.1.11(vitest@4.1.11)
@@ -1810,7 +1810,7 @@ importers:
         version: link:../apps/harness-server
       '@omne-harness/repo-toolchain':
         specifier: 'catalog:'
-        version: 0.0.21(vitest@4.1.11)
+        version: 0.0.22(vitest@4.1.11)
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -12352,7 +12352,7 @@ importers:
     devDependencies:
       '@omne-harness/repo-toolchain':
         specifier: 'catalog:'
-        version: 0.0.21(vitest@4.1.11)
+        version: 0.0.22(vitest@4.1.11)
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -12370,7 +12370,7 @@ importers:
     devDependencies:
       '@omne-harness/repo-toolchain':
         specifier: 'catalog:'
-        version: 0.0.21(vitest@4.1.11)
+        version: 0.0.22(vitest@4.1.11)
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -12385,7 +12385,7 @@ importers:
     devDependencies:
       '@omne-harness/repo-toolchain':
         specifier: 'catalog:'
-        version: 0.0.21(vitest@4.1.11)
+        version: 0.0.22(vitest@4.1.11)
       '@stryker-mutator/api':
         specifier: 'catalog:'
         version: 10.1.1
@@ -12412,7 +12412,7 @@ importers:
         version: link:../../packages/common/legal-identity
       '@omne-harness/repo-toolchain':
         specifier: 'catalog:'
-        version: 0.0.21(vitest@4.1.11)
+        version: 0.0.22(vitest@4.1.11)
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -12484,7 +12484,7 @@ importers:
     devDependencies:
       '@omne-harness/repo-toolchain':
         specifier: 'catalog:'
-        version: 0.0.21(vitest@4.1.11)
+        version: 0.0.22(vitest@4.1.11)
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -13925,8 +13925,8 @@ packages:
     resolution: {integrity: sha512-pTPIqo4IEJuGDA2HKV5cIJ1GhfMztTCQNz+BQl2B7nfNHUB0Bu0k4Z9yo2LjnyKkIhGTv9QvatmmAOafUf4P8A==}
     engines: {node: '>=24'}
 
-  '@omne-harness/repo-toolchain@0.0.21':
-    resolution: {integrity: sha512-eYulva9a1nFHOdzFC8sAaOHxrgFpcoYwZionAE+BWl2lNT28hTFo0gOxzut4Kcf8DpahnFVO+EeVWQha4hMKIw==}
+  '@omne-harness/repo-toolchain@0.0.22':
+    resolution: {integrity: sha512-WAbQ/NcY8SCQfviRgHEsk2ojOGzD5gg3DfJ3BkzTSm8NnAyrXyYDnTwl5PzcZZAEeAwhTiQlc9BcLJaGW7yvpw==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -21318,7 +21318,7 @@ snapshots:
 
   '@omne-harness/repo-config@0.0.8': {}
 
-  '@omne-harness/repo-toolchain@0.0.21(vitest@4.1.11)':
+  '@omne-harness/repo-toolchain@0.0.22(vitest@4.1.11)':
     dependencies:
       '@jscpd/core': 4.0.1
       '@jscpd/tokenizer': 4.0.1

@@ -60,7 +60,7 @@
 > **EN**: One stretch of a work thread: a context the model reads, together with every run and every call made within that context. It has an identity and a log of its own, and its work thread and its place in that thread are fixed when it is created. It outlives any single run and does not require that anyone has spoken. Once a continuity handoff has closed it, it is read-only and does not reopen.
 
 - **形态**：对象
-- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 28）
+- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 29）
 - **别混 ①**：**不是[终端会话](grounding-and-isolation.md#ul-terminal-session--终端会话--terminal-session)**。
   `Shell()` 开的那个是**执行环境里的东西**，两者毫无关系
 - **别混 ②**：不是[工作线](#ul-work-line--工作线--work-thread)。设置、授权、收件、归档与占着的资源归工作线；没有交接过的工作线只有一个会话，两者一一对应，这时说「这个会话」就是说这段对话。涉及交接时必须分清
@@ -136,7 +136,7 @@
 > sessions and scheduled job sessions are unattended. A continuity handoff does not change it.
 
 - **形态**：属性
-- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 28）
+- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 29）
 - **别混**：**不是协作模式。**协作模式是人选的做法（要不要 agent 来问），能改；值守是事实（有没有人可问），不能改。
   有人值守的会话选了 `auto-drive`，只关掉提问，仍然可以通知人；无人值守的会话什么模式都问不到人
 - **注意 ①**：**无人值守不放松权限**——需要人决定的动作被拒绝并说明没有人可以批准，不因此放行
@@ -156,7 +156,7 @@
 > saw, and none of the work the source has in progress.
 
 - **形态**：过程
-- **出处**：[官方工具：派发有三种模式](../../product/official-tools/design.md#三种派发模式)（rev 37）
+- **出处**：[官方工具：派发有三种模式](../../product/official-tools/design.md#三种派发模式)（rev 38）
 - **别混 ①**：**不是复制。**复制得到两份互不相干的内容；分叉之后前缀仍只有来源名下的一份，
   新会话读的是同一批记录
 - **别混 ②**：**不是共用一本日志。**一个会话仍然只有一个写入者；分叉之后来源写的，新会话看不见
@@ -170,7 +170,7 @@
 > **EN**: The process by which session governance closes the current session of a work thread and opens the next one to go on with the work, when repeated context compactions approach the fidelity limit or the session has taken the configured number of model steps. The current run ends as handed off, or as cancelled if the person stops it while it is winding up; in the same commit the old session becomes read-only and the new one opens with the handoff baton. After a cancelled ending the new session does not start on its own. It does not take place while the run still awaits unsettled work; work moved to the background does not count.
 
 - **形态**：过程
-- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 28） ·
+- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 29） ·
   [运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-可替换的上下文压缩服务)（rev 18）
 - **别混 ①**：不是 [agent 派发](interaction-and-dispatch.md#ul-agent-dispatch--agent-派发--agent-dispatch)的 `handoff` 模式。派发建出另一条工作线；接续交接不建工作线，也不改变任何关系
 - **别混 ②**：不是[会话分叉](#ul-session-fork--会话分叉--session-fork)。分叉共享前缀，两边各做各的；接续交接之后只有新会话在做，前面的原文留在旧会话里供只读检索
@@ -185,7 +185,7 @@
 > **EN**: The durable identity and governance boundary of one piece of work, which is what a person sees as one conversation. The inputs it receives, the settings and authorizations made for it, the external resources it holds and whether it is archived all belong to it. It consists of one session or several in turn, and at any moment only the last of them goes on with the work; a continuity handoff changes the session, not the thread. Its identity is assigned when it is created and is distinct from that of any session.
 
 - **形态**：对象
-- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 28）
+- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 29）
 - **别混 ①**：不是来源关系。agent 用 `handoff` 派出去的主会话也有来源，但那是另一件工作，自成一条工作线
 - **别混 ②**：不是[会话分叉](#ul-session-fork--会话分叉--session-fork)的几支。分叉之后两边各做各的，各成一条工作线
 - **别混 ③**：不是操作系统的线程，也不是模型 API 里的 thread。「工作线程」四个字指前者
@@ -216,7 +216,7 @@
 - **自动触发**：默认关闭，租户显式开启；自身及归档会级联影响的子会话均无未结束 Run、活跃模型／工具执行及待处理任务，连续空闲达到租户配置的时限（产品不规定固定天数）；标记常驻的主会话豁免；开展新工作终止旧计时，撤销归档后重新计时，进程重启不重置。
 - **输入处置**：归档取消待处理任务并保留历史；归档期间拒绝新任务，迟到执行事实只留痕、不入队，撤销归档不自动恢复已取消任务。
 - **形态**：过程
-- **出处**：[会话与工作：插队、取消工作和归档有不同影响范围](../../product/sessions-and-work/design.md#插队取消工作和归档有不同影响范围) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 28）；冻结会话的归档与撤销见 [#618 的决定](https://github.com/nemori-ai/omne-harness-lite/issues/618#issuecomment-6315367596)
+- **出处**：[会话与工作：插队、取消工作和归档有不同影响范围](../../product/sessions-and-work/design.md#插队取消工作和归档有不同影响范围) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 29）；冻结会话的归档与撤销见 [#618 的决定](https://github.com/nemori-ai/omne-harness-lite/issues/618#issuecomment-6315367596)
 - **别混 ①**：**不是删除。**会话的身份与历史一直在，**归档只让它从眼前收起来**
 - **别混 ②**：**不是[会话级沙箱的销毁](grounding-and-isolation.md#ul-session-sandbox--会话级沙箱--session-scoped-sandbox)。**
   那挂的是**沙箱自己的最大连续存活时间**，[同一节明写「会话可以无限期存在」](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)——
@@ -249,7 +249,7 @@
 > undoing that archival returns it to frozen, not to dormant.
 
 - **形态**：状态
-- **出处**：[会话产品页 常驻工具无法保持形状时，会话冻结](../../product/sessions-and-work/design.md#frozen)（rev 28）；[#618 的决定](https://github.com/nemori-ai/omne-harness-lite/issues/618#issuecomment-6315367596)（PanQiWei 2026-10-21 裁定：冻结是独立的会话状态，不是归档）；判定条件见已采用的 [RFC-0012 会话常驻集合的规则](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#会话常驻集合的规则r1r5)（R5b）
+- **出处**：[会话产品页 常驻工具无法保持形状时，会话冻结](../../product/sessions-and-work/design.md#frozen)（rev 29）；[#618 的决定](https://github.com/nemori-ai/omne-harness-lite/issues/618#issuecomment-6315367596)（PanQiWei 2026-10-21 裁定：冻结是独立的会话状态，不是归档）；判定条件见已采用的 [RFC-0012 会话常驻集合的规则](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#会话常驻集合的规则r1r5)（R5b）
 - **别混 ①**：不是[会话归档](#ul-session-archival--会话归档--session-archival)。冻结不中断在途的运行；归档会中断未完成的工具执行与模型响应
 - **别混 ②**：不是休眠。休眠的会话可以开始新的运行，冻结的会话不能
 - **注意 ①**：只在采用点判定。「耐久地不可装载」要有耐久证据：实现包的摘要缺失，或装载被确定性拒绝。实现暂时缺席、状态未知或被撤权时，会话用[替换件](reach-and-availability.md#ul-stand-in--替换件--stand-in)，不冻结
@@ -297,7 +297,7 @@
 
 - **形态**：属性
 - **出处**：[PF-015 §4 会话运行模式](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#会话运行模式)（rev 21）；
-  它在[放行四步](../../product/official-tools/design.md#动作放行与环境准入)（rev 37）里是第 ④ 步
+  它在[放行四步](../../product/official-tools/design.md#动作放行与环境准入)（rev 38）里是第 ④ 步
 - **⚠️ 别混**：**`auto_permission` 决定「准不准」，执行环境那一维的 `auto_place` 决定「落在哪」**——
   两者会在同一次执行里一前一后出现。**两个名字特意分开取，就是为了不撞**
   （`auto_place` 是[执行环境权限](grounding-and-isolation.md#ul-execution-environment-permission--执行环境权限--execution-environment-permission)的一档，归 PF-005）。
@@ -500,7 +500,7 @@
 > holds while still alive.
 
 - **形态**：状态
-- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 28）；「不可逆且只有一个出口」的历史来源 [PF-012 §6.6](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#66-终态不可逆且只有一个出口)（rev 25）
+- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 29）；「不可逆且只有一个出口」的历史来源 [PF-012 §6.6](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#66-终态不可逆且只有一个出口)（rev 25）
 - **别混**：**不是[终局](execution-and-outcome.md#ul-terminal-disposition--终局--terminal-disposition)**——
   终局说的是**一件[非常态](execution-and-outcome.md#ul-off-nominal--非常态--off-nominal)**走完了整条阶梯，
   这一条说的是**这一次运行**的结局。**两条线各走各的**：Run 已经落了终态，那件非常态可能还在往外交
@@ -611,7 +611,7 @@
 > one, recording which ones before stopping them).
 
 - **形态**：属性
-- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 28）
+- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 29）
 - **别混**：**不是[会话值守](#ul-session-attendance--会话值守--session-attendance)**——值守说有没有人可等；收口处置说取消时在途的调用怎么办。两项各自随创建固定
 - **注意**：取「撤回」的只有[承载会话](interaction-and-dispatch.md#ul-carrier-session--承载会话--carrier-session)；别的会话都取「交保管」
 
@@ -1027,7 +1027,7 @@
 > the middle of a Run changes only current availability.
 
 - **形态**：位置
-- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#resident-tools)（rev 19）；已采用的 [RFC-0012 会话常驻集合的规则](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#会话常驻集合的规则r1r5)（采用点判定表与刷新点表）；新 Run 开始与显式 reload 两个入口见 [项目要求 SYS-COMPOSITION](../../../../docs/requirements.md#定义装配与活体sys-composition)
+- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#resident-tools)（rev 20）；已采用的 [RFC-0012 会话常驻集合的规则](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#会话常驻集合的规则r1r5)（采用点判定表与刷新点表）；新 Run 开始与显式 reload 两个入口见 [项目要求 SYS-COMPOSITION](../../../../docs/requirements.md#定义装配与活体sys-composition)
 - **别混**：不是当下可用性的核对时点。可用性每次尝试开始时核对，Run 中途也可以变
 - **注意**：会话初始化不判冻结，也不谈前进；它只确定集合与每一项的首次定义
 
@@ -1179,7 +1179,7 @@
 > **EN**: A finite commission on the work of a session that states what counts as done, how it is measured and when to stop. It has its own identity and revisions, spans several runs of that work, is set, revised, paused and cancelled by its owner, and ends with one outcome. The work has at most one that has not ended, and it stays the same one when a continuity handoff moves the work to another session.
 
 - **形态**：对象
-- **出处**：[目标](../../product/goals/design.md#产品需求描述)（rev 4）
+- **出处**：[目标](../../product/goals/design.md#产品需求描述)（rev 5）
 - **别混**：不是[运行](#ul-run--运行--run)：一个目标跨若干运行。不是[会话协作模式](#ul-session-collaboration-mode--会话协作模式--session-collaboration-mode)：设目标不改模式。它不授予任何权限，也不决定什么时候再触发一次工作。
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
@@ -1191,7 +1191,7 @@
 > **EN**: One condition of achievement in a session goal: a statement of what holding looks like, with where its evidence comes from and what that evidence must show. Where the evidence comes from fixes who judges the criterion. The goal is achieved only when every criterion holds.
 
 - **形态**：属性
-- **出处**：[目标](../../product/goals/design.md#目标的正文)（rev 4）
+- **出处**：[目标](../../product/goals/design.md#目标的正文)（rev 5）
 - **别混**：不是做的步骤，也不是进度。判据之间没有权重：做到一部分也行，只能写成一条退出路径。
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
@@ -1203,7 +1203,7 @@
 > **EN**: A legitimate way to stop that a session goal declares in advance: the situation in which to stop, what to hand over, and whether stopping this way counts as success or failure.
 
 - **形态**：属性
-- **出处**：[目标](../../product/goals/design.md#目标的正文)（rev 4）
+- **出处**：[目标](../../product/goals/design.md#目标的正文)（rev 5）
 - **别混**：不是取消：取消是主人的动作，不算成功也不算失败。不是[运行终态](#ul-run-terminal-state--运行终态--run-terminal-state)。
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
@@ -1215,7 +1215,7 @@
 > **EN**: The check made against a session goal when the agent is about to end a run. It first yields an observation for every criterion and exit path; fixed rules then decide whether the goal ends, continues, waits for evidence, or pauses for a person. The same check is made when awaited evidence arrives while no run is going.
 
 - **形态**：过程
-- **出处**：[目标](../../product/goals/design.md#推进与收场)（rev 4）
+- **出处**：[目标](../../product/goals/design.md#推进与收场)（rev 5）
 - **别混**：不是放行判断：放行判断回答一个动作许不许，目标判定回答这份委托完没完。判定不要求目标必须达成。
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
@@ -1227,7 +1227,7 @@
 > **EN**: One taking of evidence for the criteria of a session goal that cannot be judged on the spot: a batch of criteria goes to a party independent of the working agent, which runs a command again in a clean copy or checks by hand as the written method says, and hands back a reading for each criterion.
 
 - **形态**：对象
-- **出处**：[目标](../../product/goals/design.md#一条判据由谁判)（rev 4）
+- **出处**：[目标](../../product/goals/design.md#一条判据由谁判)（rev 5）
 - **别混**：不是目标判定：判定读干活的 agent 留下的证据，不动手；查验自己动手。查验交回的是读数，不是结论，目标达没达成仍由判定的规则算。也不是派发：派发是会话里的 agent 交出一份工作，查验由系统发起，干活的 agent 加不进一个字。同一个目标、同一个修订、之后没有再写过文件的，是同一次查验。
 
 ### UL-goal-progress-list · 目标进展清单 · Goal Progress List
@@ -1237,7 +1237,7 @@
 > **EN**: The record a working agent keeps for a session goal: where each criterion stands, which tool call its evidence points to, blockers and deliverables. It is the agent's claim, not evidence.
 
 - **形态**：属性
-- **出处**：[目标](../../product/goals/design.md#谁说了算)（rev 4）
+- **出处**：[目标](../../product/goals/design.md#谁说了算)（rev 5）
 - **别混**：不是目标的正文：正文由主人确认，清单由 agent 维护。算不算成立看它指到的真实工具结果，不看清单怎样写。
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
@@ -1249,5 +1249,65 @@
 > **EN**: The single conclusion recorded when a session goal ends: achieved, ended by an exit path, unattainable, stalled, judgment unavailable, aborted, or cancelled. It does not change afterwards.
 
 - **形态**：状态
-- **出处**：[目标](../../product/goals/design.md#推进与收场)（rev 4）
+- **出处**：[目标](../../product/goals/design.md#推进与收场)（rev 5）
 - **别混**：不是[运行终态](#ul-run-terminal-state--运行终态--run-terminal-state)：一个目标跨若干运行，运行完成不等于目标达成。暂停不是结局。
+
+### UL-long-run · 长程 · Long Run
+
+> **中**：一条[工作线](#ul-work-line--工作线--work-thread)被人打开的一种开法：打开之后，人在这条线上说的每句话、外面的每处变化都要有交代，没交代、没办到的收不了工。只有人能打开，打开之后关不掉。
+>
+> **EN**: A way of running a work thread that a person turns on. From then on everything the person says there and every change from outside must be accounted for, and the agent cannot end its turn quietly while something is still open. Only a person can turn it on, and it cannot be turned off.
+
+- **形态**：属性
+- **出处**：[长程](../../product/long-run/design.md#产品需求描述)（rev 1）
+- **别混**：不是[会话目标](#ul-session-goal--会话目标--session-goal)。目标是一份有结局的委托；长程没有结局，一条线上可以先后有很多份目标
+
+返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
+
+### UL-long-run-book · 长程账 · Long-Run Book
+
+> **中**：一条开了长程的工作线所带的那一份记录：现行的[长程要求](#ul-long-run-ask--长程要求--long-run-ask)、每句话与每处变化的[长程交代](#ul-long-run-disposition--长程交代--long-run-disposition)、[长程凭据](#ul-long-run-evidence--长程凭据--long-run-evidence)，以及每处还差的在谁手上。一条工作线至多一份，随它换会话，不存原话。
+>
+> **EN**: The one record a work thread with a long run carries: the asks that stand, what each thing said and each outside change came to, the evidence for what is met, and in whose hands each open ask is. A thread has at most one, it survives a continuity handoff, and it keeps references to what was said, not the words.
+
+- **形态**：对象
+- **出处**：[每句话、每处变化，都要有交代](../../product/long-run/design.md#每句话每处变化都要有交代)（rev 1）
+- **别混**：不是记忆。记忆答知道什么，账答还欠什么。不是[目标进展清单](#ul-goal-progress-list--目标进展清单--goal-progress-list)：那是 agent 的说法
+
+返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
+
+### UL-long-run-ask · 长程要求 · Long-Run Ask
+
+> **中**：长程账上人此刻要的一件事，大小以人能单独说「这条对」或「这条不对」为准。它由人的话生出、改动与撤销，带着自己是第几次说法；办一次，或每期都要办。
+>
+> **EN**: One thing the person wants now, as the long-run book holds it, sized so that the person can say of it alone that it is right or not. It is made, changed and dropped only by what the person says, it carries which wording it is on, and it is due once or every period.
+
+- **形态**：对象
+- **出处**：[要求与凭据](../../product/long-run/design.md#要求与凭据)（rev 1）
+- **别混**：不是待办条目，那由 agent 自己拆。不是[目标判据](#ul-goal-criterion--目标判据--goal-criterion)，判据属于一份目标，随它收场
+
+返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
+
+### UL-long-run-disposition · 长程交代 · Long-Run Disposition
+
+> **中**：人的一句话或外面的一处变化在长程账上的归结：它成了、改了、撤了、重开了哪几条要求，答了哪一条，或者为什么不用做什么。每一句、每一处恰有一个；一个可以牵动好几条要求。
+>
+> **EN**: What one thing the person said, or one change from outside, came to in the long-run book: the asks it made, changed, dropped or reopened, the one it answered, or why nothing needs doing. Each has exactly one, and one may touch several asks.
+
+- **形态**：属性
+- **出处**：[每句话、每处变化，都要有交代](../../product/long-run/design.md#每句话每处变化都要有交代)（rev 1）
+- **别混**：不是[输入的去向](interaction-and-dispatch.md#ul-input-fate--输入的去向--input-fate)。去向说一条输入走到哪一步、哪一轮取走；交代说它的意思成了什么
+
+返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
+
+### UL-long-run-evidence · 长程凭据 · Long-Run Evidence
+
+> **中**：说一条长程要求已经办到的依据：看到了什么，怎样再看一眼，谁看的，凭哪几次工具调用，撑的是要求的第几次说法。要求改口、看过的成品又变，或人说不对时，它不再撑得住。没法核的写明没法核，不算办到。
+>
+> **EN**: The ground for saying that a long-run ask is met: what was seen, how to look again, who looked, which tool calls it rests on and which wording of the ask it is for. It stops holding when the ask is reworded, when what was looked at changes, or when the person says it is wrong. What cannot be checked says so and does not count as met.
+
+- **形态**：属性
+- **出处**：[要求与凭据](../../product/long-run/design.md#要求与凭据)（rev 1）
+- **别混**：不是[模型凭据](capabilities-and-composition.md#ul-model-credential--模型凭据--model-credential)那类秘密，也不授予权限
+
+返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

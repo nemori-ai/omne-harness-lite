@@ -77,7 +77,7 @@ const optional = (shape: typeof text | typeof json, says?: string) => ({
   optional: true as const,
   ...(says === undefined ? {} : { says }),
 })
-const AS_THE_TOOL = 'the params of the command of the same name of the tool Models'
+const AS_THE_TOOL = 'as the command of the tool Models'
 const ENDS = 'refused with why; unavailable, also when it did not end in 25 s; unknown'
 
 export const modelsPortEntry = (ctx: Context, asking: Asking) => ({
