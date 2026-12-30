@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { decodeProviderName, type ProviderName } from '@omne-harness/model-contract'
+import type { ProviderName } from '@omne-harness/model-contract'
 import {
   CATALOG_KINDS,
   MODEL_PROVIDER_CATEGORY,
@@ -18,22 +18,29 @@ import {
 // Trees whose cases are about something other than a tenant's choice of models: every model of every
 // provider the release brings is on.
 
-const providerOf = (name: string): ProviderName => {
-  const decoded = decodeProviderName(name)
-  if (!('ok' in decoded)) throw new Error('provider name')
-  return decoded.ok
-}
 const PROVIDERS = officialSupplierProviders()
-const modelsOf = (provider: ProviderName, kind: CatalogKind) =>
-  officialCatalog(provider, () => true)
-    .filter(entry => entry.kind === kind)
-    .map(entry => entry.model)
-const allOn = (provider: ProviderName) => ({
-  llm: new Set(modelsOf(provider, 'llm')),
-  decisions: new Set(modelsOf(provider, 'decisions')),
-  live: new Set(modelsOf(provider, 'live')),
-  generation: new Set(modelsOf(provider, 'generation')),
-})
+
+type Models = Readonly<Record<CatalogKind, ReadonlySet<string>>>
+const modelsOf = (provider: ProviderName): Models => {
+  const catalog = officialCatalog(provider, () => true)
+  const ofKind = (kind: CatalogKind) =>
+    new Set(catalog.filter(entry => entry.kind === kind).map(entry => entry.model))
+  return {
+    llm: ofKind('llm'),
+    decisions: ofKind('decisions'),
+    live: ofKind('live'),
+    generation: ofKind('generation'),
+  }
+}
+// Building a catalog makes every official model anew, and a tree reads its preferences for each route it resolves.
+const ALL_ON: ReadonlyMap<string, Models> = new Map(
+  PROVIDERS.map(provider => [provider, modelsOf(provider)]),
+)
+const allOn = (provider: string): Models => {
+  const on = ALL_ON.get(provider)
+  if (on === undefined) throw new Error(`${provider} is no provider of the release`)
+  return on
+}
 
 /** Serves the preferences directly, for a tree without the model-credential row. */
 export const everyModelOnRow = defineRow({
@@ -46,7 +53,7 @@ export const everyModelOnRow = defineRow({
     apply(ctx: Context) {
       serveModelPreferences(ctx, {
         read: async ({ provider }) => ({
-          ok: { enabled: allOn(providerOf(provider)), efforts: new Map() },
+          ok: { enabled: allOn(provider), efforts: new Map() },
         }),
       })
     },
@@ -72,7 +79,7 @@ export const everyModelSwitchedOnRow = defineRow({
             value: Object.fromEntries(
               CATALOG_KINDS.map(kind => [
                 kind,
-                Object.fromEntries(modelsOf(provider, kind).map(model => [model, true])),
+                Object.fromEntries([...allOn(provider)[kind]].map(model => [model, true])),
               ]),
             ),
           },
