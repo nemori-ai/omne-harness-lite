@@ -52,6 +52,8 @@ const SAME = {
   proposals: [],
 } as unknown as Omit<GoalRecord, keyof Kept>
 const whole = (kept: Kept): GoalRecord => ({ ...SAME, ...kept })
+/** Whatever a reminder is for, it begins a round: only one that waits for its moment is another matter. */
+const START = { kind: 'start', request: 'r' } as const
 let goal: Kept | null = null
 /** The last round of the session, and how it stands. */
 let round: Round = 'none'
@@ -66,13 +68,19 @@ const theirRead = () => goal?.examination.attested['A2' as never] as Read | unde
 
 /** What nothing here reads is the same everywhere. */
 function put({ state, readings, examination, observed, wake }: Kept) {
+  if (state.status === 'settled') {
+    // Nothing moves a goal that is over: how it got there is told by its outcome and what the person read.
+    round = 'none'
+    goal = { state, readings: NO_READINGS, wake: null, observed: null, examination }
+    return
+  }
   // Coming no closer is the matter of the verdict table.
-  const still = state.status === 'settled' ? state : { ...state, stalled: 0, gap: null }
+  const still = { ...state, stalled: 0, gap: null }
   goal = {
     state: still,
     readings,
     examination,
-    wake: wake === null ? null : { ...wake, request: 'r' },
+    wake: wake === null || wake.kind === 'again' ? wake && { ...wake, request: 'r' } : START,
     observed: observed?.answer === 'tell' ? { call: 'c', answer: 'tell' } : null,
   }
 }
@@ -100,7 +108,7 @@ export const doSet = () => {
   put({
     state: step.next,
     readings: NO_READINGS,
-    wake: { kind: 'start', request: 'r' },
+    wake: START,
     observed: null,
     examination: NO_EXAMINATION,
   })
@@ -111,7 +119,7 @@ export const doSet = () => {
 export const doWrites = () => {
   const read = theirRead()
   if (goal?.state.status !== 'active' || round !== 'going' || read === undefined) return
-  const old = { ...read, key: { ...read.key, written: 'earlier' } }
+  const old = { ...read, value: 'holds', key: { ...read.key, written: 'earlier' } }
   goal = { ...goal, examination: { ...goal.examination, attested: { A2: old } as never } }
 }
 
@@ -136,13 +144,12 @@ export const doFinishes = (found: 'holds' | 'fails' | 'silent') => {
   if (step.kind !== 'next') return fault('a check of the goal as it stands was not taken')
   put(step.record)
   if (step.answer === 'continue') return told()
-  round = 'completed'
+  if (!over()) round = 'completed'
 }
 
 export const doFails = () => {
-  if (over() || round !== 'going') return
+  if (goal === null || over() || round !== 'going') return
   round = 'failed'
-  if (goal === null) return
   const next = interrupted(whole(goal), { call: 'c', execution: LAST, now: NOW, limits: LIMITS })
   if (next !== null) put(next)
 }
@@ -168,13 +175,13 @@ export const doPersonSpeaks = () => {
   if (goal !== null && !over() && round !== 'going') begins()
 }
 export const doPersonStops = () => {
-  if (!over() && round === 'going') round = 'cancelled'
+  if (goal !== null && !over() && round === 'going') round = 'cancelled'
 }
 export const doPersonSays = (kind: 'pause' | 'resume') => {
   if (goal === null || over()) return
   const step = transition(goal.state, { kind })
   if (step.kind !== 'changed') return
-  const wake = step.effects.includes('wake') ? ({ kind: 'resume', request: 'r' } as const) : null
+  const wake = step.effects.includes('wake') ? START : null
   put({ ...goal, state: step.next, wake })
   told()
 }
