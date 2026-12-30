@@ -13,6 +13,7 @@
 - `CombinationManifestResult` · `types.d.ts`
 - `CombinationProblem` · `types.d.ts`
 - `CombinationRegistrationV2` · `types.d.ts`
+- `CommitAnswer` · `commit-answer.d.ts`
 - `CommitNotice` · `types.d.ts`
 - `CommitOptions` · `types.d.ts`
 - `CommitPosition` · `types.d.ts`
@@ -46,6 +47,7 @@
 - `MigrationDescriptor` · `types.d.ts`
 - `MigrationRef` · `types.d.ts`
 - `NotCommittedV2` · `types.d.ts`
+- `NotDone` · `commit-answer.d.ts`
 - `OperationIdentityV1` · `types.d.ts`
 - `OwnerDomainAccess` · `owner-domains.d.ts`
 - `ParticipantDescriptor` · `types.d.ts`
@@ -111,12 +113,15 @@
 - `WorkerCode` · `types.d.ts`
 - `combinationManifest` · `manifest.d.ts`
 - `commandTextBytes` · `text-chunks.d.ts`
+- `commitAnswer` · `commit-answer.d.ts`
 - `commitRejectionNature` · `rejection.d.ts`
 - `inputDigestV2` · `digest.d.ts`
 - `inputDigestV2Written` · `digest.d.ts`
 - `isOwnerDomain` · `owner-domains.d.ts`
 - `manifestDigest` · `manifest.d.ts`
 - `noticeIsNewer` · `types.d.ts`
+- `readUnavailableNature` · `rejection.d.ts`
+- `registerRejectionNature` · `rejection.d.ts`
 - `sessionDomainOf` · `owner-domains.d.ts`
 - `slotDomainOf` · `owner-domains.d.ts`
 - `textChunks` · `text-chunks.d.ts`
@@ -186,6 +191,27 @@ export declare function canonicalJson(value: unknown): string;
 export declare function jsonShape(value: JsonValue): Readonly<{
     depth: number;
 }>;
+```
+
+## 声明文件 `commit-answer.d.ts`
+
+```ts
+import { type RejectionNature } from './rejection.ts';
+import type { CommitReceiptV2, CommitRejectReason, CommitResultV2 } from './types.ts';
+export type NotDone = Readonly<{
+    kind: 'not-done';
+    nature: RejectionNature;
+    reason: CommitRejectReason | 'identity_conflict';
+    said: string;
+}>;
+export type CommitAnswer = Readonly<{
+    kind: 'settled';
+    receipt: CommitReceiptV2;
+}> | NotDone | Readonly<{
+    kind: 'unknown';
+    said: string;
+}>;
+export declare function commitAnswer(result: CommitResultV2): CommitAnswer;
 ```
 
 ## 声明文件 `cordis.d.ts`
@@ -310,7 +336,8 @@ export type * from './types.ts';
 export { noticeIsNewer } from './types.ts';
 export { combinationManifest, manifestDigest } from './manifest.ts';
 export { inputDigestV2, inputDigestV2Written } from './digest.ts';
-export { commitRejectionNature, type RejectionNature } from './rejection.ts';
+export { commitAnswer, type CommitAnswer, type NotDone } from './commit-answer.ts';
+export { commitRejectionNature, readUnavailableNature, registerRejectionNature, type RejectionNature, } from './rejection.ts';
 export { isOwnerDomain, sessionDomainOf, slotDomainOf } from './owner-domains.ts';
 export { commandTextBytes, textChunks } from './text-chunks.ts';
 export type { OwnerDomainAccess } from './owner-domains.ts';
@@ -359,9 +386,11 @@ export declare function registrationText(result: RegisterResultV2): string;
 ## 声明文件 `rejection.d.ts`
 
 ```ts
-import type { CommitRejectReason } from './types.ts';
+import type { CommitRejectReason, ReadUnavailableReason, RegisterRejectReason } from './types.ts';
 export type RejectionNature = 'temporary' | 'definite';
 export declare const commitRejectionNature: (reason: CommitRejectReason) => RejectionNature;
+export declare const registerRejectionNature: (reason: RegisterRejectReason) => RejectionNature;
+export declare const readUnavailableNature: (reason: ReadUnavailableReason) => RejectionNature;
 ```
 
 ## 声明文件 `testing/builders.d.ts`

@@ -1,8 +1,11 @@
-import type { CommitRejectReason } from './types.ts'
+import type { CommitRejectReason, ReadUnavailableReason, RegisterRejectReason } from './types.ts'
 
+/** `definite`: asking again in this process gets the same refusal. */
 export type RejectionNature = 'temporary' | 'definite'
 
-const COMMIT_NATURE: Readonly<Record<CommitRejectReason, RejectionNature>> = {
+type Natures<R extends string> = Readonly<Record<R, RejectionNature>>
+
+const COMMIT_NATURE: Natures<CommitRejectReason> = {
   closing: 'temporary',
   queue_full: 'temporary',
   writer_not_current: 'temporary',
@@ -21,5 +24,40 @@ const COMMIT_NATURE: Readonly<Record<CommitRejectReason, RejectionNature>> = {
   participant_dependency_missing: 'definite',
 }
 
+const REGISTER_NATURE: Natures<RegisterRejectReason> = {
+  closing: 'temporary',
+  queue_full: 'temporary',
+  writer_not_current: 'temporary',
+  domain_unavailable: 'temporary',
+  field_missing: 'definite',
+  participant_empty: 'definite',
+  participant_repeated: 'definite',
+  material_unavailable: 'definite',
+  combination_invalid: 'definite',
+  manifest_mismatch: 'definite',
+  domain_occupied: 'definite',
+  registration_conflict: 'definite',
+}
+
+const READ_NATURE: Natures<ReadUnavailableReason> = {
+  closing: 'temporary',
+  queue_full: 'temporary',
+  domain_unavailable: 'temporary',
+  schema_unavailable: 'temporary',
+  queue_timeout: 'temporary',
+  read_timeout: 'temporary',
+  worker_exited: 'temporary',
+  read_failed: 'temporary',
+  invalid: 'definite',
+  read_limit: 'definite',
+  handler_unavailable: 'definite',
+}
+
 export const commitRejectionNature = (reason: CommitRejectReason): RejectionNature =>
   COMMIT_NATURE[reason]
+
+export const registerRejectionNature = (reason: RegisterRejectReason): RejectionNature =>
+  REGISTER_NATURE[reason]
+
+export const readUnavailableNature = (reason: ReadUnavailableReason): RejectionNature =>
+  READ_NATURE[reason]
