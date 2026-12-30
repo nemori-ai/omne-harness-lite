@@ -117,7 +117,9 @@ describe('an item a session may have its own value of', () => {
 
   it('is kept to some agents, or told where a session begins, only when a session can have its own', () => {
     const told = { presentation: { ...open.presentation, opening: 'It costs more.' } }
-    for (const more of [{ sessionsOf: ['researcher'] }, told]) {
+    const none = item('x', { sessionsOf: [], perSession: true })
+    expect(defineSettings(definitionOf(none)).kind).toBe('invalid_input')
+    for (const more of [{ sessionsOf: ['researcher', 'writer'] }, told]) {
       expect(defineSettings(definitionOf(item('x', more))).kind).toBe('invalid_input')
       const given = item('x', { ...more, perSession: true })
       expect(defineSettings(definitionOf(given)).kind).toBe('defined')

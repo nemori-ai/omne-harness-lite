@@ -280,6 +280,16 @@ describe('a name alone beside other open work, where no copy could be laid', () 
     expect([beside.state, beside.isolation]).toEqual(['started', null])
   })
 
+  it('still has to say which while what is attached cannot be read', async () => {
+    const w = isolated()
+    valueOf(await w.ask(unsaid))
+    w.isolation.readable(false)
+    expect(await w.ask({ ...unsaid, call: 'c-2', name: '优惠券' })).toEqual({
+      kind: 'refused',
+      reason: 'isolation-unsaid',
+    })
+  })
+
   it('is taken as shared where no copies are laid at all', async () => {
     const w = world()
     w.sessions.work(TENANT, PARENT, { kind: 'usable', place: 'shop' })

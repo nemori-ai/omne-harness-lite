@@ -94,6 +94,16 @@ describe('list-session-settings', () => {
     })
   })
 
+  it('carries what is told where a session begins, for a setting that has it', async () => {
+    const { list } = await world([setting({ opening: '这样更贵。' }), setting()])
+    const answer = await list()
+    if (answer.outcome !== 'succeeded') throw new Error(answer.outcome)
+    expect(answer.body.settings.map(each => 'opening' in each && each.opening)).toEqual([
+      '这样更贵。',
+      false,
+    ])
+  })
+
   it('is not an empty list while the settings, or the session, cannot be read', async () => {
     for (const held of [undefined, 'throw'] as const) {
       const { made, list } = await world()
