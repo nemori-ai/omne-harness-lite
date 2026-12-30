@@ -232,6 +232,17 @@ export function mutateAll(
   })
 }
 
+/** pqw puts the sandbox of a member right below the root one level deeper, so paths that go up miss. */
+export function unmeasurable(member: ChangedMember): MemberMutation | undefined {
+  if (member.path.includes('/')) return undefined
+  return {
+    member: member.path,
+    json: '',
+    error:
+      '成员只在仓库根下一层，变异的沙箱比成员深一层，往上走的相对路径在沙箱里指错地方，没有起变异',
+  }
+}
+
 export const invalid = (m: MemberMutation): boolean =>
   m.error !== undefined || m.result?.summary.valid === false
 

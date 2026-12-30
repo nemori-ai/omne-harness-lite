@@ -639,3 +639,28 @@ it('mutation refuses a named test it cannot use, says paths start at the reposit
     expect(d.printed.join('\n')).toContain('路径从仓库根写')
   }
 })
+
+it('mutation says at once that a member one level below the root cannot be measured, and measures the others', async () => {
+  const shallow = (changed: string[]) =>
+    fakeRepo({
+      changedFiles: () => changed,
+      members: () => [member('benchmarks'), member('tools/t')],
+    })
+  const { calls, exec } = planned(['benchmarks/src/a.ts:1-10'])
+  const alone = deps({ repo: shallow(['benchmarks/src/a.ts']), exec })
+  expect(await closeoutMutation(['--base', 'B', '--out', scratch()], alone)).toBe(1)
+  expect(calls.every(call => call.args.includes('--plan-only'))).toBe(true)
+  expect(alone.printed.join('\n')).toMatch(/benchmarks：测量无效（.*沙箱比成员深一层/u)
+
+  calls.length = 0
+  const both = deps({ repo: shallow(['benchmarks/src/a.ts', 'tools/t/src/a.ts']), exec })
+  expect(await closeoutMutation(['--base', 'B', '--out', scratch()], both)).toBe(1)
+  const run = calls.filter(call => !call.args.includes('--plan-only'))
+  expect(
+    run.map(
+      call => call.args.find(arg => arg.startsWith('--filter=')) ?? valueOf(call.args, '--project'),
+    ),
+  ).toEqual(['--filter=@omne-harness/t^...', 'tools/t'])
+  expect(both.printed.some(line => line.startsWith('tools/t：杀死'))).toBe(true)
+  expect(both.printed.join('\n')).toMatch(/benchmarks：测量无效/u)
+})

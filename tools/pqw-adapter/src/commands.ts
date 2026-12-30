@@ -11,6 +11,7 @@ import {
   mutationLines,
   planLines,
   rangeLines,
+  unmeasurable,
   unusableTests,
   upstreamBuildArgs,
   type MemberMutation,
@@ -172,10 +173,13 @@ async function runMutation(deps: Deps, range: MutationRange): Promise<number> {
   const empty = sized.filter(entry => entry.lines === 0)
   if (empty.length > 0)
     deps.print(`范围为空、不变异：${empty.map(entry => entry.member.path).join('、')}`)
-  const planned = sized.filter(entry => entry.lines > 0)
-  if (planned.length === 0) return 0
-  if (!(await build(deps, upstreamBuildArgs(planned.map(entry => entry.member.name))))) return 1
-  const results = await mutateAll(planned, context, deps.cpus)
+  const withCode = sized.filter(entry => entry.lines > 0)
+  if (withCode.length === 0) return 0
+  const refused = withCode.flatMap(entry => unmeasurable(entry.member) ?? [])
+  const planned = withCode.filter(entry => unmeasurable(entry.member) === undefined)
+  const names = planned.map(entry => entry.member.name)
+  if (names.length > 0 && !(await build(deps, upstreamBuildArgs(names)))) return 1
+  const results = [...refused, ...(await mutateAll(planned, context, deps.cpus))]
   for (const line of mutationLines(results)) deps.print(line)
   return mutationExitCode(results)
 }
