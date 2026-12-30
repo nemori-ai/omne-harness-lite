@@ -43,6 +43,11 @@ export function tenantTextOf(tenant: TenantId): string | undefined {
 
 type Admitted = Readonly<{ caller: GoalCaller; by: string; goals: GoalFace }>
 
+/** The reasons are a closed list since the first revision: one that came later is told beside the nearest of them. */
+function stateBody({ reason }: Extract<GoalRefusal, { kind: 'state' }>) {
+  return reason === 'budget-used-up' ? { reason: 'not-its-cause', because: reason } : { reason }
+}
+
 /** What a refusal of the domain is to a client. `shown` says which refusals this operation can meet; any other one is no basis, not a made-up answer. */
 function refusalOf<K extends Name>(
   reason: GoalRefusal,
@@ -53,7 +58,7 @@ function refusalOf<K extends Name>(
     if (reason.kind === 'invalid' && shown.invalid)
       return { outcome: 'invalid', body: { issues: reason.issues.map(issue => ({ ...issue })) } }
     if (reason.kind === 'state' && shown.state)
-      return { outcome: 'conflict', body: { reason: reason.reason } }
+      return { outcome: 'conflict', body: stateBody(reason) }
     if (reason.kind === 'another-goal' && shown.state)
       return { outcome: 'conflict', body: { reason: 'another-goal' } }
     return UNAVAILABLE
@@ -94,7 +99,11 @@ export function createGoalContribution(
   const proposalOf = (body: Body<'write-goal'>): Proposal =>
     body.proposal.kind === 'set'
       ? { kind: 'set', draft: plainOf(body.proposal.draft) }
-      : { kind: 'revise', changes: plainOf(body.proposal.changes) }
+      : {
+          kind: 'revise',
+          changes: plainOf(body.proposal.changes),
+          ...(body.proposal.goesOn === true ? { goesOn: true } : {}),
+        }
 
   return {
     protocol: goalProtocol,

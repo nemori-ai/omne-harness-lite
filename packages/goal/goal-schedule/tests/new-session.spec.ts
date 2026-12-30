@@ -528,6 +528,10 @@ describe('inspect', () => {
     [{ kind: 'stalled' }, { report: 'failed', reason: 'stalled' }],
     [{ kind: 'judge-unavailable' }, { report: 'failed', reason: 'judge-unavailable' }],
     [{ kind: 'aborted' }, { report: 'failed', reason: 'aborted' }],
+    [
+      { kind: 'aborted', broke: 'cannot-fit' },
+      { report: 'failed', reason: 'aborted:cannot-fit' },
+    ],
     [{ kind: 'cancelled' }, { report: 'stopped', reason: 'cancelled' }],
   ] as const)('reads the outcome %j of a goal as the end of an aim', (outcome, end) => {
     expect(endOf(outcome as GoalOutcome)).toEqual(end)

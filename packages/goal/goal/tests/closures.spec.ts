@@ -7,11 +7,11 @@ import {
   type GoalClosure,
 } from '@omne-harness/goal'
 import { conformanceGoal } from '@omne-harness/goal/testing'
-import { DEFAULT_GOAL_LIMITS, impliedKey, type GoalRecord } from '@omne-harness/goal-contract'
+import { impliedKey, type GoalRecord } from '@omne-harness/goal-contract'
 import { KEY, OWNER, SESSION, TENANT, value, world } from './world.ts'
 
 const closureOf = (record: GoalRecord) => {
-  const told = closureBy(record, DEFAULT_GOAL_LIMITS)
+  const told = closureBy(record)
   return told?.kind === 'waits' ? null : told
 }
 const AT = '2026-12-01T00:00:00.000Z'

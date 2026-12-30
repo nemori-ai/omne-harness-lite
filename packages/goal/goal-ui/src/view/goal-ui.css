@@ -29,6 +29,15 @@
   color: var(--omne-ink-muted);
   font-size: var(--omne-text-caption);
 }
+.goal-why {
+  line-height: var(--omne-leading-reading);
+}
+.goal-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--omne-space-inline);
+}
 .goal-gap td {
   white-space: normal;
   vertical-align: top;

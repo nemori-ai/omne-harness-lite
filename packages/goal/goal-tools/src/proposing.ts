@@ -195,7 +195,9 @@ export const proposeExecutor: CheckpointedToolExecutor<ArgumentsOf<'propose'>, s
       .confirm(caller, { session, card: ready.bound.call, proposal })
       .catch(() => ({ kind: 'unknown' }) as const)
     const result = answered('propose', written, record => {
-      const { revision } = record.state
+      const { revision, status } = record.state
+      if (status === 'paused')
+        return `The person confirmed. The goal stands as revision ${String(revision)} and is still paused: what stopped it is not mended by this change. Goal show says why it is paused.`
       return `The person confirmed. The goal stands as revision ${String(revision)}. Go on with the work in this turn; use show to read it and how far you are.`
     })
     return 'failure' in result ? result : succeed({ kind: 'completed', value: result.ok })

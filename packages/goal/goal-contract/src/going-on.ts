@@ -1,7 +1,10 @@
 import { cancelled, handedAgain } from './awaited.ts'
+import type { GoalBody } from './body.ts'
 import { againAt, type GoalLimits } from './limits.ts'
 import type { BrokeOff, GoalRecord, Wake } from './record.ts'
+import type { Broke, SpentUnit } from './state.ts'
 import { transition } from './transition.ts'
+import { stillSpent } from './verdict.ts'
 
 export type Interrupted = Readonly<{ execution: string; now: string; limits: GoalLimits }>
 /** The reminder that sends the work on again after it broke off, or null when it broke off too often. */
@@ -17,13 +20,19 @@ export function goingOnAgain(
   return { kind: 'again', request, notBefore, after: { why, execution } }
 }
 
-/** The round of the work broke off: it goes on after a while. When only a person can mend it (`mends`), or it happened too often, the goal stops. Null: no goal is in progress. */
+/** The round of the work broke off: it goes on after a while. When only a person can mend it (`broke`), or it happened too often, the goal stops. Null: no goal is in progress. */
 export function interrupted(
   record: GoalRecord,
-  input: Interrupted & Readonly<{ call: string; mends?: 'person' }>,
+  input: Interrupted & Readonly<{ call: string; broke?: Broke }>,
 ): GoalRecord | null {
-  const wake = input.mends === 'person' ? null : goingOnAgain(record, 'round-failed', input)
-  const step = transition(record.state, { kind: 'interrupt', again: wake !== null })
+  const { broke } = input
+  const wake = broke === undefined ? goingOnAgain(record, 'round-failed', input) : null
+  const step = transition(
+    record.state,
+    wake === null
+      ? { kind: 'interrupt', again: false, broke: broke ?? 'kept-breaking' }
+      : { kind: 'interrupt', again: true },
+  )
   if (step.kind !== 'changed') return null
   const { examination } =
     step.next.status === 'settled'
@@ -37,6 +46,17 @@ export function interrupted(
     wake,
     observed: { call: input.call, answer: 'pass' },
   }
+}
+
+/** What of the budget stopped this goal and is still used up under this body, or null: only once it is null does the goal go on. */
+export function spentUnder(
+  { state, body, examination }: Pick<GoalRecord, 'state' | 'body' | 'examination'>,
+  under: GoalBody = body,
+): SpentUnit | null {
+  if (state.status !== 'paused' || state.pause.by !== 'verdict') return null
+  const { spent } = state.pause
+  const used = { rounds: state.rounds, examinations: examination.used }
+  return spent !== undefined && stillSpent(under, spent, used) ? spent : null
 }
 
 /** The round an examination was given broke off: the batch goes out again after a while. Null: it went out too often, or the budget holds no more examinations. */

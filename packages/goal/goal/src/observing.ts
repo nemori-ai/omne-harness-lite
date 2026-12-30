@@ -42,7 +42,7 @@ export function createObserving(
 
   function answered(record: GoalRecord): CheckAnswer {
     const answer = record.observed?.answer ?? 'pass'
-    if (answer === 'tell') return { kind: 'tell', note: handedNote(record, deps.limits) ?? '' }
+    if (answer === 'tell') return { kind: 'tell', note: handedNote(record) ?? '' }
     return answer === 'continue' ? { kind: 'continue' } : PASS
   }
 

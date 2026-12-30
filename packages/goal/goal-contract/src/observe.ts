@@ -4,7 +4,7 @@ import {
   handed,
   pendingOf,
   received,
-  sameKey,
+  stillTells,
   type Batch,
   type BatchKey,
   type Examination,
@@ -67,16 +67,18 @@ const waitingOf = (body: GoalBody): readonly GoalBody['criteria'][number][] =>
 export function withAwaited(
   body: GoalBody,
   examination: Examination,
-  now: BatchKey,
+  written: string,
   findings: Findings,
 ): Findings {
   const waits = waitingOf(body)
   if (waits.length === 0) return findings
-  const read = waits.map(entry => [entry.id, awaitedReading(entry.id, examination, now)] as const)
+  const read = waits.map(
+    entry => [entry.id, awaitedReading(entry.id, examination, written)] as const,
+  )
   return {
     ...findings,
     criteria: { ...findings.criteria, ...Object.fromEntries(read) },
-    pending: pendingOf(examination, now),
+    pending: pendingOf(examination, written),
   }
 }
 
@@ -88,12 +90,12 @@ function awaitedOver(
   body: GoalBody,
   readings: Readings,
   examination: Examination,
-  now: BatchKey,
+  written: string,
 ): Readings {
   const over = waitingOf(body).map(entry => {
     const kept = examination.read[entry.id] ?? examination.attested[entry.id]
-    const value: CriterionReading = awaitedReading(entry.id, examination, now)
-    const mine = kept !== undefined && sameKey(kept.key, now)
+    const value: CriterionReading = awaitedReading(entry.id, examination, written)
+    const mine = kept !== undefined && stillTells(kept.key, written)
     const source = takerOf(entry.evidence.kind)
     const reading = { value, source, ref: null, note: mine ? kept.note : null } as const
     return [entry.id, reading] as const
@@ -176,7 +178,7 @@ export function observe(
   const { state, body } = record
   if (state.status !== 'active') return { kind: 'pass' }
   const now: BatchKey = { revision: state.revision, written: input.written }
-  const findings = withAwaited(body, record.examination, now, input.findings)
+  const findings = withAwaited(body, record.examination, input.written, input.findings)
   const progress = { ...state, examinations: record.examination.used }
   const verdict = rule(body, progress, findings, input.limits, input.sight)
   const event = { kind: 'observe', at: input.at, written: input.written, verdict } as const
@@ -199,7 +201,7 @@ export function observe(
       ...record,
       version: record.version + 1,
       state: step.next,
-      readings: awaitedOver(body, read, batches.examination, now),
+      readings: awaitedOver(body, read, batches.examination, input.written),
       examination: { ...batches.examination, arrived: false },
       wake: answer === 'continue' ? continuing(step.next) : again,
       observed: { call: input.call, answer },
@@ -227,7 +229,7 @@ export function ruledOn(
 ): Ruled {
   const { body } = record
   const now: BatchKey = { revision: state.revision, written: how.written }
-  const findings = withAwaited(body, examination, now, keptFindings(record.readings))
+  const findings = withAwaited(body, examination, how.written, keptFindings(record.readings))
   const verdict = rule(body, { ...state, examinations: examination.used }, findings, how.limits)
   const { current, running } = how
   const step = arrive(state, { kind: 'evidence', current, running, verdict })
@@ -242,7 +244,7 @@ export function ruledOn(
       ...record,
       version: record.version + 1,
       state: next,
-      readings: awaitedOver(body, record.readings, batches.examination, now),
+      readings: awaitedOver(body, record.readings, batches.examination, how.written),
       examination: { ...batches.examination, arrived },
       wake: told === 'continue' ? continuing(next) : next.status === 'active' ? record.wake : null,
     },
@@ -266,7 +268,7 @@ export function evidence(
   const got = received(record.examination, input.key, input.answers, input)
   if (!got.taken || state.status === 'settled') return { kind: 'dropped' }
   const { written, running, digest, limits } = input
-  const current = sameKey(input.key, { revision: state.revision, written })
+  const current = stillTells(input.key, written)
   const taken = current ? got.examination : { ...record.examination, batch: null }
   const submitted = digest === undefined ? taken.submitted : { key: input.key, digest }
   const how = { written, current, running, limits }
