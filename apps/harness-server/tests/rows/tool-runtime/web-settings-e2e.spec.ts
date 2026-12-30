@@ -487,7 +487,7 @@ describe('the Web search key through `omne setting` on the release tree (web-met
         if (!parsed.ok) throw new Error('tenant text')
         const tenantKey = searchCredentialKey(
           holdingKey({ layer: 'tenant', tenant: parsed.value }, holding, EXA_KEY_ITEM),
-          tools.exa.url,
+          { target: tools.exa.url },
           (await searchSelection(tools, 'alice', 'Exa')).holdingRef,
         )
         expect(tools.vault().unbind(tenantKey)).toBe('removed')
@@ -630,7 +630,7 @@ describe('the Web search key through `omne setting` on the release tree (web-met
         if (!aliceTenant.ok) throw new Error('tenant text')
         const webKey = searchCredentialKey(
           holdingKey({ layer: 'tenant', tenant: aliceTenant.value }, holding, EXA_KEY_ITEM),
-          tools.exa.url,
+          { target: tools.exa.url },
           (await searchSelection(tools, 'alice', 'Exa')).holdingRef,
         )
         const openrouter = releaseProvider('openrouter')

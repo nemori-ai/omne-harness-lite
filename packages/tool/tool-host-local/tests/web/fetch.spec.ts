@@ -83,6 +83,46 @@ describe('Web fetch: media types', () => {
     })
   })
 
+  it('a body of another type is read by the reader the host has for it, whole and within its limit', async () => {
+    const seen: string[] = []
+    const readers = {
+      'application/pdf': {
+        maxBytes: 100,
+        read: async (body: Uint8Array) => {
+          seen.push(new TextDecoder().decode(body))
+          return { text: 'the words of the PDF' }
+        },
+      },
+    }
+    expect(await page('/pdf', { readers, maxBodyBytes: 4 })).toEqual({
+      finalUrl: fixture.url('/pdf'),
+      mediaType: 'application/pdf',
+      markdown: 'the words of the PDF',
+      truncated: false,
+    })
+    expect(seen).toEqual(['%PDF-1.7 body'])
+    expect(await failure(fixture.url('/png'), { readers })).toEqual({
+      kind: 'not-text',
+      mediaType: 'image/png',
+    })
+  })
+
+  it('one its reader makes no text of is not-text with the reason, and one past the limit is not read', async () => {
+    const reading = (maxBytes: number) => ({
+      'application/pdf': { maxBytes, read: async () => ({ problem: 'it asks for a password' }) },
+    })
+    expect(await failure(fixture.url('/pdf'), { readers: reading(100) })).toEqual({
+      kind: 'not-text',
+      mediaType: 'application/pdf',
+      why: 'it asks for a password',
+    })
+    expect(await failure(fixture.url('/pdf'), { readers: reading(5) })).toEqual({
+      kind: 'not-text',
+      mediaType: 'application/pdf',
+      why: 'it is larger than 5 bytes',
+    })
+  })
+
   it('a charset the decoder does not know is not-text with the parsed media type, not the raw header', async () => {
     expect(await failure(fixture.url('/unknown-charset'))).toEqual({
       kind: 'not-text',
