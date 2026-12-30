@@ -201,11 +201,11 @@ async function checkFreshDomain(s: ProgramConformanceSubject): Promise<void> {
 async function checkRunaways(s: ProgramConformanceSubject, stallMs: number): Promise<void> {
   const loop = monitorEventLoopDelay({ resolution: 5 })
   loop.enable()
-  const within = async (source: string, limit: string) => {
+  const within = async (source: string, limit: string, computeMs = LIMITS.computeMs) => {
     const began = elapsed()
-    const { outcome } = await execute(s, source)
+    const { outcome } = await execute(s, source, { limits: { computeMs } })
     assert.equal(exceeded(outcome), limit, source)
-    assert.ok(elapsed() - began < LIMITS.computeMs * 5, source)
+    assert.ok(elapsed() - began < computeMs * 5, source)
   }
   await within('while (true) {}', 'compute-time')
   await within('await Echo.say({})\nwhile (true) {}', 'compute-time')
@@ -214,6 +214,8 @@ async function checkRunaways(s: ProgramConformanceSubject, stallMs: number): Pro
   await within(
     'const all = []\nwhile (true) all.push(new Array(100000).fill("x".repeat(100)))',
     'memory',
+    // Far beyond what filling the memory takes: how fast this machine allocates does not decide which limit comes first.
+    LIMITS.computeMs * 25,
   )
   const deep = await execute(s, 'const f = n => f(n + 1) + 1\nreturn f(0)')
   assert.equal(deep.outcome.kind, 'threw')
@@ -244,9 +246,10 @@ async function checkWaitingIsNotCompute(s: ProgramConformanceSubject): Promise<v
   const spun = await execute(s, 'await Echo.say({})\nwhile (true) {}', { answer: late(50) })
   assert.equal(exceeded(spun.outcome), 'compute-time')
   const slices =
-    'let x = 0\nfor (let k = 0; k < 60; k++) { for (let i = 0; i < 2e5; i++) x += i\nawait Echo.say({}) }'
+    'let x = 0\nwhile (true) { for (let i = 0; i < 2e5; i++) x += i\nawait Echo.say({}) }'
   const sliced = await execute(s, slices, {
-    limits: { computeMs: 150, calls: 100 },
+    // Hundreds of slices long: a slice that the machine holds up is still far from the limit.
+    limits: { computeMs: 1000, calls: 1_000 },
     answer: late(5),
   })
   assert.equal(exceeded(sliced.outcome), 'compute-time')

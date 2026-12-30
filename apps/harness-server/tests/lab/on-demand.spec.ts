@@ -1,6 +1,7 @@
 // @module-tag slow
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sessionDomainOf } from '@omne-harness/sql-contract'
 import { connectStorage, leaseKeyOf } from '@omne-harness/sqlite-provider'
@@ -11,6 +12,8 @@ import { startLabDaemon, until, type LabDaemon } from '../support/lab-placement.
 
 const QUICK = '答一句 on-demand'
 const HOLD = '等一会儿 on-demand'
+// The held rounds go on when the test says so: how long the slots take to start is not measured by them.
+const GO = join(realpathSync(mkdtempSync(join(tmpdir(), 'on-demand-go-'))), 'go')
 const SCRIPT = {
   steps: [
     { when: { has: [QUICK], lacks: [HOLD] }, say: '答了。' },
@@ -20,7 +23,11 @@ const SCRIPT = {
         {
           id: 'call_hold',
           tool: 'Shell',
-          arguments: { command: 'execute', intent: 'hold the run', params: { script: 'sleep 25' } },
+          arguments: {
+            command: 'execute',
+            intent: 'hold the run',
+            params: { script: `while [ ! -f '${GO}' ]; do sleep 0.2; done` },
+          },
         },
       ],
     },
@@ -81,18 +88,23 @@ describe('the slots of a daemon, started as they are needed', () => {
       ...linesOf(lab.out(), 'child-started').map(line => line['slot']),
     ])
   }
-  const roundOf = async (session: string, words: string, origin?: string) => {
-    const before = endedOf((await omne(['read-history', '--session', session], origin)).stdout)
-    expect((await omne(['send-input', '--session', session, '--text', words], origin)).status).toBe(
-      0,
-    )
-    let history = ''
-    await until(async () => {
-      history = (await omne(['read-history', '--session', session], origin)).stdout
-      return endedOf(history) > before
-    }, `the run of ${session} to end`)
-    return history
+  const send = async (session: string, words: string) => {
+    const before = endedOf((await omne(['read-history', '--session', session])).stdout)
+    expect((await omne(['send-input', '--session', session, '--text', words])).status).toBe(0)
+    return async () => {
+      let history = ''
+      await until(
+        async () => {
+          history = (await omne(['read-history', '--session', session])).stdout
+          return endedOf(history) > before
+        },
+        `the run of ${session} to end`,
+        180_000,
+      )
+      return history
+    }
   }
+  const roundOf = async (session: string, words: string) => (await send(session, words))()
 
   it(
     'starts the first slot only and says how many it may start and how many run',
@@ -123,9 +135,12 @@ describe('the slots of a daemon, started as they are needed', () => {
       await lab.restart?.()
       const [restarted] = linesOf(lab.out(), 'startup-result')
       expect(restarted?.['running']).toBeLessThan(4)
-      const rounds = sessions.map(session => roundOf(session, HOLD))
+      const sent = Promise.all(sessions.map(session => send(session, HOLD)))
       await until(() => runningSlots().size >= 4, 'four slots to run for the load', 120_000)
-      for (const history of await Promise.all(rounds)) expect(history).toContain('好了。')
+      const ends = await sent
+      writeFileSync(GO, '')
+      for (const history of await Promise.all(ends.map(end => end())))
+        expect(history).toContain('好了。')
     },
   )
 
@@ -133,6 +148,7 @@ describe('the slots of a daemon, started as they are needed', () => {
     'after a restart answers a session whose home is a slot that has not started again: the door starts it',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
+      rmSync(GO, { force: true })
       const session = sessionOf(await omne(['create-session', '--definition', 'coding'], lab.at(3)))
       expect(
         (await omne(['send-input', '--session', session, '--text', HOLD], lab.at(3))).status,
@@ -141,6 +157,7 @@ describe('the slots of a daemon, started as they are needed', () => {
       await lab.restart?.()
       expect(await ownerOf(session)).toMatchObject({ owner: 'worker-3' })
       expect((await omne(['read-history', '--session', session])).status).toBe(0)
+      writeFileSync(GO, '')
       await roundOf(session, QUICK)
       expect(runningSlots()).toContain(3)
     },
