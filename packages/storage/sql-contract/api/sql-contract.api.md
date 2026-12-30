@@ -122,6 +122,7 @@
 - `noticeIsNewer` · `types.d.ts`
 - `readUnavailableNature` · `rejection.d.ts`
 - `registerRejectionNature` · `rejection.d.ts`
+- `requestIsRefused` · `rejection.d.ts`
 - `sessionDomainOf` · `owner-domains.d.ts`
 - `slotDomainOf` · `owner-domains.d.ts`
 - `textChunks` · `text-chunks.d.ts`
@@ -337,7 +338,7 @@ export { noticeIsNewer } from './types.ts';
 export { combinationManifest, manifestDigest } from './manifest.ts';
 export { inputDigestV2, inputDigestV2Written } from './digest.ts';
 export { commitAnswer, type CommitAnswer, type NotDone } from './commit-answer.ts';
-export { commitRejectionNature, readUnavailableNature, registerRejectionNature, type RejectionNature, } from './rejection.ts';
+export { commitRejectionNature, readUnavailableNature, registerRejectionNature, requestIsRefused, type RejectionNature, } from './rejection.ts';
 export { isOwnerDomain, sessionDomainOf, slotDomainOf } from './owner-domains.ts';
 export { commandTextBytes, textChunks } from './text-chunks.ts';
 export type { OwnerDomainAccess } from './owner-domains.ts';
@@ -389,6 +390,7 @@ export declare function registrationText(result: RegisterResultV2): string;
 import type { CommitRejectReason, ReadUnavailableReason, RegisterRejectReason } from './types.ts';
 export type RejectionNature = 'temporary' | 'definite';
 export declare const commitRejectionNature: (reason: CommitRejectReason) => RejectionNature;
+export declare const requestIsRefused: (reason: CommitRejectReason) => boolean;
 export declare const registerRejectionNature: (reason: RegisterRejectReason) => RejectionNature;
 export declare const readUnavailableNature: (reason: ReadUnavailableReason) => RejectionNature;
 ```

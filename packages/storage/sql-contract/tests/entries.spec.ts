@@ -50,6 +50,7 @@ describe('runtime exports of the entries', () => {
       'noticeIsNewer',
       'readUnavailableNature',
       'registerRejectionNature',
+      'requestIsRefused',
       'sessionDomainOf',
       'slotDomainOf',
       'textChunks',

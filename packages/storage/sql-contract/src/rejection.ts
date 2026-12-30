@@ -59,6 +59,10 @@ const READ_NATURE: Natures<ReadUnavailableReason> = {
 export const commitRejectionNature = (reason: CommitRejectReason): RejectionNature =>
   COMMIT_NATURE[reason]
 
+/** Whether the request itself is at fault, so that a restart does not help: only then may a caller write the refusal down for good. */
+export const requestIsRefused = (reason: CommitRejectReason): boolean =>
+  COMMIT_NATURE[reason] === 'definite' && reason !== 'domain_quarantined'
+
 export const registerRejectionNature = (reason: RegisterRejectReason): RejectionNature =>
   REGISTER_NATURE[reason]
 

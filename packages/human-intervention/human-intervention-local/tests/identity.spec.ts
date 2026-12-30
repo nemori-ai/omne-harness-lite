@@ -7,6 +7,7 @@ import {
   IndependentCommandSchema,
 } from '@omne-harness/human-intervention-local'
 import { standingReservationId } from '@omne-harness/identity'
+import type { CommitRejectReason, CommitResultV2 } from '@omne-harness/sql-contract'
 import { canonical } from '../src/encoding.ts'
 import { openIdentityWorld } from './identity-world.ts'
 
@@ -104,6 +105,134 @@ it('recovers a lost write response through the original authenticated operation'
   })
   if (original.kind !== 'committed') throw new Error('Expected durable result')
   expect(await w.backend.execute(w.principal, w.command)).toEqual(original.result)
+})
+
+type Refusal = Readonly<{ reason: CommitRejectReason; diagnostic: string }>
+
+/** A world whose storage refuses the named commits before it accepts them, for as long as the refusal stands. */
+async function refusing(first: Refusal, operations: readonly string[] = ['hitl.command']) {
+  let refusal: Refusal | null = first
+  const w = await open({
+    wrapHitl: storage => ({
+      ...storage,
+      commit: input =>
+        refusal !== null && operations.includes(input.identity.operation)
+          ? Promise.resolve({
+              kind: 'rejected_before_accept',
+              identity: input.identity,
+              ...refusal,
+            } as CommitResultV2)
+          : storage.commit(input),
+    }),
+  })
+  return { ...w, recovers: () => void (refusal = null) }
+}
+
+it.each(['queue_full', 'closing', 'domain_unavailable'] as const)(
+  'says a command the storage did not take for %s was not made, and makes it when it comes again',
+  async reason => {
+    const w = await refusing({ reason, diagnostic: reason })
+    expect(await w.backend.execute(w.principal, w.command)).toEqual({
+      kind: 'unavailable',
+      reason: `storage: ${reason}`,
+    })
+    expect(await w.terminal.inspect(w.binding)).toEqual({ kind: 'absent' })
+    w.recovers()
+    expect(await w.backend.execute(w.principal, w.command)).toMatchObject({ kind: 'registered' })
+  },
+)
+
+it('keeps a command of a broken storage domain open: after the restart the same one is made', async () => {
+  const diagnostic = 'domain_quarantined: the storage domain is broken until a restart'
+  const w = await refusing({ reason: 'domain_quarantined', diagnostic }, [
+    'hitl.command',
+    'hitl.seal',
+  ])
+  expect(await w.backend.execute(w.principal, w.command)).toEqual({
+    kind: 'unavailable',
+    reason: `storage: ${diagnostic}`,
+  })
+  w.recovers()
+  expect(await w.backend.execute(w.principal, w.command)).toMatchObject({ kind: 'registered' })
+})
+
+it('gives the reason of a command the storage will never take, and closes that command', async () => {
+  const diagnostic = 'command_limit: maxCommandBytes 9 > 8 (participant hitl-request)'
+  const w = await refusing({ reason: 'command_limit', diagnostic })
+  expect(await w.backend.execute(w.principal, w.command)).toEqual({
+    kind: 'unavailable',
+    reason: `storage: ${diagnostic}`,
+  })
+  w.recovers()
+  expect(await w.backend.execute(w.principal, w.command)).toMatchObject({
+    kind: 'conflict',
+    reason: 'operation-sealed',
+  })
+})
+
+it('lets revocation close a command the storage did not take, which then cannot be made', async () => {
+  const w = await refusing({ reason: 'queue_full', diagnostic: 'queue_full' })
+  expect(await w.backend.execute(w.principal, w.command)).toMatchObject({ kind: 'unavailable' })
+  expect(await w.remove()).toEqual({ kind: 'succeeded' })
+  expect(await w.terminal.inspect(w.binding)).toMatchObject({
+    kind: 'terminal',
+    terminal: { state: 'aborted' },
+  })
+  w.recovers()
+  expect(await w.backend.execute(w.principal, w.command)).toMatchObject({ kind: 'denied' })
+})
+
+it('says a command was not made while the storage cannot read, and makes it when it comes again', async () => {
+  let busy = true
+  const w = await open({
+    wrapHitl: storage => ({
+      ...storage,
+      read: (input, options) =>
+        busy
+          ? Promise.resolve({
+              kind: 'unavailable',
+              requestKey: input.requestKey,
+              reason: 'queue_timeout',
+              diagnostic: 'queue_timeout',
+            })
+          : storage.read(input, options),
+    }),
+  })
+  expect(await w.backend.execute(w.principal, w.command)).toEqual({
+    kind: 'unavailable',
+    reason: 'storage: queue_timeout',
+  })
+  busy = false
+  expect(await w.backend.execute(w.principal, w.command)).toMatchObject({ kind: 'registered' })
+})
+
+it('says the outcome is not known when the storage took the command and then cannot read it back', async () => {
+  let busy = false
+  const w = await open({
+    wrapHitl: storage => ({
+      ...storage,
+      async commit(input) {
+        const result = await storage.commit(input)
+        if (input.identity.operation === 'hitl.command') busy = true
+        return result
+      },
+      read: (input, options) =>
+        busy
+          ? Promise.resolve({
+              kind: 'unavailable',
+              requestKey: input.requestKey,
+              reason: 'queue_full',
+              diagnostic: 'queue_full',
+            })
+          : storage.read(input, options),
+    }),
+  })
+  expect(await w.backend.execute(w.principal, w.command)).toEqual({
+    kind: 'unknown',
+    operationRef: w.binding.operationRef,
+  })
+  busy = false
+  expect(await w.backend.execute(w.principal, w.command)).toMatchObject({ kind: 'registered' })
 })
 
 it('does not accept a copied principal or another operation actor', async () => {

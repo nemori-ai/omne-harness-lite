@@ -7,6 +7,7 @@ export {
   commitRejectionNature,
   readUnavailableNature,
   registerRejectionNature,
+  requestIsRefused,
   type RejectionNature,
 } from './rejection.ts'
 export { isOwnerDomain, sessionDomainOf, slotDomainOf } from './owner-domains.ts'

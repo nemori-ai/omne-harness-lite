@@ -3,6 +3,7 @@ import {
   commitRejectionNature,
   readUnavailableNature,
   registerRejectionNature,
+  requestIsRefused,
 } from '../src/index.ts'
 import type {
   CommitRejectReason,
@@ -69,6 +70,15 @@ describe('the nature of a refusal, one row for every reason', () => {
   it.each(rows(commit))('a commit refused for %s is %s', (reason, nature) => {
     expect(commitRejectionNature(reason)).toBe(nature)
   })
+
+  it.each(rows(commit))(
+    'a commit refused for %s, %s: the request is at fault unless a restart helps',
+    (reason, nature) => {
+      expect(requestIsRefused(reason)).toBe(
+        nature === 'definite' && reason !== 'domain_quarantined',
+      )
+    },
+  )
 
   it.each(rows(register))('a registration refused for %s is %s', (reason, nature) => {
     expect(registerRejectionNature(reason)).toBe(nature)
