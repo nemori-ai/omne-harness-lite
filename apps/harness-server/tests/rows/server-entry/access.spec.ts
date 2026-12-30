@@ -24,6 +24,7 @@ import {
 } from '../../r9/support.ts'
 import { startTree, waitListening } from './support.ts'
 import { holdRunTime, hostTime } from '../../../src/entry/time.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 type Rec = { kind: string } & Record<string, unknown>
 
@@ -285,7 +286,7 @@ describe('the serve process with the release', () => {
           '--operator',
           operatorPath,
           '--readiness-timeout-ms',
-          '15000',
+          String(READINESS_TIMEOUT_MS),
           '--shutdown-deadline-ms',
           '2000',
           '--state-root',

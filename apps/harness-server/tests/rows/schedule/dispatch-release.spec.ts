@@ -199,11 +199,9 @@ describe('the schedule row on the release tree', () => {
             expect(ran.length).toBeGreaterThan(0)
             const history = succeeded(await tree.cli(['schedule', 'jobs', '--schedule', schedule]))
             const items = history['items'] as Record<string, unknown>[]
-            expect(items.find(row => row['kind'] === 'lapse')).toMatchObject({
-              schedule,
-              cause: 'stopped',
-              reason: 'catch-up-none',
-            })
+            // The clock runs sixty times as fast: a pause of the machine is told as a lapse of its own.
+            const lapse = { kind: 'lapse', schedule, cause: 'stopped', reason: 'catch-up-none' }
+            expect(items).toContainEqual(expect.objectContaining(lapse))
             const done = items.find(
               row =>
                 row['kind'] === 'slot' &&

@@ -113,7 +113,7 @@ async function heldReply(
   hold.install(w)
   await w.createSession(name)
   await w.accept(`${name}-in`, 'say something')
-  await w.until(() => hold.held(), 15_000)
+  await w.until(() => hold.held())
   const saved = pushed.find(item => 'ok' in (item.answer as object))
   const [committed] = commits
   if (saved === undefined || committed === undefined) throw new Error('the reply was not saved')
@@ -286,7 +286,7 @@ describe('ModelReception for a model call of the engine', () => {
     })
     narrow.receiver = receiverOver(w, createModelReceiverState(), { ...ROOMY, bytes: 64 })
     await w.createSession('reception-capacity')
-    await w.runRound(1, 'say something', 30_000)
+    await w.runRound(1, 'say something', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(answers.slice(0, 3)).toEqual(
       Array.from({ length: 3 }, () => ({

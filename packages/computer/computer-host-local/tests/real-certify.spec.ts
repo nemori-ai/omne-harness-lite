@@ -109,7 +109,7 @@ const KINDS: readonly Kind[] = [
   {
     surface: 'page',
     allowed: PAGES,
-    open: (stage, of) => stage.web(electron, of, 'bench-shell'),
+    open: (stage, of) => stage.web(electron(), of, 'bench-shell'),
   },
 ]
 

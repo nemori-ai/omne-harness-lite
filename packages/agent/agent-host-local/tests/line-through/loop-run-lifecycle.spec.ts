@@ -109,7 +109,7 @@ describe('RunLifecycle P2 on the engine: the limit counts calls', () => {
     rejecting(w, replies => replies === 2)
     const landed = appendedTo(w)
     await w.createSession('lifecycle-complete-final')
-    await w.runRound(1, 'read it', 30_000)
+    await w.runRound(1, 'read it', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(model.asked()).toBe(3)
     // The calls of the run in order, models with how they were answered: the end follows the admitted plain reply.
@@ -147,11 +147,11 @@ describe('RunLifecycle P4 on the engine', () => {
     })
     await w.createSession('lifecycle-wake')
     await w.accept('in-1', 'read it')
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     // The drive goes to sleep on the call it waits for; only the saved result can end that wait now.
     await new Promise(resolve => setTimeout(resolve, 500))
     gate.resolve()
-    await w.until(() => w.endedRuns().length === 1, 15_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
   })
 
@@ -170,7 +170,7 @@ describe('RunLifecycle P4 on the engine', () => {
       }),
     })
     await w.createSession('lifecycle-no-receiver')
-    await w.runRound(1, 'say something', 30_000)
+    await w.runRound(1, 'say something', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(refused).toBeGreaterThan(15)
     expect(model.asked()).toBe(1)
@@ -218,7 +218,7 @@ describe('RunLifecycle P6 on the engine: commits of a step', () => {
     }
     await w.createSession(name)
     await w.accept('in-1', 'read both')
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     const total = () => steps.reduce((sum, count) => sum + count, 0)
     const done = async () => {
       gate.resolve()

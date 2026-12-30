@@ -29,6 +29,7 @@ import { mediaConfig, publishMaxBytesOf } from '../../src/rows/media/config.ts'
 import { providerConfig } from '../rows/storage/fixtures/tree.ts'
 import { DEFAULT_COMPACTION_BINDING } from '../../src/assembly/compaction-provider.ts'
 import { SEARCH_RANKING } from '../../src/entry/search-ranking.ts'
+import { READINESS_TIMEOUT_MS } from '../support/readiness.ts'
 
 export const memberDir = fileURLToPath(new URL('../..', import.meta.url))
 export const serverBin = join(memberDir, 'dist', 'bin.js')
@@ -47,7 +48,6 @@ export function testDistribution(beside: string, workers = TEST_WORKERS): string
 }
 
 export const SHUTDOWN_DEADLINE_MS = 5000
-export const READINESS_TIMEOUT_MS = 15_000
 
 export type Rec = { kind: string } & Record<string, unknown>
 
@@ -763,7 +763,6 @@ export function startServer(options: {
   stateRoot: string
   operatorPath: string
   port: number
-  startupTimeoutMs?: number
   readinessTimeoutMs?: number
   extraCaPath?: string
   /** Keep only about this many characters of the newest output, cut at a line; a long walk would outgrow a string. */
@@ -840,8 +839,7 @@ export function startServer(options: {
     }
     const timer = setTimeout(
       () => fail('serve did not report startup in time'),
-      options.startupTimeoutMs ??
-        START_PHASES * (options.readinessTimeoutMs ?? READINESS_TIMEOUT_MS) + 10_000,
+      START_PHASES * (options.readinessTimeoutMs ?? READINESS_TIMEOUT_MS) + 10_000,
     )
     const ready = () =>
       parseRecords(stdout).some(

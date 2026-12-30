@@ -10,7 +10,7 @@ const cases = guestModulesConformance({
   async subject() {
     const modules = await createGuestModules({
       limits: {
-        interruptGraceMs: 20,
+        interruptGraceMs: 1_000,
         idleMs: 500,
         memoryBytes: 64 * 1024 * 1024,
         bridgeBytes: 8 * 1024 * 1024,

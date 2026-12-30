@@ -76,7 +76,7 @@ async function ran(
   const { w, asked } = await opened(wish, steps)
   await w.createSession(name)
   await w.accept('in-1', 'say something')
-  await w.until(() => w.endedRuns().length === 1, 15_000)
+  await w.until(() => w.endedRuns().length === 1)
   await w.until(() => asked.length >= expected, 5_000).catch(() => undefined)
   return asked
 }

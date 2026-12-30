@@ -88,6 +88,7 @@ export type StepOutcome =
 
 export type PageEvent =
   | { readonly kind: 'navigated'; readonly url: string }
+  | { readonly kind: 'not-opened' }
   | { readonly kind: 'window-refused'; readonly url: string }
   | { readonly kind: 'download-refused'; readonly url: string }
   | { readonly kind: 'dialog-closed'; readonly message: string }

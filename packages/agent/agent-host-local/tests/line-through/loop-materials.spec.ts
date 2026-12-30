@@ -76,7 +76,7 @@ describe('the materials an execution keeps (Agent SPEC 186)', () => {
     const last = Promise.withResolvers<void>()
     const { w, kept } = await stepping('materials-readers', last.promise)
     last.resolve()
-    await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+    await w.until(async () => (await w.lastOutcome()) === 'completed')
     const requests = kept.filter(item => item.schema === TOOL_REQUEST)
     const kinds = new Set(requests.map(item => item.identity.split('/').at(-1)))
     expect(requests.length).toBeGreaterThanOrEqual(ROUNDS * 2)
@@ -119,7 +119,7 @@ describe('the materials an execution keeps (Agent SPEC 186)', () => {
       const { kept, materials } = watched(w)
       await w.createSession('materials-taken')
       await w.accept('in-1', 'read the file')
-      await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+      await w.until(() => w.tools.invoke.calls.length === 1)
       const execution = await w.execution()
       const access = { ...w.agentAccess, execution }
       await w.until(async () => {

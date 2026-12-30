@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readTenantText } from '@omne-harness/public-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
-import { heldTenants } from '../../../src/rows/work-unit/held-tenants.ts'
+import { heldTenants, inTurn } from '../../../src/rows/work-unit/held-tenants.ts'
 import type { TenantJob } from '../../../src/rows/work-unit/tenant-jobs.ts'
 
 const text = (account: string) =>
@@ -51,5 +51,36 @@ describe('the tenants whose background work a row does', () => {
     expect(await held.owns(A)).toBe(true)
     held.withdraw()
     expect(jobs.withdrawn()).toBe(1)
+  })
+})
+
+describe('the jobs contributed under one key', () => {
+  it('stand one at a time: the next stands when those before it left, and one that left while it waited does not', () => {
+    const standing: string[] = []
+    const jobs = inTurn({
+      contribute(job) {
+        const name = String(job.start)
+        standing.push(name)
+        return () => void standing.splice(standing.indexOf(name), 1)
+      },
+    })
+    const of = (key: string, name: string): TenantJob =>
+      ({ key, start: name }) as unknown as TenantJob
+    const old = jobs.contribute(of('notification', 'old'))
+    const failed = jobs.contribute(of('notification', 'failed'))
+    const next = jobs.contribute(of('notification', 'next'))
+    const other = jobs.contribute(of('goal', 'other'))
+    expect(standing).toEqual(['old', 'other'])
+    failed()
+    old()
+    old()
+    expect(standing).toEqual(['other', 'next'])
+    next()
+    const again = jobs.contribute(of('notification', 'again'))
+    next()
+    expect(standing).toEqual(['other', 'again'])
+    again()
+    other()
+    expect(standing).toEqual([])
   })
 })

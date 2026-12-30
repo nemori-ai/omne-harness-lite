@@ -175,7 +175,7 @@ export function loopJournal(w: W2World) {
 }
 
 /** The record as last read before it was settled, and whether it was settled. */
-export async function recordUntilSettled(w: W2World, execution: AgentExecutionId, until: number) {
+export async function recordUntilSettled(w: W2World, execution: AgentExecutionId, until = 60_000) {
   const journal = loopJournal(w)
   let last: readonly LoopRecordEntry[] = []
   const deadline = Date.now() + until

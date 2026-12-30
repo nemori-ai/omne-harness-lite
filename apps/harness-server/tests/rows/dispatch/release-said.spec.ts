@@ -23,7 +23,7 @@ import {
   toolLedger,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import { DISPATCHED, registryAs, settledWhen } from './release-support.ts'
+import { DISPATCHED, endedAfter, registryAs, settledWhen } from './release-support.ts'
 
 const OPTIONS = {
   permission: 'bypass-permissions',
@@ -186,6 +186,13 @@ describe('what a message and a report say as data, on the release tree (C2086)',
           'the dispatched agent to wait',
           () => existsSync(join(dirname(tree.storageRoot), 'workspace', 'running')),
           begun => begun,
+        )
+        // The loop picked is that of the next run: the one that hears of the stop would take the report itself.
+        await settledWhen(
+          tree,
+          parent,
+          'the run that heard of the stop to end',
+          endedAfter('This is background call b1'),
         )
         release(tree)
         expect(await saidBack(tree, parent, 'the report as an input')).toEqual({

@@ -27,9 +27,12 @@ const BY_BATCH =
 const AFTER_BATCH =
   /^The batch interface gave no answer: nothing came in the time the tenant allows\. It may still be charged; what it costs is not known yet\. The question then went as a normal request and took [\d a-z]+; cost: .+\.$/u
 
-/** A request without what names its session, its messages and its moment. */
+/** A request without what names its session, its messages and its moment, and how often a block was told before. */
 const nameless = (body: string): string =>
-  body.replace(/[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{16,}|\d{4}-\d\d-\d\d[T ][\d:.]+Z?|\d{5,}/gu, '#')
+  body.replace(
+    /[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{16,}|\d{4}-\d\d-\d\d[T ][\d:.]+Z?|\d{5,}|(?<= revision=\\*")\d+/gu,
+    '#',
+  )
 
 describe('a Models chat with the batch interface on, on the release tree (C6, C8, C10)', () => {
   it(

@@ -113,6 +113,7 @@ describe('the agent-host row: declaration and configuration', () => {
           'agentExecutionControl',
           'agentNestedActions',
           'agentInstanceProvision',
+          'agentCacheWarmth',
           'toolProgramAdmission',
         ],
         injects: [...INJECTS, 'telemetry', 'tenantIndependentSettings'],
@@ -122,6 +123,7 @@ describe('the agent-host row: declaration and configuration', () => {
       lifecycle: { kind: 'body', phase: 'business' },
       swap: 'implementation',
       contracts: {
+        agentCacheWarmth: 'agentCacheWarmth/1',
         agentExecutionControl: 'agentExecutionControl/1',
         agentExecutionRecovery: 'agentExecutionRecovery/1',
         agentInstanceProvision: 'agentInstanceProvision/1',
@@ -129,7 +131,7 @@ describe('the agent-host row: declaration and configuration', () => {
         agentPublicationAuthority: 'agentPublicationAuthority/1',
         toolProgramAdmission: 'toolProgramAdmission/1',
       },
-      fixed: ['agent-cache-warmth-settings'],
+      fixed: ['agent-cache-warmth-settings', 'agent-cache-warmth', 'agent-program-admission'],
       entries: [
         'agentPublicationAuthority',
         'agentExecutionRecovery',
@@ -137,7 +139,6 @@ describe('the agent-host row: declaration and configuration', () => {
         'agentNestedActions',
         'agentInstanceHost',
         'agentInstanceProvision',
-        'toolProgramAdmission',
       ],
     })
     const table = serveProfile().stubManifests.get('agent-host' as RowId)

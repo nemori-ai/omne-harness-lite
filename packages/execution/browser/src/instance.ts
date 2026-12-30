@@ -57,6 +57,7 @@ import {
   rejected,
   UNKNOWN,
   heldAnswer,
+  NOT_OPENED,
   USED,
   unread,
   stoppedStep,
@@ -248,9 +249,9 @@ class TabbedInstance implements BrowserInstance {
     return tab.known
   }
 
-  private briefUnread(tab: Tab): PageBrief {
+  private briefUnread(tab: Tab, told: Partial<PageBrief> = { stopped: true }): PageBrief {
     const nothing = { outline: [], more: 0, events: [], challenge: null }
-    return { tab: tab.id, ...tab.known, ...nothing, stopped: true }
+    return { tab: tab.id, ...tab.known, ...nothing, ...told }
   }
 
   private personTab(id: BrowserTabId): Tab | undefined {
@@ -324,12 +325,15 @@ class TabbedInstance implements BrowserInstance {
     destination: BrowserDestination,
   ): Promise<InstanceAnswer<PageBrief>> {
     this.spendShot(tab)
-    if ((await tab.page.go(destination)) === 'unknown') return UNKNOWN
+    const went = await tab.page.go(destination)
+    if (went === 'unknown') return UNKNOWN
+    if (went === 'failed') tab.notes.push(NOT_OPENED)
     try {
       return done(await this.brief(tab))
     } catch (error) {
-      if (!(error instanceof Stopped)) throw error
-      return done(this.briefUnread(tab))
+      if (error instanceof Stopped) return done(this.briefUnread(tab))
+      if (went !== 'failed') throw error
+      return done(this.briefUnread(tab, { ...(await this.facts(tab)), events: this.drain(tab) }))
     }
   }
 

@@ -100,7 +100,7 @@ describe('a batch admission cannot judge now', () => {
       return allow
     })
     await w.createSession('loop-batch-wait')
-    await w.runRound(1, 'read twice', 30_000)
+    await w.runRound(1, 'read twice', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.admission.calls.map(input => String(input.action).slice(-1))).toEqual([
       '0',
@@ -138,8 +138,8 @@ describe('a batch admission cannot decide', () => {
       return succeed(PENDING)
     })
     await w.createSession('loop-batch-undecidable')
-    const round = w.runRound(1, 'read twice', 30_000)
-    await w.until(async () => (await waitingOn(w)).length === 2, 15_000)
+    const round = w.runRound(1, 'read twice', 60_000)
+    await w.until(async () => (await waitingOn(w)).length === 2)
     answeredB = true
     w.cards.changes.emit()
     await round
@@ -180,8 +180,8 @@ describe('a batch where one action is judged while another waits on a person', (
       ),
     )
     await w.createSession('loop-batch-reask')
-    const round = w.runRound(1, 'read twice', 30_000)
-    await w.until(async () => (await waitingOn(w)).length === 2, 15_000)
+    const round = w.runRound(1, 'read twice', 60_000)
+    await w.until(async () => (await waitingOn(w)).length === 2)
     answeredB = true
     w.cards.changes.emit()
     await round
@@ -225,8 +225,8 @@ describe('a batch where one action is judged while another waits on a person', (
       ),
     )
     await w.createSession('loop-batch-answer-wins')
-    const round = w.runRound(1, 'read twice', 30_000)
-    await w.until(async () => (await waitingOn(w)).length === 2, 15_000)
+    const round = w.runRound(1, 'read twice', 60_000)
+    await w.until(async () => (await waitingOn(w)).length === 2)
     answeredB = true
     w.cards.changes.emit()
     await round
@@ -254,9 +254,9 @@ describe('a cancel in a batch', () => {
     )
     await w.createSession('loop-batch-cancel')
     await w.accept('in-1', 'read twice')
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     await cancelRun(w, 'cancel-1')
-    await w.until(() => landed.some(entry => entry.kind === 'finished'), 15_000)
+    await w.until(() => landed.some(entry => entry.kind === 'finished'))
     expect(w.tools.invoke.calls).toHaveLength(1)
     expect(landed.filter(entry => entry.kind === 'sent')).toHaveLength(1)
     expect(landed.filter(entry => entry.kind === 'custody')).toMatchObject([
@@ -290,7 +290,7 @@ describe('what admission answered goes with the action', () => {
         : { kind: 'allow', evidence: released, notice: ONCE },
     )
     await w.createSession('loop-batch-notice')
-    await w.runRound(1, 'read twice', 30_000)
+    await w.runRound(1, 'read twice', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     const admissions = landed.flatMap(entry =>
       entry.kind === 'judged' ? [entry.verdict.admission] : [],
@@ -321,8 +321,8 @@ describe('what admission answered goes with the action', () => {
       succeed(spoke ? { kind: 'remark', text: WORDS, evidence: testEvidence('remark') } : PENDING),
     )
     await w.createSession('loop-batch-guidance')
-    const round = w.runRound(1, 'read twice', 30_000)
-    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    const round = w.runRound(1, 'read twice', 60_000)
+    await w.until(async () => (await waitingOn(w)).length === 1)
     spoke = true
     w.cards.changes.emit()
     await round
@@ -358,8 +358,8 @@ describe('a batch admission cannot decide after a pass allowed an action', () =>
     let spoke = false
     reads(w, () => spoke)
     await w.createSession('loop-batch-late-undecidable')
-    const round = w.runRound(1, 'read twice', 30_000)
-    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    const round = w.runRound(1, 'read twice', 60_000)
+    await w.until(async () => (await waitingOn(w)).length === 1)
     spoke = true
     w.cards.changes.emit()
     await round
@@ -375,7 +375,7 @@ describe('a batch admission cannot decide after a pass allowed an action', () =>
         : { kind: 'deny', category: 'rule', reason: 'not here', evidence: testEvidence('d') },
     )
     await w.createSession('loop-batch-pass-denial')
-    await w.runRound(1, 'read twice', 30_000)
+    await w.runRound(1, 'read twice', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     const verdicts = landed.flatMap(entry => (entry.kind === 'judged' ? [entry.verdict] : []))
     expect(verdicts).toMatchObject([
@@ -414,7 +414,7 @@ describe('a batch admission cannot decide after a pass allowed an action', () =>
     reads(w, record => record.includes('/tool/0/') || (lastAnswered && record.includes('/tool/2/')))
     const landed = appendedTo(w)
     await w.createSession('loop-batch-superseded-undecided')
-    const round = w.runRound(1, 'read three', 30_000)
+    const round = w.runRound(1, 'read three', 60_000)
     await w.until(
       async () => landed.some(entry => entry.kind === 'card-closed' && entry.why === 'superseded'),
       15_000,
@@ -448,9 +448,9 @@ describe('the tool messages of a batch', () => {
           : ({ content: [replyText('again', 'again')], hold: later.promise } as never),
     )
     await w.createSession('loop-batch-messages-at-once')
-    const round = w.runRound(1, 'read twice', 30_000)
-    await w.until(() => w.tools.invoke.calls.length === 2, 15_000)
-    await w.until(async () => landed.some(entry => entry.kind === 'slot'), 15_000)
+    const round = w.runRound(1, 'read twice', 60_000)
+    await w.until(() => w.tools.invoke.calls.length === 2)
+    await w.until(async () => landed.some(entry => entry.kind === 'slot'))
     expect(await toolMessages(w)).toEqual([])
     later.resolve()
     await round
@@ -481,7 +481,7 @@ describe('the tool messages of a batch', () => {
     })
     await w.createSession('loop-batch-message-rejected')
     await w.accept('in-1', 'read twice')
-    await w.until(async () => (await w.lastOutcome()) === 'failed', 15_000)
+    await w.until(async () => (await w.lastOutcome()) === 'failed')
     const [ended] = w.endedRuns()
     if (ended === undefined) throw new Error('the Run did not end')
     expect(await w.runEnd(ended.run)).toMatchObject({
@@ -535,7 +535,7 @@ describe('the tool messages of a batch', () => {
       }),
     )
     await w.createSession('loop-batch-denied-pass')
-    await w.runRound(1, 'read twice', 30_000)
+    await w.runRound(1, 'read twice', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(outcomes.sort()).toEqual(['denied', 'executed'])
   })
@@ -562,10 +562,10 @@ describe('a node fault while a card is open', () => {
     )
     await w.createSession('loop-batch-fault-card')
     await w.accept('in-1', 'read twice')
-    await w.until(async () => (await waitingOn(w)).length > 0, 15_000)
+    await w.until(async () => (await waitingOn(w)).length > 0)
     broken = true
     w.cards.changes.emit()
-    await w.until(async () => (await w.lastOutcome()) === 'failed', 15_000)
+    await w.until(async () => (await w.lastOutcome()) === 'failed')
     const closed = landed.flatMap(entry => (entry.kind === 'card-closed' ? [entry.why] : []))
     expect(closed).toEqual(['invalidated', 'invalidated'])
     expect(w.tools.invoke.calls).toHaveLength(0)

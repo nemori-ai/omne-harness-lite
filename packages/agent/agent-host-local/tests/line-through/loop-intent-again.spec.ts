@@ -71,7 +71,7 @@ describe('a call whose intent is written again after its first commit was answer
     const landed: LoopRecordEntry[] = appendedTo(w)
     await w.createSession('intent-again')
     await w.accept('in-1', 'go')
-    await w.until(() => w.endedRuns().length === 1, 20_000)
+    await w.until(() => w.endedRuns().length === 1)
     first = Promise.withResolvers<void>()
     expect(refused).toBe(1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
@@ -105,7 +105,7 @@ describe('a call whose intent is written again after its first commit was answer
     }
     await w.createSession('prepared-again')
     await w.accept('in-1', 'go')
-    await w.until(() => w.endedRuns().length === 1, 20_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(refused).toBe(1)
     expect(prepared).toBeGreaterThan(1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
@@ -127,7 +127,7 @@ describe('a port that answers a call of the decider with a fault (Agent SPEC 187
         : preserve(input)
     await w.createSession('port-fault')
     await w.accept('in-1', 'go')
-    await w.until(() => w.endedRuns().length === 1, 20_000)
+    await w.until(() => w.endedRuns().length === 1)
     const [ended] = w.endedRuns()
     expect(await w.runEnd(ended!.run)).toMatchObject({
       conclusion: 'fail',
@@ -158,7 +158,7 @@ describe('a port that answers a call of the decider with a fault (Agent SPEC 187
         : inputs(input)
     await w.createSession('fault-of-no-call')
     await w.accept('in-1', 'go')
-    await w.until(() => w.endedRuns().length === 1, 20_000)
+    await w.until(() => w.endedRuns().length === 1)
     const [ended] = w.endedRuns()
     expect(await w.runEnd(ended!.run)).toMatchObject({
       conclusion: 'fail',

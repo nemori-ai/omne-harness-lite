@@ -53,7 +53,7 @@ async function heldInBackground(closing?: 'withdraw', seen?: (intent: unknown) =
   toolTakesControls(w, told, intent => seen?.({ intent, caused: landed.some(isCause) }))
   await w.createSession('loop-withdraw', closing === undefined ? {} : { closing })
   await w.accept('in-1', 'dispatch and wait')
-  await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+  await w.until(() => w.tools.invoke.calls.length === 1)
   const execution = await w.execution()
   await cancelRun(w, 'cancel-1')
   return { w, child, told, landed, execution }
@@ -70,7 +70,7 @@ describe('a loop execution whose closing disposition is withdraw, cancelled with
     const { w, child, landed, execution } = await heldInBackground('withdraw', item =>
       seen.push(item),
     )
-    await w.until(() => seen.length > 0, 15_000)
+    await w.until(() => seen.length > 0)
     // The cause is on the record when the withdrawal reaches Tool, and the withdrawal reaches the background.
     expect(seen).toEqual([{ intent: { kind: 'withdraw', reach: 'all' }, caused: true }])
     const held = await recordUntilSettled(w, execution, 1500)
@@ -85,14 +85,14 @@ describe('a loop execution whose closing disposition is withdraw, cancelled with
       (await w.logOf(['run.call-recorded'])).map(
         entry => (entry.payload as { record: unknown }).record,
       )
-    await w.until(async () => (await kept()).length > 0, 15_000)
+    await w.until(async () => (await kept()).length > 0)
     expect(await kept()).toMatchObject([
       { call: 2, node: 'step_2', outcome: { kind: 'withdrawn' } },
     ])
 
     child.resolve()
     // The Run is cancelled once the cancel stands; the execution ends after, once the call is in.
-    await w.until(() => landed.some(entry => entry.kind === 'finished'), 15_000)
+    await w.until(() => landed.some(entry => entry.kind === 'finished'))
     expect(after(landed, 'cancelled')).toMatchObject([
       { kind: 'cancelled' },
       { kind: 'stopping', call: 2 },
@@ -103,15 +103,15 @@ describe('a loop execution whose closing disposition is withdraw, cancelled with
 
   it('a session that says nothing hands the call to custody at once, as before: no cause, no withdrawal (C303)', async () => {
     const seen: unknown[] = []
-    const { w, execution } = await heldInBackground(undefined, item => seen.push(item))
-    await w.until(async () => (await w.lastOutcome()) === 'cancelled', 15_000)
-    const settled = await recordUntilSettled(w, execution, 1500)
-    expect(after(settled.entries, 'cancelled')).toMatchObject([
+    const { w, landed } = await heldInBackground(undefined, item => seen.push(item))
+    await w.until(async () => (await w.lastOutcome()) === 'cancelled')
+    await w.until(() => landed.some(entry => entry.kind === 'finished'))
+    expect(after(landed, 'cancelled')).toMatchObject([
       { kind: 'cancelled' },
       { kind: 'custody', call: 2, why: 'cancel' },
       { kind: 'finished', outcome: { kind: 'cancelled' }, standing: expect.any(Object) },
     ])
-    expect(settled.entries.some(isCause)).toBe(false)
+    expect(landed.some(isCause)).toBe(false)
     // Custody tells the call it is no longer held, as before: a withdrawal that does not reach the background.
     expect(seen).toEqual([
       { intent: { kind: 'withdraw', reach: 'foreground-and-unadmitted' }, caused: false },
@@ -130,9 +130,9 @@ describe('a loop execution whose closing disposition is withdraw, cancelled with
     })
     await w.createSession('loop-withdraw-two', { closing: 'withdraw' })
     await w.accept('in-1', 'read both')
-    await w.until(() => w.tools.invoke.calls.length === 2, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 2)
     await cancelRun(w, 'cancel-1')
-    await w.until(() => landed.some(entry => entry.kind === 'finished'), 15_000)
+    await w.until(() => landed.some(entry => entry.kind === 'finished'))
     expect(seen).toEqual([
       { intent: { kind: 'withdraw', reach: 'all' }, caused: true },
       { intent: { kind: 'withdraw', reach: 'all' }, caused: true },
@@ -257,9 +257,9 @@ async function backgroundedThenLost(stop: Stop, taken: Taken) {
   const frozen = frozenAfter(first, stop)
   await first.createSession('loop-withdraw-lost', { closing: 'withdraw' })
   await first.accept('in-1', 'dispatch and wait')
-  await first.until(() => first.tools.invoke.calls.length === 1, 15_000)
+  await first.until(() => first.tools.invoke.calls.length === 1)
   await cancelRun(first, 'cancel-1')
-  await first.until(frozen, 15_000)
+  await first.until(frozen)
   const execution = await first.execution()
   ours = execution
   await placed()
@@ -269,7 +269,7 @@ async function backgroundedThenLost(stop: Stop, taken: Taken) {
     await Promise.all(first.toolPushes)
   }
   if (stop === 'withdrawal')
-    await first.until(async () => withdrawn(await recordOf(first, execution)), 15_000)
+    await first.until(async () => withdrawn(await recordOf(first, execution)))
   const pending = (await recordOf(first, execution)).effects[0]?.pending
   if (pending?.kind !== 'tool' || pending.association !== 'associated')
     throw new Error('Tool did not take the call before the process went')
@@ -302,7 +302,7 @@ async function backgroundedThenLost(stop: Stop, taken: Taken) {
     toolTakesControls(opened, [], intent => seen.push(intent))
     return opened
   })
-  const { settled } = await recordUntilSettled(next, execution, 15_000)
+  const { settled } = await recordUntilSettled(next, execution)
   return {
     settled,
     before,

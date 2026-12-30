@@ -6,7 +6,9 @@ import { savedTenant } from '../../r9/support.ts'
 import { otherTenant } from '../../self-extension/support.ts'
 import { setModelSwitches } from '../../support/model-switches.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
+import { cliOk } from '../../support/planned-model.ts'
 import {
+  historyOf,
   onReleaseTree,
   pollUntil,
   toolCallsThenText,
@@ -77,19 +79,32 @@ describe('a tenant chooses which models of the provider are on (C4, C5, C10)', (
     'a model turned off is not sent a request, and a session cannot select it',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const exitCode = await onReleaseTree({ script: toolCallsThenText(() => []) }, async tree => {
+      const sentTo: string[] = []
+      const script = toolCallsThenText(asked => {
+        sentTo.push(asked.model)
+        return []
+      })
+      const exitCode = await onReleaseTree({ script }, async tree => {
         const session = await settledSession(tree, 'hello')
-        await setModelSwitches(tree, { 'openai/gpt-6.2-sol': false, 'openai/gpt-6.2-astra': false })
+        // Which one a session starts with is the release's to choose.
+        const model = sentTo[0]!
+        await setModelSwitches(tree, { [model]: false })
         const tenant = tenantOf(savedTenant(tree.home))
         const refused = await tree.clients.session['select-model']({
           tenant,
           session,
           controlId: 'select-off',
-          model: 'openai/gpt-6.2-astra',
+          model,
         })
         expect(refused).toMatchObject({ outcome: 'invalid', body: { reason: 'excluded' } })
         const before = tree.modelAuthorizations().length
-        await settledSession(tree, 'this one should not reach the model')
+        const words = 'this one should not reach the model'
+        await cliOk(tree, ['send-input', '--session', session, '--text', words])
+        await pollUntil(
+          'the round of those words to end',
+          () => historyOf(tree, session),
+          entries => entries.filter(entry => entry.kind === 'run.terminal').length === 2,
+        )
         expect(tree.modelAuthorizations().length).toBe(before)
       })
       expect(exitCode).toBe(0)

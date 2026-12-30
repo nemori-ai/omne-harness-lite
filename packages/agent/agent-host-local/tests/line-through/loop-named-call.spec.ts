@@ -112,7 +112,7 @@ async function ran(graph: LoopData, given: Given, name: string, prepare: Prepare
   const landed = appendedTo(w)
   await w.createSession(`loop-named-${name}`)
   await w.accept('in-1', 'go')
-  await w.until(() => w.endedRuns().length === 1, 15_000)
+  await w.until(() => w.endedRuns().length === 1)
   const kept = ['asked', 'blocked', 'issued', 'fed']
   const ofCall = landed.filter(
     entry => 'call' in entry && entry.call === 2 && kept.includes(entry.kind),
@@ -281,7 +281,7 @@ describe('a node that calls a model by its name (C207)', () => {
     })
     await w.createSession('loop-named-qualified')
     await w.accept('in-1', 'go')
-    await w.until(() => asked.length === 1, 15_000)
+    await w.until(() => asked.length === 1)
     const sources = sourcesOf(w)
     const input = asked[0]!
     const params = { model: 'm-1', prompt: 'sum up: 2' }
@@ -296,7 +296,7 @@ describe('a node that calls a model by its name (C207)', () => {
       failure: { kind: 'denied', action: 'qualify-action' },
     })
     gate.resolve()
-    await w.until(() => w.endedRuns().length === 1, 15_000)
+    await w.until(() => w.endedRuns().length === 1)
   })
 
   it('stays the action its record asked when the Model took no call and it is sent again under a new identity', async () => {

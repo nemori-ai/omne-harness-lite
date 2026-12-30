@@ -20,7 +20,6 @@ import {
   putSource,
 } from '@omne-harness/notification-cordis-contract/cordis'
 import {
-  OFFICIAL_TOOLS_POINT,
   officialPlugin,
   officialToolsKey,
   type OfficialItem,
@@ -51,7 +50,7 @@ import { GOAL_CLOSURES } from './closure-source.ts'
 import { goalConfigSchema, type GoalConfig } from './config.ts'
 import { goalCore } from './core.ts'
 import { goalDecisionsSide } from './decisions-side.ts'
-import { GOAL_COMPONENT, goalDeclares } from './declares.ts'
+import { GOAL_COMPONENT, goalDeclares, TOOLS_POINT } from './declares.ts'
 import type { GoalHost } from './host.ts'
 import { examinationOf } from './judging.ts'
 import { goalPartsKey, GoalPartsService } from './parts.ts'
@@ -64,6 +63,7 @@ export type { AgentNow, GoalHost, ModesAsked, WhoAsks } from './host.ts'
 
 const CONDITIONS_POINT = 'harness.command-conditions'
 const PROTOCOL = 'goal/v1'
+const PROTOCOLS_POINT = 'access.protocols'
 const CHECK = 'goal-check'
 
 /** Where the code of a member is: every one of them is made by this module. */
@@ -142,7 +142,7 @@ export const goalPlugin = (host: GoalHost): OfficialPlugin =>
     root: new URL('../', import.meta.url),
     needs: host.needs,
     declares: goalDeclares,
-    ui: { module: '@omne-harness/goal-ui', protocol: PROTOCOL },
+    ui: { module: '@omne-harness/goal-ui', protocol: PROTOCOL, point: PROTOCOLS_POINT },
     Config: goalConfigSchema as never,
     inside: [
       GoalPartsService,
@@ -158,12 +158,9 @@ export const goalPlugin = (host: GoalHost): OfficialPlugin =>
         directory: 'agents/examiner',
         contract: agentBodyContract(),
       },
-      member(
-        OFFICIAL_TOOLS_POINT,
-        'Goal',
-        ctx => ctx.officialTools.bring('Goal', bindGoalCall(host)),
-        { needs: [officialToolsKey, goalsKey] },
-      ),
+      member(TOOLS_POINT, 'Goal', ctx => ctx.officialTools.bring('Goal', bindGoalCall(host)), {
+        needs: [officialToolsKey, goalsKey],
+      }),
       member(
         ENTRY_SOURCES_POINT,
         GOAL_COMMAND_SOURCE,
@@ -174,7 +171,7 @@ export const goalPlugin = (host: GoalHost): OfficialPlugin =>
           ),
         { needs: [commandEntrySourcesKey] },
       ),
-      member('access.protocols', PROTOCOL, ctx => mountGoalAccess(ctx, host), {
+      member(PROTOCOLS_POINT, PROTOCOL, ctx => mountGoalAccess(ctx, host), {
         needs: [accessRegistryKey, goalPartsKey],
       }),
       member('harness.system-extensions', CHECK, ctx =>

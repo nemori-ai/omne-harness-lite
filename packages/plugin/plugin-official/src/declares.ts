@@ -24,6 +24,8 @@ export type OfficialActor = Readonly<{ component: string; purposes: readonly str
 
 export type OfficialTool = Readonly<{
   name: string
+  /** Where the plugin puts it, under its name. */
+  point: string
   package: string
   export: string
   capabilities: readonly string[]
@@ -55,8 +57,6 @@ export type OfficialDeclares = Readonly<{
   tools?: readonly OfficialTool[]
   modelConsumers?: readonly OfficialModelConsumer[]
 }>
-
-export const OFFICIAL_TOOLS_POINT = 'tool.tools'
 
 export type BindOfficialTool = (
   ctx: Context,

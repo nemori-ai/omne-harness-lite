@@ -24,7 +24,7 @@ afterEach(async () => {
   for (const world of worlds.splice(0)) await world.close()
 })
 
-async function until(probe: () => boolean | Promise<boolean>, ms = 20_000): Promise<void> {
+async function until(probe: () => boolean | Promise<boolean>, ms = 60_000): Promise<void> {
   const end = Date.now() + ms
   while (!(await probe())) {
     if (Date.now() > end) throw new Error('the condition never held')

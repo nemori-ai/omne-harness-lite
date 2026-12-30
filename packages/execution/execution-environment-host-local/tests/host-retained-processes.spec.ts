@@ -46,7 +46,9 @@ function scopeOf(text: string): ScopeRef {
 const roots: string[] = []
 afterEach(async () => {
   vi.useRealTimers()
-  await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })))
+  // An index may still be writing a marker when its test is over.
+  const gone = { recursive: true, force: true, maxRetries: 20, retryDelay: 50 }
+  await Promise.all(roots.splice(0).map(root => rm(root, gone)))
 })
 
 async function stateDirectory(): Promise<string> {
@@ -1696,10 +1698,10 @@ it('polls the process of a commit that was interrupted, stopping it again until 
   )
   expect(vi.getTimerCount()).toBe(1)
   expect(f.stub.stops).toHaveLength(1)
-  await elapse(pollMs)
-  await vi.waitFor(() => expect(f.stub.stops).toHaveLength(2))
   f.stub.answerStops({ status: 'confirmed' })
+  await elapse(pollMs)
   await vi.waitFor(() => expect(ledger.stopped.at(-1)).toEqual([key, 'confirmed']))
+  expect(f.stub.stops).toHaveLength(2)
   expect(await f.index.list(scopeA, tenant)).toEqual([])
 })
 

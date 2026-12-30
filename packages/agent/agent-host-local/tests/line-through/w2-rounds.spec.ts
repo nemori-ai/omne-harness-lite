@@ -65,7 +65,7 @@ describe('J1: three rounds of one conversation', () => {
       await w.runRound(round, `question ${round}`)
       const ended = w.endedRuns().at(-1)
       expect(ended?.outcome).toBe('completed')
-      await w.until(() => w.settled(ended!.execution), 10_000)
+      await w.until(() => w.settled(ended!.execution))
     }
     console.log(
       'J1-AD04',

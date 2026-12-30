@@ -54,7 +54,7 @@ describe('a loop execution whose live drive is lost with its process', () => {
     const straight = landedOn(unbroken)
     await unbroken.createSession('loop-unbroken')
     await unbroken.accept('in-1', 'read it')
-    await unbroken.until(() => unbroken.endedRuns().length === 1, 15_000)
+    await unbroken.until(() => unbroken.endedRuns().length === 1)
 
     const root = await realpath(await mkdtemp(join(tmpdir(), 'loop-resume-')))
     roots.push(root)
@@ -67,7 +67,7 @@ describe('a loop execution whose live drive is lost with its process', () => {
     const before = landedOn(first)
     await first.createSession('loop-resume')
     await first.accept('in-1', 'read it')
-    await first.until(() => first.tools.invoke.calls.length === 1, 15_000)
+    await first.until(() => first.tools.invoke.calls.length === 1)
     const execution = await first.execution()
     const lost = await attachmentOf(first, execution)
     if (lost === null) throw new Error('the execution has no attachment')
