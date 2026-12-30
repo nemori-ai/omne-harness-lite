@@ -275,8 +275,12 @@ it('runs for a site only the guards of its file, and every one of them until one
   expect(answer.rechecked?.guards).toEqual([GUARD, second])
   expect(answer.result?.sites?.[0]).toMatchObject({ verdict: 'killed', reason: '守护用例' })
   expect(calls.map(call => call.cwd.split('/m/').at(-1))).toEqual([
-    ...['core', 'host', 'other'],
-    ...['core', 'host', 'other'],
+    'core',
+    'host',
+    'other',
+    'core',
+    'host',
+    'other',
   ])
 })
 
