@@ -8,13 +8,13 @@ import { decodeProviderName } from './provider-name.ts'
 import type {
   Adoption,
   ConsumerRef,
-  DecisionsModelRequest,
   GenerationModelRequest,
   LiveAsk,
   LiveModelRequest,
   FixedModelRequest,
   LlmModelRequest,
   Parameter,
+  RequestCommon,
   Supplier,
   ToolDeclaration,
 } from './root.ts'
@@ -30,6 +30,8 @@ import { rejected } from './input-tree.ts'
 import { isJudgedMessage } from './judged-messages.ts'
 import { judgeReplayDeclaration } from './replay-values.ts'
 import { judgeDecisionAsk } from './decision-call.ts'
+import { judgeEmbeddingAsk } from './embedding-call.ts'
+import { judgeRerankAsk } from './rerank-call.ts'
 import { DECLARED_CHANGES } from './cache-account.ts'
 import { chainBasis } from './cache-shape.ts'
 import { decodeModelCallId } from './identity-values.ts'
@@ -467,16 +469,22 @@ function batchFirstOf(
   return 'failure' in waitMs ? waitMs : succeed({ batchFirst: { waitMs: waitMs.ok } })
 }
 
-function decisionsRequest(value: unknown, field: string): Checked<DecisionsModelRequest> {
+/** A request that puts one ask, read by the rules of its kind. */
+function askRequest<K extends 'decisions' | 'embedding' | 'rerank', A>(
+  value: unknown,
+  field: string,
+  kind: K,
+  judge: (ask: unknown) => A | null,
+): Checked<RequestCommon & Readonly<{ kind: K; ask: A }>> {
   const record = closed(value, [...COMMON_KEYS, 'ask'], field)
   if ('failure' in record) return record
   const routing = requestRouting(record.ok, field)
   if ('failure' in routing) return routing
   const source = adoption(record.ok.source, `${field}/source`)
   if ('failure' in source) return source
-  const ask = judgeDecisionAsk(record.ok.ask)
+  const ask = judge(record.ok.ask)
   if (ask === null) return rejected(`${field}/ask`, 'value')
-  return succeed({ kind: 'decisions', ...routing.ok, ask, source: source.ok })
+  return succeed({ kind, ...routing.ok, ask, source: source.ok })
 }
 
 const LIVE_KEYS = [...COMMON_KEYS, 'input', 'instructions', 'history', 'voice', 'media']
@@ -665,7 +673,11 @@ export function requestShape(value: unknown, field: string): Checked<FixedModelR
     case 'llm':
       return llmRequest(value, field)
     case 'decisions':
-      return decisionsRequest(value, field)
+      return askRequest(value, field, 'decisions', judgeDecisionAsk)
+    case 'embedding':
+      return askRequest(value, field, 'embedding', judgeEmbeddingAsk)
+    case 'rerank':
+      return askRequest(value, field, 'rerank', judgeRerankAsk)
     case 'live':
       return liveRequest(value, field)
     case 'generation':

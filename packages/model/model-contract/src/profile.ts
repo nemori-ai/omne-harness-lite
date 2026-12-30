@@ -24,6 +24,7 @@ import type { CommitQuery, TransportFailure } from './provider-protocol.ts'
 import type { ModelCountingBasis, TokenizerDefinition } from './tokenizer.ts'
 import type { DeclaredChange, FollowUp } from './cache-account.ts'
 import type { GenerationGuide } from './generation-guide.ts'
+import type { EmbeddingForm, EmbeddingPurpose } from './embedding-call.ts'
 
 export type ModelModality = Extract<Modality, 'text' | 'image' | 'voice'>
 export type ProfileScope =
@@ -221,12 +222,48 @@ export function generationInputOf(
   )
   return ['text', ...(['image', 'voice', 'video'] as const).filter(each => media.has(each))]
 }
+type ReadingLimits = Readonly<{
+  input: readonly [Modality, ...Modality[]]
+  /** Media types of no modality it takes too. */
+  fileTypes?: readonly string[]
+  /** What becomes of an item over its limit: refused, or cut where the result does not show it. */
+  overlong: 'refused' | 'cut'
+}>
+export type EmbeddingProfile = ReadingLimits &
+  Readonly<{
+    kind: 'embedding'
+    /** How long a vector may be, the length of its own accord first. */
+    dimensions: readonly [string, ...string[]]
+    purposes: readonly EmbeddingPurpose[]
+    forms: readonly [EmbeddingForm, ...EmbeddingForm[]]
+    /** Models whose vectors may be compared name the same space. */
+    space: string
+    maxItems: string
+    maxItemTokens: string
+    /** Several parts of an item give one vector. */
+    fuses?: true
+    /** Items may be pieces of one document, each read with the others in view. */
+    documents?: true
+  }>
+export type RerankProfile = ReadingLimits &
+  Readonly<{
+    kind: 'rerank'
+    query: readonly [Modality, ...Modality[]]
+    maxDocuments: string
+    maxDocumentTokens: string
+    fuses?: true
+    instructions?: true
+    /** Where its scores lie: for a reader, never to compare two calls by. */
+    scores: 'zero-to-one' | 'any'
+  }>
 export type ProfileKind = ModelKind
 export type ModelProfileDefinition<K extends ProfileKind = ProfileKind> = Readonly<{
   llm: ProfileCommon & LlmProfile
   decisions: ProfileCommon & DecisionsProfile
   live: ProfileCommon & LiveProfile
   generation: Omit<ProfileCommon, 'output' | 'input'> & GenerationProfile
+  embedding: Omit<ProfileCommon, 'output' | 'input'> & EmbeddingProfile
+  rerank: Omit<ProfileCommon, 'output' | 'input'> & RerankProfile
 }>[K]
 export type ModelProfile<K extends ProfileKind = ProfileKind> = Readonly<{
   identity: ProfileIdentity
@@ -280,10 +317,11 @@ export function chatNeedOf(content: ModalityRequirement): ModelNeed<'llm'> {
 /** Whether a profile meets a need: it takes and gives every modality asked, and takes the file types natively. */
 export function meetsNeed(definition: ModelProfileDefinition, need: ModelNeed): boolean {
   if (definition.kind !== need.kind) return false
-  const natively = definition.kind === 'llm' ? definition.fileTypes : undefined
+  const natively = 'fileTypes' in definition ? definition.fileTypes : undefined
+  const given = 'output' in definition ? definition.output : []
   return (
     holdsAll(definition.input, need.modalities?.input) &&
-    holdsAll(definition.output, need.modalities?.output) &&
+    holdsAll(given, need.modalities?.output) &&
     holdsAll(natively, need.fileTypes)
   )
 }
