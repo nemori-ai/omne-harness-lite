@@ -47,6 +47,9 @@ private struct Guest {
   var frontSince: Double?
   /// Started here a moment ago, and not shown yet: whatever comes of it is for the screen of the agents.
   var isComing = false
+  /// Whether it was given its desktop since it is known to have spoken to the window server, which hears nothing of one that has
+  /// not. Whatever one opens that has lost its desktop, or never had it, comes before the person.
+  var isGiven = false
   /// Since when one that tells of no window has had one before the person all the same.
   var out: Double?
   /// Until then somebody may be about to have a window of it.
@@ -345,11 +348,13 @@ final class Stage: @unchecked Sendable {
       }
       if let at = guest.leaves, uptime() > at { returns(guest.run.name, isPersons: false); continue }
       let before = guest.moved.count
-      if guest.isComing, let desktop = screen.desktop {
+      let isAstray = !visible(guest.run.pid).isEmpty
+      if guest.isComing || !guest.isGiven || isAstray, let desktop = screen.desktop {
         Desktops.give(guest.run.pid, to: desktop)
-        insists(&guest, on: desktop)
+        guest.isGiven = !guest.moved.isEmpty
+        if guest.isComing { insists(&guest, on: desktop) }
       }
-      if !visible(guest.run.pid).isEmpty || hasNew(&guest) { moves(&guest, onto: frame) }
+      if isAstray || hasNew(&guest) { moves(&guest, onto: frame) }
       if guest.isComing, guest.parent != nil, !guest.moved.isEmpty {
         guest.isComing = false
         _ = wakes(guest.run, asked(guest.run))
@@ -361,6 +366,7 @@ final class Stage: @unchecked Sendable {
         // It may have been brought here meanwhile: what is known of its windows since then stands.
         guests[guest.run.name]?.moved.merge(guest.moved) { known, _ in known }
         if guest.parent != nil { guests[guest.run.name]?.isComing = guest.isComing }
+        guests[guest.run.name]?.isGiven = guest.isGiven
         guests[guest.run.name]?.frontSince = guest.frontSince
         guests[guest.run.name]?.out = guest.out
         guests[guest.run.name]?.drawing = guest.drawing
