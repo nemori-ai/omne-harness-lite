@@ -25,6 +25,7 @@
 | `crashes` | 进程崩溃了几次 |
 | `live` | 在途那次发出的传输是否还在本进程里 |
 | `lostAt` | 传输丢了的那次发出，按 `dispatches` 编号；没有时为 0 |
+| `throws` | 这次发出的准备在本进程里抛了几次 |
 | `rows` | 这次调用存着的行：读得出、读不出、读不出而且消费者已被告知失联 |
 
 ## 2. 规则
@@ -42,6 +43,7 @@
 11. 下一次启动扫描存储，把每个没收场的调用叫醒一次。
 12. driver 发现这次发出已发出而传输不在：记一条成因为 `runtime-lost` 的失败终止。首内容排除不了，所以调用以这次失败收场，不再发。
 13. 存着的行读不出是确定的事实。碰到它的驱动或推送停下，不再唤醒；启动扫描不叫醒这样的调用。没有东西推进它，消费者来问时答失联。
+14. 准备一次发出时抛了异常，什么都没有离开进程：driver 停下，宿主再次运行它。同一个进程里抛满上限的那一次，这次发出以未发出的失败终止，调用到策略点。
 
 ## 3. 性质
 
@@ -65,7 +67,7 @@
 
 | 配置 | 去掉的规则 | 必须得到 |
 | --- | --- | --- |
-| `positive` | 无，崩溃至多两次 | 八条安全性质与两条活性都成立 |
+| `positive` | 无，崩溃至多两次，准备至多抛两次 | 八条安全性质与两条活性都成立 |
 | `drive-ends-on-refusal` | 规则 1：确定拒绝只结束这次 drive | 活性反例 |
 | `terminal-refusable` | 规则 2：收场也能被确定拒绝 | 活性反例 |
 | `no-rewake` | 规则 3：未确认之后没有人再运行 driver | 活性反例 |
@@ -80,6 +82,7 @@
 | `unreadable` | 无；行随时可以变得读不出，崩溃至多一次 | 九条安全性质与两条活性都成立 |
 | `unreadable-rewakes` | 规则 13：读不出当成存储此刻答不了，停下之后再唤醒 | 活性反例 |
 | `unreadable-untold` | 规则 13：消费者来问时得不到答复 | 活性反例 |
+| `throws-forever` | 规则 14：准备抛了异常总是再来，没有上限 | 活性反例 |
 
 除了 `positive`、`scan-skips-unsettled`、`resend-after-lost`、`lost-reachable` 与三个 `unreadable` 配置，其余配置的崩溃上限是 0：它们各自守的那条规则与重启无关。
 
@@ -100,6 +103,7 @@
 | 崩溃与启动扫描（`Crash`、`Scan`） | `model-host-local` 的 `src/plugins/runtime.ts`：启动时按租户扫描，没收场的经宿主的 `schedule` 叫醒驱动，已收场的重新交回；发行应用 `src/rows/model-host/index.ts` 的 `startScan` 给扫描来源，`src/rows/model-records/index.ts` 让本运行凭状态锁接手上一个进程的调用（`createModelInitialRun` 的 `adopt`） | `model-host-local` 的 `tests/runtime-push.spec.ts`（重启后驱动没收场的、只受理就死掉的）；`tests/initial-execution.spec.ts` 的接手；发行应用的 `tests/rows/model-host/restart.spec.ts` |
 | 失联收场（`RuntimeLost`） | `src/driver.ts` 的 `resumeStage`：本进程第一次驱动、最后一次发出物化过而没结束的，以 `runtime-lost` 收场，不再发；`src/commands/judge.ts` 的 `runtimeLost` 与 `src/commands/state.ts` 的 `loseLatest`：这一次收场同时给这次发出记终止、开着的窗口按未证明闭合 | `tests/runtime-restart.spec.ts`；发行应用的 `tests/rows/model-host/restart.spec.ts` |
 | 行读不出时停下（`Unreadable`） | `model-storage-sql` 的 `src/reads.ts` 答 `invalid`、字段 `STORED_ROW`；`verdictOf` 归为确定拒绝，宿主不再唤醒；`model-host-local` 的 `src/plugins/push-again.ts` 对读不出的调用不再安排唤醒 | `model-storage-sql` 的 `tests/unreadable-row.spec.ts`；`model-host-local` 的 `tests/runtime-contact.spec.ts` |
+| 准备抛异常（`Throw`） | `src/send/attempt.ts` 的 `threw`：放掉资源、计一次，答不可用；抛满 `prepareAttempts` 次走确定拒绝那条路，写未发出与失败终止 | `tests/send-prepare-throws.spec.ts`；`model-host-local` 的 `tests/runtime-push-again.spec.ts` |
 | 答失联（`Ask`） | `src/contact.ts`：记录读不出、活体里没有、判断来源给出证据时答 `lost` | `tests/runtime-contact.spec.ts` |
 
 ## 6. 模型不覆盖的

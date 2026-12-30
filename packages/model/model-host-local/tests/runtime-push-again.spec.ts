@@ -76,6 +76,29 @@ it('pushes a settled result once its recovery can be read again, and gives the s
   expect(await w.tryAdmit('second')).toMatchObject({ ok: { recovered: false } })
 })
 
+it('ends a call whose prepare throws every time, tells its consumer, and gives the share back', async () => {
+  const { w, scripted } = await started({ share: 1 })
+  let sends = 0
+  w.hooks.acquire = () => {
+    sends += 1
+    throw new RangeError('what the person wrote')
+  }
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  await w.admit('one')
+  for (const pause of [1000, 5000]) await vi.advanceTimersByTimeAsync(pause)
+  await until(() => w.record('one')?.cleanup === 'released', 'the push, ACK and cleanup')
+  expect(sends).toBe(3)
+  expect(scripted.pushes).toHaveLength(1)
+  expect(scripted.pushes[0]).toMatchObject({ settlement: { termination: { kind: 'failed' } } })
+  const said = w.warnings.filter(text => text.includes('drive ended with'))
+  expect(said).toHaveLength(2)
+  for (const line of said)
+    expect(line).toMatch(/transport-prepare-threw: RangeError at .+ \(call mcall_one\)$/u)
+  expect(JSON.stringify([w.warnings, scripted.pushes])).not.toContain('what the person wrote')
+  w.hooks.acquire = () => {}
+  expect(await w.tryAdmit('second')).toMatchObject({ ok: { recovered: false } })
+})
+
 it('wakes a call that stays unreadable again after 1 s, 5 s and 30 s', async () => {
   const { w, scripted } = await started()
   const load = { readable: false }

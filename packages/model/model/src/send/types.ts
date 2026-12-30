@@ -104,5 +104,6 @@ export type ModelSendBoundaryOptions<P> = Readonly<{
   /** Awaited after the materialization is confirmed and before the request starts; a rejection means the request must not start. */
   beforeStart?: (input: Readonly<{ tenant: SendDemand<P>['tenant'] }>) => Promise<void>
   warmFirst?: WarmFirstGate
+  prepareAttempts: number
   clock?: Pick<ModelClock, 'now'>
 }>

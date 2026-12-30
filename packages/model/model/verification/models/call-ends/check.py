@@ -14,7 +14,8 @@ CASES = [('positive', None), ('unreadable', None), ('drive-ends-on-refusal', 'li
          ('policy-fail-stuck', 'liveness'), ('control-blocks-settle', 'liveness'), ('resend-no-wake', 'liveness'),
          ('resend-keeps-state', 'safety:ResendCarriesNoUnaccepted'), ('resend-reachable', 'safety:NeverResends'),
          ('scan-skips-unsettled', 'liveness'), ('resend-after-lost', 'safety:NoDispatchAfterLost'),
-         ('lost-reachable', 'safety:NeverLost'), ('unreadable-rewakes', 'liveness'), ('unreadable-untold', 'liveness')]
+         ('lost-reachable', 'safety:NeverLost'), ('unreadable-rewakes', 'liveness'), ('unreadable-untold', 'liveness'),
+         ('throws-forever', 'liveness')]
 parser = argparse.ArgumentParser()
 parser.add_argument('--case')
 parser.add_argument('--jar', default=os.environ.get('TLA2TOOLS_JAR'))

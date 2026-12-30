@@ -249,6 +249,7 @@ export function modelRowsOperatorConfig(options: {
     },
     initial: { maxBindings: 4 },
     sendStage: {
+      prepareAttempts: 3,
       profiles: {
         retryPolicy: profiles.retryPolicy,
         compactionTriggerPercent: profiles.compactionTriggerPercent,
