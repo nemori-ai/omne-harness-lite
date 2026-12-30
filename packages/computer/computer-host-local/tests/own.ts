@@ -121,6 +121,11 @@ export async function pointing(
         await shot()
         continue
       }
+      // It never came to it, as when the displays change just then: it is to be done still.
+      if (said.end === 'not-done' && left > 0) {
+        await sleep(500)
+        continue
+      }
       if (said.end !== 'refused') return said.end
       // Told that the window is of another size by now, an agent looks again; that somebody has it, it comes after a while.
       if (said.why === 'stale' && left > 0) {
