@@ -494,6 +494,7 @@ export const CANVAS_POLICY = {
 export const CLOSED_CALENDAR_SOURCES: Readonly<Record<string, string>> = Object.freeze(
   Object.fromEntries(
     [
+      'https://api.github.com',
       'https://raw.githubusercontent.com',
       'https://www8.cao.go.jp',
       'https://www.opm.gov',

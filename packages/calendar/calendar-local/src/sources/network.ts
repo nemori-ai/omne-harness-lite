@@ -1,26 +1,52 @@
 import { lanceliaoEvidenceBundleSchema } from '@omne-harness/calendar'
-import { localDateSchema } from '@omne-harness/calendar-contract'
+import { instantSchema, localDateSchema } from '@omne-harness/calendar-contract'
 import { z } from 'zod'
 import {
   bundleResponses,
   decodeJson,
   digest,
   encode,
+  lastModified,
   responseMarker,
   utf8,
+  type KnowledgeBasis,
   type SourceHttp,
 } from './http.ts'
 import type { CalendarSourceAdapterOptions } from './types.ts'
 
 export const calendarSourceUrls = Object.freeze({
-  lanceliao:
-    'https://raw.githubusercontent.com/lanceliao/china-holiday-calender/master/holidayAPI.json',
-  cgIndex: 'https://raw.githubusercontent.com/cg-zhou/holiday-calendar/main/data/index.json',
-  cgYearRoot: 'https://raw.githubusercontent.com/cg-zhou/holiday-calendar/main/data/CN/',
   cabinetOffice: 'https://www8.cao.go.jp/chosei/shukujitsu/syukujitsu.csv',
   opm: 'https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/holidays.ics',
   federalRegister: 'https://www.federalregister.gov/api/v1/documents.json',
 })
+type Repository = Readonly<{ name: string; branch: string; path: string }>
+const lanceliaoRepository: Repository = {
+  name: 'lanceliao/china-holiday-calender',
+  branch: 'master',
+  path: 'holidayAPI.json',
+}
+const cgRepository: Repository = { name: 'cg-zhou/holiday-calendar', branch: 'main', path: 'data' }
+const commitsSchema = z.tuple([
+  z.object({
+    sha: z.string().regex(/^[0-9a-f]{40}$/),
+    commit: z.object({ committer: z.object({ date: z.iso.datetime() }) }),
+  }),
+])
+/** The files of a repository as they stand at the last commit that touched its path, dated by that commit. */
+async function atLastCommit(http: SourceHttp, { name, branch, path }: Repository) {
+  const asked = new URLSearchParams({ path, sha: branch, per_page: '1' })
+  const answer = await http.ask(`https://api.github.com/repos/${name}/commits?${asked}`)
+  const [{ sha, commit }] = commitsSchema.parse(decodeJson(answer.content))
+  const knowledge = {
+    knowledgeAsOf: instantSchema.parse(new Date(commit.committer.date).toISOString()),
+    reference: `https://github.com/${name}/commit/${sha}`,
+  }
+  return {
+    commit: knowledge.reference,
+    basis: () => knowledge,
+    url: (file: string) => `https://raw.githubusercontent.com/${name}/${sha}/${file}`,
+  }
+}
 export interface SourcePayload {
   readonly content: Uint8Array
   readonly mediaType: string
@@ -47,14 +73,15 @@ export function cgRange(content: Uint8Array) {
   return range
 }
 export async function acquireCg(http: SourceHttp, horizonOnly: boolean): Promise<SourcePayload> {
-  const index = await http.read(calendarSourceUrls.cgIndex)
+  const repository = await atLastCommit(http, cgRepository)
+  const index = await http.read(repository.url('data/index.json'), repository.basis)
   const range = cgRange(index.content)
   const authorityCoverageEnd = localDateSchema.parse(`${range.endYear}-12-31`)
   if (horizonOnly)
     return {
       content: index.content,
       mediaType: 'application/json',
-      authorityRef: calendarSourceUrls.cgIndex,
+      authorityRef: repository.commit,
       marker: `endYear:${range.endYear}`,
       authorityCoverageEnd,
     }
@@ -62,14 +89,15 @@ export async function acquireCg(http: SourceHttp, horizonOnly: boolean): Promise
     throw new Error('CN index year limit exceeded')
   const years: Record<string, string> = {}
   for (let year = range.startYear; year <= range.endYear; year++) {
-    const response = await http.read(`${calendarSourceUrls.cgYearRoot}${year}.json`)
+    const file = `data/CN/${year}.json`
+    const response = await http.read(repository.url(file), repository.basis)
     const text = utf8(response.content)
     z.object({
       year: z.literal(year),
       region: z.literal('CN'),
       dates: z.array(z.unknown()).nonempty(),
     }).parse(decodeJson(response.content))
-    years[`data/CN/${year}.json`] = text
+    years[file] = text
   }
   return {
     content: encode({
@@ -79,7 +107,7 @@ export async function acquireCg(http: SourceHttp, horizonOnly: boolean): Promise
       responses: bundleResponses(http.responses),
     }),
     mediaType: 'application/json',
-    authorityRef: 'https://github.com/cg-zhou/holiday-calendar',
+    authorityRef: repository.commit,
     marker: responseMarker(http.responses),
     authorityCoverageEnd,
   }
@@ -161,7 +189,7 @@ async function collectFrBodies(
       throw new Error('Federal Register body count limit exceeded')
     if (!document.raw_text_url || !document.executive_order_number)
       throw new Error('Federal Register closing lacks body URL or executive order number')
-    const body = await http.read(document.raw_text_url)
+    const body = await http.read(document.raw_text_url, lastModified)
     const text = utf8(body.content)
     if (!text.trim() || /^\s*</.test(text))
       throw new Error('Federal Register raw text is empty or HTML')
@@ -181,7 +209,7 @@ export async function acquireFederalRegister(
   while (next) {
     if (pages.length >= http.limits.maxPages)
       throw new Error('Federal Register page limit exceeded')
-    const response = await http.read(checkFrPageUrl(next, initial))
+    const response = await http.read(checkFrPageUrl(next, initial), lastModified)
     const raw = decodeJson(response.content)
     const page = frPage.parse(raw)
     const floor = options.usWindow?.federalRegisterScanFloor
@@ -237,10 +265,16 @@ function validateSingleResponse(
 }
 export async function acquireSingle(
   http: SourceHttp,
-  input: { url: string; kind: 'json' | 'csv' | 'ics'; userAgent?: string },
+  input: {
+    url: string
+    kind: 'json' | 'csv' | 'ics'
+    basis: KnowledgeBasis
+    userAgent?: string
+  },
 ): Promise<SourcePayload> {
   const response = await http.read(
     input.url,
+    input.basis,
     'GET',
     input.userAgent ? { 'user-agent': input.userAgent } : {},
   )
@@ -259,13 +293,20 @@ export async function acquireLanceliao(
   http: SourceHttp,
   options: CalendarSourceAdapterOptions,
 ): Promise<SourcePayload> {
-  const primary = await acquireSingle(http, { url: calendarSourceUrls.lanceliao, kind: 'json' })
-  if (!options.cnValidationEvidence) return primary
+  const repository = await atLastCommit(http, lanceliaoRepository)
+  const { path } = lanceliaoRepository
+  const primary = await acquireSingle(http, {
+    url: repository.url(path),
+    kind: 'json',
+    basis: repository.basis,
+  })
+  const material = { ...primary, authorityRef: repository.commit }
+  if (!options.cnValidationEvidence) return material
   const bundle = lanceliaoEvidenceBundleSchema.parse({
     format: 'lanceliao_evidence_bundle/v1',
     primary: utf8(primary.content),
     supplement: options.cnValidationEvidence,
   })
   const content = encode(bundle)
-  return { ...primary, content, marker: digest(content) }
+  return { ...material, content, marker: digest(content) }
 }
