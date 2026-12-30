@@ -69,6 +69,35 @@ it('says that an address did not open: a new tab then has nothing on it, one wit
   expect(later).toMatchObject({ kind: 'done', value: { url, events: [] } })
 })
 
+it('says it does not know only where it does not: a page that may have opened, or one that opened and is not read', async () => {
+  const { backend } = createFakeBrowserBackend()
+  const pages: DriverPage[] = []
+  const { instance, open } = world({}, 'first', {
+    backend: {
+      async start(input) {
+        const driver = await backend.start(input)
+        if ('unavailable' in driver) return driver
+        const opened = driver.open.bind(driver)
+        driver.open = async (...asked) => {
+          const page = await opened(...asked)
+          pages.push(page)
+          return page
+        }
+        return driver
+      },
+    },
+  })
+  const { tab } = await open('a')
+  const page = pages[0]!
+  const destination = { url: `${FAKE_SITE_ORIGIN}/` }
+  const go = vi.spyOn(page, 'go').mockResolvedValueOnce('unknown')
+  expect(await instance.open('a', { tab, destination })).toEqual({ kind: 'unknown' })
+  go.mockRestore()
+  const document = vi.spyOn(page, 'document').mockRejectedValue(new Error('not read'))
+  expect(await instance.open('a', { tab, destination })).toEqual({ kind: 'unknown' })
+  document.mockRestore()
+})
+
 it('answers notFound for a tab of another scope, and touches nothing on it', async () => {
   const { fake, instance, open } = world()
   const page = await open('a')

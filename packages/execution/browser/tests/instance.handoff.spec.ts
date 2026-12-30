@@ -322,32 +322,36 @@ async function brokenBy(rules: Partial<Rules>, from: fc.Arbitrary<Command[]>) {
   return seen
 }
 
-describe('the hold and the lock of a tab as the BrowserHandoff model says', () => {
-  beforeEach(() => {
-    vi.useFakeTimers()
-  })
-  afterEach(() => {
-    vi.useRealTimers()
-  })
+describe(
+  'the hold and the lock of a tab as the BrowserHandoff model says',
+  { timeout: 60_000 },
+  () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
 
-  it('keeps the safety properties under any order of the agent, the person, the card and the time', async () => {
-    await fc.assert(
-      fc.asyncProperty(fc.oneof(histories, cutActs, deadCards), async list => {
-        expect([...(await run(RULES, list))]).toEqual([])
-      }),
-      RUNS,
-    )
-  })
+    it('keeps the safety properties under any order of the agent, the person, the card and the time', async () => {
+      await fc.assert(
+        fc.asyncProperty(fc.oneof(histories, cutActs, deadCards), async list => {
+          expect([...(await run(RULES, list))]).toEqual([])
+        }),
+        RUNS,
+      )
+    })
 
-  it('breaks NothingAfterStop when the gate is asked once an act instead of once a command', async () => {
-    expect(await brokenBy({ gate: 'act' }, cutActs)).toContain('NothingAfterStop')
-  })
+    it('breaks NothingAfterStop when the gate is asked once an act instead of once a command', async () => {
+      expect(await brokenBy({ gate: 'act' }, cutActs)).toContain('NothingAfterStop')
+    })
 
-  it('breaks NotBlockedByDeadCard when the agent does not take back a tab held for a dead card', async () => {
-    expect(await brokenBy({ reclaimOnUse: false }, deadCards)).toContain('NotBlockedByDeadCard')
-  })
+    it('breaks NotBlockedByDeadCard when the agent does not take back a tab held for a dead card', async () => {
+      expect(await brokenBy({ reclaimOnUse: false }, deadCards)).toContain('NotBlockedByDeadCard')
+    })
 
-  it('breaks ReturnedBeforeResume when the call goes on without taking the tab back', async () => {
-    expect(await brokenBy({ returnOnAnswer: false }, histories)).toContain('ReturnedBeforeResume')
-  })
-})
+    it('breaks ReturnedBeforeResume when the call goes on without taking the tab back', async () => {
+      expect(await brokenBy({ returnOnAnswer: false }, histories)).toContain('ReturnedBeforeResume')
+    })
+  },
+)

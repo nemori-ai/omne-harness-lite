@@ -116,6 +116,7 @@ describe('the slot of a runtime', () => {
     expect(await slot.admit(admitted(), unknown)).toEqual(fail(failure))
     expect(slot.state().kind).toBe('reserved')
     expect(slot.row(admitted())).toEqual({ kind: 'retry', opening: 'opening-1' })
+    expect(slot.row(admitted(A, 'op-2'))).toEqual(busy)
     expect(slot.row(admitted(B, 'op-2'))).toEqual(busy)
     const refused = { kind: 'conflict', operation: operation('op-1') } as const
     const settled = async (): Promise<Attempt<SlotDrive, string>> => ({

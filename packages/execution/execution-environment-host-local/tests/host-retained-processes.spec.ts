@@ -1696,10 +1696,10 @@ it('polls the process of a commit that was interrupted, stopping it again until 
   )
   expect(vi.getTimerCount()).toBe(1)
   expect(f.stub.stops).toHaveLength(1)
-  await elapse(pollMs)
-  await vi.waitFor(() => expect(f.stub.stops).toHaveLength(2))
   f.stub.answerStops({ status: 'confirmed' })
+  await elapse(pollMs)
   await vi.waitFor(() => expect(ledger.stopped.at(-1)).toEqual([key, 'confirmed']))
+  expect(f.stub.stops).toHaveLength(2)
   expect(await f.index.list(scopeA, tenant)).toEqual([])
 })
 
