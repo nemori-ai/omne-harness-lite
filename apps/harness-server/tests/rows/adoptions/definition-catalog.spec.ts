@@ -152,7 +152,7 @@ it('lists the definitions of the release to a tenant, each with its name, type a
     {
       name: 'research-reader',
       type: 'non-master',
-      summary: expect.stringMatching(/^Does one bounded part of an inquiry/u),
+      summary: expect.stringMatching(/^Does one piece of work in an inquiry/u),
     },
   ])
 })
