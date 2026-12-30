@@ -31,6 +31,7 @@ const ranks = new Map(
   ways.map(way => {
     const [, name, path, column] = /^(.+?)=(.+):(\w+)$/u.exec(way)
     const found = new Map(read(path).map(row => [row.id, row[column]]))
+    if (!items.some(({ id }) => found.get(id))) throw new Error(`${name}: ${path} holds no ${column}`)
     return [
       name,
       new Map(

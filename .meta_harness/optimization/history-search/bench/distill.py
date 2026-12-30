@@ -37,6 +37,8 @@ for split, part in parts["splits"].items():
             seen.add(item["id"])
             items.append(item)
     write(f"items/items.{split}.jsonl.gz", items)
+    if "also" in part:
+        write(f"also/also.{split}.jsonl.gz", lines(part["also"]))
     for reply, path in part.get("replies", {}).items():
         rows = [{"id": row["id"], "reply": row["reply"]} for row in lines(path) if row["id"] in seen]
         write(f"replies/{reply}.{split}.jsonl.gz", rows)

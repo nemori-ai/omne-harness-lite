@@ -10,6 +10,8 @@ const NAMES = {
   now: '改之前',
   floor: '底座',
   both: '底座加按意思找',
+  old: '旧认法，底座',
+  'old-both': '旧认法，加按意思找',
   'floor-haiku': '底座，Haiku 重排',
   'both-haiku': '加按意思找，Haiku 重排',
   'floor-voy': '底座，rerank-3 重排',
