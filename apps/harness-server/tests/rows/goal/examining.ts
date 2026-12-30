@@ -131,6 +131,12 @@ export const settled = (tree: ReleaseTree, session: string) =>
     () => recordOf(tree, session),
     record => record.state.status === 'settled',
   )
+export const stopped = (tree: ReleaseTree, session: string) =>
+  pollUntil(
+    'the goal to stop for its person',
+    () => recordOf(tree, session),
+    record => record.state.status === 'paused',
+  )
 export const OPTIONS = {
   permission: 'bypass-permissions',
   extraHistoryKinds: ['message.system_reminder', 'run.terminal'],

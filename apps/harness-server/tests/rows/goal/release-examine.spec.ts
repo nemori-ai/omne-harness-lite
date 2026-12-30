@@ -30,6 +30,7 @@ import {
   setGoal,
   settled,
   SNAKE,
+  stopped,
   workspaceOf,
 } from './examining.ts'
 import { reminders } from './journey.ts'
@@ -427,7 +428,7 @@ describe('a criterion examined by a session of its own, on the release tree', ()
   )
 
   it(
-    'once the examinations of the budget are used up no further batch is handed over: the goal ends by its budget, with what the last examination saw',
+    'once the examinations of the budget are used up no further batch is handed over: the goal stops for its person, with what the last examination saw',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const budget = {
@@ -452,8 +453,10 @@ describe('a criterion examined by a session of its own, on the release tree', ()
       await onReleaseTree({ ...OPTIONS, script }, async tree => {
         const session = await settledSession(tree, 'hello')
         await setGoal(tree, session, { ...SNAKE, exits: [budget] })
-        const done = await settled(tree, session)
-        expect(done.state).toMatchObject({ outcome: { kind: 'exit', exit: 'X1' } })
+        const done = await stopped(tree, session)
+        expect(done.state).toMatchObject({
+          pause: { row: 3, exit: 'X1', spent: 'examinations' },
+        })
         expect(done.examination).toMatchObject({ batch: null, used: 1 })
         expect(await briefsIn(tree, done.examination.examiner!)).toHaveLength(1)
         const batches = seen.examiner.map(

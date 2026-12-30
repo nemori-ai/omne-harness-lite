@@ -4,7 +4,7 @@ import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
-import { onReleaseTree, pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
+import { onReleaseTree, type ReleaseTree } from '../../support/release-tree.ts'
 import { treeOf } from '../media-intake/support.ts'
 import {
   briefsIn,
@@ -13,12 +13,12 @@ import {
   HOLLOW,
   NOT_TURNING,
   OPTIONS,
-  recordOf,
   RIGHT,
   scripted,
   setGoal,
   settled,
   SNAKE,
+  stopped,
   type Reading,
 } from './examining.ts'
 
@@ -52,13 +52,6 @@ const clientsOf = (tree: ReleaseTree, session: string) => {
       goal['command-goal']({ ...where, generation: 1, command } as never),
   }
 }
-const stopped = (tree: ReleaseTree, session: string) =>
-  pollUntil(
-    'the goal to stop for its person',
-    () => recordOf(tree, session),
-    record => record.state.status === 'paused',
-  )
-
 /** The worker writes a game that does not turn, and mends it once it is told so. */
 const mending = (asked: Asked) => {
   if (asked.mentions(RIGHT.id)) return []
