@@ -1,6 +1,12 @@
 # With other agents
 
-Other agents give you more reading than fits into one head, and eyes that did not write the text. They cost several times as much, and each one knows only what you tell it. Use them when the question is wide, not because it is important. Three to five at a time are plenty; do not give the same part to two.
+Other agents give you more reading than fits into one head, and eyes that did not write the text. Each one costs about what you cost, and knows only what you tell it. Use them when the question is wide, not because it is important: a question with a handful of sources is done sooner alone. Three to five at a time are plenty; do not give the same part to two.
+
+## Who
+
+The agent `research-reader` does one part by itself and cannot hand it on. Take another agent only when the user has one for the field. Never give a part to `deep-research` or to an agent that has the tool `Agents` without the sentence "Do this yourself. Do not hand any of it to other agents.": they start the inquiry again, two and three deep, and it costs ten times as much and an hour.
+
+Name a `model` for each: without one it runs on the default of its definition, whatever you run on. Plain reading, extraction, and rows go to a cheap one; a part that needs judgment, to yours. `Models search` lists them; the small and flash ones cost least.
 
 ## What to hand out
 
@@ -10,7 +16,7 @@ Other agents give you more reading than fits into one head, and eyes that did no
 
 Keep for yourself what depends on everything: the plan, contradictions between parts, the conclusion.
 
-Give each agent the request of the user in its own words with every limit, the one question it has to answer, what belongs to others, where good sources are, and the form in which to hand back. Write into every brief: "Do this yourself. Do not hand any of it to other agents." Without that sentence they hand it on, two and three deep; it takes an hour, and you hear it at second hand. Let it write finished text or rows into a file while its sources are at hand, and answer with the path and what is open. Join such files with a program and then edit: writing them out again loses facts.
+Give each agent the request of the user in its own words with every limit, the one question it has to answer, what belongs to others, where good sources are, and the form in which to hand back. Let it write finished text or rows into a file while its sources are at hand, and answer with the path and what is open. Join such files with a program and then edit: writing them out again loses facts.
 
 ## Which way
 
@@ -38,7 +44,7 @@ This one works in rounds. Change the instructions and the shape to fit:
     },
     "look": {
       "kind": "agent",
-      "agent": "\"deep-research\"",
+      "agent": "\"research-reader\"",
       "instruction": "\"The question:\\n\" + ask + \"\\n\\nFound so far:\\n\" + json(found) + \"\\n\\nYour step: say which leads are worth following next, at most six, those first that could change the answer. Give none when the question is answered. Do not follow them yourself.\"",
       "shape": {
         "type": "object",
@@ -67,7 +73,7 @@ This one works in rounds. Change the instructions and the shape to fit:
         "nodes": {
           "dig": {
             "kind": "agent",
-            "agent": "\"deep-research\"",
+            "agent": "\"research-reader\"",
             "instruction": "\"The question:\\n\" + ask + \"\\n\\nYour step is this lead only:\\n\" + item + \"\\n\\nAnswer with what you found, each fact with its source, and what it means for the question.\"",
             "exits": {
               "report": { "to": "back", "set": { "got": "answer.text" } },

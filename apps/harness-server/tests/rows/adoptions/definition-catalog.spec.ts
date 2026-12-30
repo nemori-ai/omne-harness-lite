@@ -149,6 +149,11 @@ it('lists the definitions of the release to a tenant, each with its name, type a
       type: 'non-master',
       summary: expect.stringMatching(/^Makes one finished report into a page/u),
     },
+    {
+      name: 'research-reader',
+      type: 'non-master',
+      summary: expect.stringMatching(/^Does one bounded part of an inquiry/u),
+    },
   ])
 })
 
@@ -213,8 +218,9 @@ it('a tenant that never had assets holds nothing, and that is known: it sees eve
     'examiner',
     'general-purpose',
     'research-designer',
+    'research-reader',
   ])
-  expect(await catalog.definitionReferences(fixtureTenant('a'))).toHaveLength(5)
+  expect(await catalog.definitionReferences(fixtureTenant('a'))).toHaveLength(6)
   expect(await catalog.unusableTo(fixtureTenant('a'))).toEqual([])
 })
 
