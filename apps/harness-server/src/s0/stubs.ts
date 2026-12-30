@@ -45,7 +45,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   'session-history-meaning': {
     provides: ['sessionHistoryMeaning'],
-    injects: ['tenantIndependentSettings', 'sessionHistoryIndex'],
+    injects: ['tenantIndependentSettings'],
     phase: 'composition',
   },
   'session-search': {

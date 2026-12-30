@@ -12,6 +12,9 @@ describe('the language of a title', () => {
     ['کرنل دوبارہ بنائیں', 'Urdu'],
     ['نواة', 'Arabic'],
     ['कर्नेल', 'Hindi'],
+    ['สร้างเคอร์เนลใหม่', 'Thai'],
+    ['בנה מחדש את הליבה', 'Hebrew'],
+    ['Ξαναχτίσε τον πυρήνα', 'Greek'],
     ['কার্নেল আবার তৈরি', 'Bengali'],
     ['கர்னல்', 'Tamil'],
     ['కెర్నల్', 'Telugu'],
@@ -26,6 +29,12 @@ describe('the language of a title', () => {
   ])('%s', (title, language) => {
     expect(languageOf(title)).toBe(language)
     expect(languageOf(title)).toBe(language)
+  })
+
+  it('is told by its words, not by a lone letter of another script or by an address in it', () => {
+    expect(languageOf('The angle θ of the second beam is wrong')).toBe('English')
+    expect(languageOf('ﷺ')).toBeNull()
+    expect(languageOf('http://beispiel.example/warum/schlaegt/der/bau/fehl kernel')).toBeNull()
   })
 
   it.each(['', '2026-12-30', 'ok', 'https://example.org/a/long/address/of/a/page', '`{}<>` 40'])(

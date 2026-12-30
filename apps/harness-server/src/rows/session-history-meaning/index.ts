@@ -118,7 +118,7 @@ export const sessionHistoryMeaningRow = defineRow({
   swap: 'rerun',
   manifest: {
     provides: [sessionHistoryMeaningKey],
-    injects: [tenantIndependentSettingsKey, sessionHistoryIndexKey],
+    injects: [tenantIndependentSettingsKey],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'body', phase: 'composition' },
