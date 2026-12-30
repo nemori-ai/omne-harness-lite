@@ -1,4 +1,14 @@
-import type { DescribeCall } from '@omne-harness/goal-session'
+import type { MadeCall } from './calls.ts'
+
+/** What a tool call was, in the terms of who judges or keeps what it did. */
+export type CallReading = Readonly<{
+  tool: string
+  command: string | null
+  path: string | null
+  exit: number | null
+  writes: boolean
+  output: string
+}>
 
 /** The Files commands that change what is on disk. */
 const FILE_WRITES: ReadonlySet<string> = new Set(['write', 'edit', 'patch', 'delete', 'mkdir'])
@@ -37,9 +47,9 @@ function pathOf(params: Fields): string | null {
   return textOf(params['path']) ?? textOf(fieldsOf(first)['path'])
 }
 
-/** What a tool call of this release was, in the terms a judging of goals reads: the tools here are the release's own.
+/** What a tool call of this release was, in the terms whoever reads the history afterwards uses: the tools here are the release's own.
  * The result of a call of another tool is often a receipt, so its reading carries the arguments it was called with. */
-export const describeCall: DescribeCall = ({ tool, arguments: given, result }) => {
+export function describeCall({ tool, arguments: given, result }: MadeCall): CallReading {
   const args = fieldsOf(given)
   const command = textOf(args['command'])
   const params = 'params' in args ? fieldsOf(args['params']) : args

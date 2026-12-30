@@ -1,7 +1,15 @@
 import { callRef, type GoalHistory, type PortRead } from '@omne-harness/goal'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SessionCalls } from './ports.ts'
-import { entriesSince, type Placed } from './thread.ts'
+import {
+  answersIn,
+  askedIn,
+  blocksOf,
+  entriesSince,
+  type Entry,
+  type MadeCall,
+  type Placed,
+} from '@omne-harness/session-reading'
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
 type Read = Extract<Awaited<ReturnType<GoalHistory['calls']>>, { kind: 'read' }>
@@ -9,7 +17,6 @@ type ObservedCall = Read['value'][number]
 /** How many pages of the history of one segment one read of its calls takes before it says it could not tell. */
 export const HISTORY_PAGE_LIMIT = 256
 
-export type MadeCall = Readonly<{ tool: string; arguments: unknown; result: string }>
 /** What a tool call was, and the text of it a judging reads. The assembly answers it: it knows the tools of the release. */
 export type CallReading = Omit<ObservedCall, 'ref' | 'order'>
 export type DescribeCall = (call: MadeCall) => CallReading
@@ -18,80 +25,6 @@ export type HappenedSince = CallReading & Readonly<{ ref: string }>
 export type SinceTheLast = (
   at: Readonly<{ tenant: TenantId; session: string }>,
 ) => Promise<PortRead<readonly HappenedSince[]>>
-
-type Tagged = Readonly<{
-  kind?: unknown
-  value?: unknown
-  lexeme?: unknown
-  entries?: unknown
-  items?: unknown
-}>
-type Block = Readonly<{
-  kind?: unknown
-  callId?: unknown
-  name?: unknown
-  arguments?: unknown
-  raw?: unknown
-  text?: unknown
-}>
-type Entry = Readonly<{
-  payload?: Readonly<{ message?: Readonly<{ role?: unknown; blocks?: readonly Block[] }> }>
-}>
-
-/** The plain data of a JSON value kept in its tagged form; a value of another shape is kept as it is. */
-export function plainOf(value: unknown): unknown {
-  const tagged = value as Tagged | null
-  if (typeof tagged !== 'object' || tagged === null) return value
-  if (tagged.kind === 'object' && Array.isArray(tagged.entries))
-    return Object.fromEntries(
-      (tagged.entries as readonly Readonly<{ key: string; value: unknown }>[]).map(entry => [
-        entry.key,
-        plainOf(entry.value),
-      ]),
-    )
-  if (tagged.kind === 'array' && Array.isArray(tagged.items)) return tagged.items.map(plainOf)
-  if (tagged.kind === 'number') return Number(tagged.lexeme)
-  if (tagged.kind === 'null') return null
-  return 'value' in tagged ? tagged.value : value
-}
-
-type Asked = Readonly<{ ref: string; tool: string; arguments: unknown }>
-
-const blocksOf = (entry: unknown): readonly Block[] =>
-  (entry as Entry | null)?.payload?.message?.blocks ?? []
-
-function askedIn(blocks: readonly Block[]): readonly Asked[] {
-  return blocks.flatMap(({ kind, callId: ref, name: tool, arguments: given, raw }) =>
-    (kind === 'tool_call' || kind === 'tool_call_unparsed') &&
-    typeof ref === 'string' &&
-    typeof tool === 'string'
-      ? [{ ref, tool, arguments: kind === 'tool_call' ? plainOf(given) : raw }]
-      : [],
-  )
-}
-
-function answeredIn(blocks: readonly Block[]): Readonly<{ ref: string; result: string }> | null {
-  const [head, ...rest] = blocks
-  if (head?.kind !== 'tool_result' || typeof head.callId !== 'string') return null
-  const texts = rest.flatMap(block => (typeof block.text === 'string' ? [block.text] : []))
-  return { ref: head.callId, result: texts.join('\n') }
-}
-
-type Made = MadeCall & Readonly<{ ref: string }>
-
-function answersIn(entries: readonly unknown[]): readonly (Made | null)[] {
-  const asked = new Map<string, Asked>()
-  return entries.map(entry => {
-    const blocks = blocksOf(entry)
-    for (const call of askedIn(blocks)) asked.set(call.ref, call)
-    const answer = answeredIn(blocks)
-    const call = answer === null ? undefined : asked.get(answer.ref)
-    return answer === null || call === undefined ? null : { ...call, result: answer.result }
-  })
-}
-
-export const madeCalls = (entries: readonly unknown[]): readonly Made[] =>
-  answersIn(entries).filter(made => made !== null)
 
 /** What the agent said in the last of these entries it wrote, when it asked for no tool there; null otherwise. */
 export function lastSaid(entries: readonly unknown[]): string | null {

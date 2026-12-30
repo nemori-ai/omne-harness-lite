@@ -14,11 +14,11 @@ import {
   fakeJudging,
 } from '@omne-harness/goal/testing'
 import { createWorkPort, type SessionFailure } from '@omne-harness/session-contract'
+import { OPENED } from '@omne-harness/session-reading'
 import {
   createGoalCalls,
   createGoalHistory,
   createGoalSessions,
-  OPENED,
   type DescribeCall,
   type SessionCalls,
 } from '../src/index.ts'

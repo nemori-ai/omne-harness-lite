@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { OPENED, type SessionCalls } from '@omne-harness/goal-session'
+import type { SessionCalls } from '@omne-harness/goal-session'
+import { OPENED } from '@omne-harness/session-reading'
 import { readJsonText } from '@omne-harness/json-text'
 import { sessionCallsOf, type SessionCallPorts } from '../src/session-calls.ts'
 

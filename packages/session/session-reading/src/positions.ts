@@ -6,7 +6,7 @@ const BEFORE_ALL = '0'
 /** A place in the history of a session: one of its entries, or null before the first one. */
 export type Position = Readonly<{ session: SessionId; entry: string | null }>
 
-/** A place as goals keep it. Only here it is put together and taken apart. */
+/** A place as whoever keeps one keeps it. Only here it is put together and taken apart. */
 export const encodePosition = ({ session, entry }: Position): string =>
   `${session}#${entry ?? BEFORE_ALL}`
 

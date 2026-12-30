@@ -6004,6 +6004,9 @@ importers:
       '@omne-harness/session-cordis-contract':
         specifier: workspace:*
         version: link:../../session/session-cordis-contract
+      '@omne-harness/session-reading':
+        specifier: workspace:*
+        version: link:../../session/session-reading
       '@omne-harness/settings':
         specifier: workspace:*
         version: link:../../assets/settings
@@ -6069,6 +6072,9 @@ importers:
       '@omne-harness/session-contract':
         specifier: workspace:*
         version: link:../../session/session-contract
+      '@omne-harness/session-reading':
+        specifier: workspace:*
+        version: link:../../session/session-reading
     devDependencies:
       '@omne-harness/goal':
         specifier: workspace:*
@@ -6097,6 +6103,9 @@ importers:
       '@omne-harness/session-contract':
         specifier: workspace:*
         version: link:../../session/session-contract
+      '@omne-harness/session-reading':
+        specifier: workspace:*
+        version: link:../../session/session-reading
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -10473,6 +10482,28 @@ importers:
       '@omne-harness/json-text':
         specifier: workspace:*
         version: link:../../common/json-text
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/session/session-reading:
+    dependencies:
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../common/json-text
+      '@omne-harness/legal-identity':
+        specifier: workspace:*
+        version: link:../../common/legal-identity
+      '@omne-harness/session-contract':
+        specifier: workspace:*
+        version: link:../session-contract
+    devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
