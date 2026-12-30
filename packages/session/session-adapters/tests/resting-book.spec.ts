@@ -3,6 +3,7 @@ import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
 import { expect, it } from 'vitest'
 import { ClosedKeep } from '../src/cordis/closed-keep.ts'
+import { HeldBlocks } from '../src/cordis/held-blocks.ts'
 import { rested } from '../src/cordis/settled-executions.ts'
 import { emptySessionView } from '../src/journal/index.ts'
 
@@ -13,7 +14,7 @@ it('what was worked out from the blocks of a book goes when the book rests', asy
     copy: {},
     view: emptySessionView(),
     published: 3,
-    blobs: new Map([['row', '{}']]),
+    blobs: new HeldBlocks().set('row', '{}'),
     parsed: new Map<string, unknown>(),
     loaded: new Set<string>(),
     settled: new Set<string>(),

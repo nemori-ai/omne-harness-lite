@@ -1,4 +1,4 @@
-import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { sealJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { MediaMeasurementFact, TransportFailure } from '@omne-harness/model-contract'
 import type { ModelTextTokenizer } from '@omne-harness/model-contract/provider'
 import type { Outcome } from '@omne-harness/operation-result'
@@ -16,6 +16,7 @@ import {
   memberOf,
   obj,
   str,
+  turnUnits,
 } from '@omne-harness/pi-ai-transport/family-kit'
 import { IMAGE_MEDIA_TYPES, IMAGE_RULES } from './images.ts'
 import type { AnthropicRecord } from './record.ts'
@@ -98,6 +99,8 @@ function turnJson(turn: ProjectedTurn): JsonValue {
   return obj({ role: str(turn.role), ...partsJson(turn), ...replayJson(turn) })
 }
 
+const unitOfTurn = turnUnits(turnJson)
+
 export function representationOf(
   record: AnthropicRecord,
   view: ProjectedRequest,
@@ -116,7 +119,7 @@ export function representationOf(
         ]
   const units = [
     ...leading,
-    ...view.turns.map(turn => ({ json: turnJson(turn), message: turn.message })),
+    ...view.turns.map(turn => ({ json: unitOfTurn(turn), message: turn.message })),
   ]
   const tokenInput = obj({
     messages: arr(units.map(unit => unit.json)),
@@ -133,7 +136,7 @@ export function representationOf(
       ),
     ),
   })
-  return { tokenInput, units: units.map(unit => unit.message) }
+  return { tokenInput: sealJson(tokenInput), units: units.map(unit => unit.message) }
 }
 
 type UnitContent = Readonly<{

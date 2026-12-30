@@ -131,7 +131,9 @@ describe('a loop execution in the Session log', () => {
     const first = await read(s)
     const second = await read(s)
     expect(first.entries.at(-1)).toMatchObject({ answer: { value: { seen: ['a'] } } })
-    expect(second.entries).not.toBe(first.entries)
+    // The list itself, not a copy: its reader knows that the next one goes on from it.
+    expect(second.entries).toBe(first.entries)
+    expect(Object.isFrozen(first.entries)).toBe(true)
     for (const [at, entry] of first.entries.entries()) expect(second.entries[at]).toBe(entry)
     const last = first.entries.at(-1) as unknown as { answer: typeof answer }
     expect([last, last.answer, last.answer.value.seen].every(Object.isFrozen)).toBe(true)

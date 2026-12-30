@@ -288,6 +288,20 @@ describe('localOperatorLayer over the bundled distribution', () => {
       expect(sized(5)).toEqual({ answers: 33_554_432, perDomain: 40, everyDomain: 256 })
     })
 
+    it('have session writers share threads only where the numbers of the settings leave room for them', () => {
+      const base = input('linux')
+      const threadsOf = (limits: object) =>
+        configOf(
+          localOperatorLayer({ ...base, settings: { ...base.settings, storage: limits } }),
+          'storage',
+        )?.['ownerWriterThreads']
+      expect(threadsOf({})).toBe(8)
+      expect(threadsOf({ maxWorkers: 16 })).toBe(8)
+      expect(threadsOf({ maxWorkers: 15 })).toBeUndefined()
+      expect(threadsOf({ maxWorkers: 16, reservedWriterSlots: 12 })).toBeUndefined()
+      expect(threadsOf({ reservedWriterSlots: 1 })).toBeUndefined()
+    })
+
     it('try a refused hand-over of a round again within tens of milliseconds, every 160 in the first second, and for as long as before', () => {
       const delays = (
         configOf(layer, 'session-provider') as {

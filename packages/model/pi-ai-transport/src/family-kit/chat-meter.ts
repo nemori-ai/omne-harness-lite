@@ -1,5 +1,4 @@
 import { sealJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
-import { isFrozenThrough } from '../frozen.ts'
 import type { MediaMeasurementFact, TransportFailure } from '@omne-harness/model-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
@@ -8,7 +7,7 @@ import type {
   ProjectedRequest,
   ProjectedTurn,
 } from '../chat-completions/vocabulary.ts'
-import { arr, memberOf, obj, str } from './meter.ts'
+import { arr, memberOf, obj, str, turnUnits } from './meter.ts'
 import type { ImageTokenRule } from './record.ts'
 
 // How a chat-shaped record writes the request its meter counts. `imageDetail` is null when the
@@ -100,16 +99,16 @@ function instructionUnit(role: string, texts: readonly string[]): JsonValue {
   return made
 }
 
-const turnUnits = new WeakMap<ProjectedTurn, Readonly<{ shape: string; json: JsonValue }>>()
+const unitsByShape = new Map<string, (turn: ProjectedTurn) => JsonValue>()
 
-function turnUnit(turn: ProjectedTurn, shape: ChatRepresentation): JsonValue {
-  if (!isFrozenThrough(turn)) return turnJson(turn, shape)
-  const key = `${shape.instructionRole}\u0000${shape.imageDetail ?? ''}\u0000${String(shape.files)}\u0000${String(shape.voices === true)}`
-  const known = turnUnits.get(turn)
-  if (known?.shape === key) return known.json
-  const json = sealJson(turnJson(turn, shape))
-  turnUnits.set(turn, { shape: key, json })
-  return json
+function turnUnit(shape: ChatRepresentation): (turn: ProjectedTurn) => JsonValue {
+  const key = `${shape.imageDetail ?? ''}\u0000${String(shape.files)}\u0000${String(shape.voices === true)}`
+  let unitOf = unitsByShape.get(key)
+  if (unitOf === undefined) {
+    unitOf = turnUnits(turn => turnJson(turn, shape))
+    unitsByShape.set(key, unitOf)
+  }
+  return unitOf
 }
 
 export function chatRepresentation(
@@ -123,7 +122,7 @@ export function chatRepresentation(
       : [{ json: instructionUnit(shape.instructionRole, texts), message: null }]
   const units = [
     ...leading,
-    ...view.turns.map(turn => ({ json: turnUnit(turn, shape), message: turn.message })),
+    ...view.turns.map(turn => ({ json: turnUnit(shape)(turn), message: turn.message })),
   ]
   const tokenInput = obj({
     messages: arr(units.map(unit => unit.json)),

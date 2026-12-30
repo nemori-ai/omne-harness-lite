@@ -1,6 +1,7 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { Message } from '@omne-harness/message'
 import type { ToolDelivery, ToolResultData } from '@omne-harness/tool-contract'
+import { loopPass } from '@omne-harness/agent-contract'
 import type {
   AgentExecutionId,
   AgentPoint,
@@ -203,6 +204,7 @@ export function owedTruncationReminder(
   execution: AgentExecutionId,
 ): OwedReminder | null {
   const cut = view.cuts.find(item => !item.reminded)
+  if (cut === undefined) return null
   const next = view.calls.some(
     call =>
       call.kind === 'asked' &&
@@ -210,7 +212,7 @@ export function owedTruncationReminder(
       call.target.kind === 'model' &&
       call.target.named === undefined,
   )
-  if (cut === undefined || !next) return null
+  if (!next) return null
   return {
     call: cut.call,
     passage: 'truncation',
@@ -257,9 +259,7 @@ export function owedReminder(
       return injectedReminder(entry.call, pass.point, null, entry.index, message)
     }
     const { call, point, action, index } = entry
-    const pass = view.passes.find(
-      item => item.call === call && item.point === point && item.action === action,
-    )
+    const pass = loopPass(view, { call, point, action })
     if (pass === undefined || pass.outcome === null || pass.reminded.includes(index)) continue
     if (!BEFORE_THE_REQUEST.includes(point) && view.calls[call - 1]?.fed === false) continue
     return injectedReminder(call, point, action, index, message)
