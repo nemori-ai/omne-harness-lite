@@ -91,19 +91,6 @@ function ArchivedRows({
   readonly onUnarchive: (item: ArchivedItem, at: number) => void
 }) {
   const now = useAgeClock(rows.length > 0)
-  const list = useRef<HTMLUListElement>(null)
-  const placed = useRef<Said | null>(null)
-  useLayoutEffect(() => {
-    if (said === null || placed.current === said) return
-    if (rows.some(item => item.session === said.session)) return
-    placed.current = said
-    const lost = document.activeElement === null || document.activeElement === document.body
-    if (!lost) return
-    const left = list.current?.querySelectorAll<HTMLElement>('.omne-archived-row button') ?? []
-    const next = left[Math.min(said.at, left.length - 1)]
-    const heading = list.current?.closest('.omne-archived')?.querySelector<HTMLElement>('button')
-    ;(next ?? heading)?.focus({ preventScroll: true })
-  }, [rows, said])
   const shown = rows.map((item, at) => (
     <Fragment key={item.session}>
       <ArchivedRow item={item} now={now} onUnarchive={() => onUnarchive(item, at)} />
@@ -112,11 +99,7 @@ function ArchivedRows({
   ))
   if (said !== null && said.text !== null && !rows.some(item => item.session === said.session))
     shown.splice(Math.min(said.at, shown.length), 0, <Receipt key="receipt" text={said.text} />)
-  return (
-    <ul ref={list} className="omne-archived-rows">
-      {shown}
-    </ul>
-  )
+  return <ul className="omne-archived-rows">{shown}</ul>
 }
 
 function ArchivedList({
@@ -152,6 +135,36 @@ function ArchivedList({
   )
 }
 
+const NO_ROWS: readonly ArchivedItem[] = []
+const ROW = '.omne-archived-row'
+
+/** When the row the focus is on leaves the list, whoever withdrew it, the focus goes to the row now in its place, or else to the heading. */
+function useFocusKept(section: React.RefObject<HTMLElement | null>, view: ArchivedView) {
+  const rows = view.kind === 'listed' ? view.page.sessions : NO_ROWS
+  const drawn = useRef(rows)
+  const held = useRef<string | undefined>(undefined)
+  useLayoutEffect(() => {
+    const at = drawn.current.findIndex(item => item.session === held.current)
+    drawn.current = rows
+    if (at === -1 || rows.some(item => item.session === held.current)) return
+    held.current = undefined
+    const left = section.current?.querySelectorAll<HTMLElement>(`${ROW} button`) ?? []
+    const heading = section.current?.querySelector('button')
+    ;(left[Math.min(at, left.length - 1)] ?? heading)?.focus({ preventScroll: true })
+  }, [rows, section])
+  return {
+    onFocus: ({ currentTarget, target }: React.FocusEvent) => {
+      const at = [...currentTarget.querySelectorAll(ROW)].findIndex(row => row.contains(target))
+      held.current = drawn.current[at]?.session
+    },
+    // Not told of an element that is taken away: what is held is then the row that left. A window that loses
+    // its own focus keeps the element it will give the focus back to.
+    onBlur: ({ target }: React.FocusEvent) => {
+      if (document.activeElement !== target) held.current = undefined
+    },
+  }
+}
+
 /** Finding by title is offered once there are more rows than a glance takes in, or a find is under way. */
 const FIND_FROM = 6
 
@@ -182,6 +195,9 @@ export function ArchivedSessions({ store, workspaces, tenant }: Props) {
   const [said, say] = useState<Said | null>(null)
   const section = useRef<HTMLElement>(null)
   const opened = useRef(false)
+  const [isOpen, setOpen] = useState(false)
+  useEffect(() => (isOpen ? store.open(tenant) : undefined), [isOpen, store, tenant])
+  const focus = useFocusKept(section, view)
   // Once opened and read, what it opened is brought into the sidebar's view, not left below its fold (W1 j02-11).
   useEffect(() => {
     if (!opened.current || view.kind === 'unread' || section.current === null) return
@@ -194,10 +210,12 @@ export function ArchivedSessions({ store, workspaces, tenant }: Props) {
       className="omne-archived"
       aria-label="已归档的会话"
       {...sessionArchived.props}
+      {...focus}
     >
       <Disclosure
         label="已归档"
         onOpenChange={open => {
+          setOpen(open)
           if (!open) return
           opened.current = true
           say(null)
@@ -231,9 +249,7 @@ export function ArchivedSessions({ store, workspaces, tenant }: Props) {
               reload()
             })
           }
-          onMore={() => {
-            if (view.kind === 'listed') void store.load(tenant, view.title, true)
-          }}
+          onMore={() => void store.more(tenant)}
         />
       </Disclosure>
     </section>

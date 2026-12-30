@@ -589,7 +589,7 @@ function providedDrafts({ drafts: device, leaving }: SessionUiOptions, provide: 
 }
 
 function providedWorkspaces(
-  client: Given[1]['session'],
+  { client, archive }: Readonly<{ client: Given[1]['session']; archive: ArchiveStore }>,
   provide: Given[2],
   { memory, store, changes }: PlacePicking,
   { desk }: ComposerDraftStore,
@@ -606,7 +606,12 @@ function providedWorkspaces(
     leftOut: (tenant: string, session: string, { resourceName = '', leftOut = [] }: CreatePlace) =>
       changes.leftOut({ tenant, session }, resourceName, leftOut),
   }
-  const workspaces = new SessionWorkspaces({ client, starts, outbox: desk.outbox })
+  const workspaces = new SessionWorkspaces({
+    client,
+    starts,
+    outbox: desk.outbox,
+    changed: scope => archive.changed(scope),
+  })
   provide(sessionRunsEndedKey, runsEndedOf(workspaces))
   taken.push(onReturn(() => workspaces.cameBack()))
   return workspaces
@@ -877,7 +882,9 @@ const apply = (
     attachWhile(attachedPlaces, source => places.attachPlaces(source)),
     attachWhile(blockReads, source => reads.attach(source)),
   ]
-  const workspaces = providedWorkspaces(client, provide, placed.picking, drafts, taken)
+  const { archive, archived, standing } = archivesOf(client)
+  const told = { client, archive }
+  const workspaces = providedWorkspaces(told, provide, placed.picking, drafts, taken)
   const background = new BackgroundCallsStore(client)
   const loopTab: LoopTab = {
     source: loop,
@@ -893,7 +900,6 @@ const apply = (
   provideWaysIn(shell, client, provide, focus)
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
-  const { archive, archived, standing } = archivesOf(client)
   const resources = { resources: place.resources, archived: standing }
   provide(sessionSaveHearingKey, saveHearingOf(workspaces, resources))
   const verbs = { ...verbStoresOf(client, listed.page.names), archive }

@@ -2,8 +2,8 @@ import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
 import { refused, TENANT_UNREAD } from './notices.ts'
-import { notSent } from './session-driver.ts'
-import type { ListPage } from './session-list.ts'
+import { BACK_SETTLE_MS, notSent } from './session-driver.ts'
+import { append, type ListPage } from './session-list.ts'
 
 type Client = Pick<
   ClientOf<SessionProtocol>,
@@ -45,7 +45,24 @@ export function unarchiveText(answer: Answer<'unarchive-session'>): string | nul
   return answer.outcome === 'succeeded' ? null : refused(answer.outcome, '撤销归档没有完成：').text
 }
 
-type Entry = { view: ArchivedView; answered: Map<string, boolean>; listeners: Set<() => void> }
+/** One read under way, of the titles it asks for. `again`: the list changed since it began. */
+type Reading = { readonly title: string; again: boolean }
+
+type Entry = {
+  view: ArchivedView
+  answered: Map<string, boolean>
+  listeners: Set<() => void>
+  open: boolean
+  /** The read whose answer counts; an answer to any other is let go. */
+  reading: Reading | null
+  /** The read a burst of changes asked for, until the burst settles. */
+  soon: ReturnType<typeof setTimeout> | undefined
+}
+
+function stopWaiting(entry: Entry): void {
+  clearTimeout(entry.soon)
+  entry.soon = undefined
+}
 
 /** Another reader of archived rows: the directory the search and the paper read through. */
 export type ArchivedRows = Readonly<{
@@ -102,36 +119,37 @@ export class ArchiveStore {
     return entry.view.page.sessions.some(item => item.session === session) || undefined
   }
 
-  async load(tenant: string, title: string, more = false): Promise<void> {
-    const owner = readTenantText(tenant)
-    const shown = this.read(tenant)
-    const cursor = more && shown.kind === 'listed' ? shown.page.next : null
-    const titleContains = title.trim() === '' ? null : title.trim()
-    const answer =
-      owner === undefined
-        ? ({ outcome: 'invalid' } as const)
-        : await notSent(() =>
-            this.client['list-archived-sessions']({
-              tenant: owner,
-              cursor,
-              titleContains,
-              conversations: true,
-            }),
-          )
-    const view: ArchivedView =
-      answer.outcome !== 'succeeded'
-        ? { kind: 'unreadable', title, reason: answer.outcome }
-        : cursor !== null && shown.kind === 'listed'
-          ? {
-              kind: 'listed',
-              title,
-              page: { ...answer.body, sessions: [...shown.page.sessions, ...answer.body.sessions] },
-            }
-          : { kind: 'listed', title, page: answer.body }
+  /** The list is open for the person until it is let go: only an open list follows the changes made elsewhere. */
+  open(tenant: string): () => void {
+    const entry = this.#entry(tenant)
+    entry.open = true
+    return () => {
+      entry.open = false
+      stopWaiting(entry)
+    }
+  }
+
+  /** The list of the tenant may have changed, or the person is back: an open list is read again once the burst settles. */
+  changed(tenant: string): void {
     const entry = this.entries.get(tenant)
-    if (entry === undefined) return
-    entry.view = view
-    for (const listener of entry.listeners) listener()
+    if (entry === undefined || !entry.open || entry.soon !== undefined) return
+    entry.soon = setTimeout(() => {
+      entry.soon = undefined
+      if (entry.reading === null) void this.#reread(tenant)
+      else entry.reading.again = true
+    }, BACK_SETTLE_MS)
+  }
+
+  /** The first page of the titles asked for, in place of what is shown and of any read under way. */
+  load(tenant: string, title: string): Promise<void> {
+    return this.#read(tenant, title, null)
+  }
+
+  /** The page after those shown; while a read is under way there is none yet. */
+  async more(tenant: string): Promise<void> {
+    const { view, reading } = this.#entry(tenant)
+    if (reading !== null || view.kind !== 'listed' || view.page.next === null) return
+    await this.#read(tenant, view.title, view.page)
   }
 
   async archive(tenant: string, session: string): Promise<string | null> {
@@ -142,7 +160,7 @@ export class ArchiveStore {
       this.client['archive-session']({ tenant: owner, session, controlId }),
     )
     if (answer.outcome === 'succeeded') this.#answer(tenant, session, true)
-    await this.reload(tenant)
+    await this.#reread(tenant)
     return archiveText(answer)
   }
 
@@ -154,7 +172,7 @@ export class ArchiveStore {
       this.client['unarchive-session']({ tenant: owner, session, controlId }),
     )
     if (answer.outcome === 'succeeded') this.#answer(tenant, session, false)
-    await this.reload(tenant)
+    await this.#reread(tenant)
     return unarchiveText(answer)
   }
 
@@ -163,6 +181,9 @@ export class ArchiveStore {
       view: { kind: 'unread' },
       answered: new Map(),
       listeners: new Set(),
+      open: false,
+      reading: null,
+      soon: undefined,
     }
     this.entries.set(tenant, entry)
     return entry
@@ -174,8 +195,51 @@ export class ArchiveStore {
     for (const listener of entry.listeners) listener()
   }
 
-  private async reload(tenant: string): Promise<void> {
-    const shown = this.read(tenant)
-    if (shown.kind !== 'unread') await this.load(tenant, shown.title)
+  /** What was asked for last, read anew as far down as an open list shows it. */
+  async #reread(tenant: string): Promise<void> {
+    const { view, reading, open } = this.#entry(tenant)
+    const asked = reading ?? (view.kind === 'unread' ? null : view)
+    if (asked === null) return
+    const isShown = open && view.kind === 'listed' && view.title === asked.title
+    await this.#read(tenant, asked.title, null, isShown ? view.page.sessions.length : 0)
+  }
+
+  /** Reads on from `page`, or from the start, until `rows` rows are gathered, and only then shows them, whole. */
+  async #read(tenant: string, title: string, page: Listed | null, rows = 0): Promise<void> {
+    const entry = this.#entry(tenant)
+    const mine: Reading = { title, again: false }
+    entry.reading = mine
+    // A read from the start answers every change told before it.
+    if (page === null) stopWaiting(entry)
+    let view: ArchivedView
+    let gathered = page
+    do {
+      const answer = await this.#ask(tenant, title, gathered?.next ?? null)
+      if (entry.reading !== mine) return
+      if (answer.outcome !== 'succeeded') {
+        view = { kind: 'unreadable', title, reason: answer.outcome }
+        break
+      }
+      gathered = gathered === null ? answer.body : append(gathered, answer.body)
+      view = { kind: 'listed', title, page: gathered }
+    } while (gathered.next !== null && gathered.sessions.length < rows)
+    entry.reading = null
+    entry.view = view
+    for (const listener of entry.listeners) listener()
+    if (mine.again && entry.open) void this.#reread(tenant)
+  }
+
+  async #ask(tenant: string, title: string, cursor: string | null) {
+    const owner = readTenantText(tenant)
+    if (owner === undefined) return { outcome: 'invalid' } as const
+    const titleContains = title.trim() === '' ? null : title.trim()
+    return notSent(() =>
+      this.client['list-archived-sessions']({
+        tenant: owner,
+        cursor,
+        titleContains,
+        conversations: true,
+      }),
+    )
   }
 }

@@ -12,19 +12,26 @@ type Scoped = Readonly<{
   leftOut: (scope: string, ...told: Parameters<Of<'leftOut'>>) => void
 }>
 type WorkspacesDeps = Omit<SessionDriverDeps, 'tenant' | 'outbox' | keyof Scoped> &
-  Readonly<{ starts?: Scoped; outbox?: (scope: string) => Outbox }>
+  Readonly<{
+    starts?: Scoped
+    outbox?: (scope: string) => Outbox
+    /** Told when the sessions of a scope may have changed, or the person came back to the window. */
+    changed?: (scope: string) => void
+  }>
 
 type Held = { readonly driver: SessionDriver; readonly unfollow: () => void; users: number }
 
 export class SessionWorkspaces {
-  readonly #deps: Omit<WorkspacesDeps, 'starts' | 'outbox'>
+  readonly #deps: Omit<WorkspacesDeps, 'starts' | 'outbox' | 'changed'>
   readonly #starts: Scoped | undefined
   readonly #outbox: WorkspacesDeps['outbox']
+  readonly #changed: WorkspacesDeps['changed']
   readonly #held = new Map<string, Held>()
 
-  constructor({ starts, outbox, ...deps }: WorkspacesDeps) {
+  constructor({ starts, outbox, changed, ...deps }: WorkspacesDeps) {
     this.#deps = deps
     this.#outbox = outbox
+    this.#changed = changed
     this.#starts = starts
   }
 
@@ -52,7 +59,10 @@ export class SessionWorkspaces {
   }
 
   cameBack(): void {
-    for (const held of this.#held.values()) held.driver.cameBack()
+    for (const [scope, held] of this.#held) {
+      held.driver.cameBack()
+      this.#changed?.(scope)
+    }
   }
 
   #create(scope: string, tenant: TenantId): Held {
@@ -72,7 +82,9 @@ export class SessionWorkspaces {
     driver.loadList()
     // A window out of sight reads nothing: it reads once when the person is back.
     const unfollow = followList(this.#deps.client, tenant, () => {
-      if (document.visibilityState === 'visible') driver.listChanged()
+      if (document.visibilityState !== 'visible') return
+      driver.listChanged()
+      this.#changed?.(scope)
     })
     const held = { driver, unfollow, users: 0 }
     this.#held.set(scope, held)
