@@ -456,8 +456,8 @@ export const pluginServerRow = defineRow({
       limit: config.guestFailureLimit,
       halt: (tenant, name, version, reason) => halting(tenant, name, version, reason),
     })
-    const units = guestUnits(guests, config.guestCallMs, (tenant, wanted, kind) =>
-      strikes.settled(tenant, wanted.name, wanted.version, kind),
+    const units = guestUnits(guests, config.guestCallMs, (tenant, wanted, kind, hostFell) =>
+      strikes.settled(tenant, wanted.name, wanted.version, kind, hostFell),
     )
     const failures = createFailureBook()
     const released = async (

@@ -1,6 +1,7 @@
 // @module-tag slow
 // Starts the release tree twice on one state: a tenant plugin whose calls fail ten times in a row is stopped, the
-// tenant is told why, it stays stopped after a restart, and a new version of it is loaded (C302, PL-I36).
+// tenant is told why, it stays stopped after a restart, and a new version of it is loaded (C302, PL-I36). A plugin that
+// throws for what its storage does not give is not stopped.
 import { request } from 'node:http'
 import { runtimeContextTenantScopeKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
@@ -9,6 +10,7 @@ import { savedLoginProof, savedTenant } from '../../r9/support.ts'
 import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
+  onReleaseTree,
   onReleaseTreeRuns,
   toolCallsThenText,
   type ReleaseTree,
@@ -22,13 +24,43 @@ const MANIFEST = JSON.stringify({
     members: [{ point: 'access.protocols', key: 'tidy/v1', module: 'protocol.js', export: 'make' }],
   },
 })
+const READING = MANIFEST.replace('"server":{', '"server":{"needs":["storage"],')
 const protocol = (ping: string) => `export const make = () => ({
   contract: { name: 'tidy', major: 1, operations: { ping: { effect: 'read', limit: 'small', body: { kind: 'object', fields: {} }, result: { kind: 'text' } } } },
   handlers: { ping: ${ping} },
 })
 `
 const BROKEN = protocol("async () => { throw new Error('broken') }")
+// Answers twice, and throws from then on; throws too for what its storage does not give.
+const READS = `let answered = 0
+${protocol(`async (input, { ports }) => {
+    const kept = await ports.storage.get({ key: 'note' })
+    if (kept.outcome !== 'done') throw new Error('the storage did not answer')
+    if (answered === 2) throw new Error('broken')
+    answered += 1
+    return { outcome: 'succeeded', body: 'pong' }
+  }`)}`
 const WORKS = protocol("async () => ({ outcome: 'succeeded', body: 'pong' })")
+
+type Reads = { read: (input: { handler: string }) => Promise<unknown> }
+
+/** While the answer is set, the reads of what plugins keep are given it. */
+async function pluginReads(tree: ReleaseTree) {
+  const storage = await new Promise<Reads>(resolve => {
+    tree.env
+      .readTrusted('storage')
+      .inject(['storage'], ctx => resolve(ctx.get('storage') as unknown as Reads))
+  })
+  const read = storage.read.bind(storage)
+  const reads = { failing: false }
+  Object.assign(storage, {
+    read: (input: { handler: string }) =>
+      reads.failing && input.handler === 'plugin.store.read'
+        ? Promise.resolve({ kind: 'unavailable', reason: 'read_queue_full' })
+        : read(input),
+  })
+  return reads
+}
 
 function ping(tree: ReleaseTree): Promise<number> {
   const text = '{}'
@@ -142,6 +174,37 @@ describe('a tenant plugin whose calls fail in a row (C302, PL-I36)', () => {
         },
       ])
       expect(exitCodes).toEqual([0, 0])
+    },
+  )
+
+  it(
+    'is not stopped however often its storage does not answer, and is once it fails by itself',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const exitCode = await onReleaseTree({ script: toolCallsThenText(() => []) }, async tree => {
+        await tree.startSession('hello')
+        const reads = await pluginReads(tree)
+        const made = await uploadPlugin(
+          tree.clients.assets,
+          tenantOf(savedTenant(tree.home)),
+          'tidy',
+          { 'plugin.json': READING, 'protocol.js': READS },
+        )
+        expect(made.outcome).toBe('succeeded')
+        await until(
+          'the plugin to answer',
+          () => ping(tree),
+          status => status === 200,
+        )
+        reads.failing = true
+        for (let call = 0; call < 12; call += 1) expect(await ping(tree), `call ${call}`).toBe(503)
+        reads.failing = false
+        expect(await ping(tree)).toBe(200)
+        for (let call = 0; call < 10; call += 1) expect(await ping(tree), `call ${call}`).toBe(503)
+        expect(await ping(tree)).toBe(404)
+        await until('the tenant to be told', () => extensionItems(tree), stopped)
+      })
+      expect(exitCode).toBe(0)
     },
   )
 })
