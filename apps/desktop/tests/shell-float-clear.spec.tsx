@@ -130,3 +130,23 @@ it('页面里只有字在变时不量；多出或少掉控件、露出或收起�
   await rounds(3)
   expect(Number.parseFloat(item.style.bottom)).toBeLessThan(100)
 })
+
+it('只改窗口高度时跟着控件走：重新量一次，停手之后不再要帧', async () => {
+  await covered()
+  const layer = document.querySelector('.shell-float')!
+  const item = document.querySelector<HTMLElement>('.shell-float-item')!
+  const before = item.style.bottom
+  const measures = vi.spyOn(document, 'querySelectorAll')
+  const resize = async (height: number) => {
+    measures.mockClear()
+    BOXES['shell-float'] = [0, 0, 1000, height]
+    BOXES['covered'] = [900, height - 100, 80, 40]
+    await act(async () => told.get(layer)!())
+  }
+  for (const height of [600, 800]) {
+    await resize(height)
+    expect(item.style.bottom).toBe(before)
+    expect(await rounds(10)).toBe(0)
+    expect(measures).toHaveBeenCalledTimes(1)
+  }
+})

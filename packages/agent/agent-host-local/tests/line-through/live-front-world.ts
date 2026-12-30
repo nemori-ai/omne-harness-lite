@@ -171,7 +171,7 @@ export async function openFront(worlds: W2World[], name: string, given: FrontOpt
               ok: true,
               choice: out.choice,
               probabilities: out.probabilities,
-              checks: { hang_now: out.hangNow },
+              answers: { hang_now: { type: 'noul', noul: out.hangNow } },
             }
           },
         }),

@@ -8,25 +8,28 @@ import type {
 import { evidence, testingTenant } from '@omne-harness/session-contract/testing'
 import {
   createHistorySearch,
+  type HistorySearchDeps,
   type HistorySearchPage,
+  type MeaningStanding,
   type SearchCursorSeal,
   type SearchPolicy,
   type SearchQuery,
 } from '../src/index.ts'
 import { ROOMY, S1, S2, S3, TENANT, said, world } from './search-support.ts'
-import { LIMITS, literals, queryOf } from './support.ts'
+import { LIMITS, closest, literals, queryOf } from './support.ts'
 
 const OTHER = testingTenant('org_h1st0rysearch0ther00000000', 'acc_h1st0rysearch0ther00000000')
 const NEEDLE = queryOf({ content: literals(['needle']) })
 const POLICY: SearchPolicy = {
   query: LIMITS,
   search: ROOMY,
+  languages: { share: 0.1, sessions: 1 },
   maxPageSize: 100,
   maxConcurrent: 2,
   maxQueued: 2,
 }
 
-function served(over: Partial<SearchPolicy> = {}) {
+function served(over: Partial<SearchPolicy> = {}, meaning?: HistorySearchDeps<string>['meaning']) {
   const w = world()
   const asked: SessionAccessRequest<string>[] = []
   const refused = new Set<string>()
@@ -63,6 +66,7 @@ function served(over: Partial<SearchPolicy> = {}) {
     policy: { ...POLICY, ...over },
     now: () => 0,
     searched: tenant => told.push(tenant),
+    ...(meaning === undefined ? {} : { meaning }),
   })
   const ask = (query: SearchQuery, more: { cursor?: string | null; pageSize?: number } = {}) =>
     search.search({
@@ -149,7 +153,6 @@ describe('who may search and what they see (SL10, SE-9)', () => {
       complete: true,
       incomplete: null,
       nowhere: [],
-      unasked: [],
       unplaced: 0,
     })
   })
@@ -393,5 +396,64 @@ describe('how many searches of a tenant run at once (SH-5)', () => {
     await settle()
     gate.release()
     expect(await again).toMatchObject({ ok: { complete: true } })
+  })
+})
+
+describe('the languages of the history', () => {
+  it('are those the sessions are titled in, for who may list them', async () => {
+    const s = await filled()
+    for (const [session, title] of [
+      [S1, '重建内核'],
+      [S2, '커널 다시 만들기'],
+      [S3, '样板要先留邮箱吗'],
+    ] as const)
+      s.w.log.title(session, title)
+    const asker = { principal: 'alice', tenant: TENANT }
+    expect(await s.search.languages(asker)).toEqual(['Chinese', 'Korean'])
+    expect(s.asked.at(-1)).toMatchObject({ access: asker, operation: 'directory.list' })
+    s.refused.add('tenant')
+    expect(await s.search.languages(asker)).toBeNull()
+  })
+})
+
+describe('what finds by meaning', () => {
+  it('is asked for the tenant of each search for the closest, and of no other', async () => {
+    const seen: unknown[] = []
+    const nearest = async (request: { texts: readonly string[] }) => {
+      seen.push(request.texts)
+      return { ok: [] }
+    }
+    let standing: MeaningStanding | 'throw' = { kind: 'ready', finds: { nearest } }
+    const s = served({}, async tenant => {
+      seen.push(tenant)
+      if (standing === 'throw') throw new Error('meaning')
+      return standing
+    })
+    s.w.log.commit(S1, [said('needle')], 100)
+    await s.w.followAll(s.w.index.ready())
+    expect(keys(await s.page(NEEDLE))).toEqual(['session-1#1'])
+    expect(seen).toEqual([])
+    const query = queryOf({ content: closest('needle') })
+    expect(await s.page(query)).not.toHaveProperty('meaning')
+    expect(seen).toEqual([TENANT, ['needle']])
+    seen.length = 0
+    standing = { kind: 'preparing', finds: { nearest } }
+    expect((await s.page(query)).meaning).toBe('preparing')
+    expect(seen).toEqual([TENANT, ['needle']])
+    for (const [now, told] of [
+      [{ kind: 'preparing' }, 'preparing'],
+      [{ kind: 'failed' }, 'failed'],
+      ['throw', 'failed'],
+      [
+        { kind: 'ready', finds: { nearest: async () => ({ failure: 'unavailable' as const }) } },
+        'failed',
+      ],
+      [{ kind: 'off' }, undefined],
+    ] as const) {
+      standing = now
+      const page = await s.page(query)
+      expect(page.meaning).toBe(told)
+      expect(keys(page)).toEqual(['session-1#1'])
+    }
   })
 })

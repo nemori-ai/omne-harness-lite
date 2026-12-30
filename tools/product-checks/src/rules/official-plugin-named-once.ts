@@ -22,14 +22,40 @@ const APPLICATION = /(^|\/)(harness-server|desktop)\/src\//u
 type Owned = Readonly<{
   name: string
   path: string
-  named: RegExp
+  home: string | undefined
+  named(text: string): boolean
   brings(specifier: string): boolean
   ui: string | undefined
 }>
 
-const groupOf = (path: string): readonly [string, string] | undefined => {
+const placeOf = (path: string): Readonly<{ group?: string; member?: string }> => {
   const [, group, member] = /^(?:packages\/)?([^/]+)\/([^/]+)\/src\//u.exec(path) ?? []
-  return group === undefined || member === undefined ? undefined : [group, member]
+  return group === undefined || member === undefined ? {} : { group, member }
+}
+
+/** The member that holds the definition of a Plugin is called after it: that is how its packages are known. */
+const memberOf = (name: string) => `${name}-plugin`
+
+const wordsOf = (text: string): readonly string[] =>
+  text
+    .split(/[^A-Za-z0-9]+|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/u)
+    .map(word => word.toLowerCase())
+
+/** Whether a text names it: its words one after another, the last one perhaps with an ending. */
+function namedAs(name: string): (text: string) => boolean {
+  const own = wordsOf(name)
+  const last = own.length - 1
+  const perhaps = new RegExp(own.join('[^A-Za-z0-9]*'), 'iu')
+  return text => {
+    if (!perhaps.test(text)) return false
+    const words = wordsOf(text)
+    return words.some((_, start) =>
+      own.every((word, at) => {
+        const written = words[start + at]
+        return at === last ? written?.startsWith(word) === true : written === word
+      }),
+    )
+  }
 }
 
 function definitionOf(node: ts.Node): ts.ObjectLiteralExpression | undefined {
@@ -59,19 +85,26 @@ function ownedBy(files: readonly SourceFile[]): readonly Owned[] {
     visitSyntax(syntaxOf(file), node => {
       const given = definitionOf(node)
       const name = given === undefined ? undefined : textOf(given, 'name')
-      if (given === undefined || name === undefined || name !== groupOf(file.path)?.[0]) return
+      if (given === undefined || name === undefined) return
       const own = `@omne-harness/${name}`
       const ui = fieldOf(given, 'ui')
       owned.set(name, {
         name,
         path: file.path,
-        named: new RegExp(name.replaceAll('-', '[-_]?'), 'iu'),
+        home: placeOf(file.path).member,
+        named: namedAs(name),
         brings: specifier => specifier === own || /^[/-]/u.test(specifier.split(own)[1] ?? ''),
         ui: ui !== undefined && ts.isObjectLiteralExpression(ui) ? textOf(ui, 'module') : undefined,
       })
     })
   }
   return [...owned.values()]
+}
+
+function misplaced({ name, path, home }: Owned): Violation[] {
+  const member = memberOf(name)
+  const message = `官方 Plugin「${name}」的定义要写在名叫 ${member} 的成员里；名字对不上，检查就认不出哪些包归它`
+  return home === member ? [] : [{ rule: RULE_ID, path, line: 1, message }]
 }
 
 /** The client lists the interface a Plugin names: its module in the page, its protocol among those of the client. */
@@ -100,13 +133,16 @@ export const officialPluginNamedOnce: Rule = {
     '一份官方 Plugin 的包只由列出它的地方导入，应用与桌面的其他源码不点它的名：去掉它只改那一处',
   check(files) {
     const owned = ownedBy(files)
-    const out: Violation[] = owned.flatMap(each => unlistedInterface(each, files))
+    const out: Violation[] = owned.flatMap(each => [
+      ...misplaced(each),
+      ...unlistedInterface(each, files),
+    ])
     for (const file of files) {
       if (LISTED.test(file.path) || isTestPath(file.path)) continue
-      const group = groupOf(file.path)?.[0]
+      const { group, member } = placeOf(file.path)
       const application = APPLICATION.test(file.path)
       for (const { name, named, brings } of owned) {
-        if (group === name) continue
+        if (group === name || member === memberOf(name)) continue
         const report = (index: number, message: string) =>
           out.push({ rule: RULE_ID, path: file.path, line: lineAt(file.text, index), message })
         for (const { specifier, index } of importsOf(file))
@@ -115,11 +151,11 @@ export const officialPluginNamedOnce: Rule = {
               index,
               `导入了官方 Plugin「${name}」的包；要它的事实经 Runtime Context，要它做事经自己的点`,
             )
-        if (!application || !named.test(file.text)) continue
+        if (!application || !named(file.text)) continue
         const syntax = syntaxOf(file)
         visitSyntax(syntax, node => {
           const written = writtenName(node)
-          if (written === undefined || !named.test(written) || brings(written)) return
+          if (written === undefined || !named(written) || brings(written)) return
           report(node.getStart(syntax), `点了官方 Plugin「${name}」的名；只有列出它的那一处写它`)
         })
       }

@@ -43,6 +43,11 @@ const REFUSED: readonly (readonly [GoalCommandName, GoalRefusal, string])[] = [
   ],
   [
     'propose',
+    { kind: 'state', reason: 'budget-used-up' },
+    'Goal propose did not run: the budget of the goal is used up, so it does not go on as it stands. Sending it again will not help. Instead: propose changes that raise the budget by as much as the person said.',
+  ],
+  [
+    'propose',
     { kind: 'card', reason: 'not-a-member' },
     'Goal propose did not run: the card was not answered by a member of this session. Nothing in this call changes that: take another way, or tell the person.',
   ],

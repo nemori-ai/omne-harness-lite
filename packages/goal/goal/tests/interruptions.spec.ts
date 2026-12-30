@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_GOAL_LIMITS,
+  type Broke,
   type GoalDraft,
   type GoalLimits,
   type JudgeReply,
@@ -58,9 +59,9 @@ async function at(session = SESSION, draft = JUDGED, limits = LIMITS) {
     return w.goals.observe(CHECK, { session, execution, call, candidate })
   }
   /** A round of the work fails, and is over with it. */
-  const fails = async (mends?: 'person') => {
+  const fails = async (broke?: Broke) => {
     value(await check('failed'))
-    w.sessions.came({ kind: 'over', outcome: 'failed', ...(mends && { mends }) })
+    w.sessions.came({ kind: 'over', outcome: 'failed', ...(broke && { broke }) })
   }
   const settled = () => w.goals.reconcile(TENANT)
   return { ...w, told, record, check, fails, settled }
@@ -147,12 +148,15 @@ describe('a round that failed', () => {
 
   it('is not begun again when only a person can mend it: the goal stops at once', async () => {
     const s = await at()
-    await s.fails('person')
+    await s.fails('model-refused')
     await s.settled()
     expect(s.sessions.woken).toEqual([])
-    expect(s.record().state).toMatchObject({ status: 'paused', pause: { by: 'verdict', row: 9 } })
+    expect(s.record().state).toMatchObject({
+      status: 'paused',
+      pause: { row: 9, broke: 'model-refused' },
+    })
     const job = await at(JOB)
-    await job.fails('person')
+    await job.fails('model-refused')
     await job.settled()
     expect(job.record().state).toMatchObject({ outcome: { kind: 'aborted' } })
   })

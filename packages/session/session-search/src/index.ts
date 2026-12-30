@@ -60,7 +60,8 @@ export type {
   LoggedSession,
 } from './log-port.ts'
 export type { SearchHit } from './hit.ts'
-export type { Writing } from './languages.ts'
+export type { Language, LanguageLimits } from './languages.ts'
+export type { HistoryMeaning, MeaningStanding, NearestRequest } from './meaning-port.ts'
 export { SNIPPET_CONTEXT, SNIPPET_MATCH, SNIPPET_WIDE, snippetOf, type Snippet } from './snippet.ts'
 export { ANY, planAdmits, type GramPlan, type PlanLimits } from './plan.ts'
 export {
@@ -79,7 +80,15 @@ export {
   type Verdict,
 } from './query.ts'
 export type { Span } from './regex.ts'
-export { rewordingOf, wordsOf, type Rewording, type RewordingLimits } from './rewording.ts'
+export type { SoughtLimits } from './sought.ts'
+export {
+  rewordedBy,
+  rewordingOf,
+  type Reworded,
+  type ModelAsk,
+  type RewordingLimits,
+} from './rewording.ts'
+export { rereadBy, rereadingOf } from './rereading.ts'
 export { createSearchMemo, type SearchMemo } from './search-memo.ts'
 export type { SearchDeps, SearchInput, SearchLimits } from './search-run.ts'
 export { searchHistory, type Incomplete, type SearchFailure, type SearchPage } from './search.ts'

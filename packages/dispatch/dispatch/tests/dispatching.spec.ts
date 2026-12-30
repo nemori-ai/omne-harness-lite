@@ -348,6 +348,22 @@ describe('a workflow asked for by the name of a workflow definition (C309)', () 
     expect(w.sessions.created[0]?.creation.dispatch).toMatchObject({ loop: { graph: GRAPH } })
   })
 
+  it('hands on the models its caller set for the steps, and refuses the graph where they do not fit (#2805)', async () => {
+    const w = world()
+    w.definitions.workflow('triage', HELD)
+    const models = { sort: { model: 'cheap/one', effort: 'low' } } as const
+    valueOf(await w.registry.dispatch(w.ctx(), { ...NAMED, models }))
+    expect(w.definitions.workflowAsked).toEqual([[TENANT, 'triage', models]])
+    const off = world()
+    off.definitions.workflow('triage', { problems: ['models.sort: no step of that name'] })
+    expect(await off.registry.dispatch(off.ctx(), { ...NAMED, models })).toEqual({
+      kind: 'refused',
+      reason: 'graph-refused',
+      detail: 'models.sort: no step of that name',
+    })
+    expect(off.store.rows(TENANT)).toEqual([])
+  })
+
   it('holds the outcome to the shape the definition declares for it', async () => {
     const w = world()
     w.definitions.workflow('triage', { ...HELD, outcome: SHAPE })

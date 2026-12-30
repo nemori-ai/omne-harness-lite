@@ -123,6 +123,7 @@ describe('what the release brings is on the points of the categories', () => {
             'examiner',
             'general-purpose',
             'research-designer',
+            'research-reader',
           ]),
         )
         expect(official('skill').sort()).toEqual(

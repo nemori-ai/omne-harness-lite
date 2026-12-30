@@ -14,7 +14,7 @@ import {
   InlineNotice,
 } from '@omne-harness/ui-kit'
 import type { RunOutcome } from '@omne-harness/session-protocol'
-import type { AttachedEntry, Reader } from '@omne-harness/shell-contract'
+import type { AttachedEntry, BuiltInDrawing, Reader } from '@omne-harness/shell-contract'
 import {
   Fragment,
   useCallback,
@@ -318,8 +318,8 @@ function Page({
         <Body state={state} driver={driver} {...parts} />
       </div>
     )
-  const header = () => (
-    <header className="omne-session-bar" ref={frame.header} {...sessionHeader.props}>
+  const header: BuiltInDrawing = name => (
+    <header className="omne-session-bar" ref={frame.header} {...name}>
       <h2 className="omne-session-title" ref={fold.title} {...sessionHeaderTitle.props}>
         {place?.parent == null ? null : (
           <IconButton
@@ -376,7 +376,9 @@ function Page({
           <OpenHistoryContext.Provider value={history}>
             <div className="omne-session-page" ref={setPage}>
               <Backdrop empty={false} />
-              {drawer === null ? header() : sessionHeader.draw(drawer, header, { title })}
+              {drawer === null
+                ? header(sessionHeader.props)
+                : sessionHeader.draw(drawer, header, { title })}
               <div className="omne-session-body">
                 <div className="omne-session-main">
                   <EarlierSessionContext.Provider value={place?.earlier ?? null}>

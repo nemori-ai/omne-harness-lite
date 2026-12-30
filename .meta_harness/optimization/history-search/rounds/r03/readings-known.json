@@ -1,0 +1,646 @@
+{
+ "items": 432,
+ "ways": {
+  "now": {
+   "all": "65.8",
+   "other language": "63.0",
+   "same language": "87.0",
+   "first": "27.3",
+   "thirty": "79.6"
+  },
+  "old": {
+   "all": "80.7",
+   "other language": "79.4",
+   "same language": "90.1",
+   "first": "39.4",
+   "thirty": "88.3"
+  },
+  "floor": {
+   "all": "76.6",
+   "other language": "74.7",
+   "same language": "90.7",
+   "first": "35.1",
+   "thirty": "84.2"
+  },
+  "old-both": {
+   "all": "90.5",
+   "other language": "89.9",
+   "same language": "95.0",
+   "first": "48.5",
+   "thirty": "95.8"
+  },
+  "both": {
+   "all": "87.5",
+   "other language": "86.1",
+   "same language": "97.7",
+   "first": "42.4",
+   "thirty": "92.7"
+  }
+ },
+ "gaps": [
+  {
+   "worse": "old",
+   "better": "floor",
+   "part": "all",
+   "most": 10,
+   "gap": -4.091765108714261,
+   "low": -7.009748781402323,
+   "high": -0.15409570154095711,
+   "low90": -6.430375180375179,
+   "high90": -0.6985294117647058,
+   "questions": 432,
+   "people": 151,
+   "verdict": "worse"
+  },
+  {
+   "worse": "old",
+   "better": "floor",
+   "part": "other language",
+   "most": 10,
+   "gap": -4.728049728049728,
+   "low": -8.33884479717813,
+   "high": -0.3985507246376813,
+   "low90": -7.711511789181692,
+   "high90": -1.0781671159029649,
+   "questions": 296,
+   "people": 149,
+   "verdict": "worse"
+  },
+  {
+   "worse": "old",
+   "better": "floor",
+   "part": "same language",
+   "most": 10,
+   "gap": 0.6349206349206348,
+   "low": -3.421052631578948,
+   "high": 5.75,
+   "low90": -2.807017543859649,
+   "high90": 4.833333333333334,
+   "questions": 136,
+   "people": 131,
+   "verdict": "cannot tell"
+  },
+  {
+   "worse": "old",
+   "better": "floor",
+   "part": "all",
+   "most": 1,
+   "gap": -4.22636407234786,
+   "low": -7.059621808637556,
+   "high": -1.0241854317484567,
+   "low90": -6.605446792013956,
+   "high90": -1.4921522568158803,
+   "questions": 432,
+   "people": 151,
+   "worseIn": {
+    "pairs": [],
+    "languages of the messages": []
+   },
+   "verdict": "worse"
+  },
+  {
+   "worse": "old-both",
+   "better": "both",
+   "part": "all",
+   "most": 10,
+   "gap": -2.9754360108081555,
+   "low": -5.039284719735848,
+   "high": 0.017405512929809623,
+   "low90": -4.581377470266359,
+   "high90": -0.3710317460317461,
+   "questions": 432,
+   "people": 151,
+   "verdict": "cannot tell"
+  },
+  {
+   "worse": "old-both",
+   "better": "both",
+   "part": "other language",
+   "most": 10,
+   "gap": -3.7457264957264957,
+   "low": -6.246376811594203,
+   "high": -0.7359307359307359,
+   "low90": -5.7743658210947935,
+   "high90": -1.1894312583967754,
+   "questions": 296,
+   "people": 149,
+   "verdict": "worse"
+  },
+  {
+   "worse": "old-both",
+   "better": "both",
+   "part": "same language",
+   "most": 10,
+   "gap": 2.7467218771566597,
+   "low": -0.4296455424274973,
+   "high": 7.368421052631578,
+   "low90": 0,
+   "high90": 6.666666666666667,
+   "questions": 136,
+   "people": 131,
+   "verdict": "cannot tell"
+  },
+  {
+   "worse": "old-both",
+   "better": "both",
+   "part": "all",
+   "most": 1,
+   "gap": -6.098535801925633,
+   "low": -8.288225769141802,
+   "high": -2.8333333333333344,
+   "low90": -7.9123721023431735,
+   "high90": -3.3716404368578283,
+   "questions": 432,
+   "people": 151,
+   "worseIn": {
+    "pairs": [],
+    "languages of the messages": []
+   },
+   "verdict": "worse"
+  }
+ ],
+ "slices": {
+  "lang": {
+   "ar": {
+    "questions": 19,
+    "now": "78.9",
+    "old": "94.7",
+    "floor": "94.7",
+    "old-both": "94.7",
+    "both": "94.7"
+   },
+   "bn": {
+    "questions": 8,
+    "now": "25.0",
+    "old": "62.5",
+    "floor": "50.0",
+    "old-both": "62.5",
+    "both": "50.0"
+   },
+   "cs": {
+    "questions": 11,
+    "now": "63.6",
+    "old": "90.9",
+    "floor": "63.6",
+    "old-both": "81.8",
+    "both": "81.8"
+   },
+   "de": {
+    "questions": 9,
+    "now": "88.9",
+    "old": "88.9",
+    "floor": "88.9",
+    "old-both": "100.0",
+    "both": "100.0"
+   },
+   "el": {
+    "questions": 12,
+    "now": "50.0",
+    "old": "66.7",
+    "floor": "66.7",
+    "old-both": "91.7",
+    "both": "91.7"
+   },
+   "en": {
+    "questions": 96,
+    "now": "77.1",
+    "old": "85.4",
+    "floor": "86.5",
+    "old-both": "91.7",
+    "both": "92.7"
+   },
+   "es": {
+    "questions": 13,
+    "now": "92.3",
+    "old": "100.0",
+    "floor": "92.3",
+    "old-both": "92.3",
+    "both": "100.0"
+   },
+   "fa": {
+    "questions": 7,
+    "now": "57.1",
+    "old": "71.4",
+    "floor": "71.4",
+    "old-both": "85.7",
+    "both": "71.4"
+   },
+   "fr": {
+    "questions": 6,
+    "now": "83.3",
+    "old": "100.0",
+    "floor": "100.0",
+    "old-both": "100.0",
+    "both": "100.0"
+   },
+   "he": {
+    "questions": 10,
+    "now": "70.0",
+    "old": "100.0",
+    "floor": "90.0",
+    "old-both": "100.0",
+    "both": "100.0"
+   },
+   "hi": {
+    "questions": 14,
+    "now": "78.6",
+    "old": "85.7",
+    "floor": "78.6",
+    "old-both": "92.9",
+    "both": "85.7"
+   },
+   "hu": {
+    "questions": 4,
+    "now": "100.0",
+    "old": "100.0",
+    "floor": "100.0",
+    "old-both": "100.0",
+    "both": "100.0"
+   },
+   "id": {
+    "questions": 7,
+    "now": "71.4",
+    "old": "71.4",
+    "floor": "85.7",
+    "old-both": "85.7",
+    "both": "85.7"
+   },
+   "it": {
+    "questions": 7,
+    "now": "100.0",
+    "old": "100.0",
+    "floor": "85.7",
+    "old-both": "100.0",
+    "both": "85.7"
+   },
+   "ja": {
+    "questions": 9,
+    "now": "66.7",
+    "old": "66.7",
+    "floor": "66.7",
+    "old-both": "88.9",
+    "both": "88.9"
+   },
+   "ko": {
+    "questions": 9,
+    "now": "77.8",
+    "old": "77.8",
+    "floor": "88.9",
+    "old-both": "88.9",
+    "both": "88.9"
+   },
+   "nl": {
+    "questions": 6,
+    "now": "83.3",
+    "old": "100.0",
+    "floor": "100.0",
+    "old-both": "100.0",
+    "both": "100.0"
+   },
+   "pl": {
+    "questions": 7,
+    "now": "42.9",
+    "old": "57.1",
+    "floor": "57.1",
+    "old-both": "85.7",
+    "both": "85.7"
+   },
+   "pt": {
+    "questions": 14,
+    "now": "92.9",
+    "old": "100.0",
+    "floor": "92.9",
+    "old-both": "100.0",
+    "both": "92.9"
+   },
+   "ro": {
+    "questions": 6,
+    "now": "100.0",
+    "old": "100.0",
+    "floor": "100.0",
+    "old-both": "100.0",
+    "both": "100.0"
+   },
+   "ru": {
+    "questions": 11,
+    "now": "63.6",
+    "old": "72.7",
+    "floor": "72.7",
+    "old-both": "81.8",
+    "both": "81.8"
+   },
+   "sv": {
+    "questions": 10,
+    "now": "60.0",
+    "old": "70.0",
+    "floor": "70.0",
+    "old-both": "90.0",
+    "both": "90.0"
+   },
+   "tr": {
+    "questions": 14,
+    "now": "71.4",
+    "old": "78.6",
+    "floor": "78.6",
+    "old-both": "92.9",
+    "both": "85.7"
+   },
+   "uk": {
+    "questions": 9,
+    "now": "66.7",
+    "old": "66.7",
+    "floor": "88.9",
+    "old-both": "88.9",
+    "both": "100.0"
+   },
+   "ur": {
+    "questions": 7,
+    "now": "28.6",
+    "old": "42.9",
+    "floor": "28.6",
+    "old-both": "100.0",
+    "both": "85.7"
+   },
+   "vi": {
+    "questions": 11,
+    "now": "63.6",
+    "old": "63.6",
+    "floor": "63.6",
+    "old-both": "81.8",
+    "both": "90.9"
+   },
+   "zh": {
+    "questions": 96,
+    "now": "79.2",
+    "old": "89.6",
+    "floor": "85.4",
+    "old-both": "92.7",
+    "both": "90.6"
+   }
+  },
+  "target_lang": {
+   "ar": {
+    "questions": 56,
+    "now": "75.0",
+    "old": "76.8",
+    "floor": "75.0",
+    "old-both": "87.5",
+    "both": "82.1"
+   },
+   "de": {
+    "questions": 11,
+    "now": "72.7",
+    "old": "100.0",
+    "floor": "90.9",
+    "old-both": "100.0",
+    "both": "90.9"
+   },
+   "el": {
+    "questions": 19,
+    "now": "52.6",
+    "old": "63.2",
+    "floor": "68.4",
+    "old-both": "84.2",
+    "both": "84.2"
+   },
+   "en": {
+    "questions": 71,
+    "now": "66.2",
+    "old": "77.5",
+    "floor": "77.5",
+    "old-both": "90.1",
+    "both": "91.5"
+   },
+   "es": {
+    "questions": 15,
+    "now": "73.3",
+    "old": "93.3",
+    "floor": "86.7",
+    "old-both": "93.3",
+    "both": "100.0"
+   },
+   "fr": {
+    "questions": 9,
+    "now": "66.7",
+    "old": "100.0",
+    "floor": "77.8",
+    "old-both": "100.0",
+    "both": "88.9"
+   },
+   "he": {
+    "questions": 14,
+    "now": "92.9",
+    "old": "92.9",
+    "floor": "100.0",
+    "old-both": "92.9",
+    "both": "100.0"
+   },
+   "hi": {
+    "questions": 28,
+    "now": "85.7",
+    "old": "89.3",
+    "floor": "78.6",
+    "old-both": "82.1",
+    "both": "78.6"
+   },
+   "id": {
+    "questions": 8,
+    "now": "100.0",
+    "old": "100.0",
+    "floor": "100.0",
+    "old-both": "100.0",
+    "both": "100.0"
+   },
+   "it": {
+    "questions": 11,
+    "now": "63.6",
+    "old": "72.7",
+    "floor": "72.7",
+    "old-both": "100.0",
+    "both": "100.0"
+   },
+   "ja": {
+    "questions": 6,
+    "now": "100.0",
+    "old": "100.0",
+    "floor": "83.3",
+    "old-both": "100.0",
+    "both": "100.0"
+   },
+   "ko": {
+    "questions": 13,
+    "now": "92.3",
+    "old": "100.0",
+    "floor": "100.0",
+    "old-both": "100.0",
+    "both": "100.0"
+   },
+   "nl": {
+    "questions": 7,
+    "now": "85.7",
+    "old": "85.7",
+    "floor": "85.7",
+    "old-both": "100.0",
+    "both": "85.7"
+   },
+   "pl": {
+    "questions": 7,
+    "now": "28.6",
+    "old": "28.6",
+    "floor": "71.4",
+    "old-both": "71.4",
+    "both": "85.7"
+   },
+   "pt": {
+    "questions": 14,
+    "now": "85.7",
+    "old": "100.0",
+    "floor": "100.0",
+    "old-both": "100.0",
+    "both": "100.0"
+   },
+   "ru": {
+    "questions": 18,
+    "now": "61.1",
+    "old": "88.9",
+    "floor": "83.3",
+    "old-both": "94.4",
+    "both": "94.4"
+   },
+   "sv": {
+    "questions": 15,
+    "now": "53.3",
+    "old": "66.7",
+    "floor": "66.7",
+    "old-both": "93.3",
+    "both": "86.7"
+   },
+   "tr": {
+    "questions": 14,
+    "now": "50.0",
+    "old": "71.4",
+    "floor": "42.9",
+    "old-both": "71.4",
+    "both": "64.3"
+   },
+   "uk": {
+    "questions": 12,
+    "now": "58.3",
+    "old": "83.3",
+    "floor": "91.7",
+    "old-both": "91.7",
+    "both": "91.7"
+   },
+   "vi": {
+    "questions": 13,
+    "now": "76.9",
+    "old": "92.3",
+    "floor": "84.6",
+    "old-both": "100.0",
+    "both": "84.6"
+   },
+   "zh": {
+    "questions": 71,
+    "now": "90.1",
+    "old": "94.4",
+    "floor": "94.4",
+    "old-both": "95.8",
+    "both": "98.6"
+   }
+  },
+  "form": {
+   "few": {
+    "questions": 76,
+    "now": "82.9",
+    "old": "84.2",
+    "floor": "81.6",
+    "old-both": "85.5",
+    "both": "88.2"
+   },
+   "mixed": {
+    "questions": 92,
+    "now": "81.5",
+    "old": "85.9",
+    "floor": "82.6",
+    "old-both": "91.3",
+    "both": "90.2"
+   },
+   "slip": {
+    "questions": 88,
+    "now": "78.4",
+    "old": "92.0",
+    "floor": "92.0",
+    "old-both": "100.0",
+    "both": "96.6"
+   },
+   "vague": {
+    "questions": 81,
+    "now": "56.8",
+    "old": "67.9",
+    "floor": "66.7",
+    "old-both": "82.7",
+    "both": "82.7"
+   },
+   "whole": {
+    "questions": 95,
+    "now": "71.6",
+    "old": "89.5",
+    "floor": "86.3",
+    "old-both": "96.8",
+    "both": "93.7"
+   }
+  },
+  "size": {
+   "40": {
+    "questions": 192,
+    "now": "78.6",
+    "old": "87.5",
+    "floor": "84.4",
+    "old-both": "93.8",
+    "both": "92.7"
+   },
+   "400": {
+    "questions": 177,
+    "now": "72.9",
+    "old": "82.5",
+    "floor": "83.1",
+    "old-both": "91.5",
+    "both": "89.8"
+   },
+   "2000": {
+    "questions": 63,
+    "now": "65.1",
+    "old": "79.4",
+    "floor": "73.0",
+    "old-both": "85.7",
+    "both": "85.7"
+   }
+  },
+  "mix": {
+   "many": {
+    "questions": 157,
+    "now": "66.2",
+    "old": "80.3",
+    "floor": "75.2",
+    "old-both": "88.5",
+    "both": "87.3"
+   },
+   "one": {
+    "questions": 125,
+    "now": "81.6",
+    "old": "89.6",
+    "floor": "88.0",
+    "old-both": "96.0",
+    "both": "93.6"
+   },
+   "two": {
+    "questions": 150,
+    "now": "76.7",
+    "old": "84.0",
+    "floor": "84.7",
+    "old-both": "91.3",
+    "both": "91.3"
+   }
+  }
+ }
+}

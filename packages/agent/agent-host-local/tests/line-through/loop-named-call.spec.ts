@@ -363,17 +363,17 @@ describe('a node that calls a model by its name (C207)', () => {
     expect(history).toContain('dropped')
   })
 
-  it('a decision that omits model resolves the selectable decisions model, qualifies under that route, and exposes companion check probabilities', async () => {
+  it('a decision that omits model resolves the selectable decisions model, qualifies under that route, and exposes the answers to its further questions', async () => {
     const autoDeciding = graphOf({
       kind: 'decide',
       name: 'exchange',
       state: "{'n': 3}",
       instructions: "'Closed?'",
       options: { ongoing: 'open', complete: 'closed' },
-      checks: { hang_now: 'True when safe to hang up.' },
+      questions: { hang_now: { type: 'noul', instructions: 'True when safe to hang up.' } },
       exits: {
         ongoing: leave('"ongoing"'),
-        complete: leave('"complete:" + string(answer.checks.hang_now)'),
+        complete: leave('"complete:" + string(answer.answers.hang_now.noul)'),
         refused: leave('"refused"'),
         failed: leave('"failed"'),
         blocked: leave('"blocked"'),
@@ -385,7 +385,7 @@ describe('a node that calls a model by its name (C207)', () => {
         ok: true,
         choice: 'complete',
         probabilities: { ongoing: 0.03, complete: 0.97 },
-        checks: { hang_now: 0.95 },
+        answers: { hang_now: { type: 'noul', noul: 0.95 } },
       }),
     })
     const qualified: unknown[] = []
@@ -413,7 +413,7 @@ describe('a node that calls a model by its name (C207)', () => {
         state: { n: 3 },
         instructions: 'Closed?',
         options: { ongoing: 'open', complete: 'closed' },
-        checks: { hang_now: 'True when safe to hang up.' },
+        questions: { hang_now: { type: 'noul', instructions: 'True when safe to hang up.' } },
       },
     })
     expect(seen.gate.at(-1)?.fields['model']).toBe('d-auto')
@@ -432,7 +432,7 @@ const ENDS = [
   'needs_compaction',
   'lost',
 ]
-const talking = (model?: string) =>
+const talking = (set: Readonly<Record<string, string>> = {}) =>
   ({
     start: 'take',
     vars: { said: 'said' },
@@ -440,7 +440,7 @@ const talking = (model?: string) =>
       take: { kind: 'take', exits: { taken: { to: 'ask' } } },
       ask: {
         kind: 'model',
-        ...(model === undefined ? {} : { model }),
+        ...set,
         exits: {
           ...Object.fromEntries([...ENDS, 'blocked'].map(outcome => [outcome, { to: 'end' }])),
           reply: [
@@ -455,13 +455,13 @@ const talking = (model?: string) =>
 
 describe('a model node that names its model (C207)', () => {
   async function routed(graph: LoopData, name: string) {
-    const routes: (string | undefined)[] = []
+    const routes: Parameters<ModelSelection<unknown>['select']>[0]['asked'][] = []
     const { w, ofCall } = await ran(graph, {}, name, w => {
       const selection = w.ctx.get(agentModelSelectionKey) as ModelSelection<unknown> | undefined
       if (selection === undefined) throw new Error('no model selection is assembled')
       const select = selection.select.bind(selection)
       selection.select = input => {
-        routes.push(input.route)
+        routes.push(input.asked)
         return select(input)
       }
     })
@@ -469,11 +469,18 @@ describe('a model node that names its model (C207)', () => {
     return { routes, ofCall }
   }
 
-  it('records the model it names and selects that model for the call; without one the session choice stays', async () => {
-    const named = await routed(talking("'m-' + '2'"), 'model-named')
-    expect(named.ofCall[0]).toMatchObject({ kind: 'asked', request: { model: 'm-2' } })
+  it('records what it sets and selects the model with it for the call; without anything the session choice stays', async () => {
+    const named = await routed(
+      talking({ model: "'m-' + '2'", reasoningEffort: "'low'" }),
+      'model-named',
+    )
+    expect(named.ofCall[0]).toMatchObject({
+      kind: 'asked',
+      request: { model: 'm-2', reasoningEffort: 'low' },
+    })
     expect(named.routes).not.toEqual([])
-    expect(new Set(named.routes)).toEqual(new Set(['m-2']))
+    for (const asked of named.routes)
+      expect(asked).toEqual({ model: 'm-2', reasoningEffort: 'low' })
     const chosen = await routed(talking(), 'model-chosen')
     expect(chosen.ofCall[0]).toMatchObject({ kind: 'asked', request: null })
     expect(new Set(chosen.routes)).toEqual(new Set([undefined]))

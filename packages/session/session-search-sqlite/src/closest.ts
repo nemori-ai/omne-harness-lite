@@ -1,10 +1,5 @@
-import {
-  createJudge,
-  weightOf,
-  type Closest,
-  type ClosestRequest,
-  type IndexDocument,
-} from '@omne-harness/session-search'
+import type { Closest, ClosestRequest, IndexDocument } from '@omne-harness/session-search'
+import { createJudge, weightOf } from '@omne-harness/session-search/judge'
 import type { Handle, Handles } from './handles.ts'
 import { ALL, matchOf, type Vocabulary } from './match.ts'
 import { docOf } from './numbers.ts'

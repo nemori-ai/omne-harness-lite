@@ -171,11 +171,11 @@ describe('what the deployment lists', () => {
 
   it('takes more configuration for one it lists, and leaves the layer as it is for one it does not', () => {
     const layer = { ops: [{ kind: 'disable', id: 'x' }] }
-    expect(withOfficialConfig(layer, 'official-agents', { more: 1 })).toEqual({
-      ops: [...layer.ops, { kind: 'replace', id: 'official-agents', config: { more: 1 } }],
+    expect(withOfficialConfig(layer, 'coding', { more: 1 })).toEqual({
+      ops: [...layer.ops, { kind: 'replace', id: 'coding', config: { more: 1 } }],
     })
-    expect(withOfficialConfig(undefined, 'official-agents', {})).toEqual({
-      ops: [{ kind: 'replace', id: 'official-agents', config: {} }],
+    expect(withOfficialConfig(undefined, 'coding', {})).toEqual({
+      ops: [{ kind: 'replace', id: 'coding', config: {} }],
     })
     expect(withOfficialConfig(layer, 'nobody', { more: 1 })).toBe(layer)
   })

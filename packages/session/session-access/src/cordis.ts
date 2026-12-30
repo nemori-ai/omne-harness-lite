@@ -42,6 +42,7 @@ import type {
   SessionSettings,
   LoopTargets,
   RunFailureCauses,
+  SearchRereading,
   SearchRewording,
   SessionAccessFaces,
   SessionAccessSettings,
@@ -63,6 +64,7 @@ export type SessionAccessPluginInput<S = SessionAccessSettings> = Readonly<{
   defaultDefinition?: (ctx: Context) => string | undefined
   listing: (directory: SessionDirectory<Principal>) => SessionListing
   rewording?: (ctx: Context, settings: S) => SearchRewording | undefined
+  rereading?: (ctx: Context, settings: S) => SearchRereading | undefined
   causes?: (ctx: Context) => RunFailureCauses | undefined
   /** How a model route resolves for a selection; the release adapts Model's profiles to it. */
   modelTargets?: (ctx: Context) => ModelTargets | undefined
@@ -163,6 +165,7 @@ export function createSessionAccessPlugin<S extends SessionAccessSettings>(
               },
               searching: () => provide(sessionSearchKey) as HistorySearch<Principal> | undefined,
               rewording: () => input.rewording?.(ctx, settings),
+              rereading: () => input.rereading?.(ctx, settings),
               causes: () => input.causes?.(ctx),
               modelTargets: () => input.modelTargets?.(ctx),
               workspaceTargets: () => input.workspaceTargets?.(ctx),

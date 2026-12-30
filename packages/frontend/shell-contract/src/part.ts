@@ -36,17 +36,45 @@ export type PartDeclaration = Readonly<{
   depths: readonly PartDepth[]
   when?: string | null
   closed?: PartClosed
+  framed?: true
 }>
 
 export type PartDeclarer = Readonly<{ declarePart: (declaration: PartDeclaration) => void }>
 
-/** A drawing put on a part: what the host gives, the name to carry, and the drawing it stands in for. */
+export type PartStanding = Readonly<Record<`data-${string}`, boolean | string>>
+
+/** A drawing put on a part: the name and state are for its root, so the drawing it stands in for is given no name. */
 export type PartRender<P = never> = (
-  given: Readonly<{ props: P; part: PartProps; builtIn: () => ReactNode }>,
+  given: Readonly<{
+    props: P
+    part: Partial<PartProps> & PartStanding
+    builtIn: () => ReactNode
+  }>,
 ) => ReactNode
 
+export type BuiltInDrawing = (name?: PartProps) => ReactNode
+
+export type PartRoot = Readonly<{ name?: PartProps; standing?: PartStanding | undefined }>
+
+export const namedRoot = (part: string): PartRoot => ({ name: { [PART_ATTRIBUTE]: part } })
+
+export const givenToRender = (
+  builtIn: BuiltInDrawing,
+  props: unknown,
+  { name, standing }: PartRoot,
+  plugin: string | undefined,
+): Parameters<PartRender>[0] => ({
+  props: props as never,
+  part: {
+    ...name,
+    ...standing,
+    ...(plugin !== undefined && { [DRAWN_BY_ATTRIBUTE]: plugin }),
+  },
+  builtIn: () => builtIn(),
+})
+
 export type PartDrawer = Readonly<{
-  drawn: (part: string, builtIn: () => ReactNode, props: unknown) => ReactNode
+  drawn: (part: string, builtIn: BuiltInDrawing, props: unknown, root?: PartRoot) => ReactNode
 }>
 
 export type Part<P = undefined> = Readonly<{
@@ -54,7 +82,7 @@ export type Part<P = undefined> = Readonly<{
   declaration: PartDeclaration
   props: PartProps
   declare: (shell: PartDeclarer) => void
-  draw: (shell: PartDrawer, builtIn: () => ReactNode, props: P) => ReactNode
+  draw: (shell: PartDrawer, builtIn: BuiltInDrawing, props: P, standing?: PartStanding) => ReactNode
 }>
 
 type PartItem = Readonly<{
@@ -201,12 +229,16 @@ export function partEntry(declaration: PartDeclaration): Entry<PartItem> {
 }
 
 export function definePart<P = undefined>(declaration: PartDeclaration): Part<P> {
+  const { name, framed } = declaration
+  const props: PartProps = { [PART_ATTRIBUTE]: name }
+  const root = framed === true ? {} : namedRoot(name)
   return {
-    name: declaration.name,
+    name,
     declaration,
-    props: { [PART_ATTRIBUTE]: declaration.name },
+    props,
     declare: shell => shell.declarePart(declaration),
-    draw: (shell, builtIn, props) => shell.drawn(declaration.name, builtIn, props),
+    draw: (shell, builtIn, given, standing) =>
+      shell.drawn(name, builtIn, given, { ...root, standing }),
   }
 }
 

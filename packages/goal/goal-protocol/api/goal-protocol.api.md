@@ -92,6 +92,24 @@ declare const state: {
                                 };
                                 readonly optional: true;
                             };
+                            readonly says: {
+                                readonly rule: {
+                                    readonly kind: 'string';
+                                };
+                                readonly optional: true;
+                                readonly since: 5;
+                            };
+                            readonly spent: {
+                                readonly rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "rounds",
+                                        "examinations"
+                                    ];
+                                };
+                                readonly optional: true;
+                                readonly since: 5;
+                            };
                         };
                     },
                     {
@@ -136,6 +154,13 @@ declare const state: {
                                     ];
                                 };
                                 readonly optional: true;
+                            };
+                            readonly says: {
+                                readonly rule: {
+                                    readonly kind: 'string';
+                                };
+                                readonly optional: true;
+                                readonly since: 5;
                             };
                         };
                     },
@@ -371,6 +396,24 @@ declare const goal: {
                                             };
                                             readonly optional: true;
                                         };
+                                        readonly says: {
+                                            readonly rule: {
+                                                readonly kind: 'string';
+                                            };
+                                            readonly optional: true;
+                                            readonly since: 5;
+                                        };
+                                        readonly spent: {
+                                            readonly rule: {
+                                                readonly kind: 'literal';
+                                                readonly values: readonly [
+                                                    "rounds",
+                                                    "examinations"
+                                                ];
+                                            };
+                                            readonly optional: true;
+                                            readonly since: 5;
+                                        };
                                     };
                                 },
                                 {
@@ -415,6 +458,13 @@ declare const goal: {
                                                 ];
                                             };
                                             readonly optional: true;
+                                        };
+                                        readonly says: {
+                                            readonly rule: {
+                                                readonly kind: 'string';
+                                            };
+                                            readonly optional: true;
+                                            readonly since: 5;
                                         };
                                     };
                                 },
@@ -664,6 +714,13 @@ declare const proposal: {
                         readonly kind: 'json';
                     };
                 };
+                readonly goesOn: {
+                    readonly rule: {
+                        readonly kind: 'boolean';
+                    };
+                    readonly optional: true;
+                    readonly since: 5;
+                };
             };
         }
     ];
@@ -776,11 +833,14 @@ export declare const goalProtocol: {
                                 readonly counts?: "failure" | "success";
                                 readonly exit?: string;
                                 readonly kind: "aborted" | "achieved" | "cancelled" | "exit" | "judge-unavailable" | "stalled" | "unattainable";
+                                readonly says?: string;
                             } | null;
                             readonly pause: {
                                 readonly by: "person" | "verdict";
                                 readonly exit?: string | null;
                                 readonly row?: number;
+                                readonly says?: string;
+                                readonly spent?: "examinations" | "rounds";
                             } | null;
                             readonly revision: number;
                             readonly rounds: number;
@@ -841,11 +901,14 @@ export declare const goalProtocol: {
                                 readonly counts?: "failure" | "success";
                                 readonly exit?: string;
                                 readonly kind: "aborted" | "achieved" | "cancelled" | "exit" | "judge-unavailable" | "stalled" | "unattainable";
+                                readonly says?: string;
                             } | null;
                             readonly pause: {
                                 readonly by: "person" | "verdict";
                                 readonly exit?: string | null;
                                 readonly row?: number;
+                                readonly says?: string;
+                                readonly spent?: "examinations" | "rounds";
                             } | null;
                             readonly revision: number;
                             readonly rounds: number;
@@ -861,6 +924,7 @@ export declare const goalProtocol: {
                     }[];
                 }>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly because?: "budget-used-up";
                     readonly reason: "another-goal" | "attended" | "goal-in-progress" | "no-live-goal" | "nobody-attends" | "not-its-cause";
                 }>;
                 readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
@@ -879,6 +943,7 @@ export declare const goalProtocol: {
                     readonly kind: "set";
                 } | {
                     readonly changes: import("@omne-harness/json-text").JsonValue;
+                    readonly goesOn?: boolean;
                     readonly kind: "revise";
                 };
                 readonly session: string;
@@ -926,11 +991,14 @@ export declare const goalProtocol: {
                                 readonly counts?: "failure" | "success";
                                 readonly exit?: string;
                                 readonly kind: "aborted" | "achieved" | "cancelled" | "exit" | "judge-unavailable" | "stalled" | "unattainable";
+                                readonly says?: string;
                             } | null;
                             readonly pause: {
                                 readonly by: "person" | "verdict";
                                 readonly exit?: string | null;
                                 readonly row?: number;
+                                readonly says?: string;
+                                readonly spent?: "examinations" | "rounds";
                             } | null;
                             readonly revision: number;
                             readonly rounds: number;
@@ -954,6 +1022,7 @@ export declare const goalProtocol: {
                     readonly kind: "set";
                 } | {
                     readonly changes: import("@omne-harness/json-text").JsonValue;
+                    readonly goesOn?: boolean;
                     readonly kind: "revise";
                 };
                 readonly session: string;
@@ -1001,11 +1070,14 @@ export declare const goalProtocol: {
                                 readonly counts?: "failure" | "success";
                                 readonly exit?: string;
                                 readonly kind: "aborted" | "achieved" | "cancelled" | "exit" | "judge-unavailable" | "stalled" | "unattainable";
+                                readonly says?: string;
                             } | null;
                             readonly pause: {
                                 readonly by: "person" | "verdict";
                                 readonly exit?: string | null;
                                 readonly row?: number;
+                                readonly says?: string;
+                                readonly spent?: "examinations" | "rounds";
                             } | null;
                             readonly revision: number;
                             readonly rounds: number;
@@ -1014,6 +1086,7 @@ export declare const goalProtocol: {
                     } | null;
                 }>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly because?: "budget-used-up";
                     readonly reason: "another-goal" | "attended" | "goal-in-progress" | "no-live-goal" | "nobody-attends" | "not-its-cause";
                 }>;
                 readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
@@ -1077,11 +1150,14 @@ export declare const goalProtocol: {
                                 readonly counts?: "failure" | "success";
                                 readonly exit?: string;
                                 readonly kind: "aborted" | "achieved" | "cancelled" | "exit" | "judge-unavailable" | "stalled" | "unattainable";
+                                readonly says?: string;
                             } | null;
                             readonly pause: {
                                 readonly by: "person" | "verdict";
                                 readonly exit?: string | null;
                                 readonly row?: number;
+                                readonly says?: string;
+                                readonly spent?: "examinations" | "rounds";
                             } | null;
                             readonly revision: number;
                             readonly rounds: number;
@@ -1090,6 +1166,7 @@ export declare const goalProtocol: {
                     };
                 }>;
                 readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly because?: "budget-used-up";
                     readonly reason: "another-goal" | "attended" | "goal-in-progress" | "no-live-goal" | "nobody-attends" | "not-its-cause";
                 }>;
                 readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;

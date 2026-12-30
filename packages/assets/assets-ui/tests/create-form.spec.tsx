@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeAll, expect, it } from 'vitest'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import type { JsonValue } from '@omne-harness/json-text'
 import { AssetsPage, createGovernance } from '../src/index.ts'
 import { PageLeavesContext } from '../src/view/category-head.tsx'
@@ -299,6 +299,18 @@ it('F9 被拒的原因码说成人话：目录里缺清单就说缺哪个文件'
   })
   await settle()
   expect(form.getByRole('alert').textContent).toBe('目录根下没有 SKILL.md。')
+})
+
+it('F6 选完一次就清空文件框：改了目录里的文件，再选同一个目录还会读一遍', async () => {
+  await shown({ kind: 'directory', limits: LIMITS })
+  const form = await openForm()
+  const box = document.querySelector('form input[type="file"]')!
+  const cleared = vi.fn()
+  Object.defineProperty(box, 'value', { get: () => 'review', set: cleared })
+  fireEvent.change(box, { target: { files: [picked('review/SKILL.md', 'abc')] } })
+  await settle()
+  expect(form.getByText('1 个文件，3 字节')).toBeTruthy()
+  expect(cleared.mock.calls).toEqual([['']])
 })
 
 it('F13 目录型带 nameAt：选好目录，名字取自它写的那一处；改成别的，提交之前写明服务端不会收下', async () => {

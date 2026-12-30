@@ -41,6 +41,8 @@ const CONFIG: SessionSearchConfig = {
         rowsOfTheRarest: 60_000,
         measuredRows: 4000,
         longTextBytes: 10_000,
+        pieces: { own: 48, elsewhere: 96 },
+        joining: 10,
       },
     },
     search: {
@@ -51,6 +53,7 @@ const CONFIG: SessionSearchConfig = {
       tailPageBytes: 1 << 20,
       maxFrozen: 64,
     },
+    languages: { share: 0.04, sessions: 2 },
     maxPageSize: 100,
     maxConcurrent: 2,
     maxQueued: 4,

@@ -135,9 +135,9 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 
 `official-plugin-named-once` 登记在 `REPOSITORY_RULES`，守[官方 Plugin](../../packages/plugin/docs/specs/official-plugins.md#一份官方-plugin-的定义)里「应用只在一处列出」的一条。
 
-- 有哪几份，从源码里 `officialPlugin` 的定义读出；只管名字与所在包组相同的那几份。
-- 列出处是服务端应用的 `official-plugins.ts` 与 `official-plugins/`、评测与实验的装配 `eval/` 与 `lab/`、桌面的 `page/assembly.tsx` 与 `shared/protocols.ts`。列出处、测试路径与这一份自己的包组不扫。
-- 报出：导入这一份的包；应用与桌面的代码里出现它的名字（标识符，或不带空白的字符串）；定义里写明的界面没有列在桌面的装配与协议名单里。
+- 有哪几份，从源码里 `officialPlugin` 的定义读出。写着定义的成员叫 `<名字>-plugin`；叫别的名字也报出，因为那样认不出哪些包归它。
+- 列出处是服务端应用的 `official-plugins.ts` 与 `official-plugins/`、评测与实验的装配 `eval/` 与 `lab/`、桌面的 `page/assembly.tsx` 与 `shared/protocols.ts`。列出处、测试路径、与它同名的包组和写着它定义的成员不扫。
+- 报出：导入这一份的包；应用与桌面的代码里出现它的名字（标识符，或不带空白的字符串；按整词认，`encoding` 不算点了 `coding`）；定义里写明的界面没有列在桌面的装配与协议名单里。
 - 不覆盖：注释与整段的说明文字，那里它可以当普通词用；拼出来的名字；生成的 JSON。
 
 ### 执行环境里认系统的地方

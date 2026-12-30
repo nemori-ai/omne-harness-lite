@@ -142,13 +142,14 @@ describe('the content of a tool result as Agent adopts it (formal.md T2, C7)', (
 })
 
 describe('what a step asks the selection port for the model of the main purpose', () => {
-  it('names the route a node gave, and no route when none was given', async () => {
+  it('carries what a node set, and nothing when it set nothing', async () => {
     const { host } = hostWith()
     const read = { history: HISTORY } as never
-    const named = await mainAsking(host, read, 7, 'openai/gpt-6.3-astra')
-    expect(named).toMatchObject({ ok: { route: 'openai/gpt-6.3-astra', purpose: 'main' } })
+    const set = { model: 'openai/gpt-6.3-astra', reasoningEffort: 'low' } as const
+    const named = await mainAsking(host, read, 7, set)
+    expect(named).toMatchObject({ ok: { asked: set, purpose: 'main' } })
     const unnamed = await mainAsking(host, read, 7)
     expect(unnamed).toHaveProperty('ok')
-    expect('ok' in unnamed && Object.hasOwn(unnamed.ok, 'route')).toBe(false)
+    expect('ok' in unnamed && Object.hasOwn(unnamed.ok, 'asked')).toBe(false)
   })
 })

@@ -61,7 +61,7 @@ export type SessionsSearchPage = Readonly<{
   complete: boolean
   incomplete: string | null
   nowhere: readonly string[]
-  unasked: readonly string[]
+  languages: readonly string[]
   unplaced: number
 }>
 

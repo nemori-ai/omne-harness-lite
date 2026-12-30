@@ -5,8 +5,11 @@ import {
   bodyOf,
   changesOf,
   editsOf,
+  raisedBy,
+  raiseOf,
   settlingExit,
   standingOf,
+  stoppedBecause,
   treeOf,
   unitOf,
 } from '../src/model/panel.ts'
@@ -174,13 +177,55 @@ describe('how a goal stands', () => {
     [state({ status: 'settled', outcome: { kind: 'unattainable' } }), 'failed', '无法达成'],
     [state({ status: 'settled', outcome: { kind: 'judge-unavailable' } }), 'failed', '判定不可用'],
     [state({ status: 'settled', outcome: { kind: 'cancelled' } }), 'cancelled', null],
-    [state({ status: 'settled', outcome: { kind: 'aborted' } }), 'stopped', '被建它的一方中止'],
+    [state({ status: 'settled', outcome: { kind: 'aborted' } }), 'stopped', '中途停了'],
+    [
+      state({ status: 'paused', pause: { by: 'verdict', row: 3, exit: 'X1' } }),
+      'paused',
+      '预算用完了',
+    ],
   ] as const)(
     '%#: a state of the shared table and what is particular beside it',
     (given, word, detail) => {
       expect(standingOf(given)).toEqual({ state: word, detail })
     },
   )
+
+  it('says why it stopped in the sentence of the server, and nothing of one that gave none', () => {
+    const says = '型号拒绝了这种请求。'
+    const pause = { by: 'verdict', row: 9, exit: null } as const
+    expect(stoppedBecause(state({ status: 'paused', pause: { ...pause, says } }))).toBe(says)
+    expect(stoppedBecause(state({ status: 'paused', pause }))).toBeNull()
+    const outcome = { kind: 'aborted', says } as const
+    expect(stoppedBecause(state({ status: 'settled', outcome }))).toBe(says)
+    expect(stoppedBecause(state({}))).toBeNull()
+  })
+
+  it('asks for more only of what ran out, as long as the server says it holds the goal', () => {
+    const body = bodyOf(goal)
+    const pause = { by: 'verdict', row: 3, exit: 'X1', spent: 'rounds' } as const
+    const raise = raiseOf(body, state({ status: 'paused', pause }))
+    expect(raise).toMatchObject({ unit: 'rounds', amount: 20 })
+    const { id: _id, ...exit } = BODY.exits[0]!
+    expect(raisedBy(raise!, ' 5 ')).toEqual([
+      {
+        op: 'replace',
+        id: 'X1',
+        entry: {
+          ...exit,
+          limits: [
+            { amount: 25, unit: 'rounds' },
+            { amount: 5, unit: 'usd' },
+          ],
+        },
+      },
+    ])
+    for (const more of ['0', '-1', '1.5', 'x', '']) expect(raisedBy(raise!, more)).toBeNull()
+    const { spent: _spent, ...raised } = pause
+    expect(raiseOf(body, state({ status: 'paused', pause: raised }))).toBeNull()
+    expect(raiseOf(body, state({ status: 'paused', pause: { ...pause, exit: 'X9' } }))).toBeNull()
+    const other = { ...pause, spent: 'examinations' } as const
+    expect(raiseOf(body, state({ status: 'paused', pause: other }))).toBeNull()
+  })
 
   it('never reads an end by an exit as achieved', () => {
     for (const counts of ['success', 'failure'] as const)

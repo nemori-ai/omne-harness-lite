@@ -26,7 +26,7 @@ const ENTRY = join(KIT, 'src/index.ts')
 
 interface Allowance {
   readonly reason: string
-  /** The run (`R3`, …) whose work brings the first user. */
+  /** The run (`R3`, …) whose work brings the first user, or who uses it where this scan does not look. */
   readonly firstUser: string
 }
 
@@ -36,6 +36,14 @@ const UNUSED_ON_PURPOSE: ReadonlyMap<string, Allowance> = new Map<string, Allowa
     {
       reason: '日历页的空节不再画，它的最后一个用处随之没了；删不删这个导出归共用件',
       firstUser: 'WC',
+    },
+  ],
+  [
+    'SheetBody',
+    {
+      reason:
+        '给 plugin 的页面用：它们没有自己的样式表，弹层里的长内容要有一块能滚的地方；桌面的抽屉自己安排了滚动',
+      firstUser: 'plugin 的页面',
     },
   ],
 ])
