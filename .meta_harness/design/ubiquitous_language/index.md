@@ -184,7 +184,7 @@
 | [UL-official-tool](terms/capabilities-and-composition.md#ul-official-tool--官方工具--official-tool) | 官方工具 | Official Tool | 官方承诺提供、持续优化维护的工具；说的是谁提供，**不说必定常驻**；弃用说法 meta 能力、meta tool、元工具 |
 | [UL-prompt-slot](terms/capabilities-and-composition.md#ul-prompt-slot--提示词槽位--prompt-slot) | 提示词槽位 | Prompt Slot | 系统提示词里一个恒定占位的条目 |
 | [UL-model-profile](terms/capabilities-and-composition.md#ul-model-profile--模型档案--model-profile) | 模型档案 | Model Profile | 关于一个可被调用的模型的全部事实，是数据不是资产；身份是（范围, 模型类型, 路由名），同名的几条按层覆盖 |
-| [UL-model-kind](terms/capabilities-and-composition.md#ul-model-kind--模型类型--model-kind) | 模型类型 | Model Kind | 一条模型档案按调用的方式属于的那一类，取 llm、decisions、live 之一；说怎样调用，**不是模态** |
+| [UL-model-kind](terms/capabilities-and-composition.md#ul-model-kind--模型类型--model-kind) | 模型类型 | Model Kind | 一条模型档案按调用的方式属于的那一类，取 llm、decisions、live、generation、embedding、rerank 之一；说怎样调用，**不是模态** |
 | [UL-official-model-profile](terms/capabilities-and-composition.md#ul-official-model-profile--官方档案--official-model-profile) | 官方档案 | Official Model Profile | 随系统发布、在出厂默认层的档案；同名的自建档案按层盖过它；**不是官方件** |
 | [UL-custom-model-profile](terms/capabilities-and-composition.md#ul-custom-model-profile--自建档案--custom-model-profile) | 自建档案 | Custom Model Profile | 组织超管或租户在自己那层建的档案，可修订（路由名与来源除外）；同名时按层覆盖；**不是自定义件** |
 | [UL-profile-listing-status](terms/capabilities-and-composition.md#ul-profile-listing-status--档案在册状态--profile-listing-status) | 档案在册状态 | Profile Listing Status | 在册 ⇄ 已撤回，**来回都走得通、没有终态、行还在**；「已下架」说的是一个名字（链上同名的都撤回了）；「范围不允许」不是它的取值 |
