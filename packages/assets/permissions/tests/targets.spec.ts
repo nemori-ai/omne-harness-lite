@@ -160,7 +160,6 @@ describe('the picks for targets of one gate are bounded and well formed', () => 
       kind: 'defined',
     })
   })
-  })
 
   it('lets the setting of a targeted gate hold the picks for targets, and keeps every other setting as it was', () => {
     const plain = projectPermissionSettings(definition())
