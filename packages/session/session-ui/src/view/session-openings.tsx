@@ -95,7 +95,7 @@ export function SessionOpenings({
       title={setting.title}
     >
       <p>{standing === 'on' ? opening : OFF[standing]}</p>
-      {failure === null ? null : <p role="alert">{failure}</p>}
+      {failure === null ? null : <InlineNotice tone="caution">{failure}</InlineNotice>}
       {setting.locked ? null : (
         <div className="omne-session-opening-ways">
           {standing === 'on' ? (

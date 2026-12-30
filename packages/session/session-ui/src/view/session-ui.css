@@ -54,7 +54,11 @@
   }
   /* The picked Agent is said on the row as the picked workspace is. */
   .omne-sessions-new-agent {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--omne-ink-faint);
     font-size: var(--omne-text-caption);
   }
