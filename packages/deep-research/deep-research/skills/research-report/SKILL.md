@@ -16,7 +16,7 @@ description: When the result is a report, a brief, or a page to pass on, or when
 
 ## The page
 
-A designed page costs more than a file, so the user switches it. `deep-research.web-page` in your runtime context says what holds in this conversation: `wanted: true`, the report also becomes a page; `wanted: false`, or nothing there, the Markdown file is the whole result. What the user says in a message goes before that. An answer of a few sentences, a table, and a file in a fixed format never need one.
+A designed page costs more than a file, so the user switches it. `deep-research.web-page` in your runtime context says what holds in this conversation: `wanted: true`, a report whose form the user left open also becomes a page; `wanted: false`, or nothing there, the Markdown file is the whole result. What the user says in a message goes before that: asked for a page, make one; asked for a file by its name or kind, such as `brief.md` or a Word file, hand over that file and no page. An answer of a few sentences, a table, and a file in a fixed format never need one.
 
 First the check comes back and the report is corrected; only then the page. A report that still changes makes the page twice. Then hand it to the agent `research-designer`: the path, who reads it, and any brand, template, or taste of the user. Then open the page it brings, and compare what its first screen says with your report. An update of the report goes back to it with the design folder that is there.
 
