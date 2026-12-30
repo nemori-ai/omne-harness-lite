@@ -18,6 +18,11 @@
       "types": "./dist/fold.d.ts",
       "import": "./dist/fold.js"
     },
+    "./judge": {
+      "source": "./src/judge.ts",
+      "types": "./dist/judge.d.ts",
+      "import": "./dist/judge.js"
+    },
     "./testing": {
       "source": "./src/testing.ts",
       "types": "./dist/testing.d.ts",

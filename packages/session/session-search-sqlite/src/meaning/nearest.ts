@@ -1,12 +1,12 @@
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
-import {
-  SNIPPET_WIDE,
-  type IndexDocument,
-  type NearestRequest,
-  type SearchBlock,
-  type Snippet,
-  type Verdict,
+import type {
+  IndexDocument,
+  NearestRequest,
+  SearchBlock,
+  Snippet,
+  Verdict,
 } from '@omne-harness/session-search'
+import { SNIPPET_WIDE } from '@omne-harness/session-search/judge'
 import { docOf } from '../numbers.ts'
 import { nearnessTo, packedBytes } from './packing.ts'
 import { piecesOf } from './pieces.ts'
