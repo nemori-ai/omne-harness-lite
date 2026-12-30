@@ -1,5 +1,4 @@
 import { execFile } from 'node:child_process'
-import { constants, copyFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -22,9 +21,10 @@ export async function findTools(): Promise<void> {
   }
 }
 
-/** A copy, so what a sandbox writes in its own reaches no other. */
-export async function givenFound(from: string, into: string): Promise<void> {
-  await copyFile(join(from, FOUND), join(into, FOUND), constants.COPYFILE_FICLONE).catch(
-    () => undefined,
-  )
-}
+/** For the launcher: a copy for the sandbox alone, so what is written to it reaches no other. */
+export const givenFound = (from: string, into: string): readonly string[] => [
+  '-c',
+  join(from, FOUND),
+  '-i',
+  join(into, FOUND),
+]

@@ -16,6 +16,7 @@ import { SWARM } from './suites/swarm.ts'
 import { TWO_TENANTS } from './suites/tenants.ts'
 import { FAN_OUT } from './suites/fan-out.ts'
 import { IDLE } from './suites/idle.ts'
+import { SANDBOX } from './suites/sandbox.ts'
 import { NEW_SESSION } from './suites/new-session.ts'
 
 const ALL: readonly Suite[] = [
@@ -34,6 +35,7 @@ const ALL: readonly Suite[] = [
   NEW_SESSION,
   FAN_OUT,
   IDLE,
+  SANDBOX,
 ]
 
 /** The suites as they run under one assembly of the lab: what was asked enters the plan, so runs

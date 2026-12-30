@@ -1808,6 +1808,9 @@ importers:
       '@omne-harness/cli':
         specifier: workspace:*
         version: link:../apps/cli
+      '@omne-harness/execution-environment-sandbox':
+        specifier: workspace:*
+        version: link:../packages/execution/execution-environment-sandbox
       '@omne-harness/harness-server':
         specifier: workspace:*
         version: link:../apps/harness-server

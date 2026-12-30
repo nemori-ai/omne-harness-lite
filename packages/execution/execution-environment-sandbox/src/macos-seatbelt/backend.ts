@@ -94,6 +94,7 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
         rules,
         '-s',
         status,
+        ...givenFound(shared, own),
         ...(terminal === undefined ? [] : ['-t']),
         ...(terminal ?? []).flatMap(descriptor => ['-k', String(descriptor)]),
         '--',
@@ -121,7 +122,6 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
       const own = temporaryOf(slot)
       await rm(own, { recursive: true, force: true })
       await mkdir(own, { mode: 0o700 })
-      await givenFound(shared, own)
     },
     confine,
     async placed(pids: readonly number[], slots: readonly number[]) {

@@ -1,4 +1,12 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -10,7 +18,7 @@ const about = { tenant: null, origin: 'call-1', scope: { ref: 'line-1' } } as un
 const line = { kind: 'opening', to: 'a.example:443' } as unknown as Kept[0]
 
 describe('the record of connections', () => {
-  const directory = mkdtempSync(join(tmpdir(), 'connections-'))
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'connections-')))
   afterEach(() => rmSync(directory, { recursive: true, force: true }))
 
   it('keeps one file a day that only its owner reads, and lets go of old days and of nothing else', async () => {

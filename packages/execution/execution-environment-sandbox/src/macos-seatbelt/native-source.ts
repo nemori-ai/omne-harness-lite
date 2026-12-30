@@ -7,6 +7,7 @@ export const LAUNCHER_SOURCE = String.raw`#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/clonefile.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -80,10 +81,10 @@ int main(int argc, char **argv) {
   if (argc == 2 && !strcmp(argv[1], "-l")) return list_ports();
   if (argc > 2 && !strcmp(argv[1], "-p")) return list_places(argc, argv);
   int kept[16], keeps = 0;
-  const char *text_path = NULL, *code_path = NULL, *out_path = NULL, *pass = NULL;
+  const char *text_path = NULL, *code_path = NULL, *out_path = NULL, *pass = NULL, *found = NULL, *into = NULL;
   params_t *params = NULL;
   int opt;
-  while ((opt = getopt(argc, argv, "+f:b:o:D:s:k:t")) != -1) {
+  while ((opt = getopt(argc, argv, "+f:b:o:D:s:k:c:i:t")) != -1) {
     switch (opt) {
       case 'f': text_path = optarg; break;
       case 'b': code_path = optarg; break;
@@ -95,6 +96,8 @@ int main(int argc, char **argv) {
       case 't':
         if (!ttyname(0) || !(pass = sandbox_extension_issue_file("com.apple.sandbox.pty", ttyname(0), 0))) die("the terminal", NULL);
         break;
+      case 'c': found = optarg; break;
+      case 'i': into = optarg; break;
       case 'k':
         if (keeps == 16) die("-k", "at most 16");
         kept[keeps++] = atoi(optarg);
@@ -127,6 +130,7 @@ int main(int argc, char **argv) {
     return close(fd);
   }
   if (optind >= argc) die("usage", "no program");
+  if (found && into) clonefile(found, into, CLONE_NOFOLLOW); // taking up no room; there already, or not to be had, is as well
 
   if (sandbox_apply(profile) != 0) die("the sandbox could not be made", NULL);
   if (sandbox_check(getpid(), NULL, 0) != 1) die("the sandbox is not in force", "the system says this process is in none");
