@@ -2,6 +2,7 @@ import { defaultResultPolicy } from '@omne-harness/tool-contract/provider'
 import { PROGRAM_PARENTS } from '../../entry/tool-program-requests.ts'
 import { TOOL_READ_ARGUMENTS } from '../../entry/tool-read-budget.ts'
 import { releaseCatalogViewOf } from '../tool-bindings/catalog-view.ts'
+import { toolPlacesOf } from './tool-places.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { createRecoveryAccess } from '@omne-harness/execution-environment-contract'
 import { isHeldNow } from '../tool-host/held-now.ts'
@@ -156,6 +157,7 @@ function inputFor(
     ...standingSourcesOf(root),
     commitAttempts: config.configuration.ledgerCommitAttempts,
     schemaProvider: () => holder.schemaProvider,
+    places: toolPlacesOf(),
     warn: text => root.logger('tool-runtime').warn(text),
     settledIn: instance => callSettledIn(root, instance),
   })

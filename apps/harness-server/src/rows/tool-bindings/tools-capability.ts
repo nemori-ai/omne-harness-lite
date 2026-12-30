@@ -18,6 +18,7 @@ import { releaseOf } from '../../entry/tool-release.ts'
 import { wasAdmittedTarget } from '../authorization/admitted-targets.ts'
 import { currentHeldTool, heldReadable } from '../tool-host/held-current.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { toolPlacesOf } from '../tool-runtime/tool-places.ts'
 
 const positive = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 export const toolsCapabilityConfig = z.strictObject({
@@ -106,6 +107,7 @@ export function createReleaseToolsCapability(ctx: Context, config: ToolsCapabili
       held: (access, name) => currentHeldTool(ctx, access, name),
       admitted: (consumer, target, match) => wasAdmittedTarget(ctx, consumer, target, match),
       sourced: () => sourcedEntriesOf(ctx),
+      places: toolPlacesOf(),
     }),
     reader: () => reader,
     attemptMs: config.attemptMs,

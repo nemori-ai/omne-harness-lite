@@ -1,3 +1,4 @@
+import { noSandbox } from '../../support/tool-places.ts'
 import { expect, it } from 'vitest'
 import { decodeToolOperationId } from '@omne-harness/tool-contract'
 import { canonicalDigest } from '@omne-harness/tool'
@@ -17,6 +18,7 @@ it.each(['Tools', 'TodoItems', 'Web'] as const)(
     try {
       const holder = toolRuntimeHolder(w.fixture.root)
       const environment = createReleaseEnvironment(holder, createReleaseToolIdentity(holder), {
+        places: noSandbox,
         workspaces: () => undefined,
         kinds: () => undefined,
         commitAttempts: 4,

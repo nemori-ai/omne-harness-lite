@@ -67,11 +67,28 @@ export type Judged = Readonly<{
   definition: ToolPermissionAction['definition']
   effectiveArguments: string
   gate: ToolActionGate
-  target?: true
+  target?: true | ReleaseTarget
   carrier?: true
   carried?: Readonly<{ definition: ToolPermissionAction['definition']; effectiveArguments: string }>
 }>
-type Gates = readonly [Judged, ...Judged[]]
+type Gates = readonly [...Judged[], Judged]
+
+const bottomOf = (
+  performed: Omit<Judged, 'gate'>,
+  under: ToolGate | undefined,
+): readonly Judged[] =>
+  under === undefined ? [] : [{ ...performed, gate: { kind: 'gate', gate: under }, carrier: true }]
+
+const nowhere = (why: string, facts: Omit<Judged, 'gate'>): AdmissionDecision => ({
+  kind: 'deny',
+  category: 'rule',
+  reason: 'no-place-to-run',
+  evidence: decisionEvidence('action-placement', '1', {
+    definition: facts.definition,
+    arguments: effectiveArgumentsOf(facts.effectiveArguments),
+  }),
+  notice: why,
+})
 
 // What admission judges is the action the call performs: a carrier only for a prohibition, then its target.
 async function judgedOf(
@@ -97,8 +114,13 @@ async function judgedOf(
   })
   if ('failure' in resolved) return unavailable('the action could not be resolved now')
   const action = resolved.ok
+  if (action.kind === 'nowhere') return nowhere(action.why, own)
   if (action.kind === 'own')
     return [
+      ...bottomOf(
+        { ...own, ...(action.capability && { capability: action.capability }) },
+        action.under,
+      ),
       {
         ...own,
         ...(action.capability === undefined ? {} : { capability: action.capability }),
@@ -111,15 +133,19 @@ async function judgedOf(
   // A call that performs no action is judged as a carrier: it answers the argument error itself.
   if (action.kind === 'argument-error') return [{ ...own, gate: action.gate, carrier: true }]
   const { target } = action
+  const performed = {
+    capability: target.capability ?? toolCapability(target.definition.name),
+    definition: target.definition,
+    effectiveArguments: target.effectiveArguments,
+    carried: { definition: own.definition, effectiveArguments: own.effectiveArguments },
+  }
   return [
     { ...own, gate: action.carrier.gate, carrier: true },
+    ...bottomOf(performed, target.under),
     {
-      capability: target.capability ?? toolCapability(target.definition.name),
-      definition: target.definition,
-      effectiveArguments: target.effectiveArguments,
+      ...performed,
       gate: target.gate,
       ...(target.target === undefined ? {} : { target: target.target }),
-      carried: { definition: own.definition, effectiveArguments: own.effectiveArguments },
     },
   ]
 }
@@ -284,7 +310,7 @@ async function landingOf(
   principal: ToolPermissionAction['principal'],
   readers: Readers,
 ): Promise<ReleaseTarget | 'unread' | undefined | AdmissionDecision> {
-  if (performed.target !== true) return undefined
+  if (performed.target !== true) return performed.target
   const targets = readers.readTargets?.()
   if (targets === undefined) return unavailable('the release target dependency is unavailable')
   const reading = await targets.target({

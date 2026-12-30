@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commandGateOf, commandGatesOf, type ToolDefinition } from '@omne-harness/tool-contract'
+import { commandGatesOf, commandStandingOf, type ToolDefinition } from '@omne-harness/tool-contract'
 import {
   defineCommandTool,
   defineToolOperation,
@@ -15,6 +15,17 @@ import {
 } from './tool-values.ts'
 
 type Commands = Extract<ToolDefinition, { kind: 'commands' }>
+
+/** The gate alone, of a tool that no layer holds. */
+function gateOf(
+  tool: ToolDefinition,
+  command: string | null,
+  named: readonly string[],
+  effective?: string,
+) {
+  const standing = commandStandingOf(tool, command, named, effective, null)
+  return standing === 'nowhere' ? standing : standing.gate
+}
 
 const READ = { id: 'read', title: '读', default: 'auto' } as const
 const WRITE = { id: 'write', title: '写', default: 'ask' } as const
@@ -124,28 +135,28 @@ describe('the gate a command belongs to is read from the definition alone', () =
   const definition = gated([READ, WRITE], [{ gate: 'write' }, { gate: null }])
 
   it('answers the gate a command names', () => {
-    expect(commandGateOf(definition, 'read', [])).toEqual({ kind: 'gate', gate: WRITE })
+    expect(gateOf(definition, 'read', [])).toEqual({ kind: 'gate', gate: WRITE })
   })
 
   it('answers ungated only for a command the assembly names', () => {
-    expect(commandGateOf(definition, 'shell', ['shell'])).toEqual({ kind: 'ungated' })
-    expect(commandGateOf(definition, 'shell', [])).toEqual({ kind: 'gate', gate: READ })
-    expect(commandGateOf(definition, 'shell', ['read'])).toEqual({ kind: 'gate', gate: READ })
+    expect(gateOf(definition, 'shell', ['shell'])).toEqual({ kind: 'ungated' })
+    expect(gateOf(definition, 'shell', [])).toEqual({ kind: 'gate', gate: READ })
+    expect(gateOf(definition, 'shell', ['read'])).toEqual({ kind: 'gate', gate: READ })
   })
 
   it('puts a command without a release, and a command the tool lacks, under the first gate', () => {
     const partial = gated([WRITE, READ], [{ gate: 'read' }])
-    expect(commandGateOf(partial, 'shell', [])).toEqual({ kind: 'gate', gate: WRITE })
-    expect(commandGateOf(partial, 'missing', ['missing'])).toEqual({ kind: 'gate', gate: WRITE })
-    expect(commandGateOf(partial, null, [])).toEqual({ kind: 'gate', gate: WRITE })
+    expect(gateOf(partial, 'shell', [])).toEqual({ kind: 'gate', gate: WRITE })
+    expect(gateOf(partial, 'missing', ['missing'])).toEqual({ kind: 'gate', gate: WRITE })
+    expect(gateOf(partial, null, [])).toEqual({ kind: 'gate', gate: WRITE })
   })
 
   it('puts every command of a tool that declares no gate under one gate that asks', () => {
     const invoke = { kind: 'gate', gate: { id: 'invoke', title: '调用', default: 'ask' } }
-    expect(commandGateOf(gated(undefined, []), 'read', [])).toEqual(invoke)
-    expect(commandGateOf(gated(undefined, []), 'shell', ['shell'])).toEqual(invoke)
-    expect(commandGateOf(functionDefinition(), null, [])).toEqual(invoke)
-    expect(commandGateOf(gated([], []), 'read', [])).toEqual(invoke)
+    expect(gateOf(gated(undefined, []), 'read', [])).toEqual(invoke)
+    expect(gateOf(gated(undefined, []), 'shell', ['shell'])).toEqual(invoke)
+    expect(gateOf(functionDefinition(), null, [])).toEqual(invoke)
+    expect(gateOf(gated([], []), 'read', [])).toEqual(invoke)
   })
 })
 
@@ -160,21 +171,21 @@ describe('a command whose gate the arguments of the call choose (T8, TL-55)', ()
 
   it('static gate: the same gate whether the arguments read or not', () => {
     const tool = gated([READ, WRITE], [undefined, { gate: 'write' }])
-    expect(commandGateOf(tool, 'shell', [], call('{"path":"x"}'))).toEqual({
+    expect(gateOf(tool, 'shell', [], call('{"path":"x"}'))).toEqual({
       kind: 'gate',
       gate: WRITE,
     })
-    expect(commandGateOf(tool, 'shell', [], 'not json')).toEqual({ kind: 'gate', gate: WRITE })
+    expect(gateOf(tool, 'shell', [], 'not json')).toEqual({ kind: 'gate', gate: WRITE })
   })
 
   it('chosen by the arguments: the gate the value names, or the one written otherwise', () => {
     const tool = gated([CODE, CHANGE], [undefined, chosen])
     expect(judgeToolDefinition(tool)).toHaveProperty('ok')
-    expect(commandGateOf(tool, 'shell', [], call('{"path":"plugin"}'))).toEqual({
+    expect(gateOf(tool, 'shell', [], call('{"path":"plugin"}'))).toEqual({
       kind: 'gate',
       gate: CODE,
     })
-    expect(commandGateOf(tool, 'shell', [], call('{"path":"skin"}'))).toEqual({
+    expect(gateOf(tool, 'shell', [], call('{"path":"skin"}'))).toEqual({
       kind: 'gate',
       gate: CHANGE,
     })
@@ -183,7 +194,7 @@ describe('a command whose gate the arguments of the call choose (T8, TL-55)', ()
   it('chosen by the arguments that cannot be read, or none given: the first of its gates', () => {
     const tool = gated([CHANGE, CODE], [undefined, chosen])
     for (const unread of ['not json', call('{}'), call('{"path":5}'), undefined])
-      expect(commandGateOf(tool, 'shell', [], unread)).toEqual({ kind: 'gate', gate: CODE })
+      expect(gateOf(tool, 'shell', [], unread)).toEqual({ kind: 'gate', gate: CODE })
   })
 
   it('may be called under each of its gates, and a static one under its one', () => {

@@ -7,7 +7,7 @@ import {
 } from '@omne-harness/authorization'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { ToolActionResolution } from '@omne-harness/tool-contract'
+import type { ToolActionResolution, ToolGate } from '@omne-harness/tool-contract'
 import { toolCapability, type PermissionDeclaration } from '../../entry/permission-declarations.ts'
 import { releaseToolConsumer, type ForwardRequestPorts } from '../../entry/tool-forward-requests.ts'
 import type { ToolCallTargets } from '../../entry/tool-action-resolution.ts'
@@ -45,12 +45,14 @@ export type ActionStandingPorts = Pick<ForwardRequestPorts, 'release' | 'catalog
     declarations(tenant: TenantId): readonly PermissionDeclaration[]
   }>
 
+type Standing = Judged & Readonly<{ under?: ToolGate }>
+
 /** The action a call of the tool would do now. */
 async function actionOf(
   { release: releaseNow, catalog: catalogNow, resolution }: ActionStandingPorts,
   { principal, tenant }: Asked,
   { tool: name, ...said }: ToolCallAsked,
-): Promise<Judged | 'unavailable' | null> {
+): Promise<Standing | 'unavailable' | null> {
   const release = releaseNow()
   const catalog = catalogNow()
   if (catalog === undefined || release.kind !== 'trusted') return 'unavailable'
@@ -65,9 +67,10 @@ async function actionOf(
   const resolved = await resolution.resolve({ ...access, name, definition, effectiveArguments })
   if ('failure' in resolved) return 'unavailable'
   if (resolved.ok.kind !== 'own') return null
-  const { gate, target, capability = toolCapability(name) } = resolved.ok
+  const { gate, target, under, capability = toolCapability(name) } = resolved.ok
   const lands = target === undefined ? {} : { target }
-  return { capability, definition, effectiveArguments, gate, ...lands }
+  const bottom = under === undefined ? {} : { under }
+  return { capability, definition, effectiveArguments, gate, ...lands, ...bottom }
 }
 
 /** `asks`: a person is asked at each call. */
@@ -116,7 +119,9 @@ export const actionStandingOf =
     const landing =
       judged.target === true
         ? await ports.targets.target({ principal, tenant, definition, effectiveArguments })
-        : null
+        : judged.target === undefined
+          ? null
+          : ({ kind: 'target', ...judged.target } as const)
     if (landing?.kind === 'unavailable') return { stands: 'unavailable', gate: null }
     const lands = landing?.kind === 'target' ? landing.key : undefined
     const target = { owner: 'agent', kind: 'reading', key: canonicalText([execution]) }
@@ -130,21 +135,25 @@ export const actionStandingOf =
         return decision
       },
     }
-    const answer = await judgeStanding(
-      { rules, identity, target, argumentsDigest, permission: seen },
-      judged,
-      of => ({
+    const judge = (one: Judged) =>
+      judgeStanding({ rules, identity, target, argumentsDigest, permission: seen }, one, of => ({
         principal,
         tenant,
         operation: readingPermissionOperation(execution),
-        capability: { ...judged.capability },
-        definition: { ...judged.definition },
+        capability: { ...one.capability },
+        definition: { ...one.definition },
         effectiveArguments,
         gate: { ...of },
         ...(of.targeted === true && lands !== undefined ? { target: lands } : {}),
+        ...(one.carrier === true ? { carrier: true as const } : {}),
         origin: { kind: 'session-reading', execution },
-      }),
-    )
+      }))
+    const { under, ...own } = judged
+    const bottom =
+      under === undefined
+        ? null
+        : await judge({ ...own, gate: { kind: 'gate', gate: under }, carrier: true })
+    const answer = bottom === null || bottom.kind === 'allow' ? await judge(own) : bottom
     const gate = gateOf(ports, asked, judged, lands)
     const { gate: before } = judged
     const asksEach = before.kind !== 'ungated' && before.gate.ceiling === 'ask'

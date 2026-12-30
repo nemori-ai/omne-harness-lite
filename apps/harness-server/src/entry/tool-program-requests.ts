@@ -22,7 +22,7 @@ import {
   type ForwardRequestPorts,
 } from './tool-forward-requests.ts'
 import type { SourcedEntries } from './tool-entry-sources.ts'
-import { landsOnTarget } from './tool-action-resolution.ts'
+import { hostLanding, landsOnTarget } from './tool-action-resolution.ts'
 import { toolLimitsOf, type ToolSettingReads } from './tool-limits.ts'
 import type { CallCourses } from '../rows/model-tools/course.ts'
 import type { DomainAnswers } from '../rows/tool-companions.ts'
@@ -56,6 +56,11 @@ type Asked = Parameters<ToolReleaseDetails<unknown>['describe']>[0]
 /** Read before the person is asked: an answer about another target than this one is not for this call. */
 async function landingOf(ports: ProgramRequestPorts, asked: Asked): Promise<ReleaseTargetReading> {
   const { definition } = asked.availability
+  const place = await ports.places(asked.tenant, definition.name)
+  if ('failure' in place)
+    return { kind: 'unavailable', reason: 'Where the tool may run could not be read.' }
+  const host = hostLanding(asked, place.ok)
+  if (host !== null) return host
   if (landsOnTarget(definition, asked.command).target !== true) return NOWHERE
   const read = ports.details()?.target
   if (read === undefined)

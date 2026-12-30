@@ -36,6 +36,12 @@ import {
 import type { LocalToolRuntimeInput } from '@omne-harness/tool-host-local/cordis'
 import { environmentNeedSchemaRef } from '@omne-harness/execution-environment-contract'
 import { instanceId, type InstanceId } from '@omne-harness/workspace-contract'
+import {
+  HOST_RELEASE,
+  releasesToHost,
+  standingAt,
+  type ToolPlaces,
+} from '../../entry/tool-layers.ts'
 import { readEnvironmentNeed } from '../tool-host/release-author.ts'
 import type { ReleaseToolIdentity } from './access.ts'
 import { admittedDirectory, type StandingSources } from './call-standing.ts'
@@ -54,6 +60,7 @@ export type ReleaseEnvironmentOptions = StandingSources &
   Readonly<{
     commitAttempts: number
     schemaProvider: () => SchemaProvider | null
+    places: ToolPlaces
     warn?(text: string): void
     settledIn?(instance: InstanceId): void
   }>
@@ -267,6 +274,29 @@ const offered = (layer: string, request: Planned): EnvironmentBinding[] => {
     : []
 }
 
+const CHANGED_SINCE =
+  'where this call may run is not what it was released for: a setting changed since, or it was made another way. It did not run; make the call again'
+
+/** The layers the gate of this call releases to, worked out again from the request that was fixed: a setting changed since is not run on under the gate that released another. Null: no layer tells its calls apart. */
+async function placedLayers(
+  places: ToolPlaces,
+  { tenant, request }: Planned,
+): Promise<Outcome<readonly string[] | null, ToolFailure>> {
+  const { definition } = request.availability
+  const place = await places(tenant, definition.name)
+  if ('failure' in place) return place
+  const standing = standingAt(
+    { definition, command: request.command, effectiveArguments: request.arguments.effective },
+    place.ok,
+  )
+  if (
+    standing === 'nowhere' ||
+    releasesToHost(standing) !== (request.releaseTarget === HOST_RELEASE)
+  )
+    return fail({ kind: 'invalid', field: 'environment', reason: CHANGED_SINCE })
+  return succeed(standing.layers)
+}
+
 const placementFacts: EnvironmentInput['plan']['facts'] = async placement => {
   const { binding, provider, requirement } = placement
   if (binding.kind === 'stateless_sandbox')
@@ -434,12 +464,15 @@ export function createReleaseEnvironment(
       const provider = options.schemaProvider()
       if (provider === null)
         return unavailable('tool-environments', 'the environment schema provider is not installed')
+      const placed = await placedLayers(options.places, request)
+      if ('failure' in placed) return placed
       const need = await readEnvironmentNeed(request.request.availability.definition, {
         provider,
         schema: environmentNeedSchemaRef,
       })
       if ('failure' in need) return need
-      const allowedBindings = (need.ok?.layers ?? []).flatMap(layer => offered(layer, request))
+      const layers = placed.ok ?? need.ok?.layers ?? []
+      const allowedBindings = layers.flatMap(layer => offered(layer, request))
       if (need.ok === null || allowedBindings.length === 0)
         return fail({ kind: 'denied', action: 'host-machine-placement' })
       return succeed({

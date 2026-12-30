@@ -36,6 +36,7 @@ import {
 } from './adapters.ts'
 import { grantClockOf, tightenMaintenanceGrants } from './grant-tightening.ts'
 import { releaseMaintenanceGrants } from './grants.ts'
+import { toolPlacesOf } from '../tool-runtime/tool-places.ts'
 import { rowGrantInstalled } from './row-grants.ts'
 import {
   SystemActionAuthorizationService,
@@ -151,6 +152,7 @@ const plugin: Plugin.Object = {
       view: () => releaseCatalogViewOf(ctx),
       held: (access: Access<unknown>, name: string) => currentHeldTool(ctx, access, name),
       sourced: () => sourcedEntriesOf(ctx),
+      places: toolPlacesOf(),
     }
     const resolution = createToolActionResolution(forwarding)
     const labeling = createToolCallLabeling({

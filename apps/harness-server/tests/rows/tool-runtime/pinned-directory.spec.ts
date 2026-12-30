@@ -1,3 +1,4 @@
+import { noSandbox } from '../../support/tool-places.ts'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -340,6 +341,7 @@ describe('the fence of a call is the directory pinned in its own request', () =>
     const { workspaces, asked } = asking(answer)
     const settled: unknown[] = []
     const { input } = createReleaseEnvironment(holder, identity as ReleaseToolIdentity, {
+      places: noSandbox,
       workspaces: workspaces as never,
       kinds: () => undefined,
       commitAttempts: 1,

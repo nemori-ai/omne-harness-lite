@@ -62,6 +62,31 @@
           ]
         },
         {
+          "title": "出网去处",
+          "names": [
+            {
+              "name": "destinationAt",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "destinationOf",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "Destination",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "DestinationKey",
+              "kind": "type",
+              "pending": false
+            }
+          ]
+        },
+        {
           "title": "环境要求与匹配",
           "names": [
             {

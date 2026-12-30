@@ -1,6 +1,6 @@
 import { appFacts, seen } from '@omne-harness/computer/testing'
 import { releaseKeyOf } from '@omne-harness/computer-contract'
-import { commandGateOf, toolDeclarationOf } from '@omne-harness/tool-contract'
+import { commandStandingOf, toolDeclarationOf } from '@omne-harness/tool-contract'
 import { writeJsonText } from '@omne-harness/json-text'
 import { describe, expect, it } from 'vitest'
 import {
@@ -136,7 +136,7 @@ describe('what is answered before anybody is asked', () => {
 describe('what the person is asked', () => {
   const { implements: shape } = made().facts
   const gateOf = (kind?: string) =>
-    commandGateOf(
+    commandStandingOf(
       shape,
       'open',
       [],
@@ -144,6 +144,7 @@ describe('what the person is asked', () => {
         command: 'open',
         params: { app: 'A', ...(kind === undefined ? {} : { kind }) },
       }),
+      null,
     )
 
   it.each([
@@ -152,7 +153,7 @@ describe('what the person is asked', () => {
     ['sensitive', 'careful'],
     ['web', 'web'],
   ])('puts an application of the kind %s under the gate %s', (kind, id) => {
-    expect(gateOf(kind)).toMatchObject({ kind: 'gate', gate: { id } })
+    expect(gateOf(kind)).toMatchObject({ gate: { kind: 'gate', gate: { id } } })
   })
 
   it('has a gate for every command, and none that is let through unasked but those that do nothing in one', () => {

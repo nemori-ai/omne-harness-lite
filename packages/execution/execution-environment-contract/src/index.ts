@@ -1,6 +1,9 @@
 export { acquisitionRef, originRef } from './identity.ts'
 export type { Access, AcquisitionRef, OriginRef } from './identity.ts'
 
+export { destinationAt, destinationOf } from './destination.ts'
+export type { Destination, DestinationKey } from './destination.ts'
+
 export { bindingKinds, bindingScope } from './binding.ts'
 export type { BindingKind, EnvironmentBinding, EnvironmentContinuity } from './binding.ts'
 

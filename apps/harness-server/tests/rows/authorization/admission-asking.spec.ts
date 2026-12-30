@@ -1,3 +1,4 @@
+import { noSandbox } from '../../support/tool-places.ts'
 import { describe, expect, it } from 'vitest'
 import {
   canonicalText,
@@ -89,6 +90,7 @@ async function world(setup: Setup = {}) {
     write: async () => 'written',
   }
   const forwarding = {
+    places: noSandbox,
     release: () => forward.release,
     catalog: () => forward.catalog,
     view: () => forward.view,

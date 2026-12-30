@@ -96,6 +96,7 @@ import {
   createGuards,
   providerConfig,
 } from '../storage/fixtures/tree.ts'
+import { HOST_RELEASE } from '../../../src/entry/tool-layers.ts'
 import { commandReads } from '../../support/command-reads.ts'
 
 const SESSION = 'tool-b-session'
@@ -335,7 +336,16 @@ function requestSource(ctx: Context) {
 }
 
 let positions = 0
-async function requestFor(ctx: Context, principal: unknown, command: string, params: string) {
+/** What admission writes down with a Shell call on a machine without a sandbox. */
+const RELEASED = { Shell: HOST_RELEASE } as const
+
+async function requestFor(
+  ctx: Context,
+  principal: unknown,
+  command: string,
+  params: string,
+  released: Readonly<Record<string, string>> = RELEASED,
+) {
   const [name = command, selected] = command.split('.')
   const args = `{"command":${JSON.stringify(selected)},"intent":"test call","params":${params}}`
   const source = requestSource(ctx)
@@ -364,7 +374,12 @@ async function requestFor(ctx: Context, principal: unknown, command: string, par
   const described = await source.describe(input)
   if ('failure' in described) throw new Error(`describe: ${JSON.stringify(described.failure)}`)
   if (described.ok.kind === 'answered') throw new Error(`describe answered: ${described.ok.text}`)
-  const prepared = await source.prepare({ ...input, definition: described.ok.definition.adoption })
+  const releaseTarget = released[name]
+  const prepared = await source.prepare({
+    ...input,
+    definition: described.ok.definition.adoption,
+    ...(releaseTarget === undefined ? {} : { releaseTarget }),
+  })
   if ('failure' in prepared) throw new Error(`prepare: ${JSON.stringify(prepared.failure)}`)
   return prepared.ok
 }
@@ -483,6 +498,8 @@ async function ready(
 type Ran = Readonly<{
   value: Readonly<{
     shell: Awaited<ReturnType<typeof call>>
+    /** The same, without what admission writes down when it lets a call run on the machine itself. */
+    unreleased: Awaited<ReturnType<typeof call>>
     write: Awaited<ReturnType<typeof call>>
     read: Awaited<ReturnType<typeof call>>
     foreign: Awaited<ReturnType<Runtime['invoke']>>
@@ -518,6 +535,11 @@ async function shellAndFiles(work: EntryObjectModule): Promise<Ran> {
         principal,
         await requestFor(ctx, principal, 'Shell.execute', '{"script":"echo tool-b-shell"}'),
       )
+      const unreleased = await call(
+        runtime,
+        principal,
+        await requestFor(ctx, principal, 'Shell.execute', '{"script":"echo out-of-place"}', {}),
+      )
       const write = await call(
         runtime,
         principal,
@@ -550,7 +572,7 @@ async function shellAndFiles(work: EntryObjectModule): Promise<Ran> {
         count => count >= 3,
         30_000,
       )
-      return { shell, write, read, foreign }
+      return { shell, unreleased, write, read, foreign }
     },
   )
   return { value, exitCode: run.result.exitCode, filesRoot: tools.filesRoot, saved }
@@ -559,6 +581,9 @@ async function shellAndFiles(work: EntryObjectModule): Promise<Ran> {
 function expectRan(ran: Ran): void {
   const { value } = ran
   expect(value.shell.state.terminal).toMatchObject({ kind: 'completed' })
+  expect(value.unreleased.state.terminal).not.toMatchObject({ kind: 'completed' })
+  expect(value.unreleased.text).toContain('is not what it was released for')
+  expect(value.unreleased.text).not.toContain('out-of-place')
   if (
     process.platform === 'linux' ||
     process.platform === 'win32' ||

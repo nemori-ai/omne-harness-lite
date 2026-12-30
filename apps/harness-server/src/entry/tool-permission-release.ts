@@ -46,7 +46,7 @@ export function releasedGatesOf(
   named: readonly string[],
 ): ReleasedGate[] {
   const commands = definition.kind === 'commands' ? definition.commands.map(c => c.name) : [null]
-  return toolGatesOf(definition).flatMap(gate => {
+  return toolGatesOf(definition).flatMap(({ on: _layers, ...gate }) => {
     const own = commands.filter(command =>
       commandGatesOf(definition, command, named).some(
         found => found.kind === 'gate' && found.gate.id === gate.id,

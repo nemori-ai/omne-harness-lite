@@ -408,6 +408,12 @@ export const filesCommands: readonly Command[] = withHelp([
   },
 ])
 
+/** What a one-shot command needs outside the sandbox: the machine itself, or one destination. */
+export const OUTSIDE = 'outside'
+export const OUTSIDE_HOST = 'host'
+const OUTSIDE_SAYS =
+  'What the command needs outside the sandbox, only when it needs it. "host": run it on the computer itself, as the user, outside the sandbox (Docker, gh, pushing over SSH, writing outside the working directory). "name:port": keep it in the sandbox and let it connect to that one destination, for example "api.example.com:443", or "localhost:5432" for a service already running here. Either may be asked about first. Leave it out for everything else, and not with terminal.'
+
 export const shellCommands: readonly Command[] = withHelp([
   {
     name: 'create_session',
@@ -458,6 +464,11 @@ export const shellCommands: readonly Command[] = withHelp([
         kind: 'boolean',
         description:
           'true starts a one-shot execution in the background and returns a placeholder at once; not with terminal.',
+      },
+      {
+        name: OUTSIDE,
+        kind: 'string',
+        description: OUTSIDE_SAYS,
       },
     ],
     background: { unless: ['terminal'] },
