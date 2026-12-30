@@ -254,3 +254,37 @@ describe('the arguments of a call of a script tool', () => {
     })
   })
 })
+
+describe('where a script says it connects', () => {
+  const { name: _name, ...construction } = TOOL
+  const connectsOf = (connects?: unknown) => {
+    const read = readScriptConstruction({
+      ...construction,
+      ...(connects === undefined ? {} : { connects }),
+    })
+    return 'ok' in read ? read.ok.connects : read.failure.reason
+  }
+
+  it('is nowhere unless it says so, and one destination however it is written', () => {
+    expect(connectsOf()).toEqual([])
+    expect(connectsOf(['API.Example.com:443', 'api.example.com:443', '127.0.0.1:80'])).toEqual([
+      'api.example.com:443',
+      'localhost:80',
+    ])
+  })
+
+  it.each([
+    ['api.example.com', '"api.example.com"'],
+    ['https://api.example.com', '"https://api.example.com"'],
+    ['*.example.com:443', '"*.example.com:443"'],
+    [443, '443'],
+  ])('refuses %s, which is not one host and one port', (given, shown) => {
+    expect(connectsOf([given])).toContain(`connects has ${shown}, which is not one destination`)
+  })
+
+  it('refuses what is no list, and more than a person can go through', () => {
+    const many = Array.from({ length: 33 }, (_, index) => `h${index}.example:443`)
+    for (const given of ['api.example:443', many])
+      expect(connectsOf(given)).toBe('connects is not a list of at most 32 destinations')
+  })
+})

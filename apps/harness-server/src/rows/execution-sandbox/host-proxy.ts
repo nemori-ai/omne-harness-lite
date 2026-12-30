@@ -3,13 +3,13 @@ import { promisify } from 'node:util'
 import type { UpstreamSetting } from '@omne-harness/egress-proxy'
 
 const run = promisify(execFile)
-const HTTPS_PORT = 80
+const HTTP_PORT = 80
 
 function readUrl(text: string | undefined): Omit<UpstreamSetting, 'bypass'> | undefined {
   const url = text === undefined ? null : URL.parse(text)
   // A SOCKS proxy or one with a sign-in is not taken: then connections go straight out.
   if (url === null || url.protocol !== 'http:' || url.username !== '') return undefined
-  return { host: url.hostname, port: Number(url.port || HTTPS_PORT) }
+  return { host: url.hostname, port: Number(url.port || HTTP_PORT) }
 }
 
 const listed = (text: string | undefined) =>

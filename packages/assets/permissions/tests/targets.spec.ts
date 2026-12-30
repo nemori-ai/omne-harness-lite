@@ -141,22 +141,25 @@ describe('the picks for targets of one gate are bounded and well formed', () => 
     })
   })
 
-  it('refuses a pick for a target that the definition does not declare, and a default with targets', () => {
+  it('refuses a pick for a target that the definition does not declare, and a default with targets where none is told apart', () => {
     const undeclared = { pick: null, allowedSet: null, targets: [{ target: A, pick: 'maybe' }] }
     expect(at(withRule(targeted(), 'tenant', undeclared), A)).toEqual({
       kind: 'invalid-input',
       reason: 'rule',
     })
-    expect(
-      definePermission({
-        ...definition(),
-        targeted: true,
-        defaultRule: { pick: 'ask', allowedSet: null, targets: [{ target: A, pick: 'auto' }] },
-      }),
-    ).toEqual({
+    const defaultRule = {
+      pick: 'ask',
+      allowedSet: null,
+      targets: [{ target: A, pick: 'auto' }],
+    }
+    expect(definePermission({ ...definition(), defaultRule })).toEqual({
       kind: 'invalid-input',
       reason: 'definition',
     })
+    expect(definePermission({ ...definition(), targeted: true, defaultRule })).toMatchObject({
+      kind: 'defined',
+    })
+  })
   })
 
   it('lets the setting of a targeted gate hold the picks for targets, and keeps every other setting as it was', () => {
@@ -224,5 +227,29 @@ describe('a rule for one target never decides for another target or for an unrea
       compared += 1
     }
     expect(compared).toBe(3000)
+  })
+})
+
+describe('what the declaration itself allows for a target', () => {
+  function brought(isTargeted: boolean) {
+    const input = { ...(isTargeted ? targeted() : evaluation()) }
+    ;(input.declaration.definition as Record<string, unknown>)['defaultRule'] = {
+      pick: 'ask',
+      allowedSet: null,
+      targets: [{ target: A, pick: 'auto' }],
+    }
+    return { ...input, sources: { ...input.sources, tenant: source(null) } }
+  }
+
+  it('holds for that target alone, until a layer picks for the gate or for it', () => {
+    expect(valueOf(at(brought(true), A))).toBe('auto')
+    expect(valueOf(at(brought(true), B))).toBe('ask')
+    expect(valueOf(at(brought(true)))).toBe('ask')
+    const shut = { pick: null, allowedSet: null, targets: [{ target: A, pick: 'deny' }] }
+    expect(at(withRule(brought(true), 'tenant', shut), A)).toMatchObject({ kind: 'denied' })
+  })
+
+  it('cannot be declared at a gate that tells no target apart', () => {
+    expect(at(brought(false), A)).toMatchObject({ kind: 'invalid-input' })
   })
 })

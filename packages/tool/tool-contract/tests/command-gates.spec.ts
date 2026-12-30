@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { commandGatesOf, commandStandingOf, type ToolDefinition } from '@omne-harness/tool-contract'
+import {
+  REACH_GATE,
+  commandGatesOf,
+  commandStandingOf,
+  reachGateOf,
+  toolGatesOf,
+  type ToolDefinition,
+} from '@omne-harness/tool-contract'
 import {
   defineCommandTool,
   defineToolOperation,
@@ -260,5 +267,36 @@ describe('a gate may carry a ceiling its default is not wider than (关口的上
     expect(judgeToolDefinition(gated([{ ...RELEASE, ceiling: 'auto' }], []))).toEqual({
       failure: { field: 'gates[0].ceiling', reason: 'value' },
     })
+  })
+})
+
+describe('the gate for where the programs of a tool connect', () => {
+  const source = functionDefinition()
+  const plain = Object.fromEntries(
+    Object.entries(source).filter(([key]) => key !== 'connects'),
+  ) as unknown as ToolDefinition
+
+  it('is there for a function that starts programs, over the gate it is called under', () => {
+    const starts = { ...plain, connects: [] } as ToolDefinition
+    expect(judgeToolDefinition(starts)).toHaveProperty('ok')
+    expect(toolGatesOf(starts).map(({ id }) => id)).toEqual(['invoke', REACH_GATE])
+    expect(reachGateOf(starts, null)).toMatchObject({
+      gate: { id: REACH_GATE, default: 'ask', targeted: true },
+      under: { id: 'invoke' },
+    })
+    expect(gateOf(starts, null, [])).toMatchObject({ gate: { id: 'invoke' } })
+  })
+
+  it('is not there for one that does not say so: what it starts connects nowhere', () => {
+    expect(toolGatesOf(plain).map(({ id }) => id)).toEqual(['invoke'])
+    expect(reachGateOf(plain, null)).toBeUndefined()
+  })
+
+  it('may bring known targets only where it tells targets apart and nothing holds it below', () => {
+    const reach = { id: REACH_GATE, title: '连', default: 'ask', known: ['a.example:443'] }
+    const judged = (gate: object) => judgeToolDefinition(gated([gate], []))
+    expect(judged({ ...reach, targeted: true })).toHaveProperty('ok')
+    for (const gate of [reach, { ...reach, targeted: true, ceiling: 'ask' }])
+      expect(judged(gate)).toMatchObject({ failure: { reason: 'nothing-to-know-of' } })
   })
 })
