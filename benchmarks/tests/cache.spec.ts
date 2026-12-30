@@ -1025,6 +1025,23 @@ describe('the readings of the cache suite', () => {
     expect(named(run({ extension: lossy }), 'hit efficiency, extension')?.value).toBeCloseTo(0.1, 9)
   })
 
+  it('are read by the clock from the request on that holds what a held tool printed, and there only', () => {
+    const plain = run()
+    const { readings } = measuredOf({
+      ...plain,
+      scenarios: plain.scenarios.map(each => (each.name === 'fork' ? { ...each, timed: 1 } : each)),
+    })
+    const clocked = readings.filter(reading => reading.kind === 'clocked')
+    expect(new Set(clocked.map(reading => reading.name.split(', ').slice(1).join(', ')))).toEqual(
+      new Set(['fork, request 2', 'fork, request 3']),
+    )
+    expect(clocked).toHaveLength(14)
+    expect(readings.map(reading => reading.name)).toEqual(
+      measuredOf(plain).readings.map(reading => reading.name),
+    )
+    expect(measuredOf(plain).readings.some(reading => reading.kind === 'clocked')).toBe(false)
+  })
+
   it('name the requests of a dispatched session by its chain', () => {
     expect(named(run(), 'cache lost for a reason given, fork, child request 1')?.value).toBe(1000)
     expect(named(run(), 'cache read, fork, request 2')?.value).toBe(1000)
@@ -2564,6 +2581,28 @@ describe('walking one scenario of the cache suite', () => {
     expect(both.chains[0]?.requests).toHaveLength(2)
   })
 
+  it('tells from which request on the text holds how long a held tool ran: the one after it was let go', async () => {
+    const stage = staged([[line(1, 1000)], [line(2, 1100)], [line(4, 1300)]], () => [
+      ...[1000, 1100, 1200, 1300].map(account),
+      { ...account(1100), keepAlive: true as const },
+    ])
+    const steps = stage.lab.steps() as StepLine[]
+    const lab = {
+      ...stage.lab,
+      skip: async (duration: string) =>
+        void (duration === '1s' && steps.push({ ...line(2, 1100), maxTokens: 1 })),
+    }
+    const files = {
+      ...stage.files,
+      write: (file: string) => void (file.endsWith('.released') && steps.push(line(3, 1200))),
+    }
+    const held = { ...round, held: { skips: ['1s', '2s'] } }
+    const holding: Scenario = { ...scenario, acts: [round, held, round], keeps: 1 }
+    const { run } = await runScenario({ ...stage, lab, files, scenario: holding })
+    expect(run.chains[0]?.requests.map(each => each.sent.tokens)).toEqual([1000, 1100, 1200, 1300])
+    expect(run.timed).toBe(2)
+  })
+
   it('says how many requests and how many accounts there are when the accounts never come', async () => {
     const two: Scenario = { ...scenario, acts: [round, round] }
     const stage = staged([[line(1, 1000)], [line(2, 1100)]], () => [account(1000)])
@@ -2612,10 +2651,7 @@ describe('walking one scenario of the cache suite', () => {
     expect(run.chains[0]?.events).toEqual({ 1: 'spliced', 2: 'expired' })
     expect('mismatch' in (run.chains[0] ?? {})).toBe(false)
     // Agreed on the first reading: the unmeasured account of the refused request is not waited for.
-    expect(stage.log.filter(each => each === 'usage s1')).toEqual([
-      'usage s1',
-      'usage s1',
-    ])
+    expect(stage.log.filter(each => each === 'usage s1')).toEqual(['usage s1', 'usage s1'])
   })
 
   it('says so when the request the upstream refused has a measured account, or has none', async () => {

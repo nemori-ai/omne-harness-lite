@@ -100,6 +100,11 @@ export type ScenarioRun = Readonly<{
   shared?: 'once' | 'each'
   /** How many keep-alives it is there to make; absent: none. */
   keeps?: number
+  /**
+   * The request of its own chain, counted from 0, from which on they hold what a tool printed after real time
+   * passed on it: how long it ran is in their text, and their length moves with it.
+   */
+  timed?: number
 }>
 
 export type CacheRun = Readonly<{
@@ -518,23 +523,30 @@ function scenarioGates(scenario: ScenarioRun, marks: boolean): Judgment {
   }
 }
 
-const count = (name: string, value: number): Reading => ({
-  name,
-  kind: 'count',
-  unit: 'tokens',
-  value,
-})
-
 function readingsOf(scenario: ScenarioRun): readonly Reading[] {
   const measured = scenario.chains.flatMap(chain =>
     chain.requests.flatMap(({ account, sent }, index) =>
       account.cache === null
         ? []
-        : [{ account, sent, cache: account.cache, at: atOf(chain.name, index) }],
+        : [
+            {
+              account,
+              sent,
+              cache: account.cache,
+              at: atOf(chain.name, index),
+              isTimed: chain.name === MAIN && index >= (scenario.timed ?? Infinity),
+            },
+          ],
     ),
   )
-  const each = measured.flatMap(({ account, sent, cache, at: request }) => {
+  const each = measured.flatMap(({ account, sent, cache, at: request, isTimed }) => {
     const at = `${scenario.name}, ${request}`
+    const count = (name: string, value: number): Reading => ({
+      name,
+      kind: isTimed ? 'clocked' : 'count',
+      unit: 'tokens',
+      value,
+    })
     return [
       count(`tokens of the request, ${at}`, sent.tokens),
       count(`cache read, ${at}`, cache.read),
@@ -1799,6 +1811,8 @@ type Acted = Readonly<{
   waits: readonly number[]
   dispatched: readonly Dispatched[]
   examined: readonly Examined[]
+  /** The first request after a tool was held while real time passed. */
+  timed?: number
 }>
 
 /** The request lines of the gateway since a session was opened, by the chain each belongs to. */
@@ -1911,6 +1925,7 @@ async function acted(walk: Walk, session: string, doing: Doing, seen: Seen): Pro
   const dispatched: Dispatched[] = []
   const examined: Examined[] = []
   let rounds = 0
+  let timed: number | undefined
   for (const act of walk.scenario.acts) {
     if (act.kind === 'wait') await walk.lab.skip(act.duration)
     if (act.kind === 'files') written(walk, act)
@@ -1925,11 +1940,23 @@ async function acted(walk: Walk, session: string, doing: Doing, seen: Seen): Pro
     if (act.kind === 'round' && act.refused === true) refusals.push(seen.answered(MAIN).length)
     if (act.kind !== 'round') continue
     // The request after the held tool is the second of the round.
-    if (act.held?.makes !== undefined) events[seen.answered(MAIN).length + 1] = act.held.makes
+    if (act.held !== undefined) {
+      const after = seen.answered(MAIN).length + 1
+      timed ??= after
+      if (act.held.makes !== undefined) events[after] = act.held.makes
+    }
     rounds += 1
     dispatched.push(...(await rounded(walk, session, act, walk.roundsBefore + rounds, doing, seen)))
   }
-  return { rounds, events, refusals, waits, dispatched, examined }
+  return {
+    rounds,
+    events,
+    refusals,
+    waits,
+    dispatched,
+    examined,
+    ...(timed === undefined ? {} : { timed }),
+  }
 }
 
 /** Refuses a walk in which what the scenario is there for did not happen, or a request found no step of the script. */
@@ -2033,6 +2060,7 @@ export async function runScenario(
       reaches: scenario.reaches,
       ...(scenario.shared === undefined ? {} : { shared: scenario.shared }),
       ...(scenario.keeps === undefined ? {} : { keeps: scenario.keeps }),
+      ...(done.timed === undefined ? {} : { timed: done.timed }),
     },
     history,
   }
