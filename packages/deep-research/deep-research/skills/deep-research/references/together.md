@@ -6,7 +6,7 @@ Other agents give you more reading than fits into one head, and eyes that did no
 
 The agent `research-reader` does one part by itself and cannot hand it on. Take another agent only when the user has one for the field. Never give a part to `deep-research` or to an agent that has the tool `Agents` without the sentence "Do this yourself. Do not hand any of it to other agents.": they start the inquiry again, two and three deep, and it costs ten times as much and an hour.
 
-Name a `model` for each: without one it runs on the default of its definition, whatever you run on. Plain reading, extraction, and rows go to a cheap one; a part that needs judgment, to yours. `Models search` lists them; the small and flash ones cost least.
+Leave `model` out for `research-reader`: its default is cheap and reads well, whatever you run on. Name another only when the user asked for one, or when a part turned out to need a stronger head. A strong model on one helper can cost more than the rest of the inquiry together.
 
 ## What to hand out
 

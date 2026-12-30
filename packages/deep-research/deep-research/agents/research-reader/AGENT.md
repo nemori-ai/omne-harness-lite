@@ -2,9 +2,9 @@
 {
   "name": "research-reader",
   "type": "non-master",
-  "summary": "Does one bounded part of an inquiry by itself and hands back finished text or rows, each fact with its source: a section, a batch of rows, a rival explanation, a long noisy search with a small answer, or a check of a finished text against its sources. It cannot hand work on, so its cost stays what the part needs. Give it the request in the user's words with every limit, its one question, what belongs to others, and the form to hand back; name its model: yours, or a cheaper one for plain reading.",
+  "summary": "Does one bounded part of an inquiry by itself and hands back finished text or rows, each fact with its source: a section, a batch of rows, a rival explanation, a long noisy search with a small answer, or a check of a finished text against its sources. It cannot hand work on, so its cost stays what the part needs. Give it the request in the user's words with every limit, its one question, what belongs to others, and the form to hand back; It runs on a cheap model that reads well; give another only for a part that needs it.",
   "defaultLoop": "default",
-  "defaultModel": {"name": "openai/gpt-6-luna", "reasoningEffort": "medium"},
+  "defaultModel": {"name": "deepseek/deepseek-v4.1-flash", "reasoningEffort": "high"},
   "inherit": {"from": "tenant", "categories": ["skill", "mcp"], "resident": true},
   "references": [
     {"category": "skill", "name": "research-sources", "resident": true},
