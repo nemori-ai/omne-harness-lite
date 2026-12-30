@@ -91,7 +91,13 @@ describe('serve: the release tree of doubles', () => {
         shutdownDeadlineMs: 5000,
       })
       expect(run.result.exitCode).toBe(0)
-      expect(ids(run.of('tree'))).toEqual([...rowIds, 'official-agents', 'deep-research', 'goal'])
+      expect(ids(run.of('tree'))).toEqual([
+        ...rowIds,
+        'general-purpose',
+        'coding',
+        'deep-research',
+        'goal',
+      ])
       const implementations = new Map(run.of('tree').map(r => [r['id'], r['implementation']]))
       expect(
         [...implementations]
@@ -248,7 +254,8 @@ describe('serve: the release tree of doubles', () => {
         'plugin-server:real',
         'plugin-storage:real',
         'page-bundle-access:real',
-        'official-agents:real',
+        'general-purpose:real',
+        'coding:real',
         'deep-research:real',
         'goal:real',
       ])

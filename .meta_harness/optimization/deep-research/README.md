@@ -7,7 +7,7 @@ anchor: 轨道 f562fc7050（2026-12-28）
 
 # 课题：deep-research
 
-量并改进一件事：用户提一个要翻很多来源的问题，拿回的成果查得全、信得过、看得懂。产品要求在[调研](../../design/product/research/design.md)，规则的权威在[包的规格](../../../packages/deep-research/SPEC.md)。
+量并改进一件事：用户提一个要翻很多来源的问题，拿回的成果查得全、信得过、看得懂。产品要求在[调研](../../design/product/research/design.md)，规则的权威在[包的规格](../../../packages/official-plugins/docs/specs/deep-research.md)。
 
 | 你要做什么 | 读什么 |
 | --- | --- |

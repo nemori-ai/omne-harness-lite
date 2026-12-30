@@ -1,9 +1,9 @@
 {
-  "name": "@omne-harness/official-agents",
+  "name": "@omne-harness/coding-plugin",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The Agent definitions the release brings, as one official Plugin: general-purpose and coding",
+  "description": "The official coding Plugin: the agent for software engineering",
   "engines": {
     "node": ">=24"
   },
