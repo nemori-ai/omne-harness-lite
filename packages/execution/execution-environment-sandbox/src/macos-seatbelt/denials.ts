@@ -73,6 +73,7 @@ const LATE_MS = 30
 const KEPT = 500
 const FOLLOWED = 1024
 const AGAIN_MS = 10_000
+const now = () => /* wall-clock: backoff -- Until the log is listened to again. */ performance.now()
 
 export interface Denials {
   /** Until something was heard at all, this machine is one that does not tell. */
@@ -94,8 +95,8 @@ export function createDenials(
   let began = Number.NEGATIVE_INFINITY
 
   function begin() {
-    if (isClosed || child !== undefined || performance.now() - began < AGAIN_MS) return
-    began = performance.now()
+    if (isClosed || child !== undefined || now() - began < AGAIN_MS) return
+    began = now()
     const made = start(prefix)
     child = made
     let rest = ''
