@@ -688,6 +688,7 @@
 - `SessionExecutionLogService` · `cordis.d.ts`
 - `SessionHistoryIndexService` · `history-search.d.ts`
 - `SessionHistoryLogService` · `history-search.d.ts`
+- `SessionHistoryMeaningService` · `history-search.d.ts`
 - `SessionIdentityBridgeService` · `cordis.d.ts`
 - `SessionIdleInputService` · `cordis.d.ts`
 - `SessionInputSourcesService` · `points.d.ts`
@@ -734,6 +735,7 @@
 - `sessionExecutionLogKey` · `cordis.d.ts`
 - `sessionHistoryIndexKey` · `history-search.d.ts`
 - `sessionHistoryLogKey` · `history-search.d.ts`
+- `sessionHistoryMeaningKey` · `history-search.d.ts`
 - `sessionIdentityKey` · `cordis.d.ts`
 - `sessionIdleInputKey` · `cordis.d.ts`
 - `sessionInputSourcesKey` · `points.d.ts`
@@ -1252,13 +1254,20 @@ export interface SessionExecutionLog {
 
 ```ts
 import { type Context, Service } from '@deepseek-ai/cordis';
-import type { HistoryIndex, HistoryLogReader, HistorySearch, SearchCursorSeal } from '@omne-harness/session-search';
+import type { TenantId } from '@omne-harness/legal-identity';
+import type { HistoryIndex, HistoryLogReader, HistorySearch, MeaningStanding, SearchCursorSeal } from '@omne-harness/session-search';
 export declare abstract class SessionHistoryIndexService extends Service {
     static readonly provide = "sessionHistoryIndex";
     constructor(ctx: Context);
     abstract readonly index: HistoryIndex;
 }
 export declare const sessionHistoryIndexKey = "sessionHistoryIndex";
+export declare abstract class SessionHistoryMeaningService extends Service {
+    static readonly provide = "sessionHistoryMeaning";
+    constructor(ctx: Context);
+    abstract standing(tenant: TenantId): Promise<MeaningStanding>;
+}
+export declare const sessionHistoryMeaningKey = "sessionHistoryMeaning";
 export declare abstract class SessionHistoryLogService extends Service {
     static readonly provide = "sessionHistoryLog";
     constructor(ctx: Context);
@@ -1271,15 +1280,17 @@ export declare abstract class SessionSearchCursorsService extends Service {
     abstract readonly seal: SearchCursorSeal;
 }
 export declare const sessionSearchCursorsKey = "sessionSearchCursors";
-export declare abstract class SessionSearchService<P = unknown> extends Service implements HistorySearch<P> {
+export declare abstract class SessionSearchService<P = unknown> extends Service implements Pick<HistorySearch<P>, 'search'> {
     static readonly provide = "sessionSearch";
     constructor(ctx: Context);
     abstract readonly search: HistorySearch<P>['search'];
+    readonly languages?: HistorySearch<P>['languages'];
 }
 export declare const sessionSearchKey = "sessionSearch";
 declare module '@deepseek-ai/cordis' {
     interface Context {
         sessionHistoryIndex: SessionHistoryIndexService;
+        sessionHistoryMeaning: SessionHistoryMeaningService;
         sessionHistoryLog: SessionHistoryLogService;
         sessionSearchCursors: SessionSearchCursorsService;
         sessionSearch: SessionSearchService<unknown>;

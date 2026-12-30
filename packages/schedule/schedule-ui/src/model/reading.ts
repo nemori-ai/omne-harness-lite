@@ -53,6 +53,21 @@ export const UNREADABLE_TEXT: Readonly<Record<Unreadable, string>> = {
   'not-sent': '请求没有发出。',
 }
 
+/** Whether a write went out for the first time, or this asks after one not known to have landed. */
+export type Sent = 'first' | 'again'
+
+export function notWrittenText(
+  reason: Unreadable,
+  sent: Sent,
+  verb: string,
+  failed: string,
+): string | undefined {
+  if (reason === 'not-sent' || reason === 'protocol-rejected')
+    return `${verb}没有发出：${UNREADABLE_TEXT[reason]}`
+  if (reason === 'basis-unavailable' && sent === 'first') return `${failed}，稍后再试。`
+  return undefined
+}
+
 /** Reads when `key` changes or on `reload`, both shown as reading; a new `quiet` round reads again behind the value
  * already shown. An answer for an earlier key is dropped, never drawn. */
 export function useReading<T>(

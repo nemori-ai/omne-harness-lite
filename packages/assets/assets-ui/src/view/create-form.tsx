@@ -5,6 +5,7 @@ import {
   Field,
   fieldHintId,
   formatBytes,
+  FilePicker,
   Input,
   LoadingState,
   RadioGroup,
@@ -13,7 +14,7 @@ import {
   Textarea,
   NoticeLine,
 } from '@omne-harness/ui-kit'
-import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type JSX } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type JSX } from 'react'
 import type { LocalFile } from '../model/assets-driver.ts'
 import { bodyOfFields, bodyOfText, type Entered } from '../model/create-body.ts'
 import type { Creating } from '../model/creation.ts'
@@ -224,8 +225,6 @@ function DataBody({
 
 const JSON_HINT = '这一类的正文不能逐项填，整份写成一段 JSON。'
 
-const DIRECTORY = { webkitdirectory: '' } as Record<string, string>
-
 /** The path of a file inside the picked directory, without the directory's own name. */
 function inside(file: File): string {
   const path = file.webkitRelativePath === '' ? file.name : file.webkitRelativePath
@@ -278,9 +277,7 @@ function DirectoryBody({
   readonly submit: (files: readonly LocalFile[]) => void
 }) {
   const [picked, setPicked] = useState<Picked>({ kind: 'none' })
-  const box = useRef<HTMLInputElement>(null)
-  const choose = (event: ChangeEvent<HTMLInputElement>) => {
-    const list = [...(event.target.files ?? [])]
+  const choose = (list: readonly File[]) => {
     setPicked({ kind: 'reading' })
     void pickedOf(list).then(read => {
       setPicked(read)
@@ -294,18 +291,9 @@ function DirectoryBody({
   return (
     <>
       <div className="assets-create-directory">
-        <Input
-          ref={box}
-          type="file"
-          multiple
-          hidden
-          tabIndex={-1}
-          onChange={choose}
-          {...DIRECTORY}
-        />
-        <Button variant="outline" onClick={() => box.current?.click()}>
-          选择目录
-        </Button>
+        <FilePicker directory multiple onPick={choose}>
+          <Button variant="outline">选择目录</Button>
+        </FilePicker>
         {picked.kind === 'reading' && <LoadingState label="正在读取目录……" />}
         {picked.kind === 'read' && (
           <span className="assets-create-note">{`${files.length} 个文件，${formatBytes(total)}`}</span>

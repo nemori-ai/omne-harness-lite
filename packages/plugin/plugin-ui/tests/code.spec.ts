@@ -282,6 +282,12 @@ describe('a member that is code', () => {
     })
     const outcome = await t.install(brand(sendCode))
     expect(Object.keys(handed ?? {}).sort()).toEqual(['navigate', 'scope', 'standing', 'toast'])
+    const told = handedEntries({ given: {}, load: async () => ({}) }).map(each => each.name)
+    expect(told.filter(name => name.startsWith('shell.')).sort()).toEqual(
+      Object.keys(handed ?? {})
+        .map(name => `shell.${name}`)
+        .sort(),
+    )
     expect(Object.isFrozen(handed)).toBe(true)
     const guest = handed as unknown as Pick<ShellService, 'navigate' | 'toast' | 'scope'>
     guest.navigate('notes')
@@ -1185,6 +1191,7 @@ describe('pieces handed dynamically on plugin.handed', () => {
       'shell',
       'shell.navigate',
       'shell.scope',
+      'shell.standing',
       'shell.toast',
     ])
     expect(
@@ -1203,6 +1210,7 @@ describe('pieces handed dynamically on plugin.handed', () => {
       'shell',
       'shell.navigate',
       'shell.scope',
+      'shell.standing',
       'shell.toast',
       'zebra',
     ])

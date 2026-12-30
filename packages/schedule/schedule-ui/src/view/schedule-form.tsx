@@ -28,7 +28,7 @@ import {
   type Weekday,
 } from '../model/form.ts'
 import { readOnce, useReading, type Answer } from '../model/reading.ts'
-import { localText, type ScheduleDetail, type Succeeded } from '../model/words.ts'
+import { localText, noTimeText, type ScheduleDetail, type Succeeded } from '../model/words.ts'
 import { refusalText, settledOf, UNKNOWN_TEXT, type Act, type Place } from '../model/writes.ts'
 import { scheduleForm, schedulePreview } from '../parts.ts'
 import { shown } from './shown.ts'
@@ -123,8 +123,9 @@ export function ScheduleForm(props: ScheduleFormProps): JSX.Element {
     if (state.kind === 'missing' || state.kind === 'told') setState({ kind: 'idle' })
   }
   const run = async (act: Act, send: () => Promise<Answer>, recall: () => Promise<Answer>) => {
+    const sent = state.kind === 'unknown' ? 'again' : 'first'
     setState({ kind: 'pending' })
-    const settled = settledOf(act, await readOnce<ScheduleDetail>(send))
+    const settled = settledOf(act, await readOnce<ScheduleDetail>(send), sent)
     if (settled.kind === 'done') return onDone(settled.detail)
     if (settled.kind === 'changed') return onChanged()
     if (settled.kind === 'not-done') return setState({ kind: 'idle' })
@@ -229,7 +230,8 @@ function Told({
 }
 
 function Upcoming({ preview }: Readonly<{ preview: Preview }>): JSX.Element {
-  if (preview.upcoming.length === 0) return <p className="schedule-note">没有下一次。</p>
+  if (preview.upcoming.length === 0)
+    return <p className="schedule-note">{noTimeText(preview.complete)}</p>
   return (
     <>
       <ol className="schedule-upcoming" aria-label={`接下来 ${preview.upcoming.length} 次`}>

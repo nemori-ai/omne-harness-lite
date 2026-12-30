@@ -1,11 +1,6 @@
 import { existsSync } from 'node:fs'
-import {
-  createJudges,
-  type GramPlan,
-  type IndexDocument,
-  type JudgeSpec,
-  type Verdict,
-} from '@omne-harness/session-search'
+import type { GramPlan, IndexDocument, JudgeSpec, Verdict } from '@omne-harness/session-search'
+import { createJudges } from '@omne-harness/session-search/judge'
 import { buildingOf, directoryOf, fileOf, pointerOf } from './files.ts'
 import type { Handle, Handles } from './handles.ts'
 import { closestRows, type StoreClosest, type StoreClosestRequest } from './closest.ts'

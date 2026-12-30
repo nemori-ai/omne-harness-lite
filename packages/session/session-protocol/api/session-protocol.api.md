@@ -43,7 +43,7 @@ export declare const sessionDenialOperations: {
             }>;
             readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
         };
-        readonly since: 38;
+        readonly since: 39;
     };
     readonly 'lift-session-denial': {
         readonly identity: 'login';
@@ -66,7 +66,7 @@ export declare const sessionDenialOperations: {
             readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
             readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
         };
-        readonly since: 38;
+        readonly since: 39;
     };
 };
 ```
@@ -1141,6 +1141,8 @@ export declare const searchReads: {
             readonly limit?: number;
             readonly modelReadable?: "any" | "only";
             readonly parts?: readonly ("call" | "thinking" | "words")[];
+            readonly reread?: boolean;
+            readonly said?: readonly string[];
             readonly segment?: number;
             readonly sessions?: readonly string[] | null;
             readonly tenant: import("@omne-harness/legal-identity").TenantId;
@@ -1177,8 +1179,10 @@ export declare const searchReads: {
                     } | null;
                     readonly reason: "budget" | "rebuilding" | "tail-budget";
                 } | null;
+                readonly meaning?: "failed" | "preparing";
                 readonly next: string | null;
                 readonly nowhere?: readonly string[];
+                readonly reread?: "done" | "failed" | "offered";
                 readonly unplaced?: number;
             }>;
             readonly invalid: import("@omne-harness/public-contract").Codec<{
@@ -1199,6 +1203,7 @@ export declare const searchReads: {
         }>;
         readonly outcomes: {
             readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                readonly said?: readonly string[];
                 readonly words: readonly string[];
             }>;
         };
@@ -1516,7 +1521,7 @@ export declare const sessionProtocol: {
                 readonly session: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
-            readonly since: 38;
+            readonly since: 39;
         };
         readonly 'lift-session-denial': {
             readonly outcomes: {
@@ -1543,7 +1548,7 @@ export declare const sessionProtocol: {
                 readonly target?: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
-            readonly since: 38;
+            readonly since: 39;
         };
         readonly 'search-mentions': {
             readonly outcomes: {
@@ -1719,8 +1724,10 @@ export declare const sessionProtocol: {
                         } | null;
                         readonly reason: "budget" | "rebuilding" | "tail-budget";
                     } | null;
+                    readonly meaning?: "failed" | "preparing";
                     readonly next: string | null;
                     readonly nowhere?: readonly string[];
+                    readonly reread?: "done" | "failed" | "offered";
                     readonly unplaced?: number;
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
@@ -1755,6 +1762,8 @@ export declare const sessionProtocol: {
                 readonly limit?: number;
                 readonly modelReadable?: "any" | "only";
                 readonly parts?: readonly ("call" | "thinking" | "words")[];
+                readonly reread?: boolean;
+                readonly said?: readonly string[];
                 readonly segment?: number;
                 readonly sessions?: readonly string[] | null;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
@@ -1765,6 +1774,7 @@ export declare const sessionProtocol: {
         readonly 'reword-search': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly said?: readonly string[];
                     readonly words: readonly string[];
                 }>;
                 readonly "basis-unavailable": true;

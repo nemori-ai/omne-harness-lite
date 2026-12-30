@@ -102,30 +102,18 @@ async function readBody(
     reader.releaseLock()
   }
 }
-async function resolveKnowledge(input: {
-  sourceId: string
-  response: CalendarSourceResponseEvidence
-  acquiredAt: Instant
-  signal: AbortSignal
-  options: CalendarSourceAdapterOptions
-}): Promise<CalendarSourceKnowledge> {
-  const resolved = await input.options.sourceKnowledgeResolver?.(input)
-  input.signal.throwIfAborted()
-  let knowledge = resolved
-  if (!knowledge) {
-    const header = input.response.headers['last-modified']
-    const parsed = header ? new Date(header) : null
-    if (!header || !parsed || !Number.isFinite(parsed.getTime()) || parsed.toUTCString() !== header)
-      throw new Error('Source has no valid Last-Modified or versioned knowledge resolver')
-    knowledge = {
-      knowledgeAsOf: instantSchema.parse(parsed.toISOString()),
-      reference: `${input.response.url}#last-modified=${encodeURIComponent(header)}`,
-    }
+/** What a source itself says of how current a response is; never when it was fetched. */
+export type KnowledgeBasis = (response: CalendarSourceResponseEvidence) => CalendarSourceKnowledge
+
+export const lastModified: KnowledgeBasis = response => {
+  const header = response.headers['last-modified']
+  const parsed = header ? new Date(header) : null
+  if (!header || !parsed || !Number.isFinite(parsed.getTime()) || parsed.toUTCString() !== header)
+    throw new Error('Source has no valid Last-Modified')
+  return {
+    knowledgeAsOf: instantSchema.parse(parsed.toISOString()),
+    reference: `${response.url}#last-modified=${encodeURIComponent(header)}`,
   }
-  const at = instantSchema.parse(knowledge.knowledgeAsOf)
-  if (at > input.acquiredAt || !knowledge.reference.trim())
-    throw new Error('Invalid source knowledge evidence')
-  return { knowledgeAsOf: at, reference: knowledge.reference }
 }
 export function createSourceHttp(input: {
   sourceId: string
@@ -168,11 +156,12 @@ export function createSourceHttp(input: {
       return { response, actual }
     }
   }
-  async function read(
+  /** Reads what is not itself material of the source, such as which commit its files stand at. */
+  async function ask(
     url: string,
     method: 'GET' | 'HEAD' = 'GET',
     headers: Readonly<Record<string, string>> = {},
-  ): Promise<AcquiredResponse> {
+  ): Promise<CalendarSourceResponseEvidence> {
     const signal = AbortSignal.any([
       input.signal,
       AbortSignal.timeout(Math.min(limits.timeoutMs, input.timeoutMs)),
@@ -192,18 +181,28 @@ export function createSourceHttp(input: {
           )
     if (method === 'HEAD') await response.body?.cancel()
     total += content.byteLength
-    const evidence = {
+    return {
       url: actual,
       status: response.status,
       headers: headersEvidence(response.headers),
       content,
     }
-    const knowledge = await resolveKnowledge({ ...input, response: evidence, signal })
-    const acquired = { ...evidence, method, knowledge }
+  }
+  async function read(
+    url: string,
+    basis: KnowledgeBasis,
+    method: 'GET' | 'HEAD' = 'GET',
+    headers: Readonly<Record<string, string>> = {},
+  ): Promise<AcquiredResponse> {
+    const response = await ask(url, method, headers)
+    const knowledge = basis(response)
+    if (knowledge.knowledgeAsOf > input.acquiredAt)
+      throw new Error('Source knowledge is later than its acquisition')
+    const acquired = { ...response, method, knowledge }
     responses.push(acquired)
     return acquired
   }
-  return { read, responses, limits }
+  return { ask, read, responses, limits }
 }
 export type SourceHttp = ReturnType<typeof createSourceHttp>
 export function bundleResponses(responses: readonly AcquiredResponse[]) {
@@ -212,8 +211,9 @@ export function bundleResponses(responses: readonly AcquiredResponse[]) {
     contentBase64: Buffer.from(content).toString('base64'),
   }))
 }
+/** What a probe compares: the content alone, since an address may name a commit that changed nothing of it. */
 export function responseMarker(responses: readonly AcquiredResponse[]): string {
-  return digest(encode(responses.map(response => [response.url, digest(response.content)])))
+  return digest(encode(responses.map(response => digest(response.content))))
 }
 
 export function transportEvidence(responses: readonly AcquiredResponse[]) {

@@ -494,6 +494,7 @@ export const CANVAS_POLICY = {
 export const CLOSED_CALENDAR_SOURCES: Readonly<Record<string, string>> = Object.freeze(
   Object.fromEntries(
     [
+      'https://api.github.com',
       'https://raw.githubusercontent.com',
       'https://www8.cao.go.jp',
       'https://www.opm.gov',
@@ -582,6 +583,14 @@ export function operatorLayer(options: {
         kind: 'replace',
         id: 'session-history-index',
         config: { root: join(dirname(options.storageRoot), 'history-index') },
+      },
+      {
+        kind: 'replace',
+        id: 'session-history-meaning',
+        config: {
+          root: join(dirname(options.storageRoot), 'history-index'),
+          models: join(dirname(options.storageRoot), 'history-meaning-models'),
+        },
       },
       {
         kind: 'replace',

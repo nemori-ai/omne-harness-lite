@@ -1,3 +1,4 @@
+import type { BuiltInDrawing } from '@omne-harness/shell-contract'
 import {
   CodeSurface,
   CopyButton,
@@ -463,12 +464,12 @@ export function Bubble({
   readonly children: ReactNode
 }) {
   const drawer = useContext(PartDrawContext)
-  const builtIn = (): ReactNode => (
-    <div className="omne-message-body" data-role={role} {...sessionTranscriptBubble.props}>
+  const builtIn: BuiltInDrawing = name => (
+    <div className="omne-message-body" data-role={role} {...name}>
       {children}
     </div>
   )
-  if (drawer === null) return builtIn()
+  if (drawer === null) return builtIn(sessionTranscriptBubble.props)
   return sessionTranscriptBubble.draw(drawer, builtIn, { role, live, content: children })
 }
 
@@ -601,19 +602,19 @@ function Message({
       {sending?.note}
     </>
   )
-  const builtIn = (): ReactNode => (
+  const builtIn: BuiltInDrawing = name => (
     <article
       className="omne-message"
       data-role={item.role}
       data-live={item.live}
       data-pending={sending?.status}
-      {...part.props}
+      {...name}
     >
       <span className="omne-message-speaker">{SPEAKER[item.role]}</span>
       {content}
     </article>
   )
-  if (drawer === null) return builtIn()
+  if (drawer === null) return builtIn(part.props)
   return part.draw(drawer, builtIn, { role: item.role, live: item.live === true, content })
 }
 

@@ -113,6 +113,8 @@ export const LOCAL_HISTORY_SEARCH = {
         rowsOfTheRarest: 60_000,
         measuredRows: 4000,
         longTextBytes: 10_000,
+        pieces: { own: 48, elsewhere: 96 },
+        joining: 10,
       },
     },
     search: {
@@ -123,6 +125,7 @@ export const LOCAL_HISTORY_SEARCH = {
       tailPageBytes: 1024 * 1024,
       maxFrozen: 64,
     },
+    languages: { share: 0.04, sessions: 1 },
     maxPageSize: 100,
     maxConcurrent: 2,
     maxQueued: 8,
@@ -172,7 +175,16 @@ const PROFILES = {
 
 export const THREAD_IDLE_MS = 30_000
 
-const historyIndexOf = (root: string) => ({ root, idleMs: THREAD_IDLE_MS })
+function historyRowsOf(
+  rows: ReadonlyMap<string, unknown>,
+  { historyIndexRoot: root, historyMeaningModels: models }: LocalOperatorInput['locations'],
+) {
+  const both = [
+    ['session-history-index', { root, idleMs: THREAD_IDLE_MS }],
+    ['session-history-meaning', { root, models }],
+  ] as const
+  return both.filter(([row]) => rows.has(row))
+}
 
 export const LOCAL_TOKENIZERS = {
   workers: 2,
@@ -674,6 +686,7 @@ export type LocalOperatorInput = Readonly<{
     | 'hostFilesDir'
     | 'assetsRoot'
     | 'historyIndexRoot'
+    | 'historyMeaningModels'
     | 'mediaRoot'
     | 'pluginFloorDir'
   > &
@@ -863,9 +876,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ],
     ['governance', {}],
     ['session-provider', { policy: SESSION_POLICY }],
-    ...(rows.has('session-history-index')
-      ? ([['session-history-index', historyIndexOf(locations.historyIndexRoot)]] as const)
-      : []),
+    ...historyRowsOf(rows, locations),
     ...(rows.has('secret-custody')
       ? ([['secret-custody', { path: locations.vaultFile, keys: 'platform' }]] as const)
       : []),

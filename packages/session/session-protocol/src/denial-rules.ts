@@ -9,7 +9,7 @@ const denial = object({
   target: { rule: text, optional: true },
 })
 const empty = ruleCodec(object({}))
-const since = 38
+const since = 39
 
 export const sessionDenialOperations = {
   'list-session-denials': {

@@ -292,18 +292,18 @@ describe('what is prohibited for one session', () => {
   const gate = { capabilityId: 'tool.Shell', enforcementKey: 'tool.run' }
   const site = { ...gate, target: 'https://a.test' }
 
-  it('is read by gate and by target, in the title of the gate, since minor 38', () => {
+  it('is read by gate and by target, in the title of the gate, since minor 39', () => {
     const operation = operations['list-session-denials']
-    expect(operation.since).toBe(38)
+    expect(operation.since).toBe(39)
     expectRoundTrip(operation.body, { tenant, session })
     const denials = [gate, site].map(each => ({ ...each, title: 'Shell：执行' }))
     expectRoundTrip(operation.outcomes.succeeded, { denials })
     expectRoundTrip(operation.outcomes.succeeded, { denials: [] })
   })
 
-  it('is taken back one by one under a control identity, since minor 38', () => {
+  it('is taken back one by one under a control identity, since minor 39', () => {
     const operation = operations['lift-session-denial']
-    expect(operation.since).toBe(38)
+    expect(operation.since).toBe(39)
     for (const each of [gate, site])
       expectRoundTrip(operation.body, { tenant, session, controlId: 'c-1', ...each })
     expect(readSample(operation.body, { tenant, session, controlId: 'c-1' }).ok).toBe(false)

@@ -124,7 +124,16 @@ function readMore(list: SessionList): ListStep {
   })
 }
 
-function append(shown: ListPage, page: ListPage): ListPage {
+type PageOf<Item> = Readonly<{
+  sessions: readonly Item[]
+  next: string | null
+  completeness: 'complete' | 'partial'
+}>
+
+export function append<Item extends Readonly<{ session: string }>>(
+  shown: PageOf<Item>,
+  page: PageOf<Item>,
+): PageOf<Item> {
   const held = new Set(shown.sessions.map(item => item.session))
   return {
     sessions: [...shown.sessions, ...page.sessions.filter(item => !held.has(item.session))],

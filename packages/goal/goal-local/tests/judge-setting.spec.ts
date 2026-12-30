@@ -72,6 +72,21 @@ describe('the setting for the model a goal is judged with', () => {
   })
 })
 
+it('what an option was measured as stands in the option alone, not in the words of its item again', () => {
+  const measured = [goalJudgeItems.model, goalJudgeItems.examiner].map(
+    id => goalJudgeSettings.items.find(item => item.id === id)!.presentation,
+  )
+  for (const { description, enumLabels } of measured)
+    for (const label of enumLabels ?? []) {
+      expect(label.description).toBeTruthy()
+      expect(description).not.toContain(label.description)
+    }
+  expect(measured.map(each => each.enumLabels?.length)).toEqual([
+    JUDGE_MODELS.length,
+    EXAMINERS.length,
+  ])
+})
+
 describe('the settings of examinations', () => {
   const items = goalJudgeSettings.items.filter(item => item.groupId === 'examination')
 
