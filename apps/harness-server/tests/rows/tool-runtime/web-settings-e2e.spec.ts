@@ -44,6 +44,7 @@ import { entriesOf, readHistoryPage, savedClients } from '../../support/protocol
 import { connectable, until } from '../../support/listening.ts'
 import { EVERY_TOOL, withToolsAttempt } from '../../support/release-tree.ts'
 import { createToolsRecovery, UNHURRIED_MS } from '../../support/tools-flow.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 const release: unknown = JSON.parse(
   readFileSync(new URL('../../../config/serve.distribution.json', import.meta.url), 'utf8'),
@@ -221,7 +222,7 @@ async function withTree<T>(
     plugins: { ...cordis },
     stateRoot: dir.stateRoot,
     stop: controller.signal,
-    readinessTimeoutMs: 15_000,
+    readinessTimeoutMs: READINESS_TIMEOUT_MS,
     shutdownDeadlineMs: 5000,
     write: record => records.push(record),
     stderr: line => stderr.push(line),

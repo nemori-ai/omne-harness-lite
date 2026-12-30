@@ -14,6 +14,7 @@ export const UNKNOWN: InstanceAnswer<never> = { kind: 'unknown' }
 export const heldAnswer = (hold: TabHold) =>
   rejected('conflict', hold.locked ? 'the person locked the tab' : 'the person has the tab')
 export const USED: PageEvent = { kind: 'person-used' }
+export const NOT_OPENED: PageEvent = { kind: 'not-opened' }
 export const unread = (error: unknown): null => {
   if (error instanceof Stopped) return null
   throw error

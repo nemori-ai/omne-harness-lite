@@ -1277,6 +1277,7 @@ describe('the program side of a browser call', () => {
     fc.constant({ kind: 'copy-refused' as const }),
     fc.constant({ kind: 'chooser-refused' as const }),
     fc.constant({ kind: 'person-used' as const }),
+    fc.constant({ kind: 'not-opened' as const }),
   )
   const VIEWPORT = fc.option(
     fc.record({
@@ -1401,6 +1402,7 @@ describe('the program side of a browser call', () => {
     'copy-refused': 'copy to the clipboard',
     'chooser-refused': 'choose a file',
     'person-used': 'a person had this page',
+    'not-opened': 'it did not open',
   }
   const READ_NODES = fc.array(NODE, { maxLength: 3 })
   const READ = fc.oneof(

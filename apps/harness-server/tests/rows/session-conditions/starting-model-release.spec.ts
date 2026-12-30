@@ -20,6 +20,7 @@ import { bodyOf, freePort, newScratch, operatorLayer, runOmne } from '../../r9/s
 import { testAgents } from '../../support/test-agents.ts'
 import { startModelGateway } from '../../fixtures/model-gateway.ts'
 import { connectable, until } from '../../support/listening.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 type Answer = Readonly<{ ok: true } | { ok: false; kind: string }>
 type Distribution = {
@@ -101,7 +102,7 @@ async function firstConditionsRead(distribution: Distribution): Promise<Round> {
     },
     stateRoot: dir.stateRoot,
     stop: controller.signal,
-    readinessTimeoutMs: 15_000,
+    readinessTimeoutMs: READINESS_TIMEOUT_MS,
     shutdownDeadlineMs: 5000,
     write: () => undefined,
     stderr: () => undefined,

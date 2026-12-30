@@ -8,6 +8,7 @@ import { officialPluginRows } from '../../../src/official-rows.ts'
 import { serveOnce } from '../../fixtures/serve/harness.ts'
 import { freePort, operatorLayer } from '../../r9/support.ts'
 import { externalRowDirectory, externalRowSource } from '../../support/external-row.ts'
+import { READINESS_TIMEOUT_MS } from '../../support/readiness.ts'
 
 const release = JSON.parse(
   readFileSync(new URL('../../../config/serve.distribution.json', import.meta.url), 'utf8'),
@@ -80,7 +81,7 @@ describe('external rows on the release tree', () => {
         },
         { id: 'ext-good', directory: good('ext-good') },
       ]),
-      readinessTimeoutMs: 15_000,
+      readinessTimeoutMs: READINESS_TIMEOUT_MS,
       shutdownDeadlineMs: 5000,
     })
     expect(run.result.exitCode).toBe(0)
@@ -140,7 +141,7 @@ describe('external rows on the release tree', () => {
     const run = await serveOnce({
       distribution: release,
       operator: await layerWith([contributing('ext-old', 2), contributing('ext-now', 1)]),
-      readinessTimeoutMs: 15_000,
+      readinessTimeoutMs: READINESS_TIMEOUT_MS,
       shutdownDeadlineMs: 5000,
     })
     expect(run.result.exitCode).toBe(0)
@@ -162,7 +163,7 @@ describe('external rows on the release tree', () => {
     const run = await serveOnce({
       distribution: release,
       operator: { ops: [...layer.ops, { kind: 'disable', id: 'server-entry' }] },
-      readinessTimeoutMs: 15_000,
+      readinessTimeoutMs: READINESS_TIMEOUT_MS,
       shutdownDeadlineMs: 5000,
     })
     expect(run.of('external-row')).toEqual([
@@ -181,7 +182,7 @@ describe('external rows on the release tree', () => {
         asking('ext-dynamis', { dynamis: 'dynamis/1' }),
         asking('ext-issuer', { principalIssuer: 'principalIssuer/1' }),
       ]),
-      readinessTimeoutMs: 15_000,
+      readinessTimeoutMs: READINESS_TIMEOUT_MS,
       shutdownDeadlineMs: 5000,
     })
     expect(run.result.exitCode).toBe(0)
@@ -202,7 +203,7 @@ describe('external rows on the release tree', () => {
         asking('ext-standing', { principalStanding: 'principalStanding/1' }),
         asking('ext-tenant-standing', { tenantStanding: 'tenantStanding/1' }),
       ]),
-      readinessTimeoutMs: 15_000,
+      readinessTimeoutMs: READINESS_TIMEOUT_MS,
       shutdownDeadlineMs: 5000,
     })
     expect(run.result.exitCode).toBe(0)
@@ -226,7 +227,7 @@ describe('external rows on the release tree', () => {
         asking('ext-categories', { assetCategoryContributions: 'assetCategoryContributions/1' }),
         asking('ext-management', { assetManagement: 'assetManagement/1' }),
       ]),
-      readinessTimeoutMs: 15_000,
+      readinessTimeoutMs: READINESS_TIMEOUT_MS,
       shutdownDeadlineMs: 5000,
     })
     expect(run.result.exitCode).toBe(0)
@@ -247,7 +248,7 @@ describe('external rows on the release tree', () => {
     const run = await serveOnce({
       distribution: release,
       operator: await layerWith([asking('ext-session', { session: 'session/1' })]),
-      readinessTimeoutMs: 15_000,
+      readinessTimeoutMs: READINESS_TIMEOUT_MS,
       shutdownDeadlineMs: 5000,
     })
     expect(run.result.exitCode).toBe(0)

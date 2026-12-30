@@ -386,7 +386,19 @@ function exemplarsIn(told: readonly string[]): ReadonlySet<number> {
   if (head < 0) return new Set()
   const count = told.slice(head + 1).findIndex(line => !line.startsWith('  '))
   const to = count < 0 ? told.length : head + 1 + count
-  return new Set(told.slice(head, to).map((_, index) => head + index))
+  return to === head + 1 ? new Set() : new Set(told.slice(head, to).map((_, index) => head + index))
+}
+
+function exemplarsByName(told: readonly string[]): readonly string[] {
+  const [head = -1, ...rest] = exemplarsIn(told)
+  if (head < 0) return told
+  const names = rest.map(index => /^ {2}(\S+)/u.exec(told[index] ?? '')?.[1] ?? '')
+  const using = (told[head] ?? '').replace(/( \(.*)?:?$/u, '')
+  return told.toSpliced(
+    head,
+    rest.length + 1,
+    `${using}, show one by its name: ${names.join(', ')}`,
+  )
 }
 
 function cutRanks(told: readonly string[]): number[] {
@@ -421,14 +433,25 @@ function keptByRankWithin(
   return keep
 }
 
-/** The first look at one entry, cut to one readable go: the head, whether plugins may put there, what code gives back, how to try one, the exemplars, the ports lent, the member to copy and a share of what is placed now stay whole; the rest stays while it fits, the fields last, since each can be read on its own. Exemplars give way first where these do not fit. */
+/** The first look at one entry, cut to one readable go: the head, whether plugins may put there, what code gives back, how to try one, the exemplars, the ports lent, the member to copy and a share of what is placed now stay whole; the rest stays while it fits, the fields last, since each can be read on its own. Exemplars give way first where these do not fit: to their names, and with no room for those either, altogether. */
 export function firstLook(lines: readonly string[]): readonly string[] {
   const at = lines.indexOf('now:')
   const told = at < 0 ? lines : lines.slice(0, at)
   const placed = at < 0 ? [] : cutTo(lines.slice(at), PLACED_BYTES, MORE_PLACED)
   const room = FIRST_LOOK_BYTES - 160 - bytesOf(placed)
-  if (bytesOf(told) <= room) return [...told, ...placed]
-  const whole = (rank: readonly number[]) => told.filter((_, index) => rank[index] === 0)
+  const shown = cutToRoom(told, room)
+  const brief = exemplarsByName(told)
+  const lost = brief !== told && !shown.some(line => line.startsWith(EXEMPLARS))
+  if (!lost || bytesOf(wholeOf(brief, cutRanks(brief))) > room) return [...shown, ...placed]
+  return [...cutToRoom(brief, room), ...placed]
+}
+
+const wholeOf = (told: readonly string[], rank: readonly number[]): readonly string[] =>
+  told.filter((_, index) => rank[index] === 0)
+
+function cutToRoom(told: readonly string[], room: number): readonly string[] {
+  if (bytesOf(told) <= room) return told
+  const whole = (rank: readonly number[]) => wholeOf(told, rank)
   const roomiest = cutRanks(told)
   const giveWay = bytesOf(whole(roomiest)) <= room ? new Set<number>() : exemplarsIn(told)
   const rank = roomiest.map((each, index) => (giveWay.has(index) ? 1 : each))
@@ -436,7 +459,7 @@ export function firstLook(lines: readonly string[]): readonly string[] {
   if (left < 0) {
     const kept = cutTo(whole(rank), room - 120, () => '')
     const shown = kept.filter(line => line !== '')
-    return [...shown, MORE_FIELDS(told.length - shown.length), ...placed]
+    return [...shown, MORE_FIELDS(told.length - shown.length)]
   }
   const keep = keptByRankWithin(told, rank, left)
   const [heading = -1, ...exemplars] = giveWay
@@ -450,7 +473,7 @@ export function firstLook(lines: readonly string[]): readonly string[] {
       0,
       MORE_FIELDS(keep.filter(each => !each).length),
     )
-  return [...shown, ...placed]
+  return shown
 }
 
 /** The head of a tree answers for the tree itself: how code runs there. `tree` prints these heads. */

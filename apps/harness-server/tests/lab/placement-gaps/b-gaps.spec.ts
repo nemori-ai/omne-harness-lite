@@ -91,7 +91,7 @@ async function k311StreamAfterCrash(lab: LabDaemon, placement: Placement) {
     }, 'first dispatch attempt to fail on slot 1')
     restoreBaseScript(lab)
     await crashSlot1(world)
-    const watching = (async () => {
+    const watchOnce = async () => {
       const stream = world
         .clients()
         .session.observe['observe-session'](
@@ -106,6 +106,13 @@ async function k311StreamAfterCrash(lab: LabDaemon, placement: Placement) {
           sawLiveProjection.push(`state:${frame.target.projection}`)
         if (frame.kind === 'snapshot' || frame.kind === 'delta')
           sawLiveProjection.push(`${frame.kind}:${frame.projection}`)
+      }
+    }
+    // One opened while the worker is down is ended: as a client does, it is opened again.
+    const watching = (async () => {
+      while (!stop.signal.aborted) {
+        await watchOnce().catch(() => undefined)
+        await new Promise(done => setTimeout(done, 200))
       }
     })()
     await until(async () => {

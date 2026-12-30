@@ -233,6 +233,14 @@ function checkSources(aa, { srcRoot, repoRoot, configPath }) {
   return 1
 }
 
+function readContent(text) {
+  try {
+    return JSON.stringify(JSON.parse(text))
+  } catch {
+    return undefined
+  }
+}
+
 function main(argv) {
   const { command, aaPath, rowsPath, source } = parseArgs(argv)
   const aa = extract(readFileSync(aaPath, 'utf8'))
@@ -241,7 +249,9 @@ function main(argv) {
     return 0
   }
   const committed = readFileSync(rowsPath, 'utf8')
-  if (committed === canonical(aa)) {
+  // The content is compared, not the layout: a formatter may lay the same snapshot out its own way.
+  const content = readContent(committed)
+  if (content === JSON.stringify(JSON.parse(canonical(aa)))) {
     console.log(
       `aa-rows: ok rows=${aa.rows.length} trusted=${aa.trusted === null ? 'none' : aa.trusted.length}`,
     )
@@ -251,9 +261,9 @@ function main(argv) {
   try {
     items = diff(aa, JSON.parse(committed))
   } catch {
-    items = ['bytes snapshot is not valid canonical JSON']
+    items = ['snapshot is not a valid row snapshot']
   }
-  if (items.length === 0) items = ['bytes snapshot differs only in formatting']
+  if (items.length === 0) items = ['snapshot differs in a field the lists above do not name']
   console.error(['aa-rows: mismatch', ...items].join('\n'))
   return 1
 }

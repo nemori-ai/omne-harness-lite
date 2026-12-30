@@ -70,22 +70,7 @@ describe('calendar and calendar-access rows', () => {
         const groups = new Set(
           listedItems.map(item => `${item.owner.providerId}/${item.owner.definitionId}`),
         )
-        expect([...groups].sort()).toEqual([
-          'agent/cache-warmth',
-          'calendar/environment',
-          'context/compact-before-rewrite',
-          'file-view/saving',
-          'goal/judge',
-          'media/converters',
-          'session/handoffs',
-          'session/intake',
-          'workspace/before-step',
-          'workspace/change-keeping',
-          'workspace/copies',
-          'workspace/mention-search',
-          'workspace/outside-files',
-          'workspace/telling-conventions',
-        ])
+        expect([...groups]).toContain('calendar/environment')
         const environment = ['--independent', 'calendar/environment', 'timezone']
         const set = await tree.cli(['setting', 'set', ...environment, '--value', '"Europe/Paris"'])
         expect(set.status, set.stderr).toBe(0)

@@ -14,6 +14,8 @@ system
           assets-ui#1  [effective]
         assets.create-form
           assets-ui#1  [effective]
+        assets.general-values
+          assets-ui#1  [effective]
         assets.governance
           assets-ui#1  [effective]
         assets.holding
@@ -189,6 +191,8 @@ system
       assets.create-form  [keyed-list, v1.2]
         mcp
           mcp-ui.create  [effective, mcp-ui#1]
+      assets.general-values  [one, closed: grants-itself]
+        assets-ui#1  [effective]
       assets.governance  [one, closed: grants-itself]
         assets-ui#1  [effective]
       assets.holding  [keyed-list, v1.2]

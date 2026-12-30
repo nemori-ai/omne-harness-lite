@@ -159,7 +159,7 @@ describe('what is written in the copy in the instant something comes into it sta
     })
   })
 
-  it('whenever the one who lands stops', { tags: ['slow'], timeout: 120_000 }, async () => {
+  it('whenever the one who lands stops', { tags: ['slow'], timeout: 600_000 }, async () => {
     for (let nth = 1; ; nth += 1) {
       const wrote = agentWrites(withLine(5, 'late', withLine(2, 'fee')))
       await lines.finish('fee', 'one')

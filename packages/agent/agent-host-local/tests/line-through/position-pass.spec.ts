@@ -99,7 +99,7 @@ async function heldAtA(names: () => readonly string[]) {
   const landed = appendedTo(w)
   await w.createSession('position-pass')
   await w.accept('in-1', 'read it')
-  await w.until(() => invoked.length === 1, 15_000)
+  await w.until(() => invoked.length === 1)
   return { w, invoked, landed, release: () => gate.resolve() }
 }
 
@@ -137,7 +137,7 @@ describe('PositionPass on the engine', () => {
     const { w, invoked, landed, release } = await heldAtA(() => names)
     names = ['a', 'c']
     release()
-    await w.until(() => w.endedRuns().length === 1, 15_000)
+    await w.until(() => w.endedRuns().length === 1)
     const [chain] = chainsOpened(landed)
     expect(chain?.map(member => JSON.parse(member).declaration.name)).toEqual(['a', 'b'])
     expect(invoked.map(call => call.name)).toEqual(['a', 'b'])
@@ -148,7 +148,7 @@ describe('PositionPass on the engine', () => {
     const { w, invoked, release } = await heldAtA(() => names)
     names = ['a', 'c']
     release()
-    await w.until(() => w.endedRuns().length === 1, 15_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(invoked.map(call => call.name)).toEqual(['a'])
   })
 
@@ -171,7 +171,7 @@ describe('PositionPass on the engine', () => {
     await w.accept('in-1', 'read it')
     const observedAt = () =>
       landed.findIndex(entry => entry.kind === 'agent-passed' && entry.point === 'after_terminal')
-    await w.until(() => observedAt() >= 0, 15_000)
+    await w.until(() => observedAt() >= 0)
     expect(landed.findIndex(entry => entry.kind === 'finished')).toBeLessThan(observedAt())
     expect(landed[observedAt()]).toMatchObject({
       outcome: 'go',
@@ -219,12 +219,12 @@ describe('PositionPass on the engine', () => {
     await w.createSession('position-pass-unread')
     await w.accept('in-1', 'read it')
     // Each check reads the view again: two reads mean the position has waited through one.
-    await w.until(() => reads.count >= 2, 15_000)
+    await w.until(() => reads.count >= 2)
     expect(chainsOpened(landed)).toEqual([])
     expect(w.tools.invoke.calls).toHaveLength(0)
     expect(w.endedRuns()).toEqual([])
     readable = true
-    await w.until(() => w.endedRuns().length === 1, 15_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(invoked.map(call => call.name)).toEqual(['a'])
   })
 
@@ -232,9 +232,9 @@ describe('PositionPass on the engine', () => {
     const { w, invoked, landed, release } = await heldAtA(() => ['a', 'b'])
     const offered = offeredAtCancelEnd(w, landed)
     await cancelRun(w, 'cancel-1')
-    await w.until(async () => (await w.lastOutcome()) === 'cancelled', 15_000)
+    await w.until(async () => (await w.lastOutcome()) === 'cancelled')
     release()
-    await w.until(() => landed.some(entry => entry.kind === 'finished'), 15_000)
+    await w.until(() => landed.some(entry => entry.kind === 'finished'))
     expect(invoked.map(call => call.name)).toEqual(['a'])
     expect(membersConcluded(landed)).toEqual([])
     expect(offered).toEqual([{ failure: { kind: 'stale-advance' } }])
@@ -259,7 +259,7 @@ async function lostAtB() {
   const landed = appendedTo(first)
   await first.createSession('position-pass-lost')
   await first.accept('in-1', 'read it')
-  await first.until(() => before.some(call => call.name === 'b'), 15_000)
+  await first.until(() => before.some(call => call.name === 'b'))
   const recovery = first.ctx.get(agentExecutionRecoveryKey)
   const execution = await first.execution()
   const status = await recovery?.status({ ...first.agentAccess, execution })
@@ -352,7 +352,7 @@ describe('LoopExec on the engine across a lost drive', () => {
     install(first, true)
     await first.createSession('loop-exec-nodup')
     await first.accept('in-1', 'read it')
-    await first.until(() => passages.length === 1, 15_000)
+    await first.until(() => passages.length === 1)
     const execution = await first.execution()
     const status = await first.ctx
       .get(agentExecutionRecoveryKey)

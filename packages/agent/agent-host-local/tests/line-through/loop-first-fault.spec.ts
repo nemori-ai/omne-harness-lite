@@ -48,7 +48,7 @@ describe('a node fault of the new loop (Agent SPEC 182)', () => {
     const landed = appendedTo(w)
     await w.createSession('loop-first-fault')
     await w.accept('in-1', 'say something')
-    await w.until(() => downs === 1, 15_000)
+    await w.until(() => downs === 1)
     expect(landed.filter(entry => entry.kind === 'finished')).toEqual([])
     await nextCheck(w)
     await w.until(async () => (await w.lastOutcome()) === 'failed', 30_000)
@@ -94,7 +94,7 @@ describe('the reason a node fault leaves (Agent SPEC 215, #2399)', () => {
     expect(landed.filter(entry => entry.kind === 'finished')).toMatchObject([
       { outcome: { kind: 'fail', failure: { kind: 'node-failed', diagnostic: said } } },
     ])
-    await w.until(() => w.endedRuns().length > 0, 15_000)
+    await w.until(() => w.endedRuns().length > 0)
     const [run] = w.endedRuns()
     if (run === undefined) throw new Error('the Run did not end')
     expect((await w.runEnd(run.run))?.failure).toMatchObject({
@@ -138,7 +138,7 @@ describe('a cancel that takes effect after a node fault (Agent SPEC 169, 178)', 
     const landed = appendedTo(w)
     await w.createSession('loop-fault-then-cancel')
     await w.accept('in-1', 'say something')
-    await w.until(() => faulted, 15_000)
+    await w.until(() => faulted)
     await cancelRun(w, 'cancel-1')
     await w.until(async () => {
       if (w.clock.pending().length > 0)

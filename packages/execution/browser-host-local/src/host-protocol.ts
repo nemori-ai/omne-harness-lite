@@ -16,7 +16,7 @@ import type { PageEvent } from '@omne-harness/browser-contract'
 
 export type { BrowserCookie, BrowserStorage, BrowserStorageOrigin }
 
-export type HostPageEvent = Exclude<PageEvent, { readonly kind: 'person-used' }>
+export type HostPageEvent = Exclude<PageEvent, { readonly kind: 'person-used' | 'not-opened' }>
 
 export const HOST_PROTOCOL = 7
 

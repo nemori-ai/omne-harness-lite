@@ -80,7 +80,7 @@ async function codeWorld(members?: Members) {
   const landed = appendedTo(w)
   await w.createSession('loop-nested')
   await w.accept('in-1', 'run the program')
-  await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+  await w.until(() => w.tools.invoke.calls.length === 1)
   const execution = await w.execution()
   const parent = (await entriesOf(w, execution)).flatMap(entry =>
     entry.kind === 'asked' && entry.target.kind === 'act' ? entry.target.actions : [],
@@ -198,7 +198,7 @@ describe('a program that asks for an action under a waiting call of the batch', 
     seatPerson(w, person)
     askingAdmission(w, ADMIT)
     const verdict = asker(w, execution, parent)(1)
-    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 1)
     person.reply = answered('allow-once')
     w.cards.changes.emit()
     expect(await verdict).toEqual({ kind: 'allowed' })
@@ -219,7 +219,7 @@ describe('a program that asks for an action under a waiting call of the batch', 
     expect(w.cards.present.calls).toHaveLength(0)
     expect(await waitingOn(w)).toHaveLength(0)
     const verdict = ask(1)
-    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 1)
     person.reply = answered('allow-once')
     w.cards.changes.emit()
     expect(await verdict).toEqual({ kind: 'allowed' })
@@ -303,7 +303,7 @@ describe('a program that asks for an action under a waiting call of the batch', 
       })
     }
     await nextCheck(w)
-    await w.until(() => faulted, 15_000)
+    await w.until(() => faulted)
     expect(await asker(w, execution, parent)(1)).toEqual({
       kind: 'denied',
       reason: 'the execution is ending after a fault',
@@ -338,7 +338,7 @@ describe('a program that asks for an action under a waiting call of the batch', 
     }
     const stop = new AbortController()
     const verdict = asker(w, execution, parent)(1, stop.signal)
-    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 1)
     stop.abort()
     expect(await verdict).toMatchObject({ kind: 'unanswerable' })
     expect(landed).toContainEqual(
@@ -365,7 +365,7 @@ describe('a nested position whose drive is lost', () => {
     })
     await first.createSession('loop-nested-lost')
     await first.accept('in-1', 'run the program')
-    await first.until(() => first.tools.invoke.calls.length === 1, 15_000)
+    await first.until(() => first.tools.invoke.calls.length === 1)
     const execution = await first.execution()
     const parent = (await entriesOf(first, execution)).flatMap(entry =>
       entry.kind === 'asked' && entry.target.kind === 'act' ? entry.target.actions : [],
@@ -464,7 +464,7 @@ describe('nested positions are concluded one by one (Agent SPEC 265, 268, 269)',
     )
     const ask = asker(w, execution, parent)
     const first = ask(1)
-    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 1)
     expect(await within(ask(2), 10_000)).toEqual({ kind: 'allowed' })
     expect(judgedOf(landed)).toMatchObject([{ ordinal: 2, verdict: { kind: 'allowed' } }])
     person.reply = answered('allow-once')
@@ -481,7 +481,7 @@ describe('nested positions are concluded one by one (Agent SPEC 265, 268, 269)',
     seatPerson(w, person)
     askingAdmission(w, ADMIT)
     const verdict = asker(w, execution, parent)(1)
-    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 1)
     person.reply = { kind: 'invalidated', evidence: testEvidence('card/closed') }
     w.cards.changes.emit()
     expect(await within(verdict, 10_000)).toEqual({
@@ -538,7 +538,7 @@ describe('nested positions are concluded one by one (Agent SPEC 265, 268, 269)',
     }
     const ask = asker(w, execution, parent)
     const verdict = ask(1)
-    await w.until(() => refused > 0 || nestedAsks().length > 0, 15_000)
+    await w.until(() => refused > 0 || nestedAsks().length > 0)
     const meanwhile = await within(verdict, 2_000)
     const heard = meanwhile === 'still waiting' ? meanwhile : (meanwhile as { kind: string }).kind
     expect(['still waiting', 'unanswerable']).toContain(heard)
@@ -573,8 +573,8 @@ describe('a parent sent with another call of the same reply (Agent SPEC 267)', (
     const landed = appendedTo(w)
     await w.createSession('loop-nested-beside')
     await w.accept('in-1', 'read, then run the program')
-    await w.until(() => w.tools.invoke.calls.length === 2, 15_000)
-    await w.until(() => landed.some(entry => entry.kind === 'slot'), 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 2)
+    await w.until(() => landed.some(entry => entry.kind === 'slot'))
     const execution = await w.execution()
     const parent = (await entriesOf(w, execution)).flatMap(entry =>
       entry.kind === 'asked' && entry.target.kind === 'act' ? entry.target.actions : [],
@@ -591,7 +591,7 @@ describe('a parent sent with another call of the same reply (Agent SPEC 267)', (
     const ask = asker(w, execution, parent)
     expect(await ask(1)).toEqual({ kind: 'allowed' })
     const second = ask(2)
-    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 1)
     person.reply = answered('allow-once')
     w.cards.changes.emit()
     expect(await second).toEqual({ kind: 'allowed' })
@@ -619,19 +619,19 @@ describe('a nested card left open when its parent call ends (Agent SPEC 268, 270
     askingAdmission(w, ADMIT)
     withdrawing(w)
     const verdict = asker(w, execution, parent)(1)
-    await w.until(async () => (await waitingOn(w)).length === 1, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 1)
     program.resolve()
     expect(await verdict).toEqual({
       kind: 'denied',
       reason: 'the tool call that made this action is no longer waiting',
     })
-    await w.until(() => landed.some(entry => entry.kind === 'card-closed'), 15_000)
+    await w.until(() => landed.some(entry => entry.kind === 'card-closed'))
     expect(landed.filter(entry => entry.kind === 'card-closed')).toMatchObject([
       { why: 'withdrawn' },
     ])
     expect(judgedOf(landed)).toEqual([])
     expect(w.cards.invalidate.calls).toHaveLength(1)
-    await w.until(async () => (await waitingOn(w)).length === 0, 15_000)
+    await w.until(async () => (await waitingOn(w)).length === 0)
     later.resolve()
     await w.until(() => w.endedRuns().length === 1, 30_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
@@ -647,7 +647,7 @@ describe('a nested card left open when its parent call ends (Agent SPEC 268, 270
     })
     await first.createSession('loop-nested-orphan')
     await first.accept('in-1', 'run the program')
-    await first.until(() => first.tools.invoke.calls.length === 1, 15_000)
+    await first.until(() => first.tools.invoke.calls.length === 1)
     const execution = await first.execution()
     const parent = (await entriesOf(first, execution)).flatMap(entry =>
       entry.kind === 'asked' && entry.target.kind === 'act' ? entry.target.actions : [],
@@ -656,7 +656,7 @@ describe('a nested card left open when its parent call ends (Agent SPEC 268, 270
     seatPerson(first, { presented: new Map(), reply: PENDING })
     askingAdmission(first, ADMIT)
     void asker(first, execution, parent)(1)
-    await first.until(async () => (await waitingOn(first)).length === 1, 15_000)
+    await first.until(async () => (await waitingOn(first)).length === 1)
     const lost = ok(
       await recoveryOf(first).status({ ...first.agentAccess, execution }),
     ).executionAttachment

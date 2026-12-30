@@ -46,7 +46,7 @@ export class UnitHanding {
       if (made) {
         tell(key)
         after(WORD_MS, () => this.stays(unit))
-      } else this.#going.delete(key)
+      } else this.stays(unit)
     }
   }
 

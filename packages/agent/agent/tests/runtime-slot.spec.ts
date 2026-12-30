@@ -86,6 +86,25 @@ describe('the slot of a runtime', () => {
     expect(slot.row(admitted())).toEqual({ kind: 'recognised' })
   })
 
+  it('OneDrive: an execution taken up here under another operation is asked of the journal once; what it recognised is known then, and the slot is as it was', async () => {
+    const slot = slotOf()
+    const a = fakeDrive(A)
+    expect(slot.close(A, a.drive)).toEqual(succeed(null))
+    const state = slot.state()
+    expect(slot.row(admitted(B, 'op-2'))).toEqual(busy)
+    expect(slot.row(admitted())).toEqual({ kind: 'recall' })
+    const ended = async (): Promise<Attempt<SlotDrive, string>> => ({
+      kind: 'not-taken',
+      failure: { kind: 'terminal' },
+    })
+    expect(await slot.recall(admitted(), ended)).toEqual(fail({ kind: 'terminal' }))
+    expect(slot.row(admitted())).toEqual({ kind: 'recall' })
+    expect(await slot.recall(admitted(), driven(fakeDrive(A).drive))).toEqual(succeed(null))
+    expect(slot.row(admitted())).toEqual({ kind: 'recognised' })
+    expect(slot.row(admitted(A, 'op-2'))).toEqual(busy)
+    expect(slot.state()).toEqual(state)
+  })
+
   it('UnknownKeepsSlot: an admission whose commit is unknown keeps the slot until a retry settles it', async () => {
     const slot = slotOf()
     const failure = { kind: 'commit-unknown', operation: operation('op-1') } as const
@@ -97,6 +116,7 @@ describe('the slot of a runtime', () => {
     expect(await slot.admit(admitted(), unknown)).toEqual(fail(failure))
     expect(slot.state().kind).toBe('reserved')
     expect(slot.row(admitted())).toEqual({ kind: 'retry', opening: 'opening-1' })
+    expect(slot.row(admitted(A, 'op-2'))).toEqual(busy)
     expect(slot.row(admitted(B, 'op-2'))).toEqual(busy)
     const refused = { kind: 'conflict', operation: operation('op-1') } as const
     const settled = async (): Promise<Attempt<SlotDrive, string>> => ({

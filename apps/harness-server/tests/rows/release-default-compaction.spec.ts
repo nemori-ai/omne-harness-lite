@@ -133,7 +133,11 @@ it(
         expect(new Set(acts), 'a refused call is told as one').toEqual(
           new Set(['Ask unknown-command->err']),
         )
-        const [before, after] = main.slice(-2).map(asked => asked.transcript) as [string, string]
+        // The script sees the compaction a poll later, so a step or two may follow the first request that carries it.
+        const told = main.map(asked => asked.transcript)
+        const first = told.findIndex(transcript => transcript.includes(summary))
+        expect(first).toBeGreaterThan(0)
+        const [before, after] = told.slice(first - 1, first + 1) as [string, string]
         expect(Buffer.byteLength(after)).toBeLessThan(Buffer.byteLength(before))
         expect(after).toContain(summary)
         expect(after, 'what the person asked for').toContain(ASKED)

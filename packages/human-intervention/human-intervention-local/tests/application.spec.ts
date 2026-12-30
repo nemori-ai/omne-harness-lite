@@ -651,72 +651,78 @@ it('restricts original wait and destination reads to their current audience and 
   expect(await w.app.listDeliveries(w.principal, delivery)).toMatchObject({ kind: 'denied' })
 })
 
-it('keeps all cards answerable and recoverable when a legal batch accumulates large replies', async () => {
-  const w = await open(undefined, 64),
-    registered = await register(w)
-  for (const cardRef of registered.cards) {
-    const reply = SubmitReplySchema.parse({
-      protocol: 'hitl/1',
-      operation: w.operation(`reply-${cardRef.cardId}`),
-      cardRef,
-      expectedRevision: registered.revision,
-      reply: { kind: 'text', text: '😀'.repeat(8192) },
-    })
-    const actual = await w.app.submitReply(w.principal, reply)
-    if (actual.kind !== 'decided')
-      throw new Error(
-        JSON.stringify({
-          card: cardRef.cardId,
-          actual,
-          operation: await w.world.storage.query({
-            ...w.world.combination,
-            operation: 'hitl.command',
-            protocolVersion: '2',
-            operationKey: operationKey(reply.operation),
+// 64 cards, each with a large reply, committed to a real database.
+it(
+  'keeps all cards answerable and recoverable when a legal batch accumulates large replies',
+  { timeout: 60_000 },
+  async () => {
+    const w = await open(undefined, 64),
+      registered = await register(w)
+    for (const cardRef of registered.cards) {
+      const reply = SubmitReplySchema.parse({
+        protocol: 'hitl/1',
+        operation: w.operation(`reply-${cardRef.cardId}`),
+        cardRef,
+        expectedRevision: registered.revision,
+        reply: { kind: 'text', text: '😀'.repeat(8192) },
+      })
+      const actual = await w.app.submitReply(w.principal, reply)
+      if (actual.kind !== 'decided')
+        throw new Error(
+          JSON.stringify({
+            card: cardRef.cardId,
+            actual,
+            operation: await w.world.storage.query({
+              ...w.world.combination,
+              operation: 'hitl.command',
+              protocolVersion: '2',
+              operationKey: operationKey(reply.operation),
+            }),
           }),
-        }),
-      )
-  }
-  expect(await w.app.bindReceiver(w.principal, bind(w))).toMatchObject({
-    kind: 'bound',
-    receiverGeneration: '1',
-  })
-  const inbox = await w.app.readInbox(
-    w.principal,
-    ReadInboxSchema.parse({
-      protocol: 'hitl/1',
-      waitRef: w.request.origin.wait,
+        )
+    }
+    expect(await w.app.bindReceiver(w.principal, bind(w))).toMatchObject({
+      kind: 'bound',
       receiverGeneration: '1',
-      limit: 100,
-    }),
-  )
-  if (inbox.kind !== 'page') throw new Error(JSON.stringify(inbox))
-  expect(inbox.decisions).toHaveLength(64)
-  const deliveries = await w.app.listDeliveries(
-    w.principal,
-    ListDeliveriesSchema.parse({ protocol: 'hitl/1', destination: w.destination, limit: 100 }),
-  )
-  if (deliveries.kind !== 'page') throw new Error(JSON.stringify(deliveries))
-  expect(deliveries.items).toHaveLength(64)
-  const pool = await w.app.listPool(
-    w.principal,
-    ListPoolSchema.parse({
-      protocol: 'hitl/1',
-      tenantRef: w.request.operation.tenantRef,
-      locationRef: 'local',
-      filter: { states: ['decided'] },
-      limit: 100,
-    }),
-  )
-  if (pool.kind !== 'page') throw new Error(JSON.stringify(pool))
-  expect(pool.items).toHaveLength(64)
-  expect(
-    await w.app.getWait(
+    })
+    const inbox = await w.app.readInbox(
       w.principal,
-      GetWaitSchema.parse({ protocol: 'hitl/1', waitRef: w.request.origin.wait }),
-    ),
-  ).toMatchObject({ kind: 'found', wait: { state: 'replied' } })
-}, 30000)
+      ReadInboxSchema.parse({
+        protocol: 'hitl/1',
+        waitRef: w.request.origin.wait,
+        receiverGeneration: '1',
+        limit: 100,
+      }),
+    )
+    if (inbox.kind !== 'page') throw new Error(JSON.stringify(inbox))
+    expect(inbox.decisions).toHaveLength(64)
+    const deliveries = await w.app.listDeliveries(
+      w.principal,
+      ListDeliveriesSchema.parse({ protocol: 'hitl/1', destination: w.destination, limit: 100 }),
+    )
+    if (deliveries.kind !== 'page') throw new Error(JSON.stringify(deliveries))
+    expect(deliveries.items).toHaveLength(64)
+    const pool = await w.app.listPool(
+      w.principal,
+      ListPoolSchema.parse({
+        protocol: 'hitl/1',
+        tenantRef: w.request.operation.tenantRef,
+        locationRef: 'local',
+        filter: { states: ['decided'] },
+        limit: 100,
+      }),
+    )
+    if (pool.kind !== 'page') throw new Error(JSON.stringify(pool))
+    expect(pool.items).toHaveLength(64)
+    expect(
+      await w.app.getWait(
+        w.principal,
+        GetWaitSchema.parse({ protocol: 'hitl/1', waitRef: w.request.origin.wait }),
+      ),
+    ).toMatchObject({ kind: 'found', wait: { state: 'replied' } })
+  },
+  30000,
+)
 
 it('settles a terminal decision before the first receiver binding at the current generation', async () => {
   const w = await open(),

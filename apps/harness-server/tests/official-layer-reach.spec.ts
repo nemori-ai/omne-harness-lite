@@ -16,6 +16,8 @@ import {
   type ScriptedToolCall,
 } from './support/release-tree.ts'
 
+const AT_ONCE = 32
+
 type Schema = Readonly<{
   properties?: Readonly<Record<string, { enum?: readonly string[] }>>
 }>
@@ -127,7 +129,12 @@ describe('发行树：租户与 agent 够不着官方层装着什么（C13、AS-
       expect(before.size).toBeGreaterThan(100)
 
       const operations = openOperations(tree)
-      const statuses = await Promise.all(operations.map(path => post(tree, path)))
+      // So many at a time: all at once are more than a system keeps waiting to be accepted, and it resets the rest.
+      const statuses: number[] = []
+      for (let at = 0; at < operations.length; at += AT_ONCE)
+        statuses.push(
+          ...(await Promise.all(operations.slice(at, at + AT_ONCE).map(path => post(tree, path)))),
+        )
       // The protocol of this deployment that could change the assembly would be mounted like the others: none is.
       expect(operations.filter(path => /assembl|swap|control/iu.test(path))).toEqual([])
       expect(await post(tree, '/api/assembly/v1/swap')).toBe(404)
@@ -161,5 +168,6 @@ describe('发行树：租户与 agent 够不着官方层装着什么（C13、AS-
       expect(tree.records.filter(r => r.kind === 'control-port')).toHaveLength(1)
       expect(statSync(controlPath(tree.env.stateRoot)).mode & 0o777).toBe(0o600)
     })
-  }, 120_000)
+    // Every command of every tool goes one after another, and there are more of them with each tool the release brings.
+  }, 600_000)
 })
