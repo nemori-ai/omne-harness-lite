@@ -143,7 +143,9 @@ export function createDefinitionReading(input: DefinitionReadingInput): Definiti
     modesFor: name => ({ name, modes: config.runtime.modes }),
     async brought(tenant, name) {
       const official = await officialNow()
-      return typeof official === 'string' ? unavailable(official) : broughtIn(official, tenant, name)
+      return typeof official === 'string'
+        ? unavailable(official)
+        : broughtIn(official, tenant, name)
     },
     async named(asker, name) {
       const official = await officialNow()

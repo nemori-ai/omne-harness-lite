@@ -170,6 +170,16 @@
       "dropped": 0,
       "costUsd": 0.041912
     },
+    "alternate:moonshotai/kimi-k3.2-flash~anthropic/claude-haiku-5.5": {
+      "measuredOn": "2026-12-30",
+      "revisions": {
+        "moonshotai/kimi-k3.2-flash": "1",
+        "anthropic/claude-haiku-5.5": "6"
+      },
+      "hitRate": 0.986,
+      "dropped": 0,
+      "costUsd": 0.001339
+    },
     "alternate:moonshotai/kimi-k3~anthropic/claude-haiku-5.5": {
       "measuredOn": "2026-12-12",
       "revisions": {
@@ -578,6 +588,15 @@
       "hitRate": 0.985,
       "dropped": 0,
       "costUsd": 0.045986
+    },
+    "single:moonshotai/kimi-k3.2-flash": {
+      "measuredOn": "2026-12-30",
+      "revisions": {
+        "moonshotai/kimi-k3.2-flash": "1"
+      },
+      "hitRate": 0.989,
+      "dropped": 0,
+      "costUsd": 0.001027
     },
     "single:openai/gpt-5.6-luna": {
       "measuredOn": "2026-12-22",

@@ -10,6 +10,7 @@ import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { HeldHolding, OfficialAsset } from '@omne-harness/assets'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { skillCategoryPlugin } from '@omne-harness/skill-host-local/cordis'
+import { mcpCategoryPlugin } from '@omne-harness/mcp-host-local/cordis'
 import { toolBodyContract, toolCategoryDisplay } from '@omne-harness/tool-contract'
 import { toolToolsPoint } from '@omne-harness/tool-cordis-contract/cordis'
 import { expect, it } from 'vitest'
@@ -93,6 +94,7 @@ async function treeOf(definitions: readonly OfficialAsset[], options: Tree = {})
     await ctx.plugin(assetCategoriesPlugin)
     await ctx.plugin(toolCategoryPlugin)
     await ctx.plugin(skillCategoryPlugin)
+    await ctx.plugin(mcpCategoryPlugin)
     await ctx.plugin(tenantAssets(options))
     await new Promise<void>(resolve => setImmediate(resolve))
   }

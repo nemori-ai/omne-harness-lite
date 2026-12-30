@@ -116,7 +116,12 @@ const namesOf = (references: readonly ResidentReference[], category: string) =>
 
 /** Of these tools those the definition only takes in; without them the session starts all the same. */
 const sparesOf = (references: readonly ResidentReference[]): ReadonlySet<string> =>
-  new Set(namesOf(references.filter(({ spare }) => spare === true), TOOL_CATEGORY))
+  new Set(
+    namesOf(
+      references.filter(({ spare }) => spare === true),
+      TOOL_CATEGORY,
+    ),
+  )
 
 /** The authority a recorded version loads under: the release entry when it is that very version, or the tenant's holding of it. */
 function authorityOf(release: Trusted, key: ToolBindingKey): ToolAuthority | undefined {

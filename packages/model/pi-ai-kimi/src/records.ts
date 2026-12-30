@@ -52,7 +52,11 @@ type Route = Readonly<{
   reasoningOff: string
   xhigh?: true
   /** A route measured apart from the first three: its revision, the day, and what differs from the notes below. */
-  later?: Readonly<{ revision: string; day: string; notes: Partial<Record<keyof RecordProvenance, string>> }>
+  later?: Readonly<{
+    revision: string
+    day: string
+    notes: Partial<Record<keyof RecordProvenance, string>>
+  }>
 }>
 
 function record(route: Route): KimiRecord {

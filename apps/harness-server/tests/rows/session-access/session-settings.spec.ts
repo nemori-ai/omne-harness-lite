@@ -96,7 +96,9 @@ describe('the settings a session can have of its own', () => {
     expect(at(workOf('researcher', { kind: 'handoff', origin: 's-1' }))).toHaveLength(1)
     expect(at(workOf('researcher', parent))).toEqual([])
     expect(at(PLAIN)).toEqual([])
-    expect(sessionSettingsIn(sessionHandoffSettings, [], workOf('researcher', parent))).toHaveLength(1)
+    expect(
+      sessionSettingsIn(sessionHandoffSettings, [], workOf('researcher', parent)),
+    ).toHaveLength(1)
     expect(sessionSettingsIn(sessionHandoffSettings, [], PLAIN)?.[0]).not.toHaveProperty('opening')
   })
 
@@ -117,12 +119,12 @@ describe('the settings a session can have of its own', () => {
                 }
               : undefined,
       } as unknown as Context
-      return { asked, read: () => sessionSettings(ctx).read(tenant, {}) }
+      return { asked, read: () => sessionSettings(ctx).read(tenant, PLAIN) }
     }
     const open = reading({ definition: sessionHandoffSettings, sources: by(true) })
     expect((await open.read())?.map(({ effective }) => effective.value)).toEqual([set(true)])
     expect(open.asked).toEqual(['handoffs'])
     expect(await reading('unknown').read()).toBeUndefined()
-    expect(await sessionSettings(new Context()).read(tenant, {})).toBeUndefined()
+    expect(await sessionSettings(new Context()).read(tenant, PLAIN)).toBeUndefined()
   })
 })

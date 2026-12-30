@@ -457,10 +457,12 @@ describe('the mapping table', () => {
     ])
   })
 
-  const TAKES_IN = brought('alpha', {
-    references: [toolRef('Shell')],
-    inherit: { from: 'tenant', categories: ['tool', 'skill', 'mcp'], resident: true },
-  })
+  const takesIn = (...names: readonly string[]) =>
+    brought('alpha', {
+      references: names.map(name => toolRef(name)),
+      inherit: { from: 'tenant', categories: ['tool', 'skill', 'mcp'], resident: true },
+    })
+  const TAKES_IN = takesIn('Shell')
 
   it('takes in what the tenant and its organization hold in force, and nothing official or switched off', async () => {
     const held = [
@@ -473,7 +475,10 @@ describe('the mapping table', () => {
       'tenant/tool/Shell',
       'tenant/AgentDefinition/writer',
     ]
-    const others = [{ category: 'tool', name: 'Shell' }, { category: 'tool', name: 'Web' }]
+    const others = [
+      { category: 'tool', name: 'Shell' },
+      { category: 'tool', name: 'Web' },
+    ]
     const reading = readingOf([TAKES_IN], { others, layers: async () => holding(held) })
     expect(await residentsOf(reading)).toEqual([
       { category: 'tool', name: 'Shell' },
@@ -500,8 +505,7 @@ describe('the mapping table', () => {
     const without = await sourceOn([TAKES_IN], { held: ['tenant/tool/Fax'] })
     const initial = initialOf(await prepare(without.source, createCommand('alpha')))
     expect((initial['newResidents'] as Plain[]).map(item => item['capability'])).toEqual(['Shell'])
-    const named = { ...TAKES_IN, references: [toolRef('Shell'), toolRef('Fax')] }
-    const { source } = await sourceOn([named], { held: ['tenant/tool/Fax'] })
+    const { source } = await sourceOn([takesIn('Shell', 'Fax')], { held: ['tenant/tool/Fax'] })
     expect(await prepare(source, createCommand('alpha'))).toMatchObject({
       failure: { kind: 'unavailable' },
     })

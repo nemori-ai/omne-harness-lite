@@ -39,7 +39,14 @@ const item = (
   key: string,
   needs: string,
   put: (ctx: Context) => void,
-): OfficialItem => ({ point, key, module: 'dist/cordis.js', export: 'deepResearch', needs: [needs], put })
+): OfficialItem => ({
+  point,
+  key,
+  module: 'dist/cordis.js',
+  export: 'deepResearch',
+  needs: [needs],
+  put,
+})
 
 /** The map, then one for each decision an inquiry comes to. */
 const SKILLS = [
