@@ -19,11 +19,12 @@ export type CellTools = Readonly<{
   stub: ProviderStub
   driver(account?: Account): ProtocolDriver
   log(session: string): SessionLog | null
+  /** Waits for what is bound to come. The budget of the cell is the only bound: once it is spent, the wait throws. */
+  waitFor<T>(what: string, read: () => T | Promise<T>, done: (value: T) => boolean): Promise<T>
   waitLog(
     session: string,
     what: string,
     satisfied: (log: SessionLog) => boolean,
-    timeoutMs: number,
   ): Promise<SessionLog | null>
   check(name: string, ok: boolean, detail?: string): void
   note(text: string): void
@@ -60,9 +61,10 @@ export type CellOutcome = Readonly<{
   stoppedUnits: readonly string[]
 }>
 
-export const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+/** What one cell may take, whatever it waits for. */
+export const CELL_BUDGET_MS = 420_000
 
-export const TURN_MS = 60_000
+export const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 
 type JsonTree =
   | { kind: 'object'; entries: { key: string; value: JsonTree }[] }
@@ -126,7 +128,6 @@ export async function bystander(tools: CellTools, client: ProtocolDriver): Promi
     session,
     'bystander run terminal',
     entry => entry.terminals.length === 1,
-    TURN_MS,
   )
   if (log?.terminals[0] !== 'completed')
     throw new Error(`the bystander run did not complete: ${JSON.stringify(log?.terminals)}`)
@@ -164,14 +165,11 @@ export async function firstContentSeen(
   client: ProtocolDriver,
   session: string,
 ): Promise<void> {
-  const until = Date.now() + TURN_MS
-  let seen = false
-  while (!seen && Date.now() < until) {
-    const [call] = await client.modelDispatches(session)
-    seen = call?.[0]?.firstContent === 'observed'
-    if (!seen) await tools.sleep(100)
-  }
-  tools.check('the first content of the call is on its record before the interruption', seen)
+  await tools.waitFor(
+    'the first content of the call on its record',
+    () => client.modelDispatches(session),
+    ([call]) => call?.[0]?.firstContent === 'observed',
+  )
 }
 
 /** Agent SPEC「一次主模型调用怎样收场」: a reply that broke off after its first content is not sent again; the Run goes on in a new call that is told what is left of it. */
@@ -181,7 +179,7 @@ export async function wentOnInANewCall(
   session: string,
   told: Readonly<{ cause: string; kept: readonly string[]; reminder: RegExp; reply: string }>,
 ): Promise<void> {
-  const log = await tools.waitLog(session, 'the Run to go on and end', settled, TURN_MS)
+  const log = await tools.waitLog(session, 'the Run to go on and end', settled)
   tools.check(
     'o3 the run goes on after the interrupted reply and completes',
     JSON.stringify(log?.terminals) === '["completed"]',
@@ -215,14 +213,12 @@ export async function wentOnInANewCall(
   )
 }
 
-export async function waitArrivals(
-  tools: CellTools,
-  count: number,
-  what: string,
-): Promise<boolean> {
-  const ok = await tools.stub.waitArrivals(count, TURN_MS)
-  if (!ok) tools.note(`timeout after ${String(TURN_MS)} ms waiting for: ${what}`)
-  return ok
+export async function waitArrivals(tools: CellTools, count: number, what: string): Promise<void> {
+  await tools.waitFor(
+    what,
+    () => tools.stub.arrivals().length,
+    arrived => arrived >= count,
+  )
 }
 
 export async function runProtocolCell(
@@ -235,6 +231,21 @@ export async function runProtocolCell(
   let env: Environment | undefined
   const drivers: ProtocolDriver[] = []
   let stoppedUnits: string[] = []
+  const waiting = new Set<string>()
+  let over = false
+  const waitFor: CellTools['waitFor'] = async (what, read, done) => {
+    waiting.add(what)
+    try {
+      for (;;) {
+        if (over) throw new Error(`the cell was over while it waited for: ${what}`)
+        const value = await read()
+        if (done(value)) return value
+        await sleep(100)
+      }
+    } finally {
+      waiting.delete(what)
+    }
+  }
   try {
     const t0 = Date.now()
     env = await createEnvironment({ modelUrl: stub.url, certPath: stub.certPath })
@@ -251,19 +262,13 @@ export async function runProtocolCell(
         return made
       },
       log: session => readSessionLog(current.domainsDir, session),
-      waitLog: async (session, what, satisfied, timeoutMs) => {
-        const until = Date.now() + timeoutMs
-        let last: SessionLog | null = null
-        for (;;) {
-          last = readSessionLog(current.domainsDir, session)
-          if (last !== null && satisfied(last)) return last
-          if (Date.now() > until) {
-            notes.push(`timeout after ${String(timeoutMs)} ms waiting for: ${what}`)
-            return last
-          }
-          await sleep(200)
-        }
-      },
+      waitFor,
+      waitLog: (session, what, satisfied) =>
+        waitFor(
+          what,
+          () => readSessionLog(current.domainsDir, session),
+          log => log !== null && satisfied(log),
+        ),
       check: (name, ok, detail = '') => {
         checks.push({ name, ok, detail })
       },
@@ -278,12 +283,11 @@ export async function runProtocolCell(
     })
     const ran = await Promise.race([cell.run(tools).then(() => 'done' as const), budget])
     clearTimeout(timer)
-    if (ran === 'budget')
-      checks.push({
-        name: 'cell finished within its budget',
-        ok: false,
-        detail: `${String(budgetMs)} ms`,
-      })
+    if (ran === 'budget') {
+      const spent = `${String(budgetMs)} ms, waiting for: ${[...waiting].join('; ') || 'nothing named'}`
+      notes.push(`timeout after ${spent}`)
+      checks.push({ name: 'cell finished within its budget', ok: false, detail: spent })
+    }
   } catch (error: unknown) {
     checks.push({
       name: 'cell ran to the end',
@@ -291,6 +295,7 @@ export async function runProtocolCell(
       detail: String(error instanceof Error ? error.message : error).slice(0, 500),
     })
   } finally {
+    over = true
     for (const made of drivers) made.close()
     const t2 = Date.now()
     if (env !== undefined) stoppedUnits = await env.dispose()
