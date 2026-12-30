@@ -46,7 +46,9 @@ function scopeOf(text: string): ScopeRef {
 const roots: string[] = []
 afterEach(async () => {
   vi.useRealTimers()
-  await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })))
+  // An index may still be writing a marker when its test is over.
+  const gone = { recursive: true, force: true, maxRetries: 20, retryDelay: 50 }
+  await Promise.all(roots.splice(0).map(root => rm(root, gone)))
 })
 
 async function stateDirectory(): Promise<string> {
