@@ -11,6 +11,7 @@ import {
   type MemberAct,
   type MemberActed,
   type MemberActEnd,
+  loopActs,
 } from '@omne-harness/agent-contract'
 import { controlOperation } from '../control.ts'
 import { agentEvidence } from '../identities.ts'
@@ -123,7 +124,7 @@ export class MemberSteps<P, B extends ContentBlock> {
 
   /** The end waits no more: what is still out is taken back, and goes on being waited for until it ended. */
   async release(read: LoopRecordRead, view: LoopRecordView, call: number): Promise<Step | null> {
-    const out = view.acts.filter(act => act.call === call && act.use !== undefined && isOut(act))
+    const out = loopActs(view, call).filter(act => act.use !== undefined && isOut(act))
     for (const act of out) {
       const step = await this.takeBack(read, view, act)
       if (step !== 'idle') return step

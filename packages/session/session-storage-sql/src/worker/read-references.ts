@@ -24,14 +24,12 @@ export default handler('session.references', (raw, port) => {
     `SELECT i.session, i.capability, s.shape FROM sl_resident_idx i
       LEFT JOIN sl_resident_shape s ON s.tenant = i.tenant AND s.digest = i.shape_digest
       WHERE i.resident_key = ? AND i.tenant = ?
-        ${input.after === null ? '' : 'AND (i.session > ? OR (i.session = ? AND i.capability > ?))'}
+        ${input.after === null ? '' : 'AND (i.session, i.capability) > (?, ?)'}
       ORDER BY i.session, i.capability LIMIT ?`,
     [
       input.key,
       input.tenant,
-      ...(input.after === null
-        ? []
-        : [input.after.session, input.after.session, input.after.capability]),
+      ...(input.after === null ? [] : [input.after.session, input.after.capability]),
       BigInt(input.limit + 1),
     ],
   )

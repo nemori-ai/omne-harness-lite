@@ -30,6 +30,8 @@ export type MaintenanceHandle = Readonly<{
 
 export type Scan = Readonly<{
   maintain(tenant: TenantId): Reply<MaintenanceHandle>
+  /** Drives what one session waits for, as a pass over all of them would. */
+  takeUp(ref: SessionRef): void
   stopAll(): void
 }>
 
@@ -207,6 +209,9 @@ export function createScan<P>(
       const existing = scanners.get(key)
       if (existing !== undefined) existing.demand = true
       return Promise.resolve(succeed((existing ?? start(tenant, key)).handle))
+    },
+    takeUp: ref => {
+      if (!lifecycle.closed) lifecycle.spawn(() => dispatch(ref))
     },
     stopAll: () => {
       for (const [key, scanner] of scanners) end(key, scanner)

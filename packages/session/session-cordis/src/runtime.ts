@@ -18,6 +18,7 @@ import { createScanners } from './scanners.ts'
 import { createTeardown, type Teardown } from './teardown.ts'
 
 const COMMITTED = 'session-cordis-contract/committed'
+const TAKEN_UP = 'session-cordis-contract/taken-up'
 const TENANTS = 'sessionTenants'
 
 export type ProviderRuntime = Readonly<{
@@ -82,6 +83,10 @@ export function startProvider(
     } catch (error) {
       diagnose(`handling a commit notice failed: ${describe(error)}`)
     }
+  })
+
+  ctx.on(TAKEN_UP, (tenant, session) => {
+    if (!removing) instance.takeUp({ tenant, session })
   })
 
   const bindDeployedTenants = async (): Promise<void> => {

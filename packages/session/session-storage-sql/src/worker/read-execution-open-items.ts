@@ -44,14 +44,13 @@ export default handler('execution-record.open-items', (input, port) => {
     port,
     `SELECT ${ITEM_COLUMNS} FROM ${ITEM_FROM}
       WHERE i.tenant = ? AND i.execution = ?${all ? '' : ' AND i.open = 1'}${only}${within}
-        AND (i.family > ? OR (i.family = ? AND i.item > ?))
+        AND (i.family, i.item) > (?, ?)
       ORDER BY i.family, i.item LIMIT ?`,
     [
       scope.tenant,
       execution,
       ...(families ?? []),
       ...(under === null ? [] : [under, `${under}\u{10FFFF}`]),
-      after?.family ?? '',
       after?.family ?? '',
       after?.item ?? '',
       PAGE_ROWS + 1,

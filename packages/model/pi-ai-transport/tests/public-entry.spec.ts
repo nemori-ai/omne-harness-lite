@@ -106,6 +106,7 @@ it('the subpath entry family-kit exports what every gateway family declares with
     'speedParameter',
     'str',
     'tileImageTokens',
+    'turnUnits',
     'wordsParameter',
   ])
 })

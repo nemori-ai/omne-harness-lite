@@ -303,7 +303,7 @@ export type RejectionEntry = Readonly<{
   revision: number
 }>
 
-type LoopEntryView = Readonly<{
+export type LoopEntryView = Readonly<{
   index: number
   entry: LoopRecordEntry
   values: Ref | null
@@ -458,11 +458,18 @@ export function heldBatchOf(view: ExecutionView): string | null {
 
 const orders = new WeakMap<readonly LoopEntryView[], readonly LoopEntryView[]>()
 
+const orderIn = overGrowing<LoopEntryView, { kept: boolean; last: number }>(
+  () => ({ kept: true, last: Number.NEGATIVE_INFINITY }),
+  (so, { index }) => {
+    so.kept &&= index > so.last
+    so.last = index
+  },
+)
+
 export function orderedLoop({ loop }: Pick<ExecutionView, 'loop'>): readonly LoopEntryView[] {
   const known = orders.get(loop)
   if (known !== undefined) return known
-  const inOrder = loop.every((item, at) => at === 0 || loop[at - 1]!.index < item.index)
-  const ordered = inOrder ? loop : [...loop].sort((a, b) => a.index - b.index)
+  const ordered = orderIn(loop).kept ? loop : [...loop].sort((a, b) => a.index - b.index)
   orders.set(loop, ordered)
   return ordered
 }
@@ -537,7 +544,17 @@ const consumedIn = overGrowing<LoopEntryView, Consumed>(
   },
 )
 
-export const loopJudged = (view: ExecutionView): number => consumedIn(view.loop).judged
+const judgedIn = new WeakMap<readonly LoopEntryView[], number>()
+
+/** Kept for each list: what a commit releases is told by the view before it as well, and to read back would start over. */
+export function loopJudged({ loop }: ExecutionView): number {
+  let judged = judgedIn.get(loop)
+  if (judged === undefined) {
+    judged = consumedIn(loop).judged
+    judgedIn.set(loop, judged)
+  }
+  return judged
+}
 
 export function loopUnprocessed(view: ExecutionView, consumption: string): boolean {
   if (view.opened === null || !isLoopRecord(view.opened.schema)) return false
@@ -576,7 +593,6 @@ export function receivedBy(view: ExecutionView): Map<ConsumptionId, ReceivedView
   return by
 }
 
-/** Every received delivery that holds custody of an entry. */
 export function receivedViews(view: ExecutionView): readonly ReceivedView[] {
   return [...view.results.values()].flatMap(item => (item.received === null ? [] : [item.received]))
 }

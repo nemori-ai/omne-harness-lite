@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { ModuleCache } from './modules.ts'
 import { runLoad, runRead, type ReaderState } from './read-port.ts'
 import type { ReaderEnv, ReaderEnvelope, ReaderMessage, ReaderReply } from './reader-protocol.ts'
-import { workerTally } from './statements.ts'
+import { tallyOf } from './statements.ts'
 
 const port = parentPort
 if (port === null) throw new Error('reader.ts must run in a Worker')
@@ -11,7 +11,7 @@ const env = workerData as ReaderEnv
 const state: ReaderState = {
   db: null,
   modules: new ModuleCache(),
-  tally: env.statementReadings ? workerTally() : null,
+  tally: env.statementReadings ? tallyOf(env) : null,
 }
 
 function open(): ReaderReply {

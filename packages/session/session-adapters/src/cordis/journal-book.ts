@@ -12,6 +12,7 @@ import { type CommonRoot, type JournalCell } from '../testing/root.ts'
 import { ContentRefs } from './content-refs.ts'
 import { type FullViews } from './item-read.ts'
 import { ClosedKeep } from './closed-keep.ts'
+import { HeldBlocks } from './held-blocks.ts'
 import { newTurns, type Turns } from './event-stream.ts'
 import { SharedMap } from '../journal/shared-map.ts'
 
@@ -41,8 +42,8 @@ export type Book<P> = {
   readonly tenantText: string
   readonly session: SessionId
   view: SessionJournalView
-  blobs: Map<string, string>
-  readonly parsed: Map<string, unknown>
+  blobs: HeldBlocks
+  readonly parsed: SharedMap<string, unknown>
   copy: Copy<P> | null
   published: number | null
   readonly loaded: Set<string>
@@ -67,8 +68,8 @@ export function newBook<P>(
   return {
     ...at,
     view: emptySessionView(),
-    blobs: new Map(),
-    parsed: new Map(),
+    blobs: new HeldBlocks(),
+    parsed: new SharedMap(),
     copy: null,
     published: null,
     loaded: new Set(),

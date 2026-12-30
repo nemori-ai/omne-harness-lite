@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createSqliteStorage } from '../src/index.ts'
 import { WriterClient } from '../src/writer-client.ts'
-import type { Worker } from 'node:worker_threads'
+import { WriterThread } from '../src/writer-threads.ts'
 import type {
   SqlIdentity,
   CommitResultV2,
@@ -106,12 +106,11 @@ describe('C13: a Worker that exits inside a group', () => {
   })
 })
 
-describe('C13: replies of an older Worker generation', () => {
-  it('a reply with another Worker generation is not accepted, the real reply of this generation is', async () => {
+describe('C13: replies of another generation on the same thread', () => {
+  it('two writers on one thread, each with a request of the same number, hear each their own reply', async () => {
     const env = {
       file: `${workspace.root}/never-opened.sqlite`,
       domain: 'domain-a',
-      catalog: built.catalog,
       lockWaitMs: 100,
       walAutocheckpointPages: 1000,
       journalSizeLimitBytes: 67108864,
@@ -132,15 +131,19 @@ describe('C13: replies of an older Worker generation', () => {
       statementReadings: false,
       exclusive: false,
     }
-    const client = new WriterClient(env, () => undefined)
-    const pending = client.request<{ kind: string }>({
-      kind: 'query',
-      identity: insert('q').identity,
-    })
-    const worker = (client as unknown as { worker: Worker }).worker
-    worker.emit('message', { id: 1, generation: 4, reply: { kind: 'none' } })
-    const reply = await pending
-    expect(reply.kind).toBe('internal_error')
+    const thread = new WriterThread(built.catalog)
+    const home = { thread, left: () => Promise.resolve() }
+    const older = new WriterClient(home, { ...env, generation: 4 }, () => undefined)
+    const client = new WriterClient(home, env, () => undefined)
+    const [settled, asked] = await Promise.all([
+      older.request<{ kind: string }>({ kind: 'settle' }),
+      client.request<{ kind: string }>({ kind: 'query', identity: insert('q').identity }),
+    ])
+    expect(settled.kind).toBe('settled')
+    expect(asked.kind).toBe('internal_error')
+    await older.close()
+    expect(thread.writers).toBe(1)
     await client.close()
+    await thread.end()
   })
 })
