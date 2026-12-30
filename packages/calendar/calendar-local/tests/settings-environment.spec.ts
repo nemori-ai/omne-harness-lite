@@ -99,19 +99,48 @@ function fixture() {
   return { basis, binding, read, resolve, environment }
 }
 
-test('projects both values from one authorized basis and retains its revision', async () => {
+test('projects both values from one authorized basis under one revision', async () => {
   const { environment, read, resolve, binding } = fixture()
   expect(await environment.read(context)).toEqual({
     kind: 'found',
     value: {
       owner: context.owner,
-      revision: 'basis:7',
+      revision: expect.stringMatching(/^[0-9a-f]{64}$/),
       timezone: 'Asia/Shanghai',
       calendarId: 'cn',
     },
   })
   expect(resolve).toHaveBeenCalledWith(context)
   expect(read).toHaveBeenCalledExactlyOnceWith(binding.principal, binding.request)
+})
+
+test('the revision moves with what the settings say, never with the revision of the catalog read', async () => {
+  const { environment, read, basis } = fixture()
+  const view = basis.views[0]!
+  const revisionOf = async (next: SettingsBasis) => {
+    read.mockResolvedValue(next)
+    const answer = await environment.read(context)
+    if (answer.kind !== 'found') throw new Error(answer.kind)
+    return answer.value.revision
+  }
+  const having = (change: Partial<typeof view>) =>
+    revisionOf({ ...basis, views: [{ ...view, ...change }] })
+  const saying = (value: string, locked: boolean) => ({
+    id: 'tenant',
+    values: [{ itemId: 'timezone', value: { kind: 'value' as const, value }, locked }],
+  })
+  const first = await revisionOf(basis)
+  expect(await revisionOf({ ...basis, revision: 'basis:8' })).toBe(first)
+  expect(await having({ grants: [{ sourceId: 'tenant', actions: ['set'] }] })).toBe(first)
+  const said = [
+    { ...view.state, revision: 5 },
+    { revision: 4, sources: [saying('Asia/Shanghai', false)] },
+    { revision: 4, sources: [saying('Asia/Tokyo', false)] },
+    { revision: 4, sources: [saying('Asia/Tokyo', true)] },
+  ]
+  const revisions = [first]
+  for (const state of said) revisions.push(await having({ state }))
+  expect(new Set(revisions).size).toBe(revisions.length)
 })
 
 test('a declared null calendar is preserved', async () => {

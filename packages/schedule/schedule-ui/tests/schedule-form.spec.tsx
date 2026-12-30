@@ -259,6 +259,27 @@ it('F2 a form that can be sent previews its next three times, and says why it ca
   await settle()
   await answer(await fake.next('preview'), { outcome: 'unavailable' })
   expect(screen.getByText('读不出：连不上服务。')).toBeTruthy()
+  type('时刻', '07:45')
+  await settle()
+  await answer(await fake.next('preview'), { outcome: 'basis-unavailable' })
+  expect(screen.getByText('读不出：服务暂时不可用，稍后再试。')).toBeTruthy()
+})
+
+it('F2c only a finished preview without a time says there is no next one; one cut short says it was not worked out', async () => {
+  await page()
+  press('新建日程')
+  type('名字', '喝水')
+  type('正文', '起来喝水')
+  await settle()
+  const none = async (complete: boolean) =>
+    answer(await fake.next('preview'), { outcome: 'succeeded', body: { upcoming: [], complete } })
+  await none(false)
+  expect(screen.getByText('这次没算出下一次，稍后再试。')).toBeTruthy()
+  expect(screen.queryByText('没有下一次。')).toBeNull()
+  type('时刻', '07:00')
+  await settle()
+  await none(true)
+  expect(screen.getByText('没有下一次。')).toBeTruthy()
 })
 
 it('F2b a form not filled in previews nothing and, when sent, says what is missing without sending', async () => {
@@ -320,6 +341,23 @@ it('F3b a create refused is said on the form, and the next one is a new create',
   await settle()
   const next = (await fake.next('create-schedule')).body as { createId: string }
   expect(next.createId).not.toBe(body.createId)
+})
+
+it('F3c a create the service could not take now did not land; the same answer to asking after one leaves it not known', async () => {
+  await created(() => {
+    type('名字', '喝水')
+    type('正文', '起来喝水')
+  })
+  await answer(named('create-schedule')[0]!, { outcome: 'basis-unavailable' })
+  expect(screen.getByText('没有建成，稍后再试。')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '再确认一次' })).toBeNull()
+  fireEvent.submit(form())
+  await settle()
+  await answer(named('create-schedule')[1]!, { outcome: 'uncertain' })
+  press('再确认一次')
+  await answer(await fake.next('query-create-schedule'), { outcome: 'basis-unavailable' })
+  expect(screen.getByText('不知道建没建成。')).toBeTruthy()
+  expect(screen.getByRole('button', { name: '再确认一次' })).toBeTruthy()
 })
 
 it('F4 修改 fills the form with what the schedule holds and sends the revision read; a rule in effect is replaced', async () => {
@@ -396,6 +434,18 @@ it('F5 暂停 on one in effect and 恢复 on a paused one send the revision read
   press('恢复')
   const resumed = await fake.next('manage-schedule')
   expect(resumed.body).toMatchObject({ revision: 3, action: { kind: 'resume', reason: null } })
+})
+
+it('F5a a pause the service could not take now did not land; the same answer to asking after one leaves it not known', async () => {
+  await opened()
+  press('暂停')
+  await answer(await fake.next('manage-schedule'), { outcome: 'basis-unavailable' })
+  expect(screen.getByText('没有暂停成，稍后再试。')).toBeTruthy()
+  press('暂停')
+  await answer(named('manage-schedule')[1]!, { outcome: 'uncertain' })
+  press('再确认一次')
+  await answer(await fake.next('query-manage-schedule'), { outcome: 'basis-unavailable' })
+  expect(screen.getByText('不知道暂停成没成。')).toBeTruthy()
 })
 
 it('F5b a pause not known to have landed is asked after with the same body', async () => {

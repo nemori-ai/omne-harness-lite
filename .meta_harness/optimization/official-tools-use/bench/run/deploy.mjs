@@ -271,6 +271,7 @@ export async function deploy(
     // 日历只用随发行带的种子数据：外部来源指到本机关着的端口，答复里的日历版本不随外部发布而变（覆盖规格 V3，做法同仓库的 r9 用例）。
     const closedCalendarSources = Object.fromEntries(
       [
+        'https://api.github.com',
         'https://raw.githubusercontent.com',
         'https://www8.cao.go.jp',
         'https://www.opm.gov',

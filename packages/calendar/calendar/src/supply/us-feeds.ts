@@ -1,3 +1,10 @@
+import { Temporal } from '@js-temporal/polyfill'
+import {
+  instantSchema,
+  localDateSchema,
+  type Instant,
+  type LocalDate,
+} from '@omne-harness/calendar-contract'
 import ICAL from 'ical.js'
 import { z } from 'zod'
 import { date, decode, decodeJson, isoDate, sourceDay, sourceParser } from './common.ts'
@@ -57,6 +64,37 @@ export function parseOpmCalendar(input: SourceParseInput): SourceParseResult {
         throw new Error(`OPM internal empty year ${year}`)
     return { days, coverageIntervals: [{ start, end }] }
   })
+}
+const dtstamp = z.tuple([
+  z.literal('dtstamp'),
+  z.unknown(),
+  z.literal('date-time'),
+  z.iso.datetime(),
+])
+/** When the event revised last was revised. Without a METHOD the stamp of an event is its last modification
+ * (RFC 5545, 3.8.7.2); with one it is when the calendar was sent, which dates nothing. */
+export function icsRevisedAt(text: string): Instant {
+  const calendar = ICAL.Component.fromString(text)
+  if (calendar.hasProperty('method'))
+    throw new Error('A calendar sent by a METHOD states no revision')
+  const revisions = calendar.getAllSubcomponents('vevent').map(event => {
+    const stamps = event.getAllProperties('dtstamp').map(stamp => stamp.toJSON())
+    const [[, , , at]] = z.tuple([dtstamp]).parse(stamps)
+    return instantSchema.parse(new Date(at).toISOString())
+  })
+  const latest = revisions.sort().at(-1)
+  if (latest === undefined) throw new Error('A calendar without events states no revision')
+  return latest
+}
+/** The last day that has ended where the Federal Register is published, and when it ended. */
+export function lastDayEndedInWashington(
+  at: Instant,
+): Readonly<{ day: LocalDate; endedAt: Instant }> {
+  const today = Temporal.Instant.from(at).toZonedDateTimeISO('America/New_York').startOfDay()
+  return {
+    day: localDateSchema.parse(today.subtract({ days: 1 }).toPlainDate().toString()),
+    endedAt: instantSchema.parse(new Date(today.epochMilliseconds - 1).toISOString()),
+  }
 }
 const frDocument = z.object({
   title: z.string().min(1),

@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import type { SupplyIndependenceRegistration } from '@omne-harness/calendar'
+import {
+  cnValidationEvidenceSchema,
+  type SupplyIndependenceRegistration,
+} from '@omne-harness/calendar'
 import { instantSchema, localDateSchema } from '@omne-harness/calendar-contract'
 import { z } from 'zod'
 import type { CalendarSourceAdapterOptions } from '../sources/types.ts'
@@ -30,6 +33,7 @@ const vacanzaWindow = z.object({
   window_start_year: z.number().int(),
   window_end_year: z.number().int(),
 })
+const noticeEvidence = z.object({ supplement: cnValidationEvidenceSchema })
 const usRules = z.object({ start: localDateSchema, end: localDateSchema })
 
 export type CalendarShippedSupplyInputs = Readonly<{
@@ -54,6 +58,10 @@ export function shippedCalendarSupplyInputs(): CalendarShippedSupplyInputs {
   const vacanza = find('vacanza-holidays-library')
   const window = vacanzaWindow.parse(JSON.parse(readFileSync(new URL(vacanza.file, SEEDS), 'utf8')))
   const notice = find('gov-cn-annual-notice')
+  // No Chinese source says which days are in lieu; what shipped with the notice does, for the years it covers.
+  const { supplement } = noticeEvidence.parse(
+    JSON.parse(readFileSync(new URL(notice.file, SEEDS), 'utf8')),
+  )
   const us = find('usc-6103-computed-rules')
   const rules = usRules.parse(JSON.parse(readFileSync(new URL(us.file, SEEDS), 'utf8')))
   return Object.freeze({
@@ -73,6 +81,7 @@ export function shippedCalendarSupplyInputs(): CalendarShippedSupplyInputs {
         knowledgeAsOf: notice.knowledgeAsOf,
         reference: notice.authorityRef,
       }),
+      cnValidationEvidence: Object.freeze(supplement),
       usWindow: Object.freeze({
         start: rules.start,
         end: rules.end,

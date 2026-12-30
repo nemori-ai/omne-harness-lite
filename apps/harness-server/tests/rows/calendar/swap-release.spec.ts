@@ -2,6 +2,7 @@
 // Starts the release tree: the operator swaps the calendar row; what was written before is read after, and nothing is done twice.
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it } from 'vitest'
 import { askControl } from '../../../src/control-port.ts'
 import { bodyOf, type CliRun } from '../../r9/support.ts'
@@ -61,7 +62,10 @@ describe('发行树：服务不停换 calendar（C18）', () => {
       const third = versionDirectory(SHIPPED('third'), key)
       const bad = versionDirectory(BAD, key)
       const script = toolCallsThenText(() => [])
-      await onReleaseTree({ script, publisherKeys: [key.publicKey] }, async tree => {
+      const time = simulatedTime({ wall: Date.parse('2027-01-15T01:30:30.000Z') })
+      time.run({ speed: 1 })
+      const clock = { source: time.source, protocol: 'simulated-clock' as const }
+      await onReleaseTree({ script, publisherKeys: [key.publicKey], time: clock }, async tree => {
         const file = join(dirname(tree.home), 'workdays.json')
         writeFileSync(file, JSON.stringify(WORKDAYS))
         const created = succeeded(
@@ -69,6 +73,11 @@ describe('发行树：服务不停换 calendar（C18）', () => {
         )
         const schedule = String(created['schedule'])
         const before = await read(tree, schedule)
+        // The clock passes a full minute before each read that follows: time alone changes nothing of these.
+        const readLater = () => {
+          time.setWall(time.source.now() + 60_000)
+          return read(tree, schedule)
+        }
         const layer = officialLayer(tree)
 
         const swap = (directory: string) =>
@@ -78,7 +87,7 @@ describe('发行树：服务不停换 calendar（C18）', () => {
           expect(answer[0]).toMatchObject({ kind: 'impact', way: 'implementation', reruns: [] })
           expect(answer.at(-1)).toMatchObject({ outcome: 'swapped' })
           // The same facts, read by the same commands: nothing lost, nothing written again.
-          expect(await read(tree, schedule)).toEqual(before)
+          expect(await readLater()).toEqual(before)
         }
         const refused = await swap(bad)
         expect(refused.at(-1)).toMatchObject({
@@ -86,7 +95,7 @@ describe('发行树：服务不停换 calendar（C18）', () => {
           reason: 'did-not-start',
           detail: 'this calendar cannot start',
         })
-        expect(await read(tree, schedule)).toEqual(before)
+        expect(await readLater()).toEqual(before)
 
         const now = officialLayer(tree)
         const changed = [...layer].filter(([row, was]) => now.get(row)?.fiber !== was.fiber)
