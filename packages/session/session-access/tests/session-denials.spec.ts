@@ -17,7 +17,7 @@ const denial = (target?: string): SessionDenial => ({
   ...GATE,
   title: 'Shell：执行',
   ...(target === undefined ? {} : { target }),
-  lifted: {
+  liftedBy: {
     kind: 'permission-assignment',
     ...GATE,
     definition: {
@@ -74,7 +74,7 @@ describe('what a person prohibited for one session', () => {
       outcome: 'succeeded',
       body: { controlId: 'control-1' },
     })
-    expect(declared()).toEqual([denial('https://a.test').lifted])
+    expect(declared()).toEqual([denial('https://a.test').liftedBy])
   })
 
   it('answers not-found for one that is not there, and writes nothing', async () => {

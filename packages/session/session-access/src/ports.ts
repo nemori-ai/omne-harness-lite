@@ -147,15 +147,13 @@ export interface SessionPermissionModes {
 }
 
 type PermissionAssignment = Extract<DeclarationChange, { kind: 'permission-assignment' }>
-/** A gate, or one target at it, a person prohibited for a session: how it reads, and the declaration that takes it back. */
 export type SessionDenial = Readonly<{
   capabilityId: string
   enforcementKey: string
   title: string
   target?: string
-  lifted: PermissionAssignment
+  liftedBy: PermissionAssignment
 }>
-/** The gates prohibited for a session alone, named as the settings name them. */
 export interface SessionDenials {
   read(tenant: TenantId, work: WorkSnapshot): readonly SessionDenial[]
 }

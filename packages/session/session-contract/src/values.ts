@@ -427,7 +427,6 @@ export type DeclarationChange =
       rule: PermissionRule | null
       expectedRevision: string
       authorization: DurableEvidence
-      /** A person's answer on the card `authorization` names. What is written on it only prohibits. */
       answer?: DurableEvidence
     }>
   | Readonly<{

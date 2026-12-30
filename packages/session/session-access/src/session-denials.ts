@@ -47,7 +47,7 @@ export async function listSessionDenials(
   if ('failure' in now) return refused('list-session-denials', now.failure)
   return {
     outcome: 'succeeded',
-    body: { denials: now.denials.map(({ lifted: _lifted, ...denial }) => denial) },
+    body: { denials: now.denials.map(({ liftedBy: _declaration, ...denial }) => denial) },
   }
 }
 
@@ -77,7 +77,7 @@ export async function liftSessionDenial(
     faces.management.change({
       ...access,
       operation: controlOperation(caller.login, tenantText, access.session, controlId),
-      declaration: found.lifted,
+      declaration: found.liftedBy,
     }),
   )
   if (result === 'unknown') return { outcome: 'unknown' }

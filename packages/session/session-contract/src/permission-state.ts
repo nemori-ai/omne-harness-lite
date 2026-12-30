@@ -80,6 +80,7 @@ function assignmentSupported(
   return definitionHolds(change, basis)
 }
 
+/** A change that rests on a person's answer on a card only prohibits. */
 const answered = (
   held: PermissionRule | null,
   { rule }: AssignmentChange,

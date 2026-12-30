@@ -7329,6 +7329,7 @@ export type DeclarationChange = Readonly<{
     rule: PermissionRule | null;
     expectedRevision: string;
     authorization: DurableEvidence;
+    answer?: DurableEvidence;
 }> | Readonly<{
     kind: 'authorization-expression';
     expression: AuthorizationExpression;

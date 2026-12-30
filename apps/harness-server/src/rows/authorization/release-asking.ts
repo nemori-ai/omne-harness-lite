@@ -30,7 +30,6 @@ export type LastingOffer = Readonly<{
   sessionDeny: boolean
 }>
 
-// No release for the session at a gate that always asks.
 function offerOf({ tenant, sessionDeny }: LastingOffer, alwaysAsks: boolean): ReleaseOffer {
   return {
     'deny-once': true,

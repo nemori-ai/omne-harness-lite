@@ -40,7 +40,7 @@ describe('what a session prohibits, as a person is told of it', () => {
     expect(more).toEqual([])
     expect(denial).toMatchObject({
       title: run.title,
-      lifted: { rule: null, definition: STALE, expectedRevision: '6' },
+      liftedBy: { rule: null, definition: STALE, expectedRevision: '6' },
     })
   })
 
@@ -55,7 +55,7 @@ describe('what a session prohibits, as a person is told of it', () => {
     }
     const denials = sessionDenialsIn(declarations, held(rule))
     expect(denials.map(({ target }) => target)).toEqual(['A'])
-    expect(denials[0]?.lifted).toMatchObject({
+    expect(denials[0]?.liftedBy).toMatchObject({
       rule: { pick: 'ask', targets: [{ target: 'B', pick: 'auto' }] },
       definition: run.reference,
     })
@@ -65,7 +65,7 @@ describe('what a session prohibits, as a person is told of it', () => {
     expect(sessionDenialsIn(declarations, held({ pick: 'auto', allowedSet: null }))).toEqual([])
     const gone = held({ pick: 'deny', allowedSet: null }, { capabilityId: 'tool.Gone' })
     expect(sessionDenialsIn(declarations, gone)).toMatchObject([
-      { title: 'tool.Gone tool.run', lifted: { rule: null } },
+      { title: 'tool.Gone tool.run', liftedBy: { rule: null } },
     ])
   })
 })

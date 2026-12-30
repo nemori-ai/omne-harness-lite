@@ -35,7 +35,7 @@ export function sessionDenialsIn(
         enforcementKey,
         title: definition?.title ?? `${capabilityId} ${enforcementKey}`,
         ...of,
-        lifted: {
+        liftedBy: {
           kind: 'permission-assignment',
           capabilityId,
           enforcementKey,
