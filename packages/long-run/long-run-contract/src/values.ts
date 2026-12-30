@@ -42,8 +42,11 @@ const waitSchema = z.discriminatedUnion('for', [
 ])
 export type Wait = Readonly<z.infer<typeof waitSchema>>
 
-/** Why an ask that was met, or given away, is with the agent again. `self`: what the agent did itself. */
-const backSchema = z.strictObject({ by: z.enum(['person', 'others', 'self']), why: z.string() })
+/** Why an ask that was met, or given away, is with the agent again. `self`: what the agent did itself; `time`: the time it waited for came. */
+const backSchema = z.strictObject({
+  by: z.enum(['person', 'others', 'self', 'time']),
+  why: z.string(),
+})
 export type Back = Readonly<z.infer<typeof backSchema>>
 
 const standingSchema = z.discriminatedUnion('kind', [

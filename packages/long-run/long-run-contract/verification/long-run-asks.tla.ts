@@ -33,9 +33,9 @@ export const doAsks = (what: 'question' | 'drop' | 'looser') => {
   if (card !== 'none') return
   lets = what === 'question' ? null : what === 'drop' ? { kind: what } : { kind: what, says: 'c' }
   const wait = { for: 'person', call: 'c', question: 'q', ifNoAnswer: 'n', lets } as const
-  if (wrote(hand(book, ['R1'], wait))) card = 'open'
+  if (wrote(hand(book, [{ ask: 'R1', wait }]))) card = 'open'
 }
-export const doTakesBack = () => void wrote(hand(book, ['R1'], null))
+export const doTakesBack = () => void wrote(hand(book, [{ ask: 'R1', wait: null }]))
 export const doProves = () => {
   const evidence = { saw: 's', again: null, calls: [], paths: [] }
   wrote(meet(book, [{ ask: 'R1', evidence }]))
@@ -66,7 +66,7 @@ export const doDelivers = () => {
   if (brings === null || brought === 2) return
   brought += 1
   const before = JSON.stringify(book.asks)
-  wrote(answer(book, 'c', brings, '0'))
+  wrote(answer(book, 'c', [{ ask: 'R1', reply: brings }], '0'))
   if (JSON.stringify(book.asks) !== before) moved += 1
 }
 

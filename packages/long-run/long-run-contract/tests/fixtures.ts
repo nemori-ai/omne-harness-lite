@@ -1,10 +1,15 @@
 import {
+  answer,
+  hand as hands,
   bookOf,
   record,
   take,
   type Book,
   type Evidence,
+  type AskId,
   type Recording,
+  type Reply,
+  type Wait,
   type Seen,
   type Wrote,
 } from '@omne-harness/long-run-contract'
@@ -32,3 +37,6 @@ export const said = (book: Book, given: Omit<Recording, 'words'>, at = '1'): Boo
 export const asking = (...says: string[]): Book =>
   said(EMPTY, { asks: says.map(each => ({ says: each })) })
 export const standingOf = (book: Book, no = 1) => book.asks[no - 1]?.standing
+export const hand = (book: Book, ask: AskId, wait: Wait | null) => hands(book, [{ ask, wait }])
+export const reply = (book: Book, call: string, said: Reply, at: string) =>
+  answer(book, call, [{ ask: 'R1', reply: said }], at)

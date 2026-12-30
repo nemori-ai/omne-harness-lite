@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { endingOf, hand, meet, take, type Book } from '@omne-harness/long-run-contract'
-import { asking, EMPTY, NOW, ok, said, saw, word } from './fixtures.ts'
+import { endingOf, meet, take, type Book } from '@omne-harness/long-run-contract'
+import { asking, EMPTY, hand, NOW, ok, said, saw, word } from './fixtures.ts'
 
 const look = (book: Book, check: string, limit = 3) => {
   const { ending, head } = endingOf(book, { check, now: NOW, limit })
@@ -10,7 +10,7 @@ const proved = (book: Book, ask: 'R1' | 'R2' | 'R3') => ok(meet(book, [{ ask, ev
 
 describe('the check before the work ends', () => {
   it('lets it end when nothing is in the hands of the agent', () => {
-    const waits = ok(hand(asking('一'), ['R1'], { for: 'event', event: '放行' }))
+    const waits = ok(hand(asking('一'), 'R1', { for: 'event', event: '放行' }))
     expect(look(EMPTY, 'a').kind).toBe('pass')
     expect(look(waits, 'a').kind).toBe('pass')
     expect(look(take(waits, [word('9')]), 'a').kind).toBe('send-on')

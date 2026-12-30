@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  answer,
-  hand,
   meet,
   record,
   standsOf,
@@ -14,6 +12,8 @@ import {
   asking,
   change,
   EMPTY,
+  hand,
+  reply,
   NOW,
   ok,
   refused,
@@ -33,11 +33,11 @@ const person = (lets: Let | null = null): Wait => ({
 })
 const OPEN = { kind: 'open', back: null }
 const open = asking('录进台账')
-const asked = ok(hand(open, ['R1'], person()))
-const waiting = ok(hand(open, ['R1'], { for: 'event', event: '财务放行' }))
+const asked = ok(hand(open, 'R1', person()))
+const waiting = ok(hand(open, 'R1', { for: 'event', event: '财务放行' }))
 const met = ok(meet(open, [{ ask: 'R1', evidence: saw() }]))
 const dropped = ok(
-  answer(ok(hand(open, ['R1'], person({ kind: 'drop' }))), 'call-1', { kind: 'let' }, '9'),
+  reply(ok(hand(open, 'R1', person({ kind: 'drop' }))), 'call-1', { kind: 'let' }, '9'),
 )
 
 describe('what one ask can become', () => {
@@ -76,7 +76,7 @@ describe('what one ask can become', () => {
     expect(standingOf(dropped)).toEqual({ kind: 'dropped' })
     expect(refused(tighten(dropped))).toEqual(gone)
     expect(refused(meet(dropped, [{ ask: 'R1', evidence: saw() }]))).toEqual(gone)
-    expect(refused(hand(dropped, ['R1'], person()))).toEqual(gone)
+    expect(refused(hand(dropped, 'R1', person()))).toEqual(gone)
   })
 
   it('evidence takes an ask that waits on a time or an event, not one the person is asked about', () => {
@@ -90,23 +90,23 @@ describe('what one ask can become', () => {
   })
 
   it('is asked about once at a time, and the same call may ask again', () => {
-    expect(ok(hand(asked, ['R1'], person()))).toEqual(asked)
-    expect(refused(hand(asked, ['R1'], { ...person(), call: 'call-2' } as Wait))).toEqual({
+    expect(ok(hand(asked, 'R1', person()))).toEqual(asked)
+    expect(refused(hand(asked, 'R1', { ...person(), call: 'call-2' } as Wait))).toEqual({
       kind: 'with-the-person',
       ask: 'R1',
     })
-    expect(refused(hand(asked, ['R1'], { for: 'event', event: 'x' }))).toEqual({
+    expect(refused(hand(asked, 'R1', { for: 'event', event: 'x' }))).toEqual({
       kind: 'with-the-person',
       ask: 'R1',
     })
   })
 
   it('is taken back only while it waits, and is as met as it was before', () => {
-    expect(standingOf(ok(hand(asked, ['R1'], null)))).toEqual(OPEN)
-    expect(ok(hand(asked, ['R1'], null)).head.stops).toEqual(['call-1'])
-    expect(refused(hand(open, ['R1'], null))).toEqual({ kind: 'not-waiting', ask: 'R1' })
-    const about = ok(hand(met, ['R1'], person({ kind: 'drop' })))
-    expect(standingOf(ok(hand(about, ['R1'], null)))).toEqual({ kind: 'met', evidence: saw() })
+    expect(standingOf(ok(hand(asked, 'R1', null)))).toEqual(OPEN)
+    expect(ok(hand(asked, 'R1', null)).head.stops).toEqual(['call-1'])
+    expect(refused(hand(open, 'R1', null))).toEqual({ kind: 'not-waiting', ask: 'R1' })
+    const about = ok(hand(met, 'R1', person({ kind: 'drop' })))
+    expect(standingOf(ok(hand(about, 'R1', null)))).toEqual({ kind: 'met', evidence: saw() })
   })
 
   it('names the asks there are when it is given one there is not', () => {
@@ -119,13 +119,13 @@ describe('what one ask can become', () => {
 })
 
 describe('the answer of the person', () => {
-  const about = (lets: Let | null, book = open) => ok(hand(book, ['R1'], person(lets)))
+  const about = (lets: Let | null, book = open) => ok(hand(book, 'R1', person(lets)))
   it('lets go of an ask or loosens it only when it was asked for just that', () => {
-    expect(standingOf(ok(answer(about({ kind: 'drop' }), 'call-1', { kind: 'let' }, '9')))).toEqual(
-      { kind: 'dropped' },
-    )
+    expect(standingOf(ok(reply(about({ kind: 'drop' }), 'call-1', { kind: 'let' }, '9')))).toEqual({
+      kind: 'dropped',
+    })
     const looser = ok(
-      answer(about({ kind: 'looser', says: '大致录一下' }), 'call-1', { kind: 'let' }, '9'),
+      reply(about({ kind: 'looser', says: '大致录一下' }), 'call-1', { kind: 'let' }, '9'),
     )
     expect(looser.asks[0]).toMatchObject({
       says: '大致录一下',
@@ -133,21 +133,21 @@ describe('the answer of the person', () => {
       revision: 2,
       since: '9',
     })
-    expect(standingOf(ok(answer(about(null), 'call-1', { kind: 'let' }, '9')))).toEqual(OPEN)
+    expect(standingOf(ok(reply(about(null), 'call-1', { kind: 'let' }, '9')))).toEqual(OPEN)
   })
 
   it('leaves the ask as it stood when they keep it, met when it was met', () => {
+    expect(standingOf(ok(reply(about({ kind: 'drop' }), 'call-1', { kind: 'kept' }, '9')))).toEqual(
+      OPEN,
+    )
     expect(
-      standingOf(ok(answer(about({ kind: 'drop' }), 'call-1', { kind: 'kept' }, '9'))),
-    ).toEqual(OPEN)
-    expect(
-      standingOf(ok(answer(about({ kind: 'drop' }, met), 'call-1', { kind: 'kept' }, '9'))),
+      standingOf(ok(reply(about({ kind: 'drop' }, met), 'call-1', { kind: 'kept' }, '9'))),
     ).toEqual({ kind: 'met', evidence: saw() })
   })
 
   it('comes back with their words, and the ask is with the agent', () => {
     expect(
-      standingOf(ok(answer(about(null), 'call-1', { kind: 'said', what: '按签约日算' }, '9'))),
+      standingOf(ok(reply(about(null), 'call-1', { kind: 'said', what: '按签约日算' }, '9'))),
     ).toEqual({
       kind: 'open',
       back: { by: 'person', why: '按签约日算' },
@@ -155,9 +155,9 @@ describe('the answer of the person', () => {
   })
 
   it('counts once, and not at all for a call the ask does not wait on', () => {
-    const once = ok(answer(asked, 'call-1', { kind: 'said', what: 'x' }, '9'))
-    expect(ok(answer(once, 'call-1', { kind: 'said', what: 'y' }, '9'))).toEqual(once)
-    expect(ok(answer(asked, 'call-2', { kind: 'let' }, '9'))).toEqual(asked)
+    const once = ok(reply(asked, 'call-1', { kind: 'said', what: 'x' }, '9'))
+    expect(ok(reply(once, 'call-1', { kind: 'said', what: 'y' }, '9'))).toEqual(once)
+    expect(ok(reply(asked, 'call-2', { kind: 'let' }, '9'))).toEqual(asked)
   })
 
   it('given in the conversation takes the card away', () => {
@@ -271,9 +271,9 @@ describe('in whose hands an ask is', () => {
   it('is one place for each, and a time that came gives it back to the agent', () => {
     const book = asking('一', '二', '三', '四', '五')
     const step = [
-      (b: Book) => hand(b, ['R2'], person()),
-      (b: Book) => hand(b, ['R3'], { for: 'time', until: '2026-12-31T09:00:00+08:00' }),
-      (b: Book) => hand(b, ['R4'], { for: 'time', until: '2027-01-02T09:00:00+08:00' }),
+      (b: Book) => hand(b, 'R2', person()),
+      (b: Book) => hand(b, 'R3', { for: 'time', until: '2026-12-31T09:00:00+08:00' }),
+      (b: Book) => hand(b, 'R4', { for: 'time', until: '2027-01-02T09:00:00+08:00' }),
       (b: Book) => meet(b, [{ ask: 'R5', evidence: saw({ again: null }) }]),
     ].reduce((b, next) => ok(next(b)), book)
     const stands = standsOf(step, NOW)

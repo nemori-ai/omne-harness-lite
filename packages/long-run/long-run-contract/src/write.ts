@@ -50,6 +50,7 @@ function draftOf(book: Book) {
   }
   return {
     asks,
+    touched: () => [...touched],
     refuse,
     put(ask: Ask): void {
       const id = askIdOf(ask.no)
@@ -194,23 +195,23 @@ export function meet(book: Book, proofs: readonly Proof[]): Wrote {
   return draft.ended({}, book.items)
 }
 
+export type Hand = Readonly<{ ask: AskId; wait: Wait | null }>
 /** Puts asks in the hands of the person, of a time or of an event; `null` takes one back. */
-export function hand(book: Book, asks: readonly AskId[], wait: Wait | null): Wrote {
+export function hand(book: Book, hands: readonly Hand[]): Wrote {
   const draft = draftOf(book)
   const stops: string[] = []
-  for (const id of asks) {
+  for (const { ask: id, wait } of hands) {
     const ask = draft.standing(id)
     if (ask === null) continue
-    const { standing } = ask
-    if (wait === null) {
-      if (standing.kind !== 'waits') draft.refuse({ kind: 'not-waiting', ask: id })
-      else {
-        stops.push(...askedIn(ask))
-        draft.put(back(ask, null))
-      }
-    } else if (askedIn(ask).some(call => wait.for !== 'person' || wait.call !== call))
+    const asked = askedIn(ask)
+    if (wait === null && ask.standing.kind !== 'waits')
+      draft.refuse({ kind: 'not-waiting', ask: id })
+    else if (wait === null) {
+      stops.push(...asked)
+      draft.put(back(ask, null))
+    } else if (asked.some(call => wait.for !== 'person' || wait.call !== call))
       draft.refuse({ kind: 'with-the-person', ask: id })
-    else draft.put({ ...ask, standing: { kind: 'waits', wait, met: metBefore(standing) } })
+    else draft.put({ ...ask, standing: { kind: 'waits', wait, met: metBefore(ask.standing) } })
   }
   return draft.ended({ stops: [...book.head.stops, ...stops] }, book.items)
 }
@@ -229,20 +230,39 @@ function back(ask: Ask, why: string | null): Ask {
 }
 
 export type Reply = Readonly<{ kind: 'let' | 'kept' }> | Readonly<{ kind: 'said'; what: string }>
+export type Replied = Readonly<{ ask: AskId; reply: Reply }>
 
-/** The answer to the question of one call. An ask that does not wait on that call any more is left alone: an answer counts once. */
-export function answer(book: Book, call: string, reply: Reply, at: string): Wrote {
+/** The answers to the questions of one call. An ask that does not wait on that call any more is left alone: an answer counts once. */
+export function answer(book: Book, call: string, replies: readonly Replied[], at: string): Wrote {
+  const draft = draftOf(book)
+  for (const { ask: id, reply } of replies) {
+    const ask = draft.asks.get(id)
+    if (ask !== undefined && askedIn(ask).includes(call)) draft.put(replied(ask, reply, at))
+  }
+  return draft.ended({ stops: book.head.stops.filter(each => each !== call) }, book.items)
+}
+
+function replied(ask: Ask, reply: Reply, at: string): Ask {
+  if (reply.kind === 'said') return back(ask, reply.what)
+  const { standing } = ask
+  const wait = standing.kind === 'waits' ? standing.wait : null
+  const lets = wait?.for === 'person' ? wait.lets : null
+  if (reply.kind === 'kept' || lets === null) return back(ask, null)
+  return lets.kind === 'drop'
+    ? { ...ask, standing: { kind: 'dropped' } }
+    : reworded(ask, lets.says, at)
+}
+
+/** Every ask whose time has come is with the agent again. */
+export function elapse(book: Book, now: string): Written {
   const draft = draftOf(book)
   for (const ask of book.asks) {
-    if (!askedIn(ask).includes(call)) continue
     const { standing } = ask
-    const lets =
-      standing.kind === 'waits' && standing.wait.for === 'person' ? standing.wait.lets : null
-    if (reply.kind === 'said') draft.put(back(ask, reply.what))
-    else if (reply.kind === 'kept' || lets === null) draft.put(back(ask, null))
-    else if (lets.kind === 'drop') draft.put({ ...ask, standing: { kind: 'dropped' } })
-    else draft.put(reworded(ask, lets.says, at))
+    if (standing.kind !== 'waits' || standing.wait.for !== 'time') continue
+    const { until } = standing.wait
+    if (Date.parse(until) > Date.parse(now)) continue
+    const back = { by: 'time', why: `the time it waited for came: ${until}` } as const
+    draft.put({ ...ask, standing: { kind: 'open', back } })
   }
-  const stops = book.head.stops.filter(each => each !== call)
-  return draft.ended({ stops }, book.items)
+  return { book: { ...book, asks: [...draft.asks.values()] }, touched: draft.touched() }
 }
