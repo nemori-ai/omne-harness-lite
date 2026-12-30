@@ -89,7 +89,7 @@ function markTouched(lab: LabDaemon, run: string): void {
 
 /** The browser host processes this lab started, found by where their data lives. */
 const hostsUnder = (root: string): number =>
-  execFileSync('ps', ['-axo', 'command'], { encoding: 'utf8' })
+  execFileSync('ps', ['-axo', 'command'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     .split('\n')
     .filter(line => line.includes('--omne-host-data=') && line.includes(root)).length
 
