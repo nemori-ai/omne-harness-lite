@@ -19,6 +19,9 @@ export type AuthorizationScope =
       target?: string
     }>
 
+/** One call a person released once: the position it is taken at and what it does. */
+export type ReleasedCall = Readonly<{ consumer: AuthorizationConsumer; target: string }>
+
 /** What a person said about authorizing: Session keeps and reduces it, Authorization interprets it. */
 export type AuthorizationExpression = Readonly<{
   scope: AuthorizationScope
@@ -109,4 +112,12 @@ export function onceAuthorizationOf(
   consumer: AuthorizationConsumer,
 ): OnceAuthorization | undefined {
   return context.once.find(item => sameConsumer(item.consumer, consumer))
+}
+
+/** Whether this call holds a release a person gave in the Run that goes on, for just what it does. */
+export function isReleased(
+  context: AuthorizationContext,
+  { consumer, target }: ReleasedCall,
+): boolean {
+  return onceAuthorizationOf(context, consumer)?.target === target
 }

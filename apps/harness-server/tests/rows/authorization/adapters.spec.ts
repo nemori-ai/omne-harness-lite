@@ -336,6 +336,67 @@ describe('sessionAccessCheck: members and branches', () => {
     })
   })
 
+  describe('a setting of the session written on a call a person released', () => {
+    const tool = { owner: '@omne-harness/long-run-tools', name: 'LongRun' }
+    const item = 'setting:["session","handoffs","unlimited"]'
+    const consumer = { owner: '@omne-harness/agent', work: 'execution', position: 'action' }
+    const target = JSON.stringify({ ...tool, revision: '1', digest: 'd' })
+    const basis = { owner: 'cards', record: 'answer-1', revision: '1', digest: 'a' }
+    const setting = (more: object = {}) => ({
+      declaration: {
+        kind: 'declaration',
+        item,
+        value: { kind: 'boolean', value: true },
+        basis,
+        allowedBy: { consumer, target },
+        ...more,
+      },
+    })
+    const checking = (settings?: AccessPorts['releasedSettings']) => {
+      const w = world()
+      const listed = settings === undefined ? {} : { releasedSettings: settings }
+      return { w, check: createSessionAccessCheck({ ...w.ports, ...listed }) }
+    }
+    const listed = [{ tool, item, value: true }]
+
+    it('is let through for the work of that session, for the one setting, value and tool the deployment lists', async () => {
+      const { w, check } = checking(listed)
+      expect((await check.check(mutate(w.work(), 'change', setting()))).kind).toBe('allowed')
+    })
+
+    it.each([
+      ['another setting', { item: 'setting:["session","intake","pending-limit"]' }],
+      ['another value', { value: { kind: 'boolean', value: false } }],
+      ['no value', { value: null }],
+      ['no call named', { allowedBy: undefined }],
+      ['another tool', { allowedBy: { consumer, target: target.replace('LongRun', 'Shell') } }],
+      ['no tool that can be read', { allowedBy: { consumer, target: 'LongRun' } }],
+    ])('is refused for %s', async (_what, more) => {
+      const { w, check } = checking(listed)
+      expect(await check.check(mutate(w.work(), 'change', setting(more)))).toEqual({
+        kind: 'denied',
+      })
+    })
+
+    it('is refused where the deployment lists none, and in the session of another work', async () => {
+      const none = checking()
+      expect(await none.check.check(mutate(none.w.work(), 'change', setting()))).toEqual({
+        kind: 'denied',
+      })
+      const { w, check } = checking(listed)
+      expect(await check.check(mutate(w.work(OTHER), 'change', setting()))).toEqual({
+        kind: 'denied',
+      })
+    })
+
+    it('needs no call for a person who sets it themselves, and takes none from them', async () => {
+      const { w, check } = checking()
+      const own = setting({ allowedBy: undefined })
+      expect((await check.check(mutate(w.login(), 'change', own))).kind).toBe('allowed')
+      expect(await check.check(mutate(w.login(), 'change', setting()))).toEqual({ kind: 'denied' })
+    })
+  })
+
   describe('an authorization a person expressed on a card', () => {
     const card = { owner: 'cards', record: 'card-1', revision: '1', digest: 'c' }
     const said = { owner: 'cards', record: 'answer-1', revision: '1', digest: 'a' }

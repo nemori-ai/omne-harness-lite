@@ -3,7 +3,9 @@ import type {
   OfficialModelConsumer,
   OfficialTool,
 } from '@omne-harness/plugin-official/cordis'
+import { settingItem } from '@omne-harness/session-contract'
 import { OFFICIAL_PLUGINS, type ListedPlugin } from './official-plugins.ts'
+import type { ReleasedSetting } from './rows/authorization/adapters.ts'
 import type { SystemPurpose } from './rows/authorization/cells.ts'
 import type { RowId, ServiceName } from './types.ts'
 
@@ -35,6 +37,18 @@ export const officialStorage = (listed: Listed = OFFICIAL_PLUGINS) =>
 
 export const officialRules = (listed: Listed = OFFICIAL_PLUGINS) =>
   Object.values(listed).flatMap(({ rules }) => rules ?? [])
+
+/** The settings a released call may write, each with the tool as its own definition names it. */
+export const officialReleasedSettings = (
+  listed: Listed = OFFICIAL_PLUGINS,
+): readonly ReleasedSetting[] =>
+  Object.values(listed).flatMap(({ declares, released = [] }) =>
+    released.flatMap(({ tool: name, setting, value }) =>
+      (declares?.tools ?? [])
+        .filter(tool => tool.name === name)
+        .map(tool => ({ tool: { owner: tool.package, name }, item: settingItem(setting), value })),
+    ),
+  )
 
 export const officialVisibility = (
   listed: Listed = OFFICIAL_PLUGINS,

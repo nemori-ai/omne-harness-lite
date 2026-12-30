@@ -1,3 +1,4 @@
+import { writeJsonText } from '@omne-harness/json-text'
 import {
   canonicalText,
   effectiveArgumentsOf,
@@ -56,6 +57,14 @@ export type AccessPorts = Readonly<{
   cards?: () => DecisionCards<unknown> | undefined
   systemActions: SystemActionAuthorization
   login: SessionPermissionLogin
+  /** The settings of a session that its work may write on a call a person released; absent, it writes none. */
+  releasedSettings?: readonly ReleasedSetting[]
+}>
+/** One setting, the one value of it, and the one tool whose released call may write it. */
+export type ReleasedSetting = Readonly<{
+  tool: Readonly<{ owner: string; name: string }>
+  item: string
+  value: unknown
 }>
 
 type Verdict = SessionAccessDecision & AgentAccessDecision
@@ -392,11 +401,42 @@ function withPermissionWrite(
   return permissionWrite === null ? DENIED : { ...planned, permissionWrite }
 }
 
-// Two declarations need more than the cell: each carries the qualification its write stands on.
+type SettingWrite = Extract<ChangeCommand['input']['declaration'], { kind: 'declaration' }>
+function namesTool(target: string, tool: ReleasedSetting['tool']): boolean {
+  try {
+    const { owner, name } = JSON.parse(target) as Readonly<Record<string, unknown>>
+    return owner === tool.owner && name === tool.name
+  } catch {
+    return false
+  }
+}
+
+/** A person sets what they like of their session. Its work sets only what the deployment lists, on a call it names; Session itself then looks whether a person released that call. */
+function mayWriteSetting(
+  { item, value, allowedBy }: SettingWrite,
+  who: NonNullable<ReturnType<typeof classify>>,
+  settings: readonly ReleasedSetting[],
+): boolean {
+  if (who.column === 'login') return allowedBy === undefined
+  return (
+    who.principal.work.owner === SESSION_WORK_OWNER &&
+    allowedBy !== undefined &&
+    value !== null &&
+    settings.some(
+      each =>
+        each.item === item &&
+        namesTool(allowedBy.target, each.tool) &&
+        writeJsonText(value) === JSON.stringify(each.value),
+    )
+  )
+}
+
+// Three declarations need more than the cell: each carries the qualification its write stands on.
 function qualifiedWrite(
   planned: Plan,
   target: SessionTarget,
   who: NonNullable<ReturnType<typeof classify>>,
+  settings: readonly ReleasedSetting[],
 ): Plan {
   if (planned.kind !== 'member' || !('command' in target) || target.command.kind !== 'change')
     return planned
@@ -405,6 +445,8 @@ function qualifiedWrite(
       return withCardDecision(planned, target)
     case 'permission-assignment':
       return withPermissionWrite(planned, target.command, who)
+    case 'declaration':
+      return mayWriteSetting(target.command.input.declaration, who, settings) ? planned : DENIED
     default:
       return planned
   }
@@ -430,7 +472,10 @@ function sessionPrincipalOf(operation: string, principal: unknown): ReturnType<t
   return { column: 'work', principal: provider.principal }
 }
 
-function planSession(input: SessionAccessRequest<unknown>): Plan {
+function planSession(
+  input: SessionAccessRequest<unknown>,
+  settings: readonly ReleasedSetting[] = [],
+): Plan {
   const { access, operation, target } = input
   if (typeof operation !== 'string' || !Object.hasOwn(SESSION_POLICY, operation)) return DENIED
   const tenant = 'tenant' in access ? access.tenant : null
@@ -463,7 +508,7 @@ function planSession(input: SessionAccessRequest<unknown>): Plan {
         ? sessionPartRequest(purpose, principal, target, tenant, facts)
         : sessionMatrixRequest(purpose, principal, target, tenant, facts),
   })
-  return qualifiedWrite(planned, target, who)
+  return qualifiedWrite(planned, target, who, settings)
 }
 
 function sessionResource(
@@ -591,7 +636,7 @@ function intakeSubjectOf(principal: unknown): IntakeSubject | undefined {
 
 export function createSessionAccessCheck(ports: AccessPorts): SessionAccessCheck<unknown> {
   const check: SessionAccessCheck<unknown>['check'] = async input => {
-    const decision = await answer(() => planSession(input), ports)
+    const decision = await answer(() => planSession(input, ports.releasedSettings), ports)
     const subject =
       decision.kind === 'allowed' ? intakeSubjectOf(input.access.principal) : undefined
     return subject === undefined ? decision : Object.freeze({ ...decision, subject })

@@ -3,7 +3,11 @@ import type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts'
 import type { SessionLoopSelection } from './loop-selection.ts'
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts'
 import type { SessionPermissions } from './permission-values.ts'
-import type { AuthorizationContext, AuthorizationExpression } from './authorizations.ts'
+import type {
+  AuthorizationContext,
+  AuthorizationExpression,
+  ReleasedCall,
+} from './authorizations.ts'
 import type { PermissionDefinitionRef, PermissionRule } from '@omne-harness/permissions'
 import type { TodoItem } from './todos.ts'
 import type { BackgroundCallRecord, StopInitiator } from './background-calls.ts'
@@ -467,7 +471,14 @@ export type DeclarationChange =
   | Readonly<{ kind: 'loop'; name: string | null; authorization: DurableEvidence }>
   | Readonly<{ kind: 'title'; value: string | null; authorization: DurableEvidence }>
   | Readonly<{ kind: 'pinned'; value: boolean; authorization: DurableEvidence }>
-  | Readonly<{ kind: 'declaration'; item: string; value: JsonValue | null; basis: DurableEvidence }>
+  /** `allowedBy`: the call of this session a person released in this Run, on whose release the setting is written. */
+  | Readonly<{
+      kind: 'declaration'
+      item: string
+      value: JsonValue | null
+      basis: DurableEvidence
+      allowedBy?: ReleasedCall
+    }>
   | Readonly<{
       kind: 'context-registration'
       registration: DurableEvidence
