@@ -72,8 +72,8 @@ it(
       })
       const records = await judgingRecords(tree)
       expect(records.map(record => [record.consumer.position, record.outcome])).toEqual([
-        ['implied.1.1.0/0/0/0', 'completed'],
-        ['implied.1.1.1/0/0/0', 'completed'],
+        ['implied.1.1/0/0/0', 'completed'],
+        ['implied.1.3/0/0/0', 'completed'],
       ])
     })
   },

@@ -1,5 +1,4 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { listAssets, MAX_ASSET_PAGE } from '@omne-harness/assets'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   definitionListing,
@@ -30,6 +29,7 @@ import {
   type DefinitionReferences,
   type UnusableDefinition,
 } from './definition-catalog.ts'
+import { entriesOf } from './held-names.ts'
 import type { OfficialDefinitions } from './official-definitions.ts'
 
 export { DEFINITION_CATEGORY }
@@ -41,19 +41,8 @@ export function definitionLayersOf(ctx: Context): DefinitionReadingInput['layers
 
 /** The names a tenant holds or the workspace of a turn carries in the definition category; undefined when a layer cannot be listed. */
 async function heldNames(layers: AssetLayers): Promise<readonly string[] | undefined> {
-  const names = new Set<string>()
-  let after: string | null = null
-  do {
-    const answer = await listAssets(layers.sources, {
-      category: DEFINITION_CATEGORY,
-      after,
-      limit: MAX_ASSET_PAGE,
-    })
-    if (answer.state !== 'read' || answer.page.completeness === 'partial') return undefined
-    for (const item of answer.page.items) names.add(item.capability.name)
-    after = answer.page.next
-  } while (after !== null)
-  return [...names]
+  const entries = await entriesOf(layers, DEFINITION_CATEGORY)
+  return entries && [...new Set(entries.map(({ capability }) => capability.name))]
 }
 
 /** A definition with the references it stands for now in place of the ones it writes. */

@@ -558,5 +558,15 @@ declare module '@deepseek-ai/cordis' {
      * @param session - the session at rest.
      */
     'session-cordis-contract/let-go'(tenant: TenantId, session: SessionId): void
+    /**
+     * This process came to hold a session that may have work waiting, which no commit made here
+     * tells of. The session provider looks at the session at once and drives what waits. A missed
+     * one is recovered by the authoritative scan.
+     *
+     * @mode parallel
+     * @param tenant - the tenant that owns the session.
+     * @param session - the session this process now holds.
+     */
+    'session-cordis-contract/taken-up'(tenant: TenantId, session: SessionId): void
   }
 }

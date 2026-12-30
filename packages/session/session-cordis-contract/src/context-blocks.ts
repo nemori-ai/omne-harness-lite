@@ -17,7 +17,14 @@ export const SESSION_BLOCK_BYTES = 8192
 
 export type SessionBlockWork = Pick<
   WorkSnapshot,
-  'residents' | 'contextScopes' | 'segment' | 'creation' | 'backgroundCalls' | 'changes'
+  | 'residents'
+  | 'contextScopes'
+  | 'segment'
+  | 'creation'
+  | 'definition'
+  | 'relation'
+  | 'backgroundCalls'
+  | 'changes'
 >
 
 /** A block every session of the release is born with: its own declaration, and who produces it. */

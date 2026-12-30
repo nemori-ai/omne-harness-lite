@@ -1208,6 +1208,10 @@ describe('the Worker slots of the machine, under the daemon profile', () => {
       const TOTAL = 21
       const SHARE = 10
       const { home, port } = await set('moved')
+      // Below the size at which session writers share threads, each held session takes a slot of its own.
+      const settings = join(home, 'config', 'server.json')
+      const saved = JSON.parse(readFileSync(settings, 'utf8')) as object
+      writeFileSync(settings, JSON.stringify({ ...saved, storage: { maxWorkers: 15 } }))
       const script = join(root, 'script-slots.json')
       writeFileSync(script, JSON.stringify(LISTS))
       const serving = lab(

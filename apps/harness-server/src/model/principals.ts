@@ -10,6 +10,9 @@ export const COMPACTION_WORK_OWNER = 'context-compaction'
 /** The converter engines that ask Model for the words of a recording no session asked for: a person makes it ready before it is sent. */
 export const TRANSCRIPTION_COMPONENT = 'transcriptionPrincipals'
 export const TRANSCRIPTION_WORK_OWNER = 'media-transcription'
+/** The words of a search in other languages: a person searches, in no session. */
+export const SEARCH_REWORDING_COMPONENT = 'searchRewordingPrincipals'
+export const SEARCH_REWORDING_WORK_OWNER = 'history-search-rewording'
 
 export type PrincipalClass = 'login' | 'work' | 'host' | 'scan'
 
@@ -41,7 +44,8 @@ export function classOf(
   if (who?.column === 'work') return { kind: 'work', principal: who.principal }
   if (
     isOwnedWork(principal, COMPACTION_COMPONENT, COMPACTION_WORK_OWNER) ||
-    isOwnedWork(principal, TRANSCRIPTION_COMPONENT, TRANSCRIPTION_WORK_OWNER)
+    isOwnedWork(principal, TRANSCRIPTION_COMPONENT, TRANSCRIPTION_WORK_OWNER) ||
+    isOwnedWork(principal, SEARCH_REWORDING_COMPONENT, SEARCH_REWORDING_WORK_OWNER)
   )
     return { kind: 'work', principal }
   if (isOwnedWork(principal, MODEL_HOST_COMPONENT, MODEL_WORK_OWNER))

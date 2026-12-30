@@ -132,6 +132,7 @@ export async function createGoalLocalApplication(
     ...ports,
     store,
     clock: options.clock,
+    limits: policy.limits,
     hints: { wake },
     hands: owns,
   })

@@ -4,16 +4,17 @@ import {
   batchOfRequest,
   batchRequest,
   briefFor,
+  DEFAULT_GOAL_LIMITS,
   delivered,
   GoalRecordSchema,
-  NO_PROGRESS,
   handed,
   handedOf,
+  NO_EXAMINATION,
+  NO_PROGRESS,
   NOT_RUN,
   ranOf,
-  reran,
-  NO_EXAMINATION,
   renderBrief,
+  reran,
   submissionIssues,
   submissionOf,
   SubmissionSchema,
@@ -296,6 +297,7 @@ describe('readings handed in to a goal', () => {
       real: ['x-1'],
       written: 'call-9',
       running: false,
+      limits: DEFAULT_GOAL_LIMITS,
       ...change,
     })
 
@@ -433,6 +435,7 @@ describe('readings handed in to a goal', () => {
         results: ran(0),
         written: 'call-9',
         running: false,
+        limits: DEFAULT_GOAL_LIMITS,
         ...change,
       })
     const onlyRuns = () => recordOf({ examination: handed(NO_EXAMINATION, NOW, [A1]).examination })

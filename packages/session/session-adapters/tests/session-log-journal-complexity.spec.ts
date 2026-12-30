@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import { assistantMessage, evidence } from '@omne-harness/session-contract/testing'
-import type { EventPage } from '@omne-harness/agent-contract'
+import type { EventPage, LoopRecordEntry } from '@omne-harness/agent-contract'
 import type { ContextTarget, ContinuationPrefix } from '@omne-harness/request-context-contract'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import { samplePrefix } from './fixtures/adopted-request.ts'
 import { adoptedCall } from './fixtures/adopted-settled.ts'
 import { ok } from './fixtures/common-journal.ts'
-import { askedOf, commitOf, issue, nextCall, read, say } from './fixtures/loop-writes.ts'
+import { append, askedOf, commitOf, issue, nextCall, read, say } from './fixtures/loop-writes.ts'
 import { sqlScene, type SqlScene } from './fixtures/sql-scene.ts'
 
 const PAGE = 5
@@ -147,5 +147,52 @@ describe('reading the unread prefix after the progress mark', () => {
       }
     }
     expect(await walk(large)).toBeGreaterThan(await walk(small))
+  })
+})
+
+/** How often a table or a set was asked or written: what goes through a whole record does it once for each entry. */
+async function tableUses(run: () => Promise<unknown>): Promise<number> {
+  const spies = [
+    vi.spyOn(Map.prototype, 'get'),
+    vi.spyOn(Map.prototype, 'set'),
+    vi.spyOn(Map.prototype, 'has'),
+    vi.spyOn(Set.prototype, 'add'),
+    vi.spyOn(Set.prototype, 'has'),
+  ]
+  try {
+    await run()
+    return spies.reduce((all, spy) => all + spy.mock.calls.length, 0)
+  } finally {
+    for (const spy of spies) spy.mockRestore()
+  }
+}
+
+describe('a loop record that grew long', () => {
+  it('says one more message and takes the entry after it for the same work after 20 entries and after 200', async () => {
+    const s = await sqlScene('long-loop')
+    ok(await s.view.loopJournal.openLoop(s.openInput))
+    let count = 0
+    // Each entry carries data of its own, so the record names a content block more with each.
+    const entry = async () => {
+      const name = `entry-${(count += 1)}`
+      const asked = { ...askedOf(nextCall(await read(s)), name), request: { of: name } }
+      ok(await append(s, name, { append: [asked as LoopRecordEntry] }))
+    }
+    const grow = async (to: number) => {
+      while (count < to) await entry()
+    }
+    const next = () =>
+      tableUses(async () => {
+        const id = `message-${(count += 1)}`
+        ok(await say(s, id, assistantMessage(id), evidence(id)))
+        await entry()
+      })
+    await grow(20)
+    await next()
+    const short = await next()
+    await grow(200)
+    await next()
+    const long = await next()
+    expect(long).toBeLessThanOrEqual(short * 1.05)
   })
 })

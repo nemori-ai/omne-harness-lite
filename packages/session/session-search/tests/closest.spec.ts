@@ -13,7 +13,8 @@ const texts = (page: Awaited<ReturnType<ReturnType<typeof world>['page']>>) =>
 
 function randomClosest(rng: Rng, top: number) {
   const text = Array.from({ length: 1 + rng.below(4) }, () => randomText(rng, 5)).join(' ')
-  return { ...randomQuery(rng, top, SESSIONS), content: closest(`${text} 受理`) }
+  const elsewhere = rng.below(2) === 0 ? undefined : `${randomText(rng, 5)} ${randomText(rng, 5)}`
+  return { ...randomQuery(rng, top, SESSIONS), content: closest(`${text} 受理`, elsewhere) }
 }
 
 type Shape = 'none' | 'partial' | 'building' | 'rebuilding'
@@ -57,7 +58,7 @@ describe.each(['none', 'partial', 'building', 'rebuilding'] as const)(
   },
 )
 
-async function indexed(...messages: readonly [SessionId, string][]) {
+async function indexed(...messages: readonly (readonly [SessionId, string])[]) {
   const w = world()
   const generation = w.index.ready()
   for (const [at, [session, text]] of messages.entries())
@@ -97,7 +98,50 @@ describe('which of them come first', () => {
   })
 })
 
+describe('words that stand for those of the asker in another language', () => {
+  const messages = [
+    [S1, 'the opt-in asks for an email'],
+    [S2, '样板要先留邮箱吗'],
+    [S3, 'nothing of the kind'],
+  ] as const satisfies readonly (readonly [SessionId, string])[]
+
+  it('find what was said in it, beside what the own words find', async () => {
+    const { w } = await indexed(...messages)
+    expect(texts(await w.page(asked('邮箱')))).toEqual(['样板要先留邮箱吗'])
+    const query = queryOf({ content: closest('邮箱', 'email opt-in') })
+    expect(texts(await w.page(query)).toSorted()).toEqual([
+      'the opt-in asks for an email',
+      '样板要先留邮箱吗',
+    ])
+  })
+
+  it('are not named as words no message holds: the asker did not say them', async () => {
+    const { w } = await indexed([S1, 'kernel'])
+    const page = await w.page(queryOf({ content: closest('kernel 阈值', 'threshold') }))
+    expect(page.nowhere).toEqual(['阈值'])
+  })
+})
+
 describe('what a search for the closest says of itself', () => {
+  it('names what sessions in reach are titled in and it was asked for nothing in, the most used first', async () => {
+    const w = world()
+    for (const [session, title] of [
+      [S1, '样板要先留邮箱吗'],
+      [S2, 'Opt-in form'],
+      [S3, '第二份样板 v2'],
+    ] as const) {
+      w.log.commit(session, [said(title)], 1000)
+      w.log.title(session, title)
+    }
+    const unasked = async (text: string, elsewhere?: string, over = {}) =>
+      (await w.page(queryOf({ content: closest(text, elsewhere), ...over }))).unasked
+    expect(await unasked('почта')).toEqual(['Chinese', 'Latin'])
+    expect(await unasked('email')).toEqual(['Chinese'])
+    expect(await unasked('email', '邮箱')).toEqual([])
+    const scope = { kind: 'sessions', sessions: [S2] }
+    expect(await unasked('email', undefined, { scope })).toEqual([])
+  })
+
   it('names the words no message holds, once everything was looked at (SH-13)', async () => {
     const { w } = await indexed([S1, 'we rebuilt the kernel'], [S2, '触发线改成四十'])
     const page = await w.page(asked('Kernel cu13 触发线 阈值'))

@@ -1,6 +1,6 @@
 import { sentFile, sentImage, sentWords, wordsBlock, type MediaView } from '../media.ts'
 import { declaredReader, videoHandle, videoOfBlock } from '../video-handle.ts'
-import { readJsonText, type JsonValue } from '@omne-harness/json-text'
+import { readJsonText, sealJson, type JsonValue } from '@omne-harness/json-text'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type {
   Adoption,
@@ -27,6 +27,7 @@ import type {
   ProjectedTurn,
 } from '../chat-completions/vocabulary.ts'
 import { pairedTexts, type PairedText } from '../reasoning-residue.ts'
+import { howTreated, rememberedPerMessage } from '../remembered.ts'
 import { readThinking, thinkingJson } from './reasoning.ts'
 import type { MessagesRecord, ThinkingBlock } from './vocabulary.ts'
 
@@ -202,28 +203,72 @@ type MessageContext = Readonly<{
   treatment: ReplayTreatment | undefined
 }>
 
+type Contribution = Readonly<{
+  content: readonly JsonValue[]
+  turn: ProjectedTurn | null
+  calls: readonly Readonly<{ id: string; block: number }>[]
+  /** How many parts at its start carry the state of the turn. */
+  carried: number
+}>
+
+const NOTHING: Contribution = Object.freeze({ content: [], turn: null, calls: [], carried: 0 })
+
+const remembered = rememberedPerMessage<Contribution>()
+
 function addMessage(
   built: Built,
   message: ChatMessage,
   path: string,
   context: MessageContext,
 ): Outcome<void, TransportFailure> {
+  if (message.role === 'tool_internal') return { ok: undefined }
+  if (message.role !== 'tool') built.results = null
+  else if (!built.pending.delete(normalizeToolCallId(message.blocks[0].callId)))
+    return invalid(`${path}/blocks/0`, 'orphan-tool-result')
+  const { record } = context.input
+  const how = howTreated(context.treatment)
+  const added = remembered({ record, message, how }, () => contributionOf(message, path, context))
+  if (!('ok' in added)) return added
+  apply(built, message, added.ok, path)
+  return { ok: undefined }
+}
+
+function apply(built: Built, message: ChatMessage, added: Contribution, path: string): void {
+  const { content, turn, calls, carried } = added
+  for (const { id, block } of calls) built.pending.set(id, `${path}/blocks/${block}`)
+  if (turn === null) return
+  for (let index = 0; index < carried; index += 1)
+    built.carried.push({
+      message: message.id,
+      at: `messages.${built.turns.length}.content.${index}`,
+    })
+  built.view.push(turn)
+  const open = built.results === null ? undefined : built.turns[built.results]
+  if (message.role === 'tool' && open !== undefined) {
+    built.turns[built.results as number] = { ...open, content: [...open.content, ...content] }
+    return
+  }
+  if (message.role === 'tool') built.results = built.turns.length
+  built.turns.push({ role: message.role === 'assistant' ? 'assistant' : 'user', content })
+}
+
+function contributionOf(
+  message: Exclude<ChatMessage, { role: 'tool_internal' }>,
+  path: string,
+  context: MessageContext,
+): Outcome<Contribution, TransportFailure> {
   switch (message.role) {
-    case 'tool_internal':
-      return { ok: undefined }
     case 'user':
     case 'compaction':
     case 'system_reminder':
-      built.results = null
-      return addUser(built, message, path, context.input)
+      return userOf(message, path, context.input)
     case 'assistant': {
-      built.results = null
       if (context.treatment === undefined)
         throw new Error(`the replay projection lacks message ${path}`)
-      return addAssistant(built, message, path, { ...context, treatment: context.treatment })
+      return assistantOf(message, path, { ...context, treatment: context.treatment })
     }
     case 'tool':
-      return addResult(built, message, path, context.input)
+      return resultOf(message, path, context.input)
     default: {
       const _exhaustive: never = message
       return _exhaustive
@@ -231,25 +276,28 @@ function addMessage(
   }
 }
 
-function addUser(
-  built: Built,
+function userOf(
   message: Extract<ChatMessage, { role: 'user' | 'compaction' | 'system_reminder' }>,
   path: string,
   input: MessagesProjectionInput,
-): Outcome<void, TransportFailure> {
+): Outcome<Contribution, TransportFailure> {
   const content: JsonValue[] = []
   const blocks: ProjectedPart[] = []
   for (const [index, block] of message.blocks.entries()) {
     const json = contentJson(block, `${path}/blocks/${index}`, input)
     if (!('ok' in json)) return json
     if (json.ok === null) continue
-    content.push(json.ok.json)
+    content.push(sealJson(json.ok.json))
     blocks.push(json.ok.block)
   }
-  if (content.length === 0) return { ok: undefined }
-  built.turns.push({ role: 'user', content })
-  built.view.push({ message: message.id, role: 'user', blocks, replay: { kind: 'none' } })
-  return { ok: undefined }
+  if (content.length === 0) return { ok: NOTHING }
+  const turn: ProjectedTurn = {
+    message: message.id,
+    role: 'user',
+    blocks,
+    replay: { kind: 'none' },
+  }
+  return { ok: { ...NOTHING, content, turn } }
 }
 
 type AssistantBlock = Extract<ChatMessage, { role: 'assistant' }>['blocks'][number]
@@ -261,13 +309,13 @@ type AssistantParts = {
   thoughts: string[]
   content: JsonValue[]
   blocks: ProjectedPart[]
+  calls: { id: string; block: number }[]
 }
 
 type AssistantContext = MessageContext &
   Readonly<{
     treatment: ReplayTreatment
     carry: ReadonlySet<number>
-    pending: Built['pending']
     message: readonly AssistantBlock[]
   }>
 
@@ -310,7 +358,7 @@ function assistantPart(
       parts.content.push(
         object({ type: text('tool_use'), id: text(id), name: text(name), input: sorted(args) }),
       )
-      context.pending.set(id, at.path)
+      parts.calls.push({ id, block: at.index })
       parts.blocks.push({ ...block, name })
       return { ok: undefined }
     }
@@ -327,21 +375,15 @@ function assistantPart(
   }
 }
 
-function addAssistant(
-  built: Built,
+function assistantOf(
   message: Extract<ChatMessage, { role: 'assistant' }>,
   path: string,
   context: MessageContext & Readonly<{ treatment: ReplayTreatment }>,
-): Outcome<void, TransportFailure> {
+): Outcome<Contribution, TransportFailure> {
   const { treatment, input } = context
   const carry = new Set(treatment.continuable ? treatment.carry : [])
-  const parts: AssistantParts = { residues: [], thoughts: [], content: [], blocks: [] }
-  const full: AssistantContext = {
-    ...context,
-    carry,
-    pending: built.pending,
-    message: message.blocks,
-  }
+  const parts: AssistantParts = { residues: [], thoughts: [], content: [], blocks: [], calls: [] }
+  const full: AssistantContext = { ...context, carry, message: message.blocks }
   for (const [index, block] of message.blocks.entries()) {
     if (!block.visibility.toModel) continue
     const added = assistantPart(parts, block, { index, path: `${path}/blocks/${index}` }, full)
@@ -349,18 +391,8 @@ function addAssistant(
   }
   const thinking = replayedThinking(parts.residues, parts.thoughts, treatment, path, input)
   if (!('ok' in thinking)) return thinking
-  if (thinking.ok.length === 0 && parts.content.length === 0) return { ok: undefined }
-  if (parts.residues.length > 0)
-    for (const index of thinking.ok.keys())
-      built.carried.push({
-        message: message.id,
-        at: `messages.${built.turns.length}.content.${index}`,
-      })
-  built.turns.push({
-    role: 'assistant',
-    content: [...thinking.ok.map(thinkingJson), ...parts.content],
-  })
-  built.view.push({
+  if (thinking.ok.length === 0 && parts.content.length === 0) return { ok: NOTHING }
+  const turn: ProjectedTurn = {
     message: message.id,
     role: 'assistant',
     blocks: parts.blocks,
@@ -368,8 +400,15 @@ function addAssistant(
       thinking.ok.length === 0
         ? { kind: 'none' }
         : { kind: 'details', details: thinking.ok.map(detailOf) },
-  })
-  return { ok: undefined }
+  }
+  return {
+    ok: {
+      content: [...thinking.ok.map(thinkingJson), ...parts.content].map(part => sealJson(part)),
+      turn,
+      calls: parts.calls,
+      carried: parts.residues.length > 0 ? thinking.ok.length : 0,
+    },
+  }
 }
 
 // Arguments the model wrote as text that is not an object go back as an empty object; the
@@ -414,15 +453,12 @@ function replayedThinking(
   return { ok: blocks }
 }
 
-function addResult(
-  built: Built,
+function resultOf(
   message: Extract<ChatMessage, { role: 'tool' }>,
   path: string,
   input: MessagesProjectionInput,
-): Outcome<void, TransportFailure> {
+): Outcome<Contribution, TransportFailure> {
   const [result, ...body] = message.blocks
-  const id = normalizeToolCallId(result.callId)
-  if (!built.pending.delete(id)) return invalid(`${path}/blocks/0`, 'orphan-tool-result')
   const content: JsonValue[] = []
   const blocks: ProjectedPart[] = [result]
   for (const [offset, block] of body.entries()) {
@@ -434,22 +470,16 @@ function addResult(
   }
   const part = object({
     type: text('tool_result'),
-    tool_use_id: text(id),
+    tool_use_id: text(normalizeToolCallId(result.callId)),
     content: list(content),
   })
-  const view: ProjectedTurn = {
+  const turn: ProjectedTurn = {
     message: message.id,
     role: 'tool',
     blocks,
     replay: { kind: 'none' },
   }
-  const open = built.results === null ? undefined : built.turns[built.results]
-  if (open === undefined) {
-    built.results = built.turns.length
-    built.turns.push({ role: 'user', content: [part] })
-  } else built.turns[built.results as number] = { ...open, content: [...open.content, part] }
-  built.view.push(view)
-  return { ok: undefined }
+  return { ok: { ...NOTHING, content: [sealJson(part)], turn } }
 }
 
 function toolsJson(

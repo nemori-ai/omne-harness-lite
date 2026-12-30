@@ -1,0 +1,2000 @@
+{
+  "observedOn": "2026-12-30",
+  "model": "moonshotai/kimi-k3.2-flash",
+  "providerOrder": [
+    "moonshotai"
+  ],
+  "allowFallbacks": false,
+  "samples": {
+    "cache-1": {
+      "status": 200,
+      "responseSha256": "92b056eb063bbcb7637ea3c7b8aaaba0b91d9d86d17f4e9d5cbe066c69a59f32",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "system",
+            "content": "Session 1798612013059-0.5955809379961827. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. "
+          },
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        }
+      },
+      "requestId": "gen-1798612013-42GyCODqyEgEKqxvcQmk",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 1486,
+        "completion_tokens": 80,
+        "total_tokens": 1566,
+        "cost": 0.0005418,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0005418,
+          "upstream_inference_prompt_cost": 0.0004458,
+          "upstream_inference_completions_cost": 9.6e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 64,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "cache-2": {
+      "status": 200,
+      "responseSha256": "a05a54b5613c820ea5ed46c78e798526035ef804b6b3400e70153d2172b56c84",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "system",
+            "content": "Session 1798612013059-0.5955809379961827. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. "
+          },
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          },
+          {
+            "role": "assistant",
+            "content": "ok",
+            "refusal": null,
+            "reasoning": "1.  **Analyze the Request:** The user wants me to reply with a single word: \"ok\".\n2.  **Identify Constraints:** \"single word\" and exact content \"ok\". Case: lowercase \"ok\".\n3.  **Formulate Output:** \"ok\". No punctuation, no extra text.",
+            "reasoning_details": [
+              {
+                "type": "reasoning.text",
+                "text": "1.  **Analyze the Request:** The user wants me to reply with a single word: \"ok\".\n2.  **Identify Constraints:** \"single word\" and exact content \"ok\". Case: lowercase \"ok\".\n3.  **Formulate Output:** \"ok\". No punctuation, no extra text.",
+                "format": "unknown",
+                "index": 0
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok (1)"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        }
+      },
+      "requestId": "gen-1798612014-ahrLOY3NSoZK4mBSzjAu",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 1594,
+        "completion_tokens": 61,
+        "total_tokens": 1655,
+        "cost": 0.00017508,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00017508,
+          "upstream_inference_prompt_cost": 0.00010188,
+          "upstream_inference_completions_cost": 7.32e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 45,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "cache-3": {
+      "status": 200,
+      "responseSha256": "aa7ff3ed827a5004b7ca7b6a569b279eed3673695fe4e95e0b6f169bc1d19d5c",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "system",
+            "content": "Session 1798612013059-0.5955809379961827. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. The quick brown fox jumps over the lazy dog near the quiet river bank at dawn. "
+          },
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          },
+          {
+            "role": "assistant",
+            "content": "ok",
+            "refusal": null,
+            "reasoning": "1.  **Analyze the Request:** The user wants me to reply with a single word: \"ok\".\n2.  **Identify Constraints:** \"single word\" and exact content \"ok\". Case: lowercase \"ok\".\n3.  **Formulate Output:** \"ok\". No punctuation, no extra text.",
+            "reasoning_details": [
+              {
+                "type": "reasoning.text",
+                "text": "1.  **Analyze the Request:** The user wants me to reply with a single word: \"ok\".\n2.  **Identify Constraints:** \"single word\" and exact content \"ok\". Case: lowercase \"ok\".\n3.  **Formulate Output:** \"ok\". No punctuation, no extra text.",
+                "format": "unknown",
+                "index": 0
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok (1)"
+          },
+          {
+            "role": "assistant",
+            "content": "ok",
+            "refusal": null,
+            "reasoning": "The user wants a single word reply: \"ok\". Ignore the \"(1)\" suffix or treat it as part of the prompt variation; standard instruction is \"Reply with the single word: ok\". So output \"ok\".",
+            "reasoning_details": [
+              {
+                "type": "reasoning.text",
+                "text": "The user wants a single word reply: \"ok\". Ignore the \"(1)\" suffix or treat it as part of the prompt variation; standard instruction is \"Reply with the single word: ok\". So output \"ok\".",
+                "format": "unknown",
+                "index": 0
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok (2)"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        }
+      },
+      "requestId": "gen-1798612015-bYPecn412CLWbcKPmzb6",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 1683,
+        "completion_tokens": 73,
+        "total_tokens": 1756,
+        "cost": 0.000140916,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 1536,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000140916,
+          "upstream_inference_prompt_cost": 5.3316e-05,
+          "upstream_inference_completions_cost": 8.76e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 57,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "default": {
+      "status": 200,
+      "responseSha256": "1c2329ccc44702bc150ee6e84460a8d9606fd13341d47d8150fdd182eb4c262a",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        }
+      },
+      "requestId": "gen-1798611993-fUhYjV1NixHAyDQgizKA",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 97,
+        "completion_tokens": 35,
+        "total_tokens": 132,
+        "cost": 7.11e-05,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 7.11e-05,
+          "upstream_inference_prompt_cost": 2.91e-05,
+          "upstream_inference_completions_cost": 4.2e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 19,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-high": {
+      "status": 200,
+      "responseSha256": "f214ce6e61cc75ef482ad29f84ff26e374bbb0f1ef2ca6660045235f5c4f3ef5",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "reasoning": {
+          "effort": "high"
+        }
+      },
+      "requestId": "gen-1798611996-Ozy8gbGX0KSxFZvzftBr",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 97,
+        "completion_tokens": 31,
+        "total_tokens": 128,
+        "cost": 6.63e-05,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 6.63e-05,
+          "upstream_inference_prompt_cost": 2.91e-05,
+          "upstream_inference_completions_cost": 3.72e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 15,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-low": {
+      "status": 200,
+      "responseSha256": "464c4f893a4045fa6b9e4e34c3b03d781f7334574b049612470fdf8f15bd151f",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "reasoning": {
+          "effort": "low"
+        }
+      },
+      "requestId": "gen-1798611994-Oyo1O8vHeypynQ9nMY5S",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 97,
+        "completion_tokens": 22,
+        "total_tokens": 119,
+        "cost": 5.55e-05,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 5.55e-05,
+          "upstream_inference_prompt_cost": 2.91e-05,
+          "upstream_inference_completions_cost": 2.64e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 6,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-max": {
+      "status": 200,
+      "responseSha256": "4d13aeefa1461b36e55878e3f191c31dce93a92c0bbfc9632dee2798b3178235",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "reasoning": {
+          "effort": "max"
+        }
+      },
+      "requestId": "gen-1798611997-47IcYyD2iH0SySytaIE0",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 97,
+        "completion_tokens": 32,
+        "total_tokens": 129,
+        "cost": 6.75e-05,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 6.75e-05,
+          "upstream_inference_prompt_cost": 2.91e-05,
+          "upstream_inference_completions_cost": 3.84e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-medium": {
+      "status": 200,
+      "responseSha256": "d2accf54ddeaf25605f7519fa36c8fd4d6c6d755c4dc1556b9a0958b6cabaecd",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "requestId": "gen-1798611995-eydaX8WgeFZfIJSCDtN4",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 97,
+        "completion_tokens": 24,
+        "total_tokens": 121,
+        "cost": 5.79e-05,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 5.79e-05,
+          "upstream_inference_prompt_cost": 2.91e-05,
+          "upstream_inference_completions_cost": 2.88e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 8,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-minimal": {
+      "status": 200,
+      "responseSha256": "0ce3086146c14200cf0a89f1ca258fef9c01db3d66dd05f7c34f5a3f670899ab",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "reasoning": {
+          "effort": "minimal"
+        }
+      },
+      "requestId": "gen-1798611994-OpovFWfQ3x6ScPDgpkjP",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 97,
+        "completion_tokens": 30,
+        "total_tokens": 127,
+        "cost": 6.51e-05,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 6.51e-05,
+          "upstream_inference_prompt_cost": 2.91e-05,
+          "upstream_inference_completions_cost": 3.6e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 14,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "effort-none": {
+      "status": 400,
+      "responseSha256": "c16ea617ac31c062c094064275186f1393392d5588a283ef34d927341e0fcd32",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "reasoning": {
+          "effort": "none"
+        }
+      },
+      "error": "Reasoning is mandatory for this endpoint and cannot be disabled."
+    },
+    "effort-xhigh": {
+      "status": 200,
+      "responseSha256": "7cf0e57282b9a6f0c48c49e41385884e0f974d775a35809a151bc0dd91f6c893",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "reasoning": {
+          "effort": "xhigh"
+        }
+      },
+      "requestId": "gen-1798611996-yFoHem1iV0zWW6XA9v2f",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 97,
+        "completion_tokens": 23,
+        "total_tokens": 120,
+        "cost": 5.67e-05,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 5.67e-05,
+          "upstream_inference_prompt_cost": 2.91e-05,
+          "upstream_inference_completions_cost": 2.76e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 7,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "ends-with-assistant": {
+      "status": 200,
+      "responseSha256": "fbf74df19049bc66890f50e3b5bc06c2de872235c467f6dfd6aa5d3a079f4b7c",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          },
+          {
+            "role": "assistant",
+            "content": "o"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        }
+      },
+      "requestId": "gen-1798612005-b9EO2OZgcCUbx53LTcbE",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 121,
+        "completion_tokens": 94,
+        "total_tokens": 215,
+        "cost": 0.0001491,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001491,
+          "upstream_inference_prompt_cost": 3.63e-05,
+          "upstream_inference_completions_cost": 0.0001128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 78,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "reasoning-off": {
+      "status": 400,
+      "responseSha256": "c16ea617ac31c062c094064275186f1393392d5588a283ef34d927341e0fcd32",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "reasoning": {
+          "enabled": false
+        }
+      },
+      "error": "Reasoning is mandatory for this endpoint and cannot be disabled."
+    },
+    "replay-1": {
+      "status": 200,
+      "responseSha256": "ad1f28a3ecde25336fd63ee1d538d79be6a43d8b30115302c530690b811851b7",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 8000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "reasoning": {
+          "effort": "high"
+        }
+      },
+      "requestId": "gen-1798612006-Q9uR4TH9yOu8FAVdMBFk",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 132,
+        "completion_tokens": 851,
+        "total_tokens": 983,
+        "cost": 0.0010608,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0010608,
+          "upstream_inference_prompt_cost": 3.96e-05,
+          "upstream_inference_completions_cost": 0.0010212
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 537,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "replay-2": {
+      "status": 200,
+      "responseSha256": "fb2cedda99e4d06bc7bb7c726feaff73b16b81e5d92e7b3e9dad687d6490781c",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 8000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number."
+          },
+          {
+            "role": "assistant",
+            "content": "Let \\(s(n)\\) be the digit sum. Since \\(n\\) is divisible by 3, \\(s(n)\\) is divisible by 3. Also \\(s(n)\\) must be a multiple of 7.\n\nFor \\(n\\le 2000\\), the maximum digit sum is \\(28\\) (at \\(1999\\)). The multiples of 7 in range are \\(7,14,21,28\\), and only \\(21\\) is divisible by 3. Moreover, \\(21\\equiv 3\\pmod 9\\), so \\(n\\) is divisible by 3 but not by 9. Thus we simply need digit sum \\(21\\).\n\n- For \\(1\\le n\\le 999\\), write \\(n\\) as three digits \\(a,b,c\\). The number of solutions to \\(a+b+c=21\\) with digits \\(0\\)–\\(9\\) is\n  \\[\n  \\binom{23}{2}-3\\binom{13}{2}+3=28.\n  \\]\n- For \\(1000\\le n\\le 1999\\), the leading digit is 1, so the remaining digits sum to \\(20\\). The count is\n  \\[\n  \\binom{22}{2}-3\\binom{12}{2}+3=36.\n  \\]\n- \\(2000\\) has digit sum \\(2\\).\n\nTherefore, the required number is \\(28+36=\\boxed{64}\\).",
+            "refusal": null,
+            "reasoning": "I should compute. Should carefully derive count. I can simulate mentally via structured enumeration or derive using 3 digit / 4 digit ranges. n 1..2000, digit sum divisible 7 and n divisible by3 not9. Since n mod3 = digit sum mod3. n divisible by3 => s divisible by3. n not divisible by9 => s not divisible by9. Also s divisible by7 => s ≡0 mod7 and s≡3 or6 mod9. So s mod63 possibilities? s ≤28 for ≤1999? 1999 sum28, 2000 sum2. s multiples of7: 0,7,14,21,28. Exclude s=0? n>=1 and s divisible3 eliminates 0,7,28? s=28 mod3=1 no. Candidates s=21 (mod3=0, mod9=3) and s=14? mod3 2 no. s=7 mod3 1. Only s=21? Check s=... 0 divisible3 and9 excluded. So simply digit sum 21! Since n divisible by3 and digit sum mult7 implies sum in {21} within max28? Also s= ? 7*3=21, 7*? 42 too high. s=21 works mod9=3 so not /9. Count n 1..2000 with digit sum21.\n\nCount 1..1999 digit sum21 plus 2000 no. Represent numbers 0000 to1999 (4 digits, first 0 or1), sum21. Exclude 0000 not relevant sum. Count solutions a (0 or1), b,c,d digits 0-9 sum =21-a.\n\na=0: b+c+d=21. Count without upper: C(23,2)=253. subtract any variable ≥10: set b'=b-10 sum11 => C(13,2)=78 each *3 =234. add intersections two ≥10: sum1 => C(3,2)? number solutions x+y+z=1 =3, pairs 3 =>9. So 253-234+9=28. Alternatively 28.\n\na=1: b+c+d=20. C(22,2)=231 -3*C(12,2)=3*66=198 + intersections sum0: C(2,2)? solutions sum0 =1, pairs3 =>3. total36. So total64. Verify a=1 sum20 count 36 yes. Answer 64. I'll respond concisely reasoning.",
+            "reasoning_details": [
+              {
+                "type": "reasoning.text",
+                "text": "I should compute. Should carefully derive count. I can simulate mentally via structured enumeration or derive using 3 digit / 4 digit ranges. n 1..2000, digit sum divisible 7 and n divisible by3 not9. Since n mod3 = digit sum mod3. n divisible by3 => s divisible by3. n not divisible by9 => s not divisible by9. Also s divisible by7 => s ≡0 mod7 and s≡3 or6 mod9. So s mod63 possibilities? s ≤28 for ≤1999? 1999 sum28, 2000 sum2. s multiples of7: 0,7,14,21,28. Exclude s=0? n>=1 and s divisible3 eliminates 0,7,28? s=28 mod3=1 no. Candidates s=21 (mod3=0, mod9=3) and s=14? mod3 2 no. s=7 mod3 1. Only s=21? Check s=... 0 divisible3 and9 excluded. So simply digit sum 21! Since n divisible by3 and digit sum mult7 implies sum in {21} within max28? Also s= ? 7*3=21, 7*? 42 too high. s=21 works mod9=3 so not /9. Count n 1..2000 with digit sum21.\n\nCount 1..1999 digit sum21 plus 2000 no. Represent numbers 0000 to1999 (4 digits, first 0 or1), sum21. Exclude 0000 not relevant sum. Count solutions a (0 or1), b,c,d digits 0-9 sum =21-a.\n\na=0: b+c+d=21. Count without upper: C(23,2)=253. subtract any variable ≥10: set b'=b-10 sum11 => C(13,2)=78 each *3 =234. add intersections two ≥10: sum1 => C(3,2)? number solutions x+y+z=1 =3, pairs 3 =>9. So 253-234+9=28. Alternatively 28.\n\na=1: b+c+d=20. C(22,2)=231 -3*C(12,2)=3*66=198 + intersections sum0: C(2,2)? solutions sum0 =1, pairs3 =>3. total36. So total64. Verify a=1 sum20 count 36 yes. Answer 64. I'll respond concisely reasoning.",
+                "format": "unknown",
+                "index": 0
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "reasoning": {
+          "effort": "high"
+        }
+      },
+      "requestId": "gen-1798612011-PXFvkdAEQB7hfGse3s8c",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 1008,
+        "completion_tokens": 25,
+        "total_tokens": 1033,
+        "cost": 0.0003324,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0003324,
+          "upstream_inference_prompt_cost": 0.0003024,
+          "upstream_inference_completions_cost": 3e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 9,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "sampling-seed": {
+      "status": 200,
+      "responseSha256": "b664afa9b8e69b46e922cb8e43daac32b8baa207f3606d07434462813726ffcb",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "seed": 7
+      },
+      "requestId": "gen-1798612000-n2oOC93lSMEbqSPrijbm",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 97,
+        "completion_tokens": 44,
+        "total_tokens": 141,
+        "cost": 8.19e-05,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 8.19e-05,
+          "upstream_inference_prompt_cost": 2.91e-05,
+          "upstream_inference_completions_cost": 5.28e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 28,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "sampling-temperature": {
+      "status": 200,
+      "responseSha256": "72ae3808979d13ed833dacb7f615d0bf9478b95364d2d6f9e708425b53ef8313",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "temperature": 0.5
+      },
+      "requestId": "gen-1798611998-VtZqfi6XBDxjxB4zhu1J",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 97,
+        "completion_tokens": 38,
+        "total_tokens": 135,
+        "cost": 7.47e-05,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 7.47e-05,
+          "upstream_inference_prompt_cost": 2.91e-05,
+          "upstream_inference_completions_cost": 4.56e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 22,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "sampling-top_k": {
+      "status": 200,
+      "responseSha256": "c4d11f589e3f623c9d209da80bc8462f6511c58563b648f23c6f232b894d75fb",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "top_k": 40
+      },
+      "requestId": "gen-1798611999-uCTD3dkeDjkMjLmO7Gv0",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 97,
+        "completion_tokens": 38,
+        "total_tokens": 135,
+        "cost": 7.47e-05,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 7.47e-05,
+          "upstream_inference_prompt_cost": 2.91e-05,
+          "upstream_inference_completions_cost": 4.56e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 22,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "sampling-top_p": {
+      "status": 200,
+      "responseSha256": "c4fc307e0ea093b3c7fe595d68d2f728891eb07b03465204b3e136ce1fea6235",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "Reply with the single word: ok"
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "top_p": 0.9
+      },
+      "requestId": "gen-1798611998-5DwmMno7sdXQjip4v0Vr",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 97,
+        "completion_tokens": 39,
+        "total_tokens": 136,
+        "cost": 7.59e-05,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 7.59e-05,
+          "upstream_inference_prompt_cost": 2.91e-05,
+          "upstream_inference_completions_cost": 4.68e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 23,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-auto": {
+      "status": 200,
+      "responseSha256": "7911d0e543892574efbf9fc6ff868011ceed8834d3532711c3a643bbd0366d75",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is the weather in Oslo? Use the tool."
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "get_weather",
+              "description": "Read the current weather of one city.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "tool_choice": "auto"
+      },
+      "requestId": "gen-1798612001-77w8A4WUBi9XkdeETCN0",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "tool_calls",
+      "usage": {
+        "prompt_tokens": 186,
+        "completion_tokens": 75,
+        "total_tokens": 261,
+        "cost": 0.0001458,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001458,
+          "upstream_inference_prompt_cost": 5.58e-05,
+          "upstream_inference_completions_cost": 9e-05
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 22,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-forced": {
+      "status": 200,
+      "responseSha256": "b5ebce1677c2639cc3121f7405829ea2369121cbdd7d25d18e74ae2c2c9c1307",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is the weather in Oslo? Use the tool."
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "get_weather",
+              "description": "Read the current weather of one city.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "tool_choice": "required"
+      },
+      "requestId": "gen-1798612004-VGzxhBMmzQMwrCI3vw6g",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "tool_calls",
+      "usage": {
+        "prompt_tokens": 222,
+        "completion_tokens": 90,
+        "total_tokens": 312,
+        "cost": 0.0001746,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0001746,
+          "upstream_inference_prompt_cost": 6.66e-05,
+          "upstream_inference_completions_cost": 0.000108
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 37,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "tool-named": {
+      "status": 404,
+      "responseSha256": "3a622c0ad62dc34b5d335b9b04e93d3c5e02a38d2d36ac3a6ac5ef1f1f57110e",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is the weather in Oslo? Use the tool."
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "get_weather",
+              "description": "Read the current weather of one city.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "tool_choice": {
+          "type": "function",
+          "function": {
+            "name": "get_weather"
+          }
+        }
+      },
+      "error": "No endpoints found for moonshotai/kimi-k3.2-flash. Every candidate endpoint was removed during routing: Filter by Tool Compatibility removed moonshotai; Filter by Fallback removed modal/mxfp4."
+    },
+    "tool-none": {
+      "status": 200,
+      "responseSha256": "87ac1000a6cf3aa3f8a823e89943594e0a2f412ead7e9211247b92d302790c6b",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "max_tokens": 1500,
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is the weather in Oslo? Use the tool."
+          }
+        ],
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "name": "get_weather",
+              "description": "Read the current weather of one city.",
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        ],
+        "tool_choice": "none"
+      },
+      "requestId": "gen-1798612002-O0C1lzNJJ4vjINWGsqVw",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "prompt_tokens": 101,
+        "completion_tokens": 205,
+        "total_tokens": 306,
+        "cost": 0.0002763,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0002763,
+          "upstream_inference_prompt_cost": 3.03e-05,
+          "upstream_inference_completions_cost": 0.000246
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 141,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      }
+    },
+    "image-0": {
+      "status": 200,
+      "requestSha256": "6c1362f9dfdf3c6c3078753e1bc4436bb2239c64da6a3c3df8c733b15ef91468",
+      "responseSha256": "7144b800b627500c08d2d82008405241c819b1b7b84e81cf7685cf3dfc56a4df",
+      "requestId": "gen-1798612068-tGkMpR9BdJpUalntTgcC",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 102,
+        "output": 32,
+        "reasoning": 13,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "Black and white."
+    },
+    "output-schema": {
+      "status": 200,
+      "requestSha256": "d790102553eed80ebc5bbce75d2b9f9e8a0a607e7c5047e6b85ec694473b6a75",
+      "responseSha256": "36a9e7cd83fe04634c200a427cb6cee217160d338d825a95dbc3faca56cd4121",
+      "requestId": "gen-1798612068-TO4IGq5d5Sz1BbhH9aMB",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 213,
+        "output": 58,
+        "reasoning": 25,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "{\"city\":\"Paris\",\"country\":\"France\",\"population_millions\":2.1}",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "What is the capital of France, and roughly how many people live in the city proper?"
+          }
+        ],
+        "reasoning": {
+          "effort": "high"
+        },
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "answer",
+            "strict": true,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "city": {
+                  "type": "string"
+                },
+                "country": {
+                  "type": "string"
+                },
+                "population_millions": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "city",
+                "country",
+                "population_millions"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    "image-192": {
+      "status": 200,
+      "requestSha256": "670bb74cccfa29c382c7c10b39dd0a47c3a45b7c7d26090535351145520de450",
+      "responseSha256": "869aa2c885007ba470d8b68afaa96fe6e76abe04f70cef983df8455b29182f11",
+      "requestId": "gen-1798612068-PMTUTGfpGhlqCTCoKhaJ",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 26,
+        "reasoning": 7,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "Red, blue."
+    },
+    "image-384": {
+      "status": 200,
+      "requestSha256": "1a1e50eb53a60fcee96ce4071a3c7446a69fe4ca23ef695ef27147dd0ec8d808",
+      "responseSha256": "eb48d4378952121f5af2cc62bf9e0382551b876dfc51898181110df25aa8fcae",
+      "requestId": "gen-1798612068-kWEyfft3Oa2mnhryaKuC",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 210,
+        "output": 25,
+        "reasoning": 6,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "Red, blue."
+    },
+    "image-1024": {
+      "status": 200,
+      "requestSha256": "9f02257c496116ae6f304cd69f28b2423e1cc48e2694d06935bd471ae46a0e92",
+      "responseSha256": "d085f017b243573fa795fdb7612fb85b8877a417d011e086dadf7898a83d6147",
+      "requestId": "gen-1798612068-QMWd9Wd3CJAsEJlidWhK",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 737,
+        "output": 24,
+        "reasoning": 5,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "Red, blue."
+    },
+    "image-768": {
+      "status": 200,
+      "requestSha256": "463745c91a8e6b6cb9003f1ce42b903f83714c90d7b4dd4a74674285ac09eb16",
+      "responseSha256": "cc308e8e3f161b014cba187c153a4b133b75758e97d58a4c8f9646f6f5f776c0",
+      "requestId": "gen-1798612068-Li4WgONA58Mrz91MSwOH",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 471,
+        "output": 24,
+        "reasoning": 5,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "Red and blue."
+    },
+    "think-low-3": {
+      "status": 200,
+      "requestSha256": "daab6bfd66c0cbd709f1eb637d545639cc12426dfc2b731c4769bdcde50ecaf9",
+      "responseSha256": "3c03c3b98368b0821720407228b6a6676cee186bd3185b91fedc4a87d57e9e74",
+      "requestId": "gen-1798612068-FdpMX8ex0Hg3oyNkHloz",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 266,
+        "reasoning": 250,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "52",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. (3)"
+          }
+        ],
+        "reasoning": {
+          "effort": "low"
+        }
+      }
+    },
+    "think-low-1": {
+      "status": 200,
+      "requestSha256": "9e4d2febc0c349ab055b2d82c4c80df8593155ffe96034e490689e7f06c37430",
+      "responseSha256": "853f5f48305578133a2a7efdea54d67058e8568e95445c74467f89081a350421",
+      "requestId": "gen-1798612068-jlfHNHTi5MqNwxIwHtb8",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 377,
+        "reasoning": 361,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "64",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. (1)"
+          }
+        ],
+        "reasoning": {
+          "effort": "low"
+        }
+      }
+    },
+    "think-low-2": {
+      "status": 200,
+      "requestSha256": "742926c8164441fd50dfe40db4dd3e5c80eb9481cc9278b11cb63d586222318b",
+      "responseSha256": "93101beda625f863e11e2fc65ea527afb37257ad50cfca31e9faf49a5897c90c",
+      "requestId": "gen-1798612068-LqqFMXANJ7Jk9liI4ubo",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 348,
+        "reasoning": 332,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "64",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. (2)"
+          }
+        ],
+        "reasoning": {
+          "effort": "low"
+        }
+      }
+    },
+    "think-medium-1": {
+      "status": 200,
+      "requestSha256": "98b5df7aa132cb7939c4f063da8a31cc8b5902dd216bbfe051c8da3177891067",
+      "responseSha256": "d2014c96efb6b14896fd44a67325260bcb683a72f8450378f306d5d8a1c875c1",
+      "requestId": "gen-1798612068-WQsWeLP0vKNGvE88OsVN",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 422,
+        "reasoning": 406,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "52",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. (1)"
+          }
+        ],
+        "reasoning": {
+          "effort": "medium"
+        }
+      }
+    },
+    "think-medium-3": {
+      "status": 200,
+      "requestSha256": "e47cbc7d01816f7c87988cac06e23722a8907ff2841a7cc78af92d22847b2453",
+      "responseSha256": "8b0e26497e0e6f1dee592b157ffb1c865206f2ac71fefae6aa5f04c9168de611",
+      "requestId": "gen-1798612068-pEGwFVwIt4Oi0nu5rXWT",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 670,
+        "reasoning": 470,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "Since \\(n\\) is divisible by \\(3\\) but not \\(9\\), its digit sum \\(s\\) satisfies \\(s\\equiv 3\\) or \\(6\\pmod 9\\). Also \\(s\\) is a multiple of \\(7\\), and for \\(n\\le 2000\\), the possible multiples of \\(7\\) ",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. (3)"
+          }
+        ],
+        "reasoning": {
+          "effort": "medium"
+        }
+      }
+    },
+    "think-medium-2": {
+      "status": 200,
+      "requestSha256": "dbc9e98a0eb09c4332ffb6b644d027cfccacb1519ee5053c1f036450c582c0d8",
+      "responseSha256": "bb19a59f0b8f197f9855bdc6e359bb9ca0e84025c9ed64080f2266e1bd5b16a1",
+      "requestId": "gen-1798612068-o9MSpCKfe3EADrGPzrcu",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 736,
+        "reasoning": 550,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "The digit sum must be divisible by \\(7\\), so it can be \\(7,14,21,\\) or \\(28\\). Since \\(n\\) is divisible by \\(3\\) but not \\(9\\), \\(n\\equiv 3,6\\pmod 9\\). The digit sum is congruent to \\(n\\pmod 9\\); only",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. (2)"
+          }
+        ],
+        "reasoning": {
+          "effort": "medium"
+        }
+      }
+    },
+    "think-high-1": {
+      "status": 200,
+      "requestSha256": "a1f9be4105d75c23fd071913e2c5e286eb6897e175c82ffc88b1761bea8f5ab4",
+      "responseSha256": "058a3d45ef38da69b4c78242c79b5e1843e77296764c9ed151a2af88ea0c6803",
+      "requestId": "gen-1798612068-OWGSaQVPz3kgYdmTgicZ",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 943,
+        "reasoning": 598,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "A number is congruent modulo \\(9\\) to its digit sum. Since it must be divisible by \\(3\\) but not \\(9\\), its digit sum must be congruent to \\(3\\) or \\(6\\pmod 9\\).\n\nFor \\(n\\le 2000\\), the digit sum is a",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. (1)"
+          }
+        ],
+        "reasoning": {
+          "effort": "high"
+        }
+      }
+    },
+    "think-xhigh-2": {
+      "status": 200,
+      "requestSha256": "c6b0741d29605e6ac92cb9a730f7921fc7fe7439d9e9a251c342440ca1cf4919",
+      "responseSha256": "b8b0c5bb2d47135ee1f85d6ec1318a33de77927b7c02a29fd9b73c2cb1a2f08f",
+      "requestId": "gen-1798612068-1EEuMVJ2AzRa4VrJNZLr",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 1124,
+        "reasoning": 803,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "For \\(1 \\le n \\le 2000\\), the maximum digit sum is \\(28\\) (attained at \\(1999\\)). A number is divisible by \\(3\\) exactly when its digit sum is, and divisible by \\(9\\) exactly when its digit sum is.\n\nT",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. (2)"
+          }
+        ],
+        "reasoning": {
+          "effort": "xhigh"
+        }
+      }
+    },
+    "think-high-2": {
+      "status": 200,
+      "requestSha256": "3af42573c6032423ffc98d7dfa34859a13a3c443353881ad75d5b7d6ac35fa59",
+      "responseSha256": "cfa14059bb8c9722ed7097167791e2aead8df21fe474209cac5829c6b8362a89",
+      "requestId": "gen-1798612068-yxvT1POucCcn07crBMgD",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 1111,
+        "reasoning": 741,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "A number and its digit sum are congruent modulo \\(9\\). Since \\(n\\) is divisible by \\(3\\) but not by \\(9\\), we have\n\\[\nn\\equiv 3 \\text{ or } 6 \\pmod 9,\n\\]\nso its digit sum \\(s(n)\\) must also be congrue",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. (2)"
+          }
+        ],
+        "reasoning": {
+          "effort": "high"
+        }
+      }
+    },
+    "think-xhigh-3": {
+      "status": 200,
+      "requestSha256": "d663b3e2c5d8135e449ad92d28c6045679d754da555dde22195effea196043ea",
+      "responseSha256": "50836359f4d3ae39ba94dca9cbc17537aa3c0cfbfe834aeaacf958dfb659daa5",
+      "requestId": "gen-1798612068-9MrBhfYsmc6Ti3AQkzQi",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 1172,
+        "reasoning": 856,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "A number is divisible by \\(3\\) but not by \\(9\\) exactly when its digit sum is congruent to \\(3\\) or \\(6 \\pmod 9\\).\n\nFor \\(1\\le n\\le 2000\\), the digit sum is at most \\(28\\) (attained by \\(1999\\)). The ",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. (3)"
+          }
+        ],
+        "reasoning": {
+          "effort": "xhigh"
+        }
+      }
+    },
+    "think-high-3": {
+      "status": 200,
+      "requestSha256": "1144717e21358679e7315544cf85b978ed776d416ae312608014a3ba5bfa013e",
+      "responseSha256": "1c2ea1f6775b327e2a654e7af8701efc4f28e607615e123e9593984dddc5561c",
+      "requestId": "gen-1798612068-89XQPyUuKdmXIj1XqGya",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 1313,
+        "reasoning": 1114,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "Since divisibility by 3 and 9 depends on the digit sum, the digit sum \\(s\\) must satisfy \\(s\\equiv 3\\) or \\(6\\pmod 9\\). Also \\(s\\equiv0\\pmod7\\), and \\(s\\le28\\) for \\(n\\le2000\\).\n\nChecking \\(s=7,14,21,",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. (3)"
+          }
+        ],
+        "reasoning": {
+          "effort": "high"
+        }
+      }
+    },
+    "think-xhigh-1": {
+      "status": 200,
+      "requestSha256": "d6420cb6f510ca04ac6c27c1f50e277945c173eaf1dd3404ccbd40010920c47d",
+      "responseSha256": "c7108e2e48bbb22f29358772126728846c4cc4f041165753b47f37eb5795313b",
+      "requestId": "gen-1798612068-7dqGQEhbbShqm6ldUiAp",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 1385,
+        "reasoning": 1103,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "A number is divisible by 3 (respectively, by 9) exactly when its digit sum is divisible by 3 (respectively, by 9). So the digit sum must be divisible by \\(3\\cdot7=21\\), but not by \\(9\\).\n\nFor \\(1\\le n",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. (1)"
+          }
+        ],
+        "reasoning": {
+          "effort": "xhigh"
+        }
+      }
+    },
+    "think-max-1": {
+      "status": 200,
+      "requestSha256": "17a67d1571f48aec26c8560c68fab0e7aa4b68a38468ef950e1b987c0f90ce22",
+      "responseSha256": "5e0f0de2b84aa75b24f49e3a27273f70be5ae7af8fd205ebfbda95fa90297852",
+      "requestId": "gen-1798612068-YgajpKPwBNesh2Cn9LDc",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 1856,
+        "reasoning": 1527,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "Let \\(s(n)\\) be the digit sum. For \\(1\\le n\\le 2000\\), the maximum digit sum is \\(s(1999)=28\\), so\n\\[\ns(n)\\in\\{7,14,21,28\\}\n\\]\nif it is divisible by \\(7\\).\n\nSince \\(n\\equiv s(n)\\pmod 9\\), and \\(n\\) mu",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. (1)"
+          }
+        ],
+        "reasoning": {
+          "effort": "max"
+        }
+      }
+    },
+    "think-max-3": {
+      "status": 200,
+      "requestSha256": "c0394344aabf047f79e8a803b1e9423e047553be666e0dcd2c9c3dadfc713dd6",
+      "responseSha256": "141263c470a4c3a56e53fb36ad9fdaf923c379e1610132d26c0bb09ba4ace31b",
+      "requestId": "gen-1798612068-61SqAvRoecRrXLqjn19S",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 2266,
+        "reasoning": 1852,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "Let \\(s(n)\\) be the digit sum. Since \\(n\\) is divisible by \\(3\\) but not by \\(9\\), we must have \\(s(n)\\equiv 3\\pmod 9\\) or \\(s(n)\\equiv 6\\pmod 9\\). In particular, \\(s(n)\\) is divisible by \\(3\\).\n\nBeca",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. (3)"
+          }
+        ],
+        "reasoning": {
+          "effort": "max"
+        }
+      }
+    },
+    "think-max-2": {
+      "status": 200,
+      "requestSha256": "357cb55814bb802c8ebacdf375dde8faaef1ba056c8e21ed177f8a89dd19b693",
+      "responseSha256": "e02c91befde31a44d2e26dd734e7887b6b7baca6b356410db538973c3c90d7b7",
+      "requestId": "gen-1798612068-QatQG59dcMbzdAC9ZRuG",
+      "provider": "Moonshot AI",
+      "upstreamModel": "moonshotai/kimi-k3.2-flash",
+      "finish": "stop",
+      "usage": {
+        "input": 135,
+        "output": 2329,
+        "reasoning": 1990,
+        "image": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        }
+      },
+      "reply": "For \\(n\\le 2000\\), the maximum digit sum is \\(1+9+9+9=28\\). Thus a digit sum divisible by \\(7\\) can only be\n\\[\n7,\\ 14,\\ 21,\\ \\text{or }28.\n\\]\n\nSince \\(n\\) is divisible by \\(3\\), its digit sum must als",
+      "request": {
+        "model": "moonshotai/kimi-k3.2-flash",
+        "provider": {
+          "order": [
+            "moonshotai"
+          ],
+          "allow_fallbacks": false
+        },
+        "max_tokens": 16000,
+        "messages": [
+          {
+            "role": "user",
+            "content": "How many integers n with 1 <= n <= 2000 have a digit sum divisible by 7 and are themselves divisible by 3 but not by 9? Reason carefully, then give the number. (2)"
+          }
+        ],
+        "reasoning": {
+          "effort": "max"
+        }
+      }
+    }
+  }
+}

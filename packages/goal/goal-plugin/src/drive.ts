@@ -15,6 +15,7 @@ export const BEGINNINGS = [RUN_STARTED, OPENED]
 const MESSAGES = [PERSON, 'message.system_reminder']
 const isMessage = ({ kind }: RoundEntry): boolean => MESSAGES.includes(kind)
 export const ROUND_KINDS = [RUN_STARTED, ...MESSAGES]
+export const ENDS = ['run.terminal']
 
 /** Whether a session drives itself, in the order its conditions read it: the last change of the mode,
  * what its creation named, the default of its definition. */
@@ -84,6 +85,20 @@ export const openedIn =
     )
     const input = began === -1 ? undefined : entries.slice(began).find(isMessage)
     return input === undefined ? 'more' : { since: input.id, text: wordsOf(input.payload) }
+  }
+
+type Ended = Readonly<{
+  terminal?: Readonly<{ run?: unknown }>
+  end?: Readonly<{ failure?: Readonly<{ kind?: unknown }> | null }> | null
+}>
+/** The kind of failure this round ended with, among these entries, newest first. Empty when its end names none. */
+export const failureIn =
+  (run: string) =>
+  (entries: readonly RoundEntry[]): string | 'more' => {
+    const found = entries.find(({ payload }) => (payload as Ended).terminal?.run === run)
+    if (found === undefined) return 'more'
+    const kind = (found.payload as Ended).end?.failure?.kind
+    return typeof kind === 'string' ? kind : ''
   }
 
 /** Whether the latest round is the first one of a segment that follows another, by what began last, newest first. */

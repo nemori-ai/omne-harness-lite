@@ -38,6 +38,8 @@ export const SettingPresentationSchema = z.strictObject({
   unit: text.optional(),
   /** What it opens is a person's own to open: it is read by everybody, and no agent writes it. */
   byPerson: z.literal(true).optional(),
+  /** Told to a person where a session that can have the item of its own begins: what they should know before the first words. */
+  opening: text.optional(),
   experiment: SettingExperimentSchema.optional(),
   retired: SettingRetiredSchema.optional(),
   enumLabels: z
@@ -56,6 +58,8 @@ export const SettingItemSchema = z.strictObject({
   sensitivity: z.enum(['ordinary', 'secret']),
   /** The person can set it for one session as well; absent, the tenant is the innermost layer. */
   perSession: z.literal(true).optional(),
+  /** Only the sessions a person leads with one of these agent definitions have it of their own; absent, every session. */
+  sessionsOf: z.array(text).min(1).max(64).optional(),
 })
 export const SettingDefinitionsSchema = z.strictObject({
   providerId: SettingsIdSchema,

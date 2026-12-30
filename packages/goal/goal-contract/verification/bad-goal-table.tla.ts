@@ -20,7 +20,8 @@ function apply(event: GoalEvent, by: 'person' | 'creator' | 'work'): readonly Ef
   const before = state
   const step = transition(before, event)
   if (step.kind === 'refused') return []
-  if (step.kind === 'changed') state = step.next
+  // How often it broke off is the matter of goal-goes-on.
+  if (step.kind === 'changed') state = { ...step.next, interrupted: undefined } as GoalState
   const after = state
   if (before.status !== 'none' && after.status !== 'none') {
     const newGoal = after.generation !== before.generation
@@ -67,14 +68,23 @@ export const doLooks = () => {
 }
 const VERDICTS: Readonly<Record<string, Verdict>> = {
   achieved: { row: 1 },
-  waits: { row: 2, hand: ['A1'] },
+  waits: { row: 2, hand: ['A1'], asks: ['A2'] },
   exit: { row: 5, exit: 'X1', counts: 'failure' },
   hopeless: { row: 7 },
   stalled: { row: 8, stalled: 9, gap: { open: 1, remaining: {} } },
-  mute: { row: 9 },
+  mute: { row: 9, again: false },
+  silent: { row: 9, again: true },
   goOn: { row: 10, stalled: 1, gap: { open: 1, remaining: {} } },
 }
-type Ruling = 'achieved' | 'waits' | 'exit' | 'hopeless' | 'stalled' | 'mute' | 'goOn'
+type Ruling = 'achieved' | 'waits' | 'exit' | 'hopeless' | 'stalled' | 'mute' | 'silent' | 'goOn'
+/** A round broke off: the goal goes on later, or stops. */
+export const doBreaksOff = (again: boolean) => {
+  const before = state
+  const effects = apply({ kind: 'interrupt', again }, 'work')
+  const goesOn = before.status === 'active' && again
+  if (effects.includes('again') !== goesOn) fault('a goal that broke off was left alone')
+  if (!live(before) && state !== before) fault('nothing broke off here')
+}
 export const doRules = (ruling: Ruling) => {
   if (seen === null || (ruling === 'goOn' && seen.rounds === ROUNDS)) return
   const at = seen

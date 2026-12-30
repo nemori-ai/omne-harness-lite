@@ -12,6 +12,15 @@ export type OwnSetting = Extract<
 >['body']['settings'][number]
 type Presence = OwnSetting['own']
 
+/** Sets one of them for every session of the tenant; null when it holds, else the outcome. Offered by the module that owns the settings of a tenant. */
+export type GeneralSettings = Readonly<{
+  set(
+    tenant: string,
+    setting: OwnSetting['setting'],
+    value: Readonly<{ kind: 'boolean'; value: boolean }>,
+  ): Promise<string | null>
+}>
+
 export type SwitchPick = 'outer' | 'on' | 'off'
 /** A setting that is on or off, as the menu of a session offers it. */
 export type SwitchChoice = Readonly<{

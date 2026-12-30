@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { sameKey, type Batch, type BatchKey } from './awaited.ts'
 import { CriterionIdSchema, type CriterionId } from './body.ts'
+import type { GoalLimits } from './limits.ts'
 import { evidence, type EvidenceStep } from './observe.ts'
 import type { GoalRecord } from './record.ts'
 
@@ -43,9 +44,10 @@ export function reran(
     results: readonly Ran[]
     written: string
     running: boolean
+    limits: GoalLimits
   }>,
 ): ReranStep {
-  const { key, written, running } = input
+  const { key, written, running, limits } = input
   const { batch } = record.examination
   if (input.generation !== record.state.generation) return { kind: 'dropped' }
   if (batch === null || !sameKey(batch.key, key)) return { kind: 'dropped' }
@@ -65,6 +67,6 @@ export function reran(
     const next = { ...record, version: record.version + 1, examination }
     return { kind: 'next', record: next, told: null, examine: rest }
   }
-  const step = evidence(record, { key, written, running, answers: ran, unread: rest })
+  const step = evidence(record, { key, written, running, limits, answers: ran, unread: rest })
   return step.kind === 'next' ? { ...step, examine: [] } : step
 }

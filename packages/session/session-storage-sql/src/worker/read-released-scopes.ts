@@ -19,13 +19,11 @@ export default handler('session.released-scopes', (raw, port) => {
   const rows = rowsOf(
     port,
     `SELECT session, scope, data FROM sl_released_scope_idx
-      WHERE tenant = ? ${input.after === null ? '' : 'AND (session > ? OR (session = ? AND scope > ?))'}
+      WHERE tenant = ? ${input.after === null ? '' : 'AND (session, scope) > (?, ?)'}
       ORDER BY session, scope LIMIT ?`,
     [
       input.tenant,
-      ...(input.after === null
-        ? []
-        : [input.after.session, input.after.session, input.after.scope]),
+      ...(input.after === null ? [] : [input.after.session, input.after.scope]),
       BigInt(input.limit + 1),
     ],
   )

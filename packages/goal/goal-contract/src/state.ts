@@ -16,11 +16,11 @@ export const PauseSchema = z.discriminatedUnion('by', [
   z.strictObject({ by: z.literal('person') }),
   z.strictObject({
     by: z.literal('verdict'),
-    row: z.union([z.literal(5), z.literal(6), z.literal(7), z.literal(8)]),
+    row: z.union([z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9)]),
     exit: ExitIdSchema.nullable(),
   }),
 ])
-/** Why a goal is paused: the person paused it, or a verdict handed it to the person. `row` is the cause as kept goals and clients know it: 5 an exit of the person, 6 a dead end, 7 a stall, 8 a judge that did not answer. */
+/** Why a goal is paused: the person paused it, or a verdict handed it to the person. `row` is the cause as kept goals and clients know it: 5 an exit of the person, 6 a dead end, 7 a stall, 8 a judge that did not answer, 9 rounds that kept breaking off. */
 export type Pause = z.infer<typeof PauseSchema>
 
 export const GoalOutcomeSchema = z.discriminatedUnion('kind', [
@@ -43,7 +43,12 @@ const standing = {
   revision: z.int().positive(),
   rounds: count,
 }
-const progress = { stalled: count, gap: GapSchema.nullable(), seen: z.string().optional() }
+const progress = {
+  stalled: count,
+  gap: GapSchema.nullable(),
+  seen: z.string().optional(),
+  interrupted: count.optional(),
+}
 
 export const SetGoalStateSchema = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('active'), ...standing, ...progress }),

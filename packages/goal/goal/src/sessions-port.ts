@@ -24,11 +24,18 @@ export type WakeToSend = Wake &
 /** `refused`: the session takes no input any more. `unknown`: sent or not, nobody can tell. */
 export type SendAnswer = 'sent' | 'refused' | 'unknown'
 
+/** What came after an execution of the session. `ending`: nothing yet, it is still going. `over`: it was the last one, and how it ended; `mends`: nothing but a person makes the next one go better. `passed`: another one began, or somebody stopped it. */
+export type AfterExecution =
+  | Readonly<{ kind: 'ending' }>
+  | Readonly<{ kind: 'over'; outcome: 'failed' | 'completed'; mends?: 'person' }>
+  | Readonly<{ kind: 'passed' }>
+
 /** What a goal reads of its session, and what it sends there. `running`: a round is going, or is to go on with one that handed off. `begins`: the round in progress is the first one after the work was handed on. */
 export interface GoalSessions {
   facts(tenant: string, session: string): Promise<PortRead<SessionFacts | null>>
   asked(tenant: string, session: string): Promise<PortRead<Asked | null>>
   wake(tenant: string, wake: WakeToSend): Promise<SendAnswer>
   running(tenant: string, session: string): Promise<PortRead<boolean>>
+  after(tenant: string, session: string, execution: string): Promise<PortRead<AfterExecution>>
   begins(tenant: string, session: string): Promise<PortRead<boolean>>
 }

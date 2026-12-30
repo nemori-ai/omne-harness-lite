@@ -21,6 +21,7 @@ const table = {
   'read-waiting-calls': { identity: 'login', effect: 'read', limit: 'small' },
   'read-input-fate': { identity: 'login', effect: 'read', limit: 'small' },
   'search-history': { identity: 'login', effect: 'read', limit: 'small' },
+  'reword-search': { identity: 'login', effect: 'read', limit: 'small' },
   'list-sessions': { identity: 'login', effect: 'read', limit: 'small' },
   'list-archived-sessions': { identity: 'login', effect: 'read', limit: 'small' },
   'archive-session': { identity: 'login', effect: 'commit', limit: 'small' },
@@ -68,6 +69,7 @@ const outcomes = {
   'read-waiting-calls': ['invalid'],
   'read-input-fate': ['invalid'],
   'search-history': ['invalid', 'limited'],
+  'reword-search': [],
   'list-sessions': ['invalid'],
   'list-archived-sessions': ['invalid'],
   'archive-session': ['invalid', 'conflict', 'unknown'],
@@ -247,6 +249,8 @@ describe('the settings of one session', () => {
     })
     const elsewhere = { ...shown, effective: { value: on, source: 'organization' } }
     expect(readSample(operation.outcomes.succeeded, { settings: [elsewhere] }).ok).toBe(false)
+    const told = { settings: [{ ...shown, opening: 'It costs more.' }] }
+    expectRoundTrip(operation.outcomes.succeeded, told)
   })
 
   it('are set or cleared one by one under a control identity, since minor 33', () => {

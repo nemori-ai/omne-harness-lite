@@ -98,6 +98,13 @@ it(
           { ended: { ending: 'handoffs-spent', calledFor: 'requested' } },
         ])
 
+        // Words said while the limit stands end the same way at once: nothing is compacted for them.
+        const spoken = await tree.cli(['send-input', '--session', session, '--text', GO_ON])
+        expect(spoken.status, spoken.stderr).toBe(0)
+        const again = await settled(tree, session, LIMIT + 3)
+        expect(outcomesOf(again).at(-1)).toBe('failed')
+        expect(count(again, 'message.compaction')).toBe(count(entries, 'message.compaction'))
+
         const value = { kind: 'set', value: { kind: 'boolean', value: true } } as const
         const lifting = { ...where, controlId: 'lift', setting: UNLIMITED, value }
         expect(await client['set-session-setting'](lifting)).toMatchObject({ outcome: 'succeeded' })
@@ -112,7 +119,7 @@ it(
         ])
         const sent = await tree.cli(['send-input', '--session', session, '--text', GO_ON])
         expect(sent.status, sent.stderr).toBe(0)
-        const further = await settled(tree, session, LIMIT + 4)
+        const further = await settled(tree, session, LIMIT + 5)
         expect(outcomesOf(further).slice(-2)).toEqual(['handed-off', 'completed'])
         expect(count(further, 'session.opened')).toBe(LIMIT + 1)
         expect(count(further, LIMIT_REACHED)).toBe(1)

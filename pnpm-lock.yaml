@@ -4433,24 +4433,33 @@ importers:
 
   packages/deep-research/deep-research:
     dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
       '@omne-harness/agent-contract':
         specifier: workspace:*
         version: link:../../agent/agent-contract
       '@omne-harness/agent-cordis-contract':
         specifier: workspace:*
         version: link:../../agent/agent-cordis-contract
-      '@omne-harness/dispatch-cordis-contract':
+      '@omne-harness/assets-cordis-contract':
         specifier: workspace:*
-        version: link:../../dispatch/dispatch-cordis-contract
-      '@omne-harness/dispatch-tools':
-        specifier: workspace:*
-        version: link:../../dispatch/dispatch-tools
+        version: link:../../assets/assets-cordis-contract
       '@omne-harness/plugin-official':
         specifier: workspace:*
         version: link:../../plugin/plugin-official
       '@omne-harness/prompt-command-source':
         specifier: workspace:*
         version: link:../../slash-command/prompt-command-source
+      '@omne-harness/session-contract':
+        specifier: workspace:*
+        version: link:../../session/session-contract
+      '@omne-harness/session-cordis-contract':
+        specifier: workspace:*
+        version: link:../../session/session-cordis-contract
+      '@omne-harness/settings':
+        specifier: workspace:*
+        version: link:../../assets/settings
       '@omne-harness/skill-contract':
         specifier: workspace:*
         version: link:../../skills/skill-contract
@@ -4458,12 +4467,9 @@ importers:
         specifier: workspace:*
         version: link:../../skills/skill-cordis-contract
     devDependencies:
-      '@deepseek-ai/cordis':
-        specifier: 'catalog:'
-        version: 4.1.0
-      '@omne-harness/assets-cordis-contract':
+      '@omne-harness/dispatch-tools':
         specifier: workspace:*
-        version: link:../../assets/assets-cordis-contract
+        version: link:../../dispatch/dispatch-tools
       '@omne-harness/dynamis-cordis':
         specifier: workspace:*
         version: link:../../dynamis/dynamis-cordis

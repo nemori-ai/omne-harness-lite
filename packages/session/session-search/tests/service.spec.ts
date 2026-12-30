@@ -149,6 +149,7 @@ describe('who may search and what they see (SL10, SE-9)', () => {
       complete: true,
       incomplete: null,
       nowhere: [],
+      unasked: [],
       unplaced: 0,
     })
   })

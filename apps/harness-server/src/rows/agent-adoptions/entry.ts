@@ -39,6 +39,17 @@ export const residentReferencesOf = (
     resident === true && RESIDENT_CATEGORIES.includes(category) ? [{ category, name }] : [],
   )
 
+function residentsOf(
+  { references: named, inherit }: AgentDefinition,
+  references: readonly AssetReference[],
+): readonly ResidentReference[] {
+  const residents = residentReferencesOf(references)
+  if (inherit?.from !== 'tenant') return residents
+  const isNamed = ({ category, name }: ResidentReference) =>
+    named.some(({ capability: one }) => one.category === category && one.name === name)
+  return residents.map(each => (isNamed(each) ? each : { ...each, spare: true }))
+}
+
 /** The definition a body writes, whoever brings it; a text says why it is not used. */
 export async function writtenDefinitionOf(body: JsonValue): Promise<AgentDefinition | string> {
   const { manifest: _manifest, ...fields } = JSON.parse(writeJsonText(body)) as Record<
@@ -73,15 +84,15 @@ function startingModelOf(
   return Object.freeze({ ...selection, basis }) as SavedModelSelection
 }
 
-/** How a definition runs in this deployment, with what it stands for while the official layer holds `official`. */
+/** How a definition runs in this deployment, with what it stands for while the layer it inherits from holds `held`. */
 export function definitionEntry(
   config: Pick<AgentAdoptionsConfig, 'runtime' | 'initialModelSelection'>,
   candidate: Adoption,
   definition: AgentDefinition,
-  official: readonly CapabilityRef[],
+  held: readonly CapabilityRef[],
 ): Readonly<{ entry: DefinitionMappingEntry; side: AgentSide }> {
-  const references = adoptedReferences(definition, official)
-  const residents = residentReferencesOf(references)
+  const references = adoptedReferences(definition, held)
+  const residents = residentsOf(definition, references)
   const initialModelSelection = startingModelOf(config, candidate, definition)
   const entry: DefinitionMappingEntry = Object.freeze({
     name: definition.name,

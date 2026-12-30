@@ -145,8 +145,8 @@ describe('an Agent definition written as a directory with AGENT.md', () => {
       inherit: { from: 'official', categories: ['tool', 'skill'], resident: true },
     })
     expect(
-      await refusal(fields(NAMED.concat('inherit: { from: tenant, categories: [tool] }'))),
-    ).toBe('AGENT.md: inherit.from is "tenant"; only official can be inherited')
+      await refusal(fields(NAMED.concat('inherit: { from: workspace, categories: [tool] }'))),
+    ).toBe('AGENT.md: inherit.from is "workspace"; it is one of official, tenant')
     expect(await refusal(fields(NAMED.concat('defaultModel: luna')))).toBe(
       'AGENT.md: defaultModel is not {name, reasoningEffort?}',
     )

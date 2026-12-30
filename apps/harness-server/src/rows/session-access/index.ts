@@ -57,6 +57,7 @@ import { resourceSelections } from './resource-selections.ts'
 import { keptValues } from './kept-values.ts'
 import { loopSelections, loopTargets } from './loops.ts'
 import { openedWork } from './opened-work.ts'
+import { searchRewording, searchRewordingConfig } from './search-rewording.ts'
 import { sessionSettings } from './session-settings.ts'
 import { sessionPermissionModes } from './permission-modes.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
@@ -77,6 +78,7 @@ export const sessionAccessConfig = z
       .array(z.number().int().min(0).max(Number.MAX_SAFE_INTEGER))
       .min(1)
       .default(() => [100, 300, 1000, 3000]),
+    rewording: searchRewordingConfig,
   })
   .refine(config => config.defaultListLimit <= config.maxListLimit, {
     message: 'defaultListLimit must not exceed maxListLimit',
@@ -257,6 +259,7 @@ export function sessionAccessRowWith(
     definitions: definitionsOf,
     defaultDefinition: ctx => ctx.get(definitionMappingsKey)?.defaultDefinition,
     listing: sessionListingOf,
+    rewording: (ctx, { rewording }) => searchRewording(ctx, rewording),
     causes: runFailureCauses,
     modelTargets,
     workspaceTargets,

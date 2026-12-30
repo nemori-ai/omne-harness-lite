@@ -16,7 +16,12 @@ import type { Shape } from '@omne-harness/shape'
 import { AGENT_TYPES, INSTRUCTION_LIMITS, attributeItem, type AttributeItem } from './definition.ts'
 import { instructionsProblem, summaryProblem } from './judge-definition.ts'
 import { AGENT_FILE, agentDefinitionLayout } from './layout.ts'
-import { INHERITED_CATEGORIES, defaultModelProblem, inheritProblem } from './inheritance.ts'
+import {
+  INHERITED_CATEGORIES,
+  INHERITED_LAYERS,
+  defaultModelProblem,
+  inheritProblem,
+} from './inheritance.ts'
 import { definitionLoopsProblem } from './loop-name.ts'
 
 const CATEGORY = 'AgentDefinition'
@@ -41,7 +46,7 @@ export const agentDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     'references lists the capabilities it uses, each {category, name, resident?}. A reference with resident: true is in every request a session made with it sends: a tool (of the release, or published here under category tool) and an mcp endpoint are declared as tools, and the name and description of a skill go into the system prompt. A resident skill or mcp endpoint that is not there leaves the session without it; a resident tool that is not there keeps the session from starting.',
     'Other fields: attributes (a list of names: model, first_token_wait_limit, post_first_token_stall_limit) and permissionBounds.',
     'type says who can start with it. master: a person picks it for a new session, and it can be handed work too. non-master, or type left out: it is only handed work.',
-    'defaultModel: { name, reasoningEffort? } is the model a session starts with when none is named. inherit: { from: official, categories: [tool, skill], resident: true } takes in every official tool and skill there is, without listing them; what comes or goes later follows by itself.',
+    'defaultModel: { name, reasoningEffort? } is the model a session starts with when none is named. inherit: { from: official, categories: [tool, skill], resident: true } takes in every official tool and skill there is, without listing them; from: tenant takes in what this tenant and its organization hold in force instead, with category mcp for their MCP endpoints. What comes or goes later follows by itself, and one that cannot be used is left out.',
     'notInCalls: [heading, ...] names first-level headings of the instructions whose parts a voice call leaves out: how the work is done, which the session it hands work to still follows whole. Left out, a call takes the instructions whole.',
     'Two fields choose loops. defaultLoop names the loop that a session of this definition runs when it selects none. Without it, the official loop runs. allowedLoops lists the loops that such a session may select. Without it, any loop that fits may run. A loop fits when the definition gives what its nodes use: the tools, the definitions they hand work to, and a model of each kind they ask.',
     'It is handed work with Agents, or, when its type is master, a person starts a session with it; its last reply is what the one who handed it the work receives. Published again, it is used from the next run.',
@@ -228,11 +233,11 @@ const bodyShape: Shape = {
     },
     inherit: {
       optional: true,
-      says: 'takes in all the deployment brings of these categories, as it is at each run',
+      says: 'takes in all the deployment brings (official) or the tenant holds in force (tenant) of these categories, as it is at each run',
       shape: {
         kind: 'object',
         fields: {
-          from: { shape: { kind: 'literal', values: ['official'] } },
+          from: { shape: { kind: 'literal', values: [...INHERITED_LAYERS] } },
           categories: { shape: list({ kind: 'literal', values: [...INHERITED_CATEGORIES] }) },
           resident: { shape: { kind: 'boolean' }, optional: true },
         },

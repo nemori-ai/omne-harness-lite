@@ -4075,6 +4075,149 @@
       {
         "adoption": {
           "owner": "@omne-harness/pi-ai-kimi",
+          "name": "moonshotai/kimi-k3.2-flash",
+          "revision": "1",
+          "digest": "d82e6bd84f19039e86c9d6a3f4d0b87e652f63e6ff4dfbb7fa56d0a9235dcd18"
+        },
+        "provider": "openrouter",
+        "model": "moonshotai/kimi-k3.2-flash",
+        "replay": {}
+      }
+    ],
+    "fallback": false,
+    "input": [
+      "text",
+      "image"
+    ],
+    "output": [
+      "text"
+    ],
+    "context": {
+      "window": {
+        "provided": "1048576",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-kimi",
+              "name": "moonshotai/kimi-k3.2-flash",
+              "revision": "1",
+              "digest": "d82e6bd84f19039e86c9d6a3f4d0b87e652f63e6ff4dfbb7fa56d0a9235dcd18"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "1048576",
+              "source": {
+                "owner": "@omne-harness/pi-ai-kimi",
+                "name": "moonshotai/kimi-k3.2-flash#evidence",
+                "revision": "1",
+                "digest": "d82e6bd84f19039e86c9d6a3f4d0b87e652f63e6ff4dfbb7fa56d0a9235dcd18"
+              }
+            }
+          }
+        ]
+      },
+      "input": null,
+      "output": {
+        "provided": "943718",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-kimi",
+              "name": "moonshotai/kimi-k3.2-flash",
+              "revision": "1",
+              "digest": "d82e6bd84f19039e86c9d6a3f4d0b87e652f63e6ff4dfbb7fa56d0a9235dcd18"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "943718",
+              "source": {
+                "owner": "@omne-harness/pi-ai-kimi",
+                "name": "moonshotai/kimi-k3.2-flash#evidence",
+                "revision": "1",
+                "digest": "d82e6bd84f19039e86c9d6a3f4d0b87e652f63e6ff4dfbb7fa56d0a9235dcd18"
+              }
+            }
+          }
+        ]
+      },
+      "compactionTriggerPercent": "80"
+    },
+    "limits": [
+      {
+        "metric": "image-bytes",
+        "provided": "4194304",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-kimi",
+              "name": "moonshotai/kimi-k3.2-flash",
+              "revision": "1",
+              "digest": "d82e6bd84f19039e86c9d6a3f4d0b87e652f63e6ff4dfbb7fa56d0a9235dcd18"
+            },
+            "limit": {
+              "kind": "unknown"
+            }
+          }
+        ]
+      },
+      {
+        "metric": "request-bytes",
+        "provided": "31000000",
+        "upstream": [
+          {
+            "supplier": {
+              "owner": "@omne-harness/pi-ai-kimi",
+              "name": "moonshotai/kimi-k3.2-flash",
+              "revision": "1",
+              "digest": "d82e6bd84f19039e86c9d6a3f4d0b87e652f63e6ff4dfbb7fa56d0a9235dcd18"
+            },
+            "limit": {
+              "kind": "finite",
+              "amount": "31457280",
+              "source": {
+                "owner": "@omne-harness/pi-ai-kimi",
+                "name": "moonshotai/kimi-k3.2-flash#evidence",
+                "revision": "1",
+                "digest": "d82e6bd84f19039e86c9d6a3f4d0b87e652f63e6ff4dfbb7fa56d0a9235dcd18"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "parameters": [],
+    "reasoningEfforts": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "representation": {
+      "owner": "@omne-harness/pi-ai-kimi",
+      "name": "moonshotai/kimi-k3.2-flash#representation",
+      "revision": "1",
+      "digest": "d82e6bd84f19039e86c9d6a3f4d0b87e652f63e6ff4dfbb7fa56d0a9235dcd18"
+    },
+    "meter": {
+      "owner": "@omne-harness/pi-ai-kimi",
+      "name": "moonshotai/kimi-k3.2-flash#meter",
+      "revision": "1",
+      "digest": "d82e6bd84f19039e86c9d6a3f4d0b87e652f63e6ff4dfbb7fa56d0a9235dcd18"
+    },
+    "retryPolicy": {
+      "owner": "@omne-harness/model-host-local-tests",
+      "name": "retry-policy",
+      "revision": "1",
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
+    "kind": "llm",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-kimi",
           "name": "moonshotai/kimi-k3.1-pro",
           "revision": "5",
           "digest": "e99268a74f6bf98ae34ce59930de2eb2fd0cffbb9bf38e660887f735136e6c91"

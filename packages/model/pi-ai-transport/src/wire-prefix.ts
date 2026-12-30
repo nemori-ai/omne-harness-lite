@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
+import { isSealedJson, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import type {
   LayerMark,
   PlacedMark,
@@ -46,7 +46,7 @@ export type WireBlocks = Readonly<{
   digestAt(blocks: number): string | null
   bytesAt(blocks: number): string | null
 }>
-type Block = Readonly<{ text: string; mark?: string | null }>
+type Block = Readonly<{ digest: string; bytes: number; mark?: string | null }>
 
 const sha = (text: string): string => createHash('sha256').update(text).digest('hex')
 // The digest of no blocks: the SHA-256 of `wire-prefix/1`, the version of this way of counting blocks.
@@ -77,11 +77,22 @@ function lifetimeOf(mark: JsonValue): string | null {
 function blockOf(value: JsonValue, head = ''): Block {
   const mark = member(value, MARK)
   const text = `${head}${writeJsonText(without(value, MARK))}`
-  return mark === undefined ? { text } : { text, mark: lifetimeOf(mark) }
+  const block = { digest: sha(text), bytes: Buffer.byteLength(text) }
+  return mark === undefined ? block : { ...block, mark: lifetimeOf(mark) }
+}
+
+const blocksOfMessage = new WeakMap<JsonValue, readonly Block[]>()
+
+function messageBlocks(message: JsonValue): readonly Block[] {
+  const known = blocksOfMessage.get(message)
+  if (known !== undefined) return known
+  const blocks = blocksAnew(message)
+  if (isSealedJson(message)) blocksOfMessage.set(message, blocks)
+  return blocks
 }
 
 /** A message with a list of parts is one block for each part, so that a part added to it extends it. */
-function messageBlocks(message: JsonValue): readonly Block[] {
+function blocksAnew(message: JsonValue): readonly Block[] {
   const parts = itemsOf(member(message, 'content'))
   if (parts.length === 0) return [blockOf(message)]
   const head = `${writeJsonText(without(message, 'content', MARK))}\n`
@@ -129,9 +140,9 @@ export function wireBlocks(body: JsonValue): WireBlocks | null {
   const bytes = [0]
   const marks: PlacedMark[] = []
   for (const [index, block] of blocks.entries()) {
-    const digest = sha(`${digests[index] ?? START}${sha(block.text)}`)
+    const digest = sha(`${digests[index] ?? START}${block.digest}`)
     digests.push(digest)
-    bytes.push((bytes[index] ?? 0) + Buffer.byteLength(block.text))
+    bytes.push((bytes[index] ?? 0) + block.bytes)
     if (block.mark !== undefined) marks.push({ at: index + 1, digest, lifetime: block.mark })
   }
   const digestAt = (count: number): string | null => digests[count] ?? null

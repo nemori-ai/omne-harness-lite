@@ -9,6 +9,7 @@ import type {
   MetricId,
   RuleId,
 } from './body.ts'
+import type { GoalLimits } from './limits.ts'
 import type { Gap } from './state.ts'
 import { awaited, examined, verificationOf } from './verification.ts'
 
@@ -37,19 +38,19 @@ export type Findings = Readonly<{
 
 export type Verdict =
   | Readonly<{ row: 1 }>
-  | Readonly<{ row: 2; hand: readonly CriterionId[] }>
+  | Readonly<{ row: 2; hand: readonly CriterionId[]; asks: readonly CriterionId[] }>
   | Readonly<{ row: 3 | 4 | 5 | 6; exit: ExitId; counts: 'success' | 'failure' }>
-  | Readonly<{ row: 7 | 9 }>
+  | Readonly<{ row: 7 }>
+  | Readonly<{ row: 9; again: boolean }>
   | Readonly<{ row: 8 | 10; stalled: number; gap: Gap; seen?: string }>
 export type Progressed = Readonly<{
   rounds: number
   stalled: number
   gap: Gap | null
+  interrupted?: number | undefined
   examinations: number
   seen?: string | undefined
 }>
-
-export const STALL_LIMIT = 9
 
 const reached = (metric: Metric, reading: number | undefined, mark: number): boolean =>
   reading !== undefined && (metric.direction === 'lower' ? reading <= mark : reading >= mark)
@@ -95,13 +96,15 @@ const NOT_READ_YET: ReadonlySet<CriterionReading | undefined> = new Set([
   'stale',
 ])
 
-function waiting(body: GoalBody, findings: Findings): readonly CriterionId[] | undefined {
+type Waits = Readonly<{ hand: readonly CriterionId[]; asks: readonly CriterionId[] }>
+function waiting(body: GoalBody, findings: Findings): Waits | undefined {
   const spot =
     body.metrics.every(metric => reached(metric, findings.metrics[metric.id], metric.target)) &&
     !body.rules.some(entry => findings.rules[entry.id] === 'broken')
   if (!spot) return undefined
   const pending = new Set(findings.pending)
   const hand: CriterionId[] = []
+  const asks: CriterionId[] = []
   for (const criterion of body.criteria) {
     if (holds(body, findings, criterion)) continue
     const how = verificationOf(criterion)
@@ -109,8 +112,9 @@ function waiting(body: GoalBody, findings: Findings): readonly CriterionId[] | u
     if (pending.has(criterion.id)) continue
     if (!NOT_READ_YET.has(findings.criteria[criterion.id])) return undefined
     if (examined(how)) hand.push(criterion.id)
+    else asks.push(criterion.id)
   }
-  return hand
+  return { hand, asks }
 }
 
 type Unit = Exit['limits'][number]['unit']
@@ -165,13 +169,15 @@ function seen(body: GoalBody, findings: Findings): Verdict | undefined {
 }
 
 function waitsOrSpent(body: GoalBody, progress: Progressed, findings: Findings) {
-  const hand = waiting(body, findings)
+  const waits = waiting(body, findings)
+  const toHand = waits?.hand.length ?? 0
   const budget = body.exits.find(exit => exit.kind === 'budget')
-  if (budget === undefined) return hand?.length === 0 ? ({ row: 2, hand } as const) : undefined
+  if (budget === undefined)
+    return waits !== undefined && toHand === 0 ? ({ row: 2, ...waits } as const) : undefined
   const left =
     allows(budget, 'examinations') && !usedUp(budget, 'examinations', progress.examinations)
-  if (hand !== undefined && (hand.length === 0 || left)) return { row: 2, hand } as const
-  const reached = hand !== undefined || usedUp(budget, 'rounds', progress.rounds)
+  if (waits !== undefined && (toHand === 0 || left)) return { row: 2, ...waits } as const
+  const reached = waits !== undefined || usedUp(budget, 'rounds', progress.rounds)
   return reached ? spent(budget, body, findings) : undefined
 }
 
@@ -180,13 +186,15 @@ export function rule(
   body: GoalBody,
   progress: Progressed,
   findings: Findings,
+  limits: GoalLimits,
   sight?: string,
 ): Verdict {
   if (achieved(body, findings)) return { row: 1 }
   const out = waitsOrSpent(body, progress, findings) ?? seen(body, findings)
   if (out !== undefined) return out
   // An observation the judge did not answer saw no gap: it neither counts toward a stall nor clears one.
-  if (findings.judge === 'unavailable') return { row: 9 }
+  if (findings.judge === 'unavailable')
+    return { row: 9, again: (progress.interrupted ?? 0) < limits.againAfterMs.length }
   const gap = gapOf(body, findings)
   const read = sight === undefined ? {} : { seen: sight }
   if (progress.gap === null || closer(progress.gap, gap))
@@ -195,5 +203,5 @@ export function rule(
   if (sight !== undefined && sight === progress.seen)
     return { row: 8, stalled: progress.stalled, gap: best, ...read }
   const stalled = progress.stalled + 1
-  return { row: stalled >= STALL_LIMIT ? 8 : 10, stalled, gap: best, ...read }
+  return { row: stalled >= limits.stall ? 8 : 10, stalled, gap: best, ...read }
 }

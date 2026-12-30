@@ -46,7 +46,11 @@ function refusal(given: unknown, key?: string): string {
   throw new Error('the form took it')
 }
 
-const WORK = { residents: [], creation: {} as WorkSnapshot['creation'] }
+const WORK = {
+  residents: [],
+  creation: {} as WorkSnapshot['creation'],
+  definition: {} as WorkSnapshot['definition'],
+}
 
 describe('the guest form of runtime-context.tenant-blocks (C21)', () => {
   it('makes data { summary, from } a required block read at each read from the plugin that placed it', async () => {

@@ -27,6 +27,7 @@ export type FrontOptions = Readonly<{
   stderr: (line: string) => void
   adopt?: (slot: number, unit: string, pause: UnitPause | undefined) => void
   /** Asks a worker to let a unit go now; false when it has work there, or did not say. */
+  stay?: (slot: number, unit: string) => void
   leave?: (slot: number, unit: string) => Promise<boolean>
   pauseAfter?: number
   returning?: Readonly<{ everyMs: number; withinMs: number }>
@@ -102,6 +103,7 @@ export class Front {
       busyAt: options.busyAt ?? Infinity,
       leave: options.leave ?? (async () => false),
       adopt: options.adopt ?? (() => undefined),
+      stay: options.stay ?? (() => undefined),
       write: options.write,
       interruptions: this.#units,
     })
@@ -115,6 +117,7 @@ export class Front {
     if (announce === 'released')
       return textsOf(message['units']).forEach(each => this.#placing.released(slot, each))
     if (announce === 'held' && typeof unit === 'string') return this.#placing.held(slot, unit)
+    if (announce === 'made' && typeof unit === 'string') return void this.#placing.made(slot, unit)
     if (announce === 'runs' && typeof unit === 'string')
       return this.#placing.ran(slot, unit, message['on'] === true)
     if (message['announce'] === 'wanted') return this.#wanted(message['owners'])

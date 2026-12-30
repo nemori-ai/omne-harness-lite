@@ -137,6 +137,7 @@ const VERDICT_WORDS: Readonly<Record<number, string>> = {
   6: '遇到了正文没写到的阻碍',
   7: '没有新的进展',
   8: '判定答不出',
+  9: '接连中断，没能做到可以核对的一步',
 }
 const ENDED: Readonly<Record<string, Standing>> = {
   achieved: { state: 'completed', detail: '达成' },
@@ -162,9 +163,19 @@ function endedBy(outcome: NonNullable<GoalStateView['outcome']>): Standing {
   }
 }
 
+type Again = NonNullable<GoalView['again']>
+const clockOf = (at: string): string => {
+  const when = new Date(at)
+  const two = (value: number) => String(value).padStart(2, '0')
+  return `${two(when.getHours())}:${two(when.getMinutes())}`
+}
+const againWords = ({ times, at }: Again): string =>
+  `${times === 1 ? '中断了' : `连着中断了 ${String(times)} 次`}，${clockOf(at)} 自己接着做`
+
 /** How a goal stands: a state of the shared table, and what is particular to goals beside it. An end by an exit never reads as achieved. */
-export function standingOf(state: GoalStateView): Standing {
-  if (state.status === 'active') return { state: 'working', detail: null }
+export function standingOf(state: GoalStateView, again?: Again): Standing {
+  if (state.status === 'active')
+    return { state: 'working', detail: again === undefined ? null : againWords(again) }
   if (state.status === 'paused') return { state: 'paused', detail: pausedFor(state.pause) }
   return state.outcome === null ? { state: 'stopped', detail: null } : endedBy(state.outcome)
 }
@@ -186,6 +197,7 @@ export const SOURCE_WORDS: Readonly<Record<string, string>> = {
   judge: '判定',
   agent: 'agent 自述',
   examiner: '查验的一方',
+  person: '人',
 }
 export const HOW_WORDS: Readonly<Record<string, string>> = {
   system: '系统读',
@@ -195,6 +207,8 @@ export const HOW_WORDS: Readonly<Record<string, string>> = {
   person: '人确认',
 }
 type Row = GoalView['gap'][number]
+export const attestable = ({ status, attendance }: GoalStateView, row: Row): boolean =>
+  row.verification === 'person' && row.open && status !== 'settled' && attendance === 'attended'
 export const readingOf = (row: Row): string => (row.value === 'gathering' ? '在查' : row.reading)
 export const readerOf = (row: Row): string | null => row.reader ?? row.source
 export const howOf = (row: Row): string | null =>

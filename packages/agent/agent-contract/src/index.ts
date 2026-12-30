@@ -78,10 +78,12 @@ export { judgeAgentDefinition } from './judge-definition.ts'
 export { instructionsInCalls } from './call-parts.ts'
 export {
   INHERITED_CATEGORIES,
+  INHERITED_LAYERS,
   adoptedReferences,
   type DefaultModel,
   type Inheritance,
   type InheritedCategory,
+  type InheritedLayer,
 } from './inheritance.ts'
 export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensions.ts'
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts'
@@ -195,6 +197,8 @@ export {
   answersAtOnce,
   extendLoopRecord,
   foldLoopRecord,
+  loopActs,
+  loopPass,
   loopRecordFold,
   LOOP_CARD_CLOSINGS,
   loopHumanWaits,

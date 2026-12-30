@@ -59,15 +59,15 @@ export function imagesOverCount(images: number, most: number | undefined): numbe
 
 export type ImageLimit = Readonly<{ takes: readonly number[]; most: number }>
 
-/** One line for every limit: an image weighs the largest share it takes of a limit, and a cell is half a limit. */
+/** One line for every limit, in the units of the largest: an image weighs the largest share it takes of a limit, and a cell is half a limit. */
 export function sharedLine(
   limits: readonly ImageLimit[],
 ): Readonly<{ weights: readonly number[]; spacing: number }> {
-  const whole = limits.reduce((product, limit) => product * limit.most, 1)
+  const whole = Math.max(1, ...limits.map(({ most }) => most))
   const images = limits[0]?.takes.length ?? 0
   return {
     weights: Array.from({ length: images }, (_, index) =>
-      Math.max(...limits.map(limit => (limit.takes[index] ?? 0) * (whole / limit.most))),
+      Math.max(...limits.map(({ takes, most }) => Math.ceil(((takes[index] ?? 0) * whole) / most))),
     ),
     spacing: Math.max(1, Math.floor(whole / 2)),
   }

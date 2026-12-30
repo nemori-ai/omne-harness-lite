@@ -857,7 +857,7 @@ import type { SessionAccess, WorkSnapshot } from '@omne-harness/session-contract
 import { PointService, type ScopeOf } from './point-service.ts';
 export declare const SESSION_CONTEXT_BLOCKS_POINT = "session.context-blocks";
 export declare const SESSION_BLOCK_BYTES = 8192;
-export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'segment' | 'creation' | 'backgroundCalls' | 'changes'>;
+export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'segment' | 'creation' | 'definition' | 'relation' | 'backgroundCalls' | 'changes'>;
 export type BornSessionBlock = Readonly<{
     key: ContextBlockKey;
     producer: ProducerRef;
@@ -1191,6 +1191,7 @@ declare module '@deepseek-ai/cordis' {
     interface Events {
         'session-cordis-contract/committed'(tenant: TenantId, session: SessionId, revision: SessionRevision, source: DurableEvidence, kinds: readonly string[]): void;
         'session-cordis-contract/let-go'(tenant: TenantId, session: SessionId): void;
+        'session-cordis-contract/taken-up'(tenant: TenantId, session: SessionId): void;
     }
 }
 ```

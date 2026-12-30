@@ -89,6 +89,7 @@ export const modelToolsRowWith = ({ chatEffort }: Pick<ModelToolsHolder, 'chatEf
         after: ms => monotonicClock.after(ms),
         keptMs: GENERATION_KEPT_MS,
       })
+      holder.asking = asking
       ctx.inject([modelRuntimeKey], child => {
         child[modelRuntimeKey].registerResultReceiver(MODELS_CONSUMER, receiver)
         child[modelRuntimeKey].registerResultReceiver(MODELS_ASKER_CONSUMER, asking.receiver)
@@ -99,6 +100,7 @@ export const modelToolsRowWith = ({ chatEffort }: Pick<ModelToolsHolder, 'chatEf
       ])
       return {
         async stop() {
+          holder.asking = null
           asking.close()
           return { kind: 'settled' as const }
         },

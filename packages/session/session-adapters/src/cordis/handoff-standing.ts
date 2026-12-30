@@ -11,7 +11,8 @@ import {
 type Standing = Readonly<{ archive: string; canHandoff: boolean; handoffsSpent?: true }>
 type Asked = Parameters<typeof atHandoffLimit>[0] &
   Parameters<typeof mayHandOff>[0] &
-  Parameters<typeof holdsTheRequest>[0]
+  Parameters<typeof holdsTheRequest>[0] &
+  Pick<WorkSnapshot, 'outOfHandoffs'>
 
 /** How often a work thread hands off, and whether somebody lifted that for one of them; null while that cannot be read. */
 export type HandoffLimit<P> = Readonly<{
@@ -67,9 +68,10 @@ export const handoffStanding = (
 ): Standing => {
   // The compaction somebody asked for is what is being answered, not something the answer waits for.
   const awaited = openWork - (snapshot !== null && holdsTheRequest(snapshot) ? 1 : 0)
+  const ended = awaited === 0 || snapshot?.outOfHandoffs === true
   return {
     archive: session,
     canHandoff: snapshot !== null && mayHandOff(snapshot) && openWork === 0 && at.kind === 'free',
-    ...(at.kind === 'spent' && awaited === 0 ? { handoffsSpent: true } : {}),
+    ...(at.kind === 'spent' && ended ? { handoffsSpent: true } : {}),
   }
 }

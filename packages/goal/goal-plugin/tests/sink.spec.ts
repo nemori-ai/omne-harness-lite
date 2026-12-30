@@ -6,6 +6,7 @@ import { closureEvent, createGoalClosureSink } from '../src/closure-sink.ts'
 
 const AT = '2026-12-01T00:00:00.000Z'
 const closure = (outcome: GoalOutcome, exit: string | null = null): GoalClosure => ({
+  kind: 'closed',
   session: 'ses-1',
   generation: 2,
   outcome,
@@ -29,6 +30,24 @@ describe('a closure as one event of goal.closures', () => {
       body: '把首页降下来',
       locator: { kind: 'session', ref: 'ses-1' },
       named: [],
+    })
+  })
+
+  it('a goal that waits for its person says why, once each time it comes to wait', () => {
+    const {
+      outcome: _outcome,
+      exit: _exit,
+      ...of
+    } = closure({ kind: 'achieved' }) as never as {
+      outcome: unknown
+      exit: unknown
+    }
+    const waits = { ...of, kind: 'waits', why: '等你看：A2' } as unknown as GoalClosure
+    expect(closureEvent('t-1', waits)).toMatchObject({
+      eventId: `ses-1:2:${AT}`,
+      type: 'waits',
+      title: '目标等你定',
+      body: '把首页降下来\n等你看：A2',
     })
   })
 

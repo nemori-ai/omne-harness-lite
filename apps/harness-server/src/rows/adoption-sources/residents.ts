@@ -114,6 +114,14 @@ const NOTHING_KEPT: KeptResidents = Object.freeze({ residents: [], segments: [],
 const namesOf = (references: readonly ResidentReference[], category: string) =>
   references.filter(reference => reference.category === category).map(({ name }) => name)
 
+const sparesOf = (references: readonly ResidentReference[]): ReadonlySet<string> =>
+  new Set(
+    namesOf(
+      references.filter(({ spare }) => spare === true),
+      TOOL_CATEGORY,
+    ),
+  )
+
 /** The authority a recorded version loads under: the release entry when it is that very version, or the tenant's holding of it. */
 function authorityOf(release: Trusted, key: ToolBindingKey): ToolAuthority | undefined {
   const named =
@@ -143,6 +151,8 @@ function recordedTools(kept: KeptResidents): readonly RecordedTool[] {
       : [{ capability: resident.capability, key, shape: resident.shape }]
   })
 }
+
+type LeftOut = (capability: string, why: string) => boolean
 
 type Sorted = Readonly<{ definitions: Map<string, AdoptionDefinition>; claimed: string[] }>
 
@@ -174,6 +184,7 @@ async function definitionsOf<P>(
   turn: Turn | null,
   capabilities: readonly string[],
   recorded: readonly RecordedTool[],
+  leftOut: LeftOut,
 ): Promise<Outcome<Sorted, SessionFailure>> {
   const load = async (capability: string) =>
     releaseDefinitionOf(release, capability) ?? heldDefinitionOf(ctx, access, capability, turn)
@@ -181,10 +192,14 @@ async function definitionsOf<P>(
   const sorted: Sorted = { definitions: new Map(), claimed: [] }
   for (const capability of capabilities) {
     const definition = await load(capability)
-    if (typeof definition === 'string') return unavailable(definition)
+    if (typeof definition === 'string') {
+      if (leftOut(capability, definition)) continue
+      return unavailable(definition)
+    }
     if (definition !== undefined) sorted.definitions.set(capability, definition)
     else if (sources.owns(access, capability)) sorted.claimed.push(capability)
-    else return fail({ kind: 'invalid', field: 'definition', reason: unclaimed(capability) })
+    else if (!leftOut(capability, unclaimed(capability)))
+      return fail({ kind: 'invalid', field: 'definition', reason: unclaimed(capability) })
   }
   for (const { capability } of recorded) {
     const definition = await load(capability)
@@ -203,16 +218,17 @@ async function plannedTools<P>(
   named: readonly string[],
   access: SessionAccess<P> | undefined,
   turn: Turn | null,
+  leftOut: LeftOut,
   recorded: readonly RecordedTool[] = [],
 ): Promise<PlannedTools> {
   if (named.length === 0 && recorded.length === 0) return succeed({ ...NO_RESIDENTS, claimed: [] })
   if (access === undefined) return unavailable('the create carries no access to plan them with')
   const release = releaseOf(ctx)
   if (release.kind !== 'trusted') return unavailable(`tool release: ${release.diagnostic}`)
-  const sorted = await definitionsOf(ctx, release, access, turn, named, recorded)
+  const sorted = await definitionsOf(ctx, release, access, turn, named, recorded, leftOut)
   if ('failure' in sorted) return sorted
   const { definitions, claimed } = sorted.ok
-  const capabilities = named.filter(name => !claimed.includes(name))
+  const capabilities = named.filter(name => definitions.has(name))
   if (capabilities.length === 0 && recorded.length === 0)
     return succeed({ ...NO_RESIDENTS, claimed })
   if (current(ctx, toolBindingsKey, ToolBindingsService) === undefined)
@@ -388,11 +404,17 @@ export async function plannedResidents<P>(
   worker?: SessionAccess<P>,
 ): Promise<ResidentsAnswer> {
   const keptTools = new Set(kept.residents.map(resident => resident.capability))
+  const spares = sparesOf(references)
   const planned = await plannedTools(
     ctx,
     namesOf(references, TOOL_CATEGORY).filter(name => !keptTools.has(name)),
     access,
     turn,
+    (name, why) => {
+      if (!spares.has(name)) return false
+      report(`resident tool ${name}: ${why}`)
+      return true
+    },
     recordedTools(kept),
   )
   if ('failure' in planned) return planned

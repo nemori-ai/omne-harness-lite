@@ -9,6 +9,7 @@ import {
   type Handed,
 } from './awaited.ts'
 import { CriterionIdSchema, type CriterionId, type GoalBody } from './body.ts'
+import type { GoalLimits } from './limits.ts'
 import type { ObservedCall } from './judge/material.ts'
 import { evidence, type EvidenceStep } from './observe.ts'
 import type { GoalRecord } from './record.ts'
@@ -28,7 +29,7 @@ export const SubmissionSchema = z.strictObject({
   readings: z.array(SubmittedSchema).min(1),
 })
 
-const REQUEST = /^examine\/([1-9][0-9]*)\/([1-9][0-9]*)\/(.*)$/su
+const REQUEST = /^examine(?:~[1-9][0-9]*)?\/([1-9][0-9]*)\/([1-9][0-9]*)\/(.*)$/su
 
 /** The goal and the identity a batch was handed over under, read back from its name. Null: this names no batch. */
 export function batchOfRequest(
@@ -119,7 +120,7 @@ export function renderBrief(body: GoalBody, batch: Batch, facts: BriefFacts): st
   )
   const changed = facts.changed.length === 0 ? 'nothing' : facts.changed.join(', ')
   return [
-    `Batch: ${batchRequest(facts.generation, batch.key)}`,
+    `Batch: ${batchRequest(facts.generation, batch.key, batch.tries)}`,
     'Examine each of these criteria yourself and hand in one reading for each with Goal submit, naming this batch.',
     asked.join('\n'),
     facts.where === null ? null : `Where the work is: ${facts.where}`,
@@ -164,9 +165,10 @@ export function submit(
     real: readonly string[]
     written: string
     running: boolean
+    limits: GoalLimits
   }>,
 ): SubmitStep {
-  const { key, digest, written, running } = input
+  const { key, digest, written, running, limits } = input
   if (input.generation !== record.state.generation) return { kind: 'kept', taken: 'stale' }
   const before = submissionOf(record.examination, key, digest)
   if (before === 'repeat') return { kind: 'kept', taken: 'repeat' }
@@ -176,7 +178,7 @@ export function submit(
   const refusal = refusalOf(batch, input.readings, input.real)
   if (refusal !== null) return refusal
   const answers = handedOf(input.readings)
-  const step = evidence(record, { key, written, running, answers, digest })
+  const step = evidence(record, { key, written, running, limits, answers, digest })
   if (step.kind === 'dropped') return { kind: 'kept', taken: 'stale' }
   const current = sameKey(key, { revision: record.state.revision, written })
   return {

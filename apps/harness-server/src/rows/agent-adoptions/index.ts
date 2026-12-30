@@ -8,7 +8,7 @@ import { DEFINITION_CATEGORY } from './entry.ts'
 import { defineRow } from '../../row.ts'
 import { agentAdoptionsConfig, type AgentAdoptionsConfig } from './config.ts'
 import { definitionEffectOf } from './definition-effect.ts'
-import { createDefinitionReading } from './held-definitions.ts'
+import { createDefinitionReading, type CategoryStanding } from './held-definitions.ts'
 import { agentPortraitOf } from './portrait.ts'
 import {
   AgentAdoptionsImpl,
@@ -29,17 +29,20 @@ const plugin: Plugin.Object = {
         'the deployment keeps no served definitions: an adopted definition would not outlive its release',
       )
     const { defaultDefinition } = config
-    const readable = (category: string): boolean => {
-      const listing = ctx.get(assetCategoriesKey)?.view.describe(category, null)
-      return listing !== undefined && 'point' in listing
+    const standing = (category: string): CategoryStanding => {
+      const categories = ctx.get(assetCategoriesKey)
+      if (categories === undefined) return 'unread'
+      const listing = categories.view.describe(category, null)
+      if (listing === undefined) return 'absent'
+      return 'point' in listing ? 'there' : 'unread'
     }
     const brought = () =>
-      readable(DEFINITION_CATEGORY)
+      standing(DEFINITION_CATEGORY) === 'there'
         ? (ctx.get(assetCategoriesKey)?.official() ?? 'unavailable')
         : 'unavailable'
     const official = createOfficialDefinitions({ official: brought, served })
     const layers = definitionLayersOf(ctx)
-    const reading = createDefinitionReading({ config, official, readable, layers, served })
+    const reading = createDefinitionReading({ config, official, standing, layers, served })
     ctx.plugin(agentDefinitionCategory(definitionEffectOf(ctx), agentPortraitOf(ctx, reading)))
     new AgentAdoptionsImpl(ctx, reading)
     new DefinitionMappingsImpl(ctx, { identity: contentDigest(config), defaultDefinition }, reading)

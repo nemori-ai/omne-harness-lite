@@ -1,5 +1,6 @@
 import type { ExecutionView } from '../journal/index.ts'
-import { recordRefs } from './content-refs.ts'
+import { namesOfLoop, openRefs } from './content-refs.ts'
+import type { HeldBlocks } from './held-blocks.ts'
 import { blobRowDigest } from './journal-batch.ts'
 import { readBlob, type Reader } from './journal-read.ts'
 
@@ -23,12 +24,18 @@ export async function fetchBlobClosure(
 }
 
 /** Reads the blocks the view of an execution names. */
-export function fetchNamed(
+export async function fetchNamed(
   read: Reader,
   tenant: string,
   execution: ExecutionView,
-  into: Map<string, string>,
+  into: HeldBlocks,
 ): Promise<string | null> {
-  const named = [...recordRefs(execution)].map(blobRowDigest)
-  return fetchBlobClosure(read, { tenant, execution: execution.execution }, named, into)
+  const scope = { tenant, execution: execution.execution }
+  const { named, order } = namesOfLoop(execution.loop)
+  const through = order.length
+  const came = order.slice(into.fetchedOf(named)).map(blobRowDigest)
+  const missing = await fetchBlobClosure(read, scope, came, into)
+  if (missing !== null) return missing
+  into.fetched(named, through)
+  return fetchBlobClosure(read, scope, [...openRefs(execution)].map(blobRowDigest), into)
 }

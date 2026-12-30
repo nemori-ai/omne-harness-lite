@@ -32,6 +32,7 @@ export type GoalEvent =
       running: boolean
       verdict: Verdict
     }>
+  | Readonly<{ kind: 'interrupt'; again: boolean }>
 export type GoalEventKind = GoalEvent['kind']
 
 /** What the caller does once the write stood: let the round end or not, and what to send. */
@@ -40,6 +41,7 @@ export type Effect =
   | 'pass'
   | 'veto'
   | 'continue'
+  | 'again'
   | 'reobserve'
   | 'tell-person'
   | 'hand'
@@ -60,6 +62,7 @@ const PASS: Transition = { kind: 'unchanged', effects: ['pass'] }
 const refused = (reason: Refusal): Transition => ({ kind: 'refused', reason })
 const NO_LIVE = refused('no-live-goal')
 const HAND: Effect = 'hand'
+const ASK: Effect = 'tell-person'
 
 const settle = (goal: Live, outcome: GoalOutcome): SetGoalState => ({
   status: 'settled',
@@ -69,7 +72,7 @@ const settle = (goal: Live, outcome: GoalOutcome): SetGoalState => ({
   rounds: goal.rounds,
   outcome,
 })
-const resumed = ({ pause: _pause, ...goal }: Paused): Active => ({
+const resumed = ({ pause: _pause, interrupted: _broke, ...goal }: Paused): Active => ({
   ...goal,
   status: 'active',
   stalled: 0,
@@ -112,12 +115,31 @@ const to = (next: SetGoalState, ...effects: Effect[]): Changed => ({
   effects,
 })
 
+const brokenOff = (goal: Active): Active => ({
+  ...goal,
+  interrupted: (goal.interrupted ?? 0) + 1,
+})
+const unbroken = ({ interrupted: _broke, ...goal }: Active): Active => goal
+const KEPT_BREAKING: Pause = { by: 'verdict', row: 9, exit: null }
+
+function interrupted(goal: Active, event: Extract<GoalEvent, { kind: 'interrupt' }>): Transition {
+  if (event.again) return to(brokenOff(goal), 'again')
+  return goal.attendance === 'unattended'
+    ? to(settle(goal, { kind: 'aborted' }))
+    : to({ ...goal, status: 'paused', pause: KEPT_BREAKING }, ASK)
+}
+
 function ruled(goal: Active, verdict: Verdict): Changed {
   if (verdict.row === 1) return to(settle(goal, { kind: 'achieved' }), 'pass')
-  if (verdict.row === 2) return to(goal, 'pass', ...(verdict.hand.length > 0 ? [HAND] : []))
+  if (verdict.row === 2) {
+    const hands = verdict.hand.length > 0 ? [HAND] : []
+    const asks = verdict.asks.length > 0 ? [ASK] : []
+    return to(unbroken(goal), 'pass', ...hands, ...asks)
+  }
+  if (verdict.row === 9 && verdict.again) return to(brokenOff(goal), 'pass', 'again')
   if (verdict.row === 10) {
     const { row: _row, ...read } = verdict
-    return to({ ...goal, rounds: goal.rounds + 1, ...read }, 'veto', 'continue')
+    return to({ ...unbroken(goal), rounds: goal.rounds + 1, ...read }, 'veto', 'continue')
   }
   const outcome: GoalOutcome =
     'exit' in verdict
@@ -217,6 +239,7 @@ const TABLE: { readonly [K in GoalEventKind]: Row<K> } = {
   },
   observe: { none: () => PASS, active: observed, paused: () => PASS, settled: () => PASS },
   evidence: { none: () => DROP, active: evidenced, paused: kept, settled: () => DROP },
+  interrupt: { none: () => SAME, active: interrupted, paused: () => SAME, settled: () => SAME },
   abort: { none: () => SAME, active: abort, paused: abort, settled: () => SAME },
 }
 
