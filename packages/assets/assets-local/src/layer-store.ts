@@ -305,7 +305,6 @@ export function createTenantLayerStore(
   placedItem: (capability: CapabilityId) => PlacedItem | undefined = () => undefined,
   elsewhere: (category: string) => CategoryElsewhere | undefined = () => undefined,
 ): TenantLayerStore {
-  /** A tool of the release is held as data though its category takes a directory: it has no files to read. */
   const isDirectory = ({ category }: CapabilityId, body: JsonValue): boolean =>
     categories.lookup(category)?.layout !== undefined && manifestOf(body) !== undefined
   const brought = (capability: CapabilityId) => {

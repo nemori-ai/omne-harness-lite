@@ -17,11 +17,11 @@ export type Caller = Readonly<{
 }>
 
 export const LOGIN_WORK_OWNER = 'identity-login'
-/**
- * The work of a login given to another: the login, a slash and the name.
- * It has its own owner, so a place that acts for a person's login does not take it for one.
- */
-export const DELEGATE_WORK_OWNER = 'identity-delegate'
+/** Its own owner, so a place that acts for a person's login does not take a delegated one for it. */
+const DELEGATE_WORK_OWNER = 'identity-delegate'
+
+export const delegationOf = ({ owner, work }: Readonly<{ owner: string; work: string }>) =>
+  owner === DELEGATE_WORK_OWNER ? { through: work.slice(work.indexOf('/') + 1) } : undefined
 
 export const workOf = ({ loginText, delegate }: Pick<Caller, 'loginText' | 'delegate'>) =>
   delegate === undefined

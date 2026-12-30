@@ -2,7 +2,6 @@ import {
   DEFAULT_TEAM_MODEL,
   DEFAULT_TEAM_ROLE_MAPPING,
   DEFAULT_TEAM_ROLES,
-  isDelegateName,
   type CreateOrganizationOutcome,
   type IdentityGovernance,
   type InvitationDispositionOutcome,
@@ -37,7 +36,6 @@ import type {
   SqlIdentity,
 } from '@omne-harness/sql-contract'
 import {
-  encodeDuration,
   encodeInstant,
   parseDuration,
   parseInstant,
@@ -45,7 +43,7 @@ import {
   type Instant,
 } from '@omne-harness/utc-instant'
 import { addDuration, compareDurations, isPositive } from './deadline.ts'
-import { newDelegateProof, newInvitationId, type IdentifierSource } from './identifiers.ts'
+import { newInvitationId, type IdentifierSource } from './identifiers.ts'
 import {
   IdentitySqlResultUnknown,
   readReason,
@@ -69,6 +67,7 @@ import {
   type GovernanceReply,
   type ModelFacts,
 } from './worker/schema.ts'
+import { ownLogins } from './own-logins.ts'
 import { withPreferences } from './preference.ts'
 import { partyOfGovernanceRead } from './share.ts'
 
@@ -802,68 +801,6 @@ export function governanceOver(core: GovernanceCore, input: GovernanceInput): Id
     return Object.freeze({ kind: 'succeeded', tenant: selected })
   }
 
-  const delegateLogin: IdentityGovernance['delegateLogin'] = async request => {
-    const begun = await begin(request)
-    if (begun.kind !== 'begun') return begun
-    const delegate = field(request, 'delegate')
-    if (!isDelegateName(delegate)) return DENIED
-    const lifetimes = await core.readTerms()
-    if (lifetimes.kind !== 'read') return lifetimes
-    const { maxLifetime, idlePeriod } = lifetimes.terms
-    const maxDeadline = addDuration(begun.now, maxLifetime)
-    const idleDeadline = addDuration(begun.now, idlePeriod)
-    if (maxDeadline === undefined || idleDeadline === undefined)
-      return unavailable('deadline-out-of-range')
-    const minted = input.identifiers.login()
-    const proof = newDelegateProof(delegate)
-    const written = await write(OPERATIONS.delegateLogin, {
-      kind: 'delegate-login',
-      ...caller(begun),
-      delegated: minted.text,
-      proofDigest: proof.digest,
-      issuedAt: encodeInstant(begun.now),
-      maxDeadline: encodeInstant(maxDeadline),
-      idleDeadline: encodeInstant(idleDeadline),
-      maxLifetime: encodeDuration(maxLifetime),
-      idlePeriod: encodeDuration(idlePeriod),
-    })
-    if (written.kind !== 'written') return written
-    if (written.reply.outcome === 'denied') return DENIED
-    const tenant = tenantCodec.parse(written.reply['tenantText'] ?? '')
-    if (written.reply.outcome !== 'succeeded' || !tenant.ok) return malformedReply()
-    return Object.freeze({
-      kind: 'succeeded',
-      login: minted,
-      tenant: tenant.value,
-      issuedAt: begun.now,
-      loginProof: proof.proof,
-    })
-  }
-
-  const revokeLogin: IdentityGovernance['revokeLogin'] = async request => {
-    const begun = await begin(request)
-    if (begun.kind !== 'begun') return begun
-    const written = await write(OPERATIONS.revokeLogin, {
-      kind: 'revoke-login',
-      ...caller(begun),
-      target: textOf(loginStateCodec, field(request, 'target')) ?? null,
-      revokedAt: encodeInstant(begun.now),
-    })
-    if (written.kind !== 'written') return written
-    switch (written.reply.outcome) {
-      case 'succeeded':
-        return SUCCEEDED
-      case 'no-change':
-        return NO_CHANGE
-      case 'denied':
-        return DENIED
-      case 'not-visible':
-        return NOT_VISIBLE
-      default:
-        return malformedReply()
-    }
-  }
-
   const queryOwnValidLogins: IdentityGovernance['queryOwnValidLogins'] = async request => {
     const begun = await begin(request)
     if (begun.kind !== 'begun') return begun
@@ -924,8 +861,13 @@ export function governanceOver(core: GovernanceCore, input: GovernanceInput): Id
     changeMemberRole: changeMember('role'),
     switchCurrentTenant,
     queryCurrentTenant,
-    delegateLogin,
-    revokeLogin,
+    ...ownLogins({
+      begin,
+      write,
+      malformed: malformedReply,
+      readTerms: core.readTerms,
+      identifiers: input.identifiers,
+    }),
     queryOwnValidLogins,
     reportBusinessAccess,
   })

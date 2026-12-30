@@ -17,7 +17,7 @@ import {
 } from './command-support.ts'
 import { EXT_GUIDE } from './ext-guide.ts'
 import { outsideWords } from './ext-words.ts'
-import { gitSourceOf, heldIn, heldUnder, isDirectory, takeCommit } from './git-package.ts'
+import { directoryIn, gitSourceOf, heldIn, heldUnder, takeCommit } from './git-package.ts'
 import { treeOf } from './json-tree.ts'
 import type { CallResult, Link } from './link.ts'
 import { readOptions } from './options.ts'
@@ -53,7 +53,6 @@ const RULES = {
   'clear-data': { words: [1, 1], wants: 'plugin:<name>', switches: ['--yes'] },
 } as const satisfies Record<string, Rule>
 
-/** What `omne asset` does already, under the name the agents know it by. */
 const AS_ASSET = {
   publish: 'create',
   enable: 'enable',
@@ -98,7 +97,6 @@ const textOf = (result: Outcome): string | undefined =>
     ? (result.body as { text: string }).text
     : undefined
 
-/** An answer in words goes out as words; anything else is reported as every command reports it. */
 function answer({ action, output }: Context, result: Outcome): ExitCode {
   const name = `ext ${action}`
   if (result.kind === 'broken') return localFailure(output, `omne ${name}: ${result.reason}\n`)
@@ -205,37 +203,45 @@ const FAULT = /^\s*! /mu
 
 type Asked = Held & Readonly<{ change?: string }>
 
-/** Sends the files and asks what publishing them would do; nothing is published. */
 async function impactOf(
   context: Context,
   asked: Asked,
   directory: string,
-): Promise<Readonly<{ code: ExitCode; operation: string }>> {
-  const { action, output, tenant, newId } = context
-  const operation = newId()
+  operation: string,
+): Promise<ExitCode> {
+  const { action, output, tenant } = context
   const files = await readableFilesOf(directory)
   if (typeof files === 'string')
-    return {
-      code: localFailure(output, `omne ext ${action}: ${files}; nothing was sent\n`),
-      operation,
-    }
+    return localFailure(output, `omne ext ${action}: ${files}; nothing was sent\n`)
   const { category, name } = asked
   const upload = { call: assetCall(context), tenant, operation, capability: { category, name } }
   const staged = await stageFiles(upload, files)
   if (staged !== 'staged') {
     const { reason } = Object(staged.kind === 'response' ? staged.body : {}) as { reason?: string }
-    if (reason !== 'not-a-directory-category') return { code: answer(context, staged), operation }
+    if (reason !== 'not-a-directory-category') return answer(context, staged)
     const instead = `a ${category} is made from a body, not from a directory: give it with --data <JSON|@file>`
-    return { code: usageError(output, `omne ext ${action}: ${instead}\n`), operation }
+    return usageError(output, `omne ext ${action}: ${instead}\n`)
   }
   const told = await askExtensions(context, 'impact', { ...asked, dir: name }, operation)
   const code = answer(context, told)
-  return { code: code === 0 && FAULT.test(textOf(told) ?? '') ? 3 : code, operation }
+  return code === 0 && FAULT.test(textOf(told) ?? '') ? 3 : code
 }
 
-/** The files sent to be asked about hold a place on the server until they are published or given back. */
-const giveBack = (context: Context, upload: string): Promise<CallResult> =>
-  assetCall(context)('discard-asset-upload', { tenant: context.tenant, upload })
+/** What is sent holds a place on the server until it is published or given back. */
+async function withUpload(
+  context: Context,
+  use: (operation: string) => Promise<Readonly<{ code: ExitCode; spent?: boolean }>>,
+): Promise<ExitCode> {
+  const upload = context.newId()
+  let spent = false
+  try {
+    const used = await use(upload)
+    spent = used.spent === true
+    return used.code
+  } finally {
+    if (!spent) await assetCall(context)('discard-asset-upload', { tenant: context.tenant, upload })
+  }
+}
 
 /** A category made from a body has no files to read: its rules judge the body, and nothing is written. */
 async function checkData(context: Context, held: Held, given: string): Promise<ExitCode> {
@@ -263,9 +269,9 @@ async function runImpact(context: Context, held: Held): Promise<ExitCode> {
   const change = values.get('--change')
   const asked = { ...held, ...(change !== undefined && { change }) }
   if (directory === undefined) return answer(context, await askExtensions(context, 'impact', asked))
-  const { code, operation } = await impactOf(context, asked, directory)
-  await giveBack(context, operation)
-  return code
+  return withUpload(context, async operation => ({
+    code: await impactOf(context, asked, directory, operation),
+  }))
 }
 
 /** Publishes what one commit of a repository holds, when nothing in it is wrong for this omne. */
@@ -280,8 +286,8 @@ async function runAdd(context: Context): Promise<ExitCode> {
   if (typeof taken === 'string') return localFailure(output, `omne ext add: ${taken}\n`)
   try {
     const path = values.get('--path') ?? '.'
-    const directory = join(taken.root, path)
-    if (!isInside(path) || !(await isDirectory(directory)))
+    const directory = await directoryIn(taken.root, path)
+    if (directory === undefined)
       return localFailure(output, `omne ext add: the repository has no directory ${path}\n`)
     const held = named ?? (await heldIn(directory))
     if (held === undefined) {
@@ -292,17 +298,18 @@ async function runAdd(context: Context): Promise<ExitCode> {
         `omne ext add: ${path} has no plugin.json and no SKILL.md that names it.${has} Say which with --path <directory>, or what it is with --as <category>:<name>\n`,
       )
     }
-    const { code, operation } = await impactOf(context, held, directory)
-    if (code !== 0) {
-      await giveBack(context, operation)
-      return code
-    }
-    const { address, commit } = source
-    const takenFrom = `${address}#${commit}${path === '.' ? '' : ` ${path}`}`
-    const body = { tenant, upload: operation, takenFrom }
-    const done = await assetCall(context)('commit-asset-upload', body)
-    const echo = { operation, capability: `${held.category}:${held.name}` }
-    return done.kind === 'rejected' ? answer(context, done) : report('ext add', done, echo, output)
+    return await withUpload(context, async operation => {
+      const code = await impactOf(context, held, directory, operation)
+      if (code !== 0) return { code }
+      const { address, commit } = source
+      const takenFrom = `${address}#${commit}${path === '.' ? '' : ` ${path}`}`
+      const body = { tenant, upload: operation, takenFrom }
+      const done = await assetCall(context)('commit-asset-upload', body)
+      const echo = { operation, capability: `${held.category}:${held.name}` }
+      const told =
+        done.kind === 'rejected' ? answer(context, done) : report('ext add', done, echo, output)
+      return { code: told, spent: told === 0 || told === 5 }
+    })
   } finally {
     await taken.dispose()
   }

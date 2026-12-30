@@ -345,7 +345,6 @@ export type TenantManagement<P> = Readonly<{
         expect?: PublishExpectation | undefined
       }>,
   ): Promise<TenantPublishOutcome>
-  /** The files of an upload that has all arrived, as the package a commit of it would publish. */
   staged(input: Scope<P> & Readonly<{ upload: string }>): Promise<StagedPackage>
   check(
     input: Scope<P> &
@@ -360,7 +359,6 @@ export type TenantManagement<P> = Readonly<{
     input: Scope<P> &
       Readonly<{ operationId: string; path: string; offset: number; bytes: Uint8Array }>,
   ): Promise<UploadAppend>
-  /** Gives an upload back without publishing it; one that is not there is given back already. */
   discardUpload(
     input: Scope<P> & Readonly<{ operationId: string }>,
   ): Promise<Readonly<{ kind: 'discarded' | 'denied' | 'unavailable' }>>
@@ -799,20 +797,6 @@ async function appendUpload<P>(
   }
 }
 
-async function discardUpload<P>(
-  storeFor: StoreFor<P>,
-  input: Parameters<TenantManagement<P>['discardUpload']>[0],
-): ReturnType<TenantManagement<P>['discardUpload']> {
-  const store = await storeFor(input)
-  if ('kind' in store) return store
-  try {
-    await store.uploads.discard(input.operationId)
-    return { kind: 'discarded' }
-  } catch {
-    return UNAVAILABLE
-  }
-}
-
 /** Table one, commit: the receipt first, then the staged files, then the publication. */
 async function createFromUpload<P>(
   storeFor: StoreFor<P>,
@@ -894,18 +878,19 @@ async function recallIn(
   }
 }
 
-async function staged<P>(
+async function withUploads<P, A>(
+  storeFor: StoreFor<P>,
+  scope: Scope<P>,
+  use: (uploads: StoreUploads) => Promise<A>,
+) {
+  const store = await storeFor(scope)
+  return 'kind' in store ? store : use(store.uploads).catch(() => UNAVAILABLE)
+}
+
+const staged = <P>(
   storeFor: StoreFor<P>,
   input: Parameters<TenantManagement<P>['staged']>[0],
-): Promise<StagedPackage> {
-  const store = await storeFor(input)
-  if ('kind' in store) return store
-  try {
-    return await store.uploads.reader(input.upload)
-  } catch {
-    return UNAVAILABLE
-  }
-}
+): Promise<StagedPackage> => withUploads(storeFor, input, uploads => uploads.reader(input.upload))
 
 async function check<P>(
   storeFor: StoreFor<P>,
@@ -996,7 +981,11 @@ export function createTenantManagement<P>(ports: Ports<P>): TenantManagement<P> 
     createFromData: input => publish(input, { kind: 'data', body: input.body }),
     beginUpload: input => beginUpload(writableStoreFor, ports.categories, input),
     appendUpload: input => appendUpload(storeFor, input),
-    discardUpload: input => discardUpload(storeFor, input),
+    discardUpload: input =>
+      withUploads(storeFor, input, async uploads => {
+        await uploads.discard(input.operationId)
+        return { kind: 'discarded' }
+      }),
     createFromUpload: input => createFromUpload(storeFor, publish, input),
     staged: input => staged(storeFor, input),
     check: input => check(storeFor, ports.publishing, input),

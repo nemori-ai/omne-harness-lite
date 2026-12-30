@@ -1,6 +1,7 @@
 import { basename } from 'node:path'
 import { judgePackageContent, readBodyText, bodyMisfit } from '@omne-harness/assets'
 import type { PackageRejection } from '@omne-harness/assets'
+import { heldOf } from '@omne-harness/cli'
 import { misfitText } from '@omne-harness/shape'
 import { filesUnder, packageOf } from './package-files.ts'
 import type { Offline } from './snapshot.ts'
@@ -28,23 +29,21 @@ const said = (rejection: PackageRejection): string =>
       ? `it is over the limit of ${rejection.limit}`
       : rejection.kind
 
-/** What a directory is a package of, when it says so itself. */
+/** What a directory is a package of, as the command line tells it; one whose manifest cannot be read is judged all the same, to say why. */
 function toldBy(files: ReadonlyMap<string, Uint8Array>, directory: string): Asked | undefined {
-  const manifest = files.get('plugin.json')
-  if (manifest !== undefined) {
-    let read: unknown
-    try {
-      read = JSON.parse(new TextDecoder().decode(manifest))
-    } catch {
-      read = undefined
-    }
-    const { kind, name } = Object(read) as Readonly<{ kind?: unknown; name?: unknown }>
-    return {
-      category: kind === 'skin' ? 'skin' : 'plugin',
-      name: typeof name === 'string' ? name : basename(directory),
-    }
+  const text = (path: string) => {
+    const bytes = files.get(path)
+    return bytes === undefined ? undefined : new TextDecoder().decode(bytes)
   }
-  return files.has('SKILL.md') ? { category: 'skill', name: basename(directory) } : undefined
+  const manifest = text('plugin.json')
+  const skill = text('SKILL.md')
+  const held = heldOf({
+    ...(manifest !== undefined && { manifest }),
+    ...(skill !== undefined && { skill }),
+  })
+  if (held !== undefined) return held
+  const category = manifest !== undefined ? 'plugin' : skill !== undefined ? 'skill' : undefined
+  return category && { category, name: basename(directory) }
 }
 
 const WRONG = /^\s*! /u

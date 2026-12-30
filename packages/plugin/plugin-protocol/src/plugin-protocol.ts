@@ -368,7 +368,6 @@ export const pluginProtocol = defineProtocol({
         'not-committed': rowRefused,
       },
     },
-    /** What an author asks of the extension trees: the words the tool of the agents answers to the same arguments. */
     'ask-points': {
       delegable: true,
       ...read,

@@ -281,6 +281,25 @@ describe('omne ext impact and publish of a directory', () => {
     },
   )
 
+  it.each([
+    [{ outcome: 'conflict', body: {} }, true],
+    [{ outcome: 'unknown', body: {} }, false],
+  ])(
+    'add gives back what was not published, and keeps what nobody can tell: %j',
+    async (committed, back) => {
+      const { sent } = await loggedIn(seen =>
+        seen.operation === 'commit-asset-upload'
+          ? committed
+          : (upload(seen) ?? said('ask-extensions', '  + a point   → in effect')(seen)),
+      )
+      const { address, commit } = repository()
+      const done = await cli('ext', 'add', `${address}#${commit}`, '--path', 'plugin')
+      expect(done.code).not.toBe(0)
+      expect(sent('commit-asset-upload')).toHaveLength(1)
+      expect(sent('discard-asset-upload')).toHaveLength(back ? 1 : 0)
+    },
+  )
+
   it('add refuses a branch and a way out of the repository, with nothing sent', async () => {
     const { sent } = await loggedIn(seen => upload(seen))
     const { address, commit } = repository()

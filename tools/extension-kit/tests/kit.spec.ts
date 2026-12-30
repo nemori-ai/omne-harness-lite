@@ -1,7 +1,7 @@
 // @module-tag slow
 // The kit says what a running omne says, and never takes what one refuses (card 2895: C6).
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { speaksInside } from '@omne-harness/cli'
@@ -19,7 +19,7 @@ type Judged = Readonly<{
 }>
 type Dump = Readonly<{ judged: readonly Judged[]; shown: Readonly<Record<string, string>> }>
 
-const root = mkdtempSync(join(tmpdir(), 'omne-kit-test-'))
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'omne-kit-test-')))
 let snapshot: Snapshot
 let dump: Dump
 
@@ -35,7 +35,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 const kit = (...args: readonly string[]) => runKit(snapshot, args)
 const placed = ({ category, name, files }: Judged): string => {
-  const directory = join(mkdtempSync(join(root, `${category}-`)), name)
+  const directory = join(realpathSync(mkdtempSync(join(root, `${category}-`))), name)
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(directory, path)), { recursive: true })
     writeFileSync(join(directory, path), text)
@@ -77,7 +77,7 @@ describe('the kit, against the omne it was made from', { tags: ['slow'] }, () =>
 
 describe('an author with the kit alone', () => {
   it('starts from an exemplar, is taken, and is told what it was written for', async () => {
-    const directory = join(mkdtempSync(join(root, 'new-')), 'my-board')
+    const directory = join(realpathSync(mkdtempSync(join(root, 'new-'))), 'my-board')
     expect((await kit('new', directory)).code).toBe(0)
     const read = () =>
       JSON.parse(readFileSync(join(directory, 'plugin.json'), 'utf8')) as {
@@ -99,6 +99,15 @@ describe('an author with the kit alone', () => {
     expect((await kit('stamp', directory)).code).toBe(0)
     expect(read().writtenFor['shell.pages']).not.toBe('9.1')
     expect((await kit('new', directory)).code).toBe(1)
+  })
+
+  it('takes a skill by the name it writes, whatever its directory is called, as omne ext add does', async () => {
+    const at = join(realpathSync(mkdtempSync(join(root, 'skill-'))), 'some-checkout')
+    mkdirSync(at)
+    writeFileSync(join(at, 'SKILL.md'), '---\nname: weekly\ndescription: d\n---\n\nWrite it.\n')
+    const said = await kit('check', at)
+    expect(said.code, said.out).toBe(0)
+    expect(said.out).toContain('weekly')
   })
 
   it('answers 3 for what cannot be told without an omne, and says who can tell', async () => {

@@ -62,9 +62,9 @@ export function newDelegateProof(delegate: string): LoginProof {
   return { proof, digest: sha256Hex(proof) }
 }
 
-export function delegateOf(proof: string): string | undefined {
+export function delegateOf(proof: string): Readonly<{ delegate?: string }> {
   const name = DELEGATED.exec(proof)?.[1]
-  return name === undefined ? undefined : Buffer.from(name, 'base64url').toString('utf8')
+  return name === undefined ? {} : { delegate: Buffer.from(name, 'base64url').toString('utf8') }
 }
 
 export function newLoginProof(): LoginProof {

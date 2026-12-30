@@ -10,7 +10,7 @@ type Context = Readonly<{
   restart(): Promise<void>
   fixture: Readonly<{ restart?: unknown }>
 }>
-type Tools = Readonly<{
+export type Tools = Readonly<{
   check(condition: boolean, message: string): asserts condition
   kindIs<O extends { kind: string }, K extends O['kind']>(
     outcome: O,

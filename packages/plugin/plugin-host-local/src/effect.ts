@@ -365,9 +365,8 @@ function waitersOn(input: PluginImpactInput): readonly ImpactLine[] {
 
 /** Where what a plugin was written for is not what is here: another version, or a revision that is not here yet. */
 function versionAdvice({ manifest, points }: PluginImpactInput): string | null {
-  const here = new Map(points.map(each => [each.name, each.version]))
   const apart = Object.entries(manifest.writtenFor ?? {}).flatMap(([point, written]) => {
-    const now = here.get(point)
+    const now = points.find(each => each.name === point)?.version
     if (now === undefined) return []
     const [version = 0, revision = 0] = written.split('.').map(Number)
     const [versionHere = 0, revisionHere = 0] = now.split('.').map(Number)

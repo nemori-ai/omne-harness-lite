@@ -13,7 +13,6 @@ import {
 } from '@omne-harness/legal-identity'
 import { compareInstants, type Duration, type Instant } from '@omne-harness/utc-instant'
 import {
-  isDelegateName,
   type CreateOrganizationOutcome,
   type IdentityGovernance,
   type InvitationDispositionOutcome,
@@ -22,6 +21,7 @@ import {
   type InvitationTermsSource,
   type MemberInvitation,
 } from '../governance.ts'
+import { ownLogins } from './own-logins-double.ts'
 import { withPreferences } from './preference-double.ts'
 import type { IdentityOperations, LoginTermsSource } from '../operations.ts'
 import {
@@ -29,13 +29,7 @@ import {
   DEFAULT_TEAM_ROLE_MAPPING,
   DEFAULT_TEAM_ROLES,
 } from '../qualification.ts'
-import {
-  deadlinesFrom,
-  NO_FAULTS,
-  operationsOver,
-  recordLogin,
-  type InProcessIdentityOptions,
-} from './double.ts'
+import { NO_FAULTS, operationsOver, type InProcessIdentityOptions } from './double.ts'
 import {
   emit,
   field,
@@ -554,49 +548,6 @@ export function governanceOver(
     return Object.freeze({ kind: 'succeeded', tenant: who.record.selection })
   }
 
-  const delegateLogin: IdentityGovernance['delegateLogin'] = async input => {
-    const time = await begin()
-    if (time.kind !== 'read') return time
-    const who = caller(input, time.instant, false)
-    if (who.kind !== 'caller') return who
-    const delegate = field(input, 'delegate')
-    if (!isDelegateName(delegate)) return DENIED
-    const deadlines = await deadlinesFrom(time.instant, loginTerms)
-    if (deadlines.kind !== 'read') return deadlines
-    const { login, loginProof } = recordLogin(records, deadlines, {
-      account: who.account,
-      issuedAt: time.instant,
-      selection: who.record.selection,
-      delegate,
-    })
-    return Object.freeze({
-      kind: 'succeeded',
-      login,
-      tenant: who.record.selection,
-      issuedAt: time.instant,
-      loginProof,
-    })
-  }
-
-  const revokeLogin: IdentityGovernance['revokeLogin'] = async input => {
-    const time = await begin()
-    if (time.kind !== 'read') return time
-    const who = caller(input, time.instant, false)
-    if (who.kind !== 'caller') return who
-    const target = field(input, 'target')
-    const encoded =
-      typeof target === 'object' && target !== null
-        ? loginStateCodec.encode(target as never)
-        : undefined
-    const found = encoded?.ok === true ? records.loginsById.get(encoded.value) : undefined
-    if (found === undefined) return NOT_VISIBLE
-    if (!accountEquals(found.account, who.account))
-      return off('uniform-not-visible') ? DENIED : NOT_VISIBLE
-    if (!isLive(found, time.instant)) return NO_CHANGE
-    found.revoked = true
-    return SUCCEEDED
-  }
-
   const queryOwnValidLogins: IdentityGovernance['queryOwnValidLogins'] = async input => {
     const time = await begin()
     if (time.kind !== 'read') return time
@@ -652,8 +603,7 @@ export function governanceOver(
     changeMemberRole: changeMember('role'),
     switchCurrentTenant,
     queryCurrentTenant,
-    delegateLogin,
-    revokeLogin,
+    ...ownLogins({ begin, caller, records, off, loginTerms }),
     queryOwnValidLogins,
     reportBusinessAccess,
   })

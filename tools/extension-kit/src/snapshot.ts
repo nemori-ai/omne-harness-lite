@@ -35,7 +35,6 @@ import { packageOfTexts } from './package-files.ts'
 
 /** What the trees of one omne tell of themselves, for a tenant that holds nothing, written down as data. */
 export type Snapshot = Readonly<{
-  /** The commit of the omne the trees were read from. */
   commit: string
   registry: Registry
   runtime: string
@@ -45,7 +44,6 @@ export type Snapshot = Readonly<{
   points: readonly KnownPoint[]
   ports: readonly string[]
   protocolKeys: readonly string[]
-  /** What a person is asked to allow a plugin that needs a port, by the port. */
   consents: Readonly<Record<string, readonly string[]>>
   /** What the interface told of itself; without it no point of the interface is known. */
   client?: ClientTree & ToldByClient
@@ -129,7 +127,6 @@ function revived(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).map(([name, each]) => [name, revived(each)]))
 }
 
-/** A registry read back from data: an entry is served by the instance that serves, not by a copy of it. */
 function registryOf({ serving, placed, ...rest }: Registry): Registry {
   const named = new Map(serving.map(each => [`${each.fiber}#${String(each.generation)}`, each]))
   return {
@@ -147,7 +144,6 @@ function registryOf({ serving, placed, ...rest }: Registry): Registry {
   }
 }
 
-/** The questions of an author, answered from a snapshot by the functions that answer them in a running omne. */
 export type Offline = Readonly<{
   commit: string
   categories: Categories
@@ -158,7 +154,6 @@ export type Offline = Readonly<{
     directory?: PackageReader,
   ): ReturnType<typeof askExtensions>
   exemplar(name: string): Readonly<Record<string, string>> | undefined
-  /** The version of each point, as `<version>.<revision>`. */
   versions: ReadonlyMap<string, string>
 }>
 

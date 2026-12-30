@@ -24,8 +24,7 @@ export type TenantPublishRequest<P> = Readonly<{
 
 /**
  * Who published a version: a person, or an agent in its session; not known when the caller could not be told. Kept once, never changed.
- * `through` names the one a person let publish with a login of theirs; it is absent when the person did it.
- * `takenFrom` is the repository and commit they said they took it from; it is what they said and is not checked here.
+ * `takenFrom` is what they said, not checked.
  */
 export type Publisher =
   | Readonly<{

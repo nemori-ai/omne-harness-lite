@@ -272,7 +272,7 @@ async function ownAdmission(
   if (proof === undefined || tenant === undefined) return undefined
   try {
     const login = await access.identity.identifyLogin(proof)
-    if (login.outcome !== 'identified') return undefined
+    if (login.outcome !== 'identified' || login.delegated === true) return undefined
     const acting = await access.identity.actFor(login.login, tenant)
     if (acting.outcome !== 'issued') return undefined
   } catch {

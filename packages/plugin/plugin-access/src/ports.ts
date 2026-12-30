@@ -158,7 +158,6 @@ export type Said =
   | Readonly<{ kind: 'said' | 'refused'; text: string }>
   | Readonly<{ kind: 'unavailable' }>
 
-/** Answers what an author asks of the extension trees of a tenant, in the words the agents of that tenant get. */
 export interface PointQuestions {
   ask(asker: Asker, asked: Pick<PointsQuestion, 'command' | 'params'>): Promise<Said>
 }

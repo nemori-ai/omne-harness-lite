@@ -41,6 +41,7 @@ export const identityProtocol = defineProtocol({
         'stage-not-provided': true,
       },
       carriesCredential: true,
+      issuesLogin: true,
     },
     'delegate-login': {
       identity: 'login',
@@ -49,6 +50,8 @@ export const identityProtocol = defineProtocol({
       body: ruleCodec(loginDelegation),
       outcomes: { succeeded: ruleCodec(delegatedLogin), 'stage-not-provided': true },
       carriesCredential: true,
+      issuesLogin: true,
+      byPerson: true,
       since: 3,
     },
     'revoke-login': {

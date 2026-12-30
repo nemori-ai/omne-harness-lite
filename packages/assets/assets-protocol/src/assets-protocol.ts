@@ -87,10 +87,7 @@ const assetSummary = object({
     },
   },
 })
-/**
- * Who published the version held: a person, an agent in its session, or not known; from revision 5.
- * What a person let another do with a login of theirs says by whom; from revision 19.
- */
+/** Who published the version held: a person, an agent in its session, or not known; from revision 5. */
 const publisher = oneOf(
   object({
     kind: { rule: literal('person') },
@@ -728,7 +725,6 @@ export const assetsProtocol = defineProtocol({
       ),
       outcomes: publishOutcomes,
     },
-    /** Gives back an upload that will not be committed. One that is not there is given back already. */
     'discard-asset-upload': {
       delegable: true,
       ...assetWrite,
@@ -773,7 +769,6 @@ export const assetsProtocol = defineProtocol({
         'not-found': empty,
       },
     },
-    /** What an author asks of the extensions of a tenant: the words the tool of the agents answers to the same arguments. An impact of a directory names the upload that holds it. */
     'ask-extensions': {
       delegable: true,
       ...assetRead,
@@ -788,7 +783,6 @@ export const assetsProtocol = defineProtocol({
       ),
       outcomes: { succeeded: wordsSaid, invalid: wordsSaid },
     },
-    /** The files of one held, official or exemplar: with no path the list of them, with one a part of that file. */
     'read-package': {
       delegable: true,
       ...assetRead,

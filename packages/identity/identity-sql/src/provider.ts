@@ -568,18 +568,14 @@ export function createIdentitySql(input: IdentitySqlInput): IdentitySql {
     if (output.login.revoked) return INVALID
     const time = await readTime(record.issuedAt.value)
     if (time.kind !== 'read') return time
-    if (
-      compareInstants(time.instant, record.maxDeadline.value) >= 0 ||
-      compareInstants(time.instant, record.idleDeadline.value) >= 0
-    )
-      return INVALID
-    const delegate = delegateOf(loginProof)
+    const past = (deadline: Instant) => compareInstants(time.instant, deadline) >= 0
+    if (past(record.maxDeadline.value) || past(record.idleDeadline.value)) return INVALID
     return Object.freeze({
       kind: 'recognized',
       account: record.account.value,
       login: record.login.value,
       tenant: record.tenant.value,
-      ...(delegate !== undefined && { delegate }),
+      ...delegateOf(loginProof),
     })
   }
 

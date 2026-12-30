@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { gitSourceOf, heldIn, heldUnder, takeCommit } from '../src/git-package.ts'
+import { directoryIn, gitSourceOf, heldIn, heldUnder, takeCommit } from '../src/git-package.ts'
 
-const root = mkdtempSync(join(tmpdir(), 'omne-git-'))
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'omne-git-')))
 const repository = join(root, 'their repo')
 const git = (...args: readonly string[]) =>
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
@@ -52,6 +52,7 @@ describe('the address of an extension', () => {
     'http://plain.example/a',
     'https://token@github.com/a/b.git',
     'relative/path',
+    'ssh://git:password@github.com/a/b.git',
   ])('%s is refused before git runs', address => {
     expect(typeof gitSourceOf(`${address}#${FULL}`)).toBe('string')
   })
@@ -76,6 +77,21 @@ describe('the files of one commit', () => {
     })
     await taken.dispose()
     expect(existsSync(taken.root)).toBe(false)
+  })
+
+  it('a directory of it is one inside it: a link that leads out is none, and one that stays is where it leads', async () => {
+    const inside = join(root, 'taken')
+    mkdirSync(join(inside, 'plugin'), { recursive: true })
+    mkdirSync(join(root, 'taken-too'), { recursive: true })
+    writeFileSync(join(inside, 'README.md'), 'r')
+    execFileSync('ln', ['-s', '/etc', join(inside, 'out')])
+    execFileSync('ln', ['-s', '../taken-too', join(inside, 'beside')])
+    execFileSync('ln', ['-s', 'plugin', join(inside, 'same')])
+    expect(await directoryIn(inside, '.')).toBe(inside)
+    expect(await directoryIn(inside, 'plugin')).toBe(join(inside, 'plugin'))
+    expect(await directoryIn(inside, 'same')).toBe(join(inside, 'plugin'))
+    for (const path of ['out', 'beside', '..', '../taken-too', 'README.md', 'absent'])
+      expect(await directoryIn(inside, path), path).toBeUndefined()
   })
 
   it('a commit the repository does not have is said by git, and nothing is left behind', async () => {

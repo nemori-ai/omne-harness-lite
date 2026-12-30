@@ -3,7 +3,14 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { AccessDiagnostic } from '../src/index.ts'
 import { createStandaloneRegistry } from '../src/registry/desk.ts'
 import type { RegistryForEntry } from '../src/registry/registry.ts'
-import { OTHER_PROOF, TENANT, accessSide, call, type AccessSide } from './support/access-kit.ts'
+import {
+  OTHER_PROOF,
+  PROOF,
+  TENANT,
+  accessSide,
+  call,
+  type AccessSide,
+} from './support/access-kit.ts'
 import { startEntry, type Entry, type HttpReply } from './support/entry.ts'
 
 const NOT_MOUNTED = '{"kind":"not-executed","reason":"not-mounted"}'
@@ -106,6 +113,19 @@ describe("a protocol a tenant's plugin mounts, as the entry finds it", () => {
       expect(w.asked).toEqual([[]])
     },
   )
+
+  it('a login a person gave to another answers the same, and is acted for by no one', async () => {
+    const w = await start()
+    const login = w.accessIdentity.logins.get(PROOF)
+    if (login === undefined) throw new Error('fixture login')
+    w.accessIdentity.identifyLogin = {
+      kind: 'answer',
+      value: { outcome: 'identified', login, delegated: true },
+    }
+    sameAsNothing(await call(w.port, 'open-note', { body: noteBody }))
+    expect(w.asked).toEqual([[]])
+    expect(w.accessIdentity.calls.map(each => each.method)).toEqual(['identifyLogin'])
+  })
 
   it('a protocol the deployment has is reached as before: one ask, and identity asked just as without the tenant scope', async () => {
     const methods = async (scoped: boolean) => {

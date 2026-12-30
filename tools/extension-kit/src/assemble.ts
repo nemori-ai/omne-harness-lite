@@ -1,5 +1,13 @@
 import { execFile, spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -93,17 +101,20 @@ export async function assemble(snapshot: Snapshot, out: string): Promise<void> {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values } = parseArgs({ options: { out: { type: 'string' }, dumps: { type: 'string' } } })
-  if (values.out === undefined) throw new Error('assemble --out <directory> [--dumps <directory>]')
+  const { values } = parseArgs({ options: { out: { type: 'string' } } })
+  if (values.out === undefined) throw new Error('assemble --out <directory>')
   if (run('git', ['status', '--porcelain'], TREE) !== '')
     throw new Error(
       'the tree has changes that are in no commit: the kit names the commit it is from',
     )
-  const dumps = values.dumps ?? mkdtempSync(join(tmpdir(), 'omne-kit-'))
-  if (values.dumps === undefined) await dumpTo(dumps)
-  const checks = ['exec', 'vitest', 'run', '--mode', 'slow', 'tests/kit.spec.ts']
-  await execute('pnpm', checks, { cwd: MEMBER, env: { ...process.env, OMNE_KIT_DUMPS: dumps } })
   const commit = run('git', ['rev-parse', 'HEAD'], TREE)
-  await assemble(snapshotFrom(dumps, commit), resolve(values.out))
-  if (values.dumps === undefined) rmSync(dumps, { recursive: true })
+  const dumps = realpathSync(mkdtempSync(join(tmpdir(), 'omne-kit-')))
+  try {
+    await dumpTo(dumps)
+    const checks = ['exec', 'vitest', 'run', '--mode', 'slow', 'tests/kit.spec.ts']
+    await execute('pnpm', checks, { cwd: MEMBER, env: { ...process.env, OMNE_KIT_DUMPS: dumps } })
+    await assemble(snapshotFrom(dumps, commit), resolve(values.out))
+  } finally {
+    rmSync(dumps, { recursive: true })
+  }
 }

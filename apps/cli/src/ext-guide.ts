@@ -24,10 +24,10 @@ Make
   omne ext show <category>:<name>           Whether each part of it is in effect, and what went wrong lately.
   omne ext enable|disable|remove <category>:<name>
   omne ext list <category>                  What this tenant holds. --available lists what came with this deployment; omne ext install <name> takes one.
-Try
+Try, with the login of the person: one a person gave you does not reach these, so say what to try and ask them
   omne call <protocol>/v<major> <operation> [--body <JSON>]
                                             A protocol your plugin serves.
-  omne create-session, then omne send-input An agent inside, to use what you made. It takes the login of the person; with one that a person gave you, ask them to try it.
+  omne create-session, then omne send-input An agent inside, to use what you made.
 
 Some steps are a person's: a secret, a consent, a card. Say which one and where; do not go around it.
 An agent inside omne can do more than you can from here: open the interface and try it itself, call a new tool in the same conversation, and keep improving it while it works.

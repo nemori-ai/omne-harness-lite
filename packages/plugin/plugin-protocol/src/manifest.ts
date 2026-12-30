@@ -61,7 +61,6 @@ export type PluginManifest = Readonly<{
   client?: Side
   server?: Side
   operator?: Readonly<{ rows: readonly OperatorRow[] }>
-  /** The version of the points it was written for, `<version>.<revision>`, by the point: it refuses nothing, and an impact says where another is here. */
   writtenFor?: Readonly<Record<string, string>>
 }>
 
