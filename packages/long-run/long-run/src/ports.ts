@@ -54,7 +54,7 @@ export interface LineCalls {
     refs: readonly string[],
     since: string,
   ): Promise<LongRunRead<readonly CitedCall[]>>
-  /** Of these calls, the ones that are over: none of them can still bring an answer. */
+  /** Of these calls, the ones that are over: none of them can still bring an answer. It is asked as the work is about to end, when no call is waited for in front any more. */
   ended(
     tenant: string,
     session: string,

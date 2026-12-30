@@ -1,0 +1,76 @@
+import type { CitedCall, LineCalls } from '@omne-harness/long-run'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import { segmentOf, type SessionId } from '@omne-harness/session-contract'
+import {
+  answersIn,
+  describeCall,
+  entriesSince,
+  type Made,
+  type Placed,
+} from '@omne-harness/session-reading'
+import type { LineReads } from './ports.ts'
+
+const UNAVAILABLE = { kind: 'unavailable' } as const
+/** How many pages of the history of one segment one check reads before it says it could not tell. */
+export const CITED_PAGE_LIMIT = 64
+const QUALIFIED = /^s([1-9][0-9]*):(.+)$/u
+
+/** A call of a line by the session of it that made it, from 1, and its id there: an id may come again in another one. */
+const nameOf = (segment: number, id: string): string => `s${String(segment)}:${id}`
+/** The calls a citation may mean, the likeliest first: the one it names in full, then its id in the session that cites it. */
+function meant(given: string, own: number): readonly string[] {
+  return QUALIFIED.test(given) ? [given, nameOf(own, given)] : [nameOf(own, given)]
+}
+
+function madeIn(placed: readonly Placed[]): ReadonlyMap<string, Made> {
+  const segments = Map.groupBy(placed, ({ segment }) => segment)
+  const made = [...segments].flatMap(([segment, part]) =>
+    answersIn(part.map(({ entry }) => entry)).flatMap(call =>
+      call === null ? [] : [[nameOf(segment, call.ref), call] as const],
+    ),
+  )
+  return new Map(made)
+}
+
+type Stops = Pick<LineCalls, 'stop'>
+
+/** The calls an agent cites, checked against the history of its line, and the calls that ask the person. */
+export function createLineCalls(reads: LineReads, { stop }: Stops): LineCalls {
+  return {
+    async cited(tenant, session, refs, since) {
+      const legal = tenantCodec.parse(tenant)
+      if (!legal.ok || refs.length === 0) return { kind: 'read', value: [] }
+      const at = { tenant: legal.value, session: session as SessionId }
+      const now = await reads.work.standing(at).catch(() => UNAVAILABLE)
+      if (now.kind !== 'work') return UNAVAILABLE
+      const from = { tenant: legal.value, session, since }
+      const placed = await entriesSince(reads.doneAfter, from, CITED_PAGE_LIMIT)
+      if (placed === null) return UNAVAILABLE
+      const made = madeIn(placed)
+      const own = segmentOf(now.work)
+      const value = refs.flatMap((given): CitedCall[] => {
+        const ref = meant(given, own).find(name => made.has(name))
+        const call = ref === undefined ? undefined : made.get(ref)
+        if (ref === undefined || call === undefined) return []
+        const { path } = describeCall(call)
+        return [{ given, ref, paths: path === null ? [] : [path] }]
+      })
+      return { kind: 'read', value }
+    },
+
+    async ended(tenant, session, calls) {
+      const legal = tenantCodec.parse(tenant)
+      if (!legal.ok) return UNAVAILABLE
+      const at = { tenant: legal.value, session: session as SessionId }
+      const now = await reads.work.standing(at).catch(() => UNAVAILABLE)
+      if (now.kind !== 'work') return UNAVAILABLE
+      const live = new Set(
+        (now.work.backgroundCalls ?? []).flatMap(({ producer, settled, ended }) =>
+          settled === undefined && ended === undefined ? [producer.call as string] : [],
+        ),
+      )
+      return { kind: 'read', value: calls.filter(call => !live.has(call)) }
+    },
+    stop,
+  }
+}
