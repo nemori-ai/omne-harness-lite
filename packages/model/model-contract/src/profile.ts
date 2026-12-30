@@ -224,31 +224,22 @@ export function generationInputOf(
 }
 type ReadingLimits = Readonly<{
   input: readonly [Modality, ...Modality[]]
-  /** Media types of no modality it takes too. */
   fileTypes?: readonly string[]
-  /** What becomes of an item over its limit: refused, or cut where the result does not show it. */
   overlong: 'refused' | 'cut'
 }>
 export type EmbeddingProfile = ReadingLimits &
   Readonly<{
     kind: 'embedding'
-    /** How long a vector may be, the length of its own accord first. */
     dimensions: readonly [string, ...string[]]
     purposes: readonly EmbeddingPurpose[]
-    /** It places nothing before it is told what for. */
     needsPurpose?: true
     forms: readonly [EmbeddingForm, ...EmbeddingForm[]]
-    /** Models whose vectors may be compared name the same space. */
     space: string
     maxItems: string
     maxItemTokens: string
-    /** Several parts of an item give one vector. */
     fuses?: true
-    /** Items may be pieces of documents, each read with the rest of its own in view: of one a call, or of several. */
     documents?: 'one' | 'several'
-    /** An item that is a file goes in a call by itself. */
     filesAlone?: true
-    /** Items of text and items of media go in calls apart. */
     textApart?: true
   }>
 export type RerankProfile = ReadingLimits &
@@ -259,7 +250,6 @@ export type RerankProfile = ReadingLimits &
     maxDocumentTokens: string
     fuses?: true
     instructions?: true
-    /** Where its scores lie: for a reader, never to compare two calls by. */
     scores: 'zero-to-one' | 'any'
   }>
 export type ProfileKind = ModelKind

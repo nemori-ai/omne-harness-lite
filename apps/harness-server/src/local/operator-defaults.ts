@@ -15,6 +15,7 @@ import {
 import { DEFAULT_COMPACTION_BINDING } from '../assembly/compaction-provider.ts'
 import { HANDOFF, MAX_LOOP_CALLS } from '../assembly/run-length.ts'
 import { SEARCH_RANKING } from '../entry/search-ranking.ts'
+import { VECTOR_BYTES_OF_A_CALL } from '../model/vector-bytes.ts'
 import { mediaConfig, publishMaxBytesOf } from '../rows/media/config.ts'
 
 export const DEFAULT_READINESS_TIMEOUT_MS = 60_000
@@ -25,9 +26,6 @@ export const DEFAULT_DEPENDENCY_DEADLINE_MS = 30_000
 
 const MEDIA_BYTES_OVER_HOME_UPLINK = 8_000_000
 const STREAM_STALL_MS = 300_000
-
-/** Told to the transport and to the preparation alike, and less than a Models call can hand over: what is prepared is what comes back whole. */
-export const VECTOR_BYTES_OF_A_CALL = 393_216
 
 export const MODEL_TRANSPORT_LIMITS = {
   connectTimeoutMs: 10_000,

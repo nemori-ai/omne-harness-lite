@@ -123,7 +123,6 @@ export type NamedGeneration = Readonly<{
   parameters: Readonly<Record<string, unknown>>
 }>
 
-/** What an embedding reads: each item a text, a content reference, or a list of those read together. */
 export type NamedEmbedding = Readonly<{
   model: string
   items: readonly unknown[]
@@ -518,7 +517,6 @@ export async function formNamedGeneration<P>(
     : unprepared(failure, model)
 }
 
-/** Why an ask was not prepared: every place of it to correct, or the model that cannot be asked. */
 function notAsked(
   model: string,
   failure: ModelFailure | AskRefusal,

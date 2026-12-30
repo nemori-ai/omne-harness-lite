@@ -117,7 +117,6 @@ const FAL_BODY = {
   ],
 }
 
-// Jina reports the tokens it billed and no cost.
 const JINA_BODY = {
   name: 'jina',
   endpoints: [

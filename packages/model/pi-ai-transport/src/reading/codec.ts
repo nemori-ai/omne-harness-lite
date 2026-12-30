@@ -74,7 +74,6 @@ function reportOf(answer: JsonValue, accounting: RouteAccounting): CallAccountRe
   }
 }
 
-/** Reads the one body of an answer: all of it as asked, or none of it. */
 function decoderOf(
   accounting: RouteAccounting,
   read: (answer: JsonValue) => ModelBlock | null,
@@ -112,7 +111,6 @@ const asIs = (fixed: Readonly<Record<string, string | boolean>>) =>
     ]),
   )
 
-/** The items one after another, or shared out by the document they are pieces of. */
 function shared(items: readonly JsonValue[], documents: readonly string[] | undefined): JsonValue {
   if (documents === undefined) return list(items)
   let from = 0
@@ -220,11 +218,9 @@ export function rerankCodec(
   }
 }
 
-/** The models that take instructions read them before the query, in one text. */
 const instructed = (instructions: string, query: JsonValue): JsonValue =>
   query.kind === 'string' ? text(`Instruction: ${instructions}\nQuery: ${query.value}`) : query
 
-/** A document of a gateway's rerank is one object with a text, an image, or both. */
 const GATEWAY_RERANK_ITEMS: typeof GATEWAY_ITEMS = {
   mixes: false,
   words: said => object({ text: text(said) }),

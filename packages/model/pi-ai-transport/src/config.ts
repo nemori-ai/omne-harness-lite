@@ -129,7 +129,6 @@ export type PiTransportLimits = Readonly<{
   streamStallTimeoutMs?: number
   connectRetry?: ConnectRetryLimits
   maxDecisionBytes?: number
-  /** The most bytes the vectors of one embedding call take in its result. */
   maxVectorBytes?: number
   maxProductBytes?: number
   maxDownloadBytes?: number

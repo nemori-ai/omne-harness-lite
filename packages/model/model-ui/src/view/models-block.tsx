@@ -154,7 +154,6 @@ function ModelLine({
   )
 }
 
-/** What a model takes and gives; one that only reads gives no content of its own. */
 function takesAndGives({ kind, input, output }: ModelRow): string {
   const takes = `收：${modalities(input)}`
   if (output.length === 0) return takes

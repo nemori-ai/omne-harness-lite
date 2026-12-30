@@ -293,7 +293,6 @@ function generationSend(
 
 type Reading<K extends 'embedding' | 'rerank'> = Extract<FixedModelRequest, { kind: K }>
 
-/** The parts of a send whose request reads a list of items and is answered whole. */
 function readingSend(
   binding: PiEmbeddingBinding | PiRerankBinding,
   representation: Adoption,

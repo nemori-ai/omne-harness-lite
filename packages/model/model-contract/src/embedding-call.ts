@@ -13,7 +13,6 @@ import {
 import type { ModelBlock } from './result.ts'
 import type { Adoption } from './root.ts'
 
-/** What the items are for: a model may place a query and what it looks for differently, in one space. */
 export const EMBEDDING_PURPOSES = [
   'query',
   'document',
@@ -44,7 +43,6 @@ export type EmbeddingAsk = Readonly<{
   form?: EmbeddingForm
 }>
 
-/** What decides whether two vectors may be compared. */
 export type EmbeddingSpace = Readonly<{ name: string; dimensions: string }>
 
 /** A vector of unit length: its numbers as little-endian floats of 32 bits, in base64. */
@@ -67,7 +65,6 @@ const POSITIVE = /^[1-9][0-9]{0,8}$/u
 const isPositive = (value: unknown): value is string =>
   typeof value === 'string' && POSITIVE.test(value)
 
-/** The ask as a caller may write it; null when it is none. */
 export function judgeEmbeddingAsk(value: unknown): EmbeddingAsk | null {
   if (!isDict(value) || !hasOnly(value, ['items', 'purpose', 'dimensions', 'documents', 'form']))
     return null
@@ -87,7 +84,6 @@ export function judgeEmbeddingAsk(value: unknown): EmbeddingAsk | null {
   }
 }
 
-/** Whether the counts share all the items out, in their order. */
 function partition(counts: unknown, items: number): counts is readonly string[] {
   return (
     Array.isArray(counts) &&
@@ -97,7 +93,6 @@ function partition(counts: unknown, items: number): counts is readonly string[] 
 }
 
 const FLOAT_BYTES = 4
-/** The bytes one vector takes in a result. */
 export const packedBytesOf = (dimensions: string): number =>
   Math.ceil((Number(dimensions) * FLOAT_BYTES) / 3) * 4
 
@@ -158,7 +153,6 @@ export function embeddingProblems(
 
 const BLOCK = 'embeddings'
 
-/** The one block of an embedding result. */
 export function embeddingsBlock(embeddings: Embeddings): ModelBlock {
   const judged = judgeContentBlock({
     kind: 'text',
@@ -170,7 +164,6 @@ export function embeddingsBlock(embeddings: Embeddings): ModelBlock {
   return judged.ok
 }
 
-/** The vectors a settled result carries; null when the result is not one whole block of them. */
 export function embeddingsOf(parts: readonly ResultPart[]): Embeddings | null {
   const [part, ...more] = parts
   if (part?.kind !== 'sealed' || more.length > 0) return null

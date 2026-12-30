@@ -37,7 +37,6 @@ function partOf(value: unknown): ReadingPart | null {
 
 type Several<T> = readonly [T, ...T[]]
 
-/** Every entry read, at least one; null where one is none. */
 function severalOf<T>(value: unknown, read: (entry: unknown) => T | null): Several<T> | null {
   if (!Array.isArray(value)) return null
   const entries: T[] = []
@@ -57,11 +56,9 @@ export const readingItemsOf = (value: unknown): Several<ReadingItem> | null =>
 const partGiven = (given: unknown): unknown =>
   typeof given === 'string' ? { kind: 'text', text: given } : { kind: 'media', ref: given }
 
-/** An item as a caller writes it: a text, a content reference, or a list of those read together. */
 export const itemGiven = (given: unknown): readonly unknown[] =>
   (Array.isArray(given) ? given : [given]).map(partGiven)
 
-/** The media the items hold, in their order. */
 export const mediaOf = (items: readonly ReadingItem[]): readonly ContentReference[] =>
   items.flatMap(item => item.flatMap(part => (part.kind === 'media' ? [part.ref] : [])))
 
@@ -82,7 +79,6 @@ export type ReadingTaken = Readonly<{
   fuses?: true
 }>
 
-/** What a model does not take of an item. */
 export function itemProblems(at: string, item: ReadingItem, taken: ReadingTaken): AskProblem[] {
   const accepted = [...taken.input, ...(taken.fileTypes ?? [])].join(', ')
   const parts = item.flatMap((part, index): AskProblem[] => {

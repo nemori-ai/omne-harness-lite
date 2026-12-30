@@ -139,7 +139,6 @@ function ended(
       )
 }
 
-/** A reader is told what the numbers say; a program gets the numbers. */
 function numbered(
   purpose: ReadingCommand,
   model: string,
