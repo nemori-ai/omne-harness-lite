@@ -11,7 +11,7 @@ import {
   A_MOMENT_MS,
   CARRIES_FOR_AGENTS,
   comesTo,
-  isNewer,
+  HAS_HIGH_TITLES,
   longestInFront,
   ONLY_BY_HAND,
   pointing,
@@ -32,7 +32,7 @@ const ROUNDS = 4
 /** Longer than what is carried stays where it was brought to without being told of there. */
 const STANDS_STILL_MS = 600
 /** Where the first line of a paper is, from the top of its window. */
-const LINE = isNewer ? 107 : 95
+const LINE = HAS_HIGH_TITLES ? 107 : 95
 const forget = () => {
   const logs = { boxes: trialLog('boxes'), shell: trialLog('shell') }
   for (const log of Object.values(logs)) log.forget()

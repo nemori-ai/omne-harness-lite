@@ -2,7 +2,7 @@
 // Slow, and only by `pnpm run own-screen` in computer-testbed: an agent works in a window that the person has open, while they
 // write in one of theirs. Theirs lies over a part of it, and stays there.
 import { execFileSync, spawn } from 'node:child_process'
-import { basename, join } from 'node:path'
+import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { BOXES } from '@omne-harness/computer-testbed/apps'
 import {
@@ -18,6 +18,7 @@ import {
   comesTo,
   longestInFront,
   ONLY_BY_HAND,
+  overEdges,
   pointing,
   RAISES_WHAT_OPENS,
   trials,
@@ -60,10 +61,7 @@ it(
     expect(came).toMatchObject({ presses: [GOES, GOES], slides: GOES, drags })
     expect(person).toMatchObject({ lost: 0, copied: 0, why: 'told' })
     expect(person!.typed).toBeGreaterThan(50)
-    const [ours, edges] = [BOXES.name, basename(EDGES)]
-    expect(
-      seen.raised.filter(line => line.startsWith(`${ours} `) && line.includes(`over ${edges}`)),
-    ).toEqual([])
+    expect(seen.raised.filter(overEdges(BOXES.name))).toEqual([])
     expect(waysOff).toEqual([])
     expect(seen.windowsMoved).toBe(0)
     expect(longestInFront(seen)).toBeLessThan(A_MOMENT_MS)
@@ -130,9 +128,11 @@ it(
       await desktop.done('mine', 'before', null)
     })
     const GOES = expect.stringMatching(/^(?:done|sent)$/u)
-    const again = RAISES_WHAT_OPENS ? 'touches-person' : GOES
+    // Where it brings no window up, what opens may still lie over another of the person's, as many as they have open.
+    const again = RAISES_WHAT_OPENS
+      ? 'touches-person'
+      : expect.stringMatching(/^(?:done|sent|touches-person)$/u)
     expect(came).toEqual({ within: [GOES, GOES], beyond: [GOES, again], after: GOES })
-    if (!RAISES_WHAT_OPENS)
-      expect(seen.raised.filter(line => line.startsWith(`${BOXES.name} `))).toEqual([])
+    if (!RAISES_WHAT_OPENS) expect(seen.raised.filter(overEdges(BOXES.name))).toEqual([])
   },
 )

@@ -14,7 +14,7 @@ import {
   trialLog,
 } from '@omne-harness/computer-testbed/outside'
 import { expect, it } from 'vitest'
-import { given, RAISES_WHAT_OPENS, trials } from './own.ts'
+import { given, overEdges, RAISES_WHAT_OPENS, trials } from './own.ts'
 
 type Own = Awaited<ReturnType<Parameters<Parameters<typeof trials>[1]>[0]['agent']>>
 const log = trialLog('boxes')
@@ -76,7 +76,7 @@ it(
         'sheet again': [GOES, []],
         new: [GOES, []],
       })
-      expect(seen.raised.filter(line => line.startsWith(`${BOXES.name} `))).toEqual([])
+      expect(seen.raised.filter(overEdges(BOXES.name))).toEqual([])
       return
     }
     const one = ['native click · button · Rename']

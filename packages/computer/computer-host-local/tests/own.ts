@@ -75,11 +75,17 @@ export async function agentIn(desktop: Real, scope: string, app: string, file?: 
   return { ...inWindow(opened.window.window), opened, inWindow }
 }
 
-/** macOS 15 ends whatever it carries for anybody but the person, and brings no window up for what opens beside it; macOS 27
- * does both. What lies between was not tried. */
-export const isNewer = Number.parseInt(release(), 10) >= 27
+/** macOS 15 and 26 end whatever they carry for anybody but the person, and bring no window up for what opens beside it; macOS
+ * 27 does both. */
+const isNewer = Number.parseInt(release(), 10) >= 27
+/** Since macOS 26, which Darwin counts as 25, the title of a window is higher. */
+export const HAS_HIGH_TITLES = Number.parseInt(release(), 10) >= 25
 export const CARRIES_FOR_AGENTS = isNewer
 export const RAISES_WHAT_OPENS = isNewer
+/** Which lines tell that a window of an application came over the one that was put over it on purpose. What else lies beneath
+ * its windows is whatever the person has open there. */
+export const overEdges = (name: string) => (line: string) =>
+  line.startsWith(`${name} `) && line.includes(' over edges ')
 /** What comes of dragging a thing that the system carries. */
 export const ONLY_BY_HAND = 'refused: only-by-hand'
 
