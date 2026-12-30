@@ -13,7 +13,6 @@ import type { StaticBlock, SuppliedBlockDescriptor } from '@omne-harness/runtime
 export const CALENDAR_SUPPLY_RISK_KEY = 'calendar.supply-risk'
 
 export type CalendarRiskKind = 'coverage-warning' | 'coverage-critical' | 'supply-failing'
-/** One open supply risk. `since` is when this read observed it: health keeps no start time. */
 export type CalendarSupplyRisk = Readonly<{
   calendarId: string
   kind: CalendarRiskKind
@@ -55,11 +54,11 @@ function failingText(item: CalendarHealth): string {
 export function supplyRisksOf(health: readonly CalendarHealth[]): readonly CalendarSupplyRisk[] {
   return health.flatMap(item => {
     const risks: CalendarSupplyRisk[] = []
-    if (item.horizon === 'warning' || item.horizon === 'critical')
+    if (item.horizonSince !== null)
       risks.push({
         calendarId: item.calendarId,
-        kind: item.horizon === 'warning' ? 'coverage-warning' : 'coverage-critical',
-        since: item.observedAt,
+        kind: item.horizon === 'critical' ? 'coverage-critical' : 'coverage-warning',
+        since: item.horizonSince,
         detail: coverageText(item),
       })
     if (item.supply === 'failed')

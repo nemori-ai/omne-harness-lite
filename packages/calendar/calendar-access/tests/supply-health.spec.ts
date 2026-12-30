@@ -27,6 +27,7 @@ const health = {
   queryAvailability: 'available',
   supply: 'failed',
   horizon: 'critical',
+  horizonSince: '2026-02-03T15:00:00.000Z',
   coverageStart: '1955-01-01',
   coverageEnd: '2026-11-01',
   knowledgeAsOf: '2026-02-02T00:30:17.000Z',

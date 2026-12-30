@@ -19,6 +19,7 @@ function health(calendarId: CalendarId): CalendarHealth {
     queryAvailability: 'available',
     supply: 'ok',
     horizon: 'ok',
+    horizonSince: null,
     coverageStart: '2022-12-31',
     coverageEnd: '2027-12-31',
     knowledgeAsOf: null,
