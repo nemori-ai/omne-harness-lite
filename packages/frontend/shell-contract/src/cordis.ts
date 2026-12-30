@@ -91,7 +91,9 @@ import {
   partsContract,
   partsOn,
   type PartDeclaration,
+  type BuiltInDrawing,
   type PartRender,
+  type PartRoot,
 } from './part.ts'
 import {
   keptDrawings,
@@ -569,21 +571,28 @@ export abstract class ShellService extends Service implements ShellSlots {
     this.rescope()
   }
 
-  drawn(part: string, builtIn: () => ReactNode, props: unknown): ReactNode {
+  drawn(
+    part: string,
+    builtIn: BuiltInDrawing,
+    props: unknown,
+    { name, standing }: PartRoot = { name: { [PART_ATTRIBUTE]: part } },
+  ): ReactNode {
     const plugin = this.partRenderPlugin(part)
+    const alone = (): ReactNode => builtIn(name)
     const given = {
       props: props as never,
       part: {
-        [PART_ATTRIBUTE]: part,
+        ...name,
+        ...standing,
         ...(plugin !== undefined && { [DRAWN_BY_ATTRIBUTE]: plugin }),
       },
-      builtIn,
+      builtIn: () => builtIn(),
     }
     return this.fallingBack(
       () => this.changes().renders.get(part),
       render =>
         this.wrapTenantDrawing(plugin, render(given), { point: RENDER_POINT, key: part, id: '' }),
-      builtIn,
+      alone,
       { point: RENDER_POINT, key: part },
     )
   }
