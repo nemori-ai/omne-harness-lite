@@ -33,10 +33,11 @@ export function lastEditorOf(region: HTMLElement): HTMLElement | null {
 
 type Held = Readonly<{ at: number; paper: Element | null; region: HTMLElement | null }>
 
-/** When what held the focus in `host` leaves, the focus goes to the paper now standing there, else to `fallback`. */
+/** When what held the focus in `host` leaves, the focus goes to the paper now standing there, else to `fallback`. A paper out of reach is asked for with `reveal`, and takes the focus once it is drawn open. */
 export function useFocusHandoff(
   host: RefObject<HTMLElement | null>,
   fallback: (region: HTMLElement | null) => void,
+  reveal?: (paper: Element) => void,
 ): void {
   const held = useRef<Held | null>(null)
   useEffect(() => {
@@ -66,6 +67,14 @@ export function useFocusHandoff(
     const staying = was.paper?.isConnected === true ? was.paper : null
     const papers = [...(host.current?.querySelectorAll(PAPER) ?? [])]
     const paper = staying ?? papers[Math.min(was.at, papers.length - 1)]
+    if (
+      paper !== undefined &&
+      reveal !== undefined &&
+      paper.closest('[data-expand-content][inert]')
+    ) {
+      reveal(paper)
+      return
+    }
     const next = paper === undefined ? null : firstAnswer(paper)
     if (next === null && staying !== null) return
     held.current = null

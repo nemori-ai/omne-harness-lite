@@ -5,19 +5,24 @@ import {
   LoadingState,
   PageColumn,
   PageHeader,
+  PlaceBlock,
   RetryIcon,
   NoticeLine,
   PartialNotice,
+  placeName,
+  placesOf,
+  useSteadyPlaces,
 } from '@omne-harness/ui-kit'
 import type { Reader } from '@omne-harness/shell-contract'
-import { useId, useRef, type JSX } from 'react'
+import { useId, useRef, type JSX, type RefObject } from 'react'
 import type { CardsDriver } from '../model/cards-driver.ts'
 import type { CardsHub } from '../model/cards-hub.ts'
 import type { SessionTitles } from '../model/session-titles.ts'
 import { groupOf, sheetOf, type Live, type Recorded, type State } from '../model/cards-machine.ts'
+import { groupAt, placeOf, placesWaiting, type PlaceCardsTold } from '../model/place-waitings.ts'
 import { CardArea } from './card-area.tsx'
 import { useFocusHandoff } from './handoff.ts'
-import { groupTitle, NO_TITLES, useSessionTitles } from './session-names.ts'
+import { NO_TITLES, useSessionTitles } from './session-names.ts'
 import { ReceiptLines, useReceipts } from './receipts.tsx'
 import { useCards, useTenant } from './use-cards.ts'
 import { humanInterventionPage, humanInterventionPageGroup } from '../parts.ts'
@@ -26,6 +31,8 @@ export type DecisionsPageProps = Readonly<{
   hub: CardsHub
   tenant: string
   titles?: Reader<SessionTitles>
+  /** Goes to the conversation of a block. */
+  openPlace?: ((place: string) => void) | undefined
 }>
 
 export function DecisionsPage(props: DecisionsPageProps): JSX.Element {
@@ -38,25 +45,20 @@ export function DecisionsPage(props: DecisionsPageProps): JSX.Element {
         />
       </PageColumn>
     )
-  return <Decisions hub={props.hub} tenant={tenant} titles={props.titles} />
+  return <Decisions {...props} tenant={tenant} />
 }
 
-function Decisions({
-  hub,
-  tenant,
-  titles,
-}: {
-  readonly hub: CardsHub
-  readonly tenant: TenantId
-  readonly titles: Reader<SessionTitles> | undefined
-}) {
-  const { driver, state } = useCards(hub, tenant)
+type DecisionsProps = Omit<DecisionsPageProps, 'tenant'> & Readonly<{ tenant: TenantId }>
+
+function Decisions(props: DecisionsProps): JSX.Element {
+  const { driver, state } = useCards(props.hub, props.tenant)
   const heading = useId()
+  const page = useRef<HTMLDivElement>(null)
   return (
-    <PageColumn className="hitl-decisions" {...humanInterventionPage.props}>
+    <PageColumn ref={page} className="hitl-decisions" {...humanInterventionPage.props}>
       <PageHeader title="待你决定" titleId={heading} description="Agent 提的问题、要你批准的动作" />
       <LiveLine live={state.live} />
-      <Body state={state} driver={driver} heading={heading} tenant={tenant} titles={titles} />
+      <Body {...props} state={state} driver={driver} heading={heading} page={page} />
     </PageColumn>
   )
 }
@@ -76,23 +78,17 @@ function LiveLine({ live }: { readonly live: Live }) {
   return null
 }
 
-function groupsOf(state: State, receipts: readonly Recorded[]): string[] {
-  const order = [
-    ...state.entries.map(entry => entry.item),
-    ...state.closed.map(c => c.item),
-    ...state.recorded.map(held => held.item),
-    ...receipts.map(held => held.item),
+/** The places on the page: those with a paper, and those whose answers were just taken and still show it. */
+function placesShown(state: State, receipts: readonly Recorded[]): readonly PlaceCardsTold[] {
+  const waiting = placesWaiting(state)
+  const known = new Set(waiting.map(({ place }) => place))
+  const left = new Set(receipts.map(({ item }) => placeOf(groupOf(item))))
+  return [
+    ...waiting,
+    ...[...left]
+      .filter(place => !known.has(place))
+      .map(place => ({ place, count: 0, at: 0, line: '' })),
   ]
-  return [...new Set(order.map(groupOf))]
-}
-
-/** A group keeps the place it had on the page while its paper turns into receipts; new groups come last. */
-function inPlace(groups: readonly string[], before: readonly string[]): string[] {
-  const at = new Map(before.map((group, index) => [group, index]))
-  return groups
-    .map((group, index) => ({ group, rank: at.get(group) ?? before.length + index }))
-    .sort((a, b) => a.rank - b.rank)
-    .map(({ group }) => group)
 }
 
 /** The page heading takes the focus when no paper is left to take it. */
@@ -103,27 +99,41 @@ function focusHeading(heading: string): void {
   title.focus({ preventScroll: true })
 }
 
-function Body({
-  state,
-  driver,
-  heading,
-  tenant,
-  titles,
-}: {
-  readonly state: State
-  readonly driver: CardsDriver
-  readonly heading: string
-  readonly tenant: TenantId
-  readonly titles: Reader<SessionTitles> | undefined
-}) {
-  const read = state.read
+type BodyProps = DecisionsProps &
+  Readonly<{
+    state: State
+    driver: CardsDriver
+    heading: string
+    page: RefObject<HTMLElement | null>
+  }>
+
+function Body(props: BodyProps): JSX.Element {
+  const { state, driver, heading, tenant, titles, openPlace, page } = props
+  const { read } = state
   const receipts = useReceipts(state)
-  const order = useRef<readonly string[]>([])
-  const groups = inPlace(groupsOf(state, receipts), order.current)
-  order.current = [...order.current, ...groups.filter(group => !order.current.includes(group))]
-  const named = useSessionTitles(titles ?? NO_TITLES, tenant, groups)
+  const met = useRef(false)
+  if (read.kind === 'read' || read.kind === 'failed') met.current = true
+  const placed = placesOf(placesShown(state, receipts), ({ place, count, at }) => ({
+    place,
+    waits: count > 0,
+    pressing: false,
+    at,
+  }))
+  const { groups, isOpen, setOpen } = useSteadyPlaces(placed, met.current ? 'all' : null, page)
+  const named = useSessionTitles(
+    titles ?? NO_TITLES,
+    tenant,
+    groups.map(({ place }) => groupAt(place)),
+  )
   const host = useRef<HTMLDivElement>(null)
-  useFocusHandoff(host, () => focusHeading(heading))
+  useFocusHandoff(
+    host,
+    () => focusHeading(heading),
+    paper => {
+      const group = paper.closest<HTMLElement>('[data-place]')?.dataset['place']
+      if (group !== undefined) setOpen(placeOf(group), true)
+    },
+  )
   return (
     <>
       {read.kind === 'failed' ? (
@@ -134,31 +144,29 @@ function Body({
       ) : null}
       {read.kind === 'read' && read.partial ? <PartialNotice /> : null}
       {groups.length > 0 ? (
-        <div className="hitl-groups" ref={host}>
-          {groups.map(group => {
-            const sheet = sheetOf(state, group)
-            const left =
-              sheet.entries.length + sheet.closed.length + sheet.recorded.length === 0
-                ? receipts.filter(held => groupOf(held.item) === group)
-                : []
+        <div className="hitl-places" ref={host}>
+          {groups.map(({ place, things: [told] }) => {
+            const known = place !== null && openPlace !== undefined && named.has(place)
+            const count = told?.count ?? 0
             return (
-              <section
-                key={group}
-                className="hitl-group"
+              <PlaceBlock
+                key={JSON.stringify(place)}
                 {...humanInterventionPageGroup.props}
-                role="region"
-                aria-label={groupTitle(group, named)}
+                data-place={groupAt(place)}
+                name={placeName(place, named)}
+                line={
+                  told === undefined || count < 2
+                    ? (told?.line ?? null)
+                    : `${told.line}　另有 ${count - 1} 件`
+                }
+                fresh={0}
+                waiting={count}
+                open={isOpen(place)}
+                onOpenChange={open => setOpen(place, open)}
+                go={known ? { name: '去这段对话', go: () => openPlace(place) } : undefined}
               >
-                <h3 className="hitl-group-title">
-                  {group === '' ? null : <span className="hitl-group-from">来自会话 </span>}
-                  {groupTitle(group, named)}
-                </h3>
-                {left.length > 0 ? (
-                  <ReceiptLines receipts={left} />
-                ) : (
-                  <CardArea driver={driver} state={state} group={group} />
-                )}
-              </section>
+                <Inside driver={driver} state={state} group={groupAt(place)} receipts={receipts} />
+              </PlaceBlock>
             )
           })}
         </div>
@@ -172,5 +180,29 @@ function Body({
         <LoadingState label="正在读取……" />
       )}
     </>
+  )
+}
+
+/** The paper of a block, or for a moment what was answered on it. */
+function Inside({
+  driver,
+  state,
+  group,
+  receipts,
+}: Readonly<{
+  driver: CardsDriver
+  state: State
+  group: string
+  receipts: readonly Recorded[]
+}>): JSX.Element {
+  const { entries, closed, recorded } = sheetOf(state, group)
+  const left =
+    entries.length + closed.length + recorded.length === 0
+      ? receipts.filter(held => groupOf(held.item) === group)
+      : []
+  return left.length > 0 ? (
+    <ReceiptLines receipts={left} />
+  ) : (
+    <CardArea driver={driver} state={state} group={group} />
   )
 }

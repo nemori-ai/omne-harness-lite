@@ -838,3 +838,83 @@
   background: var(--omne-surface-overlay);
   box-shadow: var(--omne-elevation-overlay);
 }
+
+.place-block {
+  min-width: 0;
+  border-block-end: 1px solid var(--omne-line-subtle);
+}
+.place-block-head {
+  display: flex;
+  align-items: center;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+}
+.place-block-heading {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+}
+.place-block-press {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+  padding: var(--omne-space-block) var(--omne-space-inline) var(--omne-space-block) 0;
+  border: 0;
+  border-radius: var(--omne-radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.place-block-press > svg {
+  flex: none;
+  width: var(--omne-icon-label);
+  height: calc(var(--omne-text-body) * var(--omne-leading-reading));
+  color: var(--omne-ink-muted);
+  transition: transform var(--omne-motion-state) var(--omne-motion-ease);
+}
+.place-block-press[data-state='open'] > svg {
+  transform: rotate(90deg);
+}
+.place-block-copy {
+  display: grid;
+  min-width: 0;
+}
+.place-block-name,
+.place-block-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.place-block-name {
+  color: var(--omne-ink-primary);
+  font-family: var(--omne-font-reading);
+  font-size: var(--omne-text-body);
+  font-weight: var(--omne-weight-strong);
+  line-height: var(--omne-leading-reading);
+}
+.place-block-line {
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-ui);
+  line-height: var(--omne-leading-wrapped);
+}
+.place-block-tail {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--omne-space-inline);
+}
+.place-block-fresh {
+  color: var(--omne-ink-muted);
+  font-size: var(--omne-text-caption);
+  white-space: nowrap;
+}
+.place-block-body {
+  display: grid;
+  gap: var(--omne-space-inline);
+  min-width: 0;
+  padding: 0 0 var(--omne-space-block) calc(var(--omne-icon-label) - var(--omne-space-inline) / 2);
+}

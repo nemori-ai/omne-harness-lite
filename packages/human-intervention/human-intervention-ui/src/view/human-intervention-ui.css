@@ -1,564 +1,505 @@
 @import '@omne-harness/ui-kit/layers.css';
 
 @layer omne-builtin {
-.hitl-decisions {
-  min-height: 0;
-  overflow-y: auto;
-  font-size: var(--omne-text-ui);
-}
-
-.hitl-groups {
-  display: grid;
-  gap: var(--omne-space-block);
-}
-
-.hitl-group {
-  display: grid;
-  gap: var(--omne-space-inline);
-  min-width: 0;
-}
-
-.hitl-group-title {
-  margin: 0;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
-  font-weight: var(--omne-weight-strong);
-}
-
-/* Where a group's paper stood on the page, a moment after all of it is recorded: one line per section. */
-.hitl-receipts {
-  display: grid;
-  gap: var(--omne-space-inline);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.hitl-receipt {
-  display: flex;
-  align-items: center;
-  gap: var(--omne-space-inline);
-  min-width: 0;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
-}
-
-.hitl-receipt-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hitl-inbox {
-  display: grid;
-  gap: var(--omne-space-inline);
-  min-width: 0;
-}
-
-.hitl-inbox-title {
-  margin: 0;
-  color: var(--omne-ink-primary);
-  font-size: var(--omne-text-ui);
-  font-weight: var(--omne-weight-strong);
-}
-
-.hitl-inbox-count {
-  margin-inline-start: var(--omne-space-inline);
-  color: var(--omne-ink-faint);
-  font-size: var(--omne-text-caption);
-  font-weight: normal;
-}
-
-.hitl-folded {
-  display: flex;
-  align-items: center;
-  gap: var(--omne-space-inline);
-  min-width: 0;
-}
-
-.hitl-folded > svg {
-  flex: none;
-  width: var(--omne-icon-label);
-  height: var(--omne-icon-label);
-  color: var(--omne-caution-ink);
-}
-
-.hitl-folded > p {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.hitl-folded > p > span {
-  display: block;
-  color: var(--omne-ink-faint);
-  font-size: var(--omne-text-caption);
-}
-
-.hitl-group-from {
-  font-weight: var(--omne-weight-regular);
-}
-
-.hitl-session-cards {
-  display: grid;
-  gap: var(--omne-space-inline);
-  min-width: 0;
-}
-
-/* The paper: the decision measure, the overlay surface, one hairline lift and the card radius (decision-card.css
-   `.decision-card`). Lengths of the source above 1px are drawn at the size step. */
-.hitl-paper {
-  width: 100%;
-  max-width: var(--omne-measure-decision);
-  min-width: 0;
-  padding-bottom: calc(var(--spacing) * 0.5);
-  border-radius: var(--omne-radius-card);
-  background: var(--omne-surface-overlay);
-  box-shadow: var(--omne-elevation-hairline);
-  color: var(--omne-ink-primary);
-  font-size: var(--omne-text-ui);
-  line-height: var(--omne-leading-reading);
-}
-
-/* While it waits on the person its edge is amber; answered or closed, the edge goes back to the hairline. */
-.hitl-paper[data-waiting] {
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--omne-caution-ink) 55%, transparent);
-}
-
-.hitl-section {
-  min-width: 0;
-}
-
-/* The row of dots heads the paper: the first dot lines up with the text, the two step buttons sit at the right. */
-.hitl-pager {
-  padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 3) 0 calc(var(--spacing) * 3.25);
-}
-
-.hitl-pager + .omne-paged .hitl-kind {
-  padding-top: calc(var(--spacing) * 1.5);
-}
-
-/* The paper is as tall as its tallest section with its folds shut; a fold opened on a section adds height only while that section shows. */
-.hitl-paper .omne-paged > [inert] :is(.omne-disclosure, .hitl-own) [data-expand] {
-  display: none;
-}
-
-/* `.decision-kind`: whose move it is; the glyph and the word are amber while the card waits on the person. */
-.hitl-kind {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--spacing) * 1.5);
-  min-width: 0;
-  margin: 0;
-  padding: calc(var(--spacing) * 4) calc(var(--spacing) * 5) 0;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
-  font-weight: var(--omne-weight-strong);
-  line-height: var(--omne-leading-wrapped);
-}
-
-.hitl-kind[data-waiting='true'] {
-  color: var(--omne-caution-ink);
-}
-
-.hitl-kind-mark {
-  width: var(--omne-icon-compact);
-  height: var(--omne-icon-compact);
-  flex-shrink: 0;
-}
-
-.hitl-kind-trail {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--spacing) * 1.5);
-  margin-left: auto;
-  padding-left: calc(var(--spacing) * 3);
-  color: var(--omne-ink-muted);
-  font-weight: var(--omne-weight-regular);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* `.decision-kind-time`: when it was asked, in the faintest ink; the instant is in its hint. */
-.hitl-kind-time {
-  color: var(--omne-ink-faint);
-}
-
-.hitl-title {
-  margin: 0;
-  color: var(--omne-ink-primary);
-  overflow-wrap: anywhere;
-}
-
-/* `.decision-question`: a question is read in the conversation's reading face. */
-.hitl-title[data-face='reading'] {
-  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 5) 0;
-  font-family: var(--omne-font-reading);
-  font-size: var(--omne-text-body);
-  font-weight: var(--omne-weight-regular);
-  line-height: var(--omne-leading-reading);
-}
-
-/* `.decision-heading` of an authorization: the action, a title and not a display heading. */
-.hitl-title[data-face='ui'] {
-  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 5) 0;
-  font-size: var(--omne-text-body);
-  font-weight: var(--omne-weight-strong);
-  line-height: var(--omne-leading-wrapped);
-  letter-spacing: -0.015em;
-}
-
-/* `.decision-consequence`. */
-.hitl-text {
-  margin: 0;
-  padding: var(--spacing) calc(var(--spacing) * 5) 0;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-ui);
-  line-height: var(--omne-leading-reading);
-  overflow-wrap: anywhere;
-}
-
-/* `.decision-facts`: the call under one hairline, the terms in the faintest ink. */
-.fact-list.hitl-facts {
-  grid-template-columns: minmax(calc(var(--spacing) * 16), max-content) minmax(0, 1fr);
-  gap: calc(var(--spacing) * 1.25) calc(var(--spacing) * 3);
-  margin: calc(var(--spacing) * 3) calc(var(--spacing) * 5) 0;
-  padding-top: calc(var(--spacing) * 3);
-  border-top: 1px solid var(--omne-line-subtle);
-  font-size: var(--omne-text-caption);
-  line-height: var(--omne-leading-reading);
-}
-
-.fact-list.hitl-facts dt,
-.fact-list.hitl-detail-rows dt {
-  color: var(--omne-ink-faint);
-}
-
-/* The source's facts keep two columns on a narrow window: a term stays on its value's line. */
-@media (max-width: 767px) {
-  :is(.hitl-facts, .hitl-detail-rows) .fact-list-row + .fact-list-row > dt {
-    margin-top: 0;
+  .hitl-decisions {
+    min-height: 0;
+    overflow-y: auto;
+    font-size: var(--omne-text-ui);
   }
-}
 
-/* What the call will run, word for word, before the facts about it. */
-.hitl-whole {
-  margin: calc(var(--spacing) * 3) calc(var(--spacing) * 5) 0;
-}
+  .hitl-places {
+    width: 100%;
+    max-width: var(--omne-measure-reading);
+    min-width: 0;
+  }
 
-.hitl-whole + .fact-list.hitl-facts {
-  padding-top: 0;
-  border-top: 0;
-}
+  /* Where a group's paper stood on the page, a moment after all of it is recorded: one line per section. */
+  .hitl-receipts {
+    display: grid;
+    gap: var(--omne-space-inline);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
 
-.hitl-call {
-  font-family: var(--omne-font-mono);
-  overflow-wrap: anywhere;
-}
+  .hitl-receipt {
+    display: flex;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
 
-.hitl-detail {
-  display: grid;
-  justify-items: start;
-  gap: var(--omne-space-inline);
-  min-width: 0;
-  margin: calc(var(--spacing) * 2) calc(var(--spacing) * 5) 0;
-}
+  .hitl-receipt-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-.fact-list.hitl-detail-rows {
-  grid-template-columns: minmax(calc(var(--spacing) * 16), max-content) minmax(0, 1fr);
-  gap: calc(var(--spacing) * 1.25) calc(var(--spacing) * 3);
-  width: 100%;
-  font-size: var(--omne-text-caption);
-  line-height: var(--omne-leading-reading);
-}
+  .hitl-inbox {
+    min-width: 0;
+  }
 
-/* What a call was given, when its tool said nothing of it: under the facts, with the breaks of a long text kept. */
-.fact-list.hitl-given-rows {
-  width: auto;
-  margin: calc(var(--spacing) * 1.25) calc(var(--spacing) * 5) 0;
-}
+  .hitl-session-cards {
+    display: grid;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+  }
 
-.fact-list.hitl-given-rows dd {
-  white-space: pre-wrap;
-}
+  /* The paper: the decision measure, the overlay surface, one hairline lift and the card radius (decision-card.css
+   `.decision-card`). Lengths of the source above 1px are drawn at the size step. */
+  .hitl-paper {
+    width: 100%;
+    max-width: var(--omne-measure-decision);
+    min-width: 0;
+    padding-bottom: calc(var(--spacing) * 0.5);
+    border-radius: var(--omne-radius-card);
+    background: var(--omne-surface-overlay);
+    box-shadow: var(--omne-elevation-hairline);
+    color: var(--omne-ink-primary);
+    font-size: var(--omne-text-ui);
+    line-height: var(--omne-leading-reading);
+  }
 
-.hitl-detail-list {
-  margin: 0;
-  padding-inline-start: 1.25em;
-}
+  /* While it waits on the person its edge is amber; answered or closed, the edge goes back to the hairline. */
+  .hitl-paper[data-waiting] {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--omne-caution-ink) 55%, transparent);
+  }
 
-.hitl-quiet-line {
-  margin: calc(var(--spacing) * 2) calc(var(--spacing) * 5) 0;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
-  line-height: var(--omne-leading-reading);
-  overflow-wrap: anywhere;
-}
+  .hitl-section {
+    min-width: 0;
+  }
 
-/* `.decision-scope-fold`: the arguments behind a quiet fold. */
-.hitl-fold {
-  margin: calc(var(--spacing) * 1.5) calc(var(--spacing) * 5) 0;
-}
+  /* The row of dots heads the paper: the first dot lines up with the text, the two step buttons sit at the right. */
+  .hitl-pager {
+    padding: calc(var(--spacing) * 2.5) calc(var(--spacing) * 3) 0 calc(var(--spacing) * 3.25);
+  }
 
-.hitl-fold > .omne-disclosure-trigger,
-.hitl-choice-fold > .omne-disclosure-trigger {
-  min-height: var(--omne-control-height-compact);
-}
+  .hitl-pager + .omne-paged .hitl-kind {
+    padding-top: calc(var(--spacing) * 1.5);
+  }
 
-.hitl-fold-body > .hitl-quiet-line {
-  margin-inline: 0;
-}
+  /* The paper is as tall as its tallest section with its folds shut; a fold opened on a section adds height only while that section shows. */
+  .hitl-paper .omne-paged > [inert] :is(.omne-disclosure, .hitl-own) [data-expand] {
+    display: none;
+  }
 
-/* `.decision-options`: the answer rows, one radio group with one gliding highlight. */
-.hitl-options {
-  margin: calc(var(--spacing) * 2.5) calc(var(--spacing) * 2) 0;
-}
+  /* `.decision-kind`: whose move it is; the glyph and the word are amber while the card waits on the person. */
+  .hitl-kind {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--spacing) * 1.5);
+    min-width: 0;
+    margin: 0;
+    padding: calc(var(--spacing) * 4) calc(var(--spacing) * 5) 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    font-weight: var(--omne-weight-strong);
+    line-height: var(--omne-leading-wrapped);
+  }
 
-/* A fold of answer rows (这一类动作) stands on the section's edge like 详情 (the source's
+  .hitl-kind[data-waiting='true'] {
+    color: var(--omne-caution-ink);
+  }
+
+  .hitl-kind-mark {
+    width: var(--omne-icon-compact);
+    height: var(--omne-icon-compact);
+    flex-shrink: 0;
+  }
+
+  .hitl-kind-trail {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--spacing) * 1.5);
+    margin-left: auto;
+    padding-left: calc(var(--spacing) * 3);
+    color: var(--omne-ink-muted);
+    font-weight: var(--omne-weight-regular);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* `.decision-kind-time`: when it was asked, in the faintest ink; the instant is in its hint. */
+  .hitl-kind-time {
+    color: var(--omne-ink-faint);
+  }
+
+  .hitl-title {
+    margin: 0;
+    color: var(--omne-ink-primary);
+    overflow-wrap: anywhere;
+  }
+
+  /* `.decision-question`: a question is read in the conversation's reading face. */
+  .hitl-title[data-face='reading'] {
+    padding: calc(var(--spacing) * 3) calc(var(--spacing) * 5) 0;
+    font-family: var(--omne-font-reading);
+    font-size: var(--omne-text-body);
+    font-weight: var(--omne-weight-regular);
+    line-height: var(--omne-leading-reading);
+  }
+
+  /* `.decision-heading` of an authorization: the action, a title and not a display heading. */
+  .hitl-title[data-face='ui'] {
+    padding: calc(var(--spacing) * 2) calc(var(--spacing) * 5) 0;
+    font-size: var(--omne-text-body);
+    font-weight: var(--omne-weight-strong);
+    line-height: var(--omne-leading-wrapped);
+    letter-spacing: -0.015em;
+  }
+
+  /* `.decision-consequence`. */
+  .hitl-text {
+    margin: 0;
+    padding: var(--spacing) calc(var(--spacing) * 5) 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-ui);
+    line-height: var(--omne-leading-reading);
+    overflow-wrap: anywhere;
+  }
+
+  /* `.decision-facts`: the call under one hairline, the terms in the faintest ink. */
+  .fact-list.hitl-facts {
+    grid-template-columns: minmax(calc(var(--spacing) * 16), max-content) minmax(0, 1fr);
+    gap: calc(var(--spacing) * 1.25) calc(var(--spacing) * 3);
+    margin: calc(var(--spacing) * 3) calc(var(--spacing) * 5) 0;
+    padding-top: calc(var(--spacing) * 3);
+    border-top: 1px solid var(--omne-line-subtle);
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-reading);
+  }
+
+  .fact-list.hitl-facts dt,
+  .fact-list.hitl-detail-rows dt {
+    color: var(--omne-ink-faint);
+  }
+
+  /* The source's facts keep two columns on a narrow window: a term stays on its value's line. */
+  @media (max-width: 767px) {
+    :is(.hitl-facts, .hitl-detail-rows) .fact-list-row + .fact-list-row > dt {
+      margin-top: 0;
+    }
+  }
+
+  /* What the call will run, word for word, before the facts about it. */
+  .hitl-whole {
+    margin: calc(var(--spacing) * 3) calc(var(--spacing) * 5) 0;
+  }
+
+  .hitl-whole + .fact-list.hitl-facts {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .hitl-call {
+    font-family: var(--omne-font-mono);
+    overflow-wrap: anywhere;
+  }
+
+  .hitl-detail {
+    display: grid;
+    justify-items: start;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+    margin: calc(var(--spacing) * 2) calc(var(--spacing) * 5) 0;
+  }
+
+  .fact-list.hitl-detail-rows {
+    grid-template-columns: minmax(calc(var(--spacing) * 16), max-content) minmax(0, 1fr);
+    gap: calc(var(--spacing) * 1.25) calc(var(--spacing) * 3);
+    width: 100%;
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-reading);
+  }
+
+  /* What a call was given, when its tool said nothing of it: under the facts, with the breaks of a long text kept. */
+  .fact-list.hitl-given-rows {
+    width: auto;
+    margin: calc(var(--spacing) * 1.25) calc(var(--spacing) * 5) 0;
+  }
+
+  .fact-list.hitl-given-rows dd {
+    white-space: pre-wrap;
+  }
+
+  .hitl-detail-list {
+    margin: 0;
+    padding-inline-start: 1.25em;
+  }
+
+  .hitl-quiet-line {
+    margin: calc(var(--spacing) * 2) calc(var(--spacing) * 5) 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-reading);
+    overflow-wrap: anywhere;
+  }
+
+  /* `.decision-scope-fold`: the arguments behind a quiet fold. */
+  .hitl-fold {
+    margin: calc(var(--spacing) * 1.5) calc(var(--spacing) * 5) 0;
+  }
+
+  .hitl-fold > .omne-disclosure-trigger,
+  .hitl-choice-fold > .omne-disclosure-trigger {
+    min-height: var(--omne-control-height-compact);
+  }
+
+  .hitl-fold-body > .hitl-quiet-line {
+    margin-inline: 0;
+  }
+
+  /* `.decision-options`: the answer rows, one radio group with one gliding highlight. */
+  .hitl-options {
+    margin: calc(var(--spacing) * 2.5) calc(var(--spacing) * 2) 0;
+  }
+
+  /* A fold of answer rows (这一类动作) stands on the section's edge like 详情 (the source's
    `.decision-scope-fold` and `.decision-note`): past the rows' inset (8), the trigger's own pull (-6) comes back
    to 20. Its rows stay at the rows' inset; folds stand 6 apart. */
-.hitl-choice-fold > .omne-disclosure-trigger {
-  margin-left: calc(var(--spacing) * 1.5);
-}
+  .hitl-choice-fold > .omne-disclosure-trigger {
+    margin-left: calc(var(--spacing) * 1.5);
+  }
 
-.hitl-choice-fold:not(:first-child) {
-  margin-top: var(--spacing);
-}
+  .hitl-choice-fold:not(:first-child) {
+    margin-top: var(--spacing);
+  }
 
-/* With the options as buttons at the foot, the answer opens with a fold, 6 under what is above it. */
-.hitl-answer[data-verdict='buttons'] > .hitl-options {
-  margin-top: calc(var(--spacing) * 1.5);
-}
+  /* With the options as buttons at the foot, the answer opens with a fold, 6 under what is above it. */
+  .hitl-answer[data-verdict='buttons'] > .hitl-options {
+    margin-top: calc(var(--spacing) * 1.5);
+  }
 
-.hitl-choice-fold-rows {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--spacing) * 0.5);
-}
+  .hitl-choice-fold-rows {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--spacing) * 0.5);
+  }
 
-/* The last line of every card: one's own words, one line that grows as it is written, 不回答这一题 beside it and
+  /* The last line of every card: one's own words, one line that grows as it is written, 不回答这一题 beside it and
    what skipping means under both. Words that are not the chosen answer stay, in the muted ink. */
-.hitl-own {
-  margin: calc(var(--spacing) * 2.5) calc(var(--spacing) * 5) 0;
-}
+  .hitl-own {
+    margin: calc(var(--spacing) * 2.5) calc(var(--spacing) * 5) 0;
+  }
 
-.hitl-own-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--omne-space-inline);
-}
+  .hitl-own-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--omne-space-inline);
+  }
 
-.hitl-field {
-  position: relative;
-  flex: 1 1 calc(var(--spacing) * 60);
-  min-width: 0;
-}
+  .hitl-field {
+    position: relative;
+    flex: 1 1 calc(var(--spacing) * 60);
+    min-width: 0;
+  }
 
-.hitl-field > textarea {
-  min-height: var(--omne-control-height);
-  max-height: calc(var(--spacing) * 60);
-  font-size: var(--omne-text-ui);
-  line-height: var(--omne-leading-reading);
-}
+  .hitl-field > textarea {
+    min-height: var(--omne-control-height);
+    max-height: calc(var(--spacing) * 60);
+    font-size: var(--omne-text-ui);
+    line-height: var(--omne-leading-reading);
+  }
 
-.hitl-field-keys {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: calc(var(--spacing) * 2);
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-}
+  .hitl-field-keys {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: calc(var(--spacing) * 2);
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
 
-.hitl-field[data-chosen='false'] > textarea {
-  color: var(--omne-ink-muted);
-}
+  .hitl-field[data-chosen='false'] > textarea {
+    color: var(--omne-ink-muted);
+  }
 
-.hitl-decline-link {
-  min-height: var(--omne-control-height);
-  padding-inline: 0;
-}
+  .hitl-decline-link {
+    min-height: var(--omne-control-height);
+    padding-inline: 0;
+  }
 
-.hitl-decline-text {
-  margin: 0;
-  padding-top: var(--spacing);
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
-  line-height: var(--omne-leading-wrapped);
-  overflow-wrap: anywhere;
-}
+  .hitl-decline-text {
+    margin: 0;
+    padding-top: var(--spacing);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-wrapped);
+    overflow-wrap: anywhere;
+  }
 
-/* A form's fields on the section's edge, one under another: a label line with its 加密 mark at the end, the
+  /* A form's fields on the section's edge, one under another: a label line with its 加密 mark at the end, the
    control, a quiet hint. A form that is not the chosen answer stays, in the muted ink. */
-.hitl-form {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--spacing) * 3);
-  margin: calc(var(--spacing) * 2.5) calc(var(--spacing) * 5) 0;
-}
+  .hitl-form {
+    display: flex;
+    flex-direction: column;
+    gap: calc(var(--spacing) * 3);
+    margin: calc(var(--spacing) * 2.5) calc(var(--spacing) * 5) 0;
+  }
 
-.hitl-form[data-chosen='false'] :is(input, .hitl-form-select) {
-  color: var(--omne-ink-muted);
-}
+  .hitl-form[data-chosen='false'] :is(input, .hitl-form-select) {
+    color: var(--omne-ink-muted);
+  }
 
-.hitl-form-destination {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: calc(var(--spacing) * 1.5);
-  margin: 0;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
-  line-height: var(--omne-leading-wrapped);
-  overflow-wrap: anywhere;
-}
+  .hitl-form-destination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(var(--spacing) * 1.5);
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-wrapped);
+    overflow-wrap: anywhere;
+  }
 
-.hitl-form-destination > svg {
-  width: var(--omne-icon-compact);
-  height: var(--omne-icon-compact);
-  flex-shrink: 0;
-}
+  .hitl-form-destination > svg {
+    width: var(--omne-icon-compact);
+    height: var(--omne-icon-compact);
+    flex-shrink: 0;
+  }
 
-.hitl-form-field {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: calc(var(--spacing) * 1.5);
-  min-width: 0;
-}
+  .hitl-form-field {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(var(--spacing) * 1.5);
+    min-width: 0;
+  }
 
-.hitl-form-head {
-  display: flex;
-  align-items: center;
-  align-self: stretch;
-  gap: var(--omne-space-inline);
-  min-width: 0;
-}
+  .hitl-form-head {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+  }
 
-.hitl-form-head > .hitl-form-mark {
-  margin-left: auto;
-}
+  .hitl-form-head > .hitl-form-mark {
+    margin-left: auto;
+  }
 
-.hitl-form-required {
-  color: var(--omne-ink-faint);
-  font-size: var(--omne-text-caption);
-  white-space: nowrap;
-}
+  .hitl-form-required {
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+    white-space: nowrap;
+  }
 
-.hitl-form-select {
-  width: 100%;
-}
+  .hitl-form-select {
+    width: 100%;
+  }
 
-.hitl-form-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--spacing) * 1.5);
-  color: var(--omne-ink-muted);
-}
+  .hitl-form-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--spacing) * 1.5);
+    color: var(--omne-ink-muted);
+  }
 
-.hitl-form-mark > label {
-  font-weight: var(--omne-weight-regular);
-  white-space: nowrap;
-}
+  .hitl-form-mark > label {
+    font-weight: var(--omne-weight-regular);
+    white-space: nowrap;
+  }
 
-.hitl-form-choices,
-.hitl-form-marks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--spacing) * 1.5) calc(var(--spacing) * 4);
-}
+  .hitl-form-choices,
+  .hitl-form-marks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: calc(var(--spacing) * 1.5) calc(var(--spacing) * 4);
+  }
 
-.hitl-form-choices > .hitl-form-mark {
-  color: var(--omne-ink-primary);
-}
+  .hitl-form-choices > .hitl-form-mark {
+    color: var(--omne-ink-primary);
+  }
 
-.hitl-form-hint {
-  margin: 0;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
-  line-height: var(--omne-leading-wrapped);
-  overflow-wrap: anywhere;
-}
+  .hitl-form-hint {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-wrapped);
+    overflow-wrap: anywhere;
+  }
 
-.hitl-form-hint[data-tone='danger'] {
-  color: var(--omne-danger-ink);
-}
+  .hitl-form-hint[data-tone='danger'] {
+    color: var(--omne-danger-ink);
+  }
 
-.hitl-outcome {
-  margin: calc(var(--spacing) * 2.5) calc(var(--spacing) * 5) 0;
-}
-/* A closed section says why in one quiet line, not a box on the sheet; its dismiss is the line's icon button. */
-.hitl-closed {
-  display: flex;
-  align-items: center;
-  gap: var(--omne-space-inline);
-}
-.hitl-closed-line {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
-  line-height: var(--omne-leading-reading);
-  overflow-wrap: anywhere;
-}
+  .hitl-outcome {
+    margin: calc(var(--spacing) * 2.5) calc(var(--spacing) * 5) 0;
+  }
+  /* A closed section says why in one quiet line, not a box on the sheet; its dismiss is the line's icon button. */
+  .hitl-closed {
+    display: flex;
+    align-items: center;
+    gap: var(--omne-space-inline);
+  }
+  .hitl-closed-line {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-reading);
+    overflow-wrap: anywhere;
+  }
 
-/* `.decision-foot`: what is still missing on the left, the one submit on the right, one quiet line under both. */
-.hitl-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--omne-space-inline);
-  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 5) calc(var(--spacing) * 4);
-}
+  /* `.decision-foot`: what is still missing on the left, the one submit on the right, one quiet line under both. */
+  .hitl-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--omne-space-inline);
+    padding: calc(var(--spacing) * 3) calc(var(--spacing) * 5) calc(var(--spacing) * 4);
+  }
 
-.hitl-waits {
-  align-self: center;
-  margin: 0;
-  color: var(--omne-ink-muted);
-  font-size: var(--omne-text-caption);
-  line-height: var(--omne-leading-wrapped);
-}
+  .hitl-waits {
+    align-self: center;
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-wrapped);
+  }
 
-.hitl-missing {
-  padding-inline: 0;
-}
+  .hitl-missing {
+    padding-inline: 0;
+  }
 
-.hitl-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--omne-space-inline);
-  margin-left: auto;
-}
+  .hitl-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--omne-space-inline);
+    margin-left: auto;
+  }
 
-.hitl-quiet {
-  flex: 1 1 100%;
-  min-width: 0;
-  margin: 0;
-  color: var(--omne-ink-faint);
-  font-size: var(--omne-text-caption);
-  line-height: var(--omne-leading-wrapped);
-  text-align: right;
-}
+  .hitl-quiet {
+    flex: 1 1 100%;
+    min-width: 0;
+    margin: 0;
+    color: var(--omne-ink-faint);
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-wrapped);
+    text-align: right;
+  }
 
-/* `.decision-arming`: why the submit is armed. A lasting choice can be changed again, so it is said in ink, not danger. */
-.hitl-arming {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: calc(var(--spacing) * 1.5);
-  color: var(--omne-ink-muted);
-  font-weight: var(--omne-weight-strong);
-}
+  /* `.decision-arming`: why the submit is armed. A lasting choice can be changed again, so it is said in ink, not danger. */
+  .hitl-arming {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: calc(var(--spacing) * 1.5);
+    color: var(--omne-ink-muted);
+    font-weight: var(--omne-weight-strong);
+  }
 
-.hitl-arming > svg {
-  width: var(--omne-icon-compact);
-  height: var(--omne-icon-compact);
-  flex-shrink: 0;
-}
+  .hitl-arming > svg {
+    width: var(--omne-icon-compact);
+    height: var(--omne-icon-compact);
+    flex-shrink: 0;
+  }
 }

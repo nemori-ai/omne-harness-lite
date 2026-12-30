@@ -9,7 +9,8 @@ import {
   type StandingAnswer,
   type StandingEntry,
 } from '../src/model/standing.ts'
-import { StandingSection, type Locate } from '../src/view/standing-section.tsx'
+import { INITIAL } from '../src/model/inbox-machine.ts'
+import { StandingRows, useStanding, type Locate } from '../src/view/standing-rows.tsx'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { instant } from './fixtures/entries.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
@@ -162,24 +163,24 @@ describe('the column of what is still open', () => {
       asked += 1
       return answers.shift() ?? listed()
     })
-    const labels: Record<string, string> = { 'calendar.supply': '日历供应' }
-    const draw = (readAgain: number) => (
-      <StandingSection
-        driver={driver}
-        readAgain={readAgain}
-        sourceLabel={source => labels[source]}
-        locate={locate}
-      />
-    )
+    const state = {
+      ...INITIAL,
+      catalog: { ...INITIAL.catalog, labels: { 'calendar.supply': '日历供应' } },
+    }
+    function Column({ readAgain }: { readAgain: number }) {
+      const standing = useStanding(driver, readAgain)
+      const items = standing.kind === 'read' ? standing.items : []
+      return <StandingRows items={items} state={state} locate={locate} />
+    }
+    const draw = (readAgain: number) => <Column readAgain={readAgain} />
     const view = render(draw(0))
     return { asked: () => asked, again: (count: number) => view.rerender(draw(count)), view }
   }
-  const column = () => screen.queryByRole('region', { name: '要你处理' })
+  const column = () => screen.queryByRole('list', { name: '要你处理' })
 
-  it('lists each with its source and how long it has been open, counts them, and marks the strong ones', async () => {
+  it('lists each with its source and how long it has been open, and marks the strong ones', async () => {
     shown([listed(item('a'), item('b', { level: 'strong', source: 'other.source' }))])
     await settle()
-    expect(within(column()!).getByRole('heading').textContent).toBe('要你处理 2')
     const rows = within(column()!).getAllByRole('listitem')
     expect(
       rows.map(row => row.querySelector('.notification-copy > :first-child')?.textContent),
@@ -231,17 +232,6 @@ describe('the column of what is still open', () => {
     shown([{ outcome: 'absent' }])
     await settle()
     expect(column()).toBeNull()
-  })
-
-  it('says it cannot be read, never that there is none, and reads again on retry', async () => {
-    const { asked } = shown([{ outcome: 'basis-unavailable' }, listed(item('a'))])
-    await settle()
-    expect(within(column()!).getByRole('status').textContent).toContain('要你处理的事现在读不出。')
-    expect(within(column()!).queryByRole('listitem')).toBeNull()
-    fireEvent.click(within(column()!).getByRole('button', { name: '重试' }))
-    await settle()
-    expect(asked()).toBe(2)
-    expect(within(column()!).getAllByRole('listitem')).toHaveLength(1)
   })
 
   it('reads again whenever the inbox was read again, and keeps the last list on screen meanwhile', async () => {
