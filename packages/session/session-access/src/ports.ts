@@ -31,6 +31,7 @@ import type {
   WorkspaceAttachment,
 } from '@omne-harness/session-contract'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
+import type { Language, Reworded, Snippet } from '@omne-harness/session-search'
 import type { QueuedRequest } from './request-queue.ts'
 
 export interface TargetTenantPrincipals {
@@ -116,14 +117,26 @@ export interface SessionListChanges {
 }
 
 export interface SearchRewording {
-  wordsFor(
+  reword(
     input: Readonly<{
       principal: Principal
       tenant: TenantId
       text: string
-      titles: readonly (string | null)[]
+      languages: readonly Language[]
     }>,
-  ): Promise<readonly string[] | null>
+  ): Promise<Reworded | null>
+}
+
+export interface SearchRereading {
+  reads(tenant: TenantId): Promise<number>
+  reread(
+    input: Readonly<{
+      principal: Principal
+      tenant: TenantId
+      text: string
+      passages: readonly Snippet[]
+    }>,
+  ): Promise<readonly number[] | null>
 }
 
 export interface SessionListing {

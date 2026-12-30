@@ -12,7 +12,7 @@ type Assets = ProtocolClients['assets']
 /** The text after the frontmatter of the released general-purpose definition. */
 const INSTRUCTIONS = readFileSync(
   new URL(
-    '../../../../../packages/official-agents/official-agents/agents/general-purpose/AGENT.md',
+    '../../../../../packages/official-plugins/general-purpose-plugin/agents/general-purpose/AGENT.md',
     import.meta.url,
   ),
   'utf8',

@@ -26,6 +26,7 @@ export type {
   ResolvedDefinition,
   RunFailureCause,
   RunFailureCauses,
+  SearchRereading,
   SearchRewording,
   RunFailureFault,
   RunFailureReading,

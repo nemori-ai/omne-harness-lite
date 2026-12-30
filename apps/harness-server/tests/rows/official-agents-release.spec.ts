@@ -1,6 +1,6 @@
 // @module-tag slow
-// The official agents on the release tree: what a session is made with when nothing is named, what their Plugin brings,
-// and a release without it or without one tool.
+// The official agents on the release tree: what a session is made with when nothing is named, what the Plugin of each brings,
+// and a release without one of them or without one tool.
 import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -83,13 +83,15 @@ async function publish(tree: ReleaseTree, name: string, head: string): Promise<v
 
 /** The official definition as a tenant writes its own: the same file, under a name that is free. */
 async function publishCopy(tree: ReleaseTree, name: string, copy: string): Promise<void> {
-  const at = `../../../../packages/official-agents/official-agents/agents/${name}/AGENT.md`
+  const at = `../../../../packages/official-plugins/${name}-plugin/agents/${name}/AGENT.md`
   const written = readFileSync(new URL(at, import.meta.url), 'utf8')
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'official-agents-')))
   writeFileSync(join(dir, 'AGENT.md'), written.replace(`"name": "${name}"`, `"name": "${copy}"`))
   const published = await tree.cli(['asset', 'create', `AgentDefinition:${copy}`, '--dir', dir])
   expect(published.status, published.stderr + published.stdout).toBe(0)
 }
+
+const isOfficial = (name: string) => `${name} official`
 
 describe('the official agents on the release tree', () => {
   it.each(['general-purpose', 'coding'])(
@@ -189,76 +191,63 @@ describe('the official agents on the release tree', () => {
     },
   )
 
-  it(
-    'their Plugin is listed as official, and what the registry holds with it and not without it is what its manifest lists (C15)',
+  it.each(['general-purpose', 'coding', 'deep-research'])(
+    'what the registry holds with the Plugin %s and not without it is what its manifest lists (C15)',
     { tags: ['slow'], timeout: 300_000 },
-    async () => {
+    async name => {
       let without: readonly string[] = []
       await onReleaseTree(
-        { script: listening().script, withoutRows: () => ['official-agents'] },
+        { script: listening().script, withoutRows: () => [name] },
         async tree => void (without = heldForAll(tree)),
       )
       const exit = await onReleaseTree({ script: listening().script }, async tree => {
         const own = heldForAll(tree)
+        const lists = (await listedBy(tree, name)).map(({ point, key }) => `${point}/${key}/`)
         expect(own.filter(each => !without.includes(each)).toSorted()).toEqual(
-          [
-            ...(await listedBy(tree, 'official-agents')).map(
-              ({ point, key }) => `${point}/${key}/`,
-            ),
-            'plugin.plugins/official-agents/',
-          ].toSorted(),
+          [...lists, `plugin.plugins/${name}/`].toSorted(),
         )
         expect(without.filter(each => !own.includes(each))).toEqual([])
-        await made(tree, '--definition', 'coding')
-        expect(await listed(tree, 'plugin')).toEqual([
-          ['deep-research', 'official'],
-          ['goal', 'official'],
-          ['official-agents', 'official'],
-        ])
-        expect(await listed(tree, 'AgentDefinition')).toEqual([
-          ['coding', 'official'],
-          ['deep-research', 'official'],
-          ['examiner', 'official'],
-          ['general-purpose', 'official'],
-          ['research-designer', 'official'],
-          ['research-reader', 'official'],
-        ])
       })
       expect(exit).toBe(0)
     },
   )
 
   it(
-    'taken out of the release, the service starts and a master of the tenant works, while no session is made without a name; put back, it is made again (C16)',
+    'one is taken out of the release and the others are not: without general-purpose a session needs a name, without coding only coding is gone; put back, all are there (C16)',
     { tags: ['slow'], timeout: 360_000 },
     async () => {
       const { requests, script } = listening()
-      const withoutRows = (run: number) => (run === 1 ? ['official-agents'] : [])
+      const withoutRows = (run: number) => [['general-purpose'], ['coding'], []][run] ?? []
+      const plugins = async (tree: ReleaseTree) =>
+        (await listed(tree, 'plugin')).map(([name, origin]) => `${name} ${origin}`)
       const exits = await onReleaseTreeRuns({ script, withoutRows }, [
         async tree => {
           await made(tree, '--definition', 'coding')
+          expect(await createUnnamed(tree)).toMatchObject({ outcome: 'invalid' })
+          expect(await plugins(tree)).toEqual(['coding', 'deep-research', 'goal'].map(isOfficial))
           await publish(tree, 'mine', 'type: master')
-        },
-        async tree => {
           const [first] = await turn(tree, requests, await made(tree, '--definition', 'mine'))
           expect(first?.model).toBe(SONNET)
-          expect(await listed(tree, 'plugin')).toEqual([
-            ['deep-research', 'official'],
-            ['goal', 'official'],
-          ])
+        },
+        async tree => {
+          expect(await createUnnamed(tree)).toMatchObject({ outcome: 'succeeded' })
+          const gone = await create(tree, '--definition', 'coding')
+          expect(JSON.parse(gone.stdout)).toMatchObject({ outcome: 'invalid' })
           expect(await listed(tree, 'AgentDefinition')).toEqual([
             ['deep-research', 'official'],
             ['examiner', 'official'],
+            ['general-purpose', 'official'],
             ['research-designer', 'official'],
             ['research-reader', 'official'],
             ['mine', 'customized'],
           ])
-          const gone = await create(tree, '--definition', 'coding')
-          expect(JSON.parse(gone.stdout)).toMatchObject({ outcome: 'invalid' })
-          expect(await createUnnamed(tree)).toMatchObject({ outcome: 'invalid' })
         },
         async tree => {
           expect(await createUnnamed(tree)).toMatchObject({ outcome: 'succeeded' })
+          await made(tree, '--definition', 'coding')
+          expect(await plugins(tree)).toEqual(
+            ['coding', 'deep-research', 'general-purpose', 'goal'].map(isOfficial),
+          )
         },
       ])
       expect(exits).toEqual([0, 0, 0])
