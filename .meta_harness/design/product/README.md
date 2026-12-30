@@ -38,7 +38,7 @@
 | [自动安全审查产品设计](guardian/design.md) | [未决](guardian/design.md#未决问题与待定事项) | [领域](../../../docs/domains/guardian/README.md) | [工程与规格](../../../packages/guardian/SPEC.md) |
 | [长程产品设计](long-run/design.md) | [未决](long-run/design.md#未决问题与待定事项) | [领域](../../../docs/domains/long-run/README.md) | 随包组建立 |
 | [通话产品设计](live/design.md) | [未决](live/design.md#未决问题与待定事项) | [领域](../../../docs/domains/live/README.md) | [工程与规格](../../../packages/live/SPEC.md) |
-| [调研产品设计](research/design.md) | [未决](research/design.md#未决问题与待定事项) | 不是一个领域：它是用会话、派发、Skill 与命令合成的一份官方 Plugin，各样的规则归它们各自的领域 | [工程与规格](../../../packages/official-plugins/docs/specs/deep-research.md) |
+| [调研产品设计](research/design.md) | [未决](research/design.md#未决问题与待定事项) | 不是一个领域：它是用会话、派发、Skill 与命令合成的一份官方 Plugin，各样的规则归它们各自的领域 | [工程与规格](../../../packages/official-plugins/SPEC.md) |
 | [桌面应用](desktop-application/design.md) | [未决](desktop-application/design.md#未决问题与待定事项) | 不是一个领域：它是一种交付面，正面各部分的规则归身份、会话、资产、人在回路与用量，反面的规则归画布 | [应用的规格](../../../apps/desktop/SPEC.md) |
 
 Skill、Slash Command、MCP 的工程分解已维护在对应能力组，完整行为候选尚未分配正式成员。其产品末块与组入口继续显示承接缺项，不以组根 SPEC 或空包替代。

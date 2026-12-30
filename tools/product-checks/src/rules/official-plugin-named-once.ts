@@ -45,7 +45,9 @@ const wordsOf = (text: string): readonly string[] =>
 function namedAs(name: string): (text: string) => boolean {
   const own = wordsOf(name)
   const last = own.length - 1
+  const perhaps = new RegExp(own.join('[^A-Za-z0-9]*'), 'iu')
   return text => {
+    if (!perhaps.test(text)) return false
     const words = wordsOf(text)
     return words.some((_, start) =>
       own.every((word, at) => {
