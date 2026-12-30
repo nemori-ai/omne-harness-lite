@@ -26,15 +26,14 @@ import {
   LOCAL_DIAGNOSTICS_LIMITS,
   LOCAL_CLIENT_HISTORY_KINDS,
   LOCAL_HISTORY_KINDS,
-  WINDOWS_POWERSHELL_PRELUDE,
   LocalProfileError,
   THREAD_IDLE_MS,
   externalRowInserts,
   localOperatorLayer,
-  shellArguments,
   storageCloseDeadlineMs,
   type LocalOperatorInput,
 } from '../../src/local/operator-defaults.ts'
+import { shellArguments, WINDOWS_POWERSHELL_PRELUDE } from '../../src/local/shell-defaults.ts'
 import { sessionAccessConfig } from '../../src/rows/session-access/index.ts'
 import { sessionDiagnosticsAccessConfig } from '../../src/rows/session-diagnostics-access/index.ts'
 import { toolRowsOperatorConfig } from '../r9/support.ts'
