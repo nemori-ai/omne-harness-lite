@@ -1,12 +1,15 @@
-import { icsRevisedAt, lanceliaoEvidenceBundleSchema } from '@omne-harness/calendar'
-import { instantSchema, localDateSchema } from '@omne-harness/calendar-contract'
+import {
+  icsRevisedAt,
+  lanceliaoEvidenceBundleSchema,
+  lastDayEndedInWashington,
+} from '@omne-harness/calendar'
+import { instantSchema, localDateSchema, type Instant } from '@omne-harness/calendar-contract'
 import { z } from 'zod'
 import {
   bundleResponses,
   decodeJson,
   digest,
   encode,
-  lastModified,
   responseMarker,
   utf8,
   type KnowledgeBasis,
@@ -126,8 +129,8 @@ const frDocument = z.object({
 })
 const frPage = z.object({
   results: z.array(frDocument),
-  count: z.int().nonnegative().optional(),
-  total_pages: z.int().positive().optional(),
+  count: z.int().nonnegative(),
+  total_pages: z.int().positive(),
   next_page_url: z.url().nullable().optional(),
 })
 const frFields = [
@@ -138,23 +141,23 @@ const frFields = [
   'raw_text_url',
   'executive_order_number',
 ]
-export function federalRegisterListUrl(options: CalendarSourceAdapterOptions): string {
+/** A scan bounded on both sides: once complete, it says what was published up to the end of its last day. */
+function federalRegisterScan(options: CalendarSourceAdapterOptions, acquiredAt: Instant) {
   if (!options.usWindow) throw new Error('US publication window is not configured')
   const floor = localDateSchema.parse(options.usWindow.federalRegisterScanFloor)
   const start = localDateSchema.parse(options.usWindow.start)
   if (floor > start) throw new Error('Federal Register scan floor excludes the publication window')
+  const { day: through, endedAt } = lastDayEndedInWashington(acquiredAt)
+  if (through < floor) throw new Error('Federal Register cutoff precedes its scan floor')
   const url = new URL(calendarSourceUrls.federalRegister)
   url.searchParams.set('conditions[presidential_document_type][]', 'executive_order')
   url.searchParams.set('order', 'newest')
   url.searchParams.set('per_page', '1000')
   for (const field of frFields) url.searchParams.append('fields[]', field)
   url.searchParams.set('conditions[publication_date][gte]', floor)
-  if (options.usWindow.federalRegisterScanThrough !== undefined) {
-    const through = localDateSchema.parse(options.usWindow.federalRegisterScanThrough)
-    if (through < floor) throw new Error('Federal Register cutoff precedes its scan floor')
-    url.searchParams.set('conditions[publication_date][lte]', through)
-  }
-  return url.href
+  url.searchParams.set('conditions[publication_date][lte]', through)
+  const knowledge = { knowledgeAsOf: endedAt, reference: `${url.href}#complete-through=${through}` }
+  return { floor, through, url: url.href, basis: () => knowledge }
 }
 function checkFrPageUrl(value: string, initial: string): string {
   const url = new URL(value)
@@ -167,20 +170,18 @@ function checkFrPageUrl(value: string, initial: string): string {
   }
   return url.href
 }
-function verifyFrCompleteness(pages: readonly unknown[], required: boolean): void {
-  const parsed = pages.map(page => frPage.parse(page))
-  const count = parsed.reduce((sum, page) => sum + page.results.length, 0)
-  for (const page of parsed) {
-    if (required && (page.count === undefined || page.total_pages === undefined))
-      throw new Error('Bounded Federal Register scan lacks completeness metadata')
-    if (page.count !== undefined && page.count !== count)
+function verifyFrCompleteness(pages: readonly z.infer<typeof frPage>[]): void {
+  const count = pages.reduce((sum, page) => sum + page.results.length, 0)
+  for (const page of pages) {
+    if (page.count !== count)
       throw new Error('Federal Register result count is incomplete or changed during pagination')
-    if (page.total_pages !== undefined && page.total_pages !== pages.length)
+    if (page.total_pages !== pages.length)
       throw new Error('Federal Register page count is incomplete or changed during pagination')
   }
 }
 async function collectFrBodies(
   http: SourceHttp,
+  basis: KnowledgeBasis,
   documents: readonly z.infer<typeof frDocument>[],
   collected: { seen: Set<string>; bodies: Record<string, string>; hits: number },
 ): Promise<void> {
@@ -193,57 +194,53 @@ async function collectFrBodies(
       throw new Error('Federal Register body count limit exceeded')
     if (!document.raw_text_url || !document.executive_order_number)
       throw new Error('Federal Register closing lacks body URL or executive order number')
-    const body = await http.read(document.raw_text_url, lastModified)
+    const body = await http.read(document.raw_text_url, basis)
     const text = utf8(body.content)
-    if (!text.trim() || /^\s*</.test(text))
-      throw new Error('Federal Register raw text is empty or HTML')
+    if (!text.includes(`[FR Doc No: ${document.document_number}]`))
+      throw new Error('Federal Register raw text does not name its document')
     collected.bodies[document.document_number] = text
   }
 }
 export async function acquireFederalRegister(
   http: SourceHttp,
   options: CalendarSourceAdapterOptions,
+  acquiredAt: Instant,
 ): Promise<SourcePayload> {
-  const initial = federalRegisterListUrl(options)
+  const { floor, through, url: initial, basis } = federalRegisterScan(options, acquiredAt)
   let next: string | null = initial
-  const pages: unknown[] = []
+  const raw: unknown[] = []
+  const pages: z.infer<typeof frPage>[] = []
   const bodies: Record<string, string> = {}
   const seen = new Set<string>()
   const collected = { seen, bodies, hits: 0 }
   while (next) {
     if (pages.length >= http.limits.maxPages)
       throw new Error('Federal Register page limit exceeded')
-    const response = await http.read(checkFrPageUrl(next, initial), lastModified)
-    const raw = decodeJson(response.content)
-    const page = frPage.parse(raw)
-    const floor = options.usWindow?.federalRegisterScanFloor
-    const through = options.usWindow?.federalRegisterScanThrough
-    if (
-      page.results.some(
-        document =>
-          (floor !== undefined && document.publication_date < floor) ||
-          (through !== undefined && document.publication_date > through),
-      )
-    )
+    const response = await http.read(checkFrPageUrl(next, initial), basis)
+    const answered = decodeJson(response.content)
+    const page = frPage.parse(answered)
+    if (page.results.some(({ publication_date: day }) => day < floor || day > through))
       throw new Error('Federal Register result is outside its declared publication scan')
-    pages.push(raw)
-    await collectFrBodies(http, page.results, collected)
+    raw.push(answered)
+    pages.push(page)
+    await collectFrBodies(http, basis, page.results, collected)
     next = page.next_page_url ?? null
   }
   if (!seen.size) throw new Error('Federal Register aggregate list is empty')
-  verifyFrCompleteness(pages, options.usWindow?.federalRegisterScanThrough !== undefined)
+  verifyFrCompleteness(pages)
   return {
     content: encode({
       kind: 'federal_register_eo_bundle',
       schema_version: 1,
-      pages,
+      pages: raw,
       bodies,
-      window: options.usWindow,
+      window: { ...options.usWindow, federalRegisterScanThrough: through },
       responses: bundleResponses(http.responses),
     }),
     mediaType: 'application/json',
     authorityRef: initial,
-    marker: responseMarker(http.responses),
+    // The list repeats how far it was scanned, which moves every day; the orders themselves are what may change.
+    marker: digest(encode([pages.map(page => page.results), bodies])),
     authorityCoverageEnd: null,
   }
 }

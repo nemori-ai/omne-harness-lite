@@ -1,4 +1,10 @@
-import { instantSchema, type Instant } from '@omne-harness/calendar-contract'
+import { Temporal } from '@js-temporal/polyfill'
+import {
+  instantSchema,
+  localDateSchema,
+  type Instant,
+  type LocalDate,
+} from '@omne-harness/calendar-contract'
 import ICAL from 'ical.js'
 import { z } from 'zod'
 import { date, decode, decodeJson, isoDate, sourceDay, sourceParser } from './common.ts'
@@ -79,6 +85,16 @@ export function icsRevisedAt(text: string): Instant {
   const latest = revisions.sort().at(-1)
   if (latest === undefined) throw new Error('A calendar without events states no revision')
   return latest
+}
+/** The last day that has ended where the Federal Register is published, and when it ended. */
+export function lastDayEndedInWashington(
+  at: Instant,
+): Readonly<{ day: LocalDate; endedAt: Instant }> {
+  const today = Temporal.Instant.from(at).toZonedDateTimeISO('America/New_York').startOfDay()
+  return {
+    day: localDateSchema.parse(today.subtract({ days: 1 }).toPlainDate().toString()),
+    endedAt: instantSchema.parse(new Date(today.epochMilliseconds - 1).toISOString()),
+  }
 }
 const frDocument = z.object({
   title: z.string().min(1),

@@ -66,6 +66,7 @@ function acquireNetwork(
   policy: SupplySourcePolicy,
   options: CalendarSourceAdapterOptions,
   http: SourceHttp,
+  acquiredAt: Instant,
 ): Promise<SourcePayload> {
   switch (policy.adapterKind) {
     case 'lanceliao_holiday_api_json':
@@ -88,7 +89,7 @@ function acquireNetwork(
     case 'cg_zhou_index_json':
       return acquireCg(http, true)
     case 'federal_register_eo_api':
-      return acquireFederalRegister(http, options)
+      return acquireFederalRegister(http, options, acquiredAt)
     default:
       throw new Error(`Unsupported shipped source adapter ${policy.adapterKind}`)
   }
@@ -140,7 +141,7 @@ function createAdapter(
       signal,
       ...httpConfiguration(policy),
     })
-    const payload = await acquireNetwork(policy, options, http)
+    const payload = await acquireNetwork(policy, options, http, acquiredAt)
     signal.throwIfAborted()
     if (payload.content.byteLength > limits.maxBundleBytes)
       throw new Error('Encoded source bundle byte limit exceeded')
