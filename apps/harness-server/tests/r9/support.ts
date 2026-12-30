@@ -141,7 +141,7 @@ export function modelRowsOperatorConfig(options: {
     maxCitedCalls: 1_024,
     generationDeadlineMs: 900_000,
     generationSendWithinMs: 900_000,
-    maxVectorBytes: 524_288,
+    maxVectorBytes: 393_216,
     openai: family,
     anthropic: structuredClone(family),
     qwen: structuredClone(family),
@@ -266,6 +266,7 @@ export function modelRowsOperatorConfig(options: {
         connectRetry: { backoffMs: [500, 1000] },
         maxErrorBodyBytes: 4096,
         maxDecisionBytes: 524_288,
+        maxVectorBytes: 393_216,
         maxProductBytes: 20_971_520,
         maxRequestBytes: 10_485_760,
         json: {

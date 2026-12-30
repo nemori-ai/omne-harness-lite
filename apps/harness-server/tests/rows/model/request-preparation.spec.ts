@@ -187,6 +187,8 @@ describe('the model-request-preparation row', () => {
           'modelDecisionPreparation',
           'modelLivePreparation',
           'modelGenerationPreparation',
+          'modelEmbeddingPreparation',
+          'modelRerankPreparation',
         ],
         injects: ['modelCommands', 'modelTokenizers'],
         phase: null,

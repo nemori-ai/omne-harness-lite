@@ -42,6 +42,8 @@ describe('the provider bodies of the release', () => {
         },
         { protocol: 'speech', url: 'https://openrouter.ai/api/v1/audio/speech' },
         { protocol: 'transcriptions', url: 'https://openrouter.ai/api/v1/audio/transcriptions' },
+        { protocol: 'embeddings', url: 'https://openrouter.ai/api/v1/embeddings' },
+        { protocol: 'rerank', url: 'https://openrouter.ai/api/v1/rerank' },
         {
           protocol: 'completions-media',
           url: 'https://openrouter.ai/api/v1/chat/completions',
@@ -101,6 +103,17 @@ describe('the provider bodies of the release', () => {
           clear: '清除之后用部署层的密钥；部署层也没有时，模型请求带不上凭据，会失败。',
         },
       ],
+    })
+  })
+
+  it('Jina: its two endpoints, an accounting that states no cost, and the one apiKey item', () => {
+    expect(bodyOf('jina')).toMatchObject({
+      endpoints: [
+        { protocol: 'embeddings-jina', url: 'https://api.jina.ai/v1/embeddings' },
+        { protocol: 'rerank-jina', url: 'https://api.jina.ai/v1/rerank' },
+      ],
+      accounting: { place: 'jina', costUnit: 'usd' },
+      credentials: [{ item: 'apiKey' }],
     })
   })
 
