@@ -24,6 +24,7 @@ function health(overrides: Partial<CalendarHealth> = {}): CalendarHealth {
     knowledgeAsOf: null,
     remainingCoverageDays: 298,
     consecutiveFailures: 0,
+    failingSince: overrides.supply === 'failed' ? '2027-03-01T06:00:00.000Z' : null,
     lastSuccess: null,
     pendingRuns: 0,
     sources: [],
@@ -138,10 +139,14 @@ describe('the translation into standing items', () => {
   it('says since when a risk is open, which reading it later does not move', () => {
     const [first, later] = ['2027-03-08T00:00:00.000Z', '2027-03-08T01:00:00.000Z'].map(at =>
       supplyRisksOf([
-        health({ horizon: 'warning', observedAt: at as CalendarHealth['observedAt'] }),
+        health({
+          horizon: 'warning',
+          supply: 'failed',
+          observedAt: at as CalendarHealth['observedAt'],
+        }),
       ]).map(risk => risk.since),
     )
-    expect(first).toEqual(['2027-03-05T15:00:00.000Z'])
+    expect(first).toEqual(['2027-03-05T15:00:00.000Z', '2027-03-01T06:00:00.000Z'])
     expect(later).toEqual(first)
   })
   it('gives a critical horizon a new identity, so it reminds again', () => {

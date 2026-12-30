@@ -21,8 +21,9 @@ function world(first: Health | null = OK, others: Readonly<Record<string, Health
     const observedAt = new Date(time.source.now()).toISOString()
     const read = others[calendarId] ?? health
     const horizonSince = read.horizon === 'ok' ? null : observedAt
+    const failingSince = read.supply === 'failed' ? observedAt : null
     const value = { calendarId, observedAt, coverageEnd: null, consecutiveFailures: 0 }
-    return { kind: 'ok', value: { ...value, horizonSince, ...read } }
+    return { kind: 'ok', value: { ...value, horizonSince, failingSince, ...read } }
   }
   const watch = supplyRiskWatch(
     ctx,

@@ -25,6 +25,7 @@ function health(calendarId: CalendarId): CalendarHealth {
     knowledgeAsOf: null,
     remainingCoverageDays: 407,
     consecutiveFailures: 0,
+    failingSince: null,
     lastSuccess: null,
     pendingRuns: 0,
     sources: [],

@@ -1,8 +1,7 @@
-import { calendarSourceStandingSchema } from '@omne-harness/calendar-contract'
 import type { ParticipantPort } from '@omne-harness/sql-contract/worker'
 import { canonical, digest } from './encoding.ts'
 import { record } from './records.ts'
-import type { Write } from './schema.ts'
+import { storedStandingSchema, type Write } from './schema.ts'
 
 export function probe(input: Extract<Write, { action: 'probe.record' }>, port: ParticipantPort) {
   const p = input.payload,
@@ -16,14 +15,14 @@ export function probe(input: Extract<Write, { action: 'probe.record' }>, port: P
       return { kind: 'conflict', reason: 'fingerprintMismatch' } as const
     return {
       kind: 'ok',
-      value: calendarSourceStandingSchema.parse(JSON.parse(String(previous[1]))),
+      value: storedStandingSchema.parse(JSON.parse(String(previous[1]))),
     } as const
   }
   const old = record(
     port,
     'SELECT standing FROM ca_supply_sources WHERE scope = ? AND calendar = ? AND source = ?',
     [scope, p.calendarId, p.observation.sourceId],
-    calendarSourceStandingSchema,
+    storedStandingSchema,
   )
   const failed = p.observation.kind === 'failed'
   const standing = {
@@ -31,6 +30,7 @@ export function probe(input: Extract<Write, { action: 'probe.record' }>, port: P
     observation: p.observation,
     nextDue: p.nextDue,
     consecutiveFailures: failed ? (old?.consecutiveFailures ?? 0) + 1 : 0,
+    failingSince: failed ? (old?.failingSince ?? p.observation.observedAt) : null,
     lastSuccess: failed ? (old?.lastSuccess ?? null) : p.observation.observedAt,
   }
   port.execute(

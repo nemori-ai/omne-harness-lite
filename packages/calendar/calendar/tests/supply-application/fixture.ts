@@ -69,6 +69,7 @@ export function world() {
   let seedPack: CalendarSeedPack | null = null
   let current: CalendarSnapshot | null = null
   let failures = 0
+  let failingSince: typeof at | null = null
   let lastSuccess: typeof at | null = null
   const key = (query: CalendarOperationQuery) => supplyDigest(query.address)
   const operationRef = (query: CalendarOperationQuery) => `calendar-operation:${key(query)}`
@@ -226,8 +227,12 @@ export function world() {
             (input.disposition === 'published' || input.disposition === 'noChange')
           ) {
             failures = 0
+            failingSince = null
             lastSuccess = input.completedAt
-          } else failures++
+          } else {
+            failures++
+            failingSince ??= input.completedAt
+          }
         }
         return { kind: 'ok', value: null }
       },
@@ -250,6 +255,10 @@ export function world() {
           nextDue: input.nextDue,
           consecutiveFailures:
             input.observation.kind === 'failed' ? (previous?.consecutiveFailures ?? 0) + 1 : 0,
+          failingSince:
+            input.observation.kind === 'failed'
+              ? (previous?.failingSince ?? input.observation.observedAt)
+              : null,
           lastSuccess:
             input.observation.kind === 'failed'
               ? (previous?.lastSuccess ?? null)
@@ -263,6 +272,7 @@ export function world() {
         const value: CalendarJournalHealth = {
           sources: [...sourceStates.values()],
           consecutiveFailures: failures,
+          failingSince,
           lastSuccess,
           pendingRuns: [...runs.entries()]
             .filter(([id]) => !completed.has(id))

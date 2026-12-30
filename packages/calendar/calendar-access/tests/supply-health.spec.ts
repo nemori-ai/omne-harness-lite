@@ -33,6 +33,7 @@ const health = {
   knowledgeAsOf: '2026-02-02T00:30:17.000Z',
   remainingCoverageDays: -18,
   consecutiveFailures: 2,
+  failingSince: '2026-11-18T00:00:00.000Z',
   lastSuccess: null,
   pendingRuns: 0,
   sources: [
@@ -48,6 +49,7 @@ const health = {
       },
       nextDue: '2026-11-20T00:00:00.000Z',
       consecutiveFailures: 2,
+      failingSince: '2026-11-18T00:00:00.000Z',
       lastSuccess: null,
     },
   ],

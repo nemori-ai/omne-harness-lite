@@ -61,11 +61,11 @@ export function supplyRisksOf(health: readonly CalendarHealth[]): readonly Calen
         since: item.horizonSince,
         detail: coverageText(item),
       })
-    if (item.supply === 'failed')
+    if (item.failingSince !== null)
       risks.push({
         calendarId: item.calendarId,
         kind: 'supply-failing',
-        since: item.observedAt,
+        since: item.failingSince,
         detail: failingText(item),
       })
     return risks

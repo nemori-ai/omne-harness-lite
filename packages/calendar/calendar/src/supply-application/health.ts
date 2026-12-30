@@ -60,16 +60,18 @@ function horizonOf(
   return { horizon, horizonSince: crossedAt > synthesizedAt ? crossedAt : synthesizedAt }
 }
 
+/** The first failure of what still fails now, the supply runs or a source; null: nothing fails. */
+function failingSinceOf(state: CalendarJournalHealth): Instant | null {
+  const starts = [state.failingSince, ...state.sources.map(source => source.failingSince)]
+  return starts.filter(start => start !== null).toSorted()[0] ?? null
+}
+
 function supplyStanding(
   state: CalendarJournalHealth | null,
   knownSources: boolean,
 ): CalendarHealth['supply'] {
   if (!state) return 'unknown'
-  if (
-    state.consecutiveFailures ||
-    state.sources.some(source => source.observation.kind === 'failed')
-  )
-    return 'failed'
+  if (failingSinceOf(state) !== null) return 'failed'
   if (state.pendingRuns.length) return 'pending'
   return knownSources && state.lastSuccess ? 'ok' : 'unknown'
 }
@@ -113,6 +115,7 @@ function journalHealth(
   return {
     supply: supplyStanding(state, knownSources),
     consecutiveFailures: state?.consecutiveFailures ?? 0,
+    failingSince: state && failingSinceOf(state),
     lastSuccess: state?.lastSuccess ?? null,
     pendingRuns: state?.pendingRuns.length ?? 0,
     sources: state?.sources ?? [],
