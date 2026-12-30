@@ -93,7 +93,13 @@ describe('the slot of a runtime', () => {
     const state = slot.state()
     expect(slot.row(admitted(B, 'op-2'))).toEqual(busy)
     expect(slot.row(admitted())).toEqual({ kind: 'recall' })
-    slot.recalled(admitted())
+    const ended = async (): Promise<Attempt<SlotDrive, string>> => ({
+      kind: 'not-taken',
+      failure: { kind: 'terminal' },
+    })
+    expect(await slot.recall(admitted(), ended)).toEqual(fail({ kind: 'terminal' }))
+    expect(slot.row(admitted())).toEqual({ kind: 'recall' })
+    expect(await slot.recall(admitted(), driven(fakeDrive(A).drive))).toEqual(succeed(null))
     expect(slot.row(admitted())).toEqual({ kind: 'recognised' })
     expect(slot.row(admitted(A, 'op-2'))).toEqual(busy)
     expect(slot.state()).toEqual(state)

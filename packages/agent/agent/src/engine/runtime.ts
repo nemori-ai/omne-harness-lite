@@ -382,6 +382,11 @@ function heard(reports: LoopRuntimeReports): LoopRuntimeReports {
   }
 }
 
+const runtimeOf = (
+  { instance, scope, definition }: AgentRuntimeOptions['binding'],
+  { grant }: Pick<LoopInvoke<unknown>, 'grant'>,
+): InvocationRuntime => ({ instance, scope, definition, grant })
+
 export function createLoopRuntime<P, B extends ContentBlock>(
   deps: LoopRuntimeDependencies<P, B>,
   options: AgentRuntimeOptions,
@@ -422,13 +427,6 @@ export function createLoopRuntime<P, B extends ContentBlock>(
     (outcome: Outcome<null, Failure>): Outcome<AgentExecutionHandle<P>, Failure> =>
       'failure' in outcome ? outcome : succeed(handle(execution))
 
-  const runtimeOf = (input: LoopInvoke<P>): InvocationRuntime => ({
-    instance,
-    scope: binding.scope,
-    definition: binding.definition,
-    grant: input.grant,
-  })
-
   return succeed({
     async invoke(input) {
       const passed = await guard(input, 'invoke', { kind: 'instance', instance })
@@ -443,17 +441,13 @@ export function createLoopRuntime<P, B extends ContentBlock>(
           return succeed(handle(execution))
         case 'join':
           return answered(execution)(await row.outcome)
-        case 'recall': {
-          const found = await attemptOpen(deps, driveOf, input, runtimeOf(input), null)
-          if (found.kind !== 'driven') return fail(found.failure)
-          slot.recalled(admitted)
-          return succeed(handle(execution))
-        }
+        case 'recall':
         case 'retry':
         case 'admit': {
           const known = row.kind === 'retry' ? row.opening : null
-          const attempt = () => attemptOpen(deps, driveOf, input, runtimeOf(input), known)
-          const taken = () => slot.admit(admitted, attempt)
+          const attempt = () => attemptOpen(deps, driveOf, input, runtimeOf(binding, input), known)
+          const taken = () =>
+            row.kind === 'recall' ? slot.recall(admitted, attempt) : slot.admit(admitted, attempt)
           return measurer.segment(
             'accept',
             execution,
