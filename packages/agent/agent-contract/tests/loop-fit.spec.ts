@@ -5,6 +5,7 @@ import {
   definitionLoopStanding,
   loopFit,
   loopGraphNeeds,
+  loopLackMayPass,
   loopLackText,
   loopNeeds,
   withLoopFacts,
@@ -439,6 +440,27 @@ describe('how a definition stands to loops by what it writes', () => {
         { what: 'model-kind', kind: 'decisions' },
       ],
     })
+  })
+})
+
+describe('whether what is missing may be there later with nothing changed', () => {
+  const tool = { what: 'tool', name: 'mcp__notes__find' } as const
+  it.each([
+    [
+      'a tool, where the definition has `Tools`: a source that starts again lists it later',
+      tool,
+      ['Tools'],
+      true,
+    ],
+    [
+      'a tool, where the definition has not: what a definition writes stays',
+      tool,
+      ['Agents'],
+      false,
+    ],
+    ['anything else', { what: 'definition', name: 'helper' }, ['Tools'], false],
+  ] as const)('%s', (_case, lack, tools, may) => {
+    expect(loopLackMayPass(lack, { tools })).toBe(may)
   })
 })
 

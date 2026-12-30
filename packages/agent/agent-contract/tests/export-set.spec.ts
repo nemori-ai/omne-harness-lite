@@ -122,6 +122,7 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'loopGraphNeeds',
     'loopGraphProblemText',
     'loopHumanWaits',
+    'loopLackMayPass',
     'loopLackText',
     'loopLiveAction',
     'loopNamedCallOf',

@@ -51,6 +51,7 @@ export {
   loopFit,
   loopGraphDispatches,
   loopGraphNeeds,
+  loopLackMayPass,
   loopLackText,
   loopNeeds,
   withLoopFacts,

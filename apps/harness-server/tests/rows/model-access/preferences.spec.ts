@@ -110,4 +110,52 @@ describe('a tenant chooses which models of the provider are on (C4, C5, C10)', (
       expect(exitCode).toBe(0)
     },
   )
+
+  it.each([
+    ['every model is turned off', 'every', 1],
+    ['the one it uses is turned off: each of two inputs in a row', 'used', 2],
+  ] as const)(
+    'a round ends as failed, saying the model is off, and is tried again with the words once it is on, where %s',
+    { tags: ['slow'], timeout: 300_000 },
+    async (_case, which, inputs) => {
+      const sentTo: string[] = []
+      const script = toolCallsThenText(asked => {
+        sentTo.push(asked.model)
+        return []
+      })
+      const exitCode = await onReleaseTree({ script }, async tree => {
+        const session = await settledSession(tree, 'hello')
+        const used = sentTo[0]!
+        const on = (await listOf(tree.cli)).filter(model => model.selectable)
+        const off = which === 'every' ? on.map(model => model.route) : [used]
+        await setModelSwitches(tree, Object.fromEntries(off.map(route => [route, false])))
+        const before = tree.modelAuthorizations().length
+        const ends = async () =>
+          (await historyOf(tree, session)).filter(entry => entry.kind === 'run.terminal')
+        for (let at = 1; at <= inputs; at += 1) {
+          await cliOk(tree, ['send-input', '--session', session, '--text', `words ${at}`])
+          const all = await pollUntil('that round to end', ends, found => found.length === 1 + at)
+          expect(JSON.stringify(all.at(-1))).toContain('model not-enabled')
+        }
+        expect(tree.modelAuthorizations().length).toBe(before)
+
+        await setModelSwitches(tree, Object.fromEntries(off.map(route => [route, true])))
+        const { terminal } = (await ends()).at(-1)!.payload as { terminal: { run: string } }
+        await tree.clients.session['retry-run']({
+          tenant: tenantOf(savedTenant(tree.home)),
+          session,
+          controlId: 'retry-1',
+          run: terminal.run,
+        })
+        const all = await pollUntil(
+          'the round tried again',
+          ends,
+          found => found.length > 1 + inputs,
+        )
+        expect(all.at(-1)!.payload).toMatchObject({ terminal: { outcome: 'completed' } })
+        expect(tree.modelAuthorizations().length).toBeGreaterThan(before)
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
 })

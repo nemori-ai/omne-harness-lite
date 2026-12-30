@@ -866,9 +866,9 @@ describe('closing an execution out without taking it up (Agent SPEC「终态之�
     })
     expect(await close(unchecked.runtime)).toMatchObject({
       failure: {
-        kind: 'unavailable',
-        owner: 'loop-graphs',
-        diagnostic: /^the graph sha256:handed does not pass its check: /,
+        kind: 'invalid',
+        field: 'loop',
+        reason: /^the graph sha256:handed does not pass its check: /,
       },
     })
   })
