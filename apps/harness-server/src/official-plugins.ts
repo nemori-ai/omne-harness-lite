@@ -1,4 +1,5 @@
 import { goalDeclares } from '@omne-harness/goal-plugin/declares'
+import { longRunDeclares } from '@omne-harness/long-run-plugin/declares'
 import type { OfficialDeclares } from '@omne-harness/plugin-official/cordis'
 import type { SettingName } from '@omne-harness/session-contract'
 import type { SystemPurpose } from './rows/authorization/cells.ts'
@@ -44,5 +45,29 @@ export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
       'sessionWorkingDirectory',
     ],
     rules: [{ id: 'goal', effect: 'allow', tool: 'Goal' }],
+  },
+  'long-run': {
+    config: { policy: { reconcileIntervalMs: 5_000 } },
+    declares: longRunDeclares,
+    grants: { 'long-run': ['session-input'] },
+    sees: [
+      'officialPrincipals',
+      'principalIssuer',
+      'principalVerifier',
+      'tenantStanding',
+      'storage',
+      'tenantDomainLookup',
+      'tenantDomainRegistration',
+      'tenantDomainScannerPrincipal',
+      'sessionWorkPrincipals',
+    ],
+    rules: [{ id: 'long-run', effect: 'allow', tool: 'LongRun' }],
+    released: [
+      {
+        tool: 'LongRun',
+        setting: { providerId: 'session', definitionId: 'handoffs', itemId: 'unlimited' },
+        value: true,
+      },
+    ],
   },
 }

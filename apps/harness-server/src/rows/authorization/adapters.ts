@@ -419,6 +419,8 @@ function mayWriteSetting(
 ): boolean {
   if (who.column === 'login') return allowedBy === undefined
   return (
+    who.column === 'work' &&
+    who.principal.kind === 'acting-for-tenant' &&
     who.principal.work.owner === SESSION_WORK_OWNER &&
     allowedBy !== undefined &&
     value !== null &&
