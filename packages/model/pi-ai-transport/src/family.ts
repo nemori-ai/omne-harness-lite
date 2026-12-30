@@ -90,6 +90,7 @@ export type PiChatBinding = Readonly<{
   ): Outcome<
     Readonly<{
       body: JsonValue
+      systemMessages: number
       representation: Extract<MeterRepresentation, { kind: 'materialized' }>
       diagnostics: readonly ProviderDiagnostic[]
       /** The prefix of this request; a reply it produces records it in its replay mark. */

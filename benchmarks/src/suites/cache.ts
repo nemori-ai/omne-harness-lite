@@ -381,23 +381,12 @@ function wireGate(scenario: string, placed: Placed): Judgment {
   }
 }
 
-const HEAD_REMINDER = {
-  card: '#2183',
-  reason:
-    'a reminder at the head of the history is counted into the system layer of the wire, so a compaction that replaces it leaves the system layer changed with no reason for it',
-}
-
 /** The gates of one request: four counts where the upstream caches by marks, two where it caches by itself. */
 function requestGates(scenario: string, placed: Placed, marks: boolean): Judgment {
   if (marks) return countGates(scenario, placed)
   const [counted, wire] = [countGates(scenario, placed, UNEXPLAINED), wireGate(scenario, placed)]
-  const moved =
-    placed.event === 'rewritten' && placed.continued?.fixed !== placed.request.sent.fixed
   return {
-    gates: [
-      ...counted.gates.map(gate => (moved ? { ...gate, known: HEAD_REMINDER } : gate)),
-      ...wire.gates,
-    ],
+    gates: [...counted.gates, ...wire.gates],
     controls: [...counted.controls, ...wire.controls],
   }
 }

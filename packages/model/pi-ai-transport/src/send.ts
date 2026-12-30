@@ -66,7 +66,6 @@ export type PiRequestSend = Readonly<{
   endpoint: ProviderEndpoint
   representation: Adoption
   replayFormat: string | null
-  conversation?: true
   opening?: true
   kept?: string | null
   requestBytes?: number
@@ -91,6 +90,7 @@ export type PiRequestSend = Readonly<{
   ): Outcome<
     Readonly<{
       body: JsonValue
+      systemMessages?: number
       diagnostics: Encoded['diagnostics']
       replayPrefix: string
       carried: readonly CarriedState[]
@@ -173,7 +173,6 @@ function chatSend(
       endpoint: binding.endpoint,
       representation: request.representation,
       replayFormat: binding.replayFormat,
-      conversation: true,
       ...(request.chain?.followUp === 'opening' ? { opening: true as const } : {}),
       ...(binding.kept === undefined ? {} : { kept: binding.kept }),
       ...(binding.requestBytes === undefined ? {} : { requestBytes: binding.requestBytes }),
