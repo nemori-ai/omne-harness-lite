@@ -20,6 +20,7 @@ import {
   acquireLanceliao,
   acquireFederalRegister,
   acquireSingle,
+  revisedEvents,
   type SourcePayload,
 } from './network.ts'
 import { computedMaterial, vacanzaMaterial, officialNoticeMaterial } from './offline.ts'
@@ -79,7 +80,7 @@ function acquireNetwork(
       return acquireSingle(http, {
         url: transportString(policy, 'url'),
         kind: 'ics',
-        basis: lastModified,
+        basis: revisedEvents,
         userAgent: transportString(policy, 'userAgent'),
       })
     case 'cg_zhou_holiday_calendar_json':

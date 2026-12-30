@@ -26,7 +26,7 @@ export {
   classifyRemainingCoverageDays,
   classifyCalendarSupplyHorizon,
 } from './us-rules.ts'
-export { parseOpmCalendar, parseFederalRegisterClosures } from './us-feeds.ts'
+export { icsRevisedAt, parseOpmCalendar, parseFederalRegisterClosures } from './us-feeds.ts'
 export { synthesizeCalendarCandidate } from './synthesis.ts'
 export { validateCalendarCandidate } from './validation.ts'
 export { cnValidationEvidenceSchema, lanceliaoEvidenceBundleSchema } from './cn-evidence.ts'

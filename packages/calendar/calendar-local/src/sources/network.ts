@@ -1,4 +1,4 @@
-import { lanceliaoEvidenceBundleSchema } from '@omne-harness/calendar'
+import { icsRevisedAt, lanceliaoEvidenceBundleSchema } from '@omne-harness/calendar'
 import { instantSchema, localDateSchema } from '@omne-harness/calendar-contract'
 import { z } from 'zod'
 import {
@@ -46,6 +46,10 @@ async function atLastCommit(http: SourceHttp, { name, branch, path }: Repository
     basis: () => knowledge,
     url: (file: string) => `https://raw.githubusercontent.com/${name}/${sha}/${file}`,
   }
+}
+export const revisedEvents: KnowledgeBasis = response => {
+  const knowledgeAsOf = icsRevisedAt(utf8(response.content))
+  return { knowledgeAsOf, reference: `${response.url}#dtstamp=${knowledgeAsOf}` }
 }
 export interface SourcePayload {
   readonly content: Uint8Array
