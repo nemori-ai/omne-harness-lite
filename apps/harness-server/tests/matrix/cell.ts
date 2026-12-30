@@ -320,25 +320,50 @@ export async function runProtocolCell(
 }
 
 const IDLE_SECONDS = 10
+const IDLE_WINDOWS = 3
 
+type IdleWindow = Readonly<{ cpu: number; records: number; touched: number; statements: string[] }>
+
+async function idleWindow(tools: CellTools): Promise<IdleWindow> {
+  const mark = tools.env.mark()
+  let cpu = Number.NaN
+  const statements = await tools.env.storageStatements(async () => {
+    cpu = await tools.env.cpuPercent(IDLE_SECONDS)
+  })
+  return {
+    cpu,
+    records: tools.env.records().length - mark,
+    touched: new Set(statements.map(({ at }) => Math.floor(at / 1000))).size,
+    statements: [...new Set(statements.map(({ sql }) => sql))],
+  }
+}
+
+/** At most a few records, the storage touched in at most three of the seconds, and no more than 3% of the processor. */
+const isIdle = ({ cpu, records, touched }: IdleWindow) => records <= 5 && touched <= 3 && cpu <= 3
+
+/** A slow machine still ends the last pieces of a turn in the first window, and what else runs there may put one over a line. A server that spins, or asks its storage every second, is over it in every window. */
 export async function idleHealth(tools: CellTools): Promise<void> {
   await tools.sleep(3000)
   const mark = tools.env.mark()
-  const cpu = await tools.env.cpuPercent(IDLE_SECONDS)
-  const records = tools.env.records().slice(mark)
+  const windows: IdleWindow[] = [await idleWindow(tools)]
+  while (!windows.some(isIdle) && windows.length < IDLE_WINDOWS)
+    windows.push(await idleWindow(tools))
   const warnings = tools.env.warnings(mark)
   const counts = new Map<string, number>()
   for (const line of warnings) counts.set(line, (counts.get(line) ?? 0) + 1)
   const repeated = [...counts.entries()].filter(([, count]) => count >= 3)
-  tools.note(
-    `idle ${String(IDLE_SECONDS)} s: cpu ${cpu.toFixed(1)}%, ${String(records.length)} records, ${String(warnings.length)} warnings`,
-  )
+  const said = windows
+    .map(
+      ({ cpu, records, touched }) =>
+        `cpu ${cpu.toFixed(1)}%, ${String(records)} records, storage touched in ${String(touched)} seconds`,
+    )
+    .join('; ')
+  tools.note(`idle ${String(IDLE_SECONDS)} s: ${said}; ${String(warnings.length)} warnings`)
   tools.check(
-    'o7 the idle server does no work (at most a few records in the idle window)',
-    records.length <= 5,
-    `${String(records.length)} records`,
+    'o7 the idle server does no work and does not spin in one of the idle windows',
+    windows.some(isIdle),
+    `${said}; ${(windows.at(-1)?.statements ?? []).join(' | ').slice(0, 300)}`,
   )
-  tools.check('o7 the idle server does not spin (cpu at most 3%)', cpu <= 3, `${cpu.toFixed(1)}%`)
   tools.check(
     'o7 no warning repeats in the idle window',
     repeated.length === 0,
