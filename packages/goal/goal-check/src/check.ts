@@ -126,7 +126,12 @@ export function createGoalCheck<P>(ports: GoalCheckPorts<P>): GoalCheck<P> {
     if (checking === undefined) return unresolved(input)
     const candidate = subject.proposed.kind === 'complete' ? 'complete' : 'failed'
     const call = `${input.execution}/${input.passage}`
-    const outcome = await checking.observe(caller, { session, call, candidate })
+    const outcome = await checking.observe(caller, {
+      session,
+      execution: input.execution,
+      call,
+      candidate,
+    })
     if (outcome.kind === 'done') return answered(input, outcome.value)
     return outcome.kind === 'refused' ? refusedAs(outcome.reason) : unresolved(input)
   }

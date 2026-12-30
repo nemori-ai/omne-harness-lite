@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { impliedKey, STALL_LIMIT } from '@omne-harness/goal-contract'
+import { DEFAULT_GOAL_LIMITS, impliedKey } from '@omne-harness/goal-contract'
 import type {
   CheckAnswer,
   GoalDraft,
@@ -15,6 +15,7 @@ const CHECK = { tenant: TENANT, subject: 'check' }
 const CALL = 'exec-1/cand-1/before_terminal/call/0'
 const check = (call = CALL, candidate: 'complete' | 'failed' = 'complete', session = SESSION) => ({
   session,
+  execution: 'exec-1',
   call,
   candidate,
 })
@@ -103,12 +104,18 @@ describe('a check of a round that is about to end', () => {
     expect(s.record()?.observed).toBeNull()
   })
 
-  it('only looks on when the round proposes to fail: nothing is judged, nothing is written', async () => {
+  it('judges nothing when the round proposes to fail: it lets it end, and owes the work a reminder to go on', async () => {
     const s = await standing()
-    const before = s.record()
+    const { body, readings } = s.record()!
     expect(value(await s.observe(CALL, 'failed'))).toEqual({ kind: 'pass' })
     expect(s.decisions.asked).toEqual([])
-    expect(s.record()).toEqual(before)
+    expect(s.record()).toMatchObject({
+      body,
+      readings,
+      state: { status: 'active', rounds: 0, interrupted: 1 },
+      wake: { kind: 'again', after: { why: 'round-failed', execution: 'exec-1' } },
+    })
+    expect(s.sessions.woken).toEqual([])
   })
 
   it('settles the goal as achieved and lets the round end when the judge reads every entry as met', async () => {
@@ -122,7 +129,7 @@ describe('a check of a round that is about to end', () => {
     expect(asked).toMatchObject({
       caller: CHECK,
       session: SESSION,
-      identity: '1.1.0/0/0/0',
+      identity: '1.2/0/0/0',
       model: 'openai/gpt-6-luna-decisions',
     })
     expect(Object.keys(asked?.request.questions ?? {})).toEqual(['A1', 'N1', 'X2'])
@@ -178,7 +185,7 @@ describe('a check of a round that is about to end', () => {
     s.history.made(write(2))
     value(await s.observe('call-2'))
     expect(s.sessions.woken.map(wake => wake.request)).toEqual(['continue/1/1/1', 'continue/1/1/2'])
-    expect(s.decisions.asked.map(ask => ask.identity)).toEqual(['1.1.0/0/0/0', '1.1.1/0/0/0'])
+    expect(s.decisions.asked.map(ask => ask.identity)).toEqual(['1.2/0/0/0', '1.4/0/0/0'])
   })
 
   it('settles by the budget once its rounds are used, the goal still open', async () => {
@@ -247,9 +254,9 @@ describe('the decision calls of one judging', () => {
     })
     expect(value(await s.observe())).toEqual({ kind: 'pass' })
     expect(s.decisions.asked.map(ask => ask.identity)).toEqual([
-      '1.1.0/0/0/0',
-      '1.1.0/0/0/1',
-      '1.1.0/0/0/2',
+      '1.2/0/0/0',
+      '1.2/0/0/1',
+      '1.2/0/0/2',
     ])
   })
 
@@ -266,32 +273,15 @@ describe('the decision calls of one judging', () => {
     expect(s.decisions.asked).toHaveLength(3)
   })
 
-  it('a judge that never answers hands the goal to the person where one attends, and settles it where nobody does', async () => {
-    const attended = await standing()
-    const answer = value(await attended.observe())
-    expect(answer).toMatchObject({ kind: 'tell' })
-    expect(attended.decisions.asked).toHaveLength(3)
-    expect(attended.record()?.state).toMatchObject({
-      status: 'paused',
-      pause: { by: 'verdict', row: 8 },
-    })
-    const job = await standing(JOB)
-    expect(value(await job.observe())).toEqual({ kind: 'pass' })
-    expect(job.record()?.state).toMatchObject({
-      status: 'settled',
-      outcome: { kind: 'judge-unavailable' },
-    })
-  })
-
   it('asks under the model the configuration names, three times each when it is set to vote', async () => {
     const s = await standing()
     s.judging.set({ model: 'typesafe/jev-1.14', votes: 3 })
     s.decisions.answer(ask => replyOf(ask, 'holds'))
     value(await s.observe())
     expect(s.decisions.asked.map(ask => [ask.model, ask.identity])).toEqual([
-      ['typesafe/jev-1.14', '1.1.0/0/0/0'],
-      ['typesafe/jev-1.14', '1.1.0/0/1/0'],
-      ['typesafe/jev-1.14', '1.1.0/0/2/0'],
+      ['typesafe/jev-1.14', '1.2/0/0/0'],
+      ['typesafe/jev-1.14', '1.2/0/1/0'],
+      ['typesafe/jev-1.14', '1.2/0/2/0'],
     ])
   })
 
@@ -362,7 +352,7 @@ describe('what a check stands on', () => {
       return replyOf(ask, 'holds')
     })
     expect(value(await s.observe())).toEqual({ kind: 'pass' })
-    expect(s.decisions.asked.map(ask => ask.identity)).toEqual(['1.1.0/0/0/0', '1.2.0/0/0/0'])
+    expect(s.decisions.asked.map(ask => ask.identity)).toEqual(['1.2/0/0/0', '1.3/0/0/0'])
     expect(s.record()?.state).toMatchObject({ status: 'settled', revision: 2 })
   })
 })
@@ -458,7 +448,7 @@ describe('a self-driving session nobody set a goal for', () => {
     s.decisions.answer(ask => replyOf(ask, 'holds'))
     expect(value(await s.observe())).toEqual({ kind: 'pass' })
     const [asked] = s.decisions.asked
-    expect(asked).toMatchObject({ session: SESSION, identity: 'implied.1.1.0/0/0/0' })
+    expect(asked).toMatchObject({ session: SESSION, identity: 'implied.1.1/0/0/0' })
     expect(Object.keys(asked?.request.questions ?? {})).toEqual(['A1'])
     const state = asked?.request.state as {
       goal: { purpose: string }
@@ -488,7 +478,7 @@ describe('a self-driving session nobody set a goal for', () => {
     const set = value(await s.goals.write(OWNER, s.direct({ proposal })))
     expect(set.state).toMatchObject({ status: 'active', generation: 1, revision: 1 })
     expect(value(await s.observe('call-b'))).toEqual({ kind: 'continue' })
-    expect(s.decisions.asked.at(-1)?.identity).toBe('1.1.0/0/0/0')
+    expect(s.decisions.asked.at(-1)?.identity).toBe('1.2/0/0/0')
     expect(s.implied()).toHaveLength(1)
   })
 
@@ -504,7 +494,7 @@ describe('a self-driving session nobody set a goal for', () => {
         rendered: expect.stringContaining(`## 目的\n${INPUT.text}`),
         open: '- [A1] 这段输入要的事做完了：证据显示没做到（判定）',
         implied: true,
-        left: STALL_LIMIT,
+        left: DEFAULT_GOAL_LIMITS.stall,
       },
     ])
     const again = await s.observe('c1')
@@ -539,13 +529,17 @@ describe('a self-driving session nobody set a goal for', () => {
     const busy = await driving()
     busy.decisions.answer(ask => replyOf(ask, 'fails'))
     const answers: string[] = []
-    for (let check = 1; check <= STALL_LIMIT + 2; check += 1) {
+    for (let check = 1; check <= DEFAULT_GOAL_LIMITS.stall + 2; check += 1) {
       busy.history.made(write(check + 1))
       answers.push(value(await busy.observe(`c${String(check)}`)).kind)
     }
-    expect(answers).toEqual([...Array<string>(STALL_LIMIT).fill('continue'), 'pass', 'pass'])
+    expect(answers).toEqual([
+      ...Array<string>(DEFAULT_GOAL_LIMITS.stall).fill('continue'),
+      'pass',
+      'pass',
+    ])
     expect(busy.implied()[0]?.state).toMatchObject({ outcome: { kind: 'stalled' } })
-    expect(busy.decisions.asked).toHaveLength(STALL_LIMIT + 1)
+    expect(busy.decisions.asked).toHaveLength(DEFAULT_GOAL_LIMITS.stall + 1)
   })
 
   it('begins anew for the next input, over the one row it keeps', async () => {
@@ -560,7 +554,7 @@ describe('a self-driving session nobody set a goal for', () => {
       body: { purpose: '再把版本号改了' },
       state: { generation: 1, revision: 2, rounds: 1 },
     })
-    expect(s.decisions.asked.at(-1)?.identity).toBe('implied.1.2.0/0/0/0')
+    expect(s.decisions.asked.at(-1)?.identity).toBe('implied.1.4/0/0/0')
     expect(s.sessions.woken.at(-1)?.request).toBe('implied/continue/1/2/1')
   })
 
@@ -667,6 +661,24 @@ describe('what a check withstands', () => {
     w.decisions.answer(ask => replyOf(ask, 'fails'))
     expect(await observe(w)).toEqual({ kind: 'basis-unavailable' })
     expect(w.decisions.asked).toHaveLength(3)
+  })
+
+  it('writes again that a round failed when somebody wrote over it, and has no basis when that goes on', async () => {
+    const failsOn = async (w: ReturnType<typeof world>) => {
+      const proposal = { kind: 'set', draft: READ } as const
+      value(await w.goals.write(OWNER, w.direct({ proposal })))
+      return w.goals.observe(CHECK, check(CALL, 'failed'))
+    }
+    let once = 0
+    const w = world(staleWhen(next => next.wake?.kind === 'again' && (once += 1) === 1))
+    expect(value(await failsOn(w))).toEqual({ kind: 'pass' })
+    expect(once).toBe(2)
+    expect(w.store.rows(TENANT).at(-1)).toMatchObject({
+      state: { status: 'active', interrupted: 1 },
+      wake: { kind: 'again' },
+    })
+    const always = world(staleWhen(next => next.wake?.kind === 'again'))
+    expect(await failsOn(always)).toEqual({ kind: 'basis-unavailable' })
   })
 
   it('reads the number of a metric from the run that measured it, keeps it as the reading of the system, and reads none before any run', async () => {

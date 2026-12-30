@@ -141,7 +141,7 @@ anchor: 联调轨道 50ba16e359（2026-12-10）上的锚点提供者（已换下
 | [rounds/readings-20261224/](rounds/readings-20261224/README.md) | 发行树上的真实模型旅程，与小窗口上四个版本的对照 |
 | [figures/](figures/mechanism.svg) | 本页的演示动画与读数图（亮暗自适应 SVG），由 [bench/figures.py](bench/figures.py) 从 `rounds/` 里的结果生成，`--check` 核对是否过期 |
 | [data-pin.json](data-pin.json) | 钉住私有数据仓库里数据集的那一版（`f2fbdd3899c7a639a54f20c5a59a1973d0aa8c44`） |
-| [bench/](bench/collect.py) | 取数、本机多轮轨迹脱敏转换、挑选、切片与写数据集卡的脚本；`bench/eval/` 是真实窗口、多轮率失真与评测脚本 |
+| [bench/](bench/collect.py) | 取数、本机多轮轨迹脱敏转换、挑选、切片与写数据集卡的脚本；`bench/eval/` 是真实窗口、多轮率失真与评测脚本；[bench/look-back-any-language.mjs](bench/look-back-any-language.mjs) 用产品的搜索代码量「用一种语言问，找不找得到用另一种语言说的」，语料与题目由调用的人给 |
 
 `report/archive/` 存换下的锚点版本说明（`anchor-50ba16e359.md`）。
 

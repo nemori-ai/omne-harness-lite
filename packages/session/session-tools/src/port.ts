@@ -61,6 +61,7 @@ export type SessionsSearchPage = Readonly<{
   complete: boolean
   incomplete: string | null
   nowhere: readonly string[]
+  unasked: readonly string[]
   unplaced: number
 }>
 
@@ -89,7 +90,7 @@ export type SessionsSearchInput = Readonly<{
   content:
     | Readonly<{ kind: 'literals'; all: readonly string[]; caseSensitive: boolean }>
     | Readonly<{ kind: 'regex'; pattern: string; caseSensitive: boolean }>
-    | Readonly<{ kind: 'closest'; text: string }>
+    | Readonly<{ kind: 'closest'; text: string; elsewhere?: string }>
   sessions: readonly string[] | null
   segment: number | null
   archived: 'unarchived' | 'archived' | 'all'

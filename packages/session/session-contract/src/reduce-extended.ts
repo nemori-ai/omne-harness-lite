@@ -480,6 +480,7 @@ export function applyExtended(
       return null
     case 'session.compaction-ended':
       delete draft.compactionRequest
+      if (entry.ended.ending === 'handoffs-spent') draft.outOfHandoffs = true
       return null
     case 'session.handoff-limit-reached':
       draft.limitTold = true

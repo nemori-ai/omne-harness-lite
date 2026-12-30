@@ -144,6 +144,7 @@ describe('the check before a round ends', () => {
         {
           session: 'session-1',
           call: 'exec-1/cand-1/before_terminal/call/0',
+          execution: expect.any(String),
           candidate: 'complete',
         },
       ],

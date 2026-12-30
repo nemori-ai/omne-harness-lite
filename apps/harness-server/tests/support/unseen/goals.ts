@@ -1,3 +1,4 @@
+import { DEFAULT_GOAL_LIMITS } from '@omne-harness/goal-contract'
 import { createGoals, type DecisionAsk, type GoalDecisions } from '@omne-harness/goal'
 import {
   createMemoryGoalStore,
@@ -77,6 +78,7 @@ function goalCallsOver(sessions: SessionWorld, drives: boolean): SessionCalls {
       const own = latest(session, /^message\.user$/u)
       return read(own === undefined ? null : { at: own.id, text: wordsOf(own) })
     },
+    failure: async () => read(null),
     where: async () => read(null),
     resultsAfter: pageAfter(['message.tool', OPENED]),
     callsAfter: pageAfter(['message.assistant', 'message.tool', OPENED]),
@@ -107,6 +109,7 @@ export function goalsOver(sessions: SessionWorld, drives = false) {
     judging: fakeJudging(),
     examining: fakeExamining(),
     clock: { now: () => new Date(1_800_000_000_000 + (tick += 1)).toISOString() },
+    limits: DEFAULT_GOAL_LIMITS,
     hints: { wake: () => {} },
   })
   return { goals, store, decisions, verdict }
@@ -186,6 +189,7 @@ export const goalDomain =
             const check = {
               session: at,
               call: `exec-${String(step)}`,
+              execution: 'exec',
               candidate: 'complete',
             } as const
             const answer = await goals.observe(AGENT, check)

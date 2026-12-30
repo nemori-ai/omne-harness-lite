@@ -23,7 +23,14 @@ import type {
   GoalJudging,
 } from '../ports.ts'
 import { callRef, callsMeant } from '../call-ref.ts'
-import type { Asked, Driven, GoalSessions, SendAnswer, WakeToSend } from '../sessions-port.ts'
+import type {
+  AfterExecution,
+  Asked,
+  Driven,
+  GoalSessions,
+  SendAnswer,
+  WakeToSend,
+} from '../sessions-port.ts'
 
 export type FakeAuthority = GoalAuthority &
   Readonly<{
@@ -56,6 +63,7 @@ export type FakeSessions = GoalSessions &
     sendNext(answer: SendAnswer): void
     woken: WakeToSend[]
     run(session: string, on: boolean): void
+    came(after: AfterExecution): void
     at(session: string, where: string): void
     beginning(session: string): void
   }>
@@ -73,8 +81,13 @@ export function fakeSessions(): FakeSessions {
   const going = new Set<string>()
   const places = new Map<string, string>()
   const fresh = new Set<string>()
+  let last: AfterExecution = { kind: 'ending' }
   return {
     woken,
+    came: after => void (last = after),
+    async after() {
+      return canRead ? { kind: 'read', value: last } : { kind: 'unavailable' }
+    },
     run: (session, on) => void (on ? going.add(session) : going.delete(session)),
     at: (session, where) => void places.set(session, where),
     async running(_tenant, session) {
@@ -123,7 +136,7 @@ export type FakeExamining = GoalExamining &
     handed: BatchToHand[]
     asked: string[]
     seen: BatchToHand[]
-    end(request: string): void
+    end(request: string, how?: 'ended' | 'broke-off'): void
     cancelled: string[]
     closed: string[]
   }>
@@ -134,7 +147,7 @@ export function fakeExamining(): FakeExamining {
   const handed: BatchToHand[] = []
   const asked: string[] = []
   const seen: BatchToHand[] = []
-  const over = new Set<string>()
+  const over = new Map<string, 'ended' | 'broke-off'>()
   const cancelled: string[] = []
   const closed: string[] = []
   const rounds = new Map<string, readonly string[]>()
@@ -146,9 +159,9 @@ export function fakeExamining(): FakeExamining {
     seen,
     cancelled,
     closed,
-    end: request => void over.add(request),
+    end: (request, how = 'ended') => void over.set(request, how),
     async ended(_tenant, batch) {
-      return over.has(batch.request) ? 'ended' : 'going'
+      return over.get(batch.request) ?? 'going'
     },
     async cancel(_tenant, batch) {
       cancelled.push(batch.request)

@@ -29,6 +29,7 @@ export type GoalRefusal =
 export type GoalCommand =
   | Readonly<{ kind: 'pause' | 'resume' | 'cancel' | 'abort' }>
   | Readonly<{ kind: 'settle-by-exit'; exit: ExitId }>
+  | Readonly<{ kind: 'attest'; criterion: CriterionId; holds: boolean; note: string | null }>
 
 /** What a confirmation card of this proposal shows and is drafted against. Nothing is written by proposing. */
 export type Proposed = Readonly<{
@@ -50,7 +51,12 @@ export type DirectWrite = Readonly<{
   priorContext?: string | null | undefined
 }>
 
-export type Check = Readonly<{ session: string; call: string; candidate: 'complete' | 'failed' }>
+export type Check = Readonly<{
+  session: string
+  execution: string
+  call: string
+  candidate: 'complete' | 'failed'
+}>
 export type CheckAnswer =
   | Readonly<{ kind: 'pass' }>
   | Readonly<{ kind: 'continue' }>

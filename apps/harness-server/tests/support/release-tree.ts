@@ -984,11 +984,35 @@ function withAddedRows(distribution: unknown, added: readonly AddedRow[] = []): 
   }
 }
 
+/** The operator layer of the stand sets some rows as well: what a test asks of one goes over that. */
+function withReplacedConfig(layer: unknown, added: NonNullable<ReleaseTreeOptions['rowConfig']>) {
+  type Op = Readonly<{ kind: string; id?: string; config?: object }>
+  const { ops } = layer as { ops: readonly Op[] }
+  return {
+    ...(layer as object),
+    ops: ops.map(op =>
+      op.kind === 'replace' && added[op.id!] !== undefined
+        ? { ...op, config: { ...op.config, ...added[op.id!] } }
+        : op,
+    ),
+  }
+}
+
 function withRowConfig(distribution: unknown, added: ReleaseTreeOptions['rowConfig']): unknown {
   if (added === undefined) return distribution
-  const { rows } = distribution as { rows: readonly { id: string; config: object }[] }
+  type Row = Readonly<{ id: string; config: object }>
+  const { rows: own, officialPlugins } = distribution as Readonly<{
+    rows: readonly Row[]
+    officialPlugins?: boolean
+  }>
+  const official = officialPlugins === true ? (officialPluginRows as readonly Row[]) : []
+  const asksOfficial = official.some(({ id }) => added[id] !== undefined)
+  const rows = asksOfficial ? [...own, ...official] : own
+  const unknown = Object.keys(added).filter(id => !rows.some(row => row.id === id))
+  if (unknown.length > 0) throw new Error(`no row of the release is named ${unknown.join(', ')}`)
   return {
     ...(distribution as object),
+    ...(asksOfficial ? { officialPlugins: false } : {}),
     rows: rows.map(row =>
       added[row.id] === undefined ? row : { ...row, config: { ...row.config, ...added[row.id] } },
     ),
@@ -1114,12 +1138,10 @@ async function serveOnce(
         }
       : object,
   )
+  const rowConfig = { ...options.rowConfig, ...options.rowConfigAt?.(dir.stateRoot) }
   const distribution = withAddedRows(
     withoutRows(
-      withRowConfig(releaseDistribution(options), {
-        ...options.rowConfig,
-        ...options.rowConfigAt?.(dir.stateRoot),
-      }),
+      withRowConfig(releaseDistribution(options), rowConfig),
       'rows',
       rowsLeftOut(options.withoutRows, 0),
     ),
@@ -1133,60 +1155,63 @@ async function serveOnce(
       : { dependencyDeadlineMs: options.dependencyDeadlineMs }),
     ...(options.publisherKeys === undefined ? {} : { publisherKeys: options.publisherKeys }),
     distribution,
-    operator: withExternalRows(
-      withoutOfficialPlugins(
-        withoutRows(
-          withToolsAttempt(
-            withProgramLimits(
-              withToolSettings(
-                withObservation(
-                  withAgentWaitInterval(
-                    withQueueCapacity(
-                      withHistoryKinds(
-                        withCompaction(
-                          withModelEndpoints(
-                            withHostDevices(
-                              operatorLayer({
-                                storageRoot: dir.storageRoot,
-                                port,
-                                modelRoute: state.modelRoute,
-                                ...(options.unacknowledgedResults === undefined
-                                  ? {}
-                                  : { unacknowledgedResults: options.unacknowledgedResults }),
-                              }),
-                              {
-                                ...(options.hostBrowser === undefined
-                                  ? {}
-                                  : { browser: { executable: options.hostBrowser } }),
-                                ...options.hostDevices,
-                              },
+    operator: withReplacedConfig(
+      withExternalRows(
+        withoutOfficialPlugins(
+          withoutRows(
+            withToolsAttempt(
+              withProgramLimits(
+                withToolSettings(
+                  withObservation(
+                    withAgentWaitInterval(
+                      withQueueCapacity(
+                        withHistoryKinds(
+                          withCompaction(
+                            withModelEndpoints(
+                              withHostDevices(
+                                operatorLayer({
+                                  storageRoot: dir.storageRoot,
+                                  port,
+                                  modelRoute: state.modelRoute,
+                                  ...(options.unacknowledgedResults === undefined
+                                    ? {}
+                                    : { unacknowledgedResults: options.unacknowledgedResults }),
+                                }),
+                                {
+                                  ...(options.hostBrowser === undefined
+                                    ? {}
+                                    : { browser: { executable: options.hostBrowser } }),
+                                  ...options.hostDevices,
+                                },
+                              ),
+                              options.modelEndpoints,
                             ),
-                            options.modelEndpoints,
+                            options,
                           ),
-                          options,
+                          options.extraHistoryKinds,
                         ),
-                        options.extraHistoryKinds,
+                        options.queueCapacity,
                       ),
-                      options.queueCapacity,
+                      options.reconciliationDelaysMs,
                     ),
-                    options.reconciliationDelaysMs,
+                    options.observationPolicy,
+                    options.observationLocatePages,
                   ),
-                  options.observationPolicy,
-                  options.observationLocatePages,
+                  options.toolSettings,
                 ),
-                options.toolSettings,
+                options.programLimits,
               ),
-              options.programLimits,
+              options.toolsAttemptMs,
             ),
-            options.toolsAttemptMs,
+            'ops',
+            rowsLeftOut(options.withoutRows, 0),
           ),
-          'ops',
           rowsLeftOut(options.withoutRows, 0),
         ),
-        rowsLeftOut(options.withoutRows, 0),
+        distribution,
+        options.externalRows,
       ),
-      distribution,
-      options.externalRows,
+      rowConfig,
     ),
     plugins: {
       ...cordis,

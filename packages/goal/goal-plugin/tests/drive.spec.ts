@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { askedIn, beginsIn, drivesItself, openedIn, type RoundEntry } from '../src/drive.ts'
+import {
+  askedIn,
+  beginsIn,
+  drivesItself,
+  failureIn,
+  openedIn,
+  type RoundEntry,
+} from '../src/drive.ts'
 
 type Drives = Parameters<typeof drivesItself>[0]
 type Defaults = Parameters<typeof drivesItself>[1]
@@ -199,4 +206,18 @@ describe('what the person last said in a session', () => {
     expect(askedIn([])).toBe('more')
     expect(askedIn([said('80', { kind: 'image' })])).toBe('more')
   })
+})
+
+it('how a round failed is what its own end says, and nothing when that names no failure', () => {
+  const end = (run: string, failure: unknown) =>
+    ({ id: run, kind: 'run.terminal', payload: { terminal: { run }, end: failure } }) as RoundEntry
+  const ends = [
+    end('r3', { failure: { kind: 'guard' } }),
+    end('r2', { failure: null }),
+    end('r1', null),
+  ]
+  expect(failureIn('r3')(ends)).toBe('guard')
+  expect(failureIn('r2')(ends)).toBe('')
+  expect(failureIn('r1')(ends)).toBe('')
+  expect(failureIn('r0')(ends)).toBe('more')
 })

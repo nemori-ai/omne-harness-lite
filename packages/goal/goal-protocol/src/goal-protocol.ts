@@ -80,6 +80,12 @@ const goal = object({
   progress: { rule: json },
   history: { rule: list(provenance) },
   examiner: { rule: session, optional: true, since: 3 },
+  /** The work broke off so many times in a row, and goes on by itself at this moment. */
+  again: {
+    rule: object({ times: { rule: number }, at: { rule: text } }),
+    optional: true,
+    since: 4,
+  },
 })
 
 const where = { tenant: { rule: tenant }, session: { rule: session } } as const
@@ -166,6 +172,26 @@ export const goalProtocol = defineProtocol({
       ),
       outcomes: {
         succeeded: ruleCodec(object({ goal: { rule: nullable(goal) } })),
+        conflict: refused,
+        'not-found': empty,
+      },
+    },
+    'attest-goal': {
+      since: 4,
+      identity: 'login',
+      effect: 'commit',
+      limit: 'small',
+      body: ruleCodec(
+        object({
+          ...where,
+          generation: { rule: number },
+          criterion: { rule: text },
+          holds: { rule: flag },
+          note: { rule: nullable(words) },
+        }),
+      ),
+      outcomes: {
+        succeeded: one,
         conflict: refused,
         'not-found': empty,
       },

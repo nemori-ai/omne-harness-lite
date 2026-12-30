@@ -45,6 +45,7 @@ import type {
   SessionSettings,
   LoopTargets,
   RunFailureCauses,
+  SearchRewording,
   SessionAccessFaces,
   SessionAccessSettings,
   SessionListChanges,
@@ -72,6 +73,7 @@ export type SessionContributionInput = Readonly<{
   defaultDefinition: () => string | undefined
   listing: () => SessionListing | undefined
   searching: () => HistorySearch<Principal> | undefined
+  rewording: () => SearchRewording | undefined
   causes: () => RunFailureCauses | undefined
   modelTargets: () => ModelTargets | undefined
   workspaceTargets: () => WorkspaceTargets | undefined
@@ -230,13 +232,8 @@ export function createSessionContribution(
     mentions: input.mentions,
   }
   const sending = { target, factOf, faces: input.faces, requests: input.requests }
-  const tenant = {
-    principalFor,
-    listing: input.listing,
-    searching: input.searching,
-    settings,
-    defaultDefinition: input.defaultDefinition,
-  }
+  const { listing, searching, rewording, defaultDefinition } = input
+  const tenant = { principalFor, listing, searching, rewording, settings, defaultDefinition }
 
   const creating = {
     ...held,

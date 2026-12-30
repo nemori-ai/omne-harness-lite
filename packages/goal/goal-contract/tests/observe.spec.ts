@@ -8,10 +8,10 @@ import {
   observe,
   observedReadings,
   openGap,
-  pausedNote,
+  handedNote,
   priorPeriodNote,
   progressSummary,
-  STALL_LIMIT,
+  DEFAULT_GOAL_LIMITS,
   validateDraft,
   type Attendance,
   type Findings,
@@ -73,8 +73,11 @@ const DONE: Findings = {
 const found = (change: Partial<Findings>): Findings => ({ ...DONE, ...change })
 const AT = { generation: 1, revision: 2, rounds: 3, written: 'call-9' }
 const CALL = 'exec-1/cand-4/before_terminal/call/0'
+const HOW = { execution: 'exec-1', now: '2026-12-01T00:00:00.000Z', limits: DEFAULT_GOAL_LIMITS }
+const noteOf = (record: GoalRecord) => handedNote(record, DEFAULT_GOAL_LIMITS)
 const seen = (record: GoalRecord, findings: Findings, at = AT) =>
   observe(record, {
+    ...HOW,
     call: CALL,
     at,
     written: 'call-9',
@@ -123,7 +126,7 @@ describe('one observation of a goal', () => {
   })
 
   it('hands the goal to the person where one attends, and settles it where nobody does', () => {
-    const stalled = { stalled: STALL_LIMIT - 1, gap: { open: 1, remaining: {} } }
+    const stalled = { stalled: DEFAULT_GOAL_LIMITS.stall - 1, gap: { open: 1, remaining: {} } }
     const open = found({ criteria: { A2: 'holds', A3: 'fails' } })
     const attended = seen(recordOf(active('attended', stalled as never)), open)
     if (attended.kind !== 'next') throw new Error(attended.kind)
@@ -186,20 +189,21 @@ describe('what a goal says when a round does not simply end', () => {
   })
 
   it('tells the person why a verdict stopped the goal, what is open, and what they can do', () => {
-    const stalled = { stalled: STALL_LIMIT - 1, gap: { open: 1, remaining: {} } }
+    const stalled = { stalled: DEFAULT_GOAL_LIMITS.stall - 1, gap: { open: 1, remaining: {} } }
     const step = seen(
       recordOf(active('attended', stalled as never)),
       found({ criteria: { A2: 'holds', A3: 'fails' } }),
     )
     if (step.kind !== 'next') throw new Error(step.kind)
-    const note = pausedNote(step.record)
+    const note = noteOf(step.record)
     expect(note).toContain(
-      `连续 ${String(STALL_LIMIT)} 次核对，agent 都做了事，差距却没有比最好的一次更近。`,
+      `连续 ${String(DEFAULT_GOAL_LIMITS.stall)} 次核对，agent 都做了事，差距却没有比最好的一次更近。`,
     )
     expect(note).toContain('[A3]')
     expect(note).toContain('你可以恢复、修订或取消这个目标。')
     const still = { stalled: 2, gap: { open: 1, remaining: {} }, seen: 'sight-1' }
     const same = observe(recordOf(active('attended', still as never)), {
+      ...HOW,
       call: CALL,
       at: AT,
       written: 'call-9',
@@ -208,30 +212,31 @@ describe('what a goal says when a round does not simply end', () => {
       sight: 'sight-1',
     })
     if (same.kind !== 'next') throw new Error(same.kind)
-    expect(pausedNote(same.record)).toContain('这一次核对读到的与上一次完全一样')
-    expect(pausedNote(same.record)).not.toContain('连续')
+    expect(noteOf(same.record)).toContain('这一次核对读到的与上一次完全一样')
+    expect(noteOf(same.record)).not.toContain('连续')
     const byExit = seen(recordOf(active('attended')), found({ metrics: {}, exits: ['X3'] }))
     if (byExit.kind !== 'next') throw new Error(byExit.kind)
-    const asked = pausedNote(byExit.record)
+    const asked = noteOf(byExit.record)
     expect(asked).toContain('[X3] 要改公共接口才能达标')
     expect(asked).toContain('，或照 [X3] 收场。')
   })
 
   it('names each cause a verdict can pause on', () => {
-    const paused = (row: 6 | 8) =>
+    const paused = (row: 6 | 8 | 9) =>
       recordOf({
         ...active('attended'),
         status: 'paused',
         pause: { by: 'verdict', row, exit: null },
       } as SetGoalState)
-    expect(pausedNote(paused(6))).toContain('达不成')
-    expect(pausedNote(paused(8))).toContain('判定答不出')
+    expect(noteOf(paused(6))).toContain('达不成')
+    expect(noteOf(paused(8))).toContain('判定都答不出')
+    expect(noteOf(paused(9))).toContain('接连中断')
   })
 
   it('says nothing of a pause for a goal the person paused, or one that is not paused', () => {
     const byPerson = { ...active('attended'), status: 'paused', pause: { by: 'person' } }
-    expect(pausedNote(recordOf(byPerson as SetGoalState))).toBeNull()
-    expect(pausedNote(recordOf(active('attended')))).toBeNull()
+    expect(noteOf(recordOf(byPerson as SetGoalState))).toBeNull()
+    expect(noteOf(recordOf(active('attended')))).toBeNull()
   })
 
   it('after a compaction tells the agent the purpose, where the material is and what is open; nothing when no goal is in progress', () => {

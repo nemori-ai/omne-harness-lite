@@ -1064,467 +1064,93 @@ export declare const target: {
 ## 声明文件 `search-rules.d.ts`
 
 ```ts
-export declare const searchHistory: {
-    readonly kind: 'object';
-    readonly fields: {
-        readonly tenant: {
-            rule: {
-                readonly kind: 'tenant';
+export declare const searchReads: {
+    readonly 'search-history': {
+        readonly identity: 'login';
+        readonly effect: 'read';
+        readonly limit: 'small';
+        readonly countsAsAccess: true;
+        readonly body: import("@omne-harness/public-contract").Codec<{
+            readonly archived?: "all" | "archived" | "unarchived";
+            readonly closest?: boolean;
+            readonly content: {
+                readonly all: readonly string[];
+                readonly caseSensitive: boolean;
+                readonly kind: "literals";
+            } | {
+                readonly caseSensitive: boolean;
+                readonly kind: "regex";
+                readonly pattern: string;
             };
-        };
-        readonly sessions: {
-            readonly rule: {
-                readonly kind: 'one-of';
-                readonly rules: readonly [
-                    {
-                        readonly kind: "array";
-                        readonly item: {
-                            readonly kind: 'session';
-                        };
-                        readonly max: 64;
-                    },
-                    {
-                        readonly kind: 'null';
-                    }
-                ];
-            };
-            readonly optional: true;
-        };
-        readonly segment: {
-            readonly rule: {
-                readonly kind: "positive-integer";
-            };
-            readonly optional: true;
-            readonly since: 32;
-        };
-        readonly archived: {
-            readonly rule: {
-                readonly kind: 'literal';
-                readonly values: readonly [
-                    "unarchived",
-                    "archived",
-                    "all"
-                ];
-            };
-            readonly optional: true;
-        };
-        readonly from: {
-            readonly rule: {
-                readonly kind: 'one-of';
-                readonly rules: readonly [
-                    {
-                        readonly kind: 'instant';
-                    },
-                    {
-                        readonly kind: 'null';
-                    }
-                ];
-            };
-            readonly optional: true;
-        };
-        readonly to: {
-            readonly rule: {
-                readonly kind: 'one-of';
-                readonly rules: readonly [
-                    {
-                        readonly kind: 'instant';
-                    },
-                    {
-                        readonly kind: 'null';
-                    }
-                ];
-            };
-            readonly optional: true;
-        };
-        readonly kinds: {
-            readonly rule: {
-                readonly kind: "array";
-                readonly item: {
-                    readonly kind: 'literal';
-                    readonly values: readonly [
-                        "message.user",
-                        "message.assistant",
-                        "message.tool",
-                        "message.system_reminder",
-                        "message.tool_internal",
-                        "message.compaction"
-                    ];
-                };
-                readonly max: 6;
-            };
-            readonly optional: true;
-        };
-        readonly modelReadable: {
-            readonly rule: {
-                readonly kind: 'literal';
-                readonly values: readonly [
-                    "only",
-                    "any"
-                ];
-            };
-            readonly optional: true;
-        };
-        readonly parts: {
-            readonly rule: {
-                readonly kind: "array";
-                readonly item: {
-                    readonly kind: 'literal';
-                    readonly values: readonly [
-                        "words",
-                        "thinking",
-                        "call"
-                    ];
-                };
-                readonly max: 3;
-            };
-            readonly optional: true;
-            readonly since: 34;
-        };
-        readonly workspace: {
-            readonly rule: {
-                readonly kind: 'one-of';
-                readonly rules: readonly [
-                    {
-                        readonly kind: 'text';
-                    },
-                    {
-                        readonly kind: 'null';
-                    }
-                ];
-            };
-            readonly optional: true;
-            readonly since: 34;
-        };
-        readonly content: {
-            readonly rule: {
-                readonly kind: "one-of";
-                readonly rules: readonly [
-                    {
-                        readonly kind: 'object';
-                        readonly fields: {
-                            readonly kind: {
-                                rule: {
-                                    readonly kind: 'literal';
-                                    readonly values: readonly [
-                                        "literals"
-                                    ];
-                                };
-                            };
-                            readonly all: {
-                                readonly rule: {
-                                    readonly kind: "array";
-                                    readonly item: {
-                                        readonly kind: 'string';
-                                    };
-                                    readonly nonempty: true;
-                                    readonly max: 8;
-                                };
-                            };
-                            readonly caseSensitive: {
-                                rule: {
-                                    readonly kind: 'boolean';
-                                };
-                            };
-                        };
-                    },
-                    {
-                        readonly kind: 'object';
-                        readonly fields: {
-                            readonly kind: {
-                                rule: {
-                                    readonly kind: 'literal';
-                                    readonly values: readonly [
-                                        "regex"
-                                    ];
-                                };
-                            };
-                            readonly pattern: {
-                                rule: {
-                                    readonly kind: 'string';
-                                };
-                            };
-                            readonly caseSensitive: {
-                                rule: {
-                                    readonly kind: 'boolean';
-                                };
-                            };
-                        };
-                    }
-                ];
-            };
-        };
-        readonly closest: {
-            readonly rule: {
-                readonly kind: 'boolean';
-            };
-            readonly optional: true;
-            readonly since: 35;
-        };
-        readonly cursor: {
-            rule: {
-                readonly kind: 'one-of';
-                readonly rules: readonly [
-                    {
-                        readonly kind: 'text';
-                    },
-                    {
-                        readonly kind: 'null';
-                    }
-                ];
-            };
-        };
-        readonly limit: {
-            readonly rule: {
-                readonly kind: "positive-integer";
-            };
-            readonly optional: true;
-        };
-    };
-};
-export declare const searchPage: {
-    readonly kind: 'object';
-    readonly fields: {
-        readonly hits: {
-            readonly rule: {
-                readonly kind: "array";
-                readonly item: {
-                    readonly kind: 'object';
-                    readonly fields: {
-                        readonly session: {
-                            rule: {
-                                readonly kind: 'session';
-                            };
-                        };
-                        readonly segment: {
-                            readonly rule: {
-                                readonly kind: "positive-integer";
-                            };
-                            readonly optional: true;
-                            readonly since: 32;
-                        };
-                        readonly position: {
-                            rule: {
-                                readonly kind: 'text';
-                            };
-                        };
-                        readonly kind: {
-                            rule: {
-                                readonly kind: 'literal';
-                                readonly values: readonly [
-                                    "message.user",
-                                    "message.assistant",
-                                    "message.tool",
-                                    "message.system_reminder",
-                                    "message.tool_internal",
-                                    "message.compaction"
-                                ];
-                            };
-                        };
-                        readonly part: {
-                            readonly rule: {
-                                readonly kind: 'literal';
-                                readonly values: readonly [
-                                    "words",
-                                    "thinking",
-                                    "call"
-                                ];
-                            };
-                            readonly optional: true;
-                            readonly since: 34;
-                        };
-                        readonly at: {
-                            rule: {
-                                readonly kind: 'one-of';
-                                readonly rules: readonly [
-                                    {
-                                        readonly kind: 'instant';
-                                    },
-                                    {
-                                        readonly kind: 'null';
-                                    }
-                                ];
-                            };
-                        };
-                        readonly snippet: {
-                            rule: {
-                                readonly kind: 'object';
-                                readonly fields: {
-                                    readonly before: {
-                                        rule: {
-                                            readonly kind: 'string';
-                                        };
-                                    };
-                                    readonly match: {
-                                        rule: {
-                                            readonly kind: 'string';
-                                        };
-                                    };
-                                    readonly after: {
-                                        rule: {
-                                            readonly kind: 'string';
-                                        };
-                                    };
-                                    readonly rest: {
-                                        readonly rule: {
-                                            readonly kind: "array";
-                                            readonly item: {
-                                                readonly kind: 'object';
-                                                readonly fields: {
-                                                    readonly match: {
-                                                        rule: {
-                                                            readonly kind: 'string';
-                                                        };
-                                                    };
-                                                    readonly after: {
-                                                        rule: {
-                                                            readonly kind: 'string';
-                                                        };
-                                                    };
-                                                };
-                                            };
-                                        };
-                                        readonly optional: true;
-                                        readonly since: 35;
-                                    };
-                                };
-                            };
-                        };
-                        readonly title: {
-                            readonly rule: {
-                                readonly kind: 'one-of';
-                                readonly rules: readonly [
-                                    {
-                                        readonly kind: 'string';
-                                    },
-                                    {
-                                        readonly kind: 'null';
-                                    }
-                                ];
-                            };
-                            readonly optional: true;
-                            readonly since: 35;
-                        };
-                        readonly archived: {
-                            readonly rule: {
-                                readonly kind: 'boolean';
-                            };
-                            readonly optional: true;
-                            readonly since: 35;
-                        };
+            readonly cursor: string | null;
+            readonly elsewhere?: readonly string[];
+            readonly from?: import("@omne-harness/utc-instant").Instant | null;
+            readonly kinds?: readonly ("message.assistant" | "message.compaction" | "message.system_reminder" | "message.tool" | "message.tool_internal" | "message.user")[];
+            readonly limit?: number;
+            readonly modelReadable?: "any" | "only";
+            readonly parts?: readonly ("call" | "thinking" | "words")[];
+            readonly segment?: number;
+            readonly sessions?: readonly string[] | null;
+            readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            readonly to?: import("@omne-harness/utc-instant").Instant | null;
+            readonly workspace?: string | null;
+        }>;
+        readonly outcomes: {
+            readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                readonly complete: boolean;
+                readonly hits: readonly {
+                    readonly archived?: boolean;
+                    readonly at: import("@omne-harness/utc-instant").Instant | null;
+                    readonly kind: "message.assistant" | "message.compaction" | "message.system_reminder" | "message.tool" | "message.tool_internal" | "message.user";
+                    readonly part?: "call" | "thinking" | "words";
+                    readonly position: string;
+                    readonly segment?: number;
+                    readonly session: string;
+                    readonly snippet: {
+                        readonly after: string;
+                        readonly before: string;
+                        readonly match: string;
+                        readonly rest?: readonly {
+                            readonly after: string;
+                            readonly match: string;
+                        }[];
                     };
-                };
-            };
-        };
-        readonly next: {
-            rule: {
-                readonly kind: 'one-of';
-                readonly rules: readonly [
-                    {
-                        readonly kind: 'text';
-                    },
-                    {
-                        readonly kind: 'null';
-                    }
-                ];
-            };
-        };
-        readonly complete: {
-            rule: {
-                readonly kind: 'boolean';
-            };
-        };
-        readonly nowhere: {
-            readonly rule: {
-                readonly kind: "array";
-                readonly item: {
-                    readonly kind: 'string';
-                };
-            };
-            readonly optional: true;
-            readonly since: 35;
-        };
-        readonly unplaced: {
-            readonly rule: {
-                readonly kind: "count";
-            };
-            readonly optional: true;
-            readonly since: 34;
-        };
-        readonly incomplete: {
-            rule: {
-                readonly kind: 'one-of';
-                readonly rules: readonly [
-                    {
-                        readonly kind: 'object';
-                        readonly fields: {
-                            readonly reason: {
-                                rule: {
-                                    readonly kind: 'literal';
-                                    readonly values: readonly [
-                                        "budget",
-                                        "tail-budget",
-                                        "rebuilding"
-                                    ];
-                                };
-                            };
-                            readonly behind: {
-                                readonly rule: {
-                                    readonly kind: "count";
-                                };
-                            };
-                            readonly progress: {
-                                rule: {
-                                    readonly kind: 'one-of';
-                                    readonly rules: readonly [
-                                        {
-                                            readonly kind: 'object';
-                                            readonly fields: {
-                                                readonly indexed: {
-                                                    readonly rule: {
-                                                        readonly kind: "count";
-                                                    };
-                                                };
-                                                readonly total: {
-                                                    readonly rule: {
-                                                        readonly kind: "count";
-                                                    };
-                                                };
-                                            };
-                                        },
-                                        {
-                                            readonly kind: 'null';
-                                        }
-                                    ];
-                                };
-                            };
-                        };
-                    },
-                    {
-                        readonly kind: 'null';
-                    }
-                ];
-            };
+                    readonly title?: string | null;
+                }[];
+                readonly incomplete: {
+                    readonly behind: number;
+                    readonly progress: {
+                        readonly indexed: number;
+                        readonly total: number;
+                    } | null;
+                    readonly reason: "budget" | "rebuilding" | "tail-budget";
+                } | null;
+                readonly next: string | null;
+                readonly nowhere?: readonly string[];
+                readonly unplaced?: number;
+            }>;
+            readonly invalid: import("@omne-harness/public-contract").Codec<{
+                readonly field: "cursor" | "limit" | "query";
+                readonly reason: string;
+            }>;
+            readonly limited: import("@omne-harness/public-contract").Codec<{}>;
         };
     };
-};
-export declare const searchInvalid: {
-    readonly kind: 'object';
-    readonly fields: {
-        readonly field: {
-            rule: {
-                readonly kind: 'literal';
-                readonly values: readonly [
-                    "query",
-                    "cursor",
-                    "limit"
-                ];
-            };
+    readonly 'reword-search': {
+        readonly identity: 'login';
+        readonly effect: 'read';
+        readonly limit: 'small';
+        readonly countsAsAccess: true;
+        readonly body: import("@omne-harness/public-contract").Codec<{
+            readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            readonly text: string;
+        }>;
+        readonly outcomes: {
+            readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                readonly words: readonly string[];
+            }>;
         };
-        readonly reason: {
-            rule: {
-                readonly kind: 'text';
-            };
-        };
+        readonly since: 37;
     };
 };
 ```
@@ -1957,6 +1583,99 @@ export declare const sessionProtocol: {
                 readonly session: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
+        };
+        readonly 'search-history': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly complete: boolean;
+                    readonly hits: readonly {
+                        readonly archived?: boolean;
+                        readonly at: import("@omne-harness/utc-instant").Instant | null;
+                        readonly kind: "message.assistant" | "message.compaction" | "message.system_reminder" | "message.tool" | "message.tool_internal" | "message.user";
+                        readonly part?: "call" | "thinking" | "words";
+                        readonly position: string;
+                        readonly segment?: number;
+                        readonly session: string;
+                        readonly snippet: {
+                            readonly after: string;
+                            readonly before: string;
+                            readonly match: string;
+                            readonly rest?: readonly {
+                                readonly after: string;
+                                readonly match: string;
+                            }[];
+                        };
+                        readonly title?: string | null;
+                    }[];
+                    readonly incomplete: {
+                        readonly behind: number;
+                        readonly progress: {
+                            readonly indexed: number;
+                            readonly total: number;
+                        } | null;
+                        readonly reason: "budget" | "rebuilding" | "tail-budget";
+                    } | null;
+                    readonly next: string | null;
+                    readonly nowhere?: readonly string[];
+                    readonly unplaced?: number;
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly field: "cursor" | "limit" | "query";
+                    readonly reason: string;
+                }>;
+                readonly limited: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly archived?: "all" | "archived" | "unarchived";
+                readonly closest?: boolean;
+                readonly content: {
+                    readonly all: readonly string[];
+                    readonly caseSensitive: boolean;
+                    readonly kind: "literals";
+                } | {
+                    readonly caseSensitive: boolean;
+                    readonly kind: "regex";
+                    readonly pattern: string;
+                };
+                readonly cursor: string | null;
+                readonly elsewhere?: readonly string[];
+                readonly from?: import("@omne-harness/utc-instant").Instant | null;
+                readonly kinds?: readonly ("message.assistant" | "message.compaction" | "message.system_reminder" | "message.tool" | "message.tool_internal" | "message.user")[];
+                readonly limit?: number;
+                readonly modelReadable?: "any" | "only";
+                readonly parts?: readonly ("call" | "thinking" | "words")[];
+                readonly segment?: number;
+                readonly sessions?: readonly string[] | null;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly to?: import("@omne-harness/utc-instant").Instant | null;
+                readonly workspace?: string | null;
+            }>;
+        };
+        readonly 'reword-search': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly words: readonly string[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly text: string;
+            }>;
+            readonly since: 37;
         };
         readonly 'list-session-settings': {
             readonly outcomes: {
@@ -2537,79 +2256,6 @@ export declare const sessionProtocol: {
                 readonly session: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
-        };
-        readonly 'search-history': {
-            readonly outcomes: {
-                readonly succeeded: import("@omne-harness/public-contract").Codec<{
-                    readonly complete: boolean;
-                    readonly hits: readonly {
-                        readonly archived?: boolean;
-                        readonly at: import("@omne-harness/utc-instant").Instant | null;
-                        readonly kind: "message.assistant" | "message.compaction" | "message.system_reminder" | "message.tool" | "message.tool_internal" | "message.user";
-                        readonly part?: "call" | "thinking" | "words";
-                        readonly position: string;
-                        readonly segment?: number;
-                        readonly session: string;
-                        readonly snippet: {
-                            readonly after: string;
-                            readonly before: string;
-                            readonly match: string;
-                            readonly rest?: readonly {
-                                readonly after: string;
-                                readonly match: string;
-                            }[];
-                        };
-                        readonly title?: string | null;
-                    }[];
-                    readonly incomplete: {
-                        readonly behind: number;
-                        readonly progress: {
-                            readonly indexed: number;
-                            readonly total: number;
-                        } | null;
-                        readonly reason: "budget" | "rebuilding" | "tail-budget";
-                    } | null;
-                    readonly next: string | null;
-                    readonly nowhere?: readonly string[];
-                    readonly unplaced?: number;
-                }>;
-                readonly invalid: import("@omne-harness/public-contract").Codec<{
-                    readonly field: "cursor" | "limit" | "query";
-                    readonly reason: string;
-                }>;
-                readonly limited: import("@omne-harness/public-contract").Codec<{}>;
-                readonly "basis-unavailable": true;
-                readonly denied: true;
-                readonly "protocol-rejected": true;
-            };
-            readonly identity: "login";
-            readonly effect: "read";
-            readonly limit: "small";
-            readonly body: import("@omne-harness/public-contract").Codec<{
-                readonly archived?: "all" | "archived" | "unarchived";
-                readonly closest?: boolean;
-                readonly content: {
-                    readonly all: readonly string[];
-                    readonly caseSensitive: boolean;
-                    readonly kind: "literals";
-                } | {
-                    readonly caseSensitive: boolean;
-                    readonly kind: "regex";
-                    readonly pattern: string;
-                };
-                readonly cursor: string | null;
-                readonly from?: import("@omne-harness/utc-instant").Instant | null;
-                readonly kinds?: readonly ("message.assistant" | "message.compaction" | "message.system_reminder" | "message.tool" | "message.tool_internal" | "message.user")[];
-                readonly limit?: number;
-                readonly modelReadable?: "any" | "only";
-                readonly parts?: readonly ("call" | "thinking" | "words")[];
-                readonly segment?: number;
-                readonly sessions?: readonly string[] | null;
-                readonly tenant: import("@omne-harness/legal-identity").TenantId;
-                readonly to?: import("@omne-harness/utc-instant").Instant | null;
-                readonly workspace?: string | null;
-            }>;
-            readonly countsAsAccess: true;
         };
         readonly 'list-sessions': {
             readonly outcomes: {

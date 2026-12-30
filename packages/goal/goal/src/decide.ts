@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import {
+  attested,
   baseOf,
   judgeCard,
   keptProgress,
@@ -23,6 +24,7 @@ import {
   type GoalCommand,
   type GoalEvent,
   type GoalKey,
+  type GoalLimits,
   type GoalRecord,
   type GoalRefusal,
   type GoalState,
@@ -251,7 +253,10 @@ export function describeProposal(
   return { proposed: { kind: proposal.kind, rendered, digest: digestOf(body), base, changed } }
 }
 
-function eventOf(body: GoalBody | null, command: GoalCommand): GoalEvent | null {
+type Attest = Extract<GoalCommand, { kind: 'attest' }>
+export type StateCommand = Exclude<GoalCommand, Attest>
+
+function eventOf(body: GoalBody | null, command: StateCommand): GoalEvent | null {
   if (command.kind !== 'settle-by-exit') return { kind: command.kind }
   const exit = body?.exits.find(entry => entry.id === command.exit)
   return exit === undefined ? null : { kind: 'settle-by-exit', exit: exit.id, counts: exit.counts }
@@ -260,7 +265,7 @@ function eventOf(body: GoalBody | null, command: GoalCommand): GoalEvent | null 
 /** A command of the owner: pause, resume, cancel, abort, or settle by the exit that paused it. Null: there is no goal and nothing to do. */
 export function decideCommand(
   current: GoalRecord | null,
-  command: GoalCommand,
+  command: StateCommand,
   generation?: number,
 ): Decided | null {
   if (generation !== undefined && current?.state.generation !== generation)
@@ -275,7 +280,30 @@ export function decideCommand(
     : { kind: 'next', record: commanded(current, step.next, step.effects.includes('wake')) }
 }
 
-function commandedNothing(command: GoalCommand): Decided | null {
+type Standing = Readonly<{ written: string; running: boolean }>
+export function decideAttested(
+  current: GoalRecord | null,
+  { criterion, holds, note }: Attest,
+  {
+    generation,
+    limits,
+    written,
+    running,
+  }: Standing & Readonly<{ generation: number | undefined; limits: GoalLimits }>,
+): Decided {
+  if (current === null) return refused({ kind: 'state', reason: 'no-live-goal' })
+  if (generation !== undefined && current.state.generation !== generation)
+    return refused({ kind: 'another-goal' })
+  if (current.state.status === 'settled') return refused({ kind: 'state', reason: 'no-live-goal' })
+  if (current.state.attendance === 'unattended')
+    return refused({ kind: 'state', reason: 'nobody-attends' })
+  const said = attested(current, { criterion, holds, note, written, running, limits })
+  return said === null
+    ? refused({ kind: 'state', reason: 'not-its-cause' })
+    : { kind: 'next', record: said.record }
+}
+
+function commandedNothing(command: StateCommand): Decided | null {
   const event = eventOf(null, command)
   if (event === null) return refused({ kind: 'state', reason: 'no-live-goal' })
   const step = transition(NO_GOAL, event)

@@ -405,6 +405,19 @@ describe('what became of the round an examining session gave a batch', () => {
     expect(await w.examining.ended('no-tenant', out)).toBe('ended')
   })
 
+  it('broke off when its last round failed and nothing more comes of it; stopped or done, it is only over', async () => {
+    const w = examiners()
+    const after = (outcome: string, change: object = {}) => {
+      const run = { kind: 'terminal', terminal: { run: 'run-1', outcome } }
+      w.state.work = { kind: 'read', value: work({ run, pending: [], ...change } as never) }
+      return w.examining.ended(TENANT, out)
+    }
+    expect(await after('failed')).toBe('broke-off')
+    expect(await after('cancelled')).toBe('ended')
+    expect(await after('completed')).toBe('ended')
+    expect(await after('failed', { lifecycle: 'archived' })).toBe('ended')
+  })
+
   it('is going while a run is, an input waits, or a call is in the background; and is not known while the session cannot be read or no session was named', async () => {
     const w = examiners()
     const ended = () => w.examining.ended(TENANT, out)

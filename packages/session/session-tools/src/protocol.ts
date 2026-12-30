@@ -112,6 +112,7 @@ const PARSERS = {
   search: z
     .strictObject({
       text: z.string().min(1).max(2000).optional(),
+      text_elsewhere: z.string().min(1).max(2000).optional(),
       exact: z.union([z.string().min(1), z.array(z.string().min(1)).min(1).max(8)]).optional(),
       regex: z.string().min(1).optional(),
       case_sensitive: z.boolean().optional(),
@@ -138,6 +139,9 @@ const PARSERS = {
           'text gives one page and ignores case: cursor and a true case_sensitive go with exact and regex',
       },
     )
+    .refine(params => params.text_elsewhere === undefined || params.text !== undefined, {
+      message: 'text_elsewhere stands beside text: give it with text',
+    })
     .refine(params => params.session === undefined || params.sessions === undefined, {
       message: 'session is one conversation and sessions are several: give one of them',
     })
@@ -152,8 +156,10 @@ const PARSERS = {
 type Params<N extends SessionsCommandName> = z.infer<(typeof PARSERS)[N]>
 
 function contentOf(params: Params<'search'>): SessionsSearchInput['content'] {
-  const { text, exact, regex, case_sensitive: caseSensitive = false } = params
-  if (text !== undefined) return { kind: 'closest', text }
+  const { text, text_elsewhere: elsewhere, exact, regex } = params
+  const { case_sensitive: caseSensitive = false } = params
+  if (text !== undefined)
+    return { kind: 'closest', text, ...(elsewhere === undefined ? {} : { elsewhere }) }
   if (exact === undefined) return { kind: 'regex', pattern: regex ?? '', caseSensitive }
   const all = typeof exact === 'string' ? [exact] : exact
   return { kind: 'literals', all, caseSensitive }
@@ -258,6 +264,7 @@ export const sessionsCommands: readonly Command[] = [
       'Find messages in the sessions of this user: by what they are about, exact words or a regular expression.',
     properties: {
       text,
+      text_elsewhere: text,
       exact: { oneOf: [text, { type: 'array', items: text, minItems: 1, maxItems: 8 }] },
       regex: text,
       case_sensitive: { type: 'boolean' },
@@ -276,6 +283,8 @@ export const sessionsCommands: readonly Command[] = [
     required: [],
     descriptions: {
       text: 'What you look for, in your own words: a question or the words you expect. The messages that come closest, closest first; not every word has to be there, and rare ones count for more.',
+      text_elsewhere:
+        'With text: the telling words of it in the other languages the messages may be in, such as English, or Chinese when the question is in English. Words are matched as written, so what was said in another language is found by these only.',
       exact:
         'A word or phrase, or a list of them that must all stand in one message as written: every such message, newest first. For a name, a path, or to be sure that nothing is left out.',
       regex: 'A regular expression one message must match: every such message, newest first.',

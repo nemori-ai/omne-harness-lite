@@ -23,7 +23,7 @@ import { foldText } from './fold.ts'
 import { ANY, and, or, planLiteral, type GramPlan, type PlanLimits } from './plan.ts'
 import { compileRegex, type Span } from './regex.ts'
 import { snippetOf, type Snippet } from './snippet.ts'
-import { soughtIn, type Sought } from './sought.ts'
+import { soughtWith, type Sought } from './sought.ts'
 import { placeOfWords } from './words.ts'
 
 export type SearchScope =
@@ -33,7 +33,7 @@ export type SearchScope =
 export type SearchContent =
   | Readonly<{ kind: 'literals'; all: readonly string[]; caseSensitive: boolean }>
   | Readonly<{ kind: 'regex'; pattern: string; caseSensitive: boolean }>
-  | Readonly<{ kind: 'closest'; text: string }>
+  | Readonly<{ kind: 'closest'; text: string; elsewhere?: string }>
 type Listing = Exclude<SearchContent, { kind: 'closest' }>
 
 export type SearchQuery = Readonly<{
@@ -162,9 +162,14 @@ function filterPlan(
   ])
 }
 
-function closestMatcher(text: string): (Matcher & { sought: readonly Sought[] }) | QueryRefusal {
-  if (text.length > MOST_TEXT) return 'literal-too-long'
-  const sought = soughtIn(text)
+function closestMatcher({
+  text,
+  elsewhere = '',
+}: Extract<SearchContent, { kind: 'closest' }>):
+  | (Matcher & { sought: readonly Sought[] })
+  | QueryRefusal {
+  if (Math.max(text.length, elsewhere.length) > MOST_TEXT) return 'literal-too-long'
+  const sought = soughtWith(text, elsewhere)
   if (sought.length === 0) return 'empty-literal'
   const pieces = sought.flatMap(word => word.pieces)
   return {
@@ -190,7 +195,7 @@ function matcherOf(
     case 'regex':
       return regexMatcher(content, limits)
     case 'closest':
-      return closestMatcher(content.text)
+      return closestMatcher(content)
   }
 }
 

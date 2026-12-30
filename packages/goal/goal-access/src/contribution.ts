@@ -1,5 +1,6 @@
 import type { AccessContribution, AnswerOf, BodyOf } from '@omne-harness/access-cordis-contract'
 import {
+  CriterionIdSchema,
   JUDGE_MODELS,
   type GoalCaller,
   type GoalCommand,
@@ -155,6 +156,21 @@ export function createGoalContribution(
         if (done.kind === 'unknown') return UNKNOWN
         if (done.value === null) return { outcome: 'succeeded', body: { goal: null } }
         const goal = viewOf(done.value)
+        return goal === undefined ? UNKNOWN : { outcome: 'succeeded', body: { goal } }
+      },
+      async 'attest-goal'(call, body): Promise<Answer<'attest-goal'>> {
+        const admitted = await admit(call.principal, body.tenant)
+        if ('outcome' in admitted) return admitted
+        const { session, generation, holds, note } = body
+        const criterion = CriterionIdSchema.safeParse(body.criterion)
+        if (!criterion.success) return { outcome: 'conflict', body: { reason: 'not-its-cause' } }
+        const command = { kind: 'attest', criterion: criterion.data, holds, note } as const
+        const done = await Promise.resolve()
+          .then(() => admitted.goals.command(admitted.caller, { session, generation, command }))
+          .catch((): Outcome<GoalRecord | null, GoalRefusal> => ({ kind: 'unknown' }))
+        if (done.kind === 'refused') return refusalOf<'attest-goal'>(done.reason, COMMANDS)
+        if (done.kind === 'basis-unavailable') return UNAVAILABLE
+        const goal = done.kind === 'done' && done.value !== null ? viewOf(done.value) : undefined
         return goal === undefined ? UNKNOWN : { outcome: 'succeeded', body: { goal } }
       },
       async 'read-judge'(call, body): Promise<Answer<'read-judge'>> {

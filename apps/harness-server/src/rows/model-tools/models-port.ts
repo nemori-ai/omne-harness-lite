@@ -1,22 +1,12 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import {
-  modelDecisionPreparationKey,
-  modelGenerationPreparationKey,
-  modelProfilesKey,
-  modelRequestPreparationKey,
-  modelRuntimeKey,
-} from '@omne-harness/model-cordis-contract/cordis'
 import type { Asked, createModelsAsking } from '@omne-harness/model-tools'
-import { fail } from '@omne-harness/operation-result'
 import { PORTS_POINT, type PortCaller, type PortItem } from '@omne-harness/plugin-host-local'
 import type { PortAnswer, PortData, PortFactory } from '@omne-harness/plugin-protocol'
 import { MODELS_CONSENT } from '../../entry/plugin-consents.ts'
-import { LISTING_REQUIREMENT_SOURCE } from '../model-access/index.ts'
-import { withEffort } from '../tool-bindings/models.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { verifySessionWork } from '../tool-runtime/session-work.ts'
-import { modelToolsHolder } from './holder.ts'
+import { askerOf } from './asker.ts'
 
 export const MODELS_PORT = 'models'
 
@@ -53,27 +43,8 @@ export function modelsPort(ctx: Context, asking: Asking): PortFactory<PortCaller
       const work = await verifySessionWork(verifier, principal, tenant.value)
       if (work.kind === 'unavailable') return work.diagnostic
       const who = `plugin:${plugin}`
-      return asking.asker(
-        {
-          principal,
-          tenant: tenant.value,
-          profiles: () => ctx.get(modelProfilesKey, false),
-          requirement: { modalities: ['text'], source: LISTING_REQUIREMENT_SOURCE },
-          runtime: () => ctx.get(modelRuntimeKey, false),
-          requests: () =>
-            withEffort(
-              ctx.get(modelRequestPreparationKey, false),
-              modelToolsHolder(ctx).chatEffort,
-            ),
-          decisions: () => ctx.get(modelDecisionPreparationKey, false),
-          generations: () => ctx.get(modelGenerationPreparationKey, false),
-          media: {
-            hold: async () =>
-              fail({ kind: 'unavailable', operation: 'media.hold', reason: 'the port holds none' }),
-          },
-        },
-        { work: work.kind === 'session' ? work.session : who, asker: who },
-      )
+      const identity = { work: work.kind === 'session' ? work.session : who, asker: who }
+      return askerOf(ctx, asking, { principal, tenant: tenant.value }, identity)
     }
     const does =
       (command: Command, waitMs = WAIT_MS) =>

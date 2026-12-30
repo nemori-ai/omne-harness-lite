@@ -72,7 +72,8 @@ function sqlite(): SqliteHistoryIndex {
 
 function randomClosest(rng: Rng, top: number): SearchQuery {
   const words = Array.from({ length: 1 + rng.below(4) }, () => randomText(rng, 5))
-  const content = { kind: 'closest', text: [...words, '受理'].join(' ') } as const
+  const more = rng.below(2) === 0 ? {} : { elsewhere: randomText(rng, 9) }
+  const content = { kind: 'closest', text: [...words, '受理'].join(' '), ...more } as const
   return { ...randomQuery(rng, top, SESSIONS), content }
 }
 

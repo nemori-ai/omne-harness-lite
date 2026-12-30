@@ -32,6 +32,16 @@ export function resumeText(rendered: string): string {
   ].join('\n\n')
 }
 
+/** The input that sends the agent on after its work broke off: the round failed, or its end could not be checked. */
+export function againText(rendered: string, open: string): string {
+  return [
+    'The work of this session broke off before it was done. That was no verdict on it. Go on from where the work stands: look first at what is there already, and do not do it over.',
+    CHECKED,
+    ...(open === '' ? [] : [`Still open:\n${open}`]),
+    `The goal as it stands now:\n${rendered}`,
+  ].join('\n\n')
+}
+
 const afterMore = (left: number): string =>
   left === 1
     ? 'after 1 more check that comes no closer'

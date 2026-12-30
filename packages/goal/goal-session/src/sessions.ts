@@ -1,4 +1,11 @@
-import type { Driven, GoalSessions, PortRead, SendAnswer, SessionFacts } from '@omne-harness/goal'
+import type {
+  AfterExecution,
+  Driven,
+  GoalSessions,
+  PortRead,
+  SendAnswer,
+  SessionFacts,
+} from '@omne-harness/goal'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   segmentOf,
@@ -7,14 +14,30 @@ import {
   type SessionId,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import { continueText, impliedText, reminderInput, resumeText, startText } from './inputs.ts'
+import {
+  againText,
+  continueText,
+  impliedText,
+  reminderInput,
+  resumeText,
+  startText,
+} from './inputs.ts'
 import type { SessionCalls } from './ports.ts'
 import { encodePosition } from './positions.ts'
 import { GOAL_SOURCES } from './sources.ts'
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
 const read = <T>(value: T): PortRead<T> => ({ kind: 'read', value })
+/** The failures that come again however often the round is begun again: a person has to mend what they stand on. */
+const MENDED_BY_A_PERSON: ReadonlySet<string> = new Set([
+  'unit-paused',
+  'cannot-fit',
+  'model-refused',
+  'extension-stop',
+])
+
 const textOf = (wake: Parameters<GoalSessions['wake']>[1]): string => {
+  if (wake.kind === 'again') return againText(wake.rendered, wake.open)
   if (wake.kind === 'continue')
     return wake.implied
       ? impliedText(wake.open, wake.left)
@@ -29,7 +52,16 @@ function legalTenantOf(tenant: string) {
   return parsed.ok ? parsed.value : undefined
 }
 
+const SOURCE_OF = {
+  start: 'start',
+  resume: 'resume',
+  continue: 'continue',
+  again: 'resume',
+} as const
+
 type At = Readonly<{ tenant: TenantId; session: SessionId }>
+
+const PASSED = { kind: 'passed' } as const
 
 /** How long a reminder may take from its acceptance to the round it was accepted into. */
 const ARRIVES_IN_MS = 2_000
@@ -103,6 +135,26 @@ export function createGoalSessions(
       return read(now.stands === 'running' || goesOn)
     },
 
+    async after(tenant, session, execution): Promise<PortRead<AfterExecution>> {
+      const legal = legalTenantOf(tenant)
+      if (legal === undefined) return UNAVAILABLE
+      const at = { tenant: legal, session: session as SessionId }
+      const now = await stand(at)
+      if (now.kind === 'none') return read(PASSED)
+      if (now.kind !== 'work') return UNAVAILABLE
+      const last = now.work.executions?.at(-1)
+      if (last?.execution.execution !== execution) return read(PASSED)
+      if (now.stands === 'running') return read({ kind: 'ending' })
+      const outcome = last.terminal?.outcome
+      if (now.stands !== 'quiet' || (outcome !== 'failed' && outcome !== 'completed'))
+        return read(PASSED)
+      if (outcome === 'completed') return read({ kind: 'over', outcome })
+      const failure = await calls.failure({ ...at, run: last.run }).catch(() => UNAVAILABLE)
+      if (failure.kind !== 'read') return UNAVAILABLE
+      const persons = MENDED_BY_A_PERSON.has(failure.value ?? '')
+      return read({ kind: 'over', outcome, ...(persons ? { mends: 'person' } : {}) })
+    },
+
     async begins(tenant, session) {
       const legal = legalTenantOf(tenant)
       if (legal === undefined) return UNAVAILABLE
@@ -129,9 +181,9 @@ export function createGoalSessions(
       const at = { tenant: legal, session: wake.session as SessionId }
       const sent = await calls.work.send({
         ...at,
-        source: GOAL_SOURCES[wake.kind],
+        source: GOAL_SOURCES[SOURCE_OF[wake.kind]],
         request: wake.request,
-        input: id => reminderInput(wake.kind, id, text),
+        input: id => reminderInput(SOURCE_OF[wake.kind], id, text),
       })
       if (sent.kind !== 'arrived') return sent.kind === 'refused' ? 'refused' : 'unknown'
       const inTime = wake.kind !== 'continue' || (await arrived(at, sent.input))

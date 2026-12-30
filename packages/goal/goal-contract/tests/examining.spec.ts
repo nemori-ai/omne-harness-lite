@@ -13,7 +13,7 @@ import {
   NO_PROGRESS,
   NO_READINGS,
   NOT_HANDED_IN,
-  STALL_LIMIT,
+  DEFAULT_GOAL_LIMITS,
   ExaminationSchema,
   observe,
   packJudge,
@@ -108,8 +108,10 @@ const FOUND: Findings = {
   unattainable: false,
 }
 const AT = { generation: 1, revision: 2, rounds: 3, written: 'call-9' }
+const limits = DEFAULT_GOAL_LIMITS
+const HOW = { execution: 'exec-1', now: '2026-12-01T00:00:00.000Z', limits }
 const seen = (record: GoalRecord, findings: Findings = FOUND, written = 'call-9') =>
-  observe(record, { call: 'call/0', at: AT, written, decided: { A1: 'holds' }, findings })
+  observe(record, { ...HOW, call: 'call/0', at: AT, written, decided: { A1: 'holds' }, findings })
 const out = (key: BatchKey = NOW, criteria = [A2, A3]): Examination => ({
   ...NO_EXAMINATION,
   used: 1,
@@ -172,6 +174,7 @@ describe('an observation of a goal with criteria that wait', () => {
     const written = seen(recordOf({ examination: read }), FOUND, 'call-12')
     expect(written.kind).toBe('reobserve')
     const later = observe(recordOf({ examination: read }), {
+      ...HOW,
       call: 'call/0',
       at: { ...AT, written: 'call-12' },
       written: 'call-12',
@@ -187,6 +190,7 @@ describe('an observation of a goal with criteria that wait', () => {
   it('takes back the batch that is out when the goal settles', () => {
     const spent = recordOf({ state: active({ rounds: 50 }), examination: out() })
     const step = observe(spent, {
+      ...HOW,
       call: 'call/0',
       at: { ...AT, rounds: 50 },
       written: 'call-9',
@@ -235,7 +239,7 @@ describe('the readings of a batch arriving at the goal', () => {
     record: GoalRecord,
     how: Partial<Parameters<typeof evidence>[1]> = {},
   ): ReturnType<typeof evidence> =>
-    evidence(record, { key: NOW, written: 'call-9', running: false, answers: BOTH, ...how })
+    evidence(record, { key: NOW, written: 'call-9', running: false, limits, answers: BOTH, ...how })
   const waiting = (change: Partial<GoalRecord> = {}) => recordOf({ examination: out(), ...change })
 
   it('with no round going and everything holding, the goal is achieved at once', () => {
@@ -285,7 +289,10 @@ describe('the readings of a batch arriving at the goal', () => {
   })
 
   it('with no round going and no coming closer for the third time, the goal is handed to the person, who is told', () => {
-    const stalled = active({ stalled: STALL_LIMIT - 1, gap: { open: 1, remaining: {} } } as never)
+    const stalled = active({
+      stalled: DEFAULT_GOAL_LIMITS.stall - 1,
+      gap: { open: 1, remaining: {} },
+    } as never)
     const NOT_DONE: Handed = { value: 'fails', note: '按右键蛇不转向', refs: [] }
     const step = arrive(waiting({ state: stalled }), { answers: { A2: HOLD, A3: NOT_DONE } })
     if (step.kind !== 'next') throw new Error(step.kind)
@@ -327,7 +334,7 @@ describe('the readings of a batch arriving at the goal', () => {
       return step.record
     }
     const settle = (record: GoalRecord, running = false, written = 'call-9') =>
-      settleArrived(record, { written, running })
+      settleArrived(record, { written, running, limits })
 
     it('is given once no round is going: everything holds, so the goal is achieved', () => {
       const step = settle(owed())
@@ -415,6 +422,7 @@ describe('the readings of a batch arriving at the goal', () => {
         [A2]: { key: EARLIER, value: 'cannot-tell', note: null, refs: [] },
         [A3]: { key: NOW, value: 'holds', note: null, refs: [] },
       },
+      attested: {},
       examiner: 'x-session',
       arrived: true,
       submitted: { key: EARLIER, digest: 'sha256:aa' },

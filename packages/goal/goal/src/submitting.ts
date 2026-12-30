@@ -126,7 +126,12 @@ export function createSubmitting(
         left = []
         const freshStanding = await standingOf(tenant, current)
         if (freshStanding === null) return UNAVAILABLE
-        const step = reran(current, { ...named, results: ran, ...freshStanding })
+        const step = reran(current, {
+          ...named,
+          results: ran,
+          ...freshStanding,
+          limits: deps.limits,
+        })
         if (step.kind === 'dropped') return { kind: 'unchanged', record: current }
         left = [...step.examine]
         return { kind: 'next', record: step.record }
@@ -159,7 +164,7 @@ export function createSubmitting(
       const out: Taken[] = []
       const settled = await settle(caller.tenant, found.session, async current => {
         if (current?.examination.examiner !== examiner) return DENIED
-        const step = submit(current, { ...handed, ...seen })
+        const step = submit(current, { ...handed, ...seen, limits: deps.limits })
         if (step.kind !== 'refused') out.push({ taken: step.taken })
         return decided(step, current, seen.made)
       })

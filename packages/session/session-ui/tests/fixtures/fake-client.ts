@@ -109,6 +109,7 @@ export function createFakeClient(): FakeClient {
     'unarchive-session',
     'list-archived-sessions',
     'search-history',
+    'reword-search',
     'read-model-selection',
     'select-model',
     'read-permission-mode',

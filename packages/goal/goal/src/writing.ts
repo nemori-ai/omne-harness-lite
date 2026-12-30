@@ -4,7 +4,6 @@ import {
   progressSummary,
   renderBody,
   sessionOfKey,
-  STALL_LIMIT,
   type GoalCaller,
   type GoalKey,
   type GoalRecord,
@@ -15,6 +14,7 @@ import type { Decided, Rules } from './decide.ts'
 import { barredFrom } from './entrance.ts'
 import type { GoalsDependencies } from './goals.ts'
 import { createHanding } from './handing.ts'
+import { dueNow } from './interruptions.ts'
 import type { GoalAction } from './ports.ts'
 import { createCardClosing } from './proposals.ts'
 
@@ -34,6 +34,13 @@ export function createWriting(deps: GoalsDependencies) {
   /** Sends the reminder a record owes, then clears the debt. An unknown send stays owed. */
   async function deliver(tenant: string, record: GoalRecord): Promise<GoalRecord> {
     if (record.wake === null) return record
+    const due = await dueNow(deps, tenant, record)
+    if (due === 'later') return record
+    if (due === 'dropped') return saved(tenant, record, { ...record, wake: null })
+    if (due !== 'now') {
+      const written = await commit(tenant, record, due)
+      return written === 'stale' || written.kind !== 'done' ? record : written.left
+    }
     const { body, readings, state } = record
     const open = openGap(body, readings, state.rounds)
     const implied = isImpliedKey(record.session)
@@ -44,7 +51,7 @@ export function createWriting(deps: GoalsDependencies) {
       rendered: renderBody(body),
       open,
       implied,
-      left: STALL_LIMIT - ('stalled' in state ? state.stalled : 0),
+      left: deps.limits.stall - ('stalled' in state ? state.stalled : 0),
       ...(!implied && record.wake.kind === 'continue'
         ? { progress: progressSummary(body, readings, state) }
         : {}),
@@ -58,19 +65,18 @@ export function createWriting(deps: GoalsDependencies) {
       deps.hints.wake(tenant)
       return record
     }
-    const next = { ...record, wake: null }
-    const saved = await store.commit(tenant, {
-      session: record.session,
-      expected: record.version,
-      next,
-    })
-    return saved.kind === 'committed' && saved.value.kind === 'written'
-      ? saved.value.record
-      : record
+    return saved(tenant, record, { ...record, wake: null })
+  }
+
+  async function saved(tenant: string, record: GoalRecord, next: GoalRecord): Promise<GoalRecord> {
+    const { session, version: expected } = record
+    const answer = await store.commit(tenant, { session, expected, next })
+    const written = answer.kind === 'committed' && answer.value.kind === 'written'
+    return written ? answer.value.record : record
   }
 
   async function tellClosure(tenant: string, record: GoalRecord): Promise<GoalRecord> {
-    const closure = closureOf(record)
+    const closure = closureOf(record, deps.limits)
     if (closure === null) return record
     const unknown = () => ({ kind: 'unknown' }) as const
     const answer = await Promise.resolve()

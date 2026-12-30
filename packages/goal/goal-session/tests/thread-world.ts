@@ -6,6 +6,7 @@ import {
 } from '@omne-harness/goal'
 import {
   createMemoryGoalStore,
+  DEFAULT_GOAL_LIMITS,
   fakeAuthority,
   fakeCards,
   fakeDecisions,
@@ -119,6 +120,7 @@ export function threadWorld(pageSize = 4) {
       value: entries.findLast(entry => entry.kind.startsWith('message.'))?.id ?? null,
     }),
     drives: async () => ({ kind: 'read', value: state.drives }),
+    failure: async () => ({ kind: 'read', value: null }),
     async opened({ run }) {
       const began = entries.findIndex(
         ({ kind, payload }) => kind === 'run.started' && (payload as { run?: unknown }).run === run,
@@ -156,6 +158,7 @@ export function threadWorld(pageSize = 4) {
     judging: fakeJudging(),
     examining,
     clock: { now: () => new Date(1_800_000_000_000 + (tick += 1)).toISOString() },
+    limits: DEFAULT_GOAL_LIMITS,
     hints: { wake: () => {} },
   })
 

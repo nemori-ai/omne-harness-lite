@@ -75,6 +75,7 @@ describe('the transition table, cell by cell', () => {
     observe: observe(CONTINUE),
     evidence: arrived(),
     abort: { kind: 'abort' },
+    interrupt: { kind: 'interrupt', again: true },
   }
   const TABLE: Readonly<Record<GoalStatus, Readonly<Record<string, Cell>>>> = {
     none: {
@@ -87,6 +88,7 @@ describe('the transition table, cell by cell', () => {
       observe: 'unchanged',
       evidence: 'unchanged',
       abort: 'unchanged',
+      interrupt: 'unchanged',
     },
     active: {
       set: 'goal-in-progress',
@@ -98,6 +100,7 @@ describe('the transition table, cell by cell', () => {
       observe: 'active',
       evidence: 'settled',
       abort: 'settled',
+      interrupt: 'active',
     },
     paused: {
       set: 'goal-in-progress',
@@ -109,6 +112,7 @@ describe('the transition table, cell by cell', () => {
       observe: 'unchanged',
       evidence: 'unchanged',
       abort: 'settled',
+      interrupt: 'unchanged',
     },
     settled: {
       set: 'active',
@@ -120,6 +124,7 @@ describe('the transition table, cell by cell', () => {
       observe: 'unchanged',
       evidence: 'unchanged',
       abort: 'unchanged',
+      interrupt: 'unchanged',
     },
   }
   const cells = Object.entries(TABLE).flatMap(([status, row]) =>
@@ -137,7 +142,7 @@ describe('the transition table, cell by cell', () => {
   it.each(cells)('%s on %s: %s', (status, event, expected) => {
     expect(cell(sentTo(status, event), EVENTS[event]!)).toBe(expected)
   })
-  it('has all thirty-six cells', () => expect(cells).toHaveLength(36))
+  it('has all forty cells', () => expect(cells).toHaveLength(40))
 })
 
 describe('what each cell does', () => {
@@ -233,6 +238,51 @@ describe('who may send what', () => {
   })
 })
 
+describe('work that broke off', () => {
+  const broke = (state: GoalState, again: boolean) =>
+    transition(state, { kind: 'interrupt', again })
+
+  it('goes on after a while, counted beside the rounds and not among them', () => {
+    const once = broke(active({ stalled: 2, gap: GAP }), true)
+    expect(once).toMatchObject({
+      next: { status: 'active', rounds: 3, stalled: 2, gap: GAP, interrupted: 1 },
+      effects: ['again'],
+    })
+    if (once.kind !== 'changed') throw new Error(once.kind)
+    expect(broke(once.next, true)).toMatchObject({ next: { interrupted: 2 } })
+  })
+
+  it('stops where it is not to go on: the person decides where one attends, and it is aborted where nobody does', () => {
+    expect(broke(active(), false)).toMatchObject({
+      next: { status: 'paused', pause: { by: 'verdict', row: 9, exit: null } },
+      effects: ['tell-person'],
+    })
+    expect(broke(active({ attendance: 'unattended' }), false)).toMatchObject({
+      next: { status: 'settled', outcome: { kind: 'aborted' } },
+      effects: [],
+    })
+  })
+
+  it('a check that was judged, and a person who resumes, end the count', () => {
+    const often = active({ interrupted: 3 })
+    for (const verdict of [CONTINUE, { row: 2, hand: [], asks: [] }] as Verdict[]) {
+      const step = transition(often, observe(verdict))
+      if (step.kind !== 'changed') throw new Error(step.kind)
+      expect(step.next).not.toHaveProperty('interrupted')
+    }
+    const held = { ...often, status: 'paused', pause: { by: 'person' } } as GoalState
+    const resumed = transition(held, { kind: 'resume' })
+    expect(resumed.kind === 'changed' && resumed.next).not.toHaveProperty('interrupted')
+  })
+
+  it('a judge that kept silent is tried again as such, and lets the round end', () => {
+    expect(transition(active(), observe({ row: 9, again: true }))).toMatchObject({
+      next: { status: 'active', interrupted: 1 },
+      effects: ['pass', 'again'],
+    })
+  })
+})
+
 describe('an observation of an active goal', () => {
   const answerOf = (state: GoalState, event: GoalEvent) => {
     const result = transition(state, event)
@@ -262,12 +312,12 @@ describe('an observation of an active goal', () => {
   })
 
   it('row 2 leaves the goal as it is, counts no round and lets the round end; it hands a batch over when there is one to hand', () => {
-    expect(transition(active(), observe({ row: 2, hand: ['A2', 'A3'] }))).toEqual({
+    expect(transition(active(), observe({ row: 2, hand: ['A2', 'A3'], asks: [] }))).toEqual({
       kind: 'changed',
       next: active(),
       effects: ['pass', 'hand'],
     })
-    expect(transition(active(), observe({ row: 2, hand: [] }))).toEqual({
+    expect(transition(active(), observe({ row: 2, hand: [], asks: [] }))).toEqual({
       kind: 'changed',
       next: active(),
       effects: ['pass'],
@@ -293,7 +343,11 @@ describe('an observation of an active goal', () => {
     ],
     [{ row: 7 }, { by: 'verdict', row: 6, exit: null }, { kind: 'unattainable' }],
     [{ row: 8, stalled: 3, gap: GAP }, { by: 'verdict', row: 7, exit: null }, { kind: 'stalled' }],
-    [{ row: 9 }, { by: 'verdict', row: 8, exit: null }, { kind: 'judge-unavailable' }],
+    [
+      { row: 9, again: false },
+      { by: 'verdict', row: 8, exit: null },
+      { kind: 'judge-unavailable' },
+    ],
   ]
   it.each(HANDED)(
     'row %j pauses where a person is, keeps its cause by the number kept goals know, and tells the person',
@@ -413,7 +467,7 @@ describe('the readings of a batch arriving', () => {
       next: { status: 'settled', outcome: { kind: 'stalled' } },
       effects: ['record'],
     })
-    expect(run(active(), arrived({ row: 2, hand: [] }))).toEqual({
+    expect(run(active(), arrived({ row: 2, hand: [], asks: [] }))).toEqual({
       kind: 'changed',
       next: active(),
       effects: ['record'],

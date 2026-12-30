@@ -17,6 +17,8 @@ import { currentForReader } from '../../src/entry/runtime-context-trust.ts'
 import {
   COMPACTION_COMPONENT,
   COMPACTION_WORK_OWNER,
+  SEARCH_REWORDING_COMPONENT,
+  SEARCH_REWORDING_WORK_OWNER,
   TRANSCRIPTION_COMPONENT,
   TRANSCRIPTION_WORK_OWNER,
   MODEL_HOST_COMPONENT,
@@ -159,6 +161,7 @@ it('lets the start scan the entry captured read recovery records of its tenant, 
 it.each([
   ['summary', COMPACTION_COMPONENT, COMPACTION_WORK_OWNER],
   ['transcription', TRANSCRIPTION_COMPONENT, TRANSCRIPTION_WORK_OWNER],
+  ['search', SEARCH_REWORDING_COMPONENT, SEARCH_REWORDING_WORK_OWNER],
 ])(
   'qualifies the independently issued %s worker without granting Model host authority',
   async (_, component, owner) => {
