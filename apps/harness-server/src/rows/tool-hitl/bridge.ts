@@ -376,7 +376,6 @@ function resolutionOf(
   }
 }
 
-/** A preparation is made again under its own identity, so one whose outcome is not known is simply asked again. */
 function preparation(
   result: CommitResultV2,
   operation: ToolOperationId,

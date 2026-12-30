@@ -86,6 +86,7 @@ function guardRejected(
     ? { kind: 'conflict', operationRef, reason: 'guard-rejected' }
     : undefined
 }
+type HitlSqlOperations = ReturnType<typeof createHitlSqlOperations>
 type UntakenCommand = Readonly<{ said: string; comesAgain: boolean }>
 /** A command the storage refused before it took it: nothing of it was written. */
 function untakenCommand(result: CommitResultV2): UntakenCommand | undefined {
@@ -130,6 +131,43 @@ function qualification(options: IdentityHitlOptions) {
       return { kind: 'unavailable', reason: 'identity-read' }
     }
   }
+}
+
+async function commitHeld(
+  {
+    options,
+    operations,
+  }: Readonly<{ options: IdentityHitlOptions; operations: HitlSqlOperations }>,
+  command: IdentityHitlCommand,
+  binding: HitlSqlBinding,
+  reservation: StandingReservation,
+  guards: readonly FactCommandV2[],
+): Promise<WriteResult> {
+  const { operationRef } = binding
+  let committed: CommitResultV2
+  let untaken: UntakenCommand | undefined
+  try {
+    committed = await options.storage.commit({
+      identity: {
+        ...options.domain,
+        operation: 'hitl.command',
+        protocolVersion: '2',
+        operationKey: operationKey(operationRef),
+      },
+      combinationVersion: options.combinationVersion,
+      manifestDigest: options.manifestDigest,
+      commands: [...independentControlCommands(command), ...guards],
+    })
+    untaken = untakenCommand(committed)
+  } finally {
+    // Settling seals the command for good: one the storage may still take keeps its reservation.
+    if (!untaken?.comesAgain) await options.identity.reservations.settle(reservation)
+  }
+  if (untaken !== undefined) return storageUnavailable(untaken.said)
+  return (
+    guardRejected(committed, guards, operationRef) ??
+    sentOutcome(await operations.inspect(binding), operationRef)
+  )
 }
 
 export function createIdentityQualifiedHitl(input: IdentityHitlOptions) {
@@ -215,40 +253,14 @@ export function createIdentityQualifiedHitl(input: IdentityHitlOptions) {
       case 'terminal':
         return sentOutcome(await operations.inspect(binding), operationRef)
       case 'held':
-        return commitHeld(command, binding, reservation.reservation, guards)
+        return commitHeld(
+          { options, operations },
+          command,
+          binding,
+          reservation.reservation,
+          guards,
+        )
     }
-  }
-  async function commitHeld(
-    command: IdentityHitlCommand,
-    binding: HitlSqlBinding,
-    reservation: StandingReservation,
-    guards: readonly FactCommandV2[],
-  ): Promise<WriteResult> {
-    const { operationRef } = binding
-    let committed: CommitResultV2
-    let untaken: UntakenCommand | undefined
-    try {
-      committed = await options.storage.commit({
-        identity: {
-          ...options.domain,
-          operation: 'hitl.command',
-          protocolVersion: '2',
-          operationKey: operationKey(operationRef),
-        },
-        combinationVersion: options.combinationVersion,
-        manifestDigest: options.manifestDigest,
-        commands: [...independentControlCommands(command), ...guards],
-      })
-      untaken = untakenCommand(committed)
-    } finally {
-      // Settling seals the command for good: one the storage may still take keeps its reservation.
-      if (!untaken?.comesAgain) await options.identity.reservations.settle(reservation)
-    }
-    if (untaken !== undefined) return storageUnavailable(untaken.said)
-    return (
-      guardRejected(committed, guards, operationRef) ??
-      sentOutcome(await operations.inspect(binding), operationRef)
-    )
   }
   return {
     qualify(principal: ActingForTenantPrincipal): Promise<HitlQualification> {

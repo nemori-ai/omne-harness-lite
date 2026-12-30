@@ -153,7 +153,6 @@ export type DispatchCommand =
       at: ScheduleInstant
     }>
 
-/** The store did nothing; `retryable`: the same command may be taken later. */
 export type DispatchStoreUnavailable = Readonly<{
   kind: 'unavailable'
   retryable: boolean

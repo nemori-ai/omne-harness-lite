@@ -92,22 +92,23 @@ type Ports = Readonly<{
   marks: ReadScheduleSessionMarks
 }>
 
+const fail = (
+  ctx: ScheduleCallContext,
+  code: 'not_found' | 'operation_key_conflict' | 'provider_failure' | 'revision_conflict',
+) => ({
+  kind: 'error' as const,
+  error: domainError(code, ctx.requestId, `schedule job: ${code}`),
+})
+const notWritten = (ctx: ScheduleCallContext, { retryable, reason }: StoreUnavailable) => ({
+  kind: 'error' as const,
+  error: {
+    ...domainError('provider_failure', ctx.requestId, `schedule job: ${reason}`),
+    retryable,
+  },
+})
+
 /** Reading, cancelling and directly starting Jobs: a Job is seen by whoever sees its schedule; a direct one by any reader of the tenant. */
 export function createScheduleJobs(ports: Ports): ScheduleJobs {
-  const fail = (
-    ctx: ScheduleCallContext,
-    code: 'not_found' | 'operation_key_conflict' | 'provider_failure' | 'revision_conflict',
-  ) => ({
-    kind: 'error' as const,
-    error: domainError(code, ctx.requestId, `schedule job: ${code}`),
-  })
-  const notWritten = (ctx: ScheduleCallContext, { retryable, reason }: StoreUnavailable) => ({
-    kind: 'error' as const,
-    error: {
-      ...domainError('provider_failure', ctx.requestId, `schedule job: ${reason}`),
-      retryable,
-    },
-  })
   const read = async (jobId: string) => {
     const result = await readRepository(
       ports.sql.storage,
