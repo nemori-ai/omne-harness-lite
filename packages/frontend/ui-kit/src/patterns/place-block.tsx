@@ -1,11 +1,11 @@
 import { useId } from 'react'
 
-import { DisclosureIcon } from '../icons/kit-only.ts'
 import { OpenIcon } from '../icons/index.ts'
 import { type DataAttributes } from './ai/data-attributes.ts'
 import { CountPill } from './count-pill.tsx'
-import { DisclosureContent } from './disclosure.tsx'
+import { DisclosureContent, DisclosureTrigger } from './disclosure.tsx'
 import { IconButton } from './icon-button.tsx'
+
 export function PlaceBlock({
   name,
   line,
@@ -29,26 +29,27 @@ export function PlaceBlock({
   readonly children: React.ReactNode
 }): React.JSX.Element {
   const region = useId()
-  const state = open ? 'open' : 'closed'
   return (
-    <section {...data} className="place-block" data-state={state} role="region" aria-label={name}>
+    <section
+      {...data}
+      className="place-block"
+      data-state={open ? 'open' : 'closed'}
+      role="region"
+      aria-label={name}
+    >
       <div className="place-block-head">
         <h3 className="place-block-heading">
-          <button
-            type="button"
+          <DisclosureTrigger
+            open={open}
+            controls={region}
+            onToggle={() => onOpenChange(!open)}
             className="place-block-press"
-            data-control="row"
-            data-state={state}
-            aria-expanded={open}
-            aria-controls={region}
-            onClick={() => onOpenChange(!open)}
           >
-            <DisclosureIcon aria-hidden="true" />
             <span className="place-block-copy">
               <span className="place-block-name">{name}</span>
               {line === null || open ? null : <span className="place-block-line">{line}</span>}
             </span>
-          </button>
+          </DisclosureTrigger>
         </h3>
         <span className="place-block-tail">
           {fresh > 0 ? <span className="place-block-fresh">{fresh} 条新的</span> : null}

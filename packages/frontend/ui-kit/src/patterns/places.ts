@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
+
 export type Placing = Readonly<{
   place: string | null
   waits: boolean
   pressing: boolean
   at: number
 }>
+
 export type PlaceGroup<T> = Readonly<{
   place: string | null
   things: readonly T[]
   rank: 0 | 1 | 2 | 3
   at: number
 }>
+
 export function placeName(
   place: string | null,
   titles: ReadonlyMap<string, string | null>,
@@ -25,6 +28,7 @@ const rankOf = (place: string | null, placings: readonly Placing[]): PlaceGroup<
   if (placings.some(({ waits }) => waits)) return 0
   return placings.some(({ pressing }) => pressing) ? 1 : 2
 }
+
 export function placesOf<T>(
   things: readonly T[],
   placing: (thing: T) => Placing,
@@ -46,6 +50,7 @@ export function placesOf<T>(
     }))
     .sort((left, right) => left.rank - right.rank || right.at - left.at)
 }
+
 export function keptPlaces<T>(
   groups: readonly PlaceGroup<T>[],
   before: readonly (string | null)[],
@@ -57,6 +62,7 @@ export function keptPlaces<T>(
   }
   return kept
 }
+
 export function rememberedPlaces(
   before: readonly (string | null)[],
   order: readonly (string | null)[],
@@ -70,12 +76,14 @@ export function rememberedPlaces(
 }
 
 type Opened = ReadonlyMap<string | null, boolean>
+
 export function openPlaces(order: readonly (string | null)[], opened: Opened): Opened {
   const [first] = order
   if (first === undefined || opened.has(first) || order.some(place => opened.get(place) === true))
     return opened
   return new Map([...opened, [first, true]])
 }
+
 function useAway(element: RefObject<HTMLElement | null>): boolean {
   const [away, setAway] = useState(false)
   useEffect(() => {
@@ -96,6 +104,7 @@ export type SteadyPlaces<T> = Readonly<{
   isOpen: (place: string | null) => boolean
   setOpen: (place: string | null, open: boolean) => void
 }>
+
 export function useSteadyPlaces<T>(
   groups: readonly PlaceGroup<T>[],
   reading: string | null,

@@ -857,27 +857,14 @@
 }
 .place-block-press {
   display: flex;
-  width: 100%;
   align-items: flex-start;
   gap: var(--omne-space-inline);
-  min-width: 0;
+  width: 100%;
+  margin-left: 0;
   padding: var(--omne-space-block) var(--omne-space-inline) var(--omne-space-block) 0;
-  border: 0;
-  border-radius: var(--omne-radius-control);
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
 }
 .place-block-press > svg {
-  flex: none;
-  width: var(--omne-icon-label);
   height: calc(var(--omne-text-body) * var(--omne-leading-reading));
-  color: var(--omne-ink-muted);
-  transition: transform var(--omne-motion-state) var(--omne-motion-ease);
-}
-.place-block-press[data-state='open'] > svg {
-  transform: rotate(90deg);
 }
 .place-block-copy {
   display: grid;

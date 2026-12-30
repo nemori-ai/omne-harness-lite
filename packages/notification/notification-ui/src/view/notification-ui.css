@@ -265,7 +265,12 @@
     overflow-wrap: anywhere;
   }
 
-  /* What waits is drawn by its own domain, on the column the rows' copy starts at. */
+  /* The blocks stand against each other, a hairline between them. */
+.notification-blocks {
+  min-width: 0;
+}
+
+/* What waits is drawn by its own domain, on the column the rows' copy starts at. */
   .notification-waiting {
     min-width: 0;
     padding-inline-start: calc(var(--omne-space-inline) * 1.5);

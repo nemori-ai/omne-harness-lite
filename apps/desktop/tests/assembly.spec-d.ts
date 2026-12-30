@@ -5,7 +5,7 @@ import { createDrbUiModule, drbAttachedKey, drbChoicesKey } from '@omne-harness/
 import { fileViewerKey } from '@omne-harness/file-view-ui/cordis'
 import { createMcpUiModule } from '@omne-harness/mcp-ui/cordis'
 import { modelChoicesKey } from '@omne-harness/model-ui/cordis'
-import { inboxSections, notificationObjectPicker } from '@omne-harness/notification-ui/cordis'
+import { notificationObjectPicker, placeItems } from '@omne-harness/notification-ui/cordis'
 import {
   createMediaUiModule,
   mediaFileSourcesKey,
@@ -131,6 +131,6 @@ it('the sessions the session interface lists fit what the DRB page picks one fro
 
 it('the point of pickers on the notification page fits where the DRB interface puts its picker', () => {
   expectTypeOf(createDrbUiModule).toBeCallableWith({ objectPickers: notificationObjectPicker })
-  // @ts-expect-error the point of a section of the notification page draws no picker
-  createDrbUiModule({ objectPickers: inboxSections })
+  // @ts-expect-error the point of what waits on the notification page draws no picker
+  createDrbUiModule({ objectPickers: placeItems })
 })
