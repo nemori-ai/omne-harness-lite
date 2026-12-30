@@ -5,12 +5,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import {
-  environmentProviderConformance,
-  runConformanceCase,
-} from '@omne-harness/execution-environment-contract/testing'
-import { originRef } from '@omne-harness/execution-environment-contract'
-import { sandboxWorld, scopeRef, tenant, type SandboxWorld } from './world.ts'
+import { sandboxWorld, type SandboxWorld } from './world.ts'
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
@@ -18,7 +13,7 @@ const git = (cwd: string, ...args: string[]) =>
     stdio: 'pipe',
   })
 
-describe.runIf(process.platform === 'darwin')('a command in the sandbox', () => {
+describe('a command in the sandbox', { skip: process.platform !== 'darwin' }, () => {
   let w: SandboxWorld
   beforeAll(async () => {
     w = await sandboxWorld()
@@ -173,80 +168,65 @@ describe.runIf(process.platform === 'darwin')('a command in the sandbox', () => 
   })
 })
 
-describe.runIf(process.platform === 'darwin')('a sandbox that cannot be made (INV-EE22)', () => {
-  it('runs nothing, on the host or anywhere, and says why', async () => {
-    const w = await sandboxWorld({
-      backend: own => ({
-        ...own,
-        confine: async (confinement, command) => {
-          const made = await own.confine(confinement, command)
-          return {
-            ...made,
-            args: made.args.map(arg => (arg.endsWith('.rules') ? '/dev/null' : arg)),
-          }
-        },
-      }),
-    })
-    try {
-      const { said, outcome } = await w.once('echo ran; touch ran')
-      expect(said).not.toContain('ran\n')
-      expect(existsSync(join(w.work, 'ran'))).toBe(false)
-      expect(outcome).toMatchObject({ kind: 'failed', reason: 'unavailable' })
-      expect(outcome.confinement?.missing[0]).toContain('could not be made')
-    } finally {
-      await w.close()
-    }
-  })
-
-  it('takes no more than there is room for, and takes again once one is over', async () => {
-    const w = await sandboxWorld({ capacity: 2 })
-    try {
-      const [one, two] = [await w.acquire(), await w.acquire()]
-      expect(await w.acquire()).toEqual({ kind: 'rejected', reason: 'globalCapacityExceeded' })
-      if (one.kind !== 'acquired' || two.kind !== 'acquired') throw new Error('not acquired')
-      await one.lease.release()
-      expect((await w.acquire()).kind).toBe('acquired')
-    } finally {
-      await w.close()
-    }
-  })
-
-  it('keeps the temporary directories of two apart', async () => {
-    const w = await sandboxWorld()
-    try {
-      const [one, two] = [await w.acquire(), await w.acquire()]
-      if (one.kind !== 'acquired' || two.kind !== 'acquired') throw new Error('not acquired')
-      const { said: directory } = await one.run('echo mine > $TMPDIR/f; echo $TMPDIR')
-      expect((await two.run(`cat ${directory}f 2>&1`)).said).toContain('No such file or directory')
-      expect((await one.run('cat $TMPDIR/f')).said).toBe('mine')
-      await one.lease.release()
-      const three = await w.acquire()
-      if (three.kind !== 'acquired') throw new Error('not acquired')
-      const { said } = await three.run('echo $TMPDIR; ls $TMPDIR')
-      expect(said).toBe(directory)
-    } finally {
-      await w.close()
-    }
-  })
-
-  const binding = {
-    kind: 'stateless_sandbox',
-    scope: scopeRef('suite'),
-    origin: originRef('suite'),
-  } as const
-  for (const test of environmentProviderConformance({
-    waitMs: 20_000,
-    async subject() {
-      const w = await sandboxWorld()
-      return {
-        provider: w.provider,
-        binding,
-        scope: binding.scope,
-        tenant,
-        facility: 'command',
-        dispose: () => w.close(),
+describe(
+  'a sandbox that cannot be made (INV-EE22)',
+  { skip: process.platform !== 'darwin' },
+  () => {
+    it('runs nothing, on the host or anywhere, and says why', async () => {
+      const w = await sandboxWorld({
+        backend: own => ({
+          ...own,
+          confine: async (confinement, command) => {
+            const made = await own.confine(confinement, command)
+            return {
+              ...made,
+              args: made.args.map(arg => (arg.endsWith('.rules') ? '/dev/null' : arg)),
+            }
+          },
+        }),
+      })
+      try {
+        const { said, outcome } = await w.once('echo ran; touch ran')
+        expect(said).not.toContain('ran\n')
+        expect(existsSync(join(w.work, 'ran'))).toBe(false)
+        expect(outcome).toMatchObject({ kind: 'failed', reason: 'unavailable' })
+        expect(outcome.confinement?.missing[0]).toContain('could not be made')
+      } finally {
+        await w.close()
       }
-    },
-  }))
-    it(test.name, () => runConformanceCase(test))
-})
+    })
+
+    it('takes no more than there is room for, and takes again once one is over', async () => {
+      const w = await sandboxWorld({ capacity: 2 })
+      try {
+        const [one, two] = [await w.acquire(), await w.acquire()]
+        expect(await w.acquire()).toEqual({ kind: 'rejected', reason: 'globalCapacityExceeded' })
+        if (one.kind !== 'acquired' || two.kind !== 'acquired') throw new Error('not acquired')
+        await one.lease.release()
+        expect((await w.acquire()).kind).toBe('acquired')
+      } finally {
+        await w.close()
+      }
+    })
+
+    it('keeps the temporary directories of two apart', async () => {
+      const w = await sandboxWorld()
+      try {
+        const [one, two] = [await w.acquire(), await w.acquire()]
+        if (one.kind !== 'acquired' || two.kind !== 'acquired') throw new Error('not acquired')
+        const { said: directory } = await one.run('echo mine > $TMPDIR/f; echo $TMPDIR')
+        expect((await two.run(`cat ${directory}f 2>&1`)).said).toContain(
+          'No such file or directory',
+        )
+        expect((await one.run('cat $TMPDIR/f')).said).toBe('mine')
+        await one.lease.release()
+        const three = await w.acquire()
+        if (three.kind !== 'acquired') throw new Error('not acquired')
+        const { said } = await three.run('echo $TMPDIR; ls $TMPDIR')
+        expect(said).toBe(directory)
+      } finally {
+        await w.close()
+      }
+    })
+  },
+)

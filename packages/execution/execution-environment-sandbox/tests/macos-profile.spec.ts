@@ -15,8 +15,9 @@ import { launcherProgram } from '../src/macos-seatbelt/programs.ts'
 import { createListeningReader, listeningIn } from '../src/macos-seatbelt/listening.ts'
 import type { Area } from '@omne-harness/execution-environment-sandbox'
 
-describe.runIf(process.platform === 'darwin')(
+describe(
   'rules compiled once and filled for each start',
+  { skip: process.platform !== 'darwin' },
   () => {
     let directory = ''
     let launcher = ''

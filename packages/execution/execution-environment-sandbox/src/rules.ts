@@ -11,23 +11,18 @@ export type Treatment = 'write' | 'read' | 'refused' | 'absent'
 /** One place and everything below it. The deepest that holds a path decides; where none does, it is read and not written. */
 export type Area = Readonly<{ path: string; as: Treatment }>
 
-/** Out of sight for whatever runs confined, whatever its placement allows. */
 export type HiddenPlace = Readonly<{
   root: string
   as: 'refused' | 'absent'
-  /** Read all the same. */
   shown?: readonly string[]
   /** Where a root of a placement may lie, and is then taken as one. */
   mayHold?: readonly string[]
 }>
 
-/** Every path is a real one. */
 export type RulesInput = Readonly<{
   scope: FilesScope | undefined
   hidden: readonly HiddenPlace[]
-  /** The system, the tools installed, the settings in the home. */
   readable: readonly string[]
-  /** Its own temporary directory and the cache of downloads. */
   own: readonly string[]
   /** The git directory of the repository it starts in, where that lies outside the tree. */
   repositories: readonly string[]
@@ -37,11 +32,9 @@ export type RulesInput = Readonly<{
 
 export type Rules = Readonly<{
   areas: readonly Area[]
-  /** Roots it was to write and does not get. */
   withheld: readonly string[]
 }>
 
-/** Whether a real path is another or lies below it. */
 export const holds = (root: string, path: string): boolean =>
   root === '/' || path === root || path.startsWith(`${root}/`)
 const isHeld = (roots: readonly string[], path: string) => roots.some(root => holds(root, path))
@@ -56,7 +49,6 @@ const deepest = <T>(each: readonly T[], pathOf: (one: T) => string, path: string
       undefined,
     )
 
-/** The place that decides about a path. Undefined: none does. */
 export const areaOf = (areas: readonly Area[], path: string): Area | undefined =>
   deepest(areas, area => area.path, path)
 
@@ -64,7 +56,6 @@ const EFFECTS: readonly FileEffect[] = ['read', 'write']
 const depthIn = (roots: readonly string[], path: string) =>
   depthOf(deepest(roots, root => root, path) ?? '/')
 
-/** What one path meets. It turns only on which of the places given hold it. */
 function treatmentOf(input: RulesInput, scope: FilesScope, path: string): Treatment {
   const writes = scopeRoots(scope, 'write')
   const roots = EFFECTS.flatMap(effect => scopeRoots(scope, effect) ?? [])
@@ -90,7 +81,6 @@ function treatmentOf(input: RulesInput, scope: FilesScope, path: string): Treatm
   return isRead || isReadable ? 'read' : 'refused'
 }
 
-/** A root of the placement that lies where nothing may be seen, and not where one may lie. */
 function rootOutOfSight(hidden: readonly HiddenPlace[], scope: FilesScope): string | undefined {
   const isTaken = (effect: FileEffect, root: string) =>
     hidden.every(

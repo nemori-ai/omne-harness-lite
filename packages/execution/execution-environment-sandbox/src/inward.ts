@@ -43,7 +43,10 @@ export function namesOf(outside: string, host: EnvironmentProvider) {
       placement: inPlacement(original.placement),
     }),
     inResource,
-    outResource,
+    outAnswer: <A extends Readonly<{ kind: string }>>(answer: A): A =>
+      'resources' in answer
+        ? { ...answer, resources: (answer.resources as ManagedResource[]).map(outResource) }
+        : answer,
     planning,
   }
 }

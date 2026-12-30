@@ -50,7 +50,6 @@ export type ResidueReport =
   | { readonly kind: 'stopping'; readonly reason: ResidueStopReason }
   | { readonly kind: 'unknown' }
 
-/** What a confined execution met: where it went, what it was refused, and what it did not get. */
 export type ConfinementReport = Readonly<{
   reached: readonly Readonly<{
     to: DestinationKey
@@ -58,18 +57,14 @@ export type ConfinementReport = Readonly<{
     sentBytes: number
     receivedBytes: number
   }>[]
-  /** Let through, and never connected. */
   unreached: readonly Readonly<{ to: DestinationKey; times: number; why: string }>[]
   refused: readonly Readonly<{ to: DestinationKey; times: number; why: string; next?: string }>[]
-  /** Ports of this machine it was let at from the start; nobody counts the connections. */
+  /** Ports of this machine open to it from the start; nobody counts these connections. */
   local: readonly number[]
-  /** What the system itself was seen refusing. `not-observed`: here it does not tell. */
   denied:
     | Readonly<{ kind: 'seen'; what: readonly DeniedAct[] }>
     | Readonly<{ kind: 'not-observed' }>
-  /** What it did not get, one line each. */
   missing: readonly string[]
-  /** More happened than is listed. */
   more?: true
 }>
 export type DeniedAct =
@@ -88,7 +83,6 @@ export type CommandOutcome =
       readonly durationMs: number
       readonly output: OutputSummary
       readonly residue?: ResidueReport
-      /** Left out where nothing confined it. */
       readonly confinement?: ConfinementReport
     }
   | {

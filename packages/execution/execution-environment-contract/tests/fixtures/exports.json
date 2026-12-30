@@ -395,6 +395,16 @@
               "pending": false
             },
             {
+              "name": "ConfinementReport",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "DeniedAct",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "CommandRetention",
               "kind": "type",
               "pending": false

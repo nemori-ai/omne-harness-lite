@@ -74,7 +74,6 @@ export const standingAt = (
     layersGiven(definition, place),
   )
 
-/** Whether its gate is one that releases to the host and nowhere else. */
 export const releasesToHost = (standing: Exclude<CommandStanding, 'nowhere'>): boolean =>
   standing.gate.kind === 'gate' &&
   standing.gate.gate.on?.layers.every(layer => layer === HOST) === true

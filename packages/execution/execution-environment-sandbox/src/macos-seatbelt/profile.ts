@@ -19,8 +19,7 @@ const parentsOf = (path: string): readonly string[] =>
     .slice(1, -1)
     .map((_, index, names) => `/${names.slice(0, index + 1).join('/')}`)
 
-/** The places from the outside in, and the way to each one seen inside another that is not: a program that cannot look at a
- *  directory above cannot stand in it either. */
+/** From the outside in, with the way to each place seen inside one that is not: who cannot look above cannot stand below. */
 export function placeParameters(areas: readonly Area[]): readonly string[] {
   const isClosed = (path: string) =>
     ['refused', 'absent'].includes(areaOf(areas, path)?.as ?? 'read')
@@ -39,12 +38,11 @@ export const MARK_LENGTH = 20
 const NO_PORT = 1
 const BLANK_MARK = 'T'.repeat(MARK_LENGTH)
 
-/** The name of a temporary directory, all of one length, so that one can be written over another. */
 export const slotName = (slot: number): string => `s${String(slot).padStart(7, '0')}`
-/** Stands for it in the places given to compile; no slot has this name. In small letters, as the compiler keeps paths. */
+/** No slot has this name; as long as theirs, and in small letters, as the compiler keeps paths. */
 export const ANY_SLOT = 'sqxzqxzq'
 
-/** What one start fills in: who it is in the log of the system, which slot it has, its door, and the ports somebody listens on already. */
+/** What one start writes over the rules compiled for its places. */
 export type Filling = Readonly<{
   mark: string
   slot: number
@@ -55,7 +53,6 @@ export type Profile = Readonly<{ slots: number; fill(filling: Filling): Buffer }
 
 export type ProfileInput = Readonly<{
   areas: readonly Area[]
-  /** The directory the system gives every program of this user; in the sandbox it is not there. */
   sharedTemporary: string
   /** Ports of this machine it may open and reach, but those filled in as closed. Zero: none of them. */
   slots: number
@@ -84,7 +81,6 @@ function standIns(count: number, places: readonly string[], attempt: number): re
   return found
 }
 
-/** What the launcher said of it, without the arguments it was started with. */
 const saidBy = (error: unknown): string => {
   const said = error instanceof Error ? String(Reflect.get(error, 'stderr') ?? '') : ''
   return said.split('\n').find(line => line !== '') ?? 'the launcher did not answer'
@@ -92,7 +88,6 @@ const saidBy = (error: unknown): string => {
 
 const ATTEMPTS = 8
 
-/** Compiles the rules of these places once; every start only fills its own values into the bytes. */
 export async function compileProfile(
   launcher: string,
   { areas, sharedTemporary, slots }: ProfileInput,

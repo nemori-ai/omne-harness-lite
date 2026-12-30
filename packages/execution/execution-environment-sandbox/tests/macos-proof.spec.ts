@@ -92,8 +92,9 @@ const BROKEN: readonly (readonly [string, ...(readonly [string, string])[]])[] =
   ['the rules end half way', ['(deny signal job-creation', '(quit) (deny signal job-creation']],
 ]
 
-describe.runIf(process.platform === 'darwin')(
+describe(
   'the check before a sandbox is offered (INV-EE22)',
+  { skip: process.platform !== 'darwin' },
   () => {
     let backend: SandboxBackend
     beforeAll(async () => {

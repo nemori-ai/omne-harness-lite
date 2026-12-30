@@ -1,6 +1,5 @@
-/** Puts itself in the sandbox, sees that it holds, and becomes the program given. The status file gets one letter a line:
- *  A the rules are in force, E they are not and nothing ran, X the program did not start.
- *  With -l it lists the ports instead, once it has left everything that started it. */
+/** Puts itself in the sandbox and becomes the program given. The status file gets a letter a line: A the rules are in
+ *  force, E they are not and nothing ran, X the program did not start. With -l it lists the ports instead. */
 export const LAUNCHER_SOURCE = String.raw`#include <errno.h>
 #include <fcntl.h>
 #include <spawn.h>

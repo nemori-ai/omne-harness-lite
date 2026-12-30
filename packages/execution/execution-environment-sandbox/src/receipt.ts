@@ -36,7 +36,6 @@ export const neverStarted = (id: string, generation: string, why: string): Proce
   process: { id, generation },
   outputMode: 'separate',
   output: {
-    // eslint-disable-next-line require-yield -- it has none
     async *[Symbol.asyncIterator]() {},
   },
   outputPolicy: { maxBufferedBytes: 0, maxChunkBytes: 0, overflow: 'discard' },
