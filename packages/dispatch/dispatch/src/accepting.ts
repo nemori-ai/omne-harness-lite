@@ -408,6 +408,7 @@ function candidate(
     stop: null,
     delivery: null,
     notice: null,
+    isInnerStep: false,
     loop,
     model: null,
     interrupted: null,

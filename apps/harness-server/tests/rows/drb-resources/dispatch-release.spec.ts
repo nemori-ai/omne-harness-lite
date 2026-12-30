@@ -141,7 +141,7 @@ describe('an agent definition as a member of a DRB, on the release tree', () => 
             state: 'observable',
             source: 'dispatch.reports',
             filter: { scope: { kind: 'subject', equals: 'coding' } },
-            subscriptions: ['delivered', 'failed'].map(type => ({
+            subscriptions: ['delivered', 'failed', 'step-delivered', 'step-failed'].map(type => ({
               type,
               scope: { kind: 'subject', equals: 'coding' },
             })),
