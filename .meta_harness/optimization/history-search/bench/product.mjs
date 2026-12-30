@@ -15,7 +15,9 @@ const placed = async ({ id, sessions, gold, text }, more, byMeaning) => {
   const { hits, ms, refused } = await search({ sessions, text, ...more }, byMeaning)
   if (refused) throw new Error(`${id}: ${refused}`)
   const at = hits.findIndex(hit => gold.some(([session, message]) => hit.session === session && hit.at === message))
-  return { rank: at < 0 ? null : at + 1, ms }
+  // `HITS`: what was found is told too, for judging what else is right.
+  const found = process.env.HITS ? { hits: hits.map(hit => `${hit.session}/${hit.at}`) } : {}
+  return { rank: at < 0 ? null : at + 1, ms, ...found }
 }
 const done = new Set(existsSync(out) ? lines(readFileSync(out, 'utf8')).map(({ id }) => id) : [])
 for (const item of lines(readFileSync(itemsFile, 'utf8'))) {

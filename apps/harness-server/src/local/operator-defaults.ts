@@ -125,7 +125,7 @@ export const LOCAL_HISTORY_SEARCH = {
       tailPageBytes: 1024 * 1024,
       maxFrozen: 64,
     },
-    languages: { share: 0.04, sessions: 2 },
+    languages: { share: 0.04, sessions: 1 },
     maxPageSize: 100,
     maxConcurrent: 2,
     maxQueued: 8,

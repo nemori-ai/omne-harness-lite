@@ -68,7 +68,7 @@ async function modelServer() {
 
 const modelFrom = (from: string) => ({
   name: 'seven-words-1',
-  from,
+  from: [from],
   files: Object.entries(FILES).map(([name, content]) => ({
     name,
     bytes: content.length,

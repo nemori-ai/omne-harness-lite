@@ -31,7 +31,7 @@ export const sessionHistoryMeaningRowConfig = z.strictObject({
   model: z
     .strictObject({
       name: z.string().regex(/^[\w.-]+$/u),
-      from: z.url().endsWith('/'),
+      from: z.array(z.url().endsWith('/')).min(1),
       files: z
         .array(
           z.strictObject({
@@ -52,7 +52,11 @@ export const sessionHistoryMeaningRowConfig = z.strictObject({
   idleMs: whole.default(shipped.idleMs),
   settleMs: whole.default(shipped.settleMs),
   retryMs: whole.default(shipped.retryMs),
+  quietMs: whole.default(shipped.quietMs),
 })
+
+const fetchAfter = (url: string, after: number, signal: AbortSignal) =>
+  fetch(url, { signal, headers: after === 0 ? {} : { range: `bytes=${String(after)}-` } })
 
 class HistoryMeaningImpl extends SessionHistoryMeaningService {
   private readonly lane: MeaningLane
@@ -67,7 +71,8 @@ class HistoryMeaningImpl extends SessionHistoryMeaningService {
 
 async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   const config = sessionHistoryMeaningRowConfig.parse(raw)
-  const { root, models, model, pieces, pace, answerWithinMs, idleMs, settleMs, retryMs } = config
+  const { root, models, model, pieces, pace, answerWithinMs, idleMs, settleMs, retryMs, quietMs } =
+    config
   ctx.plugin(historyMeaningSettingsPlugin)
   const logger = ctx.logger('session-history-meaning')
   const lane = createMeaningLane({
@@ -79,8 +84,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     isHere: async tenant =>
       (await ctx.get(sessionHistoryIndexKey, false)?.index.writer?.here(tenant)) ?? true,
     async open(signal) {
-      const fetching = (url: string, stop: AbortSignal) => fetch(url, { signal: stop })
-      const at = await modelAt(models, model, fetching, signal)
+      const at = await modelAt(models, model, { fetching: fetchAfter, quietMs }, signal)
       return createSqliteHistoryMeaning({
         root,
         model: { directory: at, name: model.name },

@@ -2,7 +2,11 @@
 export const LOCAL_HISTORY_MEANING = {
   model: {
     name: 'blink-multilingual-64M-int8-6221f95907',
-    from: 'https://huggingface.co/minishlab/blink-multilingual-64M-int8/resolve/6221f95907a4522e78e9e7663ec65bf86edcffa7/',
+    // The second answers where the first cannot be reached.
+    from: ['https://huggingface.co', 'https://hf-mirror.com'].map(
+      at =>
+        `${at}/minishlab/blink-multilingual-64M-int8/resolve/6221f95907a4522e78e9e7663ec65bf86edcffa7/`,
+    ),
     files: [
       {
         name: 'model.safetensors',
@@ -22,4 +26,5 @@ export const LOCAL_HISTORY_MEANING = {
   idleMs: 30_000,
   settleMs: 5000,
   retryMs: 600_000,
+  quietMs: 60_000,
 }
