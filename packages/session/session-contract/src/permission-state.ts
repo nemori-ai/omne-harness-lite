@@ -1,7 +1,9 @@
 import {
   definePermission,
+  onlyProhibits,
   PermissionDefinitionRefSchema,
   PermissionRuleSchema,
+  type PermissionRule,
 } from '@omne-harness/permissions'
 import type { DeclarationChange, WorkSnapshot } from './values.ts'
 import type { SessionPermissionChangeBasis, SessionPermissions } from './permission-values.ts'
@@ -28,6 +30,7 @@ function fields(change: AssignmentChange): void {
   nonempty(change.enforcementKey, 'declaration.enforcementKey')
   decimal(change.expectedRevision, 'declaration.expectedRevision')
   evidenceFields(change.authorization, 'declaration.authorization')
+  if (change.answer !== undefined) evidenceFields(change.answer, 'declaration.answer')
   if (!PermissionDefinitionRefSchema.safeParse(change.definition).success)
     invalidAt('declaration.definition', 'invalid permission definition reference')
   if (change.rule !== null && !PermissionRuleSchema.safeParse(change.rule).success)
@@ -71,10 +74,17 @@ function assignmentSupported(
   basis: SessionPermissionChangeBasis,
 ): boolean {
   const stored = state.assignments.find(item => matches(item, change))
+  if (change.answer !== undefined && !answered(stored?.rule ?? null, change, basis)) return false
   if (change.rule === null && stored !== undefined)
     return equalValue(stored.definition, change.definition)
   return definitionHolds(change, basis)
 }
+
+const answered = (
+  held: PermissionRule | null,
+  { rule }: AssignmentChange,
+  { definition }: SessionPermissionChangeBasis,
+): boolean => rule !== null && definition !== null && onlyProhibits(held, rule, definition)
 
 export function decidePermissionAssignment(
   input: Readonly<{

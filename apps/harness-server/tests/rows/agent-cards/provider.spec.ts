@@ -74,7 +74,7 @@ const asked = await askedDecision(
     definition: { owner: 'tool', name: 'Shell', revision: '1', digest: 'd' },
     effectiveArguments: '{"command":"execute","params":{"script":"rm notes.txt"}}',
     gateTitle: '执行',
-    lasting: { allow: false, deny: false },
+    lasting: { tenant: { allow: false, deny: false }, sessionDeny: false },
     alwaysAsks: false,
     evidence: decisionEvidence('provider-test', '1', {}),
   },

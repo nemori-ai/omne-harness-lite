@@ -20,6 +20,7 @@ const all: ReleaseOffer = {
   'deny-once': true,
   'allow-once': true,
   'allow-session': true,
+  'deny-session': true,
   'allow-always': true,
   'deny-always': true,
 }
@@ -59,6 +60,19 @@ describe('which options a release card offers, and for what (table two, the opti
     )
   })
 
+  it('offers the prohibition for the session for the whole gate, for this target, or not at all', () => {
+    const undone = '；别的对话不变，在这段对话的「更多」里能改回'
+    expect(optionOf(COLUMNS['a gate not targeted'], 'deny-session')).toEqual({
+      offered: true,
+      scope: `这段对话里${GATE}不再执行，也不再问你${undone}`,
+    })
+    expect(optionOf(COLUMNS['a target read'], 'deny-session')).toEqual({
+      offered: true,
+      scope: `这段对话里${GATE}在 ${SITE} 上不再执行，也不再问你${undone}`,
+    })
+    expect(optionOf(COLUMNS['a target that could not be read'], 'deny-session').offered).toBe(false)
+  })
+
   it.each([
     ['allow-always', '自动'],
     ['deny-always', '禁止'],
@@ -76,7 +90,7 @@ describe('which options a release card offers, and for what (table two, the opti
 
   it('calls a target by its name where it has one, and nowhere by its key', () => {
     const named = { kind: 'target', key: 'com.example.mail https:', name: 'Mail https:' } as const
-    for (const id of ['allow-session', 'allow-always', 'deny-always'] as const) {
+    for (const id of ['allow-session', 'deny-session', 'allow-always', 'deny-always'] as const) {
       expect(optionOf(named, id).scope).toContain('在 Mail https: 上')
       expect(optionOf(named, id).scope).not.toContain('com.example')
     }
