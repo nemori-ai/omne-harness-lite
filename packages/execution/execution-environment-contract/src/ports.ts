@@ -2,6 +2,7 @@ import type { JsonValue } from '@omne-harness/json-text'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import type { Destination } from './destination.ts'
 import type { FacilityKey, FacilityRequest } from './facility.ts'
+import type { OriginRef } from './identity.ts'
 
 /** A recovery reference defined by a provider and kept by the ledger. Never a live handle or a bare PID. */
 export interface ManagedResource {
@@ -27,7 +28,7 @@ export interface FacilityGuard<P> {
     request: FacilityRequest<P>,
   ): Promise<'authorized' | 'notAuthorized' | 'unavailable'>
   /** May what runs in this acquisition connect there now? Left out: it may connect nowhere. */
-  reach?(question: ReachQuestion): Promise<ReachAnswer>
+  reach?(question: ReachQuestion & Readonly<{ origin: OriginRef }>): Promise<ReachAnswer>
 }
 
 export interface ResourceLedger {

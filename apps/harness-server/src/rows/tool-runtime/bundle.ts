@@ -36,6 +36,7 @@ import { sessionWorkOf } from './session-work.ts'
 import type { ToolRuntimeConfig } from './config.ts'
 import { callSettledIn } from '../workspace/file-news.ts'
 import { toolChangesKept } from '../workspace/tool-changes.ts'
+import { sessionActionStandingKey } from '../authorization/action-standing.ts'
 import { standingSourcesOf } from './call-standing.ts'
 import { createReleaseEnvironment } from './environment.ts'
 import { createVideoReader } from '@omne-harness/media-adapters'
@@ -157,7 +158,8 @@ function inputFor(
     ...standingSourcesOf(root),
     commitAttempts: config.configuration.ledgerCommitAttempts,
     schemaProvider: () => holder.schemaProvider,
-    places: toolPlacesOf(),
+    places: toolPlacesOf(root),
+    standing: () => root.get(sessionActionStandingKey, false),
     warn: text => root.logger('tool-runtime').warn(text),
     settledIn: instance => callSettledIn(root, instance),
   })

@@ -5,6 +5,7 @@ import type {
   ProcessHandle,
   ResidueReport,
 } from '@omne-harness/execution-environment-contract'
+import { confinementLines, neverBegan } from './confinement-lines.ts'
 import type { Answer } from './program-side.ts'
 import type { OutputStage } from './shell-staging.ts'
 import { testsBrief, TestTotalsReader } from './test-totals.ts'
@@ -77,6 +78,7 @@ function allocateStreamBudgets(
 
 const NOT_KNOWN =
   'Shell execute: the command started, but how it ended is not known. Check what it did before you send it again. What it left:'
+const NOT_BEGUN = 'Shell execute: the command did not run, and nothing was changed:'
 const CUT =
   'part of the output is not shown: to read all of it, have the command write it to a file, and read that\n'
 
@@ -125,6 +127,8 @@ export async function collectProcess(
   try {
     const readFailure = await drainOutput(handle, streams, { maximum, stage, tests })
     const outcome = await result
+    const why = neverBegan(outcome)
+    if (why !== undefined) return { failure: { kind: 'reported', text: `${NOT_BEGUN} ${why}` } }
     const stopped = stop === undefined ? 'not-requested' : await stop
     const staged = stage === null ? '' : await stage.finish()
     const status =
@@ -251,6 +255,7 @@ function outcomeText(outcome: CommandOutcome | undefined): string {
   const between = betweenOf(outcome)
   const lines = [
     ...(residue === undefined ? [] : [residue]),
+    ...confinementLines(outcome),
     ...streams.map(
       ([name, count]) =>
         `${name} observed_bytes=${count.observedBytes} facility_discarded_bytes=${count.discardedBytes}`,

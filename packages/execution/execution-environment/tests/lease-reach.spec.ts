@@ -34,12 +34,12 @@ async function handed(guard: FacilityGuard<string>, opened?: ProviderAcquireInpu
   return { ...acquired, registry, input, given: acquire.mock.calls[0]![0], threw }
 }
 
-it('hands on the question of where it may connect, word for word, and the answer back', async () => {
+it('hands on the question of where it may connect, with the call it is of, and the answer back', async () => {
   const reach = vi.fn(async (): Promise<ReachAnswer> => open)
   const { given } = await handed({ ...allow, reach })
   const asked = question()
   expect(await given.reach!(asked)).toEqual(open)
-  expect(reach).toHaveBeenCalledWith(asked)
+  expect(reach).toHaveBeenCalledWith({ ...asked, origin: 'call-1' })
 })
 
 it('hands on no question where the guard has none', async () => {

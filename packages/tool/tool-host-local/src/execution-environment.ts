@@ -5,6 +5,7 @@ import {
   type EnvironmentRequirement,
   type ExecutionEnvironment,
   type FacilityGuard,
+  type FilesScope,
   type OriginalInspection,
   type OriginRef,
   type Placement,
@@ -21,7 +22,6 @@ import {
   type Adoption,
   type DurableEvidence,
   type Reply,
-  type ToolCallDirectory,
   type ToolFailure,
 } from '@omne-harness/tool-contract'
 import type {
@@ -79,6 +79,9 @@ export type LocalEnvironmentPlanInput<P> = Readonly<{
       scope: AcquireInput<P>['scope']
       retention?: EnvironmentRetention
       admitted?: AdmittedDirectory
+      /** What its processes may touch, where that is less than what the call itself may. */
+      files?: FilesScope
+      opened?: AcquireInput<P>['opened']
     }>
   >
   guard: FacilityGuard<P>
@@ -90,11 +93,9 @@ export type LocalEnvironmentPlanInput<P> = Readonly<{
 function wantedPlacement(
   scope: ScopeRef,
   requirement: EnvironmentRequirement,
-  pinned: ToolCallDirectory | undefined,
+  filesScope: FilesScope | undefined,
 ) {
-  return pinned === undefined
-    ? { scope, requirement }
-    : { scope, requirement, filesScope: pinnedFiles(pinned) }
+  return filesScope === undefined ? { scope, requirement } : { scope, requirement, filesScope }
 }
 
 /** The author of a prepared call: its lease, and the directory it was let into as its own. */
@@ -134,12 +135,13 @@ export function createLocalEnvironmentPlanResolver<P>(
         return fail({ kind: 'denied', action: 'environment-scope' })
       const required = await input.requirement(request)
       if ('failure' in required) return required
+      const directory = binding.ok.admitted?.directory ?? request.request.directory
       const placement = await input.execution.resolvePlacement(
         { principal: request.principal, tenant: request.tenant },
         wantedPlacement(
           binding.ok.scope,
           required.ok,
-          binding.ok.admitted?.directory ?? request.request.directory,
+          binding.ok.files ?? (directory && pinnedFiles(directory)),
         ),
       )
       if (placement.kind === 'rejected')
@@ -176,6 +178,7 @@ export function createLocalEnvironmentPlanResolver<P>(
           ledger: await ledger,
           guard: input.guard,
           ...(binding.ok.retention ? { retention: binding.ok.retention } : {}),
+          ...(binding.ok.opened ? { opened: binding.ok.opened } : {}),
         },
         facts: facts.ok,
         ...(binding.ok.admitted === undefined ? {} : { admitted: binding.ok.admitted }),

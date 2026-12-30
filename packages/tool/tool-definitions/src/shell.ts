@@ -6,7 +6,7 @@ import type {
 import { destinationOf } from '@omne-harness/execution-environment-contract'
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { ToolReleaseTargeter } from '@omne-harness/tool-contract'
+import { REACH_GATE, type ToolReleaseTargeter } from '@omne-harness/tool-contract'
 import {
   describedAdoption,
   given,
@@ -133,6 +133,23 @@ const destinationAsked: ToolReleaseTargeter<Arguments> = async ({ arguments: arg
       }
 }
 
+/** Where packages come from, and where nobody publishes one. */
+const PACKAGE_REGISTRIES = [
+  'registry.npmjs.org',
+  'registry.npmmirror.com',
+  'registry.yarnpkg.com',
+  'pypi.org',
+  'files.pythonhosted.org',
+  'pypi.tuna.tsinghua.edu.cn',
+  'index.crates.io',
+  'static.crates.io',
+  'proxy.golang.org',
+  'sum.golang.org',
+  'goproxy.cn',
+  'rubygems.org',
+  'repo.maven.apache.org',
+].map(host => `${host}:443`)
+
 const SHELL_GATES: CommandGates = {
   gates: [
     { id: 'read', title: '查看', default: 'auto' },
@@ -143,10 +160,11 @@ const SHELL_GATES: CommandGates = {
       on: { layers: ['stateless_sandbox'], without: 'host' },
     },
     {
-      id: 'network',
+      id: REACH_GATE,
       title: '连外面的去处',
       default: 'ask',
       targeted: true,
+      known: PACKAGE_REGISTRIES,
       on: { layers: ['stateless_sandbox'], without: 'host' },
     },
     { id: 'host', title: '在宿主机上执行', default: 'ask', on: { layers: ['host_machine'] } },
@@ -156,11 +174,11 @@ const SHELL_GATES: CommandGates = {
     info: 'read',
     create_session: { gate: 'run', under: 'run' },
     execute: {
-      gates: ['host', 'run', 'network'],
+      gates: ['host', 'run', REACH_GATE],
       select: {
         field: OUTSIDE,
         cases: [{ value: OUTSIDE_HOST, gate: 'host' }],
-        given: 'network',
+        given: REACH_GATE,
         otherwise: 'run',
       },
       under: 'run',

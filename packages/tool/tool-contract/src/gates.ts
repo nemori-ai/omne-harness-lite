@@ -8,6 +8,9 @@ export const IMPLICIT_TOOL_GATE: ToolGate = Object.freeze({
   default: 'ask',
 })
 
+/** The gate a tool has for where the programs it starts connect. A tool without it starts none that connects anywhere. */
+export const REACH_GATE = 'network'
+
 export type ToolActionGate =
   | Readonly<{ kind: 'gate'; gate: ToolGate }>
   | Readonly<{ kind: 'ungated' }>
@@ -118,4 +121,17 @@ export function commandGatesOf(
     kind: 'gate',
     gate: gates.find(entry => entry.id === id)!,
   }))
+}
+
+/** What releases a connection of a program this command started, and what a prohibition of either stops. */
+export function reachGateOf(
+  definition: ToolImplementationShape,
+  command: string | null,
+): Readonly<{ gate: ToolGate; under?: ToolGate }> | undefined {
+  const gates = toolGatesOf(definition)
+  const gate = gates.find(({ id, targeted }) => id === REACH_GATE && targeted === true)
+  if (gate === undefined) return undefined
+  const below = releaseOf(definition, command)?.under
+  const under = gates.find(({ id }) => id === below)
+  return under === undefined ? { gate } : { gate, under }
 }

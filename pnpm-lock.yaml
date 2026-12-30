@@ -1143,6 +1143,9 @@ importers:
       '@omne-harness/dynamis-cordis':
         specifier: workspace:*
         version: link:../../packages/dynamis/dynamis-cordis
+      '@omne-harness/egress-proxy':
+        specifier: workspace:*
+        version: link:../../packages/execution/egress-proxy
       '@omne-harness/exchange-refs':
         specifier: workspace:*
         version: link:../../packages/common/exchange-refs
@@ -1161,6 +1164,9 @@ importers:
       '@omne-harness/execution-environment-program':
         specifier: workspace:*
         version: link:../../packages/execution/execution-environment-program
+      '@omne-harness/execution-environment-sandbox':
+        specifier: workspace:*
+        version: link:../../packages/execution/execution-environment-sandbox
       '@omne-harness/file-view-contract':
         specifier: workspace:*
         version: link:../../packages/file-view/file-view-contract

@@ -216,7 +216,7 @@ describe('Ask has no gate', () => {
       const run = JSON.stringify({
         command: 'execute',
         intent: 'run the build',
-        params: { script: 'echo built' },
+        params: { script: 'echo built', outside: 'host' },
       })
       const script = toolCallsByRequest(asked => {
         if (asked.last?.from === 'person' && asked.mentions(MAY_I))

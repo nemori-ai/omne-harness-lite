@@ -285,14 +285,18 @@ const gate = refine(
     {
       ceiling: literal('ask', 'deny'),
       targeted: yes,
+      known: nonEmpty(names(filled)),
       on: record({ layers: nonEmpty(names(filled)) }, { without: gateId }),
     },
   ),
-  (value, at) =>
-    value.ceiling !== undefined &&
-    GATE_ORDER.indexOf(value.default) > GATE_ORDER.indexOf(value.ceiling)
+  (value, at) => {
+    if (value.known !== undefined && (value.targeted !== true || value.ceiling !== undefined))
+      return { field: member(at, 'known'), reason: 'nothing-to-know-of' }
+    return value.ceiling !== undefined &&
+      GATE_ORDER.indexOf(value.default) > GATE_ORDER.indexOf(value.ceiling)
       ? { field: member(at, 'default'), reason: 'wider-than-ceiling' }
-      : undefined,
+      : undefined
+  },
 )
 /** A gate gives way to one of the others, and that one to none: one step says where a call comes to. */
 export const toolGates: Check<readonly ToolGate[]> = refine(

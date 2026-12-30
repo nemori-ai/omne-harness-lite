@@ -137,6 +137,7 @@ export {
   executionFilesRow,
   executionProgramRow,
 } from './rows/execution-environment/index.ts'
+export { executionSandboxRow } from './rows/execution-sandbox/index.ts'
 export { requestContextRow } from './rows/request-context/index.ts'
 export { agentContextRow } from './rows/agent-context/index.ts'
 export { contextCompactionRow } from './rows/context-compaction/default.ts'

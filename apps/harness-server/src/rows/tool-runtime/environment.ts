@@ -21,6 +21,7 @@ import {
   hostPathStyle,
   hostSegmentsBelowRoot,
 } from '@omne-harness/execution-environment-host-local'
+import { SANDBOX_CLAIMS, SANDBOX_PROVIDER } from '@omne-harness/execution-environment-sandbox'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { SchemaProvider } from '@omne-harness/schema-provider'
@@ -45,6 +46,7 @@ import {
 import { readEnvironmentNeed } from '../tool-host/release-author.ts'
 import type { ReleaseToolIdentity } from './access.ts'
 import { admittedDirectory, type StandingSources } from './call-standing.ts'
+import { openedBy, reachingOf, sandboxedFiles, type SandboxedRequest } from './sandboxed-call.ts'
 import { callKeyOf, lateStore, type PinnedPlace, type ToolRuntimeHolder } from './holder.ts'
 
 type EnvironmentInput = LocalToolRuntimeInput['environment']
@@ -59,6 +61,7 @@ export const RELEASE_ENVIRONMENT_ADOPTION = describedAdoption({
 export type ReleaseEnvironmentOptions = StandingSources &
   Readonly<{
     commitAttempts: number
+    standing?: Parameters<typeof reachingOf>[0]['standing']
     schemaProvider: () => SchemaProvider | null
     places: ToolPlaces
     warn?(text: string): void
@@ -230,22 +233,26 @@ const NOTHING: FilesScope = Object.freeze({ read: [], write: [] })
 function createFences() {
   const origins = new Map<OriginRef, string>()
   const admitted = new Map<OriginRef, AdmittedDirectory>()
+  const requests = new Map<OriginRef, SandboxedRequest>()
   const places = new Map<string, Readonly<{ pinned: PinnedPlace; works: boolean }>>()
   return {
     origins,
     pinned: (call: string): PinnedPlace | undefined => places.get(call)?.pinned,
     admitted: (origin: OriginRef): AdmittedDirectory | undefined => admitted.get(origin),
+    requestOf: (origin: OriginRef): SandboxedRequest | undefined => requests.get(origin),
     scopeOf(origin: OriginRef): FilesScope | undefined {
       const within = admitted.get(origin)
       return within && pinnedFiles(within.directory)
     },
     admit(
       origin: OriginRef,
-      call: string,
+      request: SandboxedRequest,
       within: AdmittedDirectory | null,
       pinned: PinnedPlace,
     ): void {
+      const call = callKeyOf(request.tenant, request.call)
       origins.set(origin, call)
+      requests.set(origin, request)
       places.set(call, { pinned, works: within !== null })
       if (within !== null) admitted.set(origin, within)
     },
@@ -257,6 +264,7 @@ function createFences() {
         if (owner === call) {
           origins.delete(origin)
           admitted.delete(origin)
+          requests.delete(origin)
         }
       const instances = place?.works === true ? place.pinned.instances : []
       return instances.flatMap(({ instance }) => instanceId(instance) ?? [])
@@ -299,14 +307,14 @@ async function placedLayers(
 
 const placementFacts: EnvironmentInput['plan']['facts'] = async placement => {
   const { binding, provider, requirement } = placement
-  if (binding.kind === 'stateless_sandbox')
+  if (binding.kind === 'stateless_sandbox' && provider.name !== SANDBOX_PROVIDER)
     return succeed({
       system: provider.name,
       release: provider.version,
       architecture: 'restricted-js',
       facilities: requirement.facilities,
     })
-  if (binding.kind !== 'host_machine')
+  if (binding.kind !== 'host_machine' && provider.name !== SANDBOX_PROVIDER)
     return unavailable('execution-host', 'the placement is not the host machine')
   return succeed({
     system: process.platform,
@@ -439,7 +447,12 @@ export function createReleaseEnvironment(
   holder.residents.set('origins', () => fences.origins.size)
   holder.residents.set('ledgerViews', () => ledgerViews.size)
 
-  const guard = facilityGuard(identity, fences, options.warn)
+  const { standing, warn } = options
+  const { requestOf } = fences
+  const guard = {
+    ...facilityGuard(identity, fences, warn),
+    reach: reachingOf({ identity, requestOf, standing: standing ?? (() => undefined), warn }),
+  }
   const naming = hostNaming(identity, fences, options.warn)
 
   /** One placement asks once: the same preparation that comes again works in what it was let into. */
@@ -478,7 +491,10 @@ export function createReleaseEnvironment(
       return succeed({
         allowedBindings,
         facilities: need.ok.facilities as readonly FacilityKey[],
-        isolation: need.ok.isolation as readonly IsolationClaim[],
+        isolation: [
+          ...(need.ok.isolation as readonly IsolationClaim[]),
+          ...(placed.ok?.includes('stateless_sandbox') ? SANDBOX_CLAIMS : []),
+        ],
       })
     },
     async binding(request) {
@@ -488,9 +504,16 @@ export function createReleaseEnvironment(
       const within = await letInto(request, origin)
       if ('failure' in within) return within
       const { directory } = request.request
-      const files = directory === undefined ? NOTHING : pinnedFiles(directory)
-      const pinned = { instances: pinnedRoots(directory).instances, files }
-      fences.admit(origin, callKeyOf(request.tenant, request.call), within.ok, pinned)
+      const touched = directory === undefined ? NOTHING : pinnedFiles(directory)
+      const pinned = { instances: pinnedRoots(directory).instances, files: touched }
+      fences.admit(origin, request, within.ok, pinned)
+      const placed = await placedLayers(options.places, request)
+      if ('failure' in placed) return placed
+      const isSandboxed = placed.ok?.includes('stateless_sandbox') === true
+      const files =
+        isSandboxed && within.ok !== null
+          ? sandboxedFiles(request.request, within.ok.directory)
+          : undefined
       const view = await ledgers(request)
       const scope = request.request.requesterScope
       return succeed({
@@ -498,6 +521,8 @@ export function createReleaseEnvironment(
         scope,
         retention: { scope, ledger: view.retained, processes: view.retained },
         ...(within.ok === null ? {} : { admitted: within.ok }),
+        ...(files && { files }),
+        ...(isSandboxed && { opened: openedBy(request.request) }),
       })
     },
     guard,

@@ -193,6 +193,8 @@ export const RELEASE_PLUGIN_LOADERS = {
     import('./rows/execution-environment/index.ts').then(m => m.executionEnvironmentRow),
   executionFilesRow: () =>
     import('./rows/execution-environment/index.ts').then(m => m.executionFilesRow),
+  executionSandboxRow: () =>
+    import('./rows/execution-sandbox/index.ts').then(m => m.executionSandboxRow),
   executionProgramRow: () =>
     import('./rows/execution-environment/index.ts').then(m => m.executionProgramRow),
   requestContextRow: () => import('./rows/request-context/index.ts').then(m => m.requestContextRow),

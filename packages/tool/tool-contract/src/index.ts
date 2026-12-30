@@ -204,7 +204,14 @@ export type {
 export { describeCall, type CallDescription } from './call-description.ts'
 export { callLabel } from './call-label.ts'
 export { toolDeclarationOf, type ToolDeclarationText } from './declaration.ts'
-export { IMPLICIT_TOOL_GATE, commandGatesOf, commandStandingOf, toolGatesOf } from './gates.ts'
+export {
+  IMPLICIT_TOOL_GATE,
+  REACH_GATE,
+  commandGatesOf,
+  commandStandingOf,
+  reachGateOf,
+  toolGatesOf,
+} from './gates.ts'
 export { isReadOnlyCall } from './read-only.ts'
 export { releaseRowsOf } from './release-detail.ts'
 export type {

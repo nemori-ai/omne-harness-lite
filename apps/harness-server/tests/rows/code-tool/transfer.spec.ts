@@ -29,7 +29,7 @@ import {
 } from './background-support.ts'
 
 const ASKS_A_PERSON = [
-  'const out = await Shell.execute({ script: "echo asked-done" })',
+  'const out = await Shell.execute({ script: "echo asked-done", outside: "host" })',
   'return { out: out.stdout.trim() }',
 ].join('\n')
 

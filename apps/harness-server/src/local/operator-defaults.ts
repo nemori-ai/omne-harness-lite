@@ -812,6 +812,26 @@ const executionHost = (
       }),
 })
 
+/** Everything this system keeps is out of sight of a command but the tools and skills it installed; it works only in the two places sessions work in. */
+const executionSandbox = (
+  { stateDir, settingsFile, assetsRoot, storageRoot }: LocalOperatorInput['locations'],
+  { workspace }: Pick<ServerSettings, 'workspace'>,
+  path: ReturnType<typeof pathsOf>,
+) => {
+  const state = stateDir ?? path.dirname(storageRoot)
+  const { copiesDirectory } = workspaceRow({ storageRoot }, path)
+  return {
+    own: {
+      roots: [state, ...(settingsFile === undefined ? [] : [path.dirname(settingsFile)])],
+      shown: [assetsRoot],
+      worked: [path.join(state, 'workspace'), workspace, copiesDirectory],
+    },
+    stateDirectory: path.join(state, 'sandbox-host'),
+    cacheDirectory: path.join(state, 'sandbox-cache'),
+    connectionsDirectory: path.join(state, 'connections'),
+  }
+}
+
 /** The largest file `Files` publishes, from the product limits of the media row of the distribution. */
 function publishMaxBytesFrom(rows: ReleaseRows): number {
   const media = mediaConfig.safeParse(rows.get('media') ?? {})
@@ -943,6 +963,9 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
     ...(rows.has('workspace') ? ([['workspace', workspaceRow(locations, path)]] as const) : []),
     ['execution-host', executionHost(locations.hostFilesDir, path, settings)],
+    ...(rows.has('execution-sandbox')
+      ? ([['execution-sandbox', executionSandbox(locations, settings, path)]] as const)
+      : []),
     [
       'loop-extension',
       {

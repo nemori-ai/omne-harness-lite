@@ -37,7 +37,7 @@ export function createReleaseProgramCalls(ctx: Context): LocalProgramCalls<unkno
     view: () => releaseCatalogViewOf(ctx),
     held: (access, name) => currentHeldTool(ctx, access, name),
     sourced: () => sourcedEntriesOf(ctx),
-    places: toolPlacesOf(),
+    places: toolPlacesOf(ctx),
     ...toolSettingReadsOf(ctx),
     courseOf: modelsCoursesOf(ctx),
     answeredByDomain: domainAnswersOf(ctx),

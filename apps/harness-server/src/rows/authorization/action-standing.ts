@@ -7,7 +7,12 @@ import {
 } from '@omne-harness/authorization'
 import type { ActingForTenantPrincipal } from '@omne-harness/identity'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { ToolActionResolution, ToolGate } from '@omne-harness/tool-contract'
+import {
+  reachGateOf,
+  type ToolActionResolution,
+  type ToolDefinition,
+  type ToolGate,
+} from '@omne-harness/tool-contract'
 import { toolCapability, type PermissionDeclaration } from '../../entry/permission-declarations.ts'
 import { releaseToolConsumer, type ForwardRequestPorts } from '../../entry/tool-forward-requests.ts'
 import type { ToolCallTargets } from '../../entry/tool-action-resolution.ts'
@@ -85,7 +90,7 @@ export type ActionStanding = Readonly<{
 
 function gateOf(
   { declarations }: ActionStandingPorts,
-  { tenant }: Asked,
+  { tenant }: Pick<Asked, 'tenant'>,
   judged: Judged,
   target: string | undefined,
 ) {
@@ -105,16 +110,71 @@ function gateOf(
   }
 }
 
-/** Whether a tool of a session would do this for it now, by the same judgement a call of it gets. Nothing is done, and nobody is asked. */
+type Lands = string | undefined
+
+/** By the same judgement a call gets. Nothing is done, and nobody is asked. `by`: what released it. */
+async function stoodAt(
+  ports: ActionStandingPorts,
+  { principal, tenant, execution }: Asked,
+  judged: Standing,
+  lands: Lands,
+): Promise<ActionStanding & Readonly<{ by: string | null }>> {
+  const { rules, admission, permission } = ports
+  if (rules === undefined) return { stands: 'denied', gate: null, by: null }
+  const { effectiveArguments } = judged
+  const target = { owner: 'agent', kind: 'reading', key: canonicalText([execution]) }
+  const argumentsDigest = effectiveArgumentsOf(effectiveArguments)
+  const identity = await identityOf(admission, { principal, tenant }, target, argumentsDigest)
+  let by: string | null = null
+  const seen: typeof permission = permission && {
+    async check(input) {
+      const decision = await permission.check(input)
+      if (decision.kind === 'allow') ({ by } = decision.release)
+      return decision
+    },
+  }
+  const judge = (one: Judged) =>
+    judgeStanding({ rules, identity, target, argumentsDigest, permission: seen }, one, of => ({
+      principal,
+      tenant,
+      operation: readingPermissionOperation(execution),
+      capability: { ...one.capability },
+      definition: { ...one.definition },
+      effectiveArguments,
+      gate: { ...of },
+      ...(of.targeted === true && lands !== undefined ? { target: lands } : {}),
+      ...(one.carrier === true ? { carrier: true as const } : {}),
+      origin: { kind: 'session-reading', execution },
+    }))
+  const { under, ...own } = judged
+  const bottom =
+    under === undefined
+      ? null
+      : await judge({ ...own, gate: { kind: 'gate', gate: under }, carrier: true })
+  const answer = bottom === null || bottom.kind === 'allow' ? await judge(own) : bottom
+  const gate = gateOf(ports, { tenant }, judged, lands)
+  const { gate: before } = judged
+  const asksEach = before.kind !== 'ungated' && before.gate.ceiling === 'ask'
+  const each = asksEach ? { asksEach } : {}
+  if (answer.kind === 'allow') {
+    const isOnce = by === 'once'
+    return { stands: 'allowed', gate, by, ...each, ...(isOnce && { isOnce }) }
+  }
+  if (answer.kind === 'ask') return { stands: 'asks', gate, by: null, ...each }
+  const isForNow =
+    answer.kind === 'unavailable' || (answer.kind === 'undecidable' && answer.passing === true)
+  return { stands: isForNow ? 'unavailable' : 'denied', gate, by: null }
+}
+
+/** Whether a tool of a session would do this for it now. */
 export const actionStandingOf =
   (ports: ActionStandingPorts) =>
   async (asked: Asked, call: ToolCallAsked): Promise<ActionStanding> => {
-    const { rules, admission, permission } = ports
-    if (rules === undefined) return { stands: 'denied', gate: null }
+    if (ports.rules === undefined) return { stands: 'denied', gate: null }
     const judged = await actionOf(ports, asked, call)
     if (judged === null) return { stands: 'denied', gate: null }
     if (judged === 'unavailable') return { stands: 'unavailable', gate: null }
-    const { principal, tenant, execution } = asked
+    const { principal, tenant } = asked
     const { effectiveArguments, definition } = judged
     const landing =
       judged.target === true
@@ -124,48 +184,43 @@ export const actionStandingOf =
           : ({ kind: 'target', ...judged.target } as const)
     if (landing?.kind === 'unavailable') return { stands: 'unavailable', gate: null }
     const lands = landing?.kind === 'target' ? landing.key : undefined
-    const target = { owner: 'agent', kind: 'reading', key: canonicalText([execution]) }
-    const argumentsDigest = effectiveArgumentsOf(effectiveArguments)
-    const identity = await identityOf(admission, { principal, tenant }, target, argumentsDigest)
-    let by: string | null = null
-    const seen: typeof permission = permission && {
-      async check(input) {
-        const decision = await permission.check(input)
-        if (decision.kind === 'allow') ({ by } = decision.release)
-        return decision
-      },
-    }
-    const judge = (one: Judged) =>
-      judgeStanding({ rules, identity, target, argumentsDigest, permission: seen }, one, of => ({
-        principal,
-        tenant,
-        operation: readingPermissionOperation(execution),
-        capability: { ...one.capability },
-        definition: { ...one.definition },
-        effectiveArguments,
-        gate: { ...of },
-        ...(of.targeted === true && lands !== undefined ? { target: lands } : {}),
-        ...(one.carrier === true ? { carrier: true as const } : {}),
-        origin: { kind: 'session-reading', execution },
-      }))
-    const { under, ...own } = judged
-    const bottom =
-      under === undefined
-        ? null
-        : await judge({ ...own, gate: { kind: 'gate', gate: under }, carrier: true })
-    const answer = bottom === null || bottom.kind === 'allow' ? await judge(own) : bottom
-    const gate = gateOf(ports, asked, judged, lands)
-    const { gate: before } = judged
-    const asksEach = before.kind !== 'ungated' && before.gate.ceiling === 'ask'
-    const each = asksEach ? { asksEach } : {}
-    if (answer.kind === 'allow') {
-      const isOnce = by === 'once'
-      return { stands: 'allowed', gate, ...each, ...(isOnce && { isOnce }) }
-    }
-    if (answer.kind === 'ask') return { stands: 'asks', gate, ...each }
-    const isForNow =
-      answer.kind === 'unavailable' || (answer.kind === 'undecidable' && answer.passing === true)
-    return { stands: isForNow ? 'unavailable' : 'denied', gate }
+    const { by: _by, ...stands } = await stoodAt(ports, asked, judged, lands)
+    return stands
+  }
+
+/** A call that runs, as it was fixed when it was accepted. */
+export type RunningCall = Readonly<{
+  definition: ToolDefinition
+  command: string | null
+  effectiveArguments: string
+}>
+export type ReachStanding =
+  /** `isKnown`: let through because the tool brings it along, not because somebody decided. */
+  | Readonly<{ stands: 'allowed'; by: string; isKnown: boolean }>
+  | Readonly<{ stands: Exclude<ActionStands, 'allowed'> }>
+
+/** Whether what a running call started may connect to this destination: as if the call had named it. */
+export const reachStandingOf =
+  (ports: ActionStandingPorts) =>
+  async (
+    asked: Asked,
+    { definition, command, effectiveArguments }: RunningCall,
+    destination: string,
+  ): Promise<ReachStanding> => {
+    const found = reachGateOf(definition, command)
+    if (found === undefined) return { stands: 'denied' }
+    const { gate, under } = found
+    const judged = {
+      capability: toolCapability(definition.name),
+      definition: definition.adoption,
+      effectiveArguments,
+      gate: { kind: 'gate', gate },
+      ...(under === undefined ? {} : { under }),
+    } as const
+    const { stands, by } = await stoodAt(ports, asked, judged, destination)
+    if (stands !== 'allowed') return { stands }
+    const isKnown = by === 'verdict' && gate.known?.includes(destination) === true
+    return { stands, by: by ?? 'rule', isKnown }
   }
 
 export const sessionActionStandingKey = 'sessionActionStanding'
@@ -176,10 +231,12 @@ export const sessionActionStandingKey = 'sessionActionStanding'
  */
 export class SessionActionStanding extends Service {
   readonly of: (asked: Asked, call: ToolCallAsked) => Promise<ActionStanding>
+  readonly reaching: ReturnType<typeof reachStandingOf>
 
-  constructor(ctx: Context, of: SessionActionStanding['of']) {
+  constructor(ctx: Context, ports: ActionStandingPorts) {
     super(ctx, sessionActionStandingKey)
-    this.of = of
+    this.of = actionStandingOf(ports)
+    this.reaching = reachStandingOf(ports)
   }
 }
 

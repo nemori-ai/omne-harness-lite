@@ -107,7 +107,7 @@ export function createReleaseToolsCapability(ctx: Context, config: ToolsCapabili
       held: (access, name) => currentHeldTool(ctx, access, name),
       admitted: (consumer, target, match) => wasAdmittedTarget(ctx, consumer, target, match),
       sourced: () => sourcedEntriesOf(ctx),
-      places: toolPlacesOf(),
+      places: toolPlacesOf(ctx),
     }),
     reader: () => reader,
     attemptMs: config.attemptMs,

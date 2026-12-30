@@ -303,7 +303,7 @@ describe('the official loop on the release tree, as a person walks a session tha
           const { session } = await officialSession(tree, dir)
           await askingPermission(tree, session)
           const code = [
-            'const ran = await Shell.execute({ script: "echo nested-done" })',
+            'const ran = await Shell.execute({ script: "echo nested-done", outside: "host" })',
             'return ran.stdout.trim()',
           ].join('\n')
           await send(

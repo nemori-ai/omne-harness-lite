@@ -47,11 +47,7 @@ import { sessionAuthorizationWriter } from './session-authorization-writer.ts'
 import { createTenantPicks } from './tenant-picks.ts'
 import { tenantPermissionDeclarations } from '../../entry/permission-declarations.ts'
 import { tenantSettingsKey } from '../governance/tenant-settings-service.ts'
-import {
-  actionStandingOf,
-  SessionActionStanding,
-  sessionActionStandingKey,
-} from './action-standing.ts'
+import { SessionActionStanding, sessionActionStandingKey } from './action-standing.ts'
 import { fileReadingOf, SessionFileReading, sessionFileReadingKey } from './file-reading.ts'
 import { currentPermissionOf } from './current-permission.ts'
 import { toolCatalogKey, toolReleaseDetailsKey } from '@omne-harness/tool-cordis-contract/cordis'
@@ -152,7 +148,7 @@ const plugin: Plugin.Object = {
       view: () => releaseCatalogViewOf(ctx),
       held: (access: Access<unknown>, name: string) => currentHeldTool(ctx, access, name),
       sourced: () => sourcedEntriesOf(ctx),
-      places: toolPlacesOf(),
+      places: toolPlacesOf(ctx),
     }
     const resolution = createToolActionResolution(forwarding)
     const labeling = createToolCallLabeling({
@@ -166,7 +162,7 @@ const plugin: Plugin.Object = {
     })
     const readPermission = () => (active ? permission : undefined)
     new SystemActionAuthorizationImpl(ctx, ports.systemActions, () => active)
-    const standing = actionStandingOf({
+    const standing = new SessionActionStanding(ctx, {
       ...forwarding,
       rules: actionRules,
       admission: ports.admission,
@@ -175,8 +171,7 @@ const plugin: Plugin.Object = {
       targets: labeling,
       declarations: tenant => tenantPermissionDeclarations(ctx, tenant),
     })
-    new SessionActionStanding(ctx, standing)
-    new SessionFileReading(ctx, fileReadingOf(standing))
+    new SessionFileReading(ctx, fileReadingOf(standing.of))
     new SessionAccessCheckImpl(ctx, createSessionAccessCheck(ports))
     new AgentAccessCheckImpl(ctx, createAgentAccessCheck(ports))
     new ActionAdmissionImpl(

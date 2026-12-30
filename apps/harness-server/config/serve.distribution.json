@@ -757,6 +757,11 @@
       "config": {}
     },
     {
+      "id": "execution-sandbox",
+      "plugin": "executionSandboxRow",
+      "config": {}
+    },
+    {
       "id": "execution-host",
       "plugin": "executionHost",
       "config": {}
