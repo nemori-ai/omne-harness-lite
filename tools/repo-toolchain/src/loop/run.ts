@@ -11,7 +11,7 @@ import { memberOf, revisionGraph, workingGraph, type DependencyGraph } from '../
 import { buildReport, isMeasuredSource, type Report } from '../metrics/report.ts'
 import { baseTextsOf, collectMemberSources } from '../metrics/sources.ts'
 import { isTestPath, type SourceFile } from '../core/rule.ts'
-import { writeArtifacts } from './artifacts.ts'
+import { writeArtifacts, type Artifact } from './artifacts.ts'
 import { judgeMember, type MemberBaseline, type MemberBudget } from './budget.ts'
 import { readCatalogue } from './catalogue.ts'
 import { readLoopConfig, type IndicatorId, type LoopConfig } from './config.ts'
@@ -83,6 +83,28 @@ const STATUS = 'status.json'
 const CONFORMANCE = 'conformance.json'
 const ARCHITECTURE = 'architecture.json'
 const JSON_ARTIFACTS = [STATUS, CONFORMANCE, ARCHITECTURE]
+
+/** The two large readings as files of their own, and what the rest says of them. */
+function splitSensors(sensors: Sensors): { files: Artifact[]; inline: object } {
+  const { conformance, architecture } = sensors
+  return {
+    files: [
+      { name: CONFORMANCE, json: bodyOf(conformance) },
+      { name: ARCHITECTURE, json: bodyOf(map(architecture, assembly => assembly.current)) },
+    ],
+    inline: {
+      ...sensors,
+      conformance: kept(conformance, CONFORMANCE),
+      architecture: kept(architecture, ARCHITECTURE),
+    },
+  }
+}
+
+const withArchitecture = (own: Explain, { assemblyDelta, conformance }: Sensors): Explain => ({
+  ...own,
+  assemblyDelta,
+  conformance,
+})
 
 const bodyOf = <T>(reading: Reading<T>): T | undefined =>
   reading.status === 'data' ? reading.data : undefined
@@ -636,9 +658,9 @@ export async function runLoopStatus(
         : `；趋势文件第 ${trend.badLines.join('、')} 行读不了，已跳过`),
   ]
   const ownExplain = change === undefined ? undefined : explainOf(root, report, sensors, change)
+  const { files: details, inline } = splitSensors(sensors)
   const unwritten = writeArtifacts(outDir, [
-    { name: CONFORMANCE, json: bodyOf(sensors.conformance) },
-    { name: ARCHITECTURE, json: bodyOf(map(sensors.architecture, assembly => assembly.current)) },
+    ...details,
     {
       name: STATUS,
       json: {
@@ -660,11 +682,7 @@ export async function runLoopStatus(
         explain: ownExplain ?? null,
         members: budgets,
         overBudget,
-        sensors: {
-          ...sensors,
-          conformance: kept(sensors.conformance, CONFORMANCE),
-          architecture: kept(sensors.architecture, ARCHITECTURE),
-        },
+        sensors: inline,
         catalogue,
       },
     },
@@ -679,14 +697,7 @@ export async function runLoopStatus(
     notes: [...notes, `产物：${outDir}/status.md 与 ${JSON_ARTIFACTS.join('、')}`, ...unwritten],
     hardLines,
     indicators,
-    explain:
-      ownExplain === undefined
-        ? undefined
-        : {
-            ...ownExplain,
-            assemblyDelta: sensors.assemblyDelta,
-            conformance: sensors.conformance,
-          },
+    explain: ownExplain && withArchitecture(ownExplain, sensors),
     architecture: sensors.architecture,
     explainTop: config.explainTop,
     overBudget,

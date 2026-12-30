@@ -1,10 +1,9 @@
 import { closeSync, mkdirSync, openSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** Levels written line by line. Below them one value is one string, which no single one outgrows. */
+/** Levels written line by line; below them one value is one string. */
 const SPLIT_LEVELS = 4
 
-/** Pieces are small and many; they reach the file in chunks of about this many characters. */
 const CHUNK = 1 << 20
 
 const isSplit = (value: unknown, levels: number): value is object =>
@@ -60,11 +59,8 @@ export type Artifact =
   | Readonly<{ name: string; json: unknown }>
   | Readonly<{ name: string; lines: readonly string[] }>
 
-/**
- * Writes each artifact on its own and answers a line for each that could not be written: what was
- * measured still gets reported when a disk is full. An older file of that name goes first, so it never
- * stands for this run; JSON that is undefined leaves none.
- */
+// An older file of the name goes first, so it never stands for this run; undefined JSON leaves none.
+/** Writes each artifact on its own, and answers a line for each that could not be written. */
 export function writeArtifacts(directory: string, artifacts: readonly Artifact[]): string[] {
   return artifacts.flatMap(artifact => {
     const path = join(directory, artifact.name)

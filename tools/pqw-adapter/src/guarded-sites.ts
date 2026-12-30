@@ -21,7 +21,6 @@ export interface GuardedRun {
   readonly cpus: number
 }
 
-/** A run may take this many times what it took unbroken, and a minute more for a busy machine. */
 const DEFAULT_FACTOR = 4
 const ALLOWANCE_MS = 60_000
 const WORKERS = 2
@@ -36,7 +35,6 @@ const passed = (outcome: Outcome) => outcome.code === 0
 interface Lane {
   build(): Promise<Outcome>
   test(guard: Guard, timeoutMs?: number): Promise<Outcome>
-  /** Runs with the file broken in this sandbox, and puts its bytes back whatever happens. */
   broken<T>(site: Site, run: () => Promise<T>): Promise<T>
 }
 
@@ -75,7 +73,7 @@ function laneAt(sandbox: string, member: string, exec: MutationContext['exec']):
   }
 }
 
-/** The guards pass on the unbroken copy; answers how long each may take, or what did not pass. */
+/** How long each guard may take, from its run on the unbroken copy, or what did not pass there. */
 async function baseline(
   lane: Lane,
   guards: readonly Guard[],
@@ -129,7 +127,6 @@ function merged(result: PqwMutation, judged: ReadonlyMap<Site, Judged>): PqwMuta
 const measured = ({ summary, sites = [] }: PqwMutation) =>
   summary.valid === true || sites.every(site => site.verdict === 'uncovered')
 
-/** Lays out one sandbox per lane, runs in them, and leaves none behind. */
 async function inLanes<T>(
   sandboxes: readonly string[],
   open: (sandbox: string) => Lane,
@@ -144,7 +141,6 @@ async function inLanes<T>(
   }
 }
 
-/** The verdict of the guards on each site, or why there is none. */
 async function judgeAll(
   open: readonly Site[],
   guards: readonly Guard[],
@@ -179,10 +175,7 @@ async function judgeAll(
   })
 }
 
-/**
- * Judges again, by the guards of its file, each site the member's own fast tier left alive or never
- * reached: one at a time in a sandbox, break the source, build the member, run the named tests.
- */
+/** Judges again, by the guards of its file, each site the member's own fast tier did not kill. */
 export async function recheckGuarded(
   mutation: MemberMutation,
   member: ChangedMember,

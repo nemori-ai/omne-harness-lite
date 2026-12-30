@@ -21,11 +21,8 @@ export type Executor = (command: Command) => Promise<Outcome>
 
 const STOPS = ['SIGHUP', 'SIGINT', 'SIGTERM'] as const
 
-/**
- * Stops the group of a child after `timeoutMs`. A group of its own does not hear the signals of this
- * terminal, so while the child runs they are passed on. Answers how to stop watching, and whether the
- * time ran out.
- */
+// A group of its own does not hear the signals of this terminal: they are passed on.
+/** Stops the group of a child after `timeoutMs`; the answer ends the watch and says whether it did. */
 function watch(child: ChildProcess, timeoutMs: number): () => boolean {
   let timedOut = false
   const stop = () => {

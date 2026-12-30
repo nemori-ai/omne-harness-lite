@@ -6,7 +6,6 @@ import { syntaxOf } from '@omne-harness/repo-toolchain/core/syntax'
 const SPEC_FILE = /\.(?:spec|test)\.[cm]?[jt]sx?$/u
 const SLOW_FILE = /(?:\/\/|\*)\s*@module-tag\s+slow\b/u
 const CONDITIONS = new Set(['skipIf', 'runIf'])
-/** Members of the chain that take arguments of their own: the call that names the test comes after. */
 const INTERMEDIATE = new Set(['each', 'for', 'extend', 'scoped', 'override', ...CONDITIONS])
 
 const TIERS = [
@@ -22,7 +21,6 @@ interface Test {
   readonly condition: ts.Node | undefined
 }
 
-/** The name a chain starts from and the members after it: `it.skipIf(c).each(rows)` is `it`, skipIf, each. */
 function chainOf(callee: ts.Expression): { name: string; members: string[] } | undefined {
   if (ts.isIdentifier(callee)) return { name: callee.text, members: [] }
   if (ts.isCallExpression(callee)) return chainOf(callee.expression)
@@ -58,10 +56,8 @@ function optionsOf(call: ts.CallExpression): { slow: boolean; skipped: boolean }
   }
 }
 
-/**
- * The call that names a test or a suite, read the way `astParseFile` of vitest reads it. One difference:
- * vitest takes any call of a name such as `testingTenant` for a test, and keeps the file by that luck.
- */
+// Unlike vitest, which takes any call named `test…` for a test and keeps the file by that luck.
+/** The call that names a test or a suite, read as `astParseFile` of vitest reads it. */
 function readCall(call: ts.CallExpression, around: Test): (Test & { suite: boolean }) | undefined {
   const callee = call.expression
   const chain = chainOf(callee)

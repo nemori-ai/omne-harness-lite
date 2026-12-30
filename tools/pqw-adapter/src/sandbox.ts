@@ -2,11 +2,8 @@ import { constants, cpSync, mkdirSync, readdirSync, rmSync, symlinkSync } from '
 import { join } from 'node:path'
 import type { WorkspaceMember } from '@omne-harness/repo-toolchain/core/workspace'
 
-/**
- * The members a sandbox needs as copies: the changed one, the one whose tests run, and every member
- * between them. A linked member resolves its own imports in the real tree, so it would load the
- * unchanged build of the changed member.
- */
+// A linked member resolves its imports in the real tree, and would load the unbroken build.
+/** The members a sandbox needs as copies: the changed one, that of the tests, and those between. */
 export function copiedMembers(
   changed: string,
   tests: string,
@@ -31,11 +28,7 @@ export function copiedMembers(
 
 const NOTHING: WorkspaceMember = { path: '', name: '', scripts: {}, dependencies: [] }
 
-/**
- * Lays out the repository at `sandbox` with the named members as copies and everything else as links,
- * so a source broken there never touches the working tree. Links inside a copy stay relative: they
- * reach the other copies, and the installed packages through the linked root `node_modules`.
- */
+/** Lays out the repository at `sandbox`: the named members as copies, everything else as links. */
 export function layOut(root: string, sandbox: string, copies: readonly string[]): void {
   rmSync(sandbox, { recursive: true, force: true })
   const lay = (directory: string) => {
