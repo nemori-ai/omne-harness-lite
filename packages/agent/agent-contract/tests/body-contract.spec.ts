@@ -71,8 +71,8 @@ const rows: readonly Row[] = [
     definitionReason: 'malformed',
   },
   {
-    label: 'an inheritance from anything but the official layer',
-    content: { ...legal, inherit: { from: 'tenant', categories: ['tool'] } },
+    label: 'an inheritance from a layer none can be taken from',
+    content: { ...legal, inherit: { from: 'workspace', categories: ['tool'] } },
     rejected: 'invalid-inherit',
     definitionReason: 'malformed',
   },

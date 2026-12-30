@@ -117,7 +117,13 @@ describe('what the release brings is on the points of the categories', () => {
           named('model-provider', ['fal', 'openai', 'openrouter']),
         )
         expect(official('AgentDefinition').sort()).toEqual(
-          named('AgentDefinition', ['coding', 'deep-research', 'examiner', 'general-purpose']),
+          named('AgentDefinition', [
+            'coding',
+            'deep-research',
+            'examiner',
+            'general-purpose',
+            'research-designer',
+          ]),
         )
         expect(official('skill').sort()).toEqual(
           named('skill', [
@@ -128,7 +134,14 @@ describe('what the release brings is on the points of the categories', () => {
             'deep-research',
             'drb',
             'extending-the-app',
-            'research-visuals',
+            'research-check',
+            'research-coverage',
+            'research-design',
+            'research-evidence',
+            'research-judgment',
+            'research-question',
+            'research-report',
+            'research-sources',
             'skill-authoring',
             'skin-authoring',
             'watch-and-report',

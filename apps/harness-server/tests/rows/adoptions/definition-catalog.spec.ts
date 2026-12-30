@@ -10,6 +10,7 @@ import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { HeldHolding, OfficialAsset } from '@omne-harness/assets'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { skillCategoryPlugin } from '@omne-harness/skill-host-local/cordis'
+import { mcpCategoryPlugin } from '@omne-harness/mcp-host-local/cordis'
 import { toolBodyContract, toolCategoryDisplay } from '@omne-harness/tool-contract'
 import { toolToolsPoint } from '@omne-harness/tool-cordis-contract/cordis'
 import { expect, it } from 'vitest'
@@ -93,6 +94,7 @@ async function treeOf(definitions: readonly OfficialAsset[], options: Tree = {})
     await ctx.plugin(assetCategoriesPlugin)
     await ctx.plugin(toolCategoryPlugin)
     await ctx.plugin(skillCategoryPlugin)
+    await ctx.plugin(mcpCategoryPlugin)
     await ctx.plugin(tenantAssets(options))
     await new Promise<void>(resolve => setImmediate(resolve))
   }
@@ -130,7 +132,7 @@ it('lists the definitions of the release to a tenant, each with its name, type a
     {
       name: 'deep-research',
       type: 'master',
-      summary: expect.stringMatching(/^Researches a question in depth/u),
+      summary: expect.stringMatching(/^Finds out what is so, in depth/u),
     },
     {
       name: 'examiner',
@@ -141,6 +143,11 @@ it('lists the definitions of the release to a tenant, each with its name, type a
       name: 'general-purpose',
       type: 'master',
       summary: expect.stringMatching(/^Works on anything the user brings/u),
+    },
+    {
+      name: 'research-designer',
+      type: 'non-master',
+      summary: expect.stringMatching(/^Makes one finished report into a page/u),
     },
   ])
 })
@@ -205,8 +212,9 @@ it('a tenant that never had assets holds nothing, and that is known: it sees eve
     'deep-research',
     'examiner',
     'general-purpose',
+    'research-designer',
   ])
-  expect(await catalog.definitionReferences(fixtureTenant('a'))).toHaveLength(4)
+  expect(await catalog.definitionReferences(fixtureTenant('a'))).toHaveLength(5)
   expect(await catalog.unusableTo(fixtureTenant('a'))).toEqual([])
 })
 

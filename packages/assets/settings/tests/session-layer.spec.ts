@@ -107,10 +107,23 @@ describe('an item a session may have its own value of', () => {
     }
   })
 
-  it('means what it meant before a session could have its own', () => {
-    expect(settingsIdentity(definitionOf(open))).toEqual(
-      settingsIdentity(definitionOf(item('unlimited'))),
-    )
+  it('means what it meant before a session could have its own, whichever sessions those are', () => {
+    const some = item('unlimited', { perSession: true, sessionsOf: ['researcher'] })
+    for (const each of [open, some])
+      expect(settingsIdentity(definitionOf(each))).toEqual(
+        settingsIdentity(definitionOf(item('unlimited'))),
+      )
+  })
+
+  it('is kept to some agents, or told where a session begins, only when a session can have its own', () => {
+    const told = { presentation: { ...open.presentation, opening: 'It costs more.' } }
+    const none = item('x', { sessionsOf: [], perSession: true })
+    expect(defineSettings(definitionOf(none)).kind).toBe('invalid_input')
+    for (const more of [{ sessionsOf: ['researcher', 'writer'] }, told]) {
+      expect(defineSettings(definitionOf(item('x', more))).kind).toBe('invalid_input')
+      const given = item('x', { ...more, perSession: true })
+      expect(defineSettings(definitionOf(given)).kind).toBe('defined')
+    }
   })
 })
 

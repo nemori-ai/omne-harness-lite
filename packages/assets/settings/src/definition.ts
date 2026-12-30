@@ -95,9 +95,17 @@ function standingHolds({ presentation, category, ...item }: SettingItem): boolea
   return category !== 'governance' && item.default.kind === 'value'
 }
 
-const openLayers = ({ perSession, sensitivity, category, merge }: SettingItem): boolean =>
-  perSession !== true ||
-  (sensitivity === 'ordinary' && category === 'preference' && merge === 'override')
+const openLayers = ({
+  perSession,
+  sessionsOf,
+  presentation,
+  sensitivity,
+  category,
+  merge,
+}: SettingItem): boolean =>
+  perSession === true
+    ? sensitivity === 'ordinary' && category === 'preference' && merge === 'override'
+    : sessionsOf === undefined && presentation.opening === undefined
 
 function semanticMetadata(item: SettingItem): boolean {
   const schema = item.valueSchema
@@ -139,7 +147,7 @@ export type SettingsIdentity = Readonly<{
   definitionId: string
   groups: readonly Readonly<{ id: string; parentId: string | null }>[]
   items: readonly Readonly<
-    Omit<SettingItem, 'presentation' | 'perSession'> & { adoption: string }
+    Omit<SettingItem, 'presentation' | 'perSession' | 'sessionsOf'> & { adoption: string }
   >[]
 }>
 
@@ -151,9 +159,11 @@ export function settingsIdentity(
     providerId: definition.providerId,
     definitionId: definition.definitionId,
     groups: definition.groups.map(({ id, parentId }) => ({ id, parentId })),
-    items: definition.items.map(({ presentation, perSession: _perSession, ...item }) => ({
-      ...item,
-      adoption: presentation.adoption,
-    })),
+    items: definition.items.map(
+      ({ presentation, perSession: _perSession, sessionsOf: _sessionsOf, ...item }) => ({
+        ...item,
+        adoption: presentation.adoption,
+      }),
+    ),
   }
 }

@@ -225,13 +225,14 @@ export type SessionSetting = Readonly<{
   outer: SettingPresence
   effective: Readonly<{ value: SettingPresence; source: 'default' | 'tenant' | 'session' | null }>
   locked: boolean
+  opening?: string
   takes(value: unknown): boolean
 }>
 
 export type SessionSettings = Readonly<{
   read(
     tenant: TenantId,
-    work: Pick<WorkSnapshot, 'changes'>,
+    work: Pick<WorkSnapshot, 'changes' | 'definition' | 'relation'>,
   ): Promise<readonly SessionSetting[] | undefined>
 }>
 

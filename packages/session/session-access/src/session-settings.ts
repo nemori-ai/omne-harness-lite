@@ -63,7 +63,7 @@ const presenceOf = (presence: SettingPresence) =>
 
 function wireOf(setting: SessionSetting): WireSetting {
   const { providerId, definitionId, itemId } = setting.name
-  const { title, purpose, appliesAt, consequence, locked } = setting
+  const { title, purpose, appliesAt, consequence, locked, opening } = setting
   return {
     setting: { providerId, definitionId, item: itemId },
     title,
@@ -78,6 +78,7 @@ function wireOf(setting: SessionSetting): WireSetting {
       value: presenceOf(setting.effective.value),
       source: setting.effective.source,
     },
+    ...(opening === undefined ? {} : { opening }),
   }
 }
 

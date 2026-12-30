@@ -103,7 +103,7 @@ import {
 } from './points.ts'
 import { ArchivedSessions } from './view/archive.tsx'
 import { HeadingVerbs, type SessionVerbStores } from './view/session-verbs.tsx'
-import { SessionOwnSettings } from './model/session-own-settings.ts'
+import { SessionOwnSettings, type GeneralSettings } from './model/session-own-settings.ts'
 import { SessionPins } from './model/session-pins.ts'
 import { ChildSessionsStore } from './model/child-sessions.ts'
 import { CallRecordsStore } from './model/call-records.ts'
@@ -135,6 +135,7 @@ import { sessionPaperItem, sessionPaperPick, sessionParts } from './parts.ts'
 import { sessionSayItem } from './say-item.ts'
 import { sessionKeys } from './session-keys.tsx'
 import { PaperPicker, PaperSession } from './view/paper.tsx'
+import { SessionOpenings } from './view/session-openings.tsx'
 import { ToldFilesOpened, type ToldFileOpener } from './view/others-changed.tsx'
 import { SessionListPanel, SessionListRail } from './view/session-list-panel.tsx'
 import { SidePanel } from './view/side-panel.tsx'
@@ -161,6 +162,8 @@ export type SessionUiOptions = Readonly<{
   workspaceChoices?: ServiceKey<WorkspaceChoiceSource>
   definitionChoices?: ServiceKey<DefinitionChoiceSource>
   definitionPicks?: DefinitionPicks
+  /** Sets for every session what a session can also have of its own. */
+  generalSettings?: ServiceKey<GeneralSettings>
   placeTexts?: PlaceTexts
   pickDirectory?: () => Promise<string | null>
   drbChoices?: ServiceKey<DrbChoiceSource>
@@ -535,6 +538,7 @@ const needsOf = (options: SessionUiOptions) => ({
   modelChoices: needPoint(options.modelChoices, { optional: true }),
   workspaceChoices: needPoint(options.workspaceChoices, { optional: true }),
   definitionChoices: needPoint(options.definitionChoices, { optional: true }),
+  generalSettings: needPoint(options.generalSettings, { optional: true }),
   drbChoices: needPoint(options.drbChoices, { optional: true }),
   attachedPlaces: needPoint(options.attachedPlaces, { optional: true }),
   blockReads: needPoint(options.blockReads, { optional: true }),
@@ -643,6 +647,23 @@ const verbsDrawer =
         tenant={scope}
         session={session}
         {...at}
+      />
+    )
+
+const openingDrawer =
+  (
+    store: SessionOwnSettings,
+    general: Reader<GeneralSettings>,
+    scope: string | undefined,
+  ): NonNullable<ConversationPageProps['opening']> =>
+  session =>
+    scope === undefined ? null : (
+      <SessionOpenings
+        key={session}
+        store={store}
+        general={general}
+        tenant={scope}
+        session={session}
       />
     )
 
@@ -822,6 +843,7 @@ const apply = (
     modelChoices,
     workspaceChoices,
     definitionChoices,
+    generalSettings,
     drbChoices,
     attachedPlaces,
     blockReads,
@@ -927,6 +949,7 @@ const apply = (
                     )
                   }
                   more={verbsDrawer(verbs, workspaces, scope)}
+                  opening={openingDrawer(verbs.settings, generalSettings, scope)}
                   waitingCalls={waitingCalls}
                   attached={attachedLine(
                     placed,
