@@ -6,6 +6,7 @@ import type {
   FailureCategory,
   SqlIdentity,
 } from '@omne-harness/sql-contract'
+import { UNWRITTEN_COMMITS } from '@omne-harness/sql-contract/testing'
 import { operationId } from '@omne-harness/session-contract/testing'
 import { app, TENANT_A, textOf, type App } from './fixtures/app.ts'
 
@@ -167,4 +168,28 @@ describe('a storage refusal keeps its nature (sql-contract 提交拒绝原因的
     })
     expect(await a.accept(TENANT_A, 'session-1', 'io')).toHaveProperty('ok')
   })
+})
+
+describe('looking an operation up', () => {
+  const lookedUp = (a: App) =>
+    a.port.queryOperation({
+      ...a.access(TENANT_A),
+      operation: operationId('accept-any'),
+    })
+
+  it.each(UNWRITTEN_COMMITS)(
+    'a lookup the storage answers with "$name" is unavailable, never "not there", and says why',
+    async ({ answer, lasting, said, name }) => {
+      const a = await started()
+      answerNextCommit(a, answer)
+      const failure = {
+        kind: 'unavailable',
+        diagnostic: expect.stringContaining(name.startsWith('rolled back') ? 'rolled back' : said),
+      }
+      const found = await lookedUp(a)
+      expect(found).toMatchObject({ failure })
+      expect(JSON.stringify(found).includes('cannot run')).toBe(lasting)
+      expect(await lookedUp(a)).toHaveProperty('ok')
+    },
+  )
 })

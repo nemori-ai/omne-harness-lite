@@ -8,7 +8,13 @@ import type {
   CalendarPersistenceFailure,
   CalendarOperationObservation,
 } from '@omne-harness/calendar'
-import type { ReceiptV2, QueryResultV2, CommitResultV2 } from '@omne-harness/sql-contract'
+import {
+  requestIsRefused,
+  type CommitRejectedV2,
+  type CommitResultV2,
+  type QueryResultV2,
+  type ReceiptV2,
+} from '@omne-harness/sql-contract'
 import { canonical, digest, operationRef } from './encoding.ts'
 import { PARTICIPANT, receiptSchema, ackSchema } from './schema.ts'
 
@@ -119,6 +125,10 @@ export function observation(
   }
 }
 
+/** `invalid` ends the operation for good, so it is only for a request that is itself at fault. */
+const refusalOf = ({ reason }: CommitRejectedV2) =>
+  requestIsRefused(reason) ? 'invalid' : 'providerUnavailable'
+
 export function commitResult(
   result: CommitResultV2,
   command: CalendarDispositionCommand,
@@ -132,7 +142,7 @@ export function commitResult(
     case 'unknown':
       return { kind: 'unknown', operationRef: operationRef(command.address) }
     case 'rejected_before_accept':
-      return rejected('providerUnavailable', result.reason)
+      return rejected(refusalOf(result), result.diagnostic ?? result.reason)
   }
 }
 export function acknowledgementResult(
@@ -151,7 +161,7 @@ export function acknowledgementResult(
   }
   if (receipt.kind === 'unknown') return { kind: 'unknown' }
   if (receipt.kind === 'rolled_back') return acknowledgementRollback(receipt, acknowledgement)
-  return { kind: 'rejected', reason: 'providerUnavailable' }
+  return { kind: 'rejected', reason: refusalOf(receipt) }
 }
 function acknowledgementRollback(
   receipt: ReceiptV2,
