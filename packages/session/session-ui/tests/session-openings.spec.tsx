@@ -1,9 +1,13 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { SessionOwnSettings } from '../src/model/session-own-settings.ts'
 import { SessionOpenings } from '../src/view/session-openings.tsx'
 
+// happy-dom leaves the finish of an animation that is cancelled as a rejection nobody handles; a browser does not.
+beforeAll(() => {
+  Object.assign(Element.prototype, { animate: () => ({ cancel: () => undefined }) })
+})
 afterEach(cleanup)
 
 const TENANT =
