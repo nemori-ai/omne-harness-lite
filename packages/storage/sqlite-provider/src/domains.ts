@@ -180,6 +180,7 @@ export class Domains {
     }
     this.seats = new SeatTable(rules, {
       free: () => this.seatFree(),
+      slots: () => this.limit - (this.config.reservedReaderSlots ?? 0),
       took: domain => {
         this.reserved += 1
         this.activateParked(domain)
@@ -544,6 +545,10 @@ export class Domains {
     if (entry?.state !== 'ready') return null
     const owned = (this.config.writeSetLingerMs ?? 0) > 0 && isOwnerDomain(domain)
     return entry.writeSet.open || owned || this.exclusive(domain) ? entry.client : null
+  }
+
+  readyWriter(domain: string): WriterClient | null {
+    return this.peekReady(domain)?.client ?? null
   }
 
   exclusive(domain: string): boolean {

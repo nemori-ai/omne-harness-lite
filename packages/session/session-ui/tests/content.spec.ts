@@ -263,9 +263,41 @@ describe('对话的条目', () => {
     ])
     const [told, bare] = conversationItems(content, false)
     const label = told?.kind === 'marker' ? told.label : ''
-    for (const words of ['已交接 5 次', '工作照常', '细节丢得越多', '实验功能', '不限交接次数'])
+    for (const words of ['已交接 5 次', '这一段再写满', '新开一个会话', '实验功能', '不限交接次数'])
       expect(label).toContain(words)
     expect(bare?.kind).toBe('unknown')
+  })
+  it('V6d 人要求的压缩没做成，按结局各说一句；不是人要求的不说；缺了结局画成占位', () => {
+    const said = (ended: object | undefined) => {
+      const item = conversationItems(
+        mergeHistory(EMPTY_CONTENT, [
+          plainEntry(
+            '1',
+            '1',
+            'session.compaction-ended',
+            (ended === undefined ? {} : { ended }) as never,
+          ),
+        ]),
+        false,
+      )[0]
+      return item?.kind === 'marker' ? item.label : (item?.kind ?? null)
+    }
+    const words = {
+      'nothing-to-compact': '没有可以压缩的内容',
+      'handoffs-spent': '不限交接次数',
+      cancelled: '被取消了',
+      failed: '前面的内容都还在',
+      'adoption-refused': '前面的内容都还在',
+      'cannot-fit': '前面的内容都还在',
+    }
+    for (const [ending, part] of Object.entries(words)) {
+      expect(said({ ending, calledFor: 'requested' })).toMatch(
+        new RegExp(`^没有压缩.*${part}`, 'u'),
+      )
+      for (const calledFor of ['budget', 'before-rewrite'])
+        expect(said({ ending, calledFor })).toBeNull()
+    }
+    expect(said(undefined)).toBe('unknown')
   })
   it('V7 进行中的回复画在最后，标为进行中；推理状态块不画', () => {
     const content = withLive([['0', '思考']])

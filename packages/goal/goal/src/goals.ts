@@ -29,6 +29,7 @@ import type {
   PortRead,
   ReconcileHints,
 } from './ports.ts'
+import { keepProposal } from './proposals.ts'
 import type { GoalSessions } from './sessions-port.ts'
 import type { GoalStore } from './store.ts'
 import { done, refused, UNAVAILABLE } from './answers.ts'
@@ -63,8 +64,18 @@ export function createGoals(
 ): Goals & GoalChecking & GoalReconciling & GoalStanding {
   const { store } = deps
   const writing = createWriting(deps)
-  const { barred, settle, factsOf, written, deliver, tellClosure, hand, watch, settleOwed } =
-    writing
+  const {
+    barred,
+    settle,
+    factsOf,
+    written,
+    deliver,
+    closeCards,
+    tellClosure,
+    hand,
+    watch,
+    settleOwed,
+  } = writing
 
   /** What bars the working agent from what it asks of its own goal. A session that examines for a goal is refused it: it has two commands, and they are of that goal. */
   async function ofTheWorker(
@@ -113,15 +124,17 @@ export function createGoals(
       )
     },
 
-    async propose(caller, { session, proposal }) {
+    async propose(caller, { session, proposal, asks }) {
       const stop = await ofTheWorker(caller, session, 'propose')
       if (stop !== null) return stop
       const facts = await factsOf(caller.tenant, session)
       if ('kind' in facts) return facts
-      const read = await store.latest(caller.tenant, goalKey(session))
-      if (read.kind === 'unavailable') return UNAVAILABLE
-      const described = describeProposal(read.value, proposal, facts.attendance, facts.rules)
-      return 'refusal' in described ? refused(described.refusal) : done(described.proposed)
+      return keepProposal(settle, {
+        tenant: caller.tenant,
+        session,
+        asks,
+        describe: current => describeProposal(current, proposal, facts.attendance, facts.rules),
+      })
     },
 
     async confirm(caller, input) {
@@ -183,6 +196,7 @@ export function createGoals(
       if (owing.kind === 'unavailable') return
       for (const record of owing.value) {
         let current = await deliver(tenant, record)
+        current = await closeCards(tenant, current)
         current = await tellClosure(tenant, current)
         current = await hand(tenant, current)
         await watch(tenant, current)

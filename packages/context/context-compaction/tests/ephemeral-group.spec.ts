@@ -61,7 +61,7 @@ function encode(entries: readonly Entry[], budgetTokens = 12_000): string {
     input,
     summarized,
     kind: 'compaction',
-    genre: genreOf(summarized),
+    genre: genreOf(summarized, DEFAULT_COMPACTION_CONFIGURATION),
     configuration: DEFAULT_COMPACTION_CONFIGURATION,
     budgetTokens,
     meta,

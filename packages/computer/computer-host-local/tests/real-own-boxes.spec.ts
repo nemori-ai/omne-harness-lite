@@ -29,7 +29,10 @@ async function answers(own: Awaited<ReturnType<typeof agentIn>>, name: string, a
   await sleep(500)
   const box = windows[0]?.window
   if (box === undefined) throw new Error(`no box was told of after ${name}`)
-  await own.inWindow(box).press(answer)
+  // By its words: a panel may list so much that its buttons are not in the first part that is read.
+  await own.inWindow(box).read('text')
+  const on = { called: answer, role: 'button' }
+  await own.inWindow(box).act({ do: 'click', on, times: 1, held: [] })
   await sleep(500)
 }
 

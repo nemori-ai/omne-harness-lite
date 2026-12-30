@@ -63,7 +63,7 @@ const CAUSES = [
   'model-refused',
 ] as const
 const REFUSALS = ['denied', 'invalid', 'unsupported'] as const
-const FITS = ['fixed', 'protected-floor', 'after-compaction'] as const
+const FITS = ['fixed', 'protected-floor', 'after-compaction', 'handoffs-spent'] as const
 const UNDONE = [...COMPACTION_FAILURES, 'cancelled'] as const
 const LIMITS = ['calls', 'transitions'] as const
 const DENIALS = [

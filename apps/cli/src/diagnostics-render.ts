@@ -51,7 +51,9 @@ function reasonOf(cause: SessionRunCause): string | undefined {
     case 'no-reply':
       return `no-reply ${cause.cause ?? 'unknown'} ${cause.upstreamStatus ?? 'unknown'}`
     case 'cannot-fit':
-      return `cannot-fit ${closedOrUnknown(cause.reason)}`
+      return cause.handoffs === 'spent'
+        ? 'cannot-fit handoffs-spent'
+        : `cannot-fit ${closedOrUnknown(cause.reason)}`
     default:
       return cause.kind
   }

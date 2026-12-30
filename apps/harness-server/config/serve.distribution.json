@@ -317,7 +317,7 @@
     {
       "id": "schedule-notification",
       "plugin": "scheduleNotificationRow",
-      "config": {}
+      "config": { "askedChars": 400 }
     },
     {
       "id": "dispatch-notification",
@@ -799,7 +799,7 @@
     {
       "id": "session-handoffs",
       "plugin": "sessionHandoffsRow",
-      "config": {}
+      "config": { "limit": 5 }
     },
     {
       "id": "workspace-outside-files",

@@ -15,10 +15,12 @@ export type {
 } from './default-executor.ts'
 export { DEFAULT_COMPACTION_CONSUMER } from './default-identities.ts'
 export {
+  COMPACTION_PARAMETERS,
   DEFAULT_COMPACTION_CONFIGURATION,
   isDefaultCompactionConfiguration,
 } from './default-configuration.ts'
 export type {
+  CompactionParameter,
   DefaultCompactionConfiguration,
   StateFoldedWzConfiguration,
 } from './default-configuration.ts'

@@ -1,4 +1,4 @@
-import { handedOffEnough, handoffsSoFar, HANDOFF_LIMIT } from '../src/handoff-count.ts'
+import { handedOffEnough, handoffsSoFar } from '../src/handoff-count.ts'
 import { keptChanges } from '../src/kept-declarations.ts'
 import { nextSession, segmentOf } from '../src/segment.ts'
 import type { DeclarationChange, WorkSnapshot } from '../src/values.ts'
@@ -7,6 +7,7 @@ import type { DeclarationChange, WorkSnapshot } from '../src/values.ts'
 type Thread = Pick<WorkSnapshot, 'segment' | 'limitTold' | 'changes'>
 type Work = 'idle' | 'free' | 'held' | 'landed' | 'tells'
 const ITEM = 'setting:["session","handoffs","unlimited"]'
+const HANDOFF_LIMIT = 5
 const LAST = HANDOFF_LIMIT + 2
 
 let thread: Thread = { segment: { ordinal: HANDOFF_LIMIT, from: '1' as never } }
@@ -46,7 +47,7 @@ export const doTenantSets = (to: 'off' | 'on' | 'held-off') => {
   if (lifted()) owed = false
 }
 export const doPrepares = () => {
-  if (work === 'idle') work = handedOffEnough(thread) && !lifted() ? 'held' : 'free'
+  if (work === 'idle') work = handedOffEnough(thread, HANDOFF_LIMIT) && !lifted() ? 'held' : 'free'
 }
 export const doHandsOff = () => {
   if (work !== 'free' || segmentOf(thread) > LAST) return
@@ -69,7 +70,7 @@ export const doCompactsInPlace = () => {
 }
 export const doReadsAgain = () => {
   if (work !== 'landed') return
-  const says = thread.limitTold !== true && handedOffEnough(thread) && !lifted()
+  const says = thread.limitTold !== true && handedOffEnough(thread, HANDOFF_LIMIT) && !lifted()
   work = says ? 'tells' : 'idle'
 }
 export const doTells = () => {
@@ -89,7 +90,8 @@ export const doDies = () => {
 export const invNothingWentWrong = () => faults.length === 0
 export const invToldOnceInASession = () =>
   times <= 1 && (times === 1) === (thread.limitTold === true)
-export const invToldOnlyAtTheLimit = () => thread.limitTold !== true || handedOffEnough(thread)
+export const invToldOnlyAtTheLimit = () =>
+  thread.limitTold !== true || handedOffEnough(thread, HANDOFF_LIMIT)
 /** Held back, not lifted since, and the compaction went through to its end: the person was told. */
 export const invNobodyIsLeftUntold = () => work !== 'idle' || !owed
 export const invTheLastWordHolds = () => set() === (own === 'nothing' ? undefined : own === 'on')

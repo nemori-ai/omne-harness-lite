@@ -1,4 +1,5 @@
 import { readTenantText } from '@omne-harness/public-contract'
+import fc from 'fast-check'
 import { expect, it } from 'vitest'
 import { FreshMarks } from '../src/model/fresh-marks.ts'
 import { FRESH_KEPT } from '../src/model/fresh-files.ts'
@@ -203,4 +204,64 @@ it('keeps the files changed last, and the instances read last as far as there is
   const again = new FreshMarks(fake.client, store)
   expect(again.of({ ...SHOP, instance: 'wsi_59' }).size).toBe(FRESH_KEPT)
   expect(again.of({ ...SHOP, instance: 'wsi_0' }).size).toBe(0)
+})
+
+it('is marked until it is looked at, in whatever order others change it, it is looked at, and the record is read or fails', async () => {
+  const PATHS = ['a', 'b'] as const
+  const which = fc.constantFrom(...PATHS)
+  const act = fc.oneof(
+    fc.record({ kind: fc.constant('changed' as const), path: which }),
+    fc.record({ kind: fc.constant('looked' as const), path: which }),
+    fc.record({ kind: fc.constant('heard' as const) }),
+    fc.record({ kind: fc.constant('answered' as const), isWell: fc.boolean() }),
+  )
+  await fc.assert(
+    fc.asyncProperty(fc.array(act, { maxLength: 24 }), async acts => {
+      const { fake } = setup()
+      const waiting: ((isWell: boolean) => void)[] = []
+      const marks = new FreshMarks({
+        'read-changes': async asked => {
+          const isWell = await new Promise<boolean>(resolve => waiting.push(resolve))
+          if (!isWell) throw new Error('away')
+          return fake.client['read-changes'](asked)
+        },
+      })
+      const doing: Promise<void>[] = []
+      const changedSince = new Map<string, boolean>()
+      const looks = new Map<string, number>()
+      const turn = () => new Promise(resolve => setTimeout(resolve))
+      for (const each of acts) {
+        if (each.kind === 'changed') {
+          fake.record('agent', written(each.path))
+          // One that comes while it is still being looked at may go either way.
+          if ((looks.get(each.path) ?? 0) > 0) changedSince.delete(each.path)
+          else changedSince.set(each.path, true)
+        } else if (each.kind === 'looked') {
+          looks.set(each.path, (looks.get(each.path) ?? 0) + 1)
+          changedSince.set(each.path, false)
+          const done = marks.look({ at: SHOP, path: each.path }).then(() => {
+            looks.set(each.path, (looks.get(each.path) ?? 0) - 1)
+          })
+          doing.push(done)
+        } else if (each.kind === 'heard') doing.push(marks.readOn(SHOP))
+        else {
+          // What is looked at while the record cannot be read is marked again rather than missed.
+          if (!each.isWell && waiting.length > 0)
+            for (const path of PATHS) if ((looks.get(path) ?? 0) > 0) changedSince.delete(path)
+          waiting.shift()?.(each.isWell)
+        }
+        await turn()
+      }
+      doing.push(marks.readOn(SHOP))
+      while (waiting.length > 0) {
+        waiting.shift()?.(true)
+        await turn()
+      }
+      await Promise.all(doing)
+      const fresh = marks.of(SHOP)
+      for (const [path, isChanged] of changedSince)
+        expect([path, fresh.has(path)]).toEqual([path, isChanged])
+    }),
+    { numRuns: 300 },
+  )
 })

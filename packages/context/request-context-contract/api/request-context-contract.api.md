@@ -963,6 +963,7 @@ export type HistoryReadResult = Readonly<{
 export type CompactionContextValue = CompactionContext & Readonly<{
     archive?: string;
     canHandoff?: boolean;
+    handoffsSpent?: boolean;
 }>;
 export type CompactionContextResult = Readonly<{
     kind: 'context';

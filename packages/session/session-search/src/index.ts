@@ -22,7 +22,7 @@ export {
   type SearchCursor,
   type TailPoint,
 } from './cursor.ts'
-export { weightOf, type Closeness, type Weighed } from './closeness.ts'
+export { weightOf, type ClosestLimits, type Closeness, type Weighed } from './closeness.ts'
 export { foldText } from './fold.ts'
 export { followSession, type FollowInput, type FollowStep } from './follow.ts'
 export {

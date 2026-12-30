@@ -9,14 +9,13 @@ const EXAMPLE = [
   '  }',
 ]
 const EXEMPLARS = 'exemplars using this point:'
-const PORTS = 'ports lent now, with what each method takes and answers:'
+const PORTS = 'ports lent now, a line for each method:'
 const exemplarsOf = (count: number) =>
   Array.from({ length: count }, (_, n) => `  exemplar-${n} — ${'s'.repeat(180)}`)
 const portsOf = (count: number) =>
   Array.from({ length: count }, (_, n) => [
-    `  port-${n}`,
-    `    read   takes: ${'t'.repeat(80)}`,
-    `           answers: ${'a'.repeat(80)}`,
+    `  port-${n}.read({ ${'t'.repeat(80)} })`,
+    `  port-${n}.write({ ${'t'.repeat(80)} })`,
   ]).flat()
 const MORE = /\d+ more lines\. Ask for one place on its own/u
 
@@ -32,13 +31,45 @@ it('a member to copy is whole however many exemplars use the point: they are lef
   expect(new TextEncoder().encode(shown.join('\n')).length).toBeLessThanOrEqual(4096)
 })
 
-it('with no member to copy, what the first ports take is what the page is for, and stays', () => {
+it('with no member to copy, what the first ports are is what the page is for, and stays', () => {
   const shown = firstLook(['x', 'server', PORTS, ...portsOf(40), EXEMPLARS, ...exemplarsOf(3)])
-  expect(shown.slice(3, 6)).toEqual(portsOf(1))
+  expect(shown.slice(3, 5)).toEqual(portsOf(1))
   expect(shown.join('\n')).toMatch(MORE)
 })
 
 it('the lines after the exemplars are no exemplars: they stay where those give way', () => {
   const page = ['x', 'server', EXEMPLARS, ...exemplarsOf(40), PORTS, ...portsOf(2), ...EXAMPLE]
-  expect(firstLook(page).slice(-12)).toEqual([PORTS, ...portsOf(2), ...EXAMPLE])
+  expect(firstLook(page).slice(-10)).toEqual([PORTS, ...portsOf(2), ...EXAMPLE])
+})
+
+it('where no exemplar has room, their heading is not left behind on its own', () => {
+  const page = ['x', 'server', PORTS, ...portsOf(19), EXEMPLARS, ...exemplarsOf(3)]
+  const shown = firstLook(page)
+  expect(shown).toEqual(expect.arrayContaining(portsOf(19)))
+  expect(shown).not.toContain(EXEMPLARS)
+})
+
+it('exemplars do not stay without their heading, short as they are: they would read as ports', () => {
+  const short = ['  notes — Stores.', '  card — Draws.']
+  for (let filler = 0; filler < 400; filler += 1) {
+    const page = ['x', 'server', PORTS, `  port-0.read({ ${'t'.repeat(3500 + filler)} })`]
+    const shown = firstLook([...page, `${EXEMPLARS} ${'h'.repeat(90)}`, ...short])
+    const headed = shown.some(line => line.startsWith(EXEMPLARS))
+    expect(shown.some(line => short.includes(line))).toBe(headed)
+  }
+})
+
+it('a line too long is passed over for the shorter ones after it, and the fields stop at the first with no room', () => {
+  const fields = 'what a member is, to every field:'
+  const [short, late] = ['  first: text', '  third: text']
+  const page = ['x', 'server', 'l'.repeat(4200), 'may change: never', fields, short]
+  const shown = firstLook([...page, `  second: ${'l'.repeat(4000)}`, late])
+  expect(shown.filter(line => !MORE.test(line))).toEqual([
+    'x',
+    'server',
+    'may change: never',
+    fields,
+    short,
+  ])
+  expect(shown[2]).toMatch(/^… 3 more lines/u)
 })

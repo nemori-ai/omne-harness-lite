@@ -207,21 +207,11 @@ export function pointRead(
   return succeed(point === null ? { kind: 'none' } : { kind: 'point', point })
 }
 
-function lastOfEachSession(store: Held): ReturnType<typeof epochsOf> {
-  const opened = store.entries.filter(entry => entry.kind === 'session.opened')
-  const epochs = epochsOf(store).toReversed()
-  const ends = [null, ...opened.map(entry => BigInt(entry.id)).toReversed()]
-  return ends.flatMap(end => {
-    const last = epochs.find(([epoch]) => end === null || beganAt(epoch) < end)
-    return last === undefined ? [] : [last]
-  })
-}
-
 function before(store: Held, epoch: string, asking: string, tail: string): ForkPoint | null {
   const from = BigInt(store.fork?.fork.point.position ?? '0')
   const asked = (rows: readonly ModelViewRow[]) =>
     rows.find(row => BigInt(row.entry) > from && row.message.id === asking)
-  const held = lastOfEachSession(store).find(([, rows]) => asked(rows) !== undefined)
+  const held = epochsOf(store).findLast(([, rows]) => asked(rows) !== undefined)
   const own = held === undefined ? undefined : asked(held[1])
   const found = own === undefined ? undefined : { seq: own.seq, role: own.message.role }
   const of = held === undefined ? epoch : `${epoch.slice(0, epoch.lastIndexOf('/'))}/${held[0]}`

@@ -59,6 +59,7 @@ export function compactionAfterTerminal(
 
 const ENDINGS = [
   'nothing-to-compact',
+  'handoffs-spent',
   'failed',
   'cancelled',
   'adoption-refused',
@@ -95,26 +96,19 @@ function compactsOnly(
   return run.initial.every(input => input === own)
 }
 
-export const mayHandOff = (
-  snapshot: Pick<
-    WorkSnapshot,
-    | 'relation'
-    | 'handedOff'
-    | 'creation'
-    | 'lifecycle'
-    | 'frozen'
-    | 'run'
-    | 'session'
-    | 'compactionRequest'
-  >,
-): boolean =>
+type Work = Pick<WorkSnapshot, 'relation' | 'handedOff' | 'creation' | 'lifecycle' | 'frozen'>
+
+export const goesOnInTheNext = (snapshot: Work): boolean =>
   snapshot.relation?.kind !== 'child' &&
   snapshot.handedOff === undefined &&
   snapshot.lifecycle === 'active' &&
   snapshot.frozen === null &&
   snapshot.creation.noHandoff !== true &&
-  snapshot.creation.once !== true &&
-  !compactsOnly(snapshot)
+  snapshot.creation.once !== true
+
+export const mayHandOff = (
+  snapshot: Work & Pick<WorkSnapshot, 'run' | 'session' | 'compactionRequest'>,
+): boolean => goesOnInTheNext(snapshot) && !compactsOnly(snapshot)
 
 function handedOff(
   snapshot: WorkSnapshot,

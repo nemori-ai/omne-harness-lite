@@ -17,6 +17,7 @@ import type {
   WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { SettingDefinitions } from '@omne-harness/settings'
+import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 
 type ExaminerCreate = Parameters<ExaminerCalls['create']>[0] &
@@ -120,6 +121,13 @@ export type GoalHost = Readonly<{
     access: Readonly<{ principal: unknown; tenant: TenantId; call: string }>,
   ): Promise<readonly DecidedCard[] | undefined>
   deciderOf(tenant: TenantId): string
+  referenceOf(
+    call: CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>,
+  ): string | undefined
+  stopCall(
+    ctx: Context,
+    call: Readonly<{ tenant: TenantId; session: string; reference: string }>,
+  ): Promise<'closed' | 'unknown'>
   closedBy(
     ctx: Context,
     access: SessionAccess<unknown>,

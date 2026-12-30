@@ -9,6 +9,7 @@ import {
   type ToolResultPart,
 } from '@omne-harness/message'
 import { describeCall, type CallDescription } from '@omne-harness/tool-contract'
+import type { StateFoldedWzConfiguration } from './default-configuration.ts'
 import { estimateTokens } from './folded-text.ts'
 import { pointingAt, type Pointing } from './pointing.ts'
 
@@ -224,7 +225,10 @@ export function supersededOf(
   return superseded
 }
 
-export function genreOf(entries: readonly FoldEntry[]): FoldGenre {
+export function genreOf(
+  entries: readonly FoldEntry[],
+  { dialogueToolShare }: StateFoldedWzConfiguration,
+): FoldGenre {
   let total = 0
   let tool = 0
   for (const entry of entries) {
@@ -233,5 +237,5 @@ export function genreOf(entries: readonly FoldEntry[]): FoldGenre {
     total += entry.tokens
     if (entry.role === 'tool' || entry.calls.length > 0) tool += entry.tokens
   }
-  return tool / Math.max(1, total) < 0.25 ? 'dialogue' : 'trajectory'
+  return tool / Math.max(1, total) < dialogueToolShare ? 'dialogue' : 'trajectory'
 }

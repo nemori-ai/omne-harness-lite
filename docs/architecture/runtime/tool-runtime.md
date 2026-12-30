@@ -24,7 +24,7 @@ Agent runtime 只持有工具执行的访问和控制句柄。最后一个句柄
 
 常驻持有者是持久保存常驻工具首次定义的 shape、并在采用点把它供给 `planAdoption` 的一方。会话是一种常驻持有者。常驻工具被卸载或暂时不可用，且登记表里没有该持有者可访问的同形可用贡献时，常驻持有者以[替换件](../../../.meta_harness/design/ubiquitous_language/terms/reach-and-availability.md#ul-stand-in--替换件--stand-in)占住它的位置（Tool 契约的 R3）。替换件按首次定义的 shape 呈现，只把说明换成不可用原因。调用替换件得到不可用应答（`known-unavailable`）。常驻工具的 name 与参数形状对同一常驻持有者不变，判据是与首次定义同形。会话记录首次定义的事实种类与种类准入归会话域，见[会话与工作](../../domains/sessions-and-work/README.md)。
 
-绑定登记表按登记键接受作者插件 fiber 的贡献。登记键由来源层、能力身份和资产版本组成。换代协调者 `toolGenerations` 装载作者插件，并按持有者引用保留或撤除贡献。登记表与协调者的规则归 [Tool 契约](../../../packages/tool/SPEC.md#装载登记与换代)和 [tool-host-local 的 Cordis 集成](../../../packages/tool/SPEC.md#装载登记与换代)。
+绑定登记表按登记键接受作者插件 fiber 的贡献。登记键由来源层、能力身份和资产版本组成。换代协调者 `toolGenerations` 装载作者插件，并按持有者引用保留或撤除贡献；一份官方 Plugin 带来的工具，贡献挂在这份 Plugin 的作用域上，随它撤除，不看持有者引用。登记表与协调者的规则归 [Tool 契约](../../../packages/tool/SPEC.md#装载登记与换代)和 [tool-host-local 的 Cordis 集成](../../../packages/tool/SPEC.md#装载登记与换代)。
 
 ### 冻结判定只随采用材料到达
 

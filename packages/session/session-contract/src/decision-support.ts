@@ -14,6 +14,7 @@ import { encodeEntry } from './entries.ts'
 import { completeEvidence } from './identity.ts'
 import { deriveDriveOperation, digestOf } from './operations.ts'
 import type { Decision, EncodedEntry } from './judgments.ts'
+import { endsWithTheRequestHeld } from './compaction-input.ts'
 import { closingEntries } from './run-closure.ts'
 import { pendingAfterTerminal } from './input-leases.ts'
 import { changeover, NO_SOURCE, type Changeover } from './changeover.ts'
@@ -244,6 +245,12 @@ const releaseReason = ({ outcome }: RunTerminal, bounded: BoundedClose | undefin
   return bounded === undefined ? 'ended' : 'bounded'
 }
 
+const NOTHING = {
+  calledFor: 'requested',
+  ending: 'nothing-to-compact',
+  reason: 'the session has nothing a model reads yet',
+} as const
+
 export function endRun(
   snapshot: WorkSnapshot,
   asked: RunTerminal,
@@ -268,6 +275,8 @@ export function endRun(
         originOf(source),
       ),
     )
+  if (terminal.outcome === 'completed' && endsWithTheRequestHeld(snapshot))
+    out.push(encodeEntry({ kind: 'session.compaction-ended', ended: NOTHING }, originOf(source)))
   out.push(
     encodeEntry(
       {

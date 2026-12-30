@@ -62,7 +62,13 @@ export type CompactionEnded = Readonly<{
 }> &
   (
     | Readonly<{
-        ending: 'nothing-to-compact' | 'failed' | 'cancelled' | 'adoption-refused' | 'cannot-fit'
+        ending:
+          | 'nothing-to-compact'
+          | 'handoffs-spent'
+          | 'failed'
+          | 'cancelled'
+          | 'adoption-refused'
+          | 'cannot-fit'
       }>
     | Readonly<{ ending: 'handoff-advised'; baton: HandoffBaton }>
   )

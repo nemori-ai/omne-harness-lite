@@ -1,6 +1,6 @@
 {
   "repo": "nemori-ai/omne-harness-benchmarks",
   "path": "official-tools-use",
-  "commit": "00f6bbe65c347a1ecccdb0ddd475af2168f60275",
-  "note": "第十版（2026-12-27）：加 relations 子集（工具之间怎样挑，调优 85 条、留出 76 条），其余与第九版逐字节相同，总计 2,707 条；bench-a.fresh 从这一版起只当调优用"
+  "commit": "3e278413e33610fd244a4288ec84b31abb5c371b",
+  "note": "第十一版（2026-12-29）：relations 子集换成第二版（调优 214 条、留出 83 条，留出是新写的，还没有看过），其余与第十版逐字节相同，总计 2,843 条；bench-a.fresh 从第十版起只当调优用"
 }

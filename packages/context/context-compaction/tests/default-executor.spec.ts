@@ -383,7 +383,12 @@ describe('state-folded-wz default executor', () => {
   const walked = async (
     folded: number,
     turns: number,
-    patch: Readonly<{ canHandoff?: boolean; barriers?: true; handoffSteps?: number }> = {},
+    patch: Readonly<{
+      canHandoff?: boolean
+      handoffsSpent?: boolean
+      barriers?: true
+      handoffSteps?: number
+    }> = {},
   ) => {
     const origin = 'ref_origin_0' as never
     const prior = `[OMNE_WZ_SPINE_V3]\n[OMNE_FOLD_META epoch=2 inv=100 mut=10 dup=1 steps=${folded}]`
@@ -405,6 +410,7 @@ describe('state-folded-wz default executor', () => {
       base: { kind: 'previous', record: 'cmp_prev' as never, pairings: [] },
       window: 1_000_000,
       canHandoff: patch.canHandoff ?? true,
+      ...(patch.handoffsSpent && { handoffsSpent: true }),
       ...(patch.barriers && { barriers: [entry(`ask_${turns - 1}`, 0, userMessage('')).ref] }),
     })
     const { outcome } = await runCompaction(request, {
@@ -414,6 +420,7 @@ describe('state-folded-wz default executor', () => {
       },
     })
     if (outcome?.kind === 'handoff-advised') return { kind: outcome.kind, text: outcome.baton }
+    if (outcome?.kind === 'cannot-fit') return { kind: outcome.reason }
     if (outcome?.kind !== 'completed') throw new Error(JSON.stringify(outcome))
     const written = /steps=(\d+)\]/u.exec(textOf(outcome.message))?.[1]
     return { kind: outcome.kind, steps: Number(written) }
@@ -442,6 +449,16 @@ describe('state-folded-wz default executor', () => {
     expect(child.kind).toBe('completed')
     expect(child.steps).toBeGreaterThan(5000)
     expect((await walked(5000, 60, { barriers: true })).kind).toBe('completed')
+  })
+
+  it('ends where the handoff was due when the handoffs are spent, and compacts as ever before that', async () => {
+    const spent = { canHandoff: false, handoffsSpent: true }
+    const due = await walked(2000, 60, { canHandoff: true })
+    expect(due.kind).toBe('handoff-advised')
+    expect(await walked(2000, 60, spent)).toEqual({ kind: 'handoffs-spent' })
+    expect((await walked(0, 60, spent)).kind).toBe('completed')
+    // Whether anything is awaited is told by the history that says they are spent.
+    expect(await walked(2000, 60, { ...spent, barriers: true })).toEqual({ kind: 'handoffs-spent' })
   })
 
   it('writes the baton again, shorter, when the meter counts more than the writer thought', async () => {

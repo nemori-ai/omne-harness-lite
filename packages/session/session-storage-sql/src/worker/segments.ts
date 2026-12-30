@@ -1,8 +1,6 @@
 import { plant } from './history-rows.ts'
 import { big, oneRow, type Executor, type Scope } from './support.ts'
 
-const BEGINS_AN_EPOCH = ['message.compaction', 'session.model-projected', 'session.opened'] as const
-
 /** The session of a thread that was current at a position. Null: the first one, which no entry opens. */
 export function segmentAt(
   port: Executor,
@@ -58,16 +56,4 @@ export function segmentBounds(
   })
   if (own === null || own === undefined) return null
   return { above: own - 1n, upto: next === null || next === undefined ? null : next - 1n }
-}
-
-/** The epoch of the model view that stood right before a position. */
-export function epochBefore(port: Executor, scope: Scope, position: bigint): string {
-  const last = `COALESCE((SELECT MAX(position) FROM sl_entry
-    WHERE tenant = ? AND session = ? AND kind = ? AND position < ?), 0)`
-  const row = oneRow(
-    port,
-    `SELECT MAX(${BEGINS_AN_EPOCH.map(() => last).join(', ')}) AS p LIMIT 1`,
-    BEGINS_AN_EPOCH.flatMap(kind => [scope.tenant, scope.session, kind, position]),
-  )
-  return `epoch:${String(big(row?.['p'] ?? 0n))}`
 }

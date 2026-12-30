@@ -133,6 +133,55 @@ it('closes the open runtime and what a failed installation holds when the host c
   expect(await failed.host.runtime(TENANT)).toBeUndefined()
 })
 
+it('closes many tenants a few at a time: the time one close may take is not spent waiting behind the others', async () => {
+  const waitsBehind = 10
+  let line: Promise<void> = Promise.resolve()
+  let ahead = 0
+  // The store writes one close after another, and a close gives up once too many are before it.
+  const close = vi.fn(async () => {
+    if (ahead >= waitsBehind) return { kind: 'pending' as const, phase: 'isolation', inFlight: 0 }
+    ahead += 1
+    line = line.then(() => new Promise<void>(done => setImmediate(done)))
+    await line
+    ahead -= 1
+    return { kind: 'closed' as const }
+  })
+  const { host } = hostOver([created(close as never)], {
+    domains: {
+      lookup: async ({ tenant }: { tenant: string }) => ({
+        kind: 'ready',
+        domain: { name: tenant, scope: { kind: 'tenant', tenant } },
+      }),
+    } as unknown as HostOptions['domains'],
+  })
+  const tenants = Array.from({ length: 40 }, (_, at) => TENANT.replace(/.."\}$/u, `${at + 10}"}`))
+  await Promise.all(tenants.map(tenant => host.runtime(tenant)))
+  expect(await host.close(monotonicClock.now() + 10_000)).toEqual({ kind: 'settled' })
+  expect(close).toHaveBeenCalledTimes(tenants.length)
+})
+
+it('closes again, while there is time, a runtime whose store was away for a moment', async () => {
+  const close = vi.fn(async () =>
+    close.mock.calls.length < 3
+      ? { kind: 'pending' as const, phase: 'isolation', inFlight: 0 }
+      : { kind: 'closed' as const },
+  )
+  const { host } = hostOver([created(close as never)])
+  await host.runtime(TENANT)
+  expect(await host.close(monotonicClock.now() + 5000)).toEqual({ kind: 'settled' })
+  expect(close).toHaveBeenCalledTimes(3)
+})
+
+it('says at which step the runtimes that did not close stand', async () => {
+  const stuck = vi.fn(async () => ({ kind: 'pending' as const, phase: 'calls', inFlight: 2 }))
+  const { host } = hostOver([created(stuck as never)])
+  await host.runtime(TENANT)
+  expect(await host.close(monotonicClock.now() + 1000)).toEqual({
+    kind: 'incomplete',
+    detail: '1 governance runtime(s) retain closing responsibility: calls',
+  })
+})
+
 function lookupOf(...answers: readonly object[]) {
   const lookup = vi.fn(
     async () => answers[Math.min(lookup.mock.calls.length - 1, answers.length - 1)],

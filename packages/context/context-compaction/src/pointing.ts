@@ -8,7 +8,6 @@ export type Pointing = Readonly<{
   onScreen?: string
 }>
 
-export const POINTING_TOKENS = Object.freeze({ least: 64, most: 400 })
 const TAKES = Object.freeze({ line: 7, name: 2, rest: 12 })
 const LINE_HEAD = 1_000
 const LINE_TAIL = 400

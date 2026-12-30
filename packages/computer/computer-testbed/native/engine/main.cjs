@@ -10,7 +10,7 @@ app.setPath('userData', join(beside, 'shell-profile'))
 const page = `<title>Trial Shell</title>
 <input aria-label="Line" id="line"><textarea aria-label="Area" id="area"></textarea>
 <button id="ask">Ask</button><button id="new">New</button><button id="menu">Menu</button>
-<select id="few" aria-label="Few"><option>one<option>two<option>three</select>
+<select id="few" aria-label="Few"><option>one<option>two<option>three<option>tall<option>top rated<option>top priced</select>
 <style>#row button { visibility: hidden } #row:hover button { visibility: visible }</style>
 <div id="row" style="width:260px;padding:4px">A row <button id="keep">Keep</button></div>
 <div id="rich" contenteditable role="textbox" aria-label="Rich" style="width:300px;padding:4px">plain words</div>
@@ -48,6 +48,7 @@ for (const id of ['card', 'heavy']) by(id).ondragend = event => says('drag ends 
 by('shelf').ondragover = event => event.preventDefault()
 by('shelf').ondrop = event => { event.preventDefault(); says('dropped ' + event.dataTransfer.getData('text/plain')) }
 by('few').onchange = () => says('few ' + by('few').value)
+by('few').onkeydown = event => { if (event.key === ' ') says('space') }
 // Where the middle of each is, from the upper left corner of the window: told at first, and again when they have moved.
 const tells = () => {
   // The engine may have measured the page and not yet its window.

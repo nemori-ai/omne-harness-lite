@@ -16,8 +16,9 @@ import {
   type Outcome,
   type StepNeed,
 } from './batch.ts'
+import { openBeside } from './beside.ts'
 import { aimed, isCalled } from './calling.ts'
-import { difference, proofOf, type Difference, type Rested, type Sight } from './changes.ts'
+import { difference, proofOf, wentTo, type Difference, type Rested, type Sight } from './changes.ts'
 import type { SeenElement } from './eyes.ts'
 import {
   HandsLost,
@@ -30,7 +31,7 @@ import {
 import { byOf, type By, type Tried, type WaysOff } from './seat.ts'
 import type { Timers } from './timers.ts'
 import { says, Stillness, type Glance, type WaitStep } from './waiting.ts'
-import { wayOf, type Way } from './ways.ts'
+import { WRITABLE, wayOf, type Way } from './ways.ts'
 
 export type ActingPolicy = Readonly<{
   turnMs: number
@@ -67,6 +68,7 @@ export type Acted = Readonly<{
   seen: Difference | null
   dialog: boolean
   found: ReadonlyMap<number, readonly SeenElement[]>
+  went: ReadonlyMap<number, SeenElement>
 }>
 const HARMLESS = { onUnseen: true, unseenIsFine: true }
 const COUNTS = { onUnseen: false, unseenIsFine: false }
@@ -148,6 +150,7 @@ export class Run {
   readonly scope: string
   readonly name: string
   private readonly found = new Map<number, readonly SeenElement[]>()
+  private readonly went = new Map<number, SeenElement>()
   lost = false
   isCut = false
   private readonly order: Order
@@ -212,7 +215,15 @@ export class Run {
       const seen =
         this.first === undefined || typeof after === 'string' ? null : difference(this.first, after)
       const dialog = after !== 'gone' && this.sight !== undefined && this.asks(this.sight)
-      return { kind: 'acted', steps: this.told(), stopped, seen, dialog, found: this.found }
+      return {
+        kind: 'acted',
+        steps: this.told(),
+        stopped,
+        seen,
+        dialog,
+        found: this.found,
+        went: this.went,
+      }
     } finally {
       cancel()
     }
@@ -279,6 +290,17 @@ export class Run {
     return step.do === 'wait' ? this.waits(step) : this.does(number, step)
   }
   private async does(number: number, step: Exclude<ActStep, WaitStep>): Promise<StepReport> {
+    const report = await this.tried(number, step)
+    if (report.end !== 'refused' || this.sight === undefined) return report
+    const { elements } = this.sight
+    const [on] = this.order.spots[number]!
+    const element = isCalled(on)
+      ? this.found.get(number)?.[0]
+      : elements.find(({ id }) => on !== undefined && 'element' in on && id === on.element)
+    const open = openBeside(step, report.why, element, elements, this.tools.off, this.order.app)
+    return open === undefined ? report : { ...report, open }
+  }
+  private async tried(number: number, step: Exclude<ActStep, WaitStep>): Promise<StepReport> {
     this.place = undefined
     const spots = await this.spotsNow(number)
     if ('end' in spots) return spots
@@ -294,7 +316,7 @@ export class Run {
     const answer = await this.sent(number, way)
     this.place = 'at' in answer ? answer.at : undefined
     this.mark(number, 'going')
-    if (answer.kind === 'sent') return this.came(before, way, answer.kept)
+    if (answer.kind === 'sent') return this.came(number, before, way, answer.kept)
     if (answer.kind === 'already') return { end: 'done', proof: 'already' }
     if (answer.why === 'locked') this.cut('locked')
     if (answer.kind === 'broken-off') {
@@ -369,9 +391,9 @@ export class Run {
     }
   }
 
-  private async came(before: Sight, way: Way, kept: boolean): Promise<StepReport> {
+  private async came(number: number, before: Sight, way: Way, kept: boolean): Promise<StepReport> {
     if (!kept) {
-      const proof = await this.proof(before, way)
+      const proof = await this.proof(number, before, way)
       return proof === null ? { end: 'sent' } : { end: 'done', proof }
     }
     const after = await this.look()
@@ -379,28 +401,42 @@ export class Run {
     return { end: 'done', proof: way.step.do === 'type' ? 'typed' : 'itself' }
   }
 
-  private async proof(before: Sight, way: Way): Promise<Proof | null> {
+  private goesOn(number: number, before: Sight): boolean {
+    const step = this.order.steps[number]!
+    const now = this.sight && wentTo(before, this.sight)
+    if (now === undefined || (step.do !== 'press' && step.do !== 'click')) return false
+    if (step.do === 'click' && !WRITABLE.has(now.role)) return false
+    this.went.set(number, now)
+    return true
+  }
+  private brought(before: Sight, after: Sight): Difference {
+    const seen = difference(before, after)
+    const steady = (one: Readonly<{ id: string }>) => !this.restless.has(one.id)
+    const whole = before.complete && after.complete && !this.shifting
+    return {
+      ...seen,
+      changed: seen.changed.filter(steady),
+      appeared: whole ? seen.appeared.filter(steady) : [],
+      gone: whole ? this.order.rested.without(seen.gone) : [],
+    }
+  }
+  private async proof(number: number, before: Sight, way: Way): Promise<Proof | null> {
+    const isMove = onlyMoves(this.order.steps[number]!)
     const until = this.tools.timers.now() + this.tools.policy.settleMs
     for (;;) {
       await this.pause(LOOK_EVERY_MS)
       const after = await this.look()
       if (after === 'gone') return 'window'
-      if (after === 'unread') {
-        if (this.tools.timers.now() >= until) return null
-        continue
+      const isOver = this.tools.timers.now() >= until
+      if (after !== 'unread') {
+        this.sight = after
+        const seen = this.brought(before, after)
+        const proof =
+          way.proves === 'kept' ? null : proofOf(seen, way.at, way.proves === 'elsewhere')
+        if (proof !== null) return proof
+        if ((isMove || isOver) && this.goesOn(number, before)) return 'keyboard'
       }
-      this.sight = after
-      const seen = difference(before, after)
-      const steady = (one: Readonly<{ id: string }>) => !this.restless.has(one.id)
-      const whole = before.complete && after.complete && !this.shifting
-      const own = {
-        ...seen,
-        changed: seen.changed.filter(steady),
-        appeared: whole ? seen.appeared.filter(steady) : [],
-        gone: whole ? this.order.rested.without(seen.gone) : [],
-      }
-      const proof = way.proves === 'kept' ? null : proofOf(own, way.at, way.proves === 'elsewhere')
-      if (proof !== null || this.tools.timers.now() >= until) return proof
+      if (isOver) return null
     }
   }
 }

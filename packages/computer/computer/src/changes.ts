@@ -66,3 +66,10 @@ export function proofOf(seen: Difference, at: string | null, wrote: boolean): Pr
   const elsewhere = seen.changed.some(({ id }) => id !== at) || seen.appeared.length > 0
   return elsewhere || seen.gone.length > 0 ? 'elsewhere' : null
 }
+
+/** Null before: in a window that only just got the keyboard, something has it that did nothing. */
+export function wentTo(before: Sight, after: Sight): SeenElement | undefined {
+  const at = ({ elements }: Sight) => elements.findLast(one => one.states.includes('focused'))
+  const [was, now] = [at(before), at(after)]
+  return was === undefined || was.id === now?.id ? undefined : now
+}

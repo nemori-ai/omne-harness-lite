@@ -34,8 +34,8 @@ describe('whether the limit is lifted for a work thread', () => {
     expect(await reading(tenant(false, true))(access, own(true))).toBe(false)
   })
 
-  it('is no while the settings do not tell: the tenant may have locked it', async () => {
-    expect(await reading('unknown')(access, own(true))).toBe(false)
-    expect(await handoffsLiftedReader(() => undefined)(access, own(true))).toBe(false)
+  it('is not known while the settings do not tell: the tenant may have locked it', async () => {
+    expect(await reading('unknown')(access, own(true))).toBeNull()
+    expect(await handoffsLiftedReader(() => undefined)(access, own(true))).toBeNull()
   })
 })
