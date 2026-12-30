@@ -61,11 +61,12 @@ describe('decideSend: recall, then the source, then naming, then depth', () => {
       expect(decideSend(known, request(), lookup, [], limits)).toEqual({ kind: 'recalled', known })
     })
 
-    it('is recalled when only the instant, the renotify switch or the origin differ', () => {
+    it('is recalled when only the instant, the renotify switch, the origin or the place differ', () => {
       const again = request({
         at: '2026-11-18T07:00:00.000Z',
         renotify: true,
         origin: { emitter: person, depth: 9 },
+        place: 'ses_1',
       })
       expect(decideSend(known, again, registered, [], limits)).toEqual({ kind: 'recalled', known })
     })

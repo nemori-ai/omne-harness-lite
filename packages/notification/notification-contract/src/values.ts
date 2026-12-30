@@ -147,12 +147,16 @@ export const originSchema = z
   .readonly()
 export type Origin = z.infer<typeof originSchema>
 
+/** Where the event belongs for the one who reads it: things of one place are shown together. Opaque here. */
+export const placeSchema = z.string().min(1).max(500)
+
 export const eventFactsSchema = z
   .strictObject({
     type: eventTypeNameSchema,
     subject: z.string().min(1).max(500).nullable(),
     alsoAbout: z.array(z.string().min(1).max(500)).max(16).readonly().optional(),
     attributes: attributesSchema.optional(),
+    place: placeSchema.nullable().optional(),
     at: instantSchema,
     content: contentSchema,
     replaceKey: z.string().min(1).max(200).nullable(),
