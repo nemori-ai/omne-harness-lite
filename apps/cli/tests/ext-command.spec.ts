@@ -157,6 +157,14 @@ function held(files: Readonly<Record<string, string>>) {
   }
 }
 
+it('--help after any command is the guide, and nothing is asked of a server', async () => {
+  for (const command of ['impact', 'show', 'add'])
+    expect(await cli('ext', command, '--help')).toMatchObject({
+      code: 0,
+      stdout: expect.stringContaining('omne ext impact <category>:<name>'),
+    })
+})
+
 describe('omne ext export and read', () => {
   it('writes every file whole into a directory that was not there, and says what to do next', async () => {
     await loggedIn(held(FILES))

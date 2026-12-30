@@ -380,6 +380,10 @@ async function runExt(
   environment: CommandEnvironment,
 ): Promise<ExitCode> {
   const [action = 'help', ...rest] = args
+  if (rest.includes('--help')) {
+    output.stdout(EXT_GUIDE)
+    return 0
+  }
   if (Object.hasOwn(AS_ASSET, action))
     return runAsset([AS_ASSET[action as keyof typeof AS_ASSET], ...rest], output, environment)
   if (!isAction(action)) return usageError(output, `${unrecognized('ext')}${EXT_GUIDE}`)

@@ -41,6 +41,7 @@ it(
         ['list', '--available'],
         ['show', 'plugin.ports'],
         ['show', 'exemplar:notes-board'],
+        ['read', 'tool:Files'],
         ['read', 'skill:extending-the-app', 'SKILL.md'],
         ['read', 'skill:skill-authoring', 'references/format.md'],
         ...catalog.items.map(({ entry }) => ['show', entry.key]),

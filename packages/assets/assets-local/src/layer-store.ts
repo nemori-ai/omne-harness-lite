@@ -305,6 +305,9 @@ export function createTenantLayerStore(
   placedItem: (capability: CapabilityId) => PlacedItem | undefined = () => undefined,
   elsewhere: (category: string) => CategoryElsewhere | undefined = () => undefined,
 ): TenantLayerStore {
+  /** A tool of the release is held as data though its category takes a directory: it has no files to read. */
+  const isDirectory = ({ category }: CapabilityId, body: JsonValue): boolean =>
+    categories.lookup(category)?.layout !== undefined && manifestOf(body) !== undefined
   const brought = (capability: CapabilityId) => {
     const item = placedItem(capability)
     return item === undefined ? undefined : broughtReads(local, capability, item)
@@ -391,8 +394,7 @@ export function createTenantLayerStore(
           : { kind: 'body', version: other.row.version, body: other.item.body }
       }
       const { version, body } = read.selected
-      if (categories.lookup(capability.category)?.layout === undefined)
-        return { kind: 'body', version, body }
+      if (!isDirectory(capability, body)) return { kind: 'body', version, body }
       const from = local.packages.reader({ assetRef: read.holding.assetRef, version })
       return { kind: 'files', version, from }
     },
@@ -402,7 +404,7 @@ export function createTenantLayerStore(
       if (read.kind === 'rejected')
         return read.reason === 'invalid_input' ? { kind: 'absent' } : UNAVAILABLE
       if (read.kind === 'absent') return read
-      if (categories.lookup(capability.category)?.layout === undefined)
+      if (!isDirectory(capability, read.version.body))
         return { kind: 'body', version, body: read.version.body }
       return { kind: 'files', version, from: local.packages.reader({ assetRef, version }) }
     },

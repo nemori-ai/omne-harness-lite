@@ -118,7 +118,7 @@ async function all() {
     ...(codex === undefined ? {} : { OUTSIDE_CODEX: codex }),
     // On Linux the server starts commands through the session of the user, and the desktop needs a display.
     ...Object.fromEntries(
-      ['XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'DISPLAY'].flatMap(name =>
+      ['XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'DISPLAY', 'XAUTHORITY'].flatMap(name =>
         process.env[name] === undefined ? [] : [[name, process.env[name]]],
       ),
     ),
@@ -212,6 +212,9 @@ async function placeFor(kind, sleep) {
     await sleep(3000)
   }
 }
+
+const HANDED =
+  '我请外面的一个编码 agent 给这个 omne 加了东西，已经发布了。下面是它的话。它说留给人做的步骤，你能做的替我做掉（例如把它写明的地址或设置填上、启用、试用一次），要我点头的照常问我。不要新建、改写或重新发布任何拓展。\n\n'
 
 /** The child: one task from an empty deployment to its result. */
 async function one(task) {
@@ -420,6 +423,16 @@ async function one(task) {
     if (result.outside.tokens.output === 0) result.environment = 'no request reached the model'
     await desk?.shot('task').catch(() => undefined)
     result.check = await judge(result.said, [])
+    if (!result.check.pass) {
+      // What the author leaves is for the person, who may hand it to the agent of their omne: a setting, a consent,
+      // a first use. That agent makes nothing: whatever it changed of what the author published is told, and is no
+      // pass of the author.
+      const made = JSON.stringify(await lib.everyHeld(d))
+      result.alone = result.check
+      const { stopped } = await ask(`${HANDED}${result.said}`)
+      result.handed = { stopped, remade: JSON.stringify(await lib.everyHeld(d)) !== made }
+      result.check = await judge(result.said, [])
+    }
     if (after.some(one => one.check !== undefined))
       result.each = after.map(one => one.check ?? null)
     result.checking = usageOf(d.file('exchanges.jsonl')).cost
