@@ -59,8 +59,7 @@ type Route = Readonly<{
   }>
 }>
 
-function record(route: Route): KimiRecord {
-  const name = 'moonshotai/' + route.model
+function provenanceOf(route: Route): RecordProvenance {
   const evidence = 'packages/model/pi-ai-kimi/tests/fixtures/observations/' + route.model + '.json'
   const { later } = route
   const fact = (note: string) => ({ measuredAt: later?.day ?? '2026-11-23', evidence, note })
@@ -103,12 +102,17 @@ function record(route: Route): KimiRecord {
       note: 'One request with a three-property schema and a prompt that did not ask for JSON: the reply was a JSON object that fits the schema.',
     },
   }
-  const provenance: RecordProvenance = {
+  return {
     ...first,
     ...Object.fromEntries(
       Object.entries(later?.notes ?? {}).map(([name, note]) => [name, fact(note)]),
     ),
   }
+}
+
+function record(route: Route): KimiRecord {
+  const name = 'moonshotai/' + route.model
+  const { later } = route
   const limit = (amount: string) => ({
     provided: amount,
     upstream: { kind: 'finite' as const, amount },
@@ -162,7 +166,7 @@ function record(route: Route): KimiRecord {
       ...(route.model === 'kimi-k2.7-code' ? {} : { coldRequestTokens: '115' }),
       tokenizer: O200K_PROXY_TOKENIZER,
     },
-    provenance,
+    provenance: provenanceOf(route),
   }
 }
 
