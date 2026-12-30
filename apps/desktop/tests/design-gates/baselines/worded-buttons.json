@@ -112,9 +112,6 @@
     "packages/human-intervention/human-intervention-ui/src/view/card-view.tsx | 不回答这一题": {
       "choice": 1
     },
-    "packages/human-intervention/human-intervention-ui/src/view/inbox-cards.tsx | 去回答": {
-      "name": 1
-    },
     "packages/identity/identity-ui/src/view/login-card.tsx | {PENDING[form.mode]}/{TITLE[form.mode]}": {
       "commit": 1
     },
@@ -133,6 +130,9 @@
     "packages/model/model-ui/src/view/run-failure-remedy.tsx | 去填/换模型": {
       "primary": 1
     },
+    "packages/notification/notification-ui/src/view/blocks.tsx | 另有 {folded.length} 条": {
+      "name": 1
+    },
     "packages/notification/notification-ui/src/view/condition-form.tsx | 确定": {
       "commit": 1
     },
@@ -148,7 +148,7 @@
     "packages/notification/notification-ui/src/view/post-row.tsx | {named}": {
       "name": 1
     },
-    "packages/notification/notification-ui/src/view/standing-section.tsx | {item.title}": {
+    "packages/notification/notification-ui/src/view/standing-rows.tsx | {item.title}": {
       "name": 1
     },
     "packages/plugin/plugin-ui/src/view/operator-section.tsx | 同意并装上": {

@@ -8,6 +8,7 @@ import {
   instantSchema,
   levelSchema,
   locatorSchema,
+  placeSchema,
   marksSchema,
   noteSchema,
   recipientRefSchema,
@@ -168,6 +169,7 @@ const standingItemSchema = z.strictObject({
   title: z.string(),
   locator: locatorSchema.nullable(),
   since: instantSchema,
+  place: placeSchema.nullable().optional(),
 })
 
 const unitBodySchema = z.discriminatedUnion('kind', [

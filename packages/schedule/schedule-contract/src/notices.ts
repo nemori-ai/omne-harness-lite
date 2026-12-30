@@ -44,6 +44,8 @@ export type ScheduleNotice = Readonly<{
   at: ScheduleInstant
   reason: string | null
   content: z.infer<typeof ScheduleReminderContentSchema> | null
+  /** The session the work belongs to: the one it runs in, else the one it returns to, else the one its author wrote it in. */
+  session: string | null
 }>
 
 export type ScheduleNoticeAnswer =

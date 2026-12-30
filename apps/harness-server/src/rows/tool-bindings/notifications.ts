@@ -17,6 +17,7 @@ import type { SessionId } from '@omne-harness/session-contract'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import { instantTextOf } from '../../entry/time.ts'
+import { conversationOf } from '../notification/conversation.ts'
 import { turnDepthOf } from '../notification-session/depth.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { domainCallerOf } from './domain-caller.ts'
@@ -50,6 +51,7 @@ export function bindReleaseNotifications(
   const depthOf = turnDepthOf(ctx, {
     workPrincipals: () => toolRuntimeHolder(ctx).workPrincipals(),
   })
+  const conversation = conversationOf(ctx)
   const notifications = bindNotifications({
     tenant: tenant.ok ? tenant.value : '',
     call: parent.call,
@@ -67,6 +69,10 @@ export function bindReleaseNotifications(
     async causalDepth() {
       const caller = await domainCallerOf(verifier(), parent.principal, parent.tenant)
       return caller && depthOf(parent.tenant, caller.session as SessionId)
+    },
+    async place() {
+      const caller = await domainCallerOf(verifier(), parent.principal, parent.tenant)
+      return caller === undefined ? null : conversation(caller.tenantId, caller.session)
     },
     now: () => instantTextOf(ctx, 'Notifications'),
   })

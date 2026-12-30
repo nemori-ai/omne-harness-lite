@@ -295,7 +295,7 @@ function sendHandler(input: NotificationContributionInput): Handlers['send'] {
   return async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
-    const { type, subject, title, locator, replaceKey, renotify, named } = body
+    const { type, subject, title, locator, replaceKey, renotify, named, place } = body
     let at: string
     try {
       at = input.now()
@@ -308,6 +308,7 @@ function sendHandler(input: NotificationContributionInput): Handlers['send'] {
       at,
       content: { title, body: body.body, locator },
       replaceKey,
+      ...(place === undefined ? {} : { place }),
       renotify,
       named,
       origin: null,

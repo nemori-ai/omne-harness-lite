@@ -49,6 +49,7 @@ export type StandingItem = Readonly<{
   title: string
   locator: Locator | null
   since: Instant
+  place?: string | null | undefined
 }>
 
 /** Anything but `ok` means the items are not known. It never means there are none. */

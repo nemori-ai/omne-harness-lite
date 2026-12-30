@@ -90,7 +90,7 @@ import {
 } from '@omne-harness/model-ui/cordis'
 import {
   createNotificationUiModule,
-  inboxSections,
+  placeItems,
   notificationObjectPicker,
 } from '@omne-harness/notification-ui/cordis'
 import '@omne-harness/notification-ui/notification-ui.css'
@@ -475,7 +475,8 @@ function pageModules(
       sessionDock,
       sessionTitles: sessionTitlesKey,
       runsEnded: sessionRunsEndedKey,
-      inboxSections,
+      placeItems,
+      conversation: conversationTarget,
     }),
     createGoalUiModule({ sessionSide, conversation: conversationTarget }),
     createBrowserUiModule(BESIDE),

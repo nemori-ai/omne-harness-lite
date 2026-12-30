@@ -9,6 +9,7 @@ import {
 } from '@omne-harness/dispatch-contract'
 import type { DispatchReports } from '@omne-harness/dispatch'
 import type { NotificationSending } from '@omne-harness/notification-contract'
+import type { ConversationOf } from '../notification/conversation.ts'
 import { sendAsSource, type SourceEvent } from '../notification/source-send.ts'
 import { DISPATCH_REPORTS } from './sources.ts'
 
@@ -61,7 +62,7 @@ const withChanges = ({ landing }: Dispatch, body: string): string =>
   landing === null ? body : `${body}\n${changesOf(landing)}`
 
 /** The event of a dispatch that reported or failed, as one send of its own source. Null for any other dispatch. */
-export function dispatchEvent(dispatch: Dispatch): SourceEvent | null {
+export function dispatchEvent(dispatch: Dispatch, place: string | null = null): SourceEvent | null {
   const ended =
     dispatch.state === 'reported' && dispatch.report !== null
       ? deliveredOf(dispatch.landing, dispatch.report.text)
@@ -75,6 +76,7 @@ export function dispatchEvent(dispatch: Dispatch): SourceEvent | null {
     eventId: `${dispatch.id}:${ended.type}`,
     type: ended.type,
     subject: dispatch.agent,
+    place,
     at: dispatch.changedAt,
     title: `${dispatch.name ?? dispatch.agent} ${ended.title}`,
     body: ended.body,
@@ -86,10 +88,12 @@ export function dispatchEvent(dispatch: Dispatch): SourceEvent | null {
 /** Tells the events of dispatch through Notification as it is there now. */
 export function createDispatchReportsSink(
   sending: () => NotificationSending | undefined,
+  conversation: ConversationOf,
 ): DispatchReports {
   return {
     async told(dispatch): Promise<ReportsAnswer> {
-      const event = dispatchEvent(dispatch)
+      const place = await conversation(dispatch.tenant, dispatch.dispatcher)
+      const event = dispatchEvent(dispatch, place)
       if (event === null) return { kind: 'refused', reason: 'not-an-event' }
       const answer = await sendAsSource(sending(), event)
       return answer.kind === 'taken' ? { kind: 'taken' } : answer

@@ -115,17 +115,22 @@ function viewOf(over: Over): ScheduleView {
   })
 }
 
-const subjects = (views: readonly ScheduleView[]) =>
-  archiveAwaitingItems(views).map(item => item.subject)
+const top = async (session: string) => `${session}/top`
+const contributionOf = (queries: () => ScheduleQueries | undefined) =>
+  archiveAwaitingContribution(queries, async (_tenant, session) => session)
+const itemsOf = (views: readonly ScheduleView[]) => archiveAwaitingItems(views, top)
+const subjects = async (views: readonly ScheduleView[]) =>
+  (await itemsOf(views)).map(item => item.subject)
 
 describe('the standing item 归档等确认', () => {
-  it('is one per schedule an agent made whose archive waits: its title, where it leads and since when', () => {
-    expect(archiveAwaitingItems([viewOf({ n: 1 })])).toEqual([
+  it('is one per schedule an agent made whose archive waits: its title, where it leads, the conversation of the work and since when', async () => {
+    expect(await itemsOf([viewOf({ n: 1 })])).toEqual([
       {
         id: `schedule.jobs/${id(1)}/archive.awaiting`,
         source: 'schedule.jobs',
         type: 'archive.awaiting',
         subject: id(1),
+        place: 'ses-1/top',
         title: '「每日回信 1」每期的成果要归档，等你确认一次',
         locator: { kind: 'schedule', ref: id(1) },
         since: AT,
@@ -133,13 +138,13 @@ describe('the standing item 归档等确认', () => {
     ])
   })
 
-  it('is there for a draft, one in effect and a paused one, and for one used up that accepted Jobs; never for one stopped, replaced, discarded, or used up with no Job', () => {
+  it('is there for a draft, one in effect and a paused one, and for one used up that accepted Jobs; never for one stopped, replaced, discarded, or used up with no Job', async () => {
     const controls = ScheduleControlSchema.options
     const views = controls.flatMap((control, at) => [
       viewOf({ n: at * 2 + 1, control }),
       viewOf({ n: at * 2 + 2, control, accepted: 3 }),
     ])
-    const listed = new Set(subjects(views))
+    const listed = new Set(await subjects(views))
     expect(
       controls.map((control, at) => [
         control,
@@ -157,9 +162,9 @@ describe('the standing item 归档等确认', () => {
     ])
   })
 
-  it('is not there once the owner confirmed that target, nor where no archive waits for the owner; a confirmation of another target does not count', () => {
+  it('is not there once the owner confirmed that target, nor where no archive waits for the owner; a confirmation of another target does not count', async () => {
     expect(
-      subjects([
+      await subjects([
         viewOf({ n: 1, confirmed: TARGET }),
         viewOf({ n: 2, confirmed: 'drb_1:成品库.keep:other.md' }),
         viewOf({ n: 3, target: null }),
@@ -169,8 +174,8 @@ describe('the standing item 归档等确认', () => {
     ).toEqual([id(2)])
   })
 
-  it('cuts a title too long for an item, ending it in an ellipsis', () => {
-    const [item] = archiveAwaitingItems([viewOf({ n: 1, label: '长'.repeat(200) })])
+  it('cuts a title too long for an item, ending it in an ellipsis', async () => {
+    const [item] = await itemsOf([viewOf({ n: 1, label: '长'.repeat(200) })])
     expect([[...(item?.title ?? '')].length, item?.title.endsWith('…')]).toEqual([200, true])
   })
 })
@@ -189,7 +194,7 @@ describe('the block the standing items are read from', () => {
         return { kind: 'ok', value: { items: page, nextCursor } }
       },
     } as unknown as ScheduleQueries
-    const [block] = archiveAwaitingContribution(() => queries).blocks ?? []
+    const [block] = contributionOf(() => queries).blocks ?? []
     const read = (tenant: unknown = A) => block!.supply({ tenant } as never)
     return { asked, read }
   }
@@ -222,7 +227,7 @@ describe('the block the standing items are read from', () => {
   })
 
   it('is not known, never an empty list, while the schedules cannot be read: no service, a refusal, a throw, a later page that fails', async () => {
-    const none = archiveAwaitingContribution(() => undefined).blocks?.[0]
+    const none = contributionOf(() => undefined).blocks?.[0]
     expect([
       await none!.supply({ tenant: A } as never),
       await world(['error']).read(),
@@ -232,7 +237,7 @@ describe('the block the standing items are read from', () => {
   })
 
   it('binds the block to the need of Notification under its own key', () => {
-    const contribution = archiveAwaitingContribution(() => undefined)
+    const contribution = contributionOf(() => undefined)
     expect([
       contribution.blocks?.map(block => block.declaration.key),
       contribution.needs?.length,

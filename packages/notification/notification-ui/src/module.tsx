@@ -12,8 +12,9 @@ import {
   type SessionTitles,
 } from './model/sessions.ts'
 import { watchStrongArrivals } from './model/strong-arrivals.ts'
-import { inboxSections, notificationEntry, notificationObjectPicker } from './points.ts'
+import { notificationEntry, notificationObjectPicker, placeItems } from './points.ts'
 import { InboxPage } from './view/inbox-page.tsx'
+import { waitingOffer } from './view/use-waitings.ts'
 import { PostRow } from './view/post-row.tsx'
 import { SessionObjectPicker } from './view/session-object-picker.tsx'
 import { UnresolvedBadge } from './view/unresolved-badge.tsx'
@@ -22,31 +23,15 @@ import { notificationParts } from './parts.ts'
 export const PAGE_ID = 'notifications'
 export const PAGE_ORDER = 11
 
-/** The sections other domains contributed, one after another, each under its label when it has one. */
-function sectionsOf(shell: ShellService) {
-  return inboxSections.slot(shell, { recipient: 'person' }, entries =>
-    entries.length === 0 ? null : (
-      <div className="notification-extra">
-        {entries.map(entry => (
-          <section key={entry.id} className="notification-section" aria-label={entry.label}>
-            {entry.label === undefined ? null : (
-              <h3 className="notification-section-title">{entry.label}</h3>
-            )}
-            {entry.node}
-          </section>
-        ))}
-      </div>
-    ),
-  )
-}
-
 function contribute(
   shell: ShellService,
   hub: InboxHub,
   options: NotificationUiOptions,
   titles: Reader<SessionTitles> | undefined,
+  openSession: ((session: string) => void) | undefined,
 ): void {
   const targets = options.targets ?? {}
+  const offer = waitingOffer(shell)
   shell.contribute('pages', {
     id: PAGE_ID,
     title: '通知',
@@ -59,7 +44,8 @@ function contribute(
         <InboxPage
           hub={hub}
           tenant={scope}
-          sections={sectionsOf(shell)}
+          offer={offer}
+          openPlace={openSession}
           row={(entry, generic) => notificationEntry.draw(shell, entry.source, entry, generic)}
           picker={(source, picked, none) =>
             notificationObjectPicker.draw(shell, source, picked, none)
@@ -85,7 +71,7 @@ function contribute(
 /** What the assembly hands in: where the sessions of a tenant are listed, as the session interface provides it. Without it the posts of agents can only be subscribed to as a whole. */
 export type NotificationUiOptions = Readonly<{
   sessions?: ServiceKey<NotificationSessionPicker>
-  /** Where the titles of a tenant's sessions are read, to name the session an agent posted from. */
+  /** Where the titles of a tenant's sessions are read, to name a block and the session an agent posted from. */
   sessionTitles?: ServiceKey<SessionTitles>
   /** By the kind of a locator: the page, the subject on it, and what going there is called. */
   targets?: Readonly<
@@ -105,9 +91,9 @@ export function createNotificationUiModule(options: NotificationUiOptions = {}) 
     apply(shell, { notification: client, sessions, sessionTitles }) {
       const hub = new InboxHub({ client })
       for (const part of notificationParts) part.declare(shell)
-      inboxSections.declare(shell)
       notificationEntry.declare(shell)
       notificationObjectPicker.declare(shell)
+      placeItems.declare(shell)
       if (sessions !== undefined)
         notificationObjectPicker.put(shell, AGENT_POSTS_SOURCE, ({ subject }) => (
           <SessionObjectPicker sessions={sessions} subject={subject} />
@@ -132,7 +118,7 @@ export function createNotificationUiModule(options: NotificationUiOptions = {}) 
           />
         ),
       )
-      contribute(shell, hub, options, sessionTitles)
+      contribute(shell, hub, options, sessionTitles, open)
       const stopArrivals = watchStrongArrivals({
         hub,
         scope: shell.scope,
