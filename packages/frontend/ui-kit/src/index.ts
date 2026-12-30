@@ -47,6 +47,7 @@ export {
 } from './controls/select.tsx'
 export {
   Sheet,
+  SheetBody,
   SheetClose,
   SheetContent,
   SheetDescription,

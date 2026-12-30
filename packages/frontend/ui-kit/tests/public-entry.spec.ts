@@ -259,6 +259,7 @@ const REST = [
   'SelectTrigger',
   'SelectValue',
   'Sheet',
+  'SheetBody',
   'SheetClose',
   'SheetContent',
   'SheetDescription',

@@ -33,8 +33,11 @@ import {
   SelectTrigger,
   SelectValue,
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
+  SheetHeader,
   SheetTitle,
   SheetTrigger,
   Switch,
@@ -542,6 +545,34 @@ it('DropdownMenu opened by ↑ puts the focus on the last item', async () => {
   fireEvent.keyDown(trigger, { key: 'ArrowUp' })
   const last = await screen.findByRole('menuitemradio', { name: '深色' })
   await vi.waitFor(() => expect(document.activeElement).toBe(last))
+})
+
+it('Sheet 的内容区自己滚：标题、脚与关闭钮在它外面；上下两侧的整层不高过窗口', () => {
+  const drawn = (side: 'top' | 'right' | 'bottom' | 'left') => (
+    <Sheet open>
+      <SheetContent side={side}>
+        <SheetHeader>
+          <SheetTitle>标题</SheetTitle>
+          <SheetDescription>说明</SheetDescription>
+        </SheetHeader>
+        <SheetBody className="own">
+          <Button>里面的</Button>
+        </SheetBody>
+        <SheetFooter>脚</SheetFooter>
+      </SheetContent>
+    </Sheet>
+  )
+  const { rerender } = render(drawn('right'))
+  const sheet = screen.getByRole('dialog')
+  const slots = [...sheet.children].map(child => child.getAttribute('data-slot'))
+  expect(slots).toEqual(['sheet-header', 'sheet-body', 'sheet-footer', null])
+  expect(sheet.lastElementChild).toBe(screen.getByRole('button', { name: '关闭' }))
+  const body = sheet.querySelector('[data-slot="sheet-body"]')!
+  expect([...body.classList]).toEqual(expect.arrayContaining(['overflow-y-auto', 'flex-1', 'own']))
+  for (const side of ['top', 'bottom'] as const) {
+    rerender(drawn(side))
+    expect(screen.getByRole('dialog').classList.contains('max-h-full'), side).toBe(true)
+  }
 })
 
 it('Sheet opens as a dialog with a named close control', async () => {

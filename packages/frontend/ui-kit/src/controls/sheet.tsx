@@ -66,8 +66,8 @@ function SheetContent({
           'fixed z-50 flex flex-col gap-4 bg-surface-overlay shadow-overlay',
           side === 'right' && 'inset-y-0 right-0 h-full w-3/4 rounded-l-window sm:max-w-sm',
           side === 'left' && 'inset-y-0 left-0 h-full w-3/4 rounded-r-window sm:max-w-sm',
-          side === 'top' && 'inset-x-0 top-0 h-auto border-b',
-          side === 'bottom' && 'inset-x-0 bottom-0 h-auto border-t',
+          side === 'top' && 'inset-x-0 top-0 h-auto max-h-full border-b',
+          side === 'bottom' && 'inset-x-0 bottom-0 h-auto max-h-full border-t',
           className,
         )}
         onOpenAutoFocus={event => {
@@ -99,6 +99,17 @@ function SheetHeader({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="sheet-header"
       className={cn('flex flex-col gap-1.5 p-4', className)}
+      {...props}
+    />
+  )
+}
+
+/** What is long: it takes the height that is left and scrolls in it, while the title, the foot and the close control stay. */
+function SheetBody({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="sheet-body"
+      className={cn('min-h-0 flex-1 overflow-y-auto px-4 py-(--omne-ring-room)', className)}
       {...props}
     />
   )
@@ -143,6 +154,7 @@ export {
   SheetClose,
   SheetContent,
   SheetHeader,
+  SheetBody,
   SheetFooter,
   SheetTitle,
   SheetDescription,
