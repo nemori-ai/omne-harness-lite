@@ -19,6 +19,8 @@ export type SourceEvent = Readonly<{
   eventId: string
   type: string
   subject: string | null
+  /** The conversation it belongs to; where it is shown, not who gets it. */
+  place?: string | null
   at: string
   title: string
   body: string
@@ -34,13 +36,14 @@ export type SourceSendAnswer =
   | Readonly<{ kind: 'unavailable' | 'unknown' }>
 
 export function sourceRequest(event: SourceEvent): SendRequestInput {
-  const { tenant, source, eventId, type, subject, at, locator, named, alsoAbout, attributes } =
-    event
+  const { tenant, source, eventId, type, subject, at, locator, named } = event
+  const { place = null, alsoAbout, attributes } = event
   return {
     identity: { tenant, source, eventId },
     event: {
       type,
       subject,
+      place,
       ...(alsoAbout === undefined || alsoAbout.length === 0 ? {} : { alsoAbout: [...alsoAbout] }),
       ...(attributes === undefined || Object.keys(attributes).length === 0 ? {} : { attributes }),
       at,

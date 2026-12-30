@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { advanceNotice, type DispatchNotice, type NoticeFacts } from '@omne-harness/schedule'
+import { advanceNotice, sessionBehind, type DispatchNotice, type NoticeFacts } from '@omne-harness/schedule'
 import {
   ScheduleInstantSchema,
   ScheduleNoticeEventSchema,
@@ -83,6 +83,7 @@ export function pendingNotices(
           reason: notice.reason,
           content:
             notice.event === 'due' && job.purpose.kind === 'reminder' ? job.purpose.content : null,
+          session: sessionBehind(job.purpose, schedule?.view.author ?? null),
         },
         facts: { state: notice.state, ref: notice.ref, refusal: notice.refusal },
       },

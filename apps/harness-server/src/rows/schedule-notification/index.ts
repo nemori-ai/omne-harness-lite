@@ -11,6 +11,7 @@ import {
 import { z } from 'zod'
 import { localityKey, type Locality } from '../../locality/index.ts'
 import { defineRow } from '../../row.ts'
+import { conversationOf } from '../notification/conversation.ts'
 import { publishStandingItems } from '../notification/standing.ts'
 import { archiveAwaitingContribution } from './archive-standing.ts'
 import { createReturnCarrier } from './returns.ts'
@@ -32,13 +33,14 @@ export const scheduleNotificationRow = defineRow({
   async body(ctx: Context, raw) {
     const { askedChars } = rowConfig.parse(raw)
     ctx.inject([notificationSourcesKey, notificationSendingKey, scheduleCarriersKey], child => {
+      const conversation = conversationOf(child)
       for (const source of SCHEDULE_SOURCES) child[notificationSourcesKey].register(source)
       child[scheduleCarriersKey].registerNotices(
-        createScheduleNoticeSink(() => child[notificationSendingKey]),
+        createScheduleNoticeSink(() => child[notificationSendingKey], conversation),
       )
       child[scheduleCarriersKey].register(
         { kind: 'return', ref: null },
-        createReturnCarrier(() => child[notificationSendingKey], askedChars),
+        createReturnCarrier(() => child[notificationSendingKey], askedChars, conversation),
       )
     })
     // 归档等确认 opens when a schedule is made and closes when its owner answers: both are management commands.

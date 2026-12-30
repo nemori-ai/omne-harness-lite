@@ -29,6 +29,8 @@ export type NotificationCallSource = Readonly<{
   context(): Promise<CallContext | undefined>
   /** How many turns woken by notifications lie between a person and this turn. A turn a person started: 0. Undefined: it cannot be told now. */
   causalDepth(): Promise<number | undefined>
+  /** The conversation a person opened that the session of this call works for; null when it cannot be told. */
+  place(): Promise<string | null>
   now(): string
 }>
 
@@ -49,6 +51,7 @@ export type BoundNotifications = Readonly<{
   /** A name of this agent made its own: another agent that picks the same name does not meet it. */
   scoped(self: AgentRecipient, name: string): string
   causalDepth(): Promise<number | undefined>
+  place(): Promise<string | null>
   now(): string
 }>
 
@@ -72,6 +75,7 @@ export function bindNotifications(source: NotificationCallSource): BoundNotifica
     posts: source.posts,
     scoped: (self, name) => `${digestOf(self.ref, 24)}.${name}`,
     causalDepth: () => (async () => source.causalDepth())().catch(() => undefined),
+    place: () => (async () => source.place())().catch(() => null),
     now: () => source.now(),
   }
 }
