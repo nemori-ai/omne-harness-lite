@@ -52,23 +52,31 @@ function untilDue(
   return offset !== undefined && Number.isFinite(ended) ? Math.max(0, ended + offset - now) : 0
 }
 
+const NO_ACCOUNT = {
+  usage: [],
+  trimmed: { state: 'unknown', unit: 'token' },
+  duration: { state: 'unknown' },
+  revision: '0',
+} as const
+
 function factOf(
   record: DispatchRecord,
   answer: Exclude<CostLookupAnswer, { kind: 'unavailable' }>,
   schedule: readonly number[],
 ): LateDispatchFact {
   if (answer.kind === 'found') {
-    const revision = record.account === null ? '1' : String(BigInt(record.account.revision) + 1n)
+    // The next revision stands for the whole account, so it says again what a lookup cannot tell.
+    const { usage, trimmed, duration, revision } = record.account ?? NO_ACCOUNT
     return {
       kind: 'account',
       event: 'cost-lookup',
       value: {
-        usage: [],
+        usage,
         cost: answer.cost,
-        trimmed: { state: 'unknown', unit: 'token' },
+        trimmed,
         place: answer.place,
-        duration: { state: 'unknown' },
-        revision,
+        duration,
+        revision: String(BigInt(revision) + 1n),
       },
     }
   }

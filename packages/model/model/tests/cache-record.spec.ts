@@ -189,6 +189,28 @@ describe('the cache account in the record of a dispatch', () => {
     expect(record.cache).toMatchObject({ lost: [{ cause: 'expired', tokens: '700' }] })
   })
 
+  it('stays what it was when a later revision of the account brings the cost', async () => {
+    const amounts = { input: '5', 'cache-read': '300', 'cache-write': '895' }
+    const wire: WireRecord = { ...WIRE, relation: { kind: 'extends' } }
+    const facts = [account(amounts), ...ended(DONE)]
+    const cost = [
+      { state: 'known', lexeme: '0.01', unit: 'openrouter-credit', source: 'billable' },
+    ] as const
+    const found: TransportFact = {
+      kind: 'account',
+      event: 'cost-lookup',
+      value: { ...usage(amounts), cost, revision: '2' },
+    }
+    const [before, after] = await Promise.all(
+      [facts, [facts[0]!, found, ...facts.slice(1)]].map(given =>
+        sent({ wire, continued: CONTINUED, facts: given }),
+      ),
+    )
+    expect(after?.account).toMatchObject({ cost, revision: '2' })
+    expect(after?.cache).toMatchObject({ kind: 'measured', read: '300' })
+    expect(after?.cache).toEqual(before?.cache)
+  })
+
   it('charges what lies after the change to the reason the request states', async () => {
     const record = await sent({
       wire: {
