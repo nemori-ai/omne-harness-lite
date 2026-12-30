@@ -155,10 +155,57 @@ describe('a write of a call this process wrote takes the call from memory, not t
   })
 })
 
+type Act =
+  | Readonly<{ kind: 'admit' | 'claim' | 'stop'; call: number }>
+  | Readonly<{ kind: 'fault'; fault: 'lost' | 'refused' }>
+
+/** Runs the plan, comparing after each act every call memory answers with the store: the versions it saw, by call. */
+async function comparedOver(plan: readonly Act[]): Promise<ReadonlySet<string>> {
+  const seen = new Set<string>()
+  const w = world()
+  for (const [at, step] of plan.entries()) {
+    const name = step.kind === 'fault' ? '' : `c${String(step.call)}`
+    if (step.kind === 'fault') {
+      if (step.fault === 'lost') w.sqlite.hooks.loseNextReply = true
+      else w.sqlite.hooks.rejectNext = 'queue_full'
+    } else if (step.kind === 'admit') await w.admit(name, `admit-${String(at)}`)
+    else if (step.kind === 'claim') await w.claim(name, `claim-${String(at)}`)
+    else await w.control(name, `stop-${String(at)}`)
+    for (let call = 0; call <= 2; call += 1) {
+      const id = callId(`c${String(call)}`)
+      const kept = w.kept(id)
+      if (kept === undefined || !('ok' in kept) || kept.ok.record === undefined) continue
+      const stored = await w.stored(id)
+      if (!('ok' in stored) || stored.ok.record === undefined)
+        throw new Error('the store holds no record of a call memory answered')
+      expect(kept.ok.record).toEqual(stored.ok.record)
+      seen.add(JSON.stringify([call, kept.ok.record.version]))
+    }
+  }
+  return seen
+}
+
 describe('what memory answers of a call is what the store holds of it', () => {
-  it('equals the stored records and binding field by field after any run of writes, lost replies and refusals', async () => {
-    const seen = new Set<string>()
-    let compared = 0
+  it('equals the stored records field by field over a run that takes three calls through every kind of write and both faults', async () => {
+    const write = (kind: 'admit' | 'claim' | 'stop', call: number): Act => ({ kind, call })
+    const fault = (what: 'lost' | 'refused'): Act => ({ kind: 'fault', fault: what })
+    const plan: readonly Act[] = [
+      ...[write('admit', 0), write('claim', 0), write('stop', 0), write('claim', 0)],
+      ...[
+        write('admit', 1),
+        fault('refused'),
+        write('claim', 1),
+        write('claim', 1),
+        write('stop', 1),
+      ],
+      ...[write('admit', 2), write('claim', 2), write('stop', 2), fault('lost'), write('stop', 2)],
+      ...[write('claim', 2), write('stop', 0), write('claim', 1)],
+    ]
+    const seen = await comparedOver(plan)
+    expect(seen.size).toBeGreaterThan(8)
+  })
+
+  it('equals the stored records field by field after any run of writes, lost replies and refusals', async () => {
     const act = fc.oneof(
       { weight: 3, arbitrary: fc.record({ kind: fc.constant('admit' as const), call: fc.nat(2) }) },
       { weight: 3, arbitrary: fc.record({ kind: fc.constant('claim' as const), call: fc.nat(2) }) },
@@ -173,36 +220,10 @@ describe('what memory answers of a call is what the store holds of it', () => {
     )
     await fc.assert(
       fc.asyncProperty(fc.array(act, { minLength: 1, maxLength: 20 }), async plan => {
-        const w = world()
-        for (const [at, step] of plan.entries()) {
-          const name = step.kind === 'fault' ? '' : `c${String(step.call)}`
-          if (step.kind === 'fault') {
-            if (step.fault === 'lost') w.sqlite.hooks.loseNextReply = true
-            else w.sqlite.hooks.rejectNext = 'queue_full'
-          } else if (step.kind === 'admit') await w.admit(name, `admit-${String(at)}`)
-          else if (step.kind === 'claim') await w.claim(name, `claim-${String(at)}`)
-          else await w.control(name, `stop-${String(at)}`)
-          for (let call = 0; call <= 2; call += 1) {
-            const id = callId(`c${String(call)}`)
-            const kept = w.kept(id)
-            if (kept === undefined || !('ok' in kept) || kept.ok.record === undefined) continue
-            const stored = await w.stored(id)
-            if (!('ok' in stored) || stored.ok.record === undefined)
-              throw new Error('the store holds no record of a call memory answered')
-            expect(kept.ok.record).toEqual(stored.ok.record)
-            seen.add(JSON.stringify([call, kept.ok.record.version]))
-            compared += 1
-          }
-        }
-        return true
+        await comparedOver(plan)
       }),
       { numRuns: 80 },
     )
-    console.log(
-      `memory answers compared with the store: ${String(compared)} reads, ${String(seen.size)} distinct`,
-    )
-    expect(compared).toBeGreaterThan(100)
-    expect(seen.size).toBeGreaterThan(8)
   })
 
   it('answers the binding of an operation it committed as the store does, and none for another', async () => {
