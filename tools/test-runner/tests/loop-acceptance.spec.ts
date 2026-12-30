@@ -230,6 +230,7 @@ describe('验收耗时传感器', () => {
         globalPaths: [],
         readers: [],
         memberDocuments: [],
+        memberModels: [],
         pythonPaths: [],
         residentPaths: [],
         residentBuild: [],

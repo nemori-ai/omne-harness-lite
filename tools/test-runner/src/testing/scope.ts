@@ -32,6 +32,8 @@ export interface ClassifiedFile {
   readonly reads: readonly { readonly pattern: string; readonly members: readonly string[] }[]
   readonly owner?: string
   readonly documentOf?: string
+  /** The member whose formal model it is: read by the model checker of that member, by none of its tests. */
+  readonly modelOf?: string
   readonly python?: string
 }
 
@@ -54,15 +56,20 @@ export function classify(
     return pattern === undefined ? [] : [{ pattern, members: reader.members }]
   })
   const memberOwner = ownerOf(path, members)
-  const memberDocument =
-    memberOwner === undefined ? undefined : firstMatch(path, rules.memberDocuments)
-  const owner = memberDocument === undefined ? memberOwner?.path : undefined
+  const memberFile = (patterns: readonly string[]) =>
+    memberOwner === undefined ? undefined : firstMatch(path, patterns)
+  const memberDocument = memberFile(rules.memberDocuments)
+  const memberModel = memberFile(rules.memberModels)
+  const untested = memberDocument ?? memberModel
+  const owner = untested === undefined ? memberOwner?.path : undefined
   const python = firstMatch(path, rules.pythonPaths)
   const documentOf = memberDocument === undefined ? undefined : memberOwner?.path
+  const modelOf = memberModel === undefined ? undefined : memberOwner?.path
   const effects = {
     reads,
     ...(owner === undefined ? {} : { owner }),
     ...(documentOf === undefined ? {} : { documentOf }),
+    ...(modelOf === undefined ? {} : { modelOf }),
     ...(python === undefined ? {} : { python }),
   }
   const firstRead = reads[0]
@@ -70,8 +77,7 @@ export function classify(
     return { path, category: 'reader', rule: firstRead.pattern, ...effects }
   if (owner !== undefined) return { path, category: 'member', rule: owner, ...effects }
   if (python !== undefined) return { path, category: 'python', rule: python, ...effects }
-  if (memberDocument !== undefined)
-    return { path, category: 'resident', rule: memberDocument, ...effects }
+  if (untested !== undefined) return { path, category: 'resident', rule: untested, ...effects }
   const resident = firstMatch(path, rules.residentPaths)
   if (resident !== undefined) return { path, category: 'resident', rule: resident, reads }
   return { path, category: 'unclassified', reads }
@@ -91,7 +97,9 @@ function documentsOnlyMembers(
 ): DocumentsOnlyMember[] {
   return members.flatMap(member => {
     if (owners.has(member.path)) return []
-    const documents = files.filter(file => file.documentOf === member.path).map(file => file.path)
+    const documents = files
+      .filter(file => (file.documentOf ?? file.modelOf) === member.path)
+      .map(file => file.path)
     return documents.length === 0 ? [] : [{ path: member.path, files: documents }]
   })
 }
@@ -109,7 +117,7 @@ function withoutDocumentSeeds(
   if (documentsOnly.length === 0) return { affected }
   if (dependents === undefined)
     throw new Error(
-      `${sample(documentsOnly.map(member => member.path))} 只改了文档，要拿掉它们带出的下游，但没有给出 turbo 的依赖图`,
+      `${sample(documentsOnly.map(member => member.path))} 只改了文档或形式模型，要拿掉它们带出的下游，但没有给出 turbo 的依赖图`,
     )
   const kept = dependents([...owners])
   const dropped = dependents(documentsOnly.map(member => member.path))
@@ -128,6 +136,33 @@ export interface PlannedMember {
   readonly lockfile?: Omit<LockfileAffectedMember, 'path'>
 }
 
+/** A member whose formal model changed: no step of a check runs it, so the plan says who has to. */
+export interface FormalModels {
+  readonly path: string
+  readonly files: readonly string[]
+  readonly hasCommand: boolean
+}
+
+const MODEL_COMMAND = 'verify:formal'
+
+function changedModels(
+  files: readonly ClassifiedFile[],
+  members: readonly WorkspaceMember[],
+): FormalModels[] {
+  return members.flatMap(member => {
+    const own = files.filter(file => file.modelOf === member.path).map(file => file.path)
+    return own.length === 0
+      ? []
+      : [
+          {
+            path: member.path,
+            files: own,
+            hasCommand: member.scripts[MODEL_COMMAND] !== undefined,
+          },
+        ]
+  })
+}
+
 export type BuildReason = 'selected' | 'resident'
 
 export interface CheckPlan {
@@ -140,7 +175,9 @@ export interface CheckPlan {
   readonly test: readonly string[]
   readonly acceptance: readonly string[]
   readonly python: { readonly run: boolean; readonly reason: string }
+  /** Members of which only documents or formal models changed: they are not selected. */
   readonly documentsOnly?: readonly DocumentsOnlyMember[]
+  readonly formalModels?: readonly FormalModels[]
   readonly lockfile?: string
   readonly testResume?: { readonly files: readonly FailedFile[] }
 }
@@ -198,6 +235,7 @@ function fullPlan(
     acceptance: withScript(active, 'acceptance'),
     python: { run: true, reason: '全量' },
     documentsOnly: [],
+    formalModels: changedModels(files, active),
   }
 }
 
@@ -268,7 +306,8 @@ function scopedReason(
   python: boolean,
 ): string {
   if (files.length === 0) return '基线以来没有改动'
-  const documents = documentsOnly === 0 ? '' : `；只改了文档、不选的成员 ${documentsOnly} 个`
+  const documents =
+    documentsOnly === 0 ? '' : `；只改了文档或形式模型、不选的成员 ${documentsOnly} 个`
   if (planned.length === 0)
     return (
       (python
@@ -416,6 +455,7 @@ export function planCheck(
           }
         : { run: false, reason: '没有改动命中 Python 工具的路径' },
     documentsOnly: unselected,
+    formalModels: changedModels(files, active),
     ...(lockfile === undefined ? {} : { lockfile: lockfile.reason }),
   }
 }
@@ -476,7 +516,7 @@ export function describeCheckPlan(
   if (residentOnly && plan.files.length > 0)
     lines.push(
       '判为只需常驻检查，跳过了类型检查、成员测试、验收、pytest；构建只做常驻检查需要的成员' +
-        `（依据：${configPath} 的 affected.residentPaths 与 memberDocuments）`,
+        `（依据：${configPath} 的 affected.residentPaths、memberDocuments 与 memberModels）`,
     )
   lines.push('步骤：')
   lines.push(`  常驻：${RESIDENT_STEPS.join('、')}`)
@@ -524,10 +564,22 @@ export function describeCheckPlan(
   const documents = plan.documentsOnly ?? []
   if (documents.length > 0) {
     lines.push(
-      `只改了文档、不选的成员（成员根目录文档不算成员改动，也不带下游；依据：${configPath} 的 affected.memberDocuments）：`,
+      `只改了文档或形式模型、不选的成员（这两样没有用例读，不算成员改动，也不带下游；依据：${configPath} 的 affected.memberDocuments 与 memberModels）：`,
     )
     for (const member of documents)
       lines.push(`  ${member.path}：只改了 ${sample(member.files, 2)}`)
+  }
+  const models = plan.formalModels ?? []
+  if (models.length > 0) {
+    lines.push('改了形式模型的成员：检查不跑模型，要另跑；没有形式工具时写「未执行」：')
+    for (const { path, files, hasCommand } of models)
+      lines.push(
+        `  ${path}：${
+          hasCommand
+            ? `pnpm --dir ${path} run ${MODEL_COMMAND}`
+            : `没有 ${MODEL_COMMAND}，照它 verification/ 下的说明跑`
+        }（改了 ${sample(files, 2)}）`,
+      )
   }
   return lines
 }

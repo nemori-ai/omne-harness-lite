@@ -66,6 +66,7 @@ it.each(['local', 'runner'])(
           globalPaths: [],
           readers: [],
           memberDocuments: [],
+          memberModels: [],
           pythonPaths: [],
           residentPaths: [],
           residentBuild: [],
