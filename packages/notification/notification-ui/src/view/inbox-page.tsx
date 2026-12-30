@@ -235,21 +235,11 @@ function Body(props: BodyProps): JSX.Element {
       {standing.kind === 'unreadable' ? (
         <Unread why="要你处理的事现在读不出。" again={standings.read} />
       ) : null}
-      {read.kind === 'failed' && read.reason === 'unavailable' ? (
-        <Unread
-          why={
-            things.some(({ kind }) => kind === 'entry')
-              ? '收件箱现在读不出，下面是上一次读到的。'
-              : '收件箱现在读不出。'
-          }
-          again={() => driver.refresh()}
-        />
-      ) : null}
-      {read.kind === 'ready' && read.more ? (
-        <InlineNotice tone="caution" role="status">
-          <p>通知太多，这里没有列全。</p>
-        </InlineNotice>
-      ) : null}
+      <InboxStanding
+        read={read}
+        showsLast={things.some(({ kind }) => kind === 'entry')}
+        again={() => driver.refresh()}
+      />
       <Blocks
         blocks={blocks}
         reading={reading}
@@ -263,17 +253,36 @@ function Body(props: BodyProps): JSX.Element {
         row={props.row}
         locate={props.locate}
       />
-      {blocks.length > 0 ? null : read.kind === 'ready' ? (
-        <EmptyState
-          icon={MailIcon}
-          role="status"
-          title={state.filter === 'all' ? '还没有通知' : '没有未了结的通知'}
-        />
-      ) : read.kind === 'failed' ? null : (
-        <LoadingState label="正在读取通知" />
-      )}
+      {blocks.length > 0 ? null : <Nothing state={state} />}
     </>
   )
+}
+
+function InboxStanding({
+  read,
+  showsLast,
+  again,
+}: Readonly<{ read: BodyProps['state']['read']; showsLast: boolean; again: () => void }>) {
+  if (read.kind === 'failed' && read.reason === 'unavailable')
+    return (
+      <Unread
+        why={showsLast ? '收件箱现在读不出，下面是上一次读到的。' : '收件箱现在读不出。'}
+        again={again}
+      />
+    )
+  if (read.kind !== 'ready' || !read.more) return null
+  return (
+    <InlineNotice tone="caution" role="status">
+      <p>通知太多，这里没有列全。</p>
+    </InlineNotice>
+  )
+}
+
+function Nothing({ state }: Readonly<{ state: BodyProps['state'] }>) {
+  if (state.read.kind === 'failed') return null
+  if (state.read.kind !== 'ready') return <LoadingState label="正在读取通知" />
+  const title = state.filter === 'all' ? '还没有通知' : '没有未了结的通知'
+  return <EmptyState icon={MailIcon} role="status" title={title} />
 }
 
 function Unread({ why, again }: Readonly<{ why: string; again: () => void }>): JSX.Element {

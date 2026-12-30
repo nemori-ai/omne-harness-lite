@@ -96,20 +96,25 @@ const opened = () =>
     .filter(each => each.getAttribute('aria-expanded') === 'true')
     .map(each => each.textContent)
 
-/** An observer the test tells when the page is in sight. */
+/** An observer the test tells when the page is in sight; it tells only of what it watches. */
 function sight() {
   let tell: (seen: boolean) => void = () => undefined
+  const watched = new Set<unknown>()
   vi.stubGlobal(
     'IntersectionObserver',
     class {
       constructor(told: (entries: { isIntersecting: boolean }[]) => void) {
-        tell = isIntersecting => told([{ isIntersecting }])
+        tell = isIntersecting => (watched.size > 0 ? told([{ isIntersecting }]) : undefined)
       }
-      observe(): void {}
-      disconnect(): void {}
+      observe(target: unknown): void {
+        watched.add(target)
+      }
+      disconnect(): void {
+        watched.clear()
+      }
     },
   )
-  return (seen: boolean) => act(async () => tell(seen))
+  return { see: (seen: boolean) => act(async () => tell(seen)), watched }
 }
 
 describe('the order of the blocks while a page is read', () => {
@@ -144,8 +149,8 @@ describe('the order of the blocks while a page is read', () => {
   })
 
   it('is made anew when the person comes back to the page, with the first block open', async () => {
-    const see = sight()
-    const { rerender } = render(<Page things={[B, A]} reading="all" />)
+    const { see, watched } = sight()
+    const { rerender, unmount } = render(<Page things={[B, A]} reading="all" />)
     fireEvent.click(screen.getByRole('button', { name: 'a' }))
     expect([order(), opened()]).toEqual([
       ['b', 'a'],
@@ -156,6 +161,20 @@ describe('the order of the blocks while a page is read', () => {
     await see(false)
     await see(true)
     expect([order(), opened()]).toEqual([['a', 'b'], ['a']])
+    rerender(<Page things={[{ ...B, at: 20 }, A]} reading="all" />)
+    expect([order(), opened()]).toEqual([['a', 'b'], ['a']])
+    await see(false)
+    expect(order()).toEqual(['b', 'a'])
+    unmount()
+    expect(watched.size).toBe(0)
+  })
+
+  it('while things still arrive the open block is the one that is first now, not each that ever was', () => {
+    const { rerender } = render(<Page things={[B]} reading={null} />)
+    rerender(<Page things={[B, { ...A, at: 9 }]} reading={null} />)
+    expect(opened()).toEqual(['a'])
+    rerender(<Page things={[B, { ...A, at: 9 }]} reading="all" />)
+    expect(opened()).toEqual(['a'])
   })
 
   it('opens the next block when the open one is gone, and none when the person closed the first', () => {
