@@ -117,14 +117,7 @@
 | `ReadingState({ children })`                                                     | 阅读面空闲时的那一句话，放一个 `EmptyState`，没有别的                                                                 | —                                                                                                              |
 | `SettingRow({ label, labelId?, controlId?, hint?, notice?, children? })`         | 设置行：左边是名字与一句弱墨的说明，右边是值或控件，这一行自己的失败通知在整行下面。行与行之间一条细线，最后一行不画  | 1100 及以上两半并排，控件靠右；1100 以下两半叠起，控件回到左边。没有值或控件时只有左边                         |
 
-一页里的东西各属于一处（一段对话、一份东西）时，用下面两样把同一处的收成一块。它们不认识一处是什么，也不认识里面放的是什么。
-
-| 块 | 做什么 | 规则 |
-| --- | --- | --- |
-| 一处的块 `PlaceBlock` | 块头是名字、收着时的一句、几条新的、几件等着人、去那里的图标钮与调用者给的动作；按块头摊开或收起 | 收着时里面的东西够不着，键盘也进不去；块与块之间一条细线，不画成卡片 |
-| 聚块 `placesOf`、`useSteadyPlaces`、`placeName` | 把几样东西按各自说的归处聚成块并排次序；人看着的时候守住次序与摊开了哪几块；块头的名字怎么写 | 每样恰在一块里。有等着人的在前，再是要紧没看过的，再按最近的动静；没有归处的收成最后一块。看着时已在屏上的不换次序，新块排到它那一档的末尾；离开这一页再回来，或看的范围换了，才重排 |
-
-骨架的六个件（`ListReadingPage`、`ListReadingDirectory`、`ListReadingRow`、`ListReadingMain`、`Section`、`SettingRow`）把调用方给的 `data-*` 属性带到自己的根元素上，类型是 `DataAttributes`，和折叠件、状态标是同一种写法；件自己写的 `data-*` 不被盖掉。界面模块靠它把部位的名字挂到这些件的根上。
+骨架的六个件（`ListReadingPage`、`ListReadingDirectory`、`ListReadingRow`、`ListReadingMain`、`Section`、`SettingRow`）把调用方给的 `data-*` 属性带到自己的根元素上，类型是 `DataAttributes`，和折叠件、状态标是同一种写法；件自己写的 `data-*` 不被盖掉。界面模块靠它把部位的名字挂到这些件的根上。一页里的东西各属于一处（一段对话、一份东西）时，用[一处一块](docs/specs/place-blocks.md)的两件收拢。
 
 #### 纸的面
 
