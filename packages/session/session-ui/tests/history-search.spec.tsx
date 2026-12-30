@@ -121,6 +121,65 @@ function rewording(answers: readonly unknown[]) {
 const words = (...given: string[]) => ({ outcome: 'succeeded' as const, body: { words: given } })
 const rest = () => vi.advanceTimersByTimeAsync(REWORD_REST_MS)
 
+describe('the first hits, read by a model', () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+  const offered = (...hits: SearchHit[]) => found(hits, { reread: 'offered' })
+  const searchedWith = async (last: unknown) => {
+    const first = [offered(hit('9')), offered(ENGLISH, hit('9'))]
+    const { store, search, told } = rewording([...first, last])
+    const seen: unknown[] = []
+    store.subscribe(TENANT, () => {
+      const view = store.read(TENANT)
+      if (view.kind === 'listed') seen.push([view.reread, view.hits.map(one => one.position)])
+    })
+    const searched = store.search(TENANT, CLOSEST_ASK)
+    await rest()
+    told[0]!.resolve(words('opt-in'))
+    await searched
+    return { store, search, seen }
+  }
+
+  it('are asked for once the other words are through, while what was found stands', async () => {
+    const { search, seen } = await searchedWith(found([hit('9'), ENGLISH], { reread: 'done' }))
+    expect(seen.slice(-3)).toEqual([
+      [null, ['3', '9']],
+      ['asked', ['3', '9']],
+      ['done', ['9', '3']],
+    ])
+    expect(search.mock.calls.map(([body]) => body['reread'])).toEqual([undefined, undefined, true])
+    expect(search.mock.calls[2]![0]).toMatchObject({ closest: true, elsewhere: ['opt-in'] })
+  })
+
+  it.each([
+    ['the model gives no order', found([ENGLISH, hit('9')], { reread: 'failed' })],
+    ['the search is refused', { outcome: 'limited', body: {} }],
+  ])('stay as they were found when %s', async (_label, last) => {
+    const { store } = await searchedWith(last)
+    expect(store.read(TENANT)).toMatchObject({
+      kind: 'listed',
+      hits: [ENGLISH, hit('9')],
+      reread: 'failed',
+    })
+  })
+
+  it('are read of the own words where no others come, and of nothing once a newer ask is made', async () => {
+    const none = rewording([offered(hit('9')), found([hit('9')], { reread: 'done' })])
+    const searched = none.store.search(TENANT, CLOSEST_ASK)
+    await rest()
+    none.told[0]!.resolve(words())
+    await searched
+    expect(none.store.read(TENANT)).toMatchObject({ reread: 'done', reworded: [] })
+    const newer = rewording([offered(hit('9')), found([hit('8')])])
+    const first = newer.store.search(TENANT, CLOSEST_ASK)
+    await rest()
+    await newer.store.search(TENANT, { ...WORDS, text: '受理' })
+    newer.told[0]!.resolve(words())
+    await first
+    expect(newer.search).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('looking once more with other words', () => {
   beforeEach(() => void vi.useFakeTimers())
   afterEach(() => void vi.useRealTimers())

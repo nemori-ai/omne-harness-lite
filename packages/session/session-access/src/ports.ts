@@ -30,7 +30,7 @@ import type {
   WorkspaceAttachment,
 } from '@omne-harness/session-contract'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
-import type { Language, Reworded } from '@omne-harness/session-search'
+import type { Language, Reworded, Snippet } from '@omne-harness/session-search'
 import type { QueuedRequest } from './request-queue.ts'
 
 export interface TargetTenantPrincipals {
@@ -124,6 +124,20 @@ export interface SearchRewording {
       languages: readonly Language[]
     }>,
   ): Promise<Reworded | null>
+}
+
+export interface SearchRereading {
+  /** How many of the first hits it reads for the tenant; 0 where the person has it off. */
+  reads(tenant: TenantId): Promise<number>
+  /** These in the order it gives them; null where it gives none in time. */
+  reread(
+    input: Readonly<{
+      principal: Principal
+      tenant: TenantId
+      text: string
+      passages: readonly Snippet[]
+    }>,
+  ): Promise<readonly number[] | null>
 }
 
 export interface SessionListing {

@@ -2,6 +2,7 @@
 // Starts the release tree: what was said in English is asked for in Chinese, and a small model gives the words it is found by.
 import { expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
+import { turn } from '../../support/independent-setting.ts'
 import { savedClients, tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
@@ -71,5 +72,59 @@ it(
       })
     })
     expect(exitCode).toBe(0)
+  },
+)
+
+it(
+  'puts the first hits in the order a small model gives, only for a person who turned that on',
+  { timeout: 300_000 },
+  async () => {
+    const plain = toolCallsByRequest(() => [])
+    const asked: string[] = []
+    const script: typeof plain = request => {
+      if (!request.rawBody.includes('passages')) return plain(request)
+      asked.push(request.rawBody)
+      const { model } = request.asked
+      const frames = [
+        { model, provider: 'Anthropic', choices: [{ delta: { content: '{"best":[2]}' } }] },
+        { choices: [{ delta: {}, finish_reason: 'stop' }] },
+      ]
+      return { status: 200, contentType: 'text/event-stream', body: sse(frames) }
+    }
+    await onReleaseTree({ script }, async tree => {
+      const said = ['the kernel kernel of the matter', 'the kernel is loaded first, then its rows']
+      for (const text of said) {
+        const session = await tree.startSession(text)
+        await pollUntil(
+          'the Run to end',
+          () => historyOf(tree, session),
+          entries => entries.some(entry => entry.kind === 'run.terminal'),
+        )
+      }
+      const client = savedClients(tree.port, tree.home).session
+      const tenant = tenantOf(savedTenant(tree.home))
+      const content = { kind: 'literals', all: ['kernel'], caseSensitive: false } as const
+      const search = async (reread: boolean) => {
+        const found = await client['search-history']({
+          tenant,
+          content,
+          closest: true,
+          kinds: ['message.user'],
+          cursor: null,
+          ...(reread ? { reread } : {}),
+        })
+        if (found.outcome !== 'succeeded') throw new Error(JSON.stringify(found))
+        return { reread: found.body.reread, order: found.body.hits.map(hit => hit.session) }
+      }
+      const before = await search(true)
+      expect(before).toMatchObject({ reread: undefined })
+      expect(before.order).toHaveLength(2)
+      expect(asked).toEqual([])
+      await turn(tree, { definition: 'search-page', item: 'reread' }, true)
+      expect(await search(false)).toEqual({ ...before, reread: 'offered' })
+      expect(await search(true)).toEqual({ reread: 'done', order: before.order.toReversed() })
+      expect(asked).toHaveLength(1)
+      for (const text of said) expect(asked[0]).toContain(text)
+    })
   },
 )

@@ -85,9 +85,10 @@ export {
   rewordedBy,
   rewordingOf,
   type Reworded,
-  type Rewording,
+  type ModelAsk,
   type RewordingLimits,
 } from './rewording.ts'
+export { rereadBy, rereadingOf } from './rereading.ts'
 export { createSearchMemo, type SearchMemo } from './search-memo.ts'
 export type { SearchDeps, SearchInput, SearchLimits } from './search-run.ts'
 export { searchHistory, type Incomplete, type SearchFailure, type SearchPage } from './search.ts'

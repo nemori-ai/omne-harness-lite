@@ -3,6 +3,8 @@ import type { Asked } from '@omne-harness/model-tools'
 import { afterEach, expect, it, vi } from 'vitest'
 import { modelToolsHolder } from '../../../src/rows/model-tools/holder.ts'
 import {
+  searchRereading,
+  searchRereadingConfig,
   searchRewording,
   searchRewordingConfig,
 } from '../../../src/rows/session-access/search-rewording.ts'
@@ -83,4 +85,40 @@ it('asks nobody where the deployment turned it off, or no model tools stand', ()
   modelToolsHolder(ctx).asking = null
   expect(searchRewording(ctx, searchRewordingConfig.parse({}))).toBeUndefined()
   expect(searchRewordingConfig.safeParse({ model: '', words: 0 }).success).toBe(false)
+})
+
+const passages = ['a', 'b', 'c'].map(match => ({ before: '', match, after: '' }))
+const ordering = (best: unknown): Asked => ({
+  kind: 'done',
+  value: { reply: JSON.stringify({ best }) },
+})
+const on = async () => true
+
+it('puts passages in the order a model gives, for whoever has it on', async () => {
+  const { ctx, ask } = asker(ordering([3]))
+  const config = searchRereadingConfig.parse({ model: 'a/b', hits: 2, waitMs: 5 })
+  const rereading = searchRereading(ctx, config, async tenant => tenant === asking.tenant)!
+  expect([await rereading.reads(asking.tenant), await rereading.reads('other' as never)]).toEqual([
+    2, 0,
+  ])
+  expect(await rereading.reread({ ...asking, passages })).toEqual([2, 0, 1])
+  const [command, input, waitMs] = ask.mock.calls[0]!
+  expect([command, waitMs]).toEqual(['chat', 5])
+  expect(input).toMatchObject({ model: 'a/b', reasoningEffort: 'low' })
+  expect(JSON.parse((input as { prompt: string }).prompt)).toMatchObject({ looked_for: '邮箱' })
+})
+
+it.each([
+  { kind: 'unavailable', why: 'slow' },
+  { kind: 'refused', why: 'no such model' },
+  { kind: 'done', value: { reply: '{"best":[1' } },
+] satisfies Asked[])('gives no order when the call ends as %j', async answer => {
+  const { ctx } = asker(answer)
+  const rereading = searchRereading(ctx, searchRereadingConfig.parse(undefined), on)!
+  expect(await rereading.reread({ ...asking, passages })).toBeNull()
+})
+
+it('is there for nobody where the deployment names no model for it', () => {
+  const { ctx } = asker(ordering([]))
+  expect(searchRereading(ctx, searchRereadingConfig.parse(null), on)).toBeUndefined()
 })

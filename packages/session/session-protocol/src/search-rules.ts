@@ -29,7 +29,6 @@ const searchHistory = object({
   to: { rule: nullable(instant), optional: true },
   kinds: { rule: { kind: 'array', item: literal(...SEARCHABLE_KINDS), max: 6 }, optional: true },
   modelReadable: { rule: literal('only', 'any'), optional: true },
-  // What was said, thought or written into tool calls; all of them when left out.
   parts: {
     rule: { kind: 'array', item: literal(...SEARCH_PARTS), max: 3 },
     optional: true,
@@ -57,6 +56,8 @@ const searchHistory = object({
   closest: { rule: boolean, optional: true, since: 35 },
   elsewhere: { rule: { kind: 'array', item: anyText, max: 64 }, optional: true, since: 37 },
   said: { rule: { kind: 'array', item: anyText, max: 32 }, optional: true, since: 38 },
+  // Asks for the first ones in the order of a model that reads them, where a page says it is offered.
+  reread: { rule: boolean, optional: true, since: 38 },
   cursor: { rule: nullable(text) },
   limit: { rule: { kind: 'positive-integer' }, optional: true },
 })
@@ -92,6 +93,7 @@ const searchPage = object({
   // Of a search for the closest: the words no message holds.
   nowhere: { rule: { kind: 'array', item: anyText }, optional: true, since: 35 },
   meaning: { rule: literal('preparing', 'failed'), optional: true, since: 38 },
+  reread: { rule: literal('offered', 'done', 'failed'), optional: true, since: 38 },
   // Sessions left out of a search in one workspace: which ones they have attached is not known.
   unplaced: { rule: { kind: 'count' }, optional: true, since: 34 },
   incomplete: {

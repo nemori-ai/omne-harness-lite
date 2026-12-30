@@ -13,6 +13,8 @@ const { LOCAL_HISTORY_SEARCH } = await load('apps/harness-server/dist/local/oper
 const { LOCAL_HISTORY_MEANING } = await load('apps/harness-server/dist/local/history-meaning-defaults.js')
 
 export const lines = text => text.split('\n').filter(Boolean).map(line => JSON.parse(line))
+const textOf = ({ before, match, after, rest = [] }) =>
+  before + match + after + rest.map(piece => piece.match + piece.after).join('')
 const TENANT = testingTenant('org_h1st0rysearch0000000000000', 'acc_h1st0rysearch0000000000000')
 const KINDS = { user: 'message.user', assistant: 'message.assistant' }
 
@@ -77,7 +79,7 @@ export async function searching(sessionsFile, directory, modelDirectory) {
       const page = await searchHistory({ ...deps, ...(byMeaning ? { meaning } : {}) }, asked)
       const ms = Math.round(performance.now() - start)
       if ('failure' in page || page.ok.unanswered) throw new Error(`no answer to ${content.text}`)
-      const hits = page.ok.hits.map(({ session, position, snippet, title, kind }) => ({ session, at: places.get(`${session} ${position}`), title, kind, text: snippet.before + snippet.match + snippet.after }))
+      const hits = page.ok.hits.map(({ session, position, snippet, title, kind }) => ({ session, at: places.get(`${session} ${position}`), title, kind, snippet, text: textOf(snippet) }))
       return { ms, hits, nowhere: page.ok.nowhere }
     },
     async close() {

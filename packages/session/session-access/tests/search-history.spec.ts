@@ -144,7 +144,6 @@ describe('search-history', () => {
         complete: false,
         incomplete,
         nowhere: ['cu13'],
-        unasked: ['Latin'],
         unplaced: 3,
         meaning: 'preparing',
       },
@@ -199,7 +198,6 @@ describe('search-history', () => {
         complete: true,
         incomplete: null,
         nowhere: [],
-        unasked: [],
         unplaced: 0,
       },
     })
@@ -217,6 +215,61 @@ describe('search-history', () => {
     world.refuseTargets('throw')
     expect(await search(world)).toEqual({ outcome: 'basis-unavailable' })
     expect(world.searching.calls()).toEqual([])
+  })
+})
+
+describe('the first hits, read by a model', () => {
+  const HITS = ['1', '2', '3', '4'].map(position => ({ ...hit, position: position as never }))
+  const ordered = (answer: Awaited<ReturnType<typeof search>>) =>
+    answer.outcome === 'succeeded'
+      ? [answer.body.reread, answer.body.hits.map(({ position }) => position).join('')]
+      : answer
+  const finding = (reads: number | 'throw', order?: readonly number[] | null | 'throw') => {
+    const world = createWorld()
+    const more = { next: null, complete: true, incomplete: null, nowhere: [], unplaced: 0 }
+    world.searching.answer({ ok: { hits: HITS, ...more } })
+    world.rereading.answer(reads, order)
+    return world
+  }
+  const closest = { closest: true, elsewhere: ['nadel'] }
+
+  it('are offered where the person has it on, and read only when that is asked for', async () => {
+    const world = finding(3, [2, 0, 1])
+    expect(ordered(await search(world, closest))).toEqual(['offered', '1234'])
+    expect(world.rereading.calls()).toEqual([])
+    expect(ordered(await search(world, { ...closest, reread: true }))).toEqual(['done', '3124'])
+    const { snippet } = hit
+    const passages = [snippet, snippet, snippet]
+    const access = { principal: world.issue(ALICE), tenant: ALICE.tenant }
+    expect(world.rereading.calls()).toEqual([{ ...access, text: 'needle', passages }])
+  })
+
+  it.each([
+    ['the person has it off', 0],
+    ['that cannot be told', 'throw'],
+  ] as const)('are read by nobody where %s', async (_label, reads) => {
+    const world = finding(reads, [1, 0])
+    expect(ordered(await search(world, { ...closest, reread: true }))).toEqual([undefined, '1234'])
+    expect(world.rereading.calls()).toEqual([])
+  })
+
+  it.each([null, 'throw'] as const)(
+    'stay as they were when it gives no order (%s)',
+    async order => {
+      const world = finding(3, order)
+      expect(ordered(await search(world, { ...closest, reread: true }))).toEqual(['failed', '1234'])
+    },
+  )
+
+  it('are not offered in a list of every match, of one hit, or without a model', async () => {
+    const world = finding(3)
+    expect(ordered(await search(world))).toEqual([undefined, '1234'])
+    world.remove('rereading')
+    expect(ordered(await search(world, closest))).toEqual([undefined, '1234'])
+    const one = finding(3)
+    const more = { next: null, complete: true, incomplete: null, nowhere: [], unplaced: 0 }
+    one.searching.answer({ ok: { hits: HITS.slice(0, 1), ...more } })
+    expect(ordered(await search(one, closest))).toEqual([undefined, '1'])
   })
 })
 

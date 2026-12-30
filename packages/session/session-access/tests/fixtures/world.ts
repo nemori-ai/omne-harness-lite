@@ -39,6 +39,7 @@ import type {
   RequestJournal,
   ResolvedDefinition,
   RunFailureCauses,
+  SearchRereading,
   SearchRewording,
   RunFailureReading,
   SessionAccessSettings,
@@ -159,6 +160,7 @@ type Port =
   | 'listing'
   | 'searching'
   | 'rewording'
+  | 'rereading'
   | 'causes'
   | 'permissionModes'
   | 'listChanges'
@@ -172,7 +174,8 @@ type Port =
   | 'sessionSettings'
   | 'mentions'
 
-type RewordCall = Parameters<SearchRewording['wordsFor']>[0]
+type RewordCall = Parameters<SearchRewording['reword']>[0]
+type RereadCall = Parameters<SearchRereading['reread']>[0]
 type SearchCall = Parameters<HistorySearch<Principal>['search']>[0]
 type SearchScript = Awaited<ReturnType<HistorySearch<Principal>['search']>> | 'throw'
 
@@ -275,6 +278,11 @@ export type World = Readonly<{
   rewording: Readonly<{
     calls(): readonly RewordCall[]
     answer(reworded: Reworded | null | 'throw'): void
+  }>
+  rereading: Readonly<{
+    calls(): readonly RereadCall[]
+    /** How many it reads, and in what order it gives them. */
+    answer(reads: number | 'throw', order?: readonly number[] | null | 'throw'): void
   }>
   causes: Readonly<{
     calls(): readonly CauseCall[]
@@ -473,6 +481,21 @@ export function createWorld(
     },
   }
 
+  const rereadCalls: RereadCall[] = []
+  let reads: number | 'throw' = 0
+  let order: readonly number[] | null | 'throw' = null
+  const rereading: SearchRereading = {
+    async reads() {
+      if (reads === 'throw') throw new Error('settings fault')
+      return reads
+    },
+    async reread(call) {
+      rereadCalls.push(call)
+      if (order === 'throw') throw new Error('rereading fault')
+      return order
+    },
+  }
+
   const causes: RunFailureCauses = {
     async read(call) {
       causeCalls.push(call)
@@ -664,6 +687,7 @@ export function createWorld(
       listing: () => (removed.has('listing') ? undefined : listing),
       searching: () => (removed.has('searching') ? undefined : searching),
       rewording: () => (removed.has('rewording') ? undefined : rewording),
+      rereading: () => (removed.has('rereading') ? undefined : rereading),
       causes: () => (removed.has('causes') ? undefined : causes),
       modelTargets: () => (removed.has('modelTargets') ? undefined : modelTargets),
       workspaceTargets: () => (removed.has('workspaceTargets') ? undefined : workspaceTargets),
@@ -742,6 +766,13 @@ export function createWorld(
       places: () => [...placeCalls],
       place: next => {
         placed = next
+      },
+    },
+    rereading: {
+      calls: () => [...rereadCalls],
+      answer: (many, given = null) => {
+        reads = many
+        order = given
       },
     },
     rewording: {

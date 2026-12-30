@@ -3,7 +3,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { SessionId } from '@omne-harness/session-contract'
 import type { HistorySearch, SearchQuery } from '@omne-harness/session-search'
 import { encodeInstant, parseInstant, type Instant } from '@omne-harness/utc-instant'
-import type { SearchRewording } from './ports.ts'
+import type { SearchRereading, SearchRewording } from './ports.ts'
 import { readCall, UNAVAILABLE, type Answer, type Body, type Refusal } from './answers.ts'
 
 export type SearchPorts = Readonly<{
@@ -13,6 +13,7 @@ export type SearchPorts = Readonly<{
   ): Promise<Readonly<{ principal: Principal }> | Refusal>
   searching(): HistorySearch<Principal> | undefined
   rewording(): SearchRewording | undefined
+  rereading(): SearchRereading | undefined
 }>
 
 const DEFAULT_PAGE = 20
@@ -78,6 +79,34 @@ function refusalOf(failure: Failed): Answer<'search-history'> {
   return failure.kind === 'limited' ? { outcome: 'limited', body: {} } : { outcome: 'denied' }
 }
 
+type Hits = Extract<Searched, { ok: unknown }>['ok']['hits']
+type Reread = NonNullable<
+  Extract<Answer<'search-history'>, { outcome: 'succeeded' }>['body']['reread']
+>
+
+/** The first hits in the order of a model that read them, where the person turned that on and asks for it here; they are never fewer for it. */
+async function rereadHits(
+  ports: SearchPorts,
+  access: Readonly<{ principal: Principal; tenant: TenantId }>,
+  { reread: wanted = false }: Body<'search-history'>,
+  content: SearchQuery['content'],
+  hits: Hits,
+): Promise<Readonly<{ hits: Hits; reread: Reread | null }>> {
+  const rereading = ports.rereading()
+  if (rereading === undefined || content.kind !== 'closest' || hits.length < 2)
+    return { hits, reread: null }
+  const reads = await rereading.reads(access.tenant).catch(() => 0)
+  if (reads === 0) return { hits, reread: null }
+  if (!wanted) return { hits, reread: 'offered' }
+  const first = hits.slice(0, reads)
+  const passages = first.map(({ snippet }) => snippet)
+  const order = await rereading
+    .reread({ ...access, text: content.text, passages })
+    .catch(() => null)
+  if (order === null) return { hits, reread: 'failed' }
+  return { hits: [...order.map(at => first[at]!), ...hits.slice(reads)], reread: 'done' }
+}
+
 export async function searchHistory(
   ports: SearchPorts,
   login: LoginIdentity,
@@ -91,15 +120,17 @@ export async function searchHistory(
   if (content === null)
     return { outcome: 'invalid', body: { field: 'query', reason: 'closest-not-by-words' } }
   const { principal } = issued
+  const access = { principal, tenant: body.tenant }
   const query = queryOf(body, content)
-  const asked = { principal, tenant: body.tenant, query, cursor: body.cursor }
+  const asked = { ...access, query, cursor: body.cursor }
   const result = await readCall(() =>
     search.search({ ...asked, pageSize: body.limit ?? DEFAULT_PAGE }),
   )
   if (result === 'basis-unavailable') return UNAVAILABLE
   if ('failure' in result) return refusalOf(result.failure)
+  const { hits: found, reread } = await rereadHits(ports, access, body, content, result.ok.hits)
   const hits = []
-  for (const hit of result.ok.hits) {
+  for (const hit of found) {
     const at = instantOf(hit.at)
     // A time the protocol cannot carry is a fault of the store, not an empty answer.
     if (at === undefined) return UNAVAILABLE
@@ -110,6 +141,7 @@ export async function searchHistory(
     ...(nowhere.length === 0 ? {} : { nowhere }),
     ...(unplaced === 0 ? {} : { unplaced }),
     ...(meaning === undefined ? {} : { meaning }),
+    ...(reread === null ? {} : { reread }),
   }
   return { outcome: 'succeeded', body: { hits, next, complete, incomplete, ...left } }
 }

@@ -6,6 +6,7 @@ import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
+import { turn } from '../../support/independent-setting.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
@@ -48,6 +49,7 @@ const FILES = {
   'tokenizer.json': tokenizer,
 }
 
+const MEANING = { definition: 'history-search', item: 'by-meaning' }
 const closers: (() => void)[] = []
 afterEach(() => {
   for (const close of closers.splice(0)) close()
@@ -121,7 +123,7 @@ it(
       expect(asked).toEqual([])
       expect(existsSync(join(stateRoot, 'history-meaning-models'))).toBe(false)
 
-      await turn(tree, true)
+      await turn(tree, MEANING, true)
       const through = await pollUntil(
         'all to be read',
         search,
@@ -134,31 +136,9 @@ it(
       expect(asked.toSorted()).toEqual(Object.keys(FILES))
       expect(vectors()).toHaveLength(1)
 
-      await turn(tree, false)
+      await turn(tree, MEANING, false)
       await pollUntil('it to be given up', search, () => vectors().length === 0)
       expect(await search()).toMatchObject({ hits: [] })
     })
   },
 )
-
-/** As a person does on the settings page. */
-async function turn(tree: ReleaseTree, on: boolean): Promise<void> {
-  const target = {
-    tenant: tenantOf(savedTenant(tree.home)),
-    owner: { kind: 'independent', providerId: 'session', definitionId: 'history-search' },
-    item: 'by-meaning',
-  } as const
-  const { assets } = tree.clients
-  const described = await assets['describe-setting'](target)
-  if (described.outcome !== 'succeeded') throw new Error(JSON.stringify(described))
-  const { revision } = described.body.item
-  const value = { kind: 'ordinary', value: { kind: 'boolean', value: on } } as const
-  const operation = `turn-${String(on)}`
-  const written = await assets['set-setting']({
-    ...target,
-    operation,
-    expectedRevision: revision,
-    value,
-  })
-  expect(written).toMatchObject({ outcome: 'succeeded' })
-}

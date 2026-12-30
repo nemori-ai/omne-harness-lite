@@ -37,7 +37,7 @@
     "35": "sha256:b277cade4625a898225cb07eabd2431506b90ffa19ddcebe41a1a0b51b508517",
     "36": "sha256:05588a2ee12dbda164a7513e8400cf35ed9684719cb28a9773fed4a39be2d2c7",
     "37": "sha256:7137ea89bff54efd9c27f4a7882b1df419268d88d1c655dd25aefafaab924e6a",
-    "38": "sha256:105c8cf49c4bdcf7a54522e64d774be06b76f58da5baef2c4c1aa707e62a669e"
+    "38": "sha256:852eb8d7fc820ad3febb9476361b740340e5b6e318eb400693b8442a45edfcf4"
   },
   "major": 2,
   "name": "session",
@@ -5219,6 +5219,13 @@
               },
               "since": 34
             },
+            "reread": {
+              "optional": true,
+              "rule": {
+                "kind": "boolean"
+              },
+              "since": 38
+            },
             "said": {
               "optional": true,
               "rule": {
@@ -5550,6 +5557,18 @@
                   "kind": "array"
                 },
                 "since": 35
+              },
+              "reread": {
+                "optional": true,
+                "rule": {
+                  "kind": "literal",
+                  "values": [
+                    "offered",
+                    "done",
+                    "failed"
+                  ]
+                },
+                "since": 38
               },
               "unplaced": {
                 "optional": true,

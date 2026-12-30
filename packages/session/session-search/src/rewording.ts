@@ -8,7 +8,7 @@ export type RewordingLimits = Readonly<{
   words: number
 }>
 
-export type Rewording = Readonly<{
+export type ModelAsk = Readonly<{
   system: string
   prompt: string
   /** The JSON Schema its reply is held to. */
@@ -42,7 +42,7 @@ export function rewordingOf(
   looked: string,
   languages: readonly Language[],
   limits: RewordingLimits,
-): Rewording {
+): ModelAsk {
   const asked = languages.length === 0 ? ['English'] : languages.slice(0, limits.languages)
   return {
     system: instructions(limits.words),
