@@ -78,7 +78,7 @@ function treatmentOf(input: RulesInput, scope: FilesScope, path: string): Treatm
     (!isReadable || depthIn(writes ?? [], path) > depthIn(input.readable, path))
   if (isWritten) return 'write'
   const isRead = scopeStanding(scope, 'read', path, 'posix').kind === 'inside'
-  return isRead || isReadable ? 'read' : 'refused'
+  return isRead || isReadable ? 'read' : 'absent'
 }
 
 function rootOutOfSight(hidden: readonly HiddenPlace[], scope: FilesScope): string | undefined {

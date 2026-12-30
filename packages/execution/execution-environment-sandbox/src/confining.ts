@@ -2,7 +2,7 @@ import type { ProviderAcquireInput } from '@omne-harness/execution-environment-c
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { Confined, SandboxBackend } from './backend.ts'
 import { enforcedVariables, sandboxVariables, type Variables } from './environment.ts'
-import { realPlace, realScope, repositoryAround, settingsIn } from './machine.ts'
+import { realHidden, realPlace, realScope, repositoryAround, settingsIn } from './machine.ts'
 import { confinementRulesOf, type HiddenPlace } from './rules.ts'
 import type { Sandbox } from './sandboxes.ts'
 
@@ -82,19 +82,21 @@ export function createConfining({ backend, machine, doors }: Needs) {
   ): Promise<Ready> {
     const { sandbox, input } = held
     const { slot, temporary, door } = sandbox
-    const [real, from, settings, cache, ports] = await Promise.all([
+    const [real, from, settings, hidden, installed, cache, ports] = await Promise.all([
       realScope(input.placement.filesScope ?? {}),
       realPlace(start.cwd),
       settingsIn(machine.home),
-      machine.cacheOf(input.tenant),
+      realHidden([...machine.hidden, ...backend.hidden]),
+      Promise.all(machine.installed.map(realPlace)),
+      machine.cacheOf(input.tenant).then(at => (at === null ? null : realPlace(at))),
       portsFor(held),
     ])
     const roots = [real.scope.write ?? []].flat()
     const repositories = await Promise.all([from, ...roots].map(repositoryAround))
     const rules = confinementRulesOf({
       scope: real.scope,
-      hidden: [...machine.hidden, ...backend.hidden],
-      readable: [...machine.installed, ...settings],
+      hidden,
+      readable: [...installed, ...settings],
       own: [temporary, ...backend.own, ...(cache === null ? [] : [cache])],
       repositories: repositories.flatMap(({ shared }) => shared),
       kept: repositories.flatMap(({ kept }) => kept),

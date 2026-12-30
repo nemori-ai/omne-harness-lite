@@ -27,7 +27,11 @@ export function placeParameters(areas: readonly Area[]): readonly string[] {
   const ways = new Set(seen.flatMap(({ path }) => [...parentsOf(path), '/']).filter(isClosed))
   return [
     ...areas.map(({ path, as }, order) => ({ path, kind: KINDS[as], order })),
-    ...[...ways].map(path => ({ path, kind: 'pass', order: areas.length })),
+    ...[...ways].map(path => ({
+      path,
+      kind: path === '/' ? 'root' : 'pass',
+      order: areas.length,
+    })),
   ]
     .toSorted((a, b) => depthOf(a.path) - depthOf(b.path) || a.order - b.order)
     .map(({ path, kind }, index) => `AREA_${index}=${kind}:${path}`)

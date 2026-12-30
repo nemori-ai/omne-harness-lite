@@ -2,7 +2,7 @@
 // 每条都真起关住的命令，只在 macOS 上跑。
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { sandboxWorld, type SandboxWorld } from './world.ts'
@@ -69,6 +69,38 @@ describe('a command in the sandbox', { skip: process.platform !== 'darwin' }, ()
       ])
     expect((await w.once(`sh ${w.assets}/tool.sh`)).said).toBe('from-a-skill')
     expect((await w.once(`echo a >> ${w.assets}/tool.sh || echo no`)).said).toContain('no')
+  })
+
+  it('runs what the machine has where a session reads the workspace alone, and shows nothing beside it', async () => {
+    const only = { read: w.work, write: w.work }
+    const says = async (script: string) => (await w.once(script, only)).said
+    const tools = ['python3 -c "print(40+2)"', 'git init -q . && echo 42', 'perl -e "print 42"']
+    for (const tool of tools) {
+      const began = performance.now()
+      expect(await says(tool)).toBe('42')
+      // Looking for itself anew, a tool of the system takes seconds.
+      expect(performance.now() - began).toBeLessThan(3_000)
+    }
+    expect(await says('cd .. && cd work && realpath .')).toBe(w.work)
+    expect(await says('cat ~/.zshrc')).toBe('export A=1')
+    expect(await says(`cat ${w.documents}/plan.md`)).toContain('No such file')
+    expect(await says(`ls ${w.home}`)).toContain('Operation not permitted')
+    expect(await says(`cat ${w.ssh}/id_ed25519`)).toContain('Operation not permitted')
+  })
+
+  it('hides a secret that is a link where it really is, and shows the settings that are one', async () => {
+    const kept = join(w.home, 'dotfiles')
+    await mkdir(join(kept, 'aws'), { recursive: true })
+    await writeFile(join(kept, 'aws', 'credentials'), 'PLANTED-LINKED\n')
+    await writeFile(join(kept, 'vimrc'), 'set number\n')
+    await symlink(join(kept, 'aws'), join(w.home, '.aws'))
+    await symlink(join(kept, 'vimrc'), join(w.home, '.vimrc'))
+    for (const scope of [undefined, { read: w.home }, { read: w.work, write: w.work }]) {
+      const says = async (script: string) => (await w.once(script, scope)).said
+      expect(await says('cat ~/.aws/credentials')).toContain('No such file')
+      expect(await says('cat ~/dotfiles/aws/credentials')).toContain('No such file')
+      expect(await says('cat ~/.vimrc')).toBe('set number')
+    }
   })
 
   it('works in the workspace this system keeps, which lies in what it does not see', async () => {
@@ -221,7 +253,7 @@ describe(
         await one.lease.release()
         const three = await w.acquire()
         if (three.kind !== 'acquired') throw new Error('not acquired')
-        const { said } = await three.run('echo $TMPDIR; ls $TMPDIR')
+        const { said } = await three.run('echo $TMPDIR; ls $TMPDIR | grep -v xcrun_db')
         expect(said).toBe(directory)
       } finally {
         await w.close()

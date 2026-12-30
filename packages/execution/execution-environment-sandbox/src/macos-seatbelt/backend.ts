@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import type { Confined, Confinement, SandboxBackend } from '../backend.ts'
 import type { HiddenPlace } from '../rules.ts'
+import { findTools, givenFound } from './found-tools.ts'
 import {
   ANY_SLOT,
   compileProfile,
@@ -120,6 +121,7 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
       const own = temporaryOf(slot)
       await rm(own, { recursive: true, force: true })
       await mkdir(own, { mode: 0o700 })
+      await givenFound(shared, own)
     },
     confine,
     async placed(pids: readonly number[], slots: readonly number[]) {
@@ -134,7 +136,13 @@ export async function createSeatbeltBackend({ doors }: SeatbeltOptions): Promise
         ]),
       )
     },
-    prove: () => proveSeatbelt({ confine, temporaryOf, hidden }),
+    async prove() {
+      const [proof] = await Promise.all([
+        proveSeatbelt({ confine, temporaryOf, hidden }),
+        findTools(),
+      ])
+      return proof
+    },
     async close() {
       // One that just ended may still be emptying its own place in there.
       await rm(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })

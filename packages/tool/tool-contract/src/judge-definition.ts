@@ -419,7 +419,13 @@ const functionShapeFields = {
   parameters: parameterContract,
   returns: returnDeclaration,
 }
-const functionShapeOptional = { conditions: callConditions, program: programAccess, readOnly: bool }
+export const connects = names(filled)
+const functionShapeOptional = {
+  conditions: callConditions,
+  program: programAccess,
+  readOnly: bool,
+  connects,
+}
 const commandsShapeFields = {
   kind: literal('commands'),
   encoding: literal(...COMMAND_CALL_ENCODINGS),

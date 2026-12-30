@@ -14,6 +14,7 @@ import {
   reachGateOf,
   type FixedToolRequest,
 } from '@omne-harness/tool-contract'
+import type { ConnectStanding } from './connect-standing.ts'
 import type { SessionActionStanding } from '../authorization/action-standing.ts'
 import type { LocalToolRuntimeInput } from '@omne-harness/tool-host-local/cordis'
 import type { ReleaseToolIdentity } from './access.ts'
@@ -91,6 +92,20 @@ const BECAUSE: Readonly<Record<string, string>> = {
   'skip-ask': 'this session goes on without asking',
 }
 
+/** What a tool made here is told of a destination nobody has decided about. */
+function toldByConnects(key: string, declared: ConnectStanding): ReachAnswer {
+  if (declared === 'allowed') return { kind: 'open', because: 'the user allowed this tool to' }
+  if (declared === 'unavailable') return { kind: 'unavailable' }
+  const why = 'the user has not allowed this tool to connect there'
+  return declared === 'not-allowed'
+    ? { kind: 'shut', why, next: `the user can allow ${key} in the settings of this tool` }
+    : {
+        kind: 'shut',
+        why,
+        next: `a tool the user holds lists ${key} under connects in its tool.json, and the user then allows it in the settings of the tool`,
+      }
+}
+
 function toldBy(
   request: FixedToolRequest,
   key: string,
@@ -114,16 +129,29 @@ function toldBy(
 type Ports = Readonly<{
   identity: Pick<ReleaseToolIdentity, 'sessionWork'>
   requestOf(origin: OriginRef): SandboxedRequest | undefined
-  standing(): SessionActionStanding | undefined
+  standing?: (() => SessionActionStanding | undefined) | undefined
+  connects?:
+    | ((
+        tenant: SandboxedRequest['tenant'],
+        definition: FixedToolRequest['availability']['definition'],
+        destination: string,
+      ) => Promise<ConnectStanding>)
+    | undefined
   warn?: ((text: string) => void) | undefined
 }>
 
 /** By the judgement a call that named the destination gets, with nobody to ask while a connection waits. */
 export const reachingOf =
-  ({ identity, requestOf, standing, warn }: Ports): NonNullable<FacilityGuard<unknown>['reach']> =>
+  ({
+    identity,
+    requestOf,
+    standing,
+    connects,
+    warn,
+  }: Ports): NonNullable<FacilityGuard<unknown>['reach']> =>
   async ({ destination: { key }, origin }) => {
     const asked = requestOf(origin)
-    const service = standing()
+    const service = standing?.()
     if (asked === undefined || service === undefined) return { kind: 'unavailable' }
     const { tenant, principal, request } = asked
     const work = await identity.sessionWork(principal, tenant)
@@ -142,5 +170,7 @@ export const reachingOf =
       { definition, command: request.command, effectiveArguments: request.arguments.effective },
       key,
     )
-    return toldBy(request, key, found)
+    return found.stands === 'asks' && definition.kind === 'function' && connects !== undefined
+      ? toldByConnects(key, await connects(tenant, definition, key))
+      : toldBy(request, key, found)
   }

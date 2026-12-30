@@ -8,8 +8,14 @@ export const IMPLICIT_TOOL_GATE: ToolGate = Object.freeze({
   default: 'ask',
 })
 
-/** The gate a tool has for where the programs it starts connect. A tool without it starts none that connects anywhere. */
+/** The gate a tool has for where the programs it starts connect. Without it, or `connects` of a function, they connect nowhere. */
 export const REACH_GATE = 'network'
+const IMPLICIT_REACH_GATE: ToolGate = Object.freeze({
+  id: REACH_GATE,
+  title: '连外面的去处',
+  default: 'ask',
+  targeted: true,
+})
 
 export type ToolActionGate =
   | Readonly<{ kind: 'gate'; gate: ToolGate }>
@@ -21,7 +27,11 @@ export type CommandStanding =
   | 'nowhere'
 
 export function toolGatesOf(shape: ToolImplementationShape): readonly [ToolGate, ...ToolGate[]] {
-  const declared = shape.kind === 'commands' ? shape.gates : undefined
+  if (shape.kind === 'function')
+    return shape.connects === undefined
+      ? [IMPLICIT_TOOL_GATE]
+      : [IMPLICIT_TOOL_GATE, IMPLICIT_REACH_GATE]
+  const declared = shape.gates
   return declared === undefined || declared.length === 0
     ? [IMPLICIT_TOOL_GATE]
     : (declared as readonly [ToolGate, ...ToolGate[]])
@@ -130,7 +140,8 @@ export function reachGateOf(
   const gates = toolGatesOf(definition)
   const gate = gates.find(({ id, targeted }) => id === REACH_GATE && targeted === true)
   if (gate === undefined) return undefined
-  const below = releaseOf(definition, command)?.under
+  const below =
+    definition.kind === 'function' ? IMPLICIT_TOOL_GATE.id : releaseOf(definition, command)?.under
   const under = gates.find(({ id }) => id === below)
   return under === undefined ? { gate } : { gate, under }
 }

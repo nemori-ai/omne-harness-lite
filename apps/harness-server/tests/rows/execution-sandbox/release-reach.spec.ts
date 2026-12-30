@@ -1,8 +1,6 @@
 // @module-tag slow
 // HS-91：同一个去处，命令自己去连与由参数点名，答复相同；只有仍要人决定的那一格不同。真的起沙箱，只在 macOS 上跑。
 import { readFileSync, readdirSync } from 'node:fs'
-import http from 'node:http'
-import net, { type AddressInfo } from 'node:net'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { SHELL, faceOf } from '../../governance/tenant-settings-support.ts'
@@ -13,6 +11,7 @@ import {
   toolResults,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { openOutside, sandboxGoingOutBy } from './outside.ts'
 import {
   answerCard,
   endedRuns,
@@ -28,31 +27,6 @@ const shellAsTold = toolCallsByRequest(asked => {
   const call = JSON.stringify({ command: 'execute', intent: 'test call', params })
   return [{ id: `call_${id}`, tool: 'Shell', arguments: call }]
 })
-
-const listen = (server: net.Server) =>
-  new Promise<number>(settle =>
-    server.listen(0, '127.0.0.1', () => settle((server.address() as AddressInfo).port)),
-  )
-/** Every name leads to one web server, by the proxy this computer is said to go out by. */
-async function openOutside() {
-  const web = http.createServer((asked, answer) => answer.end(`hello from ${asked.headers.host}\n`))
-  const port = await listen(web)
-  const above = net.createServer(client => {
-    client.on('error', () => undefined)
-    client.once('data', () => {
-      const up = net.connect(port, '127.0.0.1', () => {
-        client.write('HTTP/1.1 200 OK\r\n\r\n')
-        client.pipe(up).pipe(client)
-      })
-      up.on('error', () => client.destroy())
-      client.on('close', () => up.destroy())
-    })
-  })
-  return {
-    upstream: { host: '127.0.0.1', port: await listen(above), bypass: [] },
-    close: () => void [web, above].forEach(server => server.close()),
-  }
-}
 
 type Said = 'connected' | 'shut' | 'card'
 let calls = 0
@@ -116,15 +90,7 @@ describe(
     const options = (permission: string) => ({
       script: shellAsTold,
       permission,
-      rowConfigAt: (stateRoot: string) => ({
-        'execution-sandbox': {
-          own: { roots: [stateRoot], shown: [], worked: [join(stateRoot, 'workspace')] },
-          stateDirectory: `${stateRoot}-sandbox/host`,
-          cacheDirectory: `${stateRoot}-sandbox/cache`,
-          connectionsDirectory: `${stateRoot}-sandbox/connections`,
-          upstream: outside.upstream,
-        },
-      }),
+      rowConfigAt: sandboxGoingOutBy(outside.upstream),
     })
 
     it.each([

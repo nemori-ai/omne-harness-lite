@@ -505,6 +505,7 @@ export const CLOSED_CALENDAR_SOURCES: Readonly<Record<string, string>> = Object.
 /** As the operator defaults lay it out, below the state of this test. */
 export const sandboxAt = (storageRoot: string) => ({
   own: { roots: [storageRoot], shown: [], worked: [] },
+  installed: [join(dirname(storageRoot), 'assets')],
   stateDirectory: `${storageRoot}-sandbox/host`,
   cacheDirectory: `${storageRoot}-sandbox/cache`,
   connectionsDirectory: `${storageRoot}-sandbox/connections`,

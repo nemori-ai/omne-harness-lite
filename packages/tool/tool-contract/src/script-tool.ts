@@ -6,6 +6,7 @@ import {
   type PackageReader,
   type PackageRejection,
 } from '@omne-harness/assets'
+import { destinationOf } from '@omne-harness/execution-environment-contract'
 import { writeJsonText } from '@omne-harness/json-text'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 
@@ -38,6 +39,8 @@ export type ScriptConstruction = Readonly<{
   run: Readonly<{ program: string; script: string; args: readonly string[] }>
   effect: 'read' | 'write'
   timeoutMs: number
+  /** Where the script says it connects; each is a person's to allow. */
+  connects: readonly string[]
 }>
 
 type Read<Value> = Outcome<Value, Readonly<{ reason: string }>>
@@ -51,6 +54,7 @@ const unread = (value: Plain, known: readonly string[]) =>
 
 const NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/u
 const MAX_PROPERTIES = 32
+const MAX_CONNECTS = 32
 const SUBSET =
   'a parameter is {type, description?, enum?} with type string, number, integer or boolean, or {type: "array", items: {type}, description?}'
 
@@ -135,10 +139,24 @@ function timeoutOf(value: unknown): Read<number> {
     : said(`timeoutMs is not a whole number from 1000 to ${String(SCRIPT_TIMEOUT_MAX_MS)}`)
 }
 
+function connectsOf(value: unknown): Read<readonly string[]> {
+  if (value === undefined) return succeed([])
+  if (!Array.isArray(value) || value.length > MAX_CONNECTS)
+    return said(`connects is not a list of at most ${String(MAX_CONNECTS)} destinations`)
+  const keys = new Set<string>()
+  for (const given of value) {
+    const read = typeof given === 'string' ? destinationOf(given) : undefined
+    if (read === undefined)
+      return said(`connects has ${JSON.stringify(given)}, which is not one destination: host:port`)
+    keys.add(read.key)
+  }
+  return succeed([...keys])
+}
+
 /** What the script executor is constructed from: the fields of tool.json besides its name. */
 export function readScriptConstruction(value: unknown): Read<ScriptConstruction> {
   if (!isPlain(value)) return said('the construction is not an object')
-  const extra = unread(value, ['summary', 'parameters', 'run', 'effect', 'timeoutMs'])
+  const extra = unread(value, ['summary', 'parameters', 'run', 'effect', 'timeoutMs', 'connects'])
   if (extra !== undefined) return said(`"${extra}" is not read`)
   const { summary, effect } = value
   if (typeof summary !== 'string' || summary.trim() === '' || summary.length > 2000)
@@ -151,12 +169,15 @@ export function readScriptConstruction(value: unknown): Read<ScriptConstruction>
   if (!('ok' in run)) return run
   const timeoutMs = timeoutOf(value['timeoutMs'])
   if (!('ok' in timeoutMs)) return timeoutMs
+  const connects = connectsOf(value['connects'])
+  if (!('ok' in connects)) return connects
   return succeed({
     summary,
     parameters: parameters.ok,
     run: run.ok,
     effect,
     timeoutMs: timeoutMs.ok,
+    connects: connects.ok,
   })
 }
 
@@ -305,5 +326,6 @@ export const scriptToolAuthoring = [
   'name is the name it is published under, the name of its directory, and the name the model calls. summary is what the model reads to decide when to call it: say what it does and what it returns.',
   `parameters: ${SUBSET}. run.args are passed after the script. timeoutMs (default ${String(SCRIPT_TIMEOUT_DEFAULT_MS)}, at most ${String(SCRIPT_TIMEOUT_MAX_MS)}) stops a script that runs too long.`,
   'effect is "read" when the script changes nothing, else "write": a stopped read is a failure, a stopped write is reported as unknown, and neither is run again.',
+  'connects lists where the script connects, each as host:port, such as "connects":["api.example.com:443"]; leave it out when it connects nowhere. In a sandbox the script reaches only the ones the user has allowed in the settings of this tool.',
   'Published, it is found and called with Tools at once; an agent definition can keep it resident. Remove temporary exported or working copies from the workspace once published so later sessions call the installed tool through Tools search rather than reading workspace scripts. Each call asks the person first unless they allowed it.',
 ].join('\n')

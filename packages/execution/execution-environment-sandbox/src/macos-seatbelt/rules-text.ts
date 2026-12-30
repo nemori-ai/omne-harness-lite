@@ -45,6 +45,9 @@ export const SEATBELT_RULES = String.raw`(version 1)
     ((string=? kind "hidden")
       (deny file-test-existence (with errno ENOENT) (with no-report) (subpath p))
       (deny file-read* file-write* (with errno ENOENT) (with message (why "secret")) (subpath p)))
+    ((string=? kind "root")
+      (allow file-read* file-test-existence (literal p)) ; no program of the system starts without reading it
+      (allow file-read-metadata file-test-existence (literal "/etc") (literal "/tmp") (literal "/var"))) ; links to where they are
     ((string=? kind "pass")
       (allow file-read-metadata file-test-existence (literal p)) ; without it cd, git and Node do not get past
       (deny file-read-data (with message (why "secret")) (literal p)))
@@ -99,5 +102,5 @@ export const SEATBELT_RULES = String.raw`(version 1)
   (global-name "com.apple.windowserver.active") (global-name "com.apple.tccd.system"))
 (deny system-info (with no-report) (info-type "net.link.addr"))
 (deny file-write-data file-ioctl (with no-report) (literal "/dev/dtracehelper"))
-(deny file-read* (with no-report) (literal "/private/var/empty"))
+(deny file-read* file-test-existence (with errno EPERM) (with no-report) (literal "/private/var/empty")) ; what shows that these rules hold
 `

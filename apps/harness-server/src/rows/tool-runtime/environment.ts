@@ -62,6 +62,7 @@ export type ReleaseEnvironmentOptions = StandingSources &
   Readonly<{
     commitAttempts: number
     standing?: Parameters<typeof reachingOf>[0]['standing']
+    connects?: Parameters<typeof reachingOf>[0]['connects']
     schemaProvider: () => SchemaProvider | null
     places: ToolPlaces
     warn?(text: string): void
@@ -447,11 +448,10 @@ export function createReleaseEnvironment(
   holder.residents.set('origins', () => fences.origins.size)
   holder.residents.set('ledgerViews', () => ledgerViews.size)
 
-  const { standing, warn } = options
   const { requestOf } = fences
   const guard = {
-    ...facilityGuard(identity, fences, warn),
-    reach: reachingOf({ identity, requestOf, standing: standing ?? (() => undefined), warn }),
+    ...facilityGuard(identity, fences, options.warn),
+    reach: reachingOf({ ...options, identity, requestOf }),
   }
   const naming = hostNaming(identity, fences, options.warn)
 

@@ -8,6 +8,7 @@ import {
   type FilesScope,
 } from '@omne-harness/execution-environment-contract'
 import { KEPT_IN_GIT } from './places.ts'
+import { holds, type HiddenPlace } from './rules.ts'
 
 const real = (path: string): Promise<string | undefined> => realpath(path).catch(() => undefined)
 
@@ -89,8 +90,20 @@ export async function repositoryAround(place: string): Promise<Repository> {
     : { shared: [], kept: keptIn(own) }
 }
 
-/** What the home has at its top that starts with a dot: the settings of programs. */
+/** What the home has at its top that starts with a dot: the settings of programs, and where one is a link, what it leads to. */
 export async function settingsIn(home: string): Promise<readonly string[]> {
   const names = await readdir(home).catch(() => [])
-  return names.filter(name => name.startsWith('.')).map(name => join(home, name))
+  const places = names.filter(name => name.startsWith('.')).map(name => join(home, name))
+  const led = await Promise.all(places.map(realPlace))
+  return [...new Set([...places, ...led.filter(place => !holds(place, home))])]
 }
+
+export const realHidden = (places: readonly HiddenPlace[]): Promise<readonly HiddenPlace[]> =>
+  Promise.all(
+    places.map(async place => ({
+      root: await realPlace(place.root),
+      as: place.as,
+      shown: await Promise.all((place.shown ?? []).map(realPlace)),
+      mayHold: await Promise.all((place.mayHold ?? []).map(realPlace)),
+    })),
+  )

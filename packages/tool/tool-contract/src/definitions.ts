@@ -134,6 +134,7 @@ export type ToolImplementationShape =
       program?: ToolProgramAccess
       conditions?: ToolCallConditions
       readOnly?: boolean
+      connects?: readonly string[]
     }>
   | Readonly<{
       kind: 'commands'

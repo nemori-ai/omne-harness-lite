@@ -18,6 +18,7 @@ it('exports on the root only the names members outside the Tool group import, an
   expect(Object.keys(tool).sort()).toEqual([
     'COMMAND_CALL_MAX_BYTES',
     'IMPLICIT_TOOL_GATE',
+    'REACH_GATE',
     'backgroundCallsBlock',
     'backgroundCallsSchema',
     'callLabel',
@@ -43,6 +44,7 @@ it('exports on the root only the names members outside the Tool group import, an
     'pinnedRoots',
     'programToolsOf',
     'projectResidentReferences',
+    'reachGateOf',
     'readSecretReference',
     'readToolOperationRef',
     'releaseRowsOf',

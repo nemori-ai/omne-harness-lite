@@ -1,5 +1,5 @@
-import { join } from 'node:path'
 import { homedir } from 'node:os'
+import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { createEgressProxy, type EgressProxy } from '@omne-harness/egress-proxy'
 import { executionEnvironmentKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
@@ -20,6 +20,7 @@ import {
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { canonicalDigest } from '@omne-harness/tool/digest'
 import { defineRow } from '../../row.ts'
+import { workspaceToolsIn } from '../tool-host/script-host.ts'
 import { sandboxConfig, type SandboxConfig } from './config.ts'
 import { connectionRecord } from './connections.ts'
 import { hostProxy } from './host-proxy.ts'
@@ -27,7 +28,7 @@ import { recordSandboxStanding, type SandboxStanding } from './standing.ts'
 
 const PROVIDER = { [executionEnvironmentKey]: { caller: 'provider' as const } }
 
-function machineOf(config: SandboxConfig): SandboxMachine {
+function machineOf(ctx: Context, config: SandboxConfig): SandboxMachine {
   const home = homedir()
   return {
     home,
@@ -44,7 +45,9 @@ function machineOf(config: SandboxConfig): SandboxMachine {
           }) as const,
       ),
     ],
-    installed: [...installedPlaces(home), ...config.installed],
+    get installed() {
+      return [...installedPlaces(home), workspaceToolsIn(ctx), ...config.installed]
+    },
     async cacheOf(tenant) {
       const whose = tenantCodec.encode(tenant)
       return whose.ok
@@ -99,7 +102,7 @@ async function install(
     proxy,
     capacity,
     record: record.keep,
-    machine: machineOf(config),
+    machine: machineOf(ctx, config),
   })
   // A terminal whose session is over is closed on such a round; nothing else tells this provider of it.
   const rounds = setInterval(() => void domain.maintain(), config.maintainIntervalMs)

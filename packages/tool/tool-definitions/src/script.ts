@@ -317,6 +317,7 @@ export function createScriptAuthor(
       },
     },
     operation: operation.ok,
+    connects: construction.connects,
   })
   return 'failure' in author
     ? fail({ field: 'operation', reason: JSON.stringify(author.failure) })

@@ -29,6 +29,7 @@ import {
 import { createReleaseToolIdentity, releasePrincipalCodec } from './access.ts'
 import { toolCrossing } from './crossing.ts'
 import { REPLY_CAPACITY_BYTES } from '../../reply-limits.ts'
+import { connectStandingIn } from './connect-standing.ts'
 import { slotStandings } from '../../slot-standing.ts'
 import { filesTouchedBySession } from './files-touched.ts'
 import { seenFilesOf } from './seen-files.ts'
@@ -160,6 +161,7 @@ function inputFor(
     schemaProvider: () => holder.schemaProvider,
     places: toolPlacesOf(root),
     standing: () => root.get(sessionActionStandingKey, false),
+    connects: connectStandingIn(root),
     warn: text => root.logger('tool-runtime').warn(text),
     settledIn: instance => callSettledIn(root, instance),
   })
