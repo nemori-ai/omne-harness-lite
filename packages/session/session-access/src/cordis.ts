@@ -62,7 +62,6 @@ export type SessionAccessPluginInput<S = SessionAccessSettings> = Readonly<{
   definitions: (ctx: Context) => DefinitionResolver | undefined
   defaultDefinition?: (ctx: Context) => string | undefined
   listing: (directory: SessionDirectory<Principal>) => SessionListing
-  /** Other words for what is looked for in the history; without it a search goes by its own words alone. */
   rewording?: (ctx: Context, settings: S) => SearchRewording | undefined
   causes?: (ctx: Context) => RunFailureCauses | undefined
   /** How a model route resolves for a selection; the release adapts Model's profiles to it. */

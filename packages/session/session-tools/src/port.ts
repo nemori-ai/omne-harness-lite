@@ -61,7 +61,6 @@ export type SessionsSearchPage = Readonly<{
   complete: boolean
   incomplete: string | null
   nowhere: readonly string[]
-  /** What sessions are titled in and nothing was asked for in. */
   unasked: readonly string[]
   unplaced: number
 }>

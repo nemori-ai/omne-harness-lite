@@ -19,7 +19,6 @@ export type SearchAsk = Readonly<{
   workspace: string | null
 }>
 
-/** Null: it is not asked for other words. */
 export type Reworded = readonly string[] | 'asked' | 'failed' | null
 
 export type SearchView =
@@ -33,12 +32,10 @@ export type SearchView =
       incomplete: SearchIncomplete | null
       nowhere: readonly string[]
       unplaced: number
-      /** Words that stand for what was typed, the messages with them among the hits. */
       reworded: Reworded
     }>
   | Readonly<{ kind: 'refused'; ask: SearchAsk; hits: readonly SearchHit[]; text: string }>
 
-/** Null: nothing to ask. */
 export function contentOf(ask: SearchAsk): Body['content'] | null {
   const { caseSensitive, mode } = ask
   if (mode === 'regex')
@@ -71,7 +68,6 @@ export function sameAsk(left: SearchAsk, right: SearchAsk): boolean {
 }
 
 export const CLOSEST = 50
-/** How long the words typed rest before a model is asked for others: each time costs the person. */
 export const REWORD_REST_MS = 700
 const MOST_KEPT = 50
 
@@ -120,7 +116,6 @@ type Entry = {
   listeners: Set<() => void>
   asked: number
   line: OneAtATime
-  /** The other words of what was asked before, so that asking again costs nothing. */
   words: Map<string, readonly string[]>
 }
 type Asking = Readonly<{

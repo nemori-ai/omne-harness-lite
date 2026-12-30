@@ -232,14 +232,8 @@ export function createSessionContribution(
     mentions: input.mentions,
   }
   const sending = { target, factOf, faces: input.faces, requests: input.requests }
-  const tenant = {
-    principalFor,
-    listing: input.listing,
-    searching: input.searching,
-    rewording: input.rewording,
-    settings,
-    defaultDefinition: input.defaultDefinition,
-  }
+  const { listing, searching, rewording, defaultDefinition } = input
+  const tenant = { principalFor, listing, searching, rewording, settings, defaultDefinition }
 
   const creating = {
     ...held,

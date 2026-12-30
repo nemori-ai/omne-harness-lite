@@ -114,9 +114,7 @@ export interface SessionListChanges {
   subscribe(tenant: string, listener: ChangeListener): () => void
 }
 
-/** Other words for what a person looks for in the history, as a small model gives them. */
 export interface SearchRewording {
-  /** Null: it cannot be told now. */
   wordsFor(
     input: Readonly<{
       principal: Principal

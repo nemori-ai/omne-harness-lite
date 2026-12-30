@@ -1,3 +1,4 @@
+import { ruleCodec } from '@omne-harness/public-contract'
 import {
   anyText,
   boolean,
@@ -19,7 +20,7 @@ const SEARCHABLE_KINDS = [
   'message.compaction',
 ] as const
 const SEARCH_PARTS = ['words', 'thinking', 'call'] as const
-export const searchHistory = object({
+const searchHistory = object({
   tenant: { rule: tenant },
   sessions: { rule: nullable({ kind: 'array', item: session, max: 64 }), optional: true },
   segment: { rule: { kind: 'positive-integer' }, optional: true, since: 32 },
@@ -54,7 +55,6 @@ export const searchHistory = object({
   },
   // The literals are the asker's own words: the messages closest to them, on one page.
   closest: { rule: boolean, optional: true, since: 35 },
-  // With `closest`: words that stand for theirs in the other languages it may have been said in.
   elsewhere: { rule: { kind: 'array', item: anyText, max: 64 }, optional: true, since: 36 },
   cursor: { rule: nullable(text) },
   limit: { rule: { kind: 'positive-integer' }, optional: true },
@@ -84,7 +84,7 @@ const searchHit = object({
   title: { rule: nullable(anyText), optional: true, since: 35 },
   archived: { rule: boolean, optional: true, since: 35 },
 })
-export const searchPage = object({
+const searchPage = object({
   hits: { rule: { kind: 'array', item: searchHit } },
   next: { rule: nullable(text) },
   complete: { rule: boolean },
@@ -106,10 +106,36 @@ export const searchPage = object({
     ),
   },
 })
-export const rewordSearch = object({ tenant: { rule: tenant }, text: { rule: text } })
+const rewordSearch = object({ tenant: { rule: tenant }, text: { rule: text } })
 // None: this deployment asks no model for them, or it had nothing to add.
-export const searchWords = object({ words: { rule: { kind: 'array', item: anyText } } })
-export const searchInvalid = object({
+const searchWords = object({ words: { rule: { kind: 'array', item: anyText } } })
+const searchInvalid = object({
   field: { rule: literal('query', 'cursor', 'limit') },
   reason: { rule: text },
 })
+
+const searchRead = {
+  identity: 'login',
+  effect: 'read',
+  limit: 'small',
+  countsAsAccess: true,
+} as const
+
+export const searchReads = {
+  'search-history': {
+    ...searchRead,
+    body: ruleCodec(searchHistory),
+    outcomes: {
+      succeeded: ruleCodec(searchPage),
+      invalid: ruleCodec(searchInvalid),
+      limited: ruleCodec(object({})),
+    },
+  },
+  // Other words for what is looked for, in the languages the sessions are titled in: a model is asked.
+  'reword-search': {
+    ...searchRead,
+    body: ruleCodec(rewordSearch),
+    outcomes: { succeeded: ruleCodec(searchWords) },
+    since: 36,
+  },
+} as const

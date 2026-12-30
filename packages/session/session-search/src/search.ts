@@ -24,7 +24,6 @@ export type Incomplete = Readonly<{
 export type SearchPage = Readonly<{
   hits: readonly SearchHit[]
   nowhere: readonly string[]
-  /** Of a search for the closest: what sessions are titled in and nothing was asked for in, the most used first. */
   unasked: readonly Writing[]
   next: SearchCursor | null
   complete: boolean

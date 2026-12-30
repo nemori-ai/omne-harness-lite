@@ -33,7 +33,6 @@ export type SearchScope =
 export type SearchContent =
   | Readonly<{ kind: 'literals'; all: readonly string[]; caseSensitive: boolean }>
   | Readonly<{ kind: 'regex'; pattern: string; caseSensitive: boolean }>
-  /** `elsewhere`: the telling words of the text in the other languages it may have been said in. */
   | Readonly<{ kind: 'closest'; text: string; elsewhere?: string }>
 type Listing = Exclude<SearchContent, { kind: 'closest' }>
 

@@ -21,10 +21,10 @@ it(
     const plain = toolCallsByRequest(() => [])
     const sent: { model: string; body: string; tools: number }[] = []
     const script: typeof plain = request => {
-      const { asked, rawBody } = request
-      if (!rawBody.includes('looked_for')) return plain(request)
+      const { asked } = request
+      if (!asked.mentions('looked_for')) return plain(request)
       const { model, tools } = asked
-      sent.push({ model, body: rawBody, tools: tools.length })
+      sent.push({ model, body: asked.transcript, tools: tools.length })
       return {
         status: 200,
         contentType: 'text/event-stream',
