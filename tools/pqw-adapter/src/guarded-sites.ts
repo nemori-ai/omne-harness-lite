@@ -106,6 +106,7 @@ function merged(result: PqwMutation, judged: ReadonlyMap<Site, Judged>): PqwMuta
   const sites = (result.sites ?? []).map(site => ({ ...site, ...judged.get(site) }))
   const count = (verdict: string) => sites.filter(site => site.verdict === verdict).length
   const [killed, survived, typed] = [count('killed'), count('survived'), count('typed')]
+  const isJudged = killed + survived + typed > 0
   return {
     ...result,
     sites,
@@ -117,8 +118,8 @@ function merged(result: PqwMutation, judged: ReadonlyMap<Site, Judged>): PqwMuta
       typed,
       uncovered: count('uncovered'),
       score: killed + survived === 0 ? null : killed / (killed + survived),
-      valid: killed + survived + typed > 0,
-      invalidReason: killed + survived + typed > 0 ? null : (result.summary.invalidReason ?? null),
+      valid: isJudged,
+      invalidReason: isJudged ? null : (result.summary.invalidReason ?? null),
     },
   }
 }

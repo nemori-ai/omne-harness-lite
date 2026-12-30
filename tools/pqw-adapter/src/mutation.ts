@@ -101,6 +101,7 @@ export interface PqwMutation {
     end: number
     mutant: string
     verdict: string
+    reason?: string | null
   }[]
   readonly unmutated?: readonly {
     file: string

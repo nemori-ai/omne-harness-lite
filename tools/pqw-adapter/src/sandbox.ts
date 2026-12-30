@@ -19,14 +19,11 @@ export function copiedMembers(
     }
     return seen
   }
-  const reached = reach(
-    members.find(member => member.path === tests) ?? { ...NOTHING, path: tests },
-  )
+  const from = members.find(member => member.path === tests)
+  const reached = from === undefined ? new Set<string>() : reach(from)
   const between = members.filter(member => reached.has(member.path) && reach(member).has(changed))
   return [...new Set([changed, tests, ...between.map(member => member.path)])].sort()
 }
-
-const NOTHING: WorkspaceMember = { path: '', name: '', scripts: {}, dependencies: [] }
 
 /** Lays out the repository at `sandbox`: the named members as copies, everything else as links. */
 export function layOut(root: string, sandbox: string, copies: readonly string[]): void {

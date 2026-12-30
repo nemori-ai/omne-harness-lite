@@ -31,6 +31,15 @@ describe('回路状态的产物', () => {
     expect(longest(5_000)).toBe(longest(10))
   })
 
+  it('比一次写入大得多的一份，写进文件的与原值相同', () => {
+    const out = temporaryDirectory('loop-artifacts-')
+    const rows = Array.from({ length: 60_000 }, (_, at) => ({ at, text: 'x'.repeat(50) }))
+    expect(writeArtifacts(out, [{ name: 'large.json', json: { rows } }])).toEqual([])
+    const text = readFileSync(join(out, 'large.json'), 'utf8')
+    expect(text.length).toBeGreaterThan(3 * 2 ** 20)
+    expect(JSON.parse(text)).toEqual({ rows })
+  })
+
   it('一份写不出时点名它与原因，其余照写，旧的那份与临时名都不留', () => {
     const out = temporaryDirectory('loop-artifacts-')
     writeFileSync(join(out, 'large.json'), '"earlier run"')

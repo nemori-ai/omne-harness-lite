@@ -62,6 +62,14 @@ function repository(text = 'one two three'): string {
 it('copies the changed member, the member of the tests and those between, and links the rest', () => {
   expect(copiedMembers('m/core', 'm/host', MEMBERS)).toEqual(['m/between', 'm/core', 'm/host'])
   expect(copiedMembers('m/core', 'm/core', MEMBERS)).toEqual(['m/core'])
+  const far = { ...member('m/far'), dependencies: [HOST.name, 'not-a-member'] }
+  const ring = { ...CORE, dependencies: [far.name] }
+  expect(copiedMembers('m/core', 'm/far', [ring, BETWEEN, OTHER, HOST, far])).toEqual([
+    'm/between',
+    'm/core',
+    'm/far',
+    'm/host',
+  ])
   const root = repository()
   mkdirSync(join(root, 'm/host/node_modules'))
   symlinkSync('../../core', join(root, 'm/host/node_modules/core'))
@@ -79,6 +87,11 @@ it.each([
   ['not json', '"guards"'],
   [planOf({ files: [], member: 'm/host', tier: 'slow', tests: GUARD.tests }), '第 1 行'],
   [planOf(GUARD, { ...GUARD, tier: 'both' }), '第 2 行'],
+  [planOf(null), '第 1 行'],
+  [planOf('m/host'), '第 1 行'],
+  [planOf({ ...GUARD, member: 3 }), '第 1 行'],
+  [planOf({ ...GUARD, tests: [...GUARD.tests, 3] }), '第 1 行'],
+  ['{"guards": {}}', '"guards"'],
   [planOf({ ...GUARD, member: 'm/gone' }), 'm/gone（不是成员）'],
   [planOf({ ...GUARD, files: ['src/a.ts'] }), 'src/a.ts（不是仓库里的一份文件）'],
   [planOf({ ...GUARD, tests: ['m/host/tests/no.spec.ts'] }), 'm/host/tests/no.spec.ts（不是'],
@@ -140,6 +153,8 @@ function recheck(sites: Site[], respond: (seen: string, call: Command) => Partia
     expect(command.cwd.startsWith(join(outDir, 'guards'))).toBe(true)
     const box = command.cwd.slice(0, command.cwd.indexOf('/m/', outDir.length))
     const text = readFileSync(join(box, SOURCE), 'utf8')
+    // What is broken is a copy: the working tree holds its own bytes while each command runs.
+    expect(readFileSync(join(root, SOURCE), 'utf8')).toBe('one two three')
     seen.push(text)
     return respond(text, command)
   })
@@ -248,6 +263,49 @@ it('leaves the working tree and no sandbox behind when a command cannot be start
   await expect(run()).rejects.toThrow('spawn failed')
   expect(readFileSync(join(root, SOURCE), 'utf8')).toBe('one two three')
   expect(readdirSync(join(outDir, 'guards'))).toEqual([])
+})
+
+it('runs for a site only the guards of its file, and every one of them until one is red', async () => {
+  const second: Guard = { ...GUARD, member: 'm/other', tier: 'fast', tests: ['m/other/src/o.ts'] }
+  const elsewhere: Guard = { ...GUARD, files: ['m/core/src/b.ts'], member: 'm/between' }
+  const { run, calls } = recheck([site('two', '2', 'uncovered')], (text, call) => ({
+    code: text === 'one 2 three' && call.cwd.endsWith('m/other') ? 1 : 0,
+  }))
+  const answer = await run([GUARD, elsewhere, second])
+  expect(answer.rechecked?.guards).toEqual([GUARD, second])
+  expect(answer.result?.sites?.[0]).toMatchObject({ verdict: 'killed', reason: '守护用例' })
+  expect(calls.map(call => call.cwd.split('/m/').at(-1))).toEqual([
+    ...['core', 'host', 'other'],
+    ...['core', 'host', 'other'],
+  ])
+})
+
+it('says why a site counts as killed or refused, and calls a member with nothing but refused sites measured', async () => {
+  const late = recheck([site('two', '2', 'uncovered')], (text, call) =>
+    isBuild(call) || text === 'one two three' ? {} : { code: null, timedOut: true },
+  )
+  expect((await late.run()).result?.sites?.[0]?.reason).toBe('守护用例超时')
+  const typed = recheck([site('two', '2', 'uncovered')], text => ({
+    code: text === 'one two three' ? 0 : 2,
+  }))
+  expect((await typed.run()).result?.summary).toMatchObject({
+    typed: 1,
+    score: null,
+    valid: true,
+    invalidReason: null,
+  })
+})
+
+it('does not judge on top of a measurement that is invalid for a reason of its own, or of one that failed', async () => {
+  const { run, given, calls } = recheck(
+    [site('one', '1', 'killed'), site('two', '2', 'uncovered')],
+    () => ({}),
+  )
+  Object.assign(given.result?.summary ?? {}, { valid: false, invalidReason: '超时未复核 1 个' })
+  expect(await run()).toBe(given)
+  Object.assign(given, { result: undefined, error: 'mutation.mjs 退出 2' })
+  expect(await run()).toBe(given)
+  expect(calls).toEqual([])
 })
 
 it('starts nothing for a member no guard speaks of, or with nothing left open', async () => {
