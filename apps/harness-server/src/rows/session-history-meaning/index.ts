@@ -11,7 +11,7 @@ import {
   removeHistoryMeaning,
 } from '@omne-harness/session-search-sqlite'
 import { z } from 'zod'
-import { LOCAL_HISTORY_MEANING } from '../../local/operator-defaults.ts'
+import { LOCAL_HISTORY_MEANING } from '../../local/history-meaning-defaults.ts'
 import { defineRow, type RowHandle } from '../../row.ts'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 import { independentValuesOf } from '../governance/independent-values.ts'

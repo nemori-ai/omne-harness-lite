@@ -1,7 +1,6 @@
 import { foldText } from './fold.ts'
 import type { Language } from './languages.ts'
 
-/** What a model may say of a search in other languages. */
 export type RewordingLimits = Readonly<{
   /** Languages it is asked for, the most used ones of the history. */
   languages: number

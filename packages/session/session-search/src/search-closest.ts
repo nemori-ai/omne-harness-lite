@@ -21,7 +21,6 @@ export type ClosestPage = Readonly<{
   incomplete: Incomplete | null
   nowhere: readonly string[]
   unplaced: number
-  /** Whether what finds by meaning was asked and did not answer. */
   unanswered: boolean
 }>
 

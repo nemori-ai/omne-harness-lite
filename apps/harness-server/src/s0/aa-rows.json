@@ -1327,7 +1327,44 @@
     },
     {
       "row": "session-history-meaning",
-      "states": []
+      "states": [
+        {
+          "name": "empty",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "following",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "gone",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "open",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "resting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "waiting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
     },
     {
       "row": "session-search",

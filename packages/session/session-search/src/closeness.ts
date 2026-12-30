@@ -2,9 +2,7 @@ import type { Span } from './regex.ts'
 import type { SoughtLimits } from './sought.ts'
 import { SNIPPET_WIDE, type Snippet, snippetAt } from './snippet.ts'
 
-// Okapi BM25.
-
-/** `k1`: how soon more of the same word stops to count. `b`: how much the length of a text counts, against the usual one. */
+/** Okapi BM25. `k1`: how soon more of the same word stops to count. `b`: how much the length of a text counts, against the usual one. */
 export type ClosenessRanking = Readonly<{ k1: number; b: number; usualLength: number }>
 
 export type ClosestLimits = Readonly<{

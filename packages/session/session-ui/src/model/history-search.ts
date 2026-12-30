@@ -32,7 +32,6 @@ export type SearchView =
       incomplete: SearchIncomplete | null
       nowhere: readonly string[]
       unplaced: number
-      /** That finding by meaning, which was turned on, does not do all of it yet, or cannot. */
       meaning: 'preparing' | 'failed' | null
       reworded: Reworded
     }>
@@ -117,7 +116,6 @@ export function refusalText(answer: Exclude<Answer, { outcome: 'succeeded' }> | 
 
 type Unsent = Readonly<{ outcome: 'unavailable' }>
 const IDLE: SearchView = { kind: 'idle' }
-/** What a model gave for a text: words to find it by, and how it may have been said. */
 type Told = Readonly<{ words: readonly string[]; said: readonly string[] }>
 type Entry = {
   view: SearchView

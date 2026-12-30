@@ -116,7 +116,6 @@ export interface SessionListChanges {
 }
 
 export interface SearchRewording {
-  /** What stands for a text in the languages the history is in, the most used first; null: it cannot be told now. */
   reword(
     input: Readonly<{
       principal: Principal

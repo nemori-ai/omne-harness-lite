@@ -37,7 +37,6 @@ export type SearchContent =
       kind: 'closest'
       text: string
       elsewhere?: string
-      /** What they look for as it may have been said: for the search by meaning. */
       said?: readonly string[]
     }>
 type Listing = Exclude<SearchContent, { kind: 'closest' }>
@@ -97,7 +96,6 @@ export type CompiledQuery = Readonly<{
   workspace: string | null
   window: Readonly<{ from: number | null; to: number | null }>
   sought: readonly Sought[] | null
-  /** The texts a search for the closest is asked by meaning with. */
   about: readonly string[]
   /** The match in one block, or null: the first, and of several words where they stand together.
    * Linear in the block for every query. */
@@ -105,7 +103,6 @@ export type CompiledQuery = Readonly<{
 }>
 
 const MOST_TEXT = 2000
-/** Words for it in many languages, one after another. */
 const MOST_ELSEWHERE = 8000
 export const piecesOf = (sought: readonly Sought[] | null): readonly string[] =>
   (sought ?? []).flatMap(word => word.pieces)
@@ -208,7 +205,6 @@ function matcherOf(
   }
 }
 
-/** Without words for how it was said, those that stand for the text in other languages serve. */
 function aboutOf(content: SearchContent): readonly string[] {
   if (content.kind !== 'closest') return []
   const { text, elsewhere = '', said = [] } = content

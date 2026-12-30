@@ -23,7 +23,6 @@ export type SearchLimits = Readonly<{
 export type SearchDeps = Readonly<{
   index: HistoryIndex
   log: HistoryLogReader
-  /** Absent: messages are found by their words only. */
   meaning?: HistoryMeaning
   now(): number
   memo?: SearchMemo

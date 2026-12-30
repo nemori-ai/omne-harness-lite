@@ -3,16 +3,13 @@ import type { MeaningStanding } from '@omne-harness/session-search'
 import type { SqliteHistoryMeaning } from '@omne-harness/session-search-sqlite'
 
 export type MeaningLaneOptions = Readonly<{
-  /** Whether the person turned it on for the tenant. */
   isOn(tenant: TenantId): Promise<boolean>
-  /** Whether this process is the one that writes for the tenant. */
   isHere(tenant: TenantId): Promise<boolean>
   /** Brings the model to this machine and opens what finds with it. */
   open(signal: AbortSignal): Promise<SqliteHistoryMeaning>
   /** Removes what an earlier start left on the disk for a tenant that has it turned off. */
   giveUp(tenant: TenantId): void
   settleMs: number
-  /** How long after the model could not be had it is tried again. */
   retryMs: number
   now(): number
   report(what: string, cause: unknown): void
@@ -29,7 +26,6 @@ export function createMeaningLane(options: MeaningLaneOptions) {
   const stopping = new AbortController()
   /** How it went, for a tenant whose messages were gone through since the model is open. */
   const gone = new Map<string, 'through' | 'stuck'>()
-  /** Tenants nothing is held of. */
   const empty = new Set<string>()
   const waiting = new Map<string, NodeJS.Timeout>()
   let opened: Opened | null = null

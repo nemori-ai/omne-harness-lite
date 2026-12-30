@@ -56,7 +56,6 @@ const searchHistory = object({
   // The literals are the asker's own words: the messages closest to them, on one page.
   closest: { rule: boolean, optional: true, since: 35 },
   elsewhere: { rule: { kind: 'array', item: anyText, max: 64 }, optional: true, since: 37 },
-  // What is looked for as it may have been said, for a search that goes by meaning too.
   said: { rule: { kind: 'array', item: anyText, max: 32 }, optional: true, since: 38 },
   cursor: { rule: nullable(text) },
   limit: { rule: { kind: 'positive-integer' }, optional: true },
@@ -92,7 +91,6 @@ const searchPage = object({
   complete: { rule: boolean },
   // Of a search for the closest: the words no message holds.
   nowhere: { rule: { kind: 'array', item: anyText }, optional: true, since: 35 },
-  // Of the same, where it is to go by meaning too: that does not do all of it yet, or cannot.
   meaning: { rule: literal('preparing', 'failed'), optional: true, since: 38 },
   // Sessions left out of a search in one workspace: which ones they have attached is not known.
   unplaced: { rule: { kind: 'count' }, optional: true, since: 34 },
@@ -114,7 +112,6 @@ const rewordSearch = object({ tenant: { rule: tenant }, text: { rule: text } })
 // None: this deployment asks no model for them, or it had nothing to add.
 const searchWords = object({
   words: { rule: { kind: 'array', item: anyText } },
-  // The message looked for as it may have stood in each of those languages.
   said: { rule: { kind: 'array', item: anyText }, optional: true, since: 38 },
 })
 const searchInvalid = object({

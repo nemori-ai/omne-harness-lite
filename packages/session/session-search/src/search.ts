@@ -28,7 +28,6 @@ export type SearchPage = Readonly<{
   incomplete: Incomplete | null
   /** Sessions not searched: which workspaces they have attached was not written down. */
   unplaced: number
-  /** What finds by meaning was asked and did not answer. */
   unanswered?: true
 }>
 

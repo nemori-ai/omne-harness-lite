@@ -33,6 +33,9 @@ export function removeHistoryMeaning(root: string, tenant: TenantId): void {
 
 const STRETCH_DEADLINE_MS = 60_000
 
+const nowMs = (): number =>
+  /* wall-clock: operation-timing -- How long a stretch of work ran; compared with itself only. */ performance.now()
+
 /** The search by meaning over the files of the history index, in one thread of its own that writes none of them. */
 export function createSqliteHistoryMeaning(
   options: SqliteHistoryMeaningOptions,
@@ -67,12 +70,12 @@ export function createSqliteHistoryMeaning(
   async function takeIn(tenant: string, run: { again: boolean }): Promise<void> {
     for (let left = 1; !closed && (left > 0 || run.again);) {
       run.again = false
-      const began = performance.now()
+      const began = nowMs()
       left = await thread.call('catchUp', tenant, pace.stretchMs).catch((cause: unknown) => {
         if (closed) return 0
         throw cause
       })
-      if (left > 0 && !closed) await rest((performance.now() - began) * pace.restTimes)
+      if (left > 0 && !closed) await rest((nowMs() - began) * pace.restTimes)
     }
   }
 

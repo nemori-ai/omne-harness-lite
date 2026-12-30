@@ -39,7 +39,6 @@ export type HistorySearchPage = Readonly<{
   incomplete: Incomplete | null
   nowhere: readonly string[]
   unplaced: number
-  /** Of a search for the closest, where it is to go by meaning too: that this does not do all of it yet, or cannot. */
   meaning?: 'preparing' | 'failed'
 }>
 
@@ -53,7 +52,6 @@ export type HistorySearchReply = Promise<Outcome<HistorySearchPage, HistorySearc
 
 export interface HistorySearch<P> {
   search(input: HistorySearchRequest<P>): HistorySearchReply
-  /** The languages the sessions of the tenant are titled in, the most used first; null: it cannot be told now. */
   languages(input: Access<P>): Promise<readonly Language[] | null>
 }
 
@@ -67,7 +65,6 @@ export type HistorySearchDeps<P> = Readonly<{
   access: SessionAccessCheck<P>
   index: HistoryIndex
   log: HistoryLogReader
-  /** Whether messages are found by meaning too; left out, by their words only. */
   meaning?(tenant: TenantId): Promise<MeaningStanding>
   seal: SearchCursorSeal
   policy: SearchPolicy

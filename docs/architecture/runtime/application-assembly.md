@@ -721,7 +721,7 @@ flowchart LR
 | `session-input-sources` | 无 |
 | `session-before-intake` | 无 |
 | `session-history-index` | `told`（作业／租户／a-gaps）；`waiting`（进程自己的／进程／—） |
-| `session-history-meaning` | 无 |
+| `session-history-meaning` | `empty`（进程自己的／进程／—）；`following`（进程自己的／进程／—）；`gone`（进程自己的／进程／—）；`open`（进程自己的／进程／—）；`resting`（进程自己的／进程／—）；`waiting`（进程自己的／进程／—） |
 | `session-search` | 无 |
 | `dynamis` | 无 |
 | `asset-categories` | 无 |

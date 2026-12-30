@@ -8,7 +8,6 @@ export type NearestRequest = Readonly<{
   tenant: TenantId
   /** The generation of the index the rows are named in. */
   generation: number
-  /** A message counts by the text it comes nearest to. */
   texts: readonly string[]
   spec: Omit<JudgeSpec, 'content'>
   sessions: readonly SessionId[] | null
