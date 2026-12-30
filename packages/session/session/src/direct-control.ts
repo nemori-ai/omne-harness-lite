@@ -8,7 +8,7 @@ import {
 import type { Current } from './dependencies.ts'
 import type { Lifecycle } from './lifecycle.ts'
 import type { SchedulingPolicy } from './policy.ts'
-import { restAfter, sayOwed } from './repeats.ts'
+import { sayOwed, waitToRepeat, type Waits } from './repeats.ts'
 import { sessionKey, type Scheduling, type SessionRef } from './scheduling.ts'
 
 /** Sends the controls of backgrounded calls to Tool by reference; nobody waits on those calls. */
@@ -17,7 +17,7 @@ export type DirectControl = Readonly<{
   forget(ref: SessionRef, operation: ControlProgress['operation']): void
 }>
 
-type Send = { attempts: number; running: boolean; done: boolean }
+type Send = Waits & { running: boolean; done: boolean }
 
 const AGAIN: ReadonlySet<string> = new Set(['unavailable', 'commit-unknown'])
 
@@ -80,12 +80,11 @@ export function createDirectControl<P>(
     lifecycle.spawn(async () => {
       try {
         while (!lifecycle.closed) {
-          send.attempts += 1
           if ((await once(ref, progress, target)) === 'done') {
             send.done = true
             return
           }
-          if (!(await restAfter(scheduling, policy.controlReplay, send.attempts, owed))) return
+          if (!(await waitToRepeat(scheduling, policy.controlReplay, send, owed))) return
         }
       } finally {
         send.running = false
@@ -99,7 +98,7 @@ export function createDirectControl<P>(
         const key = `${prefix(ref, progress.operation)}${target.producer.call}\u0000${target.intent}`
         let send = sends.get(key)
         if (send === undefined) {
-          send = { attempts: 0, running: false, done: false }
+          send = { waits: 0, running: false, done: false }
           sends.set(key, send)
         }
         if (send.running || send.done) continue

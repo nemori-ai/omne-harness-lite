@@ -26,6 +26,7 @@ CASES = {
     "bad-gives-up": ("temporal", "KeepsSending"),
     "bad-hot-again": ("invariant", "Paced"),
     "bad-say-each": ("invariant", "SaidOnce"),
+    "bad-count-tries": ("invariant", "SaidByTheCap"),
     "bad-skip-query": ("invariant", "QueryBeforeResend"),
     "bad-propagating-filter": ("invariant", "ReplayOnlyWhilePropagating"),
     "bad-association": ("invariant", "TargetSafe"),

@@ -492,7 +492,7 @@
       },
       "packages/session/session/src/control.ts": {
         "count": 1,
-        "longest": 174
+        "longest": 169
       },
       "packages/skills/skill-contract/src/testing-access.ts": {
         "count": 1,

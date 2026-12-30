@@ -515,6 +515,29 @@ it('对方每次都说那次提交被排除：当场只重发一次，之后仍�
   await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(4))
 })
 
+it('对方每次都说那次提交被排除：间隔照样拉长到封顶，第一次到封顶时报告，只报告一次', async () => {
+  const f = await controlFixture()
+  open.push(f.h)
+  f.control.mockResolvedValue(fail({ kind: 'commit-unknown', operation: 'ignored-port-operation' }))
+  f.query.mockResolvedValue(succeed('excluded'))
+  const said = () => f.h.diagnostics().filter(item => item.step === 'control')
+  await f.cancel()
+  await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(2))
+  const delays = [10, 10, 10, 10, 10, 10, 20, 40, 80, 160, 300, 300, 300].map(s => s * 1000)
+  for (const [index, delay] of delays.entries()) {
+    await turn()
+    expect(said()).toHaveLength(index < 10 ? 0 : 1)
+    f.h.clock.controls.advance(delay - 1)
+    await turn()
+    expect(f.control).toHaveBeenCalledTimes(2 * (index + 1))
+    f.h.clock.controls.advance(1)
+    await vi.waitFor(() => expect(f.control).toHaveBeenCalledTimes(2 * (index + 2)))
+  }
+  expect(said()).toEqual([
+    expect.objectContaining({ owner: 'C2', run: f.original.run, reason: 'still-owed' }),
+  ])
+})
+
 it('在途发送只保留一个任务', async () => {
   const f = await controlFixture()
   open.push(f.h)
