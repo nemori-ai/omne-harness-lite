@@ -161,6 +161,16 @@ function attendanceOf(current: GoalRecord | null, input: WriteInput): Attendance
 const holdsBack = (current: GoalRecord | null, body: GoalBody | undefined): boolean =>
   current !== null && spentUnder(current, body) !== null
 
+const revising = (
+  current: GoalRecord | null,
+  goesOn: boolean,
+  checked: ReturnType<typeof proposedBody>,
+): GoalEvent => ({
+  kind: 'revise',
+  goesOn,
+  spent: checked.kind === 'valid' && holdsBack(current, checked.body),
+})
+
 /** The state and the body this write comes to, or why it does not stand: the card, then the state, then the body. */
 function stand(current: GoalRecord | null, input: WriteInput): Stood | Decided {
   const { entrance, proposal } = input
@@ -173,11 +183,7 @@ function stand(current: GoalRecord | null, input: WriteInput): Stood | Decided {
   const event: GoalEvent =
     proposal.kind === 'set'
       ? { kind: 'set', attendance }
-      : {
-          kind: 'revise',
-          goesOn: byCard || proposal.goesOn === true,
-          spent: checked.kind === 'valid' && holdsBack(current, checked.body),
-        }
+      : revising(current, byCard || proposal.goesOn === true, checked)
   const step = transition(state, event)
   if (step.kind === 'refused') return refused({ kind: 'state', reason: step.reason })
   if (checked.kind === 'invalid') return refused({ kind: 'invalid', issues: checked.issues })
@@ -190,6 +196,16 @@ function stand(current: GoalRecord | null, input: WriteInput): Stood | Decided {
   return { state: step.next, body: checked.body, wakes: !inItsRun && step.effects.includes('wake') }
 }
 
+function wakeOf(input: WriteInput, state: SetGoalState, version: number) {
+  const kind = input.proposal.kind === 'set' ? 'start' : 'resume'
+  const request = `${kind}/${String(state.generation)}/${String(version)}`
+  const prior =
+    typeof input.priorContext === 'string' && input.priorContext.trim() !== ''
+      ? { priorContext: input.priorContext }
+      : {}
+  return { kind, request, ...prior } as const
+}
+
 export function decideWrite(current: GoalRecord | null, input: WriteInput): Decided {
   if (current?.history.some(entry => entry.operation === input.operation))
     return { kind: 'recalled', record: current }
@@ -198,13 +214,7 @@ export function decideWrite(current: GoalRecord | null, input: WriteInput): Deci
   const { state, body } = stood
   const before = input.proposal.kind === 'revise' ? current : null
   const version = (current?.version ?? 0) + 1
-  const kind = input.proposal.kind === 'set' ? 'start' : 'resume'
-  const request = `${kind}/${String(state.generation)}/${String(version)}`
-  const prior =
-    typeof input.priorContext === 'string' && input.priorContext.trim() !== ''
-      ? { priorContext: input.priorContext }
-      : {}
-  const wake = stood.wakes ? ({ kind, request, ...prior } as const) : null
+  const wake = stood.wakes ? wakeOf(input, state, version) : null
   const kept = before === null ? fresh(input.moment) : carried(before, body)
   const history = [...kept.history, provenanceOf(input, state.revision, kept.history)]
   return {

@@ -2,7 +2,7 @@ import { spentUnder } from './going-on.ts'
 import { openGap, progressSummary } from './observe.ts'
 import type { GoalRecord } from './record.ts'
 import { renderReferences } from './render.ts'
-import type { Broke, SpentUnit } from './state.ts'
+import type { Broke, Pause, SpentUnit } from './state.ts'
 
 const parts = (...lines: readonly (string | null)[]): string =>
   lines.filter((line): line is string => line !== null && line !== '').join('\n\n')
@@ -33,27 +33,41 @@ function spentReason(record: GoalRecord, spent: SpentUnit): string {
   return COUNTED[spent](amount === undefined ? '' : ` ${String(amount)}`)
 }
 
+type Stopped = Extract<Pause, { by: 'verdict' }>
+
+const personReason = ({ body }: GoalRecord, exit: Stopped['exit']): string => {
+  const named = body.exits.find(entry => entry.id === exit)
+  return `判定看到要你来定的情形出现了：[${String(exit)}] ${named?.statement ?? ''}`.trimEnd()
+}
+const stallReason = (stalled: number, idle: boolean): string =>
+  idle || stalled === 0
+    ? '这一次核对读到的与上一次完全一样：agent 没有再做任何事，再核对读数也不会变。'
+    : `连续 ${String(stalled)} 次核对，agent 都做了事，差距却没有比最好的一次更近。`
+
+function pauseReason(record: GoalRecord, stalled: number, pause: Stopped): string {
+  switch (pause.row) {
+    case 3:
+      return spentReason(record, pause.spent ?? 'rounds')
+    case 5:
+      return personReason(record, pause.exit)
+    case 6:
+      return '判定认为照现在的条件它达不成：进展清单里写的阻碍被试过，仍然挡着。'
+    case 7:
+      return stallReason(stalled, pause.idle === true)
+    case 8:
+      return '隔着时间问了几次，判定都答不出，没法核对做没做到。'
+    case 9:
+      return pause.broke === undefined ? UNKNOWN_BREAK : BROKE[pause.broke]
+  }
+}
+
 /** Why a goal stopped, in the words of whoever has to move it: the note, the notification and the panel say the same. Null: it did not stop, or the person stopped it. */
 export function stopReason(record: GoalRecord): string | null {
-  const { state, body } = record
-  if (state.status === 'settled')
-    return state.outcome.kind === 'aborted' && state.outcome.broke !== undefined
-      ? BROKE[state.outcome.broke]
-      : null
-  if (state.status !== 'paused' || state.pause.by !== 'verdict') return null
-  const { row, exit, spent = 'rounds', idle, broke } = state.pause
-  if (row === 3) return spentReason(record, spent)
-  if (row === 5) {
-    const named = body.exits.find(entry => entry.id === exit)
-    return `判定看到要你来定的情形出现了：[${String(exit)}] ${named?.statement ?? ''}`.trimEnd()
-  }
-  if (row === 6) return '判定认为照现在的条件它达不成：进展清单里写的阻碍被试过，仍然挡着。'
-  if (row === 7)
-    return idle === true || state.stalled === 0
-      ? '这一次核对读到的与上一次完全一样：agent 没有再做任何事，再核对读数也不会变。'
-      : `连续 ${String(state.stalled)} 次核对，agent 都做了事，差距却没有比最好的一次更近。`
-  if (row === 8) return '隔着时间问了几次，判定都答不出，没法核对做没做到。'
-  return broke === undefined ? UNKNOWN_BREAK : BROKE[broke]
+  const { state } = record
+  if (state.status === 'paused')
+    return state.pause.by === 'verdict' ? pauseReason(record, state.stalled, state.pause) : null
+  if (state.status !== 'settled' || state.outcome.kind !== 'aborted') return null
+  return state.outcome.broke === undefined ? null : BROKE[state.outcome.broke]
 }
 
 /** The criteria that wait for nothing but the person: the goal is in progress and the last check left it at them. */

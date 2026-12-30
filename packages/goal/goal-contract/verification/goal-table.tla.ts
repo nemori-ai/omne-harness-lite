@@ -137,7 +137,7 @@ export const doRules = (ruling: Ruling) => {
     fault('a run was neither let go nor held')
   seen = null
 }
-/** What came of a batch out of date, or while a round is going, is never ruled on: what it would come to does not matter. */
+/** What came of a batch out of date, or while a round of the goal is going, is not ruled on. */
 export const doEvidenceAside = (current: boolean) => evidence(current, true, 'achieved')
 export const doOldEvidence = () => evidence(false, false, 'achieved')
 export const doEvidence = (ruling: Ruling) => evidence(true, false, ruling)
@@ -145,7 +145,9 @@ function evidence(current: boolean, running: boolean, ruling: Ruling) {
   if (ruling === 'goOn' && 'rounds' in state && state.rounds >= ROUNDS) return
   const before = state
   const effects = apply({ kind: 'evidence', current, running, verdict: VERDICTS[ruling]! }, 'work')
-  if ((!current || running) && state !== before) fault('evidence moved a goal it may not')
+  // A round that goes on rules on what came in as it ends; beside a goal that stopped, none does.
+  const isAside = !current || (running && before.status === 'active')
+  if (isAside && state !== before) fault('evidence moved a goal it may not')
   if (effects.includes('pass') || effects.includes('veto')) fault('evidence answered a run')
 }
 

@@ -134,6 +134,15 @@ function interrupted(goal: Active, event: Extract<GoalEvent, { kind: 'interrupt'
   return to({ ...goal, status: 'paused', pause }, ASK)
 }
 
+type Cause = (typeof PAUSE_CAUSE)[keyof typeof PAUSE_CAUSE]
+const pauseOf = (verdict: Verdict, row: Cause): Pause => ({
+  by: 'verdict',
+  row,
+  exit: 'exit' in verdict ? verdict.exit : null,
+  ...(verdict.row === 4 ? { spent: verdict.spent } : {}),
+  ...(verdict.row === 8 && verdict.idle ? { idle: true } : {}),
+})
+
 function ruled(goal: Active, verdict: Verdict): Changed {
   if (verdict.row === 1) return to(settle(goal, { kind: 'achieved' }), 'pass')
   if (verdict.row === 2) {
@@ -152,15 +161,12 @@ function ruled(goal: Active, verdict: Verdict): Changed {
       : OUTCOME_OF[verdict.row]
   if (verdict.row === 3 || verdict.row === 5 || goal.attendance === 'unattended')
     return to(settle(goal, outcome), 'pass')
-  const pause: Pause = {
-    by: 'verdict',
-    row: PAUSE_CAUSE[verdict.row],
-    exit: 'exit' in verdict ? verdict.exit : null,
-    ...(verdict.row === 4 ? { spent: verdict.spent } : {}),
-    ...(verdict.row === 8 && verdict.idle ? { idle: true } : {}),
-  }
   const stalled = verdict.row === 8 ? verdict.stalled : goal.stalled
-  return to({ ...goal, stalled, status: 'paused', pause }, 'pass', 'tell-person')
+  return to(
+    { ...goal, stalled, status: 'paused', pause: pauseOf(verdict, PAUSE_CAUSE[verdict.row]) },
+    'pass',
+    'tell-person',
+  )
 }
 
 function observed(goal: Active, event: Extract<GoalEvent, { kind: 'observe' }>): Transition {
