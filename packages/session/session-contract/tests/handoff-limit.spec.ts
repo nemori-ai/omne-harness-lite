@@ -96,9 +96,9 @@ describe('what a person is told of the limit', () => {
   it('comes again in the session after it, where the limit was lifted for a while', () => {
     let node: Node = { ...begin(), session: committed(noting(atLimit)) }
     expect(node.session.snapshot.limitTold).toBe(true)
-    expect(nextSession(node.session.snapshot, { ordinal: 7, from: '1' as never }).limitTold).toBe(
-      undefined,
-    )
+    const ended = { ...node.session.snapshot, outOfHandoffs: true } as const
+    const next = nextSession(ended, { ordinal: 7, from: '1' as never })
+    expect([next.limitTold, next.outOfHandoffs]).toEqual([undefined, undefined])
     for (const name of ['handoff', 'completed', 'start']) node = on(node, name, `${name}-lifted`)
     expect(noted(committed(noting(node.session, 'seventh')))).toHaveLength(2)
   })

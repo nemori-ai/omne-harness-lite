@@ -107,6 +107,7 @@ export function goalsOver(sessions: SessionWorld, drives = false) {
     judging: fakeJudging(),
     examining: fakeExamining(),
     clock: { now: () => new Date(1_800_000_000_000 + (tick += 1)).toISOString() },
+    limits: DEFAULT_GOAL_LIMITS,
     hints: { wake: () => {} },
   })
   return { goals, store, decisions, verdict }

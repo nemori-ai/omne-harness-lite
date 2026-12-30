@@ -49,6 +49,7 @@ type SessionField =
   | 'adoptsAnew'
   | 'handedOff'
   | 'limitTold'
+  | 'outOfHandoffs'
   | 'frozen'
   | 'definition'
   | 'residents'
@@ -131,6 +132,7 @@ export function nextSession(closed: WorkSnapshot, segment: SessionSegment): Next
     adoptsAnew: true,
     handedOff: undefined,
     limitTold: undefined,
+    outOfHandoffs: undefined,
     frozen: null,
     definition: closed.definition,
     residents: closed.residents,

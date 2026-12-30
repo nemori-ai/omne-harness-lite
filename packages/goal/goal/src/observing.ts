@@ -1,11 +1,12 @@
 import {
   compactedNote,
   goalKey,
+  handedNote,
   impliedBody,
   impliedKey,
   impliedRecord,
+  isImpliedKey,
   observe,
-  pausedNote,
   takenOverNote,
   type Check,
   type CheckAnswer,
@@ -15,6 +16,7 @@ import {
   type ObservedAt,
 } from '@omne-harness/goal-contract'
 import type { GoalsDependencies } from './goals.ts'
+import { failed } from './interruptions.ts'
 import { createJudging, lastWrite } from './judging.ts'
 import type { Driven } from './sessions-port.ts'
 import { done, UNAVAILABLE, type Answer } from './answers.ts'
@@ -31,20 +33,6 @@ const atOf = ({ state }: GoalRecord, written: string): ObservedAt => ({
   written,
 })
 
-function answered(record: GoalRecord): CheckAnswer {
-  const answer = record.observed?.answer ?? 'pass'
-  if (answer === 'tell') return { kind: 'tell', note: pausedNote(record) ?? '' }
-  return answer === 'continue' ? { kind: 'continue' } : PASS
-}
-
-function answeredOnceDelivered(
-  record: GoalRecord,
-  left: GoalRecord,
-  recalled = false,
-): Answer<CheckAnswer> {
-  return left.wake === null ? done(answered(record), recalled) : UNAVAILABLE
-}
-
 export function createObserving(
   deps: GoalsDependencies,
 ): Pick<GoalChecking, 'observe' | 'compacted' | 'begun'> {
@@ -52,11 +40,27 @@ export function createObserving(
   const { barred, deliver, commit } = createWriting(deps)
   const judge = createJudging(deps)
 
+  function answered(record: GoalRecord): CheckAnswer {
+    const answer = record.observed?.answer ?? 'pass'
+    if (answer === 'tell') return { kind: 'tell', note: handedNote(record, deps.limits) ?? '' }
+    return answer === 'continue' ? { kind: 'continue' } : PASS
+  }
+
+  /** A round is sent on once its reminder is there. One that broke off is let go of now, and its reminder goes out later. */
+  function answeredOnceDelivered(
+    record: GoalRecord,
+    left: GoalRecord,
+    recalled = false,
+  ): Answer<CheckAnswer> {
+    const owes = left.wake !== null && left.wake.kind !== 'again'
+    return owes ? UNAVAILABLE : done(answered(record), recalled)
+  }
+
   async function judged(
     caller: GoalCaller,
     session: string,
     record: GoalRecord,
-    call: string,
+    { call, execution }: Check,
   ): Promise<Answer<CheckAnswer> | 'again'> {
     const found = await judge(caller, session, record)
     if (found === null) return UNAVAILABLE
@@ -64,7 +68,10 @@ export function createObserving(
     if (made.kind === 'unavailable') return UNAVAILABLE
     const at = atOf(record, found.written)
     const { written: _written, ...read } = found
-    const step = observe(record, { call, at, written: lastWrite(made.value), ...read })
+    // What a session implies ends with its round: nothing sends it on once the judge keeps silent.
+    const limits = isImpliedKey(record.session) ? { ...deps.limits, againAfterMs: [] } : deps.limits
+    const how = { call, execution, now: deps.clock.now(), limits }
+    const step = observe(record, { ...how, at, written: lastWrite(made.value), ...read })
     if (step.kind === 'pass') return done(PASS)
     if (step.kind === 'reobserve') return 'again'
     const written = await commit(caller.tenant, record, step.record)
@@ -113,10 +120,10 @@ export function createObserving(
     if (record?.observed?.call === check.call) {
       return answeredOnceDelivered(record, await deliver(caller.tenant, record), true)
     }
-    if (check.candidate === 'failed') return done(PASS)
+    if (check.candidate === 'failed') return failed(commit, deps, caller.tenant, record, check)
     if (record?.state.status === 'paused') return done(PASS)
     if (record?.state.status !== 'active') return 'none'
-    return judged(caller, session, record, check.call)
+    return judged(caller, session, record, check)
   }
 
   /** One check on what stands now: the goal of the session, or else the one it implies. */

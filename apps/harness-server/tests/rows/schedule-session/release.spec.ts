@@ -664,7 +664,7 @@ describe('agent work in a session that exists, on the release tree', () => {
   )
 
   it(
-    'when the round of the Job fails before it says a word, the goal of the Job ends aborted and the Job fails: the input given back to the person does not keep it running',
+    'a Job whose round fails goes on after a while and is done; one whose rounds keep failing ends aborted, and the input given back to the person does not keep it running',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const refuses: GatewayScript = () => ({
@@ -672,28 +672,50 @@ describe('agent work in a session that exists, on the release tree', () => {
         contentType: 'application/json',
         body: JSON.stringify({ error: { message: 'the scripted model refuses', code: 400 } }),
       })
+      const works = toolCallsByRequest(asked => (asked.mentions(WRITE.id) ? [] : [WRITE]))
+      let away = true
+      const script: GatewayScript = request => (away ? refuses(request) : works(request))
+      const limits = { againAfterMs: [300] }
       await onReleaseTreeRuns(
         {
           ...TREE,
-          script: answeringDecisions(refuses, () => ({ criterion: 'holds' })),
+          rowConfig: {
+            ...TREE.rowConfig,
+            goal: { policy: { reconcileIntervalMs: 1_000, limits } },
+          },
+          script: answeringDecisions(script, () => ({ criterion: 'holds' })),
           time: fastTime(),
         },
         [
           async tree => {
-            const made = await tree.cli([
-              'create-session',
-              '--definition',
-              'general-purpose',
-              '--model',
-              'anthropic/claude-sonnet-5.6',
-            ])
-            const session = String((bodyOf(made) as { session: string }).session)
+            const attended = async () => {
+              const made = await tree.cli([
+                'create-session',
+                '--definition',
+                'general-purpose',
+                '--model',
+                'anthropic/claude-sonnet-5.6',
+              ])
+              return String((bodyOf(made) as { session: string }).session)
+            }
+            const session = await attended()
             const jobId = await startIn(tree, session, 'f-1')
-            const done = await jobOf(tree, jobId, job => job['state'] === 'concluded')
-            expect([done['outcome'], done['reason']]).toEqual(['failed', 'aborted'])
-            expect(done['where']).toMatchObject({ account: { outcome: 'aborted' } })
-            const entries = await historyOf(tree, session)
-            expect(count(entries, 'run.started')).toBe(1)
+            const failed = await jobOf(tree, jobId, job => job['state'] === 'concluded')
+            expect([failed['outcome'], failed['reason']]).toEqual(['failed', 'aborted'])
+            expect(failed['where']).toMatchObject({ account: { outcome: 'aborted' } })
+            expect(count(await historyOf(tree, session), 'run.started')).toBe(2)
+
+            const other = await attended()
+            const second = await startIn(tree, other, 'f-2')
+            await pollUntil(
+              'the first round of the second Job to fail',
+              () => historyOf(tree, other),
+              entries => count(entries, 'run.terminal') === 1,
+            )
+            away = false
+            const done = await jobOf(tree, second, job => job['state'] === 'concluded')
+            expect(done['outcome']).toBe('succeeded')
+            expect(count(await historyOf(tree, other), 'run.started')).toBe(2)
           },
         ],
       )

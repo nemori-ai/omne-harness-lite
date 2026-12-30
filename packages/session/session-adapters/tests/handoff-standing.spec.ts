@@ -119,6 +119,14 @@ describe('the limit of the handoffs of a work thread', () => {
     expect(told({ kind: 'unread' }, 0)).toEqual({ canHandoff: false })
   })
 
+  it('stays spent once the work ended for it, whatever is awaited, until it is lifted', () => {
+    const ended = session(6, { outOfHandoffs: true })
+    const told = (at: AtLimit) => handoffStanding(ended, SESSION, 3, at).handoffsSpent ?? false
+    expect(told({ kind: 'spent', most: 5 })).toBe(true)
+    expect(told({ kind: 'free' })).toBe(false)
+    expect(told({ kind: 'unread' })).toBe(false)
+  })
+
   it('does not wait for the very compaction that asks', () => {
     const spent = { kind: 'spent', most: 5 } as const
     const compactionRequest = 'op-compact' as SessionOperationId

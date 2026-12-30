@@ -39,6 +39,9 @@ export function examinerStanding(at: WorkStanding): Standing {
   return run.kind === 'active' ? { run: run.run, initial: run.initial } : { run: null, initial: [] }
 }
 
+const lastFailed = (at: WorkStanding): boolean =>
+  at.kind === 'work' && at.work.run.kind === 'terminal' && at.work.run.terminal.outcome === 'failed'
+
 /** How often, and how many times, a session to be archived is looked at while its round is still going. */
 export const CLOSE_WAIT_MS = 2_000
 export const CLOSE_LOOKS = 60
@@ -107,7 +110,8 @@ export function createSessionExamining(
     if (legal === undefined) return 'gone' as const
     const at = { tenant: legal, session: examiner as SessionId }
     const now = await calls.work.standing(at).catch(() => UNAVAILABLE)
-    return now.kind === 'unavailable' ? null : { at, standing: examinerStanding(now) }
+    if (now.kind === 'unavailable') return null
+    return { at, standing: examinerStanding(now), failed: lastFailed(now) }
   }
 
   async function archived(at: At) {
@@ -178,7 +182,8 @@ export function createSessionExamining(
       if (batch.examiner === null) return 'unknown'
       const found = await standingOf(tenant, batch.examiner)
       if (found === null) return 'unknown'
-      if (found === 'gone' || typeof found.standing === 'string') return 'ended'
+      if (found === 'gone' || found.standing === 'gone') return 'ended'
+      if (found.standing === 'quiet') return found.failed ? 'broke-off' : 'ended'
       await expired(tenant, batch, found.at, found.standing.run)
       return 'going'
     },

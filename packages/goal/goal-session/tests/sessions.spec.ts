@@ -1,3 +1,4 @@
+import type { WorkSnapshot } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
 import {
   answeredCalls,
@@ -198,6 +199,68 @@ describe('the facts of a session a goal stands on', () => {
     state.work = { kind: 'read', value: work({ ...waits, goingOn } as never) }
     expect(await sessions.running(TENANT, SESSION)).toEqual({ kind: 'read', value: true })
   })
+  describe('what came after an execution', () => {
+    const ran = (outcome: string, change: object = {}) => {
+      const terminal = { run: 'run-2', outcome }
+      const earlier = { run: 'run-1', execution: { execution: 'exec-1' }, terminal: {} }
+      const last = { run: 'run-2', execution: { execution: 'exec-2' }, terminal }
+      const run = { kind: 'terminal', terminal }
+      return work({ run, executions: [earlier, last], ...change } as never)
+    }
+    const after = async (now: WorkSnapshot | null, failure: string | null = null) => {
+      const { sessions, state } = world()
+      state.work = { kind: 'read', value: now }
+      state.failure = { kind: 'read', value: failure }
+      const read = await sessions.after(TENANT, SESSION, 'exec-2')
+      return read.kind === 'read' ? read.value : read
+    }
+
+    it('it is over, and how, once it was the last and nothing else is to come', async () => {
+      expect(await after(ran('failed'), 'no-reply')).toEqual({ kind: 'over', outcome: 'failed' })
+      expect(await after(ran('failed', { awaitingPerson: true, pending: ['in-1'] }))).toEqual({
+        kind: 'over',
+        outcome: 'failed',
+      })
+      expect(await after(ran('completed'))).toEqual({ kind: 'over', outcome: 'completed' })
+    })
+
+    it('says when nothing but a person makes the next one go better', async () => {
+      for (const kind of ['unit-paused', 'cannot-fit', 'model-refused', 'extension-stop'])
+        expect(await after(ran('failed'), kind)).toMatchObject({ mends: 'person' })
+      for (const kind of ['no-reply', 'guard', 'node-failed', 'request-rejected', ''])
+        expect(await after(ran('failed'), kind)).not.toHaveProperty('mends')
+    })
+
+    it('it is still ending while its round goes on', async () => {
+      const run = { kind: 'active', run: 'run-2', initial: [] }
+      expect(await after(ran('failed', { run }))).toEqual({ kind: 'ending' })
+    })
+
+    it('it has passed when another round began or is to begin, somebody stopped it, or the session takes no more', async () => {
+      const next = { run: 'run-3', execution: { execution: 'exec-3' }, terminal: null }
+      const last = { run: 'run-2', execution: { execution: 'exec-2' }, terminal: {} }
+      for (const now of [
+        ran('failed', { executions: [last, next] }),
+        ran('failed', { pending: ['in-2'] }),
+        ran('completed', { backgroundPlaceholders: ['c-1'] }),
+        ran('cancelled'),
+        ran('failed', { lifecycle: 'archived' }),
+        ran('failed', { frozen: {} }),
+        null,
+      ])
+        expect(await after(now)).toEqual({ kind: 'passed' })
+    })
+
+    it('is not guessed when the session or how its round ended cannot be read', async () => {
+      const { sessions, state } = world()
+      state.work = { kind: 'read', value: ran('failed') }
+      state.failure = { kind: 'unavailable' }
+      expect(await sessions.after(TENANT, SESSION, 'exec-2')).toEqual({ kind: 'unavailable' })
+      state.work = { kind: 'unavailable' }
+      expect(await sessions.after(TENANT, SESSION, 'exec-2')).toEqual({ kind: 'unavailable' })
+      expect(await sessions.after('no-tenant', SESSION, 'exec-2')).toEqual({ kind: 'unavailable' })
+    })
+  })
   it('its round is the first after a handoff only in a later segment, where its history says so', async () => {
     const { sessions, state } = world()
     state.begins = { kind: 'read', value: true }
@@ -325,6 +388,16 @@ describe('what the reminders say', () => {
     }
     expect(startText('BODY')).not.toBe(resumeText('BODY'))
   })
+  it('the one that sends work on after it broke off is no verdict on it, and goes in as a resumption', async () => {
+    const w = world()
+    await w.sessions.wake(TENANT, wake({ kind: 'again', request: 'again/1/3', open: '- [A1]' }))
+    const [sent] = w.accepted
+    expect(sent?.value.source).toBe('goal.resume')
+    const text = JSON.stringify(sent?.value.message)
+    for (const part of ['broke off', 'no verdict', 'Still open', '- [A1]'])
+      expect(text).toContain(part)
+  })
+
   it('the one of an implied goal speaks of the input, not of a goal: there is none to show or to track', async () => {
     const { sessions, accepted } = world()
     const wake = {

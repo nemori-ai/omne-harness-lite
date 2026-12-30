@@ -12,10 +12,12 @@ import {
 } from './awaited.ts'
 import type { CriterionId, GoalBody } from './body.ts'
 import { gapTable, renderGap, type Reading, type Readings } from './gap.ts'
+import { goingOnAgain, type Interrupted } from './going-on.ts'
+import type { GoalLimits } from './limits.ts'
 import type { Packed } from './judge/pack.ts'
 import type { GoalRecord, Observed, Wake } from './record.ts'
 import { arrive, transition, type Transition } from './transition.ts'
-import { examined, verificationOf } from './verification.ts'
+import { awaited, verificationOf } from './verification.ts'
 import { rule, type CriterionReading, type Findings } from './verdict.ts'
 
 /** The goal, revision and round an observation began on, and where the last write of a file stood then. */
@@ -60,7 +62,7 @@ export function observedReadings(
 }
 
 const waitingOf = (body: GoalBody): readonly GoalBody['criteria'][number][] =>
-  body.criteria.filter(criterion => examined(verificationOf(criterion)))
+  body.criteria.filter(criterion => awaited(verificationOf(criterion)))
 
 export function withAwaited(
   body: GoalBody,
@@ -78,6 +80,10 @@ export function withAwaited(
   }
 }
 
+const TAKEN_BY = { rerun: 'system', person: 'person' } as const
+const takerOf = (kind: string): Reading<CriterionReading>['source'] =>
+  TAKEN_BY[kind as keyof typeof TAKEN_BY] ?? 'examiner'
+
 function awaitedOver(
   body: GoalBody,
   readings: Readings,
@@ -85,10 +91,10 @@ function awaitedOver(
   now: BatchKey,
 ): Readings {
   const over = waitingOf(body).map(entry => {
-    const kept = examination.read[entry.id]
+    const kept = examination.read[entry.id] ?? examination.attested[entry.id]
     const value: CriterionReading = awaitedReading(entry.id, examination, now)
     const mine = kept !== undefined && sameKey(kept.key, now)
-    const source = entry.evidence.kind === 'rerun' ? 'system' : 'examiner'
+    const source = takerOf(entry.evidence.kind)
     const reading = { value, source, ref: null, note: mine ? kept.note : null } as const
     return [entry.id, reading] as const
   })
@@ -148,8 +154,10 @@ function moved(
   return { examination: out.examination, handed: out.examination.batch, cancelled: out.replaced }
 }
 
-const wakeOf = (answer: Observed['answer'], state: GoalRecord['state']): Wake | null =>
-  answer === 'continue' ? { kind: 'continue', request: continueRequest(state) } : null
+const continuing = (state: GoalRecord['state']): Wake => ({
+  kind: 'continue',
+  request: continueRequest(state),
+})
 
 /** What one observation comes to: the verdict table over the findings, then the transition on the round it began on. `written`: where the last write stands now. */
 export function observe(
@@ -162,20 +170,22 @@ export function observe(
     findings: Findings
     sight?: string
     kept?: boolean
-  }>,
+  }> &
+    Interrupted,
 ): ObservationStep {
   const { state, body } = record
   if (state.status !== 'active') return { kind: 'pass' }
   const now: BatchKey = { revision: state.revision, written: input.written }
   const findings = withAwaited(body, record.examination, now, input.findings)
   const progress = { ...state, examinations: record.examination.used }
-  const verdict = rule(body, progress, findings, input.sight)
+  const verdict = rule(body, progress, findings, input.limits, input.sight)
   const event = { kind: 'observe', at: input.at, written: input.written, verdict } as const
   const step = transition(state, event)
   if (step.kind !== 'changed') return { kind: 'reobserve' }
   const answer = answerOf(step)
   const hand = verdict.row === 2 ? verdict.hand : []
   const batches = moved(record.examination, now, hand, step.next.status === 'settled')
+  const again = step.effects.includes('again') ? goingOnAgain(record, 'judge-silent', input) : null
   const read =
     input.kept === true
       ? record.readings
@@ -191,7 +201,7 @@ export function observe(
       state: step.next,
       readings: awaitedOver(body, read, batches.examination, now),
       examination: { ...batches.examination, arrived: false },
-      wake: wakeOf(answer, step.next),
+      wake: answer === 'continue' ? continuing(step.next) : again,
       observed: { call: input.call, answer },
     },
   }
@@ -206,19 +216,19 @@ const TOLD = [
   ['tell-person', 'tell'],
 ] as const
 
-type Ruled = Readonly<{ record: GoalRecord; told: 'continue' | 'tell' | null }>
+export type Ruled = Readonly<{ record: GoalRecord; told: 'continue' | 'tell' | null }>
 type Live = Extract<GoalRecord['state'], { status: 'active' | 'paused' }>
 
-function ruledOn(
+export function ruledOn(
   record: GoalRecord,
   state: Live,
   examination: Examination,
-  how: Readonly<{ written: string; current: boolean; running: boolean }>,
+  how: Readonly<{ written: string; current: boolean; running: boolean; limits: GoalLimits }>,
 ): Ruled {
   const { body } = record
   const now: BatchKey = { revision: state.revision, written: how.written }
   const findings = withAwaited(body, examination, now, keptFindings(record.readings))
-  const verdict = rule(body, { ...state, examinations: examination.used }, findings)
+  const verdict = rule(body, { ...state, examinations: examination.used }, findings, how.limits)
   const { current, running } = how
   const step = arrive(state, { kind: 'evidence', current, running, verdict })
   const next = step.kind === 'changed' ? step.next : state
@@ -234,12 +244,7 @@ function ruledOn(
       state: next,
       readings: awaitedOver(body, record.readings, batches.examination, now),
       examination: { ...batches.examination, arrived },
-      wake:
-        told === 'continue'
-          ? wakeOf('continue', next)
-          : next.status === 'active'
-            ? record.wake
-            : null,
+      wake: told === 'continue' ? continuing(next) : next.status === 'active' ? record.wake : null,
     },
   }
 }
@@ -254,23 +259,24 @@ export function evidence(
     digest?: string
     unread?: readonly CriterionId[]
     untold?: string
+    limits: GoalLimits
   }>,
 ): EvidenceStep {
   const { state } = record
   const got = received(record.examination, input.key, input.answers, input)
   if (!got.taken || state.status === 'settled') return { kind: 'dropped' }
-  const { written, running, digest } = input
+  const { written, running, digest, limits } = input
   const current = sameKey(input.key, { revision: state.revision, written })
   const taken = current ? got.examination : { ...record.examination, batch: null }
   const submitted = digest === undefined ? taken.submitted : { key: input.key, digest }
-  const how = { written, current, running }
+  const how = { written, current, running, limits }
   return { kind: 'next', ...ruledOn(record, state, { ...taken, submitted }, how) }
 }
 
 /** The verdict owed for readings that arrived while a round was going, given once no round is going. Null: nothing is owed now. */
 export function settleArrived(
   record: GoalRecord,
-  seen: Readonly<{ written: string; running: boolean }>,
+  seen: Readonly<{ written: string; running: boolean; limits: GoalLimits }>,
 ): Ruled | null {
   const { state, examination } = record
   if (!examination.arrived || state.status !== 'active' || seen.running) return null

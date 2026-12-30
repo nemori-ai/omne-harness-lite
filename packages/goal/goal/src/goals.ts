@@ -5,13 +5,14 @@ import {
   goalKey,
   type GoalCaller,
   type GoalChecking,
+  type GoalLimits,
   type GoalReconciling,
   type GoalStanding,
   type Goals,
 } from '@omne-harness/goal-contract'
 import { uncited } from './citing.ts'
 import type { GoalClosures } from './closures.ts'
-import { decideCommand, decideWrite, describeProposal } from './decide.ts'
+import { decideAttested, decideCommand, decideWrite, describeProposal } from './decide.ts'
 import { createChoosing } from './choosing.ts'
 import { createObserving } from './observing.ts'
 import { createStanding } from './standing.ts'
@@ -46,6 +47,7 @@ export type GoalsDependencies = Readonly<{
   judging: GoalJudging
   examining: GoalExamining
   clock: Clock
+  limits: GoalLimits
   hints: ReconcileHints
   changes?: GoalChanges
   closures?: GoalClosures
@@ -59,10 +61,12 @@ const ask = <T>(read: () => Promise<PortRead<T>>): Promise<PortRead<T>> =>
     .then(read)
     .catch(() => ({ kind: 'unavailable' }) as const)
 
+const NOWHERE = { written: '', running: false } as const
+
 export function createGoals(
   deps: GoalsDependencies,
 ): Goals & GoalChecking & GoalReconciling & GoalStanding {
-  const { store } = deps
+  const { store, limits } = deps
   const writing = createWriting(deps)
   const {
     barred,
@@ -75,6 +79,7 @@ export function createGoals(
     hand,
     watch,
     settleOwed,
+    standingOf,
   } = writing
 
   /** What bars the working agent from what it asks of its own goal. A session that examines for a goal is refused it: it has two commands, and they are of that goal. */
@@ -119,9 +124,13 @@ export function createGoals(
     async command(caller, { session, command, generation }) {
       const stop = await barred(caller, session, command.kind)
       if (stop !== null) return stop
-      return settle(caller.tenant, goalKey(session), async current =>
-        decideCommand(current, command, generation),
-      )
+      const { tenant } = caller
+      return settle(tenant, goalKey(session), async current => {
+        if (command.kind !== 'attest') return decideCommand(current, command, generation)
+        const standing = current === null ? NOWHERE : await standingOf(tenant, current)
+        if (standing === null) return UNAVAILABLE
+        return decideAttested(current, command, { ...standing, generation, limits })
+      })
     },
 
     async propose(caller, { session, proposal, asks }) {

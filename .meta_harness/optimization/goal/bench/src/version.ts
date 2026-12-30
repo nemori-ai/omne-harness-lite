@@ -6,7 +6,7 @@ import {
   DEFAULT_JUDGE_CONFIG,
   GOAL_USAGE,
   JudgeConfigSchema,
-  STALL_LIMIT,
+  DEFAULT_GOAL_LIMITS,
   type JudgeConfig,
 } from '@omne-harness/goal-contract'
 import { z } from 'zod'
@@ -110,7 +110,7 @@ export function buildCurrentReleaseVersion(): Version {
       instructions: releaseExaminerInstructions(),
     },
     policy: {
-      stallLimit: STALL_LIMIT,
+      stallLimit: DEFAULT_GOAL_LIMITS.stall,
       defaultRounds: DEFAULT_BUDGET_ROUNDS,
       defaultExaminations: DEFAULT_BUDGET_EXAMINATIONS,
     },

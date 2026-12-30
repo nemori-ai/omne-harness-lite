@@ -21,12 +21,14 @@ const REVISE = {
   words: '只管首页',
 }
 const PAUSE = { ...WHERE, generation: 2, command: { kind: 'pause' } }
+const ATTEST = { ...WHERE, generation: 2, criterion: 'A2', holds: false, note: '太暗了' }
 const CHOOSE = { ...WHERE, model: 'typesafe/jev-1.14' }
 const NAMES = [
   'read-goal',
   'write-goal',
   'query-write-goal',
   'command-goal',
+  'attest-goal',
   'read-judge',
   'choose-judge',
 ] as const
@@ -35,6 +37,7 @@ const SAMPLE = {
   'write-goal': REVISE,
   'query-write-goal': REVISE,
   'command-goal': PAUSE,
+  'attest-goal': ATTEST,
   'read-judge': WHERE,
   'choose-judge': CHOOSE,
 } as const
@@ -296,6 +299,42 @@ describe('query-write-goal', () => {
     expect(await run('query-write-goal', REVISE)).toEqual(UNAVAILABLE)
     script.read = new Error('the store is down')
     expect(await run('query-write-goal', REVISE)).toEqual(UNAVAILABLE)
+  })
+})
+
+describe('attest-goal', () => {
+  it('hands the domain what the person said of the criterion, and answers the goal as it stands after', async () => {
+    const { script, asked, run } = world()
+    script.command = done(SETTLED)
+    const answer = (await run('attest-goal', ATTEST)) as { body: { goal: { state: object } } }
+    const command = { kind: 'attest', criterion: 'A2', holds: false, note: '太暗了' }
+    expect(asked).toEqual([['command', CALLER, { session: SESSION, generation: 2, command }]])
+    expect(answer.body.goal.state).toMatchObject({ status: 'settled' })
+  })
+
+  it('refuses what is no criterion without asking the domain, and says why the state does not take it', async () => {
+    const { script, asked, run } = world()
+    const not = { outcome: 'conflict', body: { reason: 'not-its-cause' } }
+    expect(await run('attest-goal', { ...ATTEST, criterion: 'N1' })).toEqual(not)
+    expect(asked).toEqual([])
+    script.command = refused({ kind: 'another-goal' })
+    expect(await run('attest-goal', ATTEST)).toMatchObject({ body: { reason: 'another-goal' } })
+    script.command = { kind: 'basis-unavailable' }
+    expect(await run('attest-goal', ATTEST)).toEqual(UNAVAILABLE)
+    for (const unsure of [{ kind: 'unknown' }, new Error('down'), done(null)]) {
+      script.command = unsure as never
+      expect(await run('attest-goal', ATTEST)).toEqual({ outcome: 'unknown' })
+    }
+  })
+
+  it('a goal that broke off says when it goes on by itself, and how often it broke off', async () => {
+    const { script, run } = world()
+    const at = '2026-12-01T10:32:00.000Z'
+    const wake = { kind: 'again', request: 'again/1/2', notBefore: at }
+    const state = { ...RECORD.state, status: 'active', stalled: 0, gap: null, interrupted: 2 }
+    script.read = done({ ...RECORD, state, wake } as never)
+    const answer = (await run('read-goal', WHERE)) as { body: { goal: object } }
+    expect(answer.body.goal).toMatchObject({ again: { times: 2, at } })
   })
 })
 

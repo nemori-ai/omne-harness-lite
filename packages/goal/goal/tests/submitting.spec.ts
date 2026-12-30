@@ -793,3 +793,42 @@ describe('who may ask what of a goal that is examined', () => {
     expect(w.record().examination.read).toEqual({})
   })
 })
+
+describe('an examination whose round broke off', () => {
+  const again = `examine~1/${BATCH.slice('examine/'.length)}`
+
+  it('goes out again under a name of its own after a while, as one more examination', async () => {
+    const w = await handedOver()
+    w.examining.end(BATCH, 'broke-off')
+    await w.goals.reconcile(TENANT)
+    expect(w.record().examination).toMatchObject({
+      batch: { criteria: ['A1', 'A2'], delivery: 'owed', tries: 1 },
+      used: 2,
+    })
+    await w.goals.reconcile(TENANT)
+    expect(w.examining.asked).toEqual([BATCH])
+    w.pass(60_000)
+    await w.goals.reconcile(TENANT)
+    expect(w.examining.asked).toEqual([BATCH, again])
+    expect(w.examining.handed.at(-1)?.brief).toContain(`Batch: ${again}`)
+    w.examining.made(EXAMINER, again, ['s1:x-1', 's1:x-2'])
+    value(await w.submit(BOTH, again))
+    expect(w.record().state).toMatchObject({ outcome: { kind: 'achieved' } })
+  })
+
+  it('cannot be told once the budget holds no more examinations', async () => {
+    const w = await handedOver()
+    for (const name of [BATCH, again]) {
+      w.examining.end(name, 'broke-off')
+      await w.goals.reconcile(TENANT)
+      w.pass(600_000)
+      await w.goals.reconcile(TENANT)
+    }
+    expect(w.record().examination.used).toBe(3)
+    const last = w.examining.asked.at(-1)!
+    w.examining.end(last, 'broke-off')
+    await w.goals.reconcile(TENANT)
+    expect(w.record().examination.batch).toBeNull()
+    expect(w.record().readings.criteria.A2?.value).toBe('cannot-tell')
+  })
+})

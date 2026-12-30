@@ -1,7 +1,7 @@
+import type { GoalLimits } from './limits.ts'
 import { openGap, progressSummary } from './observe.ts'
 import type { GoalRecord } from './record.ts'
 import { renderReferences } from './render.ts'
-import { STALL_LIMIT } from './verdict.ts'
 
 const parts = (...lines: readonly (string | null)[]): string =>
   lines.filter((line): line is string => line !== null && line !== '').join('\n\n')
@@ -9,7 +9,7 @@ const parts = (...lines: readonly (string | null)[]): string =>
 const gapOf = ({ body, readings, state }: GoalRecord): string =>
   openGap(body, readings, state.rounds)
 
-function pauseReason(record: GoalRecord): string | null {
+function pauseReason(record: GoalRecord, limits: GoalLimits): string | null {
   const { state, body } = record
   if (state.status !== 'paused' || state.pause.by !== 'verdict') return null
   const { row, exit } = state.pause
@@ -19,16 +19,38 @@ function pauseReason(record: GoalRecord): string | null {
   }
   if (row === 6) return '判定认为照现在的条件它达不成：进展清单里写的阻碍被试过，仍然挡着。'
   if (row === 7)
-    return state.stalled >= STALL_LIMIT
-      ? `连续 ${String(STALL_LIMIT)} 次核对，agent 都做了事，差距却没有比最好的一次更近。`
+    return state.stalled >= limits.stall
+      ? `连续 ${String(limits.stall)} 次核对，agent 都做了事，差距却没有比最好的一次更近。`
       : '这一次核对读到的与上一次完全一样：agent 没有再做任何事，再核对读数也不会变。'
-  return '这一次判定答不出，没法核对做没做到。'
+  if (row === 8) return '隔着时间问了几次，判定都答不出，没法核对做没做到。'
+  return '这份工作接连中断，没能做到可以核对的一步。'
 }
 
-/** The line left in the conversation when a verdict hands the goal to the person: why it stopped and what is still open. Null for any other state. */
-export function pausedNote(record: GoalRecord): string | null {
-  const reason = pauseReason(record)
-  if (reason === null || record.state.status !== 'paused') return null
+/** The criteria that wait for nothing but the person: the goal is in progress and the last check left it at them. */
+export function waitingForPerson(record: GoalRecord): readonly string[] {
+  if (record.state.status !== 'active' || record.observed?.answer !== 'tell') return []
+  return record.body.criteria
+    .filter(({ id, evidence }) => {
+      const value = record.readings.criteria[id]?.value
+      return evidence.kind === 'person' && value !== 'holds' && value !== 'fails'
+    })
+    .map(({ id, statement }) => `- [${id}] ${statement}`)
+}
+
+function askingNote(record: GoalRecord): string | null {
+  const waits = waitingForPerson(record)
+  if (waits.length === 0) return null
+  return parts(
+    '能当场核对的都过了，剩下的等你看：',
+    waits.join('\n'),
+    '在目标面板上确认，或写一句哪里没做到。',
+  )
+}
+
+/** The line left in the conversation when the goal is the person's to move: why it stopped, what is still open, or what they are to confirm. Null when it is not. */
+export function handedNote(record: GoalRecord, limits: GoalLimits): string | null {
+  const reason = pauseReason(record, limits)
+  if (reason === null || record.state.status !== 'paused') return askingNote(record)
   const open = gapOf(record)
   const { pause } = record.state
   const byExit = pause.by === 'verdict' && pause.exit !== null ? `，或照 [${pause.exit}] 收场` : ''
