@@ -135,6 +135,7 @@ export const jobDomain: MakesDomain = async (sessions): Promise<Domain> => {
           const check = {
             session: at,
             call: `exec-${String(step)}`,
+            execution: 'exec',
             candidate: 'complete',
           } as const
           const answer = await goals.observe(AGENT, check)

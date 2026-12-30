@@ -19,7 +19,6 @@ export const ProvenanceSchema = z.strictObject({
 })
 export type Provenance = z.infer<typeof ProvenanceSchema>
 
-/** What broke the work off, and the execution it broke off in: the reminder goes out once that one is over, and not at all when something else came after it. */
 export const BrokeOffSchema = z.strictObject({
   why: z.enum(['round-failed', 'judge-silent']),
   execution: z.string().min(1),

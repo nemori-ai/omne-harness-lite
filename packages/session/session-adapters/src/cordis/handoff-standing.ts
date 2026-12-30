@@ -68,7 +68,6 @@ export const handoffStanding = (
 ): Standing => {
   // The compaction somebody asked for is what is being answered, not something the answer waits for.
   const awaited = openWork - (snapshot !== null && holdsTheRequest(snapshot) ? 1 : 0)
-  // Work that came to its end here stays there, whatever is said next, until somebody lifts the limit.
   const ended = awaited === 0 || snapshot?.outOfHandoffs === true
   return {
     archive: session,

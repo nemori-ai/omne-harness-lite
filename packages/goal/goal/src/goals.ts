@@ -124,10 +124,9 @@ export function createGoals(
     async command(caller, { session, command, generation }) {
       const stop = await barred(caller, session, command.kind)
       if (stop !== null) return stop
-      const { tenant } = caller
-      return settle(tenant, goalKey(session), async current => {
+      return settle(caller.tenant, goalKey(session), async current => {
         if (command.kind !== 'attest') return decideCommand(current, command, generation)
-        const standing = current === null ? NOWHERE : await standingOf(tenant, current)
+        const standing = current === null ? NOWHERE : await standingOf(caller.tenant, current)
         if (standing === null) return UNAVAILABLE
         return decideAttested(current, command, { ...standing, generation, limits })
       })

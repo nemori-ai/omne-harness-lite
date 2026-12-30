@@ -22,7 +22,6 @@ export const BatchSchema = z.strictObject({
   criteria: z.array(CriterionIdSchema).min(1),
   delivery: z.enum(['owed', 'handed', 'unknown']),
   ran: z.partialRecord(CriterionIdSchema, HandedSchema).default({}),
-  /** How many times it was handed over before and the round it was given broke off, and when it may go again. */
   tries: z.int().positive().optional(),
   notBefore: z.string().min(1).optional(),
 })

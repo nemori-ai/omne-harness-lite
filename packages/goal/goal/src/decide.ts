@@ -280,15 +280,15 @@ export function decideCommand(
     : { kind: 'next', record: commanded(current, step.next, step.effects.includes('wake')) }
 }
 
-type Standing = Readonly<{ written?: string; running?: boolean }>
+type Standing = Readonly<{ written: string; running: boolean }>
 export function decideAttested(
   current: GoalRecord | null,
   { criterion, holds, note }: Attest,
   {
     generation,
     limits,
-    written = '',
-    running = false,
+    written,
+    running,
   }: Standing & Readonly<{ generation: number | undefined; limits: GoalLimits }>,
 ): Decided {
   if (current === null) return refused({ kind: 'state', reason: 'no-live-goal' })

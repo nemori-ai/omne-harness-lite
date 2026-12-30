@@ -673,8 +673,12 @@ describe('agent work in a session that exists, on the release tree', () => {
         body: JSON.stringify({ error: { message: 'the scripted model refuses', code: 400 } }),
       })
       const works = toolCallsByRequest(asked => (asked.mentions(WRITE.id) ? [] : [WRITE]))
-      let away = true
-      const script: GatewayScript = request => (away ? refuses(request) : works(request))
+      // Both rounds of the first Job, then the first of the second.
+      let refused = 0
+      const script: GatewayScript = request => {
+        refused += 1
+        return refused <= 3 ? refuses(request) : works(request)
+      }
       const limits = { againAfterMs: [300] }
       await onReleaseTreeRuns(
         {
@@ -707,12 +711,6 @@ describe('agent work in a session that exists, on the release tree', () => {
 
             const other = await attended()
             const second = await startIn(tree, other, 'f-2')
-            await pollUntil(
-              'the first round of the second Job to fail',
-              () => historyOf(tree, other),
-              entries => count(entries, 'run.terminal') === 1,
-            )
-            away = false
             const done = await jobOf(tree, second, job => job['state'] === 'concluded')
             expect(done['outcome']).toBe('succeeded')
             expect(count(await historyOf(tree, other), 'run.started')).toBe(2)

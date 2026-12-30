@@ -68,7 +68,6 @@ export function createObserving(
     if (made.kind === 'unavailable') return UNAVAILABLE
     const at = atOf(record, found.written)
     const { written: _written, ...read } = found
-    // What a session implies ends with its round: nothing sends it on once the judge keeps silent.
     const limits = isImpliedKey(record.session) ? { ...deps.limits, againAfterMs: [] } : deps.limits
     const how = { call, execution, now: deps.clock.now(), limits }
     const step = observe(record, { ...how, at, written: lastWrite(made.value), ...read })

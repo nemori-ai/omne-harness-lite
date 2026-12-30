@@ -32,7 +32,6 @@ export type GoalEvent =
       running: boolean
       verdict: Verdict
     }>
-  /** The work broke off for a reason that says nothing of the goal. `again`: it is to go on after a while; else it broke off too often, or only a person can mend it. */
   | Readonly<{ kind: 'interrupt'; again: boolean }>
 export type GoalEventKind = GoalEvent['kind']
 
