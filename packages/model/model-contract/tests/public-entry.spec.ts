@@ -37,6 +37,8 @@ it('the root entry exports exactly the runtime values of the consumer face', () 
       'DECISION_REPRESENTATION',
       'DECISION_GUIDANCE',
       'NAMED_CALL_PARAMETERS',
+      'CONVERSATION_REQUEST_PARAMETERS',
+      'askedParameters',
       'GENERATION_MEDIA',
       'GENERATION_OUTPUTS',
       'GENERATION_PARAMETERS',

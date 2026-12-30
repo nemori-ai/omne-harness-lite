@@ -1463,6 +1463,21 @@
               "pending": false
             },
             {
+              "name": "CONVERSATION_REQUEST_PARAMETERS",
+              "kind": "value",
+              "pending": false
+            },
+            {
+              "name": "ConversationRequest",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "askedParameters",
+              "kind": "value",
+              "pending": false
+            },
+            {
               "name": "LIVE_NOT_OPENED",
               "kind": "value",
               "pending": false
