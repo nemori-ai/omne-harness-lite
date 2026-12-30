@@ -132,7 +132,14 @@ await journey(
           '网页是单独设计的，图在页里，不从外面加载',
           designed &&
             /<svg|src="data:image/u.test(html) &&
-            !/<(?:img|script|link)[^>]*(?:src|href)="https?:/u.test(html),
+            !/<(?:img|source|script|link)[^>]*\s(?:src|srcset|href)="(?!data:)/u.test(html),
+        )
+        const kids = JSON.parse(d.omne(['list-sessions', '--relation', 'child']).stdout).body
+          .sessions
+        check(
+          '网页由专做设计的那个 agent 做',
+          kids.some(({ definition }) => definition === 'research-designer'),
+          kids.map(({ definition }) => definition).join('，'),
         )
       } else {
         check(
