@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import { commitAnswer, type DomainRef, type SqlStorage } from '@omne-harness/sql-contract'
+import {
+  commitAnswer,
+  readAnswer,
+  type DomainRef,
+  type SqlStorage,
+} from '@omne-harness/sql-contract'
 import { equal, json, operationKey } from './encoding.ts'
 import {
   HitlSqlBindingSchema,
@@ -56,9 +61,9 @@ export function createHitlSqlTerminals(options: HitlSqlTerminalOptions) {
           requestKey: randomUUID(),
           input: json(parsed.operationRef),
         })
-        if (read.kind === 'unavailable') return storageUnavailable(read.diagnostic ?? read.reason)
-        if (read.kind === 'cancelled') return storageUnavailable(read.kind)
-        return read.output === null ? { kind: 'absent' } : result(read.output, parsed)
+        const answer = readAnswer(read)
+        if (answer.kind !== 'read') return storageUnavailable(answer.said)
+        return answer.output === null ? { kind: 'absent' } : result(answer.output, parsed)
       } catch {
         return storageUnavailable('terminal-read')
       }

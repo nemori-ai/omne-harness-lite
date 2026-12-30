@@ -1,5 +1,5 @@
-import { commitRejectionNature, type RejectionNature } from './rejection.ts'
-import type { CommitReceiptV2, CommitRejectReason, CommitResultV2 } from './types.ts'
+import { commitRejectionNature, readUnavailableNature, type RejectionNature } from './rejection.ts'
+import type { CommitReceiptV2, CommitRejectReason, CommitResultV2, ReadResult } from './types.ts'
 
 /** Nothing was written. `temporary`: the same identity may be sent again; `definite`: it would be refused again. */
 export type NotDone = Readonly<{
@@ -30,6 +30,24 @@ export function commitAnswer(result: CommitResultV2): CommitAnswer {
         kind: 'not-done',
         nature: commitRejectionNature(result.reason),
         reason: result.reason,
+        said: result.diagnostic ?? result.reason,
+      }
+  }
+}
+
+/** Why a read gave nothing: not that there is nothing. */
+export type NotRead = Readonly<{ kind: 'not-read'; nature: RejectionNature; said: string }>
+
+export function readAnswer(result: ReadResult): Extract<ReadResult, { kind: 'read' }> | NotRead {
+  switch (result.kind) {
+    case 'read':
+      return result
+    case 'cancelled':
+      return { kind: 'not-read', nature: 'temporary', said: result.kind }
+    case 'unavailable':
+      return {
+        kind: 'not-read',
+        nature: readUnavailableNature(result.reason),
         said: result.diagnostic ?? result.reason,
       }
   }

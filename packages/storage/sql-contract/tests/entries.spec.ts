@@ -48,6 +48,7 @@ describe('runtime exports of the entries', () => {
       'isOwnerDomain',
       'manifestDigest',
       'noticeIsNewer',
+      'readAnswer',
       'readUnavailableNature',
       'registerRejectionNature',
       'requestIsRefused',
@@ -94,10 +95,15 @@ describe('runtime exports of the entries', () => {
   it('the testing entry exports the doubles and the suites', async () => {
     const testing = await import('@omne-harness/sql-contract/testing')
     expect(Object.keys(testing).sort()).toEqual([
+      'COMMIT_REJECT_REASONS',
       'createMemorySqlStorage',
       'createMemoryTenantDomainLookup',
+      'faultySqlStorage',
+      'refusedCommit',
       'runSqlStorageConformance',
       'runTenantDomainLookupConformance',
+      'unavailableRead',
+      'unknownCommit',
     ])
   })
 })

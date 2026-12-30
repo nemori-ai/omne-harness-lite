@@ -59,11 +59,16 @@ export function createScheduleHistoryReader(sql: Sql): ScheduleHistoryReader {
   }
 }
 
+type StoreUnavailable = Readonly<{ kind: 'unavailable'; retryable: boolean; reason: string }>
+
 export type JobsDispatcher = Readonly<{
   cancel(
     jobId: never,
     operation: string,
-  ): Promise<Readonly<{ kind: 'changed' | 'unchanged' | 'absent' | 'unknown' | 'contended' }>>
+  ): Promise<
+    | Readonly<{ kind: 'changed' | 'unchanged' | 'absent' | 'unknown' | 'contended' }>
+    | StoreUnavailable
+  >
   startDirect(
     work: ScheduleWork,
     key: string,
@@ -71,6 +76,7 @@ export type JobsDispatcher = Readonly<{
   ): Promise<
     | Readonly<{ kind: 'started' | 'unknown' | 'conflict'; jobId: string }>
     | Readonly<{ kind: 'refused'; jobId: string; reason: string }>
+    | StoreUnavailable
   >
 }>
 
@@ -94,6 +100,13 @@ export function createScheduleJobs(ports: Ports): ScheduleJobs {
   ) => ({
     kind: 'error' as const,
     error: domainError(code, ctx.requestId, `schedule job: ${code}`),
+  })
+  const notWritten = (ctx: ScheduleCallContext, { retryable, reason }: StoreUnavailable) => ({
+    kind: 'error' as const,
+    error: {
+      ...domainError('provider_failure', ctx.requestId, `schedule job: ${reason}`),
+      retryable,
+    },
   })
   const read = async (jobId: string) => {
     const result = await readRepository(
@@ -159,6 +172,7 @@ export function createScheduleJobs(ports: Ports): ScheduleJobs {
       const before = await seen(ctx, input.jobId)
       if (before.kind === 'error') return before
       const answer = await ports.dispatcher.cancel(input.jobId as never, input.operationKey)
+      if (answer.kind === 'unavailable') return notWritten(ctx, answer)
       if (answer.kind === 'absent') return fail(ctx, 'not_found')
       if (answer.kind === 'contended') return fail(ctx, 'revision_conflict')
       if (answer.kind === 'unknown')
@@ -209,6 +223,7 @@ export function createScheduleJobs(ports: Ports): ScheduleJobs {
           ? kept
           : withCarried(input.work, marks)
       const answer = await ports.dispatcher.startDirect(work, input.operationKey, ctx.actor.kind)
+      if (answer.kind === 'unavailable') return notWritten(ctx, answer)
       if (answer.kind === 'conflict') return fail(ctx, 'operation_key_conflict')
       if (answer.kind === 'refused')
         return {

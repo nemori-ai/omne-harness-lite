@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { commitAnswer } from '../src/index.ts'
+import { commitAnswer, readAnswer } from '../src/index.ts'
 import type { CommitResultV2, SqlIdentity } from '../src/index.ts'
+import { unavailableRead } from '../src/testing/index.ts'
 
 const identity: SqlIdentity = {
   scope: { kind: 'system' },
@@ -73,4 +74,28 @@ describe('commitAnswer', () => {
       said: 'identity_conflict',
     })
   })
+})
+
+describe('readAnswer', () => {
+  const requestKey = 'r'
+
+  it('hands on what was read, an empty answer included', () => {
+    const read = { kind: 'read', requestKey, output: null } as const
+    expect(readAnswer(read)).toEqual(read)
+  })
+
+  it.each([
+    [{ kind: 'cancelled', requestKey }, 'temporary', 'cancelled'],
+    [
+      unavailableRead({ requestKey }, 'queue_timeout', 'waited 1000 ms'),
+      'temporary',
+      'waited 1000 ms',
+    ],
+    [unavailableRead({ requestKey }, 'read_limit', null as never), 'definite', 'read_limit'],
+  ] as const)(
+    'a read that gave nothing says why, and whether it may give later: %o',
+    (result, nature, said) => {
+      expect(readAnswer(result)).toEqual({ kind: 'not-read', nature, said })
+    },
+  )
 })
