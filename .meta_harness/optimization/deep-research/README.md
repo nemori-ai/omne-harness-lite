@@ -1,7 +1,7 @@
 ---
 topic: deep-research
-piece: 官方调研 Plugin（方法与图两份 Skill、工作流、Agent 定义、命令）
-status: 第二版进轨道并定稿，留出题全量在跑
+piece: 官方调研 Plugin（主体与页面设计两份 Agent 定义、九份 Skill、命令、网页开关）
+status: 第三版：agent 是主体，工作流去掉，网页报告成为开关
 anchor: 轨道 f562fc7050（2026-12-28）
 ---
 

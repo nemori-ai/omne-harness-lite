@@ -84,6 +84,7 @@ export type StepDirectoryInput<P> = Readonly<{
     | 'creation'
     | 'changes'
     | 'contextRecords'
+    | 'definition'
     | 'workspaceVisits'
     | 'workspaceVisit'
     | 'workspaceBackgroundVisits'

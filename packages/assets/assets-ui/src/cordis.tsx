@@ -4,6 +4,8 @@ import { needPoint, needProtocol, type AttachedLayout } from '@omne-harness/shel
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import { Fragment } from 'react'
+import { generalValuesKey } from './general-values-key.ts'
+import { createGeneralValues } from './model/general-values.ts'
 import { assetGovernanceKey, governancePort } from './governance-port.ts'
 import { createCategoryNames } from './model/category-names.ts'
 import { createGovernance } from './model/governance.ts'
@@ -80,6 +82,7 @@ export const assetsUiModule = defineUiModule({
     const categoryNames = createCategoryNames(client, server.get())
     const claims = holdingClaims(shell)
     const leaves = leavesOf(shell.page)
+    provide(generalValuesKey, createGeneralValues(client))
     provide(assetGovernanceKey, governancePort(governance, boundRow(shell)))
     shell.contribute(
       'pages',
@@ -158,6 +161,8 @@ export const assetsUiModule = defineUiModule({
 })
 
 export { assetsParts } from './parts.ts'
+export { generalValuesKey } from './general-values-key.ts'
+export type { GeneralSetting, GeneralValues } from './model/general-values.ts'
 export { assetGovernanceKey, type AssetGovernance, type CategoryView } from './governance-port.ts'
 export type {
   AssetEntry,

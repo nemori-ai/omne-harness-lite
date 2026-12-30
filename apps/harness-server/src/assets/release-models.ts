@@ -11,6 +11,7 @@ export const RELEASE_ENABLED_MODELS: ReadonlySet<string> = new Set([
   'openai/gpt-6-luna',
   'qwen/qwen3.8-omni-flash',
   'moonshotai/kimi-k3',
+  'moonshotai/kimi-k3.2-flash',
   'moonshotai/kimi-k2.7-code',
   'deepseek/deepseek-v4.1-flash',
   'deepseek/deepseek-v4.1-flash-1017',

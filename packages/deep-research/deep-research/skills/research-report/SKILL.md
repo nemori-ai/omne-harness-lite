@@ -15,11 +15,15 @@ description: When the result is a report, a brief, or a page to pass on, or when
 
 ## The page
 
-A report that people read or pass on also becomes one page that works without a network. The text stays in the Markdown file; the look comes from `research-design`:
+A designed page costs more than a file, so the user switches it. `deep-research.web-page` in your runtime context says what holds in this conversation: `wanted: true`, the report also becomes a page; `wanted: false`, or nothing there, the Markdown file is the whole result. What the user says in a message goes before that. An answer of a few sentences, a table, and a file in a fixed format never need one.
+
+When the report is finished and checked, hand it to the agent `research-designer`: the path, who reads it, and any brand, template, or taste of the user. Then open the page it brings, and compare what its first screen says with your report. An update of the report goes back to it with the design folder that is there.
+
+The page works without a network. The text stays in the Markdown file; the look comes from a design folder:
 
 `node <directory of this skill>/scripts/report.mjs <report.md> <report.html> [<design folder>]`
 
-Without a design folder it makes a plain, readable page: enough for a quick brief, not for something that should be read by many. The directory is the one that `Skills read` gives for this skill. Hand over the page and the Markdown file.
+Without a design folder it makes a plain page: enough when the agent is not here or the user only wants something to open. The directory is the one that `Skills read` gives for this skill. Hand over the page and the Markdown file.
 
 ## Going on
 

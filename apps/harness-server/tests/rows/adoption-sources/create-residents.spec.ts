@@ -19,7 +19,7 @@ import { toolBindingsRow } from '../../../src/rows/tool-bindings/index.ts'
 import { createToolHostPlugin } from '../../../src/rows/tool-host/index.ts'
 import { got } from '../../entry/support.ts'
 import type { AssetReference } from '@omne-harness/agent-contract'
-import { brought, candidateOf, readingOf, type Brought } from '../adoptions/definitions.ts'
+import { brought, candidateOf, holding, readingOf, type Brought } from '../adoptions/definitions.ts'
 import { access, createCommand, deployed, factsOf } from '../adoptions/support.ts'
 import {
   TEST_CONSTRUCTION,
@@ -60,6 +60,7 @@ type Options = Readonly<{
   loaded?: readonly string[]
   tools?: 'absent'
   madeFrom?: MadeFromRead
+  held?: readonly string[]
 }>
 
 async function sourceOn(config: readonly Brought[], options: Options = {}) {
@@ -83,7 +84,11 @@ async function sourceOn(config: readonly Brought[], options: Options = {}) {
       expect(loaded).toMatchObject({ ok: { state: 'loaded' } })
     }
   }
-  const mappings = readingOf(config)
+  const { held } = options
+  const mappings = readingOf(
+    config,
+    held === undefined ? {} : { layers: async () => holding(held) },
+  )
   let source: AdoptionSourcesImpl | undefined
   await fixture.root.plugin({
     name: 'adoption-source-probe',
@@ -452,6 +457,56 @@ describe('the mapping table', () => {
     ])
   })
 
+  const TAKES_IN = brought('alpha', {
+    references: [toolRef('Shell')],
+    inherit: { from: 'tenant', categories: ['tool', 'skill', 'mcp'], resident: true },
+  })
+
+  it('takes in what the tenant and its organization hold in force, and nothing official or switched off', async () => {
+    const held = [
+      'tenant/skill/tidy',
+      'organization/skill/audit',
+      'tenant/skill/audit',
+      'tenant/skill/off!',
+      'tenant/mcp/records',
+      'tenant/tool/Fax',
+      'tenant/tool/Shell',
+      'tenant/AgentDefinition/writer',
+    ]
+    const others = [{ category: 'tool', name: 'Shell' }, { category: 'tool', name: 'Web' }]
+    const reading = readingOf([TAKES_IN], { others, layers: async () => holding(held) })
+    expect(await residentsOf(reading)).toEqual([
+      { category: 'tool', name: 'Shell' },
+      { category: 'mcp', name: 'records', spare: true },
+      { category: 'skill', name: 'audit', spare: true },
+      { category: 'skill', name: 'tidy', spare: true },
+      { category: 'tool', name: 'Fax', spare: true },
+    ])
+  })
+
+  it('cannot be read while what the tenant holds cannot: it is not taken for holding nothing', async () => {
+    const cannot = (what: string) => ({
+      kind: 'unavailable',
+      diagnostic: `the definition alpha inherits every tenant ${what}, and those cannot be read now`,
+    })
+    const at = (layers: () => Promise<ReturnType<typeof holding> | undefined>) =>
+      readingOf([TAKES_IN], { layers }).brought(access.tenant, 'alpha')
+    expect(await at(async () => undefined)).toEqual(cannot('tool'))
+    expect(await at(async () => holding([], 'mcp'))).toEqual(cannot('mcp'))
+    expect((await at(async () => holding([])))?.kind).toBe('found')
+  })
+
+  it('starts the session without a tool of the tenant that cannot be used, and not without one it names', async () => {
+    const without = await sourceOn([TAKES_IN], { held: ['tenant/tool/Fax'] })
+    const initial = initialOf(await prepare(without.source, createCommand('alpha')))
+    expect((initial['newResidents'] as Plain[]).map(item => item['capability'])).toEqual(['Shell'])
+    const named = { ...TAKES_IN, references: [toolRef('Shell'), toolRef('Fax')] }
+    const { source } = await sourceOn([named], { held: ['tenant/tool/Fax'] })
+    expect(await prepare(source, createCommand('alpha'))).toMatchObject({
+      failure: { kind: 'unavailable' },
+    })
+  })
+
   it.each(['tool', 'skill'])(
     'cannot be read while the official %s category it inherits cannot: a session with none of them is not made',
     async category => {
@@ -460,11 +515,11 @@ describe('the mapping table', () => {
       })
       const names = brought('beta', { references: [toolRef('Shell')] })
       const reading = readingOf([inherits, names], { unread: [category] })
-      expect(await reading.brought('alpha')).toEqual({
+      expect(await reading.brought(access.tenant, 'alpha')).toEqual({
         kind: 'unavailable',
         diagnostic: `the definition alpha inherits every official ${category}, and those cannot be read now`,
       })
-      expect((await reading.brought('beta'))?.kind).toBe('found')
+      expect((await reading.brought(access.tenant, 'beta'))?.kind).toBe('found')
     },
   )
 })

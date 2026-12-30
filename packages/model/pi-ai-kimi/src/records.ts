@@ -6,7 +6,7 @@ import type { KimiRecord } from './record.ts'
 /** The payload of a reasoning state: one `reasoning.text` detail as the gateway wrote it. */
 export const KIMI_REASONING_FORMAT = 'kimi-reasoning-text-v1'
 
-function parameters(maxOutput: string): ParameterTable {
+function parameters(maxOutput: string, xhigh: boolean): ParameterTable {
   return {
     temperature: { support: 'unsupported' },
     'top-p': { support: 'unsupported' },
@@ -26,6 +26,7 @@ function parameters(maxOutput: string): ParameterTable {
         low: { field: 'reasoning.effort', value: 'low' },
         medium: { field: 'reasoning.effort', value: 'medium' },
         high: { field: 'reasoning.effort', value: 'high' },
+        ...(xhigh ? { xhigh: { field: 'reasoning.effort', value: 'xhigh' } } : {}),
         max: { field: 'reasoning.effort', value: 'max' },
       },
     },
@@ -49,13 +50,17 @@ type Route = Readonly<{
   required: boolean
   named: boolean
   reasoningOff: string
+  xhigh?: true
+  /** A route measured apart from the first three: its revision, the day, and what differs from the notes below. */
+  later?: Readonly<{ revision: string; day: string; notes: Partial<Record<keyof RecordProvenance, string>> }>
 }>
 
 function record(route: Route): KimiRecord {
   const name = 'moonshotai/' + route.model
   const evidence = 'packages/model/pi-ai-kimi/tests/fixtures/observations/' + route.model + '.json'
-  const fact = (note: string) => ({ measuredAt: '2026-11-23', evidence, note })
-  const provenance: RecordProvenance = {
+  const { later } = route
+  const fact = (note: string) => ({ measuredAt: later?.day ?? '2026-11-23', evidence, note })
+  const first: RecordProvenance = {
     engine: fact(
       'The pinned Chat Completions route answered a text prompt, identified the synthetic image, emitted read_ticket, and answered with the value supplied in its tool result.',
     ),
@@ -89,10 +94,16 @@ function record(route: Route): KimiRecord {
           : ' Cold input calibration compared the visible o200k representation with each recorded prompt: the largest non-reasoning residual was 115 tokens on this route’s tool-required input. This sample-bound allowance is omitted after an actual-usage prefix anchor hit.'),
     ),
     'output-schema': {
-      measuredAt: '2026-12-04',
+      measuredAt: later?.day ?? '2026-12-04',
       evidence: 'packages/model/pi-ai-kimi/tests/fixtures/observations/output-schema.json',
       note: 'One request with a three-property schema and a prompt that did not ask for JSON: the reply was a JSON object that fits the schema.',
     },
+  }
+  const provenance: RecordProvenance = {
+    ...first,
+    ...Object.fromEntries(
+      Object.entries(later?.notes ?? {}).map(([name, note]) => [name, fact(note)]),
+    ),
   }
   const limit = (amount: string) => ({
     provided: amount,
@@ -100,7 +111,7 @@ function record(route: Route): KimiRecord {
   })
   return {
     name,
-    revision: route.model === 'kimi-k2.7-code' ? '4' : '5',
+    revision: later?.revision ?? (route.model === 'kimi-k2.7-code' ? '4' : '5'),
     status: 'current',
     route: { provider: 'openrouter', model: name },
     serving: { order: [route.tag], reports: ['Moonshot AI'] },
@@ -113,7 +124,7 @@ function record(route: Route): KimiRecord {
       usageTail: { maxFrames: 2 },
       toolNames: { rule: 'underscore/1', maxLength: 64 },
     },
-    parameters: parameters(route.maxOutput),
+    parameters: parameters(route.maxOutput, route.xhigh === true),
     extensions: [],
     replay: {
       declaration: {},
@@ -151,7 +162,40 @@ function record(route: Route): KimiRecord {
   }
 }
 
-export const KIMI_RECORDS: readonly [KimiRecord, KimiRecord, KimiRecord] = [
+export const KIMI_RECORDS: readonly [KimiRecord, KimiRecord, KimiRecord, KimiRecord] = [
+  record({
+    model: 'kimi-k3.2-flash',
+    tag: 'moonshotai',
+    window: '1048576',
+    maxOutput: '943718',
+    required: true,
+    named: false,
+    xhigh: true,
+    reasoningOff:
+      'The gateway rejected reasoning.enabled=false and effort none with HTTP 400: reasoning is mandatory.',
+    later: {
+      revision: '1',
+      day: '2026-12-30',
+      notes: {
+        engine:
+          'The pinned Chat Completions route answered a text prompt, named the two colors of a synthetic image at four sizes, and called get_weather.',
+        efforts:
+          'One counting question, three requests at each effort. Mean reasoning tokens: low 314, medium 475, high 818, xhigh 921, max 1790. high and xhigh overlap in so few requests.',
+        'forced-tool-choice':
+          'tool_choice required was answered with a call. A named function was answered 404: the route has no endpoint that takes it.',
+        'ends-with-assistant': 'A request that ends with an assistant message was answered.',
+        'replay-shape':
+          'The response carried reasoning_details of type reasoning.text with format unknown. The next request returned the detail whole and was answered.',
+        'replay-binding': 'Not measured on this route.',
+        cache:
+          'One prefix extended twice: 0, 1280 and 1536 cached tokens of 1486, 1594 and 1683. How long an entry is kept was not measured on this route; the lifetime is the one measured on 2026-12-10 for kimi-k2.7-code at the same upstream.',
+        'system-placement':
+          'The captured request (tests/fixtures/records) places the instruction as a system message and was answered.',
+        'usage-fields':
+          'The usage reports prompt_tokens, completion_tokens, cost, cached_tokens, cache_write_tokens and reasoning_tokens. The short prompt that kimi-k3 counted as 97 tokens was counted as 97 here, so its cold allowance of 115 is kept.',
+      },
+    },
+  }),
   record({
     model: 'kimi-k3.1-pro',
     tag: 'moonshotai/mxfp4',

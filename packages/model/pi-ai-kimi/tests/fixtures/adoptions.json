@@ -1,4 +1,5 @@
 [
+  {"name":"moonshotai/kimi-k3.2-flash","revision":"1","digest":"d82e6bd84f19039e86c9d6a3f4d0b87e652f63e6ff4dfbb7fa56d0a9235dcd18"},
   {"name":"moonshotai/kimi-k3.1-pro","revision":"5","digest":"e99268a74f6bf98ae34ce59930de2eb2fd0cffbb9bf38e660887f735136e6c91"},
   {"name":"moonshotai/kimi-k3","revision":"5","digest":"3a45b0348ed8cafc9806069e79cb7a30c5498f2f7e15570ed89f084e847b43f4"},
   {"name":"moonshotai/kimi-k2.7-code","revision":"4","digest":"16b6e98205edc0537a9eb269af456b2dd6adbdc8401611eb43e2cefd41cf0ca9"}

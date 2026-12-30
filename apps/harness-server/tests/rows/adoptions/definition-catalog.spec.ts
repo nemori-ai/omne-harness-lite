@@ -130,7 +130,7 @@ it('lists the definitions of the release to a tenant, each with its name, type a
     {
       name: 'deep-research',
       type: 'master',
-      summary: expect.stringMatching(/^Researches a question in depth/u),
+      summary: expect.stringMatching(/^Finds out what is so, in depth/u),
     },
     {
       name: 'examiner',
@@ -141,6 +141,11 @@ it('lists the definitions of the release to a tenant, each with its name, type a
       name: 'general-purpose',
       type: 'master',
       summary: expect.stringMatching(/^Works on anything the user brings/u),
+    },
+    {
+      name: 'research-designer',
+      type: 'non-master',
+      summary: expect.stringMatching(/^Makes one finished report into a page/u),
     },
   ])
 })
@@ -205,8 +210,9 @@ it('a tenant that never had assets holds nothing, and that is known: it sees eve
     'deep-research',
     'examiner',
     'general-purpose',
+    'research-designer',
   ])
-  expect(await catalog.definitionReferences(fixtureTenant('a'))).toHaveLength(4)
+  expect(await catalog.definitionReferences(fixtureTenant('a'))).toHaveLength(5)
   expect(await catalog.unusableTo(fixtureTenant('a'))).toEqual([])
 })
 

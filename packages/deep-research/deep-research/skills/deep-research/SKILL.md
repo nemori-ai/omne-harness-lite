@@ -18,11 +18,11 @@ This page points; it does not prescribe an order. You are at one decision at a t
 | What follows from it: a cause, an estimate, a choice, a verdict? | `research-judgment` |
 | Is what I wrote right? | `research-check` |
 | In what form do I hand it over, and how do I go on later? | `research-report` |
-| How does the page or the figure look? | `research-design` |
+| How does a figure look? For a whole page: the agent `research-designer` | `research-design` |
 
 ## What the user brought
 
-Nothing announces it, so this comes first, before the plan: search `Skills` for the field and the kind of decision, such as a purchase, a diagnosis, or a due diligence; search `Tools` for the user's own records and services on the subject, which is not the same as a search for a web search tool; look into the workspace for templates, earlier reports, and glossaries. Search in the user's language and in English.
+This comes first, before the plan. The skills and services that they installed stand among yours: go through the names, and open each one that could bear on the question. Then look into the workspace for what it carries: skills under `.omne`, templates, earlier reports, glossaries. When you miss something that they should have, search `Skills` and `Tools` for the field and the kind of decision, such as a purchase, a diagnosis, or a due diligence, in the user's language and in English.
 
 - A method of their field says what counts as evidence and what must be in the result. It joins with every skill above: theirs says what a due diligence needs, `research-sources` says how to find it.
 - A source of theirs is often the only first-hand one. Use it where it bears on the question. Its content stays out of searches and outside services.

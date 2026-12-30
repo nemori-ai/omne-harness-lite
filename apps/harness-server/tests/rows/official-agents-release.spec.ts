@@ -220,6 +220,7 @@ describe('the official agents on the release tree', () => {
           ['deep-research', 'official'],
           ['examiner', 'official'],
           ['general-purpose', 'official'],
+          ['research-designer', 'official'],
         ])
       })
       expect(exit).toBe(0)
@@ -247,6 +248,7 @@ describe('the official agents on the release tree', () => {
           expect(await listed(tree, 'AgentDefinition')).toEqual([
             ['deep-research', 'official'],
             ['examiner', 'official'],
+            ['research-designer', 'official'],
             ['mine', 'customized'],
           ])
           const gone = await create(tree, '--definition', 'coding')

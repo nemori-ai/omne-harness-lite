@@ -1238,6 +1238,16 @@
     gap: var(--omne-space-inline);
     min-width: 0;
   }
+  .omne-session-opening {
+    flex: none;
+    margin-block-end: var(--omne-space-inline);
+  }
+  .omne-session-opening-ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--omne-space-inline);
+    margin-block-start: var(--omne-space-inline);
+  }
   .omne-session-dock:empty {
     display: none;
   }

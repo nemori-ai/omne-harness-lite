@@ -17,8 +17,8 @@ export type DefinitionLookup =
 
 /** A definition as one tenant sees it: of the deployment, held by the tenant, or carried by the workspace of a turn. */
 export interface DefinitionReading {
-  /** One the deployment brings, which no tenant and no workspace has a part in; undefined for a name it does not bring. */
-  brought(name: string): Promise<DefinitionLookup | undefined>
+  /** One the deployment brings, which no workspace has a part in, as the tenant reads it; undefined for a name it does not bring. */
+  brought(tenant: TenantId, name: string): Promise<DefinitionLookup | undefined>
   named(asker: DefinitionAsker, name: string): Promise<DefinitionLookup>
   adopted(asker: DefinitionAsker, candidate: Adoption): Promise<DefinitionLookup>
   modesFor(name: string): Pick<DefinitionMappingEntry, 'name' | 'modes'>
@@ -40,7 +40,12 @@ export type DefinitionMappingEntry = Readonly<{
 }>
 
 /** A capability a definition keeps resident, by the category it is registered under and its name. */
-export type ResidentReference = Readonly<{ category: string; name: string }>
+export type ResidentReference = Readonly<{
+  category: string
+  name: string
+  /** Taken in from what the tenant holds, not named: one that cannot be used is left out and keeps no session from starting. */
+  spare?: true
+}>
 
 export interface DefinitionMappings {
   readonly identity: string
@@ -64,7 +69,7 @@ export abstract class DefinitionMappingsService
   }
   abstract readonly identity: DefinitionMappings['identity']
   abstract readonly defaultDefinition: DefinitionMappings['defaultDefinition']
-  abstract brought(name: string): Promise<DefinitionLookup | undefined>
+  abstract brought(tenant: TenantId, name: string): Promise<DefinitionLookup | undefined>
   abstract named(asker: DefinitionAsker, name: string): Promise<DefinitionLookup>
   abstract adopted(asker: DefinitionAsker, candidate: Adoption): Promise<DefinitionLookup>
   abstract modesFor(name: string): Pick<DefinitionMappingEntry, 'name' | 'modes'>

@@ -9,6 +9,8 @@ import { KIMI_RECORDS } from './records.ts'
 
 export function effortsOf(record: KimiRecord): readonly ReasoningEffort[] {
   switch (record.name) {
+    case 'moonshotai/kimi-k3.2-flash':
+      return ['low', 'medium', 'high', 'xhigh', 'max']
     case 'moonshotai/kimi-k3.1-pro':
     case 'moonshotai/kimi-k3':
       return ['low', 'high', 'max']

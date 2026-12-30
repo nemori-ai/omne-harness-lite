@@ -1974,6 +1974,7 @@ export declare const sessionProtocol: {
                             };
                         };
                         readonly locked: boolean;
+                        readonly opening?: string;
                         readonly outer: {
                             readonly kind: "unset";
                         } | {
@@ -3555,6 +3556,7 @@ export declare const sessionSettingOperations: {
                         };
                     };
                     readonly locked: boolean;
+                    readonly opening?: string;
                     readonly outer: {
                         readonly kind: "unset";
                     } | {

@@ -26,6 +26,7 @@
     "moonshotai/kimi-k2.7-code": null,
     "moonshotai/kimi-k3": ["low", "high", "max"],
     "moonshotai/kimi-k3.1-pro": ["low", "high", "max"],
+    "moonshotai/kimi-k3.2-flash": ["low", "medium", "high", "xhigh", "max"],
     "openai/gpt-5.6-luna": ["low", "medium", "high", "xhigh", "max"],
     "openai/gpt-5.6-luna-pro": ["low", "medium", "high", "xhigh", "max"],
     "openai/gpt-5.6-sol-pro": ["low", "medium", "high", "xhigh", "max"],

@@ -127,6 +127,8 @@ export type ConversationPageProps = Readonly<{
   decisions?: (session: string) => ReactNode
   /** What the domain that knows how to set a failed run right puts under its reason. */
   failure?: (subject: SessionRunFailureSubject) => ReactNode
+  /** What a person should know before the first words of a session. */
+  opening?: (session: string) => ReactNode
   drafts: ComposerDraftStore
   attachments?: (session: string, draft: string) => ReactNode
   assistant?: Reader<ComposerAssistant>
@@ -156,6 +158,7 @@ export function ConversationPage({
   side,
   status = () => null,
   failure = () => null,
+  opening = () => null,
   call,
   decisions = () => null,
   drafts,
@@ -202,6 +205,7 @@ export function ConversationPage({
           main={main}
           status={status}
           failure={failure}
+          opening={opening}
           call={call}
           decisions={decisions}
           drafts={drafts}
@@ -237,6 +241,7 @@ type Parts = Readonly<{
   call: Reader<SessionCallFace> | undefined
   decisions: (session: string) => ReactNode
   failure: (subject: SessionRunFailureSubject) => ReactNode
+  opening: (session: string) => ReactNode
   drafts: ComposerDraftStore
   attachments: (session: string, draft: string) => ReactNode
   assistant: Reader<ComposerAssistant> | undefined
@@ -516,6 +521,7 @@ function OpenSession({
   dock,
   status,
   failure,
+  opening,
   call,
   decisions,
   drafts,
@@ -611,6 +617,7 @@ function OpenSession({
                   {state.waiting.fact.kind === 'waiting'
                     ? null
                     : work(state.session, state.revision, reads)}
+                  {isUnbegun(state) && !shut ? opening(state.session) : null}
                   <div className="omne-call-deck">
                     {bar}
                     {shut && archived !== undefined && scope !== undefined ? (
@@ -650,6 +657,13 @@ function OpenSession({
     </BlockSlotContext.Provider>
   )
 }
+
+/** Read to its end, with nothing said in it and nothing on its way. */
+const isUnbegun = ({ content, inputs, run }: Open): boolean =>
+  content.readThrough !== null &&
+  inputs.length === 0 &&
+  !underWay(run) &&
+  !content.entries.some(({ kind }) => kind.startsWith('message.') || kind.startsWith('run.'))
 
 function useFrozen(state: Open, driver: SessionDriver): boolean {
   const { entries } = state.content

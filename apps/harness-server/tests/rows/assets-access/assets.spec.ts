@@ -18,7 +18,14 @@ const OFFICIAL_SKILLS = [
   'deep-research',
   'drb',
   'extending-the-app',
-  'research-visuals',
+  'research-check',
+  'research-coverage',
+  'research-design',
+  'research-evidence',
+  'research-judgment',
+  'research-question',
+  'research-report',
+  'research-sources',
   'skill-authoring',
   'skin-authoring',
   'watch-and-report',
@@ -365,7 +372,7 @@ describe('assets/v1 asset operations on the release tree', () => {
         const listed = await omne('asset', 'list', 'skill')
         expect(listed.status).toBe(0)
         expect(listed.stdout).toMatch(
-          /^NAME +ENABLED +ORIGIN +VERSION +TITLE\nbrowser-use +yes +official +\S+ +browser-use\ncomputer-use +yes +official +\S+ +computer-use\nconnect-service +yes +official +\S+ +connect-service\nconnect-source +yes +official +\S+ +connect-source\ndeep-research +yes +official +\S+ +deep-research\ndrb +yes +official +\S+ +drb\nextending-the-app +yes +official +\S+ +extending-the-app\nresearch-visuals +yes +official +\S+ +research-visuals\nskill-authoring +yes +official +\S+ +skill-authoring\nskin-authoring +yes +official +\S+ +skin-authoring\nwatch-and-report +yes +official +\S+ +watch-and-report\nwidget-authoring +yes +official +\S+ +widget-authoring\nreview +yes +customized /,
+          /^NAME +ENABLED +ORIGIN +VERSION +TITLE\nbrowser-use +yes +official +\S+ +browser-use\ncomputer-use +yes +official +\S+ +computer-use\nconnect-service +yes +official +\S+ +connect-service\nconnect-source +yes +official +\S+ +connect-source\ndeep-research +yes +official +\S+ +deep-research\ndrb +yes +official +\S+ +drb\nextending-the-app +yes +official +\S+ +extending-the-app\nresearch-check +yes +official +\S+ +research-check\nresearch-coverage +yes +official +\S+ +research-coverage\nresearch-design +yes +official +\S+ +research-design\nresearch-evidence +yes +official +\S+ +research-evidence\nresearch-judgment +yes +official +\S+ +research-judgment\nresearch-question +yes +official +\S+ +research-question\nresearch-report +yes +official +\S+ +research-report\nresearch-sources +yes +official +\S+ +research-sources\nskill-authoring +yes +official +\S+ +skill-authoring\nskin-authoring +yes +official +\S+ +skin-authoring\nwatch-and-report +yes +official +\S+ +watch-and-report\nwidget-authoring +yes +official +\S+ +widget-authoring\nreview +yes +customized /,
         )
 
         const shown = await omne('asset', 'show', 'skill:review')

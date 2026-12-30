@@ -1,149 +1,131 @@
 // @module-tag slow
-// Starts the release tree: an agent of another definition runs the workflow deep-research by its name. One part cannot be
-// researched, the check of another gives nothing, and the result comes back all the same.
-import { existsSync, mkdtempSync, realpathSync } from 'node:fs'
+// Starts the release tree: what the researcher starts with, and what it is told of the page of a report.
+import { existsSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import type { GatewayScript } from '../../fixtures/model-gateway.ts'
+import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import {
+  cliOk,
+  direct,
   plan,
-  plannedFollowing,
+  plannedStep,
   planner,
   skills,
   type PlannedCall,
 } from '../../support/planned-model.ts'
-import { onReleaseTree, toolCallsThenText, type ReleaseTree } from '../../support/release-tree.ts'
-import { DISPATCHED, dispatchIn, registryAs, settledWhen } from './release-support.ts'
+import {
+  historyOf,
+  onReleaseTree,
+  pollUntil,
+  toolCallsByRequest,
+  type ReleaseTree,
+} from '../../support/release-tree.ts'
 
-const REQUEST = 'Compare heat pumps in Japan and Germany, with "exact" figures'
-const INPUT = JSON.stringify({
-  request: REQUEST,
-  context: '',
-  folder: 'research/heat',
-  result: 'heat.md',
-})
-const part = (name: string) => ({
-  title: name,
-  file: `research/heat/parts/${name}.md`,
-  covers: `all about ${name}`,
-})
-const PLAN = {
-  brief: 'research/heat/brief.md',
-  folder: 'research/heat',
-  result: 'heat.md',
-  parts: ['japan', 'germany', 'costs'].map(part),
-}
-const CHECKED = { corrected: ['12 is 13'], unconfirmed: [], notes: '' }
-const RESULT = { result: 'heat.md', open: ['the 2026 figure'], missing: [] }
+const RESEARCHER = "You are OMNE's researcher."
+const PAGE = 'deep-research/report/web-page'
+const HOUSE = 'What our purchasing asks of every supplier.'
 
-/** What the agent of each step was told, by the step. */
-type Steps = Record<'plan' | 'research' | 'check' | 'whole', string[]>
-const TOLD: Readonly<Record<keyof Steps, string>> = {
-  plan: 'Your step is the plan',
-  research: 'Your step is to research and write one part',
-  check: 'Your step is to make it complete and right',
-  whole: 'Your step is to make the result in',
-}
-const stepOf = (told: string): keyof Steps => {
-  const step = (Object.keys(TOLD) as (keyof Steps)[]).find(each => told.includes(TOLD[each]))
-  if (step === undefined) throw new Error(`no step of the workflow is told so: ${told}`)
-  return step
+/** The last thing the model was told of the switch; null when it was told nothing of it. */
+function toldOfPage(asked: Asked | undefined): string | null {
+  const said = asked?.transcript.split('deep-research.web-page').slice(1).at(-1)
+  return said === undefined ? null : (/"wanted":(true|false)/u.exec(said)?.[1] ?? 'nothing')
 }
 
-const reportOf = (step: keyof Steps, told: string): Record<string, unknown> | string | null => {
-  if (step === 'plan') return PLAN
-  if (step === 'whole') return RESULT
-  if (step === 'research')
-    return told.includes('Your step is to research and write one part:\n\ngermany')
-      ? null
-      : 'written'
-  return told.includes('parts/costs.md') ? null : CHECKED
-}
-
-const run: PlannedCall = {
-  tool: 'DynamicWorkflow',
-  arguments: {
-    command: 'run',
-    intent: 'research the question',
-    params: { name: 'deep-research', input: INPUT },
-  },
-}
-
-async function ok(tree: ReleaseTree, args: readonly string[]) {
-  const ran = await tree.cli(args)
-  expect(ran.status, ran.stderr).toBe(0)
-  return JSON.parse(ran.stdout) as { body: Record<string, unknown> }
+async function publishSkill(tree: ReleaseTree, name: string, description: string): Promise<void> {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'deep-research-release-')))
+  writeFileSync(
+    join(dir, 'SKILL.md'),
+    `---\nname: ${name}\ndescription: ${description}\n---\nAsk for three years of accounts.\n`,
+  )
+  await cliOk(tree, ['asset', 'create', `skill:${name}`, '--dir', dir])
 }
 
 it(
-  'any agent reads the method, and an agent of another definition runs the workflow by its name: every step has the words of the user whole, a part that fails and a check that fails stop nothing, and what is missing is told to the last step (DR-4)',
-  { tags: ['slow'], timeout: 600_000 },
+  'the researcher starts with what the tenant holds beside its own, is told whether the page of a report is wanted as a person switches it for one conversation or for all, and tells no other session (DR-4, DR-6)',
+  { tags: ['slow'], timeout: 420_000 },
   async () => {
-    const steps: Steps = { plan: [], research: [], check: [], whole: [] }
-    const seen = new Set<string>()
-    /** What the agent of a step answers. The first request of a dispatch is where its step was told. */
-    const working: GatewayScript = request => {
-      const { asked } = request
-      const id = dispatchIn(asked)
-      const told = asked.said.map(said => said.text).join('\n')
-      const step = stepOf(told)
-      if (id !== undefined && !seen.has(id)) {
-        seen.add(id)
-        steps[step].push(told)
-      }
-      const report = reportOf(step, told)
-      if (report === null)
-        return { status: 400, contentType: 'application/json', body: '{"error":{"message":"no"}}' }
-      const text = typeof report === 'string' ? report : JSON.stringify(report)
-      const call = { command: 'report', params: { text } }
-      return toolCallsThenText(() => [
-        { id: 'report', tool: 'Agents', arguments: JSON.stringify(call) },
-      ])(request)
-    }
+    const requests: Asked[] = []
+    const script = toolCallsByRequest(asked => {
+      requests.push(asked)
+      return plannedStep(asked)
+    })
     const exitCode = await onReleaseTree(
       {
-        script: request =>
-          request.asked.transcript.includes(DISPATCHED)
-            ? working(request)
-            : plannedFollowing(request),
+        script,
         permission: 'bypass-permissions',
         extraHistoryKinds: ['message.system_reminder'],
       },
       async tree => {
-        const project = realpathSync(mkdtempSync(join(tmpdir(), 'deep-research-release-')))
-        const { workspace, instance } = (await ok(tree, ['workspace', 'register', project])).body
-        const at = ['--workspace', String(workspace), '--instance', String(instance)]
-        const sessionOf = async (definition: string) => {
-          const made = await ok(tree, ['create-session', '--definition', definition, ...at])
-          return String(made.body['session'])
+        const sessionOf = async (definition: string) =>
+          String(
+            (await cliOk(tree, ['create-session', '--definition', definition])).body['session'],
+          )
+        /** The requests of one run, those of the sessions it hands work to among them. */
+        const say = async (session: string, ...calls: readonly PlannedCall[]) => {
+          const ended = async () =>
+            (await historyOf(tree, session)).filter(({ kind }) => kind === 'run.terminal').length
+          const [before, runs] = [requests.length, await ended()]
+          const text = calls.length === 0 ? 'hi' : plan(calls)
+          await cliOk(tree, ['send-input', '--session', session, '--text', text])
+          await pollUntil('the run to end', ended, count => count > runs)
+          return requests.slice(before)
         }
-        const read = [skills('read', { skill: 'deep-research' })]
-        const method = await planner(tree)(await sessionOf('coding'), read)
-        expect(method).toContain('# Deep research')
-        const directory = /^directory=(.+)$/mu.exec(method)?.[1] ?? ''
-        expect(existsSync(join(directory, 'scripts/report.mjs')), directory).toBe(true)
+        const settings = async (session: string) => {
+          const { body } = await cliOk(tree, ['list-session-settings', '--session', session])
+          return JSON.stringify(body)
+        }
+        const set = (session: string, ...value: readonly string[]) =>
+          cliOk(tree, ['set-session-setting', '--session', session, '--setting', PAGE, ...value])
 
-        const session = await sessionOf('general-purpose')
-        await ok(tree, ['send-input', '--session', session, '--text', plan([run])])
-        const { outcomes } = await settledWhen(tree, session, 'the research to come back', seen =>
-          seen.outcomes.includes('the 2026 figure'),
-        )
-        expect(outcomes).toContain('heat.md')
-        const [made] = await (await registryAs(tree, session)).made()
-        expect(made).toMatchObject({ mode: 'workflow', state: 'reported' })
-        expect(JSON.parse(String(made?.report?.text))).toEqual({
-          ...RESULT,
-          next: expect.stringContaining('build the page'),
+        const other = await sessionOf('general-purpose')
+        await publishSkill(tree, 'supplier-check', HOUSE)
+        const session = await sessionOf('deep-research')
+        const [first] = await say(session)
+        expect(first?.system).toContain(RESEARCHER)
+        expect(first?.system).toContain(`- supplier-check: ${HOUSE}`)
+        expect(first?.system).toContain('- research-question: ')
+        expect(first?.system).not.toContain('- skin-authoring: ')
+        expect(toldOfPage(first)).toBe('true')
+        expect(await settings(session)).toContain('设计网页要多花一笔钱')
+
+        await set(session, '--value', 'false')
+        expect(toldOfPage((await say(session))[0])).toBe('false')
+        const untouched = await sessionOf('deep-research')
+        expect(toldOfPage((await say(untouched))[0])).toBe('true')
+
+        await publishSkill(tree, 'came-later', 'Arrived while the session was open.')
+        expect((await say(session))[0]?.system).toContain('- came-later: ')
+
+        const handed = direct('Agents', {
+          command: 'dispatch',
+          intent: 'research one part',
+          params: { mode: 'spawn', agent: 'deep-research', instruction: 'One part.' },
         })
+        await say(untouched, handed)
+        const isChild = ({ transcript }: Asked) =>
+          transcript.includes('One part.') && !transcript.includes('PLAN ')
+        const child = await pollUntil(
+          'the one it hands work to to start',
+          async () => requests.find(isChild),
+          found => found !== undefined,
+        )
+        expect(child?.system).toContain(RESEARCHER)
+        expect(toldOfPage(child)).toBeNull()
+
+        expect(toldOfPage((await say(other))[0])).toBeNull()
+        expect(await settings(other)).not.toContain('web-page')
+        const refused = await tree.cli([
+          ...['set-session-setting', '--session', other, '--setting', PAGE, '--value', 'false'],
+        ])
+        expect(refused.status).not.toBe(0)
+        expect(refused.stdout).toContain('not-found')
+
+        const report = await planner(tree)(other, [skills('read', { skill: 'research-report' })])
+        const directory = /^directory=(.+)$/mu.exec(report)?.[1] ?? ''
+        expect(existsSync(join(directory, 'scripts/report.mjs')), directory).toBe(true)
       },
     )
     expect(exitCode).toBe(0)
-    expect(Object.values(steps).map(told => told.length)).toEqual([1, 3, 2, 1])
-    for (const told of Object.values(steps).flat()) expect(told).toContain(JSON.stringify(REQUEST))
-    const [whole = ''] = steps.whole
-    expect(whole).toContain('12 is 13')
-    expect(whole).toContain('nobody checked this part')
-    expect(whole).toContain('"ok":false')
   },
 )
