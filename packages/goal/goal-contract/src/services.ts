@@ -14,7 +14,8 @@ export type GoalCaller = Readonly<{ tenant: string; subject: unknown }>
 
 export type Proposal =
   | Readonly<{ kind: 'set'; draft: unknown }>
-  | Readonly<{ kind: 'revise'; changes: unknown }>
+  /** `goesOn`: said directly, a paused goal goes on with the revision, in the same write. */
+  | Readonly<{ kind: 'revise'; changes: unknown; goesOn?: boolean }>
 
 export type GoalRefusal =
   | Readonly<{ kind: 'denied' }>
@@ -63,7 +64,6 @@ export type CheckAnswer =
   | Readonly<{ kind: 'tell'; note: string }>
 
 export interface Goals {
-  /** The goal of this session, or null when it never had one. */
   read(caller: GoalCaller, session: string): Promise<Outcome<GoalRecord | null, GoalRefusal>>
   write(caller: GoalCaller, input: DirectWrite): Promise<Outcome<GoalRecord, GoalRefusal>>
   command(

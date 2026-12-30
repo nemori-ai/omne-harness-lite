@@ -57,6 +57,19 @@ Init ==
   /\ agentStrayed = FALSE
   /\ seg = 1 /\ stray = FALSE /\ strayCounted = FALSE /\ twoLive = FALSE
 
+(* What a revision leaves of the examined criterion: touched, its reading    *)
+(* and the batch it is in go, and what it asks may hold or not; untouched,  *)
+(* both stand. `old` marks what is read of a criterion as it no longer is:  *)
+(* only the fault leaves it behind.                                         *)
+Touches == IF Examined THEN BOOLEAN ELSE {FALSE}
+After(t, x) ==
+  IF ~t \/ x = None THEN x
+  ELSE IF Fault("keep-touched") THEN [x EXCEPT !.old = TRUE] ELSE None
+Revised(t) ==
+  /\ batch' = After(t, batch) /\ exam' = After(t, exam)
+  /\ IF t THEN xtruth' \in BOOLEAN ELSE UNCHANGED xtruth
+  /\ UNCHANGED << epoch, wseg, sentKeys, resent, wrongExam, byWorker >>
+
 (* ---- writes of the goal store ---- *)
 SetGoal(c) ==
   /\ gen < MaxGen
@@ -88,9 +101,16 @@ PersonConfirm ==
   /\ staleCard' = (staleCard \/ ~CardCurrent)
   /\ IF Live
        THEN /\ rev < MaxRev
-            /\ rev' = rev + 1 /\ state' = "active" /\ pauseBy' = "none" /\ cause' = "person"
-            /\ UNCHANGED << gen, round, outcome, holds, settles >>
-            /\ UNCHANGED xvars
+            /\ rev' = rev + 1 /\ cause' = "person"
+            /\ \E t \in Touches : Revised(t)
+               \* Stopped by its budget it goes on only with more of it: what was used counts from the raise.
+            /\ \E more \in (IF pauseBy = "budget" THEN BOOLEAN ELSE {FALSE}) :
+                 IF pauseBy = "budget" /\ ~more
+                   THEN UNCHANGED << state, pauseBy, round, exams >>
+                   ELSE /\ state' = "active" /\ pauseBy' = "none"
+                        /\ round' = (IF more THEN 0 ELSE round)
+                        /\ exams' = (IF more THEN 0 ELSE exams)
+            /\ UNCHANGED << gen, outcome, holds, settles >>
        ELSE SetGoal("person")
   /\ UNCHANGED << runAlive, runDied, obs, lastObs, reserved, accepted, card,
                   continues, badPass, wrongAchieve >>
@@ -98,10 +118,10 @@ PersonConfirm ==
 PersonEdit ==
   /\ Attended /\ Live /\ rev < MaxRev
   /\ rev' = rev + 1 /\ cause' = "person"
+  /\ \E t \in Touches : Revised(t)
   /\ UNCHANGED << state, gen, round, pauseBy, outcome, holds, runAlive, runDied,
                   obs, lastObs, reserved, accepted, card, settles, continues,
-                  badPass, wrongAchieve, staleCard >>
-  /\ UNCHANGED xvars
+                  badPass, wrongAchieve, staleCard, exams >>
 
 PersonPause ==
   /\ Attended /\ state = "active"
@@ -111,7 +131,7 @@ PersonPause ==
   /\ UNCHANGED xvars
 
 PersonResume ==
-  /\ Attended /\ state = "paused"
+  /\ Attended /\ state = "paused" /\ pauseBy # "budget"
   /\ state' = "active" /\ pauseBy' = "none" /\ cause' = "person"
   /\ UNCHANGED << gen, rev, round, outcome, holds, runAlive, runDied, obs, lastObs,
                   reserved, accepted, card, settles, continues, badPass, wrongAchieve, staleCard >>
@@ -126,7 +146,7 @@ PersonCancel ==
   /\ UNCHANGED xvars
 
 PersonSettleByExit ==
-  /\ Attended /\ state = "paused" /\ pauseBy = "judge"
+  /\ Attended /\ state = "paused" /\ pauseBy \in {"judge", "budget"}
   /\ Settle("exit", "person")
   /\ UNCHANGED << runAlive, runDied, obs, lastObs, reserved, accepted, card,
                   continues, badPass, wrongAchieve, staleCard >>
@@ -197,10 +217,10 @@ RunDie ==
                   badPass, wrongAchieve, staleCard >>
   /\ UNCHANGED xvars
 
-ExamFresh == exam # None /\ exam.g = gen /\ exam.r = rev /\ exam.e = Place
-ExamSeen  == exam # None /\ exam.g = gen /\ exam.r = rev
+ExamFresh == exam # None /\ exam.g = gen /\ ~exam.old /\ exam.e = Place
+ExamSeen  == exam # None /\ exam.g = gen
                /\ (SamePlace(exam.e, Place) \/ Fault("stale-exam"))
-BatchOut  == batch # None /\ batch.g = gen /\ batch.r = rev /\ SamePlace(batch.e, Place)
+BatchOut  == batch # None /\ batch.g = gen /\ SamePlace(batch.e, Place)
 
 Verdicts ==
   IF holds /\ (~Examined \/ Fault("skip-exam") \/ (ExamSeen /\ exam.v = "holds"))
@@ -234,6 +254,14 @@ ObsCurrent ==
   /\ obs.n = round \/ Fault("no-round-check")
   /\ SamePlace(obs.e, Place) \/ Fault("no-epoch-check")
 
+(* The budget is used up: the person is asked where one attends, and the    *)
+(* goal settles by that exit where nobody does.                             *)
+Spent ==
+  IF Attended /\ ~Fault("budget-settles")
+    THEN /\ state' = "paused" /\ pauseBy' = "budget" /\ cause' = "judge"
+         /\ UNCHANGED << gen, rev, round, outcome, holds, settles >>
+    ELSE Settle("exit", "judge")
+
 ApplyObs ==
   /\ runAlive /\ obs # None
   /\ IF state # "active"
@@ -256,7 +284,7 @@ ApplyObs ==
                                      epoch, wseg, xtruth, batch, exam, exams, sentKeys, resent, byWorker >>
                 [] obs.v = "examine" ->   \* the round ends; the batch goes to the examiner once
                      /\ runAlive' = FALSE /\ obs' = None
-                     /\ batch' = [g |-> gen, r |-> rev, e |-> Place]
+                     /\ batch' = [g |-> gen, r |-> rev, e |-> Place, old |-> FALSE]
                      /\ resent' = (resent \/ << gen, rev, Place >> \in sentKeys)
                      /\ sentKeys' = sentKeys \cup { << gen, rev, Place >> }
                      /\ exams' = (IF exams <= MaxExams THEN exams + 1 ELSE exams)
@@ -269,7 +297,7 @@ ApplyObs ==
                                      reserved, settles, continues, cause, badPass, wrongAchieve >>
                      /\ UNCHANGED xvars
                 [] obs.v = "budget" ->
-                     /\ Settle("exit", "judge") /\ runAlive' = FALSE /\ obs' = None
+                     /\ Spent /\ runAlive' = FALSE /\ obs' = None
                      /\ UNCHANGED << runDied, lastObs, reserved, continues, badPass, wrongAchieve >>
                      /\ UNCHANGED xvars
                 [] obs.v = "stop" ->
@@ -308,9 +336,9 @@ Deliver ==  \* the session takes the continuation reminder; it may be handed ove
   /\ UNCHANGED xvars
 
 (* ---- the examiner ---- *)
-BatchCurrent == batch.g = gen /\ batch.r = rev /\ batch.e = Place
+BatchCurrent == batch.g = gen /\ ~batch.old /\ batch.e = Place
 
-Handed(v) == [g |-> batch.g, r |-> batch.r, e |-> batch.e, v |-> v]
+Handed(v) == [g |-> batch.g, r |-> batch.r, e |-> batch.e, v |-> v, old |-> batch.old]
 
 ExaminerSubmit ==   \* the readings of the batch come in, or its round ended without them
   /\ Examined /\ batch # None
@@ -330,7 +358,7 @@ ExaminerSubmit ==   \* the readings of the batch come in, or its round ended wit
                                 /\ wrongExam' = (wrongExam \/ ~BatchCurrent)
                                 /\ UNCHANGED << reserved, continues >>
                            ELSE IF round >= Budget
-                             THEN /\ Settle("exit", "judge")
+                             THEN /\ Spent
                                   /\ UNCHANGED << reserved, continues, wrongExam >>
                              ELSE /\ round' = round + 1
                                   /\ reserved' = reserved \cup { << gen, rev, round + 1 >> }
@@ -343,7 +371,7 @@ ExaminerSubmit ==   \* the readings of the batch come in, or its round ended wit
 
 WorkerSubmit ==   \* only as an injected fault: the worker has no command that hands in a reading
   /\ Fault("worker-submit") /\ Examined /\ runAlive /\ state = "active"
-  /\ exam' = [g |-> gen, r |-> rev, e |-> Place, v |-> "holds"] /\ byWorker' = TRUE
+  /\ exam' = [g |-> gen, r |-> rev, e |-> Place, v |-> "holds", old |-> FALSE] /\ byWorker' = TRUE
   /\ UNCHANGED << state, gen, rev, round, pauseBy, outcome, holds, runAlive, runDied,
                   obs, lastObs, reserved, accepted, card, settles, continues, cause,
                   badPass, wrongAchieve, staleCard,
@@ -419,7 +447,7 @@ Spec == Init /\ [][Next]_vars
 TypeOK ==
   /\ state \in {"none", "active", "paused", "settled"}
   /\ gen \in 0..MaxGen /\ rev \in 0..MaxRev /\ round \in 0..(Budget + 1)
-  /\ pauseBy \in {"none", "person", "judge"}
+  /\ pauseBy \in {"none", "person", "judge", "budget"}
   /\ outcome \in {"none", "achieved", "exit", "unattainable", "cancelled", "aborted"}
   /\ cause \in {"init", "person", "judge", "creator", "agent"}
   /\ epoch \in 0..MaxEpoch /\ exams \in 0..(MaxExams + 1)
@@ -431,6 +459,7 @@ AchievedIsFresh  == ~wrongAchieve                                           \* G
 NoSilentPass     == ~badPass                                                \* G5
 CountedOnce      == \A k \in Keys : continues[k] <= 1 /\ accepted[k] <= 1   \* G6
 RoundsBounded    == round <= Budget                                         \* G7
+BudgetAsks       == (Attended /\ outcome = "exit") => cause = "person"       \* G30
 NoPauseUnattended == ~Attended => state # "paused"                          \* G8
 PausedHasCause   == (state = "paused") <=> (pauseBy # "none")
 NeverByAgent     == IF AgentSets THEN ~agentStrayed ELSE cause # "agent"    \* G9

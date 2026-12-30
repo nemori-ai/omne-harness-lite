@@ -49,6 +49,7 @@ it('every member passes the check of its category and stands on its point', asyn
   ).toEqual([
     'agent.definitions/deep-research',
     'agent.definitions/research-designer',
+    'agent.definitions/research-reader',
     'plugin.plugins/deep-research',
     'session.context-blocks/deep-research.web-page',
     'settings.independent/["deep-research","report"]',
@@ -119,8 +120,20 @@ it('the agent and the map name only skills and agents that the plugin carries, a
   const told = [
     ...`${agent}${page('deep-research/SKILL.md')}`.matchAll(/`((?:deep-)?research(?:-[a-z]+)?)`/gu),
   ]
-  const carried = [...readdirSync(SKILLS), 'research-designer']
+  const carried = [...readdirSync(SKILLS), 'research-designer', 'research-reader']
   expect([...new Set(told.map(([, name]) => name))].sort()).toEqual(carried.sort())
+})
+
+it.each(['research-designer', 'research-reader'])('%s cannot hand its work on', name => {
+  const written = readFileSync(new URL(`../agents/${name}/AGENT.md`, import.meta.url), 'utf8')
+  const { inherit, references } = JSON.parse(written.split('---\n')[1] ?? '') as {
+    inherit: { categories: string[] }
+    references: { category: string; name: string }[]
+  }
+  expect(inherit.categories).not.toContain('tool')
+  expect(references.map(each => each.name)).not.toEqual(
+    expect.arrayContaining([expect.stringMatching(/^(Agents|DynamicWorkflow|Tools)$/u)]),
+  )
 })
 
 it('the workflow that the map shows as an example is one that runs', () => {

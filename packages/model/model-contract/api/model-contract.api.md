@@ -22,6 +22,7 @@
 - `BYTES_PER_OUTPUT_TOKEN` · `output-token-budget.d.ts`
 - `BudgetCheck` · `profile.d.ts`
 - `CACHE_LOSSES` · `cache-account.d.ts`
+- `CONVERSATION_REQUEST_PARAMETERS` · `named-call-parameters.d.ts`
 - `CacheAccount` · `cache-account.d.ts`
 - `CacheLoss` · `cache-account.d.ts`
 - `CacheLossPart` · `cache-account.d.ts`
@@ -39,9 +40,11 @@
 - `ContinuedCall` · `cache-account.d.ts`
 - `ContinuedEntryFacts` · `profile.d.ts`
 - `ControlState` · `result.d.ts`
+- `ConversationRequest` · `named-call-parameters.d.ts`
 - `CostLookupState` · `cost-lookup.d.ts`
 - `CredentialLayer` · `root.d.ts`
 - `CustodyState` · `result.d.ts`
+- `DECISION_GUIDANCE` · `named-call-parameters.d.ts`
 - `DECISION_REPRESENTATION` · `decision-call.d.ts`
 - `DECLARED_CHANGES` · `cache-account.d.ts`
 - `DecisionAnswer` · `decision-call.d.ts`
@@ -204,6 +207,7 @@
 - `ModelStreamSnapshot` · `model-stream-values.d.ts`
 - `ModelWarmth` · `call-surface.d.ts`
 - `Mutation` · `root.d.ts`
+- `NAMED_CALL_PARAMETERS` · `named-call-parameters.d.ts`
 - `NamedCallEnd` · `named-call.d.ts`
 - `NamedCallOrigin` · `named-call.d.ts`
 - `NamedCallPorts` · `named-call.d.ts`
@@ -283,6 +287,7 @@
 - `accountUndelivered` · `cost-lookup.d.ts`
 - `applyModelStreamDelta` · `model-stream-values.d.ts`
 - `askedDispatches` · `cost-lookup.d.ts`
+- `askedParameters` · `named-call.d.ts`
 - `assembledContent` · `profile.d.ts`
 - `chainOf` · `cache-account.d.ts`
 - `chatNeedOf` · `profile.d.ts`
@@ -2049,8 +2054,9 @@ export type * from './call-surface.ts';
 export { growingContentOf, readGrowingContent } from './call-surface.ts';
 export type * from './decision-call.ts';
 export { DECISION_REPRESENTATION, decisionAnswersBlock, decisionAnswersOf, judgeDecisionAsk, } from './decision-call.ts';
+export { CONVERSATION_REQUEST_PARAMETERS, DECISION_GUIDANCE, NAMED_CALL_PARAMETERS, type ConversationRequest, } from './named-call-parameters.ts';
 export type * from './named-call.ts';
-export { formNamedChat, formNamedDecision, formNamedGeneration, formNamedLive, namedCallEnd, namedCallProducts, namedCallReply, } from './named-call.ts';
+export { askedParameters, formNamedChat, formNamedDecision, formNamedGeneration, formNamedLive, namedCallEnd, namedCallProducts, namedCallReply, } from './named-call.ts';
 export { outputMisfit, outputSchemaDefect, outputValueOf, readOutputSchema, } from './output-schema.ts';
 export type * from './dispatch-facts.ts';
 export type * from './live-call.ts';
@@ -2548,6 +2554,151 @@ export interface ModelStreamReferences<P> {
 }
 ```
 
+## 声明文件 `named-call-parameters.d.ts`
+
+```ts
+import { z } from 'zod';
+export declare const DECISION_GUIDANCE: z.ZodUnion<readonly [
+    z.ZodString,
+    z.ZodArray<z.ZodUnknown>,
+    z.ZodRecord<z.ZodString, z.ZodUnknown>,
+    z.ZodNull
+]>;
+export declare const NAMED_CALL_PARAMETERS: {
+    readonly chat: z.ZodObject<{
+        model: z.ZodString;
+        prompt: z.ZodString;
+        system: z.ZodOptional<z.ZodString>;
+        media: z.ZodOptional<z.ZodArray<z.ZodObject<{
+            storage: z.ZodString;
+            key: z.ZodString;
+            mediaType: z.ZodString;
+            bytes: z.ZodString;
+            digest: z.ZodString;
+        }, z.core.$strict>>>;
+        opening: z.ZodOptional<z.ZodObject<{
+            text: z.ZodOptional<z.ZodString>;
+            media: z.ZodOptional<z.ZodArray<z.ZodObject<{
+                storage: z.ZodString;
+                key: z.ZodString;
+                mediaType: z.ZodString;
+                bytes: z.ZodString;
+                digest: z.ZodString;
+            }, z.core.$strict>>>;
+            again: z.ZodOptional<z.ZodBoolean>;
+        }, z.core.$strict>>;
+        maxOutputTokens: z.ZodOptional<z.ZodInt>;
+        reasoningEffort: z.ZodOptional<z.ZodEnum<{
+            high: "high";
+            low: "low";
+            max: "max";
+            medium: "medium";
+            xhigh: "xhigh";
+        }>>;
+        output: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    }, z.core.$strict>;
+    readonly decide: z.ZodObject<{
+        model: z.ZodString;
+        ask: z.ZodObject<{
+            state: z.ZodUnion<readonly [
+                z.ZodString,
+                z.ZodArray<z.ZodUnknown>,
+                z.ZodRecord<z.ZodString, z.ZodUnknown>
+            ]>;
+            questions: z.ZodRecord<z.ZodString, z.ZodDiscriminatedUnion<[
+                z.ZodObject<{
+                    type: z.ZodLiteral<"noul">;
+                    instructions: z.ZodOptional<z.ZodUnion<readonly [
+                        z.ZodString,
+                        z.ZodArray<z.ZodUnknown>,
+                        z.ZodRecord<z.ZodString, z.ZodUnknown>,
+                        z.ZodNull
+                    ]>>;
+                    criteria: z.ZodOptional<z.ZodObject<{
+                        true: z.ZodOptional<z.ZodUnion<readonly [
+                            z.ZodString,
+                            z.ZodArray<z.ZodUnknown>,
+                            z.ZodRecord<z.ZodString, z.ZodUnknown>,
+                            z.ZodNull
+                        ]>>;
+                        false: z.ZodOptional<z.ZodUnion<readonly [
+                            z.ZodString,
+                            z.ZodArray<z.ZodUnknown>,
+                            z.ZodRecord<z.ZodString, z.ZodUnknown>,
+                            z.ZodNull
+                        ]>>;
+                    }, z.core.$strict>>;
+                }, z.core.$strict>,
+                z.ZodObject<{
+                    type: z.ZodLiteral<"choice">;
+                    instructions: z.ZodOptional<z.ZodUnion<readonly [
+                        z.ZodString,
+                        z.ZodArray<z.ZodUnknown>,
+                        z.ZodRecord<z.ZodString, z.ZodUnknown>,
+                        z.ZodNull
+                    ]>>;
+                    criteria: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [
+                        z.ZodString,
+                        z.ZodArray<z.ZodUnknown>,
+                        z.ZodRecord<z.ZodString, z.ZodUnknown>,
+                        z.ZodNull
+                    ]>>;
+                }, z.core.$strict>,
+                z.ZodObject<{
+                    type: z.ZodLiteral<"score">;
+                    instructions: z.ZodOptional<z.ZodUnion<readonly [
+                        z.ZodString,
+                        z.ZodArray<z.ZodUnknown>,
+                        z.ZodRecord<z.ZodString, z.ZodUnknown>,
+                        z.ZodNull
+                    ]>>;
+                    criteria: z.ZodArray<z.ZodUnion<readonly [
+                        z.ZodString,
+                        z.ZodArray<z.ZodUnknown>,
+                        z.ZodRecord<z.ZodString, z.ZodUnknown>
+                    ]>>;
+                }, z.core.$strict>
+            ], "type">>;
+        }, z.core.$strict>;
+    }, z.core.$strict>;
+    readonly generate: z.ZodObject<{
+        model: z.ZodString;
+        parameters: z.ZodRecord<z.ZodString, z.ZodUnion<readonly [
+            z.ZodString,
+            z.ZodNumber,
+            z.ZodBoolean,
+            z.ZodObject<{
+                storage: z.ZodString;
+                key: z.ZodString;
+                mediaType: z.ZodString;
+                bytes: z.ZodString;
+                digest: z.ZodString;
+            }, z.core.$strict>,
+            z.ZodArray<z.ZodObject<{
+                storage: z.ZodString;
+                key: z.ZodString;
+                mediaType: z.ZodString;
+                bytes: z.ZodString;
+                digest: z.ZodString;
+            }, z.core.$strict>>
+        ]>>;
+    }, z.core.$strict>;
+};
+export declare const CONVERSATION_REQUEST_PARAMETERS: z.ZodObject<{
+    model: z.ZodOptional<z.ZodString>;
+    maxOutputTokens: z.ZodOptional<z.ZodOptional<z.ZodInt>>;
+    reasoningEffort: z.ZodOptional<z.ZodOptional<z.ZodEnum<{
+        high: "high";
+        low: "low";
+        max: "max";
+        medium: "medium";
+        xhigh: "xhigh";
+    }>>>;
+    output: z.ZodOptional<z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>>;
+}, z.core.$strict>;
+export type ConversationRequest = Readonly<z.output<typeof CONVERSATION_REQUEST_PARAMETERS>>;
+```
+
 ## 声明文件 `named-call.d.ts`
 
 ```ts
@@ -2557,9 +2708,9 @@ import type { ResultPart } from './call-surface.ts';
 import type { ModelDecisionPreparation } from './decision-preparation.ts';
 import type { ModelGenerationPreparation } from './generation-preparation.ts';
 import type { ModelLivePreparation } from './live-preparation.ts';
-import { type ModelProfiles, type ModelRequestPreparation } from './profile.ts';
+import { type ModelProfile, type ModelProfiles, type ModelRequestPreparation } from './profile.ts';
 import type { DurableEvidence, Termination } from './result.ts';
-import type { Access, Adoption, DecisionsModelRequest, GenerationModelRequest, LiveModelRequest, LlmModelRequest, ReasoningEffort } from './root.ts';
+import type { Access, Adoption, DecisionsModelRequest, GenerationModelRequest, LiveModelRequest, LlmModelRequest, Parameter, ReasoningEffort } from './root.ts';
 export type NamedCallPorts<P> = Readonly<{
     profiles(): ModelProfiles<P> | undefined;
     requests(): ModelRequestPreparation<P> | undefined;
@@ -2619,6 +2770,11 @@ export type NamedGeneration = Readonly<{
     model: string;
     parameters: Readonly<Record<string, unknown>>;
 }>;
+type Chatting = Readonly<{
+    profile: ModelProfile<'llm'>;
+    preferred: ReasoningEffort | undefined;
+}>;
+export declare function askedParameters(chat: Pick<NamedChat, 'model' | 'reasoningEffort' | 'maxOutputTokens' | 'output'>, { profile, preferred }: Chatting): Outcome<readonly Parameter[], NamedCallRefusal>;
 export declare function formNamedChat<P>(ports: Pick<NamedCallPorts<P>, 'profiles' | 'requests'>, access: Access<P>, origin: NamedCallOrigin, chat: NamedChat): Promise<Outcome<LlmModelRequest, NamedCallRefusal>>;
 export declare function formNamedDecision<P>(ports: Pick<NamedCallPorts<P>, 'decisions'>, access: Access<P>, origin: NamedCallOrigin, { model, ask: given }: NamedDecision): Promise<Outcome<DecisionsModelRequest, NamedCallRefusal>>;
 export declare function formNamedLive<P>(ports: Pick<NamedCallPorts<P>, 'lives'>, access: Access<P>, origin: NamedCallOrigin, named: NamedLive): Promise<Outcome<LiveModelRequest, NamedCallRefusal>>;
@@ -2644,6 +2800,7 @@ export type NamedCallProduct = Readonly<{
     facts: ReferenceContentBlock['facts'];
 }>;
 export declare function namedCallProducts(parts: readonly ResultPart[]): NamedCallProduct[];
+export {};
 ```
 
 ## 声明文件 `output-schema.d.ts`

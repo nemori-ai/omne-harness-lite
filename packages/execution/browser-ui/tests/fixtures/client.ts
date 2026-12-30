@@ -28,14 +28,24 @@ export const cardTab = at('t2', '', {
   hold: held({ operating: false, why: 'card' }),
 }) as BrowserTabView
 
-const remembered = parseInstant('2026-12-18T00:00:00Z')
-if (!remembered.ok) throw new Error('the instant of the fixture')
-export const account = { site: 'site.test', name: 'ada', rememberedAt: remembered.value }
+const instant = (text: string) => {
+  const read = parseInstant(text)
+  if (!read.ok) throw new Error('the instant of the fixture')
+  return read.value
+}
+const remembered = instant('2026-12-18T00:00:00Z')
+/** What is kept of one account: each field of the sign-in form on its own. */
+export const username = { site: 'site.test', name: 'username', rememberedAt: remembered }
+export const password = {
+  ...username,
+  name: 'password',
+  rememberedAt: instant('2026-12-19T00:00:00Z'),
+}
 
 export const sites = [
   { site: 'ads.test', how: 'other' },
   { site: 'opened.test', how: 'opened' },
-  { site: 'x.test', how: 'used', usedAt: remembered.value },
+  { site: 'x.test', how: 'used', usedAt: remembered },
 ]
 
 export type Answer = Readonly<{ outcome: string; body?: unknown }> | Error
@@ -92,7 +102,7 @@ export function fakeClient(tabs: readonly BrowserTabView[] = [agentTab, cardTab]
     'use-tab': DONE,
     'hand-file': DONE,
     'answer-tab': DONE,
-    'list-remembered': { outcome: 'succeeded', body: { entries: [account] } },
+    'list-remembered': { outcome: 'succeeded', body: { entries: [username, password] } },
     'list-sites': { outcome: 'succeeded', body: { sites } },
     'replace-remembered': DONE,
     'delete-remembered': DONE,

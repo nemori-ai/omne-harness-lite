@@ -65,6 +65,8 @@ catalog:
   ajv: 8.20.0
   kysely: 0.29.6
   re2js: 2.10.0
+  # 从会话的标题认语种，搜历史用。
+  franc-min: 6.2.0
   pg: 8.23.0
   '@types/pg': 8.15.6
   typescript: 7.0.2

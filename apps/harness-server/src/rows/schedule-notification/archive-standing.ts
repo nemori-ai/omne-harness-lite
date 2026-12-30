@@ -7,10 +7,12 @@ import {
 import type { StaticContribution } from '@omne-harness/runtime-context-contract'
 import {
   archiveStandingOf,
+  sessionBehind,
   type ScheduleCallContext,
   type ScheduleQueries,
   type ScheduleView,
 } from '@omne-harness/schedule-contract'
+import type { ConversationOf } from '../notification/conversation.ts'
 import { standingBlock, standingItemsBinding } from '../notification/standing.ts'
 import { ARCHIVE_AWAITING, ARCHIVE_AWAITING_KEY, SCHEDULE_JOBS } from './sources.ts'
 
@@ -30,20 +32,33 @@ const owes = (view: ScheduleView): boolean =>
   view.control === 'paused' ||
   (view.control === 'exhausted' && view.acceptedJobCount > 0)
 
+async function placeOf(
+  { definition, author }: ScheduleView,
+  conversation: (session: string) => Promise<string>,
+): Promise<string | null> {
+  const session = sessionBehind(definition.purpose, author)
+  return session === null ? null : conversation(session)
+}
+
 /** One standing item per schedule an agent made whose archive waits for the owner's confirmation. */
-export function archiveAwaitingItems(views: readonly ScheduleView[]): readonly StandingItem[] {
+export async function archiveAwaitingItems(
+  views: readonly ScheduleView[],
+  conversation: (session: string) => Promise<string>,
+): Promise<readonly StandingItem[]> {
+  const awaiting = views.filter(view => owes(view) && archiveStandingOf(view).kind === 'awaiting')
   return standingItemsSchema.parse(
-    views
-      .filter(view => owes(view) && archiveStandingOf(view).kind === 'awaiting')
-      .map(view => ({
+    await Promise.all(
+      awaiting.map(async view => ({
         id: `${SCHEDULE_JOBS.name}/${view.scheduleId}/${ARCHIVE_AWAITING}`,
         source: SCHEDULE_JOBS.name,
         type: ARCHIVE_AWAITING,
         subject: view.scheduleId,
+        place: await placeOf(view, conversation),
         title: clipped(`「${view.definition.label}」每期的成果要归档，等你确认一次`),
         locator: { kind: 'schedule', ref: view.scheduleId },
         since: view.createdAt,
       })),
+    ),
   )
 }
 
@@ -91,15 +106,16 @@ async function schedulesOf(
 /** 归档等确认 of a tenant as a block bound to Notification's need; not known while the schedules cannot be read. */
 export function archiveAwaitingContribution(
   queries: () => ScheduleQueries | undefined,
+  conversation: ConversationOf,
 ): StaticContribution {
   const read = async (tenant: string): Promise<StandingRead> => {
     const context = ownerContext(tenant)
     const service = queries()
     if (context === undefined || service === undefined) return { kind: 'unknown' }
     const views = await schedulesOf(service, context).catch(() => undefined)
-    return views === undefined
-      ? { kind: 'unknown' }
-      : { kind: 'ok', items: archiveAwaitingItems(views) }
+    if (views === undefined) return { kind: 'unknown' }
+    const items = await archiveAwaitingItems(views, session => conversation(tenant, session))
+    return { kind: 'ok', items }
   }
   return Object.freeze({
     blocks: [standingBlock(ARCHIVE_AWAITING_KEY, read)],

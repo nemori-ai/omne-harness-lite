@@ -65,7 +65,7 @@ function summaries(
     const record = notificationOf(row[0], row[1])
     const send = parsed(sendRecordSchema, row[2])
     const { identity, recipient, sequence, level, cause, acceptedAt, marks } = record
-    const { type, subject, replaceKey, at, content } = send.event
+    const { type, subject, replaceKey, place = null, at, content } = send.event
     const summary: NotificationSummary = {
       identity,
       recipient,
@@ -80,6 +80,7 @@ function summaries(
       external: send.external,
       subject,
       replaceKey,
+      place,
     }
     return { summary, rest: { at, body: content.body, locator: content.locator } }
   })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  BrokeSchema,
   compactedNote,
   continueRequest,
   GoalRecordSchema,
@@ -74,7 +75,7 @@ const found = (change: Partial<Findings>): Findings => ({ ...DONE, ...change })
 const AT = { generation: 1, revision: 2, rounds: 3, written: 'call-9' }
 const CALL = 'exec-1/cand-4/before_terminal/call/0'
 const HOW = { execution: 'exec-1', now: '2026-12-01T00:00:00.000Z', limits: DEFAULT_GOAL_LIMITS }
-const noteOf = (record: GoalRecord) => handedNote(record, DEFAULT_GOAL_LIMITS)
+const noteOf = (record: GoalRecord) => handedNote(record)
 const seen = (record: GoalRecord, findings: Findings, at = AT) =>
   observe(record, {
     ...HOW,
@@ -230,7 +231,43 @@ describe('what a goal says when a round does not simply end', () => {
       } as SetGoalState)
     expect(noteOf(paused(6))).toContain('达不成')
     expect(noteOf(paused(8))).toContain('判定都答不出')
-    expect(noteOf(paused(9))).toContain('接连中断')
+    expect(noteOf(paused(9))).toContain('这份工作中断了')
+  })
+
+  it('says of each break only a person can mend what to do about it', () => {
+    const said = BrokeSchema.options.map(broke =>
+      noteOf(
+        recordOf({
+          ...active('attended'),
+          status: 'paused',
+          pause: { by: 'verdict', row: 9, exit: null, broke },
+        } as SetGoalState),
+      ),
+    )
+    for (const [at, what] of [
+      '接连中断',
+      '意外退出',
+      '上下文',
+      '不限交接次数',
+      '型号拒绝',
+      '拓展件',
+    ].entries())
+      expect(said[at]).toContain(what)
+    expect(new Set(said).size).toBe(BrokeSchema.options.length)
+  })
+
+  it('says of a budget that is used up how to go on, and of one that was raised that it only needs resuming', () => {
+    const spent = (rounds: number) =>
+      recordOf({
+        ...active('attended', { rounds } as never),
+        status: 'paused',
+        pause: { by: 'verdict', row: 3, exit: 'X1', spent: 'rounds' },
+      } as SetGoalState)
+    const note = noteOf(spent(30))
+    expect(note).toContain('预算用完了：定的是 30 轮，都用了。')
+    expect(note).toContain('要接着做，先加预算')
+    expect(note).toContain('，或照 [X1] 收场。')
+    expect(noteOf(spent(12))).toContain('预算加过了，还停着')
   })
 
   it('says nothing of a pause for a goal the person paused, or one that is not paused', () => {

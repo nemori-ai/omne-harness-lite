@@ -104,7 +104,10 @@ await journey(
         )
       const written = () =>
         filesIn(workspace).filter(
-          name => name.endsWith('.md') && statSync(join(workspace, name)).size > 4000,
+          name =>
+            name.endsWith('.md') &&
+            !/(^|\/)notes\//u.test(name) &&
+            statSync(join(workspace, name)).size > 4000,
         )
       const report = () => (WITH_PAGE ? pages() : written())
       let shots = 0

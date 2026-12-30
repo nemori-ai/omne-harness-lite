@@ -18,10 +18,12 @@ const accept = (eventId: string, external: boolean, now: string): AcceptCommand 
   now: now as never,
 })
 
-it('reads back whether each entry came from outside, as recorded when it was accepted', async () => {
+it('reads back whether each entry came from outside, and its place where the source said one, as recorded when it was accepted', async () => {
   const world = await openSqlWorld()
   open.push(world)
-  const outside = accept('x1', true, '2026-11-18T06:01:00.000Z')
+  const given = accept('x1', true, '2026-11-18T06:01:00.000Z')
+  const event = { ...given.request.event, place: 'ses_1' }
+  const outside = { ...given, request: { ...given.request, event } }
   for (const command of [outside, accept('b1', false, '2026-11-18T06:02:00.000Z')])
     expect((await world.store.accept(T1, command)).kind).toBe('committed')
   const entry = (eventId: string, sequence: number, external: boolean, acceptedAt: string) => ({
@@ -38,8 +40,9 @@ it('reads back whether each entry came from outside, as recorded when it was acc
     external,
     subject: 'repo/a',
     replaceKey: null,
+    place: null,
   })
-  const x1 = entry('x1', 1, true, '2026-11-18T06:01:00.000Z')
+  const x1 = { ...entry('x1', 1, true, '2026-11-18T06:01:00.000Z'), place: 'ses_1' }
   const query = { recipient: { kind: 'person' }, filter: 'all', after: null, limit: 10 } as const
   expect(await world.store.box(T1, query)).toEqual({
     kind: 'read',

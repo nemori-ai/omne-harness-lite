@@ -12,6 +12,7 @@ import {
   type CallContext,
   type NotificationSending,
 } from '@omne-harness/notification-contract'
+import type { ConversationOf } from '../notification/conversation.ts'
 import { sendAsSource, sourceRequest, type SourceEvent } from '../notification/source-send.ts'
 import {
   DRB_MEMBER,
@@ -195,8 +196,17 @@ export function closingEvent(
 
 export type OutboxReads = Readonly<{
   services(): DrbServices | undefined
+  conversation: ConversationOf
   sending(): NotificationSending | undefined
 }>
+
+async function placeOf(
+  reads: OutboxReads,
+  tenant: DrbTenantId,
+  { by }: Readonly<{ by: Actor }>,
+): Promise<string | null> {
+  return by.kind === 'agent' ? reads.conversation(tenant, by.consumer) : null
+}
 
 /** Hands one item to Notification; true only when Notification took it. */
 type Handed = Exclude<OutboxItem, { kind: 'subscriptions' | 'unsubscribe-members' | 'select' }>
@@ -208,16 +218,18 @@ async function handOver(reads: OutboxReads, tenant: DrbTenantId, item: Handed): 
       title: (await factsOf(services, tenant, item.drb)).title,
       path: await pathNames(services, tenant, item.drb, item.member),
     }
-    return (
-      (await sendAsSource(reads.sending(), operationEvent(tenant, item, named))).kind === 'taken'
-    )
+    const event = operationEvent(tenant, item, named)
+    const place = await placeOf(reads, tenant, item)
+    return (await sendAsSource(reads.sending(), { ...event, place })).kind === 'taken'
   }
   if (item.kind === 'note') {
     const named = {
       title: (await factsOf(services, tenant, item.drb)).title,
       path: item.member === null ? null : await pathNames(services, tenant, item.drb, item.member),
     }
-    return (await sendAsSource(reads.sending(), noteEvent(tenant, item, named))).kind === 'taken'
+    const event = noteEvent(tenant, item, named)
+    const place = await placeOf(reads, tenant, item)
+    return (await sendAsSource(reads.sending(), { ...event, place })).kind === 'taken'
   }
   if (item.kind === 'woke') {
     const { title } = await factsOf(services, tenant, item.drb)

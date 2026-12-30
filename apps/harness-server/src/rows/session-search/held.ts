@@ -54,6 +54,8 @@ export function searchAtHolder(
     }, 'session-search.at-holder')
   })
   return {
+    // It reads the list of sessions only, which any process may.
+    languages: input => local.languages(input),
     async search(input): HistorySearchReply {
       const { calls } = held
       if (calls === undefined) return local.search(input)

@@ -6,10 +6,8 @@ import { notificationProtocol } from '@omne-harness/notification-protocol'
 import { partsOn, type ServiceKey } from '@omne-harness/shell-contract'
 import { serveProtocol } from '@omne-harness/shell-contract/testing'
 import {
-  INBOX_SECTIONS,
   NOTIFICATION_ENTRY,
   createNotificationUiModule,
-  inboxSections,
   notificationEntry,
   notificationUiModule,
 } from '../src/cordis.ts'
@@ -75,7 +73,7 @@ it('declares its twenty-three parts, whether or not the protocol is served', asy
     ['notification.page.filter', 'notification.page'],
     ['notification.page.group', 'notification.page'],
     ['notification.page.preferences-toggle', 'notification.page'],
-    ['notification.page.standing', 'notification.page'],
+    ['notification.page.standing', 'notification.page.group'],
     ['notification.page.standing.row', 'notification.page.standing'],
     ['notification.preferences', 'notification.page'],
     ['notification.preferences.ceiling', 'notification.preferences.pane'],
@@ -150,7 +148,7 @@ it('the page and the count read the same inbox: one observation, one list', asyn
   ;(await fake.next('list-inbox')).answer(page([entry('e1', 1)]))
   await settle()
   expect(view.getByTestId('badge').textContent).toBe('1')
-  expect(view.getByRole('region', { name: '未了结' })).toBeTruthy()
+  expect(view.getByRole('region', { name: '不属于哪段对话' })).toBeTruthy()
   expect(fake.observations).toHaveLength(1)
   expect(fake.calls.filter(call => call.operation === 'list-inbox')).toHaveLength(1)
 })
@@ -162,71 +160,6 @@ it('unloading stops the observation', async () => {
   await served.dispose()
   await later()
   expect(fake.observations[0]!.signal.aborted).toBe(true)
-})
-
-it('another domain puts a section into the panel through the point, and takes it out again', async () => {
-  const { root, shell } = await loaded()
-  shell.tenant = TENANT
-  expect(inboxSections.name).toBe(INBOX_SECTIONS)
-  expect(INBOX_SECTIONS).toBe('notification.inbox-sections')
-  const seenBy: unknown[] = []
-  const other = root.plugin({
-    name: 'other-domain-ui',
-    inject: ['shell'],
-    apply(ctx: Context) {
-      inboxSections.contribute(ctx.shell as never, {
-        id: 'standing',
-        order: 5,
-        label: '持续事项',
-        render: props => {
-          seenBy.push(props)
-          return <p>有一件事还开着</p>
-        },
-      })
-      inboxSections.contribute(ctx.shell as never, {
-        id: 'bare',
-        order: 1,
-        render: () => <p>没有标题的一栏</p>,
-      })
-    },
-  })
-  await other
-  const draw = () => render(<>{shell.items('pages')[0]!.render({ scope: TENANT })}</>)
-  const first = draw()
-  await settle()
-  const extra = first.container.querySelector('.notification-extra')!
-  expect([...extra.querySelectorAll('section')].map(section => section.textContent)).toEqual([
-    '没有标题的一栏',
-    '持续事项有一件事还开着',
-  ])
-  expect(first.getByRole('heading', { name: '持续事项' })).toBeTruthy()
-  expect(
-    [...extra.querySelectorAll('section')].map(section => section.querySelectorAll('h3').length),
-  ).toEqual([0, 1])
-  expect(seenBy[0]).toEqual({ scope: TENANT, subject: { recipient: 'person' } })
-  cleanup()
-  await other.dispose()
-  const second = draw()
-  await settle()
-  expect(second.container.querySelector('.notification-extra')).toBeNull()
-  expect(second.queryByText('有一件事还开着')).toBeNull()
-})
-
-it('a section put under the anchor with a subject the point does not read is not drawn', async () => {
-  const { root, shell } = await loaded()
-  shell.tenant = TENANT
-  expect(shell.arranged(INBOX_SECTIONS, 'agent', entries => entries.length)).toBe(0)
-  await root.plugin({
-    name: 'other-domain-ui',
-    inject: ['shell'],
-    apply(ctx: Context) {
-      inboxSections.contribute(ctx.shell as never, { id: 's', order: 1, render: () => <p>一栏</p> })
-    },
-  })
-  const drawn = render(<>{shell.attached(INBOX_SECTIONS, 'agent')}</>)
-  expect(drawn.container.innerHTML).toBe('')
-  const right = render(<>{shell.attached(INBOX_SECTIONS, 'person')}</>)
-  expect(right.container.textContent).toBe('一栏')
 })
 
 async function inbox(put: (shell: Awaited<ReturnType<typeof loaded>>['shell']) => void) {

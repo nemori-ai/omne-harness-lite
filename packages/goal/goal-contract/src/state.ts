@@ -12,15 +12,39 @@ export const GapSchema = z.strictObject({
 })
 export type Gap = z.infer<typeof GapSchema>
 
+export const SPENT_UNITS = ['rounds', 'examinations'] as const
+export type SpentUnit = (typeof SPENT_UNITS)[number]
+
+/** What stopped the rounds of a goal for good. `kept-breaking`: they broke off too often in a row; the others are failures only a person can mend. */
+export const BrokeSchema = z.enum([
+  'kept-breaking',
+  'unit-paused',
+  'cannot-fit',
+  'handoffs-spent',
+  'model-refused',
+  'extension-stop',
+])
+export type Broke = z.infer<typeof BrokeSchema>
+
 export const PauseSchema = z.discriminatedUnion('by', [
   z.strictObject({ by: z.literal('person') }),
   z.strictObject({
     by: z.literal('verdict'),
-    row: z.union([z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9)]),
+    row: z.union([
+      z.literal(3),
+      z.literal(5),
+      z.literal(6),
+      z.literal(7),
+      z.literal(8),
+      z.literal(9),
+    ]),
     exit: ExitIdSchema.nullable(),
+    spent: z.enum(SPENT_UNITS).optional(),
+    idle: z.literal(true).optional(),
+    broke: BrokeSchema.optional(),
   }),
 ])
-/** Why a goal is paused: the person paused it, or a verdict handed it to the person. `row` is the cause as kept goals and clients know it: 5 an exit of the person, 6 a dead end, 7 a stall, 8 a judge that did not answer, 9 rounds that kept breaking off. */
+/** Why a goal is paused: the person paused it, or a verdict handed it to the person. `row` is the cause as kept goals and clients know it: 3 the budget is used up (`spent` says of what), 5 an exit of the person, 6 a dead end, 7 a stall (`idle`: the last check read what the one before had read), 8 a judge that did not answer, 9 rounds that broke off for good (`broke` says how; a goal kept from before it was told has none). */
 export type Pause = z.infer<typeof PauseSchema>
 
 export const GoalOutcomeSchema = z.discriminatedUnion('kind', [
@@ -31,8 +55,9 @@ export const GoalOutcomeSchema = z.discriminatedUnion('kind', [
     counts: z.enum(['success', 'failure']),
   }),
   z.strictObject({
-    kind: z.enum(['unattainable', 'stalled', 'judge-unavailable', 'aborted', 'cancelled']),
+    kind: z.enum(['unattainable', 'stalled', 'judge-unavailable', 'cancelled']),
   }),
+  z.strictObject({ kind: z.literal('aborted'), broke: BrokeSchema.optional() }),
 ])
 export type GoalOutcome = z.infer<typeof GoalOutcomeSchema>
 
@@ -55,7 +80,6 @@ export const SetGoalStateSchema = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('paused'), ...standing, ...progress, pause: PauseSchema }),
   z.strictObject({ status: z.literal('settled'), ...standing, outcome: GoalOutcomeSchema }),
 ])
-/** The state of a goal that was set: in progress, paused or settled. A kept goal is always one of these. */
 export type SetGoalState = z.infer<typeof SetGoalStateSchema>
 export const GoalStateSchema = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('none'), generation: count }),

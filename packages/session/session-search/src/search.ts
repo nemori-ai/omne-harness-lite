@@ -2,7 +2,6 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { FrozenCover, SearchCursor } from './cursor.ts'
 import type { FoundHit, SearchHit } from './hit.ts'
 import type { Candidates, IndexState, Progress } from './index-port.ts'
-import type { Writing } from './languages.ts'
 import type { LoggedSession } from './log-port.ts'
 import { closest } from './search-closest.ts'
 import type { Remembered } from './search-memo.ts'
@@ -24,12 +23,12 @@ export type Incomplete = Readonly<{
 export type SearchPage = Readonly<{
   hits: readonly SearchHit[]
   nowhere: readonly string[]
-  unasked: readonly Writing[]
   next: SearchCursor | null
   complete: boolean
   incomplete: Incomplete | null
   /** Sessions not searched: which workspaces they have attached was not written down. */
   unplaced: number
+  unanswered?: true
 }>
 
 export type SearchFailure = 'unavailable' | 'index-broken' | 'cursor-stale'
@@ -121,7 +120,7 @@ type Ends =
 
 const THROUGH: Ends = { tail: { kind: 'done' }, walk: { kind: 'done' } }
 
-type Page = Omit<SearchPage, 'unplaced' | 'hits' | 'nowhere' | 'unasked'> &
+type Page = Omit<SearchPage, 'unplaced' | 'hits' | 'nowhere'> &
   Readonly<{ hits: readonly FoundHit[] }>
 
 function pageOf(run: Run, opened: Opened, frozen: readonly FrozenCover[], ends: Ends): Page {
@@ -223,7 +222,7 @@ async function searchClosest(
 ): Promise<Outcome<SearchPage, SearchFailure>> {
   const found = await closest(deps, input, sought)
   if ('failure' in found) return found
-  const { hits, sessions, incomplete, nowhere, unasked, unplaced } = found.ok
+  const { hits, sessions, incomplete, nowhere, unplaced, unanswered } = found.ok
   const complete = incomplete === null
   return succeed({
     hits: named(hits, sessions),
@@ -231,8 +230,8 @@ async function searchClosest(
     complete,
     incomplete,
     nowhere,
-    unasked,
     unplaced,
+    ...(unanswered ? { unanswered } : {}),
   })
 }
 
@@ -249,5 +248,5 @@ export async function searchHistory(
   const page = await searched(runOf(deps, input, scope), opened.ok)
   if ('failure' in page) return page
   const hits = named(page.ok.hits, sessions)
-  return succeed({ ...page.ok, hits, nowhere: [], unasked: [], unplaced: scope.unplaced })
+  return succeed({ ...page.ok, hits, nowhere: [], unplaced: scope.unplaced })
 }

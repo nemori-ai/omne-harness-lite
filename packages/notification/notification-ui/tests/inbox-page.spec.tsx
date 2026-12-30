@@ -17,7 +17,7 @@ import {
 } from './fixtures/entries.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
-import type { Locate } from '../src/view/standing-section.tsx'
+import type { Locate } from '../src/view/standing-rows.tsx'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -97,7 +97,10 @@ function iconButton(title: string, name: string, glyph: string): HTMLButtonEleme
   expect(button.querySelector(face), `${name} draws ${glyph}`).not.toBeNull()
   return button
 }
+const LOOSE = '不属于哪段对话'
 const region = (name: string) => within(screen.getByRole('region', { name }))
+const settledOf = (name: string) =>
+  within(region(name).getByText('已了结').nextElementSibling as HTMLElement)
 const click = async (element: Element) => {
   await act(async () => {
     fireEvent.click(element)
@@ -124,8 +127,8 @@ describe('the inbox page', () => {
       entry('e2', 2, { marks: seen, source: 'agent.posts' }),
     ])
     await named(fake, ['demo.things', '演示的来源'], ['agent.posts', 'agent 写的'])
-    const open = region('未了结')
-    expect(open.getByRole('heading').textContent).toBe('未了结 2')
+    const open = region(LOOSE)
+    expect(open.getByText('1 条新的')).toBeTruthy()
     const rows = open.getAllByRole('listitem')
     expect(rows.map(row => within(row).getAllByRole('button')[0]!.textContent)).toEqual([
       'Title e2',
@@ -138,7 +141,7 @@ describe('the inbox page', () => {
       expect(meta(row)).not.toMatch(
         /强|弱|未读|·\s*$|null|undefined|demo\.things|agent\.posts|changed/,
       )
-    expect(screen.queryByRole('region', { name: '已了结' })).toBeNull()
+    expect(screen.queryByText('已了结')).toBeNull()
     for (const role of ['alert', 'status']) expect(screen.queryByRole(role)).toBeNull()
     expect(screen.queryByText(/读不出|没有列全|没有未了结的通知|还没有通知/)).toBeNull()
   })
@@ -187,7 +190,7 @@ describe('the inbox page', () => {
     expect(on('notification.page')).toHaveLength(1)
     expect(on('notification.page')[0]?.classList.contains('notification-page')).toBe(true)
     expect(on('notification.page.filter')[0]?.classList.contains('notification-scope')).toBe(true)
-    expect(on('notification.page.group')).toHaveLength(2)
+    expect(on('notification.page.group')).toHaveLength(1)
     expect(on('notification.row')).toHaveLength(3)
     expect(on('notification.row')[0]?.tagName).toBe('LI')
     expect(on('notification.row.title')[0]?.textContent).toBe('Title e1')
@@ -221,7 +224,7 @@ describe('the inbox page', () => {
     expect(header.textContent).toBe('通知未了结全部')
     const column = rendered.container.querySelector('.notification-column')!
     expect(column.contains(header)).toBe(false)
-    expect(column.contains(region('未了结').getByRole('list'))).toBe(true)
+    expect(column.contains(region(LOOSE).getByRole('list'))).toBe(true)
     expect(header.nextElementSibling).toBe(column)
     const scope = screen.getByRole('group', { name: '显示哪些通知' })
     expect(header.contains(scope)).toBe(true)
@@ -291,8 +294,8 @@ describe('the inbox page', () => {
     iconButton('Title open', '划掉', 'close')
     iconButton('Title done', '恢复', 'undo')
     iconButton('Title dismissed', '恢复', 'undo')
-    const settled = region('已了结')
-    expect(settled.getByRole('heading').textContent).toBe('已了结 3')
+    const settled = settledOf(LOOSE)
+    expect(settled.getAllByRole('listitem')).toHaveLength(3)
     const labelOf = (title: string) =>
       screen
         .getByRole('button', { name: title })
@@ -327,11 +330,11 @@ describe('the inbox page', () => {
     await click(pressed)
     await click(other)
     expect(fake.calls.filter(call => call.operation === 'mark')).toHaveLength(1)
-    expect(region('未了结').getAllByRole('listitem')).toHaveLength(1)
+    expect(region(LOOSE).getAllByRole('listitem')).toHaveLength(1)
     const call = await answer(fake, 'mark', { outcome: 'succeeded', body: done })
     expect(call.body).toMatchObject({ event: 'e1', operation: 'done' })
-    expect(screen.queryByRole('region', { name: '未了结' })).toBeNull()
-    expect(region('已了结').getByRole('button', { name: '恢复' })).toBeTruthy()
+    expect(settledOf(LOOSE).getAllByRole('listitem')).toHaveLength(1)
+    expect(settledOf(LOOSE).getByRole('button', { name: '恢复' })).toBeTruthy()
     await click(rowOf('Title e1').getByRole('button', { name: '恢复' }))
     expect((await fake.next('mark')).body).toMatchObject({ operation: 'restore' })
   })
@@ -352,14 +355,14 @@ describe('the inbox page', () => {
     expect(said.textContent).toMatch(new RegExp(text))
     expect(said.getAttribute('data-tone')).toBe(tone)
     expect(rowOf('Title e2').queryByRole('status')).toBeNull()
-    expect(region('未了结').getAllByRole('listitem')).toHaveLength(2)
+    expect(region(LOOSE).getAllByRole('listitem')).toHaveLength(2)
     expect(iconButton('Title e1', '划掉', 'close').hasAttribute('aria-busy')).toBe(false)
   })
 
-  it('with as many settled as open it shows both sections and no empty state', async () => {
+  it('with as many settled as open it shows both, the settled ones last, and no empty state', async () => {
     await shown([entry('e1', 1), entry('e2', 2, { marks: done })])
-    expect(region('未了结').getAllByRole('listitem')).toHaveLength(1)
-    expect(region('已了结').getAllByRole('listitem')).toHaveLength(1)
+    expect(region(LOOSE).getAllByRole('listitem')).toHaveLength(2)
+    expect(settledOf(LOOSE).getAllByRole('listitem')).toHaveLength(1)
     expect(screen.queryByText(/没有未了结的通知|还没有通知|正在读取/)).toBeNull()
   })
 
@@ -405,7 +408,7 @@ describe('the inbox page', () => {
     expect(fake.observations).toHaveLength(2)
     expect(fake.observations[0]!.signal.aborted).toBe(true)
     expect(fake.observations[1]!.signal.aborted).toBe(false)
-    expect(screen.queryByRole('region', { name: '未了结' })).toBeNull()
+    expect(screen.queryByRole('region', { name: LOOSE })).toBeNull()
     await act(async () => fake.observations[1]!.frame())
     await answer(fake, 'list-inbox', page([entry('theirs', 1)]))
     expect(screen.getByRole('button', { name: 'Title theirs' })).toBeTruthy()
@@ -631,7 +634,7 @@ describe('the inbox page', () => {
     expect(fake.calls.filter(call => call.operation === 'list-inbox')).toHaveLength(1)
     await act(async () => fake.observations[0]!.frame('inbox'))
     await answer(fake, 'list-inbox', page([entry('e1', 1), entry('e2', 2)]))
-    expect(region('未了结').getAllByRole('listitem')).toHaveLength(2)
+    expect(region(LOOSE).getAllByRole('listitem')).toHaveLength(2)
   })
 
   it('a read that fails keeps what it had and offers to retry; it never shows an empty inbox instead', async () => {
@@ -639,7 +642,7 @@ describe('the inbox page', () => {
     await act(async () => fake.observations[0]!.frame('inbox'))
     await answer(fake, 'list-inbox', { outcome: 'basis-unavailable' })
     expect(screen.getByText('收件箱现在读不出，下面是上一次读到的。')).toBeTruthy()
-    expect(region('未了结').getAllByRole('listitem')).toHaveLength(1)
+    expect(region(LOOSE).getAllByRole('listitem')).toHaveLength(1)
     expect(screen.queryByText('没有未了结的通知')).toBeNull()
     const retry = screen.getByRole('button', { name: '重试' })
     expect(retry.textContent).toBe('重试')
@@ -669,7 +672,9 @@ describe('the inbox page', () => {
     for (let pageNumber = 1; pageNumber <= 20; pageNumber++)
       await answer(fake, 'list-inbox', page([entry(`p${pageNumber}`, pageNumber)], pageNumber))
     expect(screen.getByText('通知太多，这里没有列全。')).toBeTruthy()
-    expect(region('未了结').getAllByRole('listitem')).toHaveLength(20)
+    expect(region(LOOSE).getAllByRole('listitem')).toHaveLength(3)
+    await click(screen.getByRole('button', { name: '另有 17 条' }))
+    expect(region(LOOSE).getAllByRole('listitem')).toHaveLength(20)
   })
 
   it('says that updates are down while it reconnects in the neutral inline notice every page uses (UR-0589), and that it has no access when refused', async () => {
@@ -679,7 +684,7 @@ describe('the inbox page', () => {
     const down = screen.getByText(/更新暂时连不上/).closest<HTMLElement>('[data-inline-notice]')
     expect(down?.getAttribute('role')).toBe('status')
     expect(down?.dataset['tone']).toBe('neutral')
-    expect(region('未了结').getAllByRole('listitem')).toHaveLength(1)
+    expect(region(LOOSE).getAllByRole('listitem')).toHaveLength(1)
     cleanup()
     const refused = await shown([entry('e1', 1)])
     await act(async () => refused.fake.observations[0]!.end({ kind: 'ended', reason: 'denied' }))
@@ -688,7 +693,7 @@ describe('the inbox page', () => {
     const said = screen.getByText('没有权限看这个收件箱，或登录已失效。')
     expect(said.closest('[data-inline-notice]')!.getAttribute('data-tone')).toBe('neutral')
     expect(screen.queryByText(/读不出/)).toBeNull()
-    expect(screen.queryByRole('region', { name: '未了结' })).toBeNull()
+    expect(screen.queryByRole('region', { name: LOOSE })).toBeNull()
     expect(screen.queryByText('没有未了结的通知')).toBeNull()
   })
 
@@ -700,20 +705,10 @@ describe('the inbox page', () => {
       await answer(fake, 'list-inbox', { outcome, body: {} })
       const said = screen.getByText('没有权限看这个收件箱，或登录已失效。')
       expect(said.closest('[data-inline-notice]')!.getAttribute('data-tone')).toBe('neutral')
-      expect(screen.queryByRole('region', { name: '未了结' })).toBeNull()
+      expect(screen.queryByRole('region', { name: LOOSE })).toBeNull()
       expect(screen.queryByText(/没有未了结的通知|读不出/)).toBeNull()
     },
   )
-
-  it('heads each group with its name and how many it holds, under either filter', async () => {
-    const { fake } = await shown([entry('e1', 1)])
-    expect(region('未了结').getAllByRole('listitem')).toHaveLength(1)
-    expect(screen.getByRole('heading', { name: '未了结 1' })).toBeTruthy()
-    await click(screen.getByRole('button', { name: '全部', pressed: false }))
-    await answer(fake, 'list-inbox', page([entry('e1', 1), entry('e2', 2, { marks: done })]))
-    expect(screen.getByRole('heading', { name: '未了结 1' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: '已了结 1' })).toBeTruthy()
-  })
 
   it.each([
     ['unresolved', '没有未了结的通知'],
@@ -738,14 +733,6 @@ describe('the inbox page', () => {
     )
     expect(fake.observations).toHaveLength(0)
     expect(fake.calls).toHaveLength(0)
-  })
-
-  it('shows the sections it was given under its own', async () => {
-    const fake = createFakeClient()
-    const hub = new InboxHub({ client: fake.client })
-    render(<InboxPage hub={hub} tenant={TENANT} sections={<p>来自别的领域的一栏</p>} />)
-    await settle()
-    expect(screen.getByText('来自别的领域的一栏')).toBeTruthy()
   })
 
   it('stops observing when it leaves the screen', async () => {
@@ -846,13 +833,11 @@ describe('putting a row off until later', () => {
     expect(fake.calls.filter(call => call.operation === 'mark')).toEqual([])
     const call = await answer(fake, 'snooze-notification', { outcome: 'succeeded', body: put })
     expect(call.body).toEqual(body(fake, instant(LATER)))
-    expect(region('未了结').getAllByRole('listitem')).toHaveLength(1)
-    expect(screen.getByRole('heading', { name: '未了结 1' })).toBeTruthy()
+    expect(region(LOOSE).getAllByRole('listitem')).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Title e1' })).toBeNull()
 
     await click(screen.getByRole('button', { name: '全部', pressed: false }))
     await answer(fake, 'list-inbox', page([entry('e1', 1, { marks: put }), entry('e2', 2)]))
-    expect(screen.getByRole('heading', { name: '未了结 2' })).toBeTruthy()
     expect(meta('Title e1')).toBe('2 小时前')
     expect(state('Title e1')).toBe(`${formatInstant(LATER)} 再提醒`)
     expect(state('Title e2')).toBe('')
@@ -866,7 +851,7 @@ describe('putting a row off until later', () => {
 
     await click(screen.getByRole('button', { name: '未了结', pressed: false }))
     await answer(fake, 'list-inbox', page([entry('e1', 1), entry('e2', 2)]))
-    expect(region('未了结').getAllByRole('listitem')).toHaveLength(2)
+    expect(region(LOOSE).getAllByRole('listitem')).toHaveLength(2)
   })
 
   it.each([
@@ -886,7 +871,7 @@ describe('putting a row off until later', () => {
     expect(call.body).toEqual(body(fake, instant('2026-11-18T11:00:00.000Z')))
     expect(rowOf('Title e1').getByRole('status').textContent).toBe(text)
     expect(rowOf('Title e2').queryByRole('status')).toBeNull()
-    expect(region('未了结').getAllByRole('listitem')).toHaveLength(2)
+    expect(region(LOOSE).getAllByRole('listitem')).toHaveLength(2)
     expect(meta('Title e1')).toBe('2 小时前')
     expect(iconButton('Title e1', '稍后再提醒', 'time').hasAttribute('aria-busy')).toBe(false)
   })

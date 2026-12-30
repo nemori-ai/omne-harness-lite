@@ -94,6 +94,7 @@ const send: Handler<'send'> = async (reached, params, bound) => {
     event: {
       type: bound.posts.types[params.type ?? 'routine'],
       subject: self.ref,
+      place: await bound.place(),
       at: bound.now(),
       content: { title: params.title, body: params.body ?? '', locator: params.locator ?? null },
       replaceKey: params.replace === undefined ? null : bound.scoped(self, params.replace),

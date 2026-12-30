@@ -1,4 +1,4 @@
-import type { FloatProps, PartDrawer } from '@omne-harness/shell-contract'
+import type { FloatProps, PartDrawer, PartProps } from '@omne-harness/shell-contract'
 import { Button, InkMotes } from '@omne-harness/ui-kit'
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react'
 import type { BackgroundCallsStore } from '../model/background-calls.ts'
@@ -53,7 +53,11 @@ function Held({ driver, tenant, background, shell, float, onShow }: HeldProps) {
   )
   const { grip, corner, dragging, note } = float
   const given: CompanionDrawing = { ...port, doing, grip, corner, dragging, note }
-  return sessionCompanion.draw(shell, () => <BuiltIn shell={shell} given={given} />, given)
+  return sessionCompanion.draw(
+    shell,
+    name => <BuiltIn shell={shell} given={given} name={name} />,
+    given,
+  )
 }
 
 /** What the companion looks like: the drawing put on its figure, or the ink motes it ships with. */
@@ -76,13 +80,15 @@ function Figure({
 function BuiltIn({
   shell,
   given,
+  name,
 }: {
   readonly shell: PartDrawer
   readonly given: CompanionDrawing
+  readonly name: PartProps | undefined
 }) {
   const { doing, grip, dragging, note } = given
   return (
-    <div className="omne-companion" {...sessionCompanion.props}>
+    <div className="omne-companion" {...name}>
       <Button
         variant="ghost"
         className="omne-companion-figure"

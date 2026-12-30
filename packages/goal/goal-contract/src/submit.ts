@@ -3,6 +3,7 @@ import {
   batchRequest,
   ExaminedValueSchema,
   sameKey,
+  stillTells,
   submissionOf,
   type Batch,
   type BatchKey,
@@ -180,7 +181,7 @@ export function submit(
   const answers = handedOf(input.readings)
   const step = evidence(record, { key, written, running, limits, answers, digest })
   if (step.kind === 'dropped') return { kind: 'kept', taken: 'stale' }
-  const current = sameKey(key, { revision: record.state.revision, written })
+  const current = stillTells(key, written)
   return {
     kind: 'next',
     taken: current ? 'counted' : 'stale',

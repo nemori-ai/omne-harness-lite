@@ -1,5 +1,5 @@
 export { CardsHub, type CardsHubDeps } from './model/cards-hub.ts'
 export { DecisionsPage, type DecisionsPageProps } from './view/decisions-page.tsx'
-export { InboxCards, type InboxCardsProps } from './view/inbox-cards.tsx'
+export { PlaceCards, type PlaceCardsProps } from './view/place-cards.tsx'
 export { PendingBadge, type PendingBadgeProps } from './view/pending-badge.tsx'
 export { SessionCards, type SessionCardsProps } from './view/session-cards.tsx'

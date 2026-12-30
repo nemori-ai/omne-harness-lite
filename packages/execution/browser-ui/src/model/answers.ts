@@ -4,7 +4,7 @@ import type {
   BrowserTabView,
 } from '@omne-harness/browser-protocol'
 import type { BlockRead, NoticeFact } from '@omne-harness/ui-kit'
-import { encodeInstant } from '@omne-harness/utc-instant'
+import { compareInstants, encodeInstant, type Instant } from '@omne-harness/utc-instant'
 
 export type Answer = Readonly<{ outcome: string; body?: unknown }>
 type Unsent = Readonly<{ outcome: 'unsent' }>
@@ -43,11 +43,42 @@ export function tabRead(answer: Answer): BlockRead<BrowserTabView> {
   return { kind: 'read', value: answer.body as BrowserTabView }
 }
 
-export function rememberedRead(answer: Answer): BlockRead<readonly BrowserRememberedView[]> {
+export type Account = Readonly<{
+  site: string
+  fields: readonly string[]
+  rememberedAt?: Instant
+}>
+
+const latest = (entries: readonly BrowserRememberedView[]): Instant | undefined =>
+  entries
+    .flatMap(({ rememberedAt }) => (rememberedAt === undefined ? [] : [rememberedAt]))
+    .toSorted(compareInstants)
+    .at(-1)
+
+const FIELD_WORDS: ReadonlyMap<string, string> = new Map([
+  ['username', '用户名'],
+  ['password', '密码'],
+])
+const inOrder = (names: readonly string[]): readonly string[] => [
+  ...[...FIELD_WORDS.keys()].filter(name => names.includes(name)),
+  ...names.filter(name => !FIELD_WORDS.has(name)),
+]
+
+export const fieldWord = (field: string): string => FIELD_WORDS.get(field) ?? field
+
+export function rememberedRead(answer: Answer): BlockRead<readonly Account[]> {
   if (answer.outcome !== 'succeeded') return unread(answer)
+  const { entries } = answer.body as { entries: readonly BrowserRememberedView[] }
   return {
     kind: 'read',
-    value: (answer.body as { entries: readonly BrowserRememberedView[] }).entries,
+    value: [...Map.groupBy(entries, ({ site }) => site)].map(([site, kept]) => {
+      const rememberedAt = latest(kept)
+      return {
+        site,
+        fields: inOrder(kept.map(({ name }) => name)),
+        ...(rememberedAt === undefined ? {} : { rememberedAt }),
+      }
+    }),
   }
 }
 
@@ -106,7 +137,7 @@ export function turnNotice(answer: Answer): NoticeFact | null {
 const KEPT: Readonly<Record<string, NoticeFact>> = {
   'not-found': { kind: 'refused', text: '这个账号已经不在了。' },
   'not-committed': { kind: 'refused', text: '没有写成，什么也没变。' },
-  invalid: { kind: 'refused', text: '这个密码存不下，换一个再试。' },
+  invalid: { kind: 'refused', text: '这个值存不下，换一个再试。' },
   denied: NOT_ALLOWED,
   'basis-unavailable': { kind: 'unavailable', text: '浏览器记住的东西现在读不到，什么也没变。' },
 }
@@ -114,6 +145,24 @@ const KEPT: Readonly<Record<string, NoticeFact>> = {
 export function keptNotice(answer: Answer): NoticeFact | null {
   if (answer.outcome === 'succeeded') return null
   return KEPT[answer.outcome] ?? NOT_KNOWN
+}
+
+export const isAway = ({ outcome }: Answer): boolean =>
+  outcome === 'succeeded' || outcome === 'not-found'
+
+export function deletedNotice(answers: readonly Answer[]): NoticeFact | null {
+  const last = answers.at(-1)
+  if (last === undefined) return null
+  if (!answers.some(({ outcome }) => outcome === 'succeeded')) return keptNotice(last)
+  if (isAway(last)) return null
+  const kind = keptNotice(last)?.kind ?? 'unknown'
+  return {
+    kind,
+    text:
+      kind === 'unknown'
+        ? '只删掉一部分，剩下的不知道成没成，已重新读取，以现在显示的为准。'
+        : '只删掉一部分，剩下的还在，可以再删一次。',
+  }
 }
 
 const CLEAR: Readonly<Record<string, NoticeFact>> = {

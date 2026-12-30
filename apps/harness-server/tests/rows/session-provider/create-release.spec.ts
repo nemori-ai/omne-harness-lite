@@ -165,6 +165,7 @@ async function start(
       hostFilesDir: base.stateRoot,
       assetsRoot: `${base.stateRoot}/assets`,
       historyIndexRoot: `${base.stateRoot}/history-index`,
+      historyMeaningModels: `${base.stateRoot}/history-meaning-models`,
       mediaRoot: `${base.stateRoot}/media`,
       pluginFloorDir: `${base.stateRoot}/plugin-floor`,
     },

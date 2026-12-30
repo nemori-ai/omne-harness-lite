@@ -99,8 +99,15 @@ export {
   decisionAnswersOf,
   judgeDecisionAsk,
 } from './decision-call.ts'
+export {
+  CONVERSATION_REQUEST_PARAMETERS,
+  DECISION_GUIDANCE,
+  NAMED_CALL_PARAMETERS,
+  type ConversationRequest,
+} from './named-call-parameters.ts'
 export type * from './named-call.ts'
 export {
+  askedParameters,
   formNamedChat,
   formNamedDecision,
   formNamedEmbedding,

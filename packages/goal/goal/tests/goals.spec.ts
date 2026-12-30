@@ -669,6 +669,79 @@ describe('settling by the exit that paused the goal', () => {
   })
 })
 
+describe('a goal that used up its budget', () => {
+  const raised = (amount: number, goesOn?: boolean): Proposal => ({
+    kind: 'revise',
+    changes: [
+      {
+        op: 'replace',
+        id: 'X1',
+        entry: {
+          statement: '预算用尽',
+          kind: 'budget',
+          limits: [{ amount, unit: 'rounds' }],
+          deliver: '当前的结果',
+          counts: 'failure',
+        },
+      },
+    ],
+    ...(goesOn === undefined ? {} : { goesOn }),
+  })
+  async function spent(rounds = 5) {
+    const made = world()
+    value(await made.goals.write(OWNER, made.direct()))
+    value(await made.goals.write(OWNER, made.direct({ operation: 'op-2', proposal: raised(5) })))
+    const read = await made.store.latest(TENANT, KEY)
+    const current = (read.kind === 'read' ? read.value : null) as GoalRecord
+    const pause = { by: 'verdict', row: 3, exit: 'X1', spent: 'rounds' }
+    await made.store.commit(TENANT, {
+      session: KEY,
+      expected: current.version,
+      next: { ...current, state: { ...current.state, status: 'paused', rounds, pause } } as never,
+    })
+    made.sessions.woken.length = 0
+    const { direct, goals } = made
+    return {
+      ...made,
+      resume: () => goals.command(OWNER, { session: SESSION, command: { kind: 'resume' } }),
+      raise: (amount: number, goesOn?: boolean) =>
+        goals.write(OWNER, direct({ operation: 'op-3', proposal: raised(amount, goesOn) })),
+    }
+  }
+  const USED_UP = { kind: 'state', reason: 'budget-used-up' }
+
+  it('goes on in the write that gives it more, and the session is told to resume', async () => {
+    const { raise, sessions } = await spent()
+    const after = value(await raise(8, true))
+    expect(after.state).toMatchObject({ status: 'active', revision: 3, rounds: 5 })
+    expect(sessions.woken.map(({ kind }) => kind)).toEqual(['resume'])
+  })
+
+  it('stays stopped when it was given no more than it used, whatever the write asks', async () => {
+    const { raise, resume, sessions } = await spent(6)
+    expect(refusal(await resume())).toEqual(USED_UP)
+    expect(value(await raise(6, true)).state).toMatchObject({ status: 'paused', revision: 3 })
+    expect(refusal(await resume())).toEqual(USED_UP)
+    expect(sessions.woken).toEqual([])
+  })
+
+  it('given more without going on it waits for the person to resume it', async () => {
+    const { raise, resume, sessions } = await spent()
+    expect(value(await raise(8)).state.status).toBe('paused')
+    expect(sessions.woken).toEqual([])
+    expect(value(await resume())?.state.status).toBe('active')
+    expect(sessions.woken.map(({ kind }) => kind)).toEqual(['resume'])
+  })
+
+  it('settles by that exit when the person would rather', async () => {
+    const { goals } = await spent()
+    const command = { kind: 'settle-by-exit', exit: 'X1' } as const
+    expect(value(await goals.command(OWNER, { session: SESSION, command }))?.state).toMatchObject({
+      outcome: { kind: 'exit', exit: 'X1', counts: 'failure' },
+    })
+  })
+})
+
 describe('a write somebody else got ahead of', () => {
   /** A world whose first commits find that somebody wrote meanwhile. */
   function racing(times: number) {

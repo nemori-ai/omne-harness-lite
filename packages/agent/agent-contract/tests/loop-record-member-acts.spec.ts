@@ -119,6 +119,37 @@ describe('what a member of the end has done for it, on a loop execution record',
     expect(ruleOf([...entries, member()])).toBe('member-waits')
   })
 
+  // An extension at a point of the action concludes while the action is still open: the action waits for the point, not
+  // the other way round.
+  it('lets the extensions at the points of the action itself conclude', () => {
+    const own = (point: 'before_action' | 'after_action', index = 0): LoopRecordEntry => ({
+      ...(member(index) as Extract<LoopRecordEntry, { kind: 'agent-member' }>),
+      point,
+      action: ACT,
+    })
+    const released = [
+      ...OPENED,
+      asks(),
+      pass('before_action', ['guard']),
+      own('before_action'),
+      passed('before_action'),
+      judged('allowed'),
+      sent,
+    ]
+    expect(ruleOf(released)).toBeNull()
+    const viewed = [
+      ...released,
+      pass('after_action', ['view', 'log']),
+      own('after_action'),
+      own('after_action', 1),
+      passed('after_action'),
+      received,
+    ]
+    expect(ruleOf(viewed)).toBeNull()
+    expect(ruleOf([...viewed.slice(0, -1), member()])).toBe('member-waits')
+    expect(ruleOf([...viewed, member(0), member(1), passed('before_terminal')])).toBeNull()
+  })
+
   it('goes on once it was denied, or only judged where no more was asked for', () => {
     const denied: LoopRecordEntry = {
       kind: 'slot',
