@@ -292,6 +292,40 @@ describe('omne ext impact and publish of a directory', () => {
     expect(sent('begin-asset-upload')).toEqual([])
   })
 
+  it.each([
+    [{ outcome: 'succeeded', body: { version: 'v', references: [] } }, 0, '+ it would be taken'],
+    [
+      { outcome: 'invalid', body: { reason: 'auth-unknown' } },
+      3,
+      '! it would be refused: auth-unknown',
+    ],
+  ])('impact of a body asks its rules and writes nothing: %j', async (judged, code, line) => {
+    const { sent } = await loggedIn(seen => (seen.operation === 'check-asset' ? judged : undefined))
+    const done = await cli('ext', 'impact', 'mcp:docs', '--data', '{"auth":"magic"}')
+    expect([done.code, done.stdout]).toEqual([code, `mcp docs, publish:\n  ${line}\n`])
+    expect(sent('check-asset')).toEqual([
+      {
+        tenant: tenantText,
+        category: 'mcp',
+        name: 'docs',
+        content: { kind: 'data', body: { auth: 'magic' } },
+      },
+    ])
+  })
+
+  it('a directory for a kind made from a body is told how to give it', async () => {
+    await loggedIn(seen =>
+      seen.operation === 'begin-asset-upload'
+        ? { outcome: 'invalid', body: { reason: 'not-a-directory-category' } }
+        : undefined,
+    )
+    const done = await cli('ext', 'impact', 'mcp:docs', '--dir', directory())
+    expect([done.code, done.stderr]).toEqual([
+      2,
+      'omne ext impact: a mcp is made from a body, not from a directory: give it with --data <JSON|@file>\n',
+    ])
+  })
+
   it('publish is the create of omne asset: the same requests, committed', async () => {
     const { sent } = await loggedIn(seen => upload(seen))
     await cli('ext', 'publish', 'plugin:notes', '--dir', directory())

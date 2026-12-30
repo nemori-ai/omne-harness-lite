@@ -465,6 +465,24 @@ describe('delegate-login', () => {
     expect(readLogin()).toEqual(own)
   })
 
+  it('what is denied to it is said to be of the person, once a run, and no such word is said to the person', async () => {
+    const service = await serve(answering('query-own-memberships', 'denied'))
+    await login(service)
+    const into = join(root, 'given')
+    await cli(given(into))
+    const theirs = await cli(['query-own-memberships', '--home', into])
+    expect(theirs).toMatchObject({ code: 3 })
+    expect(theirs.stderr).toContain('this login was given to Codex')
+    expect(theirs.stderr).toContain('identity query-own-memberships takes the login of the person')
+    expect((await cli(['query-own-memberships'])).stderr).toBe('')
+  })
+
+  it('--help of a command is its own line, asked of no server', async () => {
+    const result = await cli(['setting', 'list', '--help'])
+    expect(result).toMatchObject({ code: 0, stderr: '' })
+    expect(result.stdout).toMatch(/^omne setting list\|set/u)
+  })
+
   it('refuses the directory of the own login before it sends anything, and saves nothing when denied', async () => {
     const service = await serve(answering('delegate-login', 'denied'))
     await login(service)

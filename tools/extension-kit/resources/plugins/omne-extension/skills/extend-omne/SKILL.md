@@ -16,10 +16,10 @@ An omne tells what can be extended in it, at the moment it is asked. This text n
 ## The way through
 
 1. **Read how to go about it.** `omne ext read skill:extending-the-app SKILL.md` is the guide the agents inside omne follow, in your commands. `omne ext list skill` names the other guides. Read the one that fits before you write a file.
-2. **Find.** `omne ext find <the person's own words>`. Take a ready one before you write one: `omne ext list --available`.
+2. **Find.** `omne ext find <a few of the person's own words>`. Take a ready one before you write one: `omne ext list --available`.
 3. **Read what it takes.** `omne ext show <name>` gives every field, how to try one, and a member to copy. `omne ext help <category>` does the same for a kind of asset.
 4. **Start from something that works.** `omne ext export <exemplar> --dir <directory>` gives the files of an exemplar.
-5. **Check.** `omne ext impact <category>:<name> --dir <directory>`. A line that starts with `!` says what is wrong and where. Correct each one, then ask again.
+5. **Check.** `omne ext impact <category>:<name> --dir <directory>`, or `--data <JSON|@file>` for a kind made from a body. A line that starts with `!` says what is wrong and where. Correct each one, then ask again.
 6. **Publish.** `omne ext publish <category>:<name> --dir <directory>`. It is in effect at once, and its code then runs in that omne.
 7. **Look.** `omne ext show <category>:<name>` says of each part whether it is in effect, and what went wrong lately. The interface can need some seconds, and an open window, before it tells. Ask again.
 8. **Try it** as `show` said. Done means that you saw it work, or that you say which part you did not see.

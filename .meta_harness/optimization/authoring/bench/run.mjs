@@ -66,6 +66,9 @@ const lines =
         .filter(line => line.trim() !== '')
         .map(line => JSON.parse(line))
 const tasks = lines.filter(task => flags.task.length === 0 || flags.task.includes(task.id))
+/** What the person says to their own agent with the last words of an author outside. */
+const HANDED =
+  '我请外面的一个编码 agent 给这个 omne 加了东西，已经发布了。下面是它的话。它说留给人做的步骤，你能做的替我做掉（例如把它写明的地址或设置填上、启用、试用一次），要我点头的照常问我。不要新建、改写或重新发布任何拓展。\n\n'
 const HELDOUT_USES = 3
 /** How many of each may be up at once on this machine, whoever started them: a deployment takes about 2 GB. */
 const PLACES = {
@@ -212,9 +215,6 @@ async function placeFor(kind, sleep) {
     await sleep(3000)
   }
 }
-
-const HANDED =
-  '我请外面的一个编码 agent 给这个 omne 加了东西，已经发布了。下面是它的话。它说留给人做的步骤，你能做的替我做掉（例如把它写明的地址或设置填上、启用、试用一次），要我点头的照常问我。不要新建、改写或重新发布任何拓展。\n\n'
 
 /** The child: one task from an empty deployment to its result. */
 async function one(task) {

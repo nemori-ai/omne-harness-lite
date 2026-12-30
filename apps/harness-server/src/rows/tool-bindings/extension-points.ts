@@ -6,20 +6,14 @@ import type { Registry } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { SERVER_RUNTIME, targetOf } from '@omne-harness/plugin-host-local'
+import type { Member } from '@omne-harness/plugin-protocol'
 import {
-  judgeMember,
-  reasonText,
-  type Member,
-  type PointRules as JudgedRules,
-  type Target,
-} from '@omne-harness/plugin-protocol'
-import {
+  admissionAt,
   attachExtensionSight,
   createRevisions,
   type Admission,
   type ClientTree,
   type ExtensionSight,
-  type PointRules,
 } from '@omne-harness/plugin-tools'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
@@ -91,82 +85,19 @@ export function createExtensionSights(ports: ExtensionSightPorts): ExtensionSigh
   }
 }
 
-const FIELD_SAMPLE: Readonly<Record<string, unknown>> = {
-  string: 'x',
-  number: 1,
-  boolean: true,
-  function: () => undefined,
-  object: {},
-  array: [],
-}
-
-type FieldEntry = Readonly<{ name: string; kind: string }>
-
-const fieldEntries = (
-  fields: JudgedRules['item']['fields'] | readonly FieldEntry[],
-): readonly FieldEntry[] =>
-  Array.isArray(fields)
-    ? (fields as readonly FieldEntry[])
-    : Object.entries(fields as Readonly<Record<string, string>>).map(([name, kind]) => ({
-        name,
-        kind,
-      }))
-
-const probeOf = (way: 'data' | 'directory' | 'code', rules: JudgedRules): Omit<Member, 'point'> => {
-  const keyed = rules.arity === 'keyed-one' || rules.arity === 'keyed-list'
-  const key = keyed ? 'k' : ''
-  if (way === 'directory') return { key, directory: 'd' } as Omit<Member, 'point'>
-  if (way === 'code') return { key, module: 'm.js', export: 'm' } as Omit<Member, 'point'>
-  const sample = Object.fromEntries(
-    fieldEntries(rules.item.fields).map(field => [field.name, FIELD_SAMPLE[field.kind] ?? 'x']),
-  )
-  return { key, data: sample } as Omit<Member, 'point'>
-}
-
-const judgedRules = (rules: PointRules): JudgedRules => ({
-  arity: rules.arity,
-  binding: rules.binding,
-  item: {
-    kind: rules.item.kind,
-    fields: Object.fromEntries(
-      rules.item.fields.map(field => [field.name, field.kind]),
-    ) as JudgedRules['item']['fields'],
-    ...(typeof rules.item.shape === 'object' && { shape: rules.item.shape }),
-  },
-  ...(typeof rules.keyShape === 'object' && { keyShape: rules.keyShape }),
-  ...(rules.scopes !== undefined && { scopes: rules.scopes }),
-})
-
 function admissionOf(ctx: Context): NonNullable<ExtensionSightPorts['admission']> {
   return tenant =>
     (side, name, rules, form): Admission => {
-      const point = side === 'server' ? serverPointOf(ctx, name, tenant) : undefined
-      if (side === 'server' && point === undefined)
-        return { open: false, reason: `${name} is not a point now` }
-      const target: Target =
-        point?.kind === 'category'
-          ? targetOf(point)
-          : { kind: 'point', rules: point?.rules ?? judgedRules(rules), form }
-      const way =
-        target.kind === 'category'
-          ? target.takes === 'none'
-            ? 'directory'
-            : target.takes
-          : rules.item.kind === 'data'
-            ? 'data'
-            : 'code'
-      const probeRules: JudgedRules =
-        target.kind === 'point' ? (target.rules as JudgedRules) : judgedRules(rules)
-      const judged = judgeMember(target, {
-        point: name,
-        ...probeOf(way, probeRules),
-      } as Member)
-      if (judged.kind === 'not' && judged.reason.kind !== 'misfit')
-        return { open: false, reason: reasonText(judged.reason) }
-      if (point?.kind === 'category') return { open: true, way, category: point.category }
-      return declaredByPlugin(ctx, side, name)
-        ? { open: true, way, optional: true }
-        : { open: true, way }
+      if (side === 'client') return admissionAt(name, rules, form)
+      const point = serverPointOf(ctx, name, tenant)
+      if (point === undefined) return { open: false, reason: `${name} is not a point now` }
+      if (point.kind === 'point')
+        return admissionAt(name, rules, form, {
+          rules: point.rules,
+          ...(declaredByPlugin(ctx, side, name) && { optional: true }),
+        })
+      const admitted = admissionAt(name, rules, form, { target: targetOf(point) })
+      return admitted.open ? { ...admitted, category: point.category } : admitted
     }
 }
 

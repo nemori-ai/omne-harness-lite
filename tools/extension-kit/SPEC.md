@@ -4,7 +4,8 @@
 
 ## 术语
 
-开发包、目录快照、启动件的定义归[统一语言](../../.meta_harness/design/ubiquitous_language/README.md)。
+- **目录快照**：某个提交的 omne 的两棵拓展树对一个什么都没持有的租户说的自己，写成数据。
+- **启动件**：装进 Claude Code 或 Codex 的一个小插件，教它怎样问 omne。
 
 ## 有什么
 

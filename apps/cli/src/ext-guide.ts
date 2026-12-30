@@ -4,7 +4,7 @@ export const EXT_GUIDE = `omne ext: extend omne from outside.
 Everything here is asked of the omne you are logged in to, at the moment you ask. Do not guess a name or a field.
 
 Learn
-  omne ext find <words>                     Points, interface parts, exemplars and categories by the words a person would use.
+  omne ext find <words>                     A few words, 200 characters at most. Points, interface parts, exemplars and categories by the words a person would use.
   omne ext tree [--side server|client] [--under <host>] [--depth <n>]
   omne ext show <name>                      A point, a part, a port (plugin.ports/<port>) or a protocol (<name>/v<major>): what it takes to every field, a member to copy, how to try one.
   omne ext categories                       The kinds of assets there are, and when to make which.
@@ -15,7 +15,7 @@ Learn
 Make
   omne ext export <category>:<name> --dir <directory>
                                             The files of an exemplar, or of one held here, to work from.
-  omne ext impact <category>:<name> --dir <directory>
+  omne ext impact <category>:<name> --dir <directory> | --data <JSON|@file>
                                             What publishing it would do. A line that starts with ! says what is wrong and where; the exit code is then 3.
   omne ext publish <category>:<name> --dir <directory> | --data <JSON|@file>
                                             Publishes it for this tenant; a new one is in effect at once.

@@ -257,7 +257,7 @@ async function runHoldingChange(context: Context, capability: Capability): Promi
   return answer(context, result, operation)
 }
 
-async function dataOf(given: string): Promise<JsonTree | string> {
+export async function dataOf(given: string): Promise<JsonTree | string> {
   let text = given
   if (given.startsWith('@')) {
     try {

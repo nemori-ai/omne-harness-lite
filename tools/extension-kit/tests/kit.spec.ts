@@ -140,6 +140,9 @@ describe('an author with the kit alone', () => {
       if (speaksInside(out)) inside.push(words.join(' '))
     }
     expect(inside).toEqual([])
+    const page = await kit('show', 'shell.pages')
+    expect(page.out).toMatch(/^plugins: open\. A member gives code/mu)
+    expect((await kit('show', 'shell.gate')).out).toMatch(/^plugins: closed\. /mu)
     for (const wrong of [['fnd'], ['show'], ['check'], ['tree', '--sied', 'server']])
       expect(await kit(...wrong)).toMatchObject({
         code: 2,

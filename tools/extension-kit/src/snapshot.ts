@@ -20,6 +20,7 @@ import {
   type ToldByClient,
 } from '@omne-harness/plugin-host-local'
 import {
+  admissionAt,
   askExtensionPoints,
   createRevisions,
   type Admission,
@@ -38,6 +39,7 @@ export type Snapshot = Readonly<{
   commit: string
   registry: Registry
   runtime: string
+  /** Whether a plugin may put on each point of the server. */
   admissions: Readonly<Record<string, Admission>>
   protocols: readonly ProtocolShown[]
   points: readonly KnownPoint[]
@@ -174,8 +176,10 @@ export function offlineOf(written: Snapshot): Offline {
     server: () => snapshot.registry,
     clients: () => clientsOf(snapshot),
     revisions,
-    admission: (_side, name) =>
-      snapshot.admissions[name] ?? { open: false, reason: `${name} is not a point here` },
+    admission: (side, name, rules, form) =>
+      side === 'client'
+        ? admissionAt(name, rules, form)
+        : (snapshot.admissions[name] ?? { open: false, reason: `${name} is not a point here` }),
     protocol: (name, major) => shown.get(`${name}/v${String(major)}`) ?? 'not-found',
     protocols: () => [...shown.keys()],
     serverRuntime: () => snapshot.runtime,

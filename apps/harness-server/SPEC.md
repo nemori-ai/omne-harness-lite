@@ -434,6 +434,8 @@
 - 通话的接听：一行 `live` 装 `@omne-harness/live` 的接听登记，提供设备这一侧的 `liveLegs` 与 Model 的握手端口 `modelLiveHandshake`，登记通话两边转话的输入来源。交 offer 成立之后，这一行以交 offer 的那次登录换出成员主体，照 [Live 的规格](../../packages/live/SPEC.md#建前台)核过，才以 Live 的系统主体建通话前台。接听等调用来取的期限与结束后留多久是这一行的配置，缺省各 30 秒。行 `model-host` 的 live 调用与发送那一步每次现取握手端口；发送那一步等它的窗口是开会话的期限（`LIVE_OPEN_MS`）。OpenAI 的供应商正文带直连的端点 `live-sessions-direct`，旁路在它下面。行停下时没结束的接听各以活体丢失结束。规则归 [Live 的规格](../../packages/live/SPEC.md)。
 - `interface-access` 行装界面检视的接入插件与在途请求的账，`interface-tools` 的工具 `AppView` 在工具的发行清单里，声明能力 `interface.inspect`，经这一行问。存图的口接 Tool 的图像预算与产出。general-purpose 随官方工具常驻它，`coding` 经 `Tools` 搜到它；动作规则里有它按工具名的允许，同别的发行工具。规则归[界面检视的规格](../../packages/interface/SPEC.md)。Files 的读媒体端口由 `media-adapters` 的读取实现接上，读写媒体经 `media-tool-store` 那一行给的口，解码用执行环境的 `video` 成员；解码器的配置给 ffmpeg 与 ffprobe 的路径，缺省取环境变量 `OMNE_FFMPEG`、`OMNE_FFPROBE`，都没有时为空，此时 Files 的读媒体端口不在。发行不打包这两个可执行文件。模型家族的装配把 Files 的 `open` 作为每个对话家族的视频读取（`reader`）。规则归[媒体的规格](../../packages/media/SPEC.md)与[模型的规格](../../packages/model/SPEC.md#模态转换与工具声明)。
 - 服务端的底存在运维者给的目录里（`floorDirectory`，本机档是状态目录下 `plugin-floor/`），一个租户一个文件，文件名是租户名的 UTF-8 十六进制。文件先写到旁边再改名替换，进程在任何时刻没了，留下的都是完整的一份。从第一次去装到这一次安定，文件记着「在装」；每一份都有了结局、服务又撑过两秒才算安定。有序的停止把「在装」改回去，不算倒下。被底停掉时诊断写明租户与停掉的几份。进程级的未接住异常处理器在退出前记下这一刻正在执行哪一份 plugin 的调用，也写进这个文件；拉起之后，底把它算作那一份的一次倒下。plugin 自己起的定时器里抛出的归不准，不写进任何一份的记录，照进程倒下处理。
+- 外面的作者问拓展的两个端口（[plugin](../../packages/plugin/SPEC.md#外面的作者)、[资产](../../packages/assets/SPEC.md#外面的作者)）由 `tool-bindings` 行接到两个工具用的同一个函数上，主体与租户取自这次调用。从没发布过东西的租户当作什么都没持有，不答依据不可用。
+- [受限登录](../../packages/identity/SPEC.md#受限登录)的主体只在资产的准入与发布者这两处认得，别处一律当作不认识的主体拒绝。
 
 ### 派发
 

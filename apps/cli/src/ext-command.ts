@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { assetsProtocol } from '@omne-harness/assets-protocol'
 import { pluginProtocol } from '@omne-harness/plugin-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
-import { capabilityOf, runAsset } from './asset-command.ts'
+import { capabilityOf, dataOf, runAsset } from './asset-command.ts'
 import { readableFilesOf, stageFiles, type AssetCall, type Broken } from './asset-upload.ts'
 import type { CliOutput, CommandEnvironment, CommandSpec, ExitCode } from './cli-types.ts'
 import {
@@ -42,7 +42,11 @@ const RULES = {
   help: { words: [0, 1] },
   read: { words: [1, 2], wants: '<category>:<name>' },
   export: { words: [1, 1], wants: '<category>:<name>', accepted: ['--dir'], required: ['--dir'] },
-  impact: { words: [1, 1], wants: '<category>:<name>', accepted: ['--dir', '--change'] },
+  impact: {
+    words: [1, 1],
+    wants: '<category>:<name>',
+    accepted: ['--dir', '--data', '--change'],
+  },
   install: { words: [1, 1], wants: '<name>', switches: ['--replace'] },
   add: { words: [1, 1], wants: '<git address>#<commit>', accepted: ['--path', '--as'] },
   result: { words: [1, 1], wants: '<operation>' },
@@ -218,7 +222,12 @@ async function impactOf(
   const { category, name } = asked
   const upload = { call: assetCall(context), tenant, operation, capability: { category, name } }
   const staged = await stageFiles(upload, files)
-  if (staged !== 'staged') return { code: answer(context, staged), operation }
+  if (staged !== 'staged') {
+    const { reason } = Object(staged.kind === 'response' ? staged.body : {}) as { reason?: string }
+    if (reason !== 'not-a-directory-category') return { code: answer(context, staged), operation }
+    const instead = `a ${category} is made from a body, not from a directory: give it with --data <JSON|@file>`
+    return { code: usageError(output, `omne ext ${action}: ${instead}\n`), operation }
+  }
   const told = await askExtensions(context, 'impact', { ...asked, dir: name }, operation)
   const code = answer(context, told)
   return { code: code === 0 && FAULT.test(textOf(told) ?? '') ? 3 : code, operation }
@@ -228,8 +237,28 @@ async function impactOf(
 const giveBack = (context: Context, upload: string): Promise<CallResult> =>
   assetCall(context)('discard-asset-upload', { tenant: context.tenant, upload })
 
+/** A category made from a body has no files to read: its rules judge the body, and nothing is written. */
+async function checkData(context: Context, held: Held, given: string): Promise<ExitCode> {
+  const { output, tenant } = context
+  const body = await dataOf(given)
+  if (typeof body === 'string') return usageError(output, `omne ext impact: ${body}\n`)
+  const content = { kind: 'data' as const, body }
+  const result = await assetCall(context)('check-asset', { tenant, ...held, content })
+  if (
+    result.kind !== 'response' ||
+    (result.outcome !== 'succeeded' && result.outcome !== 'invalid')
+  )
+    return answer(context, result)
+  const { reason } = result.body as { reason?: string }
+  const says = reason === undefined ? '+ it would be taken' : `! it would be refused: ${reason}`
+  output.stdout(`${held.category} ${held.name}, publish:\n  ${says}\n`)
+  return reason === undefined ? 0 : 3
+}
+
 async function runImpact(context: Context, held: Held): Promise<ExitCode> {
   const { values } = context
+  const data = values.get('--data')
+  if (data !== undefined) return checkData(context, held, data)
   const directory = values.get('--dir')
   const change = values.get('--change')
   const asked = { ...held, ...(change !== undefined && { change }) }

@@ -2,7 +2,7 @@
 id: PD-assets-and-rules
 title: 资产与规则
 status: draft
-revision: 18
+revision: 19
 relations:
   supersedes: []
   depends-on: []

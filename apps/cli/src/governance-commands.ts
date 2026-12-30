@@ -339,6 +339,7 @@ const delegateLogin: GovernanceCommand = {
                 tenantId: text(result.body, 'tenantId'),
                 loginProof: text(result.body, 'loginProof'),
                 loginId: text(result.body, 'loginId'),
+                delegate,
               }),
             )
           : undefined,

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, promisify } from 'node:util'
-import { outsideWords, speaksInside } from '@omne-harness/cli'
+import { outsideWords } from '@omne-harness/cli'
 import { build } from 'esbuild'
 import type { Snapshot } from './snapshot.ts'
 import { declarationsOf } from './types.ts'
@@ -25,6 +25,7 @@ function run(command: string, args: readonly string[], cwd: string): string {
 }
 
 const execute = promisify(execFile)
+const TELLS_HOW = /OmneExtension(?:s|Points)\b/u
 
 /** Has each place write what it can read; the two are apart, so they run together. */
 async function dumpTo(directory: string): Promise<void> {
@@ -55,7 +56,7 @@ function writeGuides(out: string): void {
   rmSync(guides, { recursive: true, force: true })
   const files = run('git', ['ls-files', 'packages/*/*/skills/*/SKILL.md'], TREE).split('\n')
   for (const file of files) {
-    if (!speaksInside(readFileSync(join(TREE, file), 'utf8'))) continue
+    if (!TELLS_HOW.test(readFileSync(join(TREE, file), 'utf8'))) continue
     const from = join(TREE, dirname(file))
     const to = join(guides, basename(from))
     for (const path of run('git', ['ls-files'], from).split('\n')) {

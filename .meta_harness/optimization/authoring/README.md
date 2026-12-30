@@ -71,6 +71,14 @@ node $B/report.mjs --results <out>/results.jsonl --judged <out>/judged.jsonl [--
 - 核对脚本收到的除了系统与桌面，还有每句话之后的一份快照（`after`）与开跑前那一份（`began`），「做了再撤」这种终态等于起点的任务靠它判；要每句话之后看一眼的，任务另导出一个 `each`。
 - 核对脚本对系统说话时可以带附件，也可以先把那个会话调成要询问的模式：会话缺省不询问，声明成「询问」的关口不会出卡。
 
+### 外部一组
+
+`--outside <型号>` 把动手的人换成 omne 之外的 agent：容器里的 Codex，只有一个 shell、[启动件](../../../tools/extension-kit/SPEC.md)那份技能和 `omne` 这个命令。容器里没有 omne 的任何文件；`omne` 把每次调用带到宿主上跑，用的是人给它的一份受限登录。能读到源码的几个网址在容器里解析不到。题面与核对脚本和里面那一组相同。
+
+- 核对两次。先在它做完时判一次，记在 `alone`。没过时，把它的话原样交给这个 omne 里的 agent，让它替人做掉留给人的步骤（填地址、启用、试用），再判一次。里面的 agent 改动了外面发布的东西时记 `handed.remade`，这一题不算外面做成。
+- `outside` 里有它调了哪些命令、哪些没成、答复说了什么，归因从这里读。
+- Linux 上能跑：围栏只管里面的 agent 的 shell，外部一组没有它。服务端起命令要用户的 systemd 会话，带界面的任务要一块屏，用 `xvfb-run` 起。要 `docker` 与 `codex`。
+
 ## 最近一次读数
 
 > 第 5 轮审读之后，这一节的开发集读数量的是剥除之前的产品，且带着对开发题的拟合，见 [r05](rounds/r05/README.md)。留出集读数（第 4 轮 67/72）同样量的是剥除之前的那一版。
@@ -94,6 +102,7 @@ node $B/report.mjs --results <out>/results.jsonl --judged <out>/judged.jsonl [--
 | `rounds/` | 各轮次的逐题缺口归因与改动记录（`r00/`、`r01/`……） |
 | `sources.md` | 来源登记 |
 | `bench/run.mjs` | 跑一个集：每个任务一个围栏里的部署，说话、答卡、审计、核对，写 `results.jsonl` |
+| `bench/outside.mjs`、`bench/outside/` | 外部一组：容器、转发 `omne` 的桥、它调过什么 |
 | `bench/fence.mjs` | 围栏：一次运行的 shell 与规则 |
 | `bench/audit.mjs` | 越界读的审计 |
 | `bench/checklib.mjs` | 核对脚本用的库：以人的身份读系统的状态，以人的身份在桌面上看 |
