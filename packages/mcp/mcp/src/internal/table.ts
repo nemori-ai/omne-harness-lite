@@ -57,6 +57,8 @@ export type TableRuntime = Readonly<{
   afterExit?: (error: unknown) => void
   /** Told when a connection of the tenant becomes lost, degraded or ready again, so a status page reads it anew. */
   changed?: (tenant: TenantId) => void
+  /** Told when an endpoint was judged withdrawn, before its connections close: whoever holds a stream of it learns why it breaks. */
+  withdrawn?: (tenant: TenantId, holding: EndpointHolding) => void
 }>
 
 export type SharedRuntime = Readonly<{
@@ -88,6 +90,8 @@ export interface ConnectionTable<P> {
   currentOf(tenant: TenantId, holding: EndpointHolding): readonly Ensured[]
   stateOf(tenant: TenantId, holding: EndpointHolding): ConnectionState
   close(tenant: TenantId, holding: EndpointHolding): Promise<ReleaseReport>
+  /** Closes the endpoint the gate judged withdrawn. */
+  withdraw(tenant: TenantId, holding: EndpointHolding): Promise<ReleaseReport>
   closeAll(): Promise<readonly ClosedEndpoint[]>
   isShut(): boolean
   readonly runtime: SharedRuntime
@@ -392,6 +396,10 @@ export function createConnectionTable<P, S>(
     currentOf,
     stateOf,
     close,
+    withdraw(tenant, holding) {
+      runtime.withdrawn?.(tenant, holding)
+      return close(tenant, holding)
+    },
     closeAll,
     isShut: () => shut,
     runtime: { scope: { spawn: task => scope.spawn(task) }, startBound, changed: runtime.changed },

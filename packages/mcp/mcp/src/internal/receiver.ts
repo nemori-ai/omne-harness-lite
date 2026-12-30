@@ -41,6 +41,8 @@ export type ReceiverContext = Readonly<{
   /** A subscription made by this receiver's subscribe starts where the peer is; any other one with no position may have missed some. */
   fresh: boolean
   ready(): Promise<Ready>
+  /** The endpoint was judged withdrawn since this receiver began: `ready` then answers the end, whatever the endpoint is by now. */
+  withdrawn(): boolean
   changed(): void
   deliver(): void
   started(): void
@@ -257,8 +259,8 @@ async function marked(
   }
 }
 
-/** Ends the subscription with its reason in one commit; the consumer hears of it after what came before. */
-async function ended(context: ReceiverContext, reason: TerminationReason): Promise<void> {
+/** Ends the subscription with its reason in one commit; the consumer hears of it after what came before. False when the storage did not take it. */
+async function ended(context: ReceiverContext, reason: TerminationReason): Promise<boolean> {
   const at = context.clock.now().toISOString()
   const done = await ask(
     () => context.records.end(context.key, reason, at),
@@ -268,6 +270,7 @@ async function ended(context: ReceiverContext, reason: TerminationReason): Promi
     context.changed()
     context.deliver()
   }
+  return 'ok' in done
 }
 
 type Opened = Extract<Ready, { kind: 'ready' }>
@@ -285,10 +288,7 @@ async function opening(context: ReceiverContext): Promise<Opening> {
   if (read.ok === 'absent' || read.ok.state === 'terminated') return STOP
   const ready = await context.ready()
   if (context.signal.aborted) return STOP
-  if (ready.kind === 'ended') {
-    await ended(context, ready.reason)
-    return STOP
-  }
+  if (ready.kind === 'ended') return (await ended(context, ready.reason)) ? STOP : AGAIN
   if (ready.kind === 'waiting') {
     await marked(context, 'waiting', null)
     return AGAIN
@@ -304,7 +304,8 @@ async function afterward(
 ): Promise<'stop' | 'again' | 'progressed'> {
   if (end.kind === 'stopped') return 'stop'
   if (end.kind === 'terminated') {
-    await ended(context, end.reason)
+    const written = await ended(context, end.reason)
+    if (!written && end.reason === 'unavailable') return 'again'
     if (end.reason === 'type-gone' || end.reason === 'schema-changed') await ready.refetch()
     return 'stop'
   }
@@ -331,6 +332,8 @@ export async function receive(context: ReceiverContext): Promise<void> {
       next = await afterward(context, end, ready)
     }
     if (next === 'stop') return
+    // It ends at the opening: no wait stands between a stream closed for that and its end.
+    if (step.kind === 'open' && context.withdrawn()) continue
     attempt = next === 'progressed' ? 0 : attempt
     await context.pause(Math.min(250 * 2 ** attempt, context.bounds.backoffCapMs))
     attempt += 1

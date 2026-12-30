@@ -30,7 +30,10 @@ type Receiver<P> = {
   access: Access<P>
   ref: EndpointRef
   connectBound: Millis | undefined
+  readonly key: SubscriptionKey
   readonly stop: AbortController
+  /** The gate judged the endpoint withdrawn since this receiver began. */
+  withdrawn: boolean
 }
 
 export type Prepared<P> = Readonly<{
@@ -43,6 +46,7 @@ export type Prepared<P> = Readonly<{
 }>
 
 export const UNKNOWN = { kind: 'unknown' } as const
+const WITHDRAWN: Ready = { kind: 'ended', reason: 'unavailable' }
 
 const keyText = (key: SubscriptionKey): string =>
   JSON.stringify([
@@ -92,6 +96,7 @@ async function ensureIn<P>(
 }
 
 async function allowedFor<P, S>(gate: UseGate<P, S>, receiver: Receiver<P>) {
+  if (receiver.withdrawn) return 'no' as const
   const now = await admitForUse(gate, receiver.access, receiver.ref)
   if ('ok' in now) return 'yes' as const
   const { kind } = now.failure
@@ -161,16 +166,20 @@ export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P,
     return typeNamed(() => typesIn(ensured.ok), publish, name)
   }
 
-  async function ready(receiver: Receiver<P>, key: SubscriptionKey): Promise<Ready> {
+  async function ready(receiver: Receiver<P>): Promise<Ready> {
+    const found = receiver.withdrawn ? WITHDRAWN : await opened(receiver)
+    return receiver.withdrawn ? WITHDRAWN : found
+  }
+
+  async function opened(receiver: Receiver<P>): Promise<Ready> {
+    const { key } = receiver
     const ensured = await ensuredFor(receiver)
     if ('failure' in ensured) {
       const { kind } = ensured.failure
-      return kind === 'not-available-to-you' || kind === 'blocked'
-        ? { kind: 'ended', reason: 'unavailable' }
-        : { kind: 'waiting' }
+      return kind === 'not-available-to-you' || kind === 'blocked' ? WITHDRAWN : { kind: 'waiting' }
     }
     if (JSON.stringify(ensured.ok.catalogKey.account) !== JSON.stringify(key.account))
-      return { kind: 'ended', reason: 'unavailable' }
+      return WITHDRAWN
     const wire = ensured.ok.wire()
     const catalog = await typesIn(ensured.ok)
     if ('failure' in wire || 'failure' in catalog) return { kind: 'waiting' }
@@ -211,7 +220,9 @@ export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P,
       access: prepared.access,
       ref,
       connectBound: prepared.connectBound,
+      key,
       stop: new AbortController(),
+      withdrawn: false,
     }
     receivers.set(text, receiver)
     const deliver = () => nudge(prepared, key)
@@ -225,7 +236,8 @@ export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P,
       timer,
       signal: receiver.stop.signal,
       fresh,
-      ready: () => ready(receiver, key),
+      ready: () => ready(receiver),
+      withdrawn: () => receiver.withdrawn,
       changed: () => changes.changed(key.tenant, 'events'),
       deliver,
       started: () => started(),
@@ -256,6 +268,13 @@ export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P,
     void mine.then(yes => (yes ? nudge(prepared, key) : undefined))
   }
 
+  function withdrawn(tenant: SubscriptionKey['tenant'], holding: SubscriptionKey['holding']): void {
+    const text = tenantTextOf(tenant)
+    for (const receiver of receivers.values())
+      if (receiver.key.holding === holding && tenantTextOf(receiver.key.tenant) === text)
+        receiver.withdrawn = true
+  }
+
   function close(): void {
     closed = true
     deliveries.close()
@@ -263,5 +282,14 @@ export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P,
     receivers.clear()
   }
 
-  return { prepare, keyOf, typeFor, resume, stopReceiving, deliver: deliverTo, close }
+  return {
+    prepare,
+    keyOf,
+    typeFor,
+    resume,
+    stopReceiving,
+    deliver: deliverTo,
+    withdrawn,
+    close,
+  }
 }
