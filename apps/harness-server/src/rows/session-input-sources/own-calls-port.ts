@@ -95,9 +95,9 @@ export const ownCallsPortEntry = (ctx: Context) => ({
             },
           },
         },
-        says: 'the calls of the tools of your plugin in the session the caller works in, newest first; no other call and nothing the person said',
+        says: 'calls of your own tools in this session, newest first',
         answers:
-          'done with { calls: [{ call, tool, arguments, outcome, texts }] }: tool and arguments as the tool was called, also through Tools; outcome is completed, failed or stopped, and texts what it gave the model, both null for a call that has given nothing yet, such as the one that asks; calls far back are left out; refused with not-in-a-session or invalid; unavailable',
+          'done with { calls: [{ call, tool, arguments, outcome, texts }] }, no call of another plugin among them and nothing the person said: tool and arguments as the tool was called, also through Tools; outcome is completed, failed or stopped, and texts what it gave the model, both null for a call that has given nothing yet, such as the one that asks; calls far back are left out; refused with not-in-a-session or invalid; unavailable',
       },
     },
     example: '{"port": "own-calls", "method": "recent", "input": {"most": 5}}',
