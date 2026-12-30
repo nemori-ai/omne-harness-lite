@@ -585,6 +585,14 @@ export function operatorLayer(options: {
       },
       {
         kind: 'replace',
+        id: 'session-history-meaning',
+        config: {
+          root: join(dirname(options.storageRoot), 'history-index'),
+          models: join(dirname(options.storageRoot), 'history-meaning-models'),
+        },
+      },
+      {
+        kind: 'replace',
         id: 'media-storage-local',
         config: { root: join(dirname(options.storageRoot), 'media') },
       },

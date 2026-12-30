@@ -60,6 +60,7 @@ describe('search-history', () => {
     ['with a literal that is no text', { ...least, content: { ...literals, all: [7] } }],
     ['with content of an unknown kind', { ...least, content: { kind: 'glob', pattern: '*' } }],
     ['with sixty-five words of other languages', { ...least, elsewhere: Array(65).fill('x') }],
+    ['with more ways of saying it than fit', { ...least, said: Array(33).fill('x') }],
     ['with a word for whether the closest are wanted', { ...least, closest: 'yes' }],
     ['with a pattern and no case flag', { ...least, content: { kind: 'regex', pattern: 'a' } }],
     ['with an entry kind that cannot be searched', { ...least, kinds: ['message.delivered'] }],
@@ -133,7 +134,10 @@ describe('reword-search', () => {
     expectRoundTrip(reword.body, { tenant, text: '邮箱' })
     expectRoundTrip(reword.outcomes.succeeded, { words: ['email', 'opt-in'] })
     expectRoundTrip(reword.outcomes.succeeded, { words: [] })
+    const told = { words: ['email'], said: ['It asks for an email.'] }
+    expectRoundTrip(reword.outcomes.succeeded, told)
     expectRoundTrip(search.body, { ...least, closest: true, elsewhere: ['email', 'opt-in'] })
+    expectRoundTrip(search.body, { ...least, closest: true, said: told.said })
     expect(readSample(reword.body, { tenant, text: '' }).ok).toBe(false)
   })
 })

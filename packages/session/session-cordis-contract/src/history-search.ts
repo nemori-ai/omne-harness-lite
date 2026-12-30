@@ -1,8 +1,10 @@
 import { type Context, Service } from '@deepseek-ai/cordis'
+import type { TenantId } from '@omne-harness/legal-identity'
 import type {
   HistoryIndex,
   HistoryLogReader,
   HistorySearch,
+  MeaningStanding,
   SearchCursorSeal,
 } from '@omne-harness/session-search'
 
@@ -15,6 +17,16 @@ export abstract class SessionHistoryIndexService extends Service {
   abstract readonly index: HistoryIndex
 }
 export const sessionHistoryIndexKey = SessionHistoryIndexService.provide
+
+/** Finds messages by what they are about. Nothing needs it: without it, the search goes by the words. */
+export abstract class SessionHistoryMeaningService extends Service {
+  static readonly provide = 'sessionHistoryMeaning'
+  constructor(ctx: Context) {
+    super(ctx, SessionHistoryMeaningService.provide)
+  }
+  abstract standing(tenant: TenantId): Promise<MeaningStanding>
+}
+export const sessionHistoryMeaningKey = SessionHistoryMeaningService.provide
 
 /** How the history search reads the session logs; the session storage provides it. */
 export abstract class SessionHistoryLogService extends Service {
@@ -39,19 +51,22 @@ export const sessionSearchCursorsKey = SessionSearchCursorsService.provide
 /** The history search of a tenant: every page asks the access check anew. */
 export abstract class SessionSearchService<P = unknown>
   extends Service
-  implements HistorySearch<P>
+  implements Pick<HistorySearch<P>, 'search'>
 {
   static readonly provide = 'sessionSearch'
   constructor(ctx: Context) {
     super(ctx, SessionSearchService.provide)
   }
   abstract readonly search: HistorySearch<P>['search']
+  /** One that cannot tell the languages of a history leaves this out. */
+  readonly languages?: HistorySearch<P>['languages']
 }
 export const sessionSearchKey = SessionSearchService.provide
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
     sessionHistoryIndex: SessionHistoryIndexService
+    sessionHistoryMeaning: SessionHistoryMeaningService
     sessionHistoryLog: SessionHistoryLogService
     sessionSearchCursors: SessionSearchCursorsService
     sessionSearch: SessionSearchService<unknown>

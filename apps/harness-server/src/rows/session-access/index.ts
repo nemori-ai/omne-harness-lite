@@ -57,7 +57,15 @@ import { resourceSelections } from './resource-selections.ts'
 import { keptValues } from './kept-values.ts'
 import { loopSelections, loopTargets } from './loops.ts'
 import { openedWork } from './opened-work.ts'
-import { searchRewording, searchRewordingConfig } from './search-rewording.ts'
+import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
+import { independentValuesOf } from '../governance/independent-values.ts'
+import {
+  searchRereading,
+  searchRereadingConfig,
+  searchRewording,
+  searchRewordingConfig,
+} from './search-rewording.ts'
+import { REREAD, searchSettings, searchSettingsPlugin } from './search-settings.ts'
 import { sessionSettings } from './session-settings.ts'
 import { sessionPermissionModes } from './permission-modes.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
@@ -79,6 +87,7 @@ export const sessionAccessConfig = z
       .min(1)
       .default(() => [100, 300, 1000, 3000]),
     rewording: searchRewordingConfig,
+    rereading: searchRereadingConfig,
   })
   .refine(config => config.defaultListLimit <= config.maxListLimit, {
     message: 'defaultListLimit must not exceed maxListLimit',
@@ -260,6 +269,11 @@ export function sessionAccessRowWith(
     defaultDefinition: ctx => ctx.get(definitionMappingsKey)?.defaultDefinition,
     listing: sessionListingOf,
     rewording: (ctx, { rewording }) => searchRewording(ctx, rewording),
+    rereading: (ctx, { rereading }) =>
+      searchRereading(ctx, rereading, async tenant => {
+        const settings = ctx.get(tenantIndependentSettingsKey, false)
+        return (await independentValuesOf(settings, tenant, searchSettings)).get(REREAD) === true
+      }),
     causes: runFailureCauses,
     modelTargets,
     workspaceTargets,
@@ -290,6 +304,7 @@ export function sessionAccessRowWith(
       Config: sessionAccessConfig,
       async apply(ctx: Context, config: z.infer<typeof sessionAccessConfig>) {
         ctx.plugin(sessionCommandsPlugin(principalFacts))
+        ctx.plugin(searchSettingsPlugin)
         await plugin.apply(ctx, config)
       },
     },

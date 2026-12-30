@@ -143,7 +143,7 @@ function reads(overrides: Partial<Record<keyof BoundSessions, unknown>> = {}) {
         complete: true,
         incomplete: null,
         nowhere: [],
-        unasked: [],
+        languages: ['English'],
         unplaced: 0,
       },
     })),
@@ -264,14 +264,14 @@ describe('the Sessions reads', () => {
           complete: true,
           incomplete: null,
           nowhere: ['cu13', '阈值'],
-          unasked: ['Chinese'],
+          languages: ['English', 'Chinese'],
           unplaced: 2,
         },
       })),
     })
     const asked = { text: 'what was the cu13 阈值' }
     expect(await fixture().run('search', asked, sessions)).toBe(
-      'done Sessions search hits=0 complete=true not_searched=2 nowhere=["cu13","阈值"] not_asked_in=["Chinese"] next=none\n[]',
+      'done Sessions search hits=0 complete=true not_searched=2 nowhere=["cu13","阈值"] history_in=["English","Chinese"] next=none\n[]',
     )
     expect(calls.search).toHaveBeenLastCalledWith(
       expect.objectContaining({ content: { kind: 'closest', ...asked } }),
@@ -397,7 +397,7 @@ describe('the Sessions reads', () => {
           complete: false,
           incomplete: 'budget',
           nowhere: [],
-          unasked: [],
+          languages: ['English'],
           unplaced: 0,
         },
       }),
@@ -416,7 +416,7 @@ describe('the Sessions reads', () => {
           complete: true,
           incomplete: null,
           nowhere: [],
-          unasked: [],
+          languages: ['English'],
           unplaced: 3,
         },
       })),

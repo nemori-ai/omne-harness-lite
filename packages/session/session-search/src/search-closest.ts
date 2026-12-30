@@ -2,7 +2,6 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { weightOf } from './closeness.ts'
 import type { FoundHit } from './hit.ts'
 import type { Closest, ClosestRequest, IndexState } from './index-port.ts'
-import { writingsLeftOut, type Writing } from './languages.ts'
 import type { LoggedSession } from './log-port.ts'
 import { planLiteral } from './plan.ts'
 import type { CompiledQuery } from './query.ts'
@@ -21,8 +20,8 @@ export type ClosestPage = Readonly<{
   sessions: readonly LoggedSession[]
   incomplete: Incomplete | null
   nowhere: readonly string[]
-  unasked: readonly Writing[]
   unplaced: number
+  unanswered: boolean
 }>
 
 type Weighed = Pick<Closest, 'pieces' | 'holding' | 'rows'>
@@ -147,13 +146,46 @@ function nowhereIn(
   })
 }
 
-function unaskedIn(
-  sought: readonly Sought[],
-  { inScope }: Scope,
-  sessions: readonly LoggedSession[],
-): readonly Writing[] {
-  const titles = sessions.filter(({ session }) => inScope(session)).map(({ title }) => title)
-  return writingsLeftOut(titles, sought.map(({ word }) => word).join(' '))
+/** What comes near by meaning, nearest first; none where nothing finds by it, null where it does not answer. */
+async function nearestOf(
+  deps: SearchDeps,
+  { tenant, query }: SearchInput,
+  state: Exclude<IndexState, { kind: 'broken' }>,
+  { within, inScope }: Scope,
+): Promise<readonly FoundHit[] | null> {
+  const generation = state.kind === 'absent' ? null : state.generation
+  if (deps.meaning === undefined || generation === null) return []
+  const { content: _, ...spec } = query.spec
+  const found = await deps.meaning.nearest({
+    tenant,
+    generation,
+    texts: query.about,
+    spec,
+    sessions: within === null ? null : [...within],
+    window: query.window,
+    limit: spec.limits.closest.judged,
+  })
+  return 'failure' in found ? null : found.ok.filter(row => inScope(row.session)).map(hitOf)
+}
+
+const placeOf = ({ session, position }: FoundHit) => `${session} ${position}`
+
+/** One order out of two: a message counts by how high it stands in each. Where both hold it, the words show why. */
+function joined(
+  byWords: readonly FoundHit[],
+  byMeaning: readonly FoundHit[],
+  joining: number,
+): readonly FoundHit[] {
+  if (byMeaning.length === 0) return byWords
+  const held = new Map<string, { hit: FoundHit; score: number }>()
+  for (const order of [byWords, byMeaning])
+    for (const [at, hit] of order.entries()) {
+      const place = placeOf(hit)
+      const score = 1 / (joining + at + 1)
+      const before = held.get(place)
+      held.set(place, { hit: before?.hit ?? hit, score: score + (before?.score ?? 0) })
+    }
+  return [...held.values()].sort((left, right) => right.score - left.score).map(({ hit }) => hit)
 }
 
 function shortfall(state: IndexState, read: Read, left: number): Incomplete | null {
@@ -177,17 +209,21 @@ export async function closest(
   const got = await read(deps, input, sought, state)
   if ('failure' in got) return got
   const { told, scope, sessions } = got.ok
-  const tails = await tailsOf(deps, input, got.ok)
+  const [tails, near] = await Promise.all([
+    tailsOf(deps, input, got.ok),
+    nearestOf(deps, input, state, scope),
+  ])
   if (tails === null) return fail('unavailable')
   const indexed = told.rows.filter(row => scope.inScope(row.session)).map(hitOf)
-  const hits = [...tails.hits, ...indexed].sort(closerFirst)
+  const byWords = [...tails.hits, ...indexed].sort(closerFirst)
+  const hits = joined(byWords, near ?? [], input.query.spec.limits.closest.joining)
   const incomplete = shortfall(state, got.ok, tails.left)
   return succeed({
     hits: hits.slice(0, input.pageSize),
     sessions,
     incomplete,
     nowhere: incomplete === null ? nowhereIn(sought, told, tails.hits) : [],
-    unasked: unaskedIn(sought, scope, sessions),
     unplaced: scope.unplaced,
+    unanswered: near === null,
   })
 }
