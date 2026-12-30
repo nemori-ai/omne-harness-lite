@@ -59,6 +59,7 @@ export type {
   ModelProfileMaintenance,
   ModelProfiles,
   ModelRequestPreparation,
+  OutputNeverTold,
   OutputWithheld,
   ProfileChange,
   ReplayBinding,
