@@ -37,7 +37,7 @@ async function ran(name: string) {
   const landed = appendedTo(w)
   await w.createSession(`loop-scope-${name}`)
   await w.accept('in-1', 'read what the reply names')
-  await w.until(() => w.endedRuns().length === 1, 15_000)
+  await w.until(() => w.endedRuns().length === 1)
   return { w, landed }
 }
 
@@ -104,7 +104,7 @@ describe('a code node (C206)', () => {
     const landed = appendedTo(w)
     await w.createSession(`loop-code-${name}`)
     await w.accept('in-1', 'double it')
-    await w.until(() => w.endedRuns().length === 1, 15_000)
+    await w.until(() => w.endedRuns().length === 1)
     return { w, landed }
   }
 
@@ -152,7 +152,7 @@ describe('a call a loop makes for itself on a host given no trusted Tool request
     const landed = appendedTo(w)
     await w.createSession('loop-code-unsourced')
     await w.accept('in-1', 'double it')
-    await w.until(() => w.endedRuns().length === 1, 15_000)
+    await w.until(() => w.endedRuns().length === 1)
     const reason = 'no trusted Tool request source is assembled'
     expect(landed.filter(entry => entry.kind === 'blocked')).toMatchObject([
       { target: { kind: 'tool', tool: 'Code' }, by: 'assembly', reason },

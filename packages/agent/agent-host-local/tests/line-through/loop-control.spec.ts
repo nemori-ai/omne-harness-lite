@@ -58,7 +58,7 @@ describe('a control on a loop call that Tool refuses', () => {
     const atEnd: unknown[] = []
     await w.createSession('loop-interrupt-refused')
     await w.accept('in-1', 'build it')
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     const execution = await w.execution()
     const reference = await waitedToolCall(w, execution)
     const interrupt = async () =>
@@ -79,7 +79,7 @@ describe('a control on a loop call that Tool refuses', () => {
       })
       return 'ok' in stop && stop.ok.answer.kind !== 'not-found'
     }, 15_000)
-    await w.until(() => w.tools.commands.control.calls.length > 0, 15_000)
+    await w.until(() => w.tools.commands.control.calls.length > 0)
     gate.resolve()
     // The result is in while Tool still holds the call: the end passes before_terminal and waits on the control.
     await w.until(
@@ -121,7 +121,7 @@ describe('a loop call that goes to the background', () => {
     const landed = appendedTo(w)
     await w.createSession('loop-background')
     await w.accept('in-1', 'build it')
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     const execution = await w.execution()
     // Session lists the call in the background: Tool holds it there, and a person can stop it.
     const consumption = await backgroundConsumption(w)
@@ -131,14 +131,14 @@ describe('a loop call that goes to the background', () => {
     expect(w.endedRuns()).toEqual([])
 
     gate.resolve()
-    await w.until(() => w.endedRuns().length === 1, 15_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(ofCall(landed)).toMatchObject([
       { kind: 'issued' },
       { kind: 'fed', answer: { kind: 'received' } },
     ])
     // One outcome, one consumer: Session settles the call and keeps the result; no input, no Run of it.
-    await w.until(async () => (await settledCalls(w)).every(settled => settled !== null), 15_000)
+    await w.until(async () => (await settledCalls(w)).every(settled => settled !== null))
     expect(await settledCalls(w)).toEqual(['kept'])
     expect(await takenAsInput(w, consumption)).toBe(false)
     await new Promise(resolve => setTimeout(resolve, 1000))
@@ -158,7 +158,7 @@ describe('a loop call that goes to the background', () => {
     const landed = appendedTo(w)
     await w.createSession('loop-background-asked')
     await w.accept('in-1', 'build it')
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     const execution = await w.execution()
     const reference = await waitedToolCall(w, execution)
     let attempt = 0
@@ -181,13 +181,13 @@ describe('a loop call that goes to the background', () => {
     expect(ofCall(landed)).toMatchObject([{ kind: 'issued' }])
     expect(w.endedRuns()).toEqual([])
     gate.resolve()
-    await w.until(() => w.endedRuns().length === 1, 15_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(ofCall(landed)).toMatchObject([
       { kind: 'issued' },
       { kind: 'fed', answer: { kind: 'received' } },
     ])
-    await w.until(async () => (await settledCalls(w)).every(settled => settled !== null), 15_000)
+    await w.until(async () => (await settledCalls(w)).every(settled => settled !== null))
     expect(await settledCalls(w)).toEqual(['kept'])
   })
   it('puts the placeholder into history when an action the model proposed goes there, and the model hears it next', async () => {
@@ -209,7 +209,7 @@ describe('a loop call that goes to the background', () => {
     })
     await w.createSession('loop-background-act')
     await w.accept('in-1', 'build it')
-    await w.until(() => w.endedRuns().length === 1, 15_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])
     expect(w.modelCalls).toHaveLength(2)
     const view = await w.modelView()
@@ -222,9 +222,9 @@ describe('a loop call that goes to the background', () => {
     expect(JSON.stringify(view.at(-2)?.blocks)).toContain('started in the background')
     const execution = await w.execution()
     gate.resolve()
-    await w.until(async () => await takenAsInput(w, await backgroundConsumption(w)), 15_000)
+    await w.until(async () => await takenAsInput(w, await backgroundConsumption(w)))
     // The placeholder hands the call to the custodian: nothing the record owes holds its settlement.
-    await w.until(() => w.settled(execution), 15_000)
+    await w.until(() => w.settled(execution))
   })
 })
 
@@ -237,7 +237,7 @@ describe('a control a loop execution does not take', () => {
     })
     await w.createSession('loop-unsupported')
     await w.accept('in-1', 'build it')
-    await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 1)
     const execution = await w.execution()
     const control = w.ctx.get(agentExecutionControlKey)
     if (control === undefined) throw new Error('no execution control is assembled')
@@ -277,7 +277,7 @@ describe('a loop execution over its budget', () => {
     const appended = appendedTo(w)
     await w.createSession('loop-budget')
     await w.accept('in-1', 'go round')
-    await w.until(() => w.endedRuns().length === 1, 15_000)
+    await w.until(() => w.endedRuns().length === 1)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['failed'])
     expect(w.tools.invoke.calls).toHaveLength(0)
     expect(appended.find(entry => entry.kind === 'finished')).toMatchObject({
@@ -301,9 +301,9 @@ describe('an interrupt on one of two loop calls out at once', () => {
     toolTakesControls(w, told)
     await w.createSession('loop-interrupt-one-of-two')
     await w.accept('in-1', 'read both')
-    await w.until(() => w.tools.invoke.calls.length === 2, 15_000)
+    await w.until(() => w.tools.invoke.calls.length === 2)
     await stopToolCall(w, toolReferenceAt(0), 'interrupt-a')
-    await w.until(() => told.length > 0, 15_000)
+    await w.until(() => told.length > 0)
     pair.open()
     await w.until(() => w.endedRuns().length === 1, 30_000)
     expect(w.endedRuns().map(run => run.outcome)).toEqual(['completed'])

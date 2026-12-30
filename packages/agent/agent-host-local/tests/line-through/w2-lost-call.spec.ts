@@ -32,12 +32,12 @@ it('closes a main call the Model lost in the Session log Journal, and a new call
   try {
     await w.createSession('lost-call')
     await w.accept('in-1', 'the first input')
-    await w.until(() => w.modelCalls.length === 1, 10_000)
+    await w.until(() => w.modelCalls.length === 1)
     const first = await w.execution()
 
     // The next wait that hears nothing asks the Model whether it still holds the call: it lost it.
     lost = 'next'
-    await w.until(() => w.modelCalls.length === 2, 15_000)
+    await w.until(() => w.modelCalls.length === 2)
     expect(w.modelCalls[1]).not.toBe(w.modelCalls[0])
     expect(lost).not.toBe('next')
     const fed = landed.flatMap(entry =>
@@ -46,7 +46,7 @@ it('closes a main call the Model lost in the Session log Journal, and a new call
     expect(fed).toContainEqual(expect.objectContaining({ ok: false, lost: true }))
 
     second.resolve()
-    await w.until(async () => (await w.lastOutcome()) !== null, 20_000)
+    await w.until(async () => (await w.lastOutcome()) !== null)
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.modelCalls).toHaveLength(2)
     expect(w.endedRuns()).toHaveLength(1)
@@ -57,7 +57,7 @@ it('closes a main call the Model lost in the Session log Journal, and a new call
       failure: null,
       standing: expect.any(Object),
     })
-    await w.until(() => w.settled(first), 10_000)
+    await w.until(() => w.settled(first))
   } finally {
     hold.resolve()
     second.resolve()

@@ -372,15 +372,20 @@ const observersAtEnd: W2Options['enabledExtensions'] = {
 
 type Observed = Readonly<{ process: number; execution: string; name: string }>
 
-/** The observers of the end: each call is kept; the owed one does not conclude in the first process. */
-function seatObservers(w: W2World, process: number, observed: Observed[]): void {
+/** The observers of the end: each call is kept; the owed one concludes when `owed` lets it. */
+function seatObservers(
+  w: W2World,
+  process: number,
+  observed: Observed[],
+  owed: () => Promise<unknown>,
+): void {
   w.extensions.always(async ({ passage }) => {
     const { name } = passage.declaration
     return succeed({
       implementation: versionOf(name),
       invoke: async (input: ExtensionInput) => {
         observed.push({ process, execution: String(input.execution), name })
-        if (process === 1 && name === OWED) await never()
+        if (name === OWED) await owed()
         return { kind: 'output' as const, value: { kind: 'observed' } }
       },
     })
@@ -591,7 +596,7 @@ describe('PD-agent-progression S2: the executor exits after the terminal, one ob
       const observed: Observed[] = []
       try {
         const first = await openProcess(root, model, { enabledExtensions: observersAtEnd })
-        seatObservers(first, 1, observed)
+        seatObservers(first, 1, observed, never)
         const kept = keepOriginalInvoke(first)
         const handshakes = keepHandshakes(first)
         await first.createSession('pd-agent-progression-s2')
@@ -617,7 +622,10 @@ describe('PD-agent-progression S2: the executor exits after the terminal, one ob
           enabledExtensions: observersAtEnd,
           handoff: takeUp.handoff,
         })
-        seatObservers(next, 2, observed)
+        // The record is there to recognise the operation from until the owed observation settles it.
+        const answered = Promise.withResolvers<void>()
+        if (takeUp.answers === 'terminal') answered.resolve()
+        seatObservers(next, 2, observed, () => answered.promise)
         if (takeUp.handoff === 'scripted') recognisingHandoff(next, handshakes)
         const resumed = appendedTo(next)
         await holdSessionScopes(next)
@@ -627,6 +635,7 @@ describe('PD-agent-progression S2: the executor exits after the terminal, one ob
         const runtime = await runtimeFor(next, original.slot)
         expect(runtime.instance).not.toBe(gone)
         const answer = await takeUp.ask(runtime, original)
+        answered.resolve()
         console.info(`S2 taken up by ${takeUp.by}: ${JSON.stringify(answer)}`)
         // The new process runs its own checks for a while after the take-up is answered.
         await new Promise(resolve => setTimeout(resolve, 5_000))

@@ -121,6 +121,7 @@ const LOOP_GRAPH = JSON.stringify({
           { when: 'size(answer.actions) > 0', set: { reply: 'answer' }, to: 'act' },
           { set: { reply: 'answer' }, to: 'end' },
         ],
+        truncated: { to: 'model', back: 'budget' },
         interrupted: { to: 'end' },
         no_reply: { to: 'end' },
         not_taken: { to: 'end' },

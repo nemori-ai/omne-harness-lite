@@ -38,9 +38,9 @@ async function heardDuring(name: string, source: InputSourceName, model: ModelSc
   })
   await w.createSession(name)
   await w.accept('in-1', 'say something')
-  await w.until(() => w.modelCalls.length === 1, 15_000)
+  await w.until(() => w.modelCalls.length === 1)
   await hears(w, 'heard', 'nice weather today', source)
-  await w.until(async () => (await work(w)).handed.map(String).includes('heard'), 15_000)
+  await w.until(async () => (await work(w)).handed.map(String).includes('heard'))
   held.resolve()
   await ended(w)
   return w

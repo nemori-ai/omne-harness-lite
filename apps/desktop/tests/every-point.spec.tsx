@@ -96,6 +96,7 @@ const CLOSED = {
   'plugin-ui.wear': 'grants-itself',
   'agent.definition-choices': 'grants-itself',
   'agent.session-loop': 'grants-itself',
+  'assets.general-values': 'grants-itself',
   'assets.governance': 'grants-itself',
   'human-intervention.sessions-waiting': 'grants-itself',
   'identity.account-preferences': 'grants-itself',

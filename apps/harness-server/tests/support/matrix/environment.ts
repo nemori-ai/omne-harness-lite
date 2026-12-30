@@ -51,6 +51,8 @@ export type Environment = Readonly<{
   domainsDir: string
   port: number
   origin: string
+  /** How many times one call may be sent. */
+  sendsOfACall: number
   pid(): number | undefined
   running(): boolean
   start(extraArgs?: readonly string[], launch?: Launch): Promise<void>
@@ -91,6 +93,23 @@ function visitEndpoints(value: unknown, url: string): number {
   }
   for (const child of Object.values(record)) changed += visitEndpoints(child, url)
   return changed
+}
+
+const QUICK_RETRIES_MS = [500, 1_000, 2_000]
+
+/** The release sends a refused call again over some minutes: here as often, and sooner. How often is given back. */
+function quickenRetries(value: unknown): number | undefined {
+  if (value === null || typeof value !== 'object') return undefined
+  const record = value as Record<string, unknown>
+  if (typeof record['maxAttempts'] === 'number' && 'maxElapsedMs' in record) {
+    record['delaysMs'] = QUICK_RETRIES_MS
+    return record['maxAttempts']
+  }
+  for (const child of Object.values(record)) {
+    const found = quickenRetries(child)
+    if (found !== undefined) return found
+  }
+  return undefined
 }
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
@@ -187,6 +206,9 @@ export async function createEnvironment(options: {
   const layer: unknown = JSON.parse(JSON.stringify(local.operator))
   if (visitEndpoints(layer, options.modelUrl) !== 1)
     throw new Error('the operator layer has no single model endpoint table')
+  const sendsOfACall = quickenRetries(layer)
+  if (sendsOfACall === undefined)
+    throw new Error('the operator layer says no way to send a call again')
   const operatorPath = join(base, 'operator.json')
   writeFileSync(operatorPath, JSON.stringify(layer, null, 2), { mode: 0o600 })
   const oneWorkerPath = join(base, 'one-worker-distribution.json')
@@ -292,6 +314,7 @@ export async function createEnvironment(options: {
     domainsDir: join(stateDir, 'storage', 'domains'),
     port,
     origin: `http://127.0.0.1:${String(port)}`,
+    sendsOfACall,
     pid: () => (isAlive() ? child?.pid : undefined),
     running: isAlive,
     start,

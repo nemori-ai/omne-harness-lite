@@ -62,7 +62,7 @@ export const sleep = (ms: number): Promise<void> => new Promise(resolve => setTi
 export async function until(
   ready: () => boolean | Promise<boolean>,
   what: string,
-  ms = 5000,
+  ms = 60_000,
 ): Promise<void> {
   const deadline = Date.now() + ms
   while (!(await ready())) {

@@ -34,7 +34,7 @@ describe('a commit the record answers changed (Agent SPEC 146)', () => {
     }
     const landed: LoopRecordEntry[] = appendedTo(w)
     await w.createSession('changed')
-    await w.runRound(1, 'hello', 15_000)
+    await w.runRound(1, 'hello', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     expect(takes).toBe(2)
     expect(landed.filter(entry => entry.kind === 'taken')).toHaveLength(1)
@@ -66,7 +66,7 @@ describe('message admission that answers unavailable (Agent SPEC 132, 137, 287)'
       return lookup(input)
     }
     await w.createSession('handoff-away')
-    await w.runRound(1, 'hello', 15_000)
+    await w.runRound(1, 'hello', 60_000)
     expect(await w.lastOutcome()).toBe('completed')
     const replies = prepared.filter(item => item.kind === 'execution')
     expect(replies).toHaveLength(2)

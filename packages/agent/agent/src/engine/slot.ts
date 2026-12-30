@@ -41,6 +41,7 @@ export type Row<O> =
   | Readonly<{ kind: 'recognised' }>
   | Readonly<{ kind: 'join'; outcome: Promise<Outcome<null, Failure>> }>
   | Readonly<{ kind: 'retry'; opening: O }>
+  | Readonly<{ kind: 'recall' }>
   | Readonly<{ kind: 'admit' }>
   | Readonly<{ kind: 'refused'; failure: Failure }>
 
@@ -152,9 +153,21 @@ export class RuntimeSlot<D extends SlotDrive, O> {
         ? { kind: 'join', outcome: held.outcome }
         : { kind: 'retry', opening: held.opening }
     }
+    if (ours && held.kind === 'occupied' && this.accepted?.execution !== execution)
+      return { kind: 'recall' }
     if (this.drains()) return { kind: 'refused', failure: drainingRefusal('invoke') }
     if (held.kind !== 'free') return { kind: 'refused', failure: { kind: 'busy' } }
     return { kind: 'admit' }
+  }
+
+  async recall(
+    admitted: Admitted,
+    attempt: () => Promise<Attempt<D, O>>,
+  ): Promise<Outcome<null, Failure>> {
+    const found = await attempt()
+    if (found.kind !== 'driven') return fail(found.failure)
+    this.accepted = admitted
+    return succeed(null)
   }
 
   async admit(

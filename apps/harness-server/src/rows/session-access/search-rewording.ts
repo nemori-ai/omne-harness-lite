@@ -1,4 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { REASONING_EFFORTS } from '@omne-harness/model-contract'
 import type { SearchRewording } from '@omne-harness/session-access'
 import { rewordingOf, wordsOf } from '@omne-harness/session-search'
 import { z } from 'zod'
@@ -8,12 +9,13 @@ import { modelToolsHolder } from '../model-tools/holder.ts'
 
 const whole = z.int().positive()
 
-/** Which model gives other words for a search in the history, and within what. Null: none is asked. */
+/** Which model gives other words for a search in the history, and within what. Null: none is asked. `effort`: what a model thinks takes from its output, so it is named, except where the model has none. */
 export const searchRewordingConfig = z
   .strictObject({
     model: z.string().min(1).default('anthropic/claude-haiku-5.5'),
-    waitMs: whole.default(8_000),
-    maxOutputTokens: whole.default(600),
+    effort: z.enum(REASONING_EFFORTS).nullable().default('low'),
+    waitMs: whole.default(15_000),
+    maxOutputTokens: whole.default(2_000),
     titles: whole.default(18),
     words: whole.default(24),
   })
@@ -31,14 +33,15 @@ export function searchRewording(
   const { asking } = modelToolsHolder(ctx)
   const work = ctx.get(searchRewordingPrincipalsKey, false)
   if (config === null || asking === null || work === undefined) return undefined
-  const { model, waitMs, maxOutputTokens } = config
+  const { model, effort, waitMs, maxOutputTokens } = config
+  const thinking = effort === null ? {} : { reasoningEffort: effort }
   return {
     async wordsFor({ text, titles, tenant }) {
       const principal = work.forTenant(tenant)
       if (principal === undefined) return null
       const asker = askerOf(ctx, asking, { principal, tenant }, { work: ASKER, asker: ASKER })
       const { system, prompt, output } = rewordingOf(text, titles, config)
-      const chat = { model, system, prompt, output, maxOutputTokens }
+      const chat = { model, system, prompt, output, maxOutputTokens, ...thinking }
       const asked = await asker.ask('chat', chat, waitMs)
       if (asked.kind === 'done')
         return wordsOf((asked.value as { reply: string }).reply, text, config)

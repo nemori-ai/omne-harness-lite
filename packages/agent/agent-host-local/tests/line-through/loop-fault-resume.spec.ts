@@ -55,7 +55,7 @@ describe('a node fault in the record whose end the live drive did not write (Age
     }
     await first.createSession('fault-resume')
     await first.accept('in-1', 'say something')
-    await first.until(() => held > 0, 20_000)
+    await first.until(() => held > 0)
     const execution = await first.execution()
     const before = await entriesOf(first, execution)
     expect(before.some(entry => entry.kind === 'finished')).toBe(false)

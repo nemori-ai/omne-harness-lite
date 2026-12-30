@@ -91,5 +91,6 @@ describe('a fresh observation of a Run that bound many calls', () => {
       )
       expect((await firstState()).run).toBeNull()
     })
-  })
+    // It binds many calls first, one after another: that alone takes over a minute.
+  }, 300_000)
 })

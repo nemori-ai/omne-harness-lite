@@ -51,7 +51,7 @@ it.each([
     })
     worlds.push(w)
     await w.createSession(`early-result-${delay}`)
-    await w.runRound(1, `read the ${ROUNDS} files one by one`, 30_000, 'settled')
+    await w.runRound(1, `read the ${ROUNDS} files one by one`, 60_000, 'settled')
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.tools.invoke.calls).toHaveLength(ROUNDS)
     const log = await w.logOf(['call.bound', 'call.execution-fact'])

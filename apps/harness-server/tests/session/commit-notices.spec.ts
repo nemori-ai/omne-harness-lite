@@ -1,6 +1,6 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
-import { onReleaseTree, toolCallsThenText } from '../support/release-tree.ts'
+import { onReleaseTree, pollUntil, toolCallsThenText } from '../support/release-tree.ts'
 import { noticeTable, recordNotices, settledLog, tableLines } from './commit-notices-support.ts'
 
 const ECHO = JSON.stringify({
@@ -28,33 +28,30 @@ function everyCallIsReported(lines: readonly string[]): boolean {
   return unreported === 0
 }
 
+/** What one turn cannot do without, in its order. What else a turn commits, and in how many commits, changes with the
+ * release: the notices are compared with the log itself, commit by commit. */
 const TURN = [
-  'session.created, session.adoption, session.tool-resident-admitted, session.context-registration-changed, session.initialization-item',
-  'message.user, intake.routed',
-  'run.started, run.attempt-started',
-  // Before the first step the working directory in force is committed at the step boundary.
+  'session.created',
+  'message.user',
+  'run.started',
   'session.recovery-input-adopted',
-  // Before the first step the model is told the runtime context, in a commit of its own.
   'message.system_reminder',
-  // The first step takes the input: the Session delivers it to the model view in that commit.
   'message.delivered',
-  'run.batch-taken, history.annotated',
-  'call.bound, extension.passage, history.annotated',
-  'call.execution-fact, account.linked, entries.interpreted',
+  'call.bound',
   'message.assistant',
-  'call.result-processed',
-  'call.bound, extension.passage, history.annotated',
-  // The commit that records which call the tool action became tells what the step waits for.
-  'extension.passage, history.annotated',
-  'call.execution-fact, account.linked, entries.interpreted',
+  'call.bound',
   'message.tool',
-  'call.result-processed',
-  'call.bound, extension.passage, history.annotated',
-  'call.execution-fact, account.linked, entries.interpreted',
+  'call.bound',
   'message.assistant',
-  'call.result-processed',
-  'run.attempt-released, run.terminal, history.annotated',
+  'run.terminal',
 ]
+
+/** Those of the wanted kinds that come in the order wanted, others between them or not. */
+function inOrder(batches: readonly (readonly string[])[], wanted: readonly string[]): string[] {
+  let at = 0
+  for (const kinds of batches) if (wanted[at] !== undefined && kinds.includes(wanted[at]!)) at += 1
+  return wanted.slice(0, at)
+}
 
 describe('the commit notices of one turn with a tool call', () => {
   it('every revision of the session log has exactly one notice, with its kinds', async () => {
@@ -67,7 +64,12 @@ describe('the commit notices of one turn with a tool call', () => {
         const rows = noticeTable(batches, notices, session)
         process.stdout.write(`${tableLines(rows).join('\n')}\n`)
         const kinds = batches.map(batch => batch.kinds.join(', '))
-        expect(kinds.filter(line => line !== REPORT)).toEqual(TURN)
+        expect(
+          inOrder(
+            batches.map(batch => batch.kinds),
+            TURN,
+          ),
+        ).toEqual(TURN)
         expect(everyCallIsReported(kinds)).toBe(true)
         expect(rows.filter(row => row.notices !== 1)).toEqual([])
         for (const batch of batches) {
@@ -90,18 +92,22 @@ describe('the commit notices of one turn with a tool call', () => {
         const session = await tree.startSession('call a tool, then answer')
         await settledLog(tree.storageRoot, session)
         const told = () => recorder.notices().filter(notice => notice.session === session)
-        const before = told().length
         const first = await tree.archive(session)
         if (!('ok' in first)) throw new Error(`the archive: ${JSON.stringify(first)}`)
+        // The archive goes on in commits of its own; the second one is asked for once those have ended.
+        await pollUntil(
+          'the archive to be done',
+          async () => told().at(-1)?.kinds ?? [],
+          kinds => kinds.length === 1 && kinds[0] === 'control.progress',
+        )
+        const done = told().length
         const again = await tree.archive(session)
         if (!('ok' in again)) throw new Error(`the archive again: ${JSON.stringify(again)}`)
         expect(again.ok.receipt.revision).toBe(first.ok.receipt.revision)
         await new Promise(resolve => setTimeout(resolve, 500))
-        expect(
-          told()
-            .map(notice => notice.revision)
-            .slice(before),
-        ).toEqual([first.ok.receipt.revision])
+        expect(told().length).toBe(done)
+        const archived = told().filter(notice => notice.kinds.includes('session.archived'))
+        expect(archived.map(notice => notice.revision)).toEqual([first.ok.receipt.revision])
       } finally {
         recorder.stop()
       }

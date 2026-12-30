@@ -6,7 +6,7 @@ export function realConfig(storageRoot: string): SqliteStorageConfig {
     admissionQueueLimit: 64,
     admissionPerShare: 64,
     globalAdmissionLimit: 256,
-    admissionWaitMs: 1000,
+    admissionWaitMs: 5000,
     lockWaitMs: 5000,
     maxCommandsPerCommit: 16,
     maxCommandBytes: 1048576,

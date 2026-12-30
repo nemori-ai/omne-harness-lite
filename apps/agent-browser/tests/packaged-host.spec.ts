@@ -127,8 +127,10 @@ describe('the packaged host as released', () => {
     await (await host.open('closing')).go(`${site.origin}/sign-in`)
     const running = [host.child.pid!, ...engineHelpers().filter(pid => !others.has(pid))]
     expect(running.length).toBeGreaterThan(1)
-    const kept = readdirSync(host.data, { recursive: true, encoding: 'utf8' }).filter(name =>
-      statSync(join(host.data, name)).isFile(),
+    // The engine may lay down the list of trackers that comes with the system: nothing of a page is in it.
+    const ofSystem = /\/ContentRuleLists\/ContentRuleList-com\.apple\.[\w.]+$/u
+    const kept = readdirSync(host.data, { recursive: true, encoding: 'utf8' }).filter(
+      name => statSync(join(host.data, name)).isFile() && !ofSystem.test(name),
     )
     host.channel.destroy()
     await vi.waitFor(() => expect(running.filter(alive)).toEqual([]), {

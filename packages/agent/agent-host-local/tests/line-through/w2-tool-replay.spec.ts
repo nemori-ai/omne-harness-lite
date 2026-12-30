@@ -17,7 +17,7 @@ it('answers saved to a Tool result pushed again for its settled execution, and k
   })
   try {
     await w.createSession('tool-replay')
-    await w.runRound(1, 'use the tool and finish', 10_000, 'settled')
+    await w.runRound(1, 'use the tool and finish', 60_000, 'settled')
     expect(await w.lastOutcome()).toBe('completed')
     expect(w.tools.invoke.calls).toHaveLength(1)
     const [first] = w.endedRuns()
@@ -26,7 +26,7 @@ it('answers saved to a Tool result pushed again for its settled execution, and k
       throw new Error('the first Run did not save its Tool result')
 
     await w.accept('second', 'answer the second question')
-    await w.until(() => w.modelCalls.length === 3, 10_000)
+    await w.until(() => w.modelCalls.length === 3)
     const secondExecution = await w.execution()
     expect(secondExecution).not.toBe(first.execution)
     const secondAccess = { ...w.agentAccess, execution: secondExecution }

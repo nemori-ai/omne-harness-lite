@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { decodeActionId, decodeAgentExecutionId } from '@omne-harness/agent-contract'
 import { sampleCompactionInput } from '@omne-harness/agent-contract/testing'
 import { tenantCodec } from '@omne-harness/legal-identity'
@@ -175,13 +175,17 @@ it('gives way to the other work of the process while it goes through a long hist
   }) as unknown as typeof f.input.value.history.entries
   const history = { ...f.input.value.history, entries }
   let turns = 0
-  const beat = setInterval(() => (turns += 1), 1)
+  const beat = setInterval(() => (turns += 1), 0)
+  // Each look at the clock finds a millisecond gone: how fast this machine is does not decide how often it gives way.
+  let clock = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => (clock += 1))
   const store = createSessionCompactionInputs(f.bytes)
   const ref = ok(await store.freeze({ ...f.input, value: { ...f.input.value, history } }))
   const frozen = turns
   expect(frozen).toBeGreaterThan(0)
   ok(await store.read({ ...access, reference: ref }))
   clearInterval(beat)
+  vi.restoreAllMocks()
   expect(turns).toBeGreaterThan(frozen)
 })
 

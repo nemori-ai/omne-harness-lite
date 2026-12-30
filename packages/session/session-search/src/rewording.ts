@@ -51,21 +51,27 @@ export function rewordingOf(
   }
 }
 
-function listed(reply: string): readonly unknown[] {
+function listed(reply: string): readonly unknown[] | null {
   try {
     const { words } = JSON.parse(reply) as { words?: unknown }
-    return Array.isArray(words) ? words : []
+    return Array.isArray(words) ? words : null
   } catch {
-    return []
+    return null
   }
 }
 
-/** The words of a reply that add to the text, each once. A reply that cannot be read adds none. */
-export function wordsOf(reply: string, text: string, limits: RewordingLimits): readonly string[] {
+/** The words of a reply that add to the text, each once. Null: the reply cannot be read, as one cut short cannot. */
+export function wordsOf(
+  reply: string,
+  text: string,
+  limits: RewordingLimits,
+): readonly string[] | null {
+  const given = listed(reply)
+  if (given === null) return null
   const seen = new Set(foldText(text).split(/\s+/u))
   const words: string[] = []
-  for (const given of listed(reply)) {
-    const word = typeof given === 'string' ? given.trim().replaceAll(/\s+/gu, ' ') : ''
+  for (const one of given) {
+    const word = typeof one === 'string' ? one.trim().replaceAll(/\s+/gu, ' ') : ''
     const folded = foldText(word)
     if (word === '' || word.length > WORD_LENGTH || seen.has(folded)) continue
     seen.add(folded)

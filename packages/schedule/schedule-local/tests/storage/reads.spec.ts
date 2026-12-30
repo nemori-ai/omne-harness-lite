@@ -33,7 +33,7 @@ test('501 records have exact totals, permission filtering precedes pagination an
         return w.persistence.commit({ ...command, input: { ...command.input, allocatedId: id } })
       }),
     )
-    expect(results.every(result => result.kind === 'recorded')).toBe(true)
+    expect(results.filter(result => result.kind !== 'recorded')).toEqual([])
   }
   const first = await w.store.listSchedules({ access: readAccess(), request: listRequest() })
   if (first.kind !== 'ok') throw new Error(JSON.stringify(first))

@@ -31,7 +31,7 @@ it("hands a batch action over with the batch's decision and the scope budget, th
   })
   await w.createSession('tool-request-fields')
   await w.accept('in-1', 'read it')
-  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  await w.until(async () => (await w.lastOutcome()) === 'completed')
   const sent = w.tools.invoke.calls.map(({ request }) => ({
     budget: request.limits.scopeBudget,
     decided: request.batchDecision !== null,
@@ -69,7 +69,7 @@ it.each([
     })
     await w.createSession(`drift-${loop === reader ? 'program' : 'batch'}-${field}`)
     await w.accept('in-1', 'read it')
-    await w.until(async () => (await w.lastOutcome()) === 'failed', 15_000)
+    await w.until(async () => (await w.lastOutcome()) === 'failed')
     const [ended] = w.endedRuns()
     if (ended === undefined) throw new Error('the Run did not end')
     const end = await w.runEnd(ended.run)
@@ -100,7 +100,7 @@ it('hands Tool the request kept when the action was allowed, though the tool is 
   })
   await w.createSession('tool-request-kept')
   await w.accept('in-1', 'read it')
-  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  await w.until(async () => (await w.lastOutcome()) === 'completed')
   const sent = w.tools.invoke.calls.map(({ request }) => request.availability.definition)
   expect(sent).toEqual([testAdoption('w2-read_file')])
 })
@@ -119,7 +119,7 @@ it('puts the answer a trusted source gave for a call into history as its result,
   })
   await w.createSession('tool-answered')
   await w.accept('in-1', 'read it')
-  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  await w.until(async () => (await w.lastOutcome()) === 'completed')
   const texts = (await w.modelView()).flatMap(message =>
     message.role === 'tool'
       ? message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : []))
@@ -147,7 +147,7 @@ it('answers a call whose arguments cannot be read without running it, and runs t
   })
   await w.createSession('tool-unparsed')
   await w.accept('in-1', 'read it')
-  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  await w.until(async () => (await w.lastOutcome()) === 'completed')
   expect(w.tools.invoke.calls).toHaveLength(1)
   const view = await w.modelView()
   expect(view.flatMap(message => (message.role === 'assistant' ? message.blocks : []))).toEqual(
@@ -170,7 +170,7 @@ it('answers a call whose arguments cannot be read without running it, and runs t
 
 // A port that refuses to judge the program's own call leaves it undecided: the call is blocked, the run goes on.
 const blockedBy = async (w: W2World, landed: readonly { kind: string }[]) => {
-  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  await w.until(async () => (await w.lastOutcome()) === 'completed')
   return landed.flatMap(entry => {
     const fed = entry as Readonly<{ kind: string; answer?: { value?: { blocked?: string } } }>
     return fed.kind === 'fed' && fed.answer?.value?.blocked !== undefined
@@ -230,7 +230,7 @@ it('waits on a Tool that cannot answer now and sends the same request again: the
   const landed = appendedTo(w)
   await w.createSession('tool-unavailable')
   await w.accept('in-1', 'read it')
-  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  await w.until(async () => (await w.lastOutcome()) === 'completed')
   const [first, again] = w.tools.invoke.calls
   expect(w.tools.invoke.calls).toHaveLength(2)
   expect(again).toEqual(first)
@@ -249,7 +249,7 @@ it('takes a hand-over that throws as an unknown association, recognised by the s
   })
   await w.createSession('tool-throws')
   await w.accept('in-1', 'read it')
-  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  await w.until(async () => (await w.lastOutcome()) === 'completed')
   const [first, again] = w.tools.invoke.calls
   expect(w.tools.invoke.calls).toHaveLength(2)
   expect(again).toEqual(first)
@@ -268,7 +268,7 @@ it('recovers a call Tool refuses after a hand-over whose answer was lost: no ref
   const landed = appendedTo(w)
   await w.createSession('tool-refused-after-unknown')
   await w.accept('in-1', 'read it')
-  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  await w.until(async () => (await w.lastOutcome()) === 'completed')
   const [first, ...again] = w.tools.invoke.calls
   expect(again).toEqual([first, first])
   expect(landed.filter(entry => entry.kind === 'fed')).not.toContainEqual(
@@ -297,8 +297,8 @@ it('completes the Run after the Tool refused an action for good', async () => {
       failure: { kind: 'invalid', field: 'request', reason: 'the arguments do not match' },
     }))
     await w.createSession('tool-refused')
-    round = w.runRound(1, 'use the tool and finish', 15_000)
-    await w.until(() => w.modelCalls.length === 2, 15_000)
+    round = w.runRound(1, 'use the tool and finish', 60_000)
+    await w.until(() => w.modelCalls.length === 2)
     const entries = await entriesOf(w, await w.execution())
     const slots = entries.flatMap(entry => (entry.kind === 'slot' ? [entry.slot] : []))
     expect(slots).toMatchObject([{ kind: 'refused' }])
@@ -322,7 +322,7 @@ it('completes the Run after the Tool refused an action for good', async () => {
       failure: null,
       standing: expect.any(Object),
     })
-    await w.until(() => w.settled(ended.execution), 10_000)
+    await w.until(() => w.settled(ended.execution))
   } finally {
     answer.resolve()
     await round.catch(() => undefined)

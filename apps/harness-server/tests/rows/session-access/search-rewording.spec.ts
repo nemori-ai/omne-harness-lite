@@ -34,7 +34,7 @@ it('asks the model the deployment names, within its numbers, for the tenant', as
   expect(made.mock.calls[0]![0]).toMatchObject({ principal: 'the work', tenant: 't' })
   const [command, input, waitMs] = ask.mock.calls[0]!
   expect([command, waitMs]).toEqual(['chat', 5])
-  expect(input).toMatchObject({ model: 'a/b', maxOutputTokens: 600 })
+  expect(input).toMatchObject({ model: 'a/b', maxOutputTokens: 2000, reasoningEffort: 'low' })
   expect(JSON.parse((input as { prompt: string }).prompt)).toEqual({
     titles: ['title 0', 'title 1'],
     looked_for: '邮箱',
@@ -48,14 +48,23 @@ it('has no words from a model the tenant cannot use, and says so to the operator
   expect(warned).toHaveBeenCalledOnce()
 })
 
-it.each([{ kind: 'unavailable', why: 'slow' }, { kind: 'unknown' }] satisfies Asked[])(
-  'cannot tell them when the call ends as %j',
-  async answer => {
-    const { ctx } = asker(answer)
-    const rewording = searchRewording(ctx, searchRewordingConfig.parse({}))!
-    expect(await rewording.wordsFor(asking)).toBeNull()
-  },
-)
+it('names no effort where the deployment has none for its model', async () => {
+  const { ctx, ask } = asker(done(['email']))
+  const config = searchRewordingConfig.parse({ model: 'a/b', effort: null })
+  expect(await searchRewording(ctx, config)!.wordsFor(asking)).toEqual(['email'])
+  expect(ask.mock.calls[0]![1]).not.toHaveProperty('reasoningEffort')
+})
+
+it.each([
+  { kind: 'unavailable', why: 'slow' },
+  { kind: 'unknown' },
+  { kind: 'done', value: { reply: '' } },
+  { kind: 'done', value: { reply: '{"words":["ema' } },
+] satisfies Asked[])('cannot tell them when the call ends as %j', async answer => {
+  const { ctx } = asker(answer)
+  const rewording = searchRewording(ctx, searchRewordingConfig.parse({}))!
+  expect(await rewording.wordsFor(asking)).toBeNull()
+})
 
 it('cannot tell them where no work may be done for the tenant', async () => {
   const { ctx, made } = asker(done(['email']))

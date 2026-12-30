@@ -83,7 +83,7 @@ describe('the placeholder message of a call moved to the background', () => {
       try {
         await w.createSession(`loop-placeholder-${given.kind}`)
         await w.accept('in-1', 'build it')
-        await w.until(() => w.tools.invoke.calls.length === 1, 15_000)
+        await w.until(() => w.tools.invoke.calls.length === 1)
         const execution = await w.execution()
         const reference = await waitedToolCall(w, execution)
         const [invoked] = w.tools.invoke.calls
@@ -102,7 +102,7 @@ describe('the placeholder message of a call moved to the background', () => {
           signal: new AbortController().signal,
         })
         expect(placed).toHaveProperty('ok')
-        await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+        await w.until(async () => (await w.lastOutcome()) === 'completed')
         const call = ok(resolveToolInvocationRef(reference, TENANT)).call
         const [text, ...rest] = toolTexts(await w.modelView()).flat()
         expect(rest).toEqual([])
@@ -111,7 +111,7 @@ describe('the placeholder message of a call moved to the background', () => {
         expect(text).not.toContain(call)
         expect(text).not.toContain(LABEL)
         gate.resolve()
-        await w.until(async () => await takenAsInput(w, await backgroundConsumption(w)), 15_000)
+        await w.until(async () => await takenAsInput(w, await backgroundConsumption(w)))
       } finally {
         gate.resolve()
       }
@@ -127,7 +127,7 @@ async function refusedBatch(w: W2World, name: string) {
   const landed = appendedTo(w)
   await w.createSession(name)
   await w.accept('in-1', 'read twice')
-  await w.until(async () => (await w.lastOutcome()) === 'completed', 15_000)
+  await w.until(async () => (await w.lastOutcome()) === 'completed')
   return { judged: judged(landed), texts: toolTexts(await w.modelView()) }
 }
 
