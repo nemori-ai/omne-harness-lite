@@ -33,14 +33,27 @@ const failed = (error: unknown): AskAnswer => ({
 const plain = (value: unknown): unknown =>
   value === undefined ? undefined : (JSON.parse(JSON.stringify(value)) as unknown)
 
-/** The asks this process answers itself: one answerer a topic. */
+/** The asks this process answers itself: one answerer a topic. One that comes while another answers stands by: it
+ * answers from when those before it left, as the next generation of a row does beside the old one. */
 function answering() {
   const answers: Record<string, PeerAnswerer> = {}
+  const lines = new Map<string, Readonly<{ by: PeerAnswerer }>[]>()
   const answer: UnitPeers['answer'] = (topic, by) => {
-    if (Object.hasOwn(answers, topic)) throw new Error(`the topic ${topic} is answered already`)
-    answers[topic] = by
+    const line = lines.get(topic) ?? []
+    lines.set(topic, line)
+    const mine = { by }
+    line.push(mine)
+    answers[topic] = line[0]!.by
     return () => {
-      if (answers[topic] === by) delete answers[topic]
+      const at = line.indexOf(mine)
+      if (at < 0) return
+      line.splice(at, 1)
+      const [next] = line
+      if (next !== undefined) answers[topic] = next.by
+      else {
+        delete answers[topic]
+        lines.delete(topic)
+      }
     }
   }
   const own = async (topic: string, asking: unknown): Promise<AskAnswer> => {
