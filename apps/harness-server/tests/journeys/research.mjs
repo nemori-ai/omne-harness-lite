@@ -4,7 +4,7 @@
 // With JINA_API_KEY the person has set up the search of that engine before.
 // usage: OPENROUTER_API_KEY=… [JINA_API_KEY=…] [L_PAGE=off] [L_MODEL=<model>] L_TREE=<tree> xvfb-run -a node research.mjs <run dir>
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, openDesk, signIn } from './desk.mjs'
 import { journey, sleep } from './lib.mjs'
@@ -179,6 +179,19 @@ await journey(
         )
       }
       await desk.shot('handed-over')
+      if (WITH_PAGE) {
+        // The preview is a view of its own over the window: a picture of the page does not show it.
+        const shown = await desk.app.evaluate(async ({ BrowserWindow }) => {
+          const views = BrowserWindow.getAllWindows().flatMap(each => each.contentView.children)
+          const view = views.find(each => each.webContents?.getURL().startsWith('omne-document:'))
+          if (view === undefined) return null
+          const image = await view.webContents.capturePage()
+          return { title: view.webContents.getTitle(), png: image.toPNG().toString('base64') }
+        })
+        if (shown !== null)
+          writeFileSync(d.file('shots/preview.png'), Buffer.from(shown.png, 'base64'))
+        check('交付的网页在预览里打开了', (shown?.title ?? '') !== '', shown?.title)
+      }
       d.step(`最后一段话：${(await answers.last().innerText()).slice(0, 900)}`)
 
       const last = async () => (await answers.last().innerText()).trim()
