@@ -46,7 +46,7 @@ export function createTelling(
     if (book === null) return done(PASS)
     const since = await deps.history.since(tenant, session, book.head.through, true)
     if (since.kind !== 'read') return UNAVAILABLE
-    const now = books.caughtUp(book, since.value)
+    const now = await books.asked(tenant, books.caughtUp(book, since.value))
     const { ending, head } = endingOf(now, {
       check,
       now: deps.clock.now(),

@@ -69,6 +69,16 @@ describe('a command declares where the background is permitted', () => {
     )
   })
 
+  it('takes how long a call stays in front, a whole number of milliseconds, and not where every call starts in the background', () => {
+    const judged = (background: object) => judgeToolDefinition(commands(true, background))
+    expect(judged({ unless: [], afterMs: 3_000 })).toHaveProperty('ok')
+    for (const afterMs of [0, -1, 1.5, '3000'])
+      expect(judged({ unless: [], afterMs })).toHaveProperty('failure')
+    expect(judged({ unless: [], start: 'launch', afterMs: 3_000 })).toEqual({
+      failure: { field: 'commands[1].background', reason: 'launch-with-after' },
+    })
+  })
+
   it('refuses a declaration in a tool that does not permit the background', () => {
     expect(judgeToolDefinition(commands(false, { unless: [] }))).toEqual({
       failure: { field: 'commands[1].background', reason: 'background-not-allowed' },

@@ -17,8 +17,8 @@ export interface LongRunAuthority {
   ): Promise<'permitted' | 'denied' | 'unavailable'>
 }
 
-/** What a line of work is. `child`: another agent hands work to it, so nobody speaks in it. */
-export type LineKind = 'conversation' | 'child' | 'archived' | 'none'
+/** What a line of work is. `child`: another agent hands work to it, so nobody speaks in it. `unattended`: a conversation nobody is there for. */
+export type LineKind = 'conversation' | 'unattended' | 'child' | 'archived' | 'none'
 export interface LineSessions {
   kind(tenant: string, session: string): Promise<LongRunRead<LineKind>>
   /** Puts words of the system into the line, which wakes it. The same request arrives once. `sent`: it is there. */
@@ -54,6 +54,12 @@ export interface LineCalls {
     refs: readonly string[],
     since: string,
   ): Promise<LongRunRead<readonly CitedCall[]>>
+  /** Of these calls, the ones that are over: none of them can still bring an answer. */
+  ended(
+    tenant: string,
+    session: string,
+    calls: readonly string[],
+  ): Promise<LongRunRead<readonly string[]>>
   /** Ends the wait of a call, which takes its card away. `closed`: it does not wait any more, whoever ended that. */
   stop(tenant: string, session: string, call: string): Promise<'closed' | 'unknown'>
 }

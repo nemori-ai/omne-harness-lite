@@ -21,6 +21,8 @@ export type World = Readonly<{
   calls(ref: string, paths: readonly string[], writes?: boolean): void
   told: { session: string; request: string; text: string; about: string }[]
   stopped: string[]
+  /** Calls that are over. */
+  ended: string[]
   notices: { id: string; text: string }[]
   changed: string[]
   wakes: string[]
@@ -69,6 +71,7 @@ export function createWorld(): World {
     calls: (ref, paths, writes = false) => add({ kind: 'call', ref, paths, writes }),
     told: [],
     stopped: [],
+    ended: [],
     notices: [],
     changed: [],
     wakes: [],
@@ -123,6 +126,10 @@ export function createWorld(): World {
         })
         return { kind: 'read', value }
       },
+      ended: async (_tenant, _session, calls) => ({
+        kind: 'read',
+        value: calls.filter(call => world.ended.includes(call)),
+      }),
       async stop(_tenant, _session, call) {
         if (set.stop === 'closed') world.stopped.push(call)
         return set.stop

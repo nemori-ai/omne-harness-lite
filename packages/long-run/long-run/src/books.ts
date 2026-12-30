@@ -1,6 +1,8 @@
 import {
+  askingCalls,
   dueOf,
   elapse,
+  forsake,
   take,
   type Ask,
   type AskId,
@@ -134,6 +136,16 @@ export function createBooks(deps: Deps) {
     return { ...taken, head: { ...taken.head, through: at } }
   }
 
+  /** The book without the questions nobody can answer any more. What cannot be told of a call leaves its ask with the person. */
+  async function asked(tenant: string, book: Book): Promise<Book> {
+    const calls = askingCalls(book)
+    if (calls.length === 0) return book
+    const ended = await deps.calls
+      .ended(tenant, book.head.line, calls)
+      .catch(() => ({ kind: 'unavailable' }) as const)
+    return ended.kind === 'read' ? forsake(book, ended.value) : book
+  }
+
   /** The book as it stands with everything up to now in it; nothing is written. */
   async function current(
     tenant: string,
@@ -157,7 +169,7 @@ export function createBooks(deps: Deps) {
       .catch(() => ({}))
   }
 
-  return { barred, settle, change, current, quotes, save, caughtUp, owed }
+  return { barred, settle, change, current, quotes, save, caughtUp, asked, owed }
 }
 export type Books = ReturnType<typeof createBooks>
 export type { AskId }

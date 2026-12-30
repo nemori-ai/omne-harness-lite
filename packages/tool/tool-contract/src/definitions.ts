@@ -71,8 +71,12 @@ export type ToolGovernance = Readonly<{
   requiredCapabilities: readonly string[]
   programmable?: boolean
 }>
-/** Background unless the call gives one of `unless`; with `start: 'launch'` every call starts there. */
-export type ToolCommandBackground = Readonly<{ unless: readonly string[]; start?: 'launch' }>
+/** Background unless the call gives one of `unless`; with `start: 'launch'` every call starts there. `afterMs`: how long a call stays in front before it goes there, for a tool that has no setting of it. */
+export type ToolCommandBackground = Readonly<{
+  unless: readonly string[]
+  start?: 'launch'
+  afterMs?: number
+}>
 export type ToolProgramAccess =
   | Readonly<{ kind: 'open'; unless: readonly string[] }>
   | Readonly<{ kind: 'closed' }>

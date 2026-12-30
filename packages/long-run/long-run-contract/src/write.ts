@@ -266,3 +266,20 @@ export function elapse(book: Book, now: string): Written {
   }
   return { book: { ...book, asks: [...draft.asks.values()] }, touched: draft.touched() }
 }
+
+/** The calls that still ask the person about an ask of this book. */
+export const askingCalls = ({ asks }: Pick<Book, 'asks'>): readonly string[] =>
+  asks.flatMap(askedIn)
+
+/** Every ask whose question was closed without an answer is with the agent again: nobody can answer it any more. */
+export function forsake(book: Book, ended: readonly string[]): Book {
+  const back = { by: 'person', why: 'the question was closed without an answer' } as const
+  return {
+    ...book,
+    asks: book.asks.map(ask =>
+      askedIn(ask).some(call => ended.includes(call))
+        ? { ...ask, standing: { kind: 'open', back } }
+        : ask,
+    ),
+  }
+}

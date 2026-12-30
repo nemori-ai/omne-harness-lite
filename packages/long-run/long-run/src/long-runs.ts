@@ -58,6 +58,13 @@ export function createOperations(
     return found
   }
 
+  /** What keeps the person from being asked here, or null. */
+  async function unasked(tenant: string, session: string): Promise<LongRunOutcome<never> | null> {
+    const kind = await deps.sessions.kind(tenant, session)
+    if (kind.kind !== 'read') return UNAVAILABLE
+    return kind.value === 'unattended' ? refused({ kind: 'nobody-attends' }) : null
+  }
+
   async function whyMissing(
     tenant: string,
     session: string,
@@ -80,7 +87,9 @@ export function createOperations(
     const kind = await deps.sessions.kind(tenant, session)
     if (kind.kind !== 'read') return UNAVAILABLE
     if (kind.value === 'archived') return refused({ kind: 'archived' })
-    if (kind.value !== 'conversation') return refused({ kind: 'not-a-conversation' })
+    if (kind.value === 'unattended' && call !== null) return refused({ kind: 'nobody-attends' })
+    if (kind.value !== 'conversation' && kind.value !== 'unattended')
+      return refused({ kind: 'not-a-conversation' })
     const by = call === null ? 'person' : 'agent'
     const lifted = await deps.handoffs.lift(tenant, session, call)
     const answer = await books.settle(tenant, session, operation, async book => {
@@ -105,8 +114,11 @@ export function createOperations(
     async record(caller, { session, operation, recording }) {
       const stop = await books.barred(caller, session, 'write')
       if (stop !== null) return stop
+      const lets = letsOf(recording)
+      const bar = lets.length === 0 ? null : await unasked(caller.tenant, session)
+      if (bar !== null) return bar
       return books.change(caller.tenant, session, operation, async (book, at) =>
-        decidedOf(record(book, recording, at), { lets: letsOf(recording) }),
+        decidedOf(record(book, recording, at), { lets }),
       )
     },
     async meet(caller, { session, operation, proofs: offered }) {
@@ -121,6 +133,9 @@ export function createOperations(
     async wait(caller, { session, operation, hands }) {
       const stop = await books.barred(caller, session, 'write')
       if (stop !== null) return stop
+      const asks = hands.some(({ wait }) => wait?.for === 'person')
+      const bar = asks ? await unasked(caller.tenant, session) : null
+      if (bar !== null) return bar
       return books.change(caller.tenant, session, operation, async book =>
         decidedOf(hand(book, hands)),
       )

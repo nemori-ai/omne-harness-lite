@@ -13,6 +13,8 @@ export type LongRunRefusal =
   | Readonly<{ kind: 'no-call'; ask: AskId }>
   /** Only the conversation a person has has a book: not one another agent hands work to. */
   | Readonly<{ kind: 'not-a-conversation' }>
+  /** Nobody is there to ask. */
+  | Readonly<{ kind: 'nobody-attends' }>
 
 export type LongRunOutcome<T> =
   | Readonly<{ kind: 'done'; value: T; recalled: boolean }>

@@ -72,6 +72,7 @@ describe('opening', () => {
     ['child', 'not-a-conversation'],
     ['none', 'not-a-conversation'],
     ['archived', 'archived'],
+    ['unattended', 'nobody-attends'],
   ] as const)('is refused for a line that is %s, and nothing is lifted', async (kind, reason) => {
     world.set.kind = kind
     expect(await open('一')).toEqual({ kind: 'refused', reason: { kind: reason } })
@@ -192,6 +193,29 @@ describe('waiting for the person', () => {
     await registry.reconciling.reconcile(TENANT)
     await registry.reconciling.reconcile(TENANT)
     expect(world.stopped).toEqual(['call-1'])
+  })
+
+  it('is not for a line nobody attends: no ask is handed over, loosened or dropped there', async () => {
+    await open('一')
+    world.set.kind = 'unattended'
+    const nobody = { kind: 'refused', reason: { kind: 'nobody-attends' } }
+    expect(await wait(askPerson('call-1'))).toEqual(nobody)
+    world.says('不要了')
+    expect(await record({ drops: ['R1'] })).toEqual(nobody)
+    expect(await wait({ ask: 'R1', wait: { for: 'event', event: '放行' } })).toMatchObject({
+      kind: 'done',
+    })
+  })
+
+  it('is over when the call that asks is: the ask is with the agent again before the work may end', async () => {
+    await open('按哪天算')
+    value(await wait(askPerson('call-1')))
+    expect(value(await ending('a'))).toEqual({ kind: 'pass' })
+    world.ended.push('call-1')
+    expect(value(await ending('b'))).toMatchObject({
+      kind: 'send-on',
+      text: expect.stringContaining('the question was closed without an answer'),
+    })
   })
 
   it('for a time that came wakes the line once, and the ask is with the agent', async () => {
