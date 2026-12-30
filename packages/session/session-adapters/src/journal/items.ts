@@ -1,6 +1,7 @@
 import { SharedMap, forkOf } from './shared-map.ts'
 import { factKey, holdText, materialHold, type HoldKind } from './facts.ts'
 import type { AgentExecutionId } from '@omne-harness/agent-contract'
+import { goesOn } from '@omne-harness/canonical-json/record'
 import { canonical } from '../testing/canonical.ts'
 import { inputOpen } from './inputs.ts'
 import {
@@ -496,6 +497,7 @@ function entriesOf(family: ItemFamily, view: ExecutionView): (readonly [string, 
 }
 
 function sharedLength(before: readonly Entry[], after: readonly Entry[]): number {
+  if (goesOn(before, before.length, after)) return before.length
   const differs = before.findIndex((entry, at) => entry !== after[at])
   return differs < 0 ? before.length : differs
 }

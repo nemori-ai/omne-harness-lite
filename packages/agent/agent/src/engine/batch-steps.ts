@@ -25,6 +25,7 @@ import {
   type PendingCall,
   type ProducedResult,
   type ReceivedEntry,
+  loopActs,
 } from '@omne-harness/agent-contract'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import type { ModelResult } from '../model-result.ts'
@@ -72,7 +73,7 @@ export class BatchSteps<P, B extends ContentBlock> {
   }
 
   async next(read: LoopRecordRead, view: LoopRecordView, batch: BatchCall): Promise<Step> {
-    const acts = view.acts.filter(act => act.call === batch.call)
+    const acts = loopActs(view, batch.call)
     if (acts.some(act => act.verdict === null)) return this.judging.judge(read, view, batch)
     const denied = acts.findIndex(act => act.verdict?.kind === 'denied' && act.slot === null)
     if (denied >= 0) return this.fill(read, batch.call, acts[denied]!.action, denied, DENIED)
@@ -147,7 +148,7 @@ export class BatchSteps<P, B extends ContentBlock> {
   ): Promise<Step> {
     const { host } = this
     const { call } = batch
-    const acts = host.folded(read).acts.filter(act => act.call === call)
+    const acts = loopActs(host.folded(read), call)
     const batchDecision = agentEvidence(
       `${host.execution}/loop/call-${call}/batch`,
       acts.map(each => each.verdict),
@@ -195,7 +196,7 @@ export class BatchSteps<P, B extends ContentBlock> {
         break
     }
     const batch = batchAt(view, act.call)
-    const index = view.acts.filter(item => item.call === act.call).indexOf(act)
+    const index = loopActs(view, act.call).indexOf(act)
     const effect = read.effects.find(item => item.action === act.action)
     if (effect?.pending.kind !== 'tool' || effect.pending.association !== 'associated')
       throw new TypeError(`${act.action} has a delivery but no associated tool effect`)
@@ -398,7 +399,7 @@ export class BatchSteps<P, B extends ContentBlock> {
     const batch = batchAt(view, call)
     const request = batch.request as Readonly<{ ids: readonly string[] }>
     const outcomes: LoopData[] = []
-    for (const [index, act] of view.acts.filter(item => item.call === call).entries()) {
+    for (const [index, act] of loopActs(view, call).entries()) {
       const id = request.ids[index] ?? null
       const outcome = await this.outcome(batch, index, act)
       if ('failure' in outcome) return outcome
@@ -572,7 +573,5 @@ const simulated = (
   sent: ReadonlySet<ActionId>,
 ): LoopRecordView => ({
   ...view,
-  acts: view.acts.map(act =>
-    act.call !== acts[0]?.call || !sent.has(act.action) ? act : { ...act, sent: true },
-  ),
+  acts: acts.map(act => (sent.has(act.action) ? { ...act, sent: true } : act)),
 })

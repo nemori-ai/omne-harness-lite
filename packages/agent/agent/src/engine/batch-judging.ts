@@ -13,6 +13,7 @@ import {
   type LoopRecordRead,
   type LoopRecordView,
   type LoopVerdict,
+  loopActs,
 } from '@omne-harness/agent-contract'
 import {
   admissionDown,
@@ -123,7 +124,7 @@ export class BatchJudging<P, B extends ContentBlock> {
     const sorted = { kind: 'sorted', entries: [], asks: [], waiting: [] } as Omit<Sorted, 'refusal'>
     let chaining = false
     const undecidedOnes: Map<ActionId, { reason: string; category: LoopDenial }> = new Map()
-    for (const [index, act] of view.acts.filter(each => each.call === batch.call).entries()) {
+    for (const [index, act] of loopActs(view, batch.call).entries()) {
       if (act.verdict !== null) continue
       const chained = await this.chained(read, batch, index)
       if (chained.kind === 'step' && chained.step === 'idle') chaining = true

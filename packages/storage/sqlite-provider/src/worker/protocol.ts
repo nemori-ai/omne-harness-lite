@@ -144,3 +144,12 @@ export type WorkerEvent =
   | Readonly<{ event: 'wal'; generation: number; state: WalState }>
   | Readonly<{ event: 'write-set'; generation: number; writeSet: WriteSetNote }>
   | Readonly<{ event: 'read-began'; generation: number; id: number }>
+  | Readonly<{ event: 'ended'; generation: number }>
+
+export type WriterMessage = WorkerEnvelope | WorkerEvent
+
+export type WriterThreadData = Readonly<{ catalog: SqlMaterialCatalog }>
+
+export type ToWriterThread =
+  | Readonly<{ attach: Omit<WorkerEnv, 'catalog'> }>
+  | Readonly<{ generation: number; id: number; request: WorkerRequest }>

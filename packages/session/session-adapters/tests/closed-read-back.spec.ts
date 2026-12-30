@@ -160,7 +160,11 @@ describe('the records a book puts back into a cold core', () => {
     )
     const one = (value: unknown) => new Map([['k', value]])
     restoreRecords(
-      { view: emptySessionView(), parsed: one('block'), origins: one('kept') as never },
+      {
+        view: emptySessionView(),
+        parsed: new SharedMap(one('block')),
+        origins: one('kept') as never,
+      },
       cell,
       {
         executions: one('execution'),

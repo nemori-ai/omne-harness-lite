@@ -103,6 +103,7 @@ import {
 } from '../testing/root.ts'
 import { factDigestOf } from './journal-batch.ts'
 import { keepNamed, settleBlocks } from './content-refs.ts'
+import type { HeldBlocks } from './held-blocks.ts'
 import {
   ANSWER_FAMILY,
   NeedItems,
@@ -283,13 +284,10 @@ function projectionContext(
   tenant: TenantId,
   tenantText: string,
   session: SessionId,
-  rows: ReadonlyMap<string, string>,
+  blocks: HeldBlocks,
   parsed: Map<string, unknown>,
 ): ProjectionContext {
-  for (const [row, payload] of rows) {
-    const digest = factDigestOf(row)
-    if (!parsed.has(digest)) parsed.set(digest, JSON.parse(payload) as unknown)
-  }
+  blocks.readNew((row, payload) => parsed.set(factDigestOf(row), JSON.parse(payload) as unknown))
   return {
     tenant,
     blobs: parsed,

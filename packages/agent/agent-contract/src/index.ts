@@ -197,6 +197,8 @@ export {
   answersAtOnce,
   extendLoopRecord,
   foldLoopRecord,
+  loopActs,
+  loopPass,
   loopRecordFold,
   LOOP_CARD_CLOSINGS,
   loopHumanWaits,

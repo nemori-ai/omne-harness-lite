@@ -97,6 +97,10 @@ export class SeatTable {
     })
   }
 
+  awaited(): boolean {
+    return this.queue.length > 0
+  }
+
   /** Lowering the limit takes back the seat at rest used least lately, however short its stay. */
   shrink(now: number): Promise<void> | null {
     if (this.leaving.size > 0) return null

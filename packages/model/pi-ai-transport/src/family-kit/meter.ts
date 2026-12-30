@@ -1,4 +1,4 @@
-import type { JsonValue } from '@omne-harness/json-text'
+import { sealJson, type JsonValue } from '@omne-harness/json-text'
 import type { ModelTextTokenizer } from '@omne-harness/model-contract/provider'
 import {
   createCalibratedMeter,
@@ -6,8 +6,14 @@ import {
   type MeteredUnit,
   type MeterMargin,
 } from '../chat-completions/measurement.ts'
-import type { FamilyMeter, MeterUnits, ProjectedRequest } from '../chat-completions/vocabulary.ts'
+import type {
+  FamilyMeter,
+  MeterUnits,
+  ProjectedRequest,
+  ProjectedTurn,
+} from '../chat-completions/vocabulary.ts'
 import { recordAdoption } from '../family-table.ts'
+import { isFrozenThrough } from '../frozen.ts'
 import { componentAdoption, countingBasis } from './adoptions.ts'
 import type { GatewayRecord } from './record.ts'
 
@@ -28,6 +34,22 @@ export function arr(items: readonly JsonValue[]): JsonValue {
 
 export function memberOf(value: JsonValue, key: string): JsonValue | undefined {
   return value.kind === 'object' ? value.entries.find(entry => entry.key === key)?.value : undefined
+}
+
+/** `write`, worked out once for a turn that never changes; each time for any other. */
+export function turnUnits(
+  write: (turn: ProjectedTurn) => JsonValue,
+): (turn: ProjectedTurn) => JsonValue {
+  const known = new WeakMap<ProjectedTurn, JsonValue>()
+  return turn => {
+    if (!isFrozenThrough(turn)) return write(turn)
+    let json = known.get(turn)
+    if (json === undefined) {
+      json = sealJson(write(turn))
+      known.set(turn, json)
+    }
+    return json
+  }
 }
 
 export type GatewayMeterSpec<U extends MeteredUnit> = Readonly<{
