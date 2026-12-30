@@ -26,6 +26,7 @@ export type GoalAction =
   | 'cancel'
   | 'abort'
   | 'settle-by-exit'
+  | 'attest'
   | 'choose-judge'
 export type AuthorityAnswer = 'permitted' | 'denied' | 'unavailable'
 
@@ -87,7 +88,7 @@ export interface GoalExamining {
     examiner: string,
     request: string,
   ): Promise<PortRead<readonly ObservedCall[]>>
-  ended(tenant: string, batch: BatchOut): Promise<'going' | 'ended' | 'unknown'>
+  ended(tenant: string, batch: BatchOut): Promise<'going' | 'ended' | 'broke-off' | 'unknown'>
   cancel(tenant: string, batch: BatchOut): Promise<void>
   close(tenant: string, examiner: string): Promise<void>
 }

@@ -19,19 +19,23 @@ const ENDED: Readonly<Record<GoalOutcome['kind'], string>> = {
 
 /** One closure as one event of the source. Handed again, its identity recalls it instead of sending twice. */
 export function closureEvent(tenant: string, closure: GoalClosure): ClosureEvent {
-  const { session, generation, outcome, purpose, exit, at } = closure
-  return {
+  const { session, generation, purpose, at } = closure
+  const event = {
     tenant,
     source: GOAL_CLOSURES.name,
-    eventId: `${session}:${String(generation)}`,
-    type: 'closed',
     subject: session,
     at,
-    title: `目标${ENDED[outcome.kind]}`,
-    body: exit === null ? purpose : `${purpose}\n退出：${exit}`,
     locator: { kind: 'session', ref: session },
     named: [],
+  } as const
+  const which = `${session}:${String(generation)}`
+  if (closure.kind === 'waits') {
+    const body = `${purpose}\n${closure.why}`
+    return { ...event, eventId: `${which}:${at}`, type: 'waits', title: '目标等你定', body }
   }
+  const { outcome, exit } = closure
+  const body = exit === null ? purpose : `${purpose}\n退出：${exit}`
+  return { ...event, eventId: which, type: 'closed', title: `目标${ENDED[outcome.kind]}`, body }
 }
 
 /** Closures told through Notification under the source's own name. */
@@ -42,7 +46,7 @@ export function createGoalClosureSink(
   return { told: (tenant, closure) => tell(sending(), closureEvent(tenant, closure)) }
 }
 
-/** The side of goals that tells people a goal settled. Without Notification goals keep working and their closures stay owed. */
+/** The side of goals that tells people a goal settled or waits for them. Without Notification goals keep working and their closures stay owed. */
 export const goalClosuresSide = (host: GoalHost): Plugin.Object => ({
   name: 'goal-closures',
   inject: [goalPartsKey],

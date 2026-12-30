@@ -140,12 +140,12 @@ export function syncVersionToProductPackages(version: Version): void {
   }
 
   if (version.policy.stallLimit !== anchor.policy.stallLimit) {
-    const verdictFile = join(REPO, 'packages/goal/goal-contract/src/verdict.ts')
+    const limitsFile = join(REPO, 'packages/goal/goal-contract/src/limits.ts')
     writeFileSync(
-      verdictFile,
-      readFileSync(verdictFile, 'utf8').replace(
-        /export const STALL_LIMIT = \d+/u,
-        `export const STALL_LIMIT = ${String(version.policy.stallLimit)}`,
+      limitsFile,
+      readFileSync(limitsFile, 'utf8').replace(
+        /\n {2}stall: \d+/u,
+        `\n  stall: ${String(version.policy.stallLimit)}`,
       ),
     )
   }

@@ -22,6 +22,8 @@ export const BatchSchema = z.strictObject({
   criteria: z.array(CriterionIdSchema).min(1),
   delivery: z.enum(['owed', 'handed', 'unknown']),
   ran: z.partialRecord(CriterionIdSchema, HandedSchema).default({}),
+  tries: z.int().positive().optional(),
+  notBefore: z.string().min(1).optional(),
 })
 /** The criteria handed to the examining side together. `owed`: written down, not yet taken. `unknown`: whether it was taken is not known; it is handed again as the same batch. */
 export type Batch = z.infer<typeof BatchSchema>
@@ -38,6 +40,7 @@ export const ExaminationSchema = z.strictObject({
   batch: BatchSchema.nullable(),
   used: z.int().nonnegative(),
   read: z.partialRecord(CriterionIdSchema, ExaminedSchema),
+  attested: z.partialRecord(CriterionIdSchema, ExaminedSchema).default({}),
   examiner: z.string().min(1).nullable().default(null),
   arrived: z.boolean().default(false),
   submitted: z
@@ -51,6 +54,7 @@ export const NO_EXAMINATION: Examination = Object.freeze({
   batch: null,
   used: 0,
   read: {},
+  attested: {},
   examiner: null,
   arrived: false,
   submitted: null,
@@ -59,8 +63,9 @@ export const NO_EXAMINATION: Examination = Object.freeze({
 export const NOT_HANDED_IN = 'the examination ended without handing in its readings'
 export const LEFT_OUT = 'the examiner handed in no reading of it'
 
-export function batchRequest(generation: number, key: BatchKey): string {
-  return `examine/${String(generation)}/${String(key.revision)}/${key.written}`
+export function batchRequest(generation: number, key: BatchKey, tries = 0): string {
+  const name = tries === 0 ? 'examine' : `examine~${String(tries)}`
+  return `${name}/${String(generation)}/${String(key.revision)}/${key.written}`
 }
 
 export function pendingOf(examination: Examination, now: BatchKey): readonly CriterionId[] {
@@ -77,7 +82,7 @@ export function awaitedReading(
   const { batch } = examination
   if (batch !== null && sameKey(batch.key, now) && batch.criteria.includes(id))
     return batch.delivery === 'unknown' ? 'cannot-tell' : 'gathering'
-  const read = examination.read[id]
+  const read = examination.read[id] ?? examination.attested[id]
   if (read === undefined || read.key.revision !== now.revision) return 'no-evidence'
   return read.key.written === now.written ? read.value : 'stale'
 }
@@ -147,6 +152,13 @@ export function delivered(
   return { ...examination, batch: { ...batch, delivery } }
 }
 
+export function handedAgain(examination: Examination, notBefore: string): Examination {
+  const { batch, used } = examination
+  if (batch === null) return examination
+  const next = { ...batch, delivery: 'owed' as const, tries: (batch.tries ?? 0) + 1, notBefore }
+  return { ...examination, batch: next, used: used + 1 }
+}
+
 export function submissionOf(
   examination: Examination,
   key: BatchKey,
@@ -179,12 +191,12 @@ export function cancelled(examination: Examination): Dropped {
 
 export function keptExamination(examination: Examination, kept: ReadonlySet<CriterionId>): Dropped {
   const { batch } = examination
-  const read = Object.fromEntries(
-    Object.entries(examination.read).filter(([id]) => kept.has(id as CriterionId)),
-  )
+  const of = <V>(readings: Readonly<Partial<Record<CriterionId, V>>>) =>
+    Object.fromEntries(Object.entries(readings).filter(([id]) => kept.has(id as CriterionId)))
+  const [read, attested] = [of(examination.read), of(examination.attested)]
   const touched = batch !== null && batch.criteria.some(id => !kept.has(id))
   return {
-    examination: { ...examination, batch: touched ? null : batch, read },
+    examination: { ...examination, batch: touched ? null : batch, read, attested },
     cancelled: touched ? batch : null,
   }
 }

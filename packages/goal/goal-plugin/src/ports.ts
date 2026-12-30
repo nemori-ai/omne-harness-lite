@@ -26,6 +26,7 @@ export function lateSessions(holder: Mounted): GoalSessions {
     asked: (...input) => holder.sessions?.asked(...input) ?? Promise.resolve(UNAVAILABLE),
     wake: (...input) => holder.sessions?.wake(...input) ?? Promise.resolve('unknown'),
     running: (...input) => holder.sessions?.running(...input) ?? Promise.resolve(UNAVAILABLE),
+    after: (...input) => holder.sessions?.after(...input) ?? Promise.resolve(UNAVAILABLE),
     begins: (...input) => holder.sessions?.begins(...input) ?? Promise.resolve(UNAVAILABLE),
   }
 }
@@ -86,6 +87,7 @@ const OF_THE_PERSON: ReadonlySet<GoalAction> = new Set([
   'resume',
   'cancel',
   'settle-by-exit',
+  'attest',
   'choose-judge',
 ])
 

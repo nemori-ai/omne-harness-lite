@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  DEFAULT_GOAL_LIMITS,
   BASELINE_JUDGE_CONFIG,
   DEFAULT_JUDGE_CONFIG,
   excerptOf,
@@ -875,13 +876,12 @@ describe('the findings of one observation', () => {
     })
     const input = material()
     const progress = { rounds: input.rounds, stalled: 0, gap: null, examinations: 0 }
-    expect(rule(input.body, progress, findings)).toEqual({ row: 1 })
+    expect(rule(input.body, progress, findings, DEFAULT_GOAL_LIMITS)).toEqual({ row: 1 })
     const short = judged([[{ ...CLEAN, A3: holds(0.6) }]])
     expect(short.criteria.A3).toBe('cannot-tell')
-    expect(rule(input.body, progress, short).row).toBe(10)
-    expect(rule(input.body, progress, judged([[{ ...CLEAN, N1: chose('broken', 0.5) }]])).row).toBe(
-      10,
-    )
+    expect(rule(input.body, progress, short, DEFAULT_GOAL_LIMITS).row).toBe(10)
+    const broken = judged([[{ ...CLEAN, N1: chose('broken', 0.5) }]])
+    expect(rule(input.body, progress, broken, DEFAULT_GOAL_LIMITS).row).toBe(10)
   })
   it('reports an exit the judge saw come about', () => {
     expect(judged([[{ ...CLEAN, X3: yes(0.95) }]]).exits).toEqual(['X3'])

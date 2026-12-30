@@ -3,6 +3,7 @@ import {
   briefFor,
   delivered,
   evidence,
+  examinedAgain,
   sessionOfKey,
   settleArrived,
   takenBack,
@@ -24,7 +25,7 @@ const reading = <T>(read: () => Promise<PortRead<T>>): Promise<PortRead<T>> =>
   Promise.resolve().then(read).catch(unread)
 
 function outOf(record: GoalRecord, batch: Batch): BatchOut {
-  const request = batchRequest(record.state.generation, batch.key)
+  const request = batchRequest(record.state.generation, batch.key, batch.tries)
   const { examiner } = record.examination
   return { session: sessionOfKey(record.session), examiner, request }
 }
@@ -77,7 +78,7 @@ export function createHanding(deps: GoalsDependencies, { commit }: Registry) {
     const standing = await standingOf(tenant, record)
     if (standing === null) return deps.hints.wake(tenant)
     const why = untold === undefined ? {} : { untold }
-    const step = evidence(record, { key, ...standing, answers: null, ...why })
+    const step = evidence(record, { key, ...standing, limits: deps.limits, answers: null, ...why })
     if (step.kind === 'next') await commit(tenant, record, step.record)
   }
 
@@ -110,6 +111,7 @@ export function createHanding(deps: GoalsDependencies, { commit }: Registry) {
   async function hand(tenant: string, record: GoalRecord): Promise<GoalRecord> {
     const { batch } = record.examination
     if (batch === null || batch.delivery === 'handed') return record
+    if (batch.notBefore !== undefined && deps.clock.now() < batch.notBefore) return record
     const seen = await seenOf(tenant, record)
     if (seen === null) {
       deps.hints.wake(tenant)
@@ -136,7 +138,12 @@ export function createHanding(deps: GoalsDependencies, { commit }: Registry) {
     const answer = await Promise.resolve()
       .then(() => examining.ended(tenant, outOf(record, batch)))
       .catch(going)
-    if (answer === 'ended') await untaken(tenant, record, batch)
+    const again =
+      answer === 'broke-off'
+        ? examinedAgain(record, { now: deps.clock.now(), limits: deps.limits })
+        : null
+    if (again !== null) await commit(tenant, record, again)
+    else if (answer === 'ended' || answer === 'broke-off') await untaken(tenant, record, batch)
   }
 
   /** Tells the examining side what a write took from it: a batch that went without coming back, and the session it kept for a goal that settled. */
@@ -154,7 +161,8 @@ export function createHanding(deps: GoalsDependencies, { commit }: Registry) {
   async function settleOwed(tenant: string, record: GoalRecord): Promise<void> {
     if (!record.examination.arrived) return
     const standing = await standingOf(tenant, record)
-    const step = standing === null ? null : settleArrived(record, standing)
+    const step =
+      standing === null ? null : settleArrived(record, { ...standing, limits: deps.limits })
     if (step === null) return deps.hints.wake(tenant)
     await commit(tenant, record, step.record)
   }

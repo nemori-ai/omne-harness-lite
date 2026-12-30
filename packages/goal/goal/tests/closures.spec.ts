@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
-  closureOf,
+  closureOf as closureBy,
   settlesDebt,
   withClosure,
   type ClosureAnswer,
   type GoalClosure,
 } from '@omne-harness/goal'
 import { conformanceGoal } from '@omne-harness/goal/testing'
-import { impliedKey, type GoalRecord } from '@omne-harness/goal-contract'
+import { DEFAULT_GOAL_LIMITS, impliedKey, type GoalRecord } from '@omne-harness/goal-contract'
 import { KEY, OWNER, SESSION, TENANT, value, world } from './world.ts'
 
+const closureOf = (record: GoalRecord) => {
+  const told = closureBy(record, DEFAULT_GOAL_LIMITS)
+  return told?.kind === 'waits' ? null : told
+}
 const AT = '2026-12-01T00:00:00.000Z'
 const live = conformanceGoal()
 const settled = (outcome: Extract<GoalRecord['state'], { status: 'settled' }>['outcome']) =>
@@ -94,6 +98,7 @@ describe('which write owes a closure', () => {
     } as GoalRecord['body']
     const owed = { ...settled(exit), body, closure: { at: AT } }
     expect(closureOf(owed)).toEqual({
+      kind: 'closed',
       session: live.session,
       generation: 1,
       outcome: exit,

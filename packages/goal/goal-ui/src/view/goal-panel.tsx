@@ -5,6 +5,7 @@ import {
   Button,
   CloseIcon,
   Disclosure,
+  DoneIcon,
   EditIcon,
   IconButton,
   InlineConfirm,
@@ -35,6 +36,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } fr
 import type { GoalDriver, PanelState } from '../model/goal-driver.ts'
 import {
   amountKey,
+  attestable,
   bodyOf,
   changesOf,
   DRAFTER_WORDS,
@@ -82,7 +84,62 @@ const toldOf = (goal: GoalView): Told => JSON.parse(writeJsonText(goal.progress)
 const saidText = (said: Said): string =>
   [STATUS_WORDS[said.status ?? ''] ?? said.status, said.note].filter(Boolean).join(' · ')
 
-function GapTable({ goal, told }: { readonly goal: GoalView; readonly told: Told }) {
+/** Where the person says of one criterion that it was done, or what is missing. */
+function Attest({
+  id,
+  state,
+  driver,
+}: Readonly<{ id: string; state: PanelState; driver: GoalDriver }>) {
+  const [missing, setMissing] = useState<string | null>(null)
+  const busy = state.busy !== null
+  if (missing === null)
+    return (
+      <span className="goal-attest">
+        <IconButton
+          label={`${id} 成立`}
+          disabled={busy}
+          onClick={() => void driver.attest({ criterion: id, holds: true, note: null })}
+        >
+          <DoneIcon />
+        </IconButton>
+        <IconButton label={`${id} 没做到`} disabled={busy} onClick={() => setMissing('')}>
+          <CloseIcon />
+        </IconButton>
+      </span>
+    )
+  return (
+    <form
+      className="goal-attest"
+      aria-label={`${id} 哪里没做到`}
+      onSubmit={event => {
+        event.preventDefault()
+        const note = missing.trim() === '' ? null : missing.trim()
+        void driver.attest({ criterion: id, holds: false, note }).then(() => setMissing(null))
+      }}
+    >
+      <Input
+        aria-label="哪里没做到"
+        placeholder="哪里没做到"
+        maxLength={400}
+        value={missing}
+        onChange={event => setMissing(event.target.value)}
+      />
+      <Button type="submit" size="compact" disabled={busy}>
+        告诉它
+      </Button>
+      <IconButton type="button" label="先不说" onClick={() => setMissing(null)}>
+        <CloseIcon />
+      </IconButton>
+    </form>
+  )
+}
+
+function GapTable({
+  goal,
+  told,
+  state,
+  driver,
+}: Readonly<{ goal: GoalView; told: Told; state: PanelState; driver: GoalDriver }>) {
   return (
     <Table className="goal-gap">
       <TableHeader>
@@ -106,6 +163,9 @@ function GapTable({ goal, told }: { readonly goal: GoalView; readonly told: Told
                 {row.short === null || row.short === '' ? null : (
                   <span className="goal-how">{row.short}</span>
                 )}
+                {attestable(goal.state, row) ? (
+                  <Attest id={row.id} state={state} driver={driver} />
+                ) : null}
               </TableCell>
               <TableCell className="goal-quiet">{howOf(row)}</TableCell>
               <TableCell className="goal-gap-reading">
@@ -398,7 +458,7 @@ export function GoalPanel({ driver, onOpenSession }: GoalPanelProps) {
         </p>
       </section>
     )
-  const standing = standingOf(goal.state)
+  const standing = standingOf(goal.state, goal.again)
   const { examiner } = goal
   return (
     <section className="goal-panel" {...goalPanel.props} aria-label="目标">
@@ -437,7 +497,7 @@ export function GoalPanel({ driver, onOpenSession }: GoalPanelProps) {
           </IconButton>
         )}
       </div>
-      <GapTable goal={goal} told={told} />
+      <GapTable goal={goal} told={told} state={state} driver={driver} />
       <Progress goal={goal} told={told} />
       <JudgeChoiceRow state={state} driver={driver} />
       <Disclosure label="正文" triggerClassName="goal-heading">

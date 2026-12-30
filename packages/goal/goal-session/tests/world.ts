@@ -69,6 +69,7 @@ export function world({ describe = describeRun, reminder, sinceTheLast }: Readin
     drives: { kind: 'read', value: false } as PortRead<boolean>,
     opened: { kind: 'read', value: null } as Awaited<ReturnType<SessionCalls['opened']>>,
     begins: { kind: 'read', value: false } as PortRead<boolean>,
+    failure: { kind: 'read', value: null } as PortRead<string | null>,
     asked: { kind: 'read', value: null } as Awaited<ReturnType<SessionCalls['asked']>> | Error,
     where: { kind: 'read', value: null } as PortRead<string | null>,
     pages: [] as PortRead<HistoryResults>[],
@@ -120,6 +121,9 @@ export function world({ describe = describeRun, reminder, sinceTheLast }: Readin
     },
     async begins() {
       return state.begins
+    },
+    async failure() {
+      return state.failure
     },
     async where() {
       return state.where

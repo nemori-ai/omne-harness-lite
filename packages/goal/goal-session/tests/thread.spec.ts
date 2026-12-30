@@ -60,7 +60,14 @@ async function set(w: ThreadWorld, draft: GoalDraft) {
 const command = async (w: ThreadWorld, kind: 'pause' | 'resume') =>
   value(await w.goals.command(OWNER, { session: SESSION, command: { kind } }))
 const observe = async (w: ThreadWorld, call: string) =>
-  value(await w.goals.observe(AGENT, { session: SESSION, call, candidate: 'complete' }))
+  value(
+    await w.goals.observe(AGENT, {
+      session: SESSION,
+      execution: 'exec-1',
+      call,
+      candidate: 'complete',
+    }),
+  )
 const cite = (w: ThreadWorld, ...refs: string[]) =>
   w.goals.track(AGENT, {
     session: SESSION,
@@ -252,7 +259,12 @@ describe('a goal over a handoff', () => {
     w.calls('call_1', { writes: 'other.md' })
     const before = w.reminded()
     w.state.loseNextAnswer = true
-    const check = { session: SESSION, call: 'exec-1', candidate: 'complete' } as const
+    const check = {
+      session: SESSION,
+      execution: 'exec-1',
+      call: 'exec-1',
+      candidate: 'complete',
+    } as const
     expect(await w.goals.observe(AGENT, check)).toEqual({ kind: 'basis-unavailable' })
     expect(w.record().wake).toMatchObject({ kind: 'continue' })
     w.handsOff()

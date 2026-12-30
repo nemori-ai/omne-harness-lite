@@ -302,3 +302,62 @@ describe('the goal panel', () => {
     expect(streams[0]!.signal.aborted).toBe(true)
   })
 })
+
+describe("what is the person's to say", () => {
+  const [judged, ...rest] = goalOf().gap
+  const theirs = {
+    ...judged!,
+    id: 'A2',
+    ought: '我看过，好看',
+    reading: '没有证据',
+    source: null,
+    ref: null,
+    verification: 'person',
+    short: '别的行都成立后，等人在目标面板上确认',
+  }
+  const waiting = (state: Parameters<typeof goalOf>[0] = {}, row: object = {}) =>
+    reading({ ...goalOf(state), gap: [judged, { ...theirs, ...row }, ...rest] })
+
+  it('a criterion of theirs is confirmed where it stands', async () => {
+    const { calls } = await shown(waiting())
+    fireEvent.click(button('A2 成立'))
+    await settle()
+    expect(calls).toEqual([
+      ['attest-goal', expect.objectContaining({ criterion: 'A2', holds: true, note: null })],
+    ])
+    expect(calls[0]?.[1]).toMatchObject({ generation: 1, session: SESSION })
+  })
+
+  it('or they say what is missing, and may think better of it', async () => {
+    const { calls } = await shown(waiting())
+    fireEvent.click(button('A2 没做到'))
+    fireEvent.click(button('先不说'))
+    fireEvent.click(button('A2 没做到'))
+    const field = screen.getByRole('textbox', { name: '哪里没做到' })
+    fireEvent.change(field, { target: { value: ' 太暗了 ' } })
+    fireEvent.click(button('告诉它'))
+    await settle()
+    expect(calls).toEqual([
+      ['attest-goal', expect.objectContaining({ criterion: 'A2', holds: false, note: '太暗了' })],
+    ])
+  })
+
+  it.each([
+    ['it was read already', waiting({}, { open: false })],
+    ['nobody attends the session', waiting({ attendance: 'unattended' })],
+    ['the goal is over', waiting({ status: 'settled', outcome: { kind: 'cancelled' } })],
+    ['somebody else reads it', waiting({}, { verification: 'judge' })],
+  ])('there is nothing to say when %s', async (_name, read) => {
+    await shown(read)
+    expect(screen.queryByRole('button', { name: 'A2 成立' })).toBeNull()
+  })
+})
+
+it('a goal that broke off says how often, and when it goes on by itself', async () => {
+  const at = new Date(2026, 11, 1, 9, 5).toISOString()
+  const once = await shown(reading({ ...goalOf(), again: { times: 1, at } }))
+  expect(once.view.container.textContent).toContain('中断了，09:05 自己接着做')
+  cleanup()
+  const twice = await shown(reading({ ...goalOf(), again: { times: 2, at } }))
+  expect(twice.view.container.textContent).toContain('连着中断了 2 次，09:05 自己接着做')
+})

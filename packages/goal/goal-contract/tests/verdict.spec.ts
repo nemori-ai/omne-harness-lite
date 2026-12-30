@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   closer,
   gapOf,
-  rule,
-  STALL_LIMIT,
+  rule as ruleBy,
+  DEFAULT_GOAL_LIMITS,
   validateDraft,
   type Findings,
   type GoalBody,
@@ -41,6 +41,12 @@ const found = (change: Partial<Findings>): Findings => ({ ...DONE, ...change })
 const OPEN = found({ criteria: { A2: 'holds', A3: 'no-evidence' }, metrics: { M1: 940 } })
 const start = { rounds: 3, stalled: 0, gap: null, examinations: 0 }
 const spent = { rounds: 30, stalled: 0, gap: null, examinations: 0 }
+const rule = (
+  of: GoalBody,
+  progress: Parameters<typeof ruleBy>[1],
+  findings: Findings,
+  sight?: string,
+) => ruleBy(of, progress, findings, DEFAULT_GOAL_LIMITS, sight)
 const row = (findings: Findings, progress = start, of: GoalBody = body(FULL)) =>
   rule(of, progress, findings).row
 
@@ -160,21 +166,30 @@ describe('row 2: only what waits is open', () => {
     expect(ruled(read({ A2: 'no-evidence', A3: 'no-evidence' }))).toEqual({
       row: 2,
       hand: ['A2', 'A3'],
+      asks: [],
     })
-    expect(ruled(read({ A3: 'stale' }))).toEqual({ row: 2, hand: ['A3'] })
-    expect(ruled(read({ A2: undefined, A3: 'stale' }))).toEqual({ row: 2, hand: ['A2', 'A3'] })
+    expect(ruled(read({ A3: 'stale' }))).toEqual({ row: 2, hand: ['A3'], asks: [] })
+    expect(ruled(read({ A2: undefined, A3: 'stale' }))).toEqual({
+      row: 2,
+      hand: ['A2', 'A3'],
+      asks: [],
+    })
   })
 
   it('waits and hands nothing over while the batch is out', () => {
     const out = read({ A2: 'gathering', A3: 'gathering' }, ['A2', 'A3'])
-    expect(ruled(out)).toEqual({ row: 2, hand: [] })
+    expect(ruled(out)).toEqual({ row: 2, hand: [], asks: [] })
     const unknown = read({ A2: 'cannot-tell', A3: 'cannot-tell' }, ['A2', 'A3'])
-    expect(ruled(unknown)).toEqual({ row: 2, hand: [] })
+    expect(ruled(unknown)).toEqual({ row: 2, hand: [], asks: [] })
   })
 
-  it('waits for the person without handing anything over: the agent asks the person itself', () => {
-    expect(ruled(read({ A4: 'no-evidence' }))).toEqual({ row: 2, hand: [] })
-    expect(ruled(read({ A4: 'stale', A3: 'no-evidence' }))).toEqual({ row: 2, hand: ['A3'] })
+  it('names what waits for the person beside what is handed over', () => {
+    expect(ruled(read({ A4: 'no-evidence' }))).toEqual({ row: 2, hand: [], asks: ['A4'] })
+    expect(ruled(read({ A4: 'stale', A3: 'no-evidence' }))).toEqual({
+      row: 2,
+      hand: ['A3'],
+      asks: ['A4'],
+    })
   })
 
   it.each([
@@ -182,7 +197,7 @@ describe('row 2: only what waits is open', () => {
     ['a rule is broken', { ...read({ A3: 'no-evidence' }), rules: { N1: 'broken' } } as Findings],
     ['the examiner found it not done', read({ A3: 'fails' })],
     ['the examination could not tell, and that batch is back', read({ A3: 'cannot-tell' })],
-    ['the judge could not tell what the person said', read({ A4: 'cannot-tell' })],
+    ['the person said it was not done', read({ A4: 'fails' })],
   ])('is not this row when %s: the round goes on', (_name, findings) => {
     expect(ruled(findings).row).toBe(10)
   })
@@ -190,8 +205,12 @@ describe('row 2: only what waits is open', () => {
   it('comes after achieved and before the budget of rounds', () => {
     expect(ruled(READ, at({ rounds: 30 }))).toEqual({ row: 1 })
     const out = read({ A3: 'gathering' }, ['A3'])
-    expect(ruled(out, at({ rounds: 30 }))).toEqual({ row: 2, hand: [] })
-    expect(ruled(read({ A3: 'no-evidence' }), at({ rounds: 30 }))).toEqual({ row: 2, hand: ['A3'] })
+    expect(ruled(out, at({ rounds: 30 }))).toEqual({ row: 2, hand: [], asks: [] })
+    expect(ruled(read({ A3: 'no-evidence' }), at({ rounds: 30 }))).toEqual({
+      row: 2,
+      hand: ['A3'],
+      asks: [],
+    })
     expect(ruled(read({ A3: 'fails' }), at({ rounds: 30 }))).toEqual({
       row: 3,
       exit: 'X2',
@@ -201,11 +220,15 @@ describe('row 2: only what waits is open', () => {
 
   it('the budget is reached when a batch is to be handed over and the examinations are used up', () => {
     const used = at({ examinations: 3 })
-    expect(ruled(read({ A3: 'stale' }), at({ examinations: 2 }))).toEqual({ row: 2, hand: ['A3'] })
+    expect(ruled(read({ A3: 'stale' }), at({ examinations: 2 }))).toEqual({
+      row: 2,
+      hand: ['A3'],
+      asks: [],
+    })
     expect(ruled(read({ A3: 'stale' }), used)).toEqual({ row: 3, exit: 'X2', counts: 'success' })
     expect(ruled(read({ A1: 'fails', A3: 'stale' }), used).row).toBe(10)
-    expect(ruled(read({ A3: 'gathering' }, ['A3']), used)).toEqual({ row: 2, hand: [] })
-    expect(ruled(read({ A4: 'no-evidence' }), used)).toEqual({ row: 2, hand: [] })
+    expect(ruled(read({ A3: 'gathering' }, ['A3']), used)).toEqual({ row: 2, hand: [], asks: [] })
+    expect(ruled(read({ A4: 'no-evidence' }), used)).toEqual({ row: 2, hand: [], asks: ['A4'] })
   })
 
   it('a metric short of its target keeps it from waiting; one at its target does not', () => {
@@ -224,6 +247,7 @@ describe('row 2: only what waits is open', () => {
     expect(rule(measured, start, { ...open, metrics: { M1: 12 } })).toEqual({
       row: 2,
       hand: ['A3'],
+      asks: [],
     })
     expect(rule(measured, start, { ...open, metrics: { M1: 20 } }).row).toBe(10)
     expect(rule(measured, start, open).row).toBe(10)
@@ -238,10 +262,18 @@ describe('row 2: only what waits is open', () => {
       exit: 'X2',
       counts: 'success',
     })
-    expect(rule(unnamed, start, read({ A3: 'gathering' }, ['A3']))).toEqual({ row: 2, hand: [] })
+    expect(rule(unnamed, start, read({ A3: 'gathering' }, ['A3']))).toEqual({
+      row: 2,
+      hand: [],
+      asks: [],
+    })
     const unbounded = { ...waits, exits: [enough!] }
     expect(rule(unbounded, start, read({ A3: 'no-evidence' })).row).toBe(10)
-    expect(rule(unbounded, start, read({ A4: 'no-evidence' }))).toEqual({ row: 2, hand: [] })
+    expect(rule(unbounded, start, read({ A4: 'no-evidence' }))).toEqual({
+      row: 2,
+      hand: [],
+      asks: ['A4'],
+    })
     expect(rule(unbounded, at({ rounds: 99 }), read({ A1: 'fails' })).row).toBe(10)
   })
 
@@ -358,7 +390,7 @@ describe('rows 8 to 10: no way out yet', () => {
   })
   it('row 8 at the ninth observation in a row that did not come closer, and not at the eighth', () => {
     const gap = gapOf(body(FULL), OPEN)
-    expect(STALL_LIMIT).toBe(9)
+    expect(DEFAULT_GOAL_LIMITS.stall).toBe(9)
     expect(rule(body(FULL), { rounds: 11, stalled: 7, gap, examinations: 0 }, OPEN)).toEqual({
       row: 10,
       stalled: 8,
@@ -457,6 +489,7 @@ describe('rows 8 to 10: no way out yet', () => {
     const gap = gapOf(body(FULL), OPEN)
     expect(rule(body(FULL), { rounds: 6, stalled: 2, gap, examinations: 0 }, silent)).toEqual({
       row: 9,
+      again: true,
     })
   })
   it('a goal the system can read alone is achieved even when the judge did not answer', () => {

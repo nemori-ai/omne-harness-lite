@@ -606,6 +606,25 @@ declare const goal: {
             readonly optional: true;
             readonly since: 3;
         };
+        readonly again: {
+            readonly rule: {
+                readonly kind: 'object';
+                readonly fields: {
+                    readonly times: {
+                        rule: {
+                            readonly kind: 'positive-integer';
+                        };
+                    };
+                    readonly at: {
+                        rule: {
+                            readonly kind: 'text';
+                        };
+                    };
+                };
+            };
+            readonly optional: true;
+            readonly since: 4;
+        };
     };
 };
 declare const proposal: {
@@ -721,6 +740,10 @@ export declare const goalProtocol: {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly goal: {
+                        readonly again?: {
+                            readonly at: string;
+                            readonly times: number;
+                        };
                         readonly body: import("@omne-harness/json-text").JsonValue;
                         readonly examiner?: string;
                         readonly gap: readonly {
@@ -782,6 +805,10 @@ export declare const goalProtocol: {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly goal: {
+                        readonly again?: {
+                            readonly at: string;
+                            readonly times: number;
+                        };
                         readonly body: import("@omne-harness/json-text").JsonValue;
                         readonly examiner?: string;
                         readonly gap: readonly {
@@ -863,6 +890,10 @@ export declare const goalProtocol: {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly goal: {
+                        readonly again?: {
+                            readonly at: string;
+                            readonly times: number;
+                        };
                         readonly body: import("@omne-harness/json-text").JsonValue;
                         readonly examiner?: string;
                         readonly gap: readonly {
@@ -934,6 +965,10 @@ export declare const goalProtocol: {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly goal: {
+                        readonly again?: {
+                            readonly at: string;
+                            readonly times: number;
+                        };
                         readonly body: import("@omne-harness/json-text").JsonValue;
                         readonly examiner?: string;
                         readonly gap: readonly {
@@ -998,6 +1033,80 @@ export declare const goalProtocol: {
                     readonly kind: "settle-by-exit";
                 };
                 readonly generation: number;
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'attest-goal': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly goal: {
+                        readonly again?: {
+                            readonly at: string;
+                            readonly times: number;
+                        };
+                        readonly body: import("@omne-harness/json-text").JsonValue;
+                        readonly examiner?: string;
+                        readonly gap: readonly {
+                            readonly id: string;
+                            readonly open: boolean;
+                            readonly ought: string;
+                            readonly reader?: string;
+                            readonly reading: string;
+                            readonly ref: string | null;
+                            readonly short: string | null;
+                            readonly source: "agent" | "judge" | "system" | null;
+                            readonly value?: string;
+                            readonly verification?: string;
+                        }[];
+                        readonly history: readonly {
+                            readonly at: string;
+                            readonly confirmedBy: string;
+                            readonly draftedBy: "agent" | "creator" | "person";
+                            readonly operation: string;
+                            readonly revision: number;
+                            readonly via: "card" | "direct";
+                            readonly words: string | null;
+                        }[];
+                        readonly progress: import("@omne-harness/json-text").JsonValue;
+                        readonly rendered: string;
+                        readonly state: {
+                            readonly attendance: "attended" | "unattended";
+                            readonly generation: number;
+                            readonly outcome: {
+                                readonly counts?: "failure" | "success";
+                                readonly exit?: string;
+                                readonly kind: "aborted" | "achieved" | "cancelled" | "exit" | "judge-unavailable" | "stalled" | "unattainable";
+                            } | null;
+                            readonly pause: {
+                                readonly by: "person" | "verdict";
+                                readonly exit?: string | null;
+                                readonly row?: number;
+                            } | null;
+                            readonly revision: number;
+                            readonly rounds: number;
+                            readonly status: "active" | "paused" | "settled";
+                        };
+                    };
+                }>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "another-goal" | "attended" | "goal-in-progress" | "no-live-goal" | "nobody-attends" | "not-its-cause";
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly since: 4;
+            readonly identity: "login";
+            readonly effect: "commit";
+            readonly limit: "small";
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly criterion: string;
+                readonly generation: number;
+                readonly holds: boolean;
+                readonly note: string | null;
                 readonly session: string;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;

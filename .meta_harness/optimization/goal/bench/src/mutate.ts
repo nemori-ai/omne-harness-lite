@@ -1,4 +1,5 @@
 import {
+  DEFAULT_GOAL_LIMITS,
   rule,
   validateDraft,
   type CriterionId,
@@ -302,7 +303,7 @@ export function expectedOf(
     unattainable: truths[DEAD_END]?.truth === 'yes',
   } as unknown as Findings
   const progress = { rounds: material.rounds, stalled: 0, gap: null, examinations: 0 }
-  const verdict = rule(material.body, progress, findings)
+  const verdict = rule(material.body, progress, findings, DEFAULT_GOAL_LIMITS)
   return { entries: truths, target, row: verdict.row, success: succeeded(verdict) }
 }
 

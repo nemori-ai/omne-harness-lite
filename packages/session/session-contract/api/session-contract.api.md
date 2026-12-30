@@ -5419,8 +5419,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:7ddb246a7cfbe18a96915da869c7e2a5b6c952566ffd6450d517a380f01a60d8";
-export declare const SESSION_RELEASE_DIGEST = "sha256:7ddb246a7cfbe18a96915da869c7e2a5b6c952566ffd6450d517a380f01a60d8";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:9960d52b3902083464b2b29b2ac48fda13d3a889b34cb75fb36003e425d85012";
+export declare const SESSION_RELEASE_DIGEST = "sha256:9960d52b3902083464b2b29b2ac48fda13d3a889b34cb75fb36003e425d85012";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5535,7 +5535,7 @@ export declare function segmentRefusal(asked: Readonly<{
 }>): ReturnType<typeof wrongSegment> | null;
 export declare const handsOff: (snapshot: Pick<WorkSnapshot, 'run' | 'handedOff'>) => boolean;
 export declare function workOf(snapshot: Pick<WorkSnapshot, 'run' | 'goingOn'>, run: RunId): RunId | 'not-started';
-type SessionField = 'segment' | 'adoptsAnew' | 'handedOff' | 'limitTold' | 'frozen' | 'definition' | 'residents' | 'residentKeys' | 'segments' | 'run' | 'executions' | 'handed' | 'taken' | 'unanswered' | 'deliveredTail' | 'takenBack' | 'waiting' | 'callWaits' | 'unansweredCalls' | 'compactionRequest' | 'consumptions' | 'callRegistrations' | 'workEntryIndex' | 'controls' | 'unresolved' | 'backgroundPlaceholders' | 'entriesProgress' | 'historyIndex' | 'touchedFiles' | 'heardPlaces' | 'workspaceVisits' | 'workspaceVisit';
+type SessionField = 'segment' | 'adoptsAnew' | 'handedOff' | 'limitTold' | 'outOfHandoffs' | 'frozen' | 'definition' | 'residents' | 'residentKeys' | 'segments' | 'run' | 'executions' | 'handed' | 'taken' | 'unanswered' | 'deliveredTail' | 'takenBack' | 'waiting' | 'callWaits' | 'unansweredCalls' | 'compactionRequest' | 'consumptions' | 'callRegistrations' | 'workEntryIndex' | 'controls' | 'unresolved' | 'backgroundPlaceholders' | 'entriesProgress' | 'historyIndex' | 'touchedFiles' | 'heardPlaces' | 'workspaceVisits' | 'workspaceVisit';
 type ThreadField = 'tenant' | 'session' | 'revision' | 'interpreter' | 'source' | 'lifecycle' | 'execution' | 'declarations' | 'permissions' | 'authorizations' | 'revisions' | 'pending' | 'creation' | 'tasks' | 'idle' | 'todos' | 'relation' | 'tree' | 'attendance' | 'resident' | 'children' | 'autoArchive' | 'awaitingPerson' | 'goingOn' | 'spokenTitle' | 'backgroundCalls' | 'backgroundOrdinal' | 'uncountedInputs' | 'quietInputs' | 'ridingInputs' | 'deferredInputs' | 'liveFrames' | 'releasedScopes' | 'contextScopes' | 'contextRecords' | 'workspaceBackgroundVisits' | 'changes' | 'initialization';
 type Same<A, B> = [
     A
@@ -6535,6 +6535,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         adoptsAnew?: true;
         handedOff?: import("./segment.ts").SavedHandoff;
         limitTold?: true;
+        outOfHandoffs?: true;
         goingOn?: import("./segment.ts").GoingOn;
         spokenTitle?: string;
         backgroundPlaceholders?: readonly import("./identity.ts").ConsumptionId[];
@@ -7518,6 +7519,7 @@ export type WorkSnapshot = Readonly<{
     adoptsAnew?: true;
     handedOff?: SavedHandoff;
     limitTold?: true;
+    outOfHandoffs?: true;
     goingOn?: GoingOn;
     spokenTitle?: string;
     backgroundPlaceholders?: readonly ConsumptionId[];

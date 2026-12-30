@@ -11,6 +11,7 @@ import { REFUSAL_WORDS, treeOf } from './panel.ts'
 export type GoalClient = ClientOf<typeof goalProtocol>
 export type Schedule = (delayMs: number, run: () => void) => () => void
 export type CommandKind = GoalPanelCommand['kind']
+export type Attested = Readonly<{ criterion: string; holds: boolean; note: string | null }>
 
 export type GoalDriverDeps = Readonly<{
   client: GoalClient
@@ -27,7 +28,7 @@ export type PanelState = Readonly<{
   read: 'loading' | 'read' | 'denied' | 'not-found' | 'unavailable'
   goal: GoalView | null
   judge: JudgeChoice | null
-  busy: CommandKind | 'revise' | 'judge' | null
+  busy: CommandKind | 'attest' | 'revise' | 'judge' | null
   notice: string | null
   issues: readonly GoalIssue[]
 }>
@@ -60,6 +61,9 @@ const UNWRITTEN = {
 const issuesOf = (answer: { readonly body?: unknown }): readonly GoalIssue[] =>
   (answer.body as { readonly issues?: readonly GoalIssue[] } | undefined)?.issues ?? []
 const unsent = { outcome: 'unsent' } as const
+type Commanded = () => Promise<
+  Awaited<ReturnType<GoalClient['command-goal'] | GoalClient['attest-goal']>> | typeof unsent
+>
 const sent = <T>(call: () => Promise<T>): Promise<T | typeof unsent> =>
   Promise.resolve()
     .then(call)
@@ -106,11 +110,27 @@ export class GoalDriver {
   dismiss = (): void => this.#set({ notice: null, issues: [] })
 
   async command(command: GoalPanelCommand): Promise<void> {
+    await this.#commanded(command.kind, async at => {
+      const body = { ...at, command }
+      return sent(() => this.#deps.client['command-goal'](body as never))
+    })
+  }
+
+  async attest(said: Attested): Promise<void> {
+    await this.#commanded('attest', async at => {
+      const body = { ...at, ...said }
+      return sent(() => this.#deps.client['attest-goal'](body as never))
+    })
+  }
+
+  async #commanded(
+    busy: CommandKind | 'attest',
+    ask: (at: Readonly<{ generation: number }>) => ReturnType<Commanded>,
+  ): Promise<void> {
     const goal = this.#state.goal
     if (goal === null || this.#state.busy !== null) return
-    this.#set({ busy: command.kind, notice: null, issues: [] })
-    const body = { ...this.#where, generation: goal.state.generation, command }
-    const answer = await sent(() => this.#deps.client['command-goal'](body as never))
+    this.#set({ busy, notice: null, issues: [] })
+    const answer = await ask({ ...this.#where, generation: goal.state.generation })
     if (answer.outcome === 'conflict') return this.#refused(answer.body.reason, '这件事')
     if (answer.outcome !== 'succeeded') return this.#failed(answer.outcome)
     const after = answer.body.goal

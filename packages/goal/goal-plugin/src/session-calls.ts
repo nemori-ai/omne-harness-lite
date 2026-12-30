@@ -8,6 +8,8 @@ import {
   BEGINNINGS,
   beginsIn,
   drivesItself,
+  ENDS,
+  failureIn,
   openedIn,
   reminderIn,
   ROUND_KINDS,
@@ -124,6 +126,7 @@ export function sessionCallsOf(
       const first = await backward(at, BEGINNINGS, beginsIn)
       return first.kind === 'read' ? { kind: 'read', value: first.value === true } : first
     },
+    failure: ({ run, ...at }) => backward(at, ENDS, failureIn(run)),
     reminderWith: ({ line, ...at }) => backward(at, REMINDER_KINDS, reminderIn(line)),
     asked: at => backward(at, PERSON_KINDS, askedIn),
     resultsAfter: input => pageAfter(RESULT_KINDS, input),

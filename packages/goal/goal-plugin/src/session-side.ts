@@ -18,9 +18,6 @@ import { goalPartsKey } from './parts.ts'
 import { afterGate, shellRunner } from './rerun.ts'
 import { sessionCallsOf } from './session-calls.ts'
 
-/** How long one command run again may take before it is stopped. */
-const RERUN_TIMEOUT_MS = 600_000
-
 /** The side of goals that knows Session: what the provider asks of the sessions of a goal, and the examining side. */
 export const goalSessionSide = (host: GoalHost): Plugin.Object => ({
   name: 'goal-session',
@@ -45,7 +42,7 @@ export const goalSessionSide = (host: GoalHost): Plugin.Object => ({
     const examining = createExamining({
       rerun: {
         runner: afterGate(shellRunner, host.beforeOutbound(ctx)),
-        timeoutMs: RERUN_TIMEOUT_MS,
+        timeoutMs: config.rerunTimeoutMs,
       },
       system,
       checking: () => ctx.get(goalCheckingKey, false),
@@ -54,6 +51,7 @@ export const goalSessionSide = (host: GoalHost): Plugin.Object => ({
         { ...calls, ...examinerCalls },
         {
           now: elapsed,
+          reuseMs: config.examinerReuseMs,
           wait,
           limitMs: async tenant => {
             const set = await settingsOf(tenant)

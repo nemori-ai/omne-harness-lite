@@ -20,8 +20,6 @@ import {
 } from '@omne-harness/goal-contract'
 import type { GoalsDependencies } from './goals.ts'
 
-/** A request that got no whole answer is asked again as a new call, this many times at most. */
-export const DECISION_RETRIES = 2
 const NOTHING_SAID = { kind: 'read', value: null } as const
 const standsOnTheRound = (entry: GoalRecord['body']['criteria'][number]): boolean =>
   entry.evidence.kind === 'activity'
@@ -71,7 +69,7 @@ export function createJudging(deps: GoalsDependencies) {
     request: JudgeRequest,
     name: string,
   ): Promise<JudgeReply> {
-    for (let attempt = 0; attempt <= DECISION_RETRIES; attempt += 1) {
+    for (let attempt = 0; attempt <= deps.limits.askAgain; attempt += 1) {
       const identity = `${isImpliedKey(record.session) ? 'implied.' : ''}${name}/${String(attempt)}`
       const input = { caller, session, identity, model: config.model, request }
       const reply = await Promise.resolve()
@@ -89,8 +87,8 @@ export function createJudging(deps: GoalsDependencies) {
     config: JudgeConfig,
     packed: Packed,
   ): Promise<readonly (readonly JudgeReply[])[]> {
-    const { generation, revision, rounds } = record.state
-    const round = `${String(generation)}.${String(revision)}.${String(rounds)}`
+    // A goal judged again after its judge kept silent is another version of it: its calls are new, not the dead ones recalled.
+    const round = `${String(record.state.generation)}.${String(record.version)}`
     const votes: JudgeReply[][] = []
     for (let vote = 0; vote < config.votes; vote += 1) {
       const replies = packed.requests.map((request, index) =>
