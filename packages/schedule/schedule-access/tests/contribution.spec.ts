@@ -416,6 +416,20 @@ describe('preview', () => {
     ])
   })
 
+  it.each([
+    ['search_limit', { outcome: 'unsupported', body: { code: 'search_limit' } }],
+    ['deadline_exceeded', { outcome: 'basis-unavailable' }],
+  ])('a preview that ends in %s answers it in its outcome', async (code, outcome) => {
+    const { ops } = world({ preview: { kind: 'error', error: error(code) } })
+    expect(
+      await ops.preview(call, {
+        tenant: tenantId,
+        source: { kind: 'definition', definition: DEFINITION },
+        count: 3,
+      }),
+    ).toEqual(outcome)
+  })
+
   it('gives each time the name of its calendar when the calendar has one', async () => {
     const titles: Readonly<Record<string, string>> = { 'cn-legal-holidays': '中国法定节假日' }
     const daily = {
@@ -1497,6 +1511,8 @@ describe('system features', () => {
     ['feature_unavailable', { outcome: 'unsupported', body: { code: 'feature_unavailable' } }],
     ['already_subscribed', { outcome: 'conflict', body: { code: 'already_subscribed' } }],
     ['capacity_exceeded', { outcome: 'limited', body: {} }],
+    ['search_limit', { outcome: 'unsupported', body: { code: 'search_limit' } }],
+    ['deadline_exceeded', { outcome: 'basis-unavailable' }],
   ])('a subscription refused with %s answers it in its outcome', async (code, outcome) => {
     const rejected = { kind: 'rejected', error: error(code) }
     const { ops } = world({ subscribe: rejected, changeSubscription: rejected })

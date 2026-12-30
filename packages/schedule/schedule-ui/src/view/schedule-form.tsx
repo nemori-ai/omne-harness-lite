@@ -123,8 +123,9 @@ export function ScheduleForm(props: ScheduleFormProps): JSX.Element {
     if (state.kind === 'missing' || state.kind === 'told') setState({ kind: 'idle' })
   }
   const run = async (act: Act, send: () => Promise<Answer>, recall: () => Promise<Answer>) => {
+    const sent = state.kind === 'unknown' ? 'again' : 'first'
     setState({ kind: 'pending' })
-    const settled = settledOf(act, await readOnce<ScheduleDetail>(send))
+    const settled = settledOf(act, await readOnce<ScheduleDetail>(send), sent)
     if (settled.kind === 'done') return onDone(settled.detail)
     if (settled.kind === 'changed') return onChanged()
     if (settled.kind === 'not-done') return setState({ kind: 'idle' })

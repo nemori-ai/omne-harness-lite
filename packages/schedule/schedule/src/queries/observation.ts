@@ -42,8 +42,16 @@ export class QueryObservation {
     return now
   }
   check() {
-    if (this.now() >= this.deadline)
-      fail(this.context, 'search_limit', 'Query deadline exceeded', 'deadline_exceeded')
+    if (this.now() >= this.deadline) throw this.late()
+  }
+  private late(): QueryFailure {
+    return new QueryFailure({
+      code: 'deadline_exceeded',
+      message: 'Query deadline exceeded',
+      retryable: true,
+      requestId: this.context.requestId,
+      details: {},
+    })
   }
   async call<T>(operation: () => Promise<T>): Promise<T> {
     this.check()
@@ -53,19 +61,7 @@ export class QueryObservation {
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
       const timeout = new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () =>
-            reject(
-              new QueryFailure({
-                code: 'search_limit',
-                message: 'Query deadline exceeded',
-                retryable: true,
-                requestId: this.context.requestId,
-                details: { reason: 'deadline_exceeded' },
-              }),
-            ),
-          Math.max(1, this.deadline - this.now()),
-        )
+        timer = setTimeout(() => reject(this.late()), Math.max(1, this.deadline - this.now()))
       })
       const value = await Promise.race([Promise.resolve().then(operation), timeout])
       this.check()
