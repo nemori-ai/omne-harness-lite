@@ -7,6 +7,7 @@ import {
   type WorkflowRules,
 } from '@omne-harness/agent-contract'
 import {
+  REASONING_EFFORTS,
   TEXT_CEILING,
   dispatchIdSchema,
   inputShapeDefect,
@@ -112,9 +113,25 @@ const shapes = {
         .min(1)
         .max(TEXT_CEILING)
         .describe('The one input of the run: what its take node takes.'),
+      models: z
+        .record(
+          z.string().min(1).max(200),
+          z.strictObject({
+            model: z.string().min(1).max(200).exactOptional(),
+            effort: z.enum(REASONING_EFFORTS).exactOptional(),
+          }),
+        )
+        .optional()
+        .describe(
+          'With name: the model and the effort of its steps, each by the name of its node (outer.inner inside a map), in place of what the author wrote.',
+        ),
     })
     .refine(asked => (asked.graph === undefined) !== (asked.name === undefined), {
       message: 'give a graph or the name of a workflow definition, one of the two',
+    })
+    .refine(asked => asked.models === undefined || asked.name !== undefined, {
+      path: ['models'],
+      message: 'it goes with name; in a graph of your own write model and effort in the node',
     }),
   stop: z.strictObject({
     dispatch: dispatchIdSchema.describe('The dispatch of the workflow, as run answered it.'),
@@ -147,6 +164,7 @@ const guide = [
   'run checks the whole graph before anything runs: against the nodes above, and whether every tool, agent definition and workflow it names is one this session can use now. If one place is wrong nothing runs, and the failure lists every place.',
   'The graph runs once, in a session of its own that nobody attends, under the agent definition of this session and with the permission mode it has now. The input of run is its one input: the take node takes it, and the run cannot finish until it has, so run refuses a graph that can reach a finish before a take. The reply of the finish node is the outcome of the call; a run that fails says the node it stopped at.',
   'run takes a graph, or the name of a published workflow definition: then its graph is the one that runs, and the input is held to the shape the definition declares.',
+  'You choose what each step runs on; no step follows the model of this session. In a graph of your own, write model and effort in each agent node, and model and reasoningEffort in each chat node: a cheap model for reading, extracting and sorting, a strong one for the step that judges. An agent node without a model runs on the default of its Agent definition. A published workflow runs on what its author wrote; models puts yours in its place, step by step.',
   'A graph with an agent node or a workflow node needs two layers of sessions below this one, any other graph one.',
   'run is in the background from the start: give it an intent that says what the workflow does, and do not poll. The outcome wakes you as a reminder.',
   'To stop a workflow, use stop with its dispatch, or, with BkgToolCalls among your tools, terminate on its call: either one stops it the same way. After stop, the outcome of the run call says it was interrupted, by whom, which nodes finished and which were stopped; it comes once every node has its end. After terminate the run call has ended and no outcome follows: stop with its dispatch reads the same facts.',
@@ -170,9 +188,11 @@ const RUN_CLOSED_RESULT =
 export const runExecutor = dispatchingExecutor<RunArguments>({
   command: 'DynamicWorkflow.run',
   closed: RUN_CLOSED_RESULT,
-  request: ({ params: { graph, name, input } }, call) => {
+  request: ({ params: { graph, name, input, models } }, call) => {
     const asked = { mode: 'workflow' as const, instruction: input, call }
-    return name === undefined ? { ...asked, graph: graph ?? null } : { ...asked, definition: name }
+    return name === undefined
+      ? { ...asked, graph: graph ?? null }
+      : { ...asked, definition: name, ...(models === undefined ? {} : { models }) }
   },
 })
 

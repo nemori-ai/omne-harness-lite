@@ -130,6 +130,41 @@ describe('the selected model', () => {
     ])
   })
 
+  test('what a node sets for one request goes over what the session chose, and an effort the model does not have is refused (C2805)', async () => {
+    const base = profileOf(ROUTE)
+    const profile = {
+      ...base,
+      definition: {
+        ...base.definition,
+        parameters: [{ kind: 'max-output-tokens', value: '256' }] as const,
+        reasoningEfforts: ['low', 'high'] as const,
+      },
+    }
+    const state = savedSelection(ROUTE)
+    const asking = (asked: object) =>
+      withLiveRow(
+        {
+          session: () =>
+            succeed({ ...state, selection: { ...state.selection, reasoningEffort: 'high' } }),
+          profiles: { [ROUTE]: succeed(resolvedOf(profile)) },
+        },
+        async ({ select }) => select({ ...selectInput, asked }),
+      )
+    const set = await asking({ reasoningEffort: 'low', maxOutputTokens: 900 })
+    expect(set.value).toMatchObject({
+      ok: {
+        recipient: { route: ROUTE },
+        parameters: [
+          { kind: 'reasoning-effort', value: 'low' },
+          { kind: 'max-output-tokens', value: '900' },
+        ],
+      },
+    })
+    expect((await asking({ reasoningEffort: 'xhigh' })).value).toMatchObject({
+      failure: { kind: 'invalid', field: 'reasoningEffort' },
+    })
+  })
+
   test('a model a node names is the one resolved, at the tenant default effort and not the session choice (C207)', async () => {
     const NAMED = 'named-model'
     const base = profileOf(NAMED)
@@ -154,7 +189,7 @@ describe('the selected model', () => {
           [NAMED]: succeed(resolvedOf(profile, { defaultReasoningEffort: 'high' })),
         },
       },
-      async ({ select }) => select({ ...selectInput, route: NAMED }),
+      async ({ select }) => select({ ...selectInput, asked: { model: NAMED } }),
     )
     if ('failure' in value) throw new Error(`unexpected failure: ${JSON.stringify(value.failure)}`)
     expect(value.ok.recipient.route).toBe(NAMED)

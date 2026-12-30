@@ -49,7 +49,7 @@
 > Definition, either on a reference or on its capability auto-inheritance declaration.
 
 - **形态**：属性
-- **出处**：[PF-006 §4 常驻](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#常驻)（rev 24） · [工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 20） · [Skill 产品 J-SK02](../../product/skills/design.md#j-sk02-找到方法并理解当下能否使用)（rev 12） · [MCP 产品需求描述](../../product/mcp/design.md#产品需求描述)（rev 9）
+- **出处**：[PF-006 §4 常驻](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#常驻)（rev 24） · [工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 20） · [Skill 产品 J-SK02](../../product/skills/design.md#j-sk02-找到方法并理解当下能否使用)（rev 13） · [MCP 产品需求描述](../../product/mcp/design.md#产品需求描述)（rev 9）
 - **别混**：**它是那份 Agent Definition 或 Plugin 上的一项设置**（引用条目长在那里），
   归[偏好类](capabilities-and-composition.md#ul-setting-category--设置项类别--setting-category)，由持有它的各层配值——**不是工具或技能自己的设置**
 - **注意**：**上下文预算是装配方的问题，工具作者根本不知道**——这就是标记挂在引用上而非资产上的理由
@@ -100,7 +100,7 @@
 > point is one tool entry, and its actions are the commands of that tool.
 
 - **形态**：视图
-- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 20） · [官方工具 Tools()](../../product/official-tools/design.md#tool-tools)（rev 38） · [MCP 产品需求描述](../../product/mcp/design.md#产品需求描述)（rev 9）
+- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 20） · [官方工具 Tools()](../../product/official-tools/design.md#tool-tools)（rev 39） · [MCP 产品需求描述](../../product/mcp/design.md#产品需求描述)（rev 9）
 - **别混 ①**：**不是[工具定义](execution-and-outcome.md#ul-tool-definition--工具定义--tool-definition)**——定义是条目带着的那份内容；条目是这份内容此刻在入口里的那一项
 - **别混 ②**：**不是[动作空间](capabilities-and-composition.md#ul-action-space--动作空间--action-space)里会话已知的那一项**——那一项按会话合法纳入的能力投影、在会话内只增不减；工具条目按主体此刻的事实现算。两者的关系见 [C-79](../conflicts.md#c-79能发现的范围与会话已知能力)
 - **注意**：主体此刻没有使用资格的不出现；有资格但此刻调不动的，以不可用呈现并说明原因。调一个条目就是一次工具调用
@@ -130,7 +130,7 @@
 > **EN**: The evaluated usability of a tool, skill or MCP capability: current selection and governance must permit it, and required implementations and dependencies must hold. It is evaluated from the facts at the moment on each discovery and at each attempt start, and subsequent use respects effective changes. An unavailable resident entry keeps its identity.
 
 - **形态**：视图
-- **出处**：[Skill 产品 J-SK02](../../product/skills/design.md#j-sk02-找到方法并理解当下能否使用)（rev 12） · [官方工具 Tools()](../../product/official-tools/design.md#tool-tools)（rev 38） · [PF-006 §4 可用性](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#可用性) · [§6.2](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#62-可用性在每次-run-开始前重算)（rev 24）
+- **出处**：[Skill 产品 J-SK02](../../product/skills/design.md#j-sk02-找到方法并理解当下能否使用)（rev 13） · [官方工具 Tools()](../../product/official-tools/design.md#tool-tools)（rev 39） · [PF-006 §4 可用性](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#可用性) · [§6.2](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#62-可用性在每次-run-开始前重算)（rev 24）
 - **别混**：禁用是治理输入，当下可用性是求值结果；禁用可使已知条目不可用，不能使主体此刻没有使用资格的条目凭空可见。一次动作许不许仍由[放行判断](interaction-and-dispatch.md#ul-admission-decision--放行判断--admission-decision)单独判。
 - **注意**：封存的 PF-006 把它限定为「已纳入会话的」能力。现行产品里发现不经纳入，见 [C-79](../conflicts.md#c-79能发现的范围与会话已知能力)。
 
@@ -309,7 +309,7 @@
 > not run, and answers why. A tool with no command that holds stays there too.
 
 - **形态**：属性
-- **出处**：[官方工具：常驻与命令可用性](../../product/official-tools/design.md#常驻与命令可用性)（rev 38）
+- **出处**：[官方工具：常驻与命令可用性](../../product/official-tools/design.md#常驻与命令可用性)（rev 39）
 - **别混 ①**：**不是权限。**权限答「许不许」，由治理定；条件答「这里成不成立」，由会话的事实定，对同一种会话人人相同
 - **别混 ②**：**不是[当下可用性](#ul-current-availability--当下可用性--current-availability)里的依赖缺失**——那是设施在不在，这是会话是哪一种
 - **注意**：条件写在命令的定义里，**装配不按入口或命令的名字判断**；一轮当中变得不成立时，调到它的调用不运行并得到原因
@@ -477,7 +477,7 @@
 > skills.
 
 - **形态**：属性
-- **出处**：[MCP 产品页 J-MC10](../../product/mcp/design.md#j-mc10-发现并读取随连接来的技能)（rev 9） · [Skill 产品：产品需求描述](../../product/skills/design.md#产品需求描述)（rev 12）
+- **出处**：[MCP 产品页 J-MC10](../../product/mcp/design.md#j-mc10-发现并读取随连接来的技能)（rev 9） · [Skill 产品：产品需求描述](../../product/skills/design.md#产品需求描述)（rev 13）
 - **别混 ①**：**不是[工具条目来源](#ul-tool-entry-source--工具条目来源--tool-entry-source)**。那一个向工具入口交出工具条目
 - **别混 ②**：**不是[入口来源](#ul-command-entry-source--入口来源--command-entry-source)**。Skill 是命令的一个入口来源，把自己的目录交给人点名。技能条目来源方向相反：别的领域把技能交给 `Skills` 入口
 

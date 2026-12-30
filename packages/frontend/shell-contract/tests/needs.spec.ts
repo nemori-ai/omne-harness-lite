@@ -3,6 +3,7 @@ import { ask, declare, type Contract, type Entry } from '@omne-harness/dynamis'
 import { contractFor } from '@omne-harness/dynamis/testing'
 import { describe, expect, it } from 'vitest'
 import {
+  defineChoicePoint,
   definePoint,
   needPoint,
   needProtocol,
@@ -286,6 +287,38 @@ describe('a view module that declares its needs', () => {
     await w.serve('notes', 1)
     await settled()
     expect(w.shell.items('sidebar').map(item => item.id)).toEqual(['notes.one', 'notes.two'])
+  })
+
+  it('while a required need is missing, what it puts for another page to choose from stays out, and comes with the need', async () => {
+    const w = await world()
+    const spot = defineChoicePoint<string>({
+      name: 'test.choices',
+      title: 'test',
+      summary: 'test',
+      key: 'any',
+      subject: 'text',
+      example: '{}',
+    })
+    spot.declare(w.shell)
+    w.root.plugin(
+      defineUiModule({
+        name: 'notes-ui',
+        needs: { notes: needProtocol<Notes>(NOTES) },
+        apply: shell => void spot.put(shell, 'k', { id: 'one', title: 'One', render }),
+      }),
+    )
+    const there = () => {
+      const read = spot.choices(w.shell, ['k'])
+      return read.kind === 'read' ? read.choices.map(({ id }) => id) : read.kind
+    }
+    await settled()
+    expect(there()).toEqual([])
+    const serving = await w.serve('notes', 1)
+    await settled()
+    expect(there()).toEqual(['one'])
+    await serving.dispose()
+    await settled()
+    expect(there()).toEqual([])
   })
 
   it('while a required need is missing it puts its pages and its gate, nothing on the sidebar, over the application, on the back or on an attached point, and provides nothing', async () => {

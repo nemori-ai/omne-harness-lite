@@ -60,9 +60,9 @@ system
           model-ui#1  [effective]
         notification.entry
           notification-ui#1  [effective]
-        notification.inbox-sections
-          notification-ui#1  [effective]
         notification.object-picker
+          notification-ui#1  [effective]
+        notification.place-items
           notification-ui#1  [effective]
         plugin-ui.asleep
           plugin-ui#1  [effective]
@@ -965,8 +965,6 @@ system
       notification.entry  [keyed-one]
         agent.posts
           notification-ui#1  [effective]
-      notification.inbox-sections  [list, v1.2]
-        decisions-in-inbox  [effective, human-intervention-ui#1]
       notification.object-picker  [keyed-one]
         agent.posts
           notification-ui#1  [effective]
@@ -976,6 +974,9 @@ system
           schedule-ui#1  [effective]
         schedule.reminders
           schedule-ui#1  [effective]
+      notification.place-items  [keyed-list]
+        person
+          decisions  [effective, human-intervention-ui#1]
     plugin
       plugin.guest-forms  [keyed-one, build, closed: grants-itself]
         session.agent-side

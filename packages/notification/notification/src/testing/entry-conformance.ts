@@ -51,6 +51,28 @@ function value<T>(read: StoreRead<T>): T {
 
 export const inboxEntryCases: readonly StoreConformanceCase[] = [
   {
+    name: 'an inbox entry and its view carry the place the source gave, and none when it gave none',
+    async run(create) {
+      const store = await create()
+      const plain = command('plain', null, null)
+      const given = (eventId: string, place: string | null) => {
+        const { request, ...rest } = command(eventId, null, null)
+        return { ...rest, request: { ...request, event: { ...request.event, place } } }
+      }
+      committed(await store.accept(T1, plain))
+      committed(await store.accept(T1, given('here', 'ses_1')))
+      committed(await store.accept(T1, given('nowhere', null)))
+      const query = { recipient: PERSON, filter: 'all', after: null, limit: 10 } as const
+      const boxed = value(await store.box(T1, query))
+      assert.deepEqual(
+        boxed.entries.map(entry => entry.place),
+        [null, 'ses_1', null],
+      )
+      const ref = { recipient: PERSON, identity: given('here', 'ses_1').request.identity }
+      assert.equal(value(await store.notification(T1, ref))?.place, 'ses_1')
+    },
+  },
+  {
     name: 'an inbox entry carries the object and the replace key of its event, and so does a view',
     async run(create) {
       const store = await create()

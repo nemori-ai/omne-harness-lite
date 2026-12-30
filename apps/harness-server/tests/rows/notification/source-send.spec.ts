@@ -61,6 +61,7 @@ describe('one event a source hands to Notification as itself', () => {
       event: {
         type: 'done',
         subject: 'thing-1',
+        place: null,
         at: '2027-01-01T00:00:00.000Z',
         content: { title: '做完了', body: '第一件', locator: { kind: 'thing', ref: 'thing-1' } },
         replaceKey: null,

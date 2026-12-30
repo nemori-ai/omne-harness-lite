@@ -442,6 +442,21 @@ declare const summary: {
             readonly optional: true;
             readonly since: 6;
         };
+        readonly place: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+            readonly optional: true;
+            readonly since: 8;
+        };
     };
 };
 declare const view: {
@@ -795,6 +810,21 @@ declare const view: {
             readonly optional: true;
             readonly since: 6;
         };
+        readonly place: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+            readonly optional: true;
+            readonly since: 8;
+        };
         readonly subject: {
             rule: {
                 readonly kind: 'one-of';
@@ -919,6 +949,21 @@ declare const standingItem: {
                     "strong"
                 ];
             };
+        };
+        readonly place: {
+            readonly rule: {
+                readonly kind: 'one-of';
+                readonly rules: readonly [
+                    {
+                        readonly kind: 'text';
+                    },
+                    {
+                        readonly kind: 'null';
+                    }
+                ];
+            };
+            readonly optional: true;
+            readonly since: 8;
         };
     };
 };
@@ -1652,6 +1697,7 @@ export declare const notificationProtocol: {
                     readonly kind: "agent";
                     readonly ref: string;
                 })[];
+                readonly place?: string | null;
                 readonly renotify: boolean;
                 readonly replaceKey: string | null;
                 readonly source: string;
@@ -1705,6 +1751,7 @@ export declare const notificationProtocol: {
                                 readonly source: string;
                             } | null;
                         };
+                        readonly place?: string | null;
                         readonly recipient: {
                             readonly kind: "person";
                         } | {
@@ -1755,6 +1802,7 @@ export declare const notificationProtocol: {
                             readonly kind: string;
                             readonly ref: string;
                         } | null;
+                        readonly place?: string | null;
                         readonly since: import("@omne-harness/utc-instant").Instant;
                         readonly source: string;
                         readonly subject: string | null;
@@ -1833,6 +1881,7 @@ export declare const notificationProtocol: {
                             readonly source: string;
                         } | null;
                     };
+                    readonly place?: string | null;
                     readonly recipient: {
                         readonly kind: "person";
                     } | {

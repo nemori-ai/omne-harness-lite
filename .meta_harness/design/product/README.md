@@ -35,6 +35,7 @@
 | [文件画法产品设计](file-views/design.md) | [未决](file-views/design.md#未决问题与待定事项) | [领域](../../../docs/domains/file-views/README.md) | [工程与规格](../../../packages/file-view/SPEC.md#总体架构) |
 | [DRB 产品设计](drb/design.md) | [未决](drb/design.md#未决问题与待定事项) | [领域](../../../docs/domains/drb/README.md) | [工程与规格](../../../packages/drb/SPEC.md#总体架构) |
 | [目标产品设计](goals/design.md) | [未决](goals/design.md#未决问题与待定事项) | [领域](../../../docs/domains/goals/README.md) | [工程与规格](../../../packages/goal/SPEC.md) |
+| [自动安全审查产品设计](guardian/design.md) | [未决](guardian/design.md#未决问题与待定事项) | [领域](../../../docs/domains/guardian/README.md) | [工程与规格](../../../packages/guardian/SPEC.md) |
 | [长程产品设计](long-run/design.md) | [未决](long-run/design.md#未决问题与待定事项) | [领域](../../../docs/domains/long-run/README.md) | 随包组建立 |
 | [通话产品设计](live/design.md) | [未决](live/design.md#未决问题与待定事项) | [领域](../../../docs/domains/live/README.md) | [工程与规格](../../../packages/live/SPEC.md) |
 | [调研产品设计](research/design.md) | [未决](research/design.md#未决问题与待定事项) | 不是一个领域：它是用会话、派发、Skill 与命令合成的一份官方 Plugin，各样的规则归它们各自的领域 | [工程与规格](../../../packages/deep-research/SPEC.md) |

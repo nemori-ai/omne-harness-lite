@@ -497,7 +497,11 @@ export async function openTwoStores(root: string, flaw?: Flaw) {
           return { ...read, value: read.value.filter(item => item.kind !== 'select') }
         },
       }
-      const reads = { services: () => ({ ...services, outbox: seen }), sending: () => undefined }
+      const reads = {
+        services: () => ({ ...services, outbox: seen }),
+        sending: () => undefined,
+        conversation: async (_tenant: string, session: string) => session,
+      }
       await drainOutbox(reads, TENANT_TEXT)
       const swept = await services.close.idle(ASKER, SYSTEM)
       if (swept.kind !== 'done') throw new Error(JSON.stringify(swept))

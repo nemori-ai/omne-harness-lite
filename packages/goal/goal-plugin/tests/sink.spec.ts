@@ -19,12 +19,13 @@ type Tell = GoalHost['tell']
 
 describe('a closure as one event of goal.closures', () => {
   it('is the whole event: identity, subject and locator by the session, and the content', () => {
-    expect(closureEvent('t-1', closure({ kind: 'achieved' }))).toEqual({
+    expect(closureEvent('t-1', closure({ kind: 'achieved' }), 'ses-top')).toEqual({
       tenant: 't-1',
       source: 'goal.closures',
       eventId: 'ses-1:2',
       type: 'closed',
       subject: 'ses-1',
+      place: 'ses-top',
       at: AT,
       title: '目标达成了',
       body: '把首页降下来',
@@ -79,10 +80,23 @@ describe('a closure as one event of goal.closures', () => {
     ])
   })
 
+  it('goes with the conversation its session works for', async () => {
+    const told: unknown[] = []
+    const tell: Tell = async (_sending, { place }) => (told.push(place), { kind: 'unknown' })
+    const top = async (tenant: string, session: string) => `${tenant}/${session}/top`
+    const sink = createGoalClosureSink(tell, () => undefined, top)
+    await sink.told('t-1', closure({ kind: 'achieved' }))
+    expect(told).toEqual(['t-1/ses-1/top'])
+  })
+
   it('without Notification the sink answers unavailable', async () => {
     const tell: Tell = async sending =>
       sending === undefined ? { kind: 'unavailable' } : { kind: 'unknown' }
-    const sink = createGoalClosureSink(tell, () => undefined)
+    const sink = createGoalClosureSink(
+      tell,
+      () => undefined,
+      async (_tenant, session) => session,
+    )
     expect(await sink.told('t-1', closure({ kind: 'cancelled' }))).toEqual({ kind: 'unavailable' })
   })
 })

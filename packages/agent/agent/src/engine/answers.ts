@@ -17,7 +17,7 @@ import type { Wake } from './loop-request.ts'
 import { modelAnswer, modelResultOf } from './model-call.ts'
 import type { ModelResult } from '../model-result.ts'
 import { toolAnswer } from './reading.ts'
-import { namedCallAt } from './requests.ts'
+import { namedCallAt, requestAt } from './requests.ts'
 
 type Fed = Extract<LoopRecordEntry, { kind: 'fed' }>
 type InlineAnswer = Exclude<Fed['answer'], Readonly<{ kind: 'slots' | 'received' | 'truncated' }>>
@@ -134,7 +134,11 @@ export class Answers<P, B extends ContentBlock> {
       const result = await modelResultOf(deps, at, call, entry)
       if ('failure' in result) return result
       const named = namedCallAt(view, call)
-      return succeed(named === null ? modelAnswer(result.ok) : this.named(call, named, result.ok))
+      return succeed(
+        named === null
+          ? modelAnswer(result.ok, requestAt(view, call))
+          : this.named(call, named, result.ok),
+      )
     }
     const { material: source, ...expected } = entry
     const material = await deps.materials.read({ ...access, source })
