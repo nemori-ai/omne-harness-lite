@@ -33,6 +33,7 @@ import type {
 } from './receiving-types.ts'
 
 import { createReceptionMaintenance } from './receiving-maintenance.ts'
+import { saveDelivery } from './reception-operations.ts'
 import { settledSaved } from './settled-receipt.ts'
 import {
   bindingKey,
@@ -181,26 +182,30 @@ export function createAgentModelReceiver<P>(
     query: boolean,
     stopped?: AbortSignal,
   ): Promise<Outcome<ModelSavedReceipt, ModelDeliveryFailure>> {
-    const input = {
-      ...reception.access,
-      execution: reception.target.execution,
-      operation: reception.operation,
-    }
-    let result
+    const at = { ...reception.access, execution: reception.target.execution }
+    let saving
     try {
-      result = query
-        ? await received.query(input)
-        : await received.commit({
-            ...input,
-            entry: modelReceivedDraft(reception.delivery, reception.target.pending.consumption),
-            material: modelDeliveryMaterial(reception.access, reception.delivery),
-          })
+      saving = await saveDelivery(
+        reception,
+        query,
+        {
+          query: operation => received.query({ ...at, operation }),
+          commit: operation =>
+            received.commit({
+              ...at,
+              operation,
+              entry: modelReceivedDraft(reception.delivery, reception.target.pending.consumption),
+              material: modelDeliveryMaterial(reception.access, reception.delivery),
+            }),
+        },
+        () => stopped?.aborted === true,
+      )
     } catch (error) {
       reception.commit = { kind: 'unknown' }
       diagnose(reception.operation, String(error), reception)
       return unknown()
     }
-    return conclude(reception, result, query, stopped)
+    return conclude(reception, saving.answer, saving.asked, stopped)
   }
   async function conclude(
     reception: Reception<P>,
@@ -264,6 +269,7 @@ export function createAgentModelReceiver<P>(
       binding: bindingKey(access, target),
       delivery,
       operation: receptionOperation(access, delivery.key),
+      excluded: 0,
       bytes: 0,
       attachments: 0,
       commit: { kind: 'unknown' },
@@ -382,6 +388,7 @@ export function createAgentModelReceiver<P>(
         binding: bindingKey(input.access, target),
         delivery,
         operation: receptionOperation(input.access, delivery.key),
+        excluded: 0,
         ...load.ok,
         commit: { kind: 'new' },
       }

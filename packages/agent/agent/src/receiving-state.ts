@@ -12,7 +12,8 @@ export type Reception<P> = {
   target: ModelReceptionTarget
   binding: string
   delivery: ReceivedModelDelivery
-  operation: AgentOperationId
+  readonly operation: AgentOperationId
+  excluded: number
   bytes: number
   attachments: number
   commit: CommitState
