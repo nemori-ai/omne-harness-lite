@@ -90,21 +90,20 @@ describe('session observation on the release tree', () => {
       const opened = await open(tree, access, session, controller.signal)
       if (opened.kind !== 'opened') throw new Error(`open answered ${opened.kind}`)
       const frames: SessionObservationFrame[] = []
-      const first = await opened.frames.next()
-      if (first.done === true) throw new Error('no first frame')
-      frames.push(first.value)
-      expect(first.value).toMatchObject({
-        kind: 'state',
-        target: { projection: 'model-output-v1' },
-      })
-      expect(first.value.kind === 'state' && first.value.run).toMatch(/^run_/u)
-      held.release()
-      for (;;) {
-        const step = await opened.frames.next()
-        if (step.done === true) throw new Error(`ended: ${String(step.value)}`)
-        frames.push(step.value)
-        if (step.value.kind === 'state' && step.value.run === null) break
+      const readTo = async (reached: (frame: SessionObservationFrame) => boolean) => {
+        for (;;) {
+          const step = await opened.frames.next()
+          if (step.done === true) throw new Error(`ended: ${String(step.value)}`)
+          frames.push(step.value)
+          if (reached(step.value)) return
+        }
       }
+      // The stream may come later than the first frame, within the pending window.
+      await readTo(frame => frame.kind === 'state' && frame.target !== null)
+      expect(frames[0]).toMatchObject({ kind: 'state', run: expect.stringMatching(/^run_/u) })
+      expect(frames.at(-1)).toMatchObject({ target: { projection: 'model-output-v1' } })
+      held.release()
+      await readTo(frame => frame.kind === 'state' && frame.run === null)
       controller.abort()
       expect(await opened.frames.next()).toEqual({ done: true, value: undefined })
       const states = frames.filter(frame => frame.kind === 'state')
