@@ -172,6 +172,7 @@ const REST = [
   'FigureStage',
   'DirectorySearch',
   'Field',
+  'FilePicker',
   'fieldHintId',
   'GlideMenu',
   'MediaPile',

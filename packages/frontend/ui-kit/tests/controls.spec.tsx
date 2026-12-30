@@ -17,6 +17,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   Field,
+  FilePicker,
   Input,
   Label,
   Popover,
@@ -632,4 +633,60 @@ it.each(['light', 'dark'] as const)('every control renders under the %s theme', 
   expect(screen.getByRole('radio', { name: '甲' })).toBeTruthy()
   expect(screen.getByRole('table')).toBeTruthy()
   expect(screen.getByRole('combobox', { name: '选择器' })).toBeTruthy()
+})
+
+/** A file box as a browser keeps it: it tells of a pick only when it does not hold that file already. */
+function pickInto(box: HTMLInputElement) {
+  let held = ''
+  Object.defineProperty(box, 'value', { get: () => held, set: (value: string) => (held = value) })
+  return (...files: readonly File[]) => {
+    const picked = files.map(file => file.name).join()
+    if (picked === held) return
+    held = picked
+    fireEvent.change(box, { target: { files } })
+  }
+}
+
+it('选文件：露出来的只有调用方的钮，按它打开选择；同一个文件连选两次都告诉调用方，没选到不算', () => {
+  const picked = vi.fn()
+  render(
+    <FilePicker label="选择附件" accept="image/*" multiple onPick={picked}>
+      <Button variant="outline">选文件</Button>
+    </FilePicker>,
+  )
+  const box = screen.getByLabelText('选择附件') as HTMLInputElement
+  expect([box.type, box.hidden, box.tabIndex, box.accept]).toEqual(['file', true, -1, 'image/*'])
+  expect([box.multiple, box.hasAttribute('webkitdirectory')]).toEqual([true, false])
+  const opened = vi.spyOn(box, 'click').mockImplementation(() => undefined)
+  fireEvent.click(screen.getByRole('button', { name: '选文件' }))
+  expect(opened).toHaveBeenCalledTimes(1)
+  const pick = pickInto(box)
+  const file = new File(['a'], 'a.png')
+  pick(file)
+  pick(file)
+  expect(picked.mock.calls).toEqual([[[file]], [[file]]])
+  fireEvent.change(box, { target: { files: [] } })
+  expect(picked).toHaveBeenCalledTimes(2)
+})
+
+it('选文件：可以选目录；钮不能用时按不开，钮自己的按下与引用照旧', () => {
+  const pressed = vi.fn()
+  const own: { current: HTMLButtonElement | null } = { current: null }
+  const drawn = (isBusy: boolean) => (
+    <FilePicker directory onPick={() => undefined}>
+      <Button ref={own} disabled={isBusy} onClick={pressed}>
+        选择目录
+      </Button>
+    </FilePicker>
+  )
+  const { container, rerender } = render(drawn(false))
+  const box = container.querySelector('input')!
+  expect([box.multiple, box.hasAttribute('webkitdirectory')]).toEqual([false, true])
+  const opened = vi.spyOn(box, 'click').mockImplementation(() => undefined)
+  const button = screen.getByRole('button')
+  expect(own.current).toBe(button)
+  fireEvent.click(button)
+  rerender(drawn(true))
+  fireEvent.click(button)
+  expect([opened.mock.calls.length, pressed.mock.calls.length]).toEqual([1, 1])
 })
