@@ -15,6 +15,7 @@ import type {
   EnvironmentLease,
   InstanceIdentity,
   LookupUnknown,
+  OpenedDestination,
   OriginalAcquisition,
   Pending,
   Placement,
@@ -26,6 +27,8 @@ import type {
 import type {
   FacilityGuard,
   ManagedResource,
+  ReachAnswer,
+  ReachQuestion,
   RecoveryAccess,
   ResourceLedger,
   ScopeTerminalRetention,
@@ -52,6 +55,9 @@ export type ProviderAcquireInput = Readonly<{
   tenant: TenantId
   ledger: ResourceLedger
   retention?: ScopeTerminalRetention & { readonly released: AbortSignal }
+  opened?: readonly OpenedDestination[]
+  /** The guard of this acquisition behind the gate of its lease. Left out: nothing opens but what was brought. */
+  reach?(question: ReachQuestion): Promise<ReachAnswer>
 }>
 
 export type ProviderAcquisition =
@@ -198,6 +204,7 @@ export type AcquireInput<P> = Readonly<{
   ledger: ResourceLedger
   guard: FacilityGuard<P>
   retention?: ScopeTerminalRetention
+  opened?: readonly OpenedDestination[]
 }>
 
 export type EnvironmentAction =

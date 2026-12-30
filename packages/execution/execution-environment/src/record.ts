@@ -12,6 +12,8 @@ import type {
   Pending,
   ProviderAcquireInput,
   ProviderIdentity,
+  ReachAnswer,
+  ReachQuestion,
   RejectReason,
   Rejected,
   ResourceLedger,
@@ -40,6 +42,7 @@ export type Work<P> = {
   receipt: ProviderReceipt | null
   lease: EnvironmentLease | null
   invalidate: (invalidation: LeaseInvalidation) => void
+  reach: (question: ReachQuestion) => Promise<ReachAnswer>
 }
 
 // A repeat names the ports the acquisition was asked with. Held weakly: the record outlives them.
@@ -110,6 +113,7 @@ export function recordOf<P>(
       receipt: null,
       lease: null,
       invalidate: () => undefined,
+      reach: () => Promise.resolve({ kind: 'unavailable' }),
     },
     state: { kind: 'acquiring' },
     version: 0,

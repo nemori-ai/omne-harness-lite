@@ -12,6 +12,8 @@ import type {
   LeaseRelease,
   Placement,
   OriginRef,
+  ReachAnswer,
+  ReachQuestion,
   TerminalRetentionOperation,
 } from '@omne-harness/execution-environment-contract'
 import { sameBinding } from './compare.ts'
@@ -39,6 +41,8 @@ export type LeaseViewHooks = Readonly<{
 
 export type LeaseView = Readonly<{
   lease: EnvironmentLease
+  /** No answer is `unavailable`, and so is one that comes when the lease no longer admits anything. */
+  reach: (question: ReachQuestion) => Promise<ReachAnswer>
   invalidate: (invalidation: LeaseInvalidation) => void
 }>
 
@@ -179,6 +183,16 @@ export function createLeaseView<P>(
     return 'pass'
   }
 
+  const reach = async (question: ReachQuestion): Promise<ReachAnswer> => {
+    let answer: ReachAnswer | undefined
+    try {
+      if (accepting()) answer = await guard.reach?.(question)
+    } catch {
+      hooks.guardThrew(`reach ${question.destination.key}`)
+    }
+    return accepting() && answer !== undefined ? answer : { kind: 'unavailable' }
+  }
+
   const retentionEnabledBy: Readonly<Record<RetainingKey, () => boolean>> = {
     terminal: () => hooks.retentionEnabled,
     command: () => hooks.processRetentionEnabled,
@@ -276,5 +290,5 @@ export function createLeaseView<P>(
       return releasing
     },
   }
-  return Object.freeze({ lease: Object.freeze(lease), invalidate })
+  return Object.freeze({ lease: Object.freeze(lease), invalidate, reach })
 }

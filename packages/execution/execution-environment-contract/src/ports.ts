@@ -1,5 +1,6 @@
 import type { JsonValue } from '@omne-harness/json-text'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
+import type { Destination } from './destination.ts'
 import type { FacilityKey, FacilityRequest } from './facility.ts'
 
 /** A recovery reference defined by a provider and kept by the ledger. Never a live handle or a bare PID. */
@@ -9,12 +10,24 @@ export interface ManagedResource {
   readonly reference: JsonValue
 }
 
+/** `because` is written down with the connection. `only`: not where the name turns out to be a machine of a private network. */
+export type ReachOpen = Readonly<{ kind: 'open'; because: string; only?: 'public' }>
+export type ReachAnswer =
+  | ReachOpen
+  | Readonly<{ kind: 'shut'; why: string; next?: string }>
+  | Readonly<{ kind: 'unavailable' }>
+
+/** Aborted once nobody waits for the answer. */
+export type ReachQuestion = Readonly<{ destination: Destination; signal: AbortSignal }>
+
 export interface FacilityGuard<P> {
   authorize(
     facility: FacilityKey,
     operation: string,
     request: FacilityRequest<P>,
   ): Promise<'authorized' | 'notAuthorized' | 'unavailable'>
+  /** May what runs in this acquisition connect there now? Left out: it may connect nowhere. */
+  reach?(question: ReachQuestion): Promise<ReachAnswer>
 }
 
 export interface ResourceLedger {

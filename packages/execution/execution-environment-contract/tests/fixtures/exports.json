@@ -725,6 +725,21 @@
               "pending": false
             },
             {
+              "name": "ReachAnswer",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ReachOpen",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "ReachQuestion",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "RecoveryAccess",
               "kind": "type",
               "pending": false
@@ -846,6 +861,11 @@
             },
             {
               "name": "OriginalAcquisition",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "OpenedDestination",
               "kind": "type",
               "pending": false
             },

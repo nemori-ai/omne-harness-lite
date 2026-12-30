@@ -42,6 +42,7 @@ import {
   copyPlacement,
   copyScope,
   placementOn,
+  copyOpened,
   fingerprint,
   sameBinding,
   sameScope,
@@ -353,6 +354,7 @@ export function createEnvironmentRegistry<P>(
     })
     work.invalidate = view.invalidate
     work.lease = view.lease
+    work.reach = view.reach
     work.receipt = null
     transition(record, { kind: 'acquired', adoption })
     return Object.freeze({ kind: 'acquired', lease: view.lease, adoption })
@@ -399,6 +401,8 @@ export function createEnvironmentRegistry<P>(
         tenant: original.tenant,
         ledger: work.ledger,
         ...(work.retention === undefined ? {} : { retention: work.retention }),
+        ...(original.opened === undefined ? {} : { opened: original.opened }),
+        ...(work.guard.reach === undefined ? {} : { reach: question => work.reach(question) }),
       })
     } catch {
       diagnose({ event: 'providerThrew', acquisition: original.acquisition })
@@ -689,6 +693,7 @@ export function createEnvironmentRegistry<P>(
         ...(input.retention === undefined
           ? {}
           : { retentionScope: copyScope(input.retention.scope) }),
+        ...(input.opened === undefined ? {} : { opened: copyOpened(input.opened) }),
       })
       const { ledger, guard, retention } = input
       const asked = {

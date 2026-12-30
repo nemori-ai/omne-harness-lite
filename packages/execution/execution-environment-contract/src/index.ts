@@ -159,6 +159,9 @@ export { createRecoveryAccess } from './ports.ts'
 export type {
   FacilityGuard,
   ManagedResource,
+  ReachAnswer,
+  ReachOpen,
+  ReachQuestion,
   RecoveryAccess,
   RecoveryAuthority,
   ResourceLedger,
@@ -175,6 +178,7 @@ export type {
   AllocationCleanup,
   AllocationFailed,
   LookupUnknown,
+  OpenedDestination,
   OriginalAcquisition,
   OriginalInspection,
   RecoveryInspection,
