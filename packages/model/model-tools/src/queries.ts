@@ -27,6 +27,10 @@ const KEY = {
 const PRICE = 'not known before a call; its cost is recorded after it'
 const NOT_STARTED = 'a live call is started by a live loop, not by Models'
 
+/** A model that places or orders what it is given gives no content of its own. */
+const outputOf = (definition: ModelProfileDefinition): readonly string[] =>
+  'output' in definition ? definition.output : []
+
 /** One model as a list shows it: the same facts a person's model list gives, and its provider. */
 function lineOf(resolution: Resolved) {
   const { identity, definition } = resolution.profile
@@ -40,7 +44,7 @@ function lineOf(resolution: Resolved) {
     provider: definition.suppliers[0].provider,
     kind: definition.kind,
     input: [...definition.input],
-    output: [...definition.output],
+    output: [...outputOf(definition)],
     usable: resolution.selectable && !keyless,
     ...(reasons.length === 0 ? {} : { why: reasons }),
     enabled: !resolution.reasons.includes('not-enabled'),
@@ -89,7 +93,7 @@ export async function searchModels(
     supply[kind] = supplyLine(supplyOf(read))
     for (const resolution of resolvedOf(read.ok)) {
       const { definition } = resolution.profile
-      if (holds(definition.input, params.input) && holds(definition.output, params.output))
+      if (holds(definition.input, params.input) && holds(outputOf(definition), params.output))
         models.push(lineOf(resolution))
     }
   }
@@ -144,10 +148,44 @@ function factsOf(definition: ModelProfileDefinition, guide: GenerationGuide | un
       }
     case 'generation':
       return generationCard(definition, guide)
+    case 'embedding':
+      return {
+        dimensions: definition.dimensions,
+        purposes: definition.purposes,
+        ...(definition.needsPurpose === true ? { purpose: 'must be given' } : {}),
+        forms: definition.forms,
+        space: definition.space,
+        maxItems: definition.maxItems,
+        ...readingFacts(definition),
+        severalPartsInOneItem: definition.fuses === true,
+        piecesOfDocuments: definition.documents ?? 'none',
+        ...(definition.filesAlone === true ? { files: 'one, in a call by itself' } : {}),
+        ...(definition.textApart === true ? { media: 'in a call without texts' } : {}),
+      }
+    case 'rerank':
+      return {
+        query: definition.query,
+        maxDocuments: definition.maxDocuments,
+        maxDocumentTokens: definition.maxDocumentTokens,
+        ...readingFacts(definition),
+        instructions: definition.instructions === true,
+        scores: definition.scores === 'any' ? 'any number; compare within one call' : '0 to 1',
+      }
     default:
       return {}
   }
 }
+
+const TOO_LONG = {
+  refused: 'the call is refused',
+  cut: 'it is cut with nothing said, and charged',
+} as const
+
+const readingFacts = (definition: ModelProfileDefinition<'embedding' | 'rerank'>) => ({
+  ...(definition.kind === 'embedding' ? { maxItemTokens: definition.maxItemTokens } : {}),
+  tooLong: TOO_LONG[definition.overlong],
+  ...(definition.fileTypes === undefined ? {} : { fileTypes: [...definition.fileTypes] }),
+})
 
 export async function inspectModel(
   source: ModelsCallSource,

@@ -23,7 +23,7 @@ function catalogModel(definition: ModelProfileDefinition, enabled: boolean): Cat
     model: supplier.model,
     title: supplier.model,
     input: definition.input,
-    output: definition.output,
+    output: 'output' in definition ? definition.output : [],
     enabled,
   }
   switch (definition.kind) {
@@ -50,6 +50,15 @@ function catalogModel(definition: ModelProfileDefinition, enabled: boolean): Cat
       }
     case 'generation':
       return { ...common, kind: 'generation', maxProducts: definition.maxProducts }
+    case 'embedding':
+      return {
+        ...common,
+        kind: 'embedding',
+        dimensions: definition.dimensions,
+        maxItems: definition.maxItems,
+      }
+    case 'rerank':
+      return { ...common, kind: 'rerank', maxDocuments: definition.maxDocuments }
     default: {
       const _exhaustive: never = definition
       return _exhaustive

@@ -13420,5 +13420,1155 @@
       }
     ],
     "inlineBytes": "25000000"
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "openai/text-embedding-3-large",
+          "revision": "1",
+          "digest": "18c645a9fc4eaef764514ae760691f8dc262b2ab255ea0b51dfb17ef2567edf1"
+        },
+        "provider": "openrouter",
+        "model": "openai/text-embedding-3-large"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "forms": [
+      "single"
+    ],
+    "dimensions": [
+      "3072",
+      "1024",
+      "256"
+    ],
+    "space": "openai/text-embedding-3-large",
+    "maxItems": "2048",
+    "maxItemTokens": "8192",
+    "overlong": "refused",
+    "purposes": []
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "openai/text-embedding-3-small",
+          "revision": "1",
+          "digest": "4f60d240f4912bdadb7f60fffed3c56850dda725af9c1850e6c8fa915d32b924"
+        },
+        "provider": "openrouter",
+        "model": "openai/text-embedding-3-small"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "forms": [
+      "single"
+    ],
+    "dimensions": [
+      "1536",
+      "256"
+    ],
+    "space": "openai/text-embedding-3-small",
+    "maxItems": "2048",
+    "maxItemTokens": "8192",
+    "overlong": "refused",
+    "purposes": []
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "google/gemini-embedding-2",
+          "revision": "1",
+          "digest": "31f0c11116a8cf6f2d51a638f41b25196880d8a00609a248ee97dd52dbdab9e6"
+        },
+        "provider": "openrouter",
+        "model": "google/gemini-embedding-2"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text",
+      "image",
+      "voice",
+      "video"
+    ],
+    "forms": [
+      "single"
+    ],
+    "fileTypes": [
+      "application/pdf"
+    ],
+    "dimensions": [
+      "3072",
+      "1536",
+      "768",
+      "256",
+      "128"
+    ],
+    "space": "google/gemini-embedding-2",
+    "maxItems": "100",
+    "maxItemTokens": "8192",
+    "overlong": "cut",
+    "fuses": true,
+    "purposes": [
+      "query",
+      "document",
+      "classification",
+      "clustering"
+    ]
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "cohere/embed-5-pro",
+          "revision": "1",
+          "digest": "647a2f9122724f29b477d226e661583477f90fcaa69825cb8cbf8e89352b8047"
+        },
+        "provider": "openrouter",
+        "model": "cohere/embed-5-pro"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text",
+      "image"
+    ],
+    "forms": [
+      "single"
+    ],
+    "dimensions": [
+      "2048",
+      "1536",
+      "1024",
+      "512",
+      "256"
+    ],
+    "space": "cohere/embed-5",
+    "maxItems": "96",
+    "maxItemTokens": "128000",
+    "overlong": "cut",
+    "fuses": true,
+    "purposes": [
+      "query",
+      "document"
+    ]
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "cohere/embed-5-fast",
+          "revision": "1",
+          "digest": "6ba132ce83c0b8ea838d7a1255f7e61c837bfc75b293fb5c6d7000319000b961"
+        },
+        "provider": "openrouter",
+        "model": "cohere/embed-5-fast"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text",
+      "image"
+    ],
+    "forms": [
+      "single"
+    ],
+    "dimensions": [
+      "2048",
+      "1536",
+      "1024",
+      "512",
+      "256"
+    ],
+    "space": "cohere/embed-5",
+    "maxItems": "96",
+    "maxItemTokens": "128000",
+    "overlong": "cut",
+    "fuses": true,
+    "purposes": [
+      "query",
+      "document"
+    ]
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "mongodb/voyage-4-large",
+          "revision": "1",
+          "digest": "230ac527f6a67cd0ef9a15779fd9e6f6169516e4d286b1cb41831db7290b82f7"
+        },
+        "provider": "openrouter",
+        "model": "mongodb/voyage-4-large"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "forms": [
+      "single"
+    ],
+    "dimensions": [
+      "1024",
+      "2048",
+      "512",
+      "256"
+    ],
+    "space": "mongodb/voyage-4",
+    "maxItems": "1000",
+    "maxItemTokens": "32000",
+    "overlong": "cut",
+    "purposes": [
+      "query",
+      "document"
+    ]
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "mongodb/voyage-4",
+          "revision": "1",
+          "digest": "e742ac9ba6bd5562defd313014803a132e90aefba2ea601ef6275b39cbd4b3df"
+        },
+        "provider": "openrouter",
+        "model": "mongodb/voyage-4"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "forms": [
+      "single"
+    ],
+    "dimensions": [
+      "1024",
+      "2048",
+      "512",
+      "256"
+    ],
+    "space": "mongodb/voyage-4",
+    "maxItems": "1000",
+    "maxItemTokens": "32000",
+    "overlong": "cut",
+    "purposes": [
+      "query",
+      "document"
+    ]
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "mongodb/voyage-4-lite",
+          "revision": "1",
+          "digest": "4b63105c3cfc48b3d53a991442384b1ab769355fc96950477b7e8e18637df8f6"
+        },
+        "provider": "openrouter",
+        "model": "mongodb/voyage-4-lite"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "forms": [
+      "single"
+    ],
+    "dimensions": [
+      "1024",
+      "2048",
+      "512",
+      "256"
+    ],
+    "space": "mongodb/voyage-4",
+    "maxItems": "1000",
+    "maxItemTokens": "32000",
+    "overlong": "cut",
+    "purposes": [
+      "query",
+      "document"
+    ]
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "mongodb/voyage-code-4",
+          "revision": "1",
+          "digest": "4ac4b7ea4d8a79445788dc92220a6e6a0ca78f0c2240f6d4c62452401854b087"
+        },
+        "provider": "openrouter",
+        "model": "mongodb/voyage-code-4"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "forms": [
+      "single"
+    ],
+    "dimensions": [
+      "1024",
+      "2048",
+      "512",
+      "256"
+    ],
+    "space": "mongodb/voyage-code-4",
+    "maxItems": "1000",
+    "maxItemTokens": "32000",
+    "overlong": "cut",
+    "purposes": [
+      "query",
+      "document"
+    ]
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "mongodb/voyage-multimodal-3.5",
+          "revision": "1",
+          "digest": "4907161dfcf6b2767a58f9bac61a10ee7ab1dfb7c03d0edbf1e61bc91f567e4b"
+        },
+        "provider": "openrouter",
+        "model": "mongodb/voyage-multimodal-3.5"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text",
+      "image"
+    ],
+    "forms": [
+      "single"
+    ],
+    "dimensions": [
+      "1024",
+      "256"
+    ],
+    "space": "mongodb/voyage-multimodal-3.5",
+    "maxItems": "1000",
+    "maxItemTokens": "32000",
+    "overlong": "cut",
+    "fuses": true,
+    "purposes": [
+      "query",
+      "document"
+    ]
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "qwen/qwen3-embedding-8b",
+          "revision": "1",
+          "digest": "fe2762811afb7ecde2bb0d5aa3aa063bdaacacce789a86a53b4381c5ecf14cd7"
+        },
+        "provider": "openrouter",
+        "model": "qwen/qwen3-embedding-8b"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "forms": [
+      "single"
+    ],
+    "dimensions": [
+      "4096",
+      "2048",
+      "1024",
+      "256"
+    ],
+    "space": "qwen/qwen3-embedding-8b",
+    "maxItems": "1024",
+    "maxItemTokens": "32768",
+    "overlong": "refused",
+    "purposes": []
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "qwen/qwen3-embedding-4b",
+          "revision": "1",
+          "digest": "a48c418b3bfe01cc9963ab82bac84bdf26968e2b58ba9127cff48c5a1b1a9212"
+        },
+        "provider": "openrouter",
+        "model": "qwen/qwen3-embedding-4b"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "forms": [
+      "single"
+    ],
+    "dimensions": [
+      "2560",
+      "1024",
+      "256"
+    ],
+    "space": "qwen/qwen3-embedding-4b",
+    "maxItems": "1024",
+    "maxItemTokens": "32768",
+    "overlong": "refused",
+    "purposes": []
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "perplexity/pplx-embed-v2-context-9b",
+          "revision": "1",
+          "digest": "527dd9deea1893778761849947fd8e9b77509b5d87e79c2a53dfa8d1c5c54612"
+        },
+        "provider": "openrouter",
+        "model": "perplexity/pplx-embed-v2-context-9b"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text",
+      "image"
+    ],
+    "forms": [
+      "single"
+    ],
+    "dimensions": [
+      "2048",
+      "1024"
+    ],
+    "needsPurpose": true,
+    "space": "perplexity/pplx-embed-v2-context-9b",
+    "maxItems": "512",
+    "maxItemTokens": "32768",
+    "overlong": "refused",
+    "documents": "several",
+    "textApart": true,
+    "purposes": [
+      "query",
+      "document"
+    ]
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "perplexity/pplx-embed-v2-context-0.6b",
+          "revision": "1",
+          "digest": "f49bbe0c47508edd336679ee44fe4cbe95bbb564d0cd114cf578e942ede29190"
+        },
+        "provider": "openrouter",
+        "model": "perplexity/pplx-embed-v2-context-0.6b"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text",
+      "image"
+    ],
+    "forms": [
+      "single"
+    ],
+    "dimensions": [
+      "1024",
+      "512"
+    ],
+    "needsPurpose": true,
+    "space": "perplexity/pplx-embed-v2-context-0.6b",
+    "maxItems": "512",
+    "maxItemTokens": "32768",
+    "overlong": "refused",
+    "documents": "several",
+    "textApart": true,
+    "purposes": [
+      "query",
+      "document"
+    ]
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "nvidia/nemotron-3.5-embed-1b",
+          "revision": "1",
+          "digest": "0690a9c7b2e1a4d86678928bacda2b09beac9cb9a962be7ac2057c00ad4c27c1"
+        },
+        "provider": "openrouter",
+        "model": "nvidia/nemotron-3.5-embed-1b"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text",
+      "image"
+    ],
+    "forms": [
+      "single"
+    ],
+    "dimensions": [
+      "2048",
+      "1024",
+      "512",
+      "256"
+    ],
+    "space": "nvidia/nemotron-3.5-embed-1b",
+    "maxItems": "1024",
+    "maxItemTokens": "32768",
+    "overlong": "refused",
+    "fuses": true,
+    "purposes": [
+      "query",
+      "document"
+    ]
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/embedding",
+          "name": "baai/bge-m3",
+          "revision": "1",
+          "digest": "97ba8e6740765c129875244fd984271c6f71dbebe687b39d9ea9bb4d147ee84d"
+        },
+        "provider": "openrouter",
+        "model": "baai/bge-m3"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "forms": [
+      "single"
+    ],
+    "dimensions": [
+      "1024",
+      "512",
+      "256"
+    ],
+    "space": "baai/bge-m3",
+    "maxItems": "1024",
+    "maxItemTokens": "8192",
+    "overlong": "refused",
+    "purposes": []
+  },
+  {
+    "kind": "rerank",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/rerank",
+          "name": "cohere/rerank-5-pro",
+          "revision": "1",
+          "digest": "71c33a56694da87f5867f1a23c2195cf957e3ac7dfd4f7c8f71652dc510a0815"
+        },
+        "provider": "openrouter",
+        "model": "cohere/rerank-5-pro"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "query": [
+      "text"
+    ],
+    "scores": "zero-to-one",
+    "maxDocuments": "2000",
+    "maxDocumentTokens": "32768",
+    "overlong": "cut"
+  },
+  {
+    "kind": "rerank",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/rerank",
+          "name": "cohere/rerank-5-fast",
+          "revision": "1",
+          "digest": "57e0c3bdc9e6aa51236ea7bf8928b0f83a0c2833c7850140e0cf81789a9b8109"
+        },
+        "provider": "openrouter",
+        "model": "cohere/rerank-5-fast"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "query": [
+      "text"
+    ],
+    "scores": "zero-to-one",
+    "maxDocuments": "2000",
+    "maxDocumentTokens": "32768",
+    "overlong": "cut"
+  },
+  {
+    "kind": "rerank",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/rerank",
+          "name": "mongodb/rerank-3",
+          "revision": "1",
+          "digest": "76f98511c335536f4ee46680e8c25dab5b2e38ea4fa035ffd4c3396013c66ff1"
+        },
+        "provider": "openrouter",
+        "model": "mongodb/rerank-3"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "query": [
+      "text"
+    ],
+    "scores": "zero-to-one",
+    "maxDocuments": "1000",
+    "maxDocumentTokens": "32000",
+    "overlong": "cut",
+    "instructions": true
+  },
+  {
+    "kind": "rerank",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/rerank",
+          "name": "mongodb/rerank-3-lite",
+          "revision": "1",
+          "digest": "c31ca8be5e7dea8a916c36cf58f090701d039d5a86a7809020238559d2bc8e79"
+        },
+        "provider": "openrouter",
+        "model": "mongodb/rerank-3-lite"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "query": [
+      "text"
+    ],
+    "scores": "zero-to-one",
+    "maxDocuments": "1000",
+    "maxDocumentTokens": "32000",
+    "overlong": "cut",
+    "instructions": true
+  },
+  {
+    "kind": "rerank",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-retrieval/rerank",
+          "name": "qwen/qwen3-reranker-8b",
+          "revision": "1",
+          "digest": "3871f23da498d2f60ec756368c463211aaa165f8b0dc27716217105e8eef2ec3"
+        },
+        "provider": "openrouter",
+        "model": "qwen/qwen3-reranker-8b"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "query": [
+      "text"
+    ],
+    "scores": "zero-to-one",
+    "maxDocuments": "1000",
+    "maxDocumentTokens": "40960",
+    "overlong": "refused"
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-jina/embedding",
+          "name": "jina-embeddings-v5.1-omni-small",
+          "revision": "1",
+          "digest": "95634da138f526aff06961ed9c012d68bf3df0940cdc6447c1a61f66ff500183"
+        },
+        "provider": "jina",
+        "model": "jina-embeddings-v5.1-omni-small"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text",
+      "image",
+      "voice",
+      "video"
+    ],
+    "fileTypes": [
+      "application/pdf"
+    ],
+    "dimensions": [
+      "1024",
+      "512",
+      "256",
+      "128",
+      "64",
+      "32"
+    ],
+    "forms": [
+      "single"
+    ],
+    "space": "jina-embeddings-v5.1-omni-small",
+    "maxItems": "1024",
+    "maxItemTokens": "32768",
+    "overlong": "refused",
+    "fuses": true,
+    "filesAlone": true,
+    "purposes": [
+      "query",
+      "document",
+      "similarity",
+      "classification",
+      "clustering"
+    ]
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-jina/embedding",
+          "name": "jina-embeddings-v5.1-omni-nano",
+          "revision": "1",
+          "digest": "0ddb9e55cab97df725092e538f6173abeda98b91ce84edfe0d07b28db63360f9"
+        },
+        "provider": "jina",
+        "model": "jina-embeddings-v5.1-omni-nano"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text",
+      "image",
+      "voice",
+      "video"
+    ],
+    "fileTypes": [
+      "application/pdf"
+    ],
+    "dimensions": [
+      "768",
+      "512",
+      "256",
+      "128",
+      "64",
+      "32"
+    ],
+    "forms": [
+      "single"
+    ],
+    "space": "jina-embeddings-v5.1-omni-nano",
+    "maxItems": "1024",
+    "maxItemTokens": "8192",
+    "overlong": "refused",
+    "fuses": true,
+    "filesAlone": true,
+    "purposes": [
+      "query",
+      "document",
+      "similarity",
+      "classification",
+      "clustering"
+    ]
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-jina/embedding",
+          "name": "jina-embeddings-v4",
+          "revision": "1",
+          "digest": "7be5ec8fb3a11a4d05655b57eac9652f47e30ba3fc56b7a4fc9b610fb7f212b5"
+        },
+        "provider": "jina",
+        "model": "jina-embeddings-v4"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text",
+      "image"
+    ],
+    "dimensions": [
+      "2048",
+      "1024",
+      "512",
+      "256",
+      "128"
+    ],
+    "forms": [
+      "single"
+    ],
+    "space": "jina-embeddings-v4",
+    "maxItems": "1024",
+    "maxItemTokens": "32768",
+    "overlong": "refused",
+    "documents": "one",
+    "purposes": [
+      "query",
+      "document",
+      "similarity",
+      "code-query",
+      "code-document"
+    ]
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-jina/embedding",
+          "name": "jina-code-embeddings-1.5b",
+          "revision": "1",
+          "digest": "e5d59227ac44d3db8300973dd2252eaae620c83ec0a3bacda5d170034060cd7a"
+        },
+        "provider": "jina",
+        "model": "jina-code-embeddings-1.5b"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "dimensions": [
+      "1536",
+      "1024",
+      "512",
+      "256",
+      "128"
+    ],
+    "forms": [
+      "single"
+    ],
+    "space": "jina-code-embeddings-1.5b",
+    "maxItems": "128",
+    "maxItemTokens": "32767",
+    "overlong": "refused",
+    "purposes": [
+      "code-query",
+      "code-document",
+      "x-qa-query",
+      "x-qa-document",
+      "x-code-to-code-query",
+      "x-code-to-text-query",
+      "x-completion-query"
+    ]
+  },
+  {
+    "kind": "embedding",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-jina/embedding",
+          "name": "jina-colbert-v2",
+          "revision": "1",
+          "digest": "4d66928f5ff908c47520b1ef9282a8f5fc219d6275424eaac0355cfa2b451dab"
+        },
+        "provider": "jina",
+        "model": "jina-colbert-v2"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "input": [
+      "text"
+    ],
+    "dimensions": [
+      "128",
+      "96",
+      "64"
+    ],
+    "forms": [
+      "many"
+    ],
+    "space": "jina-colbert-v2",
+    "maxItems": "1024",
+    "maxItemTokens": "280",
+    "overlong": "cut",
+    "purposes": [
+      "query",
+      "document"
+    ]
+  },
+  {
+    "kind": "rerank",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-jina/rerank",
+          "name": "jina-reranker-v3.5",
+          "revision": "1",
+          "digest": "bbcea5d87e455b13a79529367bfbaae4dfe4fcf6e826d4e9b98dffec930c9a4e"
+        },
+        "provider": "jina",
+        "model": "jina-reranker-v3.5"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxDocuments": "2048",
+    "overlong": "cut",
+    "input": [
+      "text"
+    ],
+    "query": [
+      "text"
+    ],
+    "maxDocumentTokens": "8192",
+    "scores": "any"
+  },
+  {
+    "kind": "rerank",
+    "suppliers": [
+      {
+        "adoption": {
+          "owner": "@omne-harness/pi-ai-jina/rerank",
+          "name": "jina-reranker-m0",
+          "revision": "1",
+          "digest": "74221fc3e29cb4dea8a2665a9850705a3636ff527534ef922684b95246695edb"
+        },
+        "provider": "jina",
+        "model": "jina-reranker-m0"
+      }
+    ],
+    "fallback": false,
+    "retryPolicy": {
+      "owner": "@omne-harness/model",
+      "name": "retry-policy/no-resend",
+      "revision": "1",
+      "digest": "3e1f84daa8210a4a3a0d9663f87239463caffca22dfff21d65e03124f2be2866"
+    },
+    "maxDocuments": "2048",
+    "overlong": "cut",
+    "input": [
+      "text",
+      "image"
+    ],
+    "query": [
+      "text",
+      "image"
+    ],
+    "maxDocumentTokens": "9216",
+    "scores": "zero-to-one",
+    "fuses": true
   }
 ]

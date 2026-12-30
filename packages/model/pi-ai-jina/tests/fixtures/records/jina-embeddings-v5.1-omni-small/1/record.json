@@ -61,7 +61,7 @@
    "cost": [
     {
      "state": "unknown",
-     "unit": "jina-credit",
+     "unit": "usd",
      "source": "billable"
     }
    ],

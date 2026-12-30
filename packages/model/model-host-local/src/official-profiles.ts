@@ -22,6 +22,7 @@ import {
 } from '@omne-harness/pi-ai-google'
 import { officialGlmProfiles } from '@omne-harness/pi-ai-glm'
 import { officialJevProfiles } from '@omne-harness/pi-ai-jev'
+import { officialJinaEmbeddingProfiles, officialJinaRerankProfiles } from '@omne-harness/pi-ai-jina'
 import { officialKimiProfiles } from '@omne-harness/pi-ai-kimi'
 import { officialXiaomiProfiles } from '@omne-harness/pi-ai-xiaomi'
 import { officialMiniMaxProfiles } from '@omne-harness/pi-ai-minimax'
@@ -30,6 +31,10 @@ import {
   officialQwenGenerationProfiles,
   officialQwenProfiles,
 } from '@omne-harness/pi-ai-qwen'
+import {
+  officialRetrievalEmbeddingProfiles,
+  officialRetrievalRerankProfiles,
+} from '@omne-harness/pi-ai-retrieval'
 import { STUDIOS_GUIDES, officialStudiosProfiles } from '@omne-harness/pi-ai-studios'
 import { officialXaiProfiles } from '@omne-harness/pi-ai-xai'
 
@@ -43,7 +48,7 @@ export const officialGuides: GenerationGuides = Object.freeze({
   ...STUDIOS_GUIDES,
 })
 
-/** The profiles of every family this host installs: in release order; a decision, a live session or a generation asked once. */
+/** The profiles of every family this host installs: in release order; all but a chat asked once. */
 export function officialProfiles(input: OfficialProfilesInput): readonly ModelProfileDefinition[] {
   const once = { retryPolicy: NO_RESEND_RETRY_POLICY }
   return [
@@ -68,5 +73,9 @@ export function officialProfiles(input: OfficialProfilesInput): readonly ModelPr
     ...officialBytedanceProfiles(once),
     ...officialQwenGenerationProfiles(once),
     ...officialStudiosProfiles(once),
+    ...officialRetrievalEmbeddingProfiles(once),
+    ...officialRetrievalRerankProfiles(once),
+    ...officialJinaEmbeddingProfiles(once),
+    ...officialJinaRerankProfiles(once),
   ]
 }

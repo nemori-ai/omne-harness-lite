@@ -1410,6 +1410,9 @@ importers:
       '@omne-harness/pi-ai-jev':
         specifier: workspace:*
         version: link:../../packages/model/pi-ai-jev
+      '@omne-harness/pi-ai-jina':
+        specifier: workspace:*
+        version: link:../../packages/model/pi-ai-jina
       '@omne-harness/pi-ai-kimi':
         specifier: workspace:*
         version: link:../../packages/model/pi-ai-kimi
@@ -1422,6 +1425,9 @@ importers:
       '@omne-harness/pi-ai-qwen':
         specifier: workspace:*
         version: link:../../packages/model/pi-ai-qwen
+      '@omne-harness/pi-ai-retrieval':
+        specifier: workspace:*
+        version: link:../../packages/model/pi-ai-retrieval
       '@omne-harness/pi-ai-studios':
         specifier: workspace:*
         version: link:../../packages/model/pi-ai-studios
@@ -8278,6 +8284,9 @@ importers:
       '@omne-harness/pi-ai-jev':
         specifier: workspace:*
         version: link:../pi-ai-jev
+      '@omne-harness/pi-ai-jina':
+        specifier: workspace:*
+        version: link:../pi-ai-jina
       '@omne-harness/pi-ai-kimi':
         specifier: workspace:*
         version: link:../pi-ai-kimi
@@ -8290,6 +8299,9 @@ importers:
       '@omne-harness/pi-ai-qwen':
         specifier: workspace:*
         version: link:../pi-ai-qwen
+      '@omne-harness/pi-ai-retrieval':
+        specifier: workspace:*
+        version: link:../pi-ai-retrieval
       '@omne-harness/pi-ai-studios':
         specifier: workspace:*
         version: link:../pi-ai-studios

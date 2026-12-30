@@ -35,10 +35,9 @@ const LIMITS: JsonLimits = {
 const FILE = 'record.json'
 
 /** A red square. */
-const SQUARE = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR42mO4IydHU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAJI2YD30P/0LAAAAAElFTkSuQmCC',
-  'base64',
-)
+const SQUARE_IN_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR42mO4IydHU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAJI2YD30P/0LAAAAAElFTkSuQmCC'
+const SQUARE = Buffer.from(SQUARE_IN_BASE64, 'base64')
 const PICTURE: PiMaterializedMedia = (() => {
   const reference = {
     storage: 'local',

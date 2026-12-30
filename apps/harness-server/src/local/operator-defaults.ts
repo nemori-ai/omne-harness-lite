@@ -26,10 +26,14 @@ export const DEFAULT_DEPENDENCY_DEADLINE_MS = 30_000
 const MEDIA_BYTES_OVER_HOME_UPLINK = 8_000_000
 const STREAM_STALL_MS = 300_000
 
+/** Told to the transport and to the preparation alike, and less than a Models call can hand over: what is prepared is what comes back whole. */
+export const VECTOR_BYTES_OF_A_CALL = 393_216
+
 export const MODEL_TRANSPORT_LIMITS = {
   connectTimeoutMs: 10_000,
   connectRetry: { backoffMs: [500, 1000] },
   maxDecisionBytes: 524_288,
+  maxVectorBytes: VECTOR_BYTES_OF_A_CALL,
   maxProductBytes: 20_971_520,
   maxDownloadBytes: 268_435_456,
   maxRequestBytes: 'per-model',
@@ -211,6 +215,7 @@ const PREPARATION = {
   maxCitedCalls: 1_024,
   generationDeadlineMs: 900_000,
   generationSendWithinMs: 900_000,
+  maxVectorBytes: VECTOR_BYTES_OF_A_CALL,
   openai: FAMILY,
   anthropic: FAMILY,
   qwen: FAMILY,

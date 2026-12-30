@@ -4,23 +4,29 @@ import {
   modelCommandsKey,
   modelCredentialKey,
   modelDecisionPreparationKey,
+  modelEmbeddingPreparationKey,
   modelGenerationPreparationKey,
   modelLivePreparationKey,
   modelProfilesKey,
+  modelRerankPreparationKey,
   modelRequestPreparationKey,
 } from '@omne-harness/model-cordis-contract/cordis'
 import {
   createDecisionPreparation,
+  createEmbeddingPreparation,
   createGenerationPreparation,
   createLivePreparation,
+  createRerankPreparation,
   type DecisionPreparationOptions,
 } from '@omne-harness/model-host-local'
 import { chatBindingsOf } from '@omne-harness/pi-ai-transport'
 import {
   createModelRequestPreparationPlugin,
   serveModelDecisionPreparation,
+  serveModelEmbeddingPreparation,
   serveModelGenerationPreparation,
   serveModelLivePreparation,
+  serveModelRerankPreparation,
 } from '@omne-harness/model-host-local/cordis'
 import { modelTokenizersKey } from '@omne-harness/tokenizer-tiktoken/cordis'
 import { defineRow } from '../../row.ts'
@@ -64,12 +70,18 @@ const plugin: Plugin.Object = {
       )
     const reader = readers.bindReader(ctx)
     const supplierOf = credentialLayerSupplier(() => ctx.get(modelCredentialKey))
-    // The profiles are read at each call: while they are away a decision or a live call answers unavailable.
+    // The profiles are read at each call: while they are away a call prepared by its model answers unavailable.
     const profiles: DecisionPreparationOptions<unknown>['profiles'] = {
       resolve: async input =>
         (await ctx.get(modelProfilesKey, false)?.resolve(input)) ?? PROFILES_AWAY,
     }
     serveModelDecisionPreparation(ctx, createDecisionPreparation({ profiles, supplierOf }))
+    const { maxVectorBytes } = config
+    serveModelEmbeddingPreparation(
+      ctx,
+      createEmbeddingPreparation({ profiles, supplierOf, maxVectorBytes }),
+    )
+    serveModelRerankPreparation(ctx, createRerankPreparation({ profiles, supplierOf }))
     serveModelLivePreparation(
       ctx,
       createLivePreparation({ profiles, supplierOf, tokenizers: executor }),
@@ -112,6 +124,8 @@ export const modelRequestPreparationRow = defineRow({
       modelDecisionPreparationKey,
       modelLivePreparationKey,
       modelGenerationPreparationKey,
+      modelEmbeddingPreparationKey,
+      modelRerankPreparationKey,
     ],
     injects: [modelCommandsKey, modelTokenizersKey],
     sameProviderGroup: null,

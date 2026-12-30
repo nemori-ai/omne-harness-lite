@@ -46,6 +46,8 @@ const KIND_TITLES: Readonly<Record<CatalogKind, string>> = {
   decisions: '判定',
   live: '实时',
   generation: '生成',
+  embedding: '向量',
+  rerank: '重排',
 }
 const LOCKED: Readonly<Record<string, string>> = {
   locked: '这两项被上层锁定，这里不能改。',
@@ -92,7 +94,7 @@ function ModelLine({
           {row.title !== row.model && <div className="omne-model-row-fact">{row.model}</div>}
         </TableCell>
         <TableCell>
-          <div className="omne-model-row-fact">{`收：${modalities(row.input)} · ${row.kind === 'generation' ? '产出' : '发'}：${modalities(row.output)}`}</div>
+          <div className="omne-model-row-fact">{takesAndGives(row)}</div>
           <Limit row={row} />
         </TableCell>
         <TableCell>
@@ -152,6 +154,13 @@ function ModelLine({
   )
 }
 
+/** What a model takes and gives; one that only reads gives no content of its own. */
+function takesAndGives({ kind, input, output }: ModelRow): string {
+  const takes = `收：${modalities(input)}`
+  if (output.length === 0) return takes
+  return `${takes} · ${kind === 'generation' ? '产出' : '发'}：${modalities(output)}`
+}
+
 /** The limit a person reads of a model, by its kind; a model that states none shows none. */
 function limitOf(row: ModelRow): string | undefined {
   switch (row.kind) {
@@ -165,6 +174,10 @@ function limitOf(row: ModelRow): string | undefined {
         : `单次至多 ${row.maxSessionSeconds} 秒`
     case 'generation':
       return row.maxProducts === undefined ? undefined : `一次至多 ${row.maxProducts} 份`
+    case 'embedding':
+      return `${row.dimensions[0] ?? ''} 维 · 一次至多 ${row.maxItems} 项`
+    case 'rerank':
+      return `一次至多 ${row.maxDocuments} 份`
   }
 }
 

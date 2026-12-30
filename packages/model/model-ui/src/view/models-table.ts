@@ -4,7 +4,14 @@ import { writeJsonText, type JsonEntry, type JsonValue } from '@omne-harness/jso
 export const MODEL_SWITCHES = 'model-switches'
 export const MODEL_REASONING_EFFORTS = 'model-reasoning-efforts'
 
-export const CATALOG_KINDS = ['llm', 'decisions', 'live', 'generation'] as const
+export const CATALOG_KINDS = [
+  'llm',
+  'decisions',
+  'live',
+  'generation',
+  'embedding',
+  'rerank',
+] as const
 export type CatalogKind = (typeof CATALOG_KINDS)[number]
 
 type RowCommon = Readonly<{
@@ -20,6 +27,8 @@ export type CatalogRow = RowCommon &
     | Readonly<{ kind: 'decisions'; maxQuestions: string | undefined }>
     | Readonly<{ kind: 'live'; maxSessionSeconds: string | undefined }>
     | Readonly<{ kind: 'generation'; maxProducts: string | undefined }>
+    | Readonly<{ kind: 'embedding'; dimensions: readonly string[]; maxItems: string }>
+    | Readonly<{ kind: 'rerank'; maxDocuments: string }>
   )
 
 /** What this layer holds of a setting. */
@@ -49,6 +58,7 @@ function ownRow(row: Record<string, unknown>): CatalogRow | undefined {
   const common = commonOf(row)
   if (common === undefined) return undefined
   const { window, efforts, maxQuestions, maxSessionSeconds, maxProducts } = row
+  const { dimensions, maxItems, maxDocuments } = row
   switch (row['kind']) {
     case 'llm':
       return typeof window === 'string' && isTexts(efforts)
@@ -65,6 +75,14 @@ function ownRow(row: Record<string, unknown>): CatalogRow | undefined {
     case 'generation':
       return isOptionalText(maxProducts)
         ? { ...common, kind: 'generation', maxProducts }
+        : undefined
+    case 'embedding':
+      return isTexts(dimensions) && typeof maxItems === 'string'
+        ? { ...common, kind: 'embedding', dimensions, maxItems }
+        : undefined
+    case 'rerank':
+      return typeof maxDocuments === 'string'
+        ? { ...common, kind: 'rerank', maxDocuments }
         : undefined
   }
   return undefined

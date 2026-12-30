@@ -6,15 +6,19 @@ import type {
 } from '@omne-harness/model-contract/provider'
 import type {
   ModelDecisionPreparation,
+  ModelEmbeddingPreparation,
   ModelGenerationPreparation,
   ModelLivePreparation,
+  ModelRerankPreparation,
 } from '@omne-harness/model-contract/provider'
 import {
   ModelCredentialService,
   ModelDecisionPreparationService,
+  ModelEmbeddingPreparationService,
   ModelGenerationPreparationService,
   ModelLivePreparationService,
   ModelPreferencesService,
+  ModelRerankPreparationService,
 } from '@omne-harness/model-cordis-contract/cordis'
 
 export function serveModelCredential<P>(
@@ -76,6 +80,38 @@ export function serveModelDecisionPreparation<P>(
     }
   }
   return new PortDecisionPreparation()
+}
+
+/** Serves the embedding preparation on this context: it leaves with the scope that asked for it. */
+export function serveModelEmbeddingPreparation<P>(
+  ctx: Context,
+  port: ModelEmbeddingPreparation<P>,
+): ModelEmbeddingPreparationService<P> {
+  class PortEmbeddingPreparation extends ModelEmbeddingPreparationService<P> {
+    readonly prepare: ModelEmbeddingPreparation<P>['prepare']
+
+    constructor() {
+      super(ctx)
+      this.prepare = input => port.prepare(input)
+    }
+  }
+  return new PortEmbeddingPreparation()
+}
+
+/** Serves the rerank preparation on this context: it leaves with the scope that asked for it. */
+export function serveModelRerankPreparation<P>(
+  ctx: Context,
+  port: ModelRerankPreparation<P>,
+): ModelRerankPreparationService<P> {
+  class PortRerankPreparation extends ModelRerankPreparationService<P> {
+    readonly prepare: ModelRerankPreparation<P>['prepare']
+
+    constructor() {
+      super(ctx)
+      this.prepare = input => port.prepare(input)
+    }
+  }
+  return new PortRerankPreparation()
 }
 
 /** Serves the live preparation on this context: it leaves with the scope that asked for it. */

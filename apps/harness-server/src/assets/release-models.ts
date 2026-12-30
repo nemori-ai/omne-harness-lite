@@ -1,5 +1,6 @@
 // Enabled by default: the newest chat generation of each non-pro, non-prime tier and every decision model,
-// through OpenRouter, and the generation models the owner named; every other model starts off.
+// through OpenRouter, the generation models the owner named, and one model
+// each that embeds and that reranks, so that both can be asked for with the key a tenant has; every other model starts off.
 export const RELEASE_ENABLED_MODELS: ReadonlySet<string> = new Set([
   'anthropic/claude-fable-5.2',
   'anthropic/claude-opus-5.6',
@@ -48,4 +49,6 @@ export const RELEASE_ENABLED_MODELS: ReadonlySet<string> = new Set([
   'bytedance-seed/seed-audio-1-5',
   'google/lyria-4',
   'qwen/qwen3-asr-0.6b',
+  'google/gemini-embedding-2',
+  'mongodb/rerank-3',
 ])

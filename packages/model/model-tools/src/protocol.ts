@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
-import { REASONING_EFFORTS } from '@omne-harness/model-contract'
+import { EMBEDDING_FORMS, REASONING_EFFORTS } from '@omne-harness/model-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import {
@@ -49,13 +49,22 @@ export const modelsCommandNames = [
   'generate',
   'chat',
   'decide',
+  'embed',
+  'rerank',
 ] as const
 /** The commands that make a Model call: each waits for it. */
-export const CALL_COMMANDS = ['generate', 'chat', 'decide'] as const
+export const CALL_COMMANDS = ['generate', 'chat', 'decide', 'embed', 'rerank'] as const
 export type CallCommand = (typeof CALL_COMMANDS)[number]
 export type ModelsCommandName = (typeof modelsCommandNames)[number]
 
-export const SEARCHABLE_KINDS = ['llm', 'decisions', 'live', 'generation'] as const
+export const SEARCHABLE_KINDS = [
+  'llm',
+  'decisions',
+  'live',
+  'generation',
+  'embedding',
+  'rerank',
+] as const
 export const MODALITY_NAMES = ['text', 'image', 'voice', 'video'] as const
 
 // One modality written alone is a list of one: models write it so, and nothing is lost.
@@ -109,6 +118,11 @@ const ask = z.strictObject({
   state,
   questions: z.record(z.string().min(1), question).describe('Each question by a name you choose.'),
 })
+
+const MOST_ITEMS = 1024
+const part = z.union([z.string().min(1).max(TEXT_CEILING), reference])
+/** One thing to compare: a text, a medium, or several of them that are read as one. */
+const item = z.union([part, z.array(part).min(1).max(16)])
 
 const inBackground = z
   .boolean()
@@ -186,6 +200,50 @@ const shapes = {
     run_in_background: inBackground,
   }),
   decide: z.strictObject({ model, ask, run_in_background: inBackground }),
+  embed: z.strictObject({
+    model,
+    items: z
+      .array(item)
+      .min(1)
+      .max(MOST_ITEMS)
+      .describe(
+        'What to place, one after another: a text, a content reference, or a list of those that is read as one item.',
+      ),
+    purpose: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe(
+        'What the vectors are for, one of the purposes inspect gives: to search, embed what is searched as document and the question as query.',
+      ),
+    dimensions: z.int().min(1).max(100_000).optional(),
+    documents: z
+      .array(z.int().min(1))
+      .min(1)
+      .max(MOST_ITEMS)
+      .optional()
+      .describe(
+        'When the items are pieces of documents: how many pieces each document has, in order. Each piece is then read with the rest of its document in view.',
+      ),
+    form: z
+      .enum(EMBEDDING_FORMS)
+      .optional()
+      .describe('single: one vector an item; many: one for each token of it.'),
+    run_in_background: inBackground,
+  }),
+  rerank: z.strictObject({
+    model,
+    query: item.describe('What is looked for: a text, a content reference, or a list of those.'),
+    documents: z
+      .array(item)
+      .min(1)
+      .max(MOST_ITEMS)
+      .describe('What to put in order. The result names them by their place here, from 0.'),
+    top: z.int().min(1).max(MOST_ITEMS).optional().describe('Only this many of the best.'),
+    instructions: text.optional().describe('What counts as a match, for a model that takes it.'),
+    run_in_background: inBackground,
+  }),
 } as const satisfies Record<ModelsCommandName, z.ZodType>
 
 export type ModelsArguments = {
@@ -205,6 +263,9 @@ export const modelsSummaries: Readonly<Record<ModelsCommandName, string>> = {
     'Generate media (image, video, or speech) with a generation model; runs in the background and shows products to the person.',
   chat: 'Put one question to another model, without tools; it sees the media you name.',
   decide: 'Put typed questions about one material to a decision model and take its answers.',
+  embed:
+    'Turn texts or media into vectors: see which items are near each other, or take the numbers in a program.',
+  rerank: 'Put documents in the order of how well they match a query.',
 }
 
 /** The contract's values are immutable, which zod writes as `readOnly`: in a schema that means "do not send". */

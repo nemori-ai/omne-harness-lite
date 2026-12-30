@@ -120,22 +120,27 @@ export {
 export type * from './dispatch-facts.ts'
 export type * from './live-call.ts'
 export { LIVE_NOT_OPENED, LIVE_REPRESENTATION } from './live-call.ts'
-export type * from './reading-item.ts'
+export type { AskProblem, AskRefusal, ReadingItem, ReadingPart } from './reading-item.ts'
 export { isFile, mediaOf } from './reading-item.ts'
-export type * from './embedding-call.ts'
+export type {
+  EmbeddingAsk,
+  EmbeddingForm,
+  EmbeddingPurpose,
+  Embeddings,
+  EmbeddingSpace,
+  PackedVector,
+} from './embedding-call.ts'
 export {
   EMBEDDING_FORMS,
-  EMBEDDING_PURPOSES,
   EMBEDDING_REPRESENTATION,
   chosenDimensions,
-  chosenForm,
   embeddingProblems,
   embeddingsBlock,
   embeddingsOf,
   judgeEmbeddingAsk,
 } from './embedding-call.ts'
 export { floatsOf, packVector, similarityOf } from './packed-vector.ts'
-export type * from './rerank-call.ts'
+export type { Ranking, RerankAsk } from './rerank-call.ts'
 export {
   RERANK_REPRESENTATION,
   judgeRerankAsk,

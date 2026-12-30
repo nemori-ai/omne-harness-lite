@@ -141,6 +141,7 @@ export function modelRowsOperatorConfig(options: {
     maxCitedCalls: 1_024,
     generationDeadlineMs: 900_000,
     generationSendWithinMs: 900_000,
+    maxVectorBytes: 524_288,
     openai: family,
     anthropic: structuredClone(family),
     qwen: structuredClone(family),

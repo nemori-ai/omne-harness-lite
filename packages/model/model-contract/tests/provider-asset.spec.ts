@@ -569,7 +569,30 @@ describe('the provider model catalog (C1, C2)', () => {
     expect(Object.hasOwn(parsed.ok.models[2] ?? {}, 'maxProducts')).toBe(false)
   })
 
-  it('takes video as an input of a generation model alone', () => {
+  it('reads a model that embeds and one that reranks with the limits they always state, giving nothing of their own', () => {
+    const head = { model: 'vendor/read', title: 'Read', input: ['text', 'video'], output: [] }
+    const embeds = {
+      ...head,
+      kind: 'embedding',
+      dimensions: ['8', '4'],
+      maxItems: '9',
+      enabled: true,
+    }
+    const reranks = { ...head, kind: 'rerank', maxDocuments: '7', enabled: false }
+    const read = (models: readonly object[]) => parseModelProviderBody(body(plainBody({ models })))
+    const parsed = read([MODEL, embeds, reranks])
+    if (!('ok' in parsed)) throw new Error(String(parsed.failure))
+    expect(parsed.ok.models).toEqual([MODEL, embeds, reranks])
+    for (const broken of [
+      { ...embeds, dimensions: [] },
+      { ...embeds, maxItems: '0' },
+      { ...reranks, maxDocuments: undefined },
+      { ...reranks, output: ['text'] },
+    ])
+      expect(read([broken])).toEqual({ failure: 'invalid-models' })
+  })
+
+  it('takes video as an input of a generation model and of one that embeds or reranks alone', () => {
     const film = {
       kind: 'generation',
       model: 'vendor/remix',
@@ -732,6 +755,8 @@ describe('the provider model catalog (C1, C2)', () => {
         decisions: { type: 'object', additionalProperties: { type: 'boolean' } },
         live: { type: 'object', additionalProperties: { type: 'boolean' } },
         generation: { type: 'object', additionalProperties: { type: 'boolean' } },
+        embedding: { type: 'object', additionalProperties: { type: 'boolean' } },
+        rerank: { type: 'object', additionalProperties: { type: 'boolean' } },
       },
       additionalProperties: false,
     })
@@ -765,7 +790,14 @@ describe('the preferences of a tenant over the catalog (C4, C5, C7)', () => {
 
   it('without settings each model is as the release enables it, with no default effort', () => {
     const preferences = preferencesOf(catalog(), undefined, undefined)
-    expect(on(preferences)).toEqual({ llm: ['m/on'], decisions: [], live: [], generation: [] })
+    expect(on(preferences)).toEqual({
+      llm: ['m/on'],
+      decisions: [],
+      live: [],
+      generation: [],
+      embedding: [],
+      rerank: [],
+    })
     expect([...preferences.efforts]).toEqual([])
   })
 
@@ -776,6 +808,8 @@ describe('the preferences of a tenant over the catalog (C4, C5, C7)', () => {
       decisions: [],
       live: [],
       generation: [],
+      embedding: [],
+      rerank: [],
     })
   })
 
@@ -803,6 +837,8 @@ describe('the preferences of a tenant over the catalog (C4, C5, C7)', () => {
       decisions: [],
       live: [],
       generation: [],
+      embedding: [],
+      rerank: [],
     })
   })
 
@@ -847,7 +883,14 @@ describe('the preferences of a tenant over the catalog (C4, C5, C7)', () => {
       { llm: { 'm/elsewhere': true, 'm/off': 'yes' }, image: { 'm/off': true } },
       { 'm/elsewhere': 'low', 'm/on': 'ultra' },
     )
-    expect(on(preferences)).toEqual({ llm: ['m/on'], decisions: [], live: [], generation: [] })
+    expect(on(preferences)).toEqual({
+      llm: ['m/on'],
+      decisions: [],
+      live: [],
+      generation: [],
+      embedding: [],
+      rerank: [],
+    })
     expect(preferences.efforts.size).toBe(0)
     expect(preferencesOf(catalog(), [true], 'high')).toEqual(
       preferencesOf(catalog(), undefined, undefined),
