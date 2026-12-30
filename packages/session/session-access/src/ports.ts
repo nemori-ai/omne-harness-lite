@@ -127,9 +127,8 @@ export interface SearchRewording {
 }
 
 export interface SearchRereading {
-  /** How many of the first hits it reads for the tenant; 0 where the person has it off. */
+  /** How many of the first hits it reads for the tenant; 0 where the person has it off. The order it gives them is null where none came in time. */
   reads(tenant: TenantId): Promise<number>
-  /** These in the order it gives them; null where it gives none in time. */
   reread(
     input: Readonly<{
       principal: Principal

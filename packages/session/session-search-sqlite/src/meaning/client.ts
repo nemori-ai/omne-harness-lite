@@ -20,7 +20,6 @@ export type SqliteHistoryMeaning = HistoryMeaning &
   Readonly<{
     /** Takes in what the index of a tenant holds and it does not, a little at a time. Settles when nothing is left, and fails where it cannot. */
     follow(tenant: TenantId): Promise<void>
-    /** Gives up what it holds of a tenant. */
     drop(tenant: TenantId): Promise<void>
     close(): Promise<void>
   }>

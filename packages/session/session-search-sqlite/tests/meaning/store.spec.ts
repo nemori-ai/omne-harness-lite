@@ -1,12 +1,14 @@
 // @module-tag slow
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { DatabaseSync, StatementSync, type SQLInputValue } from 'node:sqlite'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SEARCHABLE_KINDS, SEARCH_PARTS, type SearchPart } from '@omne-harness/session-search'
 import { random, type Rng } from '@omne-harness/session-search/testing'
 import { directoryOf, fileOf } from '../../src/files.ts'
 import { piecesOf } from '../../src/meaning/pieces.ts'
-import { createMeaningStore, type StoreNearestRequest } from '../../src/meaning/store.ts'
+import type { StoreNearestRequest } from '../../src/meaning/nearest.ts'
+import { createMeaningStore } from '../../src/meaning/store.ts'
 import { openTableModel } from '../../src/meaning/table-model.ts'
 import { createStore } from '../../src/store.ts'
 import { EVERYTHING } from '../support.ts'
@@ -19,11 +21,13 @@ afterEach(() => {
   for (const close of closers.splice(0).reverse()) close()
 })
 
-function standing(over: { seed?: number; name?: string; root?: string } = {}) {
+function standing(
+  over: { seed?: number; name?: string; root?: string; pieces?: typeof LIMITS } = {},
+) {
   const root = over.root ?? temporary('store')
   const model = { directory: writeModel(join(root, 'model'), over.seed), name: over.name ?? 'one' }
   const index = createStore({ root, extraction: 1, readOnly: false, vocabularyLimit: 64, boot: 1 })
-  const meaning = createMeaningStore({ root, model, pieces: LIMITS })
+  const meaning = createMeaningStore({ root, model, pieces: over.pieces ?? LIMITS })
   closers.push(() => {
     meaning.close()
     index.close()
@@ -304,5 +308,89 @@ describe('taking in what the index holds', () => {
     s.meaning.drop(TENANT)
     expect(readdirSync(s.directory).some(name => name.startsWith('n'))).toBe(false)
     expect(existsSync(fileOf(s.directory, generation))).toBe(true)
+  })
+})
+
+describe('taking in a long history a little at a time', () => {
+  const many = 600
+  function takenIn(pieces = LIMITS) {
+    const s = standing({ pieces })
+    const generation = begun(s.index)
+    const rng = random(3)
+    writer(
+      s.index,
+      generation,
+    )(
+      ...Array.from({ length: many }, (_, at) => ({
+        session: 's',
+        at: 1000 + at,
+        text: sentence(rng),
+      })),
+    )
+    return s
+  }
+
+  it('goes over each row a few times at most, however many stretches it takes', () => {
+    const s = takenIn()
+    let rows = 0
+    const iterate = StatementSync.prototype.iterate
+    const watched = vi.spyOn(StatementSync.prototype, 'iterate').mockImplementation(function* (
+      this: StatementSync,
+      ...given: SQLInputValue[]
+    ) {
+      for (const row of iterate.apply(this, given as Parameters<typeof iterate>)) {
+        rows += 1
+        yield row
+      }
+    } as unknown as typeof iterate)
+    let stretches = 1
+    while (s.meaning.catchUp(TENANT, 0) > 0) stretches += 1
+    watched.mockRestore()
+    expect(stretches).toBeGreaterThan(many / 2)
+    expect(rows).toBeLessThan(3 * many)
+  })
+
+  it('leaves its file no larger than one packed afterwards', () => {
+    const s = takenIn({ characters: 3, most: 60 })
+    while (s.meaning.catchUp(TENANT, 0) > 0);
+    const pagesOf = (file: string) => {
+      const db = new DatabaseSync(file)
+      closers.push(() => db.close())
+      const { page_count: pages } = db.prepare('PRAGMA page_count').get()!
+      return { db, pages: Number(pages) }
+    }
+    const { db, pages } = pagesOf(join(s.directory, 'n1.db'))
+    const packed = join(s.root, 'packed.db')
+    db.prepare('VACUUM INTO ?').run(packed)
+    expect(pages).toBeLessThanOrEqual(pagesOf(packed).pages + 1)
+  })
+
+  it('comes to what was said while it was at it, too', () => {
+    const s = takenIn()
+    const generation = 1
+    s.meaning.catchUp(TENANT, 0)
+    s.index.append({
+      tenant: TENANT,
+      generation,
+      session: 'late',
+      through: '9000',
+      at: 9000,
+      documents: [
+        {
+          position: '9000',
+          revision: '9000',
+          at: 9000,
+          document: {
+            kind: 'message.user',
+            segment: 1,
+            blocks: [{ part: 'words', text: 'the kernel', toModel: true }],
+          },
+        },
+      ],
+    } as never)
+    while (s.meaning.catchUp(TENANT, 0) > 0);
+    expect(
+      positions(s.meaning.nearest(asking(generation, ['the kernel'], { limit: 700 }))),
+    ).toContain('9000')
   })
 })

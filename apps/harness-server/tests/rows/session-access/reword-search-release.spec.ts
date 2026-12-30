@@ -82,9 +82,9 @@ it(
     const plain = toolCallsByRequest(() => [])
     const asked: string[] = []
     const script: typeof plain = request => {
-      if (!request.rawBody.includes('passages')) return plain(request)
-      asked.push(request.rawBody)
-      const { model } = request.asked
+      const { model, transcript } = request.asked
+      if (!transcript.includes('"passages"')) return plain(request)
+      asked.push(transcript)
       const frames = [
         { model, provider: 'Anthropic', choices: [{ delta: { content: '{"best":[2]}' } }] },
         { choices: [{ delta: {}, finish_reason: 'stop' }] },

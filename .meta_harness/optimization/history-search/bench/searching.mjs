@@ -5,14 +5,26 @@ import { gunzipSync } from 'node:zlib'
 
 const root = new URL('../../../../', import.meta.url)
 const load = path => import(new URL(path, root).href)
-const { compileQuery, queryDigest, searchHistory } = await load('packages/session/session-search/dist/index.js')
-const { createMemoryLog, indexThrough } = await load('packages/session/session-search/dist/testing.js')
-const { createSqliteHistoryIndex, createSqliteHistoryMeaning } = await load('packages/session/session-search-sqlite/dist/index.js')
+const { compileQuery, queryDigest, searchHistory } = await load(
+  'packages/session/session-search/dist/index.js',
+)
+const { createMemoryLog, indexThrough } = await load(
+  'packages/session/session-search/dist/testing.js',
+)
+const { createSqliteHistoryIndex, createSqliteHistoryMeaning } = await load(
+  'packages/session/session-search-sqlite/dist/index.js',
+)
 const { testingTenant } = await load('packages/session/session-contract/dist/testing.js')
 const { LOCAL_HISTORY_SEARCH } = await load('apps/harness-server/dist/local/operator-defaults.js')
-const { LOCAL_HISTORY_MEANING } = await load('apps/harness-server/dist/local/history-meaning-defaults.js')
+const { LOCAL_HISTORY_MEANING } = await load(
+  'apps/harness-server/dist/local/history-meaning-defaults.js',
+)
 
-export const lines = text => text.split('\n').filter(Boolean).map(line => JSON.parse(line))
+export const lines = text =>
+  text
+    .split('\n')
+    .filter(Boolean)
+    .map(line => JSON.parse(line))
 const textOf = ({ before, match, after, rest = [] }) =>
   before + match + after + rest.map(piece => piece.match + piece.after).join('')
 const TENANT = testingTenant('org_h1st0rysearch0000000000000', 'acc_h1st0rysearch0000000000000')
@@ -23,7 +35,9 @@ export async function searching(sessionsFile, directory, modelDirectory) {
   const log = createMemoryLog()
   const places = new Map()
   let messages = 0
-  for (const { id, title, messages: said } of lines(gunzipSync(readFileSync(sessionsFile)).toString('utf8'))) {
+  for (const { id, title, messages: said } of lines(
+    gunzipSync(readFileSync(sessionsFile)).toString('utf8'),
+  )) {
     for (const [at, { role, text }] of said.entries()) {
       if (text.trim() === '') continue
       messages += 1
@@ -58,7 +72,9 @@ export async function searching(sessionsFile, directory, modelDirectory) {
     readdirSync(directory, { recursive: true })
       .filter(name => pattern.test(name))
       .reduce((sum, name) => sum + statSync(join(directory, name)).size, 0) / 1e6
-  console.log(`${messages} messages, ${log.sessions().length} sessions; index ${size(/g\d+\.db$/u).toFixed(1)} MB, vectors ${size(/n\d+\.db$/u).toFixed(1)} MB, taken in in ${((performance.now() - began) / 1000).toFixed(1)} s`)
+  console.log(
+    `${messages} messages, ${log.sessions().length} sessions; index ${size(/g\d+\.db$/u).toFixed(1)} MB, vectors ${size(/n\d+\.db$/u).toFixed(1)} MB, taken in in ${((performance.now() - began) / 1000).toFixed(1)} s`,
+  )
   const { query, search: spends } = LOCAL_HISTORY_SEARCH.policy
   // A question is asked in some of the conversations, which stand for the whole of a history.
   // `LIMITS`: other numbers for the closest, to try them; else those of the release.
@@ -69,17 +85,37 @@ export async function searching(sessionsFile, directory, modelDirectory) {
     async search({ sessions, ...content }, byMeaning, pageSize = 50) {
       const spec = {
         scope: { kind: 'sessions', sessions },
-        archived: 'all', workspace: null, from: null, to: null, kinds: [], parts: [], modelReadable: 'any',
+        archived: 'all',
+        workspace: null,
+        from: null,
+        to: null,
+        kinds: [],
+        parts: [],
+        modelReadable: 'any',
         content: { kind: 'closest', ...content },
       }
       const compiled = compileQuery(spec, limits)
       if (typeof compiled === 'string') return { refused: compiled }
-      const asked = { tenant: TENANT, query: compiled, digest: queryDigest(spec), cursor: null, pageSize, limits: spends }
+      const asked = {
+        tenant: TENANT,
+        query: compiled,
+        digest: queryDigest(spec),
+        cursor: null,
+        pageSize,
+        limits: spends,
+      }
       const start = performance.now()
       const page = await searchHistory({ ...deps, ...(byMeaning ? { meaning } : {}) }, asked)
       const ms = Math.round(performance.now() - start)
       if ('failure' in page || page.ok.unanswered) throw new Error(`no answer to ${content.text}`)
-      const hits = page.ok.hits.map(({ session, position, snippet, title, kind }) => ({ session, at: places.get(`${session} ${position}`), title, kind, snippet, text: textOf(snippet) }))
+      const hits = page.ok.hits.map(({ session, position, snippet, title, kind }) => ({
+        session,
+        at: places.get(`${session} ${position}`),
+        title,
+        kind,
+        snippet,
+        text: textOf(snippet),
+      }))
       return { ms, hits, nowhere: page.ok.nowhere }
     },
     async close() {

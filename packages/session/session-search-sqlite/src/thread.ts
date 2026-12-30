@@ -4,7 +4,6 @@ export type ThreadCall = Readonly<{ id: number; method: string; args: readonly u
 export type ThreadReply = Readonly<{ id: number; result?: unknown; error?: string }>
 
 const EXTENSION = import.meta.url.endsWith('.ts') ? 'ts' : 'js'
-/** The file of a thread, named beside this one without its ending. */
 export const threadFile = (name: string): URL => new URL(`./${name}.${EXTENSION}`, import.meta.url)
 
 /** What a thread answers: one synchronous method at a time. */

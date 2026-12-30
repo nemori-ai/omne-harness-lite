@@ -23,14 +23,13 @@ export type MeaningOptions = Readonly<{
   pieces: PieceLimits
 }>
 
-const LAYOUT = 1
+const LAYOUT = 2
 
 type Opened = Held &
-  Readonly<{
-    generation: number
-    db: DatabaseSync
-    add: StatementSync
-  }>
+  Readonly<{ generation: number; db: DatabaseSync; add: StatementSync }> & {
+    /** Rows from this id up were walked over: the next stretch goes on below them. */
+    below: number
+  }
 
 const nowMs = (): number =>
   /* wall-clock: operation-timing -- How long a stretch of work ran; compared with itself only. */ performance.now()
@@ -59,12 +58,13 @@ export function createMeaningStore({ root, model: from, pieces: limits }: Meanin
     const made = { model: `${from.name} ${JSON.stringify(limits)}`, layout: LAYOUT }
     const db = openVectors(directory, generation, made)
     const index = new DatabaseSync(fileOf(directory, generation), { readOnly: true })
-    const opened = {
+    const opened: Opened = {
       generation,
+      below: Number.MAX_SAFE_INTEGER,
       index,
       db,
       vectors: loadVectors(db, model().dimensions),
-      add: db.prepare('INSERT OR REPLACE INTO vectors (id, pieces) VALUES (?, ?)'),
+      add: db.prepare('INSERT INTO vectors (id, pieces) VALUES (?, ?)'),
       text: index.prepare('SELECT document FROM text WHERE id = ?'),
       row: index.prepare(
         'SELECT d.at AS at, d.position AS position, d.revision AS revision, s.id AS session FROM doc d JOIN session s ON s.ordinal = d.session WHERE d.id = ?',
@@ -97,17 +97,23 @@ export function createMeaningStore({ root, model: from, pieces: limits }: Meanin
     let left = countOf(opened) - vectors.size()
     if (left <= 0) return 0
     const until = nowMs() + forMs
+    let stopped = false
     db.exec('BEGIN IMMEDIATE')
     try {
-      for (const row of index.prepare('SELECT id FROM doc ORDER BY id DESC').iterate()) {
+      const older = index.prepare('SELECT id FROM doc WHERE id < ? ORDER BY id DESC')
+      for (const row of older.iterate(opened.below)) {
         const id = Number(row['id'])
+        opened.below = id
         if (vectors.has(id)) continue
         const packs = packsOf(documentOf(opened, id))
         add.run(id, packs)
         vectors.add(id, packs)
         left -= 1
-        if (left <= 0 || nowMs() >= until) break
+        stopped = left > 0 && nowMs() >= until
+        if (left <= 0 || stopped) break
       }
+      // At the oldest, what is left was written meanwhile: the next stretch begins at the newest again.
+      if (!stopped) opened.below = Number.MAX_SAFE_INTEGER
       db.exec('COMMIT')
     } catch (cause) {
       db.exec('ROLLBACK')

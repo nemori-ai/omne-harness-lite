@@ -19,9 +19,10 @@ export function openVectors(directory: string, generation: number, made: MadeWit
     const db = new DatabaseSync(file, { timeout: HANDED_OVER_MS })
     db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
     db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT')
-    // An empty `pieces`: the message was looked at and says nothing by itself.
+    // An empty `pieces`: the message was looked at and says nothing by itself. By place, not by id: rows come newest first,
+    // and a key that falls leaves every page half empty.
     db.exec(
-      'CREATE TABLE IF NOT EXISTS vectors (id INTEGER PRIMARY KEY, pieces BLOB NOT NULL) STRICT',
+      'CREATE TABLE IF NOT EXISTS vectors (place INTEGER PRIMARY KEY, id INTEGER NOT NULL, pieces BLOB NOT NULL) STRICT',
     )
     db.prepare(`INSERT OR IGNORE INTO meta (key, value) VALUES ('made', ?)`).run(stamp)
     return db

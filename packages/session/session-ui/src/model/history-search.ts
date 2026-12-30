@@ -21,7 +21,6 @@ export type SearchAsk = Readonly<{
 
 export type Reworded = readonly string[] | 'asked' | 'failed' | null
 
-/** Whether a model read the first hits to put them in order; null where that is off. */
 export type Reread = 'asked' | 'done' | 'failed' | null
 
 export type SearchView =

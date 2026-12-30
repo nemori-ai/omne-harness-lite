@@ -1,6 +1,5 @@
 import { foldText } from './fold.ts'
 
-/** A word of what is looked for, and the pieces the texts are asked for. */
 export type Sought = Readonly<{
   word: string
   pieces: readonly string[]
@@ -13,7 +12,7 @@ const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]/u
 const RUNS =
   /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]+|[^\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}]+/gu
 // Punctuation of any script. Not what a name, a path or a flag may begin or end with.
-const EDGES = /^[\s`\|~[\p{P}--[#%\&*@\/\\_\-]]]+|[\s`\|~[\p{P}--[#%\&*@\/\\_\-]]]+$/gv
+const EDGES = /^[\s`\|~[\p{P}--[#%\x26*@\/\\_\-]]]+|[\s`\|~[\p{P}--[#%\x26*@\/\\_\-]]]+$/gv
 
 function piecesOf(run: string): readonly string[] {
   if (!UNSPACED.test(run)) return [run.replaceAll(EDGES, '')].filter(piece => piece !== '')

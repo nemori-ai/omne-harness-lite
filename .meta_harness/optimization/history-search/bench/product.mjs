@@ -9,12 +9,16 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { lines, searching } from './searching.mjs'
 
-const [sessionsFile, itemsFile, directory, modelDirectory, out] = process.argv.slice(2).map(path => resolve(path))
+const [sessionsFile, itemsFile, directory, modelDirectory, out] = process.argv
+  .slice(2)
+  .map(path => resolve(path))
 const { search, close } = await searching(sessionsFile, directory, modelDirectory)
 const placed = async ({ id, sessions, gold, text }, more, byMeaning) => {
   const { hits, ms, refused } = await search({ sessions, text, ...more }, byMeaning)
   if (refused) throw new Error(`${id}: ${refused}`)
-  const at = hits.findIndex(hit => gold.some(([session, message]) => hit.session === session && hit.at === message))
+  const at = hits.findIndex(hit =>
+    gold.some(([session, message]) => hit.session === session && hit.at === message),
+  )
   // `HITS`: what was found is told too, for judging what else is right.
   const found = process.env.HITS ? { hits: hits.map(hit => `${hit.session}/${hit.at}`) } : {}
   return { rank: at < 0 ? null : at + 1, ms, ...found }

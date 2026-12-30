@@ -41,7 +41,7 @@ export function createVectors(dimensions: number): Vectors {
 
 export function loadVectors(db: DatabaseSync, dimensions: number): Vectors {
   const vectors = createVectors(dimensions)
-  for (const row of db.prepare('SELECT id, pieces FROM vectors ORDER BY id').iterate())
+  for (const row of db.prepare('SELECT id, pieces FROM vectors ORDER BY place').iterate())
     vectors.add(Number(row['id']), row['pieces'] as Uint8Array)
   return vectors
 }

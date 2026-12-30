@@ -14,22 +14,41 @@ const { rewordedBy, rewordingOf } = await load('packages/session/session-search/
 const { languagesOf } = await load('packages/session/session-search/dist/languages.js')
 const { LOCAL_HISTORY_SEARCH } = await load('apps/harness-server/dist/local/operator-defaults.js')
 const LIMITS = { languages: 8, words: Number(process.env.WORDS ?? 16) }
-const lines = text => text.split('\n').filter(Boolean).map(line => JSON.parse(line))
-const put = (path, rows) => writeFileSync(path, rows.map(row => `${JSON.stringify(row)}\n`).join(''))
+const lines = text =>
+  text
+    .split('\n')
+    .filter(Boolean)
+    .map(line => JSON.parse(line))
+const put = (path, rows) =>
+  writeFileSync(path, rows.map(row => `${JSON.stringify(row)}\n`).join(''))
 
 const [mode, ...paths] = process.argv.slice(2)
 if (mode === 'ask') {
   const [sessions, items, asks] = paths
-  const titles = new Map(lines(gunzipSync(readFileSync(sessions)).toString('utf8')).map(({ id, title }) => [id, title]))
-  put(asks, lines(readFileSync(items, 'utf8')).map(item => {
-    const languages = languagesOf(item.sessions.map(id => titles.get(id) ?? null), LOCAL_HISTORY_SEARCH.policy.languages)
-    return { id: item.id, ...rewordingOf(item.text, languages, LIMITS) }
-  }))
+  const titles = new Map(
+    lines(gunzipSync(readFileSync(sessions)).toString('utf8')).map(({ id, title }) => [id, title]),
+  )
+  put(
+    asks,
+    lines(readFileSync(items, 'utf8')).map(item => {
+      const languages = languagesOf(
+        item.sessions.map(id => titles.get(id) ?? null),
+        LOCAL_HISTORY_SEARCH.policy.languages,
+      )
+      return { id: item.id, ...rewordingOf(item.text, languages, LIMITS) }
+    }),
+  )
 } else {
   const [items, replies, out] = paths
   const by = new Map(lines(readFileSync(replies, 'utf8')).map(({ id, reply }) => [id, reply]))
-  put(out, lines(readFileSync(items, 'utf8')).map(item => {
-    const reply = by.get(item.id)
-    return { ...item, ...((reply && rewordedBy(reply, item.text, LIMITS)) ?? { words: [], said: [] }) }
-  }))
+  put(
+    out,
+    lines(readFileSync(items, 'utf8')).map(item => {
+      const reply = by.get(item.id)
+      return {
+        ...item,
+        ...((reply && rewordedBy(reply, item.text, LIMITS)) ?? { words: [], said: [] }),
+      }
+    }),
+  )
 }
