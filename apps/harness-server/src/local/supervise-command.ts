@@ -108,7 +108,6 @@ function shutdownDeadlineOf(args: readonly string[]): number {
 
 type Verdict = Readonly<{ line: string; replaced: boolean }>
 
-/** Whether any whole line of an output passes the test; a line past the limit is dropped up to its end. */
 function lineSeen(test: RegExp, limit: number): (chunk: string) => boolean {
   let line = ''
   let dropping = false

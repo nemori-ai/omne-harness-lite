@@ -41,7 +41,6 @@ export type ReceiverContext = Readonly<{
   /** A subscription made by this receiver's subscribe starts where the peer is; any other one with no position may have missed some. */
   fresh: boolean
   ready(): Promise<Ready>
-  /** The endpoint was judged withdrawn since this receiver began: `ready` then answers the end, whatever the endpoint is by now. */
   withdrawn(): boolean
   changed(): void
   deliver(): void
@@ -332,8 +331,8 @@ export async function receive(context: ReceiverContext): Promise<void> {
       next = await afterward(context, end, ready)
     }
     if (next === 'stop') return
-    // It ends at the opening: no wait stands between a stream closed for that and its end.
-    if (step.kind === 'open' && context.withdrawn()) continue
+    const endsAtOnce = step.kind === 'open' && context.withdrawn()
+    if (endsAtOnce) continue
     attempt = next === 'progressed' ? 0 : attempt
     await context.pause(Math.min(250 * 2 ** attempt, context.bounds.backoffCapMs))
     attempt += 1

@@ -95,6 +95,26 @@ async function ensureIn<P>(
   return fail(reason.kind === 'effect-unknown' ? UNKNOWN : reason)
 }
 
+const notOpened = (reason: string): Ready =>
+  reason === 'not-available-to-you' || reason === 'blocked' ? WITHDRAWN : { kind: 'waiting' }
+
+type Asking = Pick<Extract<Ready, { kind: 'ready' }>, 'refetch' | 'allowed'>
+
+function openedOn(
+  { catalogKey, wire }: Ensured,
+  { account, name }: SubscriptionKey,
+  catalog: Awaited<ReturnType<typeof typesOf>>,
+  asking: Asking,
+): Ready {
+  if (JSON.stringify(catalogKey.account) !== JSON.stringify(account)) return WITHDRAWN
+  const transport = wire()
+  if ('failure' in transport || 'failure' in catalog) return { kind: 'waiting' }
+  const type =
+    catalog.ok === 'absent' ? undefined : catalog.ok.types.find(each => each.name === name)
+  if (type === undefined) return { kind: 'ended', reason: 'type-gone' }
+  return { kind: 'ready', transport: transport.ok, type, ...asking }
+}
+
 async function allowedFor<P, S>(gate: UseGate<P, S>, receiver: Receiver<P>) {
   if (receiver.withdrawn) return 'no' as const
   const now = await admitForUse(gate, receiver.access, receiver.ref)
@@ -103,6 +123,38 @@ async function allowedFor<P, S>(gate: UseGate<P, S>, receiver: Receiver<P>) {
   return kind === 'not-available-to-you' || kind === 'blocked'
     ? ('no' as const)
     : ('unknown' as const)
+}
+
+type Readiness<P> = Readonly<{
+  ensure(receiver: Receiver<P>): Promise<Outcome<Ensured, Readonly<{ kind: string }>>>
+  typesIn(ensured: Ensured): ReturnType<typeof typesOf>
+  refetch(ensured: Ensured, access: Access<P>): Promise<void>
+  allowed(receiver: Receiver<P>): ReturnType<Asking['allowed']>
+}>
+
+/** Asks anew at each opening whether the subscription may go on; one judged withdrawn, before or meanwhile, ends. */
+function readiness<P>(asked: Readiness<P>) {
+  async function opened(receiver: Receiver<P>): Promise<Ready> {
+    const ensured = await asked.ensure(receiver)
+    if ('failure' in ensured) return notOpened(ensured.failure.kind)
+    return openedOn(ensured.ok, receiver.key, await asked.typesIn(ensured.ok), {
+      refetch: () => asked.refetch(ensured.ok, receiver.access),
+      allowed: () => asked.allowed(receiver),
+    })
+  }
+  return async (receiver: Receiver<P>): Promise<Ready> => {
+    const found = receiver.withdrawn ? WITHDRAWN : await opened(receiver)
+    return receiver.withdrawn ? WITHDRAWN : found
+  }
+}
+
+type Withdrawn = [tenant: SubscriptionKey['tenant'], holding: SubscriptionKey['holding']]
+
+function markWithdrawn<P>(receivers: Iterable<Receiver<P>>, ...[tenant, holding]: Withdrawn): void {
+  const text = tenantTextOf(tenant)
+  for (const receiver of receivers)
+    if (receiver.key.holding === holding && tenantTextOf(receiver.key.tenant) === text)
+      receiver.withdrawn = true
 }
 
 /** Whether the tenant's events are this process's to receive: a consumer that cannot say is taken as saying no. */
@@ -166,30 +218,12 @@ export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P,
     return typeNamed(() => typesIn(ensured.ok), publish, name)
   }
 
-  async function ready(receiver: Receiver<P>): Promise<Ready> {
-    const found = receiver.withdrawn ? WITHDRAWN : await opened(receiver)
-    return receiver.withdrawn ? WITHDRAWN : found
-  }
-
-  async function opened(receiver: Receiver<P>): Promise<Ready> {
-    const { key } = receiver
-    const ensured = await ensuredFor(receiver)
-    if ('failure' in ensured) {
-      const { kind } = ensured.failure
-      return kind === 'not-available-to-you' || kind === 'blocked' ? WITHDRAWN : { kind: 'waiting' }
-    }
-    if (JSON.stringify(ensured.ok.catalogKey.account) !== JSON.stringify(key.account))
-      return WITHDRAWN
-    const wire = ensured.ok.wire()
-    const catalog = await typesIn(ensured.ok)
-    if ('failure' in wire || 'failure' in catalog) return { kind: 'waiting' }
-    const type =
-      catalog.ok === 'absent' ? undefined : catalog.ok.types.find(each => each.name === key.name)
-    if (type === undefined) return { kind: 'ended', reason: 'type-gone' }
-    const refetch = () => eventTypes.publish(ensured.ok, receiver.access)
-    const allowed = () => allowedFor(gate, receiver)
-    return { kind: 'ready', transport: wire.ok, type, refetch, allowed }
-  }
+  const ready = readiness<P>({
+    ensure: ensuredFor,
+    typesIn,
+    refetch: (ensured, access) => eventTypes.publish(ensured, access),
+    allowed: receiver => allowedFor(gate, receiver),
+  })
 
   /** A standing subscription is received by the process that receives its tenant's events, from its next touch there. */
   function resume(...touch: Parameters<typeof begin>): Promise<void> {
@@ -268,13 +302,6 @@ export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P,
     void mine.then(yes => (yes ? nudge(prepared, key) : undefined))
   }
 
-  function withdrawn(tenant: SubscriptionKey['tenant'], holding: SubscriptionKey['holding']): void {
-    const text = tenantTextOf(tenant)
-    for (const receiver of receivers.values())
-      if (receiver.key.holding === holding && tenantTextOf(receiver.key.tenant) === text)
-        receiver.withdrawn = true
-  }
-
   function close(): void {
     closed = true
     deliveries.close()
@@ -289,7 +316,7 @@ export function createSubscriptionLinks<P, S>(deps: SubscriptionsDependencies<P,
     resume,
     stopReceiving,
     deliver: deliverTo,
-    withdrawn,
+    withdrawn: (...of: Withdrawn) => markWithdrawn(receivers.values(), ...of),
     close,
   }
 }

@@ -141,6 +141,13 @@ function later(left: Generation, right: Generation | undefined): Generation {
   return right !== undefined && right > left ? right : left
 }
 
+function stateAmong(found: readonly Entry[]): ConnectionState {
+  const live = found.find(entry => !entry.connection.closed) ?? found[0]
+  if (live === undefined) return { kind: 'none' }
+  const state = live.connection.state
+  return state.kind === 'closed' ? { kind: 'none' } : state
+}
+
 export function createConnectionTable<P, S>(
   ports: McpPorts<P, S>,
   config: McpConfig<P>,
@@ -356,11 +363,7 @@ export function createConnectionTable<P, S>(
   }
 
   function stateOf(tenant: TenantId, holding: EndpointHolding): ConnectionState {
-    const found = entriesOf(tenantTextOf(tenant), holding)
-    const live = found.find(entry => !entry.connection.closed) ?? found[0]
-    if (live === undefined) return { kind: 'none' }
-    const state = live.connection.state
-    return state.kind === 'closed' ? { kind: 'none' } : state
+    return stateAmong(entriesOf(tenantTextOf(tenant), holding))
   }
 
   async function close(tenant: TenantId, holding: EndpointHolding): Promise<ReleaseReport> {

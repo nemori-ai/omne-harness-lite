@@ -194,7 +194,6 @@ export const dispatchSchema = z
     stop: stopSchema.nullable(),
     delivery: deliverySchema.nullable(),
     notice: noticeSchema.nullable().default(null),
-    /** One step of a workflow, at whatever depth below it; the workflow itself is not one unless it is a step of another. */
     isInnerStep: z.boolean().default(false),
     loop: dispatchLoopSchema.nullable().default(null),
     model: modelSelectionSchema.nullable().default(null),

@@ -73,7 +73,7 @@ describe('a dispatch is accepted once and creates one session (DP-06, DP-12)', (
       await w.registry.dispatch(w.ctx(), { mode: 'workflow', graph, instruction: 'x', call: 'w' }),
     )
     const asked: string[] = []
-    const store = w.store as Record<string, unknown>
+    const store = w.store as unknown as Record<string, unknown>
     for (const [name, port] of Object.entries(store))
       if (typeof port === 'function')
         store[name] = (...given: unknown[]) => {

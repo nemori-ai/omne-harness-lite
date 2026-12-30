@@ -88,11 +88,11 @@ function split(args: readonly unknown[]): Split {
 
 const nobody: HostBridge = async () => ({ outcome: 'closed' })
 
-const NOT_GIVEN: ReadonlySet<unknown> = new Set<PortAnswer['outcome']>([
+const NOT_GIVEN: readonly unknown[] = [
   'refused',
   'unavailable',
   'unknown',
-])
+] satisfies PortAnswer['outcome'][]
 
 /** The bridge of one call, seen from the host's side: what the guest says of its ports is not asked. */
 function watched(bridge: HostBridge) {
@@ -102,7 +102,7 @@ function watched(bridge: HostBridge) {
     owed += 1
     try {
       const answer = await bridge(port, method, input)
-      notGiven ||= NOT_GIVEN.has(Reflect.get(Object(answer), 'outcome'))
+      notGiven ||= NOT_GIVEN.includes(Reflect.get(Object(answer), 'outcome'))
       return answer
     } finally {
       owed -= 1
