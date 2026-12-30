@@ -841,7 +841,10 @@ describe('the suites', () => {
             ]
           : ['short', 'full'],
       )
-      expect(suite.paths).toContain('packages/storage')
+      // The sandbox suite starts no server.
+      expect(suite.paths).toContain(
+        suite.id === 'sandbox' ? 'packages/execution' : 'packages/storage',
+      )
       expect(suite.limits.length).toBeGreaterThan(0)
       const short = suite.plan('short')
       expect(short.workload).toMatchObject({ suite: suite.id, tier: 'short' })
