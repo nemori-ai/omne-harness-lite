@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { expect, it } from 'vitest'
 import {
   closeoutMetrics,
@@ -61,6 +62,28 @@ it('metrics measures against the merge base, builds testable members first, and 
   expect(d.printed).toContain(`- tools/c：${out}/tools__c.metrics.json`)
   expect(d.printed).toContain(`- 成员外：${out}/成员外.metrics.json`)
   expect(readFileSync(`${out}/summary.md`, 'utf8')).toContain('成员外改动 1 个文件，只量复杂度')
+})
+
+it('takes a relative --out from the repository root, for the run that writes the coverage and the call that reads it', async () => {
+  const root = scratch()
+  const { calls, exec } = recorder(command => {
+    const reports = command.args.find(arg => arg.startsWith('--coverage.reportsDirectory='))
+    if (reports !== undefined) {
+      const dir = resolve(command.cwd, reports.slice(reports.indexOf('=') + 1))
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, 'lcov.info'), 'SF:src/a.ts\nDA:1,1\nend_of_record\n')
+    }
+    return measured(command)
+  })
+  mkdirSync(join(root, 'tools/t'), { recursive: true })
+  const d = deps({ repo: fakeRepo({ ...repo, root }), exec })
+  expect(await closeoutMetrics(['--base', 'B', '--out', 'tmp/reading'], d)).toBe(0)
+  expect(calls.find(c => c.args.includes('--coverage.enabled'))?.args).toContain(
+    `--coverage.reportsDirectory=${root}/tmp/reading/tools__t/fast`,
+  )
+  expect(calls.map(c => valueOf(c.args, '--lcov')).filter(value => value !== undefined)).toEqual([
+    `${root}/tmp/reading/tools__t/fast/lcov.ran.info`,
+  ])
 })
 
 it('metrics stops with exit 1 when the build fails', async () => {

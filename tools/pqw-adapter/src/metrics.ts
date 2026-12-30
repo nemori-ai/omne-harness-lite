@@ -176,7 +176,9 @@ export async function measureMember(
       })
       writeLog(join(dir, `${tier}.vitest.log`), outcome)
       if (outcome.code !== 0) failedTiers.push(`${tier} 退出 ${outcome.code ?? '信号'}`)
-      if (existsSync(join(reports, 'lcov.info'))) lcovs.push(join(reports, 'lcov.info'))
+      const lcov = join(reports, 'lcov.info')
+      if (existsSync(lcov)) lcovs.push(lcov)
+      else failedTiers.push(`${tier} 没有写出 lcov`)
     }
   const given = writeRanRecords(lcovs)
   const json = join(context.outDir, `${slug}.metrics.json`)
@@ -248,7 +250,7 @@ function problemLines(readings: readonly MemberReading[]): string[] {
     ...(failedTests.length === 0
       ? []
       : [
-          `覆盖率那趟测试没通过：${failedTests.map(r => `${r.member}（${r.failedTiers.join('，')}）`).join('、')}`,
+          `覆盖率那趟有问题：${failedTests.map(r => `${r.member}（${r.failedTiers.join('，')}）`).join('、')}`,
         ]),
     ...(untested.length === 0
       ? []

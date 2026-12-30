@@ -30,7 +30,7 @@ const HELP = `用法：
   --timeout     mutation 的时限常数，写法同 pqw（如 5000 或 15s）。缺省用 Stryker 的缺省（5 秒）。
   --recheck     mutation 对超时的变异体再起一轮串行复核。缺省不起。
   --recheck-limit   给了 --recheck 时最多复核几个超时位点，缺省用 pqw 的缺省（8）。
-  --out         产物目录，缺省为系统临时目录下的 omne-closeout/<提交>[-dirty]/。
+  --out         产物目录，相对路径从仓库根算。缺省为系统临时目录下的 omne-closeout/<提交>[-dirty]/。
 risk 的工具链路径从 origin/github-gate（没有时读本地 github-gate）的 gate/toolchain-paths.txt 读，读不到时照样打印级别并标「不完整」。
 退出 0 正常；1 构建失败、读数失败、测量无效或风险规则没判全；2 用法错误或变异范围超过上限。`
 

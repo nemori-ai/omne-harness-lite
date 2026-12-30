@@ -284,7 +284,7 @@ it('names each kind of problem on its own line, in the order tests, no test scri
     { base: 'b', head: 'h', dirty: false, full: false, config: CONFIG },
   )
   expect(lines.slice(4, -1)).toEqual([
-    '覆盖率那趟测试没通过：m/t（fast 退出 1，slow 退出 2）',
+    '覆盖率那趟有问题：m/t（fast 退出 1，slow 退出 2）',
     '没有 test 脚本、CRAP 记无覆盖：m/u',
     '读数失败：m/e（metrics.mjs 退出 2）',
   ])
@@ -350,7 +350,16 @@ it('passes no lcov to metrics.mjs when the coverage run wrote none, and names a 
   })
   const reading = await measureMember(changedMember('tools/t'), context(scratch(), exec))
   expect(calls[1]?.args).not.toContain('--lcov')
-  expect(reading.failedTiers).toEqual(['fast 退出 信号'])
+  expect(reading.failedTiers).toEqual(['fast 退出 信号', 'fast 没有写出 lcov'])
+})
+
+it('names a tier that passed without writing its lcov, so an empty CRAP column has a stated reason', async () => {
+  const { exec } = recorder(command => {
+    if (command.command !== 'pnpm') writeJson(valueOf(command.args, '--json') ?? '', pqwResult)
+    return {}
+  })
+  const reading = await measureMember(changedMember('tools/t'), context(scratch(), exec))
+  expect(reading.failedTiers).toEqual(['fast 没有写出 lcov'])
 })
 
 it('reports a failed metrics.mjs call even when an earlier JSON is still in the output directory', async () => {
@@ -418,7 +427,7 @@ it('counts a reading that has only an error as no functions and no counts, and l
   expect(lines[1]).toBe('范围：改动成员 0 个、改动函数 0 个')
   expect(lines.slice(3)).toEqual([
     '无断言用例 0 个；未覆盖的改动文件 0 个；覆盖率警告 0 条',
-    '覆盖率那趟测试没通过：m/a（fast 退出 1）、m/b（slow 退出 3）',
+    '覆盖率那趟有问题：m/a（fast 退出 1）、m/b（slow 退出 3）',
     '没有 test 脚本、CRAP 记无覆盖：m/a、m/b',
     '读数失败：m/a（x 退出 2）；m/b（y 退出 4）',
     expect.stringMatching(/^限制：/),

@@ -1,5 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { ReadingConfig } from './config.ts'
 import { groupByMember, type ChangedMember } from './members.ts'
 import { buildArgs, measureMember, metricsSummary, type MemberReading } from './metrics.ts'
@@ -48,9 +48,11 @@ function outDirOf(
   dirty: boolean,
   kind: string,
 ): string {
-  const dir =
+  const dir = resolve(
+    deps.repo.root,
     options.out ??
-    join(deps.scratch, 'omne-closeout', `${head.slice(0, 9)}${dirty ? '-dirty' : ''}`, kind)
+      join(deps.scratch, 'omne-closeout', `${head.slice(0, 9)}${dirty ? '-dirty' : ''}`, kind),
+  )
   mkdirSync(dir, { recursive: true })
   return dir
 }
