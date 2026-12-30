@@ -1570,6 +1570,44 @@ it('looks a cost the stream did not carry up again on later wakes, and records i
   ).toBe(true)
 })
 
+it.each([
+  ['before the result is frozen: with it', true],
+  ['after the result went out: on its own', false],
+])(
+  'delivers a cost the stream did not carry together with the usage the stream told, found %s',
+  async (_when, first) => {
+    const cost = [
+      { state: 'known', lexeme: '0.0000916', unit: 'openrouter-credit', source: 'billable' },
+    ] as const
+    let asked = false
+    const w = world({
+      limits: { ...LIMITS, delaysMs: [5, 5, 5] },
+      answer: [{ kind: 'response', request: 'gen-push-1' }, ...ANSWER],
+      lookup: async () => {
+        asked = true
+        return { kind: 'found', cost, place: 'openrouter' }
+      },
+    })
+    await w.services()
+    // The wake that cannot freeze the result asks for the cost all the same.
+    w.hooks.loadRecovery = settled => (first && settled && !asked ? 'unavailable' : 'pass')
+    await w.load()
+    const scripted = scriptedReceiver()
+    await w.register(scripted.receiver)
+    await w.admit('one')
+    await until(() => w.record('one')?.cleanup === 'released', 'the push, ACK and cleanup')
+    const [result, ...later] = scripted.pushes
+    if (result?.kind !== 'result') throw new Error('a result was expected')
+    const { usage } = report('1')
+    expect(result.accounts).toMatchObject([
+      { account: first ? { usage, cost, revision: '2' } : { usage, cost: [], revision: '1' } },
+    ])
+    expect(later).toMatchObject(
+      first ? [] : [{ kind: 'account', account: { usage, cost, revision: '2' } }],
+    )
+  },
+)
+
 it('delivers after a restart a late account the last process accepted and did not deliver, confirms it, and only then cleans up (C15)', async () => {
   const w = world({ recovery: SCAN_TENANT })
   await w.services()
