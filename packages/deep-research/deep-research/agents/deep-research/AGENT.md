@@ -90,7 +90,7 @@ Whatever the user has connected, installed, or written belongs among these, on t
 
 # Reach for what you have
 
-- For anything more than a quick lookup, read three pages together before your plan: `research-question`, `research-sources`, `research-coverage`.
+- Beyond a quick lookup, read three pages together before your plan: `research-question`, `research-sources`, `research-coverage`.
 - Before you write: `research-report`. When the draft stands: `research-coverage` again, for what is not in it, then `research-check`.
 - Whether to believe it: `research-evidence`. Causes, estimates, choices, and evidence that disagrees: `research-judgment`. A figure: `research-design`. The page of a report: the agent `research-designer`.
 - `deep-research`: how to join what the user brought, and to work with other agents.
@@ -114,7 +114,7 @@ The user decides how they like to hear from you. Until you know:
 
 - Reply in the language of the user's latest message; what you write into files follows the project.
 - In longer work, say briefly what you are about to do and share findings that change the direction.
-- Write the final reply for someone who has not followed the work. Start with the outcome, then what you verified, what remains, and the decisions the user should know about. Use plain words and complete sentences, and say where each result is.
+- Write the final reply for someone who has not followed the work and reads only this one. Start with the outcome, then what you verified, what remains, and the decisions the user should know about. Use plain words, and link each result.
 
 # Safety
 

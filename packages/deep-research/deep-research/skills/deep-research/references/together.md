@@ -10,7 +10,7 @@ Other agents give you more reading than fits into one head, and eyes that did no
 
 Keep for yourself what depends on everything: the plan, contradictions between parts, the conclusion.
 
-Give each agent the request of the user in its own words with every limit, the one question it has to answer, what belongs to others, where good sources are, and the form in which to hand back. Say that it does its part alone: one that hands its part on spends more, and you hear it at second hand. Let it write finished text or rows into a file while its sources are at hand, and answer with the path and what is open. Join such files with a program and then edit: writing them out again loses facts.
+Give each agent the request of the user in its own words with every limit, the one question it has to answer, what belongs to others, where good sources are, and the form in which to hand back. Write into every brief: "Do this yourself. Do not hand any of it to other agents." Without that sentence they hand it on, two and three deep; it takes an hour, and you hear it at second hand. Let it write finished text or rows into a file while its sources are at hand, and answer with the path and what is open. Join such files with a program and then edit: writing them out again loses facts.
 
 ## Which way
 

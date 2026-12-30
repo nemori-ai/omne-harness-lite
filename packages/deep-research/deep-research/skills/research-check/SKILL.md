@@ -12,4 +12,4 @@ description: Before you hand over something that others will rely on, or when yo
 
 Correct what a source states differently. A fact with no source behind it goes, or is marked in a few words when its source cannot be opened. A conclusion that follows from several facts stays as clear as it was: checking makes a result right, not timid.
 
-Say in your reply what was checked and what was not.
+Hand over once, when the check is back. While it runs, say in a line that it does, and keep the answer for then: an answer that is followed by a list of its corrections leaves the user to put the two together. The last reply is the whole answer as it now stands, with what was checked and what was not. A correction is news only when it changes something that the user has already read.

@@ -24,7 +24,7 @@ The page works without a network. The text stays in the Markdown file; the look 
 
 `node <directory of this skill>/scripts/report.mjs <report.md> <report.html> [<design folder>]`
 
-Without a design folder it makes a plain page: enough when the agent is not here or the user only wants something to open. The directory is the one that `Skills read` gives for this skill. Hand over the page and the Markdown file.
+Without a design folder it makes a plain page: enough when the agent is not here or the user only wants something to open. The directory is the one that `Skills read` gives for this skill. Hand the page over with `Files preview`, so that it opens beside the conversation, and link the Markdown file. No archives and no list of parts.
 
 ## Going on
 
