@@ -1,4 +1,4 @@
-import type { Attendance, Wake } from '@omne-harness/goal-contract'
+import type { Attendance, Broke, Wake } from '@omne-harness/goal-contract'
 import type { PortRead } from './ports.ts'
 
 /** The input that opened the round in progress: its words, and where the history stood at it. A round that goes on with a round that handed off is about the input of that one. */
@@ -24,10 +24,10 @@ export type WakeToSend = Wake &
 /** `refused`: the session takes no input any more. `unknown`: sent or not, nobody can tell. */
 export type SendAnswer = 'sent' | 'refused' | 'unknown'
 
-/** What came after an execution of the session. `ending`: nothing yet, it is still going. `over`: it was the last one, and how it ended; `mends`: nothing but a person makes the next one go better. `passed`: another one began, or somebody stopped it. */
+/** What came after an execution of the session. `ending`: nothing yet, it is still going. `over`: it was the last one, and how it ended; `broke`: nothing but a person makes the next one go better, and this is why. `passed`: another one began, or somebody stopped it. */
 export type AfterExecution =
   | Readonly<{ kind: 'ending' }>
-  | Readonly<{ kind: 'over'; outcome: 'failed' | 'completed'; mends?: 'person' }>
+  | Readonly<{ kind: 'over'; outcome: 'failed' | 'completed'; broke?: Broke }>
   | Readonly<{ kind: 'passed' }>
 
 /** What a goal reads of its session, and what it sends there. `running`: a round is going, or is to go on with one that handed off. `begins`: the round in progress is the first one after the work was handed on. */

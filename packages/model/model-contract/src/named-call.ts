@@ -237,8 +237,8 @@ async function chatProfile<P>(
   return refuse('refused', 'not-selectable', `${model} cannot be used now: ${why}.`)
 }
 
-function chatParameters(
-  chat: NamedChat,
+export function askedParameters(
+  chat: Pick<NamedChat, 'model' | 'reasoningEffort' | 'maxOutputTokens' | 'output'>,
   { profile, preferred }: Chatting,
 ): Outcome<readonly Parameter[], NamedCallRefusal> {
   const has = supportedReasoningEfforts(profile.definition)
@@ -294,7 +294,7 @@ export async function formNamedChat<P>(
       return wrong('invalid-system', 'the system text is not valid.', 'system', 'it takes text')
     system.push(said)
   }
-  const parameters = chatParameters(chat, resolved.ok)
+  const parameters = askedParameters(chat, resolved.ok)
   if ('failure' in parameters) return parameters
   const prepared = await requests.prepare({
     ...access,

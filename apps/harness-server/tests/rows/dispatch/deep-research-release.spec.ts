@@ -23,6 +23,8 @@ import {
 } from '../../support/release-tree.ts'
 
 const RESEARCHER = "You are OMNE's researcher."
+/** A model that the scripted gateway can answer as; the researcher's own default is none. */
+const MODEL = 'openai/gpt-6-luna'
 const PAGE = 'deep-research/report/web-page'
 const HOUSE = 'What our purchasing asks of every supplier.'
 
@@ -57,7 +59,8 @@ it(
       async tree => {
         const sessionOf = async (definition: string) =>
           String(
-            (await cliOk(tree, ['create-session', '--definition', definition])).body['session'],
+            (await cliOk(tree, ['create-session', '--definition', definition, '--model', MODEL]))
+              .body['session'],
           )
         /** The requests of one run, those of the sessions it hands work to among them. */
         const say = async (session: string, ...calls: readonly PlannedCall[]) => {
@@ -98,7 +101,12 @@ it(
         const handed = direct('Agents', {
           command: 'dispatch',
           intent: 'research one part',
-          params: { mode: 'delegate', agent: 'deep-research', instruction: 'One part.' },
+          params: {
+            mode: 'delegate',
+            agent: 'deep-research',
+            model: MODEL,
+            instruction: 'One part.',
+          },
         })
         await say(untouched, handed)
         const isChild = ({ transcript }: Asked) =>

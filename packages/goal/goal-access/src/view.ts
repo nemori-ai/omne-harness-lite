@@ -1,4 +1,11 @@
-import { gapTable, renderBody, type GapRow, type GoalRecord } from '@omne-harness/goal-contract'
+import {
+  gapTable,
+  renderBody,
+  spentUnder,
+  stopReason,
+  type GapRow,
+  type GoalRecord,
+} from '@omne-harness/goal-contract'
 import type { GoalView } from '@omne-harness/goal-protocol'
 import { readJsonText, type JsonLimits, type JsonValue } from '@omne-harness/json-text'
 
@@ -11,16 +18,35 @@ const LIMITS: JsonLimits = Object.freeze({
   maxNumberLength: 64,
 })
 
+type Says = Readonly<{ says?: string }>
+
 function treeOf(value: unknown): JsonValue | undefined {
   const read = readJsonText(JSON.stringify(value), LIMITS)
   return read.kind === 'ok' ? read.value : undefined
 }
 
-function stateOf({ state }: GoalRecord): GoalView['state'] {
+/** A pause as goal/v1 carries it: what the kept goal says in marks of its own is told in the sentence. */
+function pauseOf(record: GoalRecord, says: Says): GoalView['state']['pause'] {
+  const { state } = record
+  if (state.status !== 'paused') return null
+  if (state.pause.by === 'person') return state.pause
+  const { by, row, exit } = state.pause
+  const spent = spentUnder(record)
+  return { by, row, exit, ...says, ...(spent === null ? {} : { spent }) }
+}
+
+function stateOf(record: GoalRecord): GoalView['state'] {
+  const { state } = record
+  const why = stopReason(record)
+  const says: Says = why === null ? {} : { says: why }
   const { status, attendance, generation, revision, rounds } = state
   const standing = { status, attendance, generation, revision, rounds }
-  if (state.status === 'settled') return { ...standing, pause: null, outcome: state.outcome }
-  return { ...standing, pause: state.status === 'paused' ? state.pause : null, outcome: null }
+  if (state.status === 'settled') {
+    const { outcome } = state
+    const told = outcome.kind === 'exit' ? outcome : { kind: outcome.kind, ...says }
+    return { ...standing, pause: null, outcome: told }
+  }
+  return { ...standing, pause: pauseOf(record, says), outcome: null }
 }
 
 /** A row as goal/v1 carries it. `source` keeps the values of its first revision: a reading of the examining side or of the person is told in `reader` alone. */

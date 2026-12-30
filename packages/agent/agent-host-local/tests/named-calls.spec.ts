@@ -40,7 +40,13 @@ function world(over: Partial<Record<keyof NamedCallPorts<unknown>, unknown>> = {
 
 const chat: LoopNamedCall = {
   command: 'chat',
-  fields: { model: 'm-1', prompt: 'say hi', system: 'be brief', max_output_tokens: 64 },
+  fields: {
+    model: 'm-1',
+    prompt: 'say hi',
+    system: 'be brief',
+    maxOutputTokens: 64,
+    opening: { text: 'shared words' },
+  },
 }
 const decide: LoopNamedCall = {
   command: 'decide',
@@ -89,7 +95,13 @@ describe('the gate a named call of a loop is judged by', () => {
     expect(gated).toStrictEqual([
       {
         command: 'chat',
-        params: { model: 'm-1', prompt: 'say hi', system: 'be brief', maxOutputTokens: 64 },
+        params: {
+          model: 'm-1',
+          prompt: 'say hi',
+          system: 'be brief',
+          maxOutputTokens: 64,
+          opening: { text: 'shared words' },
+        },
       },
       { command: 'decide', params: { model: 'd-1', ask: ASK } },
       { command: 'generate', params: { model: 'g-1', parameters: { prompt: 'a cat' } } },
@@ -115,6 +127,7 @@ describe('forming the request of a named call of a loop', () => {
         assembled: {
           system: [{ text: 'be brief' }],
           messages: [
+            { blocks: [{ text: 'shared words' }] },
             {
               id: `msg_loop_${sha256(`${record}/message`).slice(0, 40)}`,
               blocks: [{ text: 'say hi' }],
@@ -130,6 +143,29 @@ describe('forming the request of a named call of a loop', () => {
         },
       },
     ])
+  })
+
+  it('thinks as hard as the node says, where the model has that effort, and is refused where it has none', async () => {
+    const thinking = { ...profile.definition, reasoningEfforts: ['low', 'high'] }
+    const able = world({
+      profiles: () => ({
+        resolve: async () =>
+          succeed({
+            kind: 'resolved',
+            profile: { definition: thinking },
+            selectable: true,
+            reasons: [],
+          }),
+      }),
+    })
+    const call = { command: 'chat', fields: { model: 'm-1', prompt: 'hi', reasoningEffort: 'low' } }
+    await able.calls.form({ ...(at as object), call } as never)
+    expect(able.prepared).toMatchObject([
+      { assembled: { parameters: [{ kind: 'reasoning-effort', value: 'low' }] } },
+    ])
+    expect(await world().calls.form({ ...(at as object), call } as never)).toEqual(
+      succeed({ kind: 'refused', text: 'm-1 takes no reasoning effort: leave it out.' }),
+    )
   })
 
   it('asks a decision one question: which of the options the node writes, each with its criterion', async () => {
@@ -220,19 +256,14 @@ describe('forming the request of a named call of a loop', () => {
     const bad = (fields: LoopNamedCall['fields']) =>
       calls.form({ ...(at as object), call: { command: 'chat', fields } } as never)
     const base = { model: 'm-1', prompt: 'hi' }
-    expect(await bad({ ...base, max_output_tokens: 1.5 })).toEqual(
-      succeed({ kind: 'refused', text: 'max_output_tokens is not a positive whole number.' }),
-    )
-    expect(await bad({ ...base, max_output_tokens: 0 })).toMatchObject({ ok: { kind: 'refused' } })
-    expect(await bad({ ...base, max_output_tokens: '5' })).toMatchObject({
-      ok: { kind: 'refused' },
-    })
-    expect(await bad({ ...base, media: 'a picture' })).toEqual(
-      succeed({ kind: 'refused', text: 'media is not a list of content references.' }),
-    )
-    expect(await bad({ ...base, system: 7 })).toEqual(
-      succeed({ kind: 'refused', text: 'system is not text.' }),
-    )
+    const refusedAt = (field: string) =>
+      succeed({ kind: 'refused', text: expect.stringMatching(new RegExp(`^${field}: `, 'u')) })
+    expect(await bad({ ...base, maxOutputTokens: 1.5 })).toEqual(refusedAt('maxOutputTokens'))
+    expect(await bad({ ...base, maxOutputTokens: 0 })).toEqual(refusedAt('maxOutputTokens'))
+    expect(await bad({ ...base, maxOutputTokens: '5' })).toEqual(refusedAt('maxOutputTokens'))
+    expect(await bad({ ...base, reasoningEffort: 'a lot' })).toEqual(refusedAt('reasoningEffort'))
+    expect(await bad({ ...base, media: 'a picture' })).toEqual(refusedAt('media'))
+    expect(await bad({ ...base, system: 7 })).toEqual(refusedAt('system'))
     expect(prepared).toEqual([])
   })
 })
@@ -343,7 +374,7 @@ describe('what a node hears of a named call', () => {
     )
   })
 
-  it('asks and reads a named choice question alongside companion predicate checks in one decision call', async () => {
+  it('asks and reads a named choice question alongside further questions in one decision call', async () => {
     const exchange: LoopNamedCall = {
       command: 'decide',
       fields: {
@@ -352,7 +383,7 @@ describe('what a node hears of a named call', () => {
         state: { caller_latest: 'bye', assistant_reply: 'Bye.' },
         instructions: 'Closed?',
         options: { ongoing: 'still going', complete: 'finished' },
-        checks: { hang_now: 'True when safe to hang up.' },
+        questions: { hang_now: { type: 'noul', instructions: 'True when safe to hang up.' } },
       },
     }
     const { calls, prepared, gated } = world()
@@ -408,7 +439,7 @@ describe('what a node hears of a named call', () => {
       ok: true,
       choice: 'complete',
       probabilities: { ongoing: 0.04, complete: 0.96 },
-      checks: { hang_now: 0.94 },
+      answers: { hang_now: { type: 'noul', noul: 0.94 } },
     })
     expect(
       read(
@@ -432,7 +463,17 @@ describe('what a node hears of a named call', () => {
           exchange: { type: 'choice', choice: 'complete' },
         }),
       ),
-    ).toEqual(failed('what d-1 gave for hang_now is no probability.'))
+    ).toEqual(failed('what d-1 gave for hang_now is no answer to it.'))
+    expect(
+      read(
+        exchange,
+        done,
+        block({
+          exchange: { type: 'choice', choice: 'complete' },
+          hang_now: { type: 'score', score: 3 },
+        }),
+      ),
+    ).toEqual(failed('what d-1 gave for hang_now is no answer to it.'))
     expect(
       read(
         exchange,
@@ -442,7 +483,7 @@ describe('what a node hears of a named call', () => {
         }),
       ),
     ).toEqual(failed('what d-1 gave cannot be read as the answer of a decision.'))
-    const emptyNameAndNullChecks: LoopNamedCall = {
+    const emptyNameAndNullQuestions: LoopNamedCall = {
       command: 'decide',
       fields: {
         model: '',
@@ -450,15 +491,15 @@ describe('what a node hears of a named call', () => {
         state: { line: 1 },
         instructions: 'Keep?',
         options: { keep: 'worth it', drop: null },
-        checks: null,
+        questions: null,
       },
     }
-    calls.gate(emptyNameAndNullChecks)
+    calls.gate(emptyNameAndNullQuestions)
     expect(gated.at(-1)).toMatchObject({
       command: 'decide',
       params: { ask: { questions: { choice: { type: 'choice' } } } },
     })
-    expect(read(emptyNameAndNullChecks, done, answered({ type: 'refusal' }))).toEqual({
+    expect(read(emptyNameAndNullQuestions, done, answered({ type: 'refusal' }))).toEqual({
       ok: false,
       refused: true,
       text: 'the decisions model refused to choose.',

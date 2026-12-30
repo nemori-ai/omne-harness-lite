@@ -10,6 +10,10 @@
 
 另两个正例 `examined-attended`、`examined-unattended`：正文里有一条要等的判据。`epoch` 是干活的 agent 写文件的次数，对应规格里「最后一次写文件的位置」；`batch` 是交给查验一方的那一批，带着它交出去时的目标、修订号与 `epoch`；`exam` 是交回的读数，带着查验的一方当时看的是哪一批；`exams` 是用掉的查验次数。查验一方的读数取它交回那一刻的真相，或「判不了」：模型管的是批的更替、写文件、修订与交回之间的先后，不管查验的一方查得准不准。这两个正例只开一个目标、一次修订。
 
+一次修订碰没碰到那条要等的判据，两种都走：碰到了，读数与在外面的那一批当场没了，判据要的东西也可能变得成立或不成立；没碰到，两样都留着，照旧算数。`old` 标着一份读数或一批说的是改之前的判据，实现里没有这个标记，因为碰到的那一刻就清掉了；只有负控才留下它。
+
+预算用完时，有人值守就停下，`pauseBy` 是 `budget`：恢复走不通，只有写明加预算的修订让它接着做，用掉的轮数与查验次数从那一次修订起重新数；也可以照那条退出收场或取消。实现里轮数不清零，加的是上限；模型里上限是常量，所以换成清零，两者剩下的数相同。
+
 | 模型里的不变式 | 规格里的不变式 | 负控：打开什么毛病它应当变红 |
 | --- | --- | --- |
 | `SettledOnce`、`OutcomeMatches` | GL-2 | `settle-twice`：已收场的目标还能再取消 |
@@ -17,10 +21,11 @@
 | `NoSilentPass` | GL-5 | `stale-pass`：观察过期时放行这一轮 |
 | `CountedOnce` | GL-6 | `replayed-round`：记一轮时不核轮数；`duplicate-reminder`：会话对同一个身份的提醒不去重 |
 | `RoundsBounded` | GL-7 | `no-budget`：不算预算 |
+| `BudgetAsks` | GL-30 | `budget-settles`：有人在也照预算那条退出自己收场 |
 | `NoPauseUnattended` | GL-8 | `pause-unattended`：没有人的会话里判定也暂停 |
 | `NeverByAgent` | GL-9 | `agent-pause`：给 agent 一个暂停命令，`AgentSets` 为假；`agent-pause-agent-sets`：同一处毛病，无人值守、`AgentSets` 为真 |
 | `CardIsCurrent` | GL-10 | `stale-card`：确认卡片不核起草时的修订号 |
-| `ExamBeforeAchieve` | GL-13 | `skip-exam`：不等查验就落达成；`stale-exam`：写过文件之后旧的读数还算数；`stale-submit`：不是在等的那一批也算数；`no-epoch-check`：落结局时不核最后一次写文件的位置 |
+| `ExamBeforeAchieve` | GL-13 | `skip-exam`：不等查验就落达成；`stale-exam`：写过文件之后旧的读数还算数；`keep-touched`：修订碰到了判据，它的读数还留着；`stale-submit`：不是在等的那一批也算数；`no-epoch-check`：落结局时不核最后一次写文件的位置 |
 | `BatchOnce` | GL-14 | `resend`：那一批已经交出去了还再交一次 |
 | `ExamsBounded` | GL-15 | `no-exam-budget`：不算查验的次数 |
 | `OnlyExaminerReads` | GL-16 | `worker-submit`：给干活的 agent 一条交读数的命令 |

@@ -18,6 +18,7 @@ import {
   loopLackText,
   parseLoopGraph,
   withLoopFacts,
+  withStepModels,
   type LoopAsks,
   type LoopData,
   type LoopFacts,
@@ -159,7 +160,7 @@ export function definitionsOf(
       const fit = await workflowFit(graph, at.standing, at.given)
       return fit === undefined ? UNAVAILABLE : { kind: 'read', value: fit }
     },
-    async workflowOf(tenant, name) {
+    async workflowOf(tenant, name, models) {
       const legal = tenantCodec.parse(tenant)
       if (!legal.ok) return { kind: 'read', value: null }
       const layers = await workflows(legal.value)
@@ -167,7 +168,10 @@ export function definitionsOf(
       if (one === undefined || !('ok' in one)) return UNAVAILABLE
       if (one.ok?.kind !== 'held') return { kind: 'read', value: null }
       const { version, definition } = one.ok
-      const { graph, input, outcome } = definition
+      const { input, outcome } = definition
+      const set = withStepModels(WORKFLOW_NODE_CATALOG, definition.graph as LoopData, models)
+      if ('problems' in set) return { kind: 'read', value: set }
+      const { graph } = set
       return { kind: 'read', value: { version, graph, input, outcome } as WorkflowHeld }
     },
     async typeOf(tenant, name, dispatcher) {

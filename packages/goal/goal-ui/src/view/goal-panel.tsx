@@ -43,16 +43,20 @@ import {
   editsOf,
   howOf,
   limitsOf,
+  raisedBy,
+  raiseOf,
   readerOf,
   readingOf,
   SECTION_WORDS,
   settlingExit,
   SOURCE_WORDS,
   standingOf,
+  stoppedBecause,
   unitOf,
   VIA_WORDS,
   type Body,
   type Edits,
+  type Raise,
 } from '../model/panel.ts'
 import { goalPanel } from '../parts.ts'
 
@@ -320,13 +324,50 @@ function Form({
   )
 }
 
+/** Where the person gives a goal that used up its budget some more of it: it goes on by the same press. */
+function MoreBudget({
+  raise,
+  state,
+  driver,
+}: Readonly<{ raise: Raise; state: PanelState; driver: GoalDriver }>) {
+  const [more, setMore] = useState(() => String(Math.max(1, Math.round(raise.amount / 2))))
+  const changes = raisedBy(raise, more)
+  return (
+    <form
+      className="goal-more"
+      aria-label="加预算"
+      onSubmit={event => {
+        event.preventDefault()
+        if (changes !== null) void driver.revise(changes, true)
+      }}
+    >
+      <label className="goal-amount">
+        <span className="goal-quiet">再给</span>
+        <Input
+          className="goal-amount-field"
+          aria-label={`再给多少${unitOf(raise.unit)}`}
+          inputMode="numeric"
+          value={more}
+          onChange={event => setMore(event.target.value)}
+        />
+        <span className="goal-quiet">{unitOf(raise.unit)}</span>
+      </label>
+      <Button type="submit" size="compact" disabled={state.busy !== null || changes === null}>
+        接着做
+      </Button>
+    </form>
+  )
+}
+
 function Actions({
   goal,
+  held,
   state,
   driver,
   onEdit,
 }: {
   readonly goal: GoalView
+  readonly held: boolean
   readonly state: PanelState
   readonly driver: GoalDriver
   readonly onEdit: () => void
@@ -347,7 +388,7 @@ function Actions({
         >
           <PauseIcon />
         </IconButton>
-      ) : (
+      ) : held ? null : (
         <IconButton
           label="恢复目标"
           disabled={busy}
@@ -459,6 +500,8 @@ export function GoalPanel({ driver, onOpenSession }: GoalPanelProps) {
       </section>
     )
   const standing = standingOf(goal.state, goal.again)
+  const why = stoppedBecause(goal.state)
+  const raise = goal.state.attendance === 'attended' ? raiseOf(body, goal.state) : null
   const { examiner } = goal
   return (
     <section className="goal-panel" {...goalPanel.props} aria-label="目标">
@@ -467,8 +510,23 @@ export function GoalPanel({ driver, onOpenSession }: GoalPanelProps) {
         <span className="goal-quiet">
           {standing.detail === null ? '' : `${standing.detail} · `}用了 {goal.state.rounds} 轮
         </span>
-        <Actions goal={goal} state={state} driver={driver} onEdit={() => setEditing(true)} />
+        <Actions
+          goal={goal}
+          held={raise !== null}
+          state={state}
+          driver={driver}
+          onEdit={() => setEditing(true)}
+        />
       </header>
+      {why === null ? null : <p className="goal-why">{why}</p>}
+      {raise === null ? null : (
+        <MoreBudget
+          key={`${raise.entry.id}/${raise.unit}/${String(raise.amount)}`}
+          raise={raise}
+          state={state}
+          driver={driver}
+        />
+      )}
       {state.notice === null ? null : (
         <InlineNotice tone="caution" onDismiss={driver.dismiss}>
           {state.notice}

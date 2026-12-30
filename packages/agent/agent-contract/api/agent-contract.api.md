@@ -322,6 +322,7 @@
 - `LoopSlot` · `loop-act.d.ts`
 - `LoopStanding` · `loop-fit.d.ts`
 - `LoopStandingObservation` · `loop-standing.d.ts`
+- `LoopStepModel` · `loop-step-models.d.ts`
 - `LoopStood` · `loop-standing.d.ts`
 - `LoopStopCount` · `loop-record-shape.d.ts`
 - `LoopVerdict` · `loop-act.d.ts`
@@ -556,6 +557,7 @@
 - `toolActionOf` · `identity.d.ts`
 - `unattendedLoopGraph` · `loop-unattended.d.ts`
 - `withLoopFacts` · `loop-fit.d.ts`
+- `withStepModels` · `loop-step-models.d.ts`
 - `workflowBodyContract` · `workflow-package.d.ts`
 - `workflowDefinitionCategoryDisplay` · `workflow-definition.d.ts`
 - `writtenNames` 仅类型 · `loop-fit.d.ts`
@@ -2346,6 +2348,7 @@ export { checkLoopExpression, evaluateLoopExpression } from './loop-expression.t
 export type * from './loop-graph.ts';
 export { loopExitRoutes, loopGraphData, loopNodeExits, loopNodeWays } from './loop-graph.ts';
 export type * from './loop-catalog.ts';
+export { withStepModels, type LoopStepModel } from './loop-step-models.ts';
 export { LOOP_DEFINITION_CATALOG, narrowLoopCatalog } from './loop-catalog.ts';
 export { loopGraphGuide } from './loop-authoring.ts';
 export { LOOP_GRAPH_LIMITS, parseLoopGraph } from './loop-check.ts';
@@ -2795,7 +2798,7 @@ export type LoopAct = Readonly<{
 import { type LoopNodeCatalog } from './loop-catalog.ts';
 export declare const LOOP_NODE_SUMMARIES: {
     readonly take: 'Takes the inputs that wait for the run. answer.inputs lists each input with id, text and source, and with background, live or media when it came from them, and with said when its producer said it as data. Without wait, it takes what is there at once, even nothing. With wait true, it waits for a person. With wait a list of sources, it waits for an input from one of them. most limits how many it takes.';
-    readonly model: 'Asks the model of the session with the conversation so far. On reply, answer has text and actions, each action with id, name and arguments. On the other outcomes, answer has text.';
+    readonly model: 'Asks the model of the session with the conversation so far. model asks another model this once; reasoningEffort, maxOutputTokens and output are those of chat. On reply, answer.value is the reply read by output when it fits, and answer.unfit says where when it does not. On reply, answer has text and actions, each action with id, name and arguments. On the other outcomes, answer has text.';
     readonly act: 'Does the actions of one reply, given by their ids. answer.outcomes has one item for each action, with id, kind, ok, text and data.';
     readonly compact: 'Compacts the conversation of the session.';
     readonly extend: 'Gives object to a point that this definition declares. answer.object is the object after the extensions at the point. answer.veto says why an extension stopped it.';
@@ -2803,8 +2806,8 @@ export declare const LOOP_NODE_SUMMARIES: {
     readonly code: 'Runs program with the Code tool on input. answer has ok, text and data.';
     readonly runtime_context: 'Reads the named blocks of the runtime context. answer.values maps each block to its value. answer.missing lists the blocks that were not there.';
     readonly media: 'Reads the media in ref as its original or as text. answer.data holds what it read.';
-    readonly chat: 'Asks the model in model one question: prompt, with system and media when given. answer has text, and limit is true when the reply stopped at its output limit. With output, a JSON Schema, answer.value is the reply read by that schema. The schema is of a subset: the top is an object, and every object gives properties, lists each of them once in required and sets additionalProperties to false. An array gives items. Any other value gives one type (string, number, integer, boolean or null) and may give enum. Any schema may give description.';
-    readonly decide: 'Asks the decisions model in model about state: instructions say what to judge, and the model chooses one of options. Without model, it takes the decisions model the person can choose now, the first by name when there are several. name sets the question key (choice by default). checks maps companion predicate question names to instructions asked in the same call, and answer.checks maps each check name to its probability. The node leaves by the name of the chosen option, and answer.choice is that name.';
+    readonly chat: 'Asks the model in model one question: prompt, with system and media when given. It takes what chat of the tool Models takes, under the same names: reasoningEffort is how hard the model thinks, maxOutputTokens bounds the reply, and opening is what many calls share word for word. answer has text, and limit is true when the reply stopped at its output limit. With output, a JSON Schema, answer.value is the reply read by that schema. The schema is of a subset: the top is an object, and every object gives properties, lists each of them once in required and sets additionalProperties to false. An array gives items. Any other value gives one type (string, number, integer, boolean or null) and may give enum. Any schema may give description.';
+    readonly decide: 'Asks the decisions model in model about state: instructions say what to judge, and the model chooses one of options. Without model, it takes the decisions model the person can choose now, the first by name when there are several. name sets the question key (choice by default). questions maps the names of further questions to questions as decide of the tool Models takes them, each with type (noul, choice or score), instructions and criteria: they are asked in the same call, and answer.answers maps each name to its answer, with noul, choice or score in it. The node leaves by the name of the chosen option, and answer.choice is that name.';
     readonly generate: 'Asks the generation model in model to make media from parameters. answer.products lists each product with kind and ref.';
     readonly live_open: 'Opens a live call with the live model in model and gives it instructions. Without model, it takes the live model the person can choose now, the first by name when there are several. With conversation true, the call opens on the conversation of the session so far: the instructions of the Agent definition come before instructions, and the words said so far are the history of the call. Give history or conversation, not both. media is a handshake reference: with it, the voice goes straight between a device and the model. answer.call is the reference of the call. The call stays open in the background. Its events, and at last its end, come back as inputs from session.live-call. asks lists questions about what one side just said, each with name, about (caller or model), instructions and from, the line between 0 and 1: when the answer to the last part of a sentence of that side is at least from, an event of kind answer comes with the name and the probability.';
     readonly live_say: 'Says content into the open live call in call, as a directive, as context, or to speak. about names the delegation that it answers. answer tells if the call took it, saw it before (with its outcome), refused it (why) or was unavailable (why).';
@@ -2913,9 +2916,7 @@ export declare const LOOP_DEFINITION_CATALOG: {
     };
     readonly model: {
         readonly where: 'top';
-        readonly fields: {
-            readonly model: LoopFieldRule;
-        };
+        readonly fields: Readonly<Record<string, LoopFieldRule>>;
         readonly uses: readonly [
             {
                 readonly of: 'model';
@@ -3062,14 +3063,7 @@ export declare const LOOP_DEFINITION_CATALOG: {
     };
     readonly chat: {
         readonly where: 'anywhere';
-        readonly fields: {
-            readonly model: LoopFieldRule;
-            readonly prompt: LoopFieldRule;
-            readonly system: LoopFieldRule;
-            readonly media: LoopFieldRule;
-            readonly max_output_tokens: LoopFieldRule;
-            readonly output: LoopFieldRule;
-        };
+        readonly fields: Readonly<Record<string, LoopFieldRule>>;
         readonly outcomes: readonly [
             "reply",
             "failed",
@@ -3092,7 +3086,7 @@ export declare const LOOP_DEFINITION_CATALOG: {
             readonly state: LoopFieldRule;
             readonly instructions: LoopFieldRule;
             readonly options: LoopFieldRule;
-            readonly checks: LoopFieldRule;
+            readonly questions: LoopFieldRule;
         };
         readonly outcomes: string[];
         readonly named: 'options';
@@ -3108,10 +3102,7 @@ export declare const LOOP_DEFINITION_CATALOG: {
     };
     readonly generate: {
         readonly where: 'anywhere';
-        readonly fields: {
-            readonly model: LoopFieldRule;
-            readonly parameters: LoopFieldRule;
-        };
+        readonly fields: Readonly<Record<string, LoopFieldRule>>;
         readonly outcomes: readonly [
             "made",
             "failed",
@@ -4483,6 +4474,22 @@ export type LoopStandingObservation = Readonly<{
 }>;
 ```
 
+## 声明文件 `loop-step-models.d.ts`
+
+```ts
+import type { LoopNodeCatalog } from './loop-catalog.ts';
+import type { LoopData } from './loop-record.ts';
+export type LoopStepModel = Readonly<{
+    model?: string | undefined;
+    effort?: string | undefined;
+}>;
+export declare function withStepModels(catalog: LoopNodeCatalog, graph: LoopData, models: Readonly<Record<string, LoopStepModel>>): Readonly<{
+    graph: LoopData;
+}> | Readonly<{
+    problems: readonly string[];
+}>;
+```
+
 ## 声明文件 `loop-unattended.d.ts`
 
 ```ts
@@ -5335,7 +5342,7 @@ export interface ModelSelection<P> {
         history: DurableEvidence;
         conditions: RuntimeConditions;
         alterations: readonly DurableEvidence[];
-        route?: string;
+        asked?: M.ConversationRequest;
     }>): Reply<SelectedModel>;
 }
 export type Preparation = Readonly<{

@@ -58,7 +58,7 @@ import { isSaid, MessageSteps } from './message-steps.ts'
 import { graphDecider, type GraphDecider } from './graph-decider.ts'
 import {
   isAsking,
-  routeRequest,
+  conversationRequest,
   type AskedCall,
   type AskingRequest,
   type LoopRequest,
@@ -503,7 +503,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     const action = loopAction(call)
     switch (request.kind) {
       case 'model':
-        return this.ask(read, call, { kind: 'model', action }, routeRequest(request.route))
+        return this.ask(read, call, { kind: 'model', action }, conversationRequest(request.asked))
       case 'act': {
         const acts = actsOf(view, request.ids, model => this.answers.get(model))
         const named = `call ${call}: act(${request.ids.join(', ')})`

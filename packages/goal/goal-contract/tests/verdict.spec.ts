@@ -88,7 +88,12 @@ describe('rows 3 and 4: the budget is reached', () => {
   /** Open, and short of what good enough stands on: M1 is past its floor. */
   const SHORT = found({ criteria: { A2: 'holds', A3: 'no-evidence' }, metrics: { M1: 1300 } })
   it('row 4 at the limit, not one round before it', () => {
-    expect(rule(body(FULL), spent, SHORT)).toEqual({ row: 4, exit: 'X1', counts: 'failure' })
+    expect(rule(body(FULL), spent, SHORT)).toEqual({
+      row: 4,
+      exit: 'X1',
+      counts: 'failure',
+      spent: 'rounds',
+    })
     expect(row(SHORT, { ...spent, rounds: 29 })).toBe(10)
     expect(row(SHORT, { ...spent, rounds: 31 })).toBe(4)
   })
@@ -288,6 +293,7 @@ describe('row 2: only what waits is open', () => {
       row: 4,
       exit: 'X1',
       counts: 'failure',
+      spent: 'rounds',
     })
   })
 })
@@ -342,6 +348,7 @@ describe('a goal of two metrics, its budget written after another exit and with 
       row: 4,
       exit: 'X2',
       counts: 'failure',
+      spent: 'rounds',
     })
   })
   it('good enough stands on the floor of the metric it names', () => {
@@ -443,6 +450,7 @@ describe('rows 8 to 10: no way out yet', () => {
     expect(rule(body(FULL), before, OPEN, 'sight-1')).toEqual({
       row: 8,
       stalled: 0,
+      idle: true,
       gap,
       seen: 'sight-1',
     })

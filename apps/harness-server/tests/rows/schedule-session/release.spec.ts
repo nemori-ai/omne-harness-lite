@@ -705,8 +705,13 @@ describe('agent work in a session that exists, on the release tree', () => {
             const session = await attended()
             const jobId = await startIn(tree, session, 'f-1')
             const failed = await jobOf(tree, jobId, job => job['state'] === 'concluded')
-            expect([failed['outcome'], failed['reason']]).toEqual(['failed', 'aborted'])
-            expect(failed['where']).toMatchObject({ account: { outcome: 'aborted' } })
+            expect([failed['outcome'], failed['reason']]).toEqual([
+              'failed',
+              'aborted:kept-breaking',
+            ])
+            expect(failed['where']).toMatchObject({
+              account: { outcome: 'aborted:kept-breaking' },
+            })
             expect(count(await historyOf(tree, session), 'run.started')).toBe(2)
 
             const other = await attended()

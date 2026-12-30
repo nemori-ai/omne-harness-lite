@@ -158,12 +158,12 @@ describe('the handing over of a batch', () => {
   it('is owed from the write that hands it over until it is known to be taken: owed reads as gathering, unknown as cannot tell', () => {
     const owed = handed(NO_EXAMINATION, NOW, [A1]).examination
     expect(owed.batch?.delivery).toBe('owed')
-    expect(awaitedReading(A1, owed, NOW)).toBe('gathering')
+    expect(awaitedReading(A1, owed, NOW.written)).toBe('gathering')
     const taken = delivered(owed, NOW, 'handed')
     expect(taken.batch?.delivery).toBe('handed')
-    expect(awaitedReading(A1, taken, NOW)).toBe('gathering')
+    expect(awaitedReading(A1, taken, NOW.written)).toBe('gathering')
     const lost = delivered(owed, NOW, 'unknown')
-    expect(awaitedReading(A1, lost, NOW)).toBe('cannot-tell')
+    expect(awaitedReading(A1, lost, NOW.written)).toBe('cannot-tell')
     expect(delivered(lost, NOW, 'handed').batch?.delivery).toBe('handed')
   })
 

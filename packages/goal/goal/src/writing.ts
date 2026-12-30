@@ -82,7 +82,7 @@ export function createWriting(deps: GoalsDependencies) {
   }
 
   async function tellClosure(tenant: string, record: GoalRecord): Promise<GoalRecord> {
-    const closure = closureOf(record, deps.limits)
+    const closure = closureOf(record)
     if (closure === null) return record
     const unknown = () => ({ kind: 'unknown' }) as const
     const answer = await Promise.resolve()

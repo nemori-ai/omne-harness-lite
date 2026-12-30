@@ -224,11 +224,17 @@ describe('the facts of a session a goal stands on', () => {
       expect(await after(ran('completed'))).toEqual({ kind: 'over', outcome: 'completed' })
     })
 
-    it('says when nothing but a person makes the next one go better', async () => {
-      for (const kind of ['unit-paused', 'cannot-fit', 'model-refused', 'extension-stop'])
-        expect(await after(ran('failed'), kind)).toMatchObject({ mends: 'person' })
+    it('says which failure it was when nothing but a person makes the next one go better', async () => {
+      for (const kind of [
+        'unit-paused',
+        'cannot-fit',
+        'handoffs-spent',
+        'model-refused',
+        'extension-stop',
+      ])
+        expect(await after(ran('failed'), kind)).toMatchObject({ broke: kind })
       for (const kind of ['no-reply', 'guard', 'node-failed', 'request-rejected', ''])
-        expect(await after(ran('failed'), kind)).not.toHaveProperty('mends')
+        expect(await after(ran('failed'), kind)).not.toHaveProperty('broke')
     })
 
     it('it is still ending while its round goes on', async () => {

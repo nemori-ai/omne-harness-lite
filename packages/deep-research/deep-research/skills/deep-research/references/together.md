@@ -1,16 +1,25 @@
 # With other agents
 
-Other agents give you more reading than fits into one head, and eyes that did not write the text. They cost several times as much, and each one knows only what you tell it. Use them when the question is wide, not because it is important. Three to five at a time are plenty; do not give the same part to two.
+Other agents give you more reading than fits into one head, and eyes that did not write the text. Each one costs about what you cost, and knows only what you tell it. Use them when the question is wide, not because it is important: a question with a handful of sources is done sooner alone. Three to five at a time are plenty; do not give the same part to two.
+
+## Who
+
+The agent `research-reader` does one part by itself and cannot hand it on. Take another agent only when the user has one for the field. Never give a part to `deep-research` or to an agent that has the tool `Agents` without the sentence "Do this yourself. Do not hand any of it to other agents.": they start the inquiry again, two and three deep, and it costs ten times as much and an hour.
+
+Leave `model` out for `research-reader`: its default is cheap and reads well, whatever you run on. Name another only when the user asked for one, or when a part turned out to need a stronger head. A strong model on one helper can cost more than the rest of the inquiry together.
 
 ## What to hand out
 
 - **Side by side**: parts that do not wait for each other, such as the sections of a survey, batches of rows, the options of a choice, rival explanations.
+- **The whole question again, blind**, for a report that must be complete: `research-coverage` says how.
 - **For fresh eyes**: checking the facts that the result rests on, or arguing against your conclusion.
 - **For the reading**: a long search of which you need only the outcome.
 
 Keep for yourself what depends on everything: the plan, contradictions between parts, the conclusion.
 
-Give each agent the request of the user in its own words with every limit, the one question it has to answer, what belongs to others, where good sources are, and the form in which to hand back. Say that it does its part alone: one that hands its part on spends more, and you hear it at second hand. Let it write finished text or rows into a file while its sources are at hand, and answer with the path and what is open. Join such files with a program and then edit: writing them out again loses facts.
+One call looks like this: `Agents dispatch {"mode": "delegate", "agent": "research-reader", "name": "heat pumps in Japan", "instruction": "…"}`.
+
+Give each agent the request of the user in its own words with every limit, the one question it has to answer, what belongs to others, where good sources are, and the form in which to hand back. Let it write finished text or rows into a file while its sources are at hand, and answer with the path and what is open. Join such files with a program and then edit: writing them out again loses facts.
 
 ## Which way
 
@@ -38,7 +47,7 @@ This one works in rounds. Change the instructions and the shape to fit:
     },
     "look": {
       "kind": "agent",
-      "agent": "\"deep-research\"",
+      "agent": "\"research-reader\"",
       "instruction": "\"The question:\\n\" + ask + \"\\n\\nFound so far:\\n\" + json(found) + \"\\n\\nYour step: say which leads are worth following next, at most six, those first that could change the answer. Give none when the question is answered. Do not follow them yourself.\"",
       "shape": {
         "type": "object",
@@ -67,7 +76,7 @@ This one works in rounds. Change the instructions and the shape to fit:
         "nodes": {
           "dig": {
             "kind": "agent",
-            "agent": "\"deep-research\"",
+            "agent": "\"research-reader\"",
             "instruction": "\"The question:\\n\" + ask + \"\\n\\nYour step is this lead only:\\n\" + item + \"\\n\\nAnswer with what you found, each fact with its source, and what it means for the question.\"",
             "exits": {
               "report": { "to": "back", "set": { "got": "answer.text" } },

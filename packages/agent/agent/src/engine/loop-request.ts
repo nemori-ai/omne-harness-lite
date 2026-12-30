@@ -6,6 +6,7 @@ import {
   type LoopRelayed,
 } from '@omne-harness/agent-contract'
 import type { ContentReference } from '@omne-harness/content-block'
+import { CONVERSATION_REQUEST_PARAMETERS } from '@omne-harness/model-contract'
 import { canonical } from '../canonical.ts'
 
 // What a decider asks of the driver and how it reads against the record: one call per ordinal.
@@ -15,7 +16,7 @@ export type TakeRequest = Readonly<{ kind: 'take'; wait: TakeWait; most: number 
 
 export type LoopRequest =
   | TakeRequest
-  | Readonly<{ kind: 'model'; route: string | null }>
+  | Readonly<{ kind: 'model'; asked: LoopFields }>
   | Readonly<{ kind: 'act'; ids: readonly string[] }>
   | Readonly<{ kind: 'tool'; tool: string; arguments: LoopData; detach: boolean }>
   | Readonly<{ kind: 'named'; command: NamedCommand; fields: LoopFields }>
@@ -88,6 +89,9 @@ const isReference = (value: LoopData): value is ContentReference & LoopFields =>
   Object.keys(value).sort().join() === REFERENCE &&
   Object.values(value).every(item => typeof item === 'string' && item !== '')
 
+const given = (fields: LoopFields): LoopFields =>
+  Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null))
+
 const ASKING = new Map<string, Asking>(
   Object.entries<Asking>({
     take: ({ wait = null, most = null }) => ({
@@ -95,10 +99,15 @@ const ASKING = new Map<string, Asking>(
       wait: wait === true ? 'person' : Array.isArray(wait) ? { sources: wait as string[] } : null,
       most: typeof most === 'number' ? most : null,
     }),
-    model: ({ model = null }) =>
-      model === null || (typeof model === 'string' && model !== '')
-        ? { kind: 'model', route: model }
-        : 'model is not the name of a model',
+    model: fields => {
+      const asked = given(fields)
+      const read = CONVERSATION_REQUEST_PARAMETERS.safeParse(asked)
+      const issue = read.success ? undefined : read.error.issues[0]
+      if (issue === undefined) return { kind: 'model', asked }
+      return issue.path[0] === 'model'
+        ? 'model is not the name of a model'
+        : `${issue.path.join('.')} is not what a model takes: ${issue.message}`
+    },
     compact: () => ({ kind: 'compact' }),
     runtime_context: ({ blocks }) =>
       Array.isArray(blocks) &&
@@ -212,27 +221,27 @@ function relayRequest({
 
 const QUESTION_NAME = /^[a-z][a-z0-9_]{0,63}$/u
 
-const isCheckEntry = ([key, text]: readonly [string, LoopData]): boolean =>
-  QUESTION_NAME.test(key) && typeof text === 'string' && text !== ''
+const NOT_QUESTIONS = 'questions is not a mapping of question names to typed questions'
+const isQuestionEntry = ([key, asked]: readonly [string, LoopData]): boolean =>
+  QUESTION_NAME.test(key) && isRecord(asked) && typeof asked['type'] === 'string'
 
-function checksProblem(checks: LoopData | undefined, question: string): string | null {
-  if (checks === undefined) return null
-  if (!isRecord(checks)) return 'checks is not a mapping of question names to instructions'
-  const entries = Object.entries(checks)
-  if (entries.length === 0 || !entries.every(isCheckEntry))
-    return 'checks is not a mapping of question names to instructions'
-  return Object.hasOwn(checks, question)
-    ? `checks cannot also use the question name "${question}"`
+function questionsProblem(questions: LoopData | undefined, choice: string): string | null {
+  if (questions === undefined) return null
+  if (!isRecord(questions)) return NOT_QUESTIONS
+  const entries = Object.entries(questions)
+  if (entries.length === 0 || !entries.every(isQuestionEntry)) return NOT_QUESTIONS
+  return Object.hasOwn(questions, choice)
+    ? `questions cannot also use the question name "${choice}"`
     : null
 }
 
 function decideRequest(fields: LoopFields): LoopRequest | string {
-  const { model, name, instructions, checks } = fields
+  const { model, name, instructions, questions } = fields
   if (instructions !== undefined && typeof instructions !== 'string')
     return 'instructions is not text'
   if (name !== undefined && (typeof name !== 'string' || !QUESTION_NAME.test(name)))
     return 'name is not a question name'
-  const problem = checksProblem(checks, typeof name === 'string' ? name : 'choice')
+  const problem = questionsProblem(questions, typeof name === 'string' ? name : 'choice')
   if (problem !== null) return problem
   return model === undefined || model === null
     ? { kind: 'named', command: 'decide', fields }
@@ -244,8 +253,8 @@ const named = (command: NamedCommand, fields: LoopFields): LoopRequest | string 
     ? { kind: 'named', command, fields }
     : 'model is not the name of a model'
 
-export const routeRequest = (route: string | null): LoopData =>
-  route === null ? null : { model: route }
+export const conversationRequest = (asked: LoopFields): LoopData =>
+  Object.keys(asked).length === 0 ? null : asked
 
 const isName = (value: LoopData | undefined): value is string =>
   typeof value === 'string' && value !== ''
@@ -315,9 +324,9 @@ const AGAINST: { readonly [K in LoopRequest['kind']]: Against<K> } = {
     const call = held(recorded)
     if (call?.target.kind !== 'model')
       return `the record has ${describe(recorded)}, not a model call`
-    return canonical(call.request ?? null) === canonical(routeRequest(request.route))
+    return canonical(call.request ?? null) === canonical(conversationRequest(request.asked))
       ? null
-      : 'the record asked a model call of another model'
+      : 'the record asked a model call with other settings'
   },
   act: (request, recorded) => {
     const asked = recorded.kind === 'asked' ? recorded : null
