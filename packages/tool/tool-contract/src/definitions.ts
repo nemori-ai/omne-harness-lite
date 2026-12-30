@@ -84,6 +84,8 @@ export type ToolGate = Readonly<{
   default: ToolGateDefault
   ceiling?: ToolGateCeiling
   targeted?: true
+  /** A no of the person is for the whole session: the card offers no refusal of this once alone. */
+  refusedFor?: 'session'
 }>
 /** The kind of a typed release detail, with its major version, and the JSON Schema of its value. */
 export type ToolCommandReleaseDetail = Readonly<{ kind: string; schema: JsonValue }>

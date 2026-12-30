@@ -282,7 +282,7 @@ const GATE_ORDER: readonly string[] = ['deny', 'ask', 'auto']
 const gate = refine(
   record(
     { id: gateId, title: oneLine, default: literal('deny', 'ask', 'auto') },
-    { ceiling: literal('ask', 'deny'), targeted: yes },
+    { ceiling: literal('ask', 'deny'), targeted: yes, refusedFor: literal('session') },
   ),
   (value, at) =>
     value.ceiling !== undefined &&

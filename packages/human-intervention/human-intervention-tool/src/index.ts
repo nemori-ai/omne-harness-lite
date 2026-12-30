@@ -42,28 +42,39 @@ function valueSchema<T>(
   }
 }
 
-const defined = defineToolWaitContract<DecisionResponse, 'ask'>({
-  kind: 'ask',
-  adoption: describedAdoption({
-    owner: OWNER,
-    name: 'decision-wait',
-    revision: '4',
-    changes:
-      'An inquiry card may carry a detail. A form card may offer to remember, and its answer says whether the person ticked it.',
-  }),
-  expiry: 'forbidden',
-  request: valueSchema<DecisionRequest>(
-    'request',
-    decisionRequestDocument,
-    DECISION_REQUEST_MAX_BYTES,
-  ),
-  response: valueSchema<DecisionResponse>(
-    'response',
-    decisionResponseDocument,
-    DECISION_RESPONSE_MAX_BYTES,
-  ),
-})
-if ('failure' in defined) throw new TypeError(defined.failure.reason)
+function decisionWait(
+  named: Readonly<{ name: string; revision: string; changes: string }>,
+  background?: 'waits',
+): ToolWaitContract<DecisionResponse, 'ask'> {
+  const defined = defineToolWaitContract<DecisionResponse, 'ask'>({
+    kind: 'ask',
+    adoption: describedAdoption({ owner: OWNER, ...named }),
+    expiry: 'forbidden',
+    request: valueSchema<DecisionRequest>(
+      'request',
+      decisionRequestDocument,
+      DECISION_REQUEST_MAX_BYTES,
+    ),
+    response: valueSchema<DecisionResponse>(
+      'response',
+      decisionResponseDocument,
+      DECISION_RESPONSE_MAX_BYTES,
+    ),
+    ...(background === undefined ? {} : { background }),
+  })
+  if ('failure' in defined) throw new TypeError(defined.failure.reason)
+  return defined.ok
+}
 
-/** The one wait contract by which a tool hands a decision to a person and reads the answer back. */
-export const hitlDecisionWait: ToolWaitContract<DecisionResponse, 'ask'> = defined.ok
+/** By this a tool hands a decision to a person and reads the answer back, in the foreground. */
+export const hitlDecisionWait = decisionWait({
+  name: 'decision-wait',
+  revision: '4',
+  changes:
+    'An inquiry card may carry a detail. A form card may offer to remember, and its answer says whether the person ticked it.',
+})
+/** The same question, waited for in the background: the turn goes on, and the card outlives it. */
+export const hitlBackgroundWait = decisionWait(
+  { name: 'background-wait', revision: '1', changes: 'First published.' },
+  'waits',
+)
